@@ -45,9 +45,12 @@ repositories {
     mavenCentral()
 }
 
+// The JNI bindings drop JNA, which the lockfile lists for every classpath.
+val kotlinJni = providers.environmentVariable("GEMSTONE_KOTLIN_JNI").orNull == "true"
+
 dependencyLocking {
     lockAllConfigurations()
-    lockMode = LockMode.STRICT
+    lockMode = if (kotlinJni) LockMode.LENIENT else LockMode.STRICT
 }
 
 configurations.matching { it.name == "androidApis" }.configureEach {
