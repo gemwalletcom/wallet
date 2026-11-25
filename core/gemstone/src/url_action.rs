@@ -1,4 +1,5 @@
-use links::{Deeplink, UrlAction, WalletConnectLink};
+use links::Deeplink;
+pub use links::{UrlAction, WalletConnectLink};
 use primitives::Payment;
 
 #[uniffi::remote(Enum)]

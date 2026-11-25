@@ -203,6 +203,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "anstyle"
+version = "1.0.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c7a9e344b352bef7873e51ff425c2f90d5aa2a252db2b84289c93ff30beb3d7"
+
+[[package]]
 name = "anyhow"
 version = "1.0.104"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -919,6 +925,45 @@ dependencies = [
  "inout",
  "zeroize",
 ]
+
+[[package]]
+name = "clap"
+version = "4.6.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "50066ca966813ca8957ee15361752f19424a8ff620dbe9c8993d9f99d99b04b3"
+dependencies = [
+ "clap_builder",
+ "clap_derive",
+]
+
+[[package]]
+name = "clap_builder"
+version = "4.6.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a0ed97c96ef4efb3cc84e09fa388df4463e7cc3224ec38d7b1d9e45749333590"
+dependencies = [
+ "anstyle",
+ "clap_lex",
+ "strsim",
+]
+
+[[package]]
+name = "clap_derive"
+version = "4.6.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b4c174f11f949b9ca8c60580925e282b9cbd5454750e506f08648b2038080cd7"
+dependencies = [
+ "heck",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "clap_lex"
+version = "1.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
 name = "cmake"
@@ -2596,6 +2641,8 @@ dependencies = [
  "support",
  "swapper",
  "uniffi",
+ "uniffi-bindgen-kotlin-jni",
+ "uniffi-bindgen-kotlin-jni-runtime",
  "url",
  "wallet_connect_protocol",
  "yielder",
@@ -5342,8 +5389,7 @@ checksum = "ebc1c04c71510c7f702b52b7c350734c9ff1295c464a03335b00bb84fc54f853"
 [[package]]
 name = "uniffi"
 version = "0.33.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "555ca4a960ec148b0448352af0e06b41c11c553c544cf729d6309ce5fc31841b"
+source = "git+https://github.com/mozilla/uniffi-rs?rev=584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff#584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff"
 dependencies = [
  "anyhow",
  "uniffi_core",
@@ -5360,10 +5406,46 @@ dependencies = [
 ]
 
 [[package]]
+name = "uniffi-bindgen-kotlin-jni"
+version = "0.33.0"
+source = "git+https://github.com/mozilla/uniffi-rs?rev=584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff#584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff"
+dependencies = [
+ "anyhow",
+ "askama",
+ "camino",
+ "cargo_metadata",
+ "clap",
+ "heck",
+ "indexmap",
+ "serde",
+ "toml",
+ "uniffi_bindgen",
+ "uniffi_parse_rs",
+ "uniffi_pipeline",
+]
+
+[[package]]
+name = "uniffi-bindgen-kotlin-jni-runtime"
+version = "0.33.0"
+source = "git+https://github.com/mozilla/uniffi-rs?rev=584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff#584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff"
+dependencies = [
+ "anyhow",
+ "jni-sys",
+ "simd_cesu8",
+ "uniffi",
+]
+
+[[package]]
+name = "uniffi-kotlin-jni"
+version = "2.114.108"
+dependencies = [
+ "uniffi-bindgen-kotlin-jni",
+]
+
+[[package]]
 name = "uniffi_bindgen"
 version = "0.33.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce7d75a679688cd81f926e032fd5240319157193bbae971376cb3136e2a799f7"
+source = "git+https://github.com/mozilla/uniffi-rs?rev=584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff#584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff"
 dependencies = [
  "anyhow",
  "askama",
@@ -5389,8 +5471,7 @@ dependencies = [
 [[package]]
 name = "uniffi_core"
 version = "0.33.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dcc9bbafb4b538edcfd917ad8d3cc3ad2475fe05d6da7992df17558421d9a9a3"
+source = "git+https://github.com/mozilla/uniffi-rs?rev=584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff#584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -5402,8 +5483,7 @@ dependencies = [
 [[package]]
 name = "uniffi_internal_macros"
 version = "0.33.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7a13da6d52fb64a98183c1b6ce8b37ad01acda03c352236ee57955f2284009bc"
+source = "git+https://github.com/mozilla/uniffi-rs?rev=584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff#584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff"
 dependencies = [
  "anyhow",
  "indexmap",
@@ -5415,8 +5495,7 @@ dependencies = [
 [[package]]
 name = "uniffi_macros"
 version = "0.33.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "892e82e7b88e0867998216064a004a1588b5faa93423f3bbfcaf51a32762614e"
+source = "git+https://github.com/mozilla/uniffi-rs?rev=584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff#584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff"
 dependencies = [
  "camino",
  "fs-err",
@@ -5432,8 +5511,7 @@ dependencies = [
 [[package]]
 name = "uniffi_meta"
 version = "0.33.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2e8f2f688292e9fe840229d24141e0413df248a86dd6866063c8216721b37d86"
+source = "git+https://github.com/mozilla/uniffi-rs?rev=584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff#584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff"
 dependencies = [
  "anyhow",
  "siphasher",
@@ -5444,8 +5522,7 @@ dependencies = [
 [[package]]
 name = "uniffi_parse_rs"
 version = "0.33.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5ac58f04ed5f6bbdc54fa6ad8e6baf6efb0fbfdd6b247536c8d2f5eab3007dc9"
+source = "git+https://github.com/mozilla/uniffi-rs?rev=584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff#584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff"
 dependencies = [
  "anyhow",
  "camino",
@@ -5463,8 +5540,7 @@ dependencies = [
 [[package]]
 name = "uniffi_pipeline"
 version = "0.33.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "368c2ee526938c4bf06dedd486713506c5453ef9fde3b66c56d9426faa6e6886"
+source = "git+https://github.com/mozilla/uniffi-rs?rev=584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff#584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff"
 dependencies = [
  "anyhow",
  "heck",
@@ -5476,8 +5552,7 @@ dependencies = [
 [[package]]
 name = "uniffi_udl"
 version = "0.33.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4c5e85827544ffa991a8c39a6d1a5d4b915cd04b3fc550ad977ddd80e44768f7"
+source = "git+https://github.com/mozilla/uniffi-rs?rev=584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff#584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff"
 dependencies = [
  "anyhow",
  "textwrap",
@@ -5685,8 +5760,7 @@ dependencies = [
 [[package]]
 name = "weedle2"
 version = "5.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "998d2c24ec099a87daf9467808859f9d82b61f1d9c9701251aea037f514eae0e"
+source = "git+https://github.com/mozilla/uniffi-rs?rev=584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff#584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff"
 dependencies = [
  "nom 7.1.3",
 ]
