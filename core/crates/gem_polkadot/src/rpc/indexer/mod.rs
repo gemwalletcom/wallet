@@ -88,13 +88,14 @@ impl<C: Client> PolkadotIndexer<C> {
     }
 
     pub(crate) async fn get_transactions_by_address(&self, address: &str, limit: usize, from_timestamp: Option<u64>) -> Result<Vec<Transaction>, Box<dyn Error + Send + Sync>> {
-        self.get_transfers(address, limit, from_timestamp).await?.into_iter().map(map_transaction).collect()
+        self.get_transfers(address, limit, from_timestamp).await?.chunk_by(|first, second| first.hash == second.hash).map(map_transaction).collect()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use gem_client::testkit::MockClient;
+    use primitives::TransactionDirection;
     use serde_json::Value;
 
     use super::*;
@@ -121,6 +122,28 @@ mod tests {
         );
         assert_eq!(transactions.iter().map(|transaction| transaction.value.to_string()).collect::<Vec<_>>(), vec!["410004743", "18477636728", "29000000000"]);
         assert_eq!(transactions.iter().map(|transaction| transaction.fee.to_string()).collect::<Vec<_>>(), vec!["8670082", "8920082", "8958355"]);
+        assert_eq!(transactions.iter().map(|transaction| transaction.metadata.clone()).collect::<Vec<_>>(), vec![None, None, None]);
+
+        let batch_client = MockClient::new().with_post(|path, _| {
+            assert_eq!(path, "/api/v2/scan/transfers");
+            Ok(include_str!("../../../testdata/subscan_asset_hub_batch_transfers.json").as_bytes().to_vec())
+        });
+        let recipients = [
+            ("16Pz3rHUJDomUn4MfJvd3xoqqgUS4ZpVurwhXtSD4ESUWq4c", 2_056_141_300_000u64),
+            ("13b1egByyUZtUqn3ZVKRqLPvjXeg1UUc2eVNdSzP5peoCvRf", 7_980_766_240_700),
+            ("16aV4vpCyu2jER4b9LnBtYMqocv9UGpmE5y4yyvVsWs4g3yo", 630_219_983_900),
+        ];
+
+        let batch = PolkadotIndexer::new(batch_client).get_transactions_by_address("address", 100, None).await.unwrap();
+
+        assert_eq!(
+            batch.iter().map(|transaction| (transaction.hash(), transaction.to.as_str(), transaction.value.clone())).collect::<Vec<_>>(),
+            vec![("0x5fbda6be5df8b64d61e17b377ce543601e1f713efea6ba1223c599317fd888d7", recipients[0].0, BigUint::from(recipients[0].1))]
+        );
+        for (to, value) in recipients {
+            let wallet = batch[0].finalize(vec![to.to_string()]);
+            assert_eq!((wallet.to.as_str(), wallet.value, wallet.direction, wallet.metadata), (to, BigUint::from(value), TransactionDirection::Incoming, None));
+        }
 
         let empty_client = MockClient::new().with_post(|path, _| {
             assert_eq!(path, "/api/v2/scan/transfers");
