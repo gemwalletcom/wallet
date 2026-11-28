@@ -104,12 +104,7 @@ fn map_asset_transfer(chain: Chain, payment: &Payment) -> Option<TransactionAsse
 fn map_transfers(chain: Chain, payment: &Payment, asset_transfers: Vec<TransactionAssetTransfer>) -> Option<Transaction> {
     let moves_value = asset_transfers.iter().any(|transfer| transfer.value != BigUint::ZERO);
     let asset_transfers = asset_transfers.into_iter().filter(|transfer| !moves_value || transfer.value != BigUint::ZERO).collect::<Vec<_>>();
-    let transfer = asset_transfers.first()?.clone();
-    let metadata = if asset_transfers.len() > 1 {
-        serde_json::to_value(TransactionAssetTransfersMetadata { asset_transfers }).ok()
-    } else {
-        None
-    };
+    let (transfer, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(asset_transfers)?;
 
     Some(Transaction::new(
         payment.transaction_hash.clone(),
