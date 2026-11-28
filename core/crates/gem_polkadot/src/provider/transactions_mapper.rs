@@ -34,12 +34,7 @@ pub fn map_transaction(chain: Chain, transaction: Extrinsic, created_at: DateTim
             value: value.clone(),
         })
         .collect::<Vec<_>>();
-    let transfer = asset_transfers.first()?.clone();
-    let metadata = if asset_transfers.len() > 1 {
-        serde_json::to_value(TransactionAssetTransfersMetadata { asset_transfers }).ok()
-    } else {
-        None
-    };
+    let (transfer, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(asset_transfers)?;
     let state = if transaction.success { TransactionState::Confirmed } else { TransactionState::Failed };
 
     Some(Transaction::new(
