@@ -1,11 +1,14 @@
-use crate::models::{DelegationPoolAddStakeData, DelegationPoolUnlockStakeData, DelegationPoolWithdrawStakeData, Event, Transaction, TransactionResponse, fungible_store_change};
+use crate::models::{DelegationPoolAddStakeData, DelegationPoolUnlockStakeData, DelegationPoolWithdrawStakeData, Event, Transaction, TransactionPayload, TransactionResponse, fungible_store_change};
 use crate::{
     APTOS_NATIVE_COIN, APTOS_NATIVE_METADATA_ADDRESS, AccountAddress, BLOCK_METADATA_TRANSACTION_TYPE, DELEGATION_POOL_ADD_STAKE_EVENT, DELEGATION_POOL_UNLOCK_STAKE_EVENT, DELEGATION_POOL_WITHDRAW_STAKE_EVENT, FUNGIBLE_ASSET_DEPOSIT_EVENT,
     FUNGIBLE_ASSET_WITHDRAW_EVENT, FUNGIBLE_BATCH_TRANSFER_FUNCTION, FUNGIBLE_TRANSFER_FUNCTION, HYPERION_CONTRACT, STAKE_DEPOSIT_EVENT,
 };
 use chain_primitives::{BalanceDiff, SwapMapper};
 use num_bigint::{BigInt, BigUint};
+use num_traits::Zero;
+use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
 use primitives::{AssetId, Chain, DateTime, SwapProvider, Transaction as PrimitivesTransaction, TransactionState, TransactionSwapReferralFee, TransactionType, swap::APTOS_REFERRAL_ADDRESS};
+use std::collections::HashSet;
 use std::error::Error;
 
 const PANORA_SWAP_EVENT: &str = "panora_swap";
@@ -222,10 +225,46 @@ fn build_transaction(meta: TransactionMeta, asset_id: AssetId, fee_asset_id: Ass
     PrimitivesTransaction::new(meta.hash, asset_id, meta.sender, to, None, transaction_type, meta.state, meta.fee, fee_asset_id, value, None, metadata, meta.created_at)
 }
 
-fn map_stake_transaction(transaction: &Transaction, events: &[Event], chain: Chain) -> Option<PrimitivesTransaction> {
-    let meta = extract_meta(transaction)?;
+fn map_batch_transfer(meta: TransactionMeta, payload: &TransactionPayload, events: &[Event], chain: Chain) -> Option<PrimitivesTransaction> {
+    let metadata_address = payload.arguments.first()?.get("inner")?.as_str()?;
+    let metadata = AccountAddress::from_hex(metadata_address).ok()?;
+    let asset_id = map_token_address_to_asset_id(chain, metadata_address);
+    let recipients: Vec<String> = serde_json::from_value(payload.arguments.get(1)?.clone()).ok()?;
+    let mut seen = HashSet::new();
+    let asset_transfers = recipients
+        .into_iter()
+        .filter(|to| seen.insert(to.clone()))
+        .filter_map(|to| {
+            let store = AccountAddress::from_hex(&to).ok()?.primary_store(&metadata);
+            let value = fungible_store_change(events, &store).to_biguint().filter(|value| !value.is_zero())?;
+            Some(TransactionAssetTransfer {
+                asset_id: asset_id.clone(),
+                from: meta.sender.clone(),
+                to,
+                value,
+            })
+        })
+        .collect::<Vec<_>>();
+    let transfer = asset_transfers.first()?.clone();
+    let metadata = if asset_transfers.len() > 1 {
+        serde_json::to_value(TransactionAssetTransfersMetadata { asset_transfers }).ok()
+    } else {
+        None
+    };
+    Some(build_transaction(meta, transfer.asset_id, chain.as_asset_id(), transfer.to, transfer.value, TransactionType::Transfer, metadata))
+}
+
+pub fn map_transaction(transaction: Transaction) -> Option<PrimitivesTransaction> {
+    let chain = Chain::Aptos;
+    let events = transaction.clone().events.unwrap_or_default();
+    let meta = extract_meta(&transaction)?;
     let asset_id = chain.as_asset_id();
-    for event in events {
+
+    if events.iter().any(|event| event.event_type.contains("Swap")) {
+        return map_swap_transaction(transaction, events, chain);
+    }
+
+    for event in &events {
         match event.event_type.as_str() {
             DELEGATION_POOL_ADD_STAKE_EVENT => {
                 let data: DelegationPoolAddStakeData = serde_json::from_value(event.data.clone()?).ok()?;
@@ -242,52 +281,29 @@ fn map_stake_transaction(transaction: &Transaction, events: &[Event], chain: Cha
             _ => {}
         }
     }
+
+    if let Some(payload) = transaction.payload.as_ref().filter(|payload| payload.function.as_deref() == Some(FUNGIBLE_BATCH_TRANSFER_FUNCTION)) {
+        return map_batch_transfer(meta, payload, &events, chain);
+    }
+
+    if transaction.transaction_type.as_deref() == Some("user_transaction") && events.len() <= 4 {
+        let deposit_event = events.iter().find(|x| x.event_type == STAKE_DEPOSIT_EVENT || x.event_type == FUNGIBLE_ASSET_DEPOSIT_EVENT)?;
+
+        let (transfer_asset_id, to) = if deposit_event.event_type == FUNGIBLE_ASSET_DEPOSIT_EVENT {
+            let payload = transaction.payload.as_ref()?;
+            match payload.function.as_deref() {
+                Some(FUNGIBLE_TRANSFER_FUNCTION) => (map_token_address_to_asset_id(chain, payload.arguments.first()?.get("inner")?.as_str()?), payload.arguments.get(1)?.as_str()?),
+                _ => (asset_id.clone(), payload.arguments.first()?.as_str()?),
+            }
+        } else {
+            (asset_id.clone(), deposit_event.guid.account_address.as_str())
+        };
+
+        let value = deposit_event.get_amount()?;
+
+        return Some(build_transaction(meta, transfer_asset_id, asset_id, to.to_string(), value, TransactionType::Transfer, None));
+    }
     None
-}
-
-fn map_transfer_recipients(transaction: &Transaction, events: &[Event], chain: Chain) -> Option<(AssetId, Vec<String>)> {
-    if transaction.transaction_type.as_deref() != Some("user_transaction") {
-        return None;
-    }
-    let payload = transaction.payload.as_ref()?;
-    let token_asset_id = || Some(map_token_address_to_asset_id(chain, payload.arguments.first()?.get("inner")?.as_str()?));
-    match payload.function.as_deref() {
-        Some(FUNGIBLE_TRANSFER_FUNCTION) => Some((token_asset_id()?, vec![payload.arguments.get(1)?.as_str()?.to_string()])),
-        Some(FUNGIBLE_BATCH_TRANSFER_FUNCTION) => Some((token_asset_id()?, serde_json::from_value(payload.arguments.get(1)?.clone()).ok()?)),
-        _ if events.len() <= 4 => Some((chain.as_asset_id(), vec![payload.arguments.first()?.as_str()?.to_string()])),
-        _ => None,
-    }
-}
-
-pub fn map_transaction(transaction: Transaction) -> Vec<PrimitivesTransaction> {
-    let chain = Chain::Aptos;
-    let events = transaction.clone().events.unwrap_or_default();
-
-    if events.iter().any(|event| event.event_type.contains("Swap")) {
-        return map_swap_transaction(transaction, events, chain).into_iter().collect();
-    }
-    if let Some(stake) = map_stake_transaction(&transaction, &events, chain) {
-        return vec![stake];
-    }
-    let Some((asset_id, recipients)) = map_transfer_recipients(&transaction, &events, chain) else {
-        return vec![];
-    };
-    let deposits = events.iter().filter(|event| event.event_type == STAKE_DEPOSIT_EVENT || event.event_type == FUNGIBLE_ASSET_DEPOSIT_EVENT);
-    recipients
-        .into_iter()
-        .zip(deposits)
-        .filter_map(|(to, deposit)| {
-            Some(build_transaction(
-                extract_meta(&transaction)?,
-                asset_id.clone(),
-                chain.as_asset_id(),
-                to,
-                deposit.get_amount()?,
-                TransactionType::Transfer,
-                None,
-            ))
-        })
-        .collect()
 }
 
 #[cfg(test)]
@@ -295,15 +311,15 @@ mod tests {
     use super::*;
     use crate::models::TransactionResponse;
     use crate::provider::testkit::TEST_TRANSACTION_ID;
+    use primitives::TransactionDirection;
     use primitives::asset_constants::APTOS_USDT_TOKEN_ID;
 
-    fn transactions(json: &str) -> Vec<PrimitivesTransaction> {
-        map_transaction(serde_json::from_str(json).unwrap())
+    fn transaction(json: &str) -> PrimitivesTransaction {
+        map_transaction(serde_json::from_str(json).unwrap()).unwrap()
     }
 
-    fn transaction(json: &str) -> PrimitivesTransaction {
-        let [transaction] = transactions(json).try_into().unwrap();
-        transaction
+    fn asset_transfers(transaction: &PrimitivesTransaction) -> Vec<TransactionAssetTransfer> {
+        serde_json::from_value::<TransactionAssetTransfersMetadata>(transaction.metadata.clone().unwrap()).unwrap().asset_transfers
     }
 
     #[test]
@@ -374,20 +390,56 @@ mod tests {
     #[test]
     fn test_map_transaction_batch_fungible_asset_transfer() {
         let usdt = AssetId::from_token(Chain::Aptos, APTOS_USDT_TOKEN_ID);
+        let sender = "0x9577885192fe855857dfd699ba15ef89e7eac15f770f1d89565d7188339a7fbb";
+        let recipients = [
+            ("0x868639e25f660315ced59988baad07a5d60007e981d2d593b7833a8645c405ed", 13_000_410u64),
+            ("0x4b6ae525d90a098b2b8a713c7c16707c7856da2fc1b6886ea16e7f3b4417c654", 3_900_000),
+            ("0xc22d90300d4a120122814068d8df4ab46e57ae0d860419a9b4ef1c9754971ead", 5_492_910),
+            ("0xbd033343e300c2394df2328504ed407ef4ba412642c12d22d039d16c52ba2442", 6_900_000),
+            ("0xc413089f62438a1fb0fdd210b5e335578d61e69dd8340ea9808272fefe35ce81", 6_399_830_000),
+        ];
+        let mapped = transaction(include_str!("../../testdata/transaction_batch_fungible_asset_transfer.json"));
 
         assert_eq!(
-            transactions(include_str!("../../testdata/transaction_batch_fungible_asset_transfer.json"))
-                .iter()
-                .map(|transfer| (transfer.asset_id.clone(), transfer.to.as_str(), transfer.value.clone()))
-                .collect::<Vec<_>>(),
+            (mapped.asset_id.clone(), mapped.from.as_str(), mapped.to.as_str(), mapped.value.clone()),
+            (usdt.clone(), sender, recipients[0].0, BigUint::from(recipients[0].1))
+        );
+        assert_eq!(
+            asset_transfers(&mapped),
+            recipients.map(|(to, value)| TransactionAssetTransfer {
+                asset_id: usdt.clone(),
+                from: sender.to_string(),
+                to: to.to_string(),
+                value: BigUint::from(value),
+            })
+        );
+        for (to, value) in &recipients[1..] {
+            let wallet = mapped.finalize(vec![to.to_string()]);
+            assert_eq!(
+                (wallet.to.as_str(), wallet.value.clone(), wallet.direction, wallet.metadata),
+                (*to, BigUint::from(*value), TransactionDirection::Incoming, None)
+            );
+        }
+    }
+
+    #[test]
+    fn test_map_transaction_batch_zero_amount_skips_recipient() {
+        let mut transaction: Transaction = serde_json::from_str(include_str!("../../testdata/transaction_batch_fungible_asset_transfer.json")).unwrap();
+        transaction.payload.as_mut().unwrap().arguments[2][0] = serde_json::json!("0");
+        transaction.events.as_mut().unwrap().drain(..2);
+
+        let mapped = map_transaction(transaction).unwrap();
+
+        assert_eq!((mapped.to.as_str(), mapped.value.clone()), ("0x4b6ae525d90a098b2b8a713c7c16707c7856da2fc1b6886ea16e7f3b4417c654", BigUint::from(3_900_000u64)));
+        assert_eq!(
+            asset_transfers(&mapped).iter().map(|transfer| (transfer.to.as_str(), transfer.value.clone())).collect::<Vec<_>>(),
             [
-                ("0x868639e25f660315ced59988baad07a5d60007e981d2d593b7833a8645c405ed", 13_000_410u64),
-                ("0x4b6ae525d90a098b2b8a713c7c16707c7856da2fc1b6886ea16e7f3b4417c654", 3_900_000),
+                ("0x4b6ae525d90a098b2b8a713c7c16707c7856da2fc1b6886ea16e7f3b4417c654", 3_900_000u64),
                 ("0xc22d90300d4a120122814068d8df4ab46e57ae0d860419a9b4ef1c9754971ead", 5_492_910),
                 ("0xbd033343e300c2394df2328504ed407ef4ba412642c12d22d039d16c52ba2442", 6_900_000),
                 ("0xc413089f62438a1fb0fdd210b5e335578d61e69dd8340ea9808272fefe35ce81", 6_399_830_000),
             ]
-            .map(|(to, value)| (usdt.clone(), to, BigUint::from(value)))
+            .map(|(to, value)| (to, BigUint::from(value)))
         );
     }
 
@@ -444,7 +496,7 @@ mod tests {
         transaction.events.as_mut().unwrap().retain(|event| !event.event_type.contains(PANORA_SWAP_SUMMARY_EVENT));
         transaction.payload.as_mut().unwrap().type_arguments = vec![APTOS_NATIVE_COIN.to_string(), usdc.to_string()];
 
-        let [mapped] = map_transaction(transaction).try_into().unwrap();
+        let mapped = map_transaction(transaction).unwrap();
         let metadata = mapped.swap_metadata().unwrap();
 
         assert_eq!(metadata.from_asset, Chain::Aptos.as_asset_id());

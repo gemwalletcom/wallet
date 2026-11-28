@@ -26,7 +26,11 @@
       "guid": {
         "account_address": "0x0"
       },
-      "type": "0x1::fungible_asset::Withdraw"
+      "type": "0x1::fungible_asset::Withdraw",
+      "data": {
+        "amount": "4367727073",
+        "store": "0x8eae1e161c56e97e885aef2b26603c4e592aa007f1c99e984492ac992e13f3de"
+      }
     },
     {
       "guid": {
@@ -34,7 +38,8 @@
       },
       "type": "0x1::fungible_asset::Deposit",
       "data": {
-        "amount": "4367727073"
+        "amount": "4367727073",
+        "store": "0xeed2050941b515cf55d10bb8f8813cfbcd27ac9e756a5d8237fff7f617103b91"
       }
     },
     {

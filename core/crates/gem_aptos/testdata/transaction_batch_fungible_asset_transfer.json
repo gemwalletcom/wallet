@@ -34,67 +34,51 @@
       "guid": {
         "account_address": "0x0"
       },
-      "type": "0x1::fungible_asset::Withdraw"
-    },
-    {
-      "guid": {
-        "account_address": "0x0"
-      },
-      "type": "0x1::fungible_asset::Deposit",
+      "type": "0x1::fungible_asset::Withdraw",
       "data": {
-        "amount": "13000410"
+        "amount": "13000410",
+        "store": "0x3f4c0f3088a359154bee8f63e6676afcda779d594fa6910ed39f860408b16f2e"
       }
     },
     {
       "guid": {
         "account_address": "0x0"
       },
-      "type": "0x1::fungible_asset::Withdraw"
-    },
-    {
-      "guid": {
-        "account_address": "0x0"
-      },
       "type": "0x1::fungible_asset::Deposit",
       "data": {
-        "amount": "3900000"
+        "amount": "13000410",
+        "store": "0x7055921cf13fa9a51c8206eaa6b515d9a9f65dbde71134dc57d5fe8df19de46d"
       }
     },
     {
       "guid": {
         "account_address": "0x0"
       },
-      "type": "0x1::fungible_asset::Withdraw"
-    },
-    {
-      "guid": {
-        "account_address": "0x0"
-      },
-      "type": "0x1::fungible_asset::Deposit",
+      "type": "0x1::fungible_asset::Withdraw",
       "data": {
-        "amount": "5492910"
+        "amount": "3900000",
+        "store": "0x3f4c0f3088a359154bee8f63e6676afcda779d594fa6910ed39f860408b16f2e"
       }
     },
     {
       "guid": {
         "account_address": "0x0"
       },
-      "type": "0x1::fungible_asset::Withdraw"
-    },
-    {
-      "guid": {
-        "account_address": "0x0"
-      },
       "type": "0x1::fungible_asset::Deposit",
       "data": {
-        "amount": "6900000"
+        "amount": "3900000",
+        "store": "0x1b8636226e3f771925e3f35b103bee78891ac76b5536cc89ce945de8a9c77fa"
       }
     },
     {
       "guid": {
         "account_address": "0x0"
       },
-      "type": "0x1::fungible_asset::Withdraw"
+      "type": "0x1::fungible_asset::Withdraw",
+      "data": {
+        "amount": "5492910",
+        "store": "0x3f4c0f3088a359154bee8f63e6676afcda779d594fa6910ed39f860408b16f2e"
+      }
     },
     {
       "guid": {
@@ -102,7 +86,48 @@
       },
       "type": "0x1::fungible_asset::Deposit",
       "data": {
-        "amount": "6399830000"
+        "amount": "5492910",
+        "store": "0x9a9708d4dfe0d624058248a2e568452d3ff6eeca59dd73b273f4101f0ac498be"
+      }
+    },
+    {
+      "guid": {
+        "account_address": "0x0"
+      },
+      "type": "0x1::fungible_asset::Withdraw",
+      "data": {
+        "amount": "6900000",
+        "store": "0x3f4c0f3088a359154bee8f63e6676afcda779d594fa6910ed39f860408b16f2e"
+      }
+    },
+    {
+      "guid": {
+        "account_address": "0x0"
+      },
+      "type": "0x1::fungible_asset::Deposit",
+      "data": {
+        "amount": "6900000",
+        "store": "0xe85a7097c8ee2abe59bdf70cbf128a88724a353789b394ae9adf037f3cc59083"
+      }
+    },
+    {
+      "guid": {
+        "account_address": "0x0"
+      },
+      "type": "0x1::fungible_asset::Withdraw",
+      "data": {
+        "amount": "6399830000",
+        "store": "0x3f4c0f3088a359154bee8f63e6676afcda779d594fa6910ed39f860408b16f2e"
+      }
+    },
+    {
+      "guid": {
+        "account_address": "0x0"
+      },
+      "type": "0x1::fungible_asset::Deposit",
+      "data": {
+        "amount": "6399830000",
+        "store": "0xe29aab681d1b22189664c4a4ecb552fab67980dead919c121d6ffb5289bb2bc9"
       }
     },
     {
