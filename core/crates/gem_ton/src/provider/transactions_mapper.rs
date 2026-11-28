@@ -695,10 +695,6 @@ mod tests {
         assert_eq!(transaction.memo, None);
     }
 
-    fn asset_transfers(transaction: &Transaction) -> Vec<TransactionAssetTransfer> {
-        serde_json::from_value::<TransactionAssetTransfersMetadata>(transaction.metadata.clone().unwrap()).unwrap().asset_transfers
-    }
-
     fn trace_action(action_type: &str, details: Value) -> TraceAction {
         TraceAction {
             success: Some(true),
@@ -712,7 +708,7 @@ mod tests {
         let traces: TraceResponse = serde_json::from_str(include_str!("../../testdata/ton_batch_transfer_trace.json")).unwrap();
         let transactions = map_trace_transactions(traces.traces);
         let transaction = &transactions[0];
-        let transfers = asset_transfers(transaction);
+        let transfers = transaction.asset_transfers_metadata().unwrap().asset_transfers;
         let sender = parse_address("0:B7E809C4B47729A9BF86E739F0FAB28F7A5DE70A916A4A871DD525E35F4DAF24").unwrap();
         let last_recipient = parse_address("0:FEA9CC832A0FFD3FF9128D7EFBCC8B1D11F60484F5DD09E9751E9F504F6AA439").unwrap();
 
@@ -745,9 +741,10 @@ mod tests {
 
         let transaction = &map_trace_transactions(traces.traces)[0];
         let second_recipient = parse_address("0:B7E809C4B47729A9BF86E739F0FAB28F7A5DE70A916A4A871DD525E35F4DAF24").unwrap();
+        let transfers = transaction.asset_transfers_metadata().unwrap().asset_transfers;
 
         assert_eq!(
-            asset_transfers(transaction).iter().map(|transfer| (transfer.to.as_str(), transfer.value.clone())).collect::<Vec<_>>(),
+            transfers.iter().map(|transfer| (transfer.to.as_str(), transfer.value.clone())).collect::<Vec<_>>(),
             [("UQDSkZZueXRl0lUk4hagLa8KrJzZbmtTE_RPZwTDSIw32WNH", 120_000u64), (second_recipient.as_str(), 80_000)].map(|(to, value)| (to, BigUint::from(value)))
         );
     }
