@@ -151,10 +151,11 @@ pub(super) fn map_transaction(transaction: GraphqlTransaction) -> Digest {
                         .gas_effects
                         .gas_object
                         .map(|gas_object| gas_object.owner.address.address)
-                        .or(transaction.sender.map(|sender| sender.address)),
+                        .or(transaction.sender.as_ref().map(|sender| sender.address.clone())),
                 }),
             },
         },
+        sender: transaction.sender.map(|sender| sender.address),
         move_call_packages: Vec::new(),
         balance_changes: Some(balance_changes),
         events,

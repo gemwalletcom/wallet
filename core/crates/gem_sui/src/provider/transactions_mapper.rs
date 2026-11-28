@@ -30,7 +30,7 @@ pub fn map_transaction(transaction: Digest) -> Option<Transaction> {
     let state = if effects.status.status == STATUS_SUCCESS { TransactionState::Confirmed } else { TransactionState::Failed };
     let owner = effects.gas_object.owner.get_address_owner();
 
-    let (asset_id, from, to, transaction_type, value, metadata) = map_transaction_type(&transaction.events, &transaction.move_call_packages, &balance_changes, &owner, &fee)?;
+    let (asset_id, from, to, transaction_type, value, metadata) = map_transaction_type(&transaction.events, &transaction.move_call_packages, &balance_changes, &owner, transaction.sender.as_deref(), &fee)?;
     let contract = match transaction_type {
         TransactionType::Swap => called_contract(&transaction.events, &transaction.move_call_packages),
         _ => None,
@@ -39,11 +39,18 @@ pub fn map_transaction(transaction: Digest) -> Option<Transaction> {
     Some(Transaction::new(hash, asset_id, from, to, contract, transaction_type, state, fee, chain.as_asset_id(), value, None, metadata, created_at))
 }
 
-fn map_transaction_type(events: &[Event], move_call_packages: &[String], balance_changes: &[BalanceChange], owner: &Option<String>, fee: &BigUint) -> Option<(AssetId, String, String, TransactionType, BigUint, Option<serde_json::Value>)> {
+fn map_transaction_type(
+    events: &[Event],
+    move_call_packages: &[String],
+    balance_changes: &[BalanceChange],
+    owner: &Option<String>,
+    sender: Option<&str>,
+    fee: &BigUint,
+) -> Option<(AssetId, String, String, TransactionType, BigUint, Option<serde_json::Value>)> {
     let chain = CHAIN;
 
     if events.is_empty() && balance_changes.len() >= 2 {
-        let (transfer, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(map_asset_transfers(balance_changes, fee)?)?;
+        let (transfer, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(map_asset_transfers(balance_changes, fee, sender)?)?;
         return Some((transfer.asset_id, transfer.from, transfer.to, TransactionType::Transfer, transfer.value, metadata));
     }
 
@@ -129,15 +136,22 @@ fn is_sui_framework_package(package: &str) -> bool {
     package.parse::<Address>().is_ok_and(|address| address == sui_framework_package_address())
 }
 
-fn map_asset_transfers(balance_changes: &[BalanceChange], fee: &BigUint) -> Option<Vec<TransactionAssetTransfer>> {
+fn map_asset_transfers(balance_changes: &[BalanceChange], fee: &BigUint, sender: Option<&str>) -> Option<Vec<TransactionAssetTransfer>> {
+    let has_outgoing = |coin_type: &str| outgoing_changes(balance_changes, coin_type).next().is_some();
     balance_changes
         .iter()
         .filter(|change| change.amount.sign() == Sign::Plus)
+        .filter(|change| has_outgoing(&change.coin_type) || change.owner.get_address_owner().as_deref() != sender)
         .map(|to_change| {
-            let from_change = single(outgoing_changes(balance_changes, &to_change.coin_type)).or_else(|| select_native_transfer_source(balance_changes, to_change, fee))?;
+            let (coin_type, from) = if has_outgoing(&to_change.coin_type) {
+                let from_change = single(outgoing_changes(balance_changes, &to_change.coin_type)).or_else(|| select_native_transfer_source(balance_changes, to_change, fee))?;
+                (&from_change.coin_type, from_change.owner.get_address_owner()?)
+            } else {
+                (&to_change.coin_type, sender?.to_string())
+            };
             Some(TransactionAssetTransfer {
-                asset_id: map_asset_id(&from_change.coin_type),
-                from: from_change.owner.get_address_owner()?,
+                asset_id: map_asset_id(coin_type),
+                from,
                 to: to_change.owner.get_address_owner()?,
                 value: to_change.amount.magnitude().clone(),
             })
@@ -357,6 +371,35 @@ mod tests {
                 asset_id,
                 from: sender.to_string(),
                 to: recipient.to_string(),
+                value: BigUint::from(value),
+            })
+        );
+    }
+
+    #[test]
+    fn test_map_object_coin_transfer() {
+        let sender = "0x204034556683bfd223c62edd67fec690b1fdf385ae00cad12aed50b4663614c2";
+        let usdc = AssetId::from_token(Chain::Sui, SUI_USDC_TOKEN_ID);
+        let single: Digest = serde_json::from_str(include_str!("../../testdata/transfer_object_coin.json")).unwrap();
+        let batch: Digest = serde_json::from_str(include_str!("../../testdata/transfer_object_coin_batch.json")).unwrap();
+
+        let transaction = map_transaction(single).unwrap();
+        let batch = map_transaction(batch).unwrap();
+
+        assert_eq!(
+            (transaction.asset_id, transaction.from.as_str(), transaction.to.as_str(), transaction.value, transaction.metadata),
+            (usdc.clone(), sender, "0x14f577c80dbbc27e0f3e2e3bfc8de12dd5e67c1d02ebc356c8a86cf4f6c11063", BigUint::from(10_000_000u64), None)
+        );
+        assert_eq!(
+            batch.asset_transfers_metadata().unwrap().asset_transfers,
+            [
+                ("0x6c98629dc2657560ed8d619535ebd4af871e360bc96e246dcca7fc95a4d10c37", 3_251_147u64),
+                ("0xf8da43ad057d5728c89d919b0b2a8e04afb724d569d3b36f94ce6b32b509ebae", 171_478_597),
+            ]
+            .map(|(to, value)| TransactionAssetTransfer {
+                asset_id: usdc.clone(),
+                from: sender.to_string(),
+                to: to.to_string(),
                 value: BigUint::from(value),
             })
         );
