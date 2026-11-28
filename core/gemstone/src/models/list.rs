@@ -557,8 +557,8 @@ pub struct GemAddressRow {
 }
 
 impl GemAddressRow {
-    pub fn new(title: GemLocalizedText, chain: Chain, address: String, name: Option<&str>, explorer: &BlockExplorerLink) -> Self {
-        let short_address = format_address(&address, Some(chain), AddressFormatStyle::Short);
+    pub fn new(title: GemLocalizedText, chain: Chain, address: String, name: Option<&str>, explorer: &BlockExplorerLink, style: AddressFormatStyle) -> Self {
+        let short_address = format_address(&address, Some(chain), style);
         let name = name.filter(|name| !name.is_empty() && *name != address);
         Self {
             title,

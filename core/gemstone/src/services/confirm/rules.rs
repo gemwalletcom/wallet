@@ -686,7 +686,7 @@ pub fn confirm_row_contents(transfer: &GemTransferData, wallet: Wallet, address_
                 let destination = destination.with_address_name(address_name.clone());
                 let avatar = contact_avatar(address_name.as_ref(), destination.name().as_deref());
                 let address = destination.address();
-                let short_address = format_address(&address, Some(chain), AddressFormatStyle::Short);
+                let short_address = format_address(&address, Some(chain), AddressFormatStyle::Medium);
                 let is_named_by_user = address_name.as_ref().is_some_and(|address_name| names_the_user_owns(&address_name.address_type));
                 let name = name_text(destination.name(), short_address.clone(), is_named_by_user || !destination.shows_address_beside_name());
                 let text = match &destination {
@@ -699,7 +699,7 @@ pub fn confirm_row_contents(transfer: &GemTransferData, wallet: Wallet, address_
                         text,
                         avatar,
                         is_selectable: !address.is_empty(),
-                        ..GemAddressRow::new(GemLocalizedText::ConfirmDestination { destination: destination.clone() }, chain, address, destination.name().as_deref(), &link)
+                        ..GemAddressRow::new(GemLocalizedText::ConfirmDestination { destination: destination.clone() }, chain, address, destination.name().as_deref(), &link, AddressFormatStyle::Medium)
                     },
                 }
             }),
