@@ -4,3 +4,4 @@ pub const RESULT_SUCCESS: &str = "tesSUCCESS";
 pub const TRANSACTION_TYPE_PAYMENT: &str = "Payment";
 pub const TRANSACTION_TYPE_BATCH: &str = "Batch";
 pub const ACCOUNT_FLAG_DISABLE_MASTER: u32 = 0x0010_0000;
+pub const ACCOUNT_FLAG_REQUIRE_DEST_TAG: u32 = 0x0002_0000;

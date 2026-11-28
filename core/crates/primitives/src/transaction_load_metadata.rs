@@ -91,6 +91,7 @@ pub enum TransactionLoadMetadata {
         sequence: u64,
         block_number: u64,
         is_destination_address_exist: bool,
+        is_destination_tag_required: bool,
     },
     Algorand {
         sequence: u64,
@@ -224,6 +225,28 @@ impl TransactionLoadMetadata {
             | TransactionLoadMetadata::Tron { .. }
             | TransactionLoadMetadata::Sui { .. }
             | TransactionLoadMetadata::Hyperliquid { .. } => None,
+        }
+    }
+
+    pub fn is_memo_required(&self) -> bool {
+        match self {
+            TransactionLoadMetadata::Xrp { is_destination_tag_required, .. } => *is_destination_tag_required,
+            TransactionLoadMetadata::None
+            | TransactionLoadMetadata::Bitcoin { .. }
+            | TransactionLoadMetadata::Zcash { .. }
+            | TransactionLoadMetadata::Cardano { .. }
+            | TransactionLoadMetadata::Solana { .. }
+            | TransactionLoadMetadata::Ton { .. }
+            | TransactionLoadMetadata::Cosmos { .. }
+            | TransactionLoadMetadata::Evm { .. }
+            | TransactionLoadMetadata::Near { .. }
+            | TransactionLoadMetadata::Stellar { .. }
+            | TransactionLoadMetadata::Algorand { .. }
+            | TransactionLoadMetadata::Aptos { .. }
+            | TransactionLoadMetadata::Polkadot { .. }
+            | TransactionLoadMetadata::Tron { .. }
+            | TransactionLoadMetadata::Sui { .. }
+            | TransactionLoadMetadata::Hyperliquid { .. } => false,
         }
     }
 

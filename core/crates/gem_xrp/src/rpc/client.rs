@@ -50,18 +50,13 @@ impl<C: Client + Clone> XrpClient<C> {
         Ok(result.account_data)
     }
 
-    pub async fn account_exists(&self, address: &str) -> Result<bool, Box<dyn Error + Send + Sync>> {
-        match self.get_account_info(address).await {
-            Ok(account) => Ok(account.is_some()),
-            Err(error) if is_account_not_found(&*error) => Ok(false),
-            Err(error) => Err(error),
-        }
-    }
-
-    pub async fn destination_exists(&self, destination: Option<&str>) -> Result<bool, Box<dyn Error + Send + Sync>> {
-        match destination {
-            Some(destination) => self.account_exists(destination).await,
-            None => Ok(false),
+    pub async fn get_destination_account(&self, destination: Option<&str>) -> Result<Option<AccountInfo>, Box<dyn Error + Send + Sync>> {
+        let Some(destination) = destination else {
+            return Ok(None);
+        };
+        match self.get_account_info(destination).await {
+            Err(error) if is_account_not_found(&*error) => Ok(None),
+            result => result,
         }
     }
 

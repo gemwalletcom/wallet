@@ -563,14 +563,12 @@ pub(super) fn broadcast_delay_milliseconds(chain: Chain) -> u64 {
     }
 }
 
-pub(super) fn validate_scan(scan: Option<&ScanTransaction>, memo: Option<&str>, symbol: &str) -> Result<(), GemConfirmError> {
-    let Some(scan) = scan else {
-        return Ok(());
-    };
-    if scan.is_malicious == Some(true) {
+pub(super) fn validate_recipient(scan: Option<&ScanTransaction>, is_memo_required: bool, memo: Option<&str>, symbol: &str) -> Result<(), GemConfirmError> {
+    if scan.is_some_and(|scan| scan.is_malicious == Some(true)) {
         return Err(GemConfirmError::ScanMalicious);
     }
-    if scan.is_memo_required == Some(true) && memo.unwrap_or_default().trim().is_empty() {
+    let is_memo_required = is_memo_required || scan.is_some_and(|scan| scan.is_memo_required == Some(true));
+    if is_memo_required && memo.unwrap_or_default().trim().is_empty() {
         return Err(GemConfirmError::ScanMemoRequired { symbol: symbol.to_string() });
     }
     Ok(())
@@ -1797,7 +1795,7 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_scan() {
+    fn test_validate_recipient() {
         let safe = ScanTransaction {
             is_malicious: Some(false),
             is_memo_required: Some(false),
@@ -1812,13 +1810,15 @@ mod tests {
             ..safe.clone()
         };
 
-        assert!(validate_scan(None, None, "USDT").is_ok());
-        assert!(validate_scan(Some(&safe), None, "USDT").is_ok());
-        assert!(validate_scan(Some(&memo_required), Some("deposit"), "USDT").is_ok());
+        assert!(validate_recipient(None, false, None, "USDT").is_ok());
+        assert!(validate_recipient(Some(&safe), false, None, "USDT").is_ok());
+        assert!(validate_recipient(Some(&memo_required), false, Some("deposit"), "USDT").is_ok());
+        assert!(validate_recipient(None, true, Some("12345"), "XRP").is_ok());
 
-        assert_eq!(validate_scan(Some(&malicious), Some("memo"), "USDT"), Err(GemConfirmError::ScanMalicious));
+        assert_eq!(validate_recipient(Some(&malicious), false, Some("memo"), "USDT"), Err(GemConfirmError::ScanMalicious));
         for memo in [None, Some("  ")] {
-            assert_eq!(validate_scan(Some(&memo_required), memo, "USDT"), Err(GemConfirmError::ScanMemoRequired { symbol: "USDT".to_string() }), "{memo:?}");
+            assert_eq!(validate_recipient(Some(&memo_required), false, memo, "USDT"), Err(GemConfirmError::ScanMemoRequired { symbol: "USDT".to_string() }), "{memo:?}");
+            assert_eq!(validate_recipient(None, true, memo, "XRP"), Err(GemConfirmError::ScanMemoRequired { symbol: "XRP".to_string() }), "{memo:?}");
         }
     }
 

@@ -14,8 +14,8 @@ use crate::{
 impl<C: Client + Clone> ChainTransactionLoad for XrpClient<C> {
     async fn get_transaction_preload(&self, input: TransactionPreloadInput) -> Result<TransactionLoadMetadata, Box<dyn Error + Send + Sync>> {
         let destination = input.input_type.swap_to_address().or(Some(input.destination_address.as_str())).filter(|address| !address.is_empty());
-        let (sender, destination_exists) = futures::try_join!(self.get_account_info_full(&input.sender_address), self.destination_exists(destination))?;
-        map_transaction_preload(sender, destination_exists)
+        let (sender, destination) = futures::try_join!(self.get_account_info_full(&input.sender_address), self.get_destination_account(destination))?;
+        map_transaction_preload(sender, destination.as_ref())
     }
 
     async fn get_transaction_load(&self, input: TransactionLoadInput) -> Result<TransactionLoadData, Box<dyn Error + Sync + Send>> {

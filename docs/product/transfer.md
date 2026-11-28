@@ -27,6 +27,7 @@ flowchart LR
 | The recipient is one of the user's own wallets or a contact | Confirm shows its name alone; a tap shows the address | the user gave that name |
 | The recipient has any other name, such as `vitalik.eth` | the name with the short address beside it | a name the user did not give could imitate another address |
 | The recipient is flagged | "Suspicious address" with one line on why, under the amount; Confirm stays disabled | |
+| An XRP recipient's account requires a destination tag and none is entered | the required memo explanation | the account says so on the ledger, and the network refuses a payment to it without one |
 | The balance can't cover the amount and the Network Fee, on any network | Insufficient Balance | the user sees what to fix, never a network error |
 | A pending send has spent Bitcoin-family coins the wallet still shows | Confirm counts only the coins left unspent: Insufficient Balance when they can't cover the amount and the Network Fee, and Max sends what they hold less the fee; the Network Fee options stay open | the balance updates only when the network confirms, but only unspent coins can be signed |
 | A Bitcoin-family wallet holds many small coins beside large ones | a send spends the largest coins first, so it uses as few as it can; Max still spends them all | every coin spent adds to the Network Fee, so starting from the small ones raised the fee many times or left too little to cover the amount |

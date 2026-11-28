@@ -56,6 +56,7 @@ mod tests {
             sequence: 7,
             block_number: 91,
             is_destination_address_exist: true,
+            is_destination_tag_required: false,
         };
         assert_eq!(transaction_metadata_block_number(&xrp), Some("91".to_string()));
     }
