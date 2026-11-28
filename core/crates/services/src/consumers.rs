@@ -193,7 +193,7 @@ impl Services {
     }
 
     async fn token_scan_providers(&self) -> Result<TokenScanProviders, Box<dyn Error + Send + Sync>> {
-        let config = ScanProviderConfig::new(&self.settings().security, self.config().get_duration(ConfigKey::ScanTimeout).await?);
+        let config = ScanProviderConfig::new(&self.settings(), self.config().get_duration(ConfigKey::ScanTimeout).await?);
         let access_tokens = Arc::new(AccessTokenCacherClient::new(self.cacher().await?, GoPlusProvider::<ReqwestClient>::NAME));
         ScanProviderFactory::new_token_providers(&config, access_tokens)
     }

@@ -15,6 +15,11 @@ pub(super) struct NftPage {
 }
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
+pub struct Address {
+    pub is_scam: bool,
+}
+
+#[derive(Debug, Deserialize, PartialEq, Eq)]
 pub struct Transaction {
     pub hash: String,
     pub block_number: u64,

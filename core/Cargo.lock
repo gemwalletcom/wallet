@@ -5391,6 +5391,7 @@ version = "2.114.105"
 dependencies = [
  "async-trait",
  "aws-lc-rs",
+ "blockscout",
  "chain_primitives",
  "gem_client",
  "gem_reqwest",

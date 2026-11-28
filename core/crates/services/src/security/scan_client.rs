@@ -24,7 +24,7 @@ pub trait ScanMetrics: Send + Sync {
 }
 
 pub fn scan_providers(settings: &Settings, cacher: CacherClient, timeout: Duration) -> Result<TransactionScanProviders, Box<dyn Error + Send + Sync>> {
-    let config = ScanProviderConfig::new(&settings.security, timeout);
+    let config = ScanProviderConfig::new(settings, timeout);
     ScanProviderFactory::new_transaction_providers(&config, Arc::new(AccessTokenCacherClient::new(cacher, GoPlusProvider::<ReqwestClient>::NAME)))
 }
 

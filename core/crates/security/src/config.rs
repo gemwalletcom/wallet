@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use gem_client::RemoteProviderConfig;
-use settings::Security;
+use settings::Settings;
 
 pub struct ScanProviderRemoteConfig {
     pub url: String,
@@ -11,6 +11,7 @@ pub struct ScanProviderRemoteConfig {
 
 pub struct ScanProviderConfig {
     pub timeout: Duration,
+    pub blockscout: RemoteProviderConfig,
     pub goplus: ScanProviderRemoteConfig,
     pub hashdit: RemoteProviderConfig,
     pub jupiter: RemoteProviderConfig,
@@ -18,9 +19,11 @@ pub struct ScanProviderConfig {
 }
 
 impl ScanProviderConfig {
-    pub fn new(security: &Security, timeout: Duration) -> Self {
+    pub fn new(settings: &Settings, timeout: Duration) -> Self {
+        let security = &settings.security;
         Self {
             timeout,
+            blockscout: settings.indexer.blockscout.remote_provider_config(),
             goplus: ScanProviderRemoteConfig {
                 url: security.goplus.url.clone(),
                 public_key: security.goplus.key.public.clone(),

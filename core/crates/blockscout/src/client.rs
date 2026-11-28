@@ -2,7 +2,7 @@ use gem_client::{Client as Transport, ClientError, ClientExt};
 
 use crate::model::{Items, NftPage, NftQuery, PageQuery};
 use crate::target::BlockscoutTarget;
-use crate::{NftInstance, NftItem, Token, TokenBalance, TokenTransfer, Transaction};
+use crate::{Address, NftInstance, NftItem, Token, TokenBalance, TokenTransfer, Transaction};
 
 pub struct Client<C: Transport> {
     client: C,
@@ -13,6 +13,14 @@ pub struct Client<C: Transport> {
 impl<C: Transport> Client<C> {
     pub fn new(client: C, chain_id: u64, api_key: String) -> Self {
         Self { client, chain_id, api_key }
+    }
+
+    pub async fn get_address(&self, address: &str) -> Result<Address, ClientError> {
+        let target = BlockscoutTarget::Address {
+            chain_id: self.chain_id,
+            address: address.to_string(),
+        };
+        self.client.get(target).query(&self.api_key_query()).await
     }
 
     pub async fn get_transactions(&self, address: &str, limit: usize) -> Result<Vec<Transaction>, ClientError> {
@@ -93,7 +101,7 @@ mod tests {
     use num_bigint::BigUint;
 
     use super::*;
-    use crate::testkit::{ADDRESS_NFTS, ADDRESS_NFTS_LAST_PAGE, NFT_COLLECTION, NFT_INSTANCE, TOKEN_BALANCES, TOKEN_TRANSFERS, TRANSACTIONS};
+    use crate::testkit::{ADDRESS, ADDRESS_NFTS, ADDRESS_NFTS_LAST_PAGE, ADDRESS_SCAM, NFT_COLLECTION, NFT_INSTANCE, TOKEN_BALANCES, TOKEN_TRANSFERS, TRANSACTIONS};
 
     #[tokio::test]
     async fn test_get_transactions() {
@@ -158,6 +166,25 @@ mod tests {
         assert_eq!(balances[0].value, BigUint::from(42u8));
         assert_eq!(balances[2].token.reputation.as_deref(), Some("spam"));
         assert_eq!(balances[3].token.token_type, "ERC-721");
+    }
+
+    #[tokio::test]
+    async fn test_get_address() {
+        let client = Client::new(
+            MockClient::new().with_get(|path| {
+                let response = match path {
+                    "/1/api/v2/addresses/0xd9A1C3788D81257612E2581A6ea0aDa244853a91?apikey=key" => ADDRESS_SCAM,
+                    "/1/api/v2/addresses/0x00000000219ab540356cBB839Cbe05303d7705Fa?apikey=key" => ADDRESS,
+                    _ => panic!("unexpected path: {path}"),
+                };
+                Ok(response.as_bytes().to_vec())
+            }),
+            1,
+            "key".to_string(),
+        );
+
+        assert_eq!(client.get_address("0xd9A1C3788D81257612E2581A6ea0aDa244853a91").await.unwrap(), Address { is_scam: true });
+        assert_eq!(client.get_address("0x00000000219ab540356cBB839Cbe05303d7705Fa").await.unwrap(), Address { is_scam: false });
     }
 
     #[tokio::test]
