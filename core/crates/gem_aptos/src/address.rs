@@ -10,7 +10,7 @@ const SPECIAL_HEX_LENGTH: usize = 1;
 const OBJECT_DERIVED_SCHEME: u8 = 0xFC;
 const OBJECT_FROM_SEED_SCHEME: u8 = 0xFE;
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct AccountAddress([u8; ADDRESS_LENGTH]);
 
 impl AccountAddress {
