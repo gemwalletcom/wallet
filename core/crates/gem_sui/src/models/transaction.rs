@@ -98,6 +98,7 @@ pub struct Checkpoint {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Digest {
     pub digest: String,
+    pub sender: Option<String>,
     pub effects: Effect,
     #[serde(default)]
     pub move_call_packages: Vec<String>,

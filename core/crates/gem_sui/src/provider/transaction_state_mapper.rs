@@ -22,6 +22,7 @@ mod tests {
     fn test_map_transaction_status() {
         let digest = Digest {
             digest: "test".to_string(),
+            sender: None,
             effects: Effect {
                 gas_used: GasUsed {
                     computation_cost: BigUint::from(1000u32),

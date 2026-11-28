@@ -34,6 +34,7 @@ pub(super) fn map_checkpoint(checkpoint: proto::Checkpoint) -> Result<Checkpoint
 pub(super) fn map_executed_transaction(transaction: proto::ExecutedTransaction) -> Result<Digest, Box<dyn Error + Send + Sync>> {
     Ok(Digest {
         digest: transaction.digest.ok_or("missing Sui transaction digest")?,
+        sender: transaction.transaction.as_ref().and_then(|transaction| transaction.sender.clone()),
         effects: map_effect(transaction.effects.as_ref()),
         move_call_packages: map_move_call_packages(transaction.transaction.as_ref()),
         balance_changes: Some(transaction.balance_changes.into_iter().map(map_balance_change).collect::<Result<Vec<_>, _>>()?),
