@@ -1,0 +1,114 @@
+{
+  "digest": "3UtdLMMLQccX5DM3SDpnkwqCwdMMuoYk4VNu9UeQqFFQ",
+  "effects": {
+    "status": {
+      "status": "success"
+    },
+    "gasUsed": {
+      "computationCost": "1000000",
+      "storageCost": "12844000",
+      "storageRebate": "1956240",
+      "nonRefundableStorageFee": "19760"
+    },
+    "gasObject": {
+      "owner": {
+        "AddressOwner": "0x51f8fb274d484b52a286c43219c1ee6d31566fe14d5b8fe6a99e5b4b341a99c5"
+      }
+    }
+  },
+  "balanceChanges": [
+    {
+      "owner": {
+        "AddressOwner": "0x16056493c222b101b9b8f79e4f86106de82d429042516c45ece5b35752f1c1bf"
+      },
+      "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+      "amount": "44534000000000"
+    },
+    {
+      "owner": {
+        "AddressOwner": "0x1caadc5ea507687805832c2ff13daa207e5b48bb50a823894f5cd74f2ad84bbe"
+      },
+      "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+      "amount": "105000000000000"
+    },
+    {
+      "owner": {
+        "AddressOwner": "0x2f9147e05d600ee974299768a0c6925e38ec5db7b42a22ac179010d029016684"
+      },
+      "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+      "amount": "159772000000000"
+    },
+    {
+      "owner": {
+        "AddressOwner": "0x37f187e1e54e9c9b8c78b6c46a7281f644ebc62e75493623edcaa6d1dfcf64d2"
+      },
+      "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+      "amount": "4000000000000"
+    },
+    {
+      "owner": {
+        "AddressOwner": "0x47f4b8c78cb87769384d2e46ee55207549d76b9dfbc1bcb1534f47bc9329835c"
+      },
+      "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+      "amount": "49647000000000"
+    },
+    {
+      "owner": {
+        "AddressOwner": "0x51f8fb274d484b52a286c43219c1ee6d31566fe14d5b8fe6a99e5b4b341a99c5"
+      },
+      "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+      "amount": "-510974011887760"
+    },
+    {
+      "owner": {
+        "AddressOwner": "0x617eed03191e1b0a8bd8c89bcf71112db49c2af9341e27a97f127ed8bf7f7523"
+      },
+      "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+      "amount": "8590000000000"
+    },
+    {
+      "owner": {
+        "AddressOwner": "0x74df51d909db6f977aab683d7b7446a2d6954d470675d2389606edc0b924becb"
+      },
+      "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+      "amount": "5400000000000"
+    },
+    {
+      "owner": {
+        "AddressOwner": "0x7625c01ea555dc97201f90fb433f017f8651afd05d517a2ef899a09f91b7bf98"
+      },
+      "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+      "amount": "14703000000000"
+    },
+    {
+      "owner": {
+        "AddressOwner": "0x82f4b90be8b7a89efbae0f2042e38563e9671915149d86f2bbc1165b9fb25a36"
+      },
+      "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+      "amount": "5344000000000"
+    },
+    {
+      "owner": {
+        "AddressOwner": "0x8545c8db52e6eda13b23e9c5b6f6e762f8360525f44e9ea69d2e8823ac772eaa"
+      },
+      "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+      "amount": "15000000000000"
+    },
+    {
+      "owner": {
+        "AddressOwner": "0x98fcf0405f8438026cd390c9eefb2ca279d89c54353dcbc65c7f5ea0c7ca8f18"
+      },
+      "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+      "amount": "11725000000000"
+    },
+    {
+      "owner": {
+        "AddressOwner": "0xbd10c9293938aab40d1674eddffdd052ac8ebd687edc86c2070b67a634b06714"
+      },
+      "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+      "amount": "87259000000000"
+    }
+  ],
+  "events": [],
+  "timestampMs": "1790372388539"
+}

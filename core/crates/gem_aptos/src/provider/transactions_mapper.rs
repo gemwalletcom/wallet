@@ -245,12 +245,7 @@ fn map_batch_transfer(meta: TransactionMeta, payload: &TransactionPayload, event
             })
         })
         .collect::<Vec<_>>();
-    let transfer = asset_transfers.first()?.clone();
-    let metadata = if asset_transfers.len() > 1 {
-        serde_json::to_value(TransactionAssetTransfersMetadata { asset_transfers }).ok()
-    } else {
-        None
-    };
+    let (transfer, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(asset_transfers)?;
     Some(build_transaction(meta, transfer.asset_id, chain.as_asset_id(), transfer.to, transfer.value, TransactionType::Transfer, metadata))
 }
 

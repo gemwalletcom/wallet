@@ -122,6 +122,14 @@ pub struct TransactionAssetTransfersMetadata {
     pub asset_transfers: Vec<TransactionAssetTransfer>,
 }
 
+impl TransactionAssetTransfersMetadata {
+    pub fn first_with_metadata(asset_transfers: Vec<TransactionAssetTransfer>) -> Option<(TransactionAssetTransfer, Option<serde_json::Value>)> {
+        let transfer = asset_transfers.first()?.clone();
+        let metadata = (asset_transfers.len() > 1).then(|| serde_json::to_value(Self { asset_transfers }).ok()).flatten();
+        Some((transfer, metadata))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
