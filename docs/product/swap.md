@@ -213,17 +213,11 @@ A stablecoin is one on the official list, USDT, USDC, USDS, USDe, USD1, USDG and
 
 ## Contract binding
 
-Every swap is checked against its quote before Confirm signs it. A reply that differs is refused at Confirm, or left out of the quote list when the quote already shows it.
+Every swap is checked against its quote before Confirm signs it. Each step must hold; a reply that fails one is refused at Confirm, or left out of the quote list when the quote already shows it.
 
 ```mermaid
 flowchart LR
-    A[Provider reply] --> B{Only the token and amount quoted?}
-    B -- yes --> C{Only that provider's contracts?}
-    C -- yes --> D{Route matches the quote?}
-    D -- yes --> E[Confirm signs]
-    B -- no --> R[Refused]
-    C -- no --> R
-    D -- no --> R
+    A[Provider reply] --> B[Token and amount match] --> C[Contracts match] --> D[Route matches] --> E[Confirm signs]
 ```
 
 Each provider declares, for each network, what its swaps are bound to:
@@ -271,7 +265,7 @@ flowchart LR
 
 ### Routes
 
-Jupiter, Relay and Mayan reply with a route, and the route must match the quote before the quote shows.
+Jupiter, Relay and Mayan reply with a route, and the route must match the quote before the quote shows. A Mayan route that fails a step gives no quote.
 
 | The route | Jupiter | Relay's Jupiter step on Solana | Mayan |
 |---|---|---|---|
@@ -284,13 +278,7 @@ Jupiter, Relay and Mayan reply with a route, and the route must match the quote 
 
 ```mermaid
 flowchart LR
-    A[Mayan route] --> B{Accepts at least Minimum Receive?}
-    B -- no --> R[No quote]
-    B -- yes --> C{Auction?}
-    C -- yes --> S[Quote shown]
-    C -- no --> D{Bridge minimum covers Minimum Receive?}
-    D -- yes --> S
-    D -- no --> R
+    A[Mayan route] --> B[Accepts at least Minimum Receive] --> C[Without an auction, the bridge minimum covers it] --> D[Quote shown]
 ```
 
 | When | Expected | Why |
