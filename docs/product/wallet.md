@@ -81,12 +81,15 @@ flowchart LR
 2. Tapping another wallet selects it; a long press pins it into a "Pinned" section above the rest.
 3. A wallet's screen edits the name and sets an avatar from an emoji or one of its own NFTs.
 4. A wallet's screen has a Backup section with "Show Secret Phrase", or "Show Private Key" for a wallet imported from a key, and for a Secret Phrase wallet an Advanced section with "Show Private Key" for one of its accounts.
-5. "Show Private Key" under Advanced opens the same security reminders, worded for one exported account key (the Secret Phrase still backs it up, so losing the key loses nothing; theft is the risk), then the account list (network and short address, in the same network order on both apps) under a neutral note that the Secret Phrase already backs these accounts up, then the key with a Copy button; a wallet with one exportable account skips the list.
+5. "Show Private Key" under Advanced opens the security reminders, then the account list, then the key with a Copy button.
 6. Delete removes everything the wallet owned on the device.
 
 | When | Expected | Why |
 |---|---|---|
 | Wallets are listed | Multi-Coin first, then single-network, then watch-only | |
+| "Show Private Key" opens under Advanced | the same security reminders, worded for one exported account key | the Secret Phrase still backs it up, so losing the key loses nothing; theft is the risk |
+| The account list shows | each account's network and short address, in the same network order on both apps, under a neutral note that the Secret Phrase already backs these accounts up | |
+| The wallet has one exportable account | the account list is skipped | |
 | Any wallet picker opens (WalletConnect, Rewards) | the same Pinned section | |
 | The user edits the name | it is saved as typed; a blank name keeps the last one | |
 | The wallet has a single network | its screen shows the address with an explorer link | |
@@ -95,13 +98,18 @@ flowchart LR
 | A NEAR private key is exported | `ed25519:` followed by base58 of the 64-byte keypair (seed followed by public key) | uses the NEAR key format |
 | A Solana private key is exported | base58 of the 64-byte keypair (seed followed by public key), for both Secret Phrase and imported-key wallets | other wallets can import the same account |
 | A Sui, Aptos or Stellar private key is exported | Sui as `suiprivkey1…` (SIP-15), Aptos as `ed25519-priv-0x…` (AIP-80), Stellar as the `S…` secret seed | the network's own key format imports into its other wallets and cannot be mistaken for an address |
-| A private key is shown | its warning names the key, not the Secret Phrase; when the wallet holds another account on a network sharing the key's derivation path, it adds that the key also controls the wallet's accounts on those networks, named EVM for the EVM family and listed by network name otherwise | one key unlocks every network that shares its derivation path; a single-network wallet has no other account to warn about |
+| A private key is shown | its warning names the key, not the Secret Phrase | |
+| The wallet holds another account on a network sharing the key's derivation path | the warning adds that the key also controls the wallet's accounts on those networks, named EVM for the EVM family and listed by network name otherwise | one key unlocks every network that shares its derivation path |
+| A single-network wallet's private key is shown | no warning about other accounts | a single-network wallet has no other account to warn about |
 | A wallet imported from a private key shows its key | the security reminders and the warning above the key name the private key, never the Secret Phrase | the phrase wording on a key screen misled users (#1394) |
 | A wallet is deleted | the app switches to the next wallet: Multi-Coin first, then the oldest | |
 | The last wallet is deleted | the app returns to onboarding | |
 | A wallet that trades perpetuals is deleted | the Hyperliquid key that signed its orders leaves the device with it, unless another wallet on the device has the same address | the key keeps trading the account until its approval expires |
 | The Hyperliquid key of a deleted wallet cannot be removed | the wallet and its Secret Phrase or private key are still deleted | the secret leaving the device matters more than a trading key whose approval expires |
-| A network is retired | it is no longer offered anywhere; Multi-Coin wallets lose its account and everything stored for it; watch-only wallets on it are removed; a single-network or private key wallet on it stays with its address, so its Secret Phrase or private key can still be shown | the network no longer works, but deleting a wallet that holds a key could lose that key for good |
+| A network is retired | it is no longer offered anywhere | the network no longer works |
+| A network is retired, for a Multi-Coin wallet | the wallet loses that network's account and everything stored for it | |
+| A network is retired, for a watch-only wallet on it | the wallet is removed | |
+| A network is retired, for a single-network or private key wallet on it | the wallet stays with its address, so its Secret Phrase or private key can still be shown | deleting a wallet that holds a key could lose that key for good |
 
 Showing and copying a Secret Phrase or private key follow the shared [Secrets](../PRODUCT.md#secrets) section.
 

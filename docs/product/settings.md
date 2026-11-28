@@ -19,9 +19,37 @@ flowchart LR
     C -- cancelled --> F[Still covered, asks again] --> C
 ```
 
+What covers Gem while the lock is on:
+
+```mermaid
+flowchart TD
+    A[Something opens over Gem] --> B{What?}
+    B -- app switcher --> C[Covered]
+    B -- another app or the Home Screen --> D[Covered, lock period starts]
+    B -- the phone locks --> L[Lock period starts]
+    B -- Control Center, Notification Center or the notification shade --> E[Covered while open, back unlocked]
+    B -- Face ID, Touch ID, passcode, notification permission or paste prompt --> F[No cover]
+    B -- first photos or camera access prompt --> G[Covered behind the prompt]
+```
+
 ```mermaid
 flowchart LR
-    A[Add node] --> B[Type, paste or scan URL] --> C[Check: Chain ID, In Sync, Latest Block, Latency] --> D[Import] --> E[Node selected]
+    A[Add node] --> B[Type, paste or scan URL] --> C{https with a dotted host name?}
+    C -- no --> D[Invalid URL under the field, Import off]
+    C -- yes --> E[Check: Chain ID, In Sync, Latest Block, Latency] --> F{Answers for this network?}
+    F -- no --> G[Error in its own row below the field, Import off]
+    F -- yes --> H[Import] --> I[Node selected]
+```
+
+```mermaid
+flowchart TD
+    A[App launches, a newer release exists] --> B{Version skipped before?}
+    B -- yes --> N[Not offered again]
+    B -- no --> D{Required?}
+    D -- yes --> E[New update available! with Update, no Skip]
+    D -- no --> F[New update available! with Update and Skip]
+    F -- Skip or close --> G[Version skipped]
+    A --> U[Update offered in About Us]
 ```
 
 ## Expected results
@@ -39,7 +67,7 @@ flowchart LR
 | The user returns before the lock period passes | the app stays unlocked, and the period starts again the next time the user leaves the app | time spent in the app never counts, so a Face ID prompt for a transaction is not followed by an unlock prompt |
 | The lock is on and the user opens the app switcher or leaves Gem | Gem is covered in the app switcher | balances and addresses stay hidden from anyone looking at the switcher |
 | The user opens Control Center, Notification Center or the notification shade, to change brightness say, and comes back | Gem is covered while it is open and comes back unlocked | that is not leaving Gem; the lock period starts when the user moves to another app or the Home Screen, or the phone locks |
-| The lock is on and Gem asks for Face ID, Touch ID, the passcode or notification permission, or to paste | the screen stays as it is, without the cover | the cover is for leaving Gem, not for Gem's own prompts |
+| The lock is on and Gem asks for Face ID, Touch ID, the passcode or notification permission, or to paste | the screen stays as it is | the cover is for leaving Gem, not for Gem's own prompts |
 | The lock is on and Gem asks for photos or camera access the first time | Gem is covered behind the prompt | these prompts appear once |
 | The user opens the app switcher while one of those Gem prompts is open or closing | Gem is covered once the user moves to another app or the Home Screen | Gem cannot tell the switcher from its own prompt closing |
 | A WalletConnect request is open when the lock period passes | the lock still re-engages; the request cannot hold it off | |
@@ -62,11 +90,7 @@ flowchart LR
 | The node does not answer, or answers for another network | both apps show the error in its own row below the field and Import stays off | the address is valid, so the error belongs to the check, as a failed token lookup does |
 | The app has offered push | it asks again no sooner than 30 days later, unless the user turned push off | |
 | The user taps a push | the app switches to the wallet the push belongs to, then opens the transaction, the asset or the chat | |
-| A newer release exists | "New update available!" at launch, with Update and Skip, and in About Us | |
 | The user taps Update in the Mac app | the DMG of that version downloads, and Update App in About Us downloads the latest DMG | the Mac app is installed from a DMG, not a store |
-| The update is required | no Skip | |
-| The user closes the update prompt | it counts as Skip | |
-| The user skipped a version | that version is not offered again | |
 | The user long-presses Version | Developer turns on or off | |
 | After the fifth launch | the app asks once for a store review | |
 

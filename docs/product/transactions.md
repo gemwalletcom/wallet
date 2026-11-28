@@ -5,9 +5,8 @@ The Activity tab: everything the wallet sent, received, swapped or staked, group
 ```mermaid
 flowchart LR
     A[Transaction sent] --> B[Pending] --> C{Network result}
-    C --> D[Successful]
-    C --> E[Failed or Reverted]
-    B --> F[Push notification] --> G[Transaction details]
+    C --> D[Successful] --> F[Push notification] --> G[Transaction details]
+    C --> E[Failed or Reverted] --> F
 ```
 
 1. Activity lists transactions newest first under Today, Yesterday or the date, each with its type (Sent, Received, Swap, Stake and so on), the asset, the amount and its value, and a Pending badge while it is unconfirmed; filters narrow by type and network.
@@ -61,25 +60,32 @@ One transaction can move funds to several addresses, such as an exchange payout 
 
 ## Push notifications
 
-A settled transaction pushes to every device subscribed to the wallet. A failed one pushes only to the sender, naming the action with the same word as the successful push; a failed incoming transaction pushes nothing, because nothing arrived.
+```mermaid
+flowchart TD
+    A[Transaction settles] --> B{Successful?}
+    B -- yes --> C[Push to every device subscribed to the wallet]
+    B -- no --> D{Incoming?}
+    D -- yes --> E[No push, nothing arrived]
+    D -- no --> F[Push to the sender only, with the successful push's word for the action]
+```
 
-| Type | Successful | Failed or Reverted |
-|---|---|---|
-| Transfer, sent | 💸 Sent: 1 SOL<br>To 7YjV…RACA | ❌ Transfer: Failed<br>To 7YjV…RACA |
-| Transfer, received | 💰 Received: 1 SOL<br>From 7YjV…RACA | no push |
-| NFT, sent | 🖼️ Sent NFT: #1234…<br>To 7YjV…RACA | ❌ Transfer: Failed<br>To 7YjV…RACA |
-| NFT, received | 🖼️ Received NFT: #1234…<br>From 7YjV…RACA | no push |
-| Swap | 🔄 Swap from USDC to SOL<br>1 USDC > 0.0084 SOL | ❌ Swap: Failed |
-| Token approval | ✅ Token Approval USDC<br>To Uniswap | ❌ Token Approval: Failed |
-| Stake | 🔒 Stake 10 SOL<br>To Everstake | ❌ Stake: Failed |
-| Unstake | 🔒 Unstake 10 SOL<br>From Everstake | ❌ Unstake: Failed |
-| Redelegate | 🔄 Redelegate 10 SOL<br>To Everstake | ❌ Redelegate: Failed |
-| Claim rewards | 🎁 Claim Rewards 0.1 SOL | ❌ Claim Rewards: Failed |
-| Withdraw, stake or earn | 🔓 Withdraw 10 SOL<br>From Everstake | ❌ Withdraw: Failed |
-| Earn deposit | 🔒 Stake 10 USDC<br>To Yo | ❌ Stake: Failed |
-| Freeze, Unfreeze | Freeze 10 TRX, Unfreeze 10 TRX | ❌ Freeze: Failed, ❌ Unfreeze: Failed |
-| Contract call | 💸 Sent: 0.5 SOL<br>To JUP6…TaV4 | ❌ Smart Contract: Failed |
-| Perpetual open, close | 📈 Long BTC<br>Entered at $65,000 🚀; 📉 Short BTC<br>You made $12 💰 | no push; only filled Hyperliquid orders are recorded |
-| Asset activation, perpetual modify | no push | no push |
+| Type | Successful title | Successful body | Failed or Reverted title | Failed or Reverted body |
+|---|---|---|---|---|
+| Transfer, sent | 💸 Sent: 1 SOL | To 7YjV…RACA | ❌ Transfer: Failed | To 7YjV…RACA |
+| Transfer, received | 💰 Received: 1 SOL | From 7YjV…RACA | no push | |
+| NFT, sent | 🖼️ Sent NFT: #1234… | To 7YjV…RACA | ❌ Transfer: Failed | To 7YjV…RACA |
+| NFT, received | 🖼️ Received NFT: #1234… | From 7YjV…RACA | no push | |
+| Swap | 🔄 Swap from USDC to SOL | 1 USDC > 0.0084 SOL | ❌ Swap: Failed | |
+| Token approval | ✅ Token Approval USDC | To Uniswap | ❌ Token Approval: Failed | |
+| Stake | 🔒 Stake 10 SOL | To Everstake | ❌ Stake: Failed | |
+| Unstake | 🔒 Unstake 10 SOL | From Everstake | ❌ Unstake: Failed | |
+| Redelegate | 🔄 Redelegate 10 SOL | To Everstake | ❌ Redelegate: Failed | |
+| Claim rewards | 🎁 Claim Rewards 0.1 SOL | | ❌ Claim Rewards: Failed | |
+| Withdraw, stake or earn | 🔓 Withdraw 10 SOL | From Everstake | ❌ Withdraw: Failed | |
+| Earn deposit | 🔒 Stake 10 USDC | To Yo | ❌ Stake: Failed | |
+| Freeze, Unfreeze | Freeze 10 TRX, Unfreeze 10 TRX | | ❌ Freeze: Failed, ❌ Unfreeze: Failed | |
+| Contract call | 💸 Sent: 0.5 SOL | To JUP6…TaV4 | ❌ Smart Contract: Failed | |
+| Perpetual open, close | 📈 Long BTC; 📉 Short BTC | Entered at $65,000 🚀; You made $12 💰 | no push; only filled Hyperliquid orders are recorded | |
+| Asset activation, perpetual modify | no push | | no push | |
 
-The second line is the push body; a failed swap, approval, stake action or contract call has none. A failed transfer says Transfer rather than Sent, because nothing was sent.
+A failed swap, approval, stake action or contract call has no body. A failed transfer says Transfer rather than Sent, because nothing was sent.

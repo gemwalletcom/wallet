@@ -22,10 +22,36 @@ flowchart LR
 
 ## Expected results
 
+Going back to a dapp on the same phone that opened Gem:
+
+```mermaid
+flowchart TD
+    A[The user approves or rejects] --> B{Gem failed to answer or refused?}
+    B -- yes --> S[Gem stays open and shows why]
+    B -- no --> C{More than 10 minutes since the dapp opened Gem?}
+    C -- yes --> T[Gem stays open]
+    C -- no --> D{Other requests waiting?}
+    D -- yes --> W[Goes back once the last one is answered] --> E
+    D -- no --> E{The dapp names an app or page Gem may open?}
+    E -- yes --> P[That app or page]
+    E -- no --> O[The app that opened Gem]
+```
+
+A dapp asking to switch network:
+
+```mermaid
+flowchart TD
+    A[A dapp asks to switch network] --> B{Gem supports it?}
+    B -- no --> U[The dapp is told the network is unknown]
+    B -- yes --> C{Connected only on non-Ethereum networks?}
+    C -- yes --> U
+    C -- no, the wallet has an account there --> E[The network joins the connection, the dapp switches, no review]
+```
+
 | When | Expected | Why |
 |---|---|---|
 | The dapp fails verification | the proposal or one-click sign-in shows it before the user connects | |
-| A dapp on the same phone opened Gem to connect, sign in or answer a request | once the user approves or rejects, Gem goes back to the dapp: to the app or page the dapp names, otherwise to the app that opened Gem | the user started in the dapp and finishes there; a code scanned from another device stays in Gem |
+| A dapp on the same phone opened Gem to connect, sign in or answer a request | once the user approves or rejects, Gem goes back to the dapp | the user started in the dapp and finishes there; a code scanned from another device stays in Gem |
 | A dapp on the same phone opened Gem with several requests waiting | Gem goes back once the last of them is answered | going back after the first would leave the others unanswered |
 | A request Gem fails to answer, such as a signature that failed | Gem stays open and shows why | the user needs to read the failure |
 | Gem refuses a connection or sign-in itself, such as a site flagged as malicious or not the app it names, networks it does not support or no wallet for them | Gem stays open and shows why, even when a dapp on the same phone opened it | the user needs to read the refusal; going back would hide it |
@@ -38,7 +64,7 @@ flowchart LR
 | A new request arrives while an approved request or connection is still being sent | the answer still reaches its dapp | the user already approved it |
 | A request, connection or sign-in is rejected while its approval is still being prepared | the dapp gets one answer, the first one finished | a dapp told both could act on either |
 | The same connection code is opened again while its proposal is on screen | the proposal stays; approving or rejecting it closes it | a code opened again while its proposal is shown is subscribed to once and leaves that proposal as it is |
-| A second connection is approved before the first dapp confirms its own | each connection is listed under, and signs with, the wallet it was approved with | a request is reviewed and signed by its connection's wallet (`the connection is listed under the wallet that approved it`) |
+| A second connection is approved before the first dapp confirms its own | each connection is listed under, and signs with, the wallet it was approved with | a request is reviewed and signed by its connection's wallet |
 | The app is opened with a dapp already connected and a new dapp's code arrives at once | the new proposal shows and can be approved | the client is set up once, so the proposal arrives once and no copy of it is refused, which the dapp would see as a failed connection |
 | A request has expired | "Request expired"; it cannot be approved and is never signed | |
 | A request names no expiry | it expires 15 minutes after it arrives | WalletConnect's own dapp library stops waiting for an answer after 15 minutes, so a request sent days ago must not show when the app next opens |
@@ -71,7 +97,7 @@ flowchart LR
 | A TRON request stakes, unstakes, votes, withdraws, or delegates or reclaims energy or bandwidth | the review shows the action and the TRX amount, plus the receiver, validators and resource it names, and the lock time when a delegation is locked; Confirm stays open | the review shows everything that leaves the wallet, and energy-rental dapps send delegations legitimately |
 | An approval or permit names a spender that is a wallet rather than a contract, including a wallet running delegated EIP-7702 code | a warning on the review | approving a wallet is how drainers take tokens, and a delegated wallet is still moved by whoever holds its key |
 | A dapp asks to switch to a network Gem supports where the wallet has an account | the network joins the connection and the dapp switches, with no review | the address is the same on every Ethereum-style network, so nothing new is shared |
-| A dapp asks to switch to a network Gem does not support | the dapp is told the network is unknown; nothing shows | |
+| A dapp asks to switch to a network Gem does not support | nothing shows | |
 | A dapp connected only on non-Ethereum networks asks to switch | the dapp is told the network is unknown | it was never given the Ethereum address |
 | A WalletConnect Pay link | a payment review instead of a connection (see [Transfer](transfer.md)) | |
 | A WalletConnect Pay verification page is over https on the payment's own host | it loads | |

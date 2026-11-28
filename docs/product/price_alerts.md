@@ -15,6 +15,15 @@ flowchart LR
 
 ## Expected results
 
+```mermaid
+flowchart TD
+    A[The user adds an alert] --> B{Notifications on?}
+    B -- yes --> K[Alert kept]
+    B -- no --> C[The app asks for notifications]
+    C -- allowed --> D[Notifications back on] --> K
+    C -- refused --> E[Nothing kept, no confirmation, Enable Price Alerts stays off]
+```
+
 | When | Expected | Why |
 |---|---|---|
 | The user opens Add an asset | any asset can be picked; pinned assets come first, then the wallet's visible assets by value, then the rest by rank, as in the wallet | the list is capped, so ordering by rank alone can leave out an asset the user holds |
@@ -25,9 +34,10 @@ flowchart LR
 | The price sets a new all-time high | the automatic alert pushes the new high, at most once per day; a price still above the old high but below the new one sends nothing | the server raises the stored high to each new price as it saves it, so a price at that high is the new high |
 | An asset's automatic alert and targets are both off | its Price Alerts screen shows the empty state, and only then | |
 | The user turns Enable Price Alerts off or on | the server is told at once; if it cannot be reached, the choice is kept, the error is shown and the next sync sends it | price alerts are pushed while the app is closed, so waiting for the next app open would keep pushing alerts the user turned off |
-| The user enables an alert but refuses notifications | nothing changes: no alert is kept, no confirmation is shown, the Enable Price Alerts switch stays off | an alert that can never be delivered is not kept |
-| The user adds an alert while Enable Price Alerts is on but notifications are off | the app asks for notifications first; allowed turns notifications back on and keeps the alert, refused keeps nothing | the server pushes price alerts only to a device with notifications on |
-| The user taps a price alert push | the asset's chart opens, in any wallet, whether or not it has an account on that network | alerts belong to the device, not the wallet, and the Price Alerts list opens the chart the same way || Alerts come back for assets the app has not loaded yet, such as after reinstalling | every alert is listed | the server still pushes them, so the user must be able to see and delete them |
+| The user enables an alert but refuses notifications | nothing changes | an alert that can never be delivered is not kept |
+| The user adds an alert while Enable Price Alerts is on but notifications are off | the app asks for notifications first | the server pushes price alerts only to a device with notifications on |
+| The user taps a price alert push | the asset's chart opens, in any wallet, whether or not it has an account on that network | alerts belong to the device, not the wallet, and the Price Alerts list opens the chart the same way |
+| Alerts come back for assets the app has not loaded yet, such as after reinstalling | every alert is listed | the server still pushes them, so the user must be able to see and delete them |
 
 ## Toasts
 
