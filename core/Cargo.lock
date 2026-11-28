@@ -2759,6 +2759,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "gem_mantle"
+version = "2.114.105"
+dependencies = [
+ "alloy-primitives",
+ "alloy-sol-types",
+ "async-trait",
+ "futures",
+ "gem_client",
+ "gem_evm",
+ "gem_jsonrpc",
+ "gem_mantle",
+ "gem_optimism",
+ "gem_reqwest",
+ "num-bigint 0.5.1",
+ "primitives",
+ "serde_json",
+ "settings",
+ "tokio",
+]
+
+[[package]]
 name = "gem_monad"
 version = "2.114.105"
 dependencies = [
@@ -3117,6 +3138,7 @@ dependencies = [
  "gem_hypercore",
  "gem_jsonrpc",
  "gem_keystore",
+ "gem_mantle",
  "gem_monad",
  "gem_near",
  "gem_optimism",

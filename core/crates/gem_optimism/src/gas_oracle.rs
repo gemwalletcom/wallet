@@ -39,7 +39,7 @@ impl<C: Client + Clone> OptimismGasOracle<C> {
         Self { client }
     }
 
-    async fn l1_fee(&self, data: Vec<u8>) -> Result<BigInt, Box<dyn Error + Sync + Send>> {
+    pub async fn l1_fee(&self, data: Vec<u8>) -> Result<BigInt, Box<dyn Error + Sync + Send>> {
         let fee = self.client.call_contract(OPTIMISM_GAS_PRICE_ORACLE_CONTRACT.parse()?, IGasPriceOracle::getL1FeeCall { data: Bytes::from(data) }).await?;
         Ok(BigInt::from(u256_to_biguint(&fee)))
     }
