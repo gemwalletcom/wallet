@@ -3,8 +3,7 @@ use std::time::Duration;
 
 use config_keys::ConfigKey;
 use number_formatter::BigNumberFormatter;
-use primitives::{Asset, Price, Transaction, TransactionState, TransactionType, transaction_metadata_types::TransactionAssetTransfersMetadata};
-use serde::Deserialize;
+use primitives::{Asset, Price, Transaction, TransactionState, TransactionType};
 use swapper::cross_chain::{self, SendAddressMap};
 
 use crate::config::ConfigCacher;
@@ -81,11 +80,7 @@ impl StoreTransactionsConsumerConfig {
     }
 
     pub fn is_transaction_within_asset_transfer_limit(&self, transaction: &Transaction) -> bool {
-        transaction
-            .metadata
-            .as_ref()
-            .and_then(|metadata| TransactionAssetTransfersMetadata::deserialize(metadata).ok())
-            .is_none_or(|metadata| metadata.asset_transfers.len() <= self.max_asset_transfer_count)
+        transaction.asset_transfers_metadata().is_none_or(|metadata| metadata.asset_transfers.len() <= self.max_asset_transfer_count)
     }
 }
 
