@@ -263,7 +263,7 @@ One transaction can pay several recipients. Core keeps one record per hash with 
 | Cardano | Outputs to several addresses | None seen | ✅ | [Cardano](../core/crates/gem_cardano/src/provider/transactions_mapper.rs) |
 | EVM chains | ERC-20 transfers from the sender, its payout contract or its smart account | Coinbase on Ethereum and Base; Binance on Ethereum, Base, Polygon and Arbitrum; MEXC on Ethereum. None seen on BNB Chain | ✅ | [EVM](../core/crates/gem_evm/src/rpc/mapper.rs) |
 | Ethereum, Base | Native coin paid by a contract's internal calls | Coinbase, for single withdrawals too | ❌ | [EVM](../core/crates/gem_evm/src/rpc/mapper.rs) |
-| Solana | Several System or SPL token transfers | Binance (45% of its withdrawals), Bitget | ❌ | [Solana](../core/crates/gem_solana/src/provider/transaction_mapper.rs) |
+| Solana | Several System transfers, or several SPL token transfers | Binance (45% of its withdrawals), Bitget | ✅ | [Solana](../core/crates/gem_solana/src/provider/transaction_mapper.rs) |
 | Tron | A contract paying several TRC-20 transfers | None seen | ❌ | [Tron](../core/crates/gem_tron/src/provider/transactions_mapper.rs) |
 | TON | One wallet message per recipient, including highload wallets | Binance, Bybit, MEXC, Bitget | ✅ | [TON](../core/crates/gem_ton/src/provider/transactions_mapper.rs) |
 | Polkadot | `utility.batch`, `batchAll` or `forceBatch` of balance transfers | Binance and one unlabeled exchange | ✅ | [Polkadot](../core/crates/gem_polkadot/src/provider/transactions_mapper.rs) |
@@ -432,5 +432,4 @@ This backlog only includes gaps that apply to an existing Gem chain, an active p
 | Chainflip | Support swaps from Bitcoin; currently destination-only | Bitcoin | <sub>[source-chain guard](../core/crates/swapper/src/chainflip/provider.rs) · [Core asset mapping](../core/crates/swapper/src/chainflip/client/model.rs) · [provider chains](https://docs.chainflip.io/protocol/supported-chains-assets/chains-assets)</sub> | 🏗️ |
 | NEAR Intents | Support HyperCore destinations with explicit perps balance handling | HyperCore | <sub>[Core mapping](../core/crates/swapper/src/near_intents/assets.rs) · [HyperCore payouts](https://docs.near-intents.org/integration/distribution-channels/1click-api/hyperliquid)</sub> | 🏗️ |
 | Bridgers | Expand chain support | Ethereum, Solana, Bitcoin, Litecoin and Dogecoin as source, Unichain, ZKsync, Tron | <sub>[Core mapping](../core/crates/swapper/src/bridgers/asset.rs) · [live token API](https://api.bridgers.xyz/api/exchangeRecord/getToken)</sub> | 🏗️ |
-| Transactions | Record batch transfers | Solana | <sub>[Core mapper](../core/crates/gem_solana/src/provider/transaction_mapper.rs) · [Multi-transfer transactions](#multi-transfer-transactions)</sub> | 🏗️ |
 | Transactions | Record native coin paid by a contract's internal calls | Ethereum, Base | <sub>[Core mapper](../core/crates/gem_evm/src/rpc/mapper.rs) · [Multi-transfer transactions](#multi-transfer-transactions)</sub> | 🏗️ |
