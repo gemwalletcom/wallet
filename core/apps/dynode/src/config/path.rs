@@ -40,15 +40,18 @@ pub(crate) fn path_without_query(path: &str) -> &str {
     path.split_once('?').map_or(path, |(path, _)| path)
 }
 
-const VALUE_SEGMENT_MIN_LEN: usize = 16;
-
 pub(crate) fn path_route(path: &str) -> String {
     path_without_query(path).split('/').map(|segment| if is_value_segment(segment) { "*" } else { segment }).collect::<Vec<_>>().join("/")
 }
 
 fn is_value_segment(segment: &str) -> bool {
-    let digits = segment.bytes().filter(u8::is_ascii_digit).count();
-    segment.starts_with("0x") || (digits > 0 && (digits == segment.len() || (segment.len() >= VALUE_SEGMENT_MIN_LEN && !segment.contains('.'))))
+    segment.bytes().any(|byte| byte.is_ascii_digit()) && !is_version_segment(segment) && !segment.contains('.')
+}
+
+fn is_version_segment(segment: &str) -> bool {
+    segment
+        .strip_prefix('v')
+        .is_some_and(|version| version.starts_with(|char: char| char.is_ascii_digit()) && version.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit()))
 }
 
 #[cfg(test)]

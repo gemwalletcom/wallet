@@ -3,6 +3,8 @@ use gem_encoding::encode_base64_url;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::config::{RPC_ROUTE, path::path_route};
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct JsonRpcCall {
     pub jsonrpc: String,
@@ -126,6 +128,13 @@ impl RequestType {
         match self {
             Self::JsonRpc(json_rpc) => json_rpc.get_methods_for_metrics(),
             Self::Regular { path, .. } => vec![path.clone()],
+        }
+    }
+
+    pub fn route(&self) -> String {
+        match self {
+            Self::JsonRpc(_) => RPC_ROUTE.to_string(),
+            Self::Regular { path, .. } => path_route(path),
         }
     }
 
