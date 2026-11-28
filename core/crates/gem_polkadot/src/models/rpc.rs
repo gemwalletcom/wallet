@@ -6,6 +6,8 @@ use primitives::DateTime;
 use serde::{Deserialize, Serialize};
 use serde_serializers::{deserialize_biguint_from_str, deserialize_option_biguint_from_str, deserialize_u64_from_str};
 
+use crate::constants::{BATCH_ITEM_FAILURE_EVENT, BATCH_ITEM_SUCCESS_EVENT, UTILITY_PALLET};
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct BlockHeader {
     #[serde(deserialize_with = "deserialize_u64_from_str")]
@@ -27,6 +29,23 @@ pub struct Extrinsic {
     pub success: bool,
     pub args: ExtrinsicArguments,
     pub signature: Option<Signature>,
+    #[serde(default)]
+    pub events: Vec<ExtrinsicEvent>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExtrinsicEvent {
+    pub method: ExtrinsicMethod,
+}
+
+impl ExtrinsicEvent {
+    pub fn batch_item_success(&self) -> Option<bool> {
+        match (self.method.pallet.as_str(), self.method.method.as_str()) {
+            (UTILITY_PALLET, BATCH_ITEM_SUCCESS_EVENT) => Some(true),
+            (UTILITY_PALLET, BATCH_ITEM_FAILURE_EVENT) => Some(false),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -73,6 +92,12 @@ pub struct ExtrinsicCalls {
 pub struct Call {
     pub method: ExtrinsicMethod,
     pub args: CallArgs,
+}
+
+impl Call {
+    pub fn transfer(&self) -> (&str, &str, &BigUint) {
+        (&self.method.method, &self.args.dest.id, &self.args.value)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

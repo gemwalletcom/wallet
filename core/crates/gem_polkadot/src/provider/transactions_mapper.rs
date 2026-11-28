@@ -2,7 +2,7 @@ use primitives::transaction_metadata_types::{TransactionAssetTransfer, Transacti
 use primitives::{DateTime, Transaction, TransactionState, TransactionType, chain::Chain};
 
 use crate::constants::{TRANSACTION_TYPE_TRANSFER_ALLOW_DEATH, TRANSACTION_TYPE_TRANSFER_KEEP_ALIVE};
-use crate::models::rpc::{Block, Extrinsic, ExtrinsicArguments};
+use crate::models::rpc::{Block, Call, Extrinsic, ExtrinsicArguments, ExtrinsicEvent};
 
 pub fn map_transactions(chain: Chain, block: Block) -> Vec<Transaction> {
     let created_at = block.extrinsics.iter().find_map(|ext| match &ext.args {
@@ -20,17 +20,21 @@ pub fn map_transactions(chain: Chain, block: Block) -> Vec<Transaction> {
 pub fn map_transaction(chain: Chain, transaction: Extrinsic, created_at: DateTime) -> Option<Transaction> {
     let from = transaction.signature?.signer.id;
     let calls = match &transaction.args {
-        ExtrinsicArguments::Transfer(transfer) => vec![(&transaction.method.method, &transfer.dest.id, &transfer.value)],
-        ExtrinsicArguments::Transfers(transfers) => transfers.calls.iter().map(|call| (&call.method.method, &call.args.dest.id, &call.args.value)).collect(),
+        ExtrinsicArguments::Transfer(transfer) => vec![(transaction.method.method.as_str(), transfer.dest.id.as_str(), &transfer.value)],
+        ExtrinsicArguments::Transfers(transfers) if transaction.success => {
+            let item_results = transaction.events.iter().filter_map(ExtrinsicEvent::batch_item_success);
+            transfers.calls.iter().zip(item_results).filter(|(_, success)| *success).map(|(call, _)| call.transfer()).collect()
+        }
+        ExtrinsicArguments::Transfers(transfers) => transfers.calls.iter().map(Call::transfer).collect(),
         ExtrinsicArguments::Timestamp(_) | ExtrinsicArguments::Other(_) => vec![],
     };
     let asset_transfers = calls
         .into_iter()
-        .filter(|(method, _, _)| [TRANSACTION_TYPE_TRANSFER_ALLOW_DEATH, TRANSACTION_TYPE_TRANSFER_KEEP_ALIVE].contains(&method.as_str()))
+        .filter(|(method, _, _)| [TRANSACTION_TYPE_TRANSFER_ALLOW_DEATH, TRANSACTION_TYPE_TRANSFER_KEEP_ALIVE].contains(method))
         .map(|(_, to, value)| TransactionAssetTransfer {
             asset_id: chain.as_asset_id(),
             from: from.clone(),
-            to: to.clone(),
+            to: to.to_string(),
             value: value.clone(),
         })
         .collect::<Vec<_>>();
@@ -57,6 +61,8 @@ pub fn map_transaction(chain: Chain, transaction: Extrinsic, created_at: DateTim
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::constants::{BATCH_ITEM_FAILURE_EVENT, BATCH_ITEM_SUCCESS_EVENT, UTILITY_PALLET};
+    use crate::models::rpc::ExtrinsicMethod;
     use num_bigint::BigUint;
     use primitives::{Chain, TransactionDirection};
 
@@ -123,6 +129,43 @@ mod tests {
         for (to, value) in recipients {
             let wallet = transactions[0].finalize(vec![to.to_string()]);
             assert_eq!((wallet.to.as_str(), wallet.value, wallet.direction, wallet.metadata), (to, BigUint::from(value), TransactionDirection::Incoming, None));
+        }
+    }
+
+    #[test]
+    fn test_map_transactions_batch_skips_calls_that_did_not_run() {
+        let recipients = [
+            "16Pz3rHUJDomUn4MfJvd3xoqqgUS4ZpVurwhXtSD4ESUWq4c",
+            "13b1egByyUZtUqn3ZVKRqLPvjXeg1UUc2eVNdSzP5peoCvRf",
+            "16aV4vpCyu2jER4b9LnBtYMqocv9UGpmE5y4yyvVsWs4g3yo",
+        ];
+        let item = |method: &str| ExtrinsicEvent {
+            method: ExtrinsicMethod {
+                pallet: UTILITY_PALLET.to_string(),
+                method: method.to_string(),
+            },
+        };
+
+        for (success, items, state, expected) in [
+            (
+                true,
+                vec![BATCH_ITEM_SUCCESS_EVENT, BATCH_ITEM_FAILURE_EVENT, BATCH_ITEM_SUCCESS_EVENT],
+                TransactionState::Confirmed,
+                vec![recipients[0], recipients[2]],
+            ),
+            (true, vec![BATCH_ITEM_SUCCESS_EVENT], TransactionState::Confirmed, vec![recipients[0]]),
+            (false, vec![], TransactionState::Failed, recipients.to_vec()),
+        ] {
+            let mut block: Block = serde_json::from_str(include_str!("../../testdata/sidecar_asset_hub_batch_block.json")).unwrap();
+            block.extrinsics[2].success = success;
+            block.extrinsics[2].events = items.into_iter().map(item).collect();
+
+            let transaction = map_transactions(Chain::Polkadot, block).remove(0);
+            let transfers = transaction
+                .asset_transfers_metadata()
+                .map_or_else(|| vec![transaction.to.clone()], |metadata| metadata.asset_transfers.into_iter().map(|transfer| transfer.to).collect());
+
+            assert_eq!((transaction.state, transfers), (state, expected.into_iter().map(String::from).collect::<Vec<_>>()));
         }
     }
 

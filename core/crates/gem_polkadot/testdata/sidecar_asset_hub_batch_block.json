@@ -79,7 +79,174 @@
         "signer": {
           "id": "15KrRgSPPo5ta7pmDfXihfdpfFRkQ2dMKS5AfjhAYGUiMNqE"
         }
-      }
+      },
+      "events": [
+        {
+          "method": {
+            "pallet": "balances",
+            "method": "Withdraw"
+          },
+          "data": [
+            "15KrRgSPPo5ta7pmDfXihfdpfFRkQ2dMKS5AfjhAYGUiMNqE",
+            "13852058"
+          ]
+        },
+        {
+          "method": {
+            "pallet": "system",
+            "method": "NewAccount"
+          },
+          "data": [
+            "16Pz3rHUJDomUn4MfJvd3xoqqgUS4ZpVurwhXtSD4ESUWq4c"
+          ]
+        },
+        {
+          "method": {
+            "pallet": "balances",
+            "method": "Endowed"
+          },
+          "data": [
+            "16Pz3rHUJDomUn4MfJvd3xoqqgUS4ZpVurwhXtSD4ESUWq4c",
+            "2056141300000"
+          ]
+        },
+        {
+          "method": {
+            "pallet": "balances",
+            "method": "Transfer"
+          },
+          "data": [
+            "15KrRgSPPo5ta7pmDfXihfdpfFRkQ2dMKS5AfjhAYGUiMNqE",
+            "16Pz3rHUJDomUn4MfJvd3xoqqgUS4ZpVurwhXtSD4ESUWq4c",
+            "2056141300000"
+          ]
+        },
+        {
+          "method": {
+            "pallet": "utility",
+            "method": "ItemCompleted"
+          },
+          "data": []
+        },
+        {
+          "method": {
+            "pallet": "system",
+            "method": "NewAccount"
+          },
+          "data": [
+            "13b1egByyUZtUqn3ZVKRqLPvjXeg1UUc2eVNdSzP5peoCvRf"
+          ]
+        },
+        {
+          "method": {
+            "pallet": "balances",
+            "method": "Endowed"
+          },
+          "data": [
+            "13b1egByyUZtUqn3ZVKRqLPvjXeg1UUc2eVNdSzP5peoCvRf",
+            "7980766240700"
+          ]
+        },
+        {
+          "method": {
+            "pallet": "balances",
+            "method": "Transfer"
+          },
+          "data": [
+            "15KrRgSPPo5ta7pmDfXihfdpfFRkQ2dMKS5AfjhAYGUiMNqE",
+            "13b1egByyUZtUqn3ZVKRqLPvjXeg1UUc2eVNdSzP5peoCvRf",
+            "7980766240700"
+          ]
+        },
+        {
+          "method": {
+            "pallet": "utility",
+            "method": "ItemCompleted"
+          },
+          "data": []
+        },
+        {
+          "method": {
+            "pallet": "system",
+            "method": "NewAccount"
+          },
+          "data": [
+            "16aV4vpCyu2jER4b9LnBtYMqocv9UGpmE5y4yyvVsWs4g3yo"
+          ]
+        },
+        {
+          "method": {
+            "pallet": "balances",
+            "method": "Endowed"
+          },
+          "data": [
+            "16aV4vpCyu2jER4b9LnBtYMqocv9UGpmE5y4yyvVsWs4g3yo",
+            "630219983900"
+          ]
+        },
+        {
+          "method": {
+            "pallet": "balances",
+            "method": "Transfer"
+          },
+          "data": [
+            "15KrRgSPPo5ta7pmDfXihfdpfFRkQ2dMKS5AfjhAYGUiMNqE",
+            "16aV4vpCyu2jER4b9LnBtYMqocv9UGpmE5y4yyvVsWs4g3yo",
+            "630219983900"
+          ]
+        },
+        {
+          "method": {
+            "pallet": "utility",
+            "method": "ItemCompleted"
+          },
+          "data": []
+        },
+        {
+          "method": {
+            "pallet": "utility",
+            "method": "BatchCompleted"
+          },
+          "data": []
+        },
+        {
+          "method": {
+            "pallet": "balances",
+            "method": "Deposit"
+          },
+          "data": [
+            "13UVJyLkAxdQn6zM3Gz49SmCLi8SZW3bdtm7DTY29ScavqW2",
+            "13852058"
+          ]
+        },
+        {
+          "method": {
+            "pallet": "transactionPayment",
+            "method": "TransactionFeePaid"
+          },
+          "data": [
+            "15KrRgSPPo5ta7pmDfXihfdpfFRkQ2dMKS5AfjhAYGUiMNqE",
+            "13852058",
+            "0"
+          ]
+        },
+        {
+          "method": {
+            "pallet": "system",
+            "method": "ExtrinsicSuccess"
+          },
+          "data": [
+            {
+              "weight": {
+                "refTime": "770099476",
+                "proofSize": "18169"
+              },
+              "class": "Normal",
+              "paysFee": "Yes"
+            }
+          ]
+        }
+      ]
     }
   ]
 }
