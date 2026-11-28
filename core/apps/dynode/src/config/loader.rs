@@ -203,6 +203,7 @@ mod tests {
                 path: None,
                 url: "https://${HOST}/override".to_string(),
                 fallback: true,
+                relay: false,
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };

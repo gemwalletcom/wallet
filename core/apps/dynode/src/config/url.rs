@@ -7,6 +7,8 @@ use url::Url as UrlParser;
 pub struct Url {
     pub url: String,
     pub headers: Option<HashMap<String, String>>,
+    #[serde(default)]
+    pub relay: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -16,6 +18,8 @@ pub struct Override {
     pub url: String,
     #[serde(default = "default_fallback")]
     pub fallback: bool,
+    #[serde(default)]
+    pub relay: bool,
 }
 
 fn default_fallback() -> bool {
@@ -27,6 +31,7 @@ impl Override {
         Url {
             url: self.url.clone(),
             headers: active_url.headers.clone(),
+            relay: self.relay,
         }
     }
 }

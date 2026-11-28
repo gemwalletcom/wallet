@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use crate::config::WebhookConfig;
 use crate::proxy::proxy_request::ProxyRequest;
+use crate::proxy::request_url::RequestUrl;
 
 #[derive(Debug, Clone)]
 pub struct DynodeBroadcastWebhookClient {
@@ -37,8 +38,8 @@ impl DynodeBroadcastWebhookClient {
         }
     }
 
-    pub fn notify_broadcast(&self, request: &ProxyRequest, response_status: u16, response_body: &[u8], broadcast_providers: &BroadcastProviders) {
-        if !self.should_notify(request, response_status, broadcast_providers) {
+    pub fn notify_broadcast(&self, request: &ProxyRequest, url: &RequestUrl, response_status: u16, response_body: &[u8], broadcast_providers: &BroadcastProviders) {
+        if !self.should_notify(request, url, response_status, broadcast_providers) {
             return;
         }
 
@@ -49,8 +50,8 @@ impl DynodeBroadcastWebhookClient {
         self.spawn_notify(payload, request.id.clone());
     }
 
-    fn should_notify(&self, request: &ProxyRequest, response_status: u16, broadcast_providers: &BroadcastProviders) -> bool {
-        self.enabled && !self.url.is_empty() && !self.token.is_empty() && request.is_broadcast(broadcast_providers) && is_success_status(response_status)
+    fn should_notify(&self, request: &ProxyRequest, url: &RequestUrl, response_status: u16, broadcast_providers: &BroadcastProviders) -> bool {
+        self.enabled && !self.url.is_empty() && !self.token.is_empty() && !url.relay && request.is_broadcast(broadcast_providers) && is_success_status(response_status)
     }
 
     fn extract_payload(&self, request: &ProxyRequest, response_body: &[u8], broadcast_providers: &BroadcastProviders) -> Option<TransactionId> {
@@ -108,6 +109,30 @@ mod tests {
     use reqwest::Method;
 
     use super::*;
+    use crate::config::Url;
+
+    #[test]
+    fn test_should_notify() {
+        let client = DynodeBroadcastWebhookClient::new(WebhookConfig {
+            enabled: true,
+            url: "https://api.example/webhook".to_string(),
+            token: "token".to_string(),
+        });
+        let providers = BroadcastProviders::from_chains([Chain::HyperCore]);
+        let request = ProxyRequest::mock(Chain::HyperCore, Method::POST, "/exchange", br#"{"action":{"type":"updateLeverage"},"nonce":123}"#);
+        let node = RequestUrl::from_parts(Url::mock("https://api.hyperliquid.xyz"), "/exchange").unwrap();
+        let relay = RequestUrl::from_parts(
+            Url {
+                relay: true,
+                ..Url::mock("https://eu.gemnodes.com/hypercore")
+            },
+            "/exchange",
+        )
+        .unwrap();
+
+        assert!(client.should_notify(&request, &node, 200, &providers));
+        assert!(!client.should_notify(&request, &relay, 200, &providers));
+    }
 
     #[test]
     fn test_extract_payload() {

@@ -65,6 +65,7 @@ mod tests {
                 path: None,
                 url: "https://override.example".to_string(),
                 fallback,
+                relay: false,
             }]),
             ..ChainConfig::mock(Chain::Solana)
         };
@@ -87,12 +88,14 @@ mod tests {
                     path: None,
                     url: "https://relay.example/another-secret-key".to_string(),
                     fallback: false,
+                    relay: false,
                 },
                 Override {
                     rpc_method: None,
                     path: Some("/rest".to_string()),
                     url: "https://rest.example/rest-secret-key".to_string(),
                     fallback: false,
+                    relay: false,
                 },
             ]),
             ..ChainConfig::mock(Chain::Ethereum)
@@ -114,6 +117,7 @@ mod tests {
             path: None,
             url: "https://override.example".to_string(),
             fallback: true,
+            relay: false,
         };
 
         assert_eq!(Upstream::Node { index: 0, url: &url }.active_node(), Some(&url));

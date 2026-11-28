@@ -101,6 +101,7 @@ mod tests {
                 path: None,
                 url: "https://tx-relay.example.com".to_string(),
                 fallback: true,
+                relay: false,
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -115,6 +116,7 @@ mod tests {
                 path: None,
                 url: "https://tx-relay.example.com/tx/submit".to_string(),
                 fallback: true,
+                relay: false,
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -129,6 +131,7 @@ mod tests {
                 path: None,
                 url: "https://tx-relay.example.com".to_string(),
                 fallback: true,
+                relay: false,
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -143,6 +146,7 @@ mod tests {
                 path: None,
                 url: "https://fallback.example.com/v2/rpc".to_string(),
                 fallback: true,
+                relay: false,
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -157,6 +161,7 @@ mod tests {
                 path: Some("/api/v1/block".to_string()),
                 url: "https://api.example.com/v2/block".to_string(),
                 fallback: true,
+                relay: false,
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -171,6 +176,7 @@ mod tests {
                 path: None,
                 url: "https://tx-relay.example.com".to_string(),
                 fallback: true,
+                relay: false,
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
