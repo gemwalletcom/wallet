@@ -244,7 +244,7 @@ mod tests {
         for (transaction, (hash, recipients)) in transactions.iter().zip(batches) {
             assert_eq!((transaction.hash(), transaction.to.as_str(), transaction.value.clone()), (hash, recipients[0].0, BigUint::from(recipients[0].1)));
             assert_eq!(
-                serde_json::from_value::<TransactionAssetTransfersMetadata>(transaction.metadata.clone().unwrap()).unwrap().asset_transfers,
+                transaction.asset_transfers_metadata().unwrap().asset_transfers,
                 recipients.map(|(to, value)| TransactionAssetTransfer {
                     asset_id: STELLAR_USDC_ASSET_ID.clone(),
                     from: sender.to_string(),
