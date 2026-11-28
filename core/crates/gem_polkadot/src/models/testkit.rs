@@ -30,6 +30,7 @@ impl Extrinsic {
             success: true,
             args: ExtrinsicArguments::Other(serde_json::json!({})),
             signature: None,
+            events: vec![],
         }
     }
 }
