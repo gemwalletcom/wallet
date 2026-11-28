@@ -5,7 +5,7 @@ use serde::Deserialize;
 
 use crate::jsonrpc_types::RequestType;
 
-use super::allowlist::unlisted_route;
+use super::allowlist::request_route;
 use super::cache::ContractCacheConfig;
 use super::{AllowlistConfig, CacheRule, CacheRules, ChainConfig};
 
@@ -23,7 +23,7 @@ impl ChainTypesConfig {
 
         match self.chain_types.get(&chain_config.chain.chain_type()) {
             Some(config) => config.route(chain_config.chain, request_type),
-            None => Some(unlisted_route(request_type)),
+            None => Some(request_route(request_type)),
         }
     }
 
@@ -62,7 +62,7 @@ impl ChainTypeConfig {
             }
         }
 
-        (!has_rules).then(|| unlisted_route(request_type))
+        (!has_rules).then(|| request_route(request_type))
     }
 }
 

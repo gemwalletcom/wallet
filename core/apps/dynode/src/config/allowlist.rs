@@ -1,10 +1,9 @@
 use serde::Deserialize;
 
-use super::path::{PathRule, path_without_query};
+use super::path::{PathRule, path_route, path_without_query};
 use crate::jsonrpc_types::{JsonRpcRequest, RequestType};
 
 pub const RPC_ROUTE: &str = "rpc";
-const UNLISTED_ROUTE: &str = "unlisted";
 pub const REJECTED_ROUTE: &str = "rejected";
 
 #[derive(Debug, Default, Clone, Deserialize)]
@@ -18,7 +17,7 @@ impl AllowlistConfig {
 
     pub fn route(&self, request_type: &RequestType) -> Option<String> {
         if self.0.is_empty() {
-            return Some(unlisted_route(request_type));
+            return Some(request_route(request_type));
         }
 
         match request_type {
@@ -29,9 +28,9 @@ impl AllowlistConfig {
     }
 }
 
-pub(super) fn unlisted_route(request_type: &RequestType) -> String {
+pub(super) fn request_route(request_type: &RequestType) -> String {
     match request_type {
-        RequestType::Regular { .. } => UNLISTED_ROUTE.to_string(),
+        RequestType::Regular { path, .. } => path_route(path),
         RequestType::JsonRpc(_) => RPC_ROUTE.to_string(),
     }
 }
@@ -133,7 +132,11 @@ mod tests {
     fn test_empty_rules_are_unrestricted() {
         let config: AllowlistConfig = serde_json::from_value(json!([])).unwrap();
 
-        assert!(config.route(&RequestType::mock_jsonrpc("unknown_method")).is_some());
+        assert_eq!(config.route(&RequestType::mock_jsonrpc("unknown_method")).as_deref(), Some(RPC_ROUTE));
+        assert_eq!(
+            config.route(&RequestType::from_request("GET", "/v1/blocks/by_height/1215808983?with_transactions=true".to_string(), Bytes::new())).as_deref(),
+            Some("/v1/blocks/by_height/*")
+        );
     }
 
     #[test]

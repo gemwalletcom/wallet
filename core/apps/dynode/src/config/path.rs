@@ -40,11 +40,52 @@ pub(crate) fn path_without_query(path: &str) -> &str {
     path.split_once('?').map_or(path, |(path, _)| path)
 }
 
+const VALUE_SEGMENT_MIN_LEN: usize = 16;
+
+pub(crate) fn path_route(path: &str) -> String {
+    path_without_query(path).split('/').map(|segment| if is_value_segment(segment) { "*" } else { segment }).collect::<Vec<_>>().join("/")
+}
+
+fn is_value_segment(segment: &str) -> bool {
+    let digits = segment.bytes().filter(u8::is_ascii_digit).count();
+    segment.starts_with("0x") || (digits > 0 && (digits == segment.len() || (segment.len() >= VALUE_SEGMENT_MIN_LEN && !segment.contains('.'))))
+}
+
 #[cfg(test)]
 mod tests {
     use config::{Config, File, FileFormat};
 
     use super::*;
+
+    #[test]
+    fn test_path_route_collapses_values() {
+        for (path, route) in [
+            ("/v1/blocks/by_height/1215808983?with_transactions=true", "/v1/blocks/by_height/*"),
+            ("/v1/accounts/0x1/balance/0x1::aptos_coin::AptosCoin", "/v1/accounts/*/balance/*"),
+            ("/api/v2/tx/a733e50f7a6162529ab1153841c8ef0b9943c2e004ec0e7ecd659d23b9f5b9d", "/api/v2/tx/*"),
+            ("/api/v2/estimatefee/2", "/api/v2/estimatefee/*"),
+            ("/cosmos/bank/v1beta1/balances/cosmos1qypqxpq9qcrsszg2pvxq6rs0zqg3yyc5lzv7xu", "/cosmos/bank/v1beta1/balances/*"),
+            ("/v1/accounts/15oF4uVJwmo4TdGW7VfQxNLavjCXviqxT9S1MgbjMNHr6Sp5/balance-info", "/v1/accounts/*/balance-info"),
+            ("/ledgers/60123456/payments", "/ledgers/*/payments"),
+        ] {
+            assert_eq!(path_route(path), route, "{path}");
+        }
+    }
+
+    #[test]
+    fn test_path_route_keeps_names() {
+        for path in [
+            "/",
+            "/api/v2/",
+            "/api/v3/traces",
+            "/cosmos/base/tendermint/v1beta1/blocks/latest",
+            "/wallet/gettransactioninfobyblocknum",
+            "/sui.rpc.v2.LedgerService/BatchGetTransactions",
+            "/osmosis/txfees/v1beta1/cur_eip_base_fee",
+        ] {
+            assert_eq!(path_route(path), path);
+        }
+    }
 
     #[test]
     fn test_allows_exact_path_and_method() {
