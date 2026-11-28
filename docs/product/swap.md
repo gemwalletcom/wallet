@@ -93,6 +93,16 @@ Uniswap, Pancake, Aerodrome, Raydium and Meteora each show as one provider. Thei
 
 Some providers swap whatever arrives at a deposit address, so the network fee simply comes off what is sent. Others run a contract call that spends exactly the amount quoted, so the fee has to be set aside first.
 
+```mermaid
+flowchart TD
+    A[Swap 100% of a network's coin] --> B{Provider swaps whatever arrives?}
+    B -- yes --> C[Full balance quoted, fee comes off at signing]
+    B -- no --> D[Balance less a fee reserve quoted]
+    D --> E{Solana, TON, Tron, Sui, Aptos, Stellar or XRP Ledger?}
+    E -- yes --> F[Reserve stays in the wallet]
+    E -- no --> G[Confirm sends all but the actual network fee]
+```
+
 | When the user swaps 100% of a network's coin and | Expected | Why |
 |---|---|---|
 | the provider swaps whatever arrives: Near Intents except HyperCore, Chainflip from Polkadot, THORChain and Relay from Bitcoin and other non-Ethereum networks | the full balance is quoted and the network fee comes off at signing, so nothing is left behind | a deposit can be any amount |
@@ -203,23 +213,109 @@ A stablecoin is one on the official list, USDT, USDC, USDS, USDe, USD1, USDG and
 
 ## Contract binding
 
-Every provider declares, for each network, how its swaps are bound: to the contracts the app ships for it, to a deposit address the provider makes per swap, or to a transaction the app builds itself against shipped contracts.
+Every swap is checked against its quote before Confirm signs it. A reply that differs is refused at Confirm, or left out of the quote list when the quote already shows it.
 
-Before Confirm signs, the app checks every swap, however it is bound:
+```mermaid
+flowchart LR
+    A[Provider reply] --> B{Only the token and amount quoted?}
+    B -- yes --> C{Only that provider's contracts?}
+    C -- yes --> D{Route matches the quote?}
+    D -- yes --> E[Confirm signs]
+    B -- no --> R[Refused]
+    C -- no --> R
+    D -- no --> R
+```
 
-- An approval or Permit2 signature is only for the token being swapped. A coin that is also a token, such as CELO, approves its own token, and a coin held as a token, such as Arc's USDC, approves that token.
-- On EVM and Tron a token swap sends no coin, and a coin swap sends at most the amount quoted.
-- A deposit, of the coin or as a token transfer, sends at most the amount quoted.
+Each provider declares, for each network, what its swaps are bound to:
 
-For a provider bound to contracts it also checks:
+```mermaid
+flowchart LR
+    P[Provider on a network] --> A[Contracts the app ships]
+    P --> B[Deposit address made per swap]
+    P --> C[Transaction built on the device]
+```
 
-- On EVM and Tron, the contract called and every spender. A plain token transfer counts as the deposit only into a contract the app both calls and approves for that provider.
-- On TON, every message, and together they attach no more TON than the amount quoted.
-- For a plain transfer, the address it pays.
-- For a provider that shows several pool types as one, only the contracts of the pool type that gave the quote.
-- On Solana, every instruction. Besides the provider's own programs, only the standard steps pass: setting the network fee under a limit, creating token accounts, wrapping SOL into the wallet's own account, no more than the amount quoted unless the account is closed back to the wallet, paying Gem's fee, and closing accounts back to the wallet. Gem's fee is in one token, the token swapped or the token received, and no more than Gem's fee on the amount quoted. The network fee may come to no more than `0.01 SOL`. SOL sent anywhere the check cannot tie to the wallet or to Gem is limited to the rent of two token accounts.
+### Every swap
 
-A provider that names anything else is refused at Confirm, and left out of the quote list where its quote already names the contract. When a provider upgrades a contract, its swaps stop until the app update that ships the new address.
+| When | Expected | Why |
+|---|---|---|
+| A reply approves, or signs Permit2 for, a token other than the one swapped | Refused | a coin that is also a token, such as CELO, approves its own token, and a coin held as a token, such as Arc's USDC, approves that token |
+| A token swap on EVM or Tron also sends coin | Refused | |
+| A coin swap or a deposit sends more than the amount quoted | Refused | |
+| An EVM or Tron reply calls a contract or names a spender the app doesn't ship for that provider and network | Refused | |
+| A reply sends a token by plain transfer | it counts as the deposit only into a contract the app both calls and approves for that provider | |
+| A TON reply's messages together attach more TON than quoted, or one goes to another contract | Refused | |
+| A plain transfer pays an address the app doesn't ship | Refused | |
+| A provider that shows several pool types as one names another pool type's contract | Refused | only the pool type that gave the quote is bound |
+| A provider upgrades a contract | its swaps stop until the app update that ships the new address | |
+
+### Solana
+
+```mermaid
+flowchart LR
+    A[Each Solana instruction] --> B{Provider's own program?}
+    B -- yes --> OK[Passes]
+    B -- no --> C{Standard step within its limit?}
+    C -- yes --> OK
+    C -- no --> R[Refused]
+```
+
+| Standard step | Limit |
+|---|---|
+| Network fee | `0.01 SOL` |
+| Create a token account | |
+| Wrap SOL into the wallet's own account | the amount quoted, unless the account is closed back to the wallet |
+| Gem's fee | one token, the one swapped or the one received, and no more than Gem's fee on the amount quoted |
+| Close an account | back to the wallet |
+| SOL sent anywhere not tied to the wallet or to Gem | the rent of two token accounts |
+
+### Routes
+
+Jupiter, Relay and Mayan reply with a route, and the route must match the quote before the quote shows.
+
+| The route | Jupiter | Relay's Jupiter step on Solana | Mayan |
+|---|---|---|---|
+| Spends | the token and amount quoted, from the wallet's own account | the asset and amount quoted, from the wallet's own account | the asset and amount quoted; on Solana, from the wallet's own account |
+| Accepts at least | the amount shown less the slippage the wallet set | no more slippage than the quote shows | the Minimum Receive shown, in the asset's own decimals |
+| Pays into | the wallet's own account of the token received | the account Relay's forwarder deposits | the payout asset and network quoted; on Solana, through the bridge's own account |
+| Fee | exactly Gem's, into Gem's fee account | none | none |
+| Share kept of a better price | none | none | none |
+| The Solana steps around it | standard steps, with no fee of their own | standard steps | standard steps, with no fee of their own |
+
+```mermaid
+flowchart LR
+    A[Mayan route] --> B{Accepts at least Minimum Receive?}
+    B -- no --> R[No quote]
+    B -- yes --> C{Auction?}
+    C -- yes --> S[Quote shown]
+    C -- no --> D{Bridge minimum covers Minimum Receive?}
+    D -- yes --> S
+    D -- no --> R
+```
+
+| When | Expected | Why |
+|---|---|---|
+| A Mayan route has no auction | what it bridges is what it pays out, so the least the bridge accepts must cover the Minimum Receive | |
+| A Mayan route also swaps after the bridge | the least the swap before the bridge accepts is Mayan's | nothing independent prices it |
+| A Mayan swap from Sui replays the transaction Mayan returns | it takes from the wallet only the coin quoted, no more than the amount quoted, and the SUI in the Wormhole fee coin | Wormhole accepts that coin only at its exact fee |
+| Relay's Jupiter step has an amount the app cannot read | that Relay route is left out | |
+
+### Chainflip
+
+On EVM, Tron and Solana the app builds Chainflip's swap parameters from the quote, and the reply must match them exactly.
+
+| Parameter | Must be |
+|---|---|
+| Vault | the one the app ships |
+| Amount and token | exactly the quote's |
+| Payout | the asset, network and address quoted |
+| Refund | to the refund address, as a plain transfer with no contract message |
+| Minimum price | never below the price the amounts shown imply, less the slippage |
+| Oracle price limit | none |
+| Chunks and boost fee | the ones the quote chose |
+| Commission | paid to the broker account the app ships, no higher than Gem's fee and the broker's own `0.05%` |
+
+### Providers
 
 | Provider | Network | Bound to | Checked |
 |---|---|---|---|
@@ -228,23 +324,21 @@ A provider that names anything else is refused at Confirm, and left out of the q
 | OKX | EVM | The router, and its approval contract as the only spender | At Confirm |
 | OKX | Solana | Its program | At Confirm |
 | Relay | EVM | Its deposit contract, approval proxies and routers; only the deposit contract and approval proxies as spenders | In the quote list and at Confirm |
-| Relay | Tron | Its depository | In the quote list and at Confirm |
-| Relay | TON | Its depository | In the quote list and at Confirm |
+| Relay | Tron, TON | Its depository | In the quote list and at Confirm |
 | Relay | XRP Ledger | Its depository, with exactly the amount quoted | In the quote list and at Confirm |
-| Relay | Solana | Its depository and forwarder programs, and Jupiter's; the deposit, and a swap before it, spend only the asset quoted and no more than the amount quoted; the swap spends from the wallet's own account of that token, allows no more slippage than the quote shows, takes no fee, keeps no share of a better price, and pays into the account Relay's forwarder deposits; a swap whose amount the app cannot read is left out | In the quote list and at Confirm |
-| Chainflip | EVM, Tron, Solana | The vault, exactly the amount and token quoted, the asset, network and address the swap pays out to, and the refund address, minimum price, and a refund sent as a plain transfer, with no contract message; no oracle price limit, the chunks and boost fee the quote chose, and a commission paid to the broker account the app ships, no higher than Gem's fee and the broker's own `0.05%` | At Confirm |
-| Chainflip | EVM, Tron, Solana | The minimum price is never below the price the amounts shown imply, less the slippage | At Confirm |
-| Mayan | EVM | The forwarder; the route spends only the asset quoted, no more than the amount quoted, pays out the asset and network quoted, in the asset's own decimals, and accepts no less than the Minimum Receive shown; a route without an auction pays out what it bridges, so the least the bridge accepts covers the Minimum Receive; on a route that also swaps after the bridge, the least the swap before the bridge accepts is Mayan's, which nothing independent prices | In the quote list and at Confirm |
-| Mayan | Solana | Its programs, and Jupiter's; the route spends only the asset quoted, no more than the amount quoted, pays out the asset and network quoted, in the asset's own decimals, and accepts no less than the Minimum Receive shown; a swap before the bridge spends from the wallet's own account of that token, takes no fee, keeps no share of a better price and pays into the bridge's own account, whose own instruction holds the least it accepts; a route without an auction pays out what it bridges, so the least the bridge accepts covers the Minimum Receive; on a route that also swaps after the bridge, the least the swap before the bridge accepts is Mayan's, which nothing independent prices; the steps around it are only the standard Solana steps above, with no fee of their own | In the quote list and at Confirm |
+| Relay | Solana | Its depository and forwarder programs, and its [route](#routes) | In the quote list and at Confirm |
+| Chainflip | EVM, Tron, Solana | The vault and its [parameters](#chainflip) | At Confirm |
+| Mayan | EVM | The forwarder and its [route](#routes) | In the quote list and at Confirm |
+| Mayan | Solana | Its programs, Jupiter's, and its [route](#routes) | In the quote list and at Confirm |
+| Mayan | Sui | Built on the device against the package read from Mayan's shipped state object, and its [route](#routes) | In the quote list and at Confirm |
+| Jupiter | Solana | Its program and its [route](#routes) | In the quote list and at Confirm |
 | Bridgers | EVM, TON coin, XRP Ledger | The router | At Confirm |
-| Jupiter | Solana | Its program; the swap spends no more than the amount quoted, from the wallet's own account of the token quoted, delivers at least the amount shown less the slippage the wallet set, takes exactly Gem's fee into Gem's fee account, keeps no share of a better price, and pays into the wallet's own account of the token received; the steps around it are only the standard Solana steps above, with no fee of their own | In the quote list and at Confirm |
 | Orca, Raydium, PumpSwap, Meteora | Solana | Their programs | At Confirm |
 | Aero | EVM | The Metarouter | At Confirm |
 | Uniswap, PancakeSwap, Oku, Wagmi, Aerodrome | EVM | The Universal Router, with Permit2 and the router as spenders | At Confirm |
 | SunSwap | Tron | Its Universal Router, with its Permit2 and the router as spenders | At Confirm |
 | Across | EVM, Tron | The spoke pool | At Confirm |
 | Relay, Chainflip, Near Intents, swaps.xyz | Deposit-address swaps, such as Relay from Bitcoin and Chainflip from Polkadot | A deposit address made per swap | |
-| Mayan | Sui | Built on the device against the package read from Mayan's shipped state object on the Sui node; the route spends only the asset quoted, no more than the amount quoted, pays out the asset and network quoted, in the asset's own decimals, and accepts no less than the Minimum Receive shown; a swap before the bridge replays the transaction Mayan returns, which may take from the wallet only the coin quoted, no more than the amount quoted, and the SUI in the Wormhole fee coin the reply names, which Wormhole accepts only at its exact fee; a route without an auction pays out what it bridges, so the least the bridge accepts covers the Minimum Receive; on a route that also swaps after the bridge, the least the swap before the bridge accepts is Mayan's, which nothing independent prices | In the quote list and at Confirm |
 | Bridgers, DeDust, STON.fi | TON tokens | Built on the device: the token leaves through the sender's own jetton wallet, which comes from the TON node | |
 | DeDust, STON.fi | TON coin | Built on the device against shipped contracts | |
 | Hyperliquid | All | Built on the device: the order names the pair's market, shipped with the app for HYPE and UBTC against USDC and read from the Hyperliquid node for any other pair; HYPE moved between HyperEVM and HyperCore is a send to the network's system address | |

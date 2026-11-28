@@ -392,7 +392,7 @@ A haptic is the short vibration that confirms what the user's finger just did, o
 
 One page per area, named after the area's feature module on both apps (`product/<android_module>.md`, [Cross-Platform Awareness rule 7](../skills/cross-platform-awareness.md)). Use the product's own names from the app strings. No internals, no code, no test names. A page has, in order:
 
-1. One sentence on what the area is for, and at most two diagrams of the main flow with one-line labels.
+1. One sentence on what the area is for, and a diagram of the main flow with one-line labels. A section that explains a flow, a decision or an order opens with its own diagram, and its table keeps only the values and reasons a diagram can't hold; prefer a diagram to a paragraph or a long cell.
 2. **Steps:** the success path as numbered user stories, one line each.
 3. **Expected results:** a `When | Expected | Why` table, one row per situation, with example values in the app's wording (`$0.01`, `0.000021 ETH`, "Not supported"). A rule someone might simplify away becomes a row, and its reason goes in Why.
 4. **Platform differences:** a `When | iOS | Android | Expected` table with every recorded difference in the area; an intentional one says Intentional, an open one names the [TODO.md](TODO.md) item that removes it, and a page without any says "None recorded."
