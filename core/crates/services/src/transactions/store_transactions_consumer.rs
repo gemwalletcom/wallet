@@ -129,7 +129,7 @@ impl StoreTransactionsConsumer {
         send_addresses: &SendAddressMap,
         notification_type: &TransactionNotificationType,
     ) -> Vec<Transaction> {
-        let subscription_addresses: HashSet<_> = subscriptions.iter().map(|subscription| &subscription.address).collect();
+        let subscription_addresses = subscriptions.iter().map(|subscription| subscription.address.clone()).collect::<Vec<_>>();
         Self::transactions_for_storage(transactions, deposit_addresses, send_addresses, notification_type)
             .into_iter()
             .filter(|transaction| config.is_transaction_within_asset_transfer_limit(transaction))
@@ -139,6 +139,7 @@ impl StoreTransactionsConsumer {
                     .iter()
                     .any(|address| subscription_addresses.contains(address) && !cross_chain::is_received_from_vault(transaction, address, send_addresses))
             })
+            .map(|transaction| transaction.with_asset_transfers_for(&subscription_addresses))
             .collect()
     }
 
@@ -537,6 +538,31 @@ mod tests {
         assert_eq!(
             StoreTransactionsConsumer::subscribed_transactions_for_storage(&config, vec![payout], &subscriptions, &DepositAddressMap::new(), &send_addresses, &notification_type).len(),
             0
+        );
+    }
+
+    #[test]
+    fn test_subscribed_transactions_for_storage_keep_subscribed_transfers() {
+        let config = StoreTransactionsConsumerConfig {
+            max_asset_transfer_count: 15,
+            ..StoreTransactionsConsumerConfig::mock()
+        };
+        let subscriptions = ["0xuser1", "0xuser2", "0xuser3"].map(DeviceSubscription::mock).to_vec();
+        let transfer = |index: usize| TransactionAssetTransfer {
+            asset_id: AssetId::from_chain(Chain::Ethereum),
+            from: "0xexchange".to_string(),
+            to: format!("0xuser{index}"),
+            value: BigUint::from(index),
+        };
+        let batch = Transaction::mock_with_asset_transfers((1..=15).map(transfer).collect());
+
+        let transactions = StoreTransactionsConsumer::subscribed_transactions_for_storage(&config, vec![batch], &subscriptions, &DepositAddressMap::new(), &SendAddressMap::new(), &TransactionNotificationType::NewTransaction);
+
+        assert_eq!(transactions.len(), 1);
+        assert_eq!(transactions[0].assets_addresses().len(), 4);
+        assert_eq!(
+            subscriptions.iter().map(|subscription| transactions[0].finalize(vec![subscription.address.clone()]).value).collect::<Vec<_>>(),
+            [1u32, 2, 3].map(BigUint::from)
         );
     }
 

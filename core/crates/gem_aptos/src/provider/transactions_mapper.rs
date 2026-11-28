@@ -226,16 +226,16 @@ fn build_transaction(meta: TransactionMeta, asset_id: AssetId, fee_asset_id: Ass
 }
 
 fn map_batch_transfer(meta: TransactionMeta, payload: &TransactionPayload, events: &[Event], chain: Chain) -> Option<PrimitivesTransaction> {
-    let metadata_address = payload.arguments.first()?.get("inner")?.as_str()?;
-    let metadata = AccountAddress::from_hex(metadata_address).ok()?;
-    let asset_id = map_token_address_to_asset_id(chain, metadata_address);
+    let asset_address = payload.arguments.first()?.get("inner")?.as_str()?;
+    let asset_metadata = AccountAddress::from_hex(asset_address).ok()?;
+    let asset_id = map_token_address_to_asset_id(chain, asset_address);
     let recipients: Vec<String> = serde_json::from_value(payload.arguments.get(1)?.clone()).ok()?;
-    let mut seen = HashSet::new();
+    let mut stores = HashSet::new();
     let asset_transfers = recipients
         .into_iter()
-        .filter(|to| seen.insert(to.clone()))
-        .filter_map(|to| {
-            let store = AccountAddress::from_hex(&to).ok()?.primary_store(&metadata);
+        .filter_map(|to| Some((AccountAddress::from_hex(&to).ok()?.primary_store(&asset_metadata), to)))
+        .filter(|(store, _)| stores.insert(store.clone()))
+        .filter_map(|(store, to)| {
             let value = fungible_store_change(events, &store).to_biguint().filter(|value| !value.is_zero())?;
             Some(TransactionAssetTransfer {
                 asset_id: asset_id.clone(),
@@ -440,6 +440,24 @@ mod tests {
                 ("0xc413089f62438a1fb0fdd210b5e335578d61e69dd8340ea9808272fefe35ce81", 6_399_830_000),
             ]
             .map(|(to, value)| (to, BigUint::from(value)))
+        );
+    }
+
+    #[test]
+    fn test_map_transaction_batch_repeated_recipient() {
+        let mut transaction: Transaction = serde_json::from_str(include_str!("../../testdata/transaction_batch_fungible_asset_transfer.json")).unwrap();
+        transaction.payload.as_mut().unwrap().arguments[1][1] = serde_json::json!("0x868639E25F660315CED59988BAAD07A5D60007E981D2D593B7833A8645C405ED");
+
+        let mapped = map_transaction(transaction).unwrap();
+
+        assert_eq!(
+            asset_transfers(&mapped).iter().map(|transfer| transfer.to.as_str()).collect::<Vec<_>>(),
+            [
+                "0x868639e25f660315ced59988baad07a5d60007e981d2d593b7833a8645c405ed",
+                "0xc22d90300d4a120122814068d8df4ab46e57ae0d860419a9b4ef1c9754971ead",
+                "0xbd033343e300c2394df2328504ed407ef4ba412642c12d22d039d16c52ba2442",
+                "0xc413089f62438a1fb0fdd210b5e335578d61e69dd8340ea9808272fefe35ce81",
+            ]
         );
     }
 
