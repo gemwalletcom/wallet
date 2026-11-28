@@ -320,16 +320,12 @@ mod tests {
         assert_eq!(transaction.transaction_type, TransactionType::Transfer);
     }
 
-    fn asset_transfers(transaction: &Transaction) -> Vec<TransactionAssetTransfer> {
-        serde_json::from_value::<TransactionAssetTransfersMetadata>(transaction.metadata.clone().unwrap()).unwrap().asset_transfers
-    }
-
     #[test]
     fn test_map_batch_transfer() {
         let sender = "0x51f8fb274d484b52a286c43219c1ee6d31566fe14d5b8fe6a99e5b4b341a99c5";
         let digest: Digest = serde_json::from_str(include_str!("../../testdata/transfer_sui_batch.json")).unwrap();
         let transaction = map_transaction(digest).unwrap();
-        let transfers = asset_transfers(&transaction);
+        let transfers = transaction.asset_transfers_metadata().unwrap().asset_transfers;
 
         let first_recipient = "0x16056493c222b101b9b8f79e4f86106de82d429042516c45ece5b35752f1c1bf";
 
@@ -351,7 +347,7 @@ mod tests {
         let transaction = map_transaction(digest).unwrap();
 
         assert_eq!(
-            asset_transfers(&transaction),
+            transaction.asset_transfers_metadata().unwrap().asset_transfers,
             [
                 (Chain::Sui.as_asset_id(), 1_125_172_768_356u64),
                 (AssetId::from_token(Chain::Sui, "0x356a26eb9e012a68958082340d4c4116e7f55615cf27affcff209cf0ae544f59::wal::WAL"), 4_066_936_971_223),

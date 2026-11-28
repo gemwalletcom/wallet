@@ -167,27 +167,15 @@ impl EthereumMapper {
             return None;
         }
 
-        let asset_transfers = erc20_transfers
-            .into_iter()
-            .map(|transfer| {
-                let (asset_id, value) = AssetId::from_token(chain, &transfer.contract_address).mirror_to_native(transfer.value);
-                TransactionAssetTransfer {
-                    asset_id,
-                    from: transfer.from,
-                    to: transfer.to,
-                    value,
-                }
-            })
-            .fold(Vec::<TransactionAssetTransfer>::new(), |mut asset_transfers, transfer| {
-                match asset_transfers
-                    .iter_mut()
-                    .find(|existing| existing.asset_id == transfer.asset_id && existing.from == transfer.from && existing.to == transfer.to)
-                {
-                    Some(existing) => existing.value += transfer.value,
-                    None => asset_transfers.push(transfer),
-                }
-                asset_transfers
-            });
+        let asset_transfers = TransactionAssetTransfer::combine(erc20_transfers.into_iter().map(|transfer| {
+            let (asset_id, value) = AssetId::from_token(chain, &transfer.contract_address).mirror_to_native(transfer.value);
+            TransactionAssetTransfer {
+                asset_id,
+                from: transfer.from,
+                to: transfer.to,
+                value,
+            }
+        }));
         serde_json::to_value(TransactionAssetTransfersMetadata { asset_transfers }).ok()
     }
 }
@@ -362,7 +350,7 @@ mod tests {
 
         let mapped = EthereumMapper::map_transaction(Chain::Arbitrum, &transaction, &receipt, &BigUint::from(1_786_655_440u64)).unwrap();
         assert_eq!(mapped.transaction_type, TransactionType::SmartContractCall);
-        let metadata: TransactionAssetTransfersMetadata = serde_json::from_value(mapped.metadata.clone().unwrap()).unwrap();
+        let metadata = mapped.asset_transfers_metadata().unwrap();
         assert_eq!(metadata.asset_transfers.len(), 2);
         assert!(metadata.asset_transfers.iter().all(|transfer| transfer.asset_id == ARBITRUM_USDC_ASSET_ID.clone()));
 
@@ -381,20 +369,20 @@ mod tests {
         let mut transfers_only_receipt = receipt.clone();
         transfers_only_receipt.logs.retain(|log| log.topics.first().is_some_and(|topic| topic == TRANSFER_TOPIC));
         let transfers_only = EthereumMapper::map_transaction(Chain::Arbitrum, &transaction, &transfers_only_receipt, &BigUint::from(1_786_655_440u64)).unwrap();
-        let metadata: TransactionAssetTransfersMetadata = serde_json::from_value(transfers_only.metadata.unwrap()).unwrap();
+        let metadata = transfers_only.asset_transfers_metadata().unwrap();
         assert_eq!(metadata.asset_transfers.len(), 2);
 
         let mut mixed_assets_receipt = receipt.clone();
         mixed_assets_receipt.logs[2].address = "0x0000000000000000000000000000000000000001".to_string();
         let mixed_assets = EthereumMapper::map_transaction(Chain::Arbitrum, &transaction, &mixed_assets_receipt, &BigUint::from(1_786_655_440u64)).unwrap();
-        let metadata: TransactionAssetTransfersMetadata = serde_json::from_value(mixed_assets.metadata.unwrap()).unwrap();
+        let metadata = mixed_assets.asset_transfers_metadata().unwrap();
         assert_eq!(metadata.asset_transfers.len(), 2);
         assert_ne!(metadata.asset_transfers[0].asset_id, metadata.asset_transfers[1].asset_id);
 
         let mut repeated_destination_receipt = receipt;
         repeated_destination_receipt.logs[2].topics[2] = repeated_destination_receipt.logs[0].topics[2].clone();
         let merged = EthereumMapper::map_transaction(Chain::Arbitrum, &transaction, &repeated_destination_receipt, &BigUint::from(1_786_655_440u64)).unwrap();
-        let metadata: TransactionAssetTransfersMetadata = serde_json::from_value(merged.metadata.unwrap()).unwrap();
+        let metadata = merged.asset_transfers_metadata().unwrap();
         assert_eq!(metadata.asset_transfers.len(), 1);
         assert_eq!(metadata.asset_transfers[0].value, BigUint::from(172_257_000u64));
     }

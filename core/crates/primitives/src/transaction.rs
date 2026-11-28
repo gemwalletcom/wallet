@@ -294,7 +294,7 @@ impl Transaction {
         self.metadata.as_ref().and_then(|value| TransactionPaymentMetadata::deserialize(value).ok())
     }
 
-    fn asset_transfers_metadata(&self) -> Option<TransactionAssetTransfersMetadata> {
+    pub fn asset_transfers_metadata(&self) -> Option<TransactionAssetTransfersMetadata> {
         self.metadata.as_ref().and_then(|value| TransactionAssetTransfersMetadata::deserialize(value).ok())
     }
 

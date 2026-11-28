@@ -313,10 +313,6 @@ mod tests {
         map_transaction(serde_json::from_str(json).unwrap()).unwrap()
     }
 
-    fn asset_transfers(transaction: &PrimitivesTransaction) -> Vec<TransactionAssetTransfer> {
-        serde_json::from_value::<TransactionAssetTransfersMetadata>(transaction.metadata.clone().unwrap()).unwrap().asset_transfers
-    }
-
     #[test]
     fn test_map_block_range_transactions() {
         let transactions = ["block_metadata_transaction", "user_transaction", "block_epilogue_transaction", "block_metadata_transaction", "block_epilogue_transaction"]
@@ -400,7 +396,7 @@ mod tests {
             (usdt.clone(), sender, recipients[0].0, BigUint::from(recipients[0].1))
         );
         assert_eq!(
-            asset_transfers(&mapped),
+            mapped.asset_transfers_metadata().unwrap().asset_transfers,
             recipients.map(|(to, value)| TransactionAssetTransfer {
                 asset_id: usdt.clone(),
                 from: sender.to_string(),
@@ -424,10 +420,11 @@ mod tests {
         transaction.events.as_mut().unwrap().drain(..2);
 
         let mapped = map_transaction(transaction).unwrap();
+        let transfers = mapped.asset_transfers_metadata().unwrap().asset_transfers;
 
         assert_eq!((mapped.to.as_str(), mapped.value.clone()), ("0x4b6ae525d90a098b2b8a713c7c16707c7856da2fc1b6886ea16e7f3b4417c654", BigUint::from(3_900_000u64)));
         assert_eq!(
-            asset_transfers(&mapped).iter().map(|transfer| (transfer.to.as_str(), transfer.value.clone())).collect::<Vec<_>>(),
+            transfers.iter().map(|transfer| (transfer.to.as_str(), transfer.value.clone())).collect::<Vec<_>>(),
             [
                 ("0x4b6ae525d90a098b2b8a713c7c16707c7856da2fc1b6886ea16e7f3b4417c654", 3_900_000u64),
                 ("0xc22d90300d4a120122814068d8df4ab46e57ae0d860419a9b4ef1c9754971ead", 5_492_910),
@@ -444,9 +441,10 @@ mod tests {
         transaction.payload.as_mut().unwrap().arguments[1][1] = serde_json::json!("0x868639E25F660315CED59988BAAD07A5D60007E981D2D593B7833A8645C405ED");
 
         let mapped = map_transaction(transaction).unwrap();
+        let transfers = mapped.asset_transfers_metadata().unwrap().asset_transfers;
 
         assert_eq!(
-            asset_transfers(&mapped).iter().map(|transfer| transfer.to.as_str()).collect::<Vec<_>>(),
+            transfers.iter().map(|transfer| transfer.to.as_str()).collect::<Vec<_>>(),
             [
                 "0x868639e25f660315ced59988baad07a5d60007e981d2d593b7833a8645c405ed",
                 "0xc22d90300d4a120122814068d8df4ab46e57ae0d860419a9b4ef1c9754971ead",
