@@ -43,12 +43,7 @@ pub(in crate::rpc) fn map_transaction_result(result: BroadcastResult, block_heig
 
 pub(in crate::rpc) fn map_transaction(transaction: BroadcastTransaction, receipts: Vec<Outcome>, block_height: u64, created_at: DateTime, state: TransactionState, fee: BigUint) -> Result<Transaction, Box<dyn Error + Send + Sync>> {
     let asset_transfers = map_fungible_token_transfers(&receipts)?;
-    let (transfer, transaction_type, metadata) = if let Some(transfer) = asset_transfers.first().cloned() {
-        let metadata = if asset_transfers.len() > 1 {
-            Some(serde_json::to_value(TransactionAssetTransfersMetadata { asset_transfers })?)
-        } else {
-            None
-        };
+    let (transfer, transaction_type, metadata) = if let Some((transfer, metadata)) = TransactionAssetTransfersMetadata::first_with_metadata(asset_transfers) {
         (transfer, TransactionType::Transfer, metadata)
     } else {
         let (from, to, actions) = transaction

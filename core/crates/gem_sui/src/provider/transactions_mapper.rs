@@ -43,13 +43,7 @@ fn map_transaction_type(events: &[Event], move_call_packages: &[String], balance
     let chain = CHAIN;
 
     if events.is_empty() && balance_changes.len() >= 2 {
-        let asset_transfers = map_asset_transfers(balance_changes, fee)?;
-        let transfer = asset_transfers.first()?.clone();
-        let metadata = if asset_transfers.len() > 1 {
-            serde_json::to_value(TransactionAssetTransfersMetadata { asset_transfers }).ok()
-        } else {
-            None
-        };
+        let (transfer, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(map_asset_transfers(balance_changes, fee)?)?;
         return Some((transfer.asset_id, transfer.from, transfer.to, TransactionType::Transfer, transfer.value, metadata));
     }
 
