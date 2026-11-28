@@ -73,6 +73,21 @@ struct TransferDetails {
     contract: Option<String>,
 }
 
+impl TransferDetails {
+    fn transfer(transfer: TransactionAssetTransfer, memo: Option<String>, metadata: Option<serde_json::Value>) -> Self {
+        Self {
+            asset_id: transfer.asset_id,
+            from: transfer.from,
+            to: transfer.to,
+            value: transfer.value,
+            transaction_type: TransactionType::Transfer,
+            memo,
+            metadata,
+            contract: None,
+        }
+    }
+}
+
 fn map_root_trace_transaction(trace: Trace) -> Option<Transaction> {
     let state = trace.state();
     let root = trace.root_transaction()?;
@@ -81,7 +96,8 @@ fn map_root_trace_transaction(trace: Trace) -> Option<Transaction> {
         .or_else(|| nft_transfer_details(&trace.actions))
         .or_else(|| batch_transfer_details(&trace.actions))
         .or_else(|| jetton_transfer_details(&trace.actions))
-        .or_else(|| simple_transfer_details(root))?;
+        .or_else(|| simple_transfer_details(root))
+        .or_else(|| ton_transfer_details(&trace.actions))?;
 
     build_transaction(root, state, details)
 }
@@ -160,31 +176,21 @@ fn batch_transfer_details(actions: &[TraceAction]) -> Option<TransferDetails> {
         return None;
     }
     let (transfer, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(asset_transfers)?;
-    Some(TransferDetails {
-        asset_id: transfer.asset_id,
-        from: transfer.from,
-        to: transfer.to,
-        value: transfer.value,
-        transaction_type: TransactionType::Transfer,
-        memo: None,
-        metadata,
-        contract: None,
-    })
+    Some(TransferDetails::transfer(transfer, None, metadata))
 }
 
 fn jetton_transfer_details(actions: &[TraceAction]) -> Option<TransferDetails> {
     let details: JettonTransferDetails = action_details(find_action(actions, TRACE_ACTION_JETTON_TRANSFER)?)?;
-    let transfer = jetton_asset_transfer(&details)?;
-    Some(TransferDetails {
-        asset_id: transfer.asset_id,
-        from: transfer.from,
-        to: transfer.to,
-        value: transfer.value,
-        transaction_type: TransactionType::Transfer,
-        memo: details.comment.non_empty(),
-        metadata: None,
-        contract: None,
-    })
+    Some(TransferDetails::transfer(jetton_asset_transfer(&details)?, details.comment.non_empty(), None))
+}
+
+fn ton_transfer_details(actions: &[TraceAction]) -> Option<TransferDetails> {
+    let [action] = successful_actions(actions, TRACE_ACTION_TON_TRANSFER).collect::<Vec<_>>()[..] else {
+        return None;
+    };
+    let details: TonTransferDetails = action_details(action)?;
+    let memo = details.comment.clone().filter(|_| !details.encrypted).non_empty();
+    Some(TransferDetails::transfer(ton_asset_transfer(&details)?, memo, None))
 }
 
 fn nft_transfer_details(actions: &[TraceAction]) -> Option<TransferDetails> {
@@ -766,6 +772,30 @@ mod tests {
 
         assert_eq!((transaction.to.as_str(), transaction.value.clone()), ("UQDSkZZueXRl0lUk4hagLa8KrJzZbmtTE_RPZwTDSIw32WNH", BigUint::from(120_000u64)));
         assert_eq!((transaction.memo.as_deref(), transaction.metadata.clone()), (Some("deposit 42"), None));
+    }
+
+    #[test]
+    fn test_map_trace_transactions_highload_wallet_transfer() {
+        let sender = parse_address("0:D887D0E2D1C4FC4126E71C970D33AB1896940000EAE703BB1AB6CECC830777E3").unwrap();
+        let recipient = parse_address("0:6735FBE7D588393FDFD3567F8527F4528A056DDBB6D5E0E1D498A0D6B709DEDA").unwrap();
+
+        for (comment, encrypted, memo) in [(None, false, None), (Some("withdrawal 7"), false, Some("withdrawal 7")), (Some("c2VjcmV0"), true, None)] {
+            let mut traces: TraceResponse = serde_json::from_str(include_str!("../../testdata/ton_highload_transfer_trace.json")).unwrap();
+            let details = traces.traces[0].actions[1].details.as_mut().unwrap();
+            details["comment"] = json!(comment);
+            details["encrypted"] = json!(encrypted);
+
+            let transactions = map_trace_transactions(traces.traces);
+
+            assert_eq!(
+                transactions
+                    .iter()
+                    .map(|transaction| (transaction.transaction_type.clone(), transaction.from.as_str(), transaction.to.as_str(), transaction.value.clone(), transaction.memo.as_deref()))
+                    .collect::<Vec<_>>(),
+                vec![(TransactionType::Transfer, sender.as_str(), recipient.as_str(), BigUint::from(401_408_700_000u64), memo)]
+            );
+            assert_eq!(transactions[0].hash(), base64_hash_to_hex("60zecIGtofz+508MGNzqTlXfro7taAUdXag69GiCjGw=").unwrap());
+        }
     }
 
     #[test]

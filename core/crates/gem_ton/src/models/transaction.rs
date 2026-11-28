@@ -169,6 +169,9 @@ pub struct TonTransferDetails {
     pub destination: String,
     #[serde(deserialize_with = "deserialize_biguint_from_str")]
     pub value: BigUint,
+    pub comment: Option<String>,
+    #[serde(default)]
+    pub encrypted: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
