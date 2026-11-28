@@ -21,14 +21,8 @@ impl ParserStateService {
         Ok(self.repository.get_parser_state(self.chain).await?)
     }
 
-    pub async fn set_current_block(&self, block: i64) -> Result<(), Box<dyn Error + Send + Sync>> {
-        self.repository.set_parser_current_block(self.chain, block).await?;
-        Ok(())
-    }
-
-    pub async fn set_latest_block(&self, block: i64) -> Result<(), Box<dyn Error + Send + Sync>> {
-        self.repository.set_parser_latest_block(self.chain, block).await?;
-        Ok(())
+    pub async fn set_blocks(&self, previous_block: i64, current_block: i64, latest_block: i64) -> Result<bool, Box<dyn Error + Send + Sync>> {
+        Ok(self.repository.set_parser_blocks(self.chain, previous_block, current_block, latest_block).await? > 0)
     }
 }
 

@@ -76,7 +76,7 @@ impl<C: Client + Clone> EthereumClient<C> {
             .map(|header| header.timestamp))
     }
 
-    pub async fn get_block_receipts(&self, block_number: u64) -> Result<Vec<TransactionReceipt>, JsonRpcError> {
+    pub async fn get_block_receipts(&self, block_number: u64) -> Result<Option<Vec<TransactionReceipt>>, JsonRpcError> {
         self.client.request(EthereumRpc::GetBlockReceipts { number: block_number }).await
     }
 

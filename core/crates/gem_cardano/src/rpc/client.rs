@@ -39,9 +39,9 @@ impl<C: Client> CardanoClient<C> {
         Ok(self.query::<Data<BlockData>>(CardanoTarget::Tip).await?.data.cardano.tip)
     }
 
-    pub async fn get_block(&self, block_number: u64) -> Result<RpcBlock, Box<dyn Error + Send + Sync>> {
+    pub async fn get_block(&self, block_number: u64) -> Result<Option<RpcBlock>, Box<dyn Error + Send + Sync>> {
         let response: Data<Blocks> = self.query(CardanoTarget::Block { number: block_number }).await?;
-        response.data.blocks.first().cloned().ok_or_else(|| "Block not found".into())
+        Ok(response.data.blocks.into_iter().next())
     }
 
     pub async fn get_address_transactions(&self, address: &str, limit: usize) -> Result<AddressHistory, Box<dyn Error + Send + Sync>> {

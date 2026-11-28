@@ -16,7 +16,7 @@ The parser follows each chain's new blocks and publishes their transactions to t
 
 ## Checking for a new block
 
-Until the next block is due, the parser waits, at most `parserMaxCheckInterval` (8 s) at a time. Once the block is late, it checks every `parserMinCheckInterval` (1 s). No wait is shorter than `timeout_latest_block`.
+The next block is due `block_time` after the parser first saw the latest one. Until then the parser waits, at most `parserMaxCheckInterval` (8 s) at a time. Once the block is late, it checks every `parserMinCheckInterval` (1 s). No wait is shorter than `timeout_latest_block`.
 
 ```mermaid
 flowchart TD
@@ -47,3 +47,9 @@ gantt
 ```
 
 The default finds the block at 34 s after 17 checks. With the 10 s minimum it takes 4 checks and finds the block at 40 s.
+
+## Failures
+
+- A block the node reports but doesn't serve yet is retried after the shortest wait, and logged as info.
+- Any other failure is retried after the full wait for the next block, and logged as an error. Blocks of the batch that already succeeded are kept, so the retry fetches only the failed ones.
+- A queued block whose fetch fails goes back on the queue until it succeeds.

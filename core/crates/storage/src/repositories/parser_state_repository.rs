@@ -42,8 +42,7 @@ pub trait ParserStateRepository {
     fn get_parser_state(&mut self, chain: Chain) -> Result<ParserState, DatabaseError>;
     fn add_parser_state(&mut self, chain: Chain, block_time_ms: i32) -> Result<usize, DatabaseError>;
     fn get_parser_states(&mut self) -> Result<Vec<ParserState>, DatabaseError>;
-    fn set_parser_state_latest_block(&mut self, chain: Chain, block: i64) -> Result<usize, DatabaseError>;
-    fn set_parser_state_current_block(&mut self, chain: Chain, block: i64) -> Result<usize, DatabaseError>;
+    fn set_parser_state_blocks(&mut self, chain: Chain, previous_block: i64, current_block: i64, latest_block: i64) -> Result<usize, DatabaseError>;
 }
 
 impl ParserStateRepository for DatabaseClient {
@@ -71,13 +70,10 @@ impl ParserStateRepository for DatabaseClient {
         Ok(rows.into_iter().map(ParserState::from_row).collect())
     }
 
-    fn set_parser_state_latest_block(&mut self, chain_value: Chain, block: i64) -> Result<usize, DatabaseError> {
+    fn set_parser_state_blocks(&mut self, chain_value: Chain, previous: i64, current: i64, latest: i64) -> Result<usize, DatabaseError> {
         use crate::schema::parser_state::dsl::*;
-        Ok(diesel::update(parser_state.find(ChainRow::from(chain_value))).set(latest_block.eq(block)).execute(&mut self.connection)?)
-    }
-
-    fn set_parser_state_current_block(&mut self, chain_value: Chain, block: i64) -> Result<usize, DatabaseError> {
-        use crate::schema::parser_state::dsl::*;
-        Ok(diesel::update(parser_state.find(ChainRow::from(chain_value))).set(current_block.eq(block)).execute(&mut self.connection)?)
+        Ok(diesel::update(parser_state.find(ChainRow::from(chain_value)).filter(current_block.eq(previous)))
+            .set((current_block.eq(current), latest_block.eq(latest)))
+            .execute(&mut self.connection)?)
     }
 }

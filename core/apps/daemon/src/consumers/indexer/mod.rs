@@ -87,7 +87,8 @@ async fn run_fetch_blocks(services: Services, shutdown: ShutdownReceiver, report
             let name = format!("{}.{}", queue, chain.as_ref());
             let stream_reader = runner.stream_reader().await?;
             let consumer = runner.services.fetch_blocks_consumer(chain, &consumer_user_agent(&name), runner.stream_producer().await?);
-            run_consumer::<FetchBlocksPayload, _, usize>(&name, stream_reader, queue, Some(chain.as_ref()), consumer, runner.config, runner.shutdown, runner.reporter).await
+            let config = ConsumerConfig { skip_on_error: false, ..runner.config };
+            run_consumer::<FetchBlocksPayload, _, usize>(&name, stream_reader, queue, Some(chain.as_ref()), consumer, config, runner.shutdown, runner.reporter).await
         })
         .await
 }
