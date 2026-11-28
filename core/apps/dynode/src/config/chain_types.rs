@@ -131,7 +131,7 @@ mod tests {
 
         assert_eq!(config.route(&ChainConfig::mock(Chain::Tron), &RequestType::mock_jsonrpc("unknown_method")).as_deref(), Some(RPC_ROUTE));
         assert_eq!(config.route(&ChainConfig::mock(Chain::Solana), &RequestType::mock_jsonrpc("unknown_method")).as_deref(), Some(RPC_ROUTE));
-        assert_eq!(config.route(&ChainConfig::mock(Chain::Aptos), &block).as_deref(), Some("/v1/blocks/by_height/*"));
+        assert_eq!(config.route(&ChainConfig::mock(Chain::Aptos), &block).as_deref(), Some("/v1/blocks/by_height/1215808983?with_transactions=true"));
     }
 
     #[test]
