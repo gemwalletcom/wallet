@@ -15,6 +15,7 @@ pub enum ScanSource {
 #[serde(rename_all = "lowercase")]
 #[strum(serialize_all = "lowercase")]
 pub enum ScanProvider {
+    Blockscout,
     GoPlus,
     HashDit,
     Internal,

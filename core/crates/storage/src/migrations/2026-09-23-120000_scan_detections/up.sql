@@ -1,5 +1,5 @@
 CREATE TYPE scan_type AS ENUM ('address', 'address_poisoning', 'website', 'asset');
-CREATE TYPE scan_provider AS ENUM ('goplus', 'hashdit', 'tronscan');
+CREATE TYPE scan_provider AS ENUM ('blockscout', 'goplus', 'hashdit', 'tronscan');
 
 CREATE TABLE scan_detections (
     id SERIAL PRIMARY KEY,
