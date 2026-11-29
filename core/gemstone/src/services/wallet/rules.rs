@@ -17,7 +17,6 @@ use crate::services::localization::GemLocalizedText;
 use crate::services::onboarding::{GemSecurityReminderItem, GemSecurityReminderKind};
 
 const SECRET_PHRASE_COLUMNS: usize = 2;
-const WALLET_ADDRESS_STYLE: AddressFormatStyle = AddressFormatStyle::Extra { extra: 1 };
 const PRIVATE_KEY_ACCOUNT_ADDRESS_STYLE: AddressFormatStyle = AddressFormatStyle::Short;
 const EVM_NETWORKS_NAME: &str = "EVM";
 use crate::address::parse_address;
@@ -238,7 +237,7 @@ pub fn row(wallet: &WalletListItem) -> GemWalletRow {
         WalletId::Multicoin(_) => common(GemWalletSubtitle::Multicoin, GemWalletPlaceholder::Multicoin, false),
         WalletId::Single(chain, address) | WalletId::PrivateKey(chain, address) | WalletId::View(chain, address) => common(
             GemWalletSubtitle::Address {
-                value: format_address(address, Some(*chain), WALLET_ADDRESS_STYLE),
+                value: format_address(address, Some(*chain), AddressFormatStyle::Medium),
             },
             GemWalletPlaceholder::Chain { chain: *chain },
             matches!(wallet.id, WalletId::View(..)),
@@ -273,6 +272,7 @@ pub fn details(wallet: &Wallet, address_url: impl Fn(Chain, String) -> BlockExpl
                 account.address.clone(),
                 None,
                 &address_url(account.chain, account.address.clone()),
+                AddressFormatStyle::Short,
             )),
             _ => None,
         },
@@ -697,7 +697,7 @@ mod tests {
         assert_eq!(
             view.subtitle,
             GemWalletSubtitle::Address {
-                value: format_address("0x2", Some(Chain::Ethereum), WALLET_ADDRESS_STYLE),
+                value: format_address("0x2", Some(Chain::Ethereum), AddressFormatStyle::Medium),
             }
         );
         assert_eq!(view.placeholder, GemWalletPlaceholder::Chain { chain: Chain::Ethereum });
