@@ -62,8 +62,8 @@ mod tests {
     async fn test_scan_address_poisoning() {
         let client = MockClient::new().with_get(|path| {
             let response = match path {
-                "/1/api/v2/addresses/0xd9A1C3788D81257612E2581A6ea0aDa244853a91?apikey=key" => ADDRESS_SCAM,
-                "/8453/api/v2/addresses/0x00000000219ab540356cBB839Cbe05303d7705Fa?apikey=key" => ADDRESS,
+                "/1/api/v2/addresses/0xd9A1C3788D81257612E2581A6ea0aDa244853a91" => ADDRESS_SCAM,
+                "/8453/api/v2/addresses/0x00000000219ab540356cBB839Cbe05303d7705Fa" => ADDRESS,
                 _ => panic!("unexpected path: {path}"),
             };
             Ok(response.as_bytes().to_vec())
