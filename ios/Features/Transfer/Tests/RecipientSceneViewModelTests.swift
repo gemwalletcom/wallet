@@ -142,6 +142,14 @@ struct RecipientSceneViewModelTests {
     }
 
     @Test
+    func recipientNameStartsResolving() {
+        let model = RecipientSceneViewModel.mock(recipient: .mock(recipient: .mock(address: "gemwallet.eth")))
+
+        #expect(model.addressInputModel.text == "gemwallet.eth")
+        #expect(model.addressInputModel.nameResolveState == .loading(name: "gemwallet.eth", chain: Chain.ethereum.toGem()))
+    }
+
+    @Test
     func onHandleScanWithAmountGoesStraightToConfirm() {
         let asset = Asset.mock(id: .mock(chain: .ethereum), name: "Ethereum", symbol: "ETH", decimals: 18)
         var transfer: GemTransferData?
