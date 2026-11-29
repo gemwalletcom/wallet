@@ -55,6 +55,7 @@ public final class AddressInputViewModel {
     public func update(text: String) {
         self.text = text
         update(error: nil)
+        nameRecordViewModel.getNameRecord(name: text, chain: chain)
     }
 
     public func update(error: (any Error)?) {
