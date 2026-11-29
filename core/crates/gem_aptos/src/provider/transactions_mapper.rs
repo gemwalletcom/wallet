@@ -1,4 +1,4 @@
-use crate::models::{DelegationPoolAddStakeData, DelegationPoolUnlockStakeData, DelegationPoolWithdrawStakeData, Event, Transaction, TransactionPayload, TransactionResponse, fungible_store_change};
+use crate::models::{DelegationPoolAddStakeData, DelegationPoolUnlockStakeData, DelegationPoolWithdrawStakeData, Event, Transaction, TransactionPayload, TransactionResponse, fungible_store_change, fungible_store_deposit};
 use crate::{
     APTOS_NATIVE_COIN, APTOS_NATIVE_METADATA_ADDRESS, AccountAddress, BLOCK_METADATA_TRANSACTION_TYPE, DELEGATION_POOL_ADD_STAKE_EVENT, DELEGATION_POOL_UNLOCK_STAKE_EVENT, DELEGATION_POOL_WITHDRAW_STAKE_EVENT, FUNGIBLE_ASSET_DEPOSIT_EVENT,
     FUNGIBLE_ASSET_WITHDRAW_EVENT, FUNGIBLE_BATCH_TRANSFER_FUNCTION, FUNGIBLE_TRANSFER_FUNCTION, HYPERION_CONTRACT, STAKE_DEPOSIT_EVENT,
@@ -284,17 +284,17 @@ pub fn map_transaction(transaction: Transaction) -> Option<PrimitivesTransaction
     if transaction.transaction_type.as_deref() == Some("user_transaction") && events.len() <= 4 {
         let deposit_event = events.iter().find(|x| x.event_type == STAKE_DEPOSIT_EVENT || x.event_type == FUNGIBLE_ASSET_DEPOSIT_EVENT)?;
 
-        let (transfer_asset_id, to) = if deposit_event.event_type == FUNGIBLE_ASSET_DEPOSIT_EVENT {
+        let (transfer_asset_id, to, value) = if deposit_event.event_type == FUNGIBLE_ASSET_DEPOSIT_EVENT {
             let payload = transaction.payload.as_ref()?;
-            match payload.function.as_deref() {
-                Some(FUNGIBLE_TRANSFER_FUNCTION) => (map_token_address_to_asset_id(chain, payload.arguments.first()?.get("inner")?.as_str()?), payload.arguments.get(1)?.as_str()?),
-                _ => (asset_id.clone(), payload.arguments.first()?.as_str()?),
-            }
+            let (asset_address, to) = match payload.function.as_deref() {
+                Some(FUNGIBLE_TRANSFER_FUNCTION) => (payload.arguments.first()?.get("inner")?.as_str()?, payload.arguments.get(1)?.as_str()?),
+                _ => (APTOS_NATIVE_METADATA_ADDRESS, payload.arguments.first()?.as_str()?),
+            };
+            let store = AccountAddress::from_hex(to).ok()?.primary_store(&AccountAddress::from_hex(asset_address).ok()?);
+            (map_token_address_to_asset_id(chain, asset_address), to, fungible_store_deposit(&events, &store)?)
         } else {
-            (asset_id.clone(), deposit_event.guid.account_address.as_str())
+            (asset_id.clone(), deposit_event.guid.account_address.as_str(), deposit_event.get_amount()?)
         };
-
-        let value = deposit_event.get_amount()?;
 
         return Some(build_transaction(meta, transfer_asset_id, asset_id, to.to_string(), value, TransactionType::Transfer, None));
     }
@@ -341,6 +341,16 @@ mod tests {
             map_transaction_broadcast(&invalid).unwrap_err().to_string(),
             "Invalid transaction: Type: Validation Code: MAX_GAS_UNITS_BELOW_MIN_TRANSACTION_GAS_UNITS"
         );
+    }
+
+    #[test]
+    fn test_map_transaction_coin_transfer_skips_deposit_outside_recipient_store() {
+        let mut transaction: Transaction = serde_json::from_str(include_str!("../../testdata/transaction_near_intent_transfer.json")).unwrap();
+        let recipient = AccountAddress::from_hex(transaction.payload.as_ref().unwrap().arguments[0].as_str().unwrap()).unwrap();
+        let token_store = recipient.primary_store(&AccountAddress::from_hex(APTOS_USDT_TOKEN_ID).unwrap());
+        transaction.events.as_mut().unwrap()[1].data.as_mut().unwrap()["store"] = serde_json::json!(token_store.to_string());
+
+        assert_eq!(map_transaction(transaction), None);
     }
 
     #[test]
