@@ -254,26 +254,32 @@ impl Transaction {
         }
     }
 
+    fn contains_address(addresses: &[String], address: &str) -> bool {
+        addresses.iter().any(|candidate| candidate.eq_ignore_ascii_case(address))
+    }
+
     fn asset_transfers_for(metadata: TransactionAssetTransfersMetadata, addresses: &[String]) -> impl Iterator<Item = TransactionAssetTransfer> + '_ {
-        let contains = |address: &str| addresses.iter().any(|candidate| candidate.eq_ignore_ascii_case(address));
-        metadata.asset_transfers.into_iter().filter(move |transfer| contains(&transfer.from) || contains(&transfer.to))
+        metadata
+            .asset_transfers
+            .into_iter()
+            .filter(move |transfer| Self::contains_address(addresses, &transfer.from) || Self::contains_address(addresses, &transfer.to))
     }
 
     fn project_asset_transfer(&self, metadata: TransactionAssetTransfersMetadata, addresses: &[String]) -> Option<Self> {
-        let mut transfers = Self::asset_transfers_for(metadata, addresses);
-        let transfer = transfers.next()?;
-        if transfers.next().is_some() {
+        let transfers = TransactionAssetTransfer::combine(Self::asset_transfers_for(metadata, addresses));
+        if transfers.len() > 1 && (Self::contains_address(addresses, &self.from) || Self::contains_address(addresses, &self.to)) {
             return None;
         }
+        let (transfer, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(transfers)?;
 
         Some(Self {
             asset_id: transfer.asset_id,
-            from: transfer.from.clone(),
-            to: transfer.to.clone(),
-            transaction_type: TransactionType::Transfer,
-            value: transfer.value.clone(),
             direction: TransactionDirection::from_parties(&transfer.from, &transfer.to, addresses),
-            metadata: None,
+            from: transfer.from,
+            to: transfer.to,
+            transaction_type: TransactionType::Transfer,
+            value: transfer.value,
+            metadata,
             ..self.clone()
         })
     }
@@ -630,9 +636,49 @@ mod tests {
         assert_eq!(incoming.direction, TransactionDirection::Incoming);
         assert_eq!(incoming.metadata, None);
 
-        let ambiguous = original.finalize(vec!["0xUser".to_string(), "0xOther".to_string()]);
-        assert_eq!(ambiguous.transaction_type, TransactionType::SmartContractCall);
-        assert_eq!(ambiguous.metadata, original.metadata);
+        let wallet = original.finalize(vec!["0xUser".to_string(), "0xOther".to_string()]);
+        assert_eq!(
+            (wallet.transaction_type, wallet.from.as_str(), wallet.to.as_str(), wallet.value, wallet.direction),
+            (TransactionType::Transfer, "0xContract", "0xUser", BigUint::from(10u8), TransactionDirection::Incoming)
+        );
+        assert_eq!(wallet.metadata, original.metadata);
+    }
+
+    #[test]
+    fn test_finalize_batch_shows_only_wallet_transfers() {
+        let usdc = Asset::mock_ethereum_usdc().id;
+        let transfer = |from: &str, to: &str, value: u8| TransactionAssetTransfer {
+            asset_id: usdc.clone(),
+            from: from.to_string(),
+            to: to.to_string(),
+            value: BigUint::from(value),
+        };
+        let batch = |asset_transfers: Vec<TransactionAssetTransfer>| Transaction {
+            asset_id: usdc.clone(),
+            from: asset_transfers[0].from.clone(),
+            to: asset_transfers[0].to.clone(),
+            value: asset_transfers[0].value.clone(),
+            ..Transaction::mock_with_asset_transfers(asset_transfers)
+        };
+        let user = vec!["0xUser".to_string()];
+
+        let repeated = batch(vec![transfer("0xSender", "0xOther", 200), transfer("0xSender", "0xUser", 1), transfer("0xSender", "0xUser", 1)]).finalize(user.clone());
+        assert_eq!(
+            (repeated.from.as_str(), repeated.to.as_str(), repeated.value, repeated.direction, repeated.metadata),
+            ("0xSender", "0xUser", BigUint::from(2u8), TransactionDirection::Incoming, None)
+        );
+
+        let senders = batch(vec![transfer("0xSender", "0xOther", 200), transfer("0xSender", "0xUser", 1), transfer("0xSecond", "0xUser", 1)])
+            .with_asset_transfers_for(&user)
+            .finalize(user.clone());
+        assert_eq!(senders.asset_transfers_metadata().unwrap().asset_transfers, vec![transfer("0xSender", "0xUser", 1), transfer("0xSecond", "0xUser", 1)]);
+        assert_eq!(
+            (senders.from.as_str(), senders.to.as_str(), senders.value, senders.direction),
+            ("0xSender", "0xUser", BigUint::from(1u8), TransactionDirection::Incoming)
+        );
+
+        let sent = batch(vec![transfer("0xUser", "0xOther", 200), transfer("0xUser", "0xSecond", 1)]);
+        assert_eq!(sent.finalize(user), sent);
     }
 
     #[test]
