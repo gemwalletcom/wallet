@@ -26,9 +26,9 @@ impl<'a> Upstream<'a> {
             .collect()
     }
 
-    pub(super) fn request_url(self, request: &ProxyRequest, active_url: &Url) -> Result<RequestUrl, ParseError> {
+    pub(super) fn request_url(self, request: &ProxyRequest) -> Result<RequestUrl, ParseError> {
         let url = match self {
-            Self::Override(override_config) => override_config.url_for(active_url),
+            Self::Override(override_config) => override_config.to_url(),
             Self::Node { url, .. } => url.clone(),
         };
         RequestUrl::from_parts(url, &request.path_with_query)
@@ -52,7 +52,7 @@ mod tests {
     fn hosts(request: &ProxyRequest, config: &ChainConfig, urls: &[Url], retry: &RetryConfig) -> Vec<String> {
         Upstream::plan(request, config, urls, retry)
             .into_iter()
-            .map(|upstream| upstream.request_url(request, &urls[0]).unwrap().url.host_str().unwrap().to_string())
+            .map(|upstream| upstream.request_url(request).unwrap().url.host_str().unwrap().to_string())
             .collect()
     }
 
@@ -64,6 +64,7 @@ mod tests {
                 rpc_method: Some("getTransaction".to_string()),
                 path: None,
                 url: "https://override.example".to_string(),
+                headers: None,
                 fallback,
                 relay: false,
             }]),
@@ -87,6 +88,7 @@ mod tests {
                     rpc_method: Some("eth_call".to_string()),
                     path: None,
                     url: "https://relay.example/another-secret-key".to_string(),
+                    headers: None,
                     fallback: false,
                     relay: false,
                 },
@@ -94,6 +96,7 @@ mod tests {
                     rpc_method: None,
                     path: Some("/rest".to_string()),
                     url: "https://rest.example/rest-secret-key".to_string(),
+                    headers: None,
                     fallback: false,
                     relay: false,
                 },
@@ -116,6 +119,7 @@ mod tests {
             rpc_method: None,
             path: None,
             url: "https://override.example".to_string(),
+            headers: None,
             fallback: true,
             relay: false,
         };

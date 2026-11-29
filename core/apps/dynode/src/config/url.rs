@@ -16,6 +16,7 @@ pub struct Override {
     pub rpc_method: Option<String>,
     pub path: Option<String>,
     pub url: String,
+    pub headers: Option<HashMap<String, String>>,
     #[serde(default = "default_fallback")]
     pub fallback: bool,
     #[serde(default)]
@@ -27,10 +28,10 @@ fn default_fallback() -> bool {
 }
 
 impl Override {
-    pub fn url_for(&self, active_url: &Url) -> Url {
+    pub fn to_url(&self) -> Url {
         Url {
             url: self.url.clone(),
-            headers: active_url.headers.clone(),
+            headers: self.headers.clone(),
             relay: self.relay,
         }
     }

@@ -202,6 +202,7 @@ mod tests {
                 rpc_method: Some("eth_chainId".to_string()),
                 path: None,
                 url: "https://${HOST}/override".to_string(),
+                headers: None,
                 fallback: true,
                 relay: false,
             }]),

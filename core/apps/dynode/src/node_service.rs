@@ -127,8 +127,8 @@ impl NodeService {
             return self.node_not_found_response(request);
         };
         let upstreams = Upstream::plan(request, chain_config, &urls, &self.retry_config);
-        if let ([upstream], [active_url]) = (upstreams.as_slice(), urls.as_slice()) {
-            let url = upstream.request_url(request, active_url)?;
+        if let ([upstream], [_]) = (upstreams.as_slice(), urls.as_slice()) {
+            let url = upstream.request_url(request)?;
             return self.proxy.forward_request(request, &url, route, broadcast_upstream).await;
         }
 
@@ -140,7 +140,7 @@ impl NodeService {
         let max_attempts = upstreams.len();
 
         for (index, upstream) in upstreams.into_iter().enumerate() {
-            let upstream_url = upstream.request_url(request, &urls[0]);
+            let upstream_url = upstream.request_url(request);
             let remote_host = upstream_url.as_ref().ok().and_then(|url| url.url.host_str()).unwrap_or("unknown").to_string();
             if index == 0 {
                 original_host.clone_from(&remote_host);
@@ -419,6 +419,7 @@ mod tests {
                         rpc_method: Some("eth_sendRawTransaction".to_string()),
                         path: None,
                         url: url.to_string(),
+                        headers: None,
                         fallback: true,
                         relay: false,
                     }]
@@ -484,6 +485,7 @@ mod tests {
                 rpc_method: Some("getTransaction".to_string()),
                 path: None,
                 url: "http://127.0.0.1:9".to_string(),
+                headers: None,
                 fallback,
                 relay: false,
             }]),
@@ -512,6 +514,7 @@ mod tests {
                 rpc_method: Some("getProgramAccounts".to_string()),
                 path: None,
                 url: url.to_string(),
+                headers: None,
                 fallback: false,
                 relay: false,
             }]),
