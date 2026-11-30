@@ -14,6 +14,7 @@ pub fn device_changed(current: &Device, other: &Device) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use primitives::DeviceLocale;
     use primitives::currency::Currency;
 
     #[test]
@@ -21,8 +22,27 @@ mod tests {
         let remote = Device::mock();
 
         assert!(!device_changed(&remote, &remote.clone()));
+        assert!(device_changed(&remote, &Device { id: "other-id".into(), ..remote.clone() }));
+        assert!(device_changed(
+            &remote,
+            &Device {
+                token: "rotated-token".into(),
+                ..remote.clone()
+            }
+        ));
+        assert!(device_changed(&remote, &Device { locale: DeviceLocale::DE, ..remote.clone() }));
+        assert!(device_changed(&remote, &Device { version: "2.0.0".into(), ..remote.clone() }));
         assert!(device_changed(&remote, &Device { currency: Currency::EUR, ..remote.clone() }));
+        assert!(device_changed(&remote, &Device { is_push_enabled: false, ..remote.clone() }));
+        assert!(device_changed(
+            &remote,
+            &Device {
+                is_price_alerts_enabled: Some(false),
+                ..remote.clone()
+            }
+        ));
         assert!(device_changed(&remote, &Device { subscriptions_version: 2, ..remote.clone() }));
         assert!(!device_changed(&remote, &Device { model: "Other".into(), ..remote.clone() }));
+        assert!(!device_changed(&remote, &Device { os: "iOS 18.0".into(), ..remote.clone() }));
     }
 }

@@ -300,9 +300,9 @@ mod tests {
             perpetuals_enabled,
             perpetual_defaults: GemPerpetualDefaults {
                 leverage: 5,
-                margin_type: 0,
+                margin_type: 1,
                 take_profit_percent: 25,
-                stop_loss_percent: 0,
+                stop_loss_percent: 10,
             },
         }
     }
@@ -349,23 +349,34 @@ mod tests {
         );
         let rows = preferences_sections(preferences_input(true, None)).last().map(|section| section.rows()).unwrap_or_default();
         assert_eq!(
-            rows[2],
-            GemListRow::Picker {
-                title: GemListRowTitle::PerpetualMarginType,
-                value: GemLocalizedText::MarginType { margin_type: PerpetualMarginType::Isolated },
-                icon: GemListRowIcon::None,
-                action: GemRowAction::PerpetualMarginType,
-            }
-        );
-        assert_eq!(
-            rows[4],
-            GemListRow::Picker {
-                title: GemListRowTitle::PerpetualStopLoss,
-                value: GemLocalizedText::None,
-                icon: GemListRowIcon::None,
-                action: GemRowAction::PerpetualStopLoss,
-            },
-            "the saved value reads through the same option label"
+            rows[1..],
+            [
+                GemListRow::Picker {
+                    title: GemListRowTitle::PerpetualLeverage,
+                    value: leverage_option(5).label,
+                    icon: GemListRowIcon::None,
+                    action: GemRowAction::PerpetualLeverage,
+                },
+                GemListRow::Picker {
+                    title: GemListRowTitle::PerpetualMarginType,
+                    value: GemLocalizedText::MarginType { margin_type: PerpetualMarginType::Cross },
+                    icon: GemListRowIcon::None,
+                    action: GemRowAction::PerpetualMarginType,
+                },
+                GemListRow::Picker {
+                    title: GemListRowTitle::PerpetualTakeProfit,
+                    value: autoclose_label(25),
+                    icon: GemListRowIcon::None,
+                    action: GemRowAction::PerpetualTakeProfit,
+                },
+                GemListRow::Picker {
+                    title: GemListRowTitle::PerpetualStopLoss,
+                    value: autoclose_label(10),
+                    icon: GemListRowIcon::None,
+                    action: GemRowAction::PerpetualStopLoss,
+                },
+            ],
+            "each row reads its own saved value through the option label"
         );
     }
 
