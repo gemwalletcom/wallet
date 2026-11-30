@@ -110,7 +110,7 @@ pub fn asset_text(asset: Asset) -> GemAssetText {
 
 #[uniffi::export]
 pub fn fee_asset_id(asset_id: AssetId) -> AssetId {
-    super::rules::fee_asset_id(&asset_id)
+    asset_id.fee_asset_id()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

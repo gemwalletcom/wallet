@@ -19,6 +19,7 @@ use primitives::{DateTime, WalletConnectionVerificationStatus};
 use url::Url;
 
 use crate::models::list::{GemListRow, GemListRowTitle};
+use crate::services::assets::rules as asset_rules;
 use crate::services::error::GemServiceError;
 use crate::services::error_text::GemErrorText;
 use crate::services::transfer::{GemRecipient, GemTransferData};
@@ -423,7 +424,7 @@ pub fn transfer_data(metadata: ApplicationMetadata, transaction: WalletConnectTr
             references: vec![],
         },
         input_type: TransactionInputType::Generic {
-            asset: Asset::from_chain(account.chain),
+            asset: asset_rules::fee_asset(Asset::from_chain(account.chain)),
             metadata,
             extra,
         },
@@ -469,7 +470,8 @@ mod tests {
     use gem_wallet_connect::WCEthereumTransaction;
     use gem_wallet_connect::WCSuiTransactionData;
     use num_bigint::BigUint;
-    use primitives::{Account, DAY};
+    use primitives::testkit::signer_mock::TEST_EVM_SENDER;
+    use primitives::{Account, DAY, asset_constants::TEMPO_PATHUSD_ASSET_ID};
     use std::time::Duration;
 
     use crate::testkit::mock_wc_ethereum_transaction;
@@ -968,6 +970,13 @@ mod tests {
         assert_eq!(extra.transaction_type, TransactionType::TokenApproval);
         assert!(extra.approval.is_some());
         assert_eq!(extra.output_action, TransferDataOutputAction::Send);
+
+        let tempo = WalletConnectTransaction::Ethereum {
+            data: mock_wc_ethereum_transaction(),
+            kind: EvmTransactionKind::ContractCall,
+        };
+        let transfer = transfer_data(metadata.clone(), tempo, &Account::mock(Chain::Tempo, TEST_EVM_SENDER), GemWalletConnectTransactionAction::Send).unwrap();
+        assert_eq!(transfer.input_type.get_asset().id, TEMPO_PATHUSD_ASSET_ID.clone(), "Tempo has no chain coin, so a request carries its default fee token");
 
         let solana = WalletConnectTransaction::Solana {
             data: gem_wallet_connect::WCSolanaTransactionData {

@@ -6,7 +6,9 @@ use gem_bitcoin::models::BitcoinUTXO;
 use primitives::{Asset, AssetBasic, AssetFull, AssetId, Chain, PlatformStore, TransactionFee, TransactionLoadMetadata, Wallet, WalletId};
 
 use super::GemConfirmError;
-use super::{GemConfirmData, GemConfirmFee, GemConfirmFeeSelection, GemConfirmInput, GemConfirmLoad, GemConfirmMetadata, GemConfirmService, GemConfirmSimulationState, GemConfirmTransferService, GemTransferAmountResult, SendInput};
+use super::{
+    GemConfirmData, GemConfirmFee, GemConfirmFeeSelection, GemConfirmInput, GemConfirmLoad, GemConfirmMetadata, GemConfirmService, GemConfirmSimulationState, GemConfirmTransferService, GemFeeAsset, GemTransferAmountResult, SendInput,
+};
 use crate::api::{GemApiClient, GemDeviceApiClient, GemStaticApiClient};
 use crate::gateway::GemGateway;
 use crate::keystore::GemKeystore;
@@ -450,4 +452,19 @@ impl SendInput {
 
 pub fn gwei(value: u64) -> BigInt {
     BigInt::from(value) * 1_000_000_000
+}
+
+impl GemFeeAsset {
+    pub fn mock(asset: Asset) -> Self {
+        let balance = GemAssetBalance {
+            asset_id: asset.id.clone(),
+            ..GemAssetBalance::mock_with_available(1)
+        };
+        Self {
+            row: super::rules::fee_asset_row(&asset, &balance, None, &primitives::currency::Currency::USD),
+            asset,
+            balance,
+            price: None,
+        }
+    }
 }
