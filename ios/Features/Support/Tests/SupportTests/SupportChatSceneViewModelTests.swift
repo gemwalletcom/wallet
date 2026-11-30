@@ -46,16 +46,14 @@ struct SupportChatSceneViewModelTests {
     }
 
     @Test
-    func loadingSyncsFromTheCursorCorePicks() async {
+    func loadingHandsCoreTheMessagesShown() async {
         let service = GemSupportServiceMock()
-        service.syncFromTimestampValue = 200
         let model = SupportChatSceneViewModel.mock(service: service)
         model.query.value = [.mock(id: "a"), .mock(id: "b")]
 
         await model.load()
 
-        #expect(service.syncCursorMessageIds == ["a", "b"])
-        #expect(service.syncedTimestamps == [200])
+        #expect(service.refreshedMessageIds == [["a", "b"]])
     }
 
     @Test

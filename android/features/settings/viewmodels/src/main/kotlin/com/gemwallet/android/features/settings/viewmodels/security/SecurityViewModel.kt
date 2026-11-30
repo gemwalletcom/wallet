@@ -64,7 +64,7 @@ class SecurityViewModel @Inject constructor(
         GemSecurityInput(
             authenticationEnabled = authRequired,
             authenticationName = null,
-            lockPeriod = context.getString(lockPeriodFromMinutes(lockInterval.toUInt()).stringRes()),
+            lockPeriod = lockPeriodFromMinutes(lockInterval.toUInt()),
         ),
     )
 

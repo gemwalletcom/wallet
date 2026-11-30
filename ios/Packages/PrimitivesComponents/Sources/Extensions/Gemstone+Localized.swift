@@ -221,6 +221,8 @@ public extension GemLocalizedText {
             "\(amount.text()) (\(marginType.toPrimitives().title))"
         case let .marginType(marginType):
             marginType.toPrimitives().title
+        case let .lockPeriod(period):
+            period.title
         case let .position(direction, leverage):
             "\(direction.toPrimitives().title.uppercased()) \(leverage.text())"
         case let .priceAlertLabel(label):

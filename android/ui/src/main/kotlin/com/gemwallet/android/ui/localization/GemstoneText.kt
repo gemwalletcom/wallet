@@ -257,6 +257,8 @@ fun GemLocalizedText.string(context: Context): String = when (this) {
 
     is GemLocalizedText.MarginType -> context.getString(marginType.stringRes())
 
+    is GemLocalizedText.LockPeriod -> context.getString(period.stringRes())
+
     is GemLocalizedText.Position -> "${context.getString(direction.toPrimitives().stringRes()).uppercase()} ${leverage.text()}"
 
     is GemLocalizedText.PriceAlertLabel -> context.getString(label.stringRes())

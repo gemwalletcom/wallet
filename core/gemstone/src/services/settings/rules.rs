@@ -8,6 +8,7 @@ use crate::models::list::{GemGroup, GemListRow, GemListRowIcon, GemListRowTitle,
 use crate::percentage::GemPercentageStyle;
 use crate::services::currency;
 use crate::services::localization::GemLocalizedText;
+use crate::services::security::GemLockPeriod;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
 pub struct GemPerpetualDefaults {
@@ -95,7 +96,7 @@ fn autoclose_label(percent: u8) -> GemLocalizedText {
 pub struct GemSecurityInput {
     pub authentication_enabled: bool,
     pub authentication_name: Option<String>,
-    pub lock_period: String,
+    pub lock_period: GemLockPeriod,
 }
 
 pub fn preferences_sections(input: PreferencesInput) -> Vec<GemGroup> {
@@ -179,7 +180,7 @@ pub fn security_sections(input: GemSecurityInput, hide_balance_enabled: bool) ->
         }),
         input.authentication_enabled.then_some(GemListRow::Picker {
             title: GemListRowTitle::LockPeriod,
-            value: GemLocalizedText::Text { text: input.lock_period },
+            value: GemLocalizedText::LockPeriod { period: input.lock_period },
             icon: GemListRowIcon::None,
             action: GemRowAction::LockPeriod,
         }),
@@ -408,7 +409,7 @@ mod tests {
         let input = |authentication_enabled: bool| GemSecurityInput {
             authentication_enabled,
             authentication_name: Some("Face ID".to_string()),
-            lock_period: "Immediately".to_string(),
+            lock_period: GemLockPeriod::Immediate,
         };
 
         assert_eq!(
@@ -423,6 +424,16 @@ mod tests {
         assert_eq!(
             security_sections(input(true), false).first().map(|section| section.rows().iter().filter_map(row_title).collect::<Vec<_>>()),
             Some(vec![GemListRowTitle::LockPeriod])
+        );
+        assert_eq!(
+            security_sections(input(true), false).first().and_then(|section| section.rows().last().cloned()),
+            Some(GemListRow::Picker {
+                title: GemListRowTitle::LockPeriod,
+                value: GemLocalizedText::LockPeriod { period: GemLockPeriod::Immediate },
+                icon: GemListRowIcon::None,
+                action: GemRowAction::LockPeriod,
+            }),
+            "the lock row names the stored period, and each app words it"
         );
         assert_eq!(
             security_sections(input(true), false).last().map(|section| section.rows()),
@@ -514,7 +525,7 @@ mod tests {
             GemSecurityInput {
                 authentication_enabled: true,
                 authentication_name: None,
-                lock_period: "Immediately".to_string(),
+                lock_period: GemLockPeriod::Immediate,
             },
             false,
         );

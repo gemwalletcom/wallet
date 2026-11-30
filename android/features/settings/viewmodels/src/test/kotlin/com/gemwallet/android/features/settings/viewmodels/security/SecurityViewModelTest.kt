@@ -6,7 +6,6 @@ import com.gemwallet.android.application.preferences.cases.ObservablePreferences
 import com.gemwallet.android.application.security.cases.SecurityPreferences
 import com.gemwallet.android.testkit.MainDispatcherRule
 import com.gemwallet.android.testkit.mockGemGroup
-import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.list_item.rows
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -27,6 +26,7 @@ import uniffi.gemstone.GemListRow
 import uniffi.gemstone.GemListRowIcon
 import uniffi.gemstone.GemListRowTitle
 import uniffi.gemstone.GemLocalizedText
+import uniffi.gemstone.GemLockPeriod
 import uniffi.gemstone.GemRowAction
 import uniffi.gemstone.GemSecurityInput
 import uniffi.gemstone.GemSettingsServiceInterface
@@ -60,7 +60,7 @@ class SecurityViewModelTest {
                 section(
                     listOfNotNull(
                         GemListRow.Toggle(GemLocalizedText.RowTitle(GemListRowTitle.AUTHENTICATION), GemListRowIcon.NONE, input.authenticationEnabled, GemRowAction.Authentication),
-                        GemListRow.Picker(GemListRowTitle.LOCK_PERIOD, GemLocalizedText.Text(input.lockPeriod), GemListRowIcon.NONE, GemRowAction.LockPeriod).takeIf { input.authenticationEnabled },
+                        GemListRow.Picker(GemListRowTitle.LOCK_PERIOD, GemLocalizedText.LockPeriod(input.lockPeriod), GemListRowIcon.NONE, GemRowAction.LockPeriod).takeIf { input.authenticationEnabled },
                     ),
                 ),
                 section(listOf(GemListRow.Toggle(GemLocalizedText.RowTitle(GemListRowTitle.HIDE_BALANCE), GemListRowIcon.NONE, hideBalance, GemRowAction.HideBalance))),
@@ -85,7 +85,7 @@ class SecurityViewModelTest {
 
         val rows = model.sections.value.flatMap { it.rows }
         assertEquals(true, (rows[0] as GemListRow.Toggle).isOn)
-        assertEquals(GemLocalizedText.Text(R.string.lock_five_minutes.toString()), (rows[1] as GemListRow.Picker).value)
+        assertEquals(GemLocalizedText.LockPeriod(GemLockPeriod.FIVE_MINUTES), (rows[1] as GemListRow.Picker).value)
         assertEquals(true, (rows[2] as GemListRow.Toggle).isOn)
         assertEquals(listOf(5), model.lockPeriods.filter { it.minutes == 5 }.map { it.minutes })
     }
