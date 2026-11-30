@@ -1,0 +1,61 @@
+{
+  "result": {
+    "blockTime": 1755634638,
+    "meta": {
+      "err": null,
+      "fee": 5000,
+      "preBalances": [
+        1366309311,
+        10487253,
+        1169280,
+        114979200,
+        1,
+        1141440
+      ],
+      "postBalances": [
+        1376791564,
+        0,
+        1169280,
+        114979200,
+        1,
+        1141440
+      ],
+      "preTokenBalances": [],
+      "postTokenBalances": []
+    },
+    "slot": 361169281,
+    "transaction": {
+      "message": {
+        "accountKeys": [
+          "8wytzyCBXco7yqgrLDiecpEt452MSuNWRe7xsLgAAX1H",
+          "AMYzorwT5BH1kThunfzYDXuDcDcixUsaG93u8V5WNYy5",
+          "SysvarC1ock11111111111111111111111111111111",
+          "SysvarStakeHistory1111111111111111111111111",
+          "ComputeBudget111111111111111111111111111111",
+          "Stake11111111111111111111111111111111111111"
+        ],
+        "instructions": [
+          {
+            "accounts": [],
+            "data": "JC3gyu",
+            "programIdIndex": 4
+          },
+          {
+            "accounts": [
+              1,
+              0,
+              2,
+              3,
+              0
+            ],
+            "data": "5Nvj7cLu8zao3au5",
+            "programIdIndex": 5
+          }
+        ]
+      },
+      "signatures": [
+        "3w2VTwmfXfuvJqEWBGWQ5VjrEw3xHPof5ExcGDTGvELDqXntv1xrwdkt3EyhXfUSW8QLFHwjb6Q1k6kZ7UXaBrJp"
+      ]
+    }
+  }
+}

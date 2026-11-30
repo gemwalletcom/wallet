@@ -3,12 +3,11 @@ use primitives::{AssetId, AssetSubtype, Chain, FeeOption, FeePriority, FeeRate, 
 use std::collections::HashMap;
 
 use crate::{
-    constants::{DEFAULT_GAS_LIMIT, DEFAULT_SWAP_GAS_LIMIT, STATIC_BASE_FEE},
+    constants::{DEFAULT_GAS_LIMIT, DEFAULT_SWAP_GAS_LIMIT, STAKE_ACCOUNT_RENT, STATIC_BASE_FEE},
     models::prioritization_fee::SolanaPrioritizationFee,
 };
 
 const PRIORITY_FEE_DIVISOR: i64 = 2;
-const STAKE_ACCOUNT_RENT: u64 = 1_666_240;
 
 pub fn calculate_transaction_fee(input_type: &TransactionInputType, gas_price_type: &GasPriceType, recipient_token_address: Option<String>, token_program: Option<&SolanaTokenProgramId>) -> TransactionFee {
     let mut options = HashMap::new();
