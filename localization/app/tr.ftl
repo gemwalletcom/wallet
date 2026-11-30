@@ -595,6 +595,7 @@ info_transaction_pending_description = İşlem gönderildi ve ağda onay bekleni
 info_estimated_confirmation_description = Bu tahmin işlem ücreti ve mevcut %@ ağı etkinliğine dayanır. Gerçek onay süresi değişebilir ve garanti edilmez.
 info_transaction_success_description = İşlem tamamlandı ve ağda onaylandı. Durumunu doğrulamak için ayrıntıları inceleyebilirsiniz.
 info_lock_time_description = Kilitlenme süresi (bağ çözme veya dondurmayı kaldırma dönemi olarak da bilinir), stake'i kaldırmaya karar verdikten sonra stake edilen varlıklarınıza erişemediğiniz süredir.
+info_stake_activating_description = Stake'iniz alındı ve ödül kazanmak üzere hazırlanıyor. Sizin herhangi bir işlem yapmanıza gerek kalmadan Aktif olur; bekleme süresi ağa ve staking sağlayıcısına bağlıdır.
 info_price_impact_description = Fiyat etkisi, işlem boyutunuzdan kaynaklanan token fiyatındaki değişikliktir. Daha yüksek fiyat etkisi, düşük likidite veya büyük sipariş boyutu nedeniyle daha az token aldığınız anlamına gelir.
 info_slippage_description = Kayma, bir işlemin beklenen fiyatı ile gerçekleştirildiği gerçek fiyat arasındaki farkı ifade eder.
 info_asset_status_unverified_description = Doğrulanmamış token'lar güvenilir üçüncü taraf hizmetleri tarafından yeterince doğrulanmamıştır. Airdrop'lar, transferler veya manuel içe aktarmalar nedeniyle cüzdanınızda görünebilirler.

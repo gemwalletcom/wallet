@@ -595,6 +595,7 @@ info_transaction_pending_description = 交易已提交並正在等待網路確�
 info_estimated_confirmation_description = 此估算是根據交易手續費和 %@ 網路目前的負載情況得出。實際確認時間可能變動，無法保證。
 info_transaction_success_description = 交易已完成並在網路上確認。可以查看詳細資訊來驗證其狀態。
 info_lock_time_description = 解鎖等待期（也稱解質押期或解凍期）是指發起解除質押後，質押資產暫時無法使用的等待時間。
+info_stake_activating_description = 您的質押已收到，正在準備產生獎勵。無需您進行任何操作即可變為啟用；等待時間取決於網路和質押服務商。
 info_price_impact_description = 價格影響表示交易對價格的衝擊。價格影響越大，收到的代幣越少，可能因為流動性低或交易金額大。
 info_slippage_description = 滑點是指交易預期價格與實際成交價格之間的差異。
 info_asset_status_unverified_description = 未驗證代幣是指未經可信任第三方服務充分驗證的代幣。它們可能因空投、轉帳或手動匯入而出現在錢包中。

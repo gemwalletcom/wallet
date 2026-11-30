@@ -7,7 +7,10 @@ use crate::services::collections::{stale, unique};
 use gem_crypto::random;
 use num_bigint::{BigInt, BigUint};
 use primitives::Platform;
-use primitives::{AddressFormatStyle, AddressFormatter, AddressType, Asset, BlockExplorerLink, Chain, Currency, Delegation, DelegationBase, DelegationState, DelegationValidator, EarnType, RedelegateData, Resource, StakeChain, StakeProviderType, StakeType, VerificationStatus, WalletType, YieldProvider};
+use primitives::{
+    AddressFormatStyle, AddressFormatter, AddressType, Asset, BlockExplorerLink, Chain, Currency, Delegation, DelegationBase, DelegationState, DelegationValidator, EarnType, RedelegateData, Resource, StakeChain, StakeProviderType,
+    StakeType, VerificationStatus, WalletType, YieldProvider,
+};
 use primitives::{AddressName, DateTime, OptionStringExt};
 use std::str::FromStr;
 
@@ -428,7 +431,7 @@ pub fn delegation_rows(delegation: &Delegation, now: DateTime) -> Vec<GemListRow
             title: GemListRowTitle::Status,
             text: GemLocalizedText::DelegationState { state: status.state },
             tone: status.tone,
-            info: None,
+            info: (status.state == DelegationState::Activating).then_some(GemInfoTopic::StakeActivating { chain: delegation.base.asset_id.chain }),
             progress: false,
         }),
         completion_title(delegation)
@@ -1236,6 +1239,22 @@ mod tests {
             }])
         );
         assert_eq!(lock_time_parts(Chain::Bitcoin), None);
+    }
+
+    #[test]
+    fn test_an_activating_delegation_explains_its_status() {
+        let now = DateTime::now();
+        let status_info = |delegation: &Delegation| {
+            delegation_rows(delegation, now).into_iter().find_map(|row| match row {
+                GemListRow::Label { title: GemListRowTitle::Status, info, .. } => Some(info),
+                _ => None,
+            })
+        };
+
+        let activating = Delegation::mock_with(Chain::Ethereum, StakeProviderType::Stake, DelegationState::Activating, 0);
+        assert_eq!(status_info(&activating), Some(Some(GemInfoTopic::StakeActivating { chain: Chain::Ethereum })));
+        let active = Delegation::mock_with(Chain::Ethereum, StakeProviderType::Stake, DelegationState::Active, 0);
+        assert_eq!(status_info(&active), Some(None), "only an activating stake needs the explanation");
     }
 
     #[test]
@@ -2282,7 +2301,11 @@ mod tests {
         assert_eq!(empty.positions_phase, Some(GemListPhase::Empty { state: empty_state(GemEmptyStateKind::Earn) }));
         assert_eq!(empty.sections, vec![GemEarnSection::Manage]);
 
-        assert_eq!(view(error, vec![provider.clone()], vec![position.clone()]).positions_phase, Some(GemListPhase::Rows), "a failed refresh keeps the shown positions");
+        assert_eq!(
+            view(error, vec![provider.clone()], vec![position.clone()]).positions_phase,
+            Some(GemListPhase::Rows),
+            "a failed refresh keeps the shown positions"
+        );
 
         let invested = view(GemLoadState::Data, vec![provider], vec![position]);
         assert_eq!(invested.positions_phase, Some(GemListPhase::Rows));

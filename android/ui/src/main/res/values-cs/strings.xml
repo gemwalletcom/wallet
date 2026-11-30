@@ -486,6 +486,7 @@
   <string name="info_estimated_confirmation_description">Tento odhad vychází z transakčního poplatku a aktuální aktivity sítě %1$s. Skutečná doba potvrzení se může změnit a není zaručena.</string>
   <string name="info_transaction_success_description">Transakce byla dokončena a potvrzena v síti. Můžete zkontrolovat podrobnosti a ověřit jeho stav.</string>
   <string name="info_lock_time_description">Doba uzamčení, známá také jako období rozvázání nebo rozmrazení, je doba, po kterou jsou stakovaná aktiva nepřístupná poté, co se rozhodnete zrušit jejich staking.</string>
+  <string name="info_stake_activating_description">Váš stake byl přijat a připravuje se na získávání odměn. Aktivuje se bez jakéhokoli zásahu z vaší strany; doba čekání závisí na síti a poskytovateli stakingu.</string>
   <string name="info_price_impact_description">Vliv ceny je změna ceny tokenu způsobená velikostí vašeho obchodu. Vyšší dopad na cenu znamená, že obdržíte méně tokenů kvůli nízké likviditě nebo velké velikosti objednávky.</string>
   <string name="info_slippage_description">Skluz označuje rozdíl mezi očekávanou cenou obchodu a skutečnou cenou, za kterou je obchod proveden.</string>
   <string name="info_asset_status_unverified_description">Neověřené tokeny nebyly dostatečně ověřeny důvěryhodnými službami třetích stran. Mohou se ve vaší peněžence objevit v důsledku airdropů, převodů nebo ručního importu.</string>

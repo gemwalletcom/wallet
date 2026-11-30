@@ -486,6 +486,7 @@
   <string name="info_estimated_confirmation_description">此估算基于交易手续费和 %1$s 网络当前的负载情况。实际确认时间可能变化，无法保证。</string>
   <string name="info_transaction_success_description">交易已完成并已在网络上确认。可查看详情以核实状态。</string>
   <string name="info_lock_time_description">锁定时间（也称解绑期或解冻期）是指发起取消质押后，质押资产无法使用的时长。</string>
+  <string name="info_stake_activating_description">您的质押已收到，正在准备产生奖励。无需您进行任何操作即可变为活跃；等待时间取决于网络和质押服务商。</string>
   <string name="info_price_impact_description">价格影响是指交易规模对代币价格造成的变动。价格影响越大，收到的代币越少，通常由流动性低或交易金额大导致。</string>
   <string name="info_slippage_description">滑点是指交易预期价格与实际执行价格之间的差异。</string>
   <string name="info_asset_status_unverified_description">未验证代币是指未经可信第三方服务充分验证的代币。它们可能因空投、转账或手动导入而出现在钱包中。</string>

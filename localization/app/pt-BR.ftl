@@ -595,6 +595,7 @@ info_transaction_pending_description = A transação foi enviada e aguarda confi
 info_estimated_confirmation_description = Esta estimativa se baseia na taxa da transação e na atividade atual da rede %@. O tempo real de confirmação pode mudar e não é garantido.
 info_transaction_success_description = A transação foi concluída e confirmada na rede. Você pode revisar os detalhes para verificar o status.
 info_lock_time_description = O tempo de bloqueio, também conhecido como período de desvinculação ou descongelamento, é o período durante o qual os ativos em stake ficam inacessíveis após você decidir remover o stake.
+info_stake_activating_description = Seu stake foi recebido e está sendo preparado para gerar recompensas. Ele ficará Ativo sem nenhuma ação sua; a espera depende da rede e do provedor de staking.
 info_price_impact_description = Impacto de preço é a mudança no preço do token causada pelo tamanho da sua negociação. Impacto de preço mais alto significa que você recebe menos tokens devido à baixa liquidez ou a um tamanho de ordem grande.
 info_slippage_description = Deslizamento refere-se à diferença entre o preço esperado de uma negociação e o preço real pelo qual ela é executada.
 info_asset_status_unverified_description = Tokens não verificados não foram suficientemente verificados por serviços terceirizados confiáveis. Eles podem aparecer na sua carteira devido a airdrops, transferências ou importações manuais.

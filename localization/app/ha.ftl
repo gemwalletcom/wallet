@@ -595,6 +595,7 @@ info_transaction_pending_description = An ƙaddamar da ma'amala kuma yana jiran 
 info_estimated_confirmation_description = Wannan kiyasi ya dogara da kuɗin ma'amala da aikin hanyar sadarwar %@ na yanzu. Ainihin lokacin tabbatarwa na iya canzawa kuma ba shi da tabbaci.
 info_transaction_success_description = An kammala cinikin kuma an tabbatar da shi akan hanyar sadarwa. Kuna iya duba cikakkun bayanai don tabbatar da matsayinsa.
 info_lock_time_description = Lokacin kulle, wanda kuma aka sani da lokacin kwancewa ko rashin daskarewa, shine tsawon lokacin da kadarorin da aka saka ba a iya samun su bayan kun yanke shawarar cire su.
+info_stake_activating_description = An karɓi stake ɗinka kuma ana shirya shi don samun lada. Zai zama mai aiki ba tare da wani mataki daga gare ka ba; jira ya dogara da cibiyar sadarwa da mai ba da staking.
 info_price_impact_description = Tasirin farashi shine canjin farashin alamar da girman cinikin ku ya haifar. Tasirin farashi mafi girma yana nufin ka karɓi ƴan alamu saboda ƙarancin kuɗi ko girman oda.
 info_slippage_description = Zamewa yana nufin bambanci tsakanin farashin ciniki da ake tsammani da ainihin farashin da ake aiwatar da shi.
 info_asset_status_unverified_description = Amintattun ayyuka na ɓangare na uku ba su tabbatar da isassun alamun da ba a tantance ba. Suna iya bayyana a cikin walat ɗin ku saboda ɗigon iska, canja wuri, ko shigo da hannu.

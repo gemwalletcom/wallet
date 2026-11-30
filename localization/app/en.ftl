@@ -1075,6 +1075,8 @@ info_estimated_confirmation_description = This estimate is based on the transact
 info_transaction_success_description = The transaction has been completed and confirmed on the network. You can review the details to verify its status.
 # Used in Info bottom sheets for the lock time description.
 info_lock_time_description = Lock time, also known as the unbonding or unfreezing period, is the duration during which staked assets are inaccessible after you decide to unstake them.
+# Used in Info bottom sheets when a delegation is still activating.
+info_stake_activating_description = Your stake has been received and is being set up to earn rewards. It becomes Active without any action from you; the wait depends on the network and the staking provider.
 # Used in Info bottom sheets for the price impact description.
 info_price_impact_description = Price impact is the change in token price caused by your trade size. Higher price impact means you receive fewer tokens due to low liquidity or a large order size.
 # Used in Info bottom sheets for the slippage description.

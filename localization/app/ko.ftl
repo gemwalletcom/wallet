@@ -595,6 +595,7 @@ info_transaction_pending_description = 거래가 제출되었으며 네트워크
 info_estimated_confirmation_description = 이 예상치는 거래 수수료와 현재 %@ 네트워크 활동을 기반으로 합니다. 실제 확인 시간은 달라질 수 있으며 보장되지 않습니다.
 info_transaction_success_description = 거래가 완료되었으며 네트워크에서 확인되었습니다. 세부 정보를 확인하여 거래 상태를 확인하실 수 있습니다.
 info_lock_time_description = 언본딩 또는 동결 해제 기간이라고도 하는 잠금 시간은 스테이킹 해제를 결정한 후 스테이킹된 자산에 액세스할 수 없는 기간입니다.
+info_stake_activating_description = 스테이크가 접수되어 보상을 받을 수 있도록 준비 중입니다. 별도의 조치 없이 활성 상태가 되며, 대기 시간은 네트워크와 스테이킹 제공자에 따라 달라집니다.
 info_price_impact_description = 가격 영향은 거래 규모로 인해 발생하는 토큰 가격의 변화입니다. 가격 영향이 클수록 유동성이 낮거나 주문 규모가 커서 토큰을 덜 받는다는 의미입니다.
 info_slippage_description = 슬리피지란 거래의 예상 가격과 실제로 실행되는 가격의 차이를 말합니다.
 info_asset_status_unverified_description = 검증되지 않은 토큰은 신뢰할 수 있는 제3자 서비스에서 충분히 검증되지 않은 토큰입니다. 에어드랍, 이체 또는 수동 가져오기로 인해 지갑에 나타날 수 있습니다.

@@ -595,6 +595,7 @@ info_transaction_pending_description = 取引は送信済みで、ネットワ�
 info_estimated_confirmation_description = この推定は、取引手数料と %@ ネットワークの現在の混雑状況に基づいています。実際の確認時間は変わる可能性があり、保証されるものではありません。
 info_transaction_success_description = 取引は完了し、ネットワーク上で確認されました。詳細を確認してステータスをご確認ください。
 info_lock_time_description = ロック時間は、アンボンディング期間や凍結解除期間とも呼ばれ、ステーキング解除を決定した後にステークされた資産が利用できなくなる期間のことです。
+info_stake_activating_description = ステークは受け付けられ、報酬を得るための準備が進んでいます。何も操作しなくてもアクティブになります。待ち時間はネットワークとステーキングプロバイダーによって異なります。
 info_price_impact_description = 価格影響とは、取引サイズによって生じるトークン価格の変化です。価格影響が大きいということは、流動性が低いか注文サイズが大きいために受け取るトークンが少なくなることを意味します。
 info_slippage_description = スリッページとは、取引の予想価格と実際に約定した価格の差を指します。
 info_asset_status_unverified_description = 未検証トークンは、信頼できるサードパーティサービスによって十分に検証されていません。エアドロップ、送金、または手動インポートによってウォレットに表示される場合があります。
