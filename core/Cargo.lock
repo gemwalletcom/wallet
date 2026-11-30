@@ -4649,7 +4649,7 @@ dependencies = [
 [[package]]
 name = "macros"
 version = "0.1.0"
-source = "git+https://github.com/breez/spark-sdk?rev=6e41980da3e7556440f7835759b0e420a5c6fd6b#6e41980da3e7556440f7835759b0e420a5c6fd6b"
+source = "git+https://github.com/breez/spark-sdk?tag=0.29.0#9deac1b8ec7bfd338d59b66618ff0be1d26ae16c"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -5152,7 +5152,7 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 [[package]]
 name = "platform-utils"
 version = "0.1.0"
-source = "git+https://github.com/breez/spark-sdk?rev=6e41980da3e7556440f7835759b0e420a5c6fd6b#6e41980da3e7556440f7835759b0e420a5c6fd6b"
+source = "git+https://github.com/breez/spark-sdk?tag=0.29.0#9deac1b8ec7bfd338d59b66618ff0be1d26ae16c"
 dependencies = [
  "async-trait",
  "base64",
@@ -6738,7 +6738,7 @@ dependencies = [
 [[package]]
 name = "spark"
 version = "0.1.0"
-source = "git+https://github.com/breez/spark-sdk?rev=6e41980da3e7556440f7835759b0e420a5c6fd6b#6e41980da3e7556440f7835759b0e420a5c6fd6b"
+source = "git+https://github.com/breez/spark-sdk?tag=0.29.0#9deac1b8ec7bfd338d59b66618ff0be1d26ae16c"
 dependencies = [
  "async-trait",
  "base64",
@@ -6782,7 +6782,7 @@ dependencies = [
 [[package]]
 name = "spark-wallet"
 version = "0.1.0"
-source = "git+https://github.com/breez/spark-sdk?rev=6e41980da3e7556440f7835759b0e420a5c6fd6b#6e41980da3e7556440f7835759b0e420a5c6fd6b"
+source = "git+https://github.com/breez/spark-sdk?tag=0.29.0#9deac1b8ec7bfd338d59b66618ff0be1d26ae16c"
 dependencies = [
  "bitcoin",
  "frost-secp256k1-tr",
@@ -7826,7 +7826,7 @@ checksum = "b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be"
 [[package]]
 name = "utils"
 version = "0.1.0"
-source = "git+https://github.com/breez/spark-sdk?rev=6e41980da3e7556440f7835759b0e420a5c6fd6b#6e41980da3e7556440f7835759b0e420a5c6fd6b"
+source = "git+https://github.com/breez/spark-sdk?tag=0.29.0#9deac1b8ec7bfd338d59b66618ff0be1d26ae16c"
 dependencies = [
  "aes-gcm 0.10.3",
  "getrandom 0.2.17",
