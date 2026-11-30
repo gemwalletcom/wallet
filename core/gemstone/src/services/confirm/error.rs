@@ -59,6 +59,7 @@ pub enum GemConfirmError {
         asset: Asset,
         required: GemBigInt,
     },
+    DestinationAccountMissing,
     BelowSwapMinimum {
         asset: Asset,
         provider: SwapProvider,
@@ -104,6 +105,7 @@ impl GemConfirmError {
             | Self::InsufficientNetworkFee { .. }
             | Self::MinimumAccountBalanceTooLow { .. }
             | Self::DestinationAccountActivation { .. }
+            | Self::DestinationAccountMissing
             | Self::BelowSwapMinimum { .. }
             | Self::SenderMismatch { .. }
             | Self::Sign { .. }
@@ -131,6 +133,7 @@ impl GemConfirmError {
             | Self::InsufficientNetworkFee { .. }
             | Self::MinimumAccountBalanceTooLow { .. }
             | Self::DestinationAccountActivation { .. }
+            | Self::DestinationAccountMissing
             | Self::BelowSwapMinimum { .. }
             | Self::SenderMismatch { .. }
             | Self::Sign { .. }
@@ -157,6 +160,7 @@ impl GemConfirmError {
             | Self::AccountMissing { .. }
             | Self::BalanceMissing { .. }
             | Self::DestinationAccountActivation { .. }
+            | Self::DestinationAccountMissing
             | Self::BelowSwapMinimum { .. }
             | Self::SenderMismatch { .. }
             | Self::Sign { .. }
@@ -184,6 +188,7 @@ impl GemConfirmError {
             | Self::InsufficientNetworkFee { .. }
             | Self::MinimumAccountBalanceTooLow { .. }
             | Self::DestinationAccountActivation { .. }
+            | Self::DestinationAccountMissing
             | Self::BelowSwapMinimum { .. }
             | Self::SenderMismatch { .. }
             | Self::Sign { .. }
@@ -205,6 +210,7 @@ pub enum GemConfirmErrorDisplay {
     Unknown,
     Description { description: GemInfoDescription },
     DestinationAccountActivation { asset: Asset, required: GemFormattedNumber },
+    DestinationAccountMissing,
     DustThreshold { chain: Chain },
     InsufficientFunds,
     Payment { status: PaymentStatus },
@@ -294,6 +300,7 @@ impl GemConfirmError {
                 asset: asset.clone(),
                 required: GemFormattedNumber::asset_amount(required, asset, ValueStyle::Auto),
             },
+            Self::DestinationAccountMissing => GemConfirmErrorDisplay::DestinationAccountMissing,
             Self::BelowSwapMinimum { asset, provider_name, requirement, .. } => described(swap_minimum_description(asset, provider_name, requirement, no_fiat)),
             Self::Sign { error, chain, msg } => match error {
                 SignerError::DustThreshold => GemConfirmErrorDisplay::DustThreshold { chain: *chain },
@@ -332,6 +339,7 @@ impl GemConfirmError {
             | Self::AccountMissing { .. }
             | Self::SenderMismatch { .. }
             | Self::DestinationAccountActivation { .. }
+            | Self::DestinationAccountMissing
             | Self::Payment { .. }
             | Self::BalanceMissing { .. }
             | Self::Network { .. }
@@ -404,6 +412,7 @@ impl std::fmt::Display for GemConfirmError {
             Self::InsufficientNetworkFee { asset, .. } => write!(f, "not enough {} to pay the network fee", asset.symbol),
             Self::MinimumAccountBalanceTooLow { asset, requirement } => write!(f, "{} balance must stay above {}", asset.symbol, requirement.required),
             Self::DestinationAccountActivation { asset, required } => write!(f, "{} destination activation requires {}", asset.symbol, required),
+            Self::DestinationAccountMissing => write!(f, "destination account does not exist"),
             Self::BelowSwapMinimum { asset, provider_name, requirement, .. } => {
                 write!(f, "{} amount is below the {} minimum {}", asset.symbol, provider_name, requirement.required)
             }

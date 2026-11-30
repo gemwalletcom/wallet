@@ -82,6 +82,7 @@ pub enum TransactionLoadMetadata {
     Near {
         sequence: u64,
         block_hash: String,
+        is_destination_address_exist: Option<bool>,
     },
     Stellar {
         sequence: u64,
@@ -228,6 +229,28 @@ impl TransactionLoadMetadata {
         }
     }
 
+    pub fn is_destination_account_missing(&self) -> bool {
+        match self {
+            TransactionLoadMetadata::Near { is_destination_address_exist, .. } => *is_destination_address_exist == Some(false),
+            TransactionLoadMetadata::None
+            | TransactionLoadMetadata::Bitcoin { .. }
+            | TransactionLoadMetadata::Zcash { .. }
+            | TransactionLoadMetadata::Cardano { .. }
+            | TransactionLoadMetadata::Solana { .. }
+            | TransactionLoadMetadata::Ton { .. }
+            | TransactionLoadMetadata::Cosmos { .. }
+            | TransactionLoadMetadata::Evm { .. }
+            | TransactionLoadMetadata::Stellar { .. }
+            | TransactionLoadMetadata::Xrp { .. }
+            | TransactionLoadMetadata::Algorand { .. }
+            | TransactionLoadMetadata::Aptos { .. }
+            | TransactionLoadMetadata::Polkadot { .. }
+            | TransactionLoadMetadata::Tron { .. }
+            | TransactionLoadMetadata::Sui { .. }
+            | TransactionLoadMetadata::Hyperliquid { .. } => false,
+        }
+    }
+
     pub fn is_memo_required(&self) -> bool {
         match self {
             TransactionLoadMetadata::Xrp { is_destination_tag_required, .. } => *is_destination_tag_required,
@@ -253,6 +276,10 @@ impl TransactionLoadMetadata {
     pub fn get_is_destination_address_exist(&self) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
         match self {
             TransactionLoadMetadata::Solana {
+                is_destination_address_exist: Some(is_destination_address_exist),
+                ..
+            }
+            | TransactionLoadMetadata::Near {
                 is_destination_address_exist: Some(is_destination_address_exist),
                 ..
             } => Ok(*is_destination_address_exist),

@@ -1118,6 +1118,8 @@ fun GemConfirmErrorDisplay.text(context: Context): String = when (this) {
     is GemConfirmErrorDisplay.DestinationAccountActivation ->
         context.getString(R.string.transfer_destination_account_activation, required.text().boldMarkdown())
 
+    is GemConfirmErrorDisplay.DestinationAccountMissing -> context.getString(R.string.errors_invalid_address_name)
+
     is GemConfirmErrorDisplay.DustThreshold -> context.getString(R.string.errors_dust_threshold_short)
 
     is GemConfirmErrorDisplay.InsufficientFunds -> context.getString(R.string.info_insufficient_balance_title)

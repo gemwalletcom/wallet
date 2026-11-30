@@ -408,6 +408,7 @@ pub fn broadcast_failed(error: &GemConfirmError) -> bool {
         | GemConfirmError::InsufficientNetworkFee { .. }
         | GemConfirmError::MinimumAccountBalanceTooLow { .. }
         | GemConfirmError::DestinationAccountActivation { .. }
+        | GemConfirmError::DestinationAccountMissing
         | GemConfirmError::BelowSwapMinimum { .. }
         | GemConfirmError::SenderMismatch { .. }
         | GemConfirmError::Sign { .. }

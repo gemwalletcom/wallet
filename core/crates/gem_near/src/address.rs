@@ -51,6 +51,16 @@ pub(crate) fn is_implicit_address(address: &str) -> bool {
     NearAddress::is_valid(address)
 }
 
+#[cfg(feature = "rpc")]
+pub(crate) fn is_named_account(address: &str) -> bool {
+    is_valid_account_id(address) && !is_implicit_address(address) && !is_eth_implicit_address(address)
+}
+
+#[cfg(feature = "rpc")]
+fn is_eth_implicit_address(address: &str) -> bool {
+    address.starts_with("0x") && hex::decode_hex_array::<20>(address).is_ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

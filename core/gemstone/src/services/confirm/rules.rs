@@ -448,6 +448,7 @@ pub fn error_info(error: &GemConfirmError, prices: &[AssetPrice], currency: Curr
         | GemConfirmError::AccountMissing { .. }
         | GemConfirmError::SenderMismatch { .. }
         | GemConfirmError::DestinationAccountActivation { .. }
+        | GemConfirmError::DestinationAccountMissing
         | GemConfirmError::Sign { .. }
         | GemConfirmError::Payment { .. }
         | GemConfirmError::BalanceMissing { .. }
@@ -563,11 +564,14 @@ pub(super) fn broadcast_delay_milliseconds(chain: Chain) -> u64 {
     }
 }
 
-pub(super) fn validate_recipient(scan: Option<&ScanTransaction>, is_memo_required: bool, memo: Option<&str>, symbol: &str) -> Result<(), GemConfirmError> {
+pub(super) fn validate_recipient(scan: Option<&ScanTransaction>, metadata: &TransactionLoadMetadata, memo: Option<&str>, symbol: &str) -> Result<(), GemConfirmError> {
     if scan.is_some_and(|scan| scan.is_malicious == Some(true)) {
         return Err(GemConfirmError::ScanMalicious);
     }
-    let is_memo_required = is_memo_required || scan.is_some_and(|scan| scan.is_memo_required == Some(true));
+    if metadata.is_destination_account_missing() {
+        return Err(GemConfirmError::DestinationAccountMissing);
+    }
+    let is_memo_required = metadata.is_memo_required() || scan.is_some_and(|scan| scan.is_memo_required == Some(true));
     if is_memo_required && memo.unwrap_or_default().trim().is_empty() {
         return Err(GemConfirmError::ScanMemoRequired { symbol: symbol.to_string() });
     }
@@ -1810,15 +1814,24 @@ mod tests {
             ..safe.clone()
         };
 
-        assert!(validate_recipient(None, false, None, "USDT").is_ok());
-        assert!(validate_recipient(Some(&safe), false, None, "USDT").is_ok());
-        assert!(validate_recipient(Some(&memo_required), false, Some("deposit"), "USDT").is_ok());
-        assert!(validate_recipient(None, true, Some("12345"), "XRP").is_ok());
+        let none = TransactionLoadMetadata::None;
+        let xrp_tag_required = TransactionLoadMetadata::mock_xrp(true);
+        let near_missing = TransactionLoadMetadata::mock_near(Some(false));
 
-        assert_eq!(validate_recipient(Some(&malicious), false, Some("memo"), "USDT"), Err(GemConfirmError::ScanMalicious));
+        assert!(validate_recipient(None, &none, None, "USDT").is_ok());
+        assert!(validate_recipient(Some(&safe), &none, None, "USDT").is_ok());
+        assert!(validate_recipient(Some(&memo_required), &none, Some("deposit"), "USDT").is_ok());
+        assert!(validate_recipient(None, &xrp_tag_required, Some("12345"), "XRP").is_ok());
+        for near in [TransactionLoadMetadata::mock_near(Some(true)), TransactionLoadMetadata::mock_near(None)] {
+            assert!(validate_recipient(Some(&safe), &near, None, "NEAR").is_ok());
+        }
+
+        assert_eq!(validate_recipient(Some(&malicious), &none, Some("memo"), "USDT"), Err(GemConfirmError::ScanMalicious));
+        assert_eq!(validate_recipient(Some(&malicious), &near_missing, None, "NEAR"), Err(GemConfirmError::ScanMalicious));
+        assert_eq!(validate_recipient(Some(&safe), &near_missing, None, "NEAR"), Err(GemConfirmError::DestinationAccountMissing));
         for memo in [None, Some("  ")] {
-            assert_eq!(validate_recipient(Some(&memo_required), false, memo, "USDT"), Err(GemConfirmError::ScanMemoRequired { symbol: "USDT".to_string() }), "{memo:?}");
-            assert_eq!(validate_recipient(None, true, memo, "XRP"), Err(GemConfirmError::ScanMemoRequired { symbol: "XRP".to_string() }), "{memo:?}");
+            assert_eq!(validate_recipient(Some(&memo_required), &none, memo, "USDT"), Err(GemConfirmError::ScanMemoRequired { symbol: "USDT".to_string() }), "{memo:?}");
+            assert_eq!(validate_recipient(None, &xrp_tag_required, memo, "XRP"), Err(GemConfirmError::ScanMemoRequired { symbol: "XRP".to_string() }), "{memo:?}");
         }
     }
 

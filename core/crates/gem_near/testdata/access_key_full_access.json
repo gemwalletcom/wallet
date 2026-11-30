@@ -1,0 +1,10 @@
+{
+  "jsonrpc": "2.0",
+  "result": {
+    "block_hash": "CTe9GAQDBZJZC1rydhwQXszPGDD2kTZjFZZLtZUos5um",
+    "block_height": 217390938,
+    "nonce": 116489113000005,
+    "permission": "FullAccess"
+  },
+  "id": 1
+}

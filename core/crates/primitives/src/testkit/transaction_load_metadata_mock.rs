@@ -139,4 +139,21 @@ impl TransactionLoadMetadata {
             is_destination_address_exist: None,
         }
     }
+
+    pub fn mock_near(is_destination_address_exist: Option<bool>) -> Self {
+        TransactionLoadMetadata::Near {
+            sequence: 1,
+            block_hash: "11111111111111111111111111111111".to_string(),
+            is_destination_address_exist,
+        }
+    }
+
+    pub fn mock_xrp(is_destination_tag_required: bool) -> Self {
+        TransactionLoadMetadata::Xrp {
+            sequence: 1,
+            block_number: 1,
+            is_destination_address_exist: true,
+            is_destination_tag_required,
+        }
+    }
 }

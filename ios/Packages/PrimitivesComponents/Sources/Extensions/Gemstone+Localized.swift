@@ -1707,6 +1707,7 @@ extension GemConfirmErrorDisplay: @retroactive LocalizedError {
         case let .description(description): description.text
         case let .destinationAccountActivation(_, required):
             Localized.Transfer.destinationAccountActivation(required.text().boldMarkdown())
+        case .destinationAccountMissing: Localized.Errors.invalidAddressName
         case .dustThreshold: Localized.Errors.dustThresholdShort
         case .insufficientFunds: Localized.Info.InsufficientBalance.title
         case let .payment(status): status.errorText

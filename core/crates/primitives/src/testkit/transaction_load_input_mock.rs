@@ -176,7 +176,11 @@ impl TransactionLoadInput {
             gas_price: GasPriceType::regular(0),
             memo: None,
             is_max_value: false,
-            metadata: TransactionLoadMetadata::Near { sequence, block_hash: block_hash.into() },
+            metadata: TransactionLoadMetadata::Near {
+                sequence,
+                block_hash: block_hash.into(),
+                is_destination_address_exist: None,
+            },
         }
     }
 

@@ -9,10 +9,11 @@ use crate::{
     models::{AccountAccessKey, Block, ProtocolConfig},
 };
 
-pub fn map_transaction_preload(access_key: &AccountAccessKey, block: &Block) -> TransactionLoadMetadata {
+pub fn map_transaction_preload(access_key: &AccountAccessKey, block: &Block, is_destination_address_exist: Option<bool>) -> TransactionLoadMetadata {
     TransactionLoadMetadata::Near {
         sequence: (access_key.nonce + 1) as u64,
         block_hash: block.header.hash.clone(),
+        is_destination_address_exist,
     }
 }
 
@@ -73,15 +74,11 @@ mod tests {
             chunks: vec![],
         };
 
-        let result = map_transaction_preload(&access_key, &block);
+        let result = map_transaction_preload(&access_key, &block, Some(false));
 
-        match result {
-            TransactionLoadMetadata::Near { sequence, block_hash } => {
-                assert_eq!(sequence, 116479371000027);
-                assert_eq!(block_hash, "F45xbjXiyHn5noj1692RVqeuNC6X232qhKpvvPrv92iz");
-            }
-            _ => panic!("Expected Near metadata"),
-        }
+        assert_eq!(result.get_sequence().unwrap(), 116479371000027);
+        assert_eq!(result.get_block_hash().unwrap(), "F45xbjXiyHn5noj1692RVqeuNC6X232qhKpvvPrv92iz");
+        assert!(!result.get_is_destination_address_exist().unwrap());
     }
 
     #[test]
