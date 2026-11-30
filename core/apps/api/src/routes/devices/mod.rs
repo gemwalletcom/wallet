@@ -2,6 +2,7 @@ mod addresses;
 mod assets;
 mod auth;
 mod device;
+mod explore;
 mod fiat;
 mod names;
 mod nft;
@@ -46,6 +47,7 @@ fn device_router(state: &AppState, limit: usize, scheme: DeviceAuthScheme) -> Ro
         .route("/is-registered", get(device::is_registered))
         .route("/auth/nonce", get(auth::get_nonce))
         .route("/assets", get(assets::get_assets))
+        .route("/explore", get(explore::get_explore))
         .route("/transactions", get(transactions::get_transactions))
         .route("/transactions/{id}", get(transactions::get_transaction_by_wallet))
         .route("/transactions/scan", post(scan::scan_transaction))

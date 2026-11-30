@@ -12,6 +12,8 @@ pub struct Markets {
     pub dominance: Vec<MarketDominance>,
 
     pub total_volume_24h: f32,
+    pub total_volume_change_percentage_24h: f32,
+    pub fear_greed_index: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

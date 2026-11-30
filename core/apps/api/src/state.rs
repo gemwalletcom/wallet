@@ -12,6 +12,7 @@ use services::auth::AuthClient;
 use services::chain::{ChainClient, FeeEstimatesClient, NodesStatusClient};
 use services::defi::DefiClient;
 use services::devices::{DevicesClient, WalletConfigurationClient, WalletsClient};
+use services::explore::ExploreClient;
 use services::fiat::FiatClient;
 use services::indexer::IndexerClient;
 use services::nft::NFTClient;
@@ -60,6 +61,7 @@ pub struct Clients {
     pub nodes_status: Arc<NodesStatusClient>,
     pub swapper: Arc<GemSwapper>,
     pub markets: Arc<MarketsClient>,
+    pub explore: Arc<ExploreClient>,
     pub webhooks: Arc<WebhooksClient>,
     pub indexer: Arc<IndexerClient>,
     pub rewards: Arc<RewardsClient>,
@@ -122,6 +124,7 @@ state_clients! {
     nodes_status: NodesStatusClient,
     swapper: GemSwapper,
     markets: MarketsClient,
+    explore: ExploreClient,
     webhooks: WebhooksClient,
     indexer: IndexerClient,
     rewards: RewardsClient,
