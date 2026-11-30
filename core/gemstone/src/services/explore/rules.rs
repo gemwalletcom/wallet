@@ -20,18 +20,11 @@ pub(super) fn refreshed(explore: GemExplore, sections: Result<Vec<GemExploreSect
 }
 
 pub(super) fn priced_assets(response: &ExploreResponse) -> Vec<AssetBasic> {
-    let prices: HashMap<&AssetId, &AssetPriceInfo> = response.prices.iter().map(|info| (&info.asset_id, info)).collect();
-    response
-        .assets
-        .iter()
-        .filter_map(|asset| prices.get(&asset.asset.id).map(|info| AssetBasic { price: Some(info.price), ..asset.clone() }))
-        .collect()
+    listed_assets(response).into_values().map(|(asset, info)| AssetBasic { price: Some(info.price), ..asset.clone() }).collect()
 }
 
 pub(super) fn sections(response: &ExploreResponse, currency: &Currency) -> Vec<GemExploreSection> {
-    let assets: HashMap<&AssetId, &AssetBasic> = response.assets.iter().map(|asset| (&asset.asset.id, asset)).collect();
-    let listed: HashMap<&AssetId, (&AssetBasic, &AssetPriceInfo)> = response.prices.iter().filter_map(|info| assets.get(&info.asset_id).map(|asset| (&info.asset_id, (*asset, info)))).collect();
-
+    let listed = listed_assets(response);
     response
         .sections
         .iter()
@@ -41,6 +34,11 @@ pub(super) fn sections(response: &ExploreResponse, currency: &Currency) -> Vec<G
             ExploreSection::Unknown => None,
         })
         .collect()
+}
+
+fn listed_assets(response: &ExploreResponse) -> HashMap<&AssetId, (&AssetBasic, &AssetPriceInfo)> {
+    let prices: HashMap<&AssetId, &AssetPriceInfo> = response.prices.iter().map(|info| (&info.asset_id, info)).collect();
+    response.assets.iter().filter_map(|asset| prices.get(&asset.asset.id).map(|info| (&asset.asset.id, (asset, *info)))).collect()
 }
 
 fn assets_section(section: &ExploreAssets, listed: &HashMap<&AssetId, (&AssetBasic, &AssetPriceInfo)>, currency: &Currency) -> Option<GemExploreSection> {
@@ -263,12 +261,9 @@ mod tests {
 
     #[test]
     fn test_priced_assets_carry_their_price() {
-        let assets = priced_assets(&response());
+        let assets: HashMap<String, Option<f64>> = priced_assets(&response()).iter().map(|asset| (asset.asset.id.to_string(), asset.price.map(|price| price.price))).collect();
 
-        assert_eq!(
-            assets.iter().map(|asset| (asset.asset.id.to_string(), asset.price.map(|price| price.price))).collect::<Vec<_>>(),
-            vec![("zcash".to_string(), Some(895.54)), ("solana".to_string(), Some(142.1))]
-        );
+        assert_eq!(assets, HashMap::from([("zcash".to_string(), Some(895.54)), ("solana".to_string(), Some(142.1))]));
     }
 
     #[test]
