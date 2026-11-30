@@ -22,7 +22,7 @@ struct SecuritySceneViewModelTests {
         _ = model.sections
 
         #expect(model.isEnabled)
-        #expect(settings.securitySectionsCalls.map(\.lockPeriod) == [GemLockPeriod.oneMinute.title])
+        #expect(settings.securitySectionsCalls.map(\.lockPeriod) == [GemLockPeriod.oneMinute])
     }
 
     @Test
@@ -117,7 +117,7 @@ struct SecuritySceneViewModelTests {
         model.updateLockPeriod(to: .fiveMinutes)
         _ = model.sections
 
-        #expect(settings.securitySectionsCalls.map(\.lockPeriod) == [GemLockPeriod.oneMinute.title])
+        #expect(settings.securitySectionsCalls.map(\.lockPeriod) == [GemLockPeriod.oneMinute])
         #expect(model.isPresentingAlertMessage?.message == "write failed")
     }
 

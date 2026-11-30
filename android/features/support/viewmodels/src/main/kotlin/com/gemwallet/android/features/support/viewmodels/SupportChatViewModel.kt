@@ -83,8 +83,7 @@ class SupportChatViewModel @Inject constructor(
 
     fun load() = viewModelScope.launch(ioDispatcher) {
         val shown = messages.first()
-        val fromTimestamp = supportService.syncFromTimestamp(shown.map { it.toGem() })
-        loadState.update { supportService.refresh(fromTimestamp) }
+        loadState.update { supportService.refresh(shown.map { it.toGem() }) }
     }
 
     fun sendMessage() {

@@ -4,6 +4,7 @@ use crate::duration_formatter::GemDurationPart;
 use crate::formatted_number::GemFormattedNumber;
 use crate::services::perpetual::model::GemPerpetualChartLineKind;
 use crate::services::price_alert::rules::GemPriceAlertLabel;
+use crate::services::security::GemLockPeriod;
 use crate::services::wallet::model::GemWalletSecretKind;
 
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
@@ -59,6 +60,7 @@ pub enum GemLocalizedText {
     Pnl { amount: GemFormattedNumber, percent: GemFormattedNumber },
     Margin { amount: GemFormattedNumber, margin_type: PerpetualMarginType },
     MarginType { margin_type: PerpetualMarginType },
+    LockPeriod { period: GemLockPeriod },
     Position { direction: PerpetualDirection, leverage: GemFormattedNumber },
     PriceAlertLabel { label: GemPriceAlertLabel },
     Apr { value: Option<GemFormattedNumber> },
