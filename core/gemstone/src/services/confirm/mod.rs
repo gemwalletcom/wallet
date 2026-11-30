@@ -23,8 +23,7 @@ pub use transfer::GemConfirmTransferService;
 use crate::GemstoneError;
 use crate::gateway::GemGateway;
 use crate::models::asset::chain_fee_asset_ids;
-use crate::models::gateway::GemTransactionPreloadInput;
-use crate::models::transaction::{GemSignedTransaction, GemSignerInput, GemTransactionData, GemTransactionLoadInput};
+use crate::models::transaction::GemSignedTransaction;
 use crate::services::GemScanService;
 use crate::services::assets::GemAssetsService;
 use crate::services::balance::GemBalanceService;
@@ -32,16 +31,14 @@ use crate::services::clock::sleep;
 use crate::services::confirm::rules::ConfirmInput;
 use crate::services::price::GemPriceService;
 use crate::services::scan::rules as scan_rules;
-use crate::services::simulation::payload_rows;
-use crate::services::simulation::{GemSimulationFormatter, GemSimulationService};
+use crate::services::simulation::GemSimulationService;
 use crate::services::transaction_state::{GemTransactionStateService, GemTransactionStatusService};
 use crate::services::transfer::rules::TransferInput;
 use crate::services::wallet_preferences::GemWalletPreferencesService;
-use crate::signer::GemSignerError;
 use num_bigint::BigInt;
 use primitives::TransactionInputType;
 use primitives::currency::Currency;
-use primitives::{Asset, AssetId, BlockExplorerLink, Chain, PerpetualAccountMode, SimulationPayloadFieldDisplay, SimulationResult, Transaction, TransactionFee, WalletId};
+use primitives::{Asset, AssetBasic, AssetId, Chain, EVMChain, PerpetualAccountMode, SignerError, SignerInput, SimulationResult, Transaction, TransactionFee, TransactionLoadData, TransactionPreloadInput, WalletId};
 
 #[derive(uniffi::Object)]
 pub struct GemConfirmService {
@@ -54,7 +51,6 @@ pub struct GemConfirmService {
     assets: Arc<GemAssetsService>,
     transaction_status: Arc<dyn GemTransactionStatusService>,
     wallet_preferences: Arc<GemWalletPreferencesService>,
-    simulation_formatter: GemSimulationFormatter,
 }
 
 #[uniffi::export]
@@ -81,7 +77,6 @@ impl GemConfirmService {
             assets,
             transaction_status,
             wallet_preferences,
-            simulation_formatter: GemSimulationFormatter::new(),
         }
     }
 }
@@ -98,54 +93,41 @@ impl GemConfirmService {
         let asset = transfer.input_type.get_asset();
         let chain = asset.id.chain;
         let symbol = asset.symbol.clone();
-        let destination = transfer.recipient.address.clone();
-        let preload_input = GemTransactionPreloadInput {
+        let preload_input = TransactionPreloadInput {
             input_type: transfer.input_type.clone(),
             sender_address: input.from.address.clone(),
-            destination_address: destination.clone(),
+            destination_address: transfer.destination_address(),
             references: transfer.recipient.references.clone(),
         };
 
-        let scan_future = async {
-            let payload = scan_rules::transaction_payload(preload_input.clone())?;
-            self.scanner.scan(payload).await
-        };
-        let (metadata, fee_rates, scan, simulation) = futures::join!(
-            self.gateway.get_transaction_preload(chain, preload_input.clone()),
+        let scan_payload = scan_rules::transaction_payload(&preload_input, &transfer.value);
+        let scan_future = async { self.scanner.scan(scan_payload?).await };
+        let (metadata, fee_rates, scan, simulation, pending_nonces) = futures::join!(
+            self.gateway.get_transaction_preload(chain, preload_input),
             self.gateway.get_fee_rates(chain, transfer.input_type.clone()),
             scan_future,
             self.simulate(chain, input),
+            self.pending_nonces(chain, &input.from.address),
         );
-        let metadata = metadata.map_err(|error| error::load_error(chain, error))?;
-        let fee_rates = fee_rates.map_err(|error| error::load_error(chain, error))?;
-        let fee_rates = rules::confirmation_fee_rates(&asset.id, transfer.use_max_amount, fee_rates);
+        let metadata = metadata.map_err(|error| error::load_error(&transfer.input_type, error))?.with_nonce_after_pending(&pending_nonces?);
+        let network_rates = fee_rates.map_err(|error| error::load_error(&transfer.input_type, error))?;
+        let base_fee = rules::base_fee(&network_rates);
+        let fee_rates = rules::signed_fee_rates(network_rates, transfer.base_fee_increase_percent());
         let simulation = simulation?;
 
-        rules::validate_scan(scan.as_ref(), transfer.recipient.memo.as_deref(), &symbol)?;
+        rules::validate_recipient(scan.as_ref(), metadata.is_memo_required(), transfer.recipient.memo.as_deref(), &symbol)?;
 
         let selected = options.fee_selection.select_fee_rate(&fee_rates)?;
         let load = if rules::is_signature_only(&transfer.input_type) {
-            GemTransactionData {
-                fee: TransactionFee::new_from_fee(BigInt::ZERO, AssetId::from_chain(chain)).into(),
+            TransactionLoadData {
+                fee: TransactionFee::new_from_fee(BigInt::ZERO, AssetId::from_chain(chain)),
                 metadata,
             }
         } else {
             self.gateway
-                .get_transaction_load(
-                    chain,
-                    GemTransactionLoadInput {
-                        input_type: transfer.input_type.clone(),
-                        sender_address: input.from.address.clone(),
-                        destination_address: destination,
-                        value: transfer.value.to_biguint().ok_or_else(|| GemConfirmError::Load { msg: "negative transfer value".to_string() })?,
-                        gas_price: selected.gas_price_type.clone(),
-                        memo: transfer.recipient.memo.clone(),
-                        is_max_value: transfer.use_max_amount,
-                        metadata,
-                    },
-                )
+                .get_transaction_load(chain, transfer.load_input(input.from.address.clone(), &transfer.value, selected.gas_price_type.clone(), metadata)?)
                 .await
-                .map_err(|error| error::load_error(chain, error))?
+                .map_err(|error| error::load_error(&transfer.input_type, error))?
         };
 
         let mut fee = load.fee;
@@ -161,65 +143,34 @@ impl GemConfirmService {
             selected_priority: selected.priority,
             fee_selection: options.fee_selection.applied(&selected),
             fee_rates,
+            base_fee,
             metadata: load.metadata,
             simulation,
         };
         Ok(confirm_data.fee_load(confirm_metadata?, fee_asset?, currency))
     }
-
-    pub fn simulation(&self, input_type: TransactionInputType, simulation: Option<SimulationResult>, assets: Vec<Asset>, address_url: impl Fn(Chain, String) -> BlockExplorerLink) -> GemConfirmSimulation {
-        let has_critical_warning = simulation.as_ref().map(SimulationResult::has_critical_warning).unwrap_or(false);
-        let chain = input_type.transaction_asset().chain();
-        let approval = input_type.approval_value();
-        let shows_header = self.simulation_formatter.shows_header(simulation.clone(), approval.is_some());
-        let payload_fields = self.simulation_formatter.payload_fields(simulation.clone().map(|simulation| simulation.payload).unwrap_or_default(), shows_header);
-        let header = match approval {
-            Some((asset_id, value)) => assets.iter().find(|asset| asset.id == asset_id).map(|asset| GemSimulationValue::new(asset.clone(), value)),
-            None => simulation.as_ref().and_then(|simulation| GemSimulationValue::from_simulation(simulation, &assets)),
-        };
-        let balance_changes = self
-            .simulation_formatter
-            .balance_changes(simulation, assets.iter().map(|asset| asset.id.clone()).collect())
-            .into_iter()
-            .filter_map(|change| {
-                let asset = assets.iter().find(|asset| asset.id == change.asset_id)?;
-                Some(crate::models::list::GemListRow::AssetChange {
-                    name: asset.name.clone(),
-                    icon: crate::services::assets::icon::asset_icon(&asset.id),
-                    amount: rules::balance_change_amount(&change.value, asset),
-                })
-            })
-            .collect();
-        let (primary_fields, secondary_fields): (Vec<_>, Vec<_>) = payload_fields.into_iter().partition(|field| field.display == SimulationPayloadFieldDisplay::Primary);
-        GemConfirmSimulation {
-            has_critical_warning,
-            primary_fields: payload_rows(&primary_fields, chain, &address_url),
-            secondary_fields: payload_rows(&secondary_fields, chain, &address_url),
-            header,
-            balance_changes,
-        }
-    }
 }
 
 impl GemConfirmService {
-    fn sign(&self, input: &SendInput, sign: impl FnOnce(Chain, GemSignerInput) -> Result<Vec<GemSignedTransaction>, GemstoneError>) -> Result<Vec<GemSignedTransaction>, GemConfirmError> {
+    fn sign(&self, input: &SendInput, sign: impl FnOnce(Chain, SignerInput) -> Result<Vec<GemSignedTransaction>, GemstoneError>) -> Result<Vec<GemSignedTransaction>, GemConfirmError> {
         let signer_input = input.signer_input()?;
-        let chain = input.confirm.input.transfer.input_type.get_asset().chain();
-        let transactions = sign(chain, signer_input).map_err(|error| error::sign_error(chain, error))?;
+        let input_type = &input.confirm.input.transfer.input_type;
+        let chain = input_type.get_asset().chain();
+        let transactions = sign(chain, signer_input).map_err(|error| error::sign_error(input_type, error))?;
         if transactions.is_empty() {
             return Err(GemConfirmError::Sign {
-                error: GemSignerError::SigningError("no signed transactions".to_string()),
+                error: SignerError::SigningError("no signed transactions".to_string()),
                 chain,
                 msg: "no signed transactions".to_string(),
             });
         }
-        input.confirm.input.transfer.input_type.validate_approvals(&transactions)?;
+        input_type.validate_approvals(&transactions)?;
         Ok(transactions)
     }
 }
 
 impl GemConfirmService {
-    async fn ensure_simulation_assets(&self, asset_ids: Vec<AssetId>) -> Result<Vec<Asset>, crate::services::error::GemServiceError> {
+    async fn ensure_simulation_assets(&self, asset_ids: Vec<AssetId>) -> Result<Vec<AssetBasic>, crate::services::error::GemServiceError> {
         self.assets.ensure_simulation_assets(asset_ids).await
     }
 
@@ -255,9 +206,9 @@ impl GemConfirmService {
                 self.store_pending(input, &hashes, &signed).await;
                 Ok(hashes)
             }
-            Err(GemConfirmError::Broadcast { hashes, msg }) => {
+            Err(GemConfirmError::PartialBroadcast { hashes, msg }) => {
                 self.store_pending(input, &hashes, &signed).await;
-                Err(GemConfirmError::Broadcast { hashes, msg })
+                Err(GemConfirmError::PartialBroadcast { hashes, msg })
             }
             Err(error) => Err(error),
         }
@@ -306,6 +257,13 @@ impl GemConfirmService {
             .await
             .map_err(|error| GemConfirmError::Record { msg: error.to_string() })?;
         Ok(pending)
+    }
+
+    async fn pending_nonces(&self, chain: Chain, sender: &str) -> Result<Vec<u64>, crate::services::error::GemServiceError> {
+        match EVMChain::from_chain(chain) {
+            Some(evm_chain) if evm_chain.is_pending_nonce_supported() => self.transaction_state.pending_nonces(chain, sender).await,
+            _ => Ok(Vec::new()),
+        }
     }
 
     async fn simulate(&self, chain: Chain, input: &GemConfirmInput) -> Result<Option<SimulationResult>, GemConfirmError> {
@@ -383,7 +341,7 @@ mod tests {
         assert_eq!(result.unwrap_err(), GemConfirmError::ScanMalicious);
         assert_eq!(
             requests,
-            vec!["/v3/devices/transactions/scan"],
+            vec!["/v1/devices/transactions/scan"],
             "a rejected input never reaches the transaction load, so the chain is never asked and no agent credential is created for it"
         );
     }
@@ -394,7 +352,7 @@ mod tests {
 
         assert_eq!(
             requests,
-            vec!["/v3/devices/transactions/scan", "https://gemnodes.com/hypercore/info"],
+            vec!["/v1/devices/transactions/scan", "https://gemnodes.com/hypercore/info"],
             "the transaction load runs once the scan clears, and only then"
         );
     }
@@ -459,7 +417,10 @@ mod tests {
         assert!(!paths.contains(&info), "a sent switch is stored without asking");
 
         let (failed, mode, _) = send_unified_account_switch(accepted, r#""unifiedAccount""#, &[switch, "unsigned order"]);
-        assert!(matches!(failed, Err(GemConfirmError::Broadcast { ref hashes, .. }) if hashes.len() == 1));
+        let Err(GemConfirmError::PartialBroadcast { hashes, .. }) = failed else {
+            panic!("an order that fails after its switch landed is a partial broadcast: {failed:?}");
+        };
+        assert_eq!(hashes.len(), 1);
         assert_eq!(mode, PerpetualAccountMode::Unified, "a switch that landed before its order failed is still stored");
 
         let (failed, mode, _) = send_unified_account_switch(r#"{"status":"err","response":"User or API Wallet does not exist."}"#, r#""default""#, &[switch]);

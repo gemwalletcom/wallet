@@ -36,4 +36,7 @@ fun gemDatabaseMigrations(context: Context): Array<Migration> = arrayOf(
     Migration_100_101,
     Migration_101_102,
     Migration_102_103,
+    Migration_103_104,
+    Migration_104_105,
+    Migration_105_106,
 )

@@ -6,12 +6,10 @@ use crate::{
     rpc::{HttpMethod, Target},
 };
 
-#[cfg(feature = "reqwest")]
-mod reqwest_transport;
-#[cfg(feature = "reqwest")]
-pub use reqwest_transport::ReqwestGrpcTransport;
-
+const STATUS_OK: &str = "0";
 const STATUS_NOT_FOUND: &str = "5";
+pub const HEADER_STATUS: &str = "grpc-status";
+pub const HEADER_MESSAGE: &str = "grpc-message";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct GrpcStatusError {
@@ -47,7 +45,17 @@ fn unary_target(endpoint: &str, path: &str, body: Vec<u8>) -> Target {
     }
 }
 
-fn validate_http_status(status: Option<u16>) -> Result<(), Box<dyn Error + Send + Sync>> {
+pub fn validate_grpc_status(status: Option<&str>, message: Option<&str>) -> Result<(), Box<dyn Error + Send + Sync>> {
+    match status {
+        Some(code) if code != STATUS_OK => Err(Box::new(GrpcStatusError {
+            code: code.to_string(),
+            message: gem_encoding::percent_decode_lossy(message.unwrap_or_default()),
+        })),
+        Some(_) | None => Ok(()),
+    }
+}
+
+pub fn validate_http_status(status: Option<u16>) -> Result<(), Box<dyn Error + Send + Sync>> {
     if let Some(status) = status
         && !(200..300).contains(&status)
     {
@@ -56,7 +64,7 @@ fn validate_http_status(status: Option<u16>) -> Result<(), Box<dyn Error + Send 
     Ok(())
 }
 
-fn grpc_headers() -> HashMap<String, String> {
+pub fn grpc_headers() -> HashMap<String, String> {
     HashMap::from([
         ("Content-Type".into(), "application/grpc+proto".into()),
         ("Accept".into(), "application/grpc+proto".into()),
@@ -86,6 +94,8 @@ impl fmt::Debug for AlienGrpcTransport {
 impl GrpcTransport for AlienGrpcTransport {
     async fn unary(&self, endpoint: &str, path: &str, body: Vec<u8>) -> Result<Vec<u8>, Box<dyn Error + Send + Sync>> {
         let response = self.provider.request(unary_target(endpoint, path, body)).await?;
+        let header = |name: &str| response.headers.get(name).map(String::as_str);
+        validate_grpc_status(header(HEADER_STATUS), header(HEADER_MESSAGE))?;
         validate_http_status(response.status)?;
         Ok(response.data)
     }
@@ -94,6 +104,22 @@ impl GrpcTransport for AlienGrpcTransport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_validate_grpc_status() {
+        let error = validate_grpc_status(Some("3"), Some("Available%20amount%3A%200%20%3C%2014999840000")).unwrap_err();
+
+        assert_eq!(
+            error.downcast_ref::<GrpcStatusError>(),
+            Some(&GrpcStatusError {
+                code: "3".to_string(),
+                message: "Available amount: 0 < 14999840000".to_string(),
+            })
+        );
+        assert_eq!(validate_grpc_status(Some("5"), Some("trailing%2")).unwrap_err().to_string(), "gRPC error 5: trailing%2");
+        assert!(validate_grpc_status(Some("0"), None).is_ok());
+        assert!(validate_grpc_status(None, None).is_ok());
+    }
 
     #[test]
     fn test_unary_target_accepts_identity_encoding() {

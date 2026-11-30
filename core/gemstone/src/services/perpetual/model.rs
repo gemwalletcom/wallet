@@ -1,7 +1,7 @@
 use super::rules;
 use crate::formatted_number::{GemFormattedNumber, GemValueTone};
 use crate::models::custom_types::GemBigInt;
-use crate::models::list::{GemListRow, GemListSection};
+use crate::models::list::{GemGroup, GemListRow};
 use crate::models::state::GemListPhase;
 use crate::services::assets::model::{GemAssetItemRow, GemAssetItemTrailing, GemAssetRowStyle, GemAssetSubtitleStyle, GemAssetTitleStyle, GemAssetTrailingStyle, GemPriceRow, GemRowText, GemValueHeader};
 use crate::services::assets::rules::asset_row;
@@ -10,10 +10,9 @@ use crate::services::chart::model::{GemChartDateStyle, GemChartHeader, GemChartS
 use crate::services::chart::rules as chart_rules;
 use crate::services::failures::StepFailure;
 use crate::services::localization::GemLocalizedText;
-use chrono::{DateTime, Utc};
 use primitives::chart::{ChartCandleStick, ChartCandleUpdate};
 use primitives::perpetual::{PerpetualBalance, PerpetualData, PerpetualPositionData};
-use primitives::{Asset, AssetId, Currency, PerpetualDirection, PerpetualId, PerpetualMarginType, PerpetualPosition, PerpetualProvider, PerpetualType, WalletType};
+use primitives::{Asset, AssetId, Currency, DateTime, PerpetualDirection, PerpetualId, PerpetualMarginType, PerpetualPosition, PerpetualProvider, PerpetualType, WalletType};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -75,7 +74,7 @@ pub struct GemPerpetualConfirmDetailsSummary {
 pub struct GemPerpetualConfirmDetails {
     pub id: String,
     pub summary: GemPerpetualConfirmDetailsSummary,
-    pub sections: Vec<GemListSection>,
+    pub sections: Vec<GemGroup>,
 }
 
 #[uniffi::export]
@@ -270,7 +269,7 @@ pub enum GemCandleTickFormat {
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemCandleTick {
-    pub date: DateTime<Utc>,
+    pub date: DateTime,
     pub format: GemCandleTickFormat,
 }
 
@@ -283,8 +282,8 @@ pub struct GemCandleChart {
     pub base: f64,
     pub price_decimals: usize,
     pub currency: Currency,
-    pub start: DateTime<Utc>,
-    pub end: DateTime<Utc>,
+    pub start: DateTime,
+    pub end: DateTime,
     pub body_width: f64,
     pub x_ticks: Vec<GemCandleTick>,
     pub is_zoomed: bool,
@@ -293,7 +292,7 @@ pub struct GemCandleChart {
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemCandleMarker {
-    pub date: DateTime<Utc>,
+    pub date: DateTime,
     pub price: f64,
     pub direction: PerpetualDirection,
     pub level: usize,
@@ -422,6 +421,7 @@ pub enum GemPerpetualButton {
     Close,
     Increase,
     Reduce,
+    Leverage,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Enum)]

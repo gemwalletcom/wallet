@@ -4,14 +4,19 @@ use super::model::{GemInfoAction, GemInfoDescription, GemInfoImage, GemInfoSheet
 use crate::config::docs::DocsUrl;
 use crate::formatted_number::GemFormattedNumber;
 use crate::models::list::GemInfoTopic;
-use crate::precision::GemValueStyle;
 use crate::services::assets::icon::{GemAssetIcon, asset_icon};
 use crate::services::confirm::error::{GemConfirmErrorInfo, GemConfirmErrorSheet};
+use number_formatter::ValueStyle;
 
 pub fn sheet(topic: &GemInfoTopic, platform: Platform) -> GemInfoSheet {
     let learn_more = |docs: DocsUrl| Some(GemInfoAction::LearnMore { url: docs.url_for(platform) });
     match topic {
-        GemInfoTopic::RegionUnavailable => info_sheet(GemInfoTitle::NotAvailable, GemInfoDescription::RegionUnavailable, GemInfoImage::Logo, learn_more(DocsUrl::FeatureAvailability)),
+        GemInfoTopic::RegionUnavailable { country } => info_sheet(
+            GemInfoTitle::NotAvailable,
+            GemInfoDescription::RegionUnavailable { country: country.clone() },
+            GemInfoImage::Logo,
+            learn_more(DocsUrl::FeatureAvailability),
+        ),
         GemInfoTopic::NetworkFee { asset } => info_sheet(
             GemInfoTitle::NetworkFee,
             GemInfoDescription::NetworkFee {
@@ -25,7 +30,7 @@ pub fn sheet(topic: &GemInfoTopic, platform: Platform) -> GemInfoSheet {
             GemInfoTitle::MinimumAmount,
             GemInfoDescription::MinimumAmount {
                 network: network_name(asset.chain()),
-                amount: GemFormattedNumber::asset_amount(minimum, asset, GemValueStyle::Full),
+                amount: GemFormattedNumber::asset_amount(minimum, asset, ValueStyle::Full),
             },
             GemInfoImage::Logo,
             Some(GemInfoAction::Buy { symbol: asset.symbol.clone() }),
@@ -37,7 +42,19 @@ pub fn sheet(topic: &GemInfoTopic, platform: Platform) -> GemInfoSheet {
         GemInfoTopic::FundingApr => info_sheet(GemInfoTitle::FundingApr, GemInfoDescription::FundingApr, GemInfoImage::Logo, learn_more(DocsUrl::PerpetualsFundingRate)),
         GemInfoTopic::StakeApr { chain } => info_sheet(GemInfoTitle::Apr, GemInfoDescription::Apr, chain_logo(*chain), learn_more(DocsUrl::StakingAPR)),
         GemInfoTopic::StakeLockTime { chain } => info_sheet(GemInfoTitle::LockTime, GemInfoDescription::LockTime, chain_logo(*chain), learn_more(DocsUrl::StakingLockTime)),
+        GemInfoTopic::StakeActivating { chain } => info_sheet(
+            GemInfoTitle::StakeActivating,
+            GemInfoDescription::StakeActivating,
+            chain_logo(*chain),
+            StakeChain::from_chain(*chain).and_then(|stake_chain| learn_more(DocsUrl::Staking(stake_chain))),
+        ),
         GemInfoTopic::StakeFrozenRequired => info_sheet(GemInfoTitle::StakeFrozenRequired, GemInfoDescription::StakeFrozenRequired, GemInfoImage::Logo, learn_more(DocsUrl::Staking(StakeChain::Tron))),
+        GemInfoTopic::StakeLockup { remaining } => info_sheet(
+            GemInfoTitle::Unstake,
+            GemInfoDescription::AvailableIn { remaining: remaining.clone() },
+            chain_logo(Chain::HyperCore),
+            learn_more(DocsUrl::Staking(StakeChain::HyperCore)),
+        ),
         GemInfoTopic::TransactionStatus { state, tone, icon } => info_sheet(
             GemInfoTitle::TransactionState { state: *state },
             GemInfoDescription::TransactionState { tone: *tone },
@@ -127,8 +144,7 @@ mod tests {
     use crate::services::confirm::error::GemConfirmError;
     use crate::services::confirm::rules::error_info;
     use crate::services::transactions::GemTransactionStateTone;
-    use crate::signer::GemSignerError;
-    use primitives::{Asset, Currency, SwapProvider, TransactionState, VerificationStatus};
+    use primitives::{Asset, Currency, SignerError, SwapProvider, TransactionState, VerificationStatus};
 
     #[test]
     fn test_a_sheet_shows_its_docs_link_always_and_other_actions_only_when_handled() {
@@ -267,7 +283,7 @@ mod tests {
             requirement: requirement(),
         });
         let dust = confirm_sheet(GemConfirmError::Sign {
-            error: GemSignerError::DustThreshold,
+            error: SignerError::DustThreshold,
             chain: Chain::Bitcoin,
             msg: "dust".to_string(),
         });

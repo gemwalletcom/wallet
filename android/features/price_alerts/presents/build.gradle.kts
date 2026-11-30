@@ -1,7 +1,6 @@
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.compose.compiler)
-    id("com.google.devtools.ksp")
 }
 
 android {
@@ -15,7 +14,6 @@ android {
 dependencies {
     implementation(project(":ui"))
     implementation(project(":features:price_alerts:viewmodels"))
-    implementation(project(":features:assets:presents"))
 
     implementation(libs.hilt.lifecycle.viewmodel.compose)
 

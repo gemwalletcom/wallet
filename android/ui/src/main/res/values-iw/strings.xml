@@ -6,6 +6,7 @@
   <string name="common_add">הוספה</string>
   <string name="common_close">סגירה</string>
   <string name="common_back">חזרה</string>
+  <string name="common_available_in">זמין בעוד %1$s.</string>
   <string name="common_maximum_value">הערך המקסימלי הוא %1$s</string>
   <string name="common_minimum_value">הערך המינימלי הוא %1$s</string>
   <string name="common_secret_phrase">ביטוי סודי</string>
@@ -94,6 +95,8 @@
   <string name="wallet_sell">מכור</string>
   <string name="wallet_receive_collection">קבלת אוסף</string>
   <string name="wallet_more">עוד</string>
+  <string name="wallet_backup">גיבוי</string>
+  <string name="wallet_advanced">מתקדם</string>
   <string name="wallet_import_contract_address_field">חוזה או מזהה טוקן</string>
   <string name="wallet_import_address_warning">ניתן לצפות ביתרות ועסקאות עבור כתובת זו, אך **לא ניתן לשלוח או למכור כספים**.</string>
   <string name="wallet_deposit">הפקד</string>
@@ -190,6 +193,7 @@
   <string name="errors_import_invalid_private_key">מפתח פרטי לא תקין</string>
   <string name="errors_keystore_access">לא ניתן לגשת למפתחות הארנק הזה במכשיר הזה. אם יש לך את ביטוי השחזור, הסר את הארנק וייבא אותו מחדש כדי לשחזר את הגישה.</string>
   <string name="errors_wallet_account_missing">לארנק הזה אין חשבון עבור הרשת הזו</string>
+  <string name="errors_invalid_request">בקשה זו אינה חוקית ולא ניתן להשלים אותה.</string>
   <string name="errors_invalid_url">כתובת אתר לא חוקית</string>
   <string name="errors_error_occurred">אירעה שגיאה!</string>
   <string name="errors_invalid_network_id">מזהה רשת לא חוקי</string>
@@ -209,7 +213,8 @@
   <string name="errors_swap_no_quote_available">אין הצעת מחיר זמינה.</string>
   <string name="errors_swap_not_supported_asset">נכס לא נתמך.</string>
   <string name="errors_connections_no_supported_wallets">אין ארנקים נתמכים זמינים.</string>
-  <string name="errors_connections_unsupported_chain">השרשרת שסופקה אינה נתמכת.</string>
+  <string name="errors_connections_unsupported_chain">החיבור הזה דורש רשת שאינה נתמכת.</string>
+  <string name="errors_connections_unsupported_features">החיבור הזה דורש תכונות שאינן נתמכות.</string>
   <string name="errors_authentication_unavailable">אימות לא מוגדר במכשיר הזה. הפעל זיהוי ביומטרי או קוד גישה בהגדרות המכשיר.</string>
   <string name="errors_authentication_locked_out">יותר מדי ניסיונות כושלים. אנא נסה שוב מאוחר יותר.</string>
   <string name="errors_authentication_failed">האימות נכשל. אנא נסה שוב.</string>
@@ -318,6 +323,7 @@
   <string name="wallet_connect_permissions_view_balance">צפה ביתרה ובפעילות שלך</string>
   <string name="wallet_connect_permissions_approval_requests">שלח בקשות אישור</string>
   <string name="wallet_connect_request_expired">פג תוקף הבקשה</string>
+  <string name="wallet_connect_return_to_app">חזרה אל %1$s</string>
   <string name="swap_you_pay">אתה משלם</string>
   <string name="swap_you_receive">אתה מקבל</string>
   <string name="swap_price_impact">השפעת המחיר</string>
@@ -377,6 +383,13 @@
   <string name="private_key_do_not_share_title">אל תשתף את המפתח הפרטי שלך!</string>
   <string name="private_key_do_not_share_description">אם למישהו יש את המפתח הפרטי שלך, תהיה לו שליטה מלאה בחשבון הזה!</string>
   <string name="private_key_screenshot_detected_description">צילומי מסך עשויים להיות נגישים לאפליקציות אחרות, והם עלולים לסכן את המפתח הפרטי שלך אם יישמרו בדרך זו.</string>
+  <string name="private_key_export_reminder_intro">המפתח הפרטי שלך מעניק גישה מלאה לחשבון הזה.</string>
+  <string name="private_key_export_reminder_keep_safe_subtitle">כל מי שמחזיק בו יכול להשתמש בחשבון הזה.</string>
+  <string name="private_key_export_reminder_do_not_share_subtitle">אף אדם, אתר או אפליקציה לא אמורים לבקש אותו.</string>
+  <string name="private_key_export_reminder_no_recovery_title">איננו יכולים לבטל גניבה</string>
+  <string name="private_key_export_reminder_no_recovery_subtitle">אם מישהו ייקח את הכספים שלך, לא ניתן להחזיר אותם.</string>
+  <string name="private_key_scope_shared">מפתח זה שולט גם בחשבונות שלך ברשתות %1$s.</string>
+  <string name="private_key_accounts_info">הביטוי הסודי שלך כבר מגבה את החשבונות האלה. ייצא מפתח רק כדי להשתמש בחשבון אחד בארנק אחר.</string>
   <string name="social_x">X (לשעבר Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>
@@ -460,7 +473,7 @@
   <string name="verify_phrase_title">אישור</string>
   <string name="warnings_externally_controlled_account">ייתכן שמישהו אחר שולט בחשבון %1$s זה. אל תשלח אליו כספים אלא אם אתה בטוח שאתה שולט בו, אחרת אתה עלול לאבד את הנכסים שלך לצמיתות.</string>
   <string name="sell_title">למכור %1$s</string>
-  <string name="info_region_unavailable_description">תכונה זו אינה זמינה באזור שלך. הזמינות תלויה בכללים המקומיים ובדרישות של ספקי השירות.</string>
+  <string name="info_region_unavailable_description">תכונה זו אינה זמינה באזור שלך (%1$s). הזמינות תלויה בכללים המקומיים ובדרישות של ספקי השירות. האזור שלך נקבע לפי כתובת ה-IP שלך.</string>
   <string name="info_network_fee_title">עמלת רשת</string>
   <string name="info_watch_wallet_title">ארנק במעקב</string>
   <string name="info_watch_wallet_description">ארנק שאין לך גישה אליו, אבל אתה יכול לצפות בעסקאות ובתנועות שלו.</string>
@@ -468,10 +481,12 @@
   <string name="info_payment_verification_description">בית העסק דורש מידע נוסף לפני התשלום.</string>
   <string name="info_network_fee_description">כל עסקה ברשת %1$s דורשת עמלה ב-%2$s ששולם לכורים על מנת לעבד את העסקה שלך, לא ארנק Gem. עמלות הרשת משתנות בהתאם לשימוש ברשת.</string>
   <string name="info_transaction_error_description">לא ניתן היה להשלים את העסקה עקב שגיאה, כגון חוסר כספים, קלט לא תקין או דחייה על ידי הרשת. אנא בדוק את הפרטים ונסה שוב.</string>
+  <string name="info_transaction_refunded_description">לא ניתן היה להשלים את ההחלפה, ולכן הספק החזיר את הכספים לארנק שלך.</string>
   <string name="info_transaction_pending_description">העסקה הוגשה וממתינה לאישור ברשת. זמני העיבוד עשויים להשתנות. אנא בדקו שוב לעדכונים.</string>
   <string name="info_estimated_confirmation_description">הערכה זו מבוססת על עמלת העסקה ועל הפעילות הנוכחית ברשת %1$s. זמן האישור בפועל עשוי להשתנות ואינו מובטח.</string>
   <string name="info_transaction_success_description">העסקה הושלמה ואושרה ברשת. באפשרותך לעיין בפרטים כדי לאמת את מצבה.</string>
   <string name="info_lock_time_description">זמן הנעילה, המכונה גם תקופת ה-unbonding או ההפשרה, הוא משך הזמן שבו נכסים בסטייקינג אינם נגישים לאחר שהחלטת לבטל את הסטייקינג שלהם.</string>
+  <string name="info_stake_activating_description">ההימור שלך התקבל ונמצא בהכנה לצבירת תגמולים. הוא יהפוך לפעיל ללא כל פעולה מצדך; ההמתנה תלויה ברשת ובספק הסטייקינג.</string>
   <string name="info_price_impact_description">השפעת המחיר היא השינוי במחיר האסימון שנגרם על ידי גודל המסחר שלך. השפעה גבוהה יותר על המחיר פירושה שאתה מקבל פחות אסימונים עקב נזילות נמוכה או גודל הזמנה גדול.</string>
   <string name="info_slippage_description">החלקה (Slippage) מתייחסת להפרש בין המחיר הצפוי של עסקה לבין המחיר בפועל שבו היא מבוצעת.</string>
   <string name="info_asset_status_unverified_description">אסימונים שלא אומתו לא אומתו כראוי על ידי שירותי צד שלישי מהימנים. ייתכן שהם יופיעו בארנק שלך עקב הטלות אוויר, העברות או ייבוא ידני.</string>
@@ -580,7 +595,7 @@
   <string name="rewards_share_text">הצטרפו ל-Gem Wallet דרך קישור ההפניה שלי וצברו תגמולים: %1$s</string>
   <string name="rewards_my_referral_code">קוד ההפניה שלי</string>
   <string name="rewards_invite_friends_title">הזמן חברים</string>
-  <string name="rewards_invite_friends_description">צברו %1$s נקודות על כל חבר שמצטרף.</string>
+  <string name="rewards_invite_friends_description">צברו %1$s על כל חבר שמצטרף.</string>
   <string name="rewards_referral_code">קוד הפניה</string>
   <string name="rewards_invited_by">מוזמן על ידי</string>
   <string name="rewards_points">נקודות</string>

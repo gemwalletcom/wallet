@@ -3,12 +3,9 @@ use std::{error::Error, str::FromStr, sync::Arc};
 use gem_encoding::decode_base64;
 use gem_encoding::protobuf::{MessageDecode, MessageEncode, decode_grpc_message, encode_grpc_message};
 use gem_jsonrpc::grpc::GrpcTransport;
-#[cfg(feature = "reqwest")]
-use gem_jsonrpc::grpc::ReqwestGrpcTransport;
 use num_bigint::BigInt;
 use primitives::Chain;
 use serde::de::DeserializeOwned;
-use sui_types::{Address, Digest as SuiDigest};
 
 use super::mapper::{map_checkpoint, map_executed_transaction, map_inspect_result, map_sui_effects};
 use super::proto::{
@@ -17,16 +14,19 @@ use super::proto::{
     GetServiceInfoRequest, GetServiceInfoResponse, GetTransactionRequest, GetTransactionResponse, ListBalancesRequest, ListBalancesResponse, ListOwnedObjectsRequest, ListOwnedObjectsResponse, SimulateTransactionRequest,
     SimulateTransactionResponse, Transaction as GrpcTransaction, TransactionChecks, UserSignature as GrpcUserSignature, WithMut,
 };
-use crate::models::transaction::{SuiBroadcastTransaction, SuiTransaction};
+use crate::models::transaction::{GasEstimate, SuiBroadcastTransaction, SuiTransaction};
 use crate::models::{Balance, Checkpoint, Coin, Digest, InspectResult, Object, OwnedCoins, SuiCoinMetadata, SuiObject, TransactionBlocks};
+use crate::types::{Address, Digest as SuiDigest, GasPayment, Transaction, TransactionKind, UserSignature};
 use crate::{
-    SUI_COIN_TYPE, SUI_COIN_TYPE_FULL,
+    ESTIMATION_GAS_BUDGET, SUI_COIN_TYPE, SUI_COIN_TYPE_FULL,
+    gas_budget::GAS_BUDGET_MULTIPLIER,
     tx_builder::gas::{GasReservationContext, requires_address_balance_reservation, reserve_address_balance},
 };
 
 const TRANSACTION_READ_MASK: &[&str] = &[
     "digest",
     "transaction.kind",
+    "transaction.sender",
     "effects.gas_used",
     "effects.status",
     "effects.gas_object",
@@ -51,14 +51,6 @@ pub struct SuiClient {
 }
 
 impl SuiClient {
-    #[cfg(feature = "reqwest")]
-    pub fn new(endpoint: impl Into<String>) -> Self {
-        Self {
-            endpoint: endpoint.into(),
-            transport: Some(Arc::new(ReqwestGrpcTransport::new())),
-        }
-    }
-
     pub fn new_with_transport(endpoint: impl Into<String>, transport: Arc<dyn GrpcTransport>) -> Self {
         Self {
             endpoint: endpoint.into(),
@@ -204,7 +196,7 @@ impl SuiClient {
                         balance: object.balance.ok_or("missing Sui coin balance")?,
                         object: Object {
                             object_id: Address::from_str(&object_id_str)?,
-                            digest: sui_types::Digest::from_str(&digest_str)?,
+                            digest: SuiDigest::from_str(&digest_str)?,
                             version: object.version.ok_or("missing Sui coin version")?,
                         },
                     })
@@ -255,7 +247,32 @@ impl SuiClient {
     }
 
     pub async fn dry_run(&self, tx_data: String) -> Result<SuiTransaction, Box<dyn Error + Send + Sync>> {
-        let transaction = decode_transaction_base64(&tx_data)?;
+        self.simulate_gas(decode_transaction_base64(&tx_data)?).await
+    }
+
+    pub async fn estimate_gas(&self, tx_data: &str, gas_coin_total: Option<u64>) -> Result<GasEstimate, Box<dyn Error + Send + Sync>> {
+        let simulation = match gas_coin_total {
+            Some(total) if total < ESTIMATION_GAS_BUDGET => self.dry_run_without_gas_coins(tx_data).await?,
+            _ => self.dry_run(tx_data.to_string()).await?,
+        };
+        let fee = simulation.effects.gas_used.calculate_gas_budget()?;
+        Ok(GasEstimate {
+            fee,
+            budget: fee * GAS_BUDGET_MULTIPLIER / 100,
+            status: simulation.effects.status,
+        })
+    }
+
+    pub(crate) async fn dry_run_without_gas_coins(&self, tx_data: &str) -> Result<SuiTransaction, Box<dyn Error + Send + Sync>> {
+        let transaction: Transaction = bcs::from_bytes(&decode_base64(tx_data)?)?;
+        let gas_payment = GasPayment {
+            objects: Vec::new(),
+            ..transaction.gas_payment
+        };
+        self.simulate_gas(GrpcTransaction::from_transaction_bcs(bcs::to_bytes(&Transaction { gas_payment, ..transaction })?)).await
+    }
+
+    async fn simulate_gas(&self, transaction: GrpcTransaction) -> Result<SuiTransaction, Box<dyn Error + Send + Sync>> {
         let request = SimulateTransactionRequest::new(transaction).with(|request| {
             request.read_mask = Some(FieldMask::from_paths(["transaction.effects.gas_used", "transaction.effects.status"]));
             request.checks = Some(TransactionChecks::Enabled);
@@ -328,10 +345,10 @@ impl SuiClient {
 
     pub async fn broadcast(&self, data: String, signature: String) -> Result<SuiBroadcastTransaction, Box<dyn Error + Send + Sync>> {
         let transaction = decode_transaction_base64(&data)?;
-        let signature = sui_types::UserSignature::from_base64(&signature)?;
+        let signature = UserSignature::from_base64(&signature)?;
         let request = ExecuteTransactionRequest {
             transaction: Some(transaction),
-            signatures: vec![GrpcUserSignature::from_sdk(signature)],
+            signatures: vec![GrpcUserSignature::from(&signature)],
             read_mask: Some(FieldMask::from_paths(["digest", "effects.status"])),
         };
         let response: ExecuteTransactionResponse = self.grpc_unary(PATH_EXECUTE_TRANSACTION, request).await?;
@@ -377,7 +394,7 @@ fn decode_transaction_base64(tx_data: &str) -> Result<GrpcTransaction, Box<dyn E
 }
 
 fn decode_transaction_bytes(tx_data: &[u8]) -> Result<GrpcTransaction, Box<dyn Error + Send + Sync>> {
-    let _: sui_types::Transaction = bcs::from_bytes(tx_data)?;
+    let _: Transaction = bcs::from_bytes(tx_data)?;
     Ok(GrpcTransaction::from_transaction_bcs(tx_data.to_vec()))
 }
 
@@ -385,8 +402,8 @@ fn decode_inspect_transaction_bytes(sender: &str, tx_data: &[u8]) -> Result<Grpc
     if let Ok(transaction) = decode_transaction_bytes(tx_data) {
         return Ok(transaction);
     }
-    let kind: sui_types::TransactionKind = bcs::from_bytes(tx_data)?;
-    Ok(GrpcTransaction::from_kind(proto::TransactionKind::from_sdk(kind)?, sender))
+    let kind: TransactionKind = bcs::from_bytes(tx_data)?;
+    Ok(GrpcTransaction::from_kind(proto::TransactionKind::from(kind), sender))
 }
 
 fn full_sui_coin_type(coin_type: &str) -> String {
@@ -407,6 +424,25 @@ fn map_service_chain_identifier(service_info: proto::GetServiceInfoResponse) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tx_builder::decode_transaction;
+    use primitives::hex;
+
+    #[test]
+    fn test_decode_inspect_transaction_bytes() {
+        let (encoded, _) = include_str!("../../testdata/dapp_transactions.txt").lines().next().unwrap().split_once(' ').unwrap();
+        let transaction: Transaction = decode_transaction(encoded).unwrap();
+        let kind = bcs::to_bytes(&transaction.kind).unwrap();
+
+        assert_eq!(
+            hex::encode(decode_inspect_transaction_bytes("0x0", &kind).unwrap().encode()),
+            include_str!("../../testdata/inspect_transaction_kind.hex").trim()
+        );
+        assert_eq!(
+            hex::encode(decode_inspect_transaction_bytes("0x0", &decode_base64(encoded).unwrap()).unwrap().encode()),
+            include_str!("../../testdata/inspect_transaction.hex").trim()
+        );
+        assert!(decode_inspect_transaction_bytes("0x0", &kind[1..]).is_err());
+    }
 
     #[test]
     fn test_map_service_chain_identifier() {

@@ -23,50 +23,30 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.gemwallet.android.ui.components.clickable
-import com.gemwallet.android.ui.components.clipboard.clipboardManager
-import com.gemwallet.android.ui.components.clipboard.setCopy
-import com.gemwallet.android.ui.components.clipboard.setPlainText
+import com.gemwallet.android.ui.components.clipboard.rememberClipboard
 import com.gemwallet.android.ui.components.image.IconWithBadge
 import com.gemwallet.android.ui.components.image.ListItemImageView
 import com.gemwallet.android.ui.components.list_head.HeaderIcon
 import com.gemwallet.android.ui.components.list_item.property.AssetRatePropertyItem
 import com.gemwallet.android.ui.components.list_item.property.DataBadgeChevron
 import com.gemwallet.android.ui.components.list_item.property.PropertyNetworkItem
-import com.gemwallet.android.ui.components.list_item.property.itemsPositioned
 import com.gemwallet.android.ui.components.progress.CircularProgressIndicator16
 import com.gemwallet.android.ui.icons.AppIcons
 import com.gemwallet.android.ui.localization.textRes
-import com.gemwallet.android.ui.localization.titleRes
 import com.gemwallet.android.ui.models.ListPosition
 import com.gemwallet.android.ui.open
 import com.gemwallet.android.ui.style.color
 import com.gemwallet.android.ui.style.icon
-import com.gemwallet.android.ui.theme.Spacer16
 import com.gemwallet.android.ui.theme.headerIconSize
 import com.gemwallet.android.ui.theme.paddingDefault
 import com.gemwallet.android.ui.theme.paddingLarge
 import com.gemwallet.android.ui.theme.paddingSmall
-import com.gemwallet.android.ui.theme.smallIconSize
 import uniffi.gemstone.GemListRow
-import uniffi.gemstone.GemListRowTitle
-import uniffi.gemstone.GemListSection
+import uniffi.gemstone.GemListSectionFooter
 import uniffi.gemstone.GemRowAction
 
-fun LazyListScope.gemListSections(sections: List<GemListSection>, onSelectAddress: ((String) -> Unit)? = null, onSelect: ((GemRowAction) -> Unit)? = null) {
-    sections.forEachIndexed { index, section ->
-        val title = section.title.titleRes()
-        if (title != null) {
-            item(key = "section:$index") { SubheaderItem(title) }
-        } else if (index > 0) {
-            item(key = "section:$index") { Spacer16() }
-        }
-        itemsPositioned(section.rows) { position, row -> GemListRowView(row = row, listPosition = position, onSelect = onSelect, onSelectAddress = onSelectAddress) }
-        gemListSectionFooter(section, key = "footer:$index")
-    }
-}
-
-fun LazyListScope.gemListSectionFooter(section: GemListSection, key: Any) {
-    val text = section.footer.textRes() ?: return
+fun LazyListScope.gemListSectionFooter(footer: GemListSectionFooter, key: Any) {
+    val text = footer.textRes() ?: return
     item(key = key) {
         Text(
             modifier = Modifier.padding(horizontal = paddingLarge),
@@ -90,9 +70,9 @@ fun GemListRowView(
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    val clipboardManager = context.clipboardManager()
+    val clipboard = rememberClipboard()
     val selectAction = onSelect?.let { action ?: row.action() }
-    val rowModifier = row.action()?.let { modifier.testTag(it.testTag) } ?: modifier
+    val rowModifier = row.action()?.let { modifier.testTag(it.identifier()) } ?: modifier
 
     when (val row = row.uiModel(context)) {
         is GemListRowUIModel.Notice -> WarningItem(
@@ -114,36 +94,37 @@ fun GemListRowView(
             )
         }
 
-        is GemListRowUIModel.Item -> GemListRowMenu(items = row.menu) { menuModifier ->
+        is GemListRowUIModel.Item -> {
             val selects = selectAction != null && row.url == null
             val openAddress = row.address?.let { address -> onSelectAddress?.let { select -> { select(address) } } }
-            ListItem(
-                model = row.model,
-                listPosition = listPosition,
-                modifier = rowModifier.then(menuModifier).then(
-                    when {
-                        openAddress != null -> Modifier.clickable(onClick = openAddress)
-                        row.url != null -> Modifier.clickable { uriHandler.open(context, row.url) }
-                        selects -> Modifier.clickable { onSelect(selectAction) }
-                        else -> Modifier
-                    },
-                ),
-                minHeight = ListItemDefaults.plainMinHeight,
-                accessory = when {
-                    row.trailingImage != null -> {
-                        { DataBadgeChevron(isShowChevron = false) { ListItemImageView(image = row.trailingImage, size = smallIconSize) } }
-                    }
-
-                    openAddress != null || row.url != null || row.opensAnotherScreen || selects -> {
-                        {
-                            DataBadgeChevron()
-                            if (accessory != null) accessory()
+            val onClick = when {
+                openAddress != null -> openAddress
+                row.url != null -> ({ uriHandler.open(context, row.url) })
+                selects -> ({ onSelect(selectAction) })
+                else -> null
+            }
+            GemListRowMenu(items = row.menu, onClick = onClick) { menuModifier ->
+                ListItem(
+                    model = row.model,
+                    listPosition = listPosition,
+                    modifier = rowModifier.then(menuModifier),
+                    minHeight = ListItemDefaults.plainMinHeight,
+                    accessory = when {
+                        row.trailingImage != null -> {
+                            { DataBadgeChevron(isShowChevron = selects) { ListItemImageView(image = row.trailingImage, size = row.trailingImageSize) } }
                         }
-                    }
 
-                    else -> accessory
-                },
-            )
+                        openAddress != null || row.url != null || row.opensAnotherScreen || selects -> {
+                            {
+                                DataBadgeChevron()
+                                if (accessory != null) accessory()
+                            }
+                        }
+
+                        else -> accessory
+                    },
+                )
+            }
         }
 
         is GemListRowUIModel.Rate -> AssetRatePropertyItem(title = row.title, rate = row.rate, listPosition = listPosition)
@@ -166,7 +147,7 @@ fun GemListRowView(
             ListItemImageView(image = row.image, size = headerIconSize)
         }
 
-        is GemListRowUIModel.Address -> GemListRowMenu(items = row.menu, onClick = { clipboardManager.setCopy(context, row.copy) }) { menuModifier ->
+        is GemListRowUIModel.Address -> GemListRowMenu(items = row.menu, onClick = { clipboard.copy(row.copy) }) { menuModifier ->
             AddressRow(address = row.address, listPosition = listPosition, modifier = menuModifier)
         }
 
@@ -174,7 +155,7 @@ fun GemListRowView(
             chain = row.chain,
             value = row.name,
             listPosition = listPosition,
-            onOpenNetwork = onSelect?.let { select -> { select(GemRowAction.Network) } },
+            onOpenNetwork = selectAction?.let { selected -> { onSelect(selected) } },
         )
 
         is GemListRowUIModel.Toggle -> ListItem(
@@ -220,21 +201,21 @@ fun GemListRowView(
 }
 
 @Composable
-private fun GemListRowMenu(items: List<GemListRowMenuItem>, onClick: () -> Unit = {}, content: @Composable (Modifier) -> Unit) {
+private fun GemListRowMenu(items: List<GemListRowMenuItem>, onClick: (() -> Unit)?, content: @Composable (Modifier) -> Unit) {
     if (items.isEmpty()) {
-        content(Modifier)
+        content(onClick?.let { Modifier.clickable(onClick = it) } ?: Modifier)
         return
     }
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    val clipboardManager = context.clipboardManager()
+    val clipboard = rememberClipboard()
     var isExpanded by remember { mutableStateOf(false) }
 
     DropDownContextItem(
         isExpanded = isExpanded,
         onDismiss = { isExpanded = false },
         onLongClick = { isExpanded = true },
-        onClick = onClick,
+        onClick = onClick ?: {},
         content = content,
         menuItems = {
             items.forEach { item ->
@@ -249,7 +230,7 @@ private fun GemListRowMenu(items: List<GemListRowMenuItem>, onClick: () -> Unit 
                     onClick = {
                         isExpanded = false
                         when (item) {
-                            is GemListRowMenuItem.Copy -> clipboardManager.setPlainText(context, item.value)
+                            is GemListRowMenuItem.Copy -> clipboard.copy(item.value)
                             is GemListRowMenuItem.Open -> uriHandler.open(context, item.url)
                         }
                     },
@@ -258,6 +239,3 @@ private fun GemListRowMenu(items: List<GemListRowMenuItem>, onClick: () -> Unit 
         },
     )
 }
-
-val GemRowAction.testTag: String
-    get() = javaClass.simpleName.replaceFirstChar { it.lowercase() }

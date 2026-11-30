@@ -30,9 +30,11 @@ pub(crate) mod testkit;
 
 use std::sync::Arc;
 
+use gem_hypercore::agent::Agent;
 use gem_keystore::Mnemonic;
 use primitives::{Chain, ChainAsset, NFTData, Wallet, WalletId, WalletSource, WalletType};
 
+use crate::gateway::SecureStoreWrapper;
 use crate::keystore::decode_password;
 use crate::keystore::{GemImportType, GemKeystore, GemWalletImport, keystore_id_for_wallet};
 use crate::models::state::GemListPhase;
@@ -45,12 +47,12 @@ use crate::services::localization::GemLocalizedText;
 use crate::services::name::GemNameService;
 use crate::services::nft::model::GemNftList;
 use crate::services::nft::rules as nft_rules;
-use crate::services::preferences::GemPreferencesService;
+use crate::services::preferences::{GemPreferencesService, GemSecureStore};
 use crate::services::wallet_preferences::GemWalletPreferencesService;
 use crate::services::wallet_session::GemWalletSessionService;
 
 pub use error::GemWalletImportError;
-pub use model::{GemAvatarList, GemWalletDeletion, GemWalletDetails, GemWalletImportKind, GemWalletImportRequest, GemWalletImportResult, GemWalletImportScreen, GemWalletImportType, GemWalletSecret};
+pub use model::{GemAvatarList, GemPrivateKeyAccount, GemWalletDeletion, GemWalletDetails, GemWalletImportKind, GemWalletImportRequest, GemWalletImportResult, GemWalletImportScreen, GemWalletImportType, GemWalletSecret};
 pub use password::{GemKeystoreAuthentication, GemKeystorePassword};
 pub use store::GemWalletStore;
 pub use verify_phrase::{GemVerifyPhraseSession, GemVerifyPhraseSetup};
@@ -75,6 +77,7 @@ pub struct GemWalletService {
     explorer: Arc<GemExplorerService>,
     names: Arc<GemNameService>,
     avatar: Arc<GemAvatarService>,
+    secure_preferences: Arc<dyn GemSecureStore>,
 }
 
 #[uniffi::export]
@@ -91,6 +94,7 @@ impl GemWalletService {
         explorer: Arc<GemExplorerService>,
         names: Arc<GemNameService>,
         avatar: Arc<GemAvatarService>,
+        secure_preferences: Arc<dyn GemSecureStore>,
     ) -> Self {
         Self {
             keystore,
@@ -103,6 +107,7 @@ impl GemWalletService {
             explorer,
             names,
             avatar,
+            secure_preferences,
         }
     }
 
@@ -152,6 +157,7 @@ impl GemWalletService {
     pub async fn delete_wallet(&self, wallet_id: WalletId) -> Result<GemWalletDeletion, GemServiceError> {
         let wallet = self.wallet(wallet_id.clone()).await?;
         if wallet.wallet_type != WalletType::View {
+            self.remove_hypercore_agents(&wallet).await?;
             self.keystore.delete_wallet_secrets(wallet.id.id(), rules::legacy_keystore_id(&wallet))?;
         }
         self.store.delete_wallet(wallet.id.clone()).await?;
@@ -181,11 +187,30 @@ impl GemWalletService {
             }),
             rules::SecretExport::PrivateKey(chain) => Ok(GemWalletSecret::PrivateKey {
                 key: self.keystore.export_private_key(keystore_id, chain, password)?,
+                scope: rules::private_key_scope(&wallet, chain),
             }),
             rules::SecretExport::None => Err(GemServiceError::Core {
                 msg: format!("wallet {} keeps no secret", wallet.id.id()),
             }),
         }
+    }
+
+    pub async fn private_key_accounts(&self, wallet_id: WalletId) -> Result<Vec<GemPrivateKeyAccount>, GemServiceError> {
+        Ok(rules::private_key_accounts(&self.wallet(wallet_id).await?))
+    }
+
+    pub async fn export_private_key(&self, wallet_id: WalletId, chain: Chain) -> Result<GemWalletSecret, GemServiceError> {
+        let wallet = self.wallet(wallet_id).await?;
+        if !rules::private_key_chains(&wallet).contains(&chain) {
+            return Err(GemServiceError::Core {
+                msg: format!("wallet {} has no {chain} private key to export", wallet.id.id()),
+            });
+        }
+        let password = decode_password(&self.password.get_password(false)?);
+        Ok(GemWalletSecret::PrivateKey {
+            key: self.keystore.export_private_key(keystore_id_for_wallet(wallet.id.id()), chain, password)?,
+            scope: rules::private_key_scope(&wallet, chain),
+        })
     }
 
     pub async fn migrate_to_shared_password(&self) -> Result<u32, GemServiceError> {
@@ -366,6 +391,14 @@ impl GemWalletService {
         self.store_wallet(wallet).await
     }
 
+    async fn remove_hypercore_agents(&self, wallet: &Wallet) -> Result<(), GemServiceError> {
+        let agent = Agent::new(Arc::new(SecureStoreWrapper { store: self.secure_preferences.clone() }));
+        for address in rules::hypercore_agent_addresses(wallet, &self.store.get_wallets().await?) {
+            let _ = agent.remove_credentials(&address);
+        }
+        Ok(())
+    }
+
     async fn store_wallet(&self, wallet: &Wallet) -> Result<(), GemServiceError> {
         self.store.add_wallet(wallet.clone()).await?;
         self.names.save_names(rules::wallet_address_names(wallet)).await
@@ -454,6 +487,39 @@ mod tests {
             assert!(!context.keystore_path(&kept).exists());
             assert_eq!(context.service.session.get_current_wallet_id().unwrap(), None);
             assert_eq!(context.service.app_preferences.get_currency(), Currency::EUR);
+        });
+    }
+
+    #[test]
+    fn test_delete_wallet_removes_its_hyperliquid_agent_key_and_keeps_another_wallets() {
+        block_on(async {
+            let context = WalletTestkit::new();
+            let kept = context.import_chains("Kept", OTHER_PHRASE, vec![Chain::HyperCore]).await;
+            let deleted = context.import_chains("Deleted", PHRASE, vec![Chain::HyperCore]).await;
+            let agent = Agent::new(Arc::new(SecureStoreWrapper { store: context.secure_store.clone() }));
+            agent.get_or_create_credentials(&kept.accounts[0].address).unwrap();
+            let kept_values = context.secure_store.values.lock().unwrap().clone();
+            agent.get_or_create_credentials(&deleted.accounts[0].address).unwrap();
+
+            context.service.delete_wallet(deleted.id.clone()).await.unwrap();
+
+            assert_eq!(*context.secure_store.values.lock().unwrap(), kept_values);
+            assert_eq!(kept_values.len(), 2);
+        });
+    }
+
+    #[test]
+    fn test_delete_wallet_removes_the_wallet_and_its_secret_when_the_agent_key_cannot_be_removed() {
+        block_on(async {
+            let context = WalletTestkit::new();
+            let wallet = context.import_chains("Deleted", PHRASE, vec![Chain::HyperCore]).await;
+            *context.secure_store.remove_error.lock().unwrap() = Some(GemServiceError::Platform { msg: "locked".to_string() });
+
+            let outcome = context.service.delete_wallet(wallet.id.clone()).await.unwrap();
+
+            assert_eq!(outcome, GemWalletDeletion::LastWalletDeleted);
+            assert!(!context.keystore_path(&wallet).exists());
+            assert_eq!(context.service.wallets().await.unwrap().len(), 0);
         });
     }
 
@@ -558,15 +624,11 @@ mod tests {
                 chains: vec![Chain::Ethereum],
             };
 
-            let with_record = context.service.store_import("Again".to_string(), import.clone(), WalletSource::Import).await;
-            assert!(with_record.is_err(), "an unreadable file is a read error, not a missing secret");
-            assert_eq!(fs::read_to_string(&path).unwrap(), unreadable, "the file is not rebuilt");
-
-            context.wallets.wallets.lock().unwrap().clear();
-            *context.wallets.add_wallet_error.lock().unwrap() = Some(GemServiceError::Store { msg: "disk full".to_string() });
-            let without_record = context.service.store_import("Again".to_string(), import, WalletSource::Import).await;
-            assert!(without_record.is_err());
-            assert_eq!(fs::read_to_string(&path).unwrap(), unreadable, "a store failure never rolls back a file this import did not create");
+            assert!(
+                context.service.store_import("Again".to_string(), import, WalletSource::Import).await.is_err(),
+                "an unreadable file is a read error, not a missing secret"
+            );
+            assert_eq!(fs::read_to_string(&path).unwrap(), unreadable, "the file is not rebuilt or removed");
         });
     }
 
@@ -629,8 +691,40 @@ mod tests {
                     words: PHRASE.iter().map(ToString::to_string).collect()
                 }
             );
-            assert_eq!(context.service.export_secret(private.id.clone()).await.unwrap(), GemWalletSecret::PrivateKey { key });
+            assert_eq!(
+                context.service.export_secret(private.id.clone()).await.unwrap(),
+                GemWalletSecret::PrivateKey {
+                    key,
+                    scope: model::GemPrivateKeyScope::OneChain
+                }
+            );
             assert!(context.service.export_secret(view.id.clone()).await.is_err());
+        });
+    }
+
+    #[test]
+    fn test_export_private_key_matches_the_phrase_account() {
+        block_on(async {
+            let context = WalletTestkit::new();
+            let phrase = context.import("Phrase", PHRASE).await;
+            let GemWalletSecret::PrivateKey { key, .. } = context.service.export_private_key(phrase.id.clone(), Chain::Ethereum).await.unwrap() else {
+                panic!("expected a private key");
+            };
+
+            let import = GemWalletImportType::PrivateKey { value: key.clone(), chain: Chain::Ethereum };
+            let GemWalletImportResult::New { wallet: private, .. } = context.service.store_import("Key".to_string(), import, WalletSource::Import).await.unwrap() else {
+                panic!("expected a new wallet");
+            };
+            assert_eq!(private.accounts[0].address, phrase.account(Chain::Ethereum).unwrap().address);
+            assert_eq!(
+                context.service.export_private_key(private.id.clone(), Chain::Ethereum).await.unwrap(),
+                GemWalletSecret::PrivateKey {
+                    key,
+                    scope: model::GemPrivateKeyScope::OneChain
+                }
+            );
+            assert!(context.service.export_private_key(phrase.id.clone(), Chain::Bitcoin).await.is_err());
+            assert!(context.service.export_private_key(private.id.clone(), Chain::Solana).await.is_err());
         });
     }
 

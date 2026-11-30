@@ -6,6 +6,7 @@ common_done = انجام شد
 common_add = افزودن
 common_close = بستن
 common_back = بازگشت
+common_available_in = %@ دیگر در دسترس است.
 common_maximum_value = حداکثر مقدار %@ است
 common_minimum_value = حداقل مقدار %@ است
 common_secret_phrase = عبارت مخفی
@@ -100,6 +101,8 @@ wallet_add_token_title = افزودن توکن
 wallet_sell = فروش
 wallet_receive_collection = دریافت مجموعه
 wallet_more = بیشتر
+wallet_backup = پشتیبان‌گیری
+wallet_advanced = پیشرفته
 wallet_import_contract_address_field = قرارداد یا شناسه توکن
 wallet_import_address_warning = شما می‌توانید موجودی و تراکنش‌های این آدرس را مشاهده کنید، اما **نمی‌توانید وجه ارسال یا بفروشید**.
 wallet_deposit = واریز
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = کلمه نامعتبر در عبار
 errors_import_invalid_private_key = کلید خصوصی نامعتبر
 errors_keystore_access = دسترسی به کلیدهای این کیف پول در این دستگاه ممکن نشد. اگر عبارت بازیابی خود را دارید، این کیف پول را حذف کنید و دوباره وارد کنید تا دسترسی بازیابی شود.
 errors_wallet_account_missing = این کیف پول برای این شبکه حسابی ندارد
+errors_invalid_request = این درخواست نامعتبر است و قابل انجام نیست.
 errors_invalid_url = URL نامعتبر
 errors_error_occurred = خطایی رخ داد!
 errors_invalid_network_id = شناسه شبکه نامعتبر است
@@ -239,7 +243,8 @@ errors_dust_threshold = تراکنش به دلیل کم بودن مبلغ برا
 errors_swap_no_quote_available = هیچ قیمتی در دسترس نیست.
 errors_swap_not_supported_asset = دارایی پشتیبانی نمی شود.
 errors_connections_no_supported_wallets = هیچ کیف پول پشتیبانی شده ای در دسترس نیست.
-errors_connections_unsupported_chain = زنجیره ارائه شده پشتیبانی نمی‌شود.
+errors_connections_unsupported_chain = این اتصال به شبکه‌ای نیاز دارد که پشتیبانی نمی‌شود.
+errors_connections_unsupported_features = این اتصال به قابلیت‌هایی نیاز دارد که پشتیبانی نمی‌شوند.
 errors_authentication_unavailable = احراز هویت در این دستگاه تنظیم نشده است. بیومتریک یا رمز عبور را در تنظیمات دستگاه روشن کنید.
 errors_authentication_locked_out = تلاش‌های ناموفق بیش از حد. لطفاً بعداً دوباره امتحان کنید.
 errors_authentication_failed = احراز هویت ناموفق بود. لطفاً دوباره امتحان کنید.
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = مجوزها
 wallet_connect_permissions_view_balance = مشاهده موجودی و فعالیت خود
 wallet_connect_permissions_approval_requests = ارسال درخواست‌های تأیید
 wallet_connect_request_expired = درخواست منقضی شد
+wallet_connect_return_to_app = به %@ برگردید
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = اگر کلید خصوصی خود ر
 private_key_do_not_share_title = کلید خصوصی خود را با کسی به اشتراک نگذارید!
 private_key_do_not_share_description = اگر کسی کلید خصوصی شما را داشته باشد، کنترل کامل این حساب را خواهد داشت!
 private_key_screenshot_detected_description = اسکرین‌شات‌ها ممکن است برای برنامه‌های دیگر قابل دسترسی باشند، اگر به این روش ذخیره شوند، می‌توانند کلید خصوصی شما را در معرض خطر قرار دهند.
+private_key_export_reminder_intro = کلید خصوصی شما دسترسی کامل به این حساب را می‌دهد.
+private_key_export_reminder_keep_safe_subtitle = هر کسی که آن را داشته باشد، می‌تواند از این حساب استفاده کند.
+private_key_export_reminder_do_not_share_subtitle = هیچ شخص، وب‌سایت یا برنامه‌ای نباید آن را از شما بخواهد.
+private_key_export_reminder_no_recovery_title = ما نمی‌توانیم سرقت را برگردانیم
+private_key_export_reminder_no_recovery_subtitle = اگر کسی دارایی‌های شما را ببرد، قابل بازگرداندن نیستند.
+private_key_scope_shared = این کلید حساب‌های شما در شبکه‌های %@ را نیز کنترل می‌کند.
+private_key_accounts_info = عبارت مخفی شما از قبل از این حساب‌ها پشتیبان دارد. فقط برای استفاده از یک حساب در کیف پول دیگر، کلید را خروجی بگیرید.
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = فروش %@
 
 # Info
 
-info_region_unavailable_description = این قابلیت در منطقه شما در دسترس نیست. در دسترس بودن آن به قوانین محلی و الزامات ارائه‌دهندگان بستگی دارد.
+info_region_unavailable_description = این قابلیت در منطقه شما (%@) در دسترس نیست. در دسترس بودن آن به قوانین محلی و الزامات ارائه‌دهندگان بستگی دارد. منطقه شما از روی نشانی IP شما تشخیص داده می‌شود.
 
 info_network_fee_title = کارمزد شبکه
 info_watch_wallet_title = کیف پول مشاهده‌ای
@@ -577,10 +590,12 @@ info_payment_verification_title = تأیید پرداخت
 info_payment_verification_description = فروشنده پیش از پرداخت به اطلاعات بیشتری نیاز دارد.
 info_network_fee_description = هر تراکنش در شبکه %@ نیاز به کارمزدی در %@ دارد که برای پردازش تراکنش شما به استخراج کنندگان پرداخت می شود، نه Gem Wallet. هزینه های شبکه بر اساس استفاده از شبکه متفاوت است.
 info_transaction_error_description = تراکنش به دلیل خطایی مانند موجودی ناکافی، ورودی نامعتبر یا رد شدن توسط شبکه، انجام نشد. لطفاً جزئیات را بررسی کرده و دوباره امتحان کنید.
+info_transaction_refunded_description = مبادله انجام نشد، بنابراین ارائه دهنده وجوه را به کیف پول شما بازگرداند.
 info_transaction_pending_description = تراکنش ارسال شده و در انتظار تأیید در شبکه است. زمان پردازش ممکن است متفاوت باشد. لطفاً برای به‌روزرسانی‌ها دوباره مراجعه کنید.
 info_estimated_confirmation_description = این تخمین بر اساس کارمزد تراکنش و فعالیت فعلی شبکه %@ است. زمان واقعی تأیید ممکن است تغییر کند و تضمین‌شده نیست.
 info_transaction_success_description = تراکنش تکمیل و در شبکه تأیید شده است. می‌توانید جزئیات را برای تأیید وضعیت آن بررسی کنید.
 info_lock_time_description = زمان قفل، که دوره آزادسازی یا لغو فریز نیز نامیده می‌شود، مدت زمانی است که پس از تصمیم به لغو استیک، دارایی‌های استیک‌شده در دسترس نیستند.
+info_stake_activating_description = سهام شما دریافت شده و در حال آماده‌سازی برای کسب پاداش است. بدون هیچ اقدامی از سوی شما فعال می‌شود؛ مدت انتظار به شبکه و ارائه‌دهنده استیکینگ بستگی دارد.
 info_price_impact_description = تاثیر قیمت تغییر در قیمت توکن است که به دلیل اندازه معامله شما ایجاد می شود. تاثیر قیمت بالاتر به این معنی است که به دلیل نقدینگی کم یا حجم سفارش بزرگ، توکن های کمتری دریافت می کنید.
 info_slippage_description = لغزش به تفاوت بین قیمت مورد انتظار یک معامله و قیمت واقعی که در آن انجام می‌شود اشاره دارد.
 info_asset_status_unverified_description = توکن‌های تایید نشده به اندازه کافی توسط سرویس‌های شخص ثالث مورد اعتماد تایید نشده‌اند. آنها ممکن است به دلیل ایردراپ، انتقال یا وارد کردن دستی در کیف پول شما ظاهر شوند.
@@ -723,7 +738,7 @@ rewards_title = پاداش‌ها
 rewards_share_text = با لینک معرفی من به Gem Wallet بپیوندید و پاداش کسب کنید: %@
 rewards_my_referral_code = کد معرف من
 rewards_invite_friends_title = دعوت از دوستان
-rewards_invite_friends_description = برای هر دوستی که عضو می‌شود %@ امتیاز کسب کنید.
+rewards_invite_friends_description = برای هر دوستی که عضو می‌شود %@ کسب کنید.
 rewards_referral_code = کد ارجاع
 rewards_invited_by = دعوت شده توسط
 rewards_points = امتیازها

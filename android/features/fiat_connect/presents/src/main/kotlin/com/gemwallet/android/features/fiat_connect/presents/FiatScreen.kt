@@ -38,7 +38,6 @@ import com.gemwallet.android.ui.localization.actionRes
 import com.gemwallet.android.ui.localization.text
 import com.gemwallet.android.ui.localization.titleRes
 import com.gemwallet.android.ui.models.actions.CancelAction
-import com.gemwallet.android.ui.open
 import com.gemwallet.android.ui.theme.iconSize
 import com.gemwallet.android.ui.theme.paddingSmall
 import com.gemwallet.android.ui.theme.space6
@@ -54,7 +53,6 @@ fun FiatScreen(cancelAction: CancelAction, onFiatTransactions: () -> Unit, viewM
     val type by viewModel.type.collectAsStateWithLifecycle()
     val viewState by viewModel.viewState.collectAsStateWithLifecycle()
     val asset by viewModel.assetInfoUIModel.collectAsStateWithLifecycle()
-    val amount by viewModel.amount.collectAsStateWithLifecycle()
     val providers by viewModel.providers.collectAsStateWithLifecycle()
     val selectedProvider by viewModel.selectedProvider.collectAsStateWithLifecycle()
     val providerListItem by viewModel.providerListItem.collectAsStateWithLifecycle()
@@ -81,7 +79,7 @@ fun FiatScreen(cancelAction: CancelAction, onFiatTransactions: () -> Unit, viewM
         selectedProvider = selectedProvider,
         providerListItem = providerListItem,
         rateRow = rateRow,
-        fiatAmount = amount,
+        amount = viewModel.amount,
         suggestedAmounts = viewModel.suggestedAmounts,
         titleContent = {
             FiatTitle(
@@ -93,8 +91,6 @@ fun FiatScreen(cancelAction: CancelAction, onFiatTransactions: () -> Unit, viewM
         },
     ) { action ->
         when (action) {
-            is FiatAction.SetAmount -> viewModel.updateAmount(action.amount)
-
             is FiatAction.SelectAmount -> viewModel.selectAmount(action.amount)
 
             is FiatAction.SelectProvider -> viewModel.setProvider(action.provider)
@@ -102,7 +98,7 @@ fun FiatScreen(cancelAction: CancelAction, onFiatTransactions: () -> Unit, viewM
             FiatAction.RetryQuote -> viewModel.retry()
 
             FiatAction.Continue -> scope.launch {
-                viewModel.continueToProvider { uriHandler.open(context, it) }
+                viewModel.continueToProvider { uriHandler.openUri(it) }
                     .onFailure { snackbar.showSnackbar(it.errorText().text(context), R.drawable.ic_error) }
             }
 

@@ -8,12 +8,12 @@ pub mod zoom;
 
 use std::sync::Arc;
 
-use chrono::{DateTime, Utc};
 use primitives::currency::Currency;
-use primitives::{AssetId, ChartCandleStick, ChartDateValue, ChartPeriod};
+use primitives::{AssetId, ChartCandleStick, ChartDateValue, ChartPeriod, DateTime};
 
 use crate::api::{GemApiClient, GemApiError};
 use crate::models::state::GemLoadState;
+use crate::services::assets::GemAssetsService;
 use crate::services::error::GemServiceError;
 use crate::services::explorer::GemExplorerService;
 use crate::services::preferences::GemPreferencesService;
@@ -37,12 +37,11 @@ pub struct GemChart {
     pub values: Vec<ChartDateValue>,
     pub base_value: f64,
     pub current: Option<GemChartCurrent>,
-    pub has_candles: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemChartCurrent {
-    pub date: DateTime<Utc>,
+    pub date: DateTime,
     pub value: f64,
     pub change_percentage: f64,
 }
@@ -50,6 +49,7 @@ pub struct GemChartCurrent {
 #[derive(uniffi::Object)]
 pub struct GemChartService {
     api: Arc<GemApiClient>,
+    assets: Arc<GemAssetsService>,
     price: Arc<GemPriceService>,
     preferences: Arc<GemPreferencesService>,
     explorer: Arc<GemExplorerService>,
@@ -59,9 +59,10 @@ pub struct GemChartService {
 #[uniffi::export]
 impl GemChartService {
     #[uniffi::constructor]
-    pub fn new(api: Arc<GemApiClient>, price: Arc<GemPriceService>, preferences: Arc<GemPreferencesService>, explorer: Arc<GemExplorerService>, price_alerts: Arc<GemPriceAlertService>) -> Self {
+    pub fn new(api: Arc<GemApiClient>, assets: Arc<GemAssetsService>, price: Arc<GemPriceService>, preferences: Arc<GemPreferencesService>, explorer: Arc<GemExplorerService>, price_alerts: Arc<GemPriceAlertService>) -> Self {
         Self {
             api,
+            assets,
             price,
             preferences,
             explorer,
@@ -163,7 +164,8 @@ impl GemChartService {
     }
 
     async fn sync_charts(&self, asset_id: AssetId, period: ChartPeriod, currency: Currency, rate: Option<f64>) -> Result<GemChart, GemServiceError> {
-        let charts = self.api.client.get_charts(asset_id.clone(), period).await.map_err(GemApiError::from)?;
+        let (charts, _) = futures::join!(self.api.client.get_charts(asset_id.clone(), period), self.assets.update_asset(asset_id.clone()));
+        let charts = charts.map_err(GemApiError::from)?;
         if let Some(market) = charts.market {
             self.price.update_market(asset_id.clone(), market).await?;
         }
@@ -173,13 +175,8 @@ impl GemChartService {
         let latest = self.price.prices(vec![asset_id]).await?.into_iter().next();
         let values = rules::converted_values(charts.prices, rate);
         let base_value = rules::base_value(&values);
-        let current = rules::current_value(&values, latest, Utc::now(), period, base_value);
-        Ok(GemChart {
-            values,
-            base_value,
-            current,
-            has_candles: charts.has_candles,
-        })
+        let current = rules::current_value(&values, latest, DateTime::now(), period, base_value);
+        Ok(GemChart { values, base_value, current })
     }
 
     async fn sync_candles(&self, asset_id: AssetId, period: ChartPeriod, currency: Currency, rate: Option<f64>) -> Result<Vec<ChartCandleStick>, GemServiceError> {
@@ -193,11 +190,12 @@ impl GemChartService {
 
 #[cfg(test)]
 mod tests {
-    use primitives::{Asset, AssetMarket, Price, PriceProvider};
+    use primitives::{Asset, AssetFull, AssetMarket, AssetProperties, Price, PriceProvider};
 
     use super::session::GemChartRate;
     use super::*;
     use crate::models::list::{GemListRow, GemListRowTitle};
+    use crate::services::assets::testkit::MemoryAssetStore;
     use crate::services::preferences::testkit::MemoryPreferencesStore;
     use crate::services::price::testkit::MemoryPriceStore;
     use crate::services::price_alert::testkit::{MemoryPriceAlertStore, price_alert_service};
@@ -205,8 +203,20 @@ mod tests {
     use futures::executor::block_on;
 
     fn service(status: u16) -> GemChartService {
+        service_with_provider(Arc::new(TestAlienProvider::with_json(status, "{}")))
+    }
+
+    fn properties(asset: &Asset, has_candles: bool) -> AssetProperties {
+        AssetProperties {
+            has_candles,
+            ..AssetProperties::default(asset.id.clone())
+        }
+    }
+
+    fn service_with_provider(provider: Arc<TestAlienProvider>) -> GemChartService {
         GemChartService::new(
-            Arc::new(GemApiClient::new(Arc::new(TestAlienProvider::with_json(status, "{}")))),
+            Arc::new(GemApiClient::new(provider.clone())),
+            Arc::new(GemAssetsService::mock(provider, Arc::new(MemoryAssetStore::default()))),
             Arc::new(GemPriceService::mock(Arc::new(MemoryPriceStore::with_rate(Currency::EUR, 0.5)))),
             Arc::new(GemPreferencesService::new(Arc::new(MemoryPreferencesStore::default()))),
             Arc::new(GemExplorerService::mock()),
@@ -217,7 +227,7 @@ mod tests {
     fn input(price: Option<f64>) -> GemChartInput {
         GemChartInput {
             asset: Asset::mock_ethereum_usdc(),
-            price: price.map(|price| Price::new(price, 0.0, Utc::now(), PriceProvider::default())),
+            price: price.map(|price| Price::new(price, 0.0, DateTime::now(), PriceProvider::default())),
             market: Some(AssetMarket::mock()),
             price_alerts: vec![],
             links: vec![],
@@ -228,8 +238,8 @@ mod tests {
     fn titles(view: &GemChartView) -> Vec<GemListRowTitle> {
         view.sections
             .iter()
-            .flat_map(|section| section.rows.iter())
-            .filter_map(|row| match row {
+            .flat_map(|section| section.rows())
+            .filter_map(|row| match &row {
                 GemListRow::Ranked { title, .. } | GemListRow::Amount { title, .. } | GemListRow::Link { title, .. } => Some(*title),
                 _ => None,
             })
@@ -251,12 +261,42 @@ mod tests {
         match shown
             .sections
             .iter()
-            .flat_map(|section| section.rows.iter())
+            .flat_map(|section| section.rows())
             .find(|row| matches!(row, GemListRow::Ranked { title: GemListRowTitle::MarketCap, .. }))
         {
             Some(GemListRow::Ranked { amount, .. }) => assert_eq!(amount.value, 50.0, "the market cap is converted with the session's rate"),
             other => panic!("expected a market cap row, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn test_a_chart_load_stores_the_refreshed_asset_and_its_candles() {
+        let asset = Asset::mock_ethereum_usdc();
+        let refreshed = AssetFull {
+            asset: asset.clone(),
+            properties: properties(&asset, true),
+            ..AssetFull::mock()
+        };
+        let provider = Arc::new(TestAlienProvider::with_json_by_path(
+            200,
+            &[("/v1/assets/", &serde_json::to_string(&refreshed).unwrap()), ("/v1/charts/", r#"{"prices":[],"marketCaps":[],"totalVolumes":[]}"#)],
+        ));
+        let service = service_with_provider(provider);
+
+        let result = block_on(service.load(
+            asset.id.clone(),
+            GemChartRequest::Chart {
+                period: ChartPeriod::Day,
+                currency: Currency::EUR,
+            },
+        ));
+
+        assert_eq!(result.state, GemLoadState::Data);
+        assert_eq!(
+            block_on(service.assets.asset_properties(asset.id)).unwrap().map(|properties| properties.has_candles),
+            Some(true),
+            "the screen reads it from the stored asset it observes"
+        );
     }
 
     #[test]

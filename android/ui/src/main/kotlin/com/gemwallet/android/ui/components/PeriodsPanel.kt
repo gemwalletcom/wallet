@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,7 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import com.gemwallet.android.ui.R
+import androidx.compose.ui.unit.sp
 import com.gemwallet.android.ui.localization.stringRes
 import com.gemwallet.android.ui.theme.paddingDefault
 import com.gemwallet.android.ui.theme.paddingSmall
@@ -29,9 +30,9 @@ import com.gemwallet.android.ui.theme.space6
 import com.wallet.core.primitives.ChartPeriod
 
 @Composable
-fun PeriodsPanel(period: ChartPeriod, onSelect: (ChartPeriod) -> Unit, periods: List<ChartPeriod> = ChartPeriod.entries, modifier: Modifier = Modifier) {
+fun PeriodsPanel(period: ChartPeriod, onSelect: (ChartPeriod) -> Unit, periods: List<ChartPeriod>) {
     Row(
-        modifier = modifier.padding(start = paddingDefault, end = paddingDefault, bottom = paddingDefault),
+        modifier = Modifier.padding(start = paddingDefault, end = paddingDefault, bottom = paddingDefault),
         horizontalArrangement = Arrangement.spacedBy(space0),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -64,6 +65,12 @@ private fun RowScope.PeriodButton(title: String, isSelected: Boolean, modifier: 
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = MaterialTheme.typography.labelMedium.fontSize,
+                maxFontSize = MaterialTheme.typography.bodyMedium.fontSize,
+                stepSize = 1.sp,
+            ),
         )
     }
 }

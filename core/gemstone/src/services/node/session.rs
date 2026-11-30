@@ -2,8 +2,9 @@ use std::collections::HashMap;
 
 use primitives::Chain;
 
-use super::model::{GemAddNodeError, GemChainSettingsSection, GemExplorerRow, GemNodeCheck, GemNodeCheckRow, GemNodeRow, GemNodeSelection, GemNodeStatusState};
+use super::model::{GemAddNodeError, GemExplorerRow, GemNodeCheck, GemNodeCheckRow, GemNodeRow, GemNodeSelection, GemNodeStatusState};
 use super::rules;
+use crate::models::list::{GemGroup, GemListItem, GemListSectionTitle};
 use crate::services::error::GemServiceError;
 use crate::services::error_text::GemErrorText;
 use crate::services::localization::GemLocalizedText;
@@ -13,12 +14,14 @@ pub enum GemAddNodePhase {
     Idle,
     Checking,
     Ready { rows: Vec<GemNodeCheckRow> },
+    InvalidUrl,
     Failed { error: GemErrorText },
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemAddNodeViewState {
     pub phase: GemAddNodePhase,
+    pub url_error: Option<GemErrorText>,
     pub shows_warning: bool,
     pub can_import: bool,
 }
@@ -103,6 +106,7 @@ impl GemAddNodeSession {
     pub fn view_state(&self) -> GemAddNodeViewState {
         GemAddNodeViewState {
             phase: self.phase(),
+            url_error: self.url_error(),
             shows_warning: self.check.is_some(),
             can_import: self.check.is_some(),
         }
@@ -119,12 +123,17 @@ impl GemAddNodeSession {
         }
     }
 
+    fn url_error(&self) -> Option<GemErrorText> {
+        self.error.clone().filter(|error| *error == GemErrorText::InvalidUrl)
+    }
+
     fn phase(&self) -> GemAddNodePhase {
         if self.is_checking {
             return GemAddNodePhase::Checking;
         }
         match (&self.check, &self.error) {
             (Some(check), _) => GemAddNodePhase::Ready { rows: check.rows() },
+            (None, Some(GemErrorText::InvalidUrl)) => GemAddNodePhase::InvalidUrl,
             (None, Some(error)) => GemAddNodePhase::Failed { error: error.clone() },
             (None, None) => GemAddNodePhase::Idle,
         }
@@ -184,6 +193,20 @@ mod tests {
 
         assert_eq!(failed.view_state().phase, GemAddNodePhase::Failed { error: GemErrorText::InvalidNetworkId });
         assert!(!failed.view_state().can_import);
+    }
+
+    #[test]
+    fn test_an_invalid_url_is_told_apart_from_a_failed_check() {
+        let session = GemAddNodeSession::new(Chain::Ethereum).on_input("https://rpc..example.com".to_string()).on_checking();
+
+        let invalid = session.on_check_failed("https://rpc..example.com".to_string(), Some(GemAddNodeError::InvalidUrl));
+        let offline = session.on_check_failed("https://rpc..example.com".to_string(), Some(GemAddNodeError::Gateway(GatewayError::Offline)));
+
+        assert_eq!(invalid.view_state().phase, GemAddNodePhase::InvalidUrl);
+        assert_eq!(invalid.view_state().url_error, Some(GemErrorText::InvalidUrl));
+        assert!(!invalid.view_state().can_import);
+        assert_eq!(offline.view_state().phase, GemAddNodePhase::Failed { error: GemErrorText::NetworkOffline });
+        assert_eq!(offline.view_state().url_error, None);
     }
 
     #[test]
@@ -278,8 +301,11 @@ impl GemNodeListSession {
         self.nodes.iter().map(|node| node.url.clone()).collect()
     }
 
-    pub fn sections(&self, explorers: Vec<GemExplorerRow>) -> Vec<GemChainSettingsSection> {
-        vec![GemChainSettingsSection::Nodes { rows: self.rows() }, GemChainSettingsSection::Explorers { rows: explorers }]
+    pub fn sections(&self, explorers: Vec<GemExplorerRow>) -> Vec<GemGroup> {
+        vec![
+            GemGroup::new(GemListSectionTitle::Source, self.rows().into_iter().map(|row| GemListItem::Node { row }).collect()),
+            GemGroup::new(GemListSectionTitle::Explorer, explorers.into_iter().map(|row| GemListItem::Explorer { row }).collect()),
+        ]
     }
 }
 
@@ -359,7 +385,10 @@ mod node_list_tests {
 
         assert_eq!(
             session.sections(explorers.clone()),
-            vec![GemChainSettingsSection::Nodes { rows: session.rows() }, GemChainSettingsSection::Explorers { rows: explorers }]
+            vec![
+                GemGroup::new(GemListSectionTitle::Source, session.rows().into_iter().map(|row| GemListItem::Node { row }).collect()),
+                GemGroup::new(GemListSectionTitle::Explorer, explorers.into_iter().map(|row| GemListItem::Explorer { row }).collect()),
+            ]
         );
     }
 }

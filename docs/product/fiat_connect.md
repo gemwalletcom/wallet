@@ -12,7 +12,7 @@ flowchart LR
 1. The user taps Buy on the wallet screen, an asset or the welcome banner and picks an asset; the screen opens as "Buy X", with a Buy | Sell switch when the asset can be sold.
 2. The amount is in US dollars, with `$100` and `$250` presets.
 3. Shortly after typing stops, every provider (MoonPay, Mercuryo, Transak, Banxa, Paybis, Cash App, Fonbnk, Topper) is asked at once; the Provider row shows the best one with its Rate and about how much crypto that is.
-4. Continue opens the provider's page.
+4. Continue opens the provider's page in the browser, outside the app.
 5. The activity icon lists every buy and sell with its provider, amounts and status; a row opens the provider's order page.
 
 ## Expected results
@@ -21,15 +21,17 @@ flowchart LR
 |---|---|---|
 | The screen opens | the amount starts at `$50` for Buy and `$100` for Sell | |
 | The user types an amount | whole dollars between `$5` and `$10,000` | |
+| The amount is below `$5` or above `$10,000` | only the amount error shows, with no "no quotes" message beside it | no provider is asked for that amount, so a quotes message would blame the providers for the amount |
 | The user types the amount with their keyboard's own digits (Arabic, Persian, Devanagari, …) | it reads as the same amount, so `٥٠` asks for `$50` quotes | the field accepts those digits, so rejecting them leaves the user with only the preset amounts |
 | Gem disables a provider for a country | the provider receives no new quote requests there; the screen shows a localized region-unavailable message when no provider serves the country; provider country syncs preserve the block | Gem controls availability independently of provider-reported coverage |
 | The asset row | the asset and its balance with the symbol on the left, and the `$100` and `$250` presets on the right | the balance is what the user checks before buying or selling, so the row holds nothing else |
-| More than one provider quoted | the user can pick another; the choice survives refreshes | |
+| More than one provider quoted | the user can pick another; the choice survives refreshes, and a new amount shows the best quote again | a provider picked at one amount can quote far worse at another |
 | The screen stays open | quotes refresh every `5 minutes` | |
 | Quotes refresh while the provider list is open | the list keeps the providers it opened with until it is closed | a refresh never blanks a list the user is reading |
 | The user comes back to the screen after a refresh was due | quotes are fetched again at once, unless the last request failed | a quote kept while the app was away could expire before Continue |
 | A shown quote is up to `15 minutes` old, even after a network change | it stays usable on the device that asked for it | Buy never fails just because the refresh came late |
 | The user taps Continue | the asset is already switched on in the wallet | the coins are visible on return |
+| The provider's page opens | it is in the browser, not an in-app tab | the provider signs the user in and collects their details on its own website; inside the app, store review counts that form as the app's own |
 | A provider completes a purchase in another fiat currency | Activity shows the provider-reported fiat amount and currency | the wallet's display currency does not change the purchase |
 | The user is in a country Fonbnk serves | Fonbnk quotes the dollar amount at its own exchange rate, and the user pays or is paid in local currency by mobile money or bank transfer | the amount stays in US dollars for every provider, so quotes compare like for like |
 

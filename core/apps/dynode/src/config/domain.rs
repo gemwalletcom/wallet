@@ -100,7 +100,9 @@ mod tests {
                 rpc_method: Some("eth_sendTransaction".to_string()),
                 path: None,
                 url: "https://tx-relay.example.com".to_string(),
+                headers: None,
                 fallback: true,
+                relay: false,
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -114,7 +116,9 @@ mod tests {
                 rpc_method: Some("eth_sendTransaction".to_string()),
                 path: None,
                 url: "https://tx-relay.example.com/tx/submit".to_string(),
+                headers: None,
                 fallback: true,
+                relay: false,
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -128,7 +132,9 @@ mod tests {
                 rpc_method: Some("eth_sendTransaction".to_string()),
                 path: None,
                 url: "https://tx-relay.example.com".to_string(),
+                headers: None,
                 fallback: true,
+                relay: false,
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -142,7 +148,9 @@ mod tests {
                 rpc_method: None,
                 path: None,
                 url: "https://fallback.example.com/v2/rpc".to_string(),
+                headers: None,
                 fallback: true,
+                relay: false,
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -156,7 +164,9 @@ mod tests {
                 rpc_method: None,
                 path: Some("/api/v1/block".to_string()),
                 url: "https://api.example.com/v2/block".to_string(),
+                headers: None,
                 fallback: true,
+                relay: false,
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -164,21 +174,31 @@ mod tests {
     }
 
     #[test]
-    fn find_override_preserves_headers() {
+    fn test_override_sends_only_its_own_headers() {
+        let headers = std::collections::HashMap::from([("Drpc-Key".to_string(), "override-key".to_string())]);
         let chain_config = ChainConfig {
-            overrides: Some(vec![Override {
-                rpc_method: Some("eth_sendTransaction".to_string()),
-                path: None,
-                url: "https://tx-relay.example.com".to_string(),
-                fallback: true,
-            }]),
+            overrides: Some(vec![
+                Override {
+                    rpc_method: Some("trace_call".to_string()),
+                    path: None,
+                    url: "https://trace.example.com".to_string(),
+                    headers: Some(headers.clone()),
+                    fallback: true,
+                    relay: false,
+                },
+                Override {
+                    rpc_method: Some("eth_sendTransaction".to_string()),
+                    path: None,
+                    url: "https://tx-relay.example.com".to_string(),
+                    headers: None,
+                    fallback: true,
+                    relay: false,
+                },
+            ]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
-        let base_url = Url {
-            headers: Some(std::collections::HashMap::from([("x-api-key".to_string(), "test123".to_string())])),
-            ..Url::mock("https://example.com/rpc")
-        };
-        let resolved = chain_config.find_override(Some("eth_sendTransaction"), None).unwrap().url_for(&base_url);
-        assert_eq!(resolved.headers.as_ref().unwrap().get("x-api-key").unwrap(), "test123");
+
+        assert_eq!(chain_config.find_override(Some("trace_call"), None).unwrap().to_url().headers, Some(headers));
+        assert_eq!(chain_config.find_override(Some("eth_sendTransaction"), None).unwrap().to_url().headers, None);
     }
 }

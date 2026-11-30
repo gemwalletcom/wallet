@@ -1,7 +1,8 @@
 use std::str::FromStr;
 
 use super::error::{PaymentDecoderError, Result};
-use primitives::{Chain, ChainType, HTTPS_URL_SCHEME, WALLET_CONNECT_URL_SCHEME, payment::Payment};
+use links::{HTTPS_URL_SCHEME, WALLET_CONNECT_URL_SCHEME};
+use primitives::{Chain, ChainType, payment::Payment};
 
 use super::{bip21, bip321, erc681, solana_pay, ton_pay, wallet_connect_pay, xrp};
 
@@ -19,7 +20,7 @@ impl PaymentURLDecoder {
         let Some((scheme, path)) = uri.split_once(':') else {
             return bip21::decode(None, uri);
         };
-        let path = path.strip_prefix("//").unwrap_or(path);
+        let path = path.trim_prefix("//");
         let scheme = scheme.to_ascii_lowercase();
 
         if scheme == HTTPS_URL_SCHEME || scheme == WALLET_CONNECT_URL_SCHEME {

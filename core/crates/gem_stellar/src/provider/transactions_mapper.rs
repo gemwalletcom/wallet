@@ -1,8 +1,8 @@
 use crate::constants::{TRANSACTION_TYPE_CREATE_ACCOUNT, TRANSACTION_TYPE_PATH_PAYMENT_STRICT_SEND, TRANSACTION_TYPE_PAYMENT};
 use crate::models::transaction::{Payment, StellarTransactionBroadcast};
 use crate::provider::balances_mapper::map_asset_id;
-use chrono::DateTime;
 use num_bigint::BigUint;
+use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
 use primitives::{AssetId, SwapProvider, Transaction, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType, chain::Chain, swap::STELLAR_REFERRAL_ADDRESS};
 use std::error::Error;
 use url::form_urlencoded;
@@ -39,8 +39,12 @@ pub fn map_transactions(chain: Chain, transactions: Vec<Payment>) -> Vec<Transac
             });
             let swap = swap.and_then(|swap| map_swap(chain, swap, fee));
             let absorbed_fee = fee.filter(|_| swap.is_some());
-            let others = payments.iter().filter(|payment| absorbed_fee.is_none_or(|fee| fee.id != payment.id)).cloned();
-            swap.into_iter().chain(others.filter_map(|payment| map_transaction(chain, payment))).collect::<Vec<_>>()
+            let asset_transfers = payments
+                .iter()
+                .filter(|payment| absorbed_fee.is_none_or(|fee| fee.id != payment.id))
+                .filter_map(|payment| map_asset_transfer(chain, payment))
+                .collect();
+            swap.into_iter().chain(payments.first().and_then(|payment| map_transfers(chain, payment, asset_transfers))).collect::<Vec<_>>()
         })
         .collect()
 }
@@ -78,37 +82,45 @@ fn map_swap(chain: Chain, swap: &Payment, fee: Option<&Payment>) -> Option<Trans
         from_value,
         swap.get_memo(),
         serde_json::to_value(metadata).ok(),
-        DateTime::parse_from_rfc3339(&swap.created_at).ok()?.into(),
+        swap.created_at,
     ))
 }
 
-pub fn map_transaction(chain: Chain, transaction: Payment) -> Option<Transaction> {
-    match transaction.payment_type.as_str() {
-        TRANSACTION_TYPE_PAYMENT | TRANSACTION_TYPE_CREATE_ACCOUNT => {
-            if transaction.clone().asset_type.unwrap_or_default() == "native" || transaction.clone().payment_type.as_str() == TRANSACTION_TYPE_CREATE_ACCOUNT {
-                let created_at = DateTime::parse_from_rfc3339(&transaction.created_at).ok()?.into();
+fn map_asset_transfer(chain: Chain, payment: &Payment) -> Option<TransactionAssetTransfer> {
+    let asset_id = match payment.payment_type.as_str() {
+        TRANSACTION_TYPE_PAYMENT => map_asset_id(chain, payment.asset_type.as_deref()?, payment.asset_issuer.as_ref(), payment.asset_code.as_ref())?,
+        TRANSACTION_TYPE_CREATE_ACCOUNT => chain.as_asset_id(),
+        _ => return None,
+    };
 
-                return Some(Transaction::new(
-                    transaction.clone().transaction_hash,
-                    chain.as_asset_id(),
-                    transaction.from_address()?,
-                    transaction.to_address()?,
-                    None,
-                    TransactionType::Transfer,
-                    transaction.get_state(),
-                    transaction.fee_charged(),
-                    chain.as_asset_id(),
-                    transaction.get_value()?,
-                    transaction.clone().get_memo(),
-                    None,
-                    created_at,
-                ));
-            }
+    Some(TransactionAssetTransfer {
+        asset_id,
+        from: payment.from_address()?,
+        to: payment.to_address()?,
+        value: payment.get_value()?,
+    })
+}
 
-            None
-        }
-        _ => None,
-    }
+fn map_transfers(chain: Chain, payment: &Payment, asset_transfers: Vec<TransactionAssetTransfer>) -> Option<Transaction> {
+    let moves_value = asset_transfers.iter().any(|transfer| transfer.value != BigUint::ZERO);
+    let asset_transfers = asset_transfers.into_iter().filter(|transfer| !moves_value || transfer.value != BigUint::ZERO).collect::<Vec<_>>();
+    let (transfer, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(asset_transfers)?;
+
+    Some(Transaction::new(
+        payment.transaction_hash.clone(),
+        transfer.asset_id,
+        transfer.from,
+        transfer.to,
+        None,
+        TransactionType::Transfer,
+        payment.get_state(),
+        payment.fee_charged(),
+        chain.as_asset_id(),
+        transfer.value,
+        payment.get_memo(),
+        metadata,
+        payment.created_at,
+    ))
 }
 
 #[cfg(test)]
@@ -122,7 +134,7 @@ mod tests {
         provider::testkit::TEST_TRANSACTION_ID,
     };
     use num_bigint::BigUint;
-    use primitives::{AssetId, Chain};
+    use primitives::{AssetId, Chain, TransactionDirection, TransactionState, asset_constants::STELLAR_USDC_ASSET_ID};
 
     #[test]
     fn test_encode_transaction_data_variants() {
@@ -179,7 +191,81 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(map_transaction(Chain::Stellar, payment).unwrap().fee, BigUint::from(100u32));
+        assert_eq!(map_transaction_by_hash(Chain::Stellar, vec![payment], "h").unwrap().fee, BigUint::from(100u32));
+    }
+
+    #[test]
+    fn test_map_transactions_token_payment() {
+        let records = serde_json::from_str::<Embedded<Payment>>(include_str!("../../testdata/transaction_token_payment.json")).unwrap()._embedded.records;
+        let created_at = records[0].created_at;
+
+        assert_eq!(
+            map_transactions(Chain::Stellar, records),
+            vec![Transaction::new(
+                "20bb73b79b4c0a218150d4f05fcc68c0df887659edfa733da9aa70866b94383d".to_string(),
+                STELLAR_USDC_ASSET_ID.clone(),
+                "GAUA7XL5K54CC2DDGP77FJ2YBHRJLT36CPZDXWPM6MP7MANOGG77PNJU".to_string(),
+                "GAEGSLTLBJD6GP7USHBTCQNK5EOGA7JFWLS776XOZOUIY7K7IFZG4DZQ".to_string(),
+                None,
+                TransactionType::Transfer,
+                TransactionState::Confirmed,
+                BigUint::from(200u32),
+                Chain::Stellar.as_asset_id(),
+                BigUint::from(787_200_000u32),
+                None,
+                None,
+                created_at,
+            )]
+        );
+    }
+
+    #[test]
+    fn test_map_transactions_batch_payments() {
+        let records = serde_json::from_str::<Embedded<Payment>>(include_str!("../../testdata/transaction_batch_payments.json")).unwrap()._embedded.records;
+        let sender = "GAUA7XL5K54CC2DDGP77FJ2YBHRJLT36CPZDXWPM6MP7MANOGG77PNJU";
+        let created_account = "GBDIQ6IIXJPH7NUHLW6UUYIDXWIAQQUXNBR3NHHWCJT7JO33IM6FW3KA";
+        let batches = [
+            (
+                "36bbb421fc0c6886d43a9cebc7bdced87d46d75639254dbf48443647e53190aa",
+                [(created_account, 60_000_000u32), ("GCAQSQVXUJZPDND4EUWQYRCJ64IGQ3REQK2CVSXHUQQ26GCTEMIGJDSC", 900_000)],
+            ),
+            (
+                "334a6717056f95bc6787b5a5ec02c014f598ad3c2ef3d3765927cbb3e2ff9891",
+                [
+                    ("GBTGXMMRSEHZ2ZOLBI4KAF2XLNDMTN3OR4IUQGUBMAEAF5RHUPFX6CNX", 30_900_000),
+                    ("GCAQSQVXUJZPDND4EUWQYRCJ64IGQ3REQK2CVSXHUQQ26GCTEMIGJDSC", 1_100_000),
+                ],
+            ),
+        ];
+
+        let transactions = map_transactions(Chain::Stellar, records.clone());
+
+        assert_eq!(transactions.len(), batches.len(), "one record per transaction hash");
+        for (transaction, (hash, recipients)) in transactions.iter().zip(batches) {
+            assert_eq!((transaction.hash(), transaction.to.as_str(), transaction.value.clone()), (hash, recipients[0].0, BigUint::from(recipients[0].1)));
+            assert_eq!(
+                transaction.asset_transfers_metadata().unwrap().asset_transfers,
+                recipients.map(|(to, value)| TransactionAssetTransfer {
+                    asset_id: STELLAR_USDC_ASSET_ID.clone(),
+                    from: sender.to_string(),
+                    to: to.to_string(),
+                    value: BigUint::from(value),
+                }),
+                "the zero XLM account creation is dropped beside the USDC it carries"
+            );
+            for (to, value) in recipients {
+                let wallet = transaction.finalize(vec![to.to_string()]);
+                assert_eq!((wallet.to.as_str(), wallet.value, wallet.direction, wallet.metadata), (to, BigUint::from(value), TransactionDirection::Incoming, None));
+            }
+        }
+        assert_eq!(
+            map_transactions(Chain::Stellar, records[..1].to_vec())
+                .iter()
+                .map(|transaction| (transaction.to.as_str(), transaction.value.clone(), transaction.metadata.clone()))
+                .collect::<Vec<_>>(),
+            vec![(created_account, BigUint::ZERO, None)],
+            "an account creation alone is still recorded"
+        );
     }
 
     #[test]

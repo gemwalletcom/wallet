@@ -2,6 +2,7 @@
 
 import Components
 import Foundation
+import struct Gemstone.GemGroup
 import enum Gemstone.GemInfoTopic
 import enum Gemstone.GemRewardsIntroItem
 import enum Gemstone.GemRewardsInviteAction
@@ -13,6 +14,7 @@ import struct Gemstone.GemRewardsState
 import struct Gemstone.GemRewardsViewState
 import struct Gemstone.GemRewardsWallet
 import enum Gemstone.GemServiceError
+import struct Gemstone.GemWalletRow
 import func Gemstone.rewardsSession
 import GemstonePrimitives
 import InfoSheet
@@ -53,10 +55,6 @@ public final class RewardsSceneViewModel: Sendable {
         Localized.Rewards.title
     }
 
-    var errorTitle: String {
-        Localized.Errors.errorOccurred
-    }
-
     var createCodeButtonTitle: String {
         Localized.Common.getStarted
     }
@@ -85,8 +83,8 @@ public final class RewardsSceneViewModel: Sendable {
         EmptyStateViewModel(kind: .rewards)
     }
 
-    var walletSelectorModel: SelectWalletViewModel? {
-        wallet.map { SelectWalletViewModel(sections: $0.sections, selectedRow: $0.row) }
+    var walletSelectorModel: SelectableListViewModel<GemWalletRow>? {
+        wallet.map { SelectableListViewModel(sections: $0.sections, selectedRow: $0.row) }
     }
 
     var shareText: String? {
@@ -105,8 +103,8 @@ public final class RewardsSceneViewModel: Sendable {
         viewState.rewards
     }
 
-    var sections: [ListSection<GemListSectionRow>] {
-        rewardsState.sections.listSections
+    var sections: [GemGroup] {
+        rewardsState.sections
     }
 
     var introItems: [GemRewardsIntroItem] {
@@ -137,18 +135,18 @@ public final class RewardsSceneViewModel: Sendable {
         AppUrl.rewards(.rewards)
     }
 
-    var createCodeViewModel: CreateRewardsCodeViewModel? {
+    var createCodeViewModel: RewardsCodeViewModel? {
         wallet.map { wallet in
-            CreateRewardsCodeViewModel(service: service, walletId: wallet.id) { [weak self] rewards in
+            RewardsCodeViewModel(type: .create, service: service, walletId: wallet.id) { [weak self] rewards in
                 guard let self else { return }
                 session = session.onRewards(walletId: wallet.id, rewards: rewards)
             }
         }
     }
 
-    func redeemCodeViewModel(code: String) -> RedeemRewardsCodeViewModel? {
+    func redeemCodeViewModel(code: String) -> RewardsCodeViewModel? {
         wallet.map { wallet in
-            RedeemRewardsCodeViewModel(service: service, walletId: wallet.id, code: code) { [weak self] rewards in
+            RewardsCodeViewModel(type: .redeem(code: code), service: service, walletId: wallet.id) { [weak self] rewards in
                 guard let self else { return }
                 session = session.onRewards(walletId: wallet.id, rewards: rewards)
                 showActivatedToast()
@@ -159,8 +157,8 @@ public final class RewardsSceneViewModel: Sendable {
     // MARK: - Actions
 
     func onInviteFriends() {
-        guard service.isAvailable() else {
-            isPresentingSheet = .info(InfoSheetModel(sheet: GemInfoTopic.regionUnavailable.infoSheet))
+        if let topic = service.unavailableTopic() {
+            isPresentingSheet = .info(InfoSheetModel(sheet: topic.infoSheet))
             return
         }
         isPresentingSheet = .share

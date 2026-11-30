@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,7 +23,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -69,8 +67,6 @@ import com.gemwallet.android.ui.theme.smallIconSize
 import com.wallet.core.primitives.Asset
 import com.wallet.core.primitives.AssetId
 import com.wallet.core.primitives.Chain
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.drop
 import uniffi.gemstone.GemAssetSectionKind
 import uniffi.gemstone.GemAssetsFilterView
@@ -84,10 +80,10 @@ import uniffi.gemstone.emptyState
 @Composable
 fun SelectAssetScene(
     title: String,
-    popular: ImmutableList<AssetInfoDataAggregate>,
-    pinned: ImmutableList<AssetInfoDataAggregate>,
-    unpinned: ImmutableList<AssetInfoDataAggregate>,
-    recent: ImmutableList<Asset>,
+    popular: List<AssetInfoDataAggregate>,
+    pinned: List<AssetInfoDataAggregate>,
+    unpinned: List<AssetInfoDataAggregate>,
+    recent: List<Asset>,
     state: GemSelectAssetState,
     rowAction: GemSelectRowAction,
     query: TextFieldState,
@@ -136,10 +132,10 @@ fun SelectAssetScene(
 @Composable
 fun SelectAssetScene(
     title: @Composable () -> Unit,
-    popular: ImmutableList<AssetInfoDataAggregate>,
-    pinned: ImmutableList<AssetInfoDataAggregate>,
-    unpinned: ImmutableList<AssetInfoDataAggregate>,
-    recent: ImmutableList<Asset>,
+    popular: List<AssetInfoDataAggregate>,
+    pinned: List<AssetInfoDataAggregate>,
+    unpinned: List<AssetInfoDataAggregate>,
+    recent: List<Asset>,
     state: GemSelectAssetState,
     rowAction: GemSelectRowAction,
     query: TextFieldState,
@@ -411,10 +407,10 @@ fun LazyListScope.recentAssets(items: List<Asset>, onSelect: (Asset) -> Unit, on
 fun PreviewAssetScreenUI() {
     MaterialTheme {
         SelectAssetScene(
-            pinned = emptyList<AssetInfoDataAggregate>().toImmutableList(),
-            unpinned = emptyList<AssetInfoDataAggregate>().toImmutableList(),
-            popular = emptyList<AssetInfoDataAggregate>().toImmutableList(),
-            recent = emptyList<Asset>().toImmutableList(),
+            pinned = emptyList(),
+            unpinned = emptyList(),
+            popular = emptyList(),
+            recent = emptyList(),
             state = GemSelectAssetState.IDLE,
             rowAction = GemSelectRowAction.NAVIGATE,
             title = "Send",

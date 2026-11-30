@@ -8,12 +8,11 @@ use crate::services::error::GemServiceError;
 use crate::services::transaction_state::GemTransactionStateStore;
 use std::sync::Arc;
 
-use chrono::Utc;
-use primitives::{AssetId, Chain, Transaction, TransactionId, Wallet, WalletId};
+use primitives::{AssetId, Chain, DateTime, Transaction, TransactionId, Wallet, WalletId};
 
 pub use details::GemTransactionDetailsService;
 pub use model::{
-    GemAmountSign, GemSwapAgain, GemSwapProgress, GemSwapProgressStep, GemTransactionAmount, GemTransactionDetailRow, GemTransactionDetailRows, GemTransactionDetailSection, GemTransactionFilter, GemTransactionHeader,
+    GemAmountSign, GemSwapAgain, GemSwapProgress, GemSwapProgressStep, GemTransactionAmount, GemTransactionDetailRow, GemTransactionDetailRows, GemTransactionFilter, GemTransactionHeader,
     GemTransactionHeaderAction, GemTransactionHeaderKind, GemTransactionParticipantRole, GemTransactionRow, GemTransactionRowSubtitle, GemTransactionRowValue, GemTransactionStateTone, GemTransactionStatus, GemTransactionTitle,
 };
 
@@ -96,7 +95,7 @@ impl GemTransactionsService {
 
     pub async fn sync_wallet(&self, wallet_id: WalletId, asset_id: Option<AssetId>) -> Result<(), GemServiceError> {
         let from_timestamp = self.wallet_preferences.get_transactions_timestamp(wallet_id.clone(), asset_id.clone());
-        let timestamp = Utc::now().timestamp() as u64;
+        let timestamp = DateTime::now().timestamp() as u64;
         let response = self.api.client.get_transactions(wallet_id.id(), asset_id.as_ref().map(ToString::to_string), from_timestamp).await.map_err(GemApiError::from)?;
 
         self.save_api_transactions(wallet_id.clone(), response.transactions).await?;
@@ -153,22 +152,22 @@ mod tests {
         let (state, testkit) = load_transaction(TestAlienProvider::with_status(500), Some(stored.clone()), stored.id);
 
         assert_eq!(state, GemLoadState::Data);
-        assert!(!testkit.provider.requested_paths().iter().any(|path| path.contains("/v3/devices/transactions/")));
+        assert!(!testkit.provider.requested_paths().iter().any(|path| path.contains("/v1/devices/transactions/")));
     }
 
     #[test]
     fn test_loading_a_transaction_the_wallet_lacks_stores_what_the_server_returns() {
-        let fetched = Transaction {
+        let transaction = Transaction {
             state: TransactionState::Pending,
             ..Transaction::mock()
         };
-        let path = format!("/v3/devices/transactions/{}", fetched.id);
-        let provider = TestAlienProvider::with_json_by_path(200, &[(path.as_str(), &serde_json::to_string(&fetched).unwrap())]);
-        let (state, testkit) = load_transaction(provider, None, fetched.id.clone());
+        let path = format!("/v1/devices/transactions/{}", transaction.id);
+        let provider = TestAlienProvider::with_json_by_path(200, &[(path.as_str(), &serde_json::to_string(&transaction).unwrap())]);
+        let (state, testkit) = load_transaction(provider, None, transaction.id.clone());
 
         assert_eq!(state, GemLoadState::Data);
-        assert_eq!(*testkit.transaction_store.added.lock().unwrap(), vec![(Wallet::mock().id, vec![fetched.clone()])]);
-        assert_eq!(*testkit.transaction_status.tracked.lock().unwrap(), vec![vec![fetched]], "a pending transaction is tracked once it is stored");
+        assert_eq!(*testkit.transaction_store.added.lock().unwrap(), vec![(Wallet::mock().id, vec![transaction.clone()])]);
+        assert_eq!(*testkit.transaction_status.tracked.lock().unwrap(), vec![vec![transaction]], "a pending transaction is tracked once it is stored");
     }
 
     #[test]

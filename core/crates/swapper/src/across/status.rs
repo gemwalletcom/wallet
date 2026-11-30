@@ -1,23 +1,22 @@
-use gem_evm::u256::u256_to_biguint;
 use std::{str::FromStr, sync::Arc};
 
-use alloy_primitives::{Address, B256, U256, hex::encode_prefixed as HexEncode, keccak256};
+use alloy_primitives::{Address, B256, U256, keccak256};
 use alloy_sol_types::SolValue;
 use gem_evm::across::{
-    asset::AcrossAsset,
     contracts::V3SpokePoolInterface,
     deployment::AcrossDeployment,
     deposit::{Deposit, RelayData, parse_deposit},
 };
-use primitives::{Chain, TransactionSwapMetadata, swap::SwapStatus};
+use primitives::{Chain, DateTime, swap::SwapStatus};
 
 use super::asset::supported_asset_for_token;
 use crate::{
-    SwapResult, SwapperError, SwapperProvider,
+    SwapResult, SwapperError,
     alien::RpcProvider,
     client_factory::{create_eth_client, create_tron_client},
 };
 
+const ACROSS_FILL_STATUS_UNFILLED: u8 = 0;
 const ACROSS_FILL_STATUS_FILLED: u8 = 2;
 
 pub(super) async fn get_swap_result(rpc_provider: Arc<dyn RpcProvider>, chain: Chain, transaction_hash: &str) -> Result<SwapResult, SwapperError> {
@@ -31,15 +30,23 @@ pub(super) async fn get_swap_result(rpc_provider: Arc<dyn RpcProvider>, chain: C
         }
     };
 
-    if !is_filled(rpc_provider, &deposit).await? {
-        return Ok(SwapResult::pending());
-    }
-
-    Ok(SwapResult {
-        status: SwapStatus::Completed,
-        metadata: swap_metadata(&deposit),
-        eta_in_seconds: None,
+    let fill_status = fill_status(rpc_provider, &deposit).await?;
+    Ok(match deposit_swap_status(fill_status, deposit.relay_data.fill_deadline, DateTime::now()) {
+        SwapStatus::Completed => SwapResult {
+            status: SwapStatus::Completed,
+            metadata: deposit.swap_metadata(supported_asset_for_token),
+            eta_in_seconds: None,
+        },
+        status => SwapResult::from(status),
     })
+}
+
+fn deposit_swap_status(fill_status: u8, fill_deadline: u32, now: DateTime) -> SwapStatus {
+    match fill_status {
+        ACROSS_FILL_STATUS_FILLED => SwapStatus::Completed,
+        ACROSS_FILL_STATUS_UNFILLED if now.timestamp() > i64::from(fill_deadline) => SwapStatus::Refunded,
+        _ => SwapStatus::Pending,
+    }
 }
 
 enum SourceDeposit {
@@ -81,19 +88,17 @@ async fn source_deposit(rpc_provider: Arc<dyn RpcProvider>, chain: Chain, transa
     Ok(SourceDeposit::from_parsed(deposit))
 }
 
-async fn is_filled(rpc_provider: Arc<dyn RpcProvider>, deposit: &Deposit) -> Result<bool, SwapperError> {
+async fn fill_status(rpc_provider: Arc<dyn RpcProvider>, deposit: &Deposit) -> Result<u8, SwapperError> {
     let destination_chain = Chain::from_chain_id(deposit.destination_chain_id).ok_or(SwapperError::NotSupportedChain)?;
     let deployment = AcrossDeployment::deployment_by_chain(&destination_chain).ok_or(SwapperError::NotSupportedChain)?;
     let relay_hash = relay_hash(&deposit.relay_data, deposit.destination_chain_id);
 
     let client = create_eth_client(rpc_provider, destination_chain)?;
     let spoke_pool = Address::from_str(deployment.spoke_pool).map_err(SwapperError::transaction_error)?;
-    let fill_status: u8 = client
+    client
         .call_contract(spoke_pool, V3SpokePoolInterface::fillStatusesCall { relayHash: relay_hash })
         .await
-        .map_err(SwapperError::transaction_error)?;
-
-    Ok(fill_status == ACROSS_FILL_STATUS_FILLED)
+        .map_err(SwapperError::transaction_error)
 }
 
 fn relay_hash(relay_data: &RelayData, destination_chain_id: u64) -> B256 {
@@ -114,18 +119,23 @@ fn relay_hash(relay_data: &RelayData, destination_chain_id: u64) -> B256 {
     keccak256((relay_data, U256::from(destination_chain_id)).abi_encode_sequence())
 }
 
-pub(in crate::across) fn swap_metadata(deposit: &Deposit) -> Option<TransactionSwapMetadata> {
-    let relay_data = &deposit.relay_data;
-    let origin_chain = Chain::from_chain_id(relay_data.origin_chain_id.to::<u64>())?;
-    let from_asset = supported_asset_for_token(origin_chain, &word_address(relay_data.input_token))?;
-    let to_chain = Chain::from_chain_id(deposit.destination_chain_id)?;
-    let to_asset = supported_asset_for_token(to_chain, &word_address(relay_data.output_token))?;
-    let from_value = u256_to_biguint(&(relay_data.input_amount * AcrossAsset::from_asset(&from_asset)?.scale));
-    let to_value = u256_to_biguint(&(relay_data.output_amount * AcrossAsset::from_asset(&to_asset)?.scale));
-    let referral_fee = relay_data.referral_fee(&to_asset);
-    Some(TransactionSwapMetadata::new(from_asset, from_value, to_asset, to_value, SwapperProvider::Across).with_referral_fee(referral_fee))
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-fn word_address(word: B256) -> String {
-    HexEncode(Address::from_word(word))
+    #[test]
+    fn test_an_unfilled_deposit_past_its_fill_deadline_is_refunded() {
+        let fill_deadline = 1_763_000_000;
+        let before = DateTime::from_timestamp(i64::from(fill_deadline) - 60);
+        let after = DateTime::from_timestamp(i64::from(fill_deadline) + 60);
+
+        assert_eq!(deposit_swap_status(ACROSS_FILL_STATUS_UNFILLED, fill_deadline, before), SwapStatus::Pending, "a relayer can still fill it");
+        assert_eq!(
+            deposit_swap_status(ACROSS_FILL_STATUS_UNFILLED, fill_deadline, after),
+            SwapStatus::Refunded,
+            "no relayer can fill it, so Across refunds the depositor"
+        );
+        assert_eq!(deposit_swap_status(1, fill_deadline, after), SwapStatus::Pending, "a requested slow fill still completes");
+        assert_eq!(deposit_swap_status(ACROSS_FILL_STATUS_FILLED, fill_deadline, after), SwapStatus::Completed);
+    }
 }

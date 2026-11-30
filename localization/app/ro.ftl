@@ -6,6 +6,7 @@ common_done = Gata
 common_add = Adaugă
 common_close = Închide
 common_back = Înapoi
+common_available_in = Disponibil în %@.
 common_maximum_value = Valoarea maximă este %@
 common_minimum_value = Valoarea minimă este %@
 common_secret_phrase = Frază secretă
@@ -100,6 +101,8 @@ wallet_add_token_title = Adăugați un token
 wallet_sell = Vinde
 wallet_receive_collection = Primește colecția
 wallet_more = Mai mult
+wallet_backup = Copie de rezervă
+wallet_advanced = Avansat
 wallet_import_contract_address_field = Contract sau ID token
 wallet_import_address_warning = Puteți vizualiza soldurile și tranzacțiile pentru această adresă, dar **nu puteți trimite sau vinde fonduri**.
 wallet_deposit = Depozit
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = Cuvânt expresie secretă nevalid: %@
 errors_import_invalid_private_key = Cheie privată invalidă
 errors_keystore_access = Nu s-a putut accesa cheile acestui portofel pe acest dispozitiv. Dacă aveți fraza de recuperare, eliminați acest portofel și importați-l din nou pentru a restabili accesul.
 errors_wallet_account_missing = Acest portofel nu are un cont pentru această rețea
+errors_invalid_request = Această cerere este nevalidă și nu poate fi finalizată.
 errors_invalid_url = Adresă URL nevalidă
 errors_error_occurred = A apărut o eroare!
 errors_invalid_network_id = ID de rețea nevalid
@@ -239,7 +243,8 @@ errors_dust_threshold = Tranzacția a eșuat deoarece suma este prea mică pentr
 errors_swap_no_quote_available = Nu există nicio cotație disponibilă.
 errors_swap_not_supported_asset = Activ neacceptat.
 errors_connections_no_supported_wallets = Nu sunt disponibile portofele acceptate.
-errors_connections_unsupported_chain = Lanțul furnizat nu este acceptat.
+errors_connections_unsupported_chain = Această conexiune necesită o rețea care nu este acceptată.
+errors_connections_unsupported_features = Această conexiune necesită funcții care nu sunt acceptate.
 errors_authentication_unavailable = Autentificarea nu este configurată pe acest dispozitiv. Activați biometria sau un cod de acces din setările dispozitivului.
 errors_authentication_locked_out = Prea multe încercări nereușite. Vă rugăm să încercați din nou mai târziu.
 errors_authentication_failed = Autentificarea a eșuat. Vă rugăm să încercați din nou.
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = Permisiuni
 wallet_connect_permissions_view_balance = Vizualizați soldul și activitatea dvs.
 wallet_connect_permissions_approval_requests = Trimiteți cereri de aprobare
 wallet_connect_request_expired = Cererea a expirat
+wallet_connect_return_to_app = Revino la %@
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = Dacă îți pierzi cheia privată, p
 private_key_do_not_share_title = Nu împărtăși cheia ta privată!
 private_key_do_not_share_description = Dacă cineva are cheia ta privată, va avea control total asupra acestui cont!
 private_key_screenshot_detected_description = Capturile de ecran pot fi accesibile altor aplicații și pot pune în pericol cheia ta privată dacă sunt salvate în acest fel.
+private_key_export_reminder_intro = Cheia ta privată oferă acces complet la acest cont.
+private_key_export_reminder_keep_safe_subtitle = Oricine o are poate folosi acest cont.
+private_key_export_reminder_do_not_share_subtitle = Nicio persoană, site web sau aplicație nu ar trebui să ți-o ceară.
+private_key_export_reminder_no_recovery_title = Nu putem anula un furt
+private_key_export_reminder_no_recovery_subtitle = Dacă cineva îți ia fondurile, acestea nu pot fi returnate.
+private_key_scope_shared = Această cheie controlează și conturile tale din rețelele %@.
+private_key_accounts_info = Expresia ta secretă face deja backup acestor conturi. Exportă o cheie doar pentru a folosi un cont într-un alt portofel.
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = Vânzare %@
 
 # Info
 
-info_region_unavailable_description = Această funcție nu este disponibilă în regiunea ta. Disponibilitatea depinde de regulile locale și de cerințele furnizorilor.
+info_region_unavailable_description = Această funcție nu este disponibilă în regiunea ta (%@). Disponibilitatea depinde de regulile locale și de cerințele furnizorilor. Regiunea ta este stabilită după adresa IP.
 
 info_network_fee_title = Taxa de retea
 info_watch_wallet_title = Portofel de monitorizare
@@ -577,10 +590,12 @@ info_payment_verification_title = Verificarea plății
 info_payment_verification_description = Comerciantul solicită informații suplimentare înainte de plată.
 info_network_fee_description = Fiecare tranzacție din rețeaua %@ necesită o taxă în %@ plătită minerilor pentru a vă procesa tranzacția, nu Gem Wallet. Taxele de rețea variază în funcție de utilizarea rețelei.
 info_transaction_error_description = Tranzacția nu a putut fi finalizată din cauza unei erori, cum ar fi fonduri insuficiente, introducere nevalidă sau respingere din partea rețelei. Vă rugăm să examinați detaliile și să încercați din nou.
+info_transaction_refunded_description = Schimbul nu a putut fi finalizat, așa că furnizorul a returnat fondurile în portofelul tău.
 info_transaction_pending_description = Tranzacția a fost trimisă și așteaptă confirmarea în rețea. Timpii de procesare pot varia. Vă rugăm să verificați din nou pentru actualizări.
 info_estimated_confirmation_description = Această estimare se bazează pe taxa tranzacției și pe activitatea curentă a rețelei %@. Timpul real de confirmare se poate modifica și nu este garantat.
 info_transaction_success_description = Tranzacția a fost finalizată și confirmată în rețea. Puteți examina detaliile pentru a verifica starea acestuia.
 info_lock_time_description = Timpul de blocare, cunoscut și ca perioada de dezlegare sau dezghețare, este durata în care activele din staking sunt inaccesibile după ce decideți să le retrageți din staking.
+info_stake_activating_description = Stake-ul tău a fost primit și este pregătit pentru a genera recompense. Devine activ fără nicio acțiune din partea ta; așteptarea depinde de rețea și de furnizorul de staking.
 info_price_impact_description = Impactul prețului este modificarea prețului tokenului cauzată de dimensiunea tranzacției dvs. Impactul mai mare al prețului înseamnă că primiți mai puține tokenuri din cauza lichidității scăzute sau a unei comenzi mari.
 info_slippage_description = Alunecarea se referă la diferența dintre prețul așteptat al unei tranzacții și prețul real la care aceasta este executată.
 info_asset_status_unverified_description = Token-urile neverificate nu au fost suficient verificate de servicii terțe de încredere. Acestea pot apărea în portofelul dvs. din cauza lansărilor prin airdrop, transferurilor sau importurilor manuale.
@@ -723,7 +738,7 @@ rewards_title = Recompense
 rewards_share_text = Alătură-te Gem Wallet cu linkul meu de recomandare și câștigă recompense: %@
 rewards_my_referral_code = Codul meu de recomandare
 rewards_invite_friends_title = Invită prieteni
-rewards_invite_friends_description = Câştiga %@ puncte pentru fiecare prieten care se alătură.
+rewards_invite_friends_description = Câștigă %@ pentru fiecare prieten care se alătură.
 rewards_referral_code = Cod de recomandare
 rewards_invited_by = Invitat de
 rewards_points = Puncte

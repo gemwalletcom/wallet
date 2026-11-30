@@ -1,10 +1,16 @@
+use gem_evm::transaction::decode_token_transfer_recipient;
 use gem_hash::sha2::sha256;
+use primitives::Address as _;
 use primitives::SignerError;
+use primitives::hex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use serde_serializers::hex_bytes;
 
-use super::{RawDataJson, TransactionApproval};
+use super::{RawDataJson, TransactionApproval, TronContract, TronTriggerSmartContract, sends_coins};
+use crate::address::TronAddress;
+#[cfg(feature = "rpc")]
+use crate::models::TriggerSmartContractData;
 
 #[derive(Deserialize)]
 pub(crate) struct WalletConnectRequest {
@@ -67,15 +73,36 @@ pub fn decode_wallet_connect_approval(data: &str) -> Result<Option<TransactionAp
 }
 
 pub fn decode_wallet_connect_contract(data: &str) -> Result<Option<WalletConnectContract>, SignerError> {
-    let payload: WalletConnectRequest = serde_json::from_str(data)?;
-    let (_, raw_data) = payload.transaction.validate()?;
-    raw_data.wallet_connect_contract()
+    decode_raw_data(data)?.wallet_connect_contract()
+}
+
+pub fn decode_wallet_connect_token_recipient(data: &str) -> Result<Option<String>, SignerError> {
+    let Some(TronContract::TriggerSmart(TronTriggerSmartContract { data, call_value, call_token_value, .. })) = decode_wallet_connect_single_contract(data)? else {
+        return Ok(None);
+    };
+    if sends_coins(call_value, call_token_value) {
+        return Ok(None);
+    }
+    Ok(decode_token_transfer_recipient(&data).map(|recipient| TronAddress::from(recipient).encode()))
+}
+
+pub(crate) fn decode_wallet_connect_single_contract(data: &str) -> Result<Option<TronContract>, SignerError> {
+    decode_raw_data(data)?.single_contract()
+}
+
+#[cfg(feature = "rpc")]
+pub(crate) fn decode_wallet_connect_trigger_smart_contract(data: &str) -> Result<Option<TriggerSmartContractData>, SignerError> {
+    decode_raw_data(data)?.trigger_smart_contract_data()
 }
 
 pub fn decode_wallet_connect_owners(data: &str) -> Result<Vec<String>, SignerError> {
+    decode_raw_data(data)?.owners()
+}
+
+fn decode_raw_data(data: &str) -> Result<RawDataJson, SignerError> {
     let payload: WalletConnectRequest = serde_json::from_str(data)?;
     let (_, raw_data) = payload.transaction.validate()?;
-    raw_data.owners()
+    Ok(raw_data)
 }
 
 #[cfg(test)]
@@ -105,9 +132,53 @@ mod tests {
     }
 
     #[test]
+    fn test_decode_wallet_connect_trigger_smart_contract_reads_the_signed_raw_data() {
+        let signed = decode_wallet_connect_trigger_smart_contract(PAYLOAD).unwrap().unwrap();
+        let mut tampered: Value = serde_json::from_str(PAYLOAD).unwrap();
+        let mut decoy = tampered["transaction"]["raw_data"].clone();
+        decoy["contract"][0]["parameter"]["value"]["data"] = json!("deadbeef");
+        tampered["address"] = json!("TEB39Rt69QkgD1BKhqaRNqGxfQzCarkRCb");
+        tampered["transaction"]["transaction"] = json!({ "raw_data": decoy });
+        tampered["transaction"]["raw_data"]["contract"][0]["parameter"].as_object_mut().unwrap().remove("type_url");
+
+        assert_eq!(signed.owner_address, "TJoSEwEqt7cT3TUwmEoUYnYs5cZR3xSukM");
+        assert!(signed.data.starts_with("095ea7b3"));
+        assert_eq!(decode_wallet_connect_trigger_smart_contract(&tampered.to_string()).unwrap(), Some(signed));
+    }
+
+    #[test]
+    fn test_decode_wallet_connect_token_recipient() {
+        let recipient = "019e353a35efaa8e27c2a602a791ae1b19d9c9fa";
+        let owner = "60e00625a95cbc180f290e2611c826f90eeba56f";
+        let amount = format!("{:0>64}", "64");
+        for calldata in [
+            format!("a9059cbb{recipient:0>64}{amount}"),
+            format!("a9059cbb{:0>64}{amount}", format!("41{recipient}")),
+            format!("23b872dd{owner:0>64}{recipient:0>64}{amount}"),
+        ] {
+            assert_eq!(
+                decode_wallet_connect_token_recipient(&payload_with_calldata(PAYLOAD, &calldata)).unwrap().as_deref(),
+                Some("TA7mCjHFfo68FG3wc6pDCeRGbJSPZkBfL7")
+            );
+        }
+        assert_eq!(decode_wallet_connect_token_recipient(PAYLOAD).unwrap(), None);
+
+        for field in ["call_value", "call_token_value"] {
+            let mut payload: Value = serde_json::from_str(&payload_with_calldata(PAYLOAD, &format!("a9059cbb{recipient:0>64}{amount}"))).unwrap();
+            payload["transaction"]["raw_data"]["contract"][0]["parameter"]["value"][field] = Value::from(1);
+            assert_eq!(decode_wallet_connect_token_recipient(&encode_payload(payload)).unwrap(), None);
+        }
+    }
+
+    #[test]
     fn test_decode_wallet_connect_approval() {
         let selector_and_spender = "095ea7b300000000000000000000000060e00625a95cbc180f290e2611c826f90eeba56f";
-        for (amount, is_unlimited) in [(BigUint::from(0u32), false), (BigUint::from(100u32), false), (BigUint::from_bytes_be(&[0xff; 32]), true)] {
+        for (amount, is_unlimited) in [
+            (BigUint::from(0u32), false),
+            (BigUint::from(100u32), false),
+            (BigUint::from_bytes_be(&[0xff; 32]), true),
+            (BigUint::from_bytes_be(&[0xff; 32]) - 1u8, true),
+        ] {
             let payload = payload_with_calldata(PAYLOAD, &format!("{selector_and_spender}{amount:064x}"));
             assert_eq!(
                 decode_wallet_connect_approval(&payload).unwrap().map(|decoded| decoded.approval),
@@ -163,6 +234,22 @@ mod tests {
         let mut vote_payload: Value = serde_json::from_str(PAYLOAD).unwrap();
         vote_payload["transaction"]["raw_data"]["contract"] = vote["transaction"]["raw_data"]["contract"].clone();
         assert_eq!(decode_wallet_connect_contract(&encode_payload(vote_payload)).unwrap(), None);
+
+        let delegations: Vec<Value> = serde_json::from_str(include_str!("../../testdata/wallet_connect_resource_delegation.json")).unwrap();
+        for delegation in delegations {
+            let payload = json!({ "transaction": delegation["transaction"] }).to_string();
+            assert_eq!(
+                decode_wallet_connect_contract(&payload).unwrap(),
+                Some(WalletConnectContract {
+                    to: "THTR75o8xXAgCTQqpiot2AFRAjvW1tSbVV".to_string(),
+                    value: 0,
+                    token: None,
+                    approval: None,
+                }),
+                "{}",
+                delegation["name"]
+            );
+        }
     }
 
     #[test]

@@ -1,6 +1,5 @@
 package com.gemwallet.android.ui.components.list_item
 
-import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -174,16 +173,9 @@ fun Badge(text: String?) {
     )
 }
 
-fun getBalanceInfo(crypto: String, equivalent: String, isZero: Boolean): @Composable () -> Unit = (
+fun getBalanceInfo(crypto: String, equivalent: String): @Composable () -> Unit = (
     @Composable {
-        val color = MaterialTheme.colorScheme.let {
-            if (isZero) it.secondary else it.onSurface
-        }
-        BalanceInfo(
-            crypto = crypto,
-            equivalent = equivalent.takeIf { !isZero }.orEmpty(),
-            color = color,
-        )
+        BalanceInfo(crypto = crypto, equivalent = equivalent, color = MaterialTheme.colorScheme.onSurface)
     }
     )
 

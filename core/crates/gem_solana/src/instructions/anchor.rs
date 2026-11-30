@@ -1,16 +1,12 @@
-use borsh::{BorshDeserialize, BorshSerialize};
-use sha2::{Digest, Sha256};
+use gem_encoding::borsh::{BorshDeserialize, BorshSerialize};
+use gem_hash::sha2::sha256;
 
-use crate::{Result, SolanaError};
+use crate::{AccountMeta, Instruction, Pubkey, Result as SolanaResult, SolanaError};
 
 const DISCRIMINATOR_LEN: usize = 8;
 
 fn namespaced_discriminator(namespace: &str, name: &str) -> [u8; 8] {
-    let mut hasher = Sha256::new();
-    hasher.update(namespace.as_bytes());
-    hasher.update(b":");
-    hasher.update(name.as_bytes());
-    let hash = hasher.finalize();
+    let hash = sha256(format!("{namespace}:{name}").as_bytes());
     let mut data = [0u8; 8];
     data.copy_from_slice(&hash[..8]);
     data
@@ -21,18 +17,26 @@ pub fn global_discriminator(name: &str) -> [u8; 8] {
 }
 
 pub fn instruction_data(name: &str, args: &impl BorshSerialize) -> Vec<u8> {
-    [global_discriminator(name).to_vec(), borsh::to_vec(args).unwrap_or_default()].concat()
+    [global_discriminator(name).to_vec(), args.to_vec()].concat()
+}
+
+pub fn instruction(program_id: Pubkey, name: &str, args: &impl BorshSerialize, accounts: Vec<AccountMeta>) -> Instruction {
+    Instruction {
+        program_id,
+        accounts,
+        data: instruction_data(name, args),
+    }
 }
 
 pub trait AnchorAccount: BorshDeserialize {
     const NAME: &'static str;
 
-    fn decode(data: &[u8]) -> Result<Self> {
+    fn decode(data: &[u8]) -> SolanaResult<Self> {
         Self::deserialize(&mut account_body(data, Self::NAME)?).map_err(|error| SolanaError::invalid_input(format!("Invalid {} account: {error}", Self::NAME)))
     }
 }
 
-fn account_body<'a>(data: &'a [u8], name: &str) -> Result<&'a [u8]> {
+fn account_body<'a>(data: &'a [u8], name: &str) -> SolanaResult<&'a [u8]> {
     data.split_at_checked(DISCRIMINATOR_LEN)
         .filter(|(discriminator, _)| *discriminator == namespaced_discriminator("account", name))
         .map(|(_, body)| body)
@@ -41,18 +45,26 @@ fn account_body<'a>(data: &'a [u8], name: &str) -> Result<&'a [u8]> {
 
 #[cfg(test)]
 mod tests {
-    use hex_lit::hex;
+    use primitives::hex;
 
     use super::*;
+    use gem_encoding::borsh::{DecodeError, Reader};
+    use primitives::decode_hex_literal;
 
     #[test]
     fn test_global_discriminator() {
-        assert_eq!(global_discriminator("init_order"), hex!("204c290c27a284db"));
+        assert_eq!(global_discriminator("init_order"), decode_hex_literal("204c290c27a284db"));
     }
 
-    #[derive(Debug, PartialEq, BorshDeserialize)]
+    #[derive(Debug, PartialEq)]
     struct Whirlpool {
         value: u16,
+    }
+
+    impl BorshDeserialize for Whirlpool {
+        fn deserialize_reader(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
+            Ok(Self { value: reader.read()? })
+        }
     }
 
     impl AnchorAccount for Whirlpool {
@@ -61,14 +73,17 @@ mod tests {
 
     #[test]
     fn test_decode() {
-        assert_eq!(Whirlpool::decode(&hex!("3f95d10ce18063090102")), Ok(Whirlpool { value: 0x0201 }));
-        assert_eq!(Whirlpool::decode(&hex!("3f95d10ce180630901")), Err(SolanaError::invalid_input("Invalid Whirlpool account: Unexpected length of input")));
+        assert_eq!(Whirlpool::decode(&hex::decode("3f95d10ce18063090102").unwrap()), Ok(Whirlpool { value: 0x0201 }));
+        assert_eq!(
+            Whirlpool::decode(&hex::decode("3f95d10ce180630901").unwrap()),
+            Err(SolanaError::invalid_input("Invalid Whirlpool account: Unexpected length of input"))
+        );
     }
 
     #[test]
     fn test_account_body() {
-        assert_eq!(account_body(&hex!("3f95d10ce18063090102"), "Whirlpool"), Ok([1, 2].as_slice()));
-        assert_eq!(account_body(&hex!("3f95d10ce18063090102"), "TickArray"), Err(SolanaError::invalid_input("Invalid TickArray account")));
-        assert_eq!(account_body(&hex!("3f95d10c"), "Whirlpool"), Err(SolanaError::invalid_input("Invalid Whirlpool account")));
+        assert_eq!(account_body(&hex::decode("3f95d10ce18063090102").unwrap(), "Whirlpool"), Ok([1, 2].as_slice()));
+        assert_eq!(account_body(&hex::decode("3f95d10ce18063090102").unwrap(), "TickArray"), Err(SolanaError::invalid_input("Invalid TickArray account")));
+        assert_eq!(account_body(&hex::decode("3f95d10c").unwrap(), "Whirlpool"), Err(SolanaError::invalid_input("Invalid Whirlpool account")));
     }
 }

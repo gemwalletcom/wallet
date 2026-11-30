@@ -42,7 +42,6 @@ import com.gemwallet.android.ui.localization.string
 import com.gemwallet.android.ui.style.color
 import com.gemwallet.android.ui.theme.alpha60
 import com.gemwallet.android.ui.theme.captionFontSize
-import com.gemwallet.android.ui.theme.pendingColor
 import com.gemwallet.android.ui.theme.space1
 import com.gemwallet.android.ui.theme.space12
 import com.gemwallet.android.ui.theme.space2
@@ -103,7 +102,7 @@ private object CandlestickMetrics {
 }
 
 @Composable
-fun GemCandlestickChart(chart: GemCandleChart, onZoom: (Float, Float) -> Unit, onPan: (Float) -> Unit, selectedIndex: Int? = null, onSelectionChanged: (Int?) -> Unit = {}, modifier: Modifier = Modifier) {
+fun GemCandlestickChart(chart: GemCandleChart, onZoom: (Float, Float) -> Unit, onPan: (Float) -> Unit, modifier: Modifier = Modifier, selectedIndex: Int? = null, onSelectionChanged: (Int?) -> Unit = {}) {
     if (chart.candles.isEmpty()) return
 
     val layout = chart.layout

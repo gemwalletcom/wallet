@@ -24,6 +24,7 @@ pub fn validate_quote_response(from_chain: RelayChain, quote_response: &RelayQuo
         RelayChain::Bitcoin => map_bitcoin_quote_data(quote_response, value).map(drop),
         RelayChain::Evm(_) | RelayChain::Tron | RelayChain::Ton => validate_targets(from_chain, quote_response),
         RelayChain::Solana => Ok(()),
+        RelayChain::Xrp => map_xrp_quote_data(quote_response, value).and_then(|_| validate_targets(from_chain, quote_response)),
     }
 }
 
@@ -44,6 +45,11 @@ pub fn map_bitcoin_quote_data(quote_response: &RelayQuoteResponse, value: &BigUi
         return Err(SwapperError::InvalidRoute);
     }
     Ok(SwapperQuoteData::new_transfer(deposit_address.to_string(), value.clone(), None))
+}
+
+pub fn map_xrp_quote_data(quote_response: &RelayQuoteResponse, value: &BigUint) -> Result<SwapperQuoteData, SwapperError> {
+    let xrp = quote_response.get_xrp_step().filter(|xrp| &xrp.amount == value).ok_or(SwapperError::InvalidRoute)?;
+    Ok(SwapperQuoteData::new_transfer(xrp.to.clone(), value.clone(), Some(xrp.memo.clone())))
 }
 
 pub fn map_evm_quote_data(quote_response: &RelayQuoteResponse, approval: Option<ApprovalData>) -> Result<SwapperQuoteData, SwapperError> {
@@ -122,7 +128,7 @@ pub fn map_swap_result(request: &RelayRequest) -> SwapResult {
     });
 
     SwapResult {
-        status: request.status.clone().into_swap_status(),
+        status: request.swap_status(),
         metadata,
         eta_in_seconds: None,
     }
@@ -165,6 +171,31 @@ mod tests {
             SwapperError::InvalidRoute,
             "a second message paying elsewhere is refused"
         );
+    }
+
+    #[test]
+    fn test_map_xrp_quote_data() {
+        let quote = include_str!("testdata/quote_xrp_to_arb_usdc.json");
+        let response: RelayQuoteResponse = serde_json::from_str(quote).unwrap();
+        let value = BigUint::from(10_000_000u64);
+        let memo = "0xa1b3ef6f9a2b6d7c3979b4b7b64efd3a6b54a167aa2d0ee0bc1ab9891bc651c9";
+        assert_eq!(
+            map_xrp_quote_data(&response, &value).unwrap(),
+            SwapperQuoteData::new_transfer("rJBdWA9p5KwBoqSQTyMdg3UHLsJVzGVu5m".to_string(), value.clone(), Some(memo.to_string()))
+        );
+        assert!(validate_quote_response(RelayChain::Xrp, &response, &value).is_ok());
+        assert_eq!(map_xrp_quote_data(&response, &BigUint::from(10_000_001u64)), Err(SwapperError::InvalidRoute));
+
+        let foreign_quote = quote.replace("rJBdWA9p5KwBoqSQTyMdg3UHLsJVzGVu5m", "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh");
+        let foreign: RelayQuoteResponse = serde_json::from_str(&foreign_quote).unwrap();
+        assert_eq!(validate_quote_response(RelayChain::Xrp, &foreign, &value), Err(SwapperError::InvalidRoute));
+
+        let approve: RelayQuoteResponse = serde_json::from_str(&foreign_quote.replace(r#""id": "deposit""#, r#""id": "approve""#).replace(r#""kind": "transaction""#, r#""kind": "signature""#)).unwrap();
+        assert_eq!(validate_quote_response(RelayChain::Xrp, &approve, &value), Err(SwapperError::InvalidRoute));
+        assert_eq!(map_xrp_quote_data(&approve, &value), Err(SwapperError::InvalidRoute));
+
+        let evm = RelayQuoteResponse::mock_with_steps(vec![Step::mock_transaction("deposit", "0xrouter", "0", "0x")]);
+        assert_eq!(map_xrp_quote_data(&evm, &value), Err(SwapperError::InvalidRoute));
     }
 
     #[test]
@@ -314,6 +345,11 @@ mod tests {
                 value: BigUint::from(1750000u64),
             })
         );
+
+        let other_app_fee: RelayRequestsResponse = serde_json::from_str(include_str!("testdata/request_base_eth_to_usdc_other_app_fee.json")).unwrap();
+        let metadata = map_swap_result(other_app_fee.requests.first().unwrap()).metadata.unwrap();
+
+        assert_eq!(metadata.referral_fee, None);
     }
 
     #[test]
@@ -330,10 +366,10 @@ mod tests {
         assert_eq!(metadata.provider, Some(SwapperProvider::Relay.as_ref().to_string()));
 
         let without_app_fee_recipient: RelayRequestsResponse = serde_json::from_str(include_str!("testdata/request_arb_usdc_without_app_fee_recipient.json")).unwrap();
-        let result = map_swap_result(without_app_fee_recipient.requests.first().unwrap());
+        let request = without_app_fee_recipient.requests.first().unwrap();
 
-        assert_eq!(result.status, SwapStatus::Completed);
-        assert_eq!(result.metadata.and_then(|metadata| metadata.referral_fee), None);
+        assert_eq!(map_swap_result(request).status, SwapStatus::Completed);
+        assert_eq!(map_referral_fee(request.data.as_ref().unwrap().app_fees.as_ref()), None);
 
         let same_chain_response: RelayRequestsResponse = serde_json::from_str(include_str!("testdata/request_base_eth_to_wsteth.json")).unwrap();
         let result = map_swap_result(same_chain_response.requests.first().unwrap());
@@ -360,7 +396,7 @@ mod tests {
         assert!(pending.metadata.is_none());
 
         let failed = map_swap_result(&RelayRequest::mock_with_status(RelayStatus::Failure));
-        assert_eq!(failed.status, SwapStatus::Failed);
+        assert_eq!(failed.status, SwapStatus::Pending, "a failed fill Relay can still retry or refund keeps waiting");
         assert!(failed.metadata.is_none());
     }
 

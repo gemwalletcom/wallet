@@ -1,7 +1,6 @@
-use gem_client::ReqwestClient;
 use gem_encoding::{decode_base64, encode_base64_url};
-use jsonwebtoken::crypto::sign;
-use jsonwebtoken::{Algorithm, EncodingKey};
+use gem_jwt::SigningKey;
+use gem_reqwest::ReqwestClient;
 
 use crate::FiatWebhookRequest;
 
@@ -16,7 +15,7 @@ pub const TEST_SIGNING_PUBLIC_KEY: &str = r#"{"alg":"ES256","kty":"EC","crv":"P-
 impl TopperClient {
     pub fn mock() -> Self {
         Self::new(
-            ReqwestClient::new(String::new(), gem_client::reqwest_client()),
+            ReqwestClient::new(String::new(), gem_reqwest::reqwest_client()),
             "https://app.topperpay.com".to_string(),
             TEST_WIDGET_ID.to_string(),
             TEST_KEY_ID.to_string(),
@@ -48,8 +47,7 @@ impl FiatWebhookRequest {
     pub fn mock_topper_signed(raw_body: &str) -> Self {
         let header = encode_base64_url(br#"{"alg":"ES256"}"#);
         let message = format!("{header}.{}", encode_base64_url(raw_body.as_bytes()));
-        let key = EncodingKey::from_ec_der(&decode_base64(TEST_SIGNING_KEY).unwrap());
-        let signature = sign(message.as_bytes(), &key, Algorithm::ES256).unwrap();
+        let signature = SigningKey::es256(&decode_base64(TEST_SIGNING_KEY).unwrap()).unwrap().sign(message.as_bytes()).unwrap();
         Self::mock_with_header(raw_body, "x-topper-jws-signature", &format!("{header}..{signature}"))
     }
 }

@@ -4,7 +4,6 @@ import Components
 import struct Gemstone.GemCollectibleDetails
 import GemstonePrimitives
 import InfoSheet
-import Localization
 import Primitives
 import PrimitivesComponents
 import Store
@@ -24,7 +23,9 @@ public struct CollectibleScene: View {
             case .loading, .noData:
                 CenterLoadingView()
             case let .error(error):
-                stateErrorView(error: error)
+                Section {
+                    StateErrorView(error: error) { await model.load() }
+                }
             case let .data(details):
                 content(details)
             }
@@ -46,13 +47,15 @@ public struct CollectibleScene: View {
         }
         .alertSheet($model.isPresentingAlertMessage)
         .toast(message: $model.isPresentingToast)
-        .sheet(isPresented: $model.isPresentingReportSheet) {
-            if let assetData = model.assetData {
-                ReportNavigationStack(model: model.reportModel(assetData))
+        .sheet(item: $model.isPresentingSheet) { sheet in
+            switch sheet {
+            case .report:
+                if let assetData = model.assetData {
+                    ReportNavigationStack(model: model.reportModel(assetData))
+                }
+            case let .info(infoSheet):
+                InfoSheetScene(sheet: infoSheet)
             }
-        }
-        .sheet(item: $model.isPresentingInfoSheet) {
-            InfoSheetScene(sheet: $0)
         }
         .bindQuery(model.query)
         .taskOnce {
@@ -70,14 +73,10 @@ extension CollectibleScene {
         headerSectionView(assetDetails.assetData, details: details)
         ForEach(details.sections, id: \.self) { group in
             switch group.section {
-            case let .status(status):
-                Section {
-                    AssetStatusView(status: status.toPrimitives(), action: model.onSelectStatus)
-                }
             case let .info(rows):
                 Section {
                     ForEach(rows, id: \.self) { row in
-                        GemListRowView(row: row, onSelectAddress: model.onSelectContract)
+                        GemListRowView(row: row, onSelectAddress: model.onSelectContract, onInfo: model.onInfo)
                     }
                 }
             case let .attributes(attributes):
@@ -113,20 +112,5 @@ extension CollectibleScene {
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets())
         .contextMenu(model.imageContextMenuItems(details))
-    }
-
-    private func stateErrorView(error: Error) -> some View {
-        Section {
-            StateEmptyView(
-                title: model.errorTitle,
-                description: error.localizedDescription,
-                image: nil,
-            ) {
-                Button(Localized.Common.tryAgain) {
-                    Task { await model.load() }
-                }
-                .buttonStyle(.blue())
-            }
-        }
     }
 }

@@ -36,7 +36,7 @@ android/
 
 ## Build Flavors
 
-Product flavors are distribution channels: `google` (default), `universal`, `huawei`, `solana`, `samsung`, `emerald`, and `fdroid`. All of them are declared in one matrix, `gradle/channels.gradle.kts`; select one with `-Pchannel=<name>`. See `../docs/ARCHITECTURE.md` § 14 before changing channel wiring.
+Product flavors are distribution channels: `google` (default), `universal`, `solana`, `emerald`, and `fdroid`. All of them are declared in one matrix, `gradle/channels.gradle.kts`; select one with `-Pchannel=<name>`. See `../docs/ARCHITECTURE.md` § 14 before changing channel wiring.
 
 ## Key Dependencies
 
@@ -44,7 +44,7 @@ Product flavors are distribution channels: `google` (default), `universal`, `hua
 - Hilt
 - Room
 - OkHttp
-- WalletConnect / Reown
+- WalletConnect through Core `GemWalletConnectClient`
 - Rust core via JNI
 - Gemstone
 - Coil

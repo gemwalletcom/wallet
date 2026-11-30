@@ -25,7 +25,6 @@ final class AddNodeSceneViewModel {
     var isPresentingScanner: Bool = false
     var isPresentingAlertMessage: AlertMessage?
     var loadTrigger: AddNodeLoadTrigger?
-    private var loadAttempt = 0
 
     init(chain: Chain, service: any GemChainSettingsServiceProtocol) {
         self.chain = chain
@@ -35,7 +34,7 @@ final class AddNodeSceneViewModel {
 
     var state: StateViewType<[ListItemField]> {
         switch session.viewState().phase {
-        case .idle: .noData
+        case .idle, .invalidUrl: .noData
         case .checking: .loading
         case let .ready(rows): .data(rows.map { ListItemField(title: $0.title, value: $0.text) })
         case let .failed(error): .error(AnyError(error.text))
@@ -103,10 +102,7 @@ extension AddNodeSceneViewModel {
             loadTrigger = nil
             return
         }
-        if isImmediate {
-            loadAttempt += 1
-        }
-        loadTrigger = AddNodeLoadTrigger(url: session.url, isImmediate: isImmediate, attempt: loadAttempt)
+        loadTrigger = AddNodeLoadTrigger(url: session.url, isImmediate: isImmediate)
     }
 
     func importFoundNode() async -> Bool {
@@ -134,5 +130,6 @@ extension AddNodeSceneViewModel {
         } catch {
             session = session.onCheckFailed(url: url, error: nil)
         }
+        urlInputModel.update(error: session.viewState().urlError)
     }
 }

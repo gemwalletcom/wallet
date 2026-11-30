@@ -17,6 +17,7 @@ import com.gemwallet.android.ui.components.LoadOnListEnd
 import com.gemwallet.android.ui.components.chart.CandleChartSection
 import com.gemwallet.android.ui.components.clickable
 import com.gemwallet.android.ui.components.list_item.AssetListItem
+import com.gemwallet.android.ui.components.list_item.DaySectionedList
 import com.gemwallet.android.ui.components.list_item.GemListRowView
 import com.gemwallet.android.ui.components.list_item.SubheaderItem
 import com.gemwallet.android.ui.components.list_item.property.DataBadgeChevron
@@ -48,9 +49,10 @@ import uniffi.gemstone.GemValueTone
 @Composable
 internal fun PerpetualScene(
     details: GemPerpetualDetails?,
-    transactions: List<GemTransactionRow>,
+    transactions: DaySectionedList<GemTransactionRow>,
     chart: StateViewType<GemCandleChart>,
     period: ChartPeriod,
+    periods: List<ChartPeriod>,
     isRefreshing: Boolean,
     showModifyDialog: Boolean = false,
     onDismissModify: () -> Unit,
@@ -65,6 +67,7 @@ internal fun PerpetualScene(
             GemPerpetualButton.CLOSE -> onAction(PerpetualAction.ClosePosition)
             GemPerpetualButton.INCREASE -> onAction(PerpetualAction.IncreasePosition)
             GemPerpetualButton.REDUCE -> onAction(PerpetualAction.ReducePosition)
+            GemPerpetualButton.LEVERAGE -> onAction(PerpetualAction.ChangeLeverage)
         }
     }
 
@@ -73,7 +76,7 @@ internal fun PerpetualScene(
         onClose = { onAction(PerpetualAction.Close) },
         snackbar = snackbar,
     ) {
-        val transactionSections = rememberDateSections(transactions) { it.createdAt }
+        val transactionSections = rememberDateSections(transactions)
         val onAutocloseClick: () -> Unit = { onAction(PerpetualAction.Autoclose) }
         val onTransactionClick: (TransactionId) -> Unit = { onAction(PerpetualAction.OpenTransaction(it)) }
         PullToRefreshBox(
@@ -90,6 +93,7 @@ internal fun PerpetualScene(
                     CandleChartSection(
                         state = chart,
                         period = period,
+                        periods = periods,
                         onPeriodSelect = { onAction(PerpetualAction.SelectChartPeriod(it)) },
                         onZoom = { magnification, anchor -> onAction(PerpetualAction.ZoomChart(magnification, anchor)) },
                         onPan = { onAction(PerpetualAction.PanChart(it)) },
@@ -123,7 +127,7 @@ internal fun PerpetualScene(
                         accessory = { DataBadgeChevron() },
                     )
                 }
-                if (transactions.isNotEmpty()) {
+                if (transactions.items.isNotEmpty()) {
                     transactionsList(transactionSections, onTransactionClick)
                 }
             }
@@ -176,9 +180,10 @@ private fun PerpetualScenePreview() {
                 positionRow = null,
                 associatedAssets = emptyList(),
             ),
-            transactions = emptyList(),
+            transactions = DaySectionedList(emptyList(), emptyList()),
             chart = StateViewType.Loading,
             period = ChartPeriod.Day,
+            periods = ChartPeriod.entries,
             isRefreshing = false,
             onDismissModify = {},
             onAction = {},

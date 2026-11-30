@@ -1,7 +1,6 @@
 use std::error::Error;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use async_trait::async_trait;
 use primitives::SwapProvider;
 
 use crate::{CacheKey, CacherClient};
@@ -12,15 +11,8 @@ pub enum SwapVaultAddressKind {
     Send,
 }
 
-#[async_trait]
-pub trait SwapVaultAddressCacher: Send + Sync {
-    async fn add_vault_addresses(&self, provider: SwapProvider, kind: SwapVaultAddressKind, addresses: &[String]) -> Result<usize, Box<dyn Error + Send + Sync>>;
-    async fn vault_addresses(&self, providers: &[SwapProvider], kind: SwapVaultAddressKind) -> Result<Vec<Vec<String>>, Box<dyn Error + Send + Sync>>;
-}
-
-#[async_trait]
-impl SwapVaultAddressCacher for CacherClient {
-    async fn add_vault_addresses(&self, provider: SwapProvider, kind: SwapVaultAddressKind, addresses: &[String]) -> Result<usize, Box<dyn Error + Send + Sync>> {
+impl CacherClient {
+    pub async fn add_vault_addresses(&self, provider: SwapProvider, kind: SwapVaultAddressKind, addresses: &[String]) -> Result<usize, Box<dyn Error + Send + Sync>> {
         let key = vault_key(provider.as_ref(), kind);
         match kind {
             SwapVaultAddressKind::Deposit => self.add_to_expiring_set(key, addresses, SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs_f64()).await,
@@ -28,13 +20,17 @@ impl SwapVaultAddressCacher for CacherClient {
         }
     }
 
-    async fn vault_addresses(&self, providers: &[SwapProvider], kind: SwapVaultAddressKind) -> Result<Vec<Vec<String>>, Box<dyn Error + Send + Sync>> {
-        let keys = providers.iter().map(|provider| vault_key(provider.as_ref(), kind)).collect::<Vec<_>>();
-        match kind {
-            SwapVaultAddressKind::Deposit => self.expiring_set_members(&keys).await,
-            SwapVaultAddressKind::Send => self.set_members(&keys).await,
-        }
+    pub async fn send_addresses(&self, providers: &[SwapProvider]) -> Result<Vec<Vec<String>>, Box<dyn Error + Send + Sync>> {
+        self.set_members(&vault_keys(providers, SwapVaultAddressKind::Send)).await
     }
+
+    pub async fn matching_deposit_ids(&self, providers: &[SwapProvider], candidates: &[String]) -> Result<Vec<Vec<String>>, Box<dyn Error + Send + Sync>> {
+        self.expiring_set_matches(&vault_keys(providers, SwapVaultAddressKind::Deposit), candidates).await
+    }
+}
+
+fn vault_keys(providers: &[SwapProvider], kind: SwapVaultAddressKind) -> Vec<CacheKey<'_>> {
+    providers.iter().map(|provider| vault_key(provider.as_ref(), kind)).collect()
 }
 
 fn vault_key(provider: &str, kind: SwapVaultAddressKind) -> CacheKey<'_> {
@@ -62,7 +58,9 @@ mod tests {
         client.add_to_expiring_set(key, &["recent".to_string()], now - SECONDS_PER_DAY as f64).await.unwrap();
         client.add_to_expiring_set(key, &["current".to_string()], now).await.unwrap();
 
-        assert_eq!(client.expiring_set_members(&[key]).await.unwrap(), vec![vec!["recent".to_string(), "current".to_string()]]);
+        let members = ["expired", "recent", "current", "unknown"].map(String::from);
+        assert_eq!(client.expiring_set_matches(&[key], &members).await.unwrap(), vec![vec!["recent".to_string(), "current".to_string()]]);
+        assert_eq!(client.expiring_set_matches(&[key], &[]).await.unwrap(), vec![Vec::<String>::new()]);
         client.delete(&[key]).await.unwrap();
     }
 }

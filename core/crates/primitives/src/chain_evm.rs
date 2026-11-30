@@ -61,7 +61,7 @@ impl EVMChain {
     }
 
     pub fn all() -> Vec<Self> {
-        Self::iter().collect::<Vec<_>>()
+        Self::iter().filter(|chain| !chain.to_chain().is_deprecated()).collect::<Vec<_>>()
     }
 
     pub fn min_priority_fee(&self) -> u64 {
@@ -80,8 +80,12 @@ impl EVMChain {
         self.config().is_ethereum_layer2
     }
 
-    pub fn is_opstack(&self) -> bool {
-        self.chain_stack() == ChainStack::Optimism
+    pub fn is_pending_nonce_supported(&self) -> bool {
+        matches!(self, Self::Ethereum)
+    }
+
+    pub fn is_trace_call_supported(&self) -> bool {
+        !matches!(self, Self::AvalancheC | Self::Monad)
     }
 
     pub fn is_zkstack(&self) -> bool {

@@ -1,5 +1,6 @@
 use num_bigint::BigUint;
 use num_traits::Num;
+use primitives::hex;
 
 use crate::{
     address::{ethereum_address_checksum, ethereum_address_from_topic},
@@ -35,6 +36,20 @@ pub(super) struct Erc20TransferPayload {
     pub(super) to: String,
     pub(super) contract_address: String,
     pub(super) value: BigUint,
+}
+
+impl Erc20TransferPayload {
+    pub(super) fn from_log(log: &Log) -> Option<Self> {
+        if !TransactionPayload::has_topic(log, TRANSFER_TOPIC, 3) {
+            return None;
+        }
+        Some(Self {
+            from: ethereum_address_from_topic(log.topics.get(1)?)?,
+            to: ethereum_address_from_topic(log.topics.get(2)?)?,
+            contract_address: ethereum_address_checksum(&log.address).ok()?,
+            value: biguint_from_hex(log.data.trim_prefix("0x").get(0..64)?)?,
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -93,13 +108,7 @@ impl TransactionPayload {
     }
 
     fn erc20_transfer_events(transaction_receipt: &TransactionReceipt) -> impl Iterator<Item = Erc20TransferPayload> + '_ {
-        transaction_receipt.logs.iter().filter(|log| Self::has_topic(log, TRANSFER_TOPIC, 3)).filter_map(|log| {
-            let from = ethereum_address_from_topic(log.topics.get(1)?)?;
-            let to = ethereum_address_from_topic(log.topics.get(2)?)?;
-            let contract_address = ethereum_address_checksum(&log.address).ok()?;
-            let value = biguint_from_hex(&log.data)?;
-            Some(Erc20TransferPayload { from, to, contract_address, value })
-        })
+        transaction_receipt.logs.iter().filter_map(Erc20TransferPayload::from_log)
     }
 
     pub(super) fn erc20_transfers(transaction_receipt: &TransactionReceipt, transaction_from: &str, transaction_to: &str) -> Vec<Erc20TransferPayload> {
@@ -148,7 +157,7 @@ impl TransactionPayload {
     fn erc1155_transfer(transaction_receipt: &TransactionReceipt) -> Option<NftTransferPayload> {
         let log = Self::log_with_topic(transaction_receipt, TRANSFER_SINGLE, 4, LogSearch::Last)?;
         let to = ethereum_address_from_topic(&log.topics[3])?;
-        let data = hex_value(&log.data);
+        let data = log.data.trim_prefix("0x");
         let token_id = BigUint::from_str_radix(data.get(0..64)?, 16).ok()?;
         let contract_address = ethereum_address_checksum(&log.address).ok()?;
 
@@ -168,16 +177,12 @@ impl TransactionPayload {
 }
 
 fn data_cost(input: &str) -> Option<u64> {
-    let bytes = hex::decode(hex_value(input)).ok()?;
+    let bytes = hex::decode_hex(input).ok()?;
     let data_cost = bytes.iter().map(|byte| if *byte == 0 { 4 } else { 68 }).sum();
 
     Some(data_cost)
 }
 
 fn biguint_from_hex(value: &str) -> Option<BigUint> {
-    BigUint::from_str_radix(hex_value(value), 16).ok()
-}
-
-fn hex_value(value: &str) -> &str {
-    value.strip_prefix("0x").unwrap_or(value)
+    BigUint::from_str_radix(value.trim_prefix("0x"), 16).ok()
 }

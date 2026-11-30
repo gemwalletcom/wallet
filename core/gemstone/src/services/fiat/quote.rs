@@ -8,6 +8,7 @@ use super::{GemFiatService, rules};
 use crate::config::fiat_config::get_fiat_config;
 use crate::constants::FIAT_QUOTE_CURRENCY;
 use crate::formatted_number::GemFormattedNumber;
+use crate::models::list::GemInfoTopic;
 use crate::models::state::GemLoadState;
 use crate::services::amount::model::GemNumberFormat;
 use crate::services::balance::GemBalanceService;
@@ -38,12 +39,12 @@ impl GemFiatQuoteService {
         }
     }
 
-    pub fn is_available(&self, quote_type: FiatQuoteType) -> bool {
+    pub fn unavailable_topic(&self, quote_type: FiatQuoteType) -> Option<GemInfoTopic> {
         let feature = match quote_type {
             FiatQuoteType::Buy => Feature::Buy,
             FiatQuoteType::Sell => Feature::Sell,
         };
-        self.config.is_feature_enabled(feature)
+        self.config.unavailable_topic(feature)
     }
 
     pub fn suggested_amounts(&self) -> Vec<GemFiatSuggestedAmount> {
@@ -66,7 +67,7 @@ impl GemFiatQuoteService {
     }
 
     pub async fn quotes(&self, request: GemFiatQuoteRequest, asset_id: AssetId) -> GemFiatQuotesResult {
-        let (quotes, error) = match self.fetch_quotes(request.quote_type, asset_id, request.amount).await {
+        let (quotes, error) = match self.get_quotes(request.quote_type, asset_id, request.amount).await {
             Ok(quotes) => (quotes, None),
             Err(error) => (vec![], Some(error)),
         };
@@ -82,7 +83,7 @@ impl GemFiatQuoteService {
 }
 
 impl GemFiatQuoteService {
-    async fn fetch_quotes(&self, quote_type: FiatQuoteType, asset_id: AssetId, amount: f64) -> Result<Vec<FiatQuote>, GemServiceError> {
+    async fn get_quotes(&self, quote_type: FiatQuoteType, asset_id: AssetId, amount: f64) -> Result<Vec<FiatQuote>, GemServiceError> {
         let wallet_id = self.session.current_wallet_id()?;
         if let Ok(asset) = self.fiat.asset(asset_id.clone()).await {
             let _ = self.recent_activity.add_recent(rules::quote_action(&quote_type), asset).await;

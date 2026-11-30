@@ -7,7 +7,7 @@ pub fn redact(path: &str) -> String {
         .map(|segment| {
             if !segment.is_empty() && segment.chars().all(|character| character.is_ascii_digit()) {
                 ":number"
-            } else if segment.len() > MAX_SEGMENT_LENGTH {
+            } else if segment.len() > MAX_SEGMENT_LENGTH && segment.chars().any(|character| character.is_ascii_digit()) {
                 ":value"
             } else {
                 segment
@@ -26,7 +26,9 @@ mod tests {
         let cases = [
             ("/wallet/triggerconstantcontract", "/wallet/triggerconstantcontract"),
             ("/api/abcdefghijklmnopqrstuvwx", "/api/abcdefghijklmnopqrstuvwx"),
-            ("/api/abcdefghijklmnopqrstuvwxy", "/api/:value"),
+            ("/api/abcdefghijklmnopqrstuvwx1", "/api/:value"),
+            ("/wallet/gettransactioninfobyblocknum", "/wallet/gettransactioninfobyblocknum"),
+            ("/api/v2/tx/a733e50f7a6162529ab1153841c8ef0b9943c2e004ec0e7ecd659d23b9f5b9d", "/api/v2/tx/:value"),
             ("/api/v1/verylongsegmentthatisgreaterthan20characters/data", "/api/v1/:value/data"),
             ("/block/12345/transactions", "/block/:number/transactions"),
             ("/block/12345/tx/67890", "/block/:number/tx/:number"),

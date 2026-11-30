@@ -9,9 +9,7 @@ import com.gemwallet.android.data.services.store.queries.WalletQuery
 import com.gemwallet.android.domains.asset.chain
 import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.ext.toPrimitives
-import com.gemwallet.android.features.transactions.viewmodels.models.TransactionHeaderTarget
-import com.gemwallet.android.features.transactions.viewmodels.models.target
-import com.gemwallet.android.ui.models.ListSection
+import com.gemwallet.android.features.transactions.viewmodels.models.TransactionDetailsUIModel
 import com.gemwallet.android.ui.models.navigation.RouteArgument
 import com.gemwallet.android.ui.models.navigation.requireString
 import com.wallet.core.primitives.Chain
@@ -31,7 +29,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import uniffi.gemstone.GemLoadState
-import uniffi.gemstone.GemTransactionDetailRow
 import uniffi.gemstone.GemTransactionDetailRows
 import uniffi.gemstone.GemTransactionDetailsServiceInterface
 import uniffi.gemstone.GemTransactionsServiceInterface
@@ -54,24 +51,15 @@ class TransactionViewModel @Inject constructor(
         TransactionId.from(savedStateHandle.requireString(RouteArgument.TransactionId)),
     ) { "Invalid TransactionId route argument" }
 
-    val data: StateFlow<GemTransactionDetailRows?> = combine(
+    val details: StateFlow<TransactionDetailsUIModel?> = combine(
         walletQuery(walletId).map { it?.type }.distinctUntilChanged(),
         transactionQuery(walletId, transactionId).filterNotNull(),
     ) { walletType, transaction ->
         walletType?.let { type -> service.detailRows(transaction.toGem(), type.toGem()) }
+            ?.let { rows -> TransactionDetailsUIModel(rows, transactionDetailSections(rows)) }
     }
         .flowOn(ioDispatcher)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-
-    val headerTarget: StateFlow<TransactionHeaderTarget?> = data.map { it?.headerAction?.target() }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-
-    val sections: StateFlow<List<ListSection<GemTransactionDetailRow>>> = data.map { details ->
-        details?.let { rows ->
-            transactionDetailSections(rows).mapIndexed { index, section -> ListSection(id = index.toString(), items = section.rows) }
-        }.orEmpty()
-    }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _loadState = MutableStateFlow<GemLoadState>(GemLoadState.Loading)
     val loadState: StateFlow<GemLoadState> = _loadState.asStateFlow()

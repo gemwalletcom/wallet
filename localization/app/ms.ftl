@@ -6,6 +6,7 @@ common_done = Selesai
 common_add = Tambah
 common_close = Tutup
 common_back = Kembali
+common_available_in = Tersedia dalam %@.
 common_maximum_value = Nilai maksimum ialah %@
 common_minimum_value = Nilai minimum ialah %@
 common_secret_phrase = Frasa Rahsia
@@ -100,6 +101,8 @@ wallet_add_token_title = Tambah Token
 wallet_sell = Jual
 wallet_receive_collection = Terima Koleksi
 wallet_more = Lagi
+wallet_backup = Sandaran
+wallet_advanced = Lanjutan
 wallet_import_contract_address_field = Kontrak atau ID Token
 wallet_import_address_warning = Anda boleh melihat baki dan urus niaga untuk alamat ini, tetapi **tidak boleh menghantar atau menjual dana**.
 wallet_deposit = Deposit
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = Perkataan Frasa Rahsia tidak sah: %@
 errors_import_invalid_private_key = Kunci peribadi tidak sah
 errors_keystore_access = Tidak dapat mengakses kunci dompet ini pada peranti ini. Jika anda mempunyai frasa pemulihan, keluarkan dompet ini dan import semula untuk memulihkan akses.
 errors_wallet_account_missing = Dompet ini tiada akaun untuk rangkaian ini
+errors_invalid_request = Permintaan ini tidak sah dan tidak dapat diselesaikan.
 errors_invalid_url = URL tidak sah
 errors_error_occurred = Ralat berlaku!
 errors_invalid_network_id = ID Rangkaian tidak sah
@@ -239,7 +243,8 @@ errors_dust_threshold = Urus niaga gagal kerana jumlahnya terlalu kecil untuk me
 errors_swap_no_quote_available = Tiada sebut harga tersedia.
 errors_swap_not_supported_asset = Aset tidak disokong.
 errors_connections_no_supported_wallets = Tiada dompet yang disokong tersedia.
-errors_connections_unsupported_chain = Rantaian yang disediakan tidak disokong.
+errors_connections_unsupported_chain = Sambungan ini memerlukan rangkaian yang tidak disokong.
+errors_connections_unsupported_features = Sambungan ini memerlukan ciri yang tidak disokong.
 errors_authentication_unavailable = Pengesahan belum disediakan pada peranti ini. Hidupkan biometrik atau kod laluan dalam tetapan peranti.
 errors_authentication_locked_out = Terlalu banyak percubaan gagal. Sila cuba lagi kemudian.
 errors_authentication_failed = Pengesahan gagal. Sila cuba lagi.
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = Kebenaran
 wallet_connect_permissions_view_balance = Lihat baki dan aktiviti anda
 wallet_connect_permissions_approval_requests = Hantar permintaan kelulusan
 wallet_connect_request_expired = Permintaan telah tamat tempoh
+wallet_connect_return_to_app = Kembali ke %@
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = Jika anda kehilangan kunci peribadi 
 private_key_do_not_share_title = Jangan kongsi Kunci Peribadi anda!
 private_key_do_not_share_description = Jika seseorang mempunyai kunci peribadi anda, mereka akan mempunyai kawalan penuh ke atas akaun ini!
 private_key_screenshot_detected_description = Tangkapan skrin mungkin boleh diakses oleh apl lain, ia boleh meletakkan kunci peribadi anda pada risiko jika disimpan dengan cara ini.
+private_key_export_reminder_intro = Kunci peribadi anda memberikan akses penuh kepada akaun ini.
+private_key_export_reminder_keep_safe_subtitle = Sesiapa yang memilikinya boleh menggunakan akaun ini.
+private_key_export_reminder_do_not_share_subtitle = Tiada orang, laman web atau aplikasi yang patut memintanya.
+private_key_export_reminder_no_recovery_title = Kami Tidak Dapat Membatalkan Kecurian
+private_key_export_reminder_no_recovery_subtitle = Jika seseorang mengambil dana anda, ia tidak boleh dikembalikan.
+private_key_scope_shared = Kunci ini juga mengawal akaun anda di rangkaian %@.
+private_key_accounts_info = Frasa Rahsia anda sudah menyandarkan akaun ini. Eksport kunci hanya untuk menggunakan satu akaun dalam dompet lain.
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = Jual %@
 
 # Info
 
-info_region_unavailable_description = Ciri ini tidak tersedia di rantau anda. Ketersediaan bergantung pada peraturan setempat dan syarat penyedia.
+info_region_unavailable_description = Ciri ini tidak tersedia di rantau anda (%@). Ketersediaan bergantung pada peraturan setempat dan syarat penyedia. Rantau anda dikesan daripada alamat IP anda.
 
 info_network_fee_title = Yuran Rangkaian
 info_watch_wallet_title = Tonton Wallet
@@ -577,10 +590,12 @@ info_payment_verification_title = Pengesahan Pembayaran
 info_payment_verification_description = Peniaga memerlukan maklumat tambahan sebelum pembayaran.
 info_network_fee_description = Setiap transaksi pada rangkaian %@ memerlukan bayaran dalam %@ dibayar kepada pelombong untuk memproses transaksi anda, bukan Gem Wallet. Yuran rangkaian berbeza-beza berdasarkan penggunaan rangkaian.
 info_transaction_error_description = Urus niaga tidak dapat diselesaikan kerana ralat, seperti dana tidak mencukupi, input tidak sah atau penolakan oleh rangkaian. Sila semak butiran dan cuba lagi.
+info_transaction_refunded_description = Pertukaran tidak dapat diselesaikan, jadi pembekal memulangkan dana ke dompet anda.
 info_transaction_pending_description = Urus niaga telah diserahkan dan sedang menunggu pengesahan pada rangkaian. Masa pemprosesan mungkin berbeza-beza. Sila semak semula untuk kemas kini.
 info_estimated_confirmation_description = Anggaran ini berdasarkan yuran transaksi dan aktiviti rangkaian %@ semasa. Masa pengesahan sebenar mungkin berubah dan tidak dijamin.
 info_transaction_success_description = Urus niaga telah selesai dan disahkan pada rangkaian. Anda boleh menyemak butiran untuk mengesahkan statusnya.
 info_lock_time_description = Masa kunci, juga dikenali sebagai tempoh nyah ikatan atau nyahbeku, ialah tempoh di mana aset staking tidak boleh diakses selepas anda memutuskan untuk menghentikan staking.
+info_stake_activating_description = Stake anda telah diterima dan sedang disediakan untuk memperoleh ganjaran. Ia akan menjadi Aktif tanpa sebarang tindakan daripada anda; tempoh menunggu bergantung pada rangkaian dan penyedia staking.
 info_price_impact_description = Kesan harga ialah perubahan dalam harga token yang disebabkan oleh saiz dagangan anda. Kesan harga yang lebih tinggi bermakna anda menerima lebih sedikit token disebabkan kecairan yang rendah atau saiz pesanan yang besar.
 info_slippage_description = Slippage merujuk kepada perbezaan antara harga jangkaan perdagangan dan harga sebenar di mana ia dilaksanakan.
 info_asset_status_unverified_description = Token yang tidak disahkan belum disahkan dengan secukupnya oleh perkhidmatan pihak ketiga yang dipercayai. Ia mungkin muncul dalam dompet anda disebabkan oleh airdrop, pemindahan atau import manual.
@@ -723,7 +738,7 @@ rewards_title = Ganjaran
 rewards_share_text = Sertai Gem Wallet dengan pautan rujukan saya dan dapatkan ganjaran: %@
 rewards_my_referral_code = Kod rujukan saya
 rewards_invite_friends_title = Jemput Rakan-rakan
-rewards_invite_friends_description = Dapatkan %@ mata untuk setiap rakan yang menyertai.
+rewards_invite_friends_description = Dapatkan %@ untuk setiap rakan yang menyertai.
 rewards_referral_code = Kod Rujukan
 rewards_invited_by = Dijemput Oleh
 rewards_points = Mata

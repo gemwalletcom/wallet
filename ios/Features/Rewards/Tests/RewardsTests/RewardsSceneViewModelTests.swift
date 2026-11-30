@@ -129,6 +129,20 @@ struct RewardsSceneViewModelTests {
     }
 
     @Test
+    func aCodeCreatedFromTheSheetIsSentAsANewReferral() async throws {
+        let service = GemRewardsServiceMock()
+        let model = RewardsSceneViewModel.mock(service: service, wallets: [first, second])
+        await model.refresh()
+        let sheet = try #require(model.createCodeViewModel)
+        sheet.text = "nickname"
+
+        await sheet.action()
+
+        #expect(service.createdReferrals == ["nickname"])
+        #expect(service.usedReferralCodes.isEmpty)
+    }
+
+    @Test
     func activatingAPendingReferralSendsTheStoredCode() async {
         let service = GemRewardsServiceMock()
         service.rewardsResult = .success(.mock(code: nil, usedReferralCode: "pending", status: .pending, verifyAfter: .distantPast))
@@ -204,7 +218,7 @@ struct RewardsSceneViewModelTests {
     @Test
     func unavailableRewardsBlocksInvitingUntilAvailabilityChanges() async {
         let service = GemRewardsServiceMock()
-        service.isAvailableValue = false
+        service.unavailableTopicValue = .regionUnavailable(country: "GB")
         let model = RewardsSceneViewModel.mock(service: service, wallets: [first])
         await model.refresh()
         #expect(model.isPresentingSheet == nil)
@@ -213,7 +227,7 @@ struct RewardsSceneViewModelTests {
         #expect(model.isPresentingSheet?.id == "info")
 
         model.isPresentingSheet = nil
-        service.isAvailableValue = true
+        service.unavailableTopicValue = nil
         model.onInviteFriends()
         #expect(model.isPresentingSheet?.id == RewardsSheetType.share.id)
     }

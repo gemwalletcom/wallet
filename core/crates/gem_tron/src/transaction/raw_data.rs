@@ -4,7 +4,9 @@ use serde::Deserialize;
 use serde_json::Value;
 use serde_serializers::hex_bytes;
 
-use super::{TransactionApproval, TronContract, WalletConnectContract, WalletConnectToken, protobuf};
+use super::{TransactionApproval, TronContract, TronTriggerSmartContract, WalletConnectContract, WalletConnectToken, protobuf, sends_coins};
+#[cfg(feature = "rpc")]
+use crate::models::TriggerSmartContractData;
 use crate::models::TronContractType;
 
 #[derive(Deserialize)]
@@ -22,28 +24,43 @@ pub(crate) struct RawDataJson {
 }
 
 impl RawDataJson {
-    pub(crate) fn wallet_connect_contract(&self) -> Result<Option<WalletConnectContract>, SignerError> {
+    pub(crate) fn single_contract(&self) -> Result<Option<TronContract>, SignerError> {
         let [contract] = self.contract.as_slice() else {
             return Ok(None);
         };
-        match TronContract::from_json_value(contract.contract_type, contract.parameter.value.clone())? {
+        TronContract::from_json_value(contract.contract_type, contract.parameter.value.clone()).map(Some)
+    }
+
+    #[cfg(feature = "rpc")]
+    pub(crate) fn trigger_smart_contract_data(&self) -> Result<Option<TriggerSmartContractData>, SignerError> {
+        let Some(TronContract::TriggerSmart(call)) = self.single_contract()? else {
+            return Ok(None);
+        };
+        Ok(Some(call.trigger_smart_contract_data(self.fee_limit)))
+    }
+
+    pub(crate) fn wallet_connect_contract(&self) -> Result<Option<WalletConnectContract>, SignerError> {
+        let Some(contract) = self.single_contract()? else {
+            return Ok(None);
+        };
+        match contract {
             TronContract::Transfer { to, amount, .. } => Ok(Some(WalletConnectContract {
                 to: to.encode(),
                 value: amount,
                 token: None,
                 approval: None,
             })),
-            TronContract::TriggerSmart {
+            TronContract::TriggerSmart(TronTriggerSmartContract {
                 contract,
                 data,
                 call_value,
                 call_token_value,
                 token_id,
                 ..
-            } => {
+            }) => {
                 let to = contract.encode();
                 let approval = TransactionApproval::decode(contract, &data)?;
-                if approval.is_some() && (call_value.is_some_and(|value| value != 0) || call_token_value.is_some_and(|value| value != 0)) {
+                if approval.is_some() && sends_coins(call_value, call_token_value) {
                     return SignerError::invalid_input_err("Approval must not transfer native tokens");
                 }
                 Ok(Some(WalletConnectContract {
@@ -53,13 +70,13 @@ impl RawDataJson {
                     approval,
                 }))
             }
-            TronContract::VoteWitness { .. }
-            | TronContract::FreezeBalanceV2 { .. }
-            | TronContract::UnfreezeBalanceV2 { .. }
-            | TronContract::DelegateResource { .. }
-            | TronContract::UnDelegateResource { .. }
-            | TronContract::WithdrawBalance { .. }
-            | TronContract::WithdrawExpireUnfreeze { .. } => Ok(None),
+            TronContract::DelegateResource { receiver, .. } | TronContract::UnDelegateResource { receiver, .. } => Ok(Some(WalletConnectContract {
+                to: receiver.encode(),
+                value: 0,
+                token: None,
+                approval: None,
+            })),
+            TronContract::VoteWitness { .. } | TronContract::FreezeBalanceV2 { .. } | TronContract::UnfreezeBalanceV2 { .. } | TronContract::WithdrawBalance { .. } | TronContract::WithdrawExpireUnfreeze { .. } => Ok(None),
         }
     }
 

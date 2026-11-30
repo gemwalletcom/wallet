@@ -9,7 +9,7 @@ The app is organized into four main areas:
 
 1. `Features/` — Independent UI feature modules
 2. `Packages/` — Shared primitives, components, store, localization, and utilities
-3. `Gem/` and `GemPriceWidget/` — App targets and platform integration
+3. `Gem/` — App target and platform integration
 4. `../core/` — Shared Rust source at the monorepo root, exposed through FFI
 
 A feature package is one product area, named as its Android module ([Cross-Platform Awareness rule 7](../../skills/cross-platform-awareness.md)). Feature packages use the directories they need; this layout is not a scaffolding checklist:
@@ -39,8 +39,7 @@ Features/[FeatureName]/
 
 - `Features/` holds feature-specific UI, view models, services, tests, and test kits
 - `Packages/` holds shared primitives, components, formatting, localization, storage, and service layers
-- `Gem/` and widget targets handle app composition, navigation wiring, and platform integration
-- Widget targets never link `Gemstone` or `GemstonePrimitives`; they reach the API through `SwiftHTTPClient`
+- `Gem/` handles app composition, navigation wiring, and platform integration
 - `../core/` owns shared product rules and blockchain behavior; apps consume its generated bindings
 
 ## Navigation
@@ -48,3 +47,6 @@ Features/[FeatureName]/
 - Navigation is tab-based with independent `NavigationPath` stacks per tab
 - `NavigationStateManager` coordinates navigation state
 - Deep links route through the centralized navigation layer
+- Register destinations with `navigationDestination(keyedBy:)`, never bare `navigationDestination(for:)`: SwiftUI matches a stack entry by position and type, so replacing a path with a same-type value at the same index keeps the old screen and its `@State` model. `keyedBy:` keys the screen by its route value, as Android keys an entry's ViewModel by its route
+- Each tab is a `*NavigationStack` view (`WalletNavigationStack`, `ActivityNavigationStack`, `SettingsNavigationStack`): the root scene carries `.id(wallet.id)`, and every destination is registered beside it with `navigationDestination(keyedBy:in: wallet.id)`, never inside the keyed root. A destination inside the root is resolved by the old root when a push switches the wallet (`pendingWalletPath`), so the screen keeps the previous wallet; recreating the `NavigationStack` instead crashes on iOS 18.6
+- App-level sheets have one owner: `NavigationPresenter.sheet` holds a single `NavigationSheetType?` and `MainTabView` hosts it. Feature view models keep their narrow `Binding` contracts (`isPresentingAssetInput`, `isPresentingWallets`, `isPresentingSupport`, `isPresentingWalletSheet`), each a projection of that one value, so `presenter.dismiss()` closes whatever is open. A sheet a root scene presents over itself only (Activity filter, scanner) stays in that scene's view model

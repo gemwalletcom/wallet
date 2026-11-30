@@ -1,0 +1,17 @@
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: "manage"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "manage"
+          centerElement: true
+          timeout: 5000
+          optional: true
+- tapOn:
+    id: "manage"

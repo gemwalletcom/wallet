@@ -1,16 +1,15 @@
 use std::error::Error;
 use std::sync::Arc;
 
-use cacher::{AssetCatalogCacher, ChartsHistoryCacher, ObservedAssetsCacher, PerpetualAddressCacher, PriceMetadataCacher, SwapVaultAddressCacher, ThrottleCacher};
+use cacher::{AssetCatalogCacher, CacherClient};
 use chain_providers::ChainProviders;
-use chrono::{TimeDelta, Utc};
 use coingecko::CoinGeckoClient;
 use config_keys::ConfigKey;
 use prices::{FiatRatesProvider, PriceAssetsProvider, PriceProvider};
-use primitives::{AccessTokenCacher, Chain, ChartTimeframe};
+use primitives::{AccessTokenCacher, Chain, ChartTimeframe, DateTime, FiatProviderName, SwapProvider};
 use search_index::SearchIndexClient;
 use settings::service_user_agent;
-use storage::{Database, PricesProvidersRepository};
+use storage::{Database, FiatRepository, PricesProvidersRepository};
 use streamer::{StreamProducer, StreamProducerQueue};
 use swapper::swapper::GemSwapper;
 
@@ -34,7 +33,7 @@ use crate::{ConfigCacher, Services, StaticAssetsClient};
 #[derive(Clone)]
 pub struct AlerterJobs {
     database: Database,
-    throttle: Arc<dyn ThrottleCacher>,
+    throttle: CacherClient,
     config: Arc<ConfigCacher>,
     price_alert_client: PriceAlertClient,
     chain_providers: Arc<ChainProviders>,
@@ -108,9 +107,14 @@ pub struct FiatJobs {
     price_client: PriceClient,
     access_token_cacher: Arc<dyn AccessTokenCacher>,
     asset_catalog: Arc<dyn AssetCatalogCacher>,
+    enabled_providers: Vec<FiatProviderName>,
 }
 
 impl FiatJobs {
+    pub fn enabled_providers(&self) -> &[FiatProviderName] {
+        &self.enabled_providers
+    }
+
     pub fn rates_updater(&self, provider: Arc<dyn FiatRatesProvider>) -> FiatRatesUpdater {
         FiatRatesUpdater::new(provider, self.price_client.clone())
     }
@@ -123,7 +127,7 @@ impl FiatJobs {
 #[derive(Clone)]
 pub struct PerpetualJobs {
     repository: Arc<dyn PerpetualsRepository>,
-    addresses: Arc<dyn PerpetualAddressCacher>,
+    addresses: CacherClient,
     config: Arc<ConfigCacher>,
     providers: Arc<ChainProviders>,
     classifier_config: PerpetualPositionClassifierConfig,
@@ -148,9 +152,7 @@ impl PerpetualJobs {
 #[derive(Clone)]
 pub struct PriceJobs {
     database: Database,
-    metadata_cooldowns: Arc<dyn PriceMetadataCacher>,
-    observed_assets: Arc<dyn ObservedAssetsCacher>,
-    charts_history: Arc<dyn ChartsHistoryCacher>,
+    cacher: CacherClient,
     config: Arc<ConfigCacher>,
     price_client: PriceClient,
     markets_client: MarketsClient,
@@ -187,7 +189,7 @@ impl PriceJobs {
     }
 
     pub async fn publish_assets_metadata(&self, kind: PriceProvider) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        self.assets_updater(kind).publish_assets_metadata(self.metadata_cooldowns.as_ref(), &self.config).await
+        self.assets_updater(kind).publish_assets_metadata(&self.cacher, &self.config).await
     }
 
     pub async fn update_observed_prices(&self) -> Result<usize, Box<dyn Error + Send + Sync>> {
@@ -196,16 +198,9 @@ impl PriceJobs {
             min_observers: self.config.get_usize(ConfigKey::PriceObservedMinObservers).await?,
             primary_price_max_age: self.config.get_duration(ConfigKey::PricePrimaryMaxAge).await?,
         };
-        ObservedPricesUpdater::new(
-            self.observed_assets.clone(),
-            self.prices_repository(),
-            self.price_client.clone(),
-            self.providers.clone(),
-            self.prices_producer.clone(),
-            observed_config,
-        )
-        .update()
-        .await
+        ObservedPricesUpdater::new(self.cacher.clone(), self.prices_repository(), self.price_client.clone(), self.providers.clone(), self.prices_producer.clone(), observed_config)
+            .update()
+            .await
     }
 
     pub fn missing_prices_publisher(&self) -> MissingPricesPublisher {
@@ -213,11 +208,11 @@ impl PriceJobs {
     }
 
     pub fn cleanup_updater(&self, kind: PriceProvider) -> PricesCleanupUpdater {
-        PricesCleanupUpdater::new(self.prices_repository(), self.charts_history.clone(), self.config.clone(), kind)
+        PricesCleanupUpdater::new(self.prices_repository(), self.cacher.clone(), self.config.clone(), kind)
     }
 
     pub fn charts_history_updater(&self, kind: PriceProvider, config: ChartsHistoryConfig) -> ChartsHistoryUpdater {
-        ChartsHistoryUpdater::new(self.provider(kind), self.prices_repository(), self.charts_history.clone(), config)
+        ChartsHistoryUpdater::new(self.provider(kind), self.prices_repository(), self.cacher.clone(), config)
     }
 
     pub fn markets_updater(&self) -> MarketsUpdater {
@@ -230,7 +225,7 @@ impl PriceJobs {
 
     pub async fn delete_expired_charts(&self, timeframe: ChartTimeframe) -> Result<usize, Box<dyn Error + Send + Sync>> {
         let retention = self.config.get_duration(charts_retention_key(timeframe)).await?;
-        let before = (Utc::now() - TimeDelta::from_std(retention)?).naive_utc();
+        let before = DateTime::now() - retention;
         ChartsUpdater::new(self.price_client.clone()).delete_charts(timeframe, before).await
     }
 }
@@ -300,7 +295,7 @@ impl SearchJobs {
 #[derive(Clone)]
 pub struct SystemJobs {
     database: Database,
-    throttle: Arc<dyn ThrottleCacher>,
+    throttle: CacherClient,
     cleanup_config: TransactionCleanupConfig,
     stream_producer: Arc<dyn StreamProducerQueue>,
 }
@@ -319,7 +314,12 @@ impl SystemJobs {
     }
 
     pub fn inactive_devices_observer(&self) -> InactiveDevicesObserver {
-        InactiveDevicesObserver::new(self.system_repository(), self.throttle.clone(), self.stream_producer.clone())
+        InactiveDevicesObserver::new(
+            self.system_repository(),
+            Arc::new(crate::devices::repository::PostgresRepository::new(self.database.clone())),
+            self.throttle.clone(),
+            self.stream_producer.clone(),
+        )
     }
 
     pub fn version_updater(&self) -> VersionUpdater {
@@ -332,7 +332,7 @@ pub struct TransactionJobs {
     in_transit_updater: Arc<InTransitUpdater>,
     pending_updater: Arc<PendingTransactionsUpdater>,
     swapper: Arc<GemSwapper>,
-    vault_addresses: Arc<dyn SwapVaultAddressCacher>,
+    vault_addresses: CacherClient,
 }
 
 impl TransactionJobs {
@@ -347,6 +347,10 @@ impl TransactionJobs {
     pub fn vault_addresses_updater(&self) -> VaultAddressesUpdater {
         VaultAddressesUpdater::new(self.swapper.clone(), self.vault_addresses.clone())
     }
+
+    pub fn vault_address_providers(&self) -> Vec<SwapProvider> {
+        self.swapper.cross_chain_providers()
+    }
 }
 
 impl Services {
@@ -355,7 +359,7 @@ impl Services {
         let cacher = self.cacher().await?;
         Ok(AlerterJobs {
             database: self.database(),
-            throttle: Arc::new(cacher.clone()),
+            throttle: cacher.clone(),
             price_alert_client: self.price_alerts(),
             chain_providers: Arc::new(self.chain_providers(&service_user_agent("daemon", Some("stake_rewards")))),
             stake_rewards_config: StakeRewardsConfig {
@@ -382,11 +386,20 @@ impl Services {
 
     pub async fn fiat_jobs(&self) -> Result<FiatJobs, Box<dyn Error + Send + Sync>> {
         let cacher = self.cacher().await?;
+        let enabled_providers = self
+            .database()
+            .run(FiatRepository::get_fiat_providers)
+            .await?
+            .into_iter()
+            .filter(|provider| provider.enabled)
+            .map(|provider| provider.id)
+            .collect();
         Ok(FiatJobs {
             services: self.clone(),
             price_client: self.prices(cacher.clone()),
             access_token_cacher: self.fiat_access_token_cacher().await?,
             asset_catalog: Arc::new(cacher),
+            enabled_providers,
         })
     }
 
@@ -395,7 +408,7 @@ impl Services {
         let cacher = self.cacher().await?;
         Ok(PerpetualJobs {
             repository: Arc::new(PerpetualsPostgresRepository::new(self.database())),
-            addresses: Arc::new(cacher.clone()),
+            addresses: cacher.clone(),
             providers: Arc::new(self.chain_providers(&service_user_agent("daemon", Some("perpetual_observer")))),
             classifier_config: PerpetualPositionClassifierConfig {
                 trigger_bps: config.get_i64(ConfigKey::PerpetualPriorityTriggerBps).await?,
@@ -425,9 +438,7 @@ impl Services {
             coingecko: CoinGeckoClient::new(self.settings().prices.coingecko.remote_provider_config()),
             config: self.config(),
             database,
-            metadata_cooldowns: Arc::new(cacher.clone()),
-            observed_assets: Arc::new(cacher.clone()),
-            charts_history: Arc::new(cacher),
+            cacher,
             enabled_providers,
             assets_producer: Arc::new(assets_producer),
             prices_producer: Arc::new(prices_producer),
@@ -455,7 +466,7 @@ impl Services {
         let config = self.config();
         Ok(SystemJobs {
             database: self.database(),
-            throttle: Arc::new(self.cacher().await?),
+            throttle: self.cacher().await?,
             cleanup_config: TransactionCleanupConfig {
                 address_max_count: config.get_i64(ConfigKey::TransactionCleanupAddressMaxCount).await?,
                 address_limit: config.get_usize(ConfigKey::TransactionCleanupAddressLimit).await?,
@@ -478,13 +489,13 @@ impl Services {
             config,
             swapper.clone(),
             stream_producer.clone(),
-            SwapVaultAddressClient::new(Arc::new(cacher.clone())),
+            SwapVaultAddressClient::new(cacher.clone()),
             metrics.clone(),
             CheckSchedule::new(Arc::new(cacher.clone()), TransactionQueue::InTransit),
         );
         let pending_updater = PendingTransactionsUpdater::new(
             providers,
-            Arc::new(cacher.clone()),
+            cacher.clone(),
             stream_producer,
             repository,
             pending_config,
@@ -495,7 +506,7 @@ impl Services {
             in_transit_updater: Arc::new(in_transit_updater),
             pending_updater: Arc::new(pending_updater),
             swapper,
-            vault_addresses: Arc::new(cacher),
+            vault_addresses: cacher,
         })
     }
 }

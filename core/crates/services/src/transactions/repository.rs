@@ -2,8 +2,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use chrono::NaiveDateTime;
-use primitives::{Asset, AssetBasic, AssetId, AssetPriceMetadata, Chain, ChainAddress, Device, MAX_QUERY_LIMIT, NFTAssetId, PriceData, ScanAddress, ScanVerdict, Transaction, TransactionId, TransactionsResponse};
+use primitives::{Asset, AssetBasic, AssetId, AssetPriceMetadata, Chain, ChainAddress, DateTime, Device, MAX_QUERY_LIMIT, NFTAssetId, PriceData, ScanAddress, ScanVerdict, Transaction, TransactionId, TransactionsResponse};
 use storage::{
     AssetFilter, AssetsRepository, ChartResult, Database, DatabaseError, DevicesRepository, NftRepository, ParserState, ParserStateRepository, PricesRepository, ScanAddressesRepository, ScanDetectionsRepository, TransactionFilter,
     TransactionPerpetualRecord, TransactionSwapRecord, TransactionUpdate, TransactionsPerpetualsRepository, TransactionsRepository, TransactionsSwapsRepository, WalletRecord, WalletsRepository,
@@ -14,7 +13,7 @@ pub(crate) struct WalletTransactionsQuery {
     pub(crate) device_row_id: i32,
     pub(crate) wallet_id: i32,
     pub(crate) asset_id: Option<AssetId>,
-    pub(crate) since: Option<NaiveDateTime>,
+    pub(crate) since: Option<DateTime>,
     pub(crate) limit: usize,
     pub(crate) offset: usize,
 }
@@ -42,13 +41,12 @@ pub(crate) trait Repository: Send + Sync {
     async fn get_address_name_records(&self, addresses: Vec<ChainAddress>, asset_ids: Vec<AssetId>) -> Result<(Vec<ScanAddress>, Vec<Asset>), DatabaseError>;
     async fn get_parser_state(&self, chain: Chain) -> Result<ParserState, DatabaseError>;
     async fn get_parser_states(&self) -> Result<Vec<ParserState>, DatabaseError>;
-    async fn set_parser_current_block(&self, chain: Chain, block: i64) -> Result<usize, DatabaseError>;
-    async fn set_parser_latest_block(&self, chain: Chain, block: i64) -> Result<usize, DatabaseError>;
+    async fn set_parser_blocks(&self, chain: Chain, previous_block: i64, current_block: i64, latest_block: i64) -> Result<usize, DatabaseError>;
     async fn get_wallet_with_devices(&self, wallet_row_id: i32) -> Result<(WalletRecord, Vec<Device>), DatabaseError>;
     async fn get_asset(&self, asset_id: AssetId) -> Result<Asset, DatabaseError>;
     async fn get_assets(&self, asset_ids: Vec<AssetId>) -> Result<Vec<Asset>, DatabaseError>;
     async fn get_assets_with_prices(&self, filters: Vec<AssetFilter>, price_max_age: Duration) -> Result<Vec<AssetPriceMetadata>, DatabaseError>;
-    async fn get_asset_price_history(&self, asset_id: AssetId, at: NaiveDateTime) -> Result<AssetPriceHistory, DatabaseError>;
+    async fn get_asset_price_history(&self, asset_id: AssetId, at: DateTime) -> Result<AssetPriceHistory, DatabaseError>;
     async fn get_nft_asset_ids(&self, identifiers: Vec<String>) -> Result<Vec<NFTAssetId>, DatabaseError>;
     async fn set_transactions(&self, transactions: Vec<Transaction>, batch_size: usize) -> Result<HashSet<TransactionId>, DatabaseError>;
     async fn get_transactions(&self, filters: Vec<TransactionFilter>, limit: i64) -> Result<Vec<Transaction>, DatabaseError>;
@@ -85,7 +83,7 @@ impl Repository for PostgresRepository {
     async fn get_device_transactions(&self, device_id: String) -> Result<TransactionsResponse, DatabaseError> {
         self.database
             .run(move |client| {
-                let device_row_id = client.get_device_row_id(&device_id)?;
+                let device_row_id = client.get_device_record(&device_id)?.id;
                 let subscriptions = client.get_subscriptions(device_row_id)?;
                 let addresses = subscriptions.iter().map(|(_, subscription)| subscription.address.clone()).collect::<Vec<_>>();
                 let chains = subscriptions.iter().map(|(_, subscription)| subscription.chain.as_ref().to_string()).collect::<Vec<_>>();
@@ -145,12 +143,8 @@ impl Repository for PostgresRepository {
         self.database.run(ParserStateRepository::get_parser_states).await
     }
 
-    async fn set_parser_current_block(&self, chain: Chain, block: i64) -> Result<usize, DatabaseError> {
-        self.database.run(move |client| client.set_parser_state_current_block(chain, block)).await
-    }
-
-    async fn set_parser_latest_block(&self, chain: Chain, block: i64) -> Result<usize, DatabaseError> {
-        self.database.run(move |client| client.set_parser_state_latest_block(chain, block)).await
+    async fn set_parser_blocks(&self, chain: Chain, previous_block: i64, current_block: i64, latest_block: i64) -> Result<usize, DatabaseError> {
+        self.database.run(move |client| client.set_parser_state_blocks(chain, previous_block, current_block, latest_block)).await
     }
 
     async fn get_wallet_with_devices(&self, wallet_row_id: i32) -> Result<(WalletRecord, Vec<Device>), DatabaseError> {
@@ -169,7 +163,7 @@ impl Repository for PostgresRepository {
         self.database.run(move |client| client.get_assets_with_prices(filters, price_max_age)).await
     }
 
-    async fn get_asset_price_history(&self, asset_id: AssetId, at: NaiveDateTime) -> Result<AssetPriceHistory, DatabaseError> {
+    async fn get_asset_price_history(&self, asset_id: AssetId, at: DateTime) -> Result<AssetPriceHistory, DatabaseError> {
         self.database
             .run(move |client| {
                 Ok(AssetPriceHistory {

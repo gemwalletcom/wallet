@@ -6,11 +6,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gemwallet.android.ext.errorText
 import com.gemwallet.android.features.transactions.viewmodels.TransactionViewModel
 import com.gemwallet.android.features.transactions.viewmodels.chain
+import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.screen.FatalStateScene
 import com.gemwallet.android.ui.components.screen.LoadingScene
 import com.gemwallet.android.ui.localization.string
@@ -20,9 +22,7 @@ import uniffi.gemstone.GemLoadState
 
 @Composable
 fun TransactionScreen(onAction: (TransactionAction.Navigation) -> Unit, viewModel: TransactionViewModel = hiltViewModel()) {
-    val transaction by viewModel.data.collectAsStateWithLifecycle()
-    val sections by viewModel.sections.collectAsStateWithLifecycle()
-    val headerTarget by viewModel.headerTarget.collectAsStateWithLifecycle()
+    val transaction by viewModel.details.collectAsStateWithLifecycle()
     val loadState by viewModel.loadState.collectAsStateWithLifecycle()
     var isShowFeeDetails by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
@@ -35,7 +35,7 @@ fun TransactionScreen(onAction: (TransactionAction.Navigation) -> Unit, viewMode
     if (model == null) {
         when (val state = loadState) {
             is GemLoadState.Error -> FatalStateScene(
-                title = "",
+                title = stringResource(R.string.errors_error_occurred),
                 message = state.error.errorText().text(context),
                 onCancel = { onAction(TransactionAction.Close) },
                 onTryAgain = viewModel::load,
@@ -50,13 +50,13 @@ fun TransactionScreen(onAction: (TransactionAction.Navigation) -> Unit, viewMode
     }
 
     TransactionScene(
-        title = model.title.string(context),
-        sections = sections,
-        headerTarget = headerTarget,
-        chain = model.chain(),
+        title = model.rows.title.string(context),
+        sections = model.sections,
+        headerAction = model.rows.headerAction,
+        chain = model.rows.chain(),
         onAction = {
             when (it) {
-                TransactionAction.Share -> onShare(model.explorer.link, model.explorer.name)
+                TransactionAction.Share -> onShare(model.rows.explorer.link, model.rows.explorer.name)
                 TransactionAction.ShowFeeDetails -> isShowFeeDetails = true
                 is TransactionAction.Navigation -> onAction(it)
             }
@@ -65,6 +65,6 @@ fun TransactionScreen(onAction: (TransactionAction.Navigation) -> Unit, viewMode
 
     FeeDetailsDialog(
         isVisible = isShowFeeDetails,
-        feeRow = model.feeRow,
+        feeRow = model.rows.feeRow,
     ) { isShowFeeDetails = false }
 }

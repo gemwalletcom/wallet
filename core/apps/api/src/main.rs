@@ -17,6 +17,7 @@ use ::defi::{DefiProviderClient, DefiProviderConfig};
 use ::nft::{NFTProviderClient, NFTProviderConfig};
 use chain_providers::ProviderFactory;
 use config_keys::ConfigKey;
+use gem_reqwest::NativeProvider;
 use gem_tracing::info_with_fields;
 use http_server::{ServeConfig, ShutdownReceiver, serve, shutdown_channel, spawn_signal_handler};
 use model::APIService;
@@ -26,14 +27,13 @@ use settings::Settings;
 use strum::IntoEnumIterator;
 use swapper::okx::{OkxClientConfig, OkxProviderProxy};
 use swapper::swapper::GemSwapper;
-use tokio_util::task::TaskTracker;
 use tower::Layer;
 use tower_http::normalize_path::NormalizePathLayer;
 
 use crate::auth::device::DeviceAuthConfig;
 use crate::routes::devices::support::SupportImageUploadConfig;
 use crate::state::{AppState, Clients};
-use crate::stream::{StreamObserverConfig, StreamPricesConfig, StreamState};
+use crate::stream::{Connections, StreamObserverConfig, StreamPricesConfig, StreamState};
 
 fn device_auth_config(settings: &Settings) -> Arc<DeviceAuthConfig> {
     Arc::new(DeviceAuthConfig::new(settings.api.auth.tolerance))
@@ -46,13 +46,12 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
     let prices = services.prices(cacher_client.clone());
     let user_agent = settings::service_user_agent("api", None);
     let endpoints = ProviderFactory::get_chain_endpoints(settings);
-    let native_provider = Arc::new(swapper::NativeProvider::new_with_endpoints(endpoints));
+    let native_provider = Arc::new(NativeProvider::new_with_endpoints(endpoints));
     let stream_producer = services.stream_producer("api", services::no_shutdown()).await?;
     let providers = services.scan_providers(cacher_client.clone()).await?;
     let metrics = Arc::new(metrics::Metrics::new(&providers));
     let assets = services.assets();
     let ip_security = services.ip_security().await?;
-    let deposit_addresses = Arc::new(cacher_client.clone());
 
     Ok(Clients {
         auth_config: device_auth_config(settings),
@@ -60,6 +59,7 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
         fiat: Arc::new(services.fiat(stream_producer.clone()).await?),
         charts: Arc::new(services.charts(cacher_client.clone())),
         config: Arc::new(services.app_config().await?),
+        config_cacher: services.config(),
         names: Arc::new(NameClient::new(NameProviderFactory::new_providers(settings.name.clone()))),
         devices: Arc::new(services.devices()),
         search: Arc::new(services.search(cacher_client.clone()).await?),
@@ -83,15 +83,15 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
         indexer: Arc::new(services.indexer(cacher_client.clone(), stream_producer.clone())),
         rewards: Arc::new(services.rewards(cacher_client.clone(), stream_producer.clone(), ip_security)),
         rewards_redemption: Arc::new(services.rewards_redemption(stream_producer.clone())),
-        wallets: Arc::new(services.wallets(stream_producer, cacher_client)),
+        wallets: Arc::new(services.wallets(stream_producer, cacher_client.clone())),
         notifications: Arc::new(services.notifications()),
         support: Arc::new(services.support_api()),
         support_images: Arc::new(SupportImageUploadConfig::new(&settings.support.types.images)?),
-        near_intents: Arc::new(services.near_intents(deposit_addresses.clone())),
-        swaps_xyz: Arc::new(services.swaps_xyz(deposit_addresses.clone())),
-        relay: Arc::new(services.relay(deposit_addresses.clone())),
-        bridgers: Arc::new(services.bridgers(deposit_addresses.clone())),
-        chainflip: Arc::new(services.chainflip(deposit_addresses)),
+        near_intents: Arc::new(services.near_intents(cacher_client.clone())),
+        swaps_xyz: Arc::new(services.swaps_xyz(cacher_client.clone())),
+        relay: Arc::new(services.relay(cacher_client.clone())),
+        bridgers: Arc::new(services.bridgers(cacher_client.clone())),
+        chainflip: Arc::new(services.chainflip(cacher_client)),
         okx: Arc::new(OkxProviderProxy::new(
             settings.swap.okx.url.clone(),
             OkxClientConfig {
@@ -125,7 +125,7 @@ async fn stream_state(settings: &Settings, shutdown: ShutdownReceiver) -> Result
             },
         }),
         shutdown,
-        connections: TaskTracker::new(),
+        connections: Connections::default(),
     })
 }
 
@@ -150,17 +150,22 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     let (sender, shutdown) = shutdown_channel();
     spawn_signal_handler(sender);
     match service {
-        APIService::Api => {
+        APIService::Api | APIService::Admin => {
             let clients = api_clients(&settings).await?;
             let http_metrics = clients.metrics.http().clone();
-            let router = routes::router(AppState(Arc::new(clients)), settings.api.admin.enabled, &settings.server.request, &http_metrics);
+            let state = AppState(Arc::new(clients));
+            let request = &settings.server.request;
+            let router = if service == APIService::Admin {
+                routes::admin_router(state, request, &http_metrics)
+            } else {
+                routes::router(state, request, &http_metrics)
+            };
             serve(NormalizePathLayer::trim_trailing_slash().layer(router), address, config, shutdown).await
         }
         APIService::WebsocketStream => {
             let state = stream_state(&settings, shutdown.clone()).await?;
             let connections = state.connections.clone();
             serve(stream::router(state), address, config, shutdown).await?;
-            connections.close();
             tokio::time::timeout(settings.api.shutdown.timeout, connections.wait()).await.ok();
             Ok(())
         }

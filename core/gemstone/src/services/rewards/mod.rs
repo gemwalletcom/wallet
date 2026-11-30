@@ -4,6 +4,7 @@ use primitives::rewards::{RedemptionRequest, RedemptionResult};
 use primitives::{AuthenticatedRequest, Feature, ReferralCode, Rewards, WalletId};
 
 use crate::api::{GemApiError, GemDeviceApiClient};
+use crate::models::list::GemInfoTopic;
 use crate::models::state::GemLoadState;
 use crate::services::auth::GemAuthService;
 use crate::services::balance::GemBalanceService;
@@ -36,8 +37,8 @@ impl GemRewardsService {
         Self { api, auth, balance, session, config }
     }
 
-    pub fn is_available(&self) -> bool {
-        self.config.is_feature_enabled(Feature::Rewards)
+    pub fn unavailable_topic(&self) -> Option<GemInfoTopic> {
+        self.config.unavailable_topic(Feature::Rewards)
     }
 
     pub async fn refresh(&self, wallet_id: WalletId) -> GemRewardsResult {
@@ -149,10 +150,7 @@ mod tests {
             let rewards = testkit.service.use_referral_code(testkit.wallet.id.clone(), "code".to_string()).await.unwrap();
 
             assert_eq!(rewards.used_referral_code.as_deref(), Some("code"), "the used code answers with the state it produced");
-            let paths = testkit.provider.requested_paths();
-            let nonce = paths.iter().position(|path| path.contains("auth/nonce"));
-            let referral = paths.iter().position(|path| path.contains("referrals/use"));
-            assert!(nonce < referral, "the referral call did not wait for the nonce: {paths:?}");
+            assert_eq!(testkit.provider.requested_paths(), vec!["/v1/devices/auth/nonce", "/v1/devices/rewards/referrals/use", "/v1/devices/rewards"]);
         })
     }
 
@@ -176,7 +174,7 @@ mod tests {
     #[test]
     fn test_a_rewards_error_answered_with_ok_status_surfaces_its_message() {
         block_on(async {
-            let username_error = r#"{"error":{"message":"Username must contain only letters and digits"}}"#;
+            let username_error = include_str!("../../../../crates/gem_client/testdata/response_error_message.json");
             let testkit = RewardsTestkit::with_provider(Arc::new(TestAlienProvider::with_json_by_path(
                 200,
                 &[("auth/nonce", TEST_NONCE), ("referrals/use", username_error), ("rewards/referrals", username_error)],

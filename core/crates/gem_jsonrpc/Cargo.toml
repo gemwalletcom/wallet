@@ -6,9 +6,7 @@ edition = { workspace = true }
 [features]
 default = ["types"]
 types = []
-client = ["dep:gem_client", "dep:async-trait", "dep:primitives"]
-reqwest = ["client", "dep:reqwest", "dep:percent-encoding", "gem_client/reqwest"]
-testkit = ["client", "gem_client/testkit"]
+client = ["dep:gem_client", "dep:async-trait", "dep:primitives", "dep:gem_encoding"]
 uniffi = ["client", "dep:uniffi"]
 
 [dependencies]
@@ -18,10 +16,10 @@ serde_json = { workspace = true }
 gem_client = { path = "../gem_client", optional = true }
 async-trait = { workspace = true, optional = true }
 primitives = { path = "../primitives", optional = true }
-reqwest = { workspace = true, optional = true }
-percent-encoding = { workspace = true, optional = true }
+gem_encoding = { path = "../gem_encoding", default-features = false, optional = true }
 uniffi = { workspace = true, optional = true }
 
 [dev-dependencies]
-gem_client = { path = "../gem_client", features = ["testkit"] }
+gem_jsonrpc = { path = ".", features = ["client"] }
+gem_client = { path = "../gem_client" }
 tokio = { workspace = true, features = ["macros", "rt"] }

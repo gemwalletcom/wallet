@@ -162,6 +162,15 @@
       }
     }
   },
+  "admin_on_public_api": {
+    "status": 404,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "404 Not Found"
+      }
+    }
+  },
   "admin_swap_quote_no_auth": {
     "status": 401,
     "content_type": "application/json",
@@ -263,6 +272,7 @@
         "isStakeable": true,
         "isEarnable": false,
         "hasImage": false,
+        "hasCandles": false,
         "hasPrice": false
       },
       "score": {
@@ -305,6 +315,7 @@
         "isStakeable": true,
         "isEarnable": false,
         "hasImage": false,
+        "hasCandles": false,
         "hasPrice": false
       },
       "score": {
@@ -348,6 +359,7 @@
           "isStakeable": false,
           "isEarnable": false,
           "hasImage": false,
+          "hasCandles": false,
           "hasPrice": false
         },
         "score": {
@@ -377,6 +389,7 @@
           "isStakeable": true,
           "isEarnable": false,
           "hasImage": false,
+          "hasCandles": false,
           "hasPrice": false
         },
         "score": {
@@ -441,6 +454,15 @@
       }
     }
   },
+  "v1_body_digest_tamper": {
+    "status": 400,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "Body hash mismatch"
+      }
+    }
+  },
   "v1_charts": {
     "status": 404,
     "content_type": "application/json",
@@ -491,6 +513,56 @@
       }
     }
   },
+  "v1_chain_fee_estimates_charts": {
+    "status": 200,
+    "content_type": "application/json",
+    "body": "<volatile>"
+  },
+  "v1_device": {
+    "status": 200,
+    "content_type": "application/json",
+    "body": {
+      "id": "string",
+      "platform": "string",
+      "platformStore": "string",
+      "os": "string",
+      "model": "string",
+      "token": "string",
+      "locale": "string",
+      "version": "string",
+      "currency": "string",
+      "isPushEnabled": true,
+      "isPriceAlertsEnabled": true,
+      "subscriptionsVersion": "number"
+    }
+  },
+  "v1_device_gem_header": {
+    "status": 401,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "Missing header: Signature-Input"
+      }
+    }
+  },
+  "v1_device_missing_signature": {
+    "status": 401,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "Missing header: Signature-Input"
+      }
+    }
+  },
+  "v1_dropped_near_intents_quote": {
+    "status": 404,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "404 Not Found"
+      }
+    }
+  },
   "v1_fee_estimates": {
     "status": 200,
     "content_type": "application/json",
@@ -531,11 +603,6 @@
         "message": "Markets not found"
       }
     }
-  },
-  "v1_near_intents_quote": {
-    "status": 400,
-    "content_type": "application/json",
-    "body": "<volatile>"
   },
   "v1_nft_asset_preview": {
     "status": 404,
@@ -617,6 +684,23 @@
     "body": {
       "error": {
         "message": "Failed to deserialize the JSON body into the target type: missing field `actionType` at line 1 column 2"
+      }
+    }
+  },
+  "v1_transactions": {
+    "status": 200,
+    "content_type": "application/json",
+    "body": {
+      "transactions": [],
+      "addressNames": []
+    }
+  },
+  "v1_transactions_query_tampered": {
+    "status": 401,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "Invalid signature"
       }
     }
   },
@@ -850,6 +934,15 @@
     "body": {
       "error": {
         "message": "Device id mismatch"
+      }
+    }
+  },
+  "v2_dropped_legacy_transaction": {
+    "status": 404,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "404 Not Found"
       }
     }
   },
@@ -1266,15 +1359,6 @@
       }
     }
   },
-  "v2_transaction_legacy": {
-    "status": 404,
-    "content_type": "application/json",
-    "body": {
-      "error": {
-        "message": "Transaction ethereum_0x0000000000000000000000000000000000000000000000000000000000000001 not found"
-      }
-    }
-  },
   "v2_transactions": {
     "status": 200,
     "content_type": "application/json",
@@ -1468,6 +1552,22 @@
     "body": null
   },
   "ws_stream_subscribe_prices": {
+    "status": 101,
+    "content_type": null,
+    "body": {
+      "event": "string",
+      "data": {
+        "prices": [],
+        "rates": [
+          {
+            "symbol": "string",
+            "rate": "number"
+          }
+        ]
+      }
+    }
+  },
+  "ws_v1_stream_subscribe_prices": {
     "status": 101,
     "content_type": null,
     "body": {

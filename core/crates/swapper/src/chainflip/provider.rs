@@ -5,7 +5,7 @@ use gem_client::Client;
 use gem_evm::contracts::IERC20;
 use gem_evm::u256::biguint_to_u256;
 use gem_evm::u256::u256_to_biguint;
-use gem_solana::DEFAULT_SWAP_GAS_LIMIT;
+use gem_solana::{DEFAULT_SWAP_GAS_LIMIT, TOKEN_PROGRAM, anchor::global_discriminator, token_account::get_token_account};
 use gem_tron::address::TronAddress;
 use num_bigint::BigUint;
 use num_traits::ToPrimitive;
@@ -14,8 +14,8 @@ use std::{fmt::Debug, str::FromStr, sync::Arc, time::Duration};
 use super::{
     ChainflipRouteData,
     broker::{
-        AssetsResponse, BrokerClient, ChainflipAsset, DcaParameters, DepositChannelRequest, EvmVaultSwapResponse, QuoteDetails, QuoteRequest as ChainflipQuoteRequest, QuoteResponse, QuoteType, RefundParameters, SolanaVaultSwapResponse,
-        TronVaultSwapResponse, VaultSwapChainExtras, VaultSwapExtras, VaultSwapResponse, VaultSwapSolanaExtras,
+        AccountMeta, AssetsResponse, BrokerClient, ChainflipAsset, DcaParameters, DepositChannelRequest, EvmVaultSwapResponse, QuoteDetails, QuoteRequest as ChainflipQuoteRequest, QuoteResponse, QuoteType, RefundParameters,
+        SolanaVaultSwapResponse, TronVaultSwapResponse, VaultSwapChainExtras, VaultSwapExtras, VaultSwapResponse, VaultSwapSolanaExtras,
     },
     client::{ChainflipClient, SUPPORTED_ASSETS, map_swap_result},
     contracts::IVault,
@@ -26,7 +26,7 @@ use super::{
     tx_builder,
 };
 use crate::{
-    Contracts, Deployment, FetchQuoteData, ProviderType, Quote, QuoteRequest, SwapAmountMode, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData, SwapperSlippage,
+    Contracts, Deployment, QuoteDataInput, ProviderType, Quote, QuoteRequest, SwapAmountMode, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData, SwapperSlippage,
     alien::RpcProvider,
     approval::{check_approval_erc20, get_swap_gas_limit_with_approval},
     cross_chain::VaultAddresses,
@@ -44,12 +44,17 @@ const REFUND_RETRY_BLOCKS: u32 = 150;
 const ASSETS_CACHE_TTL: Duration = MINUTE.saturating_mul(5);
 const ETHEREUM_VAULT: &str = "0xF5e10380213880111522dd0efD3dbb45b9f62Bcc";
 const ARBITRUM_VAULT: &str = "0x79001a5e762f3bEFC8e5871b42F6734e00498920";
+const BSC_VAULT: &str = "0x79001a5e762f3bEFC8e5871b42F6734e00498920";
 const SOLANA_VAULT: &str = "J88B7gmadHzTNGiy54c9Ms8BsEXNdB2fntFyhKpk3qoT";
-const TRON_VAULT: &str = "TEcDijvKSXcfWT7S6rd44H5vNgufm7Y4XC";
+const SOLANA_NATIVE_SWAP: &str = "x_swap_native";
+const SOLANA_TOKEN_SWAP: &str = "x_swap_token";
+const SOLANA_SOURCE_TOKEN_ACCOUNT_INDEX: usize = 3;
+pub(super) const TRON_VAULT: &str = "TEcDijvKSXcfWT7S6rd44H5vNgufm7Y4XC";
 
 pub const VAULT_ADDRESSES: &[Deployment] = &[
     Deployment::new(Chain::Ethereum, ETHEREUM_VAULT),
     Deployment::new(Chain::Arbitrum, ARBITRUM_VAULT),
+    Deployment::new(Chain::SmartChain, BSC_VAULT),
     Deployment::new(Chain::Solana, SOLANA_VAULT),
     Deployment::new(Chain::Tron, TRON_VAULT),
 ];
@@ -265,11 +270,28 @@ fn validate_evm_vault_swap(chain: Chain, token_id: Option<&str>, input_amount: &
     }
 }
 
-fn validate_solana_vault_swap(input_amount: &BigUint, destination: &VaultSwapDestination, refund: &VaultSwapRefund, response: &SolanaVaultSwapResponse) -> Result<(), SwapperError> {
+fn validate_solana_source(wallet_address: &str, token_id: Option<&str>, data: &[u8], accounts: &[AccountMeta]) -> Result<(), SwapperError> {
+    let instruction = if token_id.is_some() { SOLANA_TOKEN_SWAP } else { SOLANA_NATIVE_SWAP };
+    if !data.starts_with(&global_discriminator(instruction)) {
+        return Err(invalid_calldata(Chain::Solana));
+    }
+    let Some(token_id) = token_id else {
+        return Ok(());
+    };
+    let source = accounts.get(SOLANA_SOURCE_TOKEN_ACCOUNT_INDEX).map(|account| account.pubkey.as_str());
+    let token_account = get_token_account(wallet_address, token_id, TOKEN_PROGRAM).map_err(|_| source_token_mismatch(source))?;
+    if source != Some(token_account.as_str()) {
+        return Err(source_token_mismatch(source));
+    }
+    Ok(())
+}
+
+fn validate_solana_vault_swap(wallet_address: &str, token_id: Option<&str>, input_amount: &BigUint, destination: &VaultSwapDestination, refund: &VaultSwapRefund, response: &SolanaVaultSwapResponse) -> Result<(), SwapperError> {
     if response.program_id != SOLANA_VAULT {
         return Err(vault_mismatch(Chain::Solana, &response.program_id));
     }
     let data = decode_hex(&response.data).map_err(|_| invalid_calldata(Chain::Solana))?;
+    validate_solana_source(wallet_address, token_id, &data, &response.accounts)?;
     let amount = data.get(8..16).and_then(|bytes| bytes.try_into().ok()).map(u64::from_le_bytes).ok_or_else(|| invalid_calldata(Chain::Solana))?;
     let cf_parameters = destination.validate_solana(&data)?;
     refund.validate(cf_parameters)?;
@@ -287,10 +309,14 @@ fn validate_tron_vault_swap(token_id: Option<&str>, input_amount: &BigUint, dest
     let is_vault = |address: &TronAddress| address.to_string() == TRON_VAULT;
     let value = vault_swap_value(token_id, input_amount, &response.value)?;
     match token_id {
-        None => TronAddress::from_hex_or_base58(&response.to)
-            .filter(is_vault)
-            .map(|vault| (vault, value))
-            .ok_or_else(|| vault_mismatch(Chain::Tron, &response.to)),
+        None => {
+            let vault = TronAddress::from_hex_or_base58(&response.to).filter(is_vault).ok_or_else(|| vault_mismatch(Chain::Tron, &response.to))?;
+            let calldata = decode_hex(&response.calldata).map_err(|_| invalid_calldata(Chain::Tron))?;
+            if !calldata.is_empty() {
+                return Err(invalid_calldata(Chain::Tron));
+            }
+            Ok((vault, value))
+        }
         Some(token_id) => {
             let source_token = response
                 .source_token_address
@@ -352,7 +378,7 @@ where
         })
     }
 
-    async fn get_quote_data(&self, quote: &Quote, _data: FetchQuoteData) -> Result<SwapperQuoteData, SwapperError> {
+    async fn get_quote_data(&self, quote: &Quote, _data: QuoteDataInput) -> Result<SwapperQuoteData, SwapperError> {
         let from_asset = quote.request.from_asset.asset_id();
         let source_asset = ChainflipAsset::from_asset_id(&from_asset)?;
         let destination_asset = ChainflipAsset::from_asset_id(&quote.request.to_asset.asset_id())?;
@@ -393,7 +419,7 @@ where
             }),
             ChainType::Solana => VaultSwapExtras::Solana(VaultSwapSolanaExtras {
                 from: quote.request.wallet_address.clone(),
-                seed: encode_with_0x(&generate_random_seed(32)),
+                seed: encode_with_0x(&generate_random_seed(32)?),
                 chain,
                 input_amount: input_amount.to_u64().ok_or_else(|| SwapperError::transaction_error("Solana input amount exceeds u64"))?,
                 refund_parameters,
@@ -423,7 +449,7 @@ where
                 tx_builder::build_tron_quote_data(&response, to, value)
             }
             (ChainType::Solana, VaultSwapResponse::Solana(response)) => {
-                validate_solana_vault_swap(&input_amount, &destination, &refund, &response)?;
+                validate_solana_vault_swap(&quote.request.wallet_address, from_asset.token_id.as_deref(), &input_amount, &destination, &refund, &response)?;
                 let data = tx_builder::build_solana_transaction(&quote.request.wallet_address, &response)?;
                 Ok(SwapperQuoteData::new_contract(response.program_id, BigUint::ZERO, data, None, Some(DEFAULT_SWAP_GAS_LIMIT.to_string())))
             }
@@ -459,10 +485,10 @@ mod tests {
     use gem_client::testkit::MockClient;
     use primitives::AssetId;
     use primitives::Chain;
-    use primitives::asset_constants::TRON_USDT_TOKEN_ID;
+    use primitives::asset_constants::{SOLANA_USDC_TOKEN_ID, SOLANA_USDT_TOKEN_ID, TRON_USDT_TOKEN_ID};
     use primitives::known_assets::ARBITRUM_USDC;
     use primitives::swap::SwapStatus;
-    use primitives::testkit::signer_mock::{TEST_EVM_RECIPIENT, TEST_EVM_SENDER, TEST_POLKADOT_SENDER, TEST_TRON_SENDER};
+    use primitives::testkit::signer_mock::{TEST_EVM_RECIPIENT, TEST_EVM_SENDER, TEST_POLKADOT_SENDER, TEST_PRIVATE_KEY_SOLANA_ADDRESS, TEST_SOLANA_SENDER, TEST_TRON_SENDER};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     #[test]
@@ -470,6 +496,7 @@ mod tests {
         let provider = ChainflipProvider::with_clients(ChainflipClient::new(MockClient::new()), BrokerClient::new(MockClient::new(), MockClient::new()), Arc::new(ProviderMock::new(String::new())));
 
         assert_eq!(provider.contracts(&AssetId::from_chain(Chain::Ethereum)), Contracts::new(vec![ETHEREUM_VAULT]));
+        assert_eq!(provider.contracts(&AssetId::from_chain(Chain::SmartChain)), Contracts::new(vec![BSC_VAULT]));
         assert_eq!(provider.contracts(&AssetId::from_token(Chain::Tron, TRON_USDT_TOKEN_ID)), Contracts::new(vec![TRON_VAULT]));
         assert_eq!(provider.contracts(&AssetId::from_chain(Chain::Bitcoin)), Contracts::default(), "a deposit channel address is made per swap");
     }
@@ -574,7 +601,7 @@ mod tests {
         quote.from_value = BigUint::from(40_000_000_000u64);
         quote.data.routes = mock_routes(&quote, 0.0004);
 
-        let data = provider.get_quote_data(&quote, FetchQuoteData::None).await.unwrap();
+        let data = provider.get_quote_data(&quote, QuoteDataInput::None).await.unwrap();
         assert_eq!(data, SwapperQuoteData::new_transfer("1599j8DFFZutdkvmxe81QNCpjNWAmmLD5pHSYph6gPVbp6av".to_string(), BigUint::from(40_000_000_000u64), None));
     }
 
@@ -629,13 +656,7 @@ mod tests {
 
     #[test]
     fn test_validate_tron_vault_swap_pins_native_amount_to_quote() {
-        let response = TronVaultSwapResponse {
-            calldata: "0x".to_string(),
-            value: BigUint::from(50_000_000u32),
-            to: TRON_VAULT.to_string(),
-            note: TRON_NOTE.to_string(),
-            source_token_address: None,
-        };
+        let response = TronVaultSwapResponse::mock();
 
         assert_eq!(
             validate_tron_vault_swap(None, &BigUint::from(50_000_000u32), &arbitrum_usdc_destination(), &tron_refund(), &response),
@@ -652,13 +673,41 @@ mod tests {
     }
 
     #[test]
+    fn test_validate_tron_vault_swap_rejects_native_calldata() {
+        let call = IVault::xSwapNativeCall {
+            dstChain: 4,
+            dstAddress: vec![0x66; 20].into(),
+            dstToken: 7,
+            cfParameters: vec![].into(),
+        };
+        let response = TronVaultSwapResponse {
+            calldata: encode_with_0x(&call.abi_encode()),
+            ..TronVaultSwapResponse::mock()
+        };
+
+        assert_eq!(
+            validate_tron_vault_swap(None, &BigUint::from(50_000_000u32), &arbitrum_usdc_destination(), &tron_refund(), &response),
+            Err(invalid_calldata(Chain::Tron))
+        );
+        assert_eq!(
+            validate_tron_vault_swap(
+                None,
+                &BigUint::from(50_000_000u32),
+                &arbitrum_usdc_destination(),
+                &tron_refund(),
+                &TronVaultSwapResponse { calldata: String::new(), ..response }
+            ),
+            Ok((TronAddress::parse(TRON_VAULT).unwrap(), BigUint::from(50_000_000u32)))
+        );
+    }
+
+    #[test]
     fn test_validate_tron_vault_swap_rejects_token_native_value() {
         let response = TronVaultSwapResponse {
             calldata: "0xa9059cbb".to_string(),
             value: BigUint::from(1u32),
-            to: TRON_VAULT.to_string(),
-            note: TRON_NOTE.to_string(),
             source_token_address: Some(TRON_USDT_TOKEN_ID.to_string()),
+            ..TronVaultSwapResponse::mock()
         };
 
         assert_eq!(
@@ -672,9 +721,8 @@ mod tests {
         let response = TronVaultSwapResponse {
             calldata: "0xa9059cbb00000000000000000000000032e07e5dfcb75c2977adddc593eb8d6b6e71f96e0000000000000000000000000000000000000000000000000000000000989680".to_string(),
             value: BigUint::ZERO,
-            to: TRON_VAULT.to_string(),
-            note: TRON_NOTE.to_string(),
             source_token_address: Some("0xa614f803b6fd780986a42c78ec9c7f77e6ded13c".to_string()),
+            ..TronVaultSwapResponse::mock()
         };
 
         assert_eq!(
@@ -690,18 +738,14 @@ mod tests {
     #[test]
     fn test_validate_tron_vault_swap_requires_the_vault() {
         let native = TronVaultSwapResponse {
-            calldata: "0x".to_string(),
-            value: BigUint::from(50_000_000u32),
             to: "TDMakP1fbWc7XXoSWZpujpjRAuePPEn4oi".to_string(),
-            note: TRON_NOTE.to_string(),
-            source_token_address: None,
+            ..TronVaultSwapResponse::mock()
         };
         let token = TronVaultSwapResponse {
             calldata: "0xa9059cbb0000000000000000000000002523ae929fecd9d665f472f59b99a8ce6b1795100000000000000000000000000000000000000000000000000000000000989680".to_string(),
             value: BigUint::ZERO,
-            to: TRON_VAULT.to_string(),
-            note: TRON_NOTE.to_string(),
             source_token_address: Some(TRON_USDT_TOKEN_ID.to_string()),
+            ..TronVaultSwapResponse::mock()
         };
         let other_token = TronVaultSwapResponse {
             source_token_address: Some("TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf".to_string()),
@@ -757,7 +801,7 @@ mod tests {
             ..quote
         };
 
-        let data = provider.get_quote_data(&quote, FetchQuoteData::None).await.unwrap();
+        let data = provider.get_quote_data(&quote, QuoteDataInput::None).await.unwrap();
         assert_eq!(data.to, TRON_VAULT);
         assert_eq!(data.value, quote.from_value);
     }
@@ -784,6 +828,13 @@ mod tests {
         assert_eq!(
             validate_evm_vault_swap(Chain::Arbitrum, None, &eth_amount, &bitcoin_destination(), &ethereum_native_refund(), &native),
             Err(vault_mismatch(Chain::Arbitrum, &native.to))
+        );
+        let bsc_native = EvmVaultSwapResponse { to: BSC_VAULT.to_string(), ..native.clone() };
+        let bsc_refund = mock_refund(Chain::SmartChain, TEST_EVM_SENDER, ETHEREUM_NATIVE_MIN_PRICE);
+        assert_eq!(validate_evm_vault_swap(Chain::SmartChain, None, &eth_amount, &bitcoin_destination(), &bsc_refund, &bsc_native), Ok(eth_amount.clone()));
+        assert_eq!(
+            validate_evm_vault_swap(Chain::SmartChain, None, &eth_amount, &bitcoin_destination(), &bsc_refund, &native),
+            Err(vault_mismatch(Chain::SmartChain, &native.to))
         );
         assert_eq!(
             validate_evm_vault_swap(Chain::Ethereum, None, &BigUint::from(1u32), &bitcoin_destination(), &ethereum_native_refund(), &native),
@@ -846,15 +897,12 @@ mod tests {
 
         let solana: SolanaVaultSwapResponse = serde_json::from_str(include_str!("broker/test/vault_swap_sol_native.json")).unwrap();
         let other_solana = mock_refund(Chain::Solana, "7g2rVN8fAAQdPh1mkajpvELqYa3gWvFXJsBLnKfEQfqy", SOLANA_MIN_PRICE);
-        assert_eq!(validate_solana_vault_swap(&BigUint::from(500_000_000u64), &bitcoin_destination(), &other_solana, &solana), Err(mismatch.clone()));
+        assert_eq!(
+            validate_solana_vault_swap(TEST_SOLANA_SENDER, None, &BigUint::from(500_000_000u64), &bitcoin_destination(), &other_solana, &solana),
+            Err(mismatch.clone())
+        );
 
-        let tron = TronVaultSwapResponse {
-            calldata: "0x".to_string(),
-            value: BigUint::from(50_000_000u32),
-            to: TRON_VAULT.to_string(),
-            note: TRON_NOTE.to_string(),
-            source_token_address: None,
-        };
+        let tron = TronVaultSwapResponse::mock();
         let other_tron = mock_refund(Chain::Tron, TRON_VAULT, "0x0");
         assert_eq!(validate_tron_vault_swap(None, &BigUint::from(50_000_000u32), &arbitrum_usdc_destination(), &other_tron, &tron), Err(mismatch));
     }
@@ -868,16 +916,41 @@ mod tests {
             ..response.clone()
         };
 
-        assert_eq!(validate_solana_vault_swap(&amount, &bitcoin_destination(), &solana_refund(), &response), Ok(()));
+        assert_eq!(validate_solana_vault_swap(TEST_SOLANA_SENDER, None, &amount, &bitcoin_destination(), &solana_refund(), &response), Ok(()));
         assert_eq!(
-            validate_solana_vault_swap(&BigUint::from(1u32), &bitcoin_destination(), &solana_refund(), &response),
+            validate_solana_vault_swap(TEST_SOLANA_SENDER, None, &BigUint::from(1u32), &bitcoin_destination(), &solana_refund(), &response),
             Err(amount_mismatch(&BigUint::from(1u32), &amount))
         );
         assert_eq!(
-            validate_solana_vault_swap(&amount, &bitcoin_destination(), &solana_refund(), &other_program),
+            validate_solana_vault_swap(TEST_SOLANA_SENDER, None, &amount, &bitcoin_destination(), &solana_refund(), &other_program),
             Err(vault_mismatch(Chain::Solana, "11111111111111111111111111111111"))
         );
-        assert!(validate_solana_vault_swap(&amount, &arbitrum_usdc_destination(), &solana_refund(), &response).is_err());
+        assert!(validate_solana_vault_swap(TEST_SOLANA_SENDER, None, &amount, &arbitrum_usdc_destination(), &solana_refund(), &response).is_err());
+
+        let usdc: SolanaVaultSwapResponse = serde_json::from_str(include_str!("broker/test/vault_swap_sol_usdc.json")).unwrap();
+        let usdc_amount = BigUint::from(100_000_000u64);
+        let usdc_account = Some(usdc.accounts[SOLANA_SOURCE_TOKEN_ACCOUNT_INDEX].pubkey.as_str());
+
+        assert_eq!(
+            validate_solana_vault_swap(TEST_SOLANA_SENDER, Some(SOLANA_USDC_TOKEN_ID), &usdc_amount, &bitcoin_destination(), &solana_refund(), &usdc),
+            Ok(())
+        );
+        assert_eq!(
+            validate_solana_vault_swap(TEST_SOLANA_SENDER, None, &usdc_amount, &bitcoin_destination(), &solana_refund(), &usdc),
+            Err(invalid_calldata(Chain::Solana))
+        );
+        assert_eq!(
+            validate_solana_vault_swap(TEST_SOLANA_SENDER, Some(SOLANA_USDC_TOKEN_ID), &amount, &bitcoin_destination(), &solana_refund(), &response),
+            Err(invalid_calldata(Chain::Solana))
+        );
+        assert_eq!(
+            validate_solana_vault_swap(TEST_SOLANA_SENDER, Some(SOLANA_USDT_TOKEN_ID), &usdc_amount, &bitcoin_destination(), &solana_refund(), &usdc),
+            Err(source_token_mismatch(usdc_account))
+        );
+        assert_eq!(
+            validate_solana_vault_swap(TEST_PRIVATE_KEY_SOLANA_ADDRESS, Some(SOLANA_USDC_TOKEN_ID), &usdc_amount, &bitcoin_destination(), &solana_refund(), &usdc),
+            Err(source_token_mismatch(usdc_account))
+        );
     }
 
     #[tokio::test]
@@ -902,7 +975,7 @@ mod tests {
         quote.request.wallet_address = TEST_TRON_SENDER.to_string();
         quote.data.routes = mock_routes(&quote, 1.0);
 
-        assert_eq!(provider.get_quote_data(&quote, FetchQuoteData::None).await.unwrap_err(), SwapperError::InvalidRoute);
+        assert_eq!(provider.get_quote_data(&quote, QuoteDataInput::None).await.unwrap_err(), SwapperError::InvalidRoute);
     }
 
     #[test]
@@ -1139,7 +1212,8 @@ mod tests {
 #[cfg(all(test, feature = "swap_integration_tests"))]
 mod swap_integration_tests {
     use super::*;
-    use crate::{NativeProvider, Options, SwapperQuoteAsset};
+    use crate::{Options, SwapperQuoteAsset};
+    use gem_reqwest::NativeProvider;
     use primitives::Chain;
     use primitives::{
         AssetId,
@@ -1182,7 +1256,7 @@ mod swap_integration_tests {
         assert!(quote.to_value > BigUint::ZERO);
         assert_eq!(quote.data.slippage_bps, request.options.slippage.bps);
 
-        let quote_data = swap_provider.get_quote_data(&quote, FetchQuoteData::None).await?;
+        let quote_data = swap_provider.get_quote_data(&quote, QuoteDataInput::None).await?;
         assert_eq!(quote_data.data_type, SwapQuoteDataType::Contract);
         assert_eq!(quote_data.to, primitives::asset_constants::TRON_USDT_TOKEN_ID);
         assert_eq!(quote_data.value, BigUint::from(0u64));
@@ -1208,7 +1282,7 @@ mod swap_integration_tests {
         assert_eq!(quote.from_value, request.value);
         assert!(quote.to_value > BigUint::ZERO);
 
-        let quote_data = swap_provider.get_quote_data(&quote, FetchQuoteData::None).await?;
+        let quote_data = swap_provider.get_quote_data(&quote, QuoteDataInput::None).await?;
         assert_eq!(quote_data.data_type, SwapQuoteDataType::Contract);
         assert_eq!(quote_data.to, TRON_USDT_TOKEN_ID);
         assert_eq!(quote_data.value, BigUint::ZERO);

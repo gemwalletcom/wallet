@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
 use primitives::{Asset, AssetId, Currency, Feature, Wallet};
-use swapper::{FetchQuoteData, Quote, QuoteRequest, SwapperError, SwapperProvider};
+use swapper::{QuoteDataInput, Quote, QuoteRequest, SwapperError, SwapperProvider};
 
 use super::model::{GemSwapPairSelection, GemSwapSide};
 use super::rules;
 use super::session::GemSwapQuoteInput;
 use super::{GemSwapPairSuggestion, GemSwapProviderAnswer, GemSwapQuoteProviders, GemSwapService, GemSwapSession};
-use crate::models::custom_types::GemBigInt;
+use crate::models::custom_types::GemBigUint;
+use crate::models::list::GemInfoTopic;
 use crate::services::assets::GemAssetsService;
 use crate::services::balance::GemBalanceService;
 use crate::services::config::GemConfigService;
@@ -72,8 +73,8 @@ impl GemSwapQuoteService {
         }
     }
 
-    pub fn is_available(&self) -> bool {
-        self.config.is_feature_enabled(Feature::Swap)
+    pub fn unavailable_topic(&self) -> Option<GemInfoTopic> {
+        self.config.unavailable_topic(Feature::Swap)
     }
 
     pub fn get_currency(&self) -> Currency {
@@ -96,7 +97,7 @@ impl GemSwapQuoteService {
         rules::select_pair_asset(selection, side, asset_id)
     }
 
-    pub fn amount_for_percent(&self, available: GemBigInt, percent: u32) -> GemBigInt {
+    pub fn amount_for_percent(&self, available: GemBigUint, percent: u32) -> GemBigUint {
         rules::amount_for_percent(&available, percent)
     }
 
@@ -122,7 +123,7 @@ impl GemSwapQuoteService {
         let from_asset_id = AssetId::new(&quote.request.from_asset.id).ok_or(SwapperError::NotSupportedAsset)?;
         let to_asset_id = AssetId::new(&quote.request.to_asset.id).ok_or(SwapperError::NotSupportedAsset)?;
         let (wallet, from_asset, to_asset) = self.pair(from_asset_id, to_asset_id).await.map_err(|error| SwapperError::TransactionError(error.to_string()))?;
-        self.swap.build_transfer(&wallet, &quote, (from_asset, to_asset), FetchQuoteData::None).await
+        self.swap.build_transfer(&wallet, &quote, (from_asset, to_asset), QuoteDataInput::None).await
     }
 
     pub async fn refresh_pair(&self, asset_ids: Vec<AssetId>) -> Vec<GemSwapPairFailure> {
@@ -157,7 +158,7 @@ mod tests {
 
     use primitives::TransactionInputType;
     use swapper::testkit::MockSwapper;
-    use swapper::{FetchQuoteData, SwapperProvider};
+    use swapper::{QuoteDataInput, SwapperProvider};
 
     use super::super::session::GemSwapRequest;
     use super::super::testkit::SwapQuoteTestkit;
@@ -222,7 +223,7 @@ mod tests {
             };
             assert_eq!(from_asset, &Asset::mock_eth());
             assert_eq!(to_asset, &Asset::mock_ethereum_usdc());
-            assert_eq!(builds.lock().unwrap().clone(), vec![FetchQuoteData::None], "the transfer is built without a signature");
+            assert_eq!(builds.lock().unwrap().clone(), vec![QuoteDataInput::None], "the transfer is built without a signature");
         })
     }
 

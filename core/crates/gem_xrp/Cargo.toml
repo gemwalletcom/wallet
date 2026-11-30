@@ -5,21 +5,18 @@ edition = { workspace = true }
 
 [features]
 default = []
-signer = ["dep:bigdecimal", "dep:signer", "dep:num-traits"]
-rpc = ["dep:chrono", "dep:chain_traits", "dep:gem_client", "dep:futures", "gem_jsonrpc/client"]
-reqwest = ["gem_client/reqwest", "gem_jsonrpc/reqwest"]
-chain_integration_tests = ["rpc", "reqwest", "settings/testkit"]
+signer = ["dep:signer", "dep:num-traits"]
+rpc = ["dep:chain_traits", "dep:gem_client", "dep:futures", "gem_jsonrpc/client", "dep:async-trait"]
+chain_integration_tests = ["rpc"]
 
 [dependencies]
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
-async-trait = { workspace = true }
-hex = { workspace = true }
+async-trait = { workspace = true, optional = true }
 primitives = { path = "../primitives" }
 number_formatter = { path = "../number_formatter" }
 num-bigint = { workspace = true }
-bigdecimal = { workspace = true, optional = true }
-bs58 = { workspace = true }
+gem_encoding = { path = "../gem_encoding", default-features = false, features = ["base58"] }
 gem_hash = { path = "../gem_hash" }
 signer = { path = "../signer", optional = true }
 num-traits = { workspace = true, optional = true }
@@ -29,12 +26,11 @@ futures = { workspace = true, optional = true }
 gem_client = { path = "../gem_client", optional = true }
 gem_jsonrpc = { path = "../gem_jsonrpc" }
 
-chrono = { workspace = true, features = ["serde"], optional = true }
 serde_serializers = { path = "../serde_serializers", features = ["bigint"] }
 
 [dev-dependencies]
+gem_reqwest = { path = "../gem_reqwest" }
+gem_xrp = { path = ".", features = ["rpc", "signer"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
-gem_jsonrpc = { path = "../gem_jsonrpc", features = ["testkit"] }
 
-primitives = { path = "../primitives", features = ["testkit"] }
-settings = { path = "../settings", features = ["testkit"] }
+settings = { path = "../settings" }

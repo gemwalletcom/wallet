@@ -6,6 +6,7 @@
   <string name="common_add">Ƙara</string>
   <string name="common_close">Rufe</string>
   <string name="common_back">Koma baya</string>
+  <string name="common_available_in">Zai samu bayan %1$s.</string>
   <string name="common_maximum_value">Matsakaicin ƙima shine %1$s</string>
   <string name="common_minimum_value">Mafi ƙarancin ƙima shine %1$s</string>
   <string name="common_secret_phrase">Kalmomin Sirri</string>
@@ -94,6 +95,8 @@
   <string name="wallet_sell">Sayarwa</string>
   <string name="wallet_receive_collection">Karɓi Tarin</string>
   <string name="wallet_more">Kara</string>
+  <string name="wallet_backup">Ajiya</string>
+  <string name="wallet_advanced">Na Ci Gaba</string>
   <string name="wallet_import_contract_address_field">Kwangila ko Token ID</string>
   <string name="wallet_import_address_warning">Kuna iya duba ma\'auni da ma\'amaloli don wannan adireshin, amma ** ba za ku iya aikawa ko siyar da kuɗi ba**.</string>
   <string name="wallet_deposit">Ajiya</string>
@@ -190,6 +193,7 @@
   <string name="errors_import_invalid_private_key">Maɓallin sirri mara inganci</string>
   <string name="errors_keystore_access">An kasa samun damar shiga makullan wannan walat a wannan na\'urar. Idan kana da jimlar dawo da walat, cire wannan walat sannan ka sake shigo da ita don dawo da damar shiga.</string>
   <string name="errors_wallet_account_missing">Wannan walat ba ta da asusu don wannan hanyar sadarwa</string>
+  <string name="errors_invalid_request">Wannan buƙatar ba ta da inganci kuma ba za a iya kammala ta ba.</string>
   <string name="errors_invalid_url">URL mara inganci</string>
   <string name="errors_error_occurred">An sami kuskure!</string>
   <string name="errors_invalid_network_id">ID na hanyar sadarwa mara inganci</string>
@@ -209,7 +213,8 @@
   <string name="errors_swap_no_quote_available">Babu farashi a halin yanzu.</string>
   <string name="errors_swap_not_supported_asset">Ba a goyan bayan kadari.</string>
   <string name="errors_connections_no_supported_wallets">Babu goyan bayan walat.</string>
-  <string name="errors_connections_unsupported_chain">Ba a tallafawa sarkar da aka bayar.</string>
+  <string name="errors_connections_unsupported_chain">Wannan haɗin yana buƙatar cibiyar sadarwa da ba a tallafawa ba.</string>
+  <string name="errors_connections_unsupported_features">Wannan haɗin yana buƙatar wasu fasaloli da ba a tallafawa ba.</string>
   <string name="errors_authentication_unavailable">Ba a saita tabbatarwa a wannan na\'urar ba. Kunna biometrics ko lambar wucewa a cikin saitunan na\'urar.</string>
   <string name="errors_authentication_locked_out">An yi ƙoƙari da yawa da suka gaza. Da fatan za a sake gwadawa daga baya.</string>
   <string name="errors_authentication_failed">Tabbatarwa ta gaza. Da fatan za a sake gwadawa.</string>
@@ -318,6 +323,7 @@
   <string name="wallet_connect_permissions_view_balance">Duba ma\'aunin ku da ayyukan ku</string>
   <string name="wallet_connect_permissions_approval_requests">Aika buƙatun amincewa</string>
   <string name="wallet_connect_request_expired">Buƙatar ta ƙare</string>
+  <string name="wallet_connect_return_to_app">Koma zuwa %1$s</string>
   <string name="swap_you_pay">Kuna Biya</string>
   <string name="swap_you_receive">Kuna karba</string>
   <string name="swap_price_impact">Tasirin Farashin</string>
@@ -377,6 +383,13 @@
   <string name="private_key_do_not_share_title">Kada ku raba Keɓaɓɓen Maɓallinku!</string>
   <string name="private_key_do_not_share_description">Idan wani yana da keɓaɓɓen maɓallinku zai sami cikakken iko akan wannan asusun!</string>
   <string name="private_key_screenshot_detected_description">Hotunan allo na iya kasancewa a bayyane ga wasu app, kuma za su iya sanya keɓaɓɓen maɓallin ku cikin haɗari idan an ajiye shi ta wannan hanyar.</string>
+  <string name="private_key_export_reminder_intro">Keɓaɓɓen maɓallinku yana ba da cikakken damar shiga wannan asusun.</string>
+  <string name="private_key_export_reminder_keep_safe_subtitle">Duk wanda ke da shi zai iya amfani da wannan asusun.</string>
+  <string name="private_key_export_reminder_do_not_share_subtitle">Babu mutum, gidan yanar gizo, ko manhaja da ya kamata ya nema.</string>
+  <string name="private_key_export_reminder_no_recovery_title">Ba Za Mu Iya Mayar Da Abin Da Aka Sace Ba</string>
+  <string name="private_key_export_reminder_no_recovery_subtitle">Idan wani ya kwashe kuɗinku, ba za a iya dawo da su ba.</string>
+  <string name="private_key_scope_shared">Wannan maɓalli kuma yana sarrafa asusunku a hanyoyin sadarwa na %1$s.</string>
+  <string name="private_key_accounts_info">Kalmar sirrinku ta riga ta adana waɗannan asusun. Fitar da maɓalli kawai don amfani da asusu ɗaya a wata walat.</string>
   <string name="social_x">X (formerly Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>
@@ -460,7 +473,7 @@
   <string name="verify_phrase_title">Tabbatar</string>
   <string name="warnings_externally_controlled_account">Wani na iya sarrafa wannan asusun %1$s. Kada ku tura kuɗi zuwa gare shi sai dai idan kun tabbata kuna sarrafa shi, in ba haka ba kuna iya rasa kadarorin ku na dindindin.</string>
   <string name="sell_title">Saya %1$s</string>
-  <string name="info_region_unavailable_description">Wannan fasalin ba ya samuwa a yankinku. Samuwarsa ya dogara da dokokin yankin da ka’idojin masu samar da sabis.</string>
+  <string name="info_region_unavailable_description">Wannan fasalin ba ya samuwa a yankinku (%1$s). Samuwarsa ya dogara da dokokin yankin da ka’idojin masu samar da sabis. Ana gano yankinku ne daga adireshin IP ɗinku.</string>
   <string name="info_network_fee_title">Kudin hanyar sadarwa</string>
   <string name="info_watch_wallet_title">Kalli Wallet</string>
   <string name="info_watch_wallet_description">Wallet wanda ba ku da damar yin amfani da shi, amma kuna iya kallon ma\'amaloli da motsinsa.</string>
@@ -468,10 +481,12 @@
   <string name="info_payment_verification_description">Ɗan kasuwa yana buƙatar ƙarin bayani kafin biyan kuɗi.</string>
   <string name="info_network_fee_description">Kowace ciniki akan hanyar sadarwar %1$s tana buƙatar kuɗi a cikin %2$s da aka biya ga masu hakar ma\'adinai don aiwatar da kasuwancin ku, ba Gem Wallet ba. Kudaden hanyar sadarwa sun bambanta dangane da amfani da hanyar sadarwa.</string>
   <string name="info_transaction_error_description">Ba za a iya kammala cinikin ba saboda kuskure, kamar rashin isassun kuɗi, shigarwa mara inganci, ko kin amincewa da hanyar sadarwa. Da fatan za a sake nazarin cikakkun bayanai kuma a sake gwadawa.</string>
+  <string name="info_transaction_refunded_description">Ba a iya kammala musanyar ba, don haka mai bayarwa ya mayar da kuɗin zuwa Wallet ɗinku.</string>
   <string name="info_transaction_pending_description">An ƙaddamar da ma\'amala kuma yana jiran tabbaci akan hanyar sadarwar. Lokutan sarrafawa na iya bambanta. Da fatan za a duba baya don sabuntawa.</string>
   <string name="info_estimated_confirmation_description">Wannan kiyasi ya dogara da kuɗin ma\'amala da aikin hanyar sadarwar %1$s na yanzu. Ainihin lokacin tabbatarwa na iya canzawa kuma ba shi da tabbaci.</string>
   <string name="info_transaction_success_description">An kammala cinikin kuma an tabbatar da shi akan hanyar sadarwa. Kuna iya duba cikakkun bayanai don tabbatar da matsayinsa.</string>
   <string name="info_lock_time_description">Lokacin kulle, wanda kuma aka sani da lokacin kwancewa ko rashin daskarewa, shine tsawon lokacin da kadarorin da aka saka ba a iya samun su bayan kun yanke shawarar cire su.</string>
+  <string name="info_stake_activating_description">An karɓi stake ɗinka kuma ana shirya shi don samun lada. Zai zama mai aiki ba tare da wani mataki daga gare ka ba; jira ya dogara da cibiyar sadarwa da mai ba da staking.</string>
   <string name="info_price_impact_description">Tasirin farashi shine canjin farashin alamar da girman cinikin ku ya haifar. Tasirin farashi mafi girma yana nufin ka karɓi ƴan alamu saboda ƙarancin kuɗi ko girman oda.</string>
   <string name="info_slippage_description">Zamewa yana nufin bambanci tsakanin farashin ciniki da ake tsammani da ainihin farashin da ake aiwatar da shi.</string>
   <string name="info_asset_status_unverified_description">Amintattun ayyuka na ɓangare na uku ba su tabbatar da isassun alamun da ba a tantance ba. Suna iya bayyana a cikin walat ɗin ku saboda ɗigon iska, canja wuri, ko shigo da hannu.</string>
@@ -580,7 +595,7 @@
   <string name="rewards_share_text">Shiga Gem Wallet tare da hanyar haɗin yanar gizo na kuma sami lada: %1$s</string>
   <string name="rewards_my_referral_code">Lambar gayyatata</string>
   <string name="rewards_invite_friends_title">Gayyaci Abokai</string>
-  <string name="rewards_invite_friends_description">Sami %1$s maki ga kowane aboki da ya shiga.</string>
+  <string name="rewards_invite_friends_description">Sami %1$s ga kowane aboki da ya shiga.</string>
   <string name="rewards_referral_code">Lambar Gayyata</string>
   <string name="rewards_invited_by">Gayyatar Ta</string>
   <string name="rewards_points">Maki</string>

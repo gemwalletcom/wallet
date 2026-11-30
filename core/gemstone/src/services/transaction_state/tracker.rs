@@ -87,16 +87,23 @@ impl Drop for TrackedTransactions<'_> {
     }
 }
 
-pub async fn poll(updater: &dyn GemTransactionUpdater, store: &dyn GemTransactionStateStore, tracking: &Tracking, configuration: JobConfiguration, wallet_id: WalletId, transaction: Transaction) {
+fn next_interval_ms(schedule: JobConfiguration, next_schedule: JobConfiguration, interval: u32) -> u32 {
+    if next_schedule == schedule { next_schedule.next_interval_ms(interval) } else { next_schedule.initial_interval_ms }
+}
+
+pub async fn poll(updater: &dyn GemTransactionUpdater, store: &dyn GemTransactionStateStore, tracking: &Tracking, configuration: fn(&Transaction) -> JobConfiguration, wallet_id: WalletId, transaction: Transaction) {
     let Some(tracked) = tracking.start(&wallet_id, &transaction.id) else {
         return;
     };
     let mut current = transaction;
-    let mut interval = configuration.initial_interval_ms;
+    let mut schedule = configuration(&current);
+    let mut interval = 0;
 
     loop {
+        let next_schedule = configuration(&current);
+        interval = next_interval_ms(schedule, next_schedule, interval);
+        schedule = next_schedule;
         sleep(Duration::from_millis(u64::from(interval))).await;
-        interval = configuration.next_interval_ms(interval);
         if !tracked.is_tracking() {
             break;
         }
@@ -122,23 +129,30 @@ pub async fn poll(updater: &dyn GemTransactionUpdater, store: &dyn GemTransactio
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::{TransactionState, Wallet};
+    use primitives::{Chain, TransactionState};
     use std::future::Future;
     use std::task::Context;
 
     use crate::services::transaction_state::model::GemPendingTransaction;
     use crate::services::transaction_state::testkit::{MemoryTransactionStateStore, TestTransactionUpdater};
 
-    fn wallet_id(name: &str) -> WalletId {
-        WalletId::Multicoin(name.into())
-    }
-
     fn run(updater: &TestTransactionUpdater, store: &MemoryTransactionStateStore, tracking: &Tracking, transaction: Transaction) {
-        run_for(&wallet_id("wallet"), updater, store, tracking, transaction);
+        run_for(&WalletId::mock(), updater, store, tracking, transaction);
     }
 
     fn run_for(wallet: &WalletId, updater: &TestTransactionUpdater, store: &MemoryTransactionStateStore, tracking: &Tracking, transaction: Transaction) {
-        futures::executor::block_on(poll(updater, store, tracking, JobConfiguration::mock(), wallet.clone(), transaction));
+        futures::executor::block_on(poll(updater, store, tracking, |_| JobConfiguration::mock(), wallet.clone(), transaction));
+    }
+
+    #[test]
+    fn test_next_interval_ms() {
+        let pending = JobConfiguration::transaction_state(Chain::Ethereum);
+        let in_transit = JobConfiguration::swap_in_transit();
+
+        assert_eq!(next_interval_ms(pending, pending, 0), 5_000);
+        assert_eq!(next_interval_ms(pending, pending, 40_000), 44_000);
+        assert_eq!(next_interval_ms(pending, in_transit, 40_000), 5_000, "a swap entering transit starts its own schedule, however long the source network took");
+        assert_eq!(next_interval_ms(in_transit, in_transit, 5_000), 7_500);
     }
 
     #[test]
@@ -153,7 +167,7 @@ mod tests {
         };
         let store = MemoryTransactionStateStore {
             pending: Mutex::new(vec![GemPendingTransaction {
-                wallet_id: Wallet::mock().id,
+                wallet_id: WalletId::mock(),
                 transaction: replaced.clone(),
             }]),
             ..Default::default()
@@ -167,8 +181,8 @@ mod tests {
         run(&updater, &store, &tracking, pending.clone());
 
         assert_eq!(*updater.requested.lock().unwrap(), vec![pending.id.clone()]);
-        assert!(tracking.start(&wallet_id("wallet"), &pending.id).is_some());
-        assert!(tracking.start(&wallet_id("wallet"), &replaced.id).is_some());
+        assert!(tracking.start(&WalletId::mock(), &pending.id).is_some());
+        assert!(tracking.start(&WalletId::mock(), &replaced.id).is_some());
     }
 
     #[test]
@@ -186,7 +200,7 @@ mod tests {
         run(&updater, &MemoryTransactionStateStore::default(), &tracking, pending.clone());
 
         assert_eq!(updater.requested.lock().unwrap().len(), 2);
-        assert!(tracking.start(&wallet_id("wallet"), &pending.id).is_some());
+        assert!(tracking.start(&WalletId::mock(), &pending.id).is_some());
     }
 
     #[test]
@@ -197,7 +211,7 @@ mod tests {
         };
         let updater = TestTransactionUpdater::default();
         let tracking = Tracking::default();
-        let _owner = tracking.start(&wallet_id("wallet"), &pending.id).unwrap();
+        let _owner = tracking.start(&WalletId::mock(), &pending.id).unwrap();
 
         run(&updater, &MemoryTransactionStateStore::default(), &tracking, pending);
 
@@ -211,15 +225,15 @@ mod tests {
             ..Transaction::mock()
         };
         let tracking = Tracking::default();
-        let tracked = tracking.start(&wallet_id("wallet"), &pending.id).unwrap();
+        let tracked = tracking.start(&WalletId::mock(), &pending.id).unwrap();
 
-        assert!(tracking.start(&wallet_id("wallet"), &pending.id).is_none());
+        assert!(tracking.start(&WalletId::mock(), &pending.id).is_none());
         assert!(tracked.is_tracking());
 
         tracking.cancel();
 
         assert!(!tracked.is_tracking());
-        assert!(tracking.start(&wallet_id("wallet"), &pending.id).is_some());
+        assert!(tracking.start(&WalletId::mock(), &pending.id).is_some());
     }
 
     #[test]
@@ -233,14 +247,14 @@ mod tests {
         let tracking = Tracking::default();
 
         {
-            let mut polling = Box::pin(poll(&updater, &store, &tracking, JobConfiguration::mock(), wallet_id("wallet"), pending.clone()));
+            let mut polling = Box::pin(poll(&updater, &store, &tracking, |_| JobConfiguration::mock(), WalletId::mock(), pending.clone()));
             let waker = futures::task::noop_waker();
             assert!(polling.as_mut().poll(&mut Context::from_waker(&waker)).is_pending());
-            assert!(tracking.start(&wallet_id("wallet"), &pending.id).is_none(), "the poll owns the transaction while it runs");
+            assert!(tracking.start(&WalletId::mock(), &pending.id).is_none(), "the poll owns the transaction while it runs");
         }
 
         assert!(
-            tracking.start(&wallet_id("wallet"), &pending.id).is_some(),
+            tracking.start(&WalletId::mock(), &pending.id).is_some(),
             "a poll dropped at its first sleep must free the transaction, or it is never tracked again"
         );
     }
@@ -253,18 +267,18 @@ mod tests {
         };
         let tracking = Tracking::default();
         let second = TestTransactionUpdater::default();
-        let polling_first_wallet = tracking.start(&wallet_id("first"), &pending.id).unwrap();
+        let polling_first_wallet = tracking.start(&WalletId::mock(), &pending.id).unwrap();
 
-        run_for(&wallet_id("second"), &second, &MemoryTransactionStateStore::default(), &tracking, pending.clone());
+        run_for(&WalletId::Multicoin("second".to_string()), &second, &MemoryTransactionStateStore::default(), &tracking, pending.clone());
 
         assert_eq!(*second.requested.lock().unwrap(), vec![pending.id.clone()], "a wallet is not skipped because another wallet is polling the same transaction");
-        assert!(tracking.start(&wallet_id("first"), &pending.id).is_none(), "one wallet still polls a transaction once");
+        assert!(tracking.start(&WalletId::mock(), &pending.id).is_none(), "one wallet still polls a transaction once");
         drop(polling_first_wallet);
     }
 
     #[test]
     fn test_a_cancelled_poll_cannot_take_a_replacement_hash_back() {
-        let wallet = wallet_id("wallet");
+        let wallet = WalletId::mock();
         let pending = TransactionId::mock("hash");
         let replacement = TransactionId::mock("new-hash");
         let tracking = Tracking::default();
@@ -277,8 +291,20 @@ mod tests {
         assert!(tracking.start(&wallet, &replacement).is_some(), "the replacement was never claimed");
 
         assert!(restarted.follow(&wallet, &replacement));
-        assert!(!stopped.follow(&wallet, &replacement), "the live owner keeps the hash");
         assert!(restarted.is_tracking());
+    }
+
+    #[test]
+    fn test_a_replacement_hash_is_followed_by_one_live_poll() {
+        let wallet = WalletId::mock();
+        let replacement = TransactionId::mock("new-hash");
+        let tracking = Tracking::default();
+        let first = tracking.start(&wallet, &TransactionId::mock("first")).unwrap();
+        let second = tracking.start(&wallet, &TransactionId::mock("second")).unwrap();
+
+        assert!(first.follow(&wallet, &replacement));
+        assert!(!second.follow(&wallet, &replacement), "the live owner keeps the hash");
+        assert!(first.follow(&wallet, &replacement));
     }
 
     #[test]
@@ -288,15 +314,15 @@ mod tests {
             ..Transaction::mock()
         };
         let tracking = Tracking::default();
-        let stopped = tracking.start(&wallet_id("wallet"), &pending.id).unwrap();
+        let stopped = tracking.start(&WalletId::mock(), &pending.id).unwrap();
 
         tracking.cancel();
-        let restarted = tracking.start(&wallet_id("wallet"), &pending.id).unwrap();
+        let restarted = tracking.start(&WalletId::mock(), &pending.id).unwrap();
         drop(stopped);
 
-        assert!(tracking.start(&wallet_id("wallet"), &pending.id).is_none(), "the restarted poll still owns the transaction");
+        assert!(tracking.start(&WalletId::mock(), &pending.id).is_none(), "the restarted poll still owns the transaction");
 
         drop(restarted);
-        assert!(tracking.start(&wallet_id("wallet"), &pending.id).is_some());
+        assert!(tracking.start(&WalletId::mock(), &pending.id).is_some());
     }
 }

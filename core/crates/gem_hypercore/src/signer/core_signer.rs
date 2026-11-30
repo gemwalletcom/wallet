@@ -4,7 +4,7 @@ use gem_evm::eip712::hash_typed_data;
 use num_bigint::BigUint;
 use number_formatter::BigNumberFormatter;
 use primitives::{
-    ChainSigner, HyperliquidOrder, NumberIncrementer, PerpetualConfirmData, PerpetualDirection, PerpetualModifyConfirmData, PerpetualModifyPositionType, PerpetualType, SignerError, SignerInput, TransactionInputType, UnifiedAccountSwitch,
+    ChainSigner, HyperliquidOrder, PerpetualConfirmData, PerpetualDirection, PerpetualModifyConfirmData, PerpetualModifyPositionType, PerpetualType, SignerError, SignerInput, TransactionInputType, UnifiedAccountSwitch,
     asset_constants::HYPERCORE_CORE_HYPE_TOKEN_ID,
     decode_hex,
     known_assets::{HYPERCORE_PERPETUAL_USDC, HYPERCORE_SPOT_USDC},
@@ -15,6 +15,7 @@ use serde_json::{self, Value};
 use std::time::{SystemTime, UNIX_EPOCH};
 use zeroize::Zeroizing;
 
+use super::number_incrementer::NumberIncrementer;
 use crate::{
     constants::{BUILDER_ADDRESS, REFERRAL_CODE},
     core::{
@@ -245,6 +246,10 @@ impl HyperCoreSigner {
                         true,
                     );
                     self.sign_place_order(order, timestamp_incrementer.next_val(), agent_key)
+                }
+                PerpetualModifyPositionType::Leverage { leverage, margin_type } => {
+                    let update_leverage = UpdateLeverage::from_margin_type(modify_data.asset_index as u32, margin_type, *leverage);
+                    self.sign_update_leverage(update_leverage, timestamp_incrementer.next_val(), agent_key)
                 }
             })
             .collect()
@@ -598,6 +603,19 @@ mod tests {
         let expected: serde_json::Value = serde_json::from_str(include_str!("../../testdata/hl_action_usd_class_transfer.json")).unwrap();
 
         assert_eq!(serde_json::from_str::<serde_json::Value>(&signed).unwrap(), expected);
+    }
+
+    #[test]
+    fn test_leverage_modify_signature() {
+        let data = PerpetualModifyConfirmData {
+            asset_index: 7,
+            ..PerpetualModifyConfirmData::mock(vec![PerpetualModifyPositionType::mock_leverage(10)], None, None)
+        };
+
+        let signed = HyperCoreSigner.sign_modify_orders(&data, &[2u8; 32], None, &mut NumberIncrementer::new(1759100000000)).unwrap();
+        let expected: serde_json::Value = serde_json::from_str(include_str!("../../testdata/hl_action_modify_update_leverage.json")).unwrap();
+
+        assert_eq!(signed.iter().map(|signed| serde_json::from_str::<serde_json::Value>(signed).unwrap()).collect::<Vec<_>>(), vec![expected]);
     }
 
     #[test]

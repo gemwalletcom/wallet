@@ -6,6 +6,7 @@ common_done = בוצע
 common_add = הוספה
 common_close = סגירה
 common_back = חזרה
+common_available_in = זמין בעוד %@.
 common_maximum_value = הערך המקסימלי הוא %@
 common_minimum_value = הערך המינימלי הוא %@
 common_secret_phrase = ביטוי סודי
@@ -100,6 +101,8 @@ wallet_add_token_title = הוסף אסימון
 wallet_sell = מכור
 wallet_receive_collection = קבלת אוסף
 wallet_more = עוד
+wallet_backup = גיבוי
+wallet_advanced = מתקדם
 wallet_import_contract_address_field = חוזה או מזהה טוקן
 wallet_import_address_warning = ניתן לצפות ביתרות ועסקאות עבור כתובת זו, אך **לא ניתן לשלוח או למכור כספים**.
 wallet_deposit = הפקד
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = מילת ביטוי סודי לא ח�
 errors_import_invalid_private_key = מפתח פרטי לא תקין
 errors_keystore_access = לא ניתן לגשת למפתחות הארנק הזה במכשיר הזה. אם יש לך את ביטוי השחזור, הסר את הארנק וייבא אותו מחדש כדי לשחזר את הגישה.
 errors_wallet_account_missing = לארנק הזה אין חשבון עבור הרשת הזו
+errors_invalid_request = בקשה זו אינה חוקית ולא ניתן להשלים אותה.
 errors_invalid_url = כתובת אתר לא חוקית
 errors_error_occurred = אירעה שגיאה!
 errors_invalid_network_id = מזהה רשת לא חוקי
@@ -239,7 +243,8 @@ errors_dust_threshold = העסקה נכשלה מכיוון שהסכום קטן �
 errors_swap_no_quote_available = אין הצעת מחיר זמינה.
 errors_swap_not_supported_asset = נכס לא נתמך.
 errors_connections_no_supported_wallets = אין ארנקים נתמכים זמינים.
-errors_connections_unsupported_chain = השרשרת שסופקה אינה נתמכת.
+errors_connections_unsupported_chain = החיבור הזה דורש רשת שאינה נתמכת.
+errors_connections_unsupported_features = החיבור הזה דורש תכונות שאינן נתמכות.
 errors_authentication_unavailable = אימות לא מוגדר במכשיר הזה. הפעל זיהוי ביומטרי או קוד גישה בהגדרות המכשיר.
 errors_authentication_locked_out = יותר מדי ניסיונות כושלים. אנא נסה שוב מאוחר יותר.
 errors_authentication_failed = האימות נכשל. אנא נסה שוב.
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = הרשאות
 wallet_connect_permissions_view_balance = צפה ביתרה ובפעילות שלך
 wallet_connect_permissions_approval_requests = שלח בקשות אישור
 wallet_connect_request_expired = פג תוקף הבקשה
+wallet_connect_return_to_app = חזרה אל %@
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = אם אתה מאבד את המפתח
 private_key_do_not_share_title = אל תשתף את המפתח הפרטי שלך!
 private_key_do_not_share_description = אם למישהו יש את המפתח הפרטי שלך, תהיה לו שליטה מלאה בחשבון הזה!
 private_key_screenshot_detected_description = צילומי מסך עשויים להיות נגישים לאפליקציות אחרות, והם עלולים לסכן את המפתח הפרטי שלך אם יישמרו בדרך זו.
+private_key_export_reminder_intro = המפתח הפרטי שלך מעניק גישה מלאה לחשבון הזה.
+private_key_export_reminder_keep_safe_subtitle = כל מי שמחזיק בו יכול להשתמש בחשבון הזה.
+private_key_export_reminder_do_not_share_subtitle = אף אדם, אתר או אפליקציה לא אמורים לבקש אותו.
+private_key_export_reminder_no_recovery_title = איננו יכולים לבטל גניבה
+private_key_export_reminder_no_recovery_subtitle = אם מישהו ייקח את הכספים שלך, לא ניתן להחזיר אותם.
+private_key_scope_shared = מפתח זה שולט גם בחשבונות שלך ברשתות %@.
+private_key_accounts_info = הביטוי הסודי שלך כבר מגבה את החשבונות האלה. ייצא מפתח רק כדי להשתמש בחשבון אחד בארנק אחר.
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = למכור %@
 
 # Info
 
-info_region_unavailable_description = תכונה זו אינה זמינה באזור שלך. הזמינות תלויה בכללים המקומיים ובדרישות של ספקי השירות.
+info_region_unavailable_description = תכונה זו אינה זמינה באזור שלך (%@). הזמינות תלויה בכללים המקומיים ובדרישות של ספקי השירות. האזור שלך נקבע לפי כתובת ה-IP שלך.
 
 info_network_fee_title = עמלת רשת
 info_watch_wallet_title = ארנק במעקב
@@ -577,10 +590,12 @@ info_payment_verification_title = אימות תשלום
 info_payment_verification_description = בית העסק דורש מידע נוסף לפני התשלום.
 info_network_fee_description = כל עסקה ברשת %@ דורשת עמלה ב-%@ ששולם לכורים על מנת לעבד את העסקה שלך, לא ארנק Gem. עמלות הרשת משתנות בהתאם לשימוש ברשת.
 info_transaction_error_description = לא ניתן היה להשלים את העסקה עקב שגיאה, כגון חוסר כספים, קלט לא תקין או דחייה על ידי הרשת. אנא בדוק את הפרטים ונסה שוב.
+info_transaction_refunded_description = לא ניתן היה להשלים את ההחלפה, ולכן הספק החזיר את הכספים לארנק שלך.
 info_transaction_pending_description = העסקה הוגשה וממתינה לאישור ברשת. זמני העיבוד עשויים להשתנות. אנא בדקו שוב לעדכונים.
 info_estimated_confirmation_description = הערכה זו מבוססת על עמלת העסקה ועל הפעילות הנוכחית ברשת %@. זמן האישור בפועל עשוי להשתנות ואינו מובטח.
 info_transaction_success_description = העסקה הושלמה ואושרה ברשת. באפשרותך לעיין בפרטים כדי לאמת את מצבה.
 info_lock_time_description = זמן הנעילה, המכונה גם תקופת ה-unbonding או ההפשרה, הוא משך הזמן שבו נכסים בסטייקינג אינם נגישים לאחר שהחלטת לבטל את הסטייקינג שלהם.
+info_stake_activating_description = ההימור שלך התקבל ונמצא בהכנה לצבירת תגמולים. הוא יהפוך לפעיל ללא כל פעולה מצדך; ההמתנה תלויה ברשת ובספק הסטייקינג.
 info_price_impact_description = השפעת המחיר היא השינוי במחיר האסימון שנגרם על ידי גודל המסחר שלך. השפעה גבוהה יותר על המחיר פירושה שאתה מקבל פחות אסימונים עקב נזילות נמוכה או גודל הזמנה גדול.
 info_slippage_description = החלקה (Slippage) מתייחסת להפרש בין המחיר הצפוי של עסקה לבין המחיר בפועל שבו היא מבוצעת.
 info_asset_status_unverified_description = אסימונים שלא אומתו לא אומתו כראוי על ידי שירותי צד שלישי מהימנים. ייתכן שהם יופיעו בארנק שלך עקב הטלות אוויר, העברות או ייבוא ידני.
@@ -723,7 +738,7 @@ rewards_title = תגמולים
 rewards_share_text = הצטרפו ל-Gem Wallet דרך קישור ההפניה שלי וצברו תגמולים: %@
 rewards_my_referral_code = קוד ההפניה שלי
 rewards_invite_friends_title = הזמן חברים
-rewards_invite_friends_description = צברו %@ נקודות על כל חבר שמצטרף.
+rewards_invite_friends_description = צברו %@ על כל חבר שמצטרף.
 rewards_referral_code = קוד הפניה
 rewards_invited_by = מוזמן על ידי
 rewards_points = נקודות

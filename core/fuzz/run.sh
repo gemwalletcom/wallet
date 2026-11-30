@@ -15,8 +15,17 @@ seed() {
     done
 }
 seed solana_transaction '(AQ|Ag|Aw|gA)[A-Za-z0-9+/]{200,}={0,2}' 'base64 -d'
+seed sui_transaction 'AAA[A-Za-z0-9+/]{200,}={0,2}' 'base64 -d'
 seed ton_boc 'te6cc[A-Za-z0-9+/]+={0,2}' 'base64 -d'
 seed payment_url '(bitcoin|ethereum|solana|ton|xrp|wc):[^" ]+' cat
+seed wallet_import '"([a-z]+ ){11,23}[a-z]+"' 'sed s/^"/00/;s/"$//'
+seed zcash_transaction '0[456]000080[0-9a-f]{200,}' 'xxd -r -p'
+
+mkdir -p corpus/ens_resolution
+for response in ../crates/name_resolver/testdata/ens_*response.json; do
+    size=$(wc -c < "$response")
+    { printf "\\$(printf %o $((size & 255)))\\$(printf %o $((size >> 8)))"; cat "$response" ../crates/name_resolver/testdata/ens_ccip_response.json; } > "corpus/ens_resolution/$(basename "$response" .json)"
+done
 
 mkdir -p artifacts
 for target in $(cargo fuzz list); do

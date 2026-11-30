@@ -11,6 +11,7 @@ Read the contract and the named implementation, then the actual owner and caller
 | Pure feature rule | [§ 1](#1-rules-are-pure-and-have-a-test-that-flips), [§ 6](#6-where-derived-domain-answers-live) | [`price_alert/rules.rs`](../core/gemstone/src/services/price_alert/rules.rs), including its tests |
 | Service orchestration and store port | [§ 2](#2-the-service-orchestrates-it-owns-its-store-and-depends-on-services), [§ 4](#4-the-store-trait-is-the-apps-only-persistence-obligation) | [`price_alert/mod.rs`](../core/gemstone/src/services/price_alert/mod.rs), [`store.rs`](../core/gemstone/src/services/price_alert/store.rs) |
 | Screen state, list rows, or what a view may name | [§ 3](#3-return-one-record-that-answers-the-whole-question), [§ 5](#5-the-app-maps-it-does-not-decide) | [`fiat/session.rs`](../core/gemstone/src/services/fiat/session.rs), [`assets/model.rs`](../core/gemstone/src/services/assets/model.rs) |
+| Sheets, dialogs, and in-flight actions | [App-side state](#the-apps-hold-one-value-per-fact-too) | [`PreferencesSceneViewModel.swift`](../ios/Features/Settings/Sources/Settings/ViewModels/PreferencesSceneViewModel.swift), [`SignMessageViewModel.kt`](../android/features/wallet_connector/viewmodels/src/main/kotlin/com/gemwallet/android/features/wallet_connector/viewmodels/SignMessageViewModel.kt) |
 | App mapping, dependency ownership, or construction | [§ 5](#5-the-app-maps-it-does-not-decide), [§ 7](#7-at-most-one-core-service-observed-reads-are-queries), [§ 8](#8-services-are-injected-never-constructed-at-a-call-site) | The changed screen's view model and its factory/Hilt provider; follow the examples in those sections |
 | List rows and sections | [§ 5](#a-list-row-renders-from-one-shared-row-model) | [`ListItemModel.swift`](../ios/Packages/Components/Sources/Types/ListItemModel.swift), [`ListItemModel.kt`](../android/ui/src/main/kotlin/com/gemwallet/android/ui/components/list_item/ListItemModel.kt), [`ListSections.kt`](../android/ui/src/main/kotlin/com/gemwallet/android/ui/components/list_item/ListSections.kt) |
 | Loading UI | Shared [reuse rule](../skills/engineering-principles.md#clean-code-principles) | Current screen state first; [`LoadingView.swift`](../ios/Packages/Components/Sources/LoadingView.swift), [`LoadingScene.kt`](../android/ui/src/main/kotlin/com/gemwallet/android/ui/components/screen/LoadingScene.kt) |
@@ -59,7 +60,7 @@ The same thing has the same base name on both apps; only the platform's suffix o
 | Screen view model | `XSceneViewModel` | `XViewModel` | `SwapSceneViewModel` / `SwapViewModel` |
 | Screen UI state | — (the view model) | `XUIState` | `LockUIState` |
 | User action | a view model method | `XAction` | `SwapAction` |
-| Component or row model | `XViewModel` | `XUIModel` | `ProvidersViewModel` / `ContactRowUIModel` |
+| Component or row model | `XViewModel` | `XUIModel` | `SelectableListViewModel` / `ContactRowUIModel` |
 | Flow | `XNavigationStack` | `XRoute`, `XNavGraph` | `SetPriceAlertNavigationStack` / `StakeRoute` |
 | Destination host | `XNavigationView` hosts one scene's sheets and destinations inside a stack it does not own; a view whose body is a `NavigationStack` is `XNavigationStack` | the route's composable | `StakeNavigationView` |
 | Observed read | `XQuery` | `XQuery` | `PriceAlertsQuery` |
@@ -234,12 +235,13 @@ A load that fans out and then narrows is a graph, not a list, and the graph has 
 
 ```
         ┌─ preload ────────┐ metadata
-start ──┼─ fee rates ──────┼──▶ validate scan ──▶ select fee rate ──▶ transaction load ──▶ confirm data
-        ├─ scan ───────────┤                                          (metadata + gas price)
-        └─ simulate ───────┘
+        ├─ fee rates ──────┤
+start ──┼─ scan ───────────┼──▶ validate scan ──▶ select fee rate ──▶ transaction load ──▶ confirm data
+        ├─ simulate ───────┤                                          (metadata + gas price)
+        └─ pending nonces ─┘
 ```
 
-The four openers run together and every one of them is awaited before the first gate. What comes after is ordered for two different reasons, and they are not interchangeable:
+The five openers run together and every one of them is awaited before the first gate. The pending nonces are a local read of the sender's own pending sends, made only on the EVM chains `EVMChain::is_pending_nonce_supported` names; the preload's nonce becomes the first one at or above it that no pending send holds. What comes after is ordered for two different reasons, and they are not interchangeable:
 
 - **Data.** The transaction load needs the preload's metadata and the gas price of the selected fee rate. It needs nothing from the scan or the simulation.
 - **Policy.** The scan verdict and the simulation gate the load anyway, because a rejected input must cost no provider work. A transport failure in the preload or the fee rates is reported before the scan verdict is read, so a malicious verdict is only ever surfaced for an input that would otherwise have loaded.
@@ -286,7 +288,7 @@ Three things these records get right:
 ```rust
 #[derive(Debug, Clone, uniffi::Enum)]
 pub enum GemTransferAmountResult {
-    Amount { amount: GemTransferAmount },
+    Amount { amount: TransferAmount },
     Error { error: GemConfirmError },
 }
 ```
@@ -373,23 +375,14 @@ iOS draws the sync state as an emoji in the value column and Android as a tinted
 
 Two things still map per platform, and only two: the localized label for each case, and the glyph or colour for each named outcome. Anything else in a row model — a formatter, a placeholder, a ternary over a flag — is a decision that belongs in the record.
 
-The same holds for a value an SDK sends on the wire. Rejecting a WalletConnect proposal is one Core answer: `session_rejection` returns the finished rejection — the named reason, the CAIP-25 code, the message the dApp receives and whether the session is deleted — and each app maps only its own SDK's error type onto the named reason, which is the one thing Core cannot see.
+The same holds for a value sent on the wire. Rejecting a WalletConnect proposal is one Core answer: `reject_session` takes the named reason and Core sends the protocol crate's `Reason` for it — the CAIP-25 code and the message the dApp receives, written once beside every other WalletConnect error code — and each app maps only its own error type onto the named reason, which is the one thing Core cannot see.
 
 ```swift
-let rejection = service.sessionRejection(reason: GemWalletConnectRejectionReason(from: error))
-try await WalletKit.instance.rejectSession(proposalId: proposal.id, reason: RejectionReason(rejection.reason))
-if rejection.deletesSession {
-    try await service.deleteSession(sessionId: proposal.pairingTopic)
-}
+try await client.rejectSession(proposalId: proposal.id, reason: GemWalletConnectRejectionReason(from: error))
 ```
 
 ```kotlin
-val rejection = walletConnectService.sessionRejection(reason)
-walletConnectClient.rejectSession(proposal = proposal, rejection = rejection, onSuccess = {
-    if (rejection.deletesSession) {
-        scope.launch { walletConnectService.deleteSession(proposal.pairingTopic) }
-    }
-})
+client.rejectSession(proposalId = proposal.id, reason = reason)
 ```
 
 ### A plain list is Core sections of one shared row, rendered by one builder per app
@@ -403,6 +396,7 @@ pub enum GemListRow {
     Amount { title: GemListRowTitle, amount: GemFormattedNumber, info: Option<GemInfoTopic> },
     Duration { title: GemListRowTitle, parts: Vec<GemDurationPart>, info: Option<GemInfoTopic> },
     Label { title: GemListRowTitle, text: GemLocalizedText, tone: GemValueTone, info: Option<GemInfoTopic>, progress: bool },
+    Verification { title: GemListRowTitle, status: VerificationStatus, info: Option<GemInfoTopic> },
     Date { title: GemListRowTitle, date: DateTime<Utc> },
     Network { title: GemListRowTitle, chain: Chain, name: String },
     Link { title: GemListRowTitle, value: Option<String>, icon: GemListRowIcon },
@@ -417,28 +411,27 @@ pub enum GemListRow {
     ...
 }
 
-pub struct GemListSection {
-    pub title: GemListSectionTitle,
-    pub footer: GemListSectionFooter,
-    pub rows: Vec<GemListRow>,
-}
+GemGroup::untitled(vec![GemListRow::explorer(&details.link)])
+GemGroup::section(GemListSectionTitle::Balances, balances)
 ```
 
 Four things make this work, and all four are load-bearing:
 
-1. **A screen's record returns `Vec<GemListSection>`** and declares no section or row type of its own. `GemAddressDetails::sections()` is the reference; a screen with no section header uses `GemListSectionTitle::None`.
+1. **A screen's record returns `Vec<GemGroup>`** of row items and declares no section or row type of its own. `GemAddressDetails::sections()` is the reference: `GemGroup::section(title, rows)` builds a titled group and `GemGroup::untitled(rows)` one with no header. A plain list is the same [`GemGroup`](#a-screen-of-groups-is-one-gemgrouplist) the pickers use, holding `GemListItem::Row` items, so there is one section type.
 2. **The row carries the finished value.** `Text` carries printed text, `Amount` carries a `GemFormattedNumber` each app renders through its existing formatter, and `Address` carries the [copy model](#one-copy-model-for-every-address-phrase-and-key) with the shortened display already computed. A row that owns its title answers it in Core (`GemBalanceRow::title()`).
 3. **Titles are two shared enums**, `GemListRowTitle` and `GemListSectionTitle`, resolved in the one shared localization file per app — iOS `PrimitivesComponents/Extensions/Gemstone+Localized.swift`, Android `ui/localization/GemstoneText.kt`. A new title is a case there, never a per-feature mapper. A title that interpolates a value stays app-side (`Explorer` carries the explorer's name and the app composes "View on …").
-4. **One builder renders it, so a screen adds no rendering.** iOS `GemListRowView(row:)` in `PrimitivesComponents` and Android `GemListRowView(row:, listPosition:)` plus `LazyListScope.gemListSections(sections:)` in `:ui` take the Core row and own everything it needs — the list-row container, the copy and its toast, opening the link, the loading spinner, and the info button. A row that has an explanation carries a `GemInfoTopic`, and `GemInfoTopic::sheet(platform)` composes its sheet — the title and description keys with their finished arguments, the image, and the action (a docs link, buy, acquire or continue) — so each app maps one `GemInfoSheet` and wires only the action closure. iOS reports the topic through `GemListRowView(row:onInfo:)` for the screen to present, and Android opens the `InfoSheetEntity` itself. A confirm error composes its sheet through `GemConfirmErrorInfo::sheet(platform)`, which keeps the topic that every row carries small. A screen is then:
+4. **One builder renders it, so a screen adds no rendering.** iOS `GemListRowView(row:)` in `PrimitivesComponents` and Android `GemListRowView(row:, listPosition:)` in `:ui` take the Core row and own everything it needs — the list-row container, the copy and its toast, opening the link, the loading spinner, and the info button. A row that has an explanation carries a `GemInfoTopic`, and `GemInfoTopic::sheet(platform)` composes its sheet — the title and description keys with their finished arguments, the image, and the action (a docs link, buy, acquire or continue) — so each app maps one `GemInfoSheet` and wires only the action closure. iOS reports the topic through `GemListRowView(row:onInfo:)` for the screen to present, and Android opens the `InfoSheetEntity` itself. A confirm error composes its sheet through `GemConfirmErrorInfo::sheet(platform)`, which keeps the topic that every row carries small. The groups around the rows come from iOS `GemGroupSections(rows:)` and Android `gemGroupRows`, so a screen is then:
 
 ```swift
-ListSectionView(provider: model) { row in
-    GemListRowView(row: row)
+List {
+    GemGroupSections(rows: model.sections) { row in
+        GemListRowView(row: row)
+    }
 }
 ```
 
 ```kotlin
-LazyColumn { gemListSections(sections) }
+LazyColumn { gemGroupRows(sections) }
 ```
 
 Rich rows stay outside: the transaction header, swap progress, asset, wallet and validator rows have their own layout on both apps and keep their own records ([a row that a screen only ever draws one way](#a-row-that-a-screen-only-ever-draws-one-way-keeps-its-shape-app-side)). The test is whether the row is a title with a value — if it is, it is a `GemListRow`. Adding a per-screen row enum, a per-feature title mapper or a second `switch` over the row in a scene is the regression this replaces.
@@ -449,7 +442,7 @@ Rows divide into three families. Getting the family right is most of the design 
 
 **1. Plain rows — one shared `GemListRow`.** A title from a fixed vocabulary plus a value, an amount, a link, a web page, a switch, a picker, an icon, an address, a loading placeholder or an error. One type, one renderer per app, no per-screen code. This is the default; reach for it first.
 
-A row that acts carries what the act needs, and Core decides it: `Url` says whether the page opens in the app or hands off to the system (`GemUrlTarget`), `Link` names an in-app destination, `Toggle` carries its state and `Picker` the selected value. What the app keeps is two maps keyed by the shared `GemListRowTitle` — one to a destination, one to an action — plus the callbacks the builder takes (`onSelect`, `onToggle`). A screen never re-titles or re-icons a row; a value only the device knows (an app version, a wallet count, the biometry name, a localized period) is passed *into* Core, which decides whether the row exists and what it holds.
+A row that acts carries what the act needs, and Core decides it: `Url` says whether the page opens in the app or hands off to the system (`GemUrlTarget`), `Link` names an in-app destination, `Toggle` carries its state and `Picker` the selected value. `Wallet` carries `SelectWallet` only when there is another wallet to pick, so the WalletConnect review screens draw their whole details section from `connection_proposal` and `authentication_preview` and decide nothing about whether the wallet can change. What the app keeps is two maps keyed by the shared `GemListRowTitle` — one to a destination, one to an action — plus the callbacks the builder takes (`onSelect`, `onToggle`). A screen never re-titles or re-icons a row; a value only the device knows (an app version, a wallet count, the biometry name, a localized period) is passed *into* Core, which decides whether the row exists and what it holds.
 
 **2. Shared rich rows — one record per family, reused by every list that draws that family.** An asset row and a transaction row are heavy (an icon with a badge, a title that may be the asset or its network, a subtitle that may be a price, a network name or a counterparty, a two-line trailing value) and they appear on many screens, so each is one record that all of those screens read:
 
@@ -468,6 +461,88 @@ A `Gem…Row` record carries **one row's data**. Which fields a shared row shows
 **3. Per-screen rich rows — one screen, one layout.** The transaction header, swap progress and the confirm recipient row are drawn one way on one screen, so the record stays with that screen ([a row that a screen only ever draws one way](#a-row-that-a-screen-only-ever-draws-one-way-keeps-its-shape-app-side)). If a second screen starts drawing it, it has become family 2 and moves.
 
 The questions, in order: is the row a title with a value (family 1)? Does more than one list draw this shape (family 2)? Only then does it stay with its screen (family 3). A per-screen enum for a family-1 row, or a second copy of a family-2 record, is the regression to watch for.
+
+### A screen of groups is one `GemGroupList`
+
+`GemGroup` is the one section type Core returns. A screen that shows titled groups of rows with a load state returns one `GemGroupList`, and a fixed screen returns its `Vec<GemGroup>` on its record; neither declares its own section or list records. UniFFI has no generics, so the row families a group can hold are cases of one enum, `GemListItem`: `Row` is the plain row, and the others are the families that moved onto it:
+
+```rust
+pub enum GemListItem {
+    Row { row: GemListRow },
+    Currency { row: GemCurrencyRow },
+    Validator { row: GemValidatorRow, is_selected: bool },
+    Connection { connection: GemConnection },
+    PriceAlert { item: GemPriceAlertItem },
+    Recipient { row: GemRecipientRow },
+    TransactionDetail { item: GemTransactionDetailItem },
+    Node { row: GemNodeRow },
+    Explorer { row: GemExplorerRow },
+}
+
+pub struct GemGroup {
+    pub id: Option<String>,
+    pub title: Option<GemLocalizedText>,
+    pub footer: GemListSectionFooter,
+    pub items: Vec<GemListItem>,
+}
+
+pub struct GemGroupList {
+    pub groups: Vec<GemGroup>,
+    pub phase: GemListPhase,
+}
+```
+
+Core decides which groups exist, their order and titles, what each item holds, which one is selected, and the phase. A group that comes and goes carries a stable `id` (the asset id, the wallet id, or the fixed title) because two groups can share a display name — two tokens called USDC on different networks — and both apps key their sections by it. A fixed screen's untitled groups have no id and are keyed by position, so the bindings never make `GemGroup` `Identifiable`. A title is `GemLocalizedText`: `SectionTitle { title }` for the fixed vocabulary in `GemListSectionTitle`, `Text { text }` for a name such as a wallet's. A fixed title that has an icon (Pinned, Contacts, My Wallets, View Wallets on the recipient screen) maps it once in `Gemstone+Style.swift`, and `GemGroupSections` draws it beside the header; Android headers are text only. The currency picker is the reference: `GemCurrencyService::list` returns the Recommended and All groups, each dropped when the search leaves it empty, and an empty search-results phase when nothing matches:
+
+```rust
+let groups = rules::groups(currency, locale, &query, &localized_names, &rated);
+Ok(GemGroupList {
+    phase: GemListPhase::local(!groups.is_empty(), empty_state(GemEmptyStateKind::SearchResults)),
+    groups,
+})
+```
+
+Each app draws it with one builder — iOS `GemGroupListView` in `PrimitivesComponents`, Android `LazyListScope.gemGroupList` in `:ui` — which owns the group headers and footers, a stable identity per item, the empty state and the error row. Its item view draws plain rows and the picker families (currency, validator); a family that one screen draws with its own interactions (connection, price alert, recipient, transaction detail, node, explorer) is drawn in that screen's slot, and the item view lists it as drawn there, so a new family is a decision in one switch. A picker uses it whole and maps the selected item to its action:
+
+```swift
+GemGroupListView(list: model.list, onSelect: onSelect)
+    .searchable(text: $model.searchQuery)
+```
+
+```kotlin
+LazyColumn(state = listState) {
+    list?.let { gemGroupList(it) { item -> when (item) { is GemListItem.Currency -> onSelect(item.row) } } }
+}
+```
+
+A screen whose rows carry their own interactions — swipe to delete, navigation, a leading row of buttons — places the groups part alone, iOS `GemGroupSections(groups:item:)` and Android `gemGroups(groups) { item, position -> }`, inside its own list, and keeps its own phase layout. A screen of plain rows uses their row forms, iOS `GemGroupSections(rows:row:)` and Android `gemGroupRows(groups, onSelectAddress, onSelect)`. The connections and price alerts screens do this:
+
+```swift
+GemGroupSections(groups: list.groups) { item in
+    if case let .priceAlert(alert) = item {
+        NavigationLink(value: model.chart(alert)) {
+            PriceAlertItemView(item: alert, onDelete: onDelete)
+        }
+    }
+}
+```
+
+The group list is for lists of groups. A flat list that relies on its platform's edit-mode delete (contacts), a block layout whose sections are an order of different blocks (stake, earn, perpetual markets), a grid (NFTs), and the speed-critical windowed lists (wallets, wallet assets, transactions) keep their own records.
+
+Moving a screen onto the group list deletes its `…Section` and `…List` records, its section-kind enum and both apps' title mappers for it, and its own phase switch; adding a per-screen section type or a second phase switch is the regression this replaces.
+
+### A status is a plain row, never a screen's own view
+
+A row whose value is a named outcome — a transaction's state, a delegation's state, an asset's, a collectible's or a dapp's verification — is family 1. Core returns it inside the screen's sections as a `GemListRow` that carries the outcome, never as a bare enum on the screen record for the app to turn into a row:
+
+```rust
+GemListRow::Label { title: GemListRowTitle::Status, text: GemLocalizedText::TransactionState { state }, tone, info, progress }
+GemListRow::Verification { title: GemListRowTitle::Status, status: VerificationStatus::Unverified, info: Some(GemInfoTopic::AssetStatus { status }) }
+```
+
+`Label` is an outcome drawn as text in a tone; `Verification` is one that also draws a status badge. Core decides whether the row exists (a verified asset has none, a dapp review always has one) and whether it explains itself (`info`). Each app maps a case once, in the shared files — the label in `Gemstone+Localized.swift` and `GemstoneText.kt`, the colour and badge in `Gemstone+Style.swift` and `GemstoneStyle.kt` — and every screen draws the row with `GemListRowView`, so the same outcome looks the same on every screen and its info sheet opens the way the transaction status row's does.
+
+The regression to catch: a view model that exposes a status title, text style or image mapped from a Core enum; a per-feature status view or list item; an accessory a scene draws beside a `ListItemModel` from a Core value; or a Core enum that restates a primitive's cases (a verification level beside `VerificationStatus`). Each one makes the decision per screen and per platform, and the screens drift — the same suspicious outcome ends up a tinted vector on one screen and a bundled badge on the next.
 
 ### A screen's load state is one Core state, and a failed refresh keeps what is shown
 
@@ -537,7 +612,7 @@ pub struct GemCopy {
 }
 ```
 
-Core shortens the address (`address_copy` calls `format_address`), so the toast text is not formatted twice. Each app maps `GemCopy` once — `GemCopy.copyModel` on iOS, `ClipboardManager.setCopy` on Android — and a row that offers copying carries the model rather than the pieces.
+Core shortens the address (`address_copy` calls `format_address`), so the toast text is not formatted twice. Each app maps `GemCopy` once — `GemCopy.copyModel` on iOS, `ClipboardManager.setCopy` on Android — and a row that offers copying carries the model rather than the pieces. Every copy and Paste goes through one clipboard per app, iOS `Clipboard` and Android `rememberClipboard()`, whose Paste plays the Error [haptic](PRODUCT.md#haptics) when the clipboard is empty, so a screen never touches the system clipboard itself.
 
 ### A row that a screen only ever draws one way keeps its shape app-side
 
@@ -637,9 +712,11 @@ impl GemPerpetualMarketSession {
 }
 ```
 
+**Which row is which.** A section or row a list draws carries an `id` from Core: the entity's id for a wallet, transaction or delegation, or the slot's name for a details row (the transaction details' groups and their `GemTransactionDetailItem`s use `"details"`, `"date"`, `"fee"`, `"explorer"`). It stays the same while the row's values change and while other rows appear or disappear. Neither a row's position nor its printed value can promise that, so neither app derives identity from them. `just generate-models` makes every record Gemstone declares with a non-optional `id` field `Identifiable` on iOS, in the `Gemstone` module itself (`Gemstone/Sources/Gemstone/IdentifiableRecords.swift`), and Android keys lazy items by the same `id`.
+
 **Which actions the screen or row offers.** Core returns the list of available actions as cases; the app renders each case as its own button. `GemStakeActionItem`, `GemHeaderButtonKind`, `GemAssetAction` and `GemFiatButtonAction` are this shape. An app that assembles the action list itself is deciding what the user is allowed to do, on its own, twice.
 
-**What a tap means.** The destination of a row is Core's answer — `GemSelectRowAction`, `GemDelegationDestination`, `GemAcquireAssetFlow`, `GemBannerDestination` — and performing it is the app's, with the app's own route type per [navigation values are app types](#navigation-values-are-app-types). Core says *open the validator*; the app decides that means pushing `DelegationValidator`. A destination that opens a link carries the link, so a screen never has to pair a tap answer with a separate URL field or read one beside its own per-event switch: `GemBannerContent.destination` is that shape.
+**What a tap means.** The destination of a row is Core's answer — `GemSelectRowAction`, `GemDelegationDestination`, `GemAcquireAssetFlow`, `GemAssetBannerDestination` — and performing it is the app's, with the app's own route type per [navigation values are app types](#navigation-values-are-app-types). Core says *open the validator*; the app decides that means pushing `DelegationValidator`. A destination that opens a link carries the link, so a screen never has to pair a tap answer with a separate URL field or read one beside its own per-event switch: `GemAssetBanner.destination` is that shape. A screen gets only the destinations it can open: the wallet screen's `GemWalletBannerDestination` holds no stake, activation or perpetuals case, so neither app routes a banner destination it would have to ignore.
 
 **A limit comes with its answer.** When Core hands back a limit, it also answers what the limit implies, or each app invents the comparison against a different count. `GemWalletSearchLimits` carries `assets`, `perpetuals` and `nfts` and answers `has_more_assets(count)`, `has_more_perpetuals(count)` and `has_more_nfts(count)`. A limit that only names a number is half an answer.
 
@@ -761,13 +838,37 @@ Four rules keep the collapse honest:
 
 The app switches and stops. No `if isLoading` ahead of the switch, no `default:` inside it: the exhaustiveness is what makes a new variant a compile error on both platforms instead of a blank screen on one.
 
+### The apps hold one value per fact too
+
+Presentation and in-flight state stay in the app, and they follow the same rule as the phase: values that can never hold together are one optional enum, and independent facts stay separate fields.
+
+- **A screen's sheets are one optional type.** Each sheet is a case of `isPresentingSheet: XSheetType?` on iOS, presented with one `sheet(item:)`, or of one `rememberSaveable` enum on Android. Only `nil` closes it: a `Bool?` set to `false` is still non-nil and still reads as presented.
+- **A sheet's header button says what it does.** X on the left closes a sheet that holds nothing to save: details, and lists where tapping a row is the choice. A list opened from inside a sheet is a page of that sheet, never a second sheet, and its back arrow takes the X's place; system back on Android returns to the page before. A checkmark on the right appears only when it saves what the user typed, and stays disabled until the input is valid. Android draws all three with `DialogBar` through the `title`, `onBack` and `onConfirm` of `ModalBottomSheet`, keeping the page in a `rememberSaveable` enum; iOS uses `toolbarDismissItem(type: .close, placement: .topBarLeading)` and `navigationDestination`. `SwapDetailsBottomSheet` and `SwapDetailsView` are the pair to copy.
+- **An action in flight is one flag, owned by the action.** The action checks it before it starts and clears it on a failure the user can retry; a success that closes the screen leaves it set, so the result cannot be sent twice. Resetting the input never clears it, because the work it guards is still running. `SignMessageSceneViewModel` and `SignMessageViewModel` hold the same flag on both apps.
+- **Independent facts stay fields.** An alert for an async failure, a progress flag beside content and a run-once guard answer separate questions. Folding the alert into the sheet type would let an error close a sheet the user opened.
+
+```swift
+enum PreferencesSheetType: Identifiable {
+    case leverage
+    case marginType
+    case takeProfit
+    case stopLoss
+
+    var id: Self { self }
+}
+
+var isPresentingSheet: PreferencesSheetType?
+```
+
+`PreferencesSceneViewModel` held four `isPresenting…Picker` Bools that could all be true at once; the enum leaves no such state to represent.
+
 ### A number crosses as a value and a style, never as a string or a callback
 
-The precision ladder, the adaptive rule and its constants (`0.99`, `1e-10`, `100_000`, `0.1`, `0.0001`), the currency form of the adaptive rule (at least two places, so `$0.90` never reads `$0.9`), the fiat-pins-to-two-places rule and the dust threshold are decisions, and they live in Core: `GemCurrencyStyle::precision`, `GemValueStyle::precision`, `adaptive_precision`, the styles' `abbreviates` and `GemValueStyle::is_dust`. A perpetual price is the exception: it reads in its provider's places for the market, never the currency ladder. `perpetual::rules::display_price` takes the market's asset, whose chain names the provider and whose decimals are the market's size decimals, so a screen passes that one asset rather than the market and its decimals. Both apps take the display Core builds with `GemFormattedNumber::amount` and render it with their own locale formatter. What is left is the numbers themselves: a row that carries a bare `f64` still leaves each app to pick the style.
+The precision ladder, the adaptive rule and its constants (`0.99`, `1e-10`, `100_000`, `0.1`, `0.0001`), the currency form of the adaptive rule (at least two places, so `$0.90` never reads `$0.9`), the fiat-pins-to-two-places rule and the dust threshold are decisions, and they live in Core: `GemCurrencyStyle::precision`, `adaptive_precision`, and for a `ValueStyle` the `number_formatter::precision` functions `value`, `abbreviates_value` and `is_value_dust`. A perpetual price is the exception: it reads in its provider's places for the market, never the currency ladder. `perpetual::rules::display_price` takes the market's asset, whose chain names the provider and whose decimals are the market's size decimals, so a screen passes that one asset rather than the market and its decimals. Both apps take the display Core builds with `GemFormattedNumber::amount` and render it with their own locale formatter. What is left is the numbers themselves: a row that carries a bare `f64` still leaves each app to pick the style.
 
 Two mechanisms are tempting and both are wrong.
 
-**Do not export a formatter as a foreign trait.** A currency formatter the apps implement would let Core call back for every number, and a view state with fifty rows and three numbers each becomes a hundred and fifty reverse crossings inside one call — the most expensive direction there is, against the rule above. It also breaks a real boundary: [`Formatters`](../ios/Packages/Formatters/) holds only locale formatting, which is why the formatters that read a Core rule live in `GemstonePrimitives`. And it makes a session impure, so a screen's state can no longer be asserted as one literal in a Rust test.
+**Do not export a formatter as a foreign trait.** A currency formatter the apps implement would let Core call back for every number, and a view state with fifty rows and three numbers each becomes a hundred and fifty reverse crossings inside one call — the most expensive direction there is, against the rule above. It also makes a session impure, so a screen's state can no longer be asserted as one literal in a Rust test.
 
 **Do not return a finished string either.** Core's formatter is not locale-aware, so a Core-formatted amount regresses every locale that groups or separates differently.
 
@@ -817,7 +918,7 @@ pub struct GemFormattedNumber {
 }
 ```
 
-The style is resolved when the record is built, not carried for the app to re-ask: `GemFormattedNumber::currency` and `GemFormattedNumber::amount` take the value and a `GemCurrencyStyle` or `GemValueStyle` and settle the precision, the abbreviation and the dust cut once. The app reads `display` and renders with `NumberFormatter` or `DecimalFormat`, so rendering the returned numbers adds no further formatter crossings; producing the view state still crosses FFI once.
+The style is resolved when the record is built, not carried for the app to re-ask: `GemFormattedNumber::currency` and `GemFormattedNumber::amount` take the value and a `GemCurrencyStyle` or `ValueStyle` and settle the precision, the abbreviation and the dust cut once. The app reads `display` and renders with `NumberFormatter` or `DecimalFormat`, so rendering the returned numbers adds no further formatter crossings; producing the view state still crosses FFI once.
 
 **A number's sign, its enclosure and its tone are decisions too, and one field each.** `notation` says whether the rendered digits get a forced `+`, get wrapped in parentheses, or neither — three mutually exclusive cases, not two booleans the app can combine into a fourth that means nothing. `tone` says whether the number reads as plain text, as a signed quantity that happens to be zero, as up or down, or as a warning: a price is `Plain` however it moves, a delta is coloured by its sign. Deriving the tone app-side from `value > 0` lets the two apps colour the same headline differently, so the record answers it and each app maps the cases to its own palette, once, in its module's style mapper.
 
@@ -1025,8 +1126,10 @@ An adapter maps reads and writes and nothing more — **no rules or mapping impl
 | rows in the database | one `Gem<Name>Store` per persistence owner ([example](../core/gemstone/src/services/price_alert/store.rs)) | database reads and writes use `async` where either platform requires it; only already-held in-memory point reads may be sync; every method returns `Result<_, GemServiceError>` | GRDB adapter under [`GemstoneServices/Sources/Stores/`](../ios/Packages/GemstoneServices/Sources/Stores/) | Room adapter under [`data/services/gemstone/.../stores`](../android/data/services/gemstone/src/main/kotlin/com/gemwallet/android/data/services/gemstone/stores/) |
 | a value the user set | [`GemPreferencesStore`](../core/gemstone/src/services/preferences/store.rs) through `GemPreferencesService` | sync; `get` returns `Option<String>` and **cannot fail** | `GemstonePreferencesStore` over `UserDefaults` | `GemstonePreferencesStore` over `SharedPreferences` |
 | the same, per wallet | `GemWalletPreferencesStore` through `GemWalletPreferencesService` | sync, keyed by `WalletId` | same file layout | same file layout |
-| a secret | [`GemSecureStore`](../core/gemstone/src/services/preferences/store.rs) | sync; **every read can fail** | `GemstoneSecurePreferencesStore` over the Keychain | `TinkGemPreferences` over Tink |
+| a secret | [`GemSecureStore`](../core/gemstone/src/services/preferences/store.rs) | sync; **every read can fail** | `GemstoneSecurePreferencesStore` over the Keychain; a key that signs for the user, `GemstoneEncryptedPreferencesStore` | `TinkGemPreferences` over Tink |
 | something only the OS can do | a foreign trait of its own (`GemNotificationPermissions`, `GemStreamConnection`) | whatever the platform needs; a method the platform can fail returns `Result<_, GemServiceError>` | app class | app class |
+
+An iOS Keychain item outlives the app, so a key that signs for the user, such as the Hyperliquid agent key, goes through `GemstoneEncryptedPreferencesStore`: each value is AES-GCM encrypted under one Keychain key and stored in Application Support, which iOS deletes with the app, and a value still in the Keychain moves there on its first read. The device key and the WalletConnect relay seed stay in the Keychain. Android's Tink files already go with the app.
 
 Use one trait per persistence owner; closely related rows such as contacts and their addresses may share a trait. Preferences use named `const` keys and typed accessors on the existing owner; apps never duplicate raw keys. Existing keys such as `price_alerts_enabled` are valid. Preference reads are infallible; secure-store failures must propagate.
 
@@ -1129,7 +1232,7 @@ class PriceAlertsQuery @Inject constructor(private val priceAlertsDao: PriceAler
 
 A query selects and joins rows; it neither decides nor calls Core. A case — an interface in `gemcore` `application/<area>/cases/`, implemented in `data/coordinators/<area>/` and bound by Hilt — exists only for the ports and shared in-memory state listed below; a new observed read is a query.
 
-What stays a case is a platform port or Android-only state held in memory, never a read or a forward. The ports are `PasswordStore`, `ShowSystemNotification`, `NotificationPermissionRequests`, `AuthRequester`, `WalletConnectClient`, `PerpetualObserver`, `ObserveRefreshInterval`, `ObservablePreferences` (the Android side of iOS `ObservablePreferences`), `SecurityPreferences` (authentication and the lock interval, implemented by `AppLockPreferences` apart from `UserConfig`, so preference readers never touch secure storage) and the support typing state (`GetSupportTyping`, `ClearSupportTyping`). The Android-only state is the start-up update offer shared by the store prompt and the universal-APK banner (`SyncAppUpdate`, `ObserveAppUpdateOffer`, `SkipAppUpdate`); the push-enabled state shared by Settings, support, new wallets and `FCM`, and the push token (`GetPushEnabled`, `SwitchPushEnabled`, `EnablePushForSupport`, `EnablePushForNewWallet`, `SetPushToken`, `RequestPushToken`); the WalletConnect SDK session commands, the counterpart of iOS `WalletConnectorService` (`IsWalletConnectEnabled`, `PairWalletConnect`, `SyncWalletConnectSessions`, `DisconnectWalletConnection`, `ApproveWalletConnection`, `ApproveWalletConnectAuthentication`, `RespondWalletConnectRequest`); the transaction rows shared by the activity, asset and perpetual screens, warmed at start and cached per filter and limit (`GetTransactions`, reading `TransactionsQuery`); the sorted wallet rows kept from the first open of the wallet list (`GetAllWallets`, reading `WalletListItemsQuery`); the wallet's asset rows, list rows and home state kept from start for the stored first frame (`GetWalletAssets`, reading `AssetsQuery`, `GetActiveAssetsInfo`, and `GetWalletHomeState`, reading `AssetFiatValuesQuery`, `PerpetualWalletBalanceQuery`, `BannersQuery`, `NFTQuery` and the list rows); the session, current wallet and currency in one eagerly shared `StateFlow` (`GetSession`, `GetCurrentWalletId`, `GetCurrentCurrency`, `SetCurrentCurrency`); and `GetNftAssetDetails`, which composes `NFTAssetQuery` with `GemNftService.ensure_asset`. `SendSupportMessage` forwards to `GemSupportService` for a lifetime, not a rule: it runs the delivery in the app's scope, because a cancelled Kotlin coroutine drops the Core call it awaits and leaving the chat would strand the message as sending; Swift cannot cancel a Core call, so iOS needs no counterpart. `RespondWalletConnectRequest` and `ApproveWalletConnection` start their answer in `WalletConnectCoordinator`'s scope for the same lifetime: replacing a review screen must not drop an answer the user already gave, as iOS answers from `WalletConnectorService`. A feature module depends on neither `:data:services:gemstone` nor `:data:coordinators` and holds no store; `just check-boundaries` rejects both.
+What stays a case is a platform port or Android-only state held in memory, never a read or a forward. The ports are `PasswordStore`, `ShowSystemNotification`, `NotificationPermissionRequests`, `AuthRequester`, `PerpetualObserver`, `ObserveRefreshInterval`, `ObservablePreferences` (the Android side of iOS `ObservablePreferences`), `SecurityPreferences` (authentication and the lock interval, implemented by `AppLockPreferences` apart from `UserConfig`, so preference readers never touch secure storage) and the support typing state (`GetSupportTyping`, `ClearSupportTyping`). The Android-only state is the start-up update offer shared by the store prompt and the universal-APK banner (`SyncAppUpdate`, `ObserveAppUpdateOffer`, `SkipAppUpdate`); the push-enabled state shared by Settings, support, new wallets and `FCM`, and the push token (`GetPushEnabled`, `SwitchPushEnabled`, `EnablePushForSupport`, `EnablePushForNewWallet`, `SetPushToken`, `RequestPushToken`); the WalletConnect commands that drive `GemWalletConnectClient` over the relay socket, the counterpart of iOS `WalletConnectorService` (`PairWalletConnect`, `SyncWalletConnectSessions`, `DisconnectWalletConnection`, `ApproveWalletConnection`, `ApproveWalletConnectAuthentication`, `RespondWalletConnectRequest`); the transaction rows shared by the activity, asset and perpetual screens, warmed at start and cached per filter and limit (`GetTransactions`, reading `TransactionsQuery`); the sorted wallet rows kept from the first open of the wallet list (`GetAllWallets`, reading `WalletListItemsQuery`); the wallet's asset rows, list rows and home state kept from start for the stored first frame (`GetWalletAssets`, reading `AssetsQuery`, `GetActiveAssetsInfo`, and `GetWalletHomeState`, reading `AssetFiatValuesQuery`, `PerpetualWalletBalanceQuery`, `BannersQuery`, `NFTQuery` and the list rows); the session, current wallet and currency in one eagerly shared `StateFlow` (`GetSession`, `GetCurrentWalletId`, `GetCurrentCurrency`, `SetCurrentCurrency`); and `GetNftAssetDetails`, which composes `NFTAssetQuery` with `GemNftService.ensure_asset`. `SendSupportMessage` forwards to `GemSupportService` for a lifetime, not a rule: it runs the delivery in the app's scope, because a cancelled Kotlin coroutine drops the Core call it awaits and leaving the chat would strand the message as sending; Swift cannot cancel a Core call, so iOS needs no counterpart. `RespondWalletConnectRequest` and `ApproveWalletConnection` start their answer in `WalletConnectCoordinator`'s scope for the same lifetime: replacing a review screen must not drop an answer the user already gave, as iOS answers from `WalletConnectorService`. A feature module depends on neither `:data:services:gemstone` nor `:data:coordinators` and holds no store; `just check-boundaries` rejects both.
 
 The store is the change trigger. Core is the decider. Core has no observation primitive, and that is the only reason the app watches its own tables.
 
@@ -1226,7 +1329,7 @@ Every Core value an app turns into a platform value goes into one of exactly two
 | Core key → localized text | `PrimitivesComponents/Sources/Extensions/Gemstone+Localized.swift` | `ui/src/main/kotlin/.../ui/localization/GemstoneText.kt` |
 | Core enum → colour, image, or other platform value | `PrimitivesComponents/Sources/Extensions/Gemstone+Style.swift` | `ui/src/main/kotlin/.../ui/style/GemstoneStyle.kt` |
 
-Every feature already imports `PrimitivesComponents` or depends on `:ui`, so a feature reads the shared mapping and never writes its own; the members are public. One file per app means one Core enum has one mapping per app: a feature that needs a second phrasing of the same key — a tab title and a field label — adds it to that file under a different name, the way Android's `tabStringRes` and `fieldStringRes` do. A view model, a scene or a composable that maps a key somewhere else has taken the app's vocabulary private, and the two apps drift one key at a time: the same title reads "Claim Rewards" on one app and "Rewards" on the other, or one field gets two labels. A service that turns a Core failure into an `Error` is not a presentation mapper and stays with the service (`GemWalletConnectFailure+WalletConnectorService.swift`).
+Every feature already imports `PrimitivesComponents` or depends on `:ui`, so a feature reads the shared mapping and never writes its own; the members are public. One file per app means one Core enum has one mapping per app: a feature that needs a second phrasing of the same key — a tab title and a field label — adds it to that file under a different name, the way Android's `tabStringRes` and `fieldStringRes` do. A view model, a scene or a composable that maps a key somewhere else has taken the app's vocabulary private, and the two apps drift one key at a time: the same title reads "Claim Rewards" on one app and "Rewards" on the other, or one field gets two labels. A service that turns a Core failure into an `Error` is not a presentation mapper and stays out of that file (`Error+GemstonePrimitives.swift`).
 
 The mapper is the only place a `Localized.`/`R.string` is chosen from a Core variant, which is what makes the two apps comparable. `just check-mappers` reads the two localization files into variant → key, resolves both keys to their English text, fails on every variant the two apps resolve differently, and fails on any other `Gemstone+Localized.swift`, `Gemstone+Style.swift`, `GemstoneText.kt` or `GemstoneStyle.kt`. It only sees a variant while both mappers hold it, so a key mapped anywhere else is invisible to it. `just check-docs` does the same for the guidance: every link in `docs/`, `skills/` and the `AGENTS.md` files has to point at a file that exists, a heading that exists, and — when the label is a backticked name — a symbol that is still in that file.
 
@@ -1326,11 +1429,11 @@ Do not manufacture a receiver by choosing the first parameter. The type is hones
 
 A receiver method on a Gemstone-local UniFFI record or enum can cross FFI. Export it only when an app calls it. A generated model type defined in a repository-owned Core crate can own canonical inherent Rust behavior there, but `just generate-models` does not generate that method in Swift or Kotlin. A type merely declared through `#[uniffi::remote]` is defined elsewhere, so Gemstone cannot add an inherent receiver; use a private rule or adapter rather than inventing one. A thin app extension may expose a structural field projection when transport omits it, but it must not copy product policy.
 
-When mobile needs behavior that cannot cross on its honest receiver, prefer folding the answer into an existing aggregate operation. If the UI genuinely needs a standalone pure projection, add it to an existing cohesive FFI adapter such as `GemSimulationFormatter`; do not put it on an I/O service whose dependencies it ignores and do not create a one-method object. `SimulationResult.asset_ids()` is the folded case: it lives in `primitives`, and the confirm and WalletConnect flows call it inside their own loads (`ensure_simulation_assets`), so no app needs it and no app copies it.
+When mobile needs behavior that cannot cross on its honest receiver, prefer folding the answer into an existing aggregate operation. If the UI genuinely needs a standalone pure projection, add it to an existing cohesive FFI adapter such as `PriceAlertFormatter`; do not put it on an I/O service whose dependencies it ignores and do not create a one-method object. `SimulationResult.asset_ids()` is the folded case: it lives in `primitives`, and the confirm and WalletConnect flows call it inside their own loads (`ensure_simulation_assets`), so no app needs it and no app copies it.
 
 A rule that answers for one value lives on that value or is a projection of it, not a method on an object with nothing in it: `swap_quote_summary(quote, from_asset, to_asset)` carries the minimum receive and the rate of a quote, `GemSwapValue::price_impact(receive)` compares two priced amounts, `GemCustomFee::estimate` builds a custom fee and `transaction_rows(transactions)` builds rows. The apps and their tests construct the value; nothing has to be mocked to reach a rule. `GemSwapQuoteService` is the swap screen's real service — swap, balances, preferences, the price stream and the session behind one object — and none of those rules sits on it.
 
-A stateless exported object is acceptable only as a cohesive FFI codec or formatter when UniFFI cannot express an honest receiver or the operation spans several transport types. Name that role explicitly, give it no I/O dependencies, and delegate intrinsic behavior or feature policy to the owning receiver or private rule where possible. `GemSimulationFormatter` and `PriceAlertFormatter` are the current transport adapters. A one-call forwarding object is still a wrapper and should be removed.
+A stateless exported object is acceptable only as a cohesive FFI codec or formatter when UniFFI cannot express an honest receiver or the operation spans several transport types. Name that role explicitly, give it no I/O dependencies, and delegate intrinsic behavior or feature policy to the owning receiver or private rule where possible. `PriceAlertFormatter` is the current transport adapter. A one-call forwarding object is still a wrapper and should be removed.
 
 `#[uniffi::export]` on an `impl` processes every function in that block regardless of Rust visibility. `pub(crate)` does not remove a method from generated bindings. Put only intended FFI methods in the exported block; move helpers to a separate unannotated `impl` and give them the narrowest Rust visibility. Derive `uniffi::Record`/`uniffi::Enum` only for types that actually cross FFI. After changing an exported member or type, regenerate bindings and build both apps — one platform may never have called the method the other still needs.
 
@@ -1338,7 +1441,7 @@ The generated code mapper crashing on an unknown `Chain` or `Currency` is not th
 
 Use tolerant entry decoding only where the payload contract permits independent entries to be skipped. The price/rate stream uses `deserialize_known_entries`, so one unknown currency does not discard all prices. This is not a blanket rule for transaction, wallet recovery or authorization payloads: required inputs must remain complete and fail closed under the [security contract](../skills/security.md).
 
-A store read that both apps compose is a generated model once every atomic value stays typed. `AssetData` is the example: `primitives` declares it with its `Balance` fields generated as `BigIntValue` (a `BigInt` on iOS, a `BigInteger` on Android), both store adapters fill it, and Core's asset rows and its amount, swap, stake and asset-details inputs take it as it is, so neither app keeps a twin or converts it into `GemAssetBalance`. A composite whose generated form would reach the apps as text to parse (a plain `BigUint` renders as `String`) stays app-side until the generator keeps it numeric.
+A store read that both apps compose is a generated model once every atomic value stays typed. `AssetData` is the example: `primitives` declares it with its `Balance` fields marked `serialized_as = "BigIntValue"`, which generates a `BigUInt` on iOS and a `BigInteger` on Android, both store adapters fill it, and Core's asset rows and its amount, swap, stake and asset-details inputs take it as it is, so neither app keeps a twin or converts it into `GemAssetBalance`. A composite whose generated form would reach the apps as text to parse (a plain `BigUint` renders as `String`) stays app-side until the generator keeps it numeric.
 
 A generated mapper names its direction on both apps: `toPrimitives()` reads a Core value into the app's type and `toGem()` sends one back. An untyped `map()` on both sides made a diff unreadable and let a reviewer miss a crossing going the wrong way. A mapper between two app types keeps `map()` — the directional names mark the FFI boundary and nothing else.
 
@@ -1450,7 +1553,7 @@ On Android the Hilt module binds both the concrete class and the generated inter
 
 A service method that returns another service (`service.contactEditor()`) is the same reach-through as `model.nameService`, one level down: the caller depends on something it was not given. Every service is constructed in the composition root and injected. Returning `Arc<GemFooService>` from an exported service is migration debt, not an exception to this rule.
 
-A **shared component** — `AddressInputViewModel`, `NetworkSelectorViewModel` — takes the Core service it needs by its own protocol: `AddressInputViewModel` and `NameRecordViewModel` take `any GemNameServiceProtocol` (`GemNameServiceInterface` on Android), and the parent view model receives that `nameService` as a plain constructor dependency beside its `service` and passes it down. The screen service does not forward name methods and the client does not declare a protocol intersection (`any GemFooServiceProtocol & AddressInputResolving`) or a builder closure to reach the component's dependency — both hide a second dependency inside the first. `NetworkSelectorViewModel` needs only the dependency-free `GemChainService` and reads `GemChainService.shared` itself ([the fieldless exception](#8-services-are-injected-never-constructed-at-a-call-site)).
+A **shared component** — `AddressInputViewModel`, `SelectableListViewModel` — takes the Core service it needs by its own protocol: `AddressInputViewModel` and `NameRecordViewModel` take `any GemNameServiceProtocol` (`GemNameServiceInterface` on Android), and the parent view model receives that `nameService` as a plain constructor dependency beside its `service` and passes it down. The screen service does not forward name methods and the client does not declare a protocol intersection (`any GemFooServiceProtocol & AddressInputResolving`) or a builder closure to reach the component's dependency — both hide a second dependency inside the first. `SelectableListViewModel(networks:)` needs only the dependency-free `GemChainService` and reads `GemChainService.shared` itself ([the fieldless exception](#8-services-are-injected-never-constructed-at-a-call-site)).
 
 ### The parent vends the child model, the view never reaches in
 
@@ -1508,7 +1611,7 @@ A `GemFooService()` in a field initialiser or at file scope is a second instance
 - **Android** — provided in a Hilt module, injected. A Compose scene reads one instance from a `CompositionLocal` provided at `MainActivity` (`LocalChainService`) only for the dependency-free config services; a screen's Core answers come from its view model's service, never from a `CompositionLocal` inside a feature composable (a share link or a confirm button's acquire flow built there is a reach-through). A non-`@Composable` helper takes an explicit parameter — a `CompositionLocal` cannot be read outside a composable. Hilt scope and the requesting graph determine lifetime; `@Provides` alone guarantees neither screen scope nor deferred startup. Stateless composition may be shared. Mutable per-screen state belongs to a screen-lifetime instance or operation object, such as `GemConfirmation`, rather than an app singleton. Feature composables do not read screen services from a `CompositionLocal`.
 - **A value type or a namespace of statics** takes the service as a method parameter only when the answer genuinely requires that service's dependencies. A pure receiver-owned answer stays on the receiver according to § 6.
 
-Dependency-free FFI transport adapters are the exception: `GemSimulationFormatter` and `PriceAlertFormatter` may be constructed locally because they have no state to substitute. Do not extend that exception to a service, store, client or a type whose behavior can cross on its honest receiver.
+Dependency-free FFI transport adapters are the exception: `PriceAlertFormatter` may be constructed locally because it has no state to substitute. Do not extend that exception to a service, store, client or a type whose behavior can cross on its honest receiver.
 
 A fieldless Core rule object is the second exception. `GemAssetConfigService` and `GemConnectionService` carry no state, no store and no client, so a module-level lazy instance is not a second instance of anything — there is nothing to substitute and nothing to keep in step. Keep them there only while they back top-level extensions on a primitive that neither a composable nor a constructor can reach (`Chain.asset()`, `AssetId.icon()`, `ConnectionStatus.refreshInterval(kind)`); a caller that already has a view model asks its service instead. The same holds for the iOS `.shared` accessors in `Config.swift`: a leaf value model a view builds from a value — a row, a formatted address, a search predicate — has no constructor the composition root controls, so it reads the fieldless object directly. `ImportWalletTypeSceneViewModel` is that shape: it reads `GemChainService.shared` itself, so its parent vends it with no argument. What is never acceptable is a flow parent reaching for one to hand to a child: the parent takes the child's vendor from the factory, the way `ViewModelFactory` hands `ContactsSceneViewModel` its `ContactEditorSceneViewModel` builder. The composable reading one still [may not call it from its body](#keep-the-crossings-few).
 
@@ -1568,7 +1671,7 @@ Use the shared [`GemServiceError`](../core/gemstone/src/services/error.rs) for o
 pub enum GemConfirmError {
     ScanMemoRequired { symbol: String },
     BalanceMissing { asset_id: AssetId },
-    Sign { error: GemSignerError, chain: Chain, msg: String },
+    Sign { error: SignerError, chain: Chain, msg: String },
     ...
 }
 ```
@@ -1595,7 +1698,7 @@ The app **localizes Core's error directly** — it does not translate it into a 
 
 State what has been saved when a later step fails, whether the action can be retried, and how reconciliation repairs partial progress. Preserve intentional local-first behavior. A matching preference or unchanged row must not skip an unfinished required effect. Return existing structured outcomes/step failures where available; keep successful work and expose required failures consistently.
 
-Wallet price requests use USD. `GemPriceService` applies the selected fiat rate once and preserves the USD price for later conversion; never pass server-converted prices into that path. The independent widget pricing path may request its display currency directly.
+Wallet price requests use USD. `GemPriceService` applies the selected fiat rate once and preserves the USD price for later conversion; never pass server-converted prices into that path.
 
 [Price updates](../core/gemstone/src/services/price/mod.rs) commit a stream tick with one `GemPriceStore.save_rates_and_prices(currency, rates, conversion, prices)` transaction: Core selects the optional current-currency conversion and converts the tick's prices at that rate, and each adapter commits the changed rates, the repricing and the prices together, so screens observe one change per tick. A failed write rolls the whole tick back so an identical-rate retry still applies. [Price-alert commands](../core/gemstone/src/services/price_alert/mod.rs) write locally first: an API refusal rolls the added or deleted row back. Turning alerts on, by the switch or by adding an alert, asks for notification permission every time, even when the preference is already on, and writes through `GemDeviceService::set_price_alerts_enabled`, which syncs the device at once; a sync that fails leaves the preference for the next device sync to send, so there is nothing to retry. Add a durable queue only if a later recovery requirement needs it.
 
@@ -1634,7 +1737,7 @@ Test each domain rule at its Core owner. App tests verify mapping, wiring, navig
 
 A Core test double for a store or a port lives in the owning folder's `testkit.rs` (`#[cfg(test)] pub(crate) mod testkit;`), named after the trait it implements — `MemoryPreferencesStore`, `MemoryWalletStore`, `MemoryConnectionStore`, `TestWalletConnectSigner` — so a service test composes the doubles of every folder it depends on instead of writing one struct that implements six traits. Cross-cutting doubles (`TestAlienProvider`) live in `gemstone/src/testkit.rs`. A double that exists to probe one behavior of one test (a store that counts writes or delays a read) stays inline with that test.
 
-**A test never hand-rolls a double a testkit already ships.** A `struct` in a test module that implements `Client`, `Target` or a store trait is a stand-in nobody else uses: it drifts the moment the real trait grows a method, and it asserts the stand-in rather than the path the app takes. Take the double from the owning crate's `testkit` — enabled through that crate's `testkit` feature under `[dev-dependencies]`, never copied — and drive the real request through it:
+**A test never hand-rolls a double a testkit already ships.** A `struct` in a test module that implements `Client`, `Target` or a store trait is a stand-in nobody else uses: it drifts the moment the real trait grows a method, and it asserts the stand-in rather than the path the app takes. Take the double from the owning crate's `testkit` — compiled into every debug build, never behind a feature and never copied — and drive the real request through it:
 
 ```rust
 let client = AlgorandClient::new(MockClient::new().with_post_with_headers(|path, body, headers| {
@@ -1717,9 +1820,9 @@ Variant fields are named: `GetAccount(String)` does not say what the string is. 
 
 **Tests.** A client test over `MockClient` or `mock_jsonrpc_client` asserts behaviour the wire shape does not show: an envelope's failure branch, the paths a pagination loop produced, the body and content type of a broadcast, a merged credential header. Do not test `path()` by copying its implementation into the expectation. A wire-contract regression test uses an independently specified request and exercises the real client through its mock transport.
 
-**Redirects.** Backend clients are built from `gem_client::builder()`, which follows no redirects, so a provider key never travels to another host. A client opts in at its own construction only when its upstream is known to redirect.
+**Redirects.** Backend clients are built from `gem_reqwest::builder()`, which follows no redirects, so a provider key never travels to another host. A client opts in at its own construction only when its upstream is known to redirect.
 
-**Deliberate exceptions.** Two things stay on raw `reqwest` because they are not REST clients: the off-chain NFT metadata fetch (an arbitrary HTTPS URL read under a byte cap) and the egress node health probe (only the status matters). The OKX client sends the string it signed rather than a target, and the alien reqwest provider is the transport itself.
+**Deliberate exceptions.** Two things stay on raw `reqwest` because they are not REST clients: the off-chain NFT metadata fetch (an arbitrary HTTPS URL read under a byte cap) and the egress node health probe (only the status matters). The OKX client sends the string it signed rather than a target, and `gem_reqwest`'s `NativeProvider` is the transport itself.
 
 ## 13. Shapes that were tried and reverted
 
@@ -1771,7 +1874,7 @@ Apps carry Core-built transfer and action records instead of reconstructing them
 
 A swap's confirm data is owned by the confirm screen, not carried as final. The Swap tap builds it once without any signature, only so a complete `GemTransferData` crosses. `GemConfirmation` keeps the quote behind that data as a `ConfirmSwapQuote` with the time it was built. `GemConfirmation::load` asks the chosen provider again through `GemSwapService::requote` when that quote is older than `SwapProviderMode::quote_lifetime` (one minute on-chain, five minutes across chains, because a cross-chain build allocates a deposit) or, once, when the data reports a pending Permit2 permit and no quote is held to rebuild with. The existing refresh timer and Retry therefore refresh the quote, while a fee change right after opening asks nothing. A re-quote sends the transfer's value as it is: the fee reserve a max swap keeps back was applied by the first quote and lives in that value. `submit` signs the data the load produced, because a deposit-address provider allocates a new destination on every build and the load is what the scan and the fee saw; only a pending permit makes it sign the permit and rebuild from the held quote through `GemSwapService::transfer_with_permit`. A pending permit rides in `SwapQuoteData::permit2`, and the EVM load takes the provider's gas limit for it, as it does for a pending approval, because unsigned calldata cannot be estimated.
 
-A max swap of a native coin has one answer per provider, `Swapper::amount_mode`, and it must match the data the provider builds: `Flexible` for a deposit any amount can fill (the signer takes the fee off through `SignerInput::swap_value`), `Fixed` for a contract call that spends exactly the quoted value (the quote keeps the chain's fee reserve back through `max_quote_value_with_fee_reserve`). OKX builds contract calls and is `Fixed`; a `Flexible` mode on a contract provider quotes the full balance and fails the confirm amount check. Where the network fee is the whole cost of the transaction (`swapper::fees::max_amount_spends_all_but_fee`, which lives beside the reserve table because both are the swap's policy, not the chain's), the confirm load fits a `Fixed` max swap to `available - fee` through `max_swap_fit` and re-quotes at that value with `GemSwapService::requote_at`, so the reserve never becomes dust; elsewhere the reserve stays because the network charges rent or forwarding the fee does not show. The confirm header's pay leg shows the amount the fee load settled on, not the quoted one, so a deposit swap shows what leaves the wallet. Everything the confirm screen does for a swap — the held `ConfirmSwapQuote`, its lifetime rule, the max fit and the permit signing — lives in `services/confirm/swap.rs`; `transfer.rs` keeps the generic submit.
+A max swap of a native coin has one answer per provider, `Swapper::amount_mode`, and it must match the data the provider builds: `Flexible` for a deposit any amount can fill (`TransferAmountInput::calculate` takes the fee off and `sign_swap_transfer` signs that value as a plain transfer), `Fixed` for a contract call that spends exactly the quoted value (the quote keeps the chain's fee reserve back through `max_quote_value_with_fee_reserve`). OKX builds contract calls and is `Fixed`; a `Flexible` mode on a contract provider quotes the full balance and fails the confirm amount check. Where the network fee is the whole cost of the transaction (`swapper::fees::max_amount_spends_all_but_fee`, which lives beside the reserve table because both are the swap's policy, not the chain's), the confirm load fits a `Fixed` max swap to `available - fee` through `max_swap_fit` and re-quotes at that value with `GemSwapService::requote_at`, so the reserve never becomes dust; elsewhere the reserve stays because the network charges rent or forwarding the fee does not show. The confirm header's pay leg shows the amount the fee load settled on, not the quoted one, so a deposit swap shows what leaves the wallet. Everything the confirm screen does for a swap — the held `ConfirmSwapQuote`, its lifetime rule, the max fit and the permit signing — lives in `services/confirm/swap.rs`; `transfer.rs` keeps the generic submit.
 
 Quote order is a policy, not a sort: `swapper::ranking::rank_quotes` orders by output and then applies the `QuotePreference`s from `config::quote_preferences()` in order. The one preference today, `DustFreeMaxAmount { tolerance_bps }`, moves a quote that leaves nothing behind (a `Flexible` provider, or a `Fixed` one on a network where the fee is the whole cost) to the front of a max swap of a native coin when it is within the tolerance of the best output. A new preference is a variant with its own rule and test.
 
@@ -1781,7 +1884,7 @@ The signer's convention must be explicit and tested. HyperCore reduce orders int
 
 After replacing a path, check callers on both apps, including extension wrappers and implicit receiver calls, and match the receiver when methods share a name; what the replaced export then owes is in [no trivial exports](#no-trivial-exports). Platform ports implemented by the apps are different: Core is their caller.
 
-Types and conversions may become redundant after un-exporting a method. Keep `Gem` for the FFI surface and reuse the underlying domain type internally when the wrapper carries no distinct meaning. Do not expose an API solely so a mock can reconstruct the production result.
+Types and conversions may become redundant after un-exporting a method. `Gem` names the records, enums and services gemstone declares for the apps; a domain type the apps receive through `#[uniffi::remote]` keeps its own name (`TransferAmount`, `SignerError`), and a `Gem` alias or field-for-field copy of a domain type carries no meaning of its own, so reuse the domain type instead. Do not expose an API solely so a mock can reconstruct the production result.
 
 Use the existing [typed field transport](#field-types) and [generation contract](#ownership-is-not-transport) when removing redundant wrappers.
 
@@ -1819,13 +1922,13 @@ They stay separate. Hand-written code in `Gemstone` would compile in its Swift 5
 
 ### Android distribution channels come from one matrix
 
-`android/gradle/channels.gradle.kts` defines every channel (google, universal, huawei, solana, samsung, emerald, fdroid) and what each one links: the push module (FCM or stub), the review module (Google or stub), the WalletConnect implementation (Reown or no-op), ProGuard rules, update URL, and ABIs. Channels exist to satisfy different store and partnership constraints, so do not remove one or assume Google-only distribution.
+`android/gradle/channels.gradle.kts` defines every channel (google, universal, solana, emerald, fdroid) and what each one links or sets: the push module (FCM or stub), the review module (Google or stub), ProGuard rules, update URL, and ABIs. Channels exist to satisfy different store and partnership constraints, so do not remove one or assume Google-only distribution.
 
-The active channel is resolved once per Gradle invocation by `selectChannel()`: `-Pchannel=<name>` first, then inference from an `assemble<Channel>`/`bundle<Channel>` task name, then `google`. `fdroid` is the only channel that drops Firebase, Google services, and real WalletConnect, and it is always built alone with `-Pchannel=fdroid` (`android/reproducible/fdroid/build.sh`). Add or change a channel by editing the matrix only. Do not reintroduce `System.getenv` feature reads or hand-written product flavors: a second selector has to be hand-synced with the matrix, and an F-Droid build that misses its flag silently links Firebase and WalletConnect, which the F-Droid scanner rejects.
+The active channel is resolved once per Gradle invocation by `selectChannel()`: `-Pchannel=<name>` first, then inference from an `assemble<Channel>`/`bundle<Channel>` task name, then `google`. `fdroid` is the only channel that drops Firebase and Google services, and it is always built alone with `-Pchannel=fdroid` (`android/reproducible/fdroid/build.sh`). Add or change a channel by editing the matrix only. Do not reintroduce `System.getenv` feature reads or hand-written product flavors: a second selector has to be hand-synced with the matrix, and an F-Droid build that misses its flag silently links Firebase, which the F-Droid scanner rejects.
 
-### Rust build cache: kache locally, sccache in CI
+### Rust build cache: mbx locally, sccache in CI
 
-Developer machines use kache as the `rustc` wrapper (see `core/skills/setup.md`); CI keeps sccache with the GitHub Actions cache backend (`RUSTC_WRAPPER: sccache` in the workflows, `mozilla-actions/sccache-action` in `.github/actions/setup-rust-ci`). kache dedups content-addressed artifacts across worktrees and clean rebuilds better than sccache does, but CI's cache is independent of any developer machine and kache has no shared remote configured for this repository. The split is deliberate so CI caching cannot regress; switching CI needs a remote store (S3 bucket plus secrets) first. Do not change one side while touching the other.
+Developer machines use mbx through its Cargo shim (see [Core setup](../core/skills/setup.md)); CI keeps sccache with the GitHub Actions cache backend (`RUSTC_WRAPPER: sccache` in the workflows, `mozilla-actions/sccache-action` in `.github/actions/setup-rust-ci`). mbx shares compiled artifacts across worktrees and manages target storage and pruning. CI's cache is independent of developer machines; changing local cache setup does not authorize changing CI caching.
 
 ### Core source lives in this repository
 
@@ -1842,7 +1945,7 @@ Amount strings come from two sources that must be parsed differently. Confusing 
 
 ### iOS localization compiles to String Catalogs, accessors are generated in Core
 
-The localization generator writes one `.xcstrings` String Catalog per table (app, InfoPlist, widget) instead of per-language `.lproj/*.strings` files, and generates the typed `Localized.swift`/`WidgetLocalized.swift` accessors itself. SwiftGen is not used. Two constraints drove this:
+The localization generator writes one `.xcstrings` String Catalog per table (app, InfoPlist) instead of per-language `.lproj/*.strings` files, and generates the typed `Localized.swift` accessor itself. SwiftGen is not used. Two constraints drove this:
 
 - Xcode 26 can generate catalog symbols natively, but they are internal to the owning target; `Localization` is a shared SPM package consumed across the app, so the public accessor surface must be generated by our tooling.
 - The historical dotted iOS keys (`common.cancel`) cannot be derived from the underscore Fluent IDs (`common_maximum_value` vs `common.maximum_value`); the committed `Localizable.xcstrings` is the source of that mapping, which the generator reads back on every run. Do not delete the catalogs and regenerate from scratch — the dotted key mapping (and with it the `Localized.*` API) would be lost.
@@ -1882,20 +1985,19 @@ The table locates the existing owners and consumers; it is not proof that a scre
 | `GemReceiveService` | `GemReceiveSession` (the network list stays anchored to the asset the screen opened on) | `ReceiveSceneViewModel` | `ReceiveViewModel` |
 | `GemRecentActivityService` | — | `RecentsSceneViewModel`, and `RecentAssetsViewModel` vended by `SelectAssetSceneViewModel` and `PerpetualsSceneViewModel` | `RecentsViewModel` (+ `RecentActivityQuery`) |
 | `GemRecipientService` | — | `RecipientSceneViewModel` (+ `nameService`) | `RecipientViewModel` (+ `GemNameServiceInterface`) |
-| `GemRewardsService` | — | `RewardsSceneViewModel`, `CreateRewardsCodeViewModel`, `RedeemRewardsCodeViewModel` | `RewardsViewModel` |
+| `GemRewardsService` | — | `RewardsSceneViewModel`, `RewardsCodeViewModel` | `RewardsViewModel` |
 | `GemServiceStatus` | — | `ServiceStatusSceneViewModel` | `ServiceStatusViewModel` |
 | `GemSettingsService` | — | `SettingsSceneViewModel`, `PreferencesSceneViewModel`, `SecuritySceneViewModel` | `SettingsViewModel`, `PreferencesViewModel`, `SecurityViewModel` |
 | `GemSignMessageService` | — | `SignMessageSceneViewModel` | `SignMessageViewModel`, `AuthRequestViewModel` |
-| `GemStakeService` | — | `StakeSceneViewModel`, `DelegationSceneViewModel`, `EarnSceneViewModel` | `StakeViewModel`, `DelegationViewModel`, `EarnViewModel` |
+| `GemStakeService` | — | `StakeSceneViewModel`, `DelegationSceneViewModel`, `EarnSceneViewModel`, `ValidatorSelectSceneViewModel` | `StakeViewModel`, `DelegationViewModel`, `EarnViewModel`, `AmountStakeProvider` |
 | `GemSupportService` | — | `SupportChatSceneViewModel` (+ `SupportMessagesQuery`) | `SupportChatViewModel` (+ `SupportMessagesQuery`); sends go through `SupportMessagesCoordinator` behind `SendSupportMessage` |
 | `GemSwapQuoteService` | `GemSwapSession` | `SwapSceneViewModel` | `SwapViewModel` |
 | `GemTransactionDetailsService` | — | `TransactionSceneViewModel` | `TransactionViewModel` (with `WalletQuery`, `TransactionQuery`) |
 | `GemTransactionsService` | — | `TransactionsSceneViewModel` | `TransactionsViewModel` |
-| `GemWalletConnectService` | — | `WalletConnectorService`, `ConnectionsSceneViewModel` (+ `ConnectionsQuery`) | `ConnectionProposalViewModel`, `AuthRequestViewModel`, `ConnectionsViewModel` (+ `ConnectionsQuery`), `ConnectionViewModel` (+ `ConnectionQuery`); `WalletConnectCoordinator` behind `IsWalletConnectEnabled`, `PairWalletConnect`, `SyncWalletConnectSessions`, `DisconnectWalletConnection`, `ApproveWalletConnection`, `ApproveWalletConnectAuthentication` and `RespondWalletConnectRequest` (the Android counterpart of iOS `WalletConnectorService`: it initializes the Reown or no-op `WalletConnectClient` flavor port, pairs, approves, rejects and responds through it, and stores the sessions it settles) |
+| `GemWalletConnectService` | — | `WalletConnectorService`, `ConnectionsSceneViewModel` (+ `ConnectionsQuery`) | `ConnectionProposalViewModel`, `AuthRequestViewModel`, `ConnectionsViewModel` (+ `ConnectionsQuery`), `ConnectionViewModel` (+ `ConnectionQuery`); `WalletConnectCoordinator`, which restores `GemWalletConnectClient` at launch when the store has sessions |
 | `GemWalletHomeService` | — | `WalletSceneViewModel`, `NetworkAssetsSceneViewModel` | `WalletViewModel`, `NetworkAssetsViewModel` (+ `AssetsQuery`); `GetWalletHomeState` (keeps the wallet home state, composed from `AssetFiatValuesQuery`, `PerpetualWalletBalanceQuery`, `BannersQuery`, `NFTQuery` and the `GetActiveAssetsInfo` rows, in memory from start for `WalletViewModel` and `AppViewModel`), `GetWalletAssets` (keeps the wallet's asset rows, read through `AssetsQuery`, in memory from start for the stored first frame of the asset, chart, stake and receive screens) and `GetActiveAssetsInfo` (keeps the wallet list rows built from them, warmed at start for `WalletViewModel` and `GetWalletHomeState`) |
 | `GemWalletService` | — | onboarding and manage-wallet view models, and `WalletImageSceneViewModel` for the avatar (`WalletDetailSceneViewModel` exports the secret through `export_secret`) | `CreateWalletViewModel`, `ImportWalletViewModel`, `WalletsViewModel` (`set_current_wallet_id`, `delete_wallet`, `set_pinned`), `WalletDetailViewModel` (`rename`, `delete_wallet`, with `WalletQuery`), `SecretDataViewModel` (`export_secret`), `WalletImageViewModel` (with `WalletQuery`, `NFTQuery`); `GetAllWallets` (keeps the Core wallet sections, read through `WalletListItemsQuery`, in memory for `WalletsViewModel`) |
 | `GemWalletSessionService` | — | `RootSceneViewModel`, `NavigationRouter` | `AppViewModel`, `NotificationNavigation`; `SessionCoordinator` behind `GetSession`, `GetCurrentWalletId`, `GetCurrentCurrency` and `SetCurrentCurrency` (keeps the current wallet, observed through the stored wallet id and `WalletQuery`, and the currency set up from `GemPreferencesService` in one eagerly shared `StateFlow` that screens and coordinators read synchronously) |
-| `GemWidgetService` | — | — (the iOS widget never links Gemstone; see [the iOS project overview](../ios/skills/project-overview.md)) | `WidgetCoinUIModel` and `WidgetPriceSyncWorker` through `WidgetEntryPoint` |
 
 ### Composition and lifecycle services
 
@@ -1923,8 +2025,8 @@ These primarily serve Core composition or native lifecycle integration. Reuse th
 | `GemSubscriptionService` | composed by `device` |
 | `GemAppStartService` | iOS `OnstartService`, Android `MainViewModel` — launch orchestration, not a screen |
 | `GemConnectionService` | iOS `ConnectionStatusObserver`, Android `ConnectionStatusObserver`, whose refresh intervals view models observe through the `ObserveRefreshInterval` port |
+| `GemWalletConnectClient` | iOS `WalletConnectorService`, Android `WalletConnectCoordinator` behind `PairWalletConnect`, `SyncWalletConnectSessions`, `DisconnectWalletConnection`, `ApproveWalletConnection`, `ApproveWalletConnectAuthentication` and `RespondWalletConnectRequest` — the WalletConnect relay protocol behind the connection screens, not a screen |
 | `GemPerpetualStreamService` | `HyperliquidObserverService` on both apps; Android view models subscribe through its `PerpetualObserver` port |
-| `GemPushNotificationService` | iOS `NavigationRouter`, Android notification routing |
 | `GemTransactionStateService` | composed by `confirm`; tracked off-thread by the `TransactionStatusService` port on both apps |
 | `GemSecurityService` | iOS `BiometryAuthenticationService` (used by `LockSceneViewModel`), Android `LockTimer` |
 
@@ -1948,7 +2050,7 @@ Native hosts and adapters retain platform work while delegating shared behavior 
 | [`AppService/OnstartService`](../ios/Packages/FeatureServices/AppService/OnstartService.swift) | OS security checks, URL cache and launch orchestration |
 | [`ConnectionStatusService`](../ios/Packages/FeatureServices/ConnectionStatusService) | Connectivity |
 | [`StreamService`](../ios/Packages/FeatureServices/StreamService) | Native socket observation and cancellation; `GemStreamService` owns session preparation, subscriptions, and currency selection on both apps |
-| [`WalletConnectorService`](../ios/Packages/FeatureServices/WalletConnectorService) | Reown/WalletConnect SDK integration |
+| [`WalletConnectorService`](../ios/Packages/FeatureServices/WalletConnectorService) | WalletConnect relay socket and the events of `GemWalletConnectClient` |
 | [`SystemServices`](../ios/Packages/SystemServices) | Connectivity, image gallery, local store |
 
 Both apps consume the same Core decisions, but may reach them through different integration surfaces. The exceptions below explain those differences.
@@ -1959,7 +2061,7 @@ These choices explain apparent parity gaps. They do not authorize copying shared
 
 | Area | Contract |
 |---|---|
-| Authentication | WalletConnect one-click auth is Android-only. Android gates secret reads at each call site and, when authentication is enabled, wraps the wallet-password keyset with a Keystore key that needs a recent device credential or strong biometric; iOS gates the secret read itself. The iOS app lock unlocks only after reading its access-controlled lock key through the context that passed authentication; Android unlocks on the prompt result. While the lock is on, iOS covers the app at once when it goes to the background and after a short grace when it stays inactive; the Face ID, passcode and notification permission prompts start only in `BiometryAuthenticationService`, protected `LocalKeystorePassword` reads and `PushNotificationEnablerService`, which mark them on the shared `SystemPrompt`; an inactive spell that one of them is part of stays uncovered until Gem is active again or goes to the background. Android draws a plain cover in Gem's background color in its own window when focus leaves every Gem window or Gem stops (`PrivacyCover`), with the biometric prompt and the notification permission request marked the same way, and keeps the saved recent apps preview hidden. On both, the cover never starts the lock period: it starts when Gem goes to the background (iOS) or stops (Android), and is checked once when Gem is active or starts again; Android checks it before Gem draws, so the cover comes off at once while the lock period has not passed. A new Android caller must request authentication. Wallet auth uses the Ethereum signature scheme (`AUTH_CHAIN`) on every chain; rejecting other schemes is intentional. |
+| Authentication | Android gates secret reads at each call site and, when authentication is enabled, wraps the wallet-password keyset with a Keystore key that needs a recent device credential or strong biometric; iOS gates the secret read itself. The iOS app lock unlocks only after reading its access-controlled lock key through the context that passed authentication; Android unlocks on the prompt result. While the lock is on, iOS covers the app at once when it goes to the background and after a short grace when it stays inactive; the Face ID, passcode and notification permission prompts start only in `BiometryAuthenticationService`, protected `LocalKeystorePassword` reads and `PushNotificationEnablerService`, which mark them on the shared `SystemPrompt`; an inactive spell that one of them is part of stays uncovered until Gem is active again or goes to the background. Android draws a plain cover in Gem's background color in its own window when focus leaves every Gem window or Gem stops (`PrivacyCover`), with the biometric prompt and the notification permission request marked the same way, and keeps the saved recent apps preview hidden. On both, the cover never starts the lock period: it starts when Gem goes to the background (iOS) or stops (Android), and is checked once when Gem is active or starts again; Android checks it before Gem draws, so the cover comes off at once while the lock period has not passed. A new Android caller must request authentication. Wallet auth uses the Ethereum signature scheme (`AUTH_CHAIN`) on every chain; rejecting other schemes is intentional. |
 | Refresh | Wallet home receives socket prices and refreshes on pull; it intentionally has no interval timer. Socket reconnect delay is capped at 30 seconds. `debugLog` and stream diagnostic logging compile out in release. |
 | One-sided features | iOS support-image previews use `image_file`; Android uses post-search `sync_assets` and invalid-mnemonic highlighting. Developer tools may differ (`deeplink_url` on iOS, `platform_store` on Android). Add the counterpart only when the feature is required. |
 | Equivalent integration | Both apps choose the collectible receive network through `GemSelectAssetType::ReceiveCollection`. Payment prefills reach iOS through `GemAmountTransfer::prefilled_amount` and Android through Core-built `GemRecipientNext::Amount` carried in navigation. Perpetual banners use native navigation on each app; both observable preference adapters call `GemPreferencesService.set_perpetual_enabled`. |

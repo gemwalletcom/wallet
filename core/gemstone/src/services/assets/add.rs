@@ -5,7 +5,7 @@ use std::sync::Arc;
 use primitives::{Asset, AssetId, Chain, Wallet};
 
 use super::rules;
-use crate::models::list::{GemListRow, GemListRowTitle, GemListSection, GemNoticeKind};
+use crate::models::list::{GemGroup, GemListRow, GemListRowTitle, GemNoticeKind};
 use crate::services::assets::GemAssetsService;
 use crate::services::balance::GemBalanceService;
 use crate::services::error::{GemServiceError, required_account};
@@ -58,18 +58,18 @@ impl GemAddAssetSession {
         }
     }
 
-    fn sections(&self, explorer: Option<BlockExplorerLink>) -> Vec<GemListSection> {
+    fn sections(&self, explorer: Option<BlockExplorerLink>) -> Vec<GemGroup> {
         let text = |title: GemListRowTitle, value: String| GemListRow::Text { title, value };
         match &self.asset {
-            Some(asset) => once(GemListSection::untitled(vec![
+            Some(asset) => once(GemGroup::untitled(vec![
                 text(GemListRowTitle::Name, asset.name.clone()),
                 text(GemListRowTitle::Symbol, asset.symbol.clone()),
                 text(GemListRowTitle::Decimals, asset.decimals.to_string()),
                 text(GemListRowTitle::Type, asset.asset_type.as_ref().to_string()),
             ]))
-            .chain(explorer.map(|link| GemListSection::untitled(vec![GemListRow::explorer(&link)])))
+            .chain(explorer.map(|link| GemGroup::untitled(vec![GemListRow::explorer(&link)])))
             .collect(),
-            None if self.failed => vec![GemListSection::untitled(vec![GemListRow::Notice {
+            None if self.failed => vec![GemGroup::untitled(vec![GemListRow::Notice {
                 title: GemListRowTitle::Error,
                 message: Some(GemLocalizedText::InvalidTokenId),
                 kind: GemNoticeKind::Error,
@@ -97,7 +97,11 @@ impl GemAddAssetSession {
     }
 
     pub fn on_address(&self, address: String) -> Self {
-        self.cleared(self.chain, address.trim().to_string())
+        let address = address.trim();
+        if address == self.address {
+            return self.clone();
+        }
+        self.cleared(self.chain, address.to_string())
     }
 
     pub fn on_loading(&self) -> Self {
@@ -186,7 +190,7 @@ impl GemAddAssetService {
         }
     }
 
-    pub fn sections(&self, session: GemAddAssetSession) -> Vec<GemListSection> {
+    pub fn sections(&self, session: GemAddAssetSession) -> Vec<GemGroup> {
         let explorer = session.asset.as_ref().and_then(|asset| self.explorer.get_token_url(&asset.id));
         session.sections(explorer)
     }
@@ -236,6 +240,16 @@ mod session_tests {
         assert_eq!(found.view_state().button, GemButtonState::Enabled);
         assert_eq!(found.on_adding(true).view_state().button, GemButtonState::Loading);
         assert_eq!(found.on_adding(true).on_adding(false).view_state().button, GemButtonState::Enabled);
+    }
+
+    #[test]
+    fn test_the_same_address_keeps_the_lookup() {
+        let address = "0xabc".to_string();
+        let found = GemAddAssetSession::new(Some(Chain::Ethereum)).on_address(address.clone()).on_found(Chain::Ethereum, address.clone(), Asset::mock());
+        let failed = GemAddAssetSession::new(Some(Chain::Ethereum)).on_address(address.clone()).on_failed(Chain::Ethereum, address.clone());
+
+        assert_eq!(found.on_address(" 0xabc ".to_string()), found, "spaces are not part of the address");
+        assert_eq!(failed.on_address(address), failed);
     }
 
     #[test]
@@ -290,13 +304,13 @@ mod tests {
         assert_eq!(
             session.on_found(Chain::Ethereum, String::new(), Asset::from_chain(Chain::Ethereum)).sections(Some(link)),
             vec![
-                GemListSection::untitled(vec![
+                GemGroup::untitled(vec![
                     text(GemListRowTitle::Name, "Ethereum"),
                     text(GemListRowTitle::Symbol, "ETH"),
                     text(GemListRowTitle::Decimals, "18"),
                     text(GemListRowTitle::Type, "NATIVE"),
                 ]),
-                GemListSection::untitled(vec![GemListRow::Explorer {
+                GemGroup::untitled(vec![GemListRow::Explorer {
                     title: GemLocalizedText::ViewOn { name: "Etherscan".to_string() },
                     url: "https://etherscan.io/token/0xabc".to_string(),
                 }]),
@@ -310,7 +324,7 @@ mod tests {
 
         assert_eq!(
             failed.sections(None),
-            vec![GemListSection::untitled(vec![GemListRow::Notice {
+            vec![GemGroup::untitled(vec![GemListRow::Notice {
                 title: GemListRowTitle::Error,
                 message: Some(GemLocalizedText::InvalidTokenId),
                 kind: GemNoticeKind::Error,

@@ -16,11 +16,13 @@ mod tests {
     use super::*;
     use crate::models::{Effect, GasObject, GasUsed, Owner, Status};
     use num_bigint::BigUint;
+    use primitives::DateTime;
 
     #[test]
     fn test_map_transaction_status() {
         let digest = Digest {
             digest: "test".to_string(),
+            sender: None,
             effects: Effect {
                 gas_used: GasUsed {
                     computation_cost: BigUint::from(1000u32),
@@ -34,7 +36,7 @@ mod tests {
             move_call_packages: Vec::new(),
             balance_changes: None,
             events: vec![],
-            timestamp_ms: 1234567890,
+            timestamp: DateTime::from_timestamp_millis(1_234_567_890),
         };
 
         let update = map_transaction_status(digest);

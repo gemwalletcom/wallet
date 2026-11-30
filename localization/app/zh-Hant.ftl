@@ -6,6 +6,7 @@ common_done = 完畢
 common_add = 新增
 common_close = 關閉
 common_back = 返回
+common_available_in = %@後可用。
 common_maximum_value = 最大值為 %@
 common_minimum_value = 最小值為 %@
 common_secret_phrase = 助記詞
@@ -100,6 +101,8 @@ wallet_add_token_title = 新增代幣
 wallet_sell = 出售
 wallet_receive_collection = 接收 NFT 藏品
 wallet_more = 更多
+wallet_backup = 備份
+wallet_advanced = 進階
 wallet_import_contract_address_field = 合約或代幣ID
 wallet_import_address_warning = 可以查看此地址的餘額和交易，但**不能發送或出售資金**。
 wallet_deposit = 轉入
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = 助記詞中包含無效單字：%@
 errors_import_invalid_private_key = 無效的私鑰
 errors_keystore_access = 無法在此裝置上存取該錢包的金鑰。如持有該錢包的助記詞，請移除該錢包並重新匯入以恢復存取。
 errors_wallet_account_missing = 此錢包沒有此網路的帳戶
+errors_invalid_request = 此請求無效，無法完成。
 errors_invalid_url = 無效的網址
 errors_error_occurred = 出錯了！
 errors_invalid_network_id = 無效的網路ID
@@ -239,7 +243,8 @@ errors_dust_threshold = 交易失敗，因為金額太小，無法滿足 %@ 網�
 errors_swap_no_quote_available = 暫無報價
 errors_swap_not_supported_asset = 不支援此資產。
 errors_connections_no_supported_wallets = 目前沒有支援的錢包可用。
-errors_connections_unsupported_chain = 不支援指定的區塊鏈。
+errors_connections_unsupported_chain = 此連線需要不支援的網路。
+errors_connections_unsupported_features = 此連線需要不支援的功能。
 errors_authentication_unavailable = 此裝置未設定身分驗證。請在裝置設定中開啟生物辨識或密碼。
 errors_authentication_locked_out = 失敗次數過多，請稍後再試。
 errors_authentication_failed = 身分驗證失敗，請重試。
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = 權限
 wallet_connect_permissions_view_balance = 查看餘額和交易紀錄
 wallet_connect_permissions_approval_requests = 傳送授權請求
 wallet_connect_request_expired = 請求已過期
+wallet_connect_return_to_app = 返回 %@
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = 若遺失私鑰，將無法存取錢
 private_key_do_not_share_title = 切勿洩漏私鑰！
 private_key_do_not_share_description = 任何人只要擁有私鑰，就能完全控制這個帳戶！
 private_key_screenshot_detected_description = 螢幕截圖可能會被其他應用程式存取；以此方式儲存私鑰會帶來外洩風險。
+private_key_export_reminder_intro = 私鑰可完全存取此帳戶。
+private_key_export_reminder_keep_safe_subtitle = 任何擁有私鑰的人都能使用此帳戶。
+private_key_export_reminder_do_not_share_subtitle = 任何人、網站或應用程式都不應向您索取私鑰。
+private_key_export_reminder_no_recovery_title = 被盜資金無法追回
+private_key_export_reminder_no_recovery_subtitle = 資金一旦被他人轉走，將無法退回。
+private_key_scope_shared = 此私鑰同時控制您在 %@ 網路上的帳戶。
+private_key_accounts_info = 助記詞已經備份了這些帳戶。只有需要在其他錢包中使用某個帳戶時，才匯出私鑰。
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = 出售%@
 
 # Info
 
-info_region_unavailable_description = 此功能在目前所在地區無法使用。是否可用取決於當地規定和服務提供者的要求。
+info_region_unavailable_description = 此功能在目前所在地區（%@）無法使用。是否可用取決於當地規定和服務提供者的要求。所在地區會根據您的 IP 位址判斷。
 
 info_network_fee_title = 網路手續費
 info_watch_wallet_title = 觀察錢包
@@ -577,10 +590,12 @@ info_payment_verification_title = 付款身分驗證
 info_payment_verification_description = 商家在付款前需要您提供更多資訊。
 info_network_fee_description = 在 %@ 網路上的每筆交易都需要以 %@ 支付給礦工的手續費，以處理交易，Gem Wallet 不收取此費用。網路手續費會根據網路使用情況而有所不同。
 info_transaction_error_description = 由於錯誤（例如資金不足、輸入無效或網路拒絕）導致交易無法完成。請查看詳細資訊並重試。
+info_transaction_refunded_description = 兌換未能完成，供應商已將資金退回您的錢包。
 info_transaction_pending_description = 交易已提交並正在等待網路確認。處理時間可能有所不同。請回來查看更新。
 info_estimated_confirmation_description = 此估算是根據交易手續費和 %@ 網路目前的負載情況得出。實際確認時間可能變動，無法保證。
 info_transaction_success_description = 交易已完成並在網路上確認。可以查看詳細資訊來驗證其狀態。
 info_lock_time_description = 解鎖等待期（也稱解質押期或解凍期）是指發起解除質押後，質押資產暫時無法使用的等待時間。
+info_stake_activating_description = 您的質押已收到，正在準備產生獎勵。無需您進行任何操作即可變為啟用；等待時間取決於網路和質押服務商。
 info_price_impact_description = 價格影響表示交易對價格的衝擊。價格影響越大，收到的代幣越少，可能因為流動性低或交易金額大。
 info_slippage_description = 滑點是指交易預期價格與實際成交價格之間的差異。
 info_asset_status_unverified_description = 未驗證代幣是指未經可信任第三方服務充分驗證的代幣。它們可能因空投、轉帳或手動匯入而出現在錢包中。
@@ -723,7 +738,7 @@ rewards_title = 積分
 rewards_share_text = 透過我的邀請連結加入 Gem Wallet，即可獲得積分：%@
 rewards_my_referral_code = 我的邀請碼
 rewards_invite_friends_title = 邀請好友
-rewards_invite_friends_description = 每邀請一位好友加入，即可獲得 %@ 積分。
+rewards_invite_friends_description = 每邀請一位好友加入，即可獲得 %@。
 rewards_referral_code = 邀請碼
 rewards_invited_by = 邀請者
 rewards_points = 積分

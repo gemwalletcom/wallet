@@ -6,17 +6,12 @@ pub use crate::models::position::{AssetPositions, MarginSummary};
 pub use crate::models::spot::OrderbookLevel;
 use crate::models::user::{AgentSession, DelegatorHistoryDelta, DelegatorHistoryUpdate, DelegatorWithdrawalDelta};
 use crate::models::websocket::HyperliquidSubscription;
-#[cfg(test)]
 use crate::rpc::client::HyperCoreClient;
 #[cfg(test)]
 use crate::{config::HypercoreConfig, provider::preload_cache::HyperCoreCache};
-#[cfg(test)]
 use gem_client::{ClientError, testkit::MockClient};
-#[cfg(test)]
 use primitives::InMemoryPreferences;
-#[cfg(test)]
 use serde_json::Value;
-#[cfg(test)]
 use std::sync::{Arc, Mutex};
 
 impl AssetPositions {
@@ -24,19 +19,11 @@ impl AssetPositions {
         Self {
             asset_positions: vec![],
             margin_summary: MarginSummary {
-                account_value: "10000".to_string(),
-                total_ntl_pos: "5000".to_string(),
-                total_raw_usd: "5000".to_string(),
-                total_margin_used: "2000".to_string(),
+                account_value: 10000.0,
+                total_ntl_pos: 5000.0,
+                total_margin_used: 2000.0,
             },
-            cross_margin_summary: MarginSummary {
-                account_value: "10000".to_string(),
-                total_ntl_pos: "5000".to_string(),
-                total_raw_usd: "5000".to_string(),
-                total_margin_used: "2000".to_string(),
-            },
-            cross_maintenance_margin_used: "1000".to_string(),
-            withdrawable: "8000".to_string(),
+            withdrawable: 8000.0,
         }
     }
 }
@@ -57,8 +44,8 @@ impl OpenOrder {
 impl HypercorePortfolioTimeframeData {
     pub fn mock(vlm: &str) -> Self {
         Self {
-            account_value_history: vec![HypercoreDataPoint { timestamp_ms: 1640995200000, value: 1000.0 }],
-            pnl_history: vec![HypercoreDataPoint { timestamp_ms: 1640995200000, value: 50.0 }],
+            account_value_history: vec![HypercoreDataPoint::from((1_640_995_200_000, "1000".to_string()))],
+            pnl_history: vec![HypercoreDataPoint::from((1_640_995_200_000, "50".to_string()))],
             vlm: vlm.to_string(),
         }
     }
@@ -158,7 +145,6 @@ impl HyperCoreCache {
     }
 }
 
-#[cfg(test)]
 impl HyperCoreClient<MockClient> {
     pub fn mock() -> Self {
         Self::mock_with_client(MockClient::new())

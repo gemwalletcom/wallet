@@ -2,12 +2,12 @@ use std::error::Error;
 use std::sync::Arc;
 
 use super::repository::Repository;
-use cacher::DeviceStreamCacher;
+use cacher::CacherClient;
 use localizer::LanguageLocalizer;
 use primitives::{Device, StreamEvent, SupportMessage, SupportStreamEvent, SupportTypingStatus};
 use push_notification::{GorushNotification, PushNotification, PushNotificationSupport, PushNotificationTypes};
 use streamer::{NotificationsPayload, StreamProducerQueue};
-use support::markdown_plain_text;
+use support::support_message_notification_text;
 
 use super::constants::{EVENT_CONVERSATION_TYPING_OFF, EVENT_CONVERSATION_TYPING_ON, EVENT_MESSAGE_CREATED};
 use super::model::ChatwootWebhookPayload;
@@ -21,11 +21,11 @@ pub struct SupportWebhookResult {
 pub struct SupportClient {
     repository: Arc<dyn Repository>,
     stream_producer: Arc<dyn StreamProducerQueue>,
-    device_stream: Arc<dyn DeviceStreamCacher>,
+    device_stream: CacherClient,
 }
 
 impl SupportClient {
-    pub(crate) fn new(repository: Arc<dyn Repository>, stream_producer: Arc<dyn StreamProducerQueue>, device_stream: Arc<dyn DeviceStreamCacher>) -> Self {
+    pub(crate) fn new(repository: Arc<dyn Repository>, stream_producer: Arc<dyn StreamProducerQueue>, device_stream: CacherClient) -> Self {
         Self { repository, stream_producer, device_stream }
     }
 
@@ -69,8 +69,8 @@ impl SupportClient {
             return None;
         }
 
-        let title = LanguageLocalizer::new_with_language(device.locale.as_ref()).notification_support_new_message_title();
-        let message = markdown_plain_text(payload.content.as_deref().unwrap_or_default());
+        let title = LanguageLocalizer::new_with_language(device.locale.as_ref()).support_new_message_title();
+        let message = support_message_notification_text(payload.content.as_deref().unwrap_or_default());
         let data = PushNotification {
             notification_type: PushNotificationTypes::Support,
             data: serde_json::to_value(PushNotificationSupport {}).ok(),
@@ -116,6 +116,16 @@ mod tests {
     }
 
     #[test]
+    fn test_build_notification_message_with_link() {
+        let payload: ChatwootWebhookPayload =
+            serde_json::from_str(r#"{"event": "message_created", "message_type": "outgoing", "private": false, "content": "Read the **swap fees** guide in [Docs](https://docs.gemwallet.com/faq/swap-fees)."}"#).unwrap();
+
+        let notification = SupportClient::build_notification(&Device::mock(), &payload).unwrap();
+
+        assert_eq!(notification.message, "Read the swap fees guide in Docs.");
+    }
+
+    #[test]
     fn test_build_notification_conversation_updated() {
         let payload: ChatwootWebhookPayload = serde_json::from_str(include_str!("../../testdata/chatwoot_conversation_updated.json")).unwrap();
 
@@ -144,8 +154,10 @@ mod tests {
 
     #[test]
     fn test_user_message_is_not_streamed() {
-        let payload: ChatwootWebhookPayload =
-            serde_json::from_str(r#"{"id":1,"conversation":{"id":2,"meta":{"sender":{"custom_attributes":{"device_id":"test-device"}}}},"event":"message_created","message_type":"incoming","private":false,"content":"from user","content_type":"text","created_at":1780601365}"#).unwrap();
+        let payload: ChatwootWebhookPayload = serde_json::from_str(
+            r#"{"id":1,"conversation":{"id":2,"meta":{"sender":{"identifier":"test-device"}}},"event":"message_created","message_type":"incoming","private":false,"content":"from user","content_type":"text","created_at":1780601365}"#,
+        )
+        .unwrap();
 
         let message = payload.support_message().unwrap();
 

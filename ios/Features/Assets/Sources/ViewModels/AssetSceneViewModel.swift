@@ -2,13 +2,12 @@
 
 import Components
 import struct Gemstone.GemAssetBalanceRow
+import enum Gemstone.GemAssetBannerDestination
 import enum Gemstone.GemAssetDetailRow
 import struct Gemstone.GemAssetDetails
 import struct Gemstone.GemAssetDetailsInput
 import protocol Gemstone.GemAssetDetailsServiceProtocol
 import enum Gemstone.GemAssetOption
-import enum Gemstone.GemBannerButton
-import enum Gemstone.GemBannerDestination
 import struct Gemstone.GemBannerKey
 import struct Gemstone.GemEmptyState
 import enum Gemstone.GemHeaderButtonAction
@@ -164,10 +163,6 @@ public final class AssetSceneViewModel: Sendable {
         }
     }
 
-    func verificationStatus(_ details: GemAssetDetails) -> VerificationStatus? {
-        details.verificationStatus?.toPrimitives()
-    }
-
     var swapAssetType: SelectedAssetType {
         .swap(details.swapPair.payAssetId, details.swapPair.receiveAssetId)
     }
@@ -208,7 +203,7 @@ public extension AssetSceneViewModel {
         isPresentingAssetSheet = .info(GemInfoTopic.watchWallet.infoSheet)
     }
 
-    internal func onSelectBanner(destination: GemBannerDestination) {
+    internal func onSelectBanner(destination: GemAssetBannerDestination) {
         switch destination {
         case .stake:
             onSelectStake()
@@ -219,13 +214,6 @@ public extension AssetSceneViewModel {
             onSelectPerpetuals?()
         case let .url(url):
             onSelect(url: URL(string: url))
-        }
-    }
-
-    internal func onSelectBanner(button: GemBannerButton) {
-        switch button {
-        case .buy: onSelectBuy()
-        case .receive: onSelectReceive()
         }
     }
 
@@ -287,9 +275,8 @@ public extension AssetSceneViewModel {
         }
     }
 
-    func onSelectTokenStatus() {
-        guard let status = verificationStatus(details) else { return }
-        isPresentingAssetSheet = .info(GemInfoTopic.assetStatus(status: status.toGem()).infoSheet)
+    func onInfo(_ topic: GemInfoTopic) {
+        isPresentingAssetSheet = .info(topic.infoSheet)
     }
 
     func onSelectPendingUnconfirmedInfo() {

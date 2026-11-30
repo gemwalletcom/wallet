@@ -1,8 +1,7 @@
 use std::sync::Mutex;
 
 use async_trait::async_trait;
-use chrono::NaiveDateTime;
-use primitives::{Asset, AssetId, Chain, Device, NotificationData, ScanAddress, TransactionType};
+use primitives::{Asset, AssetId, Chain, DateTime, Device, NotificationData, ScanAddress, TransactionType};
 use storage::{DatabaseError, DeviceFilter, DeviceUpdate, NewNotification};
 
 use crate::notifications::repository::Repository;
@@ -10,9 +9,14 @@ use crate::notifications::repository::Repository;
 #[derive(Default)]
 pub(crate) struct MemoryNotificationsRepository {
     device_updates: Mutex<Vec<(Vec<DeviceFilter>, Vec<DeviceUpdate>)>>,
+    scan_addresses: Vec<ScanAddress>,
 }
 
 impl MemoryNotificationsRepository {
+    pub(crate) fn new(scan_addresses: Vec<ScanAddress>) -> Self {
+        Self { scan_addresses, ..Self::default() }
+    }
+
     pub(crate) fn device_updates(&self) -> Vec<(Vec<DeviceFilter>, Vec<DeviceUpdate>)> {
         self.device_updates.lock().unwrap().clone()
     }
@@ -28,7 +32,7 @@ impl Repository for MemoryNotificationsRepository {
         Ok(vec![])
     }
 
-    async fn get_device_notifications(&self, device_id: String, _since: Option<NaiveDateTime>, _limit: usize) -> Result<(Device, Vec<NotificationData>), DatabaseError> {
+    async fn get_device_notifications(&self, device_id: String, _since: Option<DateTime>, _limit: usize) -> Result<(Device, Vec<NotificationData>), DatabaseError> {
         Err(DatabaseError::not_found("Device", device_id))
     }
 
@@ -37,15 +41,26 @@ impl Repository for MemoryNotificationsRepository {
     }
 
     async fn update_devices(&self, filters: Vec<DeviceFilter>, updates: Vec<DeviceUpdate>) -> Result<usize, DatabaseError> {
+        let count = filters
+            .iter()
+            .map(|filter| match filter {
+                DeviceFilter::Ids(ids) => ids.len(),
+                DeviceFilter::IsPushEnabled(_) | DeviceFilter::CreatedBetween { .. } => 0,
+            })
+            .sum();
         self.device_updates.lock().unwrap().push((filters, updates));
-        Ok(1)
+        Ok(count)
     }
 
-    async fn get_scan_address(&self, _chain: Chain, address: String) -> Result<ScanAddress, DatabaseError> {
-        Err(DatabaseError::not_found("ScanAddress", address))
+    async fn get_scan_address(&self, chain: Chain, address: String) -> Result<ScanAddress, DatabaseError> {
+        self.scan_addresses
+            .iter()
+            .find(|scan_address| scan_address.chain == chain && scan_address.address == address)
+            .cloned()
+            .ok_or_else(|| DatabaseError::not_found("ScanAddress", address))
     }
 
-    async fn get_addresses_with_transactions(&self, _chain: Chain, _kinds: Vec<TransactionType>, _since: NaiveDateTime) -> Result<Vec<String>, DatabaseError> {
+    async fn get_addresses_with_transactions(&self, _chain: Chain, _kinds: Vec<TransactionType>, _since: DateTime) -> Result<Vec<String>, DatabaseError> {
         Ok(vec![])
     }
 }

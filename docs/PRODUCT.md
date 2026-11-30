@@ -8,13 +8,20 @@ Before changing how an area works, read its page. A change that breaks a rule wr
 
 **Secure.** The user always sees what they are about to sign: amount, recipient, network and fee. Nothing is signed or sent without that screen. A Secret Phrase or private key never leaves the device's secure storage and never reaches a log, a screenshot or an unprotected clipboard. When something security-related is missing or unsupported, the wallet refuses instead of guessing.
 
-**Fast.** Whatever the app already knows shows at once; a refresh updates it in place and never blanks the screen. Independent requests start together and none waits for a slower one. When one source fails, the others still show; the failed one keeps its last known values. Speed of use comes first: the app is kept small only where that costs no noticeable speed.
+**Fast.** Whatever the app already knows shows in the screen's first frame, never after an empty or loading frame; a refresh updates it in place and never blanks the screen. Independent requests start together and none waits for a slower one. When one source fails, the others still show; the failed one keeps its last known values. Speed of use comes first: the app is kept small only where that costs no noticeable speed.
 
 **Native.** Each app looks and feels like a first-class app of its platform: system navigation, sheets, share, paste, biometrics and the user's locale for numbers and dates. A menu, long-press or toolbar, splits its actions into groups with the platform's own divider: copying and opening, then the actions on the item, then anything destructive, last. Both apps follow the same rules and make the same decisions; only the drawing is platform-specific. Where the apps differ, the area's Platform differences table says so and why; any other difference is a bug.
 
 **Simple.** Every screen uses patterns the user already knows: a list of rows, a sheet, a segmented picker, a button that says what it does. The same thing looks and works the same everywhere in the app: one asset row, one address row, one confirmation screen, one way to copy, one way to pick an asset. A new screen copies an existing one rather than inventing a layout. Each screen asks for one decision at a time, shows the outcome where the action happened, and needs no explanation to use. If something needs a tooltip to be understood, the screen is wrong, not the user.
 
-**Smooth.** Scrolling, typing and transitions hold the frame rate. The app never freezes or flickers. A price update changes only the rows it touches, and a result for a wallet or asset the user has already left is dropped, not drawn. A visible hitch, a flash of empty content, or a glimpse of another wallet's data is a defect.
+**Smooth.** Scrolling, typing and transitions hold the frame rate. The app never freezes or flickers:
+
+- Everything one change touches appears in the same frame: a total with its rows, a section with its rows, every balance on the screen when balances are hidden or shown.
+- A row whose values change is redrawn where it is. It never disappears and comes back, and the rows around it stay put; only a row that appears or goes away moves the rows after it.
+- A price update changes only the rows it touches, and only the number that changed animates.
+- A result for a wallet or asset the user has already left is dropped, not drawn.
+
+A visible hitch, a flash of empty content, a row that blinks or jumps, two parts of one screen out of step for a frame, or a glimpse of another wallet's data is a defect.
 
 ## Look
 
@@ -49,7 +56,7 @@ Fees, prices, balances and every other value in money. Money always shows its ce
 | 0.0345 | `$0.0345` | as above |
 | 0.00000783 | `<$0.0001` | under $0.0001 |
 
-**Totals and payments:** the wallet total and its gain or loss, Buy and Sell amounts, a perpetual's margin, and the medium and large price widgets. They are counted in cents.
+**Totals and payments:** the wallet total and its gain or loss, Buy and Sell amounts and a perpetual's margin. They are counted in cents.
 
 | Value | Shows as | Rule |
 |---|---|---|
@@ -57,7 +64,7 @@ Fees, prices, balances and every other value in money. Money always shows its ce
 | 0.9 | `$0.90` | |
 | 0.004 | `$0.00` | |
 
-**Large values:** market cap, fully diluted valuation, trading volume and the small price widget.
+**Large values:** market cap, fully diluted valuation and trading volume.
 
 | Value | Shows as | Rule |
 |---|---|---|
@@ -128,7 +135,7 @@ Coin and token amounts. An amount is cut, never rounded up, so the wallet never 
 - **A row is a glance.** List rows (the wallet's assets, asset lists, Activity, delegations) use the list-row formats: cut to fit, dust as `<0.0001`, large values shortened.
 - **A screen about one thing reads in full.** The asset screen, transaction details, delegation details and the amount being typed use the regular formats.
 - **What is signed is exact.** On Confirm, balance changes and approval amounts show every digit; the amount and the Network Fee use the regular formats.
-- **Totals count cents.** The wallet total and its gain or loss, Buy and Sell amounts, a perpetual position's margin and the medium and large price widgets always show two places.
+- **Totals count cents.** The wallet total and its gain or loss, Buy and Sell amounts and a perpetual position's margin always show two places.
 - **Market sizes shorten.** Market cap, valuation, volume and open interest read `$1.24M`.
 - **A change carries its sign, a level does not.** Price change, profit and loss and Price Impact show `+` or `-`; APR, Slippage and fees never do.
 - **Numbers that should add up share one precision.** When the usual precision would show two of them the same, both are cut to the places of the difference.
@@ -149,7 +156,6 @@ Coin and token amounts. An amount is cut, never rounded up, so the wallet never 
 | Balance or Network Fee required sheet | what is required, what is available, what is missing | Amounts, cut to the missing amount's places when they would read the same | `0.0664881778 ETH` `0.0664880466 ETH` `0.0000001312 ETH` |
 | Stake and Earn | APR | rate | `5.00%` |
 | Buy and Sell | the amount paid or received | Money, totals | `$100.00` |
-| Price widgets | small; medium and large | Money, large values; totals | `$97.1K`; `$1,234.56` |
 
 ## Asset logos
 
@@ -177,8 +183,9 @@ Confirm and Transaction details show the Network Fee the same way.
 | The user taps Network Fee on Confirm | the fee in its coin above its value, and faster, slower or custom fees where the network allows | |
 | Confirm fails to load after an earlier load found fee options | the row reads `-` until a fee loads and still opens those options, showing the last fee that loaded; picking another fee loads again | the fee the user picked can be what made the load fail, and Try Again would only repeat it |
 | Confirm refreshes while the user types a custom fee | the typed value stays until they confirm it or leave the custom fee screen | a refresh never takes back what the user typed |
-| The fee rows are built on an EVM network | the price that is signed: the network's current base fee with 20% headroom, plus a tip | the base fee can rise by up to 12.5% per block and Confirm refreshes once a minute, so without headroom a transaction that misses the next block gets stuck; the user pays only the actual base fee, so the headroom is never charged |
-| The fee rows are built on Ethereum | the next block's base fee with no headroom; Normal adds a small tip and Fast a larger one, following Etherscan's gas tracker (Average and High) | the fee shown matches what Etherscan quotes; a base fee rise in the next block can delay the transaction until it falls again |
+| The fee rows are built on an EVM network | what the network is expected to charge: its current base fee plus a tip; the transaction is signed to allow up to double that base fee, and the balance must cover that room | the base fee can rise by up to 12.5% per block and Confirm refreshes once a minute, so without room a transaction that misses the next block gets stuck; the user pays only the actual base fee, so the room is never charged |
+| The user sends the most of the network's own coin on an EVM network | the transaction is signed with no room above the base fee, except 5% on Arbitrum and Robinhood | room above the base fee would stay behind in the wallet |
+| The fee rows are built on Ethereum | Normal adds a small tip, above a fifth of the tips in recent blocks; Fast adds a tip above 70% of them, and pays at least 10% more than Normal | Normal stays cheap and goes in whenever a block has room; in a full block, Fast pays more than most transactions, so it is not left out |
 | The user sets a custom fee on an EVM network | two fields in Gwei that open empty with what Normal signs as the placeholder: Base Fee, the most they agree to pay the network, never under the base fee Normal signs; and Priority Fee, the tip, never under the network's minimum tip; an empty field means the suggested value and keeps following the network after a refresh, only typed values are kept; each field is capped at ten times the Normal price; a network whose base fee is zero (BNB Chain) shows only the Priority Fee field | a custom fee never has less headroom than Normal, so it does not get stuck more easily, and the tip is what makes it faster |
 | Transaction details show the fee | as on Confirm: `$0.01`, or without a price `0.000021 ETH`; a tap shows `0.000021 ETH` over `$0.01` | the fee the user approved reads the same afterwards |
 
@@ -189,8 +196,10 @@ Some networks require a balance to keep an account open, a minimum payment to ac
 | Network | Requirement | Amount |
 |---|---|---|
 | Polkadot Asset Hub | Minimum remaining balance | 0.01 DOT |
-| Solana | Minimum remaining balance | 0.00089088 SOL |
+| Solana | Minimum remaining balance | 0.00065024 SOL |
+| Solana | New account activation | 0.00065024 SOL |
 | Solana | Recipient token account creation | 0.00148844 SOL |
+| Solana | New stake account rent | 0.00166624 SOL |
 | XRP | New account activation and base reserve | 1 XRP |
 | XRP | Additional reserve per owned object, including a token trust line | 0.2 XRP |
 | Stellar | New account activation | 1 XLM |
@@ -204,9 +213,10 @@ Some networks require a balance to keep an account open, a minimum payment to ac
 | The user picks Max | the minimum remaining balance check is skipped; reserved balances stay unavailable | the user can empty an account where the network allows it |
 | A native coin send or payment to a new account is below its activation amount | it is refused and the required amount is shown | the recipient's account cannot be created with that amount |
 | A Solana token transfer needs a recipient token account | its creation amount is included in the Network Fee | the sender funds the new token account |
-| A Solana stake creates its stake account | the Network Fee shows only the network's charge | the stake account's rent comes out of the amount staked |
+| A Solana stake creates its stake account | its rent is included in the Network Fee and the full amount entered is staked | the network stakes only what the account holds above its rent and requires at least 1 SOL staked |
+| A Tron token send, approval, swap or dapp contract call | the Network Fee counts bandwidth for the whole transaction, its call data included | the network charges every byte unless the wallet's free or staked bandwidth covers the whole transaction, and a swap is larger than the daily free bandwidth |
 
-Account reserves are excluded from the available balance. Algorand reports its account's reserve, which can grow with its assets. A Stellar account with one trustline keeps `1.5 XLM`. Tron account creation is included in the Network Fee using the network's current charges and the sender's bandwidth.
+Account reserves are excluded from the available balance. Algorand reports its account's reserve, which can grow with its assets. A Stellar account with one trustline keeps `1.5 XLM`. Amounts a Stellar account offers for sale on the network's exchange are excluded from the available balance of XLM and of tokens until the offer fills or is cancelled; amounts it offers to buy are not. Tron account creation is included in the Network Fee using the network's current charges and the sender's bandwidth.
 
 ## Names
 
@@ -215,9 +225,12 @@ Wherever the user types an address (Send, Import Wallet, Contacts), a name such 
 | When | Expected | Why |
 |---|---|---|
 | A registered name is longer than 20 characters | it resolves according to its name service’s rules | name services have different length rules |
+| Any part of a name between dots is longer than 24 characters, such as an address with `.crypto` added | not found | every address is at least 25 characters, and anyone can register an address as a name and point it at their own |
 | A typed name is not registered, or has no address for the network | not found | a name never becomes an empty or zero address |
 | An ENS name (`.eth`, `.com`, `.xyz`, `.dev`) with characters beyond a–z, 0–9 and hyphen, such as an emoji | not found | ENS keeps records under the Unicode name; its punycode form is a different name anyone can register |
 | An ENS name is sent to on an EVM network other than Ethereum | the address its owner set for that network, or the owner's address for all EVM networks; otherwise not found | its Ethereum address can be a smart wallet that does not exist on the other network (#1692) |
+| An ENS address record is stored offchain | it resolves after the resolver contract verifies the offchain response | an offchain response alone never supplies the recipient |
+| An ENS offchain lookup fails or its proof is rejected | an error, not a missing name | an unverified address is never used |
 | A `.sol` name is typed while SRS resolution is paused | not found | `.sol` is never guessed from `.sns`; the two names can have different owners |
 | The name service cannot be reached | an error, not a missing name | |
 
@@ -235,7 +248,7 @@ Wallet search, every asset picker and its recents match typed text the same way.
 
 | When | Expected | Why |
 |---|---|---|
-| The price chart, a portfolio chart or the price widget cannot load | it shows that there is no data; only being offline shows an error | server text is not written for users |
+| The price chart or a portfolio chart cannot load | it shows that there is no data; only being offline shows an error | server text is not written for users |
 | The user pinches the price chart or a candlestick chart | it zooms toward the newest point while that point is on screen, and around the fingers once panned back, down to 14 points on screen; a zoomed chart pans back in time with a swipe; pinching out stops at the whole period | the newest point is what the user watches, and fewer points stop reading as a trend |
 | The user touches the price chart or a candlestick chart | a short hold shows the point under the finger; a sideways slide shows it at once while the chart is not zoomed and pans a zoomed chart; a drag that starts upright scrolls the page, and once the point shows the page stays put; a second finger hides the point | the price is read by sliding along the line; the short hold lets a pinch or a page scroll start without the point flashing |
 
@@ -251,13 +264,15 @@ A Secret Phrase or private key shows when a wallet is created and from "Show Sec
 
 | When | iOS | Android | Expected |
 |---|---|---|---|
-| The user takes a screenshot of the Secret Phrase or private key screen, or of the quick test that confirms a new Secret Phrase | the screenshot is taken without the words or key, and the user is warned | the screenshot is blocked | Intentional |
+| The user takes a screenshot of the Secret Phrase or private key screen, of the quick test that confirms a new Secret Phrase, or of Import with a Secret Phrase or private key entered | the screenshot is taken without the words or key, and the user is warned | the screenshot is blocked | Intentional |
+| An accessibility service reads the Secret Phrase, private key or quick test | VoiceOver reads them; no other app can read the screen | from Android 14 only accessibility tools such as TalkBack read them; below 14 they are hidden from every accessibility service | Intentional: other services, which malware uses to steal phrases, read nothing; below 14 Android can't tell a tool from other services |
 
-- The Secret Phrase and private key screens and the quick test hide their content during screen recording and whenever the app is not active, also from VoiceOver. On iOS the words and key are drawn in a secure layer that the system leaves out of screenshots, recordings and mirroring (GEM-01-018). If that secure layer is unavailable, the words and key show as before and a screenshot is still warned about: hiding them would leave Copy, which puts the secret on the clipboard, as the only way to read it, and would stop wallet creation at the quick test.
+- The Secret Phrase and private key screens and the quick test hide their content during screen recording and whenever the app is not active, also from VoiceOver. Import and the QR scanner it opens hide the same way, so a scanned Secret Phrase or private key stays out of recordings and the app switcher. On iOS the words and key, and the text typed or pasted into Import, are drawn in a secure layer that the system leaves out of screenshots, recordings and mirroring (GEM-01-018); the QR scanner's camera view is not, so a screenshot of it keeps the scanned code. If that secure layer is unavailable, the words and key show as before and a screenshot is still warned about: hiding them would leave Copy, which puts the secret on the clipboard, as the only way to read it, and would stop wallet creation at the quick test.
+- On Mac the secure layer, the recording state and the screenshot warning are unavailable, so while one of these screens or Import is shown, the app asks macOS to leave its windows out of screen capture. This is best effort: it relies on a legacy window setting that macOS 27 honors for screenshots, recordings and ScreenCaptureKit, but a capture app or a later macOS may not, so a recording or screen share can still show the words or key.
 
 ## Feature availability
 
-If an action is unavailable, show the Not Available sheet and stop. Learn More opens [regional availability](https://docs.gemwallet.com/faq/feature-availability/).
+If an action is unavailable, show the Not Available sheet and stop. Learn More opens [regional availability](https://docs.gemwallet.com/faq/feature-availability/). The sheet names the country the config was decided for, detected from the IP address and named in the device language, and says the region comes from the IP address, so a VPN or travel explains a result the user did not expect.
 
 | Feature | Show the sheet when |
 |---|---|
@@ -340,14 +355,6 @@ A haptic is the short vibration that confirms what the user's finger just did, o
 | Confirm sends or signs a transaction | Success | the one moment money moves; the transaction itself still shows no toast |
 | Confirm fails to send | Error, with its alert | |
 | Import finds the Secret Phrase, private key or address invalid | Error, with the error | the error marks the wrong words, so the field does not shake |
-
-| When | iOS | Android | Expected |
-|---|---|---|---|
-| A value is copied | Success | none | as iOS, [TODO.md](TODO.md) BD531 |
-| An alert asks to confirm a step that cannot be undone or changes money | Warning | none | as iOS, [TODO.md](TODO.md) BD531 |
-| Any Paste finds nothing on the clipboard | Error on Import Wallet only; the other Paste buttons do nothing | nothing happens | Error on every Paste, [TODO.md](TODO.md) D534 |
-| Confirm sends, signs or fails | none | none | Success or Error, [TODO.md](TODO.md) D532 |
-| Import finds the input invalid | none | none | Error, [TODO.md](TODO.md) D533 |
 
 - A haptic only answers the user's own touch; a refresh, a price change or a push never plays one.
 - Typing, scrolling and plain buttons have none, so a haptic keeps its meaning. Validation while the user types is silent; only a tap that fails plays Error.

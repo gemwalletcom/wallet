@@ -6,6 +6,7 @@
   <string name="common_add">Tilføj</string>
   <string name="common_close">Luk</string>
   <string name="common_back">Tilbage</string>
+  <string name="common_available_in">Tilgængelig om %1$s.</string>
   <string name="common_maximum_value">Maksimal værdi er %1$s</string>
   <string name="common_minimum_value">Minimumsværdi er %1$s</string>
   <string name="common_secret_phrase">Hemmelig sætning</string>
@@ -94,6 +95,8 @@
   <string name="wallet_sell">Sælg</string>
   <string name="wallet_receive_collection">Modtag samling</string>
   <string name="wallet_more">Mere</string>
+  <string name="wallet_backup">Sikkerhedskopi</string>
+  <string name="wallet_advanced">Avanceret</string>
   <string name="wallet_import_contract_address_field">Kontrakt eller token-ID</string>
   <string name="wallet_import_address_warning">Du kan se saldi og transaktioner for denne adresse, men **kan ikke sende eller sælge penge**.</string>
   <string name="wallet_deposit">Indbetal</string>
@@ -190,6 +193,7 @@
   <string name="errors_import_invalid_private_key">Ugyldig privat nøgle</string>
   <string name="errors_keystore_access">Kunne ikke få adgang til denne tegnebogs nøgler på denne enhed. Hvis du har din gendannelsesfrase, skal du fjerne denne tegnebog og importere den igen for at gendanne adgangen.</string>
   <string name="errors_wallet_account_missing">Denne tegnebog har ingen konto til dette netværk</string>
+  <string name="errors_invalid_request">Denne anmodning er ugyldig og kan ikke gennemføres.</string>
   <string name="errors_invalid_url">Ugyldig URL</string>
   <string name="errors_error_occurred">Der opstod en fejl!</string>
   <string name="errors_invalid_network_id">Ugyldigt netværks-id</string>
@@ -209,7 +213,8 @@
   <string name="errors_swap_no_quote_available">Ingen pris er tilgængelig.</string>
   <string name="errors_swap_not_supported_asset">Ikke understøttet aktiv.</string>
   <string name="errors_connections_no_supported_wallets">Ingen understøttede tegnebøger er tilgængelige.</string>
-  <string name="errors_connections_unsupported_chain">Den angivne kæde understøttes ikke.</string>
+  <string name="errors_connections_unsupported_chain">Denne forbindelse kræver et netværk, der ikke understøttes.</string>
+  <string name="errors_connections_unsupported_features">Denne forbindelse kræver funktioner, der ikke understøttes.</string>
   <string name="errors_authentication_unavailable">Godkendelse er ikke konfigureret på denne enhed. Slå biometri eller en adgangskode til i enhedens indstillinger.</string>
   <string name="errors_authentication_locked_out">For mange mislykkede forsøg. Prøv igen senere.</string>
   <string name="errors_authentication_failed">Godkendelsen mislykkedes. Prøv igen.</string>
@@ -318,6 +323,7 @@
   <string name="wallet_connect_permissions_view_balance">Se din saldo og aktivitet</string>
   <string name="wallet_connect_permissions_approval_requests">Send godkendelsesanmodninger</string>
   <string name="wallet_connect_request_expired">Anmodningen er udløbet</string>
+  <string name="wallet_connect_return_to_app">Gå tilbage til %1$s</string>
   <string name="swap_you_pay">Du betaler</string>
   <string name="swap_you_receive">Du modtager</string>
   <string name="swap_price_impact">Prispåvirkning</string>
@@ -377,6 +383,13 @@
   <string name="private_key_do_not_share_title">Del ikke din private nøgle!</string>
   <string name="private_key_do_not_share_description">Hvis nogen har din private nøgle, vil de have fuld kontrol over denne konto!</string>
   <string name="private_key_screenshot_detected_description">Skærmbilleder kan være tilgængelige for andre apps, og de kan bringe din private nøgle i fare, hvis de gemmes på denne måde.</string>
+  <string name="private_key_export_reminder_intro">Din private nøgle giver fuld adgang til denne konto.</string>
+  <string name="private_key_export_reminder_keep_safe_subtitle">Alle, der har den, kan bruge denne konto.</string>
+  <string name="private_key_export_reminder_do_not_share_subtitle">Ingen person, hjemmeside eller app bør bede om den.</string>
+  <string name="private_key_export_reminder_no_recovery_title">Vi kan ikke omgøre et tyveri</string>
+  <string name="private_key_export_reminder_no_recovery_subtitle">Hvis nogen tager dine midler, kan de ikke returneres.</string>
+  <string name="private_key_scope_shared">Denne nøgle styrer også dine konti på netværkene %1$s.</string>
+  <string name="private_key_accounts_info">Din hemmelige sætning sikkerhedskopierer allerede disse konti. Eksportér kun en nøgle for at bruge én konto i en anden tegnebog.</string>
   <string name="social_x">X (tidligere Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>
@@ -460,7 +473,7 @@
   <string name="verify_phrase_title">Bekræft</string>
   <string name="warnings_externally_controlled_account">Denne %1$s-konto kan være kontrolleret af en anden. Overfør ikke penge til den, medmindre du er sikker på, at du kontrollerer den, ellers kan du permanent miste dine aktiver.</string>
   <string name="sell_title">Sælg %1$s</string>
-  <string name="info_region_unavailable_description">Denne funktion er ikke tilgængelig i din region. Tilgængelighed afhænger af lokale regler og udbydernes krav.</string>
+  <string name="info_region_unavailable_description">Denne funktion er ikke tilgængelig i din region (%1$s). Tilgængelighed afhænger af lokale regler og udbydernes krav. Din region bestemmes ud fra din IP-adresse.</string>
   <string name="info_network_fee_title">Netværksgebyr</string>
   <string name="info_watch_wallet_title">Overvågningstegnebog</string>
   <string name="info_watch_wallet_description">En tegnebog, som du ikke har adgang til, men du kan se dens transaktioner og bevægelser.</string>
@@ -468,10 +481,12 @@
   <string name="info_payment_verification_description">Forhandleren kræver yderligere oplysninger før betalingen.</string>
   <string name="info_network_fee_description">Hver transaktion på %1$s netværket kræver et gebyr i %2$s betalt til minearbejdere for at behandle din transaktion, ikke Gem Wallet. Netværksgebyrer varierer afhængigt af netværksbrug.</string>
   <string name="info_transaction_error_description">Transaktionen kunne ikke gennemføres på grund af en fejl, såsom utilstrækkelige midler, ugyldigt input eller afvisning af netværket. Gennemgå venligst detaljerne og prøv igen.</string>
+  <string name="info_transaction_refunded_description">Byttet kunne ikke gennemføres, så udbyderen sendte midlerne tilbage til din tegnebog.</string>
   <string name="info_transaction_pending_description">Transaktionen er blevet indsendt og afventer bekræftelse på netværket. Behandlingstiderne kan variere. Kom venligst tilbage for opdateringer.</string>
   <string name="info_estimated_confirmation_description">Dette er et estimat baseret på transaktionsgebyret og den aktuelle aktivitet på %1$s-netværket. Den faktiske bekræftelsestid kan ændre sig og er ikke garanteret.</string>
   <string name="info_transaction_success_description">Transaktionen er gennemført og bekræftet på netværket. Du kan gennemgå detaljerne for at bekræfte dens status.</string>
   <string name="info_lock_time_description">Låsetid, også kendt som ophævelses- eller frigørelsesperioden, er den varighed, hvori satsede aktiver er utilgængelige, efter at du beslutter dig for at ophæve dem.</string>
+  <string name="info_stake_activating_description">Din stake er modtaget og bliver gjort klar til at tjene belønninger. Den bliver aktiv uden handling fra dig; ventetiden afhænger af netværket og staking-udbyderen.</string>
   <string name="info_price_impact_description">Prispåvirkning er ændringen i tokenpris forårsaget af din handelsstørrelse. Større prispåvirkning betyder, at du modtager færre tokens på grund af lav likviditet eller en stor ordrestørrelse.</string>
   <string name="info_slippage_description">Slippage refererer til forskellen mellem den forventede pris på en handel og den faktiske pris, den udføres til.</string>
   <string name="info_asset_status_unverified_description">Ubekræftede tokens er ikke blevet tilstrækkeligt verificeret af betroede tredjepartstjenester. De kan dukke op i din wallet på grund af airdrops, overførsler eller manuelle importer.</string>
@@ -580,7 +595,7 @@
   <string name="rewards_share_text">Deltag Gem Wallet med mit henvisningslink og optjen belønninger: %1$s</string>
   <string name="rewards_my_referral_code">Min henvisningskode</string>
   <string name="rewards_invite_friends_title">Inviter venner</string>
-  <string name="rewards_invite_friends_description">Optjen %1$s point for hver ven, der tilmelder sig.</string>
+  <string name="rewards_invite_friends_description">Optjen %1$s for hver ven, der tilmelder sig.</string>
   <string name="rewards_referral_code">Henvisningskode</string>
   <string name="rewards_invited_by">Inviteret af</string>
   <string name="rewards_points">Point</string>

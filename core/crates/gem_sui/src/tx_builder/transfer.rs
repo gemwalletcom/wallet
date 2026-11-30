@@ -1,14 +1,9 @@
 use crate::models::*;
+use crate::types::Address;
 use std::error::Error;
 use std::str::FromStr;
-use sui_transaction_builder::{ObjectInput, TransactionBuilder};
-use sui_types::{Address, TypeTag};
 
-use super::{TransactionBuilderInput, build_amount_coin, finish_transaction};
-
-pub(super) fn requires_hybrid_funding(coins: &OwnedCoins<Coin>, amount: u64) -> bool {
-    coins.address_balance < amount && coins.coin_total() < amount
-}
+use super::{TransactionBuilder, TransactionBuilderInput, build_amount_coin, build_sui_amount_coin, build_sui_gas_coin, finish_transaction};
 
 fn build_transfer_ptb(input: &TransferInput) -> Result<TransactionBuilder, Box<dyn Error + Send + Sync>> {
     if let Some(err) = crate::validate_enough_balance(&input.coins, input.amount) {
@@ -17,28 +12,14 @@ fn build_transfer_ptb(input: &TransferInput) -> Result<TransactionBuilder, Box<d
     if input.coins.coins.is_empty() {
         return Err("No SUI coins available for gas".into());
     }
-    if !input.send_max && requires_hybrid_funding(&input.coins, input.amount) {
-        return Err("Sui native transfer: amount requires combining Address Balance with Coin<SUI> objects, which is not supported".into());
-    }
 
     let recipient = Address::from_str(&input.recipient)?;
 
     let mut ptb = TransactionBuilder::new();
-    if input.send_max {
-        let recipient_argument = ptb.pure(&recipient);
-        let gas = ptb.gas();
-        ptb.transfer_objects(vec![gas], recipient_argument);
-        return Ok(ptb);
-    }
-
-    let send_coin = if input.coins.address_balance >= input.amount {
-        let coin_type: TypeTag = input.coins.coin_type.parse().map_err(|err| format!("invalid Sui native coin type {}: {err}", input.coins.coin_type))?;
-        ptb.funds_withdrawal_coin(coin_type, input.amount)
+    let send_coin = if input.send_max {
+        build_sui_gas_coin(&mut ptb, input.coins.address_balance)?
     } else {
-        let amount = ptb.pure(&input.amount);
-        let gas = ptb.gas();
-        let mut split_results = ptb.split_coins(gas, vec![amount]);
-        split_results.pop().ok_or("split_coins returned no argument")?
+        build_sui_amount_coin(&mut ptb, input.amount, input.coins.address_balance)?
     };
 
     let recipient_argument = ptb.pure(&recipient);
@@ -59,10 +40,9 @@ fn build_token_transfer_ptb(input: &TokenTransferInput) -> Result<TransactionBui
         return Err(err);
     }
 
-    let coin_type: TypeTag = tokens.coin_type.parse().map_err(|err| format!("invalid Sui token coin type {}: {err}", tokens.coin_type))?;
     let recipient = Address::from_str(&input.recipient)?;
     let mut ptb = TransactionBuilder::new();
-    let amount_coin = build_amount_coin(&mut ptb, coin_type, input.amount, tokens.address_balance, &tokens.coins)?;
+    let amount_coin = build_amount_coin(&mut ptb, &tokens.coin_type, input.amount, tokens.address_balance, &tokens.coins)?;
     let recipient_argument = ptb.pure(&recipient);
     ptb.transfer_objects(vec![amount_coin], recipient_argument);
 
@@ -71,16 +51,19 @@ fn build_token_transfer_ptb(input: &TokenTransferInput) -> Result<TransactionBui
 
 pub fn encode_token_transfer(input: &TokenTransferInput) -> Result<TxOutput, Box<dyn Error + Send + Sync>> {
     let ptb = build_token_transfer_ptb(input)?;
-    let gas_coin = ObjectInput::immutable(input.gas_coin.object.object_id, input.gas_coin.object.version, input.gas_coin.object.digest);
-    finish_transaction(ptb, TransactionBuilderInput::new(input.sender.as_str(), input.gas.price, input.gas.budget, vec![gas_coin])).map_err(|err| Box::new(err) as Box<dyn Error + Send + Sync>)
+    let gas_objects = input.gas_coins.iter().map(|coin| coin.object.to_input()).collect();
+    finish_transaction(ptb, TransactionBuilderInput::new(input.sender.as_str(), input.gas.price, input.gas.budget, gas_objects)).map_err(|err| Box::new(err) as Box<dyn Error + Send + Sync>)
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::{SUI_COIN_TYPE, tx_builder::decode_transaction};
+    use crate::{
+        SUI_COIN_TYPE,
+        tx_builder::decode_transaction,
+        types::{Argument, Command, Input, ObjectInput, ProgrammableTransaction, Transaction, TransactionKind, WithdrawalReservation},
+    };
     use gem_encoding::encode_base64;
-    use primitives::asset_constants::SUI_USDC_TOKEN_ID;
-    use sui_types::Transaction;
+    use primitives::{asset_constants::SUI_USDC_TOKEN_ID, hex};
 
     use super::*;
 
@@ -149,7 +132,7 @@ mod tests {
                 0,
             ),
             gas: Gas { budget: 25_000_000, price: 750 },
-            gas_coin: Coin {
+            gas_coins: vec![Coin {
                 coin_type: SUI_COIN_TYPE.into(),
                 balance: 100000000,
                 object: Object {
@@ -157,7 +140,7 @@ mod tests {
                     digest: "3a2sHuj9pJg7RHub4w9EPyBtpxVfHzk52M91HErwMQ4J".parse().unwrap(),
                     version: 69035764,
                 },
-            },
+            }],
         };
 
         let output = encode_token_transfer(&input).unwrap();
@@ -178,19 +161,46 @@ mod tests {
             amount: 200_000_000,
             tokens: OwnedCoins::new(SUI_USDC_TOKEN_ID.into(), vec![], 2_605_380_809),
             gas: Gas { budget: 25_000_000, price: 750 },
-            gas_coin: Coin::mock_sui(),
+            gas_coins: vec![Coin::mock_sui()],
         };
 
         let output = encode_token_transfer(&input).unwrap();
         let tx: Transaction = bcs::from_bytes(&output.tx_data).unwrap();
-        match tx.kind {
-            sui_types::TransactionKind::ProgrammableTransaction(ptb) => {
-                assert_eq!(ptb.inputs.len(), 2, "expected withdrawal + recipient inputs only");
-                assert!(matches!(ptb.inputs[0], sui_types::Input::FundsWithdrawal(_)), "first input must be FundsWithdrawal");
-                assert_eq!(ptb.commands.len(), 2, "expected redeem_funds + transfer_objects");
-            }
-            _ => panic!("expected ProgrammableTransaction"),
-        }
+        let ptb = programmable(&tx);
+        assert_eq!(ptb.inputs.len(), 2, "expected withdrawal + recipient inputs only");
+        assert_eq!(withdrawals(ptb), vec![200_000_000]);
+        assert_eq!(ptb.commands.len(), 2, "expected redeem_funds + transfer_objects");
+        assert_eq!(hex::encode(&output.hash), "75ba0d1491c96a4d88be5ad9591a46cb89aad7f7098918075fd1e7b308bbfa6c");
+    }
+
+    #[test]
+    fn test_encode_token_transfer_pays_gas_with_every_sui_coin() {
+        let gas_coins = vec![
+            Coin::mock_sui(),
+            Coin {
+                balance: 20_000_000,
+                object: Object {
+                    object_id: "0x890f8c604c7cb5cc194dbf4953ad3dbebd81ef7526be351d3514cc3cc26c9c1d".parse().unwrap(),
+                    ..Object::mock()
+                },
+                ..Coin::mock_sui()
+            },
+        ];
+        let output = encode_token_transfer(&TokenTransferInput {
+            sender: "0x1b4cd8b734f2465614678ca0450ce9c4f2ff4835c6a7545522892a1a8fb67991".into(),
+            recipient: "0xcf3abaeecfaf42990b8481c03000000000000000000000000000000000000000".into(),
+            amount: 200_000_000,
+            tokens: OwnedCoins::new(SUI_USDC_TOKEN_ID.into(), vec![], 2_605_380_809),
+            gas: Gas { budget: 25_000_000, price: 750 },
+            gas_coins: gas_coins.clone(),
+        })
+        .unwrap();
+        let tx: Transaction = bcs::from_bytes(&output.tx_data).unwrap();
+
+        assert_eq!(
+            tx.gas_payment.objects.into_iter().map(ObjectInput::ImmutableOrOwned).collect::<Vec<_>>(),
+            gas_coins.iter().map(|coin| coin.object.to_input()).collect::<Vec<_>>()
+        );
     }
 
     #[test]
@@ -213,27 +223,15 @@ mod tests {
                 60_000_000,
             ),
             gas: Gas { budget: 25_000_000, price: 750 },
-            gas_coin: Coin::mock_sui(),
+            gas_coins: vec![Coin::mock_sui()],
         };
 
         let output = encode_token_transfer(&input).unwrap();
         let tx: Transaction = bcs::from_bytes(&output.tx_data).unwrap();
-        match tx.kind {
-            sui_types::TransactionKind::ProgrammableTransaction(ptb) => {
-                assert!(ptb.inputs.iter().any(|inp| matches!(inp, sui_types::Input::FundsWithdrawal(_))));
-                assert!(ptb.inputs.iter().any(|inp| matches!(inp, sui_types::Input::ImmutableOrOwned(_))));
-                let withdrawals: Vec<u64> = ptb
-                    .inputs
-                    .iter()
-                    .filter_map(|inp| match inp {
-                        sui_types::Input::FundsWithdrawal(w) => w.amount(),
-                        _ => None,
-                    })
-                    .collect();
-                assert_eq!(withdrawals, vec![50_000_000], "expected shortfall withdrawal only");
-            }
-            _ => panic!("expected ProgrammableTransaction"),
-        }
+        let ptb = programmable(&tx);
+        assert_eq!(ptb.inputs.iter().filter(|input| matches!(input, Input::Object(ObjectInput::ImmutableOrOwned(_)))).count(), 1);
+        assert_eq!(withdrawals(ptb), vec![50_000_000], "expected shortfall withdrawal only");
+        assert_eq!(hex::encode(&output.hash), "e5ad196a29958d2230434e50274483123399b56005b131d9c2e203fa61893da3");
     }
 
     #[test]
@@ -250,25 +248,82 @@ mod tests {
         assert!(err.to_string().contains("No SUI coins available for gas"), "got: {err}");
     }
 
-    #[test]
-    fn test_encode_native_transfer_hybrid_rejected() {
-        let input = TransferInput {
+    fn native_transfer(amount: u64, address_balance: u64, send_max: bool) -> (Transaction, Coin, String) {
+        let coin = Coin {
+            coin_type: SUI_COIN_TYPE.into(),
+            balance: 5_000_000_000,
+            object: Object::mock(),
+        };
+        let output = encode_transfer(&TransferInput {
             sender: "0x1b4cd8b734f2465614678ca0450ce9c4f2ff4835c6a7545522892a1a8fb67991".into(),
             recipient: "0xcf3abaeecfaf42990b8481c03000000000000000000000000000000000000000".into(),
-            amount: 8_000_000_000,
-            coins: OwnedCoins::new(
-                SUI_COIN_TYPE.into(),
-                vec![Coin {
-                    coin_type: SUI_COIN_TYPE.into(),
-                    balance: 5_000_000_000,
-                    object: Object::mock(),
-                }],
-                4_000_000_000,
-            ),
-            send_max: false,
+            amount,
+            coins: OwnedCoins::new(SUI_COIN_TYPE.into(), vec![coin.clone()], address_balance),
+            send_max,
             gas: Gas { budget: 25_000_000, price: 750 },
-        };
-        let err = encode_transfer(&input).expect_err("hybrid native SUI must be rejected");
-        assert!(err.to_string().contains("not supported"), "error must explain hybrid is unsupported: {err}");
+        })
+        .unwrap();
+        (bcs::from_bytes(&output.tx_data).unwrap(), coin, hex::encode(&output.hash))
+    }
+
+    fn programmable(transaction: &Transaction) -> &ProgrammableTransaction {
+        let TransactionKind::ProgrammableTransaction(ptb) = &transaction.kind;
+        ptb
+    }
+
+    fn withdrawals(ptb: &ProgrammableTransaction) -> Vec<u64> {
+        ptb.inputs
+            .iter()
+            .filter_map(|input| match input {
+                Input::FundsWithdrawal(withdrawal) => {
+                    let WithdrawalReservation::MaxAmount(amount) = withdrawal.reservation;
+                    Some(amount)
+                }
+                Input::Pure(_) | Input::Object(_) => None,
+            })
+            .collect()
+    }
+
+    fn gas_commands(ptb: &ProgrammableTransaction) -> Vec<&'static str> {
+        ptb.commands
+            .iter()
+            .filter_map(|command| match command {
+                Command::MergeCoins(merge) if merge.coin == Argument::Gas => Some("merge into gas"),
+                Command::SplitCoins(split) if split.coin == Argument::Gas => Some("split gas"),
+                Command::TransferObjects(transfer) if transfer.objects == vec![Argument::Gas] => Some("transfer gas"),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn test_encode_native_transfer_max_sends_coins_and_address_balance() {
+        let (transaction, coin, hash) = native_transfer(9_000_000_000, 4_000_000_000, true);
+        let ptb = programmable(&transaction);
+
+        assert_eq!(transaction.gas_payment.objects.iter().copied().map(ObjectInput::ImmutableOrOwned).collect::<Vec<_>>(), vec![coin.to_input()]);
+        assert_eq!(withdrawals(ptb), vec![4_000_000_000]);
+        assert_eq!(gas_commands(ptb), vec!["merge into gas", "transfer gas"]);
+        assert_eq!(hash, "6046067386026e8be81984e084a5768b88bb7105d0984b201c1b4e40eec5e91c");
+    }
+
+    #[test]
+    fn test_encode_native_transfer_combines_coins_and_address_balance() {
+        let (transaction, _, hash) = native_transfer(8_000_000_000, 4_000_000_000, false);
+        let ptb = programmable(&transaction);
+
+        assert_eq!(withdrawals(ptb), vec![4_000_000_000]);
+        assert_eq!(gas_commands(ptb), vec!["merge into gas", "split gas"]);
+        assert_eq!(hash, "51888e4fb959d993a7d7aa337e95feb2430b934f9a2b1fe503ce393c6f626244");
+    }
+
+    #[test]
+    fn test_encode_native_transfer_from_address_balance() {
+        let (transaction, _, hash) = native_transfer(3_000_000_000, 4_000_000_000, false);
+        let ptb = programmable(&transaction);
+
+        assert_eq!(withdrawals(ptb), vec![3_000_000_000]);
+        assert_eq!(gas_commands(ptb), Vec::<&str>::new());
+        assert_eq!(hash, "0220745f77a367d0c01a9d14284b8d1fcb34dad0717117944083e05e25f008a3");
     }
 }

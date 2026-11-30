@@ -9,10 +9,9 @@ import com.gemwallet.android.application.session.cases.GetSession
 import com.gemwallet.android.data.services.store.queries.NFTQuery
 import com.gemwallet.android.ext.errorText
 import com.gemwallet.android.ext.toGem
+import com.gemwallet.android.model.Session
 import com.gemwallet.android.ui.R
-import com.gemwallet.android.ui.components.list_item.ListItemModel
 import com.gemwallet.android.ui.localization.string
-import com.gemwallet.android.ui.localization.stringRes
 import com.gemwallet.android.ui.localization.text
 import com.gemwallet.android.ui.models.ToastEmitter
 import com.gemwallet.android.ui.models.ToastEmitterImpl
@@ -22,7 +21,6 @@ import com.wallet.core.primitives.WalletId
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -37,10 +35,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import uniffi.gemstone.GemListPhase
+import uniffi.gemstone.GemListRow
 import uniffi.gemstone.GemLoadState
 import uniffi.gemstone.GemNftList
 import uniffi.gemstone.GemNftListScreen
 import uniffi.gemstone.GemNftServiceInterface
+import uniffi.gemstone.WalletType
 import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -78,9 +78,9 @@ class CollectionsViewModel @Inject constructor(
         .flatMapLatest { nftQuery(it.wallet.id.id, collectionId) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    private val screen: StateFlow<GemNftListScreen> = combine(nftData, loadState) { data, state -> nftService.listScreen(data.map { it.toGem() }, list, state) }
-        .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, nftService.listScreen(emptyList(), list, loadState.value))
+    private val screen: StateFlow<GemNftListScreen> = combine(session, nftData, loadState) { session, data, state -> nftService.listScreen(data.map { it.toGem() }, list, state, walletType(session)) }
+        .flowOn(ioDispatcher)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, nftService.listScreen(emptyList(), list, loadState.value, walletType(session.value)))
 
     val title: StateFlow<String> = screen
         .map { it.title.string(context) }
@@ -98,8 +98,8 @@ class CollectionsViewModel @Inject constructor(
         .map { it.items }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val unverifiedListItem: StateFlow<ListItemModel?> = screen
-        .map { screen -> screen.unverifiedRow?.let { ListItemModel(title = context.getString(R.string.asset_verification_unverified), subtitle = it.countText) } }
+    val unverifiedRow: StateFlow<GemListRow?> = screen
+        .map { it.unverifiedRow }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun syncIfNeeded() {
@@ -128,4 +128,6 @@ class CollectionsViewModel @Inject constructor(
         loadState.update { result.state }
         result.toast?.let { emitToast(ToastMessage(it.errorText().text(context), R.drawable.ic_error)) }
     }
+
+    private fun walletType(session: Session?): WalletType = session?.wallet?.type?.toGem() ?: WalletType.VIEW
 }

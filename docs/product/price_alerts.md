@@ -19,6 +19,7 @@ flowchart LR
 |---|---|---|
 | The user opens Add an asset | any asset can be picked; pinned assets come first, then the wallet's visible assets by value, then the rest by rank, as in the wallet | the list is capped, so ordering by rank alone can leave out an asset the user holds |
 | The user sets a target | the direction (over or under, increase or decrease) follows the value against the current price | |
+| The automatic alert shows the day's change | in the same color as on the asset screen, even when the alert has a target the other way | the same number never reads as a rise in one place and a fall in the other |
 | A target is hit | the alert fires once and is then removed from the list | |
 | The price crosses a round number | the push names the round number and the current price in the user's currency | the milestone is counted in that currency, so both numbers read in one currency |
 | The price sets a new all-time high | the automatic alert pushes the new high, at most once per day; a price still above the old high but below the new one sends nothing | the server raises the stored high to each new price as it saves it, so a price at that high is the new high |
@@ -26,8 +27,7 @@ flowchart LR
 | The user turns Enable Price Alerts off or on | the server is told at once; if it cannot be reached, the choice is kept, the error is shown and the next sync sends it | price alerts are pushed while the app is closed, so waiting for the next app open would keep pushing alerts the user turned off |
 | The user enables an alert but refuses notifications | nothing changes: no alert is kept, no confirmation is shown, the Enable Price Alerts switch stays off | an alert that can never be delivered is not kept |
 | The user adds an alert while Enable Price Alerts is on but notifications are off | the app asks for notifications first; allowed turns notifications back on and keeps the alert, refused keeps nothing | the server pushes price alerts only to a device with notifications on |
-| The user taps a price alert push for an asset on a network the current wallet has no account on | the asset's chart opens; with an account, the asset screen opens | alerts belong to the device, not the wallet, and the Price Alerts list opens the chart the same way |
-| Alerts come back for assets the app has not loaded yet, such as after reinstalling | every alert is listed | the server still pushes them, so the user must be able to see and delete them |
+| The user taps a price alert push | the asset's chart opens, in any wallet, whether or not it has an account on that network | alerts belong to the device, not the wallet, and the Price Alerts list opens the chart the same way || Alerts come back for assets the app has not loaded yet, such as after reinstalling | every alert is listed | the server still pushes them, so the user must be able to see and delete them |
 
 ## Toasts
 
@@ -46,4 +46,4 @@ Toasts follow the shared [Toasts](../PRODUCT.md#toasts) section.
 
 | When | iOS | Android | Expected |
 |---|---|---|---|
-| The build cannot push (F-Droid, Huawei) | not applicable | no price alert bell on the asset screen, no price alert row on the asset or chart screen | Intentional: an alert that can never be delivered is not offered |
+| The build cannot push (F-Droid) | not applicable | no price alert bell on the asset screen, no price alert row on the asset or chart screen | Intentional: an alert that can never be delivered is not offered |

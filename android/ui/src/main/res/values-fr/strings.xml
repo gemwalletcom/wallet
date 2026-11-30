@@ -6,6 +6,7 @@
   <string name="common_add">Ajouter</string>
   <string name="common_close">Fermer</string>
   <string name="common_back">Retour</string>
+  <string name="common_available_in">Disponible dans %1$s.</string>
   <string name="common_maximum_value">La valeur maximale est %1$s</string>
   <string name="common_minimum_value">La valeur minimale est %1$s</string>
   <string name="common_secret_phrase">Phrase secrète</string>
@@ -94,6 +95,8 @@
   <string name="wallet_sell">Vendre</string>
   <string name="wallet_receive_collection">Recevoir la collection</string>
   <string name="wallet_more">Plus</string>
+  <string name="wallet_backup">Sauvegarde</string>
+  <string name="wallet_advanced">Avancé</string>
   <string name="wallet_import_contract_address_field">Contrat ou ID de jeton</string>
   <string name="wallet_import_address_warning">Vous pouvez consulter les soldes et les transactions pour cette adresse, mais **vous ne pouvez pas envoyer ou vendre des fonds**.</string>
   <string name="wallet_deposit">Déposer</string>
@@ -190,6 +193,7 @@
   <string name="errors_import_invalid_private_key">Clé privée invalide</string>
   <string name="errors_keystore_access">Impossible d\'accéder aux clés de ce portefeuille sur cet appareil. Si vous avez votre phrase de récupération, supprimez ce portefeuille et importez-le à nouveau pour restaurer l\'accès.</string>
   <string name="errors_wallet_account_missing">Ce portefeuille n\'a pas de compte pour ce réseau</string>
+  <string name="errors_invalid_request">Cette demande est invalide et ne peut être effectuée.</string>
   <string name="errors_invalid_url">URL invalide</string>
   <string name="errors_error_occurred">Une erreur s\'est produite !</string>
   <string name="errors_invalid_network_id">ID de réseau invalide</string>
@@ -209,7 +213,8 @@
   <string name="errors_swap_no_quote_available">Aucun devis disponible.</string>
   <string name="errors_swap_not_supported_asset">Actif non pris en charge.</string>
   <string name="errors_connections_no_supported_wallets">Aucun portefeuille pris en charge n\'est disponible.</string>
-  <string name="errors_connections_unsupported_chain">La chaîne fournie n\'est pas prise en charge.</string>
+  <string name="errors_connections_unsupported_chain">Cette connexion nécessite un réseau qui n\'est pas pris en charge.</string>
+  <string name="errors_connections_unsupported_features">Cette connexion nécessite des fonctionnalités qui ne sont pas prises en charge.</string>
   <string name="errors_authentication_unavailable">L\'authentification n\'est pas configurée sur cet appareil. Activez la biométrie ou un code dans les réglages de l\'appareil.</string>
   <string name="errors_authentication_locked_out">Trop de tentatives échouées. Veuillez réessayer plus tard.</string>
   <string name="errors_authentication_failed">L\'authentification a échoué. Veuillez réessayer.</string>
@@ -318,6 +323,7 @@
   <string name="wallet_connect_permissions_view_balance">Consultez votre solde et votre activité</string>
   <string name="wallet_connect_permissions_approval_requests">Envoyer les demandes d\'approbation</string>
   <string name="wallet_connect_request_expired">Demande expirée</string>
+  <string name="wallet_connect_return_to_app">Revenez à %1$s</string>
   <string name="swap_you_pay">Vous payez</string>
   <string name="swap_you_receive">Vous recevez</string>
   <string name="swap_price_impact">Impact sur le prix</string>
@@ -377,6 +383,13 @@
   <string name="private_key_do_not_share_title">Ne partagez pas votre clé privée !</string>
   <string name="private_key_do_not_share_description">Si quelqu\'un connaît votre clé privée, il aura le contrôle total de ce compte !</string>
   <string name="private_key_screenshot_detected_description">Les captures d\'écran peuvent être accessibles à d\'autres applications ; si elles sont enregistrées de cette manière, votre clé privée peut être compromise.</string>
+  <string name="private_key_export_reminder_intro">Votre clé privée donne un accès complet à ce compte.</string>
+  <string name="private_key_export_reminder_keep_safe_subtitle">Quiconque la possède peut utiliser ce compte.</string>
+  <string name="private_key_export_reminder_do_not_share_subtitle">Aucune personne, aucun site web ni aucune application ne doit vous la demander.</string>
+  <string name="private_key_export_reminder_no_recovery_title">Nous ne pouvons pas annuler un vol</string>
+  <string name="private_key_export_reminder_no_recovery_subtitle">Si quelqu\'un prend vos fonds, ils ne peuvent pas être restitués.</string>
+  <string name="private_key_scope_shared">Cette clé contrôle aussi vos comptes sur les réseaux %1$s.</string>
+  <string name="private_key_accounts_info">Votre phrase secrète sauvegarde déjà ces comptes. Exportez une clé uniquement pour utiliser un compte dans un autre portefeuille.</string>
   <string name="social_x">X (anciennement Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>
@@ -460,7 +473,7 @@
   <string name="verify_phrase_title">Confirmer</string>
   <string name="warnings_externally_controlled_account">Ce compte %1$s peut être contrôlé par quelqu\'un d\'autre. N\'y envoyez pas de fonds à moins d\'être certain de le contrôler, sinon vous pourriez perdre définitivement vos actifs.</string>
   <string name="sell_title">Vendre %1$s</string>
-  <string name="info_region_unavailable_description">Cette fonctionnalité n’est pas disponible dans votre région. La disponibilité dépend des règles locales et des exigences des prestataires.</string>
+  <string name="info_region_unavailable_description">Cette fonctionnalité n’est pas disponible dans votre région (%1$s). La disponibilité dépend des règles locales et des exigences des prestataires. Votre région est déterminée à partir de votre adresse IP.</string>
   <string name="info_network_fee_title">Frais de réseau</string>
   <string name="info_watch_wallet_title">Portefeuille en lecture seule</string>
   <string name="info_watch_wallet_description">Un portefeuille auquel vous n\'avez pas accès, mais dont vous pouvez surveiller les transactions et les mouvements.</string>
@@ -468,10 +481,12 @@
   <string name="info_payment_verification_description">Le marchand requiert des informations supplémentaires avant le paiement.</string>
   <string name="info_network_fee_description">Chaque transaction sur le réseau %1$s nécessite des frais en %2$s payés aux mineurs pour traiter votre transaction, et non à Gem Wallet. Les frais de réseau varient en fonction de l\'utilisation du réseau.</string>
   <string name="info_transaction_error_description">La transaction n\'a pas pu être finalisée en raison d\'une erreur, telle que des fonds insuffisants, une saisie non valide ou un rejet par le réseau. Veuillez vérifier les détails et réessayer.</string>
+  <string name="info_transaction_refunded_description">L’échange n’a pas pu être finalisé : le fournisseur a donc renvoyé les fonds vers votre portefeuille.</string>
   <string name="info_transaction_pending_description">La transaction a été soumise et est en attente de confirmation sur le réseau. Les délais de traitement peuvent varier. Veuillez consulter régulièrement les mises à jour.</string>
   <string name="info_estimated_confirmation_description">Cette estimation repose sur les frais de transaction et l’activité actuelle du réseau %1$s. Le délai réel de confirmation peut changer et n’est pas garanti.</string>
   <string name="info_transaction_success_description">La transaction a été finalisée et confirmée sur le réseau. Vous pouvez consulter les détails pour vérifier son statut.</string>
   <string name="info_lock_time_description">Le temps de verrouillage, également connu sous le nom de période de déliement ou de dégel, est la durée pendant laquelle les actifs en staking sont inaccessibles après que vous avez décidé de les retirer du staking.</string>
+  <string name="info_stake_activating_description">Votre stake a été reçu et est en cours de préparation pour générer des récompenses. Il deviendra actif sans aucune action de votre part ; l\'attente dépend du réseau et du fournisseur de staking.</string>
   <string name="info_price_impact_description">L\'impact sur le prix est la variation du prix du jeton causée par la taille de votre transaction. Un impact sur le prix plus élevé signifie que vous recevez moins de jetons en raison d\'une faible liquidité ou d\'une taille de commande importante.</string>
   <string name="info_slippage_description">Le glissement fait référence à la différence entre le prix attendu d\'une transaction et le prix réel auquel elle est exécutée.</string>
   <string name="info_asset_status_unverified_description">Les jetons non vérifiés n\'ont pas été suffisamment vérifiés par des services tiers de confiance. Ils peuvent apparaître dans votre portefeuille suite à des airdrops, des transferts ou des importations manuelles.</string>
@@ -580,7 +595,7 @@
   <string name="rewards_share_text">Rejoignez Gem Wallet avec mon lien de parrainage et gagnez des récompenses : %1$s</string>
   <string name="rewards_my_referral_code">Mon code de parrainage</string>
   <string name="rewards_invite_friends_title">Inviter des amis</string>
-  <string name="rewards_invite_friends_description">Gagnez %1$s points pour chaque ami qui s\'inscrit.</string>
+  <string name="rewards_invite_friends_description">Gagnez %1$s pour chaque ami qui s\'inscrit.</string>
   <string name="rewards_referral_code">Code de parrainage</string>
   <string name="rewards_invited_by">Invité par</string>
   <string name="rewards_points">Points</string>

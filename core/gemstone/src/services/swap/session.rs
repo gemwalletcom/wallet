@@ -1,7 +1,7 @@
 use crate::models::button::GemButtonState;
 use crate::services::assets::icon::asset_icon;
-use number_formatter::BigNumberFormatter;
 use number_formatter::precision::round_to_places;
+use number_formatter::{BigNumberFormatter, ValueStyle};
 use primitives::{Asset, AssetData, AssetId, Currency};
 use swapper::config::quote_preferences;
 use swapper::{Quote as SwapperQuote, QuoteRequest as SwapperQuoteRequest, SwapperError, SwapperProvider, rank_quotes};
@@ -13,7 +13,7 @@ use crate::formatted_number::GemFormattedNumber;
 use crate::models::custom_types::{GemBigInt, GemBigUint};
 use crate::models::list::{GemInfoTopic, GemProviderKind, GemProviderLoadingRow, GemProviderRow};
 use crate::models::swap::GemSwapValue;
-use crate::precision::{GemCurrencyStyle, GemValueStyle};
+use crate::precision::GemCurrencyStyle;
 use crate::services::amount::model::GemNumberFormat;
 use crate::services::assets::rules::fiat_amount_of;
 use crate::services::balance::GemAssetBalance;
@@ -302,7 +302,7 @@ impl GemSwapErrorDisplay {
             SwapperError::Offline => Self::Offline,
             SwapperError::InputAmountError { .. } => match (pay_asset, rules::minimum_amount(Some(error))) {
                 (Some(asset), Some(min_amount)) => Self::MinimumAmount {
-                    minimum: GemFormattedNumber::asset_amount(&min_amount, asset, GemValueStyle::Auto),
+                    minimum: GemFormattedNumber::asset_amount(&min_amount, asset, ValueStyle::Auto),
                 },
                 _ => Self::AmountTooSmall,
             },
@@ -389,12 +389,12 @@ fn side_amount_placeholder(data: Option<&AssetData>) -> String {
     data.map(|_| "0".to_string()).unwrap_or_default()
 }
 
-pub(super) fn provider_row(provider: SwapperProvider, name: String, to_value: &GemBigUint, receive_asset: &Asset, receive_price: Option<f64>, currency: &Currency, is_selected: bool) -> GemProviderRow {
+pub(super) fn provider_row(provider: SwapperProvider, to_value: &GemBigUint, receive_asset: &Asset, receive_price: Option<f64>, currency: &Currency, is_selected: bool) -> GemProviderRow {
     let value = BigNumberFormatter::f64_value(to_value, receive_asset.decimals);
     GemProviderRow {
         kind: GemProviderKind::Swap { provider },
-        name,
-        amount: GemFormattedNumber::amount(value, Some(receive_asset.symbol.clone()), GemValueStyle::Auto),
+        name: provider.name().to_string(),
+        amount: GemFormattedNumber::amount(value, Some(receive_asset.symbol.clone()), ValueStyle::Auto),
         fiat: receive_price.map(|price| GemFormattedNumber::currency(value * price, currency.clone(), GemCurrencyStyle::Currency)),
         is_selected,
     }
@@ -407,7 +407,7 @@ impl GemSwapSession {
         format.input_text(minimum.to_string(), pay_asset.decimals)
     }
 
-    pub fn on_input_changed(&self, amount: String, pay_asset: Option<Asset>, receive_asset: Option<Asset>, available_value: GemBigInt, slippage_bps: Option<u32>, format: GemNumberFormat) -> GemSwapSession {
+    pub fn on_input_changed(&self, amount: String, pay_asset: Option<Asset>, receive_asset: Option<Asset>, available_value: GemBigUint, slippage_bps: Option<u32>, format: GemNumberFormat) -> GemSwapSession {
         let input = match (&pay_asset, &receive_asset) {
             (Some(pay), Some(receive)) => rules::quote_input(pay, receive, &amount, &available_value, slippage_bps, &format),
             _ => None,
@@ -428,7 +428,7 @@ impl GemSwapSession {
         }
     }
 
-    pub fn on_fetch_started(&self, request: GemSwapRequest) -> GemSwapSession {
+    pub fn on_quote_start(&self, request: GemSwapRequest) -> GemSwapSession {
         if !self.accepts_quote_phase() {
             return self.clone();
         }
@@ -552,7 +552,7 @@ impl GemSwapSession {
 }
 
 fn receive_amount(quote: &SwapperQuote) -> GemFormattedNumber {
-    GemFormattedNumber::amount(BigNumberFormatter::f64_value(&quote.to_value, quote.request.to_asset.decimals), None, GemValueStyle::Auto)
+    GemFormattedNumber::amount(BigNumberFormatter::f64_value(&quote.to_value, quote.request.to_asset.decimals), None, ValueStyle::Auto)
 }
 
 impl GemSwapSession {
@@ -676,17 +676,7 @@ impl GemSwapSession {
         self.quotes
             .iter()
             .flat_map(|quotes| &quotes.quotes)
-            .map(|quote| {
-                provider_row(
-                    quote.data.provider.id,
-                    quote.data.provider.protocol.clone(),
-                    &quote.to_value,
-                    receive_asset,
-                    receive_price,
-                    currency,
-                    Some(quote.data.provider.id) == selected,
-                )
-            })
+            .map(|quote| provider_row(quote.data.provider.id, &quote.to_value, receive_asset, receive_price, currency, Some(quote.data.provider.id) == selected))
             .collect()
     }
 
@@ -781,9 +771,8 @@ fn price_value(data: &AssetData) -> Option<f64> {
 mod tests {
     use super::*;
     use crate::services::swap::testkit::mock_asset_data;
-    use chrono::Utc;
     use num_bigint::BigUint;
-    use primitives::{Asset, Chain, Price, PriceProvider};
+    use primitives::{Asset, Chain, DateTime, Price, PriceProvider};
 
     fn view(session: &GemSwapSession, available: u64) -> GemSwapViewState {
         session.view_state(Some(mock_asset_data(Chain::Ethereum, available)), Some(mock_asset_data(Chain::Solana, 0)), Currency::USD)
@@ -847,7 +836,7 @@ mod tests {
         assert_eq!(GemSwapErrorDisplay::AmountTooSmall.info(), None);
         assert_eq!(
             GemSwapErrorDisplay::MinimumAmount {
-                minimum: GemFormattedNumber::asset_amount(&GemBigInt::from(1), &Asset::from_chain(Chain::Ethereum), GemValueStyle::Auto),
+                minimum: GemFormattedNumber::asset_amount(&GemBigInt::from(1), &Asset::from_chain(Chain::Ethereum), ValueStyle::Auto),
             }
             .info(),
             None
@@ -861,7 +850,7 @@ mod tests {
         assert_eq!(
             display(Some("123456"), Some(&asset)),
             GemSwapErrorDisplay::MinimumAmount {
-                minimum: GemFormattedNumber::asset_amount(&GemBigInt::from(123456), &asset, GemValueStyle::Auto),
+                minimum: GemFormattedNumber::asset_amount(&GemBigInt::from(123456), &asset, ValueStyle::Auto),
             }
         );
         assert_eq!(display(Some("123456"), None), GemSwapErrorDisplay::AmountTooSmall);
@@ -1027,7 +1016,7 @@ mod tests {
         let refreshed = started.on_quote_results(GemSwapQuotesResult::mock(vec![SwapperQuote::mock_with_provider(SwapperProvider::Okx, "99")]));
         assert_eq!(refreshed.quote().unwrap().to_value, BigUint::from(10u32));
         assert!(refreshed.is_transfer_loading());
-        assert_eq!(refreshed.on_fetch_started(GemSwapRequest::mock()), refreshed);
+        assert_eq!(refreshed.on_quote_start(GemSwapRequest::mock()), refreshed);
 
         assert!(start(&GemSwapSession::default()).is_none());
     }
@@ -1090,7 +1079,7 @@ mod tests {
         assert!(!handed_off.refreshes_quotes(true));
         assert!(handed_off.on_refresh_resumed().refreshes_quotes(true));
         assert!(!handed_off.on_refresh_resumed().refreshes_quotes(false));
-        assert_eq!(handed_off.on_fetch_started(GemSwapRequest::mock()), handed_off);
+        assert_eq!(handed_off.on_quote_start(GemSwapRequest::mock()), handed_off);
 
         assert_eq!(GemSwapSession::mock_ready().on_transfer_handed_off(GemSwapTransferPhase::Idle), GemSwapSession::mock_ready());
     }
@@ -1112,7 +1101,7 @@ mod tests {
         assert!(failed.refreshes_quotes(true));
 
         let refreshed = failed
-            .on_fetch_started(GemSwapRequest::mock())
+            .on_quote_start(GemSwapRequest::mock())
             .on_quote_results(GemSwapQuotesResult::mock(vec![SwapperQuote::mock_with_provider(SwapperProvider::Okx, "99")]));
 
         assert_eq!(refreshed.transfer_phase, GemSwapTransferPhase::Idle);
@@ -1146,7 +1135,7 @@ mod tests {
         let pay = Asset::from_chain(Chain::Ethereum);
         let receive = Asset::from_chain(Chain::Bitcoin);
         let format = GemNumberFormat { decimal_separator: ".".to_string() };
-        let available = GemBigInt::from(2_000_000_000_000_000_000u128);
+        let available = GemBigUint::from(2_000_000_000_000_000_000u128);
         let changed = |session: &GemSwapSession, amount: &str| session.on_input_changed(amount.to_string(), Some(pay.clone()), Some(receive.clone()), available.clone(), None, format.clone());
 
         assert!(GemSwapSession::default().input.is_none(), "no amount, no input");
@@ -1212,7 +1201,7 @@ mod tests {
     fn test_quotes_state_puts_loading_before_an_error_and_an_error_before_quotes() {
         assert_eq!(view(&GemSwapSession::default(), 0).quotes_state, GemSwapQuotesState::Empty);
 
-        let loading = GemSwapSession::mock_ready().on_fetch_started(GemSwapRequest::mock());
+        let loading = GemSwapSession::mock_ready().on_quote_start(GemSwapRequest::mock());
         assert_eq!(view(&loading, 0).quotes_state, GemSwapQuotesState::Loading);
 
         let failed = GemSwapSession {
@@ -1228,10 +1217,10 @@ mod tests {
     #[test]
     fn test_each_side_reads_its_balance_and_value_and_the_pay_value_waits_for_no_receive_asset() {
         let pay = AssetData {
-            price: Some(Price::new(2.0, 0.0, Utc::now(), PriceProvider::Coingecko)),
+            price: Some(Price::new(2.0, 0.0, DateTime::now(), PriceProvider::Coingecko)),
             ..mock_asset_data(Chain::Ethereum, 1000)
         };
-        let typed = GemSwapSession::default().on_input_changed("1".to_string(), Some(pay.asset.clone()), None, GemBigInt::from(1000), None, GemNumberFormat { decimal_separator: ".".to_string() });
+        let typed = GemSwapSession::default().on_input_changed("1".to_string(), Some(pay.asset.clone()), None, GemBigUint::from(1000u32), None, GemNumberFormat { decimal_separator: ".".to_string() });
         let state = typed.view_state(Some(pay), None, Currency::USD);
 
         assert_eq!(state.pay.fiat.map(|fiat| fiat.value), Some(2.0));
@@ -1246,7 +1235,7 @@ mod tests {
         let session = GemSwapSession::mock_ready();
         let quote = session.quote().unwrap();
         let receive = AssetData {
-            price: Some(Price::new(100.0, 0.0, Utc::now(), PriceProvider::Coingecko)),
+            price: Some(Price::new(100.0, 0.0, DateTime::now(), PriceProvider::Coingecko)),
             ..mock_asset_data(Chain::Solana, 0)
         };
         let state = session.view_state(Some(mock_asset_data(Chain::Ethereum, 1000)), Some(receive.clone()), Currency::USD);
@@ -1374,7 +1363,7 @@ mod tests {
     }
 
     fn priced_view(session: &GemSwapSession) -> GemSwapViewState {
-        let price = |price| Some(Price::new(price, 0.0, Utc::now(), PriceProvider::Coingecko));
+        let price = |price| Some(Price::new(price, 0.0, DateTime::now(), PriceProvider::Coingecko));
         let pay = AssetData {
             price: price(10_000_000_000.0),
             ..mock_asset_data(Chain::Ethereum, 1000)
@@ -1484,8 +1473,8 @@ mod tests {
     }
 
     #[test]
-    fn test_a_new_fetch_drops_the_answers_of_the_one_before() {
-        let restarted = two_of_three().on_fetch_started(GemSwapRequest::mock());
+    fn test_a_new_request_drops_the_answers_of_the_one_before() {
+        let restarted = two_of_three().on_quote_start(GemSwapRequest::mock());
         let late = restarted.on_provider_answer(GemSwapRequest::mock(), failed_answer(SwapperProvider::NearIntents, SwapperError::NoQuoteAvailable));
         assert_eq!(late, restarted, "an answer from the fetch before is not counted");
 
@@ -1528,11 +1517,11 @@ mod tests {
         let ready = GemSwapSession::mock_ready();
         let request = ready.quotes.as_ref().unwrap().request.clone();
         let receive = AssetData {
-            price: Some(Price::new(100.0, 0.0, Utc::now(), PriceProvider::Coingecko)),
+            price: Some(Price::new(100.0, 0.0, DateTime::now(), PriceProvider::Coingecko)),
             ..mock_asset_data(Chain::Solana, 0)
         };
         let shown = ready.view_state(Some(mock_asset_data(Chain::Ethereum, 1000)), Some(receive.clone()), Currency::USD);
-        let refreshing = ready.on_fetch_started(request).view_state(Some(mock_asset_data(Chain::Ethereum, 1000)), Some(receive), Currency::USD);
+        let refreshing = ready.on_quote_start(request).view_state(Some(mock_asset_data(Chain::Ethereum, 1000)), Some(receive), Currency::USD);
 
         assert!(shown.receive_amount.is_some() && shown.receive.fiat.is_some());
         assert!(refreshing.is_receive_loading);

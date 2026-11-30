@@ -10,6 +10,7 @@ import com.gemwallet.android.domains.confirm.ConfirmTransferInput
 import com.gemwallet.android.domains.confirm.pack
 import com.gemwallet.android.domains.search.WalletSearchTag
 import com.gemwallet.android.domains.swap.SwapItemType
+import com.gemwallet.android.domains.wallet.PrivateKeyExportInput
 import com.gemwallet.android.domains.wallet.WalletSecretInput
 import com.gemwallet.android.ext.errorText
 import com.gemwallet.android.ext.runCatchingCancellable
@@ -24,7 +25,6 @@ import com.gemwallet.android.features.onboarding.presents.import_wallet.ImportWa
 import com.gemwallet.android.features.onboarding.presents.terms.AcceptTermsDestination
 import com.gemwallet.android.features.onboarding.presents.terms.AcceptTermsRoute
 import com.gemwallet.android.features.transfer.viewmodels.confirm.models.GetAssetAction
-import com.gemwallet.android.model.AmountParams
 import com.gemwallet.android.model.ImportType
 import com.gemwallet.android.model.Session
 import com.gemwallet.android.routes
@@ -55,6 +55,7 @@ import com.gemwallet.android.ui.navigation.routes.DeveloperPaymentsRoute
 import com.gemwallet.android.ui.navigation.routes.DeveloperRoute
 import com.gemwallet.android.ui.navigation.routes.EarnRoute
 import com.gemwallet.android.ui.navigation.routes.EditContactRoute
+import com.gemwallet.android.ui.navigation.routes.ExportPrivateKeyRoute
 import com.gemwallet.android.ui.navigation.routes.ExportWalletRoute
 import com.gemwallet.android.ui.navigation.routes.FiatRoute
 import com.gemwallet.android.ui.navigation.routes.FiatSelectRoute
@@ -69,7 +70,10 @@ import com.gemwallet.android.ui.navigation.routes.PerpetualRoute
 import com.gemwallet.android.ui.navigation.routes.PerpetualsRoute
 import com.gemwallet.android.ui.navigation.routes.PortfolioRoute
 import com.gemwallet.android.ui.navigation.routes.PreferencesRoute
+import com.gemwallet.android.ui.navigation.routes.PriceAlertSelectRoute
 import com.gemwallet.android.ui.navigation.routes.PriceAlertsRoute
+import com.gemwallet.android.ui.navigation.routes.PrivateKeyAccountsRoute
+import com.gemwallet.android.ui.navigation.routes.PrivateKeyWarningRoute
 import com.gemwallet.android.ui.navigation.routes.ReceiveCollectionRoute
 import com.gemwallet.android.ui.navigation.routes.ReceiveRoute
 import com.gemwallet.android.ui.navigation.routes.ReceiveSelectRoute
@@ -112,6 +116,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uniffi.gemstone.GemAmountRequest
 import uniffi.gemstone.GemAssetDestination
 import uniffi.gemstone.GemDeeplinkServiceInterface
 import uniffi.gemstone.GemNavigationServiceInterface
@@ -130,7 +135,7 @@ class WalletNavigator(
 ) {
     private val routeMessages = mutableStateMapOf<NavKey, RouteMessage>()
     private val swapSelections = mutableStateMapOf<NavKey, SwapSelection>()
-    private val paymentSelections = mutableStateMapOf<NavKey, AssetId>()
+    private val assetSelections = mutableStateMapOf<NavKey, AssetId>()
 
     private fun push(route: NavKey): Boolean {
         if (backStack.lastOrNull() == route) return true
@@ -211,15 +216,15 @@ class WalletNavigator(
 
     fun swapSelection(route: NavKey): SwapSelection? = swapSelections[route]
 
-    fun paymentSelection(route: NavKey): AssetId? = paymentSelections[route]
+    fun assetSelection(route: NavKey): AssetId? = assetSelections[route]
 
-    fun clearPaymentSelection(route: NavKey) {
-        paymentSelections.remove(route)
+    fun clearAssetSelection(route: NavKey) {
+        assetSelections.remove(route)
     }
 
-    fun openPaymentSelect(assetIds: List<AssetId>) = push(PaymentSelectRoute(assetIds))
+    fun finishAssetSelect(assetId: AssetId) = popWithResult(assetSelections, assetId)
 
-    fun finishPaymentSelect(assetId: AssetId) = popWithResult(paymentSelections, assetId)
+    fun openPaymentSelect(assetIds: List<AssetId>) = push(PaymentSelectRoute(assetIds))
 
     fun clearSwapSelection(route: NavKey) {
         swapSelections.remove(route)
@@ -241,6 +246,14 @@ class WalletNavigator(
     fun openWalletImage(walletId: WalletId) = push(WalletImageRoute(walletId))
     fun openWalletSecurityReminder(input: WalletSecretInput) = push(SecurityReminderRoute(input))
     fun finishWalletSecurityReminder(input: WalletSecretInput) = replaceTop(ExportWalletRoute(input))
+    fun openPrivateKeyWarning(input: PrivateKeyExportInput) = push(PrivateKeyWarningRoute(input))
+    fun finishPrivateKeyWarning(input: PrivateKeyExportInput) = replaceTop(
+        when (val chain = input.chain) {
+            null -> PrivateKeyAccountsRoute(input.walletId)
+            else -> ExportPrivateKeyRoute(input.walletId, chain)
+        },
+    )
+    fun openExportPrivateKey(walletId: WalletId, chain: Chain) = push(ExportPrivateKeyRoute(walletId, chain))
     fun openAddAsset() = push(AddAssetRoute)
     fun openAsset(assetId: AssetId) = openTarget({ navigationService.openAsset(assetId.toIdentifier()) }) { target ->
         when ((target as? GemNavigationTarget.Asset)?.destination) {
@@ -301,6 +314,7 @@ class WalletNavigator(
     fun openPriceAlerts() = push(PriceAlertsRoute)
     fun openPriceAlerts(assetId: AssetId) = push(AssetPriceAlertsRoute(assetId))
     fun openSetPriceAlert(assetId: AssetId) = push(SetPriceAlertRoute(assetId))
+    fun openPriceAlertSelect() = push(PriceAlertSelectRoute)
     fun openPerpetuals() = push(PerpetualsRoute)
     fun openPerpetual(assetId: AssetId) = push(PerpetualRoute(assetId))
 
@@ -316,10 +330,7 @@ class WalletNavigator(
     fun openRecipient(payment: GemPaymentRecipient? = null, chains: List<Chain> = emptyList()) = push(SendSelectRoute(payment, chains))
     fun openRecipient(assetId: AssetId, payment: GemPaymentRecipient? = null) = push(RecipientRoute(assetId, payment = payment))
     fun openNftRecipient(nft: NFTAsset) = push(RecipientRoute(AssetId(nft.chain), nft = nft))
-    fun openAmount(params: AmountParams) {
-        val pack = params.pack() ?: return
-        push(AmountRoute(pack))
-    }
+    fun openAmount(assetId: AssetId, request: GemAmountRequest) = push(AmountRoute(assetId, request))
     fun openSwap() {
         clearSwapSelections()
         push(SwapRoute)
@@ -387,7 +398,7 @@ class WalletNavigator(
     }
 
     fun popConfirmFlow() {
-        popFrom(backStack.indexOfLast { !it.isConfirmFlowSegmentRoute() } + 1)
+        popFrom(backStack.dropLast(1).indexOfLast { !it.isConfirmFlowSegmentRoute() || it is ConfirmTransferRoute } + 1)
     }
 
     private fun popFrom(index: Int) {
@@ -398,7 +409,7 @@ class WalletNavigator(
 
     private fun clearTransientState() {
         clearSwapSelections()
-        paymentSelections.clear()
+        assetSelections.clear()
         routeMessages.clear()
     }
 

@@ -6,6 +6,7 @@ common_done = Klaar
 common_add = Toevoegen
 common_close = Sluiten
 common_back = Terug
+common_available_in = Beschikbaar over %@.
 common_maximum_value = Maximale waarde is %@
 common_minimum_value = Minimale waarde is %@
 common_secret_phrase = Geheime zin
@@ -100,6 +101,8 @@ wallet_add_token_title = Token toevoegen
 wallet_sell = Verkopen
 wallet_receive_collection = Ontvang collectie
 wallet_more = Meer
+wallet_backup = Back-up
+wallet_advanced = Geavanceerd
 wallet_import_contract_address_field = Contract of token-ID
 wallet_import_address_warning = U kunt het saldo en de transacties voor dit adres bekijken, maar **u kunt geen geld verzenden of verkopen**.
 wallet_deposit = Storten
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = Ongeldig woord in geheime zin: %@
 errors_import_invalid_private_key = Ongeldige privésleutel
 errors_keystore_access = Kan de sleutels van deze portemonnee op dit apparaat niet openen. Als je je herstelzin hebt, verwijder deze portemonnee dan en importeer hem opnieuw om weer toegang te krijgen.
 errors_wallet_account_missing = Deze portemonnee heeft geen account voor dit netwerk
+errors_invalid_request = Dit verzoek is ongeldig en kan niet worden voltooid.
 errors_invalid_url = Ongeldige URL
 errors_error_occurred = Er is een fout opgetreden!
 errors_invalid_network_id = Ongeldige netwerk-ID
@@ -239,7 +243,8 @@ errors_dust_threshold = De transactie is mislukt omdat het bedrag te klein is om
 errors_swap_no_quote_available = Geen offerte beschikbaar.
 errors_swap_not_supported_asset = Niet-ondersteunde asset.
 errors_connections_no_supported_wallets = Er zijn geen ondersteunde wallets beschikbaar.
-errors_connections_unsupported_chain = De meegeleverde keten wordt niet ondersteund.
+errors_connections_unsupported_chain = Deze verbinding vereist een netwerk dat niet wordt ondersteund.
+errors_connections_unsupported_features = Deze verbinding vereist functies die niet worden ondersteund.
 errors_authentication_unavailable = Verificatie is niet ingesteld op dit apparaat. Zet biometrie of een toegangscode aan in de apparaatinstellingen.
 errors_authentication_locked_out = Te veel mislukte pogingen. Probeer het later opnieuw.
 errors_authentication_failed = Verificatie mislukt. Probeer het opnieuw.
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = Toestemmingen
 wallet_connect_permissions_view_balance = Bekijk je saldo en activiteit
 wallet_connect_permissions_approval_requests = Verzoeken om goedkeuring verzenden
 wallet_connect_request_expired = Verzoek verlopen
+wallet_connect_return_to_app = Ga terug naar %@
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = Als u uw privésleutel verliest, ver
 private_key_do_not_share_title = Deel uw privésleutel niet!
 private_key_do_not_share_description = Als iemand uw privésleutel heeft, heeft diegene volledige controle over dit account!
 private_key_screenshot_detected_description = Schermafbeeldingen zijn mogelijk toegankelijk voor andere apps en kunnen uw privésleutel in gevaar brengen als u ze op deze manier opslaat.
+private_key_export_reminder_intro = Uw privésleutel geeft volledige toegang tot dit account.
+private_key_export_reminder_keep_safe_subtitle = Iedereen die hem heeft, kan dit account gebruiken.
+private_key_export_reminder_do_not_share_subtitle = Geen persoon, website of app hoort erom te vragen.
+private_key_export_reminder_no_recovery_title = Wij kunnen een diefstal niet terugdraaien
+private_key_export_reminder_no_recovery_subtitle = Als iemand uw tegoed meeneemt, kan het niet worden teruggegeven.
+private_key_scope_shared = Deze sleutel beheert ook uw accounts op de netwerken %@.
+private_key_accounts_info = Uw geheime zin maakt al een back-up van deze accounts. Exporteer alleen een sleutel om één account in een andere portemonnee te gebruiken.
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = Verkoop %@
 
 # Info
 
-info_region_unavailable_description = Deze functie is niet beschikbaar in uw regio. De beschikbaarheid hangt af van lokale regels en de vereisten van aanbieders.
+info_region_unavailable_description = Deze functie is niet beschikbaar in uw regio (%@). De beschikbaarheid hangt af van lokale regels en de vereisten van aanbieders. Uw regio wordt bepaald aan de hand van uw IP-adres.
 
 info_network_fee_title = Netwerkkosten
 info_watch_wallet_title = Kijk-portemonnee
@@ -577,10 +590,12 @@ info_payment_verification_title = Betalingsverificatie
 info_payment_verification_description = De verkoper vereist aanvullende informatie vóór de betaling.
 info_network_fee_description = Voor elke transactie op het %@ netwerk is een vergoeding van %@ vereist, betaald aan mijnwerkers om uw transactie te verwerken, niet aan Gem Wallet. De netwerkkosten variëren afhankelijk van het netwerkgebruik.
 info_transaction_error_description = De transactie kon niet worden voltooid vanwege een fout, zoals onvoldoende saldo, ongeldige invoer of afwijzing door het netwerk. Controleer de details en probeer het opnieuw.
+info_transaction_refunded_description = De ruil kon niet worden voltooid, dus de aanbieder heeft het geld teruggestuurd naar uw portemonnee.
 info_transaction_pending_description = De transactie is verzonden en wacht op bevestiging op het netwerk. Verwerkingstijden kunnen variëren. Kom later terug voor updates.
 info_estimated_confirmation_description = Deze schatting is gebaseerd op de transactiekosten en de huidige activiteit op het %@-netwerk. De werkelijke bevestigingstijd kan veranderen en wordt niet gegarandeerd.
 info_transaction_success_description = De transactie is voltooid en bevestigd op het netwerk. U kunt de details bekijken om de status ervan te verifiëren.
 info_lock_time_description = De vergrendelingstijd, ook wel de unbonding- of unfreezing-periode genoemd, is de tijdsduur gedurende welke de inzet van activa ontoegankelijk is nadat u besluit deze weer op te heffen.
+info_stake_activating_description = Je stake is ontvangen en wordt klaargemaakt om beloningen te verdienen. Hij wordt actief zonder dat je iets hoeft te doen; de wachttijd hangt af van het netwerk en de staking-aanbieder.
 info_price_impact_description = Prijsimpact is de verandering in de tokenprijs die wordt veroorzaakt door de omvang van uw transactie. Een hogere prijsimpact betekent dat u minder tokens ontvangt vanwege de lage liquiditeit of een grote ordergrootte.
 info_slippage_description = Slippage verwijst naar het verschil tussen de verwachte prijs van een transactie en de daadwerkelijke prijs waartegen de transactie wordt uitgevoerd.
 info_asset_status_unverified_description = Ongeverifieerde tokens zijn niet voldoende geverifieerd door betrouwbare externe partijen. Ze kunnen in uw wallet verschijnen via airdrops, overschrijvingen of handmatige imports.
@@ -723,7 +738,7 @@ rewards_title = Beloningen
 rewards_share_text = Doe mee met Gem Wallet via mijn verwijzingslink en verdien beloningen: %@
 rewards_my_referral_code = Mijn verwijzingscode
 rewards_invite_friends_title = Nodig vrienden uit
-rewards_invite_friends_description = Verdienen %@ punten voor elke vriend die meedoet.
+rewards_invite_friends_description = Verdien %@ voor elke vriend die meedoet.
 rewards_referral_code = Verwijzingscode
 rewards_invited_by = Uitgenodigd door
 rewards_points = Punten

@@ -24,25 +24,15 @@ dependencies {
     api(platform(libs.compose.bom))
     api(libs.compose.ui)
     api(libs.compose.material3)
-    api(libs.kotlinx.collections.immutable)
     api(libs.compose.activity)
-    api(libs.browser)
-
-    // QRCode scanner: only for none private data: recipient, memo, amount, etc
-    // QR Code
-    api(libs.zxing.core)
 
     // Images
     api(libs.coil.compose)
-    api(libs.coil.network)
-    api(libs.coil.svg)
 
     implementation(libs.ktx.core)
-    implementation(libs.lifecycle.runtime)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.navigation3.runtime)
-    implementation(libs.material)
 
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
@@ -50,6 +40,6 @@ dependencies {
 
     testImplementation(testFixtures(project(":gemcore")))
     testImplementation(libs.junit)
-    testImplementation(libs.mockk.android)
+    testImplementation(libs.mockk)
     testImplementation(libs.androidx.ui.test.junit4)
 }

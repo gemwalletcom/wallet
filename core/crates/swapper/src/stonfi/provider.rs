@@ -6,7 +6,7 @@ use super::{
     tx_builder::{self, NextSwapParams, ReferralParams, SwapTransactionParams, build_swap_transaction},
 };
 use crate::{
-    FetchQuoteData, ProviderData, ProviderType, Quote, QuoteRequest, Route, RpcClient, RpcProvider, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteAsset, SwapperQuoteData,
+    QuoteDataInput, ProviderData, ProviderType, Quote, QuoteRequest, Route, RpcClient, RpcProvider, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteAsset, SwapperQuoteData,
     client_factory::create_ton_client,
     fees::subtract_bps,
     models::nonzero_swap_value,
@@ -308,12 +308,12 @@ where
         amount: &BigUint,
         (slippage_bps, referral_bps): (u32, u32),
     ) -> Result<(DiscoveredPool, SwapSimulation), SwapperError> {
-        let fetched_pool_data;
+        let pool_data_response;
         let pool_data = match pool_data {
             Some(pool_data) => pool_data,
             None => {
-                fetched_pool_data = self.client.get_pool_data(&candidate.pool_address).await?;
-                &fetched_pool_data
+                pool_data_response = self.client.get_pool_data(&candidate.pool_address).await?;
+                &pool_data_response
             }
         };
         if pool_data.is_locked {
@@ -367,6 +367,10 @@ where
         SwapAmountMode::Fixed
     }
 
+    fn native_attachment(&self) -> Option<BigUint> {
+        Some(tx_builder::native_attachment())
+    }
+
     async fn preload_routes(&self, from_asset: &AssetId, to_asset: &AssetId) {
         if from_asset.chain != Chain::Ton || to_asset.chain != Chain::Ton {
             return;
@@ -376,9 +380,8 @@ where
     }
 
     async fn get_quote(&self, request: &QuoteRequest) -> Result<Quote, SwapperError> {
-        let request = request.reserve_native_attachment(&tx_builder::native_attachment())?;
         let from_value = request.value.clone();
-        let path = self.get_quotes(&request, &from_value.to_string()).await?;
+        let path = self.get_quotes(request, &from_value.to_string()).await?;
 
         Ok(Quote {
             from_value,
@@ -389,12 +392,12 @@ where
                 routes: path.routes,
                 slippage_bps: request.options.slippage.bps,
             },
-            request,
+            request: request.clone(),
             eta_in_seconds: None,
         })
     }
 
-    async fn get_quote_data(&self, quote: &Quote, _data: FetchQuoteData) -> Result<SwapperQuoteData, SwapperError> {
+    async fn get_quote_data(&self, quote: &Quote, _data: QuoteDataInput) -> Result<SwapperQuoteData, SwapperError> {
         let simulations = quote
             .data
             .routes
@@ -788,7 +791,7 @@ mod swap_integration_tests {
         assert_eq!(quote.data.routes.len(), 1);
         println!("STON.fi TON -> USDT quote: {quote:?}");
 
-        let quote_data = provider.get_quote_data(&quote, FetchQuoteData::None).await?;
+        let quote_data = provider.get_quote_data(&quote, QuoteDataInput::None).await?;
 
         (&provider as &dyn Swapper).verify_contracts(&quote, &quote_data)?;
         assert!(!quote_data.to.is_empty());
@@ -819,7 +822,7 @@ mod swap_integration_tests {
             assert_eq!(quote.data.routes.len(), 1);
             assert_eq!(quote.data.routes[0].input, request.from_asset.asset_id());
             assert_eq!(quote.data.routes[0].output, request.to_asset.asset_id());
-            let quote_data = provider.get_quote_data(&quote, FetchQuoteData::None).await?;
+            let quote_data = provider.get_quote_data(&quote, QuoteDataInput::None).await?;
             (&provider as &dyn Swapper).verify_contracts(&quote, &quote_data)?;
             assert!(!quote_data.to.is_empty());
             assert!(quote_data.value > BigUint::ZERO);
@@ -851,7 +854,7 @@ mod swap_integration_tests {
         assert_eq!(quote.data.routes[1].output, TON_USDT_ASSET_ID.clone());
         println!("STON.fi NOT -> USDT quote: {quote:?}");
 
-        let quote_data = provider.get_quote_data(&quote, FetchQuoteData::None).await?;
+        let quote_data = provider.get_quote_data(&quote, QuoteDataInput::None).await?;
 
         (&provider as &dyn Swapper).verify_contracts(&quote, &quote_data)?;
         assert!(!quote_data.to.is_empty());

@@ -13,7 +13,7 @@ use crate::deeplink::GemDeeplinkService;
 use crate::gateway::GemGateway;
 use crate::services::asset_discovery::testkit::DiscoveryTestkit;
 use crate::services::banner::GemBannerService;
-use crate::services::banner::testkit::{DeniedNotificationPermissions, MemoryBannerStore};
+use crate::services::banner::testkit::MemoryNotificationPermissions;
 use crate::services::device::GemDeviceService;
 use crate::services::error::GemServiceError;
 use crate::services::explorer::GemExplorerService;
@@ -49,8 +49,6 @@ pub struct MemoryAssetStore {
     pub asset_writes: Mutex<Vec<Vec<AssetBasic>>>,
     pub buyable_writes: Mutex<Vec<Vec<AssetId>>>,
     pub sellable_writes: Mutex<Vec<Vec<AssetId>>>,
-    pub swappable_writes: Mutex<Vec<Vec<AssetId>>>,
-    pub stakeable_writes: Mutex<Vec<Vec<AssetId>>>,
 }
 
 #[async_trait]
@@ -101,14 +99,6 @@ impl GemAssetStore for MemoryAssetStore {
         self.sellable_writes.lock().unwrap().push(asset_ids);
         Ok(())
     }
-    async fn set_swappable_assets(&self, asset_ids: Vec<AssetId>) -> Result<(), GemServiceError> {
-        self.swappable_writes.lock().unwrap().push(asset_ids);
-        Ok(())
-    }
-    async fn set_stakeable_assets(&self, asset_ids: Vec<AssetId>) -> Result<(), GemServiceError> {
-        self.stakeable_writes.lock().unwrap().push(asset_ids);
-        Ok(())
-    }
 }
 
 impl GemAssetsService {
@@ -157,7 +147,7 @@ impl AssetDetailsTestkit {
             discovery.assets.clone(),
             discovery.balance.clone(),
             discovery.transactions.clone(),
-            Arc::new(GemBannerService::new(Arc::new(MemoryBannerStore::default()), primitives::Platform::IOS)),
+            Arc::new(GemBannerService::mock()),
             swap,
             Arc::new(GemExplorerService::new(preferences.clone())),
             Arc::new(GemPriceAlertService::new(
@@ -166,7 +156,7 @@ impl AssetDetailsTestkit {
                 Arc::new(MemoryPriceAlertStore::default()),
                 discovery.assets.clone(),
                 GemDeviceService::mock(device_api, discovery.session.clone(), preferences),
-                Arc::new(DeniedNotificationPermissions),
+                Arc::new(MemoryNotificationPermissions::default()),
             )),
             Arc::new(SubscriptionTestkit::new(&[], &[]).service),
             Arc::new(GemDeeplinkService::new()),

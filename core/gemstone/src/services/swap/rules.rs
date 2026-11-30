@@ -63,13 +63,13 @@ pub fn pay_value(pay_asset: &Asset, value: &str, format: &GemNumberFormat) -> Op
     value_from_input(&format.decimal_separator, value, pay_asset.decimals).ok()?.to_biguint().filter(|value| *value > BigUint::ZERO)
 }
 
-pub fn quote_input(pay_asset: &Asset, receive_asset: &Asset, value: &str, available_value: &BigInt, slippage_bps: Option<u32>, format: &GemNumberFormat) -> Option<GemSwapQuoteInput> {
+pub fn quote_input(pay_asset: &Asset, receive_asset: &Asset, value: &str, available_value: &BigUint, slippage_bps: Option<u32>, format: &GemNumberFormat) -> Option<GemSwapQuoteInput> {
     if pay_asset.id == receive_asset.id {
         return None;
     }
     let atomic = pay_value(pay_asset, value, format)?;
     Some(GemSwapQuoteInput {
-        use_max_amount: BigInt::from(atomic.clone()) == *available_value,
+        use_max_amount: atomic == *available_value,
         request: GemSwapRequest {
             pay_asset_id: pay_asset.id.clone(),
             receive_asset_id: receive_asset.id.clone(),
@@ -92,8 +92,8 @@ pub fn slippage_bps_from_percent(percent: f64) -> Option<u32> {
     }
 }
 
-pub fn amount_for_percent(available: &BigInt, percent: u32) -> BigInt {
-    available * BigInt::from(percent) / BigInt::from(100u32)
+pub fn amount_for_percent(available: &BigUint, percent: u32) -> BigUint {
+    available * BigUint::from(percent) / BigUint::from(100u32)
 }
 
 pub fn slippage_percent(bps: u32) -> f64 {
@@ -181,10 +181,7 @@ pub fn swap_quote(quote: &Quote) -> SwapQuote {
         min_from_value: quote.min_from_value.clone(),
         to_address: quote.request.destination_address.clone(),
         to_value: quote.to_value.clone(),
-        provider_data: SwapProviderData {
-            provider: quote.data.provider.id,
-            protocol_name: quote.data.provider.protocol.clone(),
-        },
+        provider_data: SwapProviderData { provider: quote.data.provider.id },
         slippage_bps: quote.data.slippage_bps,
         slippage_mode: quote.request.options.slippage.mode,
         eta_in_seconds: quote.eta_in_seconds,
@@ -342,13 +339,14 @@ mod tests {
         assert_eq!(row(1.0, SwapPriceImpactType::Positive, false).value.tone, GemValueTone::Positive);
         assert_eq!(row(-0.5, SwapPriceImpactType::Low, false).value.tone, GemValueTone::Neutral);
         assert_eq!(row(-3.0, SwapPriceImpactType::Medium, false).value.tone, GemValueTone::Warning);
-        assert_eq!(row(-9.0, SwapPriceImpactType::High, true).value.tone, GemValueTone::Negative);
+        assert_eq!(row(-9.0, SwapPriceImpactType::High, false).value.tone, GemValueTone::Negative);
 
         assert_eq!(row(-0.5, SwapPriceImpactType::Low, false).warning, None, "a small impact needs no warning");
+        assert_eq!(row(-9.0, SwapPriceImpactType::High, false).warning, None, "a high impact under the threshold needs no warning");
         assert_eq!(
-            row(-9.0, SwapPriceImpactType::High, true).warning,
+            row(-12.0, SwapPriceImpactType::High, true).warning,
             Some(GemLocalizedText::PriceImpactWarning {
-                percent: GemFormattedNumber::percentage(9.0, GemPercentageStyle::Unsigned),
+                percent: GemFormattedNumber::percentage(12.0, GemPercentageStyle::Unsigned),
                 symbol: "ETH".to_string()
             }),
             "the warning reads the loss as a plain size, not as a negative change"
@@ -361,7 +359,7 @@ mod tests {
         let pay = Asset::from_chain(Chain::Ethereum);
         let receive = Asset::from_chain(Chain::Bitcoin);
         let format = GemNumberFormat { decimal_separator: ".".to_string() };
-        let available = BigInt::from(2_000_000_000_000_000_000u128);
+        let available = BigUint::from(2_000_000_000_000_000_000u128);
 
         let input = quote_input(&pay, &receive, "1", &available, None, &format).unwrap();
         assert_eq!(input.request.pay_asset_id, pay.id);
@@ -406,12 +404,12 @@ mod tests {
 
     #[test]
     fn test_a_percent_button_takes_that_share_of_the_balance() {
-        let available = BigInt::from(1_000_000_000u64);
+        let available = BigUint::from(1_000_000_000u64);
         assert_eq!(amount_for_percent(&available, 100), available);
-        assert_eq!(amount_for_percent(&available, 50), BigInt::from(500_000_000u64));
-        assert_eq!(amount_for_percent(&available, 25), BigInt::from(250_000_000u64));
-        assert_eq!(amount_for_percent(&available, 0), BigInt::from(0u32));
-        assert_eq!(amount_for_percent(&BigInt::from(3u32), 50), BigInt::from(1u32), "a share that does not divide evenly rounds down, never up past the balance");
+        assert_eq!(amount_for_percent(&available, 50), BigUint::from(500_000_000u64));
+        assert_eq!(amount_for_percent(&available, 25), BigUint::from(250_000_000u64));
+        assert_eq!(amount_for_percent(&available, 0), BigUint::from(0u32));
+        assert_eq!(amount_for_percent(&BigUint::from(3u32), 50), BigUint::from(1u32), "a share that does not divide evenly rounds down, never up past the balance");
     }
 
     #[test]
@@ -647,9 +645,9 @@ mod tests {
             GemSwapPair::mock(Chain::Ethereum, Chain::Solana),
             GemSwapPair::mock(Chain::Ethereum, Chain::Solana),
             GemSwapPair::mock(Chain::Ethereum, Chain::Bitcoin),
-            GemSwapPair::mock(Chain::Bitcoin, Chain::Ethereum),
-            GemSwapPair::mock(Chain::Bitcoin, Chain::Ethereum),
-            GemSwapPair::mock(Chain::Bitcoin, Chain::Ethereum),
+            GemSwapPair::mock(Chain::Solana, Chain::Bitcoin),
+            GemSwapPair::mock(Chain::Solana, Chain::Bitcoin),
+            GemSwapPair::mock(Chain::Solana, Chain::Bitcoin),
         ];
 
         let supported = AssetList::mock_with_chains(&[Chain::Bitcoin, Chain::Solana]);
@@ -687,7 +685,7 @@ mod tests {
             GemSwapPair::mock(Chain::Bitcoin, Chain::Solana),
         ];
 
-        let supported = AssetList::mock_with_chains(&[Chain::Bitcoin, Chain::Solana]);
+        let supported = AssetList::mock_with_chains(&[Chain::Bitcoin, Chain::Ethereum, Chain::Solana]);
 
         assert_eq!(most_swapped_receive_asset(&pairs, &AssetId::from_chain(Chain::Ethereum), &supported), Some(AssetId::from_chain(Chain::Solana)));
     }

@@ -46,7 +46,7 @@ public struct AddAssetScene: View {
             .listSectionSpacing(.compact)
             .navigationTitle(model.title)
             .alertSheet($model.isPresentingAlertMessage)
-            .navigationDestination(for: Scenes.NetworksSelector.self) { _ in
+            .navigationDestination(keyedBy: Scenes.NetworksSelector.self) { _ in
                 NetworkSelectorScene(
                     model: model.networksModel,
                     onFinishSelection: onFinishChainSelection(chains:),
@@ -92,13 +92,8 @@ extension AddAssetScene {
 
             if model.isLoading {
                 ListItemLoadingView()
-                    .id(UUID())
             }
-            ForEach(model.sections.listSections) { section in
-                Section {
-                    ForEach(section.values) { GemListRowView(row: $0.row) }
-                }
-            }
+            GemGroupSections(rows: model.sections) { GemListRowView(row: $0) }
             if model.showsVerificationWarning {
                 Section {
                     ListItemView(model: model.warningListItem {
@@ -114,8 +109,7 @@ extension AddAssetScene {
 
 extension AddAssetScene {
     private func onFinishChainSelection(chains: [Chain]) {
-        model.input.chain = chains.first
-        model.input.address = nil
+        model.onSelectChain(chains.first)
     }
 
     private func onSelectImportToken() {
@@ -127,7 +121,7 @@ extension AddAssetScene {
     }
 
     private func onSelectPaste() {
-        guard let address = UIPasteboard.general.string else { return }
+        guard let address = Clipboard.paste() else { return }
         model.setInput(address)
         focusedField = nil
     }

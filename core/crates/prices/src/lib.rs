@@ -2,7 +2,7 @@ mod alerts;
 mod config;
 pub mod model;
 pub mod providers;
-#[cfg(any(test, feature = "testkit"))]
+#[cfg(any(test, debug_assertions))]
 pub mod testkit;
 
 use std::error::Error;
@@ -18,6 +18,7 @@ pub use primitives::PriceProvider;
 pub use providers::coingecko::provider::CoinGeckoPricesProvider;
 pub use providers::coinmarketcap::provider::CoinMarketCapRatesProvider;
 pub use providers::defillama::provider::DefiLlamaProvider;
+pub use providers::hypercore::provider::HypercoreProvider;
 pub use providers::jupiter::provider::JupiterProvider;
 pub use providers::pyth::provider::PythProvider;
 pub use providers::tonapi::provider::TonApiProvider;
@@ -46,9 +47,6 @@ pub trait PriceAssetsProvider: Send + Sync {
     }
     async fn get_charts_hourly(&self, _provider_price_id: &str, _duration: Duration) -> Result<Vec<ChartValue>, Box<dyn Error + Send + Sync>> {
         Ok(vec![])
-    }
-    fn has_candles(&self) -> bool {
-        false
     }
     async fn get_candles(&self, _provider_price_id: &str, _period: ChartPeriod) -> Result<Vec<ChartCandleStick>, Box<dyn Error + Send + Sync>> {
         Ok(vec![])

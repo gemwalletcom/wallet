@@ -2,18 +2,17 @@ package com.gemwallet.android.features.wallet_connector.viewmodels
 
 import androidx.lifecycle.viewModelScope
 import com.gemwallet.android.application.wallet_connect.ActiveWalletConnectRequest
+import com.gemwallet.android.application.wallet_connect.WalletConnectPendingRequests
 import com.gemwallet.android.application.wallet_connect.cases.ApproveWalletConnection
 import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.testkit.MainDispatcherRule
 import com.gemwallet.android.testkit.mockAccount
 import com.gemwallet.android.testkit.mockApplicationMetadata
+import com.gemwallet.android.testkit.mockGemWalletConnectProposal
 import com.gemwallet.android.testkit.mockWallet
-import com.gemwallet.android.testkit.mockWalletConnectSessionProposal
-import com.gemwallet.android.testkit.mockWalletConnectVerifyContext
 import com.gemwallet.android.testkit.mockWalletConnectionSessionProposal
 import com.gemwallet.android.testkit.mockWalletId
 import com.gemwallet.android.ui.R
-import com.gemwallet.android.ui.components.list_item.ListItemTextStyle
 import com.gemwallet.android.ui.models.ButtonState
 import com.wallet.core.primitives.Chain
 import io.mockk.coEvery
@@ -31,10 +30,14 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import uniffi.gemstone.GemListItem
+import uniffi.gemstone.GemListRow
+import uniffi.gemstone.GemListRowTitle
 import uniffi.gemstone.GemSessionProposal
 import uniffi.gemstone.GemWalletConnectException
 import uniffi.gemstone.GemWalletConnectRejectionReason
 import uniffi.gemstone.GemWalletConnectServiceInterface
+import uniffi.gemstone.VerificationStatus
 import uniffi.gemstone.WalletConnectionVerificationStatus
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -56,24 +59,19 @@ class ConnectionProposalViewModelTest {
 
     private val secondary = mockWallet(id = mockWalletId(address = "0xdef"), name = "Second Wallet", accounts = listOf(mockAccount(chain = Chain.Ethereum, address = "0xdef")))
 
-    private val proposal = mockWalletConnectSessionProposal()
-
-    private val verifyContext = mockWalletConnectVerifyContext()
+    private val proposal = mockGemWalletConnectProposal()
 
     private fun service(): GemWalletConnectServiceInterface = mockk(relaxed = true) {
-        every { applicationMetadata(any(), any(), any(), any()) } returns mockApplicationMetadata(name = "Uniswap").toGem()
         coEvery { prepareSessionProposal(any(), any(), any(), any(), any()) } returns GemSessionProposal(
             proposal = mockWalletConnectionSessionProposal(defaultWallet = main, wallets = listOf(main, secondary), metadata = mockApplicationMetadata(name = "Uniswap")).toGem(),
             verificationStatus = WalletConnectionVerificationStatus.VERIFIED,
-            canChooseWallet = true,
         )
     }
 
     private fun viewModel(service: GemWalletConnectServiceInterface = service(), approve: ApproveWalletConnection = mockk(relaxed = true)) = ConnectionProposalViewModel(
         proposal = proposal,
-        verifyContext = verifyContext,
         approveWalletConnection = approve,
-        activeRequest = ActiveWalletConnectRequest(events = emptyFlow()),
+        activeRequest = ActiveWalletConnectRequest(events = emptyFlow(), pendingRequests = WalletConnectPendingRequests()),
         walletConnectService = service,
         ioDispatcher = dispatcher,
         context = mockk(relaxed = true) {
@@ -101,23 +99,21 @@ class ConnectionProposalViewModelTest {
     @Test
     fun `the status row shows the proposal's verification level`() = runTest(dispatcher) {
         listOf(
-            WalletConnectionVerificationStatus.VERIFIED to ("Verified" to ListItemTextStyle.Positive),
-            WalletConnectionVerificationStatus.UNKNOWN to ("Unverified" to ListItemTextStyle.Warning),
-            WalletConnectionVerificationStatus.INVALID to ("Suspicious" to ListItemTextStyle.Negative),
-            WalletConnectionVerificationStatus.MALICIOUS to ("Suspicious" to ListItemTextStyle.Negative),
+            WalletConnectionVerificationStatus.VERIFIED to VerificationStatus.VERIFIED,
+            WalletConnectionVerificationStatus.UNKNOWN to VerificationStatus.UNVERIFIED,
+            WalletConnectionVerificationStatus.INVALID to VerificationStatus.SUSPICIOUS,
+            WalletConnectionVerificationStatus.MALICIOUS to VerificationStatus.SUSPICIOUS,
         ).forEach { (status, expected) ->
             val service = service()
             coEvery { service.prepareSessionProposal(any(), any(), any(), any(), any()) } returns GemSessionProposal(
                 proposal = mockWalletConnectionSessionProposal(defaultWallet = main, wallets = listOf(main), metadata = mockApplicationMetadata(name = "Uniswap")).toGem(),
                 verificationStatus = status,
-                canChooseWallet = true,
             )
 
             val model = viewModel(service = service)
             advanceUntilIdle()
 
-            assertEquals(expected.first, model.statusListItem.value.subtitle)
-            assertEquals(expected.second, model.statusListItem.value.subtitleStyle)
+            assertEquals(GemListItem.Row(GemListRow.Verification(GemListRowTitle.STATUS, expected, null)), model.proposalRows.value?.sections?.first()?.items?.last())
         }
     }
 
@@ -151,10 +147,10 @@ class ConnectionProposalViewModelTest {
     @Test
     fun `every proposal Core refuses notifies the scene and rejects the proposal`() = runTest(dispatcher) {
         listOf(
-            GemWalletConnectException.InvalidOrigin() to "Malicious origin",
-            GemWalletConnectException.UnsupportedChains() to "Unsupported chain",
-            GemWalletConnectException.UnsupportedWallets() to "No supported wallets",
-        ).forEach { (error, text) ->
+            Triple(GemWalletConnectException.InvalidOrigin(), "Malicious origin", GemWalletConnectRejectionReason.REFUSED),
+            Triple(GemWalletConnectException.UnsupportedChains(), "Unsupported chain", GemWalletConnectRejectionReason.UNSUPPORTED_CHAINS),
+            Triple(GemWalletConnectException.UnsupportedWallets(), "No supported wallets", GemWalletConnectRejectionReason.UNSUPPORTED_ACCOUNTS),
+        ).forEach { (error, text, reason) ->
             val approve: ApproveWalletConnection = mockk(relaxed = true)
             val service = service()
             coEvery { service.prepareSessionProposal(any(), any(), any(), any(), any()) } throws error
@@ -163,21 +159,20 @@ class ConnectionProposalViewModelTest {
 
             assertEquals(text, model.refusalMessages.first())
             advanceUntilIdle()
-            verify { approve.rejectConnection(proposal, any(), any(), any()) }
+            verify { approve.rejectConnection(proposal, reason, any(), any()) }
         }
     }
 
     @Test
-    fun `an unknown wallet id leaves the selection alone`() = runTest(dispatcher) {
-        val model = viewModel()
+    fun `approving connects the wallet picked from the list`() = runTest(dispatcher) {
+        val approve: ApproveWalletConnection = mockk(relaxed = true)
+        val model = viewModel(approve = approve)
         model.selectedWallet.first { it != null }
 
-        model.onWalletSelected(com.wallet.core.primitives.WalletId("multicoin_0xnope"))
-
-        assertEquals(main, model.selectedWallet.value)
-
         model.onWalletSelected(secondary.id)
+        advanceUntilIdle()
+        model.onApprove {}
 
-        assertEquals(secondary, model.selectedWallet.first { it == secondary })
+        verify { approve.approveConnection(secondary, proposal, any(), any()) }
     }
 }

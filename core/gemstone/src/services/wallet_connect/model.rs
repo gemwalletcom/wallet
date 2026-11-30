@@ -1,16 +1,26 @@
 use crate::application::GemConnectionRow;
 use crate::formatted_number::GemValueTone;
-use crate::models::list::{GemListRow, GemListRowTitle};
-use crate::models::state::GemListPhase;
+use crate::models::list::{GemGroup, GemGroupList, GemListRow, GemListRowTitle, GemRowAction};
+use crate::services::wallet::model::wallet_row;
+use crate::services::wallet_connect::sign_message::network_row;
+use crate::services::wallet_session::rules::can_choose_wallet;
 use crate::services::error_text::GemErrorText;
 use crate::services::localization::GemLocalizedText;
 use crate::services::transfer::GemTransferData;
-use primitives::{Account, Asset, Chain, SimulationResult, Wallet, WalletConnection, WalletConnectionSession, WalletConnectionSessionProposal, WalletConnectionVerificationStatus};
+use primitives::{Account, Asset, Chain, SimulationResult, VerificationStatus, Wallet, WalletConnection, WalletId, WalletConnectionSession, WalletConnectionSessionProposal, WalletConnectionVerificationStatus};
 
 use crate::message::sign_type::SignMessage;
 use gem_wallet_connect::WalletConnectResponseType;
+use wallet_connect_protocol::sign::Reason;
+use wallet_connect_protocol::sign::namespaces::NamespaceError;
 
-#[derive(Debug, Clone, uniffi::Record)]
+#[uniffi::remote(Enum)]
+pub enum WalletConnectResponseType {
+    String { value: String },
+    Object { json: String },
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemWalletConnectSessionRequest {
     pub topic: String,
     pub request_id: String,
@@ -29,34 +39,33 @@ pub struct GemWalletConnectAuthAccount {
     pub issuer: String,
 }
 
-#[derive(Debug, Clone, PartialEq, uniffi::Record)]
-pub struct GemWalletConnectRpcError {
-    pub code: i32,
-    pub message: String,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum GemWalletConnectRejectionReason {
     UserRejected,
+    Refused,
     UnsupportedChains,
     UnsupportedMethods,
     UnsupportedAccounts,
     UnsupportedEvents,
 }
 
-#[derive(Debug, Clone, PartialEq, uniffi::Record)]
-pub struct GemWalletConnectRejection {
-    pub reason: GemWalletConnectRejectionReason,
-    pub code: i32,
-    pub message: String,
-    pub deletes_session: bool,
+impl From<GemWalletConnectRejectionReason> for Reason {
+    fn from(reason: GemWalletConnectRejectionReason) -> Self {
+        match reason {
+            GemWalletConnectRejectionReason::UserRejected | GemWalletConnectRejectionReason::Refused => Reason::user_rejected_session(),
+            GemWalletConnectRejectionReason::UnsupportedChains => NamespaceError::UnsupportedChains.into(),
+            GemWalletConnectRejectionReason::UnsupportedMethods => NamespaceError::UnsupportedMethods.into(),
+            GemWalletConnectRejectionReason::UnsupportedAccounts => NamespaceError::UnsupportedAccounts.into(),
+            GemWalletConnectRejectionReason::UnsupportedEvents => NamespaceError::UnsupportedEvents.into(),
+        }
+    }
 }
 
-#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum GemWalletConnectResponse {
     Response { value: WalletConnectResponseType },
     Null,
-    Error { error: GemWalletConnectRpcError },
+    Error { error: Reason },
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
@@ -72,11 +81,11 @@ pub enum GemSignerFailure {
     Reject,
 }
 
-#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum GemWalletConnectOutcome {
     Ignored,
     Respond { response: GemWalletConnectResponse },
-    Fail { error: GemWalletConnectRpcError, failure: GemWalletConnectFailure },
+    Fail { error: Reason, failure: GemWalletConnectFailure },
     AddSessionAccount { account: String },
 }
 
@@ -85,26 +94,26 @@ impl GemWalletConnectOutcome {
         Self::Respond { response: GemWalletConnectResponse::Null }
     }
 
-    pub fn respond_error(error: GemWalletConnectRpcError) -> Self {
+    pub fn respond_error(error: Reason) -> Self {
         Self::Respond {
             response: GemWalletConnectResponse::Error { error },
         }
     }
 
     pub fn rejected() -> Self {
-        Self::respond_error(crate::services::wallet_connect::rules::user_rejected_error())
+        Self::respond_error(Reason::user_rejected_request())
     }
 
     pub fn failed(failure: GemWalletConnectFailure) -> Self {
         Self::Fail {
-            error: crate::services::wallet_connect::rules::user_rejected_error(),
+            error: Reason::user_rejected_request(),
             failure,
         }
     }
 
     pub fn expired() -> Self {
         Self::Fail {
-            error: crate::services::wallet_connect::rules::request_expired_error(),
+            error: Reason::request_expired(),
             failure: GemWalletConnectFailure::Expired,
         }
     }
@@ -114,10 +123,9 @@ impl GemWalletConnectOutcome {
 pub struct GemSessionProposal {
     pub proposal: WalletConnectionSessionProposal,
     pub verification_status: WalletConnectionVerificationStatus,
-    pub can_choose_wallet: bool,
 }
 
-#[derive(Debug, Clone, uniffi::Record)]
+#[derive(Debug, Clone)]
 pub struct GemSessionApproval {
     pub chains: Vec<Chain>,
     pub accounts: Vec<Account>,
@@ -128,6 +136,7 @@ pub struct GemSessionApproval {
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct GemWalletConnectMessageRequest {
     pub session_id: String,
+    pub request_id: String,
     pub chain: Chain,
     pub wallet: Wallet,
     pub account: Account,
@@ -140,6 +149,7 @@ pub struct GemWalletConnectMessageRequest {
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct GemWalletConnectTransactionRequest {
     pub session_id: String,
+    pub request_id: String,
     pub chain: Chain,
     pub wallet: Wallet,
     pub account: Account,
@@ -155,18 +165,31 @@ pub enum GemWalletConnectTransactionAction {
     Send,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
-pub enum GemVerificationLevel {
-    Verified,
-    Unverified,
-    Suspicious,
+fn verification_status(status: WalletConnectionVerificationStatus) -> VerificationStatus {
+    match status {
+        WalletConnectionVerificationStatus::Verified => VerificationStatus::Verified,
+        WalletConnectionVerificationStatus::Unknown => VerificationStatus::Unverified,
+        WalletConnectionVerificationStatus::Invalid | WalletConnectionVerificationStatus::Malicious => VerificationStatus::Suspicious,
+    }
 }
 
-pub fn verification_level(status: WalletConnectionVerificationStatus) -> GemVerificationLevel {
-    match status {
-        WalletConnectionVerificationStatus::Verified => GemVerificationLevel::Verified,
-        WalletConnectionVerificationStatus::Unknown => GemVerificationLevel::Unverified,
-        WalletConnectionVerificationStatus::Invalid | WalletConnectionVerificationStatus::Malicious => GemVerificationLevel::Suspicious,
+fn verification_row(status: WalletConnectionVerificationStatus) -> GemListRow {
+    GemListRow::Verification {
+        title: GemListRowTitle::Status,
+        status: verification_status(status),
+        info: None,
+    }
+}
+
+fn review_wallet_row(proposal: &WalletConnectionSessionProposal, wallet_id: Option<WalletId>) -> GemListRow {
+    let wallet = wallet_id
+        .and_then(|wallet_id| proposal.wallets.iter().find(|wallet| wallet.id == wallet_id))
+        .unwrap_or(&proposal.default_wallet);
+    GemListRow::Wallet {
+        title: GemListRowTitle::Wallet,
+        wallet: wallet_row(wallet.clone()),
+        menu: vec![],
+        action: can_choose_wallet(&proposal.wallets).then_some(GemRowAction::SelectWallet),
     }
 }
 
@@ -178,29 +201,27 @@ pub enum GemConnectionPermission {
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemConnectionProposal {
-    pub wallet_row: GemListRow,
-    pub connection_row: GemListRow,
-    pub verification: GemVerificationLevel,
+    pub sections: Vec<GemGroup>,
     pub permissions: Vec<GemConnectionPermission>,
 }
 
 #[uniffi::export]
-pub fn connection_proposal(status: WalletConnectionVerificationStatus, wallet_name: String) -> GemConnectionProposal {
+pub fn connection_proposal(proposal: WalletConnectionSessionProposal, wallet_id: Option<WalletId>, status: WalletConnectionVerificationStatus) -> GemConnectionProposal {
+    let connection = GemListRow::Label {
+        title: GemListRowTitle::Connection,
+        text: GemLocalizedText::RowTitle { title: GemListRowTitle::WalletConnect },
+        tone: GemValueTone::Plain,
+        info: None,
+        progress: false,
+    };
     GemConnectionProposal {
-        wallet_row: GemListRow::Text {
-            title: GemListRowTitle::Wallet,
-            value: wallet_name,
-        },
-        connection_row: GemListRow::Label {
-            title: GemListRowTitle::Connection,
-            text: GemLocalizedText::RowTitle { title: GemListRowTitle::WalletConnect },
-            tone: GemValueTone::Plain,
-            info: None,
-            progress: false,
-        },
-        verification: verification_level(status),
+        sections: vec![GemGroup::untitled(vec![review_wallet_row(&proposal, wallet_id), connection, verification_row(status)])],
         permissions: vec![GemConnectionPermission::ViewBalance, GemConnectionPermission::ApprovalRequests],
     }
+}
+
+pub(crate) fn authentication_sections(proposal: &WalletConnectionSessionProposal, wallet_id: WalletId, chain: Chain, status: WalletConnectionVerificationStatus) -> Vec<GemGroup> {
+    vec![GemGroup::untitled(vec![review_wallet_row(proposal, Some(wallet_id)), network_row(chain), verification_row(status)])]
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -209,16 +230,15 @@ pub struct GemConnection {
     pub row: GemConnectionRow,
 }
 
-#[derive(Debug, Clone, uniffi::Record)]
-pub struct GemConnectionSection {
-    pub title: String,
-    pub connections: Vec<GemConnection>,
+impl PartialEq for GemConnection {
+    fn eq(&self, other: &Self) -> bool {
+        self.connection.session == other.connection.session && self.row == other.row
+    }
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct GemConnectionsView {
-    pub sections: Vec<GemConnectionSection>,
-    pub phase: GemListPhase,
+    pub list: GemGroupList,
     pub docs_url: String,
 }
 
@@ -232,26 +252,70 @@ pub struct GemConnectionDetails {
 mod verification_tests {
     use super::*;
 
-    #[test]
-    fn test_an_invalid_origin_reads_as_suspicious_and_an_unknown_one_only_as_unverified() {
-        assert_eq!(verification_level(WalletConnectionVerificationStatus::Verified), GemVerificationLevel::Verified);
-        assert_eq!(verification_level(WalletConnectionVerificationStatus::Unknown), GemVerificationLevel::Unverified);
-        assert_eq!(verification_level(WalletConnectionVerificationStatus::Invalid), GemVerificationLevel::Suspicious);
-        assert_eq!(verification_level(WalletConnectionVerificationStatus::Malicious), GemVerificationLevel::Suspicious);
+    fn status_of(row: &GemListRow) -> Option<VerificationStatus> {
+        match row {
+            GemListRow::Verification {
+                title: GemListRowTitle::Status,
+                status,
+                info: None,
+            } => Some(*status),
+            _ => None,
+        }
+    }
+
+    fn wallet_action(row: &GemListRow) -> Option<GemRowAction> {
+        match row {
+            GemListRow::Wallet { action, .. } => action.clone(),
+            _ => None,
+        }
     }
 
     #[test]
-    fn test_a_proposal_names_the_chosen_wallet_and_asks_for_balance_and_approvals() {
-        let proposal = connection_proposal(WalletConnectionVerificationStatus::Malicious, "Main".to_string());
+    fn test_an_invalid_origin_reads_as_suspicious_and_an_unknown_one_only_as_unverified() {
+        let status = |status| status_of(&verification_row(status));
 
-        assert_eq!(
-            proposal.wallet_row,
-            GemListRow::Text {
-                title: GemListRowTitle::Wallet,
-                value: "Main".to_string()
-            }
+        assert_eq!(status(WalletConnectionVerificationStatus::Verified), Some(VerificationStatus::Verified));
+        assert_eq!(status(WalletConnectionVerificationStatus::Unknown), Some(VerificationStatus::Unverified));
+        assert_eq!(status(WalletConnectionVerificationStatus::Invalid), Some(VerificationStatus::Suspicious));
+        assert_eq!(status(WalletConnectionVerificationStatus::Malicious), Some(VerificationStatus::Suspicious));
+    }
+
+    #[test]
+    fn test_a_proposal_shows_the_wallet_the_connection_and_its_status_and_asks_for_balance_and_approvals() {
+        let single = connection_proposal(WalletConnectionSessionProposal::mock_with_wallets(vec![Wallet::mock()]), None, WalletConnectionVerificationStatus::Malicious);
+        let rows = single.sections[0].rows();
+
+        assert_eq!(single.sections.len(), 1);
+        assert_eq!(rows.len(), 3);
+        assert_eq!(wallet_action(&rows[0]), None);
+        assert_eq!(rows[1].action(), None);
+        assert_eq!(status_of(&rows[2]), Some(VerificationStatus::Suspicious));
+        assert_eq!(single.permissions, vec![GemConnectionPermission::ViewBalance, GemConnectionPermission::ApprovalRequests]);
+
+        let several = connection_proposal(
+            WalletConnectionSessionProposal::mock_with_wallets(vec![Wallet::mock(), Wallet::mock()]),
+            Some(WalletId::mock()),
+            WalletConnectionVerificationStatus::Verified,
         );
-        assert_eq!(proposal.verification, GemVerificationLevel::Suspicious);
-        assert_eq!(proposal.permissions, vec![GemConnectionPermission::ViewBalance, GemConnectionPermission::ApprovalRequests]);
+        assert_eq!(several.sections[0].rows()[0].action(), Some(GemRowAction::SelectWallet));
+    }
+
+    #[test]
+    fn test_authentication_sections() {
+        let sections = authentication_sections(
+            &WalletConnectionSessionProposal::mock_with_wallets(vec![Wallet::mock(), Wallet::mock()]),
+            WalletId::mock(),
+            Chain::Ethereum,
+            WalletConnectionVerificationStatus::Unknown,
+        );
+
+        let rows = sections[0].rows();
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[0].action(), Some(GemRowAction::SelectWallet));
+        assert!(match &rows[1] {
+            GemListRow::Network { chain, .. } => *chain == Chain::Ethereum,
+            _ => false,
+        });
+        assert_eq!(status_of(&rows[2]), Some(VerificationStatus::Unverified));
     }
 }

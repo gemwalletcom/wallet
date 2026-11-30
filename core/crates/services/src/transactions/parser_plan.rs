@@ -1,7 +1,6 @@
 use std::cmp;
 use std::time::Duration;
 
-use chrono::Utc;
 use storage::ParserState;
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
@@ -23,17 +22,20 @@ pub struct BlockPlan {
     pub kind: BlockPlanKind,
 }
 
-pub fn timeout_for_state(state: &ParserState, min_check: Duration, max_check: Duration) -> Duration {
+pub fn min_interval_for_state(state: &ParserState, min_check: Duration) -> Duration {
+    cmp::max(Duration::from_millis(state.timeout_latest_block as u64), min_check)
+}
+
+pub fn timeout_for_state(state: &ParserState, since_latest_block: Duration, min_check: Duration, max_check: Duration) -> Duration {
+    let min_interval = min_interval_for_state(state, min_check);
     let block_time = Duration::from_millis(state.block_time as u64);
     if block_time.is_zero() {
-        return cmp::max(Duration::from_millis(state.timeout_latest_block as u64), min_check);
+        return min_interval;
     }
 
-    let elapsed = Utc::now().naive_utc().signed_duration_since(state.updated_at).num_milliseconds().max(0) as u64;
-
-    let remaining = block_time.saturating_sub(Duration::from_millis(elapsed));
-    let upper = cmp::max(cmp::min(block_time, max_check), min_check);
-    remaining.clamp(min_check, upper)
+    let remaining = block_time.saturating_sub(since_latest_block);
+    let upper = cmp::max(cmp::min(block_time, max_check), min_interval);
+    remaining.clamp(min_interval, upper)
 }
 
 pub fn should_reload_catchup(processed_blocks: i64, interval: i64, elapsed: Duration, max_check: Duration) -> bool {
@@ -67,8 +69,7 @@ pub fn plan_next_block(state: &ParserState, current_block: i64, latest_block: i6
 
 #[cfg(test)]
 mod tests {
-    use super::{BlockPlan, BlockPlanKind, BlockRange, plan_next_block, should_reload_catchup, timeout_for_state};
-    use chrono::Utc;
+    use super::{BlockPlan, BlockPlanKind, BlockRange, min_interval_for_state, plan_next_block, should_reload_catchup, timeout_for_state};
     use std::time::Duration;
     use storage::ParserState;
 
@@ -81,39 +82,49 @@ mod tests {
             timeout_latest_block: 500,
             ..ParserState::mock()
         };
-        assert_eq!(timeout_for_state(&s, MIN, MAX), MIN);
-        assert_eq!(timeout_for_state(&s, Duration::from_millis(100), MAX), Duration::from_millis(500));
+        assert_eq!(timeout_for_state(&s, Duration::ZERO, MIN, MAX), MIN);
+        assert_eq!(timeout_for_state(&s, Duration::ZERO, Duration::from_millis(100), MAX), Duration::from_millis(500));
     }
 
     #[test]
     fn test_timeout_for_state_uses_remaining_block_time() {
-        let s = ParserState {
-            block_time: 12_000,
-            updated_at: Utc::now().naive_utc() - chrono::Duration::seconds(4),
-            ..ParserState::mock()
-        };
-        let timeout = timeout_for_state(&s, MIN, MAX);
-        assert!(timeout >= Duration::from_secs(7) && timeout <= Duration::from_secs(9));
+        let s = ParserState { block_time: 12_000, ..ParserState::mock() };
+        assert_eq!(timeout_for_state(&s, Duration::from_secs(4), MIN, MAX), Duration::from_secs(8));
+        assert_eq!(timeout_for_state(&s, Duration::from_millis(9_500), MIN, MAX), Duration::from_millis(2_500));
     }
 
     #[test]
     fn test_timeout_for_state_caps_at_max() {
-        let s = ParserState {
-            block_time: 600_000,
-            updated_at: Utc::now().naive_utc(),
-            ..ParserState::mock()
-        };
-        assert_eq!(timeout_for_state(&s, MIN, MAX), MAX);
+        let s = ParserState { block_time: 600_000, ..ParserState::mock() };
+        assert_eq!(timeout_for_state(&s, Duration::ZERO, MIN, MAX), MAX);
     }
 
     #[test]
     fn test_timeout_for_state_overdue_block() {
+        let s = ParserState { block_time: 10_000, ..ParserState::mock() };
+        assert_eq!(timeout_for_state(&s, Duration::from_secs(15), MIN, MAX), MIN);
+    }
+
+    #[test]
+    fn test_timeout_for_state_min_interval() {
+        for since_latest_block in [0, 12, 30] {
+            let s = ParserState {
+                block_time: 20_000,
+                timeout_latest_block: 10_000,
+                ..ParserState::mock()
+            };
+            assert_eq!(timeout_for_state(&s, Duration::from_secs(since_latest_block), MIN, MAX), Duration::from_secs(10), "{since_latest_block}s after the last block");
+        }
+
         let s = ParserState {
-            block_time: 10_000,
-            updated_at: Utc::now().naive_utc() - chrono::Duration::seconds(15),
+            block_time: 12_000,
+            timeout_latest_block: 3_000,
             ..ParserState::mock()
         };
-        assert_eq!(timeout_for_state(&s, MIN, MAX), MIN);
+        assert_eq!(timeout_for_state(&s, Duration::ZERO, MIN, MAX), MAX);
+        assert_eq!(timeout_for_state(&s, Duration::from_secs(15), MIN, MAX), Duration::from_secs(3));
+        assert_eq!(min_interval_for_state(&s, MIN), Duration::from_secs(3));
+        assert_eq!(min_interval_for_state(&ParserState::mock(), MIN), MIN);
     }
 
     #[test]

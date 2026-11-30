@@ -33,7 +33,7 @@ pub struct BrokerSwapStatus {
     #[serde(default)]
     fees: Vec<BrokerSwapFee>,
     deposit: Option<BrokerAmount>,
-    swap: Option<BrokerSwapOutput>,
+    swap_egress: Option<BrokerAmount>,
     refund_egress: Option<IgnoredAny>,
 }
 
@@ -69,17 +69,10 @@ struct BrokerAmount {
     amount_native: BigUint,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct BrokerSwapOutput {
-    #[serde(deserialize_with = "deserialize_biguint_from_str")]
-    swapped_output_amount_native: BigUint,
-}
-
 impl BrokerSwapStatus {
     fn swap_status(&self) -> SwapStatus {
         match self.state.as_str() {
-            "completed" if self.refund_egress.is_some() => SwapStatus::Refunded,
+            "completed" if self.refund_egress.is_some() && self.swap_egress.is_none() => SwapStatus::Refunded,
             "completed" => SwapStatus::Completed,
             "failed" => SwapStatus::Failed,
             _ => SwapStatus::Pending,
@@ -112,7 +105,7 @@ impl BrokerSwapStatus {
             let from_asset = asset_id(assets, &self.source_asset)?;
             let to_asset = asset_id(assets, &self.destination_asset)?;
             let from_value = self.deposit.as_ref()?.amount_native.clone();
-            let to_value = self.swap.as_ref().map(|swap| swap.swapped_output_amount_native.clone()).unwrap_or_default();
+            let to_value = self.swap_egress.as_ref()?.amount_native.clone();
             Some(TransactionSwapMetadata::new(from_asset, from_value, to_asset, to_value, SwapperProvider::Chainflip).with_referral_fee(self.referral_fee(assets)))
         })();
 
@@ -145,7 +138,7 @@ mod tests {
         assert_eq!(metadata.from_asset, AssetId::from_chain(Chain::Polkadot));
         assert_eq!(metadata.from_value, BigUint::from(100_000_000_000u64));
         assert_eq!(metadata.to_asset, AssetId::from_chain(Chain::Solana));
-        assert_eq!(metadata.to_value, BigUint::from(102_937_756u64));
+        assert_eq!(metadata.to_value, BigUint::from(102_923_756u64));
         let referral_fee = metadata.referral_fee.unwrap();
         assert_eq!(referral_fee.asset_id, primitives::known_assets::ETHEREUM_USDC.id.clone());
         assert_eq!(referral_fee.value, BigUint::from(47_576u32));
@@ -168,5 +161,14 @@ mod tests {
 
         let failed = status(r#"{"id":1,"status":{"state":"failed","sourceAsset":"dot.hub","destinationAsset":"eth.eth","deposit":{"amountNative":"50000000000"},"swap":{"swappedOutputAmountNative":"1000"}}}"#);
         assert_eq!(failed.swap_result(&AssetsResponse::mock()), SwapResult::from(SwapStatus::Failed));
+    }
+
+    #[test]
+    fn test_a_partly_filled_swap_with_a_refund_is_completed() {
+        let partial = status(
+            r#"{"id":1,"status":{"state":"completed","sourceAsset":"dot.hub","destinationAsset":"eth.eth","deposit":{"amountNative":"50000000000"},"swapEgress":{"amountNative":"1000"},"refundEgress":{"amountNative":"25000000000"}}}"#,
+        );
+
+        assert_eq!(partial.swap_result(&AssetsResponse::mock()).status, SwapStatus::Completed, "the part that filled was paid out");
     }
 }

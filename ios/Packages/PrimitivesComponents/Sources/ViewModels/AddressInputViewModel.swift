@@ -13,7 +13,6 @@ import SwiftUI
 public final class AddressInputViewModel {
     let placeholder: String
     public let nameRecordViewModel: NameRecordViewModel
-    private let nameService: any GemNameServiceProtocol
 
     public var chain: Chain {
         didSet { onChangeChain() }
@@ -29,7 +28,6 @@ public final class AddressInputViewModel {
         self.chain = chain
         self.placeholder = placeholder
         nameRecordViewModel = NameRecordViewModel(nameService: nameService)
-        self.nameService = nameService
         inputModel = InputValidationViewModel()
     }
 
@@ -51,12 +49,13 @@ public final class AddressInputViewModel {
     }
 
     private var validation: GemRecipientValidation {
-        nameService.validateRecipient(chain: chain.rawValue, input: text, state: nameResolveState)
+        nameResolveState.validateRecipient(chain: chain.rawValue, input: text)
     }
 
     public func update(text: String) {
         self.text = text
         update(error: nil)
+        nameRecordViewModel.getNameRecord(name: text, chain: chain)
     }
 
     public func update(error: (any Error)?) {
@@ -81,7 +80,7 @@ extension AddressInputViewModel {
     }
 
     func onSelectPaste() {
-        guard let address = UIPasteboard.general.string else { return }
+        guard let address = Clipboard.paste() else { return }
         update(text: address)
     }
 

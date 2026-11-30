@@ -6,7 +6,7 @@ use super::{
     quote_data::build_swap_quote_data,
 };
 use crate::{
-    Contracts, FetchQuoteData, ProviderType, Quote, QuoteRequest, SwapAmountMode, Swapper, SwapperError, SwapperProvider, SwapperQuoteData,
+    Contracts, QuoteDataInput, ProviderType, Quote, QuoteRequest, SwapAmountMode, Swapper, SwapperError, SwapperProvider, SwapperQuoteData,
     alien::{RpcClient, RpcProvider},
     config::get_swap_provider_url,
     models::SwapperChainAsset,
@@ -77,7 +77,7 @@ where
         Quote::from_route(request, &self.provider, to_value, max_slippage_bps(request), &route, None)
     }
 
-    async fn get_quote_data(&self, quote: &Quote, _data: FetchQuoteData) -> Result<SwapperQuoteData, SwapperError> {
+    async fn get_quote_data(&self, quote: &Quote, _data: QuoteDataInput) -> Result<SwapperQuoteData, SwapperError> {
         let request = &quote.request;
         let route_data: QuoteData = quote.route_data()?;
         let params = build_swap_params(request, &route_data)?;
@@ -99,6 +99,7 @@ mod tests {
     use super::*;
     use crate::{SwapperProviderMode, SwapperQuoteAsset, testkit::mock_quote};
     use gem_client::testkit::MockClient;
+    use gem_encoding::decode_base58;
     use gem_solana::{SignatureBytes, VersionedTransaction, decode_transaction};
     use primitives::{
         AssetId, Chain,
@@ -109,8 +110,6 @@ mod tests {
 
     const EVM_ROUTER: &str = "0x8feab81d36e7576107d5de0758c1b839be31b4f6";
     const EVM_TOKEN_APPROVE: &str = "0x40aA958dd87FC8305b97f2BA922CDdCa374bcD7f";
-
-    const EVM_ZERO_ALLOWANCE: &str = r#"{"id":1,"jsonrpc":"2.0","result":"0x0000000000000000000000000000000000000000000000000000000000000000"}"#;
 
     #[test]
     fn test_support_assets_includes_new_okx_evm_chains() {
@@ -194,10 +193,10 @@ mod tests {
         let provider = OkxProvider::mock(client, "{}");
 
         let quote = provider.get_quote(&mock_solana_request()).await.unwrap();
-        let quote_data = provider.get_quote_data(&quote, FetchQuoteData::None).await.unwrap();
+        let quote_data = provider.get_quote_data(&quote, QuoteDataInput::None).await.unwrap();
 
         let response: serde_json::Value = serde_json::from_str(include_str!("testdata/swap_sol_to_usdc.json")).unwrap();
-        let okx_bytes = bs58::decode(response["data"][0]["tx"]["data"].as_str().unwrap()).into_vec().unwrap();
+        let okx_bytes = decode_base58(response["data"][0]["tx"]["data"].as_str().unwrap()).unwrap();
         let okx_transaction = VersionedTransaction::deserialize_with_version(&okx_bytes).unwrap();
         let mut unsigned = okx_transaction.clone();
         *unsigned.signatures_mut() = vec![SignatureBytes::default()];
@@ -226,12 +225,12 @@ mod tests {
             }
             other => panic!("unexpected path: {other}"),
         });
-        let provider = OkxProvider::mock(client, EVM_ZERO_ALLOWANCE);
+        let provider = OkxProvider::mock(client, include_str!("../../testdata/okx/evm_zero_allowance.json"));
         let mut request = mock_quote(SwapperQuoteAsset::from(ETHEREUM_USDC_ASSET_ID.clone()), SwapperQuoteAsset::from(AssetId::from_chain(Chain::Ethereum)));
         request.wallet_address = TEST_EVM_SENDER.to_string();
 
         let quote = provider.get_quote(&request).await.unwrap();
-        let quote_data = provider.get_quote_data(&quote, FetchQuoteData::None).await.unwrap();
+        let quote_data = provider.get_quote_data(&quote, QuoteDataInput::None).await.unwrap();
 
         assert_eq!(quote_data.to, EVM_ROUTER);
         assert_eq!(quote_data.value, BigUint::from(0u64));
@@ -276,7 +275,7 @@ mod swap_integration_tests {
             let quote = provider.get_quote(&request).await?;
             assert!(quote.to_value > BigUint::ZERO);
 
-            let quote_data = provider.get_quote_data(&quote, FetchQuoteData::None).await?;
+            let quote_data = provider.get_quote_data(&quote, QuoteDataInput::None).await?;
 
             (&provider as &dyn Swapper).verify_contracts(&quote, &quote_data)?;
             assert!(!quote_data.to.is_empty());
@@ -294,7 +293,7 @@ mod swap_integration_tests {
         let quote = provider.get_quote(&request).await?;
         assert!(quote.to_value > BigUint::ZERO);
 
-        let quote_data = provider.get_quote_data(&quote, FetchQuoteData::None).await?;
+        let quote_data = provider.get_quote_data(&quote, QuoteDataInput::None).await?;
 
         (&provider as &dyn Swapper).verify_contracts(&quote, &quote_data)?;
         assert!(!quote_data.to.is_empty());

@@ -57,7 +57,7 @@ pub fn get_block_explorers(chain: Chain) -> Vec<Box<dyn BlockExplorer>> {
         Chain::Litecoin => vec![blockchair::new_litecoin(), threexpl::new_litecoin()],
         Chain::Doge => vec![blockchair::new_doge(), threexpl::new_doge()],
         Chain::Dash => vec![blockchair::new_dash(), Explorer::boxed(Metadata::new("Dash Explorer", "https://explorer.dash.org/insight"))],
-        Chain::Zcash => vec![blockchair::new_zcash(), threexpl::new_zcash()],
+        Chain::Zcash => vec![threexpl::new_zcash(), blockchair::new_zcash(), Explorer::boxed(Metadata::new("ZecBlock", "https://zecblock.com"))],
 
         Chain::Ethereum => vec![EtherScan::boxed(EVMChain::Ethereum), blockchair::new_ethereum(), Blocksec::new_ethereum()],
         Chain::SmartChain => vec![EtherScan::boxed(EVMChain::SmartChain), blockchair::new_bnb(), Blocksec::new_bsc()],
@@ -92,7 +92,7 @@ pub fn get_block_explorers(chain: Chain) -> Vec<Box<dyn BlockExplorer>> {
         Chain::Ton => vec![ton::new_ton_viewer(), TonScan::boxed(), blockchair::new_ton()],
         Chain::Tron => vec![TronScan::boxed(), blockchair::new_tron()],
         Chain::Xrp => vec![XrpScan::boxed(), blockchair::new_xrp()],
-        Chain::Aptos => vec![aptos::new_aptos_scan(), aptos::new_aptos_explorer(), blockchair::new_aptos()],
+        Chain::Aptos => vec![aptos::new_aptos_explorer(), blockchair::new_aptos()],
         Chain::Sui => vec![sui::new_sui_scan(), BlockVision::new_sui()],
         Chain::Near => vec![NearBlocks::boxed()],
         Chain::Stellar => vec![stellar_expert::new(), blockchair::new_stellar()],
@@ -142,6 +142,7 @@ pub fn swap_explorer(provider: SwapProvider, chain: Chain) -> Option<Box<dyn Blo
         | SwapProvider::StonfiV2
         | SwapProvider::Aerodrome
         | SwapProvider::Hyperliquid
+        | SwapProvider::HyperliquidBridge
         | SwapProvider::Orca
         | SwapProvider::RaydiumClmm
         | SwapProvider::Hyperion
@@ -170,12 +171,17 @@ mod tests {
         assert_eq!(get_block_explorer(Chain::Bitcoin, "Mempool").name(), "Mempool");
         assert_eq!(get_block_explorer(Chain::Dash, "").name(), "Blockchair");
         assert_eq!(get_block_explorer(Chain::Dash, "Dash Explorer").name(), "Dash Explorer");
+        assert_eq!(get_block_explorer(Chain::Zcash, "").name(), "3xpl");
+        assert_eq!(get_block_explorer(Chain::Zcash, "ZecBlock").get_tx_url("transaction_id"), "https://zecblock.com/tx/transaction_id");
+        assert_eq!(get_block_explorer(Chain::Zcash, "ZecBlock").get_address_url("address"), "https://zecblock.com/address/address");
         assert_eq!(get_block_explorer(Chain::Ton, "").name(), "TonViewer");
         assert_eq!(get_block_explorer(Chain::Ton, "Tonscan").name(), "Tonscan");
         assert_eq!(get_block_explorer(Chain::Solana, "").name(), "Solscan");
         assert_eq!(get_block_explorer(Chain::Solana, "SolanaFM").name(), "SolanaFM");
         assert_eq!(get_block_explorer(Chain::Sui, "").name(), "SuiScan");
         assert_eq!(get_block_explorer(Chain::Sui, "SuiVision").name(), "SuiVision");
+        assert_eq!(get_block_explorer(Chain::Aptos, "").name(), "AptosExplorer");
+        assert_eq!(get_block_explorer(Chain::Aptos, "AptosScan").name(), "AptosExplorer");
         assert_eq!(get_block_explorer(Chain::Cosmos, "").name(), "Mintscan");
         assert_eq!(get_block_explorer(Chain::Noble, "").name(), "Mintscan");
         assert_eq!(get_block_explorer(Chain::Tron, "").name(), "TRONSCAN");

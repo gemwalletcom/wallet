@@ -1,16 +1,12 @@
 package com.gemwallet.android.testkit
 
-import com.gemwallet.android.application.wallet_connect.WalletConnectJsonRpcRequest
-import com.gemwallet.android.application.wallet_connect.WalletConnectSessionProposal
-import com.gemwallet.android.application.wallet_connect.WalletConnectSessionRequest
-import com.gemwallet.android.application.wallet_connect.WalletConnectValidation
-import com.gemwallet.android.application.wallet_connect.WalletConnectVerifyContext
 import com.gemwallet.android.domains.asset.aggregates.AssetInfoDataAggregate
 import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.model.BuildInfo
 import com.gemwallet.android.model.Session
 import com.wallet.core.primitives.Asset
 import com.wallet.core.primitives.AssetId
+import com.wallet.core.primitives.AssetType
 import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.Currency
 import com.wallet.core.primitives.NFTAssetId
@@ -32,6 +28,22 @@ import uniffi.gemstone.assetText
 fun mockAssetId(chain: Chain = Chain.Bitcoin, tokenId: String? = null) = AssetId(
     chain = chain,
     tokenId = tokenId,
+)
+
+fun mockHyperCoreBtc() = mockAsset(
+    id = mockAssetId(chain = Chain.HyperCore, tokenId = "UBTC::0x8f254b963e8468305d409b33aa137c67::197"),
+    name = "Bitcoin",
+    symbol = "UBTC",
+    decimals = 10u,
+    type = AssetType.TOKEN,
+)
+
+fun mockHyperCoreUsdc() = mockAsset(
+    id = mockAssetId(chain = Chain.HyperCore, tokenId = "USDC::0x6d1e7cde53ba9467b783cb7c530ce054::0"),
+    name = "USDC",
+    symbol = "USDC",
+    decimals = 8u,
+    type = AssetType.TOKEN,
 )
 
 fun mockWalletId(address: String = "0x0000000000000000000000000000000000000000") = WalletId("multicoin_$address")
@@ -86,31 +98,4 @@ fun mockBuildInfo(platformStore: PlatformStore = PlatformStore.GooglePlay) = Bui
 fun mockSession(wallet: Wallet = mockWallet(), currency: Currency = Currency.USD) = Session(
     wallet = wallet,
     currency = currency,
-)
-
-fun mockWalletConnectSessionProposal(): WalletConnectSessionProposal {
-    val metadata = mockApplicationMetadata()
-    return WalletConnectSessionProposal(
-        name = metadata.name,
-        description = metadata.description,
-        url = metadata.url,
-        icons = listOf(metadata.icon),
-        requiredNamespaces = emptyMap(),
-        optionalNamespaces = emptyMap(),
-        proposerPublicKey = "key",
-        pairingTopic = "pairing",
-        properties = null,
-    )
-}
-
-fun mockWalletConnectSessionRequest(id: Long = 1, topic: String = "topic") = WalletConnectSessionRequest(
-    topic = topic,
-    chainId = "eip155:1",
-    request = WalletConnectJsonRpcRequest(id = id, method = "personal_sign", params = "[]"),
-)
-
-fun mockWalletConnectVerifyContext(origin: String = "", validation: WalletConnectValidation = WalletConnectValidation.Valid, isScam: Boolean = false) = WalletConnectVerifyContext(
-    origin = origin,
-    validation = validation,
-    isScam = isScam,
 )

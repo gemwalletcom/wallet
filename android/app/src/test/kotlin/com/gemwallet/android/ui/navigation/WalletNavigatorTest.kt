@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import com.gemwallet.android.domains.swap.SwapItemType
+import com.gemwallet.android.domains.wallet.PrivateKeyExportInput
 import com.gemwallet.android.domains.wallet.WalletSecretInput
 import com.gemwallet.android.ext.errorText
 import com.gemwallet.android.ext.toGem
@@ -19,6 +20,7 @@ import com.gemwallet.android.features.onboarding.presents.terms.AcceptTermsRoute
 import com.gemwallet.android.features.transfer.viewmodels.confirm.models.GetAssetAction
 import com.gemwallet.android.model.ImportType
 import com.gemwallet.android.model.Session
+import com.gemwallet.android.testkit.mockAccount
 import com.gemwallet.android.testkit.mockAsset
 import com.gemwallet.android.testkit.mockAssetId
 import com.gemwallet.android.testkit.mockSession
@@ -28,13 +30,18 @@ import com.gemwallet.android.ui.models.navigation.RouteMessage
 import com.gemwallet.android.ui.navigation.routes.AmountRoute
 import com.gemwallet.android.ui.navigation.routes.AssetPriceAlertsRoute
 import com.gemwallet.android.ui.navigation.routes.AssetRoute
-import com.gemwallet.android.ui.navigation.routes.ChartRoute
 import com.gemwallet.android.ui.navigation.routes.ConfirmTransferRoute
 import com.gemwallet.android.ui.navigation.routes.DelegationRoute
+import com.gemwallet.android.ui.navigation.routes.ExportPrivateKeyRoute
 import com.gemwallet.android.ui.navigation.routes.ExportWalletRoute
+import com.gemwallet.android.ui.navigation.routes.PaymentSelectRoute
 import com.gemwallet.android.ui.navigation.routes.PerpetualDepositSelectRoute
 import com.gemwallet.android.ui.navigation.routes.PerpetualRoute
 import com.gemwallet.android.ui.navigation.routes.PerpetualsRoute
+import com.gemwallet.android.ui.navigation.routes.PriceAlertSelectRoute
+import com.gemwallet.android.ui.navigation.routes.PriceAlertsRoute
+import com.gemwallet.android.ui.navigation.routes.PrivateKeyAccountsRoute
+import com.gemwallet.android.ui.navigation.routes.PrivateKeyWarningRoute
 import com.gemwallet.android.ui.navigation.routes.ReceiveRoute
 import com.gemwallet.android.ui.navigation.routes.RecipientRoute
 import com.gemwallet.android.ui.navigation.routes.RewardsRoute
@@ -44,7 +51,6 @@ import com.gemwallet.android.ui.navigation.routes.SettingsRoute
 import com.gemwallet.android.ui.navigation.routes.StakeRoute
 import com.gemwallet.android.ui.navigation.routes.SupportRoute
 import com.gemwallet.android.ui.navigation.routes.SwapPairRoute
-import com.gemwallet.android.ui.navigation.routes.SwapRoute
 import com.gemwallet.android.ui.navigation.routes.SwapSelectRoute
 import com.gemwallet.android.ui.navigation.routes.TransactionRoute
 import com.gemwallet.android.ui.navigation.routes.WalletConnectorRequestRoute
@@ -75,6 +81,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import uniffi.gemstone.GemAmountRequest
+import uniffi.gemstone.GemAmountTransfer
 import uniffi.gemstone.GemAssetDestination
 import uniffi.gemstone.GemDeeplinkService
 import uniffi.gemstone.GemNavigationServiceInterface
@@ -88,6 +96,9 @@ import uniffi.gemstone.WalletConnectLink
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WalletNavigatorTest {
+    private val depositRoute = AmountRoute(mockAssetId(Chain.HyperCore), GemAmountRequest.Transfer(GemAmountTransfer.Deposit))
+    private val withdrawRoute = AmountRoute(mockAssetId(Chain.HyperCore), GemAmountRequest.Transfer(GemAmountTransfer.Withdraw))
+
     @Before
     fun setUp() {
         mockkStatic(Log::class)
@@ -125,10 +136,12 @@ class WalletNavigatorTest {
         val opened = mutableListOf<UrlAction>()
         val navigator = navigatorWith(WalletRootRoute, SupportRoute, onOpenAction = { opened.add(it) })
         val walletConnect = UrlAction.WalletConnect(WalletConnectLink.Request)
+        val payment = GemDeeplinkService().urlAction("solana:https%3A%2F%2Fexample.com%2Fpay") as UrlAction.Payment
 
         assertTrue(navigator.openUrlAction(walletConnect))
+        assertTrue(navigator.openUrlAction(payment))
 
-        assertEquals(listOf<UrlAction>(walletConnect), opened)
+        assertEquals(listOf(walletConnect, payment), opened)
         assertEquals(listOf(WalletRootRoute, SupportRoute), navigator.backStack.toList())
     }
 
@@ -180,7 +193,7 @@ class WalletNavigatorTest {
         val navigationService = mockk<GemNavigationServiceInterface> {
             coEvery { openSwap(from.toIdentifier(), to.toIdentifier()) } returnsMany listOf(
                 GemNavigationTarget.None,
-                GemNavigationTarget.Swap(mockAsset(id = from).toGem(), to = null),
+                GemNavigationTarget.Swap(mockAsset(id = from).toGem(), mockAccount(Chain.Ethereum).toGem(), to = null),
             )
         }
         val navigator = navigatorWith(WalletRootRoute, navigationService = navigationService, scope = this)
@@ -241,6 +254,20 @@ class WalletNavigatorTest {
     }
 
     @Test
+    fun resetToWallet_returnsToTheWalletTabAndDropsResultsLeftForTheOldStack() {
+        val assetId = mockAssetId(Chain.Solana)
+        val target = AssetPriceAlertsRoute(assetId)
+        val navigator = navigatorWith(WalletRootRoute, target, SetPriceAlertRoute(assetId))
+        navigator.currentTab.value = SettingsRoute
+        navigator.popWithToast("Created")
+
+        navigator.resetToWallet()
+
+        assertEquals(WalletRoute, navigator.currentTab.value)
+        assertNull(navigator.routeMessage(target))
+    }
+
+    @Test
     fun openEnableAuthentication_offersOverTheWalletSoARestoreKeepsTheOffer() {
         val navigator = navigatorWith(OnboardingRoute, CreateWalletRoute)
 
@@ -287,7 +314,7 @@ class WalletNavigatorTest {
         val navigator = navigatorWith(
             WalletRootRoute,
             AssetRoute(mockAssetId(Chain.Solana)),
-            AmountRoute("amount"),
+            depositRoute,
         )
         val route = AssetRoute(mockAssetId(Chain.Ethereum))
 
@@ -335,6 +362,41 @@ class WalletNavigatorTest {
     }
 
     @Test
+    fun finishPrivateKeyWarning_replacesWarningWithTheChainKey() {
+        val walletId = WalletId("wallet-1")
+        val input = PrivateKeyExportInput(walletId, Chain.Ethereum)
+        val navigator = navigatorWith(WalletRootRoute, WalletDetailRoute(walletId), PrivateKeyWarningRoute(input))
+
+        navigator.finishPrivateKeyWarning(input)
+
+        assertEquals(listOf(WalletRootRoute, WalletDetailRoute(walletId), ExportPrivateKeyRoute(walletId, Chain.Ethereum)), navigator.backStack.toList())
+    }
+
+    @Test
+    fun finishPrivateKeyWarning_replacesWarningWithTheAccountListWithoutAChain() {
+        val walletId = WalletId("wallet-1")
+        val input = PrivateKeyExportInput(walletId, null)
+        val navigator = navigatorWith(WalletRootRoute, WalletDetailRoute(walletId), PrivateKeyWarningRoute(input))
+
+        navigator.finishPrivateKeyWarning(input)
+
+        assertEquals(listOf(WalletRootRoute, WalletDetailRoute(walletId), PrivateKeyAccountsRoute(walletId)), navigator.backStack.toList())
+    }
+
+    @Test
+    fun openExportPrivateKey_pushesOverTheAccountList() {
+        val walletId = WalletId("wallet-1")
+        val navigator = navigatorWith(WalletRootRoute, WalletDetailRoute(walletId), PrivateKeyAccountsRoute(walletId))
+
+        navigator.openExportPrivateKey(walletId, Chain.Solana)
+
+        assertEquals(
+            listOf(WalletRootRoute, WalletDetailRoute(walletId), PrivateKeyAccountsRoute(walletId), ExportPrivateKeyRoute(walletId, Chain.Solana)),
+            navigator.backStack.toList(),
+        )
+    }
+
+    @Test
     fun dropNonRestorableRoutes_keepsTheLiveRootWhenItDiffersFromTheStartDestination() {
         val assetId = mockAssetId(Chain.Solana)
 
@@ -359,7 +421,7 @@ class WalletNavigatorTest {
 
         val restored = listOf<NavKey>(
             AssetRoute(assetId),
-            AmountRoute("amount"),
+            depositRoute,
         ).dropNonRestorableRoutes(WalletRootRoute)
 
         assertEquals(listOf(WalletRootRoute), restored)
@@ -375,10 +437,13 @@ class WalletNavigatorTest {
             AssetRoute(assetId),
             SecurityReminderRoute(WalletSecretInput(walletId, GemWalletSecretKind.PHRASE)),
             ExportWalletRoute(WalletSecretInput(walletId, GemWalletSecretKind.PHRASE)),
+            PrivateKeyWarningRoute(PrivateKeyExportInput(walletId, null)),
+            PrivateKeyAccountsRoute(walletId),
+            ExportPrivateKeyRoute(walletId, Chain.Ethereum),
             CreateWalletRoute,
             RecipientRoute(assetId),
-            AmountRoute("amount"),
-            AmountRoute("perpetual"),
+            depositRoute,
+            withdrawRoute,
             ConfirmTransferRoute("confirm"),
         ).dropNonRestorableRoutes(WalletRootRoute)
 
@@ -431,11 +496,38 @@ class WalletNavigatorTest {
             SwapSelection(SwapItemType.Pay, assetId = selectedPayAssetId),
             navigator.swapSelection(route),
         )
-        assertNull(navigator.swapSelection(SwapRoute))
 
         navigator.clearSwapSelection(route)
 
         assertNull(navigator.swapSelection(route))
+    }
+
+    @Test
+    fun finishAssetSelect_popsSelectorAndStoresSelectionForTargetRoute() {
+        val selectedAssetId = mockAssetId(Chain.Solana)
+        val navigator = navigatorWith(WalletRootRoute, PriceAlertsRoute, PriceAlertSelectRoute)
+
+        navigator.finishAssetSelect(selectedAssetId)
+
+        assertEquals(listOf(WalletRootRoute, PriceAlertsRoute), navigator.backStack.toList())
+        assertEquals(selectedAssetId, navigator.assetSelection(PriceAlertsRoute))
+
+        navigator.clearAssetSelection(PriceAlertsRoute)
+
+        assertNull(navigator.assetSelection(PriceAlertsRoute))
+    }
+
+    @Test
+    fun finishAssetSelect_fromPaymentSelectStoresSelectionForConfirm() {
+        val confirm = ConfirmTransferRoute("confirm")
+        val selectedAssetId = mockAssetId(Chain.Ethereum)
+        val navigator = navigatorWith(WalletRootRoute, PriceAlertsRoute, confirm, PaymentSelectRoute(listOf(selectedAssetId)))
+
+        navigator.finishAssetSelect(selectedAssetId)
+
+        assertEquals(listOf(WalletRootRoute, PriceAlertsRoute, confirm), navigator.backStack.toList())
+        assertEquals(selectedAssetId, navigator.assetSelection(confirm))
+        assertNull(navigator.assetSelection(PriceAlertsRoute))
     }
 
     @Test
@@ -446,7 +538,7 @@ class WalletNavigatorTest {
             WalletsRoute,
             AssetRoute(assetId),
             RecipientRoute(assetId),
-            AmountRoute("amount"),
+            depositRoute,
             ConfirmTransferRoute("confirm"),
         )
 
@@ -471,7 +563,7 @@ class WalletNavigatorTest {
             AssetRoute(previousAssetId),
             AssetRoute(stakeAssetId),
             StakeRoute(stakeAssetId),
-            AmountRoute("amount"),
+            depositRoute,
             ConfirmTransferRoute("confirm"),
         )
 
@@ -495,7 +587,7 @@ class WalletNavigatorTest {
             AssetRoute(assetId),
             StakeRoute(assetId),
             DelegationRoute(validatorId = "validator", delegationId = "delegation"),
-            AmountRoute("amount"),
+            depositRoute,
             ConfirmTransferRoute("confirm"),
         )
 
@@ -534,12 +626,40 @@ class WalletNavigatorTest {
     }
 
     @Test
+    fun popConfirmFlow_popsGetAssetSwapFlowToLaunchingConfirm() {
+        val assetId = mockAssetId(Chain.Solana)
+        val feeAssetId = mockAssetId(Chain.Ethereum)
+        val navigator = navigatorWith(
+            WalletRootRoute,
+            AssetRoute(assetId),
+            RecipientRoute(assetId),
+            depositRoute,
+            ConfirmTransferRoute("confirm"),
+            SwapPairRoute(from = null, to = feeAssetId),
+            ConfirmTransferRoute("swap"),
+        )
+
+        navigator.popConfirmFlow()
+
+        assertEquals(
+            listOf(
+                WalletRootRoute,
+                AssetRoute(assetId),
+                RecipientRoute(assetId),
+                depositRoute,
+                ConfirmTransferRoute("confirm"),
+            ),
+            navigator.backStack.toList(),
+        )
+    }
+
+    @Test
     fun popConfirmFlow_popsPerpetualDepositFlowToPerpetuals() {
         val navigator = navigatorWith(
             WalletRootRoute,
             PerpetualsRoute,
             PerpetualDepositSelectRoute,
-            AmountRoute("amount"),
+            depositRoute,
             ConfirmTransferRoute("confirm"),
         )
 
@@ -564,7 +684,6 @@ class WalletNavigatorTest {
     fun popWithToast_scopesMessageToPreviousRoute() {
         val assetId = mockAssetId(Chain.Solana)
         val target = AssetPriceAlertsRoute(assetId)
-        val otherTarget = ChartRoute(assetId)
         val navigator = navigatorWith(
             WalletRootRoute,
             target,
@@ -575,7 +694,6 @@ class WalletNavigatorTest {
 
         assertEquals(listOf(WalletRootRoute, target), navigator.backStack.toList())
         assertEquals(RouteMessage.Toast("Created"), navigator.routeMessage(target))
-        assertNull(navigator.routeMessage(otherTarget))
 
         navigator.clearRouteMessage(target)
 
@@ -601,6 +719,27 @@ class WalletNavigatorTest {
         navigator.showWalletConnectorRequest(null)
 
         assertEquals(listOf(WalletRootRoute, ReceiveRoute(mockAssetId(Chain.Tron))), navigator.backStack.toList())
+    }
+
+    @Test
+    fun showWalletConnectorRequest_leavesTheShownRequestUnderTheScreenItOpened() {
+        val request = WalletConnectorRequestRoute("request/topic/1")
+        val navigator = navigatorWith(WalletRootRoute, request, ReceiveRoute(mockAssetId(Chain.Tron)))
+
+        navigator.showWalletConnectorRequest("request/topic/1")
+
+        assertEquals(listOf(WalletRootRoute, request, ReceiveRoute(mockAssetId(Chain.Tron))), navigator.backStack.toList())
+    }
+
+    @Test
+    fun observeCurrentWallet_leavesTheStackAloneForTheWalletItStartsWith() = runTest(UnconfinedTestDispatcher()) {
+        val request = WalletConnectorRequestRoute("request/topic/1")
+        val session = MutableStateFlow<Session?>(mockSession(wallet = mockWallet(id = WalletId("current"))))
+        val navigator = navigatorWith(WalletRootRoute, request, ReceiveRoute(mockAssetId(Chain.Tron)), session = session)
+
+        backgroundScope.launch { navigator.observeCurrentWallet() }
+
+        assertEquals(listOf(WalletRootRoute, request, ReceiveRoute(mockAssetId(Chain.Tron))), navigator.backStack.toList())
     }
 
     @Test

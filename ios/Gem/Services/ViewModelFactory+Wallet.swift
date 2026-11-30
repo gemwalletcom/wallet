@@ -6,6 +6,8 @@ import class Gemstone.GemAddAssetService
 import class Gemstone.GemAssetDetailsService
 import class Gemstone.GemAssetSelectionService
 import class Gemstone.GemChartService
+import struct Gemstone.GemPaymentRecipient
+import enum Gemstone.GemSelectAssetType
 import class Gemstone.GemWalletHomeService
 import GemstonePrimitives
 import GemstoneServices
@@ -61,6 +63,7 @@ public extension ViewModelFactory {
         wallet: Wallet,
         isPresentingSelectedAssetInput: Binding<SelectedAssetInput?>,
         isPresentingWallets: Binding<Bool>,
+        isPresentingSheet: Binding<WalletSheetType?>,
     ) -> WalletSceneViewModel {
         WalletSceneViewModel(
             service: walletHomeService(),
@@ -68,6 +71,7 @@ public extension ViewModelFactory {
             wallet: wallet,
             isPresentingSelectedAssetInput: isPresentingSelectedAssetInput,
             isPresentingWallets: isPresentingWallets,
+            isPresentingSheet: isPresentingSheet,
         )
     }
 
@@ -81,7 +85,7 @@ public extension ViewModelFactory {
         WalletSearchSceneViewModel(
             wallet: wallet,
             service: assetSelectionService(),
-            recentModel: RecentAssetsViewModel(walletId: wallet.id, types: RecentActivityType.allCases, service: recentAssetsService),
+            recentModel: RecentAssetsViewModel(walletId: wallet.id, types: GemSelectAssetType.walletSearch.flow().recentActivityTypes().map { $0.toPrimitives() }, service: recentAssetsService),
             onDismissSearch: onDismissSearch,
             onSelectAssetAction: onSelectAssetAction,
             onAddToken: onAddToken,
@@ -125,6 +129,7 @@ public extension ViewModelFactory {
         ChartSceneViewModel(
             service: Gemstone.GemChartService(
                 api: apiClient,
+                assets: assetsService,
                 price: priceService,
                 preferences: preferencesService,
                 explorer: explorerService,
@@ -146,20 +151,22 @@ public extension ViewModelFactory {
     }
 
     @MainActor
-    func selectAssetScene(selectType: SelectAssetType, selectAssetAction: AssetAction = .none) -> SelectAssetSceneViewModel? {
+    func selectAssetScene(selectType: GemSelectAssetType, selectAssetAction: AssetAction = .none) -> SelectAssetSceneViewModel? {
         currentWallet().map { selectAssetScene(wallet: $0, selectType: selectType, selectAssetAction: selectAssetAction) }
     }
 
     @MainActor
     func selectAssetScene(
         wallet: Wallet,
-        selectType: SelectAssetType,
+        selectType: GemSelectAssetType,
+        recipient: GemPaymentRecipient? = .none,
         selectAssetAction: AssetAction = .none,
         chains: [Chain] = [],
     ) -> SelectAssetSceneViewModel {
         SelectAssetSceneViewModel(
             wallet: wallet,
             selectType: selectType,
+            recipient: recipient,
             service: assetSelectionService(),
             paymentService: paymentService,
             recentAssetsService: recentAssetsService,

@@ -1,9 +1,9 @@
 use num_bigint::BigInt;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use gem_bitcoin::models::BitcoinUTXO;
-use primitives::{Asset, AssetBasic, AssetFull, AssetId, Chain, PlatformStore, Wallet, WalletId};
+use primitives::{Asset, AssetBasic, AssetFull, AssetId, Chain, PlatformStore, TransactionFee, TransactionLoadMetadata, Wallet, WalletId};
 
 use super::GemConfirmError;
 use super::{GemConfirmData, GemConfirmFee, GemConfirmFeeSelection, GemConfirmInput, GemConfirmLoad, GemConfirmMetadata, GemConfirmService, GemConfirmSimulationState, GemConfirmTransferService, GemTransferAmountResult, SendInput};
@@ -11,8 +11,8 @@ use crate::api::{GemApiClient, GemDeviceApiClient, GemStaticApiClient};
 use crate::gateway::GemGateway;
 use crate::keystore::GemKeystore;
 use crate::keystore::{GemImportType, decode_password};
-use crate::models::transaction::{GemTransactionLoadFee, GemTransactionLoadMetadata};
 use crate::payment::GemPaymentService;
+use crate::services::assets::rules::default_asset_basic;
 use crate::services::assets::{GemAssetFilter, GemAssetStore, GemAssetsService};
 use crate::services::balance::testkit::MemoryBalanceStore;
 use crate::services::balance::{GemAssetBalance, GemBalanceService};
@@ -35,14 +35,13 @@ use crate::services::transfer::{GemRecentActivityService, testkit::MemoryRecentA
 use crate::services::transfer::{GemRecipient, GemTransferData};
 use crate::services::wallet::testkit::{MemoryAddressStore, MemoryKeystorePassword, MemoryWalletStore, TEST_PASSWORD};
 use crate::services::wallet_preferences::{GemWalletPreferencesService, testkit::MemoryWalletPreferencesStore};
-use crate::services::wallet_session::{GemWalletSessionService, testkit::MemoryWalletSessionStore};
+use crate::services::wallet_session::GemWalletSessionService;
 use crate::services::{GemScanService, GemSimulationService};
 use crate::testkit::{EmptyPreferences, TestAlienProvider};
-use crate::transfer_amount::GemTransferAmount;
 use primitives::swap::{Permit2ApprovalData, SwapData, SwapQuoteData};
-use primitives::{Account, FeePriority, GasPriceType, SwapProvider, TransactionInputType, UTXO};
+use primitives::testkit::temp_dir::TempDir;
+use primitives::{Account, FeePriority, GasPriceType, SwapProvider, TransactionInputType, TransferAmount, UTXO};
 use swapper::Quote;
-use tempfile::TempDir;
 
 pub struct ConfirmTestkit {
     pub service: Arc<GemConfirmTransferService>,
@@ -96,11 +95,9 @@ impl ConfirmTestkit {
     fn build(wallet: Wallet, selected_wallet: Wallet, provider: Arc<TestAlienProvider>, swap: Arc<GemSwapService>) -> Self {
         let preferences_store = Arc::new(MemoryPreferencesStore::default());
         let preferences = Arc::new(GemPreferencesService::new(preferences_store.clone()));
-        let selected = Arc::new(MemoryWalletSessionStore {
-            current: Mutex::new(Some(selected_wallet.id.clone())),
-        });
+        let selected = Some(selected_wallet.id.clone());
         let wallets = Arc::new(MemoryWalletStore::with_wallets(vec![wallet.clone(), selected_wallet]));
-        let session = Arc::new(GemWalletSessionService::new(selected, wallets));
+        let session = Arc::new(GemWalletSessionService::mock(wallets, selected));
         let gateway = Arc::new(GemGateway::new(provider.clone(), Arc::new(GemNodeService::mock()), preferences_store, Arc::new(EmptyPreferences)));
         let api = Arc::new(GemApiClient::new(provider.clone()));
         let device_api = Arc::new(GemDeviceApiClient::mock(provider.clone()));
@@ -185,8 +182,8 @@ impl GemAssetStore for MemoryAssetStore {
     async fn get_asset_ids(&self, asset_ids: Vec<AssetId>) -> Result<Vec<AssetId>, GemServiceError> {
         Ok(asset_ids)
     }
-    async fn get_asset_basics(&self, _asset_ids: Vec<AssetId>) -> Result<Vec<AssetBasic>, GemServiceError> {
-        Ok(vec![])
+    async fn get_asset_basics(&self, asset_ids: Vec<AssetId>) -> Result<Vec<AssetBasic>, GemServiceError> {
+        Ok(self.get_assets(asset_ids).await?.into_iter().map(default_asset_basic).collect())
     }
     async fn get_assets(&self, asset_ids: Vec<AssetId>) -> Result<Vec<Asset>, GemServiceError> {
         Ok(asset_ids.into_iter().map(|id| Asset::from_chain(id.chain)).collect())
@@ -206,12 +203,6 @@ impl GemAssetStore for MemoryAssetStore {
     async fn set_sellable_assets(&self, _: Vec<AssetId>) -> Result<(), GemServiceError> {
         panic!("unexpected asset write")
     }
-    async fn set_swappable_assets(&self, _: Vec<AssetId>) -> Result<(), GemServiceError> {
-        panic!("unexpected asset write")
-    }
-    async fn set_stakeable_assets(&self, _: Vec<AssetId>) -> Result<(), GemServiceError> {
-        panic!("unexpected asset write")
-    }
 }
 
 impl GemConfirmData {
@@ -219,20 +210,18 @@ impl GemConfirmData {
         GemConfirmData {
             input: GemConfirmInput {
                 from: Account::mock(chain, "sender"),
-                transfer: GemTransferData {
-                    use_max_amount: true,
-                    ..GemTransferData::mock(input_type)
-                },
+                transfer: GemTransferData::mock(input_type),
             },
-            fee: GemTransactionLoadFee {
+            fee: TransactionFee {
                 gas_price_type: GasPriceType::regular(5),
                 fee_asset: AssetId::from_chain(Chain::Solana),
-                ..GemTransactionLoadFee::mock(0)
+                ..TransactionFee::mock_with_fee(0)
             },
             selected_priority: FeePriority::Normal,
             fee_selection: GemConfirmFeeSelection::Priority { priority: FeePriority::Normal },
             fee_rates: vec![],
-            metadata: GemTransactionLoadMetadata::None,
+            base_fee: None,
+            metadata: TransactionLoadMetadata::None,
             simulation: None,
         }
     }
@@ -245,9 +234,27 @@ impl GemConfirmData {
         let data = Self::mock(Chain::Bitcoin, transfer.input_type.clone());
         GemConfirmData {
             input: GemConfirmInput { transfer, ..data.input },
-            fee: GemTransactionLoadFee { fee: TEST_BITCOIN_FEE.into(), ..data.fee },
-            metadata: GemTransactionLoadMetadata::Bitcoin {
+            fee: TransactionFee { fee: TEST_BITCOIN_FEE.into(), ..data.fee },
+            metadata: TransactionLoadMetadata::Bitcoin {
                 utxos: utxo_values.iter().map(|value| UTXO::mock_with_value(*value)).collect(),
+            },
+            ..data
+        }
+    }
+
+    pub fn mock_cardano(value: u64, use_max_amount: bool, utxo_values: &[u64]) -> Self {
+        let transfer = GemTransferData {
+            value: value.into(),
+            use_max_amount,
+            ..GemTransferData::mock(TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Cardano) })
+        };
+        let data = Self::mock(Chain::Cardano, transfer.input_type.clone());
+        GemConfirmData {
+            input: GemConfirmInput { transfer, ..data.input },
+            fee: TransactionFee { fee: TEST_CARDANO_FEE.into(), ..data.fee },
+            metadata: TransactionLoadMetadata::Cardano {
+                utxos: utxo_values.iter().map(|value| UTXO::mock_with_value(*value)).collect(),
+                block_number: 0,
             },
             ..data
         }
@@ -282,6 +289,13 @@ impl GemConfirmMetadata {
             prices: vec![],
         }
     }
+
+    pub fn mock_with_fee(asset_id: &AssetId, available: u64, fee_asset_id: &AssetId, fee_available: u64) -> Self {
+        GemConfirmMetadata {
+            fee_asset_balance: Self::mock(fee_asset_id, fee_available).fee_asset_balance,
+            ..Self::mock(asset_id, available)
+        }
+    }
 }
 
 impl GemConfirmFee {
@@ -299,7 +313,7 @@ impl GemConfirmFee {
 impl GemTransferAmountResult {
     pub fn mock() -> Self {
         GemTransferAmountResult::Amount {
-            amount: GemTransferAmount {
+            amount: TransferAmount {
                 value: BigInt::from(1),
                 network_fee: BigInt::from(1),
                 is_max_amount: false,
@@ -367,6 +381,7 @@ pub fn mock_tron_transfer(value: BigInt) -> GemTransferData {
 const TEST_BITCOIN_SENDER: &str = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4";
 const TEST_BITCOIN_RECIPIENT: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
 pub const TEST_BITCOIN_FEE: u64 = 423;
+pub const TEST_CARDANO_FEE: u64 = 168_479;
 
 pub fn mock_bitcoin_wallet() -> Wallet {
     Wallet::mock_with_accounts(vec![Account::mock(Chain::Bitcoin, TEST_BITCOIN_SENDER)])
@@ -381,7 +396,27 @@ pub fn mock_bitcoin_transfer(value: BigInt) -> GemTransferData {
 }
 
 pub fn broadcast_failed(error: &GemConfirmError) -> bool {
-    matches!(error, GemConfirmError::Offline | GemConfirmError::Network { .. } | GemConfirmError::Broadcast { .. })
+    match error {
+        GemConfirmError::Offline | GemConfirmError::Network { .. } | GemConfirmError::Broadcast { .. } | GemConfirmError::PartialBroadcast { .. } => true,
+        GemConfirmError::ScanMalicious
+        | GemConfirmError::ScanMemoRequired { .. }
+        | GemConfirmError::FeeRatesMissing
+        | GemConfirmError::Load { .. }
+        | GemConfirmError::Record { .. }
+        | GemConfirmError::AccountMissing { .. }
+        | GemConfirmError::BalanceMissing { .. }
+        | GemConfirmError::InsufficientBalance { .. }
+        | GemConfirmError::InsufficientNetworkFee { .. }
+        | GemConfirmError::MinimumAccountBalanceTooLow { .. }
+        | GemConfirmError::DestinationAccountActivation { .. }
+        | GemConfirmError::BelowSwapMinimum { .. }
+        | GemConfirmError::SenderMismatch { .. }
+        | GemConfirmError::Sign { .. }
+        | GemConfirmError::InvalidRequest { .. }
+        | GemConfirmError::ApprovalInvalid { .. }
+        | GemConfirmError::Payment { .. }
+        | GemConfirmError::Cancelled => false,
+    }
 }
 
 impl ConfirmTestkit {
@@ -405,7 +440,7 @@ impl SendInput {
                     from: Account::mock(Chain::Ethereum, &address),
                     transfer,
                 },
-                metadata: GemTransactionLoadMetadata::Evm { nonce: 0, chain_id: 1, contract_call: None },
+                metadata: TransactionLoadMetadata::Evm { nonce: 0, chain_id: 1, contract_call: None },
                 ..confirm
             },
             swap_quote,

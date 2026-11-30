@@ -190,6 +190,7 @@ diesel::table! {
         is_earnable -> Bool,
         earn_apr -> Nullable<Float8>,
         has_image -> Bool,
+        has_candles -> Bool,
         has_price -> Bool,
     }
 }
@@ -355,6 +356,16 @@ diesel::table! {
         #[max_length = 2]
         alpha2 -> Varchar,
         is_enabled -> Bool,
+    }
+}
+
+diesel::table! {
+    fee_estimates (chain, created_at) {
+        #[max_length = 32]
+        chain -> Varchar,
+        gas_price -> Float8,
+        priority_fee -> Float8,
+        created_at -> Timestamp,
     }
 }
 
@@ -1132,6 +1143,7 @@ diesel::joinable!(charts_daily -> prices (price_id));
 diesel::joinable!(charts_hourly -> prices (price_id));
 diesel::joinable!(devices -> fiat_rates (currency));
 diesel::joinable!(features -> countries (alpha2));
+diesel::joinable!(fee_estimates -> chains (chain));
 diesel::joinable!(fiat_assets -> assets (asset_id));
 diesel::joinable!(fiat_assets -> fiat_providers (provider));
 diesel::joinable!(fiat_providers_countries -> countries (country));
@@ -1213,6 +1225,7 @@ diesel::allow_tables_to_appear_in_same_query!(
     countries,
     devices,
     features,
+    fee_estimates,
     fiat_assets,
     fiat_providers,
     fiat_providers_countries,

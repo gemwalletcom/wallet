@@ -1,13 +1,13 @@
 pub mod constants;
 pub use constants::*;
 pub mod address;
-pub use address::{AccountAddress, validate_address};
+pub use address::AccountAddress;
 pub mod models;
 pub use models::*;
 pub mod r#move;
 pub mod signer;
 
-#[cfg(any(test, feature = "testkit"))]
+#[cfg(any(test, debug_assertions))]
 pub mod testkit;
 
 #[cfg(feature = "rpc")]

@@ -3,13 +3,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::repository::Repository;
-use cacher::{ThrottleCacher, ThrottledTask};
+use cacher::{CacherClient, ThrottledTask};
 use chain_providers::ChainProviders;
 use gem_tracing::info_with_fields;
 use localizer::LanguageLocalizer;
 use num_bigint::BigUint;
 use number_formatter::{BigNumberFormatter, ValueFormatter, ValueStyle};
-use primitives::{Asset, Chain, DelegationBase, DeviceSubscription, TransactionType};
+use primitives::{Asset, Chain, DateTime, DelegationBase, DeviceSubscription, TransactionType};
 use push_notification::{GorushNotification, PushNotification};
 use streamer::{NotificationsPayload, StreamProducerQueue};
 
@@ -25,7 +25,7 @@ pub struct StakingRewardsNotifier {
     chain_providers: Arc<ChainProviders>,
     repository: Arc<dyn Repository>,
     config: StakeRewardsConfig,
-    throttle: Arc<dyn ThrottleCacher>,
+    throttle: CacherClient,
     stream_producer: Arc<dyn StreamProducerQueue>,
     subscription_lookup: Arc<SubscriptionLookup>,
 }
@@ -35,7 +35,7 @@ impl StakingRewardsNotifier {
         chain_providers: Arc<ChainProviders>,
         repository: Arc<dyn Repository>,
         config: StakeRewardsConfig,
-        throttle: Arc<dyn ThrottleCacher>,
+        throttle: CacherClient,
         stream_producer: Arc<dyn StreamProducerQueue>,
         subscription_lookup: Arc<SubscriptionLookup>,
     ) -> Self {
@@ -50,7 +50,7 @@ impl StakingRewardsNotifier {
     }
 
     pub async fn check_chain(&self, chain: Chain) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        let since = chrono::Utc::now().naive_utc() - chrono::Duration::from_std(self.config.lookback)?;
+        let since = DateTime::now() - self.config.lookback;
         let kinds = TransactionType::staking_types();
         let addresses = self.repository.get_addresses_with_transactions(chain, kinds, since).await?;
 

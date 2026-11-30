@@ -1,11 +1,7 @@
 [workspace.package]
-version = "2.114.88"
+version = "2.114.105"
 edition = "2024"
 license = "MIT"
-homepage = "https://gemwallet.com/"
-description = "Gem Wallet Core library in Rust"
-repository = "https://github.com/gemwalletcom/wallet"
-documentation = "https://github.com/gemwalletcom"
 
 [workspace]
 resolver = "3"
@@ -14,7 +10,6 @@ members = [
     "apps/daemon",
     "apps/dynode",
 
-    "bin/cli",
     "bin/generate",
     "bin/uniffi-*",
     "bin/gas-bench",
@@ -23,12 +18,16 @@ members = [
     "gemstone",
 
     "crates/primitives",
+    "crates/date_time",
+    "crates/gem_uuid",
     "crates/model_derive",
     "crates/block_explorers",
     "crates/config_keys",
     "crates/node_probes",
     "crates/push_notification",
     "crates/payment",
+    "crates/links",
+    "crates/sign_in",
     "crates/fiat",
     "crates/cacher",
     "crates/name_resolver",
@@ -69,25 +68,16 @@ members = [
     "crates/services",
     "crates/support",
     "crates/yielder",
+    "crates/wallet_connect_protocol",
 ]
 
 [workspace.dependencies]
 # Serialization and encoding
-base64 = { version = "0.23.0" }
 bcs = { version = "0.2.1" }
-bech32 = { version = "0.12.0" }
-borsh = { version = "1.8.0", features = ["derive"] }
-bs58 = { version = "0.5.1", features = ["check"] }
+bech32 = { version = "0.11.1" }
 bytes = { version = "1.10.1" }
-crc = { version = "3.4.0" }
-data-encoding = { version = "2.11.1" }
-hex = { version = "0.4.3" }
-hex_lit = { version = "0.1.1", features = ["rust_v_1_46"] }
-pem-rfc7468 = { version = "1.0.0", features = ["std"] }
-rmp-serde = { version = "1.3.1" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.151", features = ["preserve_order"] }
-serde_urlencoded = { version = "0.7.1" }
 
 # Async runtime
 async-trait = { version = "0.1.92" }
@@ -96,11 +86,10 @@ tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread"] }
 
 # HTTP and networking
 idna = { version = "1.1.0" }
-percent-encoding = { version = "2.3.2" }
-reqwest = { version = "0.13.4", features = [
+reqwest = { version = "0.13.4", default-features = false, features = [
+    "default-tls",
     "json",
     "gzip",
-    "brotli",
     "deflate",
     "http2",
     "query",
@@ -110,8 +99,7 @@ url = { version = "2.5.8" }
 # Database and messaging
 diesel = { version = "2.3.13" }
 diesel_migrations = { version = "2.3.2" }
-lapin = { version = "4.12.0" }
-r2d2 = { version = "0.8.10" }
+lapin = { version = "4.12.0", default-features = false, features = ["tokio"] }
 redis = { version = "1.4.1", default-features = false, features = [
     "tokio-comp",
     "connection-manager",
@@ -119,80 +107,52 @@ redis = { version = "1.4.1", default-features = false, features = [
 
 # Cryptography and authentication
 aes = { version = "0.9.3" }
-aes-gcm = { version = "0.11.0", default-features = false, features = ["aes", "alloc"] }
-argon2 = { version = "0.6.0" }
+aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc"] }
+argon2 = { version = "0.6.0", default-features = false, features = ["alloc"] }
+aws-lc-rs = { version = "1.19.0", default-features = false, features = ["aws-lc-sys", "alloc"] }
 bip39 = { version = "3.0.0", default-features = false, features = ["zeroize"] }
-blake2b_simd = { version = "1.0.4" }
+blake2 = { version = "0.11.0" }
+chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
 ctr = { version = "0.10.1" }
 curve25519-dalek = { version = "5.0.0" }
 ed25519-dalek = { version = "3.0.0", default-features = false }
 getrandom = { version = "0.4.3" }
 hmac = { version = "0.13.0" }
-jsonwebtoken = { version = "11.1.0", features = ["aws_lc_rs"] }
-k256 = { version = "0.14.0", features = ["ecdsa", "sha256"] }
-rand = { version = "0.10.2" }
-ring = { version = "0.17.14", features = ["std"] }
-ripemd = { version = "0.2.0" }
+secp256k1 = { version = "0.29.1", features = ["recovery", "global-context"] }
 scrypt = { version = "0.12.0" }
-sha1 = { version = "0.11.0" }
 sha2 = { version = "0.11.0" }
 sha3 = { version = "0.12.0" }
 zeroize = { version = "1.9.0" }
 
 # Blockchain
-alloy-consensus = { version = "2.5.0" }
-alloy-ens = { version = "2.5.0" }
-alloy-primitives = { version = "1.7.3" }
-alloy-rlp = { version = "0.3.16" }
+alloy-primitives = { version = "1.7.3", default-features = false, features = ["std"] }
 alloy-sol-types = { version = "1.7.3", features = ["eip712-serde"] }
 bitcoin = { version = "0.32.102" }
-bitcoincash-addr = { version = "0.5.2" }
-sui-transaction-builder = { version = "0.4.0", default-features = false }
-sui-types = { package = "sui-sdk-types", version = "0.4.0", features = [
-    "hash",
-    "serde",
-] }
+bitcoin_hashes = { version = "0.14.101" }
 
 # Numbers
-bigdecimal = { version = "0.4.10" }
 num-bigint = { version = "0.5.1", features = ["std", "serde"] }
-num-integer = { version = "0.1.46" }
 num-traits = { version = "0.2.19" }
-rust_decimal = { version = "1.42.0" }
 
 # Configuration and utilities
-chrono = { version = "0.4.45", features = ["serde"] }
-clap = { version = "4.6.1", features = ["derive"] }
 config = { version = "0.15.25", default-features = false, features = ["yaml"] }
 strum = { version = "0.28.0", features = ["derive"] }
-tempfile = { version = "3.24.0" }
-unicode-normalization = { version = "0.1.25" }
-uuid = { version = "1.24.0", features = ["v4", "v5"] }
 tokio-tungstenite = { version = "0.29.0" }
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "query", "tokio", "matched-path", "original-uri", "ws"] }
 http = { version = "1.4.2" }
 http-body-util = { version = "0.1.3" }
 hyper = { version = "1.11.0" }
 hyper-util = { version = "0.1.20", features = ["server", "server-auto", "server-graceful", "service", "tokio"] }
-tokio-util = { version = "0.7.19" }
 tower = { version = "0.5.3", features = ["util"] }
 tower-http = { version = "0.6.11", features = ["timeout", "catch-panic", "set-header", "normalize-path"] }
 
 # Logging and metrics
-prometheus-client = { version = "0.25.0" }
-tracing = { version = "0.1.44" }
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
-
-# Localization and embedded assets
-fluent-syntax = { version = "0.12.0" }
-i18n-embed = { version = "0.16.0" }
-i18n-embed-fl = { version = "0.10.0" }
-rust-embed = { version = "8.11.0" }
 
 # Code generation and bindings
 quote = { version = "1.0.47" }
 syn = { version = "3.0.6" }
-uniffi = { version = "0.32.1" }
+uniffi = { version = "0.32.1", default-features = false }
+uniffi_bindgen = { version = "0.32.1" }
 
 [profile.dev]
 debug = "line-tables-only"

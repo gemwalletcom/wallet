@@ -1,24 +1,15 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
-import Assets
 import Components
-import GemstonePrimitives
-import InfoSheet
 import Localization
-import NFT
-import Perpetuals
-import PriceAlerts
-import Primitives
 import PrimitivesComponents
 import Store
 import SwiftUI
-import Transactions
 import Wallet
 
 struct WalletNavigationView: View {
     @Environment(\.navigationRouter) private var navigationRouter
     @Environment(\.navigationState) private var navigationState
-    @Environment(\.navigationPresenter) private var presenter
     @Environment(\.viewModelFactory) private var viewModelFactory
 
     @State private var model: WalletSceneViewModel
@@ -30,13 +21,13 @@ struct WalletNavigationView: View {
     var body: some View {
         ZStack {
             WalletScene(model: model)
-                .opacity(model.isPresentingSearch ? 0 : 1)
+                .opacity(navigationState.isPresentingWalletSearch ? 0 : 1)
 
-            if model.isPresentingSearch {
+            if navigationState.isPresentingWalletSearch {
                 WalletSearchScene(
                     model: viewModelFactory.walletSearchScene(
                         wallet: model.wallet,
-                        onDismissSearch: model.onToggleSearch,
+                        onDismissSearch: onDismissSearch,
                         onSelectAssetAction: navigationRouter.openAsset,
                         onAddToken: model.onSelectAddCustomToken,
                     ),
@@ -44,7 +35,6 @@ struct WalletNavigationView: View {
                 .transition(.opacity)
             }
         }
-        .onChange(of: navigationState.walletTabReselected, model.onWalletTabReselected)
         .bindQuery(
             model.walletQuery,
             model.assetsQuery,
@@ -57,7 +47,7 @@ struct WalletNavigationView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                if !model.isPresentingSearch {
+                if !navigationState.isPresentingWalletSearch {
                     WalletBarView(
                         row: model.walletRow,
                         action: model.onSelectWalletBar,
@@ -65,7 +55,7 @@ struct WalletNavigationView: View {
                     .liquidGlass()
                 }
             }
-            if !model.isPresentingSearch {
+            if !navigationState.isPresentingWalletSearch {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button(action: model.onSelectScanner) {
                         model.scannerImage
@@ -73,164 +63,14 @@ struct WalletNavigationView: View {
                     .accessibilityIdentifier("scan")
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: model.onToggleSearch) {
+                    Button(action: onSelectSearch) {
                         model.searchImage
                     }
                     .accessibilityIdentifier("search")
                 }
             }
         }
-        .navigationDestination(for: Scenes.Asset.self) {
-            AssetNavigationView(
-                model: viewModelFactory.assetScene(
-                    wallet: model.wallet,
-                    asset: $0.asset,
-                    isPresentingSelectedAssetInput: model.isPresentingSelectedAssetInput,
-                    onSelectPerpetuals: { navigationState.wallet.append(Scenes.Perpetuals()) },
-                ),
-            )
-        }
-        .navigationDestination(for: Scenes.NetworkAssets.self) { destination in
-            NetworkAssetsScene(
-                model: viewModelFactory.networkAssetsScene(
-                    wallet: model.wallet,
-                    chain: destination.chain,
-                    onManageAssets: { model.onSelectManage(chains: [destination.chain]) },
-                ),
-            )
-        }
-        .navigationDestination(for: Scenes.Transaction.self) {
-            TransactionNavigationView(model: viewModelFactory.transactionScene(
-                transactionId: $0.id,
-                wallet: model.wallet,
-                onHeaderAction: { action in
-                    Task {
-                        do {
-                            try await navigationRouter.openTransactionAction(action, collectiblePath: navigationState.wallet)
-                        } catch {
-                            model.isPresentingToastMessage = .error(Localized.Errors.errorOccurred)
-                        }
-                    }
-                },
-                onAddContact: { model.isPresentingSheet = .addContact($0) },
-                onSelectAddress: { model.isPresentingSheet = .addressDetails($0) },
-            ))
-        }
-        .navigationDestination(for: Scenes.Collectible.self) {
-            CollectibleScene(
-                model: viewModelFactory.collectibleScene(
-                    wallet: model.wallet,
-                    collectible: $0,
-                    isPresentingSelectedAssetInput: model.isPresentingSelectedAssetInput,
-                    onSelectAddress: { model.isPresentingSheet = .addressDetails($0) },
-                ),
-            )
-        }
-        .navigationDestination(for: Scenes.Collections.self) { _ in
-            CollectionsNavigationView(
-                model: viewModelFactory.collectionsScene(wallet: model.wallet),
-            )
-        }
-        .navigationDestination(for: Scenes.Collection.self) { scene in
-            CollectionsNavigationView(
-                model: viewModelFactory.collectionScene(wallet: model.wallet, collectionId: scene.id),
-            )
-        }
-        .navigationDestination(for: Scenes.UnverifiedCollections.self) { _ in
-            CollectionsNavigationView(
-                model: viewModelFactory.unverifiedCollectionsScene(wallet: model.wallet),
-            )
-        }
-        .navigationDestination(for: Scenes.Chart.self) {
-            ChartScene(
-                model: viewModelFactory.chartScene(
-                    asset: $0.asset,
-                    onSetPriceAlert: { presenter.isPresentingPriceAlert.wrappedValue = $0 },
-                    onSelectAddress: { model.isPresentingSheet = .addressDetails($0) },
-                ),
-            )
-        }
-        .navigationDestination(for: Scenes.Perpetuals.self) { _ in
-            PerpetualsNavigationView(
-                model: viewModelFactory.perpetualsScene(
-                    wallet: model.wallet,
-                    onSelectAmount: { model.isPresentingSheet = .amount($0) },
-                    onSelectAssetType: { model.isPresentingSheet = .selectAsset($0, chains: []) },
-                    onSelectAsset: navigationRouter.openAsset,
-                    onSelectPortfolio: { model.isPresentingSheet = .portfolio(.perpetuals) },
-                ),
-            )
-        }
-        .navigationDestination(for: Scenes.AssetsResults.self) { destination in
-            AssetsResultsScene(
-                model: viewModelFactory.assetsResultsScene(
-                    wallet: model.wallet,
-                    request: WalletSearchQuery(
-                        walletId: model.wallet.id,
-                        searchBy: destination.searchQuery,
-                        scope: destination.scope,
-                    ),
-                    title: destination.title ?? Localized.Assets.title,
-                    onSelectAsset: navigationRouter.openAsset,
-                ),
-            )
-        }
-        .navigationDestination(for: Scenes.Perpetual.self) {
-            PerpetualNavigationView(
-                model: viewModelFactory.perpetualScene(
-                    asset: $0.asset,
-                    wallet: model.wallet,
-                    onTransferData: { model.isPresentingSheet = .transferData($0) },
-                    onPerpetualPosition: { model.isPresentingSheet = .amount(AmountInput(type: .perpetual($0), asset: Chain.hyperCore.defaultAsset(type: .perpetual))) },
-                ),
-                isPresentingSheet: $model.isPresentingSheet,
-            )
-        }
-        .navigationDestination(for: Scenes.AssetPriceAlert.self) {
-            AssetPriceAlertsScene(
-                model: viewModelFactory.assetPriceAlertsScene(walletId: model.wallet.id, asset: $0.asset),
-            )
-        }
         .scanReceiveSheet(isPresented: $model.isPresentingScanner, action: onScan)
-        .sheet(item: $model.isPresentingSheet) { sheet in
-            Group {
-                switch sheet {
-                case let .selectAsset(type, chains):
-                    SelectAssetNavigationStack(
-                        model: viewModelFactory.selectAssetScene(
-                            wallet: model.wallet,
-                            selectType: type,
-                            chains: chains,
-                        ),
-                    )
-                case let .amount(input):
-                    AmountNavigationStack(
-                        input: input,
-                        wallet: model.wallet,
-                        onComplete: model.onTransferComplete,
-                    )
-                case let .infoSheet(type):
-                    InfoSheetScene(sheet: type)
-                case let .transferData(data):
-                    ConfirmTransferNavigationStack(
-                        wallet: model.wallet,
-                        transferData: data,
-                        onComplete: model.onTransferComplete,
-                    )
-                case .addAsset:
-                    AddAssetNavigationStack(wallet: model.wallet)
-                case let .portfolio(defaultType):
-                    PortfolioScene(model: viewModelFactory.portfolioScene(wallet: model.wallet, defaultType: defaultType))
-                case let .addContact(action):
-                    AddContactNavigationStack(action: action)
-                case let .addressDetails(chainAddress):
-                    AddressDetailsDestination(chainAddress: chainAddress)
-                case .swap:
-                    SwapNavigationStack(wallet: model.wallet, onComplete: model.onTransferComplete)
-                }
-            }
-            .id(sheet.id)
-        }
         .safariSheet(url: $model.isPresentingUrl)
         .toast(message: $model.isPresentingToastMessage)
     }
@@ -239,6 +79,14 @@ struct WalletNavigationView: View {
 // MARK: - Actions
 
 extension WalletNavigationView {
+    private func onSelectSearch() {
+        navigationState.isPresentingWalletSearch = true
+    }
+
+    private func onDismissSearch() {
+        navigationState.isPresentingWalletSearch = false
+    }
+
     private func onScan(_ code: String) {
         Task { await navigationRouter.open(code: code) }
     }

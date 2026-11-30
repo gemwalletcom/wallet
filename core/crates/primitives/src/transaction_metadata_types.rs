@@ -116,10 +116,33 @@ pub struct TransactionAssetTransfer {
     pub value: BigUint,
 }
 
+impl TransactionAssetTransfer {
+    pub fn combine(transfers: impl IntoIterator<Item = Self>) -> Vec<Self> {
+        transfers.into_iter().fold(Vec::new(), |mut asset_transfers: Vec<Self>, transfer| {
+            match asset_transfers
+                .iter_mut()
+                .find(|existing| existing.asset_id == transfer.asset_id && existing.from == transfer.from && existing.to == transfer.to)
+            {
+                Some(existing) => existing.value += transfer.value,
+                None => asset_transfers.push(transfer),
+            }
+            asset_transfers
+        })
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct TransactionAssetTransfersMetadata {
     pub asset_transfers: Vec<TransactionAssetTransfer>,
+}
+
+impl TransactionAssetTransfersMetadata {
+    pub fn first_with_metadata(asset_transfers: Vec<TransactionAssetTransfer>) -> Option<(TransactionAssetTransfer, Option<serde_json::Value>)> {
+        let transfer = asset_transfers.first()?.clone();
+        let metadata = (asset_transfers.len() > 1).then(|| serde_json::to_value(Self { asset_transfers }).ok()).flatten();
+        Some((transfer, metadata))
+    }
 }
 
 #[cfg(test)]

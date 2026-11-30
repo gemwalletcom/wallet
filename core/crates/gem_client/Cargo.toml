@@ -3,20 +3,10 @@ name = "gem_client"
 version = { workspace = true }
 edition = "2021"
 
-[features]
-default = []
-reqwest = ["dep:reqwest", "dep:tokio"]
-testkit = []
-
 [dependencies]
 primitives = { path = "../primitives" }
-async-trait = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
-serde_urlencoded = { workspace = true }
-reqwest = { workspace = true, optional = true }
-hex = { workspace = true }
-tokio = { workspace = true, features = ["time"], optional = true }
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
+tokio = { workspace = true, features = ["macros", "rt"] }

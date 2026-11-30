@@ -23,18 +23,7 @@ public struct ConnectionProposalScene: View {
         List {
             ListAssetHeaderView(model: model.appPreview, subtitleLayout: .vertical)
 
-            Section {
-                NavigationLink(value: Scenes.SelectWallet()) {
-                    GemListRowView(row: model.proposal.walletRow)
-                }
-                GemListRowView(row: model.proposal.connectionRow)
-                ListItemImageView(
-                    title: Localized.Transaction.status,
-                    subtitle: model.statusText,
-                    subtitleStyle: model.statusTextStyle,
-                    assetImage: model.statusAssetImage,
-                )
-            }
+            WalletConnectReviewSections(groups: model.proposal.sections)
 
             Section(model.permissionsTitle) {
                 ForEach(model.permissions, id: \.title) { permission in
@@ -51,7 +40,7 @@ public struct ConnectionProposalScene: View {
         .contentMargins(.top, .scene.top, for: .scrollContent)
         .listSectionSpacing(.compact)
         .navigationTitle(model.title)
-        .navigationDestination(for: Scenes.SelectWallet.self) { _ in
+        .navigationDestination(keyedBy: Scenes.SelectWallet.self) { _ in
             SelectWalletScene(model: $model.walletSelectorModel)
         }
     }

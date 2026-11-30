@@ -1,7 +1,4 @@
-use crate::{
-    GemstoneError,
-    models::transaction::{GemSignedTransaction, GemSignerInput},
-};
+use crate::{GemstoneError, models::transaction::GemSignedTransaction};
 use gem_algorand::AlgorandChainSigner;
 use gem_aptos::AptosChainSigner;
 use gem_bitcoin::signer::BitcoinChainSigner;
@@ -18,6 +15,7 @@ use gem_tempo::TempoSigner;
 use gem_ton::signer::TonChainSigner;
 use gem_tron::signer::TronChainSigner;
 use gem_xrp::signer::XrpChainSigner;
+use gem_zcash::ZcashChainSigner;
 use primitives::swap::{ApprovalData, SwapData, SwapQuoteDataType};
 use primitives::{Asset, BitcoinChain, Chain, ChainSigner, ChainType, SignerError, SignerInput, TransactionInputType, TransactionLoadInput, TransactionType, TransferDataOutputType};
 use zeroize::Zeroizing;
@@ -47,50 +45,17 @@ impl ChainTransactionSigner {
             ChainType::Xrp => Box::new(XrpChainSigner),
             ChainType::Polkadot => Box::new(PolkadotChainSigner),
             ChainType::Cardano => Box::new(CardanoChainSigner),
-            ChainType::Bitcoin => Box::new(BitcoinChainSigner::new(BitcoinChain::from_chain(chain).unwrap())),
+            ChainType::Bitcoin => match chain {
+                Chain::Zcash => Box::new(ZcashChainSigner),
+                _ => Box::new(BitcoinChainSigner::new(BitcoinChain::from_chain(chain).unwrap())),
+            },
         };
 
         Self { chain, signer }
     }
 
-    pub fn sign_transfer(&self, input: GemSignerInput, private_key: Vec<u8>) -> Result<String, GemstoneError> {
-        self.dispatch(input, private_key, "transfer", |signer, signer_input, key| signer.sign_transfer(signer_input, key))
-    }
-
-    pub fn sign_token_transfer(&self, input: GemSignerInput, private_key: Vec<u8>) -> Result<String, GemstoneError> {
-        self.dispatch(input, private_key, "token transfer", |signer, signer_input, key| signer.sign_token_transfer(signer_input, key))
-    }
-
-    pub fn sign_nft_transfer(&self, input: GemSignerInput, private_key: Vec<u8>) -> Result<String, GemstoneError> {
-        self.dispatch(input, private_key, "nft transfer", |signer, signer_input, key| signer.sign_nft_transfer(signer_input, key))
-    }
-
-    pub fn sign_swap(&self, input: GemSignerInput, private_key: Vec<u8>) -> Result<Vec<String>, GemstoneError> {
-        self.dispatch(input, private_key, "swap", |signer, signer_input, key| signer.sign_swap(signer_input, key))
-    }
-
-    pub fn sign_token_approval(&self, input: GemSignerInput, private_key: Vec<u8>) -> Result<String, GemstoneError> {
-        self.dispatch(input, private_key, "token approval", |signer, signer_input, key| signer.sign_token_approval(signer_input, key))
-    }
-
-    pub fn sign_stake(&self, input: GemSignerInput, private_key: Vec<u8>) -> Result<Vec<String>, GemstoneError> {
-        self.dispatch(input, private_key, "stake", |signer, signer_input, key| signer.sign_stake(signer_input, key))
-    }
-
-    pub fn sign_data(&self, input: GemSignerInput, private_key: Vec<u8>) -> Result<String, GemstoneError> {
-        self.dispatch(input, private_key, "data", |signer, signer_input, key| signer.sign_data(signer_input, key))
-    }
-
-    pub fn sign_message(&self, message: Vec<u8>, private_key: Vec<u8>) -> Result<String, GemstoneError> {
-        let private_key = Zeroizing::new(private_key);
-        self.dispatch_message(&message, private_key.as_slice(), "message", |signer, msg, key| signer.sign_message(msg, key))
-    }
-}
-
-impl ChainTransactionSigner {
-    pub fn sign_input(&self, input: GemSignerInput, private_key: Zeroizing<Vec<u8>>) -> Result<Vec<GemSignedTransaction>, GemstoneError> {
-        let signer_input: SignerInput = input.into();
-        self.route(&signer_input, private_key.as_slice())
+    pub fn sign_input(&self, input: SignerInput, private_key: Zeroizing<Vec<u8>>) -> Result<Vec<GemSignedTransaction>, GemstoneError> {
+        self.route(&input, private_key.as_slice())
     }
 
     fn route(&self, input: &SignerInput, private_key: &[u8]) -> Result<Vec<GemSignedTransaction>, GemstoneError> {
@@ -113,7 +78,7 @@ impl ChainTransactionSigner {
                 TransferDataOutputType::Signature => {
                     let signature = self
                         .dispatch_message(&extra.data.clone().unwrap_or_default(), private_key, "typed data", |signer, message, key| signer.sign_message(message, key))
-                        .map(|data| GemSignedTransaction { data, transaction_type })?;
+                        .map(|data| GemSignedTransaction { data, transaction_type, sequence: None })?;
                     match &extra.approval {
                         Some(approval) => Ok([self.sign_payment_approval(input, private_key, asset, approval)?, vec![signature]].concat()),
                         None => Ok(vec![signature]),
@@ -164,8 +129,9 @@ impl ChainTransactionSigner {
     where
         F: Fn(&dyn ChainSigner, &SignerInput, &[u8]) -> Result<String, SignerError>,
     {
+        let sequence = input.input.metadata.get_sequence().ok();
         method(self.signer.as_ref(), input, private_key)
-            .map(|data| vec![GemSignedTransaction { data, transaction_type }])
+            .map(|data| vec![GemSignedTransaction { data, transaction_type, sequence }])
             .map_err(|err| map_signer_error(self.chain, action, err))
     }
 
@@ -178,7 +144,17 @@ impl ChainTransactionSigner {
             return Err(map_signer_error(self.chain, action, SignerError::signing_error("signer returned no transactions")));
         }
         let transaction_types = self.transaction_types(input, transactions.len()).map_err(|err| map_signer_error(self.chain, action, err))?;
-        Ok(transactions.into_iter().zip(transaction_types).map(|(data, transaction_type)| GemSignedTransaction { data, transaction_type }).collect())
+        let sequence = input.input.metadata.get_sequence().ok();
+        Ok(transactions
+            .into_iter()
+            .zip(transaction_types)
+            .zip(0..)
+            .map(|((data, transaction_type), position)| GemSignedTransaction {
+                data,
+                transaction_type,
+                sequence: sequence.map(|sequence| sequence + position),
+            })
+            .collect())
     }
 
     fn transaction_types(&self, input: &SignerInput, count: usize) -> Result<Vec<TransactionType>, SignerError> {
@@ -203,16 +179,6 @@ impl ChainTransactionSigner {
         Ok(expected_transaction_types)
     }
 
-    fn dispatch<T, F>(&self, input: GemSignerInput, private_key: Vec<u8>, action: &'static str, method: F) -> Result<T, GemstoneError>
-    where
-        F: Fn(&dyn ChainSigner, &SignerInput, &[u8]) -> Result<T, SignerError>,
-    {
-        let signer_input: SignerInput = input.into();
-        let private_key = Zeroizing::new(private_key);
-
-        method(self.signer.as_ref(), &signer_input, private_key.as_slice()).map_err(|err| map_signer_error(self.chain, action, err))
-    }
-
     fn dispatch_message<T, F>(&self, message: &[u8], private_key: &[u8], action: &'static str, method: F) -> Result<T, GemstoneError>
     where
         F: Fn(&dyn ChainSigner, &[u8], &[u8]) -> Result<T, SignerError>,
@@ -235,37 +201,31 @@ fn unsupported_error(chain: Chain, action: &str) -> GemstoneError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gem_bitcoin::testkit::signer_mock::{TEST_PRIVATE_KEY as TEST_BITCOIN_PRIVATE_KEY, mock_transfer_input};
     use gem_evm::testkit::eip712_mock::mock_eip712_json;
     use primitives::contract_constants::HYPERLIQUID_ARBITRUM_DEPOSIT_ADDRESS;
+    use primitives::hex;
     use primitives::known_assets::HYPERCORE_SPOT_USDC;
     use primitives::testkit::signer_mock::{TEST_EVM_RECIPIENT, TEST_PRIVATE_KEY, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS};
     use primitives::{
         ApplicationMetadata, DelegationValidator, StakeType, SwapProvider, TransactionFee, TransactionLoadInput, TransactionLoadMetadata, TransferDataExtra, TransferDataOutputType, contract_call_data::ContractCallData, nft::NFTAsset,
     };
 
-    fn signed(data: Vec<String>, transaction_type: TransactionType) -> Vec<GemSignedTransaction> {
+    fn signed(data: Vec<String>, transaction_type: TransactionType, sequence: Option<u64>) -> Vec<GemSignedTransaction> {
         data.into_iter()
             .map(|data| GemSignedTransaction {
                 data,
                 transaction_type: transaction_type.clone(),
+                sequence,
             })
             .collect()
-    }
-
-    #[test]
-    fn test_sign_input_checksums_destination() {
-        let mut gem: GemSignerInput = SignerInput::mock_evm(TransactionInputType::Transfer { asset: Asset::mock() }, "0", 21000).into();
-        gem.input.destination_address = "0x5615e8ab93b9d695b6d4d6545f7792aa59e1069a".to_string();
-
-        let signer_input: SignerInput = gem.into();
-
-        assert_eq!(signer_input.input.destination_address, "0x5615E8AB93b9d695b6d4d6545f7792aA59e1069a");
     }
 
     #[test]
     fn test_sign_input_ton_wallet_connect() {
         let request = include_str!("../../../crates/gem_ton/testdata/wallet_connect_dedust_send_message.json");
         let transaction = gem_wallet_connect::WalletConnectRequestHandler::decode_send_transaction(
+            Chain::Ton,
             gem_wallet_connect::WalletConnectTransactionType::Ton {
                 output_type: TransferDataOutputType::EncodedTransaction,
             },
@@ -287,7 +247,7 @@ mod tests {
         };
         let input = SignerInput::new(input, TransactionFee::mock());
 
-        let signed = ChainTransactionSigner::new(Chain::Ton).sign_input(input.into(), Zeroizing::new(private_key)).unwrap();
+        let signed = ChainTransactionSigner::new(Chain::Ton).sign_input(input, Zeroizing::new(private_key)).unwrap();
 
         assert_eq!(signed.len(), 1);
     }
@@ -297,28 +257,27 @@ mod tests {
         let signer = ChainTransactionSigner::new(Chain::Ethereum);
         let key = TEST_PRIVATE_KEY.to_vec();
         let typed_data = mock_eip712_json(1).into_bytes();
-        let payment = |approval, gas_limit| -> GemSignerInput { SignerInput::mock_evm(TransactionInputType::mock_payment(Asset::mock_erc20(), TransferDataExtra::mock_signature(typed_data.clone(), approval)), "0", gas_limit).into() };
+        let payment = |approval, gas_limit| -> SignerInput { SignerInput::mock_evm(TransactionInputType::mock_payment(Asset::mock_erc20(), TransferDataExtra::mock_signature(typed_data.clone(), approval)), "0", gas_limit) };
         let approval = ApprovalData::mock();
-        let approve: GemSignerInput = SignerInput::mock_evm(
+        let approve = SignerInput::mock_evm(
             TransactionInputType::TokenApprove {
                 asset: Asset::mock_erc20(),
                 approval_data: approval.clone(),
             },
             "0",
             65000,
-        )
-        .into();
+        );
 
         assert_eq!(
             signer.sign_input(payment(None, 0), Zeroizing::new(key.clone())).unwrap(),
-            signed(vec![signer.sign_message(typed_data.clone(), key.clone()).unwrap()], TransactionType::Transfer),
-            "a payment is signed as typed data"
+            signed(vec![EvmChainSigner.sign_message(&typed_data, &key).unwrap()], TransactionType::Transfer, None),
+            "a payment is signed as typed data, which takes no nonce"
         );
         assert_eq!(
             signer.sign_input(payment(Some(approval), 65000), Zeroizing::new(key.clone())).unwrap(),
             [
-                signed(vec![signer.sign_token_approval(approve, key.clone()).unwrap()], TransactionType::TokenApproval),
-                signed(vec![signer.sign_message(typed_data, key).unwrap()], TransactionType::Transfer),
+                signed(vec![EvmChainSigner.sign_token_approval(&approve, &key).unwrap()], TransactionType::TokenApproval, Some(0)),
+                signed(vec![EvmChainSigner.sign_message(&typed_data, &key).unwrap()], TransactionType::Transfer, None),
             ]
             .concat(),
             "the approval is signed first"
@@ -329,43 +288,41 @@ mod tests {
     fn test_sign_input_routing() {
         let signer = ChainTransactionSigner::new(Chain::Ethereum);
         let key = TEST_PRIVATE_KEY.to_vec();
-        let sign_one = |gem: GemSignerInput| signer.sign_input(gem, Zeroizing::new(key.clone())).unwrap();
+        let sign_one = |gem: SignerInput| signer.sign_input(gem, Zeroizing::new(key.clone())).unwrap();
 
-        let native: GemSignerInput = SignerInput::mock_evm(TransactionInputType::Transfer { asset: Asset::mock() }, "1000000000000000000", 21000).into();
-        assert_eq!(sign_one(native.clone()), signed(vec![signer.sign_transfer(native, key.clone()).unwrap()], TransactionType::Transfer));
+        let native = SignerInput::mock_evm(TransactionInputType::Transfer { asset: Asset::mock() }, "1000000000000000000", 21000);
+        assert_eq!(sign_one(native.clone()), signed(vec![EvmChainSigner.sign_transfer(&native, &key).unwrap()], TransactionType::Transfer, Some(0)));
 
-        let token: GemSignerInput = SignerInput::mock_evm(TransactionInputType::Transfer { asset: Asset::mock_erc20() }, "1000000", 65000).into();
-        assert_eq!(sign_one(token.clone()), signed(vec![signer.sign_token_transfer(token, key.clone()).unwrap()], TransactionType::Transfer));
+        let token = SignerInput::mock_evm(TransactionInputType::Transfer { asset: Asset::mock_erc20() }, "1000000", 65000);
+        assert_eq!(sign_one(token.clone()), signed(vec![EvmChainSigner.sign_token_transfer(&token, &key).unwrap()], TransactionType::Transfer, Some(0)));
 
-        let deposit: GemSignerInput = SignerInput::mock_evm(TransactionInputType::Deposit { asset: Asset::mock_erc20() }, "5000000", 65000).into();
-        assert_eq!(sign_one(deposit.clone()), signed(vec![signer.sign_token_transfer(deposit, key.clone()).unwrap()], TransactionType::Transfer));
+        let deposit = SignerInput::mock_evm(TransactionInputType::Deposit { asset: Asset::mock_erc20() }, "5000000", 65000);
+        assert_eq!(sign_one(deposit.clone()), signed(vec![EvmChainSigner.sign_token_transfer(&deposit, &key).unwrap()], TransactionType::Transfer, Some(0)));
 
         // TokenApprove must route to sign_token_approval, not sign_token_transfer (the resolved iOS divergence).
-        let approve: GemSignerInput = SignerInput::mock_evm(
+        let approve = SignerInput::mock_evm(
             TransactionInputType::TokenApprove {
                 asset: Asset::mock(),
                 approval_data: ApprovalData::mock(),
             },
             "0",
             65000,
-        )
-        .into();
-        assert_eq!(sign_one(approve.clone()), signed(vec![signer.sign_token_approval(approve, key.clone()).unwrap()], TransactionType::TokenApproval));
+        );
+        assert_eq!(sign_one(approve.clone()), signed(vec![EvmChainSigner.sign_token_approval(&approve, &key).unwrap()], TransactionType::TokenApproval, Some(0)));
 
-        let nft: GemSignerInput = SignerInput::mock_evm(
+        let nft = SignerInput::mock_evm(
             TransactionInputType::TransferNft {
                 asset: Asset::mock(),
                 nft_asset: NFTAsset::mock(),
             },
             "0",
             100000,
-        )
-        .into();
-        assert_eq!(sign_one(nft.clone()), signed(vec![signer.sign_nft_transfer(nft, key.clone()).unwrap()], TransactionType::TransferNFT));
+        );
+        assert_eq!(sign_one(nft.clone()), signed(vec![EvmChainSigner.sign_nft_transfer(&nft, &key).unwrap()], TransactionType::TransferNFT, Some(0)));
 
         let mut generic_extra = TransferDataExtra::mock_encoded_transaction(vec![0xab, 0xcd]);
         generic_extra.transaction_type = TransactionType::AssetActivation;
-        let generic: GemSignerInput = SignerInput::mock_evm(
+        let generic = SignerInput::mock_evm(
             TransactionInputType::Generic {
                 asset: Asset::mock(),
                 metadata: ApplicationMetadata::mock(),
@@ -373,11 +330,10 @@ mod tests {
             },
             "0",
             100000,
-        )
-        .into();
-        assert_eq!(sign_one(generic.clone()), signed(vec![signer.sign_data(generic, key.clone()).unwrap()], TransactionType::AssetActivation));
+        );
+        assert_eq!(sign_one(generic.clone()), signed(vec![EvmChainSigner.sign_data(&generic, &key).unwrap()], TransactionType::AssetActivation, Some(0)));
 
-        let stake: GemSignerInput = SignerInput::mock_evm_with_metadata(
+        let stake = SignerInput::mock_evm_with_metadata(
             TransactionInputType::Stake {
                 asset: Asset::mock(),
                 stake_type: StakeType::Stake(DelegationValidator::mock()),
@@ -389,11 +345,10 @@ mod tests {
                 chain_id: 1,
                 contract_call: Some(ContractCallData::mock_with_call_data("3a29dbae0000000000000000000000000000000000000000000000000000000000000017")),
             },
-        )
-        .into();
-        assert_eq!(sign_one(stake.clone()), signed(signer.sign_stake(stake, key.clone()).unwrap(), TransactionType::StakeDelegate));
+        );
+        assert_eq!(sign_one(stake.clone()), signed(EvmChainSigner.sign_stake(&stake, &key).unwrap(), TransactionType::StakeDelegate, Some(5)));
 
-        let swap_contract: GemSignerInput = SignerInput::mock_evm(
+        let swap_contract = SignerInput::mock_evm(
             TransactionInputType::Swap {
                 from_asset: Asset::mock(),
                 to_asset: Asset::mock(),
@@ -401,11 +356,10 @@ mod tests {
             },
             "1000000000000000000",
             200000,
-        )
-        .into();
-        assert_eq!(sign_one(swap_contract.clone()), signed(signer.sign_swap(swap_contract, key.clone()).unwrap(), TransactionType::Swap));
+        );
+        assert_eq!(sign_one(swap_contract.clone()), signed(EvmChainSigner.sign_swap(&swap_contract, &key).unwrap(), TransactionType::Swap, Some(0)));
 
-        let swap_with_approval: GemSignerInput = SignerInput::mock_evm(
+        let swap_with_approval = SignerInput::mock_evm(
             TransactionInputType::Swap {
                 from_asset: Asset::mock(),
                 to_asset: Asset::mock(),
@@ -413,16 +367,21 @@ mod tests {
             },
             "0",
             65000,
-        )
-        .into();
+        );
+        let swap_with_approval = sign_one(swap_with_approval);
         assert_eq!(
-            sign_one(swap_with_approval).into_iter().map(|transaction| transaction.transaction_type).collect::<Vec<_>>(),
+            swap_with_approval.iter().map(|transaction| transaction.transaction_type.clone()).collect::<Vec<_>>(),
             vec![TransactionType::TokenApproval, TransactionType::Swap]
+        );
+        assert_eq!(
+            swap_with_approval.iter().map(|transaction| transaction.sequence).collect::<Vec<_>>(),
+            vec![Some(0), Some(1)],
+            "the swap after an approval is signed with the next nonce"
         );
 
         // Transfer swap -> rewritten as a native transfer to swap_data.data.to with quote.from_value
         // (NOT the input value), so it matches a hand-built transfer of that amount to that address.
-        let transfer_swap: GemSignerInput = SignerInput::mock_evm(
+        let transfer_swap = SignerInput::mock_evm(
             TransactionInputType::Swap {
                 from_asset: Asset::mock(),
                 to_asset: Asset::mock(),
@@ -430,13 +389,12 @@ mod tests {
             },
             "999",
             21000,
-        )
-        .into();
-        let expected_transfer: GemSignerInput = SignerInput::mock_evm(TransactionInputType::Transfer { asset: Asset::mock() }, "500", 21000).into();
-        assert_eq!(sign_one(transfer_swap), signed(vec![signer.sign_transfer(expected_transfer, key.clone()).unwrap()], TransactionType::Swap));
+        );
+        let expected_transfer = SignerInput::mock_evm(TransactionInputType::Transfer { asset: Asset::mock() }, "500", 21000);
+        assert_eq!(sign_one(transfer_swap), signed(vec![EvmChainSigner.sign_transfer(&expected_transfer, &key).unwrap()], TransactionType::Swap, Some(0)));
 
         // Token transfer swap uses quote.from_value and routes to sign_token_transfer.
-        let token_swap: GemSignerInput = SignerInput::mock_evm(
+        let token_swap = SignerInput::mock_evm(
             TransactionInputType::Swap {
                 from_asset: Asset::mock_erc20(),
                 to_asset: Asset::mock(),
@@ -444,13 +402,12 @@ mod tests {
             },
             "999",
             65000,
-        )
-        .into();
-        let expected_token: GemSignerInput = SignerInput::mock_evm(TransactionInputType::Transfer { asset: Asset::mock_erc20() }, "500", 65000).into();
-        assert_eq!(sign_one(token_swap), signed(vec![signer.sign_token_transfer(expected_token, key.clone()).unwrap()], TransactionType::Swap));
+        );
+        let expected_token = SignerInput::mock_evm(TransactionInputType::Transfer { asset: Asset::mock_erc20() }, "500", 65000);
+        assert_eq!(sign_one(token_swap), signed(vec![EvmChainSigner.sign_token_transfer(&expected_token, &key).unwrap()], TransactionType::Swap, Some(0)));
 
         // Max-amount native transfer swap keeps the (fee-adjusted) input value instead of quote.from_value.
-        let mut max_swap: GemSignerInput = SignerInput::mock_evm(
+        let mut max_swap = SignerInput::mock_evm(
             TransactionInputType::Swap {
                 from_asset: Asset::mock(),
                 to_asset: Asset::mock(),
@@ -458,27 +415,100 @@ mod tests {
             },
             "777",
             21000,
-        )
-        .into();
+        );
         max_swap.input.is_max_value = true;
-        let expected_max: GemSignerInput = SignerInput::mock_evm(TransactionInputType::Transfer { asset: Asset::mock() }, "777", 21000).into();
-        assert_eq!(sign_one(max_swap), signed(vec![signer.sign_transfer(expected_max, key.clone()).unwrap()], TransactionType::Swap));
+        let expected_max = SignerInput::mock_evm(TransactionInputType::Transfer { asset: Asset::mock() }, "777", 21000);
+        assert_eq!(sign_one(max_swap), signed(vec![EvmChainSigner.sign_transfer(&expected_max, &key).unwrap()], TransactionType::Swap, Some(0)));
+    }
 
-        let withdrawal: GemSignerInput = SignerInput::mock_evm(TransactionInputType::Withdrawal { asset: Asset::mock() }, "0", 21000).into();
-        let crossed: SignerInput = withdrawal.into();
-        assert!(matches!(crossed.input.input_type, TransactionInputType::Withdrawal { .. }), "a withdrawal keeps its variant across the FFI model");
+    #[test]
+    fn test_sign_input_zcash_transfer() {
+        let input = mock_transfer_input(BitcoinChain::Zcash);
+        let key = TEST_BITCOIN_PRIVATE_KEY.to_vec();
+        let expected = ZcashChainSigner.sign_transfer(&input, &key).unwrap();
+
+        let signed_transfer = ChainTransactionSigner::new(Chain::Zcash).sign_input(input, Zeroizing::new(key)).unwrap();
+
+        assert_eq!(signed_transfer, signed(vec![expected], TransactionType::Transfer, None));
+    }
+
+    #[test]
+    fn test_sign_input_xrp_transfer_swap_destination_tag() {
+        let key = hex::decode("a5576c0f63da10e584568c8d134569ff44017b0a249eb70657127ae04f38cc77").unwrap();
+        let mut swap_data = SwapData::mock_transfer(SwapProvider::Thorchain, "10", "7", "rU893viamSnsfP3zjzM2KPxjqZjXSXK6VF");
+        swap_data.data.memo = Some("180563378".to_string());
+        let input = SignerInput::mock_with_input_type(
+            TransactionInputType::Swap {
+                from_asset: Asset::from_chain(Chain::Xrp),
+                to_asset: Asset::from_chain(Chain::Stellar),
+                swap_data,
+            },
+            "rfxdLwsZnoespnTDDb1Xhvbc8EFNdztaoq",
+            "",
+            "10",
+            TransactionLoadMetadata::Xrp {
+                sequence: 32_268_248,
+                block_number: 32_268_269,
+                is_destination_address_exist: true,
+                is_destination_tag_required: false,
+            },
+        );
+
+        let transactions = ChainTransactionSigner::new(Chain::Xrp).sign_input(input, Zeroizing::new(key)).unwrap();
+
+        assert_eq!(
+            transactions,
+            signed(
+                vec!["12000022000000002401ec5fd82e0ac32db2201b01ec600561400000000000000a684000000000000000732103d13e1152965a51a4a9fd9a8b4ea3dd82a4eba6b25fcad5f460a2342bb650333f74463044022022f3377266fb97ddccdad008a49ee0fb30c6a9ed1f10a3746e91bd493b32b41e022074db50461dfa87f74e1bf15f4567d58a78edea1f3cd2b441524b9c879183adce81144c55f5a78067206507580be7bb2686c8460adff983148132e4e20aecf29090ac428a9c43f230a829220d".to_string()],
+                TransactionType::Swap,
+                Some(32_268_248)
+            )
+        );
+    }
+
+    #[test]
+    fn test_sign_input_xrp_transfer_swap_memo() {
+        let key = hex::decode("a5576c0f63da10e584568c8d134569ff44017b0a249eb70657127ae04f38cc77").unwrap();
+        let mut swap_data = SwapData::mock_transfer(SwapProvider::Relay, "10", "7", "rJBdWA9p5KwBoqSQTyMdg3UHLsJVzGVu5m");
+        swap_data.data.memo = Some("0xa1b3ef6f9a2b6d7c3979b4b7b64efd3a6b54a167aa2d0ee0bc1ab9891bc651c9".to_string());
+        let input = SignerInput::mock_with_input_type(
+            TransactionInputType::Swap {
+                from_asset: Asset::from_chain(Chain::Xrp),
+                to_asset: Asset::from_chain(Chain::Arbitrum),
+                swap_data,
+            },
+            "rfxdLwsZnoespnTDDb1Xhvbc8EFNdztaoq",
+            "",
+            "10",
+            TransactionLoadMetadata::Xrp {
+                sequence: 32_268_248,
+                block_number: 32_268_269,
+                is_destination_address_exist: true,
+                is_destination_tag_required: false,
+            },
+        );
+
+        let transactions = ChainTransactionSigner::new(Chain::Xrp).sign_input(input, Zeroizing::new(key)).unwrap();
+
+        assert_eq!(
+            transactions,
+            signed(
+                vec!["12000022000000002401ec5fd8201b01ec600561400000000000000a684000000000000000732103d13e1152965a51a4a9fd9a8b4ea3dd82a4eba6b25fcad5f460a2342bb650333f74473045022100bc1678fcd92fdceaaeafaf2dd563879400eb6de089d49c4de27fe174523e526502200487572eec7bf75c721da21be45576c2927d557761f4fd906f6e42277cdbb50781144c55f5a78067206507580be7bb2686c8460adff98314bc7cc7b0d3064e1e67d0fed5d75e99a0e4816fc4f9ea7d42307861316233656636663961326236643763333937396234623762363465666433613662353461313637616132643065653062633161623938393162633635316339e1f1".to_string()],
+                TransactionType::Swap,
+                Some(32_268_248)
+            )
+        );
     }
 
     #[test]
     fn test_sign_input_hypercore_deposit() {
-        let input: GemSignerInput = SignerInput::mock_with_input_type(
+        let input = SignerInput::mock_with_input_type(
             TransactionInputType::Deposit { asset: HYPERCORE_SPOT_USDC.clone() },
             TEST_PRIVATE_KEY_ETHEREUM_ADDRESS,
             HYPERLIQUID_ARBITRUM_DEPOSIT_ADDRESS,
             "150000000",
             TransactionLoadMetadata::Hyperliquid { order: None },
-        )
-        .into();
+        );
 
         let transactions = ChainTransactionSigner::new(Chain::HyperCore).sign_input(input, Zeroizing::new(TEST_PRIVATE_KEY.to_vec())).unwrap();
         let request: serde_json::Value = serde_json::from_str(&transactions[0].data).unwrap();

@@ -6,6 +6,7 @@
   <string name="common_add">Ongeza</string>
   <string name="common_close">Funga</string>
   <string name="common_back">Rudi</string>
+  <string name="common_available_in">Itapatikana baada ya %1$s.</string>
   <string name="common_maximum_value">Thamani ya juu ni %1$s</string>
   <string name="common_minimum_value">Thamani ya chini ni %1$s</string>
   <string name="common_secret_phrase">Kifungu cha Siri</string>
@@ -94,6 +95,8 @@
   <string name="wallet_sell">Uza</string>
   <string name="wallet_receive_collection">Pokea Mkusanyiko</string>
   <string name="wallet_more">Zaidi</string>
+  <string name="wallet_backup">Hifadhi Nakala</string>
+  <string name="wallet_advanced">Kina</string>
   <string name="wallet_import_contract_address_field">Mkataba au ID ya Token</string>
   <string name="wallet_import_address_warning">Unaweza kuangalia salio na miamala ya anwani hii, lakini **haiwezi kutuma au kuuza fedha**.</string>
   <string name="wallet_deposit">Amana</string>
@@ -190,6 +193,7 @@
   <string name="errors_import_invalid_private_key">Ufunguo wa kibinafsi si sahihi</string>
   <string name="errors_keystore_access">Imeshindwa kufikia funguo za pochi hii kwenye kifaa hiki. Ikiwa una fungu lako la kurejesha, ondoa pochi hii kisha uiingize tena ili kurejesha ufikiaji.</string>
   <string name="errors_wallet_account_missing">Pochi hii haina akaunti ya mtandao huu</string>
+  <string name="errors_invalid_request">Ombi hili si sahihi na haliwezi kukamilika.</string>
   <string name="errors_invalid_url">URL batili</string>
   <string name="errors_error_occurred">Hitilafu imetokea!</string>
   <string name="errors_invalid_network_id">Kitambulisho batili cha Mtandao</string>
@@ -209,7 +213,8 @@
   <string name="errors_swap_no_quote_available">Hakuna nukuu inayopatikana.</string>
   <string name="errors_swap_not_supported_asset">Kipengee hakitumiki.</string>
   <string name="errors_connections_no_supported_wallets">Hakuna pochi zinazotumika zinazopatikana.</string>
-  <string name="errors_connections_unsupported_chain">Msururu uliotolewa hautumiki.</string>
+  <string name="errors_connections_unsupported_chain">Muunganisho huu unahitaji mtandao ambao hautumiki.</string>
+  <string name="errors_connections_unsupported_features">Muunganisho huu unahitaji vipengele ambavyo havitumiki.</string>
   <string name="errors_authentication_unavailable">Uthibitishaji haujawekwa kwenye kifaa hiki. Washa bayometriki au nambari ya siri kwenye mipangilio ya kifaa.</string>
   <string name="errors_authentication_locked_out">Majaribio mengi mno yameshindwa. Tafadhali jaribu tena baadaye.</string>
   <string name="errors_authentication_failed">Uthibitishaji umeshindwa. Tafadhali jaribu tena.</string>
@@ -318,6 +323,7 @@
   <string name="wallet_connect_permissions_view_balance">Tazama salio na shughuli zako</string>
   <string name="wallet_connect_permissions_approval_requests">Tuma maombi ya idhini</string>
   <string name="wallet_connect_request_expired">Ombi limeisha muda</string>
+  <string name="wallet_connect_return_to_app">Rudi kwenye %1$s</string>
   <string name="swap_you_pay">Unalipa</string>
   <string name="swap_you_receive">Unapokea</string>
   <string name="swap_price_impact">Athari ya Bei</string>
@@ -377,6 +383,13 @@
   <string name="private_key_do_not_share_title">Usishiriki Ufunguo wako wa Kibinafsi!</string>
   <string name="private_key_do_not_share_description">Ikiwa mtu ana ufunguo wako wa kibinafsi atakuwa na udhibiti kamili wa akaunti hii!</string>
   <string name="private_key_screenshot_detected_description">Picha za skrini zinaweza kupatikana kwa programu zingine, zinaweza kuweka ufunguo wako wa kibinafsi hatarini ikiwa zimehifadhiwa kwa njia hii.</string>
+  <string name="private_key_export_reminder_intro">Ufunguo wako wa kibinafsi unatoa ufikiaji kamili wa akaunti hii.</string>
+  <string name="private_key_export_reminder_keep_safe_subtitle">Yeyote aliye nao anaweza kutumia akaunti hii.</string>
+  <string name="private_key_export_reminder_do_not_share_subtitle">Hakuna mtu, tovuti, au programu inayopaswa kuuomba.</string>
+  <string name="private_key_export_reminder_no_recovery_title">Hatuwezi Kubatilisha Wizi</string>
+  <string name="private_key_export_reminder_no_recovery_subtitle">Mtu akichukua fedha zako, haziwezi kurejeshwa.</string>
+  <string name="private_key_scope_shared">Ufunguo huu pia unadhibiti akaunti zako kwenye mitandao ya %1$s.</string>
+  <string name="private_key_accounts_info">Maneno yako ya siri tayari yanahifadhi akaunti hizi. Hamisha ufunguo tu ili kutumia akaunti moja kwenye pochi nyingine.</string>
   <string name="social_x">X (formerly Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>
@@ -460,7 +473,7 @@
   <string name="verify_phrase_title">Thibitisha</string>
   <string name="warnings_externally_controlled_account">Akaunti hii ya %1$s inaweza kudhibitiwa na mtu mwingine. Usitume pesa kwake isipokuwa una uhakika kuwa unaidhibiti, la sivyo unaweza kupoteza mali yako kabisa.</string>
   <string name="sell_title">Uza %1$s</string>
-  <string name="info_region_unavailable_description">Kipengele hiki hakipatikani katika eneo lako. Upatikanaji hutegemea kanuni za eneo na masharti ya watoa huduma.</string>
+  <string name="info_region_unavailable_description">Kipengele hiki hakipatikani katika eneo lako (%1$s). Upatikanaji hutegemea kanuni za eneo na masharti ya watoa huduma. Eneo lako hutambuliwa kupitia anwani yako ya IP.</string>
   <string name="info_network_fee_title">Ada ya Mtandao</string>
   <string name="info_watch_wallet_title">Tazama Wallet</string>
   <string name="info_watch_wallet_description">Mkoba ambao huna ufikiaji, lakini unaweza kutazama shughuli na harakati zake.</string>
@@ -468,10 +481,12 @@
   <string name="info_payment_verification_description">Mfanyabiashara anahitaji maelezo ya ziada kabla ya malipo.</string>
   <string name="info_network_fee_description">Kila muamala kwenye mtandao wa %1$s unahitaji ada ya %2$s kulipwa kwa wachimbaji ili kushughulikia muamala wako, si Gem Wallet. Ada za mtandao hutofautiana kulingana na matumizi ya mtandao.</string>
   <string name="info_transaction_error_description">Muamala haukuweza kukamilika kwa sababu ya hitilafu, kama vile uhaba wa fedha, ingizo batili au kukataliwa na mtandao. Tafadhali kagua maelezo na ujaribu tena.</string>
+  <string name="info_transaction_refunded_description">Ubadilishaji haukuweza kukamilika, kwa hivyo mtoa huduma amerejesha fedha kwenye mkoba wako.</string>
   <string name="info_transaction_pending_description">Muamala umewasilishwa na unasubiri uthibitisho kwenye mtandao. Nyakati za usindikaji zinaweza kutofautiana. Tafadhali angalia tena kwa sasisho.</string>
   <string name="info_estimated_confirmation_description">Makadirio haya yanategemea ada ya muamala na shughuli za sasa za mtandao wa %1$s. Muda halisi wa uthibitisho unaweza kubadilika na haujahakikishwa.</string>
   <string name="info_transaction_success_description">Muamala umekamilika na kuthibitishwa kwenye mtandao. Unaweza kukagua maelezo ili kuthibitisha hali yake.</string>
   <string name="info_lock_time_description">Muda wa kufunga, unaojulikana pia kama kipindi cha unbonding au cha kuondoa kuganda, ni muda ambao mali zilizowekwa kwenye hisa haziwezi kufikiwa baada ya kuamua kuziondoa kwenye hisa.</string>
+  <string name="info_stake_activating_description">Hisa yako imepokelewa na inaandaliwa ili kupata zawadi. Itakuwa hai bila hatua yoyote kutoka kwako; muda wa kusubiri unategemea mtandao na mtoa huduma wa staking.</string>
   <string name="info_price_impact_description">Athari ya bei ni mabadiliko ya bei ya tokeni yanayosababishwa na ukubwa wa biashara yako. Athari ya bei ya juu inamaanisha unapokea tokeni chache kutokana na ukwasi mdogo au ukubwa mkubwa wa agizo.</string>
   <string name="info_slippage_description">Slippage inarejelea tofauti kati ya bei inayotarajiwa ya biashara na bei halisi ambayo inatekelezwa.</string>
   <string name="info_asset_status_unverified_description">Tokeni ambazo hazijathibitishwa hazijathibitishwa vya kutosha na huduma zinazoaminika za wahusika wengine. Huenda zikaonekana kwenye mkoba wako kwa sababu ya matone ya hewa, uhamisho, au uagizaji wa mikono.</string>
@@ -580,7 +595,7 @@
   <string name="rewards_share_text">Jiunge Gem Wallet kwa kutumia kiungo changu cha rufaa na upate zawadi: %1$s</string>
   <string name="rewards_my_referral_code">Nambari yangu ya rufaa</string>
   <string name="rewards_invite_friends_title">Alika Marafiki</string>
-  <string name="rewards_invite_friends_description">Pata %1$s pointi kwa kila rafiki anayejiunga.</string>
+  <string name="rewards_invite_friends_description">Pata %1$s kwa kila rafiki anayejiunga.</string>
   <string name="rewards_referral_code">Nambari ya Rufaa</string>
   <string name="rewards_invited_by">Alialikwa Na</string>
   <string name="rewards_points">Pointi</string>

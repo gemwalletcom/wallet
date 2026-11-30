@@ -21,14 +21,22 @@ flowchart LR
 | When | Expected | Why |
 |---|---|---|
 | An Active delegation has rewards | Rewards shows on it | |
+| A delegation on an inactive or jailed validator has rewards | Rewards shows on it, and its details offer Claim Rewards | the rewards it earned stay claimable, and Claim Rewards on the Stake screen already takes them |
 | A delegation has yet to activate or become available | a countdown says when | |
+| The unstake wait moves with a queue (Ethereum) | the Stake screen shows Lock Time 5 days from the chain config, and its info sheet links to the docs page that explains the wait is an estimate | an ETH unstake waits in the validator exit queue (about a day in 2026) and then for its turn in the withdrawal sweep (up to 8 days, 4 on average); over the last year the typical wait was 5 days, and the fixed 3 days held in a quarter of cases |
+| A delegation is Activating | its Status row opens a sheet saying the stake was received and becomes Active without any action, with a link to the staking guide | four support tickets asked why an ETH stake was still Activating; the wait is the staking provider's and the network's and cannot be predicted from the app, so the sheet names no duration and tells the user nothing is wrong |
+| An ETH stake has rewards | its amount includes them, Rewards shows the part earned, and Unstake Max takes both | Everstake restakes the rewards into the stake, so they leave only with an unstake |
+| A HYPE stake is less than 1 day old | it shows as Active, and Unstake opens a sheet saying how long until it can be unstaked | Hyperliquid locks HYPE for 1 day after each stake, while it keeps earning |
 | The user taps a delegation awaiting withdrawal, in a wallet that can sign | straight to Withdraw | |
 | The user delegates to a validator Gem does not recommend | the delegation shows the state the network reports for that validator | |
 | No other active validator exists | no Redelegate | |
+| A BNB Smart Chain delegation holds less than 1 BNB, as a partial unstake can leave it | no Redelegate | the network redelegates at least 1 BNB |
 | The user redelegates | never to the validator being left | |
 | The delegation is awaiting withdrawal | Withdraw is offered | |
+| Several unstakes are ready to withdraw from one BNB Smart Chain validator, or several TRX unfreezes on TRON | one delegation awaiting withdrawal shows their total, and Withdraw shows that total | the network withdraws all of them at once |
 | The user claims rewards on a network that claims one validator at a time and picks another validator | the amount becomes that validator's rewards | the claim takes every reward of the validator it names, so the amount is never typed |
 | The coin is TRX on TRON | the user freezes and unfreezes it, and sees Energy and Bandwidth as "available / total" | |
+| The user votes TRX on TRON, with Max or the whole frozen amount | Confirm shows every frozen TRX the vote names, and the Network Fee must be covered by the liquid TRX | a vote only assigns frozen TRX, while its fee burns liquid TRX, so the signed votes match the amount shown |
 | The wallet has no delegations | a loading row until the first sync answers, then the empty state or the sync's error | the screen never says nothing is staked before it knows |
 
 ## Rules

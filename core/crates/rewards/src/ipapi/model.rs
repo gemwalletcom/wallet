@@ -1,5 +1,11 @@
 use primitives::{IpCheckResult, IpUsageType};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Serialize)]
+pub struct IpApiRequest {
+    pub q: String,
+    pub key: String,
+}
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct IpApiResponse {

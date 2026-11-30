@@ -12,6 +12,7 @@ import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.models.ToastMessage
 import com.wallet.core.primitives.WalletId
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -28,12 +29,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import uniffi.gemstone.GemListPhase
+import uniffi.gemstone.GemListRow
+import uniffi.gemstone.GemListRowIcon
+import uniffi.gemstone.GemListRowTitle
 import uniffi.gemstone.GemLoadState
 import uniffi.gemstone.GemLocalizedText
 import uniffi.gemstone.GemNftListScreen
 import uniffi.gemstone.GemNftServiceInterface
-import uniffi.gemstone.GemNftUnverifiedRow
 import uniffi.gemstone.GemRefreshResult
+import uniffi.gemstone.GemRowAction
 import uniffi.gemstone.GemServiceException
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -50,15 +54,15 @@ class CollectionsViewModelTest {
         phase = GemListPhase.Rows,
         syncsOnAppear = true,
         items = emptyList(),
-        unverifiedRow = GemNftUnverifiedRow(countText = "1"),
+        unverifiedRow = GemListRow.Link(GemListRowTitle.UNVERIFIED, "1", GemListRowIcon.NONE, GemRowAction.UnverifiedCollections),
         hasContent = true,
     )
 
     @Test
     fun `a failed refresh over only unverified collections toasts and keeps the list`() = runTest(dispatcher) {
         val service = mockk<GemNftServiceInterface> {
-            every { listScreen(any(), any(), any()) } returns onlyUnverified
-            coEvery { refresh(true) } returns GemRefreshResult(state = GemLoadState.Data, toast = GemServiceException.Gateway("offline"))
+            every { listScreen(any(), any(), any(), any()) } returns onlyUnverified
+            coEvery { refresh(any()) } returns GemRefreshResult(state = GemLoadState.Data, toast = GemServiceException.Gateway("offline"))
         }
         val viewModel = CollectionsViewModel(
             nftService = service,
@@ -74,14 +78,15 @@ class CollectionsViewModelTest {
         viewModel.refresh()
         advanceUntilIdle()
 
-        assertEquals(R.drawable.ic_error, toast.await().image)
-        assertEquals(GemListPhase.Rows, viewModel.phase.value)
+        assertEquals(R.drawable.ic_error, toast.getCompleted().image)
+        coVerify { service.refresh(true) }
+        verify { service.listScreen(any(), any(), GemLoadState.Data, any()) }
         collector.cancel()
     }
 
     @Test
     fun `collections follow the session wallet and ignore updates to the same wallet`() = runTest(dispatcher) {
-        val service = mockk<GemNftServiceInterface> { every { listScreen(any(), any(), any()) } returns onlyUnverified }
+        val service = mockk<GemNftServiceInterface> { every { listScreen(any(), any(), any(), any()) } returns onlyUnverified }
         val query = mockk<NFTQuery> { every { this@mockk.invoke(any(), any()) } returns flowOf(emptyList()) }
         val sessions = MutableStateFlow<Session?>(mockSession(wallet = mockWallet(id = WalletId("wallet-a"))))
         CollectionsViewModel(

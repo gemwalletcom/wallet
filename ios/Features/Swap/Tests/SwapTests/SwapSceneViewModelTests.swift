@@ -2,6 +2,7 @@
 
 import BigInt
 import enum Gemstone.GemInfoTopic
+import enum Gemstone.GemSelectAssetType
 import struct Gemstone.GemSwapPairSuggestion
 import struct Gemstone.SwapperQuote
 import GemstonePrimitives
@@ -41,6 +42,15 @@ struct SwapSceneViewModelTests {
         await model.suggestPair()
 
         #expect(model.pairSelectorModel.toAssetId == .mock(chain: .ethereum, tokenId: "0xdAC17F958D2ee523a2206206994597C13D831ec7"))
+    }
+
+    @Test
+    func assetPickerCarriesThePayAsset() {
+        let model = SwapSceneViewModel.mock()
+        model.fromAssetQuery.value = .mock(asset: .mock(id: .mock(chain: .smartChain)))
+
+        #expect(model.selectAssetType(side: .pay) == .swapPay)
+        #expect(model.selectAssetType(side: .receive) == .swapReceive(payAssetId: .mock(chain: .smartChain)))
     }
 
     @Test
@@ -198,12 +208,6 @@ struct SwapSceneViewModelTests {
         #expect(model.loadTrigger?.isImmediate == true)
 
         model.loadTrigger = nil
-        model.session = .mock(quotePhase: .failed(request: .mock(), error: .NoQuoteAvailable), input: .mock())
-        await model.onSelectActionButton()
-
-        #expect(model.loadTrigger?.isImmediate == true)
-
-        model.loadTrigger = nil
         model.session = .mock(quotePhase: .failed(request: .mock(), error: .InputAmountError(minAmount: "1000000000000000000")), input: .mock())
         await model.onSelectActionButton()
 
@@ -211,18 +215,16 @@ struct SwapSceneViewModelTests {
     }
 
     @Test
-    func retryQuoteUpdatesLoadTrigger() async {
+    func retryQuoteLoadsTheSameInputAgain() async {
         let model = SwapSceneViewModel.mock()
 
         model.session = .mock(quotePhase: .failed(request: .mock(), error: .NoQuoteAvailable), input: .mock())
         await model.onSelectActionButton()
-        let firstRetry = model.loadTrigger
-        #expect(model.viewState.isQuoteLoading)
+        #expect(model.session.quote() != nil)
 
         model.session = .mock(quotePhase: .failed(request: .mock(), error: .NoQuoteAvailable), input: .mock())
         await model.onSelectActionButton()
-
-        #expect(model.loadTrigger != firstRetry)
+        #expect(model.session.quote() != nil)
     }
 
     @Test
@@ -248,7 +250,7 @@ struct SwapSceneViewModelTests {
         let model = SwapSceneViewModel.mock()
         await model.load()
 
-        model.session = model.session.onFetchStarted(request: .mock())
+        model.session = model.session.onQuoteStart(request: .mock())
 
         #expect(model.viewState.isQuoteLoading)
         #expect(model.viewState.quote != nil)
@@ -323,7 +325,7 @@ struct SwapSceneViewModelTests {
     @Test
     func unavailableSwapKeepsQuotesAndDoesNotPrepareATransfer() async {
         let service = GemSwapQuoteServiceMock()
-        service.isAvailableValue = false
+        service.unavailableTopicValue = .regionUnavailable(country: "GB")
 
         await confirmation(expectedCount: 0) { swapped in
             let model = SwapSceneViewModel.mock(service: service, onSwap: { _ in swapped() })
@@ -334,7 +336,7 @@ struct SwapSceneViewModelTests {
 
             await model.onSelectActionButton()
 
-            #expect(model.isPresentingInfoSheet?.id == SwapSheetType.info(InfoSheetModel(sheet: GemInfoTopic.regionUnavailable.infoSheet)).id)
+            #expect(model.isPresentingInfoSheet?.id == SwapSheetType.info(InfoSheetModel(sheet: GemInfoTopic.regionUnavailable(country: "GB").infoSheet)).id)
             #expect(model.viewState.quote == quote)
         }
     }

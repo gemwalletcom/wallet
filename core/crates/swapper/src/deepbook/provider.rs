@@ -4,12 +4,12 @@ use super::{
     tx_builder,
 };
 use crate::{
-    FetchQuoteData, ProviderType, Quote, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperQuoteData,
+    QuoteDataInput, ProviderType, Quote, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperQuoteData,
     sui_swap::{self, coin_type, discovery_pairs, fee_side, is_move_abort, route_paths, upgraded_error},
 };
 use async_trait::async_trait;
 use futures::future::join_all;
-use gem_sui::{ESTIMATION_GAS_BUDGET, tx_builder::PrefetchedTransactionData};
+use gem_sui::{ESTIMATION_GAS_BUDGET, tx_builder::TransactionContext};
 use num_bigint::BigUint;
 use primitives::{AssetId, Chain};
 use std::collections::HashMap;
@@ -59,16 +59,16 @@ impl Swapper for Deepbook {
         Quote::from_route(request, self.provider(), BigUint::from(to_value), request.options.slippage.bps, &route, Some(0))
     }
 
-    async fn get_quote_data(&self, quote: &Quote, _data: FetchQuoteData) -> Result<SwapperQuoteData, SwapperError> {
+    async fn get_quote_data(&self, quote: &Quote, _data: QuoteDataInput) -> Result<SwapperQuoteData, SwapperError> {
         let route: Route = quote.route_data()?;
         let sender = quote.request.wallet_address.as_str();
         let input_coin_type = coin_type(&quote.request.from_asset.asset_id());
-        let PrefetchedTransactionData { transaction, input_coins, .. } = PrefetchedTransactionData::prefetch(&self.sui_client, sender, &input_coin_type, None, vec![], &HashMap::new(), ESTIMATION_GAS_BUDGET)
+        let TransactionContext { transaction, input_coins, .. } = TransactionContext::load(&self.sui_client, sender, &input_coin_type, None, vec![], &HashMap::new(), ESTIMATION_GAS_BUDGET)
             .await
             .map_err(SwapperError::transaction_error)?;
         let referral_fee = quote.request.on_chain_referral_fee();
 
-        sui_swap::build_quote_data(&self.sui_client, |gas_budget| {
+        sui_swap::build_quote_data(&self.sui_client, transaction.gas_coin_total, |gas_budget| {
             tx_builder::build_swap_transaction(quote, &route, &referral_fee, &transaction.with_gas_budget(gas_budget), &input_coins)
         })
         .await
@@ -83,7 +83,8 @@ impl Swapper for Deepbook {
 mod swap_integration_tests {
     use super::super::constants::DEEP_COIN_TYPE;
     use super::*;
-    use crate::{SwapperQuoteAsset, alien::reqwest_provider::NativeProvider, cetus_clmm::CetusClmm, models::Options, rank_quotes, testkit::TEST_SUI_WALLET};
+    use crate::{SwapperQuoteAsset, cetus_clmm::CetusClmm, models::Options, rank_quotes, testkit::TEST_SUI_WALLET};
+    use gem_reqwest::NativeProvider;
     use gem_sui::coin_type_matches;
     use num_bigint::Sign;
     use primitives::{
@@ -115,7 +116,7 @@ mod swap_integration_tests {
                 options: Options::new_with_slippage(50.into()),
             };
             let quote = provider.get_quote(&request).await?;
-            let quote_data = provider.get_quote_data(&quote, FetchQuoteData::None).await?;
+            let quote_data = provider.get_quote_data(&quote, QuoteDataInput::None).await?;
             let simulated = provider.sui_client.simulate_encoded_transaction(&quote_data.data).await.map_err(SwapperError::transaction_error)?;
             let gem_fee_paid = simulated.balance_changes.iter().any(|change| {
                 change.address.as_deref() == Some(SUI_REFERRAL_ADDRESS)

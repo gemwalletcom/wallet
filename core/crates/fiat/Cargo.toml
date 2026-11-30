@@ -9,17 +9,14 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 reqwest = { workspace = true }
 url = { workspace = true }
-hmac = { workspace = true }
-sha2 = { workspace = true }
 gem_encoding = { path = "../gem_encoding" }
 gem_crypto = { path = "../gem_crypto" }
-ring = { workspace = true }
-pem-rfc7468 = { workspace = true }
+gem_hash = { path = "../gem_hash" }
+gem_uuid = { path = "../gem_uuid" }
+gem_jwt = { path = "../gem_jwt" }
+aws-lc-rs = { workspace = true }
 futures = { workspace = true }
 async-trait = { workspace = true }
-hex = { workspace = true }
-jsonwebtoken = { workspace = true }
-uuid = { workspace = true }
 tokio = { workspace = true }
 
 settings = { path = "../settings" }
@@ -27,12 +24,11 @@ primitives = { path = "../primitives" }
 chain_primitives = { path = "../chain_primitives" }
 serde_serializers = { path = "../serde_serializers" }
 number_formatter = { path = "../number_formatter" }
-gem_client = { path = "../gem_client", features = ["reqwest"] }
+gem_client = { path = "../gem_client" }
+gem_reqwest = { path = "../gem_reqwest" }
 
 [dev-dependencies]
-primitives = { path = "../primitives", features = ["testkit"] }
 
 [features]
-testkit = []
 # Feature flag for integration tests
-fiat_integration_tests = ["primitives/testkit", "settings/testkit"]
+fiat_integration_tests = []

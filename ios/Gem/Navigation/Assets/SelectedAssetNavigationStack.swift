@@ -1,5 +1,6 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
+import Components
 import FiatConnect
 import GemstonePrimitives
 import Primitives
@@ -95,16 +96,10 @@ struct SelectedAssetNavigationStack: View {
             }
             .toolbarDismissItem(type: .close, placement: .topBarLeading)
             .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: ConfirmTransferInput.self) { confirm in
-                ConfirmTransferNavigationView(
-                    model: viewModelFactory.confirmTransferScene(
-                        wallet: wallet,
-                        data: confirm.data,
-                        onComplete: onComplete,
-                    ),
-                )
+            .navigationDestination(keyedBy: ConfirmTransferInput.self) { confirm in
+                ConfirmTransferDestination(wallet: wallet, data: confirm.data, onComplete: onComplete)
             }
-            .navigationDestination(for: AmountInput.self) { amount in
+            .navigationDestination(keyedBy: AmountInput.self) { amount in
                 AmountNavigationView(
                     model: viewModelFactory.amountScene(
                         input: amount,
@@ -113,7 +108,7 @@ struct SelectedAssetNavigationStack: View {
                     ),
                 )
             }
-            .navigationDestination(for: Delegation.self) { delegation in
+            .navigationDestination(keyedBy: Delegation.self) { delegation in
                 DelegationScene(
                     model: viewModelFactory.delegationScene(
                         wallet: wallet,

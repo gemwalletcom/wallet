@@ -6,6 +6,7 @@
   <string name="common_add">Thêm</string>
   <string name="common_close">Đóng</string>
   <string name="common_back">Quay lại</string>
+  <string name="common_available_in">Khả dụng sau %1$s.</string>
   <string name="common_maximum_value">Giá trị tối đa là %1$s</string>
   <string name="common_minimum_value">Giá trị tối thiểu là %1$s</string>
   <string name="common_secret_phrase">Cụm từ bí mật</string>
@@ -94,6 +95,8 @@
   <string name="wallet_sell">Bán</string>
   <string name="wallet_receive_collection">Nhận bộ sưu tập</string>
   <string name="wallet_more">Hơn</string>
+  <string name="wallet_backup">Sao lưu</string>
+  <string name="wallet_advanced">Nâng cao</string>
   <string name="wallet_import_contract_address_field">Hợp đồng hoặc ID token</string>
   <string name="wallet_import_address_warning">Bạn có thể xem số dư và giao dịch của địa chỉ này, nhưng **không thể gửi hoặc bán tiền**.</string>
   <string name="wallet_deposit">Nạp tiền</string>
@@ -190,6 +193,7 @@
   <string name="errors_import_invalid_private_key">Khóa riêng không hợp lệ</string>
   <string name="errors_keystore_access">Không thể truy cập khóa của ví này trên thiết bị này. Nếu bạn có cụm từ khôi phục, hãy xóa ví này và nhập lại để khôi phục quyền truy cập.</string>
   <string name="errors_wallet_account_missing">Ví này không có tài khoản cho mạng này</string>
+  <string name="errors_invalid_request">Yêu cầu này không hợp lệ và không thể hoàn tất.</string>
   <string name="errors_invalid_url">URL không hợp lệ</string>
   <string name="errors_error_occurred">Đã xảy ra lỗi!</string>
   <string name="errors_invalid_network_id">ID mạng không hợp lệ</string>
@@ -209,7 +213,8 @@
   <string name="errors_swap_no_quote_available">Không có báo giá khả dụng.</string>
   <string name="errors_swap_not_supported_asset">Tài sản không được hỗ trợ.</string>
   <string name="errors_connections_no_supported_wallets">Không có ví nào được hỗ trợ.</string>
-  <string name="errors_connections_unsupported_chain">Chuỗi được cung cấp không được hỗ trợ.</string>
+  <string name="errors_connections_unsupported_chain">Kết nối này yêu cầu một mạng không được hỗ trợ.</string>
+  <string name="errors_connections_unsupported_features">Kết nối này yêu cầu các tính năng không được hỗ trợ.</string>
   <string name="errors_authentication_unavailable">Thiết bị này chưa thiết lập xác thực. Hãy bật sinh trắc học hoặc mật mã trong cài đặt thiết bị.</string>
   <string name="errors_authentication_locked_out">Quá nhiều lần thử không thành công. Vui lòng thử lại sau.</string>
   <string name="errors_authentication_failed">Xác thực không thành công. Vui lòng thử lại.</string>
@@ -318,6 +323,7 @@
   <string name="wallet_connect_permissions_view_balance">Xem số dư và hoạt động của bạn</string>
   <string name="wallet_connect_permissions_approval_requests">Gửi yêu cầu phê duyệt</string>
   <string name="wallet_connect_request_expired">Yêu cầu đã hết hạn</string>
+  <string name="wallet_connect_return_to_app">Quay lại %1$s</string>
   <string name="swap_you_pay">Bạn trả</string>
   <string name="swap_you_receive">Bạn nhận được</string>
   <string name="swap_price_impact">Tác động giá</string>
@@ -377,6 +383,13 @@
   <string name="private_key_do_not_share_title">Đừng chia sẻ Khóa riêng của bạn!</string>
   <string name="private_key_do_not_share_description">Nếu ai đó có khóa riêng của bạn, họ sẽ có toàn quyền kiểm soát tài khoản này!</string>
   <string name="private_key_screenshot_detected_description">Ảnh chụp màn hình có thể được các ứng dụng khác truy cập và có thể khiến khóa riêng của bạn gặp rủi ro nếu được lưu theo cách này.</string>
+  <string name="private_key_export_reminder_intro">Khóa riêng cho phép truy cập toàn bộ tài khoản này.</string>
+  <string name="private_key_export_reminder_keep_safe_subtitle">Bất kỳ ai có nó đều có thể sử dụng tài khoản này.</string>
+  <string name="private_key_export_reminder_do_not_share_subtitle">Không người, trang web hay ứng dụng nào nên yêu cầu nó.</string>
+  <string name="private_key_export_reminder_no_recovery_title">Chúng tôi không thể đảo ngược vụ trộm</string>
+  <string name="private_key_export_reminder_no_recovery_subtitle">Nếu ai đó lấy tiền của bạn, số tiền đó không thể được trả lại.</string>
+  <string name="private_key_scope_shared">Khóa này cũng kiểm soát các tài khoản của bạn trên mạng %1$s.</string>
+  <string name="private_key_accounts_info">Cụm từ bí mật của bạn đã sao lưu các tài khoản này. Chỉ xuất khóa để dùng một tài khoản trong ví khác.</string>
   <string name="social_x">X (trước đây là Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>
@@ -460,7 +473,7 @@
   <string name="verify_phrase_title">Xác nhận</string>
   <string name="warnings_externally_controlled_account">Tài khoản %1$s này có thể do người khác kiểm soát. Không gửi tiền vào tài khoản này trừ khi bạn chắc chắn mình kiểm soát nó, nếu không bạn có thể mất vĩnh viễn tài sản của mình.</string>
   <string name="sell_title">Bán %1$s</string>
-  <string name="info_region_unavailable_description">Tính năng này không khả dụng ở khu vực của bạn. Khả năng sử dụng phụ thuộc vào quy định địa phương và yêu cầu của nhà cung cấp.</string>
+  <string name="info_region_unavailable_description">Tính năng này không khả dụng ở khu vực của bạn (%1$s). Khả năng sử dụng phụ thuộc vào quy định địa phương và yêu cầu của nhà cung cấp. Khu vực của bạn được xác định dựa trên địa chỉ IP.</string>
   <string name="info_network_fee_title">Phí mạng</string>
   <string name="info_watch_wallet_title">Ví đồng hồ</string>
   <string name="info_watch_wallet_description">Một ví mà bạn không thể truy cập nhưng bạn có thể theo dõi các giao dịch và biến động của nó.</string>
@@ -468,10 +481,12 @@
   <string name="info_payment_verification_description">Người bán yêu cầu thêm thông tin trước khi thanh toán.</string>
   <string name="info_network_fee_description">Mọi giao dịch trên mạng %1$s đều yêu cầu một khoản phí bằng %2$s trả cho người khai thác để xử lý giao dịch của bạn, không phải Ví Gem. Phí mạng thay đổi tùy theo mức sử dụng mạng.</string>
   <string name="info_transaction_error_description">Giao dịch không thể hoàn tất do lỗi, chẳng hạn như không đủ tiền, đầu vào không hợp lệ hoặc bị mạng từ chối. Vui lòng xem lại chi tiết và thử lại.</string>
+  <string name="info_transaction_refunded_description">Không thể hoàn tất giao dịch hoán đổi, vì vậy nhà cung cấp đã hoàn tiền về ví của bạn.</string>
   <string name="info_transaction_pending_description">Giao dịch đã được gửi và đang chờ xác nhận trên mạng. Thời gian xử lý có thể thay đổi. Vui lòng kiểm tra lại để cập nhật.</string>
   <string name="info_estimated_confirmation_description">Ước tính này dựa trên phí giao dịch và hoạt động hiện tại của mạng %1$s. Thời gian xác nhận thực tế có thể thay đổi và không được đảm bảo.</string>
   <string name="info_transaction_success_description">Giao dịch đã hoàn tất và được xác nhận trên mạng. Bạn có thể xem lại thông tin chi tiết để xác minh trạng thái của giao dịch.</string>
   <string name="info_lock_time_description">Thời gian khóa, còn được gọi là thời gian hủy liên kết hoặc hủy đóng băng, là khoảng thời gian mà tài sản đã đặt cọc không thể truy cập được sau khi bạn quyết định hủy đặt cọc chúng.</string>
+  <string name="info_stake_activating_description">Stake của bạn đã được tiếp nhận và đang được chuẩn bị để nhận phần thưởng. Nó sẽ chuyển sang Hoạt động mà bạn không cần làm gì; thời gian chờ phụ thuộc vào mạng và nhà cung cấp staking.</string>
   <string name="info_price_impact_description">Tác động giá là sự thay đổi về giá token do quy mô giao dịch của bạn gây ra. Tác động giá cao hơn có nghĩa là bạn nhận được ít token hơn do tính thanh khoản thấp hoặc quy mô lệnh lớn.</string>
   <string name="info_slippage_description">Trượt giá là sự chênh lệch giữa giá dự kiến của một giao dịch và giá thực tế khi giao dịch đó được thực hiện.</string>
   <string name="info_asset_status_unverified_description">Các mã thông báo chưa được xác minh chưa được xác minh đầy đủ bởi các dịch vụ của bên thứ ba đáng tin cậy. Chúng có thể xuất hiện trong ví của bạn do airdrop, chuyển khoản hoặc nhập thủ công.</string>
@@ -580,7 +595,7 @@
   <string name="rewards_share_text">Tham gia Gem Wallet bằng liên kết giới thiệu của tôi và nhận phần thưởng: %1$s</string>
   <string name="rewards_my_referral_code">Mã giới thiệu của tôi</string>
   <string name="rewards_invite_friends_title">Mời bạn bè</string>
-  <string name="rewards_invite_friends_description">Kiếm %1$s Điểm thưởng cho mỗi người bạn tham gia.</string>
+  <string name="rewards_invite_friends_description">Kiếm %1$s cho mỗi người bạn tham gia.</string>
   <string name="rewards_referral_code">Mã giới thiệu</string>
   <string name="rewards_invited_by">Được mời bởi</string>
   <string name="rewards_points">Điểm</string>

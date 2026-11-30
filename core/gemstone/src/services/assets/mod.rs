@@ -12,9 +12,9 @@ pub(crate) mod testkit;
 
 use crate::services::error::GemServiceError;
 use std::sync::Arc;
+use strum::IntoEnumIterator;
 
-use chrono::Utc;
-use primitives::{Asset, AssetBasic, AssetFull, AssetId, AssetPrice, AssetProperties, Chain, ConfigVersions, FiatAssets, FiatQuoteType, Wallet, WalletId};
+use primitives::{Asset, AssetBasic, AssetFull, AssetId, AssetPrice, AssetProperties, Chain, ConfigVersions, DateTime, FiatAssets, FiatQuoteType, Wallet, WalletId};
 
 pub use add::GemAddAssetService;
 pub use details::GemAssetDetailsService;
@@ -110,7 +110,7 @@ impl GemAssetsService {
     }
 
     pub async fn update_asset(&self, asset_id: AssetId) -> Result<(), GemServiceError> {
-        if !is_outdated(self.preferences.get_asset_updated_at(&asset_id), Utc::now().timestamp(), rules::ASSET_UPDATE_INTERVAL_SECONDS) {
+        if !is_outdated(self.preferences.get_asset_updated_at(&asset_id), DateTime::now().timestamp(), rules::ASSET_UPDATE_INTERVAL_SECONDS) {
             return Ok(());
         }
         let asset = self.sync_asset(asset_id.clone()).await?;
@@ -118,7 +118,7 @@ impl GemAssetsService {
         if !associations.is_empty() {
             self.sync_missing_assets(associations).await?;
         }
-        self.preferences.set_asset_updated_at(&asset_id, Utc::now().timestamp())
+        self.preferences.set_asset_updated_at(&asset_id, DateTime::now().timestamp())
     }
 
     pub async fn sync_missing_assets(&self, asset_ids: Vec<AssetId>) -> Result<Vec<AssetId>, GemServiceError> {
@@ -138,17 +138,17 @@ impl GemAssetsService {
         Ok(asset_ids)
     }
 
-    pub(crate) async fn ensure_simulation_assets(&self, asset_ids: Vec<AssetId>) -> Result<Vec<Asset>, GemServiceError> {
+    pub(crate) async fn ensure_simulation_assets(&self, asset_ids: Vec<AssetId>) -> Result<Vec<AssetBasic>, GemServiceError> {
         let existing = self.store.get_asset_ids(asset_ids.clone()).await?;
         let missing_ids = missing(asset_ids.clone(), existing);
         if missing_ids.is_empty() {
-            return self.assets(asset_ids).await;
+            return self.store.get_asset_basics(asset_ids).await;
         }
         let synced = self.sync_assets(missing_ids.clone()).await.unwrap_or_default();
         for asset_id in missing(missing_ids, synced) {
             let _ = self.node_token_asset(asset_id).await;
         }
-        self.assets(asset_ids).await
+        self.store.get_asset_basics(asset_ids).await
     }
 
     async fn node_token_asset(&self, asset_id: AssetId) -> Result<Asset, GemServiceError> {
@@ -198,7 +198,7 @@ impl GemAssetsService {
         match list {
             AssetList::Buy => self.store.set_buyable_assets(asset_ids).await?,
             AssetList::Sell => self.store.set_sellable_assets(asset_ids).await?,
-            AssetList::Swap => self.store.set_swappable_assets(rules::swappable_asset_ids(asset_ids)).await?,
+            AssetList::Swap => {}
         }
         self.preferences.set_assets_version(list, assets.version.to_string())
     }
@@ -226,19 +226,19 @@ impl GemAssetsService {
         Ok(rules::merge_assets(stored.into_iter().chain(synced).collect(), tokens.into_iter().map(rules::default_asset_basic).collect()))
     }
 
-    pub async fn sync_default_assets(&self) -> Result<(), GemServiceError> {
-        self.ensure_default_assets().await?;
-        self.store.set_stakeable_assets(rules::stakeable_asset_ids()).await
-    }
-
     pub async fn ensure_default_assets(&self) -> Result<(), GemServiceError> {
         let assets = rules::default_assets();
-        let existing = self.store.get_asset_ids(assets.iter().map(|asset| asset.asset.id.clone()).collect()).await?;
-        let missing = rules::missing_assets(assets, existing);
+        let stored = self.store.get_asset_basics(assets.iter().map(|asset| asset.asset.id.clone()).collect()).await?;
+        let changed = rules::changed_assets(rules::with_chain_flags(&stored), &stored);
+        if !changed.is_empty() {
+            self.store.save_assets(changed).await?;
+        }
+        let missing = rules::missing_assets(assets, stored.into_iter().map(|basic| basic.asset.id).collect());
         if missing.is_empty() {
             return Ok(());
         }
-        self.store.save_assets(missing).await
+        self.store.save_assets(missing).await?;
+        AssetList::iter().try_for_each(|list| self.preferences.remove_assets_version(list))
     }
 
     pub async fn get_fiat_assets(&self, quote_type: FiatQuoteType) -> Result<FiatAssets, GemApiError> {
@@ -289,6 +289,66 @@ mod tests {
     }
 
     #[test]
+    fn test_assets_added_by_an_update_have_the_asset_lists_applied_again() {
+        block_on(async {
+            let store = Arc::new(MemoryAssetStore {
+                assets: std::sync::Mutex::new(rules::default_assets().into_iter().filter(|basic| basic.asset.id.chain != Chain::Arc).collect()),
+                ..MemoryAssetStore::default()
+            });
+            let service = GemAssetsService::mock(Arc::new(TestAlienProvider::offline()), store);
+            let store_versions = || AssetList::iter().for_each(|list| service.preferences.set_assets_version(list, "1".to_string()).unwrap());
+            let stored_versions = || AssetList::iter().map(|list| service.preferences.get_assets_version(list)).collect::<Vec<_>>();
+            store_versions();
+
+            service.ensure_default_assets().await.unwrap();
+            assert_eq!(stored_versions(), vec![None, None, None], "a new chain's coins get the buy, sell and swap lists on the same start");
+
+            store_versions();
+            service.ensure_default_assets().await.unwrap();
+            assert_eq!(stored_versions(), vec![Some("1".to_string()); 3], "a start that adds nothing keeps the applied lists");
+        })
+    }
+
+    #[test]
+    fn test_a_stored_coin_takes_the_stake_and_swap_its_chain_gained_in_an_update() {
+        block_on(async {
+            let solana = AssetId::from_chain(Chain::Solana);
+            let stored = rules::default_assets()
+                .into_iter()
+                .map(|basic| {
+                    if basic.asset.id != solana {
+                        return basic;
+                    }
+                    AssetBasic {
+                        properties: AssetProperties {
+                            is_stakeable: false,
+                            is_swapable: false,
+                            ..basic.properties.clone()
+                        },
+                        ..basic
+                    }
+                })
+                .collect();
+            let store = Arc::new(MemoryAssetStore {
+                assets: std::sync::Mutex::new(stored),
+                ..MemoryAssetStore::default()
+            });
+            let service = GemAssetsService::mock(Arc::new(TestAlienProvider::offline()), store.clone());
+            AssetList::iter().for_each(|list| service.preferences.set_assets_version(list, "1".to_string()).unwrap());
+
+            service.ensure_default_assets().await.unwrap();
+            service.ensure_default_assets().await.unwrap();
+
+            let properties = store.assets.lock().unwrap().iter().find(|basic| basic.asset.id == solana).unwrap().properties.clone();
+            assert!(properties.is_stakeable && properties.is_swapable);
+            let writes: Vec<Vec<AssetId>> = store.asset_writes.lock().unwrap().iter().map(|write| write.iter().map(|basic| basic.asset.id.clone()).collect()).collect();
+            assert_eq!(writes, vec![vec![solana]], "only the changed coin is written, and a start with nothing changed writes nothing");
+            let versions: Vec<_> = AssetList::iter().map(|list| service.preferences.get_assets_version(list)).collect();
+            assert_eq!(versions, vec![Some("1".to_string()); 3], "a flag change does not apply the asset lists again");
+        })
+    }
+
+    #[test]
     fn test_a_simulation_review_opens_when_a_token_cannot_be_read() {
         block_on(async {
             let ethereum = Asset::from_chain(Chain::Ethereum);
@@ -301,7 +361,7 @@ mod tests {
 
             let assets = service.ensure_simulation_assets(vec![ethereum.id.clone(), unverified]).await.unwrap();
 
-            assert_eq!(assets, vec![ethereum]);
+            assert_eq!(assets, vec![rules::default_asset_basic(ethereum)]);
             assert!(store.asset_writes.lock().unwrap().is_empty(), "an unreadable token is not stored");
         })
     }
@@ -310,7 +370,7 @@ mod tests {
     fn test_an_asset_is_updated_at_most_once_an_hour() {
         block_on(async {
             let token = AssetId::from_token(Chain::Ethereum, "0xdAC17F958D2ee523a2206206994597C13D831ec7");
-            let now = Utc::now().timestamp();
+            let now = DateTime::now().timestamp();
 
             let never = Arc::new(TestAlienProvider::offline());
             let _ = GemAssetsService::mock(never.clone(), Arc::new(MemoryAssetStore::default())).update_asset(token.clone()).await;
@@ -340,18 +400,17 @@ mod tests {
 
             let assets = service.ensure_simulation_assets(vec![usdt.clone()]).await.unwrap();
 
-            assert_eq!(assets.iter().map(|asset| asset.id.clone()).collect::<Vec<_>>(), vec![usdt]);
+            assert_eq!(
+                assets.iter().map(|basic| (basic.asset.id.clone(), basic.score.rank)).collect::<Vec<_>>(),
+                vec![(usdt, 34)],
+                "the review reads the backend score"
+            );
             assert_eq!(*store.id_reads.lock().unwrap(), 1, "the existence read is not repeated");
             assert_eq!(provider.requested_paths().len(), 1, "one backend request covers the missing token");
         })
     }
 
-    const USDT_RESPONSE: &str = r#"[{
-        "asset": {"id": "ethereum_0xdAC17F958D2ee523a2206206994597C13D831ec7", "name": "Tether", "symbol": "USDT", "decimals": 6, "type": "ERC20"},
-        "properties": {"isEnabled": true, "isBuyable": true, "isSellable": true, "isSwapable": true, "isStakeable": false, "isEarnable": true, "earnApr": 4.68, "hasImage": true, "hasPrice": true},
-        "score": {"rank": 34, "type": "low"},
-        "price": {"price": 0.9998, "priceChangePercentage24h": -0.01, "updatedAt": "2026-09-27T22:44:30Z"}
-    }]"#;
+    const USDT_RESPONSE: &str = include_str!("../../../../crates/gem_api/testdata/assets_usdt.json");
 
     #[test]
     fn test_ensure_token_asset_keeps_the_backend_properties() {
@@ -386,7 +445,7 @@ mod tests {
             assert_eq!(saved[0].score.rank, 34, "the saved batch keeps the backend metadata");
             assert_eq!(
                 *prices.prices.lock().unwrap(),
-                vec![AssetPrice::new(ETHEREUM_USDT_ASSET_ID.clone(), 0.9998, -0.01, chrono::DateTime::parse_from_rfc3339("2026-09-27T22:44:30Z").unwrap().to_utc())],
+                vec![AssetPrice::new(ETHEREUM_USDT_ASSET_ID.clone(), 0.9998, -0.01, DateTime::parse_rfc3339("2026-09-27T22:44:30Z").unwrap())],
                 "the batch sync saves the prices the backend attaches, like the single sync and search do"
             );
             assert!(service.sync_missing_assets(vec![ETHEREUM_USDT_ASSET_ID.clone()]).await.unwrap().is_empty(), "a stored asset is no longer missing");

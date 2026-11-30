@@ -2,7 +2,6 @@
 
 import Components
 import struct Gemstone.GemRewardsRedemption
-import enum Gemstone.GemServiceError
 import InfoSheet
 import Localization
 import Primitives
@@ -23,7 +22,9 @@ public struct RewardsScene: View {
             case .loading:
                 CenterLoadingView()
             case let .error(error):
-                stateErrorView(error: error)
+                Section {
+                    StateErrorView(error: error) { await model.refresh() }
+                }
             case .noData:
                 EmptyView()
             case .data:
@@ -111,21 +112,6 @@ public struct RewardsScene: View {
         }
         .toast(message: $model.toastMessage)
         .alertSheet($model.isPresentingAlert)
-    }
-
-    private func stateErrorView(error: GemServiceError) -> some View {
-        Section {
-            StateEmptyView(
-                title: model.errorTitle,
-                description: error.localizedDescription,
-                image: nil,
-            ) {
-                Button(Localized.Common.tryAgain) {
-                    Task { await model.refresh() }
-                }
-                .buttonStyle(.blue())
-            }
-        }
     }
 
     @ViewBuilder
@@ -219,20 +205,12 @@ public struct RewardsScene: View {
     }
 
     private var infoSections: some View {
-        ForEach(model.sections) { section in
-            Section {
-                ForEach(section.values) { item in
-                    if case let .text(title, _) = item.row, title == .myReferralCode {
-                        GemListRowView(row: item.row)
-                            .contextMenu(model.referralLink.map { [.copy(value: $0)] } ?? [])
-                    } else {
-                        GemListRowView(row: item.row)
-                    }
-                }
-            } header: {
-                if let title = section.title {
-                    Text(title)
-                }
+        GemGroupSections(rows: model.sections) { row in
+            if case let .text(title, _) = row, title == .myReferralCode {
+                GemListRowView(row: row)
+                    .contextMenu(model.referralLink.map { [.copy(value: $0)] } ?? [])
+            } else {
+                GemListRowView(row: row)
             }
         }
     }
@@ -252,7 +230,7 @@ public struct RewardsScene: View {
                         ) {
                             Task { await model.activatePendingReferral() }
                         }
-                        .frame(height: .scene.button.height)
+                        .frame(minHeight: .scene.button.height)
                         .frame(maxWidth: .scene.button.maxWidth)
                         Spacer()
                     }

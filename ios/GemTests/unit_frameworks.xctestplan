@@ -72,7 +72,7 @@
     },
     {
       "target": {
-        "containerPath": "container:Packages/SwiftHTTPClient",
+        "containerPath": "container:Packages/WebSocketClient",
         "identifier": "WebSocketClientTests",
         "name": "WebSocketClientTests"
       }
@@ -93,16 +93,16 @@
     },
     {
       "target": {
-        "containerPath": "container:Packages/Formatters",
-        "identifier": "FormattersTests",
-        "name": "FormattersTests"
+        "containerPath": "container:Packages/Primitives",
+        "identifier": "PrimitivesTests",
+        "name": "PrimitivesTests"
       }
     },
     {
       "target": {
-        "containerPath": "container:Packages/Primitives",
-        "identifier": "PrimitivesTests",
-        "name": "PrimitivesTests"
+        "containerPath": "container:Packages/BigInt",
+        "identifier": "BigIntTests",
+        "name": "BigIntTests"
       }
     },
     {

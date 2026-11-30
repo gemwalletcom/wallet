@@ -8,7 +8,7 @@ use futures::{
 };
 use gem_client::Client;
 use primitives::{
-    ChartPeriod, PerpetualPosition,
+    ChartPeriod, DateTime, PerpetualPosition,
     chart::ChartCandleStick,
     perpetual::{PerpetualAccountMode, PerpetualAccountPositions, PerpetualAddress, PerpetualBalance, PerpetualData, PerpetualPositionsSummary},
     portfolio::PerpetualPortfolio,
@@ -47,10 +47,10 @@ impl<C: Client> HyperCoreClient<C> {
         Ok(map_positions(positions, address.to_string(), &orders))
     }
 
-    async fn answered_dexes<T, F: Future<Output = Result<T, Box<dyn Error + Sync + Send>>>>(&self, fetch: impl Fn(PerpDex) -> F) -> Result<Vec<(PerpDex, T)>, Box<dyn Error + Sync + Send>> {
+    async fn answered_dexes<T, F: Future<Output = Result<T, Box<dyn Error + Sync + Send>>>>(&self, request: impl Fn(PerpDex) -> F) -> Result<Vec<(PerpDex, T)>, Box<dyn Error + Sync + Send>> {
         let dexes = &self.config.perp_dexes;
         let mut answered = Vec::new();
-        for (dex, result) in dexes.iter().copied().zip(join_all(dexes.iter().map(|dex| fetch(*dex))).await) {
+        for (dex, result) in dexes.iter().copied().zip(join_all(dexes.iter().map(|dex| request(*dex))).await) {
             match result {
                 Ok(value) => answered.push((dex, value)),
                 Err(error) if dex == PerpDex::Main => return Err(error),
@@ -62,7 +62,7 @@ impl<C: Client> HyperCoreClient<C> {
 
     async fn get_spot_collateral(&self, address: &str, mode: PerpetualAccountMode) -> Result<Option<PerpetualBalance>, Box<dyn Error + Sync + Send>> {
         match mode {
-            PerpetualAccountMode::Unified => Ok(Some(map_perpetual_balance_from_spot(&self.get_spot_balances(address).await?))),
+            PerpetualAccountMode::Unified => Ok(Some(map_perpetual_balance_from_spot(&self.get_spot_balances(address).await?)?)),
             PerpetualAccountMode::Standard => Ok(None),
         }
     }
@@ -104,7 +104,7 @@ impl<C: Client> ChainPerpetual for HyperCoreClient<C> {
     async fn get_perpetual_candlesticks(&self, symbol: String, period: ChartPeriod) -> Result<Vec<ChartCandleStick>, Box<dyn Error + Sync + Send>> {
         let interval = candle_interval(&period);
 
-        let end_time = chrono::Utc::now().timestamp() * 1000;
+        let end_time = DateTime::now().timestamp() * 1000;
         let start_time = match period {
             ChartPeriod::Hour => end_time - 60 * 60 * 1000,
             ChartPeriod::Day => end_time - 24 * 60 * 60 * 1000,
@@ -180,8 +180,8 @@ mod tests {
         let summary = account.summary;
 
         assert_eq!(account.mode, PerpetualAccountMode::Unified);
-        assert_eq!(summary.balance.available, 3.797316);
-        assert_eq!(summary.balance.reserved, 4.331289 - 3.797316);
+        assert_eq!(summary.balance.available, 0.0);
+        assert_eq!(summary.balance.reserved, 4.331289);
         assert_eq!(summary.positions.len(), 1);
     }
 

@@ -11,7 +11,6 @@ dependencies {
     implementation(project(":ui"))
     api(project(":ui-models"))
     implementation(project(":data:services:store"))
-    api(project(":features:assets:viewmodels"))
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
@@ -21,6 +20,6 @@ dependencies {
 
     testImplementation(testFixtures(project(":gemcore")))
     testImplementation(libs.junit)
-    testImplementation(libs.mockk.android)
+    testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
 }

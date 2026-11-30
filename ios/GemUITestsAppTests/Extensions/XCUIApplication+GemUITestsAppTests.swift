@@ -33,7 +33,8 @@ extension XCUIApplication {
         tap("main_action")
     }
 
-    func skipEnableAuthentication() {
+    func skipEnableAuthentication(leaving identifier: String) {
+        XCTAssertTrue(element(identifier).waitForNonExistence(timeout: 30), "\(identifier) still shown after saving the wallet")
         let skip = buttons["skip"].firstMatch
         if skip.waitForExistence(timeout: 2) {
             skip.tap()
@@ -44,9 +45,32 @@ extension XCUIApplication {
         navigationBars.buttons.element(boundBy: 0).tap()
     }
 
+    func tapBack(leaving identifier: String) {
+        for _ in 0 ..< 3 {
+            tapBack()
+            if element(identifier).waitForNonExistence(timeout: 3) {
+                return
+            }
+        }
+        XCTFail("\(identifier) still shown after going back")
+    }
+
+    func reopenFromBackground() {
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(wait(for: .runningBackground, timeout: 10), "app did not enter the background")
+        activate()
+        XCTAssertTrue(wait(for: .runningForeground, timeout: 10), "app did not return to the foreground")
+    }
+
     func getWords() -> [String] {
-        XCTAssertTrue(staticTexts["word_11"].waitForExistence(timeout: 10), "word_11 not found")
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND label != ''"), object: staticTexts["word_11"])
+        XCTAssertEqual(XCTWaiter().wait(for: [shown], timeout: 10), .completed, "word_11 not shown")
         return (0 ..< 12).map { staticTexts["word_\($0)"].label }
+    }
+
+    func pickWords(_ words: [String]) {
+        let options = buttons.matching(identifier: "word_option")
+        words.forEach { options.matching(NSPredicate(format: "label == %@ AND isEnabled == true", $0)).firstMatch.tap() }
     }
 
     func tapWalletTab() {
@@ -55,6 +79,11 @@ extension XCUIApplication {
 
     func tapWalletBar() {
         tap("walletBar")
+    }
+
+    func getWalletsCount() -> Int {
+        XCTAssertTrue(element("wallet_edit").waitForExistence(timeout: 10), "wallet_edit not found")
+        return descendants(matching: .any).matching(identifier: "wallet_edit").count
     }
 
     func tapWalletSettings() {

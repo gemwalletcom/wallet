@@ -1,10 +1,12 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
 import Foundation
+import enum Gemstone.WalletConnectLink
 import WalletConnectorService
 
 public actor WalletConnectorServiceMock: WalletConnectorServiceable {
     public var isSetup: Bool = false
+    public private(set) var pairedURIs: [String] = []
     private let storedSessions: Bool
     private let pairError: Error?
     private let disconnectError: Error?
@@ -19,11 +21,18 @@ public actor WalletConnectorServiceMock: WalletConnectorServiceable {
         isSetup = true
     }
 
-    public func pair(uri _: String) async throws {
+    public func connect() async {}
+
+    public func disconnect() async {}
+
+    public func pair(uri: String) async throws {
         if let pairError {
             throw pairError
         }
+        pairedURIs.append(uri)
     }
+
+    public func linkOpened(_: WalletConnectLink) {}
 
     public func disconnect(sessionId _: String) async throws {
         if let disconnectError {

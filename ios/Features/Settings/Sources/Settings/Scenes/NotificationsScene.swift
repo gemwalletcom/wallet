@@ -8,6 +8,7 @@ import Style
 import SwiftUI
 
 public struct NotificationsScene: View {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model: NotificationsSceneViewModel
 
     public init(model: NotificationsSceneViewModel) {
@@ -15,14 +16,17 @@ public struct NotificationsScene: View {
     }
 
     public var body: some View {
-        ListSectionView(sections: model.sections) { row in
-            content(for: row)
+        List {
+            GemGroupSections(rows: model.sections) { row in
+                content(for: row)
+            }
         }
         .contentMargins(.top, .scene.top, for: .scrollContent)
         .listSectionSpacing(.compact)
-        .onChange(of: model.isEnabled) { _, newValue in
-            Task { await model.enable(isEnabled: newValue) }
+        .task {
+            await model.refresh()
         }
+        .onChange(of: scenePhase, model.onScenePhaseChange)
         .alertSheet($model.isPresentingAlertMessage)
         .navigationTitle(model.title)
     }

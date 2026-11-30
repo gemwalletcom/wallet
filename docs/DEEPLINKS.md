@@ -1,6 +1,6 @@
 # Deep links
 
-A deep link opens a screen inside the app. Core parses the same paths under two schemes: `gem://` is handled only by the app, while `https://gemwallet.com/` reaches an installed app only when that path is included in the platform's verified-link configuration. Neither app registers the `wc` scheme, and Android does not register the `gem` scheme either, so another app cannot intercept a Gem link there; links that open Gem from outside the app, including WalletConnect pairing (`https://gemwallet.com/wc?uri=`) and the WalletConnect redirect, use `https://gemwallet.com/`. A `wc:` URI still pairs when it is scanned or pasted inside the app.
+A deep link opens a screen inside the app. Core parses the same paths under two schemes: `gem://` is handled only by the app, while `https://gemwallet.com/` reaches an installed app only when that path is included in the platform's verified-link configuration. Neither app registers the `wc` scheme, and Android does not register the `gem` scheme either, so another app cannot intercept a Gem link there; links that open Gem from outside the app, including WalletConnect pairing (`https://gemwallet.com/wc?uri=`) and the WalletConnect redirect, use `https://gemwallet.com/`. A `wc:` URI still pairs when it is scanned or pasted inside the app. `gem://wc` and `https://gemwallet.com/wc` with nothing after them are the link a dapp opens to bring the user back to answer its request; they open Gem with no error.
 
 ## Supported links
 
@@ -34,7 +34,7 @@ A link, push or scanned code opens only what the app's own screens offer, so a s
 
 Sell availability controls whether Sell can be selected in the screen.
 
-A Receive, Buy, Sell or Swap link for a network the current wallet has no account on opens nothing and says the wallet has no account for that network.
+A Receive, Buy, Sell or Swap link or push for a network the current wallet has no account on opens nothing and says the wallet has no account for that network. An asset link for such a network opens the asset's chart, as a price alert push does.
 
 A link opens once, when it arrives. Rotating the phone, switching theme, or reopening the app from Recents does not open the link that launched it again.
 
@@ -55,8 +55,8 @@ Bitcoin: <https://gemwallet.com/tokens/bitcoin>
 
 ## Implementation
 
-- [Deep link parsing and building](../core/crates/primitives/src/deeplink.rs)
-- [URL action routing](../core/crates/primitives/src/url_action.rs) — WalletConnect and deep links are routed before payments
+- [Deep link parsing and building](../core/crates/links/src/deeplink.rs)
+- [URL action routing](../core/crates/links/src/url_action.rs) — WalletConnect and deep links are routed before payments
 - [UniFFI bridge](../core/gemstone/src/deeplink.rs)
 - [Target preparation](../core/gemstone/src/services/navigation/mod.rs) — one `GemNavigationTarget` for a deep link or a push, with the asset opened and the perpetual decided, and one `GemCodeOutcome` for a scanned code or link (open, pair, prepare a payment, or the reason it cannot open)
 - [Support message links](../core/crates/support/src/text.rs)
@@ -70,4 +70,5 @@ Bitcoin: <https://gemwallet.com/tokens/bitcoin>
 - `https://gemwallet.com/.well-known/apple-app-site-association` lists the WalletConnect, token, address, join, perpetual and rewards paths, each with its locale-prefixed form where the app declares one
 - `https://gemwallet.com/.well-known/assetlinks.json` must list the Android package and signing certificate
 - Android declares the same set in its intent filters, so a path added to one must be added to the other
+- Gem's WalletConnect listing (WalletGuide) gives `https://gemwallet.com/` as its mobile link. AppKit on a phone opens the listing's link the same way on iOS and Android, and Android opens Gem only through verified `https://gemwallet.com/` links
 - As checked on 2026-09-02, token action URLs such as `/tokens/bitcoin/buy` return `404` in a browser. Publishing a non-app fallback remains required

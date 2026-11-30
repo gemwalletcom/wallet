@@ -1,4 +1,4 @@
-use crate::services::simulation::warning_rows;
+use crate::services::simulation::{asset_status_rows, warning_rows};
 use std::sync::Arc;
 
 use primitives::currency::Currency;
@@ -7,9 +7,11 @@ use primitives::{Chain, SimulationResult, Wallet, WalletId};
 use crate::keystore::{GemKeystore, decode_password, keystore_id_for_wallet};
 use crate::models::custom_types::GemBigInt;
 use crate::models::transaction::GemSignedTransaction;
-use crate::payment::{GemPaymentError, GemPaymentService};
+use crate::payment::GemPaymentService;
 use crate::services::confirm::rules::{confirm_row_contents, insufficient_funds, is_broadcast, submit_message};
-use crate::services::confirm::{GemConfirmError, GemConfirmInput, GemConfirmLoad, GemConfirmRowContent, GemConfirmService, GemConfirmSimulationState, GemConfirmation, GemSubmitResult, SendInput};
+use crate::services::confirm::{GemConfirmError, GemConfirmInput, GemConfirmLoad, GemConfirmRowContent, GemConfirmService, GemConfirmSimulation, GemConfirmSimulationState, GemConfirmation, GemSubmitResult, SendInput};
+use payment::PaymentError;
+
 use crate::services::error_text::{GemErrorText, payment_error_text};
 use crate::services::explorer::GemExplorerService;
 use crate::services::name::GemNameService;
@@ -129,7 +131,7 @@ impl GemConfirmTransferService {
         };
         let warning = match self.payment.confirm(input_type, action_results).await {
             Ok(()) => None,
-            Err(error @ GemPaymentError::Network { .. }) => Some(payment_error_text(error)),
+            Err(error @ PaymentError::Network { .. }) => Some(payment_error_text(error)),
             Err(error) => return Some(payment_error_text(error)),
         };
         if let Some(hash) = self.payment.record_hash(input_type)
@@ -173,12 +175,13 @@ impl GemConfirmTransferService {
     pub(super) async fn simulation_state(&self, input_type: TransactionInputType, simulation: SimulationResult) -> Result<GemConfirmSimulationState, GemConfirmError> {
         let chain = input_type.transaction_asset().chain();
         let assets = self.confirm.ensure_simulation_assets(simulation.asset_ids()).await?;
-        let details = self.confirm.simulation(input_type, Some(simulation.clone()), assets, |chain, address| self.address_url(chain, address));
+        let simulation_assets: Vec<_> = assets.iter().map(|basic| basic.asset.clone()).collect();
+        let details = GemConfirmSimulation::new(&input_type, &simulation, &simulation_assets, |chain, address| self.address_url(chain, address));
         let requests = details.address_requests(chain);
         let address_names = self.names.get_address_names(requests).await.unwrap_or_default();
         Ok(GemConfirmSimulationState {
             chain,
-            warnings: warning_rows(&simulation.warnings),
+            warnings: [warning_rows(&simulation.warnings), asset_status_rows(&simulation.balance_changes, &assets)].concat(),
             simulation: Some(details.with_address_names(&address_names)),
         })
     }

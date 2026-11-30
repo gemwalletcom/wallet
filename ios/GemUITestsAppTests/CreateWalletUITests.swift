@@ -21,6 +21,15 @@ final class CreateWalletUITests: XCTestCase {
 
         let words = creationFlow(app: app, checkShowSecretDataScene: true)
 
+        app.tap("receive_button")
+        app.tap("bitcoin")
+
+        let address = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "bc1q")).firstMatch
+        XCTAssertTrue(address.waitForExistence(timeout: 10), "bitcoin address not shown")
+        app.tapMainAction()
+
+        app.tapBack()
+        app.tapBack()
         app.tapWalletBar()
 
         app.tapWalletSettings()
@@ -39,6 +48,9 @@ final class CreateWalletUITests: XCTestCase {
         app.tapCreateWallet()
 
         _ = creationFlow(app: app, checkShowSecretDataScene: false)
+
+        app.tapWalletBar()
+        XCTAssertEqual(app.getWalletsCount(), 2)
     }
 
     private func creationFlow(app: XCUIApplication, checkShowSecretDataScene: Bool) -> [String] {
@@ -47,17 +59,22 @@ final class CreateWalletUITests: XCTestCase {
         app.tapMainAction()
 
         let words = app.getWords()
-        app.tapMainAction()
-
         if checkShowSecretDataScene {
-            app.tapBack()
-            words.forEach { XCTAssert(app.staticTexts[$0].exists) }
+            app.reopenFromBackground()
+            XCTAssertEqual(app.getWords(), words)
         }
         app.tapMainAction()
 
-        words.forEach { app.buttons[$0].firstMatch.tap() }
+        if checkShowSecretDataScene {
+            app.reopenFromBackground()
+            app.tapBack(leaving: "word_option")
+            XCTAssertEqual(app.getWords(), words)
+        }
         app.tapMainAction()
-        app.skipEnableAuthentication()
+
+        app.pickWords(words)
+        app.tapMainAction()
+        app.skipEnableAuthentication(leaving: "word_option")
 
         return words
     }

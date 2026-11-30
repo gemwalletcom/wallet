@@ -166,11 +166,10 @@ public extension Gemstone.GemAssetDetails {
     static func mock(
         state: Gemstone.GemAssetDetailsState = .mock(),
         header: Gemstone.GemValueHeader = .mock(),
-        banner: Gemstone.GemBannerRow? = nil,
+        banner: Gemstone.GemAssetBanner? = nil,
         sections: [Gemstone.GemAssetDetailSection] = [],
         title: String = "",
         options: [Gemstone.GemAssetOption] = [],
-        verificationStatus: Gemstone.VerificationStatus? = nil,
         networkDestination: Gemstone.GemAssetNetworkDestination? = nil,
         shareUrl: String = "",
         swapPair: Gemstone.GemSwapPairSuggestion = .mock(),
@@ -182,7 +181,6 @@ public extension Gemstone.GemAssetDetails {
             sections: sections,
             title: title,
             options: options,
-            verificationStatus: verificationStatus,
             networkDestination: networkDestination,
             shareUrl: shareUrl,
             swapPair: swapPair,
@@ -270,6 +268,50 @@ public extension Gemstone.GemAssetRowStyle {
     }
 }
 
+public extension Gemstone.GemAuthenticationPreview {
+    static func mock(
+        title: Gemstone.GemLocalizedText = .mock(),
+        text: String = "",
+        primaryFields: [Gemstone.GemListRow] = [],
+        secondaryFields: [Gemstone.GemListRow] = [],
+        sections: [Gemstone.GemGroup] = [],
+        message: Gemstone.SignMessage = .mock(),
+    ) -> Gemstone.GemAuthenticationPreview {
+        Gemstone.GemAuthenticationPreview(
+            title: title,
+            text: text,
+            primaryFields: primaryFields,
+            secondaryFields: secondaryFields,
+            sections: sections,
+            message: message,
+        )
+    }
+}
+
+public extension Gemstone.GemAutocloseDraft {
+    static func mock(
+        takeProfit: Gemstone.GemAutocloseDraftField = .mock(),
+        stopLoss: Gemstone.GemAutocloseDraftField = .mock(),
+    ) -> Gemstone.GemAutocloseDraft {
+        Gemstone.GemAutocloseDraft(
+            takeProfit: takeProfit,
+            stopLoss: stopLoss,
+        )
+    }
+}
+
+public extension Gemstone.GemAutocloseDraftField {
+    static func mock(
+        value: String? = nil,
+        isEdited: Bool = false,
+    ) -> Gemstone.GemAutocloseDraftField {
+        Gemstone.GemAutocloseDraftField(
+            value: value,
+            isEdited: isEdited,
+        )
+    }
+}
+
 public extension Gemstone.GemChainRow {
     static func mock(
         chain: String = Primitives.Chain.bitcoin.rawValue,
@@ -291,13 +333,11 @@ public extension Gemstone.GemChart {
         values: [Gemstone.ChartDateValue] = [],
         baseValue: Double = 0,
         current: Gemstone.GemChartCurrent? = nil,
-        hasCandles: Bool = false,
     ) -> Gemstone.GemChart {
         Gemstone.GemChart(
             values: values,
             baseValue: baseValue,
             current: current,
-            hasCandles: hasCandles,
         )
     }
 }
@@ -375,13 +415,13 @@ public extension Gemstone.GemConfirmFeeRow {
         title: Gemstone.GemListRowTitle = .api,
         value: Gemstone.GemConfirmFeeValue = .loading,
         info: Gemstone.GemInfoTopic = .mock(),
-        opensDetails: Bool = false,
+        link: Gemstone.GemConfirmRowLink = .none,
     ) -> Gemstone.GemConfirmFeeRow {
         Gemstone.GemConfirmFeeRow(
             title: title,
             value: value,
             info: info,
-            opensDetails: opensDetails,
+            link: link,
         )
     }
 }
@@ -522,6 +562,60 @@ public extension Gemstone.GemConnectionRow {
     }
 }
 
+public extension Gemstone.GemContactAddressSession {
+    static func mock(
+        contactId: String = "",
+        replacingId: String? = nil,
+        chain: String = Primitives.Chain.bitcoin.rawValue,
+        memo: String = "",
+        fields: [Gemstone.GemContactAddressField] = [],
+    ) -> Gemstone.GemContactAddressSession {
+        Gemstone.GemContactAddressSession(
+            contactId: contactId,
+            replacingId: replacingId,
+            chain: chain,
+            memo: memo,
+            fields: fields,
+        )
+    }
+}
+
+public extension Gemstone.GemContactScannedAddress {
+    static func mock(
+        address: String = "",
+        chain: String? = nil,
+        memo: String? = nil,
+    ) -> Gemstone.GemContactScannedAddress {
+        Gemstone.GemContactScannedAddress(
+            address: address,
+            chain: chain,
+            memo: memo,
+        )
+    }
+}
+
+public extension Gemstone.GemContactSession {
+    static func mock(
+        id: String = "",
+        existing: Gemstone.Contact? = nil,
+        name: String = "",
+        description: String = "",
+        avatar: Gemstone.GemContactAvatarChoice = .empty,
+        addresses: [Gemstone.ContactAddress] = [],
+        isSaving: Bool = false,
+    ) -> Gemstone.GemContactSession {
+        Gemstone.GemContactSession(
+            id: id,
+            existing: existing,
+            name: name,
+            description: description,
+            avatar: avatar,
+            addresses: addresses,
+            isSaving: isSaving,
+        )
+    }
+}
+
 public extension Gemstone.GemCustomFeeField {
     static func mock(
         title: Gemstone.GemListRowTitle = .api,
@@ -554,6 +648,64 @@ public extension Gemstone.GemCustomFeeSession {
             currency: currency,
             baseFee: baseFee,
             rate: rate,
+        )
+    }
+}
+
+public extension Gemstone.GemDelegationDetails {
+    static func mock(
+        title: Gemstone.GemLocalizedText = .mock(),
+        icon: Gemstone.GemAssetIcon = .mock(),
+        valueHeader: Gemstone.GemValueHeader = .mock(),
+        header: Gemstone.GemDelegationListRow = .mock(),
+        actions: [Gemstone.GemDelegationActionItem] = [],
+        rewards: Gemstone.GemFormattedNumber? = nil,
+        rewardsFiat: Gemstone.GemFormattedNumber? = nil,
+        rows: [Gemstone.GemListRow] = [],
+        claim: Gemstone.GemTransferData? = nil,
+    ) -> Gemstone.GemDelegationDetails {
+        Gemstone.GemDelegationDetails(
+            title: title,
+            icon: icon,
+            valueHeader: valueHeader,
+            header: header,
+            actions: actions,
+            rewards: rewards,
+            rewardsFiat: rewardsFiat,
+            rows: rows,
+            claim: claim,
+        )
+    }
+}
+
+public extension Gemstone.GemDelegationListRow {
+    static func mock(
+        validator: Gemstone.GemValidatorRow = .mock(),
+        status: Gemstone.GemDelegationStatus = .mock(),
+        balance: Gemstone.GemFormattedNumber = .mock(),
+        fiat: Gemstone.GemFormattedNumber? = nil,
+        rewards: Gemstone.GemFormattedNumber? = nil,
+        rewardsFiat: Gemstone.GemFormattedNumber? = nil,
+    ) -> Gemstone.GemDelegationListRow {
+        Gemstone.GemDelegationListRow(
+            validator: validator,
+            status: status,
+            balance: balance,
+            fiat: fiat,
+            rewards: rewards,
+            rewardsFiat: rewardsFiat,
+        )
+    }
+}
+
+public extension Gemstone.GemDelegationStatus {
+    static func mock(
+        state: Gemstone.DelegationState = .active,
+        tone: Gemstone.GemValueTone = .plain,
+    ) -> Gemstone.GemDelegationStatus {
+        Gemstone.GemDelegationStatus(
+            state: state,
+            tone: tone,
         )
     }
 }
@@ -748,6 +900,22 @@ public extension Gemstone.GemFormattedNumber {
     }
 }
 
+public extension Gemstone.GemGroup {
+    static func mock(
+        id: String? = nil,
+        title: Gemstone.GemLocalizedText? = nil,
+        footer: Gemstone.GemListSectionFooter = .none,
+        items: [Gemstone.GemListItem] = [],
+    ) -> Gemstone.GemGroup {
+        Gemstone.GemGroup(
+            id: id,
+            title: title,
+            footer: footer,
+            items: items,
+        )
+    }
+}
+
 public extension Gemstone.GemHeaderButton {
     static func mock(
         kind: Gemstone.GemHeaderButtonKind = .send,
@@ -770,7 +938,19 @@ public extension Gemstone.GemHeaderButtonAction {
 
 public extension Gemstone.GemInfoTopic {
     static func mock() -> Gemstone.GemInfoTopic {
-        .regionUnavailable
+        .regionUnavailable(country: "")
+    }
+}
+
+public extension Gemstone.GemLeverageSelection {
+    static func mock(
+        options: [Gemstone.GemPickerOption] = [],
+        selected: Gemstone.GemPickerOption = .mock(),
+    ) -> Gemstone.GemLeverageSelection {
+        Gemstone.GemLeverageSelection(
+            options: options,
+            selected: selected,
+        )
     }
 }
 
@@ -904,6 +1084,26 @@ public extension Gemstone.GemPaymentRecipient {
     }
 }
 
+public extension Gemstone.GemPerpetualAmountSession {
+    static func mock(
+        action: Gemstone.GemPerpetualPositionAction = .mock(),
+        leverage: Gemstone.GemLeverageSelection? = nil,
+        takeProfitPercent: UInt8 = 0,
+        stopLossPercent: UInt8 = 0,
+        autoclose: Gemstone.GemAutocloseDraft = .mock(),
+        format: Gemstone.GemNumberFormat = .mock(),
+    ) -> Gemstone.GemPerpetualAmountSession {
+        Gemstone.GemPerpetualAmountSession(
+            action: action,
+            leverage: leverage,
+            takeProfitPercent: takeProfitPercent,
+            stopLossPercent: stopLossPercent,
+            autoclose: autoclose,
+            format: format,
+        )
+    }
+}
+
 public extension Gemstone.GemPerpetualDetails {
     static func mock(
         title: String = "",
@@ -921,6 +1121,12 @@ public extension Gemstone.GemPerpetualDetails {
             positionRow: positionRow,
             associatedAssets: associatedAssets,
         )
+    }
+}
+
+public extension Gemstone.GemPerpetualPositionAction {
+    static func mock() -> Gemstone.GemPerpetualPositionAction {
+        .open(data: .mock())
     }
 }
 
@@ -944,6 +1150,18 @@ public extension Gemstone.GemPerpetualTransferData {
             price: price,
             leverage: leverage,
             marginType: marginType,
+        )
+    }
+}
+
+public extension Gemstone.GemPickerOption {
+    static func mock(
+        value: UInt8 = 0,
+        label: Gemstone.GemLocalizedText = .mock(),
+    ) -> Gemstone.GemPickerOption {
+        Gemstone.GemPickerOption(
+            value: value,
+            label: label,
         )
     }
 }
@@ -990,6 +1208,20 @@ public extension Gemstone.GemRecipient {
             name: name,
             memo: memo,
             references: references,
+        )
+    }
+}
+
+public extension Gemstone.GemRecipientValidation {
+    static func mock(
+        isValid: Bool = false,
+        address: String = "",
+        error: Gemstone.GemRecipientErrorDisplay? = nil,
+    ) -> Gemstone.GemRecipientValidation {
+        Gemstone.GemRecipientValidation(
+            isValid: isValid,
+            address: address,
+            error: error,
         )
     }
 }
@@ -1054,18 +1286,6 @@ public extension Gemstone.GemSocialLink {
             linkType: linkType,
             url: url,
             host: host,
-        )
-    }
-}
-
-public extension Gemstone.GemStakeValidatorOptions {
-    static func mock(
-        sections: [Gemstone.GemValidatorSection] = [],
-        phase: Gemstone.GemListPhase = .rows,
-    ) -> Gemstone.GemStakeValidatorOptions {
-        Gemstone.GemStakeValidatorOptions(
-            sections: sections,
-            phase: phase,
         )
     }
 }
@@ -1258,20 +1478,6 @@ public extension Gemstone.GemTransactionStatus {
     }
 }
 
-public extension Gemstone.GemTransferAmount {
-    static func mock(
-        value: BigInt = 0,
-        networkFee: BigInt = 0,
-        isMaxAmount: Bool = false,
-    ) -> Gemstone.GemTransferAmount {
-        Gemstone.GemTransferAmount(
-            value: value,
-            networkFee: networkFee,
-            isMaxAmount: isMaxAmount,
-        )
-    }
-}
-
 public extension Gemstone.GemTransferAmountResult {
     static func mock() -> Gemstone.GemTransferAmountResult {
         .amount(amount: .mock())
@@ -1302,7 +1508,7 @@ public extension Gemstone.GemValidatorRow {
         placeholder: String = "",
         provider: Gemstone.YieldProvider? = nil,
         apr: Gemstone.GemLocalizedText = .mock(),
-        explorer: Gemstone.BlockExplorerLink? = nil,
+        menu: [Gemstone.GemRowMenuItem] = [],
     ) -> Gemstone.GemValidatorRow {
         Gemstone.GemValidatorRow(
             validator: validator,
@@ -1311,19 +1517,7 @@ public extension Gemstone.GemValidatorRow {
             placeholder: placeholder,
             provider: provider,
             apr: apr,
-            explorer: explorer,
-        )
-    }
-}
-
-public extension Gemstone.GemValidatorSection {
-    static func mock(
-        kind: Gemstone.GemValidatorSectionKind = .recommended,
-        rows: [Gemstone.GemValidatorRow] = [],
-    ) -> Gemstone.GemValidatorSection {
-        Gemstone.GemValidatorSection(
-            kind: kind,
-            rows: rows,
+            menu: menu,
         )
     }
 }
@@ -1360,9 +1554,42 @@ public extension Gemstone.GemWalletConnectAuthAccount {
     }
 }
 
+public extension Gemstone.GemWalletConnectAuthMessage {
+    static func mock(
+        account: Gemstone.Account = Primitives.Account.mock().toGem(),
+        message: String = "",
+    ) -> Gemstone.GemWalletConnectAuthMessage {
+        Gemstone.GemWalletConnectAuthMessage(
+            account: account,
+            message: message,
+        )
+    }
+}
+
+public extension Gemstone.GemWalletConnectAuthentication {
+    static func mock(
+        id: String = "",
+        metadata: Gemstone.ApplicationMetadata = Primitives.ApplicationMetadata.mock().toGem(),
+        chainIds: [String] = [],
+        domain: String = "",
+        origin: String? = nil,
+        validation: Gemstone.WalletConnectionVerificationStatus = .verified,
+    ) -> Gemstone.GemWalletConnectAuthentication {
+        Gemstone.GemWalletConnectAuthentication(
+            id: id,
+            metadata: metadata,
+            chainIds: chainIds,
+            domain: domain,
+            origin: origin,
+            validation: validation,
+        )
+    }
+}
+
 public extension Gemstone.GemWalletConnectMessageRequest {
     static func mock(
         sessionId: String = "",
+        requestId: String = "",
         chain: String = Primitives.Chain.bitcoin.rawValue,
         wallet: Gemstone.Wallet = Primitives.Wallet.mock().toGem(),
         account: Gemstone.Account = Primitives.Account.mock().toGem(),
@@ -1373,6 +1600,7 @@ public extension Gemstone.GemWalletConnectMessageRequest {
     ) -> Gemstone.GemWalletConnectMessageRequest {
         Gemstone.GemWalletConnectMessageRequest(
             sessionId: sessionId,
+            requestId: requestId,
             chain: chain,
             wallet: wallet,
             account: account,
@@ -1384,9 +1612,56 @@ public extension Gemstone.GemWalletConnectMessageRequest {
     }
 }
 
+public extension Gemstone.GemWalletConnectProposal {
+    static func mock(
+        id: String = "",
+        pairingTopic: String = "",
+        metadata: Gemstone.ApplicationMetadata = Primitives.ApplicationMetadata.mock().toGem(),
+        requiredChainIds: [String] = [],
+        optionalChainIds: [String] = [],
+        origin: String? = nil,
+        validation: Gemstone.WalletConnectionVerificationStatus = .verified,
+    ) -> Gemstone.GemWalletConnectProposal {
+        Gemstone.GemWalletConnectProposal(
+            id: id,
+            pairingTopic: pairingTopic,
+            metadata: metadata,
+            requiredChainIds: requiredChainIds,
+            optionalChainIds: optionalChainIds,
+            origin: origin,
+            validation: validation,
+        )
+    }
+}
+
+public extension Gemstone.GemWalletConnectSessionRequest {
+    static func mock(
+        topic: String = "",
+        requestId: String = "",
+        method: String = "",
+        params: String = "",
+        chainId: String? = nil,
+        origin: String? = nil,
+        validation: Gemstone.WalletConnectionVerificationStatus = .verified,
+        expiry: UInt64? = nil,
+    ) -> Gemstone.GemWalletConnectSessionRequest {
+        Gemstone.GemWalletConnectSessionRequest(
+            topic: topic,
+            requestId: requestId,
+            method: method,
+            params: params,
+            chainId: chainId,
+            origin: origin,
+            validation: validation,
+            expiry: expiry,
+        )
+    }
+}
+
 public extension Gemstone.GemWalletConnectTransactionRequest {
     static func mock(
         sessionId: String = "",
+        requestId: String = "",
         chain: String = Primitives.Chain.bitcoin.rawValue,
         wallet: Gemstone.Wallet = Primitives.Wallet.mock().toGem(),
         account: Gemstone.Account = Primitives.Account.mock().toGem(),
@@ -1397,6 +1672,7 @@ public extension Gemstone.GemWalletConnectTransactionRequest {
     ) -> Gemstone.GemWalletConnectTransactionRequest {
         Gemstone.GemWalletConnectTransactionRequest(
             sessionId: sessionId,
+            requestId: requestId,
             chain: chain,
             wallet: wallet,
             account: account,
@@ -1411,14 +1687,14 @@ public extension Gemstone.GemWalletConnectTransactionRequest {
 public extension Gemstone.GemWalletDetails {
     static func mock(
         row: Gemstone.GemWalletRow = .mock(),
-        secretKind: Gemstone.GemWalletSecretKind? = nil,
-        showSecret: Gemstone.GemLocalizedText? = nil,
+        backup: Gemstone.GemSecretRow? = nil,
+        advanced: Gemstone.GemSecretRow? = nil,
         address: Gemstone.GemAddressRow? = nil,
     ) -> Gemstone.GemWalletDetails {
         Gemstone.GemWalletDetails(
             row: row,
-            secretKind: secretKind,
-            showSecret: showSecret,
+            backup: backup,
+            advanced: advanced,
             address: address,
         )
     }
@@ -1430,7 +1706,7 @@ public extension Gemstone.GemWalletHomeViewState {
         header: Gemstone.GemValueHeader = .mock(),
         showCollections: Bool = false,
         showsPerpetuals: Bool = false,
-        banner: Gemstone.GemBannerRow? = nil,
+        banner: Gemstone.GemWalletBanner? = nil,
         pinnedAssetIds: [Primitives.AssetId] = [],
         assetIds: [Primitives.AssetId] = [],
     ) -> Gemstone.GemWalletHomeViewState {
@@ -1826,7 +2102,7 @@ public extension Gemstone.Rewards {
         points: Int32 = 0,
         usedReferralCode: String? = nil,
         status: Gemstone.RewardStatus = .unverified,
-        createdAt: Int64 = 0,
+        createdAt: Date = Date(timeIntervalSince1970: 0),
         verifyAfter: Date? = nil,
         redemptionOptions: [Gemstone.RewardRedemptionOption] = [],
         disableReason: String? = nil,
@@ -1945,11 +2221,9 @@ public extension Gemstone.SwapData {
 public extension Gemstone.SwapProviderData {
     static func mock(
         provider: Gemstone.SwapProvider = .uniswapV3,
-        protocolName: String = "",
     ) -> Gemstone.SwapProviderData {
         Gemstone.SwapProviderData(
             provider: provider,
-            protocolName: protocolName,
         )
     }
 }
@@ -2036,7 +2310,6 @@ public extension Gemstone.SwapperProviderType {
     static func mock(
         id: Gemstone.SwapProvider = .uniswapV3,
         name: String = "",
-        protocol: String = "",
         protocolId: String = "",
         mode: Gemstone.SwapperProviderMode = .onChain,
         slippageMode: Gemstone.SwapperSlippageMode = .auto,
@@ -2044,7 +2317,6 @@ public extension Gemstone.SwapperProviderType {
         Gemstone.SwapperProviderType(
             id: id,
             name: name,
-            protocol: `protocol`,
             protocolId: protocolId,
             mode: mode,
             slippageMode: slippageMode,
@@ -2123,6 +2395,20 @@ public extension Gemstone.SwapperSlippage {
 public extension Gemstone.TransactionInputType {
     static func mock() -> Gemstone.TransactionInputType {
         .transfer(asset: Primitives.Asset.mock().toGem())
+    }
+}
+
+public extension Gemstone.TransferAmount {
+    static func mock(
+        value: BigInt = 0,
+        networkFee: BigInt = 0,
+        isMaxAmount: Bool = false,
+    ) -> Gemstone.TransferAmount {
+        Gemstone.TransferAmount(
+            value: value,
+            networkFee: networkFee,
+            isMaxAmount: isMaxAmount,
+        )
     }
 }
 

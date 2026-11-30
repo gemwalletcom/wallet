@@ -1,7 +1,9 @@
-use gem_encoding::{decode_base64, encode_base64};
+use gem_encoding::{decode_base58, decode_base64, encode_base64};
 use num_bigint::BigUint;
-use primitives::{AssetId, Chain, OptionStringExt, SolanaInstruction, TransactionType};
+use primitives::hex;
+use primitives::{AssetId, Chain, OptionStringExt, TransactionType};
 
+use crate::models::SolanaInstruction;
 use crate::{
     AccountMeta, AddressLookupTableAccount, CompiledInstruction, Instruction, MAX_TRANSACTION_SIZE, Pubkey, TransactionBuilder, VersionedTransaction,
     instructions::{
@@ -164,7 +166,7 @@ pub(crate) fn is_transaction_bytes(transaction: &[u8]) -> bool {
 
 #[cfg(feature = "signer")]
 fn is_versioned_message(payload: &[u8]) -> bool {
-    payload.first().is_some_and(|prefix| (MESSAGE_VERSION_PREFIX..OFFCHAIN_MESSAGE_PREFIX).contains(prefix))
+    payload.first().is_some_and(|prefix| (MESSAGE_VERSION_PREFIX..OFFCHAIN_MESSAGE_PREFIX).contains(prefix)) && std::str::from_utf8(payload).is_err()
 }
 
 #[cfg(feature = "signer")]
@@ -185,7 +187,7 @@ pub fn decode_transaction(transaction_base64: &str) -> Result<VersionedTransacti
 }
 
 pub fn try_decode_blockhash(blockhash: &str) -> Option<[u8; 32]> {
-    bs58::decode(blockhash).into_vec().ok()?.try_into().ok()
+    decode_base58(blockhash).ok()?.try_into().ok()
 }
 
 pub const BLOCKHASH_SET_AT_SIGNING: [u8; 32] = [0; 32];
@@ -219,7 +221,7 @@ impl InstructionDataDecoder for HexInstructionData {
     }
 }
 
-pub fn instruction_from_primitive<D: InstructionDataDecoder>(instruction: SolanaInstruction) -> Result<Instruction, String> {
+pub fn decode_instruction<D: InstructionDataDecoder>(instruction: SolanaInstruction) -> Result<Instruction, String> {
     let program_id = Pubkey::from_base58(&instruction.program_id).map_err(|err| format!("Invalid Solana address {}: {err}", instruction.program_id))?;
     let accounts = instruction
         .accounts
@@ -239,8 +241,8 @@ pub fn instruction_from_primitive<D: InstructionDataDecoder>(instruction: Solana
     })
 }
 
-pub fn instructions_from_primitives<D: InstructionDataDecoder>(instructions: Vec<SolanaInstruction>) -> Result<Vec<Instruction>, String> {
-    instructions.into_iter().map(instruction_from_primitive::<D>).collect()
+pub fn decode_instructions<D: InstructionDataDecoder>(instructions: Vec<SolanaInstruction>) -> Result<Vec<Instruction>, String> {
+    instructions.into_iter().map(decode_instruction::<D>).collect()
 }
 
 #[cfg(test)]

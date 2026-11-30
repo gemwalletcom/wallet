@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
 
     <application
         android:allowBackup="false"
@@ -22,7 +23,6 @@
         android:name="com.gemwallet.android.App"
         android:exported="true"
         tools:node="merge"
-        tools:replace="android:dataExtractionRules"
         >
         <activity
             android:name="com.gemwallet.android.MainActivity"
@@ -53,7 +53,7 @@
                 <data android:scheme="https" android:host="gemwallet.com" android:path="/rewards/" />
                 <data android:scheme="https" android:host="gemwallet.com" android:pathPrefix="/tokens/" />
                 <data android:scheme="https" android:host="gemwallet.com" android:path="/wc" />
-                <data android:scheme="https" android:host="gemwallet.com" android:path="/wc/" />
+                <data android:scheme="https" android:host="gemwallet.com" android:pathPrefix="/wc/" />
                 <data android:scheme="https" android:host="gemwallet.com" android:pathPattern="/..*/address/..*" />
                 <data android:scheme="https" android:host="gemwallet.com" android:pathPattern="/..*/tokens/..*" />
                 <data android:scheme="https" android:host="gemwallet.com" android:pathPattern="/..*/join" />
@@ -75,14 +75,6 @@
                 android:resource="@xml/filepath"
                 />
         </provider>
-        <receiver android:name=".features.widgets.GemPricesWidgetReceiver" android:exported="false">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/gem_prices_widget_info" />
-        </receiver>
     </application>
 
 </manifest>

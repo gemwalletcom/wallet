@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
+use date_time::deserialize_datetime_from_seconds;
 use num_bigint::BigUint;
-use primitives::{SwapProvider, TransactionState};
+use primitives::{DateTime, SwapProvider, TransactionState};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use serde_serializers::{deserialize_biguint_from_str, deserialize_option_biguint_from_str};
@@ -30,12 +31,8 @@ impl TraceResponse {
         self.traces.first()?.root_transaction()
     }
 
-    pub fn action_state(&self) -> Option<TransactionState> {
-        self.traces.first().map(Trace::action_state)
-    }
-
-    pub fn has_actions(&self) -> bool {
-        self.traces.first().is_some_and(Trace::has_actions)
+    pub fn state(&self) -> Option<TransactionState> {
+        self.traces.first().and_then(Trace::state)
     }
 }
 
@@ -92,20 +89,27 @@ impl Trace {
         None
     }
 
-    pub fn has_actions(&self) -> bool {
+    fn has_actions(&self) -> bool {
         !self.actions.is_empty()
     }
 
-    pub fn action_state(&self) -> TransactionState {
-        if self.is_incomplete {
-            return TransactionState::Pending;
+    pub fn state(&self) -> Option<TransactionState> {
+        if self.is_incomplete || self.is_unclassified() {
+            return Some(TransactionState::Pending);
+        }
+        if !self.has_actions() {
+            return None;
         }
         for action in &self.actions {
             if action.success == Some(false) {
-                return TransactionState::Reverted;
+                return Some(TransactionState::Reverted);
             }
         }
-        TransactionState::Confirmed
+        Some(TransactionState::Confirmed)
+    }
+
+    fn is_unclassified(&self) -> bool {
+        !self.has_actions() && self.transactions.len() > 1
     }
 }
 
@@ -161,9 +165,13 @@ pub struct JettonTransferDetails {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct TonTransferDetails {
+    pub source: String,
     pub destination: String,
     #[serde(deserialize_with = "deserialize_biguint_from_str")]
     pub value: BigUint,
+    pub comment: Option<String>,
+    #[serde(default)]
+    pub encrypted: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -178,7 +186,8 @@ pub struct NftTransferDetails {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TransactionMessage {
     pub hash: String,
-    pub now: i64,
+    #[serde(deserialize_with = "deserialize_datetime_from_seconds")]
+    pub now: DateTime,
     #[serde(deserialize_with = "deserialize_biguint_from_str")]
     pub total_fees: BigUint,
     pub description: Option<TransactionDescription>,

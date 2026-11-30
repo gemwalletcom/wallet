@@ -1,5 +1,4 @@
 use bip39::{Language, Mnemonic as Bip39Mnemonic};
-use unicode_normalization::UnicodeNormalization;
 use zeroize::Zeroizing;
 
 use crate::KeystoreError;
@@ -20,10 +19,7 @@ impl Mnemonic {
     }
 
     pub fn clean(phrase: &str) -> Result<Zeroizing<String>, KeystoreError> {
-        let cleaned = Zeroizing::new(phrase.nfkd().collect::<String>());
-        let cleaned = Zeroizing::new(cleaned.split_whitespace().map(str::to_lowercase).collect::<Vec<_>>().join(" "));
-        let mnemonic = Bip39Mnemonic::parse_in_normalized(Language::English, &cleaned).map_err(|_| KeystoreError::invalid_input("mnemonic"))?;
-        Ok(Zeroizing::new(mnemonic.words().collect::<Vec<_>>().join(" ")))
+        Self::parse(phrase).map(|(cleaned, _)| cleaned)
     }
 
     pub fn is_valid(phrase: &str) -> bool {
@@ -31,7 +27,7 @@ impl Mnemonic {
     }
 
     pub fn is_valid_word(word: &str) -> bool {
-        let word = word.nfkd().collect::<String>().trim().to_lowercase();
+        let word = word.trim().to_lowercase();
         !word.is_empty() && Language::English.find_word(&word).is_some()
     }
 
@@ -40,8 +36,7 @@ impl Mnemonic {
     }
 
     pub fn seed(phrase: &str) -> Result<Zeroizing<MnemonicSeed>, KeystoreError> {
-        let cleaned = Self::clean(phrase)?;
-        let mnemonic = Bip39Mnemonic::parse_in_normalized(Language::English, &cleaned).map_err(|_| KeystoreError::invalid_input("mnemonic"))?;
+        let (_, mnemonic) = Self::parse(phrase)?;
         Ok(Zeroizing::new(mnemonic.to_seed_normalized("")))
     }
 
@@ -50,8 +45,7 @@ impl Mnemonic {
     }
 
     pub fn entropy(phrase: &str) -> Result<Zeroizing<Vec<u8>>, KeystoreError> {
-        let cleaned = Self::clean(phrase)?;
-        let mnemonic = Bip39Mnemonic::parse_in_normalized(Language::English, &cleaned).map_err(|_| KeystoreError::invalid_input("mnemonic"))?;
+        let (_, mnemonic) = Self::parse(phrase)?;
         let (entropy, len) = mnemonic.to_entropy_array();
         Ok(Zeroizing::new(entropy[..len].to_vec()))
     }
@@ -66,6 +60,13 @@ impl Mnemonic {
             Some(limit) => words.take(limit).collect(),
             None => words.collect(),
         }
+    }
+
+    fn parse(phrase: &str) -> Result<(Zeroizing<String>, Bip39Mnemonic), KeystoreError> {
+        let words = Zeroizing::new(phrase.split_whitespace().map(str::to_lowercase).collect::<Vec<_>>());
+        let cleaned = Zeroizing::new(words.join(" "));
+        let mnemonic = Bip39Mnemonic::parse_in_normalized(Language::English, &cleaned).map_err(|_| KeystoreError::invalid_input("mnemonic"))?;
+        Ok((cleaned, mnemonic))
     }
 }
 
@@ -83,7 +84,22 @@ fn entropy_len_for_word_count(word_count: usize) -> Result<usize, KeystoreError>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::recording_allocator::RecordingAllocator;
     use crate::testkit::ABANDON_PHRASE;
+
+    #[test]
+    fn test_phrase_words_are_wiped_before_free() {
+        let freed_with_word = RecordingAllocator::count_freed(
+            |layout, bytes| layout.align() == 1 && bytes.windows(b"abandon".len()).any(|window| window == b"abandon"),
+            || {
+                drop(Mnemonic::clean(ABANDON_PHRASE).unwrap());
+                drop(Mnemonic::seed(ABANDON_PHRASE).unwrap());
+                drop(Mnemonic::entropy(ABANDON_PHRASE).unwrap());
+            },
+        );
+
+        assert_eq!(freed_with_word, 0);
+    }
 
     #[test]
     fn test_suggest() {
@@ -130,10 +146,27 @@ mod tests {
     }
 
     #[test]
+    fn test_clean_accepts_unicode_separators() {
+        for separator in ["\t", "\n", "\r\n", "\u{a0}", "\u{2009}", "\u{3000}"] {
+            let phrase = ABANDON_PHRASE.replace(' ', separator);
+            assert_eq!(Mnemonic::clean(&phrase).unwrap().as_str(), ABANDON_PHRASE, "{separator:?}");
+        }
+    }
+
+    #[test]
+    fn test_compatibility_characters_are_invalid_words() {
+        let full_width_abandon = "\u{ff41}\u{ff42}\u{ff41}\u{ff4e}\u{ff44}\u{ff4f}\u{ff4e}";
+        assert!(!Mnemonic::is_valid_word(full_width_abandon));
+        assert!(!Mnemonic::is_valid_word("\u{fb01}nal"));
+        assert!(Mnemonic::clean(&ABANDON_PHRASE.replacen("abandon", full_width_abandon, 1)).is_err());
+        assert_eq!(Mnemonic::invalid_words(&format!("abandon {full_width_abandon}")), vec![full_width_abandon]);
+    }
+
+    #[test]
     fn test_seed() {
         let seed = Mnemonic::seed(ABANDON_PHRASE).unwrap();
         assert_eq!(
-            hex::encode(seed.as_slice()),
+            gem_encoding::encode_hex(seed.as_slice()),
             "5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4"
         );
     }
@@ -142,6 +175,6 @@ mod tests {
     fn test_entropy() {
         let entropy = Mnemonic::entropy(ABANDON_PHRASE).unwrap();
         assert_eq!(entropy.len(), Mnemonic::MIN_ENTROPY_LEN);
-        assert_eq!(hex::encode(entropy.as_slice()), "00000000000000000000000000000000");
+        assert_eq!(gem_encoding::encode_hex(entropy.as_slice()), "00000000000000000000000000000000");
     }
 }

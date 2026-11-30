@@ -1,15 +1,19 @@
 use std::{error::Error, io};
 
 use alloy_primitives::{Address, B256, Bytes, LogData, U256, hex};
-use alloy_sol_types::{SolCall, SolEvent, SolValue};
+use alloy_sol_types::SolEvent;
 
 use super::asset::AcrossAsset;
 use super::contracts::{
-    V3SpokePoolInterface::{FundsDeposited, V3FundsDeposited},
+    V3SpokePoolInterface::{FundsDeposited, V3FundsDeposited, depositV3Call},
     multicall_handler,
 };
-use crate::{contracts::IERC20, u256::u256_to_biguint};
-use primitives::{AssetId, TransactionSwapReferralFee, swap::EVM_REFERRAL_ADDRESS};
+use crate::{
+    abi::{SolCallBounded, SolValueBounded},
+    contracts::IERC20,
+    u256::u256_to_biguint,
+};
+use primitives::{AssetId, Chain, SwapProvider, TransactionSwapMetadata, TransactionSwapReferralFee, swap::EVM_REFERRAL_ADDRESS};
 use std::str::FromStr;
 
 pub struct RelayData {
@@ -28,18 +32,29 @@ pub struct RelayData {
 }
 
 impl RelayData {
-    pub fn referral_fee(&self, to_asset: &AssetId) -> Option<TransactionSwapReferralFee> {
-        let referral = Address::from_str(EVM_REFERRAL_ADDRESS).ok()?;
-        let instructions = multicall_handler::Instructions::abi_decode(&self.message).ok()?;
-        let amount = instructions.calls.into_iter().find_map(|call| {
-            if call.target == referral && !call.value.is_zero() {
-                return Some(call.value);
-            }
-            IERC20::transferCall::abi_decode(&call.callData).ok().filter(|transfer| transfer.to == referral).map(|transfer| transfer.value)
-        })?;
+    fn referral_fee(&self, to_asset: &AssetId) -> Option<TransactionSwapReferralFee> {
+        let amount = self.referral_fee_amount()?;
         Some(TransactionSwapReferralFee {
             asset_id: to_asset.clone(),
             value: u256_to_biguint(&(amount * AcrossAsset::from_asset(to_asset)?.scale)),
+        })
+    }
+
+    fn user_output_amount(&self) -> Option<U256> {
+        match self.referral_fee_amount() {
+            Some(fee) => self.output_amount.checked_sub(fee),
+            None => Some(self.output_amount),
+        }
+    }
+
+    fn referral_fee_amount(&self) -> Option<U256> {
+        let referral = Address::from_str(EVM_REFERRAL_ADDRESS).ok()?;
+        let instructions = multicall_handler::Instructions::abi_decode_bounded(&self.message).ok()?;
+        instructions.calls.into_iter().find_map(|call| {
+            if call.target == referral && !call.value.is_zero() {
+                return Some(call.value);
+            }
+            IERC20::transferCall::abi_decode_bounded(&call.callData).ok().filter(|transfer| transfer.to == referral).map(|transfer| transfer.value)
         })
     }
 }
@@ -50,9 +65,19 @@ pub struct Deposit {
 }
 
 impl Deposit {
+    pub fn swap_metadata(&self, asset_for_token: impl Fn(Chain, Address) -> Option<AssetId>) -> Option<TransactionSwapMetadata> {
+        let relay_data = &self.relay_data;
+        let from_asset = asset_for_token(Chain::from_chain_id(relay_data.origin_chain_id.to::<u64>())?, Address::from_word(relay_data.input_token))?;
+        let to_asset = asset_for_token(Chain::from_chain_id(self.destination_chain_id)?, Address::from_word(relay_data.output_token))?;
+        let from_value = u256_to_biguint(&(relay_data.input_amount * AcrossAsset::from_asset(&from_asset)?.scale));
+        let to_value = u256_to_biguint(&(relay_data.user_output_amount()? * AcrossAsset::from_asset(&to_asset)?.scale));
+        let referral_fee = relay_data.referral_fee(&to_asset);
+        Some(TransactionSwapMetadata::new(from_asset, from_value, to_asset, to_value, SwapProvider::Across).with_referral_fee(referral_fee))
+    }
+
     fn from_v3(event: V3FundsDeposited, origin_chain_id: u64) -> Self {
         Self {
-            destination_chain_id: event.destinationChainId.to::<u64>(),
+            destination_chain_id: event.destinationChainId.saturating_to::<u64>(),
             relay_data: RelayData {
                 depositor: event.depositor.into_word(),
                 recipient: event.recipient.into_word(),
@@ -72,7 +97,7 @@ impl Deposit {
 
     fn from_universal(event: FundsDeposited, origin_chain_id: u64) -> Self {
         Self {
-            destination_chain_id: event.destinationChainId.to::<u64>(),
+            destination_chain_id: event.destinationChainId.saturating_to::<u64>(),
             relay_data: RelayData {
                 depositor: event.depositor,
                 recipient: event.recipient,
@@ -89,6 +114,30 @@ impl Deposit {
             },
         }
     }
+
+    fn from_deposit_v3_call(call: depositV3Call, origin_chain_id: u64) -> Self {
+        Self {
+            destination_chain_id: call.destinationChainId.saturating_to::<u64>(),
+            relay_data: RelayData {
+                depositor: call.depositor.into_word(),
+                recipient: call.recipient.into_word(),
+                exclusive_relayer: call.exclusiveRelayer.into_word(),
+                input_token: call.inputToken.into_word(),
+                output_token: call.outputToken.into_word(),
+                input_amount: call.inputAmount,
+                output_amount: call.outputAmount,
+                origin_chain_id: U256::from(origin_chain_id),
+                deposit_id: U256::ZERO,
+                fill_deadline: call.fillDeadline,
+                exclusivity_deadline: call.exclusivityDeadline,
+                message: call.message,
+            },
+        }
+    }
+}
+
+pub fn parse_deposit_call(input: &[u8], origin_chain_id: u64) -> Result<Deposit, Box<dyn Error + Send + Sync>> {
+    Ok(Deposit::from_deposit_v3_call(depositV3Call::abi_decode_bounded(input)?, origin_chain_id))
 }
 
 pub fn parse_deposit<'a>(logs: impl IntoIterator<Item = (&'a [String], &'a str)>, origin_chain_id: u64) -> Result<Option<Deposit>, Box<dyn Error + Send + Sync>> {

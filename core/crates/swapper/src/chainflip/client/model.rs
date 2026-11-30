@@ -1,7 +1,6 @@
 use num_bigint::BigUint;
 use serde_serializers::deserialize_biguint_from_str;
 use std::collections::BTreeMap;
-use std::str::FromStr;
 use std::sync::LazyLock;
 
 use num_traits::ToPrimitive;
@@ -23,7 +22,7 @@ pub struct SwapTxResponse {
     pub dest_asset: String,
     pub dest_chain: String,
     pub deposit: Option<SwapDeposit>,
-    pub swap: Option<SwapDetail>,
+    swap_egress: Option<SwapEgress>,
     pub refund_egress: Option<serde_json::Value>,
     estimated_durations_seconds: Option<EstimatedDurations>,
     #[serde(default)]
@@ -35,7 +34,7 @@ pub struct SwapTxResponse {
 impl SwapTxResponse {
     pub fn swap_status(&self) -> SwapStatus {
         match self.state.as_str() {
-            "COMPLETED" if self.refund_egress.is_some() => SwapStatus::Refunded,
+            "COMPLETED" if self.refund_egress.is_some() && self.swap_egress.is_none() => SwapStatus::Refunded,
             "COMPLETED" => SwapStatus::Completed,
             "FAILED" => SwapStatus::Failed,
             _ => SwapStatus::Pending,
@@ -114,8 +113,9 @@ pub struct SwapDeposit {
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SwapDetail {
-    pub swapped_output_amount: String,
+struct SwapEgress {
+    #[serde(deserialize_with = "deserialize_biguint_from_str")]
+    amount: BigUint,
 }
 
 static ASSETS: LazyLock<Vec<(&'static str, u8, AssetId)>> = LazyLock::new(|| {
@@ -150,6 +150,11 @@ impl ChainflipAsset {
             asset: symbol.to_string(),
         })
     }
+
+    pub fn asset_id(&self) -> Option<AssetId> {
+        let chain = self.chain.parse::<ChainflipChain>().ok()?.to_chain();
+        chainflip_asset_to_asset_id(chain, &self.asset)
+    }
 }
 
 pub(crate) fn chainflip_asset_index(asset_id: &AssetId) -> Option<u8> {
@@ -183,7 +188,7 @@ pub fn map_swap_result(response: &SwapTxResponse) -> SwapResult {
             let from_asset = chainflip_asset_to_asset_id(fc, &response.src_asset)?;
             let to_asset = chainflip_asset_to_asset_id(tc, &response.dest_asset)?;
             let from_value = response.deposit.as_ref()?.amount.clone();
-            let to_value = response.swap.as_ref().map(|swap| BigUint::from_str(&swap.swapped_output_amount)).transpose().ok()?.unwrap_or_default();
+            let to_value = response.swap_egress.as_ref()?.amount.clone();
             Some(TransactionSwapMetadata::new(from_asset, from_value, to_asset, to_value, SwapperProvider::Chainflip).with_referral_fee(response.referral_fee()))
         })
     } else {
@@ -210,14 +215,26 @@ pub mod test {
                 status: SwapStatus::Completed,
                 metadata: Some(TransactionSwapMetadata::new(
                     AssetId::from_chain(Chain::Ethereum),
-                    BigUint::from(140000000000000000u64),
+                    BigUint::from(3190309612162680465u64),
                     AssetId::from_chain(Chain::Bitcoin),
-                    BigUint::from(405772u64),
+                    BigUint::from(9294445u64),
                     SwapperProvider::Chainflip
                 )),
                 eta_in_seconds: None,
             }
         );
+    }
+
+    #[test]
+    fn test_a_partly_filled_vault_swap_with_a_refund_is_completed() {
+        let partial = SwapTxResponse {
+            refund_egress: Some(serde_json::json!({ "amount": "1000" })),
+            ..swap_response(include_str!("./test/swap_eth_to_btc.json"))
+        };
+        let result = map_swap_result(&partial);
+
+        assert_eq!(result.status, SwapStatus::Completed, "the part that filled was paid out");
+        assert_eq!(result.metadata.map(|metadata| metadata.to_value), Some(BigUint::from(9294445u64)));
     }
 
     #[test]
@@ -227,7 +244,7 @@ pub mod test {
         assert_eq!(metadata.from_asset, AssetId::from_chain(Chain::Solana));
         assert_eq!(metadata.from_value, BigUint::from(150000000u64));
         assert_eq!(metadata.to_asset, AssetId::from_chain(Chain::Bitcoin));
-        assert_eq!(metadata.to_value, BigUint::from(17567u64));
+        assert_eq!(metadata.to_value, BigUint::from(17057u64));
         assert_eq!(
             metadata.referral_fee,
             Some(TransactionSwapReferralFee {
@@ -245,9 +262,9 @@ pub mod test {
                 status: SwapStatus::Completed,
                 metadata: Some(TransactionSwapMetadata::new(
                     ETHEREUM_USDC_ASSET_ID.clone(),
-                    BigUint::from(100000000u64),
+                    BigUint::from(39991656u64),
                     AssetId::from_chain(Chain::Solana),
-                    BigUint::from(1143469990u64),
+                    BigUint::from(505634558u64),
                     SwapperProvider::Chainflip
                 )),
                 eta_in_seconds: None,
@@ -265,7 +282,7 @@ pub mod test {
                     AssetId::from_chain(Chain::Solana),
                     BigUint::from(150000000u64),
                     AssetId::from_chain(Chain::Bitcoin),
-                    BigUint::from(17567u64),
+                    BigUint::from(17057u64),
                     SwapperProvider::Chainflip
                 )),
                 eta_in_seconds: None,

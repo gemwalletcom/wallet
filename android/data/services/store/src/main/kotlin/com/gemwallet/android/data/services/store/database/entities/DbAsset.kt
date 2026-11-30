@@ -39,6 +39,7 @@ data class DbAsset(
     @ColumnInfo("earn_apr") val earnApr: Double? = null,
     @ColumnInfo("rank") val rank: Int = 0,
     @ColumnInfo("has_image", defaultValue = "0") val hasImage: Boolean = false,
+    @ColumnInfo("has_candles", defaultValue = "0") val hasCandles: Boolean = false,
     @ColumnInfo("associations", defaultValue = "[]") val associations: List<AssetAssociation> = emptyList(),
 )
 
@@ -59,6 +60,7 @@ data class DbAssetBasicUpdate(
     @ColumnInfo("earn_apr") val earnApr: Double? = null,
     @ColumnInfo("rank") val rank: Int = 0,
     @ColumnInfo("has_image", defaultValue = "0") val hasImage: Boolean = false,
+    @ColumnInfo("has_candles", defaultValue = "0") val hasCandles: Boolean = false,
 )
 
 data class DbAssetProjection(val id: String, val name: String, val symbol: String, val decimals: Int, val type: AssetType)
@@ -117,19 +119,22 @@ fun DbAsset.toDTO(): Asset? = DbAssetProjection(
 
 fun DbAsset.toAssetBasic(): AssetBasic? = AssetBasic(
     asset = toDTO() ?: return null,
-    properties = AssetProperties(
-        isEnabled = isEnabled,
-        isBuyable = isBuyEnabled,
-        isSellable = isSellEnabled,
-        isSwapable = isSwapEnabled,
-        isStakeable = isStakeEnabled,
-        stakingApr = stakingApr,
-        isEarnable = isEarnEnabled,
-        earnApr = earnApr,
-        hasImage = hasImage,
-    ),
+    properties = toAssetProperties(),
     score = AssetScore(rank = rank),
     price = null,
+)
+
+fun DbAsset.toAssetProperties(): AssetProperties = AssetProperties(
+    isEnabled = isEnabled,
+    isBuyable = isBuyEnabled,
+    isSellable = isSellEnabled,
+    isSwapable = isSwapEnabled,
+    isStakeable = isStakeEnabled,
+    stakingApr = stakingApr,
+    isEarnable = isEarnEnabled,
+    earnApr = earnApr,
+    hasImage = hasImage,
+    hasCandles = hasCandles,
 )
 
 fun DbAssetProjection.toDTO(): Asset? {
@@ -170,6 +175,7 @@ fun AssetBasic.toRecord(associations: List<AssetAssociation> = emptyList()) = Db
     earnApr = properties.earnApr,
     rank = score.rank,
     hasImage = properties.hasImage,
+    hasCandles = properties.hasCandles,
     associations = associations,
 )
 
@@ -190,6 +196,7 @@ fun AssetBasic.toUpdateRecord() = DbAssetBasicUpdate(
     earnApr = properties.earnApr,
     rank = score.rank,
     hasImage = properties.hasImage,
+    hasCandles = properties.hasCandles,
 )
 
 fun AssetMarket.toRecord(assetId: AssetId) = DbAssetMarket(

@@ -8,8 +8,7 @@ use super::{EVMIndexerClient, TransactionReference};
 
 impl<C: Transport> EVMIndexerClient for BlockscoutClient<C> {
     async fn get_transactions_by_address(&self, address: &str, limit: usize) -> Result<Vec<TransactionReference>, Box<dyn Error + Send + Sync>> {
-        let transactions = self.get_transactions(address, limit).await?;
-        let token_transfers = self.get_token_transfers(address, limit).await?;
+        let (transactions, token_transfers) = futures::try_join!(self.get_transactions(address, limit), self.get_token_transfers(address, limit))?;
         Ok(TransactionReference::unique_newest_first(
             transactions
                 .into_iter()
@@ -40,9 +39,9 @@ mod tests {
         let client = BlockscoutClient::new(
             MockClient::new().with_get(|path| {
                 let response = match path {
-                    "/1/api/v2/addresses/0x123/transactions?sort=block_number&order=desc&items_count=3&apikey=key" => TRANSACTIONS,
-                    "/1/api/v2/addresses/0x123/token-transfers?sort=block_number&order=desc&items_count=3&apikey=key" => TOKEN_TRANSFERS,
-                    "/1/api/v2/addresses/0x123/token-balances?apikey=key" => TOKEN_BALANCES,
+                    "/1/api/v2/addresses/0x123/transactions?sort=block_number&order=desc&items_count=3" => TRANSACTIONS,
+                    "/1/api/v2/addresses/0x123/token-transfers?sort=block_number&order=desc&items_count=3" => TOKEN_TRANSFERS,
+                    "/1/api/v2/addresses/0x123/token-balances" => TOKEN_BALANCES,
                     _ => panic!("unexpected path: {path}"),
                 };
                 Ok(response.as_bytes().to_vec())

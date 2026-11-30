@@ -5,14 +5,11 @@ import Foundation
 import enum Gemstone.GemAssetDestination
 import enum Gemstone.GemCodeOutcome
 import protocol Gemstone.GemDeeplinkServiceProtocol
-import enum Gemstone.GemErrorText
 import protocol Gemstone.GemNavigationServiceProtocol
 import enum Gemstone.GemNavigationTab
 import enum Gemstone.GemNavigationTarget
 import protocol Gemstone.GemPaymentServiceProtocol
 import enum Gemstone.GemPaymentTarget
-import enum Gemstone.GemPushNotification
-import protocol Gemstone.GemPushNotificationServiceProtocol
 import enum Gemstone.GemTransactionHeaderAction
 import protocol Gemstone.GemWalletSessionServiceProtocol
 import enum Gemstone.Payment
@@ -23,6 +20,7 @@ import GemstoneServices
 import Localization
 import Primitives
 import PrimitivesComponents
+import Settings
 import Style
 import SwiftUI
 import Transfer
@@ -36,52 +34,48 @@ final class NavigationRouter: Sendable {
 
     private let walletConnector: any WalletConnectorServiceable
     private let toastPresenter: ToastPresenter
-    private let pushNotificationService: any GemPushNotificationServiceProtocol
     private let deeplinkService: any GemDeeplinkServiceProtocol
     private let navigationService: any GemNavigationServiceProtocol
     private let paymentService: any GemPaymentServiceProtocol
     private let walletConnectorPresenter: WalletConnectorPresenter
     private let walletSessionService: any GemWalletSessionServiceProtocol
+    private let lockModel: LockSceneViewModel
 
     init(
         navigationState: NavigationStateManager,
         presenter: NavigationPresenter,
         walletConnector: any WalletConnectorServiceable,
         toastPresenter: ToastPresenter,
-        pushNotificationService: any GemPushNotificationServiceProtocol,
         deeplinkService: any GemDeeplinkServiceProtocol,
         navigationService: any GemNavigationServiceProtocol,
         paymentService: any GemPaymentServiceProtocol,
         walletConnectorPresenter: WalletConnectorPresenter,
         walletSessionService: any GemWalletSessionServiceProtocol,
+        lockModel: LockSceneViewModel,
     ) {
         self.navigationState = navigationState
         self.presenter = presenter
         self.walletConnector = walletConnector
         self.toastPresenter = toastPresenter
-        self.pushNotificationService = pushNotificationService
         self.deeplinkService = deeplinkService
         self.navigationService = navigationService
         self.paymentService = paymentService
         self.walletConnectorPresenter = walletConnectorPresenter
         self.walletSessionService = walletSessionService
+        self.lockModel = lockModel
     }
 
     @MainActor
     func openNotification(userInfo: [AnyHashable: Any]) async {
-        guard
-            let notificationType = userInfo["type"] as? String,
-            let notification = pushNotificationService.parse(
+        await lockModel.waitUntilUnlocked()
+        guard let notificationType = userInfo["type"] as? String else { return }
+        do {
+            try await open(target: navigationService.openNotification(
                 notificationType: notificationType,
                 data: Self.payload(userInfo["data"]),
-            )
-        else {
-            return
-        }
-        do {
-            try await open(notification: notification)
+            ))
         } catch {
-            debugLog("NavigationRouter push error: \(error)")
+            showError(error)
         }
     }
 
@@ -92,7 +86,12 @@ final class NavigationRouter: Sendable {
 
     @MainActor
     func open(url: URL) async {
-        await open(code: url.absoluteString)
+        await lockModel.waitUntilUnlocked()
+        let outcome = await navigationService.openCode(code: url.absoluteString)
+        if case let .walletConnect(link) = outcome {
+            await walletConnector.linkOpened(link)
+        }
+        await open(outcome: outcome)
     }
 
     @MainActor
@@ -150,32 +149,32 @@ extension NavigationRouter {
         if case .none = target {
             return
         }
-        presenter.reset()
+        presenter.dismiss()
         switch target {
         case let .asset(destination, walletId):
             try openTarget(path: Self.assetPath(destination), walletId: walletId)
         case let .chart(asset):
             navigationState.openWallet(path: [Scenes.Chart(asset: asset.toPrimitives())])
-        case let .receive(asset):
-            try await presentAssetInput(type: .receive(.asset), for: asset.toPrimitives())
-        case let .fiat(asset, amount, quoteType):
+        case let .receive(asset, account):
+            presentAssetInput(type: .receive(.asset), asset: asset.toPrimitives(), account: account.toPrimitives())
+        case let .fiat(asset, account, amount, quoteType):
             let asset = asset.toPrimitives()
             let type: SelectedAssetType = switch quoteType.toPrimitives() {
             case .buy: .buy(asset, amount: amount.map(Int.init))
             case .sell: .sell(asset, amount: amount.map(Int.init))
             }
-            try await presentAssetInput(type: type, for: asset)
-        case let .swap(from, to):
+            presentAssetInput(type: type, asset: asset, account: account.toPrimitives())
+        case let .swap(from, account, to):
             let from = from.toPrimitives()
-            try await presentAssetInput(type: .swap(from.id, to?.toPrimitives().id), for: from)
+            presentAssetInput(type: .swap(from.id, to?.toPrimitives().id), asset: from, account: account.toPrimitives())
         case .perpetuals:
-            navigationState.wallet.append(Scenes.Perpetuals())
+            navigationState.openWallet(path: [Scenes.Perpetuals()])
         case let .rewards(code):
-            navigationState.settings.append(Scenes.Rewards(code: code))
+            navigationState.settings.setPath([Scenes.Rewards(code: code)])
         case .support:
-            presenter.isPresentingSupport.wrappedValue = true
+            presenter.sheet.wrappedValue = .support
         case let .address(chain, address):
-            presenter.isPresentingAddressDetails.wrappedValue = ChainAddress(chain: Chain(core: chain), address: address)
+            presenter.sheet.wrappedValue = .addressDetails(ChainAddress(chain: Chain(core: chain), address: address))
         case let .transaction(destination, walletId, transactionId):
             try openTarget(path: Self.assetPath(destination) + [Scenes.Transaction(id: transactionId)], walletId: walletId)
         case .none:
@@ -233,12 +232,11 @@ extension NavigationRouter {
         }
         let target = try await paymentService.prepare(payment: payment, wallet: wallet)
         toastPresenter.toastMessage = nil
-        let destination = try paymentDestination(target, wallet: wallet.toPrimitives())
-        presenter.reset()
-        presenter.isPresentingPayment.wrappedValue = destination
+        let destination = try paymentDestination(target)
+        presenter.sheet.wrappedValue = .payment(destination)
     }
 
-    private func paymentDestination(_ target: GemPaymentTarget, wallet: Primitives.Wallet) throws -> PaymentDestination {
+    private func paymentDestination(_ target: GemPaymentTarget) throws -> PaymentDestination {
         switch target {
         case let .confirm(transfer):
             return .confirm(transfer)
@@ -248,21 +246,18 @@ extension NavigationRouter {
             }
             return .verify(url, link: link)
         case let .amount(asset, payment):
-            return .amount(AmountInput(type: .transfer(recipient: payment), asset: asset.toPrimitives()))
-        case let .recipient(asset, payment):
+            return .amount(AmountInput(request: .transfer(transfer: .send(payment: payment)), asset: asset.toPrimitives()))
+        case let .recipient(asset, account, payment):
             let asset = asset.toPrimitives()
-            guard let account = try? wallet.account(for: asset.chain) else {
-                throw GemErrorText.noAccountForChain
-            }
             return .recipient(
                 SelectedAssetInput(
                     type: .send(.asset(asset: asset.toGem())),
-                    assetData: .with(asset: asset, account: account),
+                    assetData: .with(asset: asset, account: account.toPrimitives()),
                     recipient: payment,
                 ),
             )
         case let .selectAsset(payment, chains):
-            return .selectAsset(.send(payment), chains: chains.compactMap { Primitives.Chain(rawValue: $0) })
+            return .selectAsset(recipient: payment, chains: chains.compactMap { Primitives.Chain(rawValue: $0) })
         case .unsupported:
             throw AnyError(Localized.Errors.notSupported)
         }
@@ -288,15 +283,6 @@ extension NavigationRouter {
             debugLog("NavigationRouter walletConnect error: \(error)")
             walletConnectorPresenter.presentError(error.localizedDescription)
         }
-    }
-}
-
-// MARK: - PushNotification
-
-@MainActor
-extension NavigationRouter {
-    private func open(notification: GemPushNotification) async throws {
-        try await open(target: navigationService.openNotification(notification: notification))
     }
 }
 
@@ -329,16 +315,49 @@ extension NavigationRouter {
         navigationState.pendingWalletPath = path
     }
 
-    private func presentAssetInput(type: SelectedAssetType, for asset: Asset) async throws {
-        let wallet = try await walletSessionService.requireCurrentWallet().toPrimitives()
-        try presenter.presentAssetInput(type: type, for: asset, wallet: wallet)
+    private func presentAssetInput(type: SelectedAssetType, asset: Asset, account: Account) {
+        presenter.sheet.wrappedValue = .assetInput(SelectedAssetInput(type: type, assetData: .with(asset: asset, account: account)))
     }
 
     func resetNavigation() {
+        presenter.dismiss()
         navigationState.reset()
     }
 
     func backToRoot(tab: TabItem) {
         navigationState.backToRoot(tab: tab)
+    }
+}
+
+// MARK: - Sheet completion
+
+@MainActor
+extension NavigationRouter {
+    func completeAssetInput(_ type: SelectedAssetType) {
+        switch type {
+        case .receive, .stake, .earn, .buy, .sell, .send(.asset):
+            presenter.dismiss()
+        case .send(.nft):
+            presenter.dismiss()
+            navigationState.activity.reset()
+            navigationState.selectedTab = .activity
+        case let .swap(fromAssetId, _):
+            Task { await completeSwap(fromAssetId: fromAssetId) }
+        }
+    }
+
+    func completePriceAlert(message: String) {
+        presenter.dismiss()
+        toastPresenter.toastMessage = .priceAlert(message: message)
+    }
+
+    private func completeSwap(fromAssetId: AssetId) async {
+        do {
+            guard case let .asset(destination, _) = try await navigationService.openAsset(assetId: fromAssetId) else { return }
+            navigationState.openWallet(path: Self.assetPath(destination))
+            presenter.dismiss()
+        } catch {
+            showError(error)
+        }
     }
 }

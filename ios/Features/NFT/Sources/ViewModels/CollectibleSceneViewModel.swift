@@ -8,7 +8,6 @@ import enum Gemstone.GemCollectibleAttributeValue
 import struct Gemstone.GemCollectibleDetails
 import protocol Gemstone.GemCollectibleServiceProtocol
 import enum Gemstone.GemHeaderButtonAction
-import struct Gemstone.GemInfoSheet
 import enum Gemstone.GemInfoTopic
 import GemstonePrimitives
 import GemstoneServices
@@ -37,8 +36,7 @@ public final class CollectibleSceneViewModel {
     var isPresentingAlertMessage: AlertMessage?
     var isPresentingToast: ToastMessage?
     var isPresentingSelectedAssetInput: Binding<SelectedAssetInput?>
-    var isPresentingReportSheet = false
-    var isPresentingInfoSheet: GemInfoSheet?
+    var isPresentingSheet: CollectibleSheetType?
     var isImageLoaded = false
 
     public init(
@@ -76,10 +74,6 @@ public final class CollectibleSceneViewModel {
         case .error: Localized.Errors.error
         case let .data(details): details.assetData.asset.name
         }
-    }
-
-    var errorTitle: String {
-        Localized.Errors.errorOccurred
     }
 
     func imageContextMenuItems(_ details: GemCollectibleDetails) -> [ContextMenuItemType] {
@@ -207,7 +201,7 @@ extension CollectibleSceneViewModel {
     }
 
     func onSelectReport() {
-        isPresentingReportSheet = true
+        isPresentingSheet = .report
     }
 
     func onSelectRefresh() {
@@ -226,13 +220,12 @@ extension CollectibleSceneViewModel {
     }
 
     func onReportComplete() {
-        isPresentingReportSheet = false
+        isPresentingSheet = nil
         isPresentingToast = .success(Localized.Transaction.Status.confirmed)
     }
 
-    func onSelectStatus() {
-        guard let assetData else { return }
-        isPresentingInfoSheet = GemInfoTopic.assetStatus(status: assetData.collection.status.toGem()).infoSheet
+    func onInfo(_ topic: GemInfoTopic) {
+        isPresentingSheet = .info(topic.infoSheet)
     }
 }
 

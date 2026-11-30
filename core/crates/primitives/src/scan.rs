@@ -15,6 +15,7 @@ pub enum ScanSource {
 #[serde(rename_all = "lowercase")]
 #[strum(serialize_all = "lowercase")]
 pub enum ScanProvider {
+    Blockscout,
     GoPlus,
     HashDit,
     Internal,
@@ -91,7 +92,7 @@ pub struct ScanTransaction {
     pub malicious_website: Option<String>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScanAddressTarget {
     pub asset_id: AssetId,
@@ -132,7 +133,7 @@ pub struct ScanAddress {
 
 impl ScanAddress {
     pub fn is_verified_for(&self, chain: Chain, address: &str) -> bool {
-        self.chain == chain && self.address == address && self.is_verified == Some(true) && self.is_malicious != Some(true)
+        self.chain == chain && self.address == address && self.verification_status() == VerificationStatus::Verified
     }
 
     pub fn verification_status(&self) -> VerificationStatus {

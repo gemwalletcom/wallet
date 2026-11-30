@@ -21,21 +21,29 @@ flowchart LR
 | When | Expected | Why |
 |---|---|---|
 | A typed name is registered for the network | it resolves to that address while typing | |
+| An Aptos address is not `0x` followed by 64 hex digits, or one of the reserved addresses `0x0` to `0xf` | "Invalid address" wherever an address is typed, pasted or scanned | a shortened or Ethereum address would be padded with zeros into an account no one controls |
 | A mixed-case EVM address has an invalid checksum | "Invalid address" wherever an address is typed, pasted or scanned | a typo must never turn into another account; single-case addresses are accepted |
 | A TON address is marked for testnet or names a workchain other than 0 or -1 | "Invalid address" wherever an address is typed, pasted or scanned | sending on mainnet to an address meant elsewhere can strand the funds |
 | The recipient is one of the user's own wallets or a contact | Confirm shows its name alone; a tap shows the address | the user gave that name |
 | The recipient has any other name, such as `vitalik.eth` | the name with the short address beside it | a name the user did not give could imitate another address |
 | The recipient is flagged | "Suspicious address" with one line on why, under the amount; Confirm stays disabled | |
+| An XRP recipient's account requires a destination tag and none is entered | the required memo explanation | the account says so on the ledger, and the network refuses a payment to it without one |
 | The balance can't cover the amount and the Network Fee, on any network | Insufficient Balance | the user sees what to fix, never a network error |
 | A pending send has spent Bitcoin-family coins the wallet still shows | Confirm counts only the coins left unspent: Insufficient Balance when they can't cover the amount and the Network Fee, and Max sends what they hold less the fee; the Network Fee options stay open | the balance updates only when the network confirms, but only unspent coins can be signed |
+| A Bitcoin-family wallet holds many small coins beside large ones | a send spends the largest coins first, so it uses as few as it can; Max still spends them all | every coin spent adds to the Network Fee, so starting from the small ones raised the fee many times or left too little to cover the amount |
+| An earlier Ethereum send from the same address is still pending | the next send takes the first nonce no pending send holds, so both go through; a send holds its nonce for five blocks and at least a minute, and a payment signature holds none | the network counts only mined transactions, so reusing a pending send's nonce would replace it or be rejected; a send still pending after that is stuck or was dropped, so the next send takes its nonce and replaces it instead of waiting behind it |
+| Some Cardano coins also hold a token | Confirm counts only the coins without a token: Insufficient Balance when they can't cover the amount and the Network Fee, and Max sends what they hold less the fee; the balance still shows all the ADA | Gem sends only ADA, and the network refuses a transaction that spends a coin without passing its token on |
+| Some SUI sits in coins and some in the address balance, where other Sui wallets and apps now send it | a send or stake draws on both, and Max sends all of it less the Network Fee | the balance shows both, so a send must be able to spend both |
 | A Bitcoin-family amount, or what Max would send, is under the dust limit | the dust explanation | the network rejects such a small output |
 | Confirm loads with a problem the user can act on: not enough balance or network fee, dust, a required memo, a risky transaction | its explanation opens by itself, once per problem; a refresh leaves it as the user left it, and Retry or a different problem opens it again | the user sees what to do before looking for it |
 | Any other load error | it stays in the error row | |
 | The simulation cannot answer | sending is not blocked | |
 | The simulation finds a risk | the risk shows before the user confirms | |
+| Confirm shows the amount sent | up to eight decimals, cut rather than rounded up, so `12.345678 USDC` reads in full and an ETH amount stops at the eighth; a smaller amount keeps its first four digits | two decimals hid part of a six-decimal stablecoin payment; eighteen ETH decimals would not fit, and what they hide is worth a fraction of a cent |
 | The simulation predicts balance changes | every digit of each amount, never rounded | what the user approves is exactly what moves |
-| Confirm is sending | the Network Fee and payment asset rows do not open until the send ends | a new fee or asset would reload Confirm and offer it again while the first transaction is still being sent |
+| Confirm is sending | the Network Fee and payment asset rows keep their arrow but do not open until the send ends; the payment asset row also waits while Confirm loads | a new fee or asset would reload Confirm and offer it again while the first transaction is still being sent; the rows keep their look so nothing flickers |
 | Sending fails after Confirm | an error alert; the fee and amounts stay and the button stays Confirm, so a tap sends again | Try Again is only for a failed load |
+| A send of several transactions fails after the network accepted one of them | an error alert; Confirm stays disabled, the Network Fee and payment asset rows stay closed, and the accepted transactions show in activity | sending again would repeat the accepted ones; a new Confirm sends only what is still missing |
 | The network rejects the sent transaction | the network's own reason | it is often the only explanation there is |
 | A Dash payment is sent | Pending until it is mined | the provider does not report InstantSend locks yet |
 | The system closes the app during Send, Swap or Stake | the flow starts again from the screen that opened it | a restored Confirm could sign a stale transfer |
@@ -55,7 +63,7 @@ flowchart LR
     B -- WalletConnect code --> G[Connection proposal]
 ```
 
-Supported codes: a plain address; Bitcoin, Litecoin, Bitcoin Cash, Dogecoin, Dash and Zcash payment codes (amount, memo, label); XRP with a destination tag; Ethereum coin and token transfers; Solana Pay; TON coin and token transfers with a comment; WalletConnect Pay links. The scanner reads them from the camera or a picked image.
+Supported codes: a plain address; Bitcoin, Litecoin, Bitcoin Cash, Dogecoin, Dash and Zcash payment codes (amount, label); XRP with a destination tag; Ethereum coin and token transfers; Solana Pay; TON coin and token transfers with a comment; WalletConnect Pay links. The scanner reads them from the camera or a picked image.
 
 | When the code is | Expected | Why |
 |---|---|---|
@@ -64,8 +72,11 @@ Supported codes: a plain address; Bitcoin, Litecoin, Bitcoin Cash, Dogecoin, Das
 | An amount with more decimals than the asset has | the amount screen, with the amount dropped | an amount is never rounded |
 | A payment code's amount | the amount field in the device's number format, with its exact value | "0.001" read with a comma decimal separator would become 1 |
 | For a network that uses a memo, without one | the recipient screen | |
+| With a memo, for a network that does not use one | the memo is dropped | Confirm shows no memo there, so a hidden one would be signed without the user seeing it |
 | An address that is not valid for the asset | the recipient screen | |
 | A plain address that matches several networks | a pick of the asset to send, then the rows above | |
+| An Ethereum code with only an address, without a network, amount or token, as MetaMask shows it | the same as the plain address | the code names no network, so choosing Ethereum for the user could send on the wrong one |
+| On a token's recipient screen, a code with only an address on that token's network, such as Tonkeeper's `ton://transfer/<address>` | the address is filled in | a wallet's receive code names its network's coin, not the token the sender picked; a code with an amount or another token is refused |
 | A token the wallet has no balance for | Confirm, with the token's balance at zero so the shortfall and the ways to get it show; the token is not added to the wallet's list | the code chooses the token, not the wallet |
 | A WalletConnect Pay link | a review of the merchant's request; once confirmed, it pays and reports the result back to the merchant | |
 | A Solana Pay transaction request | Confirm with the merchant's name and, when the merchant sends one, its message in a Message section, like a signed message in WalletConnect; the message reads as one line of up to 280 characters | the message says what is being paid for and Solana Pay asks the wallet to show it, but it comes from the merchant, so it can't push the warnings below it off the screen or reorder its text |

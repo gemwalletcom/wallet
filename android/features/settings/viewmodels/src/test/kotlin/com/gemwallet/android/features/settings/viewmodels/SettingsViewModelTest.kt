@@ -3,13 +3,16 @@ package com.gemwallet.android.features.settings.viewmodels
 import android.content.Context
 import androidx.lifecycle.viewModelScope
 import com.gemwallet.android.application.device.cases.GetPushEnabled
+import com.gemwallet.android.application.device.cases.RefreshPushEnabled
 import com.gemwallet.android.application.device.cases.SwitchPushEnabled
 import com.gemwallet.android.application.preferences.cases.ObservablePreferences
 import com.gemwallet.android.data.services.store.queries.WalletListItemsQuery
 import com.gemwallet.android.features.settings.viewmodels.models.settingsAction
 import com.gemwallet.android.testkit.MainDispatcherRule
+import com.gemwallet.android.testkit.mockGemGroup
 import com.gemwallet.android.testkit.mockWalletListItem
 import com.gemwallet.android.ui.R
+import com.gemwallet.android.ui.components.list_item.rows
 import com.gemwallet.android.ui.models.actions.SettingsAction
 import com.wallet.core.primitives.WalletId
 import com.wallet.core.primitives.WalletListItem
@@ -37,12 +40,10 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import uniffi.gemstone.GemErrorText
+import uniffi.gemstone.GemListItem
 import uniffi.gemstone.GemListRow
 import uniffi.gemstone.GemListRowIcon
 import uniffi.gemstone.GemListRowTitle
-import uniffi.gemstone.GemListSection
-import uniffi.gemstone.GemListSectionFooter
-import uniffi.gemstone.GemListSectionTitle
 import uniffi.gemstone.GemPushResult
 import uniffi.gemstone.GemPushState
 import uniffi.gemstone.GemRowAction
@@ -66,6 +67,8 @@ class SettingsViewModelTest {
     private val getPushEnabled = object : GetPushEnabled {
         override fun getPushEnabled() = pushEnabled
     }
+
+    private val refreshPushEnabled = mockk<RefreshPushEnabled>(relaxed = true)
 
     private lateinit var viewModel: SettingsViewModel
 
@@ -123,14 +126,14 @@ class SettingsViewModelTest {
 
     @Test
     fun `the rows follow core's answer for the loaded wallets`() = runTest(testDispatcher) {
-        every { settingsService.sections(any(), any(), any()) } returns listOf(section(GemListRowTitle.WALLETS to GemRowAction.Wallets))
+        every { settingsService.sections(any(), any()) } returns listOf(section(GemListRowTitle.WALLETS to GemRowAction.Wallets))
         wallets.value = listOf(mockWalletListItem(id = WalletId("single_ethereum_0x1")))
         viewModel = createViewModel()
         advanceUntilIdle()
 
         assertEquals(listOf(SettingsAction.Wallets), viewModel.actions().first { it.isNotEmpty() })
 
-        every { settingsService.sections(any(), any(), any()) } returns listOf(section(GemListRowTitle.WALLETS to GemRowAction.Wallets, GemListRowTitle.REWARDS to GemRowAction.Rewards))
+        every { settingsService.sections(any(), any()) } returns listOf(section(GemListRowTitle.WALLETS to GemRowAction.Wallets, GemListRowTitle.REWARDS to GemRowAction.Rewards))
         wallets.value = listOf(mockWalletListItem())
         advanceUntilIdle()
 
@@ -142,14 +145,12 @@ class SettingsViewModelTest {
 
     private fun SettingsViewModel.actions() = sections.map { sections -> sections.flatMap { it.rows }.mapNotNull { it.settingsAction() } }
 
-    private fun section(vararg links: Pair<GemListRowTitle, GemRowAction>) = GemListSection(
-        title = GemListSectionTitle.NONE,
-        footer = GemListSectionFooter.NONE,
-        rows = links.map { (title, action) -> GemListRow.Link(title = title, value = null, icon = GemListRowIcon.NONE, action = action) },
+    private fun section(vararg links: Pair<GemListRowTitle, GemRowAction>) = mockGemGroup(
+        items = links.map { (title, action) -> GemListItem.Row(GemListRow.Link(title = title, value = null, icon = GemListRowIcon.NONE, action = action)) },
     )
 
     private val settingsService = mockk<GemSettingsServiceInterface>(relaxed = true).also {
-        every { it.sections(any(), any(), any()) } returns listOf(section(GemListRowTitle.WALLETS to GemRowAction.Wallets))
+        every { it.sections(any(), any()) } returns listOf(section(GemListRowTitle.WALLETS to GemRowAction.Wallets))
     }
 
     private fun createViewModel() = SettingsViewModel(
@@ -157,9 +158,9 @@ class SettingsViewModelTest {
         walletListItemsQuery = walletListItemsQuery,
         switchPushEnabled = switchPushEnabled,
         getPushEnabled = getPushEnabled,
+        refreshPushEnabled = refreshPushEnabled,
         notificationsAvailable = true,
         settingsService = settingsService,
-        isWalletConnectEnabled = mockk { every { isWalletConnectEnabled() } returns true },
         ioDispatcher = testDispatcher,
         context = mockk<Context> { every { getString(any()) } answers { "string:${firstArg<Int>()}" } },
     )

@@ -4,36 +4,36 @@ use crate::services::assets::icon::asset_icon;
 use crate::services::assets::model::{GemRowText, GemValueHeader, GemValueHeaderIcon};
 use crate::services::collections::{stale, unique};
 
+use gem_crypto::random;
 use num_bigint::{BigInt, BigUint};
 use primitives::Platform;
 use primitives::{
-    AddressFormatStyle, AddressFormatter, AddressType, Asset, Chain, Currency, Delegation, DelegationBase, DelegationState, DelegationValidator, EarnType, RedelegateData, Resource, StakeChain, StakeProviderType, StakeType,
-    VerificationStatus, WalletType, YieldProvider,
+    AddressFormatStyle, AddressFormatter, AddressType, Asset, BlockExplorerLink, Chain, Currency, Delegation, DelegationBase, DelegationState, DelegationValidator, EarnType, RedelegateData, Resource, StakeChain, StakeProviderType,
+    StakeType, VerificationStatus, WalletType, YieldProvider,
 };
-use primitives::{AddressName, OptionStringExt};
-use rand::seq::IndexedRandom;
+use primitives::{AddressName, DateTime, OptionStringExt};
 use std::str::FromStr;
 
 use super::model::{
-    GemDelegationAction, GemDelegationActionItem, GemDelegationActionTarget, GemDelegationAmountInput, GemDelegationDestination, GemDelegationDetails, GemDelegationListRow, GemDelegationStatus, GemEarnInput, GemEarnSection, GemEarnView,
-    GemStakeAction, GemStakeActionItem, GemStakeActionKind, GemStakeAmountInput, GemStakeAmountSelection, GemStakeDelegationItem, GemStakeDestination, GemStakeInput, GemStakeSection, GemStakeValidatorOptions, GemStakeViewState,
-    GemValidatorRow, GemValidatorSection, GemValidatorSectionKind,
+    GemDelegationAction, GemDelegationActionItem, GemDelegationActionTarget, GemDelegationDestination, GemDelegationDetails, GemDelegationListRow, GemDelegationStatus, GemEarnInput, GemEarnSection, GemEarnView, GemStakeAction,
+    GemStakeActionItem, GemStakeActionKind, GemStakeAmountInput, GemStakeAmountSelection, GemStakeDelegationItem, GemStakeDestination, GemStakeInput, GemStakeSection, GemStakeViewState, GemValidatorRow,
 };
 use crate::config::image::GemImage;
 use crate::config::stake::EARN_OFFERED;
 use crate::duration_formatter::{GemDurationPart, countdown_parts, day_parts};
 use crate::formatted_number::{GemFormattedNumber, GemValueTone};
+use crate::models::copy::address_copy;
 use crate::models::custom_types::GemBigUint;
-use crate::models::list::{GemInfoTopic, GemListRow, GemListRowTitle};
+use crate::models::list::{GemGroup, GemGroupList, GemInfoTopic, GemListItem, GemListRow, GemListRowTitle, GemListSectionTitle, GemRowMenuItem};
 use crate::models::state::{GemListPhase, GemLoadState};
 use crate::percentage::GemPercentageStyle;
-use crate::precision::{GemCurrencyStyle, GemValueStyle};
+use crate::precision::GemCurrencyStyle;
+use crate::services::amount::model::GemAmountRequest;
 use crate::services::balance::{GemAssetBalance, GemBalanceRow};
 use crate::services::empty_state::{GemEmptyStateKind, empty_state};
 use crate::services::localization::GemLocalizedText;
 use crate::services::transfer::rules as transfer_rules;
-use chrono::{DateTime, Utc};
-use number_formatter::BigNumberFormatter;
+use number_formatter::{BigNumberFormatter, ValueStyle};
 
 use crate::config::chain::account_activation_fee_url;
 use crate::config::docs::DocsUrl;
@@ -50,11 +50,11 @@ fn delegation_action_destination(asset: Asset, delegation: Delegation, action: G
     let value = BigInt::from(delegation.base.balance.clone());
     let stake = |asset, input| GemDelegationDestination::Amount {
         asset,
-        input: GemDelegationAmountInput::Stake { input },
+        request: GemAmountRequest::Stake { input },
     };
     let earn = |asset, earn_type| GemDelegationDestination::Amount {
         asset,
-        input: GemDelegationAmountInput::Earn { earn_type },
+        request: GemAmountRequest::Earn { earn_type },
     };
     let confirm = move |asset, stake_type| GemDelegationDestination::Confirm {
         transfer: transfer_rules::stake_transfer_data(asset, stake_type, value, false),
@@ -88,13 +88,22 @@ fn requires_staking_feature(input: &GemStakeAmountInput) -> bool {
     }
 }
 
-fn delegation_action_target(destination: GemDelegationDestination, is_stake_enabled: bool) -> GemDelegationActionTarget {
-    match &destination {
-        GemDelegationDestination::Amount {
-            input: GemDelegationAmountInput::Stake { input },
-            ..
-        } if !is_stake_enabled && requires_staking_feature(input) => GemDelegationActionTarget::RegionUnavailable,
-        GemDelegationDestination::Details | GemDelegationDestination::Confirm { .. } | GemDelegationDestination::Amount { .. } => GemDelegationActionTarget::Open { destination },
+fn delegation_action_target(action: GemDelegationAction, delegation: &DelegationBase, destination: GemDelegationDestination, unavailable_topic: Option<&GemInfoTopic>, now: DateTime) -> GemDelegationActionTarget {
+    if action == GemDelegationAction::Unstake
+        && let Some(remaining) = lockup_remaining(delegation, now)
+    {
+        return GemDelegationActionTarget::Info {
+            topic: GemInfoTopic::StakeLockup { remaining },
+        };
+    }
+    match (&destination, unavailable_topic) {
+        (
+            GemDelegationDestination::Amount {
+                request: GemAmountRequest::Stake { input }, ..
+            },
+            Some(topic),
+        ) if requires_staking_feature(input) => GemDelegationActionTarget::Info { topic: topic.clone() },
+        (GemDelegationDestination::Details | GemDelegationDestination::Confirm { .. } | GemDelegationDestination::Amount { .. }, _) => GemDelegationActionTarget::Open { destination },
     }
 }
 
@@ -108,11 +117,11 @@ fn delegation_actions(wallet_type: WalletType, delegation: &Delegation) -> Vec<G
             let Some(config) = delegation.base.asset_id.chain.stake_config() else {
                 return vec![];
             };
+            let redelegate = (config.can_redelegate && (!config.redelegate_requires_minimum || delegation.base.balance >= BigUint::from(config.min_stake_amount))).then_some(GemDelegationAction::Redelegate);
             match state {
-                DelegationState::Active if config.can_redelegate => vec![GemDelegationAction::Stake, GemDelegationAction::Unstake, GemDelegationAction::Redelegate],
+                DelegationState::Active if config.can_redelegate => [GemDelegationAction::Stake, GemDelegationAction::Unstake].into_iter().chain(redelegate).collect(),
                 DelegationState::Active => vec![GemDelegationAction::Unstake],
-                DelegationState::Inactive if config.can_redelegate => vec![GemDelegationAction::Unstake, GemDelegationAction::Redelegate],
-                DelegationState::Inactive => vec![GemDelegationAction::Unstake],
+                DelegationState::Inactive => [GemDelegationAction::Unstake].into_iter().chain(redelegate).collect(),
                 DelegationState::AwaitingWithdrawal if config.can_withdraw => vec![GemDelegationAction::Withdraw],
                 DelegationState::AwaitingWithdrawal | DelegationState::Pending | DelegationState::Activating | DelegationState::Deactivating => vec![],
             }
@@ -177,7 +186,7 @@ pub fn validator_row(validator: &DelegationValidator) -> GemValidatorRow {
             value: (validator.apr > 0.0).then(|| GemFormattedNumber::percentage(validator.apr, GemPercentageStyle::Unsigned)),
         },
         validator: validator.clone(),
-        explorer: None,
+        menu: vec![],
     }
 }
 
@@ -186,6 +195,19 @@ pub fn validator_explorer_address(validator: &DelegationValidator) -> Option<Str
         StakeProviderType::Stake if !DelegationValidator::is_system_id(&validator.id) => Some(validator.id.clone()),
         StakeProviderType::Stake | StakeProviderType::Earn => None,
     }
+}
+
+pub fn validator_menu(validator: &DelegationValidator, explorer: Option<BlockExplorerLink>) -> Vec<GemRowMenuItem> {
+    explorer
+        .map(|explorer| {
+            vec![
+                GemRowMenuItem::Copy {
+                    copy: address_copy(validator.chain, validator.id.clone()),
+                },
+                GemRowMenuItem::view_on(&explorer),
+            ]
+        })
+        .unwrap_or_default()
 }
 
 fn delegation_status(delegation: &Delegation) -> GemDelegationStatus {
@@ -215,8 +237,24 @@ fn completion_title(delegation: &Delegation) -> Option<GemListRowTitle> {
     }
 }
 
-pub fn delegation_details(wallet_type: WalletType, delegation: &Delegation, asset: &Asset, price: Option<f64>, currency: Currency, rows: Vec<GemListRow>, validators: &[DelegationValidator], is_stake_enabled: bool) -> GemDelegationDetails {
-    let amount = |value: &BigUint| GemFormattedNumber::asset_amount(&BigInt::from(value.clone()), asset, GemValueStyle::Auto);
+fn lockup_remaining(delegation: &DelegationBase, now: DateTime) -> Option<Vec<GemDurationPart>> {
+    let remaining = (delegation.completion_date.filter(|_| delegation.state == DelegationState::Active)? - now).as_secs();
+    (remaining > 0).then(|| countdown_parts(remaining as i64))
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn delegation_details(
+    wallet_type: WalletType,
+    delegation: &Delegation,
+    asset: &Asset,
+    price: Option<f64>,
+    currency: Currency,
+    rows: Vec<GemListRow>,
+    validators: &[DelegationValidator],
+    unavailable_topic: Option<&GemInfoTopic>,
+    now: DateTime,
+) -> GemDelegationDetails {
+    let amount = |value: &BigUint| GemFormattedNumber::asset_amount(&BigInt::from(value.clone()), asset, ValueStyle::Auto);
     let fiat = |value: &BigUint| crate::services::assets::rules::fiat_amount_of(asset, value, price, currency.clone(), GemCurrencyStyle::Currency);
     let shows_rewards = shows_rewards(&delegation.base);
 
@@ -242,7 +280,7 @@ pub fn delegation_details(wallet_type: WalletType, delegation: &Delegation, asse
             .filter_map(|action| {
                 delegation_action_destination(asset.clone(), delegation.clone(), action, validators).map(|destination| GemDelegationActionItem {
                     action,
-                    target: delegation_action_target(destination, is_stake_enabled),
+                    target: delegation_action_target(action, &delegation.base, destination, unavailable_topic, now),
                 })
             })
             .collect(),
@@ -261,7 +299,7 @@ pub fn delegation_details(wallet_type: WalletType, delegation: &Delegation, asse
 }
 
 pub fn delegation_list_row(delegation: &Delegation, asset: &Asset, price: Option<f64>, currency: Currency) -> GemDelegationListRow {
-    let amount = |value: &BigUint| GemFormattedNumber::asset_amount(&BigInt::from(value.clone()), asset, GemValueStyle::Short);
+    let amount = |value: &BigUint| GemFormattedNumber::asset_amount(&BigInt::from(value.clone()), asset, ValueStyle::Short);
     let fiat = |value: &BigUint| crate::services::assets::rules::fiat_amount_of(asset, value, price, currency.clone(), GemCurrencyStyle::Short);
     let shows_rewards = shows_rewards(&delegation.base);
 
@@ -286,7 +324,10 @@ fn balance_tone(balance: &BigUint) -> GemValueTone {
 }
 
 pub fn shows_rewards(delegation: &DelegationBase) -> bool {
-    delegation.state == DelegationState::Active && delegation.rewards > BigUint::ZERO
+    match delegation.state {
+        DelegationState::Active | DelegationState::Inactive => delegation.rewards > BigUint::ZERO,
+        DelegationState::Pending | DelegationState::Activating | DelegationState::Deactivating | DelegationState::AwaitingWithdrawal => false,
+    }
 }
 
 fn requires_frozen_balance(chain: Chain, frozen_value: &BigUint) -> bool {
@@ -301,7 +342,7 @@ pub fn can_claim_all_rewards(chain: Chain, delegations_with_rewards: usize) -> b
     chain.stake_config().is_some_and(|config| config.can_claim_all_rewards) || delegations_with_rewards == 1
 }
 
-pub fn stake_view_state(input: GemStakeInput, platform: Platform, is_stake_enabled: bool) -> GemStakeViewState {
+pub fn stake_view_state(input: GemStakeInput, platform: Platform, unavailable_topic: Option<&GemInfoTopic>) -> GemStakeViewState {
     let GemStakeInput {
         wallet_type,
         asset_data,
@@ -315,7 +356,7 @@ pub fn stake_view_state(input: GemStakeInput, platform: Platform, is_stake_enabl
     let price = asset_data.price.as_ref().map(|price| price.price);
     let validators = selectable_validators(validators);
     let delegations = sorted_delegations(delegations);
-    let actions = stake_actions(wallet_type, chain, &validators, &GemAssetBalance::from(&asset_data), &delegations, is_stake_enabled);
+    let actions = stake_actions(wallet_type, chain, &validators, &GemAssetBalance::from(&asset_data), &delegations, unavailable_topic);
     GemStakeViewState {
         asset: crate::services::assets::rules::asset_text(asset),
         sections: stake_sections(uses_freeze(chain), !actions.is_empty(), !delegations.is_empty()),
@@ -364,7 +405,7 @@ fn stake_info_rows(asset: &Asset, staking_apr: Option<f64>) -> Vec<GemListRow> {
         }),
         (minimum > BigInt::ZERO).then(|| BigNumberFormatter::f64_value(&minimum, asset.decimals)).map(|value| GemListRow::Amount {
             title: GemListRowTitle::MinimumAmount,
-            amount: GemFormattedNumber::amount(value, Some(asset.symbol.clone()), GemValueStyle::Auto),
+            amount: GemFormattedNumber::amount(value, Some(asset.symbol.clone()), ValueStyle::Auto),
             info: None,
         }),
     ]
@@ -373,7 +414,7 @@ fn stake_info_rows(asset: &Asset, staking_apr: Option<f64>) -> Vec<GemListRow> {
     .collect()
 }
 
-pub fn delegation_rows(delegation: &Delegation, now: DateTime<Utc>) -> Vec<GemListRow> {
+pub fn delegation_rows(delegation: &Delegation, now: DateTime) -> Vec<GemListRow> {
     let validator = &delegation.validator;
     let status = delegation_status(delegation);
     [
@@ -390,7 +431,7 @@ pub fn delegation_rows(delegation: &Delegation, now: DateTime<Utc>) -> Vec<GemLi
             title: GemListRowTitle::Status,
             text: GemLocalizedText::DelegationState { state: status.state },
             tone: status.tone,
-            info: None,
+            info: (status.state == DelegationState::Activating).then_some(GemInfoTopic::StakeActivating { chain: delegation.base.asset_id.chain }),
             progress: false,
         }),
         completion_title(delegation)
@@ -431,9 +472,9 @@ fn lock_time_parts(chain: Chain) -> Option<Vec<GemDurationPart>> {
     day_parts(lock_time_seconds(chain) as i64)
 }
 
-fn completion_countdown_parts(delegation: &Delegation, now: DateTime<Utc>) -> Option<Vec<GemDurationPart>> {
-    let remaining = (delegation.base.completion_date? - now).num_seconds();
-    (remaining > 0).then(|| countdown_parts(remaining))
+fn completion_countdown_parts(delegation: &Delegation, now: DateTime) -> Option<Vec<GemDurationPart>> {
+    let remaining = (delegation.base.completion_date? - now).as_secs();
+    (remaining > 0).then(|| countdown_parts(remaining as i64))
 }
 
 fn min_stake_amount(chain: Chain) -> BigInt {
@@ -467,7 +508,7 @@ fn default_resource(chain: Chain) -> Resource {
     resource_options(chain).first().copied().unwrap_or(Resource::Bandwidth)
 }
 
-fn stake_actions(wallet_type: WalletType, chain: Chain, validators: &[DelegationValidator], balance: &GemAssetBalance, delegations: &[Delegation], is_stake_enabled: bool) -> Vec<GemStakeActionItem> {
+fn stake_actions(wallet_type: WalletType, chain: Chain, validators: &[DelegationValidator], balance: &GemAssetBalance, delegations: &[Delegation], unavailable_topic: Option<&GemInfoTopic>) -> Vec<GemStakeActionItem> {
     let Some(config) = chain.stake_config().filter(|_| wallet_type != WalletType::View) else {
         return vec![];
     };
@@ -495,7 +536,7 @@ fn stake_actions(wallet_type: WalletType, chain: Chain, validators: &[Delegation
         },
         action: match requires_frozen_balance {
             true => GemStakeAction::FrozenBalanceInfo,
-            false => destination(kind).map_or(GemStakeAction::Disabled, |destination| stake_action(destination, is_stake_enabled)),
+            false => destination(kind).map_or(GemStakeAction::Disabled, |destination| stake_action(destination, unavailable_topic)),
         },
     };
     let rewards = rewards_value(delegations);
@@ -510,10 +551,10 @@ fn stake_actions(wallet_type: WalletType, chain: Chain, validators: &[Delegation
     .collect()
 }
 
-fn stake_action(destination: GemStakeDestination, is_stake_enabled: bool) -> GemStakeAction {
-    match &destination {
-        GemStakeDestination::Amount { input } if !is_stake_enabled && requires_staking_feature(input) => GemStakeAction::RegionUnavailable,
-        GemStakeDestination::Amount { .. } | GemStakeDestination::Confirm { .. } => GemStakeAction::Open { destination },
+fn stake_action(destination: GemStakeDestination, unavailable_topic: Option<&GemInfoTopic>) -> GemStakeAction {
+    match (&destination, unavailable_topic) {
+        (GemStakeDestination::Amount { input }, Some(topic)) if requires_staking_feature(input) => GemStakeAction::RegionUnavailable { topic: topic.clone() },
+        (GemStakeDestination::Amount { .. } | GemStakeDestination::Confirm { .. }, _) => GemStakeAction::Open { destination },
     }
 }
 
@@ -528,7 +569,7 @@ fn action_title(action: GemStakeActionKind) -> GemListRowTitle {
 
 fn rewards_amount(chain: Chain, rewards: &BigUint) -> GemFormattedNumber {
     let asset = Asset::from_chain(chain);
-    GemFormattedNumber::amount(BigNumberFormatter::f64_value(rewards, asset.decimals), Some(asset.symbol), GemValueStyle::Auto)
+    GemFormattedNumber::amount(BigNumberFormatter::f64_value(rewards, asset.decimals), Some(asset.symbol), ValueStyle::Auto)
 }
 
 fn claim_destination(chain: Chain, delegations: Vec<Delegation>) -> Option<GemStakeDestination> {
@@ -626,13 +667,13 @@ pub fn earn_view(input: GemEarnInput) -> GemEarnView {
 
 fn earn_rate_row(state: &GemLoadState, providers: &[DelegationValidator], asset_apr: Option<f64>) -> GemListRow {
     match (state, providers.is_empty()) {
-        (GemLoadState::Error { error }, _) => GemListRow::Error { error: error.clone() },
+        (GemLoadState::Error { error }, true) => GemListRow::Error { error: error.clone() },
         (GemLoadState::Loading, true) => GemListRow::Loading,
         (GemLoadState::NoData, _) | (GemLoadState::Data, true) => GemListRow::Text {
             title: GemListRowTitle::NoData,
             value: String::new(),
         },
-        (GemLoadState::Loading | GemLoadState::Data, false) => earn_apr_row(providers, asset_apr),
+        (GemLoadState::Loading | GemLoadState::Data | GemLoadState::Error { .. }, false) => earn_apr_row(providers, asset_apr),
     }
 }
 
@@ -655,7 +696,12 @@ fn recommended_validators(chain: Chain, validators: &[DelegationValidator]) -> V
 }
 
 fn recommended_validator(chain: Chain, validators: Vec<DelegationValidator>) -> Option<DelegationValidator> {
-    recommended_validators(chain, &validators).choose(&mut rand::rng()).cloned().or_else(|| validators.first().cloned())
+    let recommended = recommended_validators(chain, &validators);
+    if recommended.is_empty() {
+        return validators.into_iter().next();
+    }
+    let index = random::index(recommended.len()).unwrap_or_default();
+    recommended.into_iter().nth(index)
 }
 
 fn redelegate_validators(validators: &[DelegationValidator], delegation: &Delegation) -> Vec<DelegationValidator> {
@@ -678,7 +724,11 @@ pub fn amount_selection(chain: Chain, input: &GemStakeAmountInput) -> GemStakeAm
     }
 }
 
-pub fn validator_options(chain: Chain, input: &GemStakeAmountInput, validators: Vec<DelegationValidator>) -> GemStakeValidatorOptions {
+pub fn validator_options(chain: Chain, input: &GemStakeAmountInput, validators: Vec<DelegationValidator>) -> GemGroupList {
+    let selected_validator_id = match amount_selection(chain, input) {
+        GemStakeAmountSelection::Validator { validator, .. } => Some(validator.validator.id),
+        GemStakeAmountSelection::Resource { .. } => None,
+    };
     let (options, recommended) = match input {
         GemStakeAmountInput::Stake { .. } => {
             let options = selectable_validators(validators);
@@ -694,16 +744,22 @@ pub fn validator_options(chain: Chain, input: &GemStakeAmountInput, validators: 
         GemStakeAmountInput::Unstake { delegation } | GemStakeAmountInput::Withdraw { delegation } => (vec![delegation.validator.clone()], vec![]),
         GemStakeAmountInput::Freeze { .. } | GemStakeAmountInput::Unfreeze { .. } => (vec![], vec![]),
     };
-    let section = |kind, validators: Vec<DelegationValidator>| {
-        (!validators.is_empty()).then(|| GemValidatorSection {
-            kind,
-            rows: validators.iter().map(validator_row).collect(),
+    let group = |title, validators: Vec<DelegationValidator>| {
+        (!validators.is_empty()).then(|| {
+            let items = validators
+                .iter()
+                .map(|validator| GemListItem::Validator {
+                    row: validator_row(validator),
+                    is_selected: selected_validator_id.as_ref() == Some(&validator.id),
+                })
+                .collect();
+            GemGroup::new(title, items)
         })
     };
-    let sections: Vec<GemValidatorSection> = [section(GemValidatorSectionKind::Recommended, recommended), section(GemValidatorSectionKind::Active, options)].into_iter().flatten().collect();
-    GemStakeValidatorOptions {
-        phase: GemListPhase::local(!sections.is_empty(), empty_state(GemEmptyStateKind::Validators)),
-        sections,
+    let groups: Vec<GemGroup> = [group(GemListSectionTitle::Recommended, recommended), group(GemListSectionTitle::Active, options)].into_iter().flatten().collect();
+    GemGroupList {
+        phase: GemListPhase::local(!groups.is_empty(), empty_state(GemEmptyStateKind::Validators)),
+        groups,
     }
 }
 
@@ -833,8 +889,8 @@ mod tests {
     use super::*;
     use crate::duration_formatter::GemDurationUnit;
     use crate::services::transfer::GemTransferData;
-    use chrono::Duration;
-    use primitives::{AssetData, Balance, Resource};
+    use primitives::{AssetData, Balance, DurationExt, HOUR, MINUTE, Resource};
+    use std::time::Duration;
 
     #[test]
     fn test_delegation_details_title_follows_the_provider_and_the_header_keeps_its_precision() {
@@ -846,7 +902,7 @@ mod tests {
             delegation.base.rewards = BigUint::from(rewards);
             delegation.base.state = DelegationState::Active;
             delegation.base.asset_id = asset.id.clone();
-            delegation_details(WalletType::Multicoin, &delegation, &asset, Some(2.0), Currency::USD, vec![], &[], true)
+            delegation_details(WalletType::Multicoin, &delegation, &asset, Some(2.0), Currency::USD, vec![], &[], None, DateTime::now())
         };
 
         assert_eq!(
@@ -860,8 +916,8 @@ mod tests {
         let amount = |style| GemLocalizedText::Number {
             number: GemFormattedNumber::asset_amount(&BigInt::from(838u64), &asset, style),
         };
-        assert_eq!(earning.value_header.title, amount(GemValueStyle::Auto), "the details header keeps the auto precision, not the list row's short one");
-        assert_ne!(earning.value_header.title, amount(GemValueStyle::Short));
+        assert_eq!(earning.value_header.title, amount(ValueStyle::Auto), "the details header keeps the auto precision, not the list row's short one");
+        assert_ne!(earning.value_header.title, amount(ValueStyle::Short));
         assert!(earning.claim.is_some(), "rewards worth claiming come with the transfer that claims them");
         assert!(details(StakeProviderType::Stake, 0).claim.is_none(), "nothing to claim is no transfer");
     }
@@ -1005,6 +1061,25 @@ mod tests {
     }
 
     #[test]
+    fn test_validator_menu_copies_the_validator_and_views_it_on_the_explorer() {
+        let validator = DelegationValidator::mock_cosmos("cosmosvaloper1");
+        let explorer = BlockExplorerLink {
+            name: "Mintscan".to_string(),
+            link: "https://www.mintscan.io/cosmos/validators/cosmosvaloper1".to_string(),
+        };
+
+        match validator_menu(&validator, Some(explorer)).as_slice() {
+            [GemRowMenuItem::Copy { copy }, GemRowMenuItem::Open { title, url }] => {
+                assert_eq!(copy.value, "cosmosvaloper1");
+                assert_eq!(*title, GemLocalizedText::ViewOn { name: "Mintscan".to_string() });
+                assert_eq!(url, "https://www.mintscan.io/cosmos/validators/cosmosvaloper1");
+            }
+            menu => panic!("unexpected menu {menu:?}"),
+        }
+        assert!(validator_menu(&validator, None).is_empty());
+    }
+
+    #[test]
     fn test_the_stake_screen_shows_only_the_info_rows_its_chain_has() {
         let titles = |asset: &Asset, apr: Option<f64>| {
             stake_info_rows(asset, apr)
@@ -1055,7 +1130,7 @@ mod tests {
             rows[2],
             GemListRow::Amount {
                 title: GemListRowTitle::MinimumAmount,
-                amount: GemFormattedNumber::amount(1.0, Some("TRX".to_string()), GemValueStyle::Auto),
+                amount: GemFormattedNumber::amount(1.0, Some("TRX".to_string()), ValueStyle::Auto),
                 info: None,
             }
         );
@@ -1074,7 +1149,7 @@ mod tests {
 
     #[test]
     fn test_a_delegation_shows_its_finished_rows() {
-        let now = Utc::now();
+        let now = DateTime::now();
         let active = Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 100);
         assert_eq!(
             delegation_rows(&active, now),
@@ -1151,7 +1226,7 @@ mod tests {
         let mut delegation = Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 100);
         delegation.validator = DelegationValidator::mock_cosmos(DelegationValidator::SYSTEM_ID);
 
-        assert!(matches!(delegation_rows(&delegation, Utc::now()).first(), Some(GemListRow::Provider { contract: None, .. })));
+        assert!(matches!(delegation_rows(&delegation, DateTime::now()).first(), Some(GemListRow::Provider { contract: None, .. })));
     }
 
     #[test]
@@ -1167,13 +1242,29 @@ mod tests {
     }
 
     #[test]
+    fn test_an_activating_delegation_explains_its_status() {
+        let now = DateTime::now();
+        let status_info = |delegation: &Delegation| {
+            delegation_rows(delegation, now).into_iter().find_map(|row| match row {
+                GemListRow::Label { title: GemListRowTitle::Status, info, .. } => Some(info),
+                _ => None,
+            })
+        };
+
+        let activating = Delegation::mock_with(Chain::Ethereum, StakeProviderType::Stake, DelegationState::Activating, 0);
+        assert_eq!(status_info(&activating), Some(Some(GemInfoTopic::StakeActivating { chain: Chain::Ethereum })));
+        let active = Delegation::mock_with(Chain::Ethereum, StakeProviderType::Stake, DelegationState::Active, 0);
+        assert_eq!(status_info(&active), Some(None), "only an activating stake needs the explanation");
+    }
+
+    #[test]
     fn test_a_delegation_counts_down_to_its_completion_until_it_passes() {
-        let now = Utc::now();
+        let now = DateTime::now();
         let mut pending = Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Deactivating, 0);
         pending.base.completion_date = Some(now + Duration::days(2));
 
         assert_eq!(completion_countdown_parts(&pending, now).and_then(|parts| parts.first().map(|part| (part.value, part.unit))), Some((2, GemDurationUnit::Day)));
-        pending.base.completion_date = Some(now - Duration::hours(1));
+        pending.base.completion_date = Some(now - HOUR);
         assert_eq!(completion_countdown_parts(&pending, now), None);
         assert!(
             !delegation_rows(&pending, now).iter().any(|row| matches!(row, GemListRow::Duration { .. })),
@@ -1217,7 +1308,7 @@ mod tests {
         }
         assert!(shows_rewards(&Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 100).base));
         assert!(!shows_rewards(&Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 0).base));
-        assert!(!shows_rewards(&Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Inactive, 100).base));
+        assert!(shows_rewards(&Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Inactive, 100).base));
     }
 
     fn destination_kind(destination: &GemDelegationDestination) -> &'static str {
@@ -1225,8 +1316,7 @@ mod tests {
             GemDelegationDestination::Details => "details",
             GemDelegationDestination::Confirm { .. } => "confirm",
             GemDelegationDestination::Amount {
-                input: GemDelegationAmountInput::Stake { input },
-                ..
+                request: GemAmountRequest::Stake { input }, ..
             } => match input {
                 GemStakeAmountInput::Stake { .. } => "stake amount",
                 GemStakeAmountInput::Redelegate { .. } => "redelegate amount",
@@ -1234,12 +1324,16 @@ mod tests {
                 GemStakeAmountInput::Withdraw { .. } | GemStakeAmountInput::Rewards { .. } | GemStakeAmountInput::Freeze { .. } | GemStakeAmountInput::Unfreeze { .. } => "other stake amount",
             },
             GemDelegationDestination::Amount {
-                input: GemDelegationAmountInput::Earn { earn_type },
+                request: GemAmountRequest::Earn { earn_type },
                 ..
             } => match earn_type {
                 EarnType::Deposit(_) => "earn deposit amount",
                 EarnType::Withdraw(_) => "earn withdraw amount",
             },
+            GemDelegationDestination::Amount {
+                request: GemAmountRequest::Transfer { .. } | GemAmountRequest::Perpetual { .. },
+                ..
+            } => "other amount",
         }
     }
 
@@ -1247,6 +1341,13 @@ mod tests {
         match destination {
             GemDelegationDestination::Confirm { transfer } => transfer,
             GemDelegationDestination::Details | GemDelegationDestination::Amount { .. } => panic!("expected a confirm transfer"),
+        }
+    }
+
+    fn stake_confirm_transfer(destination: Option<GemStakeDestination>) -> GemTransferData {
+        match destination {
+            Some(GemStakeDestination::Confirm { transfer }) => transfer,
+            Some(GemStakeDestination::Amount { .. }) | None => panic!("expected a confirm transfer"),
         }
     }
 
@@ -1277,7 +1378,7 @@ mod tests {
 
         let GemDelegationDestination::Amount {
             asset,
-            input: GemDelegationAmountInput::Stake {
+            request: GemAmountRequest::Stake {
                 input: GemStakeAmountInput::Stake { validator },
             },
         } = destination(Chain::Ethereum, StakeProviderType::Stake, Stake)
@@ -1309,7 +1410,7 @@ mod tests {
         let redelegate = |validators: &[DelegationValidator]| delegation_action_destination(Asset::from_chain(Chain::Cosmos), delegation.clone(), GemDelegationAction::Redelegate, validators);
 
         let Some(GemDelegationDestination::Amount {
-            input: GemDelegationAmountInput::Stake {
+            request: GemAmountRequest::Stake {
                 input: GemStakeAmountInput::Redelegate { validator, .. },
             },
             ..
@@ -1334,7 +1435,7 @@ mod tests {
     fn test_the_delegation_screen_offers_only_actions_it_can_open() {
         let delegation = Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 0);
         let actions = |validators: &[DelegationValidator]| {
-            delegation_details(WalletType::Multicoin, &delegation, &Asset::from_chain(Chain::Cosmos), None, Currency::USD, vec![], validators, true)
+            delegation_details(WalletType::Multicoin, &delegation, &Asset::from_chain(Chain::Cosmos), None, Currency::USD, vec![], validators, None, DateTime::now())
                 .actions
                 .into_iter()
                 .map(|item| item.action)
@@ -1349,8 +1450,33 @@ mod tests {
     }
 
     #[test]
+    fn test_unstake_in_the_lockup_explains_when_it_opens() {
+        let now = DateTime::now();
+        let unstake_topic = |completion_date| {
+            let mut delegation = Delegation::mock_with(Chain::HyperCore, StakeProviderType::Stake, DelegationState::Active, 100);
+            delegation.base.completion_date = completion_date;
+            delegation_details(WalletType::Multicoin, &delegation, &Asset::from_chain(Chain::HyperCore), None, Currency::USD, vec![], &[], None, now)
+                .actions
+                .into_iter()
+                .map(|item| match item.target {
+                    GemDelegationActionTarget::Open { .. } => (item.action, None),
+                    GemDelegationActionTarget::Info { topic } => (item.action, Some(topic)),
+                })
+                .collect::<Vec<_>>()
+        };
+
+        assert_eq!(
+            unstake_topic(Some(now + Duration::from_hours(23))),
+            vec![(GemDelegationAction::Unstake, Some(GemInfoTopic::StakeLockup { remaining: countdown_parts(23 * 3600) }))]
+        );
+        assert_eq!(unstake_topic(Some(now - MINUTE)), vec![(GemDelegationAction::Unstake, None)], "the lockup is over");
+        assert_eq!(unstake_topic(None), vec![(GemDelegationAction::Unstake, None)]);
+    }
+
+    #[test]
     fn test_staking_off_in_the_region_blocks_adding_to_a_delegation() {
-        let targets_of = |delegation: Delegation, is_stake_enabled| {
+        let region = GemInfoTopic::RegionUnavailable { country: "GB".to_string() };
+        let targets_of = |delegation: Delegation, unavailable_topic: Option<&GemInfoTopic>| {
             delegation_details(
                 WalletType::Multicoin,
                 &delegation,
@@ -1359,28 +1485,33 @@ mod tests {
                 Currency::USD,
                 vec![],
                 &[DelegationValidator::mock_cosmos("other")],
-                is_stake_enabled,
+                unavailable_topic,
+                DateTime::now(),
             )
             .actions
             .into_iter()
             .map(|item| match item.target {
-                GemDelegationActionTarget::Open { .. } => (item.action, true),
-                GemDelegationActionTarget::RegionUnavailable => (item.action, false),
+                GemDelegationActionTarget::Open { .. } => (item.action, None),
+                GemDelegationActionTarget::Info { topic } => (item.action, Some(topic)),
             })
             .collect::<Vec<_>>()
         };
 
-        let targets = |is_stake_enabled| targets_of(Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 0), is_stake_enabled);
+        let targets = |unavailable_topic| targets_of(Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 0), unavailable_topic);
 
-        assert_eq!(targets(false), vec![(GemDelegationAction::Stake, false), (GemDelegationAction::Unstake, true), (GemDelegationAction::Redelegate, true)]);
-        assert_eq!(targets(true), vec![(GemDelegationAction::Stake, true), (GemDelegationAction::Unstake, true), (GemDelegationAction::Redelegate, true)]);
         assert_eq!(
-            targets_of(Delegation::mock_with(Chain::Solana, StakeProviderType::Stake, DelegationState::AwaitingWithdrawal, 0), false),
-            vec![(GemDelegationAction::Withdraw, true)]
+            targets(Some(&region)),
+            vec![(GemDelegationAction::Stake, Some(region.clone())), (GemDelegationAction::Unstake, None), (GemDelegationAction::Redelegate, None)],
+            "adding to a stake explains the region it was turned off for"
+        );
+        assert_eq!(targets(None), vec![(GemDelegationAction::Stake, None), (GemDelegationAction::Unstake, None), (GemDelegationAction::Redelegate, None)]);
+        assert_eq!(
+            targets_of(Delegation::mock_with(Chain::Solana, StakeProviderType::Stake, DelegationState::AwaitingWithdrawal, 0), Some(&region)),
+            vec![(GemDelegationAction::Withdraw, None)]
         );
         assert_eq!(
-            targets_of(Delegation::mock_with(Chain::Ethereum, StakeProviderType::Earn, DelegationState::Active, 0), false),
-            vec![(GemDelegationAction::Deposit, true), (GemDelegationAction::Withdraw, true)]
+            targets_of(Delegation::mock_with(Chain::Ethereum, StakeProviderType::Earn, DelegationState::Active, 0), Some(&region)),
+            vec![(GemDelegationAction::Deposit, None), (GemDelegationAction::Withdraw, None)]
         );
     }
 
@@ -1426,6 +1557,22 @@ mod tests {
     }
 
     #[test]
+    fn test_redelegate_needs_the_minimum_where_the_chain_requires_it() {
+        use GemDelegationAction::*;
+        let actions = |chain: Chain, state: DelegationState, balance: u64| {
+            let mut delegation = Delegation::mock_with(chain, StakeProviderType::Stake, state, 0);
+            delegation.base.balance = BigUint::from(balance);
+            delegation_actions(WalletType::Multicoin, &delegation)
+        };
+        let minimum = Chain::SmartChain.stake_config().unwrap().min_stake_amount;
+
+        assert_eq!(actions(Chain::SmartChain, DelegationState::Active, minimum - 1), vec![Stake, Unstake]);
+        assert_eq!(actions(Chain::SmartChain, DelegationState::Inactive, minimum - 1), vec![Unstake]);
+        assert_eq!(actions(Chain::SmartChain, DelegationState::Active, minimum), vec![Stake, Unstake, Redelegate]);
+        assert_eq!(actions(Chain::Cosmos, DelegationState::Active, 1), vec![Stake, Unstake, Redelegate]);
+    }
+
+    #[test]
     fn test_the_stake_screen_is_one_record_built_from_the_same_rules() {
         let asset = Asset::from_chain(Chain::Cosmos);
         let delegations = vec![
@@ -1443,7 +1590,7 @@ mod tests {
                 state: GemLoadState::Loading,
             },
             Platform::IOS,
-            true,
+            None,
         );
 
         let sorted = sorted_delegations(delegations);
@@ -1471,28 +1618,48 @@ mod tests {
         };
         let error = crate::services::error::GemServiceError::Gateway { msg: "offline".to_string() };
 
-        assert_eq!(stake_view_state(input(GemLoadState::Loading), Platform::IOS, true).delegations_phase, None);
+        assert_eq!(stake_view_state(input(GemLoadState::Loading), Platform::IOS, None).delegations_phase, None);
         assert_eq!(
-            stake_view_state(input(GemLoadState::Data), Platform::IOS, true).delegations_phase,
+            stake_view_state(input(GemLoadState::Data), Platform::IOS, None).delegations_phase,
             Some(GemListPhase::Empty {
                 state: empty_state(GemEmptyStateKind::Stake)
             })
         );
         assert_eq!(
-            stake_view_state(input(GemLoadState::Error { error: error.clone() }), Platform::IOS, true).delegations_phase,
+            stake_view_state(input(GemLoadState::Error { error: error.clone() }), Platform::IOS, None).delegations_phase,
             Some(GemListPhase::Error { error })
         );
     }
 
     #[test]
+    fn test_a_failed_sync_keeps_the_stored_delegations() {
+        let state = stake_view_state(
+            GemStakeInput {
+                wallet_type: WalletType::Multicoin,
+                asset_data: AssetData::mock(Asset::from_chain(Chain::Cosmos), Balance::coin_balance(0u32.into())),
+                currency: Currency::USD,
+                validators: vec![DelegationValidator::mock()],
+                delegations: vec![Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 10)],
+                state: GemLoadState::Error {
+                    error: crate::services::error::GemServiceError::Offline,
+                },
+            },
+            Platform::IOS,
+            None,
+        );
+
+        assert_eq!(state.delegations_phase, Some(GemListPhase::Rows));
+    }
+
+    #[test]
     fn test_a_stake_action_carries_the_screen_it_opens() {
         let destination = |chain, action| {
-            stake_actions(WalletType::Multicoin, chain, &[DelegationValidator::mock()], &GemAssetBalance::mock(), &[], true)
+            stake_actions(WalletType::Multicoin, chain, &[DelegationValidator::mock()], &GemAssetBalance::mock(), &[], None)
                 .into_iter()
                 .find(|item| item.kind == action)
                 .and_then(|item| match item.action {
                     GemStakeAction::Open { destination } => Some(destination),
-                    GemStakeAction::FrozenBalanceInfo | GemStakeAction::RegionUnavailable | GemStakeAction::Disabled => None,
+                    GemStakeAction::FrozenBalanceInfo | GemStakeAction::RegionUnavailable { .. } | GemStakeAction::Disabled => None,
                 })
         };
 
@@ -1515,12 +1682,12 @@ mod tests {
             false => Vec::new(),
         };
         let actions = |chain, has_validators: bool, balance: GemAssetBalance, rewards: Vec<Delegation>| {
-            stake_actions(WalletType::Multicoin, chain, &validators(has_validators), &balance, &rewards, true)
+            stake_actions(WalletType::Multicoin, chain, &validators(has_validators), &balance, &rewards, None)
                 .into_iter()
                 .map(|item| match item.action {
                     GemStakeAction::Open { .. } => (item.kind, true, false),
                     GemStakeAction::Disabled => (item.kind, false, false),
-                    GemStakeAction::FrozenBalanceInfo | GemStakeAction::RegionUnavailable => (item.kind, true, true),
+                    GemStakeAction::FrozenBalanceInfo | GemStakeAction::RegionUnavailable { .. } => (item.kind, true, true),
                 })
                 .collect::<Vec<_>>()
         };
@@ -1531,13 +1698,18 @@ mod tests {
             actions(Chain::Cosmos, true, GemAssetBalance::mock(), vec![Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 5)]),
             vec![(Stake, true, false), (ClaimRewards, true, false)]
         );
+        assert_eq!(
+            actions(Chain::Sui, true, GemAssetBalance::mock(), vec![Delegation::mock_with(Chain::Sui, StakeProviderType::Stake, DelegationState::Active, 5)]),
+            vec![(Stake, true, false)],
+            "a chain whose rewards cannot be claimed offers no claim"
+        );
         let claim = stake_actions(
             WalletType::Multicoin,
             Chain::Cosmos,
             &validators(true),
             &GemAssetBalance::mock(),
             &[Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 1_500_000)],
-            true,
+            None,
         )
         .into_iter()
         .find(|item| item.kind == ClaimRewards);
@@ -1545,7 +1717,7 @@ mod tests {
             claim.map(|item| item.row),
             Some(GemListRow::Action {
                 title: GemListRowTitle::ClaimRewards,
-                value: Some(GemFormattedNumber::amount(1.5, Some("ATOM".to_string()), GemValueStyle::Auto)),
+                value: Some(GemFormattedNumber::amount(1.5, Some("ATOM".to_string()), ValueStyle::Auto)),
                 info: None,
             }),
             "claiming shows the rewards it would claim"
@@ -1575,7 +1747,7 @@ mod tests {
                 &validators(true),
                 &GemAssetBalance::mock(),
                 &[Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 5)],
-                true
+                None
             )
             .is_empty()
         );
@@ -1586,7 +1758,7 @@ mod tests {
                 &validators(true),
                 &GemAssetBalance::mock(),
                 &[Delegation::mock_with(Chain::Bitcoin, StakeProviderType::Stake, DelegationState::Active, 5)],
-                true
+                None
             )
             .is_empty()
         );
@@ -1595,6 +1767,7 @@ mod tests {
     #[test]
     fn test_staking_off_in_the_region_blocks_only_a_new_stake() {
         use GemStakeActionKind::*;
+        let region = GemInfoTopic::RegionUnavailable { country: "GB".to_string() };
         let actions = |chain, validators: Vec<DelegationValidator>, balance: GemAssetBalance| {
             stake_actions(
                 WalletType::Multicoin,
@@ -1602,13 +1775,13 @@ mod tests {
                 &validators,
                 &balance,
                 &[Delegation::mock_with(chain, StakeProviderType::Stake, DelegationState::Active, 5)],
-                false,
+                Some(&region),
             )
             .into_iter()
             .map(|item| match item.action {
                 GemStakeAction::Open { .. } => (item.kind, "open"),
                 GemStakeAction::FrozenBalanceInfo => (item.kind, "frozen"),
-                GemStakeAction::RegionUnavailable => (item.kind, "region"),
+                GemStakeAction::RegionUnavailable { .. } => (item.kind, "region"),
                 GemStakeAction::Disabled => (item.kind, "disabled"),
             })
             .collect::<Vec<_>>()
@@ -1642,14 +1815,14 @@ mod tests {
         assert!(can_claim_all_rewards(Chain::Sui, 1));
         assert!(!can_claim_all_rewards(Chain::Bitcoin, 2));
 
-        let one = claim_destination(
+        let one = stake_confirm_transfer(claim_destination(
             Chain::Sui,
             vec![
                 Delegation::mock_with(Chain::Sui, StakeProviderType::Stake, DelegationState::Active, 0),
                 Delegation::mock_with(Chain::Sui, StakeProviderType::Stake, DelegationState::Active, 7),
             ],
-        );
-        assert!(matches!(one, Some(GemStakeDestination::Confirm { ref transfer }) if transfer.value == BigInt::from(7)));
+        ));
+        assert_eq!(one.value, BigInt::from(7));
         let several = claim_destination(
             Chain::Sui,
             vec![
@@ -1662,14 +1835,14 @@ mod tests {
             matches!(several, Some(GemStakeDestination::Amount { input: GemStakeAmountInput::Rewards { ref delegations, ref validator } }) if delegations.len() == 2 && *validator == delegations[0].validator),
             "claiming one of several starts from the first validator with rewards"
         );
-        let cosmos = claim_destination(
+        let cosmos = stake_confirm_transfer(claim_destination(
             Chain::Cosmos,
             vec![
                 Delegation::mock_with(Chain::Sui, StakeProviderType::Stake, DelegationState::Active, 3),
                 Delegation::mock_with(Chain::Sui, StakeProviderType::Stake, DelegationState::Active, 4),
             ],
-        );
-        assert!(matches!(cosmos, Some(GemStakeDestination::Confirm { .. })));
+        ));
+        assert_eq!(cosmos.value, BigInt::from(7), "claiming all claims the rewards of every validator");
         assert!(
             claim_destination(Chain::Cosmos, vec![Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 0)]).is_none(),
             "nothing to claim opens nothing"
@@ -1734,13 +1907,13 @@ mod tests {
         let asset = Asset::from_chain(Chain::Cosmos);
         let delegation = Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 10);
 
-        let owned = delegation_details(WalletType::Multicoin, &delegation, &asset, None, Currency::USD, vec![], &[], true);
+        let owned = delegation_details(WalletType::Multicoin, &delegation, &asset, None, Currency::USD, vec![], &[], None, DateTime::now());
         assert!(owned.claim.is_some());
         assert!(owned.rewards.is_some());
         assert_eq!(owned.actions.iter().map(|item| item.action).collect::<Vec<_>>(), vec![GemDelegationAction::Stake, GemDelegationAction::Unstake]);
         assert_eq!(owned.header, delegation_list_row(&delegation, &asset, None, Currency::USD));
 
-        let watched = delegation_details(WalletType::View, &delegation, &asset, None, Currency::USD, vec![], &[], true);
+        let watched = delegation_details(WalletType::View, &delegation, &asset, None, Currency::USD, vec![], &[], None, DateTime::now());
         assert!(watched.claim.is_none(), "a watch-only wallet sees its rewards but cannot claim them");
         assert!(watched.rewards.is_some());
     }
@@ -1749,7 +1922,10 @@ mod tests {
     fn test_can_claim_rewards() {
         assert!(can_claim_rewards(WalletType::Multicoin, &Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 10)));
         assert!(!can_claim_rewards(WalletType::Multicoin, &Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 0)));
-        assert!(!can_claim_rewards(WalletType::Multicoin, &Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Inactive, 10)));
+        for chain in Chain::stakeable() {
+            let inactive = Delegation::mock_with(chain, StakeProviderType::Stake, DelegationState::Inactive, 10);
+            assert_eq!(can_claim_rewards(WalletType::Multicoin, &inactive), chain.stake_config().is_some_and(|config| config.can_claim_rewards), "{chain}");
+        }
         assert!(!can_claim_rewards(WalletType::View, &Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 10)));
         assert!(!can_claim_rewards(WalletType::Multicoin, &Delegation::mock_with(Chain::Solana, StakeProviderType::Stake, DelegationState::Active, 10)));
     }
@@ -1784,16 +1960,37 @@ mod tests {
         };
 
         let leaving_other = options("other");
-        assert_eq!(ids(&leaving_other, GemValidatorSectionKind::Active), vec![recommended[0].as_str()]);
-        assert_eq!(ids(&leaving_other, GemValidatorSectionKind::Recommended), vec![recommended[0].as_str()]);
+        assert_eq!(ids(&leaving_other, GemListSectionTitle::Active), vec![recommended[0].as_str()]);
+        assert_eq!(ids(&leaving_other, GemListSectionTitle::Recommended), vec![recommended[0].as_str()]);
 
         let leaving_recommended = options(&recommended[0]);
-        assert_eq!(ids(&leaving_recommended, GemValidatorSectionKind::Active), vec!["other"]);
-        assert!(ids(&leaving_recommended, GemValidatorSectionKind::Recommended).is_empty());
+        assert_eq!(ids(&leaving_recommended, GemListSectionTitle::Active), vec!["other"]);
+        assert!(ids(&leaving_recommended, GemListSectionTitle::Recommended).is_empty());
     }
 
-    fn ids(options: &GemStakeValidatorOptions, kind: GemValidatorSectionKind) -> Vec<&str> {
-        options.sections.iter().filter(|section| section.kind == kind).flat_map(|section| &section.rows).map(|row| row.validator.id.as_str()).collect()
+    fn ids(options: &GemGroupList, title: GemListSectionTitle) -> Vec<String> {
+        options
+            .groups
+            .iter()
+            .filter(|group| group.title == Some(GemLocalizedText::SectionTitle { title }))
+            .flat_map(|group| &group.items)
+            .filter_map(|item| match item {
+                GemListItem::Validator { row, .. } => Some(row.validator.id.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn selected(options: &GemGroupList) -> Vec<String> {
+        options
+            .groups
+            .iter()
+            .flat_map(|group| &group.items)
+            .filter_map(|item| match item {
+                GemListItem::Validator { row, is_selected: true } => Some(row.validator.id.clone()),
+                _ => None,
+            })
+            .collect()
     }
 
     #[test]
@@ -1808,24 +2005,25 @@ mod tests {
         let options = |input| validator_options(Chain::Cosmos, &input, validators.clone());
 
         let stake = options(GemStakeAmountInput::Stake { validator: current.clone() });
-        assert_eq!(ids(&stake, GemValidatorSectionKind::Active), vec!["current", recommended[0].as_str()], "an inactive validator is not offered");
-        assert_eq!(ids(&stake, GemValidatorSectionKind::Recommended), vec![recommended[0].as_str()]);
+        assert_eq!(ids(&stake, GemListSectionTitle::Active), vec!["current", recommended[0].as_str()], "an inactive validator is not offered");
+        assert_eq!(ids(&stake, GemListSectionTitle::Recommended), vec![recommended[0].as_str()]);
 
         let rewards = options(GemStakeAmountInput::Rewards {
             delegations: vec![Delegation::mock_with_validator(current.clone()), Delegation::mock_with_validator(DelegationValidator::mock_cosmos("second"))],
             validator: current,
         });
         assert_eq!(
-            rewards.sections.iter().map(|section| section.kind).collect::<Vec<_>>(),
-            vec![GemValidatorSectionKind::Active],
+            rewards.groups.iter().map(|group| group.title.clone()).collect::<Vec<_>>(),
+            vec![Some(GemLocalizedText::SectionTitle { title: GemListSectionTitle::Active })],
             "a section without rows is left out"
         );
-        assert_eq!(ids(&rewards, GemValidatorSectionKind::Active), vec!["current", "second"], "rewards are claimed from the delegations, not the network list");
+        assert_eq!(ids(&rewards, GemListSectionTitle::Active), vec!["current", "second"], "rewards are claimed from the delegations, not the network list");
 
+        assert_eq!(selected(&stake), vec!["current"], "the current validator is the selected one");
         assert_eq!(stake.phase, GemListPhase::Rows);
 
         let freeze = options(GemStakeAmountInput::Freeze { resource: Resource::Bandwidth });
-        assert!(freeze.sections.is_empty());
+        assert!(freeze.groups.is_empty());
         assert_eq!(
             freeze.phase,
             GemListPhase::Empty {
@@ -2091,12 +2289,23 @@ mod tests {
             earn_apr_row(std::slice::from_ref(&provider), None),
             "stored providers show while refreshing"
         );
-        assert!(matches!(view(error, vec![provider.clone()], vec![]).rate_row, GemListRow::Error { .. }));
+        assert!(matches!(view(error.clone(), vec![], vec![]).rate_row, GemListRow::Error { .. }));
+        assert_eq!(
+            view(error.clone(), vec![provider.clone()], vec![]).rate_row,
+            earn_apr_row(std::slice::from_ref(&provider), None),
+            "stored providers keep their rate when the refresh fails"
+        );
 
         assert_eq!(view(GemLoadState::Loading, vec![], vec![]).positions_phase, None, "nothing is empty before the first load ends");
         let empty = view(GemLoadState::Data, vec![provider.clone()], vec![]);
         assert_eq!(empty.positions_phase, Some(GemListPhase::Empty { state: empty_state(GemEmptyStateKind::Earn) }));
         assert_eq!(empty.sections, vec![GemEarnSection::Manage]);
+
+        assert_eq!(
+            view(error, vec![provider.clone()], vec![position.clone()]).positions_phase,
+            Some(GemListPhase::Rows),
+            "a failed refresh keeps the shown positions"
+        );
 
         let invested = view(GemLoadState::Data, vec![provider], vec![position]);
         assert_eq!(invested.positions_phase, Some(GemListPhase::Rows));

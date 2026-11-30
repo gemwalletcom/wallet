@@ -28,6 +28,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import uniffi.gemstone.GemListItem
 import uniffi.gemstone.GemListPhase
 import uniffi.gemstone.GemLoadState
 import uniffi.gemstone.GemPriceAlertService
@@ -97,6 +98,23 @@ class PriceAlertsViewModelTest {
     }
 
     @Test
+    fun `adding an asset that turns alerts on moves the switch on`() = runTest {
+        val service = service(enabled = false)
+        coEvery { service.setAutoAlert(any(), true) } answers {
+            every { service.isEnabled() } returns true
+            null
+        }
+        val viewModel = viewModel(service)
+        try {
+            viewModel.includeAsset(assetId).join()
+
+            assertEquals(true, viewModel.priceAlertEnabled.value)
+        } finally {
+            viewModel.viewModelScope.cancel()
+        }
+    }
+
+    @Test
     fun `a failed refresh with no alerts shows the error instead of the empty state`() = runTest {
         val service = service(enabled = true)
         coEvery { service.refresh(any()) } returns GemLoadState.Error(GemServiceException.Gateway("offline"))
@@ -114,7 +132,7 @@ class PriceAlertsViewModelTest {
         val alert = mockPriceAlert(assetId = assetId, price = 10.0, priceDirection = PriceAlertDirection.Up)
         val viewModel = viewModel(service, listOf(mockPriceAlertData(asset = mockAsset(id = assetId), priceAlert = alert)))
         try {
-            val item = viewModel.sections.first { it.isNotEmpty() }.single().items.single()
+            val item = (viewModel.groups.first { it.isNotEmpty() }.single().items.single() as GemListItem.PriceAlert).item
 
             viewModel.excludeAsset(item.id).join()
 

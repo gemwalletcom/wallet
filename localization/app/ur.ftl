@@ -6,6 +6,7 @@ common_done = ہو گیا
 common_add = شامل کریں
 common_close = بند کریں
 common_back = واپس جائیں
+common_available_in = %@ بعد دستیاب ہوگا۔
 common_maximum_value = زیادہ سے زیادہ قدر %@ ہے
 common_minimum_value = کم از کم قدر %@ ہے
 common_secret_phrase = خفیہ جملہ
@@ -100,6 +101,8 @@ wallet_add_token_title = ٹوکن شامل کریں
 wallet_sell = بیچنا
 wallet_receive_collection = مجموعہ وصول کریں
 wallet_more = مزید
+wallet_backup = بیک اپ
+wallet_advanced = ایڈوانسڈ
 wallet_import_contract_address_field = کنٹریکٹ یا ٹوکن ID
 wallet_import_address_warning = آپ اس پتے کے بیلنس اور لین دین دیکھ سکتے ہیں، لیکن **فنڈز بھیج یا فروخت نہیں کر سکتے**۔
 wallet_deposit = جمع
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = غلط خفیہ جملہ کا لفظ:
 errors_import_invalid_private_key = غلط پرائیویٹ کلید
 errors_keystore_access = اس ڈیوائس پر اس والیٹ کی کلیدوں تک رسائی نہیں ہو سکی۔ اگر آپ کے پاس ریکوری فقرہ ہے تو اس والیٹ کو ہٹا کر دوبارہ درآمد کریں تاکہ رسائی بحال ہو جائے۔
 errors_wallet_account_missing = اس والیٹ میں اس نیٹ ورک کے لیے کوئی اکاؤنٹ نہیں ہے
+errors_invalid_request = یہ درخواست غلط ہے اور مکمل نہیں کی جا سکتی۔
 errors_invalid_url = غلط URL
 errors_error_occurred = ایک خرابی پیش آگئی!
 errors_invalid_network_id = غلط نیٹ ورک ID
@@ -239,7 +243,8 @@ errors_dust_threshold = لین دین ناکام ہو گیا کیونکہ رقم
 errors_swap_no_quote_available = کوئی کوٹ دستیاب نہیں ہے۔
 errors_swap_not_supported_asset = تعاون یافتہ اثاثہ نہیں ہے۔
 errors_connections_no_supported_wallets = کوئی تعاون یافتہ بٹوے دستیاب نہیں ہیں۔
-errors_connections_unsupported_chain = فراہم کردہ سلسلہ تعاون یافتہ نہیں ہے۔
+errors_connections_unsupported_chain = اس کنکشن کے لیے ایسا نیٹ ورک درکار ہے جو تعاون یافتہ نہیں ہے۔
+errors_connections_unsupported_features = اس کنکشن کے لیے ایسی خصوصیات درکار ہیں جو تعاون یافتہ نہیں ہیں۔
 errors_authentication_unavailable = اس ڈیوائس پر تصدیق سیٹ اپ نہیں ہے۔ ڈیوائس کی ترتیبات میں بایومیٹرکس یا پاس کوڈ آن کریں۔
 errors_authentication_locked_out = بہت زیادہ ناکام کوششیں۔ براہ کرم بعد میں دوبارہ کوشش کریں۔
 errors_authentication_failed = تصدیق ناکام ہو گئی۔ براہ کرم دوبارہ کوشش کریں۔
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = اجازتیں
 wallet_connect_permissions_view_balance = اپنا توازن اور سرگرمی دیکھیں
 wallet_connect_permissions_approval_requests = منظوری کی درخواستیں بھیجیں
 wallet_connect_request_expired = درخواست کی میعاد ختم ہو گئی
+wallet_connect_return_to_app = %@ پر واپس جائیں
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = اگر آپ اپنی نجی کلید
 private_key_do_not_share_title = اپنی نجی کلید شیئر نہ کریں!
 private_key_do_not_share_description = اگر کسی کے پاس آپ کی نجی کلید ہے تو اس کے پاس اس اکاؤنٹ کا مکمل کنٹرول ہوگا!
 private_key_screenshot_detected_description = اسکرین شاٹس دیگر ایپس کے لیے قابل رسائی ہو سکتے ہیں، اگر اس طرح محفوظ کیا جائے تو وہ آپ کی نجی کلید کو خطرے میں ڈال سکتے ہیں۔
+private_key_export_reminder_intro = آپ کی نجی کلید اس اکاؤنٹ تک مکمل رسائی دیتی ہے۔
+private_key_export_reminder_keep_safe_subtitle = جس کے پاس یہ ہو، وہ اس اکاؤنٹ کو استعمال کر سکتا ہے۔
+private_key_export_reminder_do_not_share_subtitle = کسی شخص، ویب سائٹ یا ایپ کو اسے نہیں مانگنا چاہیے۔
+private_key_export_reminder_no_recovery_title = ہم چوری شدہ فنڈز واپس نہیں لا سکتے
+private_key_export_reminder_no_recovery_subtitle = اگر کوئی آپ کے فنڈز لے جائے تو انہیں واپس نہیں کیا جا سکتا۔
+private_key_scope_shared = یہ کلید %@ نیٹ ورکس پر آپ کے اکاؤنٹس کو بھی کنٹرول کرتی ہے۔
+private_key_accounts_info = آپ کا خفیہ جملہ پہلے ہی ان اکاؤنٹس کا بیک اپ ہے۔ کسی اور والیٹ میں ایک اکاؤنٹ استعمال کرنے کے لیے ہی کلید ایکسپورٹ کریں۔
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = فروخت کریں %@
 
 # Info
 
-info_region_unavailable_description = یہ خصوصیت آپ کے علاقے میں دستیاب نہیں ہے۔ دستیابی مقامی قواعد اور سروس فراہم کرنے والوں کی ضروریات پر منحصر ہے۔
+info_region_unavailable_description = یہ خصوصیت آپ کے علاقے (%@) میں دستیاب نہیں ہے۔ دستیابی مقامی قواعد اور سروس فراہم کرنے والوں کی ضروریات پر منحصر ہے۔ آپ کا علاقہ آپ کے IP ایڈریس سے معلوم کیا جاتا ہے۔
 
 info_network_fee_title = نیٹ ورک فیس
 info_watch_wallet_title = والیٹ دیکھیں
@@ -577,10 +590,12 @@ info_payment_verification_title = ادائیگی کی تصدیق
 info_payment_verification_description = تاجر کو ادائیگی سے پہلے اضافی معلومات درکار ہیں۔
 info_network_fee_description = %@ نیٹ ورک پر ہر ٹرانزیکشن کے لیے %@ میں فیس کی ضرورت ہوتی ہے جو کان کنوں کو آپ کے لین دین پر کارروائی کرنے کے لیے ادا کی جاتی ہے، Gem Wallet کی نہیں۔ نیٹ ورک فیس نیٹ ورک کے استعمال کی بنیاد پر مختلف ہوتی ہے۔
 info_transaction_error_description = لین دین ایک خرابی کی وجہ سے مکمل نہیں ہو سکا، جیسے کہ ناکافی فنڈز، غلط ان پٹ، یا نیٹ ورک کی طرف سے مسترد۔ براہ کرم تفصیلات کا جائزہ لیں اور دوبارہ کوشش کریں۔
+info_transaction_refunded_description = تبادلہ مکمل نہیں ہو سکا، اس لیے فراہم کرنے والے نے رقم آپ کے والیٹ میں واپس بھیج دی۔
 info_transaction_pending_description = لین دین جمع کر دیا گیا ہے اور نیٹ ورک پر تصدیق کا انتظار کر رہا ہے۔ پروسیسنگ کے اوقات مختلف ہو سکتے ہیں۔ براہ کرم اپ ڈیٹس کے لیے دوبارہ چیک کریں۔
 info_estimated_confirmation_description = یہ تخمینہ لین دین کی فیس اور موجودہ %@ نیٹ ورک سرگرمی پر مبنی ہے۔ تصدیق کا اصل وقت تبدیل ہو سکتا ہے اور اس کی ضمانت نہیں ہے۔
 info_transaction_success_description = لین دین مکمل ہو چکا ہے اور نیٹ ورک پر اس کی تصدیق ہو چکی ہے۔ آپ اس کی حیثیت کی تصدیق کے لیے تفصیلات کا جائزہ لے سکتے ہیں۔
 info_lock_time_description = لاک ٹائم، جسے ان بانڈنگ یا غیر منجمد کرنے کا دورانیہ بھی کہا جاتا ہے، وہ دورانیہ ہے جس کے دوران اسٹیک کیے گئے اثاثے ان اسٹیک کرنے کا فیصلہ کرنے کے بعد ناقابل رسائی ہوتے ہیں۔
+info_stake_activating_description = آپ کا اسٹیک موصول ہو گیا ہے اور اسے انعامات کمانے کے لیے تیار کیا جا رہا ہے۔ یہ آپ کی کسی کارروائی کے بغیر فعال ہو جائے گا؛ انتظار نیٹ ورک اور اسٹیکنگ فراہم کنندہ پر منحصر ہے۔
 info_price_impact_description = قیمت کا اثر آپ کے تجارتی سائز کی وجہ سے ٹوکن کی قیمت میں تبدیلی ہے۔ زیادہ قیمت کے اثر کا مطلب ہے کہ آپ کو کم لیکویڈیٹی یا آرڈر کے بڑے سائز کی وجہ سے کم ٹوکن ملتے ہیں۔
 info_slippage_description = Slippage سے مراد تجارت کی متوقع قیمت اور اصل قیمت کے درمیان فرق ہے جس پر اس پر عمل درآمد ہوتا ہے۔
 info_asset_status_unverified_description = غیر تصدیق شدہ ٹوکنز کی بھروسہ مند فریق ثالث خدمات کے ذریعہ کافی تصدیق نہیں کی گئی ہے۔ وہ ایئر ڈراپس، ٹرانسفرز، یا دستی درآمدات کی وجہ سے آپ کے بٹوے میں ظاہر ہو سکتے ہیں۔
@@ -723,7 +738,7 @@ rewards_title = انعامات
 rewards_share_text = میرے ریفرل لنک کے ذریعے Gem Wallet میں شامل ہوں اور انعامات حاصل کریں: %@
 rewards_my_referral_code = میرا ریفرل کوڈ
 rewards_invite_friends_title = دوستوں کو مدعو کریں
-rewards_invite_friends_description = شامل ہونے والے ہر دوست پر %@ پوائنٹس حاصل کریں۔
+rewards_invite_friends_description = شامل ہونے والے ہر دوست پر %@ حاصل کریں۔
 rewards_referral_code = ریفرل کوڈ
 rewards_invited_by = کی طرف سے مدعو کیا گیا
 rewards_points = پوائنٹس

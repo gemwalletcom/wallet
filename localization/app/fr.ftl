@@ -6,6 +6,7 @@ common_done = Terminé
 common_add = Ajouter
 common_close = Fermer
 common_back = Retour
+common_available_in = Disponible dans %@.
 common_maximum_value = La valeur maximale est %@
 common_minimum_value = La valeur minimale est %@
 common_secret_phrase = Phrase secrète
@@ -100,6 +101,8 @@ wallet_add_token_title = Ajouter un jeton
 wallet_sell = Vendre
 wallet_receive_collection = Recevoir la collection
 wallet_more = Plus
+wallet_backup = Sauvegarde
+wallet_advanced = Avancé
 wallet_import_contract_address_field = Contrat ou ID de jeton
 wallet_import_address_warning = Vous pouvez consulter les soldes et les transactions pour cette adresse, mais **vous ne pouvez pas envoyer ou vendre des fonds**.
 wallet_deposit = Déposer
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = Mot de phrase secrète non valide : 
 errors_import_invalid_private_key = Clé privée invalide
 errors_keystore_access = Impossible d'accéder aux clés de ce portefeuille sur cet appareil. Si vous avez votre phrase de récupération, supprimez ce portefeuille et importez-le à nouveau pour restaurer l'accès.
 errors_wallet_account_missing = Ce portefeuille n'a pas de compte pour ce réseau
+errors_invalid_request = Cette demande est invalide et ne peut être effectuée.
 errors_invalid_url = URL invalide
 errors_error_occurred = Une erreur s'est produite !
 errors_invalid_network_id = ID de réseau invalide
@@ -239,7 +243,8 @@ errors_dust_threshold = La transaction a échoué car le montant est trop faible
 errors_swap_no_quote_available = Aucun devis disponible.
 errors_swap_not_supported_asset = Actif non pris en charge.
 errors_connections_no_supported_wallets = Aucun portefeuille pris en charge n'est disponible.
-errors_connections_unsupported_chain = La chaîne fournie n'est pas prise en charge.
+errors_connections_unsupported_chain = Cette connexion nécessite un réseau qui n'est pas pris en charge.
+errors_connections_unsupported_features = Cette connexion nécessite des fonctionnalités qui ne sont pas prises en charge.
 errors_authentication_unavailable = L'authentification n'est pas configurée sur cet appareil. Activez la biométrie ou un code dans les réglages de l'appareil.
 errors_authentication_locked_out = Trop de tentatives échouées. Veuillez réessayer plus tard.
 errors_authentication_failed = L'authentification a échoué. Veuillez réessayer.
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = Autorisations
 wallet_connect_permissions_view_balance = Consultez votre solde et votre activité
 wallet_connect_permissions_approval_requests = Envoyer les demandes d'approbation
 wallet_connect_request_expired = Demande expirée
+wallet_connect_return_to_app = Revenez à %@
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = Si vous perdez votre clé privée, v
 private_key_do_not_share_title = Ne partagez pas votre clé privée !
 private_key_do_not_share_description = Si quelqu'un connaît votre clé privée, il aura le contrôle total de ce compte !
 private_key_screenshot_detected_description = Les captures d'écran peuvent être accessibles à d'autres applications ; si elles sont enregistrées de cette manière, votre clé privée peut être compromise.
+private_key_export_reminder_intro = Votre clé privée donne un accès complet à ce compte.
+private_key_export_reminder_keep_safe_subtitle = Quiconque la possède peut utiliser ce compte.
+private_key_export_reminder_do_not_share_subtitle = Aucune personne, aucun site web ni aucune application ne doit vous la demander.
+private_key_export_reminder_no_recovery_title = Nous ne pouvons pas annuler un vol
+private_key_export_reminder_no_recovery_subtitle = Si quelqu'un prend vos fonds, ils ne peuvent pas être restitués.
+private_key_scope_shared = Cette clé contrôle aussi vos comptes sur les réseaux %@.
+private_key_accounts_info = Votre phrase secrète sauvegarde déjà ces comptes. Exportez une clé uniquement pour utiliser un compte dans un autre portefeuille.
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = Vendre %@
 
 # Info
 
-info_region_unavailable_description = Cette fonctionnalité n’est pas disponible dans votre région. La disponibilité dépend des règles locales et des exigences des prestataires.
+info_region_unavailable_description = Cette fonctionnalité n’est pas disponible dans votre région (%@). La disponibilité dépend des règles locales et des exigences des prestataires. Votre région est déterminée à partir de votre adresse IP.
 
 info_network_fee_title = Frais de réseau
 info_watch_wallet_title = Portefeuille en lecture seule
@@ -577,10 +590,12 @@ info_payment_verification_title = Vérification du paiement
 info_payment_verification_description = Le marchand requiert des informations supplémentaires avant le paiement.
 info_network_fee_description = Chaque transaction sur le réseau %@ nécessite des frais en %@ payés aux mineurs pour traiter votre transaction, et non à Gem Wallet. Les frais de réseau varient en fonction de l'utilisation du réseau.
 info_transaction_error_description = La transaction n'a pas pu être finalisée en raison d'une erreur, telle que des fonds insuffisants, une saisie non valide ou un rejet par le réseau. Veuillez vérifier les détails et réessayer.
+info_transaction_refunded_description = L’échange n’a pas pu être finalisé : le fournisseur a donc renvoyé les fonds vers votre portefeuille.
 info_transaction_pending_description = La transaction a été soumise et est en attente de confirmation sur le réseau. Les délais de traitement peuvent varier. Veuillez consulter régulièrement les mises à jour.
 info_estimated_confirmation_description = Cette estimation repose sur les frais de transaction et l’activité actuelle du réseau %@. Le délai réel de confirmation peut changer et n’est pas garanti.
 info_transaction_success_description = La transaction a été finalisée et confirmée sur le réseau. Vous pouvez consulter les détails pour vérifier son statut.
 info_lock_time_description = Le temps de verrouillage, également connu sous le nom de période de déliement ou de dégel, est la durée pendant laquelle les actifs en staking sont inaccessibles après que vous avez décidé de les retirer du staking.
+info_stake_activating_description = Votre stake a été reçu et est en cours de préparation pour générer des récompenses. Il deviendra actif sans aucune action de votre part ; l'attente dépend du réseau et du fournisseur de staking.
 info_price_impact_description = L'impact sur le prix est la variation du prix du jeton causée par la taille de votre transaction. Un impact sur le prix plus élevé signifie que vous recevez moins de jetons en raison d'une faible liquidité ou d'une taille de commande importante.
 info_slippage_description = Le glissement fait référence à la différence entre le prix attendu d'une transaction et le prix réel auquel elle est exécutée.
 info_asset_status_unverified_description = Les jetons non vérifiés n'ont pas été suffisamment vérifiés par des services tiers de confiance. Ils peuvent apparaître dans votre portefeuille suite à des airdrops, des transferts ou des importations manuelles.
@@ -723,7 +738,7 @@ rewards_title = Récompenses
 rewards_share_text = Rejoignez Gem Wallet avec mon lien de parrainage et gagnez des récompenses : %@
 rewards_my_referral_code = Mon code de parrainage
 rewards_invite_friends_title = Inviter des amis
-rewards_invite_friends_description = Gagnez %@ points pour chaque ami qui s'inscrit.
+rewards_invite_friends_description = Gagnez %@ pour chaque ami qui s'inscrit.
 rewards_referral_code = Code de parrainage
 rewards_invited_by = Invité par
 rewards_points = Points

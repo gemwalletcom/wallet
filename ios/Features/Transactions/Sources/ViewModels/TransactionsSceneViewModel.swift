@@ -29,7 +29,6 @@ public final class TransactionsSceneViewModel {
     public var filterModel: TransactionsFilterSceneViewModel
 
     public var isPresentingSheet: TransactionsSheetType?
-    public var isPresentingToastMessage: ToastMessage?
 
     private var transactionsState: GemLoadState = .loading
 
@@ -87,7 +86,7 @@ extension TransactionsSceneViewModel {
     }
 
     private func onSelectReceive() {
-        isPresentingSheet = .selectAsset(.receive(.asset))
+        isPresentingSheet = .selectAsset(.receive)
     }
 
     private func onSelectBuy() {

@@ -6,6 +6,7 @@ common_done = تم
 common_add = إضافة
 common_close = إغلاق
 common_back = رجوع
+common_available_in = متاح بعد %@.
 common_maximum_value = القيمة القصوى هي %@
 common_minimum_value = القيمة الدنيا هي %@
 common_secret_phrase = العبارة السرية
@@ -100,6 +101,8 @@ wallet_add_token_title = إضافة رمز مميز
 wallet_sell = بيع
 wallet_receive_collection = استلام المجموعة
 wallet_more = المزيد
+wallet_backup = النسخ الاحتياطي
+wallet_advanced = متقدم
 wallet_import_contract_address_field = عقد أو معرف توكن
 wallet_import_address_warning = يمكنك عرض الأرصدة والمعاملات لهذا العنوان، ولكن **لا يمكنك إرسال أو بيع الأموال**.
 wallet_deposit = إيداع
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = كلمة عبارة سرية غير �
 errors_import_invalid_private_key = مفتاح خاص غير صالح
 errors_keystore_access = تعذر الوصول إلى مفاتيح هذه المحفظة على هذا الجهاز. إذا كانت لديك عبارة الاسترداد، فاحذف هذه المحفظة واستوردها مرة أخرى لاستعادة الوصول.
 errors_wallet_account_missing = لا تحتوي هذه المحفظة على حساب لهذه الشبكة
+errors_invalid_request = هذا الطلب غير صالح ولا يمكن إكماله.
 errors_invalid_url = URL غير صالح
 errors_error_occurred = حدث خطأ!
 errors_invalid_network_id = معرف الشبكة غير صالح
@@ -239,7 +243,8 @@ errors_dust_threshold = فشلت المعاملة لأن المبلغ صغير �
 errors_swap_no_quote_available = لا يوجد عرض سعر متاح.
 errors_swap_not_supported_asset = أصل غير مدعوم.
 errors_connections_no_supported_wallets = لا تتوفر محافظ مدعومة.
-errors_connections_unsupported_chain = السلسلة المقدمة غير مدعومة.
+errors_connections_unsupported_chain = يتطلب هذا الاتصال شبكة غير مدعومة.
+errors_connections_unsupported_features = يتطلب هذا الاتصال ميزات غير مدعومة.
 errors_authentication_unavailable = المصادقة غير مُعدّة على هذا الجهاز. فعّل القياسات الحيوية أو رمز المرور من إعدادات جهازك.
 errors_authentication_locked_out = محاولات فاشلة كثيرة جدًا. يرجى المحاولة مرة أخرى لاحقًا.
 errors_authentication_failed = فشلت المصادقة. يرجى المحاولة مرة أخرى.
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = الأذونات
 wallet_connect_permissions_view_balance = اطلع على رصيدك ونشاطك
 wallet_connect_permissions_approval_requests = إرسال طلبات الموافقة
 wallet_connect_request_expired = انتهت صلاحية الطلب
+wallet_connect_return_to_app = العودة إلى %@
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = إذا فقدت مفتاحك الخ�
 private_key_do_not_share_title = لا تشارك مفتاحك الخاص!
 private_key_do_not_share_description = إذا حصل شخص ما على مفتاحك الخاص، فسيكون لديه السيطرة الكاملة على هذا الحساب!
 private_key_screenshot_detected_description = قد تكون لقطات الشاشة متاحة لتطبيقات أخرى، وقد تعرّض مفتاحك الخاص للخطر إذا تم حفظه بهذه الطريقة.
+private_key_export_reminder_intro = مفتاحك الخاص يمنح وصولًا كاملًا إلى هذا الحساب.
+private_key_export_reminder_keep_safe_subtitle = يمكن لأي شخص يملكه استخدام هذا الحساب.
+private_key_export_reminder_do_not_share_subtitle = لا ينبغي لأي شخص أو موقع أو تطبيق أن يطلبه منك.
+private_key_export_reminder_no_recovery_title = لا يمكننا التراجع عن السرقة
+private_key_export_reminder_no_recovery_subtitle = إذا أخذ أحدٌ أموالك، فلا يمكن إرجاعها.
+private_key_scope_shared = يتحكم هذا المفتاح أيضًا في حساباتك على شبكات %@.
+private_key_accounts_info = عبارتك السرية تحتفظ بنسخة احتياطية من هذه الحسابات بالفعل. صدّر مفتاحًا فقط لاستخدام حساب واحد في محفظة أخرى.
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = بيع %@
 
 # Info
 
-info_region_unavailable_description = هذه الميزة غير متاحة في منطقتك. يعتمد التوفر على القواعد المحلية ومتطلبات مزودي الخدمة.
+info_region_unavailable_description = هذه الميزة غير متاحة في منطقتك (%@). يعتمد التوفر على القواعد المحلية ومتطلبات مزودي الخدمة. تُحدَّد منطقتك من خلال عنوان IP الخاص بك.
 
 info_network_fee_title = رسوم الشبكة
 info_watch_wallet_title = شاهد المحفظة
@@ -577,10 +590,12 @@ info_payment_verification_title = التحقق من الدفع
 info_payment_verification_description = يتطلب التاجر معلومات إضافية قبل الدفع.
 info_network_fee_description = تتطلب كل معاملة على شبكة %@ رسومًا بعملة %@ تُدفع لعمال المناجم لمعالجة معاملتك، وليس Gem Wallet. تختلف رسوم الشبكة حسب استخدام الشبكة.
 info_transaction_error_description = تعذّر إتمام المعاملة بسبب خطأ، مثل عدم كفاية الرصيد، أو إدخال غير صحيح، أو رفض من قِبل الشبكة. يُرجى مراجعة التفاصيل والمحاولة مرة أخرى.
+info_transaction_refunded_description = تعذّر إتمام عملية التبديل، لذا أعاد المزود الأموال إلى محفظتك.
 info_transaction_pending_description = تم إرسال المعاملة وهي بانتظار التأكيد على الشبكة. قد تختلف أوقات المعالجة. يُرجى مراجعة التحديثات.
 info_estimated_confirmation_description = يعتمد هذا التقدير على رسوم المعاملة ونشاط شبكة %@ الحالي. قد يتغير وقت التأكيد الفعلي وهو غير مضمون.
 info_transaction_success_description = تم إتمام المعاملة وتأكيدها على الشبكة. يمكنك مراجعة التفاصيل للتحقق من حالتها.
 info_lock_time_description = وقت القفل، المعروف أيضًا بفترة إلغاء الربط أو إلغاء التجميد، هو المدة التي لا يمكن خلالها الوصول إلى الأصول المخزّنة بعد أن تقرر إلغاء تخزينها.
+info_stake_activating_description = تم استلام حصتك ويجري إعدادها لكسب المكافآت. تصبح نشطة دون أي إجراء منك؛ يعتمد الانتظار على الشبكة ومزوّد التخزين.
 info_price_impact_description = تأثير السعر هو التغيير في سعر الرمز المميز الناتج عن حجم تداولك. يعني ارتفاع تأثير السعر أنك ستتلقى عددًا أقل من الرموز المميزة بسبب انخفاض السيولة أو حجم الطلب الكبير.
 info_slippage_description = يشير الانزلاق إلى الفرق بين السعر المتوقع للتداول والسعر الفعلي الذي يتم تنفيذه به.
 info_asset_status_unverified_description = لم يتم التحقق من الرموز غير المُوثَّقة بشكل كافٍ من قِبل خدمات خارجية موثوقة. قد تظهر في محفظتك نتيجةً لعمليات الإنزال الجوي، أو التحويلات، أو الاستيراد اليدوي.
@@ -723,7 +738,7 @@ rewards_title = مكافآت
 rewards_share_text = انضم إلى Gem Wallet عبر رابط الإحالة الخاص بي واربح مكافآت: %@
 rewards_my_referral_code = رمز الإحالة الخاص بي
 rewards_invite_friends_title = ادعُ الأصدقاء
-rewards_invite_friends_description = اكسب %@ من النقاط عن كل صديق ينضم.
+rewards_invite_friends_description = اكسب %@ عن كل صديق ينضم.
 rewards_referral_code = رمز الإحالة
 rewards_invited_by = بدعوة من
 rewards_points = نقاط

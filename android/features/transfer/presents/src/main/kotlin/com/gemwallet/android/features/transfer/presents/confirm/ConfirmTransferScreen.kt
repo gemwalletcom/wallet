@@ -8,22 +8,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -36,12 +34,15 @@ import com.gemwallet.android.features.transfer.presents.confirm.components.FeeDe
 import com.gemwallet.android.features.transfer.presents.confirm.components.confirmBalanceChangesContent
 import com.gemwallet.android.features.transfer.viewmodels.confirm.ConfirmTransferViewModel
 import com.gemwallet.android.features.transfer.viewmodels.confirm.models.GetAssetAction
+import com.gemwallet.android.features.transfer.viewmodels.confirm.models.listItem
+import com.gemwallet.android.features.transfer.viewmodels.confirm.models.verificationListItem
 import com.gemwallet.android.model.AuthRequest
 import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.InfoBottomSheet
 import com.gemwallet.android.ui.components.RefreshOnTimer
 import com.gemwallet.android.ui.components.WebView
 import com.gemwallet.android.ui.components.buttons.MainActionButton
+import com.gemwallet.android.ui.components.dialog.ErrorDialog
 import com.gemwallet.android.ui.components.infoSheet
 import com.gemwallet.android.ui.components.list_head.TransactionListHead
 import com.gemwallet.android.ui.components.list_item.GemListRowView
@@ -71,9 +72,9 @@ import com.gemwallet.android.ui.style.icon
 import com.gemwallet.android.ui.theme.paddingDefault
 import com.wallet.core.primitives.AssetId
 import com.wallet.core.primitives.ChainAddress
-import uniffi.gemstone.GemConfirmAction
 import uniffi.gemstone.GemConfirmDetails
 import uniffi.gemstone.GemConfirmRowContent
+import uniffi.gemstone.GemConfirmRowLink
 import uniffi.gemstone.GemConfirmSection
 import uniffi.gemstone.GemInfoTopic
 import uniffi.gemstone.SimulationResult
@@ -100,7 +101,6 @@ fun ConfirmTransferScreen(
 
     val context = LocalContext.current
     val transactionRows by viewModel.transactionRows.collectAsStateWithLifecycle()
-    val feeListItem by viewModel.feeListItem.collectAsStateWithLifecycle()
     val balanceChangeRows by viewModel.balanceChangeRows.collectAsStateWithLifecycle()
     val loadError by viewModel.loadError.collectAsStateWithLifecycle()
     val sections by viewModel.sections.collectAsStateWithLifecycle()
@@ -133,11 +133,19 @@ fun ConfirmTransferScreen(
     }
     val isShowBottomSheetInfo by viewModel.isErrorSheetVisible.collectAsStateWithLifecycle()
     val sentTransactionHash by viewModel.sentTransactionHash.collectAsStateWithLifecycle()
+    val haptic = LocalHapticFeedback.current
 
     LaunchedEffect(sentTransactionHash) {
         sentTransactionHash?.let {
+            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
             viewModel.onSentHandled()
             finishAction(it)
+        }
+    }
+
+    LaunchedEffect(executeErrorText) {
+        if (executeErrorText != null) {
+            haptic.performHapticFeedback(HapticFeedbackType.Reject)
         }
     }
 
@@ -169,16 +177,7 @@ fun ConfirmTransferScreen(
                 state = buttonState,
                 icon = button.icon.icon(),
                 onClick = {
-                    when (viewModel.action()) {
-                        GemConfirmAction.EXECUTE -> {
-                            viewModel.startExecute()
-                            context.requestAuth(AuthRequest.Confirmation, onCancel = viewModel::cancelExecute, onSuccess = viewModel::submit)
-                        }
-
-                        GemConfirmAction.LOAD -> viewModel.load()
-
-                        null -> Unit
-                    }
+                    viewModel.confirm { onCancel, onSuccess -> context.requestAuth(AuthRequest.Confirmation, onCancel, onSuccess) }
                 },
             )
         },
@@ -223,15 +222,11 @@ fun ConfirmTransferScreen(
                                     onClick = { onOpenAddress(ChainAddress(row.row.chain.toChain(), row.row.address)) },
                                 )
 
-                                is GemConfirmRowContent.PaymentAsset -> ListItem(
+                                is GemConfirmRowContent.PaymentAsset -> ConfirmLinkItem(
                                     model = ListItemModel(title = row.title.text(context), subtitle = row.symbol),
                                     listPosition = listPosition,
-                                    modifier = if (row.selectable) Modifier.clickable { onSelectPaymentAsset(row.assetIds.mapNotNull { it.toAssetId() }) } else Modifier,
-                                    accessory = if (row.selectable) {
-                                        { DataBadgeChevron() }
-                                    } else {
-                                        null
-                                    },
+                                    link = row.link,
+                                    onClick = { onSelectPaymentAsset(row.assetIds.mapNotNull { it.toAssetId() }) },
                                 )
 
                                 GemConfirmRowContent.Details -> Unit
@@ -261,30 +256,24 @@ fun ConfirmTransferScreen(
 
                     is GemConfirmSection.BalanceChanges -> confirmBalanceChangesContent(balanceChangeRows)
 
-                    GemConfirmSection.NetworkFee, GemConfirmSection.Verification -> {
-                        item {
-                            feeListItem?.let {
-                                val onSelect: (() -> Unit)? = when {
-                                    verification != null -> viewModel::showVerification
-
-                                    feeRow?.opensDetails == true -> {
-                                        { showSelectTxSpeed = true }
-                                    }
-
-                                    else -> null
-                                }
-                                ListItem(
-                                    model = it,
-                                    listPosition = ListPosition.Single,
-                                    modifier = if (onSelect != null) Modifier.clickable(onClick = onSelect) else Modifier,
-                                    accessory = if (onSelect != null) {
-                                        { DataBadgeChevron() }
-                                    } else {
-                                        null
-                                    },
-                                )
-                            }
+                    GemConfirmSection.NetworkFee -> item {
+                        feeRow?.let { row ->
+                            ConfirmLinkItem(
+                                model = row.listItem(context),
+                                listPosition = ListPosition.Single,
+                                link = row.link,
+                                onClick = { showSelectTxSpeed = true },
+                            )
                         }
+                    }
+
+                    GemConfirmSection.Verification -> item {
+                        ConfirmLinkItem(
+                            model = verificationListItem(context),
+                            listPosition = ListPosition.Single,
+                            link = GemConfirmRowLink.ENABLED,
+                            onClick = viewModel::showVerification,
+                        )
                     }
 
                     is GemConfirmSection.Error -> Unit
@@ -358,31 +347,36 @@ fun ConfirmTransferScreen(
     }
 
     if (isVerificationFailed) {
-        AlertDialog(
-            onDismissRequest = viewModel::dismissVerificationError,
-            confirmButton = {
-                Button(viewModel::dismissVerificationError) { Text(stringResource(R.string.common_done)) }
-            },
-            text = {
-                Text(stringResource(R.string.errors_error_occurred))
-            },
+        ErrorDialog(
+            message = stringResource(R.string.errors_error_occurred),
+            onDismiss = viewModel::dismissVerificationError,
         )
     }
 
-    executeErrorText?.let { errorText ->
-        AlertDialog(
-            onDismissRequest = viewModel::dismissExecuteError,
-            confirmButton = {
-                Button(viewModel::dismissExecuteError) { Text(stringResource(R.string.common_done)) }
-            },
-            title = {
-                Text(stringResource(R.string.errors_transfer_error))
-            },
-            text = {
-                Text(errorText)
-            },
-        )
-    }
+    ErrorDialog(
+        message = executeErrorText,
+        onDismiss = viewModel::dismissExecuteError,
+        title = stringResource(R.string.errors_transfer_error),
+    )
+}
+
+@Composable
+private fun ConfirmLinkItem(model: ListItemModel, listPosition: ListPosition, link: GemConfirmRowLink, onClick: () -> Unit) {
+    ListItem(
+        model = model,
+        listPosition = listPosition,
+        modifier = when (link) {
+            GemConfirmRowLink.ENABLED -> Modifier.clickable(onClick = onClick)
+            GemConfirmRowLink.NONE, GemConfirmRowLink.DISABLED -> Modifier
+        },
+        accessory = when (link) {
+            GemConfirmRowLink.NONE -> null
+
+            GemConfirmRowLink.ENABLED, GemConfirmRowLink.DISABLED -> {
+                { DataBadgeChevron() }
+            }
+        },
+    )
 }
 
 @Composable
@@ -400,7 +394,7 @@ private fun ConfirmDetailsRow(item: GemConfirmDetails, listPosition: ListPositio
             listPosition = listPosition,
         )
 
-        is GemConfirmDetails.PerpetualAutoclose -> GemListRowView(row = item.row, listPosition = listPosition)
+        is GemConfirmDetails.PerpetualModify -> GemListRowView(row = item.row, listPosition = listPosition)
     }
 }
 

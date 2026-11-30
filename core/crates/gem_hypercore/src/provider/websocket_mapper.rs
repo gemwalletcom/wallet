@@ -1,4 +1,7 @@
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    error::Error,
+};
 
 use primitives::{PerpetualMarketData, PerpetualPosition};
 
@@ -24,7 +27,7 @@ pub fn account_subscriptions(address: String, dexes: &[PerpDex]) -> Vec<Hyperliq
         .collect()
 }
 
-pub fn parse_websocket_data(data: &[u8]) -> Result<HyperliquidSocketMessage, serde_json::Error> {
+pub fn parse_websocket_data(data: &[u8]) -> Result<HyperliquidSocketMessage, Box<dyn Error + Send + Sync>> {
     let raw: RawSocketMessage = serde_json::from_slice(data)?;
 
     match raw {
@@ -37,7 +40,7 @@ pub fn parse_websocket_data(data: &[u8]) -> Result<HyperliquidSocketMessage, ser
             })
         }
         RawSocketMessage::SpotState(data) => Ok(HyperliquidSocketMessage::SpotState {
-            balance: map_perpetual_balance_from_spot(&data.spot_state),
+            balance: map_perpetual_balance_from_spot(&data.spot_state)?,
         }),
         RawSocketMessage::OpenOrders(data) => Ok(HyperliquidSocketMessage::OpenOrders { dex: data.dex, orders: data.orders }),
         RawSocketMessage::Candle(candlestick) => Ok(HyperliquidSocketMessage::Candle { candle: candlestick.into() }),
@@ -130,7 +133,7 @@ fn is_on(dex: PerpDex, position: &PerpetualPosition) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::{Chain, PerpetualDirection, PerpetualMarginType, PerpetualTriggerOrder};
+    use primitives::{Chain, PerpetualBalance, PerpetualDirection, PerpetualMarginType, PerpetualTriggerOrder};
 
     #[test]
     fn test_parse_all_mids() {
@@ -144,7 +147,7 @@ mod tests {
             HashMap::from([("BTC".to_string(), 84779.5), ("ETH".to_string(), 2499.55), ("kPEPE".to_string(), 0.004675)]),
             "spot (@107, PURR/USDC) and outcome (#141870) mids are not perpetuals"
         );
-        assert_eq!(prices(br#"{"channel":"allMids","data":{"dex":"xyz","mids":{"xyz:NVDA":"222.165"}}}"#), HashMap::from([("xyz:NVDA".to_string(), 222.165)]));
+        assert_eq!(prices(include_bytes!("../../testdata/ws_all_mids_xyz.json")), HashMap::from([("xyz:NVDA".to_string(), 222.165)]));
     }
 
     #[test]
@@ -263,9 +266,14 @@ mod tests {
             panic!("expected SpotState");
         };
 
-        assert_eq!(balance.available, 3.797316);
-        assert_eq!(balance.reserved, 4.331289 - 3.797316);
-        assert_eq!(balance.withdrawable, 3.797316);
+        assert_eq!(
+            balance,
+            PerpetualBalance {
+                available: 0.0,
+                reserved: 4.331289,
+                withdrawable: 0.0,
+            }
+        );
     }
 
     #[test]
@@ -302,7 +310,7 @@ mod tests {
         let btc = PerpetualPosition::mock_with_coin("BTC");
         let nvda = PerpetualPosition::mock_with_coin("xyz:NVDA");
 
-        let diff = diff_clearinghouse_positions(PerpDex::Main, vec![], vec![btc.clone(), nvda.clone()]);
+        let diff = diff_clearinghouse_positions(PerpDex::Main, vec![], vec![btc.clone(), nvda]);
 
         assert_eq!(diff.delete_position_ids, vec![btc.id], "a main dex snapshot leaves the xyz positions alone");
         assert!(diff.positions.is_empty());

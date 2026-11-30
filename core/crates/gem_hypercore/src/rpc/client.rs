@@ -14,7 +14,7 @@ use crate::models::{
     portfolio::HypercorePortfolioResponse,
     position::AssetPositions,
     referral::Referral,
-    spot::{OrderbookResponse, SpotMeta},
+    spot::{OrderbookResponse, SpotMeta, SpotMetaAndAssetContexts},
     user::{AgentSession, DelegatorHistoryUpdate, LedgerUpdate, UserAbstractionMode, UserFee, UserRole},
 };
 use async_trait::async_trait;
@@ -125,6 +125,10 @@ impl<C: Client> HyperCoreClient<C> {
         self.info(InfoRequest::SpotMeta).await
     }
 
+    pub async fn get_spot_meta_and_asset_contexts(&self) -> Result<SpotMetaAndAssetContexts, Box<dyn Error + Send + Sync>> {
+        self.info(InfoRequest::SpotMetaAndAssetCtxs).await
+    }
+
     pub async fn get_spot_orderbook(&self, coin: &str) -> Result<OrderbookResponse, Box<dyn Error + Send + Sync>> {
         self.info(InfoRequest::L2Book { coin: coin.to_string() }).await
     }
@@ -221,6 +225,7 @@ impl<C: Client> chain_traits::ChainProvider for HyperCoreClient<C> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chain_traits::node_check::WalletProbe;
     use gem_client::testkit::MockClient;
     use serde_json::json;
 
@@ -237,7 +242,11 @@ mod tests {
 
         assert_eq!(status.latest_block_number, None);
 
-        let report = provider.check_node(&NodeCheckRequest::Basic, &NodeSyncStatus::in_sync(), Duration::ZERO).await;
+        let request = NodeCheckRequest::Wallet(WalletProbe {
+            address: "0x123".to_string(),
+            transaction_id: None,
+        });
+        let report = provider.check_node(&request, &NodeSyncStatus::in_sync(), Duration::ZERO).await;
 
         assert_eq!(report.checks.len(), 1);
         assert_eq!(report.checks[0].method, "all_mids");

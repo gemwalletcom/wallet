@@ -4,6 +4,7 @@ import BigInt
 import Foundation
 import typealias Gemstone.AssetId
 import typealias Gemstone.Currency
+import enum Gemstone.GemInfoTopic
 import struct Gemstone.GemSwapPairFailure
 import struct Gemstone.GemSwapPairSelection
 import struct Gemstone.GemSwapPairSuggestion
@@ -28,10 +29,10 @@ import Primitives
 import PrimitivesTestKit
 
 public final class GemSwapQuoteServiceMock: GemSwapQuoteServiceProtocol, @unchecked Sendable {
-    public var isAvailableValue = true
+    public var unavailableTopicValue: GemInfoTopic?
 
-    public func isAvailable() -> Bool {
-        isAvailableValue
+    public func unavailableTopic() -> GemInfoTopic? {
+        unavailableTopicValue
     }
 
     private let quotes: @Sendable (BigInt) async throws -> [SwapperQuote]
@@ -90,8 +91,8 @@ public final class GemSwapQuoteServiceMock: GemSwapQuoteServiceProtocol, @unchec
         storedSlippageBps = bps
     }
 
-    public func amountForPercent(available: BigInt, percent: UInt32) -> BigInt {
-        available * BigInt(percent) / BigInt(100)
+    public func amountForPercent(available: BigUInt, percent: UInt32) -> BigUInt {
+        available * BigUInt(percent) / BigUInt(100)
     }
 
     public func selectPairAsset(selection: GemSwapPairSelection, side: GemSwapSide, assetId: AssetId) -> GemSwapPairSelection {
@@ -147,7 +148,7 @@ private extension SwapperQuote {
             minFromValue: minFromValue,
             toAddress: request.destinationAddress,
             toValue: toValue,
-            providerData: SwapProviderData(provider: data.provider.id, protocolName: data.provider.protocol),
+            providerData: SwapProviderData(provider: data.provider.id),
             slippageBps: data.slippageBps,
             slippageMode: request.options.slippage.mode,
             etaInSeconds: etaInSeconds,

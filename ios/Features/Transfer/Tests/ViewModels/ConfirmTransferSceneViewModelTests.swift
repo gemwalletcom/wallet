@@ -7,22 +7,15 @@ import func Gemstone.addressCopy
 import struct Gemstone.AssetPrice
 import func Gemstone.confirmErrorInfo
 import func Gemstone.feeAmount
-import class Gemstone.GemAssetConfigService
 import struct Gemstone.GemBalanceRequirement
 import enum Gemstone.GemConfirmError
 import struct Gemstone.GemConfirmFailure
 import struct Gemstone.GemConfirmFee
-import enum Gemstone.GemConfirmRowContent
 import enum Gemstone.GemFeeRateKind
 import enum Gemstone.GemListRow
-import protocol Gemstone.GemNameServiceProtocol
-import enum Gemstone.GemRowMenuItem
 import struct Gemstone.GemTransferData
 import struct Gemstone.PaymentInvoice
-import struct Gemstone.PaymentQuote
 import struct Gemstone.PaymentVerification
-import struct Gemstone.SimulationPayloadField
-import enum Gemstone.TransactionInputType
 import func Gemstone.walletRow
 import GemstonePrimitives
 import GemstonePrimitivesTestKit
@@ -53,7 +46,7 @@ struct ConfirmTransferSceneViewModelTests {
             rows: { _ in [.paymentAsset(
                 title: .payWith,
                 symbol: "ETH",
-                selectable: true,
+                link: .enabled,
                 assetIds: [Asset.mock(id: .mock(chain: .ethereum), name: "Ethereum", symbol: "ETH", decimals: 18).id, Asset.mock(id: .mock(chain: .smartChain), name: "BNB", symbol: "BNB", decimals: 18).id],
             )] },
         )
@@ -67,7 +60,7 @@ struct ConfirmTransferSceneViewModelTests {
             Issue.record("Expected the asset picker")
             return
         }
-        #expect(selection == .payment([Asset.mock(id: .mock(chain: .ethereum), name: "Ethereum", symbol: "ETH", decimals: 18).id, Asset.mock(id: .mock(chain: .smartChain), name: "BNB", symbol: "BNB", decimals: 18).id]))
+        #expect(selection == .payment(assetIds: [Asset.mock(id: .mock(chain: .ethereum), name: "Ethereum", symbol: "ETH", decimals: 18).id, Asset.mock(id: .mock(chain: .smartChain), name: "BNB", symbol: "BNB", decimals: 18).id]))
 
         model.selectPaymentAsset(.mock(id: .mock(chain: .smartChain), name: "BNB", symbol: "BNB", decimals: 18))
         await model.load()
@@ -211,10 +204,10 @@ struct ConfirmTransferSceneViewModelTests {
         model.state = .mock(screen: .mock(phase: .failed, failure: GemConfirmFailure(stage: .load, error: .Load(msg: "test"))))
         let errorFeeItem = model.itemModel(for: .networkFee)
 
-        if case let .networkFee(listItem, selectable) = errorFeeItem {
+        if case let .networkFee(listItem, link) = errorFeeItem {
             #expect(listItem.subtitle == "-")
             #expect(listItem.subtitleExtra == nil)
-            #expect(selectable)
+            #expect(link == .enabled)
         } else {
             Issue.record("Expected network fee item model for error state")
         }
@@ -223,9 +216,9 @@ struct ConfirmTransferSceneViewModelTests {
         model.state = .mock(load: .mock(fee: fee), screen: .mock(phase: .ready, hasFee: true))
         let loadedFeeItem = model.itemModel(for: .networkFee)
 
-        if case let .networkFee(listItem, selectable) = loadedFeeItem {
+        if case let .networkFee(listItem, link) = loadedFeeItem {
             #expect(listItem.subtitle != nil)
-            #expect(selectable)
+            #expect(link == .enabled)
         } else {
             Issue.record("Expected network fee item model with loaded fee")
         }
@@ -245,10 +238,10 @@ struct ConfirmTransferSceneViewModelTests {
         model.state = .mock(load: .mock())
         let reloadingFeeItem = model.itemModel(for: .networkFee)
 
-        if case let .networkFee(listItem, selectable) = reloadingFeeItem {
+        if case let .networkFee(listItem, link) = reloadingFeeItem {
             #expect(listItem.subtitle == nil)
             #expect(listItem.hasSubtitlePlaceholder)
-            #expect(selectable)
+            #expect(link == .enabled)
         } else {
             Issue.record("Expected network fee item model while reloading")
         }
@@ -318,11 +311,11 @@ struct ConfirmTransferSceneViewModelTests {
         await confirmation { reloading in
             confirmationMock.onLoad = {
                 let feeItem = model.itemModel(for: .networkFee)
-                guard case let .networkFee(listItem, selectable) = feeItem else { return }
+                guard case let .networkFee(listItem, link) = feeItem else { return }
                 #expect(model.state.screen.phase == .loading)
                 #expect(model.state.fee != nil)
                 #expect(listItem.hasSubtitlePlaceholder)
-                #expect(selectable)
+                #expect(link == .enabled)
                 reloading()
             }
             model.changeFeeSelection(.priority(priority: .fast))
@@ -408,7 +401,7 @@ struct ConfirmTransferSceneViewModelTests {
         let rows = [
             GemListRow.field(
                 title: .rowTitle(title: .contract),
-                value: .address(display: "0x1111...1111", copy: addressCopy(chain: Chain.ethereum.rawValue, address: "0x1111111111111111111111111111111111111111"), explorer: BlockExplorerLink.mock().toGem(), menu: []),
+                value: .address(text: "0x1111...1111", copy: addressCopy(chain: Chain.ethereum.rawValue, address: "0x1111111111111111111111111111111111111111"), explorer: BlockExplorerLink.mock().toGem(), menu: []),
             ),
             GemListRow.field(title: .rowTitle(title: .method), value: .text(text: "Approve")),
         ]
@@ -431,6 +424,7 @@ struct ConfirmTransferSceneViewModelTests {
                         title: .wallet,
                         wallet: walletRow(wallet: Wallet.mock().toGem()),
                         menu: [.copy(copy: addressCopy(chain: Chain.ethereum.rawValue, address: "0x1"))],
+                        action: nil,
                     )),
                     .row(row: .network(title: .network, chain: Chain.ethereum.rawValue, name: "Ethereum")),
                 ]

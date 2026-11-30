@@ -10,7 +10,6 @@ import com.gemwallet.android.application.session.cases.GetSession
 import com.gemwallet.android.domains.asset.chain
 import com.gemwallet.android.domains.confirm.applicationMetadata
 import com.gemwallet.android.domains.confirm.asset
-import com.gemwallet.android.domains.confirm.nftAsset
 import com.gemwallet.android.domains.confirm.pack
 import com.gemwallet.android.domains.confirm.unpackTransferData
 import com.gemwallet.android.ext.toGem
@@ -18,12 +17,9 @@ import com.gemwallet.android.ext.toIdentifier
 import com.gemwallet.android.ext.toPrimitives
 import com.gemwallet.android.features.transfer.viewmodels.confirm.models.AcquireAssetRequest
 import com.gemwallet.android.features.transfer.viewmodels.confirm.models.ConfirmErrorUIModel
-import com.gemwallet.android.features.transfer.viewmodels.confirm.models.listItem
-import com.gemwallet.android.features.transfer.viewmodels.confirm.models.verificationListItem
 import com.gemwallet.android.math.numberFormat
 import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.infoSheet
-import com.gemwallet.android.ui.components.list_item.ListItemModel
 import com.gemwallet.android.ui.localization.broadcastLabel
 import com.gemwallet.android.ui.localization.label
 import com.gemwallet.android.ui.localization.text
@@ -42,7 +38,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -80,9 +75,7 @@ import uniffi.gemstone.GemListRow
 import uniffi.gemstone.GemNetworkFeeScreen
 import uniffi.gemstone.GemRefreshKind
 import uniffi.gemstone.GemSubmitResult
-import uniffi.gemstone.GemTransferAmountResult
 import uniffi.gemstone.GemTransferData
-import uniffi.gemstone.PerpetualProvider
 import uniffi.gemstone.SimulationResult
 import uniffi.gemstone.TransactionInputType
 import javax.inject.Inject
@@ -267,11 +260,6 @@ class ConfirmTransferViewModel @Inject constructor(
         if (screen.value.presentsSheet()) isErrorSheetVisible.value = true
     }
 
-    val feeListItem: StateFlow<ListItemModel?> = combine(feeRow, verification) { feeRow, verification ->
-        verification?.let { verificationListItem(context) } ?: feeRow?.listItem(context)
-    }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-
     val balanceChangeRows: StateFlow<List<GemListRow>> = sections.map { sections -> sections.filterIsInstance<GemConfirmSection.BalanceChanges>().firstOrNull()?.rows.orEmpty() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -304,29 +292,35 @@ class ConfirmTransferViewModel @Inject constructor(
         reload.tryEmit(Unit)
     }
 
-    fun action(): GemConfirmAction? = screen.value.action()
+    fun confirm(requestAuth: (onCancel: () -> Unit, onSuccess: () -> Unit) -> Unit) {
+        when (screen.value.action()) {
+            GemConfirmAction.EXECUTE -> {
+                executeError.value = null
+                screen.update { it.onExecuteStarted() }
+                requestAuth({ screen.update { it.onExecuteCancelled() } }, ::submit)
+            }
+
+            GemConfirmAction.LOAD -> load()
+
+            null -> Unit
+        }
+    }
 
     fun dismissExecuteError() {
         executeError.value = null
     }
 
-    fun startExecute() {
-        executeError.value = null
-        screen.update { it.onExecuteStarted() }
-    }
-
-    fun cancelExecute() = screen.update { it.onExecuteCancelled() }
-
-    fun submit() = viewModelScope.launch {
+    private fun submit() = viewModelScope.launch {
         val session = confirmation.value ?: return@launch
 
         try {
-            val (transactionHash, message) = when (val result = withContext(ioDispatcher) { session.submit() }) {
-                is GemSubmitResult.Signed -> result.data.first() to result.message
-                is GemSubmitResult.Sent -> result.hashes.last() to result.message
+            val result = withContext(ioDispatcher) { session.submit() }
+            val message = when (result) {
+                is GemSubmitResult.Signed -> result.message
+                is GemSubmitResult.Sent -> result.message
             }
             message?.let { toastPresenter.emitToast(ToastMessage(it.text(context), it.iconRes())) }
-            _sentTransactionHash.value = transactionHash
+            _sentTransactionHash.value = checkNotNull(result.transactionId())
         } catch (error: CancellationException) {
             throw error
         } catch (_: GemConfirmException.Cancelled) {

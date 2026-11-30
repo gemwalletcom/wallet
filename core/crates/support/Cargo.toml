@@ -4,15 +4,11 @@ edition = { workspace = true }
 version = { workspace = true }
 
 [features]
-testkit = []
 
 [dependencies]
-chrono = { workspace = true }
-hex = { workspace = true }
-hmac = { workspace = true }
-sha2 = { workspace = true }
+gem_hash = { path = "../gem_hash" }
 url = { workspace = true }
 primitives = { path = "../primitives" }
+links = { path = "../links" }
 
 [dev-dependencies]
-primitives = { path = "../primitives", features = ["testkit"] }

@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
-use chrono::{DateTime, Utc};
-use primitives::{Device, OptionStringExt, SupportAgent, SupportMessage, SupportMessageImage, SupportMessageSender, SupportMessageStatus, SupportTyping, SupportTypingStatus};
+use primitives::{DateTime, Device, OptionStringExt, SupportAgent, SupportMessage, SupportMessageImage, SupportMessageSender, SupportMessageStatus, SupportTyping, SupportTypingStatus};
 use serde::{Deserialize, Serialize};
 
 use super::constants::{CHATWOOT_CONTENT_TYPE_TEXT, CHATWOOT_DELIVERY_STATUS_DELIVERED, CHATWOOT_DELIVERY_STATUS_READ, CHATWOOT_DELIVERY_STATUS_SENT, CHATWOOT_FILE_TYPE_IMAGE};
@@ -38,14 +37,14 @@ impl From<MessageType> for i32 {
 #[serde(untagged)]
 pub enum ChatwootDateTime {
     UnixTimestamp(i64),
-    Rfc3339(DateTime<Utc>),
+    Rfc3339(DateTime),
 }
 
 impl ChatwootDateTime {
-    fn datetime(&self) -> Option<DateTime<Utc>> {
+    fn datetime(&self) -> DateTime {
         match self {
-            Self::UnixTimestamp(value) => datetime_from_unix_timestamp(*value),
-            Self::Rfc3339(value) => Some(*value),
+            Self::UnixTimestamp(value) => DateTime::from_timestamp(*value),
+            Self::Rfc3339(value) => *value,
         }
     }
 }
@@ -105,17 +104,13 @@ pub struct Message {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Meta {
     pub sender: Sender,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CustomAttributes {
-    pub device_id: Option<String>,
+    pub hmac_verified: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Sender {
     pub name: Option<String>,
-    pub custom_attributes: Option<CustomAttributes>,
+    pub identifier: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -139,8 +134,8 @@ pub struct Attachment {
 
 impl ChatwootWebhookPayload {
     pub fn get_device_id(&self) -> Option<String> {
-        let attrs = self.conversation.as_ref().map(|c| &c.meta).or(self.meta.as_ref())?.sender.custom_attributes.as_ref()?;
-        attrs.device_id.clone()
+        let meta = self.conversation.as_ref().map(|c| &c.meta).or(self.meta.as_ref())?;
+        if meta.hmac_verified == Some(true) { meta.sender.identifier.clone() } else { None }
     }
 
     pub fn is_public_outgoing_message(&self) -> bool {
@@ -161,7 +156,7 @@ impl ChatwootWebhookPayload {
             self.private,
             sender,
             SupportMessageStatus::Sent,
-            self.created_at.as_ref()?.datetime()?,
+            self.created_at.as_ref()?.datetime(),
             &self.attachments,
         )
     }
@@ -209,7 +204,7 @@ impl Message {
             private,
             sender,
             support_delivery_status(self.status.as_deref()),
-            datetime_from_unix_timestamp(self.created_at)?,
+            DateTime::from_timestamp(self.created_at),
             &self.attachments,
         )
     }
@@ -269,13 +264,15 @@ pub(crate) struct ChatwootMessagesResponse {
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct ChatwootContactUpdate {
     pub(crate) identifier: String,
+    pub(crate) identifier_hash: String,
     pub(crate) custom_attributes: HashMap<String, String>,
 }
 
 impl ChatwootContactUpdate {
-    pub(crate) fn new(device: &Device) -> Self {
+    pub(crate) fn new(device: &Device, identifier_hash: String) -> Self {
         Self {
             identifier: device.id.clone(),
+            identifier_hash,
             custom_attributes: HashMap::from([
                 ("device_id".to_string(), device.id.clone()),
                 ("app".to_string(), format!("Version {}, {}, {}", device.version, device.os, device.platform_store.name())),
@@ -321,16 +318,7 @@ pub(crate) fn support_public_messages(messages: &[Message]) -> Vec<SupportMessag
     messages.iter().filter_map(Message::support_public_message).collect()
 }
 
-fn support_message(
-    id: i64,
-    content: Option<&str>,
-    content_type: Option<&str>,
-    private: Option<bool>,
-    sender: SupportMessageSender,
-    status: SupportMessageStatus,
-    created_at: DateTime<Utc>,
-    attachments: &[Attachment],
-) -> Option<SupportMessage> {
+fn support_message(id: i64, content: Option<&str>, content_type: Option<&str>, private: Option<bool>, sender: SupportMessageSender, status: SupportMessageStatus, created_at: DateTime, attachments: &[Attachment]) -> Option<SupportMessage> {
     if private != Some(false) {
         return None;
     }
@@ -366,10 +354,6 @@ fn support_delivery_status(status: Option<&str>) -> SupportMessageStatus {
     }
 }
 
-fn datetime_from_unix_timestamp(value: i64) -> Option<DateTime<Utc>> {
-    DateTime::<Utc>::from_timestamp(value, 0)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -388,9 +372,10 @@ mod tests {
             ..Device::mock()
         };
 
-        let update = ChatwootContactUpdate::new(&device);
+        let update = ChatwootContactUpdate::new(&device, "test-identifier-hash".to_string());
 
         assert_eq!(update.identifier, "test-device-id");
+        assert_eq!(serde_json::to_value(&update).unwrap()["identifier_hash"], "test-identifier-hash");
         assert_eq!(update.custom_attributes.get("device_id").map(String::as_str), Some("test-device-id"));
         assert_eq!(update.custom_attributes.get("app").map(String::as_str), Some("Version 2.93, Android 11, APK Universal"));
         assert_eq!(update.custom_attributes.get("device").map(String::as_str), Some("Xiaomi Redmi Note 8 Pro"));
@@ -482,8 +467,15 @@ mod tests {
 
     #[test]
     fn test_parse_device_id() {
-        let payload: ChatwootWebhookPayload = serde_json::from_str(r#"{"event": "conversation_updated", "meta": {"sender": {"custom_attributes": {"device_id": "test-device"}}}}"#).unwrap();
-        assert_eq!(payload.get_device_id(), Some("test-device".to_string()));
+        let bound: ChatwootWebhookPayload = serde_json::from_str(r#"{"event": "conversation_updated", "meta": {"sender": {"identifier": "test-device"}, "hmac_verified": true}}"#).unwrap();
+        let unverified: ChatwootWebhookPayload = serde_json::from_str(r#"{"event": "conversation_updated", "meta": {"sender": {"identifier": "test-device"}, "hmac_verified": false}}"#).unwrap();
+        let unknown: ChatwootWebhookPayload = serde_json::from_str(r#"{"event": "conversation_updated", "meta": {"sender": {"identifier": "test-device"}, "hmac_verified": null}}"#).unwrap();
+        let claimed: ChatwootWebhookPayload = serde_json::from_str(r#"{"event": "conversation_updated", "meta": {"sender": {"identifier": null, "custom_attributes": {"device_id": "test-device"}}, "hmac_verified": true}}"#).unwrap();
+
+        assert_eq!(bound.get_device_id(), Some("test-device".to_string()));
+        assert_eq!(unverified.get_device_id(), None);
+        assert_eq!(unknown.get_device_id(), None);
+        assert_eq!(claimed.get_device_id(), None);
     }
 
     #[test]

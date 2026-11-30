@@ -5,19 +5,15 @@ edition = { workspace = true }
 
 [features]
 default = []
-reqwest = ["gem_client/reqwest"]
 signer = []
-testkit = []
-chain_integration_tests = ["reqwest", "settings/testkit"]
+chain_integration_tests = []
 
 [dependencies]
 async-trait = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
-chrono = { workspace = true }
 num-bigint = { workspace = true }
 alloy-primitives = { workspace = true }
-rmp-serde = { workspace = true }
 futures = { workspace = true }
 strum = { workspace = true }
 zeroize = { workspace = true }
@@ -28,12 +24,12 @@ gem_evm = { path = "../gem_evm" }
 serde_serializers = { path = "../serde_serializers" }
 number_formatter = { path = "../number_formatter" }
 primitives = { path = "../primitives" }
+date_time = { path = "../date_time", features = ["serde"] }
 chain_traits = { path = "../chain_traits" }
-k256 = { workspace = true }
 signer = { path = "../signer" }
 
 [dev-dependencies]
-gem_client = { path = "../gem_client", features = ["reqwest", "testkit"] }
+gem_reqwest = { path = "../gem_reqwest" }
+gem_hypercore = { path = ".", features = ["signer"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
-primitives = { path = "../primitives", features = ["testkit"] }
-settings = { path = "../settings", features = ["testkit"] }
+settings = { path = "../settings" }

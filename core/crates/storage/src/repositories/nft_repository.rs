@@ -1,17 +1,17 @@
-use chrono::NaiveDateTime;
 use diesel::prelude::*;
 use std::collections::{HashMap, HashSet};
 
-use primitives::{AssetLink, Chain, Diff, NFTAsset, NFTAssetId, NFTCollection, NFTCollectionId};
+use primitives::{AssetLink, Chain, DateTime, NFTAsset, NFTAssetId, NFTCollection, NFTCollectionId};
 
+use crate::diff;
 use crate::models::{NewNftAssetAssociationRow, NewNftAssetRow, NewNftCollectionRow, NftAssetRow, NftCollectionRow, nft_link::NftLinkRow, nft_report::NewNftReportRow};
 use crate::repositories::devices_repository::device_row;
-use crate::sql_types::{ChainRow, NftAssetIdRow, NftCollectionIdRow};
+use crate::sql_types::{ChainRow, DateTimeRow, NftAssetIdRow, NftCollectionIdRow};
 use crate::{DatabaseClient, DatabaseError, DieselResultExt};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NftCollectionFilter {
-    UpdatedSince(NaiveDateTime),
+    UpdatedSince(DateTime),
     Identifiers(Vec<String>),
 }
 
@@ -48,7 +48,7 @@ fn nft_collection_rows(client: &mut DatabaseClient, filters: Vec<NftCollectionFi
     let mut query = nft_collections.into_boxed();
     for filter in filters {
         match filter {
-            NftCollectionFilter::UpdatedSince(value) => query = query.filter(updated_at.gt(value)),
+            NftCollectionFilter::UpdatedSince(value) => query = query.filter(updated_at.gt(DateTimeRow::from(value))),
             NftCollectionFilter::Identifiers(values) => query = query.filter(identifier.eq_any(values)),
         }
     }
@@ -254,7 +254,7 @@ impl NftRepository for DatabaseClient {
         };
         let asset_ids = nft_asset_pks(self, asset_ids.iter().map(ToString::to_string).collect())?;
         let existing = get_nft_asset_association_ids_by_filter(self, vec![NftAssetAssociationFilter::AddressId(address_id), NftAssetAssociationFilter::Chains(chains)])?;
-        let diff = Diff::compare(asset_ids, existing);
+        let diff = diff::compare(asset_ids, existing);
         let to_insert: Vec<NewNftAssetAssociationRow> = diff.different.into_iter().map(|asset_id| NewNftAssetAssociationRow { address_id, nft_asset_id: asset_id }).collect();
         if !to_insert.is_empty() {
             add_nft_asset_associations(self, to_insert)?;
@@ -344,7 +344,7 @@ mod database_integration_tests {
                     id: "nft-test-device".to_string(),
                     ..Device::mock()
                 })?;
-                let device_id = client.get_device_row_id("nft-test-device")?;
+                let device_id = client.get_device_record("nft-test-device")?.id;
                 let wallet = client.get_or_create_wallet(NewWallet::mock(OWNER))?;
                 client.add_subscriptions(device_id, vec![(wallet.id, Chain::Ethereum, OWNER.to_string())])?;
                 client.set_nft_asset_associations(OWNER, vec![Chain::Ethereum], owned)?;
@@ -365,7 +365,7 @@ mod database_integration_tests {
         assert_eq!(assets[0].id, asset("1").id);
         assert_eq!(assets[0].collection_id, collection().id);
         let mut owned_ids = owned_ids;
-        owned_ids.sort_by_key(|id| id.to_string());
+        owned_ids.sort_by_key(ToString::to_string);
         assert_eq!(owned_ids, vec![asset("1").id, asset("2").id]);
         assert_eq!(count, 2);
     }

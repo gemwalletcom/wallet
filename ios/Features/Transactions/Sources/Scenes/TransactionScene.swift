@@ -15,8 +15,12 @@ public struct TransactionScene: View {
     }
 
     public var body: some View {
-        ListSectionView(sections: model.sections) { row in
-            content(for: row)
+        List {
+            GemGroupSections(groups: model.sections) { item in
+                if case let .transactionDetail(detail) = item {
+                    content(for: detail.row)
+                }
+            }
         }
         .accessibilityIdentifier("transaction_details")
         .contentMargins([.top], .small, for: .scrollContent)

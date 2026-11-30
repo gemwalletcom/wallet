@@ -6,6 +6,7 @@
   <string name="common_add">Ekle</string>
   <string name="common_close">Kapat</string>
   <string name="common_back">Geri</string>
+  <string name="common_available_in">%1$s sonra kullanılabilir.</string>
   <string name="common_maximum_value">Maksimum değer %1$s</string>
   <string name="common_minimum_value">Minimum değer %1$s</string>
   <string name="common_secret_phrase">Gizli İfade</string>
@@ -94,6 +95,8 @@
   <string name="wallet_sell">Sat</string>
   <string name="wallet_receive_collection">Koleksiyon Al</string>
   <string name="wallet_more">Daha Fazla</string>
+  <string name="wallet_backup">Yedekleme</string>
+  <string name="wallet_advanced">Gelişmiş</string>
   <string name="wallet_import_contract_address_field">Sözleşme veya Token ID</string>
   <string name="wallet_import_address_warning">Bu adrese ait bakiyeleri ve işlemleri görüntüleyebilirsiniz, ancak **para gönderemez veya satamazsınız**.</string>
   <string name="wallet_deposit">Para Yatır</string>
@@ -190,6 +193,7 @@
   <string name="errors_import_invalid_private_key">Geçersiz özel anahtar</string>
   <string name="errors_keystore_access">Bu cihazda bu cüzdanın anahtarlarına erişilemedi. Kurtarma ifadeniz varsa bu cüzdanı kaldırıp yeniden içe aktararak erişimi geri kazanabilirsiniz.</string>
   <string name="errors_wallet_account_missing">Bu cüzdanın bu ağ için hesabı yok</string>
+  <string name="errors_invalid_request">Bu istek geçersiz olduğundan tamamlanamıyor.</string>
   <string name="errors_invalid_url">Geçersiz URL</string>
   <string name="errors_error_occurred">Bir hata oluştu!</string>
   <string name="errors_invalid_network_id">Geçersiz Ağ Kimliği</string>
@@ -209,7 +213,8 @@
   <string name="errors_swap_no_quote_available">Kullanılabilir teklif yok.</string>
   <string name="errors_swap_not_supported_asset">Desteklenmeyen varlık.</string>
   <string name="errors_connections_no_supported_wallets">Desteklenen cüzdan yok.</string>
-  <string name="errors_connections_unsupported_chain">Sağlanan zincir desteklenmiyor.</string>
+  <string name="errors_connections_unsupported_chain">Bu bağlantı desteklenmeyen bir ağ gerektiriyor.</string>
+  <string name="errors_connections_unsupported_features">Bu bağlantı desteklenmeyen özellikler gerektiriyor.</string>
   <string name="errors_authentication_unavailable">Bu cihazda kimlik doğrulama ayarlanmamış. Cihaz ayarlarından biyometriyi veya bir parolayı açın.</string>
   <string name="errors_authentication_locked_out">Çok fazla başarısız deneme. Lütfen daha sonra tekrar deneyin.</string>
   <string name="errors_authentication_failed">Kimlik doğrulama başarısız oldu. Lütfen tekrar deneyin.</string>
@@ -318,6 +323,7 @@
   <string name="wallet_connect_permissions_view_balance">Bakiyenizi ve işlemlerinizi görüntüleme</string>
   <string name="wallet_connect_permissions_approval_requests">Onay istekleri gönderme</string>
   <string name="wallet_connect_request_expired">İstek süresi doldu</string>
+  <string name="wallet_connect_return_to_app">%1$s uygulamasına dönün</string>
   <string name="swap_you_pay">Ödeyeceğiniz</string>
   <string name="swap_you_receive">Alacağınız</string>
   <string name="swap_price_impact">Fiyat Etkisi</string>
@@ -377,6 +383,13 @@
   <string name="private_key_do_not_share_title">Özel Anahtarınızı paylaşmayın!</string>
   <string name="private_key_do_not_share_description">Birisi özel anahtarınızı ele geçirirse, bu hesabın tam kontrolüne sahip olacaktır!</string>
   <string name="private_key_screenshot_detected_description">Ekran görüntüleri diğer uygulamalar tarafından erişilebilir olabilir, bu şekilde kaydedilirse özel anahtarınız riske girebilir.</string>
+  <string name="private_key_export_reminder_intro">Özel anahtarınız bu hesaba tam erişim sağlar.</string>
+  <string name="private_key_export_reminder_keep_safe_subtitle">Ona sahip olan herkes bu hesabı kullanabilir.</string>
+  <string name="private_key_export_reminder_do_not_share_subtitle">Hiçbir kişi, web sitesi veya uygulama onu istememeli.</string>
+  <string name="private_key_export_reminder_no_recovery_title">Hırsızlığı Geri Alamayız</string>
+  <string name="private_key_export_reminder_no_recovery_subtitle">Biri fonlarınızı alırsa, geri verilemez.</string>
+  <string name="private_key_scope_shared">Bu anahtar, %1$s ağlarındaki hesaplarınızı da kontrol eder.</string>
+  <string name="private_key_accounts_info">Gizli İfadeniz bu hesapları zaten yedekliyor. Anahtarı yalnızca bir hesabı başka bir cüzdanda kullanmak için dışa aktarın.</string>
   <string name="social_x">X (eski adıyla Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>
@@ -460,7 +473,7 @@
   <string name="verify_phrase_title">Onayla</string>
   <string name="warnings_externally_controlled_account">Bu %1$s hesabı başka biri tarafından kontrol ediliyor olabilir. Hesabı sizin kontrol ettiğinizden emin olmadıkça bu hesaba para göndermeyin, aksi takdirde varlıklarınızı kalıcı olarak kaybedebilirsiniz.</string>
   <string name="sell_title">%1$s sat</string>
-  <string name="info_region_unavailable_description">Bu özellik bölgenizde kullanılamıyor. Kullanılabilirlik, yerel kurallara ve sağlayıcıların gereksinimlerine bağlıdır.</string>
+  <string name="info_region_unavailable_description">Bu özellik bölgenizde (%1$s) kullanılamıyor. Kullanılabilirlik, yerel kurallara ve sağlayıcıların gereksinimlerine bağlıdır. Bölgeniz IP adresinize göre belirlenir.</string>
   <string name="info_network_fee_title">Ağ Ücreti</string>
   <string name="info_watch_wallet_title">İzleme Cüzdanı</string>
   <string name="info_watch_wallet_description">Erişiminizin olmadığı, ancak işlemlerini ve hareketlerini izleyebileceğiniz bir cüzdan.</string>
@@ -468,10 +481,12 @@
   <string name="info_payment_verification_description">Satıcı ödemeden önce ek bilgi gerektiriyor.</string>
   <string name="info_network_fee_description">%1$s ağındaki her işlem, işleminizi gerçekleştirmek için madencilere Gem Wallet\'a değil, %2$s cinsinden bir ücret ödenmesini gerektirir. Ağ ücretleri ağ kullanımına göre değişir.</string>
   <string name="info_transaction_error_description">İşlem, yetersiz fon, geçersiz giriş veya ağ tarafından reddedilme gibi bir hata nedeniyle tamamlanamadı. Lütfen ayrıntıları inceleyin ve tekrar deneyin.</string>
+  <string name="info_transaction_refunded_description">Takas tamamlanamadı, bu nedenle sağlayıcı fonları cüzdanınıza iade etti.</string>
   <string name="info_transaction_pending_description">İşlem gönderildi ve ağda onay bekleniyor. İşlem süreleri değişiklik gösterebilir. Lütfen güncellemeler için tekrar kontrol edin.</string>
   <string name="info_estimated_confirmation_description">Bu tahmin işlem ücreti ve mevcut %1$s ağı etkinliğine dayanır. Gerçek onay süresi değişebilir ve garanti edilmez.</string>
   <string name="info_transaction_success_description">İşlem tamamlandı ve ağda onaylandı. Durumunu doğrulamak için ayrıntıları inceleyebilirsiniz.</string>
   <string name="info_lock_time_description">Kilitlenme süresi (bağ çözme veya dondurmayı kaldırma dönemi olarak da bilinir), stake\'i kaldırmaya karar verdikten sonra stake edilen varlıklarınıza erişemediğiniz süredir.</string>
+  <string name="info_stake_activating_description">Stake\'iniz alındı ve ödül kazanmak üzere hazırlanıyor. Sizin herhangi bir işlem yapmanıza gerek kalmadan Aktif olur; bekleme süresi ağa ve staking sağlayıcısına bağlıdır.</string>
   <string name="info_price_impact_description">Fiyat etkisi, işlem boyutunuzdan kaynaklanan token fiyatındaki değişikliktir. Daha yüksek fiyat etkisi, düşük likidite veya büyük sipariş boyutu nedeniyle daha az token aldığınız anlamına gelir.</string>
   <string name="info_slippage_description">Kayma, bir işlemin beklenen fiyatı ile gerçekleştirildiği gerçek fiyat arasındaki farkı ifade eder.</string>
   <string name="info_asset_status_unverified_description">Doğrulanmamış token\'lar güvenilir üçüncü taraf hizmetleri tarafından yeterince doğrulanmamıştır. Airdrop\'lar, transferler veya manuel içe aktarmalar nedeniyle cüzdanınızda görünebilirler.</string>
@@ -580,7 +595,7 @@
   <string name="rewards_share_text">Referans linkimle Gem Wallet\'a katılın ve ödüller kazanın: %1$s</string>
   <string name="rewards_my_referral_code">Benim referans kodum</string>
   <string name="rewards_invite_friends_title">Arkadaşlarınızı Davet Edin</string>
-  <string name="rewards_invite_friends_description">Katılan her arkadaşınız için %1$s puan kazanın.</string>
+  <string name="rewards_invite_friends_description">Katılan her arkadaşınız için %1$s kazanın.</string>
   <string name="rewards_referral_code">Referans Kodu</string>
   <string name="rewards_invited_by">Davet Eden</string>
   <string name="rewards_points">Puanlar</string>

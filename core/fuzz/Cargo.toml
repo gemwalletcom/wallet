@@ -10,23 +10,50 @@ cargo-fuzz = true
 [workspace]
 
 [dependencies]
+bcs = "0.2.1"
 libfuzzer-sys = "0.4"
 serde_json = "1.0.151"
+tokio = { version = "1.53.1", features = ["rt-multi-thread"] }
+zeroize = "1.9.0"
 
 gemstone = { path = "../gemstone" }
 primitives = { path = "../crates/primitives" }
+links = { path = "../crates/links" }
 payment = { path = "../crates/payment" }
 signer = { path = "../crates/signer" }
-gem_encoding = { path = "../crates/gem_encoding", features = ["protobuf"] }
+gem_auth = { path = "../crates/gem_auth" }
+gem_client = { path = "../crates/gem_client" }
+gem_encoding = { path = "../crates/gem_encoding", features = ["base58", "borsh", "protobuf"] }
+gem_evm = { path = "../crates/gem_evm" }
 gem_keystore = { path = "../crates/gem_keystore", features = ["v3"] }
 gem_solana = { path = "../crates/gem_solana" }
+gem_sui = { path = "../crates/gem_sui", features = ["rpc"] }
 gem_ton = { path = "../crates/gem_ton", features = ["tvm"] }
 gem_tron = { path = "../crates/gem_tron" }
 gem_wallet_connect = { path = "../crates/gem_wallet_connect" }
+gem_zcash = { path = "../crates/gem_zcash", features = ["rpc"] }
+wallet_connect_protocol = { path = "../crates/wallet_connect_protocol" }
+name_resolver = { path = "../crates/name_resolver" }
 
 [[bin]]
 name = "address"
 path = "fuzz_targets/address.rs"
+
+[[bin]]
+name = "base58"
+path = "fuzz_targets/base58.rs"
+
+[[bin]]
+name = "borsh"
+path = "fuzz_targets/borsh.rs"
+
+[[bin]]
+name = "device_signature"
+path = "fuzz_targets/device_signature.rs"
+
+[[bin]]
+name = "ens_resolution"
+path = "fuzz_targets/ens_resolution.rs"
 
 [[bin]]
 name = "keystore_file"
@@ -53,6 +80,10 @@ name = "solana_transaction"
 path = "fuzz_targets/solana_transaction.rs"
 
 [[bin]]
+name = "sui_transaction"
+path = "fuzz_targets/sui_transaction.rs"
+
+[[bin]]
 name = "ton_boc"
 path = "fuzz_targets/ton_boc.rs"
 
@@ -63,6 +94,18 @@ path = "fuzz_targets/wallet_connect_request.rs"
 [[bin]]
 name = "wallet_connect_transaction"
 path = "fuzz_targets/wallet_connect_transaction.rs"
+
+[[bin]]
+name = "wallet_connect_protocol"
+path = "fuzz_targets/wallet_connect_protocol.rs"
+
+[[bin]]
+name = "wallet_import"
+path = "fuzz_targets/wallet_import.rs"
+
+[[bin]]
+name = "zcash_transaction"
+path = "fuzz_targets/zcash_transaction.rs"
 
 [profile.release]
 debug = 1

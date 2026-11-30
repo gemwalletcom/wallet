@@ -6,6 +6,7 @@ common_done = সম্পন্ন
 common_add = যোগ করুন
 common_close = বন্ধ করুন
 common_back = ফিরে যান
+common_available_in = %@ পরে উপলব্ধ।
 common_maximum_value = সর্বোচ্চ মান %@
 common_minimum_value = সর্বনিম্ন মান %@
 common_secret_phrase = গোপন বাক্যাংশ
@@ -100,6 +101,8 @@ wallet_add_token_title = টোকেন যোগ করুন
 wallet_sell = বিক্রয়
 wallet_receive_collection = সংগ্রহ গ্রহণ
 wallet_more = আরও
+wallet_backup = ব্যাকআপ
+wallet_advanced = উন্নত
 wallet_import_contract_address_field = কনট্রাক্ট বা টোকেন আইডি
 wallet_import_address_warning = আপনি এই ঠিকানার ব্যালেন্স এবং লেনদেন দেখতে পারবেন, কিন্তু **তহবিল পাঠাতে বা বিক্রি করতে পারবেন না**।
 wallet_deposit = জমা
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = অবৈধ গোপন বাক�
 errors_import_invalid_private_key = অবৈধ প্রাইভেট কী
 errors_keystore_access = এই ডিভাইসে এই ওয়ালেটের কী অ্যাক্সেস করা যায়নি। আপনার রিকভারি ফ্রেজ থাকলে, এই ওয়ালেটটি সরিয়ে আবার ইম্পোর্ট করে অ্যাক্সেস ফিরে পান।
 errors_wallet_account_missing = এই ওয়ালেটে এই নেটওয়ার্কের জন্য কোনো অ্যাকাউন্ট নেই
+errors_invalid_request = এই অনুরোধটি অবৈধ এবং সম্পন্ন করা যাবে না।
 errors_invalid_url = অবৈধ URL
 errors_error_occurred = একটি ত্রুটি ঘটেছে!
 errors_invalid_network_id = অবৈধ নেটওয়ার্ক আইডি
@@ -239,7 +243,8 @@ errors_dust_threshold = লেনদেন ব্যর্থ হয়েছে
 errors_swap_no_quote_available = কোনো কোট উপলব্ধ নেই।
 errors_swap_not_supported_asset = সমর্থিত সম্পদ নয়।
 errors_connections_no_supported_wallets = কোনও সমর্থিত ওয়ালেট উপলব্ধ নেই।
-errors_connections_unsupported_chain = প্রদত্ত চেইনটি সমর্থিত নয়।
+errors_connections_unsupported_chain = এই সংযোগের জন্য এমন একটি নেটওয়ার্ক প্রয়োজন যা সমর্থিত নয়।
+errors_connections_unsupported_features = এই সংযোগের জন্য এমন কিছু ফিচার প্রয়োজন যা সমর্থিত নয়।
 errors_authentication_unavailable = এই ডিভাইসে প্রমাণীকরণ সেট আপ করা নেই। ডিভাইসের সেটিংসে বায়োমেট্রিক্স বা পাসকোড চালু করুন।
 errors_authentication_locked_out = অনেকবার ব্যর্থ চেষ্টা হয়েছে। অনুগ্রহ করে পরে আবার চেষ্টা করুন।
 errors_authentication_failed = প্রমাণীকরণ ব্যর্থ হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = অনুমতি
 wallet_connect_permissions_view_balance = আপনার ব্যালেন্স এবং কার্যকলাপ দেখুন
 wallet_connect_permissions_approval_requests = অনুমোদনের অনুরোধ পাঠান
 wallet_connect_request_expired = অনুরোধের মেয়াদ শেষ
+wallet_connect_return_to_app = %@-এ ফিরে যান
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = আপনি যদি আপনা�
 private_key_do_not_share_title = আপনার ব্যক্তিগত কী শেয়ার করবেন না!
 private_key_do_not_share_description = কারো কাছে আপনার ব্যক্তিগত কী থাকলে তারা এই অ্যাকাউন্টের সম্পূর্ণ নিয়ন্ত্রণ পাবে!
 private_key_screenshot_detected_description = স্ক্রিনশটগুলি অন্যান্য অ্যাপের কাছে অ্যাক্সেসযোগ্য হতে পারে, যদি এইভাবে সংরক্ষণ করা হয় তবে এগুলি আপনার ব্যক্তিগত কী ঝুঁকির মধ্যে ফেলতে পারে।
+private_key_export_reminder_intro = আপনার ব্যক্তিগত কী এই অ্যাকাউন্টে পূর্ণ অ্যাক্সেস দেয়।
+private_key_export_reminder_keep_safe_subtitle = যার কাছে এটি থাকবে, সে এই অ্যাকাউন্ট ব্যবহার করতে পারবে।
+private_key_export_reminder_do_not_share_subtitle = কোনো ব্যক্তি, ওয়েবসাইট বা অ্যাপের এটি চাওয়া উচিত নয়।
+private_key_export_reminder_no_recovery_title = চুরি হওয়া তহবিল আমরা ফেরাতে পারি না
+private_key_export_reminder_no_recovery_subtitle = কেউ আপনার তহবিল নিয়ে গেলে তা আর ফেরত পাওয়া যাবে না।
+private_key_scope_shared = এই কী %@ নেটওয়ার্কে আপনার অ্যাকাউন্টগুলোও নিয়ন্ত্রণ করে।
+private_key_accounts_info = আপনার গোপন বাক্যাংশ ইতিমধ্যে এই অ্যাকাউন্টগুলোর ব্যাকআপ রাখে। শুধু অন্য ওয়ালেটে একটি অ্যাকাউন্ট ব্যবহার করতে কী এক্সপোর্ট করুন।
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = %@ বিক্রি করুন
 
 # Info
 
-info_region_unavailable_description = এই বৈশিষ্ট্যটি আপনার অঞ্চলে উপলব্ধ নয়। উপলব্ধতা স্থানীয় নিয়ম এবং পরিষেবা প্রদানকারীর শর্তের ওপর নির্ভর করে।
+info_region_unavailable_description = এই বৈশিষ্ট্যটি আপনার অঞ্চলে (%@) উপলব্ধ নয়। উপলব্ধতা স্থানীয় নিয়ম এবং পরিষেবা প্রদানকারীর শর্তের ওপর নির্ভর করে। আপনার IP ঠিকানা থেকে আপনার অঞ্চল নির্ধারণ করা হয়।
 
 info_network_fee_title = নেটওয়ার্ক ফি
 info_watch_wallet_title = ওয়ালেট দেখুন
@@ -577,10 +590,12 @@ info_payment_verification_title = পেমেন্ট যাচাইকরণ
 info_payment_verification_description = পেমেন্টের আগে মার্চেন্টের অতিরিক্ত তথ্য প্রয়োজন।
 info_network_fee_description = %@ নেটওয়ার্কে প্রতিটি লেনদেনের জন্য আপনার লেনদেন প্রক্রিয়া করার জন্য %@-এ ফি দিতে হবে, Gem Wallet নয়। নেটওয়ার্ক ফি নেটওয়ার্ক ব্যবহারের উপর ভিত্তি করে পরিবর্তিত হয়।
 info_transaction_error_description = একটি ত্রুটির কারণে লেনদেন সম্পন্ন করা যায়নি, যেমন অপর্যাপ্ত তহবিল, অবৈধ ইনপুট, বা নেটওয়ার্ক দ্বারা প্রত্যাখ্যান। অনুগ্রহ করে বিস্তারিত পর্যালোচনা করুন এবং আবার চেষ্টা করুন।
+info_transaction_refunded_description = অদলবদলটি সম্পন্ন করা যায়নি, তাই প্রদানকারী অর্থ আপনার ওয়ালেটে ফেরত দিয়েছে।
 info_transaction_pending_description = লেনদেন জমা দেওয়া হয়েছে এবং নেটওয়ার্কে নিশ্চিতকরণের জন্য অপেক্ষা করছে। প্রক্রিয়াকরণের সময় পরিবর্তিত হতে পারে। আপডেটের জন্য আবার চেক করুন.
 info_estimated_confirmation_description = এই অনুমানটি লেনদেনের ফি এবং বর্তমান %@ নেটওয়ার্ক কার্যকলাপের উপর ভিত্তি করে। প্রকৃত নিশ্চিতকরণের সময় পরিবর্তিত হতে পারে এবং এর নিশ্চয়তা নেই।
 info_transaction_success_description = নেটওয়ার্কে লেনদেন সম্পন্ন এবং নিশ্চিত করা হয়েছে। আপনি এর স্থিতি যাচাই করতে বিশদ পর্যালোচনা করতে পারেন।
 info_lock_time_description = লক টাইম, যা আনবন্ডিং বা আনফ্রিজিং পিরিয়ড নামেও পরিচিত, সেই সময়কাল যে সময়ে স্টেক করা সম্পদগুলিকে আনস্টেক করার সিদ্ধান্ত নেওয়ার পরে অ্যাক্সেসযোগ্য নয়।
+info_stake_activating_description = আপনার স্টেক গ্রহণ করা হয়েছে এবং পুরস্কার অর্জনের জন্য প্রস্তুত করা হচ্ছে। আপনার কোনো পদক্ষেপ ছাড়াই এটি সক্রিয় হয়ে যাবে; অপেক্ষার সময় নেটওয়ার্ক ও স্টেকিং প্রদানকারীর উপর নির্ভর করে।
 info_price_impact_description = মূল্যের প্রভাব হল আপনার ট্রেড সাইজের কারণে টোকেন মূল্যের পরিবর্তন। উচ্চ মূল্যের প্রভাবের অর্থ হল আপনি কম তরলতা বা একটি বড় অর্ডার আকারের কারণে কম টোকেন পাবেন।
 info_slippage_description = স্লিপেজ বলতে কোনও ট্রেডের প্রত্যাশিত মূল্য এবং এটি সম্পাদিত প্রকৃত মূল্যের মধ্যে পার্থক্য বোঝায়।
 info_asset_status_unverified_description = যাচাই না করা টোকেনগুলি বিশ্বস্ত তৃতীয় পক্ষের পরিষেবাগুলি দ্বারা পর্যাপ্তভাবে যাচাই করা হয়নি। এয়ারড্রপ, স্থানান্তর বা ম্যানুয়াল আমদানির কারণে এগুলি আপনার ওয়ালেটে উপস্থিত হতে পারে।
@@ -723,7 +738,7 @@ rewards_title = পুরষ্কার
 rewards_share_text = আমার রেফারেল লিঙ্ক দিয়ে Gem Wallet-এ যোগ দিন এবং পুরস্কার অর্জন করুন: %@
 rewards_my_referral_code = আমার রেফারেল কোড
 rewards_invite_friends_title = বন্ধুদের আমন্ত্রণ জানান
-rewards_invite_friends_description = যোগদানকারী প্রতিটি বন্ধুর জন্য %@ পয়েন্ট অর্জন করুন।
+rewards_invite_friends_description = যোগদানকারী প্রতিটি বন্ধুর জন্য %@ অর্জন করুন।
 rewards_referral_code = রেফারেল কোড
 rewards_invited_by = দ্বারা আমন্ত্রিত
 rewards_points = পয়েন্ট

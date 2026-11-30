@@ -1,7 +1,7 @@
 mod address;
-mod decode;
 mod ed25519;
 mod error;
+mod private_key;
 mod secp256k1;
 
 #[cfg(test)]
@@ -15,10 +15,13 @@ use zeroize::Zeroizing;
 pub use crate::address::Base32Address;
 pub use crate::ed25519::{ED25519_KEY_TYPE, Ed25519KeyPair};
 pub use crate::error::InvalidInput;
-pub use crate::secp256k1::{public_key_from_private as secp256k1_public_key, uncompressed_public_key_from_private as secp256k1_uncompressed_public_key};
+pub use crate::secp256k1::{
+    generate_private_key as generate_secp256k1_private_key, public_key_from_private as secp256k1_public_key, uncompressed_public_key as secp256k1_uncompress_public_key,
+    uncompressed_public_key_from_private as secp256k1_uncompressed_public_key,
+};
 
-pub use decode::{decode_private_key, encode_private_key, supports_private_key_import};
 pub use primitives::SignerError;
+pub use private_key::{decode_private_key, encode_private_key, supports_private_key_import};
 
 pub const CARDANO_EXTENDED_PRIVATE_KEY_LENGTH: usize = 192;
 
@@ -58,6 +61,7 @@ impl Signer {
 mod tests {
     use super::*;
     use crate::testkit::TEST_PRIVATE_KEY;
+    use primitives::hex;
 
     #[test]
     fn ed25519_key_pair_rejects_invalid_length() {

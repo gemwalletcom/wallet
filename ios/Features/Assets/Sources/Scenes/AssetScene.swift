@@ -39,19 +39,13 @@ public struct AssetScene: View {
             if details.state.showsBanners, let banner = details.banner {
                 Section {
                     BannerView(
-                        row: banner,
+                        row: banner.row,
+                        destination: banner.destination,
                         onDestination: model.onSelectBanner(destination:),
-                        onButton: model.onSelectBanner(button:),
                         onClose: model.onCloseBanner,
                     )
                 }
                 .listRowInsets(.zero)
-            }
-
-            if let status = model.verificationStatus(details) {
-                Section {
-                    AssetStatusView(status: status, action: model.onSelectTokenStatus)
-                }
             }
 
             ForEach(Array(details.sections.enumerated()), id: \.offset) { _, section in
@@ -103,7 +97,7 @@ extension AssetScene {
             detailLink(action, networkDestination: networkDestination) { ListItemView(model: model.balanceListItem(for: item)) }
                 .accessibilityIdentifier(model.accessibilityIdentifier(row) ?? "")
         case let .row(listRow, action):
-            detailLink(action, networkDestination: networkDestination) { GemListRowView(row: listRow) }
+            detailLink(action, networkDestination: networkDestination) { GemListRowView(row: listRow, onInfo: model.onInfo) }
                 .accessibilityIdentifier(model.accessibilityIdentifier(row) ?? "")
         }
     }

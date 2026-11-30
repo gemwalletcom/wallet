@@ -24,25 +24,16 @@ struct AssetStoreTests {
     func addKeepsTheBackendPropertiesOnInsertAndOnUpdate() throws {
         let db = DB.mock()
         let store = AssetStore(db: db)
-        let asset = AssetBasic.mock(asset: .mock(id: .mock(chain: .ethereum), name: "Ethereum", symbol: "ETH", decimals: 18), properties: .mock(hasImage: true))
+        let asset = AssetBasic.mock(asset: .mock(id: .mock(chain: .ethereum), name: "Ethereum", symbol: "ETH", decimals: 18), properties: .mock(hasImage: true, hasCandles: true))
 
         try store.add(assets: [asset])
-        #expect(try store.getAssetBasics(for: [asset.asset.id]).first?.properties.hasImage == true)
+        let inserted = try #require(try store.getAssetBasics(for: [asset.asset.id]).first?.properties)
+        #expect(inserted.hasImage == true)
+        #expect(inserted.hasCandles == true)
 
-        try store.add(assets: [AssetBasic.mock(asset: .mock(id: .mock(chain: .ethereum), name: "Ethereum", symbol: "ETH", decimals: 18), properties: .mock(hasImage: false))])
-        #expect(try store.getAssetBasics(for: [asset.asset.id]).first?.properties.hasImage == false)
-    }
-
-    @Test
-    func anAssetDroppedFromTheSwapListStopsBeingSwappable() throws {
-        let db = DB.mock(chains: [.ethereum, .bitcoin])
-        let store = AssetStore(db: db)
-        let ethereum = Chain.ethereum.assetId
-        let bitcoin = Chain.bitcoin.assetId
-        _ = try store.updateSwappableAssets(assetIds: [])
-
-        #expect(try store.updateSwappableAssets(assetIds: [ethereum, bitcoin]) == 2)
-        #expect(try store.updateSwappableAssets(assetIds: [ethereum]) == 1)
-        #expect(try store.getAssetBasics(for: [bitcoin]).first?.properties.isSwapable == false)
+        try store.add(assets: [AssetBasic.mock(asset: .mock(id: .mock(chain: .ethereum), name: "Ethereum", symbol: "ETH", decimals: 18), properties: .mock(hasImage: false, hasCandles: false))])
+        let updated = try #require(try store.getAssetBasics(for: [asset.asset.id]).first?.properties)
+        #expect(updated.hasImage == false)
+        #expect(updated.hasCandles == false)
     }
 }

@@ -1,10 +1,18 @@
-use primitives::{Deeplink, Payment, UrlAction, WalletConnectLink};
+use links::{Deeplink, UrlAction, WalletConnectLink};
+use primitives::Payment;
 
 #[uniffi::remote(Enum)]
 pub enum UrlAction {
     Deeplink { deeplink: Deeplink },
     Payment { payment: Payment },
     WalletConnect { link: WalletConnectLink },
+}
+
+#[uniffi::remote(Enum)]
+pub enum WalletConnectLink {
+    Connect { uri: String },
+    Request,
+    Session { topic: String },
 }
 
 #[cfg(test)]

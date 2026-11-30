@@ -2,7 +2,6 @@
 
 import FiatConnect
 import Foundation
-import class Gemstone.GemConfirmTransferService
 import class Gemstone.GemFiatQuoteService
 import struct Gemstone.GemPaymentRecipient
 import class Gemstone.GemReceiveService
@@ -31,14 +30,12 @@ public extension ViewModelFactory {
     func validatorSelectScene(
         chain: Chain,
         input: GemStakeAmountInput,
-        currentValidatorId: String,
         selectValidator: @escaping (GemValidatorRow) -> Void,
     ) -> ValidatorSelectSceneViewModel {
         ValidatorSelectSceneViewModel(
             service: stakeService,
             chain: chain,
             input: input,
-            currentValidatorId: currentValidatorId,
             selectValidator: selectValidator,
         )
     }
@@ -189,6 +186,18 @@ public extension ViewModelFactory {
             service: stakeService,
             onNavigate: onNavigate,
             onSelectAddress: onSelectAddress,
+        )
+    }
+
+    @MainActor
+    func authenticationScene(
+        request: WCAuthenticationRequest,
+        confirmTransferDelegate: @escaping TransferDataCallback.ConfirmTransferDelegate,
+    ) -> AuthenticationSceneViewModel {
+        AuthenticationSceneViewModel(
+            service: signMessageService,
+            request: request,
+            confirmTransferDelegate: confirmTransferDelegate,
         )
     }
 

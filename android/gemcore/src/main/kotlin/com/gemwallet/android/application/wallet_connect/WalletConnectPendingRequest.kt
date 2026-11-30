@@ -11,6 +11,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import uniffi.gemstone.Asset
 import uniffi.gemstone.GemServiceException
 import uniffi.gemstone.GemTransferData
@@ -18,10 +19,12 @@ import uniffi.gemstone.GemWalletConnectMessageRequest
 import uniffi.gemstone.GemWalletConnectSigner
 import uniffi.gemstone.GemWalletConnectTransactionRequest
 import uniffi.gemstone.SimulationResult
+import java.util.UUID
 import uniffi.gemstone.SignMessage as GemSignMessage
 
-sealed class WalletConnectPendingRequest(val sessionId: String, chainId: String, val wallet: Wallet, session: uniffi.gemstone.WalletConnectionSession, val simulation: SimulationResult) {
+sealed class WalletConnectPendingRequest(val sessionId: String, val requestId: String, chainId: String, val wallet: Wallet, session: uniffi.gemstone.WalletConnectionSession, val simulation: SimulationResult) {
     internal val result = CompletableDeferred<String>()
+    val reviewId: String = UUID.randomUUID().toString()
 
     val chain: Chain by lazy { chainId.requireChain() }
     val account: Account by lazy { checkNotNull(wallet.getAccount(chain)) { "Wallet has no $chain account" } }
@@ -35,12 +38,16 @@ sealed class WalletConnectPendingRequest(val sessionId: String, chainId: String,
         result.completeExceptionally(GemServiceException.Cancelled())
     }
 
-    class SignMessage(val request: GemWalletConnectMessageRequest) : WalletConnectPendingRequest(request.sessionId, request.chain, request.wallet.toPrimitives(), request.session, request.simulation) {
+    fun expire() {
+        result.completeExceptionally(GemServiceException.Expired())
+    }
+
+    class SignMessage(val request: GemWalletConnectMessageRequest) : WalletConnectPendingRequest(request.sessionId, request.requestId, request.chain, request.wallet.toPrimitives(), request.session, request.simulation) {
         val message: GemSignMessage get() = request.message
         val assets: List<Asset> get() = request.assets
     }
 
-    class Transaction(private val request: GemWalletConnectTransactionRequest) : WalletConnectPendingRequest(request.sessionId, request.chain, request.wallet.toPrimitives(), request.session, request.simulation) {
+    class Transaction(private val request: GemWalletConnectTransactionRequest) : WalletConnectPendingRequest(request.sessionId, request.requestId, request.chain, request.wallet.toPrimitives(), request.session, request.simulation) {
         val transfer: GemTransferData get() = request.transfer
     }
 }
@@ -53,8 +60,14 @@ class WalletConnectPendingRequests : GemWalletConnectSigner {
 
     override suspend fun signTransaction(request: GemWalletConnectTransactionRequest): String = await(WalletConnectPendingRequest.Transaction(request))
 
+    fun expire(requestId: String): Boolean {
+        val request = _current.value?.takeIf { it.requestId == requestId } ?: return false
+        request.expire()
+        return true
+    }
+
     private suspend fun await(request: WalletConnectPendingRequest): String {
-        _current.value = request
+        _current.getAndUpdate { request }?.reject()
         try {
             return request.result.await()
         } finally {

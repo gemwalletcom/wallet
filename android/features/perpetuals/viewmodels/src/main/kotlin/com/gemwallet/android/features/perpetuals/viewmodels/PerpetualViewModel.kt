@@ -19,12 +19,12 @@ import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.ext.toIdentifier
 import com.gemwallet.android.ext.toPrimitives
 import com.gemwallet.android.ext.transactions
-import com.gemwallet.android.model.AmountParams
+import com.gemwallet.android.math.numberFormat
+import com.gemwallet.android.ui.components.list_item.sectionedByDay
 import com.gemwallet.android.ui.localization.text
 import com.gemwallet.android.ui.models.StateViewType
 import com.gemwallet.android.ui.models.actions.AmountTransactionAction
 import com.gemwallet.android.ui.models.actions.ConfirmTransactionAction
-import com.gemwallet.android.ui.models.flatMap
 import com.gemwallet.android.ui.models.navigation.requireAssetId
 import com.wallet.core.primitives.ChartPeriod
 import com.wallet.core.primitives.PerpetualDirection
@@ -36,8 +36,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -49,7 +47,6 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -59,11 +56,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.gemstone.GemCandleChart
 import uniffi.gemstone.GemInfoTopic
+import uniffi.gemstone.GemLeverageSelection
 import uniffi.gemstone.GemListWindow
 import uniffi.gemstone.GemLoadState
 import uniffi.gemstone.GemPerpetualDetails
 import uniffi.gemstone.GemPerpetualDetailsServiceInterface
 import uniffi.gemstone.GemPerpetualPositionKind
+import uniffi.gemstone.GemTransactionRow
 import uniffi.gemstone.candleSession
 import java.time.Instant
 import java.time.ZoneId
@@ -84,6 +83,9 @@ class PerpetualViewModel @Inject constructor(
 ) : ViewModel() {
 
     val infoSheet = MutableStateFlow<GemInfoTopic?>(null)
+
+    private val leverageSelectionState = MutableStateFlow<GemLeverageSelection?>(null)
+    val leverageSelection: StateFlow<GemLeverageSelection?> = leverageSelectionState.asStateFlow()
 
     private companion object {
         const val SubscriptionGraceMillis = 5_000L
@@ -119,8 +121,9 @@ class PerpetualViewModel @Inject constructor(
 
     val transactions = transactionsWindow.map { it.limit }
         .flatMapLatest { limit -> getTransactions.getTransactions(transactionsFilter, limit) }
+        .map { it.sectionedByDay(GemTransactionRow::createdAt) }
         .flowOn(ioDispatcher)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, getTransactions.stored(transactionsFilter, transactionsWindow.value.limit))
+        .stateIn(viewModelScope, SharingStarted.Eagerly, getTransactions.stored(transactionsFilter, transactionsWindow.value.limit).sectionedByDay(GemTransactionRow::createdAt))
 
     private val candles = MutableStateFlow(candleSession(service.chartPeriod()))
 
@@ -131,6 +134,9 @@ class PerpetualViewModel @Inject constructor(
 
     val period: StateFlow<ChartPeriod> = candles.map { it.period.toPrimitives() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, candles.value.period.toPrimitives())
+
+    val periods: StateFlow<List<ChartPeriod>> = candles.map { session -> session.periods().map { it.toPrimitives() } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, candles.value.periods().map { it.toPrimitives() })
 
     private val refreshingState = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = refreshingState.asStateFlow()
@@ -246,8 +252,8 @@ class PerpetualViewModel @Inject constructor(
     fun openPosition(direction: PerpetualDirection, amountAction: AmountTransactionAction) = position(GemPerpetualPositionKind.Open(direction.toGem()), amountAction)
 
     fun modifyPosition(onModify: () -> Unit) {
-        if (!service.isAvailable()) {
-            infoSheet.value = GemInfoTopic.RegionUnavailable
+        service.unavailableTopic()?.let { topic ->
+            infoSheet.value = topic
             return
         }
         onModify()
@@ -258,15 +264,36 @@ class PerpetualViewModel @Inject constructor(
     fun reducePosition(amountAction: AmountTransactionAction) = position(GemPerpetualPositionKind.Reduce, amountAction)
 
     private fun position(kind: GemPerpetualPositionKind, amountAction: AmountTransactionAction) {
-        if (!service.isAvailable()) {
-            infoSheet.value = GemInfoTopic.RegionUnavailable
+        service.unavailableTopic()?.let { topic ->
+            infoSheet.value = topic
             return
         }
         val data = perpetual.value ?: return
-        runCatching { service.positionAction(data.perpetual.toGem(), data.asset.toGem(), details.value?.position, kind) }
-            .onSuccess { action -> amountAction(AmountParams.Perpetual(assetId = data.asset.id, perpetualId = data.perpetual.id, positionAction = action)) }
+        runCatching { service.positionRequest(data.perpetual.toGem(), data.asset.toGem(), details.value?.position, kind, numberFormat()) }
+            .onSuccess { request -> amountAction(data.asset.id, request) }
             .onFailure { errorState.value = it.errorText().text(context) }
     }
+
+    fun selectLeverage() {
+        service.unavailableTopic()?.let { topic ->
+            infoSheet.value = topic
+            return
+        }
+        val data = perpetual.value ?: return
+        runCatching { service.leverageSelection(data.perpetual.toGem(), details.value?.position) }
+            .onSuccess { leverageSelectionState.value = it }
+            .onFailure { errorState.value = it.errorText().text(context) }
+    }
+
+    fun changeLeverage(leverage: UByte, confirmAction: ConfirmTransactionAction) {
+        dismissLeverage()
+        val data = perpetual.value ?: return
+        runCatching { service.leverageTransfer(data.perpetual.toGem(), data.asset.toGem(), details.value?.position, leverage) }
+            .onSuccess { transfer -> transfer?.let { confirmAction(ConfirmTransferInput(it)) } }
+            .onFailure { errorState.value = it.errorText().text(context) }
+    }
+
+    fun dismissLeverage() = leverageSelectionState.update { null }
 
     fun closePosition(confirmAction: ConfirmTransactionAction) {
         val data = perpetual.value ?: return
@@ -278,6 +305,6 @@ class PerpetualViewModel @Inject constructor(
     fun clearError() = errorState.update { null }
 
     fun onTransactionsEndReached() {
-        transactionsWindow.update { it.onEndReached(transactions.value.size) }
+        transactionsWindow.update { it.onEndReached(transactions.value.items.size) }
     }
 }

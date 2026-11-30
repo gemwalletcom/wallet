@@ -86,12 +86,12 @@ impl GemConfirmTransferService {
         let (Some(quote), Some(approval)) = (&input.swap_quote, transfer.input_type.get_swap_data().ok().and_then(|swap| swap.data.permit2.clone())) else {
             return Ok(input);
         };
-        let chain = transfer.input_type.get_asset().chain();
+        let input_type = &transfer.input_type;
         let transfer = self
             .swap
             .transfer_with_permit(&input.wallet, quote, transfer, &approval, |message| {
                 let signature = MessageSigner::new(message).sign_with_keystore(self.keystore.clone(), keystore_id.to_string(), password.to_vec());
-                primitives::hex::decode_hex(&signature.map_err(|error| sign_error(chain, error))?).map_err(|error| sign_error(chain, GemstoneError::AnyError { msg: error.to_string() }))
+                primitives::hex::decode_hex(&signature.map_err(|error| sign_error(input_type, error))?).map_err(|error| sign_error(input_type, GemstoneError::AnyError { msg: error.to_string() }))
             })
             .await?;
         Ok(SendInput {
@@ -111,12 +111,11 @@ mod tests {
 
     use futures::executor::block_on;
     use primitives::swap::{Permit2ApprovalData, SwapData};
-    use primitives::{Asset, Chain, Currency, SwapProvider, TransactionInputType, Wallet};
+    use primitives::{Asset, Chain, Currency, SwapProvider, TransactionFee, TransactionInputType, Wallet};
     use swapper::testkit::MockSwapper;
-    use swapper::{FetchQuoteData, Quote, SwapperProvider};
+    use swapper::{QuoteDataInput, Quote, SwapperProvider};
 
     use super::*;
-    use crate::models::transaction::GemTransactionLoadFee;
     use crate::services::confirm::GemTransferAmountResult;
     use crate::services::confirm::testkit::{ConfirmTestkit, broadcast_failed, mock_swap_transfer};
     use crate::services::swap::GemSwapService;
@@ -213,7 +212,7 @@ mod tests {
             assert_eq!(swap.quoted_at, built_at + Duration::from_secs(60), "the quote's age restarts at the re-quote");
             assert_eq!(quote.request.value, 5u32.into(), "the provider is asked for the amount the transfer carries");
             assert_eq!(quote.data.provider.id, SwapperProvider::UniswapV3);
-            assert_eq!(builds.lock().unwrap().clone(), vec![FetchQuoteData::None], "a load builds without a signature");
+            assert_eq!(builds.lock().unwrap().clone(), vec![QuoteDataInput::None], "a load builds without a signature");
             assert_eq!(
                 refreshed.input_type.get_swap_data().unwrap().data.permit2,
                 Some(Permit2ApprovalData::mock()),
@@ -245,10 +244,11 @@ mod tests {
                         swap_data,
                     },
                 );
+                confirm.input.transfer.use_max_amount = true;
                 confirm.input.transfer.value = value.into();
-                confirm.fee = GemTransactionLoadFee {
+                confirm.fee = TransactionFee {
                     fee_asset: Asset::mock_eth().id,
-                    ..GemTransactionLoadFee::mock(10)
+                    ..TransactionFee::mock_with_fee(10)
                 };
                 confirm.fee_load(GemConfirmMetadata::mock(&Asset::mock_eth().id, 1_000), Asset::mock_eth(), Currency::USD)
             };
@@ -268,7 +268,7 @@ mod tests {
             assert_eq!(swap.quoted_at, now, "the fitted quote is the one the screen holds from now on");
             assert_eq!(fitted.confirm_data.input.transfer.value, 990.into());
             assert_eq!(sent(&fitted), Some((990.into(), 10.into())), "what leaves the wallet plus the fee is the whole balance");
-            assert_eq!(builds.lock().unwrap().clone(), vec![FetchQuoteData::None]);
+            assert_eq!(builds.lock().unwrap().clone(), vec![QuoteDataInput::None]);
 
             let deposit = max_swap(SwapData::mock_transfer(SwapProvider::NearIntents, "1000", "1", "0xdeposit"), 1_000);
             let held = ConfirmSwapQuote::initial(&deposit.confirm_data.input.transfer, now).unwrap();
@@ -295,7 +295,7 @@ mod tests {
 
             assert_eq!(testkit.passwords.create_requests.lock().unwrap().clone(), vec![false], "the permit and the transaction share one password read");
             let builds = builds.lock().unwrap().clone();
-            let [FetchQuoteData::Permit2(permit)] = builds.as_slice() else {
+            let [QuoteDataInput::Permit2(permit)] = builds.as_slice() else {
                 panic!("the swap is rebuilt once, with the signed permit: {builds:?}");
             };
             assert_eq!(permit.permit_single.details.token, Permit2ApprovalData::mock().token);

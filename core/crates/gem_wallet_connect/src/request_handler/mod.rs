@@ -4,9 +4,10 @@ mod sui;
 mod ton;
 mod tron;
 
+use crate::WalletConnectRequest;
 use crate::actions::{WalletConnectAction, WalletConnectChainOperation, WalletConnectTransaction, WalletConnectTransactionType};
 pub use ethereum::EthereumRequestHandler;
-use primitives::{Chain, ChainType, ValueAccess, WalletConnectCAIP2, WalletConnectRequest, WalletConnectionMethods, hex};
+use primitives::{Chain, ChainType, ValueAccess, WalletConnectCAIP2, WalletConnectionMethods, hex};
 use serde_json::Value;
 use solana::SolanaRequestHandler;
 use sui::SuiRequestHandler;
@@ -35,8 +36,11 @@ impl WalletConnectRequestHandler {
             | WalletConnectionMethods::EthSignTypedDataV4
             | WalletConnectionMethods::EthSignTransaction
             | WalletConnectionMethods::EthSendTransaction) => EthereumRequestHandler::parse_request(method, Self::parse_required_chain(chain_id, ChainType::Ethereum)?, params, &domain),
-            WalletConnectionMethods::EthChainId => Ok(WalletConnectAction::ChainOperation {
-                operation: WalletConnectChainOperation::GetChainId,
+            WalletConnectionMethods::EthChainId => Ok(match Self::parse_required_chain(chain_id, ChainType::Ethereum).ok().and_then(|chain| chain.network_id_value()) {
+                Some(chain_id) => WalletConnectAction::ChainOperation {
+                    operation: WalletConnectChainOperation::GetChainId { chain_id },
+                },
+                None => WalletConnectAction::Unsupported { method: method_name },
             }),
             WalletConnectionMethods::WalletAddEthereumChain => Ok(WalletConnectAction::ChainOperation {
                 operation: WalletConnectChainOperation::AddChain {
@@ -61,9 +65,9 @@ impl WalletConnectRequestHandler {
         }
     }
 
-    pub fn decode_send_transaction(transaction_type: WalletConnectTransactionType, data: String) -> Result<WalletConnectTransaction, String> {
+    pub fn decode_send_transaction(chain: Chain, transaction_type: WalletConnectTransactionType, data: String) -> Result<WalletConnectTransaction, String> {
         match transaction_type {
-            WalletConnectTransactionType::Ethereum => EthereumRequestHandler::decode_send_transaction(data),
+            WalletConnectTransactionType::Ethereum => EthereumRequestHandler::decode_send_transaction(chain, data),
             WalletConnectTransactionType::Solana { output_type } => SolanaRequestHandler::decode_send_transaction(data, output_type),
             WalletConnectTransactionType::Sui { output_type } => SuiRequestHandler::decode_send_transaction(data, output_type),
             WalletConnectTransactionType::Ton { output_type } => TonRequestHandler::decode_send_transaction(data, output_type),
@@ -114,6 +118,22 @@ mod tests {
 
         let request = WalletConnectRequest::mock("sendTransfer", "{}", Some("bip122:000000000019d6689c085ae165831e93"));
         assert_eq!(WalletConnectRequestHandler::parse_request(request).unwrap(), WalletConnectAction::Unsupported { method: "sendTransfer".to_string() });
+    }
+
+    #[test]
+    fn test_eth_chain_id() {
+        let request = WalletConnectRequest::mock("eth_chainId", "[]", Some("eip155:42161"));
+        assert_eq!(
+            WalletConnectRequestHandler::parse_request(request).unwrap(),
+            WalletConnectAction::ChainOperation {
+                operation: WalletConnectChainOperation::GetChainId { chain_id: 42161 }
+            }
+        );
+
+        for chain_id in ["eip155:3735928559", "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"] {
+            let request = WalletConnectRequest::mock("eth_chainId", "[]", Some(chain_id));
+            assert_eq!(WalletConnectRequestHandler::parse_request(request).unwrap(), WalletConnectAction::Unsupported { method: "eth_chainId".to_string() });
+        }
     }
 
     #[test]
@@ -235,7 +255,7 @@ mod tests {
             WalletConnectAction::SignAllTransactions { chain, transaction_type, transactions } => {
                 assert_eq!(*chain, Chain::Solana);
                 assert_eq!(transactions.len(), 1);
-                let decoded = WalletConnectRequestHandler::decode_send_transaction(transaction_type.clone(), transactions[0].clone()).unwrap();
+                let decoded = WalletConnectRequestHandler::decode_send_transaction(*chain, transaction_type.clone(), transactions[0].clone()).unwrap();
                 match decoded {
                     WalletConnectTransaction::Solana { data, output_type } => {
                         assert!(data.transaction.starts_with("AQAAAAAAAAA"));
@@ -252,7 +272,12 @@ mod tests {
     #[test]
     fn test_decode_ethereum_transaction_accepts_numeric_and_hex_string_chain_id() {
         for (chain_id, expected) in [(r#"4663"#, 4663), (r#""0x1237""#, 4663)] {
-            let decoded = WalletConnectRequestHandler::decode_send_transaction(WalletConnectTransactionType::Ethereum, format!(r#"{{"chainId":{chain_id},"from":"0xsender","to":"0xrouter","data":"0x1234","value":"0x0"}}"#)).unwrap();
+            let decoded = WalletConnectRequestHandler::decode_send_transaction(
+                Chain::Ethereum,
+                WalletConnectTransactionType::Ethereum,
+                format!(r#"{{"chainId":{chain_id},"from":"0xsender","to":"0xrouter","data":"0x1234","value":"0x0"}}"#),
+            )
+            .unwrap();
 
             match decoded {
                 WalletConnectTransaction::Ethereum { data, kind } => {
@@ -275,7 +300,7 @@ mod tests {
             (approve, r#""0x2386f26fc10000""#, EvmTransactionKind::ContractCall),
         ];
         for (data, value, expected) in cases {
-            let decoded = WalletConnectRequestHandler::decode_send_transaction(WalletConnectTransactionType::Ethereum, format!(r#"{{"from":"0xsender","to":"0xrouter","data":{data},"value":{value}}}"#)).unwrap();
+            let decoded = WalletConnectRequestHandler::decode_send_transaction(Chain::Ethereum, WalletConnectTransactionType::Ethereum, format!(r#"{{"from":"0xsender","to":"0xrouter","data":{data},"value":{value}}}"#)).unwrap();
 
             match decoded {
                 WalletConnectTransaction::Ethereum { kind, .. } => assert_eq!(kind, expected),
@@ -286,7 +311,7 @@ mod tests {
 
     #[test]
     fn test_decode_ethereum_approval_data() {
-        let decoded = WalletConnectRequestHandler::decode_send_transaction(WalletConnectTransactionType::Ethereum, include_str!("../../testdata/ethereum_approval.json").to_string()).unwrap();
+        let decoded = WalletConnectRequestHandler::decode_send_transaction(Chain::Ethereum, WalletConnectTransactionType::Ethereum, include_str!("../../testdata/ethereum_approval.json").to_string()).unwrap();
 
         match decoded {
             WalletConnectTransaction::Ethereum {
@@ -305,7 +330,7 @@ mod tests {
             "0x095ea7b300000000000000000000000022223333444455556666777788889999aaaabbbb0000000000000000000000000000000000000000000000000000000000000064",
             "0x095ea7b3abcd",
         );
-        let result = WalletConnectRequestHandler::decode_send_transaction(WalletConnectTransactionType::Ethereum, malformed);
+        let result = WalletConnectRequestHandler::decode_send_transaction(Chain::Ethereum, WalletConnectTransactionType::Ethereum, malformed);
 
         assert!(result.is_err());
     }

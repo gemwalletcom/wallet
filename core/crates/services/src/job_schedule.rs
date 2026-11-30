@@ -3,34 +3,34 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
-use cacher::JobStatusCacher;
+use cacher::CacherClient;
 use job_runner::{JobContext, JobError, JobSchedule, RunDecision};
 
 use crate::Services;
 
 struct CacherJobTracker {
-    statuses: Arc<dyn JobStatusCacher>,
+    statuses: CacherClient,
     service: String,
 }
 
 impl CacherJobTracker {
-    fn new(statuses: Arc<dyn JobStatusCacher>, service: &str) -> Self {
+    fn new(statuses: CacherClient, service: &str) -> Self {
         Self { statuses, service: service.to_string() }
     }
 
     fn job_key(&self, job_name: &str) -> String {
         format!("{}:{}", self.service, job_name)
     }
-
-    async fn get_last_success(&self, job_name: &str) -> Option<u64> {
-        self.statuses.last_success(&self.job_key(job_name)).await.ok().flatten()
-    }
 }
 
 #[async_trait]
 impl JobSchedule for CacherJobTracker {
+    async fn last_success_at(&self, job_name: &str) -> Option<u64> {
+        self.statuses.last_success(&self.job_key(job_name)).await.ok().flatten()
+    }
+
     async fn evaluate(&self, job_name: &str, interval: Duration, now: SystemTime) -> Result<RunDecision, JobError> {
-        let last_success_at = self.get_last_success(job_name).await;
+        let last_success_at = self.last_success_at(job_name).await;
         let context = JobContext { last_success_at };
 
         if let Some(last_success) = last_success_at {
@@ -51,6 +51,6 @@ impl JobSchedule for CacherJobTracker {
 
 impl Services {
     pub async fn job_schedule(&self, service: &str) -> Result<Arc<dyn JobSchedule>, Box<dyn Error + Send + Sync>> {
-        Ok(Arc::new(CacherJobTracker::new(Arc::new(self.cacher().await?), service)))
+        Ok(Arc::new(CacherJobTracker::new(self.cacher().await?, service)))
     }
 }

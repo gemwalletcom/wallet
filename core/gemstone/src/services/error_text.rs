@@ -1,11 +1,11 @@
 use crate::GemstoneError;
 use crate::alien::AlienError;
 use crate::gateway::GatewayError;
-use crate::payment::GemPaymentError;
 use crate::services::error::GemServiceError;
 use crate::services::node::model::GemAddNodeError;
 use crate::services::wallet::error::GemWalletImportError;
 use crate::services::wallet_connect::error::GemWalletConnectError;
+use payment::PaymentError;
 use primitives::PaymentStatus;
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
@@ -20,6 +20,7 @@ pub enum GemErrorText {
     UnsupportedChain,
     MaliciousOrigin,
     NoSupportedWallets,
+    UnsupportedFeatures,
     Payment { status: PaymentStatus },
     InvalidSecretPhrase,
     InvalidSecretPhraseWords { words: Vec<String> },
@@ -61,7 +62,8 @@ impl GemServiceError {
             Self::NoAccountForChain { .. } => GemErrorText::NoAccountForChain,
             Self::Offline => GemErrorText::NetworkOffline,
             Self::WalletImport { error } => error.text(),
-            Self::Cancelled => GemErrorText::Cancelled,
+            Self::WalletConnect { error } => error.text(),
+            Self::Cancelled | Self::Expired => GemErrorText::Cancelled,
         }
     }
 }
@@ -119,6 +121,7 @@ impl GemWalletConnectError {
             Self::UnsupportedChains => GemErrorText::UnsupportedChain,
             Self::InvalidOrigin => GemErrorText::MaliciousOrigin,
             Self::UnsupportedWallets => GemErrorText::NoSupportedWallets,
+            Self::UnsupportedMethods | Self::UnsupportedEvents => GemErrorText::UnsupportedFeatures,
             Self::Service { msg } => GemErrorText::message(msg.clone()),
         }
     }
@@ -150,11 +153,11 @@ pub fn alien_error_text(error: AlienError) -> GemErrorText {
 }
 
 #[uniffi::export]
-pub fn payment_error_text(error: GemPaymentError) -> GemErrorText {
+pub fn payment_error_text(error: PaymentError) -> GemErrorText {
     match error {
-        GemPaymentError::NoPaymentOptions => GemErrorText::NotSupported,
-        GemPaymentError::Status { status } => GemErrorText::Payment { status },
-        GemPaymentError::InvalidRequest { reason } | GemPaymentError::Network { reason } => GemErrorText::message(reason),
+        PaymentError::NoPaymentOptions => GemErrorText::NotSupported,
+        PaymentError::Status { status } => GemErrorText::Payment { status },
+        PaymentError::InvalidRequest { reason } | PaymentError::Network { reason } => GemErrorText::message(reason),
     }
 }
 
@@ -162,12 +165,13 @@ pub fn payment_error_text(error: GemPaymentError) -> GemErrorText {
 mod tests {
     use super::*;
     use crate::api::GemApiError;
+    use wallet_connect_protocol::sign::namespaces::NamespaceError;
 
     #[test]
     fn test_a_blank_message_reads_as_unknown() {
         assert_eq!(GemServiceError::Api { msg: " ".into() }.text(), GemErrorText::Unknown);
         assert_eq!(alien_error_text(AlienError::RequestError { msg: String::new() }), GemErrorText::Unknown);
-        assert_eq!(payment_error_text(GemPaymentError::Network { reason: String::new() }), GemErrorText::Unknown);
+        assert_eq!(payment_error_text(PaymentError::Network { reason: String::new() }), GemErrorText::Unknown);
     }
 
     #[test]
@@ -204,6 +208,17 @@ mod tests {
         assert_eq!(GemServiceError::from(words.clone()).text(), GemErrorText::InvalidSecretPhraseWords { words: vec!["abandom".to_string()] });
         assert_eq!(GemServiceError::from(GemWalletImportError::InvalidPrivateKey).text(), GemErrorText::InvalidPrivateKey);
         assert!(!GemServiceError::from(words).to_string().contains("abandom"), "the log text never repeats a phrase word");
+    }
+
+    #[test]
+    fn test_a_connection_gem_refuses_after_approval_reads_as_its_reason() {
+        let text = |error: GemWalletConnectError| GemServiceError::WalletConnect { error }.text();
+
+        assert_eq!(text(NamespaceError::UnsupportedChains.into()), GemErrorText::UnsupportedChain);
+        assert_eq!(text(NamespaceError::UnsupportedAccounts.into()), GemErrorText::NoSupportedWallets);
+        assert_eq!(text(NamespaceError::UnsupportedMethods.into()), GemErrorText::UnsupportedFeatures);
+        assert_eq!(text(NamespaceError::UnsupportedEvents.into()), GemErrorText::UnsupportedFeatures);
+        assert_eq!(text(GemWalletConnectError::InvalidOrigin), GemErrorText::MaliciousOrigin);
     }
 
     #[test]

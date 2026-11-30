@@ -10,6 +10,8 @@ mod finish;
 mod replay;
 #[cfg(feature = "rpc")]
 mod resolver;
+#[cfg(all(any(test, debug_assertions), feature = "rpc"))]
+mod testkit;
 
 pub use model::*;
 
@@ -18,6 +20,6 @@ pub fn is_transaction_json(data: &[u8]) -> bool {
 }
 
 #[cfg(feature = "rpc")]
-pub use finish::{finish_transaction_json, finish_transaction_json_from_sender};
+pub use finish::{finish_transaction_json, validate_wallet_connect_sender};
 #[cfg(feature = "rpc")]
 pub use replay::{ReplayedTransaction, TransactionJsonReplay, prepare_transaction_json_replay};

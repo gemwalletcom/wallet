@@ -78,12 +78,12 @@ public final class GemPriceAlertServiceMock: GemPriceAlertServiceProtocol, @unch
 }
 
 public final class GemPerpetualServiceMock: GemPerpetualServiceProtocol, @unchecked Sendable {
-    public var isAvailableValue = true
+    public var unavailableTopicValue: GemInfoTopic?
     public private(set) var availabilityCheckCount = 0
 
-    public func isAvailable() -> Bool {
+    public func unavailableTopic() -> GemInfoTopic? {
         availabilityCheckCount += 1
-        return isAvailableValue
+        return unavailableTopicValue
     }
 
     public var isPerpetualEnabled = true
@@ -170,10 +170,10 @@ public final class GemPerpetualServiceMock: GemPerpetualServiceProtocol, @unchec
 }
 
 public final class GemPerpetualDetailsServiceMock: GemPerpetualDetailsServiceProtocol, @unchecked Sendable {
-    public var isAvailableValue = true
+    public var unavailableTopicValue: GemInfoTopic?
 
-    public func isAvailable() -> Bool {
-        isAvailableValue
+    public func unavailableTopic() -> GemInfoTopic? {
+        unavailableTopicValue
     }
 
     public var detailsValue: GemPerpetualDetails = .mock()
@@ -181,15 +181,20 @@ public final class GemPerpetualDetailsServiceMock: GemPerpetualDetailsServicePro
     public var candlesticksValue: [Gemstone.ChartCandleStick] = []
     public var candlesticksError: GemServiceError?
     public var closeTransferResult: Result<Gemstone.GemTransferData, Error> = .success(.mock())
-    public var positionActionResult: Result<GemPerpetualPositionAction, Error> = .success(.open(data: .mock(direction: .long, price: 100, leverage: 3)))
+    public var positionRequestResult: Result<GemAmountRequest, Error> = .success(.perpetual(session: .mock(action: .open(data: .mock(direction: .long, price: 100, leverage: 3)))))
+    public var leverageSelectionResult: Result<GemLeverageSelection, Error> = .success(.mock())
+    public var leverageTransferResult: Result<Gemstone.GemTransferData?, Error> = .success(.mock())
     public var syncPositionsError: Error?
     public var syncTransactionsError: Error?
 
     public private(set) var syncPositionsCount = 0
     public private(set) var syncedTransactionAssetIds: [Gemstone.AssetId] = []
     public private(set) var positionKinds: [GemPerpetualPositionKind] = []
-    public private(set) var positionActionPositions: [Gemstone.PerpetualPosition?] = []
+    public private(set) var positionRequestPositions: [Gemstone.PerpetualPosition?] = []
     public private(set) var closeTransferPositions: [Gemstone.PerpetualPosition?] = []
+    public private(set) var leverageSelectionPositions: [Gemstone.PerpetualPosition?] = []
+    public private(set) var leverageTransferPositions: [Gemstone.PerpetualPosition?] = []
+    public private(set) var leverageTransfers: [UInt8] = []
 
     public init() {}
 
@@ -213,19 +218,31 @@ public final class GemPerpetualDetailsServiceMock: GemPerpetualDetailsServicePro
         return try closeTransferResult.get()
     }
 
+    public func leverageSelection(perpetual _: Gemstone.Perpetual, position: Gemstone.PerpetualPosition?) throws -> GemLeverageSelection {
+        leverageSelectionPositions.append(position)
+        return try leverageSelectionResult.get()
+    }
+
+    public func leverageTransfer(perpetual _: Gemstone.Perpetual, asset _: Gemstone.Asset, position: Gemstone.PerpetualPosition?, leverage: UInt8) throws -> Gemstone.GemTransferData? {
+        leverageTransferPositions.append(position)
+        leverageTransfers.append(leverage)
+        return try leverageTransferResult.get()
+    }
+
     public func marketSubscription(perpetual: Gemstone.Perpetual) -> GemPerpetualSubscription {
         .marketData(symbol: perpetual.name)
     }
 
-    public func positionAction(
+    public func positionRequest(
         perpetual _: Gemstone.Perpetual,
         asset _: Gemstone.Asset,
         position: Gemstone.PerpetualPosition?,
         kind: GemPerpetualPositionKind,
-    ) throws -> GemPerpetualPositionAction {
+        format _: GemNumberFormat,
+    ) throws -> GemAmountRequest {
         positionKinds.append(kind)
-        positionActionPositions.append(position)
-        return try positionActionResult.get()
+        positionRequestPositions.append(position)
+        return try positionRequestResult.get()
     }
 
     public func details(perpetual _: Gemstone.Perpetual, asset _: Gemstone.Asset, positions _: [Gemstone.PerpetualPosition], associatedAssets _: [Gemstone.Asset]) -> GemPerpetualDetails {

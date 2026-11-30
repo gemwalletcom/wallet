@@ -1,9 +1,14 @@
 use crate::{
-    AddressName, AssetAddress, NFTAssetId, TransactionId, TransactionNFTTransferMetadata, TransactionPaymentMetadata, TransactionPerpetualMetadata, TransactionSwapMetadata, asset_id::AssetId, transaction_direction::TransactionDirection,
-    transaction_metadata_types::TransactionAssetTransfersMetadata, transaction_state::TransactionState, transaction_type::TransactionType, transaction_utxo::TransactionUtxoInput,
+    AddressName, AssetAddress, NFTAssetId, TransactionId, TransactionNFTTransferMetadata, TransactionPaymentMetadata, TransactionPerpetualMetadata, TransactionSwapMetadata,
+    asset_id::AssetId,
+    transaction_direction::TransactionDirection,
+    transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata},
+    transaction_state::TransactionState,
+    transaction_type::TransactionType,
+    transaction_utxo::TransactionUtxoInput,
 };
 
-use chrono::{DateTime, Utc};
+use crate::DateTime;
 use model_derive::Model;
 use num_bigint::BigUint;
 use serde::{Deserialize, Serialize};
@@ -60,7 +65,7 @@ pub struct Transaction {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data: Option<String>,
     #[serde(rename = "createdAt")]
-    pub created_at: DateTime<Utc>,
+    pub created_at: DateTime,
 }
 
 impl Transaction {
@@ -81,7 +86,7 @@ impl Transaction {
         value: BigUint,
         memo: Option<String>,
         metadata: Option<serde_json::Value>,
-        created_at: DateTime<Utc>,
+        created_at: DateTime,
     ) -> Self {
         Self {
             id: TransactionId::new(asset_id.chain, hash),
@@ -118,7 +123,7 @@ impl Transaction {
         utxo_inputs: Option<Vec<TransactionUtxoInput>>,
         utxo_outputs: Option<Vec<TransactionUtxoInput>>,
         metadata: Option<serde_json::Value>,
-        created_at: DateTime<Utc>,
+        created_at: DateTime,
     ) -> Self {
         Self {
             id: TransactionId::new(asset_id.chain, hash),
@@ -236,22 +241,45 @@ impl Transaction {
         Self { from, to, value, direction, ..self.clone() }
     }
 
+    pub fn with_asset_transfers_for(self, addresses: &[String]) -> Self {
+        let Some(metadata) = self.asset_transfers_metadata() else {
+            return self;
+        };
+        let asset_transfers = Self::asset_transfers_for(metadata, addresses).collect::<Vec<_>>();
+        Self {
+            metadata: Some(asset_transfers)
+                .filter(|asset_transfers| !asset_transfers.is_empty())
+                .and_then(|asset_transfers| serde_json::to_value(TransactionAssetTransfersMetadata { asset_transfers }).ok()),
+            ..self
+        }
+    }
+
+    fn contains_address(addresses: &[String], address: &str) -> bool {
+        addresses.iter().any(|candidate| candidate.eq_ignore_ascii_case(address))
+    }
+
+    fn asset_transfers_for(metadata: TransactionAssetTransfersMetadata, addresses: &[String]) -> impl Iterator<Item = TransactionAssetTransfer> + '_ {
+        metadata
+            .asset_transfers
+            .into_iter()
+            .filter(move |transfer| Self::contains_address(addresses, &transfer.from) || Self::contains_address(addresses, &transfer.to))
+    }
+
     fn project_asset_transfer(&self, metadata: TransactionAssetTransfersMetadata, addresses: &[String]) -> Option<Self> {
-        let contains = |address: &str| addresses.iter().any(|candidate| candidate.eq_ignore_ascii_case(address));
-        let mut transfers = metadata.asset_transfers.into_iter().filter(|transfer| contains(&transfer.from) || contains(&transfer.to));
-        let transfer = transfers.next()?;
-        if transfers.next().is_some() {
+        let transfers = TransactionAssetTransfer::combine(Self::asset_transfers_for(metadata, addresses));
+        if transfers.len() > 1 && (Self::contains_address(addresses, &self.from) || Self::contains_address(addresses, &self.to)) {
             return None;
         }
+        let (transfer, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(transfers)?;
 
         Some(Self {
             asset_id: transfer.asset_id,
-            from: transfer.from.clone(),
-            to: transfer.to.clone(),
-            transaction_type: TransactionType::Transfer,
-            value: transfer.value.clone(),
             direction: TransactionDirection::from_parties(&transfer.from, &transfer.to, addresses),
-            metadata: None,
+            from: transfer.from,
+            to: transfer.to,
+            transaction_type: TransactionType::Transfer,
+            value: transfer.value,
+            metadata,
             ..self.clone()
         })
     }
@@ -272,7 +300,7 @@ impl Transaction {
         self.metadata.as_ref().and_then(|value| TransactionPaymentMetadata::deserialize(value).ok())
     }
 
-    fn asset_transfers_metadata(&self) -> Option<TransactionAssetTransfersMetadata> {
+    pub fn asset_transfers_metadata(&self) -> Option<TransactionAssetTransfersMetadata> {
         self.metadata.as_ref().and_then(|value| TransactionAssetTransfersMetadata::deserialize(value).ok())
     }
 
@@ -608,9 +636,70 @@ mod tests {
         assert_eq!(incoming.direction, TransactionDirection::Incoming);
         assert_eq!(incoming.metadata, None);
 
-        let ambiguous = original.finalize(vec!["0xUser".to_string(), "0xOther".to_string()]);
-        assert_eq!(ambiguous.transaction_type, TransactionType::SmartContractCall);
-        assert_eq!(ambiguous.metadata, original.metadata);
+        let wallet = original.finalize(vec!["0xUser".to_string(), "0xOther".to_string()]);
+        assert_eq!(
+            (wallet.transaction_type, wallet.from.as_str(), wallet.to.as_str(), wallet.value, wallet.direction),
+            (TransactionType::Transfer, "0xContract", "0xUser", BigUint::from(10u8), TransactionDirection::Incoming)
+        );
+        assert_eq!(wallet.metadata, original.metadata);
+    }
+
+    #[test]
+    fn test_finalize_batch_shows_only_wallet_transfers() {
+        let usdc = Asset::mock_ethereum_usdc().id;
+        let transfer = |from: &str, to: &str, value: u8| TransactionAssetTransfer {
+            asset_id: usdc.clone(),
+            from: from.to_string(),
+            to: to.to_string(),
+            value: BigUint::from(value),
+        };
+        let batch = |asset_transfers: Vec<TransactionAssetTransfer>| Transaction {
+            asset_id: usdc.clone(),
+            from: asset_transfers[0].from.clone(),
+            to: asset_transfers[0].to.clone(),
+            value: asset_transfers[0].value.clone(),
+            ..Transaction::mock_with_asset_transfers(asset_transfers)
+        };
+        let user = vec!["0xUser".to_string()];
+
+        let repeated = batch(vec![transfer("0xSender", "0xOther", 200), transfer("0xSender", "0xUser", 1), transfer("0xSender", "0xUser", 1)]).finalize(user.clone());
+        assert_eq!(
+            (repeated.from.as_str(), repeated.to.as_str(), repeated.value, repeated.direction, repeated.metadata),
+            ("0xSender", "0xUser", BigUint::from(2u8), TransactionDirection::Incoming, None)
+        );
+
+        let senders = batch(vec![transfer("0xSender", "0xOther", 200), transfer("0xSender", "0xUser", 1), transfer("0xSecond", "0xUser", 1)])
+            .with_asset_transfers_for(&user)
+            .finalize(user.clone());
+        assert_eq!(senders.asset_transfers_metadata().unwrap().asset_transfers, vec![transfer("0xSender", "0xUser", 1), transfer("0xSecond", "0xUser", 1)]);
+        assert_eq!(
+            (senders.from.as_str(), senders.to.as_str(), senders.value, senders.direction),
+            ("0xSender", "0xUser", BigUint::from(1u8), TransactionDirection::Incoming)
+        );
+
+        let sent = batch(vec![transfer("0xUser", "0xOther", 200), transfer("0xUser", "0xSecond", 1)]);
+        assert_eq!(sent.finalize(user), sent);
+    }
+
+    #[test]
+    fn test_with_asset_transfers_for() {
+        let transfer = |to: &str| TransactionAssetTransfer {
+            asset_id: Asset::mock_ethereum_usdc().id,
+            from: "0xExchange".to_string(),
+            to: to.to_string(),
+            value: BigUint::from(10u8),
+        };
+        let original = Transaction::mock_with_asset_transfers(vec![transfer("0xUser"), transfer("0xOther"), transfer("0xSecond")]);
+        let user_transfers = |transaction: Transaction| transaction.asset_transfers_metadata().map(|metadata| metadata.asset_transfers);
+
+        assert_eq!(
+            user_transfers(original.clone().with_asset_transfers_for(&["0xuser".to_string(), "0xSecond".to_string()])),
+            Some(vec![transfer("0xUser"), transfer("0xSecond")])
+        );
+        assert_eq!(user_transfers(original.clone().with_asset_transfers_for(&["0xexchange".to_string()])), user_transfers(original.clone()));
+        assert_eq!(original.with_asset_transfers_for(&["0xUnknown".to_string()]).metadata, None);
+        let single = Transaction::mock();
+        assert_eq!(single.clone().with_asset_transfers_for(&["0xUser".to_string()]), single);
     }
 
     #[test]
@@ -628,7 +717,7 @@ mod tests {
             BigUint::from(1_000_000_000_000_000_000u64),
             None,
             None,
-            Utc::now(),
+            DateTime::now(),
         );
         let json = serde_json::to_value(&transaction).unwrap();
 

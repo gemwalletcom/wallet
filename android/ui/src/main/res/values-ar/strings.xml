@@ -6,6 +6,7 @@
   <string name="common_add">إضافة</string>
   <string name="common_close">إغلاق</string>
   <string name="common_back">رجوع</string>
+  <string name="common_available_in">متاح بعد %1$s.</string>
   <string name="common_maximum_value">القيمة القصوى هي %1$s</string>
   <string name="common_minimum_value">القيمة الدنيا هي %1$s</string>
   <string name="common_secret_phrase">العبارة السرية</string>
@@ -94,6 +95,8 @@
   <string name="wallet_sell">بيع</string>
   <string name="wallet_receive_collection">استلام المجموعة</string>
   <string name="wallet_more">المزيد</string>
+  <string name="wallet_backup">النسخ الاحتياطي</string>
+  <string name="wallet_advanced">متقدم</string>
   <string name="wallet_import_contract_address_field">عقد أو معرف توكن</string>
   <string name="wallet_import_address_warning">يمكنك عرض الأرصدة والمعاملات لهذا العنوان، ولكن **لا يمكنك إرسال أو بيع الأموال**.</string>
   <string name="wallet_deposit">إيداع</string>
@@ -190,6 +193,7 @@
   <string name="errors_import_invalid_private_key">مفتاح خاص غير صالح</string>
   <string name="errors_keystore_access">تعذر الوصول إلى مفاتيح هذه المحفظة على هذا الجهاز. إذا كانت لديك عبارة الاسترداد، فاحذف هذه المحفظة واستوردها مرة أخرى لاستعادة الوصول.</string>
   <string name="errors_wallet_account_missing">لا تحتوي هذه المحفظة على حساب لهذه الشبكة</string>
+  <string name="errors_invalid_request">هذا الطلب غير صالح ولا يمكن إكماله.</string>
   <string name="errors_invalid_url">URL غير صالح</string>
   <string name="errors_error_occurred">حدث خطأ!</string>
   <string name="errors_invalid_network_id">معرف الشبكة غير صالح</string>
@@ -209,7 +213,8 @@
   <string name="errors_swap_no_quote_available">لا يوجد عرض سعر متاح.</string>
   <string name="errors_swap_not_supported_asset">أصل غير مدعوم.</string>
   <string name="errors_connections_no_supported_wallets">لا تتوفر محافظ مدعومة.</string>
-  <string name="errors_connections_unsupported_chain">السلسلة المقدمة غير مدعومة.</string>
+  <string name="errors_connections_unsupported_chain">يتطلب هذا الاتصال شبكة غير مدعومة.</string>
+  <string name="errors_connections_unsupported_features">يتطلب هذا الاتصال ميزات غير مدعومة.</string>
   <string name="errors_authentication_unavailable">المصادقة غير مُعدّة على هذا الجهاز. فعّل القياسات الحيوية أو رمز المرور من إعدادات جهازك.</string>
   <string name="errors_authentication_locked_out">محاولات فاشلة كثيرة جدًا. يرجى المحاولة مرة أخرى لاحقًا.</string>
   <string name="errors_authentication_failed">فشلت المصادقة. يرجى المحاولة مرة أخرى.</string>
@@ -318,6 +323,7 @@
   <string name="wallet_connect_permissions_view_balance">اطلع على رصيدك ونشاطك</string>
   <string name="wallet_connect_permissions_approval_requests">إرسال طلبات الموافقة</string>
   <string name="wallet_connect_request_expired">انتهت صلاحية الطلب</string>
+  <string name="wallet_connect_return_to_app">العودة إلى %1$s</string>
   <string name="swap_you_pay">انت تدفع</string>
   <string name="swap_you_receive">انت تستقبل</string>
   <string name="swap_price_impact">تأثير السعر</string>
@@ -377,6 +383,13 @@
   <string name="private_key_do_not_share_title">لا تشارك مفتاحك الخاص!</string>
   <string name="private_key_do_not_share_description">إذا حصل شخص ما على مفتاحك الخاص، فسيكون لديه السيطرة الكاملة على هذا الحساب!</string>
   <string name="private_key_screenshot_detected_description">قد تكون لقطات الشاشة متاحة لتطبيقات أخرى، وقد تعرّض مفتاحك الخاص للخطر إذا تم حفظه بهذه الطريقة.</string>
+  <string name="private_key_export_reminder_intro">مفتاحك الخاص يمنح وصولًا كاملًا إلى هذا الحساب.</string>
+  <string name="private_key_export_reminder_keep_safe_subtitle">يمكن لأي شخص يملكه استخدام هذا الحساب.</string>
+  <string name="private_key_export_reminder_do_not_share_subtitle">لا ينبغي لأي شخص أو موقع أو تطبيق أن يطلبه منك.</string>
+  <string name="private_key_export_reminder_no_recovery_title">لا يمكننا التراجع عن السرقة</string>
+  <string name="private_key_export_reminder_no_recovery_subtitle">إذا أخذ أحدٌ أموالك، فلا يمكن إرجاعها.</string>
+  <string name="private_key_scope_shared">يتحكم هذا المفتاح أيضًا في حساباتك على شبكات %1$s.</string>
+  <string name="private_key_accounts_info">عبارتك السرية تحتفظ بنسخة احتياطية من هذه الحسابات بالفعل. صدّر مفتاحًا فقط لاستخدام حساب واحد في محفظة أخرى.</string>
   <string name="social_x">X (تويتر سابقًا)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>
@@ -460,7 +473,7 @@
   <string name="verify_phrase_title">يتأكد</string>
   <string name="warnings_externally_controlled_account">قد يتحكم شخص آخر في حساب %1$s هذا. لا ترسل أموالًا إليه إلا إذا كنت متأكدًا من أنك تتحكم فيه، وإلا فقد تفقد أصولك بشكل دائم.</string>
   <string name="sell_title">بيع %1$s</string>
-  <string name="info_region_unavailable_description">هذه الميزة غير متاحة في منطقتك. يعتمد التوفر على القواعد المحلية ومتطلبات مزودي الخدمة.</string>
+  <string name="info_region_unavailable_description">هذه الميزة غير متاحة في منطقتك (%1$s). يعتمد التوفر على القواعد المحلية ومتطلبات مزودي الخدمة. تُحدَّد منطقتك من خلال عنوان IP الخاص بك.</string>
   <string name="info_network_fee_title">رسوم الشبكة</string>
   <string name="info_watch_wallet_title">شاهد المحفظة</string>
   <string name="info_watch_wallet_description">محفظة لا يمكنك الوصول إليها، ولكن يمكنك مشاهدة معاملاتها وحركاتها.</string>
@@ -468,10 +481,12 @@
   <string name="info_payment_verification_description">يتطلب التاجر معلومات إضافية قبل الدفع.</string>
   <string name="info_network_fee_description">تتطلب كل معاملة على شبكة %1$s رسومًا بعملة %2$s تُدفع لعمال المناجم لمعالجة معاملتك، وليس Gem Wallet. تختلف رسوم الشبكة حسب استخدام الشبكة.</string>
   <string name="info_transaction_error_description">تعذّر إتمام المعاملة بسبب خطأ، مثل عدم كفاية الرصيد، أو إدخال غير صحيح، أو رفض من قِبل الشبكة. يُرجى مراجعة التفاصيل والمحاولة مرة أخرى.</string>
+  <string name="info_transaction_refunded_description">تعذّر إتمام عملية التبديل، لذا أعاد المزود الأموال إلى محفظتك.</string>
   <string name="info_transaction_pending_description">تم إرسال المعاملة وهي بانتظار التأكيد على الشبكة. قد تختلف أوقات المعالجة. يُرجى مراجعة التحديثات.</string>
   <string name="info_estimated_confirmation_description">يعتمد هذا التقدير على رسوم المعاملة ونشاط شبكة %1$s الحالي. قد يتغير وقت التأكيد الفعلي وهو غير مضمون.</string>
   <string name="info_transaction_success_description">تم إتمام المعاملة وتأكيدها على الشبكة. يمكنك مراجعة التفاصيل للتحقق من حالتها.</string>
   <string name="info_lock_time_description">وقت القفل، المعروف أيضًا بفترة إلغاء الربط أو إلغاء التجميد، هو المدة التي لا يمكن خلالها الوصول إلى الأصول المخزّنة بعد أن تقرر إلغاء تخزينها.</string>
+  <string name="info_stake_activating_description">تم استلام حصتك ويجري إعدادها لكسب المكافآت. تصبح نشطة دون أي إجراء منك؛ يعتمد الانتظار على الشبكة ومزوّد التخزين.</string>
   <string name="info_price_impact_description">تأثير السعر هو التغيير في سعر الرمز المميز الناتج عن حجم تداولك. يعني ارتفاع تأثير السعر أنك ستتلقى عددًا أقل من الرموز المميزة بسبب انخفاض السيولة أو حجم الطلب الكبير.</string>
   <string name="info_slippage_description">يشير الانزلاق إلى الفرق بين السعر المتوقع للتداول والسعر الفعلي الذي يتم تنفيذه به.</string>
   <string name="info_asset_status_unverified_description">لم يتم التحقق من الرموز غير المُوثَّقة بشكل كافٍ من قِبل خدمات خارجية موثوقة. قد تظهر في محفظتك نتيجةً لعمليات الإنزال الجوي، أو التحويلات، أو الاستيراد اليدوي.</string>
@@ -580,7 +595,7 @@
   <string name="rewards_share_text">انضم إلى Gem Wallet عبر رابط الإحالة الخاص بي واربح مكافآت: %1$s</string>
   <string name="rewards_my_referral_code">رمز الإحالة الخاص بي</string>
   <string name="rewards_invite_friends_title">ادعُ الأصدقاء</string>
-  <string name="rewards_invite_friends_description">اكسب %1$s من النقاط عن كل صديق ينضم.</string>
+  <string name="rewards_invite_friends_description">اكسب %1$s عن كل صديق ينضم.</string>
   <string name="rewards_referral_code">رمز الإحالة</string>
   <string name="rewards_invited_by">بدعوة من</string>
   <string name="rewards_points">نقاط</string>

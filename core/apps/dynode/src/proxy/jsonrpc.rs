@@ -110,7 +110,7 @@ impl JsonRpcHandler {
             }
         }
 
-        broadcast_webhook.notify_broadcast(request, response_status, &response_body, broadcast_providers);
+        broadcast_webhook.notify_broadcast(request, url, response_status, &response_body, broadcast_providers);
 
         Ok(ProxyResponse::with_content_type(response_status, response_body, JSON_CONTENT_TYPE).with_proxy_headers(request.id.as_str(), request.elapsed(), CacheStatus::Miss))
     }

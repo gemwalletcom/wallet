@@ -1,9 +1,7 @@
 use crate::formatted_number::GemFormattedNumber;
-use crate::models::GemEarnType;
 use crate::models::custom_types::{GemBigInt, GemBigUint};
 use crate::models::list::GemInfoTopic;
 use crate::payment::GemPaymentRecipient;
-use crate::precision::GemValueStyle;
 use crate::services::assets::model::GemAssetItemRow;
 use crate::services::balance::{GemAssetBalance, GemBalanceRequirement};
 use crate::services::localization::GemLocalizedText;
@@ -11,7 +9,8 @@ use crate::services::perpetual::GemPerpetualPositionAction;
 use crate::services::perpetual::autoclose::{GemAutocloseDraft, GemAutocloseSession, autoclose_draft, autoclose_open_session};
 use crate::services::perpetual::model::perpetual_open_row;
 use crate::services::stake::model::{GemStakeAmountInput, GemValidatorRow};
-use primitives::{Asset, AssetData, Currency, Delegation, PerpetualDirection, Resource, TpslType};
+use number_formatter::ValueStyle;
+use primitives::{Asset, AssetData, Currency, Delegation, EarnType, PerpetualDirection, Resource, TpslType};
 
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
@@ -70,7 +69,7 @@ pub enum GemAmountTransfer {
 pub enum GemAmountRequest {
     Transfer { transfer: GemAmountTransfer },
     Stake { input: GemStakeAmountInput },
-    Earn { earn_type: GemEarnType },
+    Earn { earn_type: EarnType },
     Perpetual { session: GemPerpetualAmountSession },
 }
 
@@ -233,7 +232,7 @@ impl GemAmountError {
             Self::Zero => GemAmountErrorDisplay::None,
             Self::InvalidNumber | Self::PriceMissing => GemAmountErrorDisplay::InvalidAmount,
             Self::BelowMinimum { asset, minimum } => GemAmountErrorDisplay::BelowMinimum {
-                minimum: GemFormattedNumber::asset_amount(minimum, asset, GemValueStyle::Auto),
+                minimum: GemFormattedNumber::asset_amount(minimum, asset, ValueStyle::Auto),
                 topic: GemInfoTopic::MinimumAmount {
                     asset: asset.clone(),
                     minimum: minimum.clone(),
@@ -381,6 +380,7 @@ impl GemAmountSession {
     }
 }
 
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
 pub enum GemAmountExtras {
     None,
@@ -494,7 +494,7 @@ impl GemPerpetualAmountSession {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::formatted_number::GemNumberUnit;
+    use crate::formatted_number::{GemNumberUnit, GemValueTone};
     use crate::services::perpetual::model::GemPerpetualTransferData;
     use primitives::Chain;
 
@@ -637,6 +637,23 @@ mod tests {
         assert_eq!(sheet.stop_loss_text, "98");
         assert_eq!(sheet.modify.take_profit.price, Some(105.0));
         assert_eq!(session.autoclose_session("abc".to_string()).estimate.size, 0.0);
+    }
+
+    #[test]
+    fn test_the_autoclose_defaults_before_an_amount_name_their_outcome_from_the_trigger_side() {
+        for direction in [PerpetualDirection::Long, PerpetualDirection::Short] {
+            let action = GemPerpetualPositionAction::Open {
+                data: GemPerpetualTransferData {
+                    direction: direction.clone(),
+                    ..GemPerpetualTransferData::mock()
+                },
+            };
+            let state = perpetual_session(action, ".").autoclose_session(String::new()).view_state();
+
+            assert_eq!(state.take_profit.estimate_title, GemLocalizedText::ExpectedProfit, "{direction:?}");
+            assert_eq!(state.stop_loss.estimate_title, GemLocalizedText::ExpectedLoss, "{direction:?}");
+            assert_eq!(state.stop_loss.tone, GemValueTone::Negative, "{direction:?}");
+        }
     }
 
     #[test]

@@ -4,8 +4,9 @@ use std::{
     collections::{BTreeSet, HashMap},
     str::FromStr,
 };
-use sui_transaction_builder::{Argument, ObjectInput, TransactionBuilder};
-use sui_types::{Address, Digest};
+
+use super::{Argument, TransactionBuilder};
+use crate::types::{Address, Digest, ObjectInput};
 
 #[derive(Clone, Debug)]
 pub struct ResolvedObjectInput {
@@ -53,8 +54,7 @@ impl ResolvedObjectInput {
     pub fn input(&self, mutable: bool) -> ObjectInput {
         match &self.owner {
             ResolvedObjectOwner::Shared { initial_shared_version } => ObjectInput::shared(self.object_id, *initial_shared_version, mutable),
-            ResolvedObjectOwner::Owned { version, digest } => ObjectInput::owned(self.object_id, *version, *digest),
-            ResolvedObjectOwner::Immutable { version, digest } => ObjectInput::immutable(self.object_id, *version, *digest),
+            ResolvedObjectOwner::Owned { version, digest } | ResolvedObjectOwner::Immutable { version, digest } => ObjectInput::immutable_or_owned(self.object_id, *version, *digest),
         }
     }
 }
@@ -69,17 +69,17 @@ pub struct ObjectResolver {
 }
 
 impl ObjectResolver {
-    pub async fn prefetch(client: &SuiClient, object_ids: Vec<String>, pinned: &HashMap<String, u64>) -> Result<Self, SuiError> {
+    pub async fn load(client: &SuiClient, object_ids: Vec<String>, pinned: &HashMap<String, u64>) -> Result<Self, SuiError> {
         let unique_ids: Vec<String> = object_ids.into_iter().collect::<BTreeSet<_>>().into_iter().collect();
         let missing: Vec<String> = unique_ids.iter().filter(|id| !pinned.contains_key(*id)).cloned().collect();
 
-        let fetched = if missing.is_empty() {
+        let objects = if missing.is_empty() {
             Vec::new()
         } else {
             client.get_multiple_objects(missing).await.map_err(SuiError::from_display)?
         };
 
-        let mut shared_versions: HashMap<String, u64> = fetched
+        let mut shared_versions: HashMap<String, u64> = objects
             .into_iter()
             .filter_map(|object| {
                 let id = object.object_id?;
@@ -102,11 +102,7 @@ impl ObjectResolver {
     }
 
     pub fn shared_object_input(&self, object_id: &str, mutable: bool) -> Result<ObjectInput, SuiError> {
-        let version = self
-            .shared_versions
-            .get(object_id)
-            .copied()
-            .ok_or_else(|| SuiError::invalid_input(format!("Sui shared object was not prefetched: {object_id}")))?;
+        let version = self.shared_versions.get(object_id).copied().ok_or_else(|| SuiError::invalid_input(format!("Sui shared object was not context: {object_id}")))?;
         let address = Address::from_str(object_id).map_err(|err| SuiError::invalid_input(format!("Invalid Sui address {object_id}: {err}")))?;
         Ok(ObjectInput::shared(address, version, mutable))
     }

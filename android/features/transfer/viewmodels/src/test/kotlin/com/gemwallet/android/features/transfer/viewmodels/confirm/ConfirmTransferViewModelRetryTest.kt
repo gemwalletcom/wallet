@@ -14,9 +14,10 @@ import com.gemwallet.android.testkit.mockGemConfirmMetadata
 import com.gemwallet.android.testkit.mockGemConfirmScreen
 import com.gemwallet.android.testkit.mockGemConfirmSimulationState
 import com.gemwallet.android.testkit.mockGemTransferData
+import com.gemwallet.android.testkit.mockHyperCoreBtc
+import com.gemwallet.android.testkit.mockHyperCoreUsdc
 import com.gemwallet.android.testkit.mockPerpetualConfirmData
 import com.gemwallet.android.ui.R
-import com.wallet.core.primitives.AssetType
 import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.Currency
 import com.wallet.core.primitives.FeePriority
@@ -36,6 +37,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import uniffi.gemstone.GemConfirmAction
@@ -48,11 +50,11 @@ import uniffi.gemstone.GemPerpetualConfirmedAction
 import uniffi.gemstone.GemRecipient
 import uniffi.gemstone.GemSubmitMessage
 import uniffi.gemstone.GemSubmitResult
-import uniffi.gemstone.GemTransferAmount
 import uniffi.gemstone.GemTransferAmountResult
 import uniffi.gemstone.GemTransferData
 import uniffi.gemstone.PerpetualType
 import uniffi.gemstone.TransactionInputType
+import uniffi.gemstone.TransferAmount
 import uniffi.gemstone.feeAmount
 import java.math.BigInteger
 
@@ -60,46 +62,40 @@ import java.math.BigInteger
 class ConfirmTransferViewModelRetryTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
-    private val asset = mockAsset(id = mockAssetId(chain = Chain.HyperCore, tokenId = "UBTC::0x8f254b963e8468305d409b33aa137c67::197"), name = "Bitcoin", symbol = "UBTC", decimals = 10u, type = AssetType.TOKEN)
+    private val asset = mockHyperCoreBtc()
     private val account = mockAccount(chain = Chain.HyperCore)
     private val confirmation = mockk<GemConfirmation> {
         every { rowContents(any()) } returns emptyList()
         every { networkFeeScreen(any()) } returns null
     }.stubViewState()
 
+    private val perpetualTransfer = mockGemTransferData(
+        inputType = TransactionInputType.Perpetual(
+            asset.toGem(),
+            PerpetualType.Open(
+                mockPerpetualConfirmData(
+                    direction = PerpetualDirection.Long.toGem(), marginType = PerpetualMarginType.Cross.toGem(),
+                    baseAsset = mockHyperCoreUsdc().toGem(),
+                    price = "100.0", fiatValue = 100.0, size = "1.0", slippage = 2.0, leverage = 1u, marketPrice = 100.0, marginAmount = 100.0,
+                ),
+            ),
+        ),
+        recipient = GemRecipient(address = "recipient"),
+        value = BigInteger.TEN,
+    )
+
     @get:Rule
     val confirm = ConfirmTransferRule(testDispatcher, account)
 
     @Test
     fun retryAndRefreshUseTheCurrentFeeSelection() = runTest(testDispatcher) {
-        val transfer =
-            mockGemTransferData(
-                inputType = TransactionInputType.Perpetual(
-                    asset.toGem(),
-                    PerpetualType.Open(
-                        mockPerpetualConfirmData(
-                            direction = PerpetualDirection.Long.toGem(), marginType = PerpetualMarginType.Cross.toGem(),
-                            baseAsset = mockAsset(
-                                id = mockAssetId(chain = Chain.HyperCore, tokenId = "USDC::0x6d1e7cde53ba9467b783cb7c530ce054::0"),
-                                name = "USDC",
-                                symbol = "USDC",
-                                decimals = 8u,
-                                type = AssetType.TOKEN,
-                            ).toGem(),
-                            price = "100.0", fiatValue = 100.0, size = "1.0", slippage = 2.0, leverage = 1u, marketPrice = 100.0, marginAmount = 100.0,
-                        ),
-                    ),
-                ),
-                recipient = GemRecipient(address = "recipient"),
-                value = BigInteger.TEN,
-            )
-        val viewModel = viewModel(transfer)
+        val viewModel = viewModel(perpetualTransfer)
         advanceUntilIdle()
 
         coVerify(exactly = 1) { confirmation.load(any()) }
         assertEquals(GemConfirmPhase.FAILED, viewModel.screen.value.phase)
 
-        viewModel.load()
+        viewModel.confirm { _, _ -> fail("a failed load retries without authentication") }
         advanceUntilIdle()
 
         coVerify(exactly = 2) { confirmation.load(any()) }
@@ -116,22 +112,20 @@ class ConfirmTransferViewModelRetryTest {
     @Test
     fun aFailedSendShowsItsErrorAndConfirmSendsAgainWithoutReloading() = runTest(testDispatcher) {
         val viewModel = viewModel(mockGemTransferData(inputType = TransactionInputType.Transfer(asset.toGem()), recipient = GemRecipient(address = "recipient"), value = BigInteger.ONE))
-        coEvery { confirmation.submit() } throws GemConfirmException.Broadcast(emptyList(), "rejected")
+        coEvery { confirmation.submit() } throws GemConfirmException.Broadcast("rejected")
         viewModel.load()
         advanceUntilIdle()
 
-        viewModel.startExecute()
-        viewModel.submit()
+        viewModel.confirm { _, onSuccess -> onSuccess() }
         advanceUntilIdle()
 
         assertNotNull(viewModel.executeErrorText.value)
         assertEquals(GemConfirmPhase.READY, viewModel.screen.value.phase)
-        assertEquals(GemConfirmAction.EXECUTE, viewModel.action())
+        assertEquals(GemConfirmAction.EXECUTE, viewModel.screen.value.action())
         coVerify(exactly = 2) { confirmation.load(any()) }
 
         viewModel.dismissExecuteError()
-        viewModel.startExecute()
-        viewModel.submit()
+        viewModel.confirm { _, onSuccess -> onSuccess() }
         advanceUntilIdle()
 
         assertNotNull(viewModel.executeErrorText.value)
@@ -145,33 +139,37 @@ class ConfirmTransferViewModelRetryTest {
         viewModel.load()
         advanceUntilIdle()
 
-        viewModel.startExecute()
-        assertEquals(GemConfirmPhase.CONFIRMING, viewModel.screen.value.phase)
-        assertFalse(viewModel.screen.value.refreshes())
-        assertNull(viewModel.action())
+        var cancelAuth: (() -> Unit)? = null
+        viewModel.confirm { onCancel, _ ->
+            assertEquals(GemConfirmPhase.CONFIRMING, viewModel.screen.value.phase)
+            assertFalse(viewModel.screen.value.refreshes())
+            assertNull(viewModel.screen.value.action())
+            cancelAuth = onCancel
+        }
 
-        viewModel.cancelExecute()
+        checkNotNull(cancelAuth).invoke()
         assertEquals(GemConfirmPhase.READY, viewModel.screen.value.phase)
         assertTrue(viewModel.screen.value.refreshes())
-        assertEquals(GemConfirmAction.EXECUTE, viewModel.action())
+        assertEquals(GemConfirmAction.EXECUTE, viewModel.screen.value.action())
         coVerify(exactly = 0) { confirmation.submit() }
     }
 
     @Test
     fun aConfirmedOrderShowsItsToastOnWhicheverScreenTheUserLandsOn() = runTest(testDispatcher) {
-        val viewModel = viewModel(mockGemTransferData(inputType = TransactionInputType.Transfer(asset.toGem()), recipient = GemRecipient(address = "recipient"), value = BigInteger.ONE))
+        val viewModel = viewModel(perpetualTransfer)
         coEvery { confirmation.submit() } returns GemSubmitResult.Sent(
             hashes = listOf("0xhash"),
             message = GemSubmitMessage.Confirmed(GemLocalizedText.PerpetualConfirmed(GemPerpetualConfirmedAction.Open(uniffi.gemstone.PerpetualDirection.LONG))),
         )
         viewModel.load()
         advanceUntilIdle()
-        viewModel.startExecute()
-        viewModel.submit()
+        viewModel.confirm { _, onSuccess -> onSuccess() }
         advanceUntilIdle()
 
         assertEquals("0xhash", viewModel.sentTransactionHash.value)
-        assertEquals(R.drawable.ic_check_circle, confirm.toastPresenter.toastEvents.first().image)
+        val toast = confirm.toastPresenter.toastEvents.first()
+        assertEquals(R.string.perpetual_open_direction.toString(), toast.title)
+        assertEquals(R.drawable.ic_check_circle, toast.image)
     }
 
     private fun viewModel(transfer: GemTransferData): ConfirmTransferViewModel {
@@ -204,7 +202,7 @@ class ConfirmTransferViewModelRetryTest {
                         value = BigInteger.ONE,
                         formatted = feeAmount(mockAsset(id = mockAssetId(chain = Chain.Ethereum), name = "Ethereum", symbol = "ETH", decimals = 18u).toGem(), BigInteger.ONE, null, Currency.USD.toGem()),
                         selectedPriority = FeePriority.Normal.toGem(),
-                        amount = GemTransferAmountResult.Amount(GemTransferAmount(value = BigInteger.ONE, networkFee = BigInteger.ONE, isMaxAmount = false)),
+                        amount = GemTransferAmountResult.Amount(TransferAmount(value = BigInteger.ONE, networkFee = BigInteger.ONE, isMaxAmount = false)),
                     ),
                 )
             }

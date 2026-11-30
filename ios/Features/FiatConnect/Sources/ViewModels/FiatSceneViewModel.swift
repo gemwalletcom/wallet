@@ -1,6 +1,5 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
-import BigInt
 import Components
 import Foundation
 import func Gemstone.assetListRow
@@ -111,8 +110,8 @@ public final class FiatSceneViewModel {
         Localized.Errors.errorOccurred
     }
 
-    func emptyTitle(_ viewState: GemFiatViewState) -> String {
-        viewState.quotesMessage()?.title(action: type.action) ?? .empty
+    func emptyTitle(_ viewState: GemFiatViewState) -> String? {
+        viewState.quotesMessage()?.title(action: type.action)
     }
 
     var assetTitle: String {
@@ -145,8 +144,8 @@ public final class FiatSceneViewModel {
         )
     }
 
-    var fiatProviderViewModel: ProvidersViewModel {
-        ProvidersViewModel(state: quotesState(viewState).map { .plain($0) })
+    var fiatProviderViewModel: SelectableListViewModel<GemProviderRow> {
+        SelectableListViewModel(providers: quotesState(viewState).map { .plain($0) })
     }
 
     func cryptoAmountValue(_ viewState: GemFiatViewState) -> String {
@@ -169,7 +168,7 @@ extension FiatSceneViewModel {
 
     func load() async {
         guard let request = session.quoteRequest() else { return }
-        session = session.onFetchStarted(request: request)
+        session = session.onQuoteStart(request: request)
         let results = await service.quotes(request: request, assetId: asset.id)
         guard results.error == nil || !Task.isCancelled else { return }
         session = session.onQuoteResults(results: results)
@@ -178,7 +177,7 @@ extension FiatSceneViewModel {
     func onAssetDataChange(_: AssetData, _ newValue: AssetData) {
         let type = type
         session = session
-            .onBalanceChanged(available: BigUInt(newValue.balance.available))
+            .onBalanceChanged(available: newValue.balance.available)
             .onSellEnabledChanged(isSellEnabled: newValue.metadata.isSellEnabled)
         if session.quoteType.toPrimitives() != type {
             loadTrigger = FiatLoadTrigger(session: session, isImmediate: true)
@@ -226,8 +225,8 @@ extension FiatSceneViewModel {
 
     private func openQuoteUrl() async {
         guard !isUrlLoading, let quote = viewState.selectedQuoteRow, let request = session.quoteRequest() else { return }
-        guard service.isAvailable(quoteType: request.quoteType) else {
-            isPresentingInfoSheet = InfoSheetModel(sheet: GemInfoTopic.regionUnavailable.infoSheet)
+        if let topic = service.unavailableTopic(quoteType: request.quoteType) {
+            isPresentingInfoSheet = InfoSheetModel(sheet: topic.infoSheet)
             return
         }
         isUrlLoading = true

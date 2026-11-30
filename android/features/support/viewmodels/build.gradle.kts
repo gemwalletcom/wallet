@@ -9,7 +9,6 @@ android {
 
 dependencies {
     implementation(project(":data:services:store"))
-    api(project(":ui-models"))
     implementation(project(":ui"))
 
     implementation(libs.hilt.android)
@@ -19,6 +18,6 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.mockk.android)
+    testImplementation(libs.mockk)
     testImplementation(testFixtures(project(":gemcore")))
 }

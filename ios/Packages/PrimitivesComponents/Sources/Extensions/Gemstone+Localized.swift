@@ -20,8 +20,8 @@ import enum Gemstone.GemBannerButton
 import enum Gemstone.GemBannerDescription
 import enum Gemstone.GemBannerTitle
 import enum Gemstone.GemCandleTooltipRow
-import enum Gemstone.GemChainSettingsSection
 import enum Gemstone.GemChainsFilterSummary
+import enum Gemstone.GemChartStyle
 import enum Gemstone.GemCollectibleAction
 import enum Gemstone.GemConfirmButtonKind
 import enum Gemstone.GemConfirmDestination
@@ -32,7 +32,6 @@ import enum Gemstone.GemConnectionPermission
 import enum Gemstone.GemContactAddressField
 import struct Gemstone.GemCopy
 import enum Gemstone.GemCopyKind
-import enum Gemstone.GemCurrencySectionKind
 import enum Gemstone.GemCustomFeeCheck
 import enum Gemstone.GemDayLabel
 import enum Gemstone.GemDelegationAction
@@ -65,14 +64,14 @@ import enum Gemstone.GemPerpetualMarketSection
 import enum Gemstone.GemPerpetualSection
 import enum Gemstone.GemPriceAlertLabel
 import enum Gemstone.GemPriceAlertPrompt
-import enum Gemstone.GemPriceAlertSectionKind
+import enum Gemstone.GemPrivateKeyScope
 import enum Gemstone.GemReceiveWarning
 import enum Gemstone.GemRecipientError
 import enum Gemstone.GemRecipientErrorDisplay
-import enum Gemstone.GemRecipientSectionKind
 import enum Gemstone.GemRewardsIntroItem
 import enum Gemstone.GemSecretWarning
 import enum Gemstone.GemSecurityReminderItem
+import enum Gemstone.GemSecurityReminderKind
 import enum Gemstone.GemSelectAssetSection
 import enum Gemstone.GemSelectAssetTitle
 import enum Gemstone.GemSlippageFooter
@@ -87,8 +86,6 @@ import enum Gemstone.GemTransactionsFilterSummary
 import enum Gemstone.GemTransactionStateTone
 import enum Gemstone.GemTransactionTitle
 import enum Gemstone.GemTriggerOrder
-import enum Gemstone.GemValidatorSectionKind
-import enum Gemstone.GemVerificationLevel
 import enum Gemstone.GemWalletConnectFailure
 import enum Gemstone.GemWalletImportKind
 import enum Gemstone.GemWalletSecret
@@ -99,6 +96,7 @@ import enum Gemstone.LinkType
 import enum Gemstone.PaymentStatus
 import enum Gemstone.PerpetualDirection
 import class Gemstone.PriceChangeCalculator
+import enum Gemstone.VerificationStatus
 import GemstonePrimitives
 import LocalAuthentication
 import Localization
@@ -139,6 +137,8 @@ public extension GemLocalizedText {
             }
         case let .text(text):
             text
+        case let .sectionTitle(title):
+            title.text ?? .empty
         case let .rowTitle(title):
             title.text
         case let .enableValue(value):
@@ -171,6 +171,8 @@ public extension GemLocalizedText {
             Localized.Simulation.warningExternallyOwnedSpenderDescription
         case .suspiciousAddressDescription:
             Localized.Common.suspiciousAddressDescription
+        case .suspiciousAssetDescription:
+            Localized.Banner.AssetStatus.description
         case let .addressType(addressType):
             addressType.title
         case .invalidTokenId:
@@ -451,7 +453,8 @@ public extension GemTransactionStateTone {
         switch self {
         case .pending: Localized.Info.Transaction.Pending.description
         case .success: Localized.Info.Transaction.Success.description
-        case .error, .refunded: Localized.Info.Transaction.Error.description
+        case .error: Localized.Info.Transaction.Error.description
+        case .refunded: Localized.Info.Transaction.refundedDescription
         }
     }
 }
@@ -562,10 +565,10 @@ public extension GemTransactionRowSubtitle {
     }
 }
 
-public extension VerificationStatus {
+public extension Gemstone.VerificationStatus {
     var statusTitle: String {
         switch self {
-        case .verified: ""
+        case .verified: Localized.Asset.Verification.verified
         case .unverified: Localized.Asset.Verification.unverified
         case .suspicious: Localized.Asset.Verification.suspicious
         }
@@ -664,6 +667,7 @@ public extension GemErrorText {
         case .unsupportedChain: Localized.Errors.Connections.unsupportedChain
         case .maliciousOrigin: Localized.Errors.Connections.maliciousOrigin
         case .noSupportedWallets: Localized.Errors.Connections.noSupportedWallets
+        case .unsupportedFeatures: Localized.Errors.Connections.unsupportedFeatures
         case let .payment(status): status.errorText
         case .invalidSecretPhrase: Localized.Errors.Import.invalidSecretPhrase
         case let .invalidSecretPhraseWords(words): Localized.Errors.Import.invalidSecretPhraseWord(words.joined(separator: ", "))
@@ -802,15 +806,6 @@ extension GemRecipientErrorDisplay: @retroactive LocalizedError {
     }
 }
 
-public extension GemValidatorSectionKind {
-    var title: String {
-        switch self {
-        case .recommended: Localized.Common.recommended
-        case .active: Localized.Stake.active
-        }
-    }
-}
-
 public extension GemListSectionTitle {
     var text: String? {
         switch self {
@@ -822,6 +817,15 @@ public extension GemListSectionTitle {
         case .resources: Localized.Asset.resources
         case .socialLinks: Localized.Social.links
         case .properties: Localized.Nft.properties
+        case .recommended: Localized.Common.recommended
+        case .all: Localized.Common.all
+        case .active: Localized.Stake.active
+        case .pinned: Localized.Common.pinned
+        case .contacts: Localized.Contacts.title
+        case .myWallets: Localized.Transfer.Recipient.myWallets
+        case .viewWallets: Localized.Transfer.Recipient.viewWallets
+        case .source: Localized.Settings.Networks.source
+        case .explorer: Localized.Settings.Networks.explorer
         }
     }
 }
@@ -831,6 +835,7 @@ public extension GemListSectionFooter {
         switch self {
         case .none: nil
         case .authentication: Localized.Lock.footer
+        case .priceAlertsAuto: Localized.PriceAlerts.autoFooter
         }
     }
 }
@@ -849,6 +854,7 @@ public extension GemListRowTitle {
         case .freeze: Localized.Transfer.Freeze.title
         case .unfreeze: Localized.Transfer.Unfreeze.title
         case .claimRewards: Localized.Transfer.ClaimRewards.title
+        case .withdraw: Localized.Transfer.Withdraw.title
         case .earn: Localized.Common.earn
         case .pendingUnconfirmed: Localized.Stake.pending
         case .reserved: Localized.Asset.Balances.reserved
@@ -918,11 +924,13 @@ public extension GemListRowTitle {
         case .energy: Localized.Stake.Resource.energy
         case .bandwidth: Localized.Stake.Resource.bandwidth
         case .rewardsUnverified: Localized.Rewards.Unverified.title
+        case .unverified: Localized.Asset.Verification.unverified
         case .rewardsPending: Localized.Rewards.Pending.title
         case .warning: Localized.Common.warning
         case .suspiciousAddress: Localized.Common.suspiciousAddress
         case .unlimitedApproval: Localized.Simulation.Warning.UnlimitedTokenApproval.title
         case .nftCollectionApproval: Localized.Simulation.Warning.NftCollectionApproval.title
+        case .suspiciousAsset: Localized.Banner.AssetStatus.title
         case .symbol: Localized.Asset.symbol
         case .decimals: Localized.Asset.decimals
         case .type: Localized.Common.type
@@ -933,6 +941,7 @@ public extension GemListRowTitle {
         case .liquidationPrice: Localized.Info.Perpetual.LiquidationPrice.title
         case .margin: Localized.Perpetual.margin
         case .position: Localized.Perpetual.position
+        case .leverage: Localized.Perpetual.leverage
         case .details: Localized.Common.details
         case .slippage: Localized.Swap.slippage
         case .priceImpact: Localized.Swap.priceImpact
@@ -963,6 +972,7 @@ public extension GemListRowTitle {
         case .method: Localized.Common.method
         case .token: Localized.Common.token
         case .spender: Localized.Transfer.to
+        case .recipient: Localized.Transfer.Recipient.title
         case .value: Localized.Perpetual.value
         case .expiration: Localized.Common.expiration
         case .tokenId: Localized.Asset.tokenId
@@ -1021,16 +1031,18 @@ public extension GemInfoTitle {
         case .watchWallet: Localized.Info.WatchWallet.title
         case .paymentVerification: Localized.Info.paymentVerificationTitle
         case .lockTime: Localized.Stake.lockTime
+        case .stakeActivating: Localized.Stake.activating
         case .apr: Localized.Stake.apr("")
         case .priceImpact: Localized.Swap.priceImpact
         case .slippage: Localized.Swap.slippage
         case .noQuote: Localized.Errors.Swap.noQuoteAvailable
-        case let .assetStatus(status): status.toPrimitives().statusTitle
+        case let .assetStatus(status): status.statusTitle
         case .accountMinimumBalance: Localized.Info.AccountMinimumBalance.title
         case .minimumAmount: Localized.Info.MinimumAmount.title
         case .stakingReservedFees: Localized.Info.Stake.Reserved.title
         case .pending: Localized.Stake.pending
         case .stakeFrozenRequired: Localized.Info.stakeFrozenRequiredTitle
+        case .unstake: Localized.Transfer.Unstake.title
         case .fundingApr: Localized.Info.Perpetual.FundingApr.title
         case .fundingPayments: Localized.Info.Perpetual.FundingPayments.title
         case .liquidationPrice: Localized.Info.Perpetual.LiquidationPrice.title
@@ -1051,7 +1063,8 @@ public extension GemInfoTitle {
 public extension GemInfoDescription {
     var text: String {
         switch self {
-        case .regionUnavailable: Localized.Info.regionUnavailableDescription
+        case let .regionUnavailable(country):
+            Localized.Info.regionUnavailableDescription((Locale.current.localizedString(forRegionCode: country) ?? country).boldMarkdown())
         case let .networkFee(network, symbol):
             Localized.Info.NetworkFee.description(network.boldMarkdown(), symbol.boldMarkdown())
         case let .balanceRequired(required, available, shortfall):
@@ -1065,11 +1078,12 @@ public extension GemInfoDescription {
         case .watchWallet: Localized.Info.WatchWallet.description
         case .paymentVerification: Localized.Info.paymentVerificationDescription
         case .lockTime: Localized.Info.LockTime.description
+        case .stakeActivating: Localized.Info.Stake.activatingDescription
         case .apr: Localized.Info.Stake.Apr.description
         case .priceImpact: Localized.Info.PriceImpact.description
         case .slippage: Localized.Info.Slippage.description
         case .noQuote: Localized.Info.NoQuote.description
-        case let .assetStatus(status): status.toPrimitives().statusDescription
+        case let .assetStatus(status): status.statusDescription
         case let .accountMinimumBalance(amount): Localized.Transfer.minimumAccountBalance(amount.boldText)
         case let .minimumAmount(network, amount): Localized.Info.MinimumAmount.description(network.boldMarkdown(), amount.text().boldMarkdown())
         case let .swapMinimumAmount(provider, required, available, shortfall):
@@ -1077,6 +1091,7 @@ public extension GemInfoDescription {
         case .stakingReservedFees: Localized.Info.Stake.Reserved.description
         case .pending: Localized.Info.Transaction.Pending.description
         case .stakeFrozenRequired: Localized.Info.stakeFrozenRequiredDescription
+        case let .availableIn(remaining): Localized.Common.availableIn((CountdownFormatter().string(parts: remaining) ?? .empty).boldMarkdown())
         case .fundingApr: Localized.Info.Perpetual.FundingApr.description
         case .fundingPayments: Localized.Info.Perpetual.FundingPayments.description
         case .liquidationPrice: Localized.Info.Perpetual.LiquidationPrice.description
@@ -1176,11 +1191,14 @@ public extension GemWalletSecretKind {
         case .privateKey: Localized.PrivateKey.ScreenshotDetected.description
         }
     }
+}
 
+public extension GemSecurityReminderKind {
     var reminderIntro: String {
         switch self {
         case .phrase: Localized.Onboarding.Security.CreateWallet.Intro.title
         case .privateKey: Localized.PrivateKey.Reminder.intro
+        case .accountKey: Localized.PrivateKey.ExportReminder.intro
         }
     }
 }
@@ -1247,11 +1265,12 @@ public extension GemSecurityReminderItem {
     var title: String {
         switch self {
         case .keepSafe(.phrase): Localized.Onboarding.Security.CreateWallet.KeepSafe.title
-        case .keepSafe(.privateKey): Localized.PrivateKey.Reminder.KeepSafe.title
+        case .keepSafe(.privateKey), .keepSafe(.accountKey): Localized.PrivateKey.Reminder.KeepSafe.title
         case .doNotShare(.phrase): Localized.Onboarding.Security.CreateWallet.DoNotShare.title
-        case .doNotShare(.privateKey): Localized.PrivateKey.Reminder.DoNotShare.title
+        case .doNotShare(.privateKey), .doNotShare(.accountKey): Localized.PrivateKey.Reminder.DoNotShare.title
         case .noRecovery(.phrase): Localized.Onboarding.Security.CreateWallet.NoRecovery.title
         case .noRecovery(.privateKey): Localized.PrivateKey.Reminder.NoRecovery.title
+        case .noRecovery(.accountKey): Localized.PrivateKey.ExportReminder.NoRecovery.title
         }
     }
 
@@ -1259,10 +1278,13 @@ public extension GemSecurityReminderItem {
         switch self {
         case .keepSafe(.phrase): Localized.Onboarding.Security.CreateWallet.KeepSafe.subtitle
         case .keepSafe(.privateKey): Localized.PrivateKey.Reminder.KeepSafe.subtitle
+        case .keepSafe(.accountKey): Localized.PrivateKey.ExportReminder.KeepSafe.subtitle
         case .doNotShare(.phrase): Localized.Onboarding.Security.CreateWallet.DoNotShare.subtitle
         case .doNotShare(.privateKey): Localized.PrivateKey.Reminder.DoNotShare.subtitle
+        case .doNotShare(.accountKey): Localized.PrivateKey.ExportReminder.DoNotShare.subtitle
         case .noRecovery(.phrase): Localized.Onboarding.Security.CreateWallet.NoRecovery.subtitle
         case .noRecovery(.privateKey): Localized.PrivateKey.Reminder.NoRecovery.subtitle
+        case .noRecovery(.accountKey): Localized.PrivateKey.ExportReminder.NoRecovery.subtitle
         }
     }
 }
@@ -1279,6 +1301,15 @@ public extension GemWalletSecret {
         switch self {
         case .words: Localized.Common.secretPhrase
         case .privateKey: Localized.Common.privateKey
+        }
+    }
+}
+
+public extension GemPrivateKeyScope {
+    var description: String? {
+        switch self {
+        case .oneChain: nil
+        case let .sharedChains(networkNames): Localized.PrivateKey.Scope.shared(networkNames)
         }
     }
 }
@@ -1321,6 +1352,7 @@ public extension GemPerpetualButton {
         case .close: Localized.Perpetual.closePosition
         case .increase: Localized.Perpetual.increasePosition
         case .reduce: Localized.Perpetual.reducePosition
+        case .leverage: Localized.Perpetual.leverage
         }
     }
 }
@@ -1349,6 +1381,15 @@ public extension GemCandleTooltipRow {
     }
 }
 
+public extension GemChartStyle {
+    var title: String {
+        switch self {
+        case .line: Localized.Charts.line
+        case .candles: Localized.Charts.candlestick
+        }
+    }
+}
+
 public extension GemPerpetualMarketSection {
     var title: String {
         switch self {
@@ -1368,22 +1409,6 @@ public extension GemPriceAlertPrompt {
         case .priceUnder: Localized.PriceAlerts.SetAlert.priceUnder
         case .increasesBy: Localized.PriceAlerts.SetAlert.priceIncreasesBy
         case .decreasesBy: Localized.PriceAlerts.SetAlert.priceDecreasesBy
-        }
-    }
-}
-
-public extension GemPriceAlertSectionKind {
-    var title: String {
-        switch self {
-        case .auto: ""
-        case let .asset(_, name): name
-        }
-    }
-
-    var footer: String? {
-        switch self {
-        case .auto: Localized.PriceAlerts.autoFooter
-        case .asset: nil
         }
     }
 }
@@ -1453,15 +1478,6 @@ public extension GemNodeSubtitle {
     var text: String {
         switch self {
         case let .latestBlock(value): text(latestBlockLabel: title, latestBlockValue: value?.text())
-        }
-    }
-}
-
-public extension GemCurrencySectionKind {
-    var title: String {
-        switch self {
-        case .recommended: Localized.Common.recommended
-        case .all: Localized.Common.all
         }
     }
 }
@@ -1696,6 +1712,7 @@ extension GemConfirmErrorDisplay: @retroactive LocalizedError {
         case .dustThreshold: Localized.Errors.dustThresholdShort
         case .insufficientFunds: Localized.Info.InsufficientBalance.title
         case let .payment(status): status.errorText
+        case .invalidRequest: Localized.Errors.invalidRequest
         case let .message(msg): msg
         }
     }
@@ -1723,17 +1740,6 @@ public extension GemConfirmDestination {
     }
 }
 
-public extension GemRecipientSectionKind {
-    var title: String {
-        switch self {
-        case .pinned: Localized.Common.pinned
-        case .contacts: Localized.Contacts.title
-        case .wallets: Localized.Transfer.Recipient.myWallets
-        case .viewWallets: Localized.Transfer.Recipient.viewWallets
-        }
-    }
-}
-
 public extension GemRewardsIntroItem {
     var title: String {
         switch self {
@@ -1749,16 +1755,6 @@ public extension GemConnectionPermission {
         switch self {
         case .viewBalance: Localized.WalletConnect.Permissions.viewBalance
         case .approvalRequests: Localized.WalletConnect.Permissions.approvalRequests
-        }
-    }
-}
-
-public extension GemVerificationLevel {
-    var title: String {
-        switch self {
-        case .verified: Localized.Asset.Verification.verified
-        case .unverified: Localized.Asset.Verification.unverified
-        case .suspicious: Localized.Asset.Verification.suspicious
         }
     }
 }
@@ -1836,15 +1832,6 @@ public extension GemWalletSectionKind {
         switch self {
         case .pinned: Localized.Common.pinned
         case .wallets: nil
-        }
-    }
-}
-
-public extension GemChainSettingsSection {
-    var title: String {
-        switch self {
-        case .nodes: Localized.Settings.Networks.source
-        case .explorers: Localized.Settings.Networks.explorer
         }
     }
 }

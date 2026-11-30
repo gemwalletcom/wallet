@@ -23,8 +23,7 @@ public final class TransactionsFilterSceneViewModel {
 
     public let query: ObservableQuery<MappedQuery<TransactionsQuery, [ListSection<GemTransactionRow>]>>
 
-    var isPresentingChains: Bool = false
-    var isPresentingTypes: Bool = false
+    var isPresentingSheet: TransactionsFilterSheetType?
 
     public init(wallet: Wallet, chains: [Chain], type: TransactionsQueryType) {
         let session = newTransactionsFilterSession(chains: chains.map(\.rawValue), walletType: wallet.type.toGem())
@@ -84,16 +83,17 @@ public final class TransactionsFilterSceneViewModel {
         TransactionsFilterTypeViewModel(summary: viewState.typesSummary)
     }
 
-    public var networksModel: NetworkSelectorViewModel {
-        NetworkSelectorViewModel(
-            state: .data(.plain(session.chains.map { Chain(core: $0) })),
+    public var networksModel: SelectableListViewModel<Chain> {
+        SelectableListViewModel(
+            networks: .data(.plain(session.chains.map { Chain(core: $0) })),
             selectedItems: session.selectedChains.map { Chain(core: $0) },
             selectionType: .multiSelection,
         )
     }
 
-    public var typesModel: TransactionTypesSelectorViewModel {
-        TransactionTypesSelectorViewModel(
+    public var typesModel: SelectableListViewModel<GemTransactionFilter> {
+        SelectableListViewModel(
+            title: Localized.Filter.types,
             state: .data(.plain(viewState.types)),
             selectedItems: session.selectedTypes,
             selectionType: .multiSelection,
@@ -105,11 +105,11 @@ public final class TransactionsFilterSceneViewModel {
 
 extension TransactionsFilterSceneViewModel {
     func onSelectChainsFilter() {
-        isPresentingChains = true
+        isPresentingSheet = .chains
     }
 
     func onSelectTypesFilter() {
-        isPresentingTypes = true
+        isPresentingSheet = .types
     }
 }
 
@@ -117,8 +117,10 @@ extension TransactionsFilterSceneViewModel {
 
 extension TransactionsFilterSceneViewModel {
     private func update(_ session: GemTransactionsFilterSession) {
+        guard session != self.session else { return }
         self.session = session
         viewState = session.viewState()
-        query.request.base.filter = viewState.filter.toPrimitives()
+        window = .transactions
+        query.request.base = query.request.base.with(filter: viewState.filter.toPrimitives()).with(limit: window.limit)
     }
 }

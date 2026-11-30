@@ -1,16 +1,16 @@
+use super::rules::ConfirmInput;
 use crate::GemstoneError;
 use crate::formatted_number::GemFormattedNumber;
 use crate::gateway::GatewayError;
 use crate::models::custom_types::GemBigInt;
 use crate::models::list::{GemListRow, GemNoticeKind, suspicious_address_notice};
-use crate::payment::GemPaymentError;
-use crate::precision::GemValueStyle;
 use crate::services::balance::GemBalanceRequirement;
 use crate::services::confirm::model::GemAcquireAsset;
 use crate::services::error::GemServiceError;
 use crate::services::info_sheet::{GemInfoAmount, GemInfoDescription};
-use crate::signer::GemSignerError;
-use primitives::{Asset, AssetId, Chain, ChainAsset, PaymentStatus, SwapProvider};
+use number_formatter::ValueStyle;
+use payment::PaymentError;
+use primitives::{Asset, AssetId, Chain, ChainAsset, PaymentStatus, SignerError, SwapProvider, TransactionInputType};
 use swapper::SwapperError;
 
 #[derive(Debug, Clone, PartialEq, uniffi::Error)]
@@ -28,6 +28,9 @@ pub enum GemConfirmError {
         msg: String,
     },
     Broadcast {
+        msg: String,
+    },
+    PartialBroadcast {
         hashes: Vec<String>,
         msg: String,
     },
@@ -67,8 +70,11 @@ pub enum GemConfirmError {
         signer: String,
     },
     Sign {
-        error: GemSignerError,
+        error: SignerError,
         chain: Chain,
+        msg: String,
+    },
+    InvalidRequest {
         msg: String,
     },
     ApprovalInvalid {
@@ -91,6 +97,7 @@ impl GemConfirmError {
             | Self::Network { .. }
             | Self::Load { .. }
             | Self::Broadcast { .. }
+            | Self::PartialBroadcast { .. }
             | Self::Record { .. }
             | Self::BalanceMissing { .. }
             | Self::InsufficientBalance { .. }
@@ -100,6 +107,34 @@ impl GemConfirmError {
             | Self::BelowSwapMinimum { .. }
             | Self::SenderMismatch { .. }
             | Self::Sign { .. }
+            | Self::InvalidRequest { .. }
+            | Self::ApprovalInvalid { .. }
+            | Self::Payment { .. }
+            | Self::Cancelled => false,
+        }
+    }
+
+    pub(crate) fn has_sent_transactions(&self) -> bool {
+        match self {
+            Self::PartialBroadcast { .. } => true,
+            Self::ScanMalicious
+            | Self::Broadcast { .. }
+            | Self::ScanMemoRequired { .. }
+            | Self::FeeRatesMissing
+            | Self::Offline
+            | Self::Network { .. }
+            | Self::Load { .. }
+            | Self::Record { .. }
+            | Self::AccountMissing { .. }
+            | Self::BalanceMissing { .. }
+            | Self::InsufficientBalance { .. }
+            | Self::InsufficientNetworkFee { .. }
+            | Self::MinimumAccountBalanceTooLow { .. }
+            | Self::DestinationAccountActivation { .. }
+            | Self::BelowSwapMinimum { .. }
+            | Self::SenderMismatch { .. }
+            | Self::Sign { .. }
+            | Self::InvalidRequest { .. }
             | Self::ApprovalInvalid { .. }
             | Self::Payment { .. }
             | Self::Cancelled => false,
@@ -117,6 +152,7 @@ impl GemConfirmError {
             | Self::Network { .. }
             | Self::Load { .. }
             | Self::Broadcast { .. }
+            | Self::PartialBroadcast { .. }
             | Self::Record { .. }
             | Self::AccountMissing { .. }
             | Self::BalanceMissing { .. }
@@ -124,6 +160,7 @@ impl GemConfirmError {
             | Self::BelowSwapMinimum { .. }
             | Self::SenderMismatch { .. }
             | Self::Sign { .. }
+            | Self::InvalidRequest { .. }
             | Self::ApprovalInvalid { .. }
             | Self::Payment { .. }
             | Self::Cancelled => false,
@@ -139,6 +176,7 @@ impl GemConfirmError {
             | Self::Network { .. }
             | Self::Load { .. }
             | Self::Broadcast { .. }
+            | Self::PartialBroadcast { .. }
             | Self::Record { .. }
             | Self::AccountMissing { .. }
             | Self::BalanceMissing { .. }
@@ -149,6 +187,7 @@ impl GemConfirmError {
             | Self::BelowSwapMinimum { .. }
             | Self::SenderMismatch { .. }
             | Self::Sign { .. }
+            | Self::InvalidRequest { .. }
             | Self::ApprovalInvalid { .. }
             | Self::Payment { .. }
             | Self::Cancelled => None,
@@ -169,6 +208,7 @@ pub enum GemConfirmErrorDisplay {
     DustThreshold { chain: Chain },
     InsufficientFunds,
     Payment { status: PaymentStatus },
+    InvalidRequest,
     Message { msg: String },
 }
 
@@ -181,12 +221,13 @@ pub struct GemConfirmRequirement {
 
 impl GemConfirmRequirement {
     pub fn new(requirement: &GemBalanceRequirement, asset: &Asset) -> Self {
-        let amount = |value: &GemBigInt| GemFormattedNumber::asset_amount(value, asset, GemValueStyle::Auto);
+        let amount = |value: &GemBigInt| GemFormattedNumber::asset_amount(value, asset, ValueStyle::Auto);
         let (required, shortfall) = (amount(&requirement.required), amount(&requirement.shortfall));
-        let places = GemValueStyle::Auto.fraction_places(shortfall.value);
-        match GemValueStyle::Auto.fraction_places(required.value) < places {
+        let fraction_places = |value: f64| number_formatter::precision::value(ValueStyle::Auto, value).fraction_places(value);
+        let places = fraction_places(shortfall.value);
+        match fraction_places(required.value) < places {
             true => {
-                let exact = |value: &GemBigInt| GemFormattedNumber::asset_amount(&truncated(value, asset.decimals, places), asset, GemValueStyle::Full);
+                let exact = |value: &GemBigInt| GemFormattedNumber::asset_amount(&truncated(value, asset.decimals, places), asset, ValueStyle::Full);
                 Self {
                     required: exact(&requirement.required),
                     available: exact(&requirement.available),
@@ -251,16 +292,19 @@ impl GemConfirmError {
             Self::MinimumAccountBalanceTooLow { asset, requirement } => described(minimum_account_balance_description(asset, requirement)),
             Self::DestinationAccountActivation { asset, required } => GemConfirmErrorDisplay::DestinationAccountActivation {
                 asset: asset.clone(),
-                required: GemFormattedNumber::asset_amount(required, asset, GemValueStyle::Auto),
+                required: GemFormattedNumber::asset_amount(required, asset, ValueStyle::Auto),
             },
             Self::BelowSwapMinimum { asset, provider_name, requirement, .. } => described(swap_minimum_description(asset, provider_name, requirement, no_fiat)),
             Self::Sign { error, chain, msg } => match error {
-                GemSignerError::DustThreshold => GemConfirmErrorDisplay::DustThreshold { chain: *chain },
-                GemSignerError::InsufficientFunds => GemConfirmErrorDisplay::InsufficientFunds,
-                GemSignerError::InvalidInput(_) | GemSignerError::SigningError(_) | GemSignerError::SwapValueBelowMinimum { .. } => GemConfirmErrorDisplay::Message { msg: msg.clone() },
+                SignerError::DustThreshold => GemConfirmErrorDisplay::DustThreshold { chain: *chain },
+                SignerError::InsufficientFunds => GemConfirmErrorDisplay::InsufficientFunds,
+                SignerError::InvalidInput(_) | SignerError::SigningError(_) => GemConfirmErrorDisplay::Message { msg: msg.clone() },
             },
             Self::Payment { status } => GemConfirmErrorDisplay::Payment { status: *status },
-            Self::BalanceMissing { .. } | Self::Network { .. } | Self::Load { .. } | Self::Broadcast { .. } | Self::Record { .. } | Self::ApprovalInvalid { .. } => GemConfirmErrorDisplay::Message { msg: self.to_string() },
+            Self::InvalidRequest { .. } => GemConfirmErrorDisplay::InvalidRequest,
+            Self::BalanceMissing { .. } | Self::Network { .. } | Self::Load { .. } | Self::Broadcast { .. } | Self::PartialBroadcast { .. } | Self::Record { .. } | Self::ApprovalInvalid { .. } => {
+                GemConfirmErrorDisplay::Message { msg: self.to_string() }
+            }
         }
     }
 }
@@ -279,8 +323,8 @@ impl GemConfirmError {
                 provider_name: provider_name.clone(),
             }),
             Self::Sign { error, chain, .. } => match error {
-                GemSignerError::DustThreshold => Some(GemConfirmErrorSheet::DustThreshold { chain: *chain }),
-                GemSignerError::InsufficientFunds | GemSignerError::InvalidInput(_) | GemSignerError::SigningError(_) | GemSignerError::SwapValueBelowMinimum { .. } => None,
+                SignerError::DustThreshold => Some(GemConfirmErrorSheet::DustThreshold { chain: *chain }),
+                SignerError::InsufficientFunds | SignerError::InvalidInput(_) | SignerError::SigningError(_) => None,
             },
             Self::Offline
             | Self::FeeRatesMissing
@@ -293,7 +337,9 @@ impl GemConfirmError {
             | Self::Network { .. }
             | Self::Load { .. }
             | Self::Broadcast { .. }
+            | Self::PartialBroadcast { .. }
             | Self::Record { .. }
+            | Self::InvalidRequest { .. }
             | Self::ApprovalInvalid { .. } => None,
         }
     }
@@ -328,7 +374,7 @@ pub(super) fn network_fee_description(asset: &Asset, requirement: Option<&GemBal
 
 pub(super) fn minimum_account_balance_description(asset: &Asset, requirement: &GemBalanceRequirement) -> GemInfoDescription {
     GemInfoDescription::AccountMinimumBalance {
-        amount: Some(GemFormattedNumber::asset_amount(&requirement.required, asset, GemValueStyle::Auto)),
+        amount: Some(GemFormattedNumber::asset_amount(&requirement.required, asset, ValueStyle::Auto)),
     }
 }
 
@@ -364,7 +410,7 @@ impl std::fmt::Display for GemConfirmError {
             Self::SenderMismatch { from, signer } => write!(f, "transaction was built for {from} but would be signed by {signer}"),
             Self::Cancelled => write!(f, "cancelled"),
             Self::Payment { status } => write!(f, "payment is {status:?}"),
-            Self::Network { msg } | Self::Load { msg } | Self::Broadcast { msg, .. } | Self::Record { msg } | Self::Sign { msg, .. } | Self::ApprovalInvalid { msg } => {
+            Self::Network { msg } | Self::Load { msg } | Self::Broadcast { msg } | Self::PartialBroadcast { msg, .. } | Self::Record { msg } | Self::Sign { msg, .. } | Self::InvalidRequest { msg } | Self::ApprovalInvalid { msg } => {
                 write!(f, "{msg}")
             }
         }
@@ -373,22 +419,33 @@ impl std::fmt::Display for GemConfirmError {
 
 impl std::error::Error for GemConfirmError {}
 
-pub(super) fn sign_error(chain: Chain, error: GemstoneError) -> GemConfirmError {
+pub(super) fn sign_error(input_type: &TransactionInputType, error: GemstoneError) -> GemConfirmError {
     match error {
         GemstoneError::Cancelled => GemConfirmError::Cancelled,
-        GemstoneError::SignerError { error, msg } => GemConfirmError::Sign { error, chain, msg },
+        GemstoneError::SignerError { error, msg } => signer_error(input_type, msg, error),
         GemstoneError::AnyError { msg } => GemConfirmError::Sign {
-            error: GemSignerError::SigningError(msg.clone()),
-            chain,
+            error: SignerError::SigningError(msg.clone()),
+            chain: input_type.get_asset().chain(),
             msg,
         },
     }
 }
 
-impl From<GemPaymentError> for GemConfirmError {
-    fn from(error: GemPaymentError) -> Self {
+fn signer_error(input_type: &TransactionInputType, msg: String, error: SignerError) -> GemConfirmError {
+    match error {
+        SignerError::InvalidInput(_) if input_type.is_dapp_request() => GemConfirmError::InvalidRequest { msg },
+        error => GemConfirmError::Sign {
+            error,
+            chain: input_type.get_asset().chain(),
+            msg,
+        },
+    }
+}
+
+impl From<PaymentError> for GemConfirmError {
+    fn from(error: PaymentError) -> Self {
         match error {
-            GemPaymentError::Status { status } => Self::Payment { status },
+            PaymentError::Status { status } => Self::Payment { status },
             error => Self::Load { msg: error.to_string() },
         }
     }
@@ -413,20 +470,23 @@ impl From<SwapperError> for GemConfirmError {
     }
 }
 
-pub(super) fn load_error(chain: Chain, error: GatewayError) -> GemConfirmError {
+pub(super) fn load_error(input_type: &TransactionInputType, error: GatewayError) -> GemConfirmError {
     match error {
         GatewayError::Offline => GemConfirmError::Offline,
         GatewayError::NetworkError { msg } => GemConfirmError::Network { msg },
-        GatewayError::SignerError { error } => GemConfirmError::Sign { msg: error.to_string(), error, chain },
+        GatewayError::SignerError { error } => signer_error(input_type, error.to_string(), error),
         error => GemConfirmError::Load { msg: error.to_string() },
     }
 }
 
 pub(super) fn broadcast_error(hashes: Vec<String>, error: GatewayError) -> GemConfirmError {
+    if !hashes.is_empty() {
+        return GemConfirmError::PartialBroadcast { hashes, msg: error.to_string() };
+    }
     match error {
-        GatewayError::Offline if hashes.is_empty() => GemConfirmError::Offline,
-        GatewayError::NetworkError { msg } if hashes.is_empty() => GemConfirmError::Network { msg },
-        error => GemConfirmError::Broadcast { hashes, msg: error.to_string() },
+        GatewayError::Offline => GemConfirmError::Offline,
+        GatewayError::NetworkError { msg } => GemConfirmError::Network { msg },
+        error => GemConfirmError::Broadcast { msg: error.to_string() },
     }
 }
 
@@ -434,6 +494,7 @@ pub(super) fn broadcast_error(hashes: Vec<String>, error: GatewayError) -> GemCo
 mod tests {
     use super::*;
     use crate::gateway::map_network_error;
+    use primitives::TransferDataExtra;
 
     #[test]
     fn test_only_a_flagged_recipient_shows_the_suspicious_address_notice() {
@@ -444,11 +505,12 @@ mod tests {
 
     #[test]
     fn test_a_cancelled_signer_is_a_cancel_not_a_failure() {
-        assert_eq!(sign_error(Chain::Ethereum, GemstoneError::Cancelled), GemConfirmError::Cancelled);
+        let transfer = TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Ethereum) };
+        assert_eq!(sign_error(&transfer, GemstoneError::Cancelled), GemConfirmError::Cancelled);
         assert_eq!(
-            sign_error(Chain::Ethereum, GemstoneError::AnyError { msg: "boom".into() }),
+            sign_error(&transfer, GemstoneError::AnyError { msg: "boom".into() }),
             GemConfirmError::Sign {
-                error: GemSignerError::SigningError("boom".to_string()),
+                error: SignerError::SigningError("boom".to_string()),
                 chain: Chain::Ethereum,
                 msg: "boom".to_string(),
             }
@@ -466,21 +528,21 @@ mod tests {
     fn test_a_requirement_prints_the_required_and_available_amounts_apart() {
         let asset = Asset::from_chain(Chain::Blast);
         let wei = |value: u64| GemBigInt::from(value);
-        let formatted = |value: u64, style: GemValueStyle| GemFormattedNumber::asset_amount(&wei(value), &asset, style);
+        let formatted = |value: u64, style: ValueStyle| GemFormattedNumber::asset_amount(&wei(value), &asset, style);
 
         assert_eq!(
             GemConfirmRequirement::new(&GemBalanceRequirement::new(wei(66_488_177_805_216_601), wei(66_488_046_605_216_601)), &asset),
             GemConfirmRequirement {
-                required: formatted(66_488_177_800_000_000, GemValueStyle::Full),
-                available: formatted(66_488_046_600_000_000, GemValueStyle::Full),
-                shortfall: formatted(131_200_000_000, GemValueStyle::Auto),
+                required: formatted(66_488_177_800_000_000, ValueStyle::Full),
+                available: formatted(66_488_046_600_000_000, ValueStyle::Full),
+                shortfall: formatted(131_200_000_000, ValueStyle::Auto),
             },
             "0.0664881778 and 0.0664880466 instead of 0.06648 twice: cut to the shortfall's places, so the three amounts add up"
         );
 
         let apart = GemConfirmRequirement::new(&GemBalanceRequirement::new(wei(3_000_000_000_000_000_000), wei(1_000_000_000_000_000_000)), &asset);
-        assert_eq!(apart.required, formatted(3_000_000_000_000_000_000, GemValueStyle::Auto), "amounts the usual precision already shows apart keep it");
-        assert_eq!(apart.available, formatted(1_000_000_000_000_000_000, GemValueStyle::Auto));
+        assert_eq!(apart.required, formatted(3_000_000_000_000_000_000, ValueStyle::Auto), "amounts the usual precision already shows apart keep it");
+        assert_eq!(apart.available, formatted(1_000_000_000_000_000_000, ValueStyle::Auto));
 
         let one_wei = GemConfirmRequirement::new(&GemBalanceRequirement::new(wei(66_488_000_000_000_001), wei(66_488_000_000_000_000)), &asset);
         assert_eq!(one_wei.required.exact.as_deref(), Some("0.066488000000000001"), "past what a double holds, the digits stay exact");
@@ -493,7 +555,7 @@ mod tests {
 
         let with_requirement = GemConfirmError::InsufficientNetworkFee {
             asset: asset.clone(),
-            requirement: Some(requirement.clone()),
+            requirement: Some(requirement),
         };
         let without = GemConfirmError::InsufficientNetworkFee { asset: asset.clone(), requirement: None };
         assert!(
@@ -508,12 +570,12 @@ mod tests {
         );
 
         let dust = GemConfirmError::Sign {
-            error: GemSignerError::DustThreshold,
+            error: SignerError::DustThreshold,
             chain: Chain::Bitcoin,
             msg: "dust".to_string(),
         };
         let signing = GemConfirmError::Sign {
-            error: GemSignerError::SigningError("boom".to_string()),
+            error: SignerError::SigningError("boom".to_string()),
             chain: Chain::Bitcoin,
             msg: "boom".to_string(),
         };
@@ -526,30 +588,68 @@ mod tests {
     }
 
     #[test]
-    fn test_gateway_errors_keep_their_kind() {
-        assert_eq!(load_error(Chain::Bitcoin, GatewayError::NetworkError { msg: "timeout".to_string() }), GemConfirmError::Network { msg: "timeout".to_string() });
-        assert_eq!(load_error(Chain::Bitcoin, GatewayError::Offline), GemConfirmError::Offline);
+    fn test_a_dapp_request_gem_cannot_read_shows_invalid_request() {
+        let unreadable = SignerError::invalid_input("missing field `ref_block_bytes` at line 1 column 1160");
+        let msg = unreadable.to_string();
+        let dapp = TransactionInputType::mock_generic(Asset::from_chain(Chain::Tron), TransferDataExtra::mock());
+        let payment = TransactionInputType::mock_payment(Asset::from_chain(Chain::Tron), TransferDataExtra::mock());
+        let transfer = TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Tron) };
+
+        let invalid_request = sign_error(&dapp, GemstoneError::from(unreadable.clone()));
+        assert_eq!(invalid_request, GemConfirmError::InvalidRequest { msg: msg.clone() });
+        assert_eq!(invalid_request.display(), GemConfirmErrorDisplay::InvalidRequest);
+        assert_eq!(invalid_request.to_string(), msg, "the parser's text stays in the log");
         assert_eq!(
-            load_error(Chain::Bitcoin, map_network_error(Box::new(GemSignerError::DustThreshold))).display(),
+            load_error(&dapp, map_network_error(Box::new(unreadable.clone()))).display(),
+            GemConfirmErrorDisplay::InvalidRequest,
+            "found while loading the fee, as at signing"
+        );
+        assert_eq!(
+            sign_error(&dapp, GemstoneError::from(SignerError::InsufficientFunds)).display(),
+            GemConfirmErrorDisplay::InsufficientFunds,
+            "a dapp request the balance can't cover still says so"
+        );
+        assert_eq!(
+            sign_error(&payment, GemstoneError::from(unreadable.clone())).display(),
+            GemConfirmErrorDisplay::Message { msg: msg.clone() },
+            "a payment that can't be prepared shows the reason"
+        );
+        assert_eq!(sign_error(&transfer, GemstoneError::from(unreadable)).display(), GemConfirmErrorDisplay::Message { msg });
+    }
+
+    #[test]
+    fn test_gateway_errors_keep_their_kind() {
+        let transfer = TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Bitcoin) };
+        assert_eq!(load_error(&transfer, GatewayError::NetworkError { msg: "timeout".to_string() }), GemConfirmError::Network { msg: "timeout".to_string() });
+        assert_eq!(load_error(&transfer, GatewayError::Offline), GemConfirmError::Offline);
+        assert_eq!(
+            load_error(&transfer, map_network_error(Box::new(SignerError::DustThreshold))).display(),
             GemConfirmErrorDisplay::DustThreshold { chain: Chain::Bitcoin },
             "dust found while loading the fee shows the dust explanation, as it does at signing"
         );
         assert_eq!(broadcast_error(vec![], GatewayError::Offline), GemConfirmError::Offline);
         assert_eq!(
             broadcast_error(vec!["h1".to_string()], GatewayError::Offline),
-            GemConfirmError::Broadcast {
+            GemConfirmError::PartialBroadcast {
                 hashes: vec!["h1".to_string()],
                 msg: GatewayError::Offline.to_string(),
             }
         );
         assert_eq!(
-            load_error(Chain::Bitcoin, GatewayError::PlatformError { msg: "dust".to_string() }),
+            load_error(&transfer, GatewayError::PlatformError { msg: "dust".to_string() }),
             GemConfirmError::Load { msg: "Platform error: dust".to_string() }
         );
         assert_eq!(broadcast_error(vec![], GatewayError::NetworkError { msg: "offline".to_string() }), GemConfirmError::Network { msg: "offline".to_string() });
         assert_eq!(
-            broadcast_error(vec!["h1".to_string()], GatewayError::NetworkError { msg: "offline".to_string() }),
+            broadcast_error(vec![], GatewayError::PlatformError { msg: "rejected".to_string() }),
             GemConfirmError::Broadcast {
+                msg: GatewayError::PlatformError { msg: "rejected".to_string() }.to_string(),
+            },
+            "a send the network refused before accepting anything is a plain broadcast failure"
+        );
+        assert_eq!(
+            broadcast_error(vec!["h1".to_string()], GatewayError::NetworkError { msg: "offline".to_string() }),
+            GemConfirmError::PartialBroadcast {
                 hashes: vec!["h1".to_string()],
                 msg: GatewayError::NetworkError { msg: "offline".to_string() }.to_string(),
             }

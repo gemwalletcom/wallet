@@ -15,6 +15,7 @@ import enum Gemstone.GemBannerButton
 import enum Gemstone.GemBannerIcon
 import enum Gemstone.GemButtonState
 import struct Gemstone.GemChainRow
+import enum Gemstone.GemChartStyle
 import enum Gemstone.GemCollectibleAction
 import enum Gemstone.GemContactAvatarImage
 import enum Gemstone.GemEmptyStateImage
@@ -27,14 +28,15 @@ import enum Gemstone.GemInfoImage
 import enum Gemstone.GemKeystoreAuthentication
 import enum Gemstone.GemLatencyStatus
 import enum Gemstone.GemListRowIcon
+import enum Gemstone.GemListSectionTitle
 import enum Gemstone.GemLoadState
+import enum Gemstone.GemLocalTokenIcon
 import enum Gemstone.GemNameIndicator
 import enum Gemstone.GemNodeSyncState
 import enum Gemstone.GemNoticeKind
 import enum Gemstone.GemNotificationIcon
 import enum Gemstone.GemPerpetualChartLineKind
 import enum Gemstone.GemPriceAlertToggle
-import enum Gemstone.GemRecipientSectionKind
 import enum Gemstone.GemRewardsIntroItem
 import enum Gemstone.GemSecretWarning
 import struct Gemstone.GemSocialLink
@@ -46,12 +48,12 @@ import enum Gemstone.GemToastIcon
 import enum Gemstone.GemTransactionRowValue
 import enum Gemstone.GemTransactionStateTone
 import enum Gemstone.GemValueTone
-import enum Gemstone.GemVerificationLevel
 import enum Gemstone.GemWalletPlaceholder
 import struct Gemstone.GemWalletRow
 import enum Gemstone.GemWalletSectionKind
 import enum Gemstone.LinkType
 import enum Gemstone.PriceAlertDirection
+import enum Gemstone.VerificationStatus
 import enum Gemstone.YieldProvider
 import GemstonePrimitives
 import LocalAuthentication
@@ -150,6 +152,20 @@ extension GemNoticeKind {
     }
 }
 
+public extension GemLocalTokenIcon {
+    var image: Image {
+        switch self {
+        case .usdt: Images.Tokens.usdt
+        case .usdc: Images.Tokens.usdc
+        case .usds: Images.Tokens.usds
+        case .usde: Images.Tokens.usde
+        case .usd1: Images.Tokens.usd1
+        case .usdg: Images.Tokens.usdg
+        case .pyusd: Images.Tokens.pyusd
+        }
+    }
+}
+
 public extension GemTransactionStateTone {
     var image: Image {
         switch self {
@@ -177,10 +193,10 @@ public extension Primitives.PerpetualDirection {
     }
 }
 
-public extension VerificationStatus {
+public extension Gemstone.VerificationStatus {
     var statusStyle: TextStyle {
         switch self {
-        case .verified: .calloutSecondary
+        case .verified: TextStyle(font: .callout, color: Colors.green)
         case .unverified: TextStyle(font: .callout, color: Colors.orange)
         case .suspicious: TextStyle(font: .callout, color: Colors.red)
         }
@@ -188,7 +204,7 @@ public extension VerificationStatus {
 
     var statusAssetImage: AssetImage {
         switch self {
-        case .verified: AssetImage()
+        case .verified: AssetImage(placeholder: Images.Transaction.State.success)
         case .unverified: AssetImage(placeholder: Images.TokenStatus.warning)
         case .suspicious: AssetImage(placeholder: Images.TokenStatus.risk)
         }
@@ -361,6 +377,15 @@ public extension GemPerpetualChartLineKind {
     }
 }
 
+public extension GemChartStyle {
+    var systemImage: String {
+        switch self {
+        case .line: SystemImage.chartXyaxisLine
+        case .candles: SystemImage.chartBarXaxis
+        }
+    }
+}
+
 public extension GemNodeSyncState {
     var symbol: String {
         switch self {
@@ -382,13 +407,14 @@ public extension GemSwapProgressMarker {
     }
 }
 
-public extension GemRecipientSectionKind {
-    var image: Image {
+public extension GemListSectionTitle {
+    var image: Image? {
         switch self {
         case .pinned: Images.System.pin
         case .contacts: Images.System.person
-        case .wallets: Images.System.wallet
+        case .myWallets: Images.System.wallet
         case .viewWallets: Images.System.eye
+        case .none, .balances, .info, .community, .manage, .resources, .socialLinks, .properties, .recommended, .all, .active, .source, .explorer: nil
         }
     }
 }
@@ -403,31 +429,13 @@ public extension GemRewardsIntroItem {
     }
 }
 
-public extension GemVerificationLevel {
-    var image: Image {
-        switch self {
-        case .verified: Images.Transaction.State.success
-        case .unverified: Images.TokenStatus.warning
-        case .suspicious: Images.TokenStatus.risk
-        }
-    }
-
-    var textStyle: TextStyle {
-        switch self {
-        case .verified: TextStyle(font: .callout, color: Colors.green)
-        case .unverified: TextStyle(font: .callout, color: Colors.orange)
-        case .suspicious: TextStyle(font: .callout, color: Colors.red)
-        }
-    }
-}
-
 public extension GemInfoImage {
     var sheetImage: InfoSheetImage {
         switch self {
         case .logo: .image(Images.Logo.logo)
         case .networkFee: .image(Images.Info.networkFee)
         case .watchWallet: .image(Images.Wallets.watch)
-        case let .assetStatus(status): .assetImage(status.toPrimitives().statusAssetImage)
+        case let .assetStatus(status): .assetImage(status.statusAssetImage)
         case let .swapProvider(provider): .assetImage(AssetImage(placeholder: provider.toPrimitives().image))
         case let .asset(icon): .assetImage(AssetImage(icon: icon))
         case let .transactionState(icon, tone): .assetImage(AssetImage(icon: icon).badged(tone.image))
@@ -722,7 +730,7 @@ public extension SwapProvider {
         case .relay: Images.SwapProviders.relay
         case .aerodrome: Images.SwapProviders.aerodrome
         case .aero: Images.SwapProviders.aero
-        case .hyperliquid: Images.SwapProviders.hyperliquid
+        case .hyperliquid, .hyperliquidBridge: Images.SwapProviders.hyperliquid
         case .nearIntents: Images.SwapProviders.nearIntents
         case .orca: Images.SwapProviders.orca
         case .panora: Images.SwapProviders.panora
@@ -776,7 +784,7 @@ public extension AssetImage {
     init(icon: GemAssetIcon) {
         let (imageURL, placeholder): (URL?, Image?) = switch icon.image {
         case let .local(chain): (.none, ChainImage(chain: Chain(core: chain)).image)
-        case let .localToken(token): (.none, TokenImage(token: token).image)
+        case let .localToken(token): (.none, token.image)
         case let .remote(url): (URL(string: url), .none)
         }
         self.init(

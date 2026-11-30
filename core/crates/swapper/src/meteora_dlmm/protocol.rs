@@ -1,4 +1,4 @@
-use borsh::BorshDeserialize;
+use gem_encoding::borsh::BorshDeserialize;
 use gem_solana::{Instruction, MAX_COMPUTE_UNIT_LIMIT, Pubkey, anchor::AnchorAccount, instructions::program_ids::meteora_dlmm_program, models::Clock};
 
 use super::{
@@ -39,8 +39,8 @@ impl DexProtocol for MeteoraDlmm {
     }
 
     fn pool_depth(&self, slice: &[u8]) -> PoolDepth {
-        match <[Pubkey; 2]>::try_from_slice(slice) {
-            Ok([reserve_x, reserve_y]) => PoolDepth::Reserves(reserve_x, reserve_y),
+        match <(Pubkey, Pubkey)>::try_from_slice(slice) {
+            Ok((reserve_x, reserve_y)) => PoolDepth::Reserves(reserve_x, reserve_y),
             Err(_) => PoolDepth::Value(0),
         }
     }
@@ -105,7 +105,7 @@ mod swap_integration_tests {
 mod tests {
     use super::*;
     use crate::{
-        FetchQuoteData, QuoteRequest, Swapper,
+        QuoteDataInput, QuoteRequest, Swapper,
         meteora_dlmm::testkit::{TEST_SOL_USDC_POOL, mock_pool_snapshot},
         solana_dex::{
             SolanaDex,
@@ -181,7 +181,7 @@ mod tests {
         assert_eq!(dlmm.get_quote(&sol_to_usdc).await.unwrap(), quote);
         assert_eq!(requests.load(Ordering::SeqCst), 6);
 
-        let quote_data = dlmm.get_quote_data(&quote, FetchQuoteData::None).await.unwrap();
+        let quote_data = dlmm.get_quote_data(&quote, QuoteDataInput::None).await.unwrap();
         assert_eq!(requests.load(Ordering::SeqCst), 7);
         assert_eq!(quote_data.to, meteora_dlmm_program().to_base58());
         assert_eq!(decode_transaction(&quote_data.data).unwrap().get_compute_unit_limit().map(|limit| limit.to_string()), quote_data.gas_limit);

@@ -10,9 +10,13 @@ val generatedKotlinDir = gemstoneSrc.resolve("main/java")
 val isRelease = System.getenv("BUILD_MODE") == "release"
 val cargoBuildFlag = if (isRelease) "--release" else ""
 val gemstoneHostLibrary = rootProject.extra["gemstoneHostLibrary"] as File
+
+apply(from = "$rootDir/gradle/channels.gradle.kts")
+
+@Suppress("UNCHECKED_CAST")
 val defaultCargoNdkAbis = when {
     System.getenv("UNIT_TESTS") == "true" -> "x86_64"
-    isRelease -> "arm64-v8a,armeabi-v7a"
+    isRelease -> ((extra["gemChannels"] as Map<String, Map<String, Any?>>).getValue(extra["gemChannel"] as String).getValue("abis") as List<String>).sorted().joinToString(",")
     else -> "arm64-v8a"
 }
 val cargoNdkTargets = (System.getenv("GEMSTONE_ANDROID_ABIS") ?: defaultCargoNdkAbis)
@@ -61,13 +65,10 @@ val buildGemstoneHost = tasks.register<Exec>("buildGemstoneHost") {
 val bindgenKotlin = tasks.register<Exec>("bindgenKotlin") {
     description = "Generate Kotlin bindings from gemstone via uniffi"
     workingDir = gemstoneRoot
-    if (isRelease) {
-        outputs.upToDateWhen { false }
-    } else {
-        dependsOn(buildGemstoneHost)
-        inputs.file(gemstoneHostLibrary)
-    }
+    dependsOn(buildGemstoneHost)
+    inputs.file(gemstoneHostLibrary)
     inputs.dir(coreRoot.resolve("bin/uniffi-bindgen"))
+    inputs.dir(coreRoot.resolve("crates/gem_args"))
     inputs.files(
         coreRoot.resolve("Cargo.toml"),
         coreRoot.resolve("Cargo.lock"),
@@ -76,7 +77,6 @@ val bindgenKotlin = tasks.register<Exec>("bindgenKotlin") {
         gemstoneRoot.resolve("uniffi.toml"),
         gemstoneRoot.resolve("justfile"),
     )
-    inputs.property("cargoBuildFlag", cargoBuildFlag)
     outputs.dir(generatedKotlinDir.resolve("uniffi"))
     commandLine("/bin/sh", "-l", "-c", "just bindgen-kotlin")
 }
@@ -105,6 +105,6 @@ tasks.configureEach {
 }
 
 dependencies {
-    api("net.java.dev.jna:jna:5.19.1@aar")
+    api(libs.jna) { artifact { type = "aar" } }
     implementation(libs.kotlinx.coroutines.android)
 }

@@ -6,6 +6,7 @@ common_done = Hotovo
 common_add = Přidat
 common_close = Zavřít
 common_back = Zpět
+common_available_in = Dostupné za %@.
 common_maximum_value = Maximální hodnota je %@
 common_minimum_value = Minimální hodnota je %@
 common_secret_phrase = Tajná fráze
@@ -100,6 +101,8 @@ wallet_add_token_title = Přidat token
 wallet_sell = Prodat
 wallet_receive_collection = Přijmout sbírku
 wallet_more = Více
+wallet_backup = Záloha
+wallet_advanced = Pokročilé
 wallet_import_contract_address_field = Kontrakt nebo token ID
 wallet_import_address_warning = Pro tuto adresu si můžete prohlížet zůstatky a transakce, ale **nemůžete posílat ani prodávat finanční prostředky**.
 wallet_deposit = Vklad
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = Neplatné slovo tajné fráze: %@
 errors_import_invalid_private_key = Neplatný soukromý klíč
 errors_keystore_access = Na tomto zařízení se nepodařilo získat přístup ke klíčům této peněženky. Pokud máte obnovovací frázi, odeberte tuto peněženku a znovu ji importujte, abyste obnovili přístup.
 errors_wallet_account_missing = Tato peněženka nemá účet pro tuto síť
+errors_invalid_request = Tato žádost je neplatná a nelze ji dokončit.
 errors_invalid_url = Neplatná adresa URL
 errors_error_occurred = Došlo k chybě!
 errors_invalid_network_id = Neplatné ID sítě
@@ -239,7 +243,8 @@ errors_dust_threshold = Transakce se nezdařila, protože částka je příliš 
 errors_swap_no_quote_available = Není dostupná žádná nabídka.
 errors_swap_not_supported_asset = Nepodporované aktivum.
 errors_connections_no_supported_wallets = Nejsou k dispozici žádné podporované peněženky.
-errors_connections_unsupported_chain = Zadaný řetězec není podporován.
+errors_connections_unsupported_chain = Toto připojení vyžaduje síť, která není podporována.
+errors_connections_unsupported_features = Toto připojení vyžaduje funkce, které nejsou podporovány.
 errors_authentication_unavailable = Ověřování není na tomto zařízení nastaveno. Zapněte biometrii nebo kód v nastavení zařízení.
 errors_authentication_locked_out = Příliš mnoho neúspěšných pokusů. Zkuste to prosím později.
 errors_authentication_failed = Ověření se nezdařilo. Zkuste to prosím znovu.
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = Oprávnění
 wallet_connect_permissions_view_balance = Zobrazení zůstatku a aktivity
 wallet_connect_permissions_approval_requests = Odeslat žádosti o schválení
 wallet_connect_request_expired = Platnost žádosti vypršela
+wallet_connect_return_to_app = Vraťte se do %@
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = Pokud ztratíte soukromý klíč, zt
 private_key_do_not_share_title = Nesdílejte svůj soukromý klíč!
 private_key_do_not_share_description = Pokud má někdo váš soukromý klíč, bude mít plnou kontrolu nad tímto účtem!
 private_key_screenshot_detected_description = Snímky obrazovky mohou být přístupné jiným aplikacím, pokud se uloží tímto způsobem, mohou ohrozit váš soukromý klíč.
+private_key_export_reminder_intro = Váš soukromý klíč dává plný přístup k tomuto účtu.
+private_key_export_reminder_keep_safe_subtitle = Kdokoli ho má, může tento účet používat.
+private_key_export_reminder_do_not_share_subtitle = Žádná osoba, web ani aplikace by o něj neměla žádat.
+private_key_export_reminder_no_recovery_title = Krádež nemůžeme vrátit zpět
+private_key_export_reminder_no_recovery_subtitle = Pokud vám někdo vezme prostředky, nelze je vrátit.
+private_key_scope_shared = Tento klíč ovládá také vaše účty v sítích %@.
+private_key_accounts_info = Vaše tajná fráze už tyto účty zálohuje. Klíč exportujte, jen pokud chcete jeden účet použít v jiné peněžence.
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = Prodat %@
 
 # Info
 
-info_region_unavailable_description = Tato funkce není ve vašem regionu k dispozici. Dostupnost závisí na místních pravidlech a požadavcích poskytovatelů.
+info_region_unavailable_description = Tato funkce není ve vašem regionu (%@) k dispozici. Dostupnost závisí na místních pravidlech a požadavcích poskytovatelů. Region určujeme podle vaší IP adresy.
 
 info_network_fee_title = Síťový poplatek
 info_watch_wallet_title = Sledovaná peněženka
@@ -577,10 +590,12 @@ info_payment_verification_title = Ověření platby
 info_payment_verification_description = Obchodník požaduje před platbou další informace.
 info_network_fee_description = Každá transakce v síti %@ vyžaduje poplatek ve výši %@ zaplacený těžařům za zpracování vaší transakce, nikoli Gem Wallet. Síťové poplatky se liší podle využití sítě.
 info_transaction_error_description = Transakci nebylo možné dokončit kvůli chybě, jako je nedostatek finančních prostředků, neplatný vstup nebo odmítnutí ze strany sítě. Zkontrolujte podrobnosti a zkuste to znovu.
+info_transaction_refunded_description = Výměnu nebylo možné dokončit, a proto poskytovatel vrátil prostředky do vaší peněženky.
 info_transaction_pending_description = Transakce byla odeslána a čeká na potvrzení v síti. Doba zpracování se může lišit. Zkontrolujte prosím aktualizace.
 info_estimated_confirmation_description = Tento odhad vychází z transakčního poplatku a aktuální aktivity sítě %@. Skutečná doba potvrzení se může změnit a není zaručena.
 info_transaction_success_description = Transakce byla dokončena a potvrzena v síti. Můžete zkontrolovat podrobnosti a ověřit jeho stav.
 info_lock_time_description = Doba uzamčení, známá také jako období rozvázání nebo rozmrazení, je doba, po kterou jsou stakovaná aktiva nepřístupná poté, co se rozhodnete zrušit jejich staking.
+info_stake_activating_description = Váš stake byl přijat a připravuje se na získávání odměn. Aktivuje se bez jakéhokoli zásahu z vaší strany; doba čekání závisí na síti a poskytovateli stakingu.
 info_price_impact_description = Vliv ceny je změna ceny tokenu způsobená velikostí vašeho obchodu. Vyšší dopad na cenu znamená, že obdržíte méně tokenů kvůli nízké likviditě nebo velké velikosti objednávky.
 info_slippage_description = Skluz označuje rozdíl mezi očekávanou cenou obchodu a skutečnou cenou, za kterou je obchod proveden.
 info_asset_status_unverified_description = Neověřené tokeny nebyly dostatečně ověřeny důvěryhodnými službami třetích stran. Mohou se ve vaší peněžence objevit v důsledku airdropů, převodů nebo ručního importu.
@@ -723,7 +738,7 @@ rewards_title = Odměny
 rewards_share_text = Připojte se ke Gem Wallet pomocí mého doporučovacího odkazu a získejte odměny: %@
 rewards_my_referral_code = Můj doporučovací kód
 rewards_invite_friends_title = Pozvat přátele
-rewards_invite_friends_description = Získejte %@ bodů za každého přítele, který se připojí.
+rewards_invite_friends_description = Získejte %@ za každého přítele, který se připojí.
 rewards_referral_code = Doporučovací kód
 rewards_invited_by = Pozván od
 rewards_points = Body

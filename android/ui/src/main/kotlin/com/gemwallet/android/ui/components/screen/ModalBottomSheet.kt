@@ -1,5 +1,6 @@
 package com.gemwallet.android.ui.components.screen
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -10,6 +11,8 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.imeAnimationSource
 import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +21,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Surface
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,15 +37,31 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.dp
 import com.gemwallet.android.ui.components.dialog.DialogBar
-import com.gemwallet.android.ui.components.dialog.DialogBarDismissType
 import com.gemwallet.android.ui.theme.SheetSizing
-import com.gemwallet.android.ui.theme.Spacer16
 import com.gemwallet.android.ui.theme.alpha20
+import com.gemwallet.android.ui.theme.alpha40
+import com.gemwallet.android.ui.theme.paddingSmall
+import com.gemwallet.android.ui.theme.space4
 
 enum class SheetExpansion {
     Partial,
     Full,
+}
+
+private val dragHandleWidth = 32.dp
+private val dragHandleHeight = space4
+
+@Composable
+fun SheetDragHandle(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.padding(vertical = paddingSmall),
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha40),
+        shape = MaterialTheme.shapes.extraLarge,
+    ) {
+        Box(Modifier.size(width = dragHandleWidth, height = dragHandleHeight))
+    }
 }
 
 @Composable
@@ -53,8 +73,8 @@ fun <T : Any> ModalBottomSheet(
     containerColor: Color = MaterialTheme.colorScheme.surface,
     shape: Shape = RoundedCornerShape(topStart = SheetSizing.cornerSize, topEnd = SheetSizing.cornerSize),
     title: (@Composable (T) -> String)? = null,
-    dismissType: DialogBarDismissType = DialogBarDismissType.Close,
-    dragHandle: (@Composable () -> Unit)? = { Box { Spacer16() } },
+    onBack: (() -> Unit)? = null,
+    dragHandle: (@Composable () -> Unit)? = { SheetDragHandle() },
     content: @Composable ColumnScope.(T) -> Unit,
 ) {
     var closingItem by remember { mutableStateOf(item) }
@@ -69,7 +89,7 @@ fun <T : Any> ModalBottomSheet(
         containerColor = containerColor,
         shape = shape,
         title = title?.invoke(presentedItem),
-        dismissType = dismissType,
+        onBack = onBack,
         dragHandle = dragHandle,
     ) {
         content(presentedItem)
@@ -86,9 +106,11 @@ fun ModalBottomSheet(
     containerColor: Color = MaterialTheme.colorScheme.surface,
     shape: Shape = RoundedCornerShape(topStart = SheetSizing.cornerSize, topEnd = SheetSizing.cornerSize),
     title: String? = null,
-    dismissType: DialogBarDismissType = DialogBarDismissType.Close,
+    onBack: (() -> Unit)? = null,
+    onConfirm: (() -> Unit)? = null,
+    isConfirmEnabled: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
-    dragHandle: (@Composable () -> Unit)? = { Box { Spacer16() } },
+    dragHandle: (@Composable () -> Unit)? = { SheetDragHandle() },
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var isPresented by remember { mutableStateOf(isVisible) }
@@ -134,7 +156,7 @@ fun ModalBottomSheet(
                 else -> sheetWindowInsets(WindowInsets())
             }
         },
-        content = { SheetContent(sheetState, onDismissRequest, title, dismissType, actions, content) },
+        content = { SheetContent(sheetState, onDismissRequest, title, onBack, onConfirm, isConfirmEnabled, actions, content) },
     )
 }
 
@@ -146,7 +168,16 @@ private fun sheetWindowInsets(keyboard: WindowInsets): WindowInsets = WindowInse
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ColumnScope.SheetContent(sheetState: SheetState, onDismissRequest: () -> Unit, title: String?, dismissType: DialogBarDismissType, actions: @Composable RowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun ColumnScope.SheetContent(
+    sheetState: SheetState,
+    onDismissRequest: () -> Unit,
+    title: String?,
+    onBack: (() -> Unit)?,
+    onConfirm: (() -> Unit)?,
+    isConfirmEnabled: Boolean,
+    actions: @Composable RowScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val keyboard = LocalSoftwareKeyboardController.current
     val isLeaving = sheetState.currentValue != SheetValue.Hidden && sheetState.targetValue == SheetValue.Hidden
     LaunchedEffect(isLeaving) {
@@ -154,8 +185,9 @@ private fun ColumnScope.SheetContent(sheetState: SheetState, onDismissRequest: (
             keyboard?.hide()
         }
     }
+    BackHandler(enabled = onBack != null) { onBack?.invoke() }
     if (title != null) {
-        DialogBar(onDismissRequest = onDismissRequest, title = title, dismissType = dismissType, actions = actions)
+        DialogBar(onDismissRequest = onDismissRequest, title = title, onBack = onBack, onConfirm = onConfirm, isConfirmEnabled = isConfirmEnabled, actions = actions)
     }
     content()
 }

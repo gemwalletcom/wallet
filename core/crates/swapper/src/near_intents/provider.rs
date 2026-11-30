@@ -1,32 +1,30 @@
 use super::{
-    AppFee, DepositData, DepositMode, NearIntentsClient, NearIntentsExplorer, QuoteRequest as NearQuoteRequest, QuoteResponse, QuoteResponseError, QuoteResponseResult, SwapType, auto_quote_time_chains,
-    chain::{self, hypercore},
-    deposit_memo_chains, get_asset_id_from_near_asset, get_near_asset_id,
+    AppFee, DepositMode, NearIntentsClient, NearIntentsExplorer, QuoteRequest as NearQuoteRequest, QuoteResponse, QuoteResponseError, QuoteResponseResult, SwapType, auto_quote_time_chains, chain, deposit_memo_chains,
+    get_asset_id_from_near_asset, get_near_asset_id,
     model::{DEFAULT_WAIT_TIME_MS, DEPOSIT_TYPE_ORIGIN, ExplorerTransaction, RECIPIENT_TYPE_DESTINATION},
     supported_assets,
 };
 use crate::{
-    FetchQuoteData, ProviderType, Quote, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteAsset, SwapperQuoteData, amount_to_value,
+    QuoteDataInput, ProviderType, Quote, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteAsset, SwapperQuoteData, amount_to_value,
     cross_chain::VaultAddresses,
     fees::default_referral_fees,
     fees::{DEFAULT_REFERRER, bps_of},
     near_intents::client::{base_url, explorer_url},
 };
 use async_trait::async_trait;
-#[cfg(test)]
-use chrono::DateTime;
-use chrono::{Duration, Utc};
+use gem_evm::address::ethereum_address_checksum;
 use num_bigint::BigUint;
 use num_traits::Zero;
 use primitives::{
-    AssetId, Chain, OptionStringExt, TransactionSwapMetadata, TransactionSwapReferralFee,
+    AssetId, Chain, DateTime, HOUR, MINUTE, OptionStringExt, TransactionSwapMetadata, TransactionSwapReferralFee,
     swap::{NEAR_REFERRAL_ADDRESS, SwapStatus},
 };
 use std::str::FromStr;
+use std::time::Duration;
 use std::{fmt::Debug, sync::Arc};
 
-const DEFAULT_DEADLINE_MINUTES: i64 = 30;
-const BITCOIN_DEADLINE_MINUTES: i64 = 120;
+const DEFAULT_DEADLINE: Duration = MINUTE.saturating_mul(30);
+const BITCOIN_DEADLINE: Duration = HOUR.saturating_mul(2);
 const APP_FEE_SPLIT: u32 = 2;
 
 pub const TREASURY_ADDRESSES: [(Chain, &str); 17] = [
@@ -96,8 +94,7 @@ where
         }
         let quote_waiting_time_ms = Some(Self::quote_waiting_time(from_chain, to_chain));
 
-        let deadline_minutes = Self::get_deadline_by_chain(from_chain).max(Self::get_deadline_by_chain(to_chain));
-        let deadline = (Utc::now() + Duration::minutes(deadline_minutes)).to_rfc3339();
+        let deadline = (DateTime::now() + Self::get_deadline_by_chain(from_chain).max(Self::get_deadline_by_chain(to_chain))).to_string();
         Ok(NearQuoteRequest {
             origin_asset,
             destination_asset,
@@ -126,6 +123,15 @@ where
             "KNOWN_DEPOSIT_TX" | "PENDING_DEPOSIT" | "INCOMPLETE_DEPOSIT" | "PROCESSING" => SwapStatus::Pending,
             _ => SwapStatus::Pending,
         }
+    }
+
+    fn swap_result(transaction: &ExplorerTransaction) -> SwapResult {
+        let status = match Self::map_transaction_status(&transaction.status) {
+            SwapStatus::Completed if transaction.destination_chain_tx_hashes.is_empty() => SwapStatus::Pending,
+            status => status,
+        };
+        let metadata = Self::build_swap_metadata(transaction, &status);
+        SwapResult { status, metadata, eta_in_seconds: None }
     }
 
     fn build_swap_metadata(transaction: &ExplorerTransaction, status: &SwapStatus) -> Option<TransactionSwapMetadata> {
@@ -157,19 +163,14 @@ where
         }
     }
 
-    fn get_deadline_by_chain(chain: Chain) -> i64 {
-        if chain == Chain::Bitcoin { BITCOIN_DEADLINE_MINUTES } else { DEFAULT_DEADLINE_MINUTES }
+    fn get_deadline_by_chain(chain: Chain) -> Duration {
+        if chain == Chain::Bitcoin { BITCOIN_DEADLINE } else { DEFAULT_DEADLINE }
     }
 
-    fn build_deposit_data(deposit_memo: Option<String>, from_asset: &SwapperQuoteAsset, deposit_address: &str, amount_in: &str) -> Result<DepositData, SwapperError> {
+    fn deposit_recipient(from_asset: &SwapperQuoteAsset, deposit_address: String, deposit_memo: Option<String>) -> Result<(String, Option<String>), SwapperError> {
         match from_asset.chain() {
-            Chain::HyperCore => hypercore::build_deposit_data(from_asset, deposit_address, amount_in),
-            _ => Ok(DepositData {
-                to: deposit_address.to_string(),
-                value: amount_in.to_string(),
-                data: String::new(),
-                memo: deposit_memo,
-            }),
+            Chain::HyperCore => Ok((ethereum_address_checksum(&deposit_address)?, None)),
+            _ => Ok((deposit_address, deposit_memo)),
         }
     }
 
@@ -248,17 +249,19 @@ where
         let eta = response.quote.time_estimate;
         let min_amount_in = BigUint::from_str(&response.quote.min_amount_in.to_string()).map_err(SwapperError::compute_quote_error)?;
         let amount_out = BigUint::from_str(&response.quote.amount_out.to_string()).map_err(SwapperError::compute_quote_error)?;
+        let from_value = match quote_request.swap_type {
+            SwapType::ExactInput if response.quote.amount_in > request.value => return Err(SwapperError::InvalidRoute),
+            SwapType::ExactInput => response.quote.amount_in,
+            SwapType::FlexInput => request.value.clone(),
+        };
         Ok(Quote {
-            from_value: match quote_request.swap_type {
-                SwapType::ExactInput => response.quote.amount_in,
-                SwapType::FlexInput => request.value.clone(),
-            },
+            from_value,
             min_from_value: Some(min_amount_in),
             ..Quote::from_route(request, &self.provider, amount_out, request.options.slippage.bps, &quote_request, Some(eta))?
         })
     }
 
-    async fn get_quote_data(&self, quote: &Quote, _data: FetchQuoteData) -> Result<SwapperQuoteData, SwapperError> {
+    async fn get_quote_data(&self, quote: &Quote, _data: QuoteDataInput) -> Result<SwapperQuoteData, SwapperError> {
         let route = quote.data.routes.first().ok_or(SwapperError::InvalidRoute)?;
         let mut quote_request: NearQuoteRequest = serde_json::from_str(&route.route_data)?;
         let request_deposit_mode = quote_request.deposit_mode.clone();
@@ -268,7 +271,6 @@ where
         let QuoteResponse { quote_request: _, quote: near_quote } = response;
 
         let deposit_address = near_quote.deposit_address.ok_or_else(|| SwapperError::ComputeQuoteError("Missing depositAddress in Near Intents response".into()))?;
-        let amount_in = near_quote.amount_in.to_string();
         let deposit_mode = near_quote
             .deposit_mode
             .or(Some(request_deposit_mode))
@@ -285,14 +287,9 @@ where
             return Err(SwapperError::ComputeQuoteError("Near Intents Stellar deposit missing memo".into()));
         }
 
-        let data = Self::build_deposit_data(deposit_memo, from_asset, &deposit_address, &amount_in)?;
+        let (to, memo) = Self::deposit_recipient(from_asset, deposit_address, deposit_memo)?;
 
-        let DepositData { to, value, data: payload, memo } = data;
-
-        Ok(SwapperQuoteData {
-            data: payload,
-            ..SwapperQuoteData::new_transfer(to, BigUint::from_str(&value).map_err(SwapperError::compute_quote_error)?, memo)
-        })
+        Ok(SwapperQuoteData::new_transfer(to, near_quote.amount_in, memo))
     }
 
     async fn get_swap_result(&self, request: &SwapResultRequest) -> Result<SwapResult, SwapperError> {
@@ -305,10 +302,7 @@ where
             return Ok(SwapResult::pending());
         };
 
-        let status = Self::map_transaction_status(&transaction.status);
-        let metadata = Self::build_swap_metadata(&transaction, &status);
-
-        Ok(SwapResult { status, metadata, eta_in_seconds: None })
+        Ok(Self::swap_result(&transaction))
     }
 
     async fn get_vault_addresses(&self) -> Result<VaultAddresses, SwapperError> {
@@ -327,14 +321,11 @@ mod tests {
         AssetId, Chain,
         asset_constants::{POLYGON_USDC_ASSET_ID, TON_USDT_ASSET_ID},
     };
-    use serde_json::{Value, json};
+    use serde_json::json;
 
     fn status(json: &str) -> SwapResult {
         let transactions: Vec<ExplorerTransaction> = serde_json::from_str(json).unwrap();
-        let transaction = &transactions[0];
-        let status = NearIntents::<RpcClient>::map_transaction_status(&transaction.status);
-        let metadata = NearIntents::<RpcClient>::build_swap_metadata(transaction, &status);
-        SwapResult { status, metadata, eta_in_seconds: None }
+        NearIntents::<RpcClient>::swap_result(&transactions[0])
     }
 
     #[test]
@@ -353,18 +344,19 @@ mod tests {
     async fn test_hypercore_quote_data() {
         let provider = NearIntents::new(Arc::new(ProviderMock::new(include_str!("testdata/quote_hypercore_to_ethereum_usdc.json").to_string())));
         let quote = provider.get_quote(&mock_hypercore_quote_request()).await.unwrap();
-        let data = provider.get_quote_data(&quote, FetchQuoteData::None).await.unwrap();
-        let payload: Value = serde_json::from_str(&data.data).unwrap();
+        let data = provider.get_quote_data(&quote, QuoteDataInput::None).await.unwrap();
 
         assert_eq!(quote.from_value, BigUint::from(10002430500_u64));
-        assert_eq!(payload["message"]["amount"], "100.024305");
-        assert_eq!(
-            data,
-            SwapperQuoteData {
-                data: data.data.clone(),
-                ..SwapperQuoteData::new_transfer("0x1085c5f70F7F7591D97da281A64688385455c2bD".into(), BigUint::from(10002430500_u64), None)
-            }
-        );
+        assert_eq!(data, SwapperQuoteData::new_transfer("0x1085c5f70F7F7591D97da281A64688385455c2bD".into(), BigUint::from(10002430500_u64), None));
+    }
+
+    #[tokio::test]
+    async fn test_hypercore_quote_never_pays_more_than_requested() {
+        let provider = NearIntents::new(Arc::new(ProviderMock::new(include_str!("testdata/quote_hypercore_to_ethereum_usdc.json").to_string())));
+        let mut request = mock_hypercore_quote_request();
+        request.value = BigUint::from(10002430499_u64);
+
+        assert_eq!(provider.get_quote(&request).await.err(), Some(SwapperError::InvalidRoute));
     }
 
     #[test]
@@ -372,11 +364,11 @@ mod tests {
         for (from_chain, to_chain) in [(Chain::Bitcoin, Chain::Litecoin), (Chain::Litecoin, Chain::Bitcoin)] {
             let mut request = QuoteRequest::mock(from_chain, None);
             request.to_asset = SwapperQuoteAsset::from(AssetId::from_chain(to_chain));
-            let earliest_deadline = Utc::now() + Duration::hours(2);
+            let earliest_deadline = DateTime::now() + Duration::from_hours(2);
 
             let quote_request = NearIntents::<RpcClient>::build_quote_request(&request, true).unwrap();
-            let latest_deadline = Utc::now() + Duration::hours(2);
-            let deadline: DateTime<Utc> = quote_request.deadline.parse().unwrap();
+            let latest_deadline = DateTime::now() + Duration::from_hours(2);
+            let deadline = DateTime::parse_rfc3339(&quote_request.deadline).unwrap();
 
             assert!(deadline >= earliest_deadline);
             assert!(deadline <= latest_deadline);
@@ -400,6 +392,21 @@ mod tests {
                 )),
                 eta_in_seconds: None,
             }
+        );
+    }
+
+    #[test]
+    fn swap_result_success_waits_for_the_payout_transaction() {
+        let transactions: Vec<ExplorerTransaction> = serde_json::from_str(include_str!("testdata/tx_status_avax_to_smartchain.json")).unwrap();
+        let undelivered = ExplorerTransaction {
+            destination_chain_tx_hashes: vec![],
+            ..transactions.into_iter().next().unwrap()
+        };
+
+        assert_eq!(
+            NearIntents::<RpcClient>::swap_result(&undelivered).status,
+            SwapStatus::Pending,
+            "SUCCESS without a destination transaction is not delivered yet"
         );
     }
 
@@ -523,12 +530,13 @@ mod tests {
     }
 }
 
-#[cfg(all(test, feature = "swap_integration_tests", feature = "reqwest_provider"))]
+#[cfg(all(test, feature = "swap_integration_tests"))]
 mod swap_integration_tests {
     use super::*;
     use crate::near_intents::assets::NEAR_INTENTS_BTC_NATIVE;
     use crate::near_intents::testkit::mock_hypercore_quote_request;
-    use crate::{FetchQuoteData, SwapperQuoteAsset, alien::reqwest_provider::NativeProvider, models::Options};
+    use crate::{QuoteDataInput, SwapperQuoteAsset, models::Options};
+    use gem_reqwest::NativeProvider;
     use primitives::{
         AssetId, Chain,
         asset_constants::{ARBITRUM_USDC_ASSET_ID, BASE_USDC_ASSET_ID, NEAR_USDT_ASSET_ID},
@@ -565,7 +573,7 @@ mod swap_integration_tests {
         let quote = provider.get_quote(&request).await?;
         assert!(quote.to_value > BigUint::ZERO);
 
-        let quote_data = provider.get_quote_data(&quote, FetchQuoteData::None).await?;
+        let quote_data = provider.get_quote_data(&quote, QuoteDataInput::None).await?;
         assert!(!quote_data.to.is_empty());
 
         Ok(())
@@ -655,7 +663,7 @@ mod swap_integration_tests {
             Err(SwapperError::ComputeQuoteError(_)) => return Ok(()),
             Err(error) => return Err(error),
         };
-        let quote_data = match provider.get_quote_data(&quote, FetchQuoteData::None).await {
+        let quote_data = match provider.get_quote_data(&quote, QuoteDataInput::None).await {
             Ok(data) => data,
             Err(SwapperError::TransactionError(_)) => return Ok(()),
             Err(error) => return Err(error),

@@ -7,7 +7,6 @@ plugins {
     id("com.google.dagger.hilt.android")
     id("kotlinx-serialization")
     id("com.google.devtools.ksp")
-    id("androidx.room")
 }
 
 apply(from = "$rootDir/gradle/channels.gradle.kts")
@@ -46,9 +45,20 @@ repositories {
     mavenCentral()
 }
 
+dependencyLocking {
+    lockAllConfigurations()
+    lockMode = LockMode.STRICT
+}
+
+configurations.matching { it.name == "androidApis" }.configureEach {
+    resolutionStrategy.deactivateDependencyLocking()
+}
+
 android {
     namespace = "com.gemwallet.android"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     ndkVersion = libs.versions.androidNdk.get()
 
     val channelDimension = "channel"
@@ -58,8 +68,8 @@ android {
         applicationId = "com.gemwallet.android"
         minSdk = 28
         targetSdk = 37
-        versionCode = 901
-        versionName = "2.114.88"
+        versionCode = 918
+        versionName = "2.114.105"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -96,17 +106,6 @@ android {
             }
         }
     }
-    signingConfigs {
-        create("release") {
-            keyAlias = System.getenv("ANDROID_KEYSTORE_ALIAS")
-            keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-            storeFile = file(System.getenv("ANDROID_KEYSTORE_FILENAME") ?: "release.keystore")
-            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-            enableV1Signing = false
-            enableV2Signing = true
-        }
-    }
-
     buildTypes {
         getByName("debug") {
             isMinifyEnabled = false
@@ -141,11 +140,6 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             isDebuggable = false
-            if (System.getenv("SKIP_SIGN") == "true") {
-                signingConfig = null
-            } else {
-                signingConfig = signingConfigs.getByName("release")
-            }
         }
 
     }
@@ -157,6 +151,9 @@ android {
             excludes += "/META-INF/LICENSE-notice.md"
             excludes += "/META-INF/LICENSE.md"
             excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+            excludes += "org/bouncycastle/pqc/legacy/picnic/*.properties"
+            excludes += "org/bouncycastle/x509/CertPathReviewerMessages*.properties"
+            excludes += "org/spongycastle/x509/CertPathReviewerMessages*.properties"
         }
     }
 
@@ -187,10 +184,10 @@ android {
 
     androidResources {
         generateLocaleConfig = true
-    }
-
-    room {
-        schemaDirectory("$projectDir/schemas")
+        localeFilters += listOf("en") + rootProject.file("ui/src/main/res").list().orEmpty()
+            .filter { it.startsWith("values-") && rootProject.file("ui/src/main/res/$it/strings.xml").exists() }
+            .map { it.removePrefix("values-") }
+            .sorted()
     }
 
     lint {
@@ -209,43 +206,33 @@ dependencies {
 
     // Features
     implementation(project(":features:transactions:presents"))
-    implementation(project(":features:transactions:viewmodels"))
     implementation(project(":features:assets:presents"))
     implementation(project(":features:assets:viewmodels"))
     implementation(project(":features:qr_scanner:presents"))
     implementation(project(":features:fiat_connect:presents"))
-    implementation(project(":features:fiat_connect:viewmodels"))
     implementation(project(":features:transfer:presents"))
     implementation(project(":features:transfer:viewmodels"))
     implementation(project(":features:swap:presents"))
-    implementation(project(":features:swap:viewmodels"))
     implementation(project(":features:onboarding:presents"))
-    implementation(project(":features:onboarding:viewmodels"))
     implementation(project(":features:stake:presents"))
-    implementation(project(":features:stake:viewmodels"))
     implementation(project(":features:settings:presents"))
     implementation(project(":features:settings:viewmodels"))
     implementation(project(":features:contacts:presents"))
-    implementation(project(":features:contacts:viewmodels"))
     implementation(project(":features:price_alerts:presents"))
-    implementation(project(":features:price_alerts:viewmodels"))
     implementation(project(":features:in_app_notifications:presents"))
-    implementation(project(":features:in_app_notifications:viewmodels"))
     implementation(project(":features:support:presents"))
-    implementation(project(":features:support:viewmodels"))
     implementation(project(":features:nft:presents"))
     implementation(project(":features:wallet_connector:presents"))
     implementation(project(":features:wallet_connector:viewmodels"))
     implementation(project(":features:wallet:presents"))
     implementation(project(":features:wallet:viewmodels"))
     implementation(project(":features:perpetuals:presents"))
-    implementation(project(":features:rewards:viewmodels"))
     implementation(project(":features:rewards:presents"))
 
     implementation(libs.ktx.core)
     implementation(libs.androidx.core.splashscreen)
-    implementation(libs.material)
     implementation(libs.okhttp)
+    implementation(libs.coil.network)
 
     implementation(libs.tink)
 
@@ -260,9 +247,6 @@ dependencies {
     implementation(libs.navigation3.runtime)
     implementation(libs.navigation3.ui)
 
-    implementation(libs.widgets)
-    implementation(libs.work.runtime)
-
     // Legacy encrypted preferences migration
     implementation(libs.androidx.security.crypto)
     // Auth
@@ -270,7 +254,7 @@ dependencies {
 
     gemChannels.forEach { (name, channel) ->
         val configuration = "${name}Implementation"
-        listOf("push", "review", "walletConnect").forEach { key ->
+        listOf("push", "review").forEach { key ->
             val module = channel[key] as String
             if (rootProject.findProject(module) != null) {
                 add(configuration, project(module))
@@ -278,17 +262,11 @@ dependencies {
         }
     }
 
-    // Preview
-    debugImplementation(libs.androidx.ui.tooling)
-    implementation(libs.androidx.ui.tooling.preview)
-
     // Tests
 
-    implementation(libs.lifecycle.runtime)
-    implementation(libs.lifecycle.viewmodel)
 
     testImplementation(testFixtures(project(":gemcore")))
-    testImplementation(libs.mockk.android)
+    testImplementation(libs.mockk)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.junit)

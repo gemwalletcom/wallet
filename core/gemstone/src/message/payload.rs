@@ -10,10 +10,10 @@ use crate::models::list::GemListRow;
 use crate::services::localization::GemLocalizedText;
 use crate::services::simulation::payload_rows;
 
-#[derive(Debug, Clone, PartialEq, uniffi::Record)]
-pub struct MessagePayloadPreview {
-    pub message_type: MessageType,
+#[derive(Debug, Clone, PartialEq)]
+pub struct MessageReview {
     pub title: GemLocalizedText,
+    pub text: String,
     pub primary: Vec<GemListRow>,
     pub secondary: Vec<GemListRow>,
 }
@@ -26,10 +26,10 @@ pub struct MessagePayloadFields {
 }
 
 impl MessagePayloadFields {
-    pub(super) fn rows(self, chain: Chain, address_url: impl Fn(Chain, String) -> BlockExplorerLink) -> MessagePayloadPreview {
-        MessagePayloadPreview {
+    pub(super) fn review(self, text: String, chain: Chain, address_url: impl Fn(Chain, String) -> BlockExplorerLink) -> MessageReview {
+        MessageReview {
             title: self.message_type.title(),
-            message_type: self.message_type,
+            text,
             primary: payload_rows(&self.primary, chain, &address_url),
             secondary: payload_rows(&self.secondary, chain, &address_url),
         }
@@ -236,7 +236,7 @@ fn siwe_preview_fields(message: &SiweMessage) -> Vec<MessagePayloadField> {
         MessagePayloadField::custom("domain", message.domain.clone(), SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Secondary),
         MessagePayloadField::custom("address", message.address.clone(), SimulationPayloadFieldType::Address, SimulationPayloadFieldDisplay::Secondary),
         MessagePayloadField::custom("uri", message.uri.clone(), SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Secondary),
-        MessagePayloadField::custom("chainId", message.chain_id.to_string(), SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Secondary),
+        MessagePayloadField::custom("chainId", message.chain_id.clone(), SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Secondary),
         MessagePayloadField::custom("nonce", message.nonce.clone(), SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Secondary),
         MessagePayloadField::custom("issuedAt", message.issued_at.clone(), SimulationPayloadFieldType::Timestamp, SimulationPayloadFieldDisplay::Secondary),
         MessagePayloadField::custom("version", message.version.clone(), SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Secondary),
@@ -358,7 +358,15 @@ impl PayloadMergeKey {
     fn is_contract_action_key(&self) -> bool {
         match self {
             Self::Kind(SimulationPayloadFieldKind::Contract) | Self::Kind(SimulationPayloadFieldKind::Method) | Self::Kind(SimulationPayloadFieldKind::Token) | Self::Kind(SimulationPayloadFieldKind::Spender) => true,
-            Self::Kind(SimulationPayloadFieldKind::Value) | Self::Kind(SimulationPayloadFieldKind::Expiration) | Self::Kind(SimulationPayloadFieldKind::Custom) | Self::Label(_) => false,
+            Self::Kind(SimulationPayloadFieldKind::Value)
+            | Self::Kind(SimulationPayloadFieldKind::Expiration)
+            | Self::Kind(SimulationPayloadFieldKind::Action)
+            | Self::Kind(SimulationPayloadFieldKind::Recipient)
+            | Self::Kind(SimulationPayloadFieldKind::Validator)
+            | Self::Kind(SimulationPayloadFieldKind::Resource)
+            | Self::Kind(SimulationPayloadFieldKind::LockTime)
+            | Self::Kind(SimulationPayloadFieldKind::Custom)
+            | Self::Label(_) => false,
         }
     }
 }
@@ -414,7 +422,7 @@ mod tests {
                 domain: "login.xyz".into(),
                 address: "0x123".into(),
                 uri: "https://login.xyz".into(),
-                chain_id: 1,
+                chain_id: "1".into(),
                 nonce: "nonce".into(),
                 version: "1".into(),
                 issued_at: "2026-03-09T15:48:34.458Z".into(),
@@ -435,7 +443,6 @@ mod tests {
                 version: None,
                 chain_id: Some(1),
                 verifying_contract: Some("0xContract".into()),
-                salts: None,
             },
             message: vec![GemEIP712Section {
                 name: "PermitSingle".into(),
@@ -476,7 +483,6 @@ mod tests {
                 version: None,
                 chain_id: Some(1),
                 verifying_contract: Some("0xContract".into()),
-                salts: None,
             },
             message: vec![GemEIP712Section {
                 name: "Order".into(),
@@ -506,7 +512,6 @@ mod tests {
                 version: None,
                 chain_id: Some(1),
                 verifying_contract: None,
-                salts: None,
             },
             message: vec![GemEIP712Section { name: "Action".into(), values: vec![] }],
         }
@@ -528,7 +533,7 @@ mod tests {
                 domain: "login.xyz".into(),
                 address: "0x123".into(),
                 uri: "https://login.xyz".into(),
-                chain_id: 1,
+                chain_id: "1".into(),
                 nonce: "nonce".into(),
                 version: "1".into(),
                 issued_at: "2026-03-09T15:48:34.458Z".into(),

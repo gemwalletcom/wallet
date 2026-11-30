@@ -1,5 +1,5 @@
-use chrono::{DateTime, Utc};
 use num_bigint::{BigInt, BigUint};
+use primitives::DateTime;
 use serde::Deserialize;
 use serde_json::Value;
 use serde_serializers::deserialize_bigint_from_str;
@@ -18,7 +18,7 @@ pub(super) struct GraphqlTransaction {
 #[serde(rename_all = "camelCase")]
 struct GraphqlEffects {
     status: GraphqlExecutionStatus,
-    timestamp: DateTime<Utc>,
+    timestamp: DateTime,
     gas_effects: GraphqlGasEffects,
     balance_changes: GraphqlConnection<GraphqlBalanceChange>,
     events: GraphqlConnection<GraphqlEvent>,
@@ -151,14 +151,15 @@ pub(super) fn map_transaction(transaction: GraphqlTransaction) -> Digest {
                         .gas_effects
                         .gas_object
                         .map(|gas_object| gas_object.owner.address.address)
-                        .or(transaction.sender.map(|sender| sender.address)),
+                        .or(transaction.sender.as_ref().map(|sender| sender.address.clone())),
                 }),
             },
         },
+        sender: transaction.sender.map(|sender| sender.address),
         move_call_packages: Vec::new(),
         balance_changes: Some(balance_changes),
         events,
-        timestamp_ms: transaction.effects.timestamp.timestamp_millis() as u64,
+        timestamp: transaction.effects.timestamp,
     }
 }
 

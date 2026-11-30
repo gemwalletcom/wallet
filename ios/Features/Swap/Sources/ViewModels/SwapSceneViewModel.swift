@@ -1,6 +1,5 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
-import BigInt
 import Components
 import Foundation
 import class Gemstone.Config
@@ -8,6 +7,7 @@ import func Gemstone.formattedPercentage
 import enum Gemstone.GemInfoTopic
 import struct Gemstone.GemProviderLoadingRow
 import struct Gemstone.GemProviderRow
+import enum Gemstone.GemSelectAssetType
 import enum Gemstone.GemSlippageSelection
 import struct Gemstone.GemSwapDetails
 import enum Gemstone.GemSwapErrorDisplay
@@ -35,7 +35,7 @@ import Style
 @MainActor
 @Observable
 public final class SwapSceneViewModel {
-    static let inputPercentSuggestions = Config.shared.swapConfig().amountPercentPresets.map {
+    static let inputPercentSuggestions = Config.shared.getSwapConfig().amountPercentPresets.map {
         PercentageSuggestion(number: formattedPercentage(value: Double($0), style: .unsignedCompact))
     }
 
@@ -193,10 +193,17 @@ public final class SwapSceneViewModel {
         }
     }
 
-    func side(type: SelectAssetSwapType) -> GemSwapSideState {
-        switch type {
+    func side(_ side: GemSwapSide) -> GemSwapSideState {
+        switch side {
         case .pay: viewState.pay
         case .receive: viewState.receive
+        }
+    }
+
+    public func selectAssetType(side: GemSwapSide) -> GemSelectAssetType {
+        switch side {
+        case .pay: .swapPay
+        case .receive: .swapReceive(payAssetId: fromAsset?.asset.id)
         }
     }
 }
@@ -282,8 +289,8 @@ extension SwapSceneViewModel {
     }
 
     func onSelectAssetReceive() {
-        guard let fromAsset else { return }
-        isPresentingInfoSheet = .selectAsset(.receive(payAssetId: fromAsset.asset.id))
+        guard fromAsset != nil else { return }
+        isPresentingInfoSheet = .selectAsset(.receive)
     }
 
     func onSelectSwapDetails() {
@@ -307,11 +314,7 @@ extension SwapSceneViewModel {
     }
 
     public func onFinishAssetSelection(asset: Asset) {
-        guard case let .selectAsset(type) = isPresentingInfoSheet else { return }
-        let side: GemSwapSide = switch type {
-        case .pay: .pay
-        case .receive: .receive
-        }
+        guard case let .selectAsset(side) = isPresentingInfoSheet else { return }
         let selection = service.selectPairAsset(
             selection: GemSwapPairSelection(
                 payAssetId: pairSelectorModel.fromAssetId,
@@ -372,8 +375,8 @@ extension SwapSceneViewModel {
     }
 
     private func swap(quote: SwapperQuote) async {
-        guard service.isAvailable() else {
-            isPresentingInfoSheet = .info(InfoSheetModel(sheet: GemInfoTopic.regionUnavailable.infoSheet))
+        if let topic = service.unavailableTopic() {
+            isPresentingInfoSheet = .info(InfoSheetModel(sheet: topic.infoSheet))
             return
         }
         guard let started = session.startTransfer(quote: quote) else { return }
@@ -393,7 +396,7 @@ extension SwapSceneViewModel {
 
     private func loadQuotes(input: GemSwapQuoteInput) async {
         guard !isTransferDataLoading else { return }
-        session = session.onFetchStarted(request: input.request)
+        session = session.onQuoteStart(request: input.request)
         do {
             let quoteProviders = try await service.quoteProviders(input: input)
             try Task.checkCancellation()
@@ -424,14 +427,14 @@ extension SwapSceneViewModel {
             if let input = session.input {
                 session = session.onRefreshRequested(request: input.request)
             }
-            setLoadTrigger(isImmediate: true)
+            await load()
         case .insufficientBalance: break
         case .useMinimumAmount: setMinimumAmount()
         case .swap:
             guard let quote = viewState.quote else { return }
             if let warning = viewState.details?.priceImpactWarning {
-                guard service.isAvailable() else {
-                    isPresentingInfoSheet = .info(InfoSheetModel(sheet: GemInfoTopic.regionUnavailable.infoSheet))
+                if let topic = service.unavailableTopic() {
+                    isPresentingInfoSheet = .info(InfoSheetModel(sheet: topic.infoSheet))
                     return
                 }
                 isPresentingPriceImpactConfirmation = SwapPriceImpactConfirmation(warning: warning, quote: quote)

@@ -1,13 +1,12 @@
 use super::error::{GemConfirmError, GemConfirmErrorSheet};
-use super::rules::approval_value_from;
+use super::rules::{ConfirmInput, approval_value_from, balance_change_rows};
 use super::swap::ConfirmSwapQuote;
 use crate::fee::GemCustomFeeSession;
 use crate::formatted_number::GemFormattedNumber;
 use crate::models::button::GemButtonState;
 use crate::models::custom_types::{GemBigInt, GemBigUint};
 use crate::models::list::{GemAddressRow, GemInfoTopic, GemListRow, GemListRowTitle};
-use crate::models::transaction::{GemFeeOptionItem, GemTransactionLoadFee, GemTransactionLoadMetadata};
-use crate::precision::GemValueStyle;
+use crate::models::transaction::GemFeeOptionItem;
 use crate::services::amount::model::GemNumberFormat;
 use crate::services::assets::icon::asset_icon;
 use crate::services::assets::model::{GemAssetItemRow, GemFeeAmount, GemFeeText, GemValueHeader};
@@ -15,21 +14,23 @@ use crate::services::balance::GemAssetBalance;
 use crate::services::error_text::GemErrorText;
 use crate::services::localization::GemLocalizedText;
 use crate::services::perpetual::model::GemPerpetualConfirmDetails;
-use crate::services::simulation::{address_requests, named_payload_rows};
+use crate::services::simulation::{address_requests, named_payload_rows, payload_fields, payload_rows};
 use crate::services::swap::model::{GemSwapDetails, GemSwapPairSelection};
 use crate::services::transfer::GemTransferData;
 use crate::services::transfer::model::GemConfirmTitle;
+use crate::services::transfer::rules::TransferInput;
 use crate::services::wallet::GemKeystoreAuthentication;
-use crate::transfer_amount::GemTransferAmount;
-use primitives::{Account, AddressName, Asset, AssetId, Chain, ChainAddress, FeePriority, FeeRate, FeeUnitType, GasPriceType, SimulationResult, Wallet};
+use number_formatter::ValueStyle;
+use primitives::{
+    Account, AddressName, Asset, AssetId, BlockExplorerLink, Chain, ChainAddress, FeePriority, FeeRate, FeeUnitType, GasPriceType, SimulationPayloadFieldDisplay, SimulationResult, TransactionFee, TransactionInputType,
+    TransactionLoadMetadata, TransferAmount, Wallet,
+};
 use primitives::{AssetPrice, Currency, PaymentVerification};
 use swapper::Quote;
 
-pub type GemAccount = Account;
-
 #[derive(Debug, Clone)]
 pub struct GemConfirmInput {
-    pub from: GemAccount,
+    pub from: Account,
     pub transfer: GemTransferData,
 }
 
@@ -82,11 +83,12 @@ impl GemConfirmLoadOptions {
 #[derive(Debug, Clone)]
 pub struct GemConfirmData {
     pub input: GemConfirmInput,
-    pub fee: GemTransactionLoadFee,
+    pub fee: TransactionFee,
     pub selected_priority: FeePriority,
     pub fee_selection: GemConfirmFeeSelection,
     pub fee_rates: Vec<FeeRate>,
-    pub metadata: GemTransactionLoadMetadata,
+    pub base_fee: Option<GemBigInt>,
+    pub metadata: TransactionLoadMetadata,
     pub simulation: Option<SimulationResult>,
 }
 
@@ -94,6 +96,16 @@ pub struct GemConfirmData {
 pub enum GemSubmitResult {
     Signed { data: Vec<String>, message: Option<GemSubmitMessage> },
     Sent { hashes: Vec<String>, message: Option<GemSubmitMessage> },
+}
+
+#[uniffi::export]
+impl GemSubmitResult {
+    pub fn transaction_id(&self) -> Option<String> {
+        match self {
+            Self::Signed { data, .. } => data.last().cloned(),
+            Self::Sent { hashes, .. } => hashes.last().cloned(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
@@ -221,12 +233,30 @@ impl GemConfirmSimulation {
             ..self
         }
     }
+
+    pub(super) fn new(input_type: &TransactionInputType, simulation: &SimulationResult, assets: &[Asset], address_url: impl Fn(Chain, String) -> BlockExplorerLink) -> Self {
+        let chain = input_type.transaction_asset().chain();
+        let header = match input_type.approval_value() {
+            Some((asset_id, value)) => assets.iter().find(|asset| asset.id == asset_id).map(|asset| GemSimulationValue::new(asset.clone(), value)),
+            None => GemSimulationValue::from_simulation(simulation, assets),
+        };
+        let (primary_fields, secondary_fields): (Vec<_>, Vec<_>) = payload_fields(simulation.payload.clone(), header.is_some())
+            .into_iter()
+            .partition(|field| field.display == SimulationPayloadFieldDisplay::Primary);
+        Self {
+            primary_fields: payload_rows(&primary_fields, chain, &address_url),
+            secondary_fields: payload_rows(&secondary_fields, chain, &address_url),
+            header,
+            balance_changes: balance_change_rows(&simulation.balance_changes, assets),
+            has_critical_warning: simulation.has_critical_warning(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct GemConfirmLoad {
     pub transfer: GemTransferData,
-    pub sender: GemAccount,
+    pub sender: Account,
     pub fee_asset: Asset,
     pub metadata: GemConfirmMetadata,
     pub fee_assets: Vec<GemFeeAsset>,
@@ -253,7 +283,7 @@ pub struct GemConfirmSimulationState {
 
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
 pub enum GemTransferAmountResult {
-    Amount { amount: GemTransferAmount },
+    Amount { amount: TransferAmount },
     Error { error: GemConfirmError },
 }
 
@@ -350,7 +380,7 @@ impl GemSimulationValue {
         let title = match &value {
             GemApprovalValue::Unlimited => GemLocalizedText::UnlimitedAsset { symbol: asset.symbol.clone() },
             GemApprovalValue::Exact { value } => GemLocalizedText::Number {
-                number: GemFormattedNumber::asset_amount(&GemBigInt::from(value.clone()), &asset, GemValueStyle::Full),
+                number: GemFormattedNumber::asset_amount(&GemBigInt::from(value.clone()), &asset, ValueStyle::Full),
             },
         };
         Self {
@@ -382,6 +412,7 @@ pub enum GemConfirmPhase {
     Ready,
     Confirming,
     Failed,
+    Sent,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -456,21 +487,44 @@ pub enum GemConfirmFeeValue {
     Unavailable { text: String },
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum GemConfirmRowLink {
+    None,
+    Enabled,
+    Disabled,
+}
+
+impl GemConfirmRowLink {
+    pub(super) fn new(has_details: bool) -> Self {
+        match has_details {
+            true => Self::Enabled,
+            false => Self::None,
+        }
+    }
+
+    pub(super) fn closed(self, is_closed: bool) -> Self {
+        match (self, is_closed) {
+            (Self::Enabled, true) => Self::Disabled,
+            (link, _) => link,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemConfirmFeeRow {
     pub title: GemListRowTitle,
     pub value: GemConfirmFeeValue,
     pub info: GemInfoTopic,
-    pub opens_details: bool,
+    pub link: GemConfirmRowLink,
 }
 
 impl GemConfirmFeeRow {
-    pub(super) fn new(value: GemConfirmFeeValue, fee_asset: Asset, opens_details: bool) -> Self {
+    pub(super) fn new(value: GemConfirmFeeValue, fee_asset: Asset, link: GemConfirmRowLink) -> Self {
         Self {
             title: GemListRowTitle::NetworkFee,
             value,
             info: GemInfoTopic::NetworkFee { asset: fee_asset },
-            opens_details,
+            link,
         }
     }
 }
@@ -495,7 +549,7 @@ pub enum GemConfirmSection {
 pub enum GemConfirmDetails {
     Swap { details: GemSwapDetails },
     Perpetual { details: GemPerpetualConfirmDetails },
-    PerpetualAutoclose { row: GemListRow },
+    PerpetualModify { row: GemListRow },
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -511,6 +565,69 @@ pub struct GemConfirmViewState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use primitives::{ApplicationMetadata, ApprovalData, DateTime, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldKind, SimulationPayloadFieldType, TransferDataExtra};
+
+    fn explorer_link(_: Chain, _: String) -> BlockExplorerLink {
+        BlockExplorerLink { name: String::new(), link: String::new() }
+    }
+
+    fn simulation_details(input_type: TransactionInputType, simulation: &SimulationResult, assets: &[Asset]) -> GemConfirmSimulation {
+        GemConfirmSimulation::new(&input_type, simulation, assets, explorer_link)
+    }
+
+    #[test]
+    fn test_the_value_and_token_rows_give_way_only_to_a_header_the_screen_shows() {
+        let asset = Asset::mock_erc20();
+        let field = |kind| SimulationPayloadField::standard(kind, "1", SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Primary);
+        let simulation = SimulationResult {
+            header: Some(SimulationHeader {
+                asset_id: asset.id.clone(),
+                value: Some(1u32.into()),
+                is_unlimited: false,
+            }),
+            ..SimulationResult::new(vec![], vec![field(SimulationPayloadFieldKind::Value), field(SimulationPayloadFieldKind::Token), field(SimulationPayloadFieldKind::Spender)])
+        };
+        let generic = TransactionInputType::Generic {
+            asset: asset.clone(),
+            metadata: ApplicationMetadata::mock(),
+            extra: TransferDataExtra::default(),
+        };
+        let approval = TransactionInputType::TokenApprove {
+            asset: asset.clone(),
+            approval_data: ApprovalData::mock(),
+        };
+        let spender_only = payload_rows(&[field(SimulationPayloadFieldKind::Spender)], asset.chain(), explorer_link);
+
+        let shown = simulation_details(generic.clone(), &simulation, std::slice::from_ref(&asset));
+        assert!(shown.header.is_some());
+        assert_eq!(shown.primary_fields, spender_only, "the header replaces the Value and Token rows");
+
+        let unresolved = simulation_details(generic, &simulation, &[]);
+        assert_eq!(unresolved.header, None);
+        assert_eq!(unresolved.primary_fields.len(), 3, "without a header the Value and Token rows stay");
+
+        let approved = simulation_details(approval.clone(), &SimulationResult { header: None, ..simulation.clone() }, std::slice::from_ref(&asset));
+        assert!(approved.header.is_some());
+        assert_eq!(approved.primary_fields, spender_only, "an approval leads with its own header");
+
+        assert_eq!(simulation_details(approval, &simulation, &[]).primary_fields.len(), 3);
+    }
+
+    #[test]
+    fn test_submit_result_transaction_id_is_the_requested_transaction() {
+        let sent = GemSubmitResult::Sent {
+            hashes: vec!["approval".to_string(), "swap".to_string()],
+            message: None,
+        };
+        let signed = GemSubmitResult::Signed {
+            data: vec!["signed".to_string()],
+            message: None,
+        };
+
+        assert_eq!(sent.transaction_id(), Some("swap".to_string()), "an approval Gem adds goes first, the requested transaction last");
+        assert_eq!(signed.transaction_id(), Some("signed".to_string()));
+        assert_eq!(GemSubmitResult::Sent { hashes: vec![], message: None }.transaction_id(), None);
+    }
 
     #[test]
     fn test_only_an_enabled_confirm_button_shows_how_it_authenticates() {
@@ -566,7 +683,7 @@ mod tests {
 
     #[test]
     fn test_metadata_pairs_each_balance_with_its_own_price() {
-        let now = chrono::Utc::now();
+        let now = DateTime::now();
         let metadata = GemConfirmMetadata {
             asset_balance: GemAssetBalance::zero(AssetId::from_chain(primitives::Chain::Solana)),
             fee_asset_balance: GemAssetBalance::zero(AssetId::from_chain(primitives::Chain::Bitcoin)),
@@ -646,8 +763,17 @@ mod tests {
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
 #[allow(clippy::large_enum_variant)]
 pub enum GemConfirmRowContent {
-    Row { row: GemListRow },
-    Recipient { row: GemAddressRow },
+    Row {
+        row: GemListRow,
+    },
+    Recipient {
+        row: GemAddressRow,
+    },
     Details,
-    PaymentAsset { title: GemListRowTitle, symbol: String, selectable: bool, asset_ids: Vec<AssetId> },
+    PaymentAsset {
+        title: GemListRowTitle,
+        symbol: String,
+        link: GemConfirmRowLink,
+        asset_ids: Vec<AssetId>,
+    },
 }

@@ -2,9 +2,9 @@ use crate::transfer_provider::RedemptionProvider;
 use crate::{RedemptionRequest, RedemptionResult};
 use alloy_primitives::hex;
 use chain_traits::ChainTransactionLoad;
-use gem_client::ReqwestClient;
 use gem_evm::rpc::EthereumProvider;
-use gem_evm::signer::{create_transfer_tx, sign_eip1559_tx};
+use gem_evm::signer::create_transfer_tx;
+use gem_reqwest::ReqwestClient;
 use num_traits::ToPrimitive;
 use primitives::{ChainType, EVMChain, FeePriority, FeeRate, TransactionInputType, TransactionLoadInput, TransactionPreloadInput};
 use std::collections::HashMap;
@@ -33,7 +33,7 @@ impl EvmTransferProvider {
     }
 
     fn get_private_key(&self, wallet: &WalletConfig) -> Result<Vec<u8>, Box<dyn Error + Send + Sync>> {
-        let key = hex::decode(wallet.key.trim_start_matches("0x"))?;
+        let key = hex::decode(&wallet.key)?;
         if key.len() != 32 {
             return Err("Private key must be 32 bytes".into());
         }
@@ -89,7 +89,7 @@ impl EvmTransferProvider {
 
         let tx = create_transfer_tx(&asset.id, &request.recipient_address, &value.to_string(), nonce, chain_id, max_fee_per_gas, max_priority_fee_per_gas, gas_limit)?;
 
-        let signed_tx = sign_eip1559_tx(&tx, &private_key)?;
+        let signed_tx = tx.sign(&private_key)?;
         let signed_tx_hex = format!("0x{}", hex::encode(&signed_tx));
         let transaction_id = client.broadcast_transaction(&signed_tx_hex).await?;
 

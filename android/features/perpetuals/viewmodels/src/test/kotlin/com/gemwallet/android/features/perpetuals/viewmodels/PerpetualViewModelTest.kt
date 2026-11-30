@@ -7,11 +7,18 @@ import com.gemwallet.android.application.session.cases.GetSession
 import com.gemwallet.android.application.transactions.cases.GetTransactions
 import com.gemwallet.android.data.services.store.queries.PerpetualPositionsQuery
 import com.gemwallet.android.data.services.store.queries.PerpetualQuery
+import com.gemwallet.android.domains.confirm.ConfirmTransferInput
+import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.ext.toIdentifier
 import com.gemwallet.android.testkit.MainDispatcherRule
 import com.gemwallet.android.testkit.mockAsset
+import com.gemwallet.android.testkit.mockGemLeverageSelection
+import com.gemwallet.android.testkit.mockGemPerpetualDetails
+import com.gemwallet.android.testkit.mockGemPickerOption
+import com.gemwallet.android.testkit.mockGemTransferData
 import com.gemwallet.android.testkit.mockPerpetual
 import com.gemwallet.android.testkit.mockPerpetualData
+import com.gemwallet.android.testkit.mockPerpetualPosition
 import com.gemwallet.android.testkit.mockSession
 import com.gemwallet.android.ui.models.StateViewType
 import com.gemwallet.android.ui.models.actions.AmountTransactionAction
@@ -318,11 +325,56 @@ class PerpetualViewModelTest {
     }
 
     @Test
+    fun `changing leverage offers the position leverages then confirms the pick`() = runTest(dispatcher) {
+        val position = mockPerpetualPosition().toGem()
+        val selection = mockGemLeverageSelection(options = listOf(mockGemPickerOption(value = 5u), mockGemPickerOption(value = 10u)), selected = mockGemPickerOption(value = 5u))
+        val transfer = mockGemTransferData()
+        val service: GemPerpetualDetailsServiceInterface = mockk(relaxed = true) {
+            every { chartPeriod() } returns uniffi.gemstone.ChartPeriod.DAY
+            every { unavailableTopic() } returns null
+            every { details(any(), any(), any(), any()) } returns mockGemPerpetualDetails(position = position)
+            every { leverageSelection(any(), position) } returns selection
+            every { leverageTransfer(any(), any(), position, 10u) } returns transfer
+        }
+        val model = viewModel(service = service, data = perpetualData())
+        val confirm: ConfirmTransactionAction = mockk(relaxed = true)
+        model.details.first { it != null }
+
+        model.selectLeverage()
+        assertEquals(selection, model.leverageSelection.value)
+
+        model.changeLeverage(10u, confirm)
+
+        assertNull(model.leverageSelection.value)
+        verify(exactly = 1) { service.leverageTransfer(any(), any(), position, 10u) }
+        verify(exactly = 1) { confirm(ConfirmTransferInput(transfer)) }
+    }
+
+    @Test
+    fun `closing a position sends it to Core and confirms its transfer`() = runTest(dispatcher) {
+        val position = mockPerpetualPosition().toGem()
+        val transfer = mockGemTransferData()
+        val service: GemPerpetualDetailsServiceInterface = mockk(relaxed = true) {
+            every { chartPeriod() } returns uniffi.gemstone.ChartPeriod.DAY
+            every { details(any(), any(), any(), any()) } returns mockGemPerpetualDetails(position = position)
+            every { closeTransfer(any(), any(), position) } returns transfer
+        }
+        val model = viewModel(service = service, data = perpetualData())
+        val confirm: ConfirmTransactionAction = mockk(relaxed = true)
+        model.details.first { it != null }
+
+        model.closePosition(confirm)
+
+        verify(exactly = 1) { service.closeTransfer(any(), any(), position) }
+        verify(exactly = 1) { confirm(ConfirmTransferInput(transfer)) }
+    }
+
+    @Test
     fun `a failed position action reads the error`() = runTest(dispatcher) {
         val service: GemPerpetualDetailsServiceInterface = mockk(relaxed = true) {
             every { chartPeriod() } returns uniffi.gemstone.ChartPeriod.DAY
-            every { isAvailable() } returns true
-            every { positionAction(any(), any(), any(), any()) } throws IllegalStateException("no market")
+            every { unavailableTopic() } returns null
+            every { positionRequest(any(), any(), any(), any(), any()) } throws IllegalStateException("no market")
         }
         val model = viewModel(service = service, data = perpetualData())
         val amount: AmountTransactionAction = mockk(relaxed = true)
@@ -331,45 +383,50 @@ class PerpetualViewModelTest {
         model.increasePosition(amount)
 
         assertEquals("no market", model.error.value)
-        verify(exactly = 0) { amount(any()) }
+        verify(exactly = 0) { amount(any(), any()) }
     }
 
     @Test
-    fun `unavailable perps stops long short modify increase and reduce`() = runTest(dispatcher) {
+    fun `unavailable perps stops long short modify increase reduce and leverage`() = runTest(dispatcher) {
         val service: GemPerpetualDetailsServiceInterface = mockk(relaxed = true) {
             every { chartPeriod() } returns uniffi.gemstone.ChartPeriod.DAY
         }
-        every { service.isAvailable() } returns false
+        every { service.unavailableTopic() } returns GemInfoTopic.RegionUnavailable(country = "GB")
         val subject = viewModel(service = service, data = perpetualData())
         val amount: AmountTransactionAction = mockk(relaxed = true)
         advanceUntilIdle()
         assertNull(subject.infoSheet.value)
 
         subject.openPosition(PerpetualDirection.Long, amount)
-        assertEquals(GemInfoTopic.RegionUnavailable, subject.infoSheet.value)
+        assertEquals(GemInfoTopic.RegionUnavailable(country = "GB"), subject.infoSheet.value)
         subject.infoSheet.value = null
         subject.openPosition(PerpetualDirection.Short, amount)
-        assertEquals(GemInfoTopic.RegionUnavailable, subject.infoSheet.value)
+        assertEquals(GemInfoTopic.RegionUnavailable(country = "GB"), subject.infoSheet.value)
         val modify = mockk<() -> Unit>(relaxed = true)
         subject.infoSheet.value = null
         subject.modifyPosition(modify)
-        assertEquals(GemInfoTopic.RegionUnavailable, subject.infoSheet.value)
+        assertEquals(GemInfoTopic.RegionUnavailable(country = "GB"), subject.infoSheet.value)
         subject.infoSheet.value = null
         subject.increasePosition(amount)
-        assertEquals(GemInfoTopic.RegionUnavailable, subject.infoSheet.value)
+        assertEquals(GemInfoTopic.RegionUnavailable(country = "GB"), subject.infoSheet.value)
         subject.infoSheet.value = null
         subject.reducePosition(amount)
-        assertEquals(GemInfoTopic.RegionUnavailable, subject.infoSheet.value)
+        assertEquals(GemInfoTopic.RegionUnavailable(country = "GB"), subject.infoSheet.value)
+        subject.infoSheet.value = null
+        subject.selectLeverage()
+        assertEquals(GemInfoTopic.RegionUnavailable(country = "GB"), subject.infoSheet.value)
+        assertNull(subject.leverageSelection.value)
+        verify(exactly = 0) { service.leverageSelection(any(), any()) }
         verify(exactly = 0) { modify() }
-        verify(exactly = 0) { service.positionAction(any(), any(), any(), any()) }
-        verify(exactly = 0) { amount(any()) }
+        verify(exactly = 0) { service.positionRequest(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { amount(any(), any()) }
     }
 
     @Test
     fun `unavailable perps keeps closing available`() = runTest(dispatcher) {
         val service: GemPerpetualDetailsServiceInterface = mockk(relaxed = true) {
             every { chartPeriod() } returns uniffi.gemstone.ChartPeriod.DAY
-            every { isAvailable() } returns false
+            every { unavailableTopic() } returns GemInfoTopic.RegionUnavailable(country = "GB")
             every { closeTransfer(any(), any(), any()) } throws IllegalStateException("no position")
         }
         val subject = viewModel(service = service, data = perpetualData())
@@ -377,8 +434,8 @@ class PerpetualViewModelTest {
 
         subject.closePosition(mockk(relaxed = true))
         assertEquals("no position", subject.error.value)
-        verify(exactly = 0) { service.isAvailable() }
-        verify(exactly = 0) { service.positionAction(any(), any(), any(), any()) }
+        verify(exactly = 0) { service.unavailableTopic() }
+        verify(exactly = 0) { service.positionRequest(any(), any(), any(), any(), any()) }
         verify(exactly = 1) { service.closeTransfer(any(), any(), any()) }
         assertNull(subject.infoSheet.value)
     }

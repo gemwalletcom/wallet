@@ -20,11 +20,11 @@ pub const ASSET_UPDATE_INTERVAL_SECONDS: u32 = 3_600;
 
 use crate::formatted_number::{GemFormattedNumber, GemValueTone};
 use crate::models::custom_types::GemBigUint;
-use crate::models::list::{GemListRow, GemListRowIcon, GemListRowTitle, GemListSectionTitle, GemRowAction};
+use crate::models::list::{GemInfoTopic, GemListRow, GemListRowIcon, GemListRowTitle, GemListSectionTitle, GemRowAction};
 use crate::models::state::GemListPhase;
 use crate::percentage::GemPercentageStyle;
 use crate::perpetual::GemPerpetual;
-use crate::precision::{GemCurrencyStyle, GemValueStyle};
+use crate::precision::GemCurrencyStyle;
 use crate::services::balance::rules::{balance_amount, balance_resource_rows};
 use crate::services::balance::{GemAssetBalance, GemAssetBalanceRow, GemBalanceRow, GemBalanceRowValue};
 use crate::services::empty_state::{GemEmptyState, GemEmptyStateAction, GemEmptyStateKind, screen_empty_state};
@@ -34,7 +34,7 @@ use crate::services::perpetual::model::{perpetual_market_items, perpetual_market
 use crate::services::price::rules::has_price;
 use crate::services::price_alert::rules::{displayed_price_alert_ids, price_alert_toggle};
 use crate::services::swap::GemSwapPairSuggestion;
-use number_formatter::CryptoFiatConverter;
+use number_formatter::{CryptoFiatConverter, ValueStyle};
 
 use crate::models::asset::{wallet_asset_is_enabled, wallet_default_assets};
 use crate::services::collections::{missing_by, unique, unique_by};
@@ -73,13 +73,6 @@ pub fn is_asset_list_outdated(stored_version: Option<&str>, remote_version: i32)
 
 pub fn asset_ids(ids: &[String]) -> Vec<AssetId> {
     ids.iter().filter_map(|id| AssetId::new(id)).collect()
-}
-
-pub fn swappable_asset_ids(listed: Vec<AssetId>) -> Vec<AssetId> {
-    let natives = Chain::all().into_iter().filter(Chain::is_swap_supported).map(AssetId::from_chain);
-    let mut asset_ids = listed;
-    asset_ids.extend(natives.filter(|native| !asset_ids.contains(native)).collect::<Vec<_>>());
-    asset_ids
 }
 
 pub fn asset_prices(assets: &[AssetBasic]) -> Vec<AssetPrice> {
@@ -164,8 +157,21 @@ pub fn missing_assets(assets: Vec<AssetBasic>, existing: Vec<AssetId>) -> Vec<As
     missing_by(assets, existing, |asset| asset.asset.id.clone())
 }
 
-pub fn stakeable_asset_ids() -> Vec<AssetId> {
-    Chain::all().into_iter().filter(Chain::is_stake_supported).map(AssetId::from_chain).collect()
+pub fn with_chain_flags(assets: &[AssetBasic]) -> Vec<AssetBasic> {
+    assets
+        .iter()
+        .map(|basic| {
+            let chain_properties = AssetProperties::default(basic.asset.id.clone());
+            AssetBasic {
+                properties: AssetProperties {
+                    is_stakeable: chain_properties.is_stakeable,
+                    is_swapable: chain_properties.is_swapable,
+                    ..basic.properties.clone()
+                },
+                ..basic.clone()
+            }
+        })
+        .collect()
 }
 
 pub fn default_token_chain(chains: &[Chain]) -> Option<Chain> {
@@ -209,9 +215,19 @@ pub fn verification_status(asset: &Asset, rank: i32) -> Option<VerificationStatu
         return None;
     }
     match VerificationStatus::from_rank(rank) {
-        VerificationStatus::Unverified => Some(VerificationStatus::Unverified),
-        VerificationStatus::Verified | VerificationStatus::Suspicious => None,
+        VerificationStatus::Verified => None,
+        status @ (VerificationStatus::Unverified | VerificationStatus::Suspicious) => Some(status),
     }
+}
+
+fn verification_row(asset: &Asset, rank: i32) -> Option<GemListRow> {
+    verification_status(asset, rank)
+        .filter(|status| *status == VerificationStatus::Unverified)
+        .map(|status| GemListRow::Verification {
+            title: GemListRowTitle::Status,
+            status,
+            info: Some(GemInfoTopic::AssetStatus { status }),
+        })
 }
 
 fn with_filter(mut flow: GemSelectAssetFlow, filter: Option<GemAssetFilter>) -> GemSelectAssetFlow {
@@ -305,7 +321,7 @@ pub fn asset_list_row(data: &AssetData, currency: &Currency, scope: GemAssetBala
 pub fn balance_text(value: &GemBigUint, asset: &Asset) -> GemRowText {
     GemRowText::number(GemFormattedNumber {
         tone: if *value > GemBigUint::ZERO { GemValueTone::Plain } else { GemValueTone::Neutral },
-        ..crate::services::balance::rules::balance_amount_styled(value, asset, crate::precision::GemValueStyle::Short)
+        ..crate::services::balance::rules::balance_amount_styled(value, asset, ValueStyle::Short)
     })
 }
 
@@ -590,7 +606,7 @@ pub fn search_assets_empty_state(shows_add_token: bool) -> GemEmptyState {
 
 pub fn wallet_search_limits(query: &str) -> GemWalletSearchLimits {
     GemWalletSearchLimits {
-        fetch: assets_preview_limit(query) + 1,
+        window: assets_preview_limit(query) + 1,
         results: ASSET_RESULTS_LIMIT,
     }
 }
@@ -614,7 +630,7 @@ pub fn fiat_value(asset: &Asset, balance: &GemAssetBalance, price: Option<f64>, 
 }
 
 pub fn fee_amount(asset: &Asset, value: &num_bigint::BigInt, price: Option<f64>, currency: Currency) -> GemFeeAmount {
-    let amount = GemFormattedNumber::asset_amount(value, asset, GemValueStyle::Auto);
+    let amount = GemFormattedNumber::asset_amount(value, asset, ValueStyle::Auto);
     GemFeeAmount {
         fiat: price.map(|price| GemFormattedNumber::currency(amount.value * price, currency, GemCurrencyStyle::Currency)),
         amount,
@@ -697,6 +713,7 @@ pub fn details_sections(input: DetailsSectionsInput) -> Vec<GemAssetDetailSectio
     let shows_earn = EARN_OFFERED && metadata.is_earn_enabled && wallet_type != WalletType::View && allows_actions && balance.earn == GemBigUint::ZERO;
     let shows_resources = crate::services::stake::rules::uses_freeze(chain);
     [
+        section(GemListSectionTitle::None, verification_row(asset, metadata.rank_score).map(|status| row(status, None)).into_iter().collect()),
         section(
             GemListSectionTitle::Manage,
             match metadata.is_balance_enabled {
@@ -885,7 +902,7 @@ mod tests {
         let usdc = Asset::mock_ethereum_usdc();
         let row = |balance: Balance, scope, price: Option<f64>| {
             let data = AssetData {
-                price: price.map(|price| Price::new(price, -2.5, Utc::now(), PriceProvider::Coingecko)),
+                price: price.map(|price| Price::new(price, -2.5, DateTime::now(), PriceProvider::Coingecko)),
                 ..AssetData::mock(usdc.clone(), balance)
             };
             asset_list_row(&data, &Currency::USD, scope, wallet_asset_row_style())
@@ -938,6 +955,7 @@ mod tests {
         let toggle = row(false, GemAssetTrailingStyle::Toggle);
         assert_eq!(toggle.trailing, GemAssetItemTrailing::Toggle { is_on: false });
         assert!(!toggle.masks_balance, "a switch has no balance to hide");
+        assert_eq!(row(true, GemAssetTrailingStyle::Toggle).trailing, GemAssetItemTrailing::Toggle { is_on: true });
         assert_eq!(row(true, GemAssetTrailingStyle::Copy).trailing, GemAssetItemTrailing::Copy);
         assert_eq!(row(true, GemAssetTrailingStyle::None).trailing, GemAssetItemTrailing::None);
     }
@@ -1408,7 +1426,7 @@ mod tests {
     }
 
     #[test]
-    fn test_pinned_rows_in_the_fetched_window_still_offer_more() {
+    fn test_pinned_rows_in_a_full_window_still_offer_more() {
         let view = |query: &str, rows: usize, pinned: usize| {
             let ids = token_ids(rows);
             wallet_search_view(
@@ -1424,11 +1442,11 @@ mod tests {
         };
 
         for query in ["", "usd"] {
-            let fetch = wallet_search_limits(query).fetch;
-            assert!(view(query, fetch, 0).has_more_assets, "a full window offers more");
-            assert!(view(query, fetch, 1).has_more_assets, "a pinned row shares the window, so a full window still offers more");
-            assert!(view(query, fetch, fetch).has_more_assets, "a window full of pinned rows can hide the rest");
-            assert!(!view(query, fetch - 1, 2).has_more_assets, "a window the store could not fill has nothing more");
+            let limit = wallet_search_limits(query).window;
+            assert!(view(query, limit, 0).has_more_assets, "a full window offers more");
+            assert!(view(query, limit, 1).has_more_assets, "a pinned row shares the window, so a full window still offers more");
+            assert!(view(query, limit, limit).has_more_assets, "a window full of pinned rows can hide the rest");
+            assert!(!view(query, limit - 1, 2).has_more_assets, "a window the store could not fill has nothing more");
         }
     }
 
@@ -1540,9 +1558,9 @@ mod tests {
     }
 
     #[test]
-    fn test_wallet_search_limits_widen_while_searching_and_fetch_one_more_than_shown() {
-        assert_eq!(wallet_search_limits("  "), GemWalletSearchLimits { fetch: 13, results: 100 });
-        assert_eq!(wallet_search_limits("btc"), GemWalletSearchLimits { fetch: 26, results: 100 });
+    fn test_wallet_search_limits_widen_while_searching_and_load_one_more_than_shown() {
+        assert_eq!(wallet_search_limits("  "), GemWalletSearchLimits { window: 13, results: 100 });
+        assert_eq!(wallet_search_limits("btc"), GemWalletSearchLimits { window: 26, results: 100 });
     }
 
     #[test]
@@ -1557,10 +1575,20 @@ mod tests {
     #[test]
     fn test_verification_status_rows_unverified_tokens_only() {
         let token = Asset::mock_ethereum_usdc();
-        assert_eq!(verification_status(&token, 10), Some(VerificationStatus::Unverified));
-        assert_eq!(verification_status(&token, 3), None);
-        assert_eq!(verification_status(&token, 20), None);
-        assert_eq!(verification_status(&Asset::mock(), 10), None);
+        assert_eq!(
+            verification_row(&token, 10),
+            Some(GemListRow::Verification {
+                title: GemListRowTitle::Status,
+                status: VerificationStatus::Unverified,
+                info: Some(GemInfoTopic::AssetStatus {
+                    status: VerificationStatus::Unverified
+                }),
+            })
+        );
+        assert_eq!(verification_row(&token, 3), None);
+        assert_eq!(verification_row(&token, 20), None);
+        assert_eq!(verification_row(&Asset::mock(), 10), None);
+        assert_eq!(verification_status(&token, 3), Some(VerificationStatus::Suspicious));
     }
 
     #[test]
@@ -1608,11 +1636,40 @@ mod tests {
         let missing = missing_assets(assets.clone(), vec![bitcoin.clone()]);
         assert_eq!(missing.len(), assets.len() - 1);
         assert!(!missing.iter().any(|asset| asset.asset.id == bitcoin));
-        assert!(stakeable_asset_ids().contains(&AssetId::from_chain(Chain::Cosmos)));
-        assert!(!stakeable_asset_ids().contains(&bitcoin));
     }
-    use chrono::Utc;
-    use primitives::{Balance, Price, PriceProvider};
+
+    #[test]
+    fn test_stored_assets_take_stake_and_swap_from_their_chain() {
+        let solana = default_asset_basic(Asset::from_chain(Chain::Solana));
+        let bitcoin = default_asset_basic(Asset::from_chain(Chain::Bitcoin));
+        let stored = [
+            AssetBasic {
+                properties: AssetProperties {
+                    is_stakeable: false,
+                    is_swapable: false,
+                    is_buyable: true,
+                    ..solana.properties.clone()
+                },
+                ..solana
+            },
+            AssetBasic {
+                properties: AssetProperties {
+                    is_stakeable: true,
+                    is_swapable: false,
+                    ..bitcoin.properties.clone()
+                },
+                ..bitcoin
+            },
+        ];
+
+        let flags: Vec<_> = with_chain_flags(&stored)
+            .into_iter()
+            .map(|basic| (basic.properties.is_stakeable, basic.properties.is_swapable, basic.properties.is_buyable))
+            .collect();
+
+        assert_eq!(flags, vec![(true, true, true), (false, true, false)], "stake and swap follow the chain, everything else stays as stored");
+    }
+    use primitives::{Balance, DateTime, Price, PriceProvider};
     use primitives::{Chain, PriceAlertDirection, WalletType, currency::Currency};
 
     #[test]
@@ -1688,16 +1745,6 @@ mod tests {
         assert_eq!(ids, vec![AssetId::from_chain(Chain::Bitcoin), AssetId::from_token(Chain::Ethereum, "0x1234")]);
     }
 
-    #[test]
-    fn test_the_swap_list_adds_swap_supported_natives_once() {
-        let token = AssetId::from_token(Chain::Ethereum, "0x1234");
-        let asset_ids = swappable_asset_ids(vec![token.clone(), AssetId::from_chain(Chain::Ethereum)]);
-
-        assert_eq!(asset_ids.first(), Some(&token));
-        assert_eq!(asset_ids.iter().filter(|asset_id| **asset_id == AssetId::from_chain(Chain::Ethereum)).count(), 1);
-        assert!(asset_ids.iter().filter(|asset_id| asset_id.token_id.is_none()).all(|asset_id| asset_id.chain.is_swap_supported()));
-    }
-
     fn state(wallet_type: WalletType, metadata: &AssetMetaData, banner_events: &[BannerEvent]) -> GemAssetDetailsState {
         details_state(wallet_type, metadata, banner_events, Some(&[]))
     }
@@ -1742,8 +1789,8 @@ mod tests {
 
     #[test]
     fn test_an_empty_stake_balance_shows_the_rate_it_would_earn() {
-        use crate::precision::GemValueStyle;
         use num_bigint::BigUint;
+        use number_formatter::ValueStyle;
         let asset = Asset::from_chain(Chain::Cosmos);
         let metadata = AssetMetaData {
             is_stake_enabled: true,
@@ -1773,10 +1820,10 @@ mod tests {
             balance_rows(&asset, &metadata, &staked).into_iter().map(|item| item.value).collect::<Vec<_>>(),
             vec![
                 GemBalanceRowValue::Amount {
-                    amount: GemFormattedNumber::amount(1.5, Some("ATOM".to_string()), GemValueStyle::Auto)
+                    amount: GemFormattedNumber::amount(1.5, Some("ATOM".to_string()), ValueStyle::Auto)
                 },
                 GemBalanceRowValue::Amount {
-                    amount: GemFormattedNumber::amount(2.0, Some("ATOM".to_string()), GemValueStyle::Auto)
+                    amount: GemFormattedNumber::amount(2.0, Some("ATOM".to_string()), ValueStyle::Auto)
                 },
             ]
         );
@@ -2125,7 +2172,7 @@ mod tests {
         let auto = PriceAlert::new_auto(AssetId::from_chain(Chain::Ethereum), Currency::USD);
         let manual = PriceAlert::new_price(AssetId::from_chain(Chain::Ethereum), Currency::USD, 120.0, PriceAlertDirection::Up);
         let mut notified = PriceAlert::new_price(AssetId::from_chain(Chain::Ethereum), Currency::USD, 140.0, PriceAlertDirection::Up);
-        notified.last_notified_at = Some(Utc::now());
+        notified.last_notified_at = Some(DateTime::now());
         let alerts_row = |price: Option<f64>, alerts: Option<Vec<PriceAlert>>| {
             sections(&asset, &metadata, &balance, price, alerts.as_deref())[0].rows.iter().find_map(|row| match row {
                 GemAssetDetailRow::Row {
@@ -2166,7 +2213,7 @@ mod tests {
         let auto = PriceAlert::new_auto(AssetId::from_chain(Chain::Ethereum), Currency::USD);
         let manual = PriceAlert::new_price(AssetId::from_chain(Chain::Ethereum), Currency::USD, 120.0, PriceAlertDirection::Up);
         let mut notified = PriceAlert::new_price(AssetId::from_chain(Chain::Ethereum), Currency::USD, 140.0, PriceAlertDirection::Up);
-        notified.last_notified_at = Some(Utc::now());
+        notified.last_notified_at = Some(DateTime::now());
         let state = |alerts: Option<Vec<PriceAlert>>| details_state(WalletType::Multicoin, &plain, &[], alerts.as_deref());
 
         assert_eq!(state(Some(vec![auto, manual.clone(), notified])).price_alert, Some(GemPriceAlertToggle::Enabled));
@@ -2205,7 +2252,7 @@ mod tests {
         assert!(manage.add_custom_token && manage.shows_add_token(true, true));
         assert!(!manage.shows_add_token(false, true), "a wallet that holds no tokens cannot add one");
         assert!(!manage.shows_add_token(true, false), "there is nothing to add a token to without a chain");
-        assert!(!flow.shows_chain_filter(true, true) || flow.chain_filter);
+        assert!(flow.shows_chain_filter(true, true));
         assert!(!manage.shows_chain_filter(false, true), "a single chain wallet has nothing to filter");
         assert!(!manage.shows_chain_filter(true, false));
     }

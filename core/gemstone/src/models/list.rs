@@ -1,7 +1,7 @@
-use chrono::{DateTime, Utc};
-use primitives::{Asset, BlockExplorerLink, Chain, TransactionState, VerificationStatus};
+use primitives::{AddressFormatStyle, Asset, BlockExplorerLink, Chain, DateTime, TransactionState, VerificationStatus};
+use strum::AsRefStr;
 
-use crate::address_formatter::{GemAddressFormatStyle, format_address};
+use crate::address_formatter::format_address;
 use crate::config::social::GemSocialLink;
 use crate::constants::LIST_PAGE_SIZE;
 use crate::duration_formatter::GemDurationPart;
@@ -9,7 +9,15 @@ use crate::formatted_number::{GemFormattedNumber, GemValueTone};
 use crate::models::copy::{GemCopy, GemCopyKind, address_copy};
 use crate::models::custom_types::GemBigInt;
 use crate::services::assets::icon::GemAssetIcon;
+use crate::models::state::GemListPhase;
 use crate::services::contact::model::GemAvatar;
+use crate::services::currency::GemCurrencyRow;
+use crate::services::stake::GemValidatorRow;
+use crate::services::price_alert::rules::GemPriceAlertItem;
+use crate::services::node::model::{GemExplorerRow, GemNodeRow};
+use crate::services::recipient::model::GemRecipientRow;
+use crate::services::transactions::model::GemTransactionDetailItem;
+use crate::services::wallet_connect::GemConnection;
 use crate::services::error::GemServiceError;
 use crate::services::localization::GemLocalizedText;
 use crate::services::service_status::GemLatencyStatus;
@@ -28,6 +36,15 @@ pub enum GemListSectionTitle {
     Resources,
     SocialLinks,
     Properties,
+    Recommended,
+    All,
+    Active,
+    Pinned,
+    Contacts,
+    MyWallets,
+    ViewWallets,
+    Source,
+    Explorer,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -43,6 +60,7 @@ pub enum GemListRowTitle {
     Freeze,
     Unfreeze,
     ClaimRewards,
+    Withdraw,
     Earn,
     PendingUnconfirmed,
     Reserved,
@@ -112,17 +130,20 @@ pub enum GemListRowTitle {
     Energy,
     Bandwidth,
     RewardsUnverified,
+    Unverified,
     RewardsPending,
     Warning,
     SuspiciousAddress,
     UnlimitedApproval,
     NftCollectionApproval,
+    SuspiciousAsset,
     Symbol,
     Decimals,
     Type,
     AutoClose,
     Size,
     Position,
+    Leverage,
     Details,
     Slippage,
     PriceImpact,
@@ -157,6 +178,7 @@ pub enum GemListRowTitle {
     Method,
     Token,
     Spender,
+    Recipient,
     Value,
     Expiration,
     TokenId,
@@ -168,6 +190,19 @@ pub(crate) fn suspicious_address_title(kind: GemNoticeKind) -> GemListRowTitle {
         GemNoticeKind::Error => GemListRowTitle::SuspiciousAddress,
         GemNoticeKind::Warning | GemNoticeKind::Info => GemListRowTitle::Warning,
     }
+}
+
+pub(crate) fn asset_status_notice(status: VerificationStatus) -> Option<GemListRow> {
+    let (title, kind) = match status {
+        VerificationStatus::Unverified => (GemListRowTitle::Warning, GemNoticeKind::Warning),
+        VerificationStatus::Suspicious => (GemListRowTitle::SuspiciousAsset, GemNoticeKind::Error),
+        VerificationStatus::Verified => return None,
+    };
+    Some(GemListRow::Notice {
+        title,
+        message: Some(GemLocalizedText::SuspiciousAssetDescription),
+        kind,
+    })
 }
 
 pub(crate) fn suspicious_address_notice(kind: GemNoticeKind) -> GemListRow {
@@ -187,7 +222,7 @@ pub enum GemNoticeKind {
 
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
 pub enum GemInfoTopic {
-    RegionUnavailable,
+    RegionUnavailable { country: String },
     NetworkFee { asset: Asset },
     PriceImpact,
     Slippage,
@@ -197,7 +232,9 @@ pub enum GemInfoTopic {
     FundingApr,
     StakeApr { chain: Chain },
     StakeLockTime { chain: Chain },
+    StakeActivating { chain: Chain },
     StakeFrozenRequired,
+    StakeLockup { remaining: Vec<GemDurationPart> },
     TransactionStatus { state: TransactionState, tone: GemTransactionStateTone, icon: GemAssetIcon },
     AutoClose,
     LiquidationPrice,
@@ -219,6 +256,7 @@ pub enum GemInfoTopic {
 pub enum GemListSectionFooter {
     None,
     Authentication,
+    PriceAlertsAuto,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -252,7 +290,8 @@ pub enum GemListRowIcon {
     AddToWallet,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+#[derive(Debug, Clone, PartialEq, Eq, AsRefStr, uniffi::Enum)]
+#[strum(serialize_all = "camelCase")]
 pub enum GemRowAction {
     Wallets,
     Security,
@@ -285,7 +324,16 @@ pub enum GemRowAction {
     Stake,
     Pin,
     AddToWallet,
+    SelectWallet,
+    UnverifiedCollections,
     Explorer { url: String },
+}
+
+#[uniffi::export]
+impl GemRowAction {
+    pub fn identifier(&self) -> String {
+        self.as_ref().to_string()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
@@ -294,10 +342,10 @@ pub enum GemListFieldValue {
         text: String,
     },
     Date {
-        date: DateTime<Utc>,
+        date: DateTime,
     },
     Address {
-        display: String,
+        text: String,
         copy: GemCopy,
         explorer: BlockExplorerLink,
         menu: Vec<GemRowMenuItem>,
@@ -354,7 +402,7 @@ pub enum GemListRow {
     AllTime {
         title: GemListRowTitle,
         value: GemFormattedNumber,
-        date: DateTime<Utc>,
+        date: DateTime,
         change: GemFormattedNumber,
     },
     Duration {
@@ -370,9 +418,14 @@ pub enum GemListRow {
         info: Option<GemInfoTopic>,
         progress: bool,
     },
+    Verification {
+        title: GemListRowTitle,
+        status: VerificationStatus,
+        info: Option<GemInfoTopic>,
+    },
     Date {
         title: GemListRowTitle,
-        date: DateTime<Utc>,
+        date: DateTime,
     },
     Network {
         title: GemListRowTitle,
@@ -389,6 +442,7 @@ pub enum GemListRow {
         title: GemListRowTitle,
         wallet: GemWalletRow,
         menu: Vec<GemRowMenuItem>,
+        action: Option<GemRowAction>,
     },
     Memo {
         title: GemListRowTitle,
@@ -504,8 +558,8 @@ pub struct GemAddressRow {
 }
 
 impl GemAddressRow {
-    pub fn new(title: GemLocalizedText, chain: Chain, address: String, name: Option<&str>, explorer: &BlockExplorerLink) -> Self {
-        let short_address = format_address(&address, Some(chain), GemAddressFormatStyle::Short);
+    pub fn new(title: GemLocalizedText, chain: Chain, address: String, name: Option<&str>, explorer: &BlockExplorerLink, style: AddressFormatStyle) -> Self {
+        let short_address = format_address(&address, Some(chain), style);
         let name = name.filter(|name| !name.is_empty() && *name != address);
         Self {
             title,
@@ -562,6 +616,7 @@ impl GemListRow {
             title: GemListRowTitle::Wallet,
             wallet,
             menu: vec![GemRowMenuItem::Copy { copy }, GemRowMenuItem::view_on(&explorer)],
+            action: None,
         }
     }
 
@@ -612,31 +667,90 @@ impl GemListRow {
     pub fn action(&self) -> Option<GemRowAction> {
         match self {
             Self::Link { action, .. } | Self::Toggle { action, .. } | Self::Picker { action, .. } => Some(action.clone()),
+            Self::Wallet { action, .. } => action.clone(),
             _ => None,
         }
     }
 }
 
-#[derive(Debug, Clone, PartialEq, uniffi::Record)]
-pub struct GemListSection {
-    pub title: GemListSectionTitle,
-    pub footer: GemListSectionFooter,
-    pub rows: Vec<GemListRow>,
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
+pub enum GemListItem {
+    Row { row: GemListRow },
+    Currency { row: GemCurrencyRow },
+    Validator { row: GemValidatorRow, is_selected: bool },
+    Connection { connection: GemConnection },
+    PriceAlert { item: GemPriceAlertItem },
+    Recipient { row: GemRecipientRow },
+    TransactionDetail { item: GemTransactionDetailItem },
+    Node { row: GemNodeRow },
+    Explorer { row: GemExplorerRow },
 }
 
-impl GemListSection {
-    pub fn new(title: GemListSectionTitle, rows: Vec<GemListRow>) -> Self {
-        Self {
-            title,
-            footer: GemListSectionFooter::None,
-            rows,
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct GemGroup {
+    pub id: Option<String>,
+    pub title: Option<GemLocalizedText>,
+    pub footer: GemListSectionFooter,
+    pub items: Vec<GemListItem>,
+}
+
+impl GemGroup {
+    pub fn new(title: GemListSectionTitle, items: Vec<GemListItem>) -> Self {
+        match title {
+            GemListSectionTitle::None => Self {
+                id: None,
+                title: None,
+                footer: GemListSectionFooter::None,
+                items,
+            },
+            title => Self::with_title(format!("{title:?}"), Some(GemLocalizedText::SectionTitle { title }), items),
         }
     }
 
+    pub fn section(title: GemListSectionTitle, rows: Vec<GemListRow>) -> Self {
+        Self::new(title, rows.into_iter().map(|row| GemListItem::Row { row }).collect())
+    }
+
     pub fn untitled(rows: Vec<GemListRow>) -> Self {
-        Self::new(GemListSectionTitle::None, rows)
+        Self::section(GemListSectionTitle::None, rows)
+    }
+
+    pub fn named(id: String, name: String, items: Vec<GemListItem>) -> Self {
+        Self::with_title(id, Some(GemLocalizedText::Text { text: name }), items)
+    }
+
+    pub fn with_title(id: String, title: Option<GemLocalizedText>, items: Vec<GemListItem>) -> Self {
+        Self {
+            id: Some(id),
+            title,
+            footer: GemListSectionFooter::None,
+            items,
+        }
+    }
+
+    pub fn with_footer(self, footer: GemListSectionFooter) -> Self {
+        Self { footer, ..self }
+    }
+
+    #[cfg(test)]
+    pub fn rows(&self) -> Vec<GemListRow> {
+        self.items
+            .iter()
+            .filter_map(|item| match item {
+                GemListItem::Row { row } => Some(row.clone()),
+                _ => None,
+            })
+            .collect()
     }
 }
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct GemGroupList {
+    pub groups: Vec<GemGroup>,
+    pub phase: GemListPhase,
+}
+
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
 pub struct GemListWindow {
@@ -682,5 +796,11 @@ mod tests {
             }
         );
         assert_eq!(GemListWindow { limit: LIST_PAGE_SIZE * 3, ..first }.on_end_reached(LIST_PAGE_SIZE * 3), GemListWindow { limit: LIST_PAGE_SIZE * 3, ..first });
+    }
+
+    #[test]
+    fn test_row_action_identifier() {
+        assert_eq!(GemRowAction::PriceAlerts.identifier(), "priceAlerts");
+        assert_eq!(GemRowAction::Explorer { url: "https://example.com".to_string() }.identifier(), "explorer");
     }
 }

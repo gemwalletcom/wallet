@@ -58,7 +58,7 @@ struct LocalKeystoreTests {
         )
 
         let exported = try await keystore.exportedPrivateKey(wallet: wallet, chain: .solana)
-        #expect(exported == "DTJi5pMtSKZHdkLX4wxwvjGjf2xwXx1LSuuUZhugYWDV")
+        #expect(exported == "4ha2npeRkDXipjgGJ3L5LhZ9TK9dRjP2yktydkFBhAzXj3N8ytpYyTS24kxcYGEefy4WKWRcog2zSPvpPZoGmxCC")
 
         let keystore2 = LocalKeystore.mock()
         let wallet2 = try keystore2.importWallet(
@@ -67,17 +67,6 @@ struct LocalKeystoreTests {
         )
         let exportedKey = try await keystore2.exportedPrivateKey(wallet: wallet2, chain: .solana)
         #expect(exportedKey == exported)
-    }
-
-    @Test
-    func keystorePasswordIsCreatedOnlyWhenAsked() throws {
-        let keystore = LocalKeystore.mock()
-
-        #expect(throws: KeystoreError.missingPassword) { try keystore.keystorePassword(createIfMissing: false) }
-
-        let created = try keystore.keystorePassword(createIfMissing: true)
-        #expect(created.isNotEmpty)
-        #expect(try keystore.keystorePassword(createIfMissing: false) == created)
     }
 
     @Test

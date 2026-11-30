@@ -1,15 +1,14 @@
-use chrono::{DateTime, Utc};
-use primitives::{AddressFormatStyle, Asset, BlockExplorerLink, Chain, NFTAssetData, NFTAttribute, NFTAttributeType, NFTData, VerificationStatus, WalletType};
+use primitives::{AddressFormatStyle, Asset, BlockExplorerLink, Chain, DateTime, NFTAssetData, NFTAttribute, NFTAttributeType, NFTData, VerificationStatus, WalletType};
 
 use super::model::{
     GemCollectibleAction, GemCollectibleAttribute, GemCollectibleAttributeValue, GemCollectibleDetails, GemCollectibleMenuRow, GemCollectibleSection, GemCollectibleSectionGroup, GemNftEntry, GemNftItem, GemNftList, GemNftListScreen,
-    GemNftRow, GemNftUnverifiedRow,
+    GemNftRow,
 };
 use crate::address_formatter::format_address;
 use crate::config::chain::supports_nft_transfer;
 use crate::config::social::social_links;
 use crate::models::copy::{GemCopy, GemCopyKind, address_copy};
-use crate::models::list::{GemListRow, GemListRowTitle, GemListSectionTitle};
+use crate::models::list::{GemInfoTopic, GemListRow, GemListRowIcon, GemListRowTitle, GemListSectionTitle, GemRowAction};
 use crate::models::state::{GemListPhase, GemLoadState};
 use crate::services::assets::model::{GemHeaderActions, GemHeaderButton, GemHeaderButtonAction};
 use crate::services::assets::rules::asset_text;
@@ -22,7 +21,7 @@ fn unverified_collections(data: Vec<NFTData>) -> Vec<NFTData> {
     collections(data, false)
 }
 
-pub fn list_screen(data: Vec<NFTData>, list: GemNftList, state: GemLoadState) -> GemNftListScreen {
+pub fn list_screen(data: Vec<NFTData>, list: GemNftList, state: GemLoadState, wallet_type: &WalletType) -> GemNftListScreen {
     let title = match list {
         GemNftList::Collection => match data.first().map(|item| item.collection.name.clone()) {
             Some(name) => GemLocalizedText::Text { text: name },
@@ -31,7 +30,7 @@ pub fn list_screen(data: Vec<NFTData>, list: GemNftList, state: GemLoadState) ->
         GemNftList::Unverified => GemLocalizedText::NftUnverified,
         GemNftList::Collections | GemNftList::Avatar => GemLocalizedText::NftCollections,
     };
-    let offers_receive = !matches!(list, GemNftList::Unverified);
+    let offers_receive = !matches!(list, GemNftList::Unverified) && wallet_type.can_sign();
     let unverified_row = unverified_row(data.clone(), list);
     let items = entries(list_items(data, list));
     let has_content = !items.is_empty() || unverified_row.is_some();
@@ -50,11 +49,16 @@ pub fn entries(items: Vec<GemNftItem>) -> Vec<GemNftEntry> {
     items.into_iter().map(|item| GemNftEntry { row: row(&item), item }).collect()
 }
 
-pub fn unverified_row(data: Vec<NFTData>, list: GemNftList) -> Option<GemNftUnverifiedRow> {
+pub fn unverified_row(data: Vec<NFTData>, list: GemNftList) -> Option<GemListRow> {
     match list {
         GemNftList::Collections => {
             let count = unverified_collections(data).len();
-            (count > 0).then(|| GemNftUnverifiedRow { count_text: count.to_string() })
+            (count > 0).then(|| GemListRow::Link {
+                title: GemListRowTitle::Unverified,
+                value: Some(count.to_string()),
+                icon: GemListRowIcon::None,
+                action: GemRowAction::UnverifiedCollections,
+            })
         }
         GemNftList::Unverified | GemNftList::Collection | GemNftList::Avatar => None,
     }
@@ -148,7 +152,18 @@ fn can_send(wallet_type: &WalletType, chain: Chain, is_owned: bool) -> bool {
 
 pub fn collectible_details(wallet_type: &WalletType, data: &NFTAssetData, is_owned: bool, contract_explorer: Option<BlockExplorerLink>, token_explorer: Option<BlockExplorerLink>, can_save_image: bool) -> GemCollectibleDetails {
     let group = |title: GemListSectionTitle, section: GemCollectibleSection| GemCollectibleSectionGroup { title, section };
-    let status = (data.collection.status != VerificationStatus::Verified).then(|| group(GemListSectionTitle::None, GemCollectibleSection::Status { status: data.collection.status }));
+    let status = (data.collection.status != VerificationStatus::Verified).then(|| {
+        group(
+            GemListSectionTitle::None,
+            GemCollectibleSection::Info {
+                rows: vec![GemListRow::Verification {
+                    title: GemListRowTitle::Status,
+                    status: data.collection.status,
+                    info: Some(GemInfoTopic::AssetStatus { status: data.collection.status }),
+                }],
+            },
+        )
+    });
     let info = group(
         GemListSectionTitle::None,
         GemCollectibleSection::Info {
@@ -210,7 +225,7 @@ fn info_rows(data: &NFTAssetData, contract_explorer: Option<BlockExplorerLink>, 
         format!("#{token_id}")
     };
     [
-        Some(GemListRow::Text {
+        (data.collection.name != data.asset.name).then(|| GemListRow::Text {
             title: GemListRowTitle::Collection,
             value: data.collection.name.clone(),
         }),
@@ -248,11 +263,11 @@ fn attribute(attribute: &NFTAttribute) -> GemCollectibleAttribute {
     }
 }
 
-fn attribute_date(value: &str) -> Option<DateTime<Utc>> {
+fn attribute_date(value: &str) -> Option<DateTime> {
     let value = value.trim();
     match value.parse::<i64>() {
-        Ok(seconds) => DateTime::from_timestamp(seconds, 0),
-        Err(_) => DateTime::parse_from_rfc3339(value).ok().map(|date| date.with_timezone(&Utc)),
+        Ok(seconds) => DateTime::checked_from_timestamp(seconds),
+        Err(_) => DateTime::parse_rfc3339(value),
     }
 }
 
@@ -271,16 +286,16 @@ mod tests {
         let data = vec![NFTData::mock()];
         let name = data[0].collection.name.clone();
 
-        assert_eq!(list_screen(data.clone(), GemNftList::Collection, GemLoadState::Data).title, GemLocalizedText::Text { text: name });
+        assert_eq!(list_screen(data.clone(), GemNftList::Collection, GemLoadState::Data, &WalletType::Multicoin).title, GemLocalizedText::Text { text: name });
         assert_eq!(
-            list_screen(vec![], GemNftList::Collection, GemLoadState::Data).title,
+            list_screen(vec![], GemNftList::Collection, GemLoadState::Data, &WalletType::Multicoin).title,
             GemLocalizedText::NftCollections,
             "a collection with nothing in it still needs a title"
         );
-        assert_eq!(list_screen(data.clone(), GemNftList::Collections, GemLoadState::Data).title, GemLocalizedText::NftCollections);
-        assert_eq!(list_screen(data.clone(), GemNftList::Unverified, GemLoadState::Data).title, GemLocalizedText::NftUnverified);
+        assert_eq!(list_screen(data.clone(), GemNftList::Collections, GemLoadState::Data, &WalletType::Multicoin).title, GemLocalizedText::NftCollections);
+        assert_eq!(list_screen(data.clone(), GemNftList::Unverified, GemLoadState::Data, &WalletType::Multicoin).title, GemLocalizedText::NftUnverified);
 
-        let receives = |list| match list_screen(vec![], list, GemLoadState::Data).phase {
+        let receives = |list| match list_screen(vec![], list, GemLoadState::Data, &WalletType::Multicoin).phase {
             GemListPhase::Empty { state } => state.actions == vec![GemEmptyStateAction::Receive],
             phase => panic!("an empty list shows its empty state, not {phase:?}"),
         };
@@ -288,12 +303,20 @@ mod tests {
         assert!(receives(GemNftList::Collection));
         assert!(!receives(GemNftList::Unverified), "nothing unverified is worth asking for");
 
-        assert!(list_screen(data.clone(), GemNftList::Collections, GemLoadState::Data).syncs_on_appear);
+        assert!(list_screen(data.clone(), GemNftList::Collections, GemLoadState::Data, &WalletType::Multicoin).syncs_on_appear);
         assert!(
-            !list_screen(data.clone(), GemNftList::Collection, GemLoadState::Data).syncs_on_appear,
+            !list_screen(data.clone(), GemNftList::Collection, GemLoadState::Data, &WalletType::Multicoin).syncs_on_appear,
             "a single collection is already in what the root synced; a pull still refetches"
         );
-        assert!(!list_screen(data, GemNftList::Unverified, GemLoadState::Data).syncs_on_appear);
+        assert!(!list_screen(data, GemNftList::Unverified, GemLoadState::Data, &WalletType::Multicoin).syncs_on_appear);
+    }
+
+    #[test]
+    fn test_a_watch_wallet_is_never_offered_receive() {
+        let screen = list_screen(vec![], GemNftList::Collections, GemLoadState::Data, &WalletType::View);
+
+        assert!(!screen.offers_receive);
+        assert!(matches!(screen.phase, GemListPhase::Empty { state } if state.actions.is_empty()));
     }
 
     #[test]
@@ -505,6 +528,15 @@ mod tests {
             asset: NFTAsset::mock_ton(),
         };
         assert_eq!(row_names(&info_rows(&ton, None, None)), vec!["collection", "network", "token_id"]);
+
+        let standalone = NFTAssetData {
+            collection: NFTCollection {
+                name: data.asset.name.clone(),
+                ..data.collection.clone()
+            },
+            ..data
+        };
+        assert_eq!(row_names(&info_rows(&standalone, None, None)), vec!["network", "token_id"]);
     }
 
     #[test]
@@ -542,7 +574,7 @@ mod tests {
                 },
                 ..NFTAssetData::mock()
             }),
-            "1234567...56789"
+            "12345...56789"
         );
     }
 
@@ -552,7 +584,7 @@ mod tests {
         let date = attribute(&NFTAttribute::new("Created", "1662714817", NFTAttributeType::Timestamp));
         let iso = attribute(&NFTAttribute::new("Created", "2022-09-09T09:13:37Z", NFTAttributeType::Timestamp));
         let broken = attribute(&NFTAttribute::new("Created", "soon", NFTAttributeType::Timestamp));
-        let expected = DateTime::from_timestamp(1662714817, 0).unwrap();
+        let expected = DateTime::from_timestamp(1662714817);
 
         assert_eq!(text.value, GemCollectibleAttributeValue::Text { value: "9".to_string() });
         assert_eq!(date.value, GemCollectibleAttributeValue::Date { date: expected });
@@ -565,8 +597,10 @@ mod tests {
             .sections
             .iter()
             .map(|group| match group.section {
-                GemCollectibleSection::Status { .. } => "status",
-                GemCollectibleSection::Info { .. } => "info",
+                GemCollectibleSection::Info { ref rows } => match rows.as_slice() {
+                    [GemListRow::Verification { .. }] => "status",
+                    _ => "info",
+                },
                 GemCollectibleSection::Attributes { .. } => "attributes",
                 GemCollectibleSection::Links { .. } => "links",
             })
@@ -600,7 +634,15 @@ mod tests {
     fn test_only_the_collections_list_offers_the_unverified_row() {
         let data = vec![NFTData::mock_with("verified", VerificationStatus::Verified, 1), NFTData::mock_with("spam", VerificationStatus::Unverified, 1)];
 
-        assert_eq!(unverified_row(data.clone(), GemNftList::Collections).map(|row| row.count_text), Some("1".to_string()));
+        assert_eq!(
+            unverified_row(data.clone(), GemNftList::Collections),
+            Some(GemListRow::Link {
+                title: GemListRowTitle::Unverified,
+                value: Some("1".to_string()),
+                icon: GemListRowIcon::None,
+                action: GemRowAction::UnverifiedCollections,
+            })
+        );
         assert_eq!(unverified_row(vec![NFTData::mock_with("verified", VerificationStatus::Verified, 1)], GemNftList::Collections), None);
         assert_eq!(unverified_row(data, GemNftList::Unverified), None);
     }
@@ -609,9 +651,9 @@ mod tests {
     fn test_an_unverified_row_alone_is_content() {
         let spam = vec![NFTData::mock_with("spam", VerificationStatus::Unverified, 1)];
 
-        assert!(list_screen(spam.clone(), GemNftList::Collections, GemLoadState::Data).items.is_empty());
-        assert!(list_screen(spam, GemNftList::Collections, GemLoadState::Data).has_content);
-        assert!(!list_screen(vec![], GemNftList::Collections, GemLoadState::Data).has_content);
+        assert!(list_screen(spam.clone(), GemNftList::Collections, GemLoadState::Data, &WalletType::Multicoin).items.is_empty());
+        assert!(list_screen(spam, GemNftList::Collections, GemLoadState::Data, &WalletType::Multicoin).has_content);
+        assert!(!list_screen(vec![], GemNftList::Collections, GemLoadState::Data, &WalletType::Multicoin).has_content);
     }
 
     #[test]
@@ -621,7 +663,7 @@ mod tests {
         };
         let spam = vec![NFTData::mock_with("spam", VerificationStatus::Unverified, 1)];
 
-        assert_eq!(list_screen(spam, GemNftList::Collections, failed()).phase, GemListPhase::Rows);
-        assert!(matches!(list_screen(vec![], GemNftList::Collections, failed()).phase, GemListPhase::Error { .. }));
+        assert_eq!(list_screen(spam, GemNftList::Collections, failed(), &WalletType::Multicoin).phase, GemListPhase::Rows);
+        assert!(matches!(list_screen(vec![], GemNftList::Collections, failed(), &WalletType::Multicoin).phase, GemListPhase::Error { .. }));
     }
 }

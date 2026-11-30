@@ -1,0 +1,65 @@
+{
+  "digest": "GnE4tZeTmkmoB5Z3oLMbdgYdmfGrBH4ikzux5PYGTX87",
+  "effects": {
+    "status": {
+      "status": "success"
+    },
+    "gasUsed": {
+      "computationCost": "557000",
+      "storageCost": "7235200",
+      "storageRebate": "3581424",
+      "nonRefundableStorageFee": "36176"
+    },
+    "gasObject": {
+      "owner": {
+        "AddressOwner": "0x05457174b18017337c9c5d02f2b344fb00bc6e2ef76a6307c490185f2483e462"
+      }
+    }
+  },
+  "balanceChanges": [
+    {
+      "owner": {
+        "AddressOwner": "0x05457174b18017337c9c5d02f2b344fb00bc6e2ef76a6307c490185f2483e462"
+      },
+      "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+      "amount": "-1125176979132"
+    },
+    {
+      "owner": {
+        "AddressOwner": "0x05457174b18017337c9c5d02f2b344fb00bc6e2ef76a6307c490185f2483e462"
+      },
+      "coinType": "0x356a26eb9e012a68958082340d4c4116e7f55615cf27affcff209cf0ae544f59::wal::WAL",
+      "amount": "-4066936971223"
+    },
+    {
+      "owner": {
+        "AddressOwner": "0x05457174b18017337c9c5d02f2b344fb00bc6e2ef76a6307c490185f2483e462"
+      },
+      "coinType": "0xe1b45a0e641b9955a20aa0ad1c1f4ad86aad8afb07296d4085e349a50e90bdca::blue::BLUE",
+      "amount": "-401847417270"
+    },
+    {
+      "owner": {
+        "AddressOwner": "0x9b2ff13b9a25542cf8a85ca976eb38f62c33e69e234cb9536e973f5f1294ebcc"
+      },
+      "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+      "amount": "1125172768356"
+    },
+    {
+      "owner": {
+        "AddressOwner": "0x9b2ff13b9a25542cf8a85ca976eb38f62c33e69e234cb9536e973f5f1294ebcc"
+      },
+      "coinType": "0x356a26eb9e012a68958082340d4c4116e7f55615cf27affcff209cf0ae544f59::wal::WAL",
+      "amount": "4066936971223"
+    },
+    {
+      "owner": {
+        "AddressOwner": "0x9b2ff13b9a25542cf8a85ca976eb38f62c33e69e234cb9536e973f5f1294ebcc"
+      },
+      "coinType": "0xe1b45a0e641b9955a20aa0ad1c1f4ad86aad8afb07296d4085e349a50e90bdca::blue::BLUE",
+      "amount": "401847417270"
+    }
+  ],
+  "events": [],
+  "timestampMs": "1775743768487"
+}

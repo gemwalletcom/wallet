@@ -13,6 +13,8 @@ common_add = Add
 common_close = Close
 # Accessibility label for the navigation button that goes back to the previous screen.
 common_back = Back
+# Says when an action the user has to wait for becomes available, such as unstaking during a lockup. Contains 1 string placeholder: the time left.
+common_available_in = Available in %@.
 # Generic validation error for a value above the allowed maximum. Contains 1 string placeholder.
 common_maximum_value = Maximum value is %@
 # Generic validation error for a value below the allowed minimum. Contains 1 string placeholder.
@@ -194,6 +196,10 @@ wallet_sell = Sell
 wallet_receive_collection = Receive Collection
 # Used in wallet creation, import, receive, and wallet detail screens for the more label.
 wallet_more = More
+# Used as the Wallet screen section header above the Secret Phrase row, or above the Private Key row of a private key wallet.
+wallet_backup = Backup
+# Used as the Wallet screen section header above the optional Show Private Key row of a Secret Phrase wallet.
+wallet_advanced = Advanced
 # Used in wallet creation, import, receive, and wallet detail screens for the import contract address field label.
 wallet_import_contract_address_field = Contract or Token ID
 # Used in wallet creation, import, receive, and wallet detail screens for the import address warning.
@@ -407,6 +413,8 @@ errors_import_invalid_private_key = Invalid private key
 errors_keystore_access = Couldn't access this wallet's keys on this device. If you have your recovery phrase, remove this wallet and import it again to restore access.
 # Shown on the confirm screen when the wallet has no account for the transfer chain.
 errors_wallet_account_missing = This wallet has no account for this network
+# Shown on the confirm screen when a dapp sends a transaction Gem can't read or sign as given.
+errors_invalid_request = This request is invalid and can't be completed.
 # Used in error cards and validation UI for the invalid url label.
 errors_invalid_url = Invalid URL
 # Used in error cards and validation UI for the error occurred label.
@@ -445,8 +453,10 @@ errors_swap_no_quote_available = No quote available.
 errors_swap_not_supported_asset = Not supported asset.
 # Used in error cards and validation UI for the connections no supported wallets label.
 errors_connections_no_supported_wallets = No supported wallets are available.
-# Used in error cards and validation UI for the connections unsupported chain label.
-errors_connections_unsupported_chain = The provided chain is not supported.
+# WalletConnect error when a dapp's connection requires a network the wallet doesn't support.
+errors_connections_unsupported_chain = This connection requires a network that isn't supported.
+# WalletConnect error when a dapp's connection requires signing methods or events the wallet doesn't support.
+errors_connections_unsupported_features = This connection requires features that aren't supported.
 # Shown when turning on app authentication on a device with no biometrics or passcode set up.
 errors_authentication_unavailable = Authentication isn't set up on this device. Turn on biometrics or a passcode in your device settings.
 # Shown when biometric authentication is locked after too many failed attempts.
@@ -683,6 +693,8 @@ wallet_connect_permissions_view_balance = View your balance and activity
 wallet_connect_permissions_approval_requests = Send approval requests
 # Shown when a WalletConnect request arrives or is confirmed after the app that sent it stopped waiting for an answer.
 wallet_connect_request_expired = Request expired
+# Toast after the user answers a WalletConnect connection or request that another app sent them from, when Gem can't open that app itself. %@ is the app's name.
+wallet_connect_return_to_app = Return to %@
 
 # Swap
 
@@ -817,6 +829,20 @@ private_key_do_not_share_title = Do not share your Private Key!
 private_key_do_not_share_description = If someone has your private key they will have full control of this account!
 # Used in the alert shown after a screenshot of a private key screen; mirrors secret_phrase_screenshot_detected_description.
 private_key_screenshot_detected_description = Screenshots may be accessible to other apps, they can put your private key at risk if saved this way.
+# Used as the intro text of the security reminder shown before revealing one account's private key from a Secret Phrase wallet.
+private_key_export_reminder_intro = Your private key gives full access to this account.
+# Used as the description of the first exported account key reminder item.
+private_key_export_reminder_keep_safe_subtitle = Anyone who has it can use this account.
+# Used as the description of the second exported account key reminder item.
+private_key_export_reminder_do_not_share_subtitle = No person, website, or app should ask for it.
+# Used as the title of the third exported account key reminder item; the Secret Phrase still backs the key up, so it is about stolen funds, not a lost key.
+private_key_export_reminder_no_recovery_title = We Can't Reverse a Theft
+# Used as the description of the third exported account key reminder item, about stolen funds.
+private_key_export_reminder_no_recovery_subtitle = If someone takes your funds, they can't be returned.
+# Used on the private key reveal screen when the key also controls accounts on other networks. %@ is EVM or a comma-separated list of network names, for example Osmosis, Celestia.
+private_key_scope_shared = This key also controls your accounts on the %@ networks.
+# Used in the neutral info card above the account list where the user picks which network's private key to reveal.
+private_key_accounts_info = Your Secret Phrase already backs up these accounts. Export a key only to use one account in another wallet.
 
 # Social
 
@@ -1022,7 +1048,8 @@ sell_title = Sell %@
 
 # Info
 
-info_region_unavailable_description = This feature is not available in your region. Availability depends on local rules and provider requirements.
+# Not Available sheet. %@ is the user's country, detected from their IP address and named in the device language.
+info_region_unavailable_description = This feature is not available in your region (%@). Availability depends on local rules and provider requirements. Your region is detected from your IP address.
 
 # Used in Info bottom sheets for the network fee title.
 info_network_fee_title = Network Fee
@@ -1038,6 +1065,8 @@ info_payment_verification_description = The merchant requires additional informa
 info_network_fee_description = Every transaction on the %@ network requires a fee in %@ paid to miners to process your transaction, not Gem Wallet. Network fees vary based on network usage.
 # Used in Info bottom sheets for the transaction error description.
 info_transaction_error_description = The transaction could not be completed due to an error, such as insufficient funds, invalid input, or rejection by the network. Please review the details and try again.
+# Used in Info bottom sheets for a refunded swap's status description.
+info_transaction_refunded_description = The swap could not be completed, so the provider returned the funds to your wallet.
 # Used in Info bottom sheets for the transaction pending description.
 info_transaction_pending_description = The transaction has been submitted and is awaiting confirmation on the network. Processing times may vary. Please check back for updates.
 # Explains that the pending confirmation estimate can change with network conditions. %@ is the network name.
@@ -1046,6 +1075,8 @@ info_estimated_confirmation_description = This estimate is based on the transact
 info_transaction_success_description = The transaction has been completed and confirmed on the network. You can review the details to verify its status.
 # Used in Info bottom sheets for the lock time description.
 info_lock_time_description = Lock time, also known as the unbonding or unfreezing period, is the duration during which staked assets are inaccessible after you decide to unstake them.
+# Used in Info bottom sheets when a delegation is still activating.
+info_stake_activating_description = Your stake has been received and is being set up to earn rewards. It becomes Active without any action from you; the wait depends on the network and the staking provider.
 # Used in Info bottom sheets for the price impact description.
 info_price_impact_description = Price impact is the change in token price caused by your trade size. Higher price impact means you receive fewer tokens due to low liquidity or a large order size.
 # Used in Info bottom sheets for the slippage description.
@@ -1296,8 +1327,8 @@ rewards_share_text = Join Gem Wallet with my referral link and earn rewards: %@
 rewards_my_referral_code = My referral code
 # Used in rewards UI for the invite friends title.
 rewards_invite_friends_title = Invite Friends
-# Used in rewards UI for the invite friends description. Contains 1 string placeholder.
-rewards_invite_friends_description = Earn %@ points for each friend who joins.
+# Rewards invite row. %@ is the points earned for each friend, shown with the gem, for example 100 💎.
+rewards_invite_friends_description = Earn %@ for each friend who joins.
 # Used in rewards UI for the referral code label.
 rewards_referral_code = Referral Code
 # Used in rewards UI for the invited by label.

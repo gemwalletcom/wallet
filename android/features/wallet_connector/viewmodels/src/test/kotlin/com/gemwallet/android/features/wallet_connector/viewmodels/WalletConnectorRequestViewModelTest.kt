@@ -10,11 +10,10 @@ import com.gemwallet.android.features.wallet_connector.viewmodels.models.WalletC
 import com.gemwallet.android.testkit.MainDispatcherRule
 import com.gemwallet.android.testkit.mockGemTransferData
 import com.gemwallet.android.testkit.mockGemWalletConnectMessageRequest
+import com.gemwallet.android.testkit.mockGemWalletConnectSessionRequest
 import com.gemwallet.android.testkit.mockGemWalletConnectTransactionRequest
 import com.gemwallet.android.testkit.mockSimulationResult
 import com.gemwallet.android.testkit.mockWallet
-import com.gemwallet.android.testkit.mockWalletConnectSessionRequest
-import com.gemwallet.android.testkit.mockWalletConnectVerifyContext
 import com.gemwallet.android.testkit.mockWalletConnectionSession
 import com.gemwallet.android.ui.R
 import io.mockk.every
@@ -33,6 +32,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -59,27 +59,25 @@ class WalletConnectorRequestViewModelTest {
 
     private val topic = "topic-1"
 
-    private val sessionRequest = mockWalletConnectSessionRequest(id = 42L, topic = topic)
-
-    private val verifyContext = mockWalletConnectVerifyContext(origin = "https://app.uniswap.org")
+    private val sessionRequest = mockGemWalletConnectSessionRequest(topic = topic, requestId = "42")
 
     private fun respond(onRespond: ((GemWalletConnectFailure) -> Unit) -> Unit = {}): RespondWalletConnectRequest = mockk(relaxed = true) {
-        every { respondRequest(any(), any(), any(), any()) } answers { onRespond(thirdArg()) }
+        every { respondRequest(any(), any(), any()) } answers { onRespond(secondArg()) }
     }
 
     private fun viewModel(respond: RespondWalletConnectRequest = respond(), requests: WalletConnectPendingRequests = WalletConnectPendingRequests()) = WalletConnectorRequestViewModel(
         respondWalletConnectRequest = respond,
         pendingRequests = requests,
-        activeRequest = ActiveWalletConnectRequest(events = emptyFlow()),
+        activeRequest = ActiveWalletConnectRequest(events = emptyFlow(), pendingRequests = requests),
         context = mockk(relaxed = true) {
             every { getString(R.string.errors_connections_malicious_origin) } returns "Malicious origin"
             every { getString(R.string.wallet_connect_request_expired) } returns "Request expired"
         },
     ).also { models.add(it) }
 
-    private fun TestScope.pending(requests: WalletConnectPendingRequests, signature: CompletableDeferred<String>? = null): Job = launch {
+    private fun TestScope.pending(requests: WalletConnectPendingRequests, signature: CompletableDeferred<String>? = null, sessionId: String = topic): Job = launch {
         runCatching {
-            requests.signMessage(mockGemWalletConnectMessageRequest(sessionId = topic, wallet = mockWallet(name = "Main Wallet").toGem(), session = mockWalletConnectionSession(sessionId = topic).toGem()))
+            requests.signMessage(mockGemWalletConnectMessageRequest(sessionId = sessionId, wallet = mockWallet(name = "Main Wallet").toGem(), session = mockWalletConnectionSession(sessionId = sessionId).toGem()))
         }.onSuccess { signature?.complete(it) }
     }
 
@@ -94,7 +92,7 @@ class WalletConnectorRequestViewModelTest {
         ).forEach { (failure, text) ->
             val errors = mutableListOf<String>()
 
-            viewModel(respond = respond { onFailure -> onFailure(failure) }).onRequest(sessionRequest, verifyContext, onError = errors::add)
+            viewModel(respond = respond { onFailure -> onFailure(failure) }).onRequest(sessionRequest, onError = errors::add)
 
             assertEquals(listOf(text), errors)
         }
@@ -106,15 +104,15 @@ class WalletConnectorRequestViewModelTest {
         val respond = respond()
         val model = viewModel(respond = respond, requests = requests)
 
-        model.onRequest(sessionRequest, verifyContext, onError = {})
+        model.onRequest(sessionRequest, onError = {})
         val job = pending(requests)
         model.awaitContent()
 
-        model.onRequest(sessionRequest, verifyContext, onError = {})
+        model.onRequest(sessionRequest, onError = {})
         advanceUntilIdle()
 
         assertNotNull(requests.current.value)
-        verify(exactly = 1) { respond.respondRequest(sessionRequest, verifyContext, any(), any()) }
+        verify(exactly = 1) { respond.respondRequest(sessionRequest, any(), any()) }
 
         job.cancel()
     }
@@ -124,12 +122,31 @@ class WalletConnectorRequestViewModelTest {
         val requests = WalletConnectPendingRequests()
         val model = viewModel(requests = requests)
 
-        model.onRequest(sessionRequest, verifyContext, onError = {})
+        model.onRequest(sessionRequest, onError = {})
         val job = pending(requests)
 
         val state = model.awaitContent()
         assertTrue(state is WalletConnectorRequestUIState.SignMessage)
         assertEquals("Main Wallet", (state as WalletConnectorRequestUIState.SignMessage).request.wallet.name)
+
+        job.cancel()
+    }
+
+    @Test
+    fun `a pending request from another session is neither shown nor rejected`() = runTest(dispatcher) {
+        val requests = WalletConnectPendingRequests()
+        val model = viewModel(requests = requests)
+
+        model.onRequest(sessionRequest, onError = {})
+        val job = pending(requests, sessionId = "topic-2")
+        advanceUntilIdle()
+
+        assertEquals(WalletConnectorRequestUIState.Loading, model.uiState.value)
+
+        model.onReject()
+        advanceUntilIdle()
+
+        assertNotNull(requests.current.value)
 
         job.cancel()
     }
@@ -142,17 +159,16 @@ class WalletConnectorRequestViewModelTest {
         val transfer = mockGemTransferData(value = BigInteger.TEN)
         val simulation = mockSimulationResult()
 
-        model.onRequest(sessionRequest, verifyContext, onError = {})
+        model.onRequest(sessionRequest, onError = {})
         val job = launch {
             runCatching {
                 requests.signTransaction(mockGemWalletConnectTransactionRequest(sessionId = topic, wallet = wallet.toGem(), session = mockWalletConnectionSession(sessionId = topic).toGem(), simulation = simulation, transfer = transfer))
             }
         }
 
-        assertEquals(
-            WalletConnectorRequestUIState.Transaction(ConfirmTransferInput(transfer, wallet), simulation),
-            model.awaitContent(),
-        )
+        val state = model.awaitContent() as WalletConnectorRequestUIState.Transaction
+        assertEquals(ConfirmTransferInput(transfer, wallet), state.input)
+        assertEquals(simulation, state.simulation)
 
         job.cancel()
     }
@@ -163,7 +179,7 @@ class WalletConnectorRequestViewModelTest {
         val respond = respond()
         val model = viewModel(respond = respond, requests = requests)
 
-        model.onRequest(sessionRequest, verifyContext, onError = {})
+        model.onRequest(sessionRequest, onError = {})
         val job = pending(requests)
         model.awaitContent()
 
@@ -179,7 +195,7 @@ class WalletConnectorRequestViewModelTest {
         val requests = WalletConnectPendingRequests()
         val model = viewModel(requests = requests)
 
-        model.onRequest(sessionRequest, verifyContext, onError = {})
+        model.onRequest(sessionRequest, onError = {})
         val signature = CompletableDeferred<String>()
         val job = pending(requests, signature)
         model.awaitContent()
@@ -194,14 +210,47 @@ class WalletConnectorRequestViewModelTest {
     }
 
     @Test
+    fun `a batch shows each transaction's review in turn and any of them can be rejected`() = runTest(dispatcher) {
+        val requests = WalletConnectPendingRequests()
+        val model = viewModel(requests = requests)
+        val wallet = mockWallet(name = "Main Wallet")
+        val transfers = listOf(mockGemTransferData(value = BigInteger.ONE), mockGemTransferData(value = BigInteger.ONE))
+        val answers = mutableListOf<Result<String>>()
+
+        model.onRequest(sessionRequest, onError = {})
+        val job = launch {
+            for (transfer in transfers) {
+                val answer = runCatching {
+                    requests.signTransaction(mockGemWalletConnectTransactionRequest(sessionId = topic, wallet = wallet.toGem(), session = mockWalletConnectionSession(sessionId = topic).toGem(), transfer = transfer))
+                }
+                answers += answer
+                if (answer.isFailure) break
+            }
+        }
+
+        val first = model.awaitContent() as WalletConnectorRequestUIState.Transaction
+        model.onResult("signed-1")
+        advanceUntilIdle()
+        val second = model.uiState.value as WalletConnectorRequestUIState.Transaction
+        assertEquals(transfers[1], second.input.data)
+        assertNotEquals("an identical next transaction still opens its own review", first.reviewId, second.reviewId)
+
+        model.onReject()
+        job.join()
+
+        assertEquals("signed-1", answers[0].getOrNull())
+        assertTrue("rejecting the second review refuses the batch", answers[1].isFailure)
+    }
+
+    @Test
     fun `rejecting a request still being answered refuses it, an answered one is left alone`() = runTest(dispatcher) {
         val answering = respond()
         val answered = mockk<RespondWalletConnectRequest>(relaxed = true) {
-            every { respondRequest(any(), any(), any(), any()) } answers { arg<() -> Unit>(3)() }
+            every { respondRequest(any(), any(), any()) } answers { thirdArg<() -> Unit>()() }
         }
 
-        viewModel(respond = answering).apply { onRequest(sessionRequest, verifyContext, onError = {}) }.onReject()
-        viewModel(respond = answered).apply { onRequest(sessionRequest, verifyContext, onError = {}) }.onReject()
+        viewModel(respond = answering).apply { onRequest(sessionRequest, onError = {}) }.onReject()
+        viewModel(respond = answered).apply { onRequest(sessionRequest, onError = {}) }.onReject()
 
         verify(exactly = 1) { answering.rejectRequest(sessionRequest, any()) }
         verify(exactly = 0) { answered.rejectRequest(any(), any()) }

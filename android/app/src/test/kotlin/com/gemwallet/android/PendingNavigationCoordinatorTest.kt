@@ -3,6 +3,7 @@ package com.gemwallet.android
 import android.content.Intent
 import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.model.PushNotificationField
+import com.gemwallet.android.testkit.mockAccount
 import com.gemwallet.android.testkit.mockAsset
 import com.gemwallet.android.testkit.mockAssetId
 import com.gemwallet.android.ui.navigation.routes.FiatRoute
@@ -56,6 +57,21 @@ class PendingNavigationCoordinatorTest {
     }
 
     @Test
+    fun buildRoutes_walletConnectLinkFromAnotherApp_isMarkedBeforePairing() = runTest {
+        val handler = RecordingWalletConnect()
+        val link = "https://gemwallet.com/wc?uri=wc%3Aabc%402"
+        val connect = WalletConnectLink.Connect("wc:abc@2")
+        coEvery { navigationService.openCode(link) } returns GemCodeOutcome.WalletConnect(connect)
+        val intent = mockk<Intent>(relaxed = true)
+        every { intent.dataString } returns link
+        coordinator.pendIntent(intent)
+
+        coordinator.buildRoutes(handler)
+
+        assertEquals("a dapp that opened Gem is returned to once the user answers", listOf("link:$connect", "pairing:wc:abc@2"), handler.events)
+    }
+
+    @Test
     fun buildRoutes_walletConnectRequest_invokesRequestHandlerAndClears() = runTest {
         val handler = RecordingWalletConnect()
         val uri = "gem://wc?requestId=42"
@@ -96,7 +112,7 @@ class PendingNavigationCoordinatorTest {
     @Test
     fun buildRoutes_buyDeepLink_storesRouteWhenCoreOpensTheAsset() = runTest {
         val asset = mockAsset(id = mockAssetId(chain = Chain.Bitcoin))
-        coEvery { navigationService.openCode(any()) } returns GemCodeOutcome.Open(GemNavigationTarget.Fiat(asset.toGem(), 100, FiatQuoteType.Buy.toGem()))
+        coEvery { navigationService.openCode(any()) } returns GemCodeOutcome.Open(GemNavigationTarget.Fiat(asset.toGem(), mockAccount(Chain.Bitcoin).toGem(), 100, FiatQuoteType.Buy.toGem()))
         coordinator.pendScan("gem://tokens/bitcoin/buy?amount=100")
 
         coordinator.buildRoutes(NoOpWalletConnect)
@@ -233,12 +249,16 @@ class PendingNavigationCoordinatorTest {
     }
 
     private object NoOpWalletConnect : PendingNavigationCoordinator.WalletConnectHandler {
+        override fun onLinkOpened(link: WalletConnectLink) = Unit
         override fun onPairing(uri: String) = Unit
         override fun onRequest() = Unit
     }
 
     private class RecordingWalletConnect : PendingNavigationCoordinator.WalletConnectHandler {
         val events = mutableListOf<String>()
+        override fun onLinkOpened(link: WalletConnectLink) {
+            events += "link:$link"
+        }
         override fun onPairing(uri: String) {
             events += "pairing:$uri"
         }

@@ -29,8 +29,8 @@ Shared Rust library compiled to iOS Swift Package and Android AAR using UniFFI b
 ## Blockchain Support
 
 Individual `gem_*` crates for each blockchain with unified RPC client patterns:
-- **Bitcoin family** (`gem_bitcoin`): Bitcoin, Bitcoin Cash, Litecoin, Dogecoin
-- **EVM chains** (`gem_evm` family crate plus `gem_optimism`, `gem_bsc`, `everstake`, `gem_monad`, `gem_tempo`): Ethereum, Polygon, Arbitrum, Optimism, Base, zkSync, Linea, BSC, Monad, Tempo, and the other chains in `ChainConfig`; see [New Chain Checklist](new-chain-checklist.md) for the crate boundary
+- **Bitcoin family** (`gem_bitcoin` family crate plus `gem_zcash`): Bitcoin, Bitcoin Cash, Litecoin, Dogecoin, Dash, Zcash
+- **EVM chains** (`gem_evm` family crate plus `gem_optimism`, `gem_mantle`, `gem_bsc`, `everstake`, `gem_monad`, `gem_tempo`): Ethereum, Polygon, Arbitrum, Optimism, Base, Mantle, zkSync, Linea, BSC, Monad, Tempo, and the other chains in `ChainConfig`; see [New Chain Checklist](new-chain-checklist.md) for the crate boundary
 - **EVM indexers** (`alchemy`, `ankr`, `blockscout`): address history and token balance providers composed only by `chain_providers`
 - **Alternative L1s**: Solana (`gem_solana`), Sui (`gem_sui`), TON (`gem_ton`), Aptos (`gem_aptos`), NEAR (`gem_near`), Stellar (`gem_stellar`), Algorand (`gem_algorand`), Tron (`gem_tron`), XRP (`gem_xrp`), Cardano (`gem_cardano`), Polkadot (`gem_polkadot`)
 - **Cosmos ecosystem** (`gem_cosmos`): Cosmos Hub, Osmosis, Celestia, Injective, Sei, Noble
@@ -40,16 +40,17 @@ Individual `gem_*` crates for each blockchain with unified RPC client patterns:
 - **uniffi-bindgen** (`bin/uniffi-bindgen/`): UniFFI bindings generator for iOS and Android
 - **generate** (`bin/generate/`): Code generation utilities
 - **gas-bench** (`bin/gas-bench/`): Compares Core fee rates with Etherscan, Gasflow, Helius and Jito
-- **cli** (`bin/cli/`): Command-line entry point for Core operations
 - **nodecheck** (`bin/nodecheck/`): Node availability and RPC health checks
 
 ## Core Crates
 
 ### Blockchain Infrastructure
-- `gem_client/`: Client trait abstraction; implementations: `ReqwestClient` (backend) and `AlienProvider` (mobile)
+- `gem_client/`: Client trait abstraction; implementations: `ReqwestClient` in `gem_reqwest` (backend) and `AlienProvider` (mobile)
+- `gem_reqwest/`: reqwest-backed `ReqwestClient`, `ReqwestGrpcTransport` and `NativeProvider` for server apps, tools and live tests; crates on the app path never depend on it
 - `http_server/`: the hyper accept loop with graceful drain, shutdown signal, JSON error bodies, panic and timeout layers, security headers and per-route HTTP metrics shared by `api`, `daemon` and `dynode`
 - `gem_jsonrpc/`: Internal JSON-RPC client library (replaces external alloy dependencies)
 - `gem_hash/`: Hashing utilities for blockchain operations
+- `gem_fluent/`: Reader for the Fluent subset our `.ftl` files use, shared by `localizer` and the app string generator
 - `chain_primitives/`: Primitive types specific to blockchain operations
 - `chain_traits/`: Common traits for blockchain implementations
 
@@ -58,7 +59,7 @@ Individual `gem_*` crates for each blockchain with unified RPC client patterns:
 - `signer/`: Cryptographic signing operations for transactions across multiple blockchain types
 
 ### Data & Storage
-- `primitives/`: Central types and models shared across the system
+- `primitives/`: Models shared across crates: what the apps and the server exchange, every type `just generate-models` reads (`Model` derives and `remote_types.yml` entries), and the types storage and domain crates hand to `services`. Code with one owning crate lives in that crate, so an edit to it does not rebuild every crate that depends on `primitives`
 - `storage/`: Database models, migrations, and data access layer using Diesel ORM
 - `cacher/`: Caching layer for improved performance
 
@@ -86,6 +87,8 @@ Individual `gem_*` crates for each blockchain with unified RPC client patterns:
 - `streamer/`: Real-time data streaming utilities
 - `gem_tracing/`: Logging and tracing infrastructure
 - `settings/`: Configuration management
+- `links/`: The links the app opens: deep links, WalletConnect links and the `UrlAction` that routes them
+- `sign_in/`: Domain and host parsing for Sign-In with Ethereum and Sign-In with Solana messages and the WalletConnect origin checks
 - `chain_providers/`: Builds each chain's provider and runs node checks
 
 ## Key Dependency Relationships
@@ -106,11 +109,11 @@ apps/ (api, daemon, dynode)
   ├── services/    ← backend orchestration and infra construction
   ├── storage/     ← Diesel ORM + PostgreSQL
   ├── prices/      ← price providers and alert rules
-  ├── gem_client/  ← ReqwestClient for backend HTTP
+  ├── gem_reqwest/ ← ReqwestClient for backend HTTP
   └── primitives/  ← shared models
 ```
 
-`primitives/` is the root dependency — nearly every crate imports it. Changes there ripple everywhere. `gem_client/` has two implementations: `ReqwestClient` (backend) and `AlienProvider` (mobile via gemstone).
+`primitives/` is the root dependency — nearly every crate imports it. Changes there ripple everywhere. `gem_client/` has two implementations: `ReqwestClient` in `gem_reqwest` (backend) and `AlienProvider` (mobile via gemstone).
 
 ## Technology Stack
 

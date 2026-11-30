@@ -1,9 +1,8 @@
 use crate::constants::{DEFAULT_SWAP_GAS_LIMIT, TOKEN_TRANSFER_GAS_LIMIT, TRANSFER_GAS_LIMIT};
 use crate::fee_calculator::{get_fee_history_blocks, get_reward_percentiles};
-use crate::provider::preload_mapper::{
-    bigint_to_hex_string, bytes_to_hex_string, calculate_gas_limit_with_increase, get_extra_fee_gas_limit, get_transaction_params, map_transaction_fee_rates, map_transaction_preload, pending_permit_gas_limit,
-};
+use crate::provider::preload_mapper::{bigint_to_hex_string, bytes_to_hex_string, calculate_gas_limit_with_increase, map_transaction_fee_rates, map_transaction_preload, pending_permit_gas_limit, requested_gas_limit};
 use crate::rpc::EthereumProvider;
+use crate::transaction_params::{TransactionCalls, transaction_calls};
 #[cfg(feature = "rpc")]
 use async_trait::async_trait;
 #[cfg(feature = "rpc")]
@@ -14,6 +13,7 @@ use num_bigint::BigInt;
 #[cfg(feature = "rpc")]
 use primitives::ContractCallData;
 use primitives::GasPriceType;
+use primitives::hex;
 #[cfg(feature = "rpc")]
 use primitives::{AssetId, FeeRate, TransactionFee, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput};
 #[cfg(feature = "rpc")]
@@ -33,7 +33,7 @@ impl<C: Client + Clone> ChainTransactionLoad for EthereumProvider<C> {
     }
 
     async fn get_transaction_preload(&self, input: TransactionPreloadInput) -> Result<TransactionLoadMetadata, Box<dyn Error + Sync + Send>> {
-        let nonce = self.get_transaction_count(&input.sender_address).await?;
+        let nonce = self.get_nonce(&input.sender_address).await?;
         let chain_id = self.chain.to_chain().network_id().to_string();
 
         map_transaction_preload(nonce, chain_id)
@@ -53,12 +53,13 @@ impl<C: Client + Clone> ChainTransactionLoad for EthereumProvider<C> {
 #[cfg(feature = "rpc")]
 impl<C: Client + Clone> EthereumProvider<C> {
     pub async fn map_transaction_load(&self, input: TransactionLoadInput) -> Result<TransactionLoadData, Box<dyn Error + Sync + Send>> {
-        let params = match &input.input_type {
-            TransactionInputType::Stake { stake_type, .. } => self.provider.encode_stake(stake_type, &input.value_as_bigint())?,
-            _ => get_transaction_params(&input)?,
+        let calls = match &input.input_type {
+            TransactionInputType::Stake { stake_type, .. } => TransactionCalls::Call(self.provider.encode_stake(stake_type, &input.value_as_bigint())?),
+            _ => transaction_calls(&input)?,
         };
+        let params = calls.first();
 
-        let gas_limit = match pending_permit_gas_limit(&input)? {
+        let gas_limit = match pending_permit_gas_limit(&input)?.or_else(|| requested_gas_limit(&input)) {
             Some(gas_limit) => gas_limit,
             None => {
                 let estimate = self
@@ -67,7 +68,7 @@ impl<C: Client + Clone> EthereumProvider<C> {
                 calculate_gas_limit_with_increase(bigint_from_hex_str(&estimate)?)
             }
         };
-        let fee = self.provider.calculate_fee(&input, &params, &gas_limit).await?;
+        let fee = self.provider.calculate_fee(&input, &calls, &gas_limit).await?;
 
         let metadata = if let TransactionInputType::Stake { .. } = &input.input_type {
             match input.metadata {
@@ -75,7 +76,7 @@ impl<C: Client + Clone> EthereumProvider<C> {
                     nonce,
                     chain_id,
                     contract_call: Some(ContractCallData {
-                        contract_address: params.to,
+                        contract_address: params.to.clone(),
                         call_data: hex::encode(&params.data),
                         approval: None,
                         gas_limit: None,
@@ -92,8 +93,8 @@ impl<C: Client + Clone> EthereumProvider<C> {
 }
 
 #[cfg(feature = "rpc")]
-pub fn calculate_fee(input: &TransactionLoadInput, gas_limit: &BigInt) -> Result<TransactionFee, Box<dyn Error + Sync + Send>> {
-    let fee_gas_limit = gas_limit + get_extra_fee_gas_limit(input)?;
+pub fn calculate_fee(input: &TransactionLoadInput, calls: &TransactionCalls, gas_limit: &BigInt) -> Result<TransactionFee, Box<dyn Error + Sync + Send>> {
+    let fee_gas_limit = gas_limit + calls.approved_call_gas_limit();
     let fee = input.gas_price.total_fee() * fee_gas_limit;
 
     Ok(TransactionFee::new_gas_price_type(
@@ -108,7 +109,10 @@ pub fn calculate_fee(input: &TransactionLoadInput, gas_limit: &BigInt) -> Result
 #[cfg(all(test, feature = "rpc"))]
 mod tests {
     use super::*;
-    use primitives::{Asset, AssetId, Chain, TransactionInputType, swap::SwapData};
+    use crate::rpc::EthereumClient;
+    use gem_jsonrpc::testkit::mock_jsonrpc_client;
+    use primitives::{Asset, AssetId, Chain, EVMChain, TransactionInputType, TransferDataExtra, swap::SwapData};
+    use serde_json::Value;
 
     #[test]
     fn test_calculate_fee_swap_approval_keeps_transaction_gas_limit() -> Result<(), Box<dyn std::error::Error + Sync + Send>> {
@@ -123,11 +127,28 @@ mod tests {
         );
         let approval_gas_limit = BigInt::from(80_000u64);
         let swap_gas_limit = BigInt::from(200_000u64);
-        let fee = calculate_fee(&input, &approval_gas_limit)?;
+        let fee = calculate_fee(&input, &transaction_calls(&input)?, &approval_gas_limit)?;
 
         assert_eq!(fee.gas_limit, approval_gas_limit);
         assert_eq!(fee.fee, input.gas_price.total_fee() * (&approval_gas_limit + swap_gas_limit));
         assert_eq!(fee.fee_asset, AssetId::from_chain(Chain::Ethereum));
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_map_transaction_load_uses_the_requested_gas_limit() -> Result<(), Box<dyn std::error::Error + Sync + Send>> {
+        let provider = EthereumProvider::new_rpc_only(EthereumClient::new(mock_jsonrpc_client(|_, _| Ok(Value::from("0xc350"))), EVMChain::Ethereum));
+        let load = |gas_limit: Option<u64>| {
+            let extra = TransferDataExtra {
+                gas_limit: gas_limit.map(BigInt::from),
+                ..TransferDataExtra::mock()
+            };
+            provider.map_transaction_load(TransactionLoadInput::mock_evm(TransactionInputType::mock_generic(Asset::mock_eth(), extra), "0"))
+        };
+
+        assert_eq!(load(Some(300_000)).await?.fee.gas_limit, BigInt::from(300_000), "the dapp's gas limit is shown and signed, not the estimate");
+        assert_eq!(load(None).await?.fee.gas_limit, BigInt::from(75_000), "without a dapp limit the estimate with its increase is used");
 
         Ok(())
     }

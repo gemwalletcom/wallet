@@ -1,19 +1,19 @@
-use crate::formatted_number::{GemFormattedNumber, GemValueTone, value_tone};
+use crate::formatted_number::{GemFormattedNumber, GemValueTone};
 use crate::models::custom_types::GemBigInt;
 use crate::models::list::{GemListRow, GemListRowTitle};
 use crate::percentage::GemPercentageStyle;
-use crate::perpetual::GemAutocloseEstimator;
 use crate::perpetual::GemPerpetual;
 use crate::precision::GemCurrencyStyle;
 use crate::services::amount::model::GemNumberFormat;
 use crate::services::amount::rules::plain_number;
 use crate::services::error::GemServiceError;
 use crate::services::localization::GemLocalizedText;
+use crate::services::perpetual::autoclose_validator::{AutocloseEstimator, AutocloseValidation, AutocloseValidator};
 use crate::services::perpetual::model::GemPerpetualPositionRow;
 use crate::services::transfer::GemTransferData;
 use primitives::known_assets::HYPERCORE_PERPETUAL_USDC;
 use primitives::perpetual::{CancelOrderData, PerpetualModifyConfirmData, PerpetualModifyPositionType, TPSLOrderData};
-use primitives::{Asset, AutocloseValidation, AutocloseValidator, Currency, Perpetual, PerpetualDirection, PerpetualPosition, PerpetualProvider, PerpetualType, TpslType};
+use primitives::{Asset, Currency, Perpetual, PerpetualDirection, PerpetualPosition, PerpetualProvider, PerpetualType, TpslType};
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemAutocloseField {
@@ -78,16 +78,14 @@ pub struct GemAutocloseFieldState {
     pub validation: AutocloseValidation,
 }
 
-fn autoclose_field_state(field: GemAutocloseField, text: String, estimator: &GemAutocloseEstimator, shows_errors: bool) -> GemAutocloseFieldState {
-    let estimate = field.price.map(|price| {
-        let percent = GemFormattedNumber::percentage(estimator.roe(price), GemPercentageStyle::Signed);
-        match estimator.has_size() {
-            true => GemLocalizedText::Pnl {
-                amount: GemFormattedNumber::signed_currency(estimator.pnl(price), Currency::USD, GemCurrencyStyle::Currency),
-                percent,
-            },
-            false => GemLocalizedText::Number { number: percent },
-        }
+fn autoclose_field_state(field: GemAutocloseField, text: String, estimator: &AutocloseEstimator, shows_errors: bool) -> GemAutocloseFieldState {
+    let percent = field.price.map(|price| GemFormattedNumber::percentage(estimator.roe(price), GemPercentageStyle::Signed));
+    let estimate = field.price.zip(percent.clone()).map(|(price, percent)| match estimator.has_size() {
+        true => GemLocalizedText::Pnl {
+            amount: GemFormattedNumber::signed_currency(estimator.pnl(price), Currency::USD, GemCurrencyStyle::Currency),
+            percent,
+        },
+        false => GemLocalizedText::Number { number: percent },
     });
     GemAutocloseFieldState {
         tpsl_type: field.tpsl_type,
@@ -97,7 +95,7 @@ fn autoclose_field_state(field: GemAutocloseField, text: String, estimator: &Gem
             false => GemLocalizedText::ExpectedLoss,
         },
         estimate,
-        tone: field.price.map(|price| value_tone(estimator.roe(price))).unwrap_or(GemValueTone::Neutral),
+        tone: percent.map_or(GemValueTone::Neutral, |percent| percent.tone),
         suggestions: estimator
             .percent_suggestions()
             .into_iter()
@@ -321,11 +319,11 @@ impl GemAutocloseSession {
         session.with_text(TpslType::TakeProfit, take_profit).with_text(TpslType::StopLoss, stop_loss)
     }
 
-    fn estimator(&self) -> GemAutocloseEstimator {
+    fn estimator(&self) -> AutocloseEstimator {
         let direction = self.modify.direction.clone();
         match self.estimate.is_open {
-            true => GemAutocloseEstimator::for_open(self.estimate.entry_price, self.estimate.size, self.estimate.leverage, direction),
-            false => GemAutocloseEstimator::new(self.estimate.entry_price, self.estimate.size, direction, self.estimate.leverage),
+            true => AutocloseEstimator::for_open(self.estimate.entry_price, self.estimate.size, self.estimate.leverage, direction),
+            false => AutocloseEstimator::new(self.estimate.entry_price, self.estimate.size, direction, self.estimate.leverage),
         }
     }
 
@@ -510,12 +508,12 @@ mod tests {
 
     #[test]
     fn test_each_platform_gates_confirm_the_way_its_policy_says() {
-        let changed = GemAutocloseModify::mock(GemAutocloseField::mock(Some(110.0), Some(100.0), true, None), GemAutocloseField::mock(None, None, true, None));
+        let invalid = GemAutocloseModify::mock(GemAutocloseField::mock(Some(110.0), Some(100.0), false, None), GemAutocloseField::mock(None, None, true, None));
         let prices = GemAutoclosePrices { entry: Some(100.0), market: 110.0 };
-        let ios = GemAutocloseSession::new(changed.clone(), GemAutocloseConfirmPolicy::WhenBuildable, prices.clone(), PerpetualProvider::Hypercore, 2, None, GemAutocloseEstimate::mock());
-        let android = GemAutocloseSession::new(changed, GemAutocloseConfirmPolicy::UntilSubmitted, prices, PerpetualProvider::Hypercore, 2, None, GemAutocloseEstimate::mock());
+        let ios = GemAutocloseSession::new(invalid.clone(), GemAutocloseConfirmPolicy::WhenBuildable, prices.clone(), PerpetualProvider::Hypercore, 2, None, GemAutocloseEstimate::mock());
+        let android = GemAutocloseSession::new(invalid, GemAutocloseConfirmPolicy::UntilSubmitted, prices, PerpetualProvider::Hypercore, 2, None, GemAutocloseEstimate::mock());
 
-        assert_eq!(ios.view_state().confirm_enabled, ios.modify.is_complete());
+        assert!(!ios.view_state().confirm_enabled, "an invalid price cannot be built");
         assert_eq!(
             ios.view_state().price_rows,
             vec![
@@ -532,7 +530,7 @@ mod tests {
             ]
         );
         assert!(android.view_state().confirm_enabled, "a pending change is enough before a submit");
-        assert_eq!(android.on_submit_attempt().view_state().confirm_enabled, android.modify.is_complete());
+        assert!(!android.on_submit_attempt().view_state().confirm_enabled, "after a submit the invalid price keeps confirm off");
     }
 
     #[test]
@@ -624,7 +622,7 @@ mod tests {
 
     #[test]
     fn test_a_field_estimates_from_any_typed_price_and_names_its_outcome() {
-        let estimator = GemAutocloseEstimator::new(100.0, 2.0, PerpetualDirection::Long, 5);
+        let estimator = AutocloseEstimator::new(100.0, 2.0, PerpetualDirection::Long, 5);
         let profit = autoclose_field_state(GemAutocloseField::mock(Some(120.0), None, true, None), String::new(), &estimator, true);
         let loss = autoclose_field_state(GemAutocloseField::mock(Some(80.0), None, false, None), String::new(), &estimator, true);
         let empty = autoclose_field_state(GemAutocloseField::mock(None, None, false, None), String::new(), &estimator, true);
@@ -636,6 +634,11 @@ mod tests {
         assert_eq!(loss.tone, GemValueTone::Negative);
         assert_eq!(empty.estimate, None);
         assert_eq!(empty.tone, GemValueTone::Neutral);
+        assert_eq!(
+            autoclose_field_state(GemAutocloseField::mock(Some(100.0001), None, true, None), String::new(), &estimator, true).tone,
+            GemValueTone::Neutral,
+            "an estimate that reads +0.00% is not coloured as a profit"
+        );
         assert!(profit.suggestions.iter().all(|value| value.unit == crate::formatted_number::GemNumberUnit::Percent));
         assert_eq!(
             autoclose_field_state(GemAutocloseField::mock(Some(80.0), None, false, None), String::new(), &estimator, false).validation,

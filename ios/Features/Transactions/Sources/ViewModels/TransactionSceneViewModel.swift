@@ -3,10 +3,10 @@
 import Components
 import Foundation
 import struct Gemstone.GemAddressRow
+import struct Gemstone.GemGroup
 import enum Gemstone.GemInfoTopic
 import enum Gemstone.GemLoadState
 import struct Gemstone.GemSwapAgain
-import enum Gemstone.GemTransactionDetailRow
 import struct Gemstone.GemTransactionDetailRows
 import protocol Gemstone.GemTransactionDetailsServiceProtocol
 import enum Gemstone.GemTransactionHeaderAction
@@ -92,8 +92,8 @@ public final class TransactionSceneViewModel {
 // MARK: - Sections
 
 public extension TransactionSceneViewModel {
-    var sections: [ListSection<GemTransactionDetailRow>] {
-        rows.map { transactionDetailSections(rows: $0).map(ListSection.init) } ?? []
+    var sections: [GemGroup] {
+        rows.map { transactionDetailSections(rows: $0) } ?? []
     }
 }
 

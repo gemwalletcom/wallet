@@ -1,9 +1,11 @@
+pub mod client;
 pub mod error;
 pub mod model;
 mod public_key;
 mod rules;
 pub mod sign_message;
 pub mod signer;
+pub(crate) mod simulation;
 pub mod store;
 #[cfg(test)]
 pub(crate) mod testkit;
@@ -11,13 +13,13 @@ pub(crate) mod testkit;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use chrono::{DateTime, Utc};
 use gem_wallet_connect::{WalletConnectVerifier, validate_domain, validate_sign_message_account};
-use primitives::{Account, ApplicationMetadata, Chain, Platform, Wallet, WalletConnection, WalletConnectionSession, WalletConnectionSessionProposal, WalletConnectionVerificationStatus};
+use primitives::{Account, ApplicationMetadata, Chain, DateTime, Platform, Wallet, WalletConnection, WalletConnectionSession, WalletConnectionSessionProposal, WalletConnectionVerificationStatus};
 
 use crate::application;
 use crate::config::docs::DocsUrl;
 use crate::gateway::GemGateway;
+use crate::models::list::{GemGroup, GemGroupList, GemListItem};
 use crate::models::state::GemListPhase;
 use crate::services::GemScanService;
 use crate::services::assets::GemAssetsService;
@@ -27,14 +29,16 @@ use crate::services::error_text::GemErrorText;
 use crate::services::scan::rules::{self as scan_rules, SignMessageVerdict};
 use crate::services::simulation::GemSimulationService;
 use crate::services::wallet_session::GemWalletSessionService;
-use crate::wallet_connect::WalletConnect;
-use gem_wallet_connect::{WalletConnectAction, WalletConnectChainOperation, WalletConnectTransactionType};
+use gem_wallet_connect::{
+    WalletConnectAction, WalletConnectChainOperation, WalletConnectRequest, WalletConnectRequestHandler, WalletConnectResponseHandler, WalletConnectTransaction, WalletConnectTransactionType, config_session_properties, decode_sign_message,
+};
+use wallet_connect_protocol::sign::Reason;
 
+pub use client::{GemWalletConnectAuthMessage, GemWalletConnectAuthentication, GemWalletConnectClient, GemWalletConnectEvent, GemWalletConnectListener, GemWalletConnectProposal, GemWalletConnectRelay, wallet_connect_relay};
 pub use error::GemWalletConnectError;
 pub use model::{
-    GemConnection, GemConnectionDetails, GemConnectionSection, GemConnectionsView, GemSessionApproval, GemSessionProposal, GemSignerFailure, GemWalletConnectAuthAccount, GemWalletConnectFailure, GemWalletConnectMessageRequest,
-    GemWalletConnectOutcome, GemWalletConnectRejection, GemWalletConnectRejectionReason, GemWalletConnectResponse, GemWalletConnectRpcError, GemWalletConnectSessionRequest, GemWalletConnectTransactionAction,
-    GemWalletConnectTransactionRequest,
+    GemConnection, GemConnectionDetails, GemConnectionsView, GemSessionApproval, GemSessionProposal, GemSignerFailure, GemWalletConnectAuthAccount, GemWalletConnectFailure, GemWalletConnectMessageRequest, GemWalletConnectOutcome,
+    GemWalletConnectRejectionReason, GemWalletConnectResponse, GemWalletConnectSessionRequest, GemWalletConnectTransactionAction, GemWalletConnectTransactionRequest,
 };
 pub use sign_message::{GemSignMessagePreview, GemSignMessageService};
 pub use signer::GemWalletConnectSigner;
@@ -42,7 +46,6 @@ pub use store::GemConnectionStore;
 
 #[derive(uniffi::Object)]
 pub struct GemWalletConnectService {
-    wallet_connect: WalletConnect,
     simulation: Arc<GemSimulationService>,
     scanner: Arc<GemScanService>,
     store: Arc<dyn GemConnectionStore>,
@@ -75,7 +78,6 @@ impl GemWalletConnectService {
         platform: Platform,
     ) -> Self {
         Self {
-            wallet_connect: WalletConnect::new(),
             simulation,
             scanner,
             store,
@@ -88,45 +90,8 @@ impl GemWalletConnectService {
         }
     }
 
-    pub fn should_process_proposal(&self, proposer_public_key: String) -> bool {
-        self.should_process_message(rules::proposal_message_id(&proposer_public_key))
-    }
-
-    pub async fn add_connection(&self, connection: WalletConnection) -> Result<(), GemServiceError> {
-        self.store.add_connection(connection).await
-    }
-
-    pub async fn update_sessions(&self, sessions: Vec<WalletConnectionSession>) -> Result<(), GemServiceError> {
-        let local = self.store.get_sessions().await?;
-        let delete_ids = rules::sessions_to_delete(&local, &sessions);
-        if !delete_ids.is_empty() {
-            self.store.delete_sessions(delete_ids).await?;
-        }
-        for session in rules::sessions_to_update(&local, sessions) {
-            self.store.update_session(session).await?;
-        }
-        Ok(())
-    }
-
-    pub async fn config_session_properties(&self, properties: HashMap<String, String>, caip2_chains: Vec<String>, accounts: Vec<Account>) -> HashMap<String, String> {
-        let accounts = self.with_public_keys(accounts, &rules::parse_known_chains(&caip2_chains)).await;
-        self.wallet_connect.config_session_properties(properties, caip2_chains, accounts)
-    }
-
-    pub fn authentication_accounts(&self, chain_ids: Vec<String>, wallet: Wallet) -> Vec<GemWalletConnectAuthAccount> {
-        rules::authentication_accounts(&chain_ids, &wallet)
-    }
-
-    pub fn authentication_methods(&self) -> Vec<String> {
-        rules::authentication_methods()
-    }
-
     pub async fn has_sessions(&self) -> Result<bool, GemServiceError> {
         Ok(!self.store.get_sessions().await?.is_empty())
-    }
-
-    pub async fn delete_session(&self, session_id: String) -> Result<(), GemServiceError> {
-        self.store.delete_sessions(vec![session_id]).await
     }
 
     pub async fn prepare_session_proposal(
@@ -148,7 +113,6 @@ impl GemWalletConnectService {
         let wallets = rules::session_wallets(wallets, &required, &optional);
         let default_wallet = rules::default_wallet(&wallets, current_wallet_id).ok_or(GemWalletConnectError::UnsupportedWallets)?;
         Ok(GemSessionProposal {
-            can_choose_wallet: crate::services::wallet_session::rules::can_choose_wallet(&wallets),
             proposal: WalletConnectionSessionProposal { default_wallet, wallets, metadata },
             verification_status,
         })
@@ -167,16 +131,18 @@ impl GemWalletConnectService {
     }
 
     pub fn connections_view(&self, connections: Vec<WalletConnection>) -> GemConnectionsView {
-        let sections: Vec<GemConnectionSection> = rules::connection_groups(connections)
+        let groups: Vec<GemGroup> = rules::connection_groups(connections)
             .into_iter()
-            .map(|(wallet, connections)| GemConnectionSection {
-                title: wallet.name,
-                connections: connections.into_iter().map(|connection| self.gem_connection(connection)).collect(),
+            .map(|(wallet, connections)| {
+                let items = connections.into_iter().map(|connection| GemListItem::Connection { connection: self.gem_connection(connection) }).collect();
+                GemGroup::named(wallet.id.id(), wallet.name, items)
             })
             .collect();
         GemConnectionsView {
-            phase: GemListPhase::local(!sections.is_empty(), empty_state(GemEmptyStateKind::WalletConnect)),
-            sections,
+            list: GemGroupList {
+                phase: GemListPhase::local(!groups.is_empty(), empty_state(GemEmptyStateKind::WalletConnect)),
+                groups,
+            },
             docs_url: DocsUrl::WalletConnect.url_for(self.platform),
         }
     }
@@ -187,12 +153,26 @@ impl GemWalletConnectService {
             connection: self.gem_connection(connection),
         }
     }
+}
 
-    pub fn application_metadata(&self, name: String, description: String, url: String, icons: Vec<String>) -> ApplicationMetadata {
-        rules::application_metadata(name, description, url, icons)
+impl GemWalletConnectService {
+    pub(crate) async fn add_connection(&self, connection: WalletConnection) -> Result<(), GemServiceError> {
+        self.store.add_connection(connection).await
     }
 
-    pub fn session_approval(&self, wallet: Wallet) -> GemSessionApproval {
+    pub(crate) async fn update_sessions(&self, sessions: Vec<WalletConnectionSession>) -> Result<(), GemServiceError> {
+        let local = self.store.get_sessions().await?;
+        let delete_ids = rules::sessions_to_delete(&local, &sessions);
+        if !delete_ids.is_empty() {
+            self.store.delete_sessions(delete_ids).await?;
+        }
+        for session in rules::sessions_to_update(&local, sessions) {
+            self.store.update_session(session).await?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn session_approval(&self, wallet: Wallet) -> GemSessionApproval {
         let chains = rules::session_chains(&wallet, &rules::supported_chains());
         let accounts = wallet.accounts.into_iter().filter(|account| chains.contains(&account.chain)).collect();
         GemSessionApproval {
@@ -203,16 +183,26 @@ impl GemWalletConnectService {
         }
     }
 
-    pub fn session(&self, topic: String, accounts: Vec<String>, expire_at: i64, metadata: ApplicationMetadata) -> Result<WalletConnectionSession, GemServiceError> {
-        let chains = rules::account_chains(&accounts);
-        let expire_at = DateTime::<Utc>::from_timestamp(expire_at, 0).ok_or_else(|| GemServiceError::InvalidInput {
-            msg: format!("invalid session expiry {expire_at}"),
-        })?;
-        Ok(rules::session(topic, chains, expire_at, metadata))
+    pub(crate) fn session(&self, topic: String, accounts: Vec<String>, expire_at: i64, metadata: ApplicationMetadata) -> WalletConnectionSession {
+        rules::session(topic, rules::account_chains(&accounts), DateTime::from_timestamp(expire_at), metadata)
     }
 
-    pub fn session_rejection(&self, reason: GemWalletConnectRejectionReason) -> GemWalletConnectRejection {
-        rules::session_rejection(reason)
+    pub async fn config_session_properties(&self, properties: HashMap<String, String>, caip2_chains: Vec<String>, accounts: Vec<Account>) -> HashMap<String, String> {
+        let chains = rules::parse_known_chains(&caip2_chains);
+        let accounts = self.with_public_keys(accounts, &chains).await;
+        config_session_properties(properties, &chains, &accounts)
+    }
+
+    pub fn authentication_accounts(&self, chain_ids: Vec<String>, wallet: Wallet) -> Vec<GemWalletConnectAuthAccount> {
+        rules::authentication_accounts(&chain_ids, &wallet)
+    }
+
+    pub fn authentication_methods(&self) -> Vec<String> {
+        rules::authentication_methods()
+    }
+
+    pub async fn delete_session(&self, session_id: String) -> Result<(), GemServiceError> {
+        self.store.delete_sessions(vec![session_id]).await
     }
 
     pub async fn request_outcome(&self, request: GemWalletConnectSessionRequest) -> GemWalletConnectOutcome {
@@ -220,29 +210,28 @@ impl GemWalletConnectService {
             return GemWalletConnectOutcome::Ignored;
         }
         let expiry = request.expiry;
-        if rules::is_expired(expiry, Utc::now()) {
+        if rules::is_expired(expiry, DateTime::now()) {
             return GemWalletConnectOutcome::expired();
         }
         let Ok(connection) = self.connection(&request.topic).await else {
             return GemWalletConnectOutcome::rejected();
         };
         let domain = connection.session.metadata.url;
-        if self.is_origin_rejected(domain.clone(), request.origin, request.validation) {
+        if self.is_origin_rejected(domain.clone(), request.origin.clone(), request.validation.clone()) {
             return GemWalletConnectOutcome::failed(GemWalletConnectFailure::MaliciousOrigin);
         }
-        let Some(chain_id) = request.chain_id else {
+        let Some(chain_id) = request.chain_id.clone() else {
             return GemWalletConnectOutcome::rejected();
         };
-        match self.request_response(request.topic, request.method, request.params, chain_id, domain, expiry).await {
+        match self.request_response(&request, chain_id, domain).await {
             Ok(outcome) => outcome,
-            Err(_) if rules::is_expired(expiry, Utc::now()) => GemWalletConnectOutcome::expired(),
+            Err(GemServiceError::Expired) => GemWalletConnectOutcome::expired(),
+            Err(_) if rules::is_expired(expiry, DateTime::now()) => GemWalletConnectOutcome::expired(),
             Err(GemServiceError::Cancelled) => GemWalletConnectOutcome::rejected(),
             Err(error) => GemWalletConnectOutcome::failed(GemWalletConnectFailure::Failed { error: error.text() }),
         }
     }
-}
 
-impl GemWalletConnectService {
     pub fn should_process_message(&self, message_id: String) -> bool {
         let mut seen = self.seen_messages.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         rules::record_seen_message(&mut seen, message_id, SEEN_MESSAGES_LIMIT)
@@ -252,9 +241,16 @@ impl GemWalletConnectService {
         rules::is_origin_rejected(&WalletConnectVerifier::validate_origin(metadata_url, origin, validation))
     }
 
-    async fn request_response(&self, topic: String, method: String, params: String, chain_id: String, domain: String, expiry: Option<u64>) -> Result<GemWalletConnectOutcome, GemServiceError> {
-        let action = self.wallet_connect.parse_request(topic.clone(), method, params, chain_id, domain.clone())?;
-        let session_id = topic;
+    async fn request_response(&self, request: &GemWalletConnectSessionRequest, chain_id: String, domain: String) -> Result<GemWalletConnectOutcome, GemServiceError> {
+        let action = WalletConnectRequestHandler::parse_request(WalletConnectRequest {
+            topic: request.topic.clone(),
+            method: request.method.clone(),
+            params: request.params.clone(),
+            chain_id: Some(chain_id),
+            domain: domain.clone(),
+        })
+        .map_err(GemServiceError::core)?;
+        let session_id = request.topic.clone();
         let response = match action {
             WalletConnectAction::SignMessage { chain, sign_type, data } => {
                 let (connection, account) = self.connection_account(&session_id, chain).await?;
@@ -262,19 +258,20 @@ impl GemWalletConnectService {
                 let simulation = self.simulation.simulate_sign_message(chain, sign_type.clone(), data.clone(), domain.clone()).await?;
                 let payload = scan_rules::sign_message_payload(chain, &account.address, &simulation, domain);
                 let (assets, scan) = futures::join!(self.assets.ensure_simulation_assets(simulation.asset_ids()), self.scanner.scan(payload.clone()));
-                let assets = assets?;
+                let assets = assets?.into_iter().map(|basic| basic.asset).collect();
                 let simulation = match scan_rules::sign_message_verdict(scan.as_ref(), &payload) {
                     SignMessageVerdict::MaliciousWebsite => return Ok(GemWalletConnectOutcome::failed(GemWalletConnectFailure::MaliciousOrigin)),
                     SignMessageVerdict::SuspiciousSpender => scan_rules::with_suspicious_spender(simulation),
                     SignMessageVerdict::Allowed => simulation,
                 };
-                let message = self.wallet_connect.decode_sign_message(chain, sign_type, data);
-                self.ensure_live(expiry)?;
+                let message = decode_sign_message(chain, sign_type, data);
+                self.ensure_live(request.expiry)?;
                 self.session.set_current_wallet_id(Some(connection.wallet.id.clone()))?;
                 let signature = self
                     .signer
                     .sign_message(GemWalletConnectMessageRequest {
                         session_id,
+                        request_id: request.request_id.clone(),
                         chain,
                         wallet: connection.wallet,
                         account,
@@ -284,32 +281,38 @@ impl GemWalletConnectService {
                         assets,
                     })
                     .await?;
-                self.wallet_connect.encode_sign_message(chain, signature)
+                WalletConnectResponseHandler::encode_sign_message(chain.chain_type(), signature)
             }
             WalletConnectAction::SignTransaction { chain, transaction_type, data } => {
-                let transaction_id = self.sign_transaction(session_id, chain, transaction_type, data, GemWalletConnectTransactionAction::Sign, expiry).await?;
-                self.wallet_connect.encode_sign_transaction(chain, transaction_id)
+                let transaction_id = self.sign_transaction(request, chain, transaction_type, data, GemWalletConnectTransactionAction::Sign).await?;
+                WalletConnectResponseHandler::encode_sign_transaction(chain.chain_type(), transaction_id)
             }
             WalletConnectAction::SignAllTransactions { chain, transaction_type, transactions } => {
-                let [data] = transactions.as_slice() else {
-                    return Err(GemServiceError::Unsupported {
-                        msg: "signAllTransactions with multiple transactions is not yet supported".to_string(),
-                    });
-                };
-                let signed = self.sign_transaction(session_id, chain, transaction_type, data.clone(), GemWalletConnectTransactionAction::Sign, expiry).await?;
-                self.wallet_connect.encode_sign_all_transactions(vec![signed])
+                let (connection, account) = self.connection_account(&request.topic, chain).await?;
+                let transactions = transactions
+                    .into_iter()
+                    .map(|data| Ok((self.read_transaction(&account, &transaction_type, &data)?, data)))
+                    .collect::<Result<Vec<_>, GemServiceError>>()?;
+                let mut signed = Vec::with_capacity(transactions.len());
+                for (transaction, data) in transactions {
+                    signed.push(
+                        self.review_transaction(request, connection.clone(), account.clone(), transaction_type.clone(), data, transaction, GemWalletConnectTransactionAction::Sign)
+                            .await?,
+                    );
+                }
+                WalletConnectResponseHandler::encode_sign_all_transactions(signed)
             }
             WalletConnectAction::SendTransaction { chain, transaction_type, data } => {
-                let transaction_id = self.sign_transaction(session_id, chain, transaction_type, data, GemWalletConnectTransactionAction::Send, expiry).await?;
-                self.wallet_connect.encode_send_transaction(chain, transaction_id)
+                let transaction_id = self.sign_transaction(request, chain, transaction_type, data, GemWalletConnectTransactionAction::Send).await?;
+                WalletConnectResponseHandler::encode_send_transaction(chain.chain_type(), transaction_id)
             }
             WalletConnectAction::GetAccounts { chain } => {
                 let accounts = self.get_accounts(&session_id, chain).await?;
-                self.wallet_connect.encode_get_accounts(chain, accounts)
+                WalletConnectResponseHandler::encode_get_accounts(chain.chain_type(), &accounts)
             }
             WalletConnectAction::ChainOperation { operation } => return self.chain_operation(&session_id, operation).await,
             WalletConnectAction::Unsupported { .. } => {
-                return Ok(GemWalletConnectOutcome::respond_error(rules::method_not_found_error()));
+                return Ok(GemWalletConnectOutcome::respond_error(Reason::method_not_found()));
             }
         };
         Ok(GemWalletConnectOutcome::Respond {
@@ -317,18 +320,37 @@ impl GemWalletConnectService {
         })
     }
 
-    async fn sign_transaction(&self, session_id: String, chain: Chain, transaction_type: WalletConnectTransactionType, data: String, action: GemWalletConnectTransactionAction, expiry: Option<u64>) -> Result<String, GemServiceError> {
-        let (connection, account) = self.connection_account(&session_id, chain).await?;
-        let transaction = self.wallet_connect.decode_send_transaction(transaction_type.clone(), data.clone())?;
-        rules::validate_transaction_sender(&transaction, &account)?;
-        let simulation = self.simulation.simulate_send_transaction(chain, transaction_type, data, &account.address).await?;
+    async fn sign_transaction(&self, request: &GemWalletConnectSessionRequest, chain: Chain, transaction_type: WalletConnectTransactionType, data: String, action: GemWalletConnectTransactionAction) -> Result<String, GemServiceError> {
+        let (connection, account) = self.connection_account(&request.topic, chain).await?;
+        let transaction = self.read_transaction(&account, &transaction_type, &data)?;
+        self.review_transaction(request, connection, account, transaction_type, data, transaction, action).await
+    }
+
+    fn read_transaction(&self, account: &Account, transaction_type: &WalletConnectTransactionType, data: &str) -> Result<WalletConnectTransaction, GemServiceError> {
+        let transaction = WalletConnectRequestHandler::decode_send_transaction(account.chain, transaction_type.clone(), data.to_string()).map_err(GemServiceError::core)?;
+        rules::validate_transaction_sender(&transaction, account)?;
+        Ok(transaction)
+    }
+
+    async fn review_transaction(
+        &self,
+        request: &GemWalletConnectSessionRequest,
+        connection: WalletConnection,
+        account: Account,
+        transaction_type: WalletConnectTransactionType,
+        data: String,
+        transaction: WalletConnectTransaction,
+        action: GemWalletConnectTransactionAction,
+    ) -> Result<String, GemServiceError> {
+        let simulation = self.simulation.simulate_send_transaction(account.chain, transaction_type, data, &account.address).await?;
         let transfer = rules::transfer_data(connection.session.metadata.clone(), transaction, &account, action)?;
-        self.ensure_live(expiry)?;
+        self.ensure_live(request.expiry)?;
         self.session.set_current_wallet_id(Some(connection.wallet.id.clone()))?;
         self.signer
             .sign_transaction(GemWalletConnectTransactionRequest {
-                session_id,
-                chain,
+                session_id: request.topic.clone(),
+                request_id: request.request_id.clone(),
+                chain: account.chain,
                 wallet: connection.wallet,
                 account,
                 session: connection.session,
@@ -340,7 +362,7 @@ impl GemWalletConnectService {
     }
 
     fn ensure_live(&self, expiry: Option<u64>) -> Result<(), GemServiceError> {
-        match rules::is_expired(expiry, Utc::now()) {
+        match rules::is_expired(expiry, DateTime::now()) {
             true => Err(GemServiceError::Cancelled),
             false => Ok(()),
         }
@@ -362,7 +384,7 @@ impl GemWalletConnectService {
         Ok(match operation {
             WalletConnectChainOperation::AddChain { chain_id } => rules::add_chain_outcome(&self.connection(session_id).await?, chain_id),
             WalletConnectChainOperation::SwitchChain { chain_id } => rules::switch_chain_outcome(&self.connection(session_id).await?, chain_id),
-            WalletConnectChainOperation::GetChainId => GemWalletConnectOutcome::respond_error(rules::method_not_found_error()),
+            WalletConnectChainOperation::GetChainId { chain_id } => rules::chain_id_outcome(chain_id),
         })
     }
 
@@ -389,6 +411,7 @@ mod tests {
     use num_bigint::BigUint;
     use primitives::testkit::signer_mock::TEST_PRIVATE_KEY_SOLANA_ADDRESS;
     use primitives::{ApprovalData, WalletId};
+    use std::time::Duration;
 
     #[test]
     fn test_the_connections_view_links_the_walletconnect_guide() {
@@ -397,9 +420,9 @@ mod tests {
 
             let view = service.connections_view(vec![]);
 
-            assert!(view.sections.is_empty());
+            assert!(view.list.groups.is_empty());
             assert_eq!(
-                view.phase,
+                view.list.phase,
                 GemListPhase::Empty {
                     state: empty_state(GemEmptyStateKind::WalletConnect)
                 },
@@ -412,17 +435,17 @@ mod tests {
     #[test]
     fn test_switch_ethereum_chain_reads_the_session_from_the_store() {
         block_on(async {
-            let service = GemWalletConnectService::mock(Ok(String::new()), Wallet::mock_with_chains(&[Chain::Ethereum, Chain::Blast])).await;
+            let service = GemWalletConnectService::mock(Ok(String::new()), Wallet::mock_with_chains(&[Chain::Ethereum, Chain::Base])).await;
             service.store.update_session(WalletConnectionSession::mock("topic", &[Chain::Ethereum])).await.unwrap();
             let request = |request_id: &str, method: &str| GemWalletConnectSessionRequest {
                 method: method.to_string(),
-                params: r#"[{"chainId":"0x13e31"}]"#.to_string(),
+                params: r#"[{"chainId":"0x2105"}]"#.to_string(),
                 ..GemWalletConnectSessionRequest::mock(request_id)
             };
 
             assert_eq!(
                 service.request_outcome(request("1", "wallet_switchEthereumChain")).await,
-                GemWalletConnectOutcome::AddSessionAccount { account: "eip155:81457:address".to_string() }
+                GemWalletConnectOutcome::AddSessionAccount { account: "eip155:8453:address".to_string() }
             );
             assert_eq!(service.request_outcome(request("2", "wallet_addEthereumChain")).await, GemWalletConnectOutcome::respond_null());
         });
@@ -466,6 +489,7 @@ mod tests {
                     let requests = signer.transactions.lock().unwrap();
                     assert_eq!(requests.len(), 1);
                     let request = &requests[0];
+                    assert_eq!(request.request_id, method, "the review knows which dapp request it answers");
                     assert_eq!(request.action, action);
                     assert_eq!(request.transfer.recipient.address, contract);
                     assert_eq!(
@@ -505,6 +529,48 @@ mod tests {
     }
 
     #[test]
+    fn test_a_solana_batch_is_reviewed_and_signed_one_transaction_at_a_time() {
+        block_on(async {
+            let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../../crates/gem_wallet_connect/testdata/solana_sign_all_transactions.json")).unwrap();
+            let transaction = fixture["transactions"][0].as_str().unwrap();
+            let batch = |transactions: &[&str]| GemWalletConnectSessionRequest {
+                method: "solana_signAllTransactions".to_string(),
+                params: serde_json::json!({ "transactions": transactions }).to_string(),
+                chain_id: Some("solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp".to_string()),
+                ..GemWalletConnectSessionRequest::mock("batch")
+            };
+            let wallet = Wallet::mock_with_accounts(vec![Account::mock(Chain::Solana, TEST_PRIVATE_KEY_SOLANA_ADDRESS)]);
+            let service_with = |result: Result<String, GemServiceError>| {
+                let signer = Arc::new(TestWalletConnectSigner::new(result));
+                (GemWalletConnectService::mock_with_signer(signer.clone(), wallet.clone(), Arc::new(crate::testkit::TestAlienProvider::with_status(200))), signer)
+            };
+
+            let (service, signer) = service_with(Ok("signed".to_string()));
+            assert_eq!(
+                service.await.request_outcome(batch(&[transaction, transaction])).await,
+                GemWalletConnectOutcome::Respond {
+                    response: GemWalletConnectResponse::Response {
+                        value: WalletConnectResponseType::Object {
+                            json: r#"{"transactions":["signed","signed"]}"#.to_string()
+                        },
+                    },
+                }
+            );
+            assert_eq!(signer.transactions.lock().unwrap().len(), 2, "each transaction gets its own review");
+
+            let (service, signer) = service_with(Err(GemServiceError::Cancelled));
+            assert_eq!(service.await.request_outcome(batch(&[transaction, transaction])).await, GemWalletConnectOutcome::rejected());
+            assert_eq!(signer.transactions.lock().unwrap().len(), 1, "a rejected review refuses the whole batch");
+
+            let (service, signer) = service_with(Ok("signed".to_string()));
+            let GemWalletConnectOutcome::Fail { .. } = service.await.request_outcome(batch(&[transaction, "not a transaction"])).await else {
+                panic!("a batch with an unreadable transaction is refused");
+            };
+            assert!(signer.transactions.lock().unwrap().is_empty(), "nothing is reviewed before every transaction reads");
+        });
+    }
+
+    #[test]
     fn test_process_siws_request_account_mismatch() {
         let wallet = Wallet::mock_with_accounts(vec![Account::mock(Chain::Solana, "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA")]);
         let service = block_on(GemWalletConnectService::mock(Err(GemServiceError::Platform { msg: "signer callback reached".to_string() }), wallet));
@@ -540,7 +606,7 @@ mod tests {
 
             let expired = service
                 .request_outcome(GemWalletConnectSessionRequest {
-                    expiry: Some((Utc::now() - chrono::TimeDelta::seconds(1)).timestamp() as u64),
+                    expiry: Some((DateTime::now() - Duration::from_secs(1)).timestamp() as u64),
                     ..GemWalletConnectSessionRequest::mock("expired")
                 })
                 .await;
@@ -548,7 +614,7 @@ mod tests {
 
             let live = service
                 .request_outcome(GemWalletConnectSessionRequest {
-                    expiry: Some((Utc::now() + chrono::TimeDelta::seconds(300)).timestamp() as u64),
+                    expiry: Some((DateTime::now() + Duration::from_secs(300)).timestamp() as u64),
                     ..GemWalletConnectSessionRequest::mock("live")
                 })
                 .await;
@@ -580,19 +646,37 @@ mod tests {
                 .await;
             assert_eq!(no_chain, GemWalletConnectOutcome::rejected());
 
-            let unsupported = service
+            let chain_id = service
                 .request_outcome(GemWalletConnectSessionRequest {
                     method: "eth_chainId".to_string(),
+                    chain_id: Some("eip155:42161".to_string()),
                     ..GemWalletConnectSessionRequest::mock("6")
                 })
                 .await;
-            assert_eq!(unsupported, GemWalletConnectOutcome::respond_error(rules::method_not_found_error()));
+            assert_eq!(
+                chain_id,
+                GemWalletConnectOutcome::Respond {
+                    response: GemWalletConnectResponse::Response {
+                        value: WalletConnectResponseType::String { value: "0xa4b1".to_string() }
+                    }
+                }
+            );
 
             let cancelled = GemWalletConnectService::mock(Err(GemServiceError::Cancelled), Wallet::mock())
                 .await
                 .request_outcome(GemWalletConnectSessionRequest::mock("7"))
                 .await;
             assert_eq!(cancelled, GemWalletConnectOutcome::rejected(), "the user's own cancel is not an error");
+
+            let expired = GemWalletConnectService::mock(Err(GemServiceError::Expired), Wallet::mock())
+                .await
+                .request_outcome(GemWalletConnectSessionRequest::mock("9"))
+                .await;
+            assert_eq!(
+                expired,
+                GemWalletConnectOutcome::expired(),
+                "a review closed by the SDK's expiry is answered as expired, even when the request carries no expiry"
+            );
 
             let failed = GemWalletConnectService::mock(Err(GemServiceError::Platform { msg: "keystore".to_string() }), Wallet::mock())
                 .await
@@ -680,6 +764,17 @@ mod tests {
     }
 
     #[test]
+    fn test_a_message_review_knows_which_dapp_request_it_answers() {
+        block_on(async {
+            let (service, signer, _) = scanned_service(None).await;
+
+            service.request_outcome(permit2_request()).await;
+
+            assert_eq!(signer.messages.lock().unwrap()[0].request_id, "permit2");
+        })
+    }
+
+    #[test]
     fn test_a_failing_scan_signs_with_the_simulation_unchanged() {
         block_on(async {
             let (service, signer, _) = scanned_service(None).await;
@@ -708,19 +803,15 @@ mod tests {
 
             assert_eq!(prepare("app.uniswap.org").await.err(), Some(GemWalletConnectError::InvalidOrigin), "a login for another site is refused");
             assert_eq!(prepare("").await.err(), Some(GemWalletConnectError::InvalidOrigin));
+            for domain in ["https://example.com/login", "app.uniswap.org@example.com", "app.uniswap.org wants you to sign in with your Ethereum account:\n@example.com"] {
+                assert_eq!(
+                    prepare(domain).await.err(),
+                    Some(GemWalletConnectError::InvalidOrigin),
+                    "the message opens with the domain as written, so only a host names the app: {domain}"
+                );
+            }
             assert_eq!(prepare("example.com").await.unwrap().verification_status, WalletConnectionVerificationStatus::Verified);
-            assert_eq!(prepare("https://EXAMPLE.com/login").await.unwrap().verification_status, WalletConnectionVerificationStatus::Verified);
-        })
-    }
-
-    #[test]
-    fn test_a_redelivered_proposal_is_processed_once() {
-        block_on(async {
-            let service = GemWalletConnectService::mock(Ok("0xsignature".to_string()), Wallet::mock()).await;
-
-            assert!(service.should_process_proposal("proposer".to_string()));
-            assert!(!service.should_process_proposal("proposer".to_string()));
-            assert!(service.should_process_proposal("another".to_string()));
+            assert_eq!(prepare("EXAMPLE.com:8443").await.unwrap().verification_status, WalletConnectionVerificationStatus::Verified);
         })
     }
 }

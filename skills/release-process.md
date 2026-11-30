@@ -18,21 +18,21 @@ Use when versioning, tagging, committing for review, rebasing, publishing, or tr
   just bump 3.1.2
   ```
 - `just bump` commits the version, creates a signed tag, and pushes both atomically. A tag ruleset restricts this to repository admins, so a non-admin's push is rejected as a whole. Hand the bump commit to an admin to push the tag or create the GitHub release at that commit; `release_on_tag.yml` creates the release once the tag lands
-- Unrelated staged, unstaged, and untracked changes are preserved and excluded from the bump commit. The four version files (`ios/Gem.xcodeproj/project.pbxproj`, `android/app/build.gradle.kts`, `core/Cargo.toml`, and `core/Cargo.lock`) must be clean before bumping.
+- Unrelated staged, unstaged, and untracked changes are preserved and excluded from the bump commit. The four version files (`ios/Gem.xcodeproj/project.xcproj`, `android/app/build.gradle.kts`, `core/Cargo.toml`, and `core/Cargo.lock`) must be clean before bumping.
 
 ## Commits
 
 - Run the relevant tests, linters, and formatters before committing
 - Stage only task-owned paths or hunks and inspect the staged diff; preserve pre-existing staged changes. Do not use `git add -A` in a shared checkout
 - The subject is one short imperative line of at most 72 characters that names the change, not its contents: an optional area prefix (`iOS:`, `Android:`, `Core:`, `Docs:`) and the TODO id in parentheses at the end, as in `Android: swap quotes without a case (MOD320)` or `Generate swap and chart mocks (GEN298)`. What changed in detail, the reason, the behaviour kept and the measured effect go in the body, after a blank line; never join clauses with `;` in the subject
-- Do not hard-wrap commit messages or PR bodies; see [Task Workflow](task-workflow.md)
-- Do not add agent attribution trailers, `Co-Authored-By` lines, or session links to commits or PR descriptions. The body is optional: a sentence or a numbered list of the changes
+- Do not hard-wrap commit messages; see [Task Workflow](task-workflow.md)
+- Do not add agent attribution trailers, `Co-Authored-By` lines, or session links to commits or PR descriptions. The commit body is optional: a sentence or a numbered list of the changes
 - For a cross-stack feature, keep dependency-ordered commits that each build on their own (Core, then the Core provider or swap layer, then apps). Do not squash or re-split them without asking; that shape is what makes review and bisect work
 
 ## Release Builds
 
 - Store builds check out the release tag, so confirm it exists remotely before starting a build. `release_on_tag.yml` creates the GitHub release with generated notes when the tag is pushed, as a pre-release: internal builds stay pre-releases, and a production release becomes the latest release once its universal APK is attached, which is what the README's APK link and the APK update check read.
-- Android: `just android release` builds the Play AAB and `just android release-apk` the universal APK; channel variants come from `-Pchannel` (see `android/skills/release-and-verification.md`). The F-Droid build is reproduced from `android/reproducible/fdroid/`.
+- Android: `android/reproducible/docker.sh <channel>...` builds the checked-out commit in a pinned Linux container and returns unsigned files: the Play AAB for `google`, an APK for every other channel (see `android/skills/release-and-verification.md`). The release pipeline signs them; F-Droid rebuilds the `fdroid` channel on its own servers through `android/reproducible/fdroid/`.
 - iOS: `just generate-stone` builds the Rust static libraries and UniFFI sources the archive links, then the `Gem` scheme is archived in the Release configuration from `ios/Gem.xcodeproj`.
 - When two releases with near-identical source differ in binary size or behavior, suspect the build machine's Rust toolchain and cargo cache state before source: archive both tags locally on one machine and compare.
 

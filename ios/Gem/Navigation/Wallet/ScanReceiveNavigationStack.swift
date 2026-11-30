@@ -19,7 +19,7 @@ struct ScanReceiveNavigationStack: View {
             Group {
                 switch model.mode {
                 case .scan:
-                    QRScannerScene(scanType: .universal, action: { model.onScan?($0) })
+                    QRScannerScene(model: QRScannerSceneViewModel(scanType: .universal, action: { model.onScan?($0) }))
                 case .receive:
                     SelectAssetScene(model: model.selectAssetModel)
                 }
@@ -30,15 +30,17 @@ struct ScanReceiveNavigationStack: View {
                     type: .close,
                     placement: .topBarLeading,
                 )
-                ToolbarItem(placement: .principal) {
-                    Picker("", selection: $model.mode) {
-                        ForEach(ScanReceiveMode.allCases, id: \.self) { mode in
-                            Text(mode.title)
-                                .tag(mode)
+                if model.showsSelector {
+                    ToolbarItem(placement: .principal) {
+                        Picker("", selection: $model.mode) {
+                            ForEach(ScanReceiveMode.allCases, id: \.self) { mode in
+                                Text(mode.title)
+                                    .tag(mode)
+                            }
                         }
+                        .pickerStyle(.segmented)
+                        .frame(width: Sizing.picker.segmentedWidth)
                     }
-                    .pickerStyle(.segmented)
-                    .frame(width: Sizing.picker.segmentedWidth)
                 }
             }
             .onChange(of: model.selectAssetModel.route, model.onChangeRoute)

@@ -10,10 +10,11 @@ mod fee_token;
 pub mod fees;
 mod provider_group;
 mod ranking;
+mod retired;
 pub use ranking::rank_quotes;
 mod swapper_trait;
 
-#[cfg(any(test, feature = "testkit"))]
+#[cfg(any(test, debug_assertions))]
 pub mod testkit;
 
 pub mod across;
@@ -35,7 +36,6 @@ pub mod models;
 pub mod near_intents;
 pub mod okx;
 mod orca;
-pub mod panora;
 pub mod permit2_data;
 mod pump_swap;
 mod raydium_amm;
@@ -65,8 +65,6 @@ pub fn amount_to_value(token: &str, decimals: u32) -> Option<String> {
     if cleaned.contains('.') { BigNumberFormatter::value_from_amount(&cleaned, decimals).ok() } else { Some(cleaned) }
 }
 
-#[cfg(feature = "reqwest_provider")]
-pub use alien::reqwest_provider::NativeProvider;
 pub use alien::{AlienError, HttpMethod, RpcClient, RpcProvider, Target};
 pub use deployment::{Contracts, Deployment};
 pub use error::SwapperError;

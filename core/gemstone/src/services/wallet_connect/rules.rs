@@ -1,39 +1,71 @@
-use crate::constants::{WALLET_CONNECT_USER_REJECTED_ERROR_CODE, WALLET_CONNECT_USER_REJECTED_ERROR_MESSAGE};
+use gem_evm::transaction::decode_calldata;
 use std::collections::HashSet;
 use std::str::FromStr;
 
 use crate::application::url_host;
 use crate::services::collections::{stale, unique};
 
-use chrono::{DateTime, Utc};
 use gem_solana::{Pubkey, SolanaTransfer, VersionedTransaction, VersionedTransactionExt};
+use gem_sui::tx_builder::validate_wallet_connect_sender;
 use gem_ton::models::decode_wallet_connect_transfer;
 use gem_tron::{decode_wallet_connect_contract, decode_wallet_connect_owners};
+use links::{GEM_HOST, GEM_URL_SCHEME, HTTP_URL_SCHEME, HTTPS_URL_SCHEME, WALLET_CONNECT_URL_SCHEME, WalletConnectLink};
 use primitives::ChainType;
-use primitives::WalletConnectionVerificationStatus;
 use primitives::{
-    Account, ApplicationMetadata, ApplicationMetadataSource, Chain, Wallet, WalletConnectCAIP2, WalletConnection, WalletConnectionEvents, WalletConnectionMethods, WalletConnectionSession, WalletConnectionState, WalletId, WalletType,
+    Account, ApplicationMetadata, ApplicationMetadataSource, Chain, Platform, Wallet, WalletConnectCAIP2, WalletConnection, WalletConnectionEvents, WalletConnectionMethods, WalletConnectionSession, WalletConnectionState, WalletId,
+    WalletType,
 };
+use primitives::{DateTime, WalletConnectionVerificationStatus};
+use url::Url;
 
 use crate::models::list::{GemListRow, GemListRowTitle};
 use crate::services::error::GemServiceError;
 use crate::services::error_text::GemErrorText;
 use crate::services::transfer::{GemRecipient, GemTransferData};
-use crate::services::wallet_connect::model::{GemSignerFailure, GemWalletConnectAuthAccount, GemWalletConnectOutcome, GemWalletConnectRejection, GemWalletConnectRejectionReason, GemWalletConnectRpcError, GemWalletConnectTransactionAction};
-use crate::wallet_connect::WalletConnect;
-use gem_wallet_connect::{EvmTransactionKind, WalletConnectTransaction};
+use crate::services::wallet_connect::model::{GemSignerFailure, GemWalletConnectAuthAccount, GemWalletConnectOutcome, GemWalletConnectResponse, GemWalletConnectTransactionAction};
+use gem_wallet_connect::{EvmTransactionKind, WalletConnectResponseType, WalletConnectTransaction};
 use num_bigint::BigInt;
 use primitives::GasPriceType;
 use primitives::TransactionInputType;
 use primitives::{Asset, TransactionType, TransferDataExtra, TransferDataOutputAction, TransferDataOutputType};
+use wallet_connect_protocol::sign::Reason;
+use wallet_connect_protocol::sign::types::Redirect;
 
-const UNSUPPORTED_CHAINS_ERROR_CODE: i32 = 5100;
-const UNSUPPORTED_METHODS_ERROR_CODE: i32 = 5101;
-const UNSUPPORTED_ACCOUNTS_ERROR_CODE: i32 = 5103;
-const UNSUPPORTED_EVENTS_ERROR_CODE: i32 = 5102;
-const SESSION_REQUEST_EXPIRED_ERROR_CODE: i32 = 8000;
-const METHOD_NOT_FOUND_ERROR_CODE: i32 = -32601;
-const UNRECOGNIZED_CHAIN_ERROR_CODE: i32 = 4902;
+const BLOCKED_APP_LINK_SCHEMES: [&str; 33] = [
+    GEM_URL_SCHEME,
+    WALLET_CONNECT_URL_SCHEME,
+    HTTP_URL_SCHEME,
+    "javascript",
+    "data",
+    "file",
+    "about",
+    "blob",
+    "content",
+    "intent",
+    "ftp",
+    "tel",
+    "telprompt",
+    "sms",
+    "smsto",
+    "mms",
+    "mmsto",
+    "mailto",
+    "facetime",
+    "facetime-audio",
+    "itms",
+    "itms-apps",
+    "itms-appss",
+    "itms-services",
+    "itms-books",
+    "shortcuts",
+    "workflow",
+    "prefs",
+    "app-prefs",
+    "app-settings",
+    "maps",
+    "geo",
+    "market",
+];
 
 pub fn connection_groups(connections: Vec<WalletConnection>) -> Vec<(Wallet, Vec<WalletConnection>)> {
     let mut groups: Vec<(Wallet, Vec<WalletConnection>)> = Vec::new();
@@ -73,20 +105,28 @@ pub fn session_account(connection: &WalletConnection, chain: Chain) -> Result<Ac
 pub fn add_chain_outcome(connection: &WalletConnection, chain_id: u64) -> GemWalletConnectOutcome {
     match switchable_account(connection, chain_id) {
         Some(_) => GemWalletConnectOutcome::respond_null(),
-        None => GemWalletConnectOutcome::respond_error(unrecognized_chain_error()),
+        None => GemWalletConnectOutcome::respond_error(Reason::unrecognized_chain()),
     }
 }
 
 pub fn switch_chain_outcome(connection: &WalletConnection, chain_id: u64) -> GemWalletConnectOutcome {
     let Some(account) = switchable_account(connection, chain_id) else {
-        return GemWalletConnectOutcome::respond_error(unrecognized_chain_error());
+        return GemWalletConnectOutcome::respond_error(Reason::unrecognized_chain());
     };
     if connection.session.chains.contains(&account.chain) {
         return GemWalletConnectOutcome::respond_null();
     }
     match WalletConnectCAIP2::format_account(account.chain, &account.address) {
         Some(account) => GemWalletConnectOutcome::AddSessionAccount { account },
-        None => GemWalletConnectOutcome::respond_error(unrecognized_chain_error()),
+        None => GemWalletConnectOutcome::respond_error(Reason::unrecognized_chain()),
+    }
+}
+
+pub fn chain_id_outcome(chain_id: u64) -> GemWalletConnectOutcome {
+    GemWalletConnectOutcome::Respond {
+        response: GemWalletConnectResponse::Response {
+            value: WalletConnectResponseType::String { value: format!("0x{chain_id:x}") },
+        },
     }
 }
 
@@ -173,8 +213,7 @@ pub fn authentication_accounts(chain_ids: &[String], wallet: &Wallet) -> Vec<Gem
 }
 
 pub fn account_chains(accounts: &[String]) -> Vec<Chain> {
-    let wallet_connect = WalletConnect::new();
-    unique(accounts.iter().filter_map(|account| wallet_connect.parse_account(account.clone())).map(|address| address.chain))
+    unique(accounts.iter().filter_map(|account| WalletConnectCAIP2::parse_account(account.clone())).map(|address| address.chain))
 }
 
 pub fn application_metadata(name: String, description: String, url: String, icons: Vec<String>) -> ApplicationMetadata {
@@ -194,39 +233,54 @@ pub fn application_metadata(name: String, description: String, url: String, icon
     }
 }
 
-pub fn session(topic: String, chains: Vec<Chain>, expire_at: DateTime<Utc>, metadata: ApplicationMetadata) -> WalletConnectionSession {
+pub fn session(topic: String, chains: Vec<Chain>, expire_at: DateTime, metadata: ApplicationMetadata) -> WalletConnectionSession {
     WalletConnectionSession {
         id: topic.clone(),
         session_id: topic,
         state: WalletConnectionState::Active,
         chains,
-        created_at: Utc::now(),
+        created_at: DateTime::now(),
         expire_at,
         metadata,
     }
 }
 
-pub fn session_rejection(reason: GemWalletConnectRejectionReason) -> GemWalletConnectRejection {
-    let (code, message) = match reason {
-        GemWalletConnectRejectionReason::UserRejected => (WALLET_CONNECT_USER_REJECTED_ERROR_CODE, "User rejected the session"),
-        GemWalletConnectRejectionReason::UnsupportedChains => (UNSUPPORTED_CHAINS_ERROR_CODE, "Unsupported chains"),
-        GemWalletConnectRejectionReason::UnsupportedMethods => (UNSUPPORTED_METHODS_ERROR_CODE, "Unsupported methods"),
-        GemWalletConnectRejectionReason::UnsupportedAccounts => (UNSUPPORTED_ACCOUNTS_ERROR_CODE, "Unsupported accounts"),
-        GemWalletConnectRejectionReason::UnsupportedEvents => (UNSUPPORTED_EVENTS_ERROR_CODE, "Unsupported events"),
+pub fn caip2_chain_ids(chain: Chain) -> Vec<String> {
+    let Some(namespace) = WalletConnectCAIP2::get_namespace(chain) else {
+        return vec![];
     };
-    GemWalletConnectRejection {
-        reason,
-        code,
-        message: message.to_string(),
-        deletes_session: true,
+    WalletConnectCAIP2::get_references(chain).into_iter().map(|reference| format!("{namespace}:{reference}")).collect()
+}
+
+pub fn redirect(platform: Platform) -> String {
+    match platform {
+        Platform::IOS => WalletConnectLink::app_link(),
+        Platform::Android => WalletConnectLink::universal_link(),
     }
 }
 
-pub fn user_rejected_error() -> GemWalletConnectRpcError {
-    GemWalletConnectRpcError {
-        code: WALLET_CONNECT_USER_REJECTED_ERROR_CODE,
-        message: WALLET_CONNECT_USER_REJECTED_ERROR_MESSAGE.to_string(),
+pub fn dapp_redirect(redirect: Option<&Redirect>, dapp_url: &str) -> Option<String> {
+    let redirect = redirect?;
+    let dapp_host = Url::parse(dapp_url).ok()?.host_str()?.to_string();
+    [redirect.native.as_deref(), redirect.universal.as_deref()]
+        .into_iter()
+        .flatten()
+        .find(|link| is_dapp_redirect(link, &dapp_host))
+        .map(str::to_string)
+}
+
+fn is_dapp_redirect(link: &str, dapp_host: &str) -> bool {
+    let Ok(url) = Url::parse(link) else {
+        return false;
+    };
+    match url.scheme() {
+        HTTPS_URL_SCHEME => url.host_str().is_some_and(|host| is_same_or_subdomain(host, dapp_host) && !is_same_or_subdomain(host, GEM_HOST)),
+        scheme => !BLOCKED_APP_LINK_SCHEMES.contains(&scheme) && !scheme.starts_with("x-apple"),
     }
+}
+
+fn is_same_or_subdomain(host: &str, domain: &str) -> bool {
+    host == domain || host.strip_suffix(domain).is_some_and(|prefix| prefix.ends_with('.'))
 }
 
 pub fn signer_failure(error: GemErrorText) -> GemSignerFailure {
@@ -236,33 +290,8 @@ pub fn signer_failure(error: GemErrorText) -> GemSignerFailure {
     }
 }
 
-pub fn request_expired_error() -> GemWalletConnectRpcError {
-    GemWalletConnectRpcError {
-        code: SESSION_REQUEST_EXPIRED_ERROR_CODE,
-        message: "Session request expired".to_string(),
-    }
-}
-
-pub fn is_expired(expiry: Option<u64>, now: DateTime<Utc>) -> bool {
+pub fn is_expired(expiry: Option<u64>, now: DateTime) -> bool {
     expiry.is_some_and(|expiry| now.timestamp() >= expiry as i64)
-}
-
-pub fn unrecognized_chain_error() -> GemWalletConnectRpcError {
-    GemWalletConnectRpcError {
-        code: UNRECOGNIZED_CHAIN_ERROR_CODE,
-        message: "Unrecognized chain ID".to_string(),
-    }
-}
-
-pub fn method_not_found_error() -> GemWalletConnectRpcError {
-    GemWalletConnectRpcError {
-        code: METHOD_NOT_FOUND_ERROR_CODE,
-        message: "Method not found".to_string(),
-    }
-}
-
-pub fn proposal_message_id(proposer_public_key: &str) -> String {
-    format!("proposal-{proposer_public_key}")
 }
 
 pub fn request_message_id(topic: &str, request_id: &str) -> String {
@@ -314,6 +343,7 @@ pub fn validate_transaction_sender(transaction: &WalletConnectTransaction, accou
                 None => Ok(()),
             }
         }
+        WalletConnectTransaction::Sui { data, .. } => validate_wallet_connect_sender(&data.transaction, &account.address).map_err(|error| GemServiceError::InvalidInput { msg: error.to_string() }),
         _ => Ok(()),
     }
 }
@@ -326,7 +356,7 @@ pub fn transfer_data(metadata: ApplicationMetadata, transaction: WalletConnectTr
     let (extra, value) = match transaction {
         WalletConnectTransaction::Ethereum { data, kind } => {
             let value = data.value.map(BigInt::from).unwrap_or(BigInt::ZERO);
-            let gas_limit = data.gas_limit.as_deref().or(data.gas.as_deref()).map(hex_value).transpose()?;
+            let gas_limit = data.gas_limit.as_deref().or(data.gas.as_deref()).map(hex_value).transpose()?.filter(|gas_limit| *gas_limit > BigInt::ZERO);
             let gas_price = match (data.max_fee_per_gas.as_deref(), data.max_priority_fee_per_gas.as_deref()) {
                 (Some(max_fee), Some(priority_fee)) => Some(GasPriceType::Eip1559 {
                     gas_price: hex_value(max_fee)?,
@@ -429,33 +459,20 @@ fn hex_value(value: &str) -> Result<BigInt, GemServiceError> {
 }
 
 fn hex_to_bytes(value: &str) -> Result<Vec<u8>, GemServiceError> {
-    let digits = value.trim().trim_start_matches("0x").trim_start_matches("0X");
-    hex::decode(digits).map_err(|_| GemServiceError::InvalidInput { msg: format!("invalid hex data {value}") })
+    decode_calldata(value).map_err(|_| GemServiceError::InvalidInput { msg: format!("invalid hex data {value}") })
 }
 
 #[cfg(test)]
 mod tests {
-
-    #[test]
-    fn test_session_rejection_names_the_wire_values() {
-        let rejection = session_rejection(GemWalletConnectRejectionReason::UnsupportedChains);
-        assert_eq!(rejection.reason, GemWalletConnectRejectionReason::UnsupportedChains);
-        assert_eq!(rejection.code, 5100);
-        assert_eq!(rejection.message, "Unsupported chains");
-        assert!(rejection.deletes_session);
-
-        assert_eq!(session_rejection(GemWalletConnectRejectionReason::UserRejected).code, WALLET_CONNECT_USER_REJECTED_ERROR_CODE);
-        assert_eq!(session_rejection(GemWalletConnectRejectionReason::UnsupportedMethods).code, 5101);
-        assert_eq!(session_rejection(GemWalletConnectRejectionReason::UnsupportedEvents).code, 5102);
-        assert_eq!(session_rejection(GemWalletConnectRejectionReason::UnsupportedAccounts).code, 5103);
-    }
-
     use super::*;
-    use gem_wallet_connect::WCEthereumTransactionData;
+    use crate::services::wallet_connect::model::GemWalletConnectRejectionReason;
+    use gem_wallet_connect::WCEthereumTransaction;
+    use gem_wallet_connect::WCSuiTransactionData;
     use num_bigint::BigUint;
-    use primitives::Account;
+    use primitives::{Account, DAY};
+    use std::time::Duration;
 
-    use crate::testkit::mock_wc_ethereum_transaction_data;
+    use crate::testkit::mock_wc_ethereum_transaction;
 
     #[test]
     fn test_connections_group_by_wallet_in_wallet_order_and_newest_first() {
@@ -475,7 +492,7 @@ mod tests {
                 .into_iter()
                 .map(|(wallet, id, minutes)| WalletConnection {
                     session: WalletConnectionSession {
-                        created_at: Utc::now() - chrono::Duration::minutes(minutes),
+                        created_at: DateTime::now() - Duration::from_mins(minutes),
                         ..WalletConnectionSession::mock(id, &[Chain::Ethereum])
                     },
                     wallet: wallet.clone(),
@@ -508,7 +525,7 @@ mod tests {
     fn test_session_account_requires_session_chain_and_account() {
         let connection = WalletConnection {
             session: WalletConnectionSession::mock("topic", &[Chain::Ethereum, Chain::Solana]),
-            wallet: Wallet::mock_with_chains(&[Chain::Ethereum]),
+            wallet: Wallet::mock_with_chains(&[Chain::Ethereum, Chain::Bitcoin]),
         };
 
         assert_eq!(
@@ -524,63 +541,114 @@ mod tests {
                 },
             ]
         );
-        assert_eq!(session_account(&connection, Chain::Ethereum).unwrap().chain, Chain::Ethereum);
-        assert!(session_account(&connection, Chain::Solana).is_err());
-        assert!(session_account(&connection, Chain::Bitcoin).is_err());
-        assert!(validate_session_chain(&connection.session, Chain::Solana).is_ok());
+        assert_eq!(session_account(&connection, Chain::Ethereum), Ok(Account::mock(Chain::Ethereum, "address")));
+        assert_eq!(
+            session_account(&connection, Chain::Solana),
+            Err(GemServiceError::NotFound {
+                msg: "wallet has no solana account".to_string()
+            })
+        );
+        assert_eq!(
+            session_account(&connection, Chain::Bitcoin),
+            Err(GemServiceError::InvalidInput {
+                msg: "chain bitcoin is not part of the session".to_string()
+            }),
+            "a wallet account the dapp was never given is not handed to it"
+        );
+    }
+
+    #[test]
+    fn test_rejection_reason_wire_codes() {
+        let code = |reason: GemWalletConnectRejectionReason| Reason::from(reason).code;
+
+        assert_eq!(code(GemWalletConnectRejectionReason::UserRejected), 5000);
+        assert_eq!(code(GemWalletConnectRejectionReason::UnsupportedChains), 5100);
+        assert_eq!(code(GemWalletConnectRejectionReason::UnsupportedMethods), 5101);
+        assert_eq!(code(GemWalletConnectRejectionReason::UnsupportedEvents), 5102);
+        assert_eq!(code(GemWalletConnectRejectionReason::UnsupportedAccounts), 5103);
     }
 
     #[test]
     fn test_switch_chain_adds_a_supported_network_to_a_session_that_already_has_the_ethereum_address() {
-        let wallet = Wallet::mock_with_chains(&[Chain::Ethereum, Chain::Blast, Chain::Solana]);
+        let wallet = Wallet::mock_with_chains(&[Chain::Ethereum, Chain::Base, Chain::Blast, Chain::Solana]);
         let connection = |chains: &[Chain]| WalletConnection {
             session: WalletConnectionSession::mock("topic", chains),
             wallet: wallet.clone(),
         };
-        let unrecognized = GemWalletConnectOutcome::respond_error(unrecognized_chain_error());
+        let unrecognized = GemWalletConnectOutcome::respond_error(Reason::unrecognized_chain());
 
         assert_eq!(
-            switch_chain_outcome(&connection(&[Chain::Ethereum]), 81457),
-            GemWalletConnectOutcome::AddSessionAccount { account: "eip155:81457:address".to_string() }
+            switch_chain_outcome(&connection(&[Chain::Ethereum]), 8453),
+            GemWalletConnectOutcome::AddSessionAccount { account: "eip155:8453:address".to_string() }
         );
-        assert_eq!(switch_chain_outcome(&connection(&[Chain::Ethereum, Chain::Blast]), 81457), GemWalletConnectOutcome::respond_null(), "already in the session");
+        assert_eq!(switch_chain_outcome(&connection(&[Chain::Ethereum, Chain::Base]), 8453), GemWalletConnectOutcome::respond_null(), "already in the session");
+        assert_eq!(switch_chain_outcome(&connection(&[Chain::Ethereum]), 81457), unrecognized, "deprecated network");
         assert_eq!(switch_chain_outcome(&connection(&[Chain::Ethereum]), 3_735_928_559), unrecognized, "unknown network");
         assert_eq!(switch_chain_outcome(&connection(&[Chain::Ethereum]), 56), unrecognized, "the wallet has no account there");
-        assert_eq!(switch_chain_outcome(&connection(&[Chain::Solana]), 81457), unrecognized, "the dapp never got the Ethereum address");
+        assert_eq!(switch_chain_outcome(&connection(&[Chain::Solana]), 8453), unrecognized, "the dapp never got the Ethereum address");
         assert_eq!(
             switch_chain_outcome(
                 &WalletConnection {
                     session: WalletConnectionSession::mock("topic", &[Chain::Ethereum]),
-                    wallet: Wallet::mock_with_accounts(vec![Account::mock(Chain::Ethereum, "0xshared"), Account::mock(Chain::Blast, "0xother")]),
+                    wallet: Wallet::mock_with_accounts(vec![Account::mock(Chain::Ethereum, "0xshared"), Account::mock(Chain::Base, "0xother")]),
                 },
-                81457
+                8453
             ),
             unrecognized,
             "an address the dapp was never given is not added"
         );
 
-        assert_eq!(add_chain_outcome(&connection(&[Chain::Ethereum]), 81457), GemWalletConnectOutcome::respond_null());
+        assert_eq!(add_chain_outcome(&connection(&[Chain::Ethereum]), 8453), GemWalletConnectOutcome::respond_null());
         assert_eq!(add_chain_outcome(&connection(&[Chain::Ethereum]), 3_735_928_559), unrecognized);
     }
 
     #[test]
     fn test_sessions_sync_rules() {
         let local = vec![
-            WalletConnectionSession::mock("active-kept", &[Chain::Ethereum]),
+            WalletConnectionSession::mock("unchanged", &[Chain::Ethereum]),
+            WalletConnectionSession::mock("reconnected", &[Chain::Ethereum]),
+            WalletConnectionSession::mock("chains", &[Chain::Ethereum]),
+            WalletConnectionSession::mock("expiry", &[Chain::Ethereum]),
+            WalletConnectionSession::mock("metadata", &[Chain::Ethereum]),
+            WalletConnectionSession {
+                state: WalletConnectionState::Started,
+                ..WalletConnectionSession::mock("state", &[Chain::Ethereum])
+            },
             WalletConnectionSession::mock("active-gone", &[Chain::Ethereum]),
             WalletConnectionSession {
                 state: WalletConnectionState::Started,
                 ..WalletConnectionSession::mock("started-gone", &[Chain::Ethereum])
             },
         ];
-        let remote = vec![WalletConnectionSession::mock("active-kept", &[Chain::Ethereum, Chain::Solana]), WalletConnectionSession::mock("unknown", &[Chain::Ethereum])];
+        let chains = WalletConnectionSession::mock("chains", &[Chain::Ethereum, Chain::Solana]);
+        let mut expiry = WalletConnectionSession::mock("expiry", &[Chain::Ethereum]);
+        expiry.expire_at += DAY;
+        let mut metadata = WalletConnectionSession::mock("metadata", &[Chain::Ethereum]);
+        metadata.metadata.name = "renamed".to_string();
+        let mut reconnected = WalletConnectionSession::mock("reconnected", &[Chain::Ethereum]);
+        reconnected.created_at += DAY;
+        let state = WalletConnectionSession::mock("state", &[Chain::Ethereum]);
+        let remote = vec![
+            WalletConnectionSession::mock("unchanged", &[Chain::Ethereum]),
+            reconnected,
+            chains.clone(),
+            expiry.clone(),
+            metadata.clone(),
+            state.clone(),
+            WalletConnectionSession::mock("unknown", &[Chain::Ethereum]),
+        ];
 
         assert_eq!(sessions_to_delete(&local, &remote), vec!["active-gone".to_string()]);
-        let updates = sessions_to_update(&local, remote);
-        assert_eq!(updates.iter().map(|session| session.id.as_str()).collect::<Vec<_>>(), vec!["active-kept"]);
-        assert_eq!(updates[0].chains, vec![Chain::Ethereum, Chain::Solana]);
-        assert!(sessions_to_delete(&local, &[]).contains(&"active-gone".to_string()));
-        assert!(!sessions_to_delete(&local, &[]).contains(&"started-gone".to_string()));
+        assert_eq!(
+            sessions_to_delete(&local, &[]),
+            vec!["unchanged", "reconnected", "chains", "expiry", "metadata", "active-gone"],
+            "a session still being set up is never deleted"
+        );
+        assert_eq!(
+            sessions_to_update(&local, remote),
+            vec![chains, expiry, metadata, state],
+            "an identical session or one that only differs in its creation time is not rewritten"
+        );
     }
 
     #[test]
@@ -651,38 +719,43 @@ mod tests {
         );
         assert_eq!(metadata.name, "app.example.com");
         assert_eq!(metadata.icon, "https://x/icon.PNG");
-        assert!(session_methods().contains(&"personal_sign".to_string()));
-        assert!(!session_methods().contains(&"eth_sendRawTransaction".to_string()));
-        assert!(session_events().contains(&"accountsChanged".to_string()));
     }
 
     #[test]
-    fn test_authentication_methods_are_the_evm_session_methods() {
-        let methods = authentication_methods();
-        assert!(methods.contains(&"personal_sign".to_string()));
-        assert!(methods.contains(&"eth_sendTransaction".to_string()));
-        assert!(
-            !methods
-                .iter()
-                .any(|method| method.starts_with("solana_") || method.starts_with("sui_") || method.starts_with("ton_") || method.starts_with("tron_"))
-        );
-        assert!(methods.iter().all(|method| session_methods().contains(method)));
+    fn test_session_methods() {
+        assert_eq!(session_methods().len(), WalletConnectionMethods::all().len(), "every method is offered to dapps");
+    }
+
+    #[test]
+    fn test_session_events() {
+        assert_eq!(session_events().len(), WalletConnectionEvents::all().len(), "every event is offered to dapps");
+    }
+
+    #[test]
+    fn test_authentication_methods() {
+        let chain_types = authentication_methods()
+            .iter()
+            .map(|method| serde_json::from_value::<WalletConnectionMethods>(serde_json::Value::String(method.clone())).unwrap().chain_type())
+            .collect::<Vec<_>>();
+        let evm_methods = WalletConnectionMethods::all().iter().filter(|method| method.chain_type() == ChainType::Ethereum).count();
+
+        assert_eq!(chain_types, vec![ChainType::Ethereum; evm_methods], "authentication asks for every EVM method and nothing else");
     }
 
     #[test]
     fn test_validate_transaction_sender_binds_an_evm_request_to_the_session_account() {
         let account = Account::mock(Chain::Ethereum, "0xAbC");
         let matching = WalletConnectTransaction::Ethereum {
-            data: WCEthereumTransactionData {
+            data: WCEthereumTransaction {
                 from: "0xabc".to_string(),
-                ..mock_wc_ethereum_transaction_data()
+                ..mock_wc_ethereum_transaction()
             },
             kind: EvmTransactionKind::Transfer,
         };
         let other = WalletConnectTransaction::Ethereum {
-            data: WCEthereumTransactionData {
+            data: WCEthereumTransaction {
                 from: "0xother".to_string(),
-                ..mock_wc_ethereum_transaction_data()
+                ..mock_wc_ethereum_transaction()
             },
             kind: EvmTransactionKind::Transfer,
         };
@@ -703,6 +776,29 @@ mod tests {
             validate_transaction_sender(&transaction, &Account::mock(Chain::Tron, "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t")).is_err(),
             "the review reads as a send from the session account, so the transaction must be one"
         );
+    }
+
+    #[test]
+    fn test_validate_transaction_sender_binds_a_sui_request_to_the_session_account() {
+        let session_account = Account::mock(Chain::Sui, "0x93f65b8c16c263343bbf66cf9f8eef69cb1dbc92d13f0c331b0dcaeb76b4aab6");
+        let other_account = Account::mock(Chain::Sui, "0xa9bd0493f9bd1f792a4aedc1f99d54535a75a46c38fd56a8f2c6b7c8d75817a1");
+        let sui_transaction = |transaction: &str| WalletConnectTransaction::Sui {
+            data: WCSuiTransactionData {
+                transaction: transaction.to_string(),
+                wallet_address: session_account.address.clone(),
+            },
+            output_type: TransferDataOutputType::EncodedTransaction,
+        };
+        let bcs = sui_transaction(include_str!("../../../../crates/gem_sui/testdata/wc_sign_transaction_bcs.txt"));
+        let json = sui_transaction(include_str!("../../../../crates/gem_sui/testdata/wc_sign_transaction_cetus.json"));
+
+        assert!(validate_transaction_sender(&bcs, &session_account).is_ok());
+        assert!(
+            validate_transaction_sender(&bcs, &other_account).is_err(),
+            "the review reads as a send from the session account, so the transaction must be one"
+        );
+        assert!(validate_transaction_sender(&json, &other_account).is_ok());
+        assert!(validate_transaction_sender(&json, &session_account).is_err());
     }
 
     #[test]
@@ -817,10 +913,32 @@ mod tests {
     }
 
     #[test]
+    fn test_transfer_data_drops_an_empty_evm_gas_limit() {
+        let gas_limit = |gas: &str| {
+            let transaction = WalletConnectTransaction::Ethereum {
+                data: WCEthereumTransaction {
+                    gas: Some(gas.to_string()),
+                    ..mock_wc_ethereum_transaction()
+                },
+                kind: EvmTransactionKind::Transfer,
+            };
+            let transfer = transfer_data(ApplicationMetadata::mock(), transaction, &Account::mock(Chain::Ethereum, "0xfrom"), GemWalletConnectTransactionAction::Send).unwrap();
+            let TransactionInputType::Generic { extra, .. } = transfer.input_type else {
+                panic!("expected a generic input");
+            };
+            extra.gas_limit
+        };
+
+        assert_eq!(gas_limit("0x30d40"), Some(BigInt::from(200_000)));
+        assert_eq!(gas_limit("0x"), None, "an empty gas limit leaves the estimate in place");
+        assert_eq!(gas_limit("0x0"), None, "a zero gas limit is never signed");
+    }
+
+    #[test]
     fn test_transfer_data_maps_evm_and_encoded_transactions() {
         let metadata = application_metadata("app".into(), String::new(), "https://app.example".into(), vec![]);
         let evm = WalletConnectTransaction::Ethereum {
-            data: gem_wallet_connect::WCEthereumTransactionData {
+            data: WCEthereumTransaction {
                 chain_id: Some(1),
                 from: "0xfrom".to_string(),
                 to: "0xto".to_string(),
@@ -932,12 +1050,68 @@ mod message_tests {
     }
 
     #[test]
-    fn test_supported_chains_are_the_configured_chains_that_parse() {
-        let configured = crate::config::wallet_connect::get_wallet_connect_config().chains;
-        let chains = super::supported_chains();
+    fn test_a_dapp_is_opened_only_through_its_own_app_or_site() {
+        let redirect = |native: Option<&str>, universal: Option<&str>| {
+            dapp_redirect(
+                Some(&Redirect {
+                    native: native.map(str::to_string),
+                    universal: universal.map(str::to_string),
+                }),
+                "https://dapp.example",
+            )
+        };
 
-        assert!(!chains.is_empty());
-        assert!(chains.len() <= configured.len());
-        assert!(chains.iter().all(|chain| configured.contains(&chain.to_string())));
+        assert_eq!(redirect(Some("kotlin-dapp-wc://request"), Some("https://dapp.example/app")), Some("kotlin-dapp-wc://request".to_string()));
+        assert_eq!(redirect(None, Some("https://dapp.example/app")), Some("https://dapp.example/app".to_string()));
+        assert_eq!(redirect(None, Some("https://app.dapp.example/")), Some("https://app.dapp.example/".to_string()), "a page on the dapp's own site");
+        assert_eq!(
+            redirect(Some("not a url"), Some("https://dapp.example/app")),
+            Some("https://dapp.example/app".to_string()),
+            "an unreadable app link falls back to the site"
+        );
+        for blocked in [
+            "https://other.example/app",
+            "https://dapp.example.evil.example/",
+            "https://notdapp.example/",
+            "gem://wc?uri=wc:other@2",
+            "wc:other@2?symKey=abc",
+            "https://gemwallet.com/tokens/bitcoin",
+            "http://dapp.example",
+            "javascript:alert(1)",
+            "data:text/html,hi",
+            "file:///etc/hosts",
+            "intent://scan#Intent;end",
+            "tel:+15555550100",
+            "sms:+15555550100",
+            "mailto:support@dapp.example",
+            "itms-services://?action=download-manifest&url=https://dapp.example/app.plist",
+            "shortcuts://run-shortcut?name=x",
+            "market://details?id=com.example",
+            "x-apple-health://",
+        ] {
+            assert_eq!(redirect(Some(blocked), None), None, "{blocked} must not be opened for a dapp");
+        }
+        assert_eq!(redirect(None, None), None);
+        assert_eq!(dapp_redirect(None, "https://dapp.example"), None);
+        assert_eq!(
+            dapp_redirect(
+                Some(&Redirect {
+                    native: None,
+                    universal: Some("https://gemwallet.com/wc".to_string()),
+                }),
+                "https://gemwallet.com",
+            ),
+            None,
+            "a dapp claiming Gem's own site still cannot steer the user into Gem"
+        );
+    }
+
+    #[test]
+    fn test_supported_chains() {
+        assert_eq!(
+            super::supported_chains().iter().map(Chain::to_string).collect::<Vec<_>>(),
+            crate::config::wallet_connect::get_wallet_connect_config().chains,
+            "every configured chain is offered to dapps, in the configured order"
+        );
     }
 }

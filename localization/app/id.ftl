@@ -6,6 +6,7 @@ common_done = Selesai
 common_add = Tambah
 common_close = Tutup
 common_back = Kembali
+common_available_in = Tersedia dalam %@.
 common_maximum_value = Nilai maksimum adalah %@
 common_minimum_value = Nilai minimum adalah %@
 common_secret_phrase = Frasa Rahasia
@@ -100,6 +101,8 @@ wallet_add_token_title = Tambahkan Token
 wallet_sell = Jual
 wallet_receive_collection = Terima Koleksi
 wallet_more = Lagi
+wallet_backup = Cadangan
+wallet_advanced = Lanjutan
 wallet_import_contract_address_field = Kontrak atau Token ID
 wallet_import_address_warning = Anda dapat melihat saldo dan transaksi untuk alamat ini, tetapi **tidak dapat mengirim atau menjual dana**.
 wallet_deposit = Setor
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = Kata Frasa Rahasia Tidak Valid: %@
 errors_import_invalid_private_key = Kunci privat tidak valid
 errors_keystore_access = Tidak dapat mengakses kunci dompet ini di perangkat ini. Jika Anda memiliki frasa pemulihan, hapus dompet ini dan impor kembali untuk memulihkan akses.
 errors_wallet_account_missing = Dompet ini tidak memiliki akun untuk jaringan ini
+errors_invalid_request = Permintaan ini tidak valid dan tidak dapat diselesaikan.
 errors_invalid_url = URL Tidak Valid
 errors_error_occurred = Terjadi kesalahan!
 errors_invalid_network_id = ID Jaringan Tidak Valid
@@ -239,7 +243,8 @@ errors_dust_threshold = Transaksi gagal karena jumlahnya terlalu kecil untuk mem
 errors_swap_no_quote_available = Tidak ada kuotasi yang tersedia.
 errors_swap_not_supported_asset = Aset yang tidak didukung.
 errors_connections_no_supported_wallets = Tidak ada dompet yang didukung tersedia.
-errors_connections_unsupported_chain = Rantai yang disediakan tidak didukung.
+errors_connections_unsupported_chain = Koneksi ini memerlukan jaringan yang tidak didukung.
+errors_connections_unsupported_features = Koneksi ini memerlukan fitur yang tidak didukung.
 errors_authentication_unavailable = Otentikasi belum diatur di perangkat ini. Aktifkan biometrik atau kode sandi di pengaturan perangkat.
 errors_authentication_locked_out = Terlalu banyak percobaan gagal. Silakan coba lagi nanti.
 errors_authentication_failed = Otentikasi gagal. Silakan coba lagi.
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = Izin
 wallet_connect_permissions_view_balance = Lihat saldo dan aktivitas Anda
 wallet_connect_permissions_approval_requests = Kirim permintaan persetujuan
 wallet_connect_request_expired = Permintaan kedaluwarsa
+wallet_connect_return_to_app = Kembali ke %@
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = Jika Anda kehilangan kunci privat, A
 private_key_do_not_share_title = Jangan bagikan Kunci Privat Anda!
 private_key_do_not_share_description = Jika seseorang memiliki kunci privat Anda, mereka akan memiliki kendali penuh atas akun ini!
 private_key_screenshot_detected_description = Tangkapan layar mungkin dapat diakses oleh aplikasi lain dan dapat membahayakan kunci privat Anda jika disimpan dengan cara ini.
+private_key_export_reminder_intro = Kunci privat Anda memberi akses penuh ke akun ini.
+private_key_export_reminder_keep_safe_subtitle = Siapa pun yang memilikinya dapat menggunakan akun ini.
+private_key_export_reminder_do_not_share_subtitle = Tidak ada orang, situs web, atau aplikasi yang seharusnya memintanya.
+private_key_export_reminder_no_recovery_title = Kami Tidak Dapat Membatalkan Pencurian
+private_key_export_reminder_no_recovery_subtitle = Jika seseorang mengambil dana Anda, dana tersebut tidak dapat dikembalikan.
+private_key_scope_shared = Kunci ini juga mengendalikan akun Anda di jaringan %@.
+private_key_accounts_info = Frasa Rahasia Anda sudah mencadangkan akun-akun ini. Ekspor kunci hanya untuk memakai satu akun di dompet lain.
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = Jual %@
 
 # Info
 
-info_region_unavailable_description = Fitur ini tidak tersedia di wilayah Anda. Ketersediaan bergantung pada aturan setempat dan persyaratan penyedia.
+info_region_unavailable_description = Fitur ini tidak tersedia di wilayah Anda (%@). Ketersediaan bergantung pada aturan setempat dan persyaratan penyedia. Wilayah Anda ditentukan dari alamat IP Anda.
 
 info_network_fee_title = Biaya Jaringan
 info_watch_wallet_title = Dompet Pantau
@@ -577,10 +590,12 @@ info_payment_verification_title = Verifikasi Pembayaran
 info_payment_verification_description = Merchant memerlukan informasi tambahan sebelum pembayaran.
 info_network_fee_description = Setiap transaksi di jaringan %@ memerlukan biaya sebesar %@ yang dibayarkan kepada penambang untuk memproses transaksi Anda, bukan Gem Wallet. Biaya jaringan bervariasi berdasarkan penggunaan jaringan.
 info_transaction_error_description = Transaksi tidak dapat diselesaikan karena kesalahan, seperti dana tidak mencukupi, input tidak valid, atau penolakan oleh jaringan. Harap tinjau detailnya dan coba lagi.
+info_transaction_refunded_description = Penukaran tidak dapat diselesaikan, jadi penyedia mengembalikan dana ke dompet Anda.
 info_transaction_pending_description = Transaksi telah dikirimkan dan sedang menunggu konfirmasi di jaringan. Waktu pemrosesan dapat bervariasi. Silakan periksa kembali untuk pembaruan.
 info_estimated_confirmation_description = Perkiraan ini didasarkan pada biaya transaksi dan aktivitas jaringan %@ saat ini. Waktu konfirmasi sebenarnya dapat berubah dan tidak dijamin.
 info_transaction_success_description = Transaksi telah selesai dan dikonfirmasi di jaringan. Anda dapat meninjau detailnya untuk memverifikasi statusnya.
 info_lock_time_description = Waktu penguncian, juga dikenal sebagai periode unbonding atau unfreezing, adalah durasi di mana aset staking tidak dapat diakses setelah Anda memutuskan untuk membatalkan staking.
+info_stake_activating_description = Stake Anda telah diterima dan sedang disiapkan untuk menghasilkan hadiah. Stake akan menjadi Aktif tanpa tindakan apa pun dari Anda; lama menunggu bergantung pada jaringan dan penyedia staking.
 info_price_impact_description = Dampak harga adalah perubahan harga token yang disebabkan oleh ukuran perdagangan Anda. Dampak harga yang lebih tinggi berarti Anda menerima lebih sedikit token karena likuiditas rendah atau ukuran pesanan besar.
 info_slippage_description = Slippage merujuk pada perbedaan antara harga yang diharapkan dari suatu perdagangan dan harga aktual saat perdagangan itu dieksekusi.
 info_asset_status_unverified_description = Token yang belum diverifikasi belum diverifikasi secara memadai oleh layanan pihak ketiga yang tepercaya. Token tersebut mungkin muncul di dompet Anda karena airdrop, transfer, atau impor manual.
@@ -723,7 +738,7 @@ rewards_title = Hadiah
 rewards_share_text = Bergabunglah dengan Gem Wallet menggunakan tautan referensi saya dan dapatkan hadiah: %@
 rewards_my_referral_code = Kode referensi saya
 rewards_invite_friends_title = Undang Teman
-rewards_invite_friends_description = Menghasilkan %@ poin untuk setiap teman yang bergabung.
+rewards_invite_friends_description = Dapatkan %@ untuk setiap teman yang bergabung.
 rewards_referral_code = Kode Referensi
 rewards_invited_by = Diundang Oleh
 rewards_points = Poin

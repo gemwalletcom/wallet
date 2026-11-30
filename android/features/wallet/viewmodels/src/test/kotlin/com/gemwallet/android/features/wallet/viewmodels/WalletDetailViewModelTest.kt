@@ -1,10 +1,12 @@
 package com.gemwallet.android.features.wallet.viewmodels
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.gemwallet.android.data.services.store.queries.NFTQuery
 import com.gemwallet.android.data.services.store.queries.WalletQuery
 import com.gemwallet.android.testkit.MainDispatcherRule
+import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.models.navigation.RouteArgument
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -13,7 +15,6 @@ import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -22,21 +23,17 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import uniffi.gemstone.GemAvatarList
-import uniffi.gemstone.GemListPhase
 import uniffi.gemstone.GemServiceException
 import uniffi.gemstone.GemWalletDeletion
-import uniffi.gemstone.GemWalletSecretKind
 import uniffi.gemstone.GemWalletServiceInterface
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WalletDetailViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
-    private val models = mutableListOf<androidx.lifecycle.ViewModel>()
+    private val models = mutableListOf<ViewModel>()
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule(dispatcher)
@@ -49,14 +46,14 @@ class WalletDetailViewModelTest {
 
     private val walletId = "multicoin_0xabc"
 
-    private fun route(vararg extra: Pair<String, Any?>) = SavedStateHandle(mapOf(RouteArgument.WalletId.key to walletId) + extra)
+    private val route = SavedStateHandle(mapOf(RouteArgument.WalletId.key to walletId))
 
     private val walletQuery: WalletQuery = mockk { every { this@mockk(any()) } returns flowOf(null) }
 
     @Test
     fun `renaming a wallet goes to Core`() = runTest(dispatcher) {
         val service: GemWalletServiceInterface = mockk(relaxed = true)
-        val model = WalletDetailViewModel(walletQuery, service, route(), dispatcher, mockk(relaxed = true)).also { models.add(it) }
+        val model = WalletDetailViewModel(walletQuery, service, route, dispatcher, mockk(relaxed = true)).also { models.add(it) }
 
         model.setWalletName("Savings")
         advanceUntilIdle()
@@ -74,7 +71,7 @@ class WalletDetailViewModelTest {
             }
             coEvery { rename(walletId, "Sav") } coAnswers { saved.add("Sav") }
         }
-        val model = WalletDetailViewModel(walletQuery, service, route(), dispatcher, mockk(relaxed = true)).also { models.add(it) }
+        val model = WalletDetailViewModel(walletQuery, service, route, dispatcher, mockk(relaxed = true)).also { models.add(it) }
 
         model.setWalletName("Sa")
         runCurrent()
@@ -89,7 +86,7 @@ class WalletDetailViewModelTest {
         val service: GemWalletServiceInterface = mockk(relaxed = true) {
             coEvery { rename(any(), any()) } throws IllegalStateException("taken")
         }
-        val model = WalletDetailViewModel(walletQuery, service, route(), dispatcher, mockk(relaxed = true)).also { models.add(it) }
+        val model = WalletDetailViewModel(walletQuery, service, route, dispatcher, mockk(relaxed = true)).also { models.add(it) }
 
         model.setWalletName("Savings")
         advanceUntilIdle()
@@ -104,7 +101,7 @@ class WalletDetailViewModelTest {
         val service: GemWalletServiceInterface = mockk(relaxed = true) {
             coEvery { deleteWallet(walletId) } returns GemWalletDeletion.LAST_WALLET_DELETED
         }
-        val model = WalletDetailViewModel(walletQuery, service, route(), dispatcher, mockk(relaxed = true)).also { models.add(it) }
+        val model = WalletDetailViewModel(walletQuery, service, route, dispatcher, mockk(relaxed = true)).also { models.add(it) }
 
         model.delete().join()
 
@@ -112,15 +109,16 @@ class WalletDetailViewModelTest {
     }
 
     @Test
-    fun `a delete Core refuses keeps the user in place and shows its error`() = runTest(dispatcher) {
+    fun `a delete Core refuses keeps the user in place and shows the unknown error`() = runTest(dispatcher) {
         val service: GemWalletServiceInterface = mockk(relaxed = true) {
-            coEvery { deleteWallet(walletId) } throws GemServiceException.Platform("keystore delete failed")
+            coEvery { deleteWallet(walletId) } throws GemServiceException.Core("keystore delete failed")
         }
-        val model = WalletDetailViewModel(walletQuery, service, route(), dispatcher, mockk(relaxed = true)).also { models.add(it) }
+        val context: Context = mockk { every { getString(R.string.errors_unknown) } returns "Unknown error" }
+        val model = WalletDetailViewModel(walletQuery, service, route, dispatcher, context).also { models.add(it) }
 
         model.delete().join()
 
-        assertEquals("keystore delete failed", model.error.value)
+        assertEquals("Unknown error", model.error.value)
         assertNull(model.deletion.value)
     }
 
@@ -129,44 +127,11 @@ class WalletDetailViewModelTest {
         val service: GemWalletServiceInterface = mockk(relaxed = true) {
             coEvery { deleteWallet(walletId) } throws IllegalStateException("keystore delete failed")
         }
-        val model = WalletDetailViewModel(walletQuery, service, route(), dispatcher, mockk(relaxed = true)).also { models.add(it) }
+        val model = WalletDetailViewModel(walletQuery, service, route, dispatcher, mockk(relaxed = true)).also { models.add(it) }
 
         model.delete().join()
 
         assertNull(model.error.value)
         assertNull(model.deletion.value)
-    }
-
-    @Test
-    fun `an export the keystore refuses is captured, not thrown`() = runTest(dispatcher) {
-        val service: GemWalletServiceInterface = mockk(relaxed = true) {
-            coEvery { exportSecret(any()) } throws IllegalStateException("locked")
-        }
-        val model = SecretDataViewModel(
-            service,
-            route(RouteArgument.Type.key to GemWalletSecretKind.PHRASE),
-            dispatcher,
-        ).also { models.add(it) }
-
-        val result = model.secret.first { it != null }
-
-        assertTrue(result!!.isFailure)
-        assertEquals(GemWalletSecretKind.PHRASE, model.secretKind)
-    }
-
-    @Test
-    fun `an avatar Core refuses shows an error until it is cleared`() = runTest(dispatcher) {
-        val service: GemWalletServiceInterface = mockk {
-            coEvery { setAvatarImageUrl(any(), any()) } throws IllegalStateException("no image")
-            every { avatarList(any()) } returns GemAvatarList(emptyList(), GemListPhase.Rows)
-        }
-        val nfts: NFTQuery = mockk { every { this@mockk.invoke(any(), any()) } returns flowOf(emptyList()) }
-        val model = WalletImageViewModel(walletQuery, nfts, service, route(), dispatcher, mockk(relaxed = true)).also { models.add(it) }
-
-        model.setNftImage("https://example.com/a.png").join()
-
-        assertTrue(model.error.value != null)
-        model.clearError()
-        assertNull(model.error.value)
     }
 }

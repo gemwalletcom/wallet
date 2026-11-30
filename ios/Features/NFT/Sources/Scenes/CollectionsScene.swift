@@ -34,7 +34,7 @@ public struct CollectionsScene: View {
                     if let unverifiedRow = screen.unverifiedRow {
                         List {
                             NavigationLink(value: Scenes.UnverifiedCollections()) {
-                                ListItemView(model: unverifiedRow.listItem)
+                                GemListRowView(row: unverifiedRow)
                             }
                         }
                         .contentMargins(.top, .zero, for: .scrollContent)
@@ -69,9 +69,9 @@ public struct CollectionsScene: View {
         .navigationTitle(screen.title.text)
         .refreshable { await model.load() }
         .toast(message: $model.isPresentingToastMessage)
-        .task {
+        .taskOnce {
             guard screen.syncsOnAppear else { return }
-            await model.load()
+            Task { await model.load() }
         }
     }
 }

@@ -50,13 +50,12 @@ struct AmountNavigationView: View {
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: DelegationValidator.self) { validator in
+            .navigationDestination(keyedBy: DelegationValidator.self) { validator in
                 if let stake = model.stake {
                     ValidatorSelectScene(
                         model: viewModelFactory.validatorSelectScene(
                             chain: validator.chain,
                             input: stake.stakeInput,
-                            currentValidatorId: validator.id,
                             selectValidator: model.onValidatorSelected,
                         ),
                     )

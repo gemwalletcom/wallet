@@ -22,7 +22,6 @@ use std::fmt::Debug;
 pub struct ProviderType {
     pub id: SwapperProvider,
     pub name: String,
-    pub protocol: String,
     pub protocol_id: String,
     pub mode: SwapProviderMode,
     pub slippage_mode: SlippageMode,
@@ -33,7 +32,6 @@ impl ProviderType {
         Self {
             id,
             name: id.name().to_string(),
-            protocol: id.name().to_string(),
             protocol_id: id.id().to_string(),
             mode: id.mode(),
             slippage_mode: ProviderType::slippage_mode(id),
@@ -70,6 +68,7 @@ impl ProviderType {
             | SwapperProvider::NearIntents
             | SwapperProvider::Across
             | SwapperProvider::Hyperliquid
+            | SwapperProvider::HyperliquidBridge
             | SwapperProvider::SwapsXyz
             | SwapperProvider::Bridgers => SlippageMode::Exact,
         }
@@ -240,13 +239,13 @@ pub struct Route {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum FetchQuoteData {
+pub enum QuoteDataInput {
     Permit2(Permit2Data),
     EstimateGas,
     None,
 }
 
-impl FetchQuoteData {
+impl QuoteDataInput {
     pub fn permit2_data(&self) -> Option<Permit2Data> {
         match self {
             Self::Permit2(data) => Some(data.clone()),

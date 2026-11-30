@@ -1,7 +1,6 @@
 use std::error::Error;
 use std::sync::Arc;
 
-use async_trait::async_trait;
 use number_formatter::BigNumberFormatter;
 use primitives::{Transaction, TransactionId, TransactionState};
 use storage::TransactionPerpetualRecord;
@@ -37,12 +36,11 @@ impl StoreTransactionsPerpetualsConsumer {
             size_usd: BigNumberFormatter::value_as_f64(&transaction.value, decimals)?,
             pnl_usd: metadata.pnl,
             referral_fee_amount_usd: BigNumberFormatter::value_as_f64(&referral_fee.value, decimals)?,
-            created_at: transaction.created_at.naive_utc(),
+            created_at: transaction.created_at,
         }))
     }
 }
 
-#[async_trait]
 impl MessageConsumer<TransactionId, usize> for StoreTransactionsPerpetualsConsumer {
     async fn should_consume(&self, _payload: &TransactionId) -> Result<bool, Box<dyn Error + Send + Sync>> {
         Ok(true)

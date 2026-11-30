@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.gemwallet.android.domains.asset.aggregates.AssetInfoDataAggregate
 import com.gemwallet.android.ext.toPrimitives
 import com.gemwallet.android.features.assets.presents.select.RecentsScreen
 import com.gemwallet.android.features.assets.presents.select.SelectAssetAction
@@ -37,7 +36,6 @@ import com.gemwallet.android.ui.models.NftItemTarget
 import com.gemwallet.android.ui.models.target
 import com.gemwallet.android.ui.theme.space0
 import com.wallet.core.primitives.PerpetualId
-import kotlinx.collections.immutable.toImmutableList
 import uniffi.gemstone.GemSearchListRow
 
 @Composable
@@ -67,7 +65,7 @@ fun WalletSearchScreen(onAction: (WalletSearchAction) -> Unit, viewModel: Wallet
 
             is WalletSearchAction.TogglePerpetualPin -> viewModel.onTogglePerpetualPin(action.item)
 
-            WalletSearchAction.OpenRecentsSheet -> recentsViewModel.show(filters = viewModel.assetFilters())
+            WalletSearchAction.OpenRecentsSheet -> recentsViewModel.show(filters = viewModel.assetFilters(), types = viewModel.recentTypes)
 
             is WalletSearchAction.OpenAsset -> {
                 viewModel.openRecent(action.asset)
@@ -104,7 +102,7 @@ fun WalletSearchScreen(onAction: (WalletSearchAction) -> Unit, viewModel: Wallet
         }
     }
 
-    val perpetualsContent: (LazyListScope.() -> Unit)? = if (previewPerpetuals.isNotEmpty()) {
+    val perpetualsContent: (LazyListScope.() -> Unit)? = if (state.showsPerpetuals) {
         {
             item {
                 SubheaderItem(R.string.perpetuals_title, if (hasMorePerpetuals) ({ handleAction(WalletSearchAction.OpenPerpetuals) }) else null)
@@ -123,7 +121,7 @@ fun WalletSearchScreen(onAction: (WalletSearchAction) -> Unit, viewModel: Wallet
         null
     }
 
-    val listsContent: (LazyListScope.() -> Unit)? = if (lists.isNotEmpty()) {
+    val listsContent: (LazyListScope.() -> Unit)? = if (state.showsLists) {
         {
             item {
                 SubheaderItem(R.string.common_lists)
@@ -140,7 +138,7 @@ fun WalletSearchScreen(onAction: (WalletSearchAction) -> Unit, viewModel: Wallet
         null
     }
 
-    val nftsContent: (LazyListScope.() -> Unit)? = if (previewNfts.isNotEmpty()) {
+    val nftsContent: (LazyListScope.() -> Unit)? = if (state.showsNfts) {
         {
             item {
                 SubheaderItem(R.string.nft_collections, if (hasMoreNfts) ({ handleAction(WalletSearchAction.OpenCollections) }) else null)
@@ -171,11 +169,11 @@ fun WalletSearchScreen(onAction: (WalletSearchAction) -> Unit, viewModel: Wallet
             )
         },
         query = viewModel.queryState,
-        pinned = pinned.toImmutableList(),
-        popular = emptyList<AssetInfoDataAggregate>().toImmutableList(),
-        unpinned = previewAssets.toImmutableList(),
-        recent = recent,
-        state = state,
+        pinned = if (state.showsPinned) pinned else emptyList(),
+        popular = emptyList(),
+        unpinned = if (state.showsAssets) previewAssets else emptyList(),
+        recent = if (state.showsRecents) recent else emptyList(),
+        state = state.phase,
         rowAction = viewModel.flow.rowAction,
         empty = searchEmptyState,
         searchable = false,
@@ -206,7 +204,7 @@ fun WalletSearchScreen(onAction: (WalletSearchAction) -> Unit, viewModel: Wallet
             onTogglePin = { handleAction(WalletSearchAction.PinAsset(it)) },
             onAddToWallet = { handleAction(WalletSearchAction.AddToWallet(it)) },
         ),
-        pinnedPerpetualRows = pinnedPerpetualRows,
+        pinnedPerpetualRows = if (state.showsPinned) pinnedPerpetualRows else emptyList(),
         perpetualsContent = perpetualsContent,
         listsContent = listsContent,
         nftsContent = nftsContent,

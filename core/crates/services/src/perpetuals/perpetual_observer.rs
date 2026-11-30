@@ -3,25 +3,25 @@ use std::error::Error;
 use std::sync::Arc;
 
 use crate::ConfigCacher;
-use cacher::{PerpetualAddressCacher, PerpetualAddressTier};
+use cacher::{CacherClient, PerpetualAddressTier};
 use chain_providers::ChainProviders;
 use chain_traits::TransactionsRequest;
 use config_keys::ConfigParamKey;
 use gem_tracing::{error_with_fields, info_with_fields};
-use primitives::Chain;
+use primitives::{Chain, DateTime};
 use streamer::TransactionsPayload;
 use streamer::steam_producer_queue::StreamProducerQueue;
 
 pub struct PerpetualPositionObserver {
     chain: Chain,
     providers: Arc<ChainProviders>,
-    addresses: Arc<dyn PerpetualAddressCacher>,
+    addresses: CacherClient,
     config: Arc<ConfigCacher>,
     stream_producer: Arc<dyn StreamProducerQueue>,
 }
 
 impl PerpetualPositionObserver {
-    pub fn new(chain: Chain, providers: Arc<ChainProviders>, addresses: Arc<dyn PerpetualAddressCacher>, config: Arc<ConfigCacher>, stream_producer: Arc<dyn StreamProducerQueue>) -> Self {
+    pub fn new(chain: Chain, providers: Arc<ChainProviders>, addresses: CacherClient, config: Arc<ConfigCacher>, stream_producer: Arc<dyn StreamProducerQueue>) -> Self {
         Self {
             chain,
             providers,
@@ -63,7 +63,7 @@ impl PerpetualPositionObserver {
     }
 
     async fn observe_address(&self, address: &str) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        let now = chrono::Utc::now().timestamp() as u64;
+        let now = DateTime::now().timestamp() as u64;
         let from_timestamp = self.addresses.checkpoint(self.chain, address).await?.unwrap_or(now);
         let limit = self.config.get_param_usize(&ConfigParamKey::TransactionsRequestLimit(self.chain)).await?;
 

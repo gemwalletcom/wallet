@@ -5,9 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gemwallet.android.application.IoDispatcher
 import com.gemwallet.android.application.device.cases.GetPushEnabled
+import com.gemwallet.android.application.device.cases.RefreshPushEnabled
 import com.gemwallet.android.application.device.cases.SwitchPushEnabled
 import com.gemwallet.android.application.preferences.cases.ObservablePreferences
-import com.gemwallet.android.application.wallet_connect.cases.IsWalletConnectEnabled
 import com.gemwallet.android.data.services.store.queries.WalletListItemsQuery
 import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.model.NotificationsAvailable
@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import uniffi.gemstone.GemListSection
+import uniffi.gemstone.GemGroup
 import uniffi.gemstone.GemPushResult
 import uniffi.gemstone.GemSettingsServiceInterface
 import uniffi.gemstone.notificationsSections
@@ -38,9 +38,9 @@ class SettingsViewModel @Inject constructor(
     private val walletListItemsQuery: WalletListItemsQuery,
     private val switchPushEnabled: SwitchPushEnabled,
     private val getPushEnabled: GetPushEnabled,
+    private val refreshPushEnabled: RefreshPushEnabled,
     val notificationsAvailable: NotificationsAvailable,
     private val settingsService: GemSettingsServiceInterface,
-    private val isWalletConnectEnabled: IsWalletConnectEnabled,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
@@ -52,7 +52,6 @@ class SettingsViewModel @Inject constructor(
         settingsService.sections(
             wallets = wallets.map { it.toGem() },
             notificationsAvailable = notificationsAvailable,
-            walletConnectAvailable = isWalletConnectEnabled.isWalletConnectEnabled(),
         )
     }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -62,7 +61,7 @@ class SettingsViewModel @Inject constructor(
     val pushEnabled = merge(getPushEnabled.getPushEnabled(), switchedPush)
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
-    val notificationsSections: StateFlow<List<GemListSection>> = pushEnabled
+    val notificationsSections: StateFlow<List<GemGroup>> = pushEnabled
         .map(::notificationsSections)
         .stateIn(viewModelScope, SharingStarted.Eagerly, notificationsSections(pushEnabled.value))
 
@@ -78,6 +77,10 @@ class SettingsViewModel @Inject constructor(
     fun disableNotifications() = switchNotifications(false)
 
     fun clearError() = errorState.update { null }
+
+    fun refreshNotifications() {
+        viewModelScope.launch(ioDispatcher) { refreshPushEnabled.refreshPushEnabled() }
+    }
 
     private fun switchNotifications(enabled: Boolean) {
         switchedPush.tryEmit(enabled)

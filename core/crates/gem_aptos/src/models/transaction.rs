@@ -4,9 +4,12 @@ use crate::{
     AccountAddress, FEE_PAYER_SIGNATURE_TYPE, FUNGIBLE_ASSET_DEPOSIT_EVENT, FUNGIBLE_ASSET_WITHDRAW_EVENT, HYPERION_POOL_SWAP_EVENTS, HYPERION_THIRD_PARTY_SWAP_EVENT, NO_ACCOUNT_SIGNATURE_TYPE, SIMULATION_FEE_PAYER_ADDRESS,
     STAKE_DEPOSIT_EVENT, STAKE_WITHDRAW_EVENT,
 };
+use date_time::deserialize_datetime_from_micros;
 use num_bigint::{BigInt, BigUint};
+use num_traits::Zero;
+use primitives::DateTime;
 use serde::{Deserialize, Serialize};
-use serde_serializers::{deserialize_biguint_from_str, deserialize_option_biguint_from_str, deserialize_option_u64_from_str, deserialize_u64_from_str};
+use serde_serializers::{deserialize_biguint_from_str, deserialize_option_biguint_from_str, deserialize_option_u64_from_str};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Transaction {
@@ -23,8 +26,8 @@ pub struct Transaction {
     #[serde(rename = "type", default)]
     pub transaction_type: Option<String>,
     pub sequence_number: Option<String>,
-    #[serde(default, deserialize_with = "deserialize_u64_from_str")]
-    pub timestamp: u64,
+    #[serde(default, deserialize_with = "deserialize_datetime_from_micros")]
+    pub timestamp: DateTime,
 }
 
 impl Transaction {
@@ -88,6 +91,13 @@ pub struct DelegationPoolUnlockStakeData {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DelegationPoolWithdrawStakeData {
+    pub pool_address: String,
+    #[serde(deserialize_with = "deserialize_biguint_from_str")]
+    pub amount_withdrawn: BigUint,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Guid {
     pub account_address: String,
 }
@@ -133,6 +143,16 @@ impl Event {
 
 pub fn fungible_store_change(events: &[Event], store: &AccountAddress) -> BigInt {
     events.iter().filter_map(|event| event.store_change(store)).sum()
+}
+
+pub fn fungible_store_deposit(events: &[Event], store: &AccountAddress) -> Option<BigUint> {
+    events
+        .iter()
+        .filter(|event| event.event_type == FUNGIBLE_ASSET_DEPOSIT_EVENT)
+        .filter_map(|event| event.store_change(store))
+        .sum::<BigInt>()
+        .to_biguint()
+        .filter(|value| !value.is_zero())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

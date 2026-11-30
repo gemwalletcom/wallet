@@ -41,17 +41,19 @@ public struct GemListRowView: View {
 
     public var body: some View {
         content
-            .accessibilityIdentifier(row.action()?.identifier ?? "")
+            .accessibilityIdentifier(row.action()?.identifier() ?? "")
     }
 
     @ViewBuilder
     private var content: some View {
-        if case let .identifier(title, copy, _, address?, _) = row, let onSelectAddress {
+        if case let .identifier(title, copy, _, address?, menu) = row, let onSelectAddress {
             NavigationCustomLink(with: ListItemView(model: ListItemModel(title: title.text, subtitle: copy.display))) {
                 onSelectAddress(address)
             }
-        } else if case let .field(title, .address(display, copy, _, menu)) = row, let onSelectAddress {
-            NavigationCustomLink(with: ListItemView(model: ListItemModel(title: title.text, subtitle: display))) {
+            .contextMenu(contextMenu(menu))
+            .safariSheet(url: isPresentingUrl)
+        } else if case let .field(title, .address(text, copy, _, menu)) = row, let onSelectAddress {
+            NavigationCustomLink(with: ListItemView(model: ListItemModel(title: title.text, subtitle: text))) {
                 onSelectAddress(copy.value)
             }
             .contextMenu(contextMenu(menu))
@@ -104,6 +106,8 @@ public struct GemListRowView: View {
             }
         case let .network(title, subtitle, image):
             ListItemImageView(title: title, subtitle: subtitle, assetImage: image)
+        case let .image(model):
+            ListItemImageView(model: model)
         case let .imageMenu(model, menu):
             ListItemImageView(model: model)
                 .contextMenu(contextMenu(menu))
@@ -140,11 +144,5 @@ extension GemListRowView {
             },
             set: { presentation = $0.map { .url($0) } },
         )
-    }
-}
-
-private extension GemRowAction {
-    var identifier: String {
-        String(String(describing: self).prefix { $0 != "(" })
     }
 }

@@ -1,5 +1,5 @@
 use primitives::perpetual::PerpetualData;
-use primitives::{Asset, AssetData, AssetId, AssetProperties, AssetType, BalanceMetadata, Banner, BlockExplorerLink, Chain, Currency, NFTData, RecentActivityType, VerificationStatus, Wallet, WalletType};
+use primitives::{Asset, AssetData, AssetId, AssetProperties, AssetType, BalanceMetadata, Banner, BlockExplorerLink, Chain, Currency, NFTData, RecentActivityType, Wallet, WalletType};
 
 use crate::config::image::GemImage;
 use crate::formatted_number::{GemFormattedNumber, GemValueTone};
@@ -7,7 +7,7 @@ use crate::models::custom_types::GemBigInt;
 use crate::models::list::{GemListRow, GemListSectionTitle, GemRowAction};
 use crate::models::state::GemListPhase;
 use crate::services::balance::GemAssetBalanceRow;
-use crate::services::banner::GemBannerRow;
+use crate::services::banner::GemAssetBanner;
 use crate::services::empty_state::GemEmptyState;
 use crate::services::localization::GemLocalizedText;
 use crate::services::nft::model::GemNftEntry;
@@ -15,10 +15,10 @@ use crate::services::perpetual::model::GemPerpetualMarketItem;
 use crate::services::price_alert::rules::GemPriceAlertToggle;
 use crate::services::search::GemSearchScope;
 use crate::services::swap::GemSwapPairSuggestion;
-use strum::IntoEnumIterator;
+use strum::{EnumIter, IntoEnumIterator};
 use swapper::AssetList as SwapAssetList;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, EnumIter)]
 pub enum AssetList {
     Buy,
     Sell,
@@ -257,6 +257,13 @@ impl GemSelectAssetFlow {
         self.recents && !is_searching && has_recents
     }
 
+    pub fn recent_activity_types(&self) -> Vec<RecentActivityType> {
+        match (self.recents, self.action) {
+            (true, Some(action)) => action.recent_activity_types(),
+            _ => Vec::new(),
+        }
+    }
+
     pub fn search_step(&self, query: String) -> GemAssetSearchStep {
         let query = query.trim();
         match self.network_search && !query.is_empty() {
@@ -470,6 +477,14 @@ mod tests {
     }
 
     #[test]
+    fn test_a_flow_reads_recents_only_of_the_types_its_action_records() {
+        assert_eq!(GemSelectAssetType::SwapPay.flow().recent_activity_types(), vec![RecentActivityType::SwapSelect, RecentActivityType::Swap]);
+        assert_eq!(GemSelectAssetType::WalletSearch.flow().recent_activity_types(), GemAssetAction::Open.recent_activity_types());
+        assert!(GemSelectAssetType::Manage.flow().recent_activity_types().is_empty(), "a flow without recents reads none");
+        assert!(GemSelectAssetType::WalletSearchResults.flow().recent_activity_types().is_empty(), "an action alone does not show recents");
+    }
+
+    #[test]
     fn test_action_filters_gate_on_the_balance_each_action_can_spend() {
         assert_eq!(GemAssetAction::Send.filters(), vec![GemAssetFilter::Enabled, GemAssetFilter::HasBalance]);
         assert_eq!(GemAssetAction::SwapPay.filters(), vec![GemAssetFilter::Enabled, GemAssetFilter::Swappable, GemAssetFilter::HasAvailableBalance]);
@@ -481,7 +496,7 @@ mod tests {
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemWalletSearchLimits {
-    pub fetch: usize,
+    pub window: usize,
     pub results: usize,
 }
 
@@ -801,6 +816,7 @@ pub struct GemAssetDetailsState {
     pub empty_state: GemEmptyState,
 }
 
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
 pub enum GemAssetDetailRow {
     Balance { row: GemAssetBalanceRow, action: Option<GemRowAction> },
@@ -833,11 +849,10 @@ pub enum GemAssetOption {
 pub struct GemAssetDetails {
     pub state: GemAssetDetailsState,
     pub header: GemValueHeader,
-    pub banner: Option<GemBannerRow>,
+    pub banner: Option<GemAssetBanner>,
     pub sections: Vec<GemAssetDetailSection>,
     pub title: String,
     pub options: Vec<GemAssetOption>,
-    pub verification_status: Option<VerificationStatus>,
     pub network_destination: Option<GemAssetNetworkDestination>,
     pub share_url: String,
     pub swap_pair: GemSwapPairSuggestion,

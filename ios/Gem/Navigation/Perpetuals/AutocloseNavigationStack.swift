@@ -1,13 +1,12 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
+import Components
 import GemstonePrimitives
 import Perpetuals
 import Primitives
 import SwiftUI
 
 struct AutocloseNavigationStack: View {
-    @Environment(\.viewModelFactory) private var viewModelFactory
-
     @State private var navigationPath = NavigationPath()
 
     let position: PerpetualPositionData
@@ -21,14 +20,8 @@ struct AutocloseNavigationStack: View {
                     type: .modify(position, onTransferAction: { navigationPath.append(ConfirmTransferInput(data: $0)) }),
                 ),
             )
-            .navigationDestination(for: ConfirmTransferInput.self) {
-                ConfirmTransferNavigationView(
-                    model: viewModelFactory.confirmTransferScene(
-                        wallet: wallet,
-                        data: $0.data,
-                        onComplete: onComplete,
-                    ),
-                )
+            .navigationDestination(keyedBy: ConfirmTransferInput.self) {
+                ConfirmTransferDestination(wallet: wallet, data: $0.data, onComplete: onComplete)
             }
         }
     }

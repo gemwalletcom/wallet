@@ -12,8 +12,8 @@ use crate::constants::TOKEN_TRANSFER_GAS_LIMIT;
 use crate::method;
 use crate::rpc::{
     EthereumClient,
-    mapper::TRANSFER_TOPIC,
     model::{Log, Transaction, TransactionReceipt},
+    transaction_payload::TRANSFER_TOPIC,
 };
 
 use super::TEST_TRANSACTION_ID;
@@ -88,6 +88,15 @@ impl EthereumClient<MockClient> {
         let code = code.to_string();
         let client = mock_jsonrpc_client(move |request_method, _| match request_method {
             method::ETH_GET_CODE => Ok(Value::from(code.clone())),
+            _ => Ok(Value::Null),
+        });
+        EthereumClient::new(client, EVMChain::Ethereum)
+    }
+
+    pub fn mock_with_account_code(address: &str, code: &str) -> Self {
+        let (address, code) = (address.to_string(), code.to_string());
+        let client = mock_jsonrpc_client(move |request_method, params| match request_method {
+            method::ETH_GET_CODE if params[0].as_str().is_some_and(|requested| requested.eq_ignore_ascii_case(&address)) => Ok(Value::from(code.clone())),
             _ => Ok(Value::Null),
         });
         EthereumClient::new(client, EVMChain::Ethereum)

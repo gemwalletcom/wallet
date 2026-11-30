@@ -136,11 +136,39 @@ struct WalletDetailSceneViewModelTests {
 
     @Test
     func exportingASecretAWatchWalletDoesNotHaveShowsTheError() async {
-        let model = WalletDetailSceneViewModel.mock(wallet: .mock(id: .multicoin(address: "0xmissing")))
+        let wallet = Primitives.Wallet.mock(id: .view(chain: .ethereum, address: "0x1"), type: .view, accounts: [.mock(chain: .ethereum, address: "0x1")])
+        let model = WalletDetailSceneViewModel.mock(wallet: wallet, service: GemWalletService.mock(db: DB.mock(wallets: [wallet])))
 
         await model.onShowSecret()
 
         #expect(model.isPresentingExportWallet == nil)
         #expect(model.isPresentingAlertMessage != nil)
+    }
+
+    @Test
+    func aPhraseWalletBacksUpTheSecretPhraseAndExportsKeysUnderAdvanced() {
+        let model = WalletDetailSceneViewModel.mock(wallet: .mock(type: .multicoin, accounts: [.mock(chain: .bitcoin), .mock(chain: .ethereum), .mock(chain: .solana)]))
+
+        #expect(model.details.backup?.export == .secret(kind: .phrase))
+        #expect(model.details.advanced?.export == .privateKeyAccounts)
+    }
+
+    @Test
+    func aPrivateKeyWalletBacksUpItsKeyThroughTheReminderWithoutAnAdvancedSection() {
+        let model = WalletDetailSceneViewModel.mock(wallet: .mock(id: .privateKey(chain: .ethereum, address: "0x1"), type: .privateKey, accounts: [.mock(chain: .ethereum)]))
+
+        #expect(model.details.backup?.export == .secret(kind: .privateKey))
+        #expect(model.details.advanced == nil)
+    }
+
+    @Test
+    func selectingAPrivateKeyExportPresentsItsFlowWithoutReadingTheSecret() async {
+        let model = WalletDetailSceneViewModel.mock(wallet: .mock(id: .multicoin(address: "0xmissing")))
+
+        await model.onSelect(export: .privateKeyAccounts)
+
+        #expect(model.isPresentingPrivateKeyExport == .privateKeyAccounts)
+        #expect(model.isPresentingExportWallet == nil)
+        #expect(model.isPresentingAlertMessage == nil)
     }
 }

@@ -1,13 +1,15 @@
 use std::collections::HashMap;
 use std::error::Error;
 
+use chain_traits::{TransactionFeeEstimate, TransactionFeeEstimates};
 use num_bigint::BigInt;
 
+use crate::constants::{SWAP_DATA_BYTES_ESTIMATE, SWAP_ENERGY_ESTIMATE, TOKEN_TRANSFER_DATA_BYTES, TOKEN_TRANSFER_ENERGY_ESTIMATE};
 use crate::models::ChainParameter;
 use crate::models::account::{TronAccount, TronFrozen};
 use crate::models::{TronAccountUsage, TronContractInfo};
 use crate::rpc::constants::{DEFAULT_BANDWIDTH_BYTES, GET_CREATE_ACCOUNT_FEE, GET_CREATE_NEW_ACCOUNT_FEE_IN_SYSTEM_CONTRACT, GET_ENERGY_FEE, GET_MEMO_FEE, GET_TRANSACTION_FEE};
-use primitives::{AssetId, Chain, StakeType, TransactionFee, TronStakeData, TronUnfreeze, TronVote};
+use primitives::{AssetId, Chain, FeePriority, GasPriceType, StakeType, TransactionFee, TronStakeData, TronUnfreeze, TronVote};
 
 pub(crate) const FEE_LIMIT_BUFFER_PERCENT: u64 = 20;
 pub(crate) const SMART_CONTRACT_FEE_LIMIT_BUFFER_PERCENT: u64 = 30;
@@ -19,28 +21,29 @@ pub(crate) struct FeeEstimateContext<'a> {
     pub(crate) is_new_account: bool,
 }
 
-pub(crate) fn native_transfer_fee(context: &FeeEstimateContext<'_>, has_memo: bool) -> Result<TransactionFee, Box<dyn Error + Send + Sync>> {
+pub(crate) fn native_transfer_fee(context: &FeeEstimateContext<'_>, memo_data_bytes: Option<u64>) -> Result<TransactionFee, Box<dyn Error + Send + Sync>> {
     Ok(TransactionFee::new_from_fee(
-        calculate_transfer_fee_rate(context.chain_parameters, context.account_usage, context.is_new_account, has_memo)?,
+        calculate_transfer_fee_rate(context.chain_parameters, context.account_usage, context.is_new_account, memo_data_bytes)?,
         AssetId::from_chain(Chain::Tron),
     ))
 }
 
-pub fn calculate_transfer_fee_rate(chain_parameters: &[ChainParameter], account_usage: &TronAccountUsage, is_new_account: bool, has_memo: bool) -> Result<BigInt, Box<dyn Error + Send + Sync>> {
+pub fn calculate_transfer_fee_rate(chain_parameters: &[ChainParameter], account_usage: &TronAccountUsage, is_new_account: bool, memo_data_bytes: Option<u64>) -> Result<BigInt, Box<dyn Error + Send + Sync>> {
     let bandwidth_price = get_chain_parameter_value(chain_parameters, GET_TRANSACTION_FEE)?;
-    let memo_fee = if has_memo { get_chain_parameter_value(chain_parameters, GET_MEMO_FEE)? } else { 0 };
+    let memo_fee = if memo_data_bytes.is_some() { get_chain_parameter_value(chain_parameters, GET_MEMO_FEE)? } else { 0 };
+    let bandwidth_bytes = DEFAULT_BANDWIDTH_BYTES.saturating_add(memo_data_bytes.unwrap_or(0));
 
     let base_fee: i64 = if is_new_account {
         let activation_fee = get_chain_parameter_value(chain_parameters, GET_CREATE_NEW_ACCOUNT_FEE_IN_SYSTEM_CONTRACT)?;
         let new_account_bandwidth_fee = get_chain_parameter_value(chain_parameters, GET_CREATE_ACCOUNT_FEE)?;
 
-        if account_usage.available_staked_bandwidth() >= DEFAULT_BANDWIDTH_BYTES {
+        if account_usage.available_staked_bandwidth() >= bandwidth_bytes {
             activation_fee
         } else {
             activation_fee + new_account_bandwidth_fee
         }
     } else {
-        bandwidth_fee(account_usage, DEFAULT_BANDWIDTH_BYTES, bandwidth_price as u64) as i64
+        bandwidth_fee(account_usage, bandwidth_bytes, bandwidth_price as u64) as i64
     };
 
     Ok(BigInt::from(base_fee + memo_fee))
@@ -69,6 +72,26 @@ pub fn calculate_stake_fee_rate(chain_parameters: &[ChainParameter], account_usa
     Ok(BigInt::from(fee))
 }
 
+pub(crate) fn map_transaction_fee_estimates(chain_parameters: &[ChainParameter]) -> Result<TransactionFeeEstimates, Box<dyn Error + Send + Sync>> {
+    let account_usage = TronAccountUsage::default();
+    let token_transfer = calculate_token_fee_rate_with_data(chain_parameters, &account_usage, TOKEN_TRANSFER_ENERGY_ESTIMATE, TOKEN_TRANSFER_DATA_BYTES, false, FEE_LIMIT_BUFFER_PERCENT)?;
+    let swap = calculate_token_fee_rate_with_data(chain_parameters, &account_usage, SWAP_ENERGY_ESTIMATE, SWAP_DATA_BYTES_ESTIMATE, false, SMART_CONTRACT_FEE_LIMIT_BUFFER_PERCENT)?;
+    Ok(TransactionFeeEstimates {
+        fee_asset: AssetId::from_chain(Chain::Tron),
+        transfer: normal_fee_estimates(get_chain_parameter_value(chain_parameters, GET_TRANSACTION_FEE)?, calculate_transfer_fee_rate(chain_parameters, &account_usage, false, None)?),
+        token_transfer: Some(normal_fee_estimates(token_transfer.energy_price, token_transfer.fee)),
+        swap: Some(normal_fee_estimates(swap.energy_price, swap.fee)),
+    })
+}
+
+fn normal_fee_estimates(gas_price: impl Into<BigInt>, fee: impl Into<BigInt>) -> Vec<TransactionFeeEstimate> {
+    vec![TransactionFeeEstimate {
+        priority: FeePriority::Normal,
+        gas_price_type: GasPriceType::regular(gas_price),
+        fee: fee.into(),
+    }]
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct TokenTransferFee {
     pub fee: u64,
@@ -91,7 +114,7 @@ fn calculate_token_transfer_fee_for_bandwidth(account_usage: &TronAccountUsage, 
 }
 
 fn bandwidth_fee(account_usage: &TronAccountUsage, required: u64, price: u64) -> u64 {
-    if account_usage.available_bandwidth() >= required { 0 } else { required * price }
+    if account_usage.covers_bandwidth(required) { 0 } else { required * price }
 }
 
 fn with_buffer(value: u64, percent: u64) -> u64 {
@@ -164,9 +187,12 @@ pub fn map_stake_data(account: &TronAccount, stake_type: &StakeType, raw_amount:
 }
 
 impl TronAccountUsage {
-    pub fn available_bandwidth(&self) -> u64 {
-        let free = self.free_net_limit.saturating_sub(self.free_net_used);
-        free.saturating_add(self.available_staked_bandwidth())
+    pub fn covers_bandwidth(&self, required: u64) -> bool {
+        self.available_staked_bandwidth() >= required || self.available_free_bandwidth() >= required
+    }
+
+    pub fn available_free_bandwidth(&self) -> u64 {
+        self.free_net_limit.saturating_sub(self.free_net_used)
     }
 
     pub fn available_staked_bandwidth(&self) -> u64 {
@@ -261,8 +287,10 @@ mod tests {
             energy_limit: 0,
         };
 
-        assert_eq!(usage.available_bandwidth(), 1200);
+        assert_eq!(usage.available_free_bandwidth(), 900);
         assert_eq!(usage.available_staked_bandwidth(), 300);
+        assert!(usage.covers_bandwidth(900));
+        assert!(!usage.covers_bandwidth(901));
     }
 
     #[test]
@@ -305,6 +333,21 @@ mod tests {
     }
 
     #[test]
+    fn test_map_transaction_fee_estimates() {
+        let params = vec![ChainParameter::mock(GET_ENERGY_FEE, 100), ChainParameter::mock(GET_TRANSACTION_FEE, 1000)];
+
+        assert_eq!(
+            map_transaction_fee_estimates(&params).unwrap(),
+            TransactionFeeEstimates {
+                fee_asset: AssetId::from_chain(Chain::Tron),
+                transfer: normal_fee_estimates(1000, 300_000),
+                token_transfer: Some(normal_fee_estimates(100, 8_082_200)),
+                swap: Some(normal_fee_estimates(100, 31_100_000)),
+            }
+        );
+    }
+
+    #[test]
     fn test_calculate_token_transfer_fee_with_staked_energy() {
         let usage = TronAccountUsage::mock(DEFAULT_BANDWIDTH_BYTES, 0, 60000);
 
@@ -341,13 +384,21 @@ mod tests {
         let params = vec![ChainParameter::mock(GET_TRANSACTION_FEE, 1000), ChainParameter::mock(GET_MEMO_FEE, 1_000_000)];
 
         let with_bandwidth = TronAccountUsage::mock(DEFAULT_BANDWIDTH_BYTES, 0, 0);
-        assert_eq!(calculate_transfer_fee_rate(&params, &with_bandwidth, false, false).unwrap(), BigInt::from(0));
-        assert_eq!(calculate_transfer_fee_rate(&params, &with_bandwidth, false, true).unwrap(), BigInt::from(1_000_000),);
+        assert_eq!(calculate_transfer_fee_rate(&params, &with_bandwidth, false, None).unwrap(), BigInt::from(0));
+        assert_eq!(
+            calculate_transfer_fee_rate(&params, &with_bandwidth, false, Some(64)).unwrap(),
+            BigInt::from((DEFAULT_BANDWIDTH_BYTES + 64) * 1000 + 1_000_000),
+            "a pool that covers a plain transfer but not the memo burns TRX for the whole transaction"
+        );
+        assert_eq!(
+            calculate_transfer_fee_rate(&params, &TronAccountUsage::mock(DEFAULT_BANDWIDTH_BYTES + 64, 0, 0), false, Some(64)).unwrap(),
+            BigInt::from(1_000_000)
+        );
 
         let without_bandwidth = TronAccountUsage::mock(100, 0, 0);
         let burn_bandwidth = DEFAULT_BANDWIDTH_BYTES * 1000;
-        assert_eq!(calculate_transfer_fee_rate(&params, &without_bandwidth, false, false).unwrap(), BigInt::from(burn_bandwidth),);
-        assert_eq!(calculate_transfer_fee_rate(&params, &without_bandwidth, false, true).unwrap(), BigInt::from(burn_bandwidth + 1_000_000),);
+        assert_eq!(calculate_transfer_fee_rate(&params, &without_bandwidth, false, None).unwrap(), BigInt::from(burn_bandwidth));
+        assert_eq!(calculate_transfer_fee_rate(&params, &without_bandwidth, false, Some(64)).unwrap(), BigInt::from(burn_bandwidth + 64 * 1000 + 1_000_000));
     }
 
     #[test]
@@ -360,14 +411,23 @@ mod tests {
         ];
 
         let without_bandwidth = TronAccountUsage::mock(0, 0, 0);
-        assert_eq!(calculate_transfer_fee_rate(&params, &without_bandwidth, true, false).unwrap(), BigInt::from(1_100_000),);
-        assert_eq!(calculate_transfer_fee_rate(&params, &without_bandwidth, true, true).unwrap(), BigInt::from(2_100_000),);
+        assert_eq!(calculate_transfer_fee_rate(&params, &without_bandwidth, true, None).unwrap(), BigInt::from(1_100_000));
+        assert_eq!(calculate_transfer_fee_rate(&params, &without_bandwidth, true, Some(64)).unwrap(), BigInt::from(2_100_000));
 
         let with_free_bandwidth = TronAccountUsage::mock(DEFAULT_BANDWIDTH_BYTES, 0, 0);
-        assert_eq!(calculate_transfer_fee_rate(&params, &with_free_bandwidth, true, false).unwrap(), BigInt::from(1_100_000),);
+        assert_eq!(calculate_transfer_fee_rate(&params, &with_free_bandwidth, true, None).unwrap(), BigInt::from(1_100_000));
 
         let with_staked_bandwidth = TronAccountUsage::mock(0, DEFAULT_BANDWIDTH_BYTES, 0);
-        assert_eq!(calculate_transfer_fee_rate(&params, &with_staked_bandwidth, true, false).unwrap(), BigInt::from(1_000_000),);
+        assert_eq!(calculate_transfer_fee_rate(&params, &with_staked_bandwidth, true, None).unwrap(), BigInt::from(1_000_000));
+        assert_eq!(
+            calculate_transfer_fee_rate(&params, &with_staked_bandwidth, true, Some(64)).unwrap(),
+            BigInt::from(2_100_000),
+            "staked bandwidth too small for the memo leaves the account creation fee to be burned"
+        );
+        assert_eq!(
+            calculate_transfer_fee_rate(&params, &TronAccountUsage::mock(0, DEFAULT_BANDWIDTH_BYTES + 64, 0), true, Some(64)).unwrap(),
+            BigInt::from(2_000_000)
+        );
     }
 
     #[test]
@@ -394,7 +454,8 @@ mod tests {
     #[test]
     fn test_bandwidth_fee() {
         assert_eq!(bandwidth_fee(&TronAccountUsage::mock(DEFAULT_BANDWIDTH_BYTES, 0, 0), DEFAULT_BANDWIDTH_BYTES, 1000), 0);
-        assert_eq!(bandwidth_fee(&TronAccountUsage::mock(100, 200, 0), DEFAULT_BANDWIDTH_BYTES, 1000), 0);
+        assert_eq!(bandwidth_fee(&TronAccountUsage::mock(0, DEFAULT_BANDWIDTH_BYTES, 0), DEFAULT_BANDWIDTH_BYTES, 1000), 0);
+        assert_eq!(bandwidth_fee(&TronAccountUsage::mock(100, 200, 0), DEFAULT_BANDWIDTH_BYTES, 1000), DEFAULT_BANDWIDTH_BYTES * 1000);
         assert_eq!(bandwidth_fee(&TronAccountUsage::mock(0, 0, 0), DEFAULT_BANDWIDTH_BYTES, 1000), DEFAULT_BANDWIDTH_BYTES * 1000);
         assert_eq!(bandwidth_fee(&TronAccountUsage::mock(76, 0, 0), DEFAULT_BANDWIDTH_BYTES, 1000), DEFAULT_BANDWIDTH_BYTES * 1000);
     }

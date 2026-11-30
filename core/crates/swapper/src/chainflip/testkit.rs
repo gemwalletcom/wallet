@@ -1,10 +1,11 @@
 use super::ChainflipRouteData;
-use super::broker::{AssetsResponse, ChainflipAsset, DepositChannelRequest, QuoteRequest, RefundParameters};
+use super::broker::{AssetsResponse, ChainflipAsset, DepositChannelRequest, QuoteRequest, RefundParameters, TronVaultSwapResponse};
 use super::destination::VaultSwapDestination;
-use super::provider::refund_parameters;
+use super::provider::{TRON_VAULT, refund_parameters};
 use super::refund::VaultSwapRefund;
 use crate::fees::DEFAULT_CHAINFLIP_FEE_BPS;
 use crate::{Quote, Route};
+use num_bigint::BigUint;
 use primitives::known_assets::ARBITRUM_USDC;
 use primitives::testkit::signer_mock::{TEST_BITCOIN_SENDER, TEST_EVM_RECIPIENT, TEST_EVM_SENDER, TEST_POLKADOT_SENDER, TEST_SOLANA_SENDER, TEST_TRON_SENDER};
 use primitives::{AssetId, Chain};
@@ -31,17 +32,20 @@ impl QuoteRequest {
     }
 }
 
+impl ChainflipAsset {
+    pub fn mock(chain: &str, asset: &str) -> Self {
+        Self {
+            chain: chain.to_string(),
+            asset: asset.to_string(),
+        }
+    }
+}
+
 impl DepositChannelRequest {
     pub fn mock() -> Self {
         Self {
-            source_asset: ChainflipAsset {
-                chain: "Assethub".to_string(),
-                asset: "DOT".to_string(),
-            },
-            destination_asset: ChainflipAsset {
-                chain: "Ethereum".to_string(),
-                asset: "ETH".to_string(),
-            },
+            source_asset: ChainflipAsset::mock("Assethub", "DOT"),
+            destination_asset: ChainflipAsset::mock("Ethereum", "ETH"),
             destination_address: TEST_EVM_RECIPIENT.to_string(),
             boost_fee: None,
             refund_parameters: RefundParameters {
@@ -51,6 +55,18 @@ impl DepositChannelRequest {
                 max_oracle_price_slippage: None,
             },
             dca_parameters: None,
+        }
+    }
+}
+
+impl TronVaultSwapResponse {
+    pub fn mock() -> Self {
+        Self {
+            calldata: "0x".to_string(),
+            value: BigUint::from(50_000_000u32),
+            to: TRON_VAULT.to_string(),
+            note: TRON_NOTE.to_string(),
+            source_token_address: None,
         }
     }
 }

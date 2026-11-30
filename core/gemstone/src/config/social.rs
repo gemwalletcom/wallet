@@ -11,7 +11,7 @@ pub struct GemSocialLink {
 
 pub fn community_links() -> Vec<GemSocialLink> {
     let links = [
-        (LinkType::X, "https://x.com/GemWallet"),
+        (LinkType::X, "https://x.com/GemWalletApp"),
         (LinkType::Discord, "https://discord.gg/aWkq5sj7SY"),
         (LinkType::Telegram, "https://t.me/gemwallet"),
         (LinkType::GitHub, "https://github.com/gemwalletcom"),

@@ -5,10 +5,10 @@ import GRDB
 import Primitives
 
 public struct PriceStore: Sendable {
-    let db: DatabaseQueue
+    let db: DatabasePool
 
     public init(db: DB) {
-        self.db = db.dbQueue
+        self.db = db.dbPool
     }
 
     public func getRate(currency: String) throws -> FiatRateRecord? {
@@ -20,12 +20,6 @@ public struct PriceStore: Sendable {
     public func getRates() throws -> [FiatRateRecord] {
         try db.read { db in
             try FiatRateRecord.fetchAll(db)
-        }
-    }
-
-    public func saveRates(_ rates: [FiatRate], conversion: FiatRate? = nil) throws {
-        try db.write { db in
-            try saveRates(db, rates: rates, conversion: conversion)
         }
     }
 

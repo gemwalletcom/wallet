@@ -48,7 +48,6 @@ pub struct Indexer {
     pub ankr: ProviderSettings,
     pub blockscout: ProviderSettings,
     pub etherscan: ProviderSettings,
-    pub routescan: ProviderSettings,
     pub zksync: ProviderSettings,
     pub fastnear: FastNearIndexer,
     pub subscan: ProviderSettings,
@@ -250,6 +249,7 @@ pub struct Prices {
     pub defillama: ProviderSettings,
     pub tonapi: ProviderSettings,
     pub stonfi: ProviderSettings,
+    pub hypercore: ProviderSettings,
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -260,7 +260,7 @@ pub struct Defi {
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct Name {
-    pub ens: URL,
+    pub ens: Ens,
     pub ud: URL,
     pub sns: URL,
     pub ton: URL,
@@ -275,6 +275,12 @@ pub struct Name {
     pub hyperliquid: URL,
     pub alldomains: URL,
     pub near: URL,
+}
+
+#[derive(Debug, Deserialize, Clone)]
+pub struct Ens {
+    pub url: String,
+    pub ccip: String,
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -385,6 +391,7 @@ pub struct Daemon {
 #[derive(Debug, Deserialize, Clone)]
 pub struct Consumer {
     pub error: ConsumerError,
+    pub restart: Retry,
     #[serde(default, deserialize_with = "duration::deserialize")]
     pub delay: Duration,
     pub shutdown: Timeout,
@@ -404,18 +411,12 @@ pub struct API {
     pub bind: String,
     pub shutdown: Timeout,
     pub auth: Auth,
-    pub admin: Admin,
 }
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct Auth {
     #[serde(deserialize_with = "duration::deserialize")]
     pub tolerance: Duration,
-}
-
-#[derive(Debug, Deserialize, Clone)]
-pub struct Admin {
-    pub enabled: bool,
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -443,6 +444,7 @@ pub struct Security {
 pub struct Support {
     pub url: String,
     pub widget: SupportWidget,
+    pub identity: SupportWidget,
     pub webhook: SecretKeySettings,
     pub types: SupportTypes,
 }
@@ -529,7 +531,7 @@ pub struct Okx {
     pub project: String,
 }
 
-#[cfg(any(test, feature = "testkit"))]
+#[cfg(any(test, debug_assertions))]
 pub mod testkit;
 
 pub fn service_user_agent(service: &str, sub_service: Option<&str>) -> String {

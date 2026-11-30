@@ -1,16 +1,13 @@
-use primitives::{SignerError, SignerInput};
-use sha2::{Digest, Sha256};
+use gem_hash::sha2::sha256;
+use num_traits::ToPrimitive;
+use primitives::{FeeOption, SignerError, SignerInput};
 
-use crate::{AccountMeta, Instruction, Pubkey, STAKE_PROGRAM_ID, SYSTEM_PROGRAM_ID, SYSVAR_CLOCK_ID, SYSVAR_RENT_ID};
+use crate::{AccountMeta, Instruction, Pubkey, STAKE_PROGRAM_ID, SYSTEM_PROGRAM_ID, SYSVAR_CLOCK_ID, SYSVAR_RENT_ID, instructions::stake};
 
 const SYSVAR_STAKE_HISTORY_ID: &str = "SysvarStakeHistory1111111111111111111111111";
 const STAKE_CONFIG_ID: &str = "StakeConfig11111111111111111111111111111111";
 const DEFAULT_STAKE_ACCOUNT_SPACE: u64 = 200;
 const SYSTEM_CREATE_ACCOUNT_WITH_SEED: u32 = 3;
-const STAKE_INITIALIZE: u32 = 0;
-const STAKE_DELEGATE: u32 = 2;
-const STAKE_WITHDRAW: u32 = 4;
-const STAKE_DEACTIVATE: u32 = 5;
 
 pub(super) fn delegate_instructions(sender: Pubkey, validator: Pubkey, stake_account: Pubkey, seed: String, lamports: u64) -> Result<Vec<Instruction>, SignerError> {
     Ok(vec![
@@ -40,13 +37,13 @@ pub(super) fn deactivate_instruction(stake_account: Pubkey, authority: Pubkey) -
                 is_writable: false,
             },
         ],
-        data: STAKE_DEACTIVATE.to_le_bytes().to_vec(),
+        data: stake::DEACTIVATE_DISCRIMINANT.to_vec(),
     })
 }
 
 pub(super) fn withdraw_instruction(stake_account: Pubkey, recipient: Pubkey, authority: Pubkey, lamports: u64) -> Result<Instruction, SignerError> {
     let mut data = Vec::new();
-    data.extend_from_slice(&STAKE_WITHDRAW.to_le_bytes());
+    data.extend_from_slice(&stake::WITHDRAW_DISCRIMINANT);
     data.extend_from_slice(&lamports.to_le_bytes());
 
     Ok(Instruction {
@@ -85,11 +82,11 @@ pub(super) fn withdraw_instruction(stake_account: Pubkey, recipient: Pubkey, aut
 pub(super) fn from_blockhash(sender: &Pubkey, input: &SignerInput) -> Result<Pubkey, SignerError> {
     let seed = seed_from_blockhash(input)?;
     let stake_program = program()?;
-    let mut hasher = Sha256::new();
-    hasher.update(sender.as_bytes());
-    hasher.update(seed.as_bytes());
-    hasher.update(stake_program.as_bytes());
-    Ok(Pubkey::new(hasher.finalize().into()))
+    Ok(Pubkey::new(sha256(&[sender.as_bytes(), seed.as_bytes(), stake_program.as_bytes()].concat())))
+}
+
+pub(super) fn rent(input: &SignerInput) -> u64 {
+    input.fee.options.get(&FeeOption::TokenAccountCreation).and_then(ToPrimitive::to_u64).unwrap_or_default()
 }
 
 pub(super) fn seed_from_blockhash(input: &SignerInput) -> Result<String, SignerError> {
@@ -134,7 +131,7 @@ fn create_with_seed_instruction(sender: Pubkey, stake_account: Pubkey, seed: Str
 
 fn initialize_instruction(stake_account: Pubkey, authority: Pubkey) -> Result<Instruction, SignerError> {
     let mut data = Vec::new();
-    data.extend_from_slice(&STAKE_INITIALIZE.to_le_bytes());
+    data.extend_from_slice(&stake::INITIALIZE_DISCRIMINANT);
     data.extend_from_slice(authority.as_bytes());
     data.extend_from_slice(authority.as_bytes());
     data.extend_from_slice(&0i64.to_le_bytes());
@@ -194,7 +191,7 @@ fn delegate_instruction(stake_account: Pubkey, validator: Pubkey, authority: Pub
                 is_writable: false,
             },
         ],
-        data: STAKE_DELEGATE.to_le_bytes().to_vec(),
+        data: stake::DELEGATE_STAKE_DISCRIMINANT.to_vec(),
     })
 }
 

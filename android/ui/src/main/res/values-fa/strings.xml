@@ -6,6 +6,7 @@
   <string name="common_add">افزودن</string>
   <string name="common_close">بستن</string>
   <string name="common_back">بازگشت</string>
+  <string name="common_available_in">%1$s دیگر در دسترس است.</string>
   <string name="common_maximum_value">حداکثر مقدار %1$s است</string>
   <string name="common_minimum_value">حداقل مقدار %1$s است</string>
   <string name="common_secret_phrase">عبارت مخفی</string>
@@ -94,6 +95,8 @@
   <string name="wallet_sell">فروش</string>
   <string name="wallet_receive_collection">دریافت مجموعه</string>
   <string name="wallet_more">بیشتر</string>
+  <string name="wallet_backup">پشتیبان‌گیری</string>
+  <string name="wallet_advanced">پیشرفته</string>
   <string name="wallet_import_contract_address_field">قرارداد یا شناسه توکن</string>
   <string name="wallet_import_address_warning">شما می‌توانید موجودی و تراکنش‌های این آدرس را مشاهده کنید، اما **نمی‌توانید وجه ارسال یا بفروشید**.</string>
   <string name="wallet_deposit">واریز</string>
@@ -190,6 +193,7 @@
   <string name="errors_import_invalid_private_key">کلید خصوصی نامعتبر</string>
   <string name="errors_keystore_access">دسترسی به کلیدهای این کیف پول در این دستگاه ممکن نشد. اگر عبارت بازیابی خود را دارید، این کیف پول را حذف کنید و دوباره وارد کنید تا دسترسی بازیابی شود.</string>
   <string name="errors_wallet_account_missing">این کیف پول برای این شبکه حسابی ندارد</string>
+  <string name="errors_invalid_request">این درخواست نامعتبر است و قابل انجام نیست.</string>
   <string name="errors_invalid_url">URL نامعتبر</string>
   <string name="errors_error_occurred">خطایی رخ داد!</string>
   <string name="errors_invalid_network_id">شناسه شبکه نامعتبر است</string>
@@ -209,7 +213,8 @@
   <string name="errors_swap_no_quote_available">هیچ قیمتی در دسترس نیست.</string>
   <string name="errors_swap_not_supported_asset">دارایی پشتیبانی نمی شود.</string>
   <string name="errors_connections_no_supported_wallets">هیچ کیف پول پشتیبانی شده ای در دسترس نیست.</string>
-  <string name="errors_connections_unsupported_chain">زنجیره ارائه شده پشتیبانی نمی‌شود.</string>
+  <string name="errors_connections_unsupported_chain">این اتصال به شبکه‌ای نیاز دارد که پشتیبانی نمی‌شود.</string>
+  <string name="errors_connections_unsupported_features">این اتصال به قابلیت‌هایی نیاز دارد که پشتیبانی نمی‌شوند.</string>
   <string name="errors_authentication_unavailable">احراز هویت در این دستگاه تنظیم نشده است. بیومتریک یا رمز عبور را در تنظیمات دستگاه روشن کنید.</string>
   <string name="errors_authentication_locked_out">تلاش‌های ناموفق بیش از حد. لطفاً بعداً دوباره امتحان کنید.</string>
   <string name="errors_authentication_failed">احراز هویت ناموفق بود. لطفاً دوباره امتحان کنید.</string>
@@ -318,6 +323,7 @@
   <string name="wallet_connect_permissions_view_balance">مشاهده موجودی و فعالیت خود</string>
   <string name="wallet_connect_permissions_approval_requests">ارسال درخواست‌های تأیید</string>
   <string name="wallet_connect_request_expired">درخواست منقضی شد</string>
+  <string name="wallet_connect_return_to_app">به %1$s برگردید</string>
   <string name="swap_you_pay">شما پرداخت میکنید</string>
   <string name="swap_you_receive">شما دریافت میکنید</string>
   <string name="swap_price_impact">تاثیر قیمت</string>
@@ -377,6 +383,13 @@
   <string name="private_key_do_not_share_title">کلید خصوصی خود را با کسی به اشتراک نگذارید!</string>
   <string name="private_key_do_not_share_description">اگر کسی کلید خصوصی شما را داشته باشد، کنترل کامل این حساب را خواهد داشت!</string>
   <string name="private_key_screenshot_detected_description">اسکرین‌شات‌ها ممکن است برای برنامه‌های دیگر قابل دسترسی باشند، اگر به این روش ذخیره شوند، می‌توانند کلید خصوصی شما را در معرض خطر قرار دهند.</string>
+  <string name="private_key_export_reminder_intro">کلید خصوصی شما دسترسی کامل به این حساب را می‌دهد.</string>
+  <string name="private_key_export_reminder_keep_safe_subtitle">هر کسی که آن را داشته باشد، می‌تواند از این حساب استفاده کند.</string>
+  <string name="private_key_export_reminder_do_not_share_subtitle">هیچ شخص، وب‌سایت یا برنامه‌ای نباید آن را از شما بخواهد.</string>
+  <string name="private_key_export_reminder_no_recovery_title">ما نمی‌توانیم سرقت را برگردانیم</string>
+  <string name="private_key_export_reminder_no_recovery_subtitle">اگر کسی دارایی‌های شما را ببرد، قابل بازگرداندن نیستند.</string>
+  <string name="private_key_scope_shared">این کلید حساب‌های شما در شبکه‌های %1$s را نیز کنترل می‌کند.</string>
+  <string name="private_key_accounts_info">عبارت مخفی شما از قبل از این حساب‌ها پشتیبان دارد. فقط برای استفاده از یک حساب در کیف پول دیگر، کلید را خروجی بگیرید.</string>
   <string name="social_x">X (توییتر سابق)</string>
   <string name="social_discord">دیسکورد</string>
   <string name="social_reddit">ردیت</string>
@@ -460,7 +473,7 @@
   <string name="verify_phrase_title">تایید کنید</string>
   <string name="warnings_externally_controlled_account">ممکن است شخص دیگری این حساب %1$s را کنترل کند. تا زمانی که مطمئن نیستید کنترل آن در دست شماست، وجهی به آن ارسال نکنید، وگرنه ممکن است دارایی‌های خود را برای همیشه از دست بدهید.</string>
   <string name="sell_title">فروش %1$s</string>
-  <string name="info_region_unavailable_description">این قابلیت در منطقه شما در دسترس نیست. در دسترس بودن آن به قوانین محلی و الزامات ارائه‌دهندگان بستگی دارد.</string>
+  <string name="info_region_unavailable_description">این قابلیت در منطقه شما (%1$s) در دسترس نیست. در دسترس بودن آن به قوانین محلی و الزامات ارائه‌دهندگان بستگی دارد. منطقه شما از روی نشانی IP شما تشخیص داده می‌شود.</string>
   <string name="info_network_fee_title">کارمزد شبکه</string>
   <string name="info_watch_wallet_title">کیف پول مشاهده‌ای</string>
   <string name="info_watch_wallet_description">کیف پولی که به آن دسترسی ندارید اما می توانید تراکنش ها و حرکات آن را تماشا کنید.</string>
@@ -468,10 +481,12 @@
   <string name="info_payment_verification_description">فروشنده پیش از پرداخت به اطلاعات بیشتری نیاز دارد.</string>
   <string name="info_network_fee_description">هر تراکنش در شبکه %1$s نیاز به کارمزدی در %2$s دارد که برای پردازش تراکنش شما به استخراج کنندگان پرداخت می شود، نه Gem Wallet. هزینه های شبکه بر اساس استفاده از شبکه متفاوت است.</string>
   <string name="info_transaction_error_description">تراکنش به دلیل خطایی مانند موجودی ناکافی، ورودی نامعتبر یا رد شدن توسط شبکه، انجام نشد. لطفاً جزئیات را بررسی کرده و دوباره امتحان کنید.</string>
+  <string name="info_transaction_refunded_description">مبادله انجام نشد، بنابراین ارائه دهنده وجوه را به کیف پول شما بازگرداند.</string>
   <string name="info_transaction_pending_description">تراکنش ارسال شده و در انتظار تأیید در شبکه است. زمان پردازش ممکن است متفاوت باشد. لطفاً برای به‌روزرسانی‌ها دوباره مراجعه کنید.</string>
   <string name="info_estimated_confirmation_description">این تخمین بر اساس کارمزد تراکنش و فعالیت فعلی شبکه %1$s است. زمان واقعی تأیید ممکن است تغییر کند و تضمین‌شده نیست.</string>
   <string name="info_transaction_success_description">تراکنش تکمیل و در شبکه تأیید شده است. می‌توانید جزئیات را برای تأیید وضعیت آن بررسی کنید.</string>
   <string name="info_lock_time_description">زمان قفل، که دوره آزادسازی یا لغو فریز نیز نامیده می‌شود، مدت زمانی است که پس از تصمیم به لغو استیک، دارایی‌های استیک‌شده در دسترس نیستند.</string>
+  <string name="info_stake_activating_description">سهام شما دریافت شده و در حال آماده‌سازی برای کسب پاداش است. بدون هیچ اقدامی از سوی شما فعال می‌شود؛ مدت انتظار به شبکه و ارائه‌دهنده استیکینگ بستگی دارد.</string>
   <string name="info_price_impact_description">تاثیر قیمت تغییر در قیمت توکن است که به دلیل اندازه معامله شما ایجاد می شود. تاثیر قیمت بالاتر به این معنی است که به دلیل نقدینگی کم یا حجم سفارش بزرگ، توکن های کمتری دریافت می کنید.</string>
   <string name="info_slippage_description">لغزش به تفاوت بین قیمت مورد انتظار یک معامله و قیمت واقعی که در آن انجام می‌شود اشاره دارد.</string>
   <string name="info_asset_status_unverified_description">توکن‌های تایید نشده به اندازه کافی توسط سرویس‌های شخص ثالث مورد اعتماد تایید نشده‌اند. آنها ممکن است به دلیل ایردراپ، انتقال یا وارد کردن دستی در کیف پول شما ظاهر شوند.</string>
@@ -580,7 +595,7 @@
   <string name="rewards_share_text">با لینک معرفی من به Gem Wallet بپیوندید و پاداش کسب کنید: %1$s</string>
   <string name="rewards_my_referral_code">کد معرف من</string>
   <string name="rewards_invite_friends_title">دعوت از دوستان</string>
-  <string name="rewards_invite_friends_description">برای هر دوستی که عضو می‌شود %1$s امتیاز کسب کنید.</string>
+  <string name="rewards_invite_friends_description">برای هر دوستی که عضو می‌شود %1$s کسب کنید.</string>
   <string name="rewards_referral_code">کد ارجاع</string>
   <string name="rewards_invited_by">دعوت شده توسط</string>
   <string name="rewards_points">امتیازها</string>

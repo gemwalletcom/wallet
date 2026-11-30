@@ -13,6 +13,7 @@ public extension LocalKeystore {
         explorer: GemExplorerService,
         names: GemNameService,
         avatar: GemAvatarService,
+        securePreferences: any GemSecureStore,
     ) -> GemWalletService {
         GemWalletService(
             keystore: gemKeystore,
@@ -25,6 +26,7 @@ public extension LocalKeystore {
             explorer: explorer,
             names: names,
             avatar: avatar,
+            securePreferences: securePreferences,
         )
     }
 
@@ -69,6 +71,6 @@ public extension LocalKeystore {
     }
 
     private var password: any GemKeystorePassword {
-        GemstoneKeystorePassword(keystore: self)
+        GemstoneKeystorePassword(password: keystorePassword)
     }
 }

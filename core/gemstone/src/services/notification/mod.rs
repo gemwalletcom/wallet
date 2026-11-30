@@ -7,8 +7,7 @@ pub(crate) mod testkit;
 
 use crate::models::state::GemLoadState;
 use crate::services::error::GemServiceError;
-use chrono::DateTime;
-use primitives::unix_seconds;
+use primitives::{DateTime, unix_seconds};
 use primitives::{InAppNotification, WalletId};
 use std::sync::Arc;
 
@@ -47,7 +46,7 @@ impl GemNotificationService {
     async fn open(&self) -> Result<(), GemServiceError> {
         let wallet_id = self.session.current_wallet_id()?;
         let last_visit = self.preferences.get_notifications_timestamp(wallet_id.clone());
-        self.store.mark_notifications_read(wallet_id.clone(), DateTime::from_timestamp(last_visit as i64, 0).unwrap_or_default()).await?;
+        self.store.mark_notifications_read(wallet_id.clone(), DateTime::from_timestamp(last_visit as i64)).await?;
         self.sync(wallet_id.clone(), last_visit).await?;
         if self.store.has_unread_notifications(wallet_id.clone()).await? {
             self.api.client.mark_notifications_read(wallet_id.id()).await.map_err(GemApiError::from)?;
@@ -74,11 +73,11 @@ mod tests {
         futures::executor::block_on(async {
             let read = Arc::new(TestAlienProvider::with_json(200, "[]"));
             GemNotificationService::mock(read.clone(), Arc::new(MemoryNotificationStore::default())).open().await.unwrap();
-            assert_eq!(read.requested_paths(), vec!["/v3/devices/notifications?from_timestamp=0"]);
+            assert_eq!(read.requested_paths(), vec!["/v1/devices/notifications?from_timestamp=0"]);
 
             let unread = Arc::new(TestAlienProvider::with_json(200, "[]"));
             GemNotificationService::mock(unread.clone(), Arc::new(MemoryNotificationStore { unread: true, ..Default::default() })).open().await.unwrap();
-            assert_eq!(unread.requested_paths(), vec!["/v3/devices/notifications?from_timestamp=0", "/v3/devices/notifications/read"]);
+            assert_eq!(unread.requested_paths(), vec!["/v1/devices/notifications?from_timestamp=0", "/v1/devices/notifications/read"]);
             assert_eq!(unread.signed_wallet_ids(), vec!["", "multicoin_wallet"], "only the opened wallet is marked read");
         });
     }
@@ -89,11 +88,12 @@ mod tests {
             let store = Arc::new(MemoryNotificationStore::default());
             let service = GemNotificationService::mock(Arc::new(TestAlienProvider::with_json(200, "[]")), store.clone());
             service.open().await.unwrap();
-            let last_visit = service.preferences.get_notifications_timestamp(service.session.current_wallet_id().unwrap());
+            let wallet_id = service.session.current_wallet_id().unwrap();
+            let last_visit = service.preferences.get_notifications_timestamp(wallet_id.clone());
             service.open().await.unwrap();
 
-            let read_before = store.read_before.lock().unwrap().iter().map(|date| date.timestamp() as u64).collect::<Vec<_>>();
-            assert_eq!(read_before, vec![0, last_visit]);
+            let read_before = store.read_before.lock().unwrap().iter().map(|(wallet_id, date)| (wallet_id.clone(), date.timestamp() as u64)).collect::<Vec<_>>();
+            assert_eq!(read_before, vec![(wallet_id.clone(), 0), (wallet_id, last_visit)]);
         });
     }
 }

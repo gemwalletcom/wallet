@@ -1,0 +1,135 @@
+{
+  "traces": [
+    {
+      "is_incomplete": false,
+      "actions": [
+        {
+          "success": true,
+          "type": "call_contract",
+          "details": {
+            "source": "0:D887D0E2D1C4FC4126E71C970D33AB1896940000EAE703BB1AB6CECC830777E3",
+            "destination": "0:D887D0E2D1C4FC4126E71C970D33AB1896940000EAE703BB1AB6CECC830777E3",
+            "value": "100000000",
+            "opcode": "0xae42e5a4"
+          }
+        },
+        {
+          "success": true,
+          "type": "ton_transfer",
+          "details": {
+            "source": "0:D887D0E2D1C4FC4126E71C970D33AB1896940000EAE703BB1AB6CECC830777E3",
+            "destination": "0:6735FBE7D588393FDFD3567F8527F4528A056DDBB6D5E0E1D498A0D6B709DEDA",
+            "value": "401408700000",
+            "comment": null,
+            "encrypted": false
+          }
+        }
+      ],
+      "transactions_order": [
+        "60zecIGtofz+508MGNzqTlXfro7taAUdXag69GiCjGw=",
+        "aUxCbva/mruHzE6O+hh8M9LJ61fDIUYkNNmB9GJrLyw=",
+        "lotBe9WNEDVsH/CdDBKbuDjFjtN/gjK5EZFxzgYm5Ns="
+      ],
+      "transactions": {
+        "60zecIGtofz+508MGNzqTlXfro7taAUdXag69GiCjGw=": {
+          "hash": "60zecIGtofz+508MGNzqTlXfro7taAUdXag69GiCjGw=",
+          "now": 1795892866,
+          "total_fees": "644803",
+          "description": {
+            "aborted": false,
+            "compute_ph": {
+              "success": true,
+              "exit_code": 0
+            },
+            "action": {
+              "success": true
+            }
+          },
+          "out_msgs": [
+            {
+              "source": "0:D887D0E2D1C4FC4126E71C970D33AB1896940000EAE703BB1AB6CECC830777E3",
+              "destination": "0:D887D0E2D1C4FC4126E71C970D33AB1896940000EAE703BB1AB6CECC830777E3",
+              "value": "100000000",
+              "opcode": "0xae42e5a4",
+              "message_content": {
+                "hash": "I2d8cklGoMtkInBz9dH3qf+LqOYJZwePpx15hbKVbSM="
+              }
+            }
+          ],
+          "in_msg": {
+            "hash": "MPA3lG1P6I/ConMYkVhWFLGBSvN90d7i9xi0tKJOwMI=",
+            "source": null,
+            "destination": "0:D887D0E2D1C4FC4126E71C970D33AB1896940000EAE703BB1AB6CECC830777E3",
+            "value": null,
+            "opcode": "0x29a00725",
+            "message_content": {
+              "hash": "64X/JT1EEea10CF66DGtz7zOdmF6leH4rUspLhn850E="
+            }
+          }
+        },
+        "aUxCbva/mruHzE6O+hh8M9LJ61fDIUYkNNmB9GJrLyw=": {
+          "hash": "aUxCbva/mruHzE6O+hh8M9LJ61fDIUYkNNmB9GJrLyw=",
+          "now": 1795892866,
+          "total_fees": "139289",
+          "description": {
+            "aborted": false,
+            "compute_ph": {
+              "success": true,
+              "exit_code": 0
+            },
+            "action": {
+              "success": true
+            }
+          },
+          "out_msgs": [
+            {
+              "source": "0:D887D0E2D1C4FC4126E71C970D33AB1896940000EAE703BB1AB6CECC830777E3",
+              "destination": "0:6735FBE7D588393FDFD3567F8527F4528A056DDBB6D5E0E1D498A0D6B709DEDA",
+              "value": "401408700000",
+              "opcode": null,
+              "message_content": {
+                "hash": "lqKW0iTyhcZ77pPDD4owkVfw2qNdxbh+QQt4YwoJz8c="
+              }
+            }
+          ],
+          "in_msg": {
+            "hash": "d5b/EYl7Odo77aknr4Gks+2Ox9eVz2LgXMs/vk5P/wg=",
+            "source": "0:D887D0E2D1C4FC4126E71C970D33AB1896940000EAE703BB1AB6CECC830777E3",
+            "destination": "0:D887D0E2D1C4FC4126E71C970D33AB1896940000EAE703BB1AB6CECC830777E3",
+            "value": "100000000",
+            "opcode": "0xae42e5a4",
+            "message_content": {
+              "hash": "I2d8cklGoMtkInBz9dH3qf+LqOYJZwePpx15hbKVbSM="
+            }
+          }
+        },
+        "lotBe9WNEDVsH/CdDBKbuDjFjtN/gjK5EZFxzgYm5Ns=": {
+          "hash": "lotBe9WNEDVsH/CdDBKbuDjFjtN/gjK5EZFxzgYm5Ns=",
+          "now": 1795892866,
+          "total_fees": "52904",
+          "description": {
+            "aborted": false,
+            "compute_ph": {
+              "success": true,
+              "exit_code": 0
+            },
+            "action": {
+              "success": true
+            }
+          },
+          "out_msgs": [],
+          "in_msg": {
+            "hash": "S0nDPI1jM3O24e+nSfdZvs2Wbg2rzzUIePYS3JQGt8Q=",
+            "source": "0:D887D0E2D1C4FC4126E71C970D33AB1896940000EAE703BB1AB6CECC830777E3",
+            "destination": "0:6735FBE7D588393FDFD3567F8527F4528A056DDBB6D5E0E1D498A0D6B709DEDA",
+            "value": "401408700000",
+            "opcode": null,
+            "message_content": {
+              "hash": "lqKW0iTyhcZ77pPDD4owkVfw2qNdxbh+QQt4YwoJz8c="
+            }
+          }
+        }
+      }
+    }
+  ]
+}

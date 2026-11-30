@@ -52,7 +52,7 @@ struct RecipientSceneViewModelTests {
         let checksummed = "0x5615E8AB93b9d695b6d4d6545f7792aA59e1069a"
         var recipientAddress: String?
         let model = RecipientSceneViewModel.mock(onNavigate: { step in
-            guard case let .amount(input) = step, case let .transfer(recipient) = input.type else { return }
+            guard case let .amount(input) = step, case let .transfer(.send(recipient)) = input.request else { return }
             recipientAddress = recipient.recipient.address
         })
 
@@ -139,6 +139,14 @@ struct RecipientSceneViewModelTests {
         model.onChangeAddressText(address, new: "0x5615e8ab93b9d695b6d4d6545f7792aa59e1069a")
 
         #expect(model.session.payment == nil)
+    }
+
+    @Test
+    func recipientNameStartsResolving() {
+        let model = RecipientSceneViewModel.mock(recipient: .mock(recipient: .mock(address: "gemwallet.eth")))
+
+        #expect(model.addressInputModel.text == "gemwallet.eth")
+        #expect(model.addressInputModel.nameResolveState == .loading(name: "gemwallet.eth", chain: Chain.ethereum.toGem()))
     }
 
     @Test

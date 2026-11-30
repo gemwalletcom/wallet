@@ -98,13 +98,33 @@ impl TransactionInputType {
             Self::Perpetual { .. } | Self::TokenApprove { .. } | Self::Account { .. } | Self::TransferNft { .. } => false,
         }
     }
+
+    pub fn spends_frozen_balance(&self) -> bool {
+        match self {
+            Self::Stake { asset, stake_type } => match stake_type {
+                StakeType::Stake(_) => asset.chain().stake_config().is_some_and(|config| config.uses_freeze),
+                StakeType::Unstake(_) | StakeType::Redelegate(_) | StakeType::Rewards(_) | StakeType::Withdraw(_) | StakeType::Freeze(_) | StakeType::Unfreeze(_) => false,
+            },
+            Self::Transfer { .. }
+            | Self::Withdrawal { .. }
+            | Self::Deposit { .. }
+            | Self::Swap { .. }
+            | Self::Generic { .. }
+            | Self::Payment { .. }
+            | Self::Earn { .. }
+            | Self::Perpetual { .. }
+            | Self::TokenApprove { .. }
+            | Self::Account { .. }
+            | Self::TransferNft { .. } => false,
+        }
+    }
 }
 
 impl TransferAmountInput {
     pub fn calculate(&self) -> Result<TransferAmount, TransferAmountError> {
         let asset = self.input_type.get_asset();
         let spends_balance = self.input_type.spends_balance();
-        let should_deduct_fee = spends_balance && asset.id == self.fee_asset;
+        let should_deduct_fee = spends_balance && !self.input_type.spends_frozen_balance() && asset.id == self.fee_asset;
 
         let has_fixed_value = self.input_type.get_swap_data().is_ok_and(|swap_data| swap_data.data.data_type.has_fixed_value());
 
@@ -117,7 +137,11 @@ impl TransferAmountInput {
             (true, false) => value.clone(),
             (true, true) => &value + &self.fee,
         };
-        let should_skip_fee_check = asset.chain() == Chain::HyperCore && !spends_balance;
+        let should_skip_fee_check = match (asset.chain(), &self.input_type) {
+            (Chain::HyperCore, TransactionInputType::Swap { .. }) => true,
+            (Chain::HyperCore, _) => !spends_balance,
+            _ => false,
+        };
         let minimum_account_balance = match asset.chain().minimum_account_balance() {
             Some(minimum) if asset.asset_type == AssetType::NATIVE && !self.is_max_amount && spends_balance => Some(BigInt::from(minimum)),
             _ => None,
@@ -175,11 +199,12 @@ mod tests {
     use super::*;
     use crate::{
         AccountDataType, Asset, Delegation, DelegationValidator, PerpetualConfirmData, PerpetualDirection, PerpetualType, Resource, SwapProvider,
+        known_assets::{HYPERCORE_HYPE, HYPERCORE_SPOT_USDC},
         nft::NFTAsset,
         swap::{ApprovalData, SwapData},
     };
 
-    const SOLANA_MINIMUM_ACCOUNT_BALANCE: u64 = 890_880;
+    const SOLANA_MINIMUM_ACCOUNT_BALANCE: u64 = 650_240;
     const FEE: u64 = 5_000;
 
     #[test]
@@ -577,6 +602,32 @@ mod tests {
     }
 
     #[test]
+    fn test_calculate_a_tron_vote_pays_its_fee_from_liquid_trx() {
+        let asset = Asset::from_chain(Chain::Tron);
+        let vote = TransactionInputType::Stake {
+            asset: asset.clone(),
+            stake_type: StakeType::Stake(DelegationValidator::mock()),
+        };
+        let frozen = 100_000_000;
+
+        for is_max_amount in [true, false] {
+            let input = TransferAmountInput {
+                is_max_amount,
+                ..TransferAmountInput::mock(vote.clone(), frozen, frozen, 50_000_000)
+            };
+            assert_eq!(input.calculate().unwrap().value, BigInt::from(frozen), "max: {is_max_amount}");
+        }
+        assert_eq!(
+            TransferAmountInput::mock(vote, frozen, frozen, 1_000).calculate().unwrap_err(),
+            TransferAmountError::InsufficientNetworkFee {
+                asset_id: asset.id,
+                required: BigInt::from(FEE),
+                available: BigInt::from(1_000),
+            }
+        );
+    }
+
+    #[test]
     fn test_calculate_destination_account_activation() {
         let asset = Asset::from_chain(Chain::Xrp);
         let xrp = TransactionInputType::Transfer { asset: asset.clone() };
@@ -610,9 +661,47 @@ mod tests {
             }
         );
 
+        let solana = TransactionInputType::Transfer { asset: Asset::mock_sol() };
+        let mut empty = TransferAmountInput::mock(solana.clone(), SOLANA_MINIMUM_ACCOUNT_BALANCE - 1, 5_000_000, 5_000_000);
+        empty.destination_account_exists = Some(false);
+        assert_eq!(
+            empty.calculate().unwrap_err(),
+            TransferAmountError::DestinationAccountActivation {
+                asset_id: Asset::mock_sol().id,
+                required: BigInt::from(SOLANA_MINIMUM_ACCOUNT_BALANCE),
+                value: BigInt::from(SOLANA_MINIMUM_ACCOUNT_BALANCE - 1),
+            }
+        );
+
+        let mut at_rent = TransferAmountInput::mock(solana.clone(), SOLANA_MINIMUM_ACCOUNT_BALANCE, 5_000_000, 5_000_000);
+        at_rent.destination_account_exists = Some(false);
+        assert!(at_rent.calculate().is_ok());
+
+        let mut funded = TransferAmountInput::mock(solana, 1, 5_000_000, 5_000_000);
+        funded.destination_account_exists = Some(true);
+        assert!(funded.calculate().is_ok());
+
         let mut ethereum = TransferAmountInput::mock(TransactionInputType::Transfer { asset: Asset::mock() }, 1, 100_000, 100_000);
         ethereum.destination_account_exists = Some(false);
         assert!(ethereum.calculate().is_ok());
+    }
+
+    #[test]
+    fn test_calculate_a_hypercore_swap_pays_its_fee_out_of_the_received_token() {
+        let sell = TransactionInputType::Swap {
+            from_asset: HYPERCORE_HYPE.clone(),
+            to_asset: HYPERCORE_SPOT_USDC.clone(),
+            swap_data: SwapData::mock_with_values(SwapProvider::Hyperliquid, "12000000", "1038732400"),
+        };
+        let amount = TransferAmountInput {
+            fee_asset: HYPERCORE_SPOT_USDC.id.clone(),
+            is_max_amount: true,
+            ..TransferAmountInput::mock(sell, 12_000_000, 12_000_000, 0)
+        }
+        .calculate()
+        .unwrap();
+
+        assert_eq!(amount.value, BigInt::from(12_000_000), "selling all HYPE with no USDC on hand still sends the whole amount");
     }
 
     #[test]

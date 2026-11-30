@@ -1,6 +1,6 @@
 use crate::models::{
     XrpSwap,
-    rpc::{AccountInfoResult, Fee},
+    rpc::{AccountInfo, AccountInfoResult, Fee},
 };
 use num_bigint::BigInt;
 use primitives::{AssetId, Chain, FeePriority, FeeRate, GasPriceType, TransactionFee, TransactionLoadInput, TransactionLoadMetadata, swap::SwapQuoteDataType};
@@ -30,12 +30,13 @@ pub fn map_transaction_fee(input: &TransactionLoadInput) -> Result<TransactionFe
     }
 }
 
-pub fn map_transaction_preload(account_result: AccountInfoResult, destination_exists: bool) -> Result<TransactionLoadMetadata, Box<dyn Error + Send + Sync>> {
+pub fn map_transaction_preload(account_result: AccountInfoResult, destination: Option<&AccountInfo>) -> Result<TransactionLoadMetadata, Box<dyn Error + Send + Sync>> {
     if let Some(account_data) = account_result.account_data {
         Ok(TransactionLoadMetadata::Xrp {
             sequence: account_data.sequence,
             block_number: account_result.ledger_current_index,
-            is_destination_address_exist: destination_exists,
+            is_destination_address_exist: destination.is_some(),
+            is_destination_tag_required: destination.is_some_and(AccountInfo::is_destination_tag_required),
         })
     } else {
         Err("Account not found".into())
@@ -45,7 +46,7 @@ pub fn map_transaction_preload(account_result: AccountInfoResult, destination_ex
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::rpc::{AccountInfo, AccountInfoResult};
+    use crate::constants::ACCOUNT_FLAG_REQUIRE_DEST_TAG;
     use num_bigint::BigUint;
     use primitives::{
         Asset, TransactionInputType,
@@ -116,20 +117,31 @@ mod tests {
             ledger_current_index: 67890,
         };
 
-        let result = map_transaction_preload(account_result, false).unwrap();
+        let result = map_transaction_preload(account_result.clone(), None).unwrap();
 
         if let TransactionLoadMetadata::Xrp {
             sequence,
             block_number,
             is_destination_address_exist,
+            is_destination_tag_required,
         } = result
         {
             assert_eq!(sequence, 12345);
             assert_eq!(block_number, 67890);
             assert!(!is_destination_address_exist);
+            assert!(!is_destination_tag_required);
         } else {
             panic!("Expected XRP metadata");
         }
+
+        let destination = AccountInfo {
+            flags: Some(ACCOUNT_FLAG_REQUIRE_DEST_TAG),
+            ..account_result.account_data.clone().unwrap()
+        };
+        let result = map_transaction_preload(account_result, Some(&destination)).unwrap();
+
+        assert!(result.get_is_destination_address_exist().unwrap());
+        assert!(result.is_memo_required());
     }
 
     #[test]
@@ -139,7 +151,7 @@ mod tests {
             ledger_current_index: 67890,
         };
 
-        let result = map_transaction_preload(account_result, true);
+        let result = map_transaction_preload(account_result, None);
         assert!(result.is_err());
         assert_eq!(result.unwrap_err().to_string(), "Account not found");
     }

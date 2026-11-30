@@ -1,12 +1,12 @@
-use super::model::{GemConfirmRowContent, GemConfirmSection, GemConfirmSimulation};
+use super::model::{GemConfirmRowContent, GemConfirmRowLink, GemConfirmSection, GemConfirmSimulation};
 use super::swap::ConfirmSwapQuote;
-use crate::address_formatter::{GemAddressFormatStyle, format_address, name_text};
+use crate::address_formatter::{format_address, name_text};
 use crate::application;
 use crate::formatted_number::{GemFormattedNumber, GemValueTone};
 use crate::models::copy::address_copy;
 use crate::models::list::{GemAddressRow, GemListRow, GemListRowTitle};
 use crate::models::placeholder::text_or_placeholder;
-use crate::precision::{GemCurrencyStyle, GemValueStyle};
+use crate::precision::GemCurrencyStyle;
 use crate::services::assets::model::{GemAssetItemRow, GemAssetItemTrailing, GemRowText};
 use crate::services::assets::rules::{asset_text, balance_text, fee_amount};
 use crate::services::contact::model::contact_avatar;
@@ -15,7 +15,10 @@ use crate::services::localization::{GemLocalizedText, GemPerpetualConfirmedActio
 use crate::services::name::rules::names_the_user_owns;
 use crate::services::transfer::model::{GemConfirmDestination, GemConfirmRow, GemTransferData};
 use crate::services::wallet::model::wallet_row;
-use primitives::{AddressName, AssetType, BlockExplorerLink, FeeRate, PaymentVerification, PerpetualType};
+use number_formatter::ValueStyle;
+use primitives::{
+    AddressFormatStyle, AddressName, AssetType, BlockExplorerLink, FeeRate, PaymentVerification, PerpetualType, SignerInput, SimulationBalanceChange, TransactionFee, TransactionLoadInput, TransactionLoadMetadata, TransferAmountError,
+};
 use primitives::{
     Asset, AssetId, Chain, ChainAsset, ChainType, EVMChain, FeePriority, FeeUnitType, GasPriceType, ScanTransaction, SimulationResult, SimulationWarningType, Transaction, TransactionType, TransferDataOutputAction, TransferDataOutputType,
     Wallet,
@@ -27,13 +30,11 @@ use super::model::{
     ConfirmState, GemAcquireAsset, GemAcquireAssetFlow, GemAcquireOption, GemApprovalValue, GemConfirmData, GemConfirmFee, GemConfirmFeeLoad, GemConfirmFeeSelection, GemConfirmInput, GemConfirmLoad, GemConfirmMetadata,
     GemConfirmSimulationState, GemFeeAsset, GemFeeRateKind, GemFeeRateRow, GemFeeRateRows, GemSubmitMessage, GemTransferAmountResult, SendInput,
 };
-use crate::config::chain::custom_fee_enabled;
 use crate::config::fiat_config::get_fiat_config;
 use crate::fee::fee_rate_text;
 use crate::fee::rate_of;
 use crate::models::custom_types::{GemBigInt, GemBigUint};
-use crate::models::gateway::GemBroadcastOptions;
-use crate::models::transaction::{GemSignedTransaction, GemSignerInput, GemTransactionLoadFee, GemTransactionLoadInput};
+use crate::models::transaction::{GemSignedTransaction, fee_option_items};
 use crate::services::balance::GemAssetBalance;
 use crate::services::balance::GemBalanceRequirement;
 use crate::services::collections::unique;
@@ -42,35 +43,48 @@ use crate::services::swap::model::GemSwapPairSelection;
 use crate::services::transactions::GemAmountSign;
 use crate::services::transfer::GemPendingTransactionInput;
 use crate::services::transfer::rules::TransferInput;
-use crate::signer::GemSignerError;
-use crate::transfer_amount::GemTransferAmountError;
 use num_bigint::{BigInt, Sign};
-use primitives::AssetPrice;
-use primitives::{TransactionInputType, TransferAmountInput};
+use primitives::{AssetPrice, BroadcastOptions, SignerError};
+use primitives::{TransactionInputType, TransferAmountInput, custom_fee_value};
 
-const BASE_FEE_INCREASE_PERCENT: u32 = 20;
+const BASE_FEE_INCREASE_PERCENT: u32 = 100;
 
 impl SendInput {
-    pub(super) fn signer_input(&self) -> Result<GemSignerInput, GemConfirmError> {
+    pub(super) fn signer_input(&self) -> Result<SignerInput, GemConfirmError> {
         let GemConfirmInput { from, transfer } = &self.confirm.input;
         let chain = transfer.input_type.get_asset().chain();
         let sender_address = signing_address(&self.wallet, chain, &from.address)?;
-        Ok(GemSignerInput {
-            input: GemTransactionLoadInput {
-                input_type: transfer.input_type.clone(),
-                sender_address,
-                destination_address: transfer.recipient.address.clone(),
-                value: self.value.to_biguint().ok_or_else(|| GemConfirmError::Load { msg: "negative transfer value".to_string() })?,
-                gas_price: self.confirm.fee.gas_price_type.clone(),
-                memo: transfer.recipient.memo.clone(),
-                is_max_value: transfer.use_max_amount,
-                metadata: self.confirm.metadata.clone(),
-            },
-            fee: GemTransactionLoadFee {
+        Ok(SignerInput {
+            input: transfer.load_input(sender_address, &self.value, self.confirm.fee.gas_price_type.clone(), self.confirm.metadata.clone())?,
+            fee: TransactionFee {
                 fee: self.network_fee.clone(),
                 ..self.confirm.fee.clone()
             },
         })
+    }
+}
+
+impl GemTransferData {
+    pub(super) fn load_input(&self, sender_address: String, value: &BigInt, gas_price: GasPriceType, metadata: TransactionLoadMetadata) -> Result<TransactionLoadInput, GemConfirmError> {
+        Ok(TransactionLoadInput {
+            input_type: self.input_type.clone(),
+            sender_address,
+            destination_address: self.destination_address(),
+            value: value.to_biguint().ok_or_else(|| GemConfirmError::Load { msg: "negative transfer value".to_string() })?,
+            gas_price,
+            memo: self.recipient.memo.clone(),
+            is_max_value: self.use_max_amount,
+            metadata,
+        })
+    }
+
+    pub(super) fn base_fee_increase_percent(&self) -> u32 {
+        let asset_id = &self.input_type.get_asset().id;
+        match EVMChain::from_chain(asset_id.chain) {
+            Some(chain) if self.use_max_amount && asset_id.is_native() => chain.chain_stack().max_amount_base_fee_increase_percent(),
+            Some(_) => BASE_FEE_INCREASE_PERCENT,
+            None => 0,
+        }
     }
 }
 
@@ -94,7 +108,8 @@ pub(super) trait ConfirmInput {
     fn validate_approvals(&self, transactions: &[GemSignedTransaction]) -> Result<(), GemConfirmError>;
     fn simulation_payload(&self) -> Option<String>;
     fn validate_simulation(&self, simulation: &SimulationResult) -> Result<(), GemConfirmError>;
-    fn broadcast_options(&self) -> GemBroadcastOptions;
+    fn broadcast_options(&self) -> BroadcastOptions;
+    fn is_dapp_request(&self) -> bool;
 }
 
 impl ConfirmInput for TransactionInputType {
@@ -144,10 +159,27 @@ impl ConfirmInput for TransactionInputType {
         Ok(())
     }
 
-    fn broadcast_options(&self) -> GemBroadcastOptions {
+    fn broadcast_options(&self) -> BroadcastOptions {
         match (self.get_asset().chain(), self) {
-            (Chain::Solana, Self::Swap { .. } | Self::Generic { .. }) => GemBroadcastOptions { skip_preflight: true },
-            _ => GemBroadcastOptions { skip_preflight: false },
+            (Chain::Solana, Self::Swap { .. } | Self::Generic { .. }) => BroadcastOptions { skip_preflight: true },
+            _ => BroadcastOptions { skip_preflight: false },
+        }
+    }
+
+    fn is_dapp_request(&self) -> bool {
+        match self {
+            Self::Generic { .. } => true,
+            Self::Transfer { .. }
+            | Self::Deposit { .. }
+            | Self::Withdrawal { .. }
+            | Self::Swap { .. }
+            | Self::Stake { .. }
+            | Self::TokenApprove { .. }
+            | Self::Payment { .. }
+            | Self::TransferNft { .. }
+            | Self::Account { .. }
+            | Self::Perpetual { .. }
+            | Self::Earn { .. } => false,
         }
     }
 }
@@ -179,8 +211,16 @@ pub fn approval_value_from(value: Option<&GemBigUint>, is_unlimited: bool) -> Ge
 }
 
 impl GemConfirmData {
+    pub(super) fn expected_fee(&self, fee: &BigInt) -> BigInt {
+        match self.fee_selection.select_fee_rate(&self.fee_rates) {
+            Ok(selected) => fee_at_price(fee, &self.fee.options.values().sum(), &selected.gas_price_type.total_fee(), &selected.gas_price_type.expected_price(self.base_fee.as_ref())),
+            Err(_) => fee.clone(),
+        }
+    }
+
     pub(super) fn fee_rate_rows(&self, fee_asset: &Asset, price: Option<f64>, currency: Currency) -> GemFeeRateRows {
-        let rows = fee_rate_rows(self.input.transfer.input_type.get_asset().chain(), fee_asset, &self.fee_rates, &self.fee_selection, &self.fee);
+        let chain = self.input.transfer.input_type.get_asset().chain();
+        let rows = fee_rate_rows(chain, fee_asset, &self.fee_rates, self.base_fee.as_ref(), &self.fee_selection, &self.fee);
         GemFeeRateRows {
             rows: rows
                 .rows
@@ -201,8 +241,8 @@ impl GemConfirmData {
         GemConfirmFeeLoad {
             fee: GemConfirmFee {
                 value: self.fee.fee.clone(),
-                formatted: formatted(&self.fee.fee),
-                additional_fees: self.fee.options.items(formatted),
+                formatted: formatted(&self.expected_fee(&self.fee.fee)),
+                additional_fees: fee_option_items(&self.fee.options, formatted),
                 selected_priority: self.selected_priority,
                 amount,
             },
@@ -234,30 +274,30 @@ impl GemConfirmData {
     }
 
     fn spendable_value(&self, balance: GemBigInt) -> GemBigInt {
-        match self.metadata.get_bitcoin_family_utxo_value() {
+        match self.metadata.get_utxo_value() {
             Some(value) => balance.min(GemBigInt::from(value)),
             None => balance,
         }
     }
 }
 
-fn amount_error(error: GemTransferAmountError, asset: &Asset, fee_asset: &Asset) -> GemConfirmError {
+fn amount_error(error: TransferAmountError, asset: &Asset, fee_asset: &Asset) -> GemConfirmError {
     let error_asset = |asset_id: &AssetId| if &asset.id == asset_id { asset.clone() } else { fee_asset.clone() };
     match error {
-        GemTransferAmountError::InsufficientBalance { asset_id, required, available } => GemConfirmError::InsufficientBalance {
+        TransferAmountError::InsufficientBalance { asset_id, required, available } => GemConfirmError::InsufficientBalance {
             asset: error_asset(&asset_id),
             requirement: GemBalanceRequirement::new(required, available),
         },
-        GemTransferAmountError::InsufficientNetworkFee { asset_id, required, available } => GemConfirmError::InsufficientNetworkFee {
+        TransferAmountError::InsufficientNetworkFee { asset_id, required, available } => GemConfirmError::InsufficientNetworkFee {
             asset: error_asset(&asset_id),
             requirement: Some(GemBalanceRequirement::new(required, available)),
         },
-        GemTransferAmountError::MinimumAccountBalanceTooLow { asset_id, required, available } => GemConfirmError::MinimumAccountBalanceTooLow {
+        TransferAmountError::MinimumAccountBalanceTooLow { asset_id, required, available } => GemConfirmError::MinimumAccountBalanceTooLow {
             asset: error_asset(&asset_id),
             requirement: GemBalanceRequirement::new(required, available),
         },
-        GemTransferAmountError::DestinationAccountActivation { asset_id, required, .. } => GemConfirmError::DestinationAccountActivation { asset: error_asset(&asset_id), required },
-        GemTransferAmountError::BelowSwapMinimum { asset_id, provider, minimum, value } => GemConfirmError::BelowSwapMinimum {
+        TransferAmountError::DestinationAccountActivation { asset_id, required, .. } => GemConfirmError::DestinationAccountActivation { asset: error_asset(&asset_id), required },
+        TransferAmountError::BelowSwapMinimum { asset_id, provider, minimum, value } => GemConfirmError::BelowSwapMinimum {
             asset: error_asset(&asset_id),
             provider,
             provider_name: provider.name().to_string(),
@@ -302,8 +342,23 @@ pub fn balance_change_amount(value: &BigInt, asset: &Asset) -> GemFormattedNumbe
     };
     GemFormattedNumber {
         tone,
-        ..sign.amount(value.magnitude(), asset, GemValueStyle::Full)
+        ..sign.amount(value.magnitude(), asset, ValueStyle::Full)
     }
+}
+
+pub fn balance_change_rows(changes: &[SimulationBalanceChange], assets: &[Asset]) -> Vec<GemListRow> {
+    changes
+        .iter()
+        .filter(|change| change.value != GemBigInt::ZERO)
+        .filter_map(|change| {
+            let asset = assets.iter().find(|asset| asset.id == change.asset_id)?;
+            Some(GemListRow::AssetChange {
+                name: asset.name.clone(),
+                icon: crate::services::assets::icon::asset_icon(&asset.id),
+                amount: balance_change_amount(&change.value, asset),
+            })
+        })
+        .collect()
 }
 
 pub fn shows_fee_assets(fee_asset_ids: &[AssetId], selected: Option<&AssetId>) -> bool {
@@ -377,7 +432,7 @@ pub fn error_info(error: &GemConfirmError, prices: &[AssetPrice], currency: Curr
         GemConfirmError::MinimumAccountBalanceTooLow { asset, requirement } => (Some(asset), asset.symbol.clone(), minimum_account_balance_description(asset, requirement)),
         GemConfirmError::BelowSwapMinimum { asset, provider_name, requirement, .. } => (Some(asset), asset.symbol.clone(), swap_minimum_description(asset, provider_name, requirement, required_fiat(asset))),
         GemConfirmError::Sign {
-            error: GemSignerError::DustThreshold, chain, ..
+            error: SignerError::DustThreshold, chain, ..
         } => (
             None,
             chain.as_ref().to_string(),
@@ -399,7 +454,9 @@ pub fn error_info(error: &GemConfirmError, prices: &[AssetPrice], currency: Curr
         | GemConfirmError::Network { .. }
         | GemConfirmError::Load { .. }
         | GemConfirmError::Broadcast { .. }
+        | GemConfirmError::PartialBroadcast { .. }
         | GemConfirmError::Record { .. }
+        | GemConfirmError::InvalidRequest { .. }
         | GemConfirmError::ApprovalInvalid { .. } => return None,
     };
     let buy_amount = matches!(sheet, GemConfirmErrorSheet::NetworkFeeRequired | GemConfirmErrorSheet::NetworkFeeMissing).then(|| get_fiat_config().insufficient_network_fee_buy_amount);
@@ -461,16 +518,17 @@ impl SendInput {
             .iter()
             .enumerate()
             .filter_map(|(index, hash)| {
-                let transaction_type = transactions.get(index)?.transaction_type.clone();
+                let signed = transactions.get(index)?;
                 Some(
                     GemPendingTransactionInput {
                         sender: sender.clone(),
                         transfer: self.confirm.input.transfer.clone(),
                         value: self.value.clone(),
-                        transaction_type,
+                        transaction_type: signed.transaction_type.clone(),
+                        sequence: signed.sequence,
                         hash: hash.clone(),
                         fee: self.confirm.fee.clone(),
-                        network_fee: self.network_fee.clone(),
+                        network_fee: self.confirm.expected_fee(&self.network_fee),
                         metadata: self.confirm.metadata.clone(),
                         simulation: self.simulation.clone(),
                         transaction_index: index,
@@ -505,39 +563,34 @@ pub(super) fn broadcast_delay_milliseconds(chain: Chain) -> u64 {
     }
 }
 
-pub(super) fn validate_scan(scan: Option<&ScanTransaction>, memo: Option<&str>, symbol: &str) -> Result<(), GemConfirmError> {
-    let Some(scan) = scan else {
-        return Ok(());
-    };
-    if scan.is_malicious == Some(true) {
+pub(super) fn validate_recipient(scan: Option<&ScanTransaction>, is_memo_required: bool, memo: Option<&str>, symbol: &str) -> Result<(), GemConfirmError> {
+    if scan.is_some_and(|scan| scan.is_malicious == Some(true)) {
         return Err(GemConfirmError::ScanMalicious);
     }
-    if scan.is_memo_required == Some(true) && memo.unwrap_or_default().trim().is_empty() {
+    let is_memo_required = is_memo_required || scan.is_some_and(|scan| scan.is_memo_required == Some(true));
+    if is_memo_required && memo.unwrap_or_default().trim().is_empty() {
         return Err(GemConfirmError::ScanMemoRequired { symbol: symbol.to_string() });
     }
     Ok(())
 }
 
-fn fee_rate_rows(chain: Chain, fee_asset: &Asset, rates: &[FeeRate], selection: &GemConfirmFeeSelection, loaded_fee: &GemTransactionLoadFee) -> GemFeeRateRows {
-    let unit_value = |rate: &FeeRate| rate.gas_price_type.clone().total_fee();
-    let base_rate = base_fee_rate(rates);
+fn fee_rate_rows(chain: Chain, fee_asset: &Asset, rates: &[FeeRate], base_fee: Option<&BigInt>, selection: &GemConfirmFeeSelection, loaded_fee: &TransactionFee) -> GemFeeRateRows {
     let selected = selection.select_fee_rate(rates).ok().map(|rate| rate.gas_price_type);
-    let selected_total = selected.as_ref().map(GasPriceType::total_fee);
-    let custom_total = match selection {
-        GemConfirmFeeSelection::Custom { .. } => selected_total.clone(),
+    let custom_price = match selection {
+        GemConfirmFeeSelection::Custom { .. } => selected.as_ref().map(|selected| selected.expected_price(base_fee)),
         GemConfirmFeeSelection::Priority { .. } => None,
     };
-    let base = selected_total.filter(|total| total > &BigInt::ZERO);
-    let fixed_fee = loaded_fee.options.total();
-    let rate_fee = &loaded_fee.fee - &fixed_fee;
+    let loaded_price = selected.as_ref().map(GasPriceType::total_fee).filter(|total| total > &BigInt::ZERO);
+    let fixed_fee: BigInt = loaded_fee.options.values().sum();
+    let scaled_fee = |price: &BigInt| loaded_price.as_ref().map(|loaded_price| fee_at_price(&loaded_fee.fee, &fixed_fee, loaded_price, price));
     let unit_type = chain.fee_unit_type();
     let unit_decimals = match unit_type {
         FeeUnitType::Native => fee_asset.decimals,
         FeeUnitType::SatVb | FeeUnitType::Gwei => unit_type.decimals(),
     };
     let rows = rates.iter().map(|rate| {
-        let unit_value = unit_value(rate);
-        let fee = base.as_ref().map(|base| &rate_fee * &unit_value / base + &fixed_fee);
+        let unit_value = rate.gas_price_type.expected_price(base_fee);
+        let fee = scaled_fee(&unit_value);
         let display_value = match unit_type {
             FeeUnitType::Native => fee.clone().unwrap_or_else(|| unit_value.clone()),
             FeeUnitType::SatVb | FeeUnitType::Gwei => unit_value,
@@ -546,12 +599,12 @@ fn fee_rate_rows(chain: Chain, fee_asset: &Asset, rates: &[FeeRate], selection: 
         let value = fee_rate_text(unit_type, &display_value, unit_decimals, &fee_asset.symbol);
         GemFeeRateRow::new(GemFeeRateKind::Priority { priority: rate.priority }, fee, Some(value), is_selected)
     });
-    let custom = (custom_fee_enabled(chain) && rates.len() > 1).then(|| {
+    let custom = (unit_type != FeeUnitType::Native && rates.len() > 1).then(|| {
         GemFeeRateRow::new(
             GemFeeRateKind::Custom,
-            custom_total.as_ref().map(|_| loaded_fee.fee.clone()),
-            custom_total.as_ref().map(|total| fee_rate_text(unit_type, total, unit_decimals, &fee_asset.symbol)),
-            custom_total.is_some(),
+            custom_price.as_ref().map(|price| scaled_fee(price).unwrap_or_else(|| loaded_fee.fee.clone())),
+            custom_price.as_ref().map(|price| fee_rate_text(unit_type, price, unit_decimals, &fee_asset.symbol)),
+            custom_price.is_some(),
         )
     });
     GemFeeRateRows {
@@ -560,11 +613,8 @@ fn fee_rate_rows(chain: Chain, fee_asset: &Asset, rates: &[FeeRate], selection: 
         unit_decimals,
         shows_options: rates.len() > 1,
         selected,
-        normal: base_rate.map(|rate| rate.gas_price_type.clone()),
-        base_fee: base_rate.and_then(|rate| match &rate.gas_price_type {
-            GasPriceType::Eip1559 { gas_price, .. } => Some(gas_price.clone()),
-            GasPriceType::Regular { .. } | GasPriceType::Solana { .. } => None,
-        }),
+        normal: base_fee_rate(rates).map(|rate| rate.gas_price_type.clone()),
+        base_fee: base_fee.cloned(),
     }
 }
 
@@ -572,24 +622,21 @@ fn base_fee_rate(rates: &[FeeRate]) -> Option<&FeeRate> {
     rates.iter().find(|rate| rate.priority == FeePriority::Normal).or_else(|| rates.first())
 }
 
-pub(super) fn confirmation_fee_rates(asset_id: &AssetId, is_max_amount: bool, rates: Vec<FeeRate>) -> Vec<FeeRate> {
-    let increase_percent = match EVMChain::from_chain(asset_id.chain) {
-        Some(EVMChain::Ethereum) => 0,
-        Some(chain) if is_max_amount && asset_id.is_native() => chain.chain_stack().max_amount_base_fee_increase_percent(),
-        Some(_) | None => BASE_FEE_INCREASE_PERCENT,
-    };
-    let mut rates = rates;
-    for rate in &mut rates {
-        match &mut rate.gas_price_type {
-            GasPriceType::Eip1559 { gas_price, .. } => *gas_price = &*gas_price * (100 + increase_percent) / 100u32,
-            GasPriceType::Regular { .. } | GasPriceType::Solana { .. } => {}
-        }
-    }
-    rates.sort_by_key(|rate| match rate.priority {
+pub(super) fn base_fee(rates: &[FeeRate]) -> Option<BigInt> {
+    base_fee_rate(rates).and_then(|rate| rate.gas_price_type.base_fee())
+}
+
+fn fee_at_price(fee: &BigInt, fixed_fee: &BigInt, loaded_price: &BigInt, price: &BigInt) -> BigInt {
+    custom_fee_value(&(fee - fixed_fee), loaded_price, price) + fixed_fee
+}
+
+pub(super) fn signed_fee_rates(rates: Vec<FeeRate>, base_fee_increase_percent: u32) -> Vec<FeeRate> {
+    let mut signed: Vec<FeeRate> = rates.into_iter().map(|rate| FeeRate::new(rate.priority, rate.gas_price_type.with_base_fee_increase(base_fee_increase_percent))).collect();
+    signed.sort_by_key(|rate| match rate.priority {
         FeePriority::Normal => 0,
         FeePriority::Fast => 1,
     });
-    rates
+    signed
 }
 
 impl GemConfirmFeeSelection {
@@ -639,7 +686,7 @@ pub fn confirm_row_contents(transfer: &GemTransferData, wallet: Wallet, address_
                 let destination = destination.with_address_name(address_name.clone());
                 let avatar = contact_avatar(address_name.as_ref(), destination.name().as_deref());
                 let address = destination.address();
-                let short_address = format_address(&address, Some(chain), GemAddressFormatStyle::Short);
+                let short_address = format_address(&address, Some(chain), AddressFormatStyle::Medium);
                 let is_named_by_user = address_name.as_ref().is_some_and(|address_name| names_the_user_owns(&address_name.address_type));
                 let name = name_text(destination.name(), short_address.clone(), is_named_by_user || !destination.shows_address_beside_name());
                 let text = match &destination {
@@ -652,7 +699,7 @@ pub fn confirm_row_contents(transfer: &GemTransferData, wallet: Wallet, address_
                         text,
                         avatar,
                         is_selectable: !address.is_empty(),
-                        ..GemAddressRow::new(GemLocalizedText::ConfirmDestination { destination: destination.clone() }, chain, address, destination.name().as_deref(), &link)
+                        ..GemAddressRow::new(GemLocalizedText::ConfirmDestination { destination: destination.clone() }, chain, address, destination.name().as_deref(), &link, AddressFormatStyle::Medium)
                     },
                 }
             }),
@@ -680,7 +727,7 @@ pub fn confirm_row_contents(transfer: &GemTransferData, wallet: Wallet, address_
                 TransactionInputType::Payment { asset, invoice, .. } => Some(GemConfirmRowContent::PaymentAsset {
                     title: GemListRowTitle::PayWith,
                     symbol: asset.symbol.clone(),
-                    selectable: invoice.quotes.len() > 1,
+                    link: GemConfirmRowLink::new(invoice.quotes.len() > 1),
                     asset_ids: invoice.quotes.iter().map(|quote| quote.asset_id.clone()).collect(),
                 }),
                 _ => None,
@@ -735,7 +782,7 @@ mod tests {
     use crate::models::copy::GemCopy;
     use crate::models::list::{GemListFieldValue, GemRowMenuItem};
     use crate::services::confirm::error::GemConfirmErrorDisplay;
-    use crate::services::confirm::testkit::{TEST_BITCOIN_FEE, gwei};
+    use crate::services::confirm::testkit::{TEST_BITCOIN_FEE, TEST_CARDANO_FEE, gwei};
     use crate::services::info_sheet::GemInfoAmount;
 
     #[test]
@@ -748,7 +795,7 @@ mod tests {
         let change = GemListRow::AssetChange {
             name: asset.name.clone(),
             icon: crate::services::assets::icon::asset_icon(&asset.id),
-            amount: GemFormattedNumber::amount(1.0, Some("ETH".to_string()), GemValueStyle::Auto),
+            amount: GemFormattedNumber::amount(1.0, Some("ETH".to_string()), ValueStyle::Auto),
         };
         let simulation = GemConfirmSimulation {
             primary_fields: vec![text("approve")],
@@ -796,13 +843,13 @@ mod tests {
     }
     use crate::models::custom_types::GemBigInt;
     use crate::models::custom_types::GemBigUint;
-    use crate::models::transaction::GemFeeOptions;
+    use crate::models::transaction::GemFeeOptionItem;
     use crate::services::transfer::{GemRecipient, GemTransferData};
     use num_bigint::BigInt;
     use num_bigint::BigUint;
     use primitives::FeeOption;
     use primitives::{
-        Account, ApplicationMetadata, Asset, PerpetualConfirmData, PerpetualDirection, PerpetualType, SimulationWarning, StakeType, SwapProvider, TransactionType, TransferAmount, TransferDataExtra, TransferDataOutputAction,
+        Account, ApplicationMetadata, Asset, DateTime, PerpetualConfirmData, PerpetualDirection, PerpetualType, SimulationWarning, StakeType, SwapProvider, TransactionType, TransferAmount, TransferDataExtra, TransferDataOutputAction,
         known_assets::HYPERCORE_PERPETUAL_USDC,
         swap::{ApprovalData, SwapData},
     };
@@ -842,9 +889,22 @@ mod tests {
         assert_eq!(signer_input.input.destination_address, "recipient");
         assert_eq!(signer_input.input.value, BigUint::from(9u64));
         assert_eq!(signer_input.input.memo.as_deref(), Some("memo"));
-        assert!(signer_input.input.is_max_value);
         assert_eq!(signer_input.fee.fee, BigInt::from(1));
         assert_eq!(signer_input.fee.gas_limit, BigInt::from(21_000));
+
+        for use_max_amount in [true, false] {
+            let mut input = input.clone();
+            input.confirm.input.transfer.use_max_amount = use_max_amount;
+            assert_eq!(input.signer_input().unwrap().input.is_max_value, use_max_amount);
+        }
+    }
+
+    #[test]
+    fn test_signer_input_checksums_destination() {
+        let mut input = SendInput::mock(Chain::Ethereum, TransactionInputType::Transfer { asset: Asset::mock_eth() });
+        input.confirm.input.transfer.recipient.address = "0x5615e8ab93b9d695b6d4d6545f7792aa59e1069a".to_string();
+
+        assert_eq!(input.signer_input().unwrap().input.destination_address, "0x5615E8AB93b9d695b6d4d6545f7792aA59e1069a");
     }
 
     #[test]
@@ -938,6 +998,7 @@ mod tests {
         assert_eq!(generic.output().output_action, TransferDataOutputAction::Sign);
         assert_eq!((TransactionInputType::Transfer { asset: Asset::mock_sol() }).output().output_action, TransferDataOutputAction::Send);
     }
+
     fn custom_row(rows: &GemFeeRateRows) -> Option<&GemFeeRateRow> {
         rows.rows.iter().find(|row| row.kind == GemFeeRateKind::Custom)
     }
@@ -948,13 +1009,13 @@ mod tests {
         let ethereum = Asset::from_chain(Chain::Ethereum);
         let normal = GemConfirmFeeSelection::Priority { priority: FeePriority::Normal };
 
-        let rows = fee_rate_rows(Chain::Ethereum, &ethereum, &rates, &normal, &GemTransactionLoadFee::mock(1_000));
+        let rows = fee_rate_rows(Chain::Ethereum, &ethereum, &rates, None, &normal, &TransactionFee::mock_with_fee(1_000));
         assert_eq!(rows.rows[0].fee, Some(BigInt::from(1_000)), "the selected rate shows the fee that was loaded");
         assert_eq!(rows.rows[1].fee, Some(BigInt::from(2_500)), "another rate scales the loaded fee by its unit value");
         assert_eq!((rows.unit_type, rows.unit_decimals), (FeeUnitType::Gwei, 9));
         assert!(custom_row(&rows).is_some(), "an evm chain takes a custom rate");
         assert!(
-            custom_row(&fee_rate_rows(Chain::Solana, &Asset::from_chain(Chain::Solana), &rates, &normal, &GemTransactionLoadFee::mock(1_000))).is_none(),
+            custom_row(&fee_rate_rows(Chain::Solana, &Asset::from_chain(Chain::Solana), &rates, None, &normal, &TransactionFee::mock_with_fee(1_000))).is_none(),
             "solana takes no custom rate"
         );
         assert_eq!((rows.selected, rows.normal), (Some(GasPriceType::regular(10)), Some(GasPriceType::regular(10))));
@@ -965,11 +1026,12 @@ mod tests {
             Chain::Bitcoin,
             &bitcoin,
             &rates,
+            None,
             &GemConfirmFeeSelection::Custom {
                 base_fee: None,
                 rate: Some(BigInt::from(50)),
             },
-            &GemTransactionLoadFee::mock(5_000),
+            &TransactionFee::mock_with_fee(5_000),
         );
         assert_eq!(custom.rows[0].fee, Some(BigInt::from(1_000)), "a custom rate is the base the loaded fee was computed for");
         assert_eq!(custom.selected, Some(GasPriceType::regular(50)), "a custom rate is the rate the fee was loaded with");
@@ -979,12 +1041,13 @@ mod tests {
             Chain::Solana,
             &ethereum,
             &rates,
+            None,
             &GemConfirmFeeSelection::Custom { base_fee: None, rate: Some(BigInt::ZERO) },
-            &GemTransactionLoadFee::mock(5_000),
+            &TransactionFee::mock_with_fee(5_000),
         );
         assert!(zero.rows.iter().all(|row| row.fee.is_none()), "nothing scales against a zero base");
 
-        let offered = fee_rate_rows(Chain::Bitcoin, &bitcoin, &rates, &normal, &GemTransactionLoadFee::mock(5_000));
+        let offered = fee_rate_rows(Chain::Bitcoin, &bitcoin, &rates, None, &normal, &TransactionFee::mock_with_fee(5_000));
         assert_eq!(
             offered.rows.iter().map(|row| (row.title, row.emoji.as_str())).collect::<Vec<_>>(),
             vec![(GemListRowTitle::NormalFee, "💎"), (GemListRowTitle::FastFee, "⚡️"), (GemListRowTitle::CustomFee, "⚙️")],
@@ -996,23 +1059,24 @@ mod tests {
             Chain::Bitcoin,
             &bitcoin,
             &rates,
+            None,
             &GemConfirmFeeSelection::Custom {
                 base_fee: None,
                 rate: Some(BigInt::from(20)),
             },
-            &GemTransactionLoadFee::mock(5_000),
+            &TransactionFee::mock_with_fee(5_000),
         );
         let picked = custom_row(&picked).unwrap();
         assert_eq!(picked.fee, Some(BigInt::from(5_000)), "a picked custom row shows the fee that was loaded");
         assert_eq!(picked.value, Some(fee_rate_text(FeeUnitType::SatVb, &BigInt::from(20), 1, "BTC")), "a custom selection reads back its rate");
         assert!(picked.is_selected);
         assert!(
-            custom_row(&fee_rate_rows(Chain::Bitcoin, &bitcoin, &rates[..1], &normal, &GemTransactionLoadFee::mock(5_000))).is_none(),
+            custom_row(&fee_rate_rows(Chain::Bitcoin, &bitcoin, &rates[..1], None, &normal, &TransactionFee::mock_with_fee(5_000))).is_none(),
             "one rate is nothing to pick a custom value against"
         );
 
         let solana = Asset::from_chain(Chain::Solana);
-        let native = fee_rate_rows(Chain::Solana, &solana, &rates[..1], &normal, &GemTransactionLoadFee::mock(5_000));
+        let native = fee_rate_rows(Chain::Solana, &solana, &rates[..1], None, &normal, &TransactionFee::mock_with_fee(5_000));
         assert_eq!((native.unit_type, native.unit_decimals), (FeeUnitType::Native, solana.decimals));
     }
 
@@ -1030,16 +1094,17 @@ mod tests {
         ];
         let ethereum = Asset::from_chain(Chain::Ethereum);
 
-        let normal = fee_rate_rows(Chain::Ethereum, &ethereum, &rates, &GemConfirmFeeSelection::Priority { priority: FeePriority::Normal }, &GemTransactionLoadFee::mock(21_000));
+        let normal = fee_rate_rows(Chain::Ethereum, &ethereum, &rates, None, &GemConfirmFeeSelection::Priority { priority: FeePriority::Normal }, &TransactionFee::mock_with_fee(21_000));
         assert_eq!(normal.selected, Some(GasPriceType::eip1559(gwei(24), gwei(1))), "the fields start from the picked priority");
-        assert_eq!(normal.base_fee, Some(gwei(24)), "the base fee field starts from the base fee normal signs");
+        assert_eq!(normal.normal.as_ref().and_then(GasPriceType::base_fee), Some(gwei(24)), "the base fee field starts from the base fee normal signs");
 
         let custom = fee_rate_rows(
             Chain::Ethereum,
             &ethereum,
             &rates,
+            None,
             &GemConfirmFeeSelection::Custom { base_fee: None, rate: Some(gwei(5)) },
-            &GemTransactionLoadFee::mock(21_000),
+            &TransactionFee::mock_with_fee(21_000),
         );
         assert_eq!(custom.selected, Some(GasPriceType::eip1559(gwei(24), gwei(5))), "a custom price is the price the fee was loaded with");
         assert_eq!(
@@ -1054,10 +1119,10 @@ mod tests {
         let rates = vec![FeeRate::mock(FeePriority::Normal, 10), FeeRate::mock(FeePriority::Fast, 25)];
         let normal = GemConfirmFeeSelection::Priority { priority: FeePriority::Normal };
 
-        let gwei = fee_rate_rows(Chain::Ethereum, &Asset::from_chain(Chain::Ethereum), &rates, &normal, &GemTransactionLoadFee::mock(1_000));
+        let gwei = fee_rate_rows(Chain::Ethereum, &Asset::from_chain(Chain::Ethereum), &rates, None, &normal, &TransactionFee::mock_with_fee(1_000));
         assert_eq!(gwei.rows[1].value, Some(fee_rate_text(FeeUnitType::Gwei, &BigInt::from(25), 9, "ETH")), "a gwei row shows the rate the user picks");
 
-        let native = fee_rate_rows(Chain::Solana, &Asset::from_chain(Chain::Solana), &rates, &normal, &GemTransactionLoadFee::mock(1_000));
+        let native = fee_rate_rows(Chain::Solana, &Asset::from_chain(Chain::Solana), &rates, None, &normal, &TransactionFee::mock_with_fee(1_000));
         assert_eq!(
             native.rows[1].value,
             Some(fee_rate_text(FeeUnitType::Native, &BigInt::from(2_500), 9, "SOL")),
@@ -1068,8 +1133,9 @@ mod tests {
             Chain::Solana,
             &Asset::from_chain(Chain::Solana),
             &rates,
+            None,
             &GemConfirmFeeSelection::Custom { base_fee: None, rate: Some(BigInt::ZERO) },
-            &GemTransactionLoadFee::mock(1_000),
+            &TransactionFee::mock_with_fee(1_000),
         );
         assert_eq!(unscaled.rows[1].value, Some(fee_rate_text(FeeUnitType::Native, &BigInt::from(25), 9, "SOL")), "with no fee to scale, the rate stands in");
     }
@@ -1079,14 +1145,12 @@ mod tests {
         let rates = vec![FeeRate::mock(FeePriority::Normal, 10000), FeeRate::mock(FeePriority::Fast, 20000)];
         let solana = Asset::from_chain(Chain::Solana);
         let rent = BigInt::from(2_039_280u64);
-        let loaded = GemTransactionLoadFee {
-            options: GemFeeOptions {
-                options: HashMap::from([(FeeOption::TokenAccountCreation, rent.clone())]),
-            },
-            ..GemTransactionLoadFee::mock(2_049_280)
+        let loaded = TransactionFee {
+            options: HashMap::from([(FeeOption::TokenAccountCreation, rent.clone())]),
+            ..TransactionFee::mock_with_fee(2_049_280)
         };
 
-        let rows = fee_rate_rows(Chain::Solana, &solana, &rates, &GemConfirmFeeSelection::Priority { priority: FeePriority::Normal }, &loaded);
+        let rows = fee_rate_rows(Chain::Solana, &solana, &rates, None, &GemConfirmFeeSelection::Priority { priority: FeePriority::Normal }, &loaded);
         assert_eq!(rows.rows[0].fee, Some(loaded.fee), "the selected rate shows the fee that was loaded");
         assert_eq!(rows.rows[1].fee, Some(BigInt::from(20_000) + &rent), "the rent does not grow with the priority");
 
@@ -1094,15 +1158,40 @@ mod tests {
             Chain::Solana,
             &solana,
             &rates,
+            None,
             &GemConfirmFeeSelection::Priority { priority: FeePriority::Fast },
-            &GemTransactionLoadFee {
-                options: GemFeeOptions {
-                    options: HashMap::from([(FeeOption::TokenAccountCreation, rent.clone())]),
-                },
-                ..GemTransactionLoadFee::mock(2_059_280)
+            &TransactionFee {
+                options: HashMap::from([(FeeOption::TokenAccountCreation, rent.clone())]),
+                ..TransactionFee::mock_with_fee(2_059_280)
             },
         );
         assert_eq!(fast.rows[0].fee, Some(BigInt::from(10_000) + &rent), "the rent does not shrink with the priority either");
+    }
+
+    #[test]
+    fn test_fee_load_shows_the_full_fee_and_each_fixed_option_on_its_own() {
+        let solana = Asset::from_chain(Chain::Solana);
+        let rent = BigInt::from(2_039_280u64);
+        let confirm = GemConfirmData {
+            fee: TransactionFee {
+                options: HashMap::from([(FeeOption::TokenAccountCreation, rent.clone())]),
+                ..TransactionFee::mock_with_fee(2_049_280)
+            },
+            ..GemConfirmData::mock(Chain::Solana, TransactionInputType::Transfer { asset: solana.clone() })
+        };
+        let amount = |value: &BigInt| fee_amount(&solana, value, None, Currency::USD);
+
+        let fee = confirm.fee_load(GemConfirmMetadata::mock(&solana.id, 1_000_000_000), solana.clone(), Currency::USD).fee;
+
+        assert_eq!(fee.formatted, amount(&BigInt::from(2_049_280)), "the network fee shows the total, rent included");
+        assert_eq!(
+            fee.additional_fees,
+            vec![GemFeeOptionItem {
+                option: FeeOption::TokenAccountCreation,
+                value: rent.clone(),
+                amount: amount(&rent),
+            }]
+        );
     }
 
     #[test]
@@ -1130,50 +1219,91 @@ mod tests {
     }
 
     #[test]
-    fn test_confirmation_fee_rates_list_normal_before_fast() {
-        let rates = confirmation_fee_rates(&AssetId::from_chain(Chain::Ethereum), false, vec![FeeRate::mock(FeePriority::Fast, 20), FeeRate::mock(FeePriority::Normal, 10)]);
+    fn test_signed_fee_rates_list_normal_before_fast() {
+        let rates = signed_fee_rates(vec![FeeRate::mock(FeePriority::Fast, 20), FeeRate::mock(FeePriority::Normal, 10)], 0);
         assert_eq!(rates.iter().map(|rate| rate.priority).collect::<Vec<_>>(), vec![FeePriority::Normal, FeePriority::Fast]);
     }
 
     #[test]
-    fn test_confirmation_fee_rates_base_fee_increase() {
+    fn test_signed_fee_rates_base_fee_increase() {
         let native = AssetId::from_chain;
         let token = |chain| AssetId::from_token(chain, "0x1111111111111111111111111111111111111111");
-        for (asset_id, is_max_amount, base_fee) in [
-            (native(Chain::Ethereum), false, 100),
+        for (asset_id, use_max_amount, base_fee) in [
+            (native(Chain::Ethereum), false, 200),
             (native(Chain::Ethereum), true, 100),
-            (token(Chain::Ethereum), true, 100),
-            (native(Chain::Polygon), false, 120),
+            (token(Chain::Ethereum), true, 200),
+            (token(Chain::Ethereum), false, 200),
+            (native(Chain::Polygon), false, 200),
             (native(Chain::Polygon), true, 100),
-            (token(Chain::Polygon), true, 120),
-            (native(Chain::Arbitrum), false, 120),
+            (token(Chain::Polygon), true, 200),
+            (native(Chain::Arbitrum), false, 200),
             (native(Chain::Arbitrum), true, 105),
             (native(Chain::Robinhood), true, 105),
-            (token(Chain::Robinhood), true, 120),
-            (native(Chain::Optimism), false, 120),
+            (token(Chain::Robinhood), true, 200),
+            (native(Chain::Optimism), false, 200),
             (native(Chain::Optimism), true, 100),
             (native(Chain::ZkSync), true, 100),
         ] {
-            let rates = confirmation_fee_rates(
-                &asset_id,
-                is_max_amount,
-                vec![
-                    FeeRate {
-                        priority: FeePriority::Normal,
-                        gas_price_type: GasPriceType::eip1559(100, 5),
-                    },
-                    FeeRate {
-                        priority: FeePriority::Fast,
-                        gas_price_type: GasPriceType::eip1559(100, 10),
-                    },
-                ],
+            let transfer = GemTransferData {
+                use_max_amount,
+                ..GemTransferData::mock(TransactionInputType::Transfer {
+                    asset: Asset { id: asset_id.clone(), ..Asset::mock() },
+                })
+            };
+            let rates = signed_fee_rates(
+                vec![FeeRate::new(FeePriority::Normal, GasPriceType::eip1559(100, 5)), FeeRate::new(FeePriority::Fast, GasPriceType::eip1559(100, 10))],
+                transfer.base_fee_increase_percent(),
             );
             assert_eq!(
                 rates.iter().map(|rate| rate.gas_price_type.clone()).collect::<Vec<_>>(),
                 vec![GasPriceType::eip1559(base_fee, 5), GasPriceType::eip1559(base_fee, 10)],
-                "{asset_id} max={is_max_amount}"
+                "{asset_id} max={use_max_amount}"
             );
         }
+    }
+
+    #[test]
+    fn test_the_fee_shown_is_what_the_network_charges_and_the_fee_checked_is_the_signed_cap() {
+        let ethereum = Asset::from_chain(Chain::Ethereum);
+        let network = vec![FeeRate::new(FeePriority::Normal, GasPriceType::eip1559(gwei(10), gwei(1))), FeeRate::new(FeePriority::Fast, GasPriceType::eip1559(gwei(10), gwei(2)))];
+        let network_base_fee = base_fee(&network);
+        let signed = signed_fee_rates(network, 100);
+        let gas_limit = 21_000u64;
+        let loaded = TransactionFee { fee: gwei(21) * gas_limit, ..TransactionFee::mock() };
+        let normal = GemConfirmFeeSelection::Priority { priority: FeePriority::Normal };
+
+        let rows = fee_rate_rows(Chain::Ethereum, &ethereum, &signed, network_base_fee.as_ref(), &normal, &loaded);
+        assert_eq!(rows.rows[0].fee, Some(gwei(11) * gas_limit), "normal shows its base fee and tip, not the headroom");
+        assert_eq!(rows.rows[0].value, Some(fee_rate_text(FeeUnitType::Gwei, &gwei(11), 9, "ETH")));
+        assert_eq!(rows.rows[1].fee, Some(gwei(12) * gas_limit), "fast shows its own tip on the same base fee");
+        assert_eq!(
+            (rows.normal.and_then(|normal| normal.base_fee()), rows.base_fee),
+            (Some(gwei(20)), Some(gwei(10))),
+            "a custom base fee starts from what normal signs, and its estimate from what the network charges"
+        );
+
+        let custom = fee_rate_rows(
+            Chain::Ethereum,
+            &ethereum,
+            &signed,
+            network_base_fee.as_ref(),
+            &GemConfirmFeeSelection::Custom {
+                base_fee: Some(gwei(30)),
+                rate: Some(gwei(3)),
+            },
+            &TransactionFee { fee: gwei(33) * gas_limit, ..TransactionFee::mock() },
+        );
+        assert_eq!(custom_row(&custom).unwrap().fee, Some(gwei(13) * gas_limit), "a custom cap above the base fee is charged the base fee and its tip");
+
+        let confirm = GemConfirmData {
+            fee: loaded.clone(),
+            fee_rates: signed,
+            base_fee: network_base_fee,
+            ..GemConfirmData::mock(Chain::Ethereum, TransactionInputType::Transfer { asset: ethereum.clone() })
+        };
+        let fee = confirm.fee_load(GemConfirmMetadata::mock(&ethereum.id, 1_000_000_000_000_000_000), ethereum.clone(), Currency::USD).fee;
+        assert_eq!(fee.value, loaded.fee, "the balance check reserves the signed cap");
+        assert_eq!(fee.formatted, fee_amount(&ethereum, &(gwei(11) * gas_limit), None, Currency::USD), "the network fee row shows what the network charges");
     }
 
     #[test]
@@ -1361,6 +1491,34 @@ mod tests {
     }
 
     #[test]
+    fn test_pending_transactions_keep_the_signed_nonce() {
+        let swap_input = SendInput::mock(
+            Chain::Ethereum,
+            TransactionInputType::Swap {
+                from_asset: Asset::mock_erc20(),
+                to_asset: Asset::mock_eth(),
+                swap_data: SwapData::mock_with_data_and_approval("0x", None),
+            },
+        );
+        let payment_input = SendInput::mock(Chain::Ethereum, TransactionInputType::mock_payment(Asset::mock_erc20(), TransferDataExtra::mock_signature(b"typed data".to_vec(), None)));
+        let approval = GemSignedTransaction {
+            sequence: Some(7),
+            ..GemSignedTransaction::mock(primitives::TransactionType::TokenApproval)
+        };
+        let swap = GemSignedTransaction {
+            sequence: Some(8),
+            ..GemSignedTransaction::mock(primitives::TransactionType::Swap)
+        };
+        let signature = GemSignedTransaction::mock(primitives::TransactionType::Transfer);
+
+        let transactions = swap_input.pending_transactions(&["approve".to_string(), "swap".to_string()], &[approval, swap]).unwrap();
+        let signatures = payment_input.pending_transactions(&["payment".to_string()], &[signature]).unwrap();
+
+        assert_eq!(transactions.iter().map(|transaction| transaction.sequence.as_deref()).collect::<Vec<_>>(), vec![Some("7"), Some("8")]);
+        assert_eq!(signatures[0].sequence, None, "a signature leaves no nonce behind, so the next send does not skip one");
+    }
+
+    #[test]
     fn test_pending_transactions_follow_broadcast_hashes() {
         let mut input = SendInput::mock(Chain::Solana, TransactionInputType::Transfer { asset: Asset::mock_sol() });
         input.value = BigInt::from(10);
@@ -1384,7 +1542,7 @@ mod tests {
             requirement: Some(requirement.clone()),
         };
 
-        let prices = vec![AssetPrice::new(asset.id.clone(), 2_000.0, 0.0, chrono::Utc::now())];
+        let prices = vec![AssetPrice::new(asset.id.clone(), 2_000.0, 0.0, DateTime::now())];
         let token = AssetId::from_token(Chain::Ethereum, "0xtoken");
         let info = error_info(&error, &prices, Currency::USD, &token, &asset.id).unwrap();
 
@@ -1436,7 +1594,7 @@ mod tests {
     fn test_the_inline_error_reads_the_sheet_description_without_its_fiat() {
         let asset = Asset::from_chain(Chain::Ethereum);
         let requirement = GemBalanceRequirement::new(GemBigInt::from(3_000_000_000_000_000_000u64), GemBigInt::from(1_000_000_000_000_000_000u64));
-        let prices = vec![AssetPrice::new(asset.id.clone(), 2_000.0, 0.0, chrono::Utc::now())];
+        let prices = vec![AssetPrice::new(asset.id.clone(), 2_000.0, 0.0, DateTime::now())];
         let without_fiat = |description: GemInfoDescription| match description {
             GemInfoDescription::InsufficientNetworkFeeBalance { required, network, available, shortfall } => GemInfoDescription::InsufficientNetworkFeeBalance {
                 required: required.map(|required| GemInfoAmount { fiat: None, ..required }),
@@ -1471,7 +1629,7 @@ mod tests {
                 asset: asset.clone(),
                 provider: SwapProvider::NearIntents,
                 provider_name: "NEAR Intents".to_string(),
-                requirement: requirement.clone(),
+                requirement,
             },
             GemConfirmError::ScanMalicious,
             GemConfirmError::ScanMemoRequired { symbol: "XRP".to_string() },
@@ -1493,7 +1651,7 @@ mod tests {
                 signer: "b".to_string(),
             },
             GemConfirmError::Sign {
-                error: GemSignerError::InsufficientFunds,
+                error: SignerError::InsufficientFunds,
                 chain: Chain::Bitcoin,
                 msg: "funds".to_string(),
             },
@@ -1507,7 +1665,7 @@ mod tests {
     fn test_a_sheet_without_an_asset_carries_no_acquire() {
         let bitcoin = AssetId::from_chain(Chain::Bitcoin);
         let dust = GemConfirmError::Sign {
-            error: GemSignerError::DustThreshold,
+            error: SignerError::DustThreshold,
             chain: Chain::Bitcoin,
             msg: "dust".to_string(),
         };
@@ -1603,11 +1761,7 @@ mod tests {
             value: BigInt::from(1_000),
             ..GemTransferData::mock(TransactionInputType::Transfer { asset: token.clone() })
         };
-        let metadata = |token_available: u64, eth_available: u64| GemConfirmMetadata {
-            asset_balance: GemConfirmMetadata::mock(&token.id, token_available).asset_balance,
-            fee_asset_balance: GemConfirmMetadata::mock(&AssetId::from_chain(Chain::Ethereum), eth_available).fee_asset_balance,
-            prices: vec![],
-        };
+        let eth = AssetId::from_chain(Chain::Ethereum);
 
         let missing_fee = Some(GemConfirmError::InsufficientNetworkFee {
             asset: Asset::from_chain(Chain::Ethereum),
@@ -1615,21 +1769,33 @@ mod tests {
         });
 
         assert_eq!(
-            insufficient_funds(&transfer, &metadata(400, 10)),
+            insufficient_funds(&transfer, &GemConfirmMetadata::mock_with_fee(&token.id, 400, &eth, 10)),
             Some(GemConfirmError::InsufficientBalance {
                 asset: token.clone(),
                 requirement: GemBalanceRequirement::new(BigInt::from(1_000), BigInt::from(400)),
             })
         );
-        assert_eq!(insufficient_funds(&transfer, &metadata(1_000, 0)), missing_fee);
-        assert_eq!(insufficient_funds(&transfer, &metadata(400, 0)), missing_fee, "an empty fee balance still names the fee first");
-        assert_eq!(insufficient_funds(&transfer, &metadata(1_000, 10)), None, "a covered transfer keeps the load's own error");
+        assert_eq!(insufficient_funds(&transfer, &GemConfirmMetadata::mock_with_fee(&token.id, 1_000, &eth, 0)), missing_fee);
+        assert_eq!(
+            insufficient_funds(&transfer, &GemConfirmMetadata::mock_with_fee(&token.id, 400, &eth, 0)),
+            missing_fee,
+            "an empty fee balance still names the fee first"
+        );
+        assert_eq!(
+            insufficient_funds(&transfer, &GemConfirmMetadata::mock_with_fee(&token.id, 1_000, &eth, 10)),
+            None,
+            "a covered transfer keeps the load's own error"
+        );
         let max = GemTransferData { use_max_amount: true, ..transfer };
-        assert_eq!(insufficient_funds(&max, &metadata(400, 10)), None, "a max amount is capped to the balance, never short");
+        assert_eq!(
+            insufficient_funds(&max, &GemConfirmMetadata::mock_with_fee(&token.id, 400, &eth, 10)),
+            None,
+            "a max amount is capped to the balance, never short"
+        );
     }
 
     #[test]
-    fn test_validate_scan() {
+    fn test_validate_recipient() {
         let safe = ScanTransaction {
             is_malicious: Some(false),
             is_memo_required: Some(false),
@@ -1644,17 +1810,15 @@ mod tests {
             ..safe.clone()
         };
 
-        assert!(validate_scan(None, None, "USDT").is_ok());
-        assert!(validate_scan(Some(&safe), None, "USDT").is_ok());
-        assert!(validate_scan(Some(&memo_required), Some("deposit"), "USDT").is_ok());
+        assert!(validate_recipient(None, false, None, "USDT").is_ok());
+        assert!(validate_recipient(Some(&safe), false, None, "USDT").is_ok());
+        assert!(validate_recipient(Some(&memo_required), false, Some("deposit"), "USDT").is_ok());
+        assert!(validate_recipient(None, true, Some("12345"), "XRP").is_ok());
 
-        match validate_scan(Some(&malicious), Some("memo"), "USDT") {
-            Err(GemConfirmError::ScanMalicious) => {}
-            result => panic!("expected a malicious verdict, got {result:?}"),
-        }
-        match validate_scan(Some(&memo_required), Some("  "), "USDT") {
-            Err(GemConfirmError::ScanMemoRequired { symbol }) => assert_eq!(symbol, "USDT"),
-            result => panic!("expected a required memo, got {result:?}"),
+        assert_eq!(validate_recipient(Some(&malicious), false, Some("memo"), "USDT"), Err(GemConfirmError::ScanMalicious));
+        for memo in [None, Some("  ")] {
+            assert_eq!(validate_recipient(Some(&memo_required), false, memo, "USDT"), Err(GemConfirmError::ScanMemoRequired { symbol: "USDT".to_string() }), "{memo:?}");
+            assert_eq!(validate_recipient(None, true, memo, "XRP"), Err(GemConfirmError::ScanMemoRequired { symbol: "XRP".to_string() }), "{memo:?}");
         }
     }
 
@@ -1724,7 +1888,6 @@ mod tests {
         let chain = Chain::Solana;
         let asset = Asset::from_chain(chain);
         let mut data = SendInput::mock(chain, TransactionInputType::Transfer { asset: asset.clone() }).confirm;
-        data.input.transfer.use_max_amount = false;
         data.input.transfer.value = BigInt::from(1_000);
         data.fee.fee = BigInt::from(1);
 
@@ -1743,6 +1906,34 @@ mod tests {
             other => panic!("expected an insufficient balance error, got {other:?}"),
         }
         assert!(matches!(data.preload_amount(&funded, &asset), GemTransferAmountResult::Amount { .. }));
+    }
+
+    #[test]
+    fn test_preload_amount_pays_the_fee_from_the_fee_coin() {
+        let token = Asset::mock_ethereum_usdc();
+        let eth = Asset::mock_eth();
+        let mut data = GemConfirmData::mock(Chain::Ethereum, TransactionInputType::Transfer { asset: token.clone() });
+        data.input.transfer.value = BigInt::from(1_000);
+        data.fee.fee = BigInt::from(500);
+
+        assert_eq!(
+            data.preload_amount(&GemConfirmMetadata::mock_with_fee(&token.id, 2_000_000, &eth.id, 10), &eth),
+            GemTransferAmountResult::Error {
+                error: GemConfirmError::InsufficientNetworkFee {
+                    asset: eth.clone(),
+                    requirement: Some(GemBalanceRequirement::new(500u64.into(), 10u64.into())),
+                },
+            }
+        );
+        assert_eq!(
+            data.preload_amount(&GemConfirmMetadata::mock_with_fee(&token.id, 10, &eth.id, 2_000_000), &eth),
+            GemTransferAmountResult::Error {
+                error: GemConfirmError::InsufficientBalance {
+                    asset: token,
+                    requirement: GemBalanceRequirement::new(1_000u64.into(), 10u64.into()),
+                },
+            }
+        );
     }
 
     #[test]
@@ -1801,9 +1992,59 @@ mod tests {
     }
 
     #[test]
+    fn test_preload_amount_a_tron_vote_shows_the_votes_it_signs() {
+        let asset = Asset::from_chain(Chain::Tron);
+        let mut metadata = GemConfirmMetadata::mock(&asset.id, 50_000_000);
+        metadata.asset_balance.frozen = 100_000_000u64.into();
+        let mut data = GemConfirmData::mock(
+            Chain::Tron,
+            TransactionInputType::Stake {
+                asset: asset.clone(),
+                stake_type: primitives::StakeType::Stake(primitives::DelegationValidator::mock()),
+            },
+        );
+        data.input.transfer.value = 100_000_000.into();
+        data.fee.fee = 270_000.into();
+
+        let GemTransferAmountResult::Amount { amount } = data.preload_amount(&metadata, &asset) else {
+            panic!("expected an amount");
+        };
+        assert_eq!(amount.value, BigInt::from(100_000_000), "Max shows every frozen TRX the vote is built from");
+    }
+
+    #[test]
+    fn test_preload_amount_counts_only_the_cardano_utxos_without_tokens() {
+        let asset = Asset::from_chain(Chain::Cardano);
+        let wallet_shows = GemConfirmMetadata::mock(&asset.id, 79_269_746);
+
+        assert_eq!(
+            GemConfirmData::mock_cardano(79_269_746, true, &[77_825_303]).preload_amount(&wallet_shows, &asset),
+            GemTransferAmountResult::Amount {
+                amount: TransferAmount {
+                    value: BigInt::from(77_825_303 - TEST_CARDANO_FEE),
+                    network_fee: BigInt::from(TEST_CARDANO_FEE),
+                    is_max_amount: true,
+                },
+            },
+            "a Max send shows what the transaction will send, not the ADA held with a token"
+        );
+        assert_eq!(
+            GemConfirmData::mock_cardano(78_000_000, false, &[77_825_303]).preload_amount(&wallet_shows, &asset),
+            GemTransferAmountResult::Error {
+                error: GemConfirmError::InsufficientBalance {
+                    asset: asset.clone(),
+                    requirement: GemBalanceRequirement::new((78_000_000 + TEST_CARDANO_FEE).into(), 77_825_303u64.into()),
+                },
+            },
+            "the balance counts the ADA held with a token, but only the UTXOs without one can be signed"
+        );
+    }
+
+    #[test]
     fn test_preload_amount_hypercore_withdrawal() {
         let usdc = HYPERCORE_PERPETUAL_USDC.clone();
         let mut data = SendInput::mock(Chain::HyperCore, TransactionInputType::Withdrawal { asset: usdc.clone() }).confirm;
+        data.input.transfer.use_max_amount = true;
         data.input.transfer.value = BigInt::from(305_000_000);
         data.fee.fee = BigInt::from(1_000_000);
         let underwater = GemAssetBalance {
@@ -1880,6 +2121,39 @@ mod tests {
 
         let nothing = balance_change_amount(&BigInt::ZERO, &solana);
         assert_eq!((nothing.notation, nothing.tone), (GemNumberNotation::Plain, GemValueTone::Neutral), "a change of nothing is neither a gain nor a loss");
+    }
+
+    #[test]
+    fn test_balance_change_rows_drop_zero_and_unknown_assets() {
+        let ethereum = Asset::from_chain(Chain::Ethereum);
+        let usdt = Asset::mock_erc20();
+        let solana = Asset::from_chain(Chain::Solana);
+        let changes = vec![
+            SimulationBalanceChange::mock(ethereum.id.clone(), BigInt::from(-1000), 18),
+            SimulationBalanceChange::mock(usdt.id.clone(), BigInt::from(2000), 6),
+            SimulationBalanceChange::mock(solana.id.clone(), BigInt::from(0), 9),
+            SimulationBalanceChange::mock(AssetId::from_chain(Chain::Doge), BigInt::from(500), 8),
+        ];
+
+        let rows = balance_change_rows(&changes, &[ethereum.clone(), usdt.clone(), solana]);
+
+        assert_eq!(
+            rows,
+            vec![
+                GemListRow::AssetChange {
+                    name: ethereum.name.clone(),
+                    icon: crate::services::assets::icon::asset_icon(&ethereum.id),
+                    amount: balance_change_amount(&BigInt::from(-1000), &ethereum),
+                },
+                GemListRow::AssetChange {
+                    name: usdt.name.clone(),
+                    icon: crate::services::assets::icon::asset_icon(&usdt.id),
+                    amount: balance_change_amount(&BigInt::from(2000), &usdt),
+                },
+            ],
+            "keeps signed non-zero changes for known assets only"
+        );
+        assert!(balance_change_rows(&[], &[]).is_empty());
     }
 
     #[test]

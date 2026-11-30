@@ -19,7 +19,6 @@ dependencies {
     implementation(project(":gemcore"))
     implementation(project(":data:services:store"))
 
-    implementation(libs.lifecycle.viewmodel)
     implementation(libs.lifecycle.viewmodel.savedstate)
 
     implementation(libs.hilt.android)
@@ -28,5 +27,5 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(testFixtures(project(":gemcore")))
     testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.mockk.android)
+    testImplementation(libs.mockk)
 }

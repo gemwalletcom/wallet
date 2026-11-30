@@ -14,15 +14,12 @@ import com.gemwallet.android.ext.toAssetId
 import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.ext.toIdentifier
 import com.gemwallet.android.ext.toPrimitives
-import com.gemwallet.android.model.AmountParams
 import com.gemwallet.android.ui.models.actions.AmountTransactionAction
 import com.gemwallet.android.ui.models.actions.ConfirmTransactionAction
 import com.gemwallet.android.ui.models.navigation.RouteArgument
 import com.wallet.core.primitives.AssetId
-import com.wallet.core.primitives.Currency
 import com.wallet.core.primitives.Delegation
 import com.wallet.core.primitives.StakeProviderType
-import com.wallet.core.primitives.WalletType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,6 +34,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import uniffi.gemstone.EarnType
+import uniffi.gemstone.GemAmountRequest
 import uniffi.gemstone.GemEarnInput
 import uniffi.gemstone.GemLoadState
 import uniffi.gemstone.GemStakeServiceInterface
@@ -74,17 +73,17 @@ class EarnViewModel @Inject constructor(
 
     private val loadState = MutableStateFlow<GemLoadState>(GemLoadState.Loading)
 
-    val earnView = combine(providers, delegations, assetInfo, session, loadState) { providers, delegations, assetInfo, current, state ->
+    val earnView = combine(providers, delegations, assetInfo, session.filterNotNull(), loadState) { providers, delegations, assetInfo, current, state ->
         val info = assetInfo ?: return@combine null
         stakeService.earnView(
             GemEarnInput(
-                walletType = (current?.wallet?.type ?: WalletType.View).toGem(),
+                walletType = current.wallet.type.toGem(),
                 asset = info.asset.toGem(),
                 providers = providers.map { it.toGem() },
                 delegations = delegations.map { it.toGem() },
                 assetApr = info.metadata.earnApr,
                 price = info.price?.price,
-                currency = (current?.currency ?: Currency.USD).toGem(),
+                currency = stakeService.getCurrency(),
                 state = state,
             ),
         )
@@ -100,8 +99,10 @@ class EarnViewModel @Inject constructor(
         item.destination.open(delegation, onOpenDetail, onAmount, onConfirm)
     }
 
-    val depositParams = earnView.map { view -> view?.depositProvider?.let { AmountParams.Earn.Deposit(assetId, it.id) } }
+    val depositRequest = earnView.map { view -> view?.depositProvider?.let { GemAmountRequest.Earn(EarnType.Deposit(it)) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun onDeposit(request: GemAmountRequest, onAmount: AmountTransactionAction) = onAmount(assetId, request)
 
     private val sync = MutableStateFlow(true)
 
@@ -114,7 +115,7 @@ class EarnViewModel @Inject constructor(
                 }
                 assetInfo.filterNotNull().first()
                 emit(true)
-                val state = stakeService.refreshEarn(assetId.toIdentifier(), positions.value.isNotEmpty())
+                val state = stakeService.refreshEarn(assetId.toIdentifier())
                 (state as? GemLoadState.Error)?.let { Log.e(TAG, "earn sync failed", it.error) }
                 loadState.value = state
                 emit(false)

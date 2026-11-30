@@ -22,23 +22,12 @@ import com.gemwallet.android.ui.theme.paddingSmall
 import com.wallet.core.primitives.ChartPeriod
 import uniffi.gemstone.GemCandleChart
 import uniffi.gemstone.GemCandleTooltip
-import uniffi.gemstone.GemChartStyle
 import java.time.ZoneId
 
 private val TooltipRightSafeArea = 96.dp
 
 @Composable
-fun CandleChartSection(
-    state: StateViewType<GemCandleChart>,
-    period: ChartPeriod,
-    onPeriodSelect: (ChartPeriod) -> Unit,
-    onZoom: (Float, Float) -> Unit,
-    onPan: (Float) -> Unit,
-    modifier: Modifier = Modifier,
-    periods: List<ChartPeriod> = ChartPeriod.entries,
-    styleSwitch: GemChartStyle? = null,
-    onSwitchStyle: (GemChartStyle) -> Unit = {},
-) {
+fun CandleChartSection(state: StateViewType<GemCandleChart>, period: ChartPeriod, onPeriodSelect: (ChartPeriod) -> Unit, onZoom: (Float, Float) -> Unit, onPan: (Float) -> Unit, periods: List<ChartPeriod>, modifier: Modifier = Modifier) {
     val chart = state.dataOrNull
     val data = chart?.candles.orEmpty()
     var selectedIndex by remember(period) { mutableStateOf<Int?>(null) }
@@ -57,10 +46,8 @@ fun CandleChartSection(
         date = headerDate,
         period = period,
         onPeriodSelect = onPeriodSelect,
-        modifier = modifier,
         periods = periods,
-        styleSwitch = styleSwitch,
-        onSwitchStyle = onSwitchStyle,
+        modifier = modifier,
     ) { _ ->
         if (chart != null) {
             GemCandlestickChart(

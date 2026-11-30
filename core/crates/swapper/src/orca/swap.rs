@@ -1,7 +1,6 @@
-use borsh::BorshSerialize;
+use gem_encoding::borsh::BorshSerialize;
 use gem_solana::{
-    AccountMeta, Instruction, Pubkey,
-    anchor::instruction_data,
+    AccountMeta, Instruction, Pubkey, anchor,
     instructions::program_ids::{memo_program, orca_whirlpool_program},
 };
 use std::iter::repeat;
@@ -17,13 +16,18 @@ const TWO_HOP_SWAP_V2: &str = "two_hop_swap_v2";
 const SUPPLEMENTAL_TICK_ARRAYS: u8 = 6;
 const SWAP_TICK_ARRAYS: usize = 3;
 
-#[derive(BorshSerialize)]
 struct RemainingAccountsSlice {
     accounts_type: u8,
     length: u8,
 }
 
-#[derive(BorshSerialize)]
+impl BorshSerialize for RemainingAccountsSlice {
+    fn serialize(&self, writer: &mut Vec<u8>) {
+        self.accounts_type.serialize(writer);
+        self.length.serialize(writer);
+    }
+}
+
 struct SwapV2Args {
     amount: u64,
     other_amount_threshold: u64,
@@ -33,7 +37,17 @@ struct SwapV2Args {
     remaining_accounts_info: Option<Vec<RemainingAccountsSlice>>,
 }
 
-#[derive(BorshSerialize)]
+impl BorshSerialize for SwapV2Args {
+    fn serialize(&self, writer: &mut Vec<u8>) {
+        self.amount.serialize(writer);
+        self.other_amount_threshold.serialize(writer);
+        self.sqrt_price_limit.serialize(writer);
+        self.amount_specified_is_input.serialize(writer);
+        self.a_to_b.serialize(writer);
+        self.remaining_accounts_info.serialize(writer);
+    }
+}
+
 struct TwoHopSwapV2Args {
     amount: u64,
     other_amount_threshold: u64,
@@ -43,6 +57,19 @@ struct TwoHopSwapV2Args {
     sqrt_price_limit_one: u128,
     sqrt_price_limit_two: u128,
     remaining_accounts_info: Option<Vec<RemainingAccountsSlice>>,
+}
+
+impl BorshSerialize for TwoHopSwapV2Args {
+    fn serialize(&self, writer: &mut Vec<u8>) {
+        self.amount.serialize(writer);
+        self.other_amount_threshold.serialize(writer);
+        self.amount_specified_is_input.serialize(writer);
+        self.a_to_b_one.serialize(writer);
+        self.a_to_b_two.serialize(writer);
+        self.sqrt_price_limit_one.serialize(writer);
+        self.sqrt_price_limit_two.serialize(writer);
+        self.remaining_accounts_info.serialize(writer);
+    }
 }
 
 pub(super) fn swap_v2_instruction(address: &Pubkey, whirlpool: &Whirlpool, swap: &PoolSwap) -> Result<Instruction, SwapperError> {
@@ -80,7 +107,7 @@ pub(super) fn swap_v2_instruction(address: &Pubkey, whirlpool: &Whirlpool, swap:
     .chain([AccountMeta::new_writable(Whirlpool::oracle_address(address)?)])
     .chain(supplemental.into_iter().map(AccountMeta::new_writable))
     .collect();
-    whirlpool_instruction(SWAP_V2, &args, accounts)
+    Ok(anchor::instruction(orca_whirlpool_program(), SWAP_V2, &args, accounts))
 }
 
 pub(super) fn two_hop_swap_v2_instruction(first: &(Pubkey, Whirlpool), second: &(Pubkey, Whirlpool), swap: &PoolSwap, intermediate: &SwapToken) -> Result<Instruction, SwapperError> {
@@ -125,7 +152,7 @@ pub(super) fn two_hop_swap_v2_instruction(first: &(Pubkey, Whirlpool), second: &
         AccountMeta::new_readonly(memo_program()),
     ])
     .collect();
-    whirlpool_instruction(TWO_HOP_SWAP_V2, &args, accounts)
+    Ok(anchor::instruction(orca_whirlpool_program(), TWO_HOP_SWAP_V2, &args, accounts))
 }
 
 fn swap_tick_arrays(address: &Pubkey, whirlpool: &Whirlpool, a_to_b: bool) -> Result<Vec<AccountMeta>, SwapperError> {
@@ -134,20 +161,12 @@ fn swap_tick_arrays(address: &Pubkey, whirlpool: &Whirlpool, a_to_b: bool) -> Re
     Ok(tick_arrays.iter().copied().chain(repeat(last_tick_array)).take(SWAP_TICK_ARRAYS).map(AccountMeta::new_writable).collect())
 }
 
-fn whirlpool_instruction(name: &str, args: &impl BorshSerialize, accounts: Vec<AccountMeta>) -> Result<Instruction, SwapperError> {
-    Ok(Instruction {
-        program_id: orca_whirlpool_program(),
-        accounts,
-        data: instruction_data(name, args),
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::orca::testkit::{TEST_WHIRLPOOL, mock_aqua_whirlpool};
     use gem_solana::instructions::program_ids::token_program;
-    use hex_lit::hex;
+    use primitives::hex;
 
     #[test]
     fn test_swap_v2_data() {
@@ -163,7 +182,10 @@ mod tests {
             }]),
         };
 
-        assert_eq!(instruction_data(SWAP_V2, &args), hex!("2b04ed0b1ac91e621038120000000000abcf96000000000000000000000000000000000000000000010001010000000602"));
+        assert_eq!(
+            anchor::instruction_data(SWAP_V2, &args),
+            hex::decode("2b04ed0b1ac91e621038120000000000abcf96000000000000000000000000000000000000000000010001010000000602").unwrap()
+        );
     }
 
     #[test]
@@ -190,6 +212,7 @@ mod tests {
         let tick_arrays = TickArray::addresses(&address, &[-22_528, -16_896, -11_264, -28_160, -5_632]).unwrap();
 
         assert_eq!(instruction.program_id, orca_whirlpool_program());
+        assert_eq!(instruction.data, hex::decode("2b04ed0b1ac91e6264000000000000005a0000000000000000000000000000000000000000000000010001010000000602").unwrap());
         assert_eq!(
             instruction.accounts,
             [
@@ -229,8 +252,8 @@ mod tests {
         };
 
         assert_eq!(
-            instruction_data(TWO_HOP_SWAP_V2, &args),
-            hex!("ba8fd11dfe02c27540420f0000000000a0bb0d0000000000010000000000000000000000000000000000000000000000000000000000000000000000")
+            anchor::instruction_data(TWO_HOP_SWAP_V2, &args),
+            hex::decode("ba8fd11dfe02c27540420f0000000000a0bb0d0000000000010000000000000000000000000000000000000000000000000000000000000000000000").unwrap()
         );
     }
 
@@ -264,6 +287,11 @@ mod tests {
             addresses.iter().chain(std::iter::repeat(addresses.last().unwrap())).take(3).copied().map(AccountMeta::new_writable).collect::<Vec<_>>()
         };
 
+        assert_eq!(instruction.program_id, orca_whirlpool_program());
+        assert_eq!(
+            instruction.data,
+            hex::decode("ba8fd11dfe02c27564000000000000005a00000000000000010000000000000000000000000000000000000000000000000000000000000000000000").unwrap()
+        );
         assert_eq!(
             instruction.accounts,
             [

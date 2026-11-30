@@ -2,10 +2,10 @@ use crate::services::assets::icon::{GemAssetIcon, asset_icon};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
-use chrono::{DateTime, Utc};
-use primitives::{Asset, AssetId, Currency, Price, PriceAlert, PriceAlertData, PriceAlertDirection, PriceAlertNotificationType};
+use primitives::{Asset, AssetId, Currency, DateTime, Price, PriceAlert, PriceAlertData, PriceAlertDirection, PriceAlertNotificationType};
 
 use crate::formatted_number::{GemFormattedNumber, GemValueTone};
+use crate::models::list::{GemGroup, GemGroupList, GemListItem, GemListSectionFooter, GemListSectionTitle};
 use crate::models::placeholder::EMPTY_VALUE;
 use crate::models::state::{GemListPhase, GemLoadState};
 use crate::percentage::GemPercentageStyle;
@@ -96,10 +96,11 @@ pub struct PriceAlertLine {
 
 impl From<PriceAlertLine> for GemPriceAlertRow {
     fn from(line: PriceAlertLine) -> Self {
-        let tone = match line.direction {
-            Some(PriceAlertDirection::Up) => GemValueTone::Positive,
-            Some(PriceAlertDirection::Down) => GemValueTone::Negative,
-            None => GemValueTone::Neutral,
+        let tone = match (line.kind, &line.suffix, &line.direction) {
+            (GemPriceAlertKind::Auto, GemPriceAlertText::Number { value }, _) => value.tone,
+            (_, _, Some(PriceAlertDirection::Up)) => GemValueTone::Positive,
+            (_, _, Some(PriceAlertDirection::Down)) => GemValueTone::Negative,
+            (_, _, None) => GemValueTone::Neutral,
         };
         Self {
             asset_id: line.asset_id,
@@ -118,7 +119,7 @@ impl From<PriceAlertLine> for GemPriceAlertRow {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum GemPriceAlertSectionKind {
     Auto,
     Asset { asset_id: AssetId, name: String },
@@ -137,24 +138,23 @@ pub struct GemPriceAlertItem {
     pub row: GemPriceAlertRow,
 }
 
-#[derive(Debug, Clone, uniffi::Record)]
+impl PartialEq for GemPriceAlertItem {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id && self.row == other.row
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct GemPriceAlertListSection {
     pub kind: GemPriceAlertSectionKind,
     pub items: Vec<GemPriceAlertItem>,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
-pub struct GemPriceAlertList {
-    pub sections: Vec<GemPriceAlertListSection>,
-    pub phase: GemListPhase,
-}
-
-#[derive(Debug, Clone, uniffi::Record)]
 pub struct GemAssetPriceAlerts {
     pub auto_alert: GemPriceAlertToggle,
     pub auto_row: GemPriceAlertRow,
-    pub alerts: Vec<GemPriceAlertItem>,
-    pub phase: GemListPhase,
+    pub list: GemGroupList,
 }
 
 fn text(number: Option<GemFormattedNumber>) -> GemPriceAlertText {
@@ -175,7 +175,7 @@ pub struct PriceAlertSync {
 
 pub fn reconcile(local: Vec<PriceAlert>, remote: Vec<PriceAlert>) -> PriceAlertSync {
     let delete_ids = stale(local.iter().map(PriceAlert::id), remote.iter().map(PriceAlert::id));
-    let local_notified: HashMap<String, Option<DateTime<Utc>>> = local.iter().map(|alert| (alert.id(), alert.last_notified_at)).collect();
+    let local_notified: HashMap<String, Option<DateTime>> = local.iter().map(|alert| (alert.id(), alert.last_notified_at)).collect();
     let alerts = remote.into_iter().filter(|alert| local_notified.get(&alert.id()) != Some(&alert.last_notified_at)).collect();
     PriceAlertSync { delete_ids, alerts }
 }
@@ -239,11 +239,20 @@ pub fn price_alert_list_sections(alerts: Vec<PriceAlertData>, price_currency: Cu
         .collect()
 }
 
-pub fn price_alert_list(alerts: Vec<PriceAlertData>, price_currency: Currency, state: GemLoadState) -> GemPriceAlertList {
-    let sections = price_alert_list_sections(alerts, price_currency);
-    GemPriceAlertList {
-        phase: GemListPhase::new(state, !sections.is_empty(), empty_state(GemEmptyStateKind::PriceAlerts)),
-        sections,
+pub fn price_alert_list(alerts: Vec<PriceAlertData>, price_currency: Currency, state: GemLoadState) -> GemGroupList {
+    let groups: Vec<GemGroup> = price_alert_list_sections(alerts, price_currency)
+        .into_iter()
+        .map(|section| {
+            let items = section.items.into_iter().map(|item| GemListItem::PriceAlert { item }).collect();
+            match section.kind {
+                GemPriceAlertSectionKind::Auto => GemGroup::with_title("auto".to_string(), None, items).with_footer(GemListSectionFooter::PriceAlertsAuto),
+                GemPriceAlertSectionKind::Asset { asset_id, name } => GemGroup::named(asset_id.to_string(), name, items),
+            }
+        })
+        .collect();
+    GemGroupList {
+        phase: GemListPhase::new(state, !groups.is_empty(), empty_state(GemEmptyStateKind::PriceAlerts)),
+        groups,
     }
 }
 
@@ -264,11 +273,15 @@ pub fn asset_price_alerts(asset: Asset, price: Option<Price>, alerts: Vec<PriceA
         price,
         rank_score: 0,
     };
+    let phase = GemListPhase::new(state, auto_alert == GemPriceAlertToggle::Enabled || !alerts.is_empty(), empty_state(GemEmptyStateKind::PriceAlerts));
+    let groups = (!alerts.is_empty())
+        .then(|| GemGroup::new(GemListSectionTitle::Active, alerts.into_iter().map(|item| GemListItem::PriceAlert { item }).collect()))
+        .into_iter()
+        .collect();
     GemAssetPriceAlerts {
-        phase: GemListPhase::new(state, auto_alert == GemPriceAlertToggle::Enabled || !alerts.is_empty(), empty_state(GemEmptyStateKind::PriceAlerts)),
         auto_alert,
         auto_row: price_alert_row(&auto, price_currency),
-        alerts,
+        list: GemGroupList { groups, phase },
     }
 }
 
@@ -424,7 +437,7 @@ mod tests {
         let solana = AssetId::from_chain(Chain::Solana);
         let bitcoin = AssetId::from_chain(Chain::Bitcoin);
         let notified = PriceAlert {
-            last_notified_at: Some(Utc::now()),
+            last_notified_at: Some(DateTime::now()),
             ..PriceAlert::new_price(bitcoin.clone(), Currency::USD, 90.0, PriceAlertDirection::Down)
         };
         let alerts = vec![
@@ -493,22 +506,50 @@ mod tests {
         };
         let both = asset_price_alerts(asset.clone(), None, vec![over.clone(), auto.clone()], Currency::USD, failed());
         assert_eq!(both.auto_alert, GemPriceAlertToggle::Enabled);
-        assert_eq!(both.alerts.iter().map(|item| item.id.clone()).collect::<Vec<_>>(), vec![over.price_alert.id()], "the auto alert is the toggle, not a row");
-        assert_eq!(both.phase, GemListPhase::Rows, "stored alerts hide a failed sync");
+        let ids = |list: &GemGroupList| {
+            list.groups
+                .iter()
+                .flat_map(|group| &group.items)
+                .filter_map(|item| match item {
+                    GemListItem::PriceAlert { item } => Some(item.id.clone()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(&both.list), vec![over.price_alert.id()], "the auto alert is the toggle, not a row");
+        assert_eq!(both.list.groups[0].title, Some(GemLocalizedText::SectionTitle { title: GemListSectionTitle::Active }));
+        assert_eq!(both.list.phase, GemListPhase::Rows, "stored alerts hide a failed sync");
         assert_eq!(both.auto_row.kind, GemPriceAlertKind::Auto);
 
         let auto_only = asset_price_alerts(asset.clone(), None, vec![auto], Currency::USD, failed());
-        assert_eq!(auto_only.phase, GemListPhase::Rows, "an enabled auto alert is something to show");
+        assert_eq!(auto_only.list.phase, GemListPhase::Rows, "an enabled auto alert is something to show");
+        assert!(auto_only.list.groups.is_empty(), "no alert rows means no Active group");
 
         let none = asset_price_alerts(asset.clone(), None, vec![], Currency::USD, GemLoadState::Data);
         assert_eq!(none.auto_alert, GemPriceAlertToggle::Disabled);
         assert_eq!(
-            none.phase,
+            none.list.phase,
             GemListPhase::Empty {
                 state: empty_state(GemEmptyStateKind::PriceAlerts)
             }
         );
-        assert!(matches!(asset_price_alerts(asset, None, vec![], Currency::USD, failed()).phase, GemListPhase::Error { .. }));
+        assert!(matches!(asset_price_alerts(asset, None, vec![], Currency::USD, failed()).list.phase, GemListPhase::Error { .. }));
+    }
+
+    #[test]
+    fn test_the_alert_list_groups_auto_alerts_under_their_footer_and_the_rest_under_each_asset() {
+        let bitcoin = AssetId::from_chain(Chain::Bitcoin);
+        let auto = PriceAlertData::mock(PriceAlert::new_auto(bitcoin.clone(), Currency::USD), None, None);
+        let over = PriceAlertData::mock(PriceAlert::new_price(bitcoin.clone(), Currency::USD, 100.0, PriceAlertDirection::Up), None, None);
+
+        let list = price_alert_list(vec![over.clone(), auto.clone()], Currency::USD, GemLoadState::Data);
+        let summary = list.groups.iter().map(|group| (group.id.clone(), group.title.is_some(), group.footer, group.items.len())).collect::<Vec<_>>();
+
+        assert_eq!(
+            summary,
+            vec![(Some("auto".to_string()), false, GemListSectionFooter::PriceAlertsAuto, 1), (Some(bitcoin.to_string()), true, GemListSectionFooter::None, 1)]
+        );
+        assert_eq!(list.groups[0].items, vec![GemListItem::PriceAlert { item: GemPriceAlertItem { id: auto.price_alert.id(), row: price_alert_row(&auto, Currency::USD), data: auto } }]);
     }
 
     #[test]
@@ -520,7 +561,7 @@ mod tests {
         };
 
         let listed = price_alert_list(vec![over], Currency::USD, failed());
-        assert_eq!((listed.sections.len(), listed.phase), (1, GemListPhase::Rows));
+        assert_eq!((listed.groups.len(), listed.phase), (1, GemListPhase::Rows));
         assert!(matches!(price_alert_list(vec![], Currency::USD, failed()).phase, GemListPhase::Error { .. }));
         assert_eq!(
             price_alert_list(vec![], Currency::USD, GemLoadState::Loading).phase,
@@ -566,6 +607,26 @@ mod tests {
                 tone: GemValueTone::Positive,
             }),
             "the target takes the colour of the direction it waits for"
+        );
+    }
+
+    #[test]
+    fn test_an_automatic_alert_colors_the_day_change_as_the_asset_screen_does() {
+        let asset = Asset::from_chain(Chain::Bitcoin);
+        let change_tone = |price: Option<f64>, change: f64| {
+            let alert = PriceAlert {
+                price,
+                ..PriceAlert::new_auto(asset.id.clone(), Currency::USD)
+            };
+            price_alert_row(&PriceAlertData::mock(alert, Some(100.0), Some(change)), Currency::USD).row.subtitle_extra.map(|text| text.tone)
+        };
+
+        assert_eq!(change_tone(Some(120.0), -2.0), Some(GemValueTone::Negative), "a fall reads red even while the alert waits for a rise");
+        assert_eq!(change_tone(None, 2.0), Some(GemValueTone::Positive));
+        assert_eq!(
+            change_tone(None, -0.003),
+            Some(GemFormattedNumber::percentage(-0.003, GemPercentageStyle::Signed).tone),
+            "a change that rounds to zero has the asset screen's colour"
         );
     }
 
@@ -741,7 +802,7 @@ mod tests {
         let local = vec![
             PriceAlert::mock(Chain::Bitcoin, Some(1.0)),
             PriceAlert {
-                last_notified_at: DateTime::<Utc>::from_timestamp(10, 0),
+                last_notified_at: Some(DateTime::from_timestamp(10)),
                 ..PriceAlert::mock(Chain::Bitcoin, Some(2.0))
             },
             PriceAlert::mock(Chain::Bitcoin, Some(3.0)),
@@ -749,7 +810,7 @@ mod tests {
         let remote = vec![
             PriceAlert::mock(Chain::Bitcoin, Some(1.0)),
             PriceAlert {
-                last_notified_at: DateTime::<Utc>::from_timestamp(20, 0),
+                last_notified_at: Some(DateTime::from_timestamp(20)),
                 ..PriceAlert::mock(Chain::Bitcoin, Some(2.0))
             },
             PriceAlert::mock(Chain::Bitcoin, Some(4.0)),
@@ -770,9 +831,9 @@ mod tests {
         let percent = PriceAlert::new_price_percent(asset_id.clone(), Currency::USD, 5.0, PriceAlertDirection::Up);
         let auto = PriceAlert::new_auto(asset_id.clone(), Currency::USD);
         let mut notified = PriceAlert::new_price(asset_id, Currency::USD, 5000.0, PriceAlertDirection::Up);
-        notified.last_notified_at = DateTime::<Utc>::from_timestamp(10, 0);
+        notified.last_notified_at = Some(DateTime::from_timestamp(10));
         let mut notified_auto = PriceAlert::new_auto(AssetId::from_chain(Chain::Bitcoin), Currency::USD);
-        notified_auto.last_notified_at = DateTime::<Utc>::from_timestamp(10, 0);
+        notified_auto.last_notified_at = Some(DateTime::from_timestamp(10));
 
         let displayed = displayed_price_alert_ids(vec![percent.clone(), notified.clone(), low_down.clone(), auto.clone(), high.clone(), notified_auto.clone(), low_up.clone()]);
 

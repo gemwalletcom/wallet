@@ -18,38 +18,14 @@ public extension GemContactService {
 }
 
 public final class GemWalletConnectServiceMock: GemWalletConnectServiceProtocol, @unchecked Sendable {
-    public var connectionSectionsValue: [GemConnectionSection] = []
+    public var connectionGroupsValue: [GemGroup] = []
     public var connectionRowValue = GemConnectionRow(title: "", host: nil, initial: "WC", iconUrl: nil)
     public var connectionDetailRows: [GemListRow] = []
     public var hasSessionsValue = false
 
-    public private(set) var addedConnections: [Gemstone.WalletConnection] = []
-    public private(set) var deletedSessionIds: [String] = []
-    public private(set) var updatedSessions: [[Gemstone.WalletConnectionSession]] = []
-    public private(set) var processedRequests: [GemWalletConnectSessionRequest] = []
-    public private(set) var seenMessageIds: [String] = []
+    public private(set) var viewedConnections: [Gemstone.WalletConnection] = []
 
     public init() {}
-
-    public func addConnection(connection: Gemstone.WalletConnection) async throws {
-        addedConnections.append(connection)
-    }
-
-    public func applicationMetadata(name: String, description: String, url: String, icons: [String]) -> Gemstone.ApplicationMetadata {
-        Gemstone.ApplicationMetadata(name: name, description: description, url: url, icon: icons.first ?? "", source: .walletConnect)
-    }
-
-    public func authenticationAccounts(chainIds _: [String], wallet _: Gemstone.Wallet) -> [GemWalletConnectAuthAccount] {
-        []
-    }
-
-    public func authenticationMethods() -> [String] {
-        []
-    }
-
-    public func configSessionProperties(properties: [String: String], caip2Chains _: [String], accounts _: [Gemstone.Account]) async -> [String: String] {
-        properties
-    }
 
     public func connectionDetails(connection: Gemstone.WalletConnection) -> GemConnectionDetails {
         GemConnectionDetails(
@@ -58,16 +34,15 @@ public final class GemWalletConnectServiceMock: GemWalletConnectServiceProtocol,
         )
     }
 
-    public func connectionsView(connections _: [Gemstone.WalletConnection]) -> GemConnectionsView {
-        GemConnectionsView(
-            sections: connectionSectionsValue,
-            phase: connectionSectionsValue.isEmpty ? .empty(state: emptyState(kind: .walletConnect)) : .rows,
+    public func connectionsView(connections: [Gemstone.WalletConnection]) -> GemConnectionsView {
+        viewedConnections = connections
+        return GemConnectionsView(
+            list: GemGroupList(
+                groups: connectionGroupsValue,
+                phase: connectionGroupsValue.isEmpty ? .empty(state: emptyState(kind: .walletConnect)) : .rows,
+            ),
             docsUrl: "https://docs.gemwallet.com/guides/walletconnect/",
         )
-    }
-
-    public func deleteSession(sessionId: String) async throws {
-        deletedSessionIds.append(sessionId)
     }
 
     public func hasSessions() async throws -> Bool {
@@ -94,44 +69,7 @@ public final class GemWalletConnectServiceMock: GemWalletConnectServiceProtocol,
         GemSessionProposal(
             proposal: Gemstone.WalletConnectionSessionProposal(defaultWallet: Primitives.Wallet.mock().toGem(), wallets: [], metadata: metadata),
             verificationStatus: validation,
-            canChooseWallet: false,
         )
-    }
-
-    public func requestOutcome(request: GemWalletConnectSessionRequest) async -> GemWalletConnectOutcome {
-        processedRequests.append(request)
-        return .ignored
-    }
-
-    public func session(topic: String, accounts _: [String], expireAt: Int64, metadata: Gemstone.ApplicationMetadata) throws -> Gemstone.WalletConnectionSession {
-        Gemstone.WalletConnectionSession(
-            id: topic,
-            sessionId: topic,
-            state: .active,
-            chains: [],
-            createdAt: Date(timeIntervalSince1970: 0),
-            expireAt: Date(timeIntervalSince1970: TimeInterval(expireAt)),
-            metadata: metadata,
-        )
-    }
-
-    public func sessionRejection(reason: GemWalletConnectRejectionReason) -> GemWalletConnectRejection {
-        GemWalletConnectRejection(reason: reason, code: 4001, message: "Rejected", deletesSession: true)
-    }
-
-    public func sessionApproval(wallet _: Gemstone.Wallet) -> GemSessionApproval {
-        GemSessionApproval(chains: [], accounts: [], methods: [], events: [])
-    }
-
-    public func shouldProcessProposal(proposerPublicKey: String) -> Bool {
-        let messageId = "proposal-\(proposerPublicKey)"
-        let seen = seenMessageIds.contains(messageId)
-        seenMessageIds.append(messageId)
-        return !seen
-    }
-
-    public func updateSessions(sessions: [Gemstone.WalletConnectionSession]) async throws {
-        updatedSessions.append(sessions)
     }
 }
 
@@ -140,7 +78,9 @@ public final class GemSupportServiceMock: GemSupportServiceProtocol, @unchecked 
     public var sendError: Error?
     public var syncError: Error?
     public var imageFileError: Error?
+    public var syncFromTimestampValue: UInt64 = 0
 
+    public private(set) var syncCursorMessageIds: [String] = []
     public private(set) var syncedTimestamps: [UInt64] = []
     public private(set) var sentTexts: [String] = []
     public private(set) var retriedMessageIds: [String] = []
@@ -189,14 +129,8 @@ public final class GemSupportServiceMock: GemSupportServiceProtocol, @unchecked 
     }
 
     public func syncFromTimestamp(messages: [Gemstone.SupportMessage]) -> UInt64 {
-        messages.last {
-            if case .agent = $0.sender {
-                true
-            } else {
-                false
-            }
-        }
-        .map { UInt64(max($0.createdAt.timeIntervalSince1970, 0)) } ?? 0
+        syncCursorMessageIds.append(contentsOf: messages.map(\.id))
+        return syncFromTimestampValue
     }
 
     public func refresh(fromTimestamp: UInt64) async -> GemLoadState {

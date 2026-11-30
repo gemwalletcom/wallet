@@ -1,5 +1,5 @@
 use alloy_primitives::Address;
-use primitives::{Chain, chain_aptos::is_fungible_asset_token_id};
+use primitives::{AssetId, Chain, chain_aptos::is_fungible_asset_token_id};
 use std::str::FromStr;
 
 pub fn format_token_id(chain: Chain, token_id: String) -> Option<String> {
@@ -45,7 +45,7 @@ pub fn format_token_id(chain: Chain, token_id: String) -> Option<String> {
             }
             token_id.starts_with('r').then_some(token_id)
         }
-        Chain::Algorand => token_id.parse::<i32>().ok().map(|token_id| token_id.to_string()),
+        Chain::Algorand => token_id.parse::<u64>().ok().map(|token_id| token_id.to_string()),
         Chain::Sui => {
             if token_id.len() >= 64 && token_id.starts_with("0x") && token_id.matches("::").count() == 2 && !token_id.starts_with("0x0000000000000000000000000000000000000000000000000000000000000002") {
                 Some(token_id)
@@ -54,11 +54,8 @@ pub fn format_token_id(chain: Chain, token_id: String) -> Option<String> {
             }
         }
         Chain::Stellar => {
-            if let Some((issuer, symbol)) = token_id.split_once("::") {
-                (issuer.len() == 56 && issuer.starts_with('G') && !symbol.is_empty()).then_some(token_id)
-            } else {
-                None
-            }
+            let (issuer, code) = token_id.split_once("::").or_else(|| token_id.split_once('-').map(|(code, issuer)| (issuer, code)))?;
+            (issuer.len() == 56 && issuer.starts_with('G') && !code.is_empty()).then(|| AssetId::sub_token_id(&[issuer.to_string(), code.to_string()]))
         }
         Chain::Aptos => is_fungible_asset_token_id(&token_id).then_some(token_id),
         Chain::Bitcoin
@@ -118,6 +115,16 @@ mod tests {
     }
 
     #[test]
+    fn test_format_token_id_algorand() {
+        let chain = Chain::Algorand;
+
+        assert_eq!(format_token_id(chain, "38619275".to_string()), Some("38619275".to_string()));
+        assert_eq!(format_token_id(chain, "3203964481".to_string()), Some("3203964481".to_string()));
+        assert_eq!(format_token_id(chain, "-1".to_string()), None);
+        assert_eq!(format_token_id(chain, "ALGO".to_string()), None);
+    }
+
+    #[test]
     fn test_format_token_id_tron() {
         let chain = Chain::Tron;
 
@@ -145,6 +152,13 @@ mod tests {
         let chain = Chain::Stellar;
 
         assert_eq!(format_token_id(chain, STELLAR_USDC_TOKEN_ID.to_string()), Some(STELLAR_USDC_TOKEN_ID.to_string()));
+        assert_eq!(format_token_id(chain, "USDC-GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN".to_string()), Some(STELLAR_USDC_TOKEN_ID.to_string()));
+        assert_eq!(
+            format_token_id(chain, "MXNe-GCQCNWT22JDLENQAVIE6DRJGHWAQ6EX2H5ABGPV55EJUPPZM5UA7KHZR".to_string()),
+            Some("GCQCNWT22JDLENQAVIE6DRJGHWAQ6EX2H5ABGPV55EJUPPZM5UA7KHZR::MXNe".to_string())
+        );
+        assert_eq!(format_token_id(chain, "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75".to_string()), None);
+        assert_eq!(format_token_id(chain, "-GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN".to_string()), None);
         assert_eq!(format_token_id(chain, "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN".to_string()), None);
         assert_eq!(format_token_id(chain, "invalid".to_string()), None);
         assert_eq!(format_token_id(chain, "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN::".to_string()), None);

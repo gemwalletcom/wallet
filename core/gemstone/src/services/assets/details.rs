@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use primitives::{Asset, AssetData, AssetId, BannerEvent, Deeplink, OptionStringExt};
+use links::Deeplink;
+use primitives::{Asset, AssetData, AssetId, BannerEvent, OptionStringExt};
 
 use crate::deeplink::GemDeeplinkService;
 use crate::models::custom_types::GemBigUint;
@@ -178,7 +179,7 @@ impl GemAssetDetailsService {
             },
             title: rules::asset_title(&asset),
             state: rules::details_state(wallet_type, &metadata, &banner_events, price_alerts.as_deref()),
-            banner: visible_banners.into_iter().next(),
+            banner: visible_banners.into_iter().next().map(|row| self.banners.asset_banner(row)),
             sections: rules::details_sections(rules::DetailsSectionsInput {
                 wallet_type,
                 asset: &asset,
@@ -192,7 +193,6 @@ impl GemAssetDetailsService {
                 banner_events: &banner_events,
             }),
             options: rules::asset_options(owner_address.map(|address| self.explorer.get_address_url(chain, address)), self.explorer.get_token_url(&asset.id)),
-            verification_status: rules::verification_status(&asset, metadata.rank_score),
             network_destination: rules::network_destination(&asset.id),
             share_url: self.deeplinks.build_url(Deeplink::Asset { asset_id: asset.id.clone() }),
             swap_pair,

@@ -6,6 +6,7 @@ common_done = Anyi
 common_add = Ƙara
 common_close = Rufe
 common_back = Koma baya
+common_available_in = Zai samu bayan %@.
 common_maximum_value = Matsakaicin ƙima shine %@
 common_minimum_value = Mafi ƙarancin ƙima shine %@
 common_secret_phrase = Kalmomin Sirri
@@ -100,6 +101,8 @@ wallet_add_token_title = Ƙara Token
 wallet_sell = Sayarwa
 wallet_receive_collection = Karɓi Tarin
 wallet_more = Kara
+wallet_backup = Ajiya
+wallet_advanced = Na Ci Gaba
 wallet_import_contract_address_field = Kwangila ko Token ID
 wallet_import_address_warning = Kuna iya duba ma'auni da ma'amaloli don wannan adireshin, amma ** ba za ku iya aikawa ko siyar da kuɗi ba**.
 wallet_deposit = Ajiya
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = Kalmar Sirri mara inganci: %@
 errors_import_invalid_private_key = Maɓallin sirri mara inganci
 errors_keystore_access = An kasa samun damar shiga makullan wannan walat a wannan na'urar. Idan kana da jimlar dawo da walat, cire wannan walat sannan ka sake shigo da ita don dawo da damar shiga.
 errors_wallet_account_missing = Wannan walat ba ta da asusu don wannan hanyar sadarwa
+errors_invalid_request = Wannan buƙatar ba ta da inganci kuma ba za a iya kammala ta ba.
 errors_invalid_url = URL mara inganci
 errors_error_occurred = An sami kuskure!
 errors_invalid_network_id = ID na hanyar sadarwa mara inganci
@@ -239,7 +243,8 @@ errors_dust_threshold = Kasuwancin ya gaza saboda adadin ya yi ƙanƙanta da zai
 errors_swap_no_quote_available = Babu farashi a halin yanzu.
 errors_swap_not_supported_asset = Ba a goyan bayan kadari.
 errors_connections_no_supported_wallets = Babu goyan bayan walat.
-errors_connections_unsupported_chain = Ba a tallafawa sarkar da aka bayar.
+errors_connections_unsupported_chain = Wannan haɗin yana buƙatar cibiyar sadarwa da ba a tallafawa ba.
+errors_connections_unsupported_features = Wannan haɗin yana buƙatar wasu fasaloli da ba a tallafawa ba.
 errors_authentication_unavailable = Ba a saita tabbatarwa a wannan na'urar ba. Kunna biometrics ko lambar wucewa a cikin saitunan na'urar.
 errors_authentication_locked_out = An yi ƙoƙari da yawa da suka gaza. Da fatan za a sake gwadawa daga baya.
 errors_authentication_failed = Tabbatarwa ta gaza. Da fatan za a sake gwadawa.
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = Izini
 wallet_connect_permissions_view_balance = Duba ma'aunin ku da ayyukan ku
 wallet_connect_permissions_approval_requests = Aika buƙatun amincewa
 wallet_connect_request_expired = Buƙatar ta ƙare
+wallet_connect_return_to_app = Koma zuwa %@
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = Idan kun rasa keɓaɓɓen maɓallink
 private_key_do_not_share_title = Kada ku raba Keɓaɓɓen Maɓallinku!
 private_key_do_not_share_description = Idan wani yana da keɓaɓɓen maɓallinku zai sami cikakken iko akan wannan asusun!
 private_key_screenshot_detected_description = Hotunan allo na iya kasancewa a bayyane ga wasu app, kuma za su iya sanya keɓaɓɓen maɓallin ku cikin haɗari idan an ajiye shi ta wannan hanyar.
+private_key_export_reminder_intro = Keɓaɓɓen maɓallinku yana ba da cikakken damar shiga wannan asusun.
+private_key_export_reminder_keep_safe_subtitle = Duk wanda ke da shi zai iya amfani da wannan asusun.
+private_key_export_reminder_do_not_share_subtitle = Babu mutum, gidan yanar gizo, ko manhaja da ya kamata ya nema.
+private_key_export_reminder_no_recovery_title = Ba Za Mu Iya Mayar Da Abin Da Aka Sace Ba
+private_key_export_reminder_no_recovery_subtitle = Idan wani ya kwashe kuɗinku, ba za a iya dawo da su ba.
+private_key_scope_shared = Wannan maɓalli kuma yana sarrafa asusunku a hanyoyin sadarwa na %@.
+private_key_accounts_info = Kalmar sirrinku ta riga ta adana waɗannan asusun. Fitar da maɓalli kawai don amfani da asusu ɗaya a wata walat.
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = Saya %@
 
 # Info
 
-info_region_unavailable_description = Wannan fasalin ba ya samuwa a yankinku. Samuwarsa ya dogara da dokokin yankin da ka’idojin masu samar da sabis.
+info_region_unavailable_description = Wannan fasalin ba ya samuwa a yankinku (%@). Samuwarsa ya dogara da dokokin yankin da ka’idojin masu samar da sabis. Ana gano yankinku ne daga adireshin IP ɗinku.
 
 info_network_fee_title = Kudin hanyar sadarwa
 info_watch_wallet_title = Kalli Wallet
@@ -577,10 +590,12 @@ info_payment_verification_title = Tabbatar da biyan kuɗi
 info_payment_verification_description = Ɗan kasuwa yana buƙatar ƙarin bayani kafin biyan kuɗi.
 info_network_fee_description = Kowace ciniki akan hanyar sadarwar %@ tana buƙatar kuɗi a cikin %@ da aka biya ga masu hakar ma'adinai don aiwatar da kasuwancin ku, ba Gem Wallet ba. Kudaden hanyar sadarwa sun bambanta dangane da amfani da hanyar sadarwa.
 info_transaction_error_description = Ba za a iya kammala cinikin ba saboda kuskure, kamar rashin isassun kuɗi, shigarwa mara inganci, ko kin amincewa da hanyar sadarwa. Da fatan za a sake nazarin cikakkun bayanai kuma a sake gwadawa.
+info_transaction_refunded_description = Ba a iya kammala musanyar ba, don haka mai bayarwa ya mayar da kuɗin zuwa Wallet ɗinku.
 info_transaction_pending_description = An ƙaddamar da ma'amala kuma yana jiran tabbaci akan hanyar sadarwar. Lokutan sarrafawa na iya bambanta. Da fatan za a duba baya don sabuntawa.
 info_estimated_confirmation_description = Wannan kiyasi ya dogara da kuɗin ma'amala da aikin hanyar sadarwar %@ na yanzu. Ainihin lokacin tabbatarwa na iya canzawa kuma ba shi da tabbaci.
 info_transaction_success_description = An kammala cinikin kuma an tabbatar da shi akan hanyar sadarwa. Kuna iya duba cikakkun bayanai don tabbatar da matsayinsa.
 info_lock_time_description = Lokacin kulle, wanda kuma aka sani da lokacin kwancewa ko rashin daskarewa, shine tsawon lokacin da kadarorin da aka saka ba a iya samun su bayan kun yanke shawarar cire su.
+info_stake_activating_description = An karɓi stake ɗinka kuma ana shirya shi don samun lada. Zai zama mai aiki ba tare da wani mataki daga gare ka ba; jira ya dogara da cibiyar sadarwa da mai ba da staking.
 info_price_impact_description = Tasirin farashi shine canjin farashin alamar da girman cinikin ku ya haifar. Tasirin farashi mafi girma yana nufin ka karɓi ƴan alamu saboda ƙarancin kuɗi ko girman oda.
 info_slippage_description = Zamewa yana nufin bambanci tsakanin farashin ciniki da ake tsammani da ainihin farashin da ake aiwatar da shi.
 info_asset_status_unverified_description = Amintattun ayyuka na ɓangare na uku ba su tabbatar da isassun alamun da ba a tantance ba. Suna iya bayyana a cikin walat ɗin ku saboda ɗigon iska, canja wuri, ko shigo da hannu.
@@ -723,7 +738,7 @@ rewards_title = Lada
 rewards_share_text = Shiga Gem Wallet tare da hanyar haɗin yanar gizo na kuma sami lada: %@
 rewards_my_referral_code = Lambar gayyatata
 rewards_invite_friends_title = Gayyaci Abokai
-rewards_invite_friends_description = Sami %@ maki ga kowane aboki da ya shiga.
+rewards_invite_friends_description = Sami %@ ga kowane aboki da ya shiga.
 rewards_referral_code = Lambar Gayyata
 rewards_invited_by = Gayyatar Ta
 rewards_points = Maki

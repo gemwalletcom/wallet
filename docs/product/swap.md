@@ -79,12 +79,12 @@ Every provider that serves the pair is asked at once. You Receive shows the best
 
 The on-chain providers are Across, Orca, Raydium, PumpSwap, Meteora, THORChain and SunSwap: each quotes from the chain and sends the trade straight to its own contract.
 
-Uniswap, PancakeSwap, Aerodrome, Raydium and Meteora each show as one provider. Their pool types quote together, and the swap and its approval are built with the pool type that gave the most.
+Uniswap, Pancake, Aerodrome, Raydium and Meteora each show as one provider. Their pool types quote together, and the swap and its approval are built with the pool type that gave the most.
 
 | Provider | Pool types |
 |---|---|
 | Uniswap | v2 on Ethereum, Robinhood Chain, Base and Polygon, v3, v4 |
-| PancakeSwap | v2 on BNB Chain, v3 |
+| Pancake | v2 on BNB Chain, v3 |
 | Raydium | CLMM, CPMM, AMM v4 |
 | Meteora | DAMM v2, DLMM |
 | Aerodrome | Slipstream, classic volatile and stable pools |
@@ -97,7 +97,7 @@ Some providers swap whatever arrives at a deposit address, so the network fee si
 |---|---|---|
 | the provider swaps whatever arrives: Near Intents except HyperCore, Chainflip from Polkadot, THORChain and Relay from Bitcoin and other non-Ethereum networks | the full balance is quoted and the network fee comes off at signing, so nothing is left behind | a deposit can be any amount |
 | what is left after the fee is under that provider's minimum | the minimum is shown, not Insufficient Balance | the provider would reject or refund it |
-| the provider needs the exact amount: Uniswap, PancakeSwap, OKX, Jupiter, Orca, Mayan, Across, Bridgers, Stellar DEX, XRP Ledger DEX | Swap quotes the balance less a fee reserve; Confirm then sends everything but the actual network fee and shows that amount | the fee is known only on the confirmation screen |
+| the provider needs the exact amount: Uniswap, Pancake, OKX, Jupiter, Orca, Mayan, Across, Bridgers, Stellar DEX, XRP Ledger DEX | Swap quotes the balance less a fee reserve; Confirm then sends everything but the actual network fee and shows that amount | the fee is known only on the confirmation screen |
 | that provider is on Solana, TON, Tron, Sui, Aptos, Stellar or the XRP Ledger | the reserve stays in the wallet | those networks charge more than the fee shown: rent, forwarding, energy, a trust line's reserve |
 | the provider takes any amount but builds a contract call | it is treated as needing the exact amount | otherwise the fee would not fit |
 
@@ -140,6 +140,7 @@ A stablecoin is one on the official list, USDT, USDC, USDS, USDe, USD1, USDG and
 | When | Expected | Why |
 |---|---|---|
 | The price impact is a loss of more than `1%` | Details shows the Price Impact after the rate, on one line, and a long rate shrinks to fit, down to `12` on both apps | the row keeps its height |
+| Price Impact shows on Details and in its sheet | both show it in the same color: orange for a loss up to `5%`, red past `5%` | the same number never reads safe in one place and risky in the other |
 | The price impact is `10%` or more | "High Price Impact" asks first | |
 | The High Price Impact confirmation is open when the quote refreshes | Confirm trades only the quote the warning named; if another quote took its place, nothing is traded and the new quote shows | the user never trades a quote they were not warned about |
 | A chosen Slippage is `3%` or more | a warning | |
@@ -165,13 +166,14 @@ A stablecoin is one on the official list, USDT, USDC, USDS, USDe, USD1, USDG and
 
 | When | Expected | Why |
 |---|---|---|
-| A token takes a fee when it moves | it gets no Uniswap or PancakeSwap v2 quote and no Aerodrome classic quote | those quotes assume the pool receives the full amount, so the swap would fail its slippage check |
+| A token takes a fee when it moves | it gets no Uniswap or Pancake v2 quote and no Aerodrome classic quote | those quotes assume the pool receives the full amount, so the swap would fail its slippage check |
 | A Solana trade between two tokens routes through SOL on PumpSwap, Meteora or Raydium CPMM and AMM v4 | it goes as two swaps in one transaction, and the Minimum Receive still holds | these pools cannot pass one pool's output into the next |
 | A wallet's first PumpSwap trade | about `0.0018 SOL` of rent on top of the network fee | it creates the wallet's pump.fun volume account |
 | A Solana swap runs out of compute | it fails on chain and the network fee is spent | swaps are sent without the node's own check |
 | A Sui pair has no DeepBook pool, such as DEEP to WAL | DeepBook trades it in two pools through SUI or USDC, whichever pays more | |
 | The amount is below a DeepBook pool's smallest trade, such as 1 SUI to USDC | no DeepBook quote; if no other provider quotes, the minimum to pay shows, Gem's fee included | the pool would hand the coins back unswapped |
 | DeepBook would leave more than `1%` of the amount unfilled | no DeepBook quote | the book trades whole lots |
+| A Sui swap pays SUI, as the amount on Cetus, DeepBook or Mayan or as Mayan's Wormhole fee, and some SUI sits in coins and some in the address balance | the swap draws on both | the balance shows both, so a swap must be able to spend both |
 | A DeDust swap on TON | Gem's `0.5%` fee goes as a second message in the same transaction; if DeDust rejects the swap on slippage, the amount comes back but the fee stays paid | DeDust has no fee field, and TON runs the messages independently |
 | A STON.fi swap | it must reach its pool within `15 minutes` of Confirm preparing it; a two-pool swap holds each pool to its own minimum | a user who reads Confirm first is not refunded |
 | A SunSwap swap on Tron | the Network Fee is the user's share of the energy | SUN pays `99%` of the energy |
@@ -186,8 +188,16 @@ A stablecoin is one on the official list, USDT, USDC, USDS, USDe, USD1, USDG and
 | The ledger accepts the Batch but its swap failed | the swap shows Failed, and only the network fee is spent | the ledger reports the Batch as successful either way |
 | A Stellar or XRP Ledger DEX swap in History | one Swap with Gem's fee, not separate payments | |
 | An Across bridge | what arrives is the amount less the LP, relayer capital and relayer gas fees, all in the token bridged; a deposit no relayer fills is refunded after `2 hours` | |
-| THORChain or Maya halts or resumes a network | it can show up to `15 minutes` late | |
+| A cross-chain swap the provider has not finished | it stays in progress for up to `7 days`, checked less often the longer it waits, from every minute up to every `30 minutes`; only then does it show Failed | provider halts, bridge delays and refunds can take days, and a swap shown as Failed while it is still running invites a second one |
+| THORChain halts or resumes a network | it can show up to `15 minutes` late | |
+| A THORChain swap is in progress | its time left adds the confirmations still to come, the swap, the payout delay and the payout itself | THORChain holds a large payout for a while before it sends it |
+| THORChain has not sent a payout on time | the time left counts to THORChain's next try from another vault, then to the payout | THORChain tries a payout no one sent again from another vault about every `30 minutes`, every `90 minutes` for a token on an EVM network |
+| THORChain refunds a swap | it stays in progress, its time left counting to the refund, and shows Refunded only once THORChain has sent the funds back | Refunded tells the user the funds are back in the wallet |
 | Near Intents with HyperCore | HyperCore spot USDC can be paid but not received | the provider pays HyperCore USDC into perps, apart from the wallet's spot balance |
+| A Hyperliquid spot swap | the Network Fee is in the token received: HYPE or UBTC when buying, USDC with Gem's fee when selling; no balance is needed for it | Hyperliquid takes the fee out of what the order receives, and Gem's fee only on sells |
+| A Hyperliquid spot swap in History | it shows Confirmed once the order fills, without the In Progress steps of a cross-chain swap | the order completes in its own action |
+| A Hyperliquid spot order would be worth under `10 USDC` once its size is rounded to the token's step, such as 10 USDC of HYPE | Amount too small before Confirm | Hyperliquid rejects orders under `10 USDC` |
+| HyperCore spot HYPE | it is the network's HYPE: one HYPE in the wallet, in swaps and in History | the HYPE spot token and the network coin are one balance |
 
 ## Contract binding
 
@@ -195,23 +205,26 @@ A provider may only move funds into contracts the app ships for it. Before Confi
 
 | Provider | Network | Bound to | Checked |
 |---|---|---|---|
-| THORChain, Maya | EVM token deposit | The router | In the quote list and at Confirm |
-| THORChain, Maya | Coin deposit | Not bound: the vault rotates | |
+| THORChain | EVM token deposit | The router | In the quote list and at Confirm |
+| THORChain | Coin deposit | Not bound: the vault rotates | |
 | OKX | EVM | The router, and its approval contract as the only spender | At Confirm |
 | OKX | Solana | Its program | At Confirm |
 | Relay | EVM | Its deposit contract, approval proxies and routers; only the deposit contract and approval proxies as spenders | In the quote list and at Confirm |
 | Relay | Tron, TON | Its depository | In the quote list and at Confirm |
+| Relay | XRP Ledger | Its depository, with exactly the amount quoted | In the quote list |
 | Relay | Solana | Its depository and forwarder programs, and Jupiter's | At Confirm |
 | Chainflip | EVM, Tron, Solana | The vault, exactly the amount and token quoted, the asset, network and address the swap pays out to, and the refund address, minimum price, and a refund sent as a plain transfer, with no contract message | At Confirm |
 | Mayan | EVM | The forwarder | At Confirm |
-| Mayan | Solana | Its programs, and Jupiter's | At Confirm |
+| Mayan | Solana | Its programs, and Jupiter's; a swap before the bridge pays into the bridge's own account, and the steps around it only create token accounts, wrap SOL into the wallet's own account and close an account back to the wallet | At Confirm |
 | Bridgers | EVM, TON coin | The router | At Confirm |
 | Jupiter, Orca, Raydium, PumpSwap, Meteora | Solana | Their programs | At Confirm |
 | Aero | EVM | The Metarouter | At Confirm |
 | Relay, Chainflip, Near Intents, swaps.xyz | Bitcoin and other deposit-address swaps | Not bound: a deposit address made per swap | |
 | Mayan on Sui; Bridgers for TON tokens and XRP | | Not bound | |
 | DeDust, STON.fi | TON tokens | Not bound: the sender's own jetton wallet, which comes from the TON node | |
-| Uniswap family, Across, SunSwap, STON.fi, DeDust, Hyperion, Cetus, DeepBook, Hyperliquid, Stellar DEX, XRP Ledger DEX | All | Built on the device against shipped contracts | |
+| Hyperliquid | HYPE and UBTC against USDC | The pair's market, shipped with the app | |
+| Hyperliquid | Any other pair | Not bound: the market comes from the Hyperliquid node | |
+| Uniswap family, Across, SunSwap, STON.fi, DeDust, Hyperion, Cetus, DeepBook, Stellar DEX, XRP Ledger DEX | All | Built on the device against shipped contracts | |
 
 A known contract shows under its provider's name, such as `SunSwap Router`; the shared Uniswap Permit2 shows as `Permit2`.
 

@@ -254,11 +254,11 @@ extension ConfirmTransferSceneViewModel {
 
     func onSelectPaymentAsset() {
         let assetIds = rowContents.lazy.compactMap { content -> [AssetId]? in
-            guard case let .paymentAsset(_, _, selectable, assetIds) = content, selectable else { return nil }
+            guard case let .paymentAsset(_, _, _, assetIds) = content else { return nil }
             return assetIds
         }.first
         guard let assetIds else { return }
-        isPresentingSheet = .paymentAsset(.payment(assetIds))
+        isPresentingSheet = .paymentAsset(.payment(assetIds: assetIds))
     }
 
     public func selectPaymentAsset(_ asset: Asset) {
@@ -361,10 +361,12 @@ extension ConfirmTransferSceneViewModel {
         Task {
             do {
                 let result = try await submit(request: request)
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
                 onComplete?(result)
             } catch GemConfirmError.Cancelled {
                 state.screen = state.screen.onExecuteCancelled()
             } catch {
+                UINotificationFeedbackGenerator().notificationOccurred(.error)
                 let error = error.toConfirmError()
                 state.screen = state.screen.onExecuteFailed(error: error)
                 isPresentingAlertMessage = AlertMessage(title: Localized.Errors.transferError, message: error.display().localizedDescription)
@@ -390,18 +392,9 @@ extension ConfirmTransferSceneViewModel {
 
 extension ConfirmTransferSceneViewModel {
     func submit(request: ConfirmTransferRequest) async throws -> GemSubmitResult {
-        let result: GemSubmitResult
-        do {
-            result = try await confirmation.submit()
-        } catch let GemConfirmError.Broadcast(hashes, msg) {
-            hashes.forEach { request.delegate?(.success($0)) }
-            throw GemConfirmError.Broadcast(hashes: hashes, msg: msg)
-        }
-        switch result {
-        case let .signed(data, _):
-            data.forEach { request.delegate?(.success($0)) }
-        case let .sent(hashes, _):
-            hashes.forEach { request.delegate?(.success($0)) }
+        let result = try await withBackgroundTask { try await confirmation.submit() }
+        if let transactionId = result.transactionId() {
+            request.delegate?(.success(transactionId))
         }
         return result
     }

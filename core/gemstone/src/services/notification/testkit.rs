@@ -1,8 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-use chrono::{DateTime, Utc};
-
-use primitives::{InAppNotification, WalletId};
+use primitives::{DateTime, InAppNotification, WalletId};
 
 use super::{GemNotificationService, GemNotificationStore};
 use crate::alien::AlienProvider;
@@ -10,14 +8,13 @@ use crate::api::GemDeviceApiClient;
 use crate::services::error::GemServiceError;
 use crate::services::wallet::testkit::MemoryWalletStore;
 use crate::services::wallet_preferences::{GemWalletPreferencesService, testkit::MemoryWalletPreferencesStore};
-use crate::services::wallet_session::{GemWalletSessionService, testkit::MemoryWalletSessionStore};
+use crate::services::wallet_session::GemWalletSessionService;
 
 impl GemNotificationService {
     pub fn mock(provider: Arc<dyn AlienProvider>, store: Arc<dyn GemNotificationStore>) -> Self {
         let api = Arc::new(GemDeviceApiClient::mock(provider));
         let preferences = Arc::new(GemWalletPreferencesService::new(Arc::new(MemoryWalletPreferencesStore::default())));
-        let session = Arc::new(GemWalletSessionService::new(Arc::new(MemoryWalletSessionStore::default()), Arc::new(MemoryWalletStore::default())));
-        session.set_current_wallet_id(Some(WalletId::Multicoin("wallet".to_string()))).unwrap();
+        let session = Arc::new(GemWalletSessionService::mock(Arc::new(MemoryWalletStore::default()), Some(WalletId::Multicoin("wallet".to_string()))));
         Self::new(api, store, preferences, session)
     }
 }
@@ -26,7 +23,7 @@ impl GemNotificationService {
 pub struct MemoryNotificationStore {
     pub unread: bool,
     pub saved: Mutex<Vec<InAppNotification>>,
-    pub read_before: Mutex<Vec<DateTime<Utc>>>,
+    pub read_before: Mutex<Vec<(WalletId, DateTime)>>,
 }
 
 #[async_trait::async_trait]
@@ -36,8 +33,8 @@ impl GemNotificationStore for MemoryNotificationStore {
         Ok(())
     }
 
-    async fn mark_notifications_read(&self, _wallet_id: WalletId, created_before: DateTime<Utc>) -> Result<(), GemServiceError> {
-        self.read_before.lock().unwrap().push(created_before);
+    async fn mark_notifications_read(&self, wallet_id: WalletId, created_before: DateTime) -> Result<(), GemServiceError> {
+        self.read_before.lock().unwrap().push((wallet_id, created_before));
         Ok(())
     }
 

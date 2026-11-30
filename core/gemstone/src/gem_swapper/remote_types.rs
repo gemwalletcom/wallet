@@ -2,17 +2,14 @@ use crate::models::custom_types::GemBigUint;
 
 use primitives::{AssetId, AssetType, Chain};
 pub use swapper::{
-    AssetList as SwapperAssetList, FetchQuoteData, Options as SwapperOptions, ProviderData as SwapperProviderData, ProviderType as SwapperProviderType, Quote as SwapperQuote, QuoteRequest as SwapperQuoteRequest, Route as SwapperRoute,
+    AssetList as SwapperAssetList, QuoteDataInput, Options as SwapperOptions, ProviderData as SwapperProviderData, ProviderType as SwapperProviderType, Quote as SwapperQuote, QuoteRequest as SwapperQuoteRequest, Route as SwapperRoute,
     SwapperProvider, SwapperProviderMode, SwapperQuoteAsset, SwapperSlippage, SwapperSlippageMode,
 };
-
-pub use crate::models::swap::GemSwapQuoteData;
 
 #[uniffi::remote(Record)]
 pub struct SwapperProviderType {
     pub id: SwapperProvider,
     pub name: String,
-    pub protocol: String,
     pub protocol_id: String,
     pub mode: SwapperProviderMode,
     pub slippage_mode: SwapperSlippageMode,

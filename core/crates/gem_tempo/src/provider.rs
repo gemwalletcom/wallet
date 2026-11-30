@@ -78,7 +78,7 @@ impl<C: Client + Clone> ChainTransactionState for TempoProvider<C> {
         let Some(receipt) = self.provider.get_transaction_receipt(&request.id).await? else {
             return Ok(TransactionUpdate::new_state(TransactionState::Pending));
         };
-        Ok(map_transaction_status_with_fee(&receipt, scale_fee_to_token_units(receipt.get_fee().into())))
+        Ok(map_transaction_status_with_fee(&receipt, scale_fee_to_token_units(receipt.get_fee().into()).try_into()?))
     }
 }
 
@@ -179,8 +179,8 @@ mod tests {
     use super::*;
     use crate::testkit::TEMPO_TEST_ADDRESS;
     use gem_evm::encode::encode_erc20_transfer;
-    use gem_evm::provider::preload_mapper::get_transaction_params;
     use gem_evm::rpc::model::TransactionReceipt;
+    use gem_evm::transaction_params::transaction_call;
     use gem_jsonrpc::testkit::mock_jsonrpc_client;
     use num_bigint::{BigInt, BigUint};
     use primitives::{EVMChain, TransactionChange, asset_constants::TEMPO_PATHUSD_TOKEN_ID, known_assets::TEMPO_PATHUSD, testkit::signer_mock::TEST_EVM_RECIPIENT};
@@ -197,7 +197,7 @@ mod tests {
     #[test]
     fn test_maps_pathusd_transfer_as_tip20() {
         let input = TransactionLoadInput::mock_evm(TransactionInputType::Transfer { asset: TEMPO_PATHUSD.clone() }, "1000000");
-        let params = get_transaction_params(&input).unwrap();
+        let params = transaction_call(&input).unwrap();
 
         assert_eq!(params.to, TEMPO_PATHUSD_TOKEN_ID);
         assert_eq!(params.value, BigInt::ZERO);
@@ -213,9 +213,9 @@ mod tests {
             ..TransactionReceipt::mock()
         };
 
-        let result = map_transaction_status_with_fee(&receipt, scale_fee_to_token_units(receipt.get_fee().into()));
+        let result = map_transaction_status_with_fee(&receipt, scale_fee_to_token_units(receipt.get_fee().into()).try_into().unwrap());
         assert_eq!(result.state, TransactionState::Confirmed);
-        assert_eq!(result.changes, vec![TransactionChange::BlockNumber("291".to_string()), TransactionChange::NetworkFee(BigInt::from(595u64))]);
+        assert_eq!(result.changes, vec![TransactionChange::BlockNumber("291".to_string()), TransactionChange::NetworkFee(BigUint::from(595u64))]);
     }
 
     #[tokio::test]
@@ -245,8 +245,8 @@ mod tests {
 mod chain_integration_tests {
     use super::*;
     use crate::testkit::TEMPO_TEST_ADDRESS;
-    use gem_client::ReqwestClient;
     use gem_jsonrpc::JsonRpcClient;
+    use gem_reqwest::ReqwestClient;
     use num_bigint::BigInt;
     use num_bigint::BigUint;
     use primitives::{EVMChain, TransactionPreloadInput, known_assets::TEMPO_PATHUSD};

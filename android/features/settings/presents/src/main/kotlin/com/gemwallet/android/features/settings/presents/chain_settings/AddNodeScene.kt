@@ -2,10 +2,8 @@ package com.gemwallet.android.features.settings.presents.chain_settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -15,18 +13,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.gemwallet.android.features.qr_scanner.presents.QRScannerModal
 import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.GemTextField
 import com.gemwallet.android.ui.components.buttons.MainActionButton
-import com.gemwallet.android.ui.components.clipboard.clipboardManager
-import com.gemwallet.android.ui.components.clipboard.getPlainText
+import com.gemwallet.android.ui.components.clipboard.rememberClipboard
 import com.gemwallet.android.ui.components.fields.TransferTextFieldActions
 import com.gemwallet.android.ui.components.keyboardFollowsFocus
 import com.gemwallet.android.ui.components.list_item.ChainItem
 import com.gemwallet.android.ui.components.list_item.ListItem
 import com.gemwallet.android.ui.components.list_item.ListItemModel
+import com.gemwallet.android.ui.components.list_item.SubheaderItem
+import com.gemwallet.android.ui.components.list_item.WarningItem
 import com.gemwallet.android.ui.components.screen.Scene
 import com.gemwallet.android.ui.icons.AppIcons
 import com.gemwallet.android.ui.localization.stringRes
@@ -64,6 +62,7 @@ internal fun AddNodeScene(chain: Chain, state: GemAddNodeViewState, url: Mutable
         },
         onClose = { onAction(AddNodeAction.Cancel) },
     ) {
+        SubheaderItem(R.string.transfer_network)
         ChainItem(
             row = chainRow(chain.string),
             listPosition = ListPosition.Single,
@@ -71,12 +70,20 @@ internal fun AddNodeScene(chain: Chain, state: GemAddNodeViewState, url: Mutable
         )
         UrlField(
             value = url,
-            error = (phase as? GemAddNodePhase.Failed)?.error?.text(context).orEmpty(),
+            error = state.urlError?.text(context).orEmpty(),
             onValueChange = { onAction(AddNodeAction.UrlChange) },
             onQRScan = {
                 isShowQRScan = true
             },
         )
+        (phase as? GemAddNodePhase.Failed)?.let {
+            WarningItem(
+                title = stringResource(R.string.errors_error_occurred),
+                message = it.error.text(context),
+                color = MaterialTheme.colorScheme.error,
+                position = ListPosition.Single,
+            )
+        }
         Spacer16()
         (phase as? GemAddNodePhase.Ready)?.rows.orEmpty().forEach { NodeCheckRow(it) }
         if (state.showsWarning) {
@@ -101,7 +108,7 @@ internal fun AddNodeScene(chain: Chain, state: GemAddNodeViewState, url: Mutable
 
 @Composable
 private fun UrlField(value: MutableState<String> = mutableStateOf(""), error: String = "", onValueChange: () -> Unit, onQRScan: () -> Unit) {
-    val clipboardManager = LocalContext.current.clipboardManager()
+    val clipboard = rememberClipboard()
     GemTextField(
         modifier = Modifier
             .fillMaxWidth()
@@ -118,7 +125,7 @@ private fun UrlField(value: MutableState<String> = mutableStateOf(""), error: St
             TransferTextFieldActions(
                 value = value.value,
                 paste = {
-                    value.value = clipboardManager.getPlainText()?.trim() ?: return@TransferTextFieldActions
+                    value.value = clipboard.paste()?.trim() ?: return@TransferTextFieldActions
                     onValueChange()
                 },
                 onClean = {

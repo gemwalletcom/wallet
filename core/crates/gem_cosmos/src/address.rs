@@ -1,4 +1,4 @@
-use bech32::hrp::Hrp;
+use bech32::{Bech32, hrp::Hrp, primitives::decode::CheckedHrpstring};
 use primitives::chain_cosmos::CosmosChain;
 use primitives::{Address as AddressTrait, Chain};
 use std::error::Error;
@@ -16,15 +16,11 @@ impl CosmosAddress {
         })
     }
 
-    fn has_chain_hrp(address: &str, chain: Chain) -> bool {
+    pub fn is_valid_for_chain(address: &str, chain: Chain) -> bool {
         let Some(cosmos_chain) = CosmosChain::from_chain(chain) else {
             return false;
         };
         Self::try_parse(address).is_some_and(|address| address.hrp == cosmos_chain.hrp())
-    }
-
-    pub fn is_valid_for_chain(address: &str, chain: Chain) -> bool {
-        Self::has_chain_hrp(address, chain)
     }
 
     pub fn convert(address: &str, hrp: &str) -> Result<String, Box<dyn Error + Send + Sync>> {
@@ -38,8 +34,10 @@ impl CosmosAddress {
 
 impl AddressTrait for CosmosAddress {
     fn try_parse(address: &str) -> Option<Self> {
-        let (hrp, bytes) = bech32::decode(address).ok()?;
-        let hrp = hrp.as_str().to_string();
+        let decoded = CheckedHrpstring::new::<Bech32>(address).ok()?;
+        decoded.validate_segwit_padding().ok()?;
+        let hrp = decoded.hrp().as_str().to_string();
+        let bytes = decoded.byte_iter().collect::<Vec<_>>();
         (CosmosChain::all().any(|chain| chain.hrp() == hrp) && bytes.len() == 20).then_some(Self { hrp, bytes })
     }
 
@@ -53,13 +51,10 @@ impl AddressTrait for CosmosAddress {
     }
 }
 
-pub fn validate_address(address: &str, chain: Chain) -> bool {
-    CosmosAddress::is_valid_for_chain(address, chain)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use primitives::hex;
 
     #[test]
     fn test_cosmos_address_convert() {
@@ -83,11 +78,13 @@ mod tests {
         let address = "cosmos1h3laqcrmul79zwtw6j63ncsl0adfj07wgupylj";
         let parsed = CosmosAddress::try_parse(address).unwrap();
 
-        assert!(validate_address(address, Chain::Cosmos));
+        assert!(CosmosAddress::is_valid_for_chain(address, Chain::Cosmos));
         assert_eq!(parsed.as_bytes().len(), 20);
         assert_eq!(parsed.encode(), address);
-        assert!(!validate_address(address, Chain::Osmosis));
-        assert!(!validate_address("invalid", Chain::Cosmos));
+        assert!(!CosmosAddress::is_valid_for_chain(address, Chain::Osmosis));
+        assert!(!CosmosAddress::is_valid_for_chain("invalid", Chain::Cosmos));
+        assert!(!CosmosAddress::is_valid_for_chain("cosmos1h3laqcrmul79zwtw6j63ncsl0adfj07wqz4qndu", Chain::Cosmos));
+        assert!(!CosmosAddress::is_valid_for_chain("cosmos1h3laqcrmul79zwtw6j63ncsl0adfj07waq3g6s", Chain::Cosmos));
     }
 
     #[test]

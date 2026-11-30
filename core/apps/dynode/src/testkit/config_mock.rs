@@ -30,7 +30,7 @@ impl RoutesConfig {
 impl RouteConfig {
     pub fn mock() -> Self {
         Self {
-            group: "indexer".to_string(),
+            groups: vec!["indexer".to_string()],
             selection: Selection::Ordered,
             headers: None,
             allowlist: PathAllowlist::default(),
@@ -56,7 +56,11 @@ impl EndpointConfig {
 
 impl Url {
     pub fn mock(url: &str) -> Self {
-        Self { url: url.to_string(), headers: None }
+        Self {
+            url: url.to_string(),
+            headers: None,
+            relay: false,
+        }
     }
 }
 
@@ -123,7 +127,7 @@ impl MonitoringConfig {
     pub fn mock() -> Self {
         Self {
             enabled: true,
-            profile: NodeCheckProfile::Basic,
+            profile: NodeCheckProfile::Wallet,
             interval: MINUTE * 10,
             trigger: FailureTriggerConfig::mock(),
         }

@@ -1,8 +1,10 @@
 mod client;
+mod connections;
 mod observer;
 mod price_handler;
 mod redis;
 
+pub use connections::Connections;
 pub use price_handler::StreamPricesConfig;
 
 use std::sync::Arc;
@@ -19,14 +21,13 @@ use http::StatusCode;
 use http_server::{ShutdownReceiver, catch_panic_layer, with_security_headers};
 use services::devices::{DeviceStreamClient, DevicesClient};
 use services::prices::PriceClient;
-use tokio_util::task::TaskTracker;
 
-use crate::auth::device::{AuthenticatedDevice, DeviceAuth, DeviceAuthConfig, SignedPath, device_auth};
+use crate::auth::device::{AuthenticatedDevice, DeviceAuth, DeviceAuthConfig, DeviceAuthScheme, SignedPath, device_auth};
 use crate::error::ApiError;
 use crate::routes::{json_error_net, log_failed_requests, not_found};
 
 const STREAM_BODY_LIMIT: usize = 1024 * 1024;
-const MAX_MESSAGE_BYTES: usize = 64 * 1024;
+const MAX_MESSAGE_BYTES: usize = 256 * 1024;
 const MAX_WRITE_BUFFER_BYTES: usize = 1024 * 1024;
 pub const PING_INTERVAL: Duration = Duration::from_secs(30);
 pub const MISSED_PONGS_LIMIT: u32 = 2;
@@ -44,7 +45,7 @@ pub struct StreamState {
     pub prices: Arc<PriceClient>,
     pub observer: Arc<StreamObserverConfig>,
     pub shutdown: ShutdownReceiver,
-    pub connections: TaskTracker,
+    pub connections: Connections,
 }
 
 impl FromRef<StreamState> for Arc<DevicesClient> {
@@ -53,7 +54,7 @@ impl FromRef<StreamState> for Arc<DevicesClient> {
     }
 }
 
-fn authenticated(state: &StreamState, scheme: SignedPath) -> Router<StreamState> {
+fn authenticated(state: &StreamState, scheme: DeviceAuthScheme) -> Router<StreamState> {
     let auth = DeviceAuth {
         config: state.auth_config.clone(),
         limit: STREAM_BODY_LIMIT,
@@ -65,8 +66,9 @@ fn authenticated(state: &StreamState, scheme: SignedPath) -> Router<StreamState>
 pub fn router(state: StreamState) -> Router {
     let router = Router::new()
         .route("/health", get(health))
-        .nest("/v2/devices", authenticated(&state, SignedPath::PathOnly))
-        .nest("/v3/devices", authenticated(&state, SignedPath::PathAndQuery))
+        .nest("/v1/devices", authenticated(&state, DeviceAuthScheme::HttpSignature))
+        .nest("/v2/devices", authenticated(&state, DeviceAuthScheme::Gem(SignedPath::PathOnly))) // legacy: remove with /v2 and /v3
+        .nest("/v3/devices", authenticated(&state, DeviceAuthScheme::Gem(SignedPath::PathAndQuery))) // legacy: remove with /v2 and /v3
         .fallback(not_found)
         .method_not_allowed_fallback(not_found)
         .with_state(state)
@@ -90,7 +92,7 @@ async fn stream(device: AuthenticatedDevice, State(state): State<StreamState>, u
         .max_write_buffer_size(MAX_WRITE_BUFFER_BYTES)
         .on_failed_upgrade(|error: axum::Error| info_with_fields!("websocket upgrade failed", error = error.to_string()))
         .on_upgrade(move |socket: WebSocket| {
-            connections.track_future(async move {
+            connections.track(async move {
                 let mut observer = observer::StreamObserver::new(device_id, version, state.prices.clone(), state.observer.prices);
                 client::run(&state.observer.redis_url, &state.observer.device_stream, &mut observer, socket, state.shutdown.clone()).await;
             })

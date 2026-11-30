@@ -9,6 +9,8 @@ import com.gemwallet.android.application.transactions.cases.GetTransactions
 import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.ext.toPrimitives
 import com.gemwallet.android.ext.transactions
+import com.gemwallet.android.ui.components.list_item.DaySectionedList
+import com.gemwallet.android.ui.components.list_item.sectionedByDay
 import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.WalletId
 import com.wallet.core.primitives.WalletType
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -58,12 +61,13 @@ class TransactionsViewModel @Inject constructor(
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing
 
-    private val _filter = MutableStateFlow(newTransactionsFilterSession(emptyList(), WalletType.Multicoin.toGem()))
-    val filter: StateFlow<GemTransactionsFilterSession> = _filter
+    private val list = MutableStateFlow(ActivityList(newTransactionsFilterSession(emptyList(), WalletType.Multicoin.toGem())))
 
-    val filterView: StateFlow<GemTransactionsFilterView> = _filter
-        .map { it.viewState() }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, _filter.value.viewState())
+    val filter: StateFlow<GemTransactionsFilterSession> = list.map { it.session }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, list.value.session)
+
+    val filterView: StateFlow<GemTransactionsFilterView> = list.map { it.view }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, list.value.view)
 
     val session = getSession()
         .stateIn(viewModelScope, started = SharingStarted.Eagerly, null)
@@ -75,14 +79,15 @@ class TransactionsViewModel @Inject constructor(
     private var syncedWalletId: WalletId? = null
     private var refreshJob: Job? = null
 
-    private val window = MutableStateFlow(GemListWindow.transactions)
-
-    val transactions = combine(filterView.map { it.filter.toPrimitives() }.distinctUntilChanged(), window.map { it.limit }, ::Pair)
+    val transactions = list.map { it.view.filter.toPrimitives() to it.window.limit }
+        .distinctUntilChanged()
         .flatMapLatest { (filter, limit) -> getTransactions.getTransactions(filter, limit) }
+        .map { it.sectionedByDay(GemTransactionRow::createdAt) }
+        .flowOn(ioDispatcher)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
-            initialValue = getTransactions.stored(filterView.value.filter.toPrimitives(), window.value.limit).takeIf { it.isNotEmpty() },
+            initialValue = getTransactions.stored(list.value.view.filter.toPrimitives(), list.value.window.limit).takeIf { it.isNotEmpty() }?.sectionedByDay(GemTransactionRow::createdAt),
         )
 
     private val transactionsState = MutableStateFlow<GemLoadState>(GemLoadState.Loading)
@@ -95,7 +100,7 @@ class TransactionsViewModel @Inject constructor(
             session
                 .filterNotNull()
                 .distinctUntilChangedBy { it.wallet.id }
-                .collect { _filter.value = newTransactionsFilterSession(service.filterChains(it.wallet.toGem()), it.wallet.type.toGem()) }
+                .collect { list.value = ActivityList(newTransactionsFilterSession(service.filterChains(it.wallet.toGem()), it.wallet.type.toGem())) }
         }
     }
 
@@ -110,6 +115,12 @@ class TransactionsViewModel @Inject constructor(
     fun refresh(): Job? {
         val current = walletId.value ?: return null
         return sync(current, showsSpinner = true)
+    }
+
+    fun refreshOnTimer(): Job? {
+        val current = walletId.value ?: return null
+        if (refreshJob?.isActive == true) return null
+        return sync(current, showsSpinner = false)
     }
 
     private fun sync(wallet: WalletId, showsSpinner: Boolean): Job {
@@ -132,21 +143,29 @@ class TransactionsViewModel @Inject constructor(
         return job
     }
 
-    private fun phase(state: GemLoadState, rows: List<GemTransactionRow>?, view: GemTransactionsFilterView): GemListPhase? = rows?.let { listPhase(state, it.isNotEmpty(), view.emptyState) }
+    private fun phase(state: GemLoadState, rows: DaySectionedList<GemTransactionRow>?, view: GemTransactionsFilterView): GemListPhase? = rows?.let { listPhase(state, it.items.isNotEmpty(), view.emptyState) }
 
     fun setChainsFilter(chains: List<Chain>) {
-        _filter.update { it.onChains(chains.map { chain -> chain.string }) }
+        updateFilter { it.onChains(chains.map { chain -> chain.string }) }
     }
 
     fun setTypesFilter(types: List<GemTransactionFilter>) {
-        _filter.update { it.onTypes(types) }
+        updateFilter { it.onTypes(types) }
     }
 
     fun clearFilters() {
-        _filter.update { it.onClear() }
+        updateFilter { it.onClear() }
     }
 
     fun onEndReached() {
-        window.update { it.onEndReached(transactions.value.orEmpty().size) }
+        list.update { it.copy(window = it.window.onEndReached(transactions.value?.items.orEmpty().size)) }
     }
+
+    private fun updateFilter(change: (GemTransactionsFilterSession) -> GemTransactionsFilterSession) {
+        list.update { current -> change(current.session).takeIf { it != current.session }?.let(::ActivityList) ?: current }
+    }
+}
+
+private data class ActivityList(val session: GemTransactionsFilterSession, val window: GemListWindow = GemListWindow.transactions) {
+    val view: GemTransactionsFilterView = session.viewState()
 }

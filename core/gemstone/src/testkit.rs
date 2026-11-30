@@ -1,5 +1,5 @@
 use crate::alien::{AlienError, AlienHttpMethod, AlienProvider, AlienResponse, AlienTarget};
-use crate::models::transaction::{GemFeeOptions, GemSignedTransaction, GemTransactionLoadFee};
+use crate::models::transaction::GemSignedTransaction;
 use crate::payment::GemPaymentService;
 use crate::services::assets::GemAssetsService;
 use crate::services::balance::testkit::{BalanceTestkit, MemoryBalanceStore};
@@ -7,15 +7,16 @@ use crate::services::error::GemServiceError;
 use crate::services::preferences::{GemPreferencesStore, GemSecureStore};
 use async_trait::async_trait;
 use gem_client::{CONTENT_TYPE, ContentType};
-use gem_wallet_connect::WCEthereumTransactionData;
-use num_bigint::{BigInt, BigUint};
+use gem_wallet_connect::WCEthereumTransaction;
+use num_bigint::BigUint;
 use payment::PaymentTransaction;
 use primitives::testkit::signer_mock::{TEST_EVM_RECIPIENT, TEST_EVM_SENDER};
-use primitives::{AssetId, Chain, ChainAddress, GasPriceType, PaymentInvoice, TransactionType, TransferDataOutputType};
+use primitives::{Chain, ChainAddress, PaymentInvoice, TransactionType, TransferDataOutputType};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 
@@ -28,6 +29,7 @@ pub struct TestAlienProvider {
     requested_types: Mutex<Vec<String>>,
     signed_wallet_ids: Mutex<Vec<String>>,
     error: Option<AlienError>,
+    pub yields_while_requesting: AtomicBool,
 }
 
 impl TestAlienProvider {
@@ -40,6 +42,7 @@ impl TestAlienProvider {
             requested_types: Mutex::new(Vec::new()),
             signed_wallet_ids: Mutex::new(Vec::new()),
             error: None,
+            yields_while_requesting: AtomicBool::new(false),
         }
     }
 
@@ -52,24 +55,30 @@ impl TestAlienProvider {
 
     pub fn with_json_by_path(status: u16, bodies: &[(&str, &str)]) -> Self {
         Self {
-            by_path: bodies.iter().map(|(path, body)| ((*path).to_string(), Arc::new(AlienResponse::new(Some(status), body.as_bytes().to_vec())))).collect(),
+            by_path: bodies
+                .iter()
+                .map(|(path, body)| ((*path).to_string(), Arc::new(AlienResponse::new(Some(status), HashMap::new(), body.as_bytes().to_vec()))))
+                .collect(),
             ..Self::with_json(status, "[]")
         }
     }
 
     pub fn with_json_by_request_type(bodies: &[(&str, &str)]) -> Self {
         Self {
-            by_request_type: bodies.iter().map(|(kind, body)| ((*kind).to_string(), Arc::new(AlienResponse::new(Some(200), body.as_bytes().to_vec())))).collect(),
+            by_request_type: bodies
+                .iter()
+                .map(|(kind, body)| ((*kind).to_string(), Arc::new(AlienResponse::new(Some(200), HashMap::new(), body.as_bytes().to_vec()))))
+                .collect(),
             ..Self::with_status(404)
         }
     }
 
     pub fn with_status(status: u16) -> Self {
-        Self::new(AlienResponse::new(Some(status), Vec::new()))
+        Self::new(AlienResponse::new(Some(status), HashMap::new(), Vec::new()))
     }
 
     pub fn with_json(status: u16, body: &str) -> Self {
-        Self::new(AlienResponse::new(Some(status), body.as_bytes().to_vec()))
+        Self::new(AlienResponse::new(Some(status), HashMap::new(), body.as_bytes().to_vec()))
     }
 
     pub fn requested_paths(&self) -> Vec<String> {
@@ -90,8 +99,11 @@ impl AlienProvider for TestAlienProvider {
     async fn request(&self, target: AlienTarget) -> Result<Arc<AlienResponse>, AlienError> {
         let path = target.url.find("/v").map(|index| target.url[index..].to_string()).unwrap_or(target.url);
         self.requested.lock().unwrap().push(path.clone());
-        if let Some(payload) = target.headers.as_ref().and_then(|headers| headers.get(gem_auth::AUTHORIZATION_HEADER)).and_then(|header| gem_auth::parse_device_auth(header)) {
-            self.signed_wallet_ids.lock().unwrap().push(payload.wallet_id.unwrap_or_default());
+        if let Some(signature) = target.headers.as_ref().and_then(|headers| gem_auth::DeviceSignature::from_fields(|name| headers.get(name).map(String::as_str))) {
+            self.signed_wallet_ids.lock().unwrap().push(signature.wallet_id.unwrap_or_default());
+        }
+        if self.yields_while_requesting.load(Ordering::SeqCst) {
+            YieldOnce::default().await;
         }
         if let Some(error) = &self.error {
             return Err(error.clone());
@@ -118,8 +130,8 @@ pub fn mock_alien_target(request_type: &str) -> AlienTarget {
     }
 }
 
-pub fn mock_wc_ethereum_transaction_data() -> WCEthereumTransactionData {
-    WCEthereumTransactionData {
+pub fn mock_wc_ethereum_transaction() -> WCEthereumTransaction {
+    WCEthereumTransaction {
         chain_id: None,
         from: TEST_EVM_SENDER.to_string(),
         to: TEST_EVM_RECIPIENT.to_string(),
@@ -155,23 +167,12 @@ pub fn mock_payment_transaction() -> PaymentTransaction {
     }
 }
 
-impl GemTransactionLoadFee {
-    pub fn mock(fee: u64) -> Self {
-        Self {
-            fee: BigInt::from(fee),
-            gas_price_type: GasPriceType::regular(1),
-            gas_limit: BigInt::from(21_000),
-            options: GemFeeOptions { options: HashMap::new() },
-            fee_asset: AssetId::from_chain(Chain::Ethereum),
-        }
-    }
-}
-
 impl GemSignedTransaction {
     pub fn mock(transaction_type: TransactionType) -> Self {
         Self {
             data: "signed".to_string(),
             transaction_type,
+            sequence: None,
         }
     }
 }

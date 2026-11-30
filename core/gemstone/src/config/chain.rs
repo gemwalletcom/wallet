@@ -1,16 +1,14 @@
 use num_bigint::BigInt;
-use primitives::{Asset, AssetType, BitcoinChain, Chain, ChainType, EVMChain};
+use primitives::{Asset, BitcoinChain, Chain, ChainType, EVMChain};
 
 #[derive(uniffi::Record, Debug, Clone, PartialEq)]
 pub struct ChainConfig {
-    pub default_asset_type: Option<AssetType>,
     pub icon_chain: Chain,
     pub is_memo_supported: bool,
 }
 
 pub fn get_chain_config(chain: Chain) -> ChainConfig {
     ChainConfig {
-        default_asset_type: chain.default_asset_type(),
         icon_chain: icon_chain(chain),
         is_memo_supported: is_memo_supported(chain),
     }
@@ -48,14 +46,6 @@ pub fn account_activation_fee_url(chain: Chain) -> Option<String> {
         Chain::Stellar => Some("https://developers.stellar.org/docs/learn/fundamentals/lumens#minimum-balance".into()),
         Chain::Algorand => Some("https://developer.algorand.org/docs/features/accounts/#minimum-balance".into()),
         _ => None,
-    }
-}
-
-#[allow(clippy::match_like_matches_macro)]
-pub fn custom_fee_enabled(chain: Chain) -> bool {
-    match chain.chain_type() {
-        ChainType::Bitcoin | ChainType::Ethereum => true,
-        _ => false,
     }
 }
 

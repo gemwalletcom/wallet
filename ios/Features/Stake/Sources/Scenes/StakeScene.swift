@@ -80,8 +80,10 @@ extension StakeScene {
         switch item.action {
         case .frozenBalanceInfo:
             NavigationCustomLink(with: GemListRowView(row: item.row, onInfo: { _ in model.onStakeFrozenInfo() }), action: model.onStakeFrozenInfo)
-        case .regionUnavailable:
-            NavigationCustomLink(with: GemListRowView(row: item.row), action: model.onRegionUnavailable)
+        case let .regionUnavailable(topic):
+            NavigationCustomLink(with: GemListRowView(row: item.row)) {
+                model.onInfo(topic)
+            }
         case .disabled:
             NavigationCustomLink(with: GemListRowView(row: item.row)) {}
                 .enabled(false)
@@ -100,7 +102,6 @@ extension StakeScene {
                 .cleanListRow()
         case .none:
             ListItemLoadingView()
-                .id(UUID())
         case let .error(error):
             ListItemErrorView(errorTitle: Localized.Errors.errorOccurred, error: error)
         case .rows:

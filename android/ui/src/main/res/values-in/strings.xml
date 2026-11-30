@@ -6,6 +6,7 @@
   <string name="common_add">Tambah</string>
   <string name="common_close">Tutup</string>
   <string name="common_back">Kembali</string>
+  <string name="common_available_in">Tersedia dalam %1$s.</string>
   <string name="common_maximum_value">Nilai maksimum adalah %1$s</string>
   <string name="common_minimum_value">Nilai minimum adalah %1$s</string>
   <string name="common_secret_phrase">Frasa Rahasia</string>
@@ -94,6 +95,8 @@
   <string name="wallet_sell">Jual</string>
   <string name="wallet_receive_collection">Terima Koleksi</string>
   <string name="wallet_more">Lagi</string>
+  <string name="wallet_backup">Cadangan</string>
+  <string name="wallet_advanced">Lanjutan</string>
   <string name="wallet_import_contract_address_field">Kontrak atau Token ID</string>
   <string name="wallet_import_address_warning">Anda dapat melihat saldo dan transaksi untuk alamat ini, tetapi **tidak dapat mengirim atau menjual dana**.</string>
   <string name="wallet_deposit">Setor</string>
@@ -190,6 +193,7 @@
   <string name="errors_import_invalid_private_key">Kunci privat tidak valid</string>
   <string name="errors_keystore_access">Tidak dapat mengakses kunci dompet ini di perangkat ini. Jika Anda memiliki frasa pemulihan, hapus dompet ini dan impor kembali untuk memulihkan akses.</string>
   <string name="errors_wallet_account_missing">Dompet ini tidak memiliki akun untuk jaringan ini</string>
+  <string name="errors_invalid_request">Permintaan ini tidak valid dan tidak dapat diselesaikan.</string>
   <string name="errors_invalid_url">URL Tidak Valid</string>
   <string name="errors_error_occurred">Terjadi kesalahan!</string>
   <string name="errors_invalid_network_id">ID Jaringan Tidak Valid</string>
@@ -209,7 +213,8 @@
   <string name="errors_swap_no_quote_available">Tidak ada kuotasi yang tersedia.</string>
   <string name="errors_swap_not_supported_asset">Aset yang tidak didukung.</string>
   <string name="errors_connections_no_supported_wallets">Tidak ada dompet yang didukung tersedia.</string>
-  <string name="errors_connections_unsupported_chain">Rantai yang disediakan tidak didukung.</string>
+  <string name="errors_connections_unsupported_chain">Koneksi ini memerlukan jaringan yang tidak didukung.</string>
+  <string name="errors_connections_unsupported_features">Koneksi ini memerlukan fitur yang tidak didukung.</string>
   <string name="errors_authentication_unavailable">Otentikasi belum diatur di perangkat ini. Aktifkan biometrik atau kode sandi di pengaturan perangkat.</string>
   <string name="errors_authentication_locked_out">Terlalu banyak percobaan gagal. Silakan coba lagi nanti.</string>
   <string name="errors_authentication_failed">Otentikasi gagal. Silakan coba lagi.</string>
@@ -318,6 +323,7 @@
   <string name="wallet_connect_permissions_view_balance">Lihat saldo dan aktivitas Anda</string>
   <string name="wallet_connect_permissions_approval_requests">Kirim permintaan persetujuan</string>
   <string name="wallet_connect_request_expired">Permintaan kedaluwarsa</string>
+  <string name="wallet_connect_return_to_app">Kembali ke %1$s</string>
   <string name="swap_you_pay">Kamu Membayar</string>
   <string name="swap_you_receive">Kamu Menerima</string>
   <string name="swap_price_impact">Dampak Harga</string>
@@ -377,6 +383,13 @@
   <string name="private_key_do_not_share_title">Jangan bagikan Kunci Privat Anda!</string>
   <string name="private_key_do_not_share_description">Jika seseorang memiliki kunci privat Anda, mereka akan memiliki kendali penuh atas akun ini!</string>
   <string name="private_key_screenshot_detected_description">Tangkapan layar mungkin dapat diakses oleh aplikasi lain dan dapat membahayakan kunci privat Anda jika disimpan dengan cara ini.</string>
+  <string name="private_key_export_reminder_intro">Kunci privat Anda memberi akses penuh ke akun ini.</string>
+  <string name="private_key_export_reminder_keep_safe_subtitle">Siapa pun yang memilikinya dapat menggunakan akun ini.</string>
+  <string name="private_key_export_reminder_do_not_share_subtitle">Tidak ada orang, situs web, atau aplikasi yang seharusnya memintanya.</string>
+  <string name="private_key_export_reminder_no_recovery_title">Kami Tidak Dapat Membatalkan Pencurian</string>
+  <string name="private_key_export_reminder_no_recovery_subtitle">Jika seseorang mengambil dana Anda, dana tersebut tidak dapat dikembalikan.</string>
+  <string name="private_key_scope_shared">Kunci ini juga mengendalikan akun Anda di jaringan %1$s.</string>
+  <string name="private_key_accounts_info">Frasa Rahasia Anda sudah mencadangkan akun-akun ini. Ekspor kunci hanya untuk memakai satu akun di dompet lain.</string>
   <string name="social_x">X (sebelumnya Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>
@@ -460,7 +473,7 @@
   <string name="verify_phrase_title">Mengonfirmasi</string>
   <string name="warnings_externally_controlled_account">Akun %1$s ini dapat dikendalikan oleh orang lain. Jangan kirim dana ke akun ini kecuali Anda yakin bahwa Anda yang mengendalikannya, atau Anda dapat kehilangan aset Anda secara permanen.</string>
   <string name="sell_title">Jual %1$s</string>
-  <string name="info_region_unavailable_description">Fitur ini tidak tersedia di wilayah Anda. Ketersediaan bergantung pada aturan setempat dan persyaratan penyedia.</string>
+  <string name="info_region_unavailable_description">Fitur ini tidak tersedia di wilayah Anda (%1$s). Ketersediaan bergantung pada aturan setempat dan persyaratan penyedia. Wilayah Anda ditentukan dari alamat IP Anda.</string>
   <string name="info_network_fee_title">Biaya Jaringan</string>
   <string name="info_watch_wallet_title">Dompet Pantau</string>
   <string name="info_watch_wallet_description">Dompet yang tidak dapat Anda akses, tetapi Anda dapat memantau transaksi dan pergerakannya.</string>
@@ -468,10 +481,12 @@
   <string name="info_payment_verification_description">Merchant memerlukan informasi tambahan sebelum pembayaran.</string>
   <string name="info_network_fee_description">Setiap transaksi di jaringan %1$s memerlukan biaya sebesar %2$s yang dibayarkan kepada penambang untuk memproses transaksi Anda, bukan Gem Wallet. Biaya jaringan bervariasi berdasarkan penggunaan jaringan.</string>
   <string name="info_transaction_error_description">Transaksi tidak dapat diselesaikan karena kesalahan, seperti dana tidak mencukupi, input tidak valid, atau penolakan oleh jaringan. Harap tinjau detailnya dan coba lagi.</string>
+  <string name="info_transaction_refunded_description">Penukaran tidak dapat diselesaikan, jadi penyedia mengembalikan dana ke dompet Anda.</string>
   <string name="info_transaction_pending_description">Transaksi telah dikirimkan dan sedang menunggu konfirmasi di jaringan. Waktu pemrosesan dapat bervariasi. Silakan periksa kembali untuk pembaruan.</string>
   <string name="info_estimated_confirmation_description">Perkiraan ini didasarkan pada biaya transaksi dan aktivitas jaringan %1$s saat ini. Waktu konfirmasi sebenarnya dapat berubah dan tidak dijamin.</string>
   <string name="info_transaction_success_description">Transaksi telah selesai dan dikonfirmasi di jaringan. Anda dapat meninjau detailnya untuk memverifikasi statusnya.</string>
   <string name="info_lock_time_description">Waktu penguncian, juga dikenal sebagai periode unbonding atau unfreezing, adalah durasi di mana aset staking tidak dapat diakses setelah Anda memutuskan untuk membatalkan staking.</string>
+  <string name="info_stake_activating_description">Stake Anda telah diterima dan sedang disiapkan untuk menghasilkan hadiah. Stake akan menjadi Aktif tanpa tindakan apa pun dari Anda; lama menunggu bergantung pada jaringan dan penyedia staking.</string>
   <string name="info_price_impact_description">Dampak harga adalah perubahan harga token yang disebabkan oleh ukuran perdagangan Anda. Dampak harga yang lebih tinggi berarti Anda menerima lebih sedikit token karena likuiditas rendah atau ukuran pesanan besar.</string>
   <string name="info_slippage_description">Slippage merujuk pada perbedaan antara harga yang diharapkan dari suatu perdagangan dan harga aktual saat perdagangan itu dieksekusi.</string>
   <string name="info_asset_status_unverified_description">Token yang belum diverifikasi belum diverifikasi secara memadai oleh layanan pihak ketiga yang tepercaya. Token tersebut mungkin muncul di dompet Anda karena airdrop, transfer, atau impor manual.</string>
@@ -580,7 +595,7 @@
   <string name="rewards_share_text">Bergabunglah dengan Gem Wallet menggunakan tautan referensi saya dan dapatkan hadiah: %1$s</string>
   <string name="rewards_my_referral_code">Kode referensi saya</string>
   <string name="rewards_invite_friends_title">Undang Teman</string>
-  <string name="rewards_invite_friends_description">Menghasilkan %1$s poin untuk setiap teman yang bergabung.</string>
+  <string name="rewards_invite_friends_description">Dapatkan %1$s untuk setiap teman yang bergabung.</string>
   <string name="rewards_referral_code">Kode Referensi</string>
   <string name="rewards_invited_by">Diundang Oleh</string>
   <string name="rewards_points">Poin</string>

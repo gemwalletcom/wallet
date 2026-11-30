@@ -10,6 +10,7 @@ import GemstoneServices
 import NativeProviderService
 import Primitives
 import PrimitivesComponents
+import Settings
 import Store
 import StreamService
 import WalletConnector
@@ -61,11 +62,12 @@ struct ServicesFactory {
         let gemstoneAddressStore = GemstoneAddressStore(store: stores.addressStore)
         let gemstoneBannerStore = GemstoneBannerStore(store: stores.bannerStore)
         let gemstoneNotificationStore = GemstoneNotificationStore(store: stores.inAppNotificationStore)
+        let gatewaySecurePreferences = GemstoneEncryptedPreferencesStore(namespace: "gateway")
         let gatewayService = GatewayService(
             provider: nativeProvider,
             nodes: nodeService,
             preferences: GemstonePreferencesStore(namespace: "gateway"),
-            securePreferences: GemstoneSecurePreferencesStore(namespace: "gateway"),
+            securePreferences: gatewaySecurePreferences,
         )
         let nameService = Gemstone.GemNameService(api: deviceApiClient, store: gemstoneAddressStore)
         let assetsService = gatewayService.assetsService(api: apiClient, store: gemstoneAssetStore, price: priceService, preferences: preferencesService)
@@ -97,6 +99,7 @@ struct ServicesFactory {
             explorer: explorerService,
             names: nameService,
             avatar: avatarService,
+            securePreferences: gatewaySecurePreferences,
         )
         let pushNotificationEnablerService = PushNotificationEnablerService(preferencesService: preferencesService, systemPrompt: storages.systemPrompt)
         let notificationPermissions = GemstoneNotificationPermissions(service: pushNotificationEnablerService)
@@ -154,7 +157,7 @@ struct ServicesFactory {
 
         let bannerService = Gemstone.GemBannerService(store: gemstoneBannerStore, platform: .ios)
         let navigationService = Gemstone.GemNavigationService(assets: assetsService, balance: balanceService, preferences: preferencesService, session: walletSessionService)
-        let navigationPresenter = NavigationPresenter(assetsService: assetsService)
+        let navigationPresenter = NavigationPresenter()
         let gemstonePerpetualStore = GemstonePerpetualStore(store: stores.perpetualStore)
         let perpetualService = gatewayService.perpetualService(
             price: priceService,
@@ -230,13 +233,13 @@ struct ServicesFactory {
             ),
         )
 
-        let chainService = Gemstone.GemChainService()
         let signMessageService = storages.keystore.signMessageService(
             names: nameService,
             explorer: explorerService,
         )
+        let toastPresenter = ToastPresenter()
         let walletConnectorPresenter = WalletConnectorPresenter()
-        let walletConnectorInteractor = WalletConnectorInteractor(presenter: walletConnectorPresenter)
+        let walletConnectorInteractor = WalletConnectorInteractor(presenter: walletConnectorPresenter, toastPresenter: toastPresenter)
         let walletConnectService = gatewayService.walletConnectService(
             simulation: transactionSimulationService,
             scanner: scanService,
@@ -245,11 +248,28 @@ struct ServicesFactory {
             session: walletSessionService,
             assets: assetsService,
         )
+        let walletConnectStore = GemstoneSecurePreferencesStore(namespace: "gateway")
+        let walletConnectSocket = WebSocketConnection(configuration: WebSocketConfiguration(
+            requestProvider: WalletConnectRequestProvider(store: walletConnectStore),
+            reconnection: connectionService,
+        ))
+        let walletConnectListener = WalletConnectListener()
+        let walletConnectClient = Gemstone.GemWalletConnectClient(
+            service: walletConnectService,
+            store: walletConnectStore,
+            provider: nativeProvider,
+            transport: GemstoneSocketTransport(webSocket: walletConnectSocket),
+            listener: walletConnectListener,
+            verifier: SignatureVerifier(),
+            platform: .ios,
+        )
         let walletConnector = WalletConnectorService(
+            client: walletConnectClient,
+            webSocket: walletConnectSocket,
+            events: walletConnectListener.events,
             walletSessionService: walletSessionService,
             interactor: walletConnectorInteractor,
             service: walletConnectService,
-            chainService: chainService,
         )
 
         let assetDiscoveryService = Gemstone.GemAssetDiscoveryService(
@@ -294,7 +314,7 @@ struct ServicesFactory {
             perpetualService: perpetualService,
             streamService: Gemstone.GemPerpetualStreamService(
                 perpetual: perpetualService,
-                connection: PerpetualStreamConnection(webSocket: hyperliquidWebSocket),
+                connection: GemstoneSocketTransport(webSocket: hyperliquidWebSocket),
             ),
         )
 
@@ -308,19 +328,23 @@ struct ServicesFactory {
             session: walletSessionService,
             config: configService,
         )
-        let toastPresenter = ToastPresenter()
-        let pushNotificationService = Gemstone.GemPushNotificationService()
+        let biometryService = BiometryAuthenticationService(
+            keystorePassword: storages.keystorePassword,
+            securityService: Gemstone.GemSecurityService(),
+            systemPrompt: storages.systemPrompt,
+        )
+        let lockModel = MainActor.assumeIsolated { LockSceneViewModel(service: biometryService) }
         let navigationRouter = NavigationRouter(
             navigationState: navigation,
             presenter: navigationPresenter,
             walletConnector: walletConnector,
             toastPresenter: toastPresenter,
-            pushNotificationService: pushNotificationService,
             deeplinkService: Gemstone.GemDeeplinkService(),
             navigationService: navigationService,
             paymentService: paymentService,
             walletConnectorPresenter: walletConnectorPresenter,
             walletSessionService: walletSessionService,
+            lockModel: lockModel,
         )
         let searchService = Gemstone.GemSearchService(
             api: apiClient,
@@ -408,11 +432,7 @@ struct ServicesFactory {
             serviceStatusService: serviceStatusService,
             appUpdateService: appUpdateService,
             inAppNotificationService: inAppNotificationService,
-            biometryService: BiometryAuthenticationService(
-                keystorePassword: storages.keystorePassword,
-                securityService: Gemstone.GemSecurityService(),
-                systemPrompt: storages.systemPrompt,
-            ),
+            biometryService: biometryService,
             observablePreferences: observablePreferences,
             recentAssetsService: recentAssetsService,
             amountService: Gemstone.GemAmountService(stake: stakeService, preferences: preferencesService, session: walletSessionService),
@@ -462,6 +482,7 @@ struct ServicesFactory {
             toastPresenter: toastPresenter,
             viewModelFactory: viewModelFactory,
             appLifecycleService: appLifecycleService,
+            lockModel: lockModel,
         )
     }
 }

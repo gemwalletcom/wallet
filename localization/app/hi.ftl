@@ -6,6 +6,7 @@ common_done = हो गया
 common_add = जोड़ें
 common_close = बंद करें
 common_back = वापस जाएं
+common_available_in = %@ बाद उपलब्ध।
 common_maximum_value = अधिकतम मान %@ है
 common_minimum_value = न्यूनतम मान %@ है
 common_secret_phrase = गुप्त वाक्यांश
@@ -100,6 +101,8 @@ wallet_add_token_title = टोकन जोड़ें
 wallet_sell = बेचें
 wallet_receive_collection = संग्रह प्राप्त करें
 wallet_more = अधिक
+wallet_backup = बैकअप
+wallet_advanced = उन्नत
 wallet_import_contract_address_field = कॉन्ट्रैक्ट या टोकन ID
 wallet_import_address_warning = आप इस पते के लिए शेष राशि और लेनदेन देख सकते हैं, लेकिन **धन भेज या बेच नहीं सकते**।
 wallet_deposit = जमा
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = अमान्य गुप्त �
 errors_import_invalid_private_key = अमान्य प्राइवेट की
 errors_keystore_access = इस डिवाइस पर इस वॉलेट की कुंजियों तक पहुँच नहीं हो सकी। यदि आपके पास रिकवरी फ़्रेज़ है, तो इस वॉलेट को हटाकर दोबारा इम्पोर्ट करें और एक्सेस बहाल करें।
 errors_wallet_account_missing = इस वॉलेट में इस नेटवर्क के लिए कोई खाता नहीं है
+errors_invalid_request = यह अनुरोध अमान्य है और पूरा नहीं किया जा सकता।
 errors_invalid_url = अमान्य यूआरएल
 errors_error_occurred = एक त्रुटि पाई गई!
 errors_invalid_network_id = अमान्य नेटवर्क आईडी
@@ -239,7 +243,8 @@ errors_dust_threshold = लेन-देन विफल रहा क्यो�
 errors_swap_no_quote_available = कोई कोट उपलब्ध नहीं है।
 errors_swap_not_supported_asset = समर्थित परिसंपत्ति नहीं.
 errors_connections_no_supported_wallets = कोई समर्थित वॉलेट उपलब्ध नहीं है.
-errors_connections_unsupported_chain = प्रदान की गई श्रृंखला समर्थित नहीं है.
+errors_connections_unsupported_chain = इस कनेक्शन के लिए ऐसा नेटवर्क चाहिए जो समर्थित नहीं है।
+errors_connections_unsupported_features = इस कनेक्शन के लिए ऐसी सुविधाएँ चाहिए जो समर्थित नहीं हैं।
 errors_authentication_unavailable = इस डिवाइस पर प्रमाणीकरण सेट नहीं है। डिवाइस सेटिंग्स में बायोमेट्रिक्स या पासकोड चालू करें।
 errors_authentication_locked_out = बहुत अधिक असफल प्रयास। कृपया बाद में फिर प्रयास करें।
 errors_authentication_failed = प्रमाणीकरण विफल रहा। कृपया फिर प्रयास करें।
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = अनुमतियां
 wallet_connect_permissions_view_balance = अपना बैलेंस और गतिविधि देखें
 wallet_connect_permissions_approval_requests = अनुमोदन अनुरोध भेजें
 wallet_connect_request_expired = अनुरोध की समय-सीमा समाप्त
+wallet_connect_return_to_app = %@ पर वापस जाएँ
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = यदि आप अपनी नि
 private_key_do_not_share_title = अपनी निजी कुंजी साझा न करें!
 private_key_do_not_share_description = यदि किसी के पास आपकी निजी कुंजी है तो इस खाते पर उनका पूरा नियंत्रण होगा!
 private_key_screenshot_detected_description = स्क्रीनशॉट अन्य ऐप्स के लिए सुलभ हो सकते हैं, यदि वे इस तरह से सहेजे गए तो वे आपकी निजी कुंजी को खतरे में डाल सकते हैं।
+private_key_export_reminder_intro = आपकी निजी कुंजी इस खाते तक पूरी पहुंच देती है।
+private_key_export_reminder_keep_safe_subtitle = जिसके पास यह है, वह इस खाते का उपयोग कर सकता है।
+private_key_export_reminder_do_not_share_subtitle = किसी भी व्यक्ति, वेबसाइट या ऐप को इसे नहीं मांगना चाहिए।
+private_key_export_reminder_no_recovery_title = हम चोरी हुए फंड वापस नहीं ला सकते
+private_key_export_reminder_no_recovery_subtitle = अगर कोई आपके फंड ले जाता है, तो उन्हें लौटाया नहीं जा सकता।
+private_key_scope_shared = यह कुंजी %@ नेटवर्क पर आपके खातों को भी नियंत्रित करती है।
+private_key_accounts_info = आपका गुप्त वाक्यांश इन खातों का पहले से बैकअप रखता है। किसी दूसरे वॉलेट में एक खाता इस्तेमाल करने के लिए ही कुंजी एक्सपोर्ट करें।
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = बेचें %@
 
 # Info
 
-info_region_unavailable_description = यह सुविधा आपके क्षेत्र में उपलब्ध नहीं है। उपलब्धता स्थानीय नियमों और सेवा प्रदाताओं की आवश्यकताओं पर निर्भर करती है।
+info_region_unavailable_description = यह सुविधा आपके क्षेत्र (%@) में उपलब्ध नहीं है। उपलब्धता स्थानीय नियमों और सेवा प्रदाताओं की आवश्यकताओं पर निर्भर करती है। आपका क्षेत्र आपके IP पते से तय किया जाता है।
 
 info_network_fee_title = नेटवर्क शुल्क
 info_watch_wallet_title = वॉलेट देखें
@@ -577,10 +590,12 @@ info_payment_verification_title = भुगतान सत्यापन
 info_payment_verification_description = व्यापारी को भुगतान से पहले अतिरिक्त जानकारी आवश्यक है।
 info_network_fee_description = %@ नेटवर्क पर प्रत्येक लेनदेन के लिए आपके लेनदेन को संसाधित करने के लिए खनिकों को भुगतान किए जाने वाले %@ शुल्क की आवश्यकता होती है, Gem Wallet की नहीं। नेटवर्क शुल्क नेटवर्क उपयोग के आधार पर भिन्न होता है।
 info_transaction_error_description = अपर्याप्त धनराशि, अमान्य इनपुट या नेटवर्क द्वारा अस्वीकृति जैसी किसी त्रुटि के कारण लेनदेन पूरा नहीं हो सका। कृपया विवरण की समीक्षा करें और पुनः प्रयास करें।
+info_transaction_refunded_description = स्वैप पूरा नहीं हो सका, इसलिए प्रदाता ने राशि आपके बटुए में वापस भेज दी।
 info_transaction_pending_description = लेन-देन सबमिट कर दिया गया है और नेटवर्क पर पुष्टि की प्रतीक्षा कर रहा है। प्रसंस्करण समय अलग-अलग हो सकता है। कृपया अपडेट के लिए वापस जाँच करें।
 info_estimated_confirmation_description = यह अनुमान लेन-देन शुल्क और मौजूदा %@ नेटवर्क गतिविधि पर आधारित है। वास्तविक पुष्टि समय बदल सकता है और इसकी गारंटी नहीं है।
 info_transaction_success_description = लेन-देन पूरा हो गया है और नेटवर्क पर इसकी पुष्टि हो गई है। आप इसकी स्थिति सत्यापित करने के लिए विवरण की समीक्षा कर सकते हैं।
 info_lock_time_description = लॉक टाइम, जिसे अनबॉन्डिंग या अनफ़्रीज़िंग अवधि भी कहा जाता है, वह अवधि है जिसके दौरान अनस्टेक करने का निर्णय लेने के बाद स्टेक की गई संपत्तियों तक पहुंच नहीं होती।
+info_stake_activating_description = आपका स्टेक प्राप्त हो गया है और इसे रिवॉर्ड कमाने के लिए तैयार किया जा रहा है। यह आपकी किसी कार्रवाई के बिना सक्रिय हो जाएगा; प्रतीक्षा नेटवर्क और स्टेकिंग प्रदाता पर निर्भर करती है।
 info_price_impact_description = मूल्य प्रभाव आपके व्यापार आकार के कारण टोकन मूल्य में होने वाला परिवर्तन है। उच्च मूल्य प्रभाव का मतलब है कि आपको कम तरलता या बड़े ऑर्डर आकार के कारण कम टोकन प्राप्त होते हैं।
 info_slippage_description = स्लिपेज से तात्पर्य किसी व्यापार की अपेक्षित कीमत और उस वास्तविक कीमत, जिस पर वह व्यापार निष्पादित होता है, के बीच के अंतर से है।
 info_asset_status_unverified_description = असत्यापित टोकन को विश्वसनीय तृतीय-पक्ष सेवाओं द्वारा पर्याप्त रूप से सत्यापित नहीं किया गया है। वे एयरड्रॉप, ट्रांसफ़र या मैन्युअल आयात के कारण आपके वॉलेट में दिखाई दे सकते हैं।
@@ -723,7 +738,7 @@ rewards_title = पुरस्कार
 rewards_share_text = मेरे रेफरल लिंक से Gem Wallet से जुड़ें और पुरस्कार कमाएं: %@
 rewards_my_referral_code = मेरा रेफरल कोड
 rewards_invite_friends_title = मित्रों को आमंत्रित करें
-rewards_invite_friends_description = जुड़ने वाले हर दोस्त के लिए %@ अंक कमाएं।
+rewards_invite_friends_description = जुड़ने वाले हर दोस्त के लिए %@ कमाएं।
 rewards_referral_code = रेफरल कोड
 rewards_invited_by = द्वारा आमंत्रित
 rewards_points = अंक

@@ -35,23 +35,26 @@ struct ImportWalletScene: View {
                         .accessibilityIdentifier("import_kinds")
                     }
                     HStack {
-                        Group {
-                            if #available(iOS 26.0, *), model.highlightsWords {
-                                PhraseTextEditor(model: PhraseTextEditorViewModel(placeholder: model.importType.description, input: model.inputModel))
-                            } else if #available(iOS 18.0, *) {
-                                PhraseTextField(title: model.importType.description, model: $model.inputModel)
-                            } else {
-                                TextField(model.importType.description, text: $model.inputModel.text, axis: .vertical)
+                        CaptureProtectedView {
+                            Group {
+                                if #available(iOS 26.0, *), model.highlightsWords {
+                                    PhraseTextEditor(model: PhraseTextEditorViewModel(placeholder: model.importType.description, input: model.inputModel))
+                                } else if #available(iOS 18.0, *) {
+                                    PhraseTextField(title: model.importType.description, model: $model.inputModel)
+                                } else {
+                                    TextField(model.importType.description, text: $model.inputModel.text, axis: .vertical)
+                                }
                             }
+                            .accessibilityIdentifier("importInputField")
+                            .autocorrectionDisabled(true)
+                            .textInputAutocapitalization(.never)
+                            .lineLimit(8)
+                            .keyboardType(.asciiCapable)
+                            .frame(minHeight: 80, alignment: .top)
+                            .focused($focusedField, equals: .input)
+                            .padding(.top, .space12)
                         }
-                        .accessibilityIdentifier("importInputField")
-                        .autocorrectionDisabled(true)
-                        .textInputAutocapitalization(.never)
-                        .lineLimit(8)
-                        .keyboardType(.asciiCapable)
-                        .frame(minHeight: 80, alignment: .top)
-                        .focused($focusedField, equals: .input)
-                        .padding(.top, .space12)
+                        .frame(maxWidth: .infinity)
 
                         if model.showsNameRecord {
                             NameRecordView(model: model.nameRecordViewModel)
@@ -88,7 +91,7 @@ struct ImportWalletScene: View {
                         state: model.buttonState,
                         action: onSelectActionButton,
                     )
-                    .frame(height: .scene.button.height)
+                    .frame(minHeight: .scene.button.height)
                     .frame(maxWidth: .scene.button.maxWidth)
                 }
                 .frame(maxWidth: .infinity)
@@ -117,6 +120,7 @@ struct ImportWalletScene: View {
         }
         .sheet(isPresented: $model.isPresentingScanner) {
             QRScannerNavigationStack(scanType: scanType, action: model.onHandleScan)
+                .protectFromScreenRecording()
         }
         .onChange(of: model.inputModel.text, model.onChangeInput)
         .taskOnce {

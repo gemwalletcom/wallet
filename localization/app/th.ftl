@@ -6,6 +6,7 @@ common_done = เสร็จแล้ว
 common_add = เพิ่ม
 common_close = ปิด
 common_back = ย้อนกลับ
+common_available_in = ใช้ได้ในอีก %@
 common_maximum_value = ค่าสูงสุดคือ %@
 common_minimum_value = ค่าต่ำสุดคือ %@
 common_secret_phrase = วลีลับ
@@ -100,6 +101,8 @@ wallet_add_token_title = เพิ่มโทเค็น
 wallet_sell = ขาย
 wallet_receive_collection = รับการรวบรวม
 wallet_more = มากกว่า
+wallet_backup = สำรองข้อมูล
+wallet_advanced = ขั้นสูง
 wallet_import_contract_address_field = สัญญาหรือรหัสโทเคน
 wallet_import_address_warning = คุณสามารถดูยอดคงเหลือและธุรกรรมสำหรับที่อยู่นี้ แต่ **ไม่สามารถส่งหรือขายเงินได้**
 wallet_deposit = เงินฝาก
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = คำวลีลับไม่ถ�
 errors_import_invalid_private_key = คีย์ส่วนตัวไม่ถูกต้อง
 errors_keystore_access = ไม่สามารถเข้าถึงคีย์ของกระเป๋าเงินนี้บนอุปกรณ์นี้ได้ หากคุณมีวลีกู้คืน ให้ลบกระเป๋าเงินนี้แล้วนำเข้าใหม่เพื่อกู้คืนการเข้าถึง
 errors_wallet_account_missing = กระเป๋าเงินนี้ไม่มีบัญชีสำหรับเครือข่ายนี้
+errors_invalid_request = คำขอนี้ไม่ถูกต้องและไม่สามารถดำเนินการให้เสร็จสมบูรณ์ได้
 errors_invalid_url = URL ไม่ถูกต้อง
 errors_error_occurred = เกิดข้อผิดพลาด!
 errors_invalid_network_id = รหัสเครือข่ายไม่ถูกต้อง
@@ -239,7 +243,8 @@ errors_dust_threshold = ธุรกรรมล้มเหลวเนื่�
 errors_swap_no_quote_available = ไม่มีราคาเสนอให้ใช้งาน
 errors_swap_not_supported_asset = ไม่รองรับสินทรัพย์นี้
 errors_connections_no_supported_wallets = ไม่มีกระเป๋าเงินที่รองรับ
-errors_connections_unsupported_chain = ไม่รองรับโซ่ที่ให้มา
+errors_connections_unsupported_chain = การเชื่อมต่อนี้ต้องใช้เครือข่ายที่ไม่รองรับ
+errors_connections_unsupported_features = การเชื่อมต่อนี้ต้องใช้ฟีเจอร์ที่ไม่รองรับ
 errors_authentication_unavailable = อุปกรณ์นี้ยังไม่ได้ตั้งค่าการยืนยันตัวตน เปิดไบโอเมตริกซ์หรือรหัสผ่านในการตั้งค่าอุปกรณ์
 errors_authentication_locked_out = ลองไม่สำเร็จหลายครั้งเกินไป โปรดลองใหม่ภายหลัง
 errors_authentication_failed = การยืนยันตัวตนล้มเหลว โปรดลองอีกครั้ง
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = สิทธิ์การเข้าถึ
 wallet_connect_permissions_view_balance = ตรวจสอบยอดเงินคงเหลือและกิจกรรมของคุณ
 wallet_connect_permissions_approval_requests = ส่งคำขออนุมัติ
 wallet_connect_request_expired = คำขอหมดอายุแล้ว
+wallet_connect_return_to_app = กลับไปที่ %@
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = หากคุณทำคีย์
 private_key_do_not_share_title = อย่าเปิดเผยคีย์ส่วนตัวของคุณ!
 private_key_do_not_share_description = หากมีใครมีคีย์ส่วนตัวของคุณ พวกเขาจะควบคุมบัญชีนี้ได้อย่างเต็มที่!
 private_key_screenshot_detected_description = ภาพหน้าจออาจเข้าถึงได้จากแอปอื่น หากบันทึกในลักษณะนี้ อาจทำให้คีย์ส่วนตัวของคุณตกอยู่ในความเสี่ยง
+private_key_export_reminder_intro = คีย์ส่วนตัวของคุณให้สิทธิ์เข้าถึงบัญชีนี้ได้ทั้งหมด
+private_key_export_reminder_keep_safe_subtitle = ใครก็ตามที่มีคีย์นี้สามารถใช้บัญชีนี้ได้
+private_key_export_reminder_do_not_share_subtitle = ไม่ควรมีบุคคล เว็บไซต์ หรือแอปใดขอคีย์นี้จากคุณ
+private_key_export_reminder_no_recovery_title = เราไม่สามารถย้อนกลับการโจรกรรมได้
+private_key_export_reminder_no_recovery_subtitle = หากมีผู้นำเงินของคุณไป จะไม่สามารถคืนได้
+private_key_scope_shared = คีย์นี้ยังควบคุมบัญชีของคุณบนเครือข่าย %@ ด้วย
+private_key_accounts_info = วลีลับของคุณสำรองบัญชีเหล่านี้ไว้แล้ว ส่งออกคีย์เฉพาะเมื่อต้องการใช้บัญชีเดียวในกระเป๋าเงินอื่น
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = ขาย %@
 
 # Info
 
-info_region_unavailable_description = ฟีเจอร์นี้ไม่พร้อมให้บริการในภูมิภาคของคุณ ความพร้อมให้บริการขึ้นอยู่กับกฎในท้องถิ่นและข้อกำหนดของผู้ให้บริการ
+info_region_unavailable_description = ฟีเจอร์นี้ไม่พร้อมให้บริการในภูมิภาคของคุณ (%@) ความพร้อมให้บริการขึ้นอยู่กับกฎในท้องถิ่นและข้อกำหนดของผู้ให้บริการ ภูมิภาคของคุณระบุจากที่อยู่ IP ของคุณ
 
 info_network_fee_title = ค่าธรรมเนียมเครือข่าย
 info_watch_wallet_title = ดูกระเป๋าเงิน
@@ -577,10 +590,12 @@ info_payment_verification_title = การยืนยันตัวตนส�
 info_payment_verification_description = ผู้ขายต้องการข้อมูลเพิ่มเติมก่อนการชำระเงิน
 info_network_fee_description = ทุกธุรกรรมบนเครือข่าย %@ ต้องเสียค่าธรรมเนียมเป็น %@ ที่จ่ายให้กับนักขุดเพื่อดำเนินการธุรกรรมของคุณ ไม่ใช่ Gem Wallet ค่าธรรมเนียมเครือข่ายจะแตกต่างกันไปตามการใช้งานเครือข่าย
 info_transaction_error_description = ไม่สามารถทำธุรกรรมให้เสร็จสมบูรณ์ได้เนื่องจากเกิดข้อผิดพลาด เช่น เงินไม่เพียงพอ ข้อมูลที่ป้อนไม่ถูกต้อง หรือเครือข่ายปฏิเสธ โปรดตรวจสอบรายละเอียดและลองอีกครั้ง
+info_transaction_refunded_description = ไม่สามารถทำการแลกเปลี่ยนให้เสร็จสมบูรณ์ได้ ผู้ให้บริการจึงคืนเงินไปยังกระเป๋าเงินของคุณ
 info_transaction_pending_description = ธุรกรรมได้รับการส่งแล้วและกำลังรอการยืนยันบนเครือข่าย เวลาในการประมวลผลอาจแตกต่างกัน โปรดตรวจสอบอีกครั้งเพื่อดูการอัปเดต
 info_estimated_confirmation_description = การประมาณนี้อ้างอิงจากค่าธรรมเนียมธุรกรรมและกิจกรรมปัจจุบันของเครือข่าย %@ เวลายืนยันจริงอาจเปลี่ยนแปลงและไม่สามารถรับประกันได้
 info_transaction_success_description = ธุรกรรมเสร็จสมบูรณ์และได้รับการยืนยันบนเครือข่ายแล้ว คุณสามารถตรวจสอบรายละเอียดเพื่อยืนยันสถานะได้
 info_lock_time_description = เวลาล็อคหรือที่เรียกว่าช่วงปลดพันธะหรือยกเลิกการแช่แข็งคือระยะเวลาที่ไม่สามารถเข้าถึงสินทรัพย์ที่สเตคไว้ได้หลังจากที่คุณตัดสินใจเลิกสเตค
+info_stake_activating_description = ได้รับสเตกของคุณแล้วและกำลังเตรียมพร้อมเพื่อรับรางวัล สเตกจะเปลี่ยนเป็นใช้งานอยู่โดยคุณไม่ต้องทำอะไร ระยะเวลารอขึ้นอยู่กับเครือข่ายและผู้ให้บริการสเตกกิ้ง
 info_price_impact_description = ผลกระทบต่อราคาคือการเปลี่ยนแปลงของราคาโทเค็นที่เกิดจากขนาดการซื้อขายของคุณ ผลกระทบต่อราคาที่สูงขึ้นหมายความว่าคุณได้รับโทเค็นน้อยลงเนื่องจากสภาพคล่องต่ำหรือขนาดคำสั่งซื้อที่ใหญ่
 info_slippage_description = ความสลิปเพจหมายถึงความแตกต่างระหว่างราคาที่คาดหวังของการซื้อขายและราคาจริงที่ดำเนินการ
 info_asset_status_unverified_description = โทเค็นที่ไม่ได้รับการตรวจสอบนั้นไม่ได้รับการตรวจสอบอย่างเพียงพอโดยบริการบุคคลที่สามที่เชื่อถือได้ โทเค็นเหล่านี้อาจปรากฏในกระเป๋าเงินของคุณเนื่องจากการส่งทางอากาศ การโอน หรือการนำเข้าด้วยตนเอง
@@ -723,7 +738,7 @@ rewards_title = รางวัล
 rewards_share_text = เข้าร่วม Gem Wallet ใช้ลิงก์แนะนำของฉันเพื่อรับรางวัล: %@
 rewards_my_referral_code = รหัสแนะนำของฉัน
 rewards_invite_friends_title = เชิญเพื่อนๆ
-rewards_invite_friends_description = รับ %@ คะแนนสำหรับเพื่อนแต่ละคนที่เข้าร่วม
+rewards_invite_friends_description = รับ %@ สำหรับเพื่อนแต่ละคนที่เข้าร่วม
 rewards_referral_code = รหัสแนะนำ
 rewards_invited_by = ได้รับเชิญจาก
 rewards_points = คะแนน

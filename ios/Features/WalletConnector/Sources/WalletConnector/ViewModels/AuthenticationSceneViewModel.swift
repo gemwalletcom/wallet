@@ -1,0 +1,167 @@
+// Copyright (c). Gem Wallet. All rights reserved.
+
+import Components
+import Foundation
+import func Gemstone.applicationConnectionRow
+import struct Gemstone.GemAuthenticationPreview
+import struct Gemstone.GemConnectionRow
+import struct Gemstone.GemGroup
+import enum Gemstone.GemListRow
+import enum Gemstone.GemServiceError
+import protocol Gemstone.GemSignMessageServiceProtocol
+import struct Gemstone.GemWalletRow
+import func Gemstone.signerFailure
+import func Gemstone.walletRow
+import func Gemstone.walletSections
+import GemstonePrimitives
+import Localization
+import Primitives
+import PrimitivesComponents
+import Style
+import WalletConnectorService
+
+@Observable
+@MainActor
+public final class AuthenticationSceneViewModel {
+    private let service: any GemSignMessageServiceProtocol
+    private let request: WCAuthenticationRequest
+    private let confirmTransferDelegate: TransferDataCallback.ConfirmTransferDelegate
+    private let connection: GemConnectionRow
+    private var approval: Result<AuthenticationApproval, any Error>
+
+    var walletSelectorModel: SelectableListViewModel<GemWalletRow> {
+        didSet { approval = Self.approval(request: request, wallet: selectedWallet, service: service) }
+    }
+
+    public var presentedSheet: SignMessageSheet?
+    public var isPresentingAlertMessage: AlertMessage?
+    private var isSigning = false
+
+    public init(
+        service: any GemSignMessageServiceProtocol,
+        request: WCAuthenticationRequest,
+        confirmTransferDelegate: @escaping TransferDataCallback.ConfirmTransferDelegate,
+    ) {
+        self.service = service
+        self.request = request
+        self.confirmTransferDelegate = confirmTransferDelegate
+        connection = applicationConnectionRow(metadata: request.proposal.metadata.toGem())
+        walletSelectorModel = SelectableListViewModel(
+            sections: walletSections(wallets: request.proposal.wallets.map { $0.listItem.toGem() }, currentWalletId: nil),
+            selectedRow: walletRow(wallet: request.proposal.defaultWallet.toGem()),
+        )
+        approval = Self.approval(request: request, wallet: request.proposal.defaultWallet, service: service)
+        if case let .failure(error) = approval {
+            isPresentingAlertMessage = AlertMessage(error: error)
+        }
+    }
+
+    var title: String {
+        preview?.title.text ?? Localized.WalletConnect.Connect.title
+    }
+
+    var buttonTitle: String {
+        Localized.Transfer.confirm
+    }
+
+    var appPreview: AppPreviewModel {
+        AppPreviewModel(
+            assetImage: AssetImage(imageURL: connection.iconUrl.flatMap(URL.init(string:))),
+            name: connection.title,
+            subtitleSymbol: connection.host,
+        )
+    }
+
+    var sections: [GemGroup] {
+        preview?.sections ?? []
+    }
+
+    var primaryPayloadFields: [GemListRow] {
+        preview?.primaryFields ?? []
+    }
+
+    var secondaryPayloadFields: [GemListRow] {
+        preview?.secondaryFields ?? []
+    }
+
+    var hasPayloadFields: Bool {
+        primaryPayloadFields.isNotEmpty || secondaryPayloadFields.isNotEmpty
+    }
+
+    var messageText: String? {
+        preview?.text
+    }
+
+    public var buttonState: ButtonState {
+        guard case .success = approval else {
+            return .disabled
+        }
+        return isSigning ? .loading() : .normal
+    }
+}
+
+// MARK: - Actions
+
+public extension AuthenticationSceneViewModel {
+    func onSelectPayloadAddress(_ address: String) {
+        guard let preview else { return }
+        presentedSheet = .addressDetails(ChainAddress(chain: Chain(core: preview.message.chain), address: address))
+    }
+
+    func onViewPayloadDetails() {
+        presentedSheet = .payloadDetails
+    }
+
+    func onSign(onComplete: @escaping () -> Void) {
+        guard !isSigning, case let .success(approval) = approval else { return }
+        isSigning = true
+        Task {
+            do {
+                let signature = try await service.sign(walletId: approval.wallet.toGem().id, message: approval.preview.message)
+                try await request.approve(approval.wallet, signature)
+                confirmTransferDelegate(.success(signature))
+                onComplete()
+            } catch {
+                isSigning = false
+                guard let error = error as? GemServiceError, case .reject = signerFailure(error: error.text()) else {
+                    isPresentingAlertMessage = AlertMessage(error: error)
+                    return
+                }
+                confirmTransferDelegate(.failure(error))
+                onComplete()
+            }
+        }
+    }
+}
+
+// MARK: - Private
+
+private extension AuthenticationSceneViewModel {
+    var selectedWallet: Wallet {
+        let selectedId = walletSelectorModel.selectedItems.first?.id.id
+        return request.proposal.wallets.first { $0.id.id == selectedId } ?? request.proposal.defaultWallet
+    }
+
+    var preview: GemAuthenticationPreview? {
+        try? approval.get().preview
+    }
+
+    static func approval(request: WCAuthenticationRequest, wallet: Wallet, service: any GemSignMessageServiceProtocol) -> Result<AuthenticationApproval, any Error> {
+        Result {
+            try AuthenticationApproval(
+                wallet: wallet,
+                preview: service.authenticationPreview(
+                    message: request.message(wallet),
+                    proposal: request.proposal.toGem(),
+                    walletId: wallet.toGem().id,
+                    status: request.verificationStatus.toGem(),
+                ),
+            )
+        }
+    }
+}
+
+private struct AuthenticationApproval {
+    let wallet: Wallet
+    let preview: GemAuthenticationPreview
+}

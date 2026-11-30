@@ -33,7 +33,6 @@ pub(crate) mod testkit;
 pub mod transaction_state;
 pub mod transfer_amount;
 pub mod url_action;
-pub mod wallet_connect;
 
 use alien::AlienError;
 
@@ -42,7 +41,7 @@ uniffi::setup_scaffolding!("gemstone");
 #[derive(Debug, PartialEq, Eq, uniffi::Error)]
 pub enum GemstoneError {
     AnyError { msg: String },
-    SignerError { error: signer::GemSignerError, msg: String },
+    SignerError { error: primitives::SignerError, msg: String },
     Cancelled,
 }
 

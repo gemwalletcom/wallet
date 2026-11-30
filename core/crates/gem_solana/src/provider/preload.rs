@@ -1,17 +1,20 @@
 use async_trait::async_trait;
 use chain_traits::{ChainTransactionLoad, TransactionFeeOperation};
+use futures::TryFutureExt;
 use std::error::Error;
 
 use crate::constants::{DEFAULT_GAS_LIMIT, DEFAULT_SWAP_GAS_LIMIT};
-use crate::provider::preload_mapper::{calculate_fee_rates, calculate_transaction_fee};
+use crate::provider::preload_mapper::{calculate_fee_rates, calculate_transaction_fee, recipient_mint};
 use gem_client::Client;
-use primitives::{Chain, FeeRate, SolanaNftStandard, SolanaTokenProgramId, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput};
+use primitives::{FeeRate, SolanaNftStandard, SolanaTokenProgramId, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput};
 
 use crate::{
-    METAPLEX_CORE_PROGRAM, get_token_program_id_by_address,
+    METAPLEX_CORE_PROGRAM, SolanaTokenProgramIdExt, get_token_program_id_by_address,
     metaplex::metadata::Metadata,
     metaplex_core,
+    models::AccountData,
     rpc::{SolanaClient, SolanaProvider},
+    token_account::get_token_account,
 };
 
 struct SolanaNftPreload {
@@ -42,23 +45,17 @@ impl<C: Client + Clone> ChainTransactionLoad for SolanaProvider<C> {
             _ => (sender_address.as_str(), destination_address.as_str()),
         };
 
-        let (sender_mint, recipient_mint, token_program, nft) = match &input_type {
+        let (sender_mint, token_program, nft) = match &input_type {
             TransactionInputType::TransferNft { nft_asset, .. } => {
                 let SolanaNftPreload { token_program, standard } = self.detect_solana_nft(&nft_asset.token_id).await?;
-                let mint = token_program.is_some().then_some(nft_asset.token_id.as_str());
-                (mint, mint, token_program, Some(standard))
+                (token_program.is_some().then_some(nft_asset.token_id.as_str()), token_program, Some(standard))
             }
             _ => {
                 let source = input_type.get_asset();
-                let recipient = input_type.get_recipient_asset();
-                let sender_mint = source.id.token_id.as_deref();
-                let recipient_mint = match recipient.chain() {
-                    Chain::Solana => recipient.id.token_id.as_deref(),
-                    _ => None,
-                };
-                (sender_mint, recipient_mint, SolanaTokenProgramId::from_asset_type(&source.asset_type), None)
+                (source.id.token_id.as_deref(), SolanaTokenProgramId::from_asset_type(&source.asset_type), None)
             }
         };
+        let recipient_mint = recipient_mint(&input_type, token_program.as_ref());
 
         let sender_token_future = async {
             match sender_mint {
@@ -67,13 +64,31 @@ impl<C: Client + Clone> ChainTransactionLoad for SolanaProvider<C> {
             }
         };
         let recipient_token_future = async {
-            match recipient_mint {
-                Some(mint) => self.find_token_account(recipient_lookup, mint).await,
-                None => Ok(None),
+            match (&input_type, recipient_mint, &token_program) {
+                (TransactionInputType::Swap { .. }, Some(mint), _) | (_, Some(mint), None) => Ok(self.find_token_account(recipient_lookup, mint).await?),
+                (_, Some(mint), Some(token_program)) => {
+                    let token_program = token_program.program_id().to_base58();
+                    let address = get_token_account(recipient_lookup, mint, &token_program)?;
+                    let account = self.get_account_info_base64(&address).await?.value;
+                    Ok(token_account_address(address, account, &token_program))
+                }
+                (_, None, _) => Ok(None),
             }
         };
 
-        let (block_hash, sender_token_address, recipient_token_address) = futures::try_join!(self.get_latest_blockhash(), sender_token_future, recipient_token_future)?;
+        let destination_balance_future = async {
+            match &input_type {
+                TransactionInputType::Transfer { .. } | TransactionInputType::Payment { .. } => self.get_balance(&destination_address).await.map(Some),
+                _ => Ok(None),
+            }
+        };
+
+        let (block_hash, sender_token_address, recipient_token_address, destination_balance) = futures::try_join!(
+            self.get_latest_blockhash().err_into::<Box<dyn Error + Sync + Send>>(),
+            sender_token_future.err_into(),
+            recipient_token_future,
+            destination_balance_future.err_into()
+        )?;
 
         if let TransactionInputType::TransferNft { .. } = input_type
             && sender_mint.is_some()
@@ -89,11 +104,12 @@ impl<C: Client + Clone> ChainTransactionLoad for SolanaProvider<C> {
             nft,
             block_hash: block_hash.value.blockhash,
             references,
+            is_destination_address_exist: destination_balance.map(|balance| balance.value > 0),
         })
     }
 
     async fn get_transaction_load(&self, input: TransactionLoadInput) -> Result<TransactionLoadData, Box<dyn Error + Sync + Send>> {
-        let fee = calculate_transaction_fee(&input.input_type, &input.gas_price, input.metadata.get_recipient_token_address()?);
+        let fee = calculate_transaction_fee(&input.input_type, &input.gas_price, input.metadata.get_recipient_token_address()?, input.metadata.get_solana_token_program_id()?.as_ref());
         Ok(TransactionLoadData { fee, metadata: input.metadata })
     }
 
@@ -103,10 +119,15 @@ impl<C: Client + Clone> ChainTransactionLoad for SolanaProvider<C> {
     }
 }
 
+fn token_account_address(address: String, account: Option<AccountData>, token_program: &str) -> Option<String> {
+    account.filter(|account| account.owner == token_program).map(|_| address)
+}
+
 #[cfg(feature = "rpc")]
 impl<C: Client + Clone> SolanaClient<C> {
     async fn detect_solana_nft(&self, mint: &str) -> Result<SolanaNftPreload, Box<dyn Error + Sync + Send>> {
-        let account = self.get_account_info_base64(mint).await?.value.ok_or("Solana NFT account not found")?;
+        let (account, metadata) = futures::join!(self.get_account_info_base64(mint), self.get_metaplex_metadata(mint));
+        let account = account?.value.ok_or("Solana NFT account not found")?;
         if account.owner == METAPLEX_CORE_PROGRAM {
             let data = account.data.first().ok_or("missing Metaplex Core asset data")?;
             let collection = metaplex_core::decode_asset(data)?.collection().map(|pubkey| pubkey.to_base58());
@@ -116,8 +137,7 @@ impl<C: Client + Clone> SolanaClient<C> {
             });
         }
         let token_program = get_token_program_id_by_address(&account.owner).ok_or_else(|| format!("unsupported Solana NFT owner program: {}", account.owner))?;
-        let metadata = self.get_metaplex_metadata(mint).await.ok();
-        let standard = match metadata.filter(Metadata::is_programmable) {
+        let standard = match metadata.ok().filter(Metadata::is_programmable) {
             Some(metadata) => SolanaNftStandard::ProgrammableNonFungible {
                 rule_set: metadata.rule_set().map(|pubkey| pubkey.to_base58()),
             },
@@ -127,6 +147,23 @@ impl<C: Client + Clone> SolanaClient<C> {
             token_program: Some(token_program),
             standard,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{SYSTEM_PROGRAM_ID, TOKEN_PROGRAM, TOKEN_PROGRAM_2022};
+
+    #[test]
+    fn test_token_account_address_counts_only_accounts_the_token_program_owns() {
+        let account = |owner: &str| AccountData { data: vec![], owner: owner.to_string() };
+        let address = "Ffeie177PRngys3SwNH44AYdT9yExm63GAmTXHdmL1k1".to_string();
+
+        assert_eq!(token_account_address(address.clone(), Some(account(TOKEN_PROGRAM)), TOKEN_PROGRAM), Some(address.clone()));
+        assert_eq!(token_account_address(address.clone(), Some(account(SYSTEM_PROGRAM_ID)), TOKEN_PROGRAM), None);
+        assert_eq!(token_account_address(address.clone(), Some(account(TOKEN_PROGRAM_2022)), TOKEN_PROGRAM), None);
+        assert_eq!(token_account_address(address, None, TOKEN_PROGRAM), None);
     }
 }
 
@@ -164,6 +201,24 @@ mod chain_integration_tests {
         assert!(result.get_sender_token_address()?.is_none());
         assert!(result.get_recipient_token_address()?.is_none());
         assert_eq!(result.get_solana_references()?, references);
+        assert!(result.get_is_destination_address_exist()?);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_get_solana_transaction_preload_transfer_sol_to_empty_address() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let client = create_solana_test_client();
+        let input = TransactionPreloadInput {
+            input_type: TransactionInputType::Transfer { asset: Asset::mock_sol() },
+            sender_address: TEST_SOLANA_SENDER.to_string(),
+            destination_address: TEST_EMPTY_ADDRESS.to_string(),
+            references: vec![],
+        };
+
+        let result = client.get_transaction_preload(input).await?;
+
+        assert!(!result.get_is_destination_address_exist()?);
 
         Ok(())
     }

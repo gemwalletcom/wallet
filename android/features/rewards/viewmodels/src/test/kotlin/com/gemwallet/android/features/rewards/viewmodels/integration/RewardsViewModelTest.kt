@@ -26,6 +26,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,7 +48,6 @@ import uniffi.gemstone.GemLoadState
 import uniffi.gemstone.GemRewardsServiceInterface
 import uniffi.gemstone.GemServiceException
 import uniffi.gemstone.RewardStatus
-import uniffi.gemstone.Rewards
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -73,9 +73,9 @@ class RewardsViewModelTest {
         every { getString(any(), *anyVararg()) } answers { "string:${firstArg<Int>()}" }
     }
     private val service = mockk<GemRewardsServiceInterface> {
-        every { isAvailable() } returns true
+        every { unavailableTopic() } returns null
         coEvery { refresh(any()) } answers { mockGemRewardsResult(walletId = firstArg(), state = GemLoadState.Data, rewards = rewards()) }
-        coEvery { useReferralCode(any(), any()) } returns rewards(usedReferralCode = "friend", verifyAfter = 4_102_444_800)
+        coEvery { useReferralCode(any(), any()) } returns rewards(usedReferralCode = "friend", verifyAfter = System.currentTimeMillis() - 60_000)
     }
 
     @Test
@@ -90,6 +90,7 @@ class RewardsViewModelTest {
             runCurrent()
 
             assertEquals("friend", viewModel.pendingReferral.value?.code)
+            assertEquals(true, viewModel.pendingReferral.value?.isEnabled)
             coVerify { service.useReferralCode(wallet.id.id, "friend") }
         } finally {
             viewModel.viewModelScope.cancel()
@@ -116,6 +117,11 @@ class RewardsViewModelTest {
     fun `choosing a wallet loads that wallet instead of keeping the previous code`() = runTest(testDispatcher) {
         wallets.value = listOf(wallet, secondWallet)
         coEvery { service.refresh(wallet.id.id) } returns mockGemRewardsResult(walletId = wallet.id.id, state = GemLoadState.Data, rewards = rewards(code = "first"))
+        val secondLoaded = CompletableDeferred<Unit>()
+        coEvery { service.refresh(secondWallet.id.id) } coAnswers {
+            secondLoaded.await()
+            mockGemRewardsResult(walletId = secondWallet.id.id, state = GemLoadState.Data, rewards = rewards(code = "second"))
+        }
         val viewModel = createViewModel()
 
         try {
@@ -128,6 +134,10 @@ class RewardsViewModelTest {
             assertEquals(secondWallet.id.id, viewModel.wallet.value?.id)
             assertNull("the first wallet's code must not follow the selection", viewModel.referralLink.value)
 
+            secondLoaded.complete(Unit)
+            runCurrent()
+            assertEquals("https://gemwallet.com/join?code=second", viewModel.referralLink.value)
+
             viewModel.setWallet(secondWallet.id.id)
             runCurrent()
 
@@ -139,11 +149,19 @@ class RewardsViewModelTest {
 
     @Test
     fun `a link code is offered once the screen loads and is cleared once handled`() = runTest(testDispatcher) {
+        val loaded = CompletableDeferred<Unit>()
+        coEvery { service.refresh(any()) } coAnswers {
+            loaded.await()
+            mockGemRewardsResult(walletId = firstArg(), state = GemLoadState.Data, rewards = rewards())
+        }
         val savedStateHandle = SavedStateHandle(mapOf(RouteArgument.Code.key to "friend"))
         val viewModel = createViewModel(savedStateHandle)
 
         try {
+            runCurrent()
             assertNull("nothing to activate before the wallet loads", viewModel.incomingCode.value)
+
+            loaded.complete(Unit)
             runCurrent()
             assertEquals(GemIncomingCode.Activate("friend"), viewModel.incomingCode.value)
 
@@ -252,7 +270,7 @@ class RewardsViewModelTest {
 
     @Test
     fun `inviting uses cached availability and can retry after it changes`() = runTest(testDispatcher) {
-        every { service.isAvailable() } returns false
+        every { service.unavailableTopic() } returns GemInfoTopic.RegionUnavailable(country = "GB")
         val subject = createViewModel()
         var invitations = 0
         try {
@@ -260,10 +278,10 @@ class RewardsViewModelTest {
             assertNull(subject.infoSheet.value)
             subject.inviteFriends { invitations += 1 }
             assertEquals(0, invitations)
-            assertEquals(GemInfoTopic.RegionUnavailable, subject.infoSheet.value)
+            assertEquals(GemInfoTopic.RegionUnavailable(country = "GB"), subject.infoSheet.value)
 
             subject.infoSheet.value = null
-            every { service.isAvailable() } returns true
+            every { service.unavailableTopic() } returns null
             subject.inviteFriends { invitations += 1 }
             assertEquals(1, invitations)
             assertNull(subject.infoSheet.value)

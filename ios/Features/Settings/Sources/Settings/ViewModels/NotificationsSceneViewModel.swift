@@ -2,13 +2,14 @@
 
 import Components
 import Foundation
-import struct Gemstone.GemListSection
+import struct Gemstone.GemGroup
 import protocol Gemstone.GemNotificationsServiceProtocol
 import enum Gemstone.GemRowAction
 import func Gemstone.notificationsSections
 import Localization
 import Primitives
 import PrimitivesComponents
+import SwiftUI
 
 @Observable
 @MainActor
@@ -29,7 +30,7 @@ public final class NotificationsSceneViewModel {
 }
 
 public extension NotificationsSceneViewModel {
-    var sections: [GemListSection] {
+    var sections: [GemGroup] {
         notificationsSections(pushEnabled: isEnabled)
     }
 }
@@ -39,9 +40,23 @@ public extension NotificationsSceneViewModel {
 extension NotificationsSceneViewModel {
     func onToggle(_ action: GemRowAction, _ isOn: Bool) {
         switch action {
-        case .pushNotifications: isEnabled = isOn
+        case .pushNotifications:
+            isEnabled = isOn
+            Task { await enable(isEnabled: isOn) }
         default: break
         }
+    }
+
+    func onScenePhaseChange(_: ScenePhase, _ newPhase: ScenePhase) {
+        switch newPhase {
+        case .active: Task { await refresh() }
+        case .inactive, .background: break
+        @unknown default: break
+        }
+    }
+
+    func refresh() async {
+        isEnabled = await service.refresh()
     }
 
     func enable(isEnabled: Bool) async {

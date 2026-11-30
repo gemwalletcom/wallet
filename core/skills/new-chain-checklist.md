@@ -4,7 +4,7 @@ How to add a chain to Core without spreading it through shared code. A chain own
 
 ## Boundary Rule
 
-- Chain-specific behavior lives in `crates/gem_<chain>`: provider overrides, signing, fee logic, RPC mapping fixups, testkit mocks, testdata fixtures. `gem_tempo` is the reference for an EVM-family chain that diverges.
+- Chain-specific behavior lives in `crates/gem_<chain>`: provider overrides, signing, fee logic, RPC mapping fixups, testkit mocks, testdata fixtures. `gem_tempo` is the reference for an EVM-family chain that diverges, `gem_zcash` for a Bitcoin-family one.
 - Family crates (`gem_evm`, `gem_bitcoin`, `gem_cosmos`) stay chain-agnostic. When a new chain needs a family building block, export it as `pub` and compose it in the chain crate. Never add a `match chain` arm for the new chain inside the family crate.
 - A family member keeps the family `ChainType`. Do not add a `ChainType` per chain; see [Architecture Decisions](../../docs/ARCHITECTURE.md#chain-families-remain-families). Family-wide behavior follows from `ChainType`; per-chain divergence belongs in `ChainConfig` or the chain crate.
 - Dispatch happens once, at the factories: `chain_providers::build_provider` (`crates/chain_providers/src/lib.rs`), `gemstone::gateway::chain_factory`, and `gemstone::signer::chain`. Inside the `ChainType::Ethereum` arm the provider diverges through `TempoProvider::new_or_else(client, fallback)` and per-`EVMChain` staking or gas clients; the signer diverges through `Chain::Tempo => TempoSigner`. Everything downstream is virtual through `ChainTraits` and `ChainSigner`.
@@ -16,7 +16,7 @@ How to add a chain to Core without spreading it through shared code. A chain own
 ## Steps
 
 1. **Primitives**: add the `Chain` variant, the `ChainConfig` entry in `crates/primitives/src/chain_config.rs` (`chain_type`, `evm`/`stake` blocks, capability flags), default nodes in `node_config.rs`, explorer module, and asset constants. `is_swap_supported`, `is_nft_supported`, and similar flags are the only source of chain capabilities for both apps.
-2. **Crate**: create `crates/gem_<chain>` (picked up by the `crates/gem_*` workspace glob) with the family feature layout, mirroring `gem_tempo`: `rpc`, `reqwest`, `signer`, `chain_integration_tests`, `default = []`. Put mocks and `TEST_` constants in `testkit.rs`.
+2. **Crate**: create `crates/gem_<chain>` (picked up by the `crates/gem_*` workspace glob) with the family feature layout, mirroring `gem_tempo`: `rpc`, `signer`, `chain_integration_tests`, `default = []`, and the crate listed under its own `[dev-dependencies]` with `rpc` and `signer` so its tests compile the gated modules, next to `gem_reqwest` for the live clients. Put mocks and `TEST_` constants in `testkit.rs`.
 3. **Wiring**: extend the factory arms above and the `settings` chain entries (`settings.chains.<chain>`, `Settings.yaml`) plus `apps/dynode/chains.yml` when the node proxy must route it.
 4. **Equality gates**: every `chain_type() == ChainType::Ethereum` (or family) gate now includes the chain. Audit each one it newly satisfies, especially swap provider capability checks and asset lists, and confirm they still exclude it where the provider has no deployment.
 5. **Generated models**: run `just generate`. `Chain` is a generated model enum; bindings and models ship in the same change or the apps crash on an unknown value.

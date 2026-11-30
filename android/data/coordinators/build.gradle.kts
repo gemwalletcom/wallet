@@ -16,16 +16,14 @@ android {
 dependencies {
     implementation(project(":data:services:gemstone"))
     implementation(project(":data:services:store"))
-
-    compileOnly(libs.compose.runtime.annotation)
+    implementation(libs.okhttp)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
-    implementation(libs.ktx.core)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.mockk.android)
+    testImplementation(libs.mockk)
     testImplementation(testFixtures(project(":gemcore")))
     testImplementation(testFixtures(project(":data:services:store")))
 }

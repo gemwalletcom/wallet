@@ -4,10 +4,11 @@ mod abuseipdb;
 mod error;
 mod ip_check_provider;
 mod ipapi;
+mod localize;
 mod redemption_service;
 mod referral;
 mod summary;
-#[cfg(any(test, feature = "testkit"))]
+#[cfg(any(test, debug_assertions))]
 pub mod testkit;
 mod transfer_provider;
 mod transfer_redemption_service;
@@ -17,6 +18,7 @@ pub use abuseipdb::AbuseIPDBClient;
 pub use error::{ReferralConfirmationError, ReferralError, ReferralValidationError, RewardsError, RewardsRedemptionError, UsernameError, UsernameValidationError};
 pub use ip_check_provider::IpCheckProvider;
 pub use ipapi::IpApiClient;
+pub use localize::Localize;
 pub use redemption_service::{RedemptionAsset, RedemptionRequest, RedemptionResult, RedemptionService};
 pub use referral::{DeviceWallet, NewReferralVerification, Referral, ReferralUseFacts, ReferredRewards, new_referral_verification, referral_verification_delay};
 pub use risk_scoring::{RiskResult, RiskScoreConfig, RiskScoringInput, RiskSignalInput, evaluate_risk};

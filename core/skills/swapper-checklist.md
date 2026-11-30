@@ -28,7 +28,7 @@ Audit a swapper provider in `crates/swapper/src/<provider>/provider.rs` against 
 - [ ] `get_vault_addresses()` returns every deposit address (user sends to vault) and send address (vault sends to user) the provider uses
 - [ ] Each address is confirmed against live on-chain activity (explorer or node API) and the provider's authoritative source (backend repository, chain spec, or live chains endpoint), not the docs portal alone. A documented "vault" can be a deployed-but-unused contract, and PR test vectors may be testnet addresses
 - [ ] Deposit addresses enable `is_cross_chain_swap()` detection in `cross_chain.rs`; send addresses enable `is_from_vault_address()` detection for incoming swap completions
-- [ ] If the provider requires memo/payload validation (like Thorchain), `is_valid_swap_transaction()` handles it
+- [ ] If the provider requires memo/payload validation (like THORChain), `is_valid_swap_transaction()` handles it
 
 ### 6. Swap Result Tracking
 - [ ] `get_swap_result()` maps provider status to `SwapResult` / `SwapStatus` and handles completed, pending, and failed/refunded states
@@ -40,7 +40,6 @@ Audit a swapper provider in `crates/swapper/src/<provider>/provider.rs` against 
 ### 8. Supported Assets
 - [ ] `supported_assets()` returns the correct `SwapperChainAsset` list using constants from `primitives::asset_constants`, not inline `AssetId::from_token`
 - [ ] Provider chain identifiers that cannot be derived from `Chain` config (Relay's Tron `728126428` and Solana `792703809`) live in the provider's asset mapping with a unit test
-- [ ] Providers that share one engine across networks (`THORChainNetwork::{Thorchain, Mayachain}`) keep supported chains, router allowlists, and API prefixes explicit per network: `ChainName::supported(network)` selects `THORCHAIN_NAMES` or `MAYACHAIN_NAMES`. Add a chain to one table only; never derive a network's chain list from the union of all known chain names
 
 ### 9. Tests
 - [ ] Unit tests cover quote parsing, error mapping, and asset mapping, with fixtures in `<provider>/test/`

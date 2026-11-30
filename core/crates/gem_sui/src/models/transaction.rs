@@ -7,7 +7,9 @@ use serde_serializers::deserialize_biguint_from_str;
 use crate::gas_budget::calculate_gas_budget;
 
 #[cfg(feature = "rpc")]
-use serde_serializers::deserialize_u64_from_str;
+use date_time::deserialize_datetime_from_millis;
+#[cfg(feature = "rpc")]
+use primitives::DateTime;
 
 #[cfg(feature = "rpc")]
 use super::account::GasObject;
@@ -34,6 +36,13 @@ pub struct SuiStatus {
 #[serde(rename_all = "camelCase")]
 pub struct SuiEffects {
     pub gas_used: GasUsed,
+    pub status: SuiStatus,
+}
+
+#[derive(Debug)]
+pub struct GasEstimate {
+    pub fee: u64,
+    pub budget: u64,
     pub status: SuiStatus,
 }
 
@@ -89,15 +98,15 @@ pub struct Checkpoint {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Digest {
     pub digest: String,
+    pub sender: Option<String>,
     pub effects: Effect,
     #[serde(default)]
     pub move_call_packages: Vec<String>,
     #[serde(rename = "balanceChanges")]
     pub balance_changes: Option<Vec<BalanceChange>>,
     pub events: Vec<Event>,
-    #[serde(rename = "timestampMs")]
-    #[serde(deserialize_with = "deserialize_u64_from_str")]
-    pub timestamp_ms: u64,
+    #[serde(rename = "timestampMs", deserialize_with = "deserialize_datetime_from_millis")]
+    pub timestamp: DateTime,
 }
 
 #[cfg(feature = "rpc")]

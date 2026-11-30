@@ -6,6 +6,7 @@
   <string name="common_add">Přidat</string>
   <string name="common_close">Zavřít</string>
   <string name="common_back">Zpět</string>
+  <string name="common_available_in">Dostupné za %1$s.</string>
   <string name="common_maximum_value">Maximální hodnota je %1$s</string>
   <string name="common_minimum_value">Minimální hodnota je %1$s</string>
   <string name="common_secret_phrase">Tajná fráze</string>
@@ -94,6 +95,8 @@
   <string name="wallet_sell">Prodat</string>
   <string name="wallet_receive_collection">Přijmout sbírku</string>
   <string name="wallet_more">Více</string>
+  <string name="wallet_backup">Záloha</string>
+  <string name="wallet_advanced">Pokročilé</string>
   <string name="wallet_import_contract_address_field">Kontrakt nebo token ID</string>
   <string name="wallet_import_address_warning">Pro tuto adresu si můžete prohlížet zůstatky a transakce, ale **nemůžete posílat ani prodávat finanční prostředky**.</string>
   <string name="wallet_deposit">Vklad</string>
@@ -190,6 +193,7 @@
   <string name="errors_import_invalid_private_key">Neplatný soukromý klíč</string>
   <string name="errors_keystore_access">Na tomto zařízení se nepodařilo získat přístup ke klíčům této peněženky. Pokud máte obnovovací frázi, odeberte tuto peněženku a znovu ji importujte, abyste obnovili přístup.</string>
   <string name="errors_wallet_account_missing">Tato peněženka nemá účet pro tuto síť</string>
+  <string name="errors_invalid_request">Tato žádost je neplatná a nelze ji dokončit.</string>
   <string name="errors_invalid_url">Neplatná adresa URL</string>
   <string name="errors_error_occurred">Došlo k chybě!</string>
   <string name="errors_invalid_network_id">Neplatné ID sítě</string>
@@ -209,7 +213,8 @@
   <string name="errors_swap_no_quote_available">Není dostupná žádná nabídka.</string>
   <string name="errors_swap_not_supported_asset">Nepodporované aktivum.</string>
   <string name="errors_connections_no_supported_wallets">Nejsou k dispozici žádné podporované peněženky.</string>
-  <string name="errors_connections_unsupported_chain">Zadaný řetězec není podporován.</string>
+  <string name="errors_connections_unsupported_chain">Toto připojení vyžaduje síť, která není podporována.</string>
+  <string name="errors_connections_unsupported_features">Toto připojení vyžaduje funkce, které nejsou podporovány.</string>
   <string name="errors_authentication_unavailable">Ověřování není na tomto zařízení nastaveno. Zapněte biometrii nebo kód v nastavení zařízení.</string>
   <string name="errors_authentication_locked_out">Příliš mnoho neúspěšných pokusů. Zkuste to prosím později.</string>
   <string name="errors_authentication_failed">Ověření se nezdařilo. Zkuste to prosím znovu.</string>
@@ -318,6 +323,7 @@
   <string name="wallet_connect_permissions_view_balance">Zobrazení zůstatku a aktivity</string>
   <string name="wallet_connect_permissions_approval_requests">Odeslat žádosti o schválení</string>
   <string name="wallet_connect_request_expired">Platnost žádosti vypršela</string>
+  <string name="wallet_connect_return_to_app">Vraťte se do %1$s</string>
   <string name="swap_you_pay">Vy platíte</string>
   <string name="swap_you_receive">Přijímáte</string>
   <string name="swap_price_impact">Vliv ceny</string>
@@ -377,6 +383,13 @@
   <string name="private_key_do_not_share_title">Nesdílejte svůj soukromý klíč!</string>
   <string name="private_key_do_not_share_description">Pokud má někdo váš soukromý klíč, bude mít plnou kontrolu nad tímto účtem!</string>
   <string name="private_key_screenshot_detected_description">Snímky obrazovky mohou být přístupné jiným aplikacím, pokud se uloží tímto způsobem, mohou ohrozit váš soukromý klíč.</string>
+  <string name="private_key_export_reminder_intro">Váš soukromý klíč dává plný přístup k tomuto účtu.</string>
+  <string name="private_key_export_reminder_keep_safe_subtitle">Kdokoli ho má, může tento účet používat.</string>
+  <string name="private_key_export_reminder_do_not_share_subtitle">Žádná osoba, web ani aplikace by o něj neměla žádat.</string>
+  <string name="private_key_export_reminder_no_recovery_title">Krádež nemůžeme vrátit zpět</string>
+  <string name="private_key_export_reminder_no_recovery_subtitle">Pokud vám někdo vezme prostředky, nelze je vrátit.</string>
+  <string name="private_key_scope_shared">Tento klíč ovládá také vaše účty v sítích %1$s.</string>
+  <string name="private_key_accounts_info">Vaše tajná fráze už tyto účty zálohuje. Klíč exportujte, jen pokud chcete jeden účet použít v jiné peněžence.</string>
   <string name="social_x">X (dříve Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>
@@ -460,7 +473,7 @@
   <string name="verify_phrase_title">Potvrdit</string>
   <string name="warnings_externally_controlled_account">Tento účet %1$s může ovládat někdo jiný. Neposílejte na něj prostředky, pokud si nejste jisti, že ho ovládáte vy, jinak můžete o svá aktiva trvale přijít.</string>
   <string name="sell_title">Prodat %1$s</string>
-  <string name="info_region_unavailable_description">Tato funkce není ve vašem regionu k dispozici. Dostupnost závisí na místních pravidlech a požadavcích poskytovatelů.</string>
+  <string name="info_region_unavailable_description">Tato funkce není ve vašem regionu (%1$s) k dispozici. Dostupnost závisí na místních pravidlech a požadavcích poskytovatelů. Region určujeme podle vaší IP adresy.</string>
   <string name="info_network_fee_title">Síťový poplatek</string>
   <string name="info_watch_wallet_title">Sledovaná peněženka</string>
   <string name="info_watch_wallet_description">Peněženka, ke které nemáte přístup, ale můžete sledovat její transakce a pohyby.</string>
@@ -468,10 +481,12 @@
   <string name="info_payment_verification_description">Obchodník požaduje před platbou další informace.</string>
   <string name="info_network_fee_description">Každá transakce v síti %1$s vyžaduje poplatek ve výši %2$s zaplacený těžařům za zpracování vaší transakce, nikoli Gem Wallet. Síťové poplatky se liší podle využití sítě.</string>
   <string name="info_transaction_error_description">Transakci nebylo možné dokončit kvůli chybě, jako je nedostatek finančních prostředků, neplatný vstup nebo odmítnutí ze strany sítě. Zkontrolujte podrobnosti a zkuste to znovu.</string>
+  <string name="info_transaction_refunded_description">Výměnu nebylo možné dokončit, a proto poskytovatel vrátil prostředky do vaší peněženky.</string>
   <string name="info_transaction_pending_description">Transakce byla odeslána a čeká na potvrzení v síti. Doba zpracování se může lišit. Zkontrolujte prosím aktualizace.</string>
   <string name="info_estimated_confirmation_description">Tento odhad vychází z transakčního poplatku a aktuální aktivity sítě %1$s. Skutečná doba potvrzení se může změnit a není zaručena.</string>
   <string name="info_transaction_success_description">Transakce byla dokončena a potvrzena v síti. Můžete zkontrolovat podrobnosti a ověřit jeho stav.</string>
   <string name="info_lock_time_description">Doba uzamčení, známá také jako období rozvázání nebo rozmrazení, je doba, po kterou jsou stakovaná aktiva nepřístupná poté, co se rozhodnete zrušit jejich staking.</string>
+  <string name="info_stake_activating_description">Váš stake byl přijat a připravuje se na získávání odměn. Aktivuje se bez jakéhokoli zásahu z vaší strany; doba čekání závisí na síti a poskytovateli stakingu.</string>
   <string name="info_price_impact_description">Vliv ceny je změna ceny tokenu způsobená velikostí vašeho obchodu. Vyšší dopad na cenu znamená, že obdržíte méně tokenů kvůli nízké likviditě nebo velké velikosti objednávky.</string>
   <string name="info_slippage_description">Skluz označuje rozdíl mezi očekávanou cenou obchodu a skutečnou cenou, za kterou je obchod proveden.</string>
   <string name="info_asset_status_unverified_description">Neověřené tokeny nebyly dostatečně ověřeny důvěryhodnými službami třetích stran. Mohou se ve vaší peněžence objevit v důsledku airdropů, převodů nebo ručního importu.</string>
@@ -580,7 +595,7 @@
   <string name="rewards_share_text">Připojte se ke Gem Wallet pomocí mého doporučovacího odkazu a získejte odměny: %1$s</string>
   <string name="rewards_my_referral_code">Můj doporučovací kód</string>
   <string name="rewards_invite_friends_title">Pozvat přátele</string>
-  <string name="rewards_invite_friends_description">Získejte %1$s bodů za každého přítele, který se připojí.</string>
+  <string name="rewards_invite_friends_description">Získejte %1$s za každého přítele, který se připojí.</string>
   <string name="rewards_referral_code">Doporučovací kód</string>
   <string name="rewards_invited_by">Pozván od</string>
   <string name="rewards_points">Body</string>

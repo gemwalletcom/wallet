@@ -17,14 +17,14 @@ pub mod rpc;
 #[cfg(feature = "signer")]
 pub mod signer;
 
-#[cfg(test)]
+#[cfg(any(test, debug_assertions))]
 pub mod testkit;
 
 #[cfg(feature = "rpc")]
 pub use provider::map_transaction;
 
 #[cfg(feature = "signer")]
-pub use address::{BitcoinAddress, validate_address};
+pub use address::BitcoinAddress;
 
 #[cfg(feature = "rpc")]
 pub use rpc::client::BitcoinClient;

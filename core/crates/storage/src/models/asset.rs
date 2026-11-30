@@ -1,11 +1,10 @@
 use std::str::FromStr;
 
-use chrono::NaiveDateTime;
 use diesel::prelude::*;
 use primitives::{Asset, AssetBasic, AssetId as PrimitiveAssetId, AssetLink, AssetProperties, AssetScore};
 use serde::{Deserialize, Serialize};
 
-use crate::sql_types::{AssetId, AssetType, ChainRow, LinkType};
+use crate::sql_types::{AssetId, AssetType, ChainRow, DateTimeRow, LinkType};
 
 #[derive(Debug, Queryable, Selectable, Identifiable, Serialize, Deserialize, Clone)]
 #[diesel(table_name = crate::schema::assets)]
@@ -29,9 +28,10 @@ pub(crate) struct AssetRow {
     pub is_earnable: bool,
     pub earn_apr: Option<f64>,
     pub has_image: bool,
+    pub has_candles: bool,
     pub has_price: bool,
 
-    pub updated_at: NaiveDateTime,
+    pub updated_at: DateTimeRow,
 }
 
 #[derive(Debug, Insertable, AsChangeset, Clone)]
@@ -56,6 +56,7 @@ pub(crate) struct NewAssetRow {
     pub is_earnable: bool,
     pub earn_apr: Option<f64>,
     pub has_image: bool,
+    pub has_candles: bool,
     pub has_price: bool,
 }
 
@@ -85,6 +86,7 @@ impl NewAssetRow {
             is_earnable: properties.is_earnable,
             earn_apr: properties.earn_apr,
             has_image: properties.has_image,
+            has_candles: properties.has_candles,
             has_price: properties.has_price,
         }
     }
@@ -121,6 +123,7 @@ impl AssetRow {
             is_earnable: self.is_earnable,
             earn_apr: self.earn_apr,
             has_image: self.has_image,
+            has_candles: self.has_candles,
             has_price: self.has_price,
         }
     }

@@ -4,17 +4,15 @@ pub(crate) mod testkit;
 
 use std::sync::Arc;
 
-use chrono::Utc;
-
 use crate::services::localization::GemLocalizedText;
-use primitives::{Asset, AssetFiatValue, AssetId, Banner, Currency, NFTData, TotalFiatValue, Wallet, WalletId, WalletListItem};
+use primitives::{Asset, AssetFiatValue, AssetId, Banner, Currency, DateTime, NFTData, TotalFiatValue, Wallet, WalletId, WalletListItem};
 
 use crate::services::asset_discovery::GemAssetDiscoveryService;
 use crate::services::assets::model::{GemRowText, GemValueHeader, GemValueHeaderSubtitleIcon};
 use crate::services::assets::rules::asset_sections;
 use crate::services::balance::GemBalanceService;
 use crate::services::balance::rules as balance_rules;
-use crate::services::banner::{GemBannerContext, GemBannerKey, GemBannerRow, GemBannerService};
+use crate::services::banner::{GemBannerContext, GemBannerKey, GemBannerService, GemWalletBanner};
 use crate::services::error::GemServiceError;
 use crate::services::nft::model::{GemNftEntry, GemNftList};
 use crate::services::nft::rules as nft_rules;
@@ -32,7 +30,7 @@ pub struct GemWalletHomeViewState {
     pub header: GemValueHeader,
     pub show_collections: bool,
     pub shows_perpetuals: bool,
-    pub banner: Option<GemBannerRow>,
+    pub banner: Option<GemWalletBanner>,
     pub pinned_asset_ids: Vec<AssetId>,
     pub asset_ids: Vec<AssetId>,
 }
@@ -93,7 +91,7 @@ impl GemWalletHomeService {
             },
             show_collections: self.preferences.show_collections(wallet_type, chains.clone()),
             shows_perpetuals: self.preferences.show_perpetuals(wallet_type, chains),
-            banner: visible_banners.into_iter().next(),
+            banner: visible_banners.into_iter().next().map(|row| self.banners.wallet_banner(row)),
             pinned_asset_ids: sections.pinned,
             asset_ids: sections.assets,
         }
@@ -121,7 +119,7 @@ impl GemWalletHomeService {
         if let Some(wallet) = self.session.get_wallet(wallet_id.clone()).await?
             && wallet_rules::is_new_wallet(&wallet.source, assets_timestamp > 0)
         {
-            return self.wallet_preferences.set_assets_timestamp(wallet_id, Utc::now().timestamp() as u64);
+            return self.wallet_preferences.set_assets_timestamp(wallet_id, DateTime::now().timestamp() as u64);
         }
         let (balances, discovery) = futures::join!(self.balances.update_enabled_balances(wallet_id.clone()), self.discovery.discover(wallet_id));
         balances?;
@@ -166,14 +164,13 @@ mod tests {
     #[test]
     fn test_the_home_state_answers_whether_perpetuals_show() {
         let testkit = WalletHomeTestkit::with_status(200);
+        let wallet = Wallet::mock_with_chains(&[Chain::Ethereum, Chain::HyperCore]);
 
-        let state = testkit.service.view_state(Wallet::mock(), vec![], None, vec![], vec![], vec![]);
+        testkit.preferences.set_perpetual_enabled(true).unwrap();
+        assert!(testkit.service.view_state(wallet.clone(), vec![], None, vec![], vec![], vec![]).shows_perpetuals);
 
-        assert_eq!(
-            state.shows_perpetuals,
-            testkit.preferences.show_perpetuals(Wallet::mock().wallet_type, Wallet::mock().chains()),
-            "the screen reads the flag from the state instead of asking a second service"
-        );
+        testkit.preferences.set_perpetual_enabled(false).unwrap();
+        assert!(!testkit.service.view_state(wallet, vec![], None, vec![], vec![], vec![]).shows_perpetuals);
     }
 
     #[test]

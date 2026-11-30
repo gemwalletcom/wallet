@@ -28,8 +28,6 @@ api:
   bind: "127.0.0.1:8000"
   shutdown:
     timeout: 12s
-  admin:
-    enabled: true
   auth:
     tolerance: 5m
 parser:
@@ -46,6 +44,9 @@ consumer:
     timeout: 0s
     skip: true
     retries: 5
+  restart:
+    delay: 1s
+    timeout: 30s
   delay: 0s
   shutdown:
     timeout: 15s
@@ -168,6 +169,10 @@ prices:
     url: "https://api.ston.fi"
     key:
       secret: ""
+  hypercore:
+    url: "https://api.hyperliquid.xyz"
+    key:
+      secret: ""
 defi:
   jupiter:
     url: "https://api.jup.ag"
@@ -191,6 +196,7 @@ everstake:
 name:
   ens:
     url: https://ethereum.publicnode.com
+    ccip: https://ccip-v3.ens.xyz
   ud:
     url: https://api.unstoppabledomains.com
   sns:
@@ -372,6 +378,9 @@ support:
   widget:
     ios: ""
     android: ""
+  identity:
+    ios: ""
+    android: ""
   webhook:
     key:
       secret: ""
@@ -431,10 +440,6 @@ indexer:
       secret: ""
   etherscan:
     url: "https://api.etherscan.io"
-    key:
-      secret: ""
-  routescan:
-    url: "https://api.routescan.io"
     key:
       secret: ""
   zksync:

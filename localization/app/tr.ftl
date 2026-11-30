@@ -6,6 +6,7 @@ common_done = Tamam
 common_add = Ekle
 common_close = Kapat
 common_back = Geri
+common_available_in = %@ sonra kullanılabilir.
 common_maximum_value = Maksimum değer %@
 common_minimum_value = Minimum değer %@
 common_secret_phrase = Gizli İfade
@@ -100,6 +101,8 @@ wallet_add_token_title = Jeton Ekle
 wallet_sell = Sat
 wallet_receive_collection = Koleksiyon Al
 wallet_more = Daha Fazla
+wallet_backup = Yedekleme
+wallet_advanced = Gelişmiş
 wallet_import_contract_address_field = Sözleşme veya Token ID
 wallet_import_address_warning = Bu adrese ait bakiyeleri ve işlemleri görüntüleyebilirsiniz, ancak **para gönderemez veya satamazsınız**.
 wallet_deposit = Para Yatır
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = Geçersiz Gizli İfade kelimesi: %@
 errors_import_invalid_private_key = Geçersiz özel anahtar
 errors_keystore_access = Bu cihazda bu cüzdanın anahtarlarına erişilemedi. Kurtarma ifadeniz varsa bu cüzdanı kaldırıp yeniden içe aktararak erişimi geri kazanabilirsiniz.
 errors_wallet_account_missing = Bu cüzdanın bu ağ için hesabı yok
+errors_invalid_request = Bu istek geçersiz olduğundan tamamlanamıyor.
 errors_invalid_url = Geçersiz URL
 errors_error_occurred = Bir hata oluştu!
 errors_invalid_network_id = Geçersiz Ağ Kimliği
@@ -239,7 +243,8 @@ errors_dust_threshold = İşlem, tutarın %@ ağının minimum gereksinimini (to
 errors_swap_no_quote_available = Kullanılabilir teklif yok.
 errors_swap_not_supported_asset = Desteklenmeyen varlık.
 errors_connections_no_supported_wallets = Desteklenen cüzdan yok.
-errors_connections_unsupported_chain = Sağlanan zincir desteklenmiyor.
+errors_connections_unsupported_chain = Bu bağlantı desteklenmeyen bir ağ gerektiriyor.
+errors_connections_unsupported_features = Bu bağlantı desteklenmeyen özellikler gerektiriyor.
 errors_authentication_unavailable = Bu cihazda kimlik doğrulama ayarlanmamış. Cihaz ayarlarından biyometriyi veya bir parolayı açın.
 errors_authentication_locked_out = Çok fazla başarısız deneme. Lütfen daha sonra tekrar deneyin.
 errors_authentication_failed = Kimlik doğrulama başarısız oldu. Lütfen tekrar deneyin.
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = İzinler
 wallet_connect_permissions_view_balance = Bakiyenizi ve işlemlerinizi görüntüleme
 wallet_connect_permissions_approval_requests = Onay istekleri gönderme
 wallet_connect_request_expired = İstek süresi doldu
+wallet_connect_return_to_app = %@ uygulamasına dönün
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = Özel anahtarınızı kaybederseniz 
 private_key_do_not_share_title = Özel Anahtarınızı paylaşmayın!
 private_key_do_not_share_description = Birisi özel anahtarınızı ele geçirirse, bu hesabın tam kontrolüne sahip olacaktır!
 private_key_screenshot_detected_description = Ekran görüntüleri diğer uygulamalar tarafından erişilebilir olabilir, bu şekilde kaydedilirse özel anahtarınız riske girebilir.
+private_key_export_reminder_intro = Özel anahtarınız bu hesaba tam erişim sağlar.
+private_key_export_reminder_keep_safe_subtitle = Ona sahip olan herkes bu hesabı kullanabilir.
+private_key_export_reminder_do_not_share_subtitle = Hiçbir kişi, web sitesi veya uygulama onu istememeli.
+private_key_export_reminder_no_recovery_title = Hırsızlığı Geri Alamayız
+private_key_export_reminder_no_recovery_subtitle = Biri fonlarınızı alırsa, geri verilemez.
+private_key_scope_shared = Bu anahtar, %@ ağlarındaki hesaplarınızı da kontrol eder.
+private_key_accounts_info = Gizli İfadeniz bu hesapları zaten yedekliyor. Anahtarı yalnızca bir hesabı başka bir cüzdanda kullanmak için dışa aktarın.
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = %@ sat
 
 # Info
 
-info_region_unavailable_description = Bu özellik bölgenizde kullanılamıyor. Kullanılabilirlik, yerel kurallara ve sağlayıcıların gereksinimlerine bağlıdır.
+info_region_unavailable_description = Bu özellik bölgenizde (%@) kullanılamıyor. Kullanılabilirlik, yerel kurallara ve sağlayıcıların gereksinimlerine bağlıdır. Bölgeniz IP adresinize göre belirlenir.
 
 info_network_fee_title = Ağ Ücreti
 info_watch_wallet_title = İzleme Cüzdanı
@@ -577,10 +590,12 @@ info_payment_verification_title = Ödeme Doğrulaması
 info_payment_verification_description = Satıcı ödemeden önce ek bilgi gerektiriyor.
 info_network_fee_description = %@ ağındaki her işlem, işleminizi gerçekleştirmek için madencilere Gem Wallet'a değil, %@ cinsinden bir ücret ödenmesini gerektirir. Ağ ücretleri ağ kullanımına göre değişir.
 info_transaction_error_description = İşlem, yetersiz fon, geçersiz giriş veya ağ tarafından reddedilme gibi bir hata nedeniyle tamamlanamadı. Lütfen ayrıntıları inceleyin ve tekrar deneyin.
+info_transaction_refunded_description = Takas tamamlanamadı, bu nedenle sağlayıcı fonları cüzdanınıza iade etti.
 info_transaction_pending_description = İşlem gönderildi ve ağda onay bekleniyor. İşlem süreleri değişiklik gösterebilir. Lütfen güncellemeler için tekrar kontrol edin.
 info_estimated_confirmation_description = Bu tahmin işlem ücreti ve mevcut %@ ağı etkinliğine dayanır. Gerçek onay süresi değişebilir ve garanti edilmez.
 info_transaction_success_description = İşlem tamamlandı ve ağda onaylandı. Durumunu doğrulamak için ayrıntıları inceleyebilirsiniz.
 info_lock_time_description = Kilitlenme süresi (bağ çözme veya dondurmayı kaldırma dönemi olarak da bilinir), stake'i kaldırmaya karar verdikten sonra stake edilen varlıklarınıza erişemediğiniz süredir.
+info_stake_activating_description = Stake'iniz alındı ve ödül kazanmak üzere hazırlanıyor. Sizin herhangi bir işlem yapmanıza gerek kalmadan Aktif olur; bekleme süresi ağa ve staking sağlayıcısına bağlıdır.
 info_price_impact_description = Fiyat etkisi, işlem boyutunuzdan kaynaklanan token fiyatındaki değişikliktir. Daha yüksek fiyat etkisi, düşük likidite veya büyük sipariş boyutu nedeniyle daha az token aldığınız anlamına gelir.
 info_slippage_description = Kayma, bir işlemin beklenen fiyatı ile gerçekleştirildiği gerçek fiyat arasındaki farkı ifade eder.
 info_asset_status_unverified_description = Doğrulanmamış token'lar güvenilir üçüncü taraf hizmetleri tarafından yeterince doğrulanmamıştır. Airdrop'lar, transferler veya manuel içe aktarmalar nedeniyle cüzdanınızda görünebilirler.
@@ -723,7 +738,7 @@ rewards_title = Ödüller
 rewards_share_text = Referans linkimle Gem Wallet'a katılın ve ödüller kazanın: %@
 rewards_my_referral_code = Benim referans kodum
 rewards_invite_friends_title = Arkadaşlarınızı Davet Edin
-rewards_invite_friends_description = Katılan her arkadaşınız için %@ puan kazanın.
+rewards_invite_friends_description = Katılan her arkadaşınız için %@ kazanın.
 rewards_referral_code = Referans Kodu
 rewards_invited_by = Davet Eden
 rewards_points = Puanlar

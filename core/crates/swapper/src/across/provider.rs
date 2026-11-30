@@ -22,7 +22,7 @@ use gem_evm::{
             V3SpokePoolInterface::{self, V3RelayData},
             multicall_handler,
         },
-        deployment::{AcrossDeployment, FillCost, TokenPrice},
+        deployment::{AcrossDeployment, AssetMapping, FillCost, TokenPrice},
         fees::{self, LpFeeCalculator, RelayerFeeCalculator},
     },
     contracts::erc20::IERC20,
@@ -152,6 +152,12 @@ impl Across {
         native_fee * gas_token_usd * scale(decimals) / (output_usd * scale(GAS_TOKEN_DECIMALS))
     }
 
+    fn message_and_to_value(output_amount: &U256, output: &AcrossAsset, output_token: &Address, user_address: &Address, output_chain: Chain) -> Result<(Vec<u8>, U256), SwapperError> {
+        let referral_config = referral_fees(BRIDGE_FEE_BPS).for_chain(output_chain).cloned().unwrap_or_default();
+        let (message, referral_fee) = Self::message_for_multicall_handler(output_amount, output.funding, output_token, user_address, output_chain, &referral_config)?;
+        Ok((message, (*output_amount - referral_fee) * output.scale))
+    }
+
     fn message_for_multicall_handler(amount: &U256, output_funding: Funding, output_token: &Address, user_address: &Address, output_chain: Chain, referral_fee: &ReferralFee) -> Result<(Vec<u8>, U256), SwapperError> {
         if referral_fee.bps == 0 {
             return Ok((vec![], U256::from(0)));
@@ -265,7 +271,7 @@ impl Swapper for Across {
         let output_token = eth_address::parse(output.asset_id.chain, output.asset_id.token_id.as_deref().ok_or(SwapperError::NotSupportedAsset)?)?;
 
         let mappings = AcrossDeployment::asset_mappings();
-        let mapping = |asset: &AssetId| mappings.iter().find(|x| x.set.contains(asset)).ok_or(SwapperError::NotSupportedAsset);
+        let mapping = |asset: &AssetId| AssetMapping::find(&mappings, asset).ok_or(SwapperError::NotSupportedAsset);
         let asset_mapping = mapping(&input.asset_id)?;
         let output_price = asset_mapping.price.ok_or(SwapperError::NotSupportedAsset)?;
         let asset_mainnet = asset_mapping.set.iter().find(|x| x.chain == Chain::Ethereum).ok_or(SwapperError::NotSupportedAsset)?;
@@ -289,8 +295,7 @@ impl Swapper for Across {
             .filter(|amount| !amount.is_zero())
             .ok_or(SwapperError::InputAmountError { min_amount: None })?;
 
-        let referral_config = referral_fees(BRIDGE_FEE_BPS).for_chain(to_chain).cloned().unwrap_or_default();
-        let (message, referral_fee) = Self::message_for_multicall_handler(&output_amount, output.funding, &output_token, &recipient_address, to_chain, &referral_config)?;
+        let (message, to_value) = Self::message_and_to_value(&output_amount, &output, &output_token, &recipient_address, to_chain)?;
         let recipient = if message.is_empty() {
             recipient_address
         } else {
@@ -310,8 +315,6 @@ impl Swapper for Across {
             exclusivityDeadline: 0,
             message: message.into(),
         };
-        let to_value = (output_amount - referral_fee) * output.scale;
-
         Ok(Quote {
             from_value: request.value.clone(),
             min_from_value: None,
@@ -330,7 +333,7 @@ impl Swapper for Across {
         })
     }
 
-    async fn get_quote_data(&self, quote: &Quote, data: FetchQuoteData) -> Result<SwapperQuoteData, SwapperError> {
+    async fn get_quote_data(&self, quote: &Quote, data: QuoteDataInput) -> Result<SwapperQuoteData, SwapperError> {
         let from_chain = quote.request.from_asset.chain();
         let deployment = AcrossDeployment::deployment_by_chain(&from_chain).ok_or(SwapperError::NotSupportedChain)?;
         let destination_deployment = AcrossDeployment::deployment_by_chain(&quote.request.to_asset.chain()).ok_or(SwapperError::NotSupportedChain)?;
@@ -374,11 +377,11 @@ impl Swapper for Across {
 
         let gas_limit = match (from_chain, data) {
             (Chain::Tron, _) => None,
-            (_, FetchQuoteData::EstimateGas) => {
+            (_, QuoteDataInput::EstimateGas) => {
                 let tx = TransactionObject::new_call_to_value(deployment.spoke_pool, &format!("{value:#x}"), deposit_v3_call.clone());
                 Some(self.estimate_gas_transaction(from_chain, tx).await?.to_string())
             }
-            (_, FetchQuoteData::Permit2(_) | FetchQuoteData::None) => get_swap_gas_limit_with_approval(&approval, None, DEFAULT_DEPOSIT_GAS_LIMIT),
+            (_, QuoteDataInput::Permit2(_) | QuoteDataInput::None) => get_swap_gas_limit_with_approval(&approval, None, DEFAULT_DEPOSIT_GAS_LIMIT),
         };
 
         Ok(SwapperQuoteData::new_contract(deployment.spoke_pool.into(), value, HexEncode(deposit_v3_call), approval, gas_limit))
@@ -398,9 +401,14 @@ impl Swapper for Across {
 
 #[cfg(test)]
 mod tests {
-    use super::super::testkit::{TEST_FILL_DEADLINE, mock_v3_relay_data};
+    use super::super::{
+        asset::supported_asset_for_token,
+        testkit::{TEST_FILL_DEADLINE, mock_v3_relay_data},
+    };
     use super::*;
     use crate::alien::mock::ProviderMock;
+    use alloy_primitives::B256;
+    use gem_evm::across::deposit::{Deposit, RelayData};
     use num_bigint::BigUint;
     use primitives::{
         asset_constants::*,
@@ -467,6 +475,25 @@ mod tests {
         assert!(Across::is_supported_route(&SMARTCHAIN_USDT_ASSET_ID, &usdt_eth));
         assert!(!Across::is_supported_route(&usdc_eth, &ARBITRUM_USDC_E_ASSET_ID));
         assert!(!Across::is_supported_route(&ETHEREUM_WBTC_ASSET_ID, &ARBITRUM_WBTC_ASSET_ID));
+        assert!(!Across::is_supported_route(&ARBITRUM_ACX_ASSET_ID, &ETHEREUM_ACX_ASSET_ID));
+
+        assert!(Across::is_supported_route(&usdc_arb, &SMARTCHAIN_USDC_ASSET_ID));
+        assert!(Across::is_supported_route(&SMARTCHAIN_USDC_ASSET_ID, &WORLD_USDC_E_ASSET_ID));
+        assert!(Across::is_supported_route(&SMARTCHAIN_USDT_ASSET_ID, &ARBITRUM_USDT_ASSET_ID));
+        assert!(Across::is_supported_route(&usdt_tron, &SMARTCHAIN_USDT_ASSET_ID));
+        assert!(Across::is_supported_route(&LINEA_USDC_E_ASSET_ID, &usdg_robinhood));
+        assert!(Across::is_supported_route(&WORLD_USDC_E_ASSET_ID, &usdc_monad));
+        assert!(Across::is_supported_route(&ZKSYNC_USDC_E_ASSET_ID, &LINEA_USDC_E_ASSET_ID));
+        assert!(!Across::is_supported_route(&ZKSYNC_USDC_E_ASSET_ID, &usdc_avalanche));
+        assert!(!Across::is_supported_route(&ZKSYNC_USDT_ASSET_ID, &SMARTCHAIN_USDT_ASSET_ID));
+        assert!(!Across::is_supported_route(&usdg_robinhood, &ZKSYNC_USDC_E_ASSET_ID));
+        assert!(!Across::is_supported_route(&usdg_robinhood, &SMARTCHAIN_USDC_ASSET_ID));
+        assert!(Across::is_supported_route(&TEMPO_BRIDGED_USDC_ASSET_ID, &usdc_arb));
+        assert!(Across::is_supported_route(&usdc_eth, &TEMPO_PATHUSD_ASSET_ID));
+        assert!(Across::is_supported_route(&TEMPO_PATHUSD_ASSET_ID, &LINEA_USDC_E_ASSET_ID));
+        assert!(!Across::is_supported_route(&TEMPO_BRIDGED_USDC_ASSET_ID, &usdg_robinhood));
+        assert!(!Across::is_supported_route(&TEMPO_BRIDGED_USDC_ASSET_ID, &SMARTCHAIN_USDC_ASSET_ID));
+        assert!(!Across::is_supported_route(&TEMPO_USDT0_ASSET_ID, &usdt_eth));
     }
 
     #[tokio::test]
@@ -474,7 +501,7 @@ mod tests {
         let provider = Across::new(Arc::new(ProviderMock::mock_tron_constant_result("0")));
         let relay_data = mock_v3_relay_data();
         let quote = Quote::mock_across_tron();
-        let quote_data = provider.get_quote_data(&quote, FetchQuoteData::None).await.unwrap();
+        let quote_data = provider.get_quote_data(&quote, QuoteDataInput::None).await.unwrap();
         let expected_data = V3SpokePoolInterface::depositV3Call {
             depositor: relay_data.depositor,
             recipient: relay_data.recipient,
@@ -511,7 +538,7 @@ mod tests {
     async fn test_direct_quote_data_skips_tron_approval_when_allowance_covers_amount() {
         let provider = Across::new(Arc::new(ProviderMock::mock_tron_constant_result("989680")));
         let quote = Quote::mock_across_tron();
-        let quote_data = provider.get_quote_data(&quote, FetchQuoteData::None).await.unwrap();
+        let quote_data = provider.get_quote_data(&quote, QuoteDataInput::None).await.unwrap();
 
         assert_eq!(quote_data.approval, None);
         assert_eq!(quote_data.gas_limit, None);
@@ -520,7 +547,7 @@ mod tests {
     #[tokio::test]
     async fn test_direct_quote_data_approves_the_token_behind_native_arc_usdc() {
         let provider = Across::new(Arc::new(ProviderMock::mock_json_rpc_result(&HexEncode([0u8; 32]))));
-        let quote_data = provider.get_quote_data(&Quote::mock_across_arc(), FetchQuoteData::None).await.unwrap();
+        let quote_data = provider.get_quote_data(&Quote::mock_across_arc(), QuoteDataInput::None).await.unwrap();
 
         assert_eq!(quote_data.to, ARC_ACROSS_SPOKE_POOL_CONTRACT);
         assert_eq!(quote_data.value, BigUint::ZERO);
@@ -536,6 +563,47 @@ mod tests {
     }
 
     #[test]
+    fn test_completed_deposit_reports_quoted_to_value() {
+        let user_address = eth_address::parse_str("0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7").unwrap();
+        let output_amount = U256::from(4_984_358u64);
+        let chain_id = |chain: Chain| AcrossDeployment::deployment_by_chain(&chain).unwrap().chain_id;
+        let routes = [
+            (ARBITRUM_USDC_ASSET_ID.clone(), ETHEREUM_USDC_ASSET_ID.clone()),
+            (AssetId::from_chain(Chain::Arbitrum), AssetId::from_chain(Chain::Ethereum)),
+            (ETHEREUM_USDC_ASSET_ID.clone(), AssetId::from_chain(Chain::Arc)),
+        ];
+
+        for (from_asset, to_asset) in routes {
+            let input = AcrossAsset::from_asset(&from_asset).unwrap();
+            let output = AcrossAsset::from_asset(&to_asset).unwrap();
+            let output_token = eth_address::parse_asset_id(&output.asset_id).unwrap();
+            let (message, to_value) = Across::message_and_to_value(&output_amount, &output, &output_token, &user_address, to_asset.chain).unwrap();
+            let deposit = Deposit {
+                destination_chain_id: u64::from(chain_id(to_asset.chain)),
+                relay_data: RelayData {
+                    depositor: user_address.into_word(),
+                    recipient: user_address.into_word(),
+                    exclusive_relayer: B256::ZERO,
+                    input_token: eth_address::parse_asset_id(&input.asset_id).unwrap().into_word(),
+                    output_token: output_token.into_word(),
+                    input_amount: output_amount,
+                    output_amount,
+                    origin_chain_id: U256::from(chain_id(from_asset.chain)),
+                    deposit_id: U256::ZERO,
+                    fill_deadline: TEST_FILL_DEADLINE,
+                    exclusivity_deadline: 0,
+                    message: message.into(),
+                },
+            };
+            let metadata = deposit.swap_metadata(supported_asset_for_token).unwrap();
+
+            assert_eq!(metadata.to_asset, to_asset);
+            assert_eq!(metadata.to_value, u256_to_biguint(&to_value), "{to_asset}");
+            assert!(metadata.referral_fee.is_some(), "{to_asset}");
+        }
+    }
+
+    #[test]
     fn test_gas_fee_in_output() {
         let gwei = |value: u64| U256::from(value) * U256::from(1_000_000_000u64);
         let usd = |cents: u64| U256::from(cents) * U256::from(1_000_000u64);
@@ -548,10 +616,11 @@ mod tests {
         assert_eq!(Across::gas_fee_in_output(U256::from(310_000) * gwei(21), one, one, 6), U256::from(6_510));
     }
 
-    #[cfg(all(test, feature = "swap_integration_tests", feature = "reqwest_provider"))]
+    #[cfg(all(test, feature = "swap_integration_tests"))]
     mod swap_integration_tests {
         use super::*;
-        use crate::{FetchQuoteData, NativeProvider, Options, QuoteRequest, SwapperError};
+        use crate::{QuoteDataInput, Options, QuoteRequest, SwapperError};
+        use gem_reqwest::NativeProvider;
         use primitives::{AssetId, Chain, swap::SwapStatus};
         use std::{sync::Arc, time::SystemTime};
 
@@ -565,6 +634,15 @@ mod tests {
                 (SMARTCHAIN_USDC_ASSET_ID.clone(), ETHEREUM_USDC_ASSET_ID.clone(), bsc_usdc),
                 (ETHEREUM_USDT_ASSET_ID.clone(), SMARTCHAIN_USDT_ASSET_ID.clone(), usdc),
                 (SMARTCHAIN_USDT_ASSET_ID.clone(), ETHEREUM_USDT_ASSET_ID.clone(), bsc_usdc),
+                (ARBITRUM_USDC_ASSET_ID.clone(), SMARTCHAIN_USDC_ASSET_ID.clone(), usdc),
+                (SMARTCHAIN_USDC_ASSET_ID.clone(), BASE_USDC_ASSET_ID.clone(), bsc_usdc),
+                (WORLD_USDC_E_ASSET_ID.clone(), SMARTCHAIN_USDC_ASSET_ID.clone(), usdc),
+                (SMARTCHAIN_USDT_ASSET_ID.clone(), ARBITRUM_USDT_ASSET_ID.clone(), bsc_usdc),
+                (LINEA_USDC_E_ASSET_ID.clone(), ROBINHOOD_USDG_ASSET_ID.clone(), usdc),
+                (TEMPO_BRIDGED_USDC_ASSET_ID.clone(), ARBITRUM_USDC_ASSET_ID.clone(), usdc),
+                (ARBITRUM_USDC_ASSET_ID.clone(), TEMPO_PATHUSD_ASSET_ID.clone(), usdc),
+                (TEMPO_PATHUSD_ASSET_ID.clone(), BASE_USDC_ASSET_ID.clone(), usdc),
+                (ETHEREUM_USDC_ASSET_ID.clone(), TEMPO_BRIDGED_USDC_ASSET_ID.clone(), usdc),
                 (ETHEREUM_USDC_ASSET_ID.clone(), AVALANCHE_USDC_ASSET_ID.clone(), usdc),
                 (ETHEREUM_USDC_ASSET_ID.clone(), POLYGON_USDC_ASSET_ID.clone(), usdc),
                 (ARBITRUM_USDC_ASSET_ID.clone(), HYPEREVM_USDC_ASSET_ID.clone(), usdc),
@@ -583,7 +661,7 @@ mod tests {
             let across = Across::new(crate::testkit::dynode_provider(chains));
             let decimals = |asset: &AssetId| {
                 let asset_id = AcrossAsset::from_asset(asset).unwrap().asset_id;
-                AcrossDeployment::asset_mappings().into_iter().find(|x| x.set.contains(&asset_id)).unwrap().capital_cost.decimals
+                AssetMapping::find(&AcrossDeployment::asset_mappings(), &asset_id).unwrap().capital_cost.decimals
             };
 
             for (from_asset, to_asset, value) in routes {
@@ -627,7 +705,7 @@ mod tests {
             println!("<== quote: {:?}", quote);
             assert!(quote.to_value > BigUint::ZERO);
 
-            let quote_data = swap_provider.get_quote_data(&quote, FetchQuoteData::EstimateGas).await?;
+            let quote_data = swap_provider.get_quote_data(&quote, QuoteDataInput::EstimateGas).await?;
             println!("<== quote_data: {:?}", quote_data);
 
             Ok(())
@@ -659,7 +737,7 @@ mod tests {
             println!("<== quote: {:?}", quote);
             assert!(quote.to_value > BigUint::ZERO);
 
-            let quote_data = swap_provider.get_quote_data(&quote, FetchQuoteData::None).await?;
+            let quote_data = swap_provider.get_quote_data(&quote, QuoteDataInput::None).await?;
             println!("<== quote_data: {:?}", quote_data);
 
             Ok(())
@@ -683,7 +761,7 @@ mod tests {
             assert!(quote.to_value > BigUint::ZERO);
             assert!(!quote.data.routes[0].route_data.is_empty());
 
-            let quote_data = swap_provider.get_quote_data(&quote, FetchQuoteData::None).await?;
+            let quote_data = swap_provider.get_quote_data(&quote, QuoteDataInput::None).await?;
             assert_eq!(quote_data.data_type, SwapQuoteDataType::Contract);
 
             Ok(())
@@ -727,7 +805,7 @@ mod tests {
             println!("<== quote: {:?}", quote);
             assert!(quote.to_value > BigUint::from(4_900_000u64) && quote.to_value < BigUint::from(5_000_000u64));
 
-            let quote_data = swap_provider.get_quote_data(&quote, FetchQuoteData::None).await?;
+            let quote_data = swap_provider.get_quote_data(&quote, QuoteDataInput::None).await?;
             println!("<== quote_data: {:?}", quote_data);
             assert_eq!(quote_data.value, BigUint::ZERO);
 
@@ -746,7 +824,7 @@ mod tests {
             assert_eq!(metadata.from_asset, AssetId::from_chain(Chain::Arc));
             assert_eq!(metadata.from_value, BigUint::from(5_000_000_000_000_000_000u64));
             assert_eq!(metadata.to_asset, ETHEREUM_USDC_ASSET_ID.clone());
-            assert_eq!(metadata.to_value, BigUint::from(4_984_358u64));
+            assert_eq!(metadata.to_value, BigUint::from(4_959_437u64));
 
             Ok(())
         }

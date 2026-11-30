@@ -1,12 +1,12 @@
 package com.gemwallet.android.ui.components.list_item
 
 import android.content.Context
+import androidx.compose.ui.unit.Dp
 import com.gemwallet.android.domains.asset.chain
 import com.gemwallet.android.domains.duration.formatDuration
 import com.gemwallet.android.domains.duration.formatEstimate
 import com.gemwallet.android.domains.swap.AssetRateFormatter
 import com.gemwallet.android.domains.swap.AssetRatePair
-import com.gemwallet.android.ext.asset
 import com.gemwallet.android.ext.errorText
 import com.gemwallet.android.ext.requireChain
 import com.gemwallet.android.model.text
@@ -14,12 +14,18 @@ import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.infoSheet
 import com.gemwallet.android.ui.components.list_item.property.icon
 import com.gemwallet.android.ui.format.rowDateFormatter
+import com.gemwallet.android.ui.localization.labelRes
 import com.gemwallet.android.ui.localization.string
 import com.gemwallet.android.ui.localization.stringRes
 import com.gemwallet.android.ui.localization.text
+import com.gemwallet.android.ui.style.badgeImage
+import com.gemwallet.android.ui.style.image
 import com.gemwallet.android.ui.style.listItemImage
+import com.gemwallet.android.ui.style.subtitleStyle
 import com.gemwallet.android.ui.style.textStyle
 import com.gemwallet.android.ui.style.walletListItemImage
+import com.gemwallet.android.ui.theme.compactIconSize
+import com.gemwallet.android.ui.theme.smallIconSize
 import com.wallet.core.primitives.Asset
 import com.wallet.core.primitives.Chain
 import uniffi.gemstone.GemAssetIcon
@@ -35,14 +41,20 @@ import uniffi.gemstone.GemNoticeKind
 import uniffi.gemstone.GemRowAction
 import uniffi.gemstone.GemRowMenuItem
 import uniffi.gemstone.GemSocialLink
-import uniffi.gemstone.GemValueTone
 import java.time.ZoneId
 import java.util.Locale
 
 internal sealed interface GemListRowUIModel {
     data class Notice(val title: String, val message: String?, val kind: GemNoticeKind) : GemListRowUIModel
-    data class Item(val model: ListItemModel, val url: String? = null, val opensAnotherScreen: Boolean = false, val trailingImage: ListItemImage? = null, val menu: List<GemListRowMenuItem> = emptyList(), val address: String? = null) :
-        GemListRowUIModel
+    data class Item(
+        val model: ListItemModel,
+        val url: String? = null,
+        val opensAnotherScreen: Boolean = false,
+        val trailingImage: ListItemImage? = null,
+        val trailingImageSize: Dp = smallIconSize,
+        val menu: List<GemListRowMenuItem> = emptyList(),
+        val address: String? = null,
+    ) : GemListRowUIModel
     data class Provider(val model: ListItemModel, val contract: String?) : GemListRowUIModel
     data class Rate(val title: String, val rate: AssetRatePair) : GemListRowUIModel
     data class Icon(val icon: GemAssetIcon, val imageUrl: String?) : GemListRowUIModel
@@ -96,7 +108,7 @@ internal fun GemListRow.uiModel(context: Context): GemListRowUIModel = when (thi
             title = title.text(context),
             subtitle = value?.text(),
             subtitleSuffix = change?.text(),
-            subtitleSuffixStyle = change?.tone?.textStyle() ?: ListItemTextStyle.Secondary,
+            subtitleSuffixStyle = change?.tone?.subtitleStyle() ?: ListItemTextStyle.Secondary,
         ),
     )
 
@@ -128,6 +140,17 @@ internal fun GemListRow.uiModel(context: Context): GemListRowUIModel = when (thi
             subtitleTagType = if (progress) ListItemTagType.Progress else ListItemTagType.None,
             info = info?.infoSheet(),
         ),
+    )
+
+    is GemListRow.Verification -> GemListRowUIModel.Item(
+        ListItemModel(
+            title = title.text(context),
+            subtitle = context.getString(status.labelRes()),
+            subtitleStyle = status.textStyle(),
+            info = info?.infoSheet(),
+        ),
+        trailingImage = status.badgeImage(),
+        trailingImageSize = compactIconSize,
     )
 
     is GemListRow.Date -> GemListRowUIModel.Item(ListItemModel(title = title.text(context), subtitle = context.rowDateFormatter().row(date, ZoneId.systemDefault(), Locale.getDefault())))
@@ -208,7 +231,7 @@ private fun GemListFieldValue.uiModel(context: Context, title: String): GemListR
     is GemListFieldValue.Date -> GemListRowUIModel.Item(ListItemModel(title = title, subtitle = context.rowDateFormatter().row(date, ZoneId.systemDefault(), Locale.getDefault())))
 
     is GemListFieldValue.Address -> GemListRowUIModel.Item(
-        ListItemModel(title = title, subtitle = display),
+        ListItemModel(title = title, subtitle = text),
         url = explorer.link,
         menu = menu.map { it.uiModel(context) },
         address = copy.value,
@@ -237,35 +260,6 @@ private fun listItemModel(context: Context, title: GemListRowTitle, value: Strin
 private fun GemRowMenuItem.uiModel(context: Context): GemListRowMenuItem = when (this) {
     is GemRowMenuItem.Copy -> GemListRowMenuItem.Copy(context.getString(R.string.common_copy), copy.value)
     is GemRowMenuItem.Open -> GemListRowMenuItem.Open(title.string(context), url)
-}
-
-private fun GemValueTone.subtitleStyle(): ListItemTextStyle = when (this) {
-    GemValueTone.PLAIN -> ListItemTextStyle.Secondary
-    GemValueTone.NEUTRAL, GemValueTone.POSITIVE, GemValueTone.WARNING, GemValueTone.NEGATIVE -> textStyle()
-}
-
-private fun GemListRowIcon.image(): ListItemImage? = when (this) {
-    GemListRowIcon.NONE -> null
-    GemListRowIcon.APP_LOGO -> ListItemImage.Drawable(R.drawable.ic_gem_foreground)
-    GemListRowIcon.WALLETS -> ListItemImage.Drawable(R.drawable.settings_wallets)
-    GemListRowIcon.SECURITY -> ListItemImage.Drawable(R.drawable.settings_security)
-    GemListRowIcon.NOTIFICATIONS -> ListItemImage.Drawable(R.drawable.settings_notifications)
-    GemListRowIcon.PRICE_ALERTS -> ListItemImage.Drawable(R.drawable.settings_pricealert)
-    GemListRowIcon.PREFERENCES -> ListItemImage.Drawable(R.drawable.settings_preferences)
-    GemListRowIcon.WALLET_CONNECT -> ListItemImage.Drawable(R.drawable.settings_wc)
-    GemListRowIcon.SUPPORT -> ListItemImage.Drawable(R.drawable.settings_support)
-    GemListRowIcon.REWARDS -> ListItemImage.Drawable(R.drawable.settings_wallets)
-    GemListRowIcon.ABOUT_US -> ListItemImage.Drawable(R.drawable.settings_about_us)
-    GemListRowIcon.DEVELOPER -> ListItemImage.Drawable(R.drawable.settings_developer)
-    GemListRowIcon.CURRENCY -> ListItemImage.Drawable(R.drawable.settings_currency)
-    GemListRowIcon.LANGUAGE -> ListItemImage.Drawable(R.drawable.settings_language)
-    GemListRowIcon.APPEARANCE -> ListItemImage.Drawable(R.drawable.settings_appearance)
-    GemListRowIcon.NETWORKS -> ListItemImage.Drawable(R.drawable.settings_networks)
-    GemListRowIcon.CONTACTS -> ListItemImage.Drawable(R.drawable.settings_contacts)
-    GemListRowIcon.PERPETUALS -> ListItemImage.Drawable(R.drawable.settings_perpetuals)
-    GemListRowIcon.PIN -> ListItemImage.Symbol(ListItemSymbol.Pin)
-    GemListRowIcon.UNPIN -> ListItemImage.Symbol(ListItemSymbol.Unpin)
-    GemListRowIcon.ADD_TO_WALLET -> ListItemImage.Symbol(ListItemSymbol.AddCircle)
 }
 
 fun GemListRow.listItemModel(context: Context): ListItemModel? = (uiModel(context) as? GemListRowUIModel.Item)?.model

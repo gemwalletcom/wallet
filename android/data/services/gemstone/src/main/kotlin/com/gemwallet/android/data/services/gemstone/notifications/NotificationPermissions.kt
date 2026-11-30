@@ -12,7 +12,6 @@ import com.gemwallet.android.application.notifications.NotificationPermissionReq
 import com.gemwallet.android.model.NotificationsAvailable
 import uniffi.gemstone.GemNotificationPermissions
 import uniffi.gemstone.GemNotificationPrompt
-import uniffi.gemstone.GemPreferencesService
 import uniffi.gemstone.GemPreferencesServiceInterface
 
 class GemstoneNotificationPermissions(
@@ -35,7 +34,7 @@ class GemstoneNotificationPermissions(
         }
     }
 
-    private fun isGranted(): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled() && hasNotificationPermission()
+    override suspend fun isGranted(): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled() && hasNotificationPermission()
 
     private fun openSettings() {
         context.startActivity(notificationSettingsIntent(context.packageName, notificationSettingsTarget(hasNotificationPermission())))

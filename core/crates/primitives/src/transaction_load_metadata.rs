@@ -51,6 +51,7 @@ pub enum TransactionLoadMetadata {
         nft: Option<SolanaNftStandard>,
         block_hash: String,
         references: Vec<String>,
+        is_destination_address_exist: Option<bool>,
     },
     Ton {
         sender_token_address: Option<String>,
@@ -90,6 +91,7 @@ pub enum TransactionLoadMetadata {
         sequence: u64,
         block_number: u64,
         is_destination_address_exist: bool,
+        is_destination_tag_required: bool,
     },
     Algorand {
         sequence: u64,
@@ -139,6 +141,17 @@ impl TransactionLoadMetadata {
             TransactionLoadMetadata::Polkadot { sequence, .. } => Ok(*sequence),
             TransactionLoadMetadata::Evm { nonce, .. } => Ok(*nonce),
             _ => Err("Sequence not available for this metadata type".into()),
+        }
+    }
+
+    pub fn with_nonce_after_pending(self, pending_nonces: &[u64]) -> Self {
+        match self {
+            TransactionLoadMetadata::Evm { nonce, chain_id, contract_call } => TransactionLoadMetadata::Evm {
+                nonce: (nonce..).find(|candidate| !pending_nonces.contains(candidate)).unwrap_or(nonce),
+                chain_id,
+                contract_call,
+            },
+            metadata => metadata,
         }
     }
 
@@ -195,14 +208,13 @@ impl TransactionLoadMetadata {
         }
     }
 
-    pub fn get_bitcoin_family_utxo_value(&self) -> Option<BigUint> {
+    pub fn get_utxo_value(&self) -> Option<BigUint> {
         match self {
-            TransactionLoadMetadata::Bitcoin { utxos } | TransactionLoadMetadata::Zcash { utxos, .. } => Some(utxos.iter().map(|utxo| &utxo.value).sum()),
+            TransactionLoadMetadata::Bitcoin { utxos } | TransactionLoadMetadata::Zcash { utxos, .. } | TransactionLoadMetadata::Cardano { utxos, .. } => Some(utxos.iter().map(|utxo| &utxo.value).sum()),
             TransactionLoadMetadata::None
             | TransactionLoadMetadata::Solana { .. }
             | TransactionLoadMetadata::Ton { .. }
             | TransactionLoadMetadata::Cosmos { .. }
-            | TransactionLoadMetadata::Cardano { .. }
             | TransactionLoadMetadata::Evm { .. }
             | TransactionLoadMetadata::Near { .. }
             | TransactionLoadMetadata::Stellar { .. }
@@ -216,8 +228,34 @@ impl TransactionLoadMetadata {
         }
     }
 
+    pub fn is_memo_required(&self) -> bool {
+        match self {
+            TransactionLoadMetadata::Xrp { is_destination_tag_required, .. } => *is_destination_tag_required,
+            TransactionLoadMetadata::None
+            | TransactionLoadMetadata::Bitcoin { .. }
+            | TransactionLoadMetadata::Zcash { .. }
+            | TransactionLoadMetadata::Cardano { .. }
+            | TransactionLoadMetadata::Solana { .. }
+            | TransactionLoadMetadata::Ton { .. }
+            | TransactionLoadMetadata::Cosmos { .. }
+            | TransactionLoadMetadata::Evm { .. }
+            | TransactionLoadMetadata::Near { .. }
+            | TransactionLoadMetadata::Stellar { .. }
+            | TransactionLoadMetadata::Algorand { .. }
+            | TransactionLoadMetadata::Aptos { .. }
+            | TransactionLoadMetadata::Polkadot { .. }
+            | TransactionLoadMetadata::Tron { .. }
+            | TransactionLoadMetadata::Sui { .. }
+            | TransactionLoadMetadata::Hyperliquid { .. } => false,
+        }
+    }
+
     pub fn get_is_destination_address_exist(&self) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
         match self {
+            TransactionLoadMetadata::Solana {
+                is_destination_address_exist: Some(is_destination_address_exist),
+                ..
+            } => Ok(*is_destination_address_exist),
             TransactionLoadMetadata::Stellar { is_destination_address_exist, .. } | TransactionLoadMetadata::Xrp { is_destination_address_exist, .. } => Ok(*is_destination_address_exist),
             _ => Err("Destination existence flag not available for this metadata type".into()),
         }
@@ -284,6 +322,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn test_with_nonce_after_pending() {
+        assert_eq!(TransactionLoadMetadata::mock_evm(5, 1).with_nonce_after_pending(&[]).get_sequence().unwrap(), 5);
+        assert_eq!(
+            TransactionLoadMetadata::mock_evm(5, 1).with_nonce_after_pending(&[5]).get_sequence().unwrap(),
+            6,
+            "a send the network has not mined yet keeps its nonce"
+        );
+        assert_eq!(TransactionLoadMetadata::mock_evm(5, 1).with_nonce_after_pending(&[6, 5]).get_sequence().unwrap(), 7);
+        assert_eq!(
+            TransactionLoadMetadata::mock_evm(5, 1).with_nonce_after_pending(&[6]).get_sequence().unwrap(),
+            5,
+            "a free nonce below a pending one fills the gap instead of stacking past it"
+        );
+        assert_eq!(TransactionLoadMetadata::mock_evm(8, 1).with_nonce_after_pending(&[5]).get_sequence().unwrap(), 8, "a mined send leaves the network's nonce");
+    }
+
+    #[test]
     fn transaction_load_metadata_accessors() {
         let metadata = TransactionLoadMetadata::Hyperliquid {
             order: Some(HyperliquidOrder {
@@ -314,8 +369,10 @@ mod tests {
             nft: None,
             block_hash: "block_hash".into(),
             references: vec![],
+            is_destination_address_exist: Some(false),
         };
         assert_eq!(metadata.get_solana_token_program_id().unwrap(), Some(SolanaTokenProgramId::Token2022));
+        assert!(!metadata.get_is_destination_address_exist().unwrap());
         assert_eq!(
             TransactionLoadMetadata::None.get_solana_token_program_id().unwrap_err().to_string(),
             "Solana token program not available for this metadata type"

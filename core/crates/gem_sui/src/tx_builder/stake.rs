@@ -1,14 +1,13 @@
 use crate::{
-    SUI_SYSTEM_ID, SUI_SYSTEM_PACKAGE_ID,
-    models::{ObjectId, StakeInput, TxOutput, UnstakeInput},
-    sui_system_state_object_input,
+    SUI_SYSTEM_ID,
+    models::{StakeInput, TxOutput, UnstakeInput},
+    sui_system_package_address, sui_system_state_object_input,
 };
 
 use std::{error::Error, str::FromStr};
-use sui_transaction_builder::{Function, ObjectInput, TransactionBuilder};
-use sui_types::{Address, Identifier, TypeTag};
 
-use super::{TransactionBuilderInput, finish_transaction, transfer::requires_hybrid_funding};
+use super::{TransactionBuilder, TransactionBuilderInput, build_sui_amount_coin, finish_transaction, move_call};
+use crate::types::{Address, ObjectInput};
 
 pub const SUI_REQUEST_ADD_STAKE: &str = "request_add_stake";
 pub const SUI_REQUEST_WITHDRAW_STAKE: &str = "request_withdraw_stake";
@@ -20,9 +19,6 @@ fn build_split_and_stake_ptb(input: &StakeInput) -> Result<TransactionBuilder, B
     if input.coins.coins.is_empty() {
         return Err("No SUI coins available for gas".into());
     }
-    if requires_hybrid_funding(&input.coins, input.stake_amount) {
-        return Err("Sui stake: amount requires combining Address Balance with Coin<SUI> objects, which is not supported".into());
-    }
 
     let min_stake_amount = primitives::Chain::Sui.stake_config().map(|config| config.min_stake_amount).ok_or("Sui has no stake config")?;
     if input.stake_amount < min_stake_amount {
@@ -33,23 +29,12 @@ fn build_split_and_stake_ptb(input: &StakeInput) -> Result<TransactionBuilder, B
 
     let mut ptb = TransactionBuilder::new();
 
-    let stake_coin = if input.coins.address_balance >= input.stake_amount {
-        let coin_type: TypeTag = input.coins.coin_type.parse().map_err(|err| format!("invalid Sui native coin type {}: {err}", input.coins.coin_type))?;
-        ptb.funds_withdrawal_coin(coin_type, input.stake_amount)
-    } else {
-        let stake_amount = ptb.pure(&input.stake_amount);
-        let gas = ptb.gas();
-        let mut split_results = ptb.split_coins(gas, vec![stake_amount]);
-        split_results.pop().ok_or("split_coins returned no argument")?
-    };
-
-    // move call request_add_stake
-    let function = Function::new(ObjectId::from(SUI_SYSTEM_PACKAGE_ID).into(), Identifier::new(SUI_SYSTEM_ID)?, Identifier::new(SUI_REQUEST_ADD_STAKE)?);
+    let stake_coin = build_sui_amount_coin(&mut ptb, input.stake_amount, input.coins.address_balance)?;
 
     let sys_state = ptb.object(sui_system_state_object_input());
     let validator_argument = ptb.pure(&validator);
 
-    ptb.move_call(function, vec![sys_state, stake_coin, validator_argument]);
+    move_call(&mut ptb, sui_system_package_address(), SUI_SYSTEM_ID, SUI_REQUEST_ADD_STAKE, &[], vec![sys_state, stake_coin, validator_argument])?;
 
     Ok(ptb)
 }
@@ -65,11 +50,9 @@ fn build_unstake_ptb(input: &UnstakeInput) -> Result<(TransactionBuilder, Object
 
     let staked_sui = ptb.object(input.staked_sui.to_input());
     let gas_coin = input.gas_coin.to_input();
-    let function = Function::new(ObjectId::from(SUI_SYSTEM_PACKAGE_ID).into(), Identifier::new(SUI_SYSTEM_ID)?, Identifier::new(SUI_REQUEST_WITHDRAW_STAKE)?);
-
     let sys_state = ptb.object(sui_system_state_object_input());
 
-    ptb.move_call(function, vec![sys_state, staked_sui]);
+    move_call(&mut ptb, sui_system_package_address(), SUI_SYSTEM_ID, SUI_REQUEST_WITHDRAW_STAKE, &[], vec![sys_state, staked_sui])?;
 
     Ok((ptb, gas_coin))
 }
@@ -86,9 +69,10 @@ mod tests {
         SUI_COIN_TYPE,
         models::{Coin, Gas, Object, OwnedCoins},
         tx_builder::decode_transaction,
+        types::Transaction,
     };
     use gem_encoding::encode_base64;
-    use sui_types::Transaction;
+    use primitives::hex;
 
     #[test]
     fn test_encode_split_stake() {

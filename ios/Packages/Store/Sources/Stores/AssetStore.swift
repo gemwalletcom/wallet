@@ -5,10 +5,10 @@ import GRDB
 import Primitives
 
 public struct AssetStore: Sendable {
-    let db: DatabaseQueue
+    let db: DatabasePool
 
     public init(db: DB) {
-        self.db = db.dbQueue
+        self.db = db.dbPool
     }
 
     public func add(assets: [AssetBasic]) throws {
@@ -33,6 +33,7 @@ public struct AssetStore: Sendable {
                         AssetRecord.Columns.stakingApr.set(to: asset.properties.stakingApr),
                         AssetRecord.Columns.earnApr.set(to: asset.properties.earnApr),
                         AssetRecord.Columns.hasImage.set(to: asset.properties.hasImage),
+                        AssetRecord.Columns.hasCandles.set(to: asset.properties.hasCandles),
                     )
             }
         }
@@ -73,11 +74,6 @@ public struct AssetStore: Sendable {
     }
 
     @discardableResult
-    public func setAssetIsStakeable(for assetIds: [AssetId], value: Bool) throws -> Int {
-        try setColumn(for: assetIds, column: AssetRecord.Columns.isStakeable, value: value)
-    }
-
-    @discardableResult
     public func updateBuyableAssets(assetIds: [AssetId]) throws -> Int {
         try updateColumn(column: AssetRecord.Columns.isBuyable, enabledAssetIds: assetIds)
     }
@@ -85,11 +81,6 @@ public struct AssetStore: Sendable {
     @discardableResult
     public func updateSellableAssets(assetIds: [AssetId]) throws -> Int {
         try updateColumn(column: AssetRecord.Columns.isSellable, enabledAssetIds: assetIds)
-    }
-
-    @discardableResult
-    public func updateSwappableAssets(assetIds: [AssetId]) throws -> Int {
-        try updateColumn(column: AssetRecord.Columns.isSwappable, enabledAssetIds: assetIds)
     }
 
     private func updateColumn(column: Column, enabledAssetIds: [AssetId]) throws -> Int {
@@ -102,14 +93,6 @@ public struct AssetStore: Sendable {
                 .filter(!enabledAssetIds.contains(AssetRecord.Columns.id) && column == true)
                 .updateAll(db, column.set(to: false))
             return enabled + disabled
-        }
-    }
-
-    private func setColumn(for assetIds: [AssetId], column: Column, value: Bool) throws -> Int {
-        try db.write { db in
-            try AssetRecord
-                .filter(assetIds.map(\.identifier).contains(AssetRecord.Columns.id) && column != value)
-                .updateAll(db, column.set(to: value))
         }
     }
 

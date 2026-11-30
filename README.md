@@ -8,7 +8,7 @@
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16038/badge)](https://www.bestpractices.dev/projects/16038)
 [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/gemwalletcom/wallet)
 [![Gem Wallet Discord](https://img.shields.io/discord/974531300394434630?style=plastic)](https://discord.gg/aWkq5sj7SY)
-[![X (formerly Twitter) Follow](https://img.shields.io/twitter/follow/GemWallet)](https://x.com/GemWallet)
+[![X (formerly Twitter) Follow](https://img.shields.io/twitter/follow/GemWalletApp)](https://x.com/GemWalletApp)
 
 Gem Wallet is an open-source mobile wallet for iOS and Android. This repository is the monorepo for both apps and the shared Rust core they build against.
 
@@ -119,7 +119,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
 
 - Website: [gemwallet.com](https://gemwallet.com)
 - Chat: [Discord](https://discord.gg/aWkq5sj7SY), [Telegram](https://t.me/GemWallet)
-- Updates: [X](https://x.com/GemWallet)
+- Updates: [X](https://x.com/GemWalletApp)
 
 ## License
 

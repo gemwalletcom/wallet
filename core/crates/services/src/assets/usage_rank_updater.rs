@@ -1,13 +1,13 @@
 use std::collections::HashMap;
 use std::error::Error;
 use std::sync::Arc;
+use std::time::Duration;
 
-use chrono::{Duration, NaiveDateTime, Utc};
-use primitives::AssetId;
+use primitives::{AssetId, DAY, DateTime, DurationExt, HOUR};
 
 use crate::assets::repository::Repository;
 
-const RETENTION_DAYS: i64 = 30;
+const RETENTION: Duration = DAY.saturating_mul(30);
 
 #[derive(Clone, Copy)]
 pub struct UsageRankUpdaterConfig {
@@ -25,14 +25,14 @@ impl UsageRankUpdater {
     }
 
     pub async fn update_usage_ranks(&self) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        let now = Utc::now().naive_utc();
-        let retain_since = now - Duration::days(RETENTION_DAYS);
+        let now = DateTime::now();
+        let retain_since = now - RETENTION;
         Ok(self.repository.update_usage_ranks(usage_windows(now), retain_since, self.config.batch_size).await?)
     }
 }
 
-fn usage_windows(now: NaiveDateTime) -> Vec<(NaiveDateTime, i64)> {
-    vec![(now - Duration::hours(1), 250), (now - Duration::days(1), 100), (now - Duration::days(7), 10), (now - Duration::days(RETENTION_DAYS), 1)]
+fn usage_windows(now: DateTime) -> Vec<(DateTime, i64)> {
+    vec![(now - HOUR, 250), (now - DAY, 100), (now - Duration::days(7), 10), (now - RETENTION, 1)]
 }
 
 pub(crate) fn usage_ranks(weighted_counts: Vec<(Vec<(AssetId, i64)>, i64)>) -> Vec<(AssetId, i32)> {
@@ -48,7 +48,7 @@ pub(crate) fn usage_ranks(weighted_counts: Vec<(Vec<(AssetId, i64)>, i64)>) -> V
 #[cfg(test)]
 fn calculate_usage_ranks(counts_1h: &[(AssetId, i64)], counts_24h: &[(AssetId, i64)], counts_7d: &[(AssetId, i64)], counts_30d: &[(AssetId, i64)]) -> Vec<(AssetId, i32)> {
     let counts = [counts_1h, counts_24h, counts_7d, counts_30d].map(<[(AssetId, i64)]>::to_vec);
-    usage_ranks(counts.into_iter().zip(usage_windows(Utc::now().naive_utc())).map(|(counts, (_, weight))| (counts, weight)).collect())
+    usage_ranks(counts.into_iter().zip(usage_windows(DateTime::now())).map(|(counts, (_, weight))| (counts, weight)).collect())
 }
 
 fn usage_ranks_from_scores(raw_scores: HashMap<AssetId, i64>) -> Vec<(AssetId, i32)> {
@@ -107,20 +107,16 @@ mod tests {
 
     #[test]
     fn test_calculate_usage_ranks_weighted() {
-        let counts_1h = vec![(Chain::Bitcoin.as_asset_id(), 2)];
-        let counts_24h = vec![(Chain::Ethereum.as_asset_id(), 25)];
-        let counts_7d = vec![(Chain::Solana.as_asset_id(), 300)];
-        let counts_30d = vec![(Chain::SmartChain.as_asset_id(), 4000)];
+        let bitcoin = Chain::Bitcoin.as_asset_id();
+        let solana = Chain::Solana.as_asset_id();
+        let ethereum = Chain::Ethereum.as_asset_id();
+        let counts_1h = vec![(bitcoin.clone(), 4)];
+        let counts_24h = vec![(bitcoin.clone(), 4), (solana.clone(), 10)];
+        let counts_7d = vec![(bitcoin.clone(), 4), (solana.clone(), 20)];
+        let counts_30d = vec![(bitcoin.clone(), 4), (solana.clone(), 20), (ethereum.clone(), 1000)];
+
         let result = calculate_usage_ranks(&counts_1h, &counts_24h, &counts_7d, &counts_30d);
 
-        let asset1_rank = result.iter().find(|(id, _)| *id == Chain::Bitcoin.as_asset_id()).map(|(_, r)| *r).unwrap();
-        let asset2_rank = result.iter().find(|(id, _)| *id == Chain::Ethereum.as_asset_id()).map(|(_, r)| *r).unwrap();
-        let asset3_rank = result.iter().find(|(id, _)| *id == Chain::Solana.as_asset_id()).map(|(_, r)| *r).unwrap();
-        let asset4_rank = result.iter().find(|(id, _)| *id == Chain::SmartChain.as_asset_id()).map(|(_, r)| *r).unwrap();
-
-        assert_eq!(asset1_rank, 25);
-        assert_eq!(asset2_rank, 50);
-        assert_eq!(asset3_rank, 75);
-        assert_eq!(asset4_rank, 100);
+        assert_eq!(result, vec![(ethereum, 33), (solana, 67), (bitcoin, 100)]);
     }
 }

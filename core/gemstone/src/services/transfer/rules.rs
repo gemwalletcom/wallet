@@ -1,4 +1,3 @@
-use chrono::Utc;
 use gem_hypercore::perpetual_formatter::usdc_value;
 use num_bigint::BigInt;
 use primitives::swap::{ApprovalData, SwapQuoteDataType};
@@ -7,11 +6,11 @@ use primitives::{
     TransactionInputType, TransactionNFTTransferMetadata, TransactionPaymentMetadata, TransactionPerpetualMetadata, TransactionResourceTypeMetadata, TransactionState, TransactionSwapMetadata, TransactionType,
     TransactionWalletConnectMetadata, TransferDataOutputAction, TransferDataOutputType,
 };
-use primitives::{OptionStringExt, SwapProvider};
+use primitives::{DateTime, OptionStringExt, SwapProvider};
 
 use super::model::{GemConfirmDestination, GemConfirmRow, GemConfirmTitle, GemPendingTransactionInput, GemRecentActivity, GemRecipient, GemTransferData, GemTransferOutput};
 use crate::config::chain::is_memo_supported;
-use crate::models::transaction::{transaction_metadata_block_number, transaction_metadata_sequence};
+use crate::models::transaction::transaction_metadata_block_number;
 use crate::services::assets::rules as asset_rules;
 use crate::services::balance::GemAssetBalance;
 use crate::services::transactions::GemTransactionHeaderKind;
@@ -133,7 +132,7 @@ impl TransferInput for TransactionInputType {
 
     fn shows_memo(&self) -> bool {
         match self {
-            Self::Transfer { .. } | Self::Deposit { .. } | Self::Withdrawal { .. } => is_memo_supported(self.get_asset().chain()),
+            Self::Transfer { .. } | Self::TransferNft { .. } | Self::Deposit { .. } | Self::Withdrawal { .. } => is_memo_supported(self.get_asset().chain()),
             _ => false,
         }
     }
@@ -382,15 +381,11 @@ impl GemTransferData {
             address: validator.id.clone(),
         };
         match &self.input_type {
-            TransactionInputType::Transfer { .. } | TransactionInputType::TransferNft { .. } | TransactionInputType::Deposit { .. } | TransactionInputType::Withdrawal { .. } => recipient(),
+            TransactionInputType::Transfer { .. } | TransactionInputType::TransferNft { .. } | TransactionInputType::Deposit { .. } | TransactionInputType::Withdrawal { .. } | TransactionInputType::Generic { .. } => recipient(),
             TransactionInputType::TokenApprove { .. } => Some(GemConfirmDestination::Contract {
                 name: None,
                 address: self.recipient.address.clone(),
             }),
-            TransactionInputType::Generic { extra, .. } => match extra.output_action {
-                TransferDataOutputAction::Send => recipient(),
-                TransferDataOutputAction::Sign => None,
-            },
             TransactionInputType::Payment { invoice, .. } => Some(GemConfirmDestination::Recipient {
                 name: Some(invoice.merchant.name.clone()),
                 address: self.recipient.address.clone(),
@@ -482,14 +477,17 @@ impl GemTransferData {
             .flatten()
             .collect();
         }
-        let is_generic = matches!(self.input_type, TransactionInputType::Generic { .. });
+        let (shows_recipient, shows_details) = match &self.input_type {
+            TransactionInputType::Generic { extra, .. } => (extra.transaction_type == TransactionType::Transfer, false),
+            _ => (true, true),
+        };
         [
             self.input_type.application_short_name().is_some().then_some(GemConfirmRow::App),
             Some(GemConfirmRow::Sender),
-            (!is_generic).then_some(GemConfirmRow::Recipient),
+            shows_recipient.then_some(GemConfirmRow::Recipient),
             Some(GemConfirmRow::Network),
             self.shows_memo().then_some(GemConfirmRow::Memo),
-            (!is_generic).then_some(GemConfirmRow::Details),
+            shows_details.then_some(GemConfirmRow::Details),
         ]
         .into_iter()
         .flatten()
@@ -598,10 +596,10 @@ impl GemPendingTransactionInput {
             value,
             memo,
             metadata,
-            Utc::now(),
+            DateTime::now(),
         );
         transaction.block_number = transaction_metadata_block_number(&self.metadata);
-        transaction.sequence = transaction_metadata_sequence(&self.metadata);
+        transaction.sequence = self.sequence.map(|sequence| sequence.to_string());
         transaction.direction = direction;
         Ok(Some(transaction))
     }
@@ -640,8 +638,8 @@ mod tests {
     use num_bigint::BigUint;
     use primitives::asset_balance::BalanceMetadata;
     use primitives::{
-        AssetType, Delegation, DelegationBase, DelegationValidator, NFTAsset, PaymentInvoice, PaymentMerchant, PaymentPrice, PerpetualConfirmData, PerpetualDirection, PerpetualModifyConfirmData, PerpetualReduceData, Resource, SwapProvider,
-        TransactionType, TransferDataExtra,
+        AssetType, Delegation, DelegationBase, DelegationValidator, NFTAsset, PaymentInvoice, PaymentMerchant, PaymentPrice, PerpetualConfirmData, PerpetualDirection, PerpetualModifyConfirmData, PerpetualReduceData, RedelegateData,
+        Resource, SwapProvider, TransactionType, TransferDataExtra,
         known_assets::HYPERCORE_PERPETUAL_USDC,
         swap::{SwapData, SwapQuote, SwapQuoteData},
     };
@@ -819,7 +817,7 @@ mod tests {
     }
 
     #[test]
-    fn test_stake_transfer_data_names_the_validator_and_keeps_max_for_new_stake_only() {
+    fn test_stake_transfer_data_names_the_validator_and_keeps_max_for_stake_and_freeze_only() {
         let validator = primitives::DelegationValidator::mock();
         let staked = stake_transfer_data(Asset::from_chain(Chain::Cosmos), StakeType::Stake(validator.clone()), BigInt::from(5), true);
         assert_eq!(staked.recipient.address, validator.id);
@@ -828,6 +826,19 @@ mod tests {
         let unstaked = stake_transfer_data(Asset::from_chain(Chain::Cosmos), StakeType::Unstake(primitives::Delegation::mock()), BigInt::from(5), true);
         assert!(!unstaked.use_max_amount);
         assert_eq!(unstaked.value, BigInt::from(5));
+        let to_validator = DelegationValidator::mock_cosmos("to");
+        let redelegated = stake_transfer_data(
+            Asset::from_chain(Chain::Cosmos),
+            StakeType::Redelegate(RedelegateData {
+                delegation: Delegation::mock(),
+                to_validator: to_validator.clone(),
+            }),
+            BigInt::from(5),
+            true,
+        );
+        assert_eq!(redelegated.recipient, GemRecipient::named(to_validator.id, to_validator.name), "a redelegation goes to the new validator");
+        assert!(!redelegated.use_max_amount);
+        assert!(stake_transfer_data(Asset::from_chain(Chain::Tron), StakeType::Freeze(Resource::Bandwidth), BigInt::from(5), true).use_max_amount);
     }
 
     #[test]
@@ -866,6 +877,16 @@ mod tests {
         });
         assert_eq!(generic.confirm_rows(), vec![GemConfirmRow::App, GemConfirmRow::Sender, GemConfirmRow::Network]);
 
+        let mut sends = generic;
+        if let TransactionInputType::Generic { extra, .. } = &mut sends.input_type {
+            extra.transaction_type = TransactionType::Transfer;
+        }
+        assert_eq!(
+            sends.confirm_rows(),
+            vec![GemConfirmRow::App, GemConfirmRow::Sender, GemConfirmRow::Recipient, GemConfirmRow::Network],
+            "a dapp request that sends coins to one address shows it"
+        );
+
         let quoted = GemTransferData::mock(TransactionInputType::mock_payment(Asset::from_chain(Chain::Ethereum), TransferDataExtra::mock()));
         assert_eq!(quoted.confirm_rows(), vec![GemConfirmRow::Recipient, GemConfirmRow::Sender, GemConfirmRow::Network, GemConfirmRow::PaymentAsset]);
         let solana_pay = GemTransferData::mock(TransactionInputType::Payment {
@@ -884,6 +905,14 @@ mod tests {
     fn test_memo_row_only_for_sends_on_memo_chains() {
         assert!(TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Cosmos) }.shows_memo());
         assert!(!TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Ethereum) }.shows_memo());
+        let nft = |chain: Chain, nft_asset: NFTAsset| GemTransferData::mock(TransactionInputType::TransferNft { asset: Asset::from_chain(chain), nft_asset });
+        for (transfer, shows_memo) in [
+            (nft(Chain::Solana, NFTAsset::mock_solana("token", "collection")), true),
+            (nft(Chain::Ton, NFTAsset::mock_ton()), true),
+            (nft(Chain::Ethereum, NFTAsset::mock()), false),
+        ] {
+            assert_eq!(transfer.confirm_rows().contains(&GemConfirmRow::Memo), shows_memo, "{:?}", transfer.input_type.get_asset().chain());
+        }
         assert!(
             !TransactionInputType::Stake {
                 asset: Asset::from_chain(Chain::Cosmos),
@@ -987,7 +1016,11 @@ mod tests {
                 ..TransferDataExtra::mock()
             },
         });
-        assert_eq!(signature.destination(), None);
+        assert_eq!(
+            signature.destination(),
+            Some(GemConfirmDestination::Recipient { name: None, address: "recipient".into() }),
+            "a signature that will send coins names where they go"
+        );
 
         let validator = DelegationValidator::mock();
         assert_eq!(

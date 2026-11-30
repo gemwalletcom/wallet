@@ -1,24 +1,25 @@
 use std::sync::Arc;
 
-use primitives::{Account, ApplicationMetadata, Asset, Chain, OptionStringExt, Wallet, WalletId};
+use primitives::{Account, ApplicationMetadata, Asset, Chain, OptionStringExt, Wallet, WalletConnectionSessionProposal, WalletConnectionVerificationStatus, WalletId};
 
 use crate::application;
 use crate::keystore::{GemKeystore, decode_password, keystore_id_for_wallet};
-use crate::message::payload::MessagePayloadPreview;
-use crate::message::sign_type::{MessageType, SignMessage};
+use crate::message::sign_type::SignMessage;
 use crate::message::signer::MessageSigner;
 use crate::models::copy::address_copy;
-use crate::models::list::{GemListRow, GemListRowTitle};
+use crate::models::list::{GemGroup, GemListRow, GemListRowTitle};
 use crate::services::assets::rules::asset_text;
 use crate::services::confirm::GemSimulationValue;
 use crate::services::error::GemServiceError;
 use crate::services::explorer::GemExplorerService;
 use crate::services::localization::GemLocalizedText;
 use crate::services::name::GemNameService;
-use crate::services::simulation::{GemSimulationFormatter, address_requests, named_payload_rows, warning_rows};
+use crate::services::simulation::{address_requests, named_payload_rows, payload_fields, warning_rows};
 use crate::services::wallet::GemKeystorePassword;
 use crate::services::wallet::model::wallet_row;
-use crate::services::wallet_connect::model::GemWalletConnectMessageRequest;
+use crate::services::wallet_connect::GemWalletConnectAuthMessage;
+use crate::services::wallet_connect::model::{GemWalletConnectMessageRequest, authentication_sections};
+use gem_wallet_connect::SignDigestType;
 use primitives::BlockExplorerLink;
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -33,26 +34,29 @@ pub struct GemSignMessagePreview {
     pub warnings: Vec<GemListRow>,
 }
 
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct GemAuthenticationPreview {
+    pub title: GemLocalizedText,
+    pub text: String,
+    pub primary_fields: Vec<GemListRow>,
+    pub secondary_fields: Vec<GemListRow>,
+    pub sections: Vec<GemGroup>,
+    pub message: SignMessage,
+}
+
 #[derive(uniffi::Object)]
 pub struct GemSignMessageService {
     names: Arc<GemNameService>,
     explorer: Arc<GemExplorerService>,
     keystore: Arc<GemKeystore>,
     password: Arc<dyn GemKeystorePassword>,
-    simulation_formatter: GemSimulationFormatter,
 }
 
 #[uniffi::export]
 impl GemSignMessageService {
     #[uniffi::constructor]
     pub fn new(names: Arc<GemNameService>, explorer: Arc<GemExplorerService>, keystore: Arc<GemKeystore>, password: Arc<dyn GemKeystorePassword>) -> Self {
-        Self {
-            names,
-            explorer,
-            keystore,
-            password,
-            simulation_formatter: GemSimulationFormatter::new(),
-        }
+        Self { names, explorer, keystore, password }
     }
 
     pub async fn sign(&self, wallet_id: WalletId, message: SignMessage) -> Result<String, GemServiceError> {
@@ -71,18 +75,17 @@ impl GemSignMessageService {
             assets,
             ..
         } = request;
-        let signer = MessageSigner::new(message);
         let has_critical_warning = simulation.has_critical_warning();
         let warnings = warning_rows(&simulation.warnings);
         let header = GemSimulationValue::from_simulation(&simulation, &assets);
-        let payload_fields = self.simulation_formatter.payload_fields(simulation.payload, header.is_some());
+        let fields = payload_fields(simulation.payload, header.is_some());
         let address_url = |chain, address| self.explorer.get_address_url(chain, address);
-        let payload = signer.payload_preview(payload_fields, address_url).ok().flatten();
+        let review = MessageSigner::new(message).review(fields, address_url);
         GemSignMessagePreview {
-            title: payload.as_ref().map(|preview| preview.message_type).unwrap_or(MessageType::Text).title(),
-            text: signer.plain_preview(),
-            primary_fields: payload.as_ref().map(|preview| preview.primary.clone()).unwrap_or_default(),
-            secondary_fields: payload.map(|preview| preview.secondary).unwrap_or_default(),
+            title: review.title,
+            text: review.text,
+            primary_fields: review.primary,
+            secondary_fields: review.secondary,
             has_critical_warning,
             rows: review_rows(chain, &wallet, &account, &session.metadata, header.is_some(), address_url),
             warnings,
@@ -90,8 +93,8 @@ impl GemSignMessageService {
         }
     }
 
-    pub fn payload_preview(&self, message: SignMessage) -> Option<MessagePayloadPreview> {
-        MessageSigner::new(message).payload_preview(Vec::new(), |chain, address| self.explorer.get_address_url(chain, address)).ok().flatten()
+    pub fn authentication_preview(&self, message: GemWalletConnectAuthMessage, proposal: WalletConnectionSessionProposal, wallet_id: WalletId, status: WalletConnectionVerificationStatus) -> GemAuthenticationPreview {
+        authentication_preview(message, &proposal, wallet_id, status, |chain, address| self.explorer.get_address_url(chain, address))
     }
 
     pub async fn with_address_names(&self, chain: Chain, preview: GemSignMessagePreview) -> GemSignMessagePreview {
@@ -108,21 +111,49 @@ impl GemSignMessageService {
     }
 }
 
+fn authentication_preview(
+    message: GemWalletConnectAuthMessage,
+    proposal: &WalletConnectionSessionProposal,
+    wallet_id: WalletId,
+    status: WalletConnectionVerificationStatus,
+    address_url: impl Fn(Chain, String) -> BlockExplorerLink,
+) -> GemAuthenticationPreview {
+    let chain = message.account.chain;
+    let sign_message = SignMessage {
+        chain,
+        sign_type: SignDigestType::Siwe,
+        data: message.message.as_bytes().to_vec(),
+    };
+    let review = MessageSigner::new(sign_message.clone()).review(Vec::new(), address_url);
+    GemAuthenticationPreview {
+        title: review.title,
+        text: review.text,
+        primary_fields: review.primary,
+        secondary_fields: review.secondary,
+        sections: authentication_sections(proposal, wallet_id, chain, status),
+        message: sign_message,
+    }
+}
+
 fn review_rows(chain: Chain, wallet: &Wallet, account: &Account, metadata: &ApplicationMetadata, shows_app: bool, address_url: impl Fn(Chain, String) -> BlockExplorerLink) -> Vec<GemListRow> {
     let app = shows_app.then(|| GemListRow::app(metadata.short_name(), application::icon_url(metadata), Some(metadata.url.clone()).non_empty()));
     let sender = GemListRow::wallet(wallet_row(wallet.clone()), address_copy(chain, account.address.clone()), address_url(chain, account.address.clone()));
-    let network = GemListRow::Network {
+    app.into_iter().chain([sender, network_row(chain)]).collect()
+}
+
+pub(crate) fn network_row(chain: Chain) -> GemListRow {
+    GemListRow::Network {
         title: GemListRowTitle::Network,
         chain,
         name: asset_text(&Asset::from_chain(chain)).network_name,
-    };
-    app.into_iter().chain([sender, network]).collect()
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::models::list::GemRowMenuItem;
+    use gem_evm::testkit::siwe_mock::mock_siwe_message;
     use primitives::WalletType;
 
     #[test]
@@ -142,5 +173,33 @@ mod tests {
         let plain = review_rows(Chain::Ethereum, &wallet, &account, &ApplicationMetadata::mock(), false, link);
         assert_eq!(plain.len(), 2, "the app header already names the app");
         assert!(matches!(plain[0], GemListRow::Wallet { .. }));
+    }
+    #[test]
+    fn test_authentication_preview() {
+        let wallet = Wallet::mock_with_type(WalletType::Multicoin, &[Chain::Ethereum]);
+        let account = wallet.account(Chain::Ethereum).unwrap().clone();
+        let text = mock_siwe_message("example.org", 1);
+        let proposal = WalletConnectionSessionProposal::mock_with_wallets(vec![wallet.clone()]);
+
+        let preview = authentication_preview(
+            GemWalletConnectAuthMessage { account, message: text.clone() },
+            &proposal,
+            wallet.id.clone(),
+            WalletConnectionVerificationStatus::Verified,
+            |_, address| BlockExplorerLink::mock_with_address(&address),
+        );
+
+        assert_eq!(
+            preview.message,
+            SignMessage {
+                chain: Chain::Ethereum,
+                sign_type: SignDigestType::Siwe,
+                data: text.as_bytes().to_vec(),
+            }
+        );
+        assert_eq!(preview.text, text);
+        assert_eq!(preview.title, GemLocalizedText::SignInWith { chain: Chain::Ethereum });
+        assert_eq!(preview.primary_fields.len(), 2);
+        assert_eq!(preview.sections[0].rows()[1], network_row(Chain::Ethereum));
     }
 }

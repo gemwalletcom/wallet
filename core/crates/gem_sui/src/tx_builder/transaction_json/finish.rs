@@ -1,42 +1,34 @@
 use std::collections::HashSet;
 
 use futures::try_join;
-use sui_transaction_builder::ObjectInput;
-use sui_types::Address;
 
 use super::{
     builder::digest,
+    is_transaction_json,
     model::{GasData, ObjectRef, TransactionBuilderJson, TransactionInput},
     replay::{TransactionJsonReplay, parse_transaction_json, prepare_replay},
 };
 use crate::{
     ESTIMATION_GAS_BUDGET, SuiClient, SuiError,
     address::SuiAddress,
-    gas_budget::GAS_BUDGET_MULTIPLIER,
     models::{Coin, TxOutput},
-    tx_builder::{TransactionBuilderInput, finish_transaction},
+    tx_builder::{TransactionBuilderInput, decode_transaction, finish_transaction},
+    types::{Address, ObjectInput, Transaction},
 };
 
 pub async fn finish_transaction_json(client: &SuiClient, transaction_json: &str, sender: &str) -> Result<TxOutput, SuiError> {
     let transaction = parse_transaction_json(transaction_json)?;
     validate_sender(&transaction, sender)?;
-    finish_parsed(client, transaction, sender).await
-}
-
-pub async fn finish_transaction_json_from_sender(client: &SuiClient, transaction_json: &str) -> Result<TxOutput, SuiError> {
-    let transaction = parse_transaction_json(transaction_json)?;
-    let sender = transaction.sender.clone().ok_or_else(|| SuiError::invalid_input("Missing Sui transaction sender"))?;
-    finish_parsed(client, transaction, &sender).await
-}
-
-async fn finish_parsed(client: &SuiClient, transaction: TransactionBuilderJson, sender: &str) -> Result<TxOutput, SuiError> {
     validate_expiration(&transaction)?;
 
     let gas_data = transaction.gas_data.clone().unwrap_or_default();
     let replay = prepare_replay(client, transaction).await?;
-    let (gas_price, gas_objects) = try_join!(gas_price(client, &gas_data), gas_objects(client, &replay, &gas_data, sender))?;
+    let (gas_price, (gas_objects, gas_coin_total)) = try_join!(gas_price(client, &gas_data), gas_payment(client, &replay, &gas_data, sender))?;
 
-    let builder_input = TransactionBuilderInput::new(sender, gas_price, ESTIMATION_GAS_BUDGET, gas_objects);
+    let builder_input = TransactionBuilderInput {
+        gas_coin_total,
+        ..TransactionBuilderInput::new(sender, gas_price, ESTIMATION_GAS_BUDGET, gas_objects)
+    };
     let budget = match gas_data.budget {
         Some(budget) => budget,
         None => estimate_gas_budget(client, &replay, &builder_input).await?,
@@ -45,11 +37,23 @@ async fn finish_parsed(client: &SuiClient, transaction: TransactionBuilderJson, 
     finish_transaction(replay.replay()?.txb, builder_input.with_gas_budget(budget))
 }
 
+pub fn validate_wallet_connect_sender(transaction: &str, sender: &str) -> Result<(), SuiError> {
+    if is_transaction_json(transaction.as_bytes()) {
+        return validate_sender(&parse_transaction_json(transaction)?, sender);
+    }
+    let transaction: Transaction = decode_transaction(transaction).map_err(SuiError::from_display)?;
+    validate_sender_address(transaction.sender, sender)
+}
+
 fn validate_sender(transaction: &TransactionBuilderJson, sender: &str) -> Result<(), SuiError> {
     let Some(transaction_sender) = transaction.sender.as_deref() else {
         return Ok(());
     };
-    if Address::from(SuiAddress::parse(transaction_sender)?) != Address::from(SuiAddress::parse(sender)?) {
+    validate_sender_address(SuiAddress::parse(transaction_sender)?.into(), sender)
+}
+
+fn validate_sender_address(transaction_sender: Address, sender: &str) -> Result<(), SuiError> {
+    if transaction_sender != Address::from(SuiAddress::parse(sender)?) {
         return Err(SuiError::invalid_input(format!("Sui transaction sender mismatch: {transaction_sender}")));
     }
     Ok(())
@@ -69,24 +73,24 @@ async fn gas_price(client: &SuiClient, gas_data: &GasData) -> Result<u64, SuiErr
     }
 }
 
-async fn gas_objects(client: &SuiClient, replay: &TransactionJsonReplay, gas_data: &GasData, sender: &str) -> Result<Vec<ObjectInput>, SuiError> {
+async fn gas_payment(client: &SuiClient, replay: &TransactionJsonReplay, gas_data: &GasData, sender: &str) -> Result<(Vec<ObjectInput>, Option<u64>), SuiError> {
     if let Some(payment) = gas_data.payment.as_deref()
         && !payment.is_empty()
     {
-        return payment.iter().map(payment_object).collect();
+        return Ok((payment.iter().map(payment_object).collect::<Result<_, _>>()?, None));
     }
 
-    let coins = client.get_gas_coins(sender).await.map_err(SuiError::from_display)?;
+    let mut coins = client.get_gas_coins(sender).await.map_err(SuiError::from_display)?;
     let input_objects = input_object_ids(&replay.transaction.inputs)?;
-    let gas_objects = coins.coins.iter().filter(|coin| !input_objects.contains(&coin.object.object_id)).map(Coin::to_input).collect::<Vec<_>>();
-    if gas_objects.is_empty() {
+    coins.coins.retain(|coin| !input_objects.contains(&coin.object.object_id));
+    if coins.coins.is_empty() {
         return Err(SuiError::NoGasCoins);
     }
-    Ok(gas_objects)
+    Ok((coins.coins.iter().map(Coin::to_input).collect(), Some(coins.coin_total())))
 }
 
 fn payment_object(object: &ObjectRef) -> Result<ObjectInput, SuiError> {
-    Ok(ObjectInput::owned(SuiAddress::parse(&object.object_id)?.into(), object.version, digest(&object.digest)?))
+    Ok(ObjectInput::immutable_or_owned(SuiAddress::parse(&object.object_id)?.into(), object.version, digest(&object.digest)?))
 }
 
 /// Coin objects already consumed as transaction inputs cannot double as gas payment.
@@ -104,9 +108,11 @@ fn input_object_ids(inputs: &[TransactionInput]) -> Result<HashSet<Address>, Sui
 
 async fn estimate_gas_budget(client: &SuiClient, replay: &TransactionJsonReplay, builder_input: &TransactionBuilderInput) -> Result<u64, SuiError> {
     let estimate = finish_transaction(replay.replay()?.txb, builder_input.clone())?;
-    let dry_run = client.dry_run(estimate.base64_encoded()).await.map_err(|err| SuiError::invalid_input(format!("Sui gas estimation failed: {err}")))?;
-    let fee = dry_run.effects.gas_used.calculate_gas_budget().map_err(SuiError::from_display)?;
-    Ok(fee * GAS_BUDGET_MULTIPLIER / 100)
+    let gas = client
+        .estimate_gas(&estimate.base64_encoded(), builder_input.gas_coin_total)
+        .await
+        .map_err(|err| SuiError::invalid_input(format!("Sui gas estimation failed: {err}")))?;
+    Ok(gas.budget)
 }
 
 #[cfg(test)]
@@ -140,17 +146,24 @@ mod tests {
 #[cfg(all(test, feature = "chain_integration_tests"))]
 mod chain_integration_tests {
     use super::*;
-    use crate::provider::testkit::{TEST_ADDRESS, create_sui_test_client};
+    use crate::provider::testkit::{TEST_ADDRESS, TEST_ADDRESS_SMALL_GAS_BALANCE, create_sui_test_client};
     use gem_encoding::encode_base64;
     use std::str::FromStr;
 
     #[tokio::test]
     async fn test_finish_transaction_json() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        for sender in [TEST_ADDRESS, TEST_ADDRESS_SMALL_GAS_BALANCE] {
+            assert_finish_transaction_json(sender).await?;
+        }
+        Ok(())
+    }
+
+    async fn assert_finish_transaction_json(sender: &str) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let client = create_sui_test_client();
-        let recipient = encode_base64(&bcs::to_bytes(&Address::from_str(TEST_ADDRESS)?)?);
+        let recipient = encode_base64(&bcs::to_bytes(&Address::from_str(sender)?)?);
         let transaction_json = serde_json::json!({
             "version": 2,
-            "sender": TEST_ADDRESS,
+            "sender": sender,
             "expiration": null,
             "gasData": { "budget": null, "price": null, "owner": null, "payment": null },
             "inputs": [
@@ -166,10 +179,10 @@ mod chain_integration_tests {
         })
         .to_string();
 
-        let output = finish_transaction_json(&client, &transaction_json, TEST_ADDRESS).await?;
+        let output = finish_transaction_json(&client, &transaction_json, sender).await?;
 
-        let transaction: sui_types::Transaction = bcs::from_bytes(&output.tx_data)?;
-        assert_eq!(transaction.sender.to_string(), TEST_ADDRESS);
+        let transaction: Transaction = bcs::from_bytes(&output.tx_data)?;
+        assert_eq!(transaction.sender.to_string(), sender);
         assert!(!transaction.gas_payment.objects.is_empty());
         assert!(transaction.gas_payment.budget > 0);
         assert!(transaction.gas_payment.price > 0);
@@ -188,7 +201,7 @@ mod chain_integration_tests {
 
         let output = finish_transaction_json(&client, transaction_json, sender).await?;
 
-        let transaction: sui_types::Transaction = bcs::from_bytes(&output.tx_data)?;
+        let transaction: Transaction = bcs::from_bytes(&output.tx_data)?;
         assert_eq!(transaction.sender.to_string(), sender);
 
         // Dry run depends on the sender's live address balance, so only resolution and build are asserted.

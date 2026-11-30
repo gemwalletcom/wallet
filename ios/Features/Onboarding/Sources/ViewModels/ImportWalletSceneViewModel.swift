@@ -28,7 +28,6 @@ final class ImportWalletSceneViewModel {
     var importType: GemWalletImportKind = .phrase {
         didSet {
             inputModel.update(text: "")
-            isImporting = false
         }
     }
 
@@ -133,6 +132,7 @@ extension ImportWalletSceneViewModel {
         do {
             try await importWallet()
         } catch {
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
             isImporting = false
             inputModel.update(error: error)
             isPresentingAlertMessage = AlertMessage(title: alertTitle, error: error)
@@ -152,10 +152,7 @@ extension ImportWalletSceneViewModel {
     }
 
     func onPaste() {
-        guard let string = UIPasteboard.general.string else {
-            UINotificationFeedbackGenerator().notificationOccurred(.error)
-            return
-        }
+        guard let string = Clipboard.paste() else { return }
         inputModel.update(text: string.trim())
 
         if shouldProtectInput {

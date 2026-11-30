@@ -53,19 +53,19 @@ struct SelectAssetNavigationStack: View {
                     }
                 }
             }
-            .navigationDestination(for: SelectAssetInput.self) { input in
+            .navigationDestination(keyedBy: SelectAssetInput.self) { input in
                 Group {
                     switch input.type {
-                    case let .send(recipient):
+                    case .send:
                         RecipientNavigationView(
                             model: viewModelFactory.recipientScene(
                                 asset: input.asset,
                                 type: .asset(asset: input.asset.toGem()),
-                                recipient: recipient,
+                                recipient: input.recipient,
                                 onNavigate: navigate,
                             ),
                         )
-                    case .receive:
+                    case .receive, .receiveCollection:
                         ReceiveScene(model: viewModelFactory.receiveScene(assetData: input.assetData, wallet: model.wallet))
                     case .buy:
                         FiatConnectNavigationView(
@@ -77,7 +77,7 @@ struct SelectAssetNavigationStack: View {
                     case .deposit:
                         AmountNavigationView(
                             model: viewModelFactory.amountScene(
-                                input: AmountInput(type: .deposit, asset: input.asset),
+                                input: AmountInput(request: .transfer(transfer: .deposit), asset: input.asset),
                                 wallet: model.wallet,
                                 onTransferAction: { navigate(to: .confirm($0)) },
                             ),
@@ -85,18 +85,18 @@ struct SelectAssetNavigationStack: View {
                     case .withdraw:
                         AmountNavigationView(
                             model: viewModelFactory.amountScene(
-                                input: AmountInput(type: .withdraw, asset: input.asset),
+                                input: AmountInput(request: .transfer(transfer: .withdraw), asset: input.asset),
                                 wallet: model.wallet,
                                 onTransferAction: { navigate(to: .confirm($0)) },
                             ),
                         )
-                    case .manage, .priceAlert, .swap, .payment:
+                    case .manage, .priceAlert, .swapPay, .swapReceive, .payment, .walletSearch, .walletSearchResults:
                         EmptyView()
                     }
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: AmountInput.self) { amount in
+            .navigationDestination(keyedBy: AmountInput.self) { amount in
                 AmountNavigationView(
                     model: viewModelFactory.amountScene(
                         input: amount,
@@ -105,14 +105,8 @@ struct SelectAssetNavigationStack: View {
                     ),
                 )
             }
-            .navigationDestination(for: ConfirmTransferInput.self) { confirm in
-                ConfirmTransferNavigationView(
-                    model: viewModelFactory.confirmTransferScene(
-                        wallet: model.wallet,
-                        data: confirm.data,
-                        onComplete: { dismiss() },
-                    ),
-                )
+            .navigationDestination(keyedBy: ConfirmTransferInput.self) { confirm in
+                ConfirmTransferDestination(wallet: model.wallet, data: confirm.data, onComplete: { dismiss() })
             }
         }
         .sheet(isPresented: $model.isPresentingAddToken) {

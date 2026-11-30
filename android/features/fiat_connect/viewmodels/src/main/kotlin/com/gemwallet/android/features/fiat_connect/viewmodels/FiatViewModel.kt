@@ -2,6 +2,9 @@ package com.gemwallet.android.features.fiat_connect.viewmodels
 
 import android.content.Context
 import android.util.Log
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -18,7 +21,6 @@ import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.ext.toIdentifier
 import com.gemwallet.android.ext.toPrimitives
 import com.gemwallet.android.math.numberFormat
-import com.gemwallet.android.model.text
 import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.list_item.ListItemModel
 import com.gemwallet.android.ui.localization.string
@@ -33,6 +35,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -47,12 +50,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import uniffi.gemstone.GemAssetBalanceScope
 import uniffi.gemstone.GemFiatQuoteRequest
 import uniffi.gemstone.GemFiatQuoteServiceInterface
+import uniffi.gemstone.GemFiatSession
 import uniffi.gemstone.GemFiatSuggestedAmount
 import uniffi.gemstone.GemFiatViewState
 import uniffi.gemstone.GemInfoTopic
@@ -102,8 +107,7 @@ class FiatViewModel @Inject constructor(
         session.viewState(priceUsd, isUrlLoading, assetInfo?.metadata?.isSellEnabled == true)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, session.value.viewState(null, false, false))
 
-    val amount: StateFlow<String> = viewState.map { it.amount }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, viewState.value.amount)
+    val amount = TextFieldState(session.value.amountText)
 
     val assetInfoUIModel = assetInfo
         .mapNotNull { it }
@@ -144,41 +148,41 @@ class FiatViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { refreshes -> if (refreshes) tickerFlow(GemConstants.fiatQuoteRefreshInterval.inWholeMilliseconds) {} else emptyFlow() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
-    private val quoteRefresh = MutableStateFlow(0L)
+    private val refreshRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     init {
         assetInfo.filterNotNull()
             .onEach { data ->
-                session.update {
-                    it.onBalanceChanged(data.balance.available)
-                        .onSellEnabledChanged(data.metadata.isSellEnabled)
-                }
+                showSession(
+                    session.value
+                        .onBalanceChanged(data.balance.available)
+                        .onSellEnabledChanged(data.metadata.isSellEnabled),
+                )
             }
+            .launchIn(viewModelScope)
+
+        snapshotFlow { amount.text.toString() }
+            .onEach { text -> session.update { if (it.amountText == text) it else it.onAmountChanged(text) } }
             .launchIn(viewModelScope)
 
         combine(
             session.map { it.quoteRequest() }.distinctUntilChanged().debounce(GemConstants.fiatQuoteDebounce),
             assetInfo.filterNotNull().map { it.asset.id }.distinctUntilChanged(),
             ticker,
-            quoteRefresh,
-        ) { request, assetId, tick, refresh -> request?.let { QuoteFetch(it, assetId, tick, refresh) } }
-            .distinctUntilChanged()
+            refreshRequests.onStart { emit(Unit) },
+        ) { request, assetId, _, _ -> request?.let { QuoteFetch(it, assetId) } }
             .mapLatest { fetch -> fetch?.let { loadQuotes(it.request, it.assetId) } }
             .launchIn(viewModelScope)
     }
 
     private suspend fun loadQuotes(request: GemFiatQuoteRequest, assetId: AssetId) {
-        session.update { it.onFetchStarted(request) }
+        session.update { it.onQuoteStart(request) }
         val results = withContext(ioDispatcher) { service.quotes(request, assetId.toIdentifier()) }
         session.update { it.onQuoteResults(results) }
     }
 
-    fun updateAmount(newAmount: String) {
-        session.update { it.onAmountChanged(newAmount) }
-    }
-
     fun selectAmount(suggestion: GemFiatSuggestedAmount) {
-        updateAmount(suggestion.amount.toString())
+        amount.setTextAndPlaceCursorAtEnd(suggestion.amount.toString())
     }
 
     fun setProvider(provider: FiatProviderName) {
@@ -186,31 +190,39 @@ class FiatViewModel @Inject constructor(
     }
 
     fun setType(type: FiatQuoteType) {
-        session.update { it.onTypeChanged(type.toGem()) }
+        showSession(session.value.onTypeChanged(type.toGem()))
+    }
+
+    private fun showSession(next: GemFiatSession) {
+        session.value = next
+        if (amount.text.toString() != next.amountText) {
+            amount.setTextAndPlaceCursorAtEnd(next.amountText)
+        }
     }
 
     fun retry() {
-        quoteRefresh.value += 1
+        refreshRequests.tryEmit(Unit)
     }
 
     fun setRefreshEnabled(isEnabled: Boolean) {
         if (isEnabled && !refreshEnabled.value && session.value.refreshesQuotes(true)) {
-            quoteRefresh.value += 1
+            refreshRequests.tryEmit(Unit)
         }
         refreshEnabled.value = isEnabled
     }
 
     suspend fun continueToProvider(onUrl: (String) -> Unit): Result<Unit> {
-        val request = session.value.quoteRequest() ?: return Result.success(Unit)
-        if (!service.isAvailable(request.quoteType)) {
-            infoSheet.value = GemInfoTopic.RegionUnavailable
+        val quote = viewState.value.selectedQuoteRow
+        val request = session.value.quoteRequest()
+        if (isUrlLoading.value || quote == null || request == null) return Result.success(Unit)
+        service.unavailableTopic(request.quoteType)?.let { topic ->
+            infoSheet.value = topic
             return Result.success(Unit)
         }
-        val quoteId = requireNotNull(viewState.value.selectedQuoteRow).quoteId
         isUrlLoading.value = true
         return try {
             runCatchingCancellable {
-                val url = withContext(ioDispatcher) { service.quoteUrl(assetId.toIdentifier(), quoteId) }
+                val url = withContext(ioDispatcher) { service.quoteUrl(assetId.toIdentifier(), quote.quoteId) }
                 if (session.value.quoteRequest() != request) return@runCatchingCancellable
                 onUrl(url.redirectUrl)
             }.onFailure { Log.e(TAG, "fiat continuation failed", it) }
@@ -223,5 +235,11 @@ class FiatViewModel @Inject constructor(
         const val TAG = "FiatViewModel"
     }
 
-    private data class QuoteFetch(val request: GemFiatQuoteRequest, val assetId: AssetId, val ticker: Long, val refresh: Long)
+    private data class QuoteFetch(val request: GemFiatQuoteRequest, val assetId: AssetId)
 }
+
+private val GemFiatSession.amountText: String
+    get() = when (quoteType.toPrimitives()) {
+        FiatQuoteType.Buy -> buy.amount
+        FiatQuoteType.Sell -> sell.amount
+    }

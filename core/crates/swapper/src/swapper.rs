@@ -1,8 +1,9 @@
 use crate::ranking::{leaves_no_dust, rank_quotes};
+use crate::retired::{RETIRED_PROVIDERS, RetiredSwapper};
 use crate::{
-    AssetList, FetchQuoteData, ProviderType, Quote, QuoteRequest, SwapAmountMode, SwapQuoteError, SwapQuotes, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperProviderMode, SwapperQuoteData,
+    AssetList, QuoteDataInput, ProviderType, Quote, QuoteRequest, SwapAmountMode, SwapQuoteError, SwapQuotes, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperProviderMode, SwapperQuoteData,
     across, alien::RpcProvider, bridgers, cetus_clmm, chainflip, config::quote_preferences, cross_chain::VaultAddresses, dedust, deepbook, hyperion, hyperliquid, jupiter, mayan, meteora_damm_v2, meteora_dlmm, near_intents, okx, orca,
-    panora, provider_group::ProviderGroup, pump_swap, raydium_amm, raydium_clmm, raydium_cpmm, relay, solana_dex, squid, stellar_dex, stonfi, swaps_xyz, thorchain, uniswap, xrp_ledger,
+    provider_group::ProviderGroup, pump_swap, raydium_amm, raydium_clmm, raydium_cpmm, relay, solana_dex, squid, stellar_dex, stonfi, swaps_xyz, thorchain, uniswap, xrp_ledger,
 };
 use primitives::{AssetId, Chain, EVMChain};
 use std::{fmt::Debug, sync::Arc};
@@ -62,7 +63,6 @@ impl GemSwapper {
             ),
             Some(uniswap::default::boxed_pancakeswap(rpc_provider.clone())),
             thorchain::ThorChain::new(rpc_provider.clone()).map(Self::boxed),
-            thorchain::ThorChain::new_mayachain(rpc_provider.clone()).map(Self::boxed),
             jupiter::Jupiter::new(rpc_provider.clone()).map(Self::boxed),
             solana_dex::SolanaDex::new(orca::Orca, rpc_provider.clone()).map(Self::boxed),
             Self::group(
@@ -83,14 +83,14 @@ impl GemSwapper {
             ),
             Some(Box::new(okx::OkxProvider::new(rpc_provider.clone()))),
             Some(Box::new(across::Across::new(rpc_provider.clone()))),
-            Some(Box::new(hyperliquid::Hyperliquid::new(rpc_provider.clone()))),
+            Some(Box::new(hyperliquid::HyperCoreSpot::new(rpc_provider.clone()))),
+            Some(Box::new(hyperliquid::HyperCoreBridge::new())),
             Some(uniswap::default::boxed_oku(rpc_provider.clone())),
             Some(uniswap::default::boxed_wagmi(rpc_provider.clone())),
             stonfi::Stonfi::new(rpc_provider.clone()).map(Self::boxed),
             dedust::Dedust::new(rpc_provider.clone()).map(Self::boxed),
             Some(Self::boxed(uniswap::sunswap::SunSwap::new(rpc_provider.clone()))),
             Some(Box::new(mayan::Mayan::new(rpc_provider.clone()))),
-            Some(Box::new(panora::Panora::default())),
             hyperion::Hyperion::new(rpc_provider.clone()).map(Self::boxed),
             Some(Self::boxed(near_intents::NearIntents::new(rpc_provider.clone()))),
             Some(Box::new(chainflip::ChainflipProvider::new(rpc_provider.clone()))),
@@ -107,9 +107,14 @@ impl GemSwapper {
         ]
         .into_iter()
         .flatten()
+        .chain(RETIRED_PROVIDERS.map(|id| Self::boxed(RetiredSwapper::new(id))))
         .collect();
 
         Self { swappers }
+    }
+
+    pub fn cross_chain_providers(&self) -> Vec<SwapperProvider> {
+        self.swappers.iter().map(|swapper| swapper.provider().id).filter(SwapperProvider::is_cross_chain).collect()
     }
 
     pub fn supported_chains_for_from_asset(&self, asset_id: &AssetId) -> AssetList {
@@ -171,6 +176,10 @@ impl GemSwapper {
     pub async fn get_provider_quote(&self, provider: &SwapperProvider, request: &QuoteRequest) -> Result<Quote, SwapperError> {
         let swapper = self.get_swapper_by_provider(provider)?;
         let request = Self::quote_request_for_mode(swapper.amount_mode(request), request)?;
+        let request = match swapper.native_attachment() {
+            Some(attachment) => request.reserve_native_attachment(&attachment)?,
+            None => request,
+        };
         swapper.preload_routes(&request.from_asset.asset_id(), &request.to_asset.asset_id()).await;
         swapper.get_quote(&request).await
     }
@@ -191,7 +200,7 @@ impl GemSwapper {
         swapper.get_quote(request).await
     }
 
-    pub async fn get_quote_data(&self, quote: &Quote, data: FetchQuoteData) -> Result<SwapperQuoteData, SwapperError> {
+    pub async fn get_quote_data(&self, quote: &Quote, data: QuoteDataInput) -> Result<SwapperQuoteData, SwapperError> {
         let swapper = self.get_swapper_by_provider(&quote.data.provider.id)?;
         let quote_data = swapper.get_quote_data(quote, data).await?;
         swapper.verify_contracts(quote, &quote_data)?;
@@ -210,7 +219,7 @@ impl GemSwapper {
     }
 }
 
-#[cfg(all(test, feature = "reqwest_provider"))]
+#[cfg(test)]
 mod tests {
     use num_bigint::BigUint;
 
@@ -218,17 +227,17 @@ mod tests {
 
     use primitives::{
         AssetId, Chain,
-        asset_constants::{ARC_USDC_ASSET_ID, ETHEREUM_USDC_ASSET_ID, ETHEREUM_USDC_TOKEN_ID, STABLE_USDT0_ASSET_ID},
+        asset_constants::{ARC_USDC_ASSET_ID, ETHEREUM_USDC_ASSET_ID, ETHEREUM_USDC_TOKEN_ID, HYPERCORE_SPOT_HYPE_ASSET_ID, STABLE_USDT0_ASSET_ID},
         swap::ApprovalData,
     };
 
     use super::*;
     use crate::{
         Options, SwapperProvider, SwapperQuoteAsset,
-        alien::reqwest_provider::NativeProvider,
         testkit::{MockSwapper, mock_quote},
         uniswap::universal_router::{new_pancakeswap, new_uniswap_v3},
     };
+    use gem_reqwest::NativeProvider;
 
     #[test]
     fn test_filter_by_provider_type() {
@@ -274,7 +283,6 @@ mod tests {
             Box::new(new_uniswap_v3(provider.clone())),
             Box::new(new_pancakeswap(provider.clone())),
             Box::new(thorchain::ThorChain::new(provider.clone()).unwrap()),
-            Box::new(thorchain::ThorChain::new_mayachain(provider.clone()).unwrap()),
             Box::new(jupiter::Jupiter::new(provider).unwrap()),
         ];
         let filter = |from_chain, to_chain| {
@@ -303,10 +311,6 @@ mod tests {
 
         assert_eq!(filtered.len(), 1);
         assert_eq!(filtered[0].provider().id, SwapperProvider::Thorchain);
-
-        let filtered = filter(Chain::Ethereum, Chain::Mayachain);
-
-        assert_eq!(filtered.len(), 0);
     }
 
     #[test]
@@ -316,6 +320,7 @@ mod tests {
         assert!(GemSwapper::is_native_mirror_pair(&arc, &ARC_USDC_ASSET_ID));
         assert!(GemSwapper::is_native_mirror_pair(&ARC_USDC_ASSET_ID, &arc));
         assert!(GemSwapper::is_native_mirror_pair(&AssetId::from_chain(Chain::Stable), &STABLE_USDT0_ASSET_ID));
+        assert!(GemSwapper::is_native_mirror_pair(&AssetId::from_chain(Chain::HyperCore), &HYPERCORE_SPOT_HYPE_ASSET_ID));
         assert!(!GemSwapper::is_native_mirror_pair(&ARC_USDC_ASSET_ID, &ETHEREUM_USDC_ASSET_ID));
         assert!(!GemSwapper::is_native_mirror_pair(&ARC_USDC_ASSET_ID, &AssetId::from_chain(Chain::Ethereum)));
     }
@@ -363,7 +368,7 @@ mod tests {
         };
         async fn quote_data(swapper: &GemSwapper, request: &QuoteRequest) -> Result<SwapperQuoteData, SwapperError> {
             let quote = swapper.get_quotes(request).await?.quotes.remove(0);
-            swapper.get_quote_data(&quote, FetchQuoteData::None).await
+            swapper.get_quote_data(&quote, QuoteDataInput::None).await
         }
 
         let bound = swapper(&router.to_uppercase().replace("0X", "0x"), token_approve);
@@ -447,7 +452,8 @@ mod swap_integration_tests {
     };
 
     use super::*;
-    use crate::{QuoteRequest, SwapperQuoteAsset, alien::reqwest_provider::NativeProvider, config::API_BASE_URL, models::Options, testkit::mock_quote};
+    use crate::{QuoteRequest, SwapperQuoteAsset, config::API_BASE_URL, models::Options, testkit::mock_quote};
+    use gem_reqwest::NativeProvider;
 
     const CONTRACT_CHECK_AMOUNT_USD: f64 = 50.0;
     const CONTRACT_CHECK_CONCURRENCY: usize = 4;
@@ -513,7 +519,7 @@ mod swap_integration_tests {
             options: Options::default(),
         };
         let quote = swapper.get_quote(&request).await.ok()?;
-        let data = swapper.get_quote_data(&quote, FetchQuoteData::None).await.ok()?;
+        let data = swapper.get_quote_data(&quote, QuoteDataInput::None).await.ok()?;
         Some(swapper.verify_contracts(&quote, &data).map_err(|_| {
             let spender = data.approval.map(|approval| approval.spender).or(data.permit2.map(|permit2| permit2.spender));
             format!("{} {from} -> {to}: calls {}, spender {spender:?}, data {:.200}", swapper.provider().id.as_ref(), data.to, data.data)
@@ -576,7 +582,7 @@ mod swap_integration_tests {
 
             assert_eq!(quote.data.provider.id, provider);
             assert!(members.contains(&quote.data.provider.protocol_id.as_str()));
-            assert!(!swapper.get_quote_data(&quote, FetchQuoteData::None).await.unwrap().data.is_empty());
+            assert!(!swapper.get_quote_data(&quote, QuoteDataInput::None).await.unwrap().data.is_empty());
         }
     }
 

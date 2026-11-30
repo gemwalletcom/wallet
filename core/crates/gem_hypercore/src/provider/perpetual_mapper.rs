@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, num::ParseFloatError};
 
 use primitives::{
     Asset, AssetType, Perpetual, PerpetualAccountMode, PerpetualBalance, PerpetualDirection, PerpetualId, PerpetualMarginType, PerpetualOrderType, PerpetualPosition, PerpetualProvider, PerpetualTriggerOrder,
@@ -57,13 +57,15 @@ pub fn map_positions(positions: AssetPositions, address: String, orders: &[OpenO
 }
 
 pub fn map_perpetual_balance(positions: &AssetPositions) -> PerpetualBalance {
-    let equity = positions.margin_summary.account_value.parse().unwrap_or(0.0);
-    let margin_used = positions.margin_summary.total_margin_used.parse().unwrap_or(0.0);
-    let reserved = f64::min(f64::max(margin_used, 0.0), f64::max(equity, 0.0));
+    let equity = positions.margin_summary.account_value;
+    let reserved = f64::min(f64::max(positions.margin_summary.total_margin_used, 0.0), f64::max(equity, 0.0));
     let available = f64::max(equity - reserved, 0.0);
-    let withdrawable = positions.withdrawable.parse().unwrap_or(0.0);
 
-    PerpetualBalance { available, reserved, withdrawable }
+    PerpetualBalance {
+        available,
+        reserved,
+        withdrawable: positions.withdrawable,
+    }
 }
 
 pub fn map_perpetual_dexes_balance(states: &[(PerpDex, AssetPositions)]) -> PerpetualBalance {
@@ -78,26 +80,27 @@ pub fn total_dexes_balance(balances: Vec<(PerpDex, PerpetualBalance)>) -> Perpet
     }
 }
 
-pub fn map_perpetual_balance_from_spot(balances: &Balances) -> PerpetualBalance {
+pub fn map_perpetual_balance_from_spot(balances: &Balances) -> Result<PerpetualBalance, ParseFloatError> {
     let Some(collateral) = balances.balances.iter().find(|balance| balance.coin == USDC_SYMBOL) else {
-        return PerpetualBalance {
+        return Ok(PerpetualBalance {
             available: 0.0,
             reserved: 0.0,
             withdrawable: 0.0,
-        };
+        });
     };
-    let total = f64::max(collateral.total.parse().unwrap_or(0.0), 0.0);
-    let available = balances
-        .available_after_maintenance(collateral.token)
-        .and_then(|value| value.parse::<f64>().ok())
-        .map(|value| value.clamp(0.0, total))
-        .unwrap_or(total);
+    let total = f64::max(collateral.total.parse()?, 0.0);
+    let hold = f64::max(collateral.hold.parse()?, 0.0).min(total);
+    let unheld = total - hold;
+    let available = match balances.available_after_maintenance(collateral.token) {
+        Some(value) => f64::max(value.parse()?, 0.0).min(unheld),
+        None => unheld,
+    };
 
-    PerpetualBalance {
+    Ok(PerpetualBalance {
         available,
         reserved: total - available,
         withdrawable: available,
-    }
+    })
 }
 
 pub fn map_position(position: Position, address: String, orders: &[OpenOrder]) -> PerpetualPosition {
@@ -172,7 +175,7 @@ pub fn map_perpetuals_data(metadata: HypercoreMetadataResponse, dex: PerpDex) ->
                 volume_24h,
                 funding: funding_rate,
                 max_leverage: universe_asset.max_leverage as u8,
-                is_isolated_only: dex.is_isolated_only() || universe_asset.only_isolated.unwrap_or(false),
+                is_isolated_only: universe_asset.only_isolated.unwrap_or(false),
                 is_enabled: !universe_asset.is_delisted.unwrap_or(false) && volume_24h >= dex.min_volume_24h(),
             };
 
@@ -219,8 +222,8 @@ pub fn map_perpetual_portfolio(response: HypercorePortfolioResponse, mode: Perpe
 
 fn map_account_summary(positions: &[AssetPositions], balance: &PerpetualBalance) -> PerpetualAccountSummary {
     let account_value = balance.available + balance.reserved;
-    let total_ntl_pos: f64 = positions.iter().map(|p| p.margin_summary.total_ntl_pos.parse().unwrap_or(0.0)).sum();
-    let total_margin_used: f64 = positions.iter().map(|p| p.margin_summary.total_margin_used.parse().unwrap_or(0.0)).sum();
+    let total_ntl_pos: f64 = positions.iter().map(|p| p.margin_summary.total_ntl_pos).sum();
+    let total_margin_used: f64 = positions.iter().map(|p| p.margin_summary.total_margin_used).sum();
     let unrealized_pnl: f64 = positions.iter().flat_map(|p| &p.asset_positions).map(|p| p.position.unrealized_pnl.parse().unwrap_or(0.0)).sum();
 
     let account_leverage = if account_value > 0.0 { total_ntl_pos / account_value } else { 0.0 };
@@ -268,8 +271,7 @@ mod tests {
         metadata::{AssetMetadata, HypercoreUniverseResponse, UniverseAsset},
         position::{AssetPosition, AssetPositions, CumulativeFunding, Leverage, LeverageType, MarginSummary, Position, PositionType},
     };
-    use chrono::DateTime;
-    use primitives::{PerpetualDirection, PerpetualMarginType, perpetual_provider::PerpetualProvider};
+    use primitives::{DateTime, PerpetualDirection, PerpetualMarginType, perpetual_provider::PerpetualProvider};
 
     #[test]
     fn test_map_perpetual_addresses() {
@@ -281,14 +283,14 @@ mod tests {
                 PerpetualAddress {
                     provider: PerpetualProvider::Hypercore,
                     address: "0x0000000000000000000000000000000000000001".to_string(),
-                    referred_at: DateTime::from_timestamp_millis(1753127993370).unwrap(),
+                    referred_at: DateTime::from_timestamp_millis(1753127993370),
                     cumulative_volume_usd: 190.0,
                     cumulative_referral_earned_usd: 19.0,
                 },
                 PerpetualAddress {
                     provider: PerpetualProvider::Hypercore,
                     address: "0x0000000000000000000000000000000000000002".to_string(),
-                    referred_at: DateTime::from_timestamp_millis(1753127994370).unwrap(),
+                    referred_at: DateTime::from_timestamp_millis(1753127994370),
                     cumulative_volume_usd: 0.0,
                     cumulative_referral_earned_usd: 0.0,
                 },
@@ -349,19 +351,11 @@ mod tests {
                 },
             }],
             margin_summary: MarginSummary {
-                account_value: "100000".to_string(),
-                total_ntl_pos: "10000".to_string(),
-                total_raw_usd: "10000".to_string(),
-                total_margin_used: "8000".to_string(),
+                account_value: 100000.0,
+                total_ntl_pos: 10000.0,
+                total_margin_used: 8000.0,
             },
-            cross_margin_summary: MarginSummary {
-                account_value: "100000".to_string(),
-                total_ntl_pos: "10000".to_string(),
-                total_raw_usd: "10000".to_string(),
-                total_margin_used: "8000".to_string(),
-            },
-            cross_maintenance_margin_used: "3000".to_string(),
-            withdrawable: "92000".to_string(),
+            withdrawable: 92000.0,
         };
 
         let result = map_positions(positions, "test_address".to_string(), &[]);
@@ -475,7 +469,7 @@ mod tests {
         let isolated_only = |dex| map_perpetuals_data(metadata_response.clone(), dex).iter().map(|data| data.perpetual.is_isolated_only).collect::<Vec<_>>();
 
         assert_eq!(isolated_only(PerpDex::Main), vec![true, false]);
-        assert_eq!(isolated_only(PerpDex::Xyz), vec![true, true], "every xyz market trades isolated, including the ones Hyperliquid also allows cross on");
+        assert_eq!(isolated_only(PerpDex::Xyz), vec![true, false], "an xyz market Hyperliquid allows cross on can open cross");
     }
 
     #[test]
@@ -523,7 +517,7 @@ mod tests {
 
         let candlesticks = vec![
             Candlestick {
-                t: 1640995200000u64,
+                t: DateTime::from_timestamp_millis(1640995200000),
                 s: "BTC".to_string(),
                 i: "1h".to_string(),
                 o: "50000.0".to_string(),
@@ -533,7 +527,7 @@ mod tests {
                 v: "100.5".to_string(),
             },
             Candlestick {
-                t: 1640998800000u64,
+                t: DateTime::from_timestamp_millis(1640998800000),
                 s: "BTC".to_string(),
                 i: "1h".to_string(),
                 o: "50500.0".to_string(),
@@ -613,19 +607,11 @@ mod tests {
                 },
             ],
             margin_summary: MarginSummary {
-                account_value: "1000".to_string(),
-                total_ntl_pos: "100".to_string(),
-                total_raw_usd: "100".to_string(),
-                total_margin_used: "100".to_string(),
+                account_value: 1000.0,
+                total_ntl_pos: 100.0,
+                total_margin_used: 100.0,
             },
-            cross_margin_summary: MarginSummary {
-                account_value: "1000".to_string(),
-                total_ntl_pos: "100".to_string(),
-                total_raw_usd: "100".to_string(),
-                total_margin_used: "100".to_string(),
-            },
-            cross_maintenance_margin_used: "50".to_string(),
-            withdrawable: "500".to_string(),
+            withdrawable: 500.0,
         };
 
         let summary = map_positions(positions, "test_user".to_string(), &[]);
@@ -733,12 +719,15 @@ mod tests {
             },
             "the margin of the isolated HYPE position is in use alongside the cross BTC margin"
         );
+
+        let malformed = include_str!("../../testdata/perpetual_positions_response_clearinghouse_state_isolated.json").replace(r#""totalMarginUsed": "8.286603""#, r#""totalMarginUsed": """#);
+        assert!(serde_json::from_str::<AssetPositions>(&malformed).is_err(), "margin in use that cannot be read never frees the account value");
     }
 
     #[test]
     fn test_map_perpetual_dexes_balance() {
         let xyz = AssetPositions {
-            withdrawable: "500".to_string(),
+            withdrawable: 500.0,
             ..AssetPositions::mock()
         };
         let balance = map_perpetual_dexes_balance(&[(PerpDex::Main, AssetPositions::mock()), (PerpDex::Xyz, xyz)]);
@@ -752,19 +741,11 @@ mod tests {
         let positions = AssetPositions {
             asset_positions: vec![],
             margin_summary: MarginSummary {
-                account_value: "706.364534".to_string(),
-                total_ntl_pos: "12013.47849".to_string(),
-                total_raw_usd: "2737.835324".to_string(),
-                total_margin_used: "926.155026".to_string(),
+                account_value: 706.364534,
+                total_ntl_pos: 12013.47849,
+                total_margin_used: 926.155026,
             },
-            cross_margin_summary: MarginSummary {
-                account_value: "706.364534".to_string(),
-                total_ntl_pos: "12013.47849".to_string(),
-                total_raw_usd: "2737.835324".to_string(),
-                total_margin_used: "926.155026".to_string(),
-            },
-            cross_maintenance_margin_used: "400.689965".to_string(),
-            withdrawable: "305.674569".to_string(),
+            withdrawable: 305.674569,
         };
 
         let summary = map_positions(positions, "real_data_test".to_string(), &[]);
@@ -849,7 +830,7 @@ mod tests {
         use crate::testkit::*;
 
         let account_day = HypercorePortfolioTimeframeData {
-            account_value_history: vec![HypercoreDataPoint { timestamp_ms: 1640995200000, value: 2000.0 }],
+            account_value_history: vec![HypercoreDataPoint::from((1_640_995_200_000, "2000".to_string()))],
             ..HypercorePortfolioTimeframeData::mock("1")
         };
         let response = HypercorePortfolioResponse {
@@ -897,34 +878,78 @@ mod tests {
         assert_eq!(summary.account_leverage, 0.5);
         assert_eq!(summary.margin_usage, 0.2);
         assert_eq!(summary.unrealized_pnl, 0.0);
+
+        let isolated: AssetPositions = serde_json::from_str(include_str!("../../testdata/perpetual_positions_response_clearinghouse_state_isolated.json")).unwrap();
+        let with_positions = [AssetPositions::mock(), isolated];
+        let balance = with_positions.iter().map(map_perpetual_balance).sum();
+
+        let summary = map_account_summary(&with_positions, &balance);
+
+        assert_eq!(summary.unrealized_pnl, -0.05586, "the PnL of every open position on every dex adds up");
     }
 
     #[test]
     fn test_map_perpetual_balance_from_spot() {
+        let fully_held = Balances {
+            balances: vec![Balance {
+                coin: "USDC".to_string(),
+                token: 0,
+                total: "13886.403816".to_string(),
+                hold: "13886.403816".to_string(),
+            }],
+            token_to_available_after_maintenance: vec![(0, "6734.444416".to_string())],
+        };
+        assert_eq!(
+            map_perpetual_balance_from_spot(&fully_held).unwrap(),
+            PerpetualBalance {
+                available: 0.0,
+                reserved: 13886.403816,
+                withdrawable: 0.0,
+            },
+            "the initial margin of open positions is held, however far the account is from maintenance margin"
+        );
+
         let collateral = Balance {
             coin: "USDC".to_string(),
             token: 0,
-            total: "4.331289".to_string(),
-            hold: "4.331289".to_string(),
+            total: "100.5".to_string(),
+            hold: "70.25".to_string(),
         };
+        let partly_held = PerpetualBalance {
+            available: 30.25,
+            reserved: 70.25,
+            withdrawable: 30.25,
+        };
+        let balances = Balances {
+            balances: vec![collateral.clone()],
+            token_to_available_after_maintenance: vec![(0, "90".to_string())],
+        };
+        assert_eq!(map_perpetual_balance_from_spot(&balances).unwrap(), partly_held);
 
         let balances = Balances {
             balances: vec![collateral.clone()],
-            token_to_available_after_maintenance: vec![(0, "3.797316".to_string())],
-        };
-        let balance = map_perpetual_balance_from_spot(&balances);
-
-        assert_eq!(balance.available, 3.797316);
-        assert_eq!(balance.reserved, 4.331289 - 3.797316);
-        assert_eq!(balance.withdrawable, 3.797316);
-
-        let balances = Balances {
-            balances: vec![collateral],
             token_to_available_after_maintenance: vec![],
         };
-        let balance = map_perpetual_balance_from_spot(&balances);
+        assert_eq!(map_perpetual_balance_from_spot(&balances).unwrap(), partly_held);
 
-        assert_eq!(balance.available, 4.331289);
-        assert_eq!(balance.reserved, 0.0);
+        let balances = Balances {
+            balances: vec![collateral.clone()],
+            token_to_available_after_maintenance: vec![(0, "20.5".to_string())],
+        };
+        assert_eq!(
+            map_perpetual_balance_from_spot(&balances).unwrap(),
+            PerpetualBalance {
+                available: 20.5,
+                reserved: 80.0,
+                withdrawable: 20.5,
+            },
+            "the lower of Hyperliquid's two limits counts"
+        );
+
+        let balances = Balances {
+            balances: vec![Balance { hold: "".to_string(), ..collateral }],
+            token_to_available_after_maintenance: vec![(0, "90".to_string())],
+        };
+        assert!(map_perpetual_balance_from_spot(&balances).is_err(), "a hold that cannot be read never frees the whole balance");
     }
 }

@@ -6,6 +6,7 @@ common_done = Tapos na
 common_add = Idagdag
 common_close = Isara
 common_back = Bumalik
+common_available_in = Available sa loob ng %@.
 common_maximum_value = Ang maximum na halaga ay %@
 common_minimum_value = Ang minimum na halaga ay %@
 common_secret_phrase = Lihim na Parirala
@@ -100,6 +101,8 @@ wallet_add_token_title = Magdagdag ng Token
 wallet_sell = Ibenta
 wallet_receive_collection = Tumanggap ng Koleksyon
 wallet_more = Higit pa
+wallet_backup = Backup
+wallet_advanced = Advanced
 wallet_import_contract_address_field = Kontrata o Token ID
 wallet_import_address_warning = Maaari mong tingnan ang mga balanse at transaksyon para sa address na ito, ngunit **hindi maaaring magpadala o magbenta ng mga pondo**.
 wallet_deposit = Deposito
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = Di-wastong Lihim na Parirala na salit
 errors_import_invalid_private_key = Hindi wastong private key
 errors_keystore_access = Hindi ma-access ang mga key ng wallet na ito sa device na ito. Kung mayroon kang recovery phrase, alisin ang wallet na ito at i-import itong muli upang maibalik ang access.
 errors_wallet_account_missing = Walang account ang wallet na ito para sa network na ito
+errors_invalid_request = Di-wasto ang kahilingang ito at hindi ito makukumpleto.
 errors_invalid_url = Di-wastong URL
 errors_error_occurred = May naganap na error!
 errors_invalid_network_id = Di-wastong Network ID
@@ -239,7 +243,8 @@ errors_dust_threshold = Nabigo ang transaksyon dahil napakaliit ng halaga upang 
 errors_swap_no_quote_available = Walang available na quote.
 errors_swap_not_supported_asset = Hindi sinusuportahang asset.
 errors_connections_no_supported_wallets = Walang available na suportadong wallet.
-errors_connections_unsupported_chain = Ang ibinigay na chain ay hindi suportado.
+errors_connections_unsupported_chain = Nangangailangan ang koneksyong ito ng network na hindi suportado.
+errors_connections_unsupported_features = Nangangailangan ang koneksyong ito ng mga feature na hindi suportado.
 errors_authentication_unavailable = Hindi naka-set up ang authentication sa device na ito. I-on ang biometrics o passcode sa mga setting ng device.
 errors_authentication_locked_out = Masyadong maraming nabigong pagsubok. Pakisubukan muli mamaya.
 errors_authentication_failed = Nabigo ang authentication. Pakisubukan muli.
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = Mga Pahintulot
 wallet_connect_permissions_view_balance = Tingnan ang iyong balanse at aktibidad
 wallet_connect_permissions_approval_requests = Magpadala ng mga kahilingan sa pag-apruba
 wallet_connect_request_expired = Nag-expire na ang kahilingan
+wallet_connect_return_to_app = Bumalik sa %@
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = Kung mawala mo ang iyong pribadong s
 private_key_do_not_share_title = Huwag ibahagi ang iyong Pribadong Susi!
 private_key_do_not_share_description = Kung may hawak ng iyong pribadong susi, magkakaroon sila ng ganap na kontrol sa account na ito!
 private_key_screenshot_detected_description = Maaaring ma-access ang mga screenshot sa iba pang apps, maaari nilang ilagay sa panganib ang iyong pribadong susi kung ise-save sa ganitong paraan.
+private_key_export_reminder_intro = Ang iyong pribadong susi ay nagbibigay ng buong access sa account na ito.
+private_key_export_reminder_keep_safe_subtitle = Sinumang may hawak nito ay magagamit ang account na ito.
+private_key_export_reminder_do_not_share_subtitle = Walang tao, website, o app ang dapat humingi nito.
+private_key_export_reminder_no_recovery_title = Hindi Namin Mababawi ang Ninakaw
+private_key_export_reminder_no_recovery_subtitle = Kapag kinuha ng iba ang iyong pondo, hindi na ito maibabalik.
+private_key_scope_shared = Kontrolado rin ng susing ito ang iyong mga account sa mga network ng %@.
+private_key_accounts_info = Naka-back up na ang mga account na ito sa iyong Lihim na Parirala. Mag-export lang ng susi para gamitin ang isang account sa ibang wallet.
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = Ibenta %@
 
 # Info
 
-info_region_unavailable_description = Hindi available ang feature na ito sa iyong rehiyon. Nakadepende ang availability sa mga lokal na patakaran at mga kinakailangan ng mga provider.
+info_region_unavailable_description = Hindi available ang feature na ito sa iyong rehiyon (%@). Nakadepende ang availability sa mga lokal na patakaran at mga kinakailangan ng mga provider. Natutukoy ang iyong rehiyon mula sa iyong IP address.
 
 info_network_fee_title = Bayad sa Network
 info_watch_wallet_title = Wallet na Binabantayan
@@ -577,10 +590,12 @@ info_payment_verification_title = Beripikasyon ng Bayad
 info_payment_verification_description = Nangangailangan ang merchant ng karagdagang impormasyon bago ang bayad.
 info_network_fee_description = Ang bawat transaksyon sa %@ network ay nangangailangan ng bayad sa %@ na binabayaran sa mga minero upang maproseso ang iyong transaksyon, hindi ang Gem Wallet. Nag-iiba-iba ang mga bayarin sa network batay sa paggamit ng network.
 info_transaction_error_description = Hindi makumpleto ang transaksyon dahil sa isang error, tulad ng hindi sapat na pondo, hindi wastong input, o pagtanggi ng network. Pakisuri ang mga detalye at subukang muli.
+info_transaction_refunded_description = Hindi nakumpleto ang pagpapalit, kaya ibinalik ng provider ang pondo sa iyong wallet.
 info_transaction_pending_description = Naisumite na ang transaksyon at naghihintay ng kumpirmasyon sa network. Maaaring mag-iba ang mga oras ng pagproseso. Mangyaring bumalik para sa mga update.
 info_estimated_confirmation_description = Ang tantiya na ito ay batay sa bayad sa transaksyon at kasalukuyang aktibidad ng %@ network. Maaaring magbago ang aktuwal na oras ng kumpirmasyon at hindi ito garantisado.
 info_transaction_success_description = Ang transaksyon ay nakumpleto at nakumpirma sa network. Maaari mong suriin ang mga detalye upang i-verify ang status nito.
 info_lock_time_description = Ang tagal ng pag-lock, na kilala rin bilang unbonding o unfreezing period, ay ang tagal kung saan hindi naa-access ang staked asset pagkatapos mong magpasya na alisin ang stake sa mga ito.
+info_stake_activating_description = Natanggap na ang iyong stake at inihahanda na ito para kumita ng rewards. Magiging Active ito nang walang kailangang gawin; ang paghihintay ay depende sa network at sa staking provider.
 info_price_impact_description = Ang epekto sa presyo ay ang pagbabago sa presyo ng token na dulot ng laki ng iyong kalakalan. Ang mas mataas na epekto sa presyo ay nangangahulugan na nakakatanggap ka ng mas kaunting mga token dahil sa mababang pagkatubig o isang malaking laki ng order.
 info_slippage_description = Ang slippage ay tumutukoy sa pagkakaiba sa pagitan ng inaasahang presyo ng isang kalakalan at ang aktwal na presyo kung saan ito isinasagawa.
 info_asset_status_unverified_description = Ang mga hindi na-verify na token ay hindi sapat na na-verify ng mga pinagkakatiwalaang serbisyo ng third-party. Maaaring lumabas ang mga ito sa iyong wallet dahil sa mga airdrop, paglilipat, o manual na pag-import.
@@ -723,7 +738,7 @@ rewards_title = Mga Gantimpala
 rewards_share_text = Sumali Gem Wallet gamit ang aking referral link at kumita ng mga gantimpala: %@
 rewards_my_referral_code = Ang aking referral code
 rewards_invite_friends_title = Mag-imbita ng mga Kaibigan
-rewards_invite_friends_description = Kumita %@ puntos para sa bawat kaibigang sasali.
+rewards_invite_friends_description = Kumita ng %@ para sa bawat kaibigang sasali.
 rewards_referral_code = Kodigo ng Referral
 rewards_invited_by = Inimbitahan Ni
 rewards_points = Mga Puntos

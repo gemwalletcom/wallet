@@ -4,6 +4,7 @@ use crate::model::{NftQuery, PageQuery};
 
 #[derive(Clone, Debug)]
 pub enum BlockscoutTarget {
+    Address { chain_id: u64, address: String },
     Transactions { chain_id: u64, address: String, query: PageQuery },
     TokenTransfers { chain_id: u64, address: String, query: PageQuery },
     TokenBalances { chain_id: u64, address: String },
@@ -15,6 +16,7 @@ pub enum BlockscoutTarget {
 impl Target for BlockscoutTarget {
     fn path(&self) -> String {
         match self {
+            Self::Address { chain_id, address } => format!("/{chain_id}/api/v2/addresses/{address}"),
             Self::Transactions { chain_id, address, query } => build_path_with_query(&format!("/{chain_id}/api/v2/addresses/{address}/transactions"), query),
             Self::TokenTransfers { chain_id, address, query } => build_path_with_query(&format!("/{chain_id}/api/v2/addresses/{address}/token-transfers"), query),
             Self::TokenBalances { chain_id, address } => format!("/{chain_id}/api/v2/addresses/{address}/token-balances"),

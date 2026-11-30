@@ -96,12 +96,19 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::uniswap::{
-        routed_asset::Protocol,
-        testkit::{Posts, mock_batch_provider},
+    use crate::{
+        Options, SwapperProvider,
+        testkit::mock_quote,
+        uniswap::{
+            routed_asset::Protocol,
+            swap_route::RouteData,
+            testkit::{Posts, mock_batch_provider},
+        },
     };
     use gem_evm::uniswap::{FeeTier, path::TokenPair};
     use gem_jsonrpc::alien::create_client;
+    use num_bigint::BigUint;
+    use primitives::{AssetId, asset_constants::ETHEREUM_USDC_TOKEN_ID};
     use serde_json::{Value, json};
     use std::{mem::take, str::FromStr, sync::Arc};
 
@@ -148,5 +155,24 @@ mod tests {
 
         assert_eq!(quote(50).await.unwrap(), best);
         assert_eq!(sent_calls(&posts), 3);
+    }
+
+    #[test]
+    fn test_into_quote() {
+        let request = QuoteRequest {
+            options: Options { slippage: 100.into(), use_max_amount: false },
+            ..mock_quote(AssetId::from_chain(Chain::Ethereum).into(), AssetId::from_token(Chain::Ethereum, ETHEREUM_USDC_TOKEN_ID).into())
+        };
+        let quote = |fee_token_is_input| {
+            let quote = QuoteResult {
+                amount_out: U256::from(2_000_000u64),
+                path: path_quote(FeeTier::FiveHundred, 1).0,
+            }
+            .into_quote(&request, ProviderType::new(SwapperProvider::UniswapV3), fee_token_is_input, U256::from(1));
+            (quote.to_value.clone(), quote.route_data::<RouteData>().unwrap().min_amount_out)
+        };
+
+        assert_eq!(quote(true), (BigUint::from(2_000_000u64), "1980000".to_string()));
+        assert_eq!(quote(false), (BigUint::from(1_990_000u64), "1970100".to_string()));
     }
 }

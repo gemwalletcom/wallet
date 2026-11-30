@@ -6,36 +6,34 @@ publish = false
 
 [features]
 default = []
-rpc = ["dep:chain_traits", "dep:gem_client", "signer"]
-signer = ["dep:bech32", "dep:bitcoin", "dep:bitcoincash-addr", "dep:bs58", "dep:gem_hash", "dep:hex"]
-reqwest = ["gem_client/reqwest"]
-chain_integration_tests = ["rpc", "reqwest", "primitives/testkit", "settings/testkit"]
+rpc = ["dep:chain_traits", "dep:gem_client", "signer", "dep:async-trait", "dep:futures", "dep:number_formatter"]
+signer = ["dep:bech32", "dep:bitcoin", "dep:gem_encoding", "dep:gem_hash"]
+chain_integration_tests = ["rpc"]
 
 [dependencies]
 num-traits = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 primitives = { path = "../primitives" }
+date_time = { path = "../date_time", features = ["serde"] }
 gem_client = { path = "../gem_client", optional = true }
 chain_traits = { path = "../chain_traits", optional = true }
-number_formatter = { path = "../number_formatter" }
-async-trait = { workspace = true }
-futures = { workspace = true }
-chrono = { workspace = true, features = ["serde"] }
+number_formatter = { path = "../number_formatter", optional = true }
+async-trait = { workspace = true, optional = true }
+futures = { workspace = true, optional = true }
 num-bigint = { workspace = true }
 serde_serializers = { path = "../serde_serializers", features = ["bigint"] }
 
 # Optional signer dependencies
+gem_encoding = { path = "../gem_encoding", optional = true, features = ["base58"] }
 gem_hash = { path = "../gem_hash", optional = true }
-hex = { workspace = true, optional = true }
 bitcoin = { workspace = true, optional = true }
-bitcoincash-addr = { workspace = true, optional = true }
 bech32 = { workspace = true, optional = true }
-bs58 = { workspace = true, optional = true }
 
 [dev-dependencies]
-chain_traits = { path = "../chain_traits", features = ["testkit"] }
-gem_client = { path = "../gem_client", features = ["testkit"] }
+gem_reqwest = { path = "../gem_reqwest" }
+gem_bitcoin = { path = ".", features = ["rpc", "signer"] }
+chain_traits = { path = "../chain_traits" }
+gem_client = { path = "../gem_client" }
 tokio = { workspace = true, features = ["macros", "rt"] }
-primitives = { path = "../primitives", features = ["testkit"] }
-settings = { path = "../settings", features = ["testkit"] }
+settings = { path = "../settings" }

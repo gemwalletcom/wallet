@@ -6,6 +6,7 @@ common_done = Готово
 common_add = Добавить
 common_close = Закрыть
 common_back = Назад
+common_available_in = Будет доступно через %@.
 common_maximum_value = Максимальное значение %@
 common_minimum_value = Минимальное значение %@
 common_secret_phrase = Секретная фраза
@@ -101,6 +102,8 @@ wallet_sell = Продать
 wallet_receive_collection = Получить коллекцию
 wallet_more = Ещё
 wallet_import_contract_address_field = Контракт или ID токена
+wallet_backup = Резервная копия
+wallet_advanced = Дополнительно
 wallet_import_address_warning = Вы можете просматривать балансы и транзакции для этого адреса, но **не можете отправлять или продавать средства**.
 wallet_deposit = Внести
 wallet_withdraw = Вывести
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = Неверное слово секр�
 errors_import_invalid_private_key = Недействительный приватный ключ
 errors_keystore_access = Не удалось получить доступ к ключам этого кошелька на этом устройстве. Если у вас есть секретная фраза, удалите кошелёк и импортируйте его заново, чтобы восстановить доступ.
 errors_wallet_account_missing = В этом кошельке нет счёта для этой сети
+errors_invalid_request = Этот запрос недействителен и не может быть выполнен.
 errors_invalid_url = Неверная ссылка
 errors_error_occurred = Произошла ошибка!
 errors_invalid_network_id = Неверный идентификатор сети
@@ -239,7 +243,8 @@ errors_dust_threshold = Транзакция не удалась, так как 
 errors_swap_no_quote_available = Котировка недоступна.
 errors_swap_not_supported_asset = Неподдерживаемый актив.
 errors_connections_no_supported_wallets = Поддерживаемые кошельки отсутствуют.
-errors_connections_unsupported_chain = Предоставленная цепочка не поддерживается.
+errors_connections_unsupported_chain = Для этого подключения нужна сеть, которая не поддерживается.
+errors_connections_unsupported_features = Для этого подключения нужны функции, которые не поддерживаются.
 errors_authentication_unavailable = На этом устройстве не настроена аутентификация. Включите биометрию или код-пароль в настройках устройства.
 errors_authentication_locked_out = Слишком много неудачных попыток. Пожалуйста, попробуйте позже.
 errors_authentication_failed = Не удалось пройти аутентификацию. Пожалуйста, попробуйте снова.
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = Разрешения
 wallet_connect_permissions_view_balance = Просматривать баланс и активность
 wallet_connect_permissions_approval_requests = Отправлять запросы на подтверждение
 wallet_connect_request_expired = Срок запроса истёк
+wallet_connect_return_to_app = Вернитесь в %@
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = Если вы потеряете п�
 private_key_do_not_share_title = Не делитесь своим приватным ключом!
 private_key_do_not_share_description = Если кто-то узнает ваш приватный ключ, он получит полный контроль над этим аккаунтом!
 private_key_screenshot_detected_description = Скриншоты могут быть доступны другим приложениям, и если сохранить их таким образом, они могут поставить под угрозу ваш приватный ключ.
+private_key_export_reminder_intro = Приватный ключ даёт полный доступ к этому аккаунту.
+private_key_export_reminder_keep_safe_subtitle = Любой, у кого он есть, может пользоваться этим аккаунтом.
+private_key_export_reminder_do_not_share_subtitle = Ни люди, ни сайты, ни приложения не должны его запрашивать.
+private_key_export_reminder_no_recovery_title = Мы не можем отменить кражу
+private_key_export_reminder_no_recovery_subtitle = Если кто-то заберёт ваши средства, вернуть их будет невозможно.
+private_key_scope_shared = Этот ключ также управляет вашими аккаунтами в сетях %@.
+private_key_accounts_info = Ваша секретная фраза уже служит резервной копией этих аккаунтов. Экспортируйте ключ, только чтобы использовать один аккаунт в другом кошельке.
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = Продать %@
 
 # Info
 
-info_region_unavailable_description = Эта функция недоступна в вашем регионе. Доступность зависит от местных правил и требований провайдеров.
+info_region_unavailable_description = Эта функция недоступна в вашем регионе (%@). Доступность зависит от местных правил и требований провайдеров. Регион определяется по вашему IP-адресу.
 
 info_network_fee_title = Комиссия сети
 info_watch_wallet_title = Кошелек для наблюдения
@@ -577,10 +590,12 @@ info_payment_verification_title = Проверка платежа
 info_payment_verification_description = Продавцу требуется дополнительная информация перед оплатой.
 info_network_fee_description = Каждая транзакция в сети %@ требует плату в %@ выплачиваемую майнерам за обработку вашей транзакции, а не Gem Wallet. Сетевые сборы варьируются в зависимости от использования сети.
 info_transaction_error_description = Транзакция не может быть завершена из-за ошибки, например, недостаточно средств, неверных данных или отклонения сетью. Пожалуйста, проверьте детали и повторите попытку.
+info_transaction_refunded_description = Обмен не удалось завершить, поэтому провайдер вернул средства на ваш кошелек.
 info_transaction_pending_description = Транзакция была отправлена и ожидает подтверждения в сети. Время обработки может меняться. Пожалуйста, проверяйте обновления.
 info_estimated_confirmation_description = Эта оценка основана на комиссии транзакции и текущей активности сети %@. Фактическое время подтверждения может измениться и не гарантируется.
 info_transaction_success_description = Транзакция завершена и подтверждена в сети. Вы можете просмотреть детали, чтобы проверить ее статус.
 info_lock_time_description = Время блокировки, также известное как период разблокировки или размораживания, — это период времени, в течение которого активы недоступны после вывода стейка.
+info_stake_activating_description = Ваш стейк принят и готовится приносить награды. Он станет активным без ваших действий; ожидание зависит от сети и провайдера стейкинга.
 info_price_impact_description = Влияние на цену — это изменение цены токена, вызванное размером вашей сделки. Более высокое влияние на цену означает, что вы получаете меньше токенов из-за низкой ликвидности или большого размера заказа.
 info_slippage_description = Проскальзывание означает разницу между ожидаемой ценой сделки и фактической ценой, по которой она исполняется.
 info_asset_status_unverified_description = Неподтверждённые токены не прошли достаточную проверку со стороны надёжных сторонних сервисов. Они могут появиться в вашем кошельке в результате airdrop'ов, переводов или ручного импорта.
@@ -723,7 +738,7 @@ rewards_title = Награды
 rewards_share_text = Присоединяйтесь к Gem Wallet по моей реферальной ссылке и получайте награды: %@
 rewards_my_referral_code = Мой реферальный код
 rewards_invite_friends_title = Пригласите друзей
-rewards_invite_friends_description = Зарабатывайте %@ баллов за каждого друга, который присоединится.
+rewards_invite_friends_description = Зарабатывайте %@ за каждого друга, который присоединится.
 rewards_referral_code = Реферальный код
 rewards_invited_by = Пригласил
 rewards_points = Баллы

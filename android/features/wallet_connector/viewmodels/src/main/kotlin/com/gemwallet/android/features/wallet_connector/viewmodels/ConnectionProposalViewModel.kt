@@ -7,22 +7,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gemwallet.android.application.IoDispatcher
 import com.gemwallet.android.application.wallet_connect.ActiveWalletConnectRequest
-import com.gemwallet.android.application.wallet_connect.WalletConnectSessionProposal
-import com.gemwallet.android.application.wallet_connect.WalletConnectVerifyContext
 import com.gemwallet.android.application.wallet_connect.cases.ApproveWalletConnection
-import com.gemwallet.android.application.wallet_connect.map
 import com.gemwallet.android.ext.errorText
 import com.gemwallet.android.ext.listItem
 import com.gemwallet.android.ext.runCatchingCancellable
 import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.ext.toPrimitives
-import com.gemwallet.android.ui.R
-import com.gemwallet.android.ui.components.list_item.ListItemModel
-import com.gemwallet.android.ui.localization.stringRes
 import com.gemwallet.android.ui.localization.text
 import com.gemwallet.android.ui.models.ButtonState
 import com.gemwallet.android.ui.models.buttonState
-import com.gemwallet.android.ui.style.textStyle
 import com.wallet.core.primitives.WalletId
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -44,6 +37,7 @@ import kotlinx.coroutines.withContext
 import uniffi.gemstone.GemErrorText
 import uniffi.gemstone.GemSessionProposal
 import uniffi.gemstone.GemWalletConnectException
+import uniffi.gemstone.GemWalletConnectProposal
 import uniffi.gemstone.GemWalletConnectRejectionReason
 import uniffi.gemstone.GemWalletConnectServiceInterface
 import uniffi.gemstone.WalletConnectionVerificationStatus
@@ -53,8 +47,7 @@ import uniffi.gemstone.walletSections
 
 @HiltViewModel(assistedFactory = ConnectionProposalViewModel.Factory::class)
 class ConnectionProposalViewModel @AssistedInject constructor(
-    @Assisted private val proposal: WalletConnectSessionProposal,
-    @Assisted private val verifyContext: WalletConnectVerifyContext,
+    @Assisted private val proposal: GemWalletConnectProposal,
     private val approveWalletConnection: ApproveWalletConnection,
     private val activeRequest: ActiveWalletConnectRequest,
     private val walletConnectService: GemWalletConnectServiceInterface,
@@ -85,17 +78,10 @@ class ConnectionProposalViewModel @AssistedInject constructor(
     }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val proposalRows = combine(selectedWallet, state) { wallet, sceneState -> connectionProposal(sceneState.verificationStatus, wallet?.name.orEmpty()) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, connectionProposal(WalletConnectionVerificationStatus.UNKNOWN, ""))
-
-    val statusListItem = proposalRows.map { proposal ->
-        ListItemModel(
-            title = context.getString(R.string.transaction_status),
-            subtitle = context.getString(proposal.verification.stringRes()),
-            subtitleStyle = proposal.verification.textStyle(),
-        )
+    val proposalRows = combine(_sessionProposal, _selectedWallet) { prepared, wallet ->
+        prepared?.let { connectionProposal(it.proposal, wallet?.toGem()?.id, it.verificationStatus) }
     }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, ListItemModel(title = context.getString(R.string.transaction_status)))
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val buttonState = combine(selectedWallet, state) { wallet, sceneState ->
         buttonState(enabled = wallet != null, loading = sceneState is ConnectionProposalUIState.Approving)
@@ -106,17 +92,17 @@ class ConnectionProposalViewModel @AssistedInject constructor(
             val prepared = withContext(ioDispatcher) {
                 runCatchingCancellable {
                     walletConnectService.prepareSessionProposal(
-                        requiredChainIds = proposal.requiredNamespaces.values.flatMap { it.chains.orEmpty() },
-                        optionalChainIds = proposal.optionalNamespaces.values.flatMap { it.chains.orEmpty() },
-                        metadata = walletConnectService.applicationMetadata(proposal.name, proposal.description, proposal.url, proposal.icons),
-                        origin = verifyContext.origin,
-                        validation = verifyContext.map(),
+                        requiredChainIds = proposal.requiredChainIds,
+                        optionalChainIds = proposal.optionalChainIds,
+                        metadata = proposal.metadata,
+                        origin = proposal.origin,
+                        validation = proposal.validation,
                     )
                 }
             }.getOrElse { error ->
                 Log.e(TAG, "session proposal rejected: ${error.message}")
                 refusals.trySend(error.errorText().text(context))
-                reject((error as? GemWalletConnectException)?.rejectionReason() ?: GemWalletConnectRejectionReason.USER_REJECTED)
+                reject((error as? GemWalletConnectException)?.rejectionReason() ?: GemWalletConnectRejectionReason.REFUSED)
                 return@launch
             }
             if (state.value !is ConnectionProposalUIState.Init) {
@@ -181,7 +167,7 @@ class ConnectionProposalViewModel @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory {
-        fun create(proposal: WalletConnectSessionProposal, verifyContext: WalletConnectVerifyContext): ConnectionProposalViewModel
+        fun create(proposal: GemWalletConnectProposal): ConnectionProposalViewModel
     }
 
     private companion object {

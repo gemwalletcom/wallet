@@ -13,7 +13,7 @@ struct MigrationsTests {
     func run() throws {
         let db = DB.mock()
 
-        try db.dbQueue.read { db in
+        try db.dbPool.read { db in
             #expect(try! db.tableExists(WalletRecord.databaseTableName))
             #expect(try! db.tableExists(AccountRecord.databaseTableName))
             #expect(try! db.tableExists(AssetRecord.databaseTableName))
@@ -31,7 +31,7 @@ struct MigrationsTests {
         let dbQueue = try DatabaseQueue()
         var migrations = Migrations()
 
-        try migrations.run(dbQueue: dbQueue)
+        try migrations.run(dbQueue)
         try dbQueue.write { db in
             try db.create(table: "nodes_selected") {
                 $0.column("chain", .text)
@@ -50,7 +50,7 @@ struct MigrationsTests {
             }
             try db.execute(sql: "INSERT INTO prices (assetId, price, priceUsd, priceChangePercentage24h, marketCap, marketCapRank, allTimeHigh, allTimeHighDate) VALUES ('ethereum', 2, 2, 1, 42, 7, 4800, 0)")
         }
-        try migrations.runChanges(dbQueue: dbQueue)
+        try migrations.runChanges(dbQueue)
 
         try dbQueue.read { db in
             let walletColumns = try db.columns(in: WalletRecord.databaseTableName)
@@ -68,6 +68,7 @@ struct MigrationsTests {
             #expect(assetColumns.contains(where: { $0.name == AssetRecord.Columns.isStakeable.name }))
             #expect(assetColumns.contains(where: { $0.name == AssetRecord.Columns.isEarnable.name }))
             #expect(assetColumns.contains(where: { $0.name == AssetRecord.Columns.earnApr.name }))
+            #expect(assetColumns.contains(where: { $0.name == AssetRecord.Columns.hasCandles.name }))
             #expect(assetColumns.contains(where: { $0.name == AssetRecord.Columns.rank.name }))
 
             let validatorColumns = try db.columns(in: StakeValidatorRecord.databaseTableName)
@@ -108,8 +109,8 @@ struct MigrationsTests {
         }
 
         var migrations = Migrations()
-        try migrations.run(dbQueue: dbQueue)
-        try migrations.runChanges(dbQueue: dbQueue)
+        try migrations.run(dbQueue)
+        try migrations.runChanges(dbQueue)
 
         try dbQueue.read { db in
             let balanceColumns = try db.columns(in: BalanceRecord.databaseTableName).map(\.name)
@@ -129,14 +130,14 @@ struct MigrationsTests {
     func recreateMarketTableOnAnUpgradeWithoutIt() throws {
         let dbQueue = try DatabaseQueue()
         var migrations = Migrations()
-        try migrations.run(dbQueue: dbQueue)
+        try migrations.run(dbQueue)
         try dbQueue.write { db in
             try db.drop(table: AssetMarketRecord.databaseTableName)
             try db.execute(sql: "DELETE FROM grdb_migrations WHERE identifier = ?", arguments: ["Recreate \(AssetMarketRecord.databaseTableName)"])
         }
 
         var upgraded = Migrations()
-        try upgraded.run(dbQueue: dbQueue)
+        try upgraded.run(dbQueue)
 
         #expect(try dbQueue.read { try $0.tableExists(AssetMarketRecord.databaseTableName) })
     }
@@ -148,14 +149,14 @@ struct MigrationsTests {
         let date = TransactionRecord.Columns.date.name
         let dbQueue = try DatabaseQueue()
         var migrations = Migrations()
-        try migrations.run(dbQueue: dbQueue)
+        try migrations.run(dbQueue)
         try dbQueue.write { db in
             try db.drop(indexOn: table, columns: [walletId, date])
             try db.execute(sql: "CREATE INDEX \(table)_on_\(walletId) ON \(table)(\(walletId))")
             try db.execute(sql: "CREATE INDEX \(table)_on_\(date) ON \(table)(\(date))")
         }
 
-        try migrations.runChanges(dbQueue: dbQueue)
+        try migrations.runChanges(dbQueue)
 
         let indexes = try dbQueue.read { try $0.indexes(on: table).map(\.columns) }
         #expect(indexes.contains([walletId, date]))
@@ -169,8 +170,8 @@ struct MigrationsTests {
         let name = PerpetualRecord.Columns.name.name
         let dbQueue = try DatabaseQueue()
         var migrations = Migrations()
-        try migrations.run(dbQueue: dbQueue)
-        try migrations.runChanges(dbQueue: dbQueue)
+        try migrations.run(dbQueue)
+        try migrations.runChanges(dbQueue)
         #expect(try dbQueue.read { try $0.indexes(on: table).map(\.columns) }.contains([name]))
 
         try dbQueue.write { db in
@@ -178,8 +179,8 @@ struct MigrationsTests {
             try db.execute(sql: "DELETE FROM grdb_migrations WHERE identifier = ?", arguments: ["Add isEnabled and the name index to \(table)"])
         }
         var upgrade = Migrations()
-        try upgrade.run(dbQueue: dbQueue)
-        try upgrade.runChanges(dbQueue: dbQueue)
+        try upgrade.run(dbQueue)
+        try upgrade.runChanges(dbQueue)
 
         #expect(try dbQueue.read { try $0.indexes(on: table).map(\.columns) }.contains([name]))
     }
@@ -190,8 +191,8 @@ struct MigrationsTests {
         let walletId = "multicoin_0xabc"
         let dbQueue = try DatabaseQueue()
         var migrations = Migrations()
-        try migrations.run(dbQueue: dbQueue)
-        try migrations.runChanges(dbQueue: dbQueue)
+        try migrations.run(dbQueue)
+        try migrations.runChanges(dbQueue)
         try dbQueue.write { db in
             try db.drop(table: table)
             try db.execute(sql: """
@@ -214,8 +215,8 @@ struct MigrationsTests {
         }
 
         var upgrade = Migrations()
-        try upgrade.run(dbQueue: dbQueue)
-        try upgrade.runChanges(dbQueue: dbQueue)
+        try upgrade.run(dbQueue)
+        try upgrade.runChanges(dbQueue)
         try dbQueue.write { db in
             try Account.mock(chain: .ethereum, address: "0xdef").toRecord(walletId: walletId).upsert(db)
         }
@@ -223,5 +224,67 @@ struct MigrationsTests {
         let accounts = try dbQueue.read { try AccountRecord.order(AccountRecord.Columns.address).fetchAll($0) }
         #expect(accounts.map(\.address) == ["0xabc", "0xdef"])
         #expect(accounts.map(\.extendedPublicKey) == ["xpub", nil])
+    }
+
+    @Test
+    func deprecatedChainsLeaveOnlyKeyWalletAccounts() throws {
+        let dbQueue = try DatabaseQueue()
+        var migrations = Migrations()
+        try migrations.run(dbQueue)
+        try migrations.runChanges(dbQueue)
+        try dbQueue.write { db in
+            try db.execute(sql: """
+            INSERT INTO \(WalletRecord.databaseTableName) (id, name, type) VALUES
+                ('multicoin_0x1', 'Main', 'multicoin'), ('view_blast_0xview', 'View', 'view'), ('privateKey_blast_0xkey', 'Key', 'privateKey');
+            INSERT INTO \(AssetRecord.databaseTableName) (id, chain, name, symbol, decimals, type) VALUES
+                ('ethereum', 'ethereum', 'Asset', 'AST', 18, 'NATIVE'), ('blast', 'blast', 'Asset', 'AST', 18, 'NATIVE'),
+                ('blast_0xtoken', 'blast', 'Asset', 'AST', 18, 'ERC20'), ('sei', 'sei', 'Asset', 'AST', 6, 'NATIVE'),
+                ('seievm', 'seievm', 'Asset', 'AST', 18, 'NATIVE'), ('seievm_0xtoken', 'seievm', 'Asset', 'AST', 18, 'ERC20');
+            INSERT INTO \(AccountRecord.databaseTableName) (walletId, chain, address, derivationPath) VALUES
+                ('multicoin_0x1', 'ethereum', '0x1', ''), ('multicoin_0x1', 'blast', '0x1', ''), ('multicoin_0x1', 'sei', 'sei1', ''),
+                ('multicoin_0x1', 'seievm', '0x1', ''), ('view_blast_0xview', 'blast', '0xview', ''), ('privateKey_blast_0xkey', 'blast', '0xkey', '');
+            INSERT INTO \(PriceRecord.databaseTableName) (assetId) VALUES ('blast'), ('blast_0xtoken'), ('sei'), ('seievm'), ('seievm_0xtoken');
+            INSERT INTO \(BalanceRecord.databaseTableName) (assetId, walletId) VALUES ('blast_0xtoken', 'multicoin_0x1'), ('seievm_0xtoken', 'multicoin_0x1');
+            """)
+            try db.execute(sql: "DELETE FROM grdb_migrations WHERE identifier = ?", arguments: ["Remove sei and blast"])
+        }
+
+        var upgrade = Migrations()
+        try upgrade.run(dbQueue)
+        try upgrade.runChanges(dbQueue)
+
+        let rows = { (sql: String) in try dbQueue.read { try String.fetchAll($0, sql: sql) } }
+        #expect(try rows("SELECT id FROM \(WalletRecord.databaseTableName) ORDER BY id") == ["multicoin_0x1", "privateKey_blast_0xkey"])
+        #expect(
+            try rows("SELECT walletId || ':' || chain FROM \(AccountRecord.databaseTableName) ORDER BY walletId, chain")
+                == ["multicoin_0x1:ethereum", "multicoin_0x1:sei", "multicoin_0x1:seievm", "privateKey_blast_0xkey:blast"],
+        )
+        #expect(try rows("SELECT id FROM \(AssetRecord.databaseTableName) ORDER BY id") == ["blast", "ethereum", "sei", "seievm", "seievm_0xtoken"])
+        #expect(try rows("SELECT assetId FROM \(PriceRecord.databaseTableName) ORDER BY assetId") == ["sei", "seievm", "seievm_0xtoken"])
+        #expect(try rows("SELECT assetId FROM \(BalanceRecord.databaseTableName)") == ["seievm_0xtoken"])
+        #expect(try rows("SELECT \"table\" FROM pragma_foreign_key_check").isEmpty)
+    }
+
+    @Test
+    func negativeFeeBecomesZero() throws {
+        let asset = AssetBasic.mock(asset: .mock(id: Chain.sui.assetId))
+        let db = DB.mock(wallets: [.mock(accounts: [.mock(chain: .sui)])], assets: [asset])
+        let walletId = WalletId.single(chain: .sui, address: "0xsender")
+        try WalletStore(db: db).addWallet(.mock(id: walletId, type: .single, accounts: [.mock(chain: .sui, address: "0xsender")]))
+        let store = TransactionStore(db: db)
+        try store.addTransactions(walletId: walletId, transactions: [
+            .mock(.mock(id: TransactionId(chain: .sui, hash: "negative"), assetId: Chain.sui.assetId, fee: "-858240", feeAssetId: Chain.sui.assetId)),
+            .mock(.mock(id: TransactionId(chain: .sui, hash: "paid"), assetId: Chain.sui.assetId, fee: "1750000", feeAssetId: Chain.sui.assetId)),
+        ])
+        try db.dbPool.write {
+            try $0.execute(sql: "DELETE FROM grdb_migrations WHERE identifier = ?", arguments: ["Set negative fees in \(TransactionRecord.databaseTableName) to zero"])
+        }
+
+        var upgrade = Migrations()
+        try upgrade.run(db.dbPool)
+        try upgrade.runChanges(db.dbPool)
+
+        let fees = try db.dbPool.read { try String.fetchAll($0, sql: "SELECT hash || ':' || fee FROM \(TransactionRecord.databaseTableName) ORDER BY hash") }
+        #expect(fees == ["negative:0", "paid:1750000"])
     }
 }

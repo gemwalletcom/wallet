@@ -9,14 +9,12 @@ import SwiftUI
 public struct QRScannerScene: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var model: QRScannerSceneViewModel
 
-    private let action: (String) -> Void
-
-    public init(scanType: QRScanType, action: @escaping (String) -> Void) {
-        self.action = action
-        _model = State(initialValue: QRScannerSceneViewModel(scanType: scanType))
+    public init(model: QRScannerSceneViewModel) {
+        _model = State(initialValue: model)
     }
 
     public var body: some View {
@@ -65,7 +63,12 @@ public struct QRScannerScene: View {
             initial: true,
             model.onChangeScannerReadyStatus,
         )
-        .onChange(of: model.selectedPhoto, onLoadPhoto)
+        .onChange(of: scenePhase, model.onScenePhaseChange)
+        .task(id: model.selectedPhoto) {
+            if await model.scanSelectedPhoto() {
+                dismiss()
+            }
+        }
     }
 
     @ViewBuilder
@@ -116,20 +119,8 @@ extension QRScannerScene {
         openURL(settingsURL)
     }
 
-    private func onLoadPhoto(_: PhotosPickerItem?, _ newValue: PhotosPickerItem?) {
-        guard let newValue else { return }
-        model.selectedPhoto = nil
-        Task {
-            if let code = await model.retrieveQRCode(photoItem: newValue) {
-                onScan(code)
-            } else {
-                model.showDecodingError()
-            }
-        }
-    }
-
     private func onScan(_ code: String) {
-        action(code)
+        model.onScan(code)
         dismiss()
     }
 }

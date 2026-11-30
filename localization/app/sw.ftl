@@ -6,6 +6,7 @@ common_done = Imekamilika
 common_add = Ongeza
 common_close = Funga
 common_back = Rudi
+common_available_in = Itapatikana baada ya %@.
 common_maximum_value = Thamani ya juu ni %@
 common_minimum_value = Thamani ya chini ni %@
 common_secret_phrase = Kifungu cha Siri
@@ -100,6 +101,8 @@ wallet_add_token_title = Ongeza Ishara
 wallet_sell = Uza
 wallet_receive_collection = Pokea Mkusanyiko
 wallet_more = Zaidi
+wallet_backup = Hifadhi Nakala
+wallet_advanced = Kina
 wallet_import_contract_address_field = Mkataba au ID ya Token
 wallet_import_address_warning = Unaweza kuangalia salio na miamala ya anwani hii, lakini **haiwezi kutuma au kuuza fedha**.
 wallet_deposit = Amana
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = Neno batili la Neno la Siri: %@
 errors_import_invalid_private_key = Ufunguo wa kibinafsi si sahihi
 errors_keystore_access = Imeshindwa kufikia funguo za pochi hii kwenye kifaa hiki. Ikiwa una fungu lako la kurejesha, ondoa pochi hii kisha uiingize tena ili kurejesha ufikiaji.
 errors_wallet_account_missing = Pochi hii haina akaunti ya mtandao huu
+errors_invalid_request = Ombi hili si sahihi na haliwezi kukamilika.
 errors_invalid_url = URL batili
 errors_error_occurred = Hitilafu imetokea!
 errors_invalid_network_id = Kitambulisho batili cha Mtandao
@@ -239,7 +243,8 @@ errors_dust_threshold = Muamala haukufaulu kwa sababu kiasi hicho ni kidogo sana
 errors_swap_no_quote_available = Hakuna nukuu inayopatikana.
 errors_swap_not_supported_asset = Kipengee hakitumiki.
 errors_connections_no_supported_wallets = Hakuna pochi zinazotumika zinazopatikana.
-errors_connections_unsupported_chain = Msururu uliotolewa hautumiki.
+errors_connections_unsupported_chain = Muunganisho huu unahitaji mtandao ambao hautumiki.
+errors_connections_unsupported_features = Muunganisho huu unahitaji vipengele ambavyo havitumiki.
 errors_authentication_unavailable = Uthibitishaji haujawekwa kwenye kifaa hiki. Washa bayometriki au nambari ya siri kwenye mipangilio ya kifaa.
 errors_authentication_locked_out = Majaribio mengi mno yameshindwa. Tafadhali jaribu tena baadaye.
 errors_authentication_failed = Uthibitishaji umeshindwa. Tafadhali jaribu tena.
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = Ruhusa
 wallet_connect_permissions_view_balance = Tazama salio na shughuli zako
 wallet_connect_permissions_approval_requests = Tuma maombi ya idhini
 wallet_connect_request_expired = Ombi limeisha muda
+wallet_connect_return_to_app = Rudi kwenye %@
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = Ukipoteza ufunguo wako wa kibinafsi,
 private_key_do_not_share_title = Usishiriki Ufunguo wako wa Kibinafsi!
 private_key_do_not_share_description = Ikiwa mtu ana ufunguo wako wa kibinafsi atakuwa na udhibiti kamili wa akaunti hii!
 private_key_screenshot_detected_description = Picha za skrini zinaweza kupatikana kwa programu zingine, zinaweza kuweka ufunguo wako wa kibinafsi hatarini ikiwa zimehifadhiwa kwa njia hii.
+private_key_export_reminder_intro = Ufunguo wako wa kibinafsi unatoa ufikiaji kamili wa akaunti hii.
+private_key_export_reminder_keep_safe_subtitle = Yeyote aliye nao anaweza kutumia akaunti hii.
+private_key_export_reminder_do_not_share_subtitle = Hakuna mtu, tovuti, au programu inayopaswa kuuomba.
+private_key_export_reminder_no_recovery_title = Hatuwezi Kubatilisha Wizi
+private_key_export_reminder_no_recovery_subtitle = Mtu akichukua fedha zako, haziwezi kurejeshwa.
+private_key_scope_shared = Ufunguo huu pia unadhibiti akaunti zako kwenye mitandao ya %@.
+private_key_accounts_info = Maneno yako ya siri tayari yanahifadhi akaunti hizi. Hamisha ufunguo tu ili kutumia akaunti moja kwenye pochi nyingine.
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = Uza %@
 
 # Info
 
-info_region_unavailable_description = Kipengele hiki hakipatikani katika eneo lako. Upatikanaji hutegemea kanuni za eneo na masharti ya watoa huduma.
+info_region_unavailable_description = Kipengele hiki hakipatikani katika eneo lako (%@). Upatikanaji hutegemea kanuni za eneo na masharti ya watoa huduma. Eneo lako hutambuliwa kupitia anwani yako ya IP.
 
 info_network_fee_title = Ada ya Mtandao
 info_watch_wallet_title = Tazama Wallet
@@ -577,10 +590,12 @@ info_payment_verification_title = Uthibitisho wa Malipo
 info_payment_verification_description = Mfanyabiashara anahitaji maelezo ya ziada kabla ya malipo.
 info_network_fee_description = Kila muamala kwenye mtandao wa %@ unahitaji ada ya %@ kulipwa kwa wachimbaji ili kushughulikia muamala wako, si Gem Wallet. Ada za mtandao hutofautiana kulingana na matumizi ya mtandao.
 info_transaction_error_description = Muamala haukuweza kukamilika kwa sababu ya hitilafu, kama vile uhaba wa fedha, ingizo batili au kukataliwa na mtandao. Tafadhali kagua maelezo na ujaribu tena.
+info_transaction_refunded_description = Ubadilishaji haukuweza kukamilika, kwa hivyo mtoa huduma amerejesha fedha kwenye mkoba wako.
 info_transaction_pending_description = Muamala umewasilishwa na unasubiri uthibitisho kwenye mtandao. Nyakati za usindikaji zinaweza kutofautiana. Tafadhali angalia tena kwa sasisho.
 info_estimated_confirmation_description = Makadirio haya yanategemea ada ya muamala na shughuli za sasa za mtandao wa %@. Muda halisi wa uthibitisho unaweza kubadilika na haujahakikishwa.
 info_transaction_success_description = Muamala umekamilika na kuthibitishwa kwenye mtandao. Unaweza kukagua maelezo ili kuthibitisha hali yake.
 info_lock_time_description = Muda wa kufunga, unaojulikana pia kama kipindi cha unbonding au cha kuondoa kuganda, ni muda ambao mali zilizowekwa kwenye hisa haziwezi kufikiwa baada ya kuamua kuziondoa kwenye hisa.
+info_stake_activating_description = Hisa yako imepokelewa na inaandaliwa ili kupata zawadi. Itakuwa hai bila hatua yoyote kutoka kwako; muda wa kusubiri unategemea mtandao na mtoa huduma wa staking.
 info_price_impact_description = Athari ya bei ni mabadiliko ya bei ya tokeni yanayosababishwa na ukubwa wa biashara yako. Athari ya bei ya juu inamaanisha unapokea tokeni chache kutokana na ukwasi mdogo au ukubwa mkubwa wa agizo.
 info_slippage_description = Slippage inarejelea tofauti kati ya bei inayotarajiwa ya biashara na bei halisi ambayo inatekelezwa.
 info_asset_status_unverified_description = Tokeni ambazo hazijathibitishwa hazijathibitishwa vya kutosha na huduma zinazoaminika za wahusika wengine. Huenda zikaonekana kwenye mkoba wako kwa sababu ya matone ya hewa, uhamisho, au uagizaji wa mikono.
@@ -723,7 +738,7 @@ rewards_title = Zawadi
 rewards_share_text = Jiunge Gem Wallet kwa kutumia kiungo changu cha rufaa na upate zawadi: %@
 rewards_my_referral_code = Nambari yangu ya rufaa
 rewards_invite_friends_title = Alika Marafiki
-rewards_invite_friends_description = Pata %@ pointi kwa kila rafiki anayejiunga.
+rewards_invite_friends_description = Pata %@ kwa kila rafiki anayejiunga.
 rewards_referral_code = Nambari ya Rufaa
 rewards_invited_by = Alialikwa Na
 rewards_points = Pointi

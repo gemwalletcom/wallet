@@ -3,7 +3,6 @@
 import BigInt
 import Foundation
 import Gemstone
-import enum Gemstone.GemNameInputStep
 import GemstonePrimitives
 import Primitives
 import PrimitivesTestKit
@@ -19,10 +18,6 @@ public final class GemAmountServiceMock: GemAmountServiceProtocol, @unchecked Se
         Primitives.Currency.usd.toGem()
     }
 
-    public func newPerpetualSession(action: GemPerpetualPositionAction, format: GemNumberFormat) -> GemPerpetualAmountSession {
-        builder.newPerpetualSession(action: action, format: format)
-    }
-
     public func transferData(asset: Gemstone.Asset, request: GemAmountRequest, value: Gemstone.GemBigInt, useMaxAmount: Bool) async throws -> GemTransferData {
         if case .earn = request {
             throw AnyError("not stubbed")
@@ -33,19 +28,15 @@ public final class GemAmountServiceMock: GemAmountServiceProtocol, @unchecked Se
     public func extras(request: GemAmountRequest, asset: Gemstone.Asset) -> GemAmountExtras {
         builder.extras(request: request, asset: asset)
     }
-
-    public func stakeValidatorOptions(chain: Gemstone.Chain, input: GemStakeAmountInput, validators: [Gemstone.DelegationValidator]) -> GemStakeValidatorOptions {
-        builder.stakeValidatorOptions(chain: chain, input: input, validators: validators)
-    }
 }
 
 public final class GemFiatQuoteServiceMock: GemFiatQuoteServiceProtocol, @unchecked Sendable {
-    public var isAvailableValue = true
+    public var unavailableTopicValue: GemInfoTopic?
     public var refreshTransactionsState: GemLoadState = .data
     public private(set) var quoteUrlRequests: [String] = []
 
-    public func isAvailable(quoteType _: Gemstone.FiatQuoteType) -> Bool {
-        isAvailableValue
+    public func unavailableTopic(quoteType _: Gemstone.FiatQuoteType) -> GemInfoTopic? {
+        unavailableTopicValue
     }
 
     private let quotes: [Gemstone.FiatQuote]
@@ -100,7 +91,6 @@ public extension GemNameService {
 }
 
 public final class GemNameServiceMock: GemNameServiceProtocol, @unchecked Sendable {
-    private let rules = GemNameService.mock()
     private let nameRecord: Gemstone.NameRecord?
     private let error: Error?
     public private(set) var requestedNames: [String] = []
@@ -117,66 +107,44 @@ public final class GemNameServiceMock: GemNameServiceProtocol, @unchecked Sendab
         }
         return nameRecord.map { .complete(record: $0) } ?? .error
     }
-
-    public func nameInputStep(state: GemNameRecordState, name: String, chain: Gemstone.Chain?) -> GemNameInputStep {
-        guard !name.isEmpty, let chain else {
-            return .reset
-        }
-        switch state {
-        case let .loading(loading, loadingChain) where loading == name && loadingChain == chain: return .unchanged
-        case let .complete(record) where record.name == name && record.chain == chain: return .unchanged
-        default: break
-        }
-        guard name.split(separator: ".").count >= 2 else {
-            return .reset
-        }
-        return .resolve(name: name, debounceMilliseconds: 0)
-    }
-
-    public func resolvedState(state: GemNameRecordState, name: String, chain: Gemstone.Chain, resolved: GemNameRecordState) -> GemNameRecordState {
-        state == .loading(name: name, chain: chain) ? resolved : state
-    }
-
-    public func validateRecipient(chain: Gemstone.Chain, input: String, state: GemNameRecordState) -> GemRecipientValidation {
-        rules.validateRecipient(chain: chain, input: input, state: state)
-    }
 }
 
 public final class GemStakeServiceMock: GemStakeServiceProtocol, @unchecked Sendable {
-    private let claimable: Bool
-    private let actions: [GemDelegationActionItem]
+    private let details: GemDelegationDetails
     private let validators: [Gemstone.DelegationValidator]
     private let infoRows: [GemListRow]
-    private let freezes: Bool
     private let claimRewardsDestination: GemStakeDestination?
     private let refreshState: GemLoadState
 
     public init(
-        claimable: Bool = false,
-        actions: [GemDelegationActionItem] = [],
+        details: GemDelegationDetails = .mock(),
         validators: [Gemstone.DelegationValidator] = [],
         infoRows: [GemListRow] = [],
-        freezes: Bool = false,
         claimRewardsDestination: GemStakeDestination? = nil,
         refreshState: GemLoadState = .data,
     ) {
-        self.claimable = claimable
-        self.actions = actions
+        self.details = details
         self.validators = validators
         self.infoRows = infoRows
-        self.freezes = freezes
         self.claimRewardsDestination = claimRewardsDestination
         self.refreshState = refreshState
     }
 
-    public func stakeValidatorOptions(chain _: Gemstone.Chain, input _: GemStakeAmountInput, validators: [Gemstone.DelegationValidator]) -> GemStakeValidatorOptions {
-        GemStakeValidatorOptions(
-            sections: [
-                GemValidatorSection(
-                    kind: .active,
-                    rows: validators.map { Gemstone.GemValidatorRow.mock(validator: $0, name: $0.name, imageUrl: "https://assets.gemwallet.com/validator.png", placeholder: String($0.name.prefix(1)), apr: .apr(value: nil)) },
+    public func stakeValidatorOptions(chain _: Gemstone.Chain, input: GemStakeAmountInput, validators: [Gemstone.DelegationValidator]) -> GemGroupList {
+        GemGroupList(
+            groups: [
+                GemGroup(
+                    id: "Active",
+                    title: .sectionTitle(title: .active),
+                    footer: .none,
+                    items: validators.map {
+                        .validator(
+                            row: Gemstone.GemValidatorRow.mock(validator: $0, name: $0.name, imageUrl: "https://assets.gemwallet.com/validator.png", placeholder: String($0.name.prefix(1)), apr: .apr(value: nil)),
+                            isSelected: $0.id == input.selectedValidatorId,
+                        )
+                    },
                 ),
-            ].filter(\.rows.isNotEmpty),
+            ].filter(\.items.isNotEmpty),
             phase: validators.isEmpty ? .empty(state: emptyState(kind: .validators)) : .rows,
         )
     }
@@ -197,64 +165,53 @@ public final class GemStakeServiceMock: GemStakeServiceProtocol, @unchecked Send
         ]
         return GemStakeViewState(
             asset: Gemstone.assetText(asset: input.assetData.asset),
-            sections: [.manage, freezes ? .resources : nil, input.delegations.isEmpty ? nil : .delegations].compactMap(\.self),
+            sections: [.manage, .delegations],
             infoRows: infoRows,
             actions: actions,
             resourceRows: [],
-            delegations: zip(input.delegations, Gemstone.delegationListRows(delegations: input.delegations, asset: input.assetData.asset, price: input.assetData.price?.price, currency: input.currency)).map {
-                GemStakeDelegationItem(id: $0.base.delegationId, delegation: $0, row: $1, destination: .details)
-            },
+            delegations: input.delegations.map(delegationItem),
             delegationsPhase: loadedPhase(state: input.state, hasRows: !input.delegations.isEmpty, kind: .stake),
             docsUrl: nil,
         )
     }
 
-    func delegationRows(delegation _: Gemstone.Delegation) -> [GemListRow] {
-        []
-    }
-
-    public func delegationDetails(walletType: Gemstone.WalletType, delegation: Gemstone.Delegation, asset: Gemstone.Asset, price: Double?, currency: Gemstone.Currency, validators _: [Gemstone.DelegationValidator]) -> GemDelegationDetails {
-        var details = Gemstone.delegationDetails(walletType: walletType, delegation: delegation, asset: asset, price: price, currency: currency)
-        details.actions = actions
-        if !claimable {
-            details.claim = nil
-        }
-        return details
-    }
-
-    func delegationDestination(walletType _: Gemstone.WalletType, asset _: Gemstone.Asset, delegation _: Gemstone.Delegation) -> GemDelegationDestination {
-        .details
+    public func delegationDetails(
+        walletType _: Gemstone.WalletType,
+        delegation _: Gemstone.Delegation,
+        asset _: Gemstone.Asset,
+        price _: Double?,
+        currency _: Gemstone.Currency,
+        validators _: [Gemstone.DelegationValidator],
+    ) -> GemDelegationDetails {
+        details
     }
 
     public func getCurrency() -> Gemstone.Currency {
         Primitives.Currency.usd.toGem()
     }
 
-    public func refresh(chain _: Gemstone.Chain, delegations _: [Gemstone.Delegation]) async -> GemLoadState {
+    public func refresh(chain _: Gemstone.Chain) async -> GemLoadState {
         refreshState
     }
 
-    func syncEarn(assetId _: Gemstone.AssetId) async throws {}
-
-    public func refreshEarn(assetId _: Gemstone.AssetId, hasRows _: Bool) async -> GemLoadState {
+    public func refreshEarn(assetId _: Gemstone.AssetId) async -> GemLoadState {
         refreshState
     }
 
     public func earnView(input: GemEarnInput) -> GemEarnView {
-        let delegations = input.delegations.filter { BigInt($0.base.balance) > 0 }
-        let positions = zip(delegations, Gemstone.delegationListRows(delegations: delegations, asset: input.asset, price: input.price, currency: input.currency)).map {
-            GemStakeDelegationItem(id: $0.base.delegationId, delegation: $0, row: $1, destination: .details)
-        }
-        let depositProvider = input.walletType == .view ? nil : input.providers.first
-        return GemEarnView(
+        GemEarnView(
             asset: Gemstone.assetText(asset: input.asset),
             rateRow: .text(title: .stakeApr, value: ""),
-            sections: [depositProvider.map { _ in .manage }, positions.isEmpty ? nil : .positions].compactMap(\.self),
+            sections: [.manage, .positions],
             depositRow: .action(title: .deposit, value: nil, info: nil),
-            depositProvider: depositProvider,
-            positions: positions,
-            positionsPhase: loadedPhase(state: input.state, hasRows: !positions.isEmpty, kind: .earn),
+            depositProvider: input.providers.first,
+            positions: input.delegations.map(delegationItem),
+            positionsPhase: loadedPhase(state: input.state, hasRows: !input.delegations.isEmpty, kind: .earn),
         )
+    }
+
+    private func delegationItem(_ delegation: Gemstone.Delegation) -> GemStakeDelegationItem {
+        GemStakeDelegationItem(id: delegation.base.delegationId, delegation: delegation, row: .mock(), destination: .details)
     }
 }
 
@@ -365,5 +322,15 @@ public final class GemTransactionsServiceMock: GemTransactionsServiceProtocol, @
     public func loadTransaction(walletId _: Gemstone.WalletId, transactionId: Gemstone.TransactionId) async -> GemLoadState {
         loadedTransactionIds.append(transactionId)
         return loadState
+    }
+}
+
+private extension GemStakeAmountInput {
+    var selectedValidatorId: String? {
+        switch self {
+        case let .stake(validator), let .redelegate(_, validator), let .rewards(_, validator): validator.id
+        case let .unstake(delegation), let .withdraw(delegation): delegation.validator.id
+        case .freeze, .unfreeze: nil
+        }
     }
 }

@@ -2,13 +2,12 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use num_bigint::BigInt;
-use primitives::{RecentActivityType, TransactionInputType, TransactionType, WalletId};
+use primitives::{RecentActivityType, TransactionFee, TransactionInputType, TransactionLoadMetadata, TransactionType, WalletId};
 
 use super::{GemPendingTransactionInput, GemRecentActivity, GemRecentActivityScope, GemRecentActivityService, GemRecentActivityStore, GemRecipient, GemTransferData};
-use crate::models::transaction::{GemTransactionLoadFee, GemTransactionLoadMetadata};
 use crate::services::error::GemServiceError;
 use crate::services::wallet::testkit::MemoryWalletStore;
-use crate::services::wallet_session::{GemWalletSessionService, testkit::MemoryWalletSessionStore};
+use crate::services::wallet_session::GemWalletSessionService;
 
 impl GemTransferData {
     pub fn mock(input_type: TransactionInputType) -> Self {
@@ -33,10 +32,11 @@ impl GemPendingTransactionInput {
             transfer: GemTransferData::mock(input_type),
             value: BigInt::from(99),
             transaction_type,
+            sequence: None,
             hash: hash.to_string(),
-            fee: GemTransactionLoadFee::mock(1),
+            fee: TransactionFee::mock_with_fee(1),
             network_fee: BigInt::from(1),
-            metadata: GemTransactionLoadMetadata::None,
+            metadata: TransactionLoadMetadata::None,
             simulation: None,
             transaction_index,
             transaction_count,
@@ -46,8 +46,7 @@ impl GemPendingTransactionInput {
 
 impl GemRecentActivityService {
     pub fn mock(store: Arc<dyn GemRecentActivityStore>, wallet_id: Option<WalletId>) -> Self {
-        let session = Arc::new(GemWalletSessionService::new(Arc::new(MemoryWalletSessionStore::default()), Arc::new(MemoryWalletStore::default())));
-        session.set_current_wallet_id(wallet_id).unwrap();
+        let session = Arc::new(GemWalletSessionService::mock(Arc::new(MemoryWalletStore::default()), wallet_id));
         Self::new(store, session)
     }
 }

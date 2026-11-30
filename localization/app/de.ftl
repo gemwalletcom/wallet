@@ -6,6 +6,7 @@ common_done = Fertig
 common_add = Hinzufügen
 common_close = Schließen
 common_back = Zurück
+common_available_in = Verfügbar in %@.
 common_maximum_value = Maximaler Wert ist %@
 common_minimum_value = Minimaler Wert ist %@
 common_secret_phrase = Geheime Phrase
@@ -100,6 +101,8 @@ wallet_add_token_title = Token hinzufügen
 wallet_sell = Verkaufen
 wallet_receive_collection = Sammlung empfangen
 wallet_more = Mehr
+wallet_backup = Sicherung
+wallet_advanced = Erweitert
 wallet_import_contract_address_field = Vertrag oder Token-ID
 wallet_import_address_warning = Sie können Guthaben und Transaktionen für diese Adresse anzeigen, aber **kein Geld senden oder verkaufen**.
 wallet_deposit = Einzahlen
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = Ungültiges Wort in der geheimen Phra
 errors_import_invalid_private_key = Ungültiger privater Schlüssel
 errors_keystore_access = Auf die Schlüssel dieser Wallet konnte auf diesem Gerät nicht zugegriffen werden. Wenn Sie Ihre Wiederherstellungsphrase haben, entfernen Sie diese Wallet und importieren Sie sie erneut, um den Zugriff wiederherzustellen.
 errors_wallet_account_missing = Diese Wallet hat kein Konto für dieses Netzwerk
+errors_invalid_request = Diese Anfrage ist ungültig und kann nicht abgeschlossen werden.
 errors_invalid_url = Ungültige URL
 errors_error_occurred = Es ist ein Fehler aufgetreten!
 errors_invalid_network_id = Ungültige Netzwerk-ID
@@ -239,7 +243,8 @@ errors_dust_threshold = Die Transaktion ist fehlgeschlagen, da der Betrag zu ger
 errors_swap_no_quote_available = Kein Angebot verfügbar.
 errors_swap_not_supported_asset = Nicht unterstütztes Asset.
 errors_connections_no_supported_wallets = Es sind keine unterstützten Wallets verfügbar.
-errors_connections_unsupported_chain = Die bereitgestellte Kette wird nicht unterstützt.
+errors_connections_unsupported_chain = Diese Verbindung erfordert ein Netzwerk, das nicht unterstützt wird.
+errors_connections_unsupported_features = Diese Verbindung erfordert Funktionen, die nicht unterstützt werden.
 errors_authentication_unavailable = Auf diesem Gerät ist keine Authentifizierung eingerichtet. Aktivieren Sie Biometrie oder einen Code in den Geräteeinstellungen.
 errors_authentication_locked_out = Zu viele fehlgeschlagene Versuche. Bitte versuchen Sie es später erneut.
 errors_authentication_failed = Authentifizierung fehlgeschlagen. Bitte versuchen Sie es erneut.
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = Berechtigungen
 wallet_connect_permissions_view_balance = Ihren Kontostand und Ihre Aktivitäten einsehen
 wallet_connect_permissions_approval_requests = Genehmigungsanfragen senden
 wallet_connect_request_expired = Anfrage abgelaufen
+wallet_connect_return_to_app = Zurück zu %@
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = Wenn Sie Ihren privaten Schlüssel v
 private_key_do_not_share_title = Geben Sie Ihren privaten Schlüssel nicht weiter!
 private_key_do_not_share_description = Wenn jemand Ihren privaten Schlüssel hat, hat er die vollständige Kontrolle über dieses Konto!
 private_key_screenshot_detected_description = Screenshots können von anderen Apps eingesehen werden und gefährden so Ihren privaten Schlüssel.
+private_key_export_reminder_intro = Ihr privater Schlüssel gewährt vollen Zugriff auf dieses Konto.
+private_key_export_reminder_keep_safe_subtitle = Wer ihn hat, kann dieses Konto nutzen.
+private_key_export_reminder_do_not_share_subtitle = Keine Person, Website oder App sollte danach fragen.
+private_key_export_reminder_no_recovery_title = Wir können einen Diebstahl nicht rückgängig machen
+private_key_export_reminder_no_recovery_subtitle = Wenn jemand Ihr Guthaben abzieht, kann es nicht zurückgeholt werden.
+private_key_scope_shared = Dieser Schlüssel steuert auch Ihre Konten in den Netzwerken %@.
+private_key_accounts_info = Ihre geheime Phrase sichert diese Konten bereits. Exportieren Sie einen Schlüssel nur, um ein Konto in einer anderen Wallet zu nutzen.
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = %@ verkaufen
 
 # Info
 
-info_region_unavailable_description = Diese Funktion ist in Ihrer Region nicht verfügbar. Die Verfügbarkeit hängt von lokalen Vorschriften und den Anforderungen der Anbieter ab.
+info_region_unavailable_description = Diese Funktion ist in Ihrer Region (%@) nicht verfügbar. Die Verfügbarkeit hängt von lokalen Vorschriften und den Anforderungen der Anbieter ab. Ihre Region wird anhand Ihrer IP-Adresse ermittelt.
 
 info_network_fee_title = Netzwerkgebühr
 info_watch_wallet_title = Beobachtungs-Wallet
@@ -577,10 +590,12 @@ info_payment_verification_title = Zahlungsverifizierung
 info_payment_verification_description = Der Händler benötigt vor der Zahlung zusätzliche Informationen.
 info_network_fee_description = Für jede Transaktion im %@-Netzwerk wird eine Gebühr in %@ an die Miner gezahlt, um Ihre Transaktion abzuwickeln, nicht an Gem Wallet. Die Netzwerkgebühren variieren je nach Netzwerknutzung.
 info_transaction_error_description = Die Transaktion konnte aufgrund eines Fehlers nicht abgeschlossen werden, z. B. aufgrund unzureichender Mittel, ungültiger Eingaben oder einer Ablehnung durch das Netzwerk. Bitte überprüfen Sie die Details und versuchen Sie es erneut.
+info_transaction_refunded_description = Der Tausch konnte nicht abgeschlossen werden, daher hat der Anbieter die Mittel an Ihre Wallet zurückgesendet.
 info_transaction_pending_description = Die Transaktion wurde übermittelt und wartet auf die Bestätigung im Netzwerk. Die Bearbeitungszeit kann variieren. Bitte schauen Sie später noch einmal vorbei, um Updates zu erhalten.
 info_estimated_confirmation_description = Dies ist eine Schätzung auf Grundlage der Transaktionsgebühr und der aktuellen Auslastung des %@-Netzwerks. Die tatsächliche Bestätigungszeit kann sich ändern und ist nicht garantiert.
 info_transaction_success_description = Die Transaktion wurde abgeschlossen und im Netzwerk bestätigt. Sie können die Details überprüfen, um den Status zu verifizieren.
 info_lock_time_description = Die Sperrzeit, auch Unbonding- oder Unfreezing-Zeitraum genannt, ist der Zeitraum, in dem gestakte Vermögenswerte nicht zugänglich sind, nachdem Sie sich entschieden haben, das Staking zu beenden.
+info_stake_activating_description = Dein Stake wurde empfangen und wird für das Verdienen von Belohnungen vorbereitet. Er wird ohne dein Zutun aktiv; die Wartezeit hängt vom Netzwerk und vom Staking-Anbieter ab.
 info_price_impact_description = Der Preiseinfluss ist die Änderung des Token-Preises, die durch Ihre Handelsgröße verursacht wird. Ein höherer Preiseinfluss bedeutet, dass Sie aufgrund geringer Liquidität oder einer großen Auftragsgröße weniger Token erhalten.
 info_slippage_description = Slippage bezeichnet die Differenz zwischen dem erwarteten Preis eines Handels und dem tatsächlichen Preis, zu dem er ausgeführt wird.
 info_asset_status_unverified_description = Nicht verifizierte Token wurden von vertrauenswürdigen Drittanbietern nicht ausreichend verifiziert. Sie können aufgrund von Airdrops, Transfers oder manuellen Importen in Ihrer Wallet erscheinen.
@@ -723,7 +738,7 @@ rewards_title = Prämien
 rewards_share_text = Treten Sie Gem Wallet mit meinem Empfehlungslink bei und verdienen Sie Prämien: %@
 rewards_my_referral_code = Mein Empfehlungscode
 rewards_invite_friends_title = Freunde einladen
-rewards_invite_friends_description = Sammeln Sie %@ Punkte für jeden geworbenen Freund.
+rewards_invite_friends_description = Sammeln Sie %@ für jeden geworbenen Freund.
 rewards_referral_code = Empfehlungscode
 rewards_invited_by = Eingeladen von
 rewards_points = Punkte

@@ -3,7 +3,7 @@ use std::str::FromStr;
 
 pub(crate) use primitives::MAX_QUERY_LIMIT;
 use primitives::currency::Currency;
-use primitives::{AssetId, Chain, ChartPeriod, FiatProviderName, FiatQuoteType, NFTAssetId, NFTCollectionId, PlatformStore, SwapProvider, TransactionId, WebhookKind};
+use primitives::{AssetId, Chain, ChartPeriod, DateTime, FiatProviderName, FiatQuoteType, NFTAssetId, NFTCollectionId, PlatformStore, SwapProvider, TransactionId, WebhookKind};
 use serde::de::{self, Deserialize, Deserializer};
 
 const MAX_ADDRESS_LENGTH: usize = 256;
@@ -41,6 +41,10 @@ macro_rules! string_param {
 
 pub fn lenient<'de, D: Deserializer<'de>, T: FromStr>(deserializer: D) -> Result<Option<T>, D::Error> {
     Ok(Option::<String>::deserialize(deserializer)?.and_then(|value| value.parse().ok()))
+}
+
+pub fn timestamp<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<DateTime>, D::Error> {
+    Ok(lenient(deserializer)?.map(DateTime::from_timestamp))
 }
 
 fn bounded(value: &str, max: usize) -> Option<&str> {
@@ -87,8 +91,12 @@ impl<'de> Deserialize<'de> for QueryLimitParam {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use axum::extract::Query;
+    use axum::extract::rejection::QueryRejection;
+    use http::Uri;
     use serde::Deserialize;
+
+    use super::*;
 
     #[derive(Deserialize)]
     struct Params {
@@ -98,8 +106,8 @@ mod tests {
         limit: QueryLimitParam,
     }
 
-    fn parse(query: &str) -> Result<Params, serde_urlencoded::de::Error> {
-        serde_urlencoded::from_str(query)
+    fn parse(query: &str) -> Result<Params, QueryRejection> {
+        Query::try_from_uri(&format!("/?{query}").parse::<Uri>().unwrap()).map(|query| query.0)
     }
 
     #[test]

@@ -1,5 +1,5 @@
 use crate::{
-    AssetList, Contracts, FetchQuoteData, Permit2ApprovalData, ProviderData, ProviderType, Route, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteAsset, SwapperQuoteData, SwapperSlippage,
+    AssetList, Contracts, QuoteDataInput, Permit2ApprovalData, ProviderData, ProviderType, Route, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteAsset, SwapperQuoteData, SwapperSlippage,
     SwapperSlippageMode,
 };
 use async_trait::async_trait;
@@ -8,14 +8,20 @@ use primitives::{AssetId, Chain, asset_constants::TON_USDT_TOKEN_ID};
 use std::sync::{Arc, Mutex};
 
 use super::{Options, Quote, QuoteRequest};
-#[cfg(feature = "swap_integration_tests")]
+#[cfg(test)]
+use crate::alien::mock::{MockFn, ProviderMock};
+#[cfg(all(test, feature = "swap_integration_tests"))]
 use crate::client_factory::create_client_with_chain;
-#[cfg(feature = "swap_integration_tests")]
+#[cfg(all(test, feature = "swap_integration_tests"))]
 use gem_evm::jsonrpc::{BlockParameter, EthereumRpc, TransactionObject};
-#[cfg(feature = "swap_integration_tests")]
+#[cfg(all(test, feature = "swap_integration_tests"))]
+use gem_reqwest::NativeProvider;
+#[cfg(all(test, feature = "swap_integration_tests"))]
 use primitives::decode_hex;
 
 pub const TEST_SUI_WALLET: &str = "0x2ec5b7bcf6a0512850fe5f95cbd0a4303e8de5a3ffc01f9dba96bf1fde5f9bb5";
+#[cfg(all(test, feature = "swap_integration_tests"))]
+pub const TEST_SUI_SMALL_GAS_BALANCE_WALLET: &str = "0xd785c9bac14ac9bc30dd2fdba37d65ba72409b8ba13fa1f1e81b2b122d1af2d6";
 
 impl ProviderData {
     pub fn mock() -> Self {
@@ -121,12 +127,12 @@ impl Quote {
     }
 }
 
-#[cfg(feature = "swap_integration_tests")]
-pub fn dynode_provider(chains: impl IntoIterator<Item = Chain>) -> Arc<crate::NativeProvider> {
-    Arc::new(crate::NativeProvider::new_with_endpoints(chains.into_iter().map(|chain| (chain, format!("https://gemnodes.com/{}", chain.as_ref()))).collect()))
+#[cfg(all(test, feature = "swap_integration_tests"))]
+pub fn dynode_provider(chains: impl IntoIterator<Item = Chain>) -> Arc<NativeProvider> {
+    Arc::new(NativeProvider::new_with_endpoints(chains.into_iter().map(|chain| (chain, format!("https://gemnodes.com/{}", chain.as_ref()))).collect()))
 }
 
-#[cfg(feature = "swap_integration_tests")]
+#[cfg(all(test, feature = "swap_integration_tests"))]
 pub async fn simulate_swap(chain: Chain, wallet: &str, data: &SwapperQuoteData) -> Result<(), SwapperError> {
     let balance = format!("0x{:x}", data.value);
     let simulation = EthereumRpc::CallWithBalance {
@@ -193,7 +199,7 @@ pub struct MockSwapper {
     pending_permit: Option<Permit2ApprovalData>,
     contracts: Vec<&'static str>,
     quote_data: SwapperQuoteData,
-    builds: Arc<Mutex<Vec<FetchQuoteData>>>,
+    builds: Arc<Mutex<Vec<QuoteDataInput>>>,
 }
 
 impl MockSwapper {
@@ -230,7 +236,7 @@ impl MockSwapper {
         Self { pending_permit: Some(permit), ..self }
     }
 
-    pub fn builds(&self) -> Arc<Mutex<Vec<FetchQuoteData>>> {
+    pub fn builds(&self) -> Arc<Mutex<Vec<QuoteDataInput>>> {
         self.builds.clone()
     }
 }
@@ -259,12 +265,29 @@ impl Swapper for MockSwapper {
         Ok(quote)
     }
 
-    async fn get_quote_data(&self, _quote: &Quote, data: FetchQuoteData) -> Result<SwapperQuoteData, SwapperError> {
+    async fn get_quote_data(&self, _quote: &Quote, data: QuoteDataInput) -> Result<SwapperQuoteData, SwapperError> {
         let permit2 = match data {
-            FetchQuoteData::Permit2(_) => None,
-            FetchQuoteData::EstimateGas | FetchQuoteData::None => self.pending_permit.clone(),
+            QuoteDataInput::Permit2(_) => None,
+            QuoteDataInput::EstimateGas | QuoteDataInput::None => self.pending_permit.clone(),
         };
         self.builds.lock().unwrap().push(data);
         Ok(SwapperQuoteData { permit2, ..self.quote_data.clone() })
+    }
+}
+
+#[cfg(test)]
+impl crate::hyperliquid::HyperCoreSpot {
+    pub fn mock() -> Self {
+        Self::new(Arc::new(ProviderMock {
+            response: MockFn(Box::new(|target| {
+                let body = serde_json::from_slice::<serde_json::Value>(&target.body.unwrap_or_default()).unwrap();
+                match body["type"].as_str() {
+                    Some("spotMeta") => include_str!("../../gem_hypercore/testdata/spot_meta_spot_swap.json"),
+                    Some("l2Book") => include_str!("../../gem_hypercore/testdata/l2_book_spot_swap.json"),
+                    other => panic!("unexpected request: {other:?}"),
+                }
+                .to_string()
+            })),
+        }))
     }
 }

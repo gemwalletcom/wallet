@@ -4,4 +4,5 @@ version = { workspace = true }
 edition = { workspace = true }
 
 [dependencies]
-uniffi = { workspace = true, features = ["cli"] }
+gem_args = { path = "../../crates/gem_args" }
+uniffi_bindgen = { workspace = true }

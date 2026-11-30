@@ -1,6 +1,6 @@
 use super::{client::CetusClmm, constants::CETUS_CLMM_PUBLISHED_AT, model::PoolRoute, tx_builder};
 use crate::{
-    FetchQuoteData, ProviderType, Quote, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperQuoteData,
+    QuoteDataInput, ProviderType, Quote, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperQuoteData,
     sui_swap::{coin_type, fee_side},
 };
 use async_trait::async_trait;
@@ -53,7 +53,7 @@ impl Swapper for CetusClmm {
         Quote::from_route(request, self.provider(), BigUint::from(route.net_amount_out()), request.options.slippage.bps, &route, Some(0))
     }
 
-    async fn get_quote_data(&self, quote: &Quote, _data: FetchQuoteData) -> Result<SwapperQuoteData, SwapperError> {
+    async fn get_quote_data(&self, quote: &Quote, _data: QuoteDataInput) -> Result<SwapperQuoteData, SwapperError> {
         let route: PoolRoute = quote.route_data()?;
 
         let request_from = coin_type(&quote.request.from_asset.asset_id());
@@ -69,7 +69,12 @@ impl Swapper for CetusClmm {
 #[cfg(all(test, feature = "swap_integration_tests"))]
 mod swap_integration_tests {
     use super::*;
-    use crate::{FetchQuoteData, SwapperQuoteAsset, alien::reqwest_provider::NativeProvider, models::Options, testkit::TEST_SUI_WALLET};
+    use crate::{
+        QuoteDataInput, SwapperQuoteAsset,
+        models::Options,
+        testkit::{TEST_SUI_SMALL_GAS_BALANCE_WALLET, TEST_SUI_WALLET},
+    };
+    use gem_reqwest::NativeProvider;
     use primitives::{AssetId, asset_constants::SUI_USDC_TOKEN_ID};
     use std::sync::Arc;
 
@@ -98,7 +103,7 @@ mod swap_integration_tests {
     }
 
     #[tokio::test]
-    async fn test_cetus_clmm_provider_fetch_quote_and_data() -> Result<(), SwapperError> {
+    async fn test_cetus_clmm_provider_get_quote_and_data() -> Result<(), SwapperError> {
         let rpc_provider = Arc::new(NativeProvider::default());
         let provider = CetusClmm::new(rpc_provider).unwrap();
         let request = QuoteRequest {
@@ -111,7 +116,7 @@ mod swap_integration_tests {
         };
 
         let quote = provider.get_quote(&request).await?;
-        let quote_data = provider.get_quote_data(&quote, FetchQuoteData::None).await?;
+        let quote_data = provider.get_quote_data(&quote, QuoteDataInput::None).await?;
         (&provider as &dyn Swapper).verify_contracts(&quote, &quote_data)?;
         print_quote("SUI->USDC", &quote)?;
         print_quote_data("SUI->USDC", &quote_data);
@@ -124,27 +129,29 @@ mod swap_integration_tests {
     }
 
     #[tokio::test]
-    async fn test_cetus_clmm_provider_fetch_quote_usdc_to_sui() -> Result<(), SwapperError> {
+    async fn test_cetus_clmm_provider_get_quote_usdc_to_sui() -> Result<(), SwapperError> {
         let rpc_provider = Arc::new(NativeProvider::default());
         let provider = CetusClmm::new(rpc_provider).unwrap();
-        let request = QuoteRequest {
-            from_asset: SwapperQuoteAsset::from(AssetId::from(Chain::Sui, Some(SUI_USDC_TOKEN_ID.to_string()))),
-            to_asset: SwapperQuoteAsset::from(AssetId::from_chain(Chain::Sui)),
-            wallet_address: TEST_SUI_WALLET.to_string(),
-            destination_address: TEST_SUI_WALLET.to_string(),
-            value: BigUint::from(100000u64),
-            options: Options::new_with_slippage(50.into()),
-        };
+        for wallet in [TEST_SUI_WALLET, TEST_SUI_SMALL_GAS_BALANCE_WALLET] {
+            let request = QuoteRequest {
+                from_asset: SwapperQuoteAsset::from(AssetId::from(Chain::Sui, Some(SUI_USDC_TOKEN_ID.to_string()))),
+                to_asset: SwapperQuoteAsset::from(AssetId::from_chain(Chain::Sui)),
+                wallet_address: wallet.to_string(),
+                destination_address: wallet.to_string(),
+                value: BigUint::from(100000u64),
+                options: Options::new_with_slippage(50.into()),
+            };
 
-        let quote = provider.get_quote(&request).await?;
-        let quote_data = provider.get_quote_data(&quote, FetchQuoteData::None).await?;
-        (&provider as &dyn Swapper).verify_contracts(&quote, &quote_data)?;
-        print_quote("USDC->SUI", &quote)?;
-        print_quote_data("USDC->SUI", &quote_data);
+            let quote = provider.get_quote(&request).await?;
+            let quote_data = provider.get_quote_data(&quote, QuoteDataInput::None).await?;
+            (&provider as &dyn Swapper).verify_contracts(&quote, &quote_data)?;
+            print_quote("USDC->SUI", &quote)?;
+            print_quote_data("USDC->SUI", &quote_data);
 
-        assert!(quote.to_value > BigUint::ZERO);
-        assert!(!quote_data.data.is_empty());
-        assert!(quote_data.gas_limit.is_some());
+            assert!(quote.to_value > BigUint::ZERO);
+            assert!(!quote_data.data.is_empty());
+            assert!(quote_data.gas_limit.is_some());
+        }
 
         Ok(())
     }

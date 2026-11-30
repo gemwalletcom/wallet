@@ -2,11 +2,12 @@ use std::collections::HashMap;
 use std::error::Error;
 use std::io;
 
-use chrono::Utc;
-use gem_client::{CONTENT_TYPE, ClientError, ClientExt, MultipartForm, ReqwestClient, reqwest_client};
-use primitives::{Device, SupportMessage, SupportTypingStatus};
+use gem_client::{CONTENT_TYPE, ClientError, ClientExt, MultipartForm};
+use gem_reqwest::{ReqwestClient, reqwest_client};
+use primitives::{DateTime, Device, SupportMessage, SupportTypingStatus};
 use serde::Serialize;
 use serde_json::Value;
+use support::identifier_hash;
 
 use super::chatwoot_target::ChatwootTarget;
 use super::constants::QUERY_WIDGET_PUBLIC_TOKEN;
@@ -22,15 +23,17 @@ pub struct ChatwootClient {
     client: ReqwestClient,
     url: String,
     widget_public_token: String,
+    identity: String,
 }
 
 impl ChatwootClient {
-    pub fn new(url: String, widget_public_token: String) -> Self {
+    pub fn new(url: String, widget_public_token: String, identity: String) -> Self {
         let url = url.trim_end_matches('/').to_string();
         Self {
             client: ReqwestClient::new(url.clone(), reqwest_client()),
             url,
             widget_public_token,
+            identity,
         }
     }
 
@@ -47,7 +50,7 @@ impl ChatwootClient {
     }
 
     async fn set_contact(&self, device: &Device, auth_token: &str) -> Result<Option<ChatwootSession>, Box<dyn Error + Send + Sync>> {
-        let update = ChatwootContactUpdate::new(device);
+        let update = ChatwootContactUpdate::new(device, identifier_hash(&self.identity, &device.id));
         let contact: ChatwootContactResponse = match self.client.patch(ChatwootTarget::SetContact, &update).query(&self.token_query()).headers(Self::auth_headers(auth_token)).await {
             Ok(contact) => contact,
             Err(ClientError::Http { status: 404, .. }) => return Ok(None),
@@ -59,10 +62,10 @@ impl ChatwootClient {
         }))
     }
 
-    pub async fn messages(&self, session: &ChatwootSession, from_timestamp: Option<u64>) -> Result<Vec<SupportMessage>, Box<dyn Error + Send + Sync>> {
+    pub async fn messages(&self, session: &ChatwootSession, since: Option<DateTime>) -> Result<Vec<SupportMessage>, Box<dyn Error + Send + Sync>> {
         let response: ChatwootMessagesResponse = self.client.get(ChatwootTarget::Messages).query(&self.token_query()).headers(Self::auth_headers(&session.auth_token)).await?;
 
-        Ok(messages_from_timestamp(support_public_messages(&response.payload), from_timestamp))
+        Ok(messages_since(support_public_messages(&response.payload), since))
     }
 
     pub async fn send_message(&self, session: &ChatwootSession, content: String) -> Result<SupportMessage, Box<dyn Error + Send + Sync>> {
@@ -79,7 +82,7 @@ impl ChatwootClient {
     pub async fn send_image(&self, session: &ChatwootSession, data: Vec<u8>, file_name: String, content_type: String) -> Result<SupportMessage, Box<dyn Error + Send + Sync>> {
         let form = MultipartForm::new()
             .file("message[attachments][]", &file_name, &content_type, &data)
-            .text("message[timestamp]", &Utc::now().to_rfc3339())
+            .text("message[timestamp]", &DateTime::now().to_string())
             .text("message[referer_url]", &self.url);
         let mut headers = Self::auth_headers(&session.auth_token);
         headers.insert(CONTENT_TYPE.to_string(), form.content_type());
@@ -116,14 +119,11 @@ impl ChatwootClient {
     }
 }
 
-fn messages_from_timestamp(messages: Vec<SupportMessage>, from_timestamp: Option<u64>) -> Vec<SupportMessage> {
-    let Some(from_timestamp) = from_timestamp else {
+fn messages_since(messages: Vec<SupportMessage>, since: Option<DateTime>) -> Vec<SupportMessage> {
+    let Some(since) = since else {
         return messages;
     };
-    let Ok(from_timestamp) = i64::try_from(from_timestamp) else {
-        return vec![];
-    };
-    messages.into_iter().filter(|message| message.created_at.timestamp() > from_timestamp).collect()
+    messages.into_iter().filter(|message| message.created_at.timestamp() > since.timestamp()).collect()
 }
 
 #[cfg(test)]
@@ -131,12 +131,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_messages_from_timestamp() {
+    fn test_messages_since() {
         let messages = vec![SupportMessage::mock("1", 10), SupportMessage::mock("2", 20)];
 
-        let filtered = messages_from_timestamp(messages.clone(), Some(10));
+        let filtered = messages_since(messages.clone(), Some(DateTime::from_timestamp(10)));
 
         assert_eq!(filtered, vec![SupportMessage::mock("2", 20)]);
-        assert_eq!(messages_from_timestamp(messages, Some(u64::MAX)), Vec::<SupportMessage>::new());
+        assert_eq!(messages_since(messages, Some(DateTime::from_timestamp(i64::MAX))), Vec::<SupportMessage>::new());
     }
 }

@@ -1,11 +1,10 @@
-use chrono::TimeDelta;
 use primitives::{Asset, AssetLink, AssetMarket, AssetPrice, ChartCandleStick, ChartPeriod, Currency, Price, PriceAlert};
 
 use super::GemChart;
 use super::model::{GemChartData, GemChartStyle};
 use super::rules;
 use super::zoom::GemChartZoom;
-use crate::models::list::GemListSection;
+use crate::models::list::GemGroup;
 use crate::models::state::GemLoadState;
 use crate::services::error::GemServiceError;
 use crate::services::perpetual::chart::candle_chart;
@@ -44,7 +43,7 @@ pub struct GemChartView {
     pub is_refreshing: bool,
     pub style_switch: Option<GemChartStyle>,
     pub periods: Vec<ChartPeriod>,
-    pub sections: Vec<GemListSection>,
+    pub sections: Vec<GemGroup>,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
@@ -142,23 +141,16 @@ impl GemChartSession {
         })
     }
 
-    pub fn periods(&self) -> Vec<ChartPeriod> {
-        [ChartPeriod::Hour, ChartPeriod::Day, ChartPeriod::Week, ChartPeriod::Month, ChartPeriod::Year, ChartPeriod::All]
-            .into_iter()
-            .filter(|period| !self.shows_candles() || rules::has_candle_period(*period))
-            .collect()
-    }
-
     pub(super) fn on_select_style(&self, style: GemChartStyle) -> Self {
         if style == self.style || (style == GemChartStyle::Candles && !self.has_candles) {
             return self.clone();
         }
-        let selected = Self {
+        Self {
             style,
             zoom: GemChartZoom::default(),
             ..self.clone()
-        };
-        if selected.shows_candles() { selected.with_candle_period() } else { selected }
+        }
+        .with_candle_period()
     }
 
     fn shows_candles(&self) -> bool {
@@ -166,7 +158,7 @@ impl GemChartSession {
     }
 
     fn with_candle_period(self) -> Self {
-        if rules::has_candle_period(self.period) {
+        if !self.shows_candles() || rules::has_candle_period(self.period) {
             return self;
         }
         Self {
@@ -179,18 +171,9 @@ impl GemChartSession {
 
     fn candles_phase(&self, price: Option<AssetPrice>, utc_offset_seconds: i32) -> GemChartPhase {
         let candles = rules::candles_with_price(&self.candles, price);
-        let chart = candles.last().and_then(|last| {
-            candle_chart(
-                &candles,
-                self.period,
-                rules::candle_price_decimals(last.close),
-                self.currency.clone(),
-                None,
-                &[],
-                self.zoom,
-                TimeDelta::seconds(i64::from(utc_offset_seconds)),
-            )
-        });
+        let chart = candles
+            .last()
+            .and_then(|last| candle_chart(&candles, self.period, rules::candle_price_decimals(last.close), self.currency.clone(), None, &[], self.zoom, utc_offset_seconds));
         match (chart, &self.candles_error) {
             (Some(chart), _) => GemChartPhase::Candles { chart },
             (None, _) if self.needs_candles => GemChartPhase::Loading,
@@ -221,16 +204,14 @@ impl GemChartSession {
     }
 
     fn loaded(&self, chart: GemChart, rate: Option<f64>) -> Self {
-        let loaded = Self {
+        Self {
             rate: self.with_rate(rate),
-            has_candles: chart.has_candles,
             chart: Some(chart),
             error: None,
             is_loading: false,
             is_refreshing: false,
             ..self.clone()
-        };
-        if loaded.shows_candles() { loaded.with_candle_period() } else { loaded }
+        }
     }
 
     fn failed(&self, error: GemServiceError, rate: Option<f64>) -> Self {
@@ -246,6 +227,10 @@ impl GemChartSession {
 
 #[uniffi::export]
 impl GemChartSession {
+    pub fn periods(&self) -> Vec<ChartPeriod> {
+        rules::CHART_PERIODS.into_iter().filter(|period| !self.shows_candles() || rules::has_candle_period(*period)).collect()
+    }
+
     pub fn on_select_period(&self, period: ChartPeriod) -> Self {
         if period == self.period {
             return self.clone();
@@ -267,6 +252,10 @@ impl GemChartSession {
             has_candles: self.has_candles,
             ..Self::new(self.period, currency)
         }
+    }
+
+    pub fn on_has_candles_changed(&self, has_candles: bool) -> Self {
+        Self { has_candles, ..self.clone() }.with_candle_period()
     }
 
     pub fn request(&self) -> Option<GemChartRequest> {
@@ -344,16 +333,20 @@ impl GemChartSession {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::ChartDateValue;
+    use primitives::{ChartDateValue, DateTime};
 
-    fn rated(period: ChartPeriod, currency: Currency) -> GemChartSession {
-        GemChartSession::new(period, currency.clone()).on_result(GemChartResult {
+    fn rate_result(currency: Currency) -> GemChartResult {
+        GemChartResult {
             request: GemChartRequest::Rate { currency },
             rate: Some(1.0),
             state: GemLoadState::Data,
             chart: None,
             candles: vec![],
-        })
+        }
+    }
+
+    fn rated(period: ChartPeriod, currency: Currency) -> GemChartSession {
+        GemChartSession::new(period, currency.clone()).on_result(rate_result(currency))
     }
 
     fn chart_result(session: &GemChartSession, chart: GemChart) -> GemChartResult {
@@ -422,7 +415,7 @@ mod tests {
     }
 
     #[test]
-    fn test_a_chart_load_refreshes_the_rate_it_fetched() {
+    fn test_a_chart_load_refreshes_its_rate() {
         let session = rated(ChartPeriod::Day, Currency::EUR);
         let result = GemChartResult {
             rate: Some(0.9),
@@ -500,10 +493,10 @@ mod tests {
             asset_id: primitives::AssetId::from_chain(primitives::Chain::Bitcoin),
             price: 3.0,
             price_change_percentage_24h: 50.0,
-            updated_at: chrono::DateTime::from_timestamp(2_000, 0).expect("timestamp"),
+            updated_at: DateTime::from_timestamp(2_000),
         };
         let older = AssetPrice {
-            updated_at: chrono::DateTime::from_timestamp(0, 0).expect("timestamp"),
+            updated_at: DateTime::from_timestamp(0),
             ..newer.clone()
         };
         let header = |price| match loaded.phase(price, 0) {
@@ -599,7 +592,7 @@ mod tests {
 
     fn candle(hour: u32, close: f64) -> ChartCandleStick {
         ChartCandleStick {
-            date: chrono::DateTime::from_timestamp(i64::from(hour) * 3_600, 0).unwrap(),
+            date: DateTime::from_timestamp(i64::from(hour) * 3_600),
             open: close,
             high: close,
             low: close,
@@ -609,13 +602,7 @@ mod tests {
     }
 
     fn with_candles(session: GemChartSession) -> GemChartSession {
-        session.on_result(chart_result(
-            &session,
-            GemChart {
-                has_candles: true,
-                ..GemChart::mock(two_points())
-            },
-        ))
+        loaded(session.on_has_candles_changed(true), two_points())
     }
 
     fn candles_result(session: &GemChartSession, candles: Vec<ChartCandleStick>) -> GemChartResult {
@@ -626,6 +613,29 @@ mod tests {
             chart: None,
             candles,
         }
+    }
+
+    #[test]
+    fn test_an_asset_stored_with_candles_offers_the_switch_before_anything_loads() {
+        let session = GemChartSession::new(ChartPeriod::Day, Currency::USD).on_has_candles_changed(true);
+
+        assert_eq!(session.style_switch(), Some(GemChartStyle::Candles));
+        assert_eq!(session.phase(None, 0), GemChartPhase::Loading);
+        assert_eq!(session.on_has_candles_changed(false).style_switch(), None, "the asset refreshed with the chart has the final say");
+    }
+
+    #[test]
+    fn test_a_remembered_candle_style_starts_on_a_candle_period_when_the_stored_asset_has_candles() {
+        let session = rated(ChartPeriod::Hour, Currency::USD).with_style(GemChartStyle::Candles).on_has_candles_changed(true);
+
+        assert_eq!(session.period, ChartPeriod::Day);
+        assert_eq!(
+            session.request(),
+            Some(GemChartRequest::Chart {
+                period: ChartPeriod::Day,
+                currency: Currency::USD
+            })
+        );
     }
 
     #[test]

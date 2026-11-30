@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
+import com.gemwallet.android.ui.components.sensitiveData
 import com.gemwallet.android.ui.theme.paddingHalfSmall
 import com.gemwallet.android.ui.theme.paddingSmall
 import com.gemwallet.android.ui.theme.space12
@@ -47,7 +48,7 @@ internal fun WordChip(word: String, isEnable: Boolean, onClick: (String) -> Bool
     val textColor = if (isEnable) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         modifier = Modifier
-            .shake(shakeController, onComplete = { wordState = WordState.Idle })
+            .shake(shakeController)
             .clip(shape)
             .clickable(enabled = wordState != WordState.Idle || isEnable) {
                 if (!isEnable) {
@@ -62,6 +63,7 @@ internal fun WordChip(word: String, isEnable: Boolean, onClick: (String) -> Bool
                             rotateY = 10f,
                             translateX = 10f,
                         ),
+                        onComplete = { wordState = WordState.Idle },
                     )
                     wordState = WordState.Error
                 }
@@ -75,7 +77,8 @@ internal fun WordChip(word: String, isEnable: Boolean, onClick: (String) -> Bool
             modifier = Modifier
                 .padding(horizontal = paddingSmall, vertical = paddingHalfSmall)
                 .testTag("word_option")
-                .semantics { if (!isEnable) disabled() },
+                .semantics { if (!isEnable) disabled() }
+                .sensitiveData(),
         )
     }
 }

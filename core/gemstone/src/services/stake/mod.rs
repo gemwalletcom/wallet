@@ -7,15 +7,12 @@ pub(crate) mod testkit;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use chrono::Utc;
-
-use primitives::{Asset, AssetId, Chain, Currency, Delegation, DelegationBase, DelegationValidator, Feature, Platform, StakeProviderType, WalletId, WalletType};
+use primitives::{Asset, AssetId, Chain, ContractCallData, Currency, DateTime, Delegation, DelegationBase, DelegationValidator, EarnType, Feature, Platform, StakeProviderType, WalletId, WalletType};
 
 use crate::api::GemStaticApiClient;
 use crate::gateway::GemGateway;
-use crate::models::list::GemListRow;
+use crate::models::list::{GemInfoTopic, GemListRow};
 use crate::models::state::GemLoadState;
-use crate::models::{GemContractCallData, GemEarnType};
 use crate::services::assets::GemAssetsService;
 use crate::services::config::GemConfigService;
 use crate::services::error::{GemServiceError, required_account};
@@ -25,11 +22,12 @@ use crate::services::preferences::GemPreferencesService;
 use crate::services::wallet_session::GemWalletSessionService;
 
 pub use model::{
-    GemDelegationAction, GemDelegationActionItem, GemDelegationActionTarget, GemDelegationAmountInput, GemDelegationDestination, GemDelegationDetails, GemDelegationRecord, GemDelegationStatus, GemEarnInput, GemEarnView, GemStakeAction,
-    GemStakeActionItem, GemStakeActionKind, GemStakeAmountInput, GemStakeAmountSelection, GemStakeDelegationItem, GemStakeDestination, GemStakeInput, GemStakeSection, GemStakeValidatorOptions, GemStakeViewState, GemValidatorRow,
-    GemValidatorSection,
+    GemDelegationAction, GemDelegationActionItem, GemDelegationActionTarget, GemDelegationDestination, GemDelegationDetails, GemDelegationRecord, GemDelegationStatus, GemEarnInput, GemEarnView, GemStakeAction, GemStakeActionItem,
+    GemStakeActionKind, GemStakeAmountInput, GemStakeAmountSelection, GemStakeDelegationItem, GemStakeDestination, GemStakeInput, GemStakeSection, GemStakeViewState, GemValidatorRow,
 };
 pub use store::GemStakeStore;
+
+use crate::models::list::{GemGroup, GemGroupList, GemListItem};
 
 #[derive(uniffi::Object)]
 pub struct GemStakeService {
@@ -78,31 +76,40 @@ impl GemStakeService {
         self.preferences.get_currency()
     }
 
-    pub fn stake_validator_options(&self, chain: Chain, input: GemStakeAmountInput, validators: Vec<DelegationValidator>) -> GemStakeValidatorOptions {
+    pub fn stake_validator_options(&self, chain: Chain, input: GemStakeAmountInput, validators: Vec<DelegationValidator>) -> GemGroupList {
         let options = rules::validator_options(chain, &input, validators);
-        let with_explorer = |row: GemValidatorRow| GemValidatorRow {
-            explorer: rules::validator_explorer_address(&row.validator).and_then(|address| self.explorer.get_validator_url(row.validator.chain, address)),
-            ..row
+        let with_menu = |item: GemListItem| match item {
+            GemListItem::Validator { row, is_selected } => GemListItem::Validator {
+                row: GemValidatorRow {
+                    menu: rules::validator_menu(
+                        &row.validator,
+                        rules::validator_explorer_address(&row.validator).and_then(|address| self.explorer.get_validator_url(row.validator.chain, address)),
+                    ),
+                    ..row
+                },
+                is_selected,
+            },
+            item => item,
         };
-        GemStakeValidatorOptions {
-            sections: options
-                .sections
+        GemGroupList {
+            groups: options
+                .groups
                 .into_iter()
-                .map(|section| GemValidatorSection {
-                    rows: section.rows.into_iter().map(with_explorer).collect(),
-                    ..section
+                .map(|group| GemGroup {
+                    items: group.items.into_iter().map(with_menu).collect(),
+                    ..group
                 })
                 .collect(),
             phase: options.phase,
         }
     }
 
-    pub async fn refresh(&self, chain: Chain, delegations: Vec<Delegation>) -> GemLoadState {
-        GemLoadState::refreshed(self.sync(chain).await, !delegations.is_empty())
+    pub async fn refresh(&self, chain: Chain) -> GemLoadState {
+        GemLoadState::of(&self.sync(chain).await)
     }
 
-    pub async fn refresh_earn(&self, asset_id: AssetId, has_rows: bool) -> GemLoadState {
-        GemLoadState::refreshed(self.sync_earn(asset_id).await, has_rows)
+    pub async fn refresh_earn(&self, asset_id: AssetId) -> GemLoadState {
+        GemLoadState::of(&self.sync_earn(asset_id).await)
     }
 
     pub fn earn_view(&self, input: GemEarnInput) -> GemEarnView {
@@ -110,18 +117,18 @@ impl GemStakeService {
     }
 
     pub fn stake_view_state(&self, input: GemStakeInput) -> GemStakeViewState {
-        rules::stake_view_state(input, self.platform, self.is_stake_enabled())
+        rules::stake_view_state(input, self.platform, self.unavailable_topic().as_ref())
     }
 
     pub fn delegation_details(&self, wallet_type: WalletType, delegation: Delegation, asset: Asset, price: Option<f64>, currency: Currency, validators: Vec<DelegationValidator>) -> GemDelegationDetails {
         let rows = self.delegation_rows(delegation.clone());
-        rules::delegation_details(wallet_type, &delegation, &asset, price, currency, rows, &validators, self.is_stake_enabled())
+        rules::delegation_details(wallet_type, &delegation, &asset, price, currency, rows, &validators, self.unavailable_topic().as_ref(), DateTime::now())
     }
 }
 
 impl GemStakeService {
-    fn is_stake_enabled(&self) -> bool {
-        self.config.is_feature_enabled(Feature::Staking)
+    fn unavailable_topic(&self) -> Option<GemInfoTopic> {
+        self.config.unavailable_topic(Feature::Staking)
     }
 
     pub async fn sync_earn(&self, asset_id: AssetId) -> Result<(), GemServiceError> {
@@ -130,7 +137,7 @@ impl GemStakeService {
     }
 
     pub fn delegation_rows(&self, delegation: Delegation) -> Vec<GemListRow> {
-        rules::delegation_rows(&delegation, Utc::now())
+        rules::delegation_rows(&delegation, DateTime::now())
     }
 
     pub async fn sync(&self, chain: Chain) -> Result<(), GemServiceError> {
@@ -138,7 +145,7 @@ impl GemStakeService {
         self.sync_wallet(wallet_id, chain, address).await
     }
 
-    pub async fn get_earn_data(&self, asset_id: AssetId, address: String, value: String, earn_type: GemEarnType) -> Result<GemContractCallData, GemServiceError> {
+    pub async fn get_earn_data(&self, asset_id: AssetId, address: String, value: String, earn_type: EarnType) -> Result<ContractCallData, GemServiceError> {
         Ok(self.gateway.get_earn_data(asset_id, address, value, earn_type).await?)
     }
 
@@ -257,7 +264,7 @@ mod tests {
     }
 
     #[test]
-    fn test_delegations_on_inactive_validators_become_inactive() {
+    fn test_only_active_delegations_on_inactive_validators_become_inactive() {
         let validators: HashMap<_, _> = [(
             "v".to_string(),
             DelegationValidator {
@@ -266,9 +273,25 @@ mod tests {
             },
         )]
         .into();
-        let delegations = delegations_with_state(vec![DelegationBase::mock_with_validator("v"), DelegationBase::mock_with_validator("other")], &validators);
-        assert_eq!(delegations[0].state, DelegationState::Inactive);
-        assert_eq!(delegations[1].state, DelegationState::Active);
+        let delegations = delegations_with_state(
+            vec![
+                DelegationBase::mock_with_validator("v"),
+                DelegationBase {
+                    state: DelegationState::Pending,
+                    ..DelegationBase::mock_with_validator("v")
+                },
+                DelegationBase {
+                    state: DelegationState::AwaitingWithdrawal,
+                    ..DelegationBase::mock_with_validator("v")
+                },
+                DelegationBase::mock_with_validator("other"),
+            ],
+            &validators,
+        );
+        assert_eq!(
+            delegations.iter().map(|delegation| delegation.state).collect::<Vec<_>>(),
+            vec![DelegationState::Inactive, DelegationState::Pending, DelegationState::AwaitingWithdrawal, DelegationState::Active]
+        );
     }
 
     #[test]

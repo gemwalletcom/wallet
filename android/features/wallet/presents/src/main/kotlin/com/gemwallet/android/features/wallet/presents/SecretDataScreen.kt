@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -27,11 +28,11 @@ import com.gemwallet.android.ui.DisableScreenShooting
 import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.DocsInfoButton
 import com.gemwallet.android.ui.components.buttons.CopyButton
-import com.gemwallet.android.ui.components.clipboard.clipboardManager
-import com.gemwallet.android.ui.components.clipboard.setCopy
+import com.gemwallet.android.ui.components.clipboard.rememberClipboard
 import com.gemwallet.android.ui.components.screen.LoadingScene
 import com.gemwallet.android.ui.components.screen.PhraseLayout
 import com.gemwallet.android.ui.components.screen.Scene
+import com.gemwallet.android.ui.components.sensitiveData
 import com.gemwallet.android.ui.localization.string
 import com.gemwallet.android.ui.theme.adaptivePadding
 import com.gemwallet.android.ui.theme.alpha10
@@ -53,7 +54,7 @@ fun SecretDataScreen(onCancel: () -> Unit, viewModel: SecretDataViewModel = hilt
     val result by viewModel.secret.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
-    val clipboardManager = LocalContext.current.clipboardManager()
+    val clipboard = rememberClipboard()
 
     val secret = result?.getOrNull()
     val screen = secretScreen(viewModel.secretKind, false)
@@ -110,11 +111,22 @@ fun SecretDataScreen(onCancel: () -> Unit, viewModel: SecretDataViewModel = hilt
             }
 
             when (secret) {
-                is GemWalletSecret.PrivateKey -> Text(
-                    text = secret.key,
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                )
+                is GemWalletSecret.PrivateKey -> {
+                    Text(
+                        text = secret.key,
+                        modifier = Modifier.sensitiveData(),
+                        style = MaterialTheme.typography.titleMedium,
+                        textAlign = TextAlign.Center,
+                    )
+                    secret.scope.string(LocalContext.current)?.let { scope ->
+                        Text(
+                            text = scope,
+                            modifier = Modifier.testTag("private_key_scope"),
+                            color = MaterialTheme.colorScheme.secondary,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
 
                 is GemWalletSecret.Words -> PhraseLayout(words = secret.words)
             }
@@ -125,7 +137,7 @@ fun SecretDataScreen(onCancel: () -> Unit, viewModel: SecretDataViewModel = hilt
                         is GemWalletSecret.PrivateKey -> privateKeyCopy(secret.key)
                         is GemWalletSecret.Words -> secretPhraseCopy(secret.words)
                     }
-                    clipboardManager.setCopy(context, copy)
+                    clipboard.copy(copy)
                 },
             )
         }
@@ -150,7 +162,7 @@ private fun DoNotShareWarning(@StringRes title: Int, @StringRes description: Int
 }
 
 @Composable
-private fun SecretDataErrorScene(title: String, onCancel: () -> Unit) {
+internal fun SecretDataErrorScene(title: String, onCancel: () -> Unit) {
     Scene(
         title = title,
         padding = sceneContentPaddingValues(),

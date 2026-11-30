@@ -1,4 +1,5 @@
 pub mod autoclose;
+pub mod autoclose_validator;
 pub mod candles;
 pub mod chart;
 pub mod details;
@@ -12,7 +13,6 @@ pub(crate) mod testkit;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use chrono::Utc;
 use futures::lock::Mutex;
 use gem_hypercore::config::HypercoreConfig;
 use gem_hypercore::models::perp_dex::PerpDex;
@@ -21,17 +21,17 @@ use gem_hypercore::provider::perpetual_mapper::total_dexes_balance;
 use gem_hypercore::provider::websocket_mapper::{diff_clearinghouse_positions, diff_open_orders_positions, parse_websocket_data};
 use primitives::perpetual::{PerpetualAccountPositions, PerpetualBalance, PerpetualData};
 use primitives::portfolio::PerpetualPortfolio;
-use primitives::{Asset, AssetId, Chain, ChartPeriod, Feature, PerpetualAccountMode, PerpetualId, PerpetualPosition, PerpetualProvider, RecentActivityType, Wallet, WalletId};
+use primitives::{Asset, AssetId, Chain, ChartCandleStick, ChartPeriod, DateTime, Feature, PerpetualAccountMode, PerpetualId, PerpetualPosition, PerpetualProvider, RecentActivityType, Wallet, WalletId};
 
 use crate::config::perpetual_config::PRICES_UPDATE_INTERVAL_SECONDS;
 use crate::gateway::GemGateway;
 use crate::models::custom_types::GemBigUint;
-use crate::models::perpetual::GemChartCandleStick;
+use crate::models::list::GemInfoTopic;
 use crate::perpetual::GemPerpetual;
 use crate::services::assets::{GemAssetAction, GemAssetsService};
 use crate::services::balance::GemBalanceService;
 use crate::services::clock::is_outdated;
-use crate::services::collections::stale;
+use crate::services::collections::{missing_by, stale};
 use crate::services::config::GemConfigService;
 use crate::services::error::GemServiceError;
 use crate::services::failures::record;
@@ -66,6 +66,7 @@ pub struct GemPerpetualService {
     recent_activity: Arc<GemRecentActivityService>,
     config: Arc<GemConfigService>,
     writes: Mutex<()>,
+    account_writes: Mutex<()>,
     markets_sync: Mutex<()>,
     pub(crate) perp_dexes: Vec<PerpDex>,
     dex_balances: std::sync::Mutex<HashMap<(WalletId, PerpDex), PerpetualBalance>>,
@@ -99,6 +100,7 @@ impl GemPerpetualService {
             recent_activity,
             config,
             writes: Mutex::new(()),
+            account_writes: Mutex::new(()),
             markets_sync: Mutex::new(()),
             perp_dexes: HypercoreConfig::default().perp_dexes,
             dex_balances: std::sync::Mutex::new(HashMap::new()),
@@ -106,8 +108,8 @@ impl GemPerpetualService {
         }
     }
 
-    pub fn is_available(&self) -> bool {
-        self.config.is_feature_enabled(Feature::Perpetuals)
+    pub fn unavailable_topic(&self) -> Option<GemInfoTopic> {
+        self.config.unavailable_topic(Feature::Perpetuals)
     }
 
     pub async fn add_recent(&self, action: GemAssetAction, asset: Asset) -> Result<(), GemServiceError> {
@@ -166,7 +168,7 @@ impl GemPerpetualService {
 
     pub async fn sync_markets_if_needed(&self, chain: Chain, trigger: GemMarketsRefreshTrigger) -> Result<bool, GemServiceError> {
         let _sync = self.markets_sync.lock().await;
-        if !trigger.should_sync_markets(self.preferences.get_perpetual_markets_updated_at(), Utc::now().timestamp()) {
+        if !trigger.should_sync_markets(self.preferences.get_perpetual_markets_updated_at(), DateTime::now().timestamp()) {
             return Ok(false);
         }
         self.sync_markets(chain).await?;
@@ -196,7 +198,7 @@ impl GemPerpetualService {
         if let Some(price) = rules::collateral_price(chain) {
             self.price.update_prices(vec![price]).await?;
         }
-        self.preferences.set_perpetual_markets_updated_at(Some(Utc::now().timestamp()))
+        self.preferences.set_perpetual_markets_updated_at(Some(DateTime::now().timestamp()))
     }
 
     pub async fn save_markets(&self, data: Vec<PerpetualData>) -> Result<(), GemServiceError> {
@@ -210,6 +212,11 @@ impl GemPerpetualService {
         self.store.save_perpetuals(changed).await
     }
 
+    pub async fn save_missing_markets(&self, data: Vec<PerpetualData>) -> Result<(), GemServiceError> {
+        let stored = self.store.get_perpetuals(data.iter().map(|data| data.perpetual.name.clone()).collect()).await?;
+        self.save_markets(missing_by(data, stored.into_iter().map(|perpetual| perpetual.id), |data| data.perpetual.id.clone())).await
+    }
+
     pub async fn get_portfolio(&self, wallet_id: WalletId, chain: Chain, address: String) -> Result<PerpetualPortfolio, GemServiceError> {
         let mode = self.wallet_preferences.get_perpetual_account_mode(wallet_id);
         Ok(self.gateway.get_perpetual_portfolio(chain, address, mode).await?)
@@ -219,6 +226,7 @@ impl GemPerpetualService {
         let message = parse_websocket_data(&data).map_err(GemServiceError::core)?;
         match message {
             HyperliquidSocketMessage::AccountState { dex, balance, positions } => {
+                let _writes = self.account_writes.lock().await;
                 if !rules::spot_is_perpetual_collateral(self.wallet_preferences.get_perpetual_account_mode(wallet_id.clone()))
                     && let Some(total) = self.total_balance(wallet_id.clone(), dex, balance)
                 {
@@ -231,12 +239,14 @@ impl GemPerpetualService {
                 Ok(GemPerpetualSocketUpdate::Applied)
             }
             HyperliquidSocketMessage::SpotState { balance } => {
+                let _writes = self.account_writes.lock().await;
                 if rules::spot_is_perpetual_collateral(self.wallet_preferences.get_perpetual_account_mode(wallet_id.clone())) {
                     self.update_balance(wallet_id, balance).await?;
                 }
                 Ok(GemPerpetualSocketUpdate::Applied)
             }
             HyperliquidSocketMessage::OpenOrders { dex, orders } => {
+                let _writes = self.account_writes.lock().await;
                 let existing = self.store.get_positions(wallet_id.clone(), PerpetualProvider::Hypercore).await?;
                 let diff = diff_open_orders_positions(dex, &orders, existing);
                 self.store.update_positions(wallet_id, diff.positions, diff.delete_position_ids).await?;
@@ -264,6 +274,7 @@ impl GemPerpetualService {
 
 impl GemPerpetualService {
     pub async fn sync_positions(&self, wallet_id: WalletId, chain: Chain, address: String) -> Result<PerpetualAccountMode, GemServiceError> {
+        let _writes = self.account_writes.lock().await;
         let PerpetualAccountPositions { mode, summary, is_complete } = self.gateway.get_positions(chain, address).await?;
         self.wallet_preferences.set_perpetual_account_mode(wallet_id.clone(), mode)?;
         if is_complete || rules::spot_is_perpetual_collateral(mode) {
@@ -302,7 +313,7 @@ impl GemPerpetualService {
 }
 
 impl GemPerpetualService {
-    pub async fn get_candlesticks(&self, chain: Chain, symbol: String, period: ChartPeriod) -> Result<Vec<GemChartCandleStick>, GemServiceError> {
+    pub async fn get_candlesticks(&self, chain: Chain, symbol: String, period: ChartPeriod) -> Result<Vec<ChartCandleStick>, GemServiceError> {
         Ok(self.gateway.get_perpetual_candlesticks(chain, symbol, period.as_ref().to_string()).await?)
     }
 
@@ -321,7 +332,7 @@ impl GemPerpetualService {
 
     pub async fn update_prices(&self, prices: HashMap<String, f64>) -> Result<(), GemServiceError> {
         let _writes = self.writes.lock().await;
-        let now = Utc::now().timestamp();
+        let now = DateTime::now().timestamp();
         let prices = {
             let mut pending = self.pending_prices.lock().unwrap();
             pending.extend(prices);
@@ -360,10 +371,7 @@ mod tests {
     use primitives::AssetType;
     use primitives::known_assets::{ARBITRUM_USDC, HYPERCORE_SPOT_USDC};
 
-    const ALL_MIDS: &str = r#"{"channel":"allMids","data":{"mids":{"BTC":"104633.0","ETH":"3321.1"}}}"#;
-    const OPEN_ORDERS: &str = r#"{"channel":"openOrders","data":{"dex":"","user":"0xc64c","orders":[{"coin":"BTC","oid":1,"triggerPx":"110000.0","limitPx":"110000.0","isPositionTpsl":true,"orderType":"Take Profit Market"}]}}"#;
-    const CANDLE: &str = r#"{"channel":"candle","data":{"t":1700000000000,"T":1700000059999,"s":"BTC","i":"1m","o":"1.0","c":"2.0","h":"3.0","l":"0.5","v":"10.0","n":3}}"#;
-    const SUBSCRIPTION: &str = r#"{"channel":"subscriptionResponse","data":{"method":"subscribe","subscription":{"type":"allMids"}}}"#;
+    const ALL_MIDS: &str = include_str!("../../../../crates/gem_hypercore/testdata/ws_all_mids_btc_eth.json");
 
     fn message(testkit: &PerpetualTestkit, payload: &str) -> GemPerpetualSocketUpdate {
         block_on(testkit.service.on_socket_message(testkit.wallet_id.clone(), payload.as_bytes().to_vec())).unwrap()
@@ -399,7 +407,7 @@ mod tests {
             .to_vec();
 
         message(&testkit, ALL_MIDS);
-        message(&testkit, r#"{"channel":"allMids","data":{"dex":"xyz","mids":{"xyz:NVDA":"222.165"}}}"#);
+        message(&testkit, include_str!("../../../../crates/gem_hypercore/testdata/ws_all_mids_xyz.json"));
         testkit.preferences.set_perpetual_prices_updated_at(Some(0)).unwrap();
         message(&testkit, ALL_MIDS);
 
@@ -473,7 +481,7 @@ mod tests {
     fn test_an_orders_message_diffs_against_the_positions_the_store_already_has() {
         let testkit = PerpetualTestkit::new();
 
-        assert_eq!(message(&testkit, OPEN_ORDERS), GemPerpetualSocketUpdate::Applied);
+        assert_eq!(message(&testkit, include_str!("../../../../crates/gem_hypercore/testdata/ws_open_orders_take_profit.json")), GemPerpetualSocketUpdate::Applied);
 
         assert_eq!(testkit.store.position_writes.lock().unwrap().len(), 1);
         assert!(testkit.balances.balance_writes.lock().unwrap().is_empty(), "an orders message is not a balance");
@@ -483,7 +491,7 @@ mod tests {
     fn test_a_candle_is_handed_back_without_touching_the_wallet() {
         let testkit = PerpetualTestkit::new();
 
-        let update = message(&testkit, CANDLE);
+        let update = message(&testkit, include_str!("../../../../crates/gem_hypercore/testdata/ws_candle_btc_1m.json"));
 
         assert!(matches!(update, GemPerpetualSocketUpdate::Candle { .. }));
         assert!(testkit.store.position_writes.lock().unwrap().is_empty());
@@ -495,7 +503,10 @@ mod tests {
     fn test_a_subscription_reply_and_an_unreadable_channel_are_reported_not_applied() {
         let testkit = PerpetualTestkit::new();
 
-        assert!(matches!(message(&testkit, SUBSCRIPTION), GemPerpetualSocketUpdate::SubscriptionResponse { .. }));
+        assert!(matches!(
+            message(&testkit, include_str!("../../../../crates/gem_hypercore/testdata/ws_subscription_response.json")),
+            GemPerpetualSocketUpdate::SubscriptionResponse { .. }
+        ));
         assert_eq!(message(&testkit, r#"{"channel":"somethingElse"}"#), GemPerpetualSocketUpdate::Unknown);
         assert!(testkit.store.position_writes.lock().unwrap().is_empty());
     }
@@ -573,6 +584,30 @@ mod tests {
     }
 
     #[test]
+    fn test_a_socket_frame_during_a_refresh_lands_after_the_refresh() {
+        block_on(async {
+            let testkit = PerpetualTestkit::with_provider(TestAlienProvider::with_json_by_request_type(&[
+                ("userAbstraction", r#""default""#),
+                ("clearinghouseState", include_str!("../../../../crates/gem_hypercore/testdata/perpetual_positions_response_clearinghouse_state.json")),
+                ("clearinghouseState:xyz", EMPTY_CLEARINGHOUSE_STATE),
+                ("frontendOpenOrders", "[]"),
+            ]));
+            *testkit.store.stored.lock().unwrap() = vec![primitives::perpetual::Perpetual::mock()];
+            testkit.provider.yields_while_requesting.store(true, Ordering::SeqCst);
+            let closed = format!(r#"{{"channel":"clearinghouseState","data":{{"dex":"","user":"0x123","clearinghouseState":{EMPTY_CLEARINGHOUSE_STATE}}}}}"#);
+
+            let (refresh, frame) = futures::join!(
+                testkit.service.sync_positions(testkit.wallet_id.clone(), Chain::HyperCore, "0x123".to_string()),
+                testkit.service.on_socket_message(testkit.wallet_id.clone(), closed.into_bytes()),
+            );
+
+            refresh.unwrap();
+            frame.unwrap();
+            assert!(testkit.store.positions.lock().unwrap().is_empty(), "a frame that arrives during a refresh lands after it");
+        })
+    }
+
+    #[test]
     fn test_the_stored_account_mode_picks_the_balance_message_that_counts() {
         let testkit = block_on(PerpetualTestkit::with_unified_balance());
         let available = |testkit: &PerpetualTestkit| testkit.balances.balances.lock().unwrap().get(&testkit.wallet_id).map(|balances| balances[0].available.to_string());
@@ -586,7 +621,7 @@ mod tests {
         assert_eq!(available(&testkit), None, "a unified account's dex snapshot holds only the margin in use");
 
         message(&testkit, spot_state);
-        assert_eq!(available(&testkit), Some("3797316".to_string()), "the switch to unified is read from the stored mode without a new subscription");
+        assert_eq!(available(&testkit), Some("0".to_string()), "the switch to unified is read from the stored mode without a new subscription");
     }
 
     #[test]
@@ -683,7 +718,7 @@ mod tests {
         block_on(async {
             let testkit = PerpetualTestkit::new();
             testkit.preferences.set_perpetual_enabled(true).unwrap();
-            testkit.preferences.set_perpetual_markets_updated_at(Some(Utc::now().timestamp() - 24 * 60 * 60)).unwrap();
+            testkit.preferences.set_perpetual_markets_updated_at(Some(DateTime::now().timestamp() - 24 * 60 * 60)).unwrap();
             let hypercore = Wallet::mock_with_accounts(Account::mock_chains(&[Chain::HyperCore], "0xc64c"));
 
             assert!(testkit.service.sync_enablement(Some(hypercore)).await.unwrap());
@@ -724,7 +759,7 @@ mod tests {
     fn test_a_scheduled_refresh_skips_markets_that_were_just_synced() {
         block_on(async {
             let testkit = PerpetualTestkit::new();
-            testkit.preferences.set_perpetual_markets_updated_at(Some(Utc::now().timestamp())).unwrap();
+            testkit.preferences.set_perpetual_markets_updated_at(Some(DateTime::now().timestamp())).unwrap();
 
             assert!(!testkit.service.sync_markets_if_needed(Chain::HyperCore, GemMarketsRefreshTrigger::Scheduled).await.unwrap());
 
@@ -736,7 +771,7 @@ mod tests {
     fn test_a_user_requested_refresh_always_asks_for_the_markets() {
         block_on(async {
             let testkit = PerpetualTestkit::new();
-            testkit.preferences.set_perpetual_markets_updated_at(Some(Utc::now().timestamp())).unwrap();
+            testkit.preferences.set_perpetual_markets_updated_at(Some(DateTime::now().timestamp())).unwrap();
 
             assert!(testkit.service.sync_markets_if_needed(Chain::HyperCore, GemMarketsRefreshTrigger::UserRequested).await.is_err());
 
@@ -772,7 +807,7 @@ mod tests {
     }
 
     #[test]
-    fn test_connection_fetches_only_the_account_mode_before_opening_the_socket() {
+    fn test_connection_loads_only_the_account_mode_before_opening_the_socket() {
         block_on(async {
             for chains in [[Chain::Arbitrum, Chain::HyperCore], [Chain::Hyperliquid, Chain::HyperCore], [Chain::HyperCore, Chain::Arbitrum]] {
                 let testkit = PerpetualTestkit::with_unified_balance().await;
@@ -796,7 +831,7 @@ mod tests {
                 let testkit = PerpetualTestkit::with_unified_balance().await;
                 let wallet = Wallet::mock_with_accounts(Account::mock_chains(&chains, "0xc64c"));
                 testkit.select_wallet(&wallet);
-                testkit.preferences.set_perpetual_markets_updated_at(Some(Utc::now().timestamp())).unwrap();
+                testkit.preferences.set_perpetual_markets_updated_at(Some(DateTime::now().timestamp())).unwrap();
 
                 let failures = testkit.service.refresh(GemMarketsRefreshTrigger::Scheduled).await;
                 assert!(failures.iter().all(|failure| failure.step == GemPerpetualRefreshStep::DepositBalances), "only the Arbitrum deposit balance has no node here");
@@ -815,7 +850,7 @@ mod tests {
             let testkit = PerpetualTestkit::with_standard_spot_balance().await;
             let wallet = Wallet::mock_with_accounts(Account::mock_chains(&[Chain::HyperCore], "0xc64c"));
             testkit.select_wallet(&wallet);
-            testkit.preferences.set_perpetual_markets_updated_at(Some(Utc::now().timestamp())).unwrap();
+            testkit.preferences.set_perpetual_markets_updated_at(Some(DateTime::now().timestamp())).unwrap();
 
             assert_eq!(testkit.service.refresh(GemMarketsRefreshTrigger::Scheduled).await, vec![]);
 

@@ -1,9 +1,9 @@
 use std::error::Error;
 
 use gem_client::Client;
-use gem_evm::{eip712::EIP712Message, rpc::EthereumClient};
+use gem_evm::{eip712::EIP712Message, ethereum_address_checksum_or_original, rpc::EthereumClient};
 use primitives::hex;
-use primitives::{Chain, SimulationResult, SimulationSeverity, SimulationWarning, SimulationWarningType};
+use primitives::{Chain, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadFieldType, SimulationResult, SimulationSeverity, SimulationWarning, SimulationWarningType};
 
 use super::{
     approval_request::ApprovalRequest,
@@ -31,7 +31,15 @@ impl<'a, C: Client + Clone> SimulationClient<'a, C> {
     pub async fn simulate_evm_calldata(&self, chain: Chain, calldata: &[u8], contract_address: &str) -> Result<SimulationResult, Box<dyn Error + Send + Sync>> {
         match decode_evm_approval(chain, calldata, contract_address) {
             Some(approval) => self.simulate_approval(approval).await,
-            None => Ok(super::decode::simulate_evm_calldata(chain, calldata, contract_address)),
+            None => Ok(SimulationResult::new(
+                vec![],
+                vec![SimulationPayloadField::standard(
+                    SimulationPayloadFieldKind::Contract,
+                    ethereum_address_checksum_or_original(contract_address),
+                    SimulationPayloadFieldType::Address,
+                    SimulationPayloadFieldDisplay::Primary,
+                )],
+            )),
         }
     }
 
@@ -71,7 +79,7 @@ mod tests {
     async fn eip712_permit_with_externally_owned_spender_adds_warning() -> Result<(), Box<dyn Error + Send + Sync>> {
         let json: Value = serde_json::from_str(include_str!("../../../gem_evm/testdata/1inch_permit.json"))?;
         let message = parse_eip712_json(&json)?;
-        let client = EthereumClient::mock_with_code("0x");
+        let client = EthereumClient::mock_with_account_code("0x111111125421ca6dc452d289314280a0f8842a65", "0x");
 
         let result = SimulationClient::new(&client).simulate_eip712_message(Chain::Ethereum, &message).await?;
 
@@ -89,7 +97,7 @@ mod tests {
         }
         .abi_encode();
 
-        let client = EthereumClient::mock_with_code("0xef010063c0c19a282a1b52b07dd5a65b58948a07dae32b");
+        let client = EthereumClient::mock_with_account_code("0x3fC91A3afd70395Cd496C647d5a6CC9D4B2b7FAD", "0xef010063c0c19a282a1b52b07dd5a65b58948a07dae32b");
         let result = SimulationClient::new(&client).simulate_evm_calldata(Chain::Ethereum, &calldata, ETHEREUM_USDC_TOKEN_ID).await?;
 
         assert_eq!(result.warnings.first().map(|warning| &warning.warning), Some(&SimulationWarningType::ExternallyOwnedSpender));
@@ -105,7 +113,7 @@ mod tests {
         }
         .abi_encode();
 
-        let client = EthereumClient::mock_with_code("0x1234");
+        let client = EthereumClient::mock_with_account_code("0x3fC91A3afd70395Cd496C647d5a6CC9D4B2b7FAD", "0x1234");
         let result = SimulationClient::new(&client).simulate_evm_calldata(Chain::Ethereum, &calldata, ETHEREUM_USDC_TOKEN_ID).await?;
 
         assert_eq!(result.warnings.len(), 1);
@@ -118,7 +126,7 @@ mod tests {
     async fn invalid_spender_code_response_returns_error() {
         let json: Value = serde_json::from_str(include_str!("../../../gem_evm/testdata/1inch_permit.json")).unwrap();
         let message = parse_eip712_json(&json).unwrap();
-        let client = EthereumClient::mock_with_code("0xzz");
+        let client = EthereumClient::mock_with_account_code("0x111111125421ca6dc452d289314280a0f8842a65", "0xzz");
 
         let result = SimulationClient::new(&client).simulate_eip712_message(Chain::Ethereum, &message).await;
 
@@ -129,7 +137,7 @@ mod tests {
     async fn zero_filled_spender_code_is_treated_as_externally_owned() -> Result<(), Box<dyn Error + Send + Sync>> {
         let json: Value = serde_json::from_str(include_str!("../../../gem_evm/testdata/1inch_permit.json"))?;
         let message = parse_eip712_json(&json)?;
-        let client = EthereumClient::mock_with_code("0x00");
+        let client = EthereumClient::mock_with_account_code("0x111111125421ca6dc452d289314280a0f8842a65", "0x00");
 
         let result = SimulationClient::new(&client).simulate_eip712_message(Chain::Ethereum, &message).await?;
 
@@ -143,7 +151,7 @@ mod tests {
     async fn eip712_permit_with_excessive_expiration_keeps_warning_with_client() -> Result<(), Box<dyn Error + Send + Sync>> {
         let json: Value = serde_json::from_str(include_str!("../../testdata/permit_excessive_expiration.json"))?;
         let message = parse_eip712_json(&json)?;
-        let client = EthereumClient::mock_with_code("0x1234");
+        let client = EthereumClient::mock_with_account_code("0x2222222222222222222222222222222222222222", "0x1234");
 
         let result = SimulationClient::new(&client).simulate_eip712_message(Chain::Ethereum, &message).await?;
 
@@ -158,7 +166,7 @@ mod tests {
     async fn eip712_permit_batch_with_externally_owned_spender_adds_warning() -> Result<(), Box<dyn Error + Send + Sync>> {
         let json: Value = serde_json::from_str(include_str!("../../testdata/permit_batch_multiple_tokens.json"))?;
         let message = parse_eip712_json(&json)?;
-        let client = EthereumClient::mock_with_code("0x");
+        let client = EthereumClient::mock_with_account_code("0x3333333333333333333333333333333333333333", "0x");
 
         let result = SimulationClient::new(&client).simulate_eip712_message(Chain::Ethereum, &message).await?;
 

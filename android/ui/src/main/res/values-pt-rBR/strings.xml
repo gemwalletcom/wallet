@@ -6,6 +6,7 @@
   <string name="common_add">Adicionar</string>
   <string name="common_close">Fechar</string>
   <string name="common_back">Voltar</string>
+  <string name="common_available_in">Disponível em %1$s.</string>
   <string name="common_maximum_value">O valor máximo é %1$s</string>
   <string name="common_minimum_value">O valor mínimo é %1$s</string>
   <string name="common_secret_phrase">Frase secreta</string>
@@ -94,6 +95,8 @@
   <string name="wallet_sell">Vender</string>
   <string name="wallet_receive_collection">Receber coleção</string>
   <string name="wallet_more">Mais</string>
+  <string name="wallet_backup">Backup</string>
+  <string name="wallet_advanced">Avançado</string>
   <string name="wallet_import_contract_address_field">Contrato ou ID do token</string>
   <string name="wallet_import_address_warning">Você pode visualizar saldos e transações para este endereço, mas **não pode enviar ou vender fundos**.</string>
   <string name="wallet_deposit">Depositar</string>
@@ -190,6 +193,7 @@
   <string name="errors_import_invalid_private_key">Chave privada inválida</string>
   <string name="errors_keystore_access">Não foi possível acessar as chaves desta carteira neste dispositivo. Se você tiver sua frase de recuperação, remova esta carteira e importe-a novamente para restaurar o acesso.</string>
   <string name="errors_wallet_account_missing">Esta carteira não tem uma conta para esta rede</string>
+  <string name="errors_invalid_request">Esta solicitação é inválida e não pode ser concluída.</string>
   <string name="errors_invalid_url">URL inválida</string>
   <string name="errors_error_occurred">Ocorreu um erro!</string>
   <string name="errors_invalid_network_id">ID de rede inválida</string>
@@ -209,7 +213,8 @@
   <string name="errors_swap_no_quote_available">Nenhuma cotação disponível.</string>
   <string name="errors_swap_not_supported_asset">Ativo não suportado.</string>
   <string name="errors_connections_no_supported_wallets">Não há carteiras suportadas disponíveis.</string>
-  <string name="errors_connections_unsupported_chain">A cadeia fornecida não é suportada.</string>
+  <string name="errors_connections_unsupported_chain">Esta conexão requer uma rede que não é suportada.</string>
+  <string name="errors_connections_unsupported_features">Esta conexão requer recursos que não são suportados.</string>
   <string name="errors_authentication_unavailable">A autenticação não está configurada neste dispositivo. Ative a biometria ou um código nos ajustes do dispositivo.</string>
   <string name="errors_authentication_locked_out">Muitas tentativas sem sucesso. Tente novamente mais tarde.</string>
   <string name="errors_authentication_failed">Falha na autenticação. Tente novamente.</string>
@@ -318,6 +323,7 @@
   <string name="wallet_connect_permissions_view_balance">Veja seu saldo e atividade</string>
   <string name="wallet_connect_permissions_approval_requests">Enviar solicitações de aprovação</string>
   <string name="wallet_connect_request_expired">Solicitação expirada</string>
+  <string name="wallet_connect_return_to_app">Volte para %1$s</string>
   <string name="swap_you_pay">Você paga</string>
   <string name="swap_you_receive">Você recebe</string>
   <string name="swap_price_impact">Impacto no preço</string>
@@ -377,6 +383,13 @@
   <string name="private_key_do_not_share_title">Não compartilhe sua chave privada!</string>
   <string name="private_key_do_not_share_description">Se alguém tiver sua chave privada, terá controle total desta conta!</string>
   <string name="private_key_screenshot_detected_description">Capturas de tela podem ser acessíveis a outros aplicativos e, se salvas dessa forma, podem colocar sua chave privada em risco.</string>
+  <string name="private_key_export_reminder_intro">Sua chave privada dá acesso total a esta conta.</string>
+  <string name="private_key_export_reminder_keep_safe_subtitle">Qualquer pessoa que a tenha pode usar esta conta.</string>
+  <string name="private_key_export_reminder_do_not_share_subtitle">Nenhuma pessoa, site ou aplicativo deve pedi-la.</string>
+  <string name="private_key_export_reminder_no_recovery_title">Não podemos reverter um roubo</string>
+  <string name="private_key_export_reminder_no_recovery_subtitle">Se alguém levar seus fundos, eles não poderão ser devolvidos.</string>
+  <string name="private_key_scope_shared">Esta chave também controla suas contas nas redes %1$s.</string>
+  <string name="private_key_accounts_info">Sua frase secreta já faz backup destas contas. Exporte uma chave apenas para usar uma conta em outra carteira.</string>
   <string name="social_x">X (ex-Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>
@@ -460,7 +473,7 @@
   <string name="verify_phrase_title">Confirmar</string>
   <string name="warnings_externally_controlled_account">Esta conta %1$s pode ser controlada por outra pessoa. Não envie fundos para ela a menos que tenha certeza de que você a controla, ou poderá perder seus ativos permanentemente.</string>
   <string name="sell_title">Vender %1$s</string>
-  <string name="info_region_unavailable_description">Este recurso não está disponível na sua região. A disponibilidade depende das regras locais e dos requisitos dos provedores.</string>
+  <string name="info_region_unavailable_description">Este recurso não está disponível na sua região (%1$s). A disponibilidade depende das regras locais e dos requisitos dos provedores. Sua região é identificada pelo seu endereço IP.</string>
   <string name="info_network_fee_title">Taxa de rede</string>
   <string name="info_watch_wallet_title">Carteira de observação</string>
   <string name="info_watch_wallet_description">Uma carteira à qual você não tem acesso, mas pode monitorar suas transações e movimentos.</string>
@@ -468,10 +481,12 @@
   <string name="info_payment_verification_description">O comerciante requer informações adicionais antes do pagamento.</string>
   <string name="info_network_fee_description">Cada transação na rede %1$s exige uma taxa em %2$s paga aos mineradores para processar sua transação, não à Gem Wallet. As taxas de rede variam de acordo com o uso da rede.</string>
   <string name="info_transaction_error_description">A transação não pôde ser concluída devido a um erro, como fundos insuficientes, entrada inválida ou rejeição pela rede. Revise os detalhes e tente novamente.</string>
+  <string name="info_transaction_refunded_description">A troca não pôde ser concluída, então o provedor devolveu os fundos para sua carteira.</string>
   <string name="info_transaction_pending_description">A transação foi enviada e aguarda confirmação na rede. O tempo de processamento pode variar. Verifique novamente para obter atualizações.</string>
   <string name="info_estimated_confirmation_description">Esta estimativa se baseia na taxa da transação e na atividade atual da rede %1$s. O tempo real de confirmação pode mudar e não é garantido.</string>
   <string name="info_transaction_success_description">A transação foi concluída e confirmada na rede. Você pode revisar os detalhes para verificar o status.</string>
   <string name="info_lock_time_description">O tempo de bloqueio, também conhecido como período de desvinculação ou descongelamento, é o período durante o qual os ativos em stake ficam inacessíveis após você decidir remover o stake.</string>
+  <string name="info_stake_activating_description">Seu stake foi recebido e está sendo preparado para gerar recompensas. Ele ficará Ativo sem nenhuma ação sua; a espera depende da rede e do provedor de staking.</string>
   <string name="info_price_impact_description">Impacto de preço é a mudança no preço do token causada pelo tamanho da sua negociação. Impacto de preço mais alto significa que você recebe menos tokens devido à baixa liquidez ou a um tamanho de ordem grande.</string>
   <string name="info_slippage_description">Deslizamento refere-se à diferença entre o preço esperado de uma negociação e o preço real pelo qual ela é executada.</string>
   <string name="info_asset_status_unverified_description">Tokens não verificados não foram suficientemente verificados por serviços terceirizados confiáveis. Eles podem aparecer na sua carteira devido a airdrops, transferências ou importações manuais.</string>
@@ -580,7 +595,7 @@
   <string name="rewards_share_text">Entre na Gem Wallet com meu link de indicação e ganhe recompensas: %1$s</string>
   <string name="rewards_my_referral_code">Meu código de indicação</string>
   <string name="rewards_invite_friends_title">Convide amigos</string>
-  <string name="rewards_invite_friends_description">Ganhe %1$s pontos por cada amigo que se inscrever.</string>
+  <string name="rewards_invite_friends_description">Ganhe %1$s por cada amigo que se inscrever.</string>
   <string name="rewards_referral_code">Código de indicação</string>
   <string name="rewards_invited_by">Convidado por</string>
   <string name="rewards_points">Pontos</string>

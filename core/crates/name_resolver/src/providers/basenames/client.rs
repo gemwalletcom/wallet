@@ -1,14 +1,14 @@
 use std::error::Error;
 
-use alloy_ens::namehash;
 use alloy_primitives::Address;
 use alloy_sol_types::SolCall;
-use gem_client::ReqwestClient;
 use gem_evm::rpc::EthereumClient;
 use gem_jsonrpc::JsonRpcClient;
+use gem_reqwest::ReqwestClient;
 use primitives::EVMChain;
 
 use super::contract::L2Resolver;
+use crate::providers::ens::namehash;
 
 const L2_RESOLVER_ADDRESS: &str = "0xC6d566A56A1aFf6508b41f6c90ff131615583BCD";
 

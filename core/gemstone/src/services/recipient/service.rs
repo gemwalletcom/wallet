@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
-use primitives::{Chain, ContactData, WalletAddressItem};
+use primitives::{Chain, ContactData, Payment, WalletAddressItem};
 
-use super::model::{GemRecipientError, GemRecipientNext, GemRecipientScan, GemRecipientSection, GemRecipientType};
-use super::rules::{contact_recipients, recipient_sections, scan_route, select_step};
-use crate::models::payment::GemPayment;
+use super::model::{GemRecipientError, GemRecipientNext, GemRecipientScan, GemRecipientType};
+use super::rules::{recipient_sections, scan_route, select_step};
+use crate::models::list::GemGroup;
 use crate::payment::{GemPaymentService, asset_step};
 use crate::services::transfer::model::GemRecipient;
 use crate::services::wallet_session::GemWalletSessionService;
@@ -22,17 +22,17 @@ impl GemRecipientService {
         Self { payments, session }
     }
 
-    pub fn recipient_sections(&self, wallets: Vec<WalletAddressItem>, chain: Chain, contacts: Vec<ContactData>) -> Vec<GemRecipientSection> {
+    pub fn recipient_sections(&self, wallets: Vec<WalletAddressItem>, chain: Chain, contacts: Vec<ContactData>) -> Vec<GemGroup> {
         let current = self.session.get_current_wallet_id().unwrap_or_default();
         let others = wallets.into_iter().filter(|item| Some(&item.wallet.id) != current.as_ref()).collect();
-        recipient_sections(others, chain, contact_recipients(contacts, chain))
+        recipient_sections(others, chain, contacts)
     }
 
     pub fn scan(&self, url: String, recipient_type: GemRecipientType) -> Result<GemRecipientScan, GemRecipientError> {
         let asset = recipient_type.asset();
         let step = match self.payments.decode_url(url) {
-            Ok(GemPayment::Request { request }) => asset_step(&request, &asset),
-            Ok(GemPayment::Link { .. }) | Err(_) => None,
+            Ok(Payment::Request { request }) => asset_step(&request, &asset),
+            Ok(Payment::Link { .. }) | Err(_) => None,
         };
         let step = step.ok_or_else(|| GemRecipientError::InvalidAddress { chain: asset.chain() })?;
         Ok(scan_route(step, &recipient_type))

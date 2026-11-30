@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 use primitives::{AssetId, Chain, Currency, PriceAlert, Wallet};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use super::session::GemPriceAlertSession;
@@ -8,13 +9,13 @@ use crate::api::GemDeviceApiClient;
 use crate::services::assets::GemAssetsService;
 use crate::services::assets::testkit::MemoryAssetStore;
 use crate::services::banner::GemNotificationPermissions;
+use crate::services::banner::testkit::MemoryNotificationPermissions;
 use crate::services::device::GemDeviceService;
 use crate::services::error::GemServiceError;
 use crate::services::preferences::GemPreferencesService;
 use crate::services::preferences::testkit::MemoryPreferencesStore;
 use crate::services::wallet::testkit::MemoryWalletStore;
 use crate::services::wallet_session::GemWalletSessionService;
-use crate::services::wallet_session::testkit::MemoryWalletSessionStore;
 use crate::testkit::TestAlienProvider;
 
 impl GemPriceAlertSession {
@@ -64,28 +65,16 @@ impl GemPriceAlertStore for MemoryPriceAlertStore {
     }
 }
 
-pub struct GrantedNotificationPermissions;
-
-#[async_trait]
-impl GemNotificationPermissions for GrantedNotificationPermissions {
-    fn is_available(&self) -> bool {
-        true
-    }
-    async fn request_permissions_or_open_settings(&self) -> Result<bool, GemServiceError> {
-        Ok(true)
-    }
-}
-
 pub fn price_alert_service(store: Arc<dyn GemPriceAlertStore>) -> Arc<super::GemPriceAlertService> {
-    let provider = Arc::new(TestAlienProvider::new(crate::alien::AlienResponse::new(None, Vec::new())));
-    Arc::new(price_alert_service_with(provider, store, Arc::new(MemoryAssetStore::default()), Arc::new(GrantedNotificationPermissions)))
+    let provider = Arc::new(TestAlienProvider::new(crate::alien::AlienResponse::new(None, HashMap::new(), Vec::new())));
+    Arc::new(price_alert_service_with(provider, store, Arc::new(MemoryAssetStore::default()), Arc::new(MemoryNotificationPermissions::granted())))
 }
 
 fn price_alert_service_with(provider: Arc<TestAlienProvider>, store: Arc<dyn GemPriceAlertStore>, asset_store: Arc<MemoryAssetStore>, permissions: Arc<dyn GemNotificationPermissions>) -> super::GemPriceAlertService {
     let preferences = Arc::new(GemPreferencesService::new(Arc::new(MemoryPreferencesStore::default())));
     let api = Arc::new(GemDeviceApiClient::mock(provider.clone()));
     let wallets = Arc::new(MemoryWalletStore::with_wallets(vec![Wallet::mock()]));
-    let session = Arc::new(GemWalletSessionService::new(Arc::new(MemoryWalletSessionStore::default()), wallets));
+    let session = Arc::new(GemWalletSessionService::mock(wallets, None));
     let device = GemDeviceService::mock(api.clone(), session, preferences.clone());
     let assets = Arc::new(GemAssetsService::mock(provider, asset_store));
     super::GemPriceAlertService::new(api, preferences, store, assets, device, permissions)

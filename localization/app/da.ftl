@@ -6,6 +6,7 @@ common_done = Færdig
 common_add = Tilføj
 common_close = Luk
 common_back = Tilbage
+common_available_in = Tilgængelig om %@.
 common_maximum_value = Maksimal værdi er %@
 common_minimum_value = Minimumsværdi er %@
 common_secret_phrase = Hemmelig sætning
@@ -100,6 +101,8 @@ wallet_add_token_title = Tilføj token
 wallet_sell = Sælg
 wallet_receive_collection = Modtag samling
 wallet_more = Mere
+wallet_backup = Sikkerhedskopi
+wallet_advanced = Avanceret
 wallet_import_contract_address_field = Kontrakt eller token-ID
 wallet_import_address_warning = Du kan se saldi og transaktioner for denne adresse, men **kan ikke sende eller sælge penge**.
 wallet_deposit = Indbetal
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = Ugyldigt ord i hemmelig sætning: %@
 errors_import_invalid_private_key = Ugyldig privat nøgle
 errors_keystore_access = Kunne ikke få adgang til denne tegnebogs nøgler på denne enhed. Hvis du har din gendannelsesfrase, skal du fjerne denne tegnebog og importere den igen for at gendanne adgangen.
 errors_wallet_account_missing = Denne tegnebog har ingen konto til dette netværk
+errors_invalid_request = Denne anmodning er ugyldig og kan ikke gennemføres.
 errors_invalid_url = Ugyldig URL
 errors_error_occurred = Der opstod en fejl!
 errors_invalid_network_id = Ugyldigt netværks-id
@@ -239,7 +243,8 @@ errors_dust_threshold = Transaktionen mislykkedes, fordi beløbet er for lille t
 errors_swap_no_quote_available = Ingen pris er tilgængelig.
 errors_swap_not_supported_asset = Ikke understøttet aktiv.
 errors_connections_no_supported_wallets = Ingen understøttede tegnebøger er tilgængelige.
-errors_connections_unsupported_chain = Den angivne kæde understøttes ikke.
+errors_connections_unsupported_chain = Denne forbindelse kræver et netværk, der ikke understøttes.
+errors_connections_unsupported_features = Denne forbindelse kræver funktioner, der ikke understøttes.
 errors_authentication_unavailable = Godkendelse er ikke konfigureret på denne enhed. Slå biometri eller en adgangskode til i enhedens indstillinger.
 errors_authentication_locked_out = For mange mislykkede forsøg. Prøv igen senere.
 errors_authentication_failed = Godkendelsen mislykkedes. Prøv igen.
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = Tilladelser
 wallet_connect_permissions_view_balance = Se din saldo og aktivitet
 wallet_connect_permissions_approval_requests = Send godkendelsesanmodninger
 wallet_connect_request_expired = Anmodningen er udløbet
+wallet_connect_return_to_app = Gå tilbage til %@
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = Hvis du mister din private nøgle, m
 private_key_do_not_share_title = Del ikke din private nøgle!
 private_key_do_not_share_description = Hvis nogen har din private nøgle, vil de have fuld kontrol over denne konto!
 private_key_screenshot_detected_description = Skærmbilleder kan være tilgængelige for andre apps, og de kan bringe din private nøgle i fare, hvis de gemmes på denne måde.
+private_key_export_reminder_intro = Din private nøgle giver fuld adgang til denne konto.
+private_key_export_reminder_keep_safe_subtitle = Alle, der har den, kan bruge denne konto.
+private_key_export_reminder_do_not_share_subtitle = Ingen person, hjemmeside eller app bør bede om den.
+private_key_export_reminder_no_recovery_title = Vi kan ikke omgøre et tyveri
+private_key_export_reminder_no_recovery_subtitle = Hvis nogen tager dine midler, kan de ikke returneres.
+private_key_scope_shared = Denne nøgle styrer også dine konti på netværkene %@.
+private_key_accounts_info = Din hemmelige sætning sikkerhedskopierer allerede disse konti. Eksportér kun en nøgle for at bruge én konto i en anden tegnebog.
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = Sælg %@
 
 # Info
 
-info_region_unavailable_description = Denne funktion er ikke tilgængelig i din region. Tilgængelighed afhænger af lokale regler og udbydernes krav.
+info_region_unavailable_description = Denne funktion er ikke tilgængelig i din region (%@). Tilgængelighed afhænger af lokale regler og udbydernes krav. Din region bestemmes ud fra din IP-adresse.
 
 info_network_fee_title = Netværksgebyr
 info_watch_wallet_title = Overvågningstegnebog
@@ -577,10 +590,12 @@ info_payment_verification_title = Betalingsverificering
 info_payment_verification_description = Forhandleren kræver yderligere oplysninger før betalingen.
 info_network_fee_description = Hver transaktion på %@ netværket kræver et gebyr i %@ betalt til minearbejdere for at behandle din transaktion, ikke Gem Wallet. Netværksgebyrer varierer afhængigt af netværksbrug.
 info_transaction_error_description = Transaktionen kunne ikke gennemføres på grund af en fejl, såsom utilstrækkelige midler, ugyldigt input eller afvisning af netværket. Gennemgå venligst detaljerne og prøv igen.
+info_transaction_refunded_description = Byttet kunne ikke gennemføres, så udbyderen sendte midlerne tilbage til din tegnebog.
 info_transaction_pending_description = Transaktionen er blevet indsendt og afventer bekræftelse på netværket. Behandlingstiderne kan variere. Kom venligst tilbage for opdateringer.
 info_estimated_confirmation_description = Dette er et estimat baseret på transaktionsgebyret og den aktuelle aktivitet på %@-netværket. Den faktiske bekræftelsestid kan ændre sig og er ikke garanteret.
 info_transaction_success_description = Transaktionen er gennemført og bekræftet på netværket. Du kan gennemgå detaljerne for at bekræfte dens status.
 info_lock_time_description = Låsetid, også kendt som ophævelses- eller frigørelsesperioden, er den varighed, hvori satsede aktiver er utilgængelige, efter at du beslutter dig for at ophæve dem.
+info_stake_activating_description = Din stake er modtaget og bliver gjort klar til at tjene belønninger. Den bliver aktiv uden handling fra dig; ventetiden afhænger af netværket og staking-udbyderen.
 info_price_impact_description = Prispåvirkning er ændringen i tokenpris forårsaget af din handelsstørrelse. Større prispåvirkning betyder, at du modtager færre tokens på grund af lav likviditet eller en stor ordrestørrelse.
 info_slippage_description = Slippage refererer til forskellen mellem den forventede pris på en handel og den faktiske pris, den udføres til.
 info_asset_status_unverified_description = Ubekræftede tokens er ikke blevet tilstrækkeligt verificeret af betroede tredjepartstjenester. De kan dukke op i din wallet på grund af airdrops, overførsler eller manuelle importer.
@@ -723,7 +738,7 @@ rewards_title = Belønninger
 rewards_share_text = Deltag Gem Wallet med mit henvisningslink og optjen belønninger: %@
 rewards_my_referral_code = Min henvisningskode
 rewards_invite_friends_title = Inviter venner
-rewards_invite_friends_description = Optjen %@ point for hver ven, der tilmelder sig.
+rewards_invite_friends_description = Optjen %@ for hver ven, der tilmelder sig.
 rewards_referral_code = Henvisningskode
 rewards_invited_by = Inviteret af
 rewards_points = Point

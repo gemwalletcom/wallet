@@ -2,15 +2,12 @@ package com.gemwallet.android.features.transfer.viewmodels.amount.providers
 
 import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.ext.toPrimitives
-import com.gemwallet.android.model.AmountParams
 import com.gemwallet.android.testkit.mockAsset
 import com.gemwallet.android.testkit.mockAssetId
 import com.gemwallet.android.testkit.mockDelegation
 import com.gemwallet.android.testkit.mockDelegationBase
 import com.gemwallet.android.testkit.mockDelegationValidator
-import com.gemwallet.android.testkit.mockGemStakeValidatorOptions
 import com.gemwallet.android.testkit.mockGemValidatorRow
-import com.gemwallet.android.testkit.mockGemValidatorSection
 import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.Resource
 import io.mockk.every
@@ -27,11 +24,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import uniffi.gemstone.DelegationValidator
 import uniffi.gemstone.GemAmountRequest
-import uniffi.gemstone.GemAmountServiceInterface
+import uniffi.gemstone.GemGroup
+import uniffi.gemstone.GemGroupList
+import uniffi.gemstone.GemListItem
+import uniffi.gemstone.GemListPhase
+import uniffi.gemstone.GemListSectionFooter
+import uniffi.gemstone.GemListSectionTitle
 import uniffi.gemstone.GemLocalizedText
 import uniffi.gemstone.GemStakeAmountInput
-import uniffi.gemstone.GemStakeValidatorOptions
-import uniffi.gemstone.GemValidatorSectionKind
+import uniffi.gemstone.GemStakeServiceInterface
 import java.math.BigInteger
 
 class AmountStakeProviderTest {
@@ -46,17 +47,20 @@ class AmountStakeProviderTest {
         )
     private val storedValidators = MutableStateFlow(listOf(validator, otherValidator))
 
-    private val service = mockk<GemAmountServiceInterface> {
+    private val stakeService = mockk<GemStakeServiceInterface> {
         every { stakeValidatorOptions(any(), any(), any()) } answers {
-            mockGemStakeValidatorOptions(
-                sections = listOf(
-                    mockGemValidatorSection(
-                        kind = GemValidatorSectionKind.ACTIVE,
-                        rows = thirdArg<List<DelegationValidator>>().map {
-                            mockGemValidatorRow(validator = it.toPrimitives().toGem(), name = it.toPrimitives().name, placeholder = it.toPrimitives().name.take(1), apr = GemLocalizedText.Apr(null))
+            GemGroupList(
+                groups = listOf(
+                    GemGroup(
+                        id = "Active",
+                        title = GemLocalizedText.SectionTitle(GemListSectionTitle.ACTIVE),
+                        footer = GemListSectionFooter.NONE,
+                        items = thirdArg<List<DelegationValidator>>().map {
+                            GemListItem.Validator(mockGemValidatorRow(validator = it.toPrimitives().toGem(), name = it.toPrimitives().name, placeholder = it.toPrimitives().name.take(1), apr = GemLocalizedText.Apr(null)), false)
                         },
                     ),
                 ),
+                phase = GemListPhase.Rows,
             )
         }
     }
@@ -64,9 +68,10 @@ class AmountStakeProviderTest {
     private val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
 
     private fun makeProvider(input: GemStakeAmountInput) = AmountStakeProvider(
-        params = AmountParams.Stake(asset.id, input),
+        assetId = asset.id,
+        input = input,
         validators = storedValidators,
-        service = service,
+        stakeService = stakeService,
         scope = scope,
         ioDispatcher = Dispatchers.Unconfined,
     )
@@ -134,5 +139,5 @@ class AmountStakeProviderTest {
 
     private suspend fun AmountStakeProvider.input(): GemStakeAmountInput = (request.filterNotNull().first() as GemAmountRequest.Stake).input
 
-    private fun GemStakeValidatorOptions.rowCount() = sections.sumOf { it.rows.size }
+    private fun GemGroupList.rowCount() = groups.sumOf { it.items.size }
 }

@@ -3,14 +3,11 @@ pub mod rules;
 pub mod store;
 
 use crate::services::error::GemServiceError;
-use chrono::Utc;
 use std::sync::Arc;
-use uuid::Uuid;
 
-use primitives::Contact;
 use primitives::contact::ContactAddress;
+use primitives::{Contact, DateTime, Payment};
 
-use crate::models::payment::GemPayment;
 use crate::payment::GemPaymentService;
 use crate::services::file::{GemFileStore, IMAGE_EXTENSION};
 use crate::services::name::GemNameService;
@@ -60,7 +57,7 @@ impl GemContactService {
             GemContactAvatar::Image { image_url } => Some(image_url),
             GemContactAvatar::Rendered { image } => Some(self.save_avatar(image)?),
         };
-        let contact = rules::contact(input.existing.as_ref(), input.id, input.name, input.description, image_url, Utc::now());
+        let contact = rules::contact(input.existing.as_ref(), input.id, input.name, input.description, image_url, DateTime::now());
         match input.existing {
             Some(existing) => {
                 self.update_contact(contact.clone(), input.addresses).await?;
@@ -106,8 +103,8 @@ impl GemContactEditorService {
 
     pub fn scanned_address(&self, input: String) -> GemContactScannedAddress {
         let request = match self.payments.decode_url(input.clone()) {
-            Ok(GemPayment::Request { request }) => Some(request),
-            Ok(GemPayment::Link { link: _ }) | Err(_) => None,
+            Ok(Payment::Request { request }) => Some(request),
+            Ok(Payment::Link { link: _ }) | Err(_) => None,
         };
         rules::scanned_address(&input, request.as_ref())
     }
@@ -117,7 +114,7 @@ impl GemContactEditorService {
     }
 
     pub fn new_session(&self, contact: Option<Contact>, addresses: Vec<ContactAddress>) -> GemContactSession {
-        rules::new_session(contact, addresses, Uuid::new_v4().to_string())
+        rules::new_session(contact, addresses, gem_uuid::v4())
     }
 
     pub fn new_address_session(&self, contact_id: String, existing: Option<ContactAddress>) -> GemContactAddressSession {

@@ -11,14 +11,14 @@ use crate::{
     fees::{FeeSide, ReferralFee, subtract_bps},
     sui_swap::{self, inspect_transaction_kind_bytes, package_address, pay_referral_fee, shared_object_input},
 };
+use gem_sui::tx_builder::{Argument, TransactionBuilder};
 use gem_sui::{
     ESTIMATION_GAS_BUDGET, SuiClient,
     models::{Coin, OwnedCoins, TxOutput},
     sui_clock_object_input,
-    tx_builder::{ObjectResolver, PrefetchedTransactionData, TransactionBuilderInput, balance_value, balance_zero, build_input_coin, destroy_zero_balance, finish_transaction, from_balance, into_balance, move_call},
+    tx_builder::{ObjectResolver, TransactionBuilderInput, TransactionContext, balance_value, balance_zero, build_input_coin, destroy_zero_balance, finish_transaction, from_balance, into_balance, move_call},
 };
 use std::{collections::HashMap, fmt::Display};
-use sui_transaction_builder::{Argument, TransactionBuilder};
 
 #[derive(Clone)]
 pub(super) struct BuildInput<'a> {
@@ -45,7 +45,7 @@ pub(super) async fn build_quote_data(client: &SuiClient, quote: &Quote, route: &
         pinned.insert(hop.pool_id.clone(), hop.pool_init_version);
         object_ids.push(hop.pool_id.clone());
     }
-    let PrefetchedTransactionData { transaction, input_coins, resolver, .. } = PrefetchedTransactionData::prefetch(client, sender, route.input_coin_type(), None, object_ids, &pinned, ESTIMATION_GAS_BUDGET)
+    let TransactionContext { transaction, input_coins, resolver, .. } = TransactionContext::load(client, sender, route.input_coin_type(), None, object_ids, &pinned, ESTIMATION_GAS_BUDGET)
         .await
         .map_err(SwapperError::transaction_error)?;
 
@@ -55,12 +55,14 @@ pub(super) async fn build_quote_data(client: &SuiClient, quote: &Quote, route: &
         from_coins: &input_coins,
     };
 
-    sui_swap::build_quote_data(client, |gas_budget| build_transaction(&resolver, quote, route, referral_fee, published_at, &input.with_gas_budget(gas_budget)))
-        .await
-        .map_err(|error| match error {
-            SwapperError::TransactionError(detail) if detail.contains("checked_package_version") => sui_swap::upgraded_error("Cetus"),
-            error => error,
-        })
+    sui_swap::build_quote_data(client, input.transaction.gas_coin_total, |gas_budget| {
+        build_transaction(&resolver, quote, route, referral_fee, published_at, &input.with_gas_budget(gas_budget))
+    })
+    .await
+    .map_err(|error| match error {
+        SwapperError::TransactionError(detail) if detail.contains("checked_package_version") => sui_swap::upgraded_error("Cetus"),
+        error => error,
+    })
 }
 
 pub(super) fn build_batch_quote_inspect(quotes: &[(&Hop, u64)]) -> Result<Vec<u8>, SwapperError> {

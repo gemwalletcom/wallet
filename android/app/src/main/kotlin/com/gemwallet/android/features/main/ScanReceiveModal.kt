@@ -11,10 +11,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.gemwallet.android.ext.toAssetId
 import com.gemwallet.android.ext.toIdentifier
-import com.gemwallet.android.features.assets.presents.select.SelectReceiveScreen
+import com.gemwallet.android.features.assets.presents.select.SelectAssetScreen
 import com.gemwallet.android.features.assets.presents.select.selectAssetViewModel
 import com.gemwallet.android.features.qr_scanner.presents.QRScannerScreen
 import com.gemwallet.android.features.transfer.presents.receive.ReceiveScreen
@@ -28,7 +27,7 @@ import com.wallet.core.primitives.ScanReceiveMode
 import uniffi.gemstone.GemSelectAssetType
 
 @Composable
-fun ScanReceiveModal(isVisible: Boolean, onDismissRequest: () -> Unit, onScan: (String) -> Unit) {
+fun ScanReceiveModal(isVisible: Boolean, showsSelector: Boolean, onDismissRequest: () -> Unit, onScan: (String) -> Unit) {
     ModalBottomSheet(
         isVisible = isVisible,
         onDismissRequest = onDismissRequest,
@@ -52,11 +51,12 @@ fun ScanReceiveModal(isVisible: Boolean, onDismissRequest: () -> Unit, onScan: (
                 ScanReceiveMode.Scan -> QRScannerScreen(
                     scanType = QRScanType.Universal,
                     onCancel = onDismissRequest,
-                    titleContent = { ScanReceiveSwitcher(mode = mode, onModeChange = { mode = it }) },
+                    titleContent = { if (showsSelector) ScanReceiveSwitcher(mode = mode, onModeChange = { mode = it }) },
                     onResult = onScan,
                 )
 
-                ScanReceiveMode.Receive -> SelectReceiveScreen(
+                ScanReceiveMode.Receive -> SelectAssetScreen(
+                    selectType = GemSelectAssetType.Receive,
                     viewModel = selectAssetViewModel,
                     onCancel = onDismissRequest,
                     onSelect = {

@@ -3,12 +3,11 @@ use std::error::Error;
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
 use config_keys::{ConfigKey, ConfigParamKey};
 use futures::{StreamExt, TryStreamExt, stream};
 use gem_tracing::{DurationMs, error_with_fields, info_with_fields};
 use primitives::swap::{SwapResult, SwapResultRequest, SwapStatus};
-use primitives::{Chain, JobConfiguration, Transaction, TransactionState, TransactionSwapMetadata};
+use primitives::{Chain, DateTime, JobConfiguration, Transaction, TransactionState, TransactionSwapMetadata};
 use storage::{DatabaseError, TransactionFilter};
 
 use super::repository::Repository;
@@ -18,7 +17,7 @@ use swapper::cross_chain::{self, DepositAddressMap};
 use swapper::swapper::GemSwapper;
 
 use crate::config::repository::Repository as ConfigurationRepository;
-use crate::transactions::{CheckSchedule, SwapVaultAddressClient, TransactionQueue, TransactionQueueGroup, TransactionQueueMetrics, swap_result_metadata, swap_state_updates, transaction_with_swap_state};
+use crate::transactions::{CheckSchedule, DepositAddressLookup, SwapVaultAddressClient, TransactionQueue, TransactionQueueGroup, TransactionQueueMetrics, swap_result_metadata, swap_state_updates, transaction_with_swap_state};
 
 struct InTransitConfig {
     timeout: Duration,
@@ -89,25 +88,23 @@ impl InTransitUpdater {
 
     pub async fn update(&self) -> Result<usize, Box<dyn Error + Send + Sync>> {
         let config = InTransitConfig::from_config(self.config.as_ref()).await?;
-        let vault_addresses = self.vault_client.get_deposit_address_map().await?;
-        let now = Utc::now();
-        let (transactions_to_check, counts) = due_in_transit_transactions(self.repository.as_ref(), &self.schedule, &config, now, &vault_addresses).await?;
+        let now = DateTime::now();
+        let (transactions_to_check, counts) = due_in_transit_transactions(self.repository.as_ref(), &self.schedule, &config, now, &self.vault_client).await?;
         self.metrics.record_queue(TransactionQueue::InTransit, counts);
         let cutoff = now - config.timeout;
 
         stream::iter(&transactions_to_check)
-            .then(|transaction| self.update_transaction(transaction, now, cutoff, &vault_addresses, &config))
+            .then(|(transaction, provider)| self.update_transaction(transaction, *provider, now, cutoff, &config))
             .try_fold(0, |total, updated| async move { Ok(total + usize::from(updated)) })
             .await
     }
 
-    async fn update_transaction(&self, transaction: &Transaction, now: DateTime<Utc>, cutoff: DateTime<Utc>, vault_addresses: &DepositAddressMap, config: &InTransitConfig) -> Result<bool, Box<dyn Error + Send + Sync>> {
+    async fn update_transaction(&self, transaction: &Transaction, provider: Option<SwapperProvider>, now: DateTime, cutoff: DateTime, config: &InTransitConfig) -> Result<bool, Box<dyn Error + Send + Sync>> {
         let chain = transaction.id.chain;
         let hash = transaction.id.hash.as_str();
-        let elapsed_duration = (now - transaction.created_at).to_std().unwrap_or_default();
+        let elapsed_duration = now - transaction.created_at;
         let elapsed = DurationMs(elapsed_duration);
 
-        let provider = cross_chain::in_transit_swap_provider(transaction, vault_addresses);
         let provider_name = provider.as_ref().map(|provider| provider.as_ref().to_string()).unwrap_or_default();
         let result = match provider {
             Some(provider) => match self.swapper.get_swap_result(provider, &SwapResultRequest::from(transaction)).await {
@@ -164,9 +161,9 @@ async fn due_in_transit_transactions(
     repository: &dyn Repository,
     schedule: &CheckSchedule,
     config: &InTransitConfig,
-    now: DateTime<Utc>,
-    vault_addresses: &DepositAddressMap,
-) -> Result<(Vec<Transaction>, BTreeMap<TransactionQueueGroup, usize>), Box<dyn Error + Send + Sync>> {
+    now: DateTime,
+    deposit_address_lookup: &impl DepositAddressLookup,
+) -> Result<(Vec<(Transaction, Option<SwapperProvider>)>, BTreeMap<TransactionQueueGroup, usize>), Box<dyn Error + Send + Sync>> {
     let mut transactions_to_check = Vec::new();
     let mut counts = BTreeMap::new();
     let mut after = None;
@@ -179,19 +176,24 @@ async fn due_in_transit_transactions(
         let Some(last) = transactions.last() else {
             break;
         };
-        after = Some(TransactionFilter::After(last.created_at.naive_utc(), last.id.clone()));
+        after = Some(TransactionFilter::After(last.created_at, last.id.clone()));
         let is_last_page = transactions.len() < config.scan_limit() as usize;
-        for (group, count) in in_transit_counts(&transactions, vault_addresses) {
+        let vault_addresses = deposit_address_lookup.get_deposit_address_map(&transactions).await?;
+        for (group, count) in in_transit_counts(&transactions, &vault_addresses) {
             *counts.entry(group).or_default() += count;
         }
         let enabled = transactions
             .into_iter()
-            .filter(|transaction| cross_chain::in_transit_swap_provider(transaction, vault_addresses).is_none_or(|provider| config.enabled_providers.contains(&provider)))
+            .map(|transaction| {
+                let provider = cross_chain::in_transit_swap_provider(&transaction, &vault_addresses);
+                (transaction, provider)
+            })
+            .filter(|(_, provider)| provider.is_none_or(|provider| config.enabled_providers.contains(&provider)))
             .collect::<Vec<_>>();
-        let ids = enabled.iter().map(|transaction| transaction.id.clone()).collect::<Vec<_>>();
+        let ids = enabled.iter().map(|(transaction, _)| transaction.id.clone()).collect::<Vec<_>>();
         let due = schedule.due(&ids, now).await?;
         let remaining = config.query_limit() - transactions_to_check.len();
-        transactions_to_check.extend(enabled.into_iter().filter(|transaction| due.contains(&transaction.id)).take(remaining));
+        transactions_to_check.extend(enabled.into_iter().filter(|(transaction, _)| due.contains(&transaction.id)).take(remaining));
         if is_last_page {
             break;
         }
@@ -199,7 +201,7 @@ async fn due_in_transit_transactions(
     Ok((transactions_to_check, counts))
 }
 
-fn final_swap_state(result: &SwapResult, created_at: DateTime<Utc>, cutoff: DateTime<Utc>) -> Option<(TransactionState, Option<TransactionSwapMetadata>)> {
+fn final_swap_state(result: &SwapResult, created_at: DateTime, cutoff: DateTime) -> Option<(TransactionState, Option<TransactionSwapMetadata>)> {
     let metadata = result.metadata.clone();
     match result.status.transaction_state() {
         Some(state) => Some((state, metadata)),
@@ -226,6 +228,12 @@ mod tests {
     use num_bigint::BigUint;
     use primitives::{HOUR, MINUTE, SwapProvider, TransactionId};
 
+    impl DepositAddressLookup for DepositAddressMap {
+        async fn get_deposit_address_map(&self, _transactions: &[Transaction]) -> Result<DepositAddressMap, Box<dyn Error + Send + Sync>> {
+            Ok(self.clone())
+        }
+    }
+
     #[tokio::test]
     async fn test_provider_checks_are_enabled_by_default() {
         let config = MemoryConfigRepository::new();
@@ -244,7 +252,7 @@ mod tests {
         let config = InTransitConfig::from_config(&config).await.unwrap();
         assert_eq!(config.enabled_providers, SwapperProvider::all().into_iter().filter(|provider| *provider != SwapProvider::Relay).collect());
 
-        let created_at = DateTime::<Utc>::UNIX_EPOCH;
+        let created_at = DateTime::UNIX_EPOCH;
         let mut transactions = (0..6)
             .map(|index| Transaction {
                 id: TransactionId::new(Chain::Ethereum, format!("{index:04}")),
@@ -278,7 +286,7 @@ mod tests {
         }
         let repository = MemoryTransactionsRepository::new(transactions, vec![]);
         let cacher = Arc::new(MemoryCheckScheduleCacher::default());
-        let now = Utc::now();
+        let now = DateTime::now();
         cacher
             .set_next_check("in_transit", TransactionId::new(Chain::Ethereum, "0007".to_string()).to_string(), (now + HOUR).timestamp() as f64)
             .await
@@ -292,7 +300,10 @@ mod tests {
 
         let (selected, _) = due_in_transit_transactions(&repository, &schedule, &config, now, &vault_addresses).await.unwrap();
 
-        assert_eq!(selected.iter().map(|transaction| transaction.id.hash.as_str()).collect::<Vec<_>>(), vec!["0008", "0009"]);
+        assert_eq!(
+            selected.iter().map(|(transaction, provider)| (transaction.id.hash.as_str(), *provider)).collect::<Vec<_>>(),
+            vec![("0008", Some(SwapProvider::Bridgers)), ("0009", None)]
+        );
         assert_eq!(cacher.checked_ids(), vec!["ethereum_0007", "ethereum_0008", "ethereum_0009"]);
     }
 
@@ -331,7 +342,7 @@ mod tests {
 
     #[test]
     fn test_final_swap_state_completed() {
-        let now = Utc::now();
+        let now = DateTime::now();
         let result = SwapResult {
             status: SwapStatus::Completed,
             ..SwapResult::pending()
@@ -344,7 +355,7 @@ mod tests {
 
     #[test]
     fn test_final_swap_state_failed() {
-        let now = Utc::now();
+        let now = DateTime::now();
         let result = SwapResult {
             status: SwapStatus::Failed,
             ..SwapResult::pending()
@@ -357,7 +368,7 @@ mod tests {
 
     #[test]
     fn test_final_swap_state_refunded() {
-        let now = Utc::now();
+        let now = DateTime::now();
         let result = SwapResult {
             status: SwapStatus::Refunded,
             ..SwapResult::pending()
@@ -370,15 +381,15 @@ mod tests {
 
     #[test]
     fn test_final_swap_state_pending_within_timeout() {
-        let now = Utc::now();
-        let cutoff = Utc::now() - HOUR;
+        let now = DateTime::now();
+        let cutoff = DateTime::now() - HOUR;
         assert!(final_swap_state(&SwapResult::pending(), now, cutoff).is_none());
     }
 
     #[test]
     fn test_final_swap_state_pending_past_timeout() {
-        let cutoff = Utc::now();
-        let created_at = Utc::now() - HOUR * 2;
+        let cutoff = DateTime::now();
+        let created_at = DateTime::now() - HOUR * 2;
         let Some((state, _)) = final_swap_state(&SwapResult::pending(), created_at, cutoff) else {
             panic!("timed out pending status should resolve");
         };
@@ -387,7 +398,7 @@ mod tests {
 
     #[test]
     fn test_final_swap_state_metadata_from_result() {
-        let now = Utc::now();
+        let now = DateTime::now();
         let result = SwapResult {
             status: SwapStatus::Completed,
             metadata: Some(TransactionSwapMetadata::new("bitcoin".into(), BigUint::from(50_000u64), "ethereum".into(), BigUint::from(2_500u64), SwapProvider::Thorchain)),

@@ -23,6 +23,7 @@ CREATE TABLE assets (
     is_earnable boolean NOT NULL default false,
     earn_apr float,
     has_image boolean NOT NULL default false,
+    has_candles boolean NOT NULL default false,
     has_price boolean NOT NULL default false,
 
     UNIQUE(id)
@@ -72,6 +73,7 @@ CREATE TABLE assets_addresses (
 
 CREATE INDEX assets_addresses_chain_idx ON assets_addresses (chain);
 CREATE INDEX assets_addresses_address_idx ON assets_addresses (address);
+CREATE INDEX assets_addresses_updated_at_idx ON assets_addresses (updated_at);
 
 SELECT diesel_manage_updated_at('assets_addresses');
 

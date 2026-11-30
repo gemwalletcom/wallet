@@ -1,3 +1,4 @@
+use crate::duration_formatter::GemDurationPart;
 use primitives::{Asset, SwapProvider, TransactionState, VerificationStatus};
 
 use crate::formatted_number::GemFormattedNumber;
@@ -32,7 +33,9 @@ pub enum GemInfoTitle {
     MinimumAmount,
     StakingReservedFees,
     Pending,
+    StakeActivating,
     StakeFrozenRequired,
+    Unstake,
     FundingApr,
     FundingPayments,
     LiquidationPrice,
@@ -56,7 +59,9 @@ pub struct GemInfoAmount {
 
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
 pub enum GemInfoDescription {
-    RegionUnavailable,
+    RegionUnavailable {
+        country: String,
+    },
     NetworkFee {
         network: String,
         symbol: String,
@@ -106,7 +111,11 @@ pub enum GemInfoDescription {
     },
     StakingReservedFees,
     Pending,
+    StakeActivating,
     StakeFrozenRequired,
+    AvailableIn {
+        remaining: Vec<GemDurationPart>,
+    },
     FundingApr,
     FundingPayments,
     LiquidationPrice,

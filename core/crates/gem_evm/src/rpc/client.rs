@@ -76,7 +76,7 @@ impl<C: Client + Clone> EthereumClient<C> {
             .map(|header| header.timestamp))
     }
 
-    pub async fn get_block_receipts(&self, block_number: u64) -> Result<Vec<TransactionReceipt>, JsonRpcError> {
+    pub async fn get_block_receipts(&self, block_number: u64) -> Result<Option<Vec<TransactionReceipt>>, JsonRpcError> {
         self.client.request(EthereumRpc::GetBlockReceipts { number: block_number }).await
     }
 
@@ -137,6 +137,10 @@ impl<C: Client + Clone> EthereumClient<C> {
             .await
     }
 
+    pub async fn get_nonce(&self, address: &str) -> Result<u64, Box<dyn std::error::Error + Send + Sync>> {
+        u64_from_str(&self.get_transaction_count(address).await?)
+    }
+
     pub async fn broadcast_transaction(&self, data: &str) -> Result<String, JsonRpcError> {
         self.client.request(EthereumRpc::SendRawTransaction { data: data.to_string() }).await
     }
@@ -155,7 +159,7 @@ impl<C: Client + Clone> EthereumClient<C> {
     }
 
     pub async fn batch_token_balance_calls(&self, address: &str, contracts: &[String]) -> Result<Vec<String>, Box<dyn std::error::Error + Sync + Send>> {
-        let data = hex::decode(format!("0x70a08231000000000000000000000000{:0>40}", address.strip_prefix("0x").unwrap_or(address)))?;
+        let data = hex::decode(format!("0x70a08231000000000000000000000000{:0>40}", address.trim_prefix("0x")))?;
         let requests: Vec<EthereumRpc> = contracts.iter().map(|contract| EthereumRpc::call(contract, data.clone())).collect();
         Ok(self.client.requests(requests).await?.take_all()?)
     }

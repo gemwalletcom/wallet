@@ -1,12 +1,13 @@
-use hex_lit::hex;
+use gem_encoding::decode_base58;
 use num_bigint::{BigInt, Sign};
+use primitives::decode_hex_literal;
 use primitives::{AssetId, Chain, Transaction};
 
 use crate::{MAYAN_CPI_PROXY_PROGRAM_ID, MAYAN_SWIFT_V2_PROGRAM_ID, WSOL_TOKEN_ADDRESS, models::Instruction};
 
 use super::{ParseContext, ParseContextExt, TransactionParser};
 
-const INIT_ORDER_DISCRIMINATOR: [u8; 8] = hex!("204c290c27a284db");
+const INIT_ORDER_DISCRIMINATOR: [u8; 8] = decode_hex_literal("204c290c27a284db");
 const SWIFT_PROGRAM_ACCOUNT_INDEX: usize = 0;
 const TRADER_ACCOUNT_INDEX: usize = 1;
 const ORDER_STATE_ACCOUNT_INDEX: usize = 3;
@@ -21,7 +22,7 @@ impl TransactionParser<ParseContext<'_>, Transaction> for MayanParser {
 
     fn parse(&self, context: &ParseContext<'_>) -> Option<Transaction> {
         let instruction = context.transaction.transaction.message.instructions.iter().find(|instruction| is_init_order(context, instruction))?;
-        let trader = instruction.accounts.get(TRADER_ACCOUNT_INDEX).and_then(|index| context.transaction.account_key(*index as usize))?.clone();
+        let trader = context.transaction.instruction_signer(instruction, TRADER_ACCOUNT_INDEX)?.clone();
         let (asset_id, value) = source_debit(context, instruction, &trader)?;
 
         context.make_swap_transaction(trader, MAYAN_CPI_PROXY_PROGRAM_ID, asset_id, value)
@@ -29,14 +30,14 @@ impl TransactionParser<ParseContext<'_>, Transaction> for MayanParser {
 }
 
 fn is_init_order(context: &ParseContext<'_>, instruction: &Instruction) -> bool {
-    if context.transaction.account_key(instruction.program_id_index).map(String::as_str) != Some(MAYAN_CPI_PROXY_PROGRAM_ID) {
+    if context.transaction.instruction_program(instruction) != Some(MAYAN_CPI_PROXY_PROGRAM_ID) {
         return false;
     }
-    if instruction.accounts.get(SWIFT_PROGRAM_ACCOUNT_INDEX).and_then(|index| context.transaction.account_key(*index as usize)).map(String::as_str) != Some(MAYAN_SWIFT_V2_PROGRAM_ID) {
+    if context.transaction.instruction_account(instruction, SWIFT_PROGRAM_ACCOUNT_INDEX).map(String::as_str) != Some(MAYAN_SWIFT_V2_PROGRAM_ID) {
         return false;
     }
 
-    bs58::decode(&instruction.data).into_vec().is_ok_and(|data| data.starts_with(&INIT_ORDER_DISCRIMINATOR))
+    decode_base58(&instruction.data).is_ok_and(|data| data.starts_with(&INIT_ORDER_DISCRIMINATOR))
 }
 
 fn source_debit(context: &ParseContext<'_>, instruction: &Instruction, trader: &str) -> Option<(AssetId, num_bigint::BigUint)> {
@@ -84,7 +85,6 @@ fn created_order_accounts_rent(context: &ParseContext<'_>, instruction: &Instruc
 
 #[cfg(test)]
 mod tests {
-    use chrono::DateTime;
     use num_bigint::BigUint;
     use primitives::{AssetId, Chain, JsonRpcResult, TransactionState, TransactionType};
 
@@ -95,7 +95,7 @@ mod tests {
 
     fn parse_transaction(payload: &str) -> Transaction {
         let result: JsonRpcResult<SingleTransaction> = serde_json::from_str(payload).unwrap();
-        let created_at = DateTime::from_timestamp(result.result.block_time, 0).unwrap();
+        let created_at = result.result.block_time;
         let transaction = BlockTransaction {
             meta: result.result.meta,
             transaction: result.result.transaction,

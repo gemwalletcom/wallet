@@ -27,10 +27,10 @@ import com.gemwallet.android.features.onboarding.presents.import_wallet.importWa
 import com.gemwallet.android.features.onboarding.presents.terms.acceptTermsScreen
 import com.gemwallet.android.features.transactions.presents.transaction.TransactionAction
 import com.gemwallet.android.features.wallet.presents.WalletSearchAction
+import com.gemwallet.android.features.wallet.presents.WalletsAction
 import com.gemwallet.android.ui.components.animation.navigationSlideTransition
 import com.gemwallet.android.ui.models.actions.AmountTransactionAction
 import com.gemwallet.android.ui.models.actions.ConfirmTransactionAction
-import com.gemwallet.android.ui.navigation.routes.SettingsAction
 import com.gemwallet.android.ui.navigation.routes.addAssetScreen
 import com.gemwallet.android.ui.navigation.routes.addressDetailsScreen
 import com.gemwallet.android.ui.navigation.routes.amount
@@ -212,12 +212,16 @@ fun WalletNavGraph(
             )
 
             walletsScreen(
-                onCreateWallet = navigator::openCreateWalletSecurityReminder,
-                onImportWallet = navigator::openImportWallet,
-                onEditWallet = navigator::openWalletDetail,
+                onAction = { action ->
+                    when (action) {
+                        WalletsAction.Create -> navigator.openCreateWalletSecurityReminder()
+                        WalletsAction.Import -> navigator.openImportWallet()
+                        is WalletsAction.Edit -> navigator.openWalletDetail(action.walletId)
+                        WalletsAction.Cancel -> onCancel()
+                    }
+                },
                 onSelectWallet = navigator::resetToWallet,
                 onBoard = navigator::resetToOnboarding,
-                onCancel = onCancel,
             )
 
             walletDetailScreen(
@@ -226,6 +230,9 @@ fun WalletNavGraph(
                 onSelectImage = { navigator.openWalletImage(it) },
                 onSecurityReminder = navigator::openWalletSecurityReminder,
                 onSecurityReminderAccepted = navigator::finishWalletSecurityReminder,
+                onPrivateKeyWarning = navigator::openPrivateKeyWarning,
+                onPrivateKeyWarningAccepted = navigator::finishPrivateKeyWarning,
+                onPrivateKeyAccount = navigator::openExportPrivateKey,
             )
 
             stake(
@@ -262,27 +269,9 @@ fun WalletNavGraph(
             )
 
             settingsScreen(
-                onAction = { action ->
-                    when (action) {
-                        SettingsAction.Currencies -> navigator.openCurrency()
-                        SettingsAction.Contacts -> navigator.openContacts()
-                        SettingsAction.Networks -> navigator.openChainListSettings()
-                        is SettingsAction.ChainSettings -> navigator.openChainSettings(action.chain)
-                        SettingsAction.ServiceStatus -> navigator.openServiceStatus()
-                        SettingsAction.PriceAlerts -> navigator.openPriceAlerts()
-                        is SettingsAction.SetPriceAlert -> navigator.openSetPriceAlert(action.assetId)
-                        is SettingsAction.SetPriceAlertComplete -> navigator.popWithToast(action.message)
-                        is SettingsAction.Chart -> navigator.openChart(action.assetId)
-                        SettingsAction.InAppNotifications -> navigator.openInAppNotifications()
-                        SettingsAction.DeveloperPayments -> navigator.openDeveloperPayments()
-                        is SettingsAction.Payment -> currentOnPayment(action.payload)
-                        is SettingsAction.OpenNotification -> navigator.openUrlAction(action.action)
-                        SettingsAction.Cancel -> onCancel()
-                    }
-                },
-                onOpenUrl = navigator::openNotificationUrl,
-                routeMessage = navigator::routeMessage,
-                onRouteMessageShown = navigator::clearRouteMessage,
+                navigator = navigator,
+                onPayment = { currentOnPayment(it) },
+                onCancel = onCancel,
             )
 
             contactsScreen(

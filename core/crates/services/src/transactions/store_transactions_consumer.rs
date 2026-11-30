@@ -3,10 +3,10 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::{collections::HashMap, error::Error};
 
-use async_trait::async_trait;
 use futures::{StreamExt, TryStreamExt, stream};
 use gem_tracing::info_with_fields;
-use primitives::{AssetAddress, AssetIdVecExt, AssetPriceMetadata, Chain, DeviceSubscription, NFTAssetId, NFTChain, Transaction, TransactionId, TransactionState, TransactionType};
+use nft::NFTChain;
+use primitives::{AssetAddress, AssetIdVecExt, AssetPriceMetadata, Chain, DeviceSubscription, NFTAssetId, Transaction, TransactionId, TransactionState, TransactionType};
 use storage::AssetFilter;
 use streamer::{AssetId, NotificationsPayload, QueueName, StreamProducerQueue, TransactionNotificationType, TransactionsPayload, WalletStreamEvent, WalletStreamPayload, consumer::MessageConsumer};
 use swapper::SwapperProvider;
@@ -33,7 +33,6 @@ pub struct StoreTransactionsConsumer {
     pub(crate) subscription_lookup: Arc<SubscriptionLookup>,
 }
 
-#[async_trait]
 impl MessageConsumer<TransactionsPayload, usize> for StoreTransactionsConsumer {
     async fn should_consume(&self, _payload: &TransactionsPayload) -> Result<bool, Box<dyn Error + Send + Sync>> {
         Ok(true)
@@ -58,15 +57,17 @@ impl StoreTransactionsConsumer {
             return Ok(0);
         }
 
-        let (deposit_addresses, send_addresses) = tokio::try_join!(self.vault_client.get_deposit_address_map(), self.vault_client.get_send_address_map())?;
-        let transactions = Self::subscribed_transactions_for_storage(config, payload.transactions, &subscriptions, &deposit_addresses, &send_addresses, &payload.notification_type);
+        let send_addresses = self.vault_client.get_send_address_map().await?;
+        let transactions = Self::subscribed_transactions_for_storage(config, payload.transactions, &subscriptions, &send_addresses);
+        let deposit_addresses = self.vault_client.get_deposit_address_map(&transactions).await?;
+        let transactions = Self::transactions_for_storage(transactions, &deposit_addresses, &send_addresses, &payload.notification_type);
         if transactions.is_empty() {
             info_with_fields!("transaction storage skipped", chain = payload.chain.as_ref(), stage = "transaction_filters", subscriptions = subscriptions.len());
             return Ok(0);
         }
         self.vault_client.add_deposit_ids(in_transit_deposit_ids(&transactions, &deposit_addresses)).await?;
 
-        let assets = self.get_existing_assets_and_fetch_missing(config, &transactions).await?;
+        let assets = self.get_existing_assets_and_queue_missing(config, &transactions).await?;
         let subscribed_transactions = Self::subscribed_transactions(config, &subscriptions, &transactions, &assets);
         let transactions_map = subscribed_transactions.iter().map(|(_, transaction)| (transaction.id.clone(), (*transaction).clone())).collect::<HashMap<_, _>>();
         if transactions_map.is_empty() {
@@ -98,7 +99,7 @@ impl StoreTransactionsConsumer {
         if transactions.is_empty() {
             return Ok(());
         }
-        let (deposit_addresses, send_addresses) = tokio::try_join!(self.vault_client.get_deposit_address_map(), self.vault_client.get_send_address_map())?;
+        let (deposit_addresses, send_addresses) = tokio::try_join!(self.vault_client.get_deposit_address_map(&transactions), self.vault_client.get_send_address_map())?;
         let transactions = Self::transactions_for_storage(transactions, &deposit_addresses, &send_addresses, notification_type);
         if transactions.is_empty() {
             return Ok(());
@@ -122,16 +123,9 @@ impl StoreTransactionsConsumer {
         self.subscription_lookup.get(chain, addresses).await
     }
 
-    fn subscribed_transactions_for_storage(
-        config: &StoreTransactionsConsumerConfig,
-        transactions: Vec<Transaction>,
-        subscriptions: &[DeviceSubscription],
-        deposit_addresses: &DepositAddressMap,
-        send_addresses: &SendAddressMap,
-        notification_type: &TransactionNotificationType,
-    ) -> Vec<Transaction> {
-        let subscription_addresses: HashSet<_> = subscriptions.iter().map(|subscription| &subscription.address).collect();
-        Self::transactions_for_storage(transactions, deposit_addresses, send_addresses, notification_type)
+    fn subscribed_transactions_for_storage(config: &StoreTransactionsConsumerConfig, transactions: Vec<Transaction>, subscriptions: &[DeviceSubscription], send_addresses: &SendAddressMap) -> Vec<Transaction> {
+        let subscription_addresses = subscriptions.iter().map(|subscription| subscription.address.clone()).collect::<Vec<_>>();
+        transactions
             .into_iter()
             .filter(|transaction| config.is_transaction_within_asset_transfer_limit(transaction))
             .filter(|transaction| {
@@ -140,10 +134,11 @@ impl StoreTransactionsConsumer {
                     .iter()
                     .any(|address| subscription_addresses.contains(address) && !cross_chain::is_received_from_vault(transaction, address, send_addresses))
             })
+            .map(|transaction| transaction.with_asset_transfers_for(&subscription_addresses))
             .collect()
     }
 
-    async fn get_existing_assets_and_fetch_missing(&self, config: &StoreTransactionsConsumerConfig, transactions: &[Transaction]) -> Result<HashMap<AssetId, AssetPriceMetadata>, Box<dyn Error + Send + Sync>> {
+    async fn get_existing_assets_and_queue_missing(&self, config: &StoreTransactionsConsumerConfig, transactions: &[Transaction]) -> Result<HashMap<AssetId, AssetPriceMetadata>, Box<dyn Error + Send + Sync>> {
         let asset_ids: Vec<AssetId> = transactions.iter().flat_map(Transaction::asset_ids).collect::<HashSet<_>>().into_iter().collect();
         let nft_asset_ids: Vec<NFTAssetId> = transactions.iter().filter_map(Transaction::nft_asset_id).collect::<HashSet<_>>().into_iter().collect();
 
@@ -167,7 +162,7 @@ impl StoreTransactionsConsumer {
         subscriptions
             .iter()
             .flat_map(|subscription| transactions.iter().map(move |transaction| (subscription, transaction)))
-            .filter(|(subscription, transaction)| transaction.addresses().contains(&subscription.address))
+            .filter(|(subscription, transaction)| Self::is_subscription_transaction(subscription, transaction))
             .filter(|(_, transaction)| transaction.asset_ids().iter().all(|id| assets.get(id).is_some_and(|asset| asset.asset.is_enabled_for_transactions())))
             .filter(|(subscription, transaction)| {
                 let transaction = transaction.finalize(vec![subscription.address.clone()]);
@@ -176,6 +171,14 @@ impl StoreTransactionsConsumer {
                     .is_some_and(|asset_price| !config.is_transaction_insufficient_amount(&transaction, &asset_price.asset.asset, asset_price.price, config.min_amount_usd))
             })
             .collect()
+    }
+
+    fn is_subscription_transaction(subscription: &DeviceSubscription, transaction: &Transaction) -> bool {
+        let assets_addresses = transaction.assets_addresses();
+        if assets_addresses.is_empty() {
+            return transaction.addresses().contains(&subscription.address);
+        }
+        assets_addresses.iter().any(|asset_address| asset_address.address == subscription.address)
     }
 
     fn assets_addresses(subscribed_transactions: &[(&DeviceSubscription, &Transaction)], assets: &HashMap<AssetId, AssetPriceMetadata>) -> Vec<AssetAddress> {
@@ -377,7 +380,7 @@ mod tests {
     };
     use num_bigint::BigUint;
     use primitives::{
-        Asset, AssetId, Device, JsonRpcResult, SwapProvider, TransactionPerpetualMetadata, TransactionSwapMetadata, TransactionSwapReferralFee, WalletId,
+        Asset, AssetId, DateTime, Device, JsonRpcResult, SwapProvider, TransactionPerpetualMetadata, TransactionSwapMetadata, TransactionSwapReferralFee, WalletId,
         asset_constants::SOLANA_USDC_ASSET_ID,
         contract_constants::{SOLANA_MAYAN_CPI_PROXY_PROGRAM_ID, SOLANA_RELAY_DEPOSITORY_PROGRAM_ID},
         known_assets::HYPERCORE_PERPETUAL_USDC,
@@ -404,7 +407,7 @@ mod tests {
     #[test]
     fn test_chainflip_solana_vault_swap_enters_cross_chain_processing() {
         let response: JsonRpcResult<BlockTransaction> = serde_json::from_str(include_str!("../../../gem_solana/testdata/chainflip_vault_swap.json")).unwrap();
-        let transaction = map_transaction(&response.result, 1772283531).unwrap();
+        let transaction = map_transaction(&response.result, DateTime::from_timestamp(1_772_283_531)).unwrap();
         let mut deposit_addresses = DepositAddressMap::from([("J88B7gmadHzTNGiy54c9Ms8BsEXNdB2fntFyhKpk3qoT".to_string(), SwapProvider::Chainflip)]);
         let transactions = StoreTransactionsConsumer::transactions_for_storage(vec![transaction], &deposit_addresses, &SendAddressMap::new(), &TransactionNotificationType::NewTransaction);
 
@@ -464,10 +467,7 @@ mod tests {
     #[test]
     fn test_subscribed_transactions_asset_filter() {
         let config = StoreTransactionsConsumerConfig::mock();
-        let subscriptions = vec![DeviceSubscription {
-            address: "0xfrom".to_string(),
-            ..DeviceSubscription::mock()
-        }];
+        let subscriptions = vec![DeviceSubscription::mock("0xfrom")];
         let asset = |asset: Asset, is_enabled: bool| {
             let mut basic = asset.as_basic_primitive();
             basic.properties.is_enabled = is_enabled;
@@ -489,12 +489,34 @@ mod tests {
     }
 
     #[test]
+    fn test_subscribed_transactions_linked_addresses() {
+        let config = StoreTransactionsConsumerConfig::mock();
+        let subscriptions = vec![DeviceSubscription::mock("0xfrom"), DeviceSubscription::mock("0xto")];
+        let assets = HashMap::from([(Asset::mock_eth().id, AssetPriceMetadata::mock())]);
+        let transactions = vec![
+            Transaction::mock(),
+            Transaction::mock_with_params(Asset::mock_eth().id, TransactionType::TokenApproval, BigUint::from(1u32)),
+            Transaction::mock_with_params(Asset::mock_eth().id, TransactionType::Swap, BigUint::from(1u32)),
+        ];
+
+        let subscribed = StoreTransactionsConsumer::subscribed_transactions(&config, &subscriptions, &transactions, &assets);
+
+        assert_eq!(
+            subscribed.iter().map(|(subscription, transaction)| (subscription.address.as_str(), transaction.transaction_type.clone())).collect::<Vec<_>>(),
+            vec![
+                ("0xfrom", TransactionType::Transfer),
+                ("0xfrom", TransactionType::TokenApproval),
+                ("0xfrom", TransactionType::Swap),
+                ("0xto", TransactionType::Transfer),
+                ("0xto", TransactionType::Swap),
+            ]
+        );
+    }
+
+    #[test]
     fn test_subscribed_transactions_for_storage_skip_swap_payouts() {
         let config = StoreTransactionsConsumerConfig::mock();
-        let subscriptions = vec![DeviceSubscription {
-            address: "0xuser".to_string(),
-            ..DeviceSubscription::mock()
-        }];
+        let subscriptions = vec![DeviceSubscription::mock("0xuser")];
         let payout = Transaction::mock_with_asset_transfers(vec![TransactionAssetTransfer {
             asset_id: AssetId::from_chain(Chain::Ethereum),
             from: "0xvault".to_string(),
@@ -502,15 +524,33 @@ mod tests {
             value: BigUint::from(1u32),
         }]);
         let send_addresses = SendAddressMap::from([("0xvault".to_string(), SwapProvider::Mayan)]);
-        let notification_type = TransactionNotificationType::NewTransaction;
 
+        assert_eq!(StoreTransactionsConsumer::subscribed_transactions_for_storage(&config, vec![payout.clone()], &subscriptions, &SendAddressMap::new()).len(), 1);
+        assert_eq!(StoreTransactionsConsumer::subscribed_transactions_for_storage(&config, vec![payout], &subscriptions, &send_addresses).len(), 0);
+    }
+
+    #[test]
+    fn test_subscribed_transactions_for_storage_keep_subscribed_transfers() {
+        let config = StoreTransactionsConsumerConfig {
+            max_asset_transfer_count: 15,
+            ..StoreTransactionsConsumerConfig::mock()
+        };
+        let subscriptions = ["0xuser1", "0xuser2", "0xuser3"].map(DeviceSubscription::mock).to_vec();
+        let transfer = |index: usize| TransactionAssetTransfer {
+            asset_id: AssetId::from_chain(Chain::Ethereum),
+            from: "0xexchange".to_string(),
+            to: format!("0xuser{index}"),
+            value: BigUint::from(index),
+        };
+        let batch = Transaction::mock_with_asset_transfers((1..=15).map(transfer).collect());
+
+        let transactions = StoreTransactionsConsumer::subscribed_transactions_for_storage(&config, vec![batch], &subscriptions, &SendAddressMap::new());
+
+        assert_eq!(transactions.len(), 1);
+        assert_eq!(transactions[0].assets_addresses().len(), 4);
         assert_eq!(
-            StoreTransactionsConsumer::subscribed_transactions_for_storage(&config, vec![payout.clone()], &subscriptions, &DepositAddressMap::new(), &SendAddressMap::new(), &notification_type).len(),
-            1
-        );
-        assert_eq!(
-            StoreTransactionsConsumer::subscribed_transactions_for_storage(&config, vec![payout], &subscriptions, &DepositAddressMap::new(), &send_addresses, &notification_type).len(),
-            0
+            subscriptions.iter().map(|subscription| transactions[0].finalize(vec![subscription.address.clone()]).value).collect::<Vec<_>>(),
+            [1u32, 2, 3].map(BigUint::from)
         );
     }
 
@@ -672,15 +712,18 @@ mod tests {
             TransactionState::Confirmed
         );
 
-        let pending = Transaction {
-            state: TransactionState::Pending,
-            memo: Some("=:ETH.USDT:0x858734a6353C9921a78fB3c937c8E20Ba6f36902:1635978e6/1/0".to_string()),
-            ..Transaction::mock()
-        };
-        assert_eq!(
-            StoreTransactionsConsumer::transactions_for_storage(vec![pending], &DepositAddressMap::new(), &SendAddressMap::new(), &TransactionNotificationType::NewTransaction)[0].state,
-            TransactionState::Pending
-        );
+        for state in [TransactionState::Pending, TransactionState::Failed, TransactionState::Reverted] {
+            let unconfirmed_cross_chain_swap = Transaction {
+                state,
+                transaction_type: TransactionType::Swap,
+                to: near_vault.clone(),
+                ..Transaction::mock()
+            };
+            assert_eq!(
+                StoreTransactionsConsumer::transactions_for_storage(vec![unconfirmed_cross_chain_swap], &deposit_addresses, &SendAddressMap::new(), &TransactionNotificationType::NewTransaction)[0].state,
+                state
+            );
+        }
 
         let near_intents = Transaction { to: near_vault, ..Transaction::mock() };
         assert_eq!(
@@ -732,14 +775,14 @@ mod tests {
 
     #[test]
     fn test_unique_subscriptions_per_device() {
-        let multicoin = DeviceSubscription::mock();
+        let multicoin = DeviceSubscription::mock("0xABC");
         let single = DeviceSubscription {
             wallet_id: WalletId::Single(Chain::Ethereum, "0xABC".to_string()),
-            ..DeviceSubscription::mock()
+            ..DeviceSubscription::mock("0xABC")
         };
         let view = DeviceSubscription {
             wallet_id: WalletId::View(Chain::Ethereum, "0xABC".to_string()),
-            ..DeviceSubscription::mock()
+            ..DeviceSubscription::mock("0xABC")
         };
 
         let result = StoreTransactionsConsumer::unique_subscriptions_per_device(vec![view.clone(), single.clone(), multicoin.clone()]);
@@ -760,7 +803,7 @@ mod tests {
                 ..Device::mock()
             },
             wallet_id: WalletId::View(Chain::Ethereum, "0xABC".to_string()),
-            ..DeviceSubscription::mock()
+            ..DeviceSubscription::mock("0xABC")
         };
         let result = StoreTransactionsConsumer::unique_subscriptions_per_device(vec![multicoin, other_device]);
         assert_eq!(result.len(), 2);

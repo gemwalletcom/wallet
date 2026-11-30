@@ -14,7 +14,6 @@ import Primitives
 import PrimitivesComponents
 import Style
 import SwiftUI
-import UIKit
 
 @Observable
 @MainActor
@@ -94,9 +93,9 @@ public final class ContactAddressEditorSceneViewModel {
         GemContactAddressField.memo.title
     }
 
-    var networkSelectorModel: NetworkSelectorViewModel {
-        NetworkSelectorViewModel(
-            state: .data(.plain(chains)),
+    var networkSelectorModel: SelectableListViewModel<Chain> {
+        SelectableListViewModel(
+            networks: .data(.plain(chains)),
             selectedItems: [chain],
             selectionType: .checkmark,
             title: GemContactAddressField.network.title,
@@ -125,14 +124,17 @@ extension ContactAddressEditorSceneViewModel {
     }
 
     func onSelectPaste() {
-        guard let text = UIPasteboard.general.string else { return }
+        guard let text = Clipboard.paste() else { return }
         onScan(text)
     }
 
     func onScan(_ result: String) {
         let scan = service.scannedAddress(input: result)
-        addressInputModel.update(text: scan.address)
         session = session.onScanned(scan: scan)
+        if chain != Chain(core: session.chain) {
+            addressInputModel.chain = Chain(core: session.chain)
+        }
+        addressInputModel.update(text: scan.address)
     }
 
     func complete() {

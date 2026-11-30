@@ -1,5 +1,6 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
+import Components
 import GemstonePrimitives
 import Primitives
 import PrimitivesComponents
@@ -42,14 +43,8 @@ struct AmountNavigationStack: View {
                     placement: .topBarLeading,
                 )
             }
-            .navigationDestination(for: ConfirmTransferInput.self) {
-                ConfirmTransferNavigationView(
-                    model: viewModelFactory.confirmTransferScene(
-                        wallet: wallet,
-                        data: $0.data,
-                        onComplete: onComplete,
-                    ),
-                )
+            .navigationDestination(keyedBy: ConfirmTransferInput.self) {
+                ConfirmTransferDestination(wallet: wallet, data: $0.data, onComplete: onComplete)
             }
         }
     }

@@ -2,25 +2,26 @@ use std::str::FromStr;
 
 use strum::IntoEnumIterator;
 
-use number_formatter::BigNumberFormatter;
+use number_formatter::{BigNumberFormatter, ValueStyle};
 use primitives::{
-    AddressName, Asset, AssetId, AssetPrice, AssetType, BlockExplorerLink, Chain, ChainAsset, Currency, OptionStringExt, PerpetualDirection, Price, Transaction, TransactionDirection, TransactionExtended, TransactionListItem,
-    TransactionNFTTransferMetadata, TransactionResourceTypeMetadata, TransactionState, TransactionSwapMetadata, TransactionType, TransactionWalletConnectMetadata, TransactionsFilter, TransferDataOutputAction, WalletType,
+    AddressFormatStyle, AddressName, Asset, AssetId, AssetPrice, AssetType, BlockExplorerLink, Chain, ChainAsset, Currency, OptionStringExt, PerpetualDirection, Price, Transaction, TransactionDirection, TransactionExtended,
+    TransactionListItem, TransactionNFTTransferMetadata, TransactionResourceTypeMetadata, TransactionState, TransactionSwapMetadata, TransactionType, TransactionWalletConnectMetadata, TransactionsFilter, TransferDataOutputAction,
+    WalletType,
 };
 
 use super::model::{
-    GemAmountSign, GemHeaderAmount, GemSwapAgain, GemSwapProgress, GemSwapProgressRow, GemSwapProgressStep, GemTransactionAmount, GemTransactionBadge, GemTransactionDetailRow, GemTransactionDetailRows, GemTransactionDetailSection,
+    GemAmountSign, GemHeaderAmount, GemSwapAgain, GemSwapProgress, GemSwapProgressRow, GemSwapProgressStep, GemTransactionAmount, GemTransactionBadge, GemTransactionDetailItem, GemTransactionDetailRow, GemTransactionDetailRows,
     GemTransactionDetails, GemTransactionFeeRow, GemTransactionFilter, GemTransactionHeader, GemTransactionHeaderAction, GemTransactionHeaderKind, GemTransactionParticipantRole, GemTransactionRow, GemTransactionRowSubtitle,
     GemTransactionRowValue, GemTransactionStateTone, GemTransactionStatus, GemTransactionSubtitle, GemTransactionTitle, GemTransactionValue,
 };
-use crate::address_formatter::{GemAddressFormatStyle, format_address};
+use crate::address_formatter::format_address;
 use crate::config::image::GemImage;
 use crate::duration_formatter::estimated_duration_parts;
 use crate::formatted_number::{GemFormattedNumber, GemValueTone};
 use crate::models::asset::wallet_default_assets;
 use crate::models::custom_types::GemBigUint;
-use crate::models::list::{GemAddressRow, GemInfoTopic, GemListRow, GemListRowTitle};
-use crate::precision::{GemCurrencyStyle, GemValueStyle};
+use crate::models::list::{GemAddressRow, GemGroup, GemInfoTopic, GemListItem, GemListRow, GemListRowTitle};
+use crate::precision::GemCurrencyStyle;
 use crate::services::assets::icon::asset_icon;
 use crate::services::assets::icon::{GemAssetIcon, GemAssetIconImage};
 use crate::services::assets::rules::{fee_amount, fiat_amount_of};
@@ -141,8 +142,31 @@ pub fn participant(extended: &TransactionExtended, link: impl FnOnce(&str) -> Bl
             address.clone(),
             name.as_ref().map(|name| name.name.as_str()),
             &link(&address),
+            AddressFormatStyle::Medium,
         )
     })
+}
+
+fn memo(transaction: &Transaction) -> Option<String> {
+    match transaction.transaction_type {
+        TransactionType::Transfer | TransactionType::TransferNFT => transaction.memo.clone().non_empty(),
+        TransactionType::Swap
+        | TransactionType::TokenApproval
+        | TransactionType::StakeDelegate
+        | TransactionType::StakeUndelegate
+        | TransactionType::StakeRewards
+        | TransactionType::StakeRedelegate
+        | TransactionType::StakeWithdraw
+        | TransactionType::StakeFreeze
+        | TransactionType::StakeUnfreeze
+        | TransactionType::AssetActivation
+        | TransactionType::SmartContractCall
+        | TransactionType::PerpetualOpenPosition
+        | TransactionType::PerpetualClosePosition
+        | TransactionType::PerpetualModifyPosition
+        | TransactionType::EarnDeposit
+        | TransactionType::EarnWithdraw => None,
+    }
 }
 
 fn contact_memo(transaction: &Transaction) -> Option<String> {
@@ -178,7 +202,7 @@ pub fn detail_rows(extended: &TransactionExtended, wallet_type: WalletType, part
         participant,
         provider_name: details.provider_name,
         provider_contract: transaction.contract.clone().non_empty(),
-        memo: transaction.memo.clone().non_empty(),
+        memo: memo(transaction),
         resource: resource(transaction),
         rate: swap_rate(extended),
         pnl: details.pnl.map(GemFormattedNumber::signed_usd),
@@ -200,80 +224,111 @@ fn fee_row(fee: &GemTransactionAmount, currency: Currency) -> GemTransactionFeeR
     }
 }
 
-pub fn detail_sections(rows: &GemTransactionDetailRows) -> Vec<GemTransactionDetailSection> {
+pub fn detail_sections(rows: &GemTransactionDetailRows) -> Vec<GemGroup> {
     use GemTransactionDetailRow::*;
-    let list = |row: GemListRow| Row { row };
+    let list = |id: &str, row: GemListRow| detail_item(id, Row { row });
     let details = [
-        Some(list(GemListRow::Date {
-            title: GemListRowTitle::Date,
-            date: rows.created_at,
-        })),
-        Some(list(status_row(rows))),
+        Some(list(
+            "date",
+            GemListRow::Date {
+                title: GemListRowTitle::Date,
+                date: rows.created_at,
+            },
+        )),
+        Some(list("status", status_row(rows))),
         rows.estimated_confirmation_seconds.and_then(|seconds| estimated_duration_parts(i64::from(seconds))).map(|parts| {
-            list(GemListRow::Duration {
-                title: GemListRowTitle::EstimatedConfirmation,
-                parts,
-                info: Some(GemInfoTopic::EstimatedConfirmation { chain: rows.asset.chain() }),
-                estimate: true,
-            })
+            list(
+                "estimated_confirmation",
+                GemListRow::Duration {
+                    title: GemListRowTitle::EstimatedConfirmation,
+                    parts,
+                    info: Some(GemInfoTopic::EstimatedConfirmation { chain: rows.asset.chain() }),
+                    estimate: true,
+                },
+            )
         }),
-        rows.participant.clone().map(|row| Participant { row }),
-        rows.memo.clone().non_empty().map(|memo| list(GemListRow::memo(memo.clone(), Some(memo)))),
+        rows.participant.clone().map(|row| detail_item("participant", Participant { row })),
+        rows.memo.clone().non_empty().map(|memo| list("memo", GemListRow::memo(memo.clone(), Some(memo)))),
         rows.resource.map(|resource| {
-            list(GemListRow::Label {
-                title: GemListRowTitle::Resource,
-                text: GemLocalizedText::Resource { resource },
-                tone: GemValueTone::Plain,
-                info: None,
-                progress: false,
-            })
+            list(
+                "resource",
+                GemListRow::Label {
+                    title: GemListRowTitle::Resource,
+                    text: GemLocalizedText::Resource { resource },
+                    tone: GemValueTone::Plain,
+                    info: None,
+                    progress: false,
+                },
+            )
         }),
         rows.rate.clone().map(|rate| {
-            list(GemListRow::Rate {
-                title: GemListRowTitle::Rate,
-                rate: rate.direct,
-                inverse: Some(rate.inverse),
-            })
+            list(
+                "rate",
+                GemListRow::Rate {
+                    title: GemListRowTitle::Rate,
+                    rate: rate.direct,
+                    inverse: Some(rate.inverse),
+                },
+            )
         }),
-        Some(list(GemListRow::Network {
-            title: GemListRowTitle::Network,
-            chain: rows.asset.chain(),
-            name: ChainAsset::from_chain(rows.asset.chain()).network_name,
-        })),
+        Some(list(
+            "network",
+            GemListRow::Network {
+                title: GemListRowTitle::Network,
+                chain: rows.asset.chain(),
+                name: ChainAsset::from_chain(rows.asset.chain()).network_name,
+            },
+        )),
         rows.provider_name.clone().map(|name| {
-            list(GemListRow::Provider {
-                title: GemListRowTitle::Provider,
-                name,
-                contract: rows.provider_contract.clone(),
-            })
+            list(
+                "provider",
+                GemListRow::Provider {
+                    title: GemListRowTitle::Provider,
+                    name,
+                    contract: rows.provider_contract.clone(),
+                },
+            )
         }),
         rows.pnl.clone().map(|pnl| {
-            list(GemListRow::Amount {
-                title: GemListRowTitle::Pnl,
-                amount: pnl,
-                info: None,
-            })
+            list(
+                "pnl",
+                GemListRow::Amount {
+                    title: GemListRowTitle::Pnl,
+                    amount: pnl,
+                    info: None,
+                },
+            )
         }),
         rows.price.clone().map(|price| {
-            list(GemListRow::Amount {
-                title: GemListRowTitle::Price,
-                amount: price,
-                info: None,
-            })
+            list(
+                "price",
+                GemListRow::Amount {
+                    title: GemListRowTitle::Price,
+                    amount: price,
+                    info: None,
+                },
+            )
         }),
     ];
     [
-        vec![Header { header: rows.header.clone() }],
-        rows.swap_progress.clone().map(|progress| SwapProgress { progress }).into_iter().collect(),
-        rows.swap_again.clone().map(|swap| SwapAgain { title: GemLocalizedText::SwapAgain, swap }).into_iter().collect(),
-        details.into_iter().flatten().collect(),
-        vec![Fee { row: fee_list_row(&rows.fee_row) }],
-        vec![list(GemListRow::explorer(&rows.explorer))],
+        ("header", vec![detail_item("header", Header { header: rows.header.clone() })]),
+        ("swap_progress", rows.swap_progress.clone().map(|progress| detail_item("swap_progress", SwapProgress { progress })).into_iter().collect()),
+        (
+            "swap_again",
+            rows.swap_again.clone().map(|swap| detail_item("swap_again", SwapAgain { title: GemLocalizedText::SwapAgain, swap })).into_iter().collect(),
+        ),
+        ("details", details.into_iter().flatten().collect()),
+        ("fee", vec![detail_item("fee", Fee { row: fee_list_row(&rows.fee_row) })]),
+        ("explorer", vec![list("explorer", GemListRow::explorer(&rows.explorer))]),
     ]
     .into_iter()
-    .filter(|rows| !rows.is_empty())
-    .map(|rows| GemTransactionDetailSection { rows })
+    .filter(|(_, items)| !items.is_empty())
+    .map(|(id, items)| GemGroup::with_title(id.to_string(), None, items.into_iter().map(|item| GemListItem::TransactionDetail { item }).collect()))
     .collect()
+}
+
+fn detail_item(id: &str, row: GemTransactionDetailRow) -> GemTransactionDetailItem {
+    GemTransactionDetailItem { id: id.to_string(), row }
 }
 
 fn fee_list_row(fee: &GemTransactionFeeRow) -> GemListRow {
@@ -348,7 +403,7 @@ pub fn status(state: TransactionState) -> GemTransactionStatus {
 fn participant_name(item: &TransactionListItem, address: &str) -> String {
     address_name(&item.from_address, &item.to_address, address)
         .map(|name| name.name)
-        .unwrap_or_else(|| format_address(address, Some(item.transaction.asset_id.chain), GemAddressFormatStyle::Short))
+        .unwrap_or_else(|| format_address(address, Some(item.transaction.asset_id.chain), AddressFormatStyle::Short))
 }
 
 fn value_tone(value: &GemTransactionRowValue) -> GemValueTone {
@@ -364,7 +419,7 @@ fn value_tone(value: &GemTransactionRowValue) -> GemValueTone {
 
 fn amount_value(sign: GemAmountSign, value: &GemBigUint, asset: &Asset) -> GemTransactionRowValue {
     GemTransactionRowValue::Number {
-        number: sign.amount(value, asset, GemValueStyle::Short),
+        number: sign.amount(value, asset, ValueStyle::Short),
     }
 }
 
@@ -386,9 +441,9 @@ fn row_value(item: &TransactionListItem, value: GemTransactionValue) -> GemTrans
     }
 }
 
-pub fn header_amount(amount: GemTransactionAmount, currency: &Currency, shows_fiat: bool) -> GemHeaderAmount {
+pub fn header_amount(amount: GemTransactionAmount, style: ValueStyle, currency: &Currency, shows_fiat: bool) -> GemHeaderAmount {
     GemHeaderAmount {
-        amount: amount.sign.amount(&amount.value, &amount.asset, GemValueStyle::Auto),
+        amount: amount.sign.amount(&amount.value, &amount.asset, style),
         fiat: fiat_amount_of(&amount.asset, &amount.value, amount.price.map(|price| price.price), currency.clone(), GemCurrencyStyle::Currency).filter(|_| shows_fiat),
         icon: asset_icon(&amount.asset.id),
         asset: amount.asset,
@@ -397,13 +452,13 @@ pub fn header_amount(amount: GemTransactionAmount, currency: &Currency, shows_fi
 
 fn header(extended: &TransactionExtended, currency: &Currency) -> GemTransactionHeader {
     let transaction = &extended.transaction;
-    let amount = |shows_fiat: bool| GemTransactionHeader::amount(header_amount(transaction_amount(extended, value_sign(transaction)), currency, shows_fiat));
+    let amount = |shows_fiat: bool| GemTransactionHeader::amount(header_amount(transaction_amount(extended, value_sign(transaction)), ValueStyle::Auto, currency, shows_fiat));
     match header_kind(transaction) {
         GemTransactionHeaderKind::Amount { shows_fiat } => amount(shows_fiat),
         GemTransactionHeaderKind::Swap => match (swap_leg(extended, SwapLeg::From, GemAmountSign::None), swap_leg(extended, SwapLeg::To, GemAmountSign::None)) {
             (Some(from), Some(to)) => GemTransactionHeader::Swap {
-                from: header_amount(from, currency, true),
-                to: header_amount(to, currency, true),
+                from: header_amount(from, ValueStyle::Auto, currency, true),
+                to: header_amount(to, ValueStyle::Auto, currency, true),
             },
             _ => amount(true),
         },
@@ -705,7 +760,7 @@ fn swap_progress(extended: &TransactionExtended, metadata: Option<&TransactionSw
         transfer: GemSwapProgressRow::new(
             GemListRowTitle::Transfer,
             GemLocalizedText::AmountOnNetwork {
-                amount: GemFormattedNumber::asset_amount(&metadata.from_value.clone().into(), from_asset, GemValueStyle::Auto),
+                amount: GemFormattedNumber::asset_amount(&metadata.from_value.clone().into(), from_asset, ValueStyle::Auto),
                 network: ChainAsset::from_chain(from_asset.chain()).network_name,
             },
             transfer,
@@ -768,6 +823,17 @@ pub fn pending_activity_filters() -> TransactionsFilter {
 mod tests {
     use crate::formatted_number::GemNumberNotation;
     use crate::models::list::GemRowMenuItem;
+
+    fn detail_items(section: super::GemGroup) -> Vec<super::GemTransactionDetailItem> {
+        section
+            .items
+            .into_iter()
+            .filter_map(|item| match item {
+                super::GemListItem::TransactionDetail { item } => Some(item),
+                _ => None,
+            })
+            .collect()
+    }
 
     #[test]
     fn test_only_transfers_badge_their_direction() {
@@ -832,8 +898,7 @@ mod tests {
 
     use super::super::model::GemSwapProgressMarker;
     use super::*;
-    use chrono::Utc;
-    use primitives::{Chain, Resource, TransactionPerpetualMetadata};
+    use primitives::{Chain, DateTime, Resource, TransactionPerpetualMetadata};
 
     fn signing_details(extended: &TransactionExtended) -> GemTransactionDetails {
         details(extended, WalletType::Multicoin)
@@ -997,7 +1062,7 @@ mod tests {
         let link = |address: &str| BlockExplorerLink::mock_with_address(address);
 
         let unnamed = participant(&extended, link).expect("a transfer has a participant");
-        let short = format_address(&unnamed.address, Some(extended.transaction.asset_id.chain), GemAddressFormatStyle::Short);
+        let short = format_address(&unnamed.address, Some(extended.transaction.asset_id.chain), AddressFormatStyle::Medium);
         assert_ne!(short, unnamed.address, "an unnamed participant reads short on both apps");
         assert_eq!(unnamed.text, GemLocalizedText::Text { text: short.clone() });
         assert_eq!(unnamed.short_address, None);
@@ -1169,7 +1234,7 @@ mod tests {
                     number: GemFormattedNumber {
                         notation: GemNumberNotation::Signed,
                         tone: GemValueTone::Positive,
-                        ..GemFormattedNumber::amount(0.00000001, Some("BTC".to_string()), GemValueStyle::Short)
+                        ..GemFormattedNumber::amount(0.00000001, Some("BTC".to_string()), ValueStyle::Short)
                     },
                 },
                 GemTransactionRowValue::Number {
@@ -1177,7 +1242,7 @@ mod tests {
                         value: -0.000000000000000005,
                         notation: GemNumberNotation::Signed,
                         tone: GemValueTone::Plain,
-                        ..GemFormattedNumber::amount(0.000000000000000005, Some("ETH".to_string()), GemValueStyle::Short)
+                        ..GemFormattedNumber::amount(0.000000000000000005, Some("ETH".to_string()), ValueStyle::Short)
                     },
                 },
             ),
@@ -1215,7 +1280,7 @@ mod tests {
                     value: -0.000000000000000001,
                     notation: GemNumberNotation::Signed,
                     tone: GemValueTone::Plain,
-                    ..GemFormattedNumber::amount(0.000000000000000001, Some("ETH".to_string()), GemValueStyle::Short)
+                    ..GemFormattedNumber::amount(0.000000000000000001, Some("ETH".to_string()), ValueStyle::Short)
                 },
             },
             "a transfer row shows its amount"
@@ -1261,6 +1326,16 @@ mod tests {
         }
         assert!(rows.rate.is_some());
         assert!(rows.participant.is_none(), "a swap names its provider, not a participant");
+        let mut swap_with_memo = swap.clone();
+        swap_with_memo.transaction.memo = Some("=:ETH.USDC:0x1111111111111111111111111111111111111111:0/1/0:g1:50".to_string());
+        assert_eq!(
+            detail_rows(&swap_with_memo, WalletType::Multicoin, None, explorer.clone(), Currency::USD).memo,
+            None,
+            "a swap's memo is the provider's instruction"
+        );
+        let mut stake = TransactionExtended::mock_transaction(Transaction::mock_with_state(TransactionType::StakeDelegate, TransactionState::Confirmed, TransactionDirection::Outgoing));
+        stake.transaction.memo = Some("Stake".to_string());
+        assert_eq!(detail_rows(&stake, WalletType::Multicoin, None, explorer.clone(), Currency::USD).memo, None, "a staking memo is the protocol's");
         assert_eq!(
             rows.header_action,
             Some(GemTransactionHeaderAction::Swap {
@@ -1285,6 +1360,9 @@ mod tests {
         );
         assert!(matches!(recipient.menu.as_slice(), [_, GemRowMenuItem::Open { url, .. }] if url == "https://explorer/to"));
         assert_eq!(unnamed.memo, None, "an empty memo is not a row");
+        let mut noted = transfer.clone();
+        noted.transaction.memo = Some("gm".to_string());
+        assert_eq!(detail_rows(&noted, WalletType::Multicoin, None, explorer.clone(), Currency::USD).memo.as_deref(), Some("gm"));
         assert_eq!((unnamed.fee.asset.id.clone(), unnamed.fee.value.clone(), unnamed.fee.sign), (transfer.fee_asset.id.clone(), 1u32.into(), GemAmountSign::None));
         assert_eq!(unnamed.fee_row.title, GemListRowTitle::NetworkFee);
         assert_eq!(unnamed.fee_row.fee.amount.unit, crate::formatted_number::GemNumberUnit::Symbol { symbol: transfer.fee_asset.symbol.clone() });
@@ -1292,7 +1370,7 @@ mod tests {
         assert_eq!(unnamed.fee_row.fee.fiat, None, "a fee with no price names no fiat value");
         assert_eq!(unnamed.fee_row.text.value, unnamed.fee_row.fee.amount, "a fee with no price shows its amount");
         let priced = TransactionExtended {
-            fee_price: Some(Price::new(4.0, 0.0, Utc::now(), primitives::PriceProvider::Coingecko)),
+            fee_price: Some(Price::new(4.0, 0.0, DateTime::now(), primitives::PriceProvider::Coingecko)),
             ..transfer.clone()
         };
         let priced_fee = detail_rows(&priced, WalletType::Multicoin, None, explorer.clone(), Currency::USD).fee_row;
@@ -1311,8 +1389,8 @@ mod tests {
         );
         let fee_list_row = detail_sections(&detail_rows(&priced, WalletType::Multicoin, None, explorer.clone(), Currency::USD))
             .into_iter()
-            .flat_map(|section| section.rows)
-            .find_map(|row| match row {
+            .flat_map(detail_items)
+            .find_map(|item| match item.row {
                 GemTransactionDetailRow::Fee { row } => Some(row),
                 _ => None,
             });
@@ -1356,21 +1434,7 @@ mod tests {
     #[test]
     fn test_detail_sections_list_only_the_rows_the_transaction_has_in_one_order() {
         let explorer = BlockExplorerLink::mock_with_address("tx");
-        let kind = |row: GemTransactionDetailRow| match row {
-            GemTransactionDetailRow::Header { .. } => "Header".to_string(),
-            GemTransactionDetailRow::SwapProgress { .. } => "SwapProgress".to_string(),
-            GemTransactionDetailRow::SwapAgain { .. } => "SwapAgain".to_string(),
-            GemTransactionDetailRow::Fee { .. } => "Fee".to_string(),
-            GemTransactionDetailRow::Participant { .. } => "Participant".to_string(),
-            GemTransactionDetailRow::Row { row: GemListRow::Explorer { .. } } => "Explorer".to_string(),
-            GemTransactionDetailRow::Row { row: GemListRow::Memo { .. } } => "Memo".to_string(),
-            GemTransactionDetailRow::Row { row: GemListRow::Provider { .. } } => "Provider".to_string(),
-            GemTransactionDetailRow::Row {
-                row: GemListRow::Date { title, .. } | GemListRow::Label { title, .. } | GemListRow::Text { title, .. } | GemListRow::Network { title, .. } | GemListRow::Amount { title, .. } | GemListRow::Rate { title, .. },
-            } => format!("{title:?}"),
-            other => format!("{other:?}"),
-        };
-        let rows_of = |sections: Vec<GemTransactionDetailSection>| sections.into_iter().map(|section| section.rows.into_iter().map(kind).collect::<Vec<_>>()).collect::<Vec<_>>();
+        let rows_of = |sections: Vec<GemGroup>| sections.into_iter().map(|section| detail_items(section).into_iter().map(|item| item.id).collect::<Vec<_>>()).collect::<Vec<_>>();
 
         let mut transfer = TransactionExtended::mock_transaction(Transaction::mock_with_state(TransactionType::Transfer, TransactionState::Confirmed, TransactionDirection::Outgoing));
         transfer.transaction.memo = Some("gm".to_string());
@@ -1382,7 +1446,7 @@ mod tests {
                 explorer.clone(),
                 Currency::USD
             ))),
-            vec![vec!["Header"], vec!["Date", "Status", "Participant", "Memo", "Network"], vec!["Fee"], vec!["Explorer"]],
+            vec![vec!["header"], vec!["date", "status", "participant", "memo", "network"], vec!["fee"], vec!["explorer"]],
             "a transfer has no swap sections and shows its memo beside the recipient"
         );
 
@@ -1392,8 +1456,8 @@ mod tests {
         };
         let estimate = detail_sections(&detail_rows(&sending, WalletType::Multicoin, None, explorer.clone(), Currency::USD))
             .into_iter()
-            .flat_map(|section| section.rows)
-            .find_map(|row| match row {
+            .flat_map(detail_items)
+            .find_map(|item| match item.row {
                 GemTransactionDetailRow::Row { row: row @ GemListRow::Duration { .. } } => Some(row),
                 _ => None,
             });
@@ -1410,6 +1474,7 @@ mod tests {
 
         let pending = TransactionExtended {
             assets: vec![Asset::mock_eth(), Asset::mock_btc()],
+            confirmation_eta_seconds: Some(90),
             ..TransactionExtended::mock_transaction(Transaction::mock_swap_with_provider(TransactionState::Pending, Some("near_intents")))
         };
         assert_eq!(
@@ -1420,7 +1485,7 @@ mod tests {
                 explorer.clone(),
                 Currency::USD
             ))),
-            vec![vec!["Header"], vec!["SwapProgress"], vec!["Date", "Status", "Rate", "Network", "Provider"], vec!["Fee"], vec!["Explorer"]],
+            vec![vec!["header"], vec!["swap_progress"], vec!["date", "status", "rate", "network", "provider"], vec!["fee"], vec!["explorer"]],
             "a swap in flight shows its progress instead of a confirmation estimate, and its provider instead of a participant"
         );
 
@@ -1436,7 +1501,7 @@ mod tests {
                 explorer.clone(),
                 Currency::USD
             )))[1],
-            vec!["SwapAgain"],
+            vec!["swap_again"],
             "a confirmed swap offers to swap again"
         );
         assert_eq!(
@@ -1447,7 +1512,7 @@ mod tests {
                 explorer.clone(),
                 Currency::USD
             )))[1],
-            vec!["Date", "Status", "Rate", "Network", "Provider"],
+            vec!["date", "status", "rate", "network", "provider"],
             "a watch-only wallet cannot sign, so the confirmed swap offers no swap again"
         );
         assert!(
@@ -1457,7 +1522,7 @@ mod tests {
         let mut routed = confirmed;
         routed.transaction.contract = Some("0xrouter".to_string());
         let routed_rows = detail_rows(&routed, WalletType::Multicoin, None, explorer.clone(), Currency::USD);
-        let provider_contract = detail_sections(&routed_rows).into_iter().flat_map(|section| section.rows).find_map(|row| match row {
+        let provider_contract = detail_sections(&routed_rows).into_iter().flat_map(detail_items).find_map(|item| match item.row {
             GemTransactionDetailRow::Row { row: GemListRow::Provider { contract, .. } } => Some(contract),
             _ => None,
         });
@@ -1475,11 +1540,14 @@ mod tests {
         );
         assert_eq!(
             rows_of(detail_sections(&detail_rows(&open, WalletType::Multicoin, participant(&open, BlockExplorerLink::mock_with_address), explorer, Currency::USD)))[1],
-            vec!["Date", "Status", "Network", "Pnl", "Price"],
+            vec!["date", "status", "network", "pnl", "price"],
             "a perpetual has no participant and shows its pnl and price after the network"
         );
 
-        let status = detail_sections(&detail_rows(&transfer, WalletType::Multicoin, None, BlockExplorerLink::mock_with_address("tx"), Currency::USD))[1].rows[1].clone();
+        let status = detail_items(detail_sections(&detail_rows(&transfer, WalletType::Multicoin, None, BlockExplorerLink::mock_with_address("tx"), Currency::USD)).remove(1))
+            .remove(1)
+            .row
+            .clone();
         assert_eq!(
             status,
             GemTransactionDetailRow::Row {
@@ -1596,6 +1664,17 @@ mod tests {
         });
         assert!(on_chain.swap_progress.is_none());
         assert_eq!(on_chain.estimated_confirmation_seconds, Some(90));
+        assert!(
+            signing_details(&TransactionExtended::mock_transaction(Transaction::mock_swap_with_provider(TransactionState::Pending, Some("hyperliquid"))))
+                .swap_progress
+                .is_none(),
+            "a Hyperliquid spot order completes in its own action"
+        );
+        assert!(
+            signing_details(&TransactionExtended::mock_transaction(Transaction::mock_swap_with_provider(TransactionState::Pending, Some("hyperliquid_bridge"))))
+                .swap_progress
+                .is_some()
+        );
         assert_eq!(
             signing_details(&TransactionExtended::mock_transaction(Transaction::mock_swap_with_provider(TransactionState::Pending, Some("unknown"))))
                 .provider_name
@@ -1648,10 +1727,10 @@ mod tests {
         let mut transfer = TransactionExtended::mock();
         let amount_price = |extended: &TransactionExtended| transaction_amount(extended, GemAmountSign::None).price.map(|price| price.price);
 
-        transfer.price = Some(Price::new(0.0, 0.0, Utc::now(), Default::default()));
+        transfer.price = Some(Price::new(0.0, 0.0, DateTime::now(), Default::default()));
         assert_eq!(amount_price(&transfer), None);
 
-        transfer.price = Some(Price::new(12.0, 0.0, Utc::now(), Default::default()));
+        transfer.price = Some(Price::new(12.0, 0.0, DateTime::now(), Default::default()));
         assert_eq!(amount_price(&transfer), Some(12.0));
     }
 
@@ -1664,10 +1743,10 @@ mod tests {
         let ethereum = AssetId::from_chain(Chain::Ethereum);
         let leg_price = |extended: &TransactionExtended| swap_leg(extended, SwapLeg::From, GemAmountSign::Outgoing).and_then(|amount| amount.price).map(|price| price.price);
 
-        swap.prices = vec![AssetPrice::new(ethereum.clone(), 0.0, 0.0, Utc::now())];
+        swap.prices = vec![AssetPrice::new(ethereum.clone(), 0.0, 0.0, DateTime::now())];
         assert_eq!(leg_price(&swap), None);
 
-        swap.prices = vec![AssetPrice::new(ethereum, 12.0, 0.0, Utc::now())];
+        swap.prices = vec![AssetPrice::new(ethereum, 12.0, 0.0, DateTime::now())];
         assert_eq!(leg_price(&swap), Some(12.0));
     }
 

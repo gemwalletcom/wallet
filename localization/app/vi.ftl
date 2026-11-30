@@ -6,6 +6,7 @@ common_done = Xong
 common_add = Thêm
 common_close = Đóng
 common_back = Quay lại
+common_available_in = Khả dụng sau %@.
 common_maximum_value = Giá trị tối đa là %@
 common_minimum_value = Giá trị tối thiểu là %@
 common_secret_phrase = Cụm từ bí mật
@@ -100,6 +101,8 @@ wallet_add_token_title = Thêm mã thông báo
 wallet_sell = Bán
 wallet_receive_collection = Nhận bộ sưu tập
 wallet_more = Hơn
+wallet_backup = Sao lưu
+wallet_advanced = Nâng cao
 wallet_import_contract_address_field = Hợp đồng hoặc ID token
 wallet_import_address_warning = Bạn có thể xem số dư và giao dịch của địa chỉ này, nhưng **không thể gửi hoặc bán tiền**.
 wallet_deposit = Nạp tiền
@@ -220,6 +223,7 @@ errors_import_invalid_secret_phrase_word = Từ cụm từ bí mật không hợ
 errors_import_invalid_private_key = Khóa riêng không hợp lệ
 errors_keystore_access = Không thể truy cập khóa của ví này trên thiết bị này. Nếu bạn có cụm từ khôi phục, hãy xóa ví này và nhập lại để khôi phục quyền truy cập.
 errors_wallet_account_missing = Ví này không có tài khoản cho mạng này
+errors_invalid_request = Yêu cầu này không hợp lệ và không thể hoàn tất.
 errors_invalid_url = URL không hợp lệ
 errors_error_occurred = Đã xảy ra lỗi!
 errors_invalid_network_id = ID mạng không hợp lệ
@@ -239,7 +243,8 @@ errors_dust_threshold = Giao dịch không thành công vì số tiền quá nh�
 errors_swap_no_quote_available = Không có báo giá khả dụng.
 errors_swap_not_supported_asset = Tài sản không được hỗ trợ.
 errors_connections_no_supported_wallets = Không có ví nào được hỗ trợ.
-errors_connections_unsupported_chain = Chuỗi được cung cấp không được hỗ trợ.
+errors_connections_unsupported_chain = Kết nối này yêu cầu một mạng không được hỗ trợ.
+errors_connections_unsupported_features = Kết nối này yêu cầu các tính năng không được hỗ trợ.
 errors_authentication_unavailable = Thiết bị này chưa thiết lập xác thực. Hãy bật sinh trắc học hoặc mật mã trong cài đặt thiết bị.
 errors_authentication_locked_out = Quá nhiều lần thử không thành công. Vui lòng thử lại sau.
 errors_authentication_failed = Xác thực không thành công. Vui lòng thử lại.
@@ -369,6 +374,7 @@ wallet_connect_permissions_title = Quyền hạn
 wallet_connect_permissions_view_balance = Xem số dư và hoạt động của bạn
 wallet_connect_permissions_approval_requests = Gửi yêu cầu phê duyệt
 wallet_connect_request_expired = Yêu cầu đã hết hạn
+wallet_connect_return_to_app = Quay lại %@
 
 # Swap
 
@@ -446,6 +452,13 @@ private_key_reminder_no_recovery_subtitle = Nếu bạn làm mất khóa riêng,
 private_key_do_not_share_title = Đừng chia sẻ Khóa riêng của bạn!
 private_key_do_not_share_description = Nếu ai đó có khóa riêng của bạn, họ sẽ có toàn quyền kiểm soát tài khoản này!
 private_key_screenshot_detected_description = Ảnh chụp màn hình có thể được các ứng dụng khác truy cập và có thể khiến khóa riêng của bạn gặp rủi ro nếu được lưu theo cách này.
+private_key_export_reminder_intro = Khóa riêng cho phép truy cập toàn bộ tài khoản này.
+private_key_export_reminder_keep_safe_subtitle = Bất kỳ ai có nó đều có thể sử dụng tài khoản này.
+private_key_export_reminder_do_not_share_subtitle = Không người, trang web hay ứng dụng nào nên yêu cầu nó.
+private_key_export_reminder_no_recovery_title = Chúng tôi không thể đảo ngược vụ trộm
+private_key_export_reminder_no_recovery_subtitle = Nếu ai đó lấy tiền của bạn, số tiền đó không thể được trả lại.
+private_key_scope_shared = Khóa này cũng kiểm soát các tài khoản của bạn trên mạng %@.
+private_key_accounts_info = Cụm từ bí mật của bạn đã sao lưu các tài khoản này. Chỉ xuất khóa để dùng một tài khoản trong ví khác.
 
 # Social
 
@@ -568,7 +581,7 @@ sell_title = Bán %@
 
 # Info
 
-info_region_unavailable_description = Tính năng này không khả dụng ở khu vực của bạn. Khả năng sử dụng phụ thuộc vào quy định địa phương và yêu cầu của nhà cung cấp.
+info_region_unavailable_description = Tính năng này không khả dụng ở khu vực của bạn (%@). Khả năng sử dụng phụ thuộc vào quy định địa phương và yêu cầu của nhà cung cấp. Khu vực của bạn được xác định dựa trên địa chỉ IP.
 
 info_network_fee_title = Phí mạng
 info_watch_wallet_title = Ví đồng hồ
@@ -577,10 +590,12 @@ info_payment_verification_title = Xác minh thanh toán
 info_payment_verification_description = Người bán yêu cầu thêm thông tin trước khi thanh toán.
 info_network_fee_description = Mọi giao dịch trên mạng %@ đều yêu cầu một khoản phí bằng %@ trả cho người khai thác để xử lý giao dịch của bạn, không phải Ví Gem. Phí mạng thay đổi tùy theo mức sử dụng mạng.
 info_transaction_error_description = Giao dịch không thể hoàn tất do lỗi, chẳng hạn như không đủ tiền, đầu vào không hợp lệ hoặc bị mạng từ chối. Vui lòng xem lại chi tiết và thử lại.
+info_transaction_refunded_description = Không thể hoàn tất giao dịch hoán đổi, vì vậy nhà cung cấp đã hoàn tiền về ví của bạn.
 info_transaction_pending_description = Giao dịch đã được gửi và đang chờ xác nhận trên mạng. Thời gian xử lý có thể thay đổi. Vui lòng kiểm tra lại để cập nhật.
 info_estimated_confirmation_description = Ước tính này dựa trên phí giao dịch và hoạt động hiện tại của mạng %@. Thời gian xác nhận thực tế có thể thay đổi và không được đảm bảo.
 info_transaction_success_description = Giao dịch đã hoàn tất và được xác nhận trên mạng. Bạn có thể xem lại thông tin chi tiết để xác minh trạng thái của giao dịch.
 info_lock_time_description = Thời gian khóa, còn được gọi là thời gian hủy liên kết hoặc hủy đóng băng, là khoảng thời gian mà tài sản đã đặt cọc không thể truy cập được sau khi bạn quyết định hủy đặt cọc chúng.
+info_stake_activating_description = Stake của bạn đã được tiếp nhận và đang được chuẩn bị để nhận phần thưởng. Nó sẽ chuyển sang Hoạt động mà bạn không cần làm gì; thời gian chờ phụ thuộc vào mạng và nhà cung cấp staking.
 info_price_impact_description = Tác động giá là sự thay đổi về giá token do quy mô giao dịch của bạn gây ra. Tác động giá cao hơn có nghĩa là bạn nhận được ít token hơn do tính thanh khoản thấp hoặc quy mô lệnh lớn.
 info_slippage_description = Trượt giá là sự chênh lệch giữa giá dự kiến của một giao dịch và giá thực tế khi giao dịch đó được thực hiện.
 info_asset_status_unverified_description = Các mã thông báo chưa được xác minh chưa được xác minh đầy đủ bởi các dịch vụ của bên thứ ba đáng tin cậy. Chúng có thể xuất hiện trong ví của bạn do airdrop, chuyển khoản hoặc nhập thủ công.
@@ -723,7 +738,7 @@ rewards_title = Phần thưởng
 rewards_share_text = Tham gia Gem Wallet bằng liên kết giới thiệu của tôi và nhận phần thưởng: %@
 rewards_my_referral_code = Mã giới thiệu của tôi
 rewards_invite_friends_title = Mời bạn bè
-rewards_invite_friends_description = Kiếm %@ Điểm thưởng cho mỗi người bạn tham gia.
+rewards_invite_friends_description = Kiếm %@ cho mỗi người bạn tham gia.
 rewards_referral_code = Mã giới thiệu
 rewards_invited_by = Được mời bởi
 rewards_points = Điểm

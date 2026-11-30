@@ -6,10 +6,12 @@ import FiatConnectTestKit
 import Foundation
 import struct Gemstone.FiatQuote
 import struct Gemstone.GemFiatQuoteRequest
+import enum Gemstone.GemInfoTopic
 import struct Gemstone.GemProviderRow
 import GemstonePrimitives
 import GemstonePrimitivesTestKit
 import GemstoneServicesTestKit
+import InfoSheet
 import Localization
 import Primitives
 import PrimitivesTestKit
@@ -37,7 +39,7 @@ final class FiatSceneViewModelTests {
 
         model.assetQuery.value = .mock(
             asset: asset,
-            balance: .mock(available: BigInt(66_670_000)),
+            balance: .mock(available: BigUInt(66_670_000)),
         )
 
         #expect(model.assetBalance == "66.67 TRX")
@@ -83,7 +85,7 @@ final class FiatSceneViewModelTests {
 
         model.onAssetDataChange(
             .mock(asset: asset),
-            .mock(asset: asset, balance: .mock(available: BigInt(415_650_000))),
+            .mock(asset: asset, balance: .mock(available: BigUInt(415_650_000))),
         )
 
         #expect(model.session.available == 415_650_000)
@@ -98,7 +100,7 @@ final class FiatSceneViewModelTests {
 
         model.onAssetDataChange(
             .mock(asset: asset, metadata: .mock(isSellEnabled: true)),
-            .mock(asset: asset, balance: .mock(available: BigInt(200_000_000)), metadata: .mock(isSellEnabled: true)),
+            .mock(asset: asset, balance: .mock(available: BigUInt(200_000_000)), metadata: .mock(isSellEnabled: true)),
         )
         model.session = model.session.onQuoteResults(results: .mock(request: .mock(quoteType: .sell, amount: 100), quotes: [affordable, unaffordable]))
 
@@ -218,9 +220,11 @@ final class FiatSceneViewModelTests {
 
         model.amount = "4"
         #expect(model.amountError(model.viewState)?.localizedDescription == Localized.Transfer.minimumAmount("$5.00"))
+        #expect(model.emptyTitle(model.viewState) == nil)
 
         model.amount = "10001"
         #expect(model.amountError(model.viewState)?.localizedDescription == Localized.Transfer.maximumAmount("$10,000.00"))
+        #expect(model.emptyTitle(model.viewState) == nil)
 
         model.amount = "100"
         #expect(model.quotesState(model.viewState).isLoading)
@@ -271,7 +275,7 @@ final class FiatSceneViewModelTests {
         ))
         let trigger = model.loadTrigger
 
-        model.onAssetDataChange(.mock(metadata: .mock(isSellEnabled: true)), .mock(balance: .mock(available: BigInt(500_000_000)), metadata: .mock(isSellEnabled: true)))
+        model.onAssetDataChange(.mock(metadata: .mock(isSellEnabled: true)), .mock(balance: .mock(available: BigUInt(500_000_000)), metadata: .mock(isSellEnabled: true)))
         #expect(model.loadTrigger == trigger)
 
         model.onSelectQuotes([GemProviderRow(kind: .fiat(provider: .transak), name: "Transak", amount: .mock(unit: .symbol(symbol: "BTC")), fiat: nil, isSelected: false)])
@@ -323,7 +327,7 @@ final class FiatSceneViewModelTests {
     @Test(arguments: [FiatQuoteType.buy, .sell])
     func unavailableFiatKeepsTheQuoteAndStopsContinue(type: FiatQuoteType) async {
         let service = GemFiatQuoteServiceMock()
-        service.isAvailableValue = false
+        service.unavailableTopicValue = .regionUnavailable(country: "GB")
         let model = FiatSceneViewModel.mock(service: service, type: type, amount: 100)
         model.session = model.session.onQuoteResults(results: .mock(
             request: .mock(quoteType: type.toGem(), amount: 100),
@@ -333,7 +337,7 @@ final class FiatSceneViewModelTests {
 
         await model.onSelectContinue()
 
-        #expect(model.isPresentingInfoSheet?.description == Localized.Info.regionUnavailableDescription)
+        #expect(model.isPresentingInfoSheet?.description == InfoSheetModel(sheet: GemInfoTopic.regionUnavailable(country: "GB").infoSheet).description)
         #expect(model.viewState.selectedQuoteRow != nil)
     }
 

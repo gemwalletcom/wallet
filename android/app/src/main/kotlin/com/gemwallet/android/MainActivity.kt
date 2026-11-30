@@ -2,6 +2,7 @@ package com.gemwallet.android
 
 import android.Manifest
 import android.app.ActivityManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
@@ -20,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
@@ -102,6 +104,9 @@ class MainActivity :
         splashScreen.setKeepOnScreenCondition { !appViewModel.launchReadyState.value }
         splashScreen.setOnExitAnimationListener { it.remove() }
         enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            window.setHideOverlayWindows(true)
+        }
 
         systemAuthenticator = SystemAuthenticator(this, lockViewModel, privacyCover, viewModel.authRequests)
         systemAuthenticator.prepare()
@@ -122,6 +127,12 @@ class MainActivity :
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     setRecentsScreenshotEnabled(!isLockEnabled)
                 }
+            }
+        }
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                activeWalletConnectRequest.returns.collect { returnToDapp(it.redirect) }
             }
         }
 
@@ -182,7 +193,6 @@ class MainActivity :
                     pendingNavigation = pendingNavigation,
                     systemAuthEnrollmentMissing = systemAuthEnrollmentMissing,
                     activeWalletConnectRequest = activeWalletConnectRequest,
-                    walletConnectEnabled = viewModel.isWalletConnectEnabled,
                     toastEvents = viewModel.toastEvents,
                     onSystemAuthRequired = systemAuthenticator::authenticate,
                     onPendingNavigationConsumed = viewModel::consumePendingNavigation,
@@ -193,6 +203,18 @@ class MainActivity :
                 )
             }
             RootWarningHost(darkTheme = darkTheme, onCancel = ::finishAffinity)
+        }
+    }
+
+    private fun returnToDapp(redirect: String?) {
+        val opened = redirect != null && try {
+            startActivity(Intent(Intent.ACTION_VIEW, redirect.toUri()))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+        if (!opened) {
+            moveTaskToBack(true)
         }
     }
 
@@ -243,7 +265,7 @@ class MainActivity :
     override fun onStop() {
         super.onStop()
         privacyCover.onStop()
-        lockViewModel.onLeave()
+        if (!isChangingConfigurations) lockViewModel.onLeave()
     }
 
     override fun onResume() {

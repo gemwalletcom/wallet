@@ -1,6 +1,10 @@
-use borsh::BorshDeserialize;
-use hex_lit::hex;
+use gem_encoding::{
+    borsh::{BorshDeserialize, DecodeError, Reader},
+    decode_base58,
+};
 use num_bigint::{BigUint, Sign};
+use primitives::decode_hex_literal;
+use primitives::hex;
 use primitives::{AssetId, Chain, Transaction};
 
 use crate::{
@@ -10,9 +14,9 @@ use crate::{
 
 use super::{ParseContext, ParseContextExt, TransactionParser};
 
-const DEPOSIT_NATIVE_DISCRIMINATOR: [u8; 8] = hex!("0d9e0ddf5fd51c06");
-const DEPOSIT_TOKEN_DISCRIMINATOR: [u8; 8] = hex!("0b9c60da27a3b413");
-const FORWARD_TOKEN_DISCRIMINATOR: [u8; 8] = hex!("9d537021bf32ab25");
+const DEPOSIT_NATIVE_DISCRIMINATOR: [u8; 8] = decode_hex_literal("0d9e0ddf5fd51c06");
+const DEPOSIT_TOKEN_DISCRIMINATOR: [u8; 8] = decode_hex_literal("0b9c60da27a3b413");
+const FORWARD_TOKEN_DISCRIMINATOR: [u8; 8] = decode_hex_literal("9d537021bf32ab25");
 const SENDER_ACCOUNT_INDEX: usize = 1;
 const FORWARDER_SENDER_ACCOUNT_INDEX: usize = 0;
 const TOKEN_MINT_ACCOUNT_INDEX: usize = 4;
@@ -28,10 +32,16 @@ struct DecodedDeposit {
     data: String,
 }
 
-#[derive(BorshDeserialize)]
 struct DepositArguments {
     amount: u64,
-    _id: [u8; 32],
+}
+
+impl BorshDeserialize for DepositArguments {
+    fn deserialize_reader(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
+        let value = Self { amount: reader.read()? };
+        reader.skip(32)?;
+        Ok(value)
+    }
 }
 
 impl TransactionParser<ParseContext<'_>, Transaction> for RelayParser {
@@ -47,11 +57,11 @@ impl TransactionParser<ParseContext<'_>, Transaction> for RelayParser {
 }
 
 fn is_relay_instruction(context: &ParseContext<'_>, instruction: &Instruction) -> bool {
-    context.transaction.account_key(instruction.program_id_index).is_some_and(|key| RELAY_PROGRAMS.contains(&key.as_str()))
+    context.transaction.instruction_program(instruction).is_some_and(|program| RELAY_PROGRAMS.contains(&program))
 }
 
 fn decode_instruction(context: &ParseContext<'_>, instruction: &Instruction) -> Option<DecodedDeposit> {
-    match context.transaction.account_key(instruction.program_id_index)?.as_str() {
+    match context.transaction.instruction_program(instruction)? {
         RELAY_DEPOSITORY_PROGRAM_ID => decode_deposit(context, instruction),
         RELAY_FORWARDER_PROGRAM_ID => decode_forward(context, instruction),
         _ => None,
@@ -59,16 +69,15 @@ fn decode_instruction(context: &ParseContext<'_>, instruction: &Instruction) -> 
 }
 
 fn decode_deposit(context: &ParseContext<'_>, instruction: &Instruction) -> Option<DecodedDeposit> {
-    let data = bs58::decode(&instruction.data).into_vec().ok()?;
+    let data = decode_base58(&instruction.data).ok()?;
     let discriminator = data.get(..DEPOSIT_NATIVE_DISCRIMINATOR.len())?;
     let arguments = DepositArguments::try_from_slice(data.get(DEPOSIT_NATIVE_DISCRIMINATOR.len()..)?).ok()?;
-    let account = |position: usize| context.transaction.account_key(*instruction.accounts.get(position)? as usize).cloned();
-    let sender = account(SENDER_ACCOUNT_INDEX)?;
+    let sender = context.transaction.instruction_signer(instruction, SENDER_ACCOUNT_INDEX)?.clone();
     let asset_id = if discriminator == DEPOSIT_NATIVE_DISCRIMINATOR {
         Chain::Solana.as_asset_id()
     } else if discriminator == DEPOSIT_TOKEN_DISCRIMINATOR {
-        let mint = account(TOKEN_MINT_ACCOUNT_INDEX)?;
-        AssetId::from_token(Chain::Solana, &mint)
+        let mint = context.transaction.instruction_account(instruction, TOKEN_MINT_ACCOUNT_INDEX)?;
+        AssetId::from_token(Chain::Solana, mint)
     } else {
         return None;
     };
@@ -83,12 +92,12 @@ fn decode_deposit(context: &ParseContext<'_>, instruction: &Instruction) -> Opti
 }
 
 fn decode_forward(context: &ParseContext<'_>, instruction: &Instruction) -> Option<DecodedDeposit> {
-    let data = bs58::decode(&instruction.data).into_vec().ok()?;
+    let data = decode_base58(&instruction.data).ok()?;
     let (discriminator, id) = data.split_first_chunk::<8>()?;
     if *discriminator != FORWARD_TOKEN_DISCRIMINATOR || id.len() != 32 {
         return None;
     }
-    let sender = context.transaction.account_key(*instruction.accounts.get(FORWARDER_SENDER_ACCOUNT_INDEX)? as usize)?.clone();
+    let sender = context.transaction.instruction_signer(instruction, FORWARDER_SENDER_ACCOUNT_INDEX)?.clone();
     let spent = spent_balance_change(context.transaction, &sender)?;
 
     Some(DecodedDeposit {
@@ -113,7 +122,6 @@ fn spent_balance_change(transaction: &BlockTransaction, owner: &str) -> Option<T
 
 #[cfg(test)]
 mod tests {
-    use chrono::DateTime;
     use num_bigint::BigUint;
     use primitives::{AssetId, Chain, JsonRpcResult, TransactionState, TransactionType};
 
@@ -122,14 +130,18 @@ mod tests {
     use super::*;
     use crate::provider::parsers::ProtocolParsers;
 
-    fn parse_transaction(payload: &str) -> Transaction {
+    fn map_transaction(payload: &str) -> Option<Transaction> {
         let result: JsonRpcResult<SingleTransaction> = serde_json::from_str(payload).unwrap();
-        let created_at = DateTime::from_timestamp(result.result.block_time, 0).unwrap();
+        let created_at = result.result.block_time;
         let transaction = BlockTransaction {
             meta: result.result.meta,
             transaction: result.result.transaction,
         };
-        ProtocolParsers::map_transaction(&transaction, created_at, None).unwrap()
+        ProtocolParsers::map_transaction(&transaction, created_at, None)
+    }
+
+    fn parse_transaction(payload: &str) -> Transaction {
+        map_transaction(payload).unwrap()
     }
 
     #[test]
@@ -174,5 +186,10 @@ mod tests {
         assert_eq!(transaction.value, BigUint::from(13_002_173_634u64));
         assert!(transaction.metadata.is_none());
         assert_eq!(transaction.data.as_deref(), Some("0x9d537021bf32ab25f9acf2b30950256def67cea790e16eaaa70a9f91bf4b4d64f33e9a217f8a42f6"));
+    }
+
+    #[test]
+    fn test_parse_native_deposit_from_unsigned_sender() {
+        assert!(map_transaction(include_str!("../../../testdata/relay_deposit_native_unsigned_sender.json")).is_none());
     }
 }

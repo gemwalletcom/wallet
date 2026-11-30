@@ -189,9 +189,9 @@ impl GemFiatViewState {
     pub fn quotes_message(&self) -> Option<GemFiatQuotesMessage> {
         match &self.phase {
             GemFiatQuotePhase::NoInput | GemFiatQuotePhase::InvalidInput => Some(GemFiatQuotesMessage::EnterAmount),
-            GemFiatQuotePhase::Invalid { .. } | GemFiatQuotePhase::NoQuotes => Some(GemFiatQuotesMessage::NoResults),
+            GemFiatQuotePhase::NoQuotes => Some(GemFiatQuotesMessage::NoResults),
             GemFiatQuotePhase::Failed { error } => Some(GemFiatQuotesMessage::Failed { error: error.text() }),
-            GemFiatQuotePhase::Loading { .. } | GemFiatQuotePhase::Ready => None,
+            GemFiatQuotePhase::Invalid { .. } | GemFiatQuotePhase::Loading { .. } | GemFiatQuotePhase::Ready => None,
         }
     }
 }
@@ -252,8 +252,8 @@ impl GemFiatSession {
         is_screen_active && !matches!(self.current().phase, GemFiatQuotePhase::Failed { .. })
     }
 
-    pub fn on_fetch_started(&self, request: GemFiatQuoteRequest) -> GemFiatSession {
-        self.with_operation(self.operation(request.quote_type).on_fetch_started(&request, &self.format))
+    pub fn on_quote_start(&self, request: GemFiatQuoteRequest) -> GemFiatSession {
+        self.with_operation(self.operation(request.quote_type).on_quote_start(&request, &self.format))
     }
 
     pub fn on_quote_results(&self, results: GemFiatQuotesResult) -> GemFiatSession {
@@ -298,10 +298,7 @@ impl GemFiatOperation {
         if rules::parse_amount(&format.decimal_separator, &amount) == rules::parse_amount(&format.decimal_separator, &self.amount) {
             return Self { amount, ..self.clone() };
         }
-        Self {
-            selected_provider: self.selected_provider,
-            ..Self::new(self.quote_type, amount, format)
-        }
+        Self::new(self.quote_type, amount, format)
     }
 
     fn quote_request(&self, format: &GemNumberFormat) -> Option<GemFiatQuoteRequest> {
@@ -314,7 +311,7 @@ impl GemFiatOperation {
         }
     }
 
-    fn on_fetch_started(&self, request: &GemFiatQuoteRequest, format: &GemNumberFormat) -> Self {
+    fn on_quote_start(&self, request: &GemFiatQuoteRequest, format: &GemNumberFormat) -> Self {
         if self.parsed_amount(format) != Some(request.amount) {
             return self.clone();
         }
@@ -449,14 +446,14 @@ mod tests {
         assert_eq!(ready.button_state(false), GemButtonState::Enabled);
         assert_eq!(ready.button_action(), GemFiatButtonAction::Continue);
 
-        let refreshed = ready.on_fetch_started(GemFiatQuoteRequest {
+        let refreshed = ready.on_quote_start(GemFiatQuoteRequest {
             quote_type: FiatQuoteType::Buy,
             amount: 50.0,
         });
         assert_eq!(refreshed.current().phase, GemFiatQuotePhase::Loading { amount: 50.0 });
         assert!(refreshed.current().quotes.is_empty());
         assert_eq!(
-            ready.on_fetch_started(GemFiatQuoteRequest {
+            ready.on_quote_start(GemFiatQuoteRequest {
                 quote_type: FiatQuoteType::Buy,
                 amount: 60.0
             }),
@@ -495,7 +492,7 @@ mod tests {
     }
 
     #[test]
-    fn test_the_chosen_provider_survives_a_refresh_and_an_unknown_one_is_ignored() {
+    fn test_the_chosen_provider_survives_a_refresh_but_not_a_new_amount_and_an_unknown_one_is_ignored() {
         let session = GemFiatSession::mock(FiatQuoteType::Buy, None).on_quote_results(GemFiatQuotesResult::mock(vec![
             FiatQuote {
                 crypto_amount: 1.0,
@@ -513,24 +510,43 @@ mod tests {
         assert_eq!(session.on_provider_selected(FiatProviderName::Banxa), session);
 
         let refreshed = selected
-            .on_fetch_started(GemFiatQuoteRequest {
+            .on_quote_start(GemFiatQuoteRequest {
                 quote_type: FiatQuoteType::Buy,
                 amount: 50.0,
             })
             .on_quote_results(GemFiatQuotesResult::mock(vec![
                 FiatQuote {
-                    crypto_amount: 3.0,
-                    ..FiatQuote::mock(FiatProviderName::MoonPay)
-                },
-                FiatQuote {
                     crypto_amount: 1.0,
                     ..FiatQuote::mock(FiatProviderName::Transak)
+                },
+                FiatQuote {
+                    crypto_amount: 3.0,
+                    ..FiatQuote::mock(FiatProviderName::MoonPay)
                 },
             ]));
         assert_eq!(refreshed.selected_quote().map(|quote| quote.crypto_amount), Some(3.0));
 
+        let new_amount = selected.on_amount_changed("75".to_string()).on_quote_results(GemFiatQuotesResult {
+            request: GemFiatQuoteRequest {
+                quote_type: FiatQuoteType::Buy,
+                amount: 75.0,
+            },
+            ..GemFiatQuotesResult::mock(vec![
+                FiatQuote {
+                    crypto_amount: 3.0,
+                    ..FiatQuote::mock(FiatProviderName::Transak)
+                },
+                FiatQuote {
+                    crypto_amount: 1.0,
+                    ..FiatQuote::mock(FiatProviderName::MoonPay)
+                },
+            ])
+        });
+        assert_eq!(new_amount.selected_quote().map(|quote| quote.provider.id), Some(FiatProviderName::Transak));
+        assert_eq!(selected.on_amount_changed("050".to_string()).selected_quote().map(|quote| quote.provider.id), Some(FiatProviderName::MoonPay));
+
         let gone = selected
-            .on_fetch_started(GemFiatQuoteRequest {
+            .on_quote_start(GemFiatQuoteRequest {
                 quote_type: FiatQuoteType::Buy,
                 amount: 50.0,
             })
@@ -601,7 +617,7 @@ mod tests {
     #[test]
     fn test_view_state_carries_the_rows_selection_and_button_at_once() {
         let session = GemFiatSession::mock(FiatQuoteType::Buy, Some(100))
-            .on_fetch_started(GemFiatQuoteRequest {
+            .on_quote_start(GemFiatQuoteRequest {
                 quote_type: FiatQuoteType::Buy,
                 amount: 100.0,
             })
@@ -683,6 +699,11 @@ mod tests {
         assert_eq!(state(GemFiatQuotePhase::InvalidInput).quotes_message(), Some(GemFiatQuotesMessage::EnterAmount));
         assert_eq!(state(GemFiatQuotePhase::NoQuotes).quotes_message(), Some(GemFiatQuotesMessage::NoResults));
         assert_eq!(state(GemFiatQuotePhase::Ready).quotes_message(), None);
+        for amount in ["4", "10001"] {
+            let invalid = GemFiatSession::mock(FiatQuoteType::Buy, None).on_amount_changed(amount.to_string()).view_state(None, false, false);
+            assert!(invalid.amount_error.is_some());
+            assert_eq!(invalid.quotes_message(), None, "{amount} shows only the amount error, never no quotes beside it");
+        }
         assert_eq!(
             state(GemFiatQuotePhase::Failed { error: GemServiceError::Offline }).quotes_message(),
             Some(GemFiatQuotesMessage::Failed { error: GemErrorText::NetworkOffline }),
@@ -698,7 +719,7 @@ mod tests {
         assert!(session.refreshes_quotes(true));
         assert!(!session.refreshes_quotes(false), "a backgrounded screen asks for nothing");
 
-        let failed = session.on_fetch_started(request.clone()).on_quote_results(GemFiatQuotesResult {
+        let failed = session.on_quote_start(request.clone()).on_quote_results(GemFiatQuotesResult {
             request,
             quotes: vec![],
             error: Some(GemServiceError::Offline),
@@ -712,7 +733,7 @@ mod tests {
     fn test_the_other_side_of_the_session_keeps_its_own_clock() {
         let session = GemFiatSession::mock(FiatQuoteType::Buy, Some(50));
         let request = session.quote_request().unwrap();
-        let failed = session.on_fetch_started(request.clone()).on_quote_results(GemFiatQuotesResult {
+        let failed = session.on_quote_start(request.clone()).on_quote_results(GemFiatQuotesResult {
             request,
             quotes: vec![],
             error: Some(GemServiceError::Offline),
