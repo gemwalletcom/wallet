@@ -71,7 +71,7 @@ public final class FiatSceneViewModel {
     }
 
     var amount: String {
-        get { viewState.amount }
+        get { session.amount() }
         set { setAmount(newValue, isImmediate: false) }
     }
 
@@ -218,7 +218,7 @@ extension FiatSceneViewModel {
     }
 
     private func setAmount(_ text: String, isImmediate: Bool) {
-        guard text != viewState.amount else { return }
+        guard text != session.amount() else { return }
         session = session.onAmountChanged(amount: text)
         loadTrigger = FiatLoadTrigger(session: session, isImmediate: isImmediate)
     }
