@@ -46032,6 +46032,197 @@
         }
       }
     },
+    "info.stake.activating_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم استلام حصتك ويجري إعدادها لكسب المكافآت. تصبح نشطة دون أي إجراء منك؛ يعتمد الانتظار على الشبكة ومزوّد التخزين."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "আপনার স্টেক গ্রহণ করা হয়েছে এবং পুরস্কার অর্জনের জন্য প্রস্তুত করা হচ্ছে। আপনার কোনো পদক্ষেপ ছাড়াই এটি সক্রিয় হয়ে যাবে; অপেক্ষার সময় নেটওয়ার্ক ও স্টেকিং প্রদানকারীর উপর নির্ভর করে।"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Váš stake byl přijat a připravuje se na získávání odměn. Aktivuje se bez jakéhokoli zásahu z vaší strany; doba čekání závisí na síti a poskytovateli stakingu."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Din stake er modtaget og bliver gjort klar til at tjene belønninger. Den bliver aktiv uden handling fra dig; ventetiden afhænger af netværket og staking-udbyderen."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Stake wurde empfangen und wird für das Verdienen von Belohnungen vorbereitet. Er wird ohne dein Zutun aktiv; die Wartezeit hängt vom Netzwerk und vom Staking-Anbieter ab."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your stake has been received and is being set up to earn rewards. It becomes Active without any action from you; the wait depends on the network and the staking provider."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu stake se ha recibido y se está preparando para generar recompensas. Pasará a Activo sin que hagas nada; la espera depende de la red y del proveedor de staking."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سهام شما دریافت شده و در حال آماده‌سازی برای کسب پاداش است. بدون هیچ اقدامی از سوی شما فعال می‌شود؛ مدت انتظار به شبکه و ارائه‌دهنده استیکینگ بستگی دارد."
+          }
+        },
+        "fil": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Natanggap na ang iyong stake at inihahanda na ito para kumita ng rewards. Magiging Active ito nang walang kailangang gawin; ang paghihintay ay depende sa network at sa staking provider."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre stake a été reçu et est en cours de préparation pour générer des récompenses. Il deviendra actif sans aucune action de votre part ; l'attente dépend du réseau et du fournisseur de staking."
+          }
+        },
+        "ha": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An karɓi stake ɗinka kuma ana shirya shi don samun lada. Zai zama mai aiki ba tare da wani mataki daga gare ka ba; jira ya dogara da cibiyar sadarwa da mai ba da staking."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ההימור שלך התקבל ונמצא בהכנה לצבירת תגמולים. הוא יהפוך לפעיל ללא כל פעולה מצדך; ההמתנה תלויה ברשת ובספק הסטייקינג."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपका स्टेक प्राप्त हो गया है और इसे रिवॉर्ड कमाने के लिए तैयार किया जा रहा है। यह आपकी किसी कार्रवाई के बिना सक्रिय हो जाएगा; प्रतीक्षा नेटवर्क और स्टेकिंग प्रदाता पर निर्भर करती है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stake Anda telah diterima dan sedang disiapkan untuk menghasilkan hadiah. Stake akan menjadi Aktif tanpa tindakan apa pun dari Anda; lama menunggu bergantung pada jaringan dan penyedia staking."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il tuo stake è stato ricevuto e viene preparato per generare ricompense. Diventerà attivo senza alcuna azione da parte tua; l'attesa dipende dalla rete e dal provider di staking."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ステークは受け付けられ、報酬を得るための準備が進んでいます。何も操作しなくてもアクティブになります。待ち時間はネットワークとステーキングプロバイダーによって異なります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스테이크가 접수되어 보상을 받을 수 있도록 준비 중입니다. 별도의 조치 없이 활성 상태가 되며, 대기 시간은 네트워크와 스테이킹 제공자에 따라 달라집니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stake anda telah diterima dan sedang disediakan untuk memperoleh ganjaran. Ia akan menjadi Aktif tanpa sebarang tindakan daripada anda; tempoh menunggu bergantung pada rangkaian dan penyedia staking."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je stake is ontvangen en wordt klaargemaakt om beloningen te verdienen. Hij wordt actief zonder dat je iets hoeft te doen; de wachttijd hangt af van het netwerk en de staking-aanbieder."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój stake został przyjęty i jest przygotowywany do zarabiania nagród. Stanie się aktywny bez żadnych działań z Twojej strony; czas oczekiwania zależy od sieci i dostawcy stakingu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu stake foi recebido e está sendo preparado para gerar recompensas. Ele ficará Ativo sem nenhuma ação sua; a espera depende da rede e do provedor de staking."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stake-ul tău a fost primit și este pregătit pentru a genera recompense. Devine activ fără nicio acțiune din partea ta; așteptarea depinde de rețea și de furnizorul de staking."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваш стейк принят и готовится приносить награды. Он станет активным без ваших действий; ожидание зависит от сети и провайдера стейкинга."
+          }
+        },
+        "sw": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hisa yako imepokelewa na inaandaliwa ili kupata zawadi. Itakuwa hai bila hatua yoyote kutoka kwako; muda wa kusubiri unategemea mtandao na mtoa huduma wa staking."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ได้รับสเตกของคุณแล้วและกำลังเตรียมพร้อมเพื่อรับรางวัล สเตกจะเปลี่ยนเป็นใช้งานอยู่โดยคุณไม่ต้องทำอะไร ระยะเวลารอขึ้นอยู่กับเครือข่ายและผู้ให้บริการสเตกกิ้ง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stake'iniz alındı ve ödül kazanmak üzere hazırlanıyor. Sizin herhangi bir işlem yapmanıza gerek kalmadan Aktif olur; bekleme süresi ağa ve staking sağlayıcısına bağlıdır."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваш стейк прийнято, і він готується приносити винагороди. Він стане активним без ваших дій; очікування залежить від мережі та провайдера стейкінгу."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آپ کا اسٹیک موصول ہو گیا ہے اور اسے انعامات کمانے کے لیے تیار کیا جا رہا ہے۔ یہ آپ کی کسی کارروائی کے بغیر فعال ہو جائے گا؛ انتظار نیٹ ورک اور اسٹیکنگ فراہم کنندہ پر منحصر ہے۔"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stake của bạn đã được tiếp nhận và đang được chuẩn bị để nhận phần thưởng. Nó sẽ chuyển sang Hoạt động mà bạn không cần làm gì; thời gian chờ phụ thuộc vào mạng và nhà cung cấp staking."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您的质押已收到，正在准备产生奖励。无需您进行任何操作即可变为活跃；等待时间取决于网络和质押服务商。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您的質押已收到，正在準備產生獎勵。無需您進行任何操作即可變為啟用；等待時間取決於網路和質押服務商。"
+          }
+        }
+      }
+    },
     "info.stake.apr.description": {
       "extractionState": "manual",
       "localizations": {

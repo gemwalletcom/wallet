@@ -699,6 +699,8 @@ public enum Localized {
       public static let description = Localized.tr("Localizable", "info.slippage.description", fallback: "Slippage refers to the difference between the expected price of a trade and the actual price at which it is executed.")
     }
     public enum Stake {
+      /// Your stake has been received and is being set up to earn rewards. It becomes Active without any action from you; the wait depends on the network and the staking provider.
+      public static let activatingDescription = Localized.tr("Localizable", "info.stake.activating_description", fallback: "Your stake has been received and is being set up to earn rewards. It becomes Active without any action from you; the wait depends on the network and the staking provider.")
       public enum Apr {
         /// Annual Percentage Rate (APR) is the yearly reward rate for staking your cryptocurrency.
         public static let description = Localized.tr("Localizable", "info.stake.apr.description", fallback: "Annual Percentage Rate (APR) is the yearly reward rate for staking your cryptocurrency.")

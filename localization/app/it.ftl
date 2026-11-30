@@ -595,6 +595,7 @@ info_transaction_pending_description = La transazione è stata inoltrata ed è i
 info_estimated_confirmation_description = Questa stima si basa sulla commissione della transazione e sull’attuale attività della rete %@. Il tempo effettivo di conferma può cambiare e non è garantito.
 info_transaction_success_description = La transazione è stata completata e confermata sulla rete. Puoi controllare i dettagli per verificarne lo stato.
 info_lock_time_description = Il tempo di blocco, noto anche come periodo di svincolo o sblocco, è la durata durante la quale le risorse vincolate sono inaccessibili dopo che hai deciso di rimuoverle.
+info_stake_activating_description = Il tuo stake è stato ricevuto e viene preparato per generare ricompense. Diventerà attivo senza alcuna azione da parte tua; l'attesa dipende dalla rete e dal provider di staking.
 info_price_impact_description = L'impatto sul prezzo è la variazione del prezzo del token causata dalla dimensione del tuo trade. Un impatto sul prezzo più elevato significa che ricevi meno token a causa della bassa liquidità o di una grande dimensione dell'ordine.
 info_slippage_description = Lo slippage si riferisce alla differenza tra il prezzo previsto di una transazione e il prezzo effettivo a cui viene eseguita.
 info_asset_status_unverified_description = I token non verificati non sono stati sufficientemente verificati da servizi di terze parti affidabili. Potrebbero comparire nel tuo portafoglio a causa di airdrop, trasferimenti o importazioni manuali.

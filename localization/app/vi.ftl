@@ -595,6 +595,7 @@ info_transaction_pending_description = Giao dịch đã được gửi và đang
 info_estimated_confirmation_description = Ước tính này dựa trên phí giao dịch và hoạt động hiện tại của mạng %@. Thời gian xác nhận thực tế có thể thay đổi và không được đảm bảo.
 info_transaction_success_description = Giao dịch đã hoàn tất và được xác nhận trên mạng. Bạn có thể xem lại thông tin chi tiết để xác minh trạng thái của giao dịch.
 info_lock_time_description = Thời gian khóa, còn được gọi là thời gian hủy liên kết hoặc hủy đóng băng, là khoảng thời gian mà tài sản đã đặt cọc không thể truy cập được sau khi bạn quyết định hủy đặt cọc chúng.
+info_stake_activating_description = Stake của bạn đã được tiếp nhận và đang được chuẩn bị để nhận phần thưởng. Nó sẽ chuyển sang Hoạt động mà bạn không cần làm gì; thời gian chờ phụ thuộc vào mạng và nhà cung cấp staking.
 info_price_impact_description = Tác động giá là sự thay đổi về giá token do quy mô giao dịch của bạn gây ra. Tác động giá cao hơn có nghĩa là bạn nhận được ít token hơn do tính thanh khoản thấp hoặc quy mô lệnh lớn.
 info_slippage_description = Trượt giá là sự chênh lệch giữa giá dự kiến của một giao dịch và giá thực tế khi giao dịch đó được thực hiện.
 info_asset_status_unverified_description = Các mã thông báo chưa được xác minh chưa được xác minh đầy đủ bởi các dịch vụ của bên thứ ba đáng tin cậy. Chúng có thể xuất hiện trong ví của bạn do airdrop, chuyển khoản hoặc nhập thủ công.

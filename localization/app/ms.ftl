@@ -595,6 +595,7 @@ info_transaction_pending_description = Urus niaga telah diserahkan dan sedang me
 info_estimated_confirmation_description = Anggaran ini berdasarkan yuran transaksi dan aktiviti rangkaian %@ semasa. Masa pengesahan sebenar mungkin berubah dan tidak dijamin.
 info_transaction_success_description = Urus niaga telah selesai dan disahkan pada rangkaian. Anda boleh menyemak butiran untuk mengesahkan statusnya.
 info_lock_time_description = Masa kunci, juga dikenali sebagai tempoh nyah ikatan atau nyahbeku, ialah tempoh di mana aset staking tidak boleh diakses selepas anda memutuskan untuk menghentikan staking.
+info_stake_activating_description = Stake anda telah diterima dan sedang disediakan untuk memperoleh ganjaran. Ia akan menjadi Aktif tanpa sebarang tindakan daripada anda; tempoh menunggu bergantung pada rangkaian dan penyedia staking.
 info_price_impact_description = Kesan harga ialah perubahan dalam harga token yang disebabkan oleh saiz dagangan anda. Kesan harga yang lebih tinggi bermakna anda menerima lebih sedikit token disebabkan kecairan yang rendah atau saiz pesanan yang besar.
 info_slippage_description = Slippage merujuk kepada perbezaan antara harga jangkaan perdagangan dan harga sebenar di mana ia dilaksanakan.
 info_asset_status_unverified_description = Token yang tidak disahkan belum disahkan dengan secukupnya oleh perkhidmatan pihak ketiga yang dipercayai. Ia mungkin muncul dalam dompet anda disebabkan oleh airdrop, pemindahan atau import manual.

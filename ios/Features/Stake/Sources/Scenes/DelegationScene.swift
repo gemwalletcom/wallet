@@ -30,7 +30,7 @@ public struct DelegationScene: View {
 
             Section {
                 ForEach(details.rows, id: \.self) { row in
-                    GemListRowView(row: row, onSelectAddress: model.onSelectProvider)
+                    GemListRowView(row: row, onSelectAddress: model.onSelectProvider, onInfo: model.onInfo)
                 }
             }
 

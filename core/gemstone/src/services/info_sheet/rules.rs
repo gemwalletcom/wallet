@@ -42,6 +42,12 @@ pub fn sheet(topic: &GemInfoTopic, platform: Platform) -> GemInfoSheet {
         GemInfoTopic::FundingApr => info_sheet(GemInfoTitle::FundingApr, GemInfoDescription::FundingApr, GemInfoImage::Logo, learn_more(DocsUrl::PerpetualsFundingRate)),
         GemInfoTopic::StakeApr { chain } => info_sheet(GemInfoTitle::Apr, GemInfoDescription::Apr, chain_logo(*chain), learn_more(DocsUrl::StakingAPR)),
         GemInfoTopic::StakeLockTime { chain } => info_sheet(GemInfoTitle::LockTime, GemInfoDescription::LockTime, chain_logo(*chain), learn_more(DocsUrl::StakingLockTime)),
+        GemInfoTopic::StakeActivating { chain } => info_sheet(
+            GemInfoTitle::StakeActivating,
+            GemInfoDescription::StakeActivating,
+            chain_logo(*chain),
+            StakeChain::from_chain(*chain).and_then(|stake_chain| learn_more(DocsUrl::Staking(stake_chain))),
+        ),
         GemInfoTopic::StakeFrozenRequired => info_sheet(GemInfoTitle::StakeFrozenRequired, GemInfoDescription::StakeFrozenRequired, GemInfoImage::Logo, learn_more(DocsUrl::Staking(StakeChain::Tron))),
         GemInfoTopic::StakeLockup { remaining } => info_sheet(
             GemInfoTitle::Unstake,

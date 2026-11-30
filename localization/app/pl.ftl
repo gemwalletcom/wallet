@@ -595,6 +595,7 @@ info_transaction_pending_description = Transakcja została wysłana i oczekuje n
 info_estimated_confirmation_description = To oszacowanie opiera się na opłacie transakcyjnej i bieżącej aktywności sieci %@. Rzeczywisty czas potwierdzenia może się zmienić i nie jest gwarantowany.
 info_transaction_success_description = Transakcja została ukończona i potwierdzona w sieci. Możesz przejrzeć szczegóły, aby zweryfikować jej status.
 info_lock_time_description = Czas blokady, znany również jako okres odłączenia lub odmrożenia, to czas, podczas którego stakowane aktywa są niedostępne po podjęciu decyzji o wycofaniu ich ze stakingu.
+info_stake_activating_description = Twój stake został przyjęty i jest przygotowywany do zarabiania nagród. Stanie się aktywny bez żadnych działań z Twojej strony; czas oczekiwania zależy od sieci i dostawcy stakingu.
 info_price_impact_description = Wpływ ceny to zmiana ceny tokena spowodowana rozmiarem transakcji. Większy wpływ ceny oznacza, że otrzymujesz mniej tokenów z powodu niskiej płynności lub dużego rozmiaru zamówienia.
 info_slippage_description = Poślizg odnosi się do różnicy między oczekiwaną ceną transakcji a rzeczywistą ceną, po której została ona zrealizowana.
 info_asset_status_unverified_description = Niezweryfikowane tokeny nie zostały wystarczająco zweryfikowane przez zaufane usługi stron trzecich. Mogą pojawić się w Twoim portfelu z powodu airdropów, transferów lub ręcznych importów.

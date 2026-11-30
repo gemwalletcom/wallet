@@ -595,6 +595,7 @@ info_transaction_pending_description = De transactie is verzonden en wacht op be
 info_estimated_confirmation_description = Deze schatting is gebaseerd op de transactiekosten en de huidige activiteit op het %@-netwerk. De werkelijke bevestigingstijd kan veranderen en wordt niet gegarandeerd.
 info_transaction_success_description = De transactie is voltooid en bevestigd op het netwerk. U kunt de details bekijken om de status ervan te verifiëren.
 info_lock_time_description = De vergrendelingstijd, ook wel de unbonding- of unfreezing-periode genoemd, is de tijdsduur gedurende welke de inzet van activa ontoegankelijk is nadat u besluit deze weer op te heffen.
+info_stake_activating_description = Je stake is ontvangen en wordt klaargemaakt om beloningen te verdienen. Hij wordt actief zonder dat je iets hoeft te doen; de wachttijd hangt af van het netwerk en de staking-aanbieder.
 info_price_impact_description = Prijsimpact is de verandering in de tokenprijs die wordt veroorzaakt door de omvang van uw transactie. Een hogere prijsimpact betekent dat u minder tokens ontvangt vanwege de lage liquiditeit of een grote ordergrootte.
 info_slippage_description = Slippage verwijst naar het verschil tussen de verwachte prijs van een transactie en de daadwerkelijke prijs waartegen de transactie wordt uitgevoerd.
 info_asset_status_unverified_description = Ongeverifieerde tokens zijn niet voldoende geverifieerd door betrouwbare externe partijen. Ze kunnen in uw wallet verschijnen via airdrops, overschrijvingen of handmatige imports.

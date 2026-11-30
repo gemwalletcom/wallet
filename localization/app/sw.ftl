@@ -595,6 +595,7 @@ info_transaction_pending_description = Muamala umewasilishwa na unasubiri uthibi
 info_estimated_confirmation_description = Makadirio haya yanategemea ada ya muamala na shughuli za sasa za mtandao wa %@. Muda halisi wa uthibitisho unaweza kubadilika na haujahakikishwa.
 info_transaction_success_description = Muamala umekamilika na kuthibitishwa kwenye mtandao. Unaweza kukagua maelezo ili kuthibitisha hali yake.
 info_lock_time_description = Muda wa kufunga, unaojulikana pia kama kipindi cha unbonding au cha kuondoa kuganda, ni muda ambao mali zilizowekwa kwenye hisa haziwezi kufikiwa baada ya kuamua kuziondoa kwenye hisa.
+info_stake_activating_description = Hisa yako imepokelewa na inaandaliwa ili kupata zawadi. Itakuwa hai bila hatua yoyote kutoka kwako; muda wa kusubiri unategemea mtandao na mtoa huduma wa staking.
 info_price_impact_description = Athari ya bei ni mabadiliko ya bei ya tokeni yanayosababishwa na ukubwa wa biashara yako. Athari ya bei ya juu inamaanisha unapokea tokeni chache kutokana na ukwasi mdogo au ukubwa mkubwa wa agizo.
 info_slippage_description = Slippage inarejelea tofauti kati ya bei inayotarajiwa ya biashara na bei halisi ambayo inatekelezwa.
 info_asset_status_unverified_description = Tokeni ambazo hazijathibitishwa hazijathibitishwa vya kutosha na huduma zinazoaminika za wahusika wengine. Huenda zikaonekana kwenye mkoba wako kwa sababu ya matone ya hewa, uhamisho, au uagizaji wa mikono.

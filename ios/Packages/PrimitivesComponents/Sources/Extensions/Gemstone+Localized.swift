@@ -1031,6 +1031,7 @@ public extension GemInfoTitle {
         case .watchWallet: Localized.Info.WatchWallet.title
         case .paymentVerification: Localized.Info.paymentVerificationTitle
         case .lockTime: Localized.Stake.lockTime
+        case .stakeActivating: Localized.Stake.activating
         case .apr: Localized.Stake.apr("")
         case .priceImpact: Localized.Swap.priceImpact
         case .slippage: Localized.Swap.slippage
@@ -1077,6 +1078,7 @@ public extension GemInfoDescription {
         case .watchWallet: Localized.Info.WatchWallet.description
         case .paymentVerification: Localized.Info.paymentVerificationDescription
         case .lockTime: Localized.Info.LockTime.description
+        case .stakeActivating: Localized.Info.Stake.activatingDescription
         case .apr: Localized.Info.Stake.Apr.description
         case .priceImpact: Localized.Info.PriceImpact.description
         case .slippage: Localized.Info.Slippage.description

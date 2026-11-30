@@ -595,6 +595,7 @@ info_transaction_pending_description = Tranzacția a fost trimisă și așteapt�
 info_estimated_confirmation_description = Această estimare se bazează pe taxa tranzacției și pe activitatea curentă a rețelei %@. Timpul real de confirmare se poate modifica și nu este garantat.
 info_transaction_success_description = Tranzacția a fost finalizată și confirmată în rețea. Puteți examina detaliile pentru a verifica starea acestuia.
 info_lock_time_description = Timpul de blocare, cunoscut și ca perioada de dezlegare sau dezghețare, este durata în care activele din staking sunt inaccesibile după ce decideți să le retrageți din staking.
+info_stake_activating_description = Stake-ul tău a fost primit și este pregătit pentru a genera recompense. Devine activ fără nicio acțiune din partea ta; așteptarea depinde de rețea și de furnizorul de staking.
 info_price_impact_description = Impactul prețului este modificarea prețului tokenului cauzată de dimensiunea tranzacției dvs. Impactul mai mare al prețului înseamnă că primiți mai puține tokenuri din cauza lichidității scăzute sau a unei comenzi mari.
 info_slippage_description = Alunecarea se referă la diferența dintre prețul așteptat al unei tranzacții și prețul real la care aceasta este executată.
 info_asset_status_unverified_description = Token-urile neverificate nu au fost suficient verificate de servicii terțe de încredere. Acestea pot apărea în portofelul dvs. din cauza lansărilor prin airdrop, transferurilor sau importurilor manuale.

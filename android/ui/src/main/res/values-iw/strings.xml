@@ -486,6 +486,7 @@
   <string name="info_estimated_confirmation_description">הערכה זו מבוססת על עמלת העסקה ועל הפעילות הנוכחית ברשת %1$s. זמן האישור בפועל עשוי להשתנות ואינו מובטח.</string>
   <string name="info_transaction_success_description">העסקה הושלמה ואושרה ברשת. באפשרותך לעיין בפרטים כדי לאמת את מצבה.</string>
   <string name="info_lock_time_description">זמן הנעילה, המכונה גם תקופת ה-unbonding או ההפשרה, הוא משך הזמן שבו נכסים בסטייקינג אינם נגישים לאחר שהחלטת לבטל את הסטייקינג שלהם.</string>
+  <string name="info_stake_activating_description">ההימור שלך התקבל ונמצא בהכנה לצבירת תגמולים. הוא יהפוך לפעיל ללא כל פעולה מצדך; ההמתנה תלויה ברשת ובספק הסטייקינג.</string>
   <string name="info_price_impact_description">השפעת המחיר היא השינוי במחיר האסימון שנגרם על ידי גודל המסחר שלך. השפעה גבוהה יותר על המחיר פירושה שאתה מקבל פחות אסימונים עקב נזילות נמוכה או גודל הזמנה גדול.</string>
   <string name="info_slippage_description">החלקה (Slippage) מתייחסת להפרש בין המחיר הצפוי של עסקה לבין המחיר בפועל שבו היא מבוצעת.</string>
   <string name="info_asset_status_unverified_description">אסימונים שלא אומתו לא אומתו כראוי על ידי שירותי צד שלישי מהימנים. ייתכן שהם יופיעו בארנק שלך עקב הטלות אוויר, העברות או ייבוא ידני.</string>

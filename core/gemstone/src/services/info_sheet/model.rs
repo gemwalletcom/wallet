@@ -33,6 +33,7 @@ pub enum GemInfoTitle {
     MinimumAmount,
     StakingReservedFees,
     Pending,
+    StakeActivating,
     StakeFrozenRequired,
     Unstake,
     FundingApr,
@@ -110,6 +111,7 @@ pub enum GemInfoDescription {
     },
     StakingReservedFees,
     Pending,
+    StakeActivating,
     StakeFrozenRequired,
     AvailableIn {
         remaining: Vec<GemDurationPart>,

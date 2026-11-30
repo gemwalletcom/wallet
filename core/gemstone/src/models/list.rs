@@ -232,6 +232,7 @@ pub enum GemInfoTopic {
     FundingApr,
     StakeApr { chain: Chain },
     StakeLockTime { chain: Chain },
+    StakeActivating { chain: Chain },
     StakeFrozenRequired,
     StakeLockup { remaining: Vec<GemDurationPart> },
     TransactionStatus { state: TransactionState, tone: GemTransactionStateTone, icon: GemAssetIcon },
