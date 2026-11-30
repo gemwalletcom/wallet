@@ -1,0 +1,38 @@
+{
+  "data": {
+    "active_cryptocurrencies": 9823,
+    "total_cryptocurrencies": 27151,
+    "active_market_pairs": 70537,
+    "active_exchanges": 724,
+    "total_exchanges": 8302,
+    "eth_dominance": 12.247563457283,
+    "btc_dominance": 58.892839218428,
+    "eth_dominance_yesterday": 12.21640417,
+    "btc_dominance_yesterday": 58.90637081,
+    "eth_dominance_24h_percentage_change": 0.031159287283,
+    "btc_dominance_24h_percentage_change": -0.013531591572,
+    "last_updated": "2026-11-30T09:04:59.999Z",
+    "quote": {
+      "USD": {
+        "total_market_cap": 3120532453447.5,
+        "total_volume_24h": 118470478651.7341,
+        "total_volume_24h_reported": 1421545897464.6538,
+        "altcoin_volume_24h": 81312474893.6431,
+        "altcoin_market_cap": 1282612394120.4917,
+        "total_market_cap_yesterday": 3082249384912.3994,
+        "total_volume_24h_yesterday": 123155497024.6178,
+        "total_market_cap_yesterday_percentage_change": 1.2418199069428386,
+        "total_volume_24h_yesterday_percentage_change": -3.8040976122817,
+        "last_updated": "2026-11-30T09:04:59.999Z"
+      }
+    }
+  },
+  "status": {
+    "timestamp": "2026-11-30T09:05:31.417Z",
+    "error_code": 0,
+    "error_message": null,
+    "elapsed": 18,
+    "credit_count": 1,
+    "notice": null
+  }
+}

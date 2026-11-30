@@ -4596,6 +4596,7 @@ dependencies = [
  "chain_providers",
  "chain_traits",
  "coingecko",
+ "coinmarketcap",
  "config_keys",
  "defi",
  "fiat",

@@ -1,5 +1,5 @@
 use crate::mapper::map_fiat_rate;
-use crate::model::{Info, Listing, ListingsResponse, PriceConversionResponse};
+use crate::model::{FearAndGreed, FearAndGreedResponse, GlobalMetrics, GlobalMetricsResponse, Info, Listing, ListingsResponse, PriceConversionResponse};
 use crate::target::CoinMarketCapTarget;
 use gem_client::{Client, ClientExt, RemoteProviderConfig};
 use gem_reqwest::ReqwestClient;
@@ -58,6 +58,14 @@ impl<C: Client> CoinMarketCapClient<C> {
             value: id_or_symbol.to_string(),
         })
         .await
+    }
+
+    pub async fn get_global_metrics(&self) -> Result<GlobalMetrics, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.get::<GlobalMetricsResponse>(CoinMarketCapTarget::GlobalMetrics).headers(self.headers()).await?.data.quote.usd)
+    }
+
+    pub async fn get_fear_and_greed(&self) -> Result<FearAndGreed, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.get::<FearAndGreedResponse>(CoinMarketCapTarget::FearAndGreed).headers(self.headers()).await?.data)
     }
 
     async fn get_listings(&self, target: CoinMarketCapTarget) -> Result<Vec<Listing>, Box<dyn Error + Send + Sync>> {
@@ -142,6 +150,36 @@ mod tests {
 
         assert_eq!(latest.iter().map(|listing| listing.id).collect::<Vec<_>>(), vec![1027, 825]);
         assert_eq!(trending.iter().map(|listing| listing.id).collect::<Vec<_>>(), vec![1027, 825]);
+    }
+
+    #[tokio::test]
+    async fn test_get_global_metrics_reads_the_usd_quote() {
+        let client = MockClient::new().with_get(|path| match path {
+            "/v1/global-metrics/quotes/latest" => Ok(include_str!("../testdata/global_metrics_latest.json").as_bytes().to_vec()),
+            _ => Err(ClientError::Http { status: 404, body: path.as_bytes().to_vec() }),
+        });
+        let client = CoinMarketCapClient::new_with_client(client);
+
+        assert_eq!(
+            client.get_global_metrics().await.unwrap(),
+            GlobalMetrics {
+                total_market_cap: 3120532453447.5,
+                total_market_cap_yesterday_percentage_change: 1.2418199069428386,
+                total_volume_24h: 118470478651.7341,
+                total_volume_24h_yesterday_percentage_change: -3.8040976122817,
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn test_get_fear_and_greed() {
+        let client = MockClient::new().with_get(|path| match path {
+            "/v3/fear-and-greed/latest" => Ok(include_str!("../testdata/fear_and_greed_latest.json").as_bytes().to_vec()),
+            _ => Err(ClientError::Http { status: 404, body: path.as_bytes().to_vec() }),
+        });
+        let client = CoinMarketCapClient::new_with_client(client);
+
+        assert_eq!(client.get_fear_and_greed().await.unwrap(), FearAndGreed { value: 64 });
     }
 
     #[tokio::test]

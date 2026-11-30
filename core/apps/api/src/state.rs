@@ -12,6 +12,7 @@ use services::auth::AuthClient;
 use services::chain::{ChainClient, FeeEstimatesClient, NodesStatusClient};
 use services::defi::DefiClient;
 use services::devices::{DevicesClient, WalletConfigurationClient, WalletsClient};
+use services::explore::ExploreClient;
 use services::fiat::FiatClient;
 use services::indexer::IndexerClient;
 use services::nft::NFTClient;
@@ -79,6 +80,7 @@ state_clients! {
     nodes_status: NodesStatusClient,
     swapper: GemSwapper,
     markets: MarketsClient,
+    explore: ExploreClient,
     webhooks: WebhooksClient,
     indexer: IndexerClient,
     rewards: RewardsClient,

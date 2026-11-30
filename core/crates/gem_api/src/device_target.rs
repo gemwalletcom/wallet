@@ -120,6 +120,10 @@ pub enum GemDeviceApiTarget {
         period: ChartPeriod,
         request: PortfolioAssetsRequest,
     },
+
+    GetExplore {
+        currency: String,
+    },
 }
 
 impl GemDeviceApiTarget {
@@ -143,7 +147,8 @@ impl GemDeviceApiTarget {
             | Self::GetFiatQuoteUrl { .. }
             | Self::GetFiatTransactions { .. }
             | Self::GetNameRecord { .. }
-            | Self::GetAddressDetails(_) => HttpMethod::Get,
+            | Self::GetAddressDetails(_)
+            | Self::GetExplore { .. } => HttpMethod::Get,
             Self::UpdateDevice(_) => HttpMethod::Put,
             Self::DeleteSubscriptions(_) | Self::DeletePriceAlerts(_) => HttpMethod::Delete,
             Self::AddDevice(_)
@@ -204,6 +209,7 @@ impl GemDeviceApiTarget {
             Self::GetAddressNames(_) => "/v1/devices/address-names".to_string(),
             Self::GetAddressDetails(request) => format!("/v1/devices/addresses/{}/{}", request.chain.as_ref(), request.address),
             Self::GetPortfolioAssets { period, .. } => format!("/v1/devices/portfolio/assets?period={}", period.as_ref()),
+            Self::GetExplore { currency } => format!("/v1/devices/explore?currency={currency}"),
         }
     }
 

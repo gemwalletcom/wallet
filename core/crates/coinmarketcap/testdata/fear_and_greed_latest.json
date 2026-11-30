@@ -1,0 +1,15 @@
+{
+  "data": {
+    "value": 64,
+    "update_time": "2026-11-30T08:54:08.000Z",
+    "value_classification": "Greed"
+  },
+  "status": {
+    "timestamp": "2026-11-30T09:05:31.417Z",
+    "error_code": "0",
+    "error_message": "",
+    "elapsed": 1,
+    "credit_count": 1,
+    "notice": ""
+  }
+}

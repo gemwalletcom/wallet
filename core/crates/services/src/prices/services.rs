@@ -3,7 +3,9 @@ use std::sync::Arc;
 
 use cacher::CacherClient;
 use coingecko::CoinGeckoClient;
+use coinmarketcap::CoinMarketCapClient;
 use config_keys::ConfigKey;
+use gem_reqwest::reqwest_client;
 use prices::{PriceAssetsProvider, PriceProvider, PriceProviderConfig, PriceProviders, build_price_providers};
 use primitives::{ChartTimeframe, DateTime};
 use streamer::{StreamProducer, StreamProducerQueue};
@@ -23,6 +25,7 @@ pub struct PriceJobs {
     price_client: PriceClient,
     markets_client: MarketsClient,
     coingecko: CoinGeckoClient,
+    coinmarketcap: CoinMarketCapClient,
     providers: AssetsProviders,
     enabled_providers: Vec<PriceProvider>,
     update_batch_size: usize,
@@ -80,7 +83,7 @@ impl PriceJobs {
     }
 
     pub fn markets_updater(&self) -> MarketsUpdater {
-        MarketsUpdater::new(self.markets_client.clone(), self.coingecko.clone())
+        MarketsUpdater::new(self.markets_client.clone(), self.coingecko.clone(), self.coinmarketcap.clone())
     }
 
     pub async fn aggregate_charts(&self, timeframe: ChartTimeframe) -> Result<usize, Box<dyn Error + Send + Sync>> {
@@ -173,6 +176,7 @@ impl Services {
             price_client: self.prices(cacher.clone()),
             markets_client: self.markets(cacher.clone()),
             coingecko: CoinGeckoClient::new(self.settings.prices.coingecko.remote_provider_config()),
+            coinmarketcap: CoinMarketCapClient::new_with_reqwest_client(reqwest_client(), self.settings.coinmarketcap.remote_provider_config()),
             config: self.config(),
             cacher,
             enabled_providers,
