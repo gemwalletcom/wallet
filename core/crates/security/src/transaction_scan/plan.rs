@@ -78,10 +78,10 @@ fn cached_detections(input: &TransactionScanInput, subjects: &[ScanSubject], is_
 }
 
 fn provider_targets(payload: &ScanTransactionPayload, subjects: &[ScanSubject]) -> Option<ScanTargets> {
-    let has_subject = |scan_type: ScanType| subjects.iter().any(|subject| subject.scan_type == scan_type);
-    let address = has_subject(ScanType::Address).then(|| AddressTarget {
+    let subject = |scan_type: ScanType| subjects.iter().find(|subject| subject.scan_type == scan_type);
+    let address = subject(ScanType::Address).map(|subject| AddressTarget {
         chain: payload.target.asset_id.chain,
-        address: payload.target.address.clone(),
+        address: subject.target.clone(),
     });
     let poisoning = match payload.transaction_type {
         TransactionType::Transfer | TransactionType::TransferNFT => address.clone().map(|target| AddressPoisoningTarget {
@@ -105,7 +105,7 @@ fn provider_targets(payload: &ScanTransactionPayload, subjects: &[ScanSubject]) 
         | TransactionType::EarnDeposit
         | TransactionType::EarnWithdraw => None,
     };
-    let website = payload.website.clone().filter(|_| has_subject(ScanType::Website)).map(|website| WebsiteTarget { website });
+    let website = payload.website.clone().filter(|_| subject(ScanType::Website).is_some()).map(|website| WebsiteTarget { website });
     Some(ScanTargets { address, poisoning, website })
 }
 
@@ -114,6 +114,7 @@ mod tests {
     use std::collections::HashSet;
 
     use primitives::asset_score::AssetRank;
+    use primitives::testkit::signer_mock::TEST_EVM_RECIPIENT;
     use primitives::{AssetBasic, AssetId, Chain, ScanAddress, ScanTransactionPayload, ScanVerdict};
 
     use super::*;
@@ -194,6 +195,25 @@ mod tests {
                 website: Some(WebsiteTarget { website: "https://example.com".to_string() }),
             })
         );
+    }
+
+    #[test]
+    fn test_plan_asks_providers_about_the_checksummed_address() {
+        let address = AddressTarget {
+            chain: Chain::SmartChain,
+            address: TEST_EVM_RECIPIENT.to_string(),
+        };
+        for sent in [TEST_EVM_RECIPIENT.to_lowercase(), TEST_EVM_RECIPIENT.trim_start_matches("0x").to_string(), format!(" {TEST_EVM_RECIPIENT}\n")] {
+            let mut input = TransactionScanInput::mock(payload(TransactionType::Transfer, None));
+            input.payload.target.address = sent;
+
+            let plan = plan_all(&input);
+            let targets = plan.targets.unwrap();
+
+            assert_eq!(plan.subjects[0].target, address.address);
+            assert_eq!(targets.address, Some(address.clone()));
+            assert_eq!(targets.poisoning.unwrap().target, address);
+        }
     }
 
     #[test]
