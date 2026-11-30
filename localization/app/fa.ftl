@@ -658,6 +658,14 @@ permissions_image_photo_access_denied_description = این برنامه اجاز
 # Markets
 
 markets_daily_volume = حجم ۲۴ ساعته
+markets_fear_greed = ترس و طمع
+markets_top_gainers = بیشترین رشد
+markets_trending = پرطرفدار
+
+# Explore
+
+explore_search_placeholder = جستجوی توکن‌ها و بازارها
+explore_title = کاوش
 
 # Search
 

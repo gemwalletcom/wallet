@@ -658,6 +658,14 @@ permissions_image_photo_access_denied_description = Diese App hat keine Berechti
 # Markets
 
 markets_daily_volume = 24-Stunden-Volumen
+markets_fear_greed = Angst und Gier
+markets_top_gainers = Top-Gewinner
+markets_trending = Im Trend
+
+# Explore
+
+explore_search_placeholder = Token und Märkte suchen
+explore_title = Entdecken
 
 # Search
 

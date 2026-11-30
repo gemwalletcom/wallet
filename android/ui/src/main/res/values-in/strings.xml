@@ -537,6 +537,11 @@
   <string name="permissions_access_denied">Akses ditolak</string>
   <string name="permissions_image_photo_access_denied_description">Aplikasi ini tidak memiliki izin untuk mengakses pustaka foto Anda. Harap aktifkan akses di pengaturan perangkat Anda.</string>
   <string name="markets_daily_volume">Volume 24 jam</string>
+  <string name="markets_fear_greed">Takut dan Serakah</string>
+  <string name="markets_top_gainers">Kenaikan Teratas</string>
+  <string name="markets_trending">Trending</string>
+  <string name="explore_search_placeholder">Cari token dan pasar</string>
+  <string name="explore_title">Jelajahi</string>
   <string name="search_state_empty_description">Periksa ejaan atau coba pencarian baru.</string>
   <string name="networks_state_empty_search_title">Tidak ada jaringan yang ditemukan</string>
   <string name="onboarding_security_create_wallet_intro_title">Anda akan mendapatkan Frasa Rahasia — itu satu-satunya cara untuk mengakses dompet Anda.</string>

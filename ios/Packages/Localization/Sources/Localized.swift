@@ -537,6 +537,12 @@ public enum Localized {
       public static let invalidId = Localized.tr("Localizable", "errors.token.invalid_id", fallback: "Invalid Token ID")
     }
   }
+  public enum Explore {
+    /// Search tokens and markets
+    public static let searchPlaceholder = Localized.tr("Localizable", "explore.search_placeholder", fallback: "Search tokens and markets")
+    /// Explore
+    public static let title = Localized.tr("Localizable", "explore.title", fallback: "Explore")
+  }
   public enum FeeRate {
     /// Base Fee
     public static let base = Localized.tr("Localizable", "fee_rate.base", fallback: "Base Fee")
@@ -778,6 +784,12 @@ public enum Localized {
   public enum Markets {
     /// 24h Volume
     public static let dailyVolume = Localized.tr("Localizable", "markets.daily_volume", fallback: "24h Volume")
+    /// Fear and Greed
+    public static let fearGreed = Localized.tr("Localizable", "markets.fear_greed", fallback: "Fear and Greed")
+    /// Top Gainers
+    public static let topGainers = Localized.tr("Localizable", "markets.top_gainers", fallback: "Top Gainers")
+    /// Trending
+    public static let trending = Localized.tr("Localizable", "markets.trending", fallback: "Trending")
   }
   public enum Networks {
     public enum State {

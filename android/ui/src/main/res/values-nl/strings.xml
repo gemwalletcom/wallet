@@ -537,6 +537,11 @@
   <string name="permissions_access_denied">Toegang geweigerd</string>
   <string name="permissions_image_photo_access_denied_description">Deze app heeft geen toestemming om toegang te krijgen tot uw fotobibliotheek. Schakel de toegang in via de apparaatinstellingen.</string>
   <string name="markets_daily_volume">24-uurs volume</string>
+  <string name="markets_fear_greed">Angst en hebzucht</string>
+  <string name="markets_top_gainers">Grootste stijgers</string>
+  <string name="markets_trending">Trending</string>
+  <string name="explore_search_placeholder">Zoek tokens en markten</string>
+  <string name="explore_title">Ontdekken</string>
   <string name="search_state_empty_description">Controleer de spelling of probeer een nieuwe zoekopdracht.</string>
   <string name="networks_state_empty_search_title">Geen netwerken gevonden</string>
   <string name="onboarding_security_create_wallet_intro_title">U ontvangt een geheime zin. Dit is de enige manier om toegang te krijgen tot uw portemonnee.</string>
