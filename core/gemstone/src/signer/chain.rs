@@ -244,6 +244,7 @@ mod tests {
             sender_token_address: None,
             recipient_token_address: None,
             sequence: 1,
+            block_timestamp: 0,
         };
         let input = SignerInput::new(input, TransactionFee::mock());
 

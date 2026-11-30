@@ -57,6 +57,7 @@ pub enum TransactionLoadMetadata {
         sender_token_address: Option<String>,
         recipient_token_address: Option<String>,
         sequence: u64,
+        block_timestamp: u64,
     },
     Cosmos {
         account_number: u64,
@@ -172,6 +173,13 @@ impl TransactionLoadMetadata {
             TransactionLoadMetadata::Algorand { block_hash, .. } => Ok(block_hash.clone()),
             TransactionLoadMetadata::Polkadot { block_hash, .. } => Ok(block_hash.clone()),
             _ => Err("Block hash not available for this metadata type".into()),
+        }
+    }
+
+    pub fn get_block_timestamp(&self) -> Result<u64, Box<dyn std::error::Error + Send + Sync>> {
+        match self {
+            TransactionLoadMetadata::Ton { block_timestamp, .. } => Ok(*block_timestamp),
+            _ => Err("Block timestamp not available for this metadata type".into()),
         }
     }
 

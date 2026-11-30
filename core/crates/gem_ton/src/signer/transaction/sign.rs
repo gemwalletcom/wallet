@@ -1,5 +1,5 @@
 use num_bigint::BigUint;
-use primitives::{FeeOption, SignerError, SignerInput, unix_timestamp};
+use primitives::{FeeOption, SignerError, SignerInput, TransactionLoadMetadata};
 
 use super::{
     message::{InternalMessage, build_internal_message},
@@ -12,12 +12,12 @@ const STATE_INIT_EXPIRE_AT: u32 = u32::MAX;
 const EXTERNAL_EXPIRE_WINDOW_SECS: u64 = 600;
 
 impl TonSigner {
-    pub fn sign_transfer(&self, input: &SignerInput, expire_at: Option<u32>) -> Result<String, SignerError> {
+    pub fn sign_transfer(&self, input: &SignerInput) -> Result<String, SignerError> {
         let request = TransferRequest::new_transfer(&input.destination_address, &input.value.to_string(), input.is_max_value, input.memo.clone())?;
-        self.sign_requests(vec![request], input.metadata.get_sequence()?, expire_at)
+        self.sign_requests(vec![request], &input.metadata, None)
     }
 
-    pub fn sign_token_transfer(&self, input: &SignerInput, expire_at: Option<u32>) -> Result<String, SignerError> {
+    pub fn sign_token_transfer(&self, input: &SignerInput) -> Result<String, SignerError> {
         let sender_token_address = input.metadata.get_sender_token_address()?.ok_or_else(|| SignerError::invalid_input("missing sender token address"))?;
 
         let jetton = JettonTransferRequest {
@@ -30,10 +30,10 @@ impl TonSigner {
             comment: input.memo.clone(),
         };
         let request = TransferRequest::new_contract_transfer(&sender_token_address, optional_ton_attachment(input)?, TransferPayload::Jetton(jetton))?;
-        self.sign_requests(vec![request], input.metadata.get_sequence()?, expire_at)
+        self.sign_requests(vec![request], &input.metadata, None)
     }
 
-    pub fn sign_nft_transfer(&self, input: &SignerInput, expire_at: Option<u32>) -> Result<String, SignerError> {
+    pub fn sign_nft_transfer(&self, input: &SignerInput) -> Result<String, SignerError> {
         let nft_asset = input.input_type.get_nft_asset()?;
         let nft_item = nft_asset.get_contract_address()?;
         let nft = NftTransferRequest {
@@ -44,22 +44,22 @@ impl TonSigner {
             comment: input.memo.clone(),
         };
         let request = TransferRequest::new_contract_transfer(nft_item, optional_ton_attachment(input)?, TransferPayload::Nft(nft))?;
-        self.sign_requests(vec![request], input.metadata.get_sequence()?, expire_at)
+        self.sign_requests(vec![request], &input.metadata, None)
     }
 
-    pub fn sign_swap(&self, input: &SignerInput, expire_at: Option<u32>) -> Result<Vec<String>, SignerError> {
+    pub fn sign_swap(&self, input: &SignerInput) -> Result<Vec<String>, SignerError> {
         let swap_data = input.input_type.get_swap_data()?;
         let messages: Vec<TonConnectMessage> = serde_json::from_str(&swap_data.data.data).map_err(|error| SignerError::invalid_input(format!("invalid TON swap messages: {error}")))?;
         if messages.is_empty() || messages.len() > MAX_WALLET_MESSAGES {
             return SignerError::invalid_input_err("TON swap needs between one and four messages");
         }
         let requests = messages.into_iter().map(TonConnectMessage::into_request).collect::<Result<Vec<_>, _>>()?;
-        Ok(vec![self.sign_requests(requests, input.metadata.get_sequence()?, expire_at)?])
+        Ok(vec![self.sign_requests(requests, &input.metadata, None)?])
     }
 
-    pub(crate) fn sign_requests(&self, requests: Vec<TransferRequest>, sequence: u64, expire_at: Option<u32>) -> Result<String, SignerError> {
-        let sequence = u32::try_from(sequence).map_err(|_| SignerError::invalid_input("TON sequence does not fit in u32"))?;
-        let expire_at = expire_at_or_default(sequence, expire_at)?;
+    pub(crate) fn sign_requests(&self, requests: Vec<TransferRequest>, metadata: &TransactionLoadMetadata, expire_at: Option<u32>) -> Result<String, SignerError> {
+        let sequence = u32::try_from(metadata.get_sequence()?).map_err(|_| SignerError::invalid_input("TON sequence does not fit in u32"))?;
+        let expire_at = expire_at_or_default(sequence, expire_at, metadata.get_block_timestamp()?)?;
 
         let internal_messages: Vec<InternalMessage> = requests.iter().map(build_internal_message).collect::<Result<_, _>>()?;
         let external_body = self.wallet().build_external_body(expire_at, sequence, &internal_messages)?;
@@ -78,11 +78,11 @@ fn optional_ton_attachment(input: &SignerInput) -> Result<BigUint, SignerError> 
     value.to_biguint().ok_or_else(|| SignerError::invalid_input("invalid TON amount"))
 }
 
-fn expire_at_or_default(sequence: u32, expire_at: Option<u32>) -> Result<u32, SignerError> {
+fn expire_at_or_default(sequence: u32, expire_at: Option<u32>, block_timestamp: u64) -> Result<u32, SignerError> {
     match (sequence, expire_at) {
         (0, _) => Ok(STATE_INIT_EXPIRE_AT),
         (_, Some(value)) => Ok(value),
-        (_, None) => u32::try_from(unix_timestamp() + EXTERNAL_EXPIRE_WINDOW_SECS).map_err(|_| SignerError::invalid_input("TON expire time does not fit in u32")),
+        (_, None) => u32::try_from(block_timestamp.saturating_add(EXTERNAL_EXPIRE_WINDOW_SECS)).map_err(|_| SignerError::invalid_input("TON expire time does not fit in u32")),
     }
 }
 
@@ -100,7 +100,10 @@ mod tests {
         address::Address,
         constants::NFT_TRANSFER_ATTACHMENT,
         models::TonConnectMessage,
-        signer::{TonSigner, testkit::mock_cell},
+        signer::{
+            TonSigner,
+            testkit::{TEST_BLOCK_TIMESTAMP, mock_cell},
+        },
         tvm::BagOfCells,
     };
 
@@ -113,9 +116,15 @@ mod tests {
         let signer = TonSigner::new(&hex::decode(TEST_TON_PRIVATE_KEY).unwrap()).unwrap();
         let address = signer.address().encode();
 
-        let input = SignerInput::mock_with_input_type(TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Ton) }, &address, &address, "10000", TransactionLoadMetadata::mock_ton(1));
+        let input = SignerInput::mock_with_input_type(
+            TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Ton) },
+            &address,
+            &address,
+            "10000",
+            TransactionLoadMetadata::mock_ton(1, TEST_BLOCK_TIMESTAMP),
+        );
         assert_eq!(
-            signer.sign_transfer(&input, Some(1_000_000_000)).unwrap(),
+            signer.sign_transfer(&input).unwrap(),
             "te6cckEBBAEArgABRYgBkF1w67cBLG0e0D7j0y2ShzflCe2JrlAjS4pC8UHg85AMAQGcOZ5W/jkCqNSj9wrP3isRN8k2PsJvAS1Rc7K+ABk/VgsvD4MSlcEFpS56SGhkmC7pSYwJM1Ocd7iIVUCY1DeFAimpoxc7msoAAAAAAQADAgFkQgBkF1w67cBLG0e0D7j0y2ShzflCe2JrlAjS4pC8UHg85BE4gAAAAAAAAAAAAAAAAAEDAABvNxKJ"
         );
     }
@@ -126,11 +135,17 @@ mod tests {
         let address = signer.address().encode();
 
         let asset = Asset::new(AssetId::from_token(Chain::Ton, TON_USDT_TOKEN_ID), String::new(), String::new(), 8, AssetType::TOKEN);
-        let mut input = SignerInput::mock_with_input_type(TransactionInputType::Transfer { asset }, &address, &address, "10000", TransactionLoadMetadata::mock_ton_jetton(1, SENDER_TOKEN_ADDRESS));
+        let mut input = SignerInput::mock_with_input_type(
+            TransactionInputType::Transfer { asset },
+            &address,
+            &address,
+            "10000",
+            TransactionLoadMetadata::mock_ton_jetton(1, TEST_BLOCK_TIMESTAMP, SENDER_TOKEN_ADDRESS),
+        );
         input.fee = TransactionFee::new_from_fee_with_option(BigInt::from(0), FeeOption::TokenAccountCreation, BigInt::from(200_000_000), AssetId::from_chain(Chain::Ton));
 
         assert_eq!(
-            signer.sign_token_transfer(&input, Some(1_000_000_000)).unwrap(),
+            signer.sign_token_transfer(&input).unwrap(),
             "te6cckECBAEAAQMAAUWIAZBdcOu3ASxtHtA+49Mtkoc35Qntia5QI0uKQvFB4POQDAEBnPWDEorxIDNizf9qxNR98qsBgzUW5tm/FnP5nzvnLn5ioh1Vh5i+KQFppwoZzAxJWVeFIjuUNZZAFYTjEpbwbQ8pqaMXO5rKAAAAAAEAAwIBaGIAEsAOm50ZJTq9cuDMQxIfNk6WZ5QuypfLYlZM/7lRIBogX14QAAAAAAAAAAAAAAAAAAEDAKYPin6lAAAAAAAAAAAicQgBkF1w67cBLG0e0D7j0y2ShzflCe2JrlAjS4pC8UHg85EAMguuHXbgJY2j2gfcemWyUOb8oT2xNcoEaXFIXig8HnICApt/D9g="
         );
     }
@@ -143,12 +158,12 @@ mod tests {
                 asset: Asset::from_chain(Chain::Ton),
                 nft_asset: NFTAsset::mock_ton(),
             },
-            TransactionLoadMetadata::mock_ton(1),
+            TransactionLoadMetadata::mock_ton(1, TEST_BLOCK_TIMESTAMP),
         );
         input.fee = TransactionFee::new_from_fee_with_option(BigInt::from(0), FeeOption::TokenAccountCreation, BigInt::from(NFT_TRANSFER_ATTACHMENT), AssetId::from_chain(Chain::Ton));
 
         assert_eq!(
-            signer.sign_nft_transfer(&input, Some(1_000_000_000)).unwrap(),
+            signer.sign_nft_transfer(&input).unwrap(),
             "te6cckECBAEAAQMAAUWIAZBdcOu3ASxtHtA+49Mtkoc35Qntia5QI0uKQvFB4POQDAEBnNqNNNoZtfnJIY5Ay3QVhWak/TIAnQoTWEq80qOayjpIrJzSwtwHEOKtIL9yqLZw0PhzzP5Q/hDKawfvX80AhAYpqaMXO5rKAAAAAAEAAwIBaGIAV+JOXDw3kOQ4ItjPbzx+NaNiiCQiiZ/HTTaiAwDgzHUgF9eEAAAAAAAAAAAAAAAAAAEDAKVfzD0UAAAAAAAAAACACxq4qfdwkRXv1VoZuOs5Ue3+8/kqqiDYJnNgb9gUgGjwAWNXFT7uEiK9+qtDNx1nKj2/3n8lVUQbBM5sDfsCkA0ccxLQCBmg7No="
         );
     }
@@ -163,9 +178,9 @@ mod tests {
             asset: Asset::from_chain(Chain::Ton),
             nft_asset,
         };
-        let input = SignerInput::mock_ton(input_type, TransactionLoadMetadata::mock_ton(1));
+        let input = SignerInput::mock_ton(input_type, TransactionLoadMetadata::mock_ton(1, TEST_BLOCK_TIMESTAMP));
 
-        assert_eq!(signer.sign_nft_transfer(&input, Some(1_000_000_000)).unwrap_err().to_string(), "Invalid input: missing NFT contract address");
+        assert_eq!(signer.sign_nft_transfer(&input).unwrap_err().to_string(), "Invalid input: missing NFT contract address");
     }
 
     /// Deploy parity vector from TrustWallet wallet-core:
@@ -180,7 +195,7 @@ mod tests {
             ..TransferRequest::mock(destination)
         };
         assert_eq!(
-            signer.sign_requests(vec![request], 0, Some(1_671_135_440)).unwrap(),
+            signer.sign_requests(vec![request], &TransactionLoadMetadata::mock_ton(0, TEST_BLOCK_TIMESTAMP), Some(1_671_135_440)).unwrap(),
             "te6cckECGgEAA7IAAkWIAM33x4uAd+uQTyXyCZPxflESlNVHpCeoOECtNsqVW9tmHgECAgE0AwQBnOfG8YGGhFeE+iDE1jxCYeWKElbGDm3oqm2pwAhmVWSzWv5n6vVq8JY0J6p4sL+hqJU3iYPH8TX5mGLfcbbmtwgpqaMX/////wAAAAAAAwUBFP8A9KQT9LzyyAsGAFEAAAAAKamjF/Qsd/kxvqIOxdAVBzEna7suKGCUdmEkWyMZ74Ez7o1BQAFiYgBsLf6vJOEq42xW0AoyWX0K+uBMUcXFDLFqmkDg6k1Io4hQAAAAAAAAAAAAAAAAAQcCASAICQAAAgFICgsE+PKDCNcYINMf0x/THwL4I7vyZO1E0NMf0x/T//QE0VFDuvKhUVG68qIF+QFUEGT5EPKj+AAkpMjLH1JAyx9SMMv/UhD0AMntVPgPAdMHIcAAn2xRkyDXSpbTB9QC+wDoMOAhwAHjACHAAuMAAcADkTDjDQOkyMsfEssfy/8MDQ4PAubQAdDTAyFxsJJfBOAi10nBIJJfBOAC0x8hghBwbHVnvSKCEGRzdHK9sJJfBeAD+kAwIPpEAcjKB8v/ydDtRNCBAUDXIfQEMFyBAQj0Cm+hMbOSXwfgBdM/yCWCEHBsdWe6kjgw4w0DghBkc3RyupJfBuMNEBECASASEwBu0gf6ANTUIvkABcjKBxXL/8nQd3SAGMjLBcsCIs8WUAX6AhTLaxLMzMlz+wDIQBSBAQj0UfKnAgBwgQEI1xj6ANM/yFQgR4EBCPRR8qeCEG5vdGVwdIAYyMsFywJQBs8WUAT6AhTLahLLH8s/yXP7AAIAbIEBCNcY+gDTPzBSJIEBCPRZ8qeCEGRzdHJwdIAYyMsFywJQBc8WUAP6AhPLassfEss/yXP7AAAK9ADJ7VQAeAH6APQEMPgnbyIwUAqhIb7y4FCCEHBsdWeDHrFwgBhQBMsFJs8WWPoCGfQAy2kXyx9SYMs/IMmAQPsABgCKUASBAQj0WTDtRNCBAUDXIMgBzxb0AMntVAFysI4jghBkc3Rygx6xcIAYUAXLBVADzxYj+gITy2rLH8s/yYBA+wCSXwPiAgEgFBUAWb0kK29qJoQICga5D6AhhHDUCAhHpJN9KZEM5pA+n/mDeBKAG3gQFImHFZ8xhAIBWBYXABG4yX7UTQ1wsfgAPbKd+1E0IEBQNch9AQwAsjKB8v/ydABgQEI9ApvoTGACASAYGQAZrc52omhAIGuQ64X/wAAZrx32omhAEGuQ64WPwJiaP4Q="
         );
     }
@@ -196,7 +211,7 @@ mod tests {
                 to_asset: Asset::from_chain(Chain::Ton),
                 swap_data,
             },
-            TransactionLoadMetadata::mock_ton(1),
+            TransactionLoadMetadata::mock_ton(1, TEST_BLOCK_TIMESTAMP),
         )
     }
 
@@ -208,7 +223,7 @@ mod tests {
     fn test_sign_swap_uses_custom_payload_transfer() {
         let signer = TonSigner::new(&hex::decode(TEST_TON_PRIVATE_KEY).unwrap()).unwrap();
 
-        let signed = signer.sign_swap(&swap_input(&[swap_message(241000000)]), Some(1_000_000_000)).unwrap();
+        let signed = signer.sign_swap(&swap_input(&[swap_message(241000000)])).unwrap();
         assert_eq!(
             signed,
             vec!["te6cckEBBAEAtAABRYgBkF1w67cBLG0e0D7j0y2ShzflCe2JrlAjS4pC8UHg85AMAQGcHQp8LxRiMxhkTkMWzybG81PKpbgn4g0nAUorAZT2vo69//gPgiZ4R7MkU7VZhit8MMLh0wo2sMB6FRXw+8iHASmpoxc7msoAAAAAAQADAgFoYgASwA6bnRklOr1y4MxDEh82TpZnlC7Kl8tiVkz/uVEgGiBy6vIAAAAAAAAAAAAAAAAAAQMACAAAAAAT4Cng".to_string()]
@@ -220,14 +235,11 @@ mod tests {
         let signer = TonSigner::new(&hex::decode(TEST_TON_PRIVATE_KEY).unwrap()).unwrap();
         let messages = (1..=5).map(swap_message).collect::<Vec<_>>();
 
-        let signed = signer.sign_swap(&swap_input(&messages[..2]), Some(1_000_000_000)).unwrap();
+        let signed = signer.sign_swap(&swap_input(&messages[..2])).unwrap();
         let body = BagOfCells::parse_base64_root(&signed[0]).unwrap().references[0].clone();
 
         assert_eq!(body.references.len(), 2);
-        assert_eq!(
-            signer.sign_swap(&swap_input(&messages), Some(1_000_000_000)).unwrap_err().to_string(),
-            "Invalid input: TON swap needs between one and four messages"
-        );
+        assert_eq!(signer.sign_swap(&swap_input(&messages)).unwrap_err().to_string(), "Invalid input: TON swap needs between one and four messages");
     }
 
     #[test]
