@@ -52,22 +52,23 @@ impl<C: Client + Send + Sync + Debug> NearIntentsExplorer<C> {
     }
 
     pub async fn search_transaction(&self, hash: &str) -> Result<Option<ExplorerTransaction>, SwapperError> {
-        Ok(self.search(hash).await?.into_iter().find(|transaction| transaction.origin_chain_tx_hashes.iter().any(|h| h.eq_ignore_ascii_case(hash))))
+        Ok(self.search(hash, None).await?.into_iter().find(|transaction| transaction.origin_chain_tx_hashes.iter().any(|h| h.eq_ignore_ascii_case(hash))))
     }
 
     pub async fn search_deposit(&self, deposit_address: &str, deposit_memo: Option<&str>) -> Result<Option<ExplorerTransaction>, SwapperError> {
         Ok(self
-            .search(deposit_address)
+            .search(deposit_address, deposit_memo)
             .await?
             .into_iter()
             .find(|transaction| transaction.deposit_address.eq_ignore_ascii_case(deposit_address) && transaction.deposit_memo.as_deref() == deposit_memo))
     }
 
-    async fn search(&self, query: &str) -> Result<Vec<ExplorerTransaction>, SwapperError> {
+    async fn search(&self, query: &str, deposit_memo: Option<&str>) -> Result<Vec<ExplorerTransaction>, SwapperError> {
         self.client
             .get(NearIntentsExplorerTarget::Transactions {
                 query: ExplorerTransactionsQuery {
                     search: query.to_string(),
+                    deposit_memo: deposit_memo.map(str::to_string),
                     number_of_transactions: TRANSACTIONS_SEARCH_LIMIT,
                 },
             })
@@ -95,6 +96,12 @@ mod tests {
         assert_eq!(explorer.search_deposit(&DEPOSIT_ADDRESS.to_lowercase(), None).await.unwrap().unwrap().deposit_address, DEPOSIT_ADDRESS);
         assert!(explorer.search_deposit(DEPOSIT_ADDRESS, Some("memo")).await.unwrap().is_none());
         assert!(explorer.search_deposit("0x0000000000000000000000000000000000000000", None).await.unwrap().is_none());
+
+        let memo_explorer = NearIntentsExplorer::new(MockClient::new().with_get(|path| {
+            assert_eq!(path, "/api/v0/transactions?search=GDJ4JZXZELZD737NVFORH4PSSQDWFDZTKW3AIDKHYQG23ZXBPDGGQBJK&depositMemo=253683605&numberOfTransactions=10");
+            Ok(b"[]".to_vec())
+        }));
+        assert!(memo_explorer.search_deposit("GDJ4JZXZELZD737NVFORH4PSSQDWFDZTKW3AIDKHYQG23ZXBPDGGQBJK", Some("253683605")).await.unwrap().is_none());
     }
 
     #[tokio::test]

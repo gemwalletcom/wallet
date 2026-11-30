@@ -139,6 +139,7 @@ pub struct ExplorerTransaction {
 #[serde(rename_all = "camelCase")]
 pub struct ExplorerTransactionsQuery {
     pub search: String,
+    pub deposit_memo: Option<String>,
     pub number_of_transactions: usize,
 }
 
