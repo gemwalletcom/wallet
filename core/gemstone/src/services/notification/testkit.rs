@@ -23,7 +23,7 @@ impl GemNotificationService {
 pub struct MemoryNotificationStore {
     pub unread: bool,
     pub saved: Mutex<Vec<InAppNotification>>,
-    pub read_before: Mutex<Vec<DateTime>>,
+    pub read_before: Mutex<Vec<(WalletId, DateTime)>>,
 }
 
 #[async_trait::async_trait]
@@ -33,8 +33,8 @@ impl GemNotificationStore for MemoryNotificationStore {
         Ok(())
     }
 
-    async fn mark_notifications_read(&self, _wallet_id: WalletId, created_before: DateTime) -> Result<(), GemServiceError> {
-        self.read_before.lock().unwrap().push(created_before);
+    async fn mark_notifications_read(&self, wallet_id: WalletId, created_before: DateTime) -> Result<(), GemServiceError> {
+        self.read_before.lock().unwrap().push((wallet_id, created_before));
         Ok(())
     }
 

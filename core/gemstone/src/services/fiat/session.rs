@@ -516,12 +516,12 @@ mod tests {
             })
             .on_quote_results(GemFiatQuotesResult::mock(vec![
                 FiatQuote {
-                    crypto_amount: 3.0,
-                    ..FiatQuote::mock(FiatProviderName::MoonPay)
-                },
-                FiatQuote {
                     crypto_amount: 1.0,
                     ..FiatQuote::mock(FiatProviderName::Transak)
+                },
+                FiatQuote {
+                    crypto_amount: 3.0,
+                    ..FiatQuote::mock(FiatProviderName::MoonPay)
                 },
             ]));
         assert_eq!(refreshed.selected_quote().map(|quote| quote.crypto_amount), Some(3.0));

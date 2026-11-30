@@ -179,9 +179,10 @@ mod tests {
         assert_eq!(service.get_transactions_timestamp(wallet.clone(), Some(asset_id)), 42);
         assert_eq!(service.get_transactions_timestamp(wallet.clone(), None), 7);
 
-        assert!(!service.is_initial_load_completed(wallet.clone(), GemDiscoveryStep::Nfts));
+        let steps = [GemDiscoveryStep::Assets, GemDiscoveryStep::Transactions, GemDiscoveryStep::Nfts];
+        assert_eq!(steps.map(|step| service.is_initial_load_completed(wallet.clone(), step)), [false; 3]);
         service.complete_initial_synchronization(wallet.clone()).unwrap();
-        assert!(service.is_initial_load_completed(wallet.clone(), GemDiscoveryStep::Nfts));
+        assert_eq!(steps.map(|step| service.is_initial_load_completed(wallet.clone(), step)), [true; 3]);
         assert!(service.is_wallet_configuration_completed(wallet.clone()));
         assert!(!service.is_wallet_configuration_completed(other.clone()));
 

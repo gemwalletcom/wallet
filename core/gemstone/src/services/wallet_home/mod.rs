@@ -164,14 +164,13 @@ mod tests {
     #[test]
     fn test_the_home_state_answers_whether_perpetuals_show() {
         let testkit = WalletHomeTestkit::with_status(200);
+        let wallet = Wallet::mock_with_chains(&[Chain::Ethereum, Chain::HyperCore]);
 
-        let state = testkit.service.view_state(Wallet::mock(), vec![], None, vec![], vec![], vec![]);
+        testkit.preferences.set_perpetual_enabled(true).unwrap();
+        assert!(testkit.service.view_state(wallet.clone(), vec![], None, vec![], vec![], vec![]).shows_perpetuals);
 
-        assert_eq!(
-            state.shows_perpetuals,
-            testkit.preferences.show_perpetuals(Wallet::mock().wallet_type, Wallet::mock().chains()),
-            "the screen reads the flag from the state instead of asking a second service"
-        );
+        testkit.preferences.set_perpetual_enabled(false).unwrap();
+        assert!(!testkit.service.view_state(wallet, vec![], None, vec![], vec![], vec![]).shows_perpetuals);
     }
 
     #[test]

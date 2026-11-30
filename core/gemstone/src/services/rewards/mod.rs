@@ -150,10 +150,7 @@ mod tests {
             let rewards = testkit.service.use_referral_code(testkit.wallet.id.clone(), "code".to_string()).await.unwrap();
 
             assert_eq!(rewards.used_referral_code.as_deref(), Some("code"), "the used code answers with the state it produced");
-            let paths = testkit.provider.requested_paths();
-            let nonce = paths.iter().position(|path| path.contains("auth/nonce"));
-            let referral = paths.iter().position(|path| path.contains("referrals/use"));
-            assert!(nonce < referral, "the referral call did not wait for the nonce: {paths:?}");
+            assert_eq!(testkit.provider.requested_paths(), vec!["/v1/devices/auth/nonce", "/v1/devices/rewards/referrals/use", "/v1/devices/rewards"]);
         })
     }
 
