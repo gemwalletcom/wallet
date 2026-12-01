@@ -151,8 +151,8 @@ tower-http = { version = "0.6.11", features = ["timeout", "catch-panic", "set-he
 # Code generation and bindings
 quote = { version = "1.0.47" }
 syn = { version = "3.0.6" }
-uniffi = { version = "0.32.1", default-features = false }
-uniffi_bindgen = { version = "0.32.1" }
+uniffi = { version = "0.33.0", default-features = false, features = ["macro-scaffolding"] }
+uniffi_bindgen = { version = "0.33.0" }
 
 [profile.dev]
 debug = "line-tables-only"

@@ -1910,11 +1910,11 @@ Each package is one layer, and Android has the same three:
 
 | Layer | iOS | Android | Depends on |
 |---|---|---|---|
-| Generated UniFFI bindings | `Gemstone` (generated `Gemstone.swift`, pinned to Swift 5 mode by X163) | `:gemstone` | nothing app-side |
+| Generated UniFFI bindings | `Gemstone` (generated `Gemstone.swift`) | `:gemstone` | nothing app-side |
 | Core ↔ app mappings, formatters, conveniences on the generated service protocols | `GemstonePrimitives` | `gemcore` | bindings + `Primitives` |
 | Adapters: Core store traits over the native store, keystore and signer, device, push, gateway, stream observers | `GemstoneServices` | `data/services/gemstone` | mappings + `Store`, `Keychain`, `SystemServices`, `NativeProviderService` |
 
-They stay separate. Hand-written code in `Gemstone` would compile in its Swift 5 mode and sit beside a 100,000-line file that is regenerated. Folding the mappings into the adapters would make every screen and `PrimitivesComponents` depend on the keystore, the store and the network, and the keystore stays in its layer (`scripts/check-boundaries.toml`). A feature takes the bindings and mappings; from the adapter layer it takes only the observation ports (`ObservablePreferences`, `PerpetualObservable`, `ObservableSupportTyping`, `BiometryAuthenticatable`), and the store adapters are built only in `ServicesFactory`.
+They stay separate. Hand-written code in `Gemstone` would sit beside a 100,000-line file that is regenerated. Folding the mappings into the adapters would make every screen and `PrimitivesComponents` depend on the keystore, the store and the network, and the keystore stays in its layer (`scripts/check-boundaries.toml`). A feature takes the bindings and mappings; from the adapter layer it takes only the observation ports (`ObservablePreferences`, `PerpetualObservable`, `ObservableSupportTyping`, `BiometryAuthenticatable`), and the store adapters are built only in `ServicesFactory`.
 
 ### Generated models + UniFFI for code generation
 
@@ -2069,7 +2069,7 @@ These choices explain apparent parity gaps. They do not authorize copying shared
 | Notifications | Android's adapter retains application context for permission status and system settings (`FLAG_ACTIVITY_NEW_TASK`); the permission request itself runs through the activity collector. |
 | Hidden features | Earn exists on both apps behind `EARN_OFFERED` in [`config/stake.rs`](../core/gemstone/src/config/stake.rs). Its flag-disabled screens and services remain live code. |
 | Compatibility cleanup | Keep Android's config-store auth fallback in `TinkGemPreferences` and the dated iOS `FileMigrator` moves until install-base evidence allows removal. The singular devices transaction route is dated after 2026-11-15; the bare `zh` locale supports installed clients. A date alone is not proof that removal is safe. |
-| Build and styling exceptions | iOS styles swap-again only on iOS 26; its Gemstone package retains Swift 5 language mode until `GemstoneFFI` is Swift 6 clean. Android disables selected lint tasks for UniFFI-generated Kotlin. |
+| Build and styling exceptions | iOS styles swap-again only on iOS 26. Android disables selected lint tasks for UniFFI-generated Kotlin. |
 | Stream diagnostics | Status sections, concurrent endpoint checks and latency outcomes come from `GemServiceStatus`. The existing `GemStreamConnection` port supplies iOS ping/pong timing and Android’s latest WebSocket upgrade timing (updated on reconnect); native apps render shared latency rows. |
 | Provider limitation | The TON verified-collection allowlist stays hardcoded until an authoritative source is available. |
 
