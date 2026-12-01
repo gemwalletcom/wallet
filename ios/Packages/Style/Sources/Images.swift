@@ -182,6 +182,7 @@ public enum Images {
     public enum Tabs {
         public static let settings = Image(.tabSettings)
         public static let activity = Image(.tabActivity)
+        public static let explore = Image(.tabExplore)
         public static let wallet = Image(.tabWallet)
     }
 
