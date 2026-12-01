@@ -21,6 +21,7 @@ use gem_evm::EVM_ZERO_ADDRESS;
 use std::{fmt::Debug, str::FromStr, sync::Arc};
 
 sol! {
+    #[derive(Debug, PartialEq)]
     interface MayanFastMctp {
         struct OrderPayload {
             uint8 payloadType;
@@ -160,18 +161,79 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::{Chain, asset_constants::ETHEREUM_USDC_TOKEN_ID, hex};
+    use crate::{QuoteRequest, SwapperQuoteAsset, alien::mock::ProviderMock, mayan::constants::MAYAN_FORWARDER, testkit::mock_quote};
+    use alloy_primitives::address;
+    use gem_client::testkit::MockClient;
+    use num_bigint::BigUint;
+    use primitives::{
+        asset_constants::{ARBITRUM_USDC_ASSET_ID, BASE_USDC_ASSET_ID, BASE_USDC_TOKEN_ID},
+        decode_hex,
+        hex::encode_with_0x,
+        swap::{ApprovalData, EVM_REFERRAL_ADDRESS},
+    };
 
-    #[test]
-    fn test_build_direct_forward_transaction_wraps_fast_mctp_call() {
-        let mut quote = Quote::mock(Chain::Ethereum, Some(ETHEREUM_USDC_TOKEN_ID));
-        quote.request.wallet_address = "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7".to_string();
-        quote.request.destination_address = "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7".to_string();
-        let route = MayanFastMctpQuote::mock_evm();
-        let protocol_call = fast_mctp_protocol_call(&quote, &route).unwrap();
-        let transaction = build_direct_forward_transaction(&route, &protocol_call).unwrap();
+    #[tokio::test]
+    async fn test_build_quote_data() {
+        let client = MayanClient::new(MockClient::new());
+        let rpc_provider = Arc::new(ProviderMock::mock_json_rpc_result(&encode_with_0x(&U256::ZERO.to_be_bytes::<32>())));
+        let recipient = address!("0x1111111111111111111111111111111111111111");
+        let request = QuoteRequest {
+            destination_address: recipient.to_string(),
+            value: BigUint::from(100_000_000u64),
+            ..mock_quote(SwapperQuoteAsset::from(BASE_USDC_ASSET_ID.clone()), SwapperQuoteAsset::from(ARBITRUM_USDC_ASSET_ID.clone()))
+        };
+        let token_in: Address = BASE_USDC_TOKEN_ID.parse().unwrap();
+        let amount_in = U256::from(100_000_000u64);
+        let referrer = EVM_REFERRAL_ADDRESS.parse::<Address>().unwrap().into_word();
+        let bridge = MayanFastMctp::bridgeCall {
+            tokenIn: token_in,
+            amountIn: amount_in,
+            redeemFee: 40948,
+            circleMaxFee: U256::from(14301u64),
+            gasDrop: 0,
+            destAddr: recipient.into_word(),
+            destDomain: 3,
+            referrerAddress: referrer,
+            referrerBps: 50,
+            payloadType: FAST_MCTP_PAYLOAD_TYPE_DEFAULT,
+            minFinalityThreshold: 1,
+            customPayload: Bytes::new(),
+        };
+        let order = MayanFastMctp::createOrderCall {
+            tokenIn: token_in,
+            amountIn: amount_in,
+            circleMaxFee: U256::from(14301u64),
+            destDomain: 3,
+            minFinalityThreshold: 1,
+            orderPayload: MayanFastMctp::OrderPayload {
+                payloadType: FAST_MCTP_PAYLOAD_TYPE_ORDER,
+                destAddr: recipient.into_word(),
+                tokenOut: address!("0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9").into_word(),
+                amountOutMin: 98307849,
+                gasDrop: 0,
+                redeemFee: 133707,
+                refundFee: 37824,
+                deadline: 1796133179,
+                referrerAddr: referrer,
+                referrerBps: 50,
+            },
+        };
 
-        assert_eq!(transaction.value, "0");
-        assert_eq!(transaction.data[..10], hex::encode_with_0x(&evm_builder::MayanForwarder::forwardERC20Call::SELECTOR));
+        for (route, protocol_data) in [(MayanFastMctpQuote::mock_evm_bridge(), bridge.abi_encode()), (MayanFastMctpQuote::mock_evm(), order.abi_encode())] {
+            let data = build_quote_data(&client, &Quote::mock_with_request(&request), &route, rpc_provider.clone()).await.unwrap();
+
+            assert_eq!((data.to.as_str(), &data.value), (MAYAN_FORWARDER, &BigUint::ZERO));
+            assert_eq!(data.approval, Some(ApprovalData::make(BASE_USDC_TOKEN_ID, MAYAN_FORWARDER, request.value.clone(), true)));
+            assert_eq!(
+                evm_builder::MayanForwarder::forwardERC20Call::abi_decode(&decode_hex(&data.data).unwrap()).unwrap(),
+                evm_builder::MayanForwarder::forwardERC20Call {
+                    tokenIn: token_in,
+                    amountIn: amount_in,
+                    permitParams: Default::default(),
+                    mayanProtocol: address!("0xC1062b7C5Dc8E4b1Df9F200fe360cDc0eD6e7741"),
+                    protocolData: protocol_data.into(),
+                }
+            );
+        }
     }
 }

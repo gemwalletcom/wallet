@@ -1,0 +1,23 @@
+{
+  "type": "MONO_CHAIN",
+  "effectiveAmountIn64": "10000000",
+  "expectedAmountOut": 9.95,
+  "minAmountOut": 10,
+  "gasDrop": 0,
+  "etaSeconds": 0,
+  "fromToken": {
+    "contract": "0xb88339CB7199b77E23DB6E890353E22632Ba630f",
+    "wChainId": 47,
+    "decimals": 6
+  },
+  "toToken": {
+    "contract": "0x000000000000000000000000000000000000ffff",
+    "wChainId": 65000,
+    "decimals": 6
+  },
+  "fromChain": "hyperevm",
+  "toChain": "hypercore",
+  "slippageBps": 0,
+  "referrerBps": 50,
+  "monoChainMayanContract": "0xd788230d2d3d5460b030cc4f21f17250276399d1"
+}
