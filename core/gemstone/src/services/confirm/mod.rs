@@ -174,6 +174,10 @@ impl GemConfirmService {
         self.assets.ensure_simulation_assets(asset_ids).await
     }
 
+    async fn asset_basics(&self, asset_ids: Vec<AssetId>) -> Result<Vec<AssetBasic>, crate::services::error::GemServiceError> {
+        self.assets.asset_basics(asset_ids).await
+    }
+
     pub async fn fee_assets(&self, wallet_id: WalletId, chain: Chain, currency: Currency) -> Result<Vec<GemFeeAsset>, GemConfirmError> {
         let fee_asset_ids = chain_fee_asset_ids(chain);
         if fee_asset_ids.is_empty() {

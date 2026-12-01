@@ -289,14 +289,20 @@ mod tests {
 
     use super::super::error::GemConfirmErrorDisplay;
     use super::super::model::{GemConfirmAction, GemConfirmFeeValue, GemConfirmPhase, GemConfirmRowLink, GemFeeRateKind};
-    use super::super::testkit::{ConfirmTestkit, TEST_TRON_RECIPIENT, mock_bitcoin_transfer, mock_bitcoin_wallet, mock_tron_transfer, mock_tron_wallet};
+    use super::super::testkit::{ConfirmTestkit, TEST_TRON_RECIPIENT, mock_bitcoin_transfer, mock_bitcoin_wallet, mock_tron_dapp_transfer, mock_tron_transfer, mock_tron_wallet, mock_unlimited_approval_simulation};
     use crate::models::button::GemButtonState;
     use crate::models::placeholder::EMPTY_VALUE;
     use crate::services::amount::model::GemNumberFormat;
+    use crate::services::assets::icon::asset_icon;
+    use crate::services::assets::model::GemValueHeader;
+    use crate::services::assets::rules::default_asset_basic;
     use crate::services::balance::GemBalanceRequirement;
+    use crate::services::confirm::model::{GemApprovalValue, GemSimulationValue};
     use crate::services::confirm::{ConfirmState, GemConfirmDetails, GemConfirmError, GemConfirmFeeSelection, GemConfirmLoad, GemConfirmLoadOptions, GemConfirmRowContent, GemConfirmScreen, GemConfirmSection, GemConfirmViewState};
+    use crate::services::localization::GemLocalizedText;
     use crate::services::simulation::warning_rows;
     use crate::services::swap::model::swap_quote_details;
+    use crate::services::transactions::model::GemTransactionHeader;
     use crate::services::transfer::GemTransferData;
     use primitives::currency::Currency;
 
@@ -645,6 +651,26 @@ mod tests {
 
             assert_eq!(sent.select_asset(AssetId::from_chain(Chain::SmartChain)).await.map_err(|error| error.to_string()), Err("Transfer is not a payment".to_string()));
             assert_eq!(paid.select_asset(ethereum.id).await.map_err(|error| error.to_string()), Ok(()), "the asset already paid with is not selected again");
+        });
+    }
+
+    #[test]
+    fn test_a_request_names_what_it_approves_before_its_fee_is_known() {
+        block_on(async {
+            let wallet = mock_tron_wallet();
+            let usdt = Asset::mock_tron_usdt();
+            let known = ConfirmTestkit::new(wallet.clone(), wallet.clone());
+            known.assets.assets.lock().unwrap().push(default_asset_basic(usdt.clone()));
+            let unknown = ConfirmTestkit::new(wallet.clone(), wallet.clone());
+            let named = GemSimulationValue::new(usdt.clone(), GemApprovalValue::Unlimited).header;
+            let placeholder = GemValueHeader::asset(asset_icon(&usdt.id), GemLocalizedText::Text { text: String::new() }, None);
+
+            for (testkit, expected) in [(known, named), (unknown, placeholder)] {
+                let confirmation = testkit.service.clone().confirmation(wallet.clone(), mock_tron_dapp_transfer(), Some(mock_unlimited_approval_simulation(usdt.id.clone())));
+                confirmation.state().await.unwrap();
+
+                assert_eq!(confirmation.header(confirmation.screen()).header, GemTransactionHeader::Value { header: expected });
+            }
         });
     }
 }
