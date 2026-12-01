@@ -54,6 +54,15 @@ The App Store copy goes second. `--app-store` accepts what the store adds or rew
 
 The store re-signs the executable and encrypts its code. A copy as downloaded still has that range encrypted: the script compares everything else in the executable, reports how many bytes it could not compare, and exits with 2. A decrypted copy is compared in full.
 
+## Build on GitHub
+
+The [iOS Reproducible Build](../../.github/workflows/ios-reproducible.yml) workflow runs `build.sh` on a GitHub-hosted Apple Silicon Mac for every tag, and for any tag or commit when it is started by hand. It needs no secret, so a fork can run it too.
+
+- It stops before building when the selected Xcode is not the build the workflow names.
+- The run summary lists the commit, the Xcode, Rust and macOS versions, and the SHA-256 of the `Gem` executable.
+- The unsigned app is uploaded as `Gem-unsigned.ipa`, which `compare.py` reads like any other IPA.
+- When the release of that tag has an IPA attached, the run compares the two and fails on a difference. A tag's own run comes before the IPA is attached, so start the workflow by hand for that tag afterwards.
+
 ## What a match does not cover
 
 - Entitlements and the provisioning profile, which live in the code signature.

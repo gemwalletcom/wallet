@@ -1,0 +1,100 @@
+name: iOS Reproducible Build
+
+on:
+  push:
+    tags:
+      - "*"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "ios/reproducible/**"
+      - ".github/workflows/ios-reproducible.yml"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Tag or commit to build
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  BUILD_REF: ${{ inputs.ref || github.event.pull_request.head.sha || github.ref_name }}
+  XCODE_PATH: /Applications/Xcode_27.2.app
+  XCODE_BUILD: 27B52
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ env.BUILD_REF }}
+          persist-credentials: false
+          submodules: true
+
+      - name: Install just
+        uses: ./.github/actions/setup-rust-ci
+        with:
+          restore-cache: "false"
+          sccache: "false"
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s "$XCODE_PATH"
+          xcodebuild -version
+          test "$(xcodebuild -version | awk '/Build version/ { print $3 }')" = "$XCODE_BUILD"
+
+      - name: Build
+        run: ios/reproducible/build.sh
+
+      - name: Package the unsigned app
+        run: |
+          mkdir -p package/Payload
+          cp -R ios/build/reproducible/Gem.app package/Payload/
+          (cd package && zip -qr ../Gem-unsigned.ipa Payload)
+          {
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Commit | \`$(git rev-parse HEAD)\` |"
+            echo "| Xcode | $(xcodebuild -version | tr '\n' ' ') |"
+            echo "| Rust | $(rustc -V) |"
+            echo "| macOS | $(sw_vers -productVersion) ($(sw_vers -buildVersion)) |"
+            echo "| \`Gem\` SHA-256 | \`$(shasum -a 256 ios/build/reproducible/Gem.app/Gem | cut -d ' ' -f 1)\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the unsigned app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Gem-unsigned
+          path: Gem-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Compare with the published IPA
+        if: ${{ github.event_name != 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets="$(gh release view "$BUILD_REF" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' || true)"
+          if ! grep -q '\.ipa$' <<< "$assets"; then
+            echo "::notice::Release $BUILD_REF has no IPA attached, so there is nothing to compare"
+            exit 0
+          fi
+          gh release download "$BUILD_REF" --repo "$GITHUB_REPOSITORY" --pattern "*.ipa" --dir published
+          status=0
+          python3 ios/reproducible/compare.py published/*.ipa Gem-unsigned.ipa > compare.txt || status=$?
+          cat compare.txt
+          {
+            echo
+            echo '```'
+            cat compare.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
