@@ -35,6 +35,7 @@ flowchart LR
 | A dapp opens Gem's WalletConnect link with nothing in it | Gem opens without an error and shows the dapp's request when it arrives | dapps bring the user back to answer with that link |
 | A request to sign comes for a wallet that is not the current one | that wallet becomes current before the request shows, the wallet's screens return to its main screen, and it stays current after the user signs or rejects | the request, its fee and any Buy, Swap or Receive it offers all belong to the connected wallet |
 | The user rejects a request | a refusal goes back to the dapp | |
+| The user cancels Face ID, Touch ID or the passcode after Confirm on a request or a sign-in | the review stays open with no error and the dapp is not answered; Confirm asks again and the close button refuses the request | as at Confirm on a transfer: a mistaken tap or a failed Face ID should not end the dapp's request, and rejecting stays one tap away |
 | A new request arrives while another one is on screen | the new request shows and the earlier one is refused, so its dapp is told | the earlier review is gone and can no longer be approved |
 | A new request arrives while an approved request or connection is still being sent | the answer still reaches its dapp | the user already approved it |
 | A request, connection or sign-in is rejected while its approval is still being prepared | the dapp gets one answer, the first one finished | a dapp told both could act on either |

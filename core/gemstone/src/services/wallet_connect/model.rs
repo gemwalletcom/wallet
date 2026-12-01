@@ -75,12 +75,6 @@ pub enum GemWalletConnectFailure {
     Failed { error: GemErrorText },
 }
 
-#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
-pub enum GemSignerFailure {
-    Retry { error: GemErrorText },
-    Reject,
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum GemWalletConnectOutcome {
     Ignored,

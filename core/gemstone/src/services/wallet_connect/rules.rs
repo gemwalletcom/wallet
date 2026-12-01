@@ -20,9 +20,8 @@ use url::Url;
 
 use crate::models::list::{GemListRow, GemListRowTitle};
 use crate::services::error::GemServiceError;
-use crate::services::error_text::GemErrorText;
 use crate::services::transfer::{GemRecipient, GemTransferData};
-use crate::services::wallet_connect::model::{GemSignerFailure, GemWalletConnectAuthAccount, GemWalletConnectOutcome, GemWalletConnectResponse, GemWalletConnectTransactionAction};
+use crate::services::wallet_connect::model::{GemWalletConnectAuthAccount, GemWalletConnectOutcome, GemWalletConnectResponse, GemWalletConnectTransactionAction};
 use gem_wallet_connect::{EvmTransactionKind, WalletConnectResponseType, WalletConnectTransaction};
 use num_bigint::BigInt;
 use primitives::GasPriceType;
@@ -277,13 +276,6 @@ fn is_dapp_redirect(link: &str, dapp_host: &str) -> bool {
 
 fn is_same_or_subdomain(host: &str, domain: &str) -> bool {
     host == domain || host.strip_suffix(domain).is_some_and(|prefix| prefix.ends_with('.'))
-}
-
-pub fn signer_failure(error: GemErrorText) -> GemSignerFailure {
-    match error {
-        GemErrorText::Cancelled => GemSignerFailure::Reject,
-        error => GemSignerFailure::Retry { error },
-    }
 }
 
 pub fn is_expired(expiry: Option<u64>, now: DateTime) -> bool {
@@ -1003,16 +995,6 @@ pub fn record_seen_message(seen: &mut Vec<String>, message_id: String, limit: us
 #[cfg(test)]
 mod message_tests {
     use super::*;
-
-    #[test]
-    fn test_only_a_cancelled_signature_answers_the_dapp() {
-        assert_eq!(signer_failure(GemErrorText::Cancelled), GemSignerFailure::Reject);
-        assert_eq!(
-            signer_failure(GemErrorText::NetworkOffline),
-            GemSignerFailure::Retry { error: GemErrorText::NetworkOffline },
-            "a signature that failed on its own leaves the request open to try again"
-        );
-    }
 
     #[test]
     fn test_a_repeated_message_is_only_processed_once() {
