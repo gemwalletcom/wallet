@@ -127,7 +127,7 @@ impl StoreTransactionsConsumer {
         let subscription_addresses = subscriptions.iter().map(|subscription| subscription.address.clone()).collect::<Vec<_>>();
         transactions
             .into_iter()
-            .filter(|transaction| config.is_transaction_within_asset_transfer_limit(transaction))
+            .filter(|transaction| subscription_addresses.contains(&transaction.from) || config.is_transaction_within_asset_transfer_limit(transaction))
             .filter(|transaction| {
                 transaction
                     .addresses()
@@ -552,6 +552,24 @@ mod tests {
             subscriptions.iter().map(|subscription| transactions[0].finalize(vec![subscription.address.clone()]).value).collect::<Vec<_>>(),
             [1u32, 2, 3].map(BigUint::from)
         );
+    }
+
+    #[test]
+    fn test_subscribed_transactions_for_storage_keep_sender_over_limit() {
+        let config = StoreTransactionsConsumerConfig::mock();
+        let transfer = |index: usize| TransactionAssetTransfer {
+            asset_id: AssetId::from_chain(Chain::Ethereum),
+            from: "0xfrom".to_string(),
+            to: format!("0xuser{index}"),
+            value: BigUint::from(index),
+        };
+        let batch = Transaction::mock_with_asset_transfers((1..=config.max_asset_transfer_count + 1).map(transfer).collect());
+
+        let sender = StoreTransactionsConsumer::subscribed_transactions_for_storage(&config, vec![batch.clone()], &[DeviceSubscription::mock("0xfrom")], &SendAddressMap::new());
+        let recipient = StoreTransactionsConsumer::subscribed_transactions_for_storage(&config, vec![batch], &[DeviceSubscription::mock("0xuser1")], &SendAddressMap::new());
+
+        assert_eq!(sender.len(), 1);
+        assert!(recipient.is_empty());
     }
 
     #[test]

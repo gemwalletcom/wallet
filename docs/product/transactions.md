@@ -53,7 +53,7 @@ One transaction can move funds to several addresses, such as an exchange payout 
 
 | Network | Activity shows |
 |---|---|
-| Ethereum and other EVM networks, for tokens | each wallet sees only its own transfer |
+| Ethereum and other EVM networks, for tokens | each wallet sees only its own transfer, also when another address submitted the transaction, such as a smart account's bundler or a relayer; a batch of more than 100 transfers shows only to the wallet that sent it |
 | Bitcoin, Bitcoin Cash, Litecoin, Dogecoin, Dash and Zcash | each wallet sees what it sent or received |
 | Cardano | each wallet sees the ADA it sent or received; other tokens in the same transaction are not shown |
 | Zcash, when value moves between a transparent address and a shielded pool | the shielded amount is read from the transaction and counted as sent or received; the fee excludes it, and the shielded counterparty shows no address because the chain hides it |

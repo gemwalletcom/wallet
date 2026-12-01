@@ -50,6 +50,10 @@ impl Erc20TransferPayload {
             value: biguint_from_hex(log.data.trim_prefix("0x").get(0..64)?)?,
         })
     }
+
+    pub(super) fn involves(&self, address: &str) -> bool {
+        self.from == address || self.to == address
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -107,14 +111,8 @@ impl TransactionPayload {
         transaction.to.is_some() && transaction.input.len() > INPUT_0X.len()
     }
 
-    fn erc20_transfer_events(transaction_receipt: &TransactionReceipt) -> impl Iterator<Item = Erc20TransferPayload> + '_ {
+    pub(super) fn erc20_transfer_events(transaction_receipt: &TransactionReceipt) -> impl Iterator<Item = Erc20TransferPayload> + '_ {
         transaction_receipt.logs.iter().filter_map(Erc20TransferPayload::from_log)
-    }
-
-    pub(super) fn erc20_transfers(transaction_receipt: &TransactionReceipt, transaction_from: &str, transaction_to: &str) -> Vec<Erc20TransferPayload> {
-        Self::erc20_transfer_events(transaction_receipt)
-            .filter(|transfer| transfer.from == transaction_from || transfer.from == transaction_to || transfer.to == transaction_from || transfer.to == transaction_to)
-            .collect()
     }
 
     fn single_erc20_transfer(transaction_receipt: &TransactionReceipt, transaction_from: &str, transaction_to: &str) -> Option<Erc20TransferPayload> {

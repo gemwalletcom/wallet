@@ -162,8 +162,8 @@ impl EthereumMapper {
     }
 
     fn asset_transfers_metadata(chain: Chain, receipt: &TransactionReceipt, from: &str, to: &str) -> Option<serde_json::Value> {
-        let erc20_transfers = TransactionPayload::erc20_transfers(receipt, from, to);
-        if erc20_transfers.len() < 2 {
+        let erc20_transfers = TransactionPayload::erc20_transfer_events(receipt).collect::<Vec<_>>();
+        if erc20_transfers.len() < 2 && erc20_transfers.iter().all(|transfer| transfer.involves(from) || transfer.involves(to)) {
             return None;
         }
 
@@ -189,7 +189,7 @@ mod tests {
     use num_bigint::BigUint;
     use primitives::hex;
     use primitives::{
-        Chain, JsonRpcResult,
+        Chain, JsonRpcResult, TransactionDirection,
         asset_constants::{ARBITRUM_USDC_ASSET_ID, ARBITRUM_USDT_ASSET_ID, ETHEREUM_DAI_ASSET_ID, ETHEREUM_USDC_ASSET_ID, ETHEREUM_USDT_ASSET_ID},
         contract_constants::{ETHEREUM_YO_PROTOCOL_CONTRACT, UNISWAP_PERMIT2_CONTRACT},
         testkit::json_rpc::load_json_rpc_result,
@@ -385,6 +385,59 @@ mod tests {
         let metadata = merged.asset_transfers_metadata().unwrap();
         assert_eq!(metadata.asset_transfers.len(), 1);
         assert_eq!(metadata.asset_transfers[0].value, BigUint::from(172_257_000u64));
+    }
+
+    #[test]
+    fn test_smart_contract_call_transfers_between_other_parties() {
+        let usdc = "0xA0b86991c6218b36c1d19d4a2e9eB0cE3606eB48";
+        let entry_point = "0x0000000071727De22E5E9D8BAf0edAc6f37da032";
+        let account = "0x2222222222222222222222222222222222222222";
+        let recipient = "0x3333333333333333333333333333333333333333";
+        let paymaster = "0x4444444444444444444444444444444444444444";
+        let transaction = Transaction {
+            from: "0x1111111111111111111111111111111111111111".to_string(),
+            gas: 300_000,
+            input: "0x765e827f".to_string(),
+            to: Some(entry_point.to_string()),
+            ..Transaction::mock()
+        };
+        let event = Log {
+            address: entry_point.to_string(),
+            topics: vec!["0xbb47ee3e183a558b1a2ff0874b079f3fc5478b7454eacf2bfc5af2ff5878f972".to_string()],
+            data: INPUT_0X.to_string(),
+            transaction_hash: None,
+        };
+        let receipt = TransactionReceipt {
+            gas_used: BigUint::from(168_434u32),
+            logs: vec![event.clone(), Log::mock_erc20_transfer(usdc, account, recipient, 86_000_000), Log::mock_erc20_transfer(usdc, account, paymaster, 73_028), event.clone()],
+            ..TransactionReceipt::mock()
+        };
+
+        let mapped = EthereumMapper::map_transaction(Chain::Ethereum, &transaction, &receipt, &BigUint::from(1_796_080_451u64)).unwrap();
+        assert_eq!(mapped.transaction_type, TransactionType::SmartContractCall);
+        assert!(mapped.addresses().contains(&recipient.to_string()));
+
+        let received = mapped.finalize(vec![recipient.to_string()]);
+        assert_eq!(received.transaction_type, TransactionType::Transfer);
+        assert_eq!(received.direction, TransactionDirection::Incoming);
+        assert_eq!(received.asset_id, ETHEREUM_USDC_ASSET_ID.clone());
+        assert_eq!(received.from, account);
+        assert_eq!(received.to, recipient);
+        assert_eq!(received.value, BigUint::from(86_000_000u32));
+
+        let single_transfer_receipt = TransactionReceipt {
+            logs: vec![event.clone(), Log::mock_erc20_transfer(usdc, account, recipient, 86_000_000), event.clone()],
+            ..receipt.clone()
+        };
+        let single_transfer = EthereumMapper::map_transaction(Chain::Ethereum, &transaction, &single_transfer_receipt, &BigUint::from(1_796_080_451u64)).unwrap();
+        assert_eq!(single_transfer.finalize(vec![recipient.to_string()]).value, BigUint::from(86_000_000u32));
+
+        let own_party_receipt = TransactionReceipt {
+            logs: vec![event.clone(), Log::mock_erc20_transfer(usdc, entry_point, &transaction.from, 86_000_000), event],
+            ..receipt
+        };
+        let own_party = EthereumMapper::map_transaction(Chain::Ethereum, &transaction, &own_party_receipt, &BigUint::from(1_796_080_451u64)).unwrap();
+        assert_eq!(own_party.metadata, None);
     }
 
     #[test]
