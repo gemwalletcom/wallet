@@ -28,6 +28,8 @@ import uniffi.gemstone.GemChartServiceInterface
 import uniffi.gemstone.GemConfigService
 import uniffi.gemstone.GemDeviceKeyService
 import uniffi.gemstone.GemDeviceService
+import uniffi.gemstone.GemExploreService
+import uniffi.gemstone.GemExploreServiceInterface
 import uniffi.gemstone.GemExplorerService
 import uniffi.gemstone.GemFiatQuoteService
 import uniffi.gemstone.GemFiatQuoteServiceInterface
@@ -124,6 +126,13 @@ object GatewayModule {
         perpetualService: GemPerpetualService,
         searchStore: GemSearchStore,
     ): GemSearchService = GemSearchService(apiClient, assetsService, balanceService, priceService, perpetualService, searchStore)
+
+    @Provides
+    @Singleton
+    fun provideGemExploreService(apiClient: GemstoneDeviceApiClient, searchService: GemSearchService, preferencesService: GemPreferencesService): GemExploreService = GemExploreService(apiClient, searchService, preferencesService)
+
+    @Provides
+    fun provideGemExploreServiceInterface(service: GemExploreService): GemExploreServiceInterface = service
 
     @Provides
     @Singleton
