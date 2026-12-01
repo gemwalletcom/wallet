@@ -168,6 +168,10 @@ impl GemAssetsService {
         self.store.get_assets(asset_ids).await
     }
 
+    pub async fn asset_basics(&self, asset_ids: Vec<AssetId>) -> Result<Vec<AssetBasic>, GemServiceError> {
+        self.store.get_asset_basics(asset_ids).await
+    }
+
     pub async fn asset_properties(&self, asset_id: AssetId) -> Result<Option<AssetProperties>, GemServiceError> {
         Ok(self.store.get_asset_basics(vec![asset_id]).await?.into_iter().next().map(|basic| basic.properties))
     }
