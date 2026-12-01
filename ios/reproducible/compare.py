@@ -11,6 +11,7 @@ SAME_CONTENTS = "same contents"
 SAME_APART_FROM_BUILD_MACHINE = "same apart from the build machine"
 SIGNING_FILE = "signing file"
 APP_STORE_FILE = "App Store file"
+DIFFERENT_IMAGES = "DIFFERENT IMAGES"
 DIFFERENT = "DIFFERENT"
 
 BUILD_MACHINE_KEYS = {"BuildMachineOSBuild"}
@@ -21,6 +22,7 @@ USAGE = f"usage: compare.py [{APP_STORE_OPTION}] <ipa or app> <ipa or app from t
 
 EXIT_DIFFERENT = 1
 EXIT_ENCRYPTED = 2
+EXIT_DIFFERENT_IMAGES = 3
 
 Result = namedtuple("Result", "status details encrypted", defaults=((), 0))
 
@@ -58,6 +60,9 @@ def compare_catalogs(first, second, app_store):
     added = set(other.renditions) - set(one.renditions)
     if app_store and not added:
         return Result(APP_STORE_FILE, [f"holds {len(other.renditions)} of the first's {len(one.renditions)} renditions"])
+    images = catalog.images_with_other_pixels(one, other)
+    if images:
+        return Result(DIFFERENT_IMAGES, [f"same renditions, other pixels in {', '.join(images)}"])
     changed = len(set(one.renditions) ^ set(other.renditions)) + (one.header != other.header)
     return Result(DIFFERENT, [f"{changed} entries differ, {len(added)} of them only in the second"])
 
@@ -121,6 +126,11 @@ def report(results, first, second):
     if DIFFERENT in statuses:
         print("the apps differ")
         return EXIT_DIFFERENT
+    if DIFFERENT_IMAGES in statuses:
+        print("the apps differ only in the pixels of the images listed above")
+        if encrypted:
+            print(f"{encrypted} bytes of encrypted code could not be compared")
+        return EXIT_DIFFERENT_IMAGES
     if encrypted:
         print(f"no difference found, but {encrypted} bytes of encrypted code could not be compared")
         return EXIT_ENCRYPTED

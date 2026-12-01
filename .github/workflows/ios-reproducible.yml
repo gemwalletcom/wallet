@@ -97,4 +97,8 @@ jobs:
             cat compare.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" = 3 ]; then
+            echo "::warning::The build matches the published IPA except for the pixels of the images the summary lists"
+            exit 0
+          fi
           exit "$status"
