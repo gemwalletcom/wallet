@@ -24,7 +24,7 @@ Before running checks, confirm the checkout and command directory. Use features 
 | iOS ViewModel, navigation, app wiring, or behavioral UI change | `cd ios && just build`<br>`cd ios && just test <TARGET>` or `cd ios && just test` |
 | Android presentation-only Compose or resource change | `cd android && ./gradlew :<module>:assembleDebug`<br>[Proof](#proof-of-done) |
 | Android ViewModel, navigation, app wiring, or behavioral UI change | `cd android && ./gradlew assembleGoogleDebug` or build the affected app/module variant<br>`cd android && ./gradlew :<module>:testDebugUnitTest` or `cd android && ./gradlew test` |
-| Core-only Rust change with no mobile API impact | `cd core && just test <CRATE>`<br>`cd core && cargo clippy -p <crate> --all-features -- -D warnings`<br>`cd core && just lint` (same command and extra lint flags as CI)<br>`cd core && just format` |
+| Core-only Rust change with no mobile API impact | `cd core && just test <CRATE>`<br>`cd core && cargo clippy -p <crate> --all-features -- -D warnings`<br>`cd core && just lint` (same command and extra lint flags as CI) |
 | Core change that affects mobile bindings or shared models | Core-only checks above<br>`just generate`<br>`just ios build`<br>`just android build` |
 | Shared localization input change | `just localize`<br>Rebuild the affected app(s) if the generated strings are consumed by the change |
 | Core enum mapper change (`Gemstone+Localized.swift`, `Gemstone+Style.swift`, `GemstoneText.kt`, `GemstoneStyle.kt`) | `just check-mappers` |
@@ -38,17 +38,9 @@ Navigation, app wiring, wallet-critical UI, security-sensitive code, Room migrat
 
 For Core feature coverage and CI lint details, see [Core Development Commands](../core/skills/development-commands.md#code-quality).
 
-## Format every platform you touched
+## Lint the platforms you changed
 
-Run the formatter for each platform your change touched, before the closing checks:
-
-| Platform | Command |
-|---|---|
-| Core | `cd core && just format` |
-| iOS | `cd ios && just format` (`just ios format-all` sweeps every file) |
-| Android | `cd android && just format` (`just android format-all` sweeps every file) |
-
-`just generate-models` formats the Rust it writes.
+For code changes, include the platform lint in the closing checks. From the repository root, run `just core lint`, `just ios lint`, or `just android lint` for each affected platform. Run formatters only when formatting is explicitly requested. Model generation formats its own Rust output.
 
 Code changes require a real build or test for the changed area; inspection and reasoning cannot substitute. Report exact commands and results, including blocking failures.
 
@@ -72,6 +64,6 @@ Never capture secret screens or material; prove those with tests.
 
 ## Ready-to-Commit Batch
 
-Run the closing matrix once the change is stable: format → required generation → targeted tests → builds → [proof](#proof-of-done). If checks change source or require fixes, return to the narrow loop and rerun affected final checks. [Cross-Platform Awareness](cross-platform-awareness.md) owns generation and parity requirements.
+Run the closing matrix once the change is stable: required generation → lint → targeted tests → builds → [proof](#proof-of-done). If checks change source or require fixes, return to the narrow loop and rerun affected final checks. [Cross-Platform Awareness](cross-platform-awareness.md) owns generation and parity requirements.
 
 Run `just generate-stone` before iOS checks to rebuild the linked Core library and bindings. Android app builds generate their bindings and native libraries. Gradle builds and fingerprints the host library before unit tests, including single-module runs.

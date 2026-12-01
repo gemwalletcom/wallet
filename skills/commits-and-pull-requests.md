@@ -4,7 +4,7 @@ Use when committing, writing a PR title or body, rebasing, pushing, or acting on
 
 ## Commits
 
-- Run the relevant tests, linters, and formatters before committing
+- Run the applicable [Quality Checks](quality-checks.md) before committing
 - Stage only task-owned paths or hunks and inspect the staged diff; preserve pre-existing staged changes. Do not use `git add -A` in a shared checkout
 - The subject, which is also the PR title, is one short imperative line of at most 72 characters: an optional area prefix (`iOS:`, `Android:`, `Core:`, `Docs:`), then in everyday words what goes wrong or what now happens, never the mechanism or the function changed: `Core: Stop a scan without 0x from marking a flagged address safe`, not `Core: Ask scan providers about the checksummed address`. A change nobody sees (a refactor, tests, docs) says in the same plain words what is simpler or true now. A TODO id goes in parentheses at the end, as in `(MOD320)`; never join clauses with `;`
 - A commit or PR body is short and reads like one person telling another: the bug as a few plain sentences or numbered steps a reader can retell, then the fix in a sentence, then what was tested. No restating the diff and no internal names where an everyday word does. A commit body is optional; a PR body puts the same words in [the PR template](../.github/pull_request_template.md)

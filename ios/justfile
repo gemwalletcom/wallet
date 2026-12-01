@@ -38,8 +38,8 @@ spm-resolve-all:
     @sh scripts/spm-resolve-all.sh
 
 lint:
-    @echo "==> Collapsing repeated blank lines"
-    @git ls-files -z '*.swift' | xargs -0 swiftformat --config .swiftformat --rules consecutiveBlankLines --quiet
+    @echo "==> Checking for repeated blank lines"
+    @git ls-files -z '*.swift' | xargs -0 swiftformat --lint --config .swiftformat --rules consecutiveBlankLines
     @! git grep -nE '\(Void\)[[:space:]]*->' -- '*.swift' ':!Packages/BigInt'
 
 format:

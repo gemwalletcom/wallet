@@ -39,15 +39,14 @@ Cargo accepts one positional test filter. Run multiple filters as separate comma
 ## Code Quality
 
 ```sh
-just format                     # Format all code (prefer per-file below)
+just format                     # Format all code on request
 just lint                       # Run clippy with warnings as errors and the extra lints in `clippy_lints`
 just fix                        # Auto-fix clippy issues
 just unused                     # Check unused dependencies with Cargo
 ```
 
-**Formatting and Linting**:
+**Linting**:
 ```sh
-just format
 just lint
 cargo clippy -p <crate> --all-features -- -D warnings
 ```
