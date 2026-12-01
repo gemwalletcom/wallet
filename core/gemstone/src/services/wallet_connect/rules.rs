@@ -1,8 +1,8 @@
 use gem_evm::transaction::decode_calldata;
 use std::collections::HashSet;
-use std::str::FromStr;
 
 use crate::application::url_host;
+use crate::config::wallet_connect::supported_chains;
 use crate::services::collections::{stale, unique};
 
 use gem_solana::{Pubkey, SolanaTransfer, VersionedTransaction, VersionedTransactionExt};
@@ -175,10 +175,6 @@ pub fn default_wallet(wallets: &[Wallet], current_wallet_id: Option<WalletId>) -
     wallets.iter().find(|wallet| Some(&wallet.id) == current_wallet_id.as_ref()).or_else(|| wallets.first()).cloned()
 }
 
-pub fn supported_chains() -> Vec<Chain> {
-    crate::config::wallet_connect::get_wallet_connect_config().chains.iter().filter_map(|chain| Chain::from_str(chain).ok()).collect()
-}
-
 pub fn session_chains(wallet: &Wallet, supported: &[Chain]) -> Vec<Chain> {
     let wallet_chains: HashSet<Chain> = wallet.accounts.iter().map(|account| account.chain).collect();
     supported.iter().copied().filter(|chain| wallet_chains.contains(chain)).collect()
@@ -315,18 +311,16 @@ fn serde_name<T: serde::Serialize>(value: &T) -> Option<String> {
 }
 
 fn parse_chain(chain_id: &str) -> Option<Chain> {
-    WalletConnectCAIP2::parse_chain_id(chain_id.to_string())
+    supported_chains().into_iter().find(|chain| caip2_chain_ids(*chain).iter().any(|id| id == chain_id))
 }
 
 fn supports(wallet: &Wallet, required: &[Chain], optional: &[Chain]) -> bool {
-    let chains: HashSet<Chain> = wallet.accounts.iter().map(|account| account.chain).filter(|chain| WalletConnectCAIP2::get_namespace(*chain).is_some()).collect();
-    if chains.is_empty() {
-        return false;
+    let chains: HashSet<Chain> = wallet.accounts.iter().map(|account| account.chain).collect();
+    if required.is_empty() {
+        optional.iter().any(|chain| chains.contains(chain))
+    } else {
+        required.iter().all(|chain| chains.contains(chain))
     }
-    if !required.is_empty() {
-        return required.iter().all(|chain| chains.contains(chain));
-    }
-    optional.is_empty() || optional.iter().any(|chain| chains.contains(chain))
 }
 
 pub fn validate_transaction_sender(transaction: &WalletConnectTransaction, account: &Account) -> Result<(), GemServiceError> {
@@ -671,8 +665,7 @@ mod tests {
         let optional = session_wallets(wallets.clone(), &[], &[Chain::Ethereum]);
         assert_eq!(optional.iter().map(|wallet| wallet.name.as_str()).collect::<Vec<_>>(), vec!["multi", "single"]);
 
-        let any = session_wallets(wallets, &[], &[]);
-        assert_eq!(any.len(), 2);
+        assert!(session_wallets(wallets, &[], &[]).is_empty(), "a proposal with no chains has nothing to approve");
     }
 
     #[test]
@@ -1103,15 +1096,6 @@ mod message_tests {
             ),
             None,
             "a dapp claiming Gem's own site still cannot steer the user into Gem"
-        );
-    }
-
-    #[test]
-    fn test_supported_chains() {
-        assert_eq!(
-            super::supported_chains().iter().map(Chain::to_string).collect::<Vec<_>>(),
-            crate::config::wallet_connect::get_wallet_connect_config().chains,
-            "every configured chain is offered to dapps, in the configured order"
         );
     }
 }
