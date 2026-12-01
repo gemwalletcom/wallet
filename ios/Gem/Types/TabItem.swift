@@ -4,6 +4,7 @@ import Foundation
 
 enum TabItem: Identifiable, CaseIterable {
     case wallet
+    case explore
     case activity
     case settings
 

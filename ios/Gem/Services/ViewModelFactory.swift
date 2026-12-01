@@ -18,6 +18,7 @@ import class Gemstone.GemDeeplinkService
 import class Gemstone.GemDeveloperService
 import class Gemstone.GemDeviceService
 import class Gemstone.GemExplorerService
+import class Gemstone.GemExploreService
 import class Gemstone.GemFiatService
 import class Gemstone.GemNameService
 import class Gemstone.GemNftService
@@ -64,6 +65,7 @@ public struct ViewModelFactory: Sendable {
     let contactService: GemContactService
     let contactEditorService: GemContactEditorService
     let deeplinkService: GemDeeplinkService
+    let exploreService: GemExploreService
     let explorerService: GemExplorerService
     let fiatService: GemFiatService
     let gatewayService: GatewayService

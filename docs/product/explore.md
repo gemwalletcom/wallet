@@ -28,8 +28,9 @@ flowchart LR
 | An asset the server lists has no price or is not enabled | it is left out of its section; a section left with no assets is not shown | a row without a price cannot show its change |
 | A change rises | Market Cap `▲ 1.24%` in green, a card `+18.42%` in green | |
 | A change falls | 24h Volume `▼ 3.80%` in red, a card `-2.32%` in red | |
-| A value is large | Market Cap `$3.12T`, Volume `$118.40B`, a row's market cap `$14.60B` | the shared [large values](../PRODUCT.md#numbers) rule |
-| The user changes currency | the next refresh shows every value in the new currency | the server converts at the rate of the currency the app asks for |
+| A value is large | Market Cap `$3.12T`, Volume `$118.4B`, a row's market cap `$14.6B` | the shared [large values](../PRODUCT.md#numbers) rule |
+| The user changes currency | the sections refresh in place with every value in the new currency | the server converts at the rate of the currency the app asks for |
+| The user switches wallet | the sections stay on screen and refresh in place | the sections are the same for every wallet; the refresh only saves the listed assets to the new wallet so they open there |
 | The user taps Trending or Top Gainers | the full list for that tag opens, as from search | |
 | The user opens an asset from Explore that the wallet does not hold | the asset screen opens with its price | the asset is saved with its price before the row is shown |
 
