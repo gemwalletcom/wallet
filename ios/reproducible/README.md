@@ -22,7 +22,7 @@ Three things outside the commit decide the bytes, and the script fixes or report
 | The home folder and Rust install | Rust panic messages carry the paths of dependency and standard library sources | Both are remapped, to `/cargo` and to the `/rustc/<commit>` path a toolchain without `rust-src` uses |
 | The Xcode build | Another compiler or SDK gives another executable | The script prints the Xcode it uses; the `DTXcodeBuild` key in the published `Info.plist` names the one the release used. Select it with `xcode-select` or `DEVELOPER_DIR` |
 
-The Rust toolchain is the one the root `rust-toolchain.toml` names; `rustup` installs it on first use.
+The Rust toolchain is the one the root `rust-toolchain.toml` names; `rustup` installs it on first use. The Swift code is compiled for size: `just archive-release` passes `SWIFT_OPTIMIZATION_LEVEL=-Osize` to every target, as the store build does. Without it the executable is about 4 MB larger than the store's.
 
 ## Verify a rebuild
 
