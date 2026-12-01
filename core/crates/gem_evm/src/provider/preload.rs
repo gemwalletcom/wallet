@@ -1,4 +1,4 @@
-use crate::constants::{DEFAULT_SWAP_GAS_LIMIT, TOKEN_TRANSFER_GAS_LIMIT, TRANSFER_GAS_LIMIT};
+use crate::constants::{SWAP_GAS_UNITS, TOKEN_TRANSFER_GAS_LIMIT, TRANSFER_GAS_LIMIT};
 use crate::fee_calculator::{get_fee_history_blocks, get_reward_percentiles};
 use crate::provider::preload_mapper::{bigint_to_hex_string, bytes_to_hex_string, calculate_gas_limit_with_increase, map_transaction_fee_rates, map_transaction_preload, pending_permit_gas_limit, requested_gas_limit};
 use crate::rpc::EthereumProvider;
@@ -28,7 +28,7 @@ impl<C: Client + Clone> ChainTransactionLoad for EthereumProvider<C> {
         Some(match operation {
             TransactionFeeOperation::Transfer => TRANSFER_GAS_LIMIT,
             TransactionFeeOperation::TokenTransfer => TOKEN_TRANSFER_GAS_LIMIT,
-            TransactionFeeOperation::Swap => DEFAULT_SWAP_GAS_LIMIT,
+            TransactionFeeOperation::Swap => SWAP_GAS_UNITS,
         })
     }
 

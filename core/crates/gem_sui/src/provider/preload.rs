@@ -3,13 +3,13 @@ use std::{collections::HashMap, error::Error};
 #[cfg(feature = "rpc")]
 use async_trait::async_trait;
 #[cfg(feature = "rpc")]
-use chain_traits::{ChainTransactionLoad, TransactionFeeOperation};
+use chain_traits::{ChainTransactionLoad, TransactionFeeEstimate, TransactionFeeEstimates};
 use num_bigint::BigInt;
 use primitives::swap::SwapQuoteDataType;
 use primitives::{AssetId, Chain, FeeRate, GasPriceType, StakeType, TransactionFee, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput, TransferDataExtra};
 
 use crate::{
-    constants::{ESTIMATION_GAS_BUDGET, SWAP_GAS_UNITS, TOKEN_TRANSFER_GAS_UNITS, TRANSFER_GAS_UNITS},
+    constants::{COIN_OBJECT_STORAGE_COST, ESTIMATION_GAS_BUDGET, SWAP_GAS_UNITS, TOKEN_TRANSFER_GAS_UNITS, TRANSFER_GAS_UNITS},
     models::{Coin, OwnedCoins, SuiObject},
 };
 use crate::{
@@ -21,14 +21,6 @@ use crate::{
 #[cfg(feature = "rpc")]
 #[async_trait]
 impl ChainTransactionLoad for SuiProvider {
-    fn transaction_fee_estimate_units(&self, operation: TransactionFeeOperation) -> Option<u64> {
-        Some(match operation {
-            TransactionFeeOperation::Transfer => TRANSFER_GAS_UNITS,
-            TransactionFeeOperation::TokenTransfer => TOKEN_TRANSFER_GAS_UNITS,
-            TransactionFeeOperation::Swap => SWAP_GAS_UNITS,
-        })
-    }
-
     async fn get_transaction_preload(&self, _input: TransactionPreloadInput) -> Result<TransactionLoadMetadata, Box<dyn Error + Sync + Send>> {
         Ok(TransactionLoadMetadata::None)
     }
@@ -54,6 +46,26 @@ impl ChainTransactionLoad for SuiProvider {
     async fn get_transaction_fee_rates(&self, _input_type: TransactionInputType) -> Result<Vec<FeeRate>, Box<dyn Error + Sync + Send>> {
         let gas_price = self.get_gas_price().await?;
         Ok(map_transaction_fee_rates(BigInt::from(gas_price)))
+    }
+}
+
+#[cfg(feature = "rpc")]
+pub(crate) fn map_transaction_fee_estimates(rates: Vec<FeeRate>) -> TransactionFeeEstimates {
+    let estimate = |units: u64| {
+        rates
+            .iter()
+            .map(|rate| TransactionFeeEstimate {
+                priority: rate.priority,
+                gas_price_type: rate.gas_price_type.clone(),
+                fee: rate.gas_price_type.total_fee() * units + COIN_OBJECT_STORAGE_COST,
+            })
+            .collect()
+    };
+    TransactionFeeEstimates {
+        fee_asset: AssetId::from_chain(Chain::Sui),
+        transfer: estimate(TRANSFER_GAS_UNITS),
+        token_transfer: Some(estimate(TOKEN_TRANSFER_GAS_UNITS)),
+        swap: Some(estimate(SWAP_GAS_UNITS)),
     }
 }
 
@@ -178,6 +190,17 @@ impl SuiClient {
 mod tests {
     use super::*;
     use primitives::{Asset, SwapProvider, swap::SwapData};
+
+    #[test]
+    fn test_map_transaction_fee_estimates_adds_coin_storage() {
+        let estimates = map_transaction_fee_estimates(map_transaction_fee_rates(BigInt::from(100)));
+        let fee = |estimates: &[TransactionFeeEstimate], priority| estimates.iter().find(|estimate| estimate.priority == priority).unwrap().fee.clone();
+
+        assert_eq!(fee(&estimates.transfer, primitives::FeePriority::Normal), BigInt::from(1_098_000));
+        assert_eq!(fee(&estimates.transfer, primitives::FeePriority::Fast), BigInt::from(1_188_000));
+        assert_eq!(fee(estimates.token_transfer.as_deref().unwrap(), primitives::FeePriority::Normal), BigInt::from(1_098_000));
+        assert_eq!(fee(estimates.swap.as_deref().unwrap(), primitives::FeePriority::Normal), BigInt::from(2_088_000));
+    }
 
     #[test]
     fn test_swap_gas_budget_depends_on_transaction_type() {
