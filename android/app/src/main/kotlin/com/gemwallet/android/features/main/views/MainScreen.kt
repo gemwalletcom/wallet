@@ -37,6 +37,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gemwallet.android.features.explore.presents.ExploreAction
+import com.gemwallet.android.features.explore.presents.ExploreScreen
 import com.gemwallet.android.features.main.ScanReceiveModal
 import com.gemwallet.android.features.main.models.BottomNavItem
 import com.gemwallet.android.features.main.viewmodels.MainScreenViewModel
@@ -53,6 +55,7 @@ import com.gemwallet.android.ui.icons.AppIcons
 import com.gemwallet.android.ui.models.actions.SettingsAction
 import com.gemwallet.android.ui.navigation.WalletNavigator
 import com.gemwallet.android.ui.navigation.WalletRootRoute
+import com.gemwallet.android.ui.navigation.routes.ExploreRoute
 import com.gemwallet.android.ui.navigation.routes.SettingsRoute
 import com.gemwallet.android.ui.navigation.routes.TransactionsRoute
 import com.gemwallet.android.ui.navigation.routes.WalletRoute
@@ -85,6 +88,7 @@ fun MainScreen(navigator: WalletNavigator, currentTab: MutableState<String>, onW
         currentTab.value = WalletRoute
     }
     val assetsListState = rememberLazyListState()
+    val exploreListState = rememberLazyListState()
     val activitiesListState = rememberLazyListState()
     val settingsScrollState = rememberScrollState()
     val tabStateHolder = rememberSaveableStateHolder()
@@ -93,6 +97,7 @@ fun MainScreen(navigator: WalletNavigator, currentTab: MutableState<String>, onW
         coroutineScope.launch {
             when (route) {
                 WalletRoute -> assetsListState.animateScrollToItem(0)
+                ExploreRoute -> exploreListState.animateScrollToItem(0)
                 TransactionsRoute -> activitiesListState.animateScrollToItem(0)
                 SettingsRoute -> settingsScrollState.animateScrollTo(0)
             }
@@ -105,6 +110,12 @@ fun MainScreen(navigator: WalletNavigator, currentTab: MutableState<String>, onW
             icon = AppIcons.Wallet,
             route = WalletRoute,
             testTag = "mainTab",
+        ),
+        BottomNavItem(
+            label = stringResource(R.string.explore_title),
+            icon = AppIcons.Explore,
+            route = ExploreRoute,
+            testTag = "exploreTab",
         ),
         BottomNavItem(
             label = stringResource(R.string.activity_title),
@@ -220,6 +231,17 @@ fun MainScreen(navigator: WalletNavigator, currentTab: MutableState<String>, onW
                                 onContentReady = onWalletContentReady,
                                 listState = assetsListState,
                                 viewModel = walletViewModel,
+                            )
+
+                            ExploreRoute -> ExploreScreen(
+                                listState = exploreListState,
+                                onAction = { action ->
+                                    when (action) {
+                                        ExploreAction.Search -> navigator.openAssetsSearch()
+                                        is ExploreAction.OpenList -> navigator.openAssetsResultsList(action.scope, action.title)
+                                        is ExploreAction.OpenAsset -> navigator.openAsset(action.assetId)
+                                    }
+                                },
                             )
 
                             TransactionsRoute -> TransactionsScreen(

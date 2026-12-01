@@ -223,6 +223,12 @@ fun GemValueTone.color(): Color = when (this) {
     GemValueTone.NEGATIVE -> MaterialTheme.colorScheme.error
 }
 
+fun GemValueTone.directionGlyph(): String? = when (this) {
+    GemValueTone.POSITIVE -> "▲"
+    GemValueTone.NEGATIVE -> "▼"
+    GemValueTone.PLAIN, GemValueTone.NEUTRAL, GemValueTone.WARNING -> null
+}
+
 fun PerpetualDirection.textStyle(): ListItemTextStyle = when (this) {
     PerpetualDirection.Short -> ListItemTextStyle.Negative
     PerpetualDirection.Long -> ListItemTextStyle.Positive

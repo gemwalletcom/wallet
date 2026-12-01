@@ -22,3 +22,8 @@ fun WalletSearchTag.toGem(): GemSearchScope = when (this) {
     WalletSearchTag.All -> GemSearchScope.All
     is WalletSearchTag.List -> GemSearchScope.List(id)
 }
+
+fun GemSearchScope.toWalletSearchTag(): WalletSearchTag = when (this) {
+    GemSearchScope.All -> WalletSearchTag.All
+    is GemSearchScope.List -> WalletSearchTag.List(id)
+}

@@ -34,6 +34,7 @@ object AppIcons {
     val ElectricBolt: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_electric_bolt)
     val Error: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_error)
     val ExpandMore: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_expand_more)
+    val Explore: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_explore)
     val FilterAlt: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_filter_alt)
     val Fingerprint: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_fingerprint)
     val History: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_history)
