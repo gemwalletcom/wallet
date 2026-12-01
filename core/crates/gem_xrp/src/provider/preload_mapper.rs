@@ -10,10 +10,7 @@ const NORMAL_FEE_MULTIPLIER: u64 = 2;
 const FAST_FEE_MULTIPLIER: u64 = 4;
 
 pub fn map_fee_rates(fee: &Fee, input_type: &TransactionInputType) -> Result<Vec<FeeRate>, serde_json::Error> {
-    let open_ledger_fee = match XrpSwap::from_input_type(input_type)? {
-        Some(swap) if swap.is_batch() => fee.open_ledger_fee.max(fee.median_fee),
-        Some(_) | None => fee.open_ledger_fee,
-    };
+    let open_ledger_fee = if XrpSwap::is_batch_input(input_type)? { fee.open_ledger_fee.max(fee.median_fee) } else { fee.open_ledger_fee };
     let base_fee = open_ledger_fee.max(fee.minimum_fee);
     Ok(vec![
         FeeRate::new(FeePriority::Normal, GasPriceType::regular(BigInt::from(base_fee * NORMAL_FEE_MULTIPLIER))),

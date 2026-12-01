@@ -40,8 +40,8 @@ impl XrpSwap {
         }
     }
 
-    pub fn is_batch(&self) -> bool {
-        self.trust_line || self.fee.is_some()
+    pub fn is_batch_input(input_type: &TransactionInputType) -> Result<bool, serde_json::Error> {
+        Ok(Self::from_input_type(input_type)?.is_some_and(|swap| swap.trust_line || swap.fee.is_some()))
     }
 
     pub fn input_value(&self, from_asset: &AssetId) -> BigUint {
