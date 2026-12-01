@@ -360,6 +360,8 @@ pub struct Fee {
     pub minimum_fee: u64,
     #[serde(deserialize_with = "deserialize_u64_from_str")]
     pub open_ledger_fee: u64,
+    #[serde(deserialize_with = "deserialize_u64_from_str")]
+    pub median_fee: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

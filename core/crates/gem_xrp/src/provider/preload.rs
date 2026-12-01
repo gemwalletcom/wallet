@@ -25,8 +25,8 @@ impl<C: Client + Clone> ChainTransactionLoad for XrpClient<C> {
         })
     }
 
-    async fn get_transaction_fee_rates(&self, _input_type: TransactionInputType) -> Result<Vec<FeeRate>, Box<dyn Error + Sync + Send>> {
-        Ok(map_fee_rates(&self.get_fees().await?.drops))
+    async fn get_transaction_fee_rates(&self, input_type: TransactionInputType) -> Result<Vec<FeeRate>, Box<dyn Error + Sync + Send>> {
+        Ok(map_fee_rates(&self.get_fees().await?.drops, &input_type)?)
     }
 }
 
