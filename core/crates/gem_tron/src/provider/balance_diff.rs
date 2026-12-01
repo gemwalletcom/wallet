@@ -7,7 +7,18 @@ use crate::address::TronAddress;
 use crate::models::{InternalTransaction, TronLog};
 use crate::rpc::constants::ERC20_TRANSFER_EVENT_SIGNATURE;
 
-pub fn token_balance_deltas(logs: &[TronLog], owner: &TronAddress) -> HashMap<String, BigInt> {
+pub fn balance_deltas(owner: &TronAddress, call_value: Option<u64>, logs: &[TronLog], internal_transactions: &[InternalTransaction]) -> HashMap<Option<String>, BigInt> {
+    let mut deltas = internal_transaction_deltas(internal_transactions, owner);
+    for (token, delta) in token_balance_deltas(logs, owner) {
+        *deltas.entry(Some(token)).or_default() += delta;
+    }
+    if let Some(call_value) = call_value.filter(|value| *value > 0) {
+        *deltas.entry(None).or_default() -= BigInt::from(call_value);
+    }
+    deltas
+}
+
+fn token_balance_deltas(logs: &[TronLog], owner: &TronAddress) -> HashMap<String, BigInt> {
     let mut deltas: HashMap<String, BigInt> = HashMap::new();
     for log in logs {
         let Some((token, delta)) = decode_transfer_delta(log, owner) else { continue };
@@ -16,7 +27,7 @@ pub fn token_balance_deltas(logs: &[TronLog], owner: &TronAddress) -> HashMap<St
     deltas
 }
 
-pub fn internal_transaction_deltas(internal_transactions: &[InternalTransaction], owner: &TronAddress) -> HashMap<Option<String>, BigInt> {
+fn internal_transaction_deltas(internal_transactions: &[InternalTransaction], owner: &TronAddress) -> HashMap<Option<String>, BigInt> {
     let mut deltas: HashMap<Option<String>, BigInt> = HashMap::new();
     for internal in internal_transactions {
         if internal.rejected {

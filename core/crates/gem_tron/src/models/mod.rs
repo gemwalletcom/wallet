@@ -79,6 +79,8 @@ pub struct TriggerConstantContractResponse {
     pub energy_penalty: Option<u64>,
     #[serde(default)]
     pub logs: Option<Vec<TronLog>>,
+    #[serde(default)]
+    pub internal_transactions: Vec<InternalTransaction>,
 }
 
 impl TriggerConstantContractResponse {
