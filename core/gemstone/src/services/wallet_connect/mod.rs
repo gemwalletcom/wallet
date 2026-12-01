@@ -26,7 +26,6 @@ use crate::services::GemScanService;
 use crate::services::assets::GemAssetsService;
 use crate::services::empty_state::{GemEmptyStateKind, empty_state};
 use crate::services::error::GemServiceError;
-use crate::services::error_text::GemErrorText;
 use crate::services::scan::rules::{self as scan_rules, SignMessageVerdict};
 use crate::services::simulation::GemSimulationService;
 use crate::services::wallet_session::GemWalletSessionService;
@@ -38,7 +37,7 @@ use wallet_connect_protocol::sign::Reason;
 pub use client::{GemWalletConnectAuthMessage, GemWalletConnectAuthentication, GemWalletConnectClient, GemWalletConnectEvent, GemWalletConnectListener, GemWalletConnectProposal, GemWalletConnectRelay, wallet_connect_relay};
 pub use error::GemWalletConnectError;
 pub use model::{
-    GemConnection, GemConnectionDetails, GemConnectionsView, GemSessionApproval, GemSessionProposal, GemSignerFailure, GemWalletConnectAuthAccount, GemWalletConnectFailure, GemWalletConnectMessageRequest, GemWalletConnectOutcome,
+    GemConnection, GemConnectionDetails, GemConnectionsView, GemSessionApproval, GemSessionProposal, GemWalletConnectAuthAccount, GemWalletConnectFailure, GemWalletConnectMessageRequest, GemWalletConnectOutcome,
     GemWalletConnectRejectionReason, GemWalletConnectResponse, GemWalletConnectSessionRequest, GemWalletConnectTransactionAction, GemWalletConnectTransactionRequest,
 };
 pub use sign_message::{GemSignMessagePreview, GemSignMessageService};
@@ -59,11 +58,6 @@ pub struct GemWalletConnectService {
 }
 
 const SEEN_MESSAGES_LIMIT: usize = 512;
-
-#[uniffi::export]
-pub fn signer_failure(error: GemErrorText) -> GemSignerFailure {
-    rules::signer_failure(error)
-}
 
 #[uniffi::export]
 impl GemWalletConnectService {
@@ -410,6 +404,7 @@ impl GemWalletConnectService {
 mod tests {
     use super::testkit::TestWalletConnectSigner;
     use super::*;
+    use crate::services::error_text::GemErrorText;
     use futures::executor::block_on;
     use gem_wallet_connect::WalletConnectResponseType;
     use num_bigint::BigUint;

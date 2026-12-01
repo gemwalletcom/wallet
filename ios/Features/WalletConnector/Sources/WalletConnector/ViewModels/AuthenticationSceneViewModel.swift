@@ -7,10 +7,8 @@ import struct Gemstone.GemAuthenticationPreview
 import struct Gemstone.GemConnectionRow
 import struct Gemstone.GemGroup
 import enum Gemstone.GemListRow
-import enum Gemstone.GemServiceError
 import protocol Gemstone.GemSignMessageServiceProtocol
 import struct Gemstone.GemWalletRow
-import func Gemstone.signerFailure
 import func Gemstone.walletRow
 import func Gemstone.walletSections
 import GemstonePrimitives
@@ -123,12 +121,7 @@ public extension AuthenticationSceneViewModel {
                 onComplete()
             } catch {
                 isSigning = false
-                guard let error = error as? GemServiceError, case .reject = signerFailure(error: error.text()) else {
-                    isPresentingAlertMessage = AlertMessage(error: error)
-                    return
-                }
-                confirmTransferDelegate(.failure(error))
-                onComplete()
+                isPresentingAlertMessage = AlertMessage(error: error)
             }
         }
     }
