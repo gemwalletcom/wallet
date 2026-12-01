@@ -45,8 +45,15 @@ impl<C: Client> CardanoClient<C> {
     }
 
     pub async fn get_address_transactions(&self, address: &str, limit: usize) -> Result<AddressHistory, Box<dyn Error + Send + Sync>> {
-        let target = CardanoTarget::AddressTransactions { address: address.to_string(), limit };
-        Ok(self.query::<Data<AddressHistory>>(target).await?.data)
+        let target = CardanoTarget::ReceivedTransactions { address: address.to_string(), limit };
+        let received = self.query::<Data<AddressTransactions>>(target).await?.data.transactions;
+        let sent = if received.is_empty() {
+            Vec::new()
+        } else {
+            let target = CardanoTarget::SentTransactions { address: address.to_string(), limit };
+            self.query::<Data<AddressTransactions>>(target).await?.data.transactions
+        };
+        Ok(AddressHistory { received, sent })
     }
 
     pub async fn get_transaction(&self, hash: &str) -> Result<Option<AddressTransaction>, Box<dyn Error + Send + Sync>> {
@@ -139,15 +146,32 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn test_get_address_transactions_without_funding() {
+        let client = MockClient::new().with_post(|_, body| {
+            let request: serde_json::Value = serde_json::from_slice(body).unwrap();
+            assert_eq!(request["operationName"], "GetReceivedTransactions");
+            Ok(br#"{"data":{"transactions":[]}}"#.to_vec())
+        });
+
+        let history = CardanoClient::new(client).get_address_transactions("unused", 1).await.unwrap();
+        assert!(history.received.is_empty());
+        assert!(history.sent.is_empty());
+    }
+
+    #[tokio::test]
     async fn test_get_address_transactions() {
         let address = "addr1test";
         let client = MockClient::new().with_post(move |path, body| {
             assert_eq!(path, "/");
             let request: serde_json::Value = serde_json::from_slice(body).unwrap();
-            assert_eq!(request["operationName"], "GetTransactionsByAddress");
             assert_eq!(request["variables"], serde_json::json!({ "address": address, "limit": 25 }));
-            assert_eq!(request["query"], CardanoTarget::AddressTransactions { address: address.to_string(), limit: 25 }.query());
-            Ok(include_str!("../../testdata/address_transactions.json").as_bytes().to_vec())
+            let history: serde_json::Value = serde_json::from_str(include_str!("../../testdata/address_transactions.json")).unwrap();
+            let transactions = match request["operationName"].as_str().unwrap() {
+                "GetReceivedTransactions" => &history["data"]["received"],
+                "GetSentTransactions" => &history["data"]["sent"],
+                operation => panic!("unexpected operation {operation}"),
+            };
+            Ok(serde_json::to_vec(&serde_json::json!({"data": {"transactions": transactions}})).unwrap())
         });
 
         let history = CardanoClient::new(client).get_address_transactions(address, 25).await.unwrap();
