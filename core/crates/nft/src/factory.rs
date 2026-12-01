@@ -37,7 +37,10 @@ impl NFTProviderFactory {
     }
 
     pub(crate) fn alchemy_provider(config: &RemoteProviderConfig, client: &ReqwestClient, chain: NFTChain) -> AlchemyProvider<ReqwestClient> {
-        let url = alchemy_url(chain.into(), &config.url, AlchemyApi::Nft, &config.key);
-        AlchemyProvider::new(AlchemyClient::new(client.clone().with_base_url(url)), chain)
+        let client = client
+            .clone()
+            .with_base_url(alchemy_url(chain.into(), &config.url, AlchemyApi::Nft))
+            .with_default_headers(HashMap::from([("Authorization".to_string(), format!("Bearer {}", config.key))]));
+        AlchemyProvider::new(AlchemyClient::new(client), chain)
     }
 }

@@ -1,6 +1,6 @@
 use std::{
     error::Error,
-    str,
+    fmt, str,
     time::{Duration, Instant},
 };
 
@@ -167,6 +167,23 @@ pub trait ChainTransaction: Send + Sync {
 }
 
 pub type BlockTransactionsResult = (u64, Result<Vec<Transaction>, Box<dyn Error + Sync + Send>>);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BlockNotAvailable(pub u64);
+
+impl BlockNotAvailable {
+    pub fn matches(error: &(dyn Error + Send + Sync + 'static)) -> bool {
+        error.downcast_ref::<Self>().is_some()
+    }
+}
+
+impl fmt::Display for BlockNotAvailable {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "block {} not available", self.0)
+    }
+}
+
+impl Error for BlockNotAvailable {}
 
 #[async_trait]
 pub trait ChainBlockTransactions: Send + Sync {

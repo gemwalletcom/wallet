@@ -38,6 +38,7 @@ proto_encode!(Transaction {
 
 proto_decode!(Transaction {
     4 => kind: optional_message,
+    5 => sender: optional_string,
 });
 
 #[derive(Clone, Debug, Default)]

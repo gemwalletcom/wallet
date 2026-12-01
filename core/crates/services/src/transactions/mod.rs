@@ -29,7 +29,7 @@ pub use fetch_address_transactions_consumer::FetchAddressTransactionsConsumer;
 pub use fetch_blocks_consumer::FetchBlocksConsumer;
 pub use fetch_transaction_consumer::FetchTransactionConsumer;
 pub use in_transit_updater::InTransitUpdater;
-pub use parser_plan::{BlockPlan, BlockPlanKind, plan_next_block, should_reload_catchup, timeout_for_state};
+pub use parser_plan::{BlockPlan, BlockPlanKind, min_interval_for_state, plan_next_block, should_reload_catchup, timeout_for_state};
 pub use parser_state::ParserStateService;
 pub use pending_transactions_updater::{PendingTransactionsUpdater, PendingTransactionsUpdaterConfig};
 pub use storage::ParserState;
@@ -42,6 +42,6 @@ pub use store_transactions_swaps_consumer_config::StoreTransactionsSwapsConsumer
 pub use swap_state::{swap_result_metadata, swap_state_updates, transaction_with_swap_result, transaction_with_swap_state};
 pub use transaction_queue_metrics::{TransactionQueue, TransactionQueueGroup, TransactionQueueMetrics};
 pub use transactions_client::TransactionsClient;
-pub use vault_address::SwapVaultAddressClient;
+pub use vault_address::{DepositAddressLookup, SwapVaultAddressClient};
 pub use vault_addresses_updater::VaultAddressesUpdater;
 pub use wallet_stream_consumer::WalletStreamConsumer;

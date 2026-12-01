@@ -213,7 +213,8 @@
   <string name="errors_swap_no_quote_available">Brak dostępnej wyceny.</string>
   <string name="errors_swap_not_supported_asset">Nieobsługiwany zasób.</string>
   <string name="errors_connections_no_supported_wallets">Brak obsługiwanych portfeli.</string>
-  <string name="errors_connections_unsupported_chain">Podany łańcuch nie jest obsługiwany.</string>
+  <string name="errors_connections_unsupported_chain">To połączenie wymaga sieci, która nie jest obsługiwana.</string>
+  <string name="errors_connections_unsupported_features">To połączenie wymaga funkcji, które nie są obsługiwane.</string>
   <string name="errors_authentication_unavailable">Uwierzytelnianie nie jest skonfigurowane na tym urządzeniu. Włącz biometrię lub kod w ustawieniach urządzenia.</string>
   <string name="errors_authentication_locked_out">Zbyt wiele nieudanych prób. Spróbuj ponownie później.</string>
   <string name="errors_authentication_failed">Uwierzytelnianie nie powiodło się. Spróbuj ponownie.</string>
@@ -485,6 +486,7 @@
   <string name="info_estimated_confirmation_description">To oszacowanie opiera się na opłacie transakcyjnej i bieżącej aktywności sieci %1$s. Rzeczywisty czas potwierdzenia może się zmienić i nie jest gwarantowany.</string>
   <string name="info_transaction_success_description">Transakcja została ukończona i potwierdzona w sieci. Możesz przejrzeć szczegóły, aby zweryfikować jej status.</string>
   <string name="info_lock_time_description">Czas blokady, znany również jako okres odłączenia lub odmrożenia, to czas, podczas którego stakowane aktywa są niedostępne po podjęciu decyzji o wycofaniu ich ze stakingu.</string>
+  <string name="info_stake_activating_description">Twój stake został przyjęty i jest przygotowywany do zarabiania nagród. Stanie się aktywny bez żadnych działań z Twojej strony; czas oczekiwania zależy od sieci i dostawcy stakingu.</string>
   <string name="info_price_impact_description">Wpływ ceny to zmiana ceny tokena spowodowana rozmiarem transakcji. Większy wpływ ceny oznacza, że otrzymujesz mniej tokenów z powodu niskiej płynności lub dużego rozmiaru zamówienia.</string>
   <string name="info_slippage_description">Poślizg odnosi się do różnicy między oczekiwaną ceną transakcji a rzeczywistą ceną, po której została ona zrealizowana.</string>
   <string name="info_asset_status_unverified_description">Niezweryfikowane tokeny nie zostały wystarczająco zweryfikowane przez zaufane usługi stron trzecich. Mogą pojawić się w Twoim portfelu z powodu airdropów, transferów lub ręcznych importów.</string>
@@ -593,7 +595,7 @@
   <string name="rewards_share_text">Dołącz do Gem Wallet z moim linkiem polecającym i zyskaj nagrody: %1$s</string>
   <string name="rewards_my_referral_code">Mój kod polecający</string>
   <string name="rewards_invite_friends_title">Zaproś znajomych</string>
-  <string name="rewards_invite_friends_description">Zarabiaj %1$s punktów za każdego dołączonego znajomego.</string>
+  <string name="rewards_invite_friends_description">Zdobądź %1$s za każdego znajomego, który dołączy.</string>
   <string name="rewards_referral_code">Kod polecający</string>
   <string name="rewards_invited_by">Zaproszony przez</string>
   <string name="rewards_points">Punkty</string>

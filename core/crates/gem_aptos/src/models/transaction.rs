@@ -6,6 +6,7 @@ use crate::{
 };
 use date_time::deserialize_datetime_from_micros;
 use num_bigint::{BigInt, BigUint};
+use num_traits::Zero;
 use primitives::DateTime;
 use serde::{Deserialize, Serialize};
 use serde_serializers::{deserialize_biguint_from_str, deserialize_option_biguint_from_str, deserialize_option_u64_from_str};
@@ -142,6 +143,16 @@ impl Event {
 
 pub fn fungible_store_change(events: &[Event], store: &AccountAddress) -> BigInt {
     events.iter().filter_map(|event| event.store_change(store)).sum()
+}
+
+pub fn fungible_store_deposit(events: &[Event], store: &AccountAddress) -> Option<BigUint> {
+    events
+        .iter()
+        .filter(|event| event.event_type == FUNGIBLE_ASSET_DEPOSIT_EVENT)
+        .filter_map(|event| event.store_change(store))
+        .sum::<BigInt>()
+        .to_biguint()
+        .filter(|value| !value.is_zero())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

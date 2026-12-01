@@ -29230,187 +29230,378 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "السلسلة المقدمة غير مدعومة."
+            "value": "يتطلب هذا الاتصال شبكة غير مدعومة."
           }
         },
         "bn": {
           "stringUnit": {
             "state": "translated",
-            "value": "প্রদত্ত চেইনটি সমর্থিত নয়।"
+            "value": "এই সংযোগের জন্য এমন একটি নেটওয়ার্ক প্রয়োজন যা সমর্থিত নয়।"
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zadaný řetězec není podporován."
+            "value": "Toto připojení vyžaduje síť, která není podporována."
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Den angivne kæde understøttes ikke."
+            "value": "Denne forbindelse kræver et netværk, der ikke understøttes."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die bereitgestellte Kette wird nicht unterstützt."
+            "value": "Diese Verbindung erfordert ein Netzwerk, das nicht unterstützt wird."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The provided chain is not supported."
+            "value": "This connection requires a network that isn't supported."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La cadena proporcionada no es compatible."
+            "value": "Esta conexión requiere una red que no es compatible."
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "زنجیره ارائه شده پشتیبانی نمی‌شود."
+            "value": "این اتصال به شبکه‌ای نیاز دارد که پشتیبانی نمی‌شود."
           }
         },
         "fil": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ang ibinigay na chain ay hindi suportado."
+            "value": "Nangangailangan ang koneksyong ito ng network na hindi suportado."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La chaîne fournie n'est pas prise en charge."
+            "value": "Cette connexion nécessite un réseau qui n'est pas pris en charge."
           }
         },
         "ha": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ba a tallafawa sarkar da aka bayar."
+            "value": "Wannan haɗin yana buƙatar cibiyar sadarwa da ba a tallafawa ba."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "השרשרת שסופקה אינה נתמכת."
+            "value": "החיבור הזה דורש רשת שאינה נתמכת."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "प्रदान की गई श्रृंखला समर्थित नहीं है."
+            "value": "इस कनेक्शन के लिए ऐसा नेटवर्क चाहिए जो समर्थित नहीं है।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rantai yang disediakan tidak didukung."
+            "value": "Koneksi ini memerlukan jaringan yang tidak didukung."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La catena fornita non è supportata."
+            "value": "Questa connessione richiede una rete non supportata."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "選択されたチェーンはサポートされていません"
+            "value": "この接続にはサポートされていないネットワークが必要です。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "제공된 체인은 지원되지 않습니다."
+            "value": "이 연결에는 지원되지 않는 네트워크가 필요합니다."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rantaian yang disediakan tidak disokong."
+            "value": "Sambungan ini memerlukan rangkaian yang tidak disokong."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "De meegeleverde keten wordt niet ondersteund."
+            "value": "Deze verbinding vereist een netwerk dat niet wordt ondersteund."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Podany łańcuch nie jest obsługiwany."
+            "value": "To połączenie wymaga sieci, która nie jest obsługiwana."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "A cadeia fornecida não é suportada."
+            "value": "Esta conexão requer uma rede que não é suportada."
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lanțul furnizat nu este acceptat."
+            "value": "Această conexiune necesită o rețea care nu este acceptată."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Предоставленная цепочка не поддерживается."
+            "value": "Для этого подключения нужна сеть, которая не поддерживается."
           }
         },
         "sw": {
           "stringUnit": {
             "state": "translated",
-            "value": "Msururu uliotolewa hautumiki."
+            "value": "Muunganisho huu unahitaji mtandao ambao hautumiki."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ไม่รองรับโซ่ที่ให้มา"
+            "value": "การเชื่อมต่อนี้ต้องใช้เครือข่ายที่ไม่รองรับ"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sağlanan zincir desteklenmiyor."
+            "value": "Bu bağlantı desteklenmeyen bir ağ gerektiriyor."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ця мережа не підтримується."
+            "value": "Для цього підключення потрібна мережа, яка не підтримується."
           }
         },
         "ur": {
           "stringUnit": {
             "state": "translated",
-            "value": "فراہم کردہ سلسلہ تعاون یافتہ نہیں ہے۔"
+            "value": "اس کنکشن کے لیے ایسا نیٹ ورک درکار ہے جو تعاون یافتہ نہیں ہے۔"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chuỗi được cung cấp không được hỗ trợ."
+            "value": "Kết nối này yêu cầu một mạng không được hỗ trợ."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂不支持该区块链网络"
+            "value": "此连接需要不受支持的网络。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "不支援指定的區塊鏈。"
+            "value": "此連線需要不支援的網路。"
+          }
+        }
+      }
+    },
+    "errors.connections.unsupported_features": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتطلب هذا الاتصال ميزات غير مدعومة."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "এই সংযোগের জন্য এমন কিছু ফিচার প্রয়োজন যা সমর্থিত নয়।"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toto připojení vyžaduje funkce, které nejsou podporovány."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denne forbindelse kræver funktioner, der ikke understøttes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Verbindung erfordert Funktionen, die nicht unterstützt werden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This connection requires features that aren't supported."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta conexión requiere funciones que no son compatibles."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این اتصال به قابلیت‌هایی نیاز دارد که پشتیبانی نمی‌شوند."
+          }
+        },
+        "fil": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nangangailangan ang koneksyong ito ng mga feature na hindi suportado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette connexion nécessite des fonctionnalités qui ne sont pas prises en charge."
+          }
+        },
+        "ha": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wannan haɗin yana buƙatar wasu fasaloli da ba a tallafawa ba."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "החיבור הזה דורש תכונות שאינן נתמכות."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस कनेक्शन के लिए ऐसी सुविधाएँ चाहिए जो समर्थित नहीं हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koneksi ini memerlukan fitur yang tidak didukung."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa connessione richiede funzionalità non supportate."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この接続にはサポートされていない機能が必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 연결에는 지원되지 않는 기능이 필요합니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sambungan ini memerlukan ciri yang tidak disokong."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze verbinding vereist functies die niet worden ondersteund."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To połączenie wymaga funkcji, które nie są obsługiwane."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta conexão requer recursos que não são suportados."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Această conexiune necesită funcții care nu sunt acceptate."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для этого подключения нужны функции, которые не поддерживаются."
+          }
+        },
+        "sw": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muunganisho huu unahitaji vipengele ambavyo havitumiki."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การเชื่อมต่อนี้ต้องใช้ฟีเจอร์ที่ไม่รองรับ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bağlantı desteklenmeyen özellikler gerektiriyor."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для цього підключення потрібні функції, які не підтримуються."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اس کنکشن کے لیے ایسی خصوصیات درکار ہیں جو تعاون یافتہ نہیں ہیں۔"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kết nối này yêu cầu các tính năng không được hỗ trợ."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此连接需要不受支持的功能。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此連線需要不支援的功能。"
           }
         }
       }
@@ -45837,6 +46028,197 @@
           "stringUnit": {
             "state": "translated",
             "value": "滑點是指交易預期價格與實際成交價格之間的差異。"
+          }
+        }
+      }
+    },
+    "info.stake.activating_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم استلام حصتك ويجري إعدادها لكسب المكافآت. تصبح نشطة دون أي إجراء منك؛ يعتمد الانتظار على الشبكة ومزوّد التخزين."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "আপনার স্টেক গ্রহণ করা হয়েছে এবং পুরস্কার অর্জনের জন্য প্রস্তুত করা হচ্ছে। আপনার কোনো পদক্ষেপ ছাড়াই এটি সক্রিয় হয়ে যাবে; অপেক্ষার সময় নেটওয়ার্ক ও স্টেকিং প্রদানকারীর উপর নির্ভর করে।"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Váš stake byl přijat a připravuje se na získávání odměn. Aktivuje se bez jakéhokoli zásahu z vaší strany; doba čekání závisí na síti a poskytovateli stakingu."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Din stake er modtaget og bliver gjort klar til at tjene belønninger. Den bliver aktiv uden handling fra dig; ventetiden afhænger af netværket og staking-udbyderen."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Stake wurde empfangen und wird für das Verdienen von Belohnungen vorbereitet. Er wird ohne dein Zutun aktiv; die Wartezeit hängt vom Netzwerk und vom Staking-Anbieter ab."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your stake has been received and is being set up to earn rewards. It becomes Active without any action from you; the wait depends on the network and the staking provider."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu stake se ha recibido y se está preparando para generar recompensas. Pasará a Activo sin que hagas nada; la espera depende de la red y del proveedor de staking."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سهام شما دریافت شده و در حال آماده‌سازی برای کسب پاداش است. بدون هیچ اقدامی از سوی شما فعال می‌شود؛ مدت انتظار به شبکه و ارائه‌دهنده استیکینگ بستگی دارد."
+          }
+        },
+        "fil": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Natanggap na ang iyong stake at inihahanda na ito para kumita ng rewards. Magiging Active ito nang walang kailangang gawin; ang paghihintay ay depende sa network at sa staking provider."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre stake a été reçu et est en cours de préparation pour générer des récompenses. Il deviendra actif sans aucune action de votre part ; l'attente dépend du réseau et du fournisseur de staking."
+          }
+        },
+        "ha": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An karɓi stake ɗinka kuma ana shirya shi don samun lada. Zai zama mai aiki ba tare da wani mataki daga gare ka ba; jira ya dogara da cibiyar sadarwa da mai ba da staking."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ההימור שלך התקבל ונמצא בהכנה לצבירת תגמולים. הוא יהפוך לפעיל ללא כל פעולה מצדך; ההמתנה תלויה ברשת ובספק הסטייקינג."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपका स्टेक प्राप्त हो गया है और इसे रिवॉर्ड कमाने के लिए तैयार किया जा रहा है। यह आपकी किसी कार्रवाई के बिना सक्रिय हो जाएगा; प्रतीक्षा नेटवर्क और स्टेकिंग प्रदाता पर निर्भर करती है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stake Anda telah diterima dan sedang disiapkan untuk menghasilkan hadiah. Stake akan menjadi Aktif tanpa tindakan apa pun dari Anda; lama menunggu bergantung pada jaringan dan penyedia staking."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il tuo stake è stato ricevuto e viene preparato per generare ricompense. Diventerà attivo senza alcuna azione da parte tua; l'attesa dipende dalla rete e dal provider di staking."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ステークは受け付けられ、報酬を得るための準備が進んでいます。何も操作しなくてもアクティブになります。待ち時間はネットワークとステーキングプロバイダーによって異なります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스테이크가 접수되어 보상을 받을 수 있도록 준비 중입니다. 별도의 조치 없이 활성 상태가 되며, 대기 시간은 네트워크와 스테이킹 제공자에 따라 달라집니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stake anda telah diterima dan sedang disediakan untuk memperoleh ganjaran. Ia akan menjadi Aktif tanpa sebarang tindakan daripada anda; tempoh menunggu bergantung pada rangkaian dan penyedia staking."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je stake is ontvangen en wordt klaargemaakt om beloningen te verdienen. Hij wordt actief zonder dat je iets hoeft te doen; de wachttijd hangt af van het netwerk en de staking-aanbieder."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój stake został przyjęty i jest przygotowywany do zarabiania nagród. Stanie się aktywny bez żadnych działań z Twojej strony; czas oczekiwania zależy od sieci i dostawcy stakingu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu stake foi recebido e está sendo preparado para gerar recompensas. Ele ficará Ativo sem nenhuma ação sua; a espera depende da rede e do provedor de staking."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stake-ul tău a fost primit și este pregătit pentru a genera recompense. Devine activ fără nicio acțiune din partea ta; așteptarea depinde de rețea și de furnizorul de staking."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваш стейк принят и готовится приносить награды. Он станет активным без ваших действий; ожидание зависит от сети и провайдера стейкинга."
+          }
+        },
+        "sw": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hisa yako imepokelewa na inaandaliwa ili kupata zawadi. Itakuwa hai bila hatua yoyote kutoka kwako; muda wa kusubiri unategemea mtandao na mtoa huduma wa staking."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ได้รับสเตกของคุณแล้วและกำลังเตรียมพร้อมเพื่อรับรางวัล สเตกจะเปลี่ยนเป็นใช้งานอยู่โดยคุณไม่ต้องทำอะไร ระยะเวลารอขึ้นอยู่กับเครือข่ายและผู้ให้บริการสเตกกิ้ง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stake'iniz alındı ve ödül kazanmak üzere hazırlanıyor. Sizin herhangi bir işlem yapmanıza gerek kalmadan Aktif olur; bekleme süresi ağa ve staking sağlayıcısına bağlıdır."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваш стейк прийнято, і він готується приносити винагороди. Він стане активним без ваших дій; очікування залежить від мережі та провайдера стейкінгу."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آپ کا اسٹیک موصول ہو گیا ہے اور اسے انعامات کمانے کے لیے تیار کیا جا رہا ہے۔ یہ آپ کی کسی کارروائی کے بغیر فعال ہو جائے گا؛ انتظار نیٹ ورک اور اسٹیکنگ فراہم کنندہ پر منحصر ہے۔"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stake của bạn đã được tiếp nhận và đang được chuẩn bị để nhận phần thưởng. Nó sẽ chuyển sang Hoạt động mà bạn không cần làm gì; thời gian chờ phụ thuộc vào mạng và nhà cung cấp staking."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您的质押已收到，正在准备产生奖励。无需您进行任何操作即可变为活跃；等待时间取决于网络和质押服务商。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您的質押已收到，正在準備產生獎勵。無需您進行任何操作即可變為啟用；等待時間取決於網路和質押服務商。"
           }
         }
       }
@@ -75643,187 +76025,187 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "اكسب %@ من النقاط عن كل صديق ينضم."
+            "value": "اكسب %@ عن كل صديق ينضم."
           }
         },
         "bn": {
           "stringUnit": {
             "state": "translated",
-            "value": "যোগদানকারী প্রতিটি বন্ধুর জন্য %@ পয়েন্ট অর্জন করুন।"
+            "value": "যোগদানকারী প্রতিটি বন্ধুর জন্য %@ অর্জন করুন।"
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Získejte %@ bodů za každého přítele, který se připojí."
+            "value": "Získejte %@ za každého přítele, který se připojí."
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Optjen %@ point for hver ven, der tilmelder sig."
+            "value": "Optjen %@ for hver ven, der tilmelder sig."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sammeln Sie %@ Punkte für jeden geworbenen Freund."
+            "value": "Sammeln Sie %@ für jeden geworbenen Freund."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Earn %@ points for each friend who joins."
+            "value": "Earn %@ for each friend who joins."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gana %@ puntos por cada amigo que se una."
+            "value": "Gana %@ por cada amigo que se una."
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "برای هر دوستی که عضو می‌شود %@ امتیاز کسب کنید."
+            "value": "برای هر دوستی که عضو می‌شود %@ کسب کنید."
           }
         },
         "fil": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kumita %@ puntos para sa bawat kaibigang sasali."
+            "value": "Kumita ng %@ para sa bawat kaibigang sasali."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gagnez %@ points pour chaque ami qui s'inscrit."
+            "value": "Gagnez %@ pour chaque ami qui s'inscrit."
           }
         },
         "ha": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sami %@ maki ga kowane aboki da ya shiga."
+            "value": "Sami %@ ga kowane aboki da ya shiga."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "צברו %@ נקודות על כל חבר שמצטרף."
+            "value": "צברו %@ על כל חבר שמצטרף."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "जुड़ने वाले हर दोस्त के लिए %@ अंक कमाएं।"
+            "value": "जुड़ने वाले हर दोस्त के लिए %@ कमाएं।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Menghasilkan %@ poin untuk setiap teman yang bergabung."
+            "value": "Dapatkan %@ untuk setiap teman yang bergabung."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guadagnare %@ punti per ogni amico che si iscrive."
+            "value": "Guadagna %@ per ogni amico che si iscrive."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "友達が1人参加するごとに、%@ ポイントを獲得できます。"
+            "value": "友達が1人参加するごとに、%@ を獲得できます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "친구가 가입할 때마다 %@ 포인트를 받으세요."
+            "value": "친구가 가입할 때마다 %@ 받으세요."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dapatkan %@ mata untuk setiap rakan yang menyertai."
+            "value": "Dapatkan %@ untuk setiap rakan yang menyertai."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verdienen %@ punten voor elke vriend die meedoet."
+            "value": "Verdien %@ voor elke vriend die meedoet."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zarabiaj %@ punktów za każdego dołączonego znajomego."
+            "value": "Zdobądź %@ za każdego znajomego, który dołączy."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ganhe %@ pontos por cada amigo que se inscrever."
+            "value": "Ganhe %@ por cada amigo que se inscrever."
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Câştiga %@ puncte pentru fiecare prieten care se alătură."
+            "value": "Câștigă %@ pentru fiecare prieten care se alătură."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Зарабатывайте %@ баллов за каждого друга, который присоединится."
+            "value": "Зарабатывайте %@ за каждого друга, который присоединится."
           }
         },
         "sw": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pata %@ pointi kwa kila rafiki anayejiunga."
+            "value": "Pata %@ kwa kila rafiki anayejiunga."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "รับ %@ คะแนนสำหรับเพื่อนแต่ละคนที่เข้าร่วม"
+            "value": "รับ %@ สำหรับเพื่อนแต่ละคนที่เข้าร่วม"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Katılan her arkadaşınız için %@ puan kazanın."
+            "value": "Katılan her arkadaşınız için %@ kazanın."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Отримуйте %@ балів за кожного друга, який долучиться."
+            "value": "Отримуйте %@ за кожного друга, який долучиться."
           }
         },
         "ur": {
           "stringUnit": {
             "state": "translated",
-            "value": "شامل ہونے والے ہر دوست پر %@ پوائنٹس حاصل کریں۔"
+            "value": "شامل ہونے والے ہر دوست پر %@ حاصل کریں۔"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kiếm %@ Điểm thưởng cho mỗi người bạn tham gia."
+            "value": "Kiếm %@ cho mỗi người bạn tham gia."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每邀请一位好友加入，即可赚取 %@ 积分。"
+            "value": "每邀请一位好友加入，即可赚取 %@。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每邀請一位好友加入，即可獲得 %@ 積分。"
+            "value": "每邀請一位好友加入，即可獲得 %@。"
           }
         }
       }

@@ -1,5 +1,5 @@
 use super::{client::Hyperion, model::token_metadata, tx_builder};
-use crate::{FetchQuoteData, ProviderType, Quote, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperQuoteData, fees::FeeSide};
+use crate::{QuoteDataInput, ProviderType, Quote, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperQuoteData, fees::FeeSide};
 use async_trait::async_trait;
 use gem_client::Client;
 use num_bigint::BigUint;
@@ -35,7 +35,7 @@ impl<C: Client + 'static> Swapper for Hyperion<C> {
         Quote::from_route(request, self.provider(), BigUint::from(amount_out), request.options.slippage.bps, &route, Some(0))
     }
 
-    async fn get_quote_data(&self, quote: &Quote, _data: FetchQuoteData) -> Result<SwapperQuoteData, SwapperError> {
+    async fn get_quote_data(&self, quote: &Quote, _data: QuoteDataInput) -> Result<SwapperQuoteData, SwapperError> {
         tx_builder::build_quote_data(&self.client, quote, &quote.route_data()?, &quote.request.on_chain_referral_fee()).await
     }
 }
@@ -52,7 +52,7 @@ mod swap_integration_tests {
     const TEST_WALLET: &str = "0x4eb20e735591a85bb58921ef2e6b55c385bba10e817ffe1e02e50deb6c594aef";
 
     #[tokio::test]
-    async fn test_hyperion_fetch_quote_and_quote_data() -> Result<(), SwapperError> {
+    async fn test_hyperion_get_quote_and_quote_data() -> Result<(), SwapperError> {
         let provider = Hyperion::new(Arc::new(NativeProvider::default())).unwrap();
         let request = QuoteRequest {
             from_asset: SwapperQuoteAsset::from(AssetId::from_chain(Chain::Aptos)),
@@ -64,7 +64,7 @@ mod swap_integration_tests {
         };
 
         let quote = provider.get_quote(&request).await?;
-        let quote_data = provider.get_quote_data(&quote, FetchQuoteData::None).await?;
+        let quote_data = provider.get_quote_data(&quote, QuoteDataInput::None).await?;
         (&provider as &dyn Swapper).verify_contracts(&quote, &quote_data)?;
         let payload: TransactionPayload = serde_json::from_str(&quote_data.data)?;
         println!("APT->USDC quote: to_value={}, route={}, gas_limit={:?}", quote.to_value, quote.data.routes[0].route_data, quote_data.gas_limit);
@@ -77,7 +77,7 @@ mod swap_integration_tests {
     }
 
     #[tokio::test]
-    async fn test_hyperion_fetch_quote_usdt_to_usdc() -> Result<(), SwapperError> {
+    async fn test_hyperion_get_quote_usdt_to_usdc() -> Result<(), SwapperError> {
         let provider = Hyperion::new(Arc::new(NativeProvider::default())).unwrap();
         let request = QuoteRequest {
             from_asset: SwapperQuoteAsset::from(APTOS_USDT_ASSET_ID.clone()),

@@ -56,7 +56,11 @@ impl EndpointConfig {
 
 impl Url {
     pub fn mock(url: &str) -> Self {
-        Self { url: url.to_string(), headers: None }
+        Self {
+            url: url.to_string(),
+            headers: None,
+            relay: false,
+        }
     }
 }
 

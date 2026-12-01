@@ -76,7 +76,10 @@ impl ProviderFactory {
                 TempoProvider::new_or_else(client, |client| {
                     let everstake = EverstakeClient::new(gem_client.clone().with_base_url(config.everstake_url.clone()));
                     let indexer = EVMIndexer::for_chain(
-                        gem_client.clone().with_base_url(alchemy_url(chain, &config.indexers.alchemy.url, AlchemyApi::JsonRpc, &config.indexers.alchemy.key)),
+                        gem_client
+                            .clone()
+                            .with_base_url(alchemy_url(chain, &config.indexers.alchemy.url, AlchemyApi::JsonRpc))
+                            .with_default_headers(HashMap::from([("Authorization".to_string(), format!("Bearer {}", config.indexers.alchemy.key))])),
                         gem_client.clone().with_base_url(format!("{}/{}", config.indexers.ankr.url, config.indexers.ankr.key)),
                         gem_client.clone().with_base_url(config.indexers.blockscout.url),
                         config.indexers.blockscout.key,

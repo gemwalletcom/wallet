@@ -213,7 +213,8 @@
   <string name="errors_swap_no_quote_available">Котирування недоступне.</string>
   <string name="errors_swap_not_supported_asset">Непідтримуваний актив.</string>
   <string name="errors_connections_no_supported_wallets">Немає підтримуваних гаманців.</string>
-  <string name="errors_connections_unsupported_chain">Ця мережа не підтримується.</string>
+  <string name="errors_connections_unsupported_chain">Для цього підключення потрібна мережа, яка не підтримується.</string>
+  <string name="errors_connections_unsupported_features">Для цього підключення потрібні функції, які не підтримуються.</string>
   <string name="errors_authentication_unavailable">На цьому пристрої не налаштовано автентифікацію. Увімкніть біометрію або код-пароль у налаштуваннях пристрою.</string>
   <string name="errors_authentication_locked_out">Забагато невдалих спроб. Будь ласка, спробуйте пізніше.</string>
   <string name="errors_authentication_failed">Не вдалося пройти автентифікацію. Будь ласка, спробуйте ще раз.</string>
@@ -485,6 +486,7 @@
   <string name="info_estimated_confirmation_description">Ця оцінка базується на комісії транзакції та поточній активності мережі %1$s. Фактичний час підтвердження може змінюватися й не гарантується.</string>
   <string name="info_transaction_success_description">Транзакцію завершено та підтверджено в мережі. Ви можете переглянути деталі, щоб перевірити її статус.</string>
   <string name="info_lock_time_description">Час блокування, також відомий як період розблокування або розморожування, — це період, протягом якого активи в стейкінгу недоступні після того, як ви вирішили вивести їх зі стейкінгу.</string>
+  <string name="info_stake_activating_description">Ваш стейк прийнято, і він готується приносити винагороди. Він стане активним без ваших дій; очікування залежить від мережі та провайдера стейкінгу.</string>
   <string name="info_price_impact_description">Вплив на ціну — це зміна ціни токена, спричинена розміром вашої угоди. Більший вплив на ціну означає, що ви отримуєте менше токенів через низьку ліквідність або великий розмір ордера.</string>
   <string name="info_slippage_description">Прослизання стосується різниці між очікуваною ціною угоди та фактичною ціною, за якою вона виконується.</string>
   <string name="info_asset_status_unverified_description">Неперевірені токени не були достатньо перевірені надійними сторонніми сервісами. Вони можуть з\'явитися у вашому гаманці через аїрдропи, перекази або ручний імпорт.</string>
@@ -593,7 +595,7 @@
   <string name="rewards_share_text">Приєднуйтеся до Gem Wallet за моїм реферальним посиланням та отримуйте винагороди: %1$s</string>
   <string name="rewards_my_referral_code">Мій реферальний код</string>
   <string name="rewards_invite_friends_title">Запросити друзів</string>
-  <string name="rewards_invite_friends_description">Отримуйте %1$s балів за кожного друга, який долучиться.</string>
+  <string name="rewards_invite_friends_description">Отримуйте %1$s за кожного друга, який долучиться.</string>
   <string name="rewards_referral_code">Реферальний код</string>
   <string name="rewards_invited_by">Запрошено</string>
   <string name="rewards_points">Бали</string>

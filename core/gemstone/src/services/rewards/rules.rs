@@ -279,7 +279,7 @@ mod tests {
     }
 
     #[test]
-    fn test_only_affordable_options_that_pay_out_an_asset_are_offered() {
+    fn test_options_that_pay_out_an_asset_are_offered_and_only_affordable_ones_can_be_redeemed() {
         let asset = Some(Asset::mock_eth());
         let rewards = Rewards {
             points: 100,
@@ -414,7 +414,10 @@ mod tests {
         for status in [RewardStatus::Verified, RewardStatus::Trusted, RewardStatus::Attribution] {
             let state = state(Some(&Rewards::mock(Some("gem"), status)), now());
             assert_eq!((state.invite_action, state.can_use_referral_code), (Some(GemRewardsInviteAction::Share), false), "{status:?}");
-            assert_eq!(state.sections.iter().map(|section| section.title.clone()).collect::<Vec<_>>(), vec![Some(GemLocalizedText::SectionTitle { title: GemListSectionTitle::Info })]);
+            assert_eq!(
+                state.sections.iter().map(|section| section.title.clone()).collect::<Vec<_>>(),
+                vec![Some(GemLocalizedText::SectionTitle { title: GemListSectionTitle::Info })]
+            );
             assert_eq!(state.status_notice, None);
         }
         for status in [RewardStatus::Unverified, RewardStatus::Pending, RewardStatus::Disabled] {
@@ -454,7 +457,10 @@ mod tests {
     fn test_state_activates_a_pending_referral_once_verify_after_is_reached() {
         let waiting = state(Some(&Rewards::mock_pending(now() + HOUR)), now());
         assert_eq!(pending_activation(&waiting), Some(false), "the button waits in place while the countdown runs");
-        assert_eq!(waiting.sections.iter().map(|section| section.title.clone()).collect::<Vec<_>>(), vec![Some(GemLocalizedText::SectionTitle { title: GemListSectionTitle::Info })]);
+        assert_eq!(
+            waiting.sections.iter().map(|section| section.title.clone()).collect::<Vec<_>>(),
+            vec![Some(GemLocalizedText::SectionTitle { title: GemListSectionTitle::Info })]
+        );
         assert!(!waiting.can_use_referral_code);
 
         let ready = state(Some(&Rewards::mock_pending(now())), now());

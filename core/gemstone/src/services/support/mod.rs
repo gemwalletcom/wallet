@@ -57,12 +57,8 @@ impl GemSupportService {
         self.files.save_named_file(image, file_name)
     }
 
-    pub fn sync_from_timestamp(&self, messages: Vec<SupportMessage>) -> u64 {
-        rules::sync_from_timestamp(messages)
-    }
-
-    pub async fn refresh(&self, from_timestamp: u64) -> GemLoadState {
-        GemLoadState::of(&self.sync_messages(from_timestamp).await)
+    pub async fn refresh(&self, messages: Vec<SupportMessage>) -> GemLoadState {
+        GemLoadState::of(&self.sync_messages(rules::sync_from_timestamp(messages)).await)
     }
 
     pub async fn send_text(&self, content: String) -> Result<(), GemServiceError> {
@@ -135,6 +131,7 @@ impl GemSupportService {
 #[cfg(test)]
 mod tests {
     use futures::executor::block_on;
+    use primitives::SupportMessageSender;
 
     use super::testkit::MemorySupportStore;
     use super::*;
@@ -169,6 +166,27 @@ mod tests {
 
             assert!(service.sending.lock().unwrap().is_empty(), "a finished send leaves nothing to recover");
             assert_eq!(store.statuses().into_iter().map(|(_, status)| status).collect::<Vec<_>>(), vec![SupportMessageStatus::Failed]);
+        })
+    }
+
+    #[test]
+    fn test_a_refresh_syncs_from_the_last_agent_message_shown() {
+        block_on(async {
+            let provider = Arc::new(crate::testkit::TestAlienProvider::with_json(200, "[]"));
+            let service = GemSupportService::mock_with_provider(Arc::new(MemorySupportStore::default()), provider.clone());
+            let agent = |id: &str, timestamp: i64| SupportMessage {
+                sender: SupportMessageSender::mock_agent("Agent"),
+                ..SupportMessage::mock(id, timestamp)
+            };
+
+            let state = service.refresh(vec![agent("a", 30), SupportMessage::mock("b", 40)]).await;
+
+            assert_eq!(state, GemLoadState::Data);
+            assert_eq!(
+                provider.requested_paths(),
+                vec!["/v1/devices/support/messages?from_timestamp=30".to_string()],
+                "the user's own later message does not move the cursor"
+            );
         })
     }
 }

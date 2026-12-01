@@ -213,7 +213,8 @@
   <string name="errors_swap_no_quote_available">Hakuna nukuu inayopatikana.</string>
   <string name="errors_swap_not_supported_asset">Kipengee hakitumiki.</string>
   <string name="errors_connections_no_supported_wallets">Hakuna pochi zinazotumika zinazopatikana.</string>
-  <string name="errors_connections_unsupported_chain">Msururu uliotolewa hautumiki.</string>
+  <string name="errors_connections_unsupported_chain">Muunganisho huu unahitaji mtandao ambao hautumiki.</string>
+  <string name="errors_connections_unsupported_features">Muunganisho huu unahitaji vipengele ambavyo havitumiki.</string>
   <string name="errors_authentication_unavailable">Uthibitishaji haujawekwa kwenye kifaa hiki. Washa bayometriki au nambari ya siri kwenye mipangilio ya kifaa.</string>
   <string name="errors_authentication_locked_out">Majaribio mengi mno yameshindwa. Tafadhali jaribu tena baadaye.</string>
   <string name="errors_authentication_failed">Uthibitishaji umeshindwa. Tafadhali jaribu tena.</string>
@@ -485,6 +486,7 @@
   <string name="info_estimated_confirmation_description">Makadirio haya yanategemea ada ya muamala na shughuli za sasa za mtandao wa %1$s. Muda halisi wa uthibitisho unaweza kubadilika na haujahakikishwa.</string>
   <string name="info_transaction_success_description">Muamala umekamilika na kuthibitishwa kwenye mtandao. Unaweza kukagua maelezo ili kuthibitisha hali yake.</string>
   <string name="info_lock_time_description">Muda wa kufunga, unaojulikana pia kama kipindi cha unbonding au cha kuondoa kuganda, ni muda ambao mali zilizowekwa kwenye hisa haziwezi kufikiwa baada ya kuamua kuziondoa kwenye hisa.</string>
+  <string name="info_stake_activating_description">Hisa yako imepokelewa na inaandaliwa ili kupata zawadi. Itakuwa hai bila hatua yoyote kutoka kwako; muda wa kusubiri unategemea mtandao na mtoa huduma wa staking.</string>
   <string name="info_price_impact_description">Athari ya bei ni mabadiliko ya bei ya tokeni yanayosababishwa na ukubwa wa biashara yako. Athari ya bei ya juu inamaanisha unapokea tokeni chache kutokana na ukwasi mdogo au ukubwa mkubwa wa agizo.</string>
   <string name="info_slippage_description">Slippage inarejelea tofauti kati ya bei inayotarajiwa ya biashara na bei halisi ambayo inatekelezwa.</string>
   <string name="info_asset_status_unverified_description">Tokeni ambazo hazijathibitishwa hazijathibitishwa vya kutosha na huduma zinazoaminika za wahusika wengine. Huenda zikaonekana kwenye mkoba wako kwa sababu ya matone ya hewa, uhamisho, au uagizaji wa mikono.</string>
@@ -593,7 +595,7 @@
   <string name="rewards_share_text">Jiunge Gem Wallet kwa kutumia kiungo changu cha rufaa na upate zawadi: %1$s</string>
   <string name="rewards_my_referral_code">Nambari yangu ya rufaa</string>
   <string name="rewards_invite_friends_title">Alika Marafiki</string>
-  <string name="rewards_invite_friends_description">Pata %1$s pointi kwa kila rafiki anayejiunga.</string>
+  <string name="rewards_invite_friends_description">Pata %1$s kwa kila rafiki anayejiunga.</string>
   <string name="rewards_referral_code">Nambari ya Rufaa</string>
   <string name="rewards_invited_by">Alialikwa Na</string>
   <string name="rewards_points">Pointi</string>

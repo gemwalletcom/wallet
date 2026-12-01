@@ -11,6 +11,13 @@ use crate::config::Url;
 pub struct RequestUrl {
     pub url: ReqwestUrl,
     pub headers: HashMap<String, String>,
+    pub relay: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BroadcastUpstream {
+    pub host: String,
+    pub relay: bool,
 }
 
 impl RequestUrl {
@@ -33,7 +40,12 @@ impl RequestUrl {
         Ok(RequestUrl {
             url: resolved,
             headers: url.headers.unwrap_or_default(),
+            relay: url.relay,
         })
+    }
+
+    pub fn broadcast_upstream(&self) -> Option<BroadcastUpstream> {
+        self.url.host_str().map(|host| BroadcastUpstream { host: host.to_string(), relay: self.relay })
     }
 }
 
@@ -124,7 +136,11 @@ mod tests {
         let url = ReqwestUrl::parse("https://example.com/rpc/%2F?key=one%2Btwo&key=three").unwrap();
         let headers = HeaderMap::from_iter([(CONTENT_TYPE, HeaderValue::from_static("application/grpc+proto"))]);
         let body = Bytes::from_static(&[0, 0xff, 0x80, b'\n']);
-        let request_url = RequestUrl { url: url.clone(), headers: HashMap::new() };
+        let request_url = RequestUrl {
+            url: url.clone(),
+            headers: HashMap::new(),
+            relay: false,
+        };
         let request = request_url.build_request(&Method::POST, body.clone(), headers.clone());
 
         assert_eq!(request.method(), Method::POST);

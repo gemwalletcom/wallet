@@ -292,11 +292,11 @@ mod tests {
             },
             FiatQuote {
                 value: BigUint::from(2u32),
-                ..FiatQuote::mock(FiatProviderName::Transak)
+                ..FiatQuote::mock(FiatProviderName::MoonPay)
             },
         ];
         assert_eq!(selected_quote(&quotes, None).map(|quote| quote.value), Some(BigUint::from(1u32)));
-        assert_eq!(selected_quote(&quotes, Some(FiatProviderName::Transak)).map(|quote| quote.value), Some(BigUint::from(1u32)));
+        assert_eq!(selected_quote(&quotes, Some(FiatProviderName::MoonPay)).map(|quote| quote.value), Some(BigUint::from(2u32)));
         assert_eq!(selected_quote(&quotes, Some(FiatProviderName::Banxa)).map(|quote| quote.value), Some(BigUint::from(1u32)));
         assert_eq!(selected_quote(&[], Some(FiatProviderName::Transak)), None);
     }

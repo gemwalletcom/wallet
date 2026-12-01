@@ -8,6 +8,7 @@ async-trait = { workspace = true }
 serde = { workspace = true }
 primitives = { path = "../primitives" }
 aws-lc-rs = { workspace = true }
+blockscout = { path = "../blockscout" }
 gem_client = { path = "../gem_client" }
 gem_reqwest = { path = "../gem_reqwest" }
 jupiter = { path = "../jupiter" }

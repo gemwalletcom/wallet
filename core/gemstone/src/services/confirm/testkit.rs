@@ -72,6 +72,7 @@ impl ConfirmTestkit {
                 txid: "0".repeat(64),
                 vout: 0,
                 value: (*value).into(),
+                coinbase: false,
             })
             .collect();
         let utxos = serde_json::to_string(&utxos).unwrap();
@@ -200,12 +201,6 @@ impl GemAssetStore for MemoryAssetStore {
         panic!("unexpected asset write")
     }
     async fn set_sellable_assets(&self, _: Vec<AssetId>) -> Result<(), GemServiceError> {
-        panic!("unexpected asset write")
-    }
-    async fn set_swappable_assets(&self, _: Vec<AssetId>) -> Result<(), GemServiceError> {
-        panic!("unexpected asset write")
-    }
-    async fn set_stakeable_assets(&self, _: Vec<AssetId>) -> Result<(), GemServiceError> {
         panic!("unexpected asset write")
     }
 }

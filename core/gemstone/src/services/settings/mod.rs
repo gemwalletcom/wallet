@@ -127,6 +127,7 @@ mod tests {
     #[test]
     fn test_the_settings_screens_show_what_the_preference_store_holds() {
         use crate::models::list::{GemListRow, GemListRowTitle, GemRowAction};
+        use crate::services::security::GemLockPeriod;
 
         let service = GemSettingsService::mock();
         let toggle_on = |sections: Vec<GemGroup>, action: GemRowAction| {
@@ -139,7 +140,7 @@ mod tests {
             service.security_sections(GemSecurityInput {
                 authentication_enabled: false,
                 authentication_name: None,
-                lock_period: String::new(),
+                lock_period: GemLockPeriod::OneMinute,
             })
         };
 

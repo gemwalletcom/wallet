@@ -246,7 +246,7 @@ extension NavigationRouter {
             }
             return .verify(url, link: link)
         case let .amount(asset, payment):
-            return .amount(AmountInput(type: .transfer(recipient: payment), asset: asset.toPrimitives()))
+            return .amount(AmountInput(request: .transfer(transfer: .send(payment: payment)), asset: asset.toPrimitives()))
         case let .recipient(asset, account, payment):
             let asset = asset.toPrimitives()
             return .recipient(
@@ -257,7 +257,7 @@ extension NavigationRouter {
                 ),
             )
         case let .selectAsset(payment, chains):
-            return .selectAsset(.send(payment), chains: chains.compactMap { Primitives.Chain(rawValue: $0) })
+            return .selectAsset(recipient: payment, chains: chains.compactMap { Primitives.Chain(rawValue: $0) })
         case .unsupported:
             throw AnyError(Localized.Errors.notSupported)
         }

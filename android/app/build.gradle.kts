@@ -56,7 +56,9 @@ configurations.matching { it.name == "androidApis" }.configureEach {
 
 android {
     namespace = "com.gemwallet.android"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     ndkVersion = libs.versions.androidNdk.get()
 
     val channelDimension = "channel"
@@ -66,8 +68,8 @@ android {
         applicationId = "com.gemwallet.android"
         minSdk = 28
         targetSdk = 37
-        versionCode = 917
-        versionName = "2.114.104"
+        versionCode = 918
+        versionName = "2.114.105"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

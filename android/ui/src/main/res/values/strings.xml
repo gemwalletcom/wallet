@@ -213,7 +213,8 @@
   <string name="errors_swap_no_quote_available">No quote available.</string>
   <string name="errors_swap_not_supported_asset">Not supported asset.</string>
   <string name="errors_connections_no_supported_wallets">No supported wallets are available.</string>
-  <string name="errors_connections_unsupported_chain">The provided chain is not supported.</string>
+  <string name="errors_connections_unsupported_chain">This connection requires a network that isn\'t supported.</string>
+  <string name="errors_connections_unsupported_features">This connection requires features that aren\'t supported.</string>
   <string name="errors_authentication_unavailable">Authentication isn\'t set up on this device. Turn on biometrics or a passcode in your device settings.</string>
   <string name="errors_authentication_locked_out">Too many failed attempts. Please try again later.</string>
   <string name="errors_authentication_failed">Authentication failed. Please try again.</string>
@@ -485,6 +486,7 @@
   <string name="info_estimated_confirmation_description">This estimate is based on the transaction fee and current %1$s network activity. The actual confirmation time may change and is not guaranteed.</string>
   <string name="info_transaction_success_description">The transaction has been completed and confirmed on the network. You can review the details to verify its status.</string>
   <string name="info_lock_time_description">Lock time, also known as the unbonding or unfreezing period, is the duration during which staked assets are inaccessible after you decide to unstake them.</string>
+  <string name="info_stake_activating_description">Your stake has been received and is being set up to earn rewards. It becomes Active without any action from you; the wait depends on the network and the staking provider.</string>
   <string name="info_price_impact_description">Price impact is the change in token price caused by your trade size. Higher price impact means you receive fewer tokens due to low liquidity or a large order size.</string>
   <string name="info_slippage_description">Slippage refers to the difference between the expected price of a trade and the actual price at which it is executed.</string>
   <string name="info_asset_status_unverified_description">Unverified tokens have not been sufficiently verified by trusted third-party services. They may appear in your wallet due to airdrops, transfers, or manual imports.</string>
@@ -593,7 +595,7 @@
   <string name="rewards_share_text">Join Gem Wallet with my referral link and earn rewards: %1$s</string>
   <string name="rewards_my_referral_code">My referral code</string>
   <string name="rewards_invite_friends_title">Invite Friends</string>
-  <string name="rewards_invite_friends_description">Earn %1$s points for each friend who joins.</string>
+  <string name="rewards_invite_friends_description">Earn %1$s for each friend who joins.</string>
   <string name="rewards_referral_code">Referral Code</string>
   <string name="rewards_invited_by">Invited By</string>
   <string name="rewards_points">Points</string>

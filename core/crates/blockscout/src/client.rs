@@ -1,8 +1,10 @@
-use gem_client::{Client as Transport, ClientError, ClientExt};
+use std::collections::HashMap;
+
+use gem_client::{Client as Transport, ClientError, ClientExt, GetRequest};
 
 use crate::model::{Items, NftPage, NftQuery, PageQuery};
 use crate::target::BlockscoutTarget;
-use crate::{NftInstance, NftItem, Token, TokenBalance, TokenTransfer, Transaction};
+use crate::{Address, NftInstance, NftItem, Token, TokenBalance, TokenTransfer, Transaction};
 
 pub struct Client<C: Transport> {
     client: C,
@@ -15,13 +17,21 @@ impl<C: Transport> Client<C> {
         Self { client, chain_id, api_key }
     }
 
+    pub async fn get_address(&self, address: &str) -> Result<Address, ClientError> {
+        let target = BlockscoutTarget::Address {
+            chain_id: self.chain_id,
+            address: address.to_string(),
+        };
+        self.get(target).await
+    }
+
     pub async fn get_transactions(&self, address: &str, limit: usize) -> Result<Vec<Transaction>, ClientError> {
         let target = BlockscoutTarget::Transactions {
             chain_id: self.chain_id,
             address: address.to_string(),
             query: PageQuery::newest(limit),
         };
-        Ok(self.client.get::<Items<Transaction>>(target).query(&self.api_key_query()).await?.items)
+        Ok(self.get::<Items<Transaction>>(target).await?.items)
     }
 
     pub async fn get_token_transfers(&self, address: &str, limit: usize) -> Result<Vec<TokenTransfer>, ClientError> {
@@ -30,7 +40,7 @@ impl<C: Transport> Client<C> {
             address: address.to_string(),
             query: PageQuery::newest(limit),
         };
-        Ok(self.client.get::<Items<TokenTransfer>>(target).query(&self.api_key_query()).await?.items)
+        Ok(self.get::<Items<TokenTransfer>>(target).await?.items)
     }
 
     pub async fn get_token_balances(&self, address: &str) -> Result<Vec<TokenBalance>, ClientError> {
@@ -38,7 +48,7 @@ impl<C: Transport> Client<C> {
             chain_id: self.chain_id,
             address: address.to_string(),
         };
-        self.client.get(target).query(&self.api_key_query()).await
+        self.get(target).await
     }
 
     pub async fn get_address_nfts(&self, address: &str, limit: usize) -> Result<Vec<NftItem>, ClientError> {
@@ -51,7 +61,7 @@ impl<C: Transport> Client<C> {
                 address: address.to_string(),
                 query: NftQuery::new(page),
             };
-            let response: NftPage = self.client.get(target).query(&self.api_key_query()).await?;
+            let response: NftPage = self.get(target).await?;
             let is_empty = response.items.is_empty();
             items.extend(response.items);
 
@@ -70,7 +80,7 @@ impl<C: Transport> Client<C> {
             chain_id: self.chain_id,
             address: address.to_string(),
         };
-        self.client.get(target).query(&self.api_key_query()).await
+        self.get(target).await
     }
 
     pub async fn get_nft_instance(&self, address: &str, token_id: &str) -> Result<NftInstance, ClientError> {
@@ -79,11 +89,11 @@ impl<C: Transport> Client<C> {
             address: address.to_string(),
             token_id: token_id.to_string(),
         };
-        self.client.get(target).query(&self.api_key_query()).await
+        self.get(target).await
     }
 
-    fn api_key_query(&self) -> [(&'static str, &str); 1] {
-        [("apikey", self.api_key.as_str())]
+    fn get<R>(&self, target: BlockscoutTarget) -> GetRequest<'_, C, R> {
+        self.client.get(target).headers(HashMap::from([("Authorization".to_string(), format!("Bearer {}", self.api_key))]))
     }
 }
 
@@ -93,15 +103,15 @@ mod tests {
     use num_bigint::BigUint;
 
     use super::*;
-    use crate::testkit::{ADDRESS_NFTS, ADDRESS_NFTS_LAST_PAGE, NFT_COLLECTION, NFT_INSTANCE, TOKEN_BALANCES, TOKEN_TRANSFERS, TRANSACTIONS};
+    use crate::testkit::{ADDRESS, ADDRESS_NFTS, ADDRESS_NFTS_LAST_PAGE, ADDRESS_SCAM, NFT_COLLECTION, NFT_INSTANCE, TOKEN_BALANCES, TOKEN_TRANSFERS, TRANSACTIONS};
 
     #[tokio::test]
     async fn test_get_transactions() {
         let client = Client::new(
             MockClient::new().with_get(|path| {
                 let response = match path {
-                    "/1/api/v2/addresses/0x123/transactions?sort=block_number&order=desc&items_count=3&apikey=key" => TRANSACTIONS,
-                    "/1/api/v2/addresses/0x123/token-transfers?sort=block_number&order=desc&items_count=3&apikey=key" => TOKEN_TRANSFERS,
+                    "/1/api/v2/addresses/0x123/transactions?sort=block_number&order=desc&items_count=3" => TRANSACTIONS,
+                    "/1/api/v2/addresses/0x123/token-transfers?sort=block_number&order=desc&items_count=3" => TOKEN_TRANSFERS,
                     _ => panic!("unexpected path: {path}"),
                 };
                 Ok(response.as_bytes().to_vec())
@@ -145,7 +155,7 @@ mod tests {
     async fn test_get_token_balances() {
         let client = Client::new(
             MockClient::new().with_get(|path| {
-                assert_eq!(path, "/1/api/v2/addresses/0x123/token-balances?apikey=key");
+                assert_eq!(path, "/1/api/v2/addresses/0x123/token-balances");
                 Ok(TOKEN_BALANCES.as_bytes().to_vec())
             }),
             1,
@@ -161,12 +171,32 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn test_get_address() {
+        let client = Client::new(
+            MockClient::new().with_get_with_headers(|path, headers| {
+                assert_eq!(headers, &HashMap::from([("Authorization".to_string(), "Bearer key".to_string())]));
+                let response = match path {
+                    "/1/api/v2/addresses/0xd9A1C3788D81257612E2581A6ea0aDa244853a91" => ADDRESS_SCAM,
+                    "/1/api/v2/addresses/0x00000000219ab540356cBB839Cbe05303d7705Fa" => ADDRESS,
+                    _ => panic!("unexpected path: {path}"),
+                };
+                Ok(response.as_bytes().to_vec())
+            }),
+            1,
+            "key".to_string(),
+        );
+
+        assert_eq!(client.get_address("0xd9A1C3788D81257612E2581A6ea0aDa244853a91").await.unwrap(), Address { is_scam: true });
+        assert_eq!(client.get_address("0x00000000219ab540356cBB839Cbe05303d7705Fa").await.unwrap(), Address { is_scam: false });
+    }
+
+    #[tokio::test]
     async fn test_get_address_nfts_follows_pages_up_to_the_limit() {
         let client = Client::new(
             MockClient::new().with_get(|path| {
                 let response = match path {
-                    "/5042/api/v2/addresses/0x123/nft?type=ERC-721%2CERC-1155&apikey=key" => ADDRESS_NFTS,
-                    "/5042/api/v2/addresses/0x123/nft?type=ERC-721%2CERC-1155&token_type=ERC-721&token_contract_address_hash=0xb856127c2371b396f92993814d8f64c3204911de&token_id=202640&items_count=50&apikey=key" => ADDRESS_NFTS_LAST_PAGE,
+                    "/5042/api/v2/addresses/0x123/nft?type=ERC-721%2CERC-1155" => ADDRESS_NFTS,
+                    "/5042/api/v2/addresses/0x123/nft?type=ERC-721%2CERC-1155&token_type=ERC-721&token_contract_address_hash=0xb856127c2371b396f92993814d8f64c3204911de&token_id=202640&items_count=50" => ADDRESS_NFTS_LAST_PAGE,
                     _ => panic!("unexpected path: {path}"),
                 };
                 Ok(response.as_bytes().to_vec())
@@ -188,8 +218,8 @@ mod tests {
         let client = Client::new(
             MockClient::new().with_get(|path| {
                 let response = match path {
-                    "/5042/api/v2/tokens/0xB856/instances/1?apikey=key" => NFT_INSTANCE,
-                    "/5042/api/v2/tokens/0xB856?apikey=key" => NFT_COLLECTION,
+                    "/5042/api/v2/tokens/0xB856/instances/1" => NFT_INSTANCE,
+                    "/5042/api/v2/tokens/0xB856" => NFT_COLLECTION,
                     _ => panic!("unexpected path: {path}"),
                 };
                 Ok(response.as_bytes().to_vec())

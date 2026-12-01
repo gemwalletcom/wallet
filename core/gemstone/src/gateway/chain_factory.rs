@@ -11,6 +11,7 @@ use gem_cosmos::rpc::client::CosmosClient;
 use gem_evm::rpc::{EthereumClient, EthereumProvider};
 use gem_hypercore::rpc::client::HyperCoreClient;
 use gem_jsonrpc::grpc::AlienGrpcTransport;
+use gem_mantle::MantleFeeCalculator;
 use gem_monad::MonadStakingClient;
 use gem_near::rpc::{NearClient, NearProvider};
 use gem_optimism::OptimismGasOracle;
@@ -86,16 +87,35 @@ impl ChainClientFactory {
                 let evm_chain = EVMChain::from_chain(chain).unwrap();
                 let client = EthereumClient::new(JsonRpcClient::new(alien_client), evm_chain);
                 let provider = TempoProvider::new_or_else(client, |client| {
-                    if evm_chain.is_opstack() {
-                        Box::new(EthereumProvider::new_rpc_only_with_provider(client.clone(), Box::new(OptimismGasOracle::new(client))))
-                    } else {
-                        Box::new(match evm_chain {
-                            EVMChain::Ethereum => EthereumProvider::new_rpc_only_with_provider(client.clone(), Box::new(EverstakeStakingClient::new(client, None))),
-                            EVMChain::Monad => EthereumProvider::new_rpc_only_with_provider(client.clone(), Box::new(MonadStakingClient::new(client))),
-                            EVMChain::SmartChain => EthereumProvider::new_rpc_only_with_provider(client.clone(), Box::new(BscStakingClient::new(client))),
-                            _ => EthereumProvider::new_rpc_only(client),
-                        })
-                    }
+                    Box::new(match evm_chain {
+                        EVMChain::Ethereum => EthereumProvider::new_rpc_only_with_provider(client.clone(), Box::new(EverstakeStakingClient::new(client, None))),
+                        EVMChain::Monad => EthereumProvider::new_rpc_only_with_provider(client.clone(), Box::new(MonadStakingClient::new(client))),
+                        EVMChain::SmartChain => EthereumProvider::new_rpc_only_with_provider(client.clone(), Box::new(BscStakingClient::new(client))),
+                        EVMChain::Mantle => EthereumProvider::new_rpc_only_with_provider(client.clone(), Box::new(MantleFeeCalculator::new(client))),
+                        EVMChain::Optimism | EVMChain::Base | EVMChain::OpBNB | EVMChain::Celo | EVMChain::World | EVMChain::Ink | EVMChain::Unichain => {
+                            EthereumProvider::new_rpc_only_with_provider(client.clone(), Box::new(OptimismGasOracle::new(client)))
+                        }
+                        EVMChain::Polygon
+                        | EVMChain::Plasma
+                        | EVMChain::Arbitrum
+                        | EVMChain::AvalancheC
+                        | EVMChain::Fantom
+                        | EVMChain::Gnosis
+                        | EVMChain::Manta
+                        | EVMChain::Blast
+                        | EVMChain::ZkSync
+                        | EVMChain::Linea
+                        | EVMChain::Sonic
+                        | EVMChain::SeiEvm
+                        | EVMChain::Abstract
+                        | EVMChain::Berachain
+                        | EVMChain::Hyperliquid
+                        | EVMChain::XLayer
+                        | EVMChain::Robinhood
+                        | EVMChain::Stable
+                        | EVMChain::Tempo
+                        | EVMChain::Arc => EthereumProvider::new_rpc_only(client),
+                    })
                 });
                 Ok(Arc::from(provider))
             }

@@ -213,7 +213,8 @@
   <string name="errors_swap_no_quote_available">見積もりを取得できません</string>
   <string name="errors_swap_not_supported_asset">未対応の資産です。</string>
   <string name="errors_connections_no_supported_wallets">サポートされているウォレットがありません。</string>
-  <string name="errors_connections_unsupported_chain">選択されたチェーンはサポートされていません</string>
+  <string name="errors_connections_unsupported_chain">この接続にはサポートされていないネットワークが必要です。</string>
+  <string name="errors_connections_unsupported_features">この接続にはサポートされていない機能が必要です。</string>
   <string name="errors_authentication_unavailable">このデバイスでは認証が設定されていません。デバイスの設定で生体認証またはパスコードをオンにしてください。</string>
   <string name="errors_authentication_locked_out">失敗した回数が多すぎます。しばらくしてからもう一度お試しください。</string>
   <string name="errors_authentication_failed">認証に失敗しました。もう一度お試しください。</string>
@@ -485,6 +486,7 @@
   <string name="info_estimated_confirmation_description">この推定は、取引手数料と %1$s ネットワークの現在の混雑状況に基づいています。実際の確認時間は変わる可能性があり、保証されるものではありません。</string>
   <string name="info_transaction_success_description">取引は完了し、ネットワーク上で確認されました。詳細を確認してステータスをご確認ください。</string>
   <string name="info_lock_time_description">ロック時間は、アンボンディング期間や凍結解除期間とも呼ばれ、ステーキング解除を決定した後にステークされた資産が利用できなくなる期間のことです。</string>
+  <string name="info_stake_activating_description">ステークは受け付けられ、報酬を得るための準備が進んでいます。何も操作しなくてもアクティブになります。待ち時間はネットワークとステーキングプロバイダーによって異なります。</string>
   <string name="info_price_impact_description">価格影響とは、取引サイズによって生じるトークン価格の変化です。価格影響が大きいということは、流動性が低いか注文サイズが大きいために受け取るトークンが少なくなることを意味します。</string>
   <string name="info_slippage_description">スリッページとは、取引の予想価格と実際に約定した価格の差を指します。</string>
   <string name="info_asset_status_unverified_description">未検証トークンは、信頼できるサードパーティサービスによって十分に検証されていません。エアドロップ、送金、または手動インポートによってウォレットに表示される場合があります。</string>
@@ -593,7 +595,7 @@
   <string name="rewards_share_text">私の紹介リンクから Gem Wallet に参加して、ポイントを獲得しましょう：%1$s</string>
   <string name="rewards_my_referral_code">私の紹介コード</string>
   <string name="rewards_invite_friends_title">友達を招待</string>
-  <string name="rewards_invite_friends_description">友達が1人参加するごとに、%1$s ポイントを獲得できます。</string>
+  <string name="rewards_invite_friends_description">友達が1人参加するごとに、%1$s を獲得できます。</string>
   <string name="rewards_referral_code">紹介コード</string>
   <string name="rewards_invited_by">招待者</string>
   <string name="rewards_points">ポイント</string>

@@ -213,7 +213,8 @@
   <string name="errors_swap_no_quote_available">Walang available na quote.</string>
   <string name="errors_swap_not_supported_asset">Hindi sinusuportahang asset.</string>
   <string name="errors_connections_no_supported_wallets">Walang available na suportadong wallet.</string>
-  <string name="errors_connections_unsupported_chain">Ang ibinigay na chain ay hindi suportado.</string>
+  <string name="errors_connections_unsupported_chain">Nangangailangan ang koneksyong ito ng network na hindi suportado.</string>
+  <string name="errors_connections_unsupported_features">Nangangailangan ang koneksyong ito ng mga feature na hindi suportado.</string>
   <string name="errors_authentication_unavailable">Hindi naka-set up ang authentication sa device na ito. I-on ang biometrics o passcode sa mga setting ng device.</string>
   <string name="errors_authentication_locked_out">Masyadong maraming nabigong pagsubok. Pakisubukan muli mamaya.</string>
   <string name="errors_authentication_failed">Nabigo ang authentication. Pakisubukan muli.</string>
@@ -485,6 +486,7 @@
   <string name="info_estimated_confirmation_description">Ang tantiya na ito ay batay sa bayad sa transaksyon at kasalukuyang aktibidad ng %1$s network. Maaaring magbago ang aktuwal na oras ng kumpirmasyon at hindi ito garantisado.</string>
   <string name="info_transaction_success_description">Ang transaksyon ay nakumpleto at nakumpirma sa network. Maaari mong suriin ang mga detalye upang i-verify ang status nito.</string>
   <string name="info_lock_time_description">Ang tagal ng pag-lock, na kilala rin bilang unbonding o unfreezing period, ay ang tagal kung saan hindi naa-access ang staked asset pagkatapos mong magpasya na alisin ang stake sa mga ito.</string>
+  <string name="info_stake_activating_description">Natanggap na ang iyong stake at inihahanda na ito para kumita ng rewards. Magiging Active ito nang walang kailangang gawin; ang paghihintay ay depende sa network at sa staking provider.</string>
   <string name="info_price_impact_description">Ang epekto sa presyo ay ang pagbabago sa presyo ng token na dulot ng laki ng iyong kalakalan. Ang mas mataas na epekto sa presyo ay nangangahulugan na nakakatanggap ka ng mas kaunting mga token dahil sa mababang pagkatubig o isang malaking laki ng order.</string>
   <string name="info_slippage_description">Ang slippage ay tumutukoy sa pagkakaiba sa pagitan ng inaasahang presyo ng isang kalakalan at ang aktwal na presyo kung saan ito isinasagawa.</string>
   <string name="info_asset_status_unverified_description">Ang mga hindi na-verify na token ay hindi sapat na na-verify ng mga pinagkakatiwalaang serbisyo ng third-party. Maaaring lumabas ang mga ito sa iyong wallet dahil sa mga airdrop, paglilipat, o manual na pag-import.</string>
@@ -593,7 +595,7 @@
   <string name="rewards_share_text">Sumali Gem Wallet gamit ang aking referral link at kumita ng mga gantimpala: %1$s</string>
   <string name="rewards_my_referral_code">Ang aking referral code</string>
   <string name="rewards_invite_friends_title">Mag-imbita ng mga Kaibigan</string>
-  <string name="rewards_invite_friends_description">Kumita %1$s puntos para sa bawat kaibigang sasali.</string>
+  <string name="rewards_invite_friends_description">Kumita ng %1$s para sa bawat kaibigang sasali.</string>
   <string name="rewards_referral_code">Kodigo ng Referral</string>
   <string name="rewards_invited_by">Inimbitahan Ni</string>
   <string name="rewards_points">Mga Puntos</string>

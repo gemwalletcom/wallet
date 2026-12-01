@@ -172,7 +172,7 @@ fn recipient_row(chain: Chain, id: String, recipient: GemRecipient) -> GemRecipi
     GemRecipientRow {
         id,
         title: recipient.name.clone().unwrap_or_default(),
-        subtitle: format_address(&recipient.address, Some(chain), AddressFormatStyle::Short),
+        subtitle: format_address(&recipient.address, Some(chain), AddressFormatStyle::Medium),
         recipient,
     }
 }
@@ -543,7 +543,7 @@ mod tests {
             vec![GemRecipientRow {
                 id: "a".to_string(),
                 title: "Alice".to_string(),
-                subtitle: format_address("0x71C7656EC7ab88b098defB751B7401B5f6d8976F", Some(Chain::Ethereum), AddressFormatStyle::Short),
+                subtitle: format_address("0x71C7656EC7ab88b098defB751B7401B5f6d8976F", Some(Chain::Ethereum), AddressFormatStyle::Medium),
                 recipient: GemRecipient {
                     memo: Some("1".to_string()),
                     ..GemRecipient::named("0x71C7656EC7ab88b098defB751B7401B5f6d8976F".to_string(), "Alice".to_string())
@@ -581,7 +581,7 @@ mod tests {
             vec![GemRecipientRow {
                 id: "a".to_string(),
                 title: "Alice".to_string(),
-                subtitle: format_address("0xa", Some(Chain::Ethereum), AddressFormatStyle::Short),
+                subtitle: format_address("0xa", Some(Chain::Ethereum), AddressFormatStyle::Medium),
                 recipient: GemRecipient {
                     memo: Some("1".to_string()),
                     ..GemRecipient::named("0xa".to_string(), "Alice".to_string())

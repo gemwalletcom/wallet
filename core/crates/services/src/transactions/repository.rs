@@ -41,8 +41,7 @@ pub(crate) trait Repository: Send + Sync {
     async fn get_address_name_records(&self, addresses: Vec<ChainAddress>, asset_ids: Vec<AssetId>) -> Result<(Vec<ScanAddress>, Vec<Asset>), DatabaseError>;
     async fn get_parser_state(&self, chain: Chain) -> Result<ParserState, DatabaseError>;
     async fn get_parser_states(&self) -> Result<Vec<ParserState>, DatabaseError>;
-    async fn set_parser_current_block(&self, chain: Chain, block: i64) -> Result<usize, DatabaseError>;
-    async fn set_parser_latest_block(&self, chain: Chain, block: i64) -> Result<usize, DatabaseError>;
+    async fn set_parser_blocks(&self, chain: Chain, previous_block: i64, current_block: i64, latest_block: i64) -> Result<usize, DatabaseError>;
     async fn get_wallet_with_devices(&self, wallet_row_id: i32) -> Result<(WalletRecord, Vec<Device>), DatabaseError>;
     async fn get_asset(&self, asset_id: AssetId) -> Result<Asset, DatabaseError>;
     async fn get_assets(&self, asset_ids: Vec<AssetId>) -> Result<Vec<Asset>, DatabaseError>;
@@ -144,12 +143,8 @@ impl Repository for PostgresRepository {
         self.database.run(ParserStateRepository::get_parser_states).await
     }
 
-    async fn set_parser_current_block(&self, chain: Chain, block: i64) -> Result<usize, DatabaseError> {
-        self.database.run(move |client| client.set_parser_state_current_block(chain, block)).await
-    }
-
-    async fn set_parser_latest_block(&self, chain: Chain, block: i64) -> Result<usize, DatabaseError> {
-        self.database.run(move |client| client.set_parser_state_latest_block(chain, block)).await
+    async fn set_parser_blocks(&self, chain: Chain, previous_block: i64, current_block: i64, latest_block: i64) -> Result<usize, DatabaseError> {
+        self.database.run(move |client| client.set_parser_state_blocks(chain, previous_block, current_block, latest_block)).await
     }
 
     async fn get_wallet_with_devices(&self, wallet_row_id: i32) -> Result<(WalletRecord, Vec<Device>), DatabaseError> {

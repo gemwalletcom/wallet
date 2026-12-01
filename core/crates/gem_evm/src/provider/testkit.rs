@@ -1,5 +1,5 @@
 #[cfg(all(test, feature = "chain_integration_tests"))]
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 #[cfg(all(test, feature = "chain_integration_tests"))]
 use crate::{
@@ -33,7 +33,8 @@ fn build_test_indexer(chain: EVMChain, rpc_url: &str) -> Arc<EVMIndexer<ReqwestC
         EVMIndexer::for_chain(
             client
                 .clone()
-                .with_base_url(alchemy_url(chain.to_chain(), &settings.indexer.alchemy.url, AlchemyApi::JsonRpc, &settings.indexer.alchemy.key.secret)),
+                .with_base_url(alchemy_url(chain.to_chain(), &settings.indexer.alchemy.url, AlchemyApi::JsonRpc))
+                .with_default_headers(HashMap::from([("Authorization".to_string(), format!("Bearer {}", settings.indexer.alchemy.key.secret))])),
             client.clone().with_base_url(format!("{}/{}", settings.indexer.ankr.url, settings.indexer.ankr.key.secret)),
             client.clone().with_base_url(settings.indexer.blockscout.remote_provider_config().url),
             settings.indexer.blockscout.key.secret,

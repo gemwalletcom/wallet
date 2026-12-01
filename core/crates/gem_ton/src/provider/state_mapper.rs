@@ -13,7 +13,11 @@ mod tests {
 
     #[test]
     fn test_map_node_status() {
-        let block_info = BlockInfo { seqno: 12345, root_hash: String::new() };
+        let block_info = BlockInfo {
+            seqno: 12345,
+            root_hash: String::new(),
+            gen_utime: 0,
+        };
         let chainhead = Chainhead { first: block_info.clone(), last: block_info };
         let mapped = map_node_status(&chainhead).unwrap();
 

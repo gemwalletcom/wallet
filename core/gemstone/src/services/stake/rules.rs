@@ -7,14 +7,16 @@ use crate::services::collections::{stale, unique};
 use gem_crypto::random;
 use num_bigint::{BigInt, BigUint};
 use primitives::Platform;
-use primitives::{AddressFormatStyle, AddressFormatter, AddressType, Asset, BlockExplorerLink, Chain, Currency, Delegation, DelegationBase, DelegationState, DelegationValidator, EarnType, RedelegateData, Resource, StakeChain, StakeProviderType, StakeType, VerificationStatus, WalletType, YieldProvider};
+use primitives::{
+    AddressFormatStyle, AddressFormatter, AddressType, Asset, BlockExplorerLink, Chain, Currency, Delegation, DelegationBase, DelegationState, DelegationValidator, EarnType, RedelegateData, Resource, StakeChain, StakeProviderType,
+    StakeType, VerificationStatus, WalletType, YieldProvider,
+};
 use primitives::{AddressName, DateTime, OptionStringExt};
 use std::str::FromStr;
 
 use super::model::{
-    GemDelegationAction, GemDelegationActionItem, GemDelegationActionTarget, GemDelegationAmountInput, GemDelegationDestination, GemDelegationDetails, GemDelegationListRow, GemDelegationStatus, GemEarnInput, GemEarnSection, GemEarnView,
-    GemStakeAction, GemStakeActionItem, GemStakeActionKind, GemStakeAmountInput, GemStakeAmountSelection, GemStakeDelegationItem, GemStakeDestination, GemStakeInput, GemStakeSection, GemStakeViewState,
-    GemValidatorRow,
+    GemDelegationAction, GemDelegationActionItem, GemDelegationActionTarget, GemDelegationDestination, GemDelegationDetails, GemDelegationListRow, GemDelegationStatus, GemEarnInput, GemEarnSection, GemEarnView, GemStakeAction,
+    GemStakeActionItem, GemStakeActionKind, GemStakeAmountInput, GemStakeAmountSelection, GemStakeDelegationItem, GemStakeDestination, GemStakeInput, GemStakeSection, GemStakeViewState, GemValidatorRow,
 };
 use crate::config::image::GemImage;
 use crate::config::stake::EARN_OFFERED;
@@ -26,6 +28,7 @@ use crate::models::list::{GemGroup, GemGroupList, GemInfoTopic, GemListItem, Gem
 use crate::models::state::{GemListPhase, GemLoadState};
 use crate::percentage::GemPercentageStyle;
 use crate::precision::GemCurrencyStyle;
+use crate::services::amount::model::GemAmountRequest;
 use crate::services::balance::{GemAssetBalance, GemBalanceRow};
 use crate::services::empty_state::{GemEmptyStateKind, empty_state};
 use crate::services::localization::GemLocalizedText;
@@ -47,11 +50,11 @@ fn delegation_action_destination(asset: Asset, delegation: Delegation, action: G
     let value = BigInt::from(delegation.base.balance.clone());
     let stake = |asset, input| GemDelegationDestination::Amount {
         asset,
-        input: GemDelegationAmountInput::Stake { input },
+        request: GemAmountRequest::Stake { input },
     };
     let earn = |asset, earn_type| GemDelegationDestination::Amount {
         asset,
-        input: GemDelegationAmountInput::Earn { earn_type },
+        request: GemAmountRequest::Earn { earn_type },
     };
     let confirm = move |asset, stake_type| GemDelegationDestination::Confirm {
         transfer: transfer_rules::stake_transfer_data(asset, stake_type, value, false),
@@ -96,8 +99,7 @@ fn delegation_action_target(action: GemDelegationAction, delegation: &Delegation
     match (&destination, unavailable_topic) {
         (
             GemDelegationDestination::Amount {
-                input: GemDelegationAmountInput::Stake { input },
-                ..
+                request: GemAmountRequest::Stake { input }, ..
             },
             Some(topic),
         ) if requires_staking_feature(input) => GemDelegationActionTarget::Info { topic: topic.clone() },
@@ -429,7 +431,7 @@ pub fn delegation_rows(delegation: &Delegation, now: DateTime) -> Vec<GemListRow
             title: GemListRowTitle::Status,
             text: GemLocalizedText::DelegationState { state: status.state },
             tone: status.tone,
-            info: None,
+            info: (status.state == DelegationState::Activating).then_some(GemInfoTopic::StakeActivating { chain: delegation.base.asset_id.chain }),
             progress: false,
         }),
         completion_title(delegation)
@@ -1240,6 +1242,22 @@ mod tests {
     }
 
     #[test]
+    fn test_an_activating_delegation_explains_its_status() {
+        let now = DateTime::now();
+        let status_info = |delegation: &Delegation| {
+            delegation_rows(delegation, now).into_iter().find_map(|row| match row {
+                GemListRow::Label { title: GemListRowTitle::Status, info, .. } => Some(info),
+                _ => None,
+            })
+        };
+
+        let activating = Delegation::mock_with(Chain::Ethereum, StakeProviderType::Stake, DelegationState::Activating, 0);
+        assert_eq!(status_info(&activating), Some(Some(GemInfoTopic::StakeActivating { chain: Chain::Ethereum })));
+        let active = Delegation::mock_with(Chain::Ethereum, StakeProviderType::Stake, DelegationState::Active, 0);
+        assert_eq!(status_info(&active), Some(None), "only an activating stake needs the explanation");
+    }
+
+    #[test]
     fn test_a_delegation_counts_down_to_its_completion_until_it_passes() {
         let now = DateTime::now();
         let mut pending = Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Deactivating, 0);
@@ -1298,8 +1316,7 @@ mod tests {
             GemDelegationDestination::Details => "details",
             GemDelegationDestination::Confirm { .. } => "confirm",
             GemDelegationDestination::Amount {
-                input: GemDelegationAmountInput::Stake { input },
-                ..
+                request: GemAmountRequest::Stake { input }, ..
             } => match input {
                 GemStakeAmountInput::Stake { .. } => "stake amount",
                 GemStakeAmountInput::Redelegate { .. } => "redelegate amount",
@@ -1307,12 +1324,16 @@ mod tests {
                 GemStakeAmountInput::Withdraw { .. } | GemStakeAmountInput::Rewards { .. } | GemStakeAmountInput::Freeze { .. } | GemStakeAmountInput::Unfreeze { .. } => "other stake amount",
             },
             GemDelegationDestination::Amount {
-                input: GemDelegationAmountInput::Earn { earn_type },
+                request: GemAmountRequest::Earn { earn_type },
                 ..
             } => match earn_type {
                 EarnType::Deposit(_) => "earn deposit amount",
                 EarnType::Withdraw(_) => "earn withdraw amount",
             },
+            GemDelegationDestination::Amount {
+                request: GemAmountRequest::Transfer { .. } | GemAmountRequest::Perpetual { .. },
+                ..
+            } => "other amount",
         }
     }
 
@@ -1357,7 +1378,7 @@ mod tests {
 
         let GemDelegationDestination::Amount {
             asset,
-            input: GemDelegationAmountInput::Stake {
+            request: GemAmountRequest::Stake {
                 input: GemStakeAmountInput::Stake { validator },
             },
         } = destination(Chain::Ethereum, StakeProviderType::Stake, Stake)
@@ -1389,7 +1410,7 @@ mod tests {
         let redelegate = |validators: &[DelegationValidator]| delegation_action_destination(Asset::from_chain(Chain::Cosmos), delegation.clone(), GemDelegationAction::Redelegate, validators);
 
         let Some(GemDelegationDestination::Amount {
-            input: GemDelegationAmountInput::Stake {
+            request: GemAmountRequest::Stake {
                 input: GemStakeAmountInput::Redelegate { validator, .. },
             },
             ..
@@ -2280,7 +2301,11 @@ mod tests {
         assert_eq!(empty.positions_phase, Some(GemListPhase::Empty { state: empty_state(GemEmptyStateKind::Earn) }));
         assert_eq!(empty.sections, vec![GemEarnSection::Manage]);
 
-        assert_eq!(view(error, vec![provider.clone()], vec![position.clone()]).positions_phase, Some(GemListPhase::Rows), "a failed refresh keeps the shown positions");
+        assert_eq!(
+            view(error, vec![provider.clone()], vec![position.clone()]).positions_phase,
+            Some(GemListPhase::Rows),
+            "a failed refresh keeps the shown positions"
+        );
 
         let invested = view(GemLoadState::Data, vec![provider], vec![position]);
         assert_eq!(invested.positions_phase, Some(GemListPhase::Rows));

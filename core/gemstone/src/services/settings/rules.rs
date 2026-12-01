@@ -8,6 +8,7 @@ use crate::models::list::{GemGroup, GemListRow, GemListRowIcon, GemListRowTitle,
 use crate::percentage::GemPercentageStyle;
 use crate::services::currency;
 use crate::services::localization::GemLocalizedText;
+use crate::services::security::GemLockPeriod;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
 pub struct GemPerpetualDefaults {
@@ -95,7 +96,7 @@ fn autoclose_label(percent: u8) -> GemLocalizedText {
 pub struct GemSecurityInput {
     pub authentication_enabled: bool,
     pub authentication_name: Option<String>,
-    pub lock_period: String,
+    pub lock_period: GemLockPeriod,
 }
 
 pub fn preferences_sections(input: PreferencesInput) -> Vec<GemGroup> {
@@ -179,7 +180,7 @@ pub fn security_sections(input: GemSecurityInput, hide_balance_enabled: bool) ->
         }),
         input.authentication_enabled.then_some(GemListRow::Picker {
             title: GemListRowTitle::LockPeriod,
-            value: GemLocalizedText::Text { text: input.lock_period },
+            value: GemLocalizedText::LockPeriod { period: input.lock_period },
             icon: GemListRowIcon::None,
             action: GemRowAction::LockPeriod,
         }),
@@ -300,9 +301,9 @@ mod tests {
             perpetuals_enabled,
             perpetual_defaults: GemPerpetualDefaults {
                 leverage: 5,
-                margin_type: 0,
+                margin_type: 1,
                 take_profit_percent: 25,
-                stop_loss_percent: 0,
+                stop_loss_percent: 10,
             },
         }
     }
@@ -349,23 +350,34 @@ mod tests {
         );
         let rows = preferences_sections(preferences_input(true, None)).last().map(|section| section.rows()).unwrap_or_default();
         assert_eq!(
-            rows[2],
-            GemListRow::Picker {
-                title: GemListRowTitle::PerpetualMarginType,
-                value: GemLocalizedText::MarginType { margin_type: PerpetualMarginType::Isolated },
-                icon: GemListRowIcon::None,
-                action: GemRowAction::PerpetualMarginType,
-            }
-        );
-        assert_eq!(
-            rows[4],
-            GemListRow::Picker {
-                title: GemListRowTitle::PerpetualStopLoss,
-                value: GemLocalizedText::None,
-                icon: GemListRowIcon::None,
-                action: GemRowAction::PerpetualStopLoss,
-            },
-            "the saved value reads through the same option label"
+            rows[1..],
+            [
+                GemListRow::Picker {
+                    title: GemListRowTitle::PerpetualLeverage,
+                    value: leverage_option(5).label,
+                    icon: GemListRowIcon::None,
+                    action: GemRowAction::PerpetualLeverage,
+                },
+                GemListRow::Picker {
+                    title: GemListRowTitle::PerpetualMarginType,
+                    value: GemLocalizedText::MarginType { margin_type: PerpetualMarginType::Cross },
+                    icon: GemListRowIcon::None,
+                    action: GemRowAction::PerpetualMarginType,
+                },
+                GemListRow::Picker {
+                    title: GemListRowTitle::PerpetualTakeProfit,
+                    value: autoclose_label(25),
+                    icon: GemListRowIcon::None,
+                    action: GemRowAction::PerpetualTakeProfit,
+                },
+                GemListRow::Picker {
+                    title: GemListRowTitle::PerpetualStopLoss,
+                    value: autoclose_label(10),
+                    icon: GemListRowIcon::None,
+                    action: GemRowAction::PerpetualStopLoss,
+                },
+            ],
+            "each row reads its own saved value through the option label"
         );
     }
 
@@ -397,7 +409,7 @@ mod tests {
         let input = |authentication_enabled: bool| GemSecurityInput {
             authentication_enabled,
             authentication_name: Some("Face ID".to_string()),
-            lock_period: "Immediately".to_string(),
+            lock_period: GemLockPeriod::Immediate,
         };
 
         assert_eq!(
@@ -412,6 +424,16 @@ mod tests {
         assert_eq!(
             security_sections(input(true), false).first().map(|section| section.rows().iter().filter_map(row_title).collect::<Vec<_>>()),
             Some(vec![GemListRowTitle::LockPeriod])
+        );
+        assert_eq!(
+            security_sections(input(true), false).first().and_then(|section| section.rows().last().cloned()),
+            Some(GemListRow::Picker {
+                title: GemListRowTitle::LockPeriod,
+                value: GemLocalizedText::LockPeriod { period: GemLockPeriod::Immediate },
+                icon: GemListRowIcon::None,
+                action: GemRowAction::LockPeriod,
+            }),
+            "the lock row names the stored period, and each app words it"
         );
         assert_eq!(
             security_sections(input(true), false).last().map(|section| section.rows()),
@@ -503,7 +525,7 @@ mod tests {
             GemSecurityInput {
                 authentication_enabled: true,
                 authentication_name: None,
-                lock_period: "Immediately".to_string(),
+                lock_period: GemLockPeriod::Immediate,
             },
             false,
         );

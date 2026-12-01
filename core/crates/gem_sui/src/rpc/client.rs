@@ -26,6 +26,7 @@ use crate::{
 const TRANSACTION_READ_MASK: &[&str] = &[
     "digest",
     "transaction.kind",
+    "transaction.sender",
     "effects.gas_used",
     "effects.status",
     "effects.gas_object",

@@ -103,7 +103,7 @@ mod database_integration_tests {
 
         let rolled_back: Result<(), DatabaseError> = database
             .transaction(move |client| {
-                client.set_parser_state_current_block(Chain::Ethereum, initial + 100)?;
+                client.set_parser_state_blocks(Chain::Ethereum, initial, initial + 100, initial + 100)?;
                 Err(DatabaseError::Error("rollback".to_string()))
             })
             .await;
@@ -111,8 +111,29 @@ mod database_integration_tests {
         assert!(rolled_back.is_err());
         assert_eq!(database.run(|client| client.get_parser_state(Chain::Ethereum)).await.unwrap().current_block, initial);
 
-        database.transaction(move |client| client.set_parser_state_current_block(Chain::Ethereum, initial + 100)).await.unwrap();
+        database.transaction(move |client| client.set_parser_state_blocks(Chain::Ethereum, initial, initial + 100, initial + 100)).await.unwrap();
 
         assert_eq!(database.run(|client| client.get_parser_state(Chain::Ethereum)).await.unwrap().current_block, initial + 100);
+    }
+
+    #[tokio::test]
+    async fn test_set_parser_state_blocks_keeps_changed_current_block() {
+        let database = Database::mock();
+        database
+            .run(|client| -> Result<_, DatabaseError> {
+                client.add_chains(vec![Chain::Bitcoin])?;
+                client.add_parser_state(Chain::Bitcoin, 600_000)
+            })
+            .await
+            .unwrap();
+        let initial = database.run(|client| client.get_parser_state(Chain::Bitcoin)).await.unwrap();
+
+        let stale = database
+            .run(move |client| client.set_parser_state_blocks(Chain::Bitcoin, initial.current_block + 1, initial.current_block + 50, initial.latest_block + 50))
+            .await
+            .unwrap();
+
+        assert_eq!(stale, 0);
+        assert_eq!(database.run(|client| client.get_parser_state(Chain::Bitcoin)).await.unwrap(), initial);
     }
 }

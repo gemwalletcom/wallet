@@ -190,7 +190,7 @@ impl GemTransactionUpdater for GemTransactionStateService {
 mod tests {
     use super::testkit::MemoryTransactionStateStore;
     use super::*;
-    use num_bigint::{BigInt, BigUint};
+    use num_bigint::BigUint;
     use primitives::{AssetId, Chain, DurationExt, TransactionChange, TransactionMetadata, TransactionSwapMetadata, TransactionType};
     use std::time::Duration;
 
@@ -322,7 +322,7 @@ mod tests {
         assert_eq!(unchanged.state, TransactionState::Confirmed);
         assert!(store.updates.lock().unwrap().is_empty(), "a confirmed row is not written back to pending");
 
-        let with_fee = merge_polled_update(&store, polled, Ok(TransactionUpdate::new(TransactionState::Pending, vec![TransactionChange::NetworkFee(BigInt::from(21000))])), now)
+        let with_fee = merge_polled_update(&store, polled, Ok(TransactionUpdate::new(TransactionState::Pending, vec![TransactionChange::NetworkFee(BigUint::from(21000u32))])), now)
             .unwrap()
             .unwrap();
 
@@ -430,14 +430,30 @@ mod tests {
     fn test_in_transit_timeout_uses_destination_chain() {
         let now = DateTime::now();
         let created_at = now - Duration::from_hours(2);
-        let in_transit = Transaction {
-            state: TransactionState::InTransit,
-            created_at,
-            ..Transaction::mock_swap()
-        };
 
-        assert_eq!(rules::destination_chain(&in_transit, in_transit.state), Some(Chain::Bitcoin));
-        assert!(!rules::has_timed_out(&in_transit, in_transit.state, now));
+        assert_eq!(rules::destination_chain(&Transaction::mock_swap(), TransactionState::InTransit), Some(Chain::Bitcoin));
+        assert!(
+            !rules::has_timed_out(
+                &Transaction {
+                    created_at: now - Duration::days(10),
+                    ..Transaction::mock_swap()
+                },
+                TransactionState::InTransit,
+                now
+            ),
+            "past a same-chain week, still within the Bitcoin wait"
+        );
+        assert!(
+            rules::has_timed_out(
+                &Transaction {
+                    created_at: now - Duration::days(43),
+                    ..Transaction::mock_swap()
+                },
+                TransactionState::InTransit,
+                now
+            ),
+            "past the Bitcoin wait"
+        );
         assert!(rules::has_timed_out(&Transaction { created_at, ..Transaction::mock_swap() }, TransactionState::Pending, now));
         assert!(!rules::has_timed_out(&Transaction { created_at, ..Transaction::mock_swap() }, TransactionState::InTransit, now));
         assert!(!rules::has_timed_out(

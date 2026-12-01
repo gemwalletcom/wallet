@@ -213,7 +213,8 @@
   <string name="errors_swap_no_quote_available">هیچ قیمتی در دسترس نیست.</string>
   <string name="errors_swap_not_supported_asset">دارایی پشتیبانی نمی شود.</string>
   <string name="errors_connections_no_supported_wallets">هیچ کیف پول پشتیبانی شده ای در دسترس نیست.</string>
-  <string name="errors_connections_unsupported_chain">زنجیره ارائه شده پشتیبانی نمی‌شود.</string>
+  <string name="errors_connections_unsupported_chain">این اتصال به شبکه‌ای نیاز دارد که پشتیبانی نمی‌شود.</string>
+  <string name="errors_connections_unsupported_features">این اتصال به قابلیت‌هایی نیاز دارد که پشتیبانی نمی‌شوند.</string>
   <string name="errors_authentication_unavailable">احراز هویت در این دستگاه تنظیم نشده است. بیومتریک یا رمز عبور را در تنظیمات دستگاه روشن کنید.</string>
   <string name="errors_authentication_locked_out">تلاش‌های ناموفق بیش از حد. لطفاً بعداً دوباره امتحان کنید.</string>
   <string name="errors_authentication_failed">احراز هویت ناموفق بود. لطفاً دوباره امتحان کنید.</string>
@@ -485,6 +486,7 @@
   <string name="info_estimated_confirmation_description">این تخمین بر اساس کارمزد تراکنش و فعالیت فعلی شبکه %1$s است. زمان واقعی تأیید ممکن است تغییر کند و تضمین‌شده نیست.</string>
   <string name="info_transaction_success_description">تراکنش تکمیل و در شبکه تأیید شده است. می‌توانید جزئیات را برای تأیید وضعیت آن بررسی کنید.</string>
   <string name="info_lock_time_description">زمان قفل، که دوره آزادسازی یا لغو فریز نیز نامیده می‌شود، مدت زمانی است که پس از تصمیم به لغو استیک، دارایی‌های استیک‌شده در دسترس نیستند.</string>
+  <string name="info_stake_activating_description">سهام شما دریافت شده و در حال آماده‌سازی برای کسب پاداش است. بدون هیچ اقدامی از سوی شما فعال می‌شود؛ مدت انتظار به شبکه و ارائه‌دهنده استیکینگ بستگی دارد.</string>
   <string name="info_price_impact_description">تاثیر قیمت تغییر در قیمت توکن است که به دلیل اندازه معامله شما ایجاد می شود. تاثیر قیمت بالاتر به این معنی است که به دلیل نقدینگی کم یا حجم سفارش بزرگ، توکن های کمتری دریافت می کنید.</string>
   <string name="info_slippage_description">لغزش به تفاوت بین قیمت مورد انتظار یک معامله و قیمت واقعی که در آن انجام می‌شود اشاره دارد.</string>
   <string name="info_asset_status_unverified_description">توکن‌های تایید نشده به اندازه کافی توسط سرویس‌های شخص ثالث مورد اعتماد تایید نشده‌اند. آنها ممکن است به دلیل ایردراپ، انتقال یا وارد کردن دستی در کیف پول شما ظاهر شوند.</string>
@@ -593,7 +595,7 @@
   <string name="rewards_share_text">با لینک معرفی من به Gem Wallet بپیوندید و پاداش کسب کنید: %1$s</string>
   <string name="rewards_my_referral_code">کد معرف من</string>
   <string name="rewards_invite_friends_title">دعوت از دوستان</string>
-  <string name="rewards_invite_friends_description">برای هر دوستی که عضو می‌شود %1$s امتیاز کسب کنید.</string>
+  <string name="rewards_invite_friends_description">برای هر دوستی که عضو می‌شود %1$s کسب کنید.</string>
   <string name="rewards_referral_code">کد ارجاع</string>
   <string name="rewards_invited_by">دعوت شده توسط</string>
   <string name="rewards_points">امتیازها</string>

@@ -73,6 +73,7 @@ impl Digest {
     pub fn mock(events: Vec<Event>, balance_changes: Vec<BalanceChange>) -> Self {
         Self {
             digest: "test".to_string(),
+            sender: Some(TEST_OWNER_ADDRESS.to_string()),
             effects: Effect {
                 gas_used: GasUsed {
                     computation_cost: BigUint::from(0u32),

@@ -213,7 +213,8 @@
   <string name="errors_swap_no_quote_available">Kullanılabilir teklif yok.</string>
   <string name="errors_swap_not_supported_asset">Desteklenmeyen varlık.</string>
   <string name="errors_connections_no_supported_wallets">Desteklenen cüzdan yok.</string>
-  <string name="errors_connections_unsupported_chain">Sağlanan zincir desteklenmiyor.</string>
+  <string name="errors_connections_unsupported_chain">Bu bağlantı desteklenmeyen bir ağ gerektiriyor.</string>
+  <string name="errors_connections_unsupported_features">Bu bağlantı desteklenmeyen özellikler gerektiriyor.</string>
   <string name="errors_authentication_unavailable">Bu cihazda kimlik doğrulama ayarlanmamış. Cihaz ayarlarından biyometriyi veya bir parolayı açın.</string>
   <string name="errors_authentication_locked_out">Çok fazla başarısız deneme. Lütfen daha sonra tekrar deneyin.</string>
   <string name="errors_authentication_failed">Kimlik doğrulama başarısız oldu. Lütfen tekrar deneyin.</string>
@@ -485,6 +486,7 @@
   <string name="info_estimated_confirmation_description">Bu tahmin işlem ücreti ve mevcut %1$s ağı etkinliğine dayanır. Gerçek onay süresi değişebilir ve garanti edilmez.</string>
   <string name="info_transaction_success_description">İşlem tamamlandı ve ağda onaylandı. Durumunu doğrulamak için ayrıntıları inceleyebilirsiniz.</string>
   <string name="info_lock_time_description">Kilitlenme süresi (bağ çözme veya dondurmayı kaldırma dönemi olarak da bilinir), stake\'i kaldırmaya karar verdikten sonra stake edilen varlıklarınıza erişemediğiniz süredir.</string>
+  <string name="info_stake_activating_description">Stake\'iniz alındı ve ödül kazanmak üzere hazırlanıyor. Sizin herhangi bir işlem yapmanıza gerek kalmadan Aktif olur; bekleme süresi ağa ve staking sağlayıcısına bağlıdır.</string>
   <string name="info_price_impact_description">Fiyat etkisi, işlem boyutunuzdan kaynaklanan token fiyatındaki değişikliktir. Daha yüksek fiyat etkisi, düşük likidite veya büyük sipariş boyutu nedeniyle daha az token aldığınız anlamına gelir.</string>
   <string name="info_slippage_description">Kayma, bir işlemin beklenen fiyatı ile gerçekleştirildiği gerçek fiyat arasındaki farkı ifade eder.</string>
   <string name="info_asset_status_unverified_description">Doğrulanmamış token\'lar güvenilir üçüncü taraf hizmetleri tarafından yeterince doğrulanmamıştır. Airdrop\'lar, transferler veya manuel içe aktarmalar nedeniyle cüzdanınızda görünebilirler.</string>
@@ -593,7 +595,7 @@
   <string name="rewards_share_text">Referans linkimle Gem Wallet\'a katılın ve ödüller kazanın: %1$s</string>
   <string name="rewards_my_referral_code">Benim referans kodum</string>
   <string name="rewards_invite_friends_title">Arkadaşlarınızı Davet Edin</string>
-  <string name="rewards_invite_friends_description">Katılan her arkadaşınız için %1$s puan kazanın.</string>
+  <string name="rewards_invite_friends_description">Katılan her arkadaşınız için %1$s kazanın.</string>
   <string name="rewards_referral_code">Referans Kodu</string>
   <string name="rewards_invited_by">Davet Eden</string>
   <string name="rewards_points">Puanlar</string>

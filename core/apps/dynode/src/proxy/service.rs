@@ -19,7 +19,7 @@ use crate::metrics::Metrics;
 use crate::proxy::constants::JSON_CONTENT_TYPE;
 use crate::proxy::jsonrpc::JsonRpcHandler;
 use crate::proxy::proxy_request::ProxyRequest;
-use crate::proxy::request_url::RequestUrl;
+use crate::proxy::request_url::{BroadcastUpstream, RequestUrl};
 use crate::proxy::transport;
 use crate::proxy::{CacheStatus, ProxyResponse};
 use crate::webhook::DynodeBroadcastWebhookClient;
@@ -60,12 +60,12 @@ impl ProxyRequestService {
         headers
     }
 
-    pub async fn forward_request(&self, request: &ProxyRequest, url: &RequestUrl, route: &str, broadcast_host: &mut Option<String>) -> Result<ProxyResponse, BoxError> {
+    pub async fn forward_request(&self, request: &ProxyRequest, url: &RequestUrl, route: &str, broadcast_upstream: &mut Option<BroadcastUpstream>) -> Result<ProxyResponse, BoxError> {
         let chain = request.chain;
         let request_type = request.request_type();
 
         if request.is_broadcast(&self.broadcast_providers) {
-            *broadcast_host = url.url.host_str().map(str::to_owned);
+            *broadcast_upstream = url.broadcast_upstream();
         }
         let headers = self.build_headers(&request.headers);
 
@@ -110,7 +110,7 @@ impl ProxyRequestService {
             self.metrics.add_proxy_upstream_response(request.chain.as_ref(), method, remote_host, status, request.elapsed().as_millis());
         }
 
-        self.broadcast_webhook.notify_broadcast(request, status, &body, &self.broadcast_providers);
+        self.broadcast_webhook.notify_broadcast(request, url, status, &body, &self.broadcast_providers);
 
         info_with_fields!(
             "Proxy response",

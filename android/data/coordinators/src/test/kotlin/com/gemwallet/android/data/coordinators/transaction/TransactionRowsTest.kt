@@ -49,11 +49,10 @@ class TransactionRowsTest {
 
     @Test
     fun droppedTransactionIsNotKeptAlive() {
-        subject.rows(wallet, activity, listOf(first, second))
+        val rows = subject.rows(wallet, activity, listOf(first, second))
+        subject.rows(wallet, activity, listOf(second))
 
-        val remaining = subject.rows(wallet, activity, listOf(second))
-
-        assertEquals(1, remaining.size)
+        assertNotSame(rows.first(), subject.rows(wallet, activity, listOf(first)).single())
     }
 
     @Test

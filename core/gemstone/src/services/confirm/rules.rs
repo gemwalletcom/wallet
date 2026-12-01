@@ -564,14 +564,12 @@ pub(super) fn broadcast_delay_milliseconds(chain: Chain) -> u64 {
     }
 }
 
-pub(super) fn validate_scan(scan: Option<&ScanTransaction>, memo: Option<&str>, symbol: &str) -> Result<(), GemConfirmError> {
-    let Some(scan) = scan else {
-        return Ok(());
-    };
-    if scan.is_malicious == Some(true) {
+pub(super) fn validate_recipient(scan: Option<&ScanTransaction>, is_memo_required: bool, memo: Option<&str>, symbol: &str) -> Result<(), GemConfirmError> {
+    if scan.is_some_and(|scan| scan.is_malicious == Some(true)) {
         return Err(GemConfirmError::ScanMalicious);
     }
-    if scan.is_memo_required == Some(true) && memo.unwrap_or_default().trim().is_empty() {
+    let is_memo_required = is_memo_required || scan.is_some_and(|scan| scan.is_memo_required == Some(true));
+    if is_memo_required && memo.unwrap_or_default().trim().is_empty() {
         return Err(GemConfirmError::ScanMemoRequired { symbol: symbol.to_string() });
     }
     Ok(())
@@ -689,7 +687,7 @@ pub fn confirm_row_contents(transfer: &GemTransferData, wallet: Wallet, address_
                 let destination = destination.with_address_name(address_name.clone());
                 let avatar = contact_avatar(address_name.as_ref(), destination.name().as_deref());
                 let address = destination.address();
-                let short_address = format_address(&address, Some(chain), AddressFormatStyle::Short);
+                let short_address = format_address(&address, Some(chain), AddressFormatStyle::Medium);
                 let is_named_by_user = address_name.as_ref().is_some_and(|address_name| names_the_user_owns(&address_name.address_type));
                 let name = name_text(destination.name(), short_address.clone(), is_named_by_user || !destination.shows_address_beside_name());
                 let text = match &destination {
@@ -702,7 +700,7 @@ pub fn confirm_row_contents(transfer: &GemTransferData, wallet: Wallet, address_
                         text,
                         avatar,
                         is_selectable: !address.is_empty(),
-                        ..GemAddressRow::new(GemLocalizedText::ConfirmDestination { destination: destination.clone() }, chain, address, destination.name().as_deref(), &link)
+                        ..GemAddressRow::new(GemLocalizedText::ConfirmDestination { destination: destination.clone() }, chain, address, destination.name().as_deref(), &link, AddressFormatStyle::Medium)
                     },
                 }
             }),
@@ -1798,7 +1796,7 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_scan() {
+    fn test_validate_recipient() {
         let safe = ScanTransaction {
             is_malicious: Some(false),
             is_memo_required: Some(false),
@@ -1813,13 +1811,15 @@ mod tests {
             ..safe.clone()
         };
 
-        assert!(validate_scan(None, None, "USDT").is_ok());
-        assert!(validate_scan(Some(&safe), None, "USDT").is_ok());
-        assert!(validate_scan(Some(&memo_required), Some("deposit"), "USDT").is_ok());
+        assert!(validate_recipient(None, false, None, "USDT").is_ok());
+        assert!(validate_recipient(Some(&safe), false, None, "USDT").is_ok());
+        assert!(validate_recipient(Some(&memo_required), false, Some("deposit"), "USDT").is_ok());
+        assert!(validate_recipient(None, true, Some("12345"), "XRP").is_ok());
 
-        assert_eq!(validate_scan(Some(&malicious), Some("memo"), "USDT"), Err(GemConfirmError::ScanMalicious));
+        assert_eq!(validate_recipient(Some(&malicious), false, Some("memo"), "USDT"), Err(GemConfirmError::ScanMalicious));
         for memo in [None, Some("  ")] {
-            assert_eq!(validate_scan(Some(&memo_required), memo, "USDT"), Err(GemConfirmError::ScanMemoRequired { symbol: "USDT".to_string() }), "{memo:?}");
+            assert_eq!(validate_recipient(Some(&memo_required), false, memo, "USDT"), Err(GemConfirmError::ScanMemoRequired { symbol: "USDT".to_string() }), "{memo:?}");
+            assert_eq!(validate_recipient(None, true, memo, "XRP"), Err(GemConfirmError::ScanMemoRequired { symbol: "XRP".to_string() }), "{memo:?}");
         }
     }
 

@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use serde_serializers::deserialize_u64_from_str;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Chainhead {
@@ -11,4 +12,6 @@ pub struct Chainhead {
 pub struct BlockInfo {
     pub seqno: u64,
     pub root_hash: String,
+    #[serde(deserialize_with = "deserialize_u64_from_str")]
+    pub gen_utime: u64,
 }

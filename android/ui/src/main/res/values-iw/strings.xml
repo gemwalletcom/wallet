@@ -213,7 +213,8 @@
   <string name="errors_swap_no_quote_available">אין הצעת מחיר זמינה.</string>
   <string name="errors_swap_not_supported_asset">נכס לא נתמך.</string>
   <string name="errors_connections_no_supported_wallets">אין ארנקים נתמכים זמינים.</string>
-  <string name="errors_connections_unsupported_chain">השרשרת שסופקה אינה נתמכת.</string>
+  <string name="errors_connections_unsupported_chain">החיבור הזה דורש רשת שאינה נתמכת.</string>
+  <string name="errors_connections_unsupported_features">החיבור הזה דורש תכונות שאינן נתמכות.</string>
   <string name="errors_authentication_unavailable">אימות לא מוגדר במכשיר הזה. הפעל זיהוי ביומטרי או קוד גישה בהגדרות המכשיר.</string>
   <string name="errors_authentication_locked_out">יותר מדי ניסיונות כושלים. אנא נסה שוב מאוחר יותר.</string>
   <string name="errors_authentication_failed">האימות נכשל. אנא נסה שוב.</string>
@@ -485,6 +486,7 @@
   <string name="info_estimated_confirmation_description">הערכה זו מבוססת על עמלת העסקה ועל הפעילות הנוכחית ברשת %1$s. זמן האישור בפועל עשוי להשתנות ואינו מובטח.</string>
   <string name="info_transaction_success_description">העסקה הושלמה ואושרה ברשת. באפשרותך לעיין בפרטים כדי לאמת את מצבה.</string>
   <string name="info_lock_time_description">זמן הנעילה, המכונה גם תקופת ה-unbonding או ההפשרה, הוא משך הזמן שבו נכסים בסטייקינג אינם נגישים לאחר שהחלטת לבטל את הסטייקינג שלהם.</string>
+  <string name="info_stake_activating_description">ההימור שלך התקבל ונמצא בהכנה לצבירת תגמולים. הוא יהפוך לפעיל ללא כל פעולה מצדך; ההמתנה תלויה ברשת ובספק הסטייקינג.</string>
   <string name="info_price_impact_description">השפעת המחיר היא השינוי במחיר האסימון שנגרם על ידי גודל המסחר שלך. השפעה גבוהה יותר על המחיר פירושה שאתה מקבל פחות אסימונים עקב נזילות נמוכה או גודל הזמנה גדול.</string>
   <string name="info_slippage_description">החלקה (Slippage) מתייחסת להפרש בין המחיר הצפוי של עסקה לבין המחיר בפועל שבו היא מבוצעת.</string>
   <string name="info_asset_status_unverified_description">אסימונים שלא אומתו לא אומתו כראוי על ידי שירותי צד שלישי מהימנים. ייתכן שהם יופיעו בארנק שלך עקב הטלות אוויר, העברות או ייבוא ידני.</string>
@@ -593,7 +595,7 @@
   <string name="rewards_share_text">הצטרפו ל-Gem Wallet דרך קישור ההפניה שלי וצברו תגמולים: %1$s</string>
   <string name="rewards_my_referral_code">קוד ההפניה שלי</string>
   <string name="rewards_invite_friends_title">הזמן חברים</string>
-  <string name="rewards_invite_friends_description">צברו %1$s נקודות על כל חבר שמצטרף.</string>
+  <string name="rewards_invite_friends_description">צברו %1$s על כל חבר שמצטרף.</string>
   <string name="rewards_referral_code">קוד הפניה</string>
   <string name="rewards_invited_by">מוזמן על ידי</string>
   <string name="rewards_points">נקודות</string>

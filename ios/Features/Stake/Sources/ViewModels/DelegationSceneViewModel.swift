@@ -113,8 +113,12 @@ public extension DelegationSceneViewModel {
             case .transfer: onNavigate?(route)
             }
         case let .info(topic):
-            isPresentingInfoSheet = topic.infoSheet
+            onInfo(topic)
         }
+    }
+
+    func onInfo(_ topic: GemInfoTopic) {
+        isPresentingInfoSheet = topic.infoSheet
     }
 
     func onClaimRewards(_ claim: GemTransferData) {

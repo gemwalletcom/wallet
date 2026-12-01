@@ -1,7 +1,7 @@
 use std::str::FromStr;
 
 use num_bigint::BigUint;
-use primitives::{Chain, SignerError, SignerInput, TransferDataOutputType, WalletConnectCAIP2, unix_timestamp};
+use primitives::{Chain, SignerError, SignerInput, TransferDataOutputType, WalletConnectCAIP2};
 
 use super::{
     message::DEFAULT_SEND_MODE,
@@ -34,10 +34,10 @@ impl TonSigner {
             return SignerError::invalid_input_err("TON WalletConnect network does not match wallet network");
         }
 
-        let expire_at = request.valid_until.map(parse_expire_at).transpose()?;
+        let block_timestamp = input.metadata.get_block_timestamp()?;
+        let expire_at = request.valid_until.map(|valid_until| parse_expire_at(valid_until, block_timestamp)).transpose()?;
         let [message]: [TonConnectMessage; 1] = request.messages.try_into().map_err(|_| SignerError::invalid_input("TON WalletConnect requires exactly one message"))?;
-        let sequence = input.metadata.get_sequence().map_err(|error| SignerError::invalid_input(format!("invalid TON transaction metadata: {error}")))?;
-        self.sign_requests(vec![message.into_request()?], sequence, expire_at)
+        self.sign_requests(vec![message.into_request()?], &input.metadata, expire_at)
     }
 }
 
@@ -65,9 +65,9 @@ fn parse_cell(value: Option<String>, name: &str) -> Result<Option<CellArc>, Sign
         .transpose()
 }
 
-fn parse_expire_at(value: u64) -> Result<u32, SignerError> {
+fn parse_expire_at(value: u64, block_timestamp: u64) -> Result<u32, SignerError> {
     let expire_at = u32::try_from(value).map_err(|_| SignerError::invalid_input("TON WalletConnect expiration does not fit in u32"))?;
-    if value <= unix_timestamp() {
+    if value <= block_timestamp {
         return SignerError::invalid_input_err("TON WalletConnect transaction expired");
     }
     Ok(expire_at)
@@ -82,13 +82,13 @@ mod tests {
     use super::*;
     use crate::signer::{
         TonChainSigner,
-        testkit::{TEST_PRIVATE_KEY, mock_signer},
+        testkit::{TEST_BLOCK_TIMESTAMP, TEST_PRIVATE_KEY, mock_signer},
     };
 
     fn sign(data: &str) -> Result<String, SignerError> {
         let input = TransactionLoadInput {
             sender_address: mock_signer().address().encode_non_bounceable(),
-            metadata: TransactionLoadMetadata::mock_ton(1),
+            metadata: TransactionLoadMetadata::mock_ton(1, TEST_BLOCK_TIMESTAMP),
             ..TransactionLoadInput::mock_sign_data(Chain::Ton, data, TransferDataOutputType::EncodedTransaction)
         };
         let fee = input.default_fee();
@@ -113,5 +113,11 @@ mod tests {
         let message = multiple["messages"][0].clone();
         multiple["messages"].as_array_mut().unwrap().push(message);
         assert_eq!(sign(&multiple.to_string()).unwrap_err().to_string(), "Invalid input: TON WalletConnect requires exactly one message");
+
+        let valid_after_network_time = request.replace("4294967295", &(TEST_BLOCK_TIMESTAMP + 1).to_string());
+        assert!(sign(&valid_after_network_time).is_ok(), "the device clock does not decide expiry");
+
+        let expired_by_network_time = request.replace("4294967295", &TEST_BLOCK_TIMESTAMP.to_string());
+        assert_eq!(sign(&expired_by_network_time).unwrap_err().to_string(), "Invalid input: TON WalletConnect transaction expired");
     }
 }

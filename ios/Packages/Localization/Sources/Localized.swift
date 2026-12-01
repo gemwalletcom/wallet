@@ -485,8 +485,10 @@ public enum Localized {
       public static let notFound = Localized.tr("Localizable", "errors.connections.not_found", fallback: "This connection no longer exists.")
       /// Couldn't reach WalletConnect. Check your internet connection and try again.
       public static let relayUnavailable = Localized.tr("Localizable", "errors.connections.relay_unavailable", fallback: "Couldn't reach WalletConnect. Check your internet connection and try again.")
-      /// The provided chain is not supported.
-      public static let unsupportedChain = Localized.tr("Localizable", "errors.connections.unsupported_chain", fallback: "The provided chain is not supported.")
+      /// This connection requires a network that isn't supported.
+      public static let unsupportedChain = Localized.tr("Localizable", "errors.connections.unsupported_chain", fallback: "This connection requires a network that isn't supported.")
+      /// This connection requires features that aren't supported.
+      public static let unsupportedFeatures = Localized.tr("Localizable", "errors.connections.unsupported_features", fallback: "This connection requires features that aren't supported.")
       /// User cancelled
       public static let userCancelled = Localized.tr("Localizable", "errors.connections.user_cancelled", fallback: "User cancelled")
     }
@@ -697,6 +699,8 @@ public enum Localized {
       public static let description = Localized.tr("Localizable", "info.slippage.description", fallback: "Slippage refers to the difference between the expected price of a trade and the actual price at which it is executed.")
     }
     public enum Stake {
+      /// Your stake has been received and is being set up to earn rewards. It becomes Active without any action from you; the wait depends on the network and the staking provider.
+      public static let activatingDescription = Localized.tr("Localizable", "info.stake.activating_description", fallback: "Your stake has been received and is being set up to earn rewards. It becomes Active without any action from you; the wait depends on the network and the staking provider.")
       public enum Apr {
         /// Annual Percentage Rate (APR) is the yearly reward rate for staking your cryptocurrency.
         public static let description = Localized.tr("Localizable", "info.stake.apr.description", fallback: "Annual Percentage Rate (APR) is the yearly reward rate for staking your cryptocurrency.")
@@ -1201,9 +1205,9 @@ public enum Localized {
       public static let title = Localized.tr("Localizable", "rewards.get_rewards.title", fallback: "Get Rewards")
     }
     public enum InviteFriends {
-      /// Earn %@ points for each friend who joins.
+      /// Earn %@ for each friend who joins.
       public static func description(_ p1: Any) -> String {
-        return Localized.tr("Localizable", "rewards.invite_friends.description", String(describing: p1), fallback: "Earn %@ points for each friend who joins.")
+        return Localized.tr("Localizable", "rewards.invite_friends.description", String(describing: p1), fallback: "Earn %@ for each friend who joins.")
       }
       /// Invite Friends
       public static let title = Localized.tr("Localizable", "rewards.invite_friends.title", fallback: "Invite Friends")

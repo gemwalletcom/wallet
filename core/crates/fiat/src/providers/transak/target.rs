@@ -8,7 +8,7 @@ pub enum TransakTarget {
     CryptoCurrencies,
     Countries,
     FiatCurrencies,
-    RefreshToken { api_key: String },
+    RefreshToken,
 }
 
 impl Target for TransakTarget {
@@ -18,7 +18,7 @@ impl Target for TransakTarget {
             Self::CryptoCurrencies => "/cryptocoverage/api/v1/public/crypto-currencies".to_string(),
             Self::Countries => "/api/v2/countries".to_string(),
             Self::FiatCurrencies => "/fiat/public/v1/currencies/fiat-currencies".to_string(),
-            Self::RefreshToken { api_key } => build_path_with_query("/partners/api/v2/refresh-token", &[("apiKey", api_key)]),
+            Self::RefreshToken => "/partners/api/v2/refresh-token".to_string(),
         }
     }
 }

@@ -213,7 +213,8 @@
   <string name="errors_swap_no_quote_available">कोई कोट उपलब्ध नहीं है।</string>
   <string name="errors_swap_not_supported_asset">समर्थित परिसंपत्ति नहीं.</string>
   <string name="errors_connections_no_supported_wallets">कोई समर्थित वॉलेट उपलब्ध नहीं है.</string>
-  <string name="errors_connections_unsupported_chain">प्रदान की गई श्रृंखला समर्थित नहीं है.</string>
+  <string name="errors_connections_unsupported_chain">इस कनेक्शन के लिए ऐसा नेटवर्क चाहिए जो समर्थित नहीं है।</string>
+  <string name="errors_connections_unsupported_features">इस कनेक्शन के लिए ऐसी सुविधाएँ चाहिए जो समर्थित नहीं हैं।</string>
   <string name="errors_authentication_unavailable">इस डिवाइस पर प्रमाणीकरण सेट नहीं है। डिवाइस सेटिंग्स में बायोमेट्रिक्स या पासकोड चालू करें।</string>
   <string name="errors_authentication_locked_out">बहुत अधिक असफल प्रयास। कृपया बाद में फिर प्रयास करें।</string>
   <string name="errors_authentication_failed">प्रमाणीकरण विफल रहा। कृपया फिर प्रयास करें।</string>
@@ -485,6 +486,7 @@
   <string name="info_estimated_confirmation_description">यह अनुमान लेन-देन शुल्क और मौजूदा %1$s नेटवर्क गतिविधि पर आधारित है। वास्तविक पुष्टि समय बदल सकता है और इसकी गारंटी नहीं है।</string>
   <string name="info_transaction_success_description">लेन-देन पूरा हो गया है और नेटवर्क पर इसकी पुष्टि हो गई है। आप इसकी स्थिति सत्यापित करने के लिए विवरण की समीक्षा कर सकते हैं।</string>
   <string name="info_lock_time_description">लॉक टाइम, जिसे अनबॉन्डिंग या अनफ़्रीज़िंग अवधि भी कहा जाता है, वह अवधि है जिसके दौरान अनस्टेक करने का निर्णय लेने के बाद स्टेक की गई संपत्तियों तक पहुंच नहीं होती।</string>
+  <string name="info_stake_activating_description">आपका स्टेक प्राप्त हो गया है और इसे रिवॉर्ड कमाने के लिए तैयार किया जा रहा है। यह आपकी किसी कार्रवाई के बिना सक्रिय हो जाएगा; प्रतीक्षा नेटवर्क और स्टेकिंग प्रदाता पर निर्भर करती है।</string>
   <string name="info_price_impact_description">मूल्य प्रभाव आपके व्यापार आकार के कारण टोकन मूल्य में होने वाला परिवर्तन है। उच्च मूल्य प्रभाव का मतलब है कि आपको कम तरलता या बड़े ऑर्डर आकार के कारण कम टोकन प्राप्त होते हैं।</string>
   <string name="info_slippage_description">स्लिपेज से तात्पर्य किसी व्यापार की अपेक्षित कीमत और उस वास्तविक कीमत, जिस पर वह व्यापार निष्पादित होता है, के बीच के अंतर से है।</string>
   <string name="info_asset_status_unverified_description">असत्यापित टोकन को विश्वसनीय तृतीय-पक्ष सेवाओं द्वारा पर्याप्त रूप से सत्यापित नहीं किया गया है। वे एयरड्रॉप, ट्रांसफ़र या मैन्युअल आयात के कारण आपके वॉलेट में दिखाई दे सकते हैं।</string>
@@ -593,7 +595,7 @@
   <string name="rewards_share_text">मेरे रेफरल लिंक से Gem Wallet से जुड़ें और पुरस्कार कमाएं: %1$s</string>
   <string name="rewards_my_referral_code">मेरा रेफरल कोड</string>
   <string name="rewards_invite_friends_title">मित्रों को आमंत्रित करें</string>
-  <string name="rewards_invite_friends_description">जुड़ने वाले हर दोस्त के लिए %1$s अंक कमाएं।</string>
+  <string name="rewards_invite_friends_description">जुड़ने वाले हर दोस्त के लिए %1$s कमाएं।</string>
   <string name="rewards_referral_code">रेफरल कोड</string>
   <string name="rewards_invited_by">द्वारा आमंत्रित</string>
   <string name="rewards_points">अंक</string>

@@ -152,6 +152,7 @@ mod tests {
                     sequence: 93_674_951,
                     block_number: 187_349_950 - LEDGER_SEQUENCE_OFFSET,
                     is_destination_address_exist: true,
+                    is_destination_tag_required: false,
                 },
             )
         }
@@ -173,6 +174,7 @@ mod tests {
                     sequence: 32_268_248,
                     block_number: 32_268_269 - LEDGER_SEQUENCE_OFFSET,
                     is_destination_address_exist: true,
+                    is_destination_tag_required: false,
                 },
             )
         };
@@ -240,6 +242,7 @@ mod tests {
                     sequence: 93_674_950,
                     block_number: 187_349_950 - LEDGER_SEQUENCE_OFFSET,
                     is_destination_address_exist: true,
+                    is_destination_tag_required: false,
                 },
             )
         };
@@ -328,6 +331,7 @@ mod tests {
                         sequence: 93_674_951,
                         block_number: 107_885_000,
                         is_destination_address_exist: false,
+                        is_destination_tag_required: false,
                     },
                 )
             };

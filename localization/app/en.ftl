@@ -453,8 +453,10 @@ errors_swap_no_quote_available = No quote available.
 errors_swap_not_supported_asset = Not supported asset.
 # Used in error cards and validation UI for the connections no supported wallets label.
 errors_connections_no_supported_wallets = No supported wallets are available.
-# Used in error cards and validation UI for the connections unsupported chain label.
-errors_connections_unsupported_chain = The provided chain is not supported.
+# WalletConnect error when a dapp's connection requires a network the wallet doesn't support.
+errors_connections_unsupported_chain = This connection requires a network that isn't supported.
+# WalletConnect error when a dapp's connection requires signing methods or events the wallet doesn't support.
+errors_connections_unsupported_features = This connection requires features that aren't supported.
 # Shown when turning on app authentication on a device with no biometrics or passcode set up.
 errors_authentication_unavailable = Authentication isn't set up on this device. Turn on biometrics or a passcode in your device settings.
 # Shown when biometric authentication is locked after too many failed attempts.
@@ -1073,6 +1075,8 @@ info_estimated_confirmation_description = This estimate is based on the transact
 info_transaction_success_description = The transaction has been completed and confirmed on the network. You can review the details to verify its status.
 # Used in Info bottom sheets for the lock time description.
 info_lock_time_description = Lock time, also known as the unbonding or unfreezing period, is the duration during which staked assets are inaccessible after you decide to unstake them.
+# Used in Info bottom sheets when a delegation is still activating.
+info_stake_activating_description = Your stake has been received and is being set up to earn rewards. It becomes Active without any action from you; the wait depends on the network and the staking provider.
 # Used in Info bottom sheets for the price impact description.
 info_price_impact_description = Price impact is the change in token price caused by your trade size. Higher price impact means you receive fewer tokens due to low liquidity or a large order size.
 # Used in Info bottom sheets for the slippage description.
@@ -1323,8 +1327,8 @@ rewards_share_text = Join Gem Wallet with my referral link and earn rewards: %@
 rewards_my_referral_code = My referral code
 # Used in rewards UI for the invite friends title.
 rewards_invite_friends_title = Invite Friends
-# Used in rewards UI for the invite friends description. Contains 1 string placeholder.
-rewards_invite_friends_description = Earn %@ points for each friend who joins.
+# Rewards invite row. %@ is the points earned for each friend, shown with the gem, for example 100 💎.
+rewards_invite_friends_description = Earn %@ for each friend who joins.
 # Used in rewards UI for the referral code label.
 rewards_referral_code = Referral Code
 # Used in rewards UI for the invited by label.

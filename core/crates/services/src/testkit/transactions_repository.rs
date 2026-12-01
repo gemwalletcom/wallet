@@ -71,11 +71,7 @@ impl Repository for MemoryTransactionsRepository {
         Ok(vec![])
     }
 
-    async fn set_parser_current_block(&self, _chain: Chain, _block: i64) -> Result<usize, DatabaseError> {
-        Ok(1)
-    }
-
-    async fn set_parser_latest_block(&self, _chain: Chain, _block: i64) -> Result<usize, DatabaseError> {
+    async fn set_parser_blocks(&self, _chain: Chain, _previous_block: i64, _current_block: i64, _latest_block: i64) -> Result<usize, DatabaseError> {
         Ok(1)
     }
 

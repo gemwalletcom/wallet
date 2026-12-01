@@ -213,7 +213,8 @@
   <string name="errors_swap_no_quote_available">Babu farashi a halin yanzu.</string>
   <string name="errors_swap_not_supported_asset">Ba a goyan bayan kadari.</string>
   <string name="errors_connections_no_supported_wallets">Babu goyan bayan walat.</string>
-  <string name="errors_connections_unsupported_chain">Ba a tallafawa sarkar da aka bayar.</string>
+  <string name="errors_connections_unsupported_chain">Wannan haɗin yana buƙatar cibiyar sadarwa da ba a tallafawa ba.</string>
+  <string name="errors_connections_unsupported_features">Wannan haɗin yana buƙatar wasu fasaloli da ba a tallafawa ba.</string>
   <string name="errors_authentication_unavailable">Ba a saita tabbatarwa a wannan na\'urar ba. Kunna biometrics ko lambar wucewa a cikin saitunan na\'urar.</string>
   <string name="errors_authentication_locked_out">An yi ƙoƙari da yawa da suka gaza. Da fatan za a sake gwadawa daga baya.</string>
   <string name="errors_authentication_failed">Tabbatarwa ta gaza. Da fatan za a sake gwadawa.</string>
@@ -485,6 +486,7 @@
   <string name="info_estimated_confirmation_description">Wannan kiyasi ya dogara da kuɗin ma\'amala da aikin hanyar sadarwar %1$s na yanzu. Ainihin lokacin tabbatarwa na iya canzawa kuma ba shi da tabbaci.</string>
   <string name="info_transaction_success_description">An kammala cinikin kuma an tabbatar da shi akan hanyar sadarwa. Kuna iya duba cikakkun bayanai don tabbatar da matsayinsa.</string>
   <string name="info_lock_time_description">Lokacin kulle, wanda kuma aka sani da lokacin kwancewa ko rashin daskarewa, shine tsawon lokacin da kadarorin da aka saka ba a iya samun su bayan kun yanke shawarar cire su.</string>
+  <string name="info_stake_activating_description">An karɓi stake ɗinka kuma ana shirya shi don samun lada. Zai zama mai aiki ba tare da wani mataki daga gare ka ba; jira ya dogara da cibiyar sadarwa da mai ba da staking.</string>
   <string name="info_price_impact_description">Tasirin farashi shine canjin farashin alamar da girman cinikin ku ya haifar. Tasirin farashi mafi girma yana nufin ka karɓi ƴan alamu saboda ƙarancin kuɗi ko girman oda.</string>
   <string name="info_slippage_description">Zamewa yana nufin bambanci tsakanin farashin ciniki da ake tsammani da ainihin farashin da ake aiwatar da shi.</string>
   <string name="info_asset_status_unverified_description">Amintattun ayyuka na ɓangare na uku ba su tabbatar da isassun alamun da ba a tantance ba. Suna iya bayyana a cikin walat ɗin ku saboda ɗigon iska, canja wuri, ko shigo da hannu.</string>
@@ -593,7 +595,7 @@
   <string name="rewards_share_text">Shiga Gem Wallet tare da hanyar haɗin yanar gizo na kuma sami lada: %1$s</string>
   <string name="rewards_my_referral_code">Lambar gayyatata</string>
   <string name="rewards_invite_friends_title">Gayyaci Abokai</string>
-  <string name="rewards_invite_friends_description">Sami %1$s maki ga kowane aboki da ya shiga.</string>
+  <string name="rewards_invite_friends_description">Sami %1$s ga kowane aboki da ya shiga.</string>
   <string name="rewards_referral_code">Lambar Gayyata</string>
   <string name="rewards_invited_by">Gayyatar Ta</string>
   <string name="rewards_points">Maki</string>

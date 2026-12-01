@@ -1,0 +1,29 @@
+[package]
+name = "gem_mantle"
+edition = { workspace = true }
+version = { workspace = true }
+
+[features]
+default = []
+rpc = ["dep:gem_evm", "gem_evm/rpc", "gem_evm/signer", "dep:gem_optimism", "dep:async-trait", "dep:futures", "dep:gem_client", "dep:alloy-primitives", "dep:alloy-sol-types", "dep:primitives", "dep:num-bigint"]
+chain_integration_tests = ["rpc"]
+
+[dependencies]
+primitives = { path = "../primitives", optional = true }
+gem_evm = { path = "../gem_evm", optional = true }
+gem_optimism = { path = "../gem_optimism", features = ["rpc"], optional = true }
+
+gem_client = { path = "../gem_client", optional = true }
+async-trait = { workspace = true, optional = true }
+futures = { workspace = true, optional = true }
+alloy-primitives = { workspace = true, optional = true }
+alloy-sol-types = { workspace = true, optional = true }
+num-bigint = { workspace = true, optional = true }
+
+[dev-dependencies]
+gem_mantle = { path = ".", features = ["rpc"] }
+gem_reqwest = { path = "../gem_reqwest" }
+gem_jsonrpc = { path = "../gem_jsonrpc" }
+settings = { path = "../settings" }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

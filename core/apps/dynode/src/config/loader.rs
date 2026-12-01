@@ -101,6 +101,7 @@ fn prepare(config: &mut Config, chains: &mut HashMap<Chain, ChainConfig>, mut ge
         for configuration in chain.overrides.iter_mut().flatten() {
             configuration.url = expand_value(&configuration.url, &mut get)?;
             validate_url(&configuration.url)?;
+            expand_headers(&mut configuration.headers, &mut get)?;
         }
     }
     Ok(())
@@ -202,7 +203,9 @@ mod tests {
                 rpc_method: Some("eth_chainId".to_string()),
                 path: None,
                 url: "https://${HOST}/override".to_string(),
+                headers: Some(HashMap::from([("Drpc-Key".to_string(), "${KEY}".to_string())])),
                 fallback: true,
+                relay: false,
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -219,6 +222,7 @@ mod tests {
         assert_eq!(chains[&Chain::Ethereum].urls[0].url, "https://example.invalid/rpc");
         assert_eq!(chains[&Chain::Ethereum].urls[0].headers.as_ref().unwrap()["x-api-key"], "test-key");
         assert_eq!(chains[&Chain::Ethereum].overrides.as_ref().unwrap()[0].url, "https://example.invalid/override");
+        assert_eq!(chains[&Chain::Ethereum].overrides.as_ref().unwrap()[0].headers.as_ref().unwrap()["Drpc-Key"], "test-key");
     }
 
     #[test]

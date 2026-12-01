@@ -12,7 +12,7 @@ use std::{
 use crate::health::HealthState;
 use crate::metrics::parser::ParserMetrics;
 use crate::reporters::parser::ParserReporter;
-use chain_traits::ChainTraits;
+use chain_traits::{BlockNotAvailable, ChainTraits};
 use gem_tracing::{DurationMs, error_with_fields, info_with_fields};
 use primitives::{Chain, Transaction};
 use services::Services;
@@ -20,7 +20,7 @@ use settings::Settings;
 use streamer::{StreamProducer, StreamProducerQueue, TransactionsPayload};
 
 use crate::shutdown::{self, ShutdownReceiver, ShutdownSender};
-use services::transactions::{BlockPlan, BlockPlanKind, ParserState, ParserStateService, plan_next_block, should_reload_catchup, timeout_for_state};
+use services::transactions::{BlockPlan, BlockPlanKind, ParserState, ParserStateService, min_interval_for_state, plan_next_block, should_reload_catchup, timeout_for_state};
 
 pub struct Parser {
     chain: Chain,
@@ -30,7 +30,7 @@ pub struct Parser {
     reporter: ParserReporter,
     options: ParserOptions,
     shutdown: ShutdownReceiver,
-    fetched_blocks: Mutex<BTreeMap<u64, Vec<Transaction>>>,
+    block_transactions: Mutex<BTreeMap<u64, Vec<Transaction>>>,
 }
 
 impl Parser {
@@ -45,7 +45,7 @@ impl Parser {
             reporter,
             options,
             shutdown,
-            fetched_blocks: Mutex::default(),
+            block_transactions: Mutex::default(),
         }
     }
 
@@ -57,46 +57,36 @@ impl Parser {
         shutdown::sleep_or_shutdown(duration, &self.shutdown).await
     }
 
-    async fn wait_if_disabled(&self, state: &ParserState, timeout: Duration) -> bool {
-        if state.is_enabled {
-            true
+    async fn set_blocks(&self, current_block: i64, latest_block: i64, state: &ParserState) -> Result<bool, Box<dyn Error + Send + Sync>> {
+        let updated = self.state_service.set_blocks(state.current_block, current_block, latest_block).await?;
+        if updated {
+            self.reporter.update_state(current_block, latest_block, state.is_enabled);
+        }
+        Ok(updated)
+    }
+
+    fn retry_after(&self, error: &(dyn Error + Send + Sync + 'static), state: &ParserState, blocks: &str) -> Duration {
+        if BlockNotAvailable::matches(error) {
+            let retry = min_interval_for_state(state, self.options.min_check);
+            info_with_fields!("parser block not available", chain = self.chain.as_ref(), blocks = blocks, next_check = DurationMs(retry));
+            retry
         } else {
-            self.sleep_or_shutdown(timeout.min(self.options.max_check)).await;
-            false
+            let retry = timeout_for_state(state, Duration::ZERO, self.options.min_check, self.options.max_check);
+            error_with_fields!("parser parse_block", error, chain = self.chain.as_ref(), blocks = blocks, next_check = DurationMs(retry));
+            retry
         }
     }
 
-    async fn get_latest_block(&self, state: &ParserState) -> Result<i64, Box<dyn Error + Send + Sync>> {
-        let latest_block = self.provider.get_block_latest_number().await? as i64;
-        if latest_block != state.latest_block {
-            self.state_service.set_latest_block(latest_block).await?;
-        }
-
-        let current_block = if state.current_block == 0 {
-            self.state_service.set_current_block(latest_block).await?;
-            latest_block
-        } else {
-            state.current_block
-        };
-        self.reporter.update_state(current_block, latest_block, state.is_enabled);
-
-        Ok(latest_block)
-    }
-
-    async fn set_current_block(&self, block: i64, state: &ParserState) -> Result<(), Box<dyn Error + Send + Sync>> {
-        self.state_service.set_current_block(block).await?;
-        self.reporter.update_state(block, state.latest_block, state.is_enabled);
-        Ok(())
-    }
-
-    async fn run_block_plan(&self, plan: BlockPlan, state: &ParserState, timeout: Duration) -> Result<bool, Box<dyn Error + Send + Sync>> {
+    async fn run_block_plan(&self, plan: BlockPlan, state: &ParserState, latest_block: i64) -> Result<bool, Box<dyn Error + Send + Sync>> {
         let start = Instant::now();
         let blocks_desc = format!("{:?}", plan.range.blocks);
 
         match plan.kind {
             BlockPlanKind::Enqueue => {
                 self.stream_producer.publish_blocks(self.chain, &plan.range.blocks).await?;
-                self.set_current_block(plan.range.end_block, state).await?;
+                if !self.set_blocks(plan.range.end_block, latest_block, state).await? {
+                    return Ok(false);
+                }
 
                 info_with_fields!(
                     "block add to queue",
@@ -112,7 +102,9 @@ impl Parser {
 
         match self.parse_blocks(plan.range.blocks).await {
             Ok(result) => {
-                self.set_current_block(plan.range.end_block, state).await?;
+                if !self.set_blocks(plan.range.end_block, latest_block, state).await? {
+                    return Ok(false);
+                }
 
                 info_with_fields!(
                     "block complete",
@@ -124,8 +116,7 @@ impl Parser {
                 );
             }
             Err(error) => {
-                error_with_fields!("parser parse_block", &*error, chain = self.chain.as_ref(), blocks = blocks_desc);
-                self.sleep_or_shutdown(timeout).await;
+                self.sleep_or_shutdown(self.retry_after(&*error, state, &blocks_desc)).await;
                 return Ok(false);
             }
         }
@@ -133,24 +124,17 @@ impl Parser {
         Ok(!(state.timeout_between_blocks > 0 && self.sleep_or_shutdown(Duration::from_millis(state.timeout_between_blocks as u64)).await))
     }
 
-    async fn run_block_plans(&self, timeout: Duration) -> Result<(), Box<dyn Error + Send + Sync>> {
+    async fn run_block_plans(&self, mut state: ParserState, latest_block: i64) -> Result<(), Box<dyn Error + Send + Sync>> {
         let started = Instant::now();
         let mut processed_blocks = 0;
 
-        loop {
+        while let Some(plan) = plan_next_block(&state, state.current_block, latest_block) {
             if self.is_shutdown() {
                 break;
             }
 
-            let state = self.state_service.get_state().await?;
-            self.reporter.update_state(state.current_block, state.latest_block, state.is_enabled);
-
-            let Some(plan) = plan_next_block(&state, state.current_block, state.latest_block) else {
-                break;
-            };
-
             let block_count = plan.range.blocks.len() as i64;
-            if !self.run_block_plan(plan, &state, timeout).await? {
+            if !self.run_block_plan(plan, &state, latest_block).await? {
                 break;
             }
             processed_blocks += block_count;
@@ -158,12 +142,17 @@ impl Parser {
             if should_reload_catchup(processed_blocks, self.options.catchup_reload_interval, started.elapsed(), self.options.max_check) {
                 break;
             }
+
+            state = self.state_service.get_state().await?;
+            self.reporter.update_state(state.current_block, latest_block, state.is_enabled);
         }
 
         Ok(())
     }
 
     pub async fn start(&self) -> Result<(), Box<dyn Error + Send + Sync>> {
+        let mut latest_seen = LatestBlockSeen::default();
+
         loop {
             if self.is_shutdown() {
                 info_with_fields!("shutdown requested", chain = self.chain.as_ref());
@@ -171,27 +160,34 @@ impl Parser {
             }
 
             let state = self.state_service.get_state().await?;
-            self.reporter.update_state(state.current_block, state.latest_block, state.is_enabled);
-            let timeout = timeout_for_state(&state, self.options.min_check, self.options.max_check);
 
-            if !self.wait_if_disabled(&state, timeout).await {
+            if !state.is_enabled {
+                self.reporter.update_state(state.current_block, state.latest_block, state.is_enabled);
+                self.sleep_or_shutdown(self.options.max_check).await;
                 continue;
             }
 
-            let latest_block = match self.get_latest_block(&state).await {
-                Ok(block) => block,
+            let latest_block = match self.provider.get_block_latest_number().await {
+                Ok(block) => block as i64,
                 Err(error) => {
                     error_with_fields!("parser latest_block", &*error, chain = self.chain.as_ref());
                     self.sleep_or_shutdown(self.options.error_interval).await;
                     continue;
                 }
             };
+            let since_latest_block = latest_seen.observe(latest_block, Instant::now());
+            let current_block = if state.current_block == 0 { latest_block } else { state.current_block };
+            self.reporter.update_state(current_block, latest_block, state.is_enabled);
 
-            if state.current_block + state.await_blocks as i64 >= latest_block {
+            if current_block + state.await_blocks as i64 >= latest_block {
+                if (current_block, latest_block) != (state.current_block, state.latest_block) {
+                    self.set_blocks(current_block, latest_block, &state).await?;
+                }
+                let timeout = timeout_for_state(&state, since_latest_block, self.options.min_check, self.options.max_check);
                 info_with_fields!(
                     "parser ahead",
                     chain = self.chain.as_ref(),
-                    current_block = state.current_block,
+                    current_block = current_block,
                     latest_block = latest_block,
                     await_blocks = state.await_blocks,
                     next_check = DurationMs(timeout)
@@ -200,7 +196,7 @@ impl Parser {
                 continue;
             }
 
-            self.run_block_plans(timeout).await?;
+            self.run_block_plans(state, latest_block).await?;
         }
 
         info_with_fields!("parser stopped", chain = self.chain.as_ref());
@@ -209,24 +205,29 @@ impl Parser {
     }
 
     async fn parse_blocks(&self, blocks: Vec<u64>) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        let missing = missing_blocks(&self.fetched_blocks.lock().unwrap(), &blocks);
+        let missing = missing_blocks(&self.block_transactions.lock().unwrap(), &blocks);
         let results = self.provider.get_transactions_in_blocks(missing).await;
 
         let transactions = {
-            let mut fetched_blocks = self.fetched_blocks.lock().unwrap();
-            let mut failure = None;
+            let mut block_transactions = self.block_transactions.lock().unwrap();
+            let mut failure: Option<Box<dyn Error + Send + Sync>> = None;
             for (block, result) in results {
                 match result {
                     Ok(transactions) => {
-                        fetched_blocks.insert(block, transactions);
+                        block_transactions.insert(block, transactions);
                     }
-                    Err(error) => failure = failure.or(Some(error)),
+                    Err(error) => {
+                        failure = match failure {
+                            Some(existing) if !BlockNotAvailable::matches(&*existing) => Some(existing),
+                            _ => Some(error),
+                        }
+                    }
                 }
             }
             if let Some(error) = failure {
                 return Err(error);
             }
-            take_blocks(&mut fetched_blocks, &blocks)
+            take_blocks(&mut block_transactions, &blocks)
         };
         self.reporter.record_transactions(&transactions);
         let payload = TransactionsPayload::new_with_notify(self.chain, blocks, transactions);
@@ -234,14 +235,29 @@ impl Parser {
     }
 }
 
-fn missing_blocks<T>(fetched: &BTreeMap<u64, T>, blocks: &[u64]) -> Vec<u64> {
-    blocks.iter().copied().filter(|block| !fetched.contains_key(block)).collect()
+#[derive(Default)]
+struct LatestBlockSeen(Option<(i64, Instant)>);
+
+impl LatestBlockSeen {
+    fn observe(&mut self, block: i64, now: Instant) -> Duration {
+        match self.0 {
+            Some((seen, seen_at)) if block <= seen => now.saturating_duration_since(seen_at),
+            _ => {
+                self.0 = Some((block, now));
+                Duration::ZERO
+            }
+        }
+    }
 }
 
-fn take_blocks<T>(fetched: &mut BTreeMap<u64, Vec<T>>, blocks: &[u64]) -> Vec<T> {
-    let items = blocks.iter().filter_map(|block| fetched.remove(block)).flatten().collect();
+fn missing_blocks<T>(block_transactions: &BTreeMap<u64, T>, blocks: &[u64]) -> Vec<u64> {
+    blocks.iter().copied().filter(|block| !block_transactions.contains_key(block)).collect()
+}
+
+fn take_blocks<T>(block_transactions: &mut BTreeMap<u64, Vec<T>>, blocks: &[u64]) -> Vec<T> {
+    let items = blocks.iter().filter_map(|block| block_transactions.remove(block)).flatten().collect();
     if let Some(last) = blocks.iter().max() {
-        fetched.retain(|block, _| block > last);
+        block_transactions.retain(|block, _| block > last);
     }
     items
 }
@@ -334,17 +350,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_missing_blocks_skips_fetched() {
-        let fetched = BTreeMap::from([(11, vec!["b"])]);
+    fn test_latest_block_seen_times_from_first_sight() {
+        let start = Instant::now();
+        let mut seen = LatestBlockSeen::default();
 
-        assert_eq!(missing_blocks(&fetched, &[10, 11, 12]), vec![10, 12]);
+        assert_eq!(seen.observe(100, start), Duration::ZERO);
+        assert_eq!(seen.observe(100, start + Duration::from_secs(8)), Duration::from_secs(8));
+        assert_eq!(seen.observe(99, start + Duration::from_secs(9)), Duration::from_secs(9));
+        assert_eq!(seen.observe(101, start + Duration::from_secs(12)), Duration::ZERO);
+        assert_eq!(seen.observe(101, start + Duration::from_secs(13)), Duration::from_secs(1));
+    }
+
+    #[test]
+    fn test_missing_blocks_skips_blocks_in_memory() {
+        let block_transactions = BTreeMap::from([(11, vec!["b"])]);
+
+        assert_eq!(missing_blocks(&block_transactions, &[10, 11, 12]), vec![10, 12]);
     }
 
     #[test]
     fn test_take_blocks_in_block_order_and_drops_older() {
-        let mut fetched = BTreeMap::from([(8, vec!["stale"]), (12, vec!["c"]), (10, vec!["a"]), (11, vec!["b1", "b2"]), (13, vec!["next"])]);
+        let mut block_transactions = BTreeMap::from([(8, vec!["stale"]), (12, vec!["c"]), (10, vec!["a"]), (11, vec!["b1", "b2"]), (13, vec!["next"])]);
 
-        assert_eq!(take_blocks(&mut fetched, &[10, 11, 12]), vec!["a", "b1", "b2", "c"]);
-        assert_eq!(fetched, BTreeMap::from([(13, vec!["next"])]));
+        assert_eq!(take_blocks(&mut block_transactions, &[10, 11, 12]), vec!["a", "b1", "b2", "c"]);
+        assert_eq!(block_transactions, BTreeMap::from([(13, vec!["next"])]));
     }
 }

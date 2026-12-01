@@ -213,7 +213,8 @@
   <string name="errors_swap_no_quote_available">ไม่มีราคาเสนอให้ใช้งาน</string>
   <string name="errors_swap_not_supported_asset">ไม่รองรับสินทรัพย์นี้</string>
   <string name="errors_connections_no_supported_wallets">ไม่มีกระเป๋าเงินที่รองรับ</string>
-  <string name="errors_connections_unsupported_chain">ไม่รองรับโซ่ที่ให้มา</string>
+  <string name="errors_connections_unsupported_chain">การเชื่อมต่อนี้ต้องใช้เครือข่ายที่ไม่รองรับ</string>
+  <string name="errors_connections_unsupported_features">การเชื่อมต่อนี้ต้องใช้ฟีเจอร์ที่ไม่รองรับ</string>
   <string name="errors_authentication_unavailable">อุปกรณ์นี้ยังไม่ได้ตั้งค่าการยืนยันตัวตน เปิดไบโอเมตริกซ์หรือรหัสผ่านในการตั้งค่าอุปกรณ์</string>
   <string name="errors_authentication_locked_out">ลองไม่สำเร็จหลายครั้งเกินไป โปรดลองใหม่ภายหลัง</string>
   <string name="errors_authentication_failed">การยืนยันตัวตนล้มเหลว โปรดลองอีกครั้ง</string>
@@ -485,6 +486,7 @@
   <string name="info_estimated_confirmation_description">การประมาณนี้อ้างอิงจากค่าธรรมเนียมธุรกรรมและกิจกรรมปัจจุบันของเครือข่าย %1$s เวลายืนยันจริงอาจเปลี่ยนแปลงและไม่สามารถรับประกันได้</string>
   <string name="info_transaction_success_description">ธุรกรรมเสร็จสมบูรณ์และได้รับการยืนยันบนเครือข่ายแล้ว คุณสามารถตรวจสอบรายละเอียดเพื่อยืนยันสถานะได้</string>
   <string name="info_lock_time_description">เวลาล็อคหรือที่เรียกว่าช่วงปลดพันธะหรือยกเลิกการแช่แข็งคือระยะเวลาที่ไม่สามารถเข้าถึงสินทรัพย์ที่สเตคไว้ได้หลังจากที่คุณตัดสินใจเลิกสเตค</string>
+  <string name="info_stake_activating_description">ได้รับสเตกของคุณแล้วและกำลังเตรียมพร้อมเพื่อรับรางวัล สเตกจะเปลี่ยนเป็นใช้งานอยู่โดยคุณไม่ต้องทำอะไร ระยะเวลารอขึ้นอยู่กับเครือข่ายและผู้ให้บริการสเตกกิ้ง</string>
   <string name="info_price_impact_description">ผลกระทบต่อราคาคือการเปลี่ยนแปลงของราคาโทเค็นที่เกิดจากขนาดการซื้อขายของคุณ ผลกระทบต่อราคาที่สูงขึ้นหมายความว่าคุณได้รับโทเค็นน้อยลงเนื่องจากสภาพคล่องต่ำหรือขนาดคำสั่งซื้อที่ใหญ่</string>
   <string name="info_slippage_description">ความสลิปเพจหมายถึงความแตกต่างระหว่างราคาที่คาดหวังของการซื้อขายและราคาจริงที่ดำเนินการ</string>
   <string name="info_asset_status_unverified_description">โทเค็นที่ไม่ได้รับการตรวจสอบนั้นไม่ได้รับการตรวจสอบอย่างเพียงพอโดยบริการบุคคลที่สามที่เชื่อถือได้ โทเค็นเหล่านี้อาจปรากฏในกระเป๋าเงินของคุณเนื่องจากการส่งทางอากาศ การโอน หรือการนำเข้าด้วยตนเอง</string>
@@ -593,7 +595,7 @@
   <string name="rewards_share_text">เข้าร่วม Gem Wallet ใช้ลิงก์แนะนำของฉันเพื่อรับรางวัล: %1$s</string>
   <string name="rewards_my_referral_code">รหัสแนะนำของฉัน</string>
   <string name="rewards_invite_friends_title">เชิญเพื่อนๆ</string>
-  <string name="rewards_invite_friends_description">รับ %1$s คะแนนสำหรับเพื่อนแต่ละคนที่เข้าร่วม</string>
+  <string name="rewards_invite_friends_description">รับ %1$s สำหรับเพื่อนแต่ละคนที่เข้าร่วม</string>
   <string name="rewards_referral_code">รหัสแนะนำ</string>
   <string name="rewards_invited_by">ได้รับเชิญจาก</string>
   <string name="rewards_points">คะแนน</string>

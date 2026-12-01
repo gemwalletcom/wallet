@@ -4,7 +4,7 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use cacher::{AccessTokenCacherClient, CacherClient, SafeScanTarget, ScanSafeCacher};
+use cacher::{AccessTokenCacherClient, CacherClient, SafeScanTarget};
 use futures::future;
 use gem_reqwest::ReqwestClient;
 use gem_tracing::{error_with_fields, info_with_fields};
@@ -24,20 +24,20 @@ pub trait ScanMetrics: Send + Sync {
 }
 
 pub fn scan_providers(settings: &Settings, cacher: CacherClient, timeout: Duration) -> Result<TransactionScanProviders, Box<dyn Error + Send + Sync>> {
-    let config = ScanProviderConfig::new(&settings.security, timeout);
+    let config = ScanProviderConfig::new(settings, timeout);
     ScanProviderFactory::new_transaction_providers(&config, Arc::new(AccessTokenCacherClient::new(cacher, GoPlusProvider::<ReqwestClient>::NAME)))
 }
 
 pub struct ScanClient {
     repository: Arc<dyn Repository>,
     config_cacher: Arc<ConfigCacher>,
-    safe_targets: Arc<dyn ScanSafeCacher>,
+    safe_targets: CacherClient,
     providers: TransactionScanProviders,
     metrics: Arc<dyn ScanMetrics>,
 }
 
 impl ScanClient {
-    pub(crate) fn new(repository: Arc<dyn Repository>, config_cacher: Arc<ConfigCacher>, safe_targets: Arc<dyn ScanSafeCacher>, providers: TransactionScanProviders, metrics: Arc<dyn ScanMetrics>) -> Self {
+    pub(crate) fn new(repository: Arc<dyn Repository>, config_cacher: Arc<ConfigCacher>, safe_targets: CacherClient, providers: TransactionScanProviders, metrics: Arc<dyn ScanMetrics>) -> Self {
         Self {
             repository,
             config_cacher,

@@ -2,7 +2,7 @@ use std::error::Error;
 use std::sync::Arc;
 
 use super::repository::Repository;
-use cacher::DeviceStreamCacher;
+use cacher::CacherClient;
 use localizer::LanguageLocalizer;
 use primitives::{Device, StreamEvent, SupportMessage, SupportStreamEvent, SupportTypingStatus};
 use push_notification::{GorushNotification, PushNotification, PushNotificationSupport, PushNotificationTypes};
@@ -21,11 +21,11 @@ pub struct SupportWebhookResult {
 pub struct SupportClient {
     repository: Arc<dyn Repository>,
     stream_producer: Arc<dyn StreamProducerQueue>,
-    device_stream: Arc<dyn DeviceStreamCacher>,
+    device_stream: CacherClient,
 }
 
 impl SupportClient {
-    pub(crate) fn new(repository: Arc<dyn Repository>, stream_producer: Arc<dyn StreamProducerQueue>, device_stream: Arc<dyn DeviceStreamCacher>) -> Self {
+    pub(crate) fn new(repository: Arc<dyn Repository>, stream_producer: Arc<dyn StreamProducerQueue>, device_stream: CacherClient) -> Self {
         Self { repository, stream_producer, device_stream }
     }
 
@@ -69,7 +69,7 @@ impl SupportClient {
             return None;
         }
 
-        let title = LanguageLocalizer::new_with_language(device.locale.as_ref()).notification_support_new_message_title();
+        let title = LanguageLocalizer::new_with_language(device.locale.as_ref()).support_new_message_title();
         let message = support_message_notification_text(payload.content.as_deref().unwrap_or_default());
         let data = PushNotification {
             notification_type: PushNotificationTypes::Support,

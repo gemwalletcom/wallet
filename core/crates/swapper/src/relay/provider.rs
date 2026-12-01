@@ -19,7 +19,7 @@ use super::{
     solana, ton,
 };
 use crate::{
-    Contracts, FetchQuoteData, ProviderType, Quote, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData,
+    Contracts, QuoteDataInput, ProviderType, Quote, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData,
     approval::check_token_approval,
     client_factory::create_ton_client,
     config::get_swap_proxy_url,
@@ -123,7 +123,7 @@ where
         })
     }
 
-    async fn get_quote_data(&self, quote: &Quote, _data: FetchQuoteData) -> Result<SwapperQuoteData, SwapperError> {
+    async fn get_quote_data(&self, quote: &Quote, _data: QuoteDataInput) -> Result<SwapperQuoteData, SwapperError> {
         let response: RelayQuoteResponse = quote.route_data()?;
 
         let from_asset_id = quote.request.from_asset.asset_id();
@@ -283,7 +283,7 @@ mod tests {
         }];
         let relay = Relay::new(Arc::new(ProviderMock::new(String::new())));
         assert_eq!(relay.amount_mode(&quote.request), SwapAmountMode::Flexible);
-        let data = relay.get_quote_data(&quote, FetchQuoteData::None).await.unwrap();
+        let data = relay.get_quote_data(&quote, QuoteDataInput::None).await.unwrap();
         assert_eq!(
             (data.to.as_str(), data.value, data.data_type, data.memo),
             ("bc1qa0z550eacdsxytnxf9yk7xvvhqzqvlx2tl44z2", quote.from_value, SwapQuoteDataType::Transfer, None)
@@ -331,7 +331,7 @@ mod tests {
         quote.request.wallet_address = "TW1dU4L3eNm7Lw8WvieLKEHpXWAussRG9Z".to_string();
 
         let relay = Relay::new(Arc::new(ProviderMock::mock_tron_constant_result("0")));
-        let quote_data = relay.get_quote_data(&quote, FetchQuoteData::None).await?;
+        let quote_data = relay.get_quote_data(&quote, QuoteDataInput::None).await?;
         let approval = quote_data.approval.unwrap();
         assert_eq!(quote_data.to, "TXtEs6t2oUWQsNos7m68gbHdE9Q5n6x2oN");
         assert_eq!(approval.token, TRON_USDT_TOKEN_ID);
@@ -341,7 +341,7 @@ mod tests {
         assert_eq!(quote_data.gas_limit, Some(DEFAULT_TRON_SWAP_ENERGY_LIMIT.to_string()));
 
         let relay = Relay::new(Arc::new(ProviderMock::mock_tron_constant_result("f4240")));
-        let quote_data = relay.get_quote_data(&quote, FetchQuoteData::None).await?;
+        let quote_data = relay.get_quote_data(&quote, QuoteDataInput::None).await?;
         assert!(quote_data.approval.is_none());
         assert!(quote_data.gas_limit.is_none());
 
@@ -356,7 +356,7 @@ mod tests {
         }];
         native_quote.request.wallet_address = quote.request.wallet_address.clone();
         native_quote.from_value = native_quote.request.value.clone();
-        let quote_data = relay.get_quote_data(&native_quote, FetchQuoteData::None).await?;
+        let quote_data = relay.get_quote_data(&native_quote, QuoteDataInput::None).await?;
         assert_eq!(quote_data.value, native_quote.from_value);
         assert!(quote_data.approval.is_none());
 
@@ -368,8 +368,9 @@ mod tests {
 mod swap_integration_tests {
     use super::*;
     use crate::testkit::mock_quote;
-    use crate::{SwapperQuoteAsset, models::Options};
+    use crate::{SwapperQuoteAsset, client_factory::create_client_with_chain, models::Options};
     use gem_reqwest::NativeProvider;
+    use gem_solana::SolanaClient;
     use primitives::Chain;
     use primitives::{
         AssetId,
@@ -391,7 +392,7 @@ mod swap_integration_tests {
             options: Options::default(),
         };
         let quote = relay.get_quote(&request).await?;
-        let data = relay.get_quote_data(&quote, FetchQuoteData::None).await?;
+        let data = relay.get_quote_data(&quote, QuoteDataInput::None).await?;
         assert_eq!(quote.from_value, request.value);
         assert!(quote.to_value > BigUint::ZERO);
         assert_eq!((data.value, data.data_type, data.approval), (quote.from_value, SwapQuoteDataType::Transfer, None));
@@ -416,7 +417,7 @@ mod swap_integration_tests {
         };
 
         let quote = relay.get_quote(&request).await?;
-        let quote_data = relay.get_quote_data(&quote, FetchQuoteData::None).await?;
+        let quote_data = relay.get_quote_data(&quote, QuoteDataInput::None).await?;
 
         println!("quote: from_value={}, to_value={}", quote.from_value, quote.to_value);
         println!("quote_data: to={}, value={}, data_len={}", quote_data.to, quote_data.value, quote_data.data.len());
@@ -486,47 +487,38 @@ mod swap_integration_tests {
     #[tokio::test]
     async fn test_relay_solana_live() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let provider = Arc::new(NativeProvider::default());
-        let relay = Relay::new(provider);
+        let relay = Relay::new(provider.clone());
+        let client = SolanaClient::new(create_client_with_chain(provider, Chain::Solana)?);
+        let wallet_address = "A21o4asMbFHYadqXdLusT9Bvx9xaC5YV9gcaidjqtdXC";
+        let destination_address = "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7";
 
-        let request = QuoteRequest {
-            from_asset: SwapperQuoteAsset::from(AssetId::from_chain(Chain::Solana)),
-            to_asset: SwapperQuoteAsset::from(BASE_USDC_ASSET_ID.clone()),
-            wallet_address: "7g2rVN8fAAQdPh1mkajpvELqYa3gWvFXJsBLnKfEQfqy".to_string(),
-            destination_address: "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7".to_string(),
-            value: BigUint::from(100000000u64),
-            options: Options::default(),
-        };
+        for (from_asset, value) in [(AssetId::from_chain(Chain::Solana), 20_000_000u64), (SOLANA_USDT_ASSET_ID.clone(), 500_000)] {
+            let request = QuoteRequest {
+                from_asset: SwapperQuoteAsset::from(from_asset),
+                to_asset: SwapperQuoteAsset::from(BASE_USDC_ASSET_ID.clone()),
+                wallet_address: wallet_address.to_string(),
+                destination_address: destination_address.to_string(),
+                value: BigUint::from(value),
+                options: Options::default(),
+            };
+            let quote = relay.get_quote(&request).await?;
+            assert_eq!(quote.from_value, request.value);
+            assert!(quote.to_value > BigUint::ZERO);
 
-        let quote = relay.get_quote(&request).await?;
-        assert_eq!(quote.from_value, request.value);
-        assert!(quote.to_value > BigUint::ZERO);
-
-        let quote_data = relay.get_quote_data(&quote, FetchQuoteData::None).await?;
-        println!("solana transaction: {}", quote_data.data);
-        let transaction = gem_solana::decode_transaction(&quote_data.data)?;
-        assert_eq!(transaction.num_required_signatures(), 1);
-        assert!(quote_data.gas_limit.is_some());
-        assert!(quote_data.approval.is_none());
-
-        let usdt_request = QuoteRequest {
-            from_asset: SwapperQuoteAsset::from(SOLANA_USDT_ASSET_ID.clone()),
-            to_asset: SwapperQuoteAsset::from(BASE_USDC_ASSET_ID.clone()),
-            wallet_address: "A21o4asMbFHYadqXdLusT9Bvx9xaC5YV9gcaidjqtdXC".to_string(),
-            destination_address: "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7".to_string(),
-            value: BigUint::from(20000000u64),
-            options: Options::default(),
-        };
-        let quote = relay.get_quote(&usdt_request).await?;
-        assert_eq!(quote.from_value, usdt_request.value);
-        let quote_data = relay.get_quote_data(&quote, FetchQuoteData::None).await?;
-        assert!(gem_solana::decode_transaction(&quote_data.data).is_ok());
-        assert!(quote_data.approval.is_none());
+            let quote_data = relay.get_quote_data(&quote, QuoteDataInput::None).await?;
+            let transaction = gem_solana::decode_transaction(&quote_data.data)?;
+            assert_eq!(transaction.num_required_signatures(), 1);
+            assert!(quote_data.gas_limit.is_some());
+            assert_eq!(quote_data.gas_limit, transaction.get_compute_unit_limit().map(|limit| limit.to_string()));
+            assert!(quote_data.approval.is_none());
+            assert_eq!(client.simulate_encoded_transaction(&quote_data.data).await?.err, None);
+        }
 
         let reverse_request = QuoteRequest {
             from_asset: SwapperQuoteAsset::from(BASE_USDC_ASSET_ID.clone()),
             to_asset: SwapperQuoteAsset::from(SOLANA_USDC_ASSET_ID.clone()),
-            wallet_address: "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7".to_string(),
-            destination_address: request.wallet_address.clone(),
+            wallet_address: destination_address.to_string(),
+            destination_address: wallet_address.to_string(),
             value: BigUint::from(10000000u64),
             options: Options::default(),
         };
@@ -555,7 +547,7 @@ mod swap_integration_tests {
         assert_eq!(quote.from_value, request.value);
         assert!(quote.to_value > BigUint::ZERO);
 
-        let quote_data = relay.get_quote_data(&quote, FetchQuoteData::None).await?;
+        let quote_data = relay.get_quote_data(&quote, QuoteDataInput::None).await?;
         println!("ton quote_data: to={}, value={}, data={}", quote_data.to, quote_data.value, quote_data.data);
         assert!(quote_data.to.starts_with("EQ"));
         assert_eq!(quote_data.value, request.value);
@@ -597,7 +589,7 @@ mod swap_integration_tests {
         };
 
         let quote = relay.get_quote(&request).await?;
-        let quote_data = relay.get_quote_data(&quote, FetchQuoteData::None).await?;
+        let quote_data = relay.get_quote_data(&quote, QuoteDataInput::None).await?;
 
         println!("quote: from_value={}, to_value={}", quote.from_value, quote.to_value);
         println!("quote_data: to={}, value={}, data_len={}", quote_data.to, quote_data.value, quote_data.data.len());
@@ -624,7 +616,7 @@ mod swap_integration_tests {
         };
 
         let quote = relay.get_quote(&request).await?;
-        let quote_data = relay.get_quote_data(&quote, FetchQuoteData::None).await?;
+        let quote_data = relay.get_quote_data(&quote, QuoteDataInput::None).await?;
 
         println!("quote: from_value={}, to_value={}", quote.from_value, quote.to_value);
         println!("quote_data: to={}, value={}, gas_limit={:?}", quote_data.to, quote_data.value, quote_data.gas_limit);
@@ -650,7 +642,7 @@ mod swap_integration_tests {
         };
 
         let quote = relay.get_quote(&request).await?;
-        let quote_data = relay.get_quote_data(&quote, FetchQuoteData::None).await?;
+        let quote_data = relay.get_quote_data(&quote, QuoteDataInput::None).await?;
 
         println!("quote: from_value={}, to_value={}", quote.from_value, quote.to_value);
         println!("quote_data: to={}, value={}, data_len={}", quote_data.to, quote_data.value, quote_data.data.len());
@@ -675,7 +667,7 @@ mod swap_integration_tests {
         };
 
         let quote = relay.get_quote(&request).await?;
-        let quote_data = relay.get_quote_data(&quote, FetchQuoteData::None).await?;
+        let quote_data = relay.get_quote_data(&quote, QuoteDataInput::None).await?;
 
         assert!(quote.to_value > BigUint::ZERO);
         assert_eq!(quote_data.value, request.value);
@@ -695,7 +687,7 @@ mod swap_integration_tests {
         };
 
         let quote = relay.get_quote(&request).await?;
-        let quote_data = relay.get_quote_data(&quote, FetchQuoteData::None).await?;
+        let quote_data = relay.get_quote_data(&quote, QuoteDataInput::None).await?;
 
         assert_eq!(quote_data.value, BigUint::from(0u64));
         assert!(!quote_data.to.is_empty());

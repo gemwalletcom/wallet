@@ -5,12 +5,13 @@ use gem_reqwest::ReqwestClient;
 use primitives::AccessTokenCacher;
 
 use crate::config::ScanProviderConfig;
-use crate::providers::{goplus::GoPlusProvider, hashdit::HashDitProvider, jupiter::JupiterProvider, tronscan::TronscanProvider};
+use crate::providers::{blockscout::BlockscoutProvider, goplus::GoPlusProvider, hashdit::HashDitProvider, jupiter::JupiterProvider, tronscan::TronscanProvider};
 use crate::{TokenScanProviders, TransactionScanProviders};
 
 pub struct ScanProviderFactory;
 
 struct ScanProviders {
+    blockscout: Arc<BlockscoutProvider<ReqwestClient>>,
     goplus: Arc<GoPlusProvider<ReqwestClient>>,
     hashdit: Arc<HashDitProvider<ReqwestClient>>,
     jupiter: Arc<JupiterProvider<ReqwestClient>>,
@@ -22,6 +23,7 @@ impl ScanProviders {
         let client = gem_reqwest::builder().timeout(config.timeout).build()?;
         let remote = |config: &gem_client::RemoteProviderConfig| ReqwestClient::new(config.url.clone(), client.clone());
         Ok(Self {
+            blockscout: Arc::new(BlockscoutProvider::new(remote(&config.blockscout), &config.blockscout.key)),
             goplus: Arc::new(GoPlusProvider::new(
                 ReqwestClient::new(config.goplus.url.clone(), client.clone()),
                 &config.goplus.public_key,
@@ -40,7 +42,7 @@ impl ScanProviderFactory {
         let providers = ScanProviders::new(config, access_token_cacher)?;
         Ok(TransactionScanProviders {
             addresses: vec![providers.goplus, providers.hashdit.clone(), providers.tronscan],
-            poisoning: vec![providers.hashdit.clone()],
+            poisoning: vec![providers.hashdit.clone(), providers.blockscout],
             websites: vec![providers.hashdit],
         })
     }

@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use crate::ConfigCacher;
 use crate::transactions::{CheckSchedule, TransactionQueue, TransactionQueueGroup, TransactionQueueMetrics};
-use cacher::PendingTransactionsCacher;
+use cacher::CacherClient;
 use chain_providers::{ChainProviders, TransactionIdRequest};
 use config_keys::{ConfigKey, ConfigParamKey};
 use futures::{StreamExt, TryStreamExt, future::try_join_all, stream};
@@ -46,7 +46,7 @@ impl PendingTransactionsUpdaterConfig {
 
 pub struct PendingTransactionsUpdater {
     providers: Arc<ChainProviders>,
-    pending: Arc<dyn PendingTransactionsCacher>,
+    pending: CacherClient,
     stream_producer: Arc<dyn StreamProducerQueue>,
     repository: Arc<dyn Repository>,
     config: PendingTransactionsUpdaterConfig,
@@ -57,7 +57,7 @@ pub struct PendingTransactionsUpdater {
 impl PendingTransactionsUpdater {
     pub(crate) fn new(
         providers: Arc<ChainProviders>,
-        pending: Arc<dyn PendingTransactionsCacher>,
+        pending: CacherClient,
         stream_producer: Arc<dyn StreamProducerQueue>,
         repository: Arc<dyn Repository>,
         config: PendingTransactionsUpdaterConfig,
@@ -142,7 +142,12 @@ impl PendingTransactionsUpdater {
         match self.providers.get_transaction_by_hash(TransactionIdRequest::new(chain, identifier.to_string(), None)).await {
             Ok(Some(transaction)) => {
                 info_with_fields!("pending loaded", chain = chain.as_ref(), identifier = identifier, elapsed = elapsed, latency = DurationMs(start.elapsed()));
+                let state = transaction.state;
                 self.stream_producer.publish_transactions(TransactionsPayload::new_with_notify(chain, vec![], vec![transaction])).await?;
+                if state.is_completed() {
+                    self.metrics.record_completion(TransactionQueue::Pending, TransactionQueueGroup::new(chain, None), None, elapsed_duration);
+                    return Ok(true);
+                }
                 Ok(false)
             }
             Ok(None) => {
