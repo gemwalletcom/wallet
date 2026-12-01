@@ -138,6 +138,7 @@ archive-release: clean
     -jobs {{BUILD_THREADS}} \
     CODE_SIGNING_ALLOWED=NO \
     SWIFT_OPTIMIZATION_LEVEL=-Osize \
+    SWIFT_COMPILATION_MODE=wholemodule \
     archive | xcbeautify {{XCBEAUTIFY_ARGS}}
 
 show-simulator:
