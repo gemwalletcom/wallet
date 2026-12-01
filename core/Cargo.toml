@@ -1,5 +1,5 @@
 [workspace.package]
-version = "2.114.105"
+version = "2.114.106"
 edition = "2024"
 license = "MIT"
 
