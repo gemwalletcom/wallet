@@ -53,7 +53,9 @@ The App Store copy goes second. `--app-store` accepts what the store adds or rew
 - An `Info.plist` at the root that differs only in `DTAppStoreToolsBuild` and `UISupportedDevices`. Any other key is a difference and is printed.
 - An `Assets.car` the store thinned for one device: every rendition it holds is in the published catalog.
 
-The store re-signs the executable and encrypts its code. A copy as downloaded still has that range encrypted: the script compares everything else in the executable, reports how many bytes it could not compare, and exits with 2. A decrypted copy is compared in full.
+The store re-signs the executable and encrypts its code, and a copy as downloaded still has that range encrypted. No decryption is needed to check it: the signature of the store copy keeps a hash of every 4 KB page of the code as it was before encryption. The script hashes the same pages of the published app and compares them with those hashes, and compares everything outside the encrypted range byte for byte. A page that differs makes the executable `DIFFERENT`, with the number of pages.
+
+The script reads those hashes and does not check who signed the copy, so take the App Store copy from the store yourself. When a copy has no such hashes, or both copies are encrypted, the script compares everything else in the executable, reports how many bytes it could not compare, and exits with 2. A decrypted copy is compared in full.
 
 ## Build on GitHub
 
@@ -70,6 +72,7 @@ The [iOS Reproducible Build](../../.github/workflows/ios-reproducible.yml) workf
 - Whatever an IPA holds outside the app bundle, such as `Symbols/`.
 - Bytes in an `Assets.car` that `assetutil` does not list.
 - File permissions other than the executable one.
+- That the signature in an App Store copy is Apple's. The check of the encrypted code relies on the hashes in that signature and does not verify the signature itself.
 
 ## Layout
 
@@ -78,6 +81,8 @@ The [iOS Reproducible Build](../../.github/workflows/ios-reproducible.yml) workf
 | `build.sh` | Copies the checked-out commit to the build folder, builds the Rust library and archives the `Gem` scheme unsigned |
 | `compare.py <app> <app>` | The checks above: decides the status of each file, prints the report and sets the exit code |
 | `lib/bundle.py` | Reads an `.ipa` or an `.app` folder into its files and refuses the ones named above |
-| `lib/macho.py` | Compares two executables outside the code signature and the encrypted range, and names the sections that differ |
+| `lib/macho.py` | Compares two executables outside the code signature, checks an encrypted range against the hashes in the signature, and names the sections that differ |
+| `lib/code_signature.py` | Reads the page hashes a signature keeps of the code before encryption |
+| `lib/records.py` | Reads and writes the fixed-size records of both formats |
 | `lib/catalog.py` | Lists the renditions of an `Assets.car` through `assetutil` |
 | `lib/property_list.py` | Names the keys of two property lists whose values differ |

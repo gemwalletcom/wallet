@@ -47,7 +47,11 @@ def compare_executables(first, second):
     comparison = macho.compare(first, second)
     if not comparison.same:
         return Result(DIFFERENT, comparison.differences, comparison.encrypted)
-    details = [f"{comparison.encrypted} bytes of encrypted code not compared"] if comparison.encrypted else []
+    details = []
+    if comparison.checked:
+        details.append(f"{comparison.checked} bytes of encrypted code match {macho.SIGNED_HASHES}")
+    if comparison.encrypted:
+        details.append(f"{comparison.encrypted} bytes of encrypted code not compared")
     return Result(SAME_OUTSIDE_SIGNATURE, details, comparison.encrypted)
 
 
