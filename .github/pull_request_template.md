@@ -4,11 +4,11 @@
 |---|---|---|---|
 | | | | |
 
-**Why:** <!-- What is wrong today, as the user or the code meets it, with one concrete case: the amount, screen or network. For a refactor, the rule written twice or the code nothing calls. For a feature, what the user could not do. -->
+**Why:** <!-- What goes wrong today, in a few plain sentences or numbered steps a reader can retell, with one concrete case: the amount, screen or network. For a refactor, the rule written twice or the code nothing calls. For a feature, what the user could not do. -->
 
-**What changed:** <!-- What is true now. One sentence per independent change; a numbered list in reading order when there are several or the diff is large. Name the precedent it follows ("as iOS already does"). End with "No behavior change" when that is so. -->
+**What changed:** <!-- The fix in a sentence: what happens now, not the function that changed. One sentence per independent change; a numbered list in reading order when there are several or the diff is large. Name the precedent it follows ("as iOS already does"). End with "No behavior change" when that is so. -->
 
-**Proof:** <!-- One result per Proof of Done row (skills/quality-checks.md): the test that fails on main, a live transaction, before and after numbers. What was not run, in one line. A result, not the commands that produced it. -->
+**Proof:** <!-- What was tested, one result per Proof of Done row (skills/quality-checks.md): the test that fails on main, a live transaction, before and after numbers. What was not run, in one line. A result, not the commands that produced it. -->
 
 <!-- Required when a screen changes: the same screen and state on main and on this branch, cropped to what changed, one row per affected platform. Attach the images through GitHub's form so GitHub hosts them; never commit one, and never capture a secret screen. A new screen has no Before; write "not run" in a cell not captured. Delete the table when no screen changes. -->
 
