@@ -1,7 +1,7 @@
 use alloy_primitives::{Address, U256};
 use chain_primitives::{BalanceDiff, SwapMapper};
 use gem_evm::contracts::{IOkxDexRouter, ISunSwapReferralVault, OkxCommission};
-use num_bigint::{BigInt, BigUint};
+use num_bigint::BigUint;
 use primitives::{
     Address as _, AssetId, DateTime, SwapProvider, Transaction, TransactionResourceTypeMetadata, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType,
     chain::Chain,
@@ -11,13 +11,12 @@ use primitives::{
     swap::TRON_REFERRAL_ADDRESS,
 };
 use serde_json::Value;
-use std::collections::HashMap;
 use std::error::Error;
 use std::str::FromStr;
 
 use crate::address::TronAddress;
 use crate::models::{BlockTransactions, ContractParameterValue, InternalTransaction, Transaction as TronTransaction, TransactionReceiptData, TronContractType, TronLog, TronTransactionBroadcast};
-use crate::provider::balance_diff::{decode_token_transfer, internal_transaction_deltas, token_balance_deltas};
+use crate::provider::balance_diff::{balance_deltas, decode_token_transfer};
 use crate::trc20;
 
 fn decode_hex_message(hex_str: &str) -> String {
@@ -31,29 +30,9 @@ fn resource_type_metadata(resource: Option<&str>) -> Option<Value> {
 
 fn tron_swap_metadata(chain: Chain, owner: &TronAddress, contract: Option<&str>, call_value: Option<u64>, logs: &[TronLog], internal_transactions: &[InternalTransaction]) -> Option<TransactionSwapMetadata> {
     let provider = swap_provider(contract, logs);
-    let mut deltas: HashMap<Option<String>, BigInt> = HashMap::new();
-
-    for (token, delta) in token_balance_deltas(logs, owner) {
-        *deltas.entry(Some(token)).or_default() += delta;
-    }
-
-    for (token_id, delta) in internal_transaction_deltas(internal_transactions, owner) {
-        *deltas.entry(token_id).or_default() += delta;
-    }
-
-    if let Some(call_value) = call_value.filter(|value| *value > 0) {
-        *deltas.entry(None).or_default() -= BigInt::from(call_value);
-    }
-
-    let balance_diffs: Vec<BalanceDiff> = deltas
+    let balance_diffs: Vec<BalanceDiff> = balance_deltas(owner, call_value, logs, internal_transactions)
         .into_iter()
-        .map(|(token, diff)| BalanceDiff {
-            asset_id: match token {
-                Some(token) => AssetId { chain, token_id: Some(token) },
-                None => chain.as_asset_id(),
-            },
-            diff,
-        })
+        .map(|(token, diff)| BalanceDiff { asset_id: AssetId::from(chain, token), diff })
         .collect();
 
     SwapMapper::map_swap(&balance_diffs, &BigUint::from(0u8), &chain.as_asset_id(), provider).map(|swap| swap.with_referral_fee(referral_fee(chain, owner, logs)))
