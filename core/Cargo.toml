@@ -114,7 +114,7 @@ bip39 = { version = "3.0.0", default-features = false, features = ["zeroize"] }
 blake2 = { version = "0.11.0" }
 chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
 ctr = { version = "0.10.1" }
-curve25519-dalek = { version = "5.0.0" }
+curve25519-dalek = { version = "5.1.0" }
 ed25519-dalek = { version = "3.0.0", default-features = false }
 getrandom = { version = "0.4.3" }
 hmac = { version = "0.13.0" }

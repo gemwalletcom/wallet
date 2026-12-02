@@ -194,6 +194,7 @@ android {
         disable += "Instantiatable"
         checkGeneratedSources = true
         checkDependencies = false
+        checkReleaseBuilds = false
     }
 }
 

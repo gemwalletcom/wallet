@@ -39,10 +39,10 @@ F-Droid runs this check on every release: its servers rebuild the `fdroid` chann
 | File | Runs | Does |
 | --- | --- | --- |
 | `docker.sh <channel>...` | anywhere with Docker | Builds the image, then runs it on the checked-out commit |
-| `Dockerfile` | | The toolchain image: Ubuntu by digest, the JDK, `rustup` and Android command-line tools by checksum, the NDK, the SDK build tools and platform, the Gradle distribution, and `init.sh` |
+| `Dockerfile` | | The toolchain image: Ubuntu by digest, the JDK and Android command-line tools by checksum, the NDK, the SDK build tools and platform, the Gradle distribution, and `init.sh` |
 | `entrypoint.sh` | in the container | Unpacks the commit, builds each channel and hands the files back |
-| `init.sh` | on Linux | Installs the Rust toolchain the root `rust-toolchain.toml` names, and `cargo-ndk` |
+| `init.sh` | on Linux | Installs `rustup` by checksum when it is missing, the Rust toolchain the root `rust-toolchain.toml` names, and `cargo-ndk` |
 | `build.sh <channel>` | on Linux | One channel's Gradle build, unsigned, with the path remap that keeps build paths out of `libgemstone.so` |
-| `versions.sh` | sourced | The `cargo-ndk` version |
+| `versions.sh` | sourced | The `cargo-ndk` version, and the `rustup` installer with its checksum |
 | `fdroid/init.sh`, `fdroid/build.sh` | on F-Droid's build server | The entry points F-Droid's recipe names; they call `init.sh` and `build.sh fdroid` |
 | `compare.py <apk> <apk>` | anywhere with Python 3 | The check above |
