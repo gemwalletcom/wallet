@@ -20,13 +20,13 @@ struct AssetFiatValuesQueryTests {
                 .mock(assetId: usdt, available: 4),
             ],
         )
-        try PriceStore(db: db).saveRatesAndPrices([FiatRate(symbol: .usd, rate: 1)], conversion: nil, prices: [])
-        try PriceStore(db: db).updatePrices([.mock(assetId: AssetId(chain: .ethereum), price: 1100, priceChangePercentage24h: 10)])
+        try PriceStore(db: db).saveRatesAndPrices([FiatRate(symbol: .jpy, rate: 150)], conversion: nil, prices: [])
+        try PriceStore(db: db).updatePrices([.mock(assetId: AssetId(chain: .ethereum), price: 1100, priceChangePercentage24h: 10, rate: 150)])
 
         try db.dbPool.read { db in
             let result = try AssetFiatValuesQuery(walletId: .mock()).fetch(db)
 
-            #expect(result.contains(AssetFiatValue(assetId: AssetId(chain: .ethereum), amount: 3, price: 1100, priceChangePercentage24h: 10)))
+            #expect(result.contains(AssetFiatValue(assetId: AssetId(chain: .ethereum), amount: 3, price: 165_000, priceChangePercentage24h: 10)))
             #expect(result.filter { $0.price == 0 }.map(\.amount).sorted() == [0, 1, 2, 4])
         }
     }
@@ -74,11 +74,11 @@ struct AssetFiatValuesQueryTests {
                 .mock(assetId: perpetual.id, available: 50, reserved: 25),
             ],
         )
-        try PriceStore(db: db).saveRatesAndPrices([.mock()], conversion: nil, prices: [])
+        try PriceStore(db: db).saveRatesAndPrices([.mock(symbol: .jpy, rate: 150)], conversion: nil, prices: [])
         try PriceStore(db: db).updatePrices([
             .mock(assetId: ethereum.id, price: 100, priceChangePercentage24h: 0),
             .mock(assetId: bnb.id, price: 1000, priceChangePercentage24h: 0),
-            .mock(assetId: perpetual.id, price: 0.92, priceChangePercentage24h: 0),
+            .mock(assetId: perpetual.id, price: 0.92, priceChangePercentage24h: 0, rate: 150),
         ])
         try BalanceStore(db: db).setConfiguration(walletId: .mock(), assetIds: [bnb.id, perpetual.id], configuration: .disabled)
 
@@ -87,7 +87,7 @@ struct AssetFiatValuesQueryTests {
 
             #expect(result?.balance.available == 50)
             #expect(result?.balance.reserved == 25)
-            #expect(result?.price == 0.92, "the collateral carries the stored price, converted like every other asset")
+            #expect(result?.price == 138, "the collateral carries the stored price, converted like every other asset")
         }
     }
 }

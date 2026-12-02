@@ -106,7 +106,7 @@ public final class GemPerpetualServiceMock: GemPerpetualServiceProtocol, @unchec
         updatedAt
     }
 
-    public func syncEnablement(wallet _: Gemstone.Wallet?) async throws -> Bool {
+    public func syncEnablement(wallet: Gemstone.Wallet?) async throws -> Bool {
         if let enablementError {
             throw enablementError
         }
@@ -117,7 +117,7 @@ public final class GemPerpetualServiceMock: GemPerpetualServiceProtocol, @unchec
         if updatedAt == nil {
             try await syncMarkets(chain: "hypercore")
         }
-        return connects
+        return wallet != nil && connects
     }
 
     private func syncMarketsIfNeeded(chain: Gemstone.Chain, trigger: Gemstone.GemMarketsRefreshTrigger) async throws -> Bool {

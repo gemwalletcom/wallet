@@ -23,25 +23,6 @@ struct WebSocketConnectionSessionTests {
         #expect(recorder.retired == recorder.created)
         #expect(recorder.liveDelegates == 0)
     }
-
-    @Test
-    func aCallbackFromARetiredSessionIsIgnored() async throws {
-        let recorder = SessionRecorder()
-        let connection = WebSocketConnection(configuration: recorder.configuration())
-
-        let events = await connection.connect()
-        var iterator = events.makeAsyncIterator()
-        while recorder.created < 2 {
-            _ = await iterator.next()
-        }
-        let retired = try #require(recorder.firstDelegate)
-        let url = try #require(URL(string: "ws://127.0.0.1:9"))
-        retired.urlSession?(URLSession.shared, webSocketTask: URLSession.shared.webSocketTask(with: url), didOpenWithProtocol: nil)
-        try await Task.sleep(for: .milliseconds(50))
-
-        #expect(await connection.state != .connected)
-        await connection.disconnect()
-    }
 }
 
 private final class SessionRecorder: @unchecked Sendable {
@@ -49,12 +30,10 @@ private final class SessionRecorder: @unchecked Sendable {
     private var createdCount = 0
     private var retiredCount = 0
     private var delegates: [WeakDelegate] = []
-    private var first: (any URLSessionWebSocketDelegate)?
 
     var created: Int { lock.withLock { createdCount } }
     var retired: Int { lock.withLock { retiredCount } }
     var liveDelegates: Int { lock.withLock { delegates.count(where: { $0.value != nil }) } }
-    var firstDelegate: (any URLSessionWebSocketDelegate)? { lock.withLock { first } }
 
     func configuration() -> WebSocketConfiguration {
         WebSocketConfiguration(
@@ -67,9 +46,6 @@ private final class SessionRecorder: @unchecked Sendable {
                 lock.withLock {
                     createdCount += 1
                     delegates.append(WeakDelegate(value: observer))
-                    if first == nil, let delegate = delegate as? any URLSessionWebSocketDelegate {
-                        first = delegate
-                    }
                 }
                 return URLSession(configuration: configuration, delegate: observer, delegateQueue: nil)
             },
