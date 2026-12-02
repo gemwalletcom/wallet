@@ -1,39 +1,46 @@
 use std::time::Instant;
 
-use gem_tracing::{DurationMs, error_fields, info_with_fields};
+use gem_tracing::{DurationMs, info_with_fields, log_with_fields};
 use http::StatusCode;
 use reqwest::Method;
 
 use super::route::Route;
+use crate::proxy::{generate_request_id, response_log};
 
 pub(super) struct AccessLog<'a> {
+    id: String,
     source: &'a str,
     group: &'a str,
     service: &'a str,
     method: &'a Method,
     uri: &'a str,
+    user_agent: &'a str,
     start: Instant,
 }
 
 impl<'a> AccessLog<'a> {
-    pub(super) fn new(source: &'a str, group: &'a str, route: &'a Route, method: &'a Method, uri: &'a str) -> Self {
+    pub(super) fn new(source: &'a str, group: &'a str, route: &'a Route, method: &'a Method, uri: &'a str, user_agent: &'a str) -> Self {
         Self {
+            id: generate_request_id(),
             source,
             group,
             service: &route.service,
             method,
             uri,
+            user_agent,
             start: Instant::now(),
         }
     }
 
-    pub(super) fn rejected(method: &'a Method, uri: &'a str, status: u16, reason: &str) {
+    pub(super) fn rejected(method: &'a Method, uri: &'a str, user_agent: &'a str, status: u16, reason: &str) {
         let access = Self {
+            id: generate_request_id(),
             source: "none",
             group: "none",
             service: "none",
             method,
             uri,
+            user_agent,
             start: Instant::now(),
         };
         access.request();
@@ -41,17 +48,27 @@ impl<'a> AccessLog<'a> {
     }
 
     pub(super) fn request(&self) {
-        info_with_fields!("Egress request", source = self.source, group = self.group, service = self.service, method = self.method.as_str(), uri = self.uri,);
+        info_with_fields!(
+            "Incoming request",
+            id = self.id,
+            source = self.source,
+            group = self.group,
+            service = self.service,
+            method = self.method.as_str(),
+            uri = self.uri,
+            user_agent = self.user_agent,
+        );
     }
 
     pub(super) fn failover(&self, endpoint: &str, host: &str, status: u16) {
         info_with_fields!(
-            "Egress failover",
+            "Upstream error",
+            id = self.id,
             source = self.source,
             group = self.group,
             service = self.service,
             endpoint = endpoint,
-            host = host,
+            remote_host = host,
             method = self.method.as_str(),
             uri = self.uri,
             status = status,
@@ -60,44 +77,50 @@ impl<'a> AccessLog<'a> {
     }
 
     pub(super) fn upstream_failed(&self, endpoint: &str, host: &str, reason: &str) {
-        error_fields!(
-            "Egress upstream failed",
+        info_with_fields!(
+            "Upstream error",
+            id = self.id,
             source = self.source,
             group = self.group,
             service = self.service,
             endpoint = endpoint,
-            host = host,
+            remote_host = host,
             method = self.method.as_str(),
             uri = self.uri,
             status = StatusCode::BAD_GATEWAY.as_u16(),
-            reason = reason,
+            error = reason,
             latency = DurationMs(self.start.elapsed()),
         );
     }
 
     pub(super) fn unavailable(&self, status: u16, reason: &str) {
-        error_fields!(
-            "Egress unavailable",
+        log_with_fields!(
+            response_log(status),
+            "Proxy response",
+            id = self.id,
             source = self.source,
             group = self.group,
             service = self.service,
             endpoint = "none",
+            remote_host = "none",
             method = self.method.as_str(),
             uri = self.uri,
             status = status,
-            reason = reason,
+            error = reason,
             latency = DurationMs(self.start.elapsed()),
         );
     }
 
     pub(super) fn response(&self, endpoint: &str, host: &str, status: u16) {
-        info_with_fields!(
-            "Egress response",
+        log_with_fields!(
+            response_log(status),
+            "Proxy response",
+            id = self.id,
             source = self.source,
             group = self.group,
             service = self.service,
             endpoint = endpoint,
-            host = host,
+            remote_host = host,
             method = self.method.as_str(),
             uri = self.uri,
             status = status,

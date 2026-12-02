@@ -3,7 +3,7 @@ use std::{collections::HashMap, iter, sync::Arc};
 use bytes::Bytes;
 use chain_providers::BroadcastProviders;
 use futures::future::join_all;
-use gem_tracing::{DurationMs, info_with_fields};
+use gem_tracing::{DurationMs, info_with_fields, log_with_fields};
 use http_server::method_label;
 use primitives::{Chain, ResponseError, ResponseResult, response::ErrorDetail};
 use reqwest::StatusCode;
@@ -23,6 +23,7 @@ use crate::monitoring::NodeMonitor;
 use crate::proxy::constants::JSON_CONTENT_TYPE;
 use crate::proxy::proxy_request::ProxyRequest;
 use crate::proxy::request_url::BroadcastUpstream;
+use crate::proxy::response_log;
 use crate::proxy::{CacheStatus, ProxyRequestService, ProxyResponse};
 use crate::webhook::DynodeBroadcastWebhookClient;
 
@@ -337,7 +338,8 @@ impl NodeService {
         let remote_host = host.unwrap_or("none");
         let latency = DurationMs(request.elapsed());
         let status = error.status().as_u16();
-        info_with_fields!(
+        log_with_fields!(
+            response_log(status),
             "Proxy response",
             id = request_id,
             chain = chain,
