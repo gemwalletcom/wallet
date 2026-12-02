@@ -36,7 +36,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
-          ref: ${{ env.BUILD_REF }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
           persist-credentials: false
           submodules: true
 
@@ -53,7 +54,7 @@ jobs:
           test "$(xcodebuild -version | awk '/Build version/ { print $3 }')" = "$XCODE_BUILD"
 
       - name: Build
-        run: ios/reproducible/build.sh
+        run: ios/reproducible/build.sh "$BUILD_REF"
 
       - name: Package the unsigned app
         run: |
@@ -63,7 +64,7 @@ jobs:
           {
             echo "| | |"
             echo "|---|---|"
-            echo "| Commit | \`$(git rev-parse HEAD)\` |"
+            echo "| Commit | \`$(git rev-parse "$BUILD_REF^{commit}")\` |"
             echo "| Xcode | $(xcodebuild -version | tr '\n' ' ') |"
             echo "| Rust | $(rustc -V) |"
             echo "| macOS | $(sw_vers -productVersion) ($(sw_vers -buildVersion)) |"

@@ -7,22 +7,22 @@ Anyone with a Mac can rebuild a release from its tag and check it against the IP
 Needs an Apple Silicon Mac with Xcode, `rustup`, `just`, `xcbeautify` and git.
 
 ```bash
-git checkout <tag>
 git submodule update --init
-ios/reproducible/build.sh
+ios/reproducible/build.sh <tag>
 ```
 
-`build.sh` builds the commit that is checked out, not the working tree. It copies that commit's committed files, and every submodule at the commit the tag records, into `/private/tmp/gem-wallet-ios` and builds there with an almost empty environment, so local edits, earlier build output and the caller's variables never reach the result. The unsigned app lands in `ios/build/reproducible/Gem.app`. One build uses that folder at a time: a second `build.sh` started on the same Mac before the first has finished exits at once and leaves the folder alone.
+`build.sh` builds the tag or commit it is given, and the commit that is checked out when it is given none; never the working tree. A tag from before this folder existed builds too, because the script takes only its own three files from the checkout it runs in. It copies the commit's committed files, and every submodule at the commit it records, into `/Users/Shared/gem-wallet-ios-reproducible/checkout` and builds there with an almost empty environment, so local edits, earlier build output and the caller's variables never reach the result. The unsigned app lands in `ios/build/reproducible/Gem.app` and the build folder is removed. One build uses that folder at a time: a second `build.sh` started on the same Mac before the first has finished exits at once and leaves the folder alone.
 
-Three things outside the commit decide the bytes, and the script fixes or reports each:
+The recipe builds the way the store build is made, so a rebuild matches the app the App Store delivers and the release itself does not have to change. Four things outside the commit decide the bytes, and the script fixes or reports each:
 
 | Input | Why it matters | How it is fixed |
 | --- | --- | --- |
-| The folder the build runs in | The Swift compiler writes the length of a source file's path into the executable wherever it checks that a closure did not escape, so the same commit built under a path of another length differs in those instructions | The build always runs in `/private/tmp/gem-wallet-ios` |
-| The home folder and Rust install | Rust panic messages carry the paths of dependency and standard library sources | Both are remapped, to `/cargo` and to the `/rustc/<commit>` path a toolchain without `rust-src` uses |
+| The folder the build runs in | The Swift compiler writes the length of a source file's path into the executable wherever it checks that a closure did not escape, and the build UUID the linker writes follows the lengths of the paths it records | The build always runs in `/Users/Shared/gem-wallet-ios-reproducible/checkout`, whose path is 50 characters long like the store build's. A folder under `/tmp` does not work: Xcode names some files there by the `/tmp` path and others by `/private/tmp` |
+| The number of processor cores | The store build passes `SWIFT_OPTIMIZATION_LEVEL=-Osize` on the command line, which takes the Swift packages out of whole-module compilation. Xcode then hands the compiler the Mac's core count, and the compiler splits each module's files into that many batches and optimizes within a batch, so a Mac with another core count gives another executable | `store.xcconfig` passes the size setting and `-driver-batch-count 16`, the batches of the 16-core Mac that makes store builds, so every Mac gives that Mac's result |
+| The home folder and Rust install | Rust panic messages carry the paths of dependency and standard library sources | Both are remapped: to `/Users/runner/.cargo`, the path the store executable carries, and to the `/rustc/<commit>` path a toolchain without `rust-src` uses. `rustc-wrapper.sh` adds the remap to each compiler call. Passed as Rust flags it would change the hash cargo puts in library file names, which swaps the order of the two libraries named `hashbrown` and with it 113 instructions |
 | The Xcode build | Another compiler or SDK gives another executable | The script prints the Xcode it uses; the `DTXcodeBuild` key in the published `Info.plist` names the one the release used. Select it with `xcode-select` or `DEVELOPER_DIR` |
 
-The Rust toolchain is the one the root `rust-toolchain.toml` names; `rustup` installs it on first use. The Swift code is compiled for size, each module as a whole: `just archive-release` passes `SWIFT_OPTIMIZATION_LEVEL=-Osize` and `SWIFT_COMPILATION_MODE=wholemodule` to every target. The size setting alone takes the Swift packages out of whole-module compilation, and the same commit then gave a different executable on a second Mac. A store build has to pass both settings to match a rebuild.
+The Rust toolchain is the one the root `rust-toolchain.toml` names; `rustup` installs it on first use. `just archive-release` on its own passes none of these settings, so its output is not the store's.
 
 ## Verify a rebuild
 
@@ -44,22 +44,22 @@ ios/reproducible/compare.py <published.ipa> ios/build/reproducible/Gem.app
 ## Verify the App Store copy
 
 ```bash
-ios/reproducible/compare.py --app-store <published.ipa> <App Store copy>
+ios/reproducible/compare.py --app-store ios/build/reproducible/Gem.app <App Store copy>
 ```
 
-The App Store copy goes second. `--app-store` accepts what the store adds or rewrites, each as `App Store file`, and nothing wider:
+The App Store copy goes second, as an IPA or an `.app` folder, encrypted as the store delivers it. The first app is the rebuild, or a published IPA. `--app-store` accepts what the store adds or rewrites, each as `App Store file`, and nothing wider:
 
 - Files in `SC_Info/` at the root of the app.
 - An `Info.plist` at the root that differs only in `DTAppStoreToolsBuild` and `UISupportedDevices`. Any other key is a difference and is printed.
 - An `Assets.car` the store thinned for one device: every rendition it holds is in the published catalog.
 
-The store re-signs the executable and encrypts its code, and a copy as downloaded still has that range encrypted. No decryption is needed to check it: the signature of the store copy keeps a hash of every 4 KB page of the code as it was before encryption. The script hashes the same pages of the published app and compares them with those hashes, and compares everything outside the encrypted range byte for byte. A page that differs makes the executable `DIFFERENT`, with the number of pages.
+The store re-signs the executable and encrypts its code, and a copy as downloaded still has that range encrypted. No decryption is needed to check it: the signature of the store copy keeps a hash of every 4 KB page of the code as it was before encryption. The script hashes the same pages of the first app and compares them with those hashes, and compares everything outside the encrypted range byte for byte. A page that differs makes the executable `DIFFERENT`, with the number of pages.
 
 The script reads those hashes and does not check who signed the copy, so take the App Store copy from the store yourself. When a copy has no such hashes, or both copies are encrypted, the script compares everything else in the executable, reports how many bytes it could not compare, and exits with 2. A decrypted copy is compared in full.
 
 ## Build on GitHub
 
-The [iOS Reproducible Build](../../.github/workflows/ios-reproducible.yml) workflow runs `build.sh` on a GitHub-hosted Apple Silicon Mac for every tag, and for any tag or commit when it is started by hand. It needs no secret, so a fork can run it too.
+The [iOS Reproducible Build](../../.github/workflows/ios-reproducible.yml) workflow runs `build.sh` on a GitHub-hosted Apple Silicon Mac for every tag, and for any tag or commit when it is started by hand, tags from before this folder existed included. It needs no secret, so a fork can run it too.
 
 - It stops before building when the selected Xcode is not the build the workflow names.
 - The run summary lists the commit, the Xcode, Rust and macOS versions, and the SHA-256 of the `Gem` executable.
@@ -78,7 +78,9 @@ The [iOS Reproducible Build](../../.github/workflows/ios-reproducible.yml) workf
 
 | File | Does |
 | --- | --- |
-| `build.sh` | Copies the checked-out commit to the build folder, builds the Rust library and archives the `Gem` scheme unsigned |
+| `build.sh [tag or commit]` | Copies that commit to the build folder, builds the Rust library and archives the `Gem` scheme unsigned |
+| `store.xcconfig` | The build settings the archive gets on top of the project's own |
+| `rustc-wrapper.sh` | Adds the path remap to each Rust compiler call |
 | `compare.py <app> <app>` | The checks above: decides the status of each file, prints the report and sets the exit code |
 | `lib/bundle.py` | Reads an `.ipa` or an `.app` folder into its files and refuses the ones named above |
 | `lib/macho.py` | Compares two executables outside the code signature, checks an encrypted range against the hashes in the signature, and names the sections that differ |
