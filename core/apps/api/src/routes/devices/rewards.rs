@@ -5,14 +5,14 @@ use primitives::rewards::{RedemptionRequest, RedemptionResult, RewardRedemptionO
 use primitives::{ReferralCode, Rewards, WalletId};
 use services::rewards::{RewardsClient, RewardsRedemptionClient};
 
-use crate::auth::device::{AuthenticatedDevice, AuthenticatedDeviceWallet};
+use crate::auth::device::{AuthenticatedDevice, AuthenticatedDeviceWallet, PublicWallet};
 use crate::auth::wallet_signed::WalletSigned;
 use crate::error::ApiError;
 use crate::request::{ClientIp, Path, UserAgent};
 use crate::response::ApiResponse;
 
-pub async fn get_rewards(device: AuthenticatedDeviceWallet, State(client): State<Arc<RewardsClient>>) -> Result<ApiResponse<Rewards>, ApiError> {
-    Ok(client.get_rewards_by_wallet_id(&device.record, device.wallet_id, device.record.device.locale.as_ref()).await?.into())
+pub async fn get_rewards(device: AuthenticatedDevice, PublicWallet(wallet): PublicWallet, State(client): State<Arc<RewardsClient>>) -> Result<ApiResponse<Rewards>, ApiError> {
+    Ok(client.get_rewards_by_wallet_id(&device.record, wallet.id, device.record.device.locale.as_ref()).await?.into())
 }
 
 pub async fn get_redemption_option(_device: AuthenticatedDevice, Path(code): Path<String>, State(client): State<Arc<RewardsClient>>) -> Result<ApiResponse<RewardRedemptionOption>, ApiError> {

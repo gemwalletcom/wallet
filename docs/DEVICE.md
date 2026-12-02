@@ -61,7 +61,7 @@ GET/POST/PUT  /v1/devices          GET  /v1/devices/is-registered
 GET/POST/DELETE  /v1/devices/subscriptions
 ```
 
-Wallet-scoped endpoints such as `/v1/devices/assets` return `404` until that wallet is subscribed, so a wallet is subscribed before the first wallet-scoped fetch for it.
+Wallet-scoped endpoints such as `/v1/devices/assets` return `404` until that wallet is subscribed, so a wallet is subscribed before the first wallet-scoped fetch for it. `GET /v1/devices/rewards` only needs the wallet to be known: a rewards profile is public, so any device may read it.
 
 ```mermaid
 flowchart LR

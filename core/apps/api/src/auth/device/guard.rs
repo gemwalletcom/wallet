@@ -6,7 +6,7 @@ use http::header::CONTENT_TYPE;
 use http::request::Parts;
 use primitives::{Version, WalletId, WalletType};
 use serde::de::DeserializeOwned;
-use services::devices::{DeviceRecord, DeviceWalletLookup, DevicesClient};
+use services::devices::{DeviceRecord, DeviceWalletLookup, DevicesClient, WalletRecord};
 
 use super::{DeviceError, VerifiedRequest};
 use crate::error::ApiError;
@@ -92,6 +92,27 @@ where
             Ok(DeviceWalletLookup::DeviceNotFound) => Err(ApiError::not_found(DeviceError::DeviceNotFound.to_string())),
             Ok(DeviceWalletLookup::WalletNotFound) => Err(ApiError::not_found(DeviceError::WalletNotFound.to_string())),
             Ok(DeviceWalletLookup::WalletUnavailable) | Err(_) => Err(ApiError::internal(DeviceError::DatabaseError.to_string())),
+        }
+    }
+}
+
+pub struct PublicWallet(pub WalletRecord);
+
+impl<S> FromRequestParts<S> for PublicWallet
+where
+    S: Send + Sync,
+    Arc<DevicesClient>: FromRef<S>,
+{
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let request = verified(parts)?;
+        let wallet_id = request.wallet_id.as_deref().ok_or_else(|| ApiError::unauthorized(DeviceError::MissingWalletId.to_string()))?;
+        let State(devices): State<Arc<DevicesClient>> = State::from_request_parts(parts, state).await.map_err(|_| ApiError::internal("Devices client is not available"))?;
+        match devices.find_wallet(wallet_id).await {
+            Ok(Some(wallet)) => Ok(Self(wallet)),
+            Ok(None) => Err(ApiError::not_found(DeviceError::WalletNotFound.to_string())),
+            Err(_) => Err(ApiError::internal(DeviceError::DatabaseError.to_string())),
         }
     }
 }
