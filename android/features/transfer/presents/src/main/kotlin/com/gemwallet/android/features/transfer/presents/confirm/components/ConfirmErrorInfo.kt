@@ -14,6 +14,7 @@ import com.gemwallet.android.features.transfer.viewmodels.confirm.models.Confirm
 import com.gemwallet.android.features.transfer.viewmodels.confirm.models.GetAssetAction
 import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.InfoBottomSheet
+import com.gemwallet.android.ui.components.InfoSheetEntity
 import com.gemwallet.android.ui.components.list_item.WarningItem
 import com.gemwallet.android.ui.models.ListPosition
 import com.wallet.core.primitives.AssetId
@@ -22,7 +23,7 @@ import com.wallet.core.primitives.AssetId
 internal fun ConfirmErrorInfo(
     error: ConfirmErrorUIModel?,
     acquireRequest: AcquireAssetRequest?,
-    isShowBottomSheetInfo: Boolean,
+    presentedSheet: InfoSheetEntity?,
     onDismissBottomSheetInfo: () -> Unit,
     onDismissAcquire: () -> Unit,
     onGetAsset: (GetAssetAction, AssetId) -> Unit,
@@ -51,7 +52,7 @@ internal fun ConfirmErrorInfo(
         },
     )
 
-    InfoBottomSheet(item = info.takeIf { isShowInfoSheet || isShowBottomSheetInfo }) {
+    InfoBottomSheet(item = presentedSheet ?: info.takeIf { isShowInfoSheet }) {
         isShowInfoSheet = false
         onDismissBottomSheetInfo()
     }

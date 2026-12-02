@@ -131,7 +131,7 @@ fun ConfirmTransferScreen(
             onOpenAddress(ChainAddress(chain, address))
         }
     }
-    val isShowBottomSheetInfo by viewModel.isErrorSheetVisible.collectAsStateWithLifecycle()
+    val presentedErrorSheet by viewModel.presentedErrorSheet.collectAsStateWithLifecycle()
     val sentTransactionHash by viewModel.sentTransactionHash.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
 
@@ -283,7 +283,7 @@ fun ConfirmTransferScreen(
                 ConfirmErrorInfo(
                     error = loadError,
                     acquireRequest = acquireRequest,
-                    isShowBottomSheetInfo = isShowBottomSheetInfo,
+                    presentedSheet = presentedErrorSheet,
                     onDismissBottomSheetInfo = viewModel::dismissErrorSheet,
                     onDismissAcquire = viewModel::dismissAcquire,
                     onGetAsset = onGetAsset,
