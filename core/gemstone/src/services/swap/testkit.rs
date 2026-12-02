@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use num_bigint::{BigInt, BigUint};
 use primitives::{Asset, AssetData, AssetId, Balance, Chain, RecentActivityType, WalletId};
 use swapper::testkit::MockSwapper;
-use swapper::{QuoteDataInput, ProviderType, Quote, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData};
+use swapper::{ProviderType, Quote, QuoteDataInput, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData};
 
 use super::GemSwapService;
 use super::model::{GemSwapButtonInput, GemSwapPair};

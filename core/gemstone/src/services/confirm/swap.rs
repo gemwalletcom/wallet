@@ -113,7 +113,7 @@ mod tests {
     use primitives::swap::{Permit2ApprovalData, SwapData};
     use primitives::{Asset, Chain, Currency, SwapProvider, TransactionFee, TransactionInputType, Wallet};
     use swapper::testkit::MockSwapper;
-    use swapper::{QuoteDataInput, Quote, SwapperProvider};
+    use swapper::{Quote, QuoteDataInput, SwapperProvider};
 
     use super::*;
     use crate::services::confirm::GemTransferAmountResult;

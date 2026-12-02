@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use std::{fmt, str::FromStr, sync::Arc, vec};
 
 use crate::{
-    QuoteDataInput, ProviderType, Quote, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData,
+    ProviderType, Quote, QuoteDataInput, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData,
     alien::RpcProvider,
     approval::check_permit2_approvals,
     client_factory::create_client_with_chain,
@@ -309,7 +309,7 @@ mod tests {
 #[cfg(all(test, feature = "swap_integration_tests"))]
 mod swap_integration_tests {
     use crate::testkit::mock_quote;
-    use crate::{QuoteDataInput, Options, QuoteRequest, SwapperError, client_factory::create_eth_client, uniswap, uniswap::swap_route::route_fee_tier};
+    use crate::{Options, QuoteDataInput, QuoteRequest, SwapperError, client_factory::create_eth_client, uniswap, uniswap::swap_route::route_fee_tier};
     use gem_evm::uniswap::FeeTier;
     use gem_reqwest::NativeProvider;
     use num_bigint::BigUint;

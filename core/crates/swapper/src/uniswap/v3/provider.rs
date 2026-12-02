@@ -1,5 +1,5 @@
 use crate::{
-    QuoteDataInput, ProviderType, Quote, QuoteRequest, RpcClient, SwapAmountMode, Swapper, SwapperError, SwapperQuoteData,
+    ProviderType, Quote, QuoteDataInput, QuoteRequest, RpcClient, SwapAmountMode, Swapper, SwapperError, SwapperQuoteData,
     alien::RpcProvider,
     approval::check_permit2_approvals,
     client_factory::create_client_with_chain,
@@ -579,7 +579,7 @@ mod tests {
 mod swap_integration_tests {
     use crate::testkit::{dynode_provider, mock_quote, simulate_swap};
     use crate::{
-        QuoteDataInput, Options, QuoteRequest, Swapper, SwapperError,
+        Options, QuoteDataInput, QuoteRequest, Swapper, SwapperError,
         client_factory::{create_client_with_chain, create_eth_client},
         eth_address,
         fees::{bps_of, default_referral_fees},

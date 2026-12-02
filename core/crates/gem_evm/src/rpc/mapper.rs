@@ -409,7 +409,12 @@ mod tests {
         };
         let receipt = TransactionReceipt {
             gas_used: BigUint::from(168_434u32),
-            logs: vec![event.clone(), Log::mock_erc20_transfer(usdc, account, recipient, 86_000_000), Log::mock_erc20_transfer(usdc, account, paymaster, 73_028), event.clone()],
+            logs: vec![
+                event.clone(),
+                Log::mock_erc20_transfer(usdc, account, recipient, 86_000_000),
+                Log::mock_erc20_transfer(usdc, account, paymaster, 73_028),
+                event.clone(),
+            ],
             ..TransactionReceipt::mock()
         };
 

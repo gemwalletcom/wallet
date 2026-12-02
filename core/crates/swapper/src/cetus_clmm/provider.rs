@@ -1,6 +1,6 @@
 use super::{client::CetusClmm, constants::CETUS_CLMM_PUBLISHED_AT, model::PoolRoute, tx_builder};
 use crate::{
-    QuoteDataInput, ProviderType, Quote, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperQuoteData,
+    ProviderType, Quote, QuoteDataInput, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperQuoteData,
     sui_swap::{coin_type, fee_side},
 };
 use async_trait::async_trait;

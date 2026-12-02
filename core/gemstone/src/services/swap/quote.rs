@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use primitives::{Asset, AssetId, Currency, Feature, Wallet};
-use swapper::{QuoteDataInput, Quote, QuoteRequest, SwapperError, SwapperProvider};
+use swapper::{Quote, QuoteDataInput, QuoteRequest, SwapperError, SwapperProvider};
 
 use super::model::{GemSwapPairSelection, GemSwapSide};
 use super::rules;

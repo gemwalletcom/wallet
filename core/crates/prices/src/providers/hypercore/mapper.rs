@@ -82,10 +82,20 @@ mod tests {
         assert_eq!(
             prices,
             vec![
-                (AssetId::from_token(Chain::HyperCore, "PURR::0xc1fb593aeffbeb02f85e0308e9956a90::1"), 0.093666, Some(5.967802151802788), PriceProvider::Hypercore),
+                (
+                    AssetId::from_token(Chain::HyperCore, "PURR::0xc1fb593aeffbeb02f85e0308e9956a90::1"),
+                    0.093666,
+                    Some(5.967802151802788),
+                    PriceProvider::Hypercore
+                ),
                 (HYPERCORE_SPOT_HYPE_ASSET_ID.clone(), 69.9605, Some(2.881575270951885), PriceProvider::Hypercore),
                 (HYPERCORE_SPOT_UBTC_ASSET_ID.clone(), 65341.5, Some(0.30317450571042615), PriceProvider::Hypercore),
-                (AssetId::from_token(Chain::HyperCore, "USDH::0x54e00a5988577cb0b0c9ab0cb6ef7f4b::360"), 0.995445, Some(0.033664619991757114), PriceProvider::Hypercore),
+                (
+                    AssetId::from_token(Chain::HyperCore, "USDH::0x54e00a5988577cb0b0c9ab0cb6ef7f4b::360"),
+                    0.995445,
+                    Some(0.033664619991757114),
+                    PriceProvider::Hypercore
+                ),
             ]
         );
     }
