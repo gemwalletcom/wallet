@@ -1,6 +1,5 @@
 use std::error::Error;
 use std::sync::Arc;
-use std::time::Duration;
 
 use cacher::{GLOBAL_RATE_LIMIT_SCOPE, RateLimitCacher};
 use config_keys::{ConfigKey, RateLimitKey, RateLimitWindow};
@@ -10,7 +9,7 @@ use primitives::rewards::{RewardRedemptionOption, RewardStatus};
 use primitives::{DateTime, Platform, ReferralLeaderboard, RewardEvent, Rewards};
 use pusher::PushProvider;
 use rewards::Localize;
-use rewards::{ReferralError, ReferralValidationError, RewardsError, RiskScoringInput, UsernameError, UsernameRules};
+use rewards::{ReferralError, ReferralValidationError, RewardsError, RiskScoringInput, UsernameError};
 use storage::{DatabaseError, DeviceRecord, WalletRecord};
 use streamer::{RewardsNotificationPayload, StreamProducerQueue};
 
@@ -65,27 +64,17 @@ impl RewardsClient {
     pub async fn get_rewards_by_wallet_id(&self, device: &DeviceRecord, wallet_id: i32, locale: &str) -> Result<Rewards, Box<dyn Error + Send + Sync>> {
         let rules = username_rules(&self.config).await?;
         let eligibility = self.config.get_duration(ConfigKey::ReferralEligibility).await?;
-        match self.wallet_rewards(device, wallet_id, rules, eligibility).await {
-            Ok(rewards) => Ok(Rewards {
-                disable_reason: rewards.disable_reason.map(|_| LanguageLocalizer::new_with_language(locale).notification_rewards_disabled_description()),
-                ..rewards
-            }),
-            Err(error) if error.is_not_found() => Ok(Rewards::default()),
-            Err(error) => Err(error.into()),
-        }
-    }
-
-    async fn wallet_rewards(&self, device: &DeviceRecord, wallet_id: i32, rules: UsernameRules, eligibility: Duration) -> Result<Rewards, DatabaseError> {
-        let rewards = self.repository.get_rewards(wallet_id, rules).await?;
+        let rewards = match self.repository.get_rewards(wallet_id, rules).await {
+            Ok(rewards) => rewards,
+            Err(error) if error.is_not_found() => Rewards::default(),
+            Err(error) => return Err(error.into()),
+        };
         let facts = self.repository.get_referral_use_facts(wallet_id, device.id).await?;
         Ok(Rewards {
+            disable_reason: rewards.disable_reason.map(|_| LanguageLocalizer::new_with_language(locale).notification_rewards_disabled_description()),
             use_referral_code_until: Some(facts.eligibility_ends_at(device.created_at, eligibility)),
             ..rewards
         })
-    }
-
-    pub async fn get_rewards_events_by_wallet_id(&self, wallet_id: i32) -> Result<Vec<RewardEvent>, Box<dyn Error + Send + Sync>> {
-        Ok(self.repository.get_reward_events(wallet_id).await?)
     }
 
     pub async fn get_rewards_leaderboard(&self) -> Result<ReferralLeaderboard, Box<dyn Error + Send + Sync>> {
@@ -112,7 +101,7 @@ impl RewardsClient {
         let rules = username_rules(&self.config).await?;
         let event_id = self
             .repository
-            .add_username(wallet.id, code.to_string(), rules)
+            .add_username(wallet.id, device_id, code.to_string(), rules)
             .await
             .map_err(|error| self.map_username_error(UsernameError::internal(error), locale))?
             .map_err(|error| RewardsError::Username(UsernameError::Validation(error).localize(locale)))?;

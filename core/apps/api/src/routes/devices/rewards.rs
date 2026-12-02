@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use primitives::rewards::{RedemptionRequest, RedemptionResult, RewardRedemptionOption};
-use primitives::{ReferralCode, RewardEvent, Rewards, WalletId};
+use primitives::{ReferralCode, Rewards, WalletId};
 use services::rewards::{RewardsClient, RewardsRedemptionClient};
 
 use crate::auth::device::{AuthenticatedDevice, AuthenticatedDeviceWallet};
@@ -13,10 +13,6 @@ use crate::response::ApiResponse;
 
 pub async fn get_rewards(device: AuthenticatedDeviceWallet, State(client): State<Arc<RewardsClient>>) -> Result<ApiResponse<Rewards>, ApiError> {
     Ok(client.get_rewards_by_wallet_id(&device.record, device.wallet_id, device.record.device.locale.as_ref()).await?.into())
-}
-
-pub async fn get_rewards_events(device: AuthenticatedDeviceWallet, State(client): State<Arc<RewardsClient>>) -> Result<ApiResponse<Vec<RewardEvent>>, ApiError> {
-    Ok(client.get_rewards_events_by_wallet_id(device.wallet_id).await?.into())
 }
 
 pub async fn get_redemption_option(_device: AuthenticatedDevice, Path(code): Path<String>, State(client): State<Arc<RewardsClient>>) -> Result<ApiResponse<RewardRedemptionOption>, ApiError> {

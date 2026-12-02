@@ -467,7 +467,6 @@ fn registered_device_cases(harness: &Harness) -> Vec<Case> {
             .json(json!({"collectionId": "ethereum_0x0000000000000000000000000000000000000001", "assetId": "bad", "reason": "spam"})),
         Case::new("v2_defi_positions", Method::GET, "/v2/devices/defi/positions").wallet(),
         Case::new("v2_rewards", Method::GET, "/v2/devices/rewards").wallet(),
-        Case::new("v2_rewards_events", Method::GET, "/v2/devices/rewards/events").wallet(),
         Case::new("v2_rewards_redemption", Method::GET, "/v2/devices/rewards/redemptions/nope").device(),
         Case::new("v2_name_resolve", Method::GET, "/v2/devices/name/resolve/vitalik.eth?chain=ethereum").device().volatile(),
         Case::new("v2_name_resolve_no_chain", Method::GET, "/v2/devices/name/resolve/vitalik.eth").device(),
