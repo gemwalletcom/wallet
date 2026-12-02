@@ -155,7 +155,7 @@ impl PendingTransactionsUpdater {
                 Ok(false)
             }
             Err(error) => {
-                error_with_fields!("pending error", &*error, chain = chain.as_ref(), identifier = identifier, latency = DurationMs(start.elapsed()));
+                error_with_fields!("pending error", &*error, chain = chain.as_ref(), identifier = identifier, elapsed = elapsed, latency = DurationMs(start.elapsed()));
                 Ok(pending_transaction_error_expired(elapsed_duration, self.config.error_max_age(chain)))
             }
         }
