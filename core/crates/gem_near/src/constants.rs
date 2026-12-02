@@ -24,4 +24,4 @@ pub(crate) const FUNGIBLE_TOKEN_TRANSFER_DEPOSIT: u128 = 1;
 #[cfg(any(feature = "rpc", feature = "signer"))]
 pub(crate) const FUNGIBLE_TOKEN_FUNCTION_CALL_GAS: u64 = 30_000_000_000_000;
 #[cfg(feature = "rpc")]
-pub(crate) const TRANSFER_GAS_UNITS: u64 = 3_000_000_000_000;
+pub(crate) const TRANSFER_GAS_UNITS: u64 = 446_365_125_000;

@@ -13,8 +13,9 @@ use crate::rpc::client::AptosClient;
 impl<C: Client> ChainTransactionLoad for AptosClient<C> {
     fn transaction_fee_estimate_units(&self, operation: TransactionFeeOperation) -> Option<u64> {
         Some(match operation {
-            TransactionFeeOperation::Transfer | TransactionFeeOperation::TokenTransfer => crate::DEFAULT_MAX_GAS_AMOUNT,
-            TransactionFeeOperation::Swap => crate::DEFAULT_SWAP_MAX_GAS_AMOUNT,
+            TransactionFeeOperation::Transfer => crate::TRANSFER_GAS_UNITS,
+            TransactionFeeOperation::TokenTransfer => crate::TOKEN_TRANSFER_GAS_UNITS,
+            TransactionFeeOperation::Swap => crate::SWAP_GAS_UNITS,
         })
     }
 
@@ -53,8 +54,9 @@ mod tests {
     use primitives::hex;
     use std::sync::{Arc, Mutex};
 
+    use chain_traits::{ChainTraits, TransactionFeeEstimate};
     use gem_client::testkit::MockClient;
-    use num_bigint::BigUint;
+    use num_bigint::{BigInt, BigUint};
     use primitives::testkit::signer_mock::TEST_PRIVATE_KEY;
     use primitives::{Asset, ChainSigner, Delegation, DelegationValidator, SignerInput, StakeType};
     use serde_json::Value;
@@ -99,6 +101,19 @@ mod tests {
 
         assert_eq!(signed.raw_tx.payload, TransactionPayloadBCS::EntryFunction(simulated));
         assert_eq!(signed.raw_tx.max_gas_amount, max_gas_amount);
+    }
+
+    #[tokio::test]
+    async fn test_get_transaction_fee_estimates_uses_typical_gas_units() {
+        let client = AptosClient::new(MockClient::new().with_get(|_| Ok(br#"{"deprioritized_gas_estimate":100,"gas_estimate":100,"prioritized_gas_estimate":150}"#.to_vec())));
+
+        let estimates = client.get_transaction_fee_estimates().await.unwrap();
+        let fee = |estimates: &[TransactionFeeEstimate], priority| estimates.iter().find(|estimate| estimate.priority == priority).unwrap().fee.clone();
+
+        assert_eq!(fee(&estimates.transfer, FeePriority::Normal), BigInt::from(6_300));
+        assert_eq!(fee(&estimates.transfer, FeePriority::Fast), BigInt::from(9_450));
+        assert_eq!(fee(&estimates.token_transfer.unwrap(), FeePriority::Normal), BigInt::from(15_300));
+        assert_eq!(fee(&estimates.swap.unwrap(), FeePriority::Normal), BigInt::from(70_000));
     }
 
     #[tokio::test]
