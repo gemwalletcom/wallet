@@ -189,7 +189,7 @@ mod tests {
     use num_bigint::BigUint;
     use primitives::hex;
     use primitives::{
-        Chain, JsonRpcResult, TransactionDirection,
+        Chain, JsonRpcResult, TransactionDirection, TransactionSwapMetadata,
         asset_constants::{ARBITRUM_USDC_ASSET_ID, ARBITRUM_USDT_ASSET_ID, ETHEREUM_DAI_ASSET_ID, ETHEREUM_USDC_ASSET_ID, ETHEREUM_USDT_ASSET_ID},
         contract_constants::{ETHEREUM_YO_PROTOCOL_CONTRACT, UNISWAP_PERMIT2_CONTRACT},
         testkit::json_rpc::load_json_rpc_result,
@@ -452,15 +452,30 @@ mod tests {
     }
 
     #[test]
-    fn test_solver_settlement_keeps_trader_swap_as_contract_call() {
+    fn test_solver_settlement_shows_trader_swap() {
         let transaction = load_json_rpc_result::<Transaction>(include_str!("../../testdata/cow_settlement_transaction.json"));
         let receipt = load_json_rpc_result::<TransactionReceipt>(include_str!("../../testdata/cow_settlement_receipt.json"));
         let trader = vec!["0x98ac5b90e4562baee0ed3989fc587dfe3ca7d9b5".to_string()];
         let settlement = "0x9008D19f58AAbD9eD0D60971565AA8510560ab41";
 
-        let swap = EthereumMapper::map_transaction(Chain::Ethereum, &transaction, &receipt, &BigUint::from(1_796_100_000u64)).unwrap();
-        assert_eq!(swap.transaction_type, TransactionType::SmartContractCall);
-        assert_eq!(swap.finalize(trader.clone()), swap);
+        let settled = EthereumMapper::map_transaction(Chain::Ethereum, &transaction, &receipt, &BigUint::from(1_796_100_000u64)).unwrap();
+        assert_eq!(settled.transaction_type, TransactionType::SmartContractCall);
+        let swap = settled.finalize(trader.clone());
+        assert_eq!(
+            (swap.swap_metadata(), swap.transaction_type, swap.from.as_str(), swap.to.as_str()),
+            (
+                Some(TransactionSwapMetadata::from_provider_id(
+                    ETHEREUM_USDT_ASSET_ID.clone(),
+                    BigUint::from(250_000_000u32),
+                    ETHEREUM_USDC_ASSET_ID.clone(),
+                    BigUint::from(249_782_167u32),
+                    None
+                )),
+                TransactionType::Swap,
+                "0x98AC5b90e4562baEE0ED3989fc587dFe3cA7d9b5",
+                "0x98AC5b90e4562baEE0ED3989fc587dFe3cA7d9b5"
+            )
+        );
 
         let mut sold_for_eth_receipt = receipt;
         sold_for_eth_receipt.logs.pop();
