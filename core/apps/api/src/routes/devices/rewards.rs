@@ -5,8 +5,7 @@ use primitives::rewards::{RedemptionRequest, RedemptionResult, RewardRedemptionO
 use primitives::{ReferralCode, Rewards, WalletId};
 use services::rewards::{RewardsClient, RewardsRedemptionClient};
 
-use crate::auth::device::{AuthenticatedDevice, AuthenticatedDeviceWallet, PublicWallet};
-use crate::auth::wallet_signed::WalletSigned;
+use crate::auth::device::{AuthenticatedDevice, AuthenticatedDeviceWallet, PublicWallet, WalletSigned};
 use crate::error::ApiError;
 use crate::request::{ClientIp, Path, UserAgent};
 use crate::response::ApiResponse;

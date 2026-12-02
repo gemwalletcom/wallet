@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
-use axum::extract::{FromRef, FromRequestParts, State};
+use axum::extract::{FromRef, FromRequestParts};
 use gem_auth::verify_auth_signature;
 use http::request::Parts;
 use primitives::{AuthMessage, AuthenticatedRequest};
 use serde::de::DeserializeOwned;
 use services::auth::AuthClient;
 
-use crate::auth::device::guard::{json_body, verified};
+use super::json::json_body;
+use super::verified;
 use crate::error::ApiError;
 
 pub struct WalletSigned<T> {
@@ -29,8 +30,10 @@ where
         if body.auth.device_id != request.device_id {
             return Err(ApiError::bad_request("Wallet signature device mismatch"));
         }
-        let State(auth_client): State<Arc<AuthClient>> = State::from_request_parts(parts, state).await.map_err(|_| ApiError::internal("Auth client not available"))?;
-        let auth_nonce = auth_client.consume_auth_nonce(&body.auth.device_id, &body.auth.nonce).await.map_err(|_| ApiError::unauthorized("Invalid nonce"))?;
+        let auth_nonce = Arc::<AuthClient>::from_ref(state)
+            .consume_auth_nonce(&body.auth.device_id, &body.auth.nonce)
+            .await
+            .map_err(|_| ApiError::unauthorized("Invalid nonce"))?;
         let auth_message = AuthMessage {
             chain: body.auth.chain,
             address: body.auth.address.clone(),
