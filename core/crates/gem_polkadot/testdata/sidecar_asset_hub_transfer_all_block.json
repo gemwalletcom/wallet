@@ -1,0 +1,100 @@
+{
+  "number": "23875661",
+  "extrinsics": [
+    {
+      "hash": "0x8660646e1c4d27be14bd42585865ea1cd1d92dfa59357d9f5c904d38609f061c",
+      "method": {
+        "pallet": "timestamp",
+        "method": "set"
+      },
+      "info": {},
+      "success": true,
+      "args": {
+        "now": "1796191968000"
+      },
+      "signature": null
+    },
+    {
+      "hash": "0x476c7683524cdde3001d6a1c9fe55cf85c6c4be1d2273cc0092218bf9d0b268b",
+      "method": {
+        "pallet": "balances",
+        "method": "transferAll"
+      },
+      "info": {
+        "partialFee": "8670082"
+      },
+      "success": true,
+      "args": {
+        "dest": {
+          "id": "16bcu1pkPP9LMUu15RMFYdrQe15u6a1Ve4GCwsHyDs4dhANM"
+        },
+        "keep_alive": false
+      },
+      "signature": {
+        "signer": {
+          "id": "15uB96jv2qWwiMHBLa8zJkquxqVcyXquUSWfArVtTjUsj2xN"
+        }
+      },
+      "events": [
+        {
+          "method": {
+            "pallet": "balances",
+            "method": "Withdraw"
+          },
+          "data": [
+            "15uB96jv2qWwiMHBLa8zJkquxqVcyXquUSWfArVtTjUsj2xN",
+            "8670082"
+          ]
+        },
+        {
+          "method": {
+            "pallet": "balances",
+            "method": "Transfer"
+          },
+          "data": [
+            "15uB96jv2qWwiMHBLa8zJkquxqVcyXquUSWfArVtTjUsj2xN",
+            "16bcu1pkPP9LMUu15RMFYdrQe15u6a1Ve4GCwsHyDs4dhANM",
+            "9991329918"
+          ]
+        },
+        {
+          "method": {
+            "pallet": "balances",
+            "method": "Deposit"
+          },
+          "data": [
+            "13UVJyLkAxdQn6zM3Gz49SmCLi8SZW3bdtm7DTY29ScavqW2",
+            "8670082"
+          ]
+        },
+        {
+          "method": {
+            "pallet": "transactionPayment",
+            "method": "TransactionFeePaid"
+          },
+          "data": [
+            "15uB96jv2qWwiMHBLa8zJkquxqVcyXquUSWfArVtTjUsj2xN",
+            "8670082",
+            "0"
+          ]
+        },
+        {
+          "method": {
+            "pallet": "system",
+            "method": "ExtrinsicSuccess"
+          },
+          "data": [
+            {
+              "weight": {
+                "refTime": "587506000",
+                "proofSize": "6684"
+              },
+              "class": "Normal",
+              "paysFee": "Yes"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

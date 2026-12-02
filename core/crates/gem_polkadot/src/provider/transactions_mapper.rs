@@ -1,8 +1,8 @@
 use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
 use primitives::{DateTime, Transaction, TransactionState, TransactionType, chain::Chain};
 
-use crate::constants::{TRANSACTION_TYPE_TRANSFER_ALLOW_DEATH, TRANSACTION_TYPE_TRANSFER_KEEP_ALIVE};
-use crate::models::rpc::{Block, Call, Extrinsic, ExtrinsicArguments, ExtrinsicEvent};
+use crate::constants::{TRANSACTION_TYPE_TRANSFER_ALL, TRANSACTION_TYPE_TRANSFER_ALLOW_DEATH, TRANSACTION_TYPE_TRANSFER_KEEP_ALIVE};
+use crate::models::rpc::{Block, Extrinsic, ExtrinsicArguments, ExtrinsicEvent, ExtrinsicTransfer};
 
 pub fn map_transactions(chain: Chain, block: Block) -> Vec<Transaction> {
     let created_at = block.extrinsics.iter().find_map(|ext| match &ext.args {
@@ -19,23 +19,28 @@ pub fn map_transactions(chain: Chain, block: Block) -> Vec<Transaction> {
 
 pub fn map_transaction(chain: Chain, transaction: Extrinsic, created_at: DateTime) -> Option<Transaction> {
     let from = transaction.signature?.signer.id;
-    let calls = match &transaction.args {
-        ExtrinsicArguments::Transfer(transfer) => vec![(transaction.method.method.as_str(), transfer.dest.id.as_str(), &transfer.value)],
-        ExtrinsicArguments::Transfers(transfers) if transaction.success => {
-            let item_results = transaction.events.iter().filter_map(ExtrinsicEvent::batch_item_success);
-            transfers.calls.iter().zip(item_results).filter(|(_, success)| *success).map(|(call, _)| call.transfer()).collect()
-        }
-        ExtrinsicArguments::Transfers(transfers) => transfers.calls.iter().map(Call::transfer).collect(),
+    let calls: Vec<(&str, &ExtrinsicTransfer, &[ExtrinsicEvent])> = match &transaction.args {
+        ExtrinsicArguments::Transfer(transfer) => vec![(transaction.method.method.as_str(), transfer, &transaction.events)],
+        ExtrinsicArguments::Transfers(transfers) if transaction.success => transfers
+            .calls
+            .iter()
+            .zip(batch_items(&transaction.events))
+            .filter(|(_, (success, _))| *success)
+            .map(|(call, (_, events))| (call.method.method.as_str(), &call.args, events))
+            .collect(),
+        ExtrinsicArguments::Transfers(transfers) => transfers.calls.iter().map(|call| (call.method.method.as_str(), &call.args, &[][..])).collect(),
         ExtrinsicArguments::Timestamp(_) | ExtrinsicArguments::Other(_) => vec![],
     };
     let asset_transfers = calls
         .into_iter()
-        .filter(|(method, _, _)| [TRANSACTION_TYPE_TRANSFER_ALLOW_DEATH, TRANSACTION_TYPE_TRANSFER_KEEP_ALIVE].contains(method))
-        .map(|(_, to, value)| TransactionAssetTransfer {
-            asset_id: chain.as_asset_id(),
-            from: from.clone(),
-            to: to.to_string(),
-            value: value.clone(),
+        .filter(|(method, _, _)| [TRANSACTION_TYPE_TRANSFER_ALLOW_DEATH, TRANSACTION_TYPE_TRANSFER_KEEP_ALIVE, TRANSACTION_TYPE_TRANSFER_ALL].contains(method))
+        .filter_map(|(_, transfer, events)| {
+            Some(TransactionAssetTransfer {
+                asset_id: chain.as_asset_id(),
+                from: from.clone(),
+                to: transfer.dest.id.clone(),
+                value: transfer.amount(&from, events)?,
+            })
         })
         .collect::<Vec<_>>();
     let (transfer, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(asset_transfers)?;
@@ -56,6 +61,10 @@ pub fn map_transaction(chain: Chain, transaction: Extrinsic, created_at: DateTim
         metadata,
         created_at,
     ))
+}
+
+fn batch_items(events: &[ExtrinsicEvent]) -> impl Iterator<Item = (bool, &[ExtrinsicEvent])> {
+    events.split_inclusive(|event| event.batch_item_success().is_some()).filter_map(|item| Some((item.last()?.batch_item_success()?, item)))
 }
 
 #[cfg(test)]
@@ -88,6 +97,51 @@ mod tests {
                 DateTime::from_timestamp_millis(1_795_684_848_000),
             )]
         );
+    }
+
+    #[test]
+    fn test_map_transactions_transfer_all() {
+        for (block, hash, from, to, fee, value, created_at) in [
+            (
+                include_str!("../../testdata/sidecar_asset_hub_transfer_all_block.json"),
+                "0x476c7683524cdde3001d6a1c9fe55cf85c6c4be1d2273cc0092218bf9d0b268b",
+                "15uB96jv2qWwiMHBLa8zJkquxqVcyXquUSWfArVtTjUsj2xN",
+                "16bcu1pkPP9LMUu15RMFYdrQe15u6a1Ve4GCwsHyDs4dhANM",
+                8_670_082u64,
+                9_991_329_918u64,
+                1_796_191_968_000,
+            ),
+            (
+                include_str!("../../testdata/sidecar_asset_hub_transfer_all_keep_alive_block.json"),
+                "0xa066fc4d8cbd56d866f791469847e869f9ed5cfab55d93a8c04bbb5278c92a2d",
+                "1384tp6DxxeJWnFeQChDJtbXp7q54uoG8BLmRhdW77vCi6Yc",
+                "15po5Az4ad6sQfB9eYHJkCRBSCbUkBmWLWJC2CbhMkd8yj5T",
+                8_720_082,
+                2_263_991_279_918,
+                1_796_193_552_000,
+            ),
+        ] {
+            let block: Block = serde_json::from_str(block).unwrap();
+
+            assert_eq!(
+                map_transactions(Chain::Polkadot, block),
+                vec![Transaction::new(
+                    hash.to_string(),
+                    Chain::Polkadot.as_asset_id(),
+                    from.to_string(),
+                    to.to_string(),
+                    None,
+                    TransactionType::Transfer,
+                    TransactionState::Confirmed,
+                    BigUint::from(fee),
+                    Chain::Polkadot.as_asset_id(),
+                    BigUint::from(value),
+                    None,
+                    None,
+                    DateTime::from_timestamp_millis(created_at),
+                )]
+            );
+        }
     }
 
     #[test]
@@ -144,6 +198,7 @@ mod tests {
                 pallet: UTILITY_PALLET.to_string(),
                 method: method.to_string(),
             },
+            data: serde_json::Value::Null,
         };
 
         for (success, items, state, expected) in [
