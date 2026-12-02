@@ -267,7 +267,7 @@ impl Transaction {
 
     fn project_asset_transfer(&self, metadata: TransactionAssetTransfersMetadata, addresses: &[String]) -> Option<Self> {
         let transfers = TransactionAssetTransfer::combine(Self::asset_transfers_for(metadata, addresses));
-        if transfers.len() > 1 && (Self::contains_address(addresses, &self.from) || Self::contains_address(addresses, &self.to)) {
+        if transfers.len() > 1 && (Self::contains_address(addresses, &self.from) || Self::contains_address(addresses, &self.to) || Self::exchanges_assets(&transfers, addresses)) {
             return None;
         }
         let (transfer, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(transfers)?;
@@ -282,6 +282,16 @@ impl Transaction {
             metadata,
             ..self.clone()
         })
+    }
+
+    fn exchanges_assets(transfers: &[TransactionAssetTransfer], addresses: &[String]) -> bool {
+        let assets = |direction: TransactionDirection| {
+            transfers
+                .iter()
+                .filter(move |transfer| TransactionDirection::from_parties(&transfer.from, &transfer.to, addresses) == direction)
+                .map(|transfer| &transfer.asset_id)
+        };
+        assets(TransactionDirection::Outgoing).any(|sent| assets(TransactionDirection::Incoming).any(|received| received != sent))
     }
 
     fn utxo_calculate_value(values: &[TransactionUtxoInput], addresses: &HashSet<String>) -> BigUint {
