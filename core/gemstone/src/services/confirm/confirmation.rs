@@ -164,6 +164,7 @@ impl GemConfirmation {
         let load_error = screen.failure.as_ref().filter(|failure| failure.stage == GemConfirmStage::Load).map(|failure| failure.error.clone());
         let verification = transfer.verification();
         let details = self.details(&transfer, load);
+        let sheet = load_error.clone().filter(|_| screen.presents_sheet()).and_then(|error| self.error_info(error));
         GemConfirmViewState {
             button: screen.button().authenticated(self.authentication),
             details,
@@ -182,6 +183,7 @@ impl GemConfirmation {
                 load_error,
             ),
             verification,
+            sheet,
         }
     }
 
@@ -287,7 +289,7 @@ mod tests {
 
     use primitives::{AddressName, AddressType, VerificationStatus};
 
-    use super::super::error::GemConfirmErrorDisplay;
+    use super::super::error::{GemConfirmErrorDisplay, GemConfirmErrorSheet};
     use super::super::model::{GemConfirmAction, GemConfirmFeeValue, GemConfirmPhase, GemConfirmRowLink, GemFeeRateKind};
     use super::super::testkit::{ConfirmTestkit, TEST_TRON_RECIPIENT, mock_bitcoin_transfer, mock_bitcoin_wallet, mock_tron_dapp_transfer, mock_tron_transfer, mock_tron_wallet, mock_unlimited_approval_simulation};
     use crate::models::button::GemButtonState;
@@ -354,6 +356,20 @@ mod tests {
         assert_eq!(details(&state), confirmation.row_contents(None));
         assert_eq!(state.title, confirmation.transfer().title());
         assert_eq!(state.verification, None);
+    }
+
+    #[test]
+    fn test_view_state_carries_the_sheet_a_load_failure_presents() {
+        let wallet = mock_tron_wallet();
+        let testkit = ConfirmTestkit::new(wallet.clone(), wallet.clone());
+        let confirmation = testkit.service.confirmation(wallet, mock_tron_transfer(10.into()), None);
+        let failed = confirmation.screen().on_load_failed(GemConfirmError::ScanMalicious);
+
+        let state = confirmation.view_state(failed);
+
+        assert_eq!(state.sections.last(), Some(&GemConfirmSection::NetworkFee), "the suspicious-address notice replaces the error row");
+        assert_eq!(state.sheet.map(|info| info.sheet), Some(GemConfirmErrorSheet::Malicious));
+        assert_eq!(confirmation.view_state(confirmation.screen().on_load_failed(GemConfirmError::Offline)).sheet, None, "an error without a sheet stays in its row");
     }
 
     #[test]

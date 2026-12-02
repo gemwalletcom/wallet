@@ -19,6 +19,7 @@ import uniffi.gemstone.GemTransactionHeader
 internal fun GemConfirmation.stubViewState(): GemConfirmation = apply {
     every { viewState(any()) } answers {
         val screen = firstArg<GemConfirmScreen>()
+        val loadError = screen.failure?.takeIf { it.stage == GemConfirmStage.LOAD }?.error
         GemConfirmViewState(
             screen.button(),
             mockGemConfirmFeeRow(value = screen.feeValue(runBlocking { state() })),
@@ -29,8 +30,9 @@ internal fun GemConfirmation.stubViewState(): GemConfirmation = apply {
                 GemConfirmSection.Header,
                 GemConfirmSection.Details(rowContents(null)),
                 GemConfirmSection.NetworkFee,
-                screen.failure?.takeIf { it.stage == GemConfirmStage.LOAD }?.let { GemConfirmSection.Error(it.error) },
+                loadError?.let { GemConfirmSection.Error(it) },
             ),
+            loadError?.takeIf { screen.presentsSheet() }?.let { errorInfo(it) },
         )
     }
 }

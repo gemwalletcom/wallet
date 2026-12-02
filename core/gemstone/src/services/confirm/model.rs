@@ -1,4 +1,4 @@
-use super::error::{GemConfirmError, GemConfirmErrorSheet};
+use super::error::{GemConfirmError, GemConfirmErrorInfo, GemConfirmErrorSheet};
 use super::rules::{ConfirmInput, approval_value_from, balance_change_rows};
 use super::swap::ConfirmSwapQuote;
 use crate::fee::GemCustomFeeSession;
@@ -560,6 +560,7 @@ pub struct GemConfirmViewState {
     pub title: GemConfirmTitle,
     pub verification: Option<PaymentVerification>,
     pub sections: Vec<GemConfirmSection>,
+    pub sheet: Option<GemConfirmErrorInfo>,
 }
 
 #[cfg(test)]

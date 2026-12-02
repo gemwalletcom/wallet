@@ -222,7 +222,7 @@ extension ConfirmTransferSceneViewModel {
         return .error(
             title: Localized.Errors.errorOccurred,
             error: error,
-            onInfoAction: confirmation.errorInfo(error: error).map { info in { [weak self] in self?.isPresentingSheet = .info(info.infoSheet) } },
+            onInfoAction: confirmation.errorInfo(error: error).map { _ in { [weak self] in self?.onSelectListError(error: error) } },
         )
     }
 }
@@ -327,8 +327,8 @@ extension ConfirmTransferSceneViewModel {
 
     private func onStateChange(state: ConfirmTransferState) {
         viewState = confirmation.viewState(screen: state.screen)
-        guard state.screen.presentsSheet(), let error = state.loadError else { return }
-        onSelectListError(error: error)
+        guard let sheet = viewState.sheet else { return }
+        isPresentingSheet = .info(sheet.infoSheet)
     }
 
     func changeFeeSelection(_ selection: GemConfirmFeeSelection) {

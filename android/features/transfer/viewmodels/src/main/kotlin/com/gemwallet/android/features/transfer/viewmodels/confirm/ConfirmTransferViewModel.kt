@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -60,6 +61,7 @@ import uniffi.gemstone.GemButtonState
 import uniffi.gemstone.GemConfirmAction
 import uniffi.gemstone.GemConfirmButton
 import uniffi.gemstone.GemConfirmButtonKind
+import uniffi.gemstone.GemConfirmErrorInfo
 import uniffi.gemstone.GemConfirmException
 import uniffi.gemstone.GemConfirmFeeSelection
 import uniffi.gemstone.GemConfirmHeader
@@ -98,7 +100,7 @@ class ConfirmTransferViewModel @Inject constructor(
     private val reload = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val screen = MutableStateFlow(GemConfirmScreen(phase = GemConfirmPhase.LOADING, hasCriticalWarning = false, failure = null))
 
-    val isErrorSheetVisible = MutableStateFlow(false)
+    private val presentedSheet = MutableStateFlow<GemConfirmErrorInfo?>(null)
     private val _sentTransactionHash = MutableStateFlow<String?>(null)
     val sentTransactionHash: StateFlow<String?> = _sentTransactionHash.asStateFlow()
     val isVerificationVisible = MutableStateFlow(false)
@@ -143,7 +145,6 @@ class ConfirmTransferViewModel @Inject constructor(
                 val load = session.load(options)
                 emit(load)
                 screen.update { it.onLoaded(load) }
-                if (screen.value.presentsSheet()) isErrorSheetVisible.value = true
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
@@ -156,6 +157,7 @@ class ConfirmTransferViewModel @Inject constructor(
     val viewState = combine(confirmation.filterNotNull(), screen, load) { confirmation, screen, _ ->
         confirmation.viewState(screen)
     }
+        .onEach { state -> state.sheet?.let { presentedSheet.value = it } }
         .flowOn(ioDispatcher)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -206,9 +208,14 @@ class ConfirmTransferViewModel @Inject constructor(
         val error = sections.filterIsInstance<GemConfirmSection.Error>().firstOrNull()?.error ?: return@combine null
         ConfirmErrorUIModel(
             text = error.display().text(context),
-            info = confirmation?.errorInfo(error)?.infoSheet { action -> (action as? GemInfoAction.Acquire)?.let { acquire(it.asset.toPrimitives(), it.acquire) } },
+            info = confirmation?.errorInfo(error)?.let(::errorSheet),
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val presentedErrorSheet = presentedSheet.map { it?.let(::errorSheet) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private fun errorSheet(info: GemConfirmErrorInfo) = info.infoSheet { action -> (action as? GemInfoAction.Acquire)?.let { acquire(it.asset.toPrimitives(), it.acquire) } }
 
     fun acquire(asset: Asset, acquire: GemAcquireAsset) {
         acquireRequestState.value = AcquireAssetRequest(asset = asset, acquire = acquire)
@@ -230,7 +237,7 @@ class ConfirmTransferViewModel @Inject constructor(
     }
 
     fun dismissErrorSheet() {
-        isErrorSheetVisible.value = false
+        presentedSheet.value = null
     }
 
     fun showVerification() {
@@ -257,7 +264,6 @@ class ConfirmTransferViewModel @Inject constructor(
 
     private fun showError(error: Throwable) {
         screen.update { it.onLoadFailed(error.toConfirmError()) }
-        if (screen.value.presentsSheet()) isErrorSheetVisible.value = true
     }
 
     val balanceChangeRows: StateFlow<List<GemListRow>> = sections.map { sections -> sections.filterIsInstance<GemConfirmSection.BalanceChanges>().firstOrNull()?.rows.orEmpty() }

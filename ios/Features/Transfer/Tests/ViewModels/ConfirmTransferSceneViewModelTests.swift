@@ -128,7 +128,7 @@ struct ConfirmTransferSceneViewModelTests {
 
         #expect(model.transfer.chain == .ethereum, "the header follows the asset the load failed for")
         #expect(model.state.load != nil, "a failed load keeps what the screen already showed")
-        #expect(model.state.loadError != nil)
+        #expect(model.state.screen.failure?.stage == .load)
     }
 
     @Test
@@ -137,7 +137,7 @@ struct ConfirmTransferSceneViewModelTests {
 
         await model.load()
 
-        #expect(model.state.loadError == nil)
+        #expect(model.state.screen.failure == nil)
     }
 
     @Test
@@ -351,7 +351,7 @@ struct ConfirmTransferSceneViewModelTests {
         await model.load()
 
         #expect(model.state.screen.phase == .failed)
-        #expect(model.state.loadError != nil)
+        #expect(model.state.screen.failure?.stage == .load)
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -456,6 +456,19 @@ struct ConfirmTransferSceneViewModelTests {
     func scanTransactionMaliciousError() {
         let model = ConfirmTransferSceneViewModel.mock()
         model.onSelectListError(error: .ScanMalicious)
+
+        guard case let .info(sheet) = model.isPresentingSheet else {
+            Issue.record("Expected maliciousTransaction sheet")
+            return
+        }
+        #expect(sheet.title == .maliciousTransaction)
+    }
+
+    @Test
+    func maliciousRecipientLoadOpensItsSheet() async {
+        let model = ConfirmTransferSceneViewModel.mock(load: .failure(GemConfirmError.ScanMalicious))
+
+        await model.load()
 
         guard case let .info(sheet) = model.isPresentingSheet else {
             Issue.record("Expected maliciousTransaction sheet")

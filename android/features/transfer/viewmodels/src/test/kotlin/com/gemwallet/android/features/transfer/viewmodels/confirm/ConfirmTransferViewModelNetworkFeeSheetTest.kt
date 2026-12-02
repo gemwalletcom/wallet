@@ -28,7 +28,8 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -39,6 +40,7 @@ import uniffi.gemstone.GemConfirmLoad
 import uniffi.gemstone.GemConfirmPhase
 import uniffi.gemstone.GemConfirmation
 import uniffi.gemstone.GemInfoAction
+import uniffi.gemstone.GemInfoTitle
 import uniffi.gemstone.GemRecipient
 import uniffi.gemstone.GemSwapPairSelection
 import uniffi.gemstone.GemTransferAmountResult
@@ -67,18 +69,18 @@ class ConfirmTransferViewModelNetworkFeeSheetTest {
         advanceUntilIdle()
 
         assertEquals(GemConfirmPhase.FAILED, viewModel.screen.value.phase)
-        assertTrue(viewModel.isErrorSheetVisible.value)
+        assertNotNull(viewModel.presentedErrorSheet.value)
 
         viewModel.dismissErrorSheet()
         advanceUntilIdle()
 
         assertEquals(GemConfirmPhase.FAILED, viewModel.screen.value.phase)
-        assertFalse(viewModel.isErrorSheetVisible.value)
+        assertNull(viewModel.presentedErrorSheet.value)
 
         viewModel.load()
         advanceUntilIdle()
 
-        assertTrue(viewModel.isErrorSheetVisible.value)
+        assertNotNull(viewModel.presentedErrorSheet.value)
     }
 
     @Test
@@ -102,19 +104,28 @@ class ConfirmTransferViewModelNetworkFeeSheetTest {
         advanceUntilIdle()
 
         assertEquals(GemConfirmPhase.READY, viewModel.screen.value.phase)
-        assertTrue(viewModel.isErrorSheetVisible.value)
+        assertNotNull(viewModel.presentedErrorSheet.value)
 
         viewModel.load()
         advanceUntilIdle()
 
-        assertTrue(viewModel.isErrorSheetVisible.value)
+        assertNotNull(viewModel.presentedErrorSheet.value)
 
         viewModel.dismissErrorSheet()
         viewModel.load()
         advanceUntilIdle()
 
         assertEquals(GemConfirmPhase.READY, viewModel.screen.value.phase)
-        assertFalse(viewModel.isErrorSheetVisible.value)
+        assertNull(viewModel.presentedErrorSheet.value)
+    }
+
+    @Test
+    fun maliciousRecipientOpensItsSheet() = runTest(testDispatcher) {
+        val viewModel = viewModel { throw GemConfirmException.ScanMalicious() }
+        advanceUntilIdle()
+
+        assertEquals(GemConfirmPhase.FAILED, viewModel.screen.value.phase)
+        assertEquals(GemInfoTitle.MaliciousTransaction, viewModel.presentedErrorSheet.value?.sheet?.title)
     }
 
     @Test
