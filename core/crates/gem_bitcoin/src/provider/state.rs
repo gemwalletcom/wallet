@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use chain_traits::node_check::NodeCheckRecorder;
 use chain_traits::{ChainState, ChainTransactionLoad};
 use gem_client::Client;
-use primitives::{Asset, BitcoinChain, NodeSyncStatus, TransactionInputType};
+use primitives::{Asset, BitcoinChain, DateTime, NodeSyncStatus, TransactionInputType};
 use std::error::Error;
 
 use crate::{models::Address, provider::state_mapper, rpc::client::BitcoinClient};
@@ -16,7 +16,7 @@ impl<C: Client> ChainState for BitcoinClient<C> {
 
     async fn get_node_status(&self) -> Result<NodeSyncStatus, Box<dyn Error + Sync + Send>> {
         let node_info = self.get_node_info().await?;
-        Ok(state_mapper::map_node_status(&node_info))
+        Ok(state_mapper::map_node_status(self.chain, &node_info, DateTime::now()))
     }
 
     async fn get_block_latest_number(&self) -> Result<u64, Box<dyn Error + Sync + Send>> {

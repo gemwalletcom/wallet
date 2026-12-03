@@ -1,3 +1,4 @@
+use primitives::DateTime;
 use serde::{Deserialize, Serialize};
 
 use crate::models::Transaction;
@@ -16,6 +17,7 @@ pub struct BitcoinBlockbook {
     pub coin: String,
     pub in_sync: bool,
     pub best_height: Int,
+    pub last_block_time: Option<DateTime>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

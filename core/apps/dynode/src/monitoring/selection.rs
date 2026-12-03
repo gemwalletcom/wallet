@@ -106,6 +106,20 @@ mod tests {
     }
 
     #[test]
+    fn leaves_a_node_whose_requests_fail_for_the_first_healthy_one() {
+        let configured = vec![
+            NodeStatusObservation::request_failures(Url::mock("https://a")),
+            NodeStatusObservation::mock_error("https://b", "unavailable"),
+            NodeStatusObservation::mock_healthy("https://c", 110, 300),
+        ];
+
+        let result = NodeSelectionPolicy::select_node(&Url::mock("https://a"), &configured, None).unwrap();
+
+        assert_eq!(result.observation.url, Url::mock("https://c"));
+        assert_eq!(result.reason.metric_reason(), "request_failures");
+    }
+
+    #[test]
     fn treats_slow_current_node_as_switch_candidate() {
         let configured = vec![NodeStatusObservation::mock_healthy("https://a", 120, 1200), NodeStatusObservation::mock_healthy("https://b", 120, 300)];
 

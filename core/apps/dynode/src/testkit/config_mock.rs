@@ -1,4 +1,3 @@
-use chain_traits::node_check::NodeCheckProfile;
 use config::{Config as FileConfig, File, FileFormat};
 use primitives::{Chain, MINUTE};
 use serde_json::json;
@@ -127,7 +126,6 @@ impl MonitoringConfig {
     pub fn mock() -> Self {
         Self {
             enabled: true,
-            profile: NodeCheckProfile::Wallet,
             interval: MINUTE * 10,
             latency: None,
             trigger: FailureTriggerConfig::mock(),

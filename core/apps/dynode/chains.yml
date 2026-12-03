@@ -5,7 +5,6 @@ webhook:
 
 monitoring:
   enabled: true
-  profile: wallet
   interval: 10m
   latency: 1500ms
   trigger:

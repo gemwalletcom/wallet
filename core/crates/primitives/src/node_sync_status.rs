@@ -33,7 +33,11 @@ impl NodeSyncStatus {
     }
 
     pub fn from_block_time(chain: Chain, block: u64, block_time: DateTime, now: DateTime) -> Self {
-        Self::new(now - block_time <= Self::max_block_age(chain), Some(block), Some(block))
+        Self::new(Self::is_recent(chain, block_time, now), Some(block), Some(block))
+    }
+
+    pub fn is_recent(chain: Chain, block_time: DateTime, now: DateTime) -> bool {
+        now - block_time <= Self::max_block_age(chain)
     }
 
     fn max_block_age(chain: Chain) -> Duration {

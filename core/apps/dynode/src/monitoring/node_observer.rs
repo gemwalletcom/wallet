@@ -1,7 +1,9 @@
-use std::{str::FromStr, time::Instant};
+use std::{
+    str::FromStr,
+    time::{Duration, Instant},
+};
 
 use chain_providers::{ProviderConfig, ProviderFactory};
-use chain_traits::node_check::NodeCheckRequest;
 use primitives::{Chain, NodeStatusState};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 
@@ -10,32 +12,26 @@ use super::switch_reason::NodeMonitorError;
 use super::telemetry::NodeTelemetry;
 use crate::config::Url;
 
-pub(super) async fn observe_node(chain: Chain, request: &NodeCheckRequest, url: Url) -> NodeStatusObservation {
+pub(super) async fn observe_node(chain: Chain, url: Url) -> NodeStatusObservation {
     NodeTelemetry::log_check_started(chain, &url);
-    let started_at = Instant::now();
-    let observation = |state| NodeStatusObservation::new(url.clone(), state, started_at.elapsed());
+    let observation = |state, latency| NodeStatusObservation::new(url.clone(), state, latency);
 
     let headers = match request_headers(&url) {
         Ok(headers) => headers,
-        Err(error) => return observation(NodeStatusState::error(error)).with_monitor_error(NodeMonitorError::Request),
+        Err(error) => return observation(NodeStatusState::error(error), Duration::ZERO).with_monitor_error(NodeMonitorError::Request),
     };
     let client = match gem_reqwest::builder().default_headers(headers).build() {
         Ok(client) => client,
-        Err(error) => return observation(NodeStatusState::error(error.to_string())).with_monitor_error(NodeMonitorError::Request),
+        Err(error) => return observation(NodeStatusState::error(error.to_string()), Duration::ZERO).with_monitor_error(NodeMonitorError::Request),
     };
-    let config = ProviderConfig::new(chain, &url.url);
-    let provider = ProviderFactory::new_provider_with_client(config, client);
+    let provider = ProviderFactory::new_provider_with_client(ProviderConfig::new(chain, &url.url), client);
 
-    let status_started = Instant::now();
-    match provider.get_node_status().await {
-        Ok(status) => {
-            let report = provider.check_node(request, &status, status_started.elapsed()).await;
-            match report.error() {
-                Some(error) => observation(NodeStatusState::error(error)).with_monitor_error(NodeMonitorError::NodeCheck),
-                None => observation(NodeStatusState::healthy(status)),
-            }
-        }
-        Err(error) => observation(NodeStatusState::error(error.to_string())).with_monitor_error(NodeMonitorError::from_error(error.as_ref())),
+    let started_at = Instant::now();
+    let status = provider.get_node_status().await;
+    let latency = started_at.elapsed();
+    match status {
+        Ok(status) => observation(NodeStatusState::healthy(status), latency),
+        Err(error) => observation(NodeStatusState::error(error.to_string()), latency).with_monitor_error(NodeMonitorError::from_error(error.as_ref())),
     }
 }
 
