@@ -152,6 +152,17 @@ mod tests {
 
         assert_eq!(result[0].value, BigInt::from(100_000));
         assert_eq!(result[1].value, BigInt::from(10_110_000));
+
+        let fee_history = EthereumFeeHistory {
+            reward: vec![vec!["0x3b9aca00".to_string(), "0x12a05f200".to_string()]],
+            base_fee_per_gas: vec![BigInt::from(100_000_000u64)],
+            gas_used_ratio: vec![0.9],
+            oldest_block: 0,
+        };
+        let result = calculator.calculate_priority_fees(EVMChain::Ethereum, &fee_history, &priorities).unwrap();
+
+        assert_eq!(result[0].value, BigInt::from(1_000_000_000));
+        assert_eq!(result[1].value, BigInt::from(5_000_000_000u64));
     }
 
     #[test]
