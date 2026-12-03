@@ -68,8 +68,9 @@ impl ChainConfig {
     pub fn mock(chain: Chain) -> Self {
         Self {
             chain,
-            poll_interval_seconds: None,
-            latency: None,
+            monitoring_interval: None,
+            monitoring_latency: None,
+            timeout: None,
             overrides: None,
             allowlist: None,
             urls: vec![Url::mock("https://example.com")],

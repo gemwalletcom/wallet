@@ -143,13 +143,13 @@ chains:
 
   # Bitcoin - default
   - chain: bitcoin
-    latency: 2s
+    monitoring_latency: 2s
     urls:
       - url: https://blockbook.btc.zelcore.io
 
   # Litecoin
   - chain: litecoin
-    poll_interval_seconds: 15
+    monitoring_interval: 15s
     urls:
       - url: https://blockbook.ltc.zelcore.io
 
@@ -189,14 +189,14 @@ chains:
 
   # XRP
   - chain: xrp
-    poll_interval_seconds: 30
+    monitoring_interval: 30s
     urls:
       - url: https://s1.ripple.com:51234
       - url: https://s2.ripple.com:51234
 
   # NEAR
   - chain: near
-    poll_interval_seconds: 60
+    monitoring_interval: 1m
     urls:
       - url: https://rpc.mainnet.near.org
       - url: https://free.rpc.fastnear.com

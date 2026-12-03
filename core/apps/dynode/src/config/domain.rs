@@ -10,9 +10,12 @@ use super::url::{Override, Url};
 #[derive(Debug, Clone, Deserialize)]
 pub struct ChainConfig {
     pub chain: Chain,
-    pub poll_interval_seconds: Option<u64>,
     #[serde(default, deserialize_with = "serde_serializers::duration::deserialize_option")]
-    pub latency: Option<Duration>,
+    pub monitoring_interval: Option<Duration>,
+    #[serde(default, deserialize_with = "serde_serializers::duration::deserialize_option")]
+    pub monitoring_latency: Option<Duration>,
+    #[serde(default, deserialize_with = "serde_serializers::duration::deserialize_option")]
+    pub timeout: Option<Duration>,
     pub overrides: Option<Vec<Override>>,
     pub allowlist: Option<AllowlistConfig>,
     pub urls: Vec<Url>,
@@ -20,11 +23,11 @@ pub struct ChainConfig {
 
 impl ChainConfig {
     pub fn monitoring_interval(&self, monitoring_config: &MonitoringConfig) -> Duration {
-        self.poll_interval_seconds.map(Duration::from_secs).unwrap_or(monitoring_config.interval)
+        self.monitoring_interval.unwrap_or(monitoring_config.interval)
     }
 
     pub fn monitoring_latency(&self, monitoring_config: &MonitoringConfig) -> Option<Duration> {
-        self.latency.or(monitoring_config.trigger.latency)
+        self.monitoring_latency.or(monitoring_config.trigger.latency)
     }
 
     pub fn find_override(&self, rpc_method: Option<&str>, request_path: Option<&str>) -> Option<&Override> {
@@ -46,7 +49,7 @@ mod tests {
     #[test]
     fn monitoring_interval_uses_chain_override() {
         let chain_config = ChainConfig {
-            poll_interval_seconds: Some(20),
+            monitoring_interval: Some(Duration::from_secs(20)),
             ..ChainConfig::mock(Chain::Ethereum)
         };
         let config = MonitoringConfig {
@@ -69,7 +72,7 @@ mod tests {
     #[test]
     fn monitoring_latency_uses_chain_override() {
         let chain_config = ChainConfig {
-            latency: Some(Duration::from_secs(3)),
+            monitoring_latency: Some(Duration::from_secs(3)),
             ..ChainConfig::mock(Chain::Ethereum)
         };
         let mut config = MonitoringConfig::mock();
@@ -103,6 +106,7 @@ mod tests {
                 headers: None,
                 fallback: true,
                 relay: false,
+                timeout: None,
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -119,6 +123,7 @@ mod tests {
                 headers: None,
                 fallback: true,
                 relay: false,
+                timeout: None,
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -135,6 +140,7 @@ mod tests {
                 headers: None,
                 fallback: true,
                 relay: false,
+                timeout: None,
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -151,6 +157,7 @@ mod tests {
                 headers: None,
                 fallback: true,
                 relay: false,
+                timeout: None,
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -167,6 +174,7 @@ mod tests {
                 headers: None,
                 fallback: true,
                 relay: false,
+                timeout: None,
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -185,6 +193,7 @@ mod tests {
                     headers: Some(headers.clone()),
                     fallback: true,
                     relay: false,
+                    timeout: None,
                 },
                 Override {
                     rpc_method: Some("eth_sendTransaction".to_string()),
@@ -193,6 +202,7 @@ mod tests {
                     headers: None,
                     fallback: true,
                     relay: false,
+                    timeout: None,
                 },
             ]),
             ..ChainConfig::mock(Chain::Ethereum)
