@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">लंबित</string>
   <string name="transaction_status_failed">असफल</string>
   <string name="transaction_status_reverted">वापस किया गया</string>
+  <string name="transaction_failure_out_of_gas">नेटवर्क शुल्क काफ़ी नहीं था। फिर से कोशिश करें।</string>
+  <string name="transaction_failure_price_changed">स्वैप नहीं हुआ: स्वैप के दौरान दर बदल गई। स्लिपेज बढ़ाएं और फिर से प्रयास करें।</string>
   <string name="transaction_title_received">प्राप्त हुआ</string>
   <string name="transaction_title_sent">भेजा गया</string>
   <string name="transaction_swap_again">फिर से स्वैप करें</string>

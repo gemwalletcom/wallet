@@ -143,7 +143,10 @@ pub(crate) fn map_graphql_transaction(transaction: GraphqlTransaction) -> Digest
                 storage_rebate: BigUint::from(gas_summary.storage_rebate),
                 non_refundable_storage_fee: BigUint::from(gas_summary.non_refundable_storage_fee),
             },
-            status: Status { status: status.to_string() },
+            status: Status {
+                status: status.to_string(),
+                failure_reason: None,
+            },
             gas_object: GasObject {
                 owner: Owner::OwnerObject(OwnerObject {
                     address_owner: transaction

@@ -9,7 +9,7 @@ use crate::gas_budget::calculate_gas_budget;
 #[cfg(feature = "rpc")]
 use date_time::deserialize_datetime_from_millis;
 #[cfg(feature = "rpc")]
-use primitives::DateTime;
+use primitives::{DateTime, TransactionFailureReason};
 
 #[cfg(feature = "rpc")]
 use super::account::GasObject;
@@ -122,6 +122,8 @@ pub struct Effect {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Status {
     pub status: String,
+    #[serde(default)]
+    pub failure_reason: Option<TransactionFailureReason>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

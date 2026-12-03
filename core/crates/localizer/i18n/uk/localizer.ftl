@@ -84,3 +84,6 @@ notification_action_freeze = Заморозити
 notification_action_unfreeze = Розморозити
 notification_action_smart_contract = Смартконтракт
 notification_transaction_failed_title = ❌ {$action}: Помилка
+notification_transaction_failure_insufficient_fee = Не вистачило {$symbol} на мережеву плату
+notification_transaction_failure_out_of_gas = Комісії мережі не вистачило. Спробуйте ще раз
+notification_transaction_failure_price_changed = Обмін не відбувся: курс змінився

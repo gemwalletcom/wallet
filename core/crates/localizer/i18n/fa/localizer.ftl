@@ -84,3 +84,6 @@ notification_action_freeze = فریز کردن
 notification_action_unfreeze = لغو فریز
 notification_action_smart_contract = قرارداد هوشمند
 notification_transaction_failed_title = ❌ {$action}: ناموفق
+notification_transaction_failure_insufficient_fee = {$symbol} کافی برای پرداخت کارمزد شبکه وجود نداشت
+notification_transaction_failure_out_of_gas = کارمزد شبکه کافی نبود. دوباره امتحان کنید
+notification_transaction_failure_price_changed = مبادله انجام نشد: نرخ تغییر کرد

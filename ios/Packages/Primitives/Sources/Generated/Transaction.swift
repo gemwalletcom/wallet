@@ -20,9 +20,10 @@ public struct Transaction: Codable, Equatable, Hashable, Sendable {
 	public let utxoInputs: [TransactionUtxoInput]?
 	public let utxoOutputs: [TransactionUtxoInput]?
 	public let metadata: AnyCodableValue?
+	public let stateDetails: TransactionStateDetails?
 	public let createdAt: Date
 
-	public init(id: TransactionId, assetId: AssetId, from: String, to: String, contract: String?, type: TransactionType, state: TransactionState, blockNumber: String?, sequence: String?, fee: String, feeAssetId: AssetId, value: String, memo: String?, direction: TransactionDirection, utxoInputs: [TransactionUtxoInput]?, utxoOutputs: [TransactionUtxoInput]?, metadata: AnyCodableValue?, createdAt: Date) {
+	public init(id: TransactionId, assetId: AssetId, from: String, to: String, contract: String?, type: TransactionType, state: TransactionState, blockNumber: String?, sequence: String?, fee: String, feeAssetId: AssetId, value: String, memo: String?, direction: TransactionDirection, utxoInputs: [TransactionUtxoInput]?, utxoOutputs: [TransactionUtxoInput]?, metadata: AnyCodableValue?, stateDetails: TransactionStateDetails?, createdAt: Date) {
 		self.id = id
 		self.assetId = assetId
 		self.from = from
@@ -40,6 +41,7 @@ public struct Transaction: Codable, Equatable, Hashable, Sendable {
 		self.utxoInputs = utxoInputs
 		self.utxoOutputs = utxoOutputs
 		self.metadata = metadata
+		self.stateDetails = stateDetails
 		self.createdAt = createdAt
 	}
 }

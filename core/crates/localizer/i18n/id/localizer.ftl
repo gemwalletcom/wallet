@@ -84,3 +84,6 @@ notification_action_freeze = Bekukan
 notification_action_unfreeze = Cairkan
 notification_action_smart_contract = Kontrak Cerdas
 notification_transaction_failed_title = ❌ {$action}: Gagal
+notification_transaction_failure_insufficient_fee = {$symbol} tidak cukup untuk membayar biaya jaringan
+notification_transaction_failure_out_of_gas = Biaya jaringan tidak cukup. Coba lagi
+notification_transaction_failure_price_changed = Penukaran gagal: kurs berubah

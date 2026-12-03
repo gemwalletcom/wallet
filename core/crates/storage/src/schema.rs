@@ -1020,6 +1020,7 @@ diesel::table! {
         #[max_length = 128]
         fee_asset_id -> Varchar,
         metadata -> Nullable<Jsonb>,
+        state_details -> Nullable<Jsonb>,
         created_at -> Timestamp,
         updated_at -> Timestamp,
     }

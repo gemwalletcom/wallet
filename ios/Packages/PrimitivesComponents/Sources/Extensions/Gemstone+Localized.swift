@@ -96,6 +96,7 @@ import enum Gemstone.LinkType
 import enum Gemstone.PaymentStatus
 import enum Gemstone.PerpetualDirection
 import class Gemstone.PriceChangeCalculator
+import enum Gemstone.TransactionFailureReason
 import enum Gemstone.VerificationStatus
 import GemstonePrimitives
 import LocalAuthentication
@@ -127,6 +128,8 @@ public extension GemLocalizedText {
             state.title
         case let .transactionState(state):
             state.toPrimitives().statusTitle
+        case let .transactionFailure(reason, feeSymbol):
+            reason.failureText(feeSymbol: feeSymbol)
         case let .resource(resource):
             resource.toPrimitives().title
         case let .feeRate(rate, unit):
@@ -457,6 +460,16 @@ public extension GemTransactionStateTone {
         case .success: Localized.Info.Transaction.Success.description
         case .error: Localized.Info.Transaction.Error.description
         case .refunded: Localized.Info.Transaction.refundedDescription
+        }
+    }
+}
+
+public extension Gemstone.TransactionFailureReason {
+    func failureText(feeSymbol: String) -> String {
+        switch self {
+        case .insufficientFee: Localized.Transfer.insufficientNetworkFeeBalance(feeSymbol)
+        case .outOfGas: Localized.Transaction.failureOutOfGas
+        case .priceChanged: Localized.Transaction.failurePriceChanged
         }
     }
 }

@@ -99321,6 +99321,388 @@
         }
       }
     },
+    "transaction.failure_out_of_gas": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم تكن رسوم الشبكة كافية. حاول مرة أخرى."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "নেটওয়ার্ক ফি যথেষ্ট ছিল না। আবার চেষ্টা করুন।"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poplatek sítě nestačil. Zkuste to znovu."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Netværksgebyret var ikke nok. Prøv igen."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Netzwerkgebühr hat nicht gereicht. Versuchen Sie es erneut."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The network fee wasn't enough. Try again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tarifa de red no fue suficiente. Inténtalo de nuevo."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کارمزد شبکه کافی نبود. دوباره امتحان کنید."
+          }
+        },
+        "fil": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hindi sapat ang network fee. Subukan muli."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les frais de réseau n'étaient pas suffisants. Réessayez."
+          }
+        },
+        "ha": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kuɗin hanyar sadarwa bai isa ba. Sake gwadawa."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "עמלת הרשת לא הספיקה. נסה שוב."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "नेटवर्क शुल्क काफ़ी नहीं था। फिर से कोशिश करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Biaya jaringan tidak cukup. Coba lagi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La commissione di rete non era sufficiente. Riprova."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ネットワーク手数料が足りませんでした。もう一度お試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "네트워크 수수료가 부족했습니다. 다시 시도하세요."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yuran rangkaian tidak mencukupi. Cuba lagi."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De netwerkkosten waren niet genoeg. Probeer het opnieuw."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opłata sieciowa była za niska. Spróbuj ponownie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A taxa de rede não foi suficiente. Tente novamente."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taxa de rețea nu a fost suficientă. Încercați din nou."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Комиссии сети не хватило. Попробуйте ещё раз."
+          }
+        },
+        "sw": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ada ya mtandao haikutosha. Jaribu tena."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ค่าธรรมเนียมเครือข่ายไม่เพียงพอ ลองอีกครั้ง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ağ ücreti yeterli olmadı. Tekrar deneyin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Комісії мережі не вистачило. Спробуйте ще раз."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نیٹ ورک فیس کافی نہیں تھی۔ دوبارہ کوشش کریں۔"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phí mạng không đủ. Hãy thử lại."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网络费用不足。请重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "網路手續費不足。請再試一次。"
+          }
+        }
+      }
+    },
+    "transaction.failure_price_changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يكتمل التبديل: تغيّر السعر أثناء التبديل. ارفع الانزلاق وحاول ثانية."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "অদলবদল হয়নি: অদলবদলের সময় দাম বদলে গেছে। স্লিপেজ বাড়িয়ে আবার চেষ্টা করুন।"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Výměna neproběhla: kurz se během výměny změnil. Zvyšte skluz a zkuste to znovu."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Byttet gik ikke igennem: kursen ændrede sig under byttet. Øg slippage og prøv igen."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Tausch hat nicht geklappt: Der Kurs hat sich während des Tauschs geändert. Erhöhen Sie die Slippage und versuchen Sie es erneut."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The swap didn't go through: the rate changed during the swap. Increase the slippage and try again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El intercambio no se completó: el precio cambió durante el intercambio. Aumenta el deslizamiento e inténtalo de nuevo."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مبادله انجام نشد: نرخ در حین مبادله تغییر کرد. لغزش را بیشتر کنید و دوباره امتحان کنید."
+          }
+        },
+        "fil": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hindi natuloy ang palitan: nagbago ang presyo habang nagpapalitan. Taasan ang pagkadulas at subukan muli."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'échange n'a pas abouti : le cours a changé pendant l'échange. Augmentez le glissement et réessayez."
+          }
+        },
+        "ha": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musanyar ba ta yi nasara ba: farashi ya canza yayin musanya. Ƙara zamewa kuma a sake gwadawa."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ההחלפה לא בוצעה: השער השתנה במהלך ההחלפה. הגדל את ההחלקה ונסה שוב."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "स्वैप नहीं हुआ: स्वैप के दौरान दर बदल गई। स्लिपेज बढ़ाएं और फिर से प्रयास करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Penukaran gagal: kurs berubah saat penukaran. Naikkan slippage lalu coba lagi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo scambio non è andato a buon fine: il tasso è cambiato durante lo scambio. Aumenta lo slippage e riprova."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スワップできませんでした：スワップ中にレートが変わりました。スリッページを上げて、もう一度お試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "교환되지 않았습니다: 교환 중에 가격이 바뀌었습니다. 슬리피지를 높이고 다시 시도해 주세요."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pertukaran tidak berjaya: kadar berubah semasa pertukaran. Naikkan gelinciran dan cuba lagi."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De ruil is niet gelukt: de koers veranderde tijdens de ruil. Verhoog de slippage en probeer het opnieuw."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wymiana nie powiodła się: kurs zmienił się w trakcie wymiany. Zwiększ poślizg i spróbuj ponownie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A troca não foi concluída: a cotação mudou durante a troca. Aumente o deslizamento e tente novamente."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schimbul nu a reușit: cursul s-a schimbat în timpul schimbului. Măriți alunecarea și încercați din nou."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обмен не прошёл: курс изменился во время обмена. Увеличьте проскальзывание и попробуйте снова."
+          }
+        },
+        "sw": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ubadilishaji haukufanikiwa: bei ilibadilika wakati wa ubadilishaji. Ongeza kuteleza kisha jaribu tena."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การแลกเปลี่ยนไม่สำเร็จ: อัตราเปลี่ยนไประหว่างการแลกเปลี่ยน เพิ่มสลิปเพจแล้วลองอีกครั้ง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Takas gerçekleşmedi: takas sırasında kur değişti. Kaymayı artırıp tekrar deneyin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обмін не відбувся: курс змінився під час обміну. Збільште прослизання й спробуйте ще раз."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تبادلہ نہیں ہوا: تبادلے کے دوران ریٹ بدل گیا۔ سلیپج بڑھائیں اور دوبارہ کوشش کریں۔"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoán đổi không thành công: tỷ giá đã thay đổi trong lúc hoán đổi. Hãy tăng trượt giá và thử lại."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "兑换未成功：兑换过程中汇率发生了变化。请提高滑点后重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "兌換未成功：兌換過程中匯率發生了變化。請提高滑點後重試。"
+          }
+        }
+      }
+    },
     "transaction.recipient": {
       "extractionState": "manual",
       "localizations": {

@@ -13,9 +13,8 @@ public struct TransactionExtended: Codable, Equatable, Hashable, Sendable {
 	public let prices: [AssetPrice]
 	public let fromAddress: AddressName?
 	public let toAddress: AddressName?
-	public let confirmationEtaSeconds: UInt32?
 
-	public init(recordId: UInt64, transaction: Transaction, asset: Asset, feeAsset: Asset, price: Price?, feePrice: Price?, assets: [Asset], prices: [AssetPrice], fromAddress: AddressName?, toAddress: AddressName?, confirmationEtaSeconds: UInt32?) {
+	public init(recordId: UInt64, transaction: Transaction, asset: Asset, feeAsset: Asset, price: Price?, feePrice: Price?, assets: [Asset], prices: [AssetPrice], fromAddress: AddressName?, toAddress: AddressName?) {
 		self.recordId = recordId
 		self.transaction = transaction
 		self.asset = asset
@@ -26,6 +25,5 @@ public struct TransactionExtended: Codable, Equatable, Hashable, Sendable {
 		self.prices = prices
 		self.fromAddress = fromAddress
 		self.toAddress = toAddress
-		self.confirmationEtaSeconds = confirmationEtaSeconds
 	}
 }

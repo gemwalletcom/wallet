@@ -23,7 +23,20 @@ impl TransactionEffects {
         Self {
             status: Some(ExecutionStatus {
                 success: Some(success),
-                error: error.map(|description| ExecutionError { description: Some(description.to_string()) }),
+                error: error.map(|description| ExecutionError {
+                    description: Some(description.to_string()),
+                    kind: None,
+                }),
+            }),
+            ..Default::default()
+        }
+    }
+
+    pub fn mock_failed_with_kind(kind: i32) -> Self {
+        Self {
+            status: Some(ExecutionStatus {
+                success: Some(false),
+                error: Some(ExecutionError { description: None, kind: Some(kind) }),
             }),
             ..Default::default()
         }

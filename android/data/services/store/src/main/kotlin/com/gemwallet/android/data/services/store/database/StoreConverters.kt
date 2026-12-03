@@ -20,6 +20,7 @@ import com.wallet.core.primitives.SupportMessageImage
 import com.wallet.core.primitives.SupportMessageSender
 import com.wallet.core.primitives.SupportMessageStatus
 import com.wallet.core.primitives.TransactionId
+import com.wallet.core.primitives.TransactionStateDetails
 import com.wallet.core.primitives.WalletId
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.decodeFromString
@@ -36,6 +37,12 @@ class StoreConverters {
 
     @TypeConverter
     fun toSupportSender(value: String): SupportMessageSender = jsonEncoder.decodeFromString(value)
+
+    @TypeConverter
+    fun fromTransactionStateDetails(value: TransactionStateDetails): String = jsonEncoder.encodeToString(value)
+
+    @TypeConverter
+    fun toTransactionStateDetails(value: String): TransactionStateDetails = jsonEncoder.decodeFromString(value)
 
     @TypeConverter
     fun fromSupportImages(value: List<SupportMessageImage>): String = jsonEncoder.encodeToString(supportImagesSerializer, value)

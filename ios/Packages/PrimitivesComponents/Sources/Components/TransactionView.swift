@@ -41,6 +41,7 @@ struct TransactionView: View {
         utxoInputs: [],
         utxoOutputs: [],
         metadata: nil,
+        stateDetails: nil,
         createdAt: Date(),
     )
     let pendingTransactionListItemMock = TransactionListItem(

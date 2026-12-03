@@ -196,6 +196,10 @@ impl TransactionEffects {
     pub fn execution_error(&self) -> Option<String> {
         self.status.as_ref()?.error.as_ref()?.description.clone()
     }
+
+    pub fn execution_error_kind(&self) -> Option<ExecutionErrorKind> {
+        self.status.as_ref()?.error.as_ref().map(ExecutionError::kind)
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -212,11 +216,34 @@ proto_decode!(ExecutionStatus {
 #[derive(Clone, Debug, Default)]
 pub struct ExecutionError {
     pub description: Option<String>,
+    pub kind: Option<i32>,
+}
+
+impl ExecutionError {
+    pub fn kind(&self) -> ExecutionErrorKind {
+        ExecutionErrorKind::from_i32(self.kind.unwrap_or_default())
+    }
 }
 
 proto_decode!(ExecutionError {
     1 => description: optional_string,
+    3 => kind: optional_varint_i32,
 });
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ExecutionErrorKind {
+    Unknown,
+    InsufficientGas,
+}
+
+impl ExecutionErrorKind {
+    fn from_i32(value: i32) -> Self {
+        match value {
+            1 => Self::InsufficientGas,
+            _ => Self::Unknown,
+        }
+    }
+}
 
 #[derive(Clone, Debug, Default)]
 pub struct GasCostSummary {

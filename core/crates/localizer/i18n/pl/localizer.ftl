@@ -84,3 +84,6 @@ notification_action_freeze = Zamrożenie
 notification_action_unfreeze = Odmrożenie
 notification_action_smart_contract = Inteligentny kontrakt
 notification_transaction_failed_title = ❌ {$action}: niepowodzenie
+notification_transaction_failure_insufficient_fee = Za mało {$symbol} na opłatę sieciową
+notification_transaction_failure_out_of_gas = Opłata sieciowa była za niska. Spróbuj ponownie
+notification_transaction_failure_price_changed = Wymiana nie powiodła się: kurs się zmienił

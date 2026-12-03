@@ -153,6 +153,9 @@ messages! {
     notification_rewards_joined_description();
     notification_rewards_redeem_points_title();
     notification_sent_description(address: &str);
+    notification_transaction_failure_insufficient_fee(symbol: &str);
+    notification_transaction_failure_out_of_gas();
+    notification_transaction_failure_price_changed();
     notification_received_description(address: &str);
     notification_token_approval_title(token: &str);
     notification_freeze_title(value: &str);

@@ -1,7 +1,7 @@
 use std::{error::Error, str::FromStr};
 
 use num_bigint::{BigInt, BigUint};
-use primitives::DateTime;
+use primitives::{DateTime, TransactionFailureReason};
 
 use super::proto::{
     self, BatchGetObjectsResponse, BatchGetTransactionsResponse, Command, ExecutedTransaction, FunctionDescriptor, GetBalanceResponse, GetCheckpointResponse, GetCoinInfoResponse, GetEpochResponse, GetFunctionResponse, GetObjectResponse,
@@ -183,7 +183,10 @@ fn map_effect(effects: Option<&proto::TransactionEffects>) -> Effect {
 
     Effect {
         gas_used: map_gas_used(effects.and_then(|effects| effects.gas_used.as_ref())),
-        status: Status { status: map_status(effects) },
+        status: Status {
+            status: map_status(effects),
+            failure_reason: effects.and_then(map_failure_reason),
+        },
         gas_object: GasObject { owner: gas_object_owner },
     }
 }
@@ -195,6 +198,13 @@ fn map_sui_effects(effects: Option<&proto::TransactionEffects>) -> SuiEffects {
             status: map_status(effects),
             error: effects.and_then(proto::TransactionEffects::execution_error),
         },
+    }
+}
+
+fn map_failure_reason(effects: &proto::TransactionEffects) -> Option<TransactionFailureReason> {
+    match effects.execution_error_kind()? {
+        proto::ExecutionErrorKind::InsufficientGas => Some(TransactionFailureReason::OutOfGas),
+        proto::ExecutionErrorKind::Unknown => None,
     }
 }
 
@@ -277,6 +287,7 @@ fn required<T>(value: Option<T>, message: &'static str) -> Result<T, Box<dyn Err
 mod tests {
     use super::*;
     use crate::SUI_COIN_TYPE;
+    use crate::rpc::proto::TransactionEffects;
 
     #[test]
     fn test_map_coins() {
@@ -304,5 +315,14 @@ mod tests {
                 address_balance: 0,
             }
         );
+    }
+
+    #[test]
+    fn test_map_effect() {
+        let reason = |effects: TransactionEffects| map_effect(Some(&effects)).status.failure_reason;
+
+        assert_eq!(reason(TransactionEffects::mock_failed_with_kind(1)), Some(TransactionFailureReason::OutOfGas));
+        assert_eq!(reason(TransactionEffects::mock_failed_with_kind(13)), None, "a Move abort stays unexplained");
+        assert_eq!(reason(TransactionEffects::mock(true, None)), None);
     }
 }

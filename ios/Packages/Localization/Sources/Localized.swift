@@ -1525,6 +1525,10 @@ public enum Localized {
     public static let date = Localized.tr("Localizable", "transaction.date", fallback: "Date")
     /// Estimated confirmation
     public static let estimatedConfirmation = Localized.tr("Localizable", "transaction.estimated_confirmation", fallback: "Estimated confirmation")
+    /// The network fee wasn't enough. Try again.
+    public static let failureOutOfGas = Localized.tr("Localizable", "transaction.failure_out_of_gas", fallback: "The network fee wasn't enough. Try again.")
+    /// The swap didn't go through: the rate changed during the swap. Increase the slippage and try again.
+    public static let failurePriceChanged = Localized.tr("Localizable", "transaction.failure_price_changed", fallback: "The swap didn't go through: the rate changed during the swap. Increase the slippage and try again.")
     /// Recipient
     public static let recipient = Localized.tr("Localizable", "transaction.recipient", fallback: "Recipient")
     /// Sender

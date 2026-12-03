@@ -1,4 +1,6 @@
-use primitives::{Chain, DateTime, Transaction, TransactionChange, TransactionMetadata, TransactionState, TransactionStateRequest, TransactionType, TransactionUpdate, chain_transaction_timeout, swap_transaction_timeout};
+use primitives::{
+    Chain, DateTime, Transaction, TransactionChange, TransactionMetadata, TransactionState, TransactionStateDetails, TransactionStateRequest, TransactionType, TransactionUpdate, chain_transaction_timeout, swap_transaction_timeout,
+};
 use std::sync::Arc;
 use std::time::Duration;
 use swapper::{SwapResult, SwapResultRequest, SwapperProvider, swapper::GemSwapper};
@@ -104,27 +106,19 @@ impl StatusProvider {
 
 fn in_transit_swap_update(result: SwapResult) -> TransactionUpdate {
     let state = result.status.transaction_state().unwrap_or(TransactionState::InTransit);
-    let eta_in_seconds = if state.is_completed() { 0 } else { result.eta_in_seconds.unwrap_or_default() };
+    let details = result.eta_in_seconds.filter(|seconds| *seconds > 0 && !state.is_completed()).map(TransactionStateDetails::pending);
     let changes = result
         .metadata
         .map(|metadata| TransactionChange::Metadata(TransactionMetadata::Swap(metadata)))
         .into_iter()
-        .chain([TransactionChange::ConfirmationEtaSeconds(eta_in_seconds)])
+        .chain([TransactionChange::StateDetails(details)])
         .collect();
     TransactionUpdate::new(state, changes)
 }
 
 fn pending_cross_chain_swap_update(source_update: TransactionUpdate) -> TransactionUpdate {
     match source_update.state {
-        TransactionState::Confirmed => TransactionUpdate::new(
-            TransactionState::InTransit,
-            source_update
-                .changes
-                .into_iter()
-                .filter(|change| !matches!(change, TransactionChange::ConfirmationEtaSeconds(_)))
-                .chain([TransactionChange::ConfirmationEtaSeconds(0)])
-                .collect(),
-        ),
+        TransactionState::Confirmed => TransactionUpdate::new(TransactionState::InTransit, source_update.changes.into_iter().filter(|change| !change.is_state_details()).collect()),
         _ => source_update,
     }
 }
@@ -143,12 +137,7 @@ fn get_transaction_update(chain: Chain, destination_chain: Option<Chain>, create
 
     match result {
         Ok(update) => Ok(if transaction_timeout(chain, destination_chain, update.state).is_some_and(|timeout| elapsed > timeout) {
-            let changes = if update.state == TransactionState::InTransit {
-                vec![TransactionChange::ConfirmationEtaSeconds(0)]
-            } else {
-                Vec::new()
-            };
-            TransactionUpdate::new(TransactionState::Failed, changes)
+            TransactionUpdate::new_state(TransactionState::Failed)
         } else {
             update
         }),
@@ -192,7 +181,7 @@ mod tests {
         );
         assert_eq!(
             get_transaction_update(chain, Some(chain), now() - Duration::days(8), Ok(TransactionUpdate::new_state(TransactionState::InTransit))).unwrap(),
-            TransactionUpdate::new(TransactionState::Failed, vec![TransactionChange::ConfirmationEtaSeconds(0)])
+            TransactionUpdate::new_state(TransactionState::Failed)
         );
         assert_eq!(
             get_transaction_update(chain, Some(Chain::Solana), DateTime::UNIX_EPOCH, Ok(TransactionUpdate::new_state(TransactionState::Confirmed)))
@@ -212,7 +201,7 @@ mod tests {
                     new: "source_hash".into(),
                 },
                 TransactionChange::NetworkFee(BigUint::from(123_u32)),
-                TransactionChange::ConfirmationEtaSeconds(60),
+                TransactionChange::pending(60),
             ],
         );
 
@@ -227,8 +216,8 @@ mod tests {
                     new: "source_hash".into(),
                 },
                 TransactionChange::NetworkFee(BigUint::from(123_u32)),
-                TransactionChange::ConfirmationEtaSeconds(0),
-            ]
+            ],
+            "the source chain's estimate does not carry into the swap leg"
         );
 
         let pending = pending_cross_chain_swap_update(TransactionUpdate::new_state(TransactionState::Pending));
@@ -254,9 +243,9 @@ mod tests {
         assert_eq!(completed.state, TransactionState::Confirmed);
         assert!(completed.changes.contains(&TransactionChange::Metadata(TransactionMetadata::Swap(metadata))));
         assert_eq!(pending.state, TransactionState::InTransit);
-        assert_eq!(pending.changes, vec![TransactionChange::ConfirmationEtaSeconds(120)]);
-        assert_eq!(missing.changes, vec![TransactionChange::ConfirmationEtaSeconds(0)]);
-        assert_eq!(completed.changes.last(), Some(&TransactionChange::ConfirmationEtaSeconds(0)));
+        assert_eq!(pending.changes, vec![TransactionChange::pending(120)]);
+        assert_eq!(missing.changes, vec![TransactionChange::StateDetails(None)]);
+        assert_eq!(completed.changes.last(), Some(&TransactionChange::StateDetails(None)));
     }
 }
 

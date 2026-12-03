@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">Tertunda</string>
   <string name="transaction_status_failed">Gagal</string>
   <string name="transaction_status_reverted">Dikembalikan</string>
+  <string name="transaction_failure_out_of_gas">Biaya jaringan tidak cukup. Coba lagi.</string>
+  <string name="transaction_failure_price_changed">Penukaran gagal: kurs berubah saat penukaran. Naikkan slippage lalu coba lagi.</string>
   <string name="transaction_title_received">Diterima</string>
   <string name="transaction_title_sent">Terkirim</string>
   <string name="transaction_swap_again">Tukar Lagi</string>

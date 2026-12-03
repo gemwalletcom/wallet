@@ -860,6 +860,7 @@ public extension Transaction {
         utxoInputs: [TransactionUtxoInput]? = nil,
         utxoOutputs: [TransactionUtxoInput]? = nil,
         metadata: AnyCodableValue? = nil,
+        stateDetails: TransactionStateDetails? = nil,
         createdAt: Date = Date(timeIntervalSince1970: 0),
     ) -> Transaction {
         Transaction(
@@ -880,6 +881,7 @@ public extension Transaction {
             utxoInputs: utxoInputs,
             utxoOutputs: utxoOutputs,
             metadata: metadata,
+            stateDetails: stateDetails,
             createdAt: createdAt,
         )
     }
@@ -897,7 +899,6 @@ public extension TransactionExtended {
         prices: [AssetPrice] = [],
         fromAddress: AddressName? = nil,
         toAddress: AddressName? = nil,
-        confirmationEtaSeconds: UInt32? = nil,
     ) -> TransactionExtended {
         TransactionExtended(
             recordId: recordId,
@@ -910,7 +911,6 @@ public extension TransactionExtended {
             prices: prices,
             fromAddress: fromAddress,
             toAddress: toAddress,
-            confirmationEtaSeconds: confirmationEtaSeconds,
         )
     }
 }

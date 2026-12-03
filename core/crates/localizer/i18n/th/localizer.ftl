@@ -84,3 +84,6 @@ notification_action_freeze = แช่แข็ง
 notification_action_unfreeze = ยกเลิกการแช่แข็ง
 notification_action_smart_contract = สัญญาอัจฉริยะ
 notification_transaction_failed_title = ❌ {$action}: ล้มเหลว
+notification_transaction_failure_insufficient_fee = {$symbol} ไม่พอจ่ายค่าธรรมเนียมเครือข่าย
+notification_transaction_failure_out_of_gas = ค่าธรรมเนียมเครือข่ายไม่เพียงพอ ลองอีกครั้ง
+notification_transaction_failure_price_changed = การแลกเปลี่ยนไม่สำเร็จ: อัตราเปลี่ยนไป

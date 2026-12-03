@@ -8,11 +8,11 @@ use serde::{Deserialize, Serialize, de};
 use serde_json::Value;
 use serde_serializers::{deserialize_biguint_from_str, deserialize_option_biguint_from_str, deserialize_u64_from_str};
 
-use primitives::{TransactionState, swap::QuoteAsset};
+use primitives::{TransactionFailureReason, TransactionState, swap::QuoteAsset};
 
 use crate::constants::ACCOUNT_FLAG_REQUIRE_DEST_TAG;
 
-use crate::constants::{RESULT_SUCCESS, TRANSACTION_TYPE_BATCH, XRP_DEFAULT_ASSET_DECIMALS};
+use crate::constants::{RESULT_PATH_PARTIAL, RESULT_SUCCESS, TRANSACTION_TYPE_BATCH, XRP_DEFAULT_ASSET_DECIMALS};
 use crate::currency::currency_code;
 use crate::models::swap::XrpPathStep;
 
@@ -201,6 +201,13 @@ pub struct TransactionMeta {
 }
 
 impl TransactionMeta {
+    pub fn failure_reason(&self) -> Option<TransactionFailureReason> {
+        match self.result.as_str() {
+            RESULT_PATH_PARTIAL => Some(TransactionFailureReason::PriceChanged),
+            _ => None,
+        }
+    }
+
     pub fn is_batch_part(&self, batch_id: &str) -> bool {
         self.result == RESULT_SUCCESS && self.parent_batch_id.as_deref().is_some_and(|parent| parent.eq_ignore_ascii_case(batch_id))
     }
@@ -409,6 +416,10 @@ impl TransactionStatus {
             Some(_) if self.validated => TransactionState::Failed,
             _ => TransactionState::Pending,
         }
+    }
+
+    pub fn failure_reason(&self) -> Option<TransactionFailureReason> {
+        self.meta.as_ref().filter(|_| self.validated)?.failure_reason()
     }
 
     pub fn applied_batch_ledger(&self) -> Option<u64> {

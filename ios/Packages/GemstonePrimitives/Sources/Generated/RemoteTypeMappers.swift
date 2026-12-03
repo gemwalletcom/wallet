@@ -1212,6 +1212,26 @@ public extension Primitives.TransactionDirection {
     }
 }
 
+public extension Gemstone.TransactionFailureReason {
+    func toPrimitives() -> Primitives.TransactionFailureReason {
+        switch self {
+        case .insufficientFee: .insufficientFee
+        case .outOfGas: .outOfGas
+        case .priceChanged: .priceChanged
+        }
+    }
+}
+
+public extension Primitives.TransactionFailureReason {
+    func toGem() -> Gemstone.TransactionFailureReason {
+        switch self {
+        case .insufficientFee: .insufficientFee
+        case .outOfGas: .outOfGas
+        case .priceChanged: .priceChanged
+        }
+    }
+}
+
 public extension Gemstone.TransactionState {
     func toPrimitives() -> Primitives.TransactionState {
         switch self {
@@ -1234,6 +1254,24 @@ public extension Primitives.TransactionState {
         case .failed: .failed
         case .reverted: .reverted
         case .refunded: .refunded
+        }
+    }
+}
+
+public extension Gemstone.TransactionStateDetails {
+    func toPrimitives() -> Primitives.TransactionStateDetails {
+        switch self {
+        case .pending(let value): .pending(value.toPrimitives())
+        case .failed(let value): .failed(value.toPrimitives())
+        }
+    }
+}
+
+public extension Primitives.TransactionStateDetails {
+    func toGem() -> Gemstone.TransactionStateDetails {
+        switch self {
+        case .pending(let value): .pending(value.toGem())
+        case .failed(let value): .failed(value.toGem())
         }
     }
 }
@@ -2974,6 +3012,7 @@ public extension Gemstone.Transaction {
             utxoInputs: utxoInputs.map { $0.map { $0.toPrimitives() } },
             utxoOutputs: utxoOutputs.map { $0.map { $0.toPrimitives() } },
             metadata: metadata.map { AnyCodableValue(core: $0) },
+            stateDetails: stateDetails.map { $0.toPrimitives() },
             createdAt: createdAt,
         )
     }
@@ -2999,6 +3038,7 @@ public extension Primitives.Transaction {
             utxoInputs: utxoInputs.map { $0.map { $0.toGem() } },
             utxoOutputs: utxoOutputs.map { $0.map { $0.toGem() } },
             metadata: metadata.map { $0.json() },
+            stateDetails: stateDetails.map { $0.toGem() },
             data: nil,
             createdAt: createdAt,
         )
@@ -3018,7 +3058,6 @@ public extension Gemstone.TransactionExtended {
             prices: prices.map { $0.toPrimitives() },
             fromAddress: fromAddress.map { $0.toPrimitives() },
             toAddress: toAddress.map { $0.toPrimitives() },
-            confirmationEtaSeconds: confirmationEtaSeconds,
         )
     }
 }
@@ -3036,7 +3075,22 @@ public extension Primitives.TransactionExtended {
             prices: prices.map { $0.toGem() },
             fromAddress: fromAddress.map { $0.toGem() },
             toAddress: toAddress.map { $0.toGem() },
-            confirmationEtaSeconds: confirmationEtaSeconds,
+        )
+    }
+}
+
+public extension Gemstone.TransactionFailedDetails {
+    func toPrimitives() -> Primitives.TransactionFailedDetails {
+        Primitives.TransactionFailedDetails(
+            reason: reason.toPrimitives(),
+        )
+    }
+}
+
+public extension Primitives.TransactionFailedDetails {
+    func toGem() -> Gemstone.TransactionFailedDetails {
+        Gemstone.TransactionFailedDetails(
+            reason: reason.toGem(),
         )
     }
 }
@@ -3061,6 +3115,22 @@ public extension Primitives.TransactionListItem {
             assets: assets.map { $0.toGem() },
             fromAddress: fromAddress.map { $0.toGem() },
             toAddress: toAddress.map { $0.toGem() },
+        )
+    }
+}
+
+public extension Gemstone.TransactionPendingDetails {
+    func toPrimitives() -> Primitives.TransactionPendingDetails {
+        Primitives.TransactionPendingDetails(
+            etaSeconds: etaSeconds,
+        )
+    }
+}
+
+public extension Primitives.TransactionPendingDetails {
+    func toGem() -> Gemstone.TransactionPendingDetails {
+        Gemstone.TransactionPendingDetails(
+            etaSeconds: etaSeconds,
         )
     }
 }

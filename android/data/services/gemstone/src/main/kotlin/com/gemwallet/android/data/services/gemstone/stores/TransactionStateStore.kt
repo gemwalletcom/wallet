@@ -59,7 +59,7 @@ class GemstoneTransactionStateStore(private val transactionsDao: TransactionsDao
                 value = update.value?.toString(),
                 blockNumber = update.blockNumber,
                 metadata = update.metadata,
-                confirmationEtaSeconds = update.confirmationEtaSeconds?.toLong(),
+                stateDetails = update.stateDetails?.toPrimitives(),
             )
             if (updatedRows > 0) update.assetIds?.let { transactionsDao.replaceTransactionAssets(mapOf(id.identifier to it)) }
             updatedRows > 0

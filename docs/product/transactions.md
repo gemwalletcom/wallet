@@ -82,4 +82,8 @@ A settled transaction pushes to every device subscribed to the wallet. A failed 
 | Perpetual open, close | 📈 Long BTC<br>Entered at $65,000 🚀; 📉 Short BTC<br>You made $12 💰 | no push; only filled Hyperliquid orders are recorded |
 | Asset activation, perpetual modify | no push | no push |
 
-The second line is the push body; a failed swap, approval, stake action or contract call has none. A failed transfer says Transfer rather than Sent, because nothing was sent.
+The second line is the push body; a failed swap, approval, stake action or contract call has none. A failed transfer says Transfer rather than Sent, because nothing was sent. When the network says why a transaction failed, the push body is that reason instead (for example ❌ Swap: Failed<br>The swap didn't go through: the rate changed).
+
+## Why a transaction failed
+
+A failed transaction keeps the Failed or Reverted status, and when the network gives a reason, Transaction details shows it in one short sentence in a warning below the details, seen without a tap: not enough of the fee coin (top up), the network fee was not enough (try again), or the rate changed during a swap. [Core Features and Providers](../FEATURES.md#core-features-and-providers) lists the chains that report these; any other failure keeps the general error text, because a guess would mislead.

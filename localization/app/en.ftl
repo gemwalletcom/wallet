@@ -551,6 +551,10 @@ transaction_status_pending = Pending
 transaction_status_failed = Failed
 # Used in transaction status and detail screens for the status reverted label.
 transaction_status_reverted = Reverted
+# Used in the transaction details screen, in the warning below the details, when the network fee ran out before the transaction finished.
+transaction_failure_out_of_gas = The network fee wasn't enough. Try again.
+# Used in the transaction details screen, in the warning below the details, when a swap failed because the price moved too much.
+transaction_failure_price_changed = The swap didn't go through: the rate changed during the swap. Increase the slippage and try again.
 # Used in transaction status and detail screens for the title received label.
 transaction_title_received = Received
 # Used in transaction status and detail screens for the title sent label.

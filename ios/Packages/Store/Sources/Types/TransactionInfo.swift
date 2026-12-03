@@ -32,7 +32,6 @@ extension TransactionInfo {
             prices: prices.map { $0.mapToAssetPrice() },
             fromAddress: fromAddress?.toAddressName(),
             toAddress: toAddress?.toAddressName(),
-            confirmationEtaSeconds: transaction.confirmationEtaSeconds,
         )
     }
 }

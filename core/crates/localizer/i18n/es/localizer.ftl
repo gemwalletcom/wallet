@@ -84,3 +84,6 @@ notification_action_freeze = Congelar
 notification_action_unfreeze = Descongelar
 notification_action_smart_contract = Contrato inteligente
 notification_transaction_failed_title = ❌ {$action}: Fallido
+notification_transaction_failure_insufficient_fee = No hay suficiente {$symbol} para pagar la tarifa de red
+notification_transaction_failure_out_of_gas = La tarifa de red no fue suficiente. Inténtalo de nuevo
+notification_transaction_failure_price_changed = El intercambio no se completó: el precio cambió

@@ -1,0 +1,11 @@
+{
+  "result": {
+    "TransactionType": "Payment",
+    "Fee": "10",
+    "ledger_index": 108064973,
+    "validated": true,
+    "meta": {
+      "TransactionResult": "tecPATH_PARTIAL"
+    }
+  }
+}

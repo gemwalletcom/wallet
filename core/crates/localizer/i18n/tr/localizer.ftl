@@ -84,3 +84,6 @@ notification_action_freeze = Dondur
 notification_action_unfreeze = Çöz
 notification_action_smart_contract = Akıllı Sözleşme
 notification_transaction_failed_title = ❌ {$action}: Başarısız
+notification_transaction_failure_insufficient_fee = Ağ ücretini ödemek için yeterli {$symbol} yok
+notification_transaction_failure_out_of_gas = Ağ ücreti yeterli olmadı. Tekrar deneyin
+notification_transaction_failure_price_changed = Takas gerçekleşmedi: kur değişti

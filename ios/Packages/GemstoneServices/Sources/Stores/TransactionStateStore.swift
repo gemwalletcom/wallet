@@ -59,7 +59,7 @@ public final class GemstoneTransactionStateStore: GemTransactionStateStore, @unc
             value: update.value?.description,
             blockNumber: update.blockNumber.flatMap { Int($0) },
             metadata: update.metadata,
-            confirmationEtaSeconds: update.confirmationEtaSeconds,
+            stateDetails: update.stateDetails?.toPrimitives(),
             assetIds: update.assetIds,
         ) > 0
     }

@@ -53,6 +53,7 @@ pub fn sample_transactions() -> Vec<Transaction> {
                 utxo_inputs: Some(vec![]),
                 utxo_outputs: Some(vec![]),
                 metadata,
+                state_details: None,
                 data: None,
                 created_at: now - Duration::from_secs(sample.seconds_ago),
             }

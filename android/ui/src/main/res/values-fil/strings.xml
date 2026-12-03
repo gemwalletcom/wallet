@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">Nakabinbin</string>
   <string name="transaction_status_failed">Nabigo</string>
   <string name="transaction_status_reverted">Ibinalik</string>
+  <string name="transaction_failure_out_of_gas">Hindi sapat ang network fee. Subukan muli.</string>
+  <string name="transaction_failure_price_changed">Hindi natuloy ang palitan: nagbago ang presyo habang nagpapalitan. Taasan ang pagkadulas at subukan muli.</string>
   <string name="transaction_title_received">Natanggap</string>
   <string name="transaction_title_sent">Ipinadala</string>
   <string name="transaction_swap_again">Magpalit Muli</string>

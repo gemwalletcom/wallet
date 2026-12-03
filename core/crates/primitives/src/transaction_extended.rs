@@ -20,6 +20,4 @@ pub struct TransactionExtended {
     pub from_address: Option<AddressName>,
     #[serde(rename = "toAddress")]
     pub to_address: Option<AddressName>,
-    #[serde(rename = "confirmationEtaSeconds")]
-    pub confirmation_eta_seconds: Option<u32>,
 }

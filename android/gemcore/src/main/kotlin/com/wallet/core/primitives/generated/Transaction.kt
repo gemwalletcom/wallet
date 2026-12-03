@@ -24,6 +24,7 @@ data class Transaction (
 	val utxoInputs: List<TransactionUtxoInput>? = null,
 	val utxoOutputs: List<TransactionUtxoInput>? = null,
 	val metadata: JsonValue? = null,
+	val stateDetails: TransactionStateDetails? = null,
 	val createdAt: SerializedDate
 )
 

@@ -166,6 +166,10 @@ remote:
   - ReportReason
   - TotalFiatValue
   - TransactionState
+  - TransactionFailureReason
+  - TransactionStateDetails
+  - TransactionPendingDetails
+  - TransactionFailedDetails
   - TransactionType
   - TransactionsFilter
   - TransferDataOutputAction

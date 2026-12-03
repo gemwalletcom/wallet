@@ -84,3 +84,6 @@ notification_action_freeze = 동결
 notification_action_unfreeze = 동결 해제
 notification_action_smart_contract = 스마트 계약
 notification_transaction_failed_title = ❌ {$action}: 실패
+notification_transaction_failure_insufficient_fee = 네트워크 수수료를 낼 {$symbol}이(가) 부족합니다
+notification_transaction_failure_out_of_gas = 네트워크 수수료가 부족했습니다. 다시 시도하세요
+notification_transaction_failure_price_changed = 교환되지 않았습니다: 가격이 바뀌었습니다

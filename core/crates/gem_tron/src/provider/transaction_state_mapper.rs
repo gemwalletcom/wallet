@@ -11,7 +11,8 @@ pub fn map_transaction_status(receipt: Option<&TransactionReceiptData>) -> Trans
     let changes = receipt.fee.map(|fee| vec![TransactionChange::NetworkFee(BigUint::from(fee))]).unwrap_or_default();
 
     if receipt.is_failed() {
-        return TransactionUpdate::new(TransactionState::Reverted, changes);
+        let failure = receipt.failure_reason().map(TransactionChange::failed);
+        return TransactionUpdate::new(TransactionState::Reverted, changes.into_iter().chain(failure).collect());
     }
 
     if receipt.block_number > 0 {
@@ -25,6 +26,7 @@ pub fn map_transaction_status(receipt: Option<&TransactionReceiptData>) -> Trans
 mod tests {
     use super::*;
     use crate::models::{RECEIPT_FAILED, RECEIPT_OUT_OF_ENERGY, RECEIPT_REVERT, TransactionReceipt, TransactionReceiptData};
+    use primitives::TransactionFailureReason;
 
     #[test]
     fn test_map_transaction_status_confirmed() {
@@ -61,6 +63,16 @@ mod tests {
             };
             assert_eq!(map_transaction_status(Some(&receipt)).state, TransactionState::Reverted);
         }
+
+        let out_of_energy = TransactionReceiptData {
+            fee: Some(100),
+            block_number: 10,
+            ..TransactionReceiptData::mock_with_result(RECEIPT_OUT_OF_ENERGY)
+        };
+        assert_eq!(
+            map_transaction_status(Some(&out_of_energy)).changes,
+            vec![TransactionChange::NetworkFee(BigUint::from(100u32)), TransactionChange::failed(TransactionFailureReason::OutOfGas)]
+        );
     }
 
     #[test]

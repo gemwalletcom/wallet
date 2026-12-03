@@ -3,7 +3,7 @@ use chain_primitives::{BalanceDiff, SwapMapper};
 use gem_evm::contracts::{IOkxDexRouter, ISunSwapReferralVault, OkxCommission};
 use num_bigint::BigUint;
 use primitives::{
-    Address as _, AssetId, DateTime, SwapProvider, Transaction, TransactionResourceTypeMetadata, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType,
+    Address as _, AssetId, DateTime, SwapProvider, Transaction, TransactionResourceTypeMetadata, TransactionState, TransactionStateDetails, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType,
     chain::Chain,
     contract_constants::{EVM_NATIVE_TOKEN_ADDRESS, TRON_SUNSWAP_REFERRAL_VAULT_CONTRACT, TRON_SUNSWAP_UNIVERSAL_ROUTER_CONTRACT},
     hex::decode_hex_utf8,
@@ -98,6 +98,11 @@ pub fn map_transactions_by_block(chain: Chain, block: BlockTransactions, receipt
 }
 
 pub fn map_transaction(chain: Chain, transaction: TronTransaction, receipt: TransactionReceiptData) -> Option<Transaction> {
+    let state_details = receipt.failure_reason().map(TransactionStateDetails::failed);
+    Some(map_transaction_by_kind(chain, transaction, receipt)?.with_state_details(state_details))
+}
+
+fn map_transaction_by_kind(chain: Chain, transaction: TronTransaction, receipt: TransactionReceiptData) -> Option<Transaction> {
     let contract = transaction.raw_data.contract.first()?.clone();
     let contract_result = transaction.ret.first()?;
     let context = TransactionContext::new(

@@ -429,7 +429,7 @@ struct Migrations {
         }
 
         migrator.registerMigration("Add estimated confirmation to \(TransactionRecord.databaseTableName)") { db in
-            try db.addColumnIfMissing(TransactionRecord.Columns.confirmationEtaSeconds.name, .integer, to: TransactionRecord.databaseTableName)
+            try db.addColumnIfMissing("confirmationEtaSeconds", .integer, to: TransactionRecord.databaseTableName)
         }
 
         migrator.registerMigration("Add imageUrl to \(ContactRecord.databaseTableName)") { db in
@@ -527,6 +527,14 @@ struct Migrations {
         migrator.registerMigration("Set negative fees in \(TransactionRecord.databaseTableName) to zero") { db in
             guard try db.hasColumn(TransactionRecord.Columns.fee.name, in: TransactionRecord.databaseTableName) else { return }
             try db.execute(sql: "UPDATE \(TransactionRecord.databaseTableName) SET \(TransactionRecord.Columns.fee.name) = '0' WHERE \(TransactionRecord.Columns.fee.name) LIKE '-%'")
+        }
+
+        migrator.registerMigration("Replace confirmationEtaSeconds with stateDetails in \(TransactionRecord.databaseTableName)") { db in
+            try db.addColumnIfMissing(TransactionRecord.Columns.stateDetails.name, .jsonText, to: TransactionRecord.databaseTableName)
+            guard try db.columns(in: TransactionRecord.databaseTableName).contains(where: { $0.name == "confirmationEtaSeconds" }) else { return }
+            try db.alter(table: TransactionRecord.databaseTableName) {
+                $0.drop(column: "confirmationEtaSeconds")
+            }
         }
 
         try migrator.migrate(writer)

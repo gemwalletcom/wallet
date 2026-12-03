@@ -88,6 +88,7 @@ import com.wallet.core.primitives.TransactionExtended
 import com.wallet.core.primitives.TransactionId
 import com.wallet.core.primitives.TransactionListItem
 import com.wallet.core.primitives.TransactionState
+import com.wallet.core.primitives.TransactionStateDetails
 import com.wallet.core.primitives.TransactionSwapMetadata
 import com.wallet.core.primitives.TransactionSwapReferralFee
 import com.wallet.core.primitives.TransactionType
@@ -781,6 +782,7 @@ fun mockTransaction(
     utxoInputs: List<TransactionUtxoInput>? = null,
     utxoOutputs: List<TransactionUtxoInput>? = null,
     metadata: JsonValue? = null,
+    stateDetails: TransactionStateDetails? = null,
     createdAt: SerializedDate = 0L,
 ) = Transaction(
     id = id,
@@ -800,6 +802,7 @@ fun mockTransaction(
     utxoInputs = utxoInputs,
     utxoOutputs = utxoOutputs,
     metadata = metadata,
+    stateDetails = stateDetails,
     createdAt = createdAt,
 )
 
@@ -814,7 +817,6 @@ fun mockTransactionExtended(
     prices: List<AssetPrice> = emptyList(),
     fromAddress: AddressName? = null,
     toAddress: AddressName? = null,
-    confirmationEtaSeconds: UInt? = null,
 ) = TransactionExtended(
     recordId = recordId,
     transaction = transaction,
@@ -826,7 +828,6 @@ fun mockTransactionExtended(
     prices = prices,
     fromAddress = fromAddress,
     toAddress = toAddress,
-    confirmationEtaSeconds = confirmationEtaSeconds,
 )
 
 fun mockTransactionListItem(
@@ -1999,6 +2000,7 @@ fun mockGemTransactionDetailRows(
     state: uniffi.gemstone.TransactionState = uniffi.gemstone.TransactionState.PENDING,
     createdAt: Long = 0L,
     status: uniffi.gemstone.GemTransactionStatus = mockGemTransactionStatus(),
+    failureReason: uniffi.gemstone.TransactionFailureReason? = null,
     title: uniffi.gemstone.GemTransactionTitle = uniffi.gemstone.GemTransactionTitle.Received,
     header: uniffi.gemstone.GemTransactionHeader = mockGemTransactionHeader(),
     headerAction: uniffi.gemstone.GemTransactionHeaderAction? = null,
@@ -2024,6 +2026,7 @@ fun mockGemTransactionDetailRows(
     state = state,
     createdAt = createdAt,
     status = status,
+    failureReason = failureReason,
     title = title,
     header = header,
     headerAction = headerAction,

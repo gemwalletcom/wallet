@@ -84,3 +84,6 @@ notification_action_freeze = تجميد
 notification_action_unfreeze = إلغاء تجميد
 notification_action_smart_contract = العقد الذكي
 notification_transaction_failed_title = ❌ {$action}: فشل
+notification_transaction_failure_insufficient_fee = لا يوجد ما يكفي من {$symbol} لدفع رسوم الشبكة
+notification_transaction_failure_out_of_gas = لم تكن رسوم الشبكة كافية. حاول مرة أخرى
+notification_transaction_failure_price_changed = لم يكتمل التبديل: تغيّر السعر

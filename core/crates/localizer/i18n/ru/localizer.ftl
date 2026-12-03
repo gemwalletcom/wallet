@@ -84,3 +84,6 @@ notification_action_freeze = Заморозка
 notification_action_unfreeze = Разморозка
 notification_action_smart_contract = Смарт-контракт
 notification_transaction_failed_title = ❌ {$action}: Ошибка
+notification_transaction_failure_insufficient_fee = Не хватило {$symbol} на комиссию сети
+notification_transaction_failure_out_of_gas = Комиссии сети не хватило. Попробуйте ещё раз
+notification_transaction_failure_price_changed = Обмен не прошёл: курс изменился

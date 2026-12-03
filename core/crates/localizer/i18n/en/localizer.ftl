@@ -84,3 +84,6 @@ notification_action_freeze = Freeze
 notification_action_unfreeze = Unfreeze
 notification_action_smart_contract = Smart Contract
 notification_transaction_failed_title = ❌ {$action}: Failed
+notification_transaction_failure_insufficient_fee = Not enough {$symbol} to pay the network fee
+notification_transaction_failure_out_of_gas = The network fee wasn't enough. Try again
+notification_transaction_failure_price_changed = The swap didn't go through: the rate changed

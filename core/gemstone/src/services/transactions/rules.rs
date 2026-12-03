@@ -5,8 +5,8 @@ use strum::IntoEnumIterator;
 use number_formatter::{BigNumberFormatter, ValueStyle};
 use primitives::{
     AddressFormatStyle, AddressName, Asset, AssetId, AssetPrice, AssetType, BlockExplorerLink, Chain, ChainAsset, Currency, OptionStringExt, PerpetualDirection, Price, Transaction, TransactionDirection, TransactionExtended,
-    TransactionListItem, TransactionNFTTransferMetadata, TransactionResourceTypeMetadata, TransactionState, TransactionSwapMetadata, TransactionType, TransactionWalletConnectMetadata, TransactionsFilter, TransferDataOutputAction,
-    WalletType,
+    TransactionFailureReason, TransactionListItem, TransactionNFTTransferMetadata, TransactionResourceTypeMetadata, TransactionState, TransactionSwapMetadata, TransactionType, TransactionWalletConnectMetadata, TransactionsFilter,
+    TransferDataOutputAction, WalletType,
 };
 
 use super::model::{
@@ -20,7 +20,7 @@ use crate::duration_formatter::estimated_duration_parts;
 use crate::formatted_number::{GemFormattedNumber, GemValueTone};
 use crate::models::asset::wallet_default_assets;
 use crate::models::custom_types::GemBigUint;
-use crate::models::list::{GemAddressRow, GemGroup, GemInfoTopic, GemListItem, GemListRow, GemListRowTitle};
+use crate::models::list::{GemAddressRow, GemGroup, GemInfoTopic, GemListItem, GemListRow, GemListRowTitle, GemNoticeKind};
 use crate::precision::GemCurrencyStyle;
 use crate::services::assets::icon::asset_icon;
 use crate::services::assets::icon::{GemAssetIcon, GemAssetIconImage};
@@ -193,6 +193,7 @@ pub fn detail_rows(extended: &TransactionExtended, wallet_type: WalletType, part
         state: transaction.state,
         created_at: transaction.created_at,
         status: status(transaction.state),
+        failure_reason: transaction.failure_reason(),
         title: transaction_title(transaction),
         header: header(extended, &currency),
         header_action: header_action(transaction),
@@ -210,6 +211,17 @@ pub fn detail_rows(extended: &TransactionExtended, wallet_type: WalletType, part
         fee_row: fee_row(&fee, currency),
         fee,
         explorer,
+    }
+}
+
+fn failure_notice(reason: TransactionFailureReason, fee_asset: &Asset) -> GemListRow {
+    GemListRow::Notice {
+        title: GemListRowTitle::Warning,
+        message: Some(GemLocalizedText::TransactionFailure {
+            reason,
+            fee_symbol: fee_asset.symbol.clone(),
+        }),
+        kind: GemNoticeKind::Warning,
     }
 }
 
@@ -318,6 +330,7 @@ pub fn detail_sections(rows: &GemTransactionDetailRows) -> Vec<GemGroup> {
             rows.swap_again.clone().map(|swap| detail_item("swap_again", SwapAgain { title: GemLocalizedText::SwapAgain, swap })).into_iter().collect(),
         ),
         ("details", details.into_iter().flatten().collect()),
+        ("failure", rows.failure_reason.map(|reason| list("failure", failure_notice(reason, &rows.fee.asset))).into_iter().collect()),
         ("fee", vec![detail_item("fee", Fee { row: fee_list_row(&rows.fee_row) })]),
         ("explorer", vec![list("explorer", GemListRow::explorer(&rows.explorer))]),
     ]
@@ -724,7 +737,7 @@ pub fn details(extended: &TransactionExtended, wallet_type: WalletType) -> GemTr
     let swap_progress = swap_progress(extended, swap_metadata.as_ref(), provider.as_ref());
     let perpetual = transaction.perpetual_metadata();
     GemTransactionDetails {
-        estimated_confirmation_seconds: extended.confirmation_eta_seconds.filter(|seconds| *seconds > 0 && transaction.state == TransactionState::Pending && swap_progress.is_none()),
+        estimated_confirmation_seconds: transaction.confirmation_eta_seconds().filter(|_| transaction.state == TransactionState::Pending && swap_progress.is_none()),
         swap_again: swap_again(transaction, swap_metadata.as_ref(), wallet_type),
         swap_progress,
         provider_name: provider.map(|provider| provider.name).or_else(|| swap_metadata.as_ref().and_then(|metadata| metadata.provider.clone())),
@@ -767,7 +780,7 @@ fn swap_progress(extended: &TransactionExtended, metadata: Option<&TransactionSw
         ),
         swap: GemSwapProgressRow::new(GemListRowTitle::Swap, GemLocalizedText::Text { text: provider.name.clone() }, swap),
         is_connector_active: transfer == GemSwapProgressStep::Completed,
-        eta_seconds: extended.confirmation_eta_seconds.filter(|seconds| *seconds > 0 && !extended.transaction.state.is_completed()),
+        eta_seconds: extended.transaction.confirmation_eta_seconds().filter(|_| !extended.transaction.state.is_completed()),
     })
 }
 
@@ -898,7 +911,7 @@ mod tests {
 
     use super::super::model::GemSwapProgressMarker;
     use super::*;
-    use primitives::{Chain, DateTime, Resource, TransactionPerpetualMetadata};
+    use primitives::{Chain, DateTime, Resource, TransactionPerpetualMetadata, TransactionStateDetails};
 
     fn signing_details(extended: &TransactionExtended) -> GemTransactionDetails {
         details(extended, WalletType::Multicoin)
@@ -1450,10 +1463,10 @@ mod tests {
             "a transfer has no swap sections and shows its memo beside the recipient"
         );
 
-        let sending = TransactionExtended {
-            confirmation_eta_seconds: Some(90),
-            ..TransactionExtended::mock_transaction(Transaction::mock_with_state(TransactionType::Transfer, TransactionState::Pending, TransactionDirection::Outgoing))
-        };
+        let sending = TransactionExtended::mock_transaction(Transaction {
+            state_details: Some(TransactionStateDetails::pending(90)),
+            ..Transaction::mock_with_state(TransactionType::Transfer, TransactionState::Pending, TransactionDirection::Outgoing)
+        });
         let estimate = detail_sections(&detail_rows(&sending, WalletType::Multicoin, None, explorer.clone(), Currency::USD))
             .into_iter()
             .flat_map(detail_items)
@@ -1474,8 +1487,10 @@ mod tests {
 
         let pending = TransactionExtended {
             assets: vec![Asset::mock_eth(), Asset::mock_btc()],
-            confirmation_eta_seconds: Some(90),
-            ..TransactionExtended::mock_transaction(Transaction::mock_swap_with_provider(TransactionState::Pending, Some("near_intents")))
+            ..TransactionExtended::mock_transaction(Transaction {
+                state_details: Some(TransactionStateDetails::pending(90)),
+                ..Transaction::mock_swap_with_provider(TransactionState::Pending, Some("near_intents"))
+            })
         };
         assert_eq!(
             rows_of(detail_sections(&detail_rows(
@@ -1565,6 +1580,28 @@ mod tests {
             },
             "the status reads the state in its tone and explains it"
         );
+
+        let short_of_fee = TransactionExtended::mock_transaction(
+            Transaction::mock_with_state(TransactionType::Transfer, TransactionState::Reverted, TransactionDirection::Outgoing).with_state_details(Some(TransactionStateDetails::failed(TransactionFailureReason::InsufficientFee))),
+        );
+        let failure = detail_items(detail_sections(&detail_rows(&short_of_fee, WalletType::Multicoin, None, BlockExplorerLink::mock_with_address("tx"), Currency::USD)).remove(2));
+        assert_eq!(
+            failure,
+            vec![detail_item(
+                "failure",
+                GemTransactionDetailRow::Row {
+                    row: GemListRow::Notice {
+                        title: GemListRowTitle::Warning,
+                        message: Some(GemLocalizedText::TransactionFailure {
+                            reason: TransactionFailureReason::InsufficientFee,
+                            fee_symbol: short_of_fee.fee_asset.symbol.clone(),
+                        }),
+                        kind: GemNoticeKind::Warning,
+                    },
+                },
+            )],
+            "a failed transaction explains its reason after its details"
+        );
     }
 
     #[test]
@@ -1590,10 +1627,10 @@ mod tests {
 
     #[test]
     fn test_details_show_swap_progress_only_for_an_unfinished_cross_chain_swap() {
-        let pending = signing_details(&TransactionExtended {
-            confirmation_eta_seconds: Some(90),
-            ..TransactionExtended::mock_transaction(Transaction::mock_swap_with_provider(TransactionState::Pending, Some("thorchain")))
-        });
+        let pending = signing_details(&TransactionExtended::mock_transaction(Transaction {
+            state_details: Some(TransactionStateDetails::pending(90)),
+            ..Transaction::mock_swap_with_provider(TransactionState::Pending, Some("thorchain"))
+        }));
         let progress = pending.swap_progress.unwrap();
         assert_eq!(
             (progress.transfer.state.step, progress.swap.state.step, progress.eta_seconds),
@@ -1619,10 +1656,10 @@ mod tests {
             .unwrap();
         assert_eq!((in_transit.transfer.state.step, in_transit.swap.state.step), (GemSwapProgressStep::Completed, GemSwapProgressStep::Pending));
         assert!(in_transit.is_connector_active, "a finished transfer lights the line to the swap");
-        let failed = signing_details(&TransactionExtended {
-            confirmation_eta_seconds: Some(90),
-            ..TransactionExtended::mock_transaction(Transaction::mock_swap_with_provider(TransactionState::Failed, Some("thorchain")))
-        })
+        let failed = signing_details(&TransactionExtended::mock_transaction(Transaction {
+            state_details: Some(TransactionStateDetails::pending(90)),
+            ..Transaction::mock_swap_with_provider(TransactionState::Failed, Some("thorchain"))
+        }))
         .swap_progress
         .unwrap();
         assert_eq!((failed.transfer.state.step, failed.swap.state.step, failed.eta_seconds), (GemSwapProgressStep::Completed, GemSwapProgressStep::Failed, None));
@@ -1658,10 +1695,10 @@ mod tests {
             "a watch-only wallet cannot sign a swap"
         );
 
-        let on_chain = signing_details(&TransactionExtended {
-            confirmation_eta_seconds: Some(90),
-            ..TransactionExtended::mock_transaction(Transaction::mock_swap_with_provider(TransactionState::Pending, Some("uniswap_v3")))
-        });
+        let on_chain = signing_details(&TransactionExtended::mock_transaction(Transaction {
+            state_details: Some(TransactionStateDetails::pending(90)),
+            ..Transaction::mock_swap_with_provider(TransactionState::Pending, Some("uniswap_v3"))
+        }));
         assert!(on_chain.swap_progress.is_none());
         assert_eq!(on_chain.estimated_confirmation_seconds, Some(90));
         assert!(
@@ -1693,12 +1730,9 @@ mod tests {
     fn test_details_show_a_pending_eta_and_nonzero_perpetual_figures() {
         let mut transfer = TransactionExtended::mock();
         transfer.transaction.state = TransactionState::Pending;
-        transfer.confirmation_eta_seconds = Some(30);
+        transfer.transaction.state_details = Some(TransactionStateDetails::pending(30));
         assert_eq!(signing_details(&transfer).estimated_confirmation_seconds, Some(30));
         transfer.transaction.state = TransactionState::Confirmed;
-        assert_eq!(signing_details(&transfer).estimated_confirmation_seconds, None);
-        transfer.transaction.state = TransactionState::Pending;
-        transfer.confirmation_eta_seconds = Some(0);
         assert_eq!(signing_details(&transfer).estimated_confirmation_seconds, None);
 
         let mut close = TransactionExtended::mock();

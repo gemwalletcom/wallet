@@ -7,7 +7,10 @@ use crate::services::confirm::GemNetworkFeeScreen;
 use crate::services::localization::GemLocalizedText;
 use crate::services::swap::model::GemSwapRate;
 use number_formatter::ValueStyle;
-use primitives::{Asset, AssetId, AssetPrice, Chain, DateTime, NFTAssetId, PerpetualDirection, Resource, Transaction, TransactionDirection, TransactionId, TransactionListItem, TransactionState, TransactionType, TransactionsFilter};
+use primitives::{
+    Asset, AssetId, AssetPrice, Chain, DateTime, NFTAssetId, PerpetualDirection, Resource, Transaction, TransactionDirection, TransactionFailureReason, TransactionId, TransactionListItem, TransactionState, TransactionType,
+    TransactionsFilter,
+};
 
 use super::rules;
 use primitives::BlockExplorerLink;
@@ -302,6 +305,7 @@ pub struct GemTransactionDetailRows {
     pub state: TransactionState,
     pub created_at: DateTime,
     pub status: GemTransactionStatus,
+    pub failure_reason: Option<TransactionFailureReason>,
     pub title: GemTransactionTitle,
     pub header: GemTransactionHeader,
     pub header_action: Option<GemTransactionHeaderAction>,

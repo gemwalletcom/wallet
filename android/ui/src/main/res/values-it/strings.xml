@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">In sospeso</string>
   <string name="transaction_status_failed">Fallito</string>
   <string name="transaction_status_reverted">Ripristinato</string>
+  <string name="transaction_failure_out_of_gas">La commissione di rete non era sufficiente. Riprova.</string>
+  <string name="transaction_failure_price_changed">Lo scambio non è andato a buon fine: il tasso è cambiato durante lo scambio. Aumenta lo slippage e riprova.</string>
   <string name="transaction_title_received">Ricevuto</string>
   <string name="transaction_title_sent">Inviato</string>
   <string name="transaction_swap_again">Scambia di nuovo</string>

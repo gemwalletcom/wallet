@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">In behandeling</string>
   <string name="transaction_status_failed">Mislukt</string>
   <string name="transaction_status_reverted">Teruggedraaid</string>
+  <string name="transaction_failure_out_of_gas">De netwerkkosten waren niet genoeg. Probeer het opnieuw.</string>
+  <string name="transaction_failure_price_changed">De ruil is niet gelukt: de koers veranderde tijdens de ruil. Verhoog de slippage en probeer het opnieuw.</string>
   <string name="transaction_title_received">Ontvangen</string>
   <string name="transaction_title_sent">Verzonden</string>
   <string name="transaction_swap_again">Opnieuw ruilen</string>

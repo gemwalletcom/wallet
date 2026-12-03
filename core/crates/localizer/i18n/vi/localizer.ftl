@@ -84,3 +84,6 @@ notification_action_freeze = Đóng băng
 notification_action_unfreeze = Giải phóng
 notification_action_smart_contract = Hợp đồng thông minh
 notification_transaction_failed_title = ❌ {$action}: Thất bại
+notification_transaction_failure_insufficient_fee = Không đủ {$symbol} để trả phí mạng
+notification_transaction_failure_out_of_gas = Phí mạng không đủ. Hãy thử lại
+notification_transaction_failure_price_changed = Hoán đổi không thành công: tỷ giá đã thay đổi

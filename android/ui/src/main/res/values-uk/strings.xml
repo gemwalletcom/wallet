@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">В очікуванні</string>
   <string name="transaction_status_failed">Помилка</string>
   <string name="transaction_status_reverted">Відкликано</string>
+  <string name="transaction_failure_out_of_gas">Комісії мережі не вистачило. Спробуйте ще раз.</string>
+  <string name="transaction_failure_price_changed">Обмін не відбувся: курс змінився під час обміну. Збільште прослизання й спробуйте ще раз.</string>
   <string name="transaction_title_received">Отримано</string>
   <string name="transaction_title_sent">Надіслано</string>
   <string name="transaction_swap_again">Знову обміняти</string>

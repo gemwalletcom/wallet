@@ -84,3 +84,6 @@ notification_action_freeze = 凍結
 notification_action_unfreeze = 凍結解除
 notification_action_smart_contract = スマートコントラクト
 notification_transaction_failed_title = ❌ {$action}：失敗
+notification_transaction_failure_insufficient_fee = ネットワーク手数料を支払うための{$symbol}が足りません
+notification_transaction_failure_out_of_gas = ネットワーク手数料が足りませんでした。もう一度お試しください
+notification_transaction_failure_price_changed = スワップできませんでした：レートが変わりました
