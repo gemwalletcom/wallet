@@ -24,7 +24,7 @@ fn wallet_probe(chain: Chain) -> WalletProbe {
         Chain::Cosmos => ("cosmos1cvh8mpz04az0x7vht6h6ekksg8wd650r39ltwj", None),
         Chain::Osmosis => ("osmo1cvh8mpz04az0x7vht6h6ekksg8wd650re7vmcq", Some("92638B980CCDB76635DB1C6E32B32C2C230F3E264A7B00314D7D6C31AD0D1026")),
         Chain::Arbitrum => (DEFAULT_EVM_ADDRESS, Some("0x6a38409d346190d38a28be23db35dcda5dc88df0de99c23049c967c388359857")),
-        Chain::Ton => ("UQAzoUpalAaXnVm5MoiYWRZguLFzY0KxFjLv3MkRq5BXz3VV", Some("gyjq/7IJ5KpSvZlnwixaS3RjI2xk1+5pup0k++S/yXY=")),
+        Chain::Ton => ("UQAzoUpalAaXnVm5MoiYWRZguLFzY0KxFjLv3MkRq5BXz3VV", None),
         Chain::Tron => ("TFdTEn9dJuqh351y8fyJ3eMmghFsZNwakb", Some("2cc81fcacb34046155047e089b9f4673c9e28322a161fe4d3b10896018d53d4d")),
         Chain::Doge => ("DMKhUaRmnxJXfDxyFguMnMjVdgvnNipFzt", Some("a3d087183ce022bb679682aa989589bb0456180f34ed5daa96f8e4988b26968b")),
         Chain::Dash => ("XfcbSaK1dtEe6GmNRE5pMS3WYpoJ2D1BDm", Some("c4046771f3056a7191fd59bd0427125d5f36db51e1bae742c949d1e905b2ec67")),
