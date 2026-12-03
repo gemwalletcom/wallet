@@ -630,6 +630,7 @@ pub enum SimulationWarningType {
     PermitApproval(SimulationWarningApproval),
     PermitBatchApproval(Option<GemBigInt>),
     ValidationError,
+    InsufficientBalance,
 }
 
 #[uniffi::remote(Enum)]

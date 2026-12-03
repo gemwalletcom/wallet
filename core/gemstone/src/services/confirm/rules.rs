@@ -16,6 +16,7 @@ use crate::services::name::rules::names_the_user_owns;
 use crate::services::transfer::model::{GemConfirmDestination, GemConfirmRow, GemTransferData};
 use crate::services::wallet::model::wallet_row;
 use number_formatter::ValueStyle;
+use primitives::swap::SwapQuoteDataType;
 use primitives::{
     AddressFormatStyle, AddressName, AssetType, BlockExplorerLink, FeeRate, PaymentVerification, PerpetualType, SignerInput, SimulationBalanceChange, TransactionFee, TransactionLoadInput, TransactionLoadMetadata, TransferAmountError,
 };
@@ -108,6 +109,7 @@ pub(super) trait ConfirmInput {
     fn validate_approvals(&self, transactions: &[GemSignedTransaction]) -> Result<(), GemConfirmError>;
     fn simulation_payload(&self) -> Option<String>;
     fn validate_simulation(&self, simulation: &SimulationResult) -> Result<(), GemConfirmError>;
+    fn shows_simulation(&self) -> bool;
     fn broadcast_options(&self) -> BroadcastOptions;
     fn is_dapp_request(&self) -> bool;
 }
@@ -138,25 +140,71 @@ impl ConfirmInput for TransactionInputType {
     }
 
     fn simulation_payload(&self) -> Option<String> {
-        let Self::Payment { extra, .. } = self else {
-            return None;
-        };
-        if extra.output_type == TransferDataOutputType::Signature {
-            return None;
+        match self {
+            Self::Payment { extra, .. } => match extra.output_type {
+                TransferDataOutputType::EncodedTransaction => extra.data.as_ref().filter(|data| !data.is_empty()).and_then(|data| String::from_utf8(data.clone()).ok()),
+                TransferDataOutputType::Signature => None,
+            },
+            Self::Swap { from_asset, swap_data, .. } => match (from_asset.chain(), &swap_data.data.data_type) {
+                (Chain::Solana, SwapQuoteDataType::Contract) => Some(swap_data.data.data.clone()),
+                _ => None,
+            },
+            Self::Transfer { .. }
+            | Self::Deposit { .. }
+            | Self::Stake { .. }
+            | Self::TokenApprove { .. }
+            | Self::Generic { .. }
+            | Self::TransferNft { .. }
+            | Self::Account { .. }
+            | Self::Perpetual { .. }
+            | Self::Earn { .. }
+            | Self::Withdrawal { .. } => None,
         }
-        extra.data.as_ref().filter(|data| !data.is_empty()).and_then(|data| String::from_utf8(data.clone()).ok())
     }
 
     fn validate_simulation(&self, simulation: &SimulationResult) -> Result<(), GemConfirmError> {
-        let Self::Payment { .. } = self else {
-            return Ok(());
-        };
-        if let Some(warning) = simulation.warnings.iter().find(|warning| warning.warning == SimulationWarningType::ValidationError) {
-            return Err(GemConfirmError::Load {
-                msg: warning.message.clone().unwrap_or_else(|| "Payment simulation failed".to_string()),
-            });
+        match self {
+            Self::Payment { .. } => match simulation.warnings.iter().find(|warning| warning.warning.is_failure()) {
+                Some(warning) => Err(GemConfirmError::Load {
+                    msg: warning.message.clone().unwrap_or_else(|| "Payment simulation failed".to_string()),
+                }),
+                None => Ok(()),
+            },
+            Self::Swap { from_asset, .. } => match simulation.warnings.iter().any(|warning| warning.warning == SimulationWarningType::InsufficientBalance) {
+                true => Err(GemConfirmError::InsufficientNetworkFee {
+                    asset: Asset::from_chain(from_asset.chain()),
+                    requirement: None,
+                }),
+                false => Ok(()),
+            },
+            Self::Transfer { .. }
+            | Self::Deposit { .. }
+            | Self::Stake { .. }
+            | Self::TokenApprove { .. }
+            | Self::Generic { .. }
+            | Self::TransferNft { .. }
+            | Self::Account { .. }
+            | Self::Perpetual { .. }
+            | Self::Earn { .. }
+            | Self::Withdrawal { .. } => Ok(()),
         }
-        Ok(())
+    }
+
+    fn shows_simulation(&self) -> bool {
+        match self {
+            Self::Payment { .. } => true,
+            Self::Swap { .. }
+            | Self::Transfer { .. }
+            | Self::Deposit { .. }
+            | Self::Stake { .. }
+            | Self::TokenApprove { .. }
+            | Self::Generic { .. }
+            | Self::TransferNft { .. }
+            | Self::Account { .. }
+            | Self::Perpetual { .. }
+            | Self::Earn { .. }
+            | Self::Withdrawal { .. } => false,
+        }
     }
 
     fn broadcast_options(&self) -> BroadcastOptions {
@@ -858,7 +906,7 @@ mod tests {
     use primitives::{
         Account, ApplicationMetadata, Asset, DateTime, PerpetualConfirmData, PerpetualDirection, PerpetualType, SimulationWarning, StakeType, SwapProvider, TransactionType, TransferAmount, TransferDataExtra, TransferDataOutputAction,
         known_assets::HYPERCORE_PERPETUAL_USDC,
-        swap::{ApprovalData, SwapData},
+        swap::{ApprovalData, SwapData, SwapQuoteData},
     };
     use primitives::{AddressName, AddressType, Delegation, DelegationValidator, VerificationStatus};
     use std::collections::HashMap;
@@ -1401,7 +1449,11 @@ mod tests {
                 metadata: ApplicationMetadata::mock(),
                 extra: TransferDataExtra::mock(),
             };
-            for warning in [SimulationWarning::execution_error("InstructionError"), SimulationWarning::validation_error("Invalid transaction")] {
+            for warning in [
+                SimulationWarning::execution_error("InstructionError"),
+                SimulationWarning::validation_error("Invalid transaction"),
+                SimulationWarning::insufficient_balance("{\"InstructionError\":[2,{\"Custom\":1}]}"),
+            ] {
                 let message = warning.message.clone().unwrap();
                 let simulation = SimulationResult::new(vec![warning], vec![]);
                 assert_eq!(payment.validate_simulation(&simulation).map_err(|error| error.to_string()), Err(message));
@@ -1416,6 +1468,36 @@ mod tests {
                 Err("Payment simulation failed".to_string())
             );
         }
+
+        let swap = TransactionInputType::Swap {
+            from_asset: Asset::mock_sol(),
+            to_asset: Asset::mock_spl_token(),
+            swap_data: SwapData::mock(),
+        };
+        assert_eq!(
+            swap.validate_simulation(&SimulationResult::new(vec![SimulationWarning::insufficient_balance("{\"InstructionError\":[2,{\"Custom\":1}]}")], vec![])),
+            Err(GemConfirmError::InsufficientNetworkFee {
+                asset: Asset::from_chain(Chain::Solana),
+                requirement: None,
+            })
+        );
+        assert!(
+            swap.validate_simulation(&SimulationResult::new(vec![SimulationWarning::execution_error("{\"InstructionError\":[4,{\"Custom\":6010}]}")], vec![]))
+                .is_ok()
+        );
+        assert!(swap.validate_simulation(&SimulationResult::default()).is_ok());
+    }
+
+    #[test]
+    fn test_shows_simulation() {
+        let swap = TransactionInputType::Swap {
+            from_asset: Asset::mock_sol(),
+            to_asset: Asset::mock_spl_token(),
+            swap_data: SwapData::mock(),
+        };
+
+        assert!(TransactionInputType::mock_payment(Asset::mock_sol(), TransferDataExtra::mock()).shows_simulation());
+        assert!(!swap.shows_simulation());
     }
 
     #[test]
@@ -1472,7 +1554,7 @@ mod tests {
     }
 
     #[test]
-    fn test_simulation_payload_only_for_utf8_payment_calls() {
+    fn test_simulation_payload() {
         let extra = TransferDataExtra {
             data: Some(b"0xdeadbeef".to_vec()),
             ..TransferDataExtra::mock()
@@ -1505,12 +1587,21 @@ mod tests {
             "typed data is not a transaction to simulate"
         );
 
-        let swap = TransactionInputType::Swap {
-            from_asset: Asset::mock_sol(),
+        let swap = |from_asset: Asset, data_type: SwapQuoteDataType| TransactionInputType::Swap {
+            from_asset,
             to_asset: Asset::mock_spl_token(),
-            swap_data: SwapData::mock(),
+            swap_data: SwapData {
+                data: SwapQuoteData {
+                    data_type,
+                    data: "AQID".to_string(),
+                    ..SwapQuoteData::mock()
+                },
+                ..SwapData::mock()
+            },
         };
-        assert_eq!(swap.simulation_payload(), None);
+        assert_eq!(swap(Asset::mock_sol(), SwapQuoteDataType::Contract).simulation_payload(), Some("AQID".to_string()));
+        assert_eq!(swap(Asset::mock_sol(), SwapQuoteDataType::Transfer).simulation_payload(), None);
+        assert_eq!(swap(Asset::mock(), SwapQuoteDataType::Contract).simulation_payload(), None);
     }
 
     #[test]

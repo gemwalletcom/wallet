@@ -7,8 +7,8 @@ use serde_json::Value;
 use crate::models::{SimulateTransactionResult, TokenBalance};
 
 pub fn map_simulation_result(account_keys: &[String], signer_addresses: &HashSet<String>, simulation: SimulateTransactionResult) -> SimulationResult {
-    if let Some(err) = simulation.err {
-        return SimulationResult::new(vec![simulation_error_warning(err)], vec![]);
+    if let Some(warning) = simulation_error_warning(&simulation) {
+        return SimulationResult::new(vec![warning], vec![]);
     }
 
     let balance_changes = map_balance_changes(
@@ -46,12 +46,15 @@ fn outgoing_token_header(balance_changes: &[SimulationBalanceChange]) -> Option<
     })
 }
 
-fn simulation_error_warning(error: Value) -> SimulationWarning {
-    let message = match error {
-        Value::String(message) => message,
+fn simulation_error_warning(simulation: &SimulateTransactionResult) -> Option<SimulationWarning> {
+    let message = match simulation.err.as_ref()? {
+        Value::String(message) => message.clone(),
         error => error.to_string(),
     };
-    SimulationWarning::execution_error(message)
+    Some(match simulation.is_insufficient_balance() {
+        true => SimulationWarning::insufficient_balance(message),
+        false => SimulationWarning::execution_error(message),
+    })
 }
 
 fn map_balance_changes(account_keys: &[String], signer_addresses: &HashSet<String>, pre_balances: &[u64], post_balances: &[u64], pre_token_balances: &[TokenBalance], post_token_balances: &[TokenBalance]) -> Vec<SimulationBalanceChange> {
@@ -273,6 +276,25 @@ mod tests {
                 Some("{\"InstructionError\":[1,\"InvalidArgument\"]}".to_string()),
             )]
         );
+        assert_eq!(result.balance_changes, vec![]);
+    }
+
+    #[test]
+    fn test_map_simulation_result_returns_insufficient_balance_warning() {
+        let result = map_simulation_result(
+            &[],
+            &HashSet::new(),
+            SimulateTransactionResult {
+                err: Some(serde_json::json!({"InstructionError":[2, {"Custom": 1}]})),
+                pre_balances: vec![],
+                post_balances: vec![],
+                pre_token_balances: None,
+                post_token_balances: None,
+                units_consumed: None,
+            },
+        );
+
+        assert_eq!(result.warnings, vec![SimulationWarning::insufficient_balance("{\"InstructionError\":[2,{\"Custom\":1}]}")]);
         assert_eq!(result.balance_changes, vec![]);
     }
 }

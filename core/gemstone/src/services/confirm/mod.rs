@@ -280,7 +280,7 @@ impl GemConfirmService {
             .await
             .map_err(|error| GemConfirmError::Load { msg: error.to_string() })?;
         input.transfer.input_type.validate_simulation(&simulation)?;
-        Ok(Some(simulation))
+        Ok(input.transfer.input_type.shows_simulation().then_some(simulation))
     }
 }
 
