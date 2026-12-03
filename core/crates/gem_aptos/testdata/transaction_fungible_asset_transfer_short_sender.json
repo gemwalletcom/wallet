@@ -1,0 +1,60 @@
+{
+  "hash": "0x01721595cc04341c2893deb30efacbdb082cb48da7bf1aa15cde74087f9f6745",
+  "sender": "0x717bb4ee16588a5fed91816ba1a9997ba82b99556eaa5fde66ee5a67deaf86f",
+  "success": true,
+  "vm_status": "Executed successfully",
+  "gas_used": "150",
+  "gas_unit_price": "100",
+  "sequence_number": "334",
+  "payload": {
+    "function": "0x1::primary_fungible_store::transfer",
+    "type_arguments": [
+      "0x1::fungible_asset::Metadata"
+    ],
+    "arguments": [
+      {
+        "inner": "0x357b0b74bc833e95a115ad22604854d6b0fca151cecd94111770e5d6ffc9dc2b"
+      },
+      "0x9bb0eda169c10d09c042733125bd43a5ddc16fde27af994b884fd63445ac945d",
+      "79199100"
+    ],
+    "type": "entry_function_payload"
+  },
+  "events": [
+    {
+      "guid": {
+        "account_address": "0x0"
+      },
+      "data": {
+        "amount": "79199100",
+        "store": "0x16d51fb7bb4d3f0fa4a58f1a7e924eec58106d58b2d5fd3676bbe50ec5a9d7c4"
+      },
+      "type": "0x1::fungible_asset::Withdraw"
+    },
+    {
+      "guid": {
+        "account_address": "0x0"
+      },
+      "data": {
+        "amount": "79199100",
+        "store": "0xbdcadf7fc42ae5cc3acf9acaf03165a90ad8552c0ca730751767ccfd16a77151"
+      },
+      "type": "0x1::fungible_asset::Deposit"
+    },
+    {
+      "guid": {
+        "account_address": "0x0"
+      },
+      "data": {
+        "execution_gas_units": "61",
+        "io_gas_units": "89",
+        "storage_fee_octas": "0",
+        "storage_fee_refund_octas": "0",
+        "total_charge_gas_units": "150"
+      },
+      "type": "0x1::transaction_fee::FeeStatement"
+    }
+  ],
+  "timestamp": "1796320202592055",
+  "type": "user_transaction"
+}
