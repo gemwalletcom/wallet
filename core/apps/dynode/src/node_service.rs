@@ -424,7 +424,7 @@ mod tests {
                         headers: None,
                         fallback: true,
                         relay: false,
-                        timeout: None,
+                        request: Default::default(),
                     }]
                 }),
                 ..ChainConfig::mock(Chain::Ethereum)
@@ -491,7 +491,7 @@ mod tests {
                 headers: None,
                 fallback,
                 relay: false,
-                timeout: None,
+                request: Default::default(),
             }]),
             ..ChainConfig::mock(Chain::Solana)
         };
@@ -521,7 +521,7 @@ mod tests {
                 headers: None,
                 fallback: false,
                 relay: false,
-                timeout: None,
+                request: Default::default(),
             }]),
             ..ChainConfig::mock(Chain::Solana)
         };

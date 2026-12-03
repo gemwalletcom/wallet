@@ -1,8 +1,9 @@
 use std::collections::HashMap;
-use std::time::Duration;
 
 use serde::Deserialize;
 use url::Url as UrlParser;
+
+use super::UpstreamRequestConfig;
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Url {
@@ -22,8 +23,8 @@ pub struct Override {
     pub fallback: bool,
     #[serde(default)]
     pub relay: bool,
-    #[serde(default, deserialize_with = "serde_serializers::duration::deserialize_option")]
-    pub timeout: Option<Duration>,
+    #[serde(default)]
+    pub request: UpstreamRequestConfig,
 }
 
 fn default_fallback() -> bool {

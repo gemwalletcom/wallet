@@ -7,11 +7,11 @@ monitoring:
   enabled: true
   profile: wallet
   interval: 10m
+  latency: 1500ms
   trigger:
     failures: 15 # consecutive or rate minimum
     rate: 50 # percent in window
     window: 1m
-    latency: 1500ms
 
 request:
   timeout: 3s
@@ -143,13 +143,15 @@ chains:
 
   # Bitcoin - default
   - chain: bitcoin
-    monitoring_latency: 2s
+    monitoring:
+      latency: 2s
     urls:
       - url: https://blockbook.btc.zelcore.io
 
   # Litecoin
   - chain: litecoin
-    monitoring_interval: 15s
+    monitoring:
+      interval: 15s
     urls:
       - url: https://blockbook.ltc.zelcore.io
 
@@ -189,14 +191,16 @@ chains:
 
   # XRP
   - chain: xrp
-    monitoring_interval: 30s
+    monitoring:
+      interval: 30s
     urls:
       - url: https://s1.ripple.com:51234
       - url: https://s2.ripple.com:51234
 
   # NEAR
   - chain: near
-    monitoring_interval: 1m
+    monitoring:
+      interval: 1m
     urls:
       - url: https://rpc.mainnet.near.org
       - url: https://free.rpc.fastnear.com

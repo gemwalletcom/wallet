@@ -5,7 +5,7 @@ use serde_json::json;
 
 use crate::config::path::PathAllowlist;
 use crate::config::routes::{EndpointConfig, RouteConfig, Selection};
-use crate::config::{AllowlistConfig, CacheConfig, ChainConfig, ChainTypesConfig, Config, ErrorMatcherConfig, FailureTriggerConfig, MemoryConfig, MetricsConfig, MonitoringConfig, RetryConfig, RoutesConfig, Url};
+use crate::config::{AllowlistConfig, CacheConfig, ChainConfig, ChainMonitoringConfig, ChainTypesConfig, Config, ErrorMatcherConfig, FailureTriggerConfig, MemoryConfig, MetricsConfig, MonitoringConfig, RetryConfig, RoutesConfig, Url};
 
 impl Config {
     pub fn mock() -> Self {
@@ -68,9 +68,8 @@ impl ChainConfig {
     pub fn mock(chain: Chain) -> Self {
         Self {
             chain,
-            monitoring_interval: None,
-            monitoring_latency: None,
-            timeout: None,
+            monitoring: ChainMonitoringConfig::default(),
+            request: Default::default(),
             overrides: None,
             allowlist: None,
             urls: vec![Url::mock("https://example.com")],
@@ -130,6 +129,7 @@ impl MonitoringConfig {
             enabled: true,
             profile: NodeCheckProfile::Wallet,
             interval: MINUTE * 10,
+            latency: None,
             trigger: FailureTriggerConfig::mock(),
         }
     }
@@ -137,12 +137,7 @@ impl MonitoringConfig {
 
 impl FailureTriggerConfig {
     pub fn mock() -> Self {
-        Self {
-            failures: 15,
-            rate: 50,
-            window: MINUTE,
-            latency: None,
-        }
+        Self { failures: 15, rate: 50, window: MINUTE }
     }
 }
 

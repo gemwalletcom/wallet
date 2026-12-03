@@ -28,8 +28,8 @@ impl<'a> Upstream<'a> {
 
     pub(super) fn request_url(self, request: &ProxyRequest, chain_config: &ChainConfig) -> Result<RequestUrl, ParseError> {
         let (url, timeout) = match self {
-            Self::Override(override_config) => (override_config.to_url(), override_config.timeout.or(chain_config.timeout)),
-            Self::Node { url, .. } => (url.clone(), chain_config.timeout),
+            Self::Override(override_config) => (override_config.to_url(), override_config.request.timeout.or(chain_config.request.timeout)),
+            Self::Node { url, .. } => (url.clone(), chain_config.request.timeout),
         };
         Ok(RequestUrl {
             timeout,
@@ -53,6 +53,7 @@ mod tests {
     use reqwest::Method;
 
     use super::*;
+    use crate::config::UpstreamRequestConfig;
 
     fn hosts(request: &ProxyRequest, config: &ChainConfig, urls: &[Url], retry: &RetryConfig) -> Vec<String> {
         Upstream::plan(request, config, urls, retry)
@@ -72,7 +73,7 @@ mod tests {
                 headers: None,
                 fallback,
                 relay: false,
-                timeout: None,
+                request: Default::default(),
             }]),
             ..ChainConfig::mock(Chain::Solana)
         };
@@ -97,7 +98,7 @@ mod tests {
                     headers: None,
                     fallback: false,
                     relay: false,
-                    timeout: None,
+                    request: Default::default(),
                 },
                 Override {
                     rpc_method: None,
@@ -106,7 +107,7 @@ mod tests {
                     headers: None,
                     fallback: false,
                     relay: false,
-                    timeout: None,
+                    request: Default::default(),
                 },
             ]),
             ..ChainConfig::mock(Chain::Ethereum)
@@ -130,12 +131,12 @@ mod tests {
             headers: None,
             fallback: true,
             relay: false,
-            timeout,
+            request: UpstreamRequestConfig { timeout },
         };
         let fast = override_config(Some(Duration::from_secs(1)));
         let inherited = override_config(None);
         let chain = ChainConfig {
-            timeout: Some(Duration::from_secs(3)),
+            request: UpstreamRequestConfig { timeout: Some(Duration::from_secs(3)) },
             ..ChainConfig::mock(Chain::Solana)
         };
         let request = ProxyRequest::mock_jsonrpc(Chain::Solana, "getMultipleAccounts");
@@ -157,7 +158,7 @@ mod tests {
             headers: None,
             fallback: true,
             relay: false,
-            timeout: None,
+            request: Default::default(),
         };
 
         assert_eq!(Upstream::Node { index: 0, url: &url }.active_node(), Some(&url));
