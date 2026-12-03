@@ -9,7 +9,7 @@ use crate::{address::Address, constants::NFT_TRANSFER_FORWARD_AMOUNT, models::To
 
 const MAX_WALLET_MESSAGES: usize = 4;
 const STATE_INIT_EXPIRE_AT: u32 = u32::MAX;
-const EXTERNAL_EXPIRE_WINDOW_SECS: u64 = 600;
+const EXTERNAL_EXPIRE_WINDOW_SECS: u64 = 3600;
 
 impl TonSigner {
     pub fn sign_transfer(&self, input: &SignerInput) -> Result<String, SignerError> {
