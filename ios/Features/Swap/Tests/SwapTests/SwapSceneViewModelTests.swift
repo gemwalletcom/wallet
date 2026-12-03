@@ -74,7 +74,7 @@ struct SwapSceneViewModelTests {
         model.session = try #require(model.session.startTransfer(quote: quote))
         await model.load()
 
-        #expect(model.viewState.isQuoteLoading == false)
+        #expect(model.viewState.quotesState != .loading)
         #expect(model.toValue == previousToValue)
         #expect(model.viewState.quote == previousQuote)
     }
@@ -252,7 +252,7 @@ struct SwapSceneViewModelTests {
 
         model.session = model.session.onQuoteStart(request: .mock())
 
-        #expect(model.viewState.isQuoteLoading)
+        #expect(model.viewState.quotesState == .loading)
         #expect(model.viewState.quote != nil)
         #expect(model.swapDetails != nil)
         #expect(model.showsSwapDetails == false)

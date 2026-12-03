@@ -31,7 +31,7 @@ use gem_wallet_connect::SignDigestType;
 pub use model::{GemAssetRate, GemSwapButtonAction, GemSwapButtonInput, GemSwapPair, GemSwapPairSuggestion, GemSwapQuoteSummary, GemSwapRequote, swap_quote_summary};
 use primitives::AssetId;
 use session::GemSwapQuoteInput;
-pub use session::{GemSwapProviderAnswer, GemSwapQuotePhase, GemSwapQuoteProviders, GemSwapQuotesResult, GemSwapRequest, GemSwapSession, GemSwapSessionAction, GemSwapTransferPhase};
+pub use session::{GemSwapProviderAnswer, GemSwapQuotePhase, GemSwapQuoteProviders, GemSwapQuotesResult, GemSwapRequest, GemSwapSession, GemSwapTransferPhase};
 pub use store::GemSwapStore;
 
 #[derive(uniffi::Object)]

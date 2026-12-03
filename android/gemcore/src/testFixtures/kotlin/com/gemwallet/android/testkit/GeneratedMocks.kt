@@ -1960,7 +1960,6 @@ fun mockGemSwapRequest(
 fun mockGemSwapSession(
     quotes: uniffi.gemstone.GemSwapQuotesResult? = null,
     selectedProvider: uniffi.gemstone.SwapProvider? = null,
-    selectedQuote: uniffi.gemstone.SwapperQuote? = null,
     quotePhase: uniffi.gemstone.GemSwapQuotePhase = uniffi.gemstone.GemSwapQuotePhase.NoInput,
     transferPhase: uniffi.gemstone.GemSwapTransferPhase = uniffi.gemstone.GemSwapTransferPhase.Idle,
     refreshPausedUntilRestart: Boolean = false,
@@ -1970,7 +1969,6 @@ fun mockGemSwapSession(
 ) = uniffi.gemstone.GemSwapSession(
     quotes = quotes,
     selectedProvider = selectedProvider,
-    selectedQuote = selectedQuote,
     quotePhase = quotePhase,
     transferPhase = transferPhase,
     refreshPausedUntilRestart = refreshPausedUntilRestart,
