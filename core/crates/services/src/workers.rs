@@ -364,6 +364,7 @@ impl Services {
             stake_rewards_config: StakeRewardsConfig {
                 threshold: config.get_f64(ConfigKey::AlerterStakeRewardsThreshold).await?,
                 lookback: config.get_duration(ConfigKey::AlerterStakeRewardsLookback).await?,
+                address_limit: config.get_i64(ConfigKey::AlerterStakeRewardsAddressLimit).await?,
             },
             config,
             stream_producer: Arc::new(stream_producer),
