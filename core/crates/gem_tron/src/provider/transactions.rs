@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use chain_traits::{ChainBlockTransactions, ChainTransaction, TransactionIdRequest};
+use chain_traits::{ChainBlockTransactions, ChainTransaction, ChainTransactions, TransactionIdRequest, TransactionsRequest, TransactionsResult};
 use std::error::Error;
 
 use gem_client::Client;
@@ -7,6 +7,16 @@ use primitives::Transaction;
 
 use super::transactions_mapper::{map_transaction, map_transactions_by_block};
 use crate::rpc::TronProvider;
+use crate::rpc::trongrid::{client::TronGridClient, mapper::TronGridMapper};
+
+#[async_trait]
+impl<C: Client> ChainTransactions for TronGridClient<C> {
+    async fn get_transactions_by_address(&self, request: TransactionsRequest) -> Result<TransactionsResult, Box<dyn Error + Sync + Send>> {
+        let TransactionsRequest { address, limit, .. } = request;
+        let (transactions, trc20_transactions) = futures::try_join!(self.get_transactions(&address, limit), self.get_trc20_transactions(&address, limit))?;
+        Ok(TransactionsResult::TransactionRequests(TronGridMapper::map_transaction_requests(transactions, trc20_transactions, limit)))
+    }
+}
 
 #[async_trait]
 impl<C: Client> ChainBlockTransactions for TronProvider<C> {

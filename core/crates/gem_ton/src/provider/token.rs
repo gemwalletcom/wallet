@@ -5,12 +5,26 @@ use std::error::Error;
 use gem_client::Client;
 use primitives::Asset;
 
-use crate::rpc::client::TonClient;
+#[cfg(feature = "tvm")]
+use crate::{address::Address, models::StackArg};
+use crate::{provider::token_mapper::map_token_data, rpc::client::TonClient};
+
+#[cfg(feature = "tvm")]
+const GET_WALLET_ADDRESS_METHOD: &str = "get_wallet_address";
+
+#[cfg(feature = "tvm")]
+impl<C: Client> TonClient<C> {
+    pub async fn get_jetton_wallet_address(&self, owner: &str, jetton: &str) -> Result<Address, Box<dyn Error + Send + Sync>> {
+        let owner = Address::parse(owner)?;
+        let result = self.run_get_method(jetton, GET_WALLET_ADDRESS_METHOD, vec![StackArg::slice(owner.to_boc_base64()?)]).await?;
+        Ok(result.ok(GET_WALLET_ADDRESS_METHOD)?.stack_address(0)?)
+    }
+}
 
 #[async_trait]
 impl<C: Client> ChainToken for TonClient<C> {
     async fn get_token_data(&self, token_id: String) -> Result<Asset, Box<dyn Error + Sync + Send>> {
-        self.get_token_data(token_id).await
+        map_token_data(&token_id, &self.get_token_info(&token_id).await?)
     }
 
     fn get_is_token_address(&self, token_id: &str) -> bool {
@@ -21,6 +35,7 @@ impl<C: Client> ChainToken for TonClient<C> {
 #[cfg(all(test, feature = "chain_integration_tests"))]
 mod chain_integration_tests {
     use crate::provider::testkit::*;
+    use chain_traits::ChainToken;
     use primitives::asset_constants::TON_DUST_TOKEN_ID;
 
     #[tokio::test]

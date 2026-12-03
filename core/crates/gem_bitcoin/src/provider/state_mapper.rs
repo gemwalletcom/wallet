@@ -1,5 +1,9 @@
-use crate::models::block::BitcoinNodeInfo;
+use std::error::Error;
+
 use primitives::{BitcoinChain, NodeSyncStatus};
+
+use crate::models::block::BitcoinNodeInfo;
+use crate::models::transaction::BitcoinUTXO;
 
 trait BlockbookChain {
     fn blockbook_coin(self) -> &'static str;
@@ -37,6 +41,10 @@ pub fn map_latest_block_number(node_info: &BitcoinNodeInfo) -> u64 {
     node_info.blockbook.best_height
 }
 
+pub fn map_utxo_count(utxos: &[BitcoinUTXO]) -> Result<usize, Box<dyn Error + Sync + Send>> {
+    if utxos.is_empty() { Err("no UTXOs".into()) } else { Ok(utxos.len()) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -68,5 +76,13 @@ mod tests {
     fn test_map_latest_block_number_returns_best_height() {
         let node_info = BitcoinNodeInfo::mock("Bitcoin", true, 1_000, Some(2_000));
         assert_eq!(map_latest_block_number(&node_info), 1_000);
+    }
+
+    #[test]
+    fn test_map_utxo_count() {
+        let utxos: Vec<BitcoinUTXO> = serde_json::from_str(include_str!("../../testdata/utxos_immature_coinbase.json")).unwrap();
+
+        assert_eq!(map_utxo_count(&utxos).unwrap(), 3);
+        assert_eq!(map_utxo_count(&[]).unwrap_err().to_string(), "no UTXOs");
     }
 }

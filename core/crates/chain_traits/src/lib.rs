@@ -4,7 +4,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::node_check::{NodeCheckReport, NodeCheckRequest};
+use crate::node_check::{NodeCheckRecorder, NodeCheckReport, NodeCheckRequest};
 use async_trait::async_trait;
 pub use primitives::TransactionIdRequest;
 use primitives::chart::ChartCandleStick;
@@ -230,6 +230,9 @@ pub trait ChainState: Send + Sync {
         Ok(NodeSyncStatus::in_sync())
     }
     async fn get_block_latest_number(&self) -> Result<u64, Box<dyn Error + Sync + Send>>;
+    async fn record_chain_checks(&self, _address: &str, recorder: NodeCheckRecorder) -> NodeCheckRecorder {
+        recorder
+    }
 }
 
 #[async_trait]

@@ -68,8 +68,8 @@ impl<C: Client> BitcoinClient<C> {
         Ok(self.client.get(BlockbookTarget::GetUtxos { address: address.to_string() }).await?)
     }
 
-    pub async fn get_fee_priority(&self, blocks: i32) -> Result<String, Box<dyn Error + Send + Sync>> {
-        Ok(self.client.get::<BitcoinFeeResult>(BlockbookTarget::EstimateFee { blocks }).await?.result)
+    pub async fn get_fee_priority(&self, blocks: i32) -> Result<BitcoinFeeResult, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.get(BlockbookTarget::EstimateFee { blocks }).await?)
     }
 }
 

@@ -57,9 +57,9 @@ impl TransactionObject {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub enum BlockParameter {
-    Number(&'static str),
+    Number(u64),
     Latest,
     Earliest,
     Pending,
@@ -67,23 +67,17 @@ pub enum BlockParameter {
     Finalized,
 }
 
-impl From<&BlockParameter> for &'static str {
-    fn from(val: &BlockParameter) -> Self {
-        match val {
-            BlockParameter::Number(val) => val,
-            BlockParameter::Latest => "latest",
-            BlockParameter::Earliest => "earliest",
-            BlockParameter::Pending => "pending",
-            BlockParameter::Safe => "safe",
-            BlockParameter::Finalized => "finalized",
-        }
-    }
-}
-
 impl From<&BlockParameter> for serde_json::Value {
     fn from(val: &BlockParameter) -> Self {
-        let str: &str = val.into();
-        serde_json::Value::String(str.to_string())
+        let block = match val {
+            BlockParameter::Number(number) => format!("0x{number:x}"),
+            BlockParameter::Latest => "latest".to_string(),
+            BlockParameter::Earliest => "earliest".to_string(),
+            BlockParameter::Pending => "pending".to_string(),
+            BlockParameter::Safe => "safe".to_string(),
+            BlockParameter::Finalized => "finalized".to_string(),
+        };
+        serde_json::Value::String(block)
     }
 }
 
@@ -115,11 +109,11 @@ pub enum EthereumRpc {
         block: BlockParameter,
     },
     GetBlockByNumber {
-        number: u64,
+        block: BlockParameter,
         include_transactions: bool,
     },
     GetBlockReceipts {
-        number: u64,
+        block: BlockParameter,
     },
     GetCode {
         address: String,
@@ -186,8 +180,8 @@ impl ToJsonRpcRequest for EthereumRpc {
             Self::GetBalance { address, block } | Self::GetCode { address, block } | Self::GetTransactionCount { address, block } => {
                 json!([address, Value::from(block)])
             }
-            Self::GetBlockByNumber { number: block_number, include_transactions } => json!([format!("0x{block_number:x}"), include_transactions]),
-            Self::GetBlockReceipts { number } => json!([format!("0x{number:x}")]),
+            Self::GetBlockByNumber { block, include_transactions } => json!([Value::from(block), include_transactions]),
+            Self::GetBlockReceipts { block } => json!([Value::from(block)]),
             Self::GetTransactionByHash { hash } | Self::GetTransactionReceipt { hash } | Self::SendRawTransaction { data: hash } => json!([hash]),
             Self::TraceCall { transaction, block } => json!([transaction, ["trace", "stateDiff"], Value::from(block)]),
         }
@@ -244,8 +238,22 @@ mod tests {
 
     #[test]
     fn encodes_block_quantities_as_hex() {
-        assert_request(EthereumRpc::GetBlockByNumber { number: 26, include_transactions: true }, method::ETH_GET_BLOCK_BY_NUMBER, json!(["0x1a", true]));
-        assert_request(EthereumRpc::GetBlockByNumber { number: 26, include_transactions: false }, method::ETH_GET_BLOCK_BY_NUMBER, json!(["0x1a", false]));
+        assert_request(
+            EthereumRpc::GetBlockByNumber {
+                block: BlockParameter::Number(26),
+                include_transactions: true,
+            },
+            method::ETH_GET_BLOCK_BY_NUMBER,
+            json!(["0x1a", true]),
+        );
+        assert_request(
+            EthereumRpc::GetBlockByNumber {
+                block: BlockParameter::Latest,
+                include_transactions: false,
+            },
+            method::ETH_GET_BLOCK_BY_NUMBER,
+            json!(["latest", false]),
+        );
     }
 
     #[test]

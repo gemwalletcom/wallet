@@ -6,7 +6,9 @@ use crate::address::TronAddress;
 #[cfg(test)]
 use crate::models::account::{TronAccount, TronAccountOwnerPermission, TronAccountPermission, TronAccountPermissionKey, TronAccountUsage, TronFrozen, TronUnfrozen, TronVote};
 #[cfg(test)]
-use crate::models::{ChainParameter, InternalTransaction, InternalTransactionCallValue, Transaction, TransactionReceipt, TransactionReceiptData, TriggerSmartContractRequest, TronLog, WitnessAccount, WitnessesList};
+use crate::models::{
+    ChainParameter, InternalTransaction, InternalTransactionCallValue, Transaction, TransactionReceipt, TransactionReceiptData, TriggerConstantContractResponse, TriggerSmartContractRequest, TronLog, WitnessAccount, WitnessesList,
+};
 #[cfg(test)]
 use crate::rpc::constants::ERC20_TRANSFER_EVENT_SIGNATURE;
 #[cfg(test)]
@@ -224,6 +226,20 @@ impl TriggerSmartContractRequest {
 }
 
 #[cfg(test)]
+impl TriggerConstantContractResponse {
+    pub fn mock(constant_result: &str) -> Self {
+        Self {
+            constant_result: vec![constant_result.to_string()],
+            result: None,
+            energy_used: None,
+            energy_penalty: None,
+            logs: None,
+            internal_transactions: vec![],
+        }
+    }
+}
+
+#[cfg(test)]
 impl TronProvider<MockClient> {
     pub fn mock(get_handler: impl Fn(&str) -> Result<Vec<u8>, ClientError> + Send + Sync + 'static) -> Self {
         Self::mock_with_client(MockClient::new().with_get(get_handler))
@@ -237,9 +253,11 @@ impl TronProvider<MockClient> {
         let requests = Arc::new(Mutex::new(Vec::new()));
         let recorded = requests.clone();
         let provider = Self::mock_with_post(
-            |_| Ok(include_bytes!("../../testdata/chain_parameters.json").to_vec()),
+            |path| match path {
+                "/wallet/getblock" => Ok(include_bytes!("../../testdata/block.json").to_vec()),
+                _ => Ok(include_bytes!("../../testdata/chain_parameters.json").to_vec()),
+            },
             move |path, body| match path {
-                "/wallet/getnowblock" => Ok(include_bytes!("../../testdata/now_block.json").to_vec()),
                 "/wallet/getcontract" => Ok(br#"{"consume_user_resource_percent":100}"#.to_vec()),
                 "/wallet/getaccount" => Ok(br#"{"address":"TDMakP1fbWc7XXoSWZpujpjRAuePPEn4oi"}"#.to_vec()),
                 "/wallet/triggerconstantcontract" => {

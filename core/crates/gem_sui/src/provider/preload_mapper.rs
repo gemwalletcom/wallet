@@ -8,7 +8,14 @@ use primitives::{FeePriority, FeeRate, GasPriceType, StakeType, TransactionInput
 
 use crate::{
     encode_split_and_stake, encode_token_transfer, encode_transfer, encode_unstake,
-    models::{Coin, Gas, Object, OwnedCoins, StakeInput, SuiObject, TokenTransferInput, TransferInput, TxOutput, UnstakeInput},
+    gas_budget::GAS_BUDGET_MULTIPLIER,
+    models::{Coin, Gas, GasEstimate, Object, OwnedCoins, StakeInput, SuiObject, SuiTransaction, TokenTransferInput, TransferInput, TxOutput, UnstakeInput},
+    rpc::{
+        mapper::map_epoch,
+        proto::{GetEpochResponse, GetServiceInfoResponse},
+    },
+    tx_builder::gas::GasReservationContext,
+    types::Digest,
     validate_and_hash,
 };
 
@@ -17,6 +24,21 @@ pub fn map_transaction_fee_rates(base_gas_price: BigInt) -> Vec<FeeRate> {
         FeeRate::new(FeePriority::Normal, GasPriceType::regular(&base_gas_price * BigInt::from(110) / BigInt::from(100))),
         FeeRate::new(FeePriority::Fast, GasPriceType::regular(&base_gas_price * BigInt::from(2))),
     ]
+}
+
+pub(crate) fn map_gas_estimate(simulation: SuiTransaction) -> Result<GasEstimate, Box<dyn Error + Send + Sync>> {
+    let fee = simulation.effects.gas_used.calculate_gas_budget()?;
+    Ok(GasEstimate {
+        fee,
+        budget: fee * GAS_BUDGET_MULTIPLIER / 100,
+        status: simulation.effects.status,
+    })
+}
+
+pub(crate) fn map_gas_reservation_context(service_info: GetServiceInfoResponse, epoch: GetEpochResponse) -> Result<GasReservationContext, Box<dyn Error + Send + Sync>> {
+    let epoch = map_epoch(epoch)?.epoch;
+    let chain_id = service_info.chain_id.ok_or("missing Sui chain id")?.parse::<Digest>()?;
+    Ok(GasReservationContext { epoch, chain_id })
 }
 
 pub fn map_transaction_data(input: TransactionLoadInput, sui_coins: OwnedCoins<Coin>, token_coins: Option<OwnedCoins<Coin>>, objects: Vec<SuiObject>, gas_budget: u64) -> Result<String, Box<dyn Error + Send + Sync>> {
@@ -113,6 +135,7 @@ fn encode_asset_transfer(input: TransferInput, token_id: Option<&str>, token_coi
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::{GasUsed, SuiEffects, SuiStatus};
     use crate::provider::testkit::TEST_ADDRESS_EMPTY;
     use num_bigint::BigUint;
     use primitives::{
@@ -120,6 +143,24 @@ mod tests {
         asset_constants::SUI_USDC_ASSET_ID,
         swap::{SwapData, SwapQuoteData},
     };
+
+    #[test]
+    fn test_map_gas_estimate() {
+        let status = SuiStatus { status: "success".to_string(), error: None };
+        let simulation = SuiTransaction {
+            effects: SuiEffects {
+                gas_used: GasUsed {
+                    computation_cost: BigUint::from(611_000u64),
+                    storage_cost: BigUint::from(2_424_400u64),
+                    storage_rebate: BigUint::from(2_400_156u64),
+                    non_refundable_storage_fee: BigUint::from(0u64),
+                },
+                status: status.clone(),
+            },
+        };
+
+        assert_eq!(map_gas_estimate(simulation).unwrap(), GasEstimate { fee: 635_244, budget: 762_292, status });
+    }
 
     #[test]
     fn test_swap_transfer_uses_confirmed_amount_and_deposit_recipient() {

@@ -17,3 +17,4 @@ pub(crate) use transaction_mock::{TEST_LEGACY_TX, TEST_MAYAN_V0_TX, mock_transac
 pub(crate) use transaction_mock::{mock_durable_nonce_transaction, mock_legacy_transaction};
 
 pub(crate) const TEST_BLOCKHASH: [u8; 32] = [1; 32];
+pub(crate) const TEST_CLOCK_DATA: &str = "+ZJIGwAAAAB7mtFqAAAAACMEAAAAAAAAJAQAAAAAAAD0b9JqAAAAAA==";

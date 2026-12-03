@@ -2219,6 +2219,7 @@ dependencies = [
  "num-traits",
  "primitives",
  "serde_json",
+ "serde_serializers",
  "settings",
  "tokio",
 ]

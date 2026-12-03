@@ -8,7 +8,7 @@ use crate::models::transaction::{STATUS_FAILURE, STATUS_SUCCESS};
 use crate::models::{BalanceChange, Digest, Effect, Event, GasObject, GasUsed, Owner, OwnerObject, Status};
 
 #[derive(Debug, Deserialize)]
-pub(super) struct GraphqlTransaction {
+pub(crate) struct GraphqlTransaction {
     digest: String,
     sender: Option<GraphqlAddress>,
     effects: GraphqlEffects,
@@ -105,7 +105,7 @@ struct GraphqlPackage {
     address: String,
 }
 
-pub(super) fn map_transaction(transaction: GraphqlTransaction) -> Digest {
+pub(crate) fn map_graphql_transaction(transaction: GraphqlTransaction) -> Digest {
     let status = match transaction.effects.status {
         GraphqlExecutionStatus::Success => STATUS_SUCCESS,
         GraphqlExecutionStatus::Failure => STATUS_FAILURE,

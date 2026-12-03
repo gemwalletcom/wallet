@@ -30,11 +30,12 @@ impl Clock {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testkit::TEST_CLOCK_DATA;
     use gem_encoding::decode_base64;
 
     #[test]
     fn test_decode_clock() {
-        let data = decode_base64("+ZJIGwAAAAB7mtFqAAAAACMEAAAAAAAAJAQAAAAAAAD0b9JqAAAAAA==").unwrap();
+        let data = decode_base64(TEST_CLOCK_DATA).unwrap();
 
         assert_eq!(
             Clock::try_from_slice(&data).unwrap(),

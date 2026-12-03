@@ -1,8 +1,16 @@
+use std::error::Error;
+
 use crate::{
-    metaplex::metadata::Metadata,
-    models::{Extension, TokenInfo},
+    metaplex::{decode_metadata, metadata::Metadata},
+    models::{AccountData, Extension, TokenInfo, ValueResult},
 };
 use primitives::{Asset, AssetId, AssetType, Chain};
+
+pub fn map_metaplex_metadata(account: ValueResult<Option<AccountData>>) -> Result<Metadata, Box<dyn Error + Send + Sync>> {
+    let value = account.value.ok_or("Failed to get metadata")?;
+    let data = value.data.first().ok_or("Missing metadata account data")?;
+    decode_metadata(data).map_err(|_| "Failed to decode metadata".into())
+}
 
 pub fn map_token_data_metaplex(chain: Chain, token_id: String, token_info: &TokenInfo, meta: &Metadata, asset_type: AssetType) -> Result<Asset, Box<dyn std::error::Error + Send + Sync>> {
     let name = meta.data.name.trim_matches(char::from(0)).to_string();
@@ -26,6 +34,18 @@ mod tests {
     use super::*;
     use crate::{PYUSD_TOKEN_MINT, models::ResultTokenInfo};
     use primitives::{AssetType, JsonRpcResult};
+
+    #[test]
+    fn test_map_metaplex_metadata() {
+        let undecodable = AccountData {
+            data: vec!["AAAA".to_string()],
+            ..AccountData::mock()
+        };
+
+        assert_eq!(map_metaplex_metadata(ValueResult { value: None }).unwrap_err().to_string(), "Failed to get metadata");
+        assert_eq!(map_metaplex_metadata(ValueResult { value: Some(AccountData::mock()) }).unwrap_err().to_string(), "Missing metadata account data");
+        assert_eq!(map_metaplex_metadata(ValueResult { value: Some(undecodable) }).unwrap_err().to_string(), "Failed to decode metadata");
+    }
 
     #[test]
     fn test_map_token_spl_token_2022() {

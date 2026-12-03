@@ -282,15 +282,21 @@ mod swap_integration_tests {
             fee_limit: None,
             call_value: data.value.to_u64().filter(|value| *value > 0),
         };
-        create_tron_client(rpc_provider)?.estimate_energy_with_data(&contract).await.map_err(SwapperError::transaction_error)
+        create_tron_client(rpc_provider)?
+            .trigger_smart_contract_call(&contract)
+            .await
+            .map_err(SwapperError::transaction_error)?
+            .get_energy()
+            .map_err(SwapperError::transaction_error)
     }
 
     async fn funded_permit2_holder(rpc_provider: Arc<dyn RpcProvider>, value: u64) -> Result<Option<&'static str>, SwapperError> {
         let client = create_tron_client(rpc_provider)?;
         for holder in PERMIT2_USDT_HOLDERS {
             let parameter = hex::encode(eth_address::parse(Chain::Tron, holder)?.into_word());
-            let balance = client.trigger_constant_contract(TRON_USDT_TOKEN_ID, "balanceOf(address)", &parameter).await.map_err(SwapperError::transaction_error)?;
-            if U256::from_str_radix(&balance, 16).map_err(SwapperError::transaction_error)? >= U256::from(value) {
+            let response = client.trigger_constant_contract(TRON_USDT_TOKEN_ID, "balanceOf(address)", &parameter).await.map_err(SwapperError::transaction_error)?;
+            let balance = response.get_constant_result().map_err(SwapperError::transaction_error)?;
+            if U256::from_str_radix(balance, 16).map_err(SwapperError::transaction_error)? >= U256::from(value) {
                 return Ok(Some(holder));
             }
         }

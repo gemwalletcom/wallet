@@ -1,10 +1,11 @@
 use async_trait::async_trait;
-use chain_traits::ChainState;
+use chain_traits::node_check::NodeCheckRecorder;
+use chain_traits::{ChainState, ChainTransactionLoad};
 use gem_client::Client;
-use primitives::NodeSyncStatus;
+use primitives::{Asset, BitcoinChain, NodeSyncStatus, TransactionInputType};
 use std::error::Error;
 
-use crate::{provider::state_mapper, rpc::client::BitcoinClient};
+use crate::{models::Address, provider::state_mapper, rpc::client::BitcoinClient};
 
 #[async_trait]
 impl<C: Client> ChainState for BitcoinClient<C> {
@@ -21,6 +22,19 @@ impl<C: Client> ChainState for BitcoinClient<C> {
     async fn get_block_latest_number(&self) -> Result<u64, Box<dyn Error + Sync + Send>> {
         let node_info = self.get_node_info().await?;
         Ok(state_mapper::map_latest_block_number(&node_info))
+    }
+
+    async fn record_chain_checks(&self, address: &str, recorder: NodeCheckRecorder) -> NodeCheckRecorder {
+        let recorder = match self.chain {
+            BitcoinChain::Bitcoin | BitcoinChain::BitcoinCash | BitcoinChain::Litecoin | BitcoinChain::Doge | BitcoinChain::Dash => {
+                recorder
+                    .record_available_timed("get_transaction_fee_rates", self.get_transaction_fee_rates(TransactionInputType::Transfer { asset: Asset::from_chain(self.get_chain()) }))
+                    .await
+            }
+            BitcoinChain::Zcash => recorder,
+        };
+        let address = Address::new(address, self.get_chain()).full();
+        recorder.record_timed("utxo", async { state_mapper::map_utxo_count(&self.get_utxos(&address).await?) }).await
     }
 }
 

@@ -6,9 +6,9 @@ use primitives::hex;
 use primitives::{AssetId, Transaction, TransactionState, TransactionType};
 use std::error::Error;
 
-use crate::constants::get_base_fee;
+use crate::constants::default_base_fee;
 use crate::models::BroadcastResponse;
-use crate::models::{Message, TransactionResponse, TransactionResponseCoin};
+use crate::models::{Message, TransactionResponse, TransactionResponseCoin, TransactionsResponse};
 
 pub fn map_transaction_broadcast(response: &BroadcastResponse) -> Result<String, Box<dyn Error + Sync + Send>> {
     if let Some(tx_response) = &response.tx_response {
@@ -29,6 +29,12 @@ pub fn map_transaction_decode(body: &str) -> Option<String> {
 
 pub fn get_hash(bytes: &[u8]) -> String {
     hex::encode(sha256(bytes)).to_uppercase()
+}
+
+pub fn map_address_transactions(outbound: TransactionsResponse, inbound: TransactionsResponse) -> Vec<TransactionResponse> {
+    let responses = outbound.tx_responses.into_iter().chain(inbound.tx_responses);
+    let transactions = outbound.txs.into_iter().chain(inbound.txs);
+    responses.zip(transactions).map(|(tx_response, tx)| TransactionResponse { tx, tx_response }).collect()
 }
 
 pub fn map_transactions(chain: CosmosChain, transactions: Vec<TransactionResponse>) -> Vec<primitives::Transaction> {
@@ -73,7 +79,7 @@ pub fn map_transaction(cosmos_chain: CosmosChain, transaction: TransactionRespon
     let fee_coin = auth_info.and_then(|info| info.fee.amount.into_iter().next());
     let fee = match fee_coin.as_ref() {
         Some(coin) => BigUint::try_from(coin.amount.clone()).ok()?,
-        None => BigUint::from(get_base_fee(cosmos_chain)),
+        None => BigUint::from(default_base_fee(cosmos_chain)),
     };
     let fee_asset_id = fee_coin.as_ref().map_or_else(|| native_asset_id.clone(), |coin| asset_id_from_denom(chain, &coin.denom, &default_denom));
 
@@ -158,6 +164,24 @@ mod tests {
     use super::*;
     use crate::models::transaction::{BroadcastResponse, TransactionResult};
     use crate::provider::testkit::TEST_TRANSACTION_ID;
+
+    #[test]
+    fn test_map_address_transactions() {
+        let (delegate, unstake) = (TransactionResponse::mock_delegate(), TransactionResponse::mock_unstake());
+        let outbound = TransactionsResponse {
+            txs: vec![delegate.tx.clone()],
+            tx_responses: vec![delegate.tx_response.clone()],
+        };
+        let inbound = TransactionsResponse {
+            txs: vec![unstake.tx.clone()],
+            tx_responses: vec![unstake.tx_response.clone()],
+        };
+
+        assert_eq!(
+            map_transactions(CosmosChain::Cosmos, map_address_transactions(outbound, inbound)),
+            map_transactions(CosmosChain::Cosmos, vec![delegate, unstake])
+        );
+    }
 
     #[test]
     fn test_map_transaction_broadcast() {

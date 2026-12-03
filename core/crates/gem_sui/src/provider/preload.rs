@@ -9,13 +9,22 @@ use primitives::swap::SwapQuoteDataType;
 use primitives::{AssetId, Chain, FeeRate, GasPriceType, StakeType, TransactionFee, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput, TransferDataExtra};
 
 use crate::{
+    SUI_COIN_TYPE,
     constants::{COIN_OBJECT_STORAGE_COST, ESTIMATION_GAS_BUDGET, SWAP_GAS_UNITS, TOKEN_TRANSFER_GAS_UNITS, TRANSFER_GAS_UNITS},
-    models::{Coin, OwnedCoins, SuiObject},
+    models::{Coin, GasEstimate, OwnedCoins, SuiObject},
 };
 use crate::{
-    provider::preload_mapper::{map_transaction_data, map_transaction_fee_rates},
-    rpc::{SuiClient, SuiProvider},
-    tx_builder::{finish_transaction_json, is_transaction_json},
+    provider::preload_mapper::{map_gas_estimate, map_gas_reservation_context, map_transaction_data, map_transaction_fee_rates},
+    rpc::{
+        SuiClient, SuiProvider,
+        mapper::{map_balance, map_coins, map_dry_run, map_object, map_reference_gas_price},
+        proto::FieldMask,
+    },
+    tx_builder::{
+        finish_transaction_json,
+        gas::{requires_address_balance_reservation, reserve_address_balance},
+        is_transaction_json,
+    },
 };
 
 #[cfg(feature = "rpc")]
@@ -89,6 +98,33 @@ fn estimated_gas_budget(input_type: &TransactionInputType, fee: &TransactionFee)
 }
 
 impl SuiClient {
+    pub async fn get_gas_price(&self) -> Result<u64, Box<dyn Error + Send + Sync>> {
+        map_reference_gas_price(self.get_epoch(None, Some(FieldMask::from_path_string("reference_gas_price"))).await?)
+    }
+
+    pub async fn get_coins(&self, address: &str, coin_type: &str) -> Result<OwnedCoins<Coin>, Box<dyn Error + Send + Sync>> {
+        let (objects, balance) = futures::try_join!(self.list_coin_objects(address, coin_type), self.get_balance(address, coin_type))?;
+        Ok(OwnedCoins::new(coin_type.to_string(), map_coins(objects)?, map_balance(balance, coin_type).address_balance))
+    }
+
+    pub async fn get_gas_coins(&self, address: &str) -> Result<OwnedCoins<Coin>, Box<dyn Error + Send + Sync>> {
+        let coins = self.get_coins(address, SUI_COIN_TYPE).await?;
+        if !requires_address_balance_reservation(&coins) {
+            return Ok(coins);
+        }
+
+        let (service_info, epoch) = futures::try_join!(self.get_service_info(), self.get_epoch(None, Some(FieldMask::from_path_string("epoch"))))?;
+        reserve_address_balance(coins, address, map_gas_reservation_context(service_info, epoch)?).map_err(|error| Box::new(error) as Box<dyn Error + Send + Sync>)
+    }
+
+    pub async fn estimate_gas(&self, tx_data: &str, gas_coin_total: Option<u64>) -> Result<GasEstimate, Box<dyn Error + Send + Sync>> {
+        let simulation = match gas_coin_total {
+            Some(total) if total < ESTIMATION_GAS_BUDGET => self.dry_run_without_gas_coins(tx_data).await?,
+            _ => self.dry_run(tx_data.to_string()).await?,
+        };
+        map_gas_estimate(map_dry_run(simulation)?)
+    }
+
     async fn finish_transaction_json_input(&self, input: TransactionLoadInput) -> Result<TransactionLoadInput, Box<dyn Error + Send + Sync>> {
         let TransactionLoadInput {
             sender_address,
@@ -157,7 +193,7 @@ impl SuiClient {
                 StakeType::Stake(_) => Ok((self.get_gas_coins(address).await?, None, Vec::new())),
                 StakeType::Unstake(delegation) => {
                     let (gas_coins, staked_object) = futures::try_join!(self.get_gas_coins(address), self.get_object(delegation.base.delegation_id.clone()))?;
-                    Ok((gas_coins, None, vec![staked_object]))
+                    Ok((gas_coins, None, vec![map_object(staked_object)?]))
                 }
                 StakeType::Redelegate(_) | StakeType::Rewards(_) | StakeType::Withdraw(_) | StakeType::Freeze(_) | StakeType::Unfreeze(_) => Err("Unsupported stake type for Sui".into()),
             },
@@ -268,8 +304,8 @@ mod chain_integration_tests {
         })?
         .base64_encoded();
 
-        assert!(client.dry_run(transaction.clone()).await.is_err());
-        assert_eq!(client.dry_run_without_gas_coins(&transaction).await?.effects.status.status, "success");
+        assert!(client.dry_run(transaction.clone()).await.and_then(map_dry_run).is_err());
+        assert_eq!(map_dry_run(client.dry_run_without_gas_coins(&transaction).await?)?.effects.status.status, "success");
 
         Ok(())
     }

@@ -12,8 +12,8 @@ use crate::rpc::XrpClient;
 #[async_trait]
 impl<C: Client + Clone> ChainBlockTransactions for XrpClient<C> {
     async fn get_transactions_by_block(&self, block: u64) -> Result<Vec<Transaction>, Box<dyn Error + Sync + Send>> {
-        let ledger = self.get_block_transactions(block).await?;
-        Ok(map_transactions_by_block(ledger))
+        let ledger_data = self.get_block_transactions(block).await?;
+        Ok(map_transactions_by_block(ledger_data.ledger))
     }
 }
 

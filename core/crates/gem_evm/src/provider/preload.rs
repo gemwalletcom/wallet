@@ -33,10 +33,10 @@ impl<C: Client + Clone> ChainTransactionLoad for EthereumProvider<C> {
     }
 
     async fn get_transaction_preload(&self, input: TransactionPreloadInput) -> Result<TransactionLoadMetadata, Box<dyn Error + Sync + Send>> {
-        let nonce = self.get_nonce(&input.sender_address).await?;
+        let transaction_count = self.get_transaction_count(&input.sender_address).await?;
         let chain_id = self.chain.to_chain().network_id().to_string();
 
-        map_transaction_preload(nonce, chain_id)
+        map_transaction_preload(&transaction_count, chain_id)
     }
 
     async fn get_transaction_fee_rates(&self, _input_type: TransactionInputType) -> Result<Vec<FeeRate>, Box<dyn Error + Sync + Send>> {

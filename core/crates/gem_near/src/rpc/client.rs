@@ -1,17 +1,12 @@
-use super::{
-    NearRpcError,
-    mapper::{is_transfer, map_transaction_result},
-};
+use super::NearRpcError;
 use crate::{
-    constants::{BLOCK_REQUEST_CONCURRENCY, EMPTY_TRANSACTION_ROOT},
     jsonrpc::NearRpc,
     models::{Account, AccountAccessKey, AccountAccessKeyList, Block, BroadcastResult, Chunk, GasPrice, NodeStatus, ProtocolConfig},
 };
-use futures::{StreamExt, TryStreamExt, stream};
 use gem_client::Client;
 use gem_encoding::encode_base64;
 use gem_jsonrpc::{client::JsonRpcClient, types::JsonRpcError};
-use primitives::{Chain, Transaction};
+use primitives::Chain;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::error::Error;
 
@@ -31,14 +26,10 @@ impl<C: Client + Clone> NearClient<C> {
         Self { client, chain: Chain::Near }
     }
 
-    pub async fn get_account(&self, address: &str) -> Result<Account, NearRpcError> {
-        self.client.request_with_error(NearRpc::GetAccount { account_id: address.to_string() }).await
-    }
-
-    pub async fn account_exists(&self, address: &str) -> Result<bool, NearRpcError> {
-        match self.get_account(address).await {
-            Ok(_) => Ok(true),
-            Err(error) if error.payload.is_unknown_account() => Ok(false),
+    pub async fn get_account(&self, address: &str) -> Result<Option<Account>, NearRpcError> {
+        match self.client.request_with_error::<_, _, NearRpcError>(NearRpc::GetAccount { account_id: address.to_string() }).await {
+            Ok(account) => Ok(Some(account)),
+            Err(error) if error.payload.is_unknown_account() => Ok(None),
             Err(error) => Err(error),
         }
     }
@@ -73,38 +64,8 @@ impl<C: Client + Clone> NearClient<C> {
         self.client.request_with_error(NearRpc::GetBlock { height }).await
     }
 
-    pub async fn get_transactions_by_block(&self, height: u64) -> Result<Vec<Transaction>, Box<dyn Error + Sync + Send>> {
-        let block = self.get_block(height).await?;
-        let chunk_requests = block
-            .chunks
-            .into_iter()
-            .filter(|chunk| chunk.height_included == height && chunk.tx_root != EMPTY_TRANSACTION_ROOT)
-            .map(|chunk| NearRpc::GetChunk { chunk_hash: chunk.chunk_hash })
-            .collect();
-        let chunks: Vec<Chunk> = self.request_all(chunk_requests).await?;
-        let transaction_requests = chunks
-            .into_iter()
-            .flat_map(|chunk| chunk.transactions)
-            .filter(|transaction| transaction.actions.iter().any(is_transfer))
-            .map(|transaction| NearRpc::GetTransactionStatus {
-                transaction_hash: transaction.hash,
-                sender_account_id: transaction.signer_id,
-            })
-            .collect();
-        let results: Vec<BroadcastResult> = self.request_all(transaction_requests).await?;
-        results.into_iter().map(|result| map_transaction_result(result, height, block.header.timestamp)).collect()
-    }
-
-    async fn request_all<R: DeserializeOwned + Send>(&self, requests: Vec<NearRpc>) -> Result<Vec<R>, JsonRpcError> {
-        stream::iter(requests).map(|request| self.client.request(request)).buffered(BLOCK_REQUEST_CONCURRENCY).try_collect().await
-    }
-
-    pub async fn is_skipped_block(&self, height: u64) -> Result<bool, Box<dyn Error + Sync + Send>> {
-        match self.get_block(height).await {
-            Ok(_) => Ok(false),
-            Err(error) if error.payload.is_unknown_block() => Ok(self.get_latest_block().await?.header.height >= height),
-            Err(error) => Err(Box::new(error)),
-        }
+    pub async fn get_chunk(&self, chunk_hash: &str) -> Result<Chunk, JsonRpcError> {
+        self.client.request(NearRpc::GetChunk { chunk_hash: chunk_hash.to_string() }).await
     }
 
     pub async fn get_latest_block(&self) -> Result<Block, JsonRpcError> {

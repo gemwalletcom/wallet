@@ -2,10 +2,16 @@ use std::{error::Error, ops::Deref};
 
 use async_trait::async_trait;
 use chain_traits::{ChainAccount, ChainBlockTransactions, ChainPerpetual, ChainProvider, ChainSimulation, ChainStaking, ChainTraits, ChainTransaction, ChainTransactions, EmptyTransactionsProvider, TransactionsRequest, TransactionsResult};
+use futures::{StreamExt, TryStreamExt, stream};
 use gem_client::Client;
+use gem_jsonrpc::types::JsonRpcError;
 use primitives::{Chain, Transaction, TransactionIdRequest};
 
-use super::NearClient;
+use super::{
+    NearClient,
+    mapper::{is_transfer, map_transaction_result},
+};
+use crate::constants::{BLOCK_REQUEST_CONCURRENCY, EMPTY_TRANSACTION_ROOT};
 
 pub trait NearTransactionProvider: ChainTransactions + ChainTransaction {}
 
@@ -23,6 +29,31 @@ impl<C: Client + Clone> NearProvider<C> {
 
     pub fn new_rpc_only(client: NearClient<C>) -> Self {
         Self::new(client, Box::new(EmptyTransactionsProvider))
+    }
+
+    async fn get_block_transactions(&self, height: u64) -> Result<Vec<Transaction>, Box<dyn Error + Sync + Send>> {
+        let block = self.client.get_block(height).await?;
+        let chunk_hashes = block
+            .chunks
+            .into_iter()
+            .filter(|chunk| chunk.height_included == height && chunk.tx_root != EMPTY_TRANSACTION_ROOT)
+            .map(|chunk| chunk.chunk_hash);
+        let chunks = Self::request_all(chunk_hashes.map(|chunk_hash| async move { self.client.get_chunk(&chunk_hash).await })).await?;
+        let transfers = chunks.into_iter().flat_map(|chunk| chunk.transactions).filter(|transaction| transaction.actions.iter().any(is_transfer));
+        let results = Self::request_all(transfers.map(|transaction| async move { self.client.get_transaction(&transaction.hash, &transaction.signer_id).await })).await?;
+        results.into_iter().map(|result| map_transaction_result(result, height, block.header.timestamp)).collect()
+    }
+
+    async fn request_all<R>(requests: impl Iterator<Item = impl Future<Output = Result<R, JsonRpcError>>>) -> Result<Vec<R>, JsonRpcError> {
+        stream::iter(requests).buffered(BLOCK_REQUEST_CONCURRENCY).try_collect().await
+    }
+
+    async fn is_skipped_block(&self, height: u64) -> Result<bool, Box<dyn Error + Sync + Send>> {
+        match self.client.get_block(height).await {
+            Ok(_) => Ok(false),
+            Err(error) if error.payload.is_unknown_block() => Ok(self.client.get_latest_block().await?.header.height >= height),
+            Err(error) => Err(Box::new(error)),
+        }
     }
 }
 
@@ -44,9 +75,9 @@ impl<C: Client + Clone> ChainTransactions for NearProvider<C> {
 #[async_trait]
 impl<C: Client + Clone> ChainBlockTransactions for NearProvider<C> {
     async fn get_transactions_by_block(&self, block: u64) -> Result<Vec<Transaction>, Box<dyn Error + Sync + Send>> {
-        match self.client.get_transactions_by_block(block).await {
+        match self.get_block_transactions(block).await {
             Ok(transactions) => Ok(transactions),
-            Err(_) if self.client.is_skipped_block(block).await? => Ok(vec![]),
+            Err(_) if self.is_skipped_block(block).await? => Ok(vec![]),
             Err(error) => Err(error),
         }
     }

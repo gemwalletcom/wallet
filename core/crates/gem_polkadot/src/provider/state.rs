@@ -3,8 +3,9 @@ use chain_traits::ChainState;
 use std::error::Error;
 
 use gem_client::Client;
-use primitives::NodeSyncStatus;
+use primitives::{DateTime, NodeSyncStatus};
 
+use crate::provider::state_mapper;
 use crate::rpc::PolkadotProvider;
 
 #[async_trait]
@@ -18,8 +19,7 @@ impl<C: Client> ChainState for PolkadotProvider<C> {
     }
 
     async fn get_node_status(&self) -> Result<NodeSyncStatus, Box<dyn Error + Sync + Send>> {
-        let latest_block = self.get_block_latest_number().await?;
-        Ok(NodeSyncStatus::synced(latest_block))
+        state_mapper::map_node_status(&self.get_block_head().await?, DateTime::now())
     }
 }
 
@@ -32,16 +32,14 @@ mod tests {
     #[tokio::test]
     async fn test_get_node_status() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let rpc_client = MockClient::new().with_get(|path| {
-            assert_eq!(path, "/v1/blocks/head/header");
-            Ok(r#"{"number":"123456"}"#.as_bytes().to_vec())
+            assert_eq!(path, "/v1/blocks/head");
+            Ok(include_str!("../../testdata/sidecar_asset_hub_block.json").as_bytes().to_vec())
         });
         let client = PolkadotProvider::new_rpc_only(PolkadotClient::new(rpc_client));
 
         let status = client.get_node_status().await?;
 
-        assert!(status.in_sync);
-        assert_eq!(status.latest_block_number, Some(123456));
-        assert_eq!(status.current_block_number, Some(123456));
+        assert_eq!(status, NodeSyncStatus::new(false, Some(23625107), Some(23625107)));
 
         Ok(())
     }

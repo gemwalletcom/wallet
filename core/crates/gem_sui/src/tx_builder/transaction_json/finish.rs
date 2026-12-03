@@ -147,6 +147,7 @@ mod tests {
 mod chain_integration_tests {
     use super::*;
     use crate::provider::testkit::{TEST_ADDRESS, TEST_ADDRESS_SMALL_GAS_BALANCE, create_sui_test_client};
+    use crate::rpc::mapper::map_dry_run;
     use gem_encoding::encode_base64;
     use std::str::FromStr;
 
@@ -187,7 +188,7 @@ mod chain_integration_tests {
         assert!(transaction.gas_payment.budget > 0);
         assert!(transaction.gas_payment.price > 0);
 
-        let dry_run = client.dry_run(output.base64_encoded()).await?;
+        let dry_run = map_dry_run(client.dry_run(output.base64_encoded()).await?)?;
         assert_eq!(dry_run.effects.status.status, "success", "dry run failed: {:?}", dry_run.effects.status.error);
 
         Ok(())
@@ -205,7 +206,7 @@ mod chain_integration_tests {
         assert_eq!(transaction.sender.to_string(), sender);
 
         // Dry run depends on the sender's live address balance, so only resolution and build are asserted.
-        let dry_run = client.dry_run(output.base64_encoded()).await;
+        let dry_run = client.dry_run(output.base64_encoded()).await.and_then(map_dry_run);
         println!("dry run result: {dry_run:?}");
 
         Ok(())

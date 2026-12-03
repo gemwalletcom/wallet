@@ -21,6 +21,15 @@ pub struct Block {
     pub extrinsics: Vec<Extrinsic>,
 }
 
+impl Block {
+    pub fn timestamp(&self) -> Option<DateTime> {
+        self.extrinsics.iter().find_map(|extrinsic| match &extrinsic.args {
+            ExtrinsicArguments::Timestamp(timestamp) => Some(timestamp.now),
+            _ => None,
+        })
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Extrinsic {
     pub hash: String,

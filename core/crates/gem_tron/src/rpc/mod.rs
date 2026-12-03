@@ -1,8 +1,9 @@
 pub mod client;
 pub mod constants;
 mod provider;
-mod target;
+pub(crate) mod target;
 pub mod trongrid;
 
 pub use client::TronClient;
+pub(crate) use provider::TronAccountProvider;
 pub use provider::TronProvider;

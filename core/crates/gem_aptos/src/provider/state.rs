@@ -1,12 +1,12 @@
 use async_trait::async_trait;
-use chain_traits::ChainState;
+use chain_traits::{ChainState, node_check::NodeCheckRecorder};
 use std::error::Error;
 
-use gem_client::Client;
-use primitives::NodeSyncStatus;
+use gem_client::{Client, Target};
+use primitives::{DateTime, NodeSyncStatus};
 
 use crate::provider::state_mapper;
-use crate::rpc::client::AptosClient;
+use crate::rpc::{client::AptosClient, target::AptosTarget};
 
 #[async_trait]
 impl<C: Client> ChainState for AptosClient<C> {
@@ -19,8 +19,11 @@ impl<C: Client> ChainState for AptosClient<C> {
     }
 
     async fn get_node_status(&self) -> Result<NodeSyncStatus, Box<dyn Error + Sync + Send>> {
-        let ledger = self.get_ledger().await?;
-        state_mapper::map_node_status(&ledger)
+        Ok(state_mapper::map_node_status(&self.get_ledger().await?, DateTime::now()))
+    }
+
+    async fn record_chain_checks(&self, _address: &str, recorder: NodeCheckRecorder) -> NodeCheckRecorder {
+        recorder.record_timed(&AptosTarget::GetGasPrice.path(), async { self.get_gas_price().await.map(|gas_price| gas_price.gas_estimate) }).await
     }
 }
 

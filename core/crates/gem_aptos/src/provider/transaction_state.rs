@@ -10,6 +10,6 @@ use crate::{provider::transaction_state_mapper::map_transaction_status, rpc::cli
 #[async_trait]
 impl<C: Client> ChainTransactionState for AptosClient<C> {
     async fn get_transaction_status(&self, request: TransactionStateRequest) -> Result<TransactionUpdate, Box<dyn Error + Sync + Send>> {
-        Ok(map_transaction_status(&self.get_transaction_by_hash(&request.id).await?))
+        Ok(map_transaction_status(&self.get_transaction_with_archive(&request.id).await?))
     }
 }

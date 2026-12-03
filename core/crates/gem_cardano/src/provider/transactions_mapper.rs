@@ -53,7 +53,8 @@ pub fn map_transactions_by_address(chain: Chain, history: AddressHistory, limit:
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::rpc::{Data, Input, Output};
+    use crate::models::rpc::{Input, Output};
+    use primitives::graphql::GraphqlData;
 
     #[test]
     fn test_map_transaction() {
@@ -80,9 +81,9 @@ mod tests {
 
     #[test]
     fn test_map_transactions_by_address() {
-        let response: Data<AddressHistory> = serde_json::from_str(include_str!("../../testdata/address_transactions.json")).unwrap();
+        let response: GraphqlData<AddressHistory> = serde_json::from_str(include_str!("../../testdata/address_transactions.json")).unwrap();
 
-        let transactions = map_transactions_by_address(Chain::Cardano, response.data, 3);
+        let transactions = map_transactions_by_address(Chain::Cardano, response.data.unwrap(), 3);
 
         assert_eq!(transactions.iter().map(|transaction| transaction.hash()).collect::<Vec<_>>(), vec!["receive", "send_with_change", "send_max"]);
     }

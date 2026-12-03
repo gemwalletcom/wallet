@@ -1,9 +1,10 @@
 use async_trait::async_trait;
-use chain_traits::ChainState;
+use chain_traits::node_check::NodeCheckRecorder;
+use chain_traits::{ChainStaking, ChainState, ChainTransactionLoad};
 use std::error::Error;
 
 use gem_client::Client;
-use primitives::NodeSyncStatus;
+use primitives::{Asset, DateTime, NodeSyncStatus, TransactionInputType};
 
 use crate::provider::state_mapper;
 use crate::rpc::client::CosmosClient;
@@ -19,8 +20,26 @@ impl<C: Client> ChainState for CosmosClient<C> {
     }
 
     async fn get_node_status(&self) -> Result<NodeSyncStatus, Box<dyn Error + Sync + Send>> {
-        let latest_block = self.get_block_latest_number().await?;
-        state_mapper::map_node_status(latest_block)
+        let block = self.get_block("latest").await?;
+        state_mapper::map_node_status(self.chain, &block.block.header, DateTime::now())
+    }
+
+    async fn record_chain_checks(&self, address: &str, recorder: NodeCheckRecorder) -> NodeCheckRecorder {
+        let recorder = if self.chain.as_chain().is_stake_supported() {
+            recorder
+                .record_timed("get_staking_delegations", async { self.get_staking_delegations(address.to_string()).await.map(|delegations| delegations.len()) })
+                .await
+        } else {
+            recorder
+        };
+        recorder
+            .record_available_timed(
+                "get_transaction_fee_rates",
+                self.get_transaction_fee_rates(TransactionInputType::Transfer {
+                    asset: Asset::from_chain(self.chain.as_chain()),
+                }),
+            )
+            .await
     }
 }
 

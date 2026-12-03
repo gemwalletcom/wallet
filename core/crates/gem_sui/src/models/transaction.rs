@@ -25,7 +25,7 @@ pub struct SuiTransaction {
     pub effects: SuiEffects,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SuiStatus {
     pub status: String,
@@ -39,7 +39,7 @@ pub struct SuiEffects {
     pub status: SuiStatus,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct GasEstimate {
     pub fee: u64,
     pub budget: u64,

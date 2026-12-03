@@ -30,7 +30,7 @@ impl<C: Client> ChainTransactionLoad for TronProvider<C> {
 
     async fn get_transaction_load(&self, input: TransactionLoadInput) -> Result<TransactionLoadData, Box<dyn Error + Sync + Send>> {
         let (block, chain_parameters, account_usage, is_new_account, stake_data) = futures::try_join!(
-            self.get_tron_block(),
+            self.get_block(),
             self.get_chain_parameters(),
             self.get_account_usage(&input.sender_address),
             self.get_is_new_account_for_input_type(&input),
@@ -49,7 +49,7 @@ impl<C: Client> ChainTransactionLoad for TronProvider<C> {
         };
 
         let fee_context = FeeEstimateContext {
-            chain_parameters: &chain_parameters,
+            chain_parameters: &chain_parameters.chain_parameter,
             account_usage: &account_usage,
             is_new_account,
         };
@@ -66,7 +66,7 @@ impl<C: Client> ChainTransactionLoad for TronProvider<C> {
                 Some(fee) => fee,
                 None => native_transfer_fee(&fee_context, memo_data_bytes)?,
             },
-            TransactionInputType::Stake { .. } => TransactionFee::new_from_fee(calculate_stake_fee_rate(&chain_parameters, &account_usage)?, AssetId::from_chain(Chain::Tron)),
+            TransactionInputType::Stake { .. } => TransactionFee::new_from_fee(calculate_stake_fee_rate(&chain_parameters.chain_parameter, &account_usage)?, AssetId::from_chain(Chain::Tron)),
             TransactionInputType::TokenApprove { approval_data: approval, .. } => {
                 let call = TronTriggerSmartContract::token_approval(TronAddress::parse(&input.sender_address)?, approval)?;
                 self.estimate_smart_contract_fee(call.trigger_smart_contract_data(None), &fee_context, None).await?
@@ -162,12 +162,13 @@ impl<C: Client> TronClient<C> {
     }
 
     async fn estimate_token_transfer_fee(&self, call: &TronTriggerSmartContract, fee_context: &FeeEstimateContext<'_>, memo_data_bytes: Option<u64>) -> Result<TransactionFee, Box<dyn Error + Send + Sync>> {
-        let estimated_energy = self.estimate_energy_with_data(&call.trigger_smart_contract_data(None)).await?;
+        let estimated_energy = self.trigger_smart_contract_call(&call.trigger_smart_contract_data(None)).await?.get_energy()?;
         transaction_fee_from_energy_estimate(fee_context.chain_parameters, fee_context.account_usage, estimated_energy, call.data.len() as u64, memo_data_bytes, FEE_LIMIT_BUFFER_PERCENT)
     }
 
     async fn estimate_smart_contract_fee(&self, contract_data: TriggerSmartContractData, fee_context: &FeeEstimateContext<'_>, memo_data_bytes: Option<u64>) -> Result<TransactionFee, Box<dyn Error + Send + Sync>> {
-        let (estimated_energy, contract) = futures::try_join!(self.estimate_energy_with_data(&contract_data), self.get_contract(&contract_data.contract_address))?;
+        let (response, contract) = futures::try_join!(self.trigger_smart_contract_call(&contract_data), self.get_contract(&contract_data.contract_address))?;
+        let estimated_energy = response.get_energy()?;
         let caller_energy = self.caller_energy(&contract, estimated_energy).await?;
         contract_fee_from_energy(fee_context.chain_parameters, fee_context.account_usage, (caller_energy, estimated_energy), contract_data.data.len() as u64 / 2, memo_data_bytes)
     }
@@ -197,7 +198,7 @@ impl<C: Client> TronClient<C> {
             | TransactionInputType::TransferNft { asset, .. }
             | TransactionInputType::Account { asset, .. }
             | TransactionInputType::Swap { from_asset: asset, .. } => match asset.id.token_subtype() {
-                AssetSubtype::NATIVE => self.is_new_account(input.input_type.swap_to_address().unwrap_or(&input.destination_address)).await,
+                AssetSubtype::NATIVE => Ok(self.get_account(input.input_type.swap_to_address().unwrap_or(&input.destination_address)).await?.is_new()),
                 AssetSubtype::TOKEN => Ok(false),
             },
             _ => Ok(false),

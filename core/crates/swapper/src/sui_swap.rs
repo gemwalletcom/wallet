@@ -8,7 +8,8 @@ use gem_sui::{
     EMPTY_ADDRESS, ESTIMATION_GAS_BUDGET, SUI_COIN_TYPE, SUI_COIN_TYPE_FULL, SuiClient,
     address::SuiAddress,
     coin_type_matches, full_coin_type, is_sui_coin,
-    models::TxOutput,
+    models::{InspectResult, TxOutput},
+    rpc::mapper::map_inspect_result,
     tx_builder::{Argument, ObjectResolver, TransactionBuilder},
     types::{Address, ObjectInput, TransactionKind},
 };
@@ -64,8 +65,13 @@ pub(crate) async fn lookup_pools<Probe>(client: &SuiClient, lookups: Vec<(Probe,
         .collect()
 }
 
+pub(crate) async fn inspect_transaction(client: &SuiClient, transaction: &[u8]) -> Result<InspectResult, SwapperError> {
+    let response = client.inspect_transaction_block(EMPTY_ADDRESS, transaction).await.map_err(SwapperError::compute_quote_error)?;
+    Ok(map_inspect_result(response))
+}
+
 async fn lookup_pool_id(client: &SuiClient, transaction: &[u8], (module, function, code): MoveAbort<'_>) -> Result<Option<String>, SwapperError> {
-    let result = client.inspect_transaction_block(EMPTY_ADDRESS, transaction).await.map_err(SwapperError::compute_quote_error)?;
+    let result = inspect_transaction(client, transaction).await?;
     if let Some(error) = result.error.as_deref() {
         return if is_move_abort(error, (module, function, code)) {
             Ok(None)

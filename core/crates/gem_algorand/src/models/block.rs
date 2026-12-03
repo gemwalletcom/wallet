@@ -42,6 +42,14 @@ pub struct BlockTransaction {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NodeStatus {
+    #[serde(rename = "last-round")]
+    pub last_round: u64,
+    #[serde(rename = "time-since-last-round")]
+    pub time_since_last_round: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BlockTransactionIds {
     #[serde(rename = "blockTxids")]
     pub transaction_ids: Vec<String>,

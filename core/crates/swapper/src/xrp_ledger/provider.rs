@@ -71,7 +71,7 @@ where
             PathFindAmount::new(&request.from_asset, Some(&send_max)).map_err(SwapperError::compute_quote_error)?,
             PathFindAmount::new(&request.to_asset, None).map_err(SwapperError::compute_quote_error)?,
         );
-        let alternatives = self.client.get_path_alternatives(path_request).await.map_err(SwapperError::compute_quote_error)?;
+        let alternatives = self.client.find_paths(path_request).await.map_err(SwapperError::compute_quote_error)?.alternatives;
         let (to_value, swap) = map_swap(&request, fee_side, &referral_fee, send_max, &alternatives)?;
 
         Quote::from_route(&request, self.provider(), to_value, request.options.slippage.bps, &swap, None)

@@ -1,16 +1,14 @@
+use std::error::Error;
+
 use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
 use primitives::{DateTime, Transaction, TransactionState, TransactionType, chain::Chain};
 
 use crate::constants::{TRANSACTION_TYPE_TRANSFER_ALL, TRANSACTION_TYPE_TRANSFER_ALLOW_DEATH, TRANSACTION_TYPE_TRANSFER_KEEP_ALIVE};
 use crate::models::rpc::{Block, Extrinsic, ExtrinsicArguments, ExtrinsicEvent, ExtrinsicTransfer};
+use crate::models::subscan::{SubscanResponse, SubscanTransfer};
 
 pub fn map_transactions(chain: Chain, block: Block) -> Vec<Transaction> {
-    let created_at = block.extrinsics.iter().find_map(|ext| match &ext.args {
-        ExtrinsicArguments::Timestamp(timestamp) => Some(timestamp.now),
-        _ => None,
-    });
-
-    let Some(created_at) = created_at else {
+    let Some(created_at) = block.timestamp() else {
         return vec![];
     };
 
@@ -65,6 +63,47 @@ pub fn map_transaction(chain: Chain, transaction: Extrinsic, created_at: DateTim
 
 fn batch_items(events: &[ExtrinsicEvent]) -> impl Iterator<Item = (bool, &[ExtrinsicEvent])> {
     events.split_inclusive(|event| event.batch_item_success().is_some()).filter_map(|item| Some((item.last()?.batch_item_success()?, item)))
+}
+
+pub fn map_transfers(response: SubscanResponse, from_timestamp: Option<i64>) -> Result<Vec<Transaction>, Box<dyn Error + Send + Sync>> {
+    let transfers = response
+        .data
+        .transfers
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|transfer| from_timestamp.is_none_or(|timestamp| transfer.block_timestamp >= timestamp))
+        .collect::<Vec<_>>();
+    transfers.chunk_by(|first, second| first.hash == second.hash).map(map_transfer_group).collect()
+}
+
+fn map_transfer_group(transfers: &[SubscanTransfer]) -> Result<Transaction, Box<dyn Error + Send + Sync>> {
+    let asset_transfers = transfers
+        .iter()
+        .map(|transfer| TransactionAssetTransfer {
+            asset_id: Chain::Polkadot.as_asset_id(),
+            from: transfer.from.clone(),
+            to: transfer.to.clone(),
+            value: transfer.amount.clone(),
+        })
+        .collect();
+    let (transfer, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(asset_transfers).ok_or("empty Subscan transfer group")?;
+    let subscan_transfer = &transfers[0];
+    let state = if subscan_transfer.success { TransactionState::Confirmed } else { TransactionState::Failed };
+    Ok(Transaction::new(
+        subscan_transfer.hash.clone(),
+        transfer.asset_id,
+        transfer.from,
+        transfer.to,
+        None,
+        TransactionType::Transfer,
+        state,
+        subscan_transfer.fee.clone(),
+        Chain::Polkadot.as_asset_id(),
+        transfer.value,
+        None,
+        metadata,
+        DateTime::from_timestamp(subscan_transfer.block_timestamp),
+    ))
 }
 
 #[cfg(test)]
@@ -233,5 +272,53 @@ mod tests {
 
         let result = map_transactions(Chain::Polkadot, block);
         assert!(result.is_empty());
+    }
+
+    #[test]
+    fn test_map_transfers() {
+        let response: SubscanResponse = serde_json::from_str(include_str!("../../testdata/subscan_asset_hub_transfers.json")).unwrap();
+
+        let transactions = map_transfers(response, None).unwrap();
+
+        assert_eq!(
+            transactions.iter().map(Transaction::hash).collect::<Vec<_>>(),
+            vec![
+                "0x5ed3e43d73162091d95cdc622924199241fc04b2d78fb493873b8d59dc6cede6",
+                "0x4207d705d9b65f7d1eadb5d5ed0318469376eb9fb0298cf526003310decf56cf",
+                "0x7377d134e6ca0f464870e0a87e5b71e7ce5b8413b835fa735f855ea0d6b03c4a"
+            ]
+        );
+        assert_eq!(transactions.iter().map(|transaction| transaction.value.to_string()).collect::<Vec<_>>(), vec!["410004743", "18477636728", "29000000000"]);
+        assert_eq!(transactions.iter().map(|transaction| transaction.fee.to_string()).collect::<Vec<_>>(), vec!["8670082", "8920082", "8958355"]);
+        assert_eq!(transactions.iter().map(|transaction| transaction.metadata.clone()).collect::<Vec<_>>(), vec![None, None, None]);
+
+        let response: SubscanResponse = serde_json::from_str(include_str!("../../testdata/subscan_asset_hub_transfers.json")).unwrap();
+
+        assert_eq!(
+            map_transfers(response, Some(1_792_989_984)).unwrap().iter().map(Transaction::hash).collect::<Vec<_>>(),
+            vec!["0x5ed3e43d73162091d95cdc622924199241fc04b2d78fb493873b8d59dc6cede6", "0x4207d705d9b65f7d1eadb5d5ed0318469376eb9fb0298cf526003310decf56cf"]
+        );
+
+        let batch_response: SubscanResponse = serde_json::from_str(include_str!("../../testdata/subscan_asset_hub_batch_transfers.json")).unwrap();
+        let recipients = [
+            ("16Pz3rHUJDomUn4MfJvd3xoqqgUS4ZpVurwhXtSD4ESUWq4c", 2_056_141_300_000u64),
+            ("13b1egByyUZtUqn3ZVKRqLPvjXeg1UUc2eVNdSzP5peoCvRf", 7_980_766_240_700),
+            ("16aV4vpCyu2jER4b9LnBtYMqocv9UGpmE5y4yyvVsWs4g3yo", 630_219_983_900),
+        ];
+
+        let batch = map_transfers(batch_response, None).unwrap();
+
+        assert_eq!(
+            batch.iter().map(|transaction| (transaction.hash(), transaction.to.as_str(), transaction.value.clone())).collect::<Vec<_>>(),
+            vec![("0x5fbda6be5df8b64d61e17b377ce543601e1f713efea6ba1223c599317fd888d7", recipients[0].0, BigUint::from(recipients[0].1))]
+        );
+        for (to, value) in recipients {
+            let wallet = batch[0].finalize(vec![to.to_string()]);
+            assert_eq!((wallet.to.as_str(), wallet.value, wallet.direction, wallet.metadata), (to, BigUint::from(value), TransactionDirection::Incoming, None));
+        }
+
+        let empty_response: SubscanResponse = serde_json::from_str(include_str!("../../testdata/subscan_empty_transfers.json")).unwrap();
+
+        assert_eq!(map_transfers(empty_response, None).unwrap().len(), 0);
     }
 }

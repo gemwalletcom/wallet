@@ -42,6 +42,12 @@ pub struct LedgerInfo {
     pub ledger_index: u64,
     #[serde(default)]
     pub validated: bool,
+    pub ledger: LedgerHeader,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LedgerHeader {
+    pub close_time: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

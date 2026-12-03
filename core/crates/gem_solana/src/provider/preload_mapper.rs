@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use crate::{
     constants::{DEFAULT_GAS_LIMIT, DEFAULT_SWAP_GAS_LIMIT, STAKE_ACCOUNT_RENT, STATIC_BASE_FEE},
-    models::prioritization_fee::SolanaPrioritizationFee,
+    models::{TokenAccountInfo, ValueResult, prioritization_fee::SolanaPrioritizationFee},
 };
 
 const PRIORITY_FEE_DIVISOR: i64 = 2;
@@ -18,6 +18,10 @@ pub fn calculate_transaction_fee(input_type: &TransactionInputType, gas_price_ty
         options.insert(FeeOption::TokenAccountCreation, BigInt::from(STAKE_ACCOUNT_RENT));
     }
     TransactionFee::new_gas_price_type(gas_price_type.clone(), gas_price_type.total_fee(), get_gas_limit(input_type), options, AssetId::from_chain(Chain::Solana))
+}
+
+pub(crate) fn map_token_account_address(accounts: ValueResult<Vec<TokenAccountInfo>>) -> Option<String> {
+    accounts.value.into_iter().next().map(|account| account.pubkey)
 }
 
 pub(crate) fn recipient_mint<'a>(input_type: &'a TransactionInputType, token_program: Option<&SolanaTokenProgramId>) -> Option<&'a str> {
@@ -111,7 +115,16 @@ pub fn calculate_fee_rates(input_type: &TransactionInputType, prioritization_fee
 mod tests {
     use super::*;
     use primitives::swap::SwapData;
+    use primitives::testkit::json_rpc::load_json_rpc_result;
     use primitives::{Asset, AssetId, AssetType, Chain, DelegationValidator, NFTAsset, StakeType, SwapProvider, asset_constants::SOLANA_USDC_ASSET_ID};
+
+    #[test]
+    fn test_map_token_account_address() {
+        let accounts = load_json_rpc_result::<ValueResult<Vec<TokenAccountInfo>>>(include_str!("../../testdata/token_accounts_token_program.json"));
+
+        assert_eq!(map_token_account_address(accounts), Some("8FfxVzDniioMAEaKtYWd1eF1zdoYCtD9aSPsVdbhmvu".to_string()));
+        assert_eq!(map_token_account_address(ValueResult { value: vec![] }), None);
+    }
 
     #[test]
     fn test_calculate_transaction_fee() {

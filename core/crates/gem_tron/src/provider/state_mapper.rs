@@ -1,9 +1,13 @@
-use primitives::NodeSyncStatus;
 use primitives::hex;
+use primitives::{Chain, DateTime, NodeSyncStatus};
 use std::error::Error;
 
-pub fn map_node_status(latest_block: i64) -> Result<NodeSyncStatus, Box<dyn Error + Sync + Send>> {
-    Ok(NodeSyncStatus::synced(latest_block as u64))
+use crate::models::Block;
+
+pub fn map_node_status(block: &Block, now: DateTime) -> Result<NodeSyncStatus, Box<dyn Error + Sync + Send>> {
+    let header = &block.block_header.raw_data;
+    let block_time = DateTime::from_timestamp_millis(i64::try_from(header.timestamp)?);
+    Ok(NodeSyncStatus::from_block_time(Chain::Tron, header.number, block_time, now))
 }
 
 pub fn map_chain_id(genesis_block_id: &str) -> Result<String, Box<dyn Error + Sync + Send>> {
@@ -13,7 +17,7 @@ pub fn map_chain_id(genesis_block_id: &str) -> Result<String, Box<dyn Error + Sy
 
 #[cfg(test)]
 mod tests {
-    use primitives::Chain;
+    use std::time::Duration;
 
     use super::*;
 
@@ -26,11 +30,10 @@ mod tests {
 
     #[test]
     fn test_map_node_status() {
-        let latest_block = 12345i64;
-        let mapped = map_node_status(latest_block).unwrap();
+        let block: Block = serde_json::from_str(include_str!("../../testdata/block.json")).unwrap();
+        let block_time = DateTime::from_timestamp_millis(1539295479000);
 
-        assert!(mapped.in_sync);
-        assert_eq!(mapped.latest_block_number, Some(12345));
-        assert_eq!(mapped.current_block_number, Some(12345));
+        assert_eq!(map_node_status(&block, block_time + Duration::from_secs(60)).unwrap(), NodeSyncStatus::synced(3111739));
+        assert_eq!(map_node_status(&block, block_time + Duration::from_secs(600)).unwrap(), NodeSyncStatus::new(false, Some(3111739), Some(3111739)));
     }
 }

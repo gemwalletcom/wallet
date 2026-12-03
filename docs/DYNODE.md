@@ -184,7 +184,7 @@ flowchart TD
     Sync -- "No" --> Unusable["Not eligible for selection"]
 ```
 
-`get_node_status` is implemented by each chain provider. For example, an EVM provider may use `eth_blockNumber`, while another chain uses its native status method. If the initial status call fails, profile checks are skipped because the node is already known to be unusable.
+`get_node_status` is implemented by each chain provider with one call that returns the latest block and its time, for example `eth_getBlockByNumber("latest")` on EVM chains. A node whose latest block is older than 5 minutes or 30 block times, whichever is longer, is out of sync; Bitcoin-family chains use Blockbook's own sync flag instead. If the initial status call fails, profile checks are skipped because the node is already known to be unusable.
 
 Every profile verifies the chain identity and latest block number. Additional checks depend on the configured profile:
 
