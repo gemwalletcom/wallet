@@ -1,7 +1,7 @@
 use std::error::Error;
 
 use job_runner::{JobHandle, ShutdownReceiver};
-use primitives::Chain;
+use services::notifications::StakingRewardsNotifier;
 
 use crate::model::WorkerService;
 use crate::worker::context::WorkerContext;
@@ -22,7 +22,7 @@ pub async fn jobs(context: WorkerContext, shutdown: ShutdownReceiver) -> Result<
                 async move { sender.run_observer().await }
             }
         })
-        .jobs(WorkerJob::AlertStakeRewards, Chain::stakeable(), |chain, _| {
+        .jobs(WorkerJob::AlertStakeRewards, StakingRewardsNotifier::chains(), |chain, _| {
             let alerter = alerter.clone();
             move |_| {
                 let notifier = alerter.staking_rewards_notifier();
