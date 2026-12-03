@@ -270,7 +270,9 @@ impl Transaction {
         if transfers.len() > 1 && (Self::contains_address(addresses, &self.from) || Self::contains_address(addresses, &self.to)) {
             return None;
         }
-        if let Some((wallet, swap)) = Self::asset_swap(&transfers, addresses) {
+        if self.transaction_type == TransactionType::SmartContractCall
+            && let Some((wallet, swap)) = Self::asset_swap(&transfers, addresses)
+        {
             return Some(Self {
                 asset_id: swap.from_asset.clone(),
                 direction: TransactionDirection::SelfTransfer,
@@ -718,9 +720,10 @@ mod tests {
             to: to.to_string(),
             value: BigUint::from(value),
         };
-        let finalize = |transfers: Vec<TransactionAssetTransfer>| {
+        let batch = |transaction_type: TransactionType, transfers: Vec<TransactionAssetTransfer>| {
             let foreign = transfer(&usdc, "0xOther", "0xSolver", 200);
             Transaction {
+                transaction_type,
                 asset_id: foreign.asset_id.clone(),
                 from: foreign.from.clone(),
                 to: foreign.to.clone(),
@@ -729,6 +732,7 @@ mod tests {
             }
             .finalize(vec!["0xUser".to_string()])
         };
+        let finalize = |transfers: Vec<TransactionAssetTransfer>| batch(TransactionType::SmartContractCall, transfers);
         let summary = |transaction: Transaction| (transaction.transaction_type, transaction.asset_id, transaction.from, transaction.to, transaction.value, transaction.direction);
         let sent = |to: &str| (TransactionType::Transfer, usdc.clone(), "0xUser".to_string(), to.to_string(), BigUint::from(5u8), TransactionDirection::Outgoing);
 
@@ -750,6 +754,9 @@ mod tests {
 
         let split_payout = finalize(vec![transfer(&usdc, "0xUser", "0xSolver", 5), transfer(&eth, "0xSolver", "0xUser", 3), transfer(&pool_share, "0xSolver", "0xUser", 1)]);
         assert_eq!(summary(split_payout), sent("0xSolver"));
+
+        let transfer_batch = batch(TransactionType::Transfer, vec![transfer(&usdc, "0xUser", "0xSolver", 5), transfer(&eth, "0xSolver", "0xUser", 3)]);
+        assert_eq!(summary(transfer_batch), sent("0xSolver"));
 
         let only_zero = finalize(vec![transfer(&eth, "0xSolver", "0xUser", 0)]);
         assert_eq!(
