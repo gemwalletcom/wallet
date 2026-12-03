@@ -128,12 +128,12 @@ impl InTransitUpdater {
             },
         };
         let Some((state, metadata)) = final_swap_state(&result, transaction.created_at, cutoff) else {
-            info_with_fields!("in_transit waiting", chain = chain.as_ref(), hash = hash, provider = provider_name);
+            info_with_fields!("in_transit waiting", chain = chain.as_ref(), hash = hash, provider = provider_name, elapsed = elapsed);
             self.schedule.schedule_next(&transaction.id, &config.check_interval, elapsed_duration, now).await?;
             return Ok(false);
         };
 
-        info_with_fields!("in_transit completed", chain = chain.as_ref(), hash = hash, provider = provider_name, state = state.as_ref(), elapsed = elapsed);
+        info_with_fields!("in_transit complete", chain = chain.as_ref(), hash = hash, provider = provider_name, state = state.as_ref(), elapsed = elapsed);
         if transaction.created_at >= cutoff {
             let to_chain = metadata.as_ref().map(|metadata| metadata.to_asset.chain).or_else(|| transaction.swap_metadata().map(|metadata| metadata.to_asset.chain));
             self.metrics.record_completion(TransactionQueue::InTransit, TransactionQueueGroup::new(chain, provider), to_chain, elapsed_duration);
