@@ -403,7 +403,7 @@ pub fn warning_rows(warnings: &[SimulationWarning]) -> Vec<GemListRow> {
                 SimulationWarningType::NftCollectionApproval(_) => Some(WarningKind::NftCollectionApproval),
                 SimulationWarningType::ExternallyOwnedSpender => Some(WarningKind::ExternallyOwnedSpender),
                 SimulationWarningType::SuspiciousSpender => Some(WarningKind::SuspiciousSpender),
-                SimulationWarningType::ValidationError | SimulationWarningType::InsufficientBalance => Some(WarningKind::ValidationError),
+                SimulationWarningType::ValidationError | SimulationWarningType::InsufficientBalance(_) => Some(WarningKind::ValidationError),
             }?;
             Some(GemListRow::Notice {
                 title: kind.title(warning.severity),

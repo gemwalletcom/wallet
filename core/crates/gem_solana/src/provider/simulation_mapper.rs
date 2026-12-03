@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use num_bigint::BigInt;
-use primitives::{Asset, AssetId, Chain, SimulationBalanceChange, SimulationHeader, SimulationResult, SimulationWarning};
+use primitives::{Asset, AssetId, Chain, SimulationBalanceChange, SimulationBalanceRequirement, SimulationHeader, SimulationResult, SimulationWarning};
 use serde_json::Value;
 
 use crate::models::{SimulateTransactionResult, TokenBalance};
@@ -52,9 +52,15 @@ fn simulation_error_warning(simulation: &SimulateTransactionResult) -> Option<Si
         error => error.to_string(),
     };
     Some(match simulation.is_insufficient_balance() {
-        true => SimulationWarning::insufficient_balance(message),
+        true => SimulationWarning::insufficient_balance(message, balance_requirement(simulation)),
         false => SimulationWarning::execution_error(message),
     })
+}
+
+fn balance_requirement(simulation: &SimulateTransactionResult) -> Option<SimulationBalanceRequirement> {
+    let available = BigInt::from(*simulation.pre_balances.first()?);
+    let shortfall = simulation.lamports_shortfall()?;
+    Some(SimulationBalanceRequirement { required: &available + shortfall, available })
 }
 
 fn map_balance_changes(account_keys: &[String], signer_addresses: &HashSet<String>, pre_balances: &[u64], post_balances: &[u64], pre_token_balances: &[TokenBalance], post_token_balances: &[TokenBalance]) -> Vec<SimulationBalanceChange> {
@@ -147,6 +153,7 @@ mod tests {
                 pre_token_balances: Some(vec![TokenBalance::mock(SOLANA_USDC_TOKEN_ID, "wallet", 20_000_000)]),
                 post_token_balances: Some(vec![TokenBalance::mock(SOLANA_USDC_TOKEN_ID, "wallet", 1_000_000)]),
                 units_consumed: None,
+                logs: vec![],
             },
         );
 
@@ -265,6 +272,7 @@ mod tests {
                 pre_token_balances: None,
                 post_token_balances: None,
                 units_consumed: None,
+                logs: vec![],
             },
         );
 
@@ -281,20 +289,31 @@ mod tests {
 
     #[test]
     fn test_map_simulation_result_returns_insufficient_balance_warning() {
-        let result = map_simulation_result(
-            &[],
-            &HashSet::new(),
-            SimulateTransactionResult {
-                err: Some(serde_json::json!({"InstructionError":[2, {"Custom": 1}]})),
-                pre_balances: vec![],
-                post_balances: vec![],
-                pre_token_balances: None,
-                post_token_balances: None,
-                units_consumed: None,
-            },
-        );
+        let message = "{\"InstructionError\":[2,{\"Custom\":1}]}";
+        let simulation = |logs: Vec<String>| SimulateTransactionResult {
+            err: Some(serde_json::json!({"InstructionError":[2, {"Custom": 1}]})),
+            pre_balances: vec![1177263],
+            post_balances: vec![1151263],
+            pre_token_balances: None,
+            post_token_balances: None,
+            units_consumed: None,
+            logs,
+        };
 
-        assert_eq!(result.warnings, vec![SimulationWarning::insufficient_balance("{\"InstructionError\":[2,{\"Custom\":1}]}")]);
+        let result = map_simulation_result(&[], &HashSet::new(), simulation(vec!["Transfer: insufficient lamports 1151263, need 1488440".to_string()]));
+        assert_eq!(
+            result.warnings,
+            vec![SimulationWarning::insufficient_balance(
+                message,
+                Some(SimulationBalanceRequirement {
+                    required: BigInt::from(1514440),
+                    available: BigInt::from(1177263),
+                })
+            )]
+        );
         assert_eq!(result.balance_changes, vec![]);
+
+        let result = map_simulation_result(&[], &HashSet::new(), simulation(vec![]));
+        assert_eq!(result.warnings, vec![SimulationWarning::insufficient_balance(message, None)]);
     }
 }

@@ -39,6 +39,15 @@ pub struct SimulationWarningApproval {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimulationBalanceRequirement {
+    #[serde(serialize_with = "serde_serializers::serialize_bigint", deserialize_with = "serde_serializers::deserialize_bigint_from_str")]
+    pub required: BigInt,
+    #[serde(serialize_with = "serde_serializers::serialize_bigint", deserialize_with = "serde_serializers::deserialize_bigint_from_str")]
+    pub available: BigInt,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "content", rename_all = "camelCase")]
 pub enum SimulationWarningType {
     TokenApproval(SimulationWarningApproval),
@@ -48,7 +57,7 @@ pub enum SimulationWarningType {
     PermitApproval(SimulationWarningApproval),
     PermitBatchApproval(#[serde(serialize_with = "serialize_option_bigint", deserialize_with = "deserialize_option_bigint_from_str")] Option<BigInt>),
     ValidationError,
-    InsufficientBalance,
+    InsufficientBalance(Option<SimulationBalanceRequirement>),
 }
 
 impl SimulationWarningType {
@@ -56,13 +65,20 @@ impl SimulationWarningType {
         match self {
             Self::TokenApproval(a) | Self::PermitApproval(a) => Some(&a.value),
             Self::PermitBatchApproval(value) => Some(value),
-            Self::SuspiciousSpender | Self::ExternallyOwnedSpender | Self::NftCollectionApproval(_) | Self::ValidationError | Self::InsufficientBalance => None,
+            Self::SuspiciousSpender | Self::ExternallyOwnedSpender | Self::NftCollectionApproval(_) | Self::ValidationError | Self::InsufficientBalance(_) => None,
+        }
+    }
+
+    pub fn insufficient_balance(&self) -> Option<Option<&SimulationBalanceRequirement>> {
+        match self {
+            Self::InsufficientBalance(requirement) => Some(requirement.as_ref()),
+            Self::TokenApproval(_) | Self::SuspiciousSpender | Self::ExternallyOwnedSpender | Self::NftCollectionApproval(_) | Self::PermitApproval(_) | Self::PermitBatchApproval(_) | Self::ValidationError => None,
         }
     }
 
     pub fn is_failure(&self) -> bool {
         match self {
-            Self::ValidationError | Self::InsufficientBalance => true,
+            Self::ValidationError | Self::InsufficientBalance(_) => true,
             Self::TokenApproval(_) | Self::SuspiciousSpender | Self::ExternallyOwnedSpender | Self::NftCollectionApproval(_) | Self::PermitApproval(_) | Self::PermitBatchApproval(_) => false,
         }
     }
@@ -98,8 +114,8 @@ impl SimulationWarning {
         Self::new(SimulationSeverity::Warning, SimulationWarningType::ValidationError, Some(message.into()))
     }
 
-    pub fn insufficient_balance(message: impl Into<String>) -> Self {
-        Self::new(SimulationSeverity::Warning, SimulationWarningType::InsufficientBalance, Some(message.into()))
+    pub fn insufficient_balance(message: impl Into<String>, requirement: Option<SimulationBalanceRequirement>) -> Self {
+        Self::new(SimulationSeverity::Warning, SimulationWarningType::InsufficientBalance(requirement), Some(message.into()))
     }
 
     fn collapse_priority(&self) -> u8 {

@@ -20,10 +20,7 @@ use primitives::swap::SwapQuoteDataType;
 use primitives::{
     AddressFormatStyle, AddressName, AssetType, BlockExplorerLink, FeeRate, PaymentVerification, PerpetualType, SignerInput, SimulationBalanceChange, TransactionFee, TransactionLoadInput, TransactionLoadMetadata, TransferAmountError,
 };
-use primitives::{
-    Asset, AssetId, Chain, ChainAsset, ChainType, EVMChain, FeePriority, FeeUnitType, GasPriceType, ScanTransaction, SimulationResult, SimulationWarningType, Transaction, TransactionType, TransferDataOutputAction, TransferDataOutputType,
-    Wallet,
-};
+use primitives::{Asset, AssetId, Chain, ChainAsset, ChainType, EVMChain, FeePriority, FeeUnitType, GasPriceType, ScanTransaction, SimulationResult, Transaction, TransactionType, TransferDataOutputAction, TransferDataOutputType, Wallet};
 use primitives::{OptionStringExt, currency::Currency};
 
 use super::error::{GemConfirmError, GemConfirmErrorInfo, GemConfirmErrorSheet, balance_required_description, minimum_account_balance_description, network_fee_description, swap_minimum_description};
@@ -170,12 +167,18 @@ impl ConfirmInput for TransactionInputType {
                 }),
                 None => Ok(()),
             },
-            Self::Swap { from_asset, .. } => match simulation.warnings.iter().any(|warning| warning.warning == SimulationWarningType::InsufficientBalance) {
-                true => Err(GemConfirmError::InsufficientNetworkFee {
+            Self::Swap { from_asset, swap_data, .. } => match simulation.warnings.iter().find_map(|warning| warning.warning.insufficient_balance()) {
+                Some(requirement) => Err(GemConfirmError::InsufficientNetworkFee {
                     asset: Asset::from_chain(from_asset.chain()),
-                    requirement: None,
+                    requirement: requirement.map(|requirement| {
+                        let swapped = match from_asset.id.is_native() {
+                            true => BigInt::from(swap_data.quote.from_value.clone()),
+                            false => BigInt::ZERO,
+                        };
+                        GemBalanceRequirement::new(&requirement.required - &swapped, &requirement.available - &swapped)
+                    }),
                 }),
-                false => Ok(()),
+                None => Ok(()),
             },
             Self::Transfer { .. }
             | Self::Deposit { .. }
@@ -904,7 +907,8 @@ mod tests {
     use num_bigint::BigUint;
     use primitives::FeeOption;
     use primitives::{
-        Account, ApplicationMetadata, Asset, DateTime, PerpetualConfirmData, PerpetualDirection, PerpetualType, SimulationWarning, StakeType, SwapProvider, TransactionType, TransferAmount, TransferDataExtra, TransferDataOutputAction,
+        Account, ApplicationMetadata, Asset, DateTime, PerpetualConfirmData, PerpetualDirection, PerpetualType, SimulationBalanceRequirement, SimulationWarning, SimulationWarningType, StakeType, SwapProvider, TransactionType,
+        TransferAmount, TransferDataExtra, TransferDataOutputAction,
         known_assets::HYPERCORE_PERPETUAL_USDC,
         swap::{ApprovalData, SwapData, SwapQuoteData},
     };
@@ -1452,7 +1456,7 @@ mod tests {
             for warning in [
                 SimulationWarning::execution_error("InstructionError"),
                 SimulationWarning::validation_error("Invalid transaction"),
-                SimulationWarning::insufficient_balance("{\"InstructionError\":[2,{\"Custom\":1}]}"),
+                SimulationWarning::insufficient_balance("{\"InstructionError\":[2,{\"Custom\":1}]}", None),
             ] {
                 let message = warning.message.clone().unwrap();
                 let simulation = SimulationResult::new(vec![warning], vec![]);
@@ -1469,16 +1473,43 @@ mod tests {
             );
         }
 
+        let mut swap_data = SwapData::mock();
+        swap_data.quote.from_value = 38_200_000u64.into();
         let swap = TransactionInputType::Swap {
             from_asset: Asset::mock_sol(),
             to_asset: Asset::mock_spl_token(),
-            swap_data: SwapData::mock(),
+            swap_data: swap_data.clone(),
         };
+        let token_swap = TransactionInputType::Swap {
+            from_asset: Asset::mock_spl_token(),
+            to_asset: Asset::mock_sol(),
+            swap_data,
+        };
+        let insufficient_balance = |requirement: Option<SimulationBalanceRequirement>| SimulationResult::new(vec![SimulationWarning::insufficient_balance("{\"InstructionError\":[2,{\"Custom\":1}]}", requirement)], vec![]);
         assert_eq!(
-            swap.validate_simulation(&SimulationResult::new(vec![SimulationWarning::insufficient_balance("{\"InstructionError\":[2,{\"Custom\":1}]}")], vec![])),
+            swap.validate_simulation(&insufficient_balance(None)),
             Err(GemConfirmError::InsufficientNetworkFee {
                 asset: Asset::from_chain(Chain::Solana),
                 requirement: None,
+            })
+        );
+        let requirement = SimulationBalanceRequirement {
+            required: BigInt::from(39_684_300),
+            available: BigInt::from(39_360_000),
+        };
+        assert_eq!(
+            swap.validate_simulation(&insufficient_balance(Some(requirement.clone()))),
+            Err(GemConfirmError::InsufficientNetworkFee {
+                asset: Asset::from_chain(Chain::Solana),
+                requirement: Some(GemBalanceRequirement::new(BigInt::from(1_484_300), BigInt::from(1_160_000))),
+            }),
+            "the SOL a swap spends is not counted as available for its fees"
+        );
+        assert_eq!(
+            token_swap.validate_simulation(&insufficient_balance(Some(requirement))),
+            Err(GemConfirmError::InsufficientNetworkFee {
+                asset: Asset::from_chain(Chain::Solana),
+                requirement: Some(GemBalanceRequirement::new(BigInt::from(39_684_300), BigInt::from(39_360_000))),
             })
         );
         assert!(
