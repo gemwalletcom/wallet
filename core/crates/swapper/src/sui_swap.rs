@@ -99,10 +99,7 @@ pub(crate) fn upgraded_error(provider: &str) -> SwapperError {
 }
 
 pub(crate) async fn build_quote_data(client: &SuiClient, quote: &Quote, transaction: &TransactionBuilderInput, build_transaction: impl Fn(u64) -> Result<TxOutput, SwapperError>) -> Result<SwapperQuoteData, SwapperError> {
-    let sui_spent = match quote.request.from_asset.asset_id().is_native() {
-        true => quote.from_value_u64()?,
-        false => 0,
-    };
+    let sui_spent = if quote.request.from_asset.asset_id().is_native() { quote.from_value_u64()? } else { 0 };
     let gas_room = transaction.gas_coin_total.unwrap_or_default().saturating_add(transaction.address_balance).saturating_sub(sui_spent);
     let gas = client
         .estimate_gas_within(gas_room, transaction.gas_coin_total, |gas_budget| Ok(build_transaction(gas_budget)?.base64_encoded()))

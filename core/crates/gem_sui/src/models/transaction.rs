@@ -55,10 +55,7 @@ impl GasEstimate {
     }
 
     pub fn budget_within(&self, gas_room: u64) -> u64 {
-        match self.fee <= gas_room {
-            true => self.budget.min(gas_room),
-            false => self.budget,
-        }
+        if self.fee <= gas_room { self.budget.min(gas_room) } else { self.budget }
     }
 }
 

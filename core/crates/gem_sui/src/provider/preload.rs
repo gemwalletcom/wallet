@@ -15,7 +15,7 @@ use crate::{
     models::{Coin, GasEstimate, OwnedCoins, SuiObject},
 };
 use crate::{
-    provider::preload_mapper::{GasRoom, map_gas_estimate, map_gas_reservation_context, map_transaction_fee, map_transaction_fee_rates, map_transaction_plan, transaction_data},
+    provider::preload_mapper::{map_gas_estimate, map_gas_reservation_context, map_message_bytes, map_prebuilt_estimate, map_prebuilt_transaction, map_transaction_fee, map_transaction_fee_rates, map_transaction_plan},
     rpc::{
         SuiClient, SuiProvider,
         mapper::{map_balance, map_coins, map_dry_run, map_object, map_reference_gas_price},
@@ -43,17 +43,20 @@ impl ChainTransactionLoad for SuiProvider {
         let gas_price = input.gas_price.clone();
         let sui_total = sui_coins.total();
         let gas_coin_total = (!sui_coins.coins.is_empty()).then(|| sui_coins.coin_total());
-        let plan = map_transaction_plan(input, sui_coins, token_coins, objects)?;
-        let gas_room = plan.gas_room(sui_total);
 
-        let transaction = |gas_budget: u64| plan.encode(gas_budget).map(|message_bytes| transaction_data(&message_bytes).to_string());
-        let estimate = match gas_room {
-            GasRoom::Known(room) => self.estimate_gas_within(room, gas_coin_total, transaction).await?,
-            GasRoom::Unknown => self.estimate_gas(&transaction(ESTIMATION_GAS_BUDGET)?, gas_coin_total).await?.successful()?,
-            GasRoom::DappRequest => self.estimate_gas(&transaction(ESTIMATION_GAS_BUDGET)?, gas_coin_total).await?,
+        let (fee, message_bytes) = match map_prebuilt_transaction(&input.input_type)? {
+            Some(output) => {
+                let estimate = map_prebuilt_estimate(self.estimate_gas(&output.base64_encoded(), gas_coin_total).await?, &input.input_type)?;
+                (map_transaction_fee(estimate.fee, estimate.budget, &gas_price), map_message_bytes(&output))
+            }
+            None => {
+                let plan = map_transaction_plan(input, sui_coins, token_coins, objects)?;
+                let gas_room = plan.gas_room(sui_total);
+                let estimate = self.estimate_gas_within(gas_room, gas_coin_total, |gas_budget| Ok(plan.build(gas_budget)?.base64_encoded())).await?;
+                let gas_budget = estimate.budget_within(gas_room);
+                (map_transaction_fee(estimate.fee, gas_budget, &gas_price), map_message_bytes(&plan.build(gas_budget)?))
+            }
         };
-        let fee = map_transaction_fee(estimate, &gas_price, gas_room);
-        let message_bytes = plan.encode(fee.gas_limit()?)?;
 
         Ok(TransactionLoadData {
             fee,

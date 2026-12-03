@@ -41,29 +41,48 @@ pub(crate) fn map_gas_reservation_context(service_info: GetServiceInfoResponse, 
     Ok(GasReservationContext { epoch, chain_id })
 }
 
-pub(crate) fn transaction_data(message_bytes: &str) -> &str {
-    message_bytes.split('_').next().unwrap_or(message_bytes)
+pub(crate) fn map_message_bytes(output: &TxOutput) -> String {
+    format!("{}_{}", output.base64_encoded(), hex::encode(&output.hash))
 }
 
-pub(crate) fn map_transaction_fee(estimate: GasEstimate, gas_price: &GasPriceType, gas_room: GasRoom) -> TransactionFee {
-    let budget = match gas_room {
-        GasRoom::Known(room) => estimate.budget_within(room),
-        GasRoom::Unknown | GasRoom::DappRequest => estimate.budget,
-    };
+pub(crate) fn map_transaction_fee(fee: u64, gas_budget: u64, gas_price: &GasPriceType) -> TransactionFee {
     TransactionFee {
-        fee: BigInt::from(estimate.fee),
+        fee: BigInt::from(fee),
         gas_price_type: gas_price.clone(),
-        gas_limit: BigInt::from(budget),
+        gas_limit: BigInt::from(gas_budget),
         options: HashMap::new(),
         fee_asset: AssetId::from_chain(Chain::Sui),
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum GasRoom {
-    Known(u64),
-    Unknown,
-    DappRequest,
+pub(crate) fn map_prebuilt_transaction(input_type: &TransactionInputType) -> Result<Option<TxOutput>, Box<dyn Error + Send + Sync>> {
+    match input_type {
+        TransactionInputType::Swap { swap_data, .. } => match swap_data.data.data_type {
+            SwapQuoteDataType::Contract => Ok(Some(validate_and_hash(&swap_data.data.data)?)),
+            SwapQuoteDataType::Transfer => Ok(None),
+        },
+        TransactionInputType::Generic { extra, .. } | TransactionInputType::Payment { extra, .. } => {
+            let raw_data = extra.data.as_deref().ok_or("Missing transaction data for Sui generic input")?;
+            let encoded = std::str::from_utf8(raw_data).map_err(|_| "Invalid UTF-8 data for Sui generic input")?;
+            Ok(Some(validate_and_hash(encoded)?))
+        }
+        TransactionInputType::Transfer { .. }
+        | TransactionInputType::Withdrawal { .. }
+        | TransactionInputType::Deposit { .. }
+        | TransactionInputType::Stake { .. }
+        | TransactionInputType::TokenApprove { .. }
+        | TransactionInputType::TransferNft { .. }
+        | TransactionInputType::Account { .. }
+        | TransactionInputType::Perpetual { .. }
+        | TransactionInputType::Earn { .. } => Ok(None),
+    }
+}
+
+pub(crate) fn map_prebuilt_estimate(estimate: GasEstimate, input_type: &TransactionInputType) -> Result<GasEstimate, Box<dyn Error + Send + Sync>> {
+    match input_type {
+        TransactionInputType::Generic { .. } | TransactionInputType::Payment { .. } => Ok(estimate),
+        _ => estimate.successful(),
+    }
 }
 
 pub(crate) enum SuiTransactionPlan {
@@ -71,32 +90,27 @@ pub(crate) enum SuiTransactionPlan {
     TokenTransfer(TokenTransferInput),
     Stake(StakeInput),
     Unstake(UnstakeInput),
-    ContractSwap(TxOutput),
-    DappRequest(TxOutput),
 }
 
 impl SuiTransactionPlan {
-    pub(crate) fn gas_room(&self, sui_total: u64) -> GasRoom {
-        let known = |spent: u64| GasRoom::Known(sui_total.saturating_sub(spent));
-        match self {
-            Self::Transfer(input) => known(if input.send_max { 0 } else { input.amount }),
-            Self::Stake(input) => known(input.stake_amount),
-            Self::TokenTransfer(_) | Self::Unstake(_) => known(0),
-            Self::ContractSwap(_) => GasRoom::Unknown,
-            Self::DappRequest(_) => GasRoom::DappRequest,
-        }
+    pub(crate) fn gas_room(&self, sui_total: u64) -> u64 {
+        let spent = match self {
+            Self::Transfer(input) if input.send_max => 0,
+            Self::Transfer(input) => input.amount,
+            Self::Stake(input) => input.stake_amount,
+            Self::TokenTransfer(_) | Self::Unstake(_) => 0,
+        };
+        sui_total.saturating_sub(spent)
     }
 
-    pub(crate) fn encode(&self, gas_budget: u64) -> Result<String, Box<dyn Error + Send + Sync>> {
+    pub(crate) fn build(&self, gas_budget: u64) -> Result<TxOutput, Box<dyn Error + Send + Sync>> {
         let gas = |gas: &Gas| Gas { budget: gas_budget, price: gas.price };
-        let tx_output = match self {
-            Self::Transfer(input) => encode_transfer(&TransferInput { gas: gas(&input.gas), ..input.clone() })?,
-            Self::TokenTransfer(input) => encode_token_transfer(&TokenTransferInput { gas: gas(&input.gas), ..input.clone() })?,
-            Self::Stake(input) => encode_split_and_stake(&StakeInput { gas: gas(&input.gas), ..input.clone() })?,
-            Self::Unstake(input) => encode_unstake(&UnstakeInput { gas: gas(&input.gas), ..input.clone() })?,
-            Self::ContractSwap(output) | Self::DappRequest(output) => output.clone(),
-        };
-        Ok(format!("{}_{}", tx_output.base64_encoded(), hex::encode(tx_output.hash)))
+        match self {
+            Self::Transfer(input) => encode_transfer(&TransferInput { gas: gas(&input.gas), ..input.clone() }),
+            Self::TokenTransfer(input) => encode_token_transfer(&TokenTransferInput { gas: gas(&input.gas), ..input.clone() }),
+            Self::Stake(input) => encode_split_and_stake(&StakeInput { gas: gas(&input.gas), ..input.clone() }),
+            Self::Unstake(input) => encode_unstake(&UnstakeInput { gas: gas(&input.gas), ..input.clone() }),
+        }
     }
 }
 
@@ -164,13 +178,9 @@ pub(crate) fn map_transaction_plan(input: TransactionLoadInput, sui_coins: Owned
                 from_asset.id.token_id.is_some(),
                 token_coins,
             ),
-            SwapQuoteDataType::Contract => Ok(SuiTransactionPlan::ContractSwap(validate_and_hash(&swap_data.data.data)?)),
+            SwapQuoteDataType::Contract => Err("Sui contract swap is prebuilt".into()),
         },
-        TransactionInputType::Generic { extra, .. } | TransactionInputType::Payment { extra, .. } => {
-            let raw_data = extra.data.ok_or("Missing transaction data for Sui generic input")?;
-            let encoded = String::from_utf8(raw_data).map_err(|_| "Invalid UTF-8 data for Sui generic input")?;
-            Ok(SuiTransactionPlan::DappRequest(validate_and_hash(&encoded)?))
-        }
+        TransactionInputType::Generic { .. } | TransactionInputType::Payment { .. } => Err("Sui dapp request is prebuilt".into()),
         TransactionInputType::TokenApprove { .. } | TransactionInputType::TransferNft { .. } | TransactionInputType::Account { .. } | TransactionInputType::Perpetual { .. } | TransactionInputType::Earn { .. } => {
             Err("Unsupported transaction type for Sui".into())
         }
@@ -199,7 +209,7 @@ fn map_asset_transfer(input: TransferInput, is_token: bool, token_coins: Option<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{GasUsed, STATUS_SUCCESS, SuiEffects, SuiStatus};
+    use crate::models::{GasUsed, SuiEffects, SuiStatus};
     use crate::provider::testkit::TEST_ADDRESS_EMPTY;
     use num_bigint::BigUint;
     use primitives::{
@@ -209,7 +219,11 @@ mod tests {
     };
 
     fn map_transaction_data(input: TransactionLoadInput, sui_coins: OwnedCoins<Coin>, token_coins: Option<OwnedCoins<Coin>>, objects: Vec<SuiObject>, gas_budget: u64) -> Result<String, Box<dyn Error + Send + Sync>> {
-        map_transaction_plan(input, sui_coins, token_coins, objects)?.encode(gas_budget)
+        let output = match map_prebuilt_transaction(&input.input_type)? {
+            Some(output) => output,
+            None => map_transaction_plan(input, sui_coins, token_coins, objects)?.build(gas_budget)?,
+        };
+        Ok(map_message_bytes(&output))
     }
 
     #[test]
@@ -231,22 +245,29 @@ mod tests {
     }
 
     #[test]
-    fn test_transaction_fee_budget_fits_the_gas_room() {
-        let estimate = |fee: u64| GasEstimate {
-            fee,
-            budget: fee * 120 / 100,
+    fn test_prebuilt_estimate_fails_only_for_swaps() {
+        let failed = || GasEstimate {
+            fee: 100_000,
+            budget: 120_000,
             status: SuiStatus {
-                status: STATUS_SUCCESS.to_string(),
-                error: None,
+                status: "failure".to_string(),
+                error: Some("InsufficientCoinBalance".to_string()),
             },
         };
-        let budget = |fee: u64, gas_room: GasRoom| map_transaction_fee(estimate(fee), &GasPriceType::regular(750), gas_room).gas_limit;
+        let sui = Asset::from_chain(Chain::Sui);
+        let dapp_request = TransactionInputType::Generic {
+            asset: sui.clone(),
+            metadata: primitives::ApplicationMetadata::mock(),
+            extra: primitives::TransferDataExtra::mock(),
+        };
+        let contract_swap = TransactionInputType::Swap {
+            from_asset: sui.clone(),
+            to_asset: sui,
+            swap_data: SwapData::mock_with_provider_data(SwapProvider::CetusClmm, "", None),
+        };
 
-        assert_eq!(budget(1_000_000, GasRoom::Unknown), BigInt::from(1_200_000));
-        assert_eq!(budget(1_000_000, GasRoom::DappRequest), BigInt::from(1_200_000));
-        assert_eq!(budget(1_000_000, GasRoom::Known(50_000_000)), BigInt::from(1_200_000));
-        assert_eq!(budget(1_000_000, GasRoom::Known(1_100_000)), BigInt::from(1_100_000));
-        assert_eq!(budget(1_000_000, GasRoom::Known(500_000)), BigInt::from(1_200_000));
+        assert_eq!(map_prebuilt_estimate(failed(), &dapp_request).unwrap(), failed());
+        assert!(map_prebuilt_estimate(failed(), &contract_swap).is_err());
     }
 
     #[test]
@@ -271,13 +292,13 @@ mod tests {
         };
         let room = |input_type: TransactionInputType, is_max_value: bool| room_for(input_type, 5_999_000_000, is_max_value);
 
-        assert_eq!(room(TransactionInputType::Transfer { asset: sui.clone() }, false), GasRoom::Known(1_000_000));
-        assert_eq!(room(TransactionInputType::Transfer { asset: sui.clone() }, true), GasRoom::Known(6_000_000_000));
-        assert_eq!(room(TransactionInputType::Transfer { asset: usdc.clone() }, false), GasRoom::Known(6_000_000_000));
-        assert_eq!(room(deposit(sui.clone()), false), GasRoom::Known(1_000_000));
-        assert_eq!(room(deposit(sui.clone()), true), GasRoom::Known(1_000_000));
-        assert_eq!(room_for(deposit(sui.clone()), 6_000_000_000, true), GasRoom::Known(6_000_000_000));
-        assert_eq!(room(deposit(usdc), false), GasRoom::Known(6_000_000_000));
+        assert_eq!(room(TransactionInputType::Transfer { asset: sui.clone() }, false), 1_000_000);
+        assert_eq!(room(TransactionInputType::Transfer { asset: sui.clone() }, true), 6_000_000_000);
+        assert_eq!(room(TransactionInputType::Transfer { asset: usdc.clone() }, false), 6_000_000_000);
+        assert_eq!(room(deposit(sui.clone()), false), 1_000_000);
+        assert_eq!(room(deposit(sui.clone()), true), 1_000_000);
+        assert_eq!(room_for(deposit(sui.clone()), 6_000_000_000, true), 6_000_000_000);
+        assert_eq!(room(deposit(usdc), false), 6_000_000_000);
         assert_eq!(
             room(
                 TransactionInputType::Stake {
@@ -286,7 +307,7 @@ mod tests {
                 },
                 true
             ),
-            GasRoom::Known(1_000_000)
+            1_000_000
         );
         let message = map_transaction_data(TransactionLoadInput::mock(), OwnedCoins::mock_sui(), None, vec![], 25_000_000).unwrap();
         let (payload, _) = message.split_once('_').unwrap();
@@ -296,15 +317,17 @@ mod tests {
             swap_data: SwapData::mock_with_provider_data(SwapProvider::CetusClmm, payload, None),
         };
         let dapp_request = TransactionInputType::Generic {
-            asset: sui,
+            asset: sui.clone(),
             metadata: primitives::ApplicationMetadata::mock(),
             extra: primitives::TransferDataExtra {
                 data: Some(payload.as_bytes().to_vec()),
                 ..primitives::TransferDataExtra::mock()
             },
         };
-        assert_eq!(room(contract_swap, false), GasRoom::Unknown);
-        assert_eq!(room(dapp_request, false), GasRoom::DappRequest);
+        assert!(map_prebuilt_transaction(&contract_swap).unwrap().is_some());
+        assert!(map_prebuilt_transaction(&dapp_request).unwrap().is_some());
+        assert!(map_prebuilt_transaction(&deposit(sui.clone())).unwrap().is_none());
+        assert!(map_prebuilt_transaction(&TransactionInputType::Transfer { asset: sui }).unwrap().is_none());
     }
 
     #[test]
