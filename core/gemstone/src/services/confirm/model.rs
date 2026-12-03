@@ -55,6 +55,16 @@ impl GemConfirmLoadOptions {
             asset_id: None,
         }
     }
+
+    pub(super) fn with_held_fee_asset(&self, fee_asset_id: &AssetId, fee_assets: &[GemFeeAsset]) -> Self {
+        if self.fee_asset_id.is_some() || fee_assets.iter().any(|fee_asset| fee_asset.asset.id == *fee_asset_id) {
+            return self.clone();
+        }
+        Self {
+            fee_asset_id: fee_assets.first().map(|fee_asset| fee_asset.asset.id.clone()),
+            ..self.clone()
+        }
+    }
 }
 
 #[uniffi::export]
@@ -566,6 +576,7 @@ pub struct GemConfirmViewState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use primitives::known_assets::{TEMPO_BRIDGED_USDC, TEMPO_PATHUSD, TEMPO_USDT0};
     use primitives::{ApplicationMetadata, ApprovalData, DateTime, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldKind, SimulationPayloadFieldType, TransferDataExtra};
 
     fn explorer_link(_: Chain, _: String) -> BlockExplorerLink {
@@ -722,6 +733,25 @@ mod tests {
         let selected = options.on_fee_asset(smartchain.clone(), Some(ethereum.clone()));
         assert_eq!(selected.fee_asset_id, Some(smartchain.clone()));
         assert_eq!(selected.on_fee_asset(smartchain, Some(ethereum)), selected, "a pending pick is compared against, not the fee asset the last load returned");
+    }
+
+    #[test]
+    fn test_with_held_fee_asset() {
+        let transfer = GemTransferData::mock(primitives::TransactionInputType::Transfer { asset: TEMPO_PATHUSD.clone() });
+        let options = GemConfirmLoadOptions::initial(&transfer);
+        let usdt0 = GemFeeAsset::mock(TEMPO_USDT0.clone());
+        let pathusd = GemFeeAsset::mock(TEMPO_PATHUSD.clone());
+
+        assert_eq!(options.with_held_fee_asset(&TEMPO_PATHUSD.id, &[usdt0.clone(), pathusd]), options, "a fee asset the wallet holds stays");
+        assert_eq!(
+            options.with_held_fee_asset(&TEMPO_PATHUSD.id, &[usdt0.clone()]).fee_asset_id,
+            Some(TEMPO_USDT0.id.clone()),
+            "an unheld fee asset starts the picker on a held one"
+        );
+        assert_eq!(options.with_held_fee_asset(&TEMPO_PATHUSD.id, &[]), options, "nothing held leaves the fee asset as loaded");
+
+        let picked = options.on_fee_asset(TEMPO_BRIDGED_USDC.id.clone(), None);
+        assert_eq!(picked.with_held_fee_asset(&TEMPO_PATHUSD.id, &[usdt0]), picked, "the user's pick wins");
     }
 
     #[test]

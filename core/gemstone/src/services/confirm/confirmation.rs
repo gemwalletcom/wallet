@@ -76,11 +76,17 @@ impl GemConfirmation {
             }
         };
         let (screen, fee, requested) = futures::join!(Box::pin(self.state()), Box::pin(self.load_fee(&input, options)), Box::pin(requested));
-        let (fee, swap) = Box::pin(self.service.fitted_max_swap(&self.wallet, fee?, swap, now)).await?;
+        let (screen, fee) = (screen?, fee?);
+        let held = options.with_held_fee_asset(&fee.fee_asset.id, &screen.fee_assets);
+        let fee = match held == *options {
+            true => fee,
+            false => Box::pin(self.load_fee(&input, &held)).await?,
+        };
+        let (fee, swap) = Box::pin(self.service.fitted_max_swap(&self.wallet, fee, swap, now)).await?;
         let requested = requested.transpose()?;
         let screen = GemConfirmLoad {
             transfer: fee.confirm_data.input.transfer.clone(),
-            ..screen?
+            ..screen
         };
         Ok(screen.with_fee(fee, requested, swap))
     }
