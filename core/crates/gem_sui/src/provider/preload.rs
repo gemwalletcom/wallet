@@ -48,8 +48,9 @@ impl ChainTransactionLoad for SuiProvider {
 
         let transaction = |gas_budget: u64| plan.encode(gas_budget).map(|message_bytes| transaction_data(&message_bytes).to_string());
         let estimate = match gas_room {
+            GasRoom::Known(room) => self.estimate_gas_within(room, gas_coin_total, transaction).await?,
+            GasRoom::Unknown => self.estimate_gas(&transaction(ESTIMATION_GAS_BUDGET)?, gas_coin_total).await?.successful()?,
             GasRoom::DappRequest => self.estimate_gas(&transaction(ESTIMATION_GAS_BUDGET)?, gas_coin_total).await?,
-            GasRoom::Known(_) | GasRoom::Unknown => self.estimate_gas_within(gas_room.known(), gas_coin_total, transaction).await?,
         };
         let fee = map_transaction_fee(estimate, &gas_price, gas_room);
         let message_bytes = plan.encode(fee.gas_limit()?)?;
@@ -114,11 +115,11 @@ impl SuiClient {
         }
     }
 
-    pub async fn estimate_gas_within(&self, gas_room: Option<u64>, gas_coin_total: Option<u64>, transaction: impl Fn(u64) -> Result<String, Box<dyn Error + Send + Sync>>) -> Result<GasEstimate, Box<dyn Error + Send + Sync>> {
-        let estimate_budget = gas_room.map_or(ESTIMATION_GAS_BUDGET, |room| room.min(ESTIMATION_GAS_BUDGET));
+    pub async fn estimate_gas_within(&self, gas_room: u64, gas_coin_total: Option<u64>, transaction: impl Fn(u64) -> Result<String, Box<dyn Error + Send + Sync>>) -> Result<GasEstimate, Box<dyn Error + Send + Sync>> {
+        let estimate_budget = gas_room.min(ESTIMATION_GAS_BUDGET);
         match self.estimate_gas(&transaction(estimate_budget)?, gas_coin_total).await.and_then(GasEstimate::successful) {
             Ok(estimate) => Ok(estimate),
-            Err(_) if gas_room.is_none_or(|room| room < ESTIMATION_GAS_BUDGET) => self.estimate_gas_without_gas_coins(&transaction(ESTIMATION_GAS_BUDGET)?).await?.successful(),
+            Err(_) if gas_room < ESTIMATION_GAS_BUDGET => self.estimate_gas_without_gas_coins(&transaction(ESTIMATION_GAS_BUDGET)?).await?.successful(),
             Err(error) => Err(error),
         }
     }
@@ -237,7 +238,8 @@ mod chain_integration_tests {
     use gem_encoding::decode_base64;
     use num_bigint::BigUint;
     use primitives::hex;
-    use primitives::{Asset, Chain, Delegation, DelegationState, FeePriority, StakeType, TransactionLoadInput};
+    use primitives::swap::SwapData;
+    use primitives::{Asset, Chain, Delegation, DelegationState, FeePriority, StakeType, SwapProvider, TransactionLoadInput};
 
     #[tokio::test]
     async fn test_sui_get_transaction_fee_rates() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -273,6 +275,36 @@ mod chain_integration_tests {
 
         assert!(client.dry_run(transaction.clone()).await.and_then(map_dry_run).is_err());
         assert_eq!(map_dry_run(client.dry_run_without_gas_coins(&transaction).await?)?.effects.status.status, "success");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_sui_contract_swap_with_stale_gas_coin_fails_to_load() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let client = create_sui_test_client();
+        let transaction = encode_transfer(&TransferInput {
+            sender: TEST_ADDRESS.to_string(),
+            recipient: TEST_ADDRESS.to_string(),
+            amount: 1_000,
+            coins: OwnedCoins::mock_sui(),
+            send_max: false,
+            gas: Gas {
+                budget: 5_000_000,
+                price: client.get_gas_price().await?,
+            },
+        })?
+        .base64_encoded();
+        let input = TransactionLoadInput {
+            sender_address: TEST_ADDRESS.to_string(),
+            input_type: TransactionInputType::Swap {
+                from_asset: Asset::from_chain(Chain::Sui),
+                to_asset: Asset::from_chain(Chain::Sui),
+                swap_data: SwapData::mock_with_provider_data(SwapProvider::CetusClmm, &transaction, None),
+            },
+            ..TransactionLoadInput::mock()
+        };
+
+        assert!(client.get_transaction_load(input).await.is_err());
 
         Ok(())
     }

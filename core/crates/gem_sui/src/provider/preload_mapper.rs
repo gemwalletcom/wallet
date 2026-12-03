@@ -66,15 +66,6 @@ pub(crate) enum GasRoom {
     DappRequest,
 }
 
-impl GasRoom {
-    pub(crate) fn known(self) -> Option<u64> {
-        match self {
-            Self::Known(room) => Some(room),
-            Self::Unknown | Self::DappRequest => None,
-        }
-    }
-}
-
 pub(crate) enum SuiTransactionPlan {
     Transfer(TransferInput),
     TokenTransfer(TokenTransferInput),

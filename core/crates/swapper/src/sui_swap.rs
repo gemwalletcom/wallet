@@ -105,7 +105,7 @@ pub(crate) async fn build_quote_data(client: &SuiClient, quote: &Quote, transact
     };
     let gas_room = transaction.gas_coin_total.unwrap_or_default().saturating_add(transaction.address_balance).saturating_sub(sui_spent);
     let gas = client
-        .estimate_gas_within(Some(gas_room), transaction.gas_coin_total, |gas_budget| Ok(build_transaction(gas_budget)?.base64_encoded()))
+        .estimate_gas_within(gas_room, transaction.gas_coin_total, |gas_budget| Ok(build_transaction(gas_budget)?.base64_encoded()))
         .await
         .map_err(SwapperError::transaction_error)?;
     let gas_budget = gas.budget_within(gas_room);
