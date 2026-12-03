@@ -14,7 +14,7 @@ struct SwapButtonViewModelTests {
     @Test
     func insufficientBalanceNamesTheAssetAndDisablesTheButton() {
         let asset = AssetData.mock(asset: .mock(symbol: "BTC"))
-        let viewModel = SwapButtonViewModel.mock(session: .mock(quotes: .mock(quotes: [.mock()]), selectedQuote: .mock(), quotePhase: .ready, input: .mock(request: .mock(value: 2))), availableBalance: 1, fromAsset: asset)
+        let viewModel = SwapButtonViewModel.mock(session: .mock(quotes: .mock(quotes: [.mock()]), quotePhase: .ready, input: .mock(request: .mock(value: 2))), availableBalance: 1, fromAsset: asset)
 
         #expect(viewModel.title == Localized.Transfer.insufficientBalance("BTC"))
         #expect(viewModel.buttonState == .disabled)
