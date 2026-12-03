@@ -32,7 +32,6 @@ pub fn reserved_transaction_fees(chain: Chain) -> Option<BigUint> {
         Chain::Hyperliquid => 1_000_000_000_000_000,
         Chain::Stable => 10_000_000_000_000_000,
         Chain::Arc => 50_000_000_000_000_000,
-        Chain::Tempo => 10_000,
         _ => return None,
     };
     Some(BigUint::from(reserve))

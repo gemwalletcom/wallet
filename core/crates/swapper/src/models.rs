@@ -104,14 +104,9 @@ impl QuoteRequest {
         self.options.use_max_amount && self.from_asset.is_native()
     }
 
-    fn spends_all_fee_asset(&self) -> bool {
-        let from_asset_id = self.from_asset.asset_id();
-        self.options.use_max_amount && from_asset_id.fee_asset_id() == from_asset_id
-    }
-
     pub(crate) fn value_after_fee_reserve(&self) -> Result<BigUint, SwapperError> {
         match reserved_transaction_fees(self.from_asset.chain()) {
-            Some(reserve) if self.spends_all_fee_asset() => (self.value > reserve).then(|| &self.value - &reserve).ok_or(SwapperError::InputAmountError { min_amount: Some(reserve.to_string()) }),
+            Some(reserve) if self.spends_all_native() => (self.value > reserve).then(|| &self.value - &reserve).ok_or(SwapperError::InputAmountError { min_amount: Some(reserve.to_string()) }),
             _ => Ok(self.value.clone()),
         }
     }
@@ -344,7 +339,6 @@ mod tests {
         assert_eq!(max(solana.clone(), 105_814_789).value_after_fee_reserve(), Ok(BigUint::from(100_814_789u64)));
         assert_eq!(max(AssetId::from_chain(Chain::Tron), 50_000_000).value_after_fee_reserve(), Ok(BigUint::from(48_000_000u64)));
         assert_eq!(max(tron_usdt, 50_000_000).value_after_fee_reserve(), Ok(BigUint::from(50_000_000u64)));
-        assert_eq!(max(primitives::asset_constants::TEMPO_USDT0_ASSET_ID.clone(), 2_714_362).value_after_fee_reserve(), Ok(BigUint::from(2_704_362u64)));
         assert_eq!(
             QuoteRequest {
                 options: Options::default(),
