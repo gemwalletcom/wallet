@@ -46,6 +46,22 @@ pub struct GasEstimate {
     pub status: SuiStatus,
 }
 
+impl GasEstimate {
+    pub fn successful(self) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        if self.status.status != STATUS_SUCCESS {
+            return Err(format!("Sui simulation failed: {}", self.status.error.as_deref().unwrap_or("no details available")).into());
+        }
+        Ok(self)
+    }
+
+    pub fn budget_within(&self, gas_room: u64) -> u64 {
+        match self.fee <= gas_room {
+            true => self.budget.min(gas_room),
+            false => self.budget,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GasUsed {
@@ -132,4 +148,40 @@ pub struct Event {
     pub parsed_json: Option<Value>,
     #[serde(rename = "packageId")]
     pub package_id: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_gas_estimate_of_failed_simulation_is_not_a_budget() {
+        let estimate = |status: &str| GasEstimate {
+            fee: 110_099,
+            budget: 132_118,
+            status: SuiStatus {
+                status: status.to_string(),
+                error: Some("InsufficientCoinBalance in command 0".to_string()),
+            },
+        };
+
+        assert_eq!(estimate(STATUS_SUCCESS).successful().unwrap().budget, 132_118);
+        assert_eq!(estimate(STATUS_FAILURE).successful().unwrap_err().to_string(), "Sui simulation failed: InsufficientCoinBalance in command 0");
+    }
+
+    #[test]
+    fn test_gas_estimate_budget_fits_the_gas_room() {
+        let estimate = GasEstimate {
+            fee: 1_000_000,
+            budget: 1_200_000,
+            status: SuiStatus {
+                status: STATUS_SUCCESS.to_string(),
+                error: None,
+            },
+        };
+
+        assert_eq!(estimate.budget_within(50_000_000), 1_200_000);
+        assert_eq!(estimate.budget_within(1_100_000), 1_100_000);
+        assert_eq!(estimate.budget_within(500_000), 1_200_000);
+    }
 }

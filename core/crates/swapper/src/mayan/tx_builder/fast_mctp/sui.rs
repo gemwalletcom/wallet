@@ -86,7 +86,7 @@ where
     let swap = get_swap_transaction(client, &sui_client, quote, route);
     let (context, swap) = try_join!(context, swap)?;
 
-    sui_swap::build_quote_data(&sui_client, context.transaction.gas_coin_total, |gas_budget| build_fast_mctp_transaction(quote, route, &context, swap.as_ref(), gas_budget)).await
+    sui_swap::build_quote_data(&sui_client, quote, &context.transaction, |gas_budget| build_fast_mctp_transaction(quote, route, &context, swap.as_ref(), gas_budget)).await
 }
 
 async fn get_swap_transaction<C>(client: &MayanClient<C>, sui_client: &SuiClient, quote: &Quote, route: &MayanFastMctpQuote) -> Result<Option<SuiClientSwapReplay>, SwapperError>
