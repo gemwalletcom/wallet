@@ -1,6 +1,5 @@
 package com.gemwallet.android.data.services.store.database.entities
 
-import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
