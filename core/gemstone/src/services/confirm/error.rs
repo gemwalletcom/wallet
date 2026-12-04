@@ -479,17 +479,13 @@ pub(super) fn load_error(input_type: &TransactionInputType, error: GatewayError)
     }
 }
 
-pub(super) fn broadcast_error(chain: Chain, hashes: Vec<String>, error: GatewayError) -> GemConfirmError {
+pub(super) fn broadcast_error(hashes: Vec<String>, error: GatewayError) -> GemConfirmError {
     if !hashes.is_empty() {
         return GemConfirmError::PartialBroadcast { hashes, msg: error.to_string() };
     }
     match error {
         GatewayError::Offline => GemConfirmError::Offline,
         GatewayError::NetworkError { msg } => GemConfirmError::Network { msg },
-        GatewayError::SignerError { error: SignerError::InsufficientFunds } => GemConfirmError::InsufficientNetworkFee {
-            asset: Asset::from_chain(chain),
-            requirement: None,
-        },
         error => GemConfirmError::Broadcast { msg: error.to_string() },
     }
 }
@@ -631,9 +627,9 @@ mod tests {
             GemConfirmErrorDisplay::DustThreshold { chain: Chain::Bitcoin },
             "dust found while loading the fee shows the dust explanation, as it does at signing"
         );
-        assert_eq!(broadcast_error(Chain::Bitcoin, vec![], GatewayError::Offline), GemConfirmError::Offline);
+        assert_eq!(broadcast_error(vec![], GatewayError::Offline), GemConfirmError::Offline);
         assert_eq!(
-            broadcast_error(Chain::Bitcoin, vec!["h1".to_string()], GatewayError::Offline),
+            broadcast_error(vec!["h1".to_string()], GatewayError::Offline),
             GemConfirmError::PartialBroadcast {
                 hashes: vec!["h1".to_string()],
                 msg: GatewayError::Offline.to_string(),
@@ -643,28 +639,20 @@ mod tests {
             load_error(&transfer, GatewayError::PlatformError { msg: "dust".to_string() }),
             GemConfirmError::Load { msg: "Platform error: dust".to_string() }
         );
+        assert_eq!(broadcast_error(vec![], GatewayError::NetworkError { msg: "offline".to_string() }), GemConfirmError::Network { msg: "offline".to_string() });
         assert_eq!(
-            broadcast_error(Chain::Bitcoin, vec![], GatewayError::NetworkError { msg: "offline".to_string() }),
-            GemConfirmError::Network { msg: "offline".to_string() }
-        );
-        assert_eq!(
-            broadcast_error(Chain::Bitcoin, vec![], GatewayError::PlatformError { msg: "rejected".to_string() }),
+            broadcast_error(vec![], GatewayError::PlatformError { msg: "rejected".to_string() }),
             GemConfirmError::Broadcast {
                 msg: GatewayError::PlatformError { msg: "rejected".to_string() }.to_string(),
             },
             "a send the network refused before accepting anything is a plain broadcast failure"
         );
         assert_eq!(
-            broadcast_error(Chain::Bitcoin, vec!["h1".to_string()], GatewayError::NetworkError { msg: "offline".to_string() }),
+            broadcast_error(vec!["h1".to_string()], GatewayError::NetworkError { msg: "offline".to_string() }),
             GemConfirmError::PartialBroadcast {
                 hashes: vec!["h1".to_string()],
                 msg: GatewayError::NetworkError { msg: "offline".to_string() }.to_string(),
             }
-        );
-        assert_eq!(
-            broadcast_error(Chain::Solana, vec![], map_network_error(Box::new(SignerError::InsufficientFunds))),
-            GemConfirmError::InsufficientNetworkFee { asset: Asset::mock_sol(), requirement: None },
-            "a send the node refused for lack of funds asks for the network coin"
         );
     }
 }

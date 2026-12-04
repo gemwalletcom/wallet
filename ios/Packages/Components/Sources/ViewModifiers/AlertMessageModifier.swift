@@ -27,7 +27,7 @@ struct AlertMessageModifier: ViewModifier {
                         }
                     }
                 },
-                message: { Text(.init(alertMessage?.message ?? "")) },
+                message: { Text(alertMessage?.message ?? "") },
             )
     }
 }

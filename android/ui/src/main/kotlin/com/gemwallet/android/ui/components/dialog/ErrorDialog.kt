@@ -7,7 +7,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.gemwallet.android.ui.R
-import com.gemwallet.android.ui.components.parseMarkdownToAnnotatedString
 
 @Composable
 fun ErrorDialog(message: String?, onDismiss: () -> Unit, title: String? = null) {
@@ -22,6 +21,6 @@ fun ErrorDialog(message: String?, onDismiss: () -> Unit, title: String? = null) 
             }
         },
         title = title?.let { { Text(it) } },
-        text = { Text(parseMarkdownToAnnotatedString(message)) },
+        text = { Text(message) },
     )
 }
