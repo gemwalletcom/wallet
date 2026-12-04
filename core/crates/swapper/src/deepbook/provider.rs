@@ -4,7 +4,7 @@ use super::{
     tx_builder,
 };
 use crate::{
-    QuoteDataInput, ProviderType, Quote, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperQuoteData,
+    ProviderType, Quote, QuoteDataInput, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperQuoteData,
     sui_swap::{self, coin_type, discovery_pairs, fee_side, is_move_abort, route_paths, upgraded_error},
 };
 use async_trait::async_trait;
@@ -68,7 +68,7 @@ impl Swapper for Deepbook {
             .map_err(SwapperError::transaction_error)?;
         let referral_fee = quote.request.on_chain_referral_fee();
 
-        sui_swap::build_quote_data(&self.sui_client, transaction.gas_coin_total, |gas_budget| {
+        sui_swap::build_quote_data(&self.sui_client, quote, &transaction, |gas_budget| {
             tx_builder::build_swap_transaction(quote, &route, &referral_fee, &transaction.with_gas_budget(gas_budget), &input_coins)
         })
         .await

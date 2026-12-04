@@ -1,12 +1,13 @@
-use std::{collections::HashMap, error::Error};
+use std::error::Error;
 
 #[cfg(feature = "rpc")]
 use async_trait::async_trait;
 #[cfg(feature = "rpc")]
 use chain_traits::{ChainTransactionLoad, TransactionFeeEstimate, TransactionFeeEstimates};
+use gem_encoding::decode_base64;
 use num_bigint::BigInt;
 use primitives::swap::SwapQuoteDataType;
-use primitives::{AssetId, Chain, FeeRate, GasPriceType, StakeType, TransactionFee, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput, TransferDataExtra};
+use primitives::{AssetId, Chain, FeeRate, StakeType, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput, TransferDataExtra};
 
 use crate::{
     SUI_COIN_TYPE,
@@ -14,7 +15,7 @@ use crate::{
     models::{Coin, GasEstimate, OwnedCoins, SuiObject},
 };
 use crate::{
-    provider::preload_mapper::{map_gas_estimate, map_gas_reservation_context, map_transaction_data, map_transaction_fee_rates},
+    provider::preload_mapper::{map_gas_estimate, map_gas_reservation_context, map_message_bytes, map_prebuilt_estimate, map_prebuilt_transaction, map_transaction_fee, map_transaction_fee_rates, map_transaction_plan},
     rpc::{
         SuiClient, SuiProvider,
         mapper::{map_balance, map_coins, map_dry_run, map_object, map_reference_gas_price},
@@ -25,6 +26,7 @@ use crate::{
         gas::{requires_address_balance_reservation, reserve_address_balance},
         is_transaction_json,
     },
+    types::Transaction,
 };
 
 #[cfg(feature = "rpc")]
@@ -38,12 +40,22 @@ impl ChainTransactionLoad for SuiProvider {
         let input = self.finish_transaction_json_input(input).await?;
         let (sui_coins, token_coins, objects) = self.get_coins_for_input_type(input.sender_address.as_str(), &input.input_type).await?;
 
-        let estimate_bytes = map_transaction_data(input.clone(), sui_coins.clone(), token_coins.clone(), objects.clone(), ESTIMATION_GAS_BUDGET)?;
-        let fee = self.estimate_fee(&estimate_bytes, &input.gas_price, &sui_coins).await?;
+        let gas_price = input.gas_price.clone();
+        let sui_total = sui_coins.total();
+        let gas_coin_total = (!sui_coins.coins.is_empty()).then(|| sui_coins.coin_total());
 
-        let message_bytes = match estimated_gas_budget(&input.input_type, &fee)? {
-            Some(budget) => map_transaction_data(input, sui_coins, token_coins, objects, budget)?,
-            None => estimate_bytes,
+        let (fee, message_bytes) = match map_prebuilt_transaction(&input.input_type)? {
+            Some(output) => {
+                let estimate = map_prebuilt_estimate(self.estimate_gas(&output.base64_encoded(), gas_coin_total).await?, &input.input_type)?;
+                (map_transaction_fee(estimate.fee, estimate.budget, &gas_price), map_message_bytes(&output))
+            }
+            None => {
+                let plan = map_transaction_plan(input, sui_coins, token_coins, objects)?;
+                let gas_room = plan.gas_room(sui_total);
+                let estimate = self.estimate_gas_within(gas_room, gas_coin_total, |gas_budget| Ok(plan.build(gas_budget)?.base64_encoded())).await?;
+                let gas_budget = estimate.budget_within(gas_room);
+                (map_transaction_fee(estimate.fee, gas_budget, &gas_price), map_message_bytes(&plan.build(gas_budget)?))
+            }
         };
 
         Ok(TransactionLoadData {
@@ -78,25 +90,6 @@ pub(crate) fn map_transaction_fee_estimates(rates: Vec<FeeRate>) -> TransactionF
     }
 }
 
-fn estimated_gas_budget(input_type: &TransactionInputType, fee: &TransactionFee) -> Result<Option<u64>, Box<dyn Error + Send + Sync>> {
-    match input_type {
-        TransactionInputType::Swap { swap_data, .. } => match swap_data.data.data_type {
-            SwapQuoteDataType::Transfer => Ok(Some(fee.gas_limit()?)),
-            SwapQuoteDataType::Contract => Ok(None),
-        },
-        TransactionInputType::Generic { .. } | TransactionInputType::Payment { .. } => Ok(None),
-        TransactionInputType::Transfer { .. }
-        | TransactionInputType::Withdrawal { .. }
-        | TransactionInputType::Deposit { .. }
-        | TransactionInputType::Stake { .. }
-        | TransactionInputType::TokenApprove { .. }
-        | TransactionInputType::TransferNft { .. }
-        | TransactionInputType::Account { .. }
-        | TransactionInputType::Perpetual { .. }
-        | TransactionInputType::Earn { .. } => Ok(Some(fee.gas_limit()?)),
-    }
-}
-
 impl SuiClient {
     pub async fn get_gas_price(&self) -> Result<u64, Box<dyn Error + Send + Sync>> {
         map_reference_gas_price(self.get_epoch(None, Some(FieldMask::from_path_string("reference_gas_price"))).await?)
@@ -118,11 +111,24 @@ impl SuiClient {
     }
 
     pub async fn estimate_gas(&self, tx_data: &str, gas_coin_total: Option<u64>) -> Result<GasEstimate, Box<dyn Error + Send + Sync>> {
-        let simulation = match gas_coin_total {
-            Some(total) if total < ESTIMATION_GAS_BUDGET => self.dry_run_without_gas_coins(tx_data).await?,
-            _ => self.dry_run(tx_data.to_string()).await?,
-        };
-        map_gas_estimate(map_dry_run(simulation)?)
+        let transaction: Transaction = bcs::from_bytes(&decode_base64(tx_data)?)?;
+        match gas_coin_total {
+            Some(total) if total < transaction.gas_payment.budget => self.estimate_gas_without_gas_coins(tx_data).await,
+            _ => map_gas_estimate(map_dry_run(self.dry_run(tx_data.to_string()).await?)?),
+        }
+    }
+
+    pub async fn estimate_gas_within(&self, gas_room: u64, gas_coin_total: Option<u64>, transaction: impl Fn(u64) -> Result<String, Box<dyn Error + Send + Sync>>) -> Result<GasEstimate, Box<dyn Error + Send + Sync>> {
+        let estimate_budget = gas_room.min(ESTIMATION_GAS_BUDGET);
+        match self.estimate_gas(&transaction(estimate_budget)?, gas_coin_total).await.and_then(GasEstimate::successful) {
+            Ok(estimate) => Ok(estimate),
+            Err(_) if gas_room < ESTIMATION_GAS_BUDGET => self.estimate_gas_without_gas_coins(&transaction(ESTIMATION_GAS_BUDGET)?).await?.successful(),
+            Err(error) => Err(error),
+        }
+    }
+
+    async fn estimate_gas_without_gas_coins(&self, tx_data: &str) -> Result<GasEstimate, Box<dyn Error + Send + Sync>> {
+        map_gas_estimate(map_dry_run(self.dry_run_without_gas_coins(tx_data).await?)?)
     }
 
     async fn finish_transaction_json_input(&self, input: TransactionLoadInput) -> Result<TransactionLoadInput, Box<dyn Error + Send + Sync>> {
@@ -172,20 +178,6 @@ impl SuiClient {
         })
     }
 
-    async fn estimate_fee(&self, tx_data: &str, gas_price: &GasPriceType, gas_coins: &OwnedCoins<Coin>) -> Result<TransactionFee, Box<dyn Error + Send + Sync>> {
-        let tx_data_only = tx_data.split('_').next().unwrap_or(tx_data);
-        let gas_coin_total = (!gas_coins.coins.is_empty()).then(|| gas_coins.coin_total());
-        let estimate = self.estimate_gas(tx_data_only, gas_coin_total).await?;
-
-        Ok(TransactionFee {
-            fee: BigInt::from(estimate.fee),
-            gas_price_type: gas_price.clone(),
-            gas_limit: BigInt::from(estimate.budget),
-            options: HashMap::new(),
-            fee_asset: AssetId::from_chain(Chain::Sui),
-        })
-    }
-
     async fn get_coins_for_input_type(&self, address: &str, input_type: &TransactionInputType) -> Result<(OwnedCoins<Coin>, Option<OwnedCoins<Coin>>, Vec<SuiObject>), Box<dyn Error + Send + Sync>> {
         match input_type {
             TransactionInputType::Transfer { asset } | TransactionInputType::Withdrawal { asset } => self.get_transfer_coins(address, asset.id.token_id.as_deref()).await,
@@ -225,7 +217,6 @@ impl SuiClient {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::{Asset, SwapProvider, swap::SwapData};
 
     #[test]
     fn test_map_transaction_fee_estimates_adds_coin_storage() {
@@ -236,26 +227,6 @@ mod tests {
         assert_eq!(fee(&estimates.transfer, primitives::FeePriority::Fast), BigInt::from(1_188_000));
         assert_eq!(fee(estimates.token_transfer.as_deref().unwrap(), primitives::FeePriority::Normal), BigInt::from(1_098_000));
         assert_eq!(fee(estimates.swap.as_deref().unwrap(), primitives::FeePriority::Normal), BigInt::from(2_088_000));
-    }
-
-    #[test]
-    fn test_swap_gas_budget_depends_on_transaction_type() {
-        let transfer = TransactionInputType::Swap {
-            from_asset: Asset::from_chain(Chain::Sui),
-            to_asset: Asset::from_chain(Chain::Ton),
-            swap_data: SwapData::mock_transfer(SwapProvider::SwapsXyz, "2000000000", "1", "deposit"),
-        };
-        let contract = TransactionInputType::Swap {
-            from_asset: Asset::from_chain(Chain::Sui),
-            to_asset: Asset::from_chain(Chain::Sui),
-            swap_data: SwapData::mock_with_provider_data(SwapProvider::CetusClmm, "contract transaction", None),
-        };
-        let fee = TransactionFee {
-            gas_limit: BigInt::from(1_000_000),
-            ..TransactionFee::mock()
-        };
-        assert_eq!(estimated_gas_budget(&transfer, &fee).unwrap(), Some(1_000_000));
-        assert_eq!(estimated_gas_budget(&contract, &fee).unwrap(), None);
     }
 }
 
@@ -270,7 +241,8 @@ mod chain_integration_tests {
     use gem_encoding::decode_base64;
     use num_bigint::BigUint;
     use primitives::hex;
-    use primitives::{Asset, Chain, Delegation, DelegationState, FeePriority, StakeType, TransactionLoadInput};
+    use primitives::swap::SwapData;
+    use primitives::{Asset, Chain, Delegation, DelegationState, FeePriority, StakeType, SwapProvider, TransactionLoadInput};
 
     #[tokio::test]
     async fn test_sui_get_transaction_fee_rates() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -306,6 +278,36 @@ mod chain_integration_tests {
 
         assert!(client.dry_run(transaction.clone()).await.and_then(map_dry_run).is_err());
         assert_eq!(map_dry_run(client.dry_run_without_gas_coins(&transaction).await?)?.effects.status.status, "success");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_sui_contract_swap_with_stale_gas_coin_fails_to_load() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let client = create_sui_test_client();
+        let transaction = encode_transfer(&TransferInput {
+            sender: TEST_ADDRESS.to_string(),
+            recipient: TEST_ADDRESS.to_string(),
+            amount: 1_000,
+            coins: OwnedCoins::mock_sui(),
+            send_max: false,
+            gas: Gas {
+                budget: 5_000_000,
+                price: client.get_gas_price().await?,
+            },
+        })?
+        .base64_encoded();
+        let input = TransactionLoadInput {
+            sender_address: TEST_ADDRESS.to_string(),
+            input_type: TransactionInputType::Swap {
+                from_asset: Asset::from_chain(Chain::Sui),
+                to_asset: Asset::from_chain(Chain::Sui),
+                swap_data: SwapData::mock_with_provider_data(SwapProvider::CetusClmm, &transaction, None),
+            },
+            ..TransactionLoadInput::mock()
+        };
+
+        assert!(client.get_transaction_load(input).await.is_err());
 
         Ok(())
     }
