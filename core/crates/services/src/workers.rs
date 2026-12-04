@@ -137,7 +137,7 @@ pub struct PerpetualJobs {
 
 impl PerpetualJobs {
     pub fn classifier(&self, chain: Chain) -> PerpetualPositionClassifier {
-        PerpetualPositionClassifier::new(chain, self.providers.clone(), self.addresses.clone(), self.classifier_config)
+        PerpetualPositionClassifier::new(chain, self.providers.clone(), self.repository.clone(), self.subscription_lookup.clone(), self.addresses.clone(), self.classifier_config)
     }
 
     pub fn observer(&self, chain: Chain) -> PerpetualPositionObserver {
@@ -145,7 +145,7 @@ impl PerpetualJobs {
     }
 
     pub fn address_refresher(&self) -> PerpetualAddressRefresher {
-        PerpetualAddressRefresher::new(self.providers.clone(), self.repository.clone(), self.subscription_lookup.clone(), self.addresses.clone())
+        PerpetualAddressRefresher::new(self.providers.clone(), self.repository.clone())
     }
 }
 

@@ -1,17 +1,26 @@
 use diesel::{prelude::*, upsert::excluded};
-use primitives::DateTime;
 use primitives::perpetual::PerpetualAddress;
+use primitives::{DateTime, PerpetualProvider};
 
 use crate::models::NewPerpetualAddressRow;
-use crate::schema::perpetuals_addresses;
-use crate::sql_types::DateTimeRow;
+use crate::schema::{perpetuals_addresses, wallets_addresses};
+use crate::sql_types::{DateTimeRow, PerpetualProviderRow};
 use crate::{DatabaseClient, DatabaseError, WalletsRepository};
 
 pub trait PerpetualsAddressesRepository {
+    fn get_perpetual_addresses(&mut self, provider: PerpetualProvider) -> Result<Vec<String>, DatabaseError>;
     fn set_perpetual_addresses(&mut self, addresses: Vec<PerpetualAddress>) -> Result<usize, DatabaseError>;
 }
 
 impl PerpetualsAddressesRepository for DatabaseClient {
+    fn get_perpetual_addresses(&mut self, provider: PerpetualProvider) -> Result<Vec<String>, DatabaseError> {
+        Ok(perpetuals_addresses::table
+            .inner_join(wallets_addresses::table)
+            .filter(perpetuals_addresses::provider.eq(PerpetualProviderRow::from(provider)))
+            .select(wallets_addresses::address)
+            .load(&mut self.connection)?)
+    }
+
     fn set_perpetual_addresses(&mut self, addresses: Vec<PerpetualAddress>) -> Result<usize, DatabaseError> {
         if addresses.is_empty() {
             return Ok(0);
@@ -40,11 +49,8 @@ impl PerpetualsAddressesRepository for DatabaseClient {
 
 #[cfg(all(test, feature = "database_integration_tests"))]
 mod database_integration_tests {
-    use primitives::{DateTime, PerpetualProvider};
-
     use super::*;
     use crate::Database;
-    use crate::schema::wallets_addresses;
 
     #[tokio::test]
     async fn test_set_perpetual_addresses_keeps_unsubscribed_accounts_and_creation_time() {
@@ -99,5 +105,26 @@ mod database_integration_tests {
             })
             .await
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn test_get_perpetual_addresses_returns_referred_addresses() {
+        let database = Database::mock();
+        let address = PerpetualAddress {
+            provider: PerpetualProvider::Hypercore,
+            address: "0x0000000000000000000000000000000000000002".to_string(),
+            referred_at: DateTime::from_timestamp(1),
+            cumulative_volume_usd: 0.0,
+            cumulative_referral_earned_usd: 0.0,
+        };
+        let addresses = database
+            .transaction(move |client| {
+                client.set_perpetual_addresses(vec![address])?;
+                client.get_perpetual_addresses(PerpetualProvider::Hypercore)
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(addresses, vec!["0x0000000000000000000000000000000000000002".to_string()]);
     }
 }

@@ -8,6 +8,9 @@ use futures::{StreamExt, stream};
 use gem_tracing::{error_with_fields, info_with_fields};
 use primitives::{Chain, PerpetualPosition};
 
+use super::repository::Repository;
+use crate::subscriptions::SubscriptionLookup;
+
 #[derive(Clone, Copy)]
 pub struct PerpetualPositionClassifierConfig {
     pub trigger_bps: i64,
@@ -18,17 +21,26 @@ pub struct PerpetualPositionClassifierConfig {
 pub struct PerpetualPositionClassifier {
     chain: Chain,
     providers: Arc<ChainProviders>,
+    repository: Arc<dyn Repository>,
+    subscription_lookup: Arc<SubscriptionLookup>,
     addresses: CacherClient,
     config: PerpetualPositionClassifierConfig,
 }
 
 impl PerpetualPositionClassifier {
-    pub fn new(chain: Chain, providers: Arc<ChainProviders>, addresses: CacherClient, config: PerpetualPositionClassifierConfig) -> Self {
-        Self { chain, providers, addresses, config }
+    pub(crate) fn new(chain: Chain, providers: Arc<ChainProviders>, repository: Arc<dyn Repository>, subscription_lookup: Arc<SubscriptionLookup>, addresses: CacherClient, config: PerpetualPositionClassifierConfig) -> Self {
+        Self {
+            chain,
+            providers,
+            repository,
+            subscription_lookup,
+            addresses,
+            config,
+        }
     }
 
     pub async fn classify(&self) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        let addresses = self.addresses.addresses(self.chain, PerpetualAddressTier::Tracked).await?;
+        let addresses = tracked_addresses(self.chain, self.repository.as_ref(), &self.subscription_lookup).await?;
         let current_active = self.get_address_set(PerpetualAddressTier::Active).await?;
         let current_priority = self.get_address_set(PerpetualAddressTier::Priority).await?;
 
@@ -85,6 +97,13 @@ impl PerpetualPositionClassifier {
     }
 }
 
+async fn tracked_addresses(chain: Chain, repository: &dyn Repository, subscription_lookup: &SubscriptionLookup) -> Result<Vec<String>, Box<dyn Error + Send + Sync>> {
+    let provider = chain.perpetual_provider().ok_or_else(|| format!("perpetuals unsupported on {chain}"))?;
+    let candidates = repository.get_perpetual_addresses(provider).await?;
+    let subscribed = subscription_lookup.get(chain, candidates).await?;
+    Ok(subscribed.into_iter().map(|subscription| subscription.address).collect::<HashSet<_>>().into_iter().collect())
+}
+
 fn bps_to_ratio(bps: i64) -> f64 {
     bps as f64 / 10_000.0
 }
@@ -113,7 +132,38 @@ fn relative_distance(current: f64, target: f64) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::{PerpetualOrderType, PerpetualTriggerOrder};
+    use crate::ConfigCacher;
+    use crate::testkit::{MemoryConfigRepository, MemorySubscriptionAddressCacher, MemorySubscriptionRepository};
+    use primitives::perpetual::PerpetualAddress;
+    use primitives::{DeviceSubscription, PerpetualOrderType, PerpetualProvider, PerpetualTriggerOrder};
+    use storage::DatabaseError;
+
+    struct ReferredAddresses(Vec<String>);
+
+    #[async_trait::async_trait]
+    impl Repository for ReferredAddresses {
+        async fn get_perpetual_addresses(&self, _provider: PerpetualProvider) -> Result<Vec<String>, DatabaseError> {
+            Ok(self.0.clone())
+        }
+
+        async fn set_perpetual_addresses(&self, addresses: Vec<PerpetualAddress>) -> Result<usize, DatabaseError> {
+            Ok(addresses.len())
+        }
+    }
+
+    #[tokio::test]
+    async fn test_tracked_addresses_are_subscribed_referrals() {
+        let repository = ReferredAddresses(vec!["0x1".to_string(), "0x2".to_string()]);
+        let subscriptions = Arc::new(MemorySubscriptionRepository::default());
+        let subscription = DeviceSubscription {
+            chain: Chain::HyperCore,
+            ..DeviceSubscription::mock("0x1")
+        };
+        subscriptions.set_subscriptions(vec![subscription.clone(), subscription]);
+        let lookup = SubscriptionLookup::new(subscriptions, Arc::new(MemorySubscriptionAddressCacher::default()), Arc::new(ConfigCacher::new(Arc::new(MemoryConfigRepository::new()))));
+
+        assert_eq!(tracked_addresses(Chain::HyperCore, &repository, &lookup).await.unwrap(), vec!["0x1".to_string()]);
+    }
 
     #[test]
     fn test_near_liquidation() {

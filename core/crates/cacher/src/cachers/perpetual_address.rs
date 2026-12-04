@@ -6,7 +6,6 @@ use crate::{CacheKey, CacherClient};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PerpetualAddressTier {
-    Tracked,
     Active,
     Priority,
 }
@@ -31,7 +30,6 @@ impl CacherClient {
 
 fn tier_key(chain: &Chain, tier: PerpetualAddressTier) -> CacheKey<'_> {
     match tier {
-        PerpetualAddressTier::Tracked => CacheKey::PerpetualTrackedAddresses(chain.as_ref()),
         PerpetualAddressTier::Active => CacheKey::PerpetualActiveAddresses(chain.as_ref()),
         PerpetualAddressTier::Priority => CacheKey::PerpetualPriorityAddresses(chain.as_ref()),
     }
