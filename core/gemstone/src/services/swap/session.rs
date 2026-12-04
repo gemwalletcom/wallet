@@ -734,6 +734,7 @@ mod tests {
     use crate::services::swap::testkit::mock_asset_data;
     use num_bigint::BigUint;
     use primitives::{Asset, Chain, DateTime, Price, PriceProvider};
+    use swapper::SwapperQuoteAsset;
 
     fn view(session: &GemSwapSession, available: u64) -> GemSwapViewState {
         session.view_state(Some(mock_asset_data(Chain::Ethereum, available)), Some(mock_asset_data(Chain::Solana, 0)), Currency::USD)
@@ -979,11 +980,20 @@ mod tests {
 
     #[test]
     fn test_the_receive_amount_is_the_selected_quote_in_the_receive_asset_units() {
-        let ready = GemSwapSession::mock_ready();
-        let quote = ready.quote().unwrap();
-        let amount = receive_amount(&quote);
+        let quote = GemSwapSession::mock_ready().quote().unwrap();
+        let request = quote.request.clone();
+        let eth_to_usdc = SwapperQuote {
+            to_value: BigUint::from(11_000_000u32),
+            request: SwapperQuoteRequest {
+                from_asset: SwapperQuoteAsset { decimals: 18, ..request.from_asset },
+                to_asset: SwapperQuoteAsset { decimals: 6, ..request.to_asset },
+                ..request
+            },
+            ..quote
+        };
+        let amount = receive_amount(&eth_to_usdc);
 
-        assert_eq!(amount.value, BigNumberFormatter::f64_value(&quote.to_value, quote.request.to_asset.decimals));
+        assert_eq!(amount.value, 11.0);
         assert_eq!(amount.unit, crate::formatted_number::GemNumberUnit::Plain, "the receive field shows the number without a symbol");
         assert!(GemSwapSession::default().view_state(None, None, Currency::USD).receive_amount.is_none());
     }
