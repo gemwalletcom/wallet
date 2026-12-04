@@ -87,10 +87,6 @@ impl GemPreferencesService {
         self.store.get(PUSH_NOTIFICATIONS_ENABLED.to_string()).as_deref() == Some("true")
     }
 
-    pub fn set_push_notifications_enabled(&self, enabled: bool) -> Result<(), GemServiceError> {
-        self.store.set(PUSH_NOTIFICATIONS_ENABLED.to_string(), enabled.to_string())
-    }
-
     pub fn is_perpetual_enabled(&self) -> bool {
         rules::flag(self.store.get(IS_PERPETUAL_ENABLED.to_string()))
     }
@@ -169,6 +165,10 @@ impl GemPreferencesService {
 }
 
 impl GemPreferencesService {
+    pub fn set_push_notifications_enabled(&self, enabled: bool) -> Result<(), GemServiceError> {
+        self.store.set(PUSH_NOTIFICATIONS_ENABLED.to_string(), enabled.to_string())
+    }
+
     pub fn should_ask_notifications(&self) -> bool {
         let last_asked_at = self.notifications_asked_at().unwrap_or(0);
         rules::should_ask_notifications(self.is_push_notifications_declined(), last_asked_at, unix_seconds().unwrap_or(last_asked_at))
