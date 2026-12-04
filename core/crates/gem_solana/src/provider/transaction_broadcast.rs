@@ -6,14 +6,17 @@ use gem_client::Client;
 use primitives::BroadcastOptions;
 
 use crate::{
-    provider::{BroadcastProvider, transaction_broadcast_mapper::map_transaction_broadcast_response_from_str},
+    provider::{
+        BroadcastProvider,
+        transaction_broadcast_mapper::{map_transaction_broadcast_error, map_transaction_broadcast_response_from_str},
+    },
     rpc::SolanaProvider,
 };
 
 #[async_trait]
 impl<C: Client + Clone> ChainTransactionBroadcast for SolanaProvider<C> {
     async fn transaction_broadcast(&self, data: String, options: BroadcastOptions) -> Result<String, Box<dyn Error + Sync + Send>> {
-        let response = self.broadcast_transaction(data, Some(options.skip_preflight)).await?;
+        let response = self.broadcast_transaction(data, Some(options.skip_preflight)).await.map_err(map_transaction_broadcast_error)?;
         Ok(response)
     }
 }

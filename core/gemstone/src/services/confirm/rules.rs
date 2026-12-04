@@ -161,7 +161,7 @@ impl ConfirmInput for TransactionInputType {
 
     fn broadcast_options(&self) -> BroadcastOptions {
         match (self.get_asset().chain(), self) {
-            (Chain::Solana, Self::Swap { .. } | Self::Generic { .. }) => BroadcastOptions { skip_preflight: true },
+            (Chain::Solana, Self::Generic { .. }) => BroadcastOptions { skip_preflight: true },
             _ => BroadcastOptions { skip_preflight: false },
         }
     }
@@ -1457,7 +1457,7 @@ mod tests {
             swap_data: SwapData::mock(),
         };
 
-        assert!(swap.broadcast_options().skip_preflight);
+        assert!(!swap.broadcast_options().skip_preflight);
         assert!(!transfer.broadcast_options().skip_preflight);
         assert!(!approve.broadcast_options().skip_preflight);
         assert!(!stake.broadcast_options().skip_preflight);

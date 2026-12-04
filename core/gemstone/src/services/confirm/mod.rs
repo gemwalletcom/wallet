@@ -240,7 +240,7 @@ impl GemConfirmService {
             match self.gateway.transaction_broadcast(chain, transaction.data.clone(), options.clone()).await {
                 Ok(hash) => hashes.push(hash),
                 Err(error) => {
-                    return Err(error::broadcast_error(hashes, error));
+                    return Err(error::broadcast_error(chain, hashes, error));
                 }
             }
             if index < transactions.len() - 1 && delay > 0 {
