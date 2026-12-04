@@ -90,9 +90,9 @@ doc = "docs/ARCHITECTURE.md § 14"
 why = "The notification permission prompt starts only where it is marked on SystemPrompt."
 kind = "forbid"
 files = "apps"
-allowed = ["ios/Packages/GemstoneServices/Sources/Notifications/PushNotificationService.swift"]
+allowed = ["ios/Packages/GemstoneServices/Sources/Notifications/NotificationPermissions.swift"]
 pattern = '\.requestAuthorization\((?!\s*for:)'
-message = "asks for notification permission outside PushNotificationEnablerService"
+message = "asks for notification permission outside GemstoneNotificationPermissions"
 examples = { violates = ["center.requestAuthorization(options: [.alert])"], passes = ["store.requestAuthorization(for: .photos)"] }
 
 [[rule]]

@@ -155,7 +155,7 @@ impl GemPreferencesService {
     }
 
     pub fn notification_prompt(&self, is_granted: bool) -> rules::GemNotificationPrompt {
-        rules::notification_prompt(is_granted, !self.should_ask_notifications())
+        rules::notification_prompt(is_granted, self.notifications_asked_at().is_some())
     }
 
     #[uniffi::constructor]
@@ -170,8 +170,12 @@ impl GemPreferencesService {
 
 impl GemPreferencesService {
     pub fn should_ask_notifications(&self) -> bool {
-        let last_asked_at: u64 = self.store.get(NOTIFICATIONS_ASKED_AT.to_string()).and_then(|value| value.parse().ok()).unwrap_or(0);
+        let last_asked_at = self.notifications_asked_at().unwrap_or(0);
         rules::should_ask_notifications(self.is_push_notifications_declined(), last_asked_at, unix_seconds().unwrap_or(last_asked_at))
+    }
+
+    fn notifications_asked_at(&self) -> Option<u64> {
+        self.store.get(NOTIFICATIONS_ASKED_AT.to_string()).and_then(|value| value.parse().ok())
     }
 
     pub fn set_notifications_asked(&self) -> Result<(), GemServiceError> {
@@ -447,6 +451,18 @@ mod tests {
 
         service.clear().unwrap();
         assert_eq!(count(), 4);
+    }
+
+    #[test]
+    fn test_a_shown_prompt_opens_settings_even_after_the_re_ask_wait() {
+        let service = GemPreferencesService::new(Arc::new(MemoryPreferencesStore::default()));
+
+        assert_eq!(service.notification_prompt(false), rules::GemNotificationPrompt::Request);
+
+        service.set_notifications_asked_days_ago(31);
+
+        assert!(service.should_ask_notifications());
+        assert_eq!(service.notification_prompt(false), rules::GemNotificationPrompt::OpenSettings, "the system shows its prompt once");
     }
 
     #[test]
