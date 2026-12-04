@@ -5,8 +5,10 @@ use std::sync::Arc;
 
 use crate::services::banner::GemNotificationPermissions;
 use crate::services::device::GemDeviceService;
+use crate::services::error::GemServiceError;
 use crate::services::error_text::GemErrorText;
 use crate::services::preferences::GemPreferencesService;
+use crate::services::preferences::rules::GemNotificationPrompt;
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum GemPushResult {
@@ -40,7 +42,15 @@ impl GemNotificationsService {
     }
 
     pub async fn ask_to_enable(&self) -> Option<GemPushState> {
-        if !self.permissions.is_available() || self.is_active().await || !self.preferences.should_ask_notifications() {
+        if !self.permissions.is_available() || !self.preferences.should_ask_notifications() {
+            return None;
+        }
+        let offer = match self.preferences.notification_prompt(self.permissions.is_granted().await) {
+            GemNotificationPrompt::Enable => !self.is_enabled(),
+            GemNotificationPrompt::Request => true,
+            GemNotificationPrompt::OpenSettings => false,
+        };
+        if !offer {
             return None;
         }
         Some(self.set_enabled(true).await)
@@ -52,9 +62,7 @@ impl GemNotificationsService {
     }
 
     pub async fn set_enabled(&self, enabled: bool) -> GemPushState {
-        let state = self.push_state(enabled).await;
-        let _ = self.preferences.set_notifications_asked();
-        state
+        self.push_state(enabled).await
     }
 }
 
@@ -66,7 +74,7 @@ impl GemNotificationsService {
     async fn push_state(&self, enabled: bool) -> GemPushState {
         let wanted = enabled && self.permissions.is_available();
         if wanted {
-            match self.permissions.request_permissions_or_open_settings().await {
+            match request_notification_permission(self.permissions.as_ref(), &self.preferences).await {
                 Ok(true) => {}
                 Ok(false) => {
                     let _ = self.device.set_push_enabled(true).await;
@@ -84,6 +92,12 @@ impl GemNotificationsService {
     async fn state(&self, result: GemPushResult) -> GemPushState {
         GemPushState { is_enabled: self.is_active().await, result }
     }
+}
+
+pub(crate) async fn request_notification_permission(permissions: &dyn GemNotificationPermissions, preferences: &GemPreferencesService) -> Result<bool, GemServiceError> {
+    let granted = permissions.request_permissions_or_open_settings().await?;
+    preferences.set_notifications_asked()?;
+    Ok(granted)
 }
 
 #[cfg(test)]
@@ -168,6 +182,21 @@ mod tests {
             assert!(!service.preferences.should_ask_notifications(), "the ask is recorded, so the 30-day wait applies");
 
             assert!(service.ask_to_enable().await.is_none(), "opening support or adding a wallet within the wait does not ask again");
+            assert_eq!(permissions.requests.load(Ordering::SeqCst), 1);
+        })
+    }
+
+    #[test]
+    fn test_after_the_wait_a_refused_prompt_is_not_offered_again() {
+        block_on(async {
+            let permissions = Arc::new(MemoryNotificationPermissions::default());
+            permissions.available.store(true, Ordering::SeqCst);
+            let service = service(503, permissions.clone());
+
+            assert_eq!(service.ask_to_enable().await.map(|state| state.result), Some(GemPushResult::PermissionDenied));
+            service.preferences.set_notifications_asked_days_ago(31);
+
+            assert!(service.ask_to_enable().await.is_none(), "only the system settings can turn notifications on now, so nothing is asked unprompted");
             assert_eq!(permissions.requests.load(Ordering::SeqCst), 1);
         })
     }

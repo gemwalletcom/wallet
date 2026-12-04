@@ -101,8 +101,7 @@ struct ServicesFactory {
             avatar: avatarService,
             securePreferences: gatewaySecurePreferences,
         )
-        let pushNotificationEnablerService = PushNotificationEnablerService(preferencesService: preferencesService, systemPrompt: storages.systemPrompt)
-        let notificationPermissions = GemstoneNotificationPermissions(service: pushNotificationEnablerService)
+        let notificationPermissions = GemstoneNotificationPermissions(preferencesService: preferencesService, systemPrompt: storages.systemPrompt)
         let priceAlertService = Gemstone.GemPriceAlertService(
             api: deviceApiClient,
             preferences: preferencesService,
