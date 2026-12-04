@@ -198,14 +198,6 @@ impl SignerInput {
     pub fn new(input: TransactionLoadInput, fee: TransactionFee) -> Self {
         Self { input, fee }
     }
-
-    pub fn swap_gas_limit(&self) -> Result<u64, SignerError> {
-        let swap_data = &self.input_type.get_swap_data()?.data;
-        match &swap_data.approval {
-            Some(_) => swap_data.gas_limit.as_ref().and_then(|gas_limit| gas_limit.parse().ok()).ok_or_else(|| SignerError::invalid_input("missing swap gas limit")),
-            None => self.fee.gas_limit(),
-        }
-    }
 }
 
 impl Deref for SignerInput {

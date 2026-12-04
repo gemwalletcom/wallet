@@ -1,15 +1,12 @@
 mod transaction;
 
 use primitives::hex;
-use std::str::FromStr;
 
-use alloy_primitives::Address;
-use gem_evm::encode::{encode_erc20_approve_max_value, encode_erc20_transfer};
 use gem_evm::signer::EvmChainSigner;
-use num_bigint::BigUint;
-use primitives::{Chain, ChainSigner, SignerError, SignerInput, decode_hex, swap::SwapQuoteDataType};
+use gem_evm::transaction_params::transaction_calls;
+use primitives::{ChainSigner, SignerError, SignerInput, swap::SwapQuoteDataType};
 
-use transaction::{TempoTransaction, TransactionCall};
+use transaction::TempoTransaction;
 
 pub struct TempoSigner;
 
@@ -19,42 +16,22 @@ impl ChainSigner for TempoSigner {
     }
 
     fn sign_token_transfer(&self, input: &SignerInput, private_key: &[u8]) -> Result<String, SignerError> {
-        let token_id = input.input_type.get_asset().id.get_token_id()?;
-        let transfer_call = TransactionCall::new(token_id, encode_erc20_transfer(&input.destination_address, &input.value_as_bigint())?)?;
-        sign_calls(input, vec![transfer_call], input.fee.gas_limit()?, private_key)
+        sign_transaction(input, private_key)
     }
 
     fn sign_token_approval(&self, input: &SignerInput, private_key: &[u8]) -> Result<String, SignerError> {
-        let approval = input.input_type.get_approval_data()?;
-        let approve_call = TransactionCall::new(&approval.token, encode_erc20_approve_max_value(&approval.spender)?)?;
-        sign_calls(input, vec![approve_call], input.fee.gas_limit()?, private_key)
+        sign_transaction(input, private_key)
     }
 
     fn sign_swap(&self, input: &SignerInput, private_key: &[u8]) -> Result<Vec<String>, SignerError> {
-        let swap_data = &input.input_type.get_swap_data()?.data;
-        match swap_data.data_type {
+        match input.input_type.get_swap_data()?.data.data_type {
             SwapQuoteDataType::Transfer => SignerError::invalid_input_err("unsupported Tempo transfer swap"),
-            SwapQuoteDataType::Contract => {
-                require_zero_call_value(&swap_data.value)?;
-                let swap_gas_limit = input.swap_gas_limit()?;
-                let swap_call = TransactionCall::new(&swap_data.to, decode_hex(&swap_data.data)?)?;
-                let (calls, gas_limit) = match &swap_data.approval {
-                    Some(approval) => {
-                        let approve_call = TransactionCall::new(&approval.token, encode_erc20_approve_max_value(&approval.spender)?)?;
-                        (vec![approve_call, swap_call], input.fee.gas_limit()? + swap_gas_limit)
-                    }
-                    None => (vec![swap_call], swap_gas_limit),
-                };
-                Ok(vec![sign_calls(input, calls, gas_limit, private_key)?])
-            }
+            SwapQuoteDataType::Contract => Ok(vec![sign_transaction(input, private_key)?]),
         }
     }
 
     fn sign_data(&self, input: &SignerInput, private_key: &[u8]) -> Result<String, SignerError> {
-        let extra = input.input_type.get_generic_data()?;
-        require_zero_call_value(&input.value)?;
-        let call = TransactionCall::new(&extra.to, extra.data.clone().unwrap_or_default())?;
-        sign_calls(input, vec![call], input.fee.gas_limit()?, private_key)
+        sign_transaction(input, private_key)
     }
 
     fn sign_message(&self, message: &[u8], private_key: &[u8]) -> Result<String, SignerError> {
@@ -62,32 +39,9 @@ impl ChainSigner for TempoSigner {
     }
 }
 
-fn sign_calls(input: &SignerInput, calls: Vec<TransactionCall>, gas_limit: u64, private_key: &[u8]) -> Result<String, SignerError> {
-    let transaction = TempoTransaction {
-        chain_id: input.metadata.get_chain_id_u64()?,
-        max_priority_fee_per_gas: input.fee.priority_fee_u64()?.into(),
-        max_fee_per_gas: input.fee.gas_price_u64()?.into(),
-        gas_limit,
-        nonce: input.metadata.get_sequence()?,
-        fee_token: get_fee_token(input)?,
-        calls,
-    };
+fn sign_transaction(input: &SignerInput, private_key: &[u8]) -> Result<String, SignerError> {
+    let transaction = TempoTransaction::from_calls(input, &input.fee, &transaction_calls(input)?)?;
     Ok(hex::encode(transaction.sign(private_key)?))
-}
-
-fn require_zero_call_value(value: &BigUint) -> Result<(), SignerError> {
-    if *value != BigUint::ZERO {
-        return Err(SignerError::invalid_input("Tempo's CALLVALUE is always 0; value must route through a TIP-20 call, not msg.value"));
-    }
-    Ok(())
-}
-
-fn get_fee_token(input: &SignerInput) -> Result<Address, SignerError> {
-    let fee_asset = &input.fee.fee_asset;
-    if fee_asset.chain != Chain::Tempo || input.input_type.get_asset().chain() != Chain::Tempo {
-        return Err(SignerError::invalid_input("mismatched Tempo fee asset"));
-    }
-    Address::from_str(fee_asset.get_token_id()?).map_err(SignerError::from_display)
 }
 
 #[cfg(test)]
@@ -97,8 +51,8 @@ mod tests {
     use gem_evm::constants::TOKEN_TRANSFER_GAS_LIMIT;
     use primitives::testkit::signer_mock::TEST_PRIVATE_KEY;
     use primitives::{
-        Asset, AssetId, AssetType, Chain, TransactionInputType, TransferDataExtra,
-        asset_constants::{TEMPO_BRIDGED_USDC_TOKEN_ID, TEMPO_PATHUSD_TOKEN_ID, TEMPO_USDT0_ASSET_ID, TEMPO_USDT0_TOKEN_ID},
+        Asset, Chain, TransactionInputType, TransferDataExtra,
+        asset_constants::{TEMPO_BRIDGED_USDC_TOKEN_ID, TEMPO_USDT0_ASSET_ID},
         known_assets::{TEMPO_BRIDGED_USDC, TEMPO_PATHUSD},
         swap::{ApprovalData, SwapData, SwapQuoteData},
     };
@@ -158,39 +112,25 @@ mod tests {
             "the fee's gas limit is signed, the one shown and balance-checked"
         );
 
+        let payment = TransactionInputType::mock_payment(
+            TEMPO_PATHUSD.clone(),
+            TransferDataExtra {
+                to: TEMPO_TEST_ROUTER_ADDRESS.to_string(),
+                data: Some(vec![0xab, 0xcd]),
+                ..TransferDataExtra::mock()
+            },
+        );
+        let payment_input = mock_tempo_signer_input(payment, "0", 100_000, TEMPO_USDT0_ASSET_ID.clone());
+        assert_eq!(
+            TempoSigner.sign_data(&payment_input, &TEST_PRIVATE_KEY).unwrap(),
+            "76f88c821079843b9aca008504a817c800830186a0dad994a2dc7d0266f0cc50b3eeaf36c9bfcecff1beea918082abcdc0808080809420c00000000000000000000014f22ca97301eb7380c0b841c04a35dd140d1713a54fcdc2ed189b611f4be76c2e1efa68614b3190375e989b030cbbacd46652c0f4f52166ec832cb3e8639eaf6c7d9a77a349ca837df10c5f1c"
+        );
+
         let value_input = mock_tempo_signer_input(mock_tempo_generic_input(TEMPO_TEST_ROUTER_ADDRESS, vec![0xab, 0xcd]), "1", 100_000, TEMPO_USDT0_ASSET_ID.clone());
         assert_eq!(
             TempoSigner.sign_data(&value_input, &TEST_PRIVATE_KEY).unwrap_err(),
             SignerError::invalid_input("Tempo's CALLVALUE is always 0; value must route through a TIP-20 call, not msg.value")
         );
-    }
-
-    #[test]
-    fn test_get_fee_token() {
-        let usdc = TEMPO_BRIDGED_USDC.clone();
-        let user_token = TEMPO_USDT0_TOKEN_ID;
-
-        let token_input = mock_tempo_swap_input(usdc.clone(), usdc.id.clone(), None);
-        assert_eq!(get_fee_token(&token_input).unwrap(), TEMPO_BRIDGED_USDC_TOKEN_ID.parse::<Address>().unwrap());
-
-        let user_token_input = mock_tempo_swap_input(
-            usdc.clone(),
-            Asset::mock_with_params(Chain::Tempo, Some(user_token.to_string()), "User USD".to_string(), "USD".to_string(), 6, AssetType::TIP20).id,
-            None,
-        );
-        assert_eq!(get_fee_token(&user_token_input).unwrap(), user_token.parse::<Address>().unwrap());
-
-        let pathusd_input = mock_tempo_swap_input(usdc.clone(), TEMPO_PATHUSD.id.clone(), None);
-        assert_eq!(get_fee_token(&pathusd_input).unwrap(), TEMPO_PATHUSD_TOKEN_ID.parse::<Address>().unwrap());
-
-        let native_input = mock_tempo_swap_input(usdc.clone(), AssetId::from_chain(Chain::Tempo), None);
-        assert!(get_fee_token(&native_input).is_err());
-
-        let wrong_chain_input = mock_tempo_swap_input(usdc, AssetId::from_chain(Chain::Ethereum), None);
-        assert!(get_fee_token(&wrong_chain_input).is_err());
-
-        let ethereum_input = mock_tempo_swap_input(Asset::mock_eth(), AssetId::from_chain(Chain::Ethereum), None);
-        assert!(get_fee_token(&ethereum_input).is_err());
     }
 
     #[test]
@@ -210,12 +150,40 @@ mod tests {
             token: TEMPO_BRIDGED_USDC_TOKEN_ID.to_string(),
             ..ApprovalData::mock()
         };
-        let input_with_approval = mock_tempo_swap_input(usdc.clone(), usdc.id, Some(approval));
+        let input_with_approval = mock_tempo_swap_input(usdc.clone(), usdc.id.clone(), Some(approval.clone()));
         assert_eq!(
             signer.sign_swap(&input_with_approval, &TEST_PRIVATE_KEY).unwrap(),
             vec![
                 "76f8eb821079843b9aca008504a817c80083089f08f878f85c9420c000000000000000000000b9537d11c60e8b5080b844095ea7b30000000000000000000000002b5ad5c4795c026514f8317c7a215e218dccd6cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffd994a2dc7d0266f0cc50b3eeaf36c9bfcecff1beea918082abcdc0808080809420c000000000000000000000b9537d11c60e8b5080c0b841eacc212286d3c5c1cb0b71e0ce4b5e7cfef1beddb675a00939c9910854089dc613549c3fd57e4774df9de7714d755c4e9ba1e7c0935adb85a64a1c4a44fd83d41c"
             ]
+        );
+
+        let missing_gas_limit_input = mock_tempo_signer_input(
+            TransactionInputType::mock_swap(
+                usdc.clone(),
+                SwapQuoteData {
+                    approval: Some(approval),
+                    ..SwapQuoteData::mock_contract_call(TEMPO_TEST_ROUTER_ADDRESS, "0", "abcd", None)
+                },
+            ),
+            "0",
+            TOKEN_TRANSFER_GAS_LIMIT,
+            usdc.id.clone(),
+        );
+        assert_eq!(
+            signer.sign_swap(&missing_gas_limit_input, &TEST_PRIVATE_KEY).unwrap_err(),
+            SignerError::invalid_input("missing gas limit for the call after approval")
+        );
+
+        let value_input = mock_tempo_signer_input(
+            TransactionInputType::mock_swap(usdc.clone(), SwapQuoteData::mock_contract_call(TEMPO_TEST_ROUTER_ADDRESS, "1", "abcd", None)),
+            "0",
+            TOKEN_TRANSFER_GAS_LIMIT,
+            usdc.id.clone(),
+        );
+        assert_eq!(
+            signer.sign_swap(&value_input, &TEST_PRIVATE_KEY).unwrap_err(),
+            SignerError::invalid_input("Tempo's CALLVALUE is always 0; value must route through a TIP-20 call, not msg.value")
         );
 
         let pathusd_input = mock_tempo_swap_input(TEMPO_PATHUSD.clone(), TEMPO_PATHUSD.id.clone(), None);

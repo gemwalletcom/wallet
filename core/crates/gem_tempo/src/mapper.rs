@@ -10,7 +10,10 @@ pub(crate) fn map_transaction(transaction: Transaction, receipt: &TransactionRec
     let fee_token = receipt.fee_token.as_deref().ok_or("Missing Tempo fee token")?;
     let fee_asset_id = AssetId::from_token(Chain::Tempo, &ethereum_address_checksum(fee_token)?);
 
+    let asset_id = if transaction.asset_id.is_native() { fee_asset_id.clone() } else { transaction.asset_id };
+
     Ok(Transaction {
+        asset_id,
         fee: scale_fee_to_token_units(receipt.get_fee().into()).try_into()?,
         fee_asset_id,
         ..transaction
@@ -51,6 +54,20 @@ mod tests {
         assert_eq!(metadata.from_value, BigUint::from(200000u64));
         assert_eq!(metadata.to_asset, TEMPO_PATHUSD_ASSET_ID.clone());
         assert_eq!(metadata.to_value, BigUint::from(198979u64));
+    }
+
+    #[test]
+    fn test_map_transaction_contract_call() {
+        let transaction = load_json_rpc_result::<RpcTransaction>(include_str!("../testdata/tempo_contract_call_transaction.json"));
+        let receipt = load_json_rpc_result::<TransactionReceipt>(include_str!("../testdata/tempo_contract_call_transaction_receipt.json"));
+        let fee_asset_id = AssetId::from_token(Chain::Tempo, "0x20c0000000000000000000006a37DA5C996874BE");
+
+        let mapped_transaction = map_tempo_transaction(&transaction, &receipt);
+
+        assert_eq!(mapped_transaction.transaction_type, TransactionType::SmartContractCall);
+        assert_eq!(mapped_transaction.asset_id, fee_asset_id);
+        assert_eq!(mapped_transaction.fee_asset_id, fee_asset_id);
+        assert_eq!(mapped_transaction.value, BigUint::from(0u32));
     }
 
     #[test]
