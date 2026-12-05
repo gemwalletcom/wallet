@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::{collections::HashMap, error::Error};
 
+use cacher::CacherClient;
 use futures::{StreamExt, TryStreamExt, stream};
 use gem_tracing::info_with_fields;
 use nft::NFTChain;
@@ -25,6 +26,7 @@ const CROSS_CHAIN_SOURCE_TYPES: [TransactionType; 3] = [TransactionType::Transfe
 
 pub struct StoreTransactionsConsumer {
     pub(crate) repository: Arc<dyn Repository>,
+    pub perpetual_addresses: CacherClient,
     pub assets: AssetsClient,
     pub stream_producer: Arc<dyn StreamProducerQueue>,
     pub pusher: Pusher,
@@ -82,6 +84,8 @@ impl StoreTransactionsConsumer {
             .values()
             .filter(|transaction| should_publish_transaction(&payload.notification_type, inserted_transaction_ids.contains(&transaction.id)))
             .collect::<Vec<_>>();
+
+        self.perpetual_addresses.add_active_addresses(payload.chain, &perpetual_traders(&subscribed_transactions)).await?;
 
         let notifications = self.get_notifications(config, &subscriptions, &publishable_transactions, &assets, is_notify_devices, &send_addresses).await?;
         let wallet_events = Self::wallet_events(&subscriptions, &subscribed_transactions, &publishable_transactions);
@@ -362,6 +366,17 @@ fn referral_processing_queue(transaction: &Transaction) -> Option<QueueName> {
         | TransactionType::EarnDeposit
         | TransactionType::EarnWithdraw => None,
     }
+}
+
+fn perpetual_traders(subscribed_transactions: &[(&DeviceSubscription, &Transaction)]) -> Vec<String> {
+    let perpetual_types = TransactionType::perpetual_types();
+    subscribed_transactions
+        .iter()
+        .filter(|(_, transaction)| perpetual_types.contains(&transaction.transaction_type))
+        .map(|(subscription, _)| subscription.address.clone())
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect()
 }
 
 fn should_publish_transaction(notification_type: &TransactionNotificationType, is_inserted: bool) -> bool {
@@ -825,5 +840,15 @@ mod tests {
         };
         let result = StoreTransactionsConsumer::unique_subscriptions_per_device(vec![multicoin, other_device]);
         assert_eq!(result.len(), 2);
+    }
+
+    #[test]
+    fn test_perpetual_traders() {
+        let trader = DeviceSubscription::mock("0xtrader");
+        let sender = DeviceSubscription::mock("0xsender");
+        let perpetual = Transaction::mock_with_params(HYPERCORE_PERPETUAL_USDC.id.clone(), TransactionType::PerpetualOpenPosition, BigUint::from(1u32));
+        let transfer = Transaction::mock();
+
+        assert_eq!(perpetual_traders(&[(&trader, &perpetual), (&trader, &perpetual), (&sender, &transfer)]), vec!["0xtrader".to_string()]);
     }
 }

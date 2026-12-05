@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use strum::{AsRefStr, EnumIter, EnumString, IntoEnumIterator};
 
 use crate::chain_config::{ChainConfig, NO_NATIVE_ASSET_RANK, StakeChainConfig, get_chain_config};
-use crate::{AssetId, AssetType, ChainType, FeeUnitType};
+use crate::{AssetId, AssetType, ChainType, FeeUnitType, PerpetualProvider};
 
 #[derive(Copy, Clone, Serialize, Deserialize, EnumIter, AsRefStr, EnumString, PartialEq, Ord, PartialOrd, Eq, Hash, Model)]
 #[model(swift = "Equatable, CaseIterable, Sendable, Hashable")]
@@ -190,7 +190,11 @@ impl Chain {
     }
 
     pub fn perpetual_chains() -> Vec<Self> {
-        vec![Self::HyperCore]
+        PerpetualProvider::iter().map(|provider| provider.chain()).collect()
+    }
+
+    pub fn perpetual_provider(&self) -> Option<PerpetualProvider> {
+        PerpetualProvider::iter().find(|provider| provider.chain() == *self)
     }
 }
 

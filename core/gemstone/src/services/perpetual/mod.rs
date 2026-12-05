@@ -351,7 +351,7 @@ impl GemPerpetualService {
 }
 
 fn provider(chain: Chain) -> Result<PerpetualProvider, GemServiceError> {
-    rules::provider(chain).ok_or_else(|| GemServiceError::Unsupported {
+    chain.perpetual_provider().ok_or_else(|| GemServiceError::Unsupported {
         msg: format!("perpetuals unsupported on {chain}"),
     })
 }

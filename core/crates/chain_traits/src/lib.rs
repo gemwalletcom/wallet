@@ -252,6 +252,10 @@ pub trait ChainPerpetual: Send + Sync {
         Ok(self.get_positions(address).await?.summary.positions)
     }
 
+    async fn has_perpetual_open_orders(&self, _address: String) -> Result<bool, Box<dyn Error + Sync + Send>> {
+        Err("Chain does not support perpetual trading".into())
+    }
+
     async fn get_perpetual_account_mode(&self, _address: String) -> Result<PerpetualAccountMode, Box<dyn Error + Sync + Send>> {
         Err("Chain does not support perpetual trading".into())
     }

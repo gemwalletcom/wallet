@@ -122,7 +122,7 @@ impl GemCandleSession {
     }
 
     pub fn chart(&self, asset: Asset, position: Option<PerpetualPosition>, transactions: Vec<GemTransactionRow>, utc_offset_seconds: i32) -> Option<GemCandleChart> {
-        let provider = rules::provider(asset.chain())?;
+        let provider = asset.chain().perpetual_provider()?;
         let price_decimals = GemPerpetual::new(provider).price_decimals(self.candles.last()?.close, asset.decimals);
         chart::candle_chart(&self.candles, self.period, price_decimals, Currency::USD, position.as_ref(), &transactions, self.zoom, utc_offset_seconds)
     }
