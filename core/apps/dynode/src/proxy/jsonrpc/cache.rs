@@ -43,7 +43,7 @@ pub(super) fn set_result(call: &JsonRpcCall, result: &Value, ttl: Duration, requ
         method = call.method.as_str(),
         ttl_ms = ttl.as_millis(),
         size_bytes = size,
-        latency = DurationMs(request.elapsed()),
+        duration = DurationMs(request.elapsed()),
     );
     Ok(())
 }

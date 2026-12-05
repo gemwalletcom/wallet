@@ -19,10 +19,10 @@ impl ConsumerReporter {
 impl ConsumerStatusReporter for ConsumerReporter {
     async fn report(&self, name: &str, status: ConsumerStatus) {
         match status {
-            ConsumerStatus::Started { queue_wait_seconds } => self.metrics.record_started(name, queue_wait_seconds),
-            ConsumerStatus::Success { duration_milliseconds } => self.metrics.record_success(name, duration_milliseconds),
-            ConsumerStatus::Skipped { duration_milliseconds } => self.metrics.record_skipped(name, duration_milliseconds),
-            ConsumerStatus::Error { duration_milliseconds } => self.metrics.record_error(name, duration_milliseconds),
+            ConsumerStatus::Started { queue_wait } => self.metrics.record_started(name, queue_wait),
+            ConsumerStatus::Success { duration } => self.metrics.record_success(name, duration),
+            ConsumerStatus::Skipped { duration } => self.metrics.record_skipped(name, duration),
+            ConsumerStatus::Error { duration } => self.metrics.record_error(name, duration),
         }
     }
 }

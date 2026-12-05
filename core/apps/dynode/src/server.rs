@@ -184,7 +184,7 @@ async fn forward_request(routes: &Routes, uri: &Uri, request: Request) -> Result
                     method = proxy_request.method.as_str(),
                     uri = proxy_request.path.as_str(),
                     user_agent = proxy_request.user_agent.as_str(),
-                    latency = DurationMs(proxy_request.elapsed()),
+                    duration = DurationMs(proxy_request.elapsed()),
                 );
                 ErrorBody::new(StatusCode::INTERNAL_SERVER_ERROR, "Proxy request failed")
             })

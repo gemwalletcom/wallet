@@ -75,7 +75,7 @@ pub(crate) trait Repository: Send + Sync {
     async fn get_redemption_limit_check(&self, username: String, cooldown_since: DateTime, window_limits: Vec<(DateTime, i64)>) -> Result<Result<(), RewardsRedemptionError>, DatabaseError>;
     async fn add_redemption(&self, username: String, points: i32, option_id: String, device_id: i32, wallet_id: i32) -> Result<Result<RedemptionResponse, RewardsRedemptionError>, DatabaseError>;
     async fn get_event_notifications(&self, event_id: i32) -> Result<Vec<InAppNotificationPayload>, DatabaseError>;
-    async fn get_abuse_facts(&self, since: DateTime, min_referrals: i64, velocity_window_secs: i64) -> Result<Vec<AbuseFacts>, DatabaseError>;
+    async fn get_abuse_facts(&self, since: DateTime, min_referrals: i64, velocity_window: Duration) -> Result<Vec<AbuseFacts>, DatabaseError>;
     async fn set_rewards_disabled(&self, username: String, reason: String, comment: String) -> Result<i32, DatabaseError>;
     async fn get_usernames_with_status(&self, status: RewardStatus) -> Result<Vec<String>, DatabaseError>;
     async fn update_rewards_verified_if_eligible(&self, username: String, eligibility: RewardsEligibilityConfig) -> Result<Option<(i32, Vec<i32>)>, DatabaseError>;
@@ -366,11 +366,11 @@ impl Repository for PostgresRepository {
             .await
     }
 
-    async fn get_abuse_facts(&self, since: DateTime, min_referrals: i64, velocity_window_secs: i64) -> Result<Vec<AbuseFacts>, DatabaseError> {
+    async fn get_abuse_facts(&self, since: DateTime, min_referrals: i64, velocity_window: Duration) -> Result<Vec<AbuseFacts>, DatabaseError> {
         self.database
             .run(move |client| {
                 let usernames = client.get_referrer_usernames_with_referrals(since, min_referrals)?;
-                Ok(usernames.iter().filter_map(|username| client.get_abuse_facts(username, since, velocity_window_secs).ok()).collect())
+                Ok(usernames.iter().filter_map(|username| client.get_abuse_facts(username, since, velocity_window).ok()).collect())
             })
             .await
     }

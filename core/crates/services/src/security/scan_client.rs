@@ -92,7 +92,7 @@ impl ScanClient {
             .filter(|subject| subject.scan_type.is_safe_cacheable())
             .filter_map(|subject| {
                 let ttl = config.safe_cache_ttl(subject.scan_type);
-                (ttl > 0).then(|| SafeScanTarget {
+                (!ttl.is_zero()).then(|| SafeScanTarget {
                     scan_type: subject.scan_type,
                     target: subject.cache_key(),
                     ttl,

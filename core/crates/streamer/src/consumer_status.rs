@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use async_trait::async_trait;
 
 #[async_trait]
@@ -6,8 +8,8 @@ pub trait ConsumerStatusReporter: Send + Sync {
 }
 
 pub enum ConsumerStatus {
-    Started { queue_wait_seconds: Option<u64> },
-    Success { duration_milliseconds: u64 },
-    Skipped { duration_milliseconds: u64 },
-    Error { duration_milliseconds: u64 },
+    Started { queue_wait: Option<Duration> },
+    Success { duration: Duration },
+    Skipped { duration: Duration },
+    Error { duration: Duration },
 }

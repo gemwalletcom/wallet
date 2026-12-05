@@ -60,7 +60,7 @@ impl RewardsAbuseChecker {
         let config = AbuseDetectionConfig::from_config(&self.config).await?;
         let since = DateTime::now() - config.lookback;
 
-        let facts = self.repository.get_abuse_facts(since, config.min_referrals_to_evaluate, config.velocity_window.as_secs() as i64).await?;
+        let facts = self.repository.get_abuse_facts(since, config.min_referrals_to_evaluate, config.velocity_window).await?;
         let mut evaluations: Vec<AbuseEvaluation> = facts.into_iter().map(|facts| Self::evaluate_user(facts, &config)).collect();
 
         evaluations.sort_by(|a, b| b.abuse_percent.partial_cmp(&a.abuse_percent).unwrap_or(std::cmp::Ordering::Equal));

@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::time::Duration;
 
 use diesel::prelude::*;
 use primitives::rewards::RewardStatus as PrimitiveRewardStatus;
@@ -35,7 +36,7 @@ pub trait RiskSignalsRepository {
     fn get_referrer_usernames_with_referrals(&mut self, since: DateTime, min_referrals: i64) -> Result<Vec<String>, DatabaseError>;
     fn get_unique_referrers_count_for_fingerprint(&mut self, fingerprint: &str, since: DateTime) -> Result<i64, DatabaseError>;
     fn get_unique_referrers_count_for_device_model_pattern(&mut self, device_model: &str, device_platform: PrimitivePlatform, device_locale: &str, since: DateTime) -> Result<i64, DatabaseError>;
-    fn get_abuse_facts(&mut self, username: &str, since: DateTime, velocity_window_secs: i64) -> Result<AbuseFacts, DatabaseError>;
+    fn get_abuse_facts(&mut self, username: &str, since: DateTime, velocity_window: Duration) -> Result<AbuseFacts, DatabaseError>;
     fn get_disabled_users_count_by_ip(&mut self, ip_address: &str, since: DateTime) -> Result<i64, DatabaseError>;
     fn get_disabled_users_count_by_device(&mut self, device_id: i32, since: DateTime) -> Result<i64, DatabaseError>;
     fn get_unique_countries_count_for_referrer(&mut self, username: &str, since: DateTime) -> Result<i64, DatabaseError>;
@@ -43,12 +44,12 @@ pub trait RiskSignalsRepository {
 }
 
 impl RiskSignalsRepository for DatabaseClient {
-    fn get_abuse_facts(&mut self, username: &str, since: DateTime, velocity_window_secs: i64) -> Result<AbuseFacts, DatabaseError> {
+    fn get_abuse_facts(&mut self, username: &str, since: DateTime, velocity_window: Duration) -> Result<AbuseFacts, DatabaseError> {
         let status = *require_rewards(self, username)?.status;
         let referral_count = self.get_referrals_count_since(username, since)?;
         let attempt_count = attempts_count_for_referrer(self, username, since)?;
         let risk_score_sum = risk_scores_sum_for_referrer(self, username, since)?;
-        let patterns = abuse_patterns_for_referrer(self, username, since, velocity_window_secs)?;
+        let patterns = abuse_patterns_for_referrer(self, username, since, velocity_window)?;
         let referrer_disabled = self
             .get_referrer_username(username)
             .ok()
@@ -287,7 +288,7 @@ fn unique_devices_count_for_ip(client: &mut DatabaseClient, ip_address: &str, si
         .first(&mut client.connection)?)
 }
 
-fn abuse_patterns_for_referrer(client: &mut DatabaseClient, referrer_username: &str, since: DateTime, velocity_window_secs: i64) -> Result<AbusePatterns, DatabaseError> {
+fn abuse_patterns_for_referrer(client: &mut DatabaseClient, referrer_username: &str, since: DateTime, velocity_window: Duration) -> Result<AbusePatterns, DatabaseError> {
     use crate::schema::rewards_risk_signals::dsl;
 
     let signals: Vec<RiskSignalRow> = dsl::rewards_risk_signals
@@ -327,7 +328,7 @@ fn abuse_patterns_for_referrer(client: &mut DatabaseClient, referrer_username: &
         max_devices_per_ip = max_devices_per_ip.max(devices);
     }
 
-    let max_signals_in_velocity_window = calculate_max_signals_in_window(&signals, velocity_window_secs);
+    let max_signals_in_velocity_window = calculate_max_signals_in_window(&signals, velocity_window);
 
     Ok(AbusePatterns {
         max_countries_per_device,
@@ -338,7 +339,7 @@ fn abuse_patterns_for_referrer(client: &mut DatabaseClient, referrer_username: &
     })
 }
 
-fn calculate_max_signals_in_window(signals: &[RiskSignalRow], window_secs: i64) -> i64 {
+fn calculate_max_signals_in_window(signals: &[RiskSignalRow], window: Duration) -> i64 {
     if signals.is_empty() {
         return 0;
     }
@@ -350,7 +351,7 @@ fn calculate_max_signals_in_window(signals: &[RiskSignalRow], window_secs: i64) 
     let mut left = 0;
 
     for right in 0..timestamps.len() {
-        while (timestamps[right] - timestamps[left]).as_secs() as i64 > window_secs {
+        while timestamps[right] - timestamps[left] > window {
             left += 1;
         }
         max_count = max_count.max((right - left + 1) as i64);

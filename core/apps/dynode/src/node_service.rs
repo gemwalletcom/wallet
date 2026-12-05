@@ -192,7 +192,7 @@ impl NodeService {
 
                     let request_id = request.id.as_str();
                     let chain = request.chain.as_ref();
-                    let latency = DurationMs(request.elapsed());
+                    let duration = DurationMs(request.elapsed());
                     let retry_reason = FailureReason::from_error(error.as_ref()).to_string();
                     let rpc_methods = request.request_type().get_methods_list();
                     let error_detail = FailureReason::error_detail(error.as_ref());
@@ -205,7 +205,7 @@ impl NodeService {
                         rpc_method = rpc_methods.as_str(),
                         error = retry_reason.as_str(),
                         error_detail = error_detail.as_str(),
-                        latency = latency,
+                        duration = duration,
                     );
                     if index + 1 < max_attempts {
                         self.metrics.add_proxy_retry(request.chain.as_ref(), remote_host.as_str(), &retry_reason);
@@ -225,7 +225,7 @@ impl NodeService {
                 method = request.method.as_str(),
                 uri = request.path.as_str(),
                 error = error,
-                latency = DurationMs(request.elapsed()),
+                duration = DurationMs(request.elapsed()),
             );
         }
         self.log_and_create_error_response(request, None, NodeServiceError::UpstreamsFailed, last_error_data)
@@ -336,7 +336,7 @@ impl NodeService {
         let uri = request.path.as_str();
         let method = request.method.as_str();
         let remote_host = host.unwrap_or("none");
-        let latency = DurationMs(request.elapsed());
+        let duration = DurationMs(request.elapsed());
         let status = error.status().as_u16();
         log_with_fields!(
             response_log(status),
@@ -348,7 +348,7 @@ impl NodeService {
             uri = uri,
             status = status,
             error = error_message.as_str(),
-            latency = latency,
+            duration = duration,
         );
 
         let response_latency = request.elapsed();

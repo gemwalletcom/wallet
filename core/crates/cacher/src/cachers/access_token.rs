@@ -34,7 +34,7 @@ impl AccessTokenCacherClient {
     }
 
     async fn get(&self) -> Result<Option<String>, Box<dyn Error + Send + Sync>> {
-        self.cacher.get(CacheKey::AccessToken(&self.provider, 0)).await
+        self.cacher.get(CacheKey::AccessToken(&self.provider, Duration::ZERO)).await
     }
 
     async fn set(&self, access_token: &str, provider_ttl: Duration) -> Result<(), Box<dyn Error + Send + Sync>> {
@@ -43,7 +43,7 @@ impl AccessTokenCacherClient {
             return Ok(());
         }
 
-        self.cacher.set(CacheKey::AccessToken(&self.provider, ttl.as_secs()), &access_token).await
+        self.cacher.set(CacheKey::AccessToken(&self.provider, ttl), &access_token).await
     }
 }
 

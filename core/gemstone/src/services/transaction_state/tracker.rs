@@ -87,8 +87,8 @@ impl Drop for TrackedTransactions<'_> {
     }
 }
 
-fn next_interval_ms(schedule: JobConfiguration, next_schedule: JobConfiguration, interval: u32) -> u32 {
-    if next_schedule == schedule { next_schedule.next_interval_ms(interval) } else { next_schedule.initial_interval_ms }
+fn next_interval(schedule: JobConfiguration, next_schedule: JobConfiguration, interval: Duration) -> Duration {
+    if next_schedule == schedule { next_schedule.next_interval(interval) } else { next_schedule.initial_interval }
 }
 
 pub async fn poll(updater: &dyn GemTransactionUpdater, store: &dyn GemTransactionStateStore, tracking: &Tracking, configuration: fn(&Transaction) -> JobConfiguration, wallet_id: WalletId, transaction: Transaction) {
@@ -97,13 +97,13 @@ pub async fn poll(updater: &dyn GemTransactionUpdater, store: &dyn GemTransactio
     };
     let mut current = transaction;
     let mut schedule = configuration(&current);
-    let mut interval = 0;
+    let mut interval = Duration::ZERO;
 
     loop {
         let next_schedule = configuration(&current);
-        interval = next_interval_ms(schedule, next_schedule, interval);
+        interval = next_interval(schedule, next_schedule, interval);
         schedule = next_schedule;
-        sleep(Duration::from_millis(u64::from(interval))).await;
+        sleep(interval).await;
         if !tracked.is_tracking() {
             break;
         }
@@ -145,14 +145,18 @@ mod tests {
     }
 
     #[test]
-    fn test_next_interval_ms() {
+    fn test_next_interval() {
         let pending = JobConfiguration::transaction_state(Chain::Ethereum);
         let in_transit = JobConfiguration::swap_in_transit();
 
-        assert_eq!(next_interval_ms(pending, pending, 0), 5_000);
-        assert_eq!(next_interval_ms(pending, pending, 40_000), 44_000);
-        assert_eq!(next_interval_ms(pending, in_transit, 40_000), 5_000, "a swap entering transit starts its own schedule, however long the source network took");
-        assert_eq!(next_interval_ms(in_transit, in_transit, 5_000), 7_500);
+        assert_eq!(next_interval(pending, pending, Duration::ZERO), Duration::from_secs(5));
+        assert_eq!(next_interval(pending, pending, Duration::from_secs(40)), Duration::from_secs(44));
+        assert_eq!(
+            next_interval(pending, in_transit, Duration::from_secs(40)),
+            Duration::from_secs(5),
+            "a swap entering transit starts its own schedule, however long the source network took"
+        );
+        assert_eq!(next_interval(in_transit, in_transit, Duration::from_secs(5)), Duration::from_millis(7_500));
     }
 
     #[test]

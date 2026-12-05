@@ -42,8 +42,8 @@ impl ScanConfig {
         })
     }
 
-    pub(crate) fn safe_cache_ttl(&self, scan_type: ScanType) -> u64 {
-        self.safe_cache_durations.get(&scan_type).map(Duration::as_secs).unwrap_or_default()
+    pub(crate) fn safe_cache_ttl(&self, scan_type: ScanType) -> Duration {
+        self.safe_cache_durations.get(&scan_type).copied().unwrap_or_default()
     }
 }
 
@@ -81,7 +81,7 @@ mod tests {
 
         assert!(!scan.enforced.contains(&scan_type));
         assert!(!scan.enabled_providers.contains(&ScanProvider::Internal));
-        assert_eq!(scan.safe_cache_ttl(scan_type), 0);
+        assert_eq!(scan.safe_cache_ttl(scan_type), Duration::ZERO);
     }
 
     #[tokio::test]

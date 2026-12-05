@@ -44,7 +44,7 @@ impl PriceCacher for CacherClient {
     async fn set_prices(&self, prices: &[AssetPriceInfo], ttl: Duration) -> Result<usize, Box<dyn Error + Send + Sync>> {
         let ids = prices.iter().map(|price| price.asset_id.to_string()).collect::<Vec<_>>();
         let entries = ids.iter().zip(prices).map(|(id, price)| (CacheKey::Price(id), price)).collect::<Vec<_>>();
-        self.set_many_and_publish(&entries, ttl.as_secs()).await
+        self.set_many_and_publish(&entries, ttl).await
     }
 
     async fn prices(&self, asset_ids: &[AssetId]) -> Result<Vec<AssetPriceInfo>, Box<dyn Error + Send + Sync>> {
@@ -58,10 +58,10 @@ impl PriceCacher for CacherClient {
     }
 
     async fn is_mapping_missing(&self, provider: PriceProvider, asset_id: &str) -> Result<bool, Box<dyn Error + Send + Sync>> {
-        Ok(self.get::<bool>(CacheKey::PriceMissingMapping(provider.id(), asset_id, 0)).await?.is_some())
+        Ok(self.get::<bool>(CacheKey::PriceMissingMapping(provider.id(), asset_id, Duration::ZERO)).await?.is_some())
     }
 
     async fn set_mapping_missing(&self, provider: PriceProvider, asset_id: &str, cooldown: Duration) -> Result<(), Box<dyn Error + Send + Sync>> {
-        self.set(CacheKey::PriceMissingMapping(provider.id(), asset_id, cooldown.as_secs()), &true).await
+        self.set(CacheKey::PriceMissingMapping(provider.id(), asset_id, cooldown), &true).await
     }
 }

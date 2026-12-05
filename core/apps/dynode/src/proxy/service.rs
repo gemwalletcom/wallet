@@ -121,7 +121,7 @@ impl ProxyRequestService {
             method = request.method.as_str(),
             uri = request.path.as_str(),
             status = status,
-            latency = DurationMs(request.elapsed()),
+            duration = DurationMs(request.elapsed()),
         );
 
         if let (Some(ttl), Some(key)) = (cache_ttl, cache_key)
@@ -140,7 +140,7 @@ impl ProxyRequestService {
                 path = request.path.as_str(),
                 ttl_ms = ttl.as_millis(),
                 size_bytes = size,
-                latency = DurationMs(request.elapsed()),
+                duration = DurationMs(request.elapsed()),
             );
         }
 

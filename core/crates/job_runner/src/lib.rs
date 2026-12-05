@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::SystemTime;
 
 use async_trait::async_trait;
-use gem_tracing::{error_with_fields, human_duration, info_with_fields};
+use gem_tracing::{DurationMs, error_with_fields, info_with_fields};
 pub mod schedule;
 pub use schedule::{JobContext, JobSchedule, RunDecision};
 use tokio::sync::watch;
@@ -17,8 +17,8 @@ pub type JobError = Box<dyn std::error::Error + Send + Sync>;
 
 #[async_trait]
 pub trait JobStatusReporter: Send + Sync {
-    async fn restore(&self, name: &str, interval: u64, last_success_at: Option<u64>);
-    async fn report(&self, name: &str, interval: u64, duration: u64, success: bool);
+    async fn restore(&self, name: &str, interval: Duration, last_success_at: Option<u64>);
+    async fn report(&self, name: &str, interval: Duration, duration: Duration, success: bool);
 }
 
 pub async fn sleep_or_shutdown(duration: Duration, shutdown: &ShutdownReceiver) -> bool {
@@ -29,7 +29,7 @@ pub async fn sleep_or_shutdown(duration: Duration, shutdown: &ShutdownReceiver) 
     }
 }
 
-pub async fn run_job<Name, F, Fut, R>(name: Name, interval_duration: Duration, reporter: Arc<dyn JobStatusReporter>, shutdown: ShutdownReceiver, schedule: Arc<dyn JobSchedule>, job_fn: F)
+pub async fn run_job<Name, F, Fut, R>(name: Name, interval: Duration, reporter: Arc<dyn JobStatusReporter>, shutdown: ShutdownReceiver, schedule: Arc<dyn JobSchedule>, job_fn: F)
 where
     Name: Into<String> + Send + 'static,
     F: Fn(JobContext) -> Fut + Send + Sync + 'static,
@@ -37,18 +37,18 @@ where
     R: Debug + Send + Sync + 'static,
 {
     let job_name = name.into();
-    reporter.restore(&job_name, interval_duration.as_secs(), schedule.last_success_at(&job_name).await).await;
+    reporter.restore(&job_name, interval, schedule.last_success_at(&job_name).await).await;
 
     loop {
         if *shutdown.borrow() {
             break;
         }
 
-        let decision = schedule.evaluate(job_name.as_str(), interval_duration, SystemTime::now()).await;
+        let decision = schedule.evaluate(job_name.as_str(), interval, SystemTime::now()).await;
         let context = match decision {
             Ok(RunDecision::Run(context)) => context,
             Ok(RunDecision::Wait(wait)) if wait > Duration::ZERO => {
-                info_with_fields!("job wait", job = job_name.as_str(), wait = human_duration(wait));
+                info_with_fields!("job wait", job = job_name.as_str(), wait = DurationMs(wait));
                 if sleep_or_shutdown(wait, &shutdown).await {
                     break;
                 }
@@ -62,27 +62,26 @@ where
         };
 
         let now = Instant::now();
-        info_with_fields!("job start", job = job_name.as_str(), interval = human_duration(interval_duration));
+        info_with_fields!("job start", job = job_name.as_str(), interval = DurationMs(interval));
 
         let result = job_fn(context).await;
-        let duration_ms = now.elapsed().as_millis() as u64;
-        let duration_display = human_duration(Duration::from_millis(duration_ms));
+        let duration = now.elapsed();
 
         match result {
             Ok(value) => {
-                info_with_fields!("job complete", job = job_name.as_str(), duration = duration_display.as_str(), result = format!("{:?}", value));
+                info_with_fields!("job complete", job = job_name.as_str(), duration = DurationMs(duration), result = format!("{:?}", value));
                 if let Err(error) = schedule.mark_success(job_name.as_str(), SystemTime::now()).await {
                     error_with_fields!("job schedule update failed", &*error, job = job_name.as_str());
                 }
-                reporter.report(&job_name, interval_duration.as_secs(), duration_ms, true).await;
+                reporter.report(&job_name, interval, duration, true).await;
             }
             Err(error) => {
-                error_with_fields!("job failed", &*error, job = job_name.as_str(), duration = duration_display.as_str());
-                reporter.report(&job_name, interval_duration.as_secs(), duration_ms, false).await;
+                error_with_fields!("job failed", &*error, job = job_name.as_str(), duration = DurationMs(duration));
+                reporter.report(&job_name, interval, duration, false).await;
             }
         }
 
-        if *shutdown.borrow() || sleep_or_shutdown(interval_duration, &shutdown).await {
+        if *shutdown.borrow() || sleep_or_shutdown(interval, &shutdown).await {
             break;
         }
     }

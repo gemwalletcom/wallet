@@ -72,7 +72,7 @@ impl<'a> AccessLog<'a> {
             method = self.method.as_str(),
             uri = self.uri,
             status = status,
-            latency = DurationMs(self.start.elapsed()),
+            duration = DurationMs(self.start.elapsed()),
         );
     }
 
@@ -89,7 +89,7 @@ impl<'a> AccessLog<'a> {
             uri = self.uri,
             status = StatusCode::BAD_GATEWAY.as_u16(),
             error = reason,
-            latency = DurationMs(self.start.elapsed()),
+            duration = DurationMs(self.start.elapsed()),
         );
     }
 
@@ -107,7 +107,7 @@ impl<'a> AccessLog<'a> {
             uri = self.uri,
             status = status,
             error = reason,
-            latency = DurationMs(self.start.elapsed()),
+            duration = DurationMs(self.start.elapsed()),
         );
     }
 
@@ -124,7 +124,7 @@ impl<'a> AccessLog<'a> {
             method = self.method.as_str(),
             uri = self.uri,
             status = status,
-            latency = DurationMs(self.start.elapsed()),
+            duration = DurationMs(self.start.elapsed()),
         );
     }
 }
