@@ -94,7 +94,7 @@ flowchart TD
     B[Trade outside Gem, seen within an hour] --> C
     C -- yes --> D[Watched: new trades checked every minute]
     C -- no --> E[Not watched]
-    D --> F{Open position or resting order? checked every 15 minutes}
+    D --> F{Open position or resting order? checked every hour}
     F -- yes --> D
     F -- no --> E
     E -- next trade --> C

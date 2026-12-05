@@ -134,7 +134,7 @@ impl CacheKey<'_> {
             Self::ChartCandles(_, _) => SECONDS_PER_DAY,
             Self::AlerterStakeRewards(_, _) => 30 * SECONDS_PER_DAY,
             Self::PerpetualActiveAddresses(_) => 30 * SECONDS_PER_DAY,
-            Self::PerpetualPriorityAddresses(_) => 30 * SECONDS_PER_MINUTE,
+            Self::PerpetualPriorityAddresses(_) => 2 * 60 * SECONDS_PER_MINUTE,
             Self::PerpetualObserverCheckpoint(_, _) => 30 * SECONDS_PER_DAY,
             Self::PendingTransactions(_) | Self::TransactionCheckSchedule(_) => 30 * SECONDS_PER_DAY,
             Self::TransactionFeeEstimates(_) => 5 * SECONDS_PER_YEAR,

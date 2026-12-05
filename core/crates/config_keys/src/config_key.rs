@@ -383,7 +383,7 @@ impl ConfigKey {
             Self::TransactionCleanupAddressMaxCount => "5000",
             Self::TransactionCleanupAddressLimit => "200",
             Self::TransactionCleanupLookback => "90d",
-            Self::PerpetualClassifierInterval => "15m",
+            Self::PerpetualClassifierInterval => "1h",
             Self::PerpetualClassifierConcurrency => "3",
             Self::PerpetualObserverInterval => "1m",
             Self::PerpetualAddressRefreshInterval => "1h",
