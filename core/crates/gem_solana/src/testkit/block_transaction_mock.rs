@@ -4,6 +4,7 @@ impl BlockTransaction {
     pub fn mock(account_keys: &[&str], pre_balances: Vec<u64>, post_balances: Vec<u64>) -> Self {
         Self {
             meta: Meta {
+                inner_instructions: None,
                 err: None,
                 fee: 5000,
                 pre_balances,
