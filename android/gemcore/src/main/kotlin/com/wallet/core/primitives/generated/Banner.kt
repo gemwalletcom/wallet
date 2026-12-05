@@ -11,6 +11,8 @@ enum class BannerEvent(val string: String) {
 	Stake("stake"),
 	@SerialName("accountActivation")
 	AccountActivation("accountActivation"),
+	@SerialName("accountUpgrade")
+	AccountUpgrade("accountUpgrade"),
 	@SerialName("accountBlockedMultiSignature")
 	AccountBlockedMultiSignature("accountBlockedMultiSignature"),
 	@SerialName("activateAsset")

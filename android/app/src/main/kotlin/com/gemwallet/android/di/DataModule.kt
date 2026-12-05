@@ -11,6 +11,7 @@ import uniffi.gemstone.GemAssetSelectionService
 import uniffi.gemstone.GemAssetSelectionServiceInterface
 import uniffi.gemstone.GemAssetsService
 import uniffi.gemstone.GemBalanceService
+import uniffi.gemstone.GemBannerService
 import uniffi.gemstone.GemChainSettingsService
 import uniffi.gemstone.GemChainSettingsServiceInterface
 import uniffi.gemstone.GemConfirmService
@@ -50,7 +51,8 @@ object DataModule {
         assetsService: GemAssetsService,
         transactionStatusService: TransactionStatusService,
         walletPreferencesService: GemWalletPreferencesService,
-    ): GemConfirmServiceInterface = GemConfirmService(gateway, simulationService, scanService, transactionStateService, balanceService, priceService, assetsService, transactionStatusService, walletPreferencesService)
+        bannerService: GemBannerService,
+    ): GemConfirmServiceInterface = GemConfirmService(gateway, simulationService, scanService, transactionStateService, balanceService, priceService, assetsService, transactionStatusService, walletPreferencesService, bannerService)
 
     @Provides
     @Singleton

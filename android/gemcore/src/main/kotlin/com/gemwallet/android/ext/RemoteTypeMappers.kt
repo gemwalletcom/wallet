@@ -90,6 +90,7 @@ fun com.wallet.core.primitives.AssetType.toGem(): uniffi.gemstone.AssetType = wh
 fun uniffi.gemstone.BannerEvent.toPrimitives(): com.wallet.core.primitives.BannerEvent = when (this) {
     uniffi.gemstone.BannerEvent.STAKE -> com.wallet.core.primitives.BannerEvent.Stake
     uniffi.gemstone.BannerEvent.ACCOUNT_ACTIVATION -> com.wallet.core.primitives.BannerEvent.AccountActivation
+    uniffi.gemstone.BannerEvent.ACCOUNT_UPGRADE -> com.wallet.core.primitives.BannerEvent.AccountUpgrade
     uniffi.gemstone.BannerEvent.ACCOUNT_BLOCKED_MULTI_SIGNATURE -> com.wallet.core.primitives.BannerEvent.AccountBlockedMultiSignature
     uniffi.gemstone.BannerEvent.ACTIVATE_ASSET -> com.wallet.core.primitives.BannerEvent.ActivateAsset
     uniffi.gemstone.BannerEvent.SUSPICIOUS_ASSET -> com.wallet.core.primitives.BannerEvent.SuspiciousAsset
@@ -100,6 +101,7 @@ fun uniffi.gemstone.BannerEvent.toPrimitives(): com.wallet.core.primitives.Banne
 fun com.wallet.core.primitives.BannerEvent.toGem(): uniffi.gemstone.BannerEvent = when (this) {
     com.wallet.core.primitives.BannerEvent.Stake -> uniffi.gemstone.BannerEvent.STAKE
     com.wallet.core.primitives.BannerEvent.AccountActivation -> uniffi.gemstone.BannerEvent.ACCOUNT_ACTIVATION
+    com.wallet.core.primitives.BannerEvent.AccountUpgrade -> uniffi.gemstone.BannerEvent.ACCOUNT_UPGRADE
     com.wallet.core.primitives.BannerEvent.AccountBlockedMultiSignature -> uniffi.gemstone.BannerEvent.ACCOUNT_BLOCKED_MULTI_SIGNATURE
     com.wallet.core.primitives.BannerEvent.ActivateAsset -> uniffi.gemstone.BannerEvent.ACTIVATE_ASSET
     com.wallet.core.primitives.BannerEvent.SuspiciousAsset -> uniffi.gemstone.BannerEvent.SUSPICIOUS_ASSET
