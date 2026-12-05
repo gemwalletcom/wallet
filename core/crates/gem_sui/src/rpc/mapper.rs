@@ -4,13 +4,11 @@ use num_bigint::{BigInt, BigUint};
 use primitives::DateTime;
 
 use super::proto::{
-    self, BatchGetObjectsResponse, BatchGetTransactionsResponse, Command, ExecutedTransaction, FunctionDescriptor, GetBalanceResponse, GetCheckpointResponse, GetCoinInfoResponse, GetEpochResponse, GetFunctionResponse, GetObjectResponse,
-    GetTransactionResponse, OwnerKind, SimulateTransactionResponse, Timestamp,
+    self, BatchGetObjectsResponse, Command, ExecutedTransaction, FunctionDescriptor, GetBalanceResponse, GetCheckpointResponse, GetCoinInfoResponse, GetEpochResponse, GetFunctionResponse, GetObjectResponse, GetTransactionResponse,
+    OwnerKind, SimulateTransactionResponse, Timestamp,
 };
 use crate::models::transaction::{STATUS_FAILURE, STATUS_SUCCESS, SuiStatus, SuiTransaction};
-use crate::models::{
-    Balance, BalanceChange, Checkpoint, Coin, Digest, Effect, Event, GasObject, GasUsed, InspectCommandResult, InspectEffects, InspectGasUsed, InspectResult, Object, Owner, OwnerObject, Status, SuiCoinMetadata, SuiEffects, SuiObject,
-};
+use crate::models::{Balance, BalanceChange, Coin, Digest, Effect, Event, GasObject, GasUsed, InspectCommandResult, InspectEffects, InspectGasUsed, InspectResult, Object, Owner, OwnerObject, Status, SuiCoinMetadata, SuiEffects, SuiObject};
 use crate::types::{Address, Digest as SuiDigest};
 
 pub(crate) fn map_balance(response: GetBalanceResponse, coin_type: &str) -> Balance {
@@ -112,37 +110,8 @@ pub(crate) fn map_transaction_response(response: GetTransactionResponse) -> Resu
     map_executed_transaction(response.transaction.ok_or("missing Sui transaction")?)
 }
 
-pub(crate) fn map_batch_transactions(response: BatchGetTransactionsResponse) -> Result<Vec<Digest>, Box<dyn Error + Send + Sync>> {
-    response
-        .transactions
-        .into_iter()
-        .map(|result| match result {
-            proto::GetTransactionResult::Transaction(transaction) => map_executed_transaction(*transaction),
-            proto::GetTransactionResult::Error(status) => Err(format!("Sui transaction gRPC error {}: {}", status.code, status.message).into()),
-            proto::GetTransactionResult::Unknown => Err("missing Sui transaction result".into()),
-        })
-        .collect()
-}
-
-pub(crate) fn map_checkpoint(response: GetCheckpointResponse) -> Result<Checkpoint, Box<dyn Error + Send + Sync>> {
-    let checkpoint = required(response.checkpoint, "missing Sui checkpoint")?;
-    let summary = required(checkpoint.summary, "missing Sui checkpoint summary")?;
-    let contents = required(checkpoint.contents, "missing Sui checkpoint contents")?;
-    let transactions = contents
-        .transactions
-        .into_iter()
-        .map(|transaction| required(transaction.transaction, "missing Sui checkpoint transaction digest"))
-        .collect::<Result<Vec<_>, _>>()?;
-
-    Ok(Checkpoint {
-        epoch: required(summary.epoch, "missing Sui checkpoint epoch")?.to_string(),
-        sequence_number: required(checkpoint.sequence_number, "missing Sui checkpoint sequence number")?.to_string(),
-        digest: required(checkpoint.digest, "missing Sui checkpoint digest")?,
-        network_total_transactions: required(summary.total_network_transactions, "missing Sui checkpoint network transaction count")?.to_string(),
-        previous_digest: summary.previous_digest.unwrap_or_default(),
-        timestamp_ms: required(summary.timestamp, "missing Sui checkpoint timestamp")?.millis().to_string(),
-        transactions,
-    })
+pub(crate) fn map_checkpoint_transactions(response: GetCheckpointResponse) -> Result<Vec<Digest>, Box<dyn Error + Send + Sync>> {
+    required(response.checkpoint, "missing Sui checkpoint")?.transactions.into_iter().map(map_executed_transaction).collect()
 }
 
 fn map_executed_transaction(transaction: ExecutedTransaction) -> Result<Digest, Box<dyn Error + Send + Sync>> {

@@ -4,7 +4,7 @@ use num_bigint::BigInt;
 use serde_json::Value;
 
 use super::json::decode_json_value;
-use super::{Bcs, FieldMask, Owner, Status, Timestamp, Transaction, UserSignature};
+use super::{Bcs, FieldMask, Owner, Timestamp, Transaction, UserSignature};
 use gem_encoding::protobuf::{proto_decode, proto_encode};
 
 #[derive(Clone, Debug, Default)]
@@ -25,39 +25,6 @@ pub struct GetTransactionResponse {
 
 proto_decode!(GetTransactionResponse {
     1 => transaction: optional_message,
-});
-
-#[derive(Clone, Debug, Default)]
-pub struct BatchGetTransactionsRequest {
-    pub digests: Vec<String>,
-    pub read_mask: Option<FieldMask>,
-}
-
-proto_encode!(BatchGetTransactionsRequest {
-    1 => digests: repeated_string,
-    2 => read_mask: optional_message,
-});
-
-#[derive(Clone, Debug, Default)]
-pub struct BatchGetTransactionsResponse {
-    pub transactions: Vec<GetTransactionResult>,
-}
-
-proto_decode!(BatchGetTransactionsResponse {
-    1 => transactions: repeated_message,
-});
-
-#[derive(Clone, Debug, Default)]
-pub enum GetTransactionResult {
-    Transaction(Box<ExecutedTransaction>),
-    Error(Status),
-    #[default]
-    Unknown,
-}
-
-proto_decode!(GetTransactionResult {
-    1 => |value, field| *value = Self::Transaction(Box::new(field.message()?)),
-    2 => |value, field| *value = Self::Error(field.message()?),
 });
 
 #[derive(Clone, Debug, Default)]
