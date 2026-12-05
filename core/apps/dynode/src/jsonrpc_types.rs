@@ -1,8 +1,8 @@
 use bytes::Bytes;
-use gem_encoding::encode_base64_url;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::cache;
 use crate::config::RPC_ROUTE;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -16,14 +16,7 @@ pub struct JsonRpcCall {
 
 impl JsonRpcCall {
     pub fn cache_key(&self, host: &str, path: &str) -> String {
-        let base = format!("{}:POST:{}:{}", host, path, self.method);
-
-        if self.params.is_null() {
-            base
-        } else {
-            let params_str = serde_json::to_string(&self.params).unwrap_or_default();
-            format!("{}:{}", base, params_str)
-        }
+        cache::digest(&[host.as_bytes(), b"POST", path.as_bytes(), self.method.as_bytes(), &serde_json::to_vec(&self.params).unwrap_or_default()])
     }
 }
 
@@ -144,7 +137,7 @@ impl RequestType {
 
     pub fn cache_key(&self, host: &str) -> Option<String> {
         match self {
-            Self::Regular { path, method, body } => Some(format!("{}:{}:{}:{}", host, method, path, encode_base64_url(body))),
+            Self::Regular { path, method, body } => Some(cache::digest(&[host.as_bytes(), method.as_bytes(), path.as_bytes(), body])),
             Self::JsonRpc(_) => None,
         }
     }
@@ -214,9 +207,13 @@ mod tests {
     #[test]
     fn test_jsonrpc_call_cache_key() {
         let call = JsonRpcCall::mock_with_params(1, "eth_getBalance", json!(["0x123", "latest"]));
-
         let key = call.cache_key("example.com", "/rpc");
-        assert_eq!(key, "example.com:POST:/rpc:eth_getBalance:[\"0x123\",\"latest\"]");
+
+        assert_eq!(key, JsonRpcCall::mock_with_params(2, "eth_getBalance", json!(["0x123", "latest"])).cache_key("example.com", "/rpc"));
+        assert_ne!(key, JsonRpcCall::mock_with_params(1, "eth_getBalance", json!(["0x124", "latest"])).cache_key("example.com", "/rpc"));
+        assert_ne!(key, JsonRpcCall::mock_with_params(1, "eth_getCode", json!(["0x123", "latest"])).cache_key("example.com", "/rpc"));
+        assert_ne!(key, call.cache_key("example.com", "/other"));
+        assert_eq!(JsonRpcCall::mock_with_params(1, "eth_chainId", json!(["x".repeat(1024 * 1024)])).cache_key("example.com", "/rpc").len(), key.len());
     }
 
     #[test]
@@ -296,6 +293,8 @@ mod tests {
         let key2 = request2.cache_key("example.com").unwrap();
 
         assert_ne!(key1, key2, "Different request bodies should produce different cache keys");
+        assert_eq!(RequestType::mock_regular("/info", "POST", &vec![b'x'; 1024 * 1024]).cache_key("example.com").unwrap().len(), key1.len());
+        assert_eq!(RequestType::mock_regular(&format!("/info?{}", "x".repeat(8 * 1024)), "POST", &body1).cache_key("example.com").unwrap().len(), key1.len());
     }
 
     #[test]
