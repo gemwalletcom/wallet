@@ -37,6 +37,7 @@ flowchart LR
 | The user claims rewards on a network that claims one validator at a time and picks another validator | the amount becomes that validator's rewards | the claim takes every reward of the validator it names, so the amount is never typed |
 | The coin is TRX on TRON | the user freezes and unfreezes it, and sees Energy and Bandwidth as "available / total" | |
 | The user votes TRX on TRON, with Max or the whole frozen amount | Confirm shows every frozen TRX the vote names, and the Network Fee must be covered by the liquid TRX | a vote only assigns frozen TRX, while its fee burns liquid TRX, so the signed votes match the amount shown |
+| Unclaimed rewards reach 1% of the active stake on a network where rewards are claimed (Cosmos, Osmosis, Injective, Sei, Celestia, TRON, Monad) | a "rewards available" push, at most once every 30 days per address | a push on Ethereum or Sui would name rewards the user cannot claim, since they are restaked into the stake |
 | The wallet has no delegations | a loading row until the first sync answers, then the empty state or the sync's error | the screen never says nothing is staked before it knows |
 
 ## Rules
