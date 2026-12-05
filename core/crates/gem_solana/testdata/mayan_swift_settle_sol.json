@@ -1,0 +1,111 @@
+{
+  "result": {
+    "slot": 477043998,
+    "blockTime": 1796316599,
+    "transaction": {
+      "signatures": [
+        "sEuNxMUZDyhAqSXms9RbHMkcHVYUFj6ETi5FPMuDmiAEXXaPvvBUUkuvKiSV3AkSTfwMu5xM4uz6CwFiexeTpqB"
+      ],
+      "message": {
+        "accountKeys": [
+          "D8cJRpXaCWVK8c3doDq7Ymoz2XE4WyhFhbgNytWwqptA",
+          "ASWGX6a62nDiuwPeyhS76AGiEbJfmjs4ig5RY7acVZFG",
+          "FaPRVf9kwLCT4XC5UdXxefFZsxFEwZRPzS97G8L85MC1",
+          "9hL4w5EbRWmQyKSnuJtSfSHfY4v9WdoydGYX52T5MjDF",
+          "DttWaMuVvTiduZRnguLF7jNxTgiMBZ1hyAumKUiL2KRL",
+          "mayan34VedncxdK2XobtvWFDXQASUTBXhUVzt2kKgny",
+          "So11111111111111111111111111111111111111112",
+          "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+          "11111111111111111111111111111111"
+        ],
+        "instructions": [
+          {
+            "accounts": [
+              1,
+              2,
+              0,
+              6,
+              3,
+              0,
+              5,
+              7,
+              8
+            ],
+            "data": "3EKXbWbWLuSzc",
+            "programIdIndex": 5
+          },
+          {
+            "accounts": [
+              0,
+              4
+            ],
+            "data": "3Bxs4EN9fHrenk9m",
+            "programIdIndex": 8
+          }
+        ]
+      }
+    },
+    "meta": {
+      "err": null,
+      "fee": 5000,
+      "preBalances": [
+        134230249048,
+        3042920,
+        180523531,
+        0,
+        833950,
+        1141440,
+        1937920563195,
+        240230698,
+        1
+      ],
+      "postBalances": [
+        134231682488,
+        3042920,
+        0,
+        179035091,
+        883950,
+        1141440,
+        1937920563195,
+        240230698,
+        1
+      ],
+      "preTokenBalances": [
+        {
+          "accountIndex": 2,
+          "mint": "So11111111111111111111111111111111111111112",
+          "owner": "ASWGX6a62nDiuwPeyhS76AGiEbJfmjs4ig5RY7acVZFG",
+          "uiTokenAmount": {
+            "amount": "179035091",
+            "decimals": 9
+          }
+        }
+      ],
+      "postTokenBalances": [],
+      "innerInstructions": [
+        {
+          "index": 0,
+          "instructions": [
+            {
+              "accounts": [
+                2,
+                0,
+                1
+              ],
+              "data": "A",
+              "programIdIndex": 7
+            },
+            {
+              "accounts": [
+                0,
+                3
+              ],
+              "data": "3Bxs4cHwzpVanoaw",
+              "programIdIndex": 8
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

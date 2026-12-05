@@ -31,6 +31,7 @@ impl SolanaTransactionMeta {
 #[derive(Debug, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Meta {
+    pub inner_instructions: Option<Vec<InnerInstructions>>,
     pub err: Option<serde_json::Value>,
     pub fee: u64,
     pub pre_balances: Vec<u64>,
@@ -38,6 +39,12 @@ pub struct Meta {
     pub pre_token_balances: Vec<TokenBalance>,
     pub post_token_balances: Vec<TokenBalance>,
     pub loaded_addresses: Option<LoadedAddresses>,
+}
+
+#[derive(Debug, Deserialize, Clone)]
+pub struct InnerInstructions {
+    pub index: usize,
+    pub instructions: Vec<Instruction>,
 }
 
 #[derive(Debug, Deserialize, Clone)]
