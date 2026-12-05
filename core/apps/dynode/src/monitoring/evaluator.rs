@@ -56,7 +56,7 @@ impl NodeHealthEvaluator {
                     NodeTelemetry::log_node_switch(self.chain_config.chain, &current_node, &switch);
                 }
             }
-            None if current_observation.is_usable(self.latency_threshold) => {}
+            None if current_observation.is_usable(self.latency_threshold) || self.chain_config.urls.len() == 1 => {}
             None => NodeTelemetry::log_no_candidate(self.chain_config.chain),
         }
         self.current_url().await

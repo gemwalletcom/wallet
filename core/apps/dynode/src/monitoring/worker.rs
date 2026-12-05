@@ -28,9 +28,6 @@ impl NodeMonitor {
             };
             let chain = chain_config.chain;
             metrics.set_node_host_current(chain.as_ref(), &url.host());
-            if chain_config.urls.len() <= 1 {
-                continue;
-            }
 
             let interval = chain_config.monitoring_interval(&monitoring_config);
             let latency_threshold = chain_config.monitoring_latency(&monitoring_config);

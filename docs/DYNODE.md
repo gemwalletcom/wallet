@@ -137,7 +137,7 @@ The rolling rate uses bounded time buckets, so memory use does not grow with req
 
 ### Monitoring cycle
 
-Monitoring runs only for chains with more than one configured URL.
+Monitoring runs for every chain, so a chain with one URL still records whether its node is in sync; with no other URL to move to, it keeps that URL without logging a missing candidate.
 
 ```mermaid
 flowchart TD
