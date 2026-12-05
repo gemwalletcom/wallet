@@ -138,6 +138,7 @@
   <string name="transfer_rewards_title">Belohnungen</string>
   <string name="transfer_minimum_amount">Mindestbetrag ist %1$s</string>
   <string name="transfer_activate_asset_title">Asset aktivieren</string>
+  <string name="transfer_upgrade_account_title">Konto upgraden</string>
   <string name="transfer_recipient_my_wallets">Meine Wallets</string>
   <string name="transfer_recipient_view_wallets">Wallets anzeigen</string>
   <string name="transfer_minimum_account_balance">Danach muss ein Mindestguthaben von %1$s übrig bleiben, es sei denn, Sie nutzen Ihr gesamtes Guthaben.</string>
@@ -425,6 +426,8 @@
   <string name="fee_rate_base">Grundgebühr</string>
   <string name="banner_account_activation_title">Kontoaktivierungsgebühr</string>
   <string name="banner_account_activation_description">Das %1$s-Netzwerk erfordert eine einmalige Gebühr von %2$s.</string>
+  <string name="banner_account_upgrade_title">Kontosicherheit upgraden</string>
+  <string name="banner_account_upgrade_description">Schützen Sie Ihr %1$s-Konto mit einem quantensicheren Schlüssel. Nach dem Upgrade kann nur noch Gem Wallet dafür signieren.</string>
   <string name="banner_stake_title">Starten Sie mit %1$s Staking</string>
   <string name="banner_stake_description">Verdienen Sie %1$s-Belohnungen mit Ihrem Stake, während Sie schlafen.</string>
   <string name="banner_activate_asset_description">Um das %1$s-Asset zu verwenden, müssen Sie es zuerst im %2$s-Netzwerk aktivieren, indem Sie die spezifischen Anforderungen des Netzwerks erfüllen.</string>

@@ -159,6 +159,7 @@ transfer_withdraw_title = Retirar
 transfer_rewards_title = Recompensas
 transfer_minimum_amount = O valor mínimo é %@
 transfer_activate_asset_title = Ativar ativo
+transfer_upgrade_account_title = Atualizar conta
 transfer_recipient_my_wallets = Minhas Carteiras
 transfer_recipient_view_wallets = Ver carteiras
 transfer_minimum_account_balance = Um saldo mínimo de %@ deve permanecer após isso, a menos que você esteja usando seu saldo total.
@@ -512,6 +513,8 @@ fee_rate_base = Taxa base
 
 banner_account_activation_title = Taxa de ativação da conta
 banner_account_activation_description = A rede %@ exige uma taxa única de %@.
+banner_account_upgrade_title = Atualizar a segurança da conta
+banner_account_upgrade_description = Proteja sua conta %@ com uma chave resistente à computação quântica. Após a atualização, só a Gem Wallet poderá assinar por ela.
 banner_stake_title = Comece a fazer stake de %@
 banner_stake_description = Ganhe recompensas %@ no seu stake enquanto você dorme.
 banner_activate_asset_description = Para usar o ativo %@, você deve primeiro habilitá-lo na rede %@ atendendo aos requisitos específicos da rede.

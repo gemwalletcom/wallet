@@ -159,6 +159,7 @@ transfer_withdraw_title = Opnemen
 transfer_rewards_title = Beloningen
 transfer_minimum_amount = Minimumbedrag is %@
 transfer_activate_asset_title = Activa activeren
+transfer_upgrade_account_title = Account upgraden
 transfer_recipient_my_wallets = Mijn portemonnees
 transfer_recipient_view_wallets = Bekijk portemonnees
 transfer_minimum_account_balance = Hierna moet er minimaal %@ saldo overblijven, tenzij u uw volledige saldo gebruikt.
@@ -512,6 +513,8 @@ fee_rate_base = Basiskosten
 
 banner_account_activation_title = Accountactivatiekosten
 banner_account_activation_description = Voor het %@-netwerk is een eenmalige vergoeding van %@ vereist.
+banner_account_upgrade_title = Accountbeveiliging upgraden
+banner_account_upgrade_description = Bescherm uw %@-account met een kwantumveilige sleutel. Na de upgrade kan alleen Gem Wallet ervoor ondertekenen.
 banner_stake_title = Begin met uitzetten %@
 banner_stake_description = Verdien %@ beloningen op uw inzet terwijl u slaapt.
 banner_activate_asset_description = Als u de asset %@ wilt gebruiken, moet u deze eerst inschakelen op het netwerk %@ door te voldoen aan de specifieke vereisten van het netwerk.

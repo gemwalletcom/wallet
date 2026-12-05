@@ -159,6 +159,7 @@ transfer_withdraw_title = Зняти
 transfer_rewards_title = Винагороди
 transfer_minimum_amount = Мінімальна сума становить %@
 transfer_activate_asset_title = Активувати актив
+transfer_upgrade_account_title = Оновити рахунок
 transfer_recipient_my_wallets = Мої гаманці
 transfer_recipient_view_wallets = Переглянути гаманці
 transfer_minimum_account_balance = Після цього має залишитися мінімальний баланс %@, якщо ви не використовуєте весь баланс.
@@ -512,6 +513,8 @@ fee_rate_base = Базова плата
 
 banner_account_activation_title = Плата за активацію рахунку
 banner_account_activation_description = Мережа %@ вимагає одноразової оплати в розмірі %@.
+banner_account_upgrade_title = Посилити захист рахунку
+banner_account_upgrade_description = Захистіть свій рахунок %@ ключем, стійким до квантових комп’ютерів. Після оновлення підписувати за нього зможе лише Gem Wallet.
 banner_stake_title = Почніть стейкінг %@
 banner_stake_description = Заробляйте %@ винагороди на свій стейк, поки ви спите.
 banner_activate_asset_description = Щоб використовувати актив %@, ви повинні спочатку ввімкнути його в мережі %@, виконавши спеціальні вимоги мережі.

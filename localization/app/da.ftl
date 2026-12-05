@@ -159,6 +159,7 @@ transfer_withdraw_title = Hæv
 transfer_rewards_title = Belønninger
 transfer_minimum_amount = Minimumsbeløb er %@
 transfer_activate_asset_title = Aktiver aktiv
+transfer_upgrade_account_title = Opgrader konto
 transfer_recipient_my_wallets = Mine tegnebøger
 transfer_recipient_view_wallets = Se tegnebøger
 transfer_minimum_account_balance = Der skal være en minimumsaldo på %@ tilbage efter dette, medmindre du bruger din fulde saldo.
@@ -512,6 +513,8 @@ fee_rate_base = Basisgebyr
 
 banner_account_activation_title = Kontoaktiveringsgebyr
 banner_account_activation_description = %@ netværket kræver et engangsgebyr på %@.
+banner_account_upgrade_title = Opgrader kontosikkerhed
+banner_account_upgrade_description = Beskyt din %@-konto med en kvantesikker nøgle. Efter opgraderingen kan kun Gem Wallet signere for den.
 banner_stake_title = Begynd at satse %@
 banner_stake_description = Optjen %@ belønninger på din indsats, mens du sover.
 banner_activate_asset_description = For at bruge %@-aktivet skal du først aktivere det på %@-netværket ved at opfylde netværkets specifikke krav.

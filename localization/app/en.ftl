@@ -294,6 +294,8 @@ transfer_rewards_title = Rewards
 transfer_minimum_amount = Minimum Amount is %@
 # Used in Transfer, Send, Stake, and confirmation flows for the activate asset title.
 transfer_activate_asset_title = Activate Asset
+# Used in Transfer, Send, Stake, and confirmation flows for the upgrade account title, shown on the confirmation screen of a transaction that moves the account to a post-quantum key.
+transfer_upgrade_account_title = Upgrade Account
 # Used in Transfer, Send, Stake, and confirmation flows for the recipient my wallets label.
 transfer_recipient_my_wallets = My Wallets
 # Used in Transfer, Send, Stake, and confirmation flows for the recipient view wallets label.
@@ -931,6 +933,10 @@ fee_rate_base = Base Fee
 banner_account_activation_title = Account Activation Fee
 # Used in promotional banners for the account activation description. Contains 2 string placeholders.
 banner_account_activation_description = The %@ network requires a one time fee of %@.
+# Used in promotional banners for the account upgrade title. The banner offers to move the account to a post-quantum key.
+banner_account_upgrade_title = Upgrade Account Security
+# Used in promotional banners for the account upgrade description. Contains 1 string placeholder: the network name. After the upgrade, other wallets cannot sign for the account until they support the same key.
+banner_account_upgrade_description = Protect your %@ account with a quantum-safe key. After the upgrade, only Gem Wallet can sign for it.
 # Used in promotional banners for the stake title. Contains 1 string placeholder.
 banner_stake_title = Start staking %@
 # Used in promotional banners for the stake description. Contains 1 string placeholder.

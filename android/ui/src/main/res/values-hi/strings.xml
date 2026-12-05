@@ -138,6 +138,7 @@
   <string name="transfer_rewards_title">पुरस्कार</string>
   <string name="transfer_minimum_amount">न्यूनतम राशि %1$s है</string>
   <string name="transfer_activate_asset_title">संपत्ति सक्रिय करें</string>
+  <string name="transfer_upgrade_account_title">खाता अपग्रेड करें</string>
   <string name="transfer_recipient_my_wallets">मेरे बटुए</string>
   <string name="transfer_recipient_view_wallets">वॉलेट देखें</string>
   <string name="transfer_minimum_account_balance">इसके बाद न्यूनतम %1$s शेष राशि बनी रहनी चाहिए, जब तक कि आप अपनी पूरी शेष राशि का उपयोग नहीं कर रहे हों।</string>
@@ -425,6 +426,8 @@
   <string name="fee_rate_base">बेस शुल्क</string>
   <string name="banner_account_activation_title">खाता सक्रियण शुल्क</string>
   <string name="banner_account_activation_description">%1$s नेटवर्क को %2$s का एक बार शुल्क देना पड़ता है।</string>
+  <string name="banner_account_upgrade_title">खाते की सुरक्षा अपग्रेड करें</string>
+  <string name="banner_account_upgrade_description">क्वांटम-सुरक्षित कुंजी से अपने %1$s खाते को सुरक्षित करें। अपग्रेड के बाद केवल Gem Wallet ही इसके लिए हस्ताक्षर कर सकेगा।</string>
   <string name="banner_stake_title">%1$s स्टेक करना शुरू करें</string>
   <string name="banner_stake_description">सोते समय अपने स्टेक पर %1$s पुरस्कार अर्जित करें।</string>
   <string name="banner_activate_asset_description">%1$s एसेट का उपयोग करने के लिए, आपको पहले नेटवर्क की विशिष्ट आवश्यकताओं को पूरा करके इसे %2$s नेटवर्क पर सक्षम करना होगा।</string>

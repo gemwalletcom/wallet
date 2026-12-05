@@ -159,6 +159,7 @@ transfer_withdraw_title = Wypłać
 transfer_rewards_title = Nagrody
 transfer_minimum_amount = Minimalna kwota to %@
 transfer_activate_asset_title = Aktywuj zasób
+transfer_upgrade_account_title = Uaktualnij konto
 transfer_recipient_my_wallets = Moje portfele
 transfer_recipient_view_wallets = Wyświetl portfele
 transfer_minimum_account_balance = Po tym musi pozostać minimalne saldo %@, chyba że wykorzystujesz całe saldo.
@@ -512,6 +513,8 @@ fee_rate_base = Opłata bazowa
 
 banner_account_activation_title = Opłata za aktywację konta
 banner_account_activation_description = Sieć %@ wymaga jednorazowej opłaty w wysokości %@.
+banner_account_upgrade_title = Uaktualnij zabezpieczenia konta
+banner_account_upgrade_description = Chroń swoje konto %@ kluczem odpornym na komputery kwantowe. Po uaktualnieniu podpisywać za nie może tylko Gem Wallet.
 banner_stake_title = Zacznij stakować %@
 banner_stake_description = Zdobywaj nagrody w %@ ze stakingu, nawet gdy śpisz.
 banner_activate_asset_description = Aby użyć zasobu %@, należy najpierw włączyć go w sieci %@ spełniając określone wymagania sieciowe.

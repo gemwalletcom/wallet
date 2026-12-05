@@ -159,6 +159,7 @@ transfer_withdraw_title = ถอน
 transfer_rewards_title = รางวัล
 transfer_minimum_amount = จำนวนเงินขั้นต่ำคือ %@
 transfer_activate_asset_title = เปิดใช้งานสินทรัพย์
+transfer_upgrade_account_title = อัปเกรดบัญชี
 transfer_recipient_my_wallets = กระเป๋าสตางค์ของฉัน
 transfer_recipient_view_wallets = ดูกระเป๋าสตางค์
 transfer_minimum_account_balance = ยอดคงเหลือขั้นต่ำ %@ ต้องคงอยู่หลังจากนี้ เว้นแต่คุณจะใช้ยอดคงเหลือทั้งหมดของคุณ
@@ -512,6 +513,8 @@ fee_rate_base = ค่าธรรมเนียมพื้นฐาน
 
 banner_account_activation_title = ค่าธรรมเนียมการเปิดใช้งานบัญชี
 banner_account_activation_description = เครือข่าย %@ ต้องเสียค่าธรรมเนียมครั้งเดียวจำนวน %@
+banner_account_upgrade_title = อัปเกรดความปลอดภัยของบัญชี
+banner_account_upgrade_description = ปกป้องบัญชี %@ ของคุณด้วยคีย์ที่ทนทานต่อคอมพิวเตอร์ควอนตัม หลังอัปเกรด จะมีเพียง Gem Wallet เท่านั้นที่ลงนามให้บัญชีนี้ได้
 banner_stake_title = เริ่มสเตค %@
 banner_stake_description = รับรางวัล %@ จากการสเตคของคุณในขณะที่คุณนอนหลับ
 banner_activate_asset_description = ในการใช้สินทรัพย์ %@ ก่อนอื่นคุณต้องเปิดใช้งานบนเครือข่าย %@ โดยปฏิบัติตามข้อกำหนดเฉพาะของเครือข่าย

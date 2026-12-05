@@ -159,6 +159,7 @@ transfer_withdraw_title = Para Çek
 transfer_rewards_title = Ödüller
 transfer_minimum_amount = Minimum Tutar %@
 transfer_activate_asset_title = Varlığı Etkinleştir
+transfer_upgrade_account_title = Hesabı Yükselt
 transfer_recipient_my_wallets = Cüzdanlarım
 transfer_recipient_view_wallets = Cüzdanları Görüntüle
 transfer_minimum_account_balance = Bakiyenizin tamamını kullanmadığınız sürece, bundan sonra minimum %@ bakiye kalmalıdır.
@@ -512,6 +513,8 @@ fee_rate_base = Temel Ücret
 
 banner_account_activation_title = Hesap Aktivasyon Ücreti
 banner_account_activation_description = %@ ağı, %@ tutarında tek seferlik bir ücret gerektirir.
+banner_account_upgrade_title = Hesap Güvenliğini Yükselt
+banner_account_upgrade_description = %@ hesabınızı kuantum bilgisayarlara dayanıklı bir anahtarla koruyun. Yükseltmeden sonra bu hesap için yalnızca Gem Wallet imza atabilir.
 banner_stake_title = %@ stake etmeye başlayın
 banner_stake_description = Uyurken %@ ödül kazanın.
 banner_activate_asset_description = %@ varlığını kullanmak için, öncelikle ağın özel gereksinimlerini karşılayarak %@ ağında etkinleştirmeniz gerekir.

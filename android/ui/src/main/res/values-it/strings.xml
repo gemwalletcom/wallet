@@ -138,6 +138,7 @@
   <string name="transfer_rewards_title">Premi</string>
   <string name="transfer_minimum_amount">L\'importo minimo è %1$s</string>
   <string name="transfer_activate_asset_title">Attiva risorsa</string>
+  <string name="transfer_upgrade_account_title">Aggiorna conto</string>
   <string name="transfer_recipient_my_wallets">I miei portafogli</string>
   <string name="transfer_recipient_view_wallets">Visualizza portafogli</string>
   <string name="transfer_minimum_account_balance">Dopo questo importo deve rimanere un saldo minimo %1$s, a meno che non si utilizzi l\'intero saldo.</string>
@@ -425,6 +426,8 @@
   <string name="fee_rate_base">Commissione base</string>
   <string name="banner_account_activation_title">Commissione di attivazione del conto</string>
   <string name="banner_account_activation_description">La rete %1$s richiede una tariffa una tantum di %2$s.</string>
+  <string name="banner_account_upgrade_title">Aggiorna la sicurezza del conto</string>
+  <string name="banner_account_upgrade_description">Proteggi il tuo conto %1$s con una chiave resistente ai computer quantistici. Dopo l\'aggiornamento, solo Gem Wallet potrà firmare per questo conto.</string>
   <string name="banner_stake_title">Inizia a puntare %1$s</string>
   <string name="banner_stake_description">Guadagna %1$s premi sulla tua puntata mentre dormi.</string>
   <string name="banner_activate_asset_description">Per utilizzare la risorsa %1$s, è necessario prima abilitarla sulla rete %2$s soddisfacendo i requisiti specifici della rete.</string>

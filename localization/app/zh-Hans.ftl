@@ -159,6 +159,7 @@ transfer_withdraw_title = 赎回
 transfer_rewards_title = 奖励
 transfer_minimum_amount = 最低金额为%@
 transfer_activate_asset_title = 启用资产
+transfer_upgrade_account_title = 升级账户
 transfer_recipient_my_wallets = 我的钱包
 transfer_recipient_view_wallets = 查看钱包
 transfer_minimum_account_balance = 除非使用全部余额，否则需保留至少 %@ 余额。
@@ -512,6 +513,8 @@ fee_rate_base = 基础费用
 
 banner_account_activation_title = 账户激活费用
 banner_account_activation_description = %@ 网络需要一次性费用 %@。
+banner_account_upgrade_title = 升级账户安全
+banner_account_upgrade_description = 使用抗量子密钥保护您的 %@ 账户。升级后，只有 Gem Wallet 能为该账户签名。
 banner_stake_title = 开始质押 %@
 banner_stake_description = 质押 %@ 赚取奖励，躺着也赚
 banner_activate_asset_description = 要使用 %@ 资产，必须先在 %@ 网络上启用它，并满足该网络的特定要求。

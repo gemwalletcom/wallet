@@ -159,6 +159,7 @@ transfer_withdraw_title = Tarik Balik
 transfer_rewards_title = Ganjaran
 transfer_minimum_amount = Jumlah minimum ialah %@
 transfer_activate_asset_title = Aktifkan Aset
+transfer_upgrade_account_title = Naik Taraf Akaun
 transfer_recipient_my_wallets = Dompet Saya
 transfer_recipient_view_wallets = Lihat Dompet
 transfer_minimum_account_balance = Baki minimum %@ mesti kekal selepas ini, melainkan anda menggunakan baki penuh anda.
@@ -512,6 +513,8 @@ fee_rate_base = Yuran Asas
 
 banner_account_activation_title = Yuran Pengaktifan Akaun
 banner_account_activation_description = Rangkaian %@ memerlukan bayaran sekali sebanyak %@.
+banner_account_upgrade_title = Naik Taraf Keselamatan Akaun
+banner_account_upgrade_description = Lindungi akaun %@ anda dengan kunci yang selamat daripada komputer kuantum. Selepas naik taraf, hanya Gem Wallet boleh menandatangani untuknya.
 banner_stake_title = Mula staking %@
 banner_stake_description = Peroleh %@ ganjaran daripada staking anda semasa anda tidur.
 banner_activate_asset_description = Untuk menggunakan aset %@, anda mesti mendayakannya pada rangkaian %@ terlebih dahulu dengan memenuhi keperluan khusus rangkaian.

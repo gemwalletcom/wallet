@@ -159,6 +159,7 @@ transfer_withdraw_title = Janye
 transfer_rewards_title = Kyauta
 transfer_minimum_amount = Mafi ƙarancin kuɗi shine %@
 transfer_activate_asset_title = Kunna Kadari
+transfer_upgrade_account_title = Inganta Asusu
 transfer_recipient_my_wallets = Wallets dina
 transfer_recipient_view_wallets = Duba Wallet
 transfer_minimum_account_balance = Mafi ƙarancin ma'auni %@ dole ne ya kasance bayan wannan, sai dai idan kuna amfani da cikakken ma'aunin ku.
@@ -512,6 +513,8 @@ fee_rate_base = Kudin tushe
 
 banner_account_activation_title = Kudin Kunna Asusu
 banner_account_activation_description = Cibiyar sadarwar %@ tana buƙatar kuɗin lokaci ɗaya na %@.
+banner_account_upgrade_title = Inganta Tsaron Asusu
+banner_account_upgrade_description = Kare asusunka na %@ da maɓalli mai jure kwamfutocin quantum. Bayan ingantawa, Gem Wallet kaɗai ne zai iya sa hannu a kansa.
 banner_stake_title = Fara saka hannun jari da %@
 banner_stake_description = Sami ladan %@ akan hannun jarinku yayin da kuke barci.
 banner_activate_asset_description = Don amfani da kadarar %@, dole ne ka fara kunna ta akan hanyar sadarwar %@ ta hanyar cika takamaiman buƙatun cibiyar sadarwa.
