@@ -27,6 +27,8 @@ use crate::models::transaction::GemSignedTransaction;
 use crate::services::GemScanService;
 use crate::services::assets::GemAssetsService;
 use crate::services::balance::GemBalanceService;
+use crate::services::banner::GemBannerService;
+use crate::services::banner::rules as banner_rules;
 use crate::services::clock::sleep;
 use crate::services::confirm::rules::ConfirmInput;
 use crate::services::price::GemPriceService;
@@ -51,6 +53,7 @@ pub struct GemConfirmService {
     assets: Arc<GemAssetsService>,
     transaction_status: Arc<dyn GemTransactionStatusService>,
     wallet_preferences: Arc<GemWalletPreferencesService>,
+    banners: Arc<GemBannerService>,
 }
 
 #[uniffi::export]
@@ -66,6 +69,7 @@ impl GemConfirmService {
         assets: Arc<GemAssetsService>,
         transaction_status: Arc<dyn GemTransactionStatusService>,
         wallet_preferences: Arc<GemWalletPreferencesService>,
+        banners: Arc<GemBannerService>,
     ) -> Self {
         Self {
             gateway,
@@ -77,6 +81,7 @@ impl GemConfirmService {
             assets,
             transaction_status,
             wallet_preferences,
+            banners,
         }
     }
 }
@@ -208,6 +213,9 @@ impl GemConfirmService {
         match result {
             Ok(hashes) => {
                 self.store_pending(input, &hashes, &signed).await;
+                if let Some(key) = banner_rules::closing_key(&input.wallet.id, &input.confirm.input.transfer.input_type) {
+                    let _ = self.banners.close(key).await;
+                }
                 Ok(hashes)
             }
             Err(GemConfirmError::PartialBroadcast { hashes, msg }) => {
@@ -296,7 +304,7 @@ mod tests {
 
     use futures::executor::block_on;
     use primitives::{
-        Account, Asset, AssetId, Chain, FeePriority, PerpetualAccountMode, PerpetualConfirmData, PerpetualDirection, PerpetualType, TransactionInputType, TransactionLoadMetadata, TransactionType, UnifiedAccountSwitch, Wallet,
+        Account, AccountDataType, Asset, AssetId, BannerEvent, BannerState, Chain, FeePriority, PerpetualAccountMode, PerpetualConfirmData, PerpetualDirection, PerpetualType, TransactionInputType, TransactionLoadMetadata, TransactionType, UnifiedAccountSwitch, Wallet,
         asset_constants::HYPERCORE_SPOT_USDC_ASSET_ID, known_assets::HYPERCORE_PERPETUAL_USDC, swap::SwapData,
     };
 
@@ -306,6 +314,7 @@ mod tests {
     use super::{GemConfirmError, GemConfirmFeeLoad, GemConfirmFeeSelection, GemConfirmLoadOptions, SendInput};
     use crate::models::transaction::GemSignedTransaction;
     use crate::services::balance::GemAssetBalance;
+    use crate::services::banner::{GemBannerKey, GemBannerStore};
     use crate::services::transfer::{GemRecipient, GemTransferData};
     use crate::testkit::TestAlienProvider;
 
@@ -388,6 +397,31 @@ mod tests {
 
         assert!(testkit.transaction_store.added.lock().unwrap().is_empty());
         assert!(testkit.status.tracked.lock().unwrap().concat().is_empty(), "nothing unstored is tracked");
+    }
+
+    #[test]
+    fn test_a_sent_account_upgrade_closes_its_banner() {
+        let provider = Arc::new(TestAlienProvider::with_json(200, include_str!("../../../../crates/gem_near/testdata/successful_transaction.json")));
+        block_on(async {
+            let asset = Asset::from_chain(Chain::Near);
+            let input = SendInput::mock(
+                Chain::Near,
+                TransactionInputType::Account {
+                    asset: asset.clone(),
+                    account_type: AccountDataType::Upgrade,
+                },
+            );
+            let testkit = ConfirmTestkit::with_provider(input.wallet.clone(), input.wallet.clone(), provider);
+            let key = GemBannerKey {
+                wallet_id: Some(input.wallet.id.clone()),
+                asset_id: Some(asset.id),
+                event: BannerEvent::AccountUpgrade,
+            };
+
+            testkit.confirm.send(&input, vec![GemSignedTransaction::mock(TransactionType::SmartContractCall)]).await.unwrap();
+
+            assert_eq!(testkit.banners.get_state(key).await.unwrap(), Some(BannerState::Cancelled));
+        })
     }
 
     fn send_unified_account_switch(exchange: &str, user_abstraction: &str, transactions: &[&str]) -> (Result<Vec<String>, GemConfirmError>, PerpetualAccountMode, Vec<String>) {

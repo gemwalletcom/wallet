@@ -93,7 +93,7 @@ pub(super) fn banner_scope(event: BannerEvent) -> BannerScope {
     match event {
         BannerEvent::AccountBlockedMultiSignature => BannerScope::Chain,
         BannerEvent::Onboarding => BannerScope::Wallet,
-        BannerEvent::Stake | BannerEvent::AccountActivation | BannerEvent::ActivateAsset | BannerEvent::SuspiciousAsset | BannerEvent::TradePerpetuals => BannerScope::Asset,
+        BannerEvent::Stake | BannerEvent::AccountActivation | BannerEvent::AccountUpgrade | BannerEvent::ActivateAsset | BannerEvent::SuspiciousAsset | BannerEvent::TradePerpetuals => BannerScope::Asset,
     }
 }
 
@@ -153,6 +153,7 @@ pub enum GemBannerIcon {
 pub enum GemBannerTitle {
     Stake { asset_name: String },
     AccountActivation,
+    AccountUpgrade,
     Warning,
     ActivateAsset,
     SuspiciousAsset,
@@ -164,6 +165,7 @@ pub enum GemBannerTitle {
 pub enum GemBannerDescription {
     Stake { asset_symbol: String },
     AccountActivation { network_name: String, fee: GemFormattedNumber },
+    AccountUpgrade { network_name: String },
     ExternallyControlledAccount { network_name: String },
     ActivateAsset { asset_symbol: String, network_name: String },
     SuspiciousAsset,
@@ -180,7 +182,7 @@ pub enum GemWalletBannerDestination {
 #[allow(clippy::large_enum_variant)]
 pub enum GemAssetBannerDestination {
     Stake,
-    ActivateAsset { transfer: GemTransferData },
+    Transfer { transfer: GemTransferData },
     Perpetuals,
     Url { url: String },
 }

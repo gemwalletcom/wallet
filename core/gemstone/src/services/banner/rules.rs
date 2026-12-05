@@ -1,4 +1,4 @@
-use primitives::{Asset, AssetId, Banner, BannerEvent, BannerState, Chain, ChainAsset, Platform, VerificationStatus, Wallet, WalletSource};
+use primitives::{AccountDataType, Asset, AssetId, Banner, BannerEvent, BannerState, Chain, ChainAsset, Platform, TransactionInputType, VerificationStatus, Wallet, WalletId, WalletSource};
 
 use super::model::{GemAssetBannerDestination, GemBannerButton, GemBannerContent, GemBannerContext, GemBannerDescription, GemBannerIcon, GemBannerItem, GemBannerKey, GemBannerStyle, GemBannerTitle, GemWalletBannerDestination};
 use crate::config::chain::account_activation_fee_url;
@@ -10,6 +10,7 @@ use crate::services::transfer::rules as transfer_rules;
 use number_formatter::ValueStyle;
 
 const ACCOUNT_ACTIVATION_CHAINS: [Chain; 3] = [Chain::Xrp, Chain::Stellar, Chain::Algorand];
+const ACCOUNT_UPGRADE_CHAINS: [Chain; 1] = [Chain::Near];
 const TRADE_PERPETUALS_CHAINS: [Chain; 2] = [Chain::HyperCore, Chain::Hyperliquid];
 
 fn is_visible(state: BannerState) -> bool {
@@ -22,7 +23,7 @@ fn is_visible(state: BannerState) -> bool {
 pub fn default_state(event: BannerEvent) -> BannerState {
     match event {
         BannerEvent::ActivateAsset | BannerEvent::AccountActivation | BannerEvent::AccountBlockedMultiSignature | BannerEvent::SuspiciousAsset => BannerState::AlwaysActive,
-        BannerEvent::Stake | BannerEvent::Onboarding | BannerEvent::TradePerpetuals => BannerState::Active,
+        BannerEvent::Stake | BannerEvent::AccountUpgrade | BannerEvent::Onboarding | BannerEvent::TradePerpetuals => BannerState::Active,
     }
 }
 
@@ -57,6 +58,7 @@ fn is_visible_event(event: BannerEvent, context: &GemBannerContext) -> bool {
     match event {
         BannerEvent::AccountBlockedMultiSignature => can_sign,
         BannerEvent::AccountActivation => can_sign && (!has_asset || !context.has_available_balance),
+        BannerEvent::AccountUpgrade => can_sign && has_asset && context.has_available_balance,
         BannerEvent::Stake => can_sign && has_asset && !context.has_stake_balance,
         BannerEvent::ActivateAsset => can_sign && has_asset && !context.is_asset_activated,
         BannerEvent::SuspiciousAsset => has_asset && is_suspicious(context),
@@ -90,8 +92,11 @@ pub fn wallet_destination(event: BannerEvent, asset: Option<&Asset>, platform: P
 pub fn asset_destination(event: BannerEvent, asset: Option<&Asset>, platform: Platform) -> Option<GemAssetBannerDestination> {
     match event {
         BannerEvent::Stake => Some(GemAssetBannerDestination::Stake),
-        BannerEvent::ActivateAsset => Some(GemAssetBannerDestination::ActivateAsset {
-            transfer: transfer_rules::activate_asset_transfer_data(asset?.clone()),
+        BannerEvent::ActivateAsset => Some(GemAssetBannerDestination::Transfer {
+            transfer: transfer_rules::account_transfer_data(asset?.clone(), AccountDataType::Activate),
+        }),
+        BannerEvent::AccountUpgrade => Some(GemAssetBannerDestination::Transfer {
+            transfer: transfer_rules::account_transfer_data(asset?.clone(), AccountDataType::Upgrade),
         }),
         BannerEvent::TradePerpetuals => Some(GemAssetBannerDestination::Perpetuals),
         BannerEvent::AccountActivation | BannerEvent::AccountBlockedMultiSignature | BannerEvent::SuspiciousAsset | BannerEvent::Onboarding => banner_url(event, asset, platform).map(|url| GemAssetBannerDestination::Url { url }),
@@ -103,14 +108,14 @@ fn banner_url(event: BannerEvent, asset: Option<&Asset>, platform: Platform) -> 
         BannerEvent::AccountActivation => account_activation_fee_url(asset?.id.chain),
         BannerEvent::AccountBlockedMultiSignature => Some(DocsUrl::ExternallyControlledAccount.url_for(platform)),
         BannerEvent::SuspiciousAsset => Some(DocsUrl::TokenVerification.url_for(platform)),
-        BannerEvent::Stake | BannerEvent::ActivateAsset | BannerEvent::TradePerpetuals | BannerEvent::Onboarding => None,
+        BannerEvent::Stake | BannerEvent::AccountUpgrade | BannerEvent::ActivateAsset | BannerEvent::TradePerpetuals | BannerEvent::Onboarding => None,
     }
 }
 
 fn banner_icon(event: BannerEvent, chain: Option<Chain>) -> Option<GemBannerIcon> {
     match event {
         BannerEvent::Stake => Some(GemBannerIcon::MoneyBag),
-        BannerEvent::AccountActivation | BannerEvent::ActivateAsset => chain.map(|chain| GemBannerIcon::Network { chain }),
+        BannerEvent::AccountActivation | BannerEvent::AccountUpgrade | BannerEvent::ActivateAsset => chain.map(|chain| GemBannerIcon::Network { chain }),
         BannerEvent::AccountBlockedMultiSignature => Some(GemBannerIcon::Warning),
         BannerEvent::SuspiciousAsset => Some(GemBannerIcon::Suspicious),
         BannerEvent::Onboarding => Some(GemBannerIcon::Bitcoin),
@@ -122,6 +127,7 @@ fn banner_title(event: BannerEvent, asset: Option<&Asset>) -> Option<GemBannerTi
     match event {
         BannerEvent::Stake => Some(GemBannerTitle::Stake { asset_name: asset?.name.clone() }),
         BannerEvent::AccountActivation => Some(GemBannerTitle::AccountActivation),
+        BannerEvent::AccountUpgrade => Some(GemBannerTitle::AccountUpgrade),
         BannerEvent::AccountBlockedMultiSignature => Some(GemBannerTitle::Warning),
         BannerEvent::ActivateAsset => Some(GemBannerTitle::ActivateAsset),
         BannerEvent::SuspiciousAsset => Some(GemBannerTitle::SuspiciousAsset),
@@ -140,6 +146,7 @@ fn banner_description(event: BannerEvent, asset: Option<&Asset>) -> Option<GemBa
                 fee: GemFormattedNumber::asset_amount(&num_bigint::BigInt::from(asset.id.chain.account_activation_fee()?), asset, ValueStyle::Auto),
             })
         }
+        BannerEvent::AccountUpgrade => Some(GemBannerDescription::AccountUpgrade { network_name: network_name(asset?.id.chain) }),
         BannerEvent::AccountBlockedMultiSignature => Some(GemBannerDescription::ExternallyControlledAccount { network_name: network_name(asset?.id.chain) }),
         BannerEvent::ActivateAsset => {
             let asset = asset?;
@@ -163,7 +170,7 @@ pub(super) fn visible_banners(stored: Vec<Banner>, context: &GemBannerContext) -
     let stored: Vec<Banner> = stored.into_iter().filter(|banner| banner.wallet_id.is_none() || banner.wallet_id.as_ref() == wallet_id).collect();
     let asset_id = context.asset_id();
     let mut banners: Vec<GemBannerItem> = Vec::new();
-    for item in extra_banners(asset_id.clone()).into_iter().chain(stored.iter().map(banner_item)) {
+    for item in extra_banners(asset_id.clone(), &stored).into_iter().chain(stored.iter().map(banner_item)) {
         let applies = match &asset_id {
             Some(asset_id) => item.applies_to_asset(asset_id),
             None => item.applies_to_wallet(),
@@ -181,11 +188,15 @@ pub(super) fn visible_banners(stored: Vec<Banner>, context: &GemBannerContext) -
     banners.sort_by_key(|item| (state_priority(item.state), event_priority(item.event)));
     banners
         .into_iter()
-        .map(|item| match stored.iter().find(|banner| banner.event == item.event && banner.asset.as_ref().map(|asset| &asset.id) == item.asset_id.as_ref()) {
+        .map(|item| match stored_banner(&stored, item.event, item.asset_id.as_ref()) {
             Some(banner) => Banner { state: item.state, ..banner.clone() },
             None => context.banner(item),
         })
         .collect()
+}
+
+fn stored_banner<'a>(stored: &'a [Banner], event: BannerEvent, asset_id: Option<&AssetId>) -> Option<&'a Banner> {
+    stored.iter().find(|banner| banner.event == event && banner.asset.as_ref().map(|asset| &asset.id) == asset_id)
 }
 
 fn banner_item(banner: &Banner) -> GemBannerItem {
@@ -196,18 +207,43 @@ fn banner_item(banner: &Banner) -> GemBannerItem {
     }
 }
 
-fn extra_banners(asset_id: Option<AssetId>) -> Vec<GemBannerItem> {
-    let account_activation = asset_id.as_ref().is_some_and(|asset_id| asset_id.is_native() && ACCOUNT_ACTIVATION_CHAINS.contains(&asset_id.chain));
+fn extra_banners(asset_id: Option<AssetId>, stored: &[Banner]) -> Vec<GemBannerItem> {
+    let native_chain = asset_id.as_ref().filter(|asset_id| asset_id.is_native()).map(|asset_id| asset_id.chain);
+    let account_activation = native_chain.is_some_and(|chain| ACCOUNT_ACTIVATION_CHAINS.contains(&chain)).then_some(BannerEvent::AccountActivation);
+    let account_upgrade = native_chain.is_some_and(|chain| ACCOUNT_UPGRADE_CHAINS.contains(&chain)).then_some(BannerEvent::AccountUpgrade);
     account_activation
-        .then_some(BannerEvent::AccountActivation)
         .into_iter()
+        .chain(account_upgrade)
         .chain([BannerEvent::ActivateAsset, BannerEvent::SuspiciousAsset])
         .map(|event| GemBannerItem {
             event,
-            state: default_state(event),
+            state: extra_state(event, stored_banner(stored, event, asset_id.as_ref())),
             asset_id: asset_id.clone(),
         })
         .collect()
+}
+
+fn extra_state(event: BannerEvent, stored: Option<&Banner>) -> BannerState {
+    let state = default_state(event);
+    match state {
+        BannerState::AlwaysActive => state,
+        BannerState::Active | BannerState::Cancelled => stored.map_or(state, |banner| banner.state),
+    }
+}
+
+pub fn closing_key(wallet_id: &WalletId, input_type: &TransactionInputType) -> Option<GemBannerKey> {
+    let TransactionInputType::Account {
+        asset,
+        account_type: AccountDataType::Upgrade,
+    } = input_type
+    else {
+        return None;
+    };
+    Some(GemBannerKey {
+        wallet_id: Some(wallet_id.clone()),
+        asset_id: Some(asset.id.clone()),
+        event: BannerEvent::AccountUpgrade,
+    })
 }
 
 fn is_suspicious(context: &GemBannerContext) -> bool {
@@ -229,8 +265,9 @@ fn event_priority(event: BannerEvent) -> u8 {
         BannerEvent::ActivateAsset => 2,
         BannerEvent::SuspiciousAsset => 3,
         BannerEvent::Onboarding => 4,
-        BannerEvent::Stake => 5,
-        BannerEvent::TradePerpetuals => 6,
+        BannerEvent::AccountUpgrade => 5,
+        BannerEvent::Stake => 6,
+        BannerEvent::TradePerpetuals => 7,
     }
 }
 
@@ -238,7 +275,7 @@ fn event_priority(event: BannerEvent) -> u8 {
 mod tests {
     use super::*;
     use primitives::known_assets::TRON_USDT;
-    use primitives::{AccountDataType, TransactionInputType, WalletId, WalletType};
+    use primitives::WalletType;
 
     #[test]
     fn test_setup_keys() {
@@ -581,7 +618,7 @@ mod tests {
         match destination {
             None => "none",
             Some(GemAssetBannerDestination::Stake) => "stake",
-            Some(GemAssetBannerDestination::ActivateAsset { .. }) => "activate asset",
+            Some(GemAssetBannerDestination::Transfer { .. }) => "transfer",
             Some(GemAssetBannerDestination::Perpetuals) => "perpetuals",
             Some(GemAssetBannerDestination::Url { .. }) => "url",
         }
@@ -597,7 +634,7 @@ mod tests {
     fn asset_link(event: BannerEvent, asset: &Asset) -> Option<String> {
         match asset_destination(event, Some(asset), Platform::IOS)? {
             GemAssetBannerDestination::Url { url } => Some(url),
-            GemAssetBannerDestination::Stake | GemAssetBannerDestination::ActivateAsset { .. } | GemAssetBannerDestination::Perpetuals => None,
+            GemAssetBannerDestination::Stake | GemAssetBannerDestination::Transfer { .. } | GemAssetBannerDestination::Perpetuals => None,
         }
     }
 
@@ -605,11 +642,13 @@ mod tests {
     fn test_each_screen_gets_only_the_destinations_it_opens() {
         let usdc = Asset::mock_ethereum_usdc();
         let xrp = Asset::from_chain(Chain::Xrp);
+        let near = Asset::from_chain(Chain::Near);
         let asset_kind = |event, asset| asset_destination_kind(asset_destination(event, Some(asset), Platform::IOS));
         let wallet_kind = |event, asset| wallet_destination_kind(wallet_destination(event, asset, Platform::IOS));
 
         assert_eq!(asset_kind(BannerEvent::Stake, &usdc), "stake");
-        assert_eq!(asset_kind(BannerEvent::ActivateAsset, &usdc), "activate asset");
+        assert_eq!(asset_kind(BannerEvent::ActivateAsset, &usdc), "transfer");
+        assert_eq!(asset_kind(BannerEvent::AccountUpgrade, &near), "transfer");
         assert_eq!(asset_kind(BannerEvent::TradePerpetuals, &usdc), "perpetuals");
         assert_eq!(asset_kind(BannerEvent::AccountBlockedMultiSignature, &usdc), "url");
         assert_eq!(asset_kind(BannerEvent::SuspiciousAsset, &usdc), "url");
@@ -619,29 +658,87 @@ mod tests {
 
         assert_eq!(wallet_kind(BannerEvent::AccountBlockedMultiSignature, Some(&usdc)), "url");
         assert_eq!(wallet_kind(BannerEvent::Onboarding, None), "none");
-        for event in [BannerEvent::Stake, BannerEvent::ActivateAsset, BannerEvent::TradePerpetuals] {
+        for event in [BannerEvent::Stake, BannerEvent::ActivateAsset, BannerEvent::AccountUpgrade, BannerEvent::TradePerpetuals] {
             assert_eq!(wallet_kind(event, Some(&usdc)), "none", "the wallet screen cannot open {event:?}");
         }
     }
 
     #[test]
-    fn test_activate_asset_destination_carries_an_account_activation_transfer() {
+    fn test_account_banners_carry_their_account_transfer() {
         let usdc = Asset::mock_ethereum_usdc();
-        let Some(GemAssetBannerDestination::ActivateAsset { transfer }) = asset_destination(BannerEvent::ActivateAsset, Some(&usdc), Platform::IOS) else {
-            panic!("the activate asset banner must carry its transfer");
-        };
-        let TransactionInputType::Account {
-            asset,
-            account_type: AccountDataType::Activate,
-        } = &transfer.input_type
-        else {
-            panic!("the activate asset banner must build an account activation");
-        };
+        let near = Asset::from_chain(Chain::Near);
+        for (event, asset, expected) in [(BannerEvent::ActivateAsset, &usdc, AccountDataType::Activate), (BannerEvent::AccountUpgrade, &near, AccountDataType::Upgrade)] {
+            let Some(GemAssetBannerDestination::Transfer { transfer }) = asset_destination(event, Some(asset), Platform::IOS) else {
+                panic!("{event:?} must carry its transfer");
+            };
+            let TransactionInputType::Account { asset: transfer_asset, account_type } = &transfer.input_type else {
+                panic!("{event:?} must build an account transfer");
+            };
 
-        assert_eq!(asset.id, usdc.id);
-        assert!(transfer.recipient.address.is_empty());
-        assert_eq!(transfer.value, GemBigInt::from(0));
-        assert!(!transfer.use_max_amount);
+            assert_eq!(transfer_asset.id, asset.id);
+            assert_eq!(account_type, &expected);
+            assert!(transfer.recipient.address.is_empty());
+            assert_eq!(transfer.value, GemBigInt::from(0));
+            assert!(!transfer.use_max_amount);
+        }
+    }
+
+    #[test]
+    fn test_account_upgrade_banner_shows_on_a_near_account_with_balance_until_closed() {
+        let near_account = GemBannerContext {
+            asset: Some(Asset::from_chain(Chain::Near)),
+            has_available_balance: true,
+            ..GemBannerContext::mock()
+        };
+        let rows = near_account.visible_banners(vec![]);
+        assert_eq!(rows.iter().map(|row| (row.banner.event, row.content.can_close)).collect::<Vec<_>>(), vec![(BannerEvent::AccountUpgrade, true)]);
+        assert_eq!(rows[0].content.icon, Some(GemBannerIcon::Network { chain: Chain::Near }));
+        assert_eq!(rows[0].content.title, Some(GemBannerTitle::AccountUpgrade));
+        assert_eq!(rows[0].content.description, Some(GemBannerDescription::AccountUpgrade { network_name: "Near".to_string() }));
+
+        let cancelled_banner = Banner {
+            asset: Some(Asset::from_chain(Chain::Near)),
+            ..Banner::mock(BannerEvent::AccountUpgrade, BannerState::Cancelled)
+        };
+        assert!(visible_banners(vec![cancelled_banner], &near_account).is_empty());
+
+        let empty_account = GemBannerContext {
+            has_available_balance: false,
+            ..near_account.clone()
+        };
+        assert!(visible_banners(vec![], &empty_account).is_empty());
+
+        let view = GemBannerContext {
+            wallet: Some(Wallet {
+                wallet_type: WalletType::View,
+                ..Wallet::mock()
+            }),
+            ..near_account.clone()
+        };
+        assert!(visible_banners(vec![], &view).is_empty());
+
+        let token = GemBannerContext {
+            asset: Some(Asset::mock_ethereum_usdc()),
+            ..near_account
+        };
+        assert!(visible_banners(vec![], &token).is_empty());
+    }
+
+    #[test]
+    fn test_closing_key_belongs_only_to_an_account_upgrade() {
+        let wallet_id = WalletId::Multicoin("wallet-1".to_string());
+        let near = Asset::from_chain(Chain::Near);
+        let input = |account_type| TransactionInputType::Account { asset: near.clone(), account_type };
+
+        assert_eq!(
+            closing_key(&wallet_id, &input(AccountDataType::Upgrade)),
+            Some(GemBannerKey {
+                wallet_id: Some(wallet_id.clone()),
+                asset_id: Some(near.id.clone()),
+                event: BannerEvent::AccountUpgrade,
+            })
+        );
+        assert_eq!(closing_key(&wallet_id, &input(AccountDataType::Activate)), None);
     }
 
     #[test]
@@ -650,6 +747,7 @@ mod tests {
         let icon = |event| banner_content(event, Some(&stellar), BannerState::Active).icon;
         assert_eq!(icon(BannerEvent::Stake), Some(GemBannerIcon::MoneyBag));
         assert_eq!(icon(BannerEvent::AccountActivation), Some(GemBannerIcon::Network { chain: Chain::Stellar }));
+        assert_eq!(icon(BannerEvent::AccountUpgrade), Some(GemBannerIcon::Network { chain: Chain::Stellar }));
         assert_eq!(icon(BannerEvent::ActivateAsset), Some(GemBannerIcon::Network { chain: Chain::Stellar }));
         assert_eq!(icon(BannerEvent::AccountBlockedMultiSignature), Some(GemBannerIcon::Warning));
         assert_eq!(icon(BannerEvent::SuspiciousAsset), Some(GemBannerIcon::Suspicious));

@@ -21,6 +21,7 @@ pub struct Banner {
 pub enum BannerEvent {
     Stake,
     AccountActivation,
+    AccountUpgrade,
     AccountBlockedMultiSignature,
     ActivateAsset,
     SuspiciousAsset,

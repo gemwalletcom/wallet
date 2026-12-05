@@ -1,8 +1,9 @@
 use gem_encoding::decode_base58;
 use num_traits::ToPrimitive;
-use primitives::{FeeOption, SignerError, SignerInput};
+use primitives::{FeeOption, SignerError, SignerInput, TransactionLoadMetadata};
 use serde::Serialize;
 
+use super::keys::{NearKeyPair, NearPublicKey};
 use crate::constants::{FUNGIBLE_TOKEN_FUNCTION_CALL_GAS, FUNGIBLE_TOKEN_TRANSFER_DEPOSIT};
 
 #[derive(Serialize)]
@@ -24,12 +25,15 @@ pub(super) struct NearTransaction {
     pub(super) receiver_id: String,
     pub(super) nonce: u64,
     pub(super) block_hash: [u8; 32],
+    pub(super) access_key: String,
     pub(super) actions: Vec<NearAction>,
 }
 
 pub(super) enum NearAction {
     Transfer { deposit: u128 },
     FunctionCall { method_name: &'static str, args: Vec<u8>, gas: u64, deposit: u128 },
+    AddFullAccessKey { public_key: NearPublicKey },
+    DeleteKey { public_key: NearPublicKey },
 }
 
 impl NearTransaction {
@@ -73,17 +77,38 @@ impl NearTransaction {
         Self::new(input, token_id, actions)
     }
 
+    pub(super) fn from_account_upgrade_input(input: &SignerInput, private_key: &[u8]) -> Result<Self, SignerError> {
+        let ed25519 = NearKeyPair::ed25519(private_key)?.public_key();
+        let ed25519_access_key = ed25519.access_key();
+        let actions = vec![
+            NearAction::AddFullAccessKey {
+                public_key: NearKeyPair::ml_dsa_65(private_key)?.public_key(),
+            },
+            NearAction::DeleteKey { public_key: ed25519 },
+        ];
+        let transaction = Self::new(input, input.sender_address.clone(), actions)?;
+        if transaction.access_key != ed25519_access_key {
+            return Err(SignerError::invalid_input("NEAR account is already upgraded"));
+        }
+        Ok(transaction)
+    }
+
     fn new(input: &SignerInput, receiver_id: String, actions: Vec<NearAction>) -> Result<Self, SignerError> {
         let block_hash = decode_base58(input.metadata.get_block_hash()?)
             .map_err(|error| SignerError::invalid_input(format!("invalid NEAR block hash: {error}")))?
             .try_into()
             .map_err(|_| SignerError::invalid_input("NEAR block hash must be 32 bytes"))?;
 
+        let TransactionLoadMetadata::Near { public_key, .. } = &input.metadata else {
+            return Err(SignerError::invalid_input("NEAR transaction requires NEAR metadata"));
+        };
+
         Ok(Self {
             signer_id: input.sender_address.clone(),
             receiver_id,
             nonce: input.metadata.get_sequence()?,
             block_hash,
+            access_key: public_key.clone(),
             actions,
         })
     }
