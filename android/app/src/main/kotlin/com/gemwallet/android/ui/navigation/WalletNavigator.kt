@@ -235,7 +235,7 @@ class WalletNavigator(
     fun openAssetsManage(chain: Chain? = null) = push(AssetsManageRoute(chain))
     fun openAssetsSearch() = push(WalletSearchRoute)
     fun openAssetsResults(query: String) = push(AssetsResultsRoute(query, WalletSearchTag.All))
-    fun openAssetsResultsList(listId: String, title: String) = push(AssetsResultsRoute(query = "", scope = WalletSearchTag.List(listId), title = title))
+    fun openAssetsResultsList(scope: WalletSearchTag, title: String) = push(AssetsResultsRoute(query = "", scope = scope, title = title))
     fun openCreateWalletSecurityReminder() = push(CreateWalletSecurityReminderRoute)
     fun openCreateWallet() = push(CreateWalletRoute)
     fun openImportWallet() = push(ImportWalletTypeRoute)

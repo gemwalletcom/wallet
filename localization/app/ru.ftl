@@ -658,6 +658,14 @@ permissions_image_photo_access_denied_description = У этого приложе
 # Markets
 
 markets_daily_volume = 24-часовой объем
+markets_fear_greed = Страх и жадность
+markets_top_gainers = Лидеры роста
+markets_trending = В тренде
+
+# Explore
+
+explore_search_placeholder = Поиск токенов и рынков
+explore_title = Обзор
 
 # Search
 

@@ -11,6 +11,7 @@ import enum Gemstone.GemSelectAssetType
 import class Gemstone.GemWalletHomeService
 import GemstonePrimitives
 import GemstoneServices
+import Localization
 import Primitives
 import PrimitivesComponents
 import Store
@@ -178,15 +179,18 @@ public extension ViewModelFactory {
     @MainActor
     func assetsResultsScene(
         wallet: Wallet,
-        request: WalletSearchQuery,
-        title: String,
+        destination: Scenes.AssetsResults,
         onSelectAsset: @escaping (Asset) -> Void,
     ) -> AssetsResultsSceneViewModel {
         AssetsResultsSceneViewModel(
             wallet: wallet,
             service: assetSelectionService(),
-            request: request,
-            title: title,
+            request: WalletSearchQuery(
+                walletId: wallet.id,
+                searchBy: destination.searchQuery,
+                scope: destination.scope,
+            ),
+            title: destination.title ?? Localized.Assets.title,
             onSelectAsset: onSelectAsset,
         )
     }

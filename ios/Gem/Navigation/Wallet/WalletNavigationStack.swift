@@ -10,7 +10,6 @@ import Perpetuals
 import PriceAlerts
 import Primitives
 import PrimitivesComponents
-import Store
 import SwiftUI
 import Transactions
 import Wallet
@@ -113,12 +112,7 @@ struct WalletNavigationStack: View {
                 AssetsResultsScene(
                     model: viewModelFactory.assetsResultsScene(
                         wallet: wallet,
-                        request: WalletSearchQuery(
-                            walletId: wallet.id,
-                            searchBy: destination.searchQuery,
-                            scope: destination.scope,
-                        ),
-                        title: destination.title ?? Localized.Assets.title,
+                        destination: destination,
                         onSelectAsset: navigationRouter.openAsset,
                     ),
                 )

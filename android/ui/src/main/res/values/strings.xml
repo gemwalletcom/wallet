@@ -537,6 +537,11 @@
   <string name="permissions_access_denied">Access Denied</string>
   <string name="permissions_image_photo_access_denied_description">This app does not have permission to access your photo library. Please enable access in your device settings.</string>
   <string name="markets_daily_volume">24h Volume</string>
+  <string name="markets_fear_greed">Fear and Greed</string>
+  <string name="markets_top_gainers">Top Gainers</string>
+  <string name="markets_trending">Trending</string>
+  <string name="explore_search_placeholder">Search tokens and markets</string>
+  <string name="explore_title">Explore</string>
   <string name="search_state_empty_description">Check the spelling or try a new search.</string>
   <string name="networks_state_empty_search_title">No networks found</string>
   <string name="onboarding_security_create_wallet_intro_title">You will get a Secret Phrase — it\'s the only way to access your wallet.</string>

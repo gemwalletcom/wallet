@@ -537,6 +537,11 @@
   <string name="permissions_access_denied">Ufikiaji Umekataliwa</string>
   <string name="permissions_image_photo_access_denied_description">Programu hii haina ruhusa ya kufikia maktaba yako ya picha. Tafadhali wezesha ufikiaji katika mipangilio ya kifaa chako.</string>
   <string name="markets_daily_volume">Kiasi cha 24h</string>
+  <string name="markets_fear_greed">Hofu na Tamaa</string>
+  <string name="markets_top_gainers">Zilizopanda Zaidi</string>
+  <string name="markets_trending">Zinazovuma</string>
+  <string name="explore_search_placeholder">Tafuta tokeni na masoko</string>
+  <string name="explore_title">Gundua</string>
   <string name="search_state_empty_description">Angalia tahajia au jaribu utafutaji mpya.</string>
   <string name="networks_state_empty_search_title">Hakuna mitandao iliyopatikana</string>
   <string name="onboarding_security_create_wallet_intro_title">Utapata Maneno ya Siri - ndiyo njia pekee ya kufikia pochi yako.</string>

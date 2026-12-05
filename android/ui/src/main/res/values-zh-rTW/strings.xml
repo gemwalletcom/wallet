@@ -537,6 +537,11 @@
   <string name="permissions_access_denied">存取遭拒</string>
   <string name="permissions_image_photo_access_denied_description">此應用程式無權存取照片圖庫。請在裝置設定中啟用存取權限。</string>
   <string name="markets_daily_volume">24小時交易量</string>
+  <string name="markets_fear_greed">恐懼與貪婪</string>
+  <string name="markets_top_gainers">漲幅榜</string>
+  <string name="markets_trending">熱門</string>
+  <string name="explore_search_placeholder">搜尋代幣和市場</string>
+  <string name="explore_title">探索</string>
   <string name="search_state_empty_description">請檢查拼字或嘗試新的搜尋。</string>
   <string name="networks_state_empty_search_title">未找到任何網路</string>
   <string name="onboarding_security_create_wallet_intro_title">您將取得一組助記詞，請務必妥善備份。</string>

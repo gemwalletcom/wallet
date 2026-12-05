@@ -1189,6 +1189,19 @@ permissions_image_photo_access_denied_description = This app does not have permi
 
 # Used in markets UI for the daily volume label.
 markets_daily_volume = 24h Volume
+# Used in the Explore screen as the title of the Fear and Greed index card.
+markets_fear_greed = Fear and Greed
+# Used in the Explore screen as the header of the list of assets whose price rose the most in 24 hours.
+markets_top_gainers = Top Gainers
+# Used in the Explore screen as the header of the list of trending assets.
+markets_trending = Trending
+
+# Explore
+
+# Placeholder of the search field at the top of the Explore screen.
+explore_search_placeholder = Search tokens and markets
+# Used as the Explore tab title and the Explore screen title.
+explore_title = Explore
 
 # Search
 

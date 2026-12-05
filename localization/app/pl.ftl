@@ -658,6 +658,14 @@ permissions_image_photo_access_denied_description = Ta aplikacja nie ma uprawnie
 # Markets
 
 markets_daily_volume = Wolumen 24h
+markets_fear_greed = Strach i chciwość
+markets_top_gainers = Największe wzrosty
+markets_trending = Popularne
+
+# Explore
+
+explore_search_placeholder = Szukaj tokenów i rynków
+explore_title = Odkrywaj
 
 # Search
 

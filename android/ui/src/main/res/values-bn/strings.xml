@@ -537,6 +537,11 @@
   <string name="permissions_access_denied">অ্যাক্সেস অস্বীকার করা হয়েছে৷</string>
   <string name="permissions_image_photo_access_denied_description">এই অ্যাপটির আপনার ফটো লাইব্রেরি অ্যাক্সেস করার অনুমতি নেই। অনুগ্রহ করে আপনার ডিভাইস সেটিংসে অ্যাক্সেস সক্ষম করুন৷</string>
   <string name="markets_daily_volume">২৪ ঘন্টা ভলিউম</string>
+  <string name="markets_fear_greed">ভয় ও লোভ</string>
+  <string name="markets_top_gainers">শীর্ষ লাভকারী</string>
+  <string name="markets_trending">ট্রেন্ডিং</string>
+  <string name="explore_search_placeholder">টোকেন ও বাজার খুঁজুন</string>
+  <string name="explore_title">অন্বেষণ</string>
   <string name="search_state_empty_description">বানান পরীক্ষা করুন অথবা নতুন করে অনুসন্ধান করে দেখুন।</string>
   <string name="networks_state_empty_search_title">কোনও নেটওয়ার্ক পাওয়া যায়নি</string>
   <string name="onboarding_security_create_wallet_intro_title">আপনি একটি গোপন বাক্যাংশ পাবেন — এটিই আপনার ওয়ালেট অ্যাক্সেস করার একমাত্র উপায়।</string>
