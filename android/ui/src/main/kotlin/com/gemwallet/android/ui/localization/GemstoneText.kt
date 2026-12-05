@@ -1392,6 +1392,7 @@ private fun prefixed(context: Context, @StringRes prefix: Int?, value: String): 
 fun bannerTitle(context: Context, title: GemBannerTitle): String = when (title) {
     is GemBannerTitle.Stake -> context.getString(R.string.banner_stake_title, title.assetName)
     GemBannerTitle.AccountActivation -> context.getString(R.string.banner_account_activation_title)
+    GemBannerTitle.AccountUpgrade -> context.getString(R.string.banner_account_upgrade_title)
     GemBannerTitle.Warning -> context.getString(R.string.common_warning)
     GemBannerTitle.ActivateAsset -> context.getString(R.string.transfer_activate_asset_title)
     GemBannerTitle.SuspiciousAsset -> context.getString(R.string.banner_asset_status_title)
@@ -1407,6 +1408,8 @@ fun bannerDescription(context: Context, description: GemBannerDescription): Stri
         description.networkName,
         description.fee.text(),
     )
+
+    is GemBannerDescription.AccountUpgrade -> context.getString(R.string.banner_account_upgrade_description, description.networkName)
 
     is GemBannerDescription.ExternallyControlledAccount -> context.getString(R.string.warnings_externally_controlled_account, description.networkName)
 
@@ -1494,6 +1497,7 @@ fun GemConfirmTitle.string(): String = when (this) {
     GemConfirmTitle.Freeze -> stringResource(R.string.transfer_freeze_title)
     GemConfirmTitle.Unfreeze -> stringResource(R.string.transfer_unfreeze_title)
     GemConfirmTitle.ActivateAsset -> stringResource(R.string.transfer_activate_asset_title)
+    GemConfirmTitle.UpgradeAccount -> stringResource(R.string.transfer_upgrade_account_title)
     is GemConfirmTitle.PerpetualOpen -> direction.toPrimitives().title()
     is GemConfirmTitle.PerpetualIncrease -> stringResource(R.string.perpetual_increase_direction, direction.toPrimitives().title())
     is GemConfirmTitle.PerpetualReduce -> stringResource(R.string.perpetual_reduce_direction, direction.toPrimitives().title())
