@@ -74,7 +74,7 @@ impl ToJsonRpcRequest for XrpRpc {
             Self::GetTransaction { hash } => json!([{"transaction": hash}]),
             Self::SubmitTransaction { data } => json!([{
                 "tx_blob": data,
-                "fail_hard": true
+                "fail_hard": false
             }]),
         }
     }
@@ -102,8 +102,8 @@ mod tests {
     }
 
     #[test]
-    fn builds_broadcast_request_with_fail_hard() {
-        assert_request(XrpRpc::SubmitTransaction { data: "signed-transaction".into() }, method::SUBMIT, json!([{"tx_blob": "signed-transaction", "fail_hard": true}]));
+    fn builds_broadcast_request_without_fail_hard() {
+        assert_request(XrpRpc::SubmitTransaction { data: "signed-transaction".into() }, method::SUBMIT, json!([{"tx_blob": "signed-transaction", "fail_hard": false}]));
     }
 
     #[test]
