@@ -149,6 +149,7 @@ A stablecoin is one on the official list, USDT, USDC, USDS, USDe, USD1, USDG and
 | Slippage is Auto and the provider is OKX or Chainflip | Minimum Receive uses the most OKX may take, and the slippage Chainflip recommends | the minimum shown is one the trade keeps |
 | The user picks a Slippage and the provider is Chainflip | the swap uses that slippage, not Chainflip's recommendation | the chosen limit is the one enforced |
 | A THORChain swap's price moves past the Slippage | the part that would pay less than Minimum Receive is refunded and the rest is delivered; if the first part misses, all of it is refunded | THORChain splits a swap into parts and checks each one against Minimum Receive |
+
 ### Confirm
 
 | When | Expected | Why |
