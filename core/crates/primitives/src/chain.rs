@@ -190,14 +190,11 @@ impl Chain {
     }
 
     pub fn perpetual_chains() -> Vec<Self> {
-        vec![Self::HyperCore]
+        PerpetualProvider::iter().map(|provider| provider.chain()).collect()
     }
 
     pub fn perpetual_provider(&self) -> Option<PerpetualProvider> {
-        match self {
-            Self::HyperCore | Self::Hyperliquid => Some(PerpetualProvider::Hypercore),
-            _ => None,
-        }
+        PerpetualProvider::iter().find(|provider| provider.chain() == *self)
     }
 }
 

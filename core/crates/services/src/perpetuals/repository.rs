@@ -5,7 +5,7 @@ use storage::{Database, DatabaseError, PerpetualsAddressesRepository};
 
 #[async_trait]
 pub(crate) trait Repository: Send + Sync {
-    async fn get_perpetual_addresses(&self, provider: PerpetualProvider) -> Result<Vec<String>, DatabaseError>;
+    async fn get_perpetual_addresses(&self, provider: PerpetualProvider) -> Result<Vec<PerpetualAddress>, DatabaseError>;
     async fn set_perpetual_addresses(&self, addresses: Vec<PerpetualAddress>) -> Result<usize, DatabaseError>;
 }
 
@@ -21,7 +21,7 @@ impl PostgresRepository {
 
 #[async_trait]
 impl Repository for PostgresRepository {
-    async fn get_perpetual_addresses(&self, provider: PerpetualProvider) -> Result<Vec<String>, DatabaseError> {
+    async fn get_perpetual_addresses(&self, provider: PerpetualProvider) -> Result<Vec<PerpetualAddress>, DatabaseError> {
         self.database.run(move |client| client.get_perpetual_addresses(provider)).await
     }
 

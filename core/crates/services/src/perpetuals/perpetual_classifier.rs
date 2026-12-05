@@ -2,14 +2,11 @@ use std::collections::HashSet;
 use std::error::Error;
 use std::sync::Arc;
 
-use cacher::{CacherClient, PerpetualAddressTier};
+use cacher::CacherClient;
 use chain_providers::ChainProviders;
 use futures::{StreamExt, stream};
 use gem_tracing::{error_with_fields, info_with_fields};
 use primitives::{Chain, PerpetualPosition};
-
-use super::repository::Repository;
-use crate::subscriptions::SubscriptionLookup;
 
 #[derive(Clone, Copy)]
 pub struct PerpetualPositionClassifierConfig {
@@ -18,59 +15,51 @@ pub struct PerpetualPositionClassifierConfig {
     pub concurrency: usize,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AddressActivity {
+    Dormant,
+    Open,
+    Priority,
+}
+
 pub struct PerpetualPositionClassifier {
     chain: Chain,
     providers: Arc<ChainProviders>,
-    repository: Arc<dyn Repository>,
-    subscription_lookup: Arc<SubscriptionLookup>,
     addresses: CacherClient,
     config: PerpetualPositionClassifierConfig,
 }
 
 impl PerpetualPositionClassifier {
-    pub(crate) fn new(chain: Chain, providers: Arc<ChainProviders>, repository: Arc<dyn Repository>, subscription_lookup: Arc<SubscriptionLookup>, addresses: CacherClient, config: PerpetualPositionClassifierConfig) -> Self {
-        Self {
-            chain,
-            providers,
-            repository,
-            subscription_lookup,
-            addresses,
-            config,
-        }
+    pub fn new(chain: Chain, providers: Arc<ChainProviders>, addresses: CacherClient, config: PerpetualPositionClassifierConfig) -> Self {
+        Self { chain, providers, addresses, config }
     }
 
     pub async fn classify(&self) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        let addresses = tracked_addresses(self.chain, self.repository.as_ref(), &self.subscription_lookup).await?;
-        let current_active = self.get_address_set(PerpetualAddressTier::Active).await?;
-        let current_priority = self.get_address_set(PerpetualAddressTier::Priority).await?;
-
-        let mut active_addresses = Vec::new();
-        let mut priority_addresses = Vec::new();
+        let addresses = self.addresses.active_addresses(self.chain).await?;
+        let current_priority = self.addresses.priority_addresses(self.chain).await?.into_iter().collect::<HashSet<_>>();
 
         let results = stream::iter(addresses.iter().cloned())
             .map(|address| async move {
-                let result = self.providers.get_perpetual_positions_for_classification(self.chain, address.clone()).await;
-                (address, result)
+                let activity = self.activity(&address).await;
+                (address, activity)
             })
             .buffered(self.config.concurrency)
             .collect::<Vec<_>>()
             .await;
 
-        for (address, result) in results {
-            match result {
-                Ok(positions) => {
-                    if !positions.is_empty() {
-                        active_addresses.push(address.clone());
-                        if positions.iter().any(|p| is_priority_position(p, self.config)) {
-                            priority_addresses.push(address);
-                        }
-                    }
+        let mut open_addresses = Vec::new();
+        let mut dormant_addresses = Vec::new();
+        let mut priority_addresses = Vec::new();
+        for (address, activity) in results {
+            match activity {
+                Ok(AddressActivity::Dormant) => dormant_addresses.push(address),
+                Ok(AddressActivity::Open) => open_addresses.push(address),
+                Ok(AddressActivity::Priority) => {
+                    priority_addresses.push(address.clone());
+                    open_addresses.push(address);
                 }
                 Err(error) => {
-                    if current_active.contains(address.as_str()) {
-                        active_addresses.push(address.clone());
-                    }
-                    if current_priority.contains(address.as_str()) {
+                    if current_priority.contains(&address) {
                         priority_addresses.push(address.clone());
                     }
                     error_with_fields!("perpetual_classifier", &*error, chain = self.chain.as_ref(), address = address);
@@ -78,30 +67,39 @@ impl PerpetualPositionClassifier {
             }
         }
 
-        self.addresses.set_addresses(self.chain, PerpetualAddressTier::Active, &active_addresses).await?;
-        self.addresses.set_addresses(self.chain, PerpetualAddressTier::Priority, &priority_addresses).await?;
+        self.addresses.add_active_addresses(self.chain, &open_addresses).await?;
+        self.addresses.remove_active_addresses(self.chain, &dormant_addresses).await?;
+        self.addresses.set_priority_addresses(self.chain, &priority_addresses).await?;
 
         info_with_fields!(
             "perpetual_classifier",
             chain = self.chain.as_ref(),
-            tracked = addresses.len(),
-            active = active_addresses.len(),
-            priority = priority_addresses.len()
+            checked = addresses.len(),
+            open = open_addresses.len(),
+            priority = priority_addresses.len(),
+            dormant = dormant_addresses.len()
         );
 
         Ok(addresses.len())
     }
 
-    async fn get_address_set(&self, tier: PerpetualAddressTier) -> Result<HashSet<String>, Box<dyn Error + Send + Sync>> {
-        Ok(self.addresses.addresses(self.chain, tier).await?.into_iter().collect())
+    async fn activity(&self, address: &str) -> Result<AddressActivity, Box<dyn Error + Send + Sync>> {
+        let positions = self.providers.get_perpetual_positions_for_classification(self.chain, address.to_string()).await?;
+        if let Some(activity) = positions_activity(&positions, self.config) {
+            return Ok(activity);
+        }
+        match self.providers.has_perpetual_open_orders(self.chain, address.to_string()).await? {
+            true => Ok(AddressActivity::Open),
+            false => Ok(AddressActivity::Dormant),
+        }
     }
 }
 
-async fn tracked_addresses(chain: Chain, repository: &dyn Repository, subscription_lookup: &SubscriptionLookup) -> Result<Vec<String>, Box<dyn Error + Send + Sync>> {
-    let provider = chain.perpetual_provider().ok_or_else(|| format!("perpetuals unsupported on {chain}"))?;
-    let candidates = repository.get_perpetual_addresses(provider).await?;
-    let subscribed = subscription_lookup.get(chain, candidates).await?;
-    Ok(subscribed.into_iter().map(|subscription| subscription.address).collect::<HashSet<_>>().into_iter().collect())
+fn positions_activity(positions: &[PerpetualPosition], config: PerpetualPositionClassifierConfig) -> Option<AddressActivity> {
+    if positions.iter().any(|position| is_priority_position(position, config)) {
+        return Some(AddressActivity::Priority);
+    }
+    (!positions.is_empty()).then_some(AddressActivity::Open)
 }
 
 fn bps_to_ratio(bps: i64) -> f64 {
@@ -132,37 +130,19 @@ fn relative_distance(current: f64, target: f64) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ConfigCacher;
-    use crate::testkit::{MemoryConfigRepository, MemorySubscriptionAddressCacher, MemorySubscriptionRepository};
-    use primitives::perpetual::PerpetualAddress;
-    use primitives::{DeviceSubscription, PerpetualOrderType, PerpetualProvider, PerpetualTriggerOrder};
-    use storage::DatabaseError;
+    use primitives::{PerpetualOrderType, PerpetualTriggerOrder};
 
-    struct ReferredAddresses(Vec<String>);
-
-    #[async_trait::async_trait]
-    impl Repository for ReferredAddresses {
-        async fn get_perpetual_addresses(&self, _provider: PerpetualProvider) -> Result<Vec<String>, DatabaseError> {
-            Ok(self.0.clone())
-        }
-
-        async fn set_perpetual_addresses(&self, addresses: Vec<PerpetualAddress>) -> Result<usize, DatabaseError> {
-            Ok(addresses.len())
-        }
-    }
-
-    #[tokio::test]
-    async fn test_tracked_addresses_are_subscribed_referrals() {
-        let repository = ReferredAddresses(vec!["0x1".to_string(), "0x2".to_string()]);
-        let subscriptions = Arc::new(MemorySubscriptionRepository::default());
-        let subscription = DeviceSubscription {
-            chain: Chain::HyperCore,
-            ..DeviceSubscription::mock("0x1")
+    #[test]
+    fn test_positions_activity() {
+        let config = PerpetualPositionClassifierConfig::mock();
+        let far = PerpetualPosition {
+            liquidation_price: Some(50.0),
+            ..PerpetualPosition::mock()
         };
-        subscriptions.set_subscriptions(vec![subscription.clone(), subscription]);
-        let lookup = SubscriptionLookup::new(subscriptions, Arc::new(MemorySubscriptionAddressCacher::default()), Arc::new(ConfigCacher::new(Arc::new(MemoryConfigRepository::new()))));
 
-        assert_eq!(tracked_addresses(Chain::HyperCore, &repository, &lookup).await.unwrap(), vec!["0x1".to_string()]);
+        assert_eq!(positions_activity(&[], config), None);
+        assert_eq!(positions_activity(&[far.clone()], config), Some(AddressActivity::Open));
+        assert_eq!(positions_activity(&[far, PerpetualPosition::mock()], config), Some(AddressActivity::Priority));
     }
 
     #[test]

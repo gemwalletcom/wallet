@@ -30,7 +30,6 @@ pub use check_schedule::CheckScheduleCacher;
 pub use fee_estimates::FeeEstimatesCacher;
 pub use fiat_quote::CachedFiatQuote;
 pub use markets::MarketsCacher;
-pub use perpetual_address::PerpetualAddressTier;
 pub use price::{PriceCacher, price_channel};
 pub use rate_limit::{GLOBAL_RATE_LIMIT_SCOPE, RateLimitCacher};
 pub use scan_safe::SafeScanTarget;

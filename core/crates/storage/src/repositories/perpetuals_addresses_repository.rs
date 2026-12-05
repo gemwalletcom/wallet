@@ -8,17 +8,32 @@ use crate::sql_types::{DateTimeRow, PerpetualProviderRow};
 use crate::{DatabaseClient, DatabaseError, WalletsRepository};
 
 pub trait PerpetualsAddressesRepository {
-    fn get_perpetual_addresses(&mut self, provider: PerpetualProvider) -> Result<Vec<String>, DatabaseError>;
+    fn get_perpetual_addresses(&mut self, provider: PerpetualProvider) -> Result<Vec<PerpetualAddress>, DatabaseError>;
     fn set_perpetual_addresses(&mut self, addresses: Vec<PerpetualAddress>) -> Result<usize, DatabaseError>;
 }
 
 impl PerpetualsAddressesRepository for DatabaseClient {
-    fn get_perpetual_addresses(&mut self, provider: PerpetualProvider) -> Result<Vec<String>, DatabaseError> {
-        Ok(perpetuals_addresses::table
+    fn get_perpetual_addresses(&mut self, provider: PerpetualProvider) -> Result<Vec<PerpetualAddress>, DatabaseError> {
+        let rows: Vec<(String, DateTimeRow, f64, f64)> = perpetuals_addresses::table
             .inner_join(wallets_addresses::table)
-            .filter(perpetuals_addresses::provider.eq(PerpetualProviderRow::from(provider)))
-            .select(wallets_addresses::address)
-            .load(&mut self.connection)?)
+            .filter(perpetuals_addresses::provider.eq(PerpetualProviderRow::from(provider.clone())))
+            .select((
+                wallets_addresses::address,
+                perpetuals_addresses::referred_at,
+                perpetuals_addresses::cumulative_volume_usd,
+                perpetuals_addresses::cumulative_referral_earned_usd,
+            ))
+            .load(&mut self.connection)?;
+        Ok(rows
+            .into_iter()
+            .map(|(address, referred_at, cumulative_volume_usd, cumulative_referral_earned_usd)| PerpetualAddress {
+                provider: provider.clone(),
+                address,
+                referred_at: referred_at.into(),
+                cumulative_volume_usd,
+                cumulative_referral_earned_usd,
+            })
+            .collect())
     }
 
     fn set_perpetual_addresses(&mut self, addresses: Vec<PerpetualAddress>) -> Result<usize, DatabaseError> {
@@ -108,23 +123,18 @@ mod database_integration_tests {
     }
 
     #[tokio::test]
-    async fn test_get_perpetual_addresses_returns_referred_addresses() {
+    async fn test_get_perpetual_addresses() {
         let database = Database::mock();
-        let address = PerpetualAddress {
-            provider: PerpetualProvider::Hypercore,
-            address: "0x0000000000000000000000000000000000000002".to_string(),
-            referred_at: DateTime::from_timestamp(1),
-            cumulative_volume_usd: 0.0,
-            cumulative_referral_earned_usd: 0.0,
-        };
+        let address = PerpetualAddress::mock("0x0000000000000000000000000000000000000002");
+        let stored = address.clone();
         let addresses = database
             .transaction(move |client| {
-                client.set_perpetual_addresses(vec![address])?;
+                client.set_perpetual_addresses(vec![stored])?;
                 client.get_perpetual_addresses(PerpetualProvider::Hypercore)
             })
             .await
             .unwrap();
 
-        assert_eq!(addresses, vec!["0x0000000000000000000000000000000000000002".to_string()]);
+        assert_eq!(addresses, vec![address]);
     }
 }

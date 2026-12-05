@@ -39,4 +39,8 @@ impl TransactionType {
     pub fn staking_types() -> Vec<Self> {
         vec![Self::StakeDelegate, Self::StakeUndelegate, Self::StakeRedelegate, Self::StakeRewards]
     }
+
+    pub fn perpetual_types() -> Vec<Self> {
+        vec![Self::PerpetualOpenPosition, Self::PerpetualClosePosition, Self::PerpetualModifyPosition]
+    }
 }
