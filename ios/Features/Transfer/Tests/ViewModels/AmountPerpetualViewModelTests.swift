@@ -59,7 +59,7 @@ struct AmountPerpetualViewModelTests {
         #expect(model.autoclose?.listItemModel()?.subtitle == "TP: $100.00")
 
         model.updateAutoclose(takeProfit: "100", stopLoss: "50")
-        #expect(model.autoclose?.listItemModel()?.subtitleExtra == "SL: $50.000")
+        #expect(model.autoclose?.listItemModel()?.subtitleExtra == "SL: $50.00")
     }
 
     @Test
