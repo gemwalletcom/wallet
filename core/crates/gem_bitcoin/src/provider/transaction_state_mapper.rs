@@ -11,7 +11,7 @@ pub fn map_transaction_status(transaction: &Transaction) -> TransactionUpdate {
         .confirmation_eta_seconds
         .and_then(|seconds| u32::try_from(seconds).ok())
         .filter(|seconds| *seconds > 0)
-        .map(TransactionChange::ConfirmationEtaSeconds)
+        .map(TransactionChange::pending)
         .into_iter()
         .collect();
 
@@ -38,9 +38,6 @@ mod tests {
             confirmation_eta_seconds: Some(720),
             ..Transaction::mock()
         };
-        assert_eq!(
-            map_transaction_status(&pending_with_estimate),
-            TransactionUpdate::new(TransactionState::Pending, vec![TransactionChange::ConfirmationEtaSeconds(720)],),
-        );
+        assert_eq!(map_transaction_status(&pending_with_estimate), TransactionUpdate::new(TransactionState::Pending, vec![TransactionChange::pending(720)]));
     }
 }

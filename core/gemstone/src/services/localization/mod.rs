@@ -1,4 +1,4 @@
-use primitives::{AddressType, Chain, DelegationState, FeeUnitType, PerpetualDirection, PerpetualMarginType, Resource, StakeProviderType, TransactionState};
+use primitives::{AddressType, Chain, DelegationState, FeeUnitType, PerpetualDirection, PerpetualMarginType, Resource, StakeProviderType, TransactionFailureReason, TransactionState};
 
 use crate::duration_formatter::GemDurationPart;
 use crate::formatted_number::GemFormattedNumber;
@@ -15,6 +15,7 @@ pub enum GemLocalizedText {
     ChainNetworkName { chain: Chain },
     DelegationState { state: DelegationState },
     TransactionState { state: TransactionState },
+    TransactionFailure { reason: TransactionFailureReason, fee_symbol: String },
     Resource { resource: Resource },
     FeeRate { rate: GemFormattedNumber, unit: FeeUnitType },
     Text { text: String },

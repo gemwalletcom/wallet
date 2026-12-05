@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">En attente</string>
   <string name="transaction_status_failed">Échoué</string>
   <string name="transaction_status_reverted">Rétabli</string>
+  <string name="transaction_failure_out_of_gas">Les frais de réseau n\'étaient pas suffisants. Réessayez.</string>
+  <string name="transaction_failure_price_changed">L\'échange n\'a pas abouti : le cours a changé pendant l\'échange. Augmentez le glissement et réessayez.</string>
   <string name="transaction_title_received">Reçu</string>
   <string name="transaction_title_sent">Envoyé</string>
   <string name="transaction_swap_again">Échanger à nouveau</string>

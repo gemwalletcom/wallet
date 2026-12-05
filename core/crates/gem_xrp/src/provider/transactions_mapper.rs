@@ -1,7 +1,7 @@
 use crate::models::rpc::{AccountLedger, AccountLedgerTransaction, Amount, Ledger, RawTransactionEntry, Transaction as XrpTransaction, TransactionBroadcast, TransactionMemo, TransactionMeta, memos_hash};
 use crate::{RESULT_SUCCESS, TRANSACTION_TYPE_BATCH, TRANSACTION_TYPE_PAYMENT, XRP_EPOCH_OFFSET_SECONDS};
 use num_bigint::{BigInt, BigUint};
-use primitives::{AssetId, DateTime, SwapProvider, Transaction, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType, chain::Chain, swap::XRP_REFERRAL_ADDRESS};
+use primitives::{AssetId, DateTime, SwapProvider, Transaction, TransactionState, TransactionStateDetails, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType, chain::Chain, swap::XRP_REFERRAL_ADDRESS};
 use std::collections::HashSet;
 use std::error::Error;
 
@@ -202,7 +202,8 @@ fn map_transaction_common(chain: Chain, entry: &LedgerEntry) -> Option<Transacti
             None,
             DateTime::from_timestamp(entry.timestamp),
         )
-        .with_data(entry.memos.and_then(memos_hash)),
+        .with_data(entry.memos.and_then(memos_hash))
+        .with_state_details(entry.meta.failure_reason().map(TransactionStateDetails::failed)),
     )
 }
 

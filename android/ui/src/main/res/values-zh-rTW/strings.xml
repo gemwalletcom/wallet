@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">等待確認</string>
   <string name="transaction_status_failed">失敗</string>
   <string name="transaction_status_reverted">已撤銷</string>
+  <string name="transaction_failure_out_of_gas">網路手續費不足。請再試一次。</string>
+  <string name="transaction_failure_price_changed">兌換未成功：兌換過程中匯率發生了變化。請提高滑點後重試。</string>
   <string name="transaction_title_received">轉入</string>
   <string name="transaction_title_sent">轉出</string>
   <string name="transaction_swap_again">再次兌換</string>

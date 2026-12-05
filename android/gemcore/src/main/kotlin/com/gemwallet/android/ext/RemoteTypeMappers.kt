@@ -834,6 +834,18 @@ fun com.wallet.core.primitives.TransactionDirection.toGem(): uniffi.gemstone.Tra
     com.wallet.core.primitives.TransactionDirection.Incoming -> uniffi.gemstone.TransactionDirection.INCOMING
 }
 
+fun uniffi.gemstone.TransactionFailureReason.toPrimitives(): com.wallet.core.primitives.TransactionFailureReason = when (this) {
+    uniffi.gemstone.TransactionFailureReason.INSUFFICIENT_FEE -> com.wallet.core.primitives.TransactionFailureReason.InsufficientFee
+    uniffi.gemstone.TransactionFailureReason.OUT_OF_GAS -> com.wallet.core.primitives.TransactionFailureReason.OutOfGas
+    uniffi.gemstone.TransactionFailureReason.PRICE_CHANGED -> com.wallet.core.primitives.TransactionFailureReason.PriceChanged
+}
+
+fun com.wallet.core.primitives.TransactionFailureReason.toGem(): uniffi.gemstone.TransactionFailureReason = when (this) {
+    com.wallet.core.primitives.TransactionFailureReason.InsufficientFee -> uniffi.gemstone.TransactionFailureReason.INSUFFICIENT_FEE
+    com.wallet.core.primitives.TransactionFailureReason.OutOfGas -> uniffi.gemstone.TransactionFailureReason.OUT_OF_GAS
+    com.wallet.core.primitives.TransactionFailureReason.PriceChanged -> uniffi.gemstone.TransactionFailureReason.PRICE_CHANGED
+}
+
 fun uniffi.gemstone.TransactionState.toPrimitives(): com.wallet.core.primitives.TransactionState = when (this) {
     uniffi.gemstone.TransactionState.PENDING -> com.wallet.core.primitives.TransactionState.Pending
     uniffi.gemstone.TransactionState.CONFIRMED -> com.wallet.core.primitives.TransactionState.Confirmed
@@ -850,6 +862,16 @@ fun com.wallet.core.primitives.TransactionState.toGem(): uniffi.gemstone.Transac
     com.wallet.core.primitives.TransactionState.Failed -> uniffi.gemstone.TransactionState.FAILED
     com.wallet.core.primitives.TransactionState.Reverted -> uniffi.gemstone.TransactionState.REVERTED
     com.wallet.core.primitives.TransactionState.Refunded -> uniffi.gemstone.TransactionState.REFUNDED
+}
+
+fun uniffi.gemstone.TransactionStateDetails.toPrimitives(): com.wallet.core.primitives.TransactionStateDetails = when (this) {
+    is uniffi.gemstone.TransactionStateDetails.Pending -> com.wallet.core.primitives.TransactionStateDetails.Pending(v1.toPrimitives())
+    is uniffi.gemstone.TransactionStateDetails.Failed -> com.wallet.core.primitives.TransactionStateDetails.Failed(v1.toPrimitives())
+}
+
+fun com.wallet.core.primitives.TransactionStateDetails.toGem(): uniffi.gemstone.TransactionStateDetails = when (this) {
+    is com.wallet.core.primitives.TransactionStateDetails.Pending -> uniffi.gemstone.TransactionStateDetails.Pending(data.toGem())
+    is com.wallet.core.primitives.TransactionStateDetails.Failed -> uniffi.gemstone.TransactionStateDetails.Failed(data.toGem())
 }
 
 fun uniffi.gemstone.TransactionType.toPrimitives(): com.wallet.core.primitives.TransactionType = when (this) {
@@ -2010,6 +2032,7 @@ fun uniffi.gemstone.Transaction.toPrimitives(): com.wallet.core.primitives.Trans
     utxoInputs = utxoInputs?.let { it.map { it.toPrimitives() } },
     utxoOutputs = utxoOutputs?.let { it.map { it.toPrimitives() } },
     metadata = metadata,
+    stateDetails = stateDetails?.let { it.toPrimitives() },
     createdAt = createdAt,
 )
 
@@ -2031,6 +2054,7 @@ fun com.wallet.core.primitives.Transaction.toGem(): uniffi.gemstone.Transaction 
     utxoInputs = utxoInputs?.let { it.map { it.toGem() } },
     utxoOutputs = utxoOutputs?.let { it.map { it.toGem() } },
     metadata = metadata,
+    stateDetails = stateDetails?.let { it.toGem() },
     data = null,
     createdAt = createdAt,
 )
@@ -2046,7 +2070,6 @@ fun uniffi.gemstone.TransactionExtended.toPrimitives(): com.wallet.core.primitiv
     prices = prices.map { it.toPrimitives() },
     fromAddress = fromAddress?.let { it.toPrimitives() },
     toAddress = toAddress?.let { it.toPrimitives() },
-    confirmationEtaSeconds = confirmationEtaSeconds,
 )
 
 fun com.wallet.core.primitives.TransactionExtended.toGem(): uniffi.gemstone.TransactionExtended = uniffi.gemstone.TransactionExtended(
@@ -2060,7 +2083,14 @@ fun com.wallet.core.primitives.TransactionExtended.toGem(): uniffi.gemstone.Tran
     prices = prices.map { it.toGem() },
     fromAddress = fromAddress?.let { it.toGem() },
     toAddress = toAddress?.let { it.toGem() },
-    confirmationEtaSeconds = confirmationEtaSeconds,
+)
+
+fun uniffi.gemstone.TransactionFailedDetails.toPrimitives(): com.wallet.core.primitives.TransactionFailedDetails = com.wallet.core.primitives.TransactionFailedDetails(
+    reason = reason.toPrimitives(),
+)
+
+fun com.wallet.core.primitives.TransactionFailedDetails.toGem(): uniffi.gemstone.TransactionFailedDetails = uniffi.gemstone.TransactionFailedDetails(
+    reason = reason.toGem(),
 )
 
 fun uniffi.gemstone.TransactionListItem.toPrimitives(): com.wallet.core.primitives.TransactionListItem = com.wallet.core.primitives.TransactionListItem(
@@ -2077,6 +2107,14 @@ fun com.wallet.core.primitives.TransactionListItem.toGem(): uniffi.gemstone.Tran
     assets = assets.map { it.toGem() },
     fromAddress = fromAddress?.let { it.toGem() },
     toAddress = toAddress?.let { it.toGem() },
+)
+
+fun uniffi.gemstone.TransactionPendingDetails.toPrimitives(): com.wallet.core.primitives.TransactionPendingDetails = com.wallet.core.primitives.TransactionPendingDetails(
+    etaSeconds = etaSeconds,
+)
+
+fun com.wallet.core.primitives.TransactionPendingDetails.toGem(): uniffi.gemstone.TransactionPendingDetails = uniffi.gemstone.TransactionPendingDetails(
+    etaSeconds = etaSeconds,
 )
 
 fun uniffi.gemstone.TransactionUtxoInput.toPrimitives(): com.wallet.core.primitives.TransactionUtxoInput = com.wallet.core.primitives.TransactionUtxoInput(

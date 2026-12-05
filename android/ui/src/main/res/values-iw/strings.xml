@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">בהמתנה</string>
   <string name="transaction_status_failed">נכשל</string>
   <string name="transaction_status_reverted">הוחזר</string>
+  <string name="transaction_failure_out_of_gas">עמלת הרשת לא הספיקה. נסה שוב.</string>
+  <string name="transaction_failure_price_changed">ההחלפה לא בוצעה: השער השתנה במהלך ההחלפה. הגדל את ההחלקה ונסה שוב.</string>
   <string name="transaction_title_received">התקבל</string>
   <string name="transaction_title_sent">נשלח</string>
   <string name="transaction_swap_again">החלפה נוספת</string>

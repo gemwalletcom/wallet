@@ -18,7 +18,6 @@ impl TransactionExtended {
             prices: vec![],
             from_address: None,
             to_address: None,
-            confirmation_eta_seconds: None,
         }
     }
 }

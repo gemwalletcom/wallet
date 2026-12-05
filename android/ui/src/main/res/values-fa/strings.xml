@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">در انتظار</string>
   <string name="transaction_status_failed">ناموفق</string>
   <string name="transaction_status_reverted">برگردانده شد</string>
+  <string name="transaction_failure_out_of_gas">کارمزد شبکه کافی نبود. دوباره امتحان کنید.</string>
+  <string name="transaction_failure_price_changed">مبادله انجام نشد: نرخ در حین مبادله تغییر کرد. لغزش را بیشتر کنید و دوباره امتحان کنید.</string>
   <string name="transaction_title_received">دریافت شده</string>
   <string name="transaction_title_sent">فرستاده شده</string>
   <string name="transaction_swap_again">دوباره مبادله کنید</string>

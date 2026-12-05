@@ -4,7 +4,8 @@ use std::sync::Arc;
 use localizer::{LanguageLocalizer, TransactionAction};
 use number_formatter::{ValueFormatter, ValueStyle};
 use primitives::{
-    AddressFormatStyle, AddressFormatter, Asset, AssetVecExt, Chain, DeviceSubscription, FiatQuoteType, Transaction, TransactionNFTTransferMetadata, TransactionPerpetualMetadata, TransactionSwapMetadata, TransactionType, VerificationStatus,
+    AddressFormatStyle, AddressFormatter, Asset, AssetVecExt, Chain, DeviceSubscription, FiatQuoteType, Transaction, TransactionFailureReason, TransactionNFTTransferMetadata, TransactionPerpetualMetadata, TransactionSwapMetadata,
+    TransactionType, VerificationStatus,
 };
 use push_notification::{GorushNotification, PushNotification};
 use storage::DatabaseError;
@@ -67,8 +68,16 @@ impl Pusher {
         };
         Some(Message {
             title: localizer.notification_transaction_failed_title(action),
-            message,
+            message: transaction.failure_reason().map(|reason| Self::failure_description(localizer, reason, transaction.fee_asset_id.chain)).or(message),
         })
+    }
+
+    fn failure_description(localizer: &LanguageLocalizer, reason: TransactionFailureReason, fee_chain: Chain) -> String {
+        match reason {
+            TransactionFailureReason::InsufficientFee => localizer.notification_transaction_failure_insufficient_fee(&Asset::from_chain(fee_chain).symbol),
+            TransactionFailureReason::OutOfGas => localizer.notification_transaction_failure_out_of_gas(),
+            TransactionFailureReason::PriceChanged => localizer.notification_transaction_failure_price_changed(),
+        }
     }
 
     pub fn message(localizer: LanguageLocalizer, transaction: &Transaction, address: &str, assets: &Vec<Asset>, to_address: &str, from_address: &str) -> Result<Option<Message>, Box<dyn Error + Send + Sync>> {
@@ -197,7 +206,7 @@ impl Pusher {
 mod tests {
     use super::*;
     use crate::testkit::MemoryNotificationsRepository;
-    use primitives::{ScanAddress, TransactionDirection, TransactionState};
+    use primitives::{ScanAddress, TransactionDirection, TransactionState, TransactionStateDetails};
 
     #[test]
     fn test_message_failed() {
@@ -216,6 +225,14 @@ mod tests {
         };
         let transfer = Pusher::message(LanguageLocalizer::new(), &failed_transfer, "0xfrom", &assets, "0xto", "0xfrom").unwrap().unwrap();
         assert_eq!((transfer.title.as_str(), transfer.message.as_deref()), ("❌ \u{2068}Transfer\u{2069}: Failed", Some("To \u{2068}0xto\u{2069}")));
+
+        let explained_swap = failed_swap.with_state_details(Some(TransactionStateDetails::failed(TransactionFailureReason::PriceChanged)));
+        let swap = Pusher::message(LanguageLocalizer::new(), &explained_swap, "0xfrom", &assets, "0xto", "0xfrom").unwrap().unwrap();
+        assert_eq!(swap.message.as_deref(), Some("The swap didn't go through: the rate changed"));
+
+        let short_of_fee = failed_transfer.with_state_details(Some(TransactionStateDetails::failed(TransactionFailureReason::InsufficientFee)));
+        let transfer = Pusher::message(LanguageLocalizer::new(), &short_of_fee, "0xfrom", &assets, "0xto", "0xfrom").unwrap().unwrap();
+        assert_eq!(transfer.message.as_deref(), Some("Not enough \u{2068}ETH\u{2069} to pay the network fee"), "the reason replaces the recipient line");
     }
 
     #[tokio::test]

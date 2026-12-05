@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">Đang chờ xử lý</string>
   <string name="transaction_status_failed">Thất bại</string>
   <string name="transaction_status_reverted">Đã hoàn nguyên</string>
+  <string name="transaction_failure_out_of_gas">Phí mạng không đủ. Hãy thử lại.</string>
+  <string name="transaction_failure_price_changed">Hoán đổi không thành công: tỷ giá đã thay đổi trong lúc hoán đổi. Hãy tăng trượt giá và thử lại.</string>
   <string name="transaction_title_received">Đã nhận</string>
   <string name="transaction_title_sent">Đã gửi</string>
   <string name="transaction_swap_again">Hoán đổi lần nữa</string>

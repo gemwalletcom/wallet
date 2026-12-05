@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">Belum selesai</string>
   <string name="transaction_status_failed">Gagal</string>
   <string name="transaction_status_reverted">Dibalikkan</string>
+  <string name="transaction_failure_out_of_gas">Yuran rangkaian tidak mencukupi. Cuba lagi.</string>
+  <string name="transaction_failure_price_changed">Pertukaran tidak berjaya: kadar berubah semasa pertukaran. Naikkan gelinciran dan cuba lagi.</string>
   <string name="transaction_title_received">Diterima</string>
   <string name="transaction_title_sent">Dihantar</string>
   <string name="transaction_swap_again">Tukar Lagi</string>

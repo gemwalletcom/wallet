@@ -49,10 +49,10 @@ public extension TransactionSceneViewModel {
                 memo: memo,
                 direction: direction,
                 metadata: metadata ?? swapMetadata,
+                stateDetails: confirmationEtaSeconds.map { .pending(TransactionPendingDetails(etaSeconds: $0)) },
             ),
             asset: asset,
             assets: swapToAsset.map { [asset, $0] } ?? [],
-            confirmationEtaSeconds: confirmationEtaSeconds,
         )
         return TransactionSceneViewModel(
             transactionId: id,

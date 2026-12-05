@@ -12,9 +12,11 @@ use crate::{
 };
 use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
 use primitives::{
-    AssetId, Chain, DateTime, NFTAssetId, OptionStringExt, SwapProvider, Transaction, TransactionNFTTransferMetadata, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType, swap::SOLANA_REFERRAL_ADDRESS,
+    AssetId, Chain, DateTime, NFTAssetId, OptionStringExt, SwapProvider, Transaction, TransactionNFTTransferMetadata, TransactionState, TransactionStateDetails, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType,
+    swap::SOLANA_REFERRAL_ADDRESS,
 };
 
+use super::failure_reason_mapper::map_failure_reason;
 use super::parsers::ProtocolParsers;
 use chain_traits::{TransactionIdRequest, TransactionsResult};
 
@@ -307,6 +309,11 @@ pub fn map_single_transaction(transaction: SingleTransaction) -> Option<primitiv
 }
 
 pub fn map_transaction(transaction: &BlockTransaction, created_at: DateTime) -> Option<primitives::Transaction> {
+    let state_details = map_failure_reason(transaction).map(TransactionStateDetails::failed);
+    Some(map_transaction_by_kind(transaction, created_at)?.with_state_details(state_details))
+}
+
+fn map_transaction_by_kind(transaction: &BlockTransaction, created_at: DateTime) -> Option<primitives::Transaction> {
     if transaction.transaction.signatures.len() > 2 {
         return None;
     }

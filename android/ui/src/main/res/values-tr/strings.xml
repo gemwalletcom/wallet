@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">Beklemede</string>
   <string name="transaction_status_failed">Başarısız</string>
   <string name="transaction_status_reverted">Geri alındı</string>
+  <string name="transaction_failure_out_of_gas">Ağ ücreti yeterli olmadı. Tekrar deneyin.</string>
+  <string name="transaction_failure_price_changed">Takas gerçekleşmedi: takas sırasında kur değişti. Kaymayı artırıp tekrar deneyin.</string>
   <string name="transaction_title_received">Alındı</string>
   <string name="transaction_title_sent">Gönderildi</string>
   <string name="transaction_swap_again">Tekrar Takas Et</string>

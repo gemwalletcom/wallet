@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">قيد الانتظار</string>
   <string name="transaction_status_failed">فشل</string>
   <string name="transaction_status_reverted">التراجع</string>
+  <string name="transaction_failure_out_of_gas">لم تكن رسوم الشبكة كافية. حاول مرة أخرى.</string>
+  <string name="transaction_failure_price_changed">لم يكتمل التبديل: تغيّر السعر أثناء التبديل. ارفع الانزلاق وحاول ثانية.</string>
   <string name="transaction_title_received">تم الاستلام</string>
   <string name="transaction_title_sent">تم الإرسال</string>
   <string name="transaction_swap_again">التبديل مرة أخرى</string>

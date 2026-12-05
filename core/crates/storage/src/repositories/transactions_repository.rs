@@ -112,6 +112,7 @@ fn upsert_transaction(connection: &mut PgConnection, transaction: &Transaction) 
             transactions_dsl::fee_asset_id.eq(&new_transaction.fee_asset_id),
             transactions_dsl::memo.eq(&new_transaction.memo),
             new_transaction.metadata.as_ref().map(|metadata| transactions_dsl::metadata.eq(metadata)),
+            new_transaction.state_details.as_ref().map(|state_details| transactions_dsl::state_details.eq(state_details)),
             transactions_dsl::utxo_inputs.eq(&new_transaction.utxo_inputs),
             transactions_dsl::utxo_outputs.eq(&new_transaction.utxo_outputs),
         ))

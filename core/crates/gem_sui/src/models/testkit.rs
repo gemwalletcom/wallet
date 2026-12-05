@@ -81,7 +81,10 @@ impl Digest {
                     storage_rebate: BigUint::from(0u32),
                     non_refundable_storage_fee: BigUint::from(0u32),
                 },
-                status: Status { status: STATUS_SUCCESS.to_string() },
+                status: Status {
+                    status: STATUS_SUCCESS.to_string(),
+                    failure_reason: None,
+                },
                 gas_object: GasObject { owner: Owner::mock(TEST_OWNER_ADDRESS) },
             },
             move_call_packages: Vec::new(),

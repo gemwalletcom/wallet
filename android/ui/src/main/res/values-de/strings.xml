@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">Ausstehend</string>
   <string name="transaction_status_failed">Fehlgeschlagen</string>
   <string name="transaction_status_reverted">Zurückgesetzt</string>
+  <string name="transaction_failure_out_of_gas">Die Netzwerkgebühr hat nicht gereicht. Versuchen Sie es erneut.</string>
+  <string name="transaction_failure_price_changed">Der Tausch hat nicht geklappt: Der Kurs hat sich während des Tauschs geändert. Erhöhen Sie die Slippage und versuchen Sie es erneut.</string>
   <string name="transaction_title_received">Erhalten</string>
   <string name="transaction_title_sent">Gesendet</string>
   <string name="transaction_swap_again">Erneut tauschen</string>

@@ -84,3 +84,6 @@ notification_action_freeze = फ़्रीज़
 notification_action_unfreeze = अनफ़्रीज़
 notification_action_smart_contract = स्मार्ट कॉन्ट्रैक्ट
 notification_transaction_failed_title = ❌ {$action}: असफल
+notification_transaction_failure_insufficient_fee = नेटवर्क शुल्क चुकाने के लिए पर्याप्त {$symbol} नहीं है
+notification_transaction_failure_out_of_gas = नेटवर्क शुल्क काफ़ी नहीं था। फिर से कोशिश करें।
+notification_transaction_failure_price_changed = स्वैप नहीं हुआ: दर बदल गई

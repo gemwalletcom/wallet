@@ -1,0 +1,113 @@
+{
+  "jsonrpc": "2.0",
+  "result": {
+    "meta": {
+      "err": {
+        "InstructionError": [
+          3,
+          {
+            "Custom": 6024
+          }
+        ]
+      },
+      "fee": 26000,
+      "preBalances": [
+        642641950,
+        0,
+        13248302485,
+        2039280,
+        2112589,
+        4173071042404,
+        33129848,
+        72161280,
+        72161280,
+        72161280,
+        23931914667,
+        1,
+        3388612899,
+        1933514274904,
+        1,
+        240230698,
+        1857389137,
+        1804445,
+        75027702,
+        523015236,
+        563101705301
+      ],
+      "postBalances": [
+        642615950,
+        0,
+        13248302485,
+        2039280,
+        2112589,
+        4173071042404,
+        33129848,
+        72161280,
+        72161280,
+        72161280,
+        23931914667,
+        1,
+        3388612899,
+        1933514274904,
+        1,
+        240230698,
+        1857389137,
+        1804445,
+        75027702,
+        523015236,
+        563101705301
+      ],
+      "preTokenBalances": [],
+      "postTokenBalances": [],
+      "loadedAddresses": {
+        "readonly": [],
+        "writable": []
+      }
+    },
+    "transaction": {
+      "message": {
+        "accountKeys": [
+          "5g2NoAuoCFr5NjoYgtRR7NV2Lr1QuTEXuX76WbM9RSzo",
+          "Ej65xyQ21p9FUjRiVEKP88r7RH2NGTZ1WgqzAGNGvH7s",
+          "8sLbNZoA1cfnvMJLPfp98ZLAnFSYCFApfJKMbiXNLwxj",
+          "8JDo38bzkJWcJ84kGKEfXhxwezLzn18fMwRwXS5ZLS6b",
+          "6mK4Pxs6GhwnessH7CvPivqDYauiHZmAdbEFDpXFk9zt",
+          "6P4tvbzRY6Bh3MiWDHuLqyHywovsRwRpfskPvyeSoHsz",
+          "3MsJXVvievxAbsMsaT6TS4i6oMitD9jazucuq3X234tC",
+          "39zUTu4SZLqkJHyEjPY5C6psq7KVB3x2Zqw3UuWcQ3f8",
+          "DGGfErZh3BLcjNwBS18ppNhM4g1m8Xpm3uVNSdNfrZm9",
+          "4QmwHYkTriTZhsxBLUTb4PQCW8dSxVs51gHXf2LRhVt2",
+          "5fmLrs2GuhfDP1B51ziV5Kd1xtAr9rw1jf3aQ4ihZ2gy",
+          "ComputeBudget111111111111111111111111111111",
+          "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+          "So11111111111111111111111111111111111111112",
+          "11111111111111111111111111111111",
+          "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+          "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK",
+          "9iFER3bpjf1PTTCQCfTRu17EJgvsxo9pVyA9QWwEuX4x",
+          "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+          "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
+          "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+        ],
+        "instructions": [
+          {
+            "programIdIndex": 11
+          },
+          {
+            "programIdIndex": 11
+          },
+          {
+            "programIdIndex": 12
+          },
+          {
+            "programIdIndex": 16
+          }
+        ]
+      },
+      "signatures": [
+        "2ZHztqdJyJeLuLR4BnTHPUT4AvX9fCoTSMaCwxAaPYYqD89hPRp6BUcMnmp6JGLVt6WDfRwanxsdK2WbjHCXCndU"
+      ]
+    }
+  },
+  "id": 1
+}

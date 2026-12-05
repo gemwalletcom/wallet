@@ -124,6 +124,7 @@ import uniffi.gemstone.PaymentStatus
 import uniffi.gemstone.PerpetualMarginType
 import uniffi.gemstone.PortfolioChartType
 import uniffi.gemstone.StakeProviderType
+import uniffi.gemstone.TransactionFailureReason
 import java.util.Locale
 import uniffi.gemstone.PriceChangeCalculator as GemPriceChangeCalculator
 
@@ -168,6 +169,8 @@ fun GemLocalizedText.string(context: Context): String = when (this) {
     is GemLocalizedText.DelegationState -> context.getString(state.stateRes())
 
     is GemLocalizedText.TransactionState -> context.getString(state.toPrimitives().statusLabelRes())
+
+    is GemLocalizedText.TransactionFailure -> reason.failureText(context, feeSymbol)
 
     is GemLocalizedText.Resource -> context.getString(resource.toPrimitives().stringRes())
 
@@ -1218,6 +1221,12 @@ fun TransactionState.statusLabelRes(): Int = when (this) {
     TransactionState.Reverted -> R.string.transaction_status_reverted
 
     TransactionState.Refunded -> R.string.transaction_status_refunded
+}
+
+fun TransactionFailureReason.failureText(context: Context, feeSymbol: String): String = when (this) {
+    TransactionFailureReason.INSUFFICIENT_FEE -> context.getString(R.string.transfer_insufficient_network_fee_balance, feeSymbol)
+    TransactionFailureReason.OUT_OF_GAS -> context.getString(R.string.transaction_failure_out_of_gas)
+    TransactionFailureReason.PRICE_CHANGED -> context.getString(R.string.transaction_failure_price_changed)
 }
 
 @StringRes

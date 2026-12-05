@@ -1,6 +1,5 @@
 package com.gemwallet.android.data.services.store.database.entities
 
-import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -11,6 +10,7 @@ import com.wallet.core.primitives.Transaction
 import com.wallet.core.primitives.TransactionDirection
 import com.wallet.core.primitives.TransactionId
 import com.wallet.core.primitives.TransactionState
+import com.wallet.core.primitives.TransactionStateDetails
 import com.wallet.core.primitives.TransactionType
 import com.wallet.core.primitives.WalletId
 
@@ -41,8 +41,7 @@ data class DbTransaction(
     val direction: TransactionDirection,
     val createdAt: Long,
     val updatedAt: Long,
-    @ColumnInfo(name = "estimatedConfirmationInSeconds")
-    val confirmationEtaSeconds: Long? = null,
+    val stateDetails: TransactionStateDetails? = null,
     @PrimaryKey(autoGenerate = true) val recordId: Long = 0,
 )
 
@@ -66,7 +65,7 @@ fun Transaction.toRecord(walletId: WalletId): DbTransaction = DbTransaction(
     direction = this.direction,
     updatedAt = System.currentTimeMillis(),
     createdAt = this.createdAt,
-    confirmationEtaSeconds = null,
+    stateDetails = this.stateDetails,
 )
 
 fun DbTransaction.toDTO(): Transaction = Transaction(
@@ -88,6 +87,7 @@ fun DbTransaction.toDTO(): Transaction = Transaction(
     utxoOutputs = emptyList(),
     createdAt = this.createdAt,
     metadata = this.metadata,
+    stateDetails = this.stateDetails,
 )
 
 fun List<DbTransaction>.toDTO() = map { it.toDTO() }

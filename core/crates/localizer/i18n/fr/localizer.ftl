@@ -84,3 +84,6 @@ notification_action_freeze = Geler
 notification_action_unfreeze = Dégeler
 notification_action_smart_contract = Contrat intelligent
 notification_transaction_failed_title = ❌ {$action} : Échoué
+notification_transaction_failure_insufficient_fee = Pas assez de {$symbol} pour payer les frais de réseau
+notification_transaction_failure_out_of_gas = Les frais de réseau n'étaient pas suffisants. Réessayez
+notification_transaction_failure_price_changed = L'échange n'a pas abouti : le cours a changé

@@ -11,27 +11,28 @@ pub struct TransactionSignature {
     pub signature: String,
 }
 
-#[derive(Deserialize)]
-pub struct SolanaTransaction {
-    pub meta: SolanaTransactionMeta,
-    pub slot: u64,
+#[derive(Debug, Deserialize, Clone, PartialEq)]
+pub enum TransactionError {
+    InstructionError(usize, InstructionError),
+    InsufficientFundsForRent {
+        account_index: u8,
+    },
+    #[serde(untagged)]
+    Other(serde_json::Value),
 }
 
-#[derive(Deserialize)]
-pub struct SolanaTransactionMeta {
-    err: Option<serde_json::Value>,
-}
-
-impl SolanaTransactionMeta {
-    pub fn has_error(&self) -> bool {
-        self.err.is_some()
-    }
+#[derive(Debug, Deserialize, Clone, PartialEq)]
+pub enum InstructionError {
+    Custom(u32),
+    ComputationalBudgetExceeded,
+    #[serde(untagged)]
+    Other(serde_json::Value),
 }
 
 #[derive(Debug, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Meta {
-    pub err: Option<serde_json::Value>,
+    pub err: Option<TransactionError>,
     pub fee: u64,
     pub pre_balances: Vec<u64>,
     pub post_balances: Vec<u64>,
@@ -216,6 +217,28 @@ pub struct SingleTransaction {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_transaction_error_parses_every_shape() {
+        let error = |json: &str| serde_json::from_str::<TransactionError>(json).unwrap();
+
+        assert_eq!(error(r#"{"InstructionError":[3,{"Custom":6001}]}"#), TransactionError::InstructionError(3, InstructionError::Custom(6001)));
+        assert_eq!(
+            error(r#"{"InstructionError":[6,"ComputationalBudgetExceeded"]}"#),
+            TransactionError::InstructionError(6, InstructionError::ComputationalBudgetExceeded)
+        );
+        assert_eq!(error(r#"{"InsufficientFundsForRent":{"account_index":0}}"#), TransactionError::InsufficientFundsForRent { account_index: 0 });
+        assert_eq!(
+            error(r#"{"InstructionError":[1,{"BorshIoError":"Unknown"}]}"#),
+            TransactionError::InstructionError(1, InstructionError::Other(serde_json::from_str(r#"{"BorshIoError":"Unknown"}"#).unwrap())),
+            "an unknown instruction error still parses"
+        );
+        assert_eq!(
+            error(r#""ProgramAccountNotFound""#),
+            TransactionError::Other(serde_json::Value::String("ProgramAccountNotFound".to_string())),
+            "an unknown transaction error still parses"
+        );
+    }
 
     #[test]
     fn test_version_one_transaction_parses_without_lookup_addresses() {

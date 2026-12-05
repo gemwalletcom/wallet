@@ -2,8 +2,10 @@ use crate::{
     AddressName, AssetAddress, NFTAssetId, TransactionId, TransactionNFTTransferMetadata, TransactionPaymentMetadata, TransactionPerpetualMetadata, TransactionSwapMetadata,
     asset_id::AssetId,
     transaction_direction::TransactionDirection,
+    transaction_failure_reason::TransactionFailureReason,
     transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata},
     transaction_state::TransactionState,
+    transaction_state_details::TransactionStateDetails,
     transaction_type::TransactionType,
     transaction_utxo::TransactionUtxoInput,
 };
@@ -61,6 +63,8 @@ pub struct Transaction {
     pub utxo_outputs: Option<Vec<TransactionUtxoInput>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub metadata: Option<serde_json::Value>,
+    #[serde(rename = "stateDetails", skip_serializing_if = "Option::is_none")]
+    pub state_details: Option<TransactionStateDetails>,
     #[model(skip)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data: Option<String>,
@@ -106,6 +110,7 @@ impl Transaction {
             utxo_inputs: vec![].into(),
             utxo_outputs: vec![].into(),
             metadata,
+            state_details: None,
             data: None,
             created_at,
         }
@@ -143,6 +148,7 @@ impl Transaction {
             utxo_inputs: utxo_inputs.unwrap_or_default().into(),
             utxo_outputs: utxo_outputs.unwrap_or_default().into(),
             metadata,
+            state_details: None,
             data: None,
             created_at,
         }
@@ -430,6 +436,24 @@ impl Transaction {
 
     pub fn with_data(self, data: Option<String>) -> Self {
         Self { data, ..self }
+    }
+
+    pub fn with_state_details(self, state_details: Option<TransactionStateDetails>) -> Self {
+        Self { state_details, ..self }
+    }
+
+    pub fn failure_reason(&self) -> Option<TransactionFailureReason> {
+        match self.state_details? {
+            TransactionStateDetails::Failed(details) => Some(details.reason),
+            TransactionStateDetails::Pending(_) => None,
+        }
+    }
+
+    pub fn confirmation_eta_seconds(&self) -> Option<u32> {
+        match self.state_details? {
+            TransactionStateDetails::Pending(details) => Some(details.eta_seconds),
+            TransactionStateDetails::Failed(_) => None,
+        }
     }
 }
 

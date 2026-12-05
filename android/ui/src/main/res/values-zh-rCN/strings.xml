@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">待确认</string>
   <string name="transaction_status_failed">失败</string>
   <string name="transaction_status_reverted">已回滚</string>
+  <string name="transaction_failure_out_of_gas">网络费用不足。请重试。</string>
+  <string name="transaction_failure_price_changed">兑换未成功：兑换过程中汇率发生了变化。请提高滑点后重试。</string>
   <string name="transaction_title_received">转入</string>
   <string name="transaction_title_sent">转出</string>
   <string name="transaction_swap_again">再次兑换</string>

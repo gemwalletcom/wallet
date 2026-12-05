@@ -84,3 +84,6 @@ notification_action_freeze = 凍結
 notification_action_unfreeze = 解凍
 notification_action_smart_contract = 智慧合約
 notification_transaction_failed_title = ❌ {$action}：失敗
+notification_transaction_failure_insufficient_fee = {$symbol} 不足，無法支付網路費用
+notification_transaction_failure_out_of_gas = 網路手續費不足。請再試一次
+notification_transaction_failure_price_changed = 兌換未成功：匯率發生了變化

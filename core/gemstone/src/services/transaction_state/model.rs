@@ -1,6 +1,6 @@
 use crate::models::custom_types::GemBigUint;
 use crate::services::failures::StepFailure;
-use primitives::{AssetId, Chain, Transaction, TransactionId, TransactionState, WalletId};
+use primitives::{AssetId, Chain, Transaction, TransactionId, TransactionState, TransactionStateDetails, WalletId};
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemTransactionStateUpdate {
@@ -9,7 +9,7 @@ pub struct GemTransactionStateUpdate {
     pub value: Option<GemBigUint>,
     pub block_number: Option<String>,
     pub metadata: Option<String>,
-    pub confirmation_eta_seconds: Option<u32>,
+    pub state_details: Option<TransactionStateDetails>,
     pub asset_ids: Option<Vec<AssetId>>,
 }
 
@@ -21,13 +21,13 @@ impl GemTransactionStateUpdate {
             value: None,
             block_number: None,
             metadata: None,
-            confirmation_eta_seconds: None,
+            state_details: None,
             asset_ids: None,
         }
     }
 
     pub fn has_field_changes(&self) -> bool {
-        self.fee.is_some() || self.value.is_some() || self.block_number.is_some() || self.metadata.is_some() || self.confirmation_eta_seconds.is_some()
+        self.fee.is_some() || self.value.is_some() || self.block_number.is_some() || self.metadata.is_some()
     }
 }
 

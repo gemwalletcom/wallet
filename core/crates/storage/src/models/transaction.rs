@@ -26,6 +26,7 @@ pub(crate) struct TransactionRow {
     pub utxo_outputs: Option<serde_json::Value>,
     pub fee_asset_id: AssetId,
     pub metadata: Option<serde_json::Value>,
+    pub state_details: Option<serde_json::Value>,
     pub created_at: DateTimeRow,
 }
 
@@ -47,6 +48,7 @@ pub(crate) struct NewTransactionRow {
     pub utxo_outputs: Option<serde_json::Value>,
     pub fee_asset_id: AssetId,
     pub metadata: Option<serde_json::Value>,
+    pub state_details: Option<serde_json::Value>,
     pub created_at: DateTimeRow,
 }
 
@@ -91,6 +93,7 @@ impl TransactionRow {
             utxo_inputs: inputs.unwrap_or_default().into(),
             utxo_outputs: outputs.unwrap_or_default().into(),
             metadata: self.metadata.clone(),
+            state_details: self.state_details.clone().map(serde_json::from_value).transpose()?,
             data: None,
             created_at: self.created_at.into(),
         })
@@ -110,6 +113,7 @@ impl NewTransactionRow {
             serde_json::to_value(transaction.utxo_outputs.clone()).ok()
         };
         let metadata = if transaction.metadata.is_none() { None } else { serde_json::to_value(transaction.metadata.clone()).ok() };
+        let state_details = transaction.state_details.and_then(|details| serde_json::to_value(details).ok());
         let hash = transaction.hash().to_string();
         let from_address = if transaction.from.is_empty() { None } else { Some(transaction.from) };
         let to_address = if transaction.to.is_empty() { None } else { Some(transaction.to) };
@@ -131,6 +135,7 @@ impl NewTransactionRow {
             utxo_inputs,
             utxo_outputs,
             metadata,
+            state_details,
             created_at: transaction.created_at.into(),
         }
     }
@@ -160,6 +165,7 @@ mod tests {
             utxo_outputs: None,
             fee_asset_id: AssetId::from_chain(Chain::Ethereum).into(),
             metadata: None,
+            state_details: None,
             created_at: DateTime::now().into(),
         };
         let user = "0x0d9dab1a248f63b0a48965ba8435e4de7497a3dc".to_string();

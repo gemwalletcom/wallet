@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">মুলতুবি</string>
   <string name="transaction_status_failed">ব্যর্থ হয়েছে</string>
   <string name="transaction_status_reverted">প্রত্যাবর্তিত</string>
+  <string name="transaction_failure_out_of_gas">নেটওয়ার্ক ফি যথেষ্ট ছিল না। আবার চেষ্টা করুন।</string>
+  <string name="transaction_failure_price_changed">অদলবদল হয়নি: অদলবদলের সময় দাম বদলে গেছে। স্লিপেজ বাড়িয়ে আবার চেষ্টা করুন।</string>
   <string name="transaction_title_received">গৃহীত</string>
   <string name="transaction_title_sent">পাঠানো হয়েছে</string>
   <string name="transaction_swap_again">আবার অদলবদল করুন</string>

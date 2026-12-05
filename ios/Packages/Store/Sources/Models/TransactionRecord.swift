@@ -25,7 +25,7 @@ struct TransactionRecord: Codable, TableRecord, FetchableRecord, PersistableReco
         static let sequence = Column("sequence")
         static let date = Column("date")
         static let state = Column("state")
-        static let confirmationEtaSeconds = Column("confirmationEtaSeconds")
+        static let stateDetails = Column("stateDetails")
         static let memo = Column("memo")
         static let metadata = Column("metadata")
         static let direction = Column("direction")
@@ -50,7 +50,7 @@ struct TransactionRecord: Codable, TableRecord, FetchableRecord, PersistableReco
     var sequence: Int
     var date: Date
     var state: TransactionState
-    var confirmationEtaSeconds: UInt32?
+    var stateDetails: TransactionStateDetails?
     var memo: String?
     var direction: TransactionDirection
     var metadata: AnyCodableValue?
@@ -118,7 +118,7 @@ extension TransactionRecord: CreateTable {
                 .notNull()
             $0.column(Columns.state.name, .text)
                 .notNull()
-            $0.column(Columns.confirmationEtaSeconds.name, .integer)
+            $0.column(Columns.stateDetails.name, .jsonText)
             $0.column(Columns.memo.name, .text)
             $0.column(Columns.metadata.name, .jsonText)
             $0.column(Columns.direction.name, .text)
@@ -156,6 +156,7 @@ extension TransactionRecord {
             utxoInputs: [],
             utxoOutputs: [],
             metadata: metadata,
+            stateDetails: stateDetails,
             createdAt: createdAt,
         )
     }
@@ -180,7 +181,7 @@ extension Transaction {
             sequence: Int(sequence ?? "0") ?? 0,
             date: createdAt,
             state: state,
-            confirmationEtaSeconds: nil,
+            stateDetails: stateDetails,
             memo: memo,
             direction: direction,
             metadata: metadata,

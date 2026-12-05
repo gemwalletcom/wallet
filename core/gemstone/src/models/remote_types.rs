@@ -16,9 +16,9 @@ use primitives::{
     RewardRedemptionOption, RewardRedemptionType, RewardStatus, Rewards, SimulationBalanceChange, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadFieldType,
     SimulationResult, SimulationSeverity, SimulationWarning, SimulationWarningApproval, SimulationWarningType, StakeProviderType, StakeType, SupportAgent, SupportMessage, SupportMessageImage, SupportMessageSender, SupportMessageStatus,
     SupportTyping, SupportTypingStatus, SwapData, SwapPriceImpact, SwapPriceImpactType, SwapProvider, SwapProviderData, SwapQuote, SwapQuoteData, SwapQuoteDataType, TPSLOrderData, TotalFiatValue, TpslType, Transaction,
-    TransactionDirection, TransactionExtended, TransactionInputType, TransactionListItem, TransactionState, TransactionType, TransactionUtxoInput, TransactionsFilter, TransferDataExtra, TransferDataOutputAction, TransferDataOutputType,
-    VerificationStatus, Wallet, WalletAddressItem, WalletConnection, WalletConnectionSession, WalletConnectionSessionProposal, WalletConnectionState, WalletConnectionVerificationStatus, WalletListItem, WalletSource, WalletType,
-    YieldProvider,
+    TransactionDirection, TransactionExtended, TransactionFailedDetails, TransactionFailureReason, TransactionInputType, TransactionListItem, TransactionPendingDetails, TransactionState, TransactionStateDetails, TransactionType,
+    TransactionUtxoInput, TransactionsFilter, TransferDataExtra, TransferDataOutputAction, TransferDataOutputType, VerificationStatus, Wallet, WalletAddressItem, WalletConnection, WalletConnectionSession, WalletConnectionSessionProposal,
+    WalletConnectionState, WalletConnectionVerificationStatus, WalletListItem, WalletSource, WalletType, YieldProvider,
 };
 use std::str::FromStr;
 
@@ -734,6 +734,13 @@ pub enum TransactionDirection {
 }
 
 #[uniffi::remote(Enum)]
+pub enum TransactionFailureReason {
+    InsufficientFee,
+    OutOfGas,
+    PriceChanged,
+}
+
+#[uniffi::remote(Enum)]
 pub enum TransactionInputType {
     Transfer { asset: Asset },
     Deposit { asset: Asset },
@@ -757,6 +764,12 @@ pub enum TransactionState {
     Failed,
     Reverted,
     Refunded,
+}
+
+#[uniffi::remote(Enum)]
+pub enum TransactionStateDetails {
+    Pending(TransactionPendingDetails),
+    Failed(TransactionFailedDetails),
 }
 
 #[uniffi::remote(Enum)]
@@ -1795,6 +1808,7 @@ pub struct Transaction {
     pub utxo_inputs: Option<Vec<TransactionUtxoInput>>,
     pub utxo_outputs: Option<Vec<TransactionUtxoInput>>,
     pub metadata: Option<GemJsonValue>,
+    pub state_details: Option<TransactionStateDetails>,
     pub data: Option<String>,
     pub created_at: DateTimeUtc,
 }
@@ -1811,7 +1825,11 @@ pub struct TransactionExtended {
     pub prices: Vec<AssetPrice>,
     pub from_address: Option<AddressName>,
     pub to_address: Option<AddressName>,
-    pub confirmation_eta_seconds: Option<u32>,
+}
+
+#[uniffi::remote(Record)]
+pub struct TransactionFailedDetails {
+    pub reason: TransactionFailureReason,
 }
 
 #[uniffi::remote(Record)]
@@ -1821,6 +1839,11 @@ pub struct TransactionListItem {
     pub assets: Vec<Asset>,
     pub from_address: Option<AddressName>,
     pub to_address: Option<AddressName>,
+}
+
+#[uniffi::remote(Record)]
+pub struct TransactionPendingDetails {
+    pub eta_seconds: u32,
 }
 
 #[uniffi::remote(Record)]

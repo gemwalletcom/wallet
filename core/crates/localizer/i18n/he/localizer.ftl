@@ -84,3 +84,6 @@ notification_action_freeze = הקפאה
 notification_action_unfreeze = הפשרה
 notification_action_smart_contract = חוזה חכם
 notification_transaction_failed_title = ❌ {$action}: נכשל
+notification_transaction_failure_insufficient_fee = אין מספיק {$symbol} לתשלום עמלת הרשת
+notification_transaction_failure_out_of_gas = עמלת הרשת לא הספיקה. נסה שוב
+notification_transaction_failure_price_changed = ההחלפה לא בוצעה: השער השתנה

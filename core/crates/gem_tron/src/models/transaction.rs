@@ -4,7 +4,7 @@ use crate::address::serializer::optional as tron_address_optional;
 use crate::models::TronContractType;
 use alloy_sol_types::{SolEvent, Word};
 use date_time::deserialize_datetime_from_millis;
-use primitives::{DateTime, OptionStringExt, decode_hex};
+use primitives::{DateTime, OptionStringExt, TransactionFailureReason, decode_hex};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::str::FromStr;
 
@@ -100,6 +100,13 @@ pub struct TransactionReceiptData {
 impl TransactionReceiptData {
     pub fn is_failed(&self) -> bool {
         self.result.as_deref() == Some(RECEIPT_FAILED) || matches!(self.receipt.result.as_deref(), Some(RECEIPT_FAILED | RECEIPT_OUT_OF_ENERGY | RECEIPT_REVERT))
+    }
+
+    pub fn failure_reason(&self) -> Option<TransactionFailureReason> {
+        match self.receipt.result.as_deref() {
+            Some(RECEIPT_OUT_OF_ENERGY) => Some(TransactionFailureReason::OutOfGas),
+            _ => None,
+        }
     }
 }
 

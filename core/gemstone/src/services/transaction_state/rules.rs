@@ -1,4 +1,7 @@
-use primitives::{AssetId, Chain, DateTime, JobConfiguration, PaymentLink, Transaction, TransactionChange, TransactionMetadata, TransactionState, TransactionType, chain_nonce_hold, chain_transaction_timeout, swap_transaction_timeout};
+use primitives::{
+    AssetId, Chain, DateTime, JobConfiguration, PaymentLink, Transaction, TransactionChange, TransactionMetadata, TransactionState, TransactionStateDetails, TransactionType, chain_nonce_hold, chain_transaction_timeout,
+    swap_transaction_timeout,
+};
 
 use super::model::{GemPendingTransaction, GemTransactionStateUpdate, TransactionPostProcessing};
 use crate::payment::payment_record_hash;
@@ -62,15 +65,17 @@ pub fn new_hash(changes: &[TransactionChange]) -> Option<String> {
 }
 
 pub fn state_update(state: TransactionState, changes: &[TransactionChange], transaction: &Transaction) -> Result<GemTransactionStateUpdate, serde_json::Error> {
-    let mut update = GemTransactionStateUpdate::new(state);
+    let mut update = GemTransactionStateUpdate {
+        state_details: state_details(state, changes, transaction),
+        ..GemTransactionStateUpdate::new(state)
+    };
     for change in changes {
         match change {
             TransactionChange::NetworkFee(fee) => update.fee = Some(fee.clone()),
             TransactionChange::Value(value) => update.value = Some(value.clone()),
             TransactionChange::BlockNumber(number) => update.block_number = Some(number.clone()),
             TransactionChange::Metadata(metadata) => update.metadata = Some(metadata_json(metadata)?),
-            TransactionChange::ConfirmationEtaSeconds(seconds) => update.confirmation_eta_seconds = Some(*seconds),
-            TransactionChange::HashChange { .. } => {}
+            TransactionChange::HashChange { .. } | TransactionChange::StateDetails(_) => {}
         }
     }
     if let Some(metadata) = &update.metadata {
@@ -79,6 +84,14 @@ pub fn state_update(state: TransactionState, changes: &[TransactionChange], tran
         update.asset_ids = Some(updated.asset_ids());
     }
     Ok(update)
+}
+
+fn state_details(state: TransactionState, changes: &[TransactionChange], transaction: &Transaction) -> Option<TransactionStateDetails> {
+    let reported = changes.iter().find_map(|change| match change {
+        TransactionChange::StateDetails(details) => Some(*details),
+        _ => None,
+    });
+    reported.unwrap_or_else(|| transaction.state_details.filter(|_| transaction.state == state))
 }
 
 fn metadata_json(metadata: &TransactionMetadata) -> Result<String, serde_json::Error> {
@@ -110,7 +123,7 @@ pub fn assets_to_enable(transactions: &[Transaction]) -> Vec<AssetId> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::{PaymentMerchant, SwapProvider, TransactionId, TransactionPaymentMetadata, TransactionSwapMetadata};
+    use primitives::{PaymentMerchant, SwapProvider, TransactionFailureReason, TransactionId, TransactionPaymentMetadata, TransactionSwapMetadata};
     use std::time::Duration;
 
     #[test]
@@ -218,6 +231,25 @@ mod tests {
 
         assert_eq!(update.value, Some(499_590_000u64.into()));
         assert!(update.has_field_changes());
+    }
+
+    #[test]
+    fn test_the_state_update_keeps_details_only_for_the_same_state() {
+        let pending = Transaction {
+            state: TransactionState::Pending,
+            state_details: Some(TransactionStateDetails::pending(600)),
+            ..Transaction::mock()
+        };
+        let details = |state: TransactionState, changes: &[TransactionChange]| state_update(state, changes, &pending).unwrap().state_details;
+
+        assert_eq!(details(TransactionState::Pending, &[]), Some(TransactionStateDetails::pending(600)), "an unreported estimate stays while the state holds");
+        assert_eq!(details(TransactionState::Pending, &[TransactionChange::pending(120)]), Some(TransactionStateDetails::pending(120)));
+        assert_eq!(details(TransactionState::Pending, &[TransactionChange::StateDetails(None)]), None, "a source that reports no estimate clears it");
+        assert_eq!(details(TransactionState::Confirmed, &[]), None, "a new state drops the old details");
+        assert_eq!(
+            details(TransactionState::Reverted, &[TransactionChange::failed(TransactionFailureReason::InsufficientFee)]),
+            Some(TransactionStateDetails::failed(TransactionFailureReason::InsufficientFee))
+        );
     }
 
     #[test]

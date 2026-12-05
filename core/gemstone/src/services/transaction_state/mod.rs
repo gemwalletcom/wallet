@@ -162,7 +162,7 @@ async fn merge_update(store: &dyn GemTransactionStateStore, wallet_id: WalletId,
         state => state,
     };
     let fields = rules::state_update(next_state, &update.changes, &transaction).map_err(GemServiceError::core)?;
-    if next_state == current_state && !fields.has_field_changes() {
+    if next_state == current_state && !fields.has_field_changes() && fields.state_details == transaction.state_details {
         return Ok(Some(GemTransactionStateResult {
             transaction_id,
             state: current_state,

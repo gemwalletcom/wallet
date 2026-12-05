@@ -12,6 +12,8 @@ mod address_lookup_table_mapper;
 #[cfg(feature = "rpc")]
 pub mod address_mapper;
 #[cfg(feature = "rpc")]
+pub mod failure_reason_mapper;
+#[cfg(feature = "rpc")]
 mod node_status;
 #[cfg(feature = "rpc")]
 mod parsers;

@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">確認待ち</string>
   <string name="transaction_status_failed">失敗</string>
   <string name="transaction_status_reverted">リバート</string>
+  <string name="transaction_failure_out_of_gas">ネットワーク手数料が足りませんでした。もう一度お試しください。</string>
+  <string name="transaction_failure_price_changed">スワップできませんでした：スワップ中にレートが変わりました。スリッページを上げて、もう一度お試しください。</string>
   <string name="transaction_title_received">受取</string>
   <string name="transaction_title_sent">送金</string>
   <string name="transaction_swap_again">再度スワップ</string>

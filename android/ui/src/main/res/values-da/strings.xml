@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">Afventer</string>
   <string name="transaction_status_failed">Mislykkedes</string>
   <string name="transaction_status_reverted">Tilbageført</string>
+  <string name="transaction_failure_out_of_gas">Netværksgebyret var ikke nok. Prøv igen.</string>
+  <string name="transaction_failure_price_changed">Byttet gik ikke igennem: kursen ændrede sig under byttet. Øg slippage og prøv igen.</string>
   <string name="transaction_title_received">Modtaget</string>
   <string name="transaction_title_sent">Sendt</string>
   <string name="transaction_swap_again">Byt igen</string>

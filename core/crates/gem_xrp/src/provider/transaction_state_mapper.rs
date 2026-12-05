@@ -3,7 +3,9 @@ use primitives::{TransactionChange, TransactionState, TransactionUpdate};
 use crate::models::rpc::{AccountLedger, TransactionStatus};
 
 pub fn map_transaction_status(status: &TransactionStatus) -> TransactionUpdate {
-    transaction_update(status, status.state())
+    let mut update = transaction_update(status, status.state());
+    update.changes.extend(status.failure_reason().map(TransactionChange::failed));
+    update
 }
 
 pub fn map_batch_transaction_status(status: &TransactionStatus, batch_id: &str, ledger: &AccountLedger) -> TransactionUpdate {
@@ -23,7 +25,7 @@ mod tests {
     use super::*;
     use gem_jsonrpc::types::JsonRpcResult;
     use num_bigint::BigUint;
-    use primitives::TransactionState;
+    use primitives::{TransactionFailureReason, TransactionState};
 
     fn status(json: &str) -> TransactionStatus {
         serde_json::from_str::<JsonRpcResult<TransactionStatus>>(json).unwrap().take().unwrap()
@@ -37,6 +39,15 @@ mod tests {
 
         let failed = map_transaction_status(&status(include_str!("../testdata/transaction_status_failed.json")));
         assert_eq!(failed.state, TransactionState::Failed);
+        assert_eq!(failed.changes, vec![TransactionChange::NetworkFee(BigUint::from(12u32))], "an unmapped result keeps today's plain failure");
+
+        assert_eq!(
+            map_transaction_status(&status(include_str!("../testdata/transaction_status_path_partial.json"))),
+            TransactionUpdate::new(
+                TransactionState::Failed,
+                vec![TransactionChange::NetworkFee(BigUint::from(10u32)), TransactionChange::failed(TransactionFailureReason::PriceChanged)]
+            )
+        );
 
         let pending = map_transaction_status(&status(include_str!("../testdata/transaction_status_pending.json")));
         assert_eq!(pending.state, TransactionState::Pending);

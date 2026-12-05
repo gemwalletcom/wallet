@@ -18,6 +18,7 @@ CREATE TABLE transactions
     utxo_outputs jsonb,
     fee_asset_id VARCHAR(128) NOT NULL REFERENCES assets (id) ON DELETE CASCADE,
     metadata     jsonb,
+    state_details jsonb,
     created_at   timestamp    NOT NULL default current_timestamp,
     updated_at   timestamp    NOT NULL default current_timestamp,
     CONSTRAINT transactions_chain_hash_unique UNIQUE (chain, hash)

@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">În așteptare</string>
   <string name="transaction_status_failed">A eșuat</string>
   <string name="transaction_status_reverted">Anulată</string>
+  <string name="transaction_failure_out_of_gas">Taxa de rețea nu a fost suficientă. Încercați din nou.</string>
+  <string name="transaction_failure_price_changed">Schimbul nu a reușit: cursul s-a schimbat în timpul schimbului. Măriți alunecarea și încercați din nou.</string>
   <string name="transaction_title_received">Primit</string>
   <string name="transaction_title_sent">Trimis</string>
   <string name="transaction_swap_again">Schimbați din nou</string>

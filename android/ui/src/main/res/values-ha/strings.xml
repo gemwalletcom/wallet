@@ -258,6 +258,8 @@
   <string name="transaction_status_pending">Ana jiran</string>
   <string name="transaction_status_failed">Ba a yi nasara ba</string>
   <string name="transaction_status_reverted">An mayar</string>
+  <string name="transaction_failure_out_of_gas">Kuɗin hanyar sadarwa bai isa ba. Sake gwadawa.</string>
+  <string name="transaction_failure_price_changed">Musanyar ba ta yi nasara ba: farashi ya canza yayin musanya. Ƙara zamewa kuma a sake gwadawa.</string>
   <string name="transaction_title_received">An karɓa</string>
   <string name="transaction_title_sent">An aika</string>
   <string name="transaction_swap_again">Sake Musanya</string>

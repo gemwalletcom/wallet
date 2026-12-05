@@ -17,67 +17,67 @@ Use `➖` only when the capability does not apply to the chain or provider. Use 
 
 Review cadence: weekly, and immediately when a referenced Core mapping changes.
 
-| Chain | Type | Address history | Simulation | WalletConnect | Swap | Stake | NFT | DeFi |
-| --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Bitcoin | Bitcoin | ✅ | ➖ | 🏗️ | ✅ | ➖ | ➖ | ➖ |
-| Bitcoin Cash | Bitcoin | ✅ | ➖ | ➖ | ✅ | ➖ | ➖ | ➖ |
-| Litecoin | Bitcoin | ✅ | ➖ | ➖ | ✅ | ➖ | ➖ | ➖ |
-| Ethereum | EVM | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| BNB Chain | EVM | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Solana | Solana | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Polygon | EVM | ✅ | ✅ | ✅ | ✅ | ➖ | ✅ | ✅ |
-| THORChain | Cosmos | ✅ | ❌ | ➖ | ✅ | ➖ | ➖ | ❌ |
-| MayaChain | Cosmos | ✅ | ❌ | ➖ | ❌ | ➖ | ➖ | ❌ |
-| Cosmos | Cosmos | ✅ | ❌ | ➖ | ✅ | ✅ | ❌ | ❌ |
-| Osmosis | Cosmos | ✅ | ❌ | ➖ | ✅ | ✅ | ❌ | ❌ |
-| Arbitrum | EVM | ✅ | ✅ | ✅ | ✅ | ➖ | ❌ | ✅ |
-| TON | TON | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ❌ |
-| Tron | Tron | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
-| Dogecoin | Bitcoin | ✅ | ➖ | ➖ | ✅ | ➖ | ➖ | ➖ |
-| Dash | Bitcoin | ✅ | ➖ | ➖ | ✅ | ➖ | ➖ | ➖ |
-| Zcash | Bitcoin | ✅ | ➖ | ➖ | ✅ | ➖ | ➖ | ➖ |
-| Optimism | EVM | ✅ | ✅ | ✅ | ✅ | ➖ | ❌ | ✅ |
-| Aptos | Aptos | ✅ | ❌ | ➖ | ✅ | ✅ | ❌ | ❌ |
-| Base | EVM | ✅ | ✅ | ✅ | ✅ | ➖ | ❌ | ✅ |
-| Avalanche C-Chain | EVM | ✅ | ✅ | ✅ | ✅ | ➖ | ❌ | ✅ |
-| Sui | Sui | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
-| XRP Ledger | XRP | ✅ | ❌ | ➖ | ✅ | ➖ | ❌ | ❌ |
-| opBNB | EVM | ❌ | ✅ | ✅ | ✅ | ➖ | ❌ | ❌ |
-| Fantom | EVM | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
-| Gnosis | EVM | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
-| Celestia | Cosmos | ✅ | ❌ | ➖ | ❌ | ✅ | ➖ | ❌ |
-| Injective | Cosmos | ✅ | ❌ | ➖ | ❌ | ✅ | ❌ | ❌ |
-| Sei | Cosmos | ✅ | ❌ | ➖ | ❌ | ✅ | ❌ | ❌ |
-| Sei EVM | EVM | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| Manta | EVM | ❌ | ✅ | ✅ | ✅ | ➖ | ❌ | ❌ |
-| Blast | EVM | ✅ | ✅ | ✅ | 🪦 | ➖ | ❌ | ❌ |
-| Noble | Cosmos | ✅ | ❌ | ➖ | ❌ | ➖ | ➖ | ❌ |
-| ZKsync | EVM | ✅ | ✅ | ✅ | ✅ | ➖ | ❌ | ✅ |
-| Linea | EVM | ✅ | ✅ | ✅ | ✅ | ➖ | ❌ | ✅ |
-| Mantle | EVM | ❌ | ✅ | ✅ | ✅ | ➖ | ❌ | ❌ |
-| Celo | EVM | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
-| NEAR | NEAR | ✅ | ❌ | ➖ | ✅ | ❌ | ❌ | ❌ |
-| World Chain | EVM | ✅ | ✅ | ✅ | ✅ | ➖ | ❌ | ❌ |
-| Stellar | Stellar | ✅ | ❌ | ➖ | ✅ | ➖ | ❌ | ❌ |
-| Sonic | EVM | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| Algorand | Algorand | ✅ | ❌ | ➖ | ✅ | ❌ | ❌ | ❌ |
-| Polkadot | Polkadot | ✅ | ❌ | ➖ | ✅ | ❌ | ❌ | ❌ |
-| Plasma | EVM | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| Cardano | Cardano | ✅ | ❌ | ➖ | ✅ | ❌ | ❌ | ❌ |
-| Abstract | EVM | ✅ | ✅ | ✅ | ✅ | ➖ | ❌ | ❌ |
-| Berachain | EVM | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| Ink | EVM | ✅ | ✅ | ✅ | ✅ | ➖ | ❌ | ❌ |
-| Unichain | EVM | ✅ | ✅ | ✅ | ✅ | ➖ | ❌ | ❌ |
-| Hyperliquid | EVM | ✅ | ✅ | ✅ | ✅ | ➖ | ❌ | ❌ |
-| HyperCore | HyperCore | ✅ | ❌ | ➖ | ✅ | ✅ | ➖ | ❌ |
-| Monad | EVM | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
-| X Layer | EVM | ✅ | ✅ | ✅ | ✅ | ➖ | ❌ | ❌ |
-| Robinhood Chain | EVM | ✅ | ✅ | ✅ | ✅ | ➖ | ❌ | ❌ |
-| Stable | EVM | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| Tempo | EVM | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| Arc | EVM | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ❌ |
+| Chain | Type | Address history | Simulation | Failure reason | WalletConnect | Swap | Stake | NFT | DeFi |
+| --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Bitcoin | Bitcoin | ✅ | ➖ | ➖ | 🏗️ | ✅ | ➖ | ➖ | ➖ |
+| Bitcoin Cash | Bitcoin | ✅ | ➖ | ➖ | ➖ | ✅ | ➖ | ➖ | ➖ |
+| Litecoin | Bitcoin | ✅ | ➖ | ➖ | ➖ | ✅ | ➖ | ➖ | ➖ |
+| Ethereum | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| BNB Chain | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Solana | Solana | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Polygon | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ➖ | ✅ | ✅ |
+| THORChain | Cosmos | ✅ | ❌ | ❌ | ➖ | ✅ | ➖ | ➖ | ❌ |
+| MayaChain | Cosmos | ✅ | ❌ | ❌ | ➖ | ❌ | ➖ | ➖ | ❌ |
+| Cosmos | Cosmos | ✅ | ❌ | ❌ | ➖ | ✅ | ✅ | ❌ | ❌ |
+| Osmosis | Cosmos | ✅ | ❌ | ❌ | ➖ | ✅ | ✅ | ❌ | ❌ |
+| Arbitrum | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ➖ | ❌ | ✅ |
+| TON | TON | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ✅ | ❌ |
+| Tron | Tron | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| Dogecoin | Bitcoin | ✅ | ➖ | ➖ | ➖ | ✅ | ➖ | ➖ | ➖ |
+| Dash | Bitcoin | ✅ | ➖ | ➖ | ➖ | ✅ | ➖ | ➖ | ➖ |
+| Zcash | Bitcoin | ✅ | ➖ | ➖ | ➖ | ✅ | ➖ | ➖ | ➖ |
+| Optimism | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ➖ | ❌ | ✅ |
+| Aptos | Aptos | ✅ | ❌ | ❌ | ➖ | ✅ | ✅ | ❌ | ❌ |
+| Base | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ➖ | ❌ | ✅ |
+| Avalanche C-Chain | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ➖ | ❌ | ✅ |
+| Sui | Sui | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| XRP Ledger | XRP | ✅ | ❌ | ✅ | ➖ | ✅ | ➖ | ❌ | ❌ |
+| opBNB | EVM | ❌ | ✅ | 🏗️ | ✅ | ✅ | ➖ | ❌ | ❌ |
+| Fantom | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ❌ | ❌ | ✅ |
+| Gnosis | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ❌ | ❌ | ✅ |
+| Celestia | Cosmos | ✅ | ❌ | ❌ | ➖ | ❌ | ✅ | ➖ | ❌ |
+| Injective | Cosmos | ✅ | ❌ | ❌ | ➖ | ❌ | ✅ | ❌ | ❌ |
+| Sei | Cosmos | ✅ | ❌ | ❌ | ➖ | ❌ | ✅ | ❌ | ❌ |
+| Sei EVM | EVM | ❌ | ✅ | 🏗️ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Manta | EVM | ❌ | ✅ | 🏗️ | ✅ | ✅ | ➖ | ❌ | ❌ |
+| Blast | EVM | ✅ | ✅ | 🏗️ | ✅ | 🪦 | ➖ | ❌ | ❌ |
+| Noble | Cosmos | ✅ | ❌ | ❌ | ➖ | ❌ | ➖ | ➖ | ❌ |
+| ZKsync | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ➖ | ❌ | ✅ |
+| Linea | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ➖ | ❌ | ✅ |
+| Mantle | EVM | ❌ | ✅ | 🏗️ | ✅ | ✅ | ➖ | ❌ | ❌ |
+| Celo | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ❌ | ❌ | ✅ |
+| NEAR | NEAR | ✅ | ❌ | ❌ | ➖ | ✅ | ❌ | ❌ | ❌ |
+| World Chain | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ➖ | ❌ | ❌ |
+| Stellar | Stellar | ✅ | ❌ | ❌ | ➖ | ✅ | ➖ | ❌ | ❌ |
+| Sonic | EVM | ❌ | ✅ | 🏗️ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Algorand | Algorand | ✅ | ❌ | ❌ | ➖ | ✅ | ❌ | ❌ | ❌ |
+| Polkadot | Polkadot | ✅ | ❌ | ❌ | ➖ | ✅ | ❌ | ❌ | ❌ |
+| Plasma | EVM | ❌ | ✅ | 🏗️ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Cardano | Cardano | ✅ | ❌ | ❌ | ➖ | ✅ | ❌ | ❌ | ❌ |
+| Abstract | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ➖ | ❌ | ❌ |
+| Berachain | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Ink | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ➖ | ❌ | ❌ |
+| Unichain | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ➖ | ❌ | ❌ |
+| Hyperliquid | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ➖ | ❌ | ❌ |
+| HyperCore | HyperCore | ✅ | ❌ | ➖ | ➖ | ✅ | ✅ | ➖ | ❌ |
+| Monad | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| X Layer | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ➖ | ❌ | ❌ |
+| Robinhood Chain | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ➖ | ❌ | ❌ |
+| Stable | EVM | ❌ | ✅ | 🏗️ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Tempo | EVM | ❌ | ✅ | 🏗️ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Arc | EVM | ✅ | ✅ | 🏗️ | ✅ | ✅ | ❌ | ✅ | ❌ |
 
-<sub>Reviewed 2026-09-24. Sources: [chain list](../core/crates/primitives/src/chain.rs), [feature configuration](../core/crates/primitives/src/chain_config.rs), [address-history contract](../core/crates/chain_traits/src/lib.rs), [simulation implementations](../core/crates/gem_evm/src/provider/simulation.rs), [Solana](../core/crates/gem_solana/src/provider/simulation.rs), [Sui](../core/crates/gem_sui/src/provider/simulation.rs), [TON](../core/crates/gem_ton/src/provider/simulation.rs), [Tron](../core/crates/gem_tron/src/provider/simulation.rs), [WalletConnect chain configuration](../core/gemstone/src/config/wallet_connect.rs), and [WalletConnect request handlers](../core/crates/gem_wallet_connect/src/request_handler/mod.rs).</sub>
+<sub>Reviewed 2026-09-24. Sources: [chain list](../core/crates/primitives/src/chain.rs), [feature configuration](../core/crates/primitives/src/chain_config.rs), [address-history contract](../core/crates/chain_traits/src/lib.rs), [simulation implementations](../core/crates/gem_evm/src/provider/simulation.rs), [Solana](../core/crates/gem_solana/src/provider/simulation.rs), [Sui](../core/crates/gem_sui/src/provider/simulation.rs), [TON](../core/crates/gem_ton/src/provider/simulation.rs), [Tron](../core/crates/gem_tron/src/provider/simulation.rs), failure-reason mappers ([Solana](../core/crates/gem_solana/src/provider/failure_reason_mapper.rs), [Sui](../core/crates/gem_sui/src/rpc/mapper.rs), [Tron](../core/crates/gem_tron/src/models/transaction.rs), [XRP](../core/crates/gem_xrp/src/models/rpc.rs)), [WalletConnect chain configuration](../core/gemstone/src/config/wallet_connect.rs), and [WalletConnect request handlers](../core/crates/gem_wallet_connect/src/request_handler/mod.rs).</sub>
 
 The Cetus package-version guard is not a stub: it turns one on-chain failure into a message the swap screen can show, and it clears itself when the built-in version catches up.
 

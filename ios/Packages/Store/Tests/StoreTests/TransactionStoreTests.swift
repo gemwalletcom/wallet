@@ -40,10 +40,36 @@ struct TransactionStoreTests {
             .mock(.mock(id: transactionId, assetId: Chain.robinhood.assetId, state: .pending, feeAssetId: Chain.robinhood.assetId, value: "25000000")),
         ])
 
-        let updated = try store.updateTransaction(walletId: walletId, transactionId: transactionId, state: .confirmed, fee: nil, value: "499590000", blockNumber: nil, metadata: nil, confirmationEtaSeconds: nil, assetIds: nil)
+        let updated = try store.updateTransaction(walletId: walletId, transactionId: transactionId, state: .confirmed, fee: nil, value: "499590000", blockNumber: nil, metadata: nil, stateDetails: nil, assetIds: nil)
 
         #expect(updated == 1)
         #expect(try store.getTransactions(states: [.confirmed])[walletId]?.map(\.value) == ["499590000"])
+    }
+
+    @Test func stateUpdateWritesTheStateDetails() throws {
+        let asset = AssetBasic.mock(asset: .mock(id: Chain.solana.assetId))
+        let db = DB.mock(wallets: [.mock(accounts: [.mock(chain: asset.asset.chain)])], assets: [asset])
+        let walletId = WalletId.single(chain: .solana, address: "sender")
+        try WalletStore(db: db).addWallet(.mock(id: walletId, type: .single, accounts: [.mock(chain: .solana, address: "sender")]))
+        let store = TransactionStore(db: db)
+        let transactionId = TransactionId(chain: .solana, hash: "hash")
+        try store.addTransactions(walletId: walletId, transactions: [
+            .mock(.mock(id: transactionId, assetId: Chain.solana.assetId, state: .pending, feeAssetId: Chain.solana.assetId)),
+        ])
+
+        _ = try store.updateTransaction(
+            walletId: walletId,
+            transactionId: transactionId,
+            state: .reverted,
+            fee: nil,
+            value: nil,
+            blockNumber: nil,
+            metadata: nil,
+            stateDetails: .failed(TransactionFailedDetails(reason: .insufficientFee)),
+            assetIds: nil,
+        )
+
+        #expect(try store.getTransactions(states: [.reverted])[walletId]?.map(\.stateDetails) == [.failed(TransactionFailedDetails(reason: .insufficientFee))])
     }
 
     @Test func assetAssociationsReplaced() throws {

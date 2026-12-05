@@ -4,7 +4,9 @@ use crate::{DEEPBOOK_ORDER_FILLED_EVENT, SUI_COIN_TYPE, SUI_STAKE_EVENT, SUI_UNS
 use chain_primitives::{BalanceDiff, SwapMapper};
 use num_bigint::{BigUint, Sign};
 use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
-use primitives::{AssetId, SwapProvider, Transaction, TransactionSmartContractMetadata, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType, chain::Chain, swap::SUI_REFERRAL_ADDRESS};
+use primitives::{
+    AssetId, SwapProvider, Transaction, TransactionSmartContractMetadata, TransactionState, TransactionStateDetails, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType, chain::Chain, swap::SUI_REFERRAL_ADDRESS,
+};
 
 const CHAIN: Chain = Chain::Sui;
 
@@ -36,7 +38,8 @@ pub fn map_transaction(transaction: Digest) -> Option<Transaction> {
         _ => None,
     };
 
-    Some(Transaction::new(hash, asset_id, from, to, contract, transaction_type, state, fee, chain.as_asset_id(), value, None, metadata, created_at))
+    let state_details = effects.status.failure_reason.map(TransactionStateDetails::failed);
+    Some(Transaction::new(hash, asset_id, from, to, contract, transaction_type, state, fee, chain.as_asset_id(), value, None, metadata, created_at).with_state_details(state_details))
 }
 
 fn map_transaction_type(

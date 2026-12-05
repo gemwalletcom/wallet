@@ -16,6 +16,7 @@ import com.gemwallet.android.data.services.store.database.entities.DbTransaction
 import com.gemwallet.android.data.services.store.database.entities.DbTransactionListItem
 import com.wallet.core.primitives.TransactionId
 import com.wallet.core.primitives.TransactionState
+import com.wallet.core.primitives.TransactionStateDetails
 import com.wallet.core.primitives.TransactionType
 import com.wallet.core.primitives.TransactionsFilter
 import com.wallet.core.primitives.WalletId
@@ -159,7 +160,7 @@ interface TransactionsDao {
 
     @Query(
         "UPDATE transactions SET state = :state, fee = COALESCE(:fee, fee), value = COALESCE(:value, value), blockNumber = COALESCE(:blockNumber, blockNumber), " +
-            "metadata = COALESCE(:metadata, metadata), estimatedConfirmationInSeconds = COALESCE(:confirmationEtaSeconds, estimatedConfirmationInSeconds), " +
+            "metadata = COALESCE(:metadata, metadata), stateDetails = :stateDetails, " +
             "updatedAt = :updatedAt WHERE id = :id AND walletId = :walletId",
     )
     fun updateTransactionState(
@@ -170,7 +171,7 @@ interface TransactionsDao {
         value: String?,
         blockNumber: String?,
         metadata: String?,
-        confirmationEtaSeconds: Long?,
+        stateDetails: TransactionStateDetails?,
         updatedAt: Long = System.currentTimeMillis(),
     ): Int
 

@@ -51,7 +51,6 @@ fun DbTransactionExtended.toDTO(): TransactionExtended? {
         prices = prices.mapNotNull { it.toAssetPrice() },
         fromAddress = fromAddress?.toAddressName(transaction.owner),
         toAddress = toAddress?.toAddressName(transaction.recipient),
-        confirmationEtaSeconds = transaction.confirmationEtaSeconds?.toUInt(),
     )
 }
 
