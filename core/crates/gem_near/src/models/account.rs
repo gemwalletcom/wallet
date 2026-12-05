@@ -21,6 +21,15 @@ pub enum AccountAccessKeyPermission {
     FunctionCall(FunctionCallPermission),
 }
 
+impl AccountAccessKeyPermission {
+    pub fn is_full_access(&self) -> bool {
+        match self {
+            Self::FullAccess => true,
+            Self::FunctionCall(_) => false,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FunctionCallPermission {
     pub allowance: Option<String>,

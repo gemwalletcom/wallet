@@ -39,6 +39,7 @@ mod tests {
                 vec![AddressStatus::ExternallyControlled],
             ),
             (TEST_ADDRESS, include_str!("../../testdata/access_key_list_function_call.json"), existing_account, vec![AddressStatus::ExternallyControlled]),
+            (TEST_ADDRESS, include_str!("../../testdata/access_key_list_ml_dsa.json"), existing_account, vec![]),
             (TEST_ADDRESS, include_str!("../../testdata/access_key_list_empty.json"), unknown_account, vec![]),
             (TEST_ADDRESS, include_str!("../../testdata/access_key_list_empty.json"), existing_account, vec![AddressStatus::ExternallyControlled]),
         ] {

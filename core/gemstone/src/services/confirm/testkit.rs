@@ -18,6 +18,7 @@ use crate::services::assets::rules::default_asset_basic;
 use crate::services::assets::testkit::MemoryAssetStore;
 use crate::services::balance::testkit::MemoryBalanceStore;
 use crate::services::balance::{GemAssetBalance, GemBalanceService};
+use crate::services::banner::{GemBannerService, testkit::MemoryBannerStore};
 use crate::services::config::GemConfigService;
 use crate::services::explorer::GemExplorerService;
 use crate::services::name::GemNameService;
@@ -54,6 +55,7 @@ pub struct ConfirmTestkit {
     pub passwords: Arc<MemoryKeystorePassword>,
     pub wallet_preferences: Arc<GemWalletPreferencesService>,
     pub assets: Arc<MemoryAssetStore>,
+    pub banners: Arc<MemoryBannerStore>,
     pub _directory: TempDir,
 }
 
@@ -139,6 +141,7 @@ impl ConfirmTestkit {
         let status = Arc::new(RecordingTransactionStatus::default());
         let transactions = Arc::new(GemTransactionStateService::new(gateway.clone(), transaction_store.clone(), balance.clone(), stake, nft, payment.clone()));
         let wallet_preferences = Arc::new(GemWalletPreferencesService::new(Arc::new(MemoryWalletPreferencesStore::default())));
+        let banners = Arc::new(MemoryBannerStore::default());
         let confirm = Arc::new(GemConfirmService::new(
             gateway,
             Arc::new(GemSimulationService::new(provider, Arc::new(GemNodeService::mock()))),
@@ -149,6 +152,7 @@ impl ConfirmTestkit {
             assets,
             status.clone(),
             wallet_preferences.clone(),
+            Arc::new(GemBannerService::new(banners.clone(), primitives::Platform::IOS)),
         ));
         let directory = TempDir::new().unwrap();
         let keystore = GemKeystore::new(directory.path().to_string_lossy().to_string()).unwrap();
@@ -174,6 +178,7 @@ impl ConfirmTestkit {
             passwords,
             wallet_preferences,
             assets: asset_store,
+            banners,
             _directory: directory,
         }
     }

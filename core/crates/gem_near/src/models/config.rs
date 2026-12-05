@@ -17,6 +17,7 @@ pub struct RuntimeConfig {
 pub struct TransactionCosts {
     pub action_receipt_creation_config: ActionCost,
     pub action_creation_config: ActionCreationCosts,
+    pub ml_dsa_65_verification_cost: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -25,6 +26,7 @@ pub struct ActionCreationCosts {
     pub function_call_cost: ActionCost,
     pub transfer_cost: ActionCost,
     pub add_key_cost: AddKeyCost,
+    pub delete_key_cost: ActionCost,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

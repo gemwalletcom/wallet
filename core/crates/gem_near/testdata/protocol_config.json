@@ -30,8 +30,14 @@
             "send_not_sir": 101765125000,
             "send_sir": 101765125000
           }
+        },
+        "delete_key_cost": {
+          "execution": 94946625000,
+          "send_not_sir": 94946625000,
+          "send_sir": 94946625000
         }
-      }
+      },
+      "ml_dsa_65_verification_cost": 100000000000
     }
   }
 }
