@@ -159,6 +159,7 @@ transfer_withdraw_title = Retrage
 transfer_rewards_title = Recompense
 transfer_minimum_amount = Suma minimă este %@
 transfer_activate_asset_title = Activați activul
+transfer_upgrade_account_title = Actualizează contul
 transfer_recipient_my_wallets = Portofelele mele
 transfer_recipient_view_wallets = Vizualizați portofele
 transfer_minimum_account_balance = După aceasta, trebuie să rămână un sold minim %@, cu excepția cazului în care utilizați soldul integral.
@@ -511,6 +512,8 @@ fee_rate_base = Taxa de bază
 
 banner_account_activation_title = Taxa de activare a contului
 banner_account_activation_description = Rețeaua %@ necesită o taxă unică de %@.
+banner_account_upgrade_title = Actualizează securitatea contului
+banner_account_upgrade_description = Protejează-ți contul %@ cu o cheie rezistentă la calculatoarele cuantice. După actualizare, doar Gem Wallet poate semna pentru el.
 banner_stake_title = Începe staking cu %@
 banner_stake_description = Câștigă recompense în %@ din staking în timp ce dormi.
 banner_activate_asset_description = Pentru a utiliza activul %@, trebuie mai întâi să îl activați în rețeaua %@ îndeplinind cerințele specifice ale rețelei.

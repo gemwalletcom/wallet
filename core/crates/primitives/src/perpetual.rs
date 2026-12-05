@@ -183,10 +183,11 @@ pub struct PerpetualClosingPosition {
     pub initial_margin: f64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum AccountDataType {
     Activate,
+    Upgrade,
 }
 
 #[derive(Debug, Clone, PartialEq)]

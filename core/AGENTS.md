@@ -26,6 +26,7 @@ Subsystem references live in [docs/](../docs). Read the relevant one before chan
 - [Gem Keystore v4](../docs/KEYSTORE_V4.md) — keystore file format, v3 migration, account public keys, and the keystore-internal signing / device-auth contract (key never crosses the FFI boundary)
 - [Device](../docs/DEVICE.md) — Ed25519 request signing, device registration and subscriptions, the WebSocket stream, and wallet authentication
 - [Core Features and Providers](../docs/FEATURES.md) — chain capabilities and indexing, WalletConnect, swap, fiat, and NFT provider coverage
+- [Post-quantum accounts](../docs/POST_QUANTUM.md) — the account upgrade flow, the NEAR ML-DSA key derivation, and each network's post-quantum scheme, upgrade path and launch
 
 ## Before Coding
 

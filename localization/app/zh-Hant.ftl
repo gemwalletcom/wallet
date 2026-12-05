@@ -159,6 +159,7 @@ transfer_withdraw_title = 贖回
 transfer_rewards_title = 獎勵
 transfer_minimum_amount = 最小金額為%@
 transfer_activate_asset_title = 啟用資產
+transfer_upgrade_account_title = 升級帳戶
 transfer_recipient_my_wallets = 我的錢包
 transfer_recipient_view_wallets = 查看錢包
 transfer_minimum_account_balance = 此後必須保留最低 %@ 餘額，除非使用全部餘額。
@@ -511,6 +512,8 @@ fee_rate_base = 基本手續費
 
 banner_account_activation_title = 帳戶啟動費用
 banner_account_activation_description = %@ 網路需支付一次性費用：%@。
+banner_account_upgrade_title = 升級帳戶安全
+banner_account_upgrade_description = 使用抗量子金鑰保護您的 %@ 帳戶。升級後，只有 Gem Wallet 能為此帳戶簽署。
 banner_stake_title = 開始質押 %@
 banner_stake_description = 質押 %@ 賺取獎勵，躺著也賺
 banner_activate_asset_description = 若要使用 %@ 資產，必須先符合 %@ 網路的特定要求，才能啟用該資產。

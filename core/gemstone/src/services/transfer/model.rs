@@ -108,6 +108,7 @@ pub enum GemConfirmTitle {
     Freeze,
     Unfreeze,
     ActivateAsset,
+    UpgradeAccount,
     PerpetualOpen { direction: PerpetualDirection },
     PerpetualIncrease { direction: PerpetualDirection },
     PerpetualReduce { direction: PerpetualDirection },

@@ -159,6 +159,7 @@ transfer_withdraw_title = Mag-withdraw
 transfer_rewards_title = Mga gantimpala
 transfer_minimum_amount = Minimum na Halaga ay %@
 transfer_activate_asset_title = I-activate ang Asset
+transfer_upgrade_account_title = I-upgrade ang Account
 transfer_recipient_my_wallets = Aking mga Wallets
 transfer_recipient_view_wallets = Tingnan ang mga Wallet
 transfer_minimum_account_balance = Ang isang minimum na balanse %@ ay dapat manatili pagkatapos nito, maliban kung ginagamit mo ang iyong buong balanse.
@@ -511,6 +512,8 @@ fee_rate_base = Batayang Bayad
 
 banner_account_activation_title = Bayarin sa Pag-activate ng Account
 banner_account_activation_description = Ang %@ network ay nangangailangan ng isang beses na bayad na %@.
+banner_account_upgrade_title = I-upgrade ang Seguridad ng Account
+banner_account_upgrade_description = Protektahan ang iyong %@ account gamit ang quantum-safe na key. Pagkatapos ng upgrade, Gem Wallet lang ang makakapag-sign para dito.
 banner_stake_title = Simulan ang staking %@
 banner_stake_description = Makakuha ng %@ reward sa iyong stake habang natutulog ka.
 banner_activate_asset_description = Upang magamit ang asset na %@, dapat mo muna itong paganahin sa %@ network sa pamamagitan ng pagtupad sa mga partikular na kinakailangan ng network.

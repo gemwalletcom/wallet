@@ -159,6 +159,7 @@ transfer_withdraw_title = واپس لینا
 transfer_rewards_title = انعامات
 transfer_minimum_amount = کم از کم رقم %@ ہے
 transfer_activate_asset_title = اثاثہ کو چالو کریں
+transfer_upgrade_account_title = اکاؤنٹ اپ گریڈ کریں
 transfer_recipient_my_wallets = میرے والیٹس
 transfer_recipient_view_wallets = بٹوے دیکھیں
 transfer_minimum_account_balance = اس کے بعد ایک کم از کم %@ بیلنس باقی رہنا چاہیے، جب تک کہ آپ اپنا پورا بیلنس استعمال نہ کر رہے ہوں۔
@@ -511,6 +512,8 @@ fee_rate_base = بنیادی فیس
 
 banner_account_activation_title = اکاؤنٹ ایکٹیویشن فیس
 banner_account_activation_description = %@ نیٹ ورک کو %@ کی ایک بار کی فیس درکار ہے۔
+banner_account_upgrade_title = اکاؤنٹ کی سیکیورٹی اپ گریڈ کریں
+banner_account_upgrade_description = کوانٹم سے محفوظ کلید کے ساتھ اپنے %@ اکاؤنٹ کو محفوظ کریں۔ اپ گریڈ کے بعد صرف Gem Wallet ہی اس کے لیے دستخط کر سکے گا۔
 banner_stake_title = %@ اسٹیکنگ شروع کریں
 banner_stake_description = سوتے وقت اپنے اسٹیک پر %@ انعامات حاصل کریں۔
 banner_activate_asset_description = %@ اثاثہ استعمال کرنے کے لیے، آپ کو پہلے نیٹ ورک کی مخصوص ضروریات کو پورا کرتے ہوئے اسے %@ نیٹ ورک پر فعال کرنا ہوگا۔

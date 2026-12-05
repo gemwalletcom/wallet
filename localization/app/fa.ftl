@@ -159,6 +159,7 @@ transfer_withdraw_title = برداشت
 transfer_rewards_title = پاداش ها
 transfer_minimum_amount = حداقل مبلغ %@ می باشد
 transfer_activate_asset_title = دارایی را فعال کنید
+transfer_upgrade_account_title = ارتقای حساب
 transfer_recipient_my_wallets = کیف پول‌های من
 transfer_recipient_view_wallets = مشاهده کیف پول‌ها
 transfer_minimum_account_balance = حداقل موجودی %@ باید بعد از این باقی بماند، مگر اینکه از موجودی کامل خود استفاده کنید.
@@ -511,6 +512,8 @@ fee_rate_base = کارمزد پایه
 
 banner_account_activation_title = کارمزد فعال سازی حساب
 banner_account_activation_description = شبکه %@ نیاز به کارمزد اولیه %@ ای دارد.
+banner_account_upgrade_title = ارتقای امنیت حساب
+banner_account_upgrade_description = از حساب %@ خود با یک کلید مقاوم در برابر رایانش کوانتومی محافظت کنید. پس از ارتقا، فقط Gem Wallet می‌تواند برای آن امضا کند.
 banner_stake_title = شروع به استیک کردن %@
 banner_stake_description = هنگامی که خواب هستید پاداش %@ کسب کنید.
 banner_activate_asset_description = برای استفاده از دارایی %@ ، ابتدا باید آن را در شبکه %@ با انجام الزامات خاص شبکه فعال کنید.

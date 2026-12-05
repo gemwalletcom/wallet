@@ -9,6 +9,8 @@ use settings::testkit::get_test_settings;
 
 pub const TEST_ADDRESS: &str = "75b4f90dc729b28ce1a3d44b2c96b3943136f1d7ced0b5df1fc23662439e3e3c";
 pub const TEST_EXTERNALLY_CONTROLLED_ADDRESS: &str = "5510e2b44cae6eb807e3e0e45d579dda058c274abcba15e5cb84636f5d1ee412";
+#[cfg(test)]
+pub const TEST_ML_DSA_ACCESS_KEY: &str = "ml-dsa-65-hash:hk8nBRgWHZYDvGMutyVjX2YU8bJtAPeyrrbhoKumH8o";
 #[cfg(all(test, feature = "chain_integration_tests"))]
 pub const TEST_HISTORY_ADDRESS: &str = "root.near";
 

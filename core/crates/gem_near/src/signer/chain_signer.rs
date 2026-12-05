@@ -1,6 +1,6 @@
 use crate::signer::models::NearTransaction;
 use crate::signer::signing;
-use primitives::{ChainSigner, SignerError, SignerInput};
+use primitives::{AccountDataType, ChainSigner, SignerError, SignerInput, TransactionInputType};
 
 #[derive(Default)]
 pub struct NearChainSigner;
@@ -15,15 +15,84 @@ impl ChainSigner for NearChainSigner {
         let transaction = NearTransaction::from_token_transfer_input(input)?;
         signing::sign(&transaction, private_key)
     }
+
+    fn sign_account_action(&self, input: &SignerInput, private_key: &[u8]) -> Result<String, SignerError> {
+        let TransactionInputType::Account { account_type, .. } = &input.input_type else {
+            return Err(SignerError::invalid_input("NEAR account action requires an account input"));
+        };
+        match account_type {
+            AccountDataType::Upgrade => signing::sign(&NearTransaction::from_account_upgrade_input(input, private_key)?, private_key),
+            AccountDataType::Activate => Err(SignerError::invalid_input("NEAR accounts need no activation")),
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use gem_encoding::decode_base58;
-    use primitives::{AssetId, Chain, FeeOption, TransactionFee, TransactionLoadInput};
+    use primitives::testkit::signer_mock::TEST_NEAR_PUBLIC_KEY;
+    use primitives::{Asset, AssetId, Chain, FeeOption, TransactionFee, TransactionLoadInput, TransactionLoadMetadata};
 
     const PRIVATE_KEY: &str = "3hoMW1HvnRLSFCLZnvPzWeoGwtdHzke34B2cTHM8rhcbG3TbuLKtShTv3DvyejnXKXKBiV7YPkLeqUHN1ghnqpFv";
+    const BLOCK_HASH: &str = "244ZQ9cgj3CQ6bWBdytfrJMuMQ1jdXLFGnr4HhvtCTnM";
+    const ML_DSA_ACCESS_KEY: &str = "ml-dsa-65-hash:hk8nBRgWHZYDvGMutyVjX2YU8bJtAPeyrrbhoKumH8o";
+
+    fn fee() -> TransactionFee {
+        TransactionFee::new_from_fee(0.into(), AssetId::from_chain(Chain::Near))
+    }
+
+    fn metadata(sequence: u64, public_key: &str) -> TransactionLoadMetadata {
+        TransactionLoadMetadata::Near {
+            sequence,
+            block_hash: BLOCK_HASH.to_string(),
+            public_key: public_key.to_string(),
+        }
+    }
+
+    fn account_upgrade_input(public_key: &str) -> SignerInput {
+        SignerInput::new(
+            TransactionLoadInput {
+                input_type: TransactionInputType::Account {
+                    asset: Asset::from_chain(Chain::Near),
+                    account_type: AccountDataType::Upgrade,
+                },
+                metadata: metadata(1, public_key),
+                ..TransactionLoadInput::mock_near("test.near", "test.near", "0", 1, BLOCK_HASH)
+            },
+            fee(),
+        )
+    }
+
+    fn transfer_input(public_key: &str) -> SignerInput {
+        SignerInput::new(
+            TransactionLoadInput {
+                metadata: metadata(2, public_key),
+                ..TransactionLoadInput::mock_near("test.near", "whatever.near", "1", 2, BLOCK_HASH)
+            },
+            fee(),
+        )
+    }
+
+    #[test]
+    fn test_sign_near_account_upgrade() {
+        let private_key = decode_base58(PRIVATE_KEY).unwrap();
+
+        let signed = NearChainSigner.sign_account_action(&account_upgrade_input(TEST_NEAR_PUBLIC_KEY), &private_key[..32]).unwrap();
+
+        assert_eq!(signed, include_str!("../../testdata/signed_account_upgrade.txt").trim());
+        assert!(NearChainSigner.sign_account_action(&account_upgrade_input(ML_DSA_ACCESS_KEY), &private_key[..32]).is_err());
+    }
+
+    #[test]
+    fn test_sign_near_transfer_ml_dsa() {
+        let private_key = decode_base58(PRIVATE_KEY).unwrap();
+
+        let signed = NearChainSigner.sign_transfer(&transfer_input(ML_DSA_ACCESS_KEY), &private_key[..32]).unwrap();
+
+        assert_eq!(signed, include_str!("../../testdata/signed_transfer_ml_dsa.txt").trim());
+        assert!(NearChainSigner.sign_transfer(&transfer_input("ed25519:8vUkjKNYjhBASno1gW2G68kR9CRN4FBH8LTkCBVKUMaT"), &private_key[..32]).is_err());
+    }
 
     // Tests taken from https://github.com/trustwallet/wallet-core/blob/master/tests/chains/NEAR/SignerTests.cpp
     #[test]

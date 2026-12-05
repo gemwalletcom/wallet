@@ -106,7 +106,10 @@ impl TransferInput for TransactionInputType {
             Self::TokenApprove { .. } => GemConfirmTitle::Approve,
             Self::Generic { .. } => GemConfirmTitle::Request,
             Self::Payment { .. } => GemConfirmTitle::Payment,
-            Self::Account { account_type: AccountDataType::Activate, .. } => GemConfirmTitle::ActivateAsset,
+            Self::Account { account_type, .. } => match account_type {
+                AccountDataType::Activate => GemConfirmTitle::ActivateAsset,
+                AccountDataType::Upgrade => GemConfirmTitle::UpgradeAccount,
+            },
             Self::Stake { stake_type, .. } => match stake_type {
                 StakeType::Stake(_) => GemConfirmTitle::Stake,
                 StakeType::Unstake(_) => GemConfirmTitle::Unstake,
@@ -435,12 +438,9 @@ pub fn stake_transfer_data(asset: Asset, stake_type: StakeType, value: BigInt, u
     }
 }
 
-pub fn activate_asset_transfer_data(asset: Asset) -> GemTransferData {
+pub fn account_transfer_data(asset: Asset, account_type: AccountDataType) -> GemTransferData {
     GemTransferData {
-        input_type: TransactionInputType::Account {
-            asset,
-            account_type: AccountDataType::Activate,
-        },
+        input_type: TransactionInputType::Account { asset, account_type },
         recipient: GemRecipient::address(String::new()),
         value: BigInt::from(0),
         use_max_amount: false,

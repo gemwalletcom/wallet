@@ -25,6 +25,7 @@ use std::str::FromStr;
 #[uniffi::remote(Enum)]
 pub enum AccountDataType {
     Activate,
+    Upgrade,
 }
 
 #[uniffi::remote(Enum)]
@@ -94,6 +95,7 @@ pub enum AssetType {
 pub enum BannerEvent {
     Stake,
     AccountActivation,
+    AccountUpgrade,
     AccountBlockedMultiSignature,
     ActivateAsset,
     SuspiciousAsset,

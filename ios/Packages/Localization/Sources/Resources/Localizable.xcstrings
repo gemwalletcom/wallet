@@ -8214,6 +8214,388 @@
         }
       }
     },
+    "banner.account_upgrade_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "احمِ حسابك على %@ بمفتاح آمن من الحوسبة الكمومية. بعد الترقية، لا يمكن التوقيع له إلا عبر Gem Wallet."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "কোয়ান্টাম-নিরাপদ কী দিয়ে আপনার %@ অ্যাকাউন্ট সুরক্ষিত করুন। আপগ্রেডের পর শুধু Gem Wallet এতে স্বাক্ষর করতে পারবে।"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chraňte svůj účet %@ klíčem odolným vůči kvantovým počítačům. Po vylepšení za něj může podepisovat pouze Gem Wallet."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beskyt din %@-konto med en kvantesikker nøgle. Efter opgraderingen kan kun Gem Wallet signere for den."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schützen Sie Ihr %@-Konto mit einem quantensicheren Schlüssel. Nach dem Upgrade kann nur noch Gem Wallet dafür signieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protect your %@ account with a quantum-safe key. After the upgrade, only Gem Wallet can sign for it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protege tu cuenta de %@ con una clave resistente a la computación cuántica. Después de la mejora, solo Gem Wallet podrá firmar por ella."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "از حساب %@ خود با یک کلید مقاوم در برابر رایانش کوانتومی محافظت کنید. پس از ارتقا، فقط Gem Wallet می‌تواند برای آن امضا کند."
+          }
+        },
+        "fil": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protektahan ang iyong %@ account gamit ang quantum-safe na key. Pagkatapos ng upgrade, Gem Wallet lang ang makakapag-sign para dito."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protégez votre compte %@ avec une clé résistante aux ordinateurs quantiques. Après la mise à niveau, seul Gem Wallet pourra signer pour ce compte."
+          }
+        },
+        "ha": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kare asusunka na %@ da maɓalli mai jure kwamfutocin quantum. Bayan ingantawa, Gem Wallet kaɗai ne zai iya sa hannu a kansa."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הגנו על חשבון ה-%@ שלכם באמצעות מפתח עמיד למחשוב קוונטי. לאחר השדרוג, רק Gem Wallet יוכל לחתום עבורו."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "क्वांटम-सुरक्षित कुंजी से अपने %@ खाते को सुरक्षित करें। अपग्रेड के बाद केवल Gem Wallet ही इसके लिए हस्ताक्षर कर सकेगा।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lindungi akun %@ Anda dengan kunci yang aman dari komputer kuantum. Setelah peningkatan, hanya Gem Wallet yang dapat menandatangani untuk akun ini."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proteggi il tuo conto %@ con una chiave resistente ai computer quantistici. Dopo l'aggiornamento, solo Gem Wallet potrà firmare per questo conto."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "量子コンピュータに耐性のある鍵で %@ アカウントを保護します。アップグレード後は Gem Wallet でのみ署名できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "양자 내성 키로 %@ 계정을 보호하세요. 업그레이드 후에는 Gem Wallet에서만 서명할 수 있습니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lindungi akaun %@ anda dengan kunci yang selamat daripada komputer kuantum. Selepas naik taraf, hanya Gem Wallet boleh menandatangani untuknya."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bescherm uw %@-account met een kwantumveilige sleutel. Na de upgrade kan alleen Gem Wallet ervoor ondertekenen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chroń swoje konto %@ kluczem odpornym na komputery kwantowe. Po uaktualnieniu podpisywać za nie może tylko Gem Wallet."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proteja sua conta %@ com uma chave resistente à computação quântica. Após a atualização, só a Gem Wallet poderá assinar por ela."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protejează-ți contul %@ cu o cheie rezistentă la calculatoarele cuantice. După actualizare, doar Gem Wallet poate semna pentru el."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Защитите аккаунт %@ ключом, устойчивым к квантовым компьютерам. После обновления подписывать за него сможет только Gem Wallet."
+          }
+        },
+        "sw": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linda akaunti yako ya %@ kwa ufunguo salama dhidi ya kompyuta za quantum. Baada ya kupandisha daraja, ni Gem Wallet pekee itakayoweza kuisaini."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ปกป้องบัญชี %@ ของคุณด้วยคีย์ที่ทนทานต่อคอมพิวเตอร์ควอนตัม หลังอัปเกรด จะมีเพียง Gem Wallet เท่านั้นที่ลงนามให้บัญชีนี้ได้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hesabınızı kuantum bilgisayarlara dayanıklı bir anahtarla koruyun. Yükseltmeden sonra bu hesap için yalnızca Gem Wallet imza atabilir."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Захистіть свій рахунок %@ ключем, стійким до квантових комп’ютерів. Після оновлення підписувати за нього зможе лише Gem Wallet."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کوانٹم سے محفوظ کلید کے ساتھ اپنے %@ اکاؤنٹ کو محفوظ کریں۔ اپ گریڈ کے بعد صرف Gem Wallet ہی اس کے لیے دستخط کر سکے گا۔"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bảo vệ tài khoản %@ của bạn bằng khóa an toàn trước máy tính lượng tử. Sau khi nâng cấp, chỉ Gem Wallet mới có thể ký cho tài khoản này."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用抗量子密钥保护您的 %@ 账户。升级后，只有 Gem Wallet 能为该账户签名。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用抗量子金鑰保護您的 %@ 帳戶。升級後，只有 Gem Wallet 能為此帳戶簽署。"
+          }
+        }
+      }
+    },
+    "banner.account_upgrade_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ترقية أمان الحساب"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "অ্যাকাউন্টের নিরাপত্তা আপগ্রেড করুন"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vylepšit zabezpečení účtu"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opgrader kontosikkerhed"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontosicherheit upgraden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upgrade Account Security"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mejorar la seguridad de la cuenta"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ارتقای امنیت حساب"
+          }
+        },
+        "fil": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I-upgrade ang Seguridad ng Account"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renforcer la sécurité du compte"
+          }
+        },
+        "ha": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inganta Tsaron Asusu"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שדרוג אבטחת החשבון"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "खाते की सुरक्षा अपग्रेड करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tingkatkan Keamanan Akun"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiorna la sicurezza del conto"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントのセキュリティをアップグレード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "계정 보안 업그레이드"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naik Taraf Keselamatan Akaun"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accountbeveiliging upgraden"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uaktualnij zabezpieczenia konta"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar a segurança da conta"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizează securitatea contului"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Усилить защиту аккаунта"
+          }
+        },
+        "sw": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imarisha Usalama wa Akaunti"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "อัปเกรดความปลอดภัยของบัญชี"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hesap Güvenliğini Yükselt"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Посилити захист рахунку"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اکاؤنٹ کی سیکیورٹی اپ گریڈ کریں"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nâng cấp bảo mật tài khoản"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "升级账户安全"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "升級帳戶安全"
+          }
+        }
+      }
+    },
     "banner.activate_asset.description": {
       "extractionState": "manual",
       "localizations": {
@@ -108867,6 +109249,197 @@
           "stringUnit": {
             "state": "translated",
             "value": "取消質押"
+          }
+        }
+      }
+    },
+    "transfer.upgrade_account_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ترقية الحساب"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "অ্যাকাউন্ট আপগ্রেড করুন"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vylepšit účet"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opgrader konto"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konto upgraden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upgrade Account"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mejorar cuenta"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ارتقای حساب"
+          }
+        },
+        "fil": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I-upgrade ang Account"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre à niveau le compte"
+          }
+        },
+        "ha": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inganta Asusu"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שדרוג החשבון"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "खाता अपग्रेड करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tingkatkan Akun"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiorna conto"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントをアップグレード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "계정 업그레이드"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naik Taraf Akaun"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account upgraden"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uaktualnij konto"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar conta"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizează contul"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить аккаунт"
+          }
+        },
+        "sw": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pandisha Daraja Akaunti"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "อัปเกรดบัญชี"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hesabı Yükselt"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оновити рахунок"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اکاؤنٹ اپ گریڈ کریں"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nâng cấp tài khoản"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "升级账户"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "升級帳戶"
           }
         }
       }

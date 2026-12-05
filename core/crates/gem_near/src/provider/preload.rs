@@ -10,9 +10,9 @@ use primitives::{FeeRate, TransactionInputType, TransactionLoadData, Transaction
 use crate::{
     address::address_to_public_key,
     constants::{FUNGIBLE_TOKEN_FUNCTION_CALL_GAS, TRANSFER_GAS_UNITS},
-    models::StorageBalanceBounds,
+    models::{AccountAccessKeyEntry, StorageBalanceBounds},
     provider::{
-        preload_mapper::{map_transaction_fee, map_transaction_preload},
+        preload_mapper::{map_ml_dsa_access_key, map_transaction_fee, map_transaction_preload},
         state_mapper::map_gas_price_to_priorities,
     },
     rpc::NearProvider,
@@ -28,8 +28,7 @@ impl<C: Client + Clone> ChainTransactionLoad for NearProvider<C> {
     }
 
     async fn get_transaction_preload(&self, input: TransactionPreloadInput) -> Result<TransactionLoadMetadata, Box<dyn Error + Sync + Send>> {
-        let public_key = address_to_public_key(&input.sender_address)?;
-        let (access_key, block) = try_join!(self.get_account_access_key(&input.sender_address, &public_key), self.get_latest_block(),)?;
+        let (access_key, block) = try_join!(self.get_signer_access_key(&input.sender_address), self.get_latest_block().err_into())?;
         Ok(map_transaction_preload(&access_key, &block))
     }
 
@@ -52,6 +51,14 @@ impl<C: Client + Clone> ChainTransactionLoad for NearProvider<C> {
 }
 
 impl<C: Client + Clone> NearProvider<C> {
+    async fn get_signer_access_key(&self, address: &str) -> Result<AccountAccessKeyEntry, Box<dyn Error + Sync + Send>> {
+        let public_key = address_to_public_key(address)?;
+        match self.get_account_access_key(address, &public_key).await {
+            Ok(access_key) => Ok(AccountAccessKeyEntry { public_key, access_key }),
+            Err(error) => map_ml_dsa_access_key(self.get_account_access_keys(address).await?).ok_or_else(|| error.into()),
+        }
+    }
+
     async fn token_account_creation_deposit(&self, token_id: Option<&str>, account_id: &str) -> Result<Option<BigInt>, Box<dyn Error + Sync + Send>> {
         let Some(token_id) = token_id else {
             return Ok(None);
@@ -62,6 +69,44 @@ impl<C: Client + Clone> NearProvider<C> {
         }
         let bounds: StorageBalanceBounds = self.call_function(token_id, "storage_balance_bounds", &serde_json::json!({})).await?;
         Ok(Some(BigInt::from(bounds.min.parse::<u128>()?)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gem_client::testkit::MockClient;
+    use gem_jsonrpc::client::JsonRpcClient;
+    use primitives::{Asset, Chain};
+
+    use super::*;
+    use crate::provider::testkit::{TEST_ADDRESS, TEST_ML_DSA_ACCESS_KEY};
+    use crate::rpc::NearClient;
+
+    #[tokio::test]
+    async fn test_get_transaction_preload_upgraded_account() {
+        let client = MockClient::new().with_post(|_, body| {
+            let body = String::from_utf8_lossy(body);
+            let response = match (body.contains("view_access_key_list"), body.contains("view_access_key")) {
+                (true, _) => include_str!("../../testdata/access_key_list_ml_dsa.json"),
+                (false, true) => include_str!("../../testdata/access_key_missing.json"),
+                (false, false) => include_str!("../../testdata/block_final.json"),
+            };
+            Ok(response.as_bytes().to_vec())
+        });
+        let provider = NearProvider::new_rpc_only(NearClient::new(JsonRpcClient::new(client)));
+        let input = TransactionPreloadInput {
+            input_type: TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Near) },
+            sender_address: TEST_ADDRESS.to_string(),
+            destination_address: TEST_ADDRESS.to_string(),
+            references: vec![],
+        };
+
+        let TransactionLoadMetadata::Near { sequence, public_key, .. } = provider.get_transaction_preload(input).await.unwrap() else {
+            panic!("Expected Near metadata");
+        };
+
+        assert_eq!(sequence, 227727504000003);
+        assert_eq!(public_key, TEST_ML_DSA_ACCESS_KEY);
     }
 }
 

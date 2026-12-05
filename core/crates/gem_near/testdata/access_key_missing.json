@@ -1,0 +1,10 @@
+{
+  "jsonrpc": "2.0",
+  "result": {
+    "block_hash": "9aMCzyhzL6b4Tc4eWQRKXWYoj2ggUTpwBYWzPzhtrdA9",
+    "block_height": 227726536,
+    "error": "access key ed25519:8vUkjKNYjhBASno1gW2G68kR9CRN4FBH8LTkCBVKUMaT does not exist while viewing",
+    "logs": []
+  },
+  "id": 1
+}
