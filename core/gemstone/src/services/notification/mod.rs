@@ -88,11 +88,12 @@ mod tests {
             let store = Arc::new(MemoryNotificationStore::default());
             let service = GemNotificationService::mock(Arc::new(TestAlienProvider::with_json(200, "[]")), store.clone());
             service.open().await.unwrap();
-            let last_visit = service.preferences.get_notifications_timestamp(service.session.current_wallet_id().unwrap());
+            let wallet_id = service.session.current_wallet_id().unwrap();
+            let last_visit = service.preferences.get_notifications_timestamp(wallet_id.clone());
             service.open().await.unwrap();
 
-            let read_before = store.read_before.lock().unwrap().iter().map(|date| date.timestamp() as u64).collect::<Vec<_>>();
-            assert_eq!(read_before, vec![0, last_visit]);
+            let read_before = store.read_before.lock().unwrap().iter().map(|(wallet_id, date)| (wallet_id.clone(), date.timestamp() as u64)).collect::<Vec<_>>();
+            assert_eq!(read_before, vec![(wallet_id.clone(), 0), (wallet_id, last_visit)]);
         });
     }
 }

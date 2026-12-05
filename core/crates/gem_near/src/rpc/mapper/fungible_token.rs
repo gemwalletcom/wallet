@@ -39,24 +39,15 @@ pub(super) fn map_fungible_token_transfers(receipts: &[Outcome]) -> Result<Vec<T
                 return Err(format!("invalid NEP-141 contract id: {contract}").into());
             }
             let asset_id = AssetId::from_token(Chain::Near, contract);
-            for transfer in transfers {
-                let transfer = TransactionAssetTransfer {
-                    asset_id: asset_id.clone(),
-                    from: transfer.old_owner_id,
-                    to: transfer.new_owner_id,
-                    value: transfer.amount,
-                };
-                match asset_transfers
-                    .iter_mut()
-                    .find(|existing| existing.asset_id == transfer.asset_id && existing.from == transfer.from && existing.to == transfer.to)
-                {
-                    Some(existing) => existing.value += transfer.value,
-                    None => asset_transfers.push(transfer),
-                }
-            }
+            asset_transfers.extend(transfers.into_iter().map(|transfer| TransactionAssetTransfer {
+                asset_id: asset_id.clone(),
+                from: transfer.old_owner_id,
+                to: transfer.new_owner_id,
+                value: transfer.amount,
+            }));
         }
     }
-    Ok(asset_transfers)
+    Ok(TransactionAssetTransfer::combine(asset_transfers))
 }
 
 fn parse_fungible_token_transfer_event(log: &str) -> Option<Vec<FungibleTokenTransfer>> {

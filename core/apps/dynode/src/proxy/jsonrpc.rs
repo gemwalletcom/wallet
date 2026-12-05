@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use chain_providers::BroadcastProviders;
-use gem_tracing::{DurationMs, info_with_fields};
+use gem_tracing::{DurationMs, info_with_fields, log_with_fields, warn_with_fields};
 use reqwest::Client;
 use reqwest::StatusCode;
 use reqwest::header::HeaderMap;
@@ -21,7 +21,7 @@ use crate::proxy::constants::JSON_CONTENT_TYPE;
 use crate::proxy::proxy_request::ProxyRequest;
 use crate::proxy::request_url::RequestUrl;
 use crate::proxy::transport;
-use crate::proxy::{CacheStatus, ProxyResponse};
+use crate::proxy::{CacheStatus, ProxyResponse, response_log};
 use crate::webhook::DynodeBroadcastWebhookClient;
 
 mod cache;
@@ -81,7 +81,8 @@ impl JsonRpcHandler {
         let request_id = request.id.as_str();
         match &response {
             JsonRpcResult::Success(_) => {
-                info_with_fields!(
+                log_with_fields!(
+                    response_log(response_status),
                     "Proxy response",
                     id = request_id,
                     chain = request.chain.as_ref(),
@@ -94,7 +95,7 @@ impl JsonRpcHandler {
                 );
             }
             JsonRpcResult::Error(error_response) => {
-                info_with_fields!(
+                warn_with_fields!(
                     "Proxy response",
                     id = request_id,
                     chain = request.chain.as_ref(),
@@ -110,7 +111,7 @@ impl JsonRpcHandler {
             }
         }
 
-        broadcast_webhook.notify_broadcast(request, response_status, &response_body, broadcast_providers);
+        broadcast_webhook.notify_broadcast(request, url, response_status, &response_body, broadcast_providers);
 
         Ok(ProxyResponse::with_content_type(response_status, response_body, JSON_CONTENT_TYPE).with_proxy_headers(request.id.as_str(), request.elapsed(), CacheStatus::Miss))
     }
@@ -172,7 +173,8 @@ impl JsonRpcHandler {
 
         let rpc_methods = request.request_type().get_methods_list();
         let request_id = request.id.as_str();
-        info_with_fields!(
+        log_with_fields!(
+            response_log(response_status),
             "Proxy response",
             id = request_id,
             chain = request.chain.as_ref(),

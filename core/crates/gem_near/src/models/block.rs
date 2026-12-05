@@ -46,5 +46,6 @@ pub struct NodeStatus {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NodeSyncInfo {
     pub latest_block_height: u64,
+    pub latest_block_time: DateTime,
     pub syncing: bool,
 }

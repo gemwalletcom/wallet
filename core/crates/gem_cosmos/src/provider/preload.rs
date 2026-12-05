@@ -3,17 +3,28 @@ use chain_traits::ChainTransactionLoad;
 use std::error::Error;
 
 use gem_client::Client;
-use primitives::{FeeRate, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput};
+use num_bigint::BigInt;
+use primitives::{FeeRate, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput, chain_cosmos::CosmosChain};
 
 use crate::{
-    provider::{preload_mapper::calculate_transaction_fee, state_mapper::calculate_fee_rates},
+    constants::default_base_fee,
+    models::{Account, BaseFeeResponse, InjectiveAccount, InjectiveBaseFeeResponse},
+    provider::{
+        preload_mapper::calculate_transaction_fee,
+        state_mapper::{calculate_fee_rates, map_transfer_fee},
+    },
     rpc::client::CosmosClient,
 };
 
 #[async_trait]
 impl<C: Client> ChainTransactionLoad for CosmosClient<C> {
     async fn get_transaction_preload(&self, input: TransactionPreloadInput) -> Result<TransactionLoadMetadata, Box<dyn Error + Sync + Send>> {
-        let account = self.get_account_info(&input.sender_address).await?;
+        let account = match self.chain {
+            CosmosChain::Injective => self.get_account_info::<InjectiveAccount>(&input.sender_address).await?.account.base_account,
+            CosmosChain::Cosmos | CosmosChain::Osmosis | CosmosChain::Celestia | CosmosChain::Thorchain | CosmosChain::Mayachain | CosmosChain::Sei | CosmosChain::Noble => {
+                self.get_account_info::<Account>(&input.sender_address).await?.account
+            }
+        };
         Ok(TransactionLoadMetadata::Cosmos {
             account_number: account.account_number,
             sequence: account.sequence,
@@ -27,7 +38,13 @@ impl<C: Client> ChainTransactionLoad for CosmosClient<C> {
     }
 
     async fn get_transaction_fee_rates(&self, _input_type: TransactionInputType) -> Result<Vec<FeeRate>, Box<dyn Error + Sync + Send>> {
-        Ok(calculate_fee_rates(self.get_chain(), self.get_base_fee().await?))
+        let base_fee = match self.chain {
+            CosmosChain::Cosmos => map_transfer_fee(&self.get_feemarket_gas_price().await?.price.amount)?,
+            CosmosChain::Osmosis => map_transfer_fee(&self.get_base_fee::<BaseFeeResponse>().await?.base_fee)?,
+            CosmosChain::Injective => map_transfer_fee(&self.get_base_fee::<InjectiveBaseFeeResponse>().await?.base_fee.base_fee)?,
+            CosmosChain::Celestia | CosmosChain::Sei | CosmosChain::Noble | CosmosChain::Thorchain | CosmosChain::Mayachain => BigInt::from(default_base_fee(self.chain)),
+        };
+        Ok(calculate_fee_rates(self.get_chain(), base_fee))
     }
 }
 

@@ -47,8 +47,6 @@ public final class GemPreferencesServiceMock: GemPreferencesServiceProtocol, @un
         false
     }
 
-    public func setPushNotificationsEnabled(enabled _: Bool) throws {}
-
     private var perpetualEnabled: Bool
     private var hideBalanceEnabled = false
     private var developerEnabled = false

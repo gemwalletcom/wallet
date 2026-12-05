@@ -18,7 +18,7 @@ impl<C: Client> ChainTransactionLoad for CardanoClient<C> {
 
     async fn get_transaction_preload(&self, input: TransactionPreloadInput) -> Result<TransactionLoadMetadata, Box<dyn Error + Sync + Send>> {
         let (utxos, tip) = try_join!(self.get_utxos(&input.sender_address), self.get_tip())?;
-        Ok(map_transaction_preload(utxos, tip.slot_no))
+        Ok(map_transaction_preload(utxos.utxos, tip.cardano.tip.slot_no))
     }
 
     async fn get_transaction_load(&self, input: TransactionLoadInput) -> Result<TransactionLoadData, Box<dyn Error + Sync + Send>> {
@@ -33,6 +33,6 @@ impl<C: Client> ChainTransactionLoad for CardanoClient<C> {
     }
 
     async fn get_utxos(&self, address: String) -> Result<Vec<UTXO>, Box<dyn Error + Sync + Send>> {
-        Ok(CardanoClient::get_utxos(self, &address).await?.into_iter().map(UTXO::from).collect())
+        Ok(CardanoClient::get_utxos(self, &address).await?.utxos.into_iter().map(UTXO::from).collect())
     }
 }

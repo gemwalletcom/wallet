@@ -51,8 +51,7 @@ public final class SupportChatSceneViewModel {
     }
 
     func load() async {
-        let fromTimestamp = service.syncFromTimestamp(messages: query.value.map { $0.toGem() })
-        loadState = await service.refresh(fromTimestamp: fromTimestamp)
+        loadState = await service.refresh(messages: query.value.map { $0.toGem() })
     }
 
     func enableNotificationsForSupport() async {

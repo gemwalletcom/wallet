@@ -10,7 +10,7 @@ use crate::rpc::client::CardanoClient;
 #[async_trait]
 impl<C: Client> ChainTransactionState for CardanoClient<C> {
     async fn get_transaction_status(&self, request: TransactionStateRequest) -> Result<TransactionUpdate, Box<dyn Error + Sync + Send>> {
-        let state = match self.get_transaction(&request.id).await? {
+        let state = match self.get_transaction(&request.id).await?.transactions.first() {
             Some(_) => TransactionState::Confirmed,
             None => TransactionState::Pending,
         };

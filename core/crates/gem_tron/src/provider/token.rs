@@ -5,12 +5,19 @@ use std::error::Error;
 use gem_client::Client;
 use primitives::Asset;
 
-use crate::rpc::{TronClient, TronProvider};
+use crate::provider::token_mapper::map_token_data;
+use crate::rpc::TronProvider;
+use crate::rpc::constants::{DECIMALS_SELECTOR, NAME_SELECTOR, SYMBOL_SELECTOR};
 
 #[async_trait]
 impl<C: Client> ChainToken for TronProvider<C> {
     async fn get_token_data(&self, token_id: String) -> Result<Asset, Box<dyn Error + Send + Sync>> {
-        TronClient::get_token_data(self, token_id).await
+        let (name, symbol, decimals) = futures::try_join!(
+            self.trigger_constant_contract(&token_id, NAME_SELECTOR, ""),
+            self.trigger_constant_contract(&token_id, SYMBOL_SELECTOR, ""),
+            self.trigger_constant_contract(&token_id, DECIMALS_SELECTOR, ""),
+        )?;
+        map_token_data(token_id, &name, &symbol, &decimals)
     }
 
     fn get_is_token_address(&self, token_id: &str) -> bool {
@@ -20,14 +27,10 @@ impl<C: Client> ChainToken for TronProvider<C> {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    };
-
-    use gem_client::{ClientError, testkit::MockClient};
+    use gem_client::testkit::MockClient;
 
     use super::*;
+    use crate::rpc::TronClient;
 
     #[tokio::test]
     async fn test_get_token_data_reverted_contract() {
@@ -35,22 +38,6 @@ mod tests {
         let provider = TronProvider::new_rpc_only(TronClient::new(client));
 
         assert!(ChainToken::get_token_data(&provider, "TKzxdSv2FZKQrEqkKVgp5DcwEXBEKMg2Ax".to_string()).await.is_err());
-    }
-
-    #[tokio::test]
-    async fn test_get_token_data_forwards_to_client() {
-        let called = Arc::new(AtomicBool::new(false));
-        let handler_called = called.clone();
-        let client = MockClient::new().with_post(move |_, _| {
-            handler_called.store(true, Ordering::Relaxed);
-            Err(ClientError::Http { status: 503, body: Vec::new() })
-        });
-        let provider = TronProvider::new_rpc_only(TronClient::new(client));
-
-        let result = ChainToken::get_token_data(&provider, "token".to_string()).await;
-
-        assert!(result.is_err());
-        assert!(called.load(Ordering::Relaxed));
     }
 }
 

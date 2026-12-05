@@ -563,14 +563,12 @@ pub(super) fn broadcast_delay_milliseconds(chain: Chain) -> u64 {
     }
 }
 
-pub(super) fn validate_scan(scan: Option<&ScanTransaction>, memo: Option<&str>, symbol: &str) -> Result<(), GemConfirmError> {
-    let Some(scan) = scan else {
-        return Ok(());
-    };
-    if scan.is_malicious == Some(true) {
+pub(super) fn validate_recipient(scan: Option<&ScanTransaction>, is_memo_required: bool, memo: Option<&str>, symbol: &str) -> Result<(), GemConfirmError> {
+    if scan.is_some_and(|scan| scan.is_malicious == Some(true)) {
         return Err(GemConfirmError::ScanMalicious);
     }
-    if scan.is_memo_required == Some(true) && memo.unwrap_or_default().trim().is_empty() {
+    let is_memo_required = is_memo_required || scan.is_some_and(|scan| scan.is_memo_required == Some(true));
+    if is_memo_required && memo.unwrap_or_default().trim().is_empty() {
         return Err(GemConfirmError::ScanMemoRequired { symbol: symbol.to_string() });
     }
     Ok(())
@@ -688,7 +686,7 @@ pub fn confirm_row_contents(transfer: &GemTransferData, wallet: Wallet, address_
                 let destination = destination.with_address_name(address_name.clone());
                 let avatar = contact_avatar(address_name.as_ref(), destination.name().as_deref());
                 let address = destination.address();
-                let short_address = format_address(&address, Some(chain), AddressFormatStyle::Short);
+                let short_address = format_address(&address, Some(chain), AddressFormatStyle::Medium);
                 let is_named_by_user = address_name.as_ref().is_some_and(|address_name| names_the_user_owns(&address_name.address_type));
                 let name = name_text(destination.name(), short_address.clone(), is_named_by_user || !destination.shows_address_beside_name());
                 let text = match &destination {
@@ -701,7 +699,14 @@ pub fn confirm_row_contents(transfer: &GemTransferData, wallet: Wallet, address_
                         text,
                         avatar,
                         is_selectable: !address.is_empty(),
-                        ..GemAddressRow::new(GemLocalizedText::ConfirmDestination { destination: destination.clone() }, chain, address, destination.name().as_deref(), &link)
+                        ..GemAddressRow::new(
+                            GemLocalizedText::ConfirmDestination { destination: destination.clone() },
+                            chain,
+                            address,
+                            destination.name().as_deref(),
+                            &link,
+                            AddressFormatStyle::Medium,
+                        )
                     },
                 }
             }),
@@ -1096,7 +1101,14 @@ mod tests {
         ];
         let ethereum = Asset::from_chain(Chain::Ethereum);
 
-        let normal = fee_rate_rows(Chain::Ethereum, &ethereum, &rates, None, &GemConfirmFeeSelection::Priority { priority: FeePriority::Normal }, &TransactionFee::mock_with_fee(21_000));
+        let normal = fee_rate_rows(
+            Chain::Ethereum,
+            &ethereum,
+            &rates,
+            None,
+            &GemConfirmFeeSelection::Priority { priority: FeePriority::Normal },
+            &TransactionFee::mock_with_fee(21_000),
+        );
         assert_eq!(normal.selected, Some(GasPriceType::eip1559(gwei(24), gwei(1))), "the fields start from the picked priority");
         assert_eq!(normal.normal.as_ref().and_then(GasPriceType::base_fee), Some(gwei(24)), "the base fee field starts from the base fee normal signs");
 
@@ -1267,11 +1279,17 @@ mod tests {
     #[test]
     fn test_the_fee_shown_is_what_the_network_charges_and_the_fee_checked_is_the_signed_cap() {
         let ethereum = Asset::from_chain(Chain::Ethereum);
-        let network = vec![FeeRate::new(FeePriority::Normal, GasPriceType::eip1559(gwei(10), gwei(1))), FeeRate::new(FeePriority::Fast, GasPriceType::eip1559(gwei(10), gwei(2)))];
+        let network = vec![
+            FeeRate::new(FeePriority::Normal, GasPriceType::eip1559(gwei(10), gwei(1))),
+            FeeRate::new(FeePriority::Fast, GasPriceType::eip1559(gwei(10), gwei(2))),
+        ];
         let network_base_fee = base_fee(&network);
         let signed = signed_fee_rates(network, 100);
         let gas_limit = 21_000u64;
-        let loaded = TransactionFee { fee: gwei(21) * gas_limit, ..TransactionFee::mock() };
+        let loaded = TransactionFee {
+            fee: gwei(21) * gas_limit,
+            ..TransactionFee::mock()
+        };
         let normal = GemConfirmFeeSelection::Priority { priority: FeePriority::Normal };
 
         let rows = fee_rate_rows(Chain::Ethereum, &ethereum, &signed, network_base_fee.as_ref(), &normal, &loaded);
@@ -1293,7 +1311,10 @@ mod tests {
                 base_fee: Some(gwei(30)),
                 rate: Some(gwei(3)),
             },
-            &TransactionFee { fee: gwei(33) * gas_limit, ..TransactionFee::mock() },
+            &TransactionFee {
+                fee: gwei(33) * gas_limit,
+                ..TransactionFee::mock()
+            },
         );
         assert_eq!(custom_row(&custom).unwrap().fee, Some(gwei(13) * gas_limit), "a custom cap above the base fee is charged the base fee and its tip");
 
@@ -1797,7 +1818,7 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_scan() {
+    fn test_validate_recipient() {
         let safe = ScanTransaction {
             is_malicious: Some(false),
             is_memo_required: Some(false),
@@ -1812,13 +1833,15 @@ mod tests {
             ..safe.clone()
         };
 
-        assert!(validate_scan(None, None, "USDT").is_ok());
-        assert!(validate_scan(Some(&safe), None, "USDT").is_ok());
-        assert!(validate_scan(Some(&memo_required), Some("deposit"), "USDT").is_ok());
+        assert!(validate_recipient(None, false, None, "USDT").is_ok());
+        assert!(validate_recipient(Some(&safe), false, None, "USDT").is_ok());
+        assert!(validate_recipient(Some(&memo_required), false, Some("deposit"), "USDT").is_ok());
+        assert!(validate_recipient(None, true, Some("12345"), "XRP").is_ok());
 
-        assert_eq!(validate_scan(Some(&malicious), Some("memo"), "USDT"), Err(GemConfirmError::ScanMalicious));
+        assert_eq!(validate_recipient(Some(&malicious), false, Some("memo"), "USDT"), Err(GemConfirmError::ScanMalicious));
         for memo in [None, Some("  ")] {
-            assert_eq!(validate_scan(Some(&memo_required), memo, "USDT"), Err(GemConfirmError::ScanMemoRequired { symbol: "USDT".to_string() }), "{memo:?}");
+            assert_eq!(validate_recipient(Some(&memo_required), false, memo, "USDT"), Err(GemConfirmError::ScanMemoRequired { symbol: "USDT".to_string() }), "{memo:?}");
+            assert_eq!(validate_recipient(None, true, memo, "XRP"), Err(GemConfirmError::ScanMemoRequired { symbol: "XRP".to_string() }), "{memo:?}");
         }
     }
 

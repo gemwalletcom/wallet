@@ -1,4 +1,13 @@
 buildscript {
+    val patchedVersions = listOf(
+        "org.bouncycastle:bcpkix-jdk18on:1.87",
+        "com.google.guava:guava:33.8.0-jre",
+        "org.bitbucket.b_c:jose4j:0.9.7",
+        "org.jdom:jdom2:2.0.6.1",
+        "org.apache.commons:commons-lang3:3.22.0",
+        "org.apache.httpcomponents:httpclient:4.5.14",
+    )
+    extra["patchedVersions"] = patchedVersions
     repositories {
         gradlePluginPortal()
         google()
@@ -9,15 +18,7 @@ buildscript {
         classpath(libs.hilt.android.gradle.plugin)
         classpath(libs.kotlin.serialization)
         constraints {
-            listOf(
-                "org.bouncycastle:bcprov-jdk18on:1.85",
-                "org.bouncycastle:bcpkix-jdk18on:1.85",
-                "org.bouncycastle:bcutil-jdk18on:1.85",
-                "com.google.guava:guava:33.7.2-jre",
-                "org.bitbucket.b_c:jose4j:0.9.6",
-                "org.jdom:jdom2:2.0.6.1",
-                "org.apache.commons:commons-lang3:3.18.0",
-            ).forEach { classpath(it) { because("Android Gradle plugin resolves a version with published advisories") } }
+            patchedVersions.forEach { classpath(it) }
         }
     }
     configurations.classpath {
@@ -38,10 +39,16 @@ plugins {
 val gemstoneHostLibrary = File(rootDir, "../core/target/debug/${System.mapLibraryName("gemstone")}")
 extra["gemstoneHostLibrary"] = gemstoneHostLibrary
 
+val patchedVersions = extra["patchedVersions"] as List<*>
+
 allprojects {
     repositories {
         google()
         mavenCentral()
+    }
+    val constraintHandler = dependencies.constraints
+    configurations.configureEach {
+        if (isCanBeDeclared) patchedVersions.forEach { dependencyConstraints.add(constraintHandler.create(it!!)) }
     }
 }
 

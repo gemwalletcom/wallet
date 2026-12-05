@@ -88,10 +88,6 @@ impl EVMChain {
         !matches!(self, Self::AvalancheC | Self::Monad)
     }
 
-    pub fn is_opstack(&self) -> bool {
-        self.chain_stack() == ChainStack::Optimism
-    }
-
     pub fn is_zkstack(&self) -> bool {
         self.chain_stack() == ChainStack::ZkSync
     }

@@ -2,7 +2,7 @@ use super::{
     Binding, SwapperQuoteData, binding_check,
     cross_chain::VaultAddresses,
     error::SwapperError,
-    models::{QuoteDataInput, ProviderType, Quote, QuoteRequest, SwapAmountMode, SwapResult, SwapResultRequest, SwapperChainAsset},
+    models::{ProviderType, Quote, QuoteDataInput, QuoteRequest, SwapAmountMode, SwapResult, SwapResultRequest, SwapperChainAsset},
 };
 use async_trait::async_trait;
 use num_bigint::BigUint;

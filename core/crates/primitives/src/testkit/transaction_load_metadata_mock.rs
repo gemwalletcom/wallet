@@ -76,19 +76,21 @@ impl TransactionLoadMetadata {
         }
     }
 
-    pub fn mock_ton(sequence: u64) -> Self {
+    pub fn mock_ton(sequence: u64, block_timestamp: u64) -> Self {
         TransactionLoadMetadata::Ton {
             sender_token_address: None,
             recipient_token_address: None,
             sequence,
+            block_timestamp,
         }
     }
 
-    pub fn mock_ton_jetton(sequence: u64, sender_token_address: &str) -> Self {
+    pub fn mock_ton_jetton(sequence: u64, block_timestamp: u64, sender_token_address: &str) -> Self {
         TransactionLoadMetadata::Ton {
             sender_token_address: Some(sender_token_address.to_string()),
             recipient_token_address: None,
             sequence,
+            block_timestamp,
         }
     }
 

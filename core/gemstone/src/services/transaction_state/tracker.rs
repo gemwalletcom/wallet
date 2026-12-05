@@ -291,8 +291,20 @@ mod tests {
         assert!(tracking.start(&wallet, &replacement).is_some(), "the replacement was never claimed");
 
         assert!(restarted.follow(&wallet, &replacement));
-        assert!(!stopped.follow(&wallet, &replacement), "the live owner keeps the hash");
         assert!(restarted.is_tracking());
+    }
+
+    #[test]
+    fn test_a_replacement_hash_is_followed_by_one_live_poll() {
+        let wallet = WalletId::mock();
+        let replacement = TransactionId::mock("new-hash");
+        let tracking = Tracking::default();
+        let first = tracking.start(&wallet, &TransactionId::mock("first")).unwrap();
+        let second = tracking.start(&wallet, &TransactionId::mock("second")).unwrap();
+
+        assert!(first.follow(&wallet, &replacement));
+        assert!(!second.follow(&wallet, &replacement), "the live owner keeps the hash");
+        assert!(first.follow(&wallet, &replacement));
     }
 
     #[test]

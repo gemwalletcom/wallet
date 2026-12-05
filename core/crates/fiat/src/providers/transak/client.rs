@@ -104,7 +104,7 @@ impl TransakClient {
         headers.insert("api-secret".to_string(), self.api_secret.clone());
         let body = RefreshTokenRequest { api_key: self.api_key.clone() };
 
-        let response: Data<TokenResponse> = self.client.post(TransakTarget::RefreshToken { api_key: self.api_key.clone() }, &body).headers(headers).await?;
+        let response: Data<TokenResponse> = self.client.post(TransakTarget::RefreshToken, &body).headers(headers).await?;
         let expires_in = Duration::from_secs(response.data.expires_at.saturating_sub(UNIX_EPOCH.elapsed()?.as_secs()));
         Ok((response.data.access_token, expires_in))
     }

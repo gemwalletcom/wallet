@@ -3,27 +3,32 @@ use std::error::Error;
 #[cfg(feature = "rpc")]
 use async_trait::async_trait;
 #[cfg(feature = "rpc")]
-use chain_traits::ChainState;
+use chain_traits::{ChainState, node_check::NodeCheckRecorder};
 #[cfg(feature = "rpc")]
-use primitives::NodeSyncStatus;
+use primitives::{DateTime, NodeSyncStatus};
 
-use crate::provider::state_mapper;
-use crate::rpc::{SuiClient, SuiProvider};
+use crate::provider::state_mapper::{self, map_latest_checkpoint, map_service_chain_identifier};
+use crate::rpc::SuiProvider;
+use crate::rpc::client::{PATH_GET_EPOCH, PATH_LIST_BALANCES};
 
 #[cfg(feature = "rpc")]
 #[async_trait]
 impl ChainState for SuiProvider {
     async fn get_chain_id(&self) -> Result<Option<String>, Box<dyn Error + Sync + Send>> {
-        Ok(Some(SuiClient::get_chain_id(self).await?))
+        Ok(Some(map_service_chain_identifier(self.get_service_info().await?)?))
     }
 
     async fn get_block_latest_number(&self) -> Result<u64, Box<dyn Error + Sync + Send>> {
-        self.get_latest_block().await
+        map_latest_checkpoint(self.get_service_info().await?)
     }
 
     async fn get_node_status(&self) -> Result<NodeSyncStatus, Box<dyn Error + Sync + Send>> {
-        let latest_checkpoint = self.get_block_latest_number().await?;
-        state_mapper::map_node_status(latest_checkpoint)
+        state_mapper::map_node_status(self.get_service_info().await?, DateTime::now())
+    }
+
+    async fn record_chain_checks(&self, address: &str, recorder: NodeCheckRecorder) -> NodeCheckRecorder {
+        let recorder = recorder.record_timed(PATH_LIST_BALANCES, async { self.get_all_balances(address.to_string()).await.map(|balances| balances.len()) }).await;
+        recorder.record_timed(PATH_GET_EPOCH, self.get_gas_price()).await
     }
 }
 

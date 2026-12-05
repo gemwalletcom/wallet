@@ -1,14 +1,14 @@
-use gem_client::{Target, build_path_with_query};
+use gem_client::Target;
 
 #[derive(Clone, Debug)]
 pub enum IpApiTarget {
-    Check { ip_address: String },
+    Check,
 }
 
 impl Target for IpApiTarget {
     fn path(&self) -> String {
         match self {
-            Self::Check { ip_address } => build_path_with_query("/", &[("q", ip_address)]),
+            Self::Check => "/".to_string(),
         }
     }
 }

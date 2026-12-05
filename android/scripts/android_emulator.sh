@@ -176,10 +176,12 @@ setup() {
 
 install() {
   local version="$1"
+  local sha256="$2"
   local apk="/tmp/gem_wallet_${version}.apk"
 
   require_tool "${ADB}" "Android adb"
   curl -L -o "${apk}" "https://apk.gemwallet.com/gem_wallet_universal_${version}.apk"
+  echo "${sha256}  ${apk}" | sha256sum -c -
   "${ADB}" uninstall com.gemwallet.android 2>/dev/null || true
   "${ADB}" install "${apk}"
 }
@@ -194,6 +196,6 @@ case "${1:-}" in
   provision) provision ;;
   setup) setup ;;
   shutdown) shutdown ;;
-  install) install "$2" ;;
-  *) echo "Usage: $0 {list|provision|setup|shutdown|install VERSION}" >&2; exit 1 ;;
+  install) install "$2" "$3" ;;
+  *) echo "Usage: $0 {list|provision|setup|shutdown|install VERSION SHA256}" >&2; exit 1 ;;
 esac

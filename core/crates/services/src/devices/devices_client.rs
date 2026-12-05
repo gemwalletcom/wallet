@@ -72,4 +72,8 @@ impl DevicesClient {
     pub async fn find_device_wallet(&self, device_id: &str, wallet_id: &str) -> Result<DeviceWalletLookup, DatabaseError> {
         self.repository.get_device_wallet(device_id.to_string(), wallet_id.to_string()).await
     }
+
+    pub async fn find_wallet(&self, wallet_id: &str) -> Result<Option<WalletRecord>, DatabaseError> {
+        self.repository.get_wallet(wallet_id.to_string()).await
+    }
 }

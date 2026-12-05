@@ -1,8 +1,9 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
 import Foundation
+import enum Gemstone.GemAmountRequest
 import class Gemstone.GemPerpetualDetailsService
-import enum Gemstone.GemPerpetualPositionAction
+import enum Gemstone.GemSelectAssetType
 import GemstonePrimitives
 import GemstoneServices
 import Perpetuals
@@ -16,7 +17,7 @@ public extension ViewModelFactory {
     func perpetualsScene(
         wallet: Wallet,
         onSelectAmount: @escaping (AmountInput) -> Void,
-        onSelectAssetType: @escaping (SelectAssetType) -> Void,
+        onSelectAssetType: @escaping (GemSelectAssetType) -> Void,
         onSelectAsset: @escaping (Asset) -> Void,
         onSelectPortfolio: @escaping () -> Void,
     ) -> PerpetualsSceneViewModel {
@@ -37,7 +38,7 @@ public extension ViewModelFactory {
         asset: Asset,
         wallet: Wallet,
         onTransferData: TransferDataAction,
-        onPerpetualPosition: ((GemPerpetualPositionAction) -> Void)?,
+        onPerpetualPosition: ((GemAmountRequest) -> Void)?,
     ) -> PerpetualSceneViewModel {
         PerpetualSceneViewModel(
             wallet: wallet,

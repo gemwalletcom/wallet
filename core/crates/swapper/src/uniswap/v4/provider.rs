@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use std::{fmt, str::FromStr, sync::Arc, vec};
 
 use crate::{
-    Binding, Contracts, QuoteDataInput, ProviderType, Quote, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData,
+    Binding, Contracts, ProviderType, Quote, QuoteDataInput, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData,
     alien::RpcProvider,
     approval::check_permit2_approvals,
     client_factory::create_client_with_chain,
@@ -212,8 +212,14 @@ impl Swapper for UniswapV4 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::alien::mock::ProviderMock;
-    use primitives::asset_constants::{ETHEREUM_USDC_TOKEN_ID, ETHEREUM_USDS_TOKEN_ID, ETHEREUM_USDT_TOKEN_ID, ETHEREUM_WETH_TOKEN_ID, TEMPO_BRIDGED_USDC_ASSET_ID};
+    use crate::{Permit2ApprovalData, alien::mock::ProviderMock, testkit::mock_quote, uniswap::quote_result::QuoteResult};
+    use num_bigint::BigUint;
+    use primitives::{
+        asset_constants::{ETHEREUM_USDC_TOKEN_ID, ETHEREUM_USDS_TOKEN_ID, ETHEREUM_USDT_TOKEN_ID, ETHEREUM_WETH_TOKEN_ID, TEMPO_BRIDGED_USDC_ASSET_ID},
+        contract_constants::UNISWAP_PERMIT2_CONTRACT,
+        hex::encode_with_0x,
+        swap::ApprovalData,
+    };
     use std::sync::Arc;
 
     #[test]
@@ -251,6 +257,36 @@ mod tests {
         ));
     }
 
+    #[tokio::test]
+    async fn test_get_quote_data_token_approvals() {
+        let swapper = UniswapV4::new(Arc::new(ProviderMock::mock_json_rpc_result(&encode_with_0x(&[0u8; 96]))));
+        let request = mock_quote(AssetId::from_token(Chain::Ethereum, ETHEREUM_USDC_TOKEN_ID).into(), AssetId::from_token(Chain::Ethereum, ETHEREUM_USDT_TOKEN_ID).into());
+        let pair = TokenPair {
+            token_in: ETHEREUM_USDC_TOKEN_ID.parse().unwrap(),
+            token_out: ETHEREUM_USDT_TOKEN_ID.parse().unwrap(),
+            fee_tier: FeeTier::Hundred,
+        };
+        let quote = QuoteResult {
+            amount_out: U256::from(1_000_000u64),
+            path: PoolPath::new(PROTOCOL, vec![pair]),
+        }
+        .into_quote(&request, swapper.provider().clone(), true, U256::from(1));
+
+        let data = swapper.get_quote_data(&quote, QuoteDataInput::None).await.unwrap();
+
+        assert_eq!(data.approval, Some(ApprovalData::make(ETHEREUM_USDC_TOKEN_ID, UNISWAP_PERMIT2_CONTRACT, BigUint::from(1_000_000u64), true)));
+        assert_eq!(
+            data.permit2,
+            Some(Permit2ApprovalData {
+                token: ETHEREUM_USDC_TOKEN_ID.to_string(),
+                spender: "0x4C82D1fBFe28C977cBB58D8C7FF8FCF9F70a2cCA".to_string(),
+                value: BigUint::from(1_000_000u64),
+                permit2_contract: UNISWAP_PERMIT2_CONTRACT.to_string(),
+                permit2_nonce: 0,
+            })
+        );
+    }
+
     #[test]
     fn test_route_intermediaries() {
         let base_pair = base_pair(EVMChain::Ethereum, PROTOCOL).unwrap();
@@ -281,7 +317,7 @@ mod tests {
 #[cfg(all(test, feature = "swap_integration_tests"))]
 mod swap_integration_tests {
     use crate::testkit::mock_quote;
-    use crate::{QuoteDataInput, Options, QuoteRequest, SwapperError, client_factory::create_eth_client, uniswap, uniswap::swap_route::route_fee_tier};
+    use crate::{Options, QuoteDataInput, QuoteRequest, SwapperError, client_factory::create_eth_client, uniswap, uniswap::swap_route::route_fee_tier};
     use gem_evm::uniswap::FeeTier;
     use gem_reqwest::NativeProvider;
     use num_bigint::BigUint;

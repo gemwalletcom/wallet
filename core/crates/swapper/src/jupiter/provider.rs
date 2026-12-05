@@ -12,7 +12,7 @@ use primitives::{AssetId, Chain, SolanaTokenProgramId};
 
 use super::{client::JupiterClient, model::BuildRequest};
 use crate::{
-    Binding, Contracts, QuoteDataInput, ProviderData, ProviderType, Quote, QuoteRequest, Route, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteAsset, SwapperQuoteData,
+    Binding, Contracts, ProviderData, ProviderType, Quote, QuoteDataInput, QuoteRequest, Route, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteAsset, SwapperQuoteData,
     error::INVALID_ADDRESS,
     fees::{SOLANA_FEE_MINTS, on_chain_referral_fees},
 };
@@ -116,7 +116,7 @@ where
         let build = self.http_client.get_build(&build_request).await?;
         let to_value = build.out_amount.parse::<BigUint>().map_err(SwapperError::compute_quote_error)?;
         let lookup_tables = SolanaClient::new(self.rpc_client.clone())
-            .get_address_lookup_tables(build.lookup_table_addresses())
+            .get_address_lookup_tables(&build.lookup_table_addresses())
             .await
             .map_err(SwapperError::transaction_error)?;
         let route_data = build.into_transaction(&build_request, &lookup_tables)?;

@@ -1,12 +1,16 @@
+use std::collections::HashSet;
+
 use gem_encoding::decode_base58;
 use num_bigint::{BigUint, Sign};
 
 use crate::{
-    COMPUTE_BUDGET_PROGRAM_ID, JUPITER_PROGRAM_ID, MEMO_PROGRAM_ID, METAPLEX_CORE_PROGRAM, METAPLEX_PROGRAM, METEORA_DAMM_V2_PROGRAM_ID, METEORA_DLMM_PROGRAM_ID, OKX_DEX_V2_PROGRAM_ID, ORCA_WHIRLPOOL_PROGRAM_ID, PUMP_AMM_PROGRAM_ID,
-    RAYDIUM_AMM_PROGRAM_ID, RAYDIUM_CLMM_PROGRAM_ID, RAYDIUM_CPMM_PROGRAM_ID, SYSTEM_PROGRAM_ID, SYSTEM_PROGRAMS, TOKEN_PROGRAM, TOKEN_PROGRAM_2022, WSOL_TOKEN_ADDRESS,
-    instructions::system,
+    ASSOCIATED_TOKEN_ACCOUNT_PROGRAM, COMPUTE_BUDGET_PROGRAM_ID, JUPITER_PROGRAM_ID, MEMO_PROGRAM_ID, METAPLEX_CORE_PROGRAM, METAPLEX_PROGRAM, METEORA_DAMM_V2_PROGRAM_ID, METEORA_DLMM_PROGRAM_ID, OKX_DEX_V2_PROGRAM_ID,
+    ORCA_WHIRLPOOL_PROGRAM_ID, PUMP_AMM_PROGRAM_ID, RAYDIUM_AMM_PROGRAM_ID, RAYDIUM_CLMM_PROGRAM_ID, RAYDIUM_CPMM_PROGRAM_ID, STAKE_PROGRAM_ID, SYSTEM_PROGRAM_ID, SYSTEM_PROGRAMS, TOKEN_PROGRAM, TOKEN_PROGRAM_2022, WSOL_TOKEN_ADDRESS,
+    constants::STAKE_ACCOUNT_RENT,
+    instructions::{stake, system},
     models::{BlockTransaction, BlockTransactions, SingleTransaction, TokenBalanceChange, TransactionSignature},
 };
+use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
 use primitives::{
     AssetId, Chain, DateTime, NFTAssetId, OptionStringExt, SwapProvider, Transaction, TransactionNFTTransferMetadata, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType, swap::SOLANA_REFERRAL_ADDRESS,
 };
@@ -29,13 +33,15 @@ const SWAP_PROGRAMS: &[(SwapProvider, &str)] = &[
 const MPL_CORE_TRANSFER_V1: u8 = 14;
 const MPL_TOKEN_METADATA_TRANSFER_V1: u8 = 49;
 const MPL_TOKEN_METADATA_MINT_ACCOUNT_INDEX: usize = 4;
+const SPL_TRANSFER: u8 = 3;
 const SPL_TRANSFER_CHECKED: u8 = 12;
 const SPL_TRANSFER_CHECKED_MINT_ACCOUNT_INDEX: usize = 1;
 
-struct NativeTransfer {
-    sender: String,
-    recipient: String,
-    lamports: u64,
+struct StakeAction {
+    transaction_type: TransactionType,
+    from: String,
+    to: String,
+    value: BigUint,
 }
 
 struct MetaplexCoreNftTransfer {
@@ -54,8 +60,8 @@ fn map_memo(transaction: &BlockTransaction) -> Option<String> {
     })
 }
 
-fn map_native_transfer(transaction: &BlockTransaction) -> Option<NativeTransfer> {
-    let mut transfer = None;
+fn map_native_transfers(transaction: &BlockTransaction) -> Option<Vec<TransactionAssetTransfer>> {
+    let mut transfers = Vec::new();
     for instruction in &transaction.transaction.message.instructions {
         match transaction.instruction_program(instruction)? {
             COMPUTE_BUDGET_PROGRAM_ID | MEMO_PROGRAM_ID => {}
@@ -64,19 +70,100 @@ fn map_native_transfer(transaction: &BlockTransaction) -> Option<NativeTransfer>
                 if system::is_advance_nonce_account_data(&data) {
                     continue;
                 }
-                let next = NativeTransfer {
-                    sender: transaction.instruction_signer(instruction, 0)?.clone(),
-                    recipient: transaction.instruction_account(instruction, 1)?.clone(),
-                    lamports: system::transfer_lamports(&data)?,
-                };
-                if transfer.replace(next).is_some() {
-                    return None;
-                }
+                transfers.push(TransactionAssetTransfer {
+                    asset_id: CHAIN.as_asset_id(),
+                    from: transaction.instruction_signer(instruction, 0)?.clone(),
+                    to: transaction.instruction_account(instruction, 1)?.clone(),
+                    value: BigUint::from(system::transfer_lamports(&data)?),
+                });
             }
             _ => return None,
         }
     }
-    transfer
+    Some(transfers)
+}
+
+fn map_token_transfers(transaction: &BlockTransaction) -> Option<Vec<TransactionAssetTransfer>> {
+    for instruction in &transaction.transaction.message.instructions {
+        let data = decode_base58(&instruction.data).ok()?;
+        let is_transfer_step = match transaction.instruction_program(instruction)? {
+            COMPUTE_BUDGET_PROGRAM_ID | MEMO_PROGRAM_ID | ASSOCIATED_TOKEN_ACCOUNT_PROGRAM => true,
+            SYSTEM_PROGRAM_ID => system::is_advance_nonce_account_data(&data),
+            TOKEN_PROGRAM | TOKEN_PROGRAM_2022 => data.first().is_some_and(|code| [SPL_TRANSFER, SPL_TRANSFER_CHECKED].contains(code)),
+            _ => false,
+        };
+        if !is_transfer_step {
+            return None;
+        }
+    }
+
+    let meta = &transaction.meta;
+    let mut owners = HashSet::new();
+    let changes = meta
+        .post_token_balances
+        .iter()
+        .chain(&meta.pre_token_balances)
+        .map(|balance| balance.owner.as_str())
+        .filter(|owner| owners.insert(*owner))
+        .flat_map(|owner| meta.get_token_balance_changes_by_owner(owner).into_iter().map(move |change| (owner, change)))
+        .collect::<Vec<_>>();
+    changes
+        .iter()
+        .filter(|(_, change)| change.amount.sign() == Sign::Plus)
+        .map(|(to, change)| {
+            let senders = changes.iter().filter(|(_, sender)| sender.asset_id == change.asset_id && sender.amount.sign() == Sign::Minus).collect::<Vec<_>>();
+            let [(from, _)] = senders[..] else {
+                return None;
+            };
+            Some(TransactionAssetTransfer {
+                asset_id: change.asset_id.clone(),
+                from: from.to_string(),
+                to: to.to_string(),
+                value: change.amount.magnitude().clone(),
+            })
+        })
+        .collect()
+}
+
+fn map_stake_action(transaction: &BlockTransaction) -> Option<StakeAction> {
+    let mut actions = Vec::new();
+    for instruction in &transaction.transaction.message.instructions {
+        match transaction.instruction_program(instruction)? {
+            COMPUTE_BUDGET_PROGRAM_ID | MEMO_PROGRAM_ID | SYSTEM_PROGRAM_ID => {}
+            STAKE_PROGRAM_ID => {
+                let data = decode_base58(&instruction.data).ok()?;
+                let stake_account = usize::from(*instruction.accounts.first()?);
+                let pre_balance = *transaction.meta.pre_balances.get(stake_account)?;
+                let post_balance = *transaction.meta.post_balances.get(stake_account)?;
+                let action = match *data.first_chunk::<4>()? {
+                    stake::INITIALIZE_DISCRIMINANT => continue,
+                    stake::DELEGATE_STAKE_DISCRIMINANT => StakeAction {
+                        transaction_type: TransactionType::StakeDelegate,
+                        from: transaction.instruction_signer(instruction, 5)?.clone(),
+                        to: transaction.instruction_account(instruction, 1)?.clone(),
+                        value: BigUint::from(post_balance.saturating_sub(STAKE_ACCOUNT_RENT)),
+                    },
+                    stake::DEACTIVATE_DISCRIMINANT => StakeAction {
+                        transaction_type: TransactionType::StakeUndelegate,
+                        from: transaction.instruction_signer(instruction, 2)?.clone(),
+                        to: transaction.instruction_account(instruction, 0)?.clone(),
+                        value: BigUint::from(post_balance),
+                    },
+                    stake::WITHDRAW_DISCRIMINANT => StakeAction {
+                        transaction_type: TransactionType::StakeWithdraw,
+                        from: transaction.instruction_signer(instruction, 4)?.clone(),
+                        to: transaction.instruction_account(instruction, 0)?.clone(),
+                        value: BigUint::from(pre_balance.saturating_sub(post_balance)),
+                    },
+                    _ => return None,
+                };
+                actions.push(action);
+            }
+            _ => return None,
+        }
+    }
+    let [action] = <[StakeAction; 1]>::try_from(actions).ok()?;
+    Some(action)
 }
 
 fn map_metaplex_core_nft_transfer(transaction: &BlockTransaction, account_keys: &[String]) -> Option<MetaplexCoreNftTransfer> {
@@ -236,23 +323,42 @@ pub fn map_transaction(transaction: &BlockTransaction, created_at: DateTime) -> 
         return Some(transaction);
     }
 
-    if let Some(transfer) = map_native_transfer(transaction) {
-        let transaction = Transaction::new(
+    if let Some(asset_transfers) = map_native_transfers(transaction).or_else(|| map_token_transfers(transaction).filter(|transfers| transfers.len() > 1))
+        && let Some((transfer, metadata)) = TransactionAssetTransfersMetadata::first_with_metadata(asset_transfers)
+    {
+        return Some(Transaction::new(
             hash,
-            chain.as_asset_id(),
-            transfer.sender,
-            transfer.recipient,
+            transfer.asset_id,
+            transfer.from,
+            transfer.to,
             None,
             TransactionType::Transfer,
             state,
             BigUint::from(fee),
             fee_asset_id,
-            BigUint::from(transfer.lamports),
+            transfer.value,
+            memo,
+            metadata,
+            created_at,
+        ));
+    }
+
+    if let Some(action) = map_stake_action(transaction) {
+        return Some(Transaction::new(
+            hash,
+            chain.as_asset_id(),
+            action.from,
+            action.to,
+            None,
+            action.transaction_type,
+            state,
+            BigUint::from(fee),
+            fee_asset_id,
+            action.value,
             memo,
             None,
             created_at,
-        );
-        return Some(transaction);
+        ));
     }
 
     let pre_token_balances = &transaction.meta.pre_token_balances;
@@ -784,6 +890,58 @@ mod tests {
     }
 
     #[test]
+    fn test_map_transaction_batch_transfers() {
+        let binance = "8DfHuYFv7VQ6wgcGtVDN2vtFn5ezF52hHNtPWYcqm8hU";
+        let sol = Chain::Solana.as_asset_id();
+        for (json, sender, asset_id, recipients) in [
+            (
+                include_str!("../../testdata/transfer_sol_batch.json"),
+                binance,
+                sol.clone(),
+                vec![
+                    ("AdBGzr5SDJWq2qUxe4NnA4YdYt3hph6vrdq6N5QqqwGi", 249_000_000u64),
+                    ("8hKoBbMHpR2bMJXfXpFqByxE8GVdbqAfuWBQ8nUxELd6", 15_383_078_380),
+                    ("C8FCr3fQM5AMK4T8pxywdRsKhsamFA7xC9cdQMeQ1zQ3", 143_267_720),
+                ],
+            ),
+            (
+                include_str!("../../testdata/transfer_sol_batch_fee_payer.json"),
+                "A77HErqtfN1hLLpvZ9pCtu66FEtM8BveoaKbbMoZ4RiR",
+                sol,
+                vec![("F4r9X4FxJ7fEdQXEFyHxS9yaMJkksVmHubyxn2DhMEkr", 602_557_440), ("2nM7KXM1km1SxgvzQNkcVwq1eCapAetjVAQdFfE31TyN", 2_780_815_400)],
+            ),
+            (
+                include_str!("../../testdata/transfer_token_batch.json"),
+                binance,
+                SOLANA_USDC_ASSET_ID.clone(),
+                vec![("Pe8aGtSjeuVR6a48EWN7Zd7nkLeqbhSexFQqZ1YW5CM", 412_120_037), ("5p5L8nLgHHs7Dovj1SzJjZa2hTy2vgUBeVmY9gzLEFsg", 5_358_732_375)],
+            ),
+        ] {
+            let transaction = map_single_transaction(load_json_rpc_result(json)).unwrap();
+
+            assert_eq!(
+                transaction.asset_transfers_metadata().unwrap().asset_transfers,
+                recipients
+                    .iter()
+                    .map(|(to, value)| TransactionAssetTransfer {
+                        asset_id: asset_id.clone(),
+                        from: sender.to_string(),
+                        to: to.to_string(),
+                        value: BigUint::from(*value),
+                    })
+                    .collect::<Vec<_>>()
+            );
+            for (to, value) in recipients {
+                let wallet = transaction.finalize(vec![to.to_string()]);
+                assert_eq!(
+                    (wallet.transaction_type, wallet.asset_id, wallet.to.as_str(), wallet.value, wallet.direction, wallet.metadata),
+                    (TransactionType::Transfer, asset_id.clone(), to, BigUint::from(value), primitives::TransactionDirection::Incoming, None)
+                );
+            }
+        }
+    }
+
+    #[test]
     fn test_transaction_transfer_sol_fee_payer() {
         let transaction = map_single_transaction(load_json_rpc_result(include_str!("../../testdata/transfer_sol_fee_payer.json"))).unwrap();
         let expected = Transaction::new(
@@ -918,5 +1076,78 @@ mod tests {
         assert_eq!(transaction.from, "CabroWmzUzcqqGvprUoC7RnJznuwX6qf5W1tSSaomri7");
         assert_eq!(transaction.contract, Some("J88B7gmadHzTNGiy54c9Ms8BsEXNdB2fntFyhKpk3qoT".to_string()));
         assert_eq!(transaction.value, BigUint::from(152686560u64));
+    }
+
+    #[test]
+    fn test_transaction_stake_delegate() {
+        let transaction = map_single_transaction(load_json_rpc_result(include_str!("../../testdata/stake_delegate.json"))).unwrap();
+        let expected = Transaction::new(
+            "WUgysPaf8PqApdWpEfyBaQ6se4dvwWzMMteEVj9iA4zBPrxeP4Rpk96zP3qnhik7PmwoZkPbzsVm2FJ7Wfmnaoq".to_string(),
+            Chain::Solana.as_asset_id(),
+            "8wytzyCBXco7yqgrLDiecpEt452MSuNWRe7xsLgAAX1H".to_string(),
+            "9QU2QSxhb24FUX3Tu2FpczXjpK3VYrvRudywSZaM29mF".to_string(),
+            None,
+            TransactionType::StakeDelegate,
+            TransactionState::Confirmed,
+            BigUint::from(5250u64),
+            Chain::Solana.as_asset_id(),
+            BigUint::from(98_333_760u64),
+            Some("Stake via Gem Wallet".to_string()),
+            None,
+            DateTime::from_timestamp(1754945566),
+        );
+
+        assert_eq!(transaction, expected);
+    }
+
+    #[test]
+    fn test_transaction_stake_deactivate() {
+        let transaction = map_single_transaction(load_json_rpc_result(include_str!("../../testdata/stake_deactivate.json"))).unwrap();
+        let expected = Transaction::new(
+            "48sNzqLAvjbqVtgPbVSWBYcYfrN4KEd2rP3tXSsYfTPryjpinKX4V99wU67EB4ydJJmRWqnc3aSZc9RUbPYhbB9a".to_string(),
+            Chain::Solana.as_asset_id(),
+            "8wytzyCBXco7yqgrLDiecpEt452MSuNWRe7xsLgAAX1H".to_string(),
+            "AMYzorwT5BH1kThunfzYDXuDcDcixUsaG93u8V5WNYy5".to_string(),
+            None,
+            TransactionType::StakeUndelegate,
+            TransactionState::Confirmed,
+            BigUint::from(5250u64),
+            Chain::Solana.as_asset_id(),
+            BigUint::from(10_483_935u64),
+            None,
+            None,
+            DateTime::from_timestamp(1754677138),
+        );
+
+        assert_eq!(transaction, expected);
+    }
+
+    #[test]
+    fn test_transaction_stake_withdraw() {
+        let transaction = map_single_transaction(load_json_rpc_result(include_str!("../../testdata/stake_withdraw.json"))).unwrap();
+        let expected = Transaction::new(
+            "3w2VTwmfXfuvJqEWBGWQ5VjrEw3xHPof5ExcGDTGvELDqXntv1xrwdkt3EyhXfUSW8QLFHwjb6Q1k6kZ7UXaBrJp".to_string(),
+            Chain::Solana.as_asset_id(),
+            "8wytzyCBXco7yqgrLDiecpEt452MSuNWRe7xsLgAAX1H".to_string(),
+            "AMYzorwT5BH1kThunfzYDXuDcDcixUsaG93u8V5WNYy5".to_string(),
+            None,
+            TransactionType::StakeWithdraw,
+            TransactionState::Confirmed,
+            BigUint::from(5000u64),
+            Chain::Solana.as_asset_id(),
+            BigUint::from(10_487_253u64),
+            None,
+            None,
+            DateTime::from_timestamp(1755634638),
+        );
+
+        assert_eq!(transaction, expected);
+    }
+
+    #[test]
+    fn test_transaction_stake_from_unsigned_authority() {
+        let transaction = map_single_transaction(load_json_rpc_result(include_str!("../../testdata/stake_deactivate_unsigned_authority.json")));
+
+        assert!(transaction.is_none());
     }
 }

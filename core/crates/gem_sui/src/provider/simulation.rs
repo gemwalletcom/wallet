@@ -8,6 +8,7 @@ use primitives::{Asset, Chain, SimulationBalanceChange, SimulationInput, Simulat
 use crate::decode_transaction;
 use crate::provider::simulation_mapper::map_simulation_result;
 use crate::rpc::SuiProvider;
+use crate::rpc::mapper::map_simulated_transaction;
 use crate::tx_builder::{finish_transaction_json, is_transaction_json};
 use crate::types::Transaction;
 use gem_encoding::encode_base64;
@@ -24,7 +25,7 @@ impl ChainSimulation for SuiProvider {
         let transaction: Transaction = decode_transaction(&encoded_transaction).map_err(|error| format!("parse transaction: {error}"))?;
         let sender = transaction.sender.to_string();
 
-        let simulated = self.simulate_encoded_transaction(&encoded_transaction).await?;
+        let simulated = map_simulated_transaction(self.simulate_encoded_transaction(&encoded_transaction).await?)?;
         let mut result = map_simulation_result(&sender, &simulated);
 
         let changes = std::mem::take(&mut result.balance_changes);

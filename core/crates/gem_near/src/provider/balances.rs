@@ -13,12 +13,10 @@ use crate::rpc::NearProvider;
 #[async_trait]
 impl<C: Client + Clone> ChainBalances for NearProvider<C> {
     async fn get_balance_coin(&self, address: String) -> Result<AssetBalance, Box<dyn Error + Sync + Send>> {
-        let account = match self.get_account(&address).await {
-            Ok(account) => account,
-            Err(error) if error.payload.is_unknown_account() => return Ok(AssetBalance::new_zero_balance(Chain::Near.as_asset_id())),
-            Err(error) => return Err(error.into()),
-        };
-        Ok(map_native_balance(&account))
+        Ok(match self.get_account(&address).await? {
+            Some(account) => map_native_balance(&account),
+            None => AssetBalance::new_zero_balance(Chain::Near.as_asset_id()),
+        })
     }
 
     async fn get_balance_tokens(&self, address: String, token_ids: Vec<String>) -> Result<Vec<AssetBalance>, Box<dyn Error + Sync + Send>> {

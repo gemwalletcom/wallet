@@ -1,9 +1,11 @@
+use std::time::Duration;
+
 use gem_client::RemoteProviderConfig;
 use settings::Settings;
 
 #[derive(Debug, Clone)]
 pub(crate) struct OffchainClientConfig {
-    pub(crate) timeout: u64,
+    pub(crate) timeout: Duration,
     pub(crate) concurrency: usize,
     pub(crate) limit: usize,
 }

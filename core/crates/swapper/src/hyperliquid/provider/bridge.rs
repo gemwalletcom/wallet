@@ -13,7 +13,7 @@ use primitives::{
     swap::{SwapResult, SwapResultRequest, SwapStatus},
 };
 
-use crate::{Binding, QuoteDataInput, ProviderData, ProviderType, Quote, QuoteRequest, Route, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData};
+use crate::{Binding, ProviderData, ProviderType, Quote, QuoteDataInput, QuoteRequest, Route, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData};
 
 #[derive(Debug)]
 pub struct HyperCoreBridge {

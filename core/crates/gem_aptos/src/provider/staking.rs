@@ -9,7 +9,7 @@ use primitives::{DelegationBase, DelegationValidator};
 use super::staking_mapper;
 use crate::{
     KNOWN_VALIDATOR_POOL,
-    provider::staking_mapper::{calculate_apy, map_validators},
+    provider::staking_mapper::{calculate_apy, map_commission_percentage, map_lockup_secs, map_validators},
     rpc::client::AptosClient,
 };
 
@@ -23,12 +23,12 @@ impl<C: Client> ChainStaking for AptosClient<C> {
     async fn get_staking_validators(&self, apy: Option<f64>) -> Result<Vec<DelegationValidator>, Box<dyn Error + Sync + Send>> {
         let (validator_set, commission) = try_join!(self.get_validator_set(), self.get_operator_commission_percentage(KNOWN_VALIDATOR_POOL))?;
 
-        Ok(map_validators(validator_set, apy.unwrap_or(0.0), KNOWN_VALIDATOR_POOL, commission))
+        Ok(map_validators(validator_set.data, apy.unwrap_or(0.0), KNOWN_VALIDATOR_POOL, map_commission_percentage(&commission)))
     }
 
     async fn get_staking_delegations(&self, address: String) -> Result<Vec<DelegationBase>, Box<dyn Error + Sync + Send>> {
-        let (delegation, lockup_secs) = try_join!(self.get_delegation_for_pool(&address, KNOWN_VALIDATOR_POOL), self.get_stake_lockup_secs(KNOWN_VALIDATOR_POOL))?;
-        Ok(staking_mapper::map_delegations(vec![delegation], lockup_secs))
+        let (stake, lockup_secs) = try_join!(self.get_delegation_pool_stake(KNOWN_VALIDATOR_POOL, &address), self.get_stake_lockup_secs(KNOWN_VALIDATOR_POOL))?;
+        Ok(staking_mapper::map_delegations(vec![(KNOWN_VALIDATOR_POOL.to_string(), stake)], map_lockup_secs(&lockup_secs)?))
     }
 }
 

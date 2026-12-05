@@ -19,7 +19,10 @@ pub fn map_transaction_broadcast_response_from_str(response: &str) -> Result<Str
 }
 
 pub fn map_transaction_broadcast_response_from_grpc(response: &[u8]) -> Result<String, Box<dyn Error + Sync + Send>> {
-    let response: ExecuteTransactionResponse = decode_grpc_message(response)?;
+    map_execute_transaction_response(decode_grpc_message(response)?)
+}
+
+pub(crate) fn map_execute_transaction_response(response: ExecuteTransactionResponse) -> Result<String, Box<dyn Error + Sync + Send>> {
     map_transaction_broadcast_response(SuiBroadcastTransaction {
         digest: response.transaction.and_then(|transaction| transaction.digest).ok_or("missing Sui broadcast transaction digest")?,
     })

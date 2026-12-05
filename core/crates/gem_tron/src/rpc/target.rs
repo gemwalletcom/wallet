@@ -15,7 +15,6 @@ pub enum TronTarget {
     GetContract,
     GetReward,
     BroadcastTransaction,
-    GetNowBlock,
 }
 
 impl Target for TronTarget {
@@ -34,7 +33,6 @@ impl Target for TronTarget {
             Self::GetContract => "/wallet/getcontract".to_string(),
             Self::GetReward => "/wallet/getReward".to_string(),
             Self::BroadcastTransaction => "/wallet/broadcasttransaction".to_string(),
-            Self::GetNowBlock => "/wallet/getnowblock".to_string(),
         }
     }
 }

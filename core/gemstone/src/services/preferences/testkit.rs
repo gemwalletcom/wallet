@@ -1,8 +1,17 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use super::{GemPreferencesStore, GemSecureStore};
+use primitives::unix_seconds;
+
+use super::{GemPreferencesService, GemPreferencesStore, GemSecureStore, NOTIFICATIONS_ASKED_AT};
 use crate::services::error::GemServiceError;
+
+impl GemPreferencesService {
+    pub fn set_notifications_asked_days_ago(&self, days: u64) {
+        let asked_at = unix_seconds().unwrap() - days * 24 * 60 * 60;
+        self.store.set(NOTIFICATIONS_ASKED_AT.to_string(), asked_at.to_string()).unwrap();
+    }
+}
 
 #[derive(Default)]
 pub struct MemoryPreferencesStore {

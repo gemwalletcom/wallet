@@ -17,7 +17,7 @@ pub(crate) use gem_encoding::protobuf::MessageResult;
 
 pub(crate) use balances::{GetBalanceRequest, GetBalanceResponse, GetCoinInfoRequest, GetCoinInfoResponse, ListBalancesRequest, ListBalancesResponse};
 pub(crate) use bcs::Bcs;
-pub(crate) use checkpoints::{Checkpoint, GetCheckpointRequest, GetCheckpointResponse};
+pub(crate) use checkpoints::{GetCheckpointRequest, GetCheckpointResponse};
 pub(crate) use field::FieldMask;
 pub(crate) use move_package::{FunctionDescriptor, GetFunctionRequest, GetFunctionResponse, OpenSignature, open_signature};
 pub(crate) use objects::{BatchGetObjectsRequest, BatchGetObjectsResponse, GetObjectRequest, GetObjectResponse, GetObjectResult, ListOwnedObjectsRequest, ListOwnedObjectsResponse, Object, Owner, OwnerKind};

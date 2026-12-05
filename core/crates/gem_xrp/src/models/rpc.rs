@@ -10,6 +10,8 @@ use serde_serializers::{deserialize_biguint_from_str, deserialize_option_biguint
 
 use primitives::{TransactionState, swap::QuoteAsset};
 
+use crate::constants::ACCOUNT_FLAG_REQUIRE_DEST_TAG;
+
 use crate::constants::{RESULT_SUCCESS, TRANSACTION_TYPE_BATCH, XRP_DEFAULT_ASSET_DECIMALS};
 use crate::currency::currency_code;
 use crate::models::swap::XrpPathStep;
@@ -40,6 +42,12 @@ pub struct LedgerInfo {
     pub ledger_index: u64,
     #[serde(default)]
     pub validated: bool,
+    pub ledger: LedgerHeader,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LedgerHeader {
+    pub close_time: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -335,6 +343,12 @@ pub struct AccountInfo {
     pub ledger_entry_type: Option<String>,
 }
 
+impl AccountInfo {
+    pub fn is_destination_tag_required(&self) -> bool {
+        self.flags.is_some_and(|flags| flags & ACCOUNT_FLAG_REQUIRE_DEST_TAG != 0)
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AccountInfoResult {
     pub account_data: Option<AccountInfo>,
@@ -352,6 +366,8 @@ pub struct Fee {
     pub minimum_fee: u64,
     #[serde(deserialize_with = "deserialize_u64_from_str")]
     pub open_ledger_fee: u64,
+    #[serde(deserialize_with = "deserialize_u64_from_str")]
+    pub median_fee: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

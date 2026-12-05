@@ -1,10 +1,11 @@
 use async_trait::async_trait;
-use chain_traits::ChainState;
+use chain_traits::{ChainState, node_check::NodeCheckRecorder};
 use std::error::Error;
 
 use gem_client::Client;
-use primitives::NodeSyncStatus;
+use primitives::{DateTime, NodeSyncStatus};
 
+use crate::method;
 use crate::provider::state_mapper;
 use crate::rpc::NearProvider;
 
@@ -19,8 +20,11 @@ impl<C: Client + Clone> ChainState for NearProvider<C> {
     }
 
     async fn get_node_status(&self) -> Result<NodeSyncStatus, Box<dyn Error + Sync + Send>> {
-        let block = self.get_latest_block().await?;
-        state_mapper::map_node_status(&block)
+        Ok(state_mapper::map_node_status(&self.get_status().await?, DateTime::now()))
+    }
+
+    async fn record_chain_checks(&self, _address: &str, recorder: NodeCheckRecorder) -> NodeCheckRecorder {
+        recorder.record_timed(method::GAS_PRICE, async { self.get_gas_price().await.map(|gas_price| gas_price.gas_price) }).await
     }
 }
 

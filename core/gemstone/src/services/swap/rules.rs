@@ -81,8 +81,8 @@ pub fn quote_input(pay_asset: &Asset, receive_asset: &Asset, value: &str, availa
 
 const BPS_PER_PERCENT: f64 = 100.0;
 
-pub fn selected_quote(quotes: &[Quote], preferred: Option<SwapperProvider>) -> Option<Quote> {
-    quotes.iter().find(|quote| Some(quote.data.provider.id) == preferred).or_else(|| quotes.first()).cloned()
+pub fn selected_quote(quotes: &[Quote], preferred: Option<SwapperProvider>) -> Option<&Quote> {
+    quotes.iter().find(|quote| Some(quote.data.provider.id) == preferred).or_else(|| quotes.first())
 }
 
 pub fn slippage_bps_from_percent(percent: f64) -> Option<u32> {

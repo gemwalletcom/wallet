@@ -1,7 +1,6 @@
 use crate::{
-    AddressLookupTableAccount, Pubkey, STAKE_PROGRAM_ID,
+    STAKE_PROGRAM_ID,
     jsonrpc::{SolanaAccountEncoding, SolanaProgramAccountsFilter, SolanaRpc, SolanaRpcConfig, SolanaTokenAccountsFilter},
-    metaplex::{decode_metadata, metadata::Metadata},
     models::{
         AccountData, EpochInfo, InflationRate, ResultTokenInfo, SupplyResult, TokenAccountInfo, ValueResult, VoteAccounts,
         balances::SolanaBalance,
@@ -18,7 +17,7 @@ use gem_jsonrpc::{client::JsonRpcClient, types::JsonRpcError};
 use primitives::Chain;
 #[cfg(feature = "rpc")]
 use serde::de::DeserializeOwned;
-use std::{error::Error, str::FromStr};
+use std::error::Error;
 
 #[cfg(feature = "rpc")]
 pub struct SolanaClient<C: Client + Clone> {
@@ -76,25 +75,6 @@ impl<C: Client + Clone> SolanaClient<C> {
         self.client.request(SolanaRpc::GetMultipleAccounts(addresses)).await
     }
 
-    pub async fn get_address_lookup_tables(&self, addresses: Vec<String>) -> Result<Vec<AddressLookupTableAccount>, Box<dyn Error + Send + Sync>> {
-        if addresses.is_empty() {
-            return Ok(Vec::new());
-        }
-
-        let result = self.get_multiple_accounts(addresses.clone()).await?;
-        result
-            .value
-            .into_iter()
-            .enumerate()
-            .filter_map(|(index, account)| account.map(|account| (index, account)))
-            .map(|(index, account)| {
-                let bytes = account.decoded_data()?;
-                let address = Pubkey::from_str(&addresses[index])?;
-                AddressLookupTableAccount::from_account_data(address, &bytes).map_err(|error| -> Box<dyn Error + Send + Sync> { format!("Invalid Solana address lookup table: {error}").into() })
-            })
-            .collect()
-    }
-
     pub async fn get_staking_balance(&self, address: &str) -> Result<Vec<TokenAccountInfo>, JsonRpcError> {
         let filters = vec![SolanaProgramAccountsFilter::Memcmp { offset: 12, bytes: address.to_string() }];
         self.client.request(SolanaRpc::GetProgramAccounts(STAKE_PROGRAM_ID.to_string(), filters)).await
@@ -116,9 +96,8 @@ impl<C: Client + Clone> SolanaClient<C> {
         self.client.request(SolanaRpc::SendTransaction { data, skip_preflight }).await
     }
 
-    pub async fn simulate_encoded_transaction(&self, encoded_transaction: &str) -> Result<SimulateTransactionResult, JsonRpcError> {
-        let response: ValueResult<SimulateTransactionResult> = self.client.request(SolanaRpc::SimulateTransaction(encoded_transaction.to_string())).await?;
-        Ok(response.value)
+    pub async fn simulate_encoded_transaction(&self, encoded_transaction: &str) -> Result<ValueResult<SimulateTransactionResult>, JsonRpcError> {
+        self.client.request(SolanaRpc::SimulateTransaction(encoded_transaction.to_string())).await
     }
 
     pub async fn get_recent_prioritization_fees(&self) -> Result<Vec<SolanaPrioritizationFee>, JsonRpcError> {
@@ -131,19 +110,6 @@ impl<C: Client + Clone> SolanaClient<C> {
 
     pub(crate) async fn get_account_info_base64(&self, address: &str) -> Result<ValueResult<Option<AccountData>>, JsonRpcError> {
         self.client.request(SolanaRpc::GetAccountInfo(address.to_string(), SolanaAccountEncoding::Base64)).await
-    }
-
-    pub(crate) async fn find_token_account(&self, owner: &str, mint: &str) -> Result<Option<String>, JsonRpcError> {
-        let accounts = self.get_token_accounts_by_mint(owner, mint).await?;
-        Ok(accounts.value.first().map(|account| account.pubkey.clone()))
-    }
-
-    pub async fn get_metaplex_metadata(&self, token_mint: &str) -> Result<Metadata, Box<dyn Error + Send + Sync>> {
-        let pubkey = Pubkey::from_str(token_mint)?;
-        let metadata_key = Metadata::find_pda(pubkey).ok_or("metadata program account not found")?.0.to_string();
-        let value = self.get_account_info_base64(&metadata_key).await?.value.ok_or("Failed to get metadata")?;
-        let data = value.data.first().ok_or("Missing metadata account data")?;
-        decode_metadata(data).map_err(|_| "Failed to decode metadata".into())
     }
 
     pub async fn get_block_transactions(&self, slot: u64) -> Result<BlockTransactions, JsonRpcError> {

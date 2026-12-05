@@ -7,8 +7,6 @@ ARG JDK_URL=https://github.com/adoptium/temurin17-binaries/releases/download/jdk
 ARG JDK_SHA256=8b9b611d917e3dfd8419d3566b5949226f69b052fed7e109c1368add1dfe8711
 ARG ANDROID_TOOLS_URL=https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
 ARG ANDROID_TOOLS_SHA256=2d2d50857e4eb553af5a6dc3ad507a17adf43d115264b1afc116f95c92e5e258
-ARG RUSTUP_URL=https://static.rust-lang.org/rustup/archive/1.29.3/x86_64-unknown-linux-gnu/rustup-init
-ARG RUSTUP_SHA256=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
 ARG DEBIAN_FRONTEND=noninteractive
 
 ENV JAVA_HOME=/opt/jdk
@@ -35,11 +33,6 @@ RUN unzip -q /tmp/tools.zip -d /tmp \
 
 RUN (yes || true) | sdkmanager --licenses > /dev/null \
     && sdkmanager --install "ndk;$NDK_VERSION" "build-tools;$BUILD_TOOLS_VERSION" "platforms;$PLATFORM_VERSION" platform-tools > /dev/null
-
-ADD --checksum=sha256:$RUSTUP_SHA256 $RUSTUP_URL /tmp/rustup-init
-RUN chmod +x /tmp/rustup-init \
-    && /tmp/rustup-init -y --profile minimal --default-toolchain none \
-    && rm /tmp/rustup-init
 
 COPY rust-toolchain.toml /opt/wallet/
 COPY android/reproducible/init.sh android/reproducible/versions.sh /opt/wallet/android/reproducible/

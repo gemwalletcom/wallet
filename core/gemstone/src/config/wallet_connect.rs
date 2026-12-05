@@ -17,11 +17,13 @@ pub struct WalletConnectConfig {
     pub app_icons: Vec<String>,
 }
 
-pub fn get_wallet_connect_config() -> WalletConnectConfig {
-    let chains: Vec<Chain> = [vec![Chain::Solana, Chain::Sui, Chain::Ton, Chain::Tron], EVMChain::all().iter().map(EVMChain::to_chain).collect()].concat();
+pub fn supported_chains() -> Vec<Chain> {
+    [vec![Chain::Solana, Chain::Sui, Chain::Ton, Chain::Tron], EVMChain::all().iter().map(EVMChain::to_chain).collect()].concat()
+}
 
+pub fn get_wallet_connect_config() -> WalletConnectConfig {
     WalletConnectConfig {
-        chains: chains.into_iter().map(|x| x.to_string()).collect(),
+        chains: supported_chains().iter().map(Chain::to_string).collect(),
         project_id: PROJECT_ID.to_string(),
         app_name: APP_NAME.to_string(),
         app_description: APP_DESCRIPTION.to_string(),

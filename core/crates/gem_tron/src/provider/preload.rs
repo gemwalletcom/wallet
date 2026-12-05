@@ -9,8 +9,8 @@ use num_bigint::BigInt;
 use gem_client::Client;
 use number_formatter::BigNumberFormatter;
 use primitives::{
-    Asset, AssetId, AssetSubtype, Chain, FeePriority, FeeRate, GasPriceType, OptionStringExt, TransactionFee, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput,
-    TransferDataOutputAction, TronStakeData, decode_hex,
+    Asset, AssetId, AssetSubtype, Chain, FeePriority, FeeRate, GasPriceType, OptionStringExt, TransactionFee, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput, TronStakeData,
+    decode_hex,
     swap::{SwapData, SwapQuoteData, SwapQuoteDataType},
 };
 
@@ -30,7 +30,7 @@ impl<C: Client> ChainTransactionLoad for TronProvider<C> {
 
     async fn get_transaction_load(&self, input: TransactionLoadInput) -> Result<TransactionLoadData, Box<dyn Error + Sync + Send>> {
         let (block, chain_parameters, account_usage, is_new_account, stake_data) = futures::try_join!(
-            self.get_tron_block(),
+            self.get_block(),
             self.get_chain_parameters(),
             self.get_account_usage(&input.sender_address),
             self.get_is_new_account_for_input_type(&input),
@@ -49,7 +49,7 @@ impl<C: Client> ChainTransactionLoad for TronProvider<C> {
         };
 
         let fee_context = FeeEstimateContext {
-            chain_parameters: &chain_parameters,
+            chain_parameters: &chain_parameters.chain_parameter,
             account_usage: &account_usage,
             is_new_account,
         };
@@ -62,14 +62,11 @@ impl<C: Client> ChainTransactionLoad for TronProvider<C> {
                     self.estimate_token_transfer_fee(&call, &fee_context, memo_data_bytes).await?
                 }
             },
-            TransactionInputType::Generic { extra, .. } | TransactionInputType::Payment { extra, .. } => match extra.output_action {
-                TransferDataOutputAction::Send => match self.estimate_fee_with_data(extra.data.as_deref(), &fee_context).await? {
-                    Some(fee) => fee,
-                    None => native_transfer_fee(&fee_context, memo_data_bytes)?,
-                },
-                TransferDataOutputAction::Sign => native_transfer_fee(&fee_context, None)?,
+            TransactionInputType::Generic { extra, .. } | TransactionInputType::Payment { extra, .. } => match self.estimate_fee_with_data(extra.data.as_deref(), &fee_context).await? {
+                Some(fee) => fee,
+                None => native_transfer_fee(&fee_context, memo_data_bytes)?,
             },
-            TransactionInputType::Stake { .. } => TransactionFee::new_from_fee(calculate_stake_fee_rate(&chain_parameters, &account_usage)?, AssetId::from_chain(Chain::Tron)),
+            TransactionInputType::Stake { .. } => TransactionFee::new_from_fee(calculate_stake_fee_rate(&chain_parameters.chain_parameter, &account_usage)?, AssetId::from_chain(Chain::Tron)),
             TransactionInputType::TokenApprove { approval_data: approval, .. } => {
                 let call = TronTriggerSmartContract::token_approval(TronAddress::parse(&input.sender_address)?, approval)?;
                 self.estimate_smart_contract_fee(call.trigger_smart_contract_data(None), &fee_context, None).await?
@@ -165,12 +162,13 @@ impl<C: Client> TronClient<C> {
     }
 
     async fn estimate_token_transfer_fee(&self, call: &TronTriggerSmartContract, fee_context: &FeeEstimateContext<'_>, memo_data_bytes: Option<u64>) -> Result<TransactionFee, Box<dyn Error + Send + Sync>> {
-        let estimated_energy = self.estimate_energy_with_data(&call.trigger_smart_contract_data(None)).await?;
+        let estimated_energy = self.trigger_smart_contract_call(&call.trigger_smart_contract_data(None)).await?.get_energy()?;
         transaction_fee_from_energy_estimate(fee_context.chain_parameters, fee_context.account_usage, estimated_energy, call.data.len() as u64, memo_data_bytes, FEE_LIMIT_BUFFER_PERCENT)
     }
 
     async fn estimate_smart_contract_fee(&self, contract_data: TriggerSmartContractData, fee_context: &FeeEstimateContext<'_>, memo_data_bytes: Option<u64>) -> Result<TransactionFee, Box<dyn Error + Send + Sync>> {
-        let (estimated_energy, contract) = futures::try_join!(self.estimate_energy_with_data(&contract_data), self.get_contract(&contract_data.contract_address))?;
+        let (response, contract) = futures::try_join!(self.trigger_smart_contract_call(&contract_data), self.get_contract(&contract_data.contract_address))?;
+        let estimated_energy = response.get_energy()?;
         let caller_energy = self.caller_energy(&contract, estimated_energy).await?;
         contract_fee_from_energy(fee_context.chain_parameters, fee_context.account_usage, (caller_energy, estimated_energy), contract_data.data.len() as u64 / 2, memo_data_bytes)
     }
@@ -200,7 +198,7 @@ impl<C: Client> TronClient<C> {
             | TransactionInputType::TransferNft { asset, .. }
             | TransactionInputType::Account { asset, .. }
             | TransactionInputType::Swap { from_asset: asset, .. } => match asset.id.token_subtype() {
-                AssetSubtype::NATIVE => self.is_new_account(input.input_type.swap_to_address().unwrap_or(&input.destination_address)).await,
+                AssetSubtype::NATIVE => Ok(self.get_account(input.input_type.swap_to_address().unwrap_or(&input.destination_address)).await?.is_new()),
                 AssetSubtype::TOKEN => Ok(false),
             },
             _ => Ok(false),
@@ -264,10 +262,13 @@ mod tests {
     use primitives::asset_constants::TRON_USDT_TOKEN_ID;
     use primitives::swap::{ApprovalData, SwapQuoteData};
     use primitives::testkit::signer_mock::TEST_TRON_SENDER;
-    use primitives::{Asset, Chain, TransactionInputType, TransactionLoadInput};
+    use primitives::{Asset, Chain, TransactionInputType, TransactionLoadInput, TransferDataExtra, TransferDataOutputAction};
 
     const ROUTER: &str = "TDMakP1fbWc7XXoSWZpujpjRAuePPEn4oi";
     const SWAP_CALLDATA: &str = "7b9392320000000000000000000000005cd0fb0ab3ce40f3051414c604b27756e69e43db";
+    const WALLET_CONNECT_OWNER: &str = "TJoSEwEqt7cT3TUwmEoUYnYs5cZR3xSukM";
+    const WALLET_CONNECT_CONTRACT: &str = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t";
+    const WALLET_CONNECT_APPROVE: &str = "095ea7b300000000000000000000000060e00625a95cbc180f290e2611c826f90eeba56f0000000000000000000000000000000000000000000000000000000000000000";
     const SWAP_MEMO: &str = "=:ETH.ETH:0x1111111111111111111111111111111111111111:0/1/0:g1:50";
 
     #[tokio::test]
@@ -280,6 +281,10 @@ mod tests {
         };
         let native_swap = SwapQuoteData::mock_contract_call(ROUTER, "1000", SWAP_CALLDATA, None);
         let native_memo_swap = SwapQuoteData::new_transfer(ROUTER.to_string(), BigUint::from(1000u32), Some(SWAP_MEMO.to_string()));
+        let wallet_connect = |output_action| TransferDataExtra {
+            output_action,
+            ..TransferDataExtra::mock_encoded_transaction(include_bytes!("../../../gem_wallet_connect/testdata/tron_send_transaction.json").to_vec())
+        };
 
         let mut fees = Vec::new();
         for input_type in [
@@ -287,11 +292,27 @@ mod tests {
             TransactionInputType::mock_swap(Asset::mock_tron_usdt(), token_swap),
             TransactionInputType::mock_swap(Asset::from_chain(Chain::Tron), native_swap),
             TransactionInputType::mock_swap(Asset::from_chain(Chain::Tron), native_memo_swap),
+            TransactionInputType::mock_generic(Asset::from_chain(Chain::Tron), wallet_connect(TransferDataOutputAction::Send)),
+            TransactionInputType::mock_generic(Asset::from_chain(Chain::Tron), wallet_connect(TransferDataOutputAction::Sign)),
         ] {
             fees.push(provider.get_transaction_load(TransactionLoadInput::mock_tron(input_type, 1000)).await.unwrap().fee.fee);
         }
 
-        assert_eq!(fees, [BigInt::from(8_082_200), BigInt::from(17_418_000), BigInt::from(8_693_000), BigInt::from(1_364_000)]);
+        let wallet_connect_request = || TriggerSmartContractRequest {
+            fee_limit: Some(200_000_000),
+            ..TriggerSmartContractRequest::mock(WALLET_CONNECT_OWNER, WALLET_CONNECT_CONTRACT, WALLET_CONNECT_APPROVE, None)
+        };
+        assert_eq!(
+            fees,
+            [
+                BigInt::from(8_082_200),
+                BigInt::from(17_418_000),
+                BigInt::from(8_693_000),
+                BigInt::from(1_364_000),
+                BigInt::from(8_725_000),
+                BigInt::from(8_725_000)
+            ]
+        );
         assert_eq!(
             *requests.lock().unwrap(),
             [
@@ -309,6 +330,8 @@ mod tests {
                     None
                 ),
                 TriggerSmartContractRequest::mock(TEST_TRON_SENDER, ROUTER, SWAP_CALLDATA, Some(1000)),
+                wallet_connect_request(),
+                wallet_connect_request(),
             ]
         );
     }

@@ -51,6 +51,15 @@ struct DelegationSceneViewModelTests {
     }
 
     @Test
+    func aRowInfoOpensItsSheet() {
+        let model = DelegationSceneViewModel.mock(chain: .ethereum, state: .activating)
+
+        model.onInfo(.stakeActivating(chain: Primitives.Chain.ethereum.rawValue))
+
+        #expect(model.isPresentingInfoSheet?.description == .stakeActivating)
+    }
+
+    @Test
     func rewardsRowOnlyWhenThereAreRewards() {
         let rewards = GemFormattedNumber.mock(value: 0.5, unit: .symbol(symbol: "ATOM"), display: .number(precision: .significant(max: 4)))
         let shown = DelegationSceneViewModel.mock(stakeService: GemStakeServiceMock(details: .mock(rewards: rewards)))

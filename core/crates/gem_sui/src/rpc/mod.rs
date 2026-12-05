@@ -1,6 +1,6 @@
 pub mod client;
-mod indexer;
-mod mapper;
+pub(crate) mod indexer;
+pub mod mapper;
 pub(crate) mod proto;
 mod provider;
 mod staking;

@@ -9,7 +9,7 @@ use crate::failure_reason::FailureReason;
 pub(super) enum NodeMonitorError {
     Upstream(FailureReason),
     Request,
-    NodeCheck,
+    RequestFailures,
 }
 
 impl NodeMonitorError {
@@ -21,18 +21,15 @@ impl NodeMonitorError {
             FailureReason::RequestError => Self::Request,
         }
     }
-
-    fn reason(&self) -> FailureReason {
-        match self {
-            Self::Upstream(reason) => *reason,
-            Self::Request | Self::NodeCheck => FailureReason::RequestError,
-        }
-    }
 }
 
 impl fmt::Display for NodeMonitorError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.reason().fmt(formatter)
+        match self {
+            Self::Upstream(reason) => reason.fmt(formatter),
+            Self::Request => FailureReason::RequestError.fmt(formatter),
+            Self::RequestFailures => formatter.write_str(self.as_ref()),
+        }
     }
 }
 
@@ -67,7 +64,7 @@ mod tests {
             (NodeMonitorError::Upstream(FailureReason::Status(429)), "status=429"),
             (NodeMonitorError::Upstream(FailureReason::ConnectError), "connect_error"),
             (NodeMonitorError::Request, "request_error"),
-            (NodeMonitorError::NodeCheck, "request_error"),
+            (NodeMonitorError::RequestFailures, "request_failures"),
         ];
 
         for (error, expected) in cases {

@@ -65,7 +65,7 @@ impl<C: Client> Swapper for StellarDex<C> {
         let value = request.value_u64()?;
         let referral_fee = request.on_chain_referral_fee();
         let query = StrictSendPathsQuery::new(&from_asset, referral_fee.swap_value(fee_side, value), &to_asset).map_err(SwapperError::compute_quote_error)?;
-        let paths = self.client.get_strict_send_paths(query).await.map_err(SwapperError::compute_quote_error)?;
+        let paths = self.client.get_strict_send_paths(query).await.map_err(SwapperError::compute_quote_error)?._embedded.records;
         let route = StellarRoute::best(&paths, value, &referral_fee, fee_side)?;
 
         Quote::from_route(request, self.provider(), BigUint::from(route.received_value()), request.options.slippage.bps, &route, None)

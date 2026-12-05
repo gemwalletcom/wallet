@@ -162,32 +162,20 @@ impl EthereumMapper {
     }
 
     fn asset_transfers_metadata(chain: Chain, receipt: &TransactionReceipt, from: &str, to: &str) -> Option<serde_json::Value> {
-        let erc20_transfers = TransactionPayload::erc20_transfers(receipt, from, to);
-        if erc20_transfers.len() < 2 {
+        let erc20_transfers = TransactionPayload::erc20_transfer_events(receipt).collect::<Vec<_>>();
+        if erc20_transfers.len() < 2 && erc20_transfers.iter().all(|transfer| transfer.involves(from) || transfer.involves(to)) {
             return None;
         }
 
-        let asset_transfers = erc20_transfers
-            .into_iter()
-            .map(|transfer| {
-                let (asset_id, value) = AssetId::from_token(chain, &transfer.contract_address).mirror_to_native(transfer.value);
-                TransactionAssetTransfer {
-                    asset_id,
-                    from: transfer.from,
-                    to: transfer.to,
-                    value,
-                }
-            })
-            .fold(Vec::<TransactionAssetTransfer>::new(), |mut asset_transfers, transfer| {
-                match asset_transfers
-                    .iter_mut()
-                    .find(|existing| existing.asset_id == transfer.asset_id && existing.from == transfer.from && existing.to == transfer.to)
-                {
-                    Some(existing) => existing.value += transfer.value,
-                    None => asset_transfers.push(transfer),
-                }
-                asset_transfers
-            });
+        let asset_transfers = TransactionAssetTransfer::combine(erc20_transfers.into_iter().map(|transfer| {
+            let (asset_id, value) = AssetId::from_token(chain, &transfer.contract_address).mirror_to_native(transfer.value);
+            TransactionAssetTransfer {
+                asset_id,
+                from: transfer.from,
+                to: transfer.to,
+                value,
+            }
+        }));
         serde_json::to_value(TransactionAssetTransfersMetadata { asset_transfers }).ok()
     }
 }
@@ -201,7 +189,7 @@ mod tests {
     use num_bigint::BigUint;
     use primitives::hex;
     use primitives::{
-        Chain, JsonRpcResult,
+        Chain, JsonRpcResult, TransactionDirection, TransactionSwapMetadata,
         asset_constants::{ARBITRUM_USDC_ASSET_ID, ARBITRUM_USDT_ASSET_ID, ETHEREUM_DAI_ASSET_ID, ETHEREUM_USDC_ASSET_ID, ETHEREUM_USDT_ASSET_ID},
         contract_constants::{ETHEREUM_YO_PROTOCOL_CONTRACT, UNISWAP_PERMIT2_CONTRACT},
         testkit::json_rpc::load_json_rpc_result,
@@ -362,7 +350,7 @@ mod tests {
 
         let mapped = EthereumMapper::map_transaction(Chain::Arbitrum, &transaction, &receipt, &BigUint::from(1_786_655_440u64)).unwrap();
         assert_eq!(mapped.transaction_type, TransactionType::SmartContractCall);
-        let metadata: TransactionAssetTransfersMetadata = serde_json::from_value(mapped.metadata.clone().unwrap()).unwrap();
+        let metadata = mapped.asset_transfers_metadata().unwrap();
         assert_eq!(metadata.asset_transfers.len(), 2);
         assert!(metadata.asset_transfers.iter().all(|transfer| transfer.asset_id == ARBITRUM_USDC_ASSET_ID.clone()));
 
@@ -381,22 +369,127 @@ mod tests {
         let mut transfers_only_receipt = receipt.clone();
         transfers_only_receipt.logs.retain(|log| log.topics.first().is_some_and(|topic| topic == TRANSFER_TOPIC));
         let transfers_only = EthereumMapper::map_transaction(Chain::Arbitrum, &transaction, &transfers_only_receipt, &BigUint::from(1_786_655_440u64)).unwrap();
-        let metadata: TransactionAssetTransfersMetadata = serde_json::from_value(transfers_only.metadata.unwrap()).unwrap();
+        let metadata = transfers_only.asset_transfers_metadata().unwrap();
         assert_eq!(metadata.asset_transfers.len(), 2);
 
         let mut mixed_assets_receipt = receipt.clone();
         mixed_assets_receipt.logs[2].address = "0x0000000000000000000000000000000000000001".to_string();
         let mixed_assets = EthereumMapper::map_transaction(Chain::Arbitrum, &transaction, &mixed_assets_receipt, &BigUint::from(1_786_655_440u64)).unwrap();
-        let metadata: TransactionAssetTransfersMetadata = serde_json::from_value(mixed_assets.metadata.unwrap()).unwrap();
+        let metadata = mixed_assets.asset_transfers_metadata().unwrap();
         assert_eq!(metadata.asset_transfers.len(), 2);
         assert_ne!(metadata.asset_transfers[0].asset_id, metadata.asset_transfers[1].asset_id);
 
         let mut repeated_destination_receipt = receipt;
         repeated_destination_receipt.logs[2].topics[2] = repeated_destination_receipt.logs[0].topics[2].clone();
         let merged = EthereumMapper::map_transaction(Chain::Arbitrum, &transaction, &repeated_destination_receipt, &BigUint::from(1_786_655_440u64)).unwrap();
-        let metadata: TransactionAssetTransfersMetadata = serde_json::from_value(merged.metadata.unwrap()).unwrap();
+        let metadata = merged.asset_transfers_metadata().unwrap();
         assert_eq!(metadata.asset_transfers.len(), 1);
         assert_eq!(metadata.asset_transfers[0].value, BigUint::from(172_257_000u64));
+    }
+
+    #[test]
+    fn test_smart_contract_call_transfers_between_other_parties() {
+        let usdc = "0xA0b86991c6218b36c1d19d4a2e9eB0cE3606eB48";
+        let entry_point = "0x0000000071727De22E5E9D8BAf0edAc6f37da032";
+        let account = "0x2222222222222222222222222222222222222222";
+        let recipient = "0x3333333333333333333333333333333333333333";
+        let paymaster = "0x4444444444444444444444444444444444444444";
+        let transaction = Transaction {
+            from: "0x1111111111111111111111111111111111111111".to_string(),
+            gas: 300_000,
+            input: "0x765e827f".to_string(),
+            to: Some(entry_point.to_string()),
+            ..Transaction::mock()
+        };
+        let event = Log {
+            address: entry_point.to_string(),
+            topics: vec!["0xbb47ee3e183a558b1a2ff0874b079f3fc5478b7454eacf2bfc5af2ff5878f972".to_string()],
+            data: INPUT_0X.to_string(),
+            transaction_hash: None,
+        };
+        let receipt = TransactionReceipt {
+            gas_used: BigUint::from(168_434u32),
+            logs: vec![
+                event.clone(),
+                Log::mock_erc20_transfer(usdc, account, recipient, 86_000_000),
+                Log::mock_erc20_transfer(usdc, account, paymaster, 73_028),
+                event.clone(),
+            ],
+            ..TransactionReceipt::mock()
+        };
+
+        let mapped = EthereumMapper::map_transaction(Chain::Ethereum, &transaction, &receipt, &BigUint::from(1_796_080_451u64)).unwrap();
+        assert_eq!(mapped.transaction_type, TransactionType::SmartContractCall);
+        assert!(mapped.addresses().contains(&recipient.to_string()));
+
+        let received = mapped.finalize(vec![recipient.to_string()]);
+        assert_eq!(received.transaction_type, TransactionType::Transfer);
+        assert_eq!(received.direction, TransactionDirection::Incoming);
+        assert_eq!(received.asset_id, ETHEREUM_USDC_ASSET_ID.clone());
+        assert_eq!(received.from, account);
+        assert_eq!(received.to, recipient);
+        assert_eq!(received.value, BigUint::from(86_000_000u32));
+
+        let single_transfer_receipt = TransactionReceipt {
+            logs: vec![event.clone(), Log::mock_erc20_transfer(usdc, account, recipient, 86_000_000), event.clone()],
+            ..receipt.clone()
+        };
+        let single_transfer = EthereumMapper::map_transaction(Chain::Ethereum, &transaction, &single_transfer_receipt, &BigUint::from(1_796_080_451u64)).unwrap();
+        assert_eq!(single_transfer.finalize(vec![recipient.to_string()]).value, BigUint::from(86_000_000u32));
+
+        let refunded_receipt = TransactionReceipt {
+            logs: [receipt.logs.clone(), vec![Log::mock_erc20_transfer(usdc, paymaster, account, 20_000)]].concat(),
+            ..receipt.clone()
+        };
+        let refunded = EthereumMapper::map_transaction(Chain::Ethereum, &transaction, &refunded_receipt, &BigUint::from(1_796_080_451u64)).unwrap();
+        let sent = refunded.finalize(vec![account.to_string()]);
+        assert_eq!(
+            (sent.transaction_type, sent.direction, sent.to.as_str(), sent.value),
+            (TransactionType::Transfer, TransactionDirection::Outgoing, recipient, BigUint::from(86_000_000u32))
+        );
+
+        let own_party_receipt = TransactionReceipt {
+            logs: vec![event.clone(), Log::mock_erc20_transfer(usdc, entry_point, &transaction.from, 86_000_000), event],
+            ..receipt
+        };
+        let own_party = EthereumMapper::map_transaction(Chain::Ethereum, &transaction, &own_party_receipt, &BigUint::from(1_796_080_451u64)).unwrap();
+        assert_eq!(own_party.metadata, None);
+    }
+
+    #[test]
+    fn test_solver_settlement_shows_trader_swap() {
+        let transaction = load_json_rpc_result::<Transaction>(include_str!("../../testdata/cow_settlement_transaction.json"));
+        let receipt = load_json_rpc_result::<TransactionReceipt>(include_str!("../../testdata/cow_settlement_receipt.json"));
+        let trader = vec!["0x98ac5b90e4562baee0ed3989fc587dfe3ca7d9b5".to_string()];
+        let settlement = "0x9008D19f58AAbD9eD0D60971565AA8510560ab41";
+
+        let settled = EthereumMapper::map_transaction(Chain::Ethereum, &transaction, &receipt, &BigUint::from(1_796_100_000u64)).unwrap();
+        assert_eq!(settled.transaction_type, TransactionType::SmartContractCall);
+        let swap = settled.finalize(trader.clone());
+        assert_eq!(
+            (swap.swap_metadata(), swap.transaction_type, swap.from.as_str(), swap.to.as_str()),
+            (
+                Some(TransactionSwapMetadata::from_provider_id(
+                    ETHEREUM_USDT_ASSET_ID.clone(),
+                    BigUint::from(250_000_000u32),
+                    ETHEREUM_USDC_ASSET_ID.clone(),
+                    BigUint::from(249_782_167u32),
+                    None
+                )),
+                TransactionType::Swap,
+                "0x98AC5b90e4562baEE0ED3989fc587dFe3cA7d9b5",
+                "0x98AC5b90e4562baEE0ED3989fc587dFe3cA7d9b5"
+            )
+        );
+
+        let mut sold_for_eth_receipt = receipt;
+        sold_for_eth_receipt.logs.pop();
+        let sold_for_eth = EthereumMapper::map_transaction(Chain::Ethereum, &transaction, &sold_for_eth_receipt, &BigUint::from(1_796_100_000u64)).unwrap();
+        let sent = sold_for_eth.finalize(trader);
+        assert_eq!(
+            (sent.transaction_type, sent.direction, sent.asset_id, sent.to.as_str(), sent.value),
+            (TransactionType::Transfer, TransactionDirection::Outgoing, ETHEREUM_USDT_ASSET_ID.clone(), settlement, BigUint::from(250_000_000u32))
+        );
     }
 
     #[test]

@@ -1,16 +1,14 @@
-use alloy_primitives::{Address, hex};
+use alloy_primitives::{Address, Bytes, hex};
 use gem_client::Client;
 use gem_jsonrpc::alien::{self, RpcClient, RpcProvider};
 use gem_jsonrpc::client::JsonRpcClient;
-use gem_jsonrpc::types::{ERROR_INTERNAL_ERROR, JsonRpcError};
+use gem_jsonrpc::types::JsonRpcError;
 
-use num_bigint::{BigInt, BigUint, Sign};
 use serde_json::json;
-use serde_serializers::{biguint_from_hex_str, u64_from_str};
 use std::str::FromStr;
 use std::sync::Arc;
 
-use super::model::{Block, BlockHeader, TraceCallResult, TransactionReceipt};
+use super::model::{Block, BlockHeader, TraceCallResult, Transaction, TransactionReceipt};
 use crate::jsonrpc::{BlockParameter, EthereumRpc, TransactionObject};
 use crate::models::fee::EthereumFeeHistory;
 #[cfg(feature = "rpc")]
@@ -50,38 +48,29 @@ impl<C: Client + Clone> EthereumClient<C> {
         self.chain.to_chain()
     }
 
-    pub async fn eth_call(&self, contract_address: &str, call_data: &[u8]) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>> {
+    pub async fn eth_call(&self, contract_address: &str, call_data: &[u8]) -> Result<Bytes, Box<dyn std::error::Error + Send + Sync>> {
         let to_address = Address::from_str(contract_address)?;
-        let result: String = self.client.request(EthereumRpc::call(&to_address.to_string(), call_data.to_vec())).await?;
-        Ok(hex::decode(result)?)
+        Ok(self.client.request(EthereumRpc::call(&to_address.to_string(), call_data.to_vec())).await?)
     }
 
-    pub async fn get_block(&self, block_number: u64) -> Result<Option<Block>, JsonRpcError> {
-        self.client
-            .request(EthereumRpc::GetBlockByNumber {
-                number: block_number,
-                include_transactions: true,
-            })
-            .await
+    pub async fn get_block(&self, block: BlockParameter) -> Result<Option<Block>, JsonRpcError> {
+        self.client.request(EthereumRpc::GetBlockByNumber { block, include_transactions: true }).await
     }
 
-    pub async fn get_block_timestamp(&self, block_number: u64) -> Result<Option<BigUint>, JsonRpcError> {
-        Ok(self
-            .client
-            .request::<Option<BlockHeader>, _>(EthereumRpc::GetBlockByNumber {
-                number: block_number,
-                include_transactions: false,
-            })
-            .await?
-            .map(|header| header.timestamp))
+    pub async fn get_block_header(&self, block: BlockParameter) -> Result<Option<BlockHeader>, JsonRpcError> {
+        self.client.request(EthereumRpc::GetBlockByNumber { block, include_transactions: false }).await
     }
 
-    pub async fn get_block_receipts(&self, block_number: u64) -> Result<Vec<TransactionReceipt>, JsonRpcError> {
-        self.client.request(EthereumRpc::GetBlockReceipts { number: block_number }).await
+    pub async fn get_block_receipts(&self, block: BlockParameter) -> Result<Option<Vec<TransactionReceipt>>, JsonRpcError> {
+        self.client.request(EthereumRpc::GetBlockReceipts { block }).await
     }
 
-    pub async fn get_latest_block(&self) -> Result<u64, Box<dyn std::error::Error + Send + Sync>> {
-        u64_from_str(&self.client.request::<String, _>(EthereumRpc::BlockNumber).await?)
+    pub async fn get_block_number(&self) -> Result<String, JsonRpcError> {
+        self.client.request(EthereumRpc::BlockNumber).await
+    }
+
+    pub async fn get_transaction(&self, hash: &str) -> Result<Option<Transaction>, JsonRpcError> {
+        self.client.request(EthereumRpc::GetTransactionByHash { hash: hash.to_string() }).await
     }
 
     pub async fn get_transaction_receipt(&self, hash: &str) -> Result<Option<TransactionReceipt>, JsonRpcError> {
@@ -115,17 +104,12 @@ impl<C: Client + Clone> EthereumClient<C> {
             .await
     }
 
-    pub async fn get_gas_price(&self) -> Result<BigInt, JsonRpcError> {
-        let value: String = self.client.request(EthereumRpc::GasPrice).await?;
-        let biguint = biguint_from_hex_str(&value).map_err(|_| JsonRpcError {
-            code: ERROR_INTERNAL_ERROR,
-            message: format!("Failed to parse gas price: {value}"),
-        })?;
-        Ok(BigInt::from_biguint(Sign::Plus, biguint))
+    pub async fn get_gas_price(&self) -> Result<String, JsonRpcError> {
+        self.client.request(EthereumRpc::GasPrice).await
     }
 
-    pub async fn get_chain_id(&self) -> Result<u64, Box<dyn std::error::Error + Send + Sync>> {
-        u64_from_str(&self.client.request::<String, _>(EthereumRpc::ChainId).await?)
+    pub async fn get_chain_id(&self) -> Result<String, JsonRpcError> {
+        self.client.request(EthereumRpc::ChainId).await
     }
 
     pub async fn get_transaction_count(&self, address: &str) -> Result<String, JsonRpcError> {
@@ -135,10 +119,6 @@ impl<C: Client + Clone> EthereumClient<C> {
                 block: BlockParameter::Latest,
             })
             .await
-    }
-
-    pub async fn get_nonce(&self, address: &str) -> Result<u64, Box<dyn std::error::Error + Send + Sync>> {
-        u64_from_str(&self.get_transaction_count(address).await?)
     }
 
     pub async fn broadcast_transaction(&self, data: &str) -> Result<String, JsonRpcError> {

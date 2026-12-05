@@ -1,7 +1,6 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
 import Foundation
-import enum Gemstone.GemConfirmError
 import struct Gemstone.GemConfirmFee
 import struct Gemstone.GemConfirmLoad
 import struct Gemstone.GemConfirmScreen
@@ -35,10 +34,5 @@ extension ConfirmTransferState {
             load: load,
             screen: screen,
         )
-    }
-
-    var loadError: GemConfirmError? {
-        guard let failure = screen.failure, failure.stage == .load else { return nil }
-        return failure.error
     }
 }

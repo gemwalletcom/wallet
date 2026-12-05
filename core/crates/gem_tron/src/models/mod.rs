@@ -15,11 +15,6 @@ pub use contract_type::*;
 pub use transaction::*;
 
 #[derive(Debug, Deserialize, Serialize)]
-pub struct Block {
-    pub block_header: BlockHeader,
-}
-
-#[derive(Debug, Deserialize, Serialize)]
 pub struct BlockId {
     #[serde(rename = "blockID")]
     pub block_id: String,
@@ -27,19 +22,8 @@ pub struct BlockId {
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct BlockTransactions {
-    pub block_header: BlockHeader,
     #[serde(default)]
     pub transactions: Vec<Transaction>,
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-pub struct BlockHeader {
-    pub raw_data: BlockHeaderData,
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-pub struct BlockHeaderData {
-    pub number: i64,
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
@@ -53,9 +37,6 @@ pub struct TriggerSmartContractRequest {
     pub call_value: Option<u64>,
     pub visible: bool,
 }
-
-#[derive(Serialize, Debug)]
-pub struct NowBlockRequest {}
 
 #[derive(Serialize, Debug)]
 pub struct TriggerConstantContractRequest {
@@ -79,9 +60,15 @@ pub struct TriggerConstantContractResponse {
     pub energy_penalty: Option<u64>,
     #[serde(default)]
     pub logs: Option<Vec<TronLog>>,
+    #[serde(default)]
+    pub internal_transactions: Vec<InternalTransaction>,
 }
 
 impl TriggerConstantContractResponse {
+    pub fn get_constant_result(&self) -> Result<&str, Box<dyn Error + Send + Sync>> {
+        self.constant_result.first().map(String::as_str).ok_or_else(|| "Empty response from Tron contract call".into())
+    }
+
     pub fn get_energy(&self) -> Result<u64, TronRpcError> {
         self.energy_used.ok_or_else(|| TronRpcError {
             code: None,

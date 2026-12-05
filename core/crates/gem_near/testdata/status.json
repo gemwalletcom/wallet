@@ -1,0 +1,8 @@
+{
+  "chain_id": "mainnet",
+  "sync_info": {
+    "latest_block_height": 227288001,
+    "latest_block_time": "2026-12-03T00:13:33.979058502Z",
+    "syncing": false
+  }
+}

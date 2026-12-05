@@ -1,4 +1,5 @@
 mod broadcast;
+mod node_check;
 mod traffic;
 
 use std::{sync::Arc, time::Duration};
@@ -11,6 +12,7 @@ use primitives::unix_seconds;
 
 use crate::config::MetricsConfig;
 use broadcast::BroadcastLabels;
+use node_check::{NodeCheckLabels, NodeCheckOutcome};
 use traffic::{ClientResponseLabels, CooldownLabels, EndpointLabels, FailoverLabels, ProxyLabels, RequestLabels, TrafficLabels, UpstreamLabels};
 
 #[derive(Debug, Clone)]
@@ -109,6 +111,7 @@ struct NodeMonitorMetrics {
     current_block: Family<NodeLabels, NodeMonitorGauge>,
     latency_milliseconds: Family<NodeLabels, NodeMonitorGauge>,
     last_check_timestamp_seconds: Family<NodeLabels, NodeMonitorGauge>,
+    checks: Family<NodeCheckLabels, Counter>,
     cycles: Family<NodeMonitorCycleLabels, Counter>,
 }
 
@@ -444,18 +447,15 @@ impl NodeMonitorMetrics {
             chain: chain.to_string(),
             host: host.to_string(),
         };
-        let (check_success, in_sync, latest_block, current_block) = match state {
-            NodeStatusState::Healthy(status) => (
-                1,
-                u64::from(status.in_sync),
-                status.latest_block_number.or(status.current_block_number),
-                status.current_block_number.or(status.latest_block_number),
-            ),
-            NodeStatusState::Error { .. } => (0, 0, None, None),
+        let outcome = NodeCheckOutcome::from(state);
+        let (latest_block, current_block) = match state {
+            NodeStatusState::Healthy(status) => (status.latest_block_number.or(status.current_block_number), status.current_block_number.or(status.latest_block_number)),
+            NodeStatusState::Error { .. } => (None, None),
         };
 
-        self.check_success.get_or_create(&labels).set(check_success);
-        self.in_sync.get_or_create(&labels).set(in_sync);
+        self.checks.get_or_create(&NodeCheckLabels { node: labels.clone(), outcome }).inc();
+        self.check_success.get_or_create(&labels).set(u64::from(outcome != NodeCheckOutcome::Failed));
+        self.in_sync.get_or_create(&labels).set(u64::from(outcome == NodeCheckOutcome::InSync));
         self.latest_block.get_or_create(&labels).set(latest_block.unwrap_or_default());
         self.current_block.get_or_create(&labels).set(current_block.unwrap_or_default());
         self.latency_milliseconds.get_or_create(&labels).set(latency.as_millis().try_into().unwrap_or(u64::MAX));
@@ -483,6 +483,7 @@ impl NodeMonitorMetrics {
         registry.register("node_monitor_current_block", "Current block reported by the node monitor", metrics.current_block.clone());
         registry.register("node_monitor_latency_milliseconds", "Duration of the last node monitor check in milliseconds", metrics.latency_milliseconds.clone());
         registry.register("node_monitor_last_check_timestamp_seconds", "Unix timestamp of the last node monitor check", metrics.last_check_timestamp_seconds.clone());
+        registry.register("node_monitor_checks", "Node monitor checks by outcome", metrics.checks.clone());
         registry.register("node_monitor_cycles", "Node monitor cycles by trigger", metrics.cycles.clone());
 
         metrics

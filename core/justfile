@@ -30,7 +30,7 @@ install-postgres:
 
 install-diesel:
     @echo Install Diesel
-    cargo install diesel_cli --no-default-features --features postgres --version 2.3.3
+    cargo install --locked diesel_cli --no-default-features --features postgres --version 2.3.3
     @diesel --version
 
 [positional-arguments]
@@ -92,7 +92,7 @@ unused:
     cargo check --locked --workspace --all-targets --all-features
 
 bloat:
-    cargo install cargo-bloat --no-default-features
+    cargo install --locked cargo-bloat --no-default-features
     cargo bloat --release --crates
 
 migrate:
@@ -102,7 +102,7 @@ setup-services:
     docker compose up -d redis postgres meilisearch rabbitmq
 
 outdated:
-    @cargo install cargo-edit --quiet
+    @cargo install --locked cargo-edit --quiet
     cargo upgrade -i --dry-run
 
 upgrade:

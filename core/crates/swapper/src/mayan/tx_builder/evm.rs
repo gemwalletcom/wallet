@@ -11,6 +11,7 @@ use primitives::{AssetId, decode_hex, hex, swap::ApprovalData};
 use std::{future::Future, str::FromStr, sync::Arc};
 
 sol! {
+    #[derive(Debug, PartialEq)]
     interface MayanForwarder {
         #[derive(Default)]
         struct PermitParams {

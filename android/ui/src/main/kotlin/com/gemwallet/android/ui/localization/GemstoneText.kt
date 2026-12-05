@@ -257,6 +257,8 @@ fun GemLocalizedText.string(context: Context): String = when (this) {
 
     is GemLocalizedText.MarginType -> context.getString(marginType.stringRes())
 
+    is GemLocalizedText.LockPeriod -> context.getString(period.stringRes())
+
     is GemLocalizedText.Position -> "${context.getString(direction.toPrimitives().stringRes()).uppercase()} ${leverage.text()}"
 
     is GemLocalizedText.PriceAlertLabel -> context.getString(label.stringRes())
@@ -340,6 +342,7 @@ fun GemInfoTitle.string(context: Context): String = when (this) {
     GemInfoTitle.WatchWallet -> context.getString(R.string.info_watch_wallet_title)
     GemInfoTitle.PaymentVerification -> context.getString(R.string.info_payment_verification_title)
     GemInfoTitle.LockTime -> context.getString(R.string.stake_lock_time)
+    GemInfoTitle.StakeActivating -> context.getString(R.string.stake_activating)
     GemInfoTitle.Apr -> context.getString(R.string.stake_apr, "")
     GemInfoTitle.PriceImpact -> context.getString(R.string.swap_price_impact)
     GemInfoTitle.Slippage -> context.getString(R.string.swap_slippage)
@@ -395,6 +398,8 @@ fun GemInfoDescription.string(context: Context): String = when (this) {
     GemInfoDescription.PaymentVerification -> context.getString(R.string.info_payment_verification_description)
 
     GemInfoDescription.LockTime -> context.getString(R.string.info_lock_time_description)
+
+    GemInfoDescription.StakeActivating -> context.getString(R.string.info_stake_activating_description)
 
     GemInfoDescription.Apr -> context.getString(R.string.info_stake_apr_description)
 

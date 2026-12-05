@@ -1,7 +1,9 @@
 use gem_solana::{
-    HexInstructionData, Instruction, Pubkey, StandardInstruction,
+    HexInstructionData, Instruction, MAX_COMPUTE_UNIT_LIMIT, Pubkey, StandardInstruction,
     anchor::{instruction_arguments, instruction_body},
-    decode_instructions, wrapped_sol,
+    compute_budget, decode_instructions,
+    instructions::program_ids::compute_budget_program,
+    wrapped_sol,
 };
 use primitives::{
     Chain,
@@ -24,6 +26,7 @@ const DEPOSIT_TOKEN: &str = "deposit_token";
 const FORWARD_TOKEN: &str = "forward_token";
 const DEPOSIT_TOKEN_MINT: usize = 4;
 const FORWARDER_TOKEN_ACCOUNT: usize = 6;
+const LIMIT_BUFFER_PERCENT: u32 = 25;
 
 struct QuotedDeposit {
     wallet: Pubkey,
@@ -48,7 +51,15 @@ pub fn quoted_transaction(request: &QuoteRequest, response: &RelayQuoteResponse)
 }
 
 fn transaction(step: &SolanaStepData, quoted: &QuotedDeposit) -> Result<SolanaTransaction, SwapperError> {
-    let instructions = decode_instructions::<HexInstructionData>(step.instructions.clone()).map_err(SwapperError::transaction_error)?;
+    let mut instructions = decode_instructions::<HexInstructionData>(step.instructions.clone()).map_err(SwapperError::transaction_error)?;
+    for instruction in &mut instructions {
+        if instruction.program_id == compute_budget_program()
+            && let Some(limit) = compute_budget::parse_compute_unit_limit_data(&instruction.data)
+        {
+            let limit = limit.saturating_add(limit.saturating_mul(LIMIT_BUFFER_PERCENT).div_ceil(100)).min(MAX_COMPUTE_UNIT_LIMIT);
+            instruction.data = compute_budget::set_compute_unit_limit(limit).data;
+        }
+    }
     let steps: Vec<StandardInstruction> = instructions.iter().map(StandardInstruction::new).collect();
     verify_steps(
         &steps,
@@ -148,6 +159,8 @@ mod tests {
         let transaction_data = decode_transaction(&quote_data.data).unwrap();
         assert_eq!(transaction_data.num_required_signatures(), 1);
         assert_eq!(transaction_data.get_compute_unit_price(), Some(0));
+        assert_eq!(transaction_data.get_compute_unit_limit(), None);
+        assert_eq!(quote_data.gas_limit, None);
         assert!(quote_data.to.is_empty());
         assert_eq!(quote_data.value, BigUint::ZERO);
         assert!(quote_data.approval.is_none());
@@ -210,6 +223,31 @@ mod tests {
             ),
         ] {
             assert_eq!(quoted_transaction(&request, &response).err(), Some(SwapperError::InvalidRoute), "{reason}");
+        }
+    }
+
+    #[test]
+    fn test_compute_unit_limit_with_buffer() {
+        let response: RelayQuoteResponse = serde_json::from_str(include_str!("testdata/quote_sol_to_base_usdc.json")).unwrap();
+        let request = QuoteRequest {
+            wallet_address: "4Nd1mBQtrMJVYVfKf2PJy9NZUZdTAsp7D4xWLs4gDB4T".into(),
+            value: BigUint::from(100_000_000u64),
+            ..mock_quote(SwapperQuoteAsset::from(AssetId::from_chain(Chain::Solana)), SwapperQuoteAsset::from(BASE_USDC_ASSET_ID.clone()))
+        };
+        let quoted_deposit = QuotedDeposit::new(&request, request.options.slippage.bps).unwrap();
+        for (quoted, expected) in [(25_224, 31_530), (25_225, 31_532), (u32::MAX, MAX_COMPUTE_UNIT_LIMIT)] {
+            let mut step = response.get_solana_step().unwrap().clone();
+            step.instructions.insert(
+                0,
+                gem_solana::models::SolanaInstruction {
+                    program_id: gem_solana::COMPUTE_BUDGET_PROGRAM_ID.to_string(),
+                    accounts: vec![],
+                    data: hex::encode(compute_budget::set_compute_unit_limit(quoted).data),
+                },
+            );
+            let quote_data = transaction(&step, &quoted_deposit).unwrap().encode(&request.wallet_address, &[]).unwrap();
+            assert_eq!(quote_data.gas_limit, Some(expected.to_string()));
+            assert_eq!(decode_transaction(&quote_data.data).unwrap().get_compute_unit_limit(), Some(expected));
         }
     }
 

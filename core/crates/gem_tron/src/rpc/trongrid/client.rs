@@ -1,11 +1,7 @@
-use crate::rpc::provider::TronAccountProvider;
 use crate::rpc::trongrid::{
-    mapper::TronGridMapper,
     model::{Data, TransactionsQuery, TronGridAccount, TronGridTransaction},
     target::TronGridTarget,
 };
-use async_trait::async_trait;
-use chain_traits::{ChainTransactions, TransactionsRequest, TransactionsResult};
 use gem_client::{Client, ClientError, ClientExt};
 use serde::de::DeserializeOwned;
 use std::collections::HashMap;
@@ -81,22 +77,6 @@ impl<C: Client> TronGridClient<C> {
 
     pub async fn get_accounts(&self, address: &str) -> Result<Data<Vec<TronGridAccount>>, Box<dyn Error + Send + Sync>> {
         Ok(self.send(TronGridTarget::GetAccount { address: address.to_string() }).await?)
-    }
-}
-
-#[async_trait]
-impl<C: Client> ChainTransactions for TronGridClient<C> {
-    async fn get_transactions_by_address(&self, request: TransactionsRequest) -> Result<TransactionsResult, Box<dyn Error + Sync + Send>> {
-        let TransactionsRequest { address, limit, .. } = request;
-        let (transactions, trc20_transactions) = futures::try_join!(self.get_transactions(&address, limit), self.get_trc20_transactions(&address, limit))?;
-        Ok(TransactionsResult::TransactionRequests(TronGridMapper::map_transaction_requests(transactions, trc20_transactions, limit)))
-    }
-}
-
-#[async_trait]
-impl<C: Client> TronAccountProvider for TronGridClient<C> {
-    async fn get_accounts_by_address(&self, address: &str) -> Result<Vec<TronGridAccount>, Box<dyn Error + Send + Sync>> {
-        Ok(self.get_accounts(address).await?.data)
     }
 }
 

@@ -549,7 +549,16 @@ mod tests {
             summary,
             vec![(Some("auto".to_string()), false, GemListSectionFooter::PriceAlertsAuto, 1), (Some(bitcoin.to_string()), true, GemListSectionFooter::None, 1)]
         );
-        assert_eq!(list.groups[0].items, vec![GemListItem::PriceAlert { item: GemPriceAlertItem { id: auto.price_alert.id(), row: price_alert_row(&auto, Currency::USD), data: auto } }]);
+        assert_eq!(
+            list.groups[0].items,
+            vec![GemListItem::PriceAlert {
+                item: GemPriceAlertItem {
+                    id: auto.price_alert.id(),
+                    row: price_alert_row(&auto, Currency::USD),
+                    data: auto
+                }
+            }]
+        );
     }
 
     #[test]

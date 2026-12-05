@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use bytes::Bytes;
+use gem_tracing::{error_fields_impl, info_with_fields_impl, warn_fields_impl};
 use reqwest::header::{CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
 
 use super::constants::{JSON_CONTENT_TYPE, JSON_HEADER};
@@ -8,6 +9,14 @@ use super::constants::{JSON_CONTENT_TYPE, JSON_HEADER};
 const X_REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
 const X_UPSTREAM_LATENCY: HeaderName = HeaderName::from_static("x-upstream-latency");
 const X_CACHE: HeaderName = HeaderName::from_static("x-cache");
+
+pub(crate) fn response_log(status: u16) -> fn(&str, &[(&str, &dyn std::fmt::Display)]) {
+    match status {
+        500.. => error_fields_impl,
+        400.. => warn_fields_impl,
+        _ => info_with_fields_impl,
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum CacheStatus {

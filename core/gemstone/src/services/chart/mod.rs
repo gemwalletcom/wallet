@@ -258,12 +258,7 @@ mod tests {
         assert!(!titles(&pending).contains(&GemListRowTitle::MarketCap), "a market the session cannot convert yet is not shown");
         assert!(titles(&pending).contains(&GemListRowTitle::SetPriceAlert), "the rows that need no rate do not wait for it");
         assert!(titles(&shown).contains(&GemListRowTitle::MarketCap));
-        match shown
-            .sections
-            .iter()
-            .flat_map(|section| section.rows())
-            .find(|row| matches!(row, GemListRow::Ranked { title: GemListRowTitle::MarketCap, .. }))
-        {
+        match shown.sections.iter().flat_map(|section| section.rows()).find(|row| matches!(row, GemListRow::Ranked { title: GemListRowTitle::MarketCap, .. })) {
             Some(GemListRow::Ranked { amount, .. }) => assert_eq!(amount.value, 50.0, "the market cap is converted with the session's rate"),
             other => panic!("expected a market cap row, got {other:?}"),
         }

@@ -57,6 +57,7 @@ pub enum TransactionLoadMetadata {
         sender_token_address: Option<String>,
         recipient_token_address: Option<String>,
         sequence: u64,
+        block_timestamp: u64,
     },
     Cosmos {
         account_number: u64,
@@ -91,6 +92,7 @@ pub enum TransactionLoadMetadata {
         sequence: u64,
         block_number: u64,
         is_destination_address_exist: bool,
+        is_destination_tag_required: bool,
     },
     Algorand {
         sequence: u64,
@@ -174,6 +176,13 @@ impl TransactionLoadMetadata {
         }
     }
 
+    pub fn get_block_timestamp(&self) -> Result<u64, Box<dyn std::error::Error + Send + Sync>> {
+        match self {
+            TransactionLoadMetadata::Ton { block_timestamp, .. } => Ok(*block_timestamp),
+            _ => Err("Block timestamp not available for this metadata type".into()),
+        }
+    }
+
     pub fn get_zcash_branch_id(&self) -> Option<u32> {
         let TransactionLoadMetadata::Zcash { branch_id, .. } = self else {
             return None;
@@ -224,6 +233,28 @@ impl TransactionLoadMetadata {
             | TransactionLoadMetadata::Tron { .. }
             | TransactionLoadMetadata::Sui { .. }
             | TransactionLoadMetadata::Hyperliquid { .. } => None,
+        }
+    }
+
+    pub fn is_memo_required(&self) -> bool {
+        match self {
+            TransactionLoadMetadata::Xrp { is_destination_tag_required, .. } => *is_destination_tag_required,
+            TransactionLoadMetadata::None
+            | TransactionLoadMetadata::Bitcoin { .. }
+            | TransactionLoadMetadata::Zcash { .. }
+            | TransactionLoadMetadata::Cardano { .. }
+            | TransactionLoadMetadata::Solana { .. }
+            | TransactionLoadMetadata::Ton { .. }
+            | TransactionLoadMetadata::Cosmos { .. }
+            | TransactionLoadMetadata::Evm { .. }
+            | TransactionLoadMetadata::Near { .. }
+            | TransactionLoadMetadata::Stellar { .. }
+            | TransactionLoadMetadata::Algorand { .. }
+            | TransactionLoadMetadata::Aptos { .. }
+            | TransactionLoadMetadata::Polkadot { .. }
+            | TransactionLoadMetadata::Tron { .. }
+            | TransactionLoadMetadata::Sui { .. }
+            | TransactionLoadMetadata::Hyperliquid { .. } => false,
         }
     }
 

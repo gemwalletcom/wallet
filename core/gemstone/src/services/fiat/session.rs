@@ -60,7 +60,6 @@ pub struct GemFiatOperation {
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemFiatViewState {
     pub quote_type: FiatQuoteType,
-    pub amount: String,
     pub amount_field: GemAmountField,
     pub phase: GemFiatQuotePhase,
     pub provider_rows: Vec<GemProviderRow>,
@@ -203,7 +202,6 @@ impl GemFiatSession {
         let selected_quote_row = self.selected_quote_row(asset_price);
         GemFiatViewState {
             quote_type: operation.quote_type,
-            amount: operation.amount.clone(),
             amount_field: amount_field(),
             phase: operation.phase,
             provider_rows: self.provider_rows(asset_price),
@@ -242,6 +240,10 @@ impl GemFiatSession {
 
     pub fn on_balance_changed(&self, available: GemBigUint) -> GemFiatSession {
         GemFiatSession { available, ..self.clone() }
+    }
+
+    pub fn amount(&self) -> String {
+        self.operation(self.quote_type).amount.clone()
     }
 
     pub fn quote_request(&self) -> Option<GemFiatQuoteRequest> {
@@ -368,8 +370,8 @@ mod tests {
         let session = GemFiatSession::mock(FiatQuoteType::Sell, Some(25));
 
         assert_eq!(session.quote_type, FiatQuoteType::Sell);
-        assert_eq!(session.buy.amount, "50");
-        assert_eq!(session.sell.amount, "25");
+        assert_eq!(session.amount(), "25");
+        assert_eq!(session.on_type_changed(FiatQuoteType::Buy).amount(), "50");
         assert_eq!(
             session.quote_request(),
             Some(GemFiatQuoteRequest {
@@ -516,12 +518,12 @@ mod tests {
             })
             .on_quote_results(GemFiatQuotesResult::mock(vec![
                 FiatQuote {
-                    crypto_amount: 3.0,
-                    ..FiatQuote::mock(FiatProviderName::MoonPay)
-                },
-                FiatQuote {
                     crypto_amount: 1.0,
                     ..FiatQuote::mock(FiatProviderName::Transak)
+                },
+                FiatQuote {
+                    crypto_amount: 3.0,
+                    ..FiatQuote::mock(FiatProviderName::MoonPay)
                 },
             ]));
         assert_eq!(refreshed.selected_quote().map(|quote| quote.crypto_amount), Some(3.0));
@@ -640,7 +642,6 @@ mod tests {
 
         let state = session.view_state(Some(50.0), false, true);
         assert_eq!(state.quote_type, FiatQuoteType::Buy);
-        assert_eq!(state.amount, "100");
         assert_eq!(state.phase, GemFiatQuotePhase::Ready);
         assert_eq!(state.provider_rows.len(), 2);
         assert_eq!(
@@ -682,7 +683,6 @@ mod tests {
     fn test_the_quotes_message_follows_the_phase() {
         let state = |phase| GemFiatViewState {
             quote_type: FiatQuoteType::Buy,
-            amount: String::new(),
             amount_field: amount_field(),
             phase,
             provider_rows: Vec::new(),

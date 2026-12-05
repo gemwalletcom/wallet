@@ -4,15 +4,16 @@ use primitives::Chain;
 use serde::Deserialize;
 
 use super::AllowlistConfig;
-use super::MonitoringConfig;
 use super::url::{Override, Url};
+use super::{ChainMonitoringConfig, MonitoringConfig, UpstreamRequestConfig};
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct ChainConfig {
     pub chain: Chain,
-    pub poll_interval_seconds: Option<u64>,
-    #[serde(default, deserialize_with = "serde_serializers::duration::deserialize_option")]
-    pub latency: Option<Duration>,
+    #[serde(default)]
+    pub monitoring: ChainMonitoringConfig,
+    #[serde(default)]
+    pub request: UpstreamRequestConfig,
     pub overrides: Option<Vec<Override>>,
     pub allowlist: Option<AllowlistConfig>,
     pub urls: Vec<Url>,
@@ -20,11 +21,11 @@ pub struct ChainConfig {
 
 impl ChainConfig {
     pub fn monitoring_interval(&self, monitoring_config: &MonitoringConfig) -> Duration {
-        self.poll_interval_seconds.map(Duration::from_secs).unwrap_or(monitoring_config.interval)
+        self.monitoring.interval.unwrap_or(monitoring_config.interval)
     }
 
     pub fn monitoring_latency(&self, monitoring_config: &MonitoringConfig) -> Option<Duration> {
-        self.latency.or(monitoring_config.trigger.latency)
+        self.monitoring.latency.or(monitoring_config.latency)
     }
 
     pub fn find_override(&self, rpc_method: Option<&str>, request_path: Option<&str>) -> Option<&Override> {
@@ -46,7 +47,10 @@ mod tests {
     #[test]
     fn monitoring_interval_uses_chain_override() {
         let chain_config = ChainConfig {
-            poll_interval_seconds: Some(20),
+            monitoring: ChainMonitoringConfig {
+                interval: Some(Duration::from_secs(20)),
+                ..Default::default()
+            },
             ..ChainConfig::mock(Chain::Ethereum)
         };
         let config = MonitoringConfig {
@@ -69,11 +73,16 @@ mod tests {
     #[test]
     fn monitoring_latency_uses_chain_override() {
         let chain_config = ChainConfig {
-            latency: Some(Duration::from_secs(3)),
+            monitoring: ChainMonitoringConfig {
+                latency: Some(Duration::from_secs(3)),
+                ..Default::default()
+            },
             ..ChainConfig::mock(Chain::Ethereum)
         };
-        let mut config = MonitoringConfig::mock();
-        config.trigger.latency = Some(Duration::from_secs(1));
+        let config = MonitoringConfig {
+            latency: Some(Duration::from_secs(1)),
+            ..MonitoringConfig::mock()
+        };
 
         assert_eq!(chain_config.monitoring_latency(&config), Some(Duration::from_secs(3)));
     }
@@ -81,8 +90,10 @@ mod tests {
     #[test]
     fn monitoring_latency_uses_global_fallback() {
         let chain_config = ChainConfig::mock(Chain::Ethereum);
-        let mut config = MonitoringConfig::mock();
-        config.trigger.latency = Some(Duration::from_secs(1));
+        let config = MonitoringConfig {
+            latency: Some(Duration::from_secs(1)),
+            ..MonitoringConfig::mock()
+        };
 
         assert_eq!(chain_config.monitoring_latency(&config), Some(Duration::from_secs(1)));
     }
@@ -100,7 +111,10 @@ mod tests {
                 rpc_method: Some("eth_sendTransaction".to_string()),
                 path: None,
                 url: "https://tx-relay.example.com".to_string(),
+                headers: None,
                 fallback: true,
+                relay: false,
+                request: Default::default(),
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -114,7 +128,10 @@ mod tests {
                 rpc_method: Some("eth_sendTransaction".to_string()),
                 path: None,
                 url: "https://tx-relay.example.com/tx/submit".to_string(),
+                headers: None,
                 fallback: true,
+                relay: false,
+                request: Default::default(),
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -128,7 +145,10 @@ mod tests {
                 rpc_method: Some("eth_sendTransaction".to_string()),
                 path: None,
                 url: "https://tx-relay.example.com".to_string(),
+                headers: None,
                 fallback: true,
+                relay: false,
+                request: Default::default(),
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -142,7 +162,10 @@ mod tests {
                 rpc_method: None,
                 path: None,
                 url: "https://fallback.example.com/v2/rpc".to_string(),
+                headers: None,
                 fallback: true,
+                relay: false,
+                request: Default::default(),
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -156,7 +179,10 @@ mod tests {
                 rpc_method: None,
                 path: Some("/api/v1/block".to_string()),
                 url: "https://api.example.com/v2/block".to_string(),
+                headers: None,
                 fallback: true,
+                relay: false,
+                request: Default::default(),
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
@@ -164,21 +190,33 @@ mod tests {
     }
 
     #[test]
-    fn find_override_preserves_headers() {
+    fn test_override_sends_only_its_own_headers() {
+        let headers = std::collections::HashMap::from([("Drpc-Key".to_string(), "override-key".to_string())]);
         let chain_config = ChainConfig {
-            overrides: Some(vec![Override {
-                rpc_method: Some("eth_sendTransaction".to_string()),
-                path: None,
-                url: "https://tx-relay.example.com".to_string(),
-                fallback: true,
-            }]),
+            overrides: Some(vec![
+                Override {
+                    rpc_method: Some("trace_call".to_string()),
+                    path: None,
+                    url: "https://trace.example.com".to_string(),
+                    headers: Some(headers.clone()),
+                    fallback: true,
+                    relay: false,
+                    request: Default::default(),
+                },
+                Override {
+                    rpc_method: Some("eth_sendTransaction".to_string()),
+                    path: None,
+                    url: "https://tx-relay.example.com".to_string(),
+                    headers: None,
+                    fallback: true,
+                    relay: false,
+                    request: Default::default(),
+                },
+            ]),
             ..ChainConfig::mock(Chain::Ethereum)
         };
-        let base_url = Url {
-            headers: Some(std::collections::HashMap::from([("x-api-key".to_string(), "test123".to_string())])),
-            ..Url::mock("https://example.com/rpc")
-        };
-        let resolved = chain_config.find_override(Some("eth_sendTransaction"), None).unwrap().url_for(&base_url);
-        assert_eq!(resolved.headers.as_ref().unwrap().get("x-api-key").unwrap(), "test123");
+
+        assert_eq!(chain_config.find_override(Some("trace_call"), None).unwrap().to_url().headers, Some(headers));
+        assert_eq!(chain_config.find_override(Some("eth_sendTransaction"), None).unwrap().to_url().headers, None);
     }
 }

@@ -176,15 +176,6 @@ fn get_event(client: &mut DatabaseClient, event_id: i32) -> Result<RewardEventRo
     dsl::rewards_events.filter(dsl::id.eq(event_id)).select(RewardEventRow::as_select()).first(&mut client.connection)
 }
 
-fn get_events(client: &mut DatabaseClient, username: &str) -> Result<Vec<RewardEventRow>, DieselError> {
-    use crate::schema::rewards_events::dsl;
-    dsl::rewards_events
-        .filter(dsl::username.eq(username))
-        .order(dsl::created_at.desc())
-        .select(RewardEventRow::as_select())
-        .load(&mut client.connection)
-}
-
 fn get_top_referrers_since(client: &mut DatabaseClient, event_types: &[RewardEventType], since: DateTime, limit: i64) -> Result<Vec<(String, i64)>, DieselError> {
     use crate::schema::{rewards, rewards_events};
     use diesel::dsl::count_star;
@@ -341,14 +332,6 @@ impl From<RewardsRow> for RewardsRecord {
     }
 }
 
-fn latest_wallet_device_id(client: &mut DatabaseClient, wallet_id: i32) -> Result<i32, DatabaseError> {
-    device_rows_by_wallet_id(client, wallet_id)?
-        .into_iter()
-        .max_by_key(|device| device.updated_at)
-        .map(|device| device.id)
-        .ok_or_else(|| DatabaseError::Error(format!("Wallet {wallet_id} has no subscribed devices")))
-}
-
 fn referred_username(client: &mut DatabaseClient, wallet_id: i32) -> Result<String, DatabaseError> {
     match find_username(client, UsernameLookup::WalletId(wallet_id))? {
         Some(username) => Ok(username.username),
@@ -359,8 +342,7 @@ fn referred_username(client: &mut DatabaseClient, wallet_id: i32) -> Result<Stri
     }
 }
 
-fn ensure_wallet_reward_identity(client: &mut DatabaseClient, wallet_id: i32) -> Result<RewardIdentityRecord, DatabaseError> {
-    let device_id = latest_wallet_device_id(client, wallet_id)?;
+fn ensure_wallet_reward_identity(client: &mut DatabaseClient, wallet_id: i32, device_id: i32) -> Result<RewardIdentityRecord, DatabaseError> {
     let wallet_address = wallet_row_by_id(client, wallet_id)?.wallet_id.address().to_string();
 
     let username = match find_username(client, UsernameLookup::WalletId(wallet_id))? {
@@ -475,9 +457,9 @@ fn complete_referral(client: &mut DatabaseClient, referred_username: &str) -> Re
 pub trait RewardsRepository {
     fn get_rewards_record(&mut self, username: &str) -> Result<RewardsRecord, DatabaseError>;
     fn get_username_by_wallet_id(&mut self, wallet_id: i32) -> Result<Option<String>, DatabaseError>;
-    fn get_reward_events_by_wallet_id(&mut self, wallet_id: i32) -> Result<Vec<RewardEvent>, DatabaseError>;
     fn get_reward_event(&mut self, event_id: i32) -> Result<RewardEvent, DatabaseError>;
-    fn get_or_add_reward_identity(&mut self, wallet_id: i32) -> Result<RewardIdentityRecord, DatabaseError>;
+    fn get_reward_identity(&mut self, wallet_id: i32) -> Result<RewardIdentityRecord, DatabaseError>;
+    fn get_or_add_reward_identity(&mut self, wallet_id: i32, device_id: i32) -> Result<RewardIdentityRecord, DatabaseError>;
     fn set_username(&mut self, wallet_id: i32, username: &str) -> Result<i32, DatabaseError>;
     fn get_referral_code(&mut self, code: &str) -> Result<Option<String>, DatabaseError>;
     fn get_referrer_info(&mut self, username: &str) -> Result<ReferrerInfo, DatabaseError>;
@@ -517,19 +499,19 @@ impl RewardsRepository for DatabaseClient {
         Ok(find_username(self, UsernameLookup::WalletId(wallet_id))?.map(|username| username.username))
     }
 
-    fn get_reward_events_by_wallet_id(&mut self, wallet_id: i32) -> Result<Vec<RewardEvent>, DatabaseError> {
-        let username = ensure_wallet_reward_identity(self, wallet_id)?;
-        let events = get_events(self, &username.username)?;
-        Ok(events.iter().map(RewardEventRow::as_primitive).collect())
-    }
-
     fn get_reward_event(&mut self, event_id: i32) -> Result<RewardEvent, DatabaseError> {
         let event = require_reward_event(self, event_id)?;
         Ok(event.as_primitive())
     }
 
-    fn get_or_add_reward_identity(&mut self, wallet_id: i32) -> Result<RewardIdentityRecord, DatabaseError> {
-        ensure_wallet_reward_identity(self, wallet_id)
+    fn get_reward_identity(&mut self, wallet_id: i32) -> Result<RewardIdentityRecord, DatabaseError> {
+        let username = require_username(self, UsernameLookup::WalletId(wallet_id))?.username;
+        let wallet_address = wallet_row_by_id(self, wallet_id)?.wallet_id.address().to_string();
+        Ok(RewardIdentityRecord { username, wallet_address })
+    }
+
+    fn get_or_add_reward_identity(&mut self, wallet_id: i32, device_id: i32) -> Result<RewardIdentityRecord, DatabaseError> {
+        ensure_wallet_reward_identity(self, wallet_id, device_id)
     }
 
     fn set_username(&mut self, wallet_id: i32, username: &str) -> Result<i32, DatabaseError> {

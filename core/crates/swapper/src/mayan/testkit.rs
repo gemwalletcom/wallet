@@ -1,9 +1,9 @@
 use super::{
     constants::{MAYAN_MCTP, MAYAN_MCTP_PROGRAM_ID},
-    model::{MayanFastMctpQuote, MayanMctpQuote, MayanQuote, MayanQuoteCommon, MayanSwiftQuote, MayanToken, SolanaClientSwap},
+    model::{MayanFastMctpQuote, MayanMctpQuote, MayanMonoChainQuote, MayanQuote, MayanQuoteCommon, MayanSwiftQuote, MayanToken, SolanaClientSwap},
     wormhole_chain::WormholeChain,
 };
-use primitives::asset_constants::{BASE_USDC_TOKEN_ID, ETHEREUM_USDC_TOKEN_ID, SOLANA_USDC_TOKEN_ID, SUI_USDC_TOKEN_ID};
+use primitives::asset_constants::{BASE_USDC_TOKEN_ID, SOLANA_USDC_TOKEN_ID, SUI_USDC_TOKEN_ID};
 
 impl SolanaClientSwap {
     pub fn mock_usdt() -> Self {
@@ -127,17 +127,13 @@ impl MayanFastMctpQuote {
     }
 
     pub fn mock_evm() -> Self {
-        let mut route = Self::mock();
-        route.common.from_token = MayanToken {
-            contract: ETHEREUM_USDC_TOKEN_ID.to_string(),
-            w_chain_id: 2,
-            decimals: 6,
-            verified_address: None,
-            currency_id: None,
-        };
-        route.common.from_chain = "ethereum".to_string();
-        route.fast_mctp_input_contract = Some(ETHEREUM_USDC_TOKEN_ID.to_string());
-        route
+        let route: MayanQuote = serde_json::from_str(include_str!("test/quote_base_to_arbitrum_usdt_fast_mctp_order.json")).unwrap();
+        route.as_fast_mctp().unwrap().clone()
+    }
+
+    pub fn mock_evm_bridge() -> Self {
+        let route: MayanQuote = serde_json::from_str(include_str!("test/quote_base_to_arbitrum_fast_mctp_bridge.json")).unwrap();
+        route.as_fast_mctp().unwrap().clone()
     }
 
     pub fn mock_evm_to_sui() -> Self {
@@ -156,6 +152,13 @@ impl MayanFastMctpQuote {
     pub fn mock_sui() -> Self {
         let route: MayanQuote = serde_json::from_str(include_str!("test/sui_to_base_fast_mctp.json")).unwrap();
         route.as_fast_mctp().unwrap().clone()
+    }
+}
+
+impl MayanMonoChainQuote {
+    pub fn mock() -> Self {
+        let route: MayanQuote = serde_json::from_str(include_str!("test/quote_hyperevm_to_hypercore_mono_chain.json")).unwrap();
+        route.as_mono_chain().unwrap().clone()
     }
 }
 

@@ -5,12 +5,13 @@ edition = { workspace = true }
 
 [features]
 default = []
-rpc = ["dep:gem_evm", "gem_evm/rpc", "dep:async-trait", "dep:gem_client", "dep:alloy-sol-types", "dep:primitives", "dep:alloy-primitives", "dep:num-bigint", "dep:num-traits"]
+rpc = ["dep:gem_evm", "gem_evm/rpc", "dep:async-trait", "dep:gem_client", "dep:alloy-sol-types", "dep:primitives", "dep:alloy-primitives", "dep:num-bigint", "dep:num-traits", "dep:serde_serializers"]
 chain_integration_tests = ["rpc"]
 
 [dependencies]
 primitives = { path = "../primitives", optional = true }
 gem_evm = { path = "../gem_evm", optional = true }
+serde_serializers = { path = "../serde_serializers", optional = true }
 
 gem_client = { path = "../gem_client", optional = true }
 async-trait = { workspace = true, optional = true }

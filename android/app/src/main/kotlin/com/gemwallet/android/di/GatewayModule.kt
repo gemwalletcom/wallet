@@ -32,7 +32,6 @@ import uniffi.gemstone.GemExplorerService
 import uniffi.gemstone.GemFiatQuoteService
 import uniffi.gemstone.GemFiatQuoteServiceInterface
 import uniffi.gemstone.GemFiatService
-import uniffi.gemstone.GemFiatServiceInterface
 import uniffi.gemstone.GemFiatStore
 import uniffi.gemstone.GemFileStore
 import uniffi.gemstone.GemGateway
@@ -160,10 +159,6 @@ object GatewayModule {
     @Provides
     @Singleton
     fun provideGemFiatService(apiClient: GemstoneDeviceApiClient, assetsService: GemAssetsService, store: GemFiatStore): GemFiatService = GemFiatService(apiClient, assetsService, store)
-
-    @Provides
-    @Singleton
-    fun provideGemFiatServiceInterface(service: GemFiatService): GemFiatServiceInterface = service
 
     @Provides
     fun provideGemFiatQuoteService(

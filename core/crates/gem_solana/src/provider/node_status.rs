@@ -1,16 +1,19 @@
 use async_trait::async_trait;
 use chain_traits::{
-    ChainBalances, ChainToken, ChainTraits,
+    ChainBalances, ChainState, ChainToken, ChainTraits,
     node_check::{ChainNodeStatus, NodeCheckRecorder, NodeCheckReport, NodeCheckRequest, record_node_state},
 };
 use gem_client::Client;
 use primitives::NodeSyncStatus;
-use std::time::Duration;
+use std::{error::Error, time::Duration};
 
-use crate::{USDC_TOKEN_MINT, method, rpc::SolanaProvider};
+use crate::{USDC_TOKEN_MINT, method, models::SingleTransaction, rpc::SolanaProvider};
 
+const GET_ACCOUNT_INFO_CLOCK_CHECK: &str = "getAccountInfo(clock)";
 const GET_TOKEN_ACCOUNTS_BY_OWNER_MINT_CHECK: &str = "getTokenAccountsByOwner(mint)";
 const GET_TOKEN_ACCOUNTS_BY_OWNER_PROGRAM_ID_CHECK: &str = "getTokenAccountsByOwner(programId)";
+const GET_TRANSACTION_PROBE_CHECK: &str = "getTransaction(probe)";
+const LATEST_SIGNATURE_LIMIT: usize = 1;
 
 #[async_trait]
 impl<C: Client + Clone> ChainTraits for SolanaProvider<C> {
@@ -21,13 +24,28 @@ impl<C: Client + Clone> ChainTraits for SolanaProvider<C> {
 
 impl<C: Client + Clone> ChainNodeStatus for SolanaProvider<C> {
     async fn get_node_basic_status(&self, status: &NodeSyncStatus, status_latency: Duration, recorder: NodeCheckRecorder) -> NodeCheckRecorder {
-        record_node_state(self, status, status_latency, Some(self.get_chain().network_id()), recorder, method::GET_GENESIS_HASH, method::GET_SLOT).await
+        record_node_state(self, status, status_latency, Some(self.get_chain().network_id()), recorder, method::GET_GENESIS_HASH, GET_ACCOUNT_INFO_CLOCK_CHECK).await
     }
 
-    async fn get_node_wallet_status(&self, address: &str, _transaction_id: Option<&str>, _block_number: u64, recorder: NodeCheckRecorder) -> NodeCheckRecorder {
+    async fn get_node_wallet_status(&self, address: &str, transaction_id: Option<&str>, _block_number: u64, recorder: NodeCheckRecorder) -> NodeCheckRecorder {
+        let recorder = recorder.record_timed(method::GET_SLOT, self.get_block_latest_number()).await;
         let recorder = recorder
             .record_timed(method::GET_BALANCE, async { self.get_balance_coin(address.to_string()).await.map(|result| result.balance.available) })
             .await;
+        let (recorder, signature) = recorder
+            .record_value_timed(method::GET_SIGNATURES_FOR_ADDRESS, async {
+                let signatures = self.get_signatures_for_address(USDC_TOKEN_MINT, LATEST_SIGNATURE_LIMIT).await?;
+                Ok::<_, Box<dyn Error + Send + Sync>>(signatures.into_iter().next().ok_or("no signatures returned")?.signature)
+            })
+            .await;
+        let recorder = match signature {
+            Some(signature) => recorder.record_available_timed(method::GET_TRANSACTION, get_transaction(self, &signature)).await,
+            None => recorder,
+        };
+        let recorder = match transaction_id {
+            Some(transaction_id) => recorder.record_optional_available_timed(GET_TRANSACTION_PROBE_CHECK, get_transaction(self, transaction_id)).await,
+            None => recorder,
+        };
         let recorder = recorder
             .record_timed(GET_TOKEN_ACCOUNTS_BY_OWNER_PROGRAM_ID_CHECK, async {
                 self.get_balance_assets(address.to_string()).await.map(|assets| assets.map_or(0, |assets| assets.len()))
@@ -52,4 +70,8 @@ impl<C: Client + Clone> ChainNodeStatus for SolanaProvider<C> {
             .record_timed(method::GET_MULTIPLE_ACCOUNTS, async { self.get_multiple_accounts(vec![USDC_TOKEN_MINT.to_string()]).await.map(|result| result.value.len()) })
             .await
     }
+}
+
+async fn get_transaction<C: Client + Clone>(provider: &SolanaProvider<C>, signature: &str) -> Result<SingleTransaction, Box<dyn Error + Send + Sync>> {
+    Ok(provider.get_transaction(signature).await?.ok_or("transaction not found")?)
 }

@@ -244,6 +244,7 @@ mod tests {
             sender_token_address: None,
             recipient_token_address: None,
             sequence: 1,
+            block_timestamp: 0,
         };
         let input = SignerInput::new(input, TransactionFee::mock());
 
@@ -450,6 +451,7 @@ mod tests {
                 sequence: 32_268_248,
                 block_number: 32_268_269,
                 is_destination_address_exist: true,
+                is_destination_tag_required: false,
             },
         );
 
@@ -483,6 +485,7 @@ mod tests {
                 sequence: 32_268_248,
                 block_number: 32_268_269,
                 is_destination_address_exist: true,
+                is_destination_tag_required: false,
             },
         );
 

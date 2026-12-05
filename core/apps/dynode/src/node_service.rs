@@ -3,7 +3,7 @@ use std::{collections::HashMap, iter, sync::Arc};
 use bytes::Bytes;
 use chain_providers::BroadcastProviders;
 use futures::future::join_all;
-use gem_tracing::{DurationMs, info_with_fields};
+use gem_tracing::{DurationMs, info_with_fields, log_with_fields};
 use http_server::method_label;
 use primitives::{Chain, ResponseError, ResponseResult, response::ErrorDetail};
 use reqwest::StatusCode;
@@ -22,6 +22,8 @@ use crate::metrics::Metrics;
 use crate::monitoring::NodeMonitor;
 use crate::proxy::constants::JSON_CONTENT_TYPE;
 use crate::proxy::proxy_request::ProxyRequest;
+use crate::proxy::request_url::BroadcastUpstream;
+use crate::proxy::response_log;
 use crate::proxy::{CacheStatus, ProxyRequestService, ProxyResponse};
 use crate::webhook::DynodeBroadcastWebhookClient;
 
@@ -81,14 +83,16 @@ impl NodeService {
         let chain = request.chain;
         let _inflight = self.metrics.track_node_inflight(chain);
         let route = self.route(request);
-        let mut remote_host = None;
+        let mut broadcast_upstream = None;
         let parts = route.as_ref().and_then(|_| self.batch_parts(request));
         let result = match (route.as_deref(), parts) {
             (Some(route), Some(parts)) => self.proxy_batch_parts(request, &parts, route).await,
-            (route, _) => self.proxy_request_to_node(request, route, &mut remote_host).await,
+            (route, _) => self.proxy_request_to_node(request, route, &mut broadcast_upstream).await,
         };
-        if request.is_broadcast(&self.broadcast_providers) {
-            self.metrics.record_transaction_broadcast(request, &result, &self.broadcast_providers, remote_host.as_deref().unwrap_or("unknown"));
+        let is_relay_answer = result.is_ok() && broadcast_upstream.as_ref().is_some_and(|upstream| upstream.relay);
+        if request.is_broadcast(&self.broadcast_providers) && !is_relay_answer {
+            let remote_host = broadcast_upstream.as_ref().map_or("unknown", |upstream| upstream.host.as_str());
+            self.metrics.record_transaction_broadcast(request, &result, &self.broadcast_providers, remote_host);
         }
         let status = result.as_ref().map_or(StatusCode::INTERNAL_SERVER_ERROR.as_u16(), |response| response.status);
         let route = route.as_deref().unwrap_or(REJECTED_ROUTE);
@@ -113,7 +117,7 @@ impl NodeService {
         BatchPart::merge(request, parts, &responses)
     }
 
-    async fn proxy_request_to_node(&self, request: &ProxyRequest, route: Option<&str>, broadcast_host: &mut Option<String>) -> Result<ProxyResponse, BoxError> {
+    async fn proxy_request_to_node(&self, request: &ProxyRequest, route: Option<&str>, broadcast_upstream: &mut Option<BroadcastUpstream>) -> Result<ProxyResponse, BoxError> {
         Self::log_incoming_request(request);
 
         let chain_config = self.get_chain_config(request)?;
@@ -124,9 +128,9 @@ impl NodeService {
             return self.node_not_found_response(request);
         };
         let upstreams = Upstream::plan(request, chain_config, &urls, &self.retry_config);
-        if let ([upstream], [active_url]) = (upstreams.as_slice(), urls.as_slice()) {
-            let url = upstream.request_url(request, active_url)?;
-            return self.proxy.forward_request(request, &url, route, broadcast_host).await;
+        if let ([upstream], [_]) = (upstreams.as_slice(), urls.as_slice()) {
+            let url = upstream.request_url(request, chain_config)?;
+            return self.proxy.forward_request(request, &url, route, broadcast_upstream).await;
         }
 
         let retry_enabled = self.retry_config.enabled;
@@ -137,7 +141,7 @@ impl NodeService {
         let max_attempts = upstreams.len();
 
         for (index, upstream) in upstreams.into_iter().enumerate() {
-            let upstream_url = upstream.request_url(request, &urls[0]);
+            let upstream_url = upstream.request_url(request, chain_config);
             let remote_host = upstream_url.as_ref().ok().and_then(|url| url.url.host_str()).unwrap_or("unknown").to_string();
             if index == 0 {
                 original_host.clone_from(&remote_host);
@@ -155,7 +159,7 @@ impl NodeService {
                 );
             }
             let result = match upstream_url {
-                Ok(url) => self.proxy.forward_request(request, &url, route, broadcast_host).await,
+                Ok(url) => self.proxy.forward_request(request, &url, route, broadcast_upstream).await,
                 Err(error) => Err(error.into()),
             };
             match result {
@@ -334,7 +338,8 @@ impl NodeService {
         let remote_host = host.unwrap_or("none");
         let latency = DurationMs(request.elapsed());
         let status = error.status().as_u16();
-        info_with_fields!(
+        log_with_fields!(
+            response_log(status),
             "Proxy response",
             id = request_id,
             chain = chain,
@@ -400,7 +405,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_broadcast_host_tracks_final_attempt_and_override() {
+    async fn test_broadcast_upstream_tracks_final_attempt_override_and_relay() {
         for (urls, override_url, expected) in [
             (vec![], None, None),
             (vec!["http://127.0.0.1:9/secret-key"], None, Some("127.0.0.1")),
@@ -416,7 +421,10 @@ mod tests {
                         rpc_method: Some("eth_sendRawTransaction".to_string()),
                         path: None,
                         url: url.to_string(),
+                        headers: None,
                         fallback: true,
+                        relay: false,
+                        request: Default::default(),
                     }]
                 }),
                 ..ChainConfig::mock(Chain::Ethereum)
@@ -426,10 +434,49 @@ mod tests {
                 ..NodeService::mock(config)
             };
             let request = ProxyRequest::mock_jsonrpc(Chain::Ethereum, "eth_sendRawTransaction");
-            let mut remote_host = None;
-            let _ = service.proxy_request_to_node(&request, Some(RPC_ROUTE), &mut remote_host).await;
-            assert_eq!(remote_host.as_deref(), expected);
+            let mut broadcast_upstream = None;
+            let _ = service.proxy_request_to_node(&request, Some(RPC_ROUTE), &mut broadcast_upstream).await;
+            assert_eq!(broadcast_upstream, expected.map(|host| BroadcastUpstream { host: host.to_string(), relay: false }));
         }
+
+        let relay = NodeService::mock(ChainConfig {
+            urls: vec![Url {
+                relay: true,
+                ..Url::mock("http://127.0.0.1:9")
+            }],
+            ..ChainConfig::mock(Chain::Ethereum)
+        });
+        let request = ProxyRequest::mock_jsonrpc(Chain::Ethereum, "eth_sendRawTransaction");
+        let mut broadcast_upstream = None;
+        let _ = relay.proxy_request_to_node(&request, Some(RPC_ROUTE), &mut broadcast_upstream).await;
+        assert_eq!(broadcast_upstream, Some(BroadcastUpstream { host: "127.0.0.1".to_string(), relay: true }));
+    }
+
+    #[tokio::test]
+    async fn test_relay_broadcast_counts_only_when_the_relay_does_not_answer() {
+        let prefix = "dynode_transaction_broadcasts_total{";
+        let counted = |service: &NodeService| service.metrics.get_metrics().lines().filter(|line| line.starts_with(prefix) && !line.ends_with(" 0")).count();
+        let request = ProxyRequest::mock_jsonrpc(Chain::Ethereum, "eth_sendRawTransaction");
+
+        let answered = NodeService::mock(ChainConfig {
+            urls: vec![Url {
+                relay: true,
+                ..Url::mock(&spawn_node("relay").await)
+            }],
+            ..ChainConfig::mock(Chain::Ethereum)
+        });
+        let _ = answered.proxy_request(&request).await;
+        assert_eq!(counted(&answered), 0);
+
+        let unreachable = NodeService::mock(ChainConfig {
+            urls: vec![Url {
+                relay: true,
+                ..Url::mock("http://127.0.0.1:9")
+            }],
+            ..ChainConfig::mock(Chain::Ethereum)
+        });
+        let _ = unreachable.proxy_request(&request).await;
+        assert_eq!(counted(&unreachable), 1);
     }
 
     #[tokio::test]
@@ -441,7 +488,10 @@ mod tests {
                 rpc_method: Some("getTransaction".to_string()),
                 path: None,
                 url: "http://127.0.0.1:9".to_string(),
+                headers: None,
                 fallback,
+                relay: false,
+                request: Default::default(),
             }]),
             ..ChainConfig::mock(Chain::Solana)
         };
@@ -468,7 +518,10 @@ mod tests {
                 rpc_method: Some("getProgramAccounts".to_string()),
                 path: None,
                 url: url.to_string(),
+                headers: None,
                 fallback: false,
+                relay: false,
+                request: Default::default(),
             }]),
             ..ChainConfig::mock(Chain::Solana)
         };

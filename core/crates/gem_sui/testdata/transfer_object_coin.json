@@ -1,0 +1,42 @@
+{
+  "digest": "EosWwJthH71sEsi8ocnAbT53LNmdo6fAqxrz9i6gS5Lp",
+  "sender": "0x204034556683bfd223c62edd67fec690b1fdf385ae00cad12aed50b4663614c2",
+  "effects": {
+    "gasUsed": {
+      "computationCost": "1000000",
+      "storageCost": "6095200",
+      "storageRebate": "4772323",
+      "nonRefundableStorageFee": "477"
+    },
+    "status": {
+      "status": "success"
+    },
+    "gasObject": {
+      "owner": {
+        "AddressOwner": "0x204034556683bfd223c62edd67fec690b1fdf385ae00cad12aed50b4663614c2"
+      }
+    }
+  },
+  "move_call_packages": [
+    "0x0000000000000000000000000000000000000000000000000000000000000002",
+    "0x0000000000000000000000000000000000000000000000000000000000000002"
+  ],
+  "balanceChanges": [
+    {
+      "owner": {
+        "AddressOwner": "0x14f577c80dbbc27e0f3e2e3bfc8de12dd5e67c1d02ebc356c8a86cf4f6c11063"
+      },
+      "coinType": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+      "amount": "10000000"
+    },
+    {
+      "owner": {
+        "AddressOwner": "0x204034556683bfd223c62edd67fec690b1fdf385ae00cad12aed50b4663614c2"
+      },
+      "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+      "amount": "-2322877"
+    }
+  ],
+  "events": [],
+  "timestampMs": "1795802506121"
+}

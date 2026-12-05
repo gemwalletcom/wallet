@@ -7,16 +7,8 @@ use primitives::AssetBalance;
 
 use crate::{
     provider::balances_mapper::{map_balance_assets, map_balance_coin, map_balance_tokens},
-    rpc::{XrpClient, client::is_account_not_found},
+    rpc::{XrpClient, client::default_if_account_not_found},
 };
-
-fn default_if_account_not_found<T: Default>(result: Result<T, Box<dyn Error + Send + Sync>>) -> Result<T, Box<dyn Error + Send + Sync>> {
-    match result {
-        Ok(value) => Ok(value),
-        Err(error) if is_account_not_found(&*error) => Ok(T::default()),
-        Err(error) => Err(error),
-    }
-}
 
 impl<C: Client + Clone> XrpClient<C> {
     pub async fn has_trust_line(&self, address: &str, token_id: &str) -> Result<bool, Box<dyn Error + Send + Sync>> {
@@ -28,7 +20,7 @@ impl<C: Client + Clone> XrpClient<C> {
 #[async_trait]
 impl<C: Client + Clone> ChainBalances for XrpClient<C> {
     async fn get_balance_coin(&self, address: String) -> Result<AssetBalance, Box<dyn Error + Sync + Send>> {
-        let account = default_if_account_not_found(self.get_account_info(&address).await)?;
+        let account = default_if_account_not_found(self.get_account_info(&address).await.map(|result| result.account_data))?;
         let base_reserve = self.get_chain().account_activation_fee().unwrap_or(0) as u64;
         let owner_reserve = self.get_chain().token_activation_fee().unwrap_or(0) as u64;
 

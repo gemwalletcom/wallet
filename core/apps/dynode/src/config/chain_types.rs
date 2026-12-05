@@ -5,7 +5,6 @@ use serde::Deserialize;
 
 use crate::jsonrpc_types::RequestType;
 
-use super::allowlist::unlisted_route;
 use super::cache::ContractCacheConfig;
 use super::{AllowlistConfig, CacheRule, CacheRules, ChainConfig};
 
@@ -17,14 +16,24 @@ pub struct ChainTypesConfig {
 
 impl ChainTypesConfig {
     pub fn route(&self, chain_config: &ChainConfig, request_type: &RequestType) -> Option<String> {
-        if let Some(allowlist) = chain_config.allowlist.as_ref() {
-            return allowlist.route(request_type);
+        let allowlists = self.allowlists(chain_config);
+        if allowlists.iter().all(|allowlist| allowlist.is_empty()) {
+            return Some(request_type.route());
         }
+        allowlists.into_iter().find_map(|allowlist| allowlist.route(request_type))
+    }
 
-        match self.chain_types.get(&chain_config.chain.chain_type()) {
-            Some(config) => config.route(chain_config.chain, request_type),
-            None => Some(unlisted_route(request_type)),
+    fn allowlists<'a>(&'a self, chain_config: &'a ChainConfig) -> Vec<&'a AllowlistConfig> {
+        if let Some(allowlist) = chain_config.allowlist.as_ref() {
+            return vec![allowlist];
         }
+        let Some(config) = self.chain_types.get(&chain_config.chain.chain_type()) else {
+            return Vec::new();
+        };
+        [config.policy.allowlist.as_ref(), config.chains.get(&chain_config.chain).and_then(|policy| policy.allowlist.as_ref())]
+            .into_iter()
+            .flatten()
+            .collect()
     }
 
     pub(crate) fn cache_rules(&self, chain: Chain) -> Option<CacheRules> {
@@ -47,25 +56,6 @@ struct ChainTypeConfig {
     chains: HashMap<Chain, ChainPolicyConfig>,
 }
 
-impl ChainTypeConfig {
-    fn route(&self, chain: Chain, request_type: &RequestType) -> Option<String> {
-        let allowlists = [self.policy.allowlist.as_ref(), self.chains.get(&chain).and_then(|config| config.allowlist.as_ref())];
-        let mut has_rules = false;
-
-        for allowlist in allowlists.into_iter().flatten() {
-            if allowlist.is_empty() {
-                continue;
-            }
-            has_rules = true;
-            if let Some(route) = allowlist.route(request_type) {
-                return Some(route);
-            }
-        }
-
-        (!has_rules).then(|| unlisted_route(request_type))
-    }
-}
-
 #[derive(Debug, Clone, Deserialize)]
 struct ChainPolicyConfig {
     allowlist: Option<AllowlistConfig>,
@@ -81,6 +71,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+    use crate::config::RPC_ROUTE;
     use primitives::Chain;
     use serde_json::json;
 
@@ -136,8 +127,11 @@ mod tests {
         }))
         .unwrap();
 
-        assert!(config.route(&ChainConfig::mock(Chain::Tron), &RequestType::mock_jsonrpc("unknown_method")).is_some());
-        assert!(config.route(&ChainConfig::mock(Chain::Solana), &RequestType::mock_jsonrpc("unknown_method")).is_some());
+        let block = RequestType::from_request("GET", "/v1/blocks/by_height/1215808983?with_transactions=true".to_string(), Bytes::new());
+
+        assert_eq!(config.route(&ChainConfig::mock(Chain::Tron), &RequestType::mock_jsonrpc("unknown_method")).as_deref(), Some(RPC_ROUTE));
+        assert_eq!(config.route(&ChainConfig::mock(Chain::Solana), &RequestType::mock_jsonrpc("unknown_method")).as_deref(), Some(RPC_ROUTE));
+        assert_eq!(config.route(&ChainConfig::mock(Chain::Aptos), &block).as_deref(), Some("/v1/blocks/by_height/1215808983?with_transactions=true"));
     }
 
     #[test]

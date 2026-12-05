@@ -222,7 +222,7 @@ extension ConfirmTransferSceneViewModel {
         return .error(
             title: Localized.Errors.errorOccurred,
             error: error,
-            onInfoAction: confirmation.errorInfo(error: error).map { info in { [weak self] in self?.isPresentingSheet = .info(info.infoSheet) } },
+            onInfoAction: confirmation.errorInfo(error: error).map { _ in { [weak self] in self?.onSelectListError(error: error) } },
         )
     }
 }
@@ -258,7 +258,7 @@ extension ConfirmTransferSceneViewModel {
             return assetIds
         }.first
         guard let assetIds else { return }
-        isPresentingSheet = .paymentAsset(.payment(assetIds))
+        isPresentingSheet = .paymentAsset(.payment(assetIds: assetIds))
     }
 
     public func selectPaymentAsset(_ asset: Asset) {
@@ -327,8 +327,8 @@ extension ConfirmTransferSceneViewModel {
 
     private func onStateChange(state: ConfirmTransferState) {
         viewState = confirmation.viewState(screen: state.screen)
-        guard state.screen.presentsSheet(), let error = state.loadError else { return }
-        onSelectListError(error: error)
+        guard let sheet = viewState.sheet else { return }
+        isPresentingSheet = .info(sheet.infoSheet)
     }
 
     func changeFeeSelection(_ selection: GemConfirmFeeSelection) {
@@ -361,10 +361,12 @@ extension ConfirmTransferSceneViewModel {
         Task {
             do {
                 let result = try await submit(request: request)
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
                 onComplete?(result)
             } catch GemConfirmError.Cancelled {
                 state.screen = state.screen.onExecuteCancelled()
             } catch {
+                UINotificationFeedbackGenerator().notificationOccurred(.error)
                 let error = error.toConfirmError()
                 state.screen = state.screen.onExecuteFailed(error: error)
                 isPresentingAlertMessage = AlertMessage(title: Localized.Errors.transferError, message: error.display().localizedDescription)

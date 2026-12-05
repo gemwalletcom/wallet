@@ -78,11 +78,12 @@ fn transfer_fee(asset_subtype: AssetSubtype, memo: Option<&str>, recipient_token
 #[async_trait]
 impl<C: Client> ChainTransactionLoad for TonClient<C> {
     async fn get_transaction_preload(&self, input: TransactionPreloadInput) -> Result<TransactionLoadMetadata, Box<dyn Error + Sync + Send>> {
-        let (wallet_info, (sender_token_address, recipient_token_address)) = futures::try_join!(self.get_wallet_information(input.sender_address.clone()), self.jetton_wallet_addresses(&input))?;
+        let (wallet_info, master_head, (sender_token_address, recipient_token_address)) = futures::try_join!(self.get_wallet_information(input.sender_address.clone()), self.get_master_head(), self.jetton_wallet_addresses(&input))?;
         Ok(TransactionLoadMetadata::Ton {
             sender_token_address,
             recipient_token_address,
             sequence: wallet_info.seqno.unwrap_or(0) as u64,
+            block_timestamp: master_head.last.gen_utime,
         })
     }
 

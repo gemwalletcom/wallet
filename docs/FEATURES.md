@@ -170,19 +170,22 @@ Core's session-wide method list, consumed by both platform approval paths and by
 
 ## Security providers
 
-Security checks cover malicious addresses, address poisoning, websites, and tokens. Core confirmation requests transaction scans only for `Transfer`, `Swap`, `TokenApprove`, `Generic`, and `Payment` inputs. All other input types skip the scan API entirely. Staking requests from older clients still use local security checks only on the backend. Each check type has a backend flag, `scanTypeEnable.address`, `scanTypeEnable.address_poisoning`, `scanTypeEnable.website`, and `scanTypeEnable.asset` (default `true`); a disabled type still runs and is recorded, but never blocks and does not count toward a complete scan. A locally verified destination on the matching chain skips provider checks after local fraud and token checks pass. Cross-chain address-name fallbacks do not carry verification. Transaction providers have independent `scanProviderEnable.internal`, `scanProviderEnable.goplus`, `scanProviderEnable.hashdit`, and `scanProviderEnable.tronscan` flags (default `true`). The API reads all of these flags through its 60-second config cache, so a change applies within a minute without a restart.
+Security checks cover malicious addresses, address poisoning, websites, and tokens. Core confirmation requests transaction scans only for `Transfer`, `Swap`, `TokenApprove`, `Generic`, and `Payment` inputs. All other input types skip the scan API entirely. Staking requests from older clients still use local security checks only on the backend. Each check type has a backend flag, `scanTypeEnable.address`, `scanTypeEnable.address_poisoning`, `scanTypeEnable.website`, and `scanTypeEnable.asset` (default `true`); a disabled type still runs and is recorded, but never blocks and does not count toward a complete scan. A locally verified destination on the matching chain skips provider checks after local fraud and token checks pass. Cross-chain address-name fallbacks do not carry verification. Transaction providers have independent `scanProviderEnable.internal`, `scanProviderEnable.blockscout`, `scanProviderEnable.goplus`, `scanProviderEnable.hashdit`, and `scanProviderEnable.tronscan` flags (default `true`). The API reads all of these flags through its 60-second config cache, so a change applies within a minute without a restart.
 
 The internal provider blocks manually flagged addresses, exact website hosts in `scan_websites`, and spam-ranked assets. Unlisted websites still need a remote website provider for a complete scan.
+
+Blockscout's address poisoning check reads the recipient's scam badge (`is_scam`) on the Blockscout API through the indexer's `blockscout` settings. It does not compare the recipient with the sender's history, so it flags only addresses Blockscout has already marked.
 
 | Provider | Address security | Address poisoning | Website security | Token security |
 | --- | --- | --- | :---: | --- |
 | Internal | Manual address blocks | ❌ | Manual host blocks | Spam-ranked assets |
+| [Blockscout](../core/crates/security/src/providers/blockscout/provider.rs) | ❌ | [EVM subset](../core/crates/security/src/providers/blockscout/mapper.rs) | ❌ | ❌ |
 | [GoPlus](../core/crates/security/src/providers/goplus/provider.rs) | [EVM subset](../core/crates/security/src/providers/goplus/mapper.rs), Tron | ❌ | ❌ | [EVM subset](../core/crates/security/src/providers/goplus/mapper.rs), Tron |
 | [HashDit](../core/crates/security/src/providers/hashdit/provider.rs) | [EVM subset](../core/crates/security/src/providers/hashdit/mapper.rs) | [EVM subset](../core/crates/security/src/providers/hashdit/mapper.rs), Tron | ✅ | [EVM subset](../core/crates/security/src/providers/hashdit/mapper.rs), Solana |
 | [Jupiter](../core/crates/security/src/providers/jupiter/provider.rs) | ❌ | ❌ | ❌ | Solana |
 | [Tronscan](../core/crates/security/src/providers/tronscan/provider.rs) | Tron | ❌ | ❌ | Tron |
 
-<sub>Reviewed 2026-09-10. Sources: [provider factory](../core/crates/security/src/factory.rs), [HashDit chain mapping](../core/crates/security/src/providers/hashdit/mapper.rs), [HashDit Address Security](https://docs.hashdit.io/api-reference/endpoint/address-security-v2/supported-chains), [Address Poisoning](https://docs.hashdit.io/api-reference/endpoint/address-poisoning/supported-chains), [Domain Security](https://docs.hashdit.io/api-reference/endpoint/domain-security), and [Solana Token Security](https://docs.hashdit.io/api-reference/endpoint/solana-token-security).</sub>
+<sub>Reviewed 2026-09-10. Sources: [provider factory](../core/crates/security/src/factory.rs), [HashDit chain mapping](../core/crates/security/src/providers/hashdit/mapper.rs), [Blockscout chain mapping](../core/crates/security/src/providers/blockscout/mapper.rs), [Blockscout address](https://docs.blockscout.com/api-reference/addresses/retrieve-detailed-information-about-a-specific-address-or-contract), [HashDit Address Security](https://docs.hashdit.io/api-reference/endpoint/address-security-v2/supported-chains), [Address Poisoning](https://docs.hashdit.io/api-reference/endpoint/address-poisoning/supported-chains), [Domain Security](https://docs.hashdit.io/api-reference/endpoint/domain-security), and [Solana Token Security](https://docs.hashdit.io/api-reference/endpoint/solana-token-security).</sub>
 
 ## Transaction-indexing providers
 
@@ -249,6 +252,33 @@ The table lists backend address-history providers by chain. Chains marked unsupp
 | Arc | [Blockscout](../core/crates/gem_evm/src/rpc/blockscout.rs), [Alchemy](../core/crates/gem_evm/src/rpc/alchemy.rs) |
 
 <sub>Reviewed 2026-09-17. External method references: [Blockscout PRO chains](https://docs.blockscout.com/devs/pro-api) · [Blockscout transactions](https://docs.blockscout.com/api-reference/get-address-transactions) · [Blockscout token transfers](https://docs.blockscout.com/api-reference/get-address-token-transfers) · [Blockscout token balances](https://docs.blockscout.com/api-reference/get-all-tokens-balances-for-the-address) · [Ankr Advanced API](https://www.ankr.com/docs/advanced-api/overview/) · [Etherscan transactions](https://docs.etherscan.io/api-reference/endpoint/txlist) · [Etherscan token transfers](https://docs.etherscan.io/api-reference/endpoint/tokentx) · [Etherscan chains](https://docs.etherscan.io/supported-chains) · [Routescan API](https://docs.routescan.io/) · [ZKsync Explorer API](https://docs.zksync.io/zksync-era/tooling/block-explorers) · [Alchemy Transfers API](https://www.alchemy.com/docs/reference/transfers-api-quickstart) · [Sui GraphQL](https://docs.sui.io/develop/accessing-data/graphql/graphql-rpc) · [TronGrid account transactions](https://developers.tron.network/reference/get-transaction-info-by-account-address) · [TronGrid TRC-20 transactions](https://developers.tron.network/reference/get-trc20-transaction-info-by-account-address) · [Algorand Indexer](https://dev.algorand.co/reference/rest-api/indexer/).</sub>
+
+## Multi-transfer transactions
+
+One transaction can pay several recipients. Core keeps one record per hash with every transfer in `TransactionAssetTransfersMetadata`, each wallet sees only its own transfer, and storage keeps only the transfers to or from subscribed addresses. UTXO chains list their recipients as outputs instead. The exchange column lists the exchanges whose withdrawals were seen using that shape.
+
+| Chains | Shape | Exchanges seen sending it | Status | Core mapping |
+| --- | --- | --- | :---: | --- |
+| Bitcoin | Outputs to several addresses | Binance, OKX, Bybit, KuCoin, Gate, Bitget, HTX | ✅ | [UTXO projection](../core/crates/primitives/src/transaction.rs) |
+| Litecoin | Outputs to several addresses | Binance, OKX, Bybit, KuCoin, Gate | ✅ | [UTXO projection](../core/crates/primitives/src/transaction.rs) |
+| Dogecoin | Outputs to several addresses | OKX, Gate, HTX, Bybit, occasionally | ✅ | [UTXO projection](../core/crates/primitives/src/transaction.rs) |
+| Bitcoin Cash, Dash, Zcash | Outputs to several addresses | Not sampled | ✅ | [UTXO projection](../core/crates/primitives/src/transaction.rs) |
+| Cardano | Outputs to several addresses | None seen | ✅ | [Cardano](../core/crates/gem_cardano/src/provider/transactions_mapper.rs) |
+| EVM chains | ERC-20 transfers from the sender, its payout contract or its smart account | Coinbase on Ethereum and Base; Binance on Ethereum, Base, Polygon and Arbitrum; MEXC on Ethereum. None seen on BNB Chain | ✅ | [EVM](../core/crates/gem_evm/src/rpc/mapper.rs) |
+| Ethereum, Base | Native coin paid by a contract's internal calls | Coinbase, for single withdrawals too | ❌ | [EVM](../core/crates/gem_evm/src/rpc/mapper.rs) |
+| Solana | Several System transfers, or several SPL token transfers | Binance (45% of its withdrawals), Bitget | ✅ | [Solana](../core/crates/gem_solana/src/provider/transaction_mapper.rs) |
+| Tron | A contract paying several TRC-20 transfers | None seen | ❌ | [Tron](../core/crates/gem_tron/src/provider/transactions_mapper.rs) |
+| TON | One wallet message per recipient, including highload wallets | Binance, Bybit, MEXC, Bitget | ✅ | [TON](../core/crates/gem_ton/src/provider/transactions_mapper.rs) |
+| Polkadot | `utility.batch`, `batchAll` or `forceBatch` of balance transfers | Binance and one unlabeled exchange | ✅ | [Polkadot](../core/crates/gem_polkadot/src/provider/transactions_mapper.rs) |
+| Aptos | `batch_transfer_fungible_assets` | Binance, for single withdrawals too | ✅ | [Aptos](../core/crates/gem_aptos/src/provider/transactions_mapper.rs) |
+| Sui | One programmable transaction paying several recipients | Binance, OKX, Bybit | ✅ | [Sui](../core/crates/gem_sui/src/provider/transactions_mapper.rs) |
+| NEAR | Several NEP-141 transfers | None seen | ✅ | [NEAR](../core/crates/gem_near/src/rpc/mapper/fungible_token.rs) |
+| Stellar | Several payment operations | None seen; payout apps and custodians use it | ✅ | [Stellar](../core/crates/gem_stellar/src/provider/transactions_mapper.rs) |
+| Cosmos chains | `MsgMultiSend`, or several `MsgSend` | None seen | ❌ | [Cosmos](../core/crates/gem_cosmos/src/provider/transactions_mapper.rs) |
+| XRP Ledger | Batch, where each inner payment has its own hash | None seen | ➖ | [XRP](../core/crates/gem_xrp/src/provider/transactions_mapper.rs) |
+| Algorand | Groups, where each member has its own id | None seen | ➖ | [Algorand](../core/crates/gem_algorand/src/provider/transactions_mapper.rs) |
+
+<sub>Reviewed 2026-11-28. Exchanges: the latest outgoing transactions of the publicly labeled hot wallets of Binance, Coinbase, OKX, Bybit, Kraken, Bitget, KuCoin, Gate, MEXC, HTX, Upbit and Crypto.com, sampled on each chain where a label exists. "None seen" means no sampled wallet sent that shape.</sub>
 
 ## Swap providers
 
@@ -405,3 +435,4 @@ This backlog only includes gaps that apply to an existing Gem chain, an active p
 | Chainflip | Support swaps from Bitcoin; currently destination-only | Bitcoin | <sub>[source-chain guard](../core/crates/swapper/src/chainflip/provider.rs) · [Core asset mapping](../core/crates/swapper/src/chainflip/client/model.rs) · [provider chains](https://docs.chainflip.io/protocol/supported-chains-assets/chains-assets)</sub> | 🏗️ |
 | NEAR Intents | Support HyperCore destinations with explicit perps balance handling | HyperCore | <sub>[Core mapping](../core/crates/swapper/src/near_intents/assets.rs) · [HyperCore payouts](https://docs.near-intents.org/integration/distribution-channels/1click-api/hyperliquid)</sub> | 🏗️ |
 | Bridgers | Expand chain support | Ethereum, Solana, Bitcoin, Litecoin and Dogecoin as source, Unichain, ZKsync, Tron | <sub>[Core mapping](../core/crates/swapper/src/bridgers/asset.rs) · [live token API](https://api.bridgers.xyz/api/exchangeRecord/getToken)</sub> | 🏗️ |
+| Transactions | Record native coin paid by a contract's internal calls | Ethereum, Base | <sub>[Core mapper](../core/crates/gem_evm/src/rpc/mapper.rs) · [Multi-transfer transactions](#multi-transfer-transactions)</sub> | 🏗️ |

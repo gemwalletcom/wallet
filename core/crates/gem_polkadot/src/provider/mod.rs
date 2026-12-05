@@ -4,6 +4,7 @@ pub mod preload;
 pub mod request_classifier;
 pub mod staking;
 pub mod state;
+pub mod state_mapper;
 pub mod testkit;
 pub mod token;
 pub mod transaction_broadcast;

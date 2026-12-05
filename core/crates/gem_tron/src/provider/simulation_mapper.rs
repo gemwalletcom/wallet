@@ -9,7 +9,7 @@ use primitives::{
 use crate::TransactionApproval;
 use crate::address::TronAddress;
 use crate::models::{TriggerConstantContractResponse, TronRpcError};
-use crate::provider::balance_diff::token_balance_deltas;
+use crate::provider::balance_diff::balance_deltas;
 use crate::transaction::TronContract;
 
 pub fn map_simulation_result(owner: &TronAddress, response: &TriggerConstantContractResponse, call_value: Option<u64>) -> SimulationResult {
@@ -133,18 +133,11 @@ fn lock_time_field(lock_period: u64) -> SimulationPayloadField {
 }
 
 fn map_balance_changes(owner: &TronAddress, response: &TriggerConstantContractResponse, call_value: Option<u64>) -> Vec<SimulationBalanceChange> {
-    let mut changes = Vec::new();
-    if let Some(value) = call_value.filter(|value| *value > 0) {
-        changes.push(SimulationBalanceChange::new(AssetId::from_chain(Chain::Tron), -BigInt::from(value)));
-    }
-
-    changes.extend(
-        token_balance_deltas(response.logs.as_deref().unwrap_or_default(), owner)
-            .into_iter()
-            .filter(|(_, delta)| !delta.is_zero())
-            .map(|(token, delta)| SimulationBalanceChange::new(AssetId::from_token(Chain::Tron, &token), delta)),
-    );
-
+    let mut changes: Vec<SimulationBalanceChange> = balance_deltas(owner, call_value, response.logs.as_deref().unwrap_or_default(), &response.internal_transactions)
+        .into_iter()
+        .filter(|(_, delta)| !delta.is_zero())
+        .map(|(token, delta)| SimulationBalanceChange::new(AssetId::from(Chain::Tron, token), delta))
+        .collect();
     changes.sort_by_key(|change| change.asset_id.to_string());
     changes
 }
@@ -343,6 +336,22 @@ mod tests {
             vec![
                 SimulationBalanceChange::new(AssetId::from_chain(Chain::Tron), BigInt::from(-1_000_000)),
                 SimulationBalanceChange::new(AssetId::from_token(Chain::Tron, &output_token), BigInt::from(329_114)),
+            ]
+        );
+    }
+
+    #[test]
+    fn test_map_simulation_result_swap_to_trx_paid_by_internal_transaction() {
+        let response: TriggerConstantContractResponse = serde_json::from_str(include_str!("../../testdata/trigger_constant_contract_swap_to_trx.json")).unwrap();
+        let owner = TronAddress::from_hex_or_base58("41f3f5ee71405bf6635825d9dca5629e5a5c10cded").unwrap();
+
+        let result = map_simulation_result(&owner, &response, None);
+
+        assert_eq!(
+            result.balance_changes,
+            vec![
+                SimulationBalanceChange::new(AssetId::from_chain(Chain::Tron), BigInt::from(672_286_436)),
+                SimulationBalanceChange::new(AssetId::from_token(Chain::Tron, "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"), BigInt::from(-200_000_000)),
             ]
         );
     }

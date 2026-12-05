@@ -1,5 +1,6 @@
 use std::error::Error;
 
+use alloy_primitives::Bytes;
 use async_trait::async_trait;
 use gem_client::Client;
 use gem_evm::rpc::parsers::ProtocolParser;
@@ -7,6 +8,7 @@ use gem_evm::rpc::{EthereumClient, EvmFeeCalculator, EvmStakingClient};
 use gem_evm::transaction_params::TransactionParams;
 use num_bigint::BigInt;
 use primitives::{AssetBalance, AssetId, Balance, Chain, DelegationBase, DelegationValidator, StakeType};
+use serde_serializers::u64_from_str;
 
 use crate::constants::STAKING_LENS_CONTRACT;
 use crate::encode::{decode_apys, decode_balance, decode_delegations, decode_validators, encode_apys, encode_balance, encode_delegations, encode_stake, encode_validators};
@@ -22,11 +24,11 @@ impl<C: Client + Clone> MonadStakingClient<C> {
         Self { client }
     }
 
-    async fn call_lens(&self, data: Vec<u8>) -> Result<Vec<u8>, Box<dyn Error + Sync + Send>> {
+    async fn call_lens(&self, data: Vec<u8>) -> Result<Bytes, Box<dyn Error + Sync + Send>> {
         self.client.eth_call(STAKING_LENS_CONTRACT, &data).await
     }
 
-    async fn call_delegations(&self, address: &str) -> Result<Vec<u8>, Box<dyn Error + Sync + Send>> {
+    async fn call_delegations(&self, address: &str) -> Result<Bytes, Box<dyn Error + Sync + Send>> {
         self.call_lens(encode_delegations(address)?).await
     }
 }
@@ -47,7 +49,7 @@ impl<C: Client + Clone> EvmStakingClient for MonadStakingClient<C> {
     }
 
     async fn get_staking_delegations(&self, address: &str) -> Result<Vec<DelegationBase>, Box<dyn Error + Sync + Send>> {
-        if self.client.get_nonce(address).await? == 0 {
+        if u64_from_str(&self.client.get_transaction_count(address).await?)? == 0 {
             return Ok(vec![]);
         }
         let positions = decode_delegations(&self.call_delegations(address).await?)?;

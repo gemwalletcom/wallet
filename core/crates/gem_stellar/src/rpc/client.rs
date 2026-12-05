@@ -1,12 +1,11 @@
 use std::error::Error;
 
-use crate::models::account::Account;
-use crate::models::common::{Embedded, StellarAsset, StellarEmbedded};
+use crate::models::AccountResult;
+use crate::models::common::{Embedded, StellarAsset};
 use crate::models::fee::StellarFees;
 use crate::models::node::NodeStatus;
 use crate::models::path::{StellarPaymentPath, StrictSendPathsQuery};
 use crate::models::transaction::{Payment, PaymentsQuery, StellarTransactionBroadcast, StellarTransactionStatus};
-use crate::models::{AccountEmpty, AccountResult};
 use crate::rpc::target::HorizonTarget;
 
 use chain_traits::{ChainPerpetual, ChainProvider, ChainSimulation, ChainStaking, ChainTraits};
@@ -57,7 +56,7 @@ impl<C: Client> StellarClient<C> {
         Ok(self.client.post(HorizonTarget::SubmitTransaction, &encode_transaction_data(data)).await?)
     }
 
-    pub async fn get_assets_by_issuer(&self, issuer: &str) -> Result<StellarEmbedded<StellarAsset>, Box<dyn Error + Send + Sync>> {
+    pub async fn get_assets_by_issuer(&self, issuer: &str) -> Result<Embedded<StellarAsset>, Box<dyn Error + Send + Sync>> {
         Ok(self
             .client
             .get(HorizonTarget::GetAssets {
@@ -67,27 +66,12 @@ impl<C: Client> StellarClient<C> {
             .await?)
     }
 
-    pub async fn get_account(&self, account_id: String) -> Result<AccountResult<Account>, Box<dyn Error + Send + Sync>> {
+    pub async fn get_account<A: DeserializeOwned + Send>(&self, account_id: String) -> Result<AccountResult<A>, Box<dyn Error + Send + Sync>> {
         Ok(self.get_or_not_found(HorizonTarget::GetAccount { address: account_id }).await?)
     }
 
-    pub async fn account_exists(&self, address: &str) -> Result<bool, Box<dyn Error + Send + Sync>> {
-        let account = self.get_or_not_found::<AccountEmpty>(HorizonTarget::GetAccount { address: address.to_string() }).await?;
-        Ok(match account {
-            AccountResult::Found(account) => account.id.is_some(),
-            AccountResult::NotFound => false,
-        })
-    }
-
-    pub async fn destination_exists(&self, destination: Option<&str>) -> Result<bool, Box<dyn Error + Send + Sync>> {
-        match destination {
-            Some(destination) => self.account_exists(destination).await,
-            None => Ok(false),
-        }
-    }
-
-    pub async fn get_strict_send_paths(&self, query: StrictSendPathsQuery) -> Result<Vec<StellarPaymentPath>, Box<dyn Error + Send + Sync>> {
-        Ok(self.client.get::<Embedded<StellarPaymentPath>>(HorizonTarget::GetStrictSendPaths { query }).await?._embedded.records)
+    pub async fn get_strict_send_paths(&self, query: StrictSendPathsQuery) -> Result<Embedded<StellarPaymentPath>, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.get(HorizonTarget::GetStrictSendPaths { query }).await?)
     }
 
     pub async fn get_account_payments(&self, account_id: String) -> Result<AccountResult<Embedded<Payment>>, Box<dyn Error + Send + Sync>> {
@@ -108,23 +92,21 @@ impl<C: Client> StellarClient<C> {
             .await?)
     }
 
-    pub async fn get_block_payments(&self, block_number: u64, limit: usize, cursor: Option<String>) -> Result<Vec<Payment>, Box<dyn Error + Send + Sync>> {
+    pub async fn get_block_payments(&self, block_number: u64, limit: usize, cursor: Option<String>) -> Result<Embedded<Payment>, Box<dyn Error + Send + Sync>> {
         Ok(self
             .client
-            .get::<Embedded<Payment>>(HorizonTarget::GetLedgerPayments {
+            .get(HorizonTarget::GetLedgerPayments {
                 ledger: block_number,
                 query: PaymentsQuery::page(limit, cursor),
             })
-            .await?
-            ._embedded
-            .records)
+            .await?)
     }
 
     pub async fn get_block_payments_all(&self, block_number: u64) -> Result<Vec<Payment>, Box<dyn Error + Send + Sync>> {
         let mut results: Vec<Payment> = Vec::new();
         let mut cursor: Option<String> = None;
         loop {
-            let payments = self.get_block_payments(block_number, PAGE_LIMIT, cursor).await?;
+            let payments = self.get_block_payments(block_number, PAGE_LIMIT, cursor).await?._embedded.records;
             results.extend(payments.clone());
             cursor = payments.last().map(|x| x.id.clone());
 
@@ -157,6 +139,7 @@ mod tests {
     use gem_client::{CONTENT_TYPE, ContentType};
 
     use super::*;
+    use crate::models::AccountEmpty;
 
     #[tokio::test]
     async fn test_broadcast_transaction() {
@@ -173,13 +156,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_account_exists() {
+    async fn test_get_account() {
         let client = StellarClient::new(MockClient::new().with_get(|path| match path {
             "/accounts/GFUNDED" => Ok(br#"{"id":"GFUNDED"}"#.to_vec()),
             _ => Err(ClientError::Http { status: 404, body: Vec::new() }),
         }));
 
-        assert!(client.account_exists("GFUNDED").await.unwrap());
-        assert!(!client.account_exists("GEMPTY").await.unwrap());
+        assert_eq!(client.get_account::<AccountEmpty>("GFUNDED".to_string()).await.unwrap(), AccountResult::Found(AccountEmpty { id: Some("GFUNDED".to_string()) }));
+        assert_eq!(client.get_account::<AccountEmpty>("GEMPTY".to_string()).await.unwrap(), AccountResult::NotFound);
     }
 }

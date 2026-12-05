@@ -1,4 +1,4 @@
 pub mod client;
-mod target;
+pub(crate) mod target;
 
 pub use client::StellarClient;

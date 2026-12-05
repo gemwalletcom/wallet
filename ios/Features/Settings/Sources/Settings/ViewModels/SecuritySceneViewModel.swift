@@ -64,7 +64,7 @@ public extension SecuritySceneViewModel {
             input: GemSecurityInput(
                 authenticationEnabled: isEnabled,
                 authenticationName: authenticationName,
-                lockPeriod: storedLockPeriod.title,
+                lockPeriod: storedLockPeriod,
             ),
         )
     }

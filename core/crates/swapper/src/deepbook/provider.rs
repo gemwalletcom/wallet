@@ -4,7 +4,7 @@ use super::{
     tx_builder,
 };
 use crate::{
-    Binding, QuoteDataInput, ProviderType, Quote, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperQuoteData,
+    Binding, ProviderType, Quote, QuoteDataInput, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperQuoteData,
     sui_swap::{self, coin_type, discovery_pairs, fee_side, is_move_abort, route_paths, upgraded_error},
 };
 use async_trait::async_trait;
@@ -72,7 +72,7 @@ impl Swapper for Deepbook {
             .map_err(SwapperError::transaction_error)?;
         let referral_fee = quote.request.on_chain_referral_fee();
 
-        sui_swap::build_quote_data(&self.sui_client, transaction.gas_coin_total, |gas_budget| {
+        sui_swap::build_quote_data(&self.sui_client, quote, &transaction, |gas_budget| {
             tx_builder::build_swap_transaction(quote, &route, &referral_fee, &transaction.with_gas_budget(gas_budget), &input_coins)
         })
         .await
@@ -89,7 +89,7 @@ mod swap_integration_tests {
     use super::*;
     use crate::{SwapperQuoteAsset, cetus_clmm::CetusClmm, models::Options, rank_quotes, testkit::TEST_SUI_WALLET};
     use gem_reqwest::NativeProvider;
-    use gem_sui::coin_type_matches;
+    use gem_sui::{coin_type_matches, rpc::mapper::map_simulated_transaction};
     use num_bigint::Sign;
     use primitives::{
         asset_constants::{SUI_USDC_TOKEN_ID, SUI_WAL_TOKEN_ID},
@@ -121,7 +121,12 @@ mod swap_integration_tests {
             };
             let quote = provider.get_quote(&request).await?;
             let quote_data = provider.get_quote_data(&quote, QuoteDataInput::None).await?;
-            let simulated = provider.sui_client.simulate_encoded_transaction(&quote_data.data).await.map_err(SwapperError::transaction_error)?;
+            let simulated = provider
+                .sui_client
+                .simulate_encoded_transaction(&quote_data.data)
+                .await
+                .and_then(map_simulated_transaction)
+                .map_err(SwapperError::transaction_error)?;
             let gem_fee_paid = simulated.balance_changes.iter().any(|change| {
                 change.address.as_deref() == Some(SUI_REFERRAL_ADDRESS)
                     && change.coin_type.as_deref().is_some_and(|coin| coin_type_matches(coin, &coin_type(fee_asset)))

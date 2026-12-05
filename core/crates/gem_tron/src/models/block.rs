@@ -1,18 +1,17 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct TronBlock {
-    #[serde(rename = "block_header")]
-    pub block_header: TronHeaderRawData,
+pub struct Block {
+    pub block_header: BlockHeader,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct TronHeaderRawData {
-    pub raw_data: TronHeader,
+pub struct BlockHeader {
+    pub raw_data: BlockHeaderData,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct TronHeader {
+pub struct BlockHeaderData {
     pub number: u64,
     pub version: u64,
     #[serde(rename = "txTrieRoot")]

@@ -11,8 +11,8 @@ use primitives::{
 
 use super::model::{
     GemAmountSign, GemHeaderAmount, GemSwapAgain, GemSwapProgress, GemSwapProgressRow, GemSwapProgressStep, GemTransactionAmount, GemTransactionBadge, GemTransactionDetailItem, GemTransactionDetailRow, GemTransactionDetailRows,
-    GemTransactionDetails, GemTransactionFeeRow, GemTransactionFilter, GemTransactionHeader, GemTransactionHeaderAction, GemTransactionHeaderKind, GemTransactionParticipantRole, GemTransactionRow,
-    GemTransactionRowSubtitle, GemTransactionRowValue, GemTransactionStateTone, GemTransactionStatus, GemTransactionSubtitle, GemTransactionTitle, GemTransactionValue,
+    GemTransactionDetails, GemTransactionFeeRow, GemTransactionFilter, GemTransactionHeader, GemTransactionHeaderAction, GemTransactionHeaderKind, GemTransactionParticipantRole, GemTransactionRow, GemTransactionRowSubtitle,
+    GemTransactionRowValue, GemTransactionStateTone, GemTransactionStatus, GemTransactionSubtitle, GemTransactionTitle, GemTransactionValue,
 };
 use crate::address_formatter::format_address;
 use crate::config::image::GemImage;
@@ -142,6 +142,7 @@ pub fn participant(extended: &TransactionExtended, link: impl FnOnce(&str) -> Bl
             address.clone(),
             name.as_ref().map(|name| name.name.as_str()),
             &link(&address),
+            AddressFormatStyle::Medium,
         )
     })
 }
@@ -205,7 +206,10 @@ pub fn detail_rows(extended: &TransactionExtended, wallet_type: WalletType, part
         resource: resource(transaction),
         rate: swap_rate(extended),
         pnl: details.pnl.map(GemFormattedNumber::signed_usd),
-        price: details.price.map(|price| perpetual_rules::display_price(&extended.asset, price)),
+        price: details
+            .price
+            .zip(extended.asset.chain().perpetual_provider())
+            .map(|(price, provider)| perpetual_rules::display_price(&provider, &extended.asset, price)),
         fee_row: fee_row(&fee, currency),
         fee,
         explorer,
@@ -379,8 +383,11 @@ fn row_subtitle(item: &TransactionListItem) -> GemTransactionRowSubtitle {
         },
         GemTransactionSubtitle::ToResource { resource } => GemTransactionRowSubtitle::ToResource { resource },
         GemTransactionSubtitle::FromResource { resource } => GemTransactionRowSubtitle::FromResource { resource },
-        GemTransactionSubtitle::Price { value } => GemTransactionRowSubtitle::Price {
-            price: perpetual_rules::display_price(&item.asset, value),
+        GemTransactionSubtitle::Price { value } => match item.asset.chain().perpetual_provider() {
+            Some(provider) => GemTransactionRowSubtitle::Price {
+                price: perpetual_rules::display_price(&provider, &item.asset, value),
+            },
+            None => GemTransactionRowSubtitle::None,
         },
     }
 }
@@ -1061,7 +1068,7 @@ mod tests {
         let link = |address: &str| BlockExplorerLink::mock_with_address(address);
 
         let unnamed = participant(&extended, link).expect("a transfer has a participant");
-        let short = format_address(&unnamed.address, Some(extended.transaction.asset_id.chain), AddressFormatStyle::Short);
+        let short = format_address(&unnamed.address, Some(extended.transaction.asset_id.chain), AddressFormatStyle::Medium);
         assert_ne!(short, unnamed.address, "an unnamed participant reads short on both apps");
         assert_eq!(unnamed.text, GemLocalizedText::Text { text: short.clone() });
         assert_eq!(unnamed.short_address, None);
@@ -1473,6 +1480,7 @@ mod tests {
 
         let pending = TransactionExtended {
             assets: vec![Asset::mock_eth(), Asset::mock_btc()],
+            confirmation_eta_seconds: Some(90),
             ..TransactionExtended::mock_transaction(Transaction::mock_swap_with_provider(TransactionState::Pending, Some("near_intents")))
         };
         assert_eq!(
@@ -1526,7 +1534,10 @@ mod tests {
         });
         assert_eq!(provider_contract, Some(Some("0xrouter".to_string())), "a router contract is the address the provider row opens");
 
-        let mut open = TransactionExtended::mock_transaction(Transaction::mock_with_state(TransactionType::PerpetualOpenPosition, TransactionState::Confirmed, TransactionDirection::Outgoing));
+        let mut open = TransactionExtended {
+            asset: Asset::mock_perpetual(),
+            ..TransactionExtended::mock_transaction(Transaction::mock_with_state(TransactionType::PerpetualOpenPosition, TransactionState::Confirmed, TransactionDirection::Outgoing))
+        };
         open.transaction.metadata = Some(
             serde_json::to_value(TransactionPerpetualMetadata {
                 pnl: -3.5,
@@ -1542,7 +1553,8 @@ mod tests {
             "a perpetual has no participant and shows its pnl and price after the network"
         );
 
-        let status = detail_items(detail_sections(&detail_rows(&transfer, WalletType::Multicoin, None, BlockExplorerLink::mock_with_address("tx"), Currency::USD)).remove(1)).remove(1)
+        let status = detail_items(detail_sections(&detail_rows(&transfer, WalletType::Multicoin, None, BlockExplorerLink::mock_with_address("tx"), Currency::USD)).remove(1))
+            .remove(1)
             .row
             .clone();
         assert_eq!(

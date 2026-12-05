@@ -5,13 +5,11 @@ import Foundation
 import func Gemstone.applicationConnectionRow
 import struct Gemstone.GemConnectionRow
 import enum Gemstone.GemListRow
-import enum Gemstone.GemServiceError
 import struct Gemstone.GemSignMessagePreview
 import protocol Gemstone.GemSignMessageServiceProtocol
 import struct Gemstone.GemSimulationValue
 import struct Gemstone.GemValueHeader
 import struct Gemstone.GemWalletConnectMessageRequest
-import func Gemstone.signerFailure
 import GemstonePrimitives
 import Localization
 import Primitives
@@ -129,17 +127,7 @@ public final class SignMessageSceneViewModel {
                 onComplete()
             } catch {
                 isSigning = false
-                guard let error = error as? GemServiceError else {
-                    isPresentingAlertMessage = AlertMessage(error: error)
-                    return
-                }
-                switch signerFailure(error: error.text()) {
-                case let .retry(text):
-                    isPresentingAlertMessage = AlertMessage(title: Localized.Errors.errorOccurred, message: text.text)
-                case .reject:
-                    confirmTransferDelegate(.failure(error))
-                    onComplete()
-                }
+                isPresentingAlertMessage = AlertMessage(title: Localized.Errors.errorOccurred, error: error)
             }
         }
     }

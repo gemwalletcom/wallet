@@ -4,6 +4,7 @@ pub mod preload;
 pub mod preload_mapper;
 pub mod request_classifier;
 pub mod state;
+pub mod state_mapper;
 #[cfg(all(test, feature = "chain_integration_tests"))]
 pub mod testkit;
 pub mod token;

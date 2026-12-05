@@ -3,7 +3,7 @@ use std::error::Error;
 use std::sync::Arc;
 
 use crate::ConfigCacher;
-use cacher::{CacherClient, PerpetualAddressTier};
+use cacher::CacherClient;
 use chain_providers::ChainProviders;
 use chain_traits::TransactionsRequest;
 use config_keys::ConfigParamKey;
@@ -32,8 +32,8 @@ impl PerpetualPositionObserver {
     }
 
     pub async fn observe_active(&self) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        let active = self.addresses.addresses(self.chain, PerpetualAddressTier::Active).await?;
-        let priority = self.addresses.addresses(self.chain, PerpetualAddressTier::Priority).await?;
+        let active = self.addresses.active_addresses(self.chain).await?;
+        let priority = self.addresses.priority_addresses(self.chain).await?;
         let excluded: HashSet<&str> = priority.iter().map(String::as_str).collect();
         let addresses: Vec<_> = active.into_iter().filter(|a| !excluded.contains(a.as_str())).collect();
 
@@ -41,7 +41,7 @@ impl PerpetualPositionObserver {
     }
 
     pub async fn observe_priority(&self) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        let addresses = self.addresses.addresses(self.chain, PerpetualAddressTier::Priority).await?;
+        let addresses = self.addresses.priority_addresses(self.chain).await?;
 
         self.observe_addresses("priority", &addresses).await
     }

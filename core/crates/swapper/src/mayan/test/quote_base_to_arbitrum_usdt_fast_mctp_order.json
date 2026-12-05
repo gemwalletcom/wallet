@@ -1,0 +1,30 @@
+{
+  "type": "FAST_MCTP",
+  "effectiveAmountIn64": "100000000",
+  "expectedAmountOut": 99.300858,
+  "minAmountOut": 98.307849,
+  "gasDrop": 0,
+  "etaSeconds": 35,
+  "fromToken": {
+    "contract": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+    "wChainId": 30,
+    "decimals": 6
+  },
+  "toToken": {
+    "contract": "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9",
+    "wChainId": 23,
+    "decimals": 6
+  },
+  "fromChain": "base",
+  "toChain": "arbitrum",
+  "slippageBps": 100,
+  "deadline64": "1796133179",
+  "referrerBps": 50,
+  "redeemRelayerFee": 0.133707,
+  "refundRelayerFee64": "37824",
+  "hasAuction": true,
+  "fastMctpMayanContract": "0xC1062b7C5Dc8E4b1Df9F200fe360cDc0eD6e7741",
+  "fastMctpInputContract": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "fastMctpMinFinality": 1,
+  "circleMaxFee64": "14301"
+}

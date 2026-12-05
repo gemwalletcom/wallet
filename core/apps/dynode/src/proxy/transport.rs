@@ -53,6 +53,7 @@ pub(crate) async fn send(client: &Client, request: Request) -> Result<ProxyRespo
 #[cfg(test)]
 mod tests {
     use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderValue};
+    use tokio::io::AsyncReadExt;
     use tokio::net::TcpListener;
 
     use super::*;
@@ -61,16 +62,13 @@ mod tests {
     async fn test_send_reports_closed_connection_without_url() {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
-        tokio::spawn(async move {
-            let (socket, _) = listener.accept().await.unwrap();
-            socket.readable().await.unwrap();
-            socket.try_read(&mut [0; 1024]).unwrap();
-        });
+        let server = tokio::spawn(async move { listener.accept().await.unwrap().0.read(&mut [0; 1024]).await.unwrap() });
         let client = Client::new();
         let request = client.get(format!("http://{address}/secret-key?apikey=secret")).build().unwrap();
 
         let error = send(&client, request).await.err().unwrap();
 
+        assert!(server.await.unwrap() > 0);
         assert_eq!(error.to_string(), "transport cause=connection closed before message completed");
     }
 

@@ -1,26 +1,30 @@
 use std::error::Error;
 
 use async_trait::async_trait;
-use chain_traits::ChainState;
+use chain_traits::{ChainState, node_check::NodeCheckRecorder};
 use gem_client::Client;
-use primitives::NodeSyncStatus;
+use primitives::{DateTime, NodeSyncStatus};
 
+use crate::method;
 use crate::provider::state_mapper;
 use crate::rpc::XrpClient;
 
 #[async_trait]
 impl<C: Client + Clone> ChainState for XrpClient<C> {
     async fn get_chain_id(&self) -> Result<Option<String>, Box<dyn Error + Sync + Send>> {
-        Ok(self.get_server_info().await?.network_id.map(|network_id| network_id.to_string()))
+        Ok(self.get_server_info().await?.info.network_id.map(|network_id| network_id.to_string()))
     }
 
     async fn get_block_latest_number(&self) -> Result<u64, Box<dyn Error + Sync + Send>> {
-        Ok(self.get_latest_validated_ledger().await?.ledger_index)
+        state_mapper::map_validated_ledger_index(&self.get_latest_validated_ledger().await?)
     }
 
     async fn get_node_status(&self) -> Result<NodeSyncStatus, Box<dyn Error + Sync + Send>> {
-        let ledger_info = self.get_latest_validated_ledger().await?;
-        state_mapper::map_node_status(&ledger_info)
+        state_mapper::map_node_status(&self.get_latest_validated_ledger().await?, DateTime::now())
+    }
+
+    async fn record_chain_checks(&self, _address: &str, recorder: NodeCheckRecorder) -> NodeCheckRecorder {
+        recorder.record_timed(method::FEE, async { self.get_fees().await.map(|fees| fees.drops.minimum_fee) }).await
     }
 }
 
@@ -31,7 +35,6 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::method;
 
     #[tokio::test]
     async fn test_get_chain_id_reads_the_network_id_and_stays_unset_when_the_server_omits_it() {
@@ -54,6 +57,7 @@ mod tests {
             Ok(json!({
                 "ledger_index": 80123456,
                 "validated": true,
+                "ledger": {"close_time": 849571480},
                 "status": "success"
             }))
         }));
@@ -63,6 +67,7 @@ mod tests {
             Ok(json!({
                 "ledger_index": 80123457,
                 "validated": false,
+                "ledger": {"close_time": 849571480},
                 "status": "success"
             }))
         }));
@@ -90,7 +95,7 @@ mod chain_integration_tests {
     async fn test_get_xrp_latest_validated_block() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let client = create_xrp_test_client();
         let block_number = client.get_block_latest_number().await?;
-        let ledger = client.get_block_transactions(block_number).await?;
+        let ledger = client.get_block_transactions(block_number).await?.ledger;
 
         assert!(block_number > 80_000_000, "XRP ledger index should be above 80M, got: {}", block_number);
         assert_eq!(ledger.ledger_index, block_number);

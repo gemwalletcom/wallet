@@ -8,9 +8,9 @@ use crate::{
     client_factory::create_sui_client,
     route_cache::DiscoveryCache,
     route_path::RoutePath,
-    sui_swap::{MoveAbort, discovery_pairs, lookup_pools, route_paths},
+    sui_swap::{MoveAbort, discovery_pairs, inspect_transaction, lookup_pools, route_paths},
 };
-use gem_sui::{EMPTY_ADDRESS, SuiClient, coin_type_matches, models::InspectResult};
+use gem_sui::{SuiClient, coin_type_matches, models::InspectResult};
 use std::sync::Arc;
 
 const MISSING_POOL: MoveAbort = (MODULE_FACTORY, FUNCTION_POOL_SIMPLE_INFO, 10);
@@ -194,7 +194,7 @@ impl CetusClmm {
     }
 
     async fn inspect_quote(&self, transaction: Vec<u8>) -> Result<InspectResult, SwapperError> {
-        let result = self.sui_client.inspect_transaction_block(EMPTY_ADDRESS, &transaction).await.map_err(SwapperError::compute_quote_error)?;
+        let result = inspect_transaction(&self.sui_client, &transaction).await?;
         if let Some(error) = result.error.as_deref() {
             return Err(SwapperError::ComputeQuoteError(format!("Cetus CLMM quote simulation failed: {error}")));
         }

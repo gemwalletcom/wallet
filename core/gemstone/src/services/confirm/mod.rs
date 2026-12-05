@@ -115,7 +115,7 @@ impl GemConfirmService {
         let fee_rates = rules::signed_fee_rates(network_rates, transfer.base_fee_increase_percent());
         let simulation = simulation?;
 
-        rules::validate_scan(scan.as_ref(), transfer.recipient.memo.as_deref(), &symbol)?;
+        rules::validate_recipient(scan.as_ref(), metadata.is_memo_required(), transfer.recipient.memo.as_deref(), &symbol)?;
 
         let selected = options.fee_selection.select_fee_rate(&fee_rates)?;
         let load = if rules::is_signature_only(&transfer.input_type) {
@@ -172,6 +172,10 @@ impl GemConfirmService {
 impl GemConfirmService {
     async fn ensure_simulation_assets(&self, asset_ids: Vec<AssetId>) -> Result<Vec<AssetBasic>, crate::services::error::GemServiceError> {
         self.assets.ensure_simulation_assets(asset_ids).await
+    }
+
+    async fn asset_basics(&self, asset_ids: Vec<AssetId>) -> Result<Vec<AssetBasic>, crate::services::error::GemServiceError> {
+        self.assets.asset_basics(asset_ids).await
     }
 
     pub async fn fee_assets(&self, wallet_id: WalletId, chain: Chain, currency: Currency) -> Result<Vec<GemFeeAsset>, GemConfirmError> {

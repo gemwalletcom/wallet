@@ -1,5 +1,5 @@
 use super::{client::Hyperion, model::token_metadata, tx_builder};
-use crate::{Binding, QuoteDataInput, ProviderType, Quote, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperQuoteData, fees::FeeSide};
+use crate::{Binding, ProviderType, Quote, QuoteDataInput, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperQuoteData, fees::FeeSide};
 use async_trait::async_trait;
 use gem_client::Client;
 use num_bigint::BigUint;

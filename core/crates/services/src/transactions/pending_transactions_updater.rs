@@ -128,12 +128,12 @@ impl PendingTransactionsUpdater {
         let transaction_id = TransactionId::new(chain, identifier.to_string());
 
         if pending_transaction_expired(expires_at, now) {
-            info_with_fields!("pending expired", chain = chain.as_ref(), identifier = identifier, elapsed = elapsed);
+            info_with_fields!("pending expired", chain = chain.as_ref(), hash = identifier, elapsed = elapsed);
             return Ok(true);
         }
 
         if self.repository.get_transaction_exists(transaction_id).await? {
-            info_with_fields!("pending exists", chain = chain.as_ref(), identifier = identifier);
+            info_with_fields!("pending complete", chain = chain.as_ref(), hash = identifier, source = "parser", elapsed = elapsed);
             self.metrics.record_completion(TransactionQueue::Pending, TransactionQueueGroup::new(chain, None), None, elapsed_duration);
             return Ok(true);
         }
@@ -141,16 +141,30 @@ impl PendingTransactionsUpdater {
         let start = Instant::now();
         match self.providers.get_transaction_by_hash(TransactionIdRequest::new(chain, identifier.to_string(), None)).await {
             Ok(Some(transaction)) => {
-                info_with_fields!("pending loaded", chain = chain.as_ref(), identifier = identifier, elapsed = elapsed, latency = DurationMs(start.elapsed()));
+                let state = transaction.state;
+                let message = if state.is_completed() { "pending complete" } else { "pending waiting" };
+                info_with_fields!(
+                    message,
+                    chain = chain.as_ref(),
+                    hash = identifier,
+                    source = "node",
+                    state = state.as_ref(),
+                    elapsed = elapsed,
+                    latency = DurationMs(start.elapsed())
+                );
                 self.stream_producer.publish_transactions(TransactionsPayload::new_with_notify(chain, vec![], vec![transaction])).await?;
+                if state.is_completed() {
+                    self.metrics.record_completion(TransactionQueue::Pending, TransactionQueueGroup::new(chain, None), None, elapsed_duration);
+                    return Ok(true);
+                }
                 Ok(false)
             }
             Ok(None) => {
-                info_with_fields!("pending waiting", chain = chain.as_ref(), identifier = identifier, latency = DurationMs(start.elapsed()));
+                info_with_fields!("pending waiting", chain = chain.as_ref(), hash = identifier, elapsed = elapsed, latency = DurationMs(start.elapsed()));
                 Ok(false)
             }
             Err(error) => {
-                error_with_fields!("pending error", &*error, chain = chain.as_ref(), identifier = identifier, latency = DurationMs(start.elapsed()));
+                error_with_fields!("pending error", &*error, chain = chain.as_ref(), hash = identifier, elapsed = elapsed, latency = DurationMs(start.elapsed()));
                 Ok(pending_transaction_error_expired(elapsed_duration, self.config.error_max_age(chain)))
             }
         }

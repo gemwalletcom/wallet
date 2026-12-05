@@ -1,6 +1,6 @@
 use crate::model::WorkerService;
 use config_keys::{ConfigKey, ConfigParamKey};
-use primitives::{Chain, FiatProviderName, FiatRateProvider, ListProviderName, OptionStringExt, PlatformStore, PriceProvider};
+use primitives::{Chain, FiatProviderName, FiatRateProvider, ListProviderName, OptionStringExt, PerpetualProvider, PlatformStore, PriceProvider};
 use services::ConfigCacher;
 use std::error::Error;
 use std::time::Duration;
@@ -50,6 +50,12 @@ where
 }
 
 impl JobLabel for Chain {
+    fn job_label(&self) -> String {
+        self.as_ref().to_string()
+    }
+}
+
+impl JobLabel for PerpetualProvider {
     fn job_label(&self) -> String {
         self.as_ref().to_string()
     }

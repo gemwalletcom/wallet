@@ -8,23 +8,23 @@ use crate::duration_formatter::GemDurationPart;
 use crate::formatted_number::{GemFormattedNumber, GemValueTone};
 use crate::models::copy::{GemCopy, GemCopyKind, address_copy};
 use crate::models::custom_types::GemBigInt;
-use crate::services::assets::icon::GemAssetIcon;
 use crate::models::state::GemListPhase;
+use crate::services::assets::icon::GemAssetIcon;
 use crate::services::contact::model::GemAvatar;
 use crate::services::currency::GemCurrencyRow;
-use crate::services::stake::GemValidatorRow;
-use crate::services::price_alert::rules::GemPriceAlertItem;
-use crate::services::node::model::{GemExplorerRow, GemNodeRow};
-use crate::services::recipient::model::GemRecipientRow;
-use crate::services::transactions::model::GemTransactionDetailItem;
-use crate::services::wallet_connect::GemConnection;
 use crate::services::error::GemServiceError;
 use crate::services::localization::GemLocalizedText;
+use crate::services::node::model::{GemExplorerRow, GemNodeRow};
+use crate::services::price_alert::rules::GemPriceAlertItem;
+use crate::services::recipient::model::GemRecipientRow;
 use crate::services::service_status::GemLatencyStatus;
+use crate::services::stake::GemValidatorRow;
 use crate::services::swap::GemAssetRate;
 use crate::services::transactions::GemTransactionStateTone;
+use crate::services::transactions::model::GemTransactionDetailItem;
 use crate::services::transfer::GemRecipient;
 use crate::services::wallet::model::{GemWalletPlaceholder, GemWalletRow};
+use crate::services::wallet_connect::GemConnection;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum GemListSectionTitle {
@@ -232,6 +232,7 @@ pub enum GemInfoTopic {
     FundingApr,
     StakeApr { chain: Chain },
     StakeLockTime { chain: Chain },
+    StakeActivating { chain: Chain },
     StakeFrozenRequired,
     StakeLockup { remaining: Vec<GemDurationPart> },
     TransactionStatus { state: TransactionState, tone: GemTransactionStateTone, icon: GemAssetIcon },
@@ -337,18 +338,9 @@ impl GemRowAction {
 
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
 pub enum GemListFieldValue {
-    Text {
-        text: String,
-    },
-    Date {
-        date: DateTime,
-    },
-    Address {
-        text: String,
-        copy: GemCopy,
-        explorer: BlockExplorerLink,
-        menu: Vec<GemRowMenuItem>,
-    },
+    Text { text: String },
+    Date { date: DateTime },
+    Address { text: String, copy: GemCopy, explorer: BlockExplorerLink, menu: Vec<GemRowMenuItem> },
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
@@ -557,8 +549,8 @@ pub struct GemAddressRow {
 }
 
 impl GemAddressRow {
-    pub fn new(title: GemLocalizedText, chain: Chain, address: String, name: Option<&str>, explorer: &BlockExplorerLink) -> Self {
-        let short_address = format_address(&address, Some(chain), AddressFormatStyle::Short);
+    pub fn new(title: GemLocalizedText, chain: Chain, address: String, name: Option<&str>, explorer: &BlockExplorerLink, style: AddressFormatStyle) -> Self {
+        let short_address = format_address(&address, Some(chain), style);
         let name = name.filter(|name| !name.is_empty() && *name != address);
         Self {
             title,
@@ -749,7 +741,6 @@ pub struct GemGroupList {
     pub groups: Vec<GemGroup>,
     pub phase: GemListPhase,
 }
-
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
 pub struct GemListWindow {

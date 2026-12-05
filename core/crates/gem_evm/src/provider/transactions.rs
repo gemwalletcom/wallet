@@ -3,17 +3,14 @@ use std::error::Error;
 #[cfg(feature = "rpc")]
 use async_trait::async_trait;
 #[cfg(feature = "rpc")]
-use chain_traits::{ChainBlockTransactions, ChainTransaction, TransactionIdRequest};
+use chain_traits::{BlockNotAvailable, ChainBlockTransactions, ChainTransaction, TransactionIdRequest};
 use gem_client::Client;
 use gem_jsonrpc::types::JsonRpcError;
 use num_bigint::BigUint;
 use primitives::Transaction;
 
-use crate::jsonrpc::EthereumRpc;
-use crate::rpc::{
-    EthereumMapper, EthereumProvider,
-    model::{Transaction as RpcTransaction, TransactionReceipt},
-};
+use crate::jsonrpc::BlockParameter;
+use crate::rpc::{EthereumMapper, EthereumProvider, model::TransactionReceipt};
 
 #[cfg(feature = "rpc")]
 #[async_trait]
@@ -26,14 +23,12 @@ impl<C: Client + Clone> ChainBlockTransactions for EthereumProvider<C> {
 #[cfg(feature = "rpc")]
 impl<C: Client + Clone> EthereumProvider<C> {
     pub async fn get_transactions_by_block_with_receipts(&self, block_number: u64) -> Result<Vec<(Transaction, TransactionReceipt)>, Box<dyn Error + Sync + Send>> {
-        let Some(block) = self.get_block(block_number).await? else {
-            return Err(format!("block {block_number} not available").into());
-        };
+        let block = self.get_block(BlockParameter::Number(block_number)).await?.ok_or(BlockNotAvailable(block_number))?;
         if block.transactions.is_empty() {
             return Ok(Vec::new());
         }
 
-        let receipts = self.get_block_receipts(block_number).await?;
+        let receipts = self.get_block_receipts(BlockParameter::Number(block_number)).await?.ok_or(BlockNotAvailable(block_number))?;
         Ok(block
             .transactions
             .into_iter()
@@ -44,17 +39,13 @@ impl<C: Client + Clone> EthereumProvider<C> {
 
     pub async fn get_transaction_with_receipt(&self, request: TransactionIdRequest) -> Result<Option<(Transaction, TransactionReceipt)>, Box<dyn Error + Sync + Send>> {
         let TransactionIdRequest { hash, block_number, .. } = request;
-        let (transaction, receipt, timestamp) = futures::try_join!(
-            self.client.request::<Option<RpcTransaction>, _>(EthereumRpc::GetTransactionByHash { hash: hash.clone() }),
-            self.client.request::<Option<TransactionReceipt>, _>(EthereumRpc::GetTransactionReceipt { hash }),
-            self.known_block_timestamp(block_number),
-        )?;
+        let (transaction, receipt, timestamp) = futures::try_join!(self.get_transaction(&hash), self.get_transaction_receipt(&hash), self.known_block_timestamp(block_number),)?;
         let (Some(transaction), Some(receipt)) = (transaction, receipt) else {
             return Ok(None);
         };
         let timestamp = match timestamp {
             Some(timestamp) => Some(timestamp),
-            None => self.get_block_timestamp(receipt.block_number).await?,
+            None => self.known_block_timestamp(Some(receipt.block_number)).await?,
         };
         let Some(timestamp) = timestamp else {
             return Ok(None);
@@ -64,7 +55,7 @@ impl<C: Client + Clone> EthereumProvider<C> {
 
     async fn known_block_timestamp(&self, block_number: Option<u64>) -> Result<Option<BigUint>, JsonRpcError> {
         match block_number {
-            Some(block_number) => self.get_block_timestamp(block_number).await,
+            Some(block_number) => Ok(self.get_block_header(BlockParameter::Number(block_number)).await?.map(|header| header.timestamp)),
             None => Ok(None),
         }
     }
@@ -80,7 +71,7 @@ impl<C: Client + Clone> ChainTransaction for EthereumProvider<C> {
 
 #[cfg(all(test, feature = "rpc"))]
 mod tests {
-    use chain_traits::{ChainBlockTransactions, ChainTransaction, TransactionIdRequest};
+    use chain_traits::{BlockNotAvailable, ChainBlockTransactions, ChainTransaction, TransactionIdRequest};
     use gem_client::{ClientError, testkit::MockClient};
     use gem_jsonrpc::{JsonRpcClient, testkit::mock_jsonrpc_client};
     use primitives::{Chain, EVMChain, testkit::json::load_json_rpc_result};
@@ -98,7 +89,25 @@ mod tests {
 
         let error = provider.get_transactions_by_block(54181824).await.unwrap_err();
 
+        assert_eq!(error.downcast_ref::<BlockNotAvailable>(), Some(&BlockNotAvailable(54181824)));
         assert_eq!(error.to_string(), "block 54181824 not available");
+    }
+
+    #[tokio::test]
+    async fn test_get_transactions_by_block_receipts_null() {
+        let client = mock_jsonrpc_client(|method, _| match method {
+            method::ETH_GET_BLOCK_BY_NUMBER => Ok(json!({
+                "timestamp": "0x65a1f600",
+                "transactions": [load_json_rpc_result::<Value>(include_str!("../../testdata/transfer_erc20.json"))]
+            })),
+            method::ETH_GET_BLOCK_RECEIPTS => Ok(Value::Null),
+            other => panic!("unexpected method {other}"),
+        });
+        let provider = EthereumProvider::new_rpc_only(EthereumClient::new(client, EVMChain::Ethereum));
+
+        let error = provider.get_transactions_by_block(26514812).await.unwrap_err();
+
+        assert_eq!(error.downcast_ref::<BlockNotAvailable>(), Some(&BlockNotAvailable(26514812)));
     }
 
     #[tokio::test]
@@ -110,7 +119,7 @@ mod tests {
                 method::ETH_GET_TRANSACTION_RECEIPT => load_json_rpc_result(include_str!("../../testdata/transfer_erc20_receipt.json")),
                 method::ETH_GET_BLOCK_BY_NUMBER => {
                     assert_eq!(request["params"], json!(["0x150db7d1", false]));
-                    json!({ "timestamp": "0x65a1f600" })
+                    json!({ "number": "0x150db7d1", "timestamp": "0x65a1f600" })
                 }
                 other => panic!("unexpected method {other}"),
             };

@@ -8,7 +8,7 @@ use primitives::BroadcastOptions;
 use crate::{
     provider::{
         BroadcastProvider,
-        transaction_broadcast_mapper::{map_transaction_broadcast_response, map_transaction_broadcast_response_from_str},
+        transaction_broadcast_mapper::{map_transaction_broadcast, map_transaction_broadcast_response_from_str},
     },
     rpc::client::CardanoClient,
 };
@@ -16,8 +16,7 @@ use crate::{
 #[async_trait]
 impl<C: Client> ChainTransactionBroadcast for CardanoClient<C> {
     async fn transaction_broadcast(&self, data: String, _options: BroadcastOptions) -> Result<String, Box<dyn Error + Sync + Send>> {
-        let response = self.broadcast_transaction(data).await?;
-        map_transaction_broadcast_response(response)
+        map_transaction_broadcast(self.broadcast_transaction(data).await?)
     }
 }
 

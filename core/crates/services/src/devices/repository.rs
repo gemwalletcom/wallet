@@ -15,6 +15,7 @@ pub(crate) trait Repository: Send + Sync {
     async fn get_device_exists(&self, device_id: String) -> Result<bool, DatabaseError>;
     async fn get_device_record(&self, device_id: String) -> Result<Option<DeviceRecord>, DatabaseError>;
     async fn get_device_wallet(&self, device_id: String, wallet_id: String) -> Result<DeviceWalletLookup, DatabaseError>;
+    async fn get_wallet(&self, wallet_id: String) -> Result<Option<WalletRecord>, DatabaseError>;
     async fn get_device_with_price_alert_count(&self, device_id: String) -> Result<(DeviceRecord, i64), DatabaseError>;
     async fn get_subscriptions(&self, device_row_id: i32) -> Result<Vec<(WalletRecord, ChainAddress)>, DatabaseError>;
     async fn get_device_subscriptions(&self, device_id: String) -> Result<Vec<(WalletRecord, ChainAddress)>, DatabaseError>;
@@ -70,6 +71,10 @@ impl Repository for PostgresRepository {
                 })
             })
             .await
+    }
+
+    async fn get_wallet(&self, wallet_id: String) -> Result<Option<WalletRecord>, DatabaseError> {
+        self.database.run(move |client| Ok(client.get_wallets(vec![wallet_id])?.into_iter().next())).await
     }
 
     async fn get_device_with_price_alert_count(&self, device_id: String) -> Result<(DeviceRecord, i64), DatabaseError> {

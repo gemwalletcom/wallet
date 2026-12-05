@@ -88,7 +88,7 @@ public final class GemConfirmationMock: GemConfirmationProtocol, @unchecked Send
             simulation.flatMap { $0.primaryFields.isEmpty ? nil : .payload(primary: $0.primaryFields, secondary: $0.secondaryFields) },
             simulation.flatMap { $0.balanceChanges.isEmpty ? nil : .balanceChanges(rows: $0.balanceChanges) },
             transfer().verification() == nil ? .networkFee : .verification,
-            screen.failure.flatMap { $0.stage == .load ? .error(error: $0.error) : nil },
+            loadError(screen: screen).map { .error(error: $0) },
         ]
         return GemConfirmViewState(
             button: button(screen: screen),
@@ -97,7 +97,12 @@ public final class GemConfirmationMock: GemConfirmationProtocol, @unchecked Send
             title: transfer().title(),
             verification: transfer().verification(),
             sections: sections.compactMap(\.self),
+            sheet: screen.presentsSheet() ? loadError(screen: screen).flatMap(errorInfo(error:)) : nil,
         )
+    }
+
+    private func loadError(screen: GemConfirmScreen) -> GemConfirmError? {
+        screen.failure.flatMap { $0.stage == .load ? $0.error : nil }
     }
 
     private func button(screen: GemConfirmScreen) -> GemConfirmButton {

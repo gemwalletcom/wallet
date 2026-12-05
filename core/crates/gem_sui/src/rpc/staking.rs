@@ -1,96 +1,19 @@
 use std::{error::Error, str::FromStr};
 
 use crate::types::Address;
-use futures::future::try_join_all;
-use num_bigint::BigUint;
 
 use super::client::{PATH_LIST_OWNED_OBJECTS, PATH_SIMULATE_TRANSACTION, SuiClient};
-use super::mapper::timestamp_millis;
 use super::proto::{
     self as proto, Argument, FieldMask, Input, ListOwnedObjectsRequest, ListOwnedObjectsResponse, MoveCall, ProgrammableTransaction, SimulateTransactionRequest, SimulateTransactionResponse, Transaction as GrpcTransaction,
     TransactionChecks, TransactionKind, WithMut,
 };
-use crate::models::staking::{SuiStake, SuiStakeDelegation, SuiSystemState, SuiValidator, SuiValidators};
 use crate::{SUI_SYSTEM_ID, sui_system_package_address, sui_system_state_object_id};
 
 const STAKED_SUI_TYPE: &str = "0x3::staking_pool::StakedSui";
-const STAKING_APY_EPOCH_COUNT: u64 = 5;
-const STAKING_APY_READ_MASK: &[&str] = &[
-    "epoch",
-    "system_state.parameters.stake_subsidy_start_epoch",
-    "system_state.validators.active_validators.address",
-    "system_state.validators.active_validators.staking_pool.id",
-    "system_state.validators.active_validators.staking_pool.sui_balance",
-    "system_state.validators.active_validators.staking_pool.pool_token_balance",
-];
-
-#[derive(Debug, serde::Deserialize)]
-struct StakedSuiObject {
-    id: Address,
-    pool_id: Address,
-    stake_activation_epoch: u64,
-    principal: u64,
-}
-
-struct DelegatedStake {
-    staked_sui_id: String,
-    validator_address: String,
-    staking_pool: String,
-    activation_epoch: u64,
-    principal: u64,
-    rewards: u64,
-}
 
 impl SuiClient {
-    pub async fn get_stake_delegations(&self, address: String) -> Result<Vec<SuiStakeDelegation>, Box<dyn Error + Send + Sync>> {
-        let address = Address::from_str(&address)?;
-        let delegations = self.list_delegated_stake(&address).await?;
-        Ok(delegations
-            .into_iter()
-            .map(|delegation| {
-                let rewards = delegation.rewards;
-                SuiStakeDelegation {
-                    validator_address: delegation.validator_address,
-                    staking_pool: delegation.staking_pool,
-                    stakes: vec![SuiStake {
-                        staked_sui_id: delegation.staked_sui_id,
-                        principal: BigUint::from(delegation.principal),
-                        stake_active_epoch: delegation.activation_epoch,
-                        estimated_reward: Some(BigUint::from(rewards)),
-                    }],
-                }
-            })
-            .collect())
-    }
-
-    pub(crate) async fn get_validator_apys(&self) -> Result<SuiValidators, Box<dyn Error + Send + Sync>> {
-        let read_mask = FieldMask::from_paths(STAKING_APY_READ_MASK);
-        let latest_epoch = self.get_epoch(None, Some(read_mask.clone())).await?;
-        let current_epoch = latest_epoch.epoch;
-        let stake_subsidy_start_epoch = latest_epoch
-            .system_state
-            .as_ref()
-            .and_then(|state| state.parameters.as_ref())
-            .and_then(|parameters| parameters.stake_subsidy_start_epoch)
-            .unwrap_or_default();
-
-        let start_epoch = current_epoch.saturating_sub(STAKING_APY_EPOCH_COUNT - 1).max(stake_subsidy_start_epoch);
-        let previous_epochs = try_join_all((start_epoch..current_epoch).rev().map(|epoch| self.get_epoch(Some(epoch), Some(read_mask.clone())))).await?;
-        let epochs = std::iter::once(latest_epoch).chain(previous_epochs).collect::<Vec<_>>();
-
-        map_validator_apys(&epochs)
-    }
-
-    pub async fn get_system_state(&self) -> Result<SuiSystemState, Box<dyn Error + Send + Sync>> {
-        let epoch = self.get_epoch(None, Some(FieldMask::from_paths(["epoch", "start", "system_state.parameters.epoch_duration_ms"]))).await?;
-        Ok(SuiSystemState {
-            epoch: epoch.epoch,
-            epoch_start_ms: epoch.start.as_ref().map(timestamp_millis),
-            epoch_duration_ms: epoch.system_state.and_then(|state| state.parameters).and_then(|parameters| parameters.epoch_duration_ms),
-        })
-    }
-
-    async fn list_delegated_stake(&self, address: &Address) -> Result<Vec<DelegatedStake>, Box<dyn Error + Send + Sync>> {
+    pub(crate) async fn list_staked_sui(&self, address: &str) -> Result<Vec<proto::Object>, Box<dyn Error + Send + Sync>> {
+        let address = Address::from_str(address)?;
         let mut request = ListOwnedObjectsRequest {
             owner: Some(address.to_string()),
             page_size: Some(500),
@@ -109,37 +32,10 @@ impl SuiClient {
             request.page_token = response.next_page_token;
         }
 
-        self.create_delegated_stakes(objects).await
+        Ok(objects)
     }
 
-    async fn create_delegated_stakes(&self, objects: Vec<proto::Object>) -> Result<Vec<DelegatedStake>, Box<dyn Error + Send + Sync>> {
-        let staked_sui = objects
-            .into_iter()
-            .map(|object| object.contents.ok_or("missing Sui staked object contents")?.deserialize::<StakedSuiObject>().map_err(Into::into))
-            .collect::<Result<Vec<_>, Box<dyn Error + Send + Sync>>>()?;
-        if staked_sui.is_empty() {
-            return Ok(Vec::new());
-        }
-        let ids = staked_sui.iter().map(|stake| stake.id).collect::<Vec<_>>();
-        let pool_ids = staked_sui.iter().map(|stake| stake.pool_id).collect::<Vec<_>>();
-        let (rewards, validator_addresses) = futures::try_join!(self.calculate_rewards(&ids), self.get_validator_address_by_pool_id(&pool_ids))?;
-
-        Ok(staked_sui
-            .into_iter()
-            .zip(rewards)
-            .zip(validator_addresses)
-            .map(|((stake, (_id, rewards)), (_pool_id, validator_address))| DelegatedStake {
-                staked_sui_id: stake.id.to_string(),
-                validator_address: validator_address.to_string(),
-                staking_pool: stake.pool_id.to_string(),
-                activation_epoch: stake.stake_activation_epoch,
-                principal: stake.principal,
-                rewards,
-            })
-            .collect())
-    }
-
-    async fn calculate_rewards(&self, staked_sui_ids: &[Address]) -> Result<Vec<(Address, u64)>, Box<dyn Error + Send + Sync>> {
+    pub(crate) async fn simulate_rewards(&self, staked_sui_ids: &[Address]) -> Result<SimulateTransactionResponse, Box<dyn Error + Send + Sync>> {
         let mut ptb = ProgrammableTransaction {
             inputs: vec![Input::object_id(sui_system_state_object_id())],
             ..Default::default()
@@ -153,27 +49,10 @@ impl SuiClient {
                 .push(MoveCall::from_parts(sui_system_package_address(), SUI_SYSTEM_ID, "calculate_rewards", vec![system_object, staked_sui]).into());
         }
 
-        let response = self.simulate_staking_transaction(ptb).await?;
-        if staked_sui_ids.len() != response.command_outputs.len() {
-            return Err("missing Sui rewards command outputs".into());
-        }
-
-        staked_sui_ids
-            .iter()
-            .zip(response.command_outputs)
-            .map(|(id, output)| {
-                let rewards = output.return_values.first().and_then(|value| value.value.as_ref()).ok_or("missing Sui rewards BCS value")?;
-                if rewards.name.as_deref() != Some("u64") || rewards.value.as_ref().map(Vec::len) != Some(size_of::<u64>()) {
-                    return Err("invalid Sui rewards BCS value".into());
-                }
-                let value = rewards.value.as_ref().ok_or("missing Sui rewards bytes")?;
-                let bytes: [u8; size_of::<u64>()] = value.as_slice().try_into()?;
-                Ok((*id, u64::from_le_bytes(bytes)))
-            })
-            .collect()
+        self.simulate_staking_transaction(ptb).await
     }
 
-    async fn get_validator_address_by_pool_id(&self, pool_ids: &[Address]) -> Result<Vec<(Address, Address)>, Box<dyn Error + Send + Sync>> {
+    pub(crate) async fn simulate_validator_addresses(&self, pool_ids: &[Address]) -> Result<SimulateTransactionResponse, Box<dyn Error + Send + Sync>> {
         let mut ptb = ProgrammableTransaction {
             inputs: vec![Input::object_id(sui_system_state_object_id())],
             ..Default::default()
@@ -187,101 +66,15 @@ impl SuiClient {
                 .push(MoveCall::from_parts(sui_system_package_address(), SUI_SYSTEM_ID, "validator_address_by_pool_id", vec![system_object, pool_id]).into());
         }
 
-        let response = self.simulate_staking_transaction(ptb).await?;
-        if pool_ids.len() != response.command_outputs.len() {
-            return Err("missing Sui validator address command outputs".into());
-        }
-
-        pool_ids
-            .iter()
-            .zip(response.command_outputs)
-            .map(|(id, output)| {
-                let address = output.return_values.first().and_then(|value| value.value.as_ref()).ok_or("missing Sui validator address BCS value")?;
-                if address.name.as_deref() != Some("address") || address.value.as_ref().map(Vec::len) != Some(Address::LENGTH) {
-                    return Err("invalid Sui validator address BCS value".into());
-                }
-                let value = address.value.as_ref().ok_or("missing Sui validator address bytes")?;
-                Ok((*id, Address::from_bytes(value)?))
-            })
-            .collect()
+        self.simulate_staking_transaction(ptb).await
     }
 
-    async fn simulate_staking_transaction(&self, ptb: ProgrammableTransaction) -> Result<proto::SimulateTransactionResponse, Box<dyn Error + Send + Sync>> {
+    async fn simulate_staking_transaction(&self, ptb: ProgrammableTransaction) -> Result<SimulateTransactionResponse, Box<dyn Error + Send + Sync>> {
         let transaction = GrpcTransaction::from_kind(TransactionKind::programmable_transaction(ptb), "0x0");
         let request = SimulateTransactionRequest::new(transaction).with(|request| {
             request.read_mask = Some(FieldMask::from_paths(["command_outputs.return_values.value", "transaction.effects.status"]));
             request.checks = Some(TransactionChecks::Disabled);
         });
-        let response: SimulateTransactionResponse = self.grpc_unary(PATH_SIMULATE_TRANSACTION, request).await?;
-        if !response
-            .transaction
-            .as_ref()
-            .and_then(|transaction| transaction.effects.as_ref())
-            .and_then(|effects| effects.status.as_ref())
-            .and_then(|status| status.success)
-            .unwrap_or(false)
-        {
-            return Err("Sui staking transaction simulation failed".into());
-        }
-        Ok(response)
-    }
-}
-
-fn map_validator_apys(epochs: &[proto::Epoch]) -> Result<SuiValidators, Box<dyn Error + Send + Sync>> {
-    let latest_validators = epochs.first().ok_or("missing Sui epoch")?.system_state.as_ref().and_then(|state| state.validators.as_ref()).ok_or("missing Sui validators")?;
-
-    let apys = latest_validators
-        .active_validators
-        .iter()
-        .filter_map(|validator| {
-            let address = validator.address.clone()?;
-            let pool_id = validator.staking_pool.as_ref()?.id.as_deref()?;
-            let (total_apy, count) = epochs
-                .windows(2)
-                .filter_map(|window| {
-                    let current_rate = validator_pool_rate(&window[0], pool_id)?;
-                    let previous_rate = validator_pool_rate(&window[1], pool_id)?;
-                    let apy = if current_rate > 0.0 { (previous_rate / current_rate).powf(365.0) - 1.0 } else { 0.0 };
-                    (apy.is_finite() && apy > 0.0 && apy < 0.1).then_some(apy)
-                })
-                .fold((0.0, 0), |(total, count), apy| (total + apy, count + 1));
-
-            let apy = if count == 0 { 0.0 } else { total_apy / count as f64 };
-            Some(SuiValidator { address, apy })
-        })
-        .collect();
-
-    Ok(SuiValidators { apys })
-}
-
-fn validator_pool_rate(epoch: &proto::Epoch, pool_id: &str) -> Option<f64> {
-    let pool = epoch.system_state.as_ref()?.validators.as_ref()?.active_validators.iter().find_map(|validator| {
-        let pool = validator.staking_pool.as_ref()?;
-        (pool.id.as_deref() == Some(pool_id)).then_some(pool)
-    })?;
-
-    match (pool.sui_balance, pool.pool_token_balance) {
-        (Some(0), Some(_)) => Some(1.0),
-        (Some(sui_balance), Some(pool_token_balance)) => Some(pool_token_balance as f64 / sui_balance as f64),
-        _ => None,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::provider::staking_mapper;
-    use crate::rpc::proto::testkit::TEST_VALIDATOR_ADDRESS;
-
-    const APY: f64 = 0.01484661182599185;
-
-    #[test]
-    fn test_map_validator_apys_from_grpc_epoch_snapshots() {
-        let validators = map_validator_apys(&[proto::Epoch::mock_with_validator_rate(100, 1.0), proto::Epoch::mock_with_validator_rate(99, (1.0 + APY).powf(1.0 / 365.0))]).unwrap();
-
-        assert_eq!(validators.apys.len(), 1);
-        assert_eq!(validators.apys[0].address, TEST_VALIDATOR_ADDRESS);
-        assert!((validators.apys[0].apy - APY).abs() < 0.000000000001);
-        assert!((staking_mapper::map_staking_apy(validators).unwrap() - APY * 100.0).abs() < 0.000000001);
+        self.grpc_unary(PATH_SIMULATE_TRANSACTION, request).await
     }
 }

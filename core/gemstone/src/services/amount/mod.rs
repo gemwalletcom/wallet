@@ -11,11 +11,9 @@ pub use model::{
     GemAmountEarnType, GemAmountEntry, GemAmountError, GemAmountExtras, GemAmountInput, GemAmountInputType, GemAmountLeverage, GemAmountMaxEntry, GemAmountPerpetualPosition, GemAmountRequest, GemAmountStakeType, GemAmountTransfer,
     GemAmountType, GemLeverageSelection,
 };
-use model::{GemNumberFormat, GemPerpetualAmountSession};
 
 use crate::models::custom_types::GemBigInt;
 use crate::services::error::{GemServiceError, required_account};
-use crate::services::perpetual::GemPerpetualPositionAction;
 use crate::services::perpetual::rules as perpetual_rules;
 use crate::services::preferences::GemPreferencesService;
 use crate::services::stake::rules as stake_rules;
@@ -42,16 +40,6 @@ impl GemAmountService {
         self.preferences.get_currency()
     }
 
-    pub fn new_perpetual_session(&self, action: GemPerpetualPositionAction, format: GemNumberFormat) -> GemPerpetualAmountSession {
-        GemPerpetualAmountSession::new(
-            action,
-            self.preferences.get_perpetual_leverage(),
-            self.preferences.get_perpetual_take_profit_percent(),
-            self.preferences.get_perpetual_stop_loss_percent(),
-            format,
-        )
-    }
-
     pub fn extras(&self, request: GemAmountRequest, asset: Asset) -> GemAmountExtras {
         match &request {
             GemAmountRequest::Transfer { .. } => GemAmountExtras::None,
@@ -68,9 +56,9 @@ impl GemAmountService {
                     selection,
                     direction: session.action.data().direction.clone(),
                 }),
-                autoclose: session.action.shows_autoclose().then(|| {
+                autoclose: session.action.data().asset.chain().perpetual_provider().filter(|_| session.action.shows_autoclose()).map(|provider| {
                     let (take_profit, stop_loss) = session.autoclose.prices(&session.format.decimal_separator);
-                    perpetual_rules::amount_autoclose_row(&session.action.data().asset, take_profit, stop_loss)
+                    perpetual_rules::amount_autoclose_row(&provider, &session.action.data().asset, take_profit, stop_loss)
                 }),
             },
         }

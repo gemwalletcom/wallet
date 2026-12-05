@@ -11,12 +11,14 @@ pub struct GetServiceInfoResponse {
     pub chain_id: Option<String>,
     pub chain: Option<String>,
     pub checkpoint_height: Option<u64>,
+    pub timestamp: Option<Timestamp>,
 }
 
 proto_decode!(GetServiceInfoResponse {
     1 => chain_id: optional_string,
     2 => chain: optional_string,
     4 => checkpoint_height: optional_varint_u64,
+    5 => timestamp: optional_message,
 });
 
 #[derive(Clone, Debug, Default)]

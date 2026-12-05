@@ -11,18 +11,21 @@ use super::{NodeCheckReport, NodeCheckRequest, NodeCheckResult, NodeCheckStatus}
 use crate::{ChainBalances, ChainBlockTransactions, ChainProvider, ChainState, ChainTransaction};
 
 const MAX_RESULT_LENGTH: usize = 128;
+const PARSER_TIP_OFFSET: u64 = 1;
 const PARSER_BLOCK_OFFSET: u64 = 10;
 
 pub(crate) async fn check_node<T>(state: &T, request: &NodeCheckRequest, status: &NodeSyncStatus, status_latency: Duration) -> NodeCheckReport
 where
     T: ChainBalances + ChainBlockTransactions + ChainProvider + ChainState + ChainTransaction + ?Sized,
 {
-    let recorder = record_node_state(state, status, status_latency, None, NodeCheckRecorder::default(), "chain_id", "latest_block_number").await;
+    let chain = state.get_chain();
+    let recorder = record_node_state(state, status, status_latency, Some(chain.network_id()), NodeCheckRecorder::default(), "chain_id", "latest_block_number").await;
     if recorder.has_failed() {
         return recorder.finish();
     }
     let probe = request.wallet();
     let recorder = record_wallet(state, &probe.address, probe.transaction_id.as_deref(), recorder).await;
+    let recorder = state.record_chain_checks(&probe.address, recorder).await;
     let recorder = match request {
         NodeCheckRequest::Parser(_) => record_parser_blocks(state, recorder).await,
         NodeCheckRequest::Wallet(_) => recorder,
@@ -170,8 +173,9 @@ async fn record_parser_blocks<T: ChainBlockTransactions + ?Sized>(state: &T, rec
         return recorder;
     };
 
+    let tip_block = latest_block.saturating_sub(PARSER_TIP_OFFSET);
     let recorder = recorder
-        .record_timed("block_transactions_latest", async { state.get_transactions_by_block(latest_block).await.map(|transactions| transactions.len()) })
+        .record_timed("block_transactions_latest", async { state.get_transactions_by_block(tip_block).await.map(|transactions| transactions.len()) })
         .await;
     let stable_block = latest_block.saturating_sub(PARSER_BLOCK_OFFSET);
     recorder
@@ -229,6 +233,7 @@ mod tests {
 
     #[derive(Default)]
     struct TestState {
+        chain_id: Option<&'static str>,
         latest_block_calls: AtomicUsize,
         balance_calls: AtomicUsize,
         transaction_calls: AtomicUsize,
@@ -261,7 +266,7 @@ mod tests {
     impl ChainBlockTransactions for TestState {
         async fn get_transactions_by_block(&self, block: u64) -> Result<Vec<Transaction>, Box<dyn Error + Sync + Send>> {
             let call = self.block_transaction_calls.fetch_add(1, Ordering::Relaxed);
-            assert_eq!(block, if call == 0 { 100 } else { 90 });
+            assert_eq!(block, if call == 0 { 99 } else { 90 });
             Ok(Vec::new())
         }
     }
@@ -269,12 +274,16 @@ mod tests {
     #[async_trait]
     impl ChainState for TestState {
         async fn get_chain_id(&self) -> Result<Option<String>, Box<dyn Error + Sync + Send>> {
-            Ok(Some("chain".to_string()))
+            Ok(Some(self.chain_id.unwrap_or(Chain::Ethereum.network_id()).to_string()))
         }
 
         async fn get_block_latest_number(&self) -> Result<u64, Box<dyn Error + Sync + Send>> {
             self.latest_block_calls.fetch_add(1, Ordering::Relaxed);
             Ok(100)
+        }
+
+        async fn record_chain_checks(&self, address: &str, recorder: NodeCheckRecorder) -> NodeCheckRecorder {
+            recorder.record("chain_check", Ok::<_, &str>(address))
         }
     }
 
@@ -293,11 +302,30 @@ mod tests {
         assert_eq!(report.get("balance").map(|result| &result.status), Some(&NodeCheckStatus::Failed { error: "balance unavailable".to_string() }));
         assert_eq!(report.get("block_transactions").map(|result| &result.status), Some(&NodeCheckStatus::Passed { result: "0".to_string() }));
         assert_eq!(report.get("block_transactions_latest").map(|result| &result.status), Some(&NodeCheckStatus::Passed { result: "0".to_string() }));
-        assert_eq!(report.checks.len(), 6);
+        assert_eq!(report.checks.len(), 7);
         assert_eq!(state.latest_block_calls.load(Ordering::Relaxed), 1);
         assert_eq!(state.balance_calls.load(Ordering::Relaxed), 1);
         assert_eq!(state.transaction_calls.load(Ordering::Relaxed), 1);
         assert_eq!(state.block_transaction_calls.load(Ordering::Relaxed), 2);
+    }
+
+    #[test]
+    fn test_check_node_chain_id() {
+        let state = TestState {
+            chain_id: Some("56"),
+            ..TestState::default()
+        };
+        let report = futures::executor::block_on(check_node(&state, &NodeCheckRequest::Wallet(probe(Some("transaction"))), &NodeSyncStatus::in_sync(), Duration::ZERO));
+
+        assert_eq!(
+            report.get("chain_id").map(|result| &result.status),
+            Some(&NodeCheckStatus::Failed {
+                error: "expected 1, received 56".to_string()
+            })
+        );
+        assert_eq!(report.checks.len(), 1);
+        assert_eq!(state.latest_block_calls.load(Ordering::Relaxed), 0);
+        assert_eq!(state.balance_calls.load(Ordering::Relaxed), 0);
     }
 
     #[test]
@@ -318,6 +346,7 @@ mod tests {
 
         assert_eq!(report.get("balance").map(|result| &result.status), Some(&NodeCheckStatus::Failed { error: "balance unavailable".to_string() }));
         assert_eq!(report.get("transaction").map(|result| &result.status), Some(&NodeCheckStatus::Failed { error: "returned null".to_string() }));
+        assert_eq!(report.get("chain_check").map(|result| &result.status), Some(&NodeCheckStatus::Passed { result: "address".to_string() }));
         assert_eq!(state.balance_calls.load(Ordering::Relaxed), 1);
         assert_eq!(state.transaction_calls.load(Ordering::Relaxed), 1);
     }
@@ -329,7 +358,7 @@ mod tests {
         let report = futures::executor::block_on(check_node(&state, &request, &NodeSyncStatus::in_sync(), Duration::ZERO));
 
         assert!(!report.is_healthy());
-        assert_eq!(report.checks.len(), 3);
+        assert_eq!(report.checks.len(), 4);
         assert_eq!(state.balance_calls.load(Ordering::Relaxed), 1);
         assert_eq!(state.transaction_calls.load(Ordering::Relaxed), 0);
     }

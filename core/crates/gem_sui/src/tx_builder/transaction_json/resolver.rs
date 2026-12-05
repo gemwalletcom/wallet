@@ -2,6 +2,7 @@ use super::{
     model::{TransactionArgument, TransactionCommand, TransactionInput, TransactionObject},
     spend::WalletObject,
 };
+use crate::rpc::mapper::map_function;
 use crate::rpc::proto::{FunctionDescriptor, OpenSignature, open_signature::Reference};
 use crate::{SuiClient, SuiError, tx_builder::ResolvedObjectInput, types::ObjectInput};
 use futures::future::try_join_all;
@@ -59,6 +60,7 @@ async fn get_functions(client: &SuiClient, keys: Vec<MoveFunctionKey>) -> Result
         let function = client
             .get_function(&key.package, &key.module, &key.function)
             .await
+            .and_then(map_function)
             .map_err(|err| SuiError::invalid_input(format!("Failed to read Sui Move function signature: {err}")))?;
         Ok((key, function))
     }))

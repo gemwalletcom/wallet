@@ -1,19 +1,16 @@
 use std::error::Error;
 
-use crate::constants::get_base_fee;
 use crate::models::account::{Balance, Balances, Page};
 use crate::models::staking::{Delegation, Delegations, Rewards, UnbondingDelegation, UnbondingDelegations};
-use crate::models::{Account, AccountResponse, BroadcastRequest, BroadcastResponse, InjectiveAccount};
+use crate::models::{AccountResponse, BroadcastRequest, BroadcastResponse};
 use crate::models::{
-    AnnualProvisionsResponse, BaseFeeResponse, BlockResponse, FeemarketGasPriceResponse, InflationResponse, InjectiveBaseFeeResponse, OsmosisPoolManagerParamsResponse, SmartQueryResponse, StakingPoolResponse, SupplyResponse,
-    TransactionResponse, TransactionsResponse, ValidatorsResponse,
+    AnnualProvisionsResponse, BlockResponse, FeemarketGasPriceResponse, InflationResponse, OsmosisPoolManagerParamsResponse, SmartQueryResponse, StakingPoolResponse, SupplyResponse, TransactionResponse, TransactionsResponse,
+    ValidatorsResponse,
 };
-use crate::provider::state_mapper::map_transfer_fee;
 use crate::rpc::target::CosmosTarget;
 use chain_traits::{ChainAccount, ChainAddressStatus, ChainPerpetual, ChainSimulation, ChainTraits};
 use gem_client::{Client, ClientError, ClientExt};
 use gem_encoding::encode_base64;
-use num_bigint::BigInt;
 use primitives::chain_cosmos::CosmosChain;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -50,21 +47,6 @@ impl<C: Client> CosmosClient<C> {
 
     pub async fn get_block(&self, block: &str) -> Result<BlockResponse, Box<dyn Error + Send + Sync>> {
         Ok(self.client.get(CosmosTarget::GetBlock { height: block.to_string() }).await?)
-    }
-
-    pub async fn get_transactions_by_address_with_limit(&self, address: &str, limit: usize) -> Result<Vec<TransactionResponse>, Box<dyn Error + Send + Sync>> {
-        let key = match self.chain {
-            CosmosChain::Cosmos | CosmosChain::Osmosis | CosmosChain::Celestia | CosmosChain::Injective | CosmosChain::Noble => "query",
-            CosmosChain::Sei => "events",
-            CosmosChain::Thorchain | CosmosChain::Mayachain => return Ok(vec![]),
-        };
-
-        let outbound_query = format!("message.sender='{address}'");
-        let inbound_query = format!("transfer.recipient='{address}'");
-        let (outbound, inbound) = futures::try_join!(self.get_transactions_by_query(key, &outbound_query, limit), self.get_transactions_by_query(key, &inbound_query, limit))?;
-        let responses = outbound.tx_responses.into_iter().chain(inbound.tx_responses);
-        let txs = outbound.txs.into_iter().chain(inbound.txs).collect::<Vec<_>>();
-        Ok(responses.zip(txs).map(|(response, tx)| TransactionResponse { tx, tx_response: response }).collect::<Vec<_>>())
     }
 
     pub async fn get_transactions_by_query(&self, key: &'static str, filter: &str, limit: usize) -> Result<TransactionsResponse, Box<dyn Error + Send + Sync>> {
@@ -129,31 +111,17 @@ impl<C: Client> CosmosClient<C> {
         Ok(self.client.get(CosmosTarget::GetDelegationRewards { address: address.to_string() }).await?)
     }
 
-    pub async fn get_base_fee(&self) -> Result<BigInt, Box<dyn Error + Send + Sync>> {
-        Ok(match self.chain {
-            CosmosChain::Cosmos => {
-                let denom = self.chain.denom().as_ref().to_string();
-                let response: FeemarketGasPriceResponse = self.client.get(CosmosTarget::GetFeemarketGasPrice { denom }).await?;
-                map_transfer_fee(&response.price.amount)?
-            }
-            CosmosChain::Osmosis => {
-                let response: BaseFeeResponse = self.client.get(CosmosTarget::GetBaseFee { chain: self.chain }).await?;
-                map_transfer_fee(&response.base_fee)?
-            }
-            CosmosChain::Injective => {
-                let response: InjectiveBaseFeeResponse = self.client.get(CosmosTarget::GetBaseFee { chain: self.chain }).await?;
-                map_transfer_fee(&response.base_fee.base_fee)?
-            }
-            CosmosChain::Celestia | CosmosChain::Sei | CosmosChain::Noble | CosmosChain::Thorchain | CosmosChain::Mayachain => BigInt::from(get_base_fee(self.chain)),
-        })
+    pub async fn get_feemarket_gas_price(&self) -> Result<FeemarketGasPriceResponse, Box<dyn Error + Send + Sync>> {
+        let denom = self.chain.denom().as_ref().to_string();
+        Ok(self.client.get(CosmosTarget::GetFeemarketGasPrice { denom }).await?)
     }
 
-    pub async fn get_account_info(&self, address: &str) -> Result<Account, Box<dyn Error + Send + Sync>> {
-        let target = CosmosTarget::GetAccount { address: address.to_string() };
-        match self.chain {
-            CosmosChain::Injective => Ok(self.client.get::<AccountResponse<InjectiveAccount>>(target).await?.account.base_account),
-            _ => Ok(self.client.get::<AccountResponse<Account>>(target).await?.account),
-        }
+    pub async fn get_base_fee<T: DeserializeOwned + Send>(&self) -> Result<T, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.get(CosmosTarget::GetBaseFee { chain: self.chain }).await?)
+    }
+
+    pub async fn get_account_info<A: DeserializeOwned + Send>(&self, address: &str) -> Result<AccountResponse<A>, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.get(CosmosTarget::GetAccount { address: address.to_string() }).await?)
     }
 
     pub async fn get_node_info(&self) -> Result<crate::models::NodeInfoResponse, Box<dyn Error + Send + Sync>> {
@@ -192,30 +160,6 @@ mod tests {
     use gem_client::testkit::MockClient;
 
     use super::*;
-
-    #[tokio::test]
-    async fn test_get_celestia_transactions_by_address() {
-        let request_count = Arc::new(AtomicUsize::new(0));
-        let request_count_for_client = request_count.clone();
-        let client = MockClient::new().with_get(move |path| {
-            let address = "celestia1cvh8mpz04az0x7vht6h6ekksg8wd650rq0wm5l";
-            let expected_path = match request_count_for_client.fetch_add(1, Ordering::SeqCst) {
-                0 => format!("/cosmos/tx/v1beta1/txs?query=message.sender='{address}'&pagination.limit=1&page=1"),
-                1 => format!("/cosmos/tx/v1beta1/txs?query=transfer.recipient='{address}'&pagination.limit=1&page=1"),
-                _ => panic!("unexpected request"),
-            };
-            assert_eq!(path, expected_path);
-            Ok(include_str!("../../testdata/empty_transactions.json").as_bytes().to_vec())
-        });
-
-        let transactions = CosmosClient::new(CosmosChain::Celestia, client)
-            .get_transactions_by_address_with_limit("celestia1cvh8mpz04az0x7vht6h6ekksg8wd650rq0wm5l", 1)
-            .await
-            .unwrap();
-
-        assert_eq!(transactions.len(), 0);
-        assert_eq!(request_count.load(Ordering::SeqCst), 2);
-    }
 
     #[tokio::test]
     async fn test_balances_are_read_until_the_last_page() {

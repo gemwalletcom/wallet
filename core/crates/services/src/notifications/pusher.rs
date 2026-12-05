@@ -227,7 +227,10 @@ mod tests {
         let refunded_swap = Transaction::mock_with_state(TransactionType::Swap, TransactionState::Refunded, TransactionDirection::Outgoing);
         let titles = |notifications: Vec<GorushNotification>| notifications.into_iter().map(|notification| notification.title).collect::<Vec<_>>();
 
-        assert_eq!(titles(pusher.get_messages(&subscription, Transaction::mock(), assets.clone()).await.unwrap()), vec!["💸 Sent: \u{2068}0.000000000001 ETH\u{2069}".to_string()]);
+        assert_eq!(
+            titles(pusher.get_messages(&subscription, Transaction::mock(), assets.clone()).await.unwrap()),
+            vec!["💸 Sent: \u{2068}0.000000000001 ETH\u{2069}".to_string()]
+        );
         assert_eq!(titles(pusher.get_messages(&subscription, swap, assets.clone()).await.unwrap()), Vec::<String>::new());
         assert_eq!(titles(pusher.get_messages(&subscription, refunded_swap, assets).await.unwrap()), Vec::<String>::new());
     }

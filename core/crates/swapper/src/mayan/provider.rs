@@ -14,7 +14,7 @@ use super::{
 use crate::amount_to_value;
 use crate::client_factory::create_eth_client;
 use crate::{
-    Binding, Contracts, QuoteDataInput, ProviderType, Quote, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteAsset,
+    Binding, Contracts, ProviderType, Quote, QuoteDataInput, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteAsset,
     SwapperQuoteData,
     config::get_swap_proxy_url,
     cross_chain::VaultAddresses,
@@ -442,7 +442,7 @@ mod tests {
     }
     use crate::mayan::{
         constants::MAYAN_CPI_PROXY_PROGRAM_ID,
-        model::{MayanFastMctpQuote, MayanMctpQuote},
+        model::{MayanFastMctpQuote, MayanMctpQuote, MayanMonoChainQuote, MayanSwiftQuote},
     };
     use crate::models::Options;
     use crate::{SwapperQuoteAsset, alien::mock::ProviderMock};
@@ -570,7 +570,11 @@ mod tests {
 
     #[test]
     fn test_select_route_prefers_mono_chain_for_hyperevm_to_hypercore() {
-        let routes = vec![MayanQuote::Mctp(Box::new(MayanMctpQuote::mock())), MayanQuote::MonoChain(Box::default())];
+        let routes = vec![
+            MayanQuote::Swift(Box::new(MayanSwiftQuote::mock())),
+            MayanQuote::Mctp(Box::new(MayanMctpQuote::mock())),
+            MayanQuote::MonoChain(Box::new(MayanMonoChainQuote::mock())),
+        ];
 
         assert!(Mayan::<MockClient>::select_route(&routes, Chain::Hyperliquid, Chain::HyperCore).unwrap().as_mono_chain().is_some());
     }

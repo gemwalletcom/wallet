@@ -76,7 +76,7 @@ flowchart TD
 | The phone is turned or the appearance changes while Gem is locked with a sheet or dialog open | the lock covers everything, cancelled prompt or not, and the sheet or dialog is open again after unlocking | Android recreates the screen, and its content waits for the unlock |
 | The phone is turned, or the appearance, text size or language changes, while Gem is unlocked | Gem stays unlocked, and a transaction prompt open at the time still completes | that is not leaving Gem; Android recreates the screen, and counting it as leaving asked to unlock again with Immediately and kept Confirm loading for 5 minutes |
 | The lock is on but the device passcode was turned off | the lock stays and says the device passcode is off and must be turned on to open Gem | the lock relies on the device passcode, so there is nothing else to unlock with |
-| The user turns the push switch on | the app asks the system for permission | |
+| The user turns the push switch on | the app asks the system for permission; once the system has asked, the system settings open instead | the system shows its own prompt only once |
 | The user turned the push switch on, allows notifications in the system settings and returns to Gem | the switch shows on | the user already chose push; only the permission was missing |
 | The user turned the push switch off and allows notifications in the system settings | the switch stays off | the system permission does not override the user's choice |
 | Notifications are turned off in the system settings and the user returns to Gem | the switch shows off, and the app offers push again like any device without the permission | the switch shows whether pushes can arrive |
@@ -88,7 +88,7 @@ flowchart TD
 | The user types spaces around a node URL that was already checked | the check result and Import stay | spaces are not part of the URL, so the node is the same |
 | The user types a node URL that is not https or whose host is not a dotted name, such as `rpc..example.com` | both apps say Invalid URL under the field and Import stays off | the app rejects the address before asking any node, so the error names the address and not the connection |
 | The node does not answer, or answers for another network | both apps show the error in its own row below the field and Import stays off | the address is valid, so the error belongs to the check, as a failed token lookup does |
-| The app has offered push | it asks again no sooner than 30 days later, unless the user turned push off | |
+| The app has offered push | it asks again no sooner than 30 days later, unless the user turned push off, or notifications are not allowed after the system has asked | after a refusal only the system settings can turn notifications on, and opening them unasked would interrupt the user |
 | The user taps a push | the app switches to the wallet the push belongs to, then opens the transaction, the asset or the chat | |
 | The user taps Update in the Mac app | the DMG of that version downloads, and Update App in About Us downloads the latest DMG | the Mac app is installed from a DMG, not a store |
 | The user long-presses Version | Developer turns on or off | |

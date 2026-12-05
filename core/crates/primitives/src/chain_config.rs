@@ -143,7 +143,7 @@ static CHAIN_CONFIGS: LazyLock<Vec<ChainConfig>> = LazyLock::new(|| {
                 native_currency: EvmNativeCurrency::Wrapped(ETHEREUM_WETH_TOKEN_ID),
             }),
             stake: Some(StakeChainConfig {
-                lock_time: 259200,
+                lock_time: 432_000,
                 min_stake_amount: 10_000_000_000_000_000,
                 change_amount_on_unstake: true,
                 uses_freeze: false,

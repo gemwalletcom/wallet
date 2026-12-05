@@ -629,7 +629,7 @@ mod tests {
     #[cfg(all(test, feature = "swap_integration_tests"))]
     mod swap_integration_tests {
         use super::*;
-        use crate::{QuoteDataInput, Options, QuoteRequest, SwapperError};
+        use crate::{Options, QuoteDataInput, QuoteRequest, SwapperError};
         use gem_reqwest::NativeProvider;
         use primitives::{AssetId, Chain, swap::SwapStatus};
         use std::{sync::Arc, time::SystemTime};

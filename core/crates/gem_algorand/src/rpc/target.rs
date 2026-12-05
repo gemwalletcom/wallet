@@ -7,6 +7,7 @@ pub enum AlgorandTarget {
     GetBlock { round: u64 },
     GetBlockTransactionIds { round: u64 },
     GetTransactionsParams,
+    GetStatus,
     GetPendingTransaction { transaction_id: String },
     SendTransaction,
 }
@@ -19,6 +20,7 @@ impl Target for AlgorandTarget {
             Self::GetBlock { round } => format!("/v2/blocks/{round}?format=json"),
             Self::GetBlockTransactionIds { round } => format!("/v2/blocks/{round}/txids"),
             Self::GetTransactionsParams => "/v2/transactions/params".to_string(),
+            Self::GetStatus => "/v2/status".to_string(),
             Self::GetPendingTransaction { transaction_id } => format!("/v2/transactions/pending/{transaction_id}"),
             Self::SendTransaction => "/v2/transactions".to_string(),
         }

@@ -57,7 +57,10 @@ impl GemSupportStore for MemorySupportStore {
 
 impl super::GemSupportService {
     pub fn mock(store: Arc<MemorySupportStore>) -> Self {
-        let provider = Arc::new(crate::testkit::TestAlienProvider::with_json_by_path(500, &[]));
+        Self::mock_with_provider(store, Arc::new(crate::testkit::TestAlienProvider::with_json_by_path(500, &[])))
+    }
+
+    pub fn mock_with_provider(store: Arc<MemorySupportStore>, provider: Arc<crate::testkit::TestAlienProvider>) -> Self {
         Self::new(
             Arc::new(crate::api::GemDeviceApiClient::mock(provider.clone())),
             store,

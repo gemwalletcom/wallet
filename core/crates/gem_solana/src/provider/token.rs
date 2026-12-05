@@ -1,16 +1,17 @@
 use async_trait::async_trait;
 use chain_traits::ChainToken;
 use gem_encoding::decode_base58;
-use std::error::Error;
+use std::{error::Error, str::FromStr};
 
 use gem_client::Client;
 use primitives::{Asset, AssetType};
 
 use crate::{
-    get_token_program_id_by_address,
+    Pubkey, get_token_program_id_by_address,
+    metaplex::metadata::Metadata,
     models::Extension,
-    provider::token_mapper::{map_token_data_metaplex, map_token_data_spl_token_2022},
-    rpc::SolanaProvider,
+    provider::token_mapper::{map_metaplex_metadata, map_token_data_metaplex, map_token_data_spl_token_2022},
+    rpc::{SolanaClient, SolanaProvider},
 };
 
 #[async_trait]
@@ -36,6 +37,14 @@ impl<C: Client + Clone> ChainToken for SolanaProvider<C> {
 
     fn get_is_token_address(&self, token_id: &str) -> bool {
         token_id.len() >= 40 && token_id.len() <= 60 && decode_base58(token_id).is_ok()
+    }
+}
+
+impl<C: Client + Clone> SolanaClient<C> {
+    pub(super) async fn get_metaplex_metadata(&self, token_mint: &str) -> Result<Metadata, Box<dyn Error + Send + Sync>> {
+        let pubkey = Pubkey::from_str(token_mint)?;
+        let metadata_address = Metadata::find_pda(pubkey).ok_or("metadata program account not found")?.0.to_string();
+        map_metaplex_metadata(self.get_account_info_base64(&metadata_address).await?)
     }
 }
 

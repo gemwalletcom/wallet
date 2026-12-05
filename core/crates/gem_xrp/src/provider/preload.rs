@@ -6,16 +6,26 @@ use gem_client::Client;
 use primitives::{FeeRate, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput};
 
 use crate::{
+    models::rpc::AccountInfo,
     provider::preload_mapper::{map_fee_rates, map_transaction_fee, map_transaction_preload},
-    rpc::XrpClient,
+    rpc::{XrpClient, client::default_if_account_not_found},
 };
+
+impl<C: Client + Clone> XrpClient<C> {
+    async fn get_destination_account(&self, destination: Option<&str>) -> Result<Option<AccountInfo>, Box<dyn Error + Send + Sync>> {
+        match destination {
+            Some(destination) => default_if_account_not_found(self.get_account_info(destination).await.map(|result| result.account_data)),
+            None => Ok(None),
+        }
+    }
+}
 
 #[async_trait]
 impl<C: Client + Clone> ChainTransactionLoad for XrpClient<C> {
     async fn get_transaction_preload(&self, input: TransactionPreloadInput) -> Result<TransactionLoadMetadata, Box<dyn Error + Send + Sync>> {
         let destination = input.input_type.swap_to_address().or(Some(input.destination_address.as_str())).filter(|address| !address.is_empty());
-        let (sender, destination_exists) = futures::try_join!(self.get_account_info_full(&input.sender_address), self.destination_exists(destination))?;
-        map_transaction_preload(sender, destination_exists)
+        let (sender, destination) = futures::try_join!(self.get_account_info(&input.sender_address), self.get_destination_account(destination))?;
+        map_transaction_preload(sender, destination.as_ref())
     }
 
     async fn get_transaction_load(&self, input: TransactionLoadInput) -> Result<TransactionLoadData, Box<dyn Error + Sync + Send>> {
@@ -25,8 +35,8 @@ impl<C: Client + Clone> ChainTransactionLoad for XrpClient<C> {
         })
     }
 
-    async fn get_transaction_fee_rates(&self, _input_type: TransactionInputType) -> Result<Vec<FeeRate>, Box<dyn Error + Sync + Send>> {
-        Ok(map_fee_rates(&self.get_fees().await?.drops))
+    async fn get_transaction_fee_rates(&self, input_type: TransactionInputType) -> Result<Vec<FeeRate>, Box<dyn Error + Sync + Send>> {
+        Ok(map_fee_rates(&self.get_fees().await?.drops, &input_type)?)
     }
 }
 

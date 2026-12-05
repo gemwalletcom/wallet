@@ -1,4 +1,4 @@
-mod mapper;
+pub(crate) mod mapper;
 mod target;
 
 use std::error::Error;
@@ -6,10 +6,10 @@ use std::error::Error;
 use gem_client::{Client, ClientExt};
 use primitives::graphql::GraphqlData;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 
-use self::mapper::{GraphqlTransaction, map_transaction};
+use self::mapper::GraphqlTransaction;
 use self::target::SuiIndexerTarget;
-use crate::models::Digest;
 
 const TRANSACTIONS_PAGE_SIZE: usize = 50;
 
@@ -48,7 +48,7 @@ impl<C: Client> SuiIndexer<C> {
         Self { client }
     }
 
-    pub(crate) async fn get_transaction_digests_by_address(&self, address: &str, limit: usize) -> Result<Vec<Digest>, Box<dyn Error + Send + Sync>> {
+    pub(crate) async fn list_transactions_by_address(&self, address: &str, limit: usize) -> Result<Vec<GraphqlTransaction>, Box<dyn Error + Send + Sync>> {
         let mut transactions = Vec::with_capacity(limit);
         let mut before = None;
 
@@ -59,13 +59,8 @@ impl<C: Client> SuiIndexer<C> {
                 limit: page_size,
                 before: before.clone(),
             };
-            let body = target.body();
-            let response: GraphqlData<TransactionsData> = self.client.post(target, &body).await?;
-            if let Some(error) = response.errors.and_then(|errors| errors.into_iter().next()) {
-                return Err(error.message.into());
-            }
-            let page = response.data.ok_or("missing Sui GraphQL transaction data")?.transactions;
-            transactions.extend(page.nodes.into_iter().rev().map(map_transaction));
+            let page = self.query::<TransactionsData>(target).await?.transactions;
+            transactions.extend(page.nodes.into_iter().rev());
             if !page.page_info.has_previous_page {
                 break;
             }
@@ -75,14 +70,15 @@ impl<C: Client> SuiIndexer<C> {
         Ok(transactions)
     }
 
-    pub(crate) async fn get_transaction(&self, digest: &str) -> Result<Option<Digest>, Box<dyn Error + Send + Sync>> {
+    pub(crate) async fn get_transaction(&self, digest: &str) -> Result<Option<GraphqlTransaction>, Box<dyn Error + Send + Sync>> {
         let target = SuiIndexerTarget::Transaction { digest: digest.to_string() };
+        Ok(self.query::<TransactionData>(target).await?.transaction)
+    }
+
+    async fn query<R: DeserializeOwned + Send>(&self, target: SuiIndexerTarget) -> Result<R, Box<dyn Error + Send + Sync>> {
         let body = target.body();
-        let response: GraphqlData<TransactionData> = self.client.post(target, &body).await?;
-        if let Some(error) = response.errors.and_then(|errors| errors.into_iter().next()) {
-            return Err(error.message.into());
-        }
-        Ok(response.data.ok_or("missing Sui GraphQL transaction data")?.transaction.map(map_transaction))
+        let response: GraphqlData<R> = self.client.post(target, &body).await?;
+        Ok(response.into_data()?.ok_or("missing Sui GraphQL transaction data")?)
     }
 }
 
@@ -95,7 +91,9 @@ mod tests {
 
     use gem_client::testkit::MockClient;
 
+    use super::mapper::map_graphql_transaction;
     use super::*;
+    use crate::provider::transactions_mapper::map_transaction;
 
     #[tokio::test]
     async fn test_get_transaction() {
@@ -108,7 +106,7 @@ mod tests {
 
         let transaction = SuiIndexer::new(client).get_transaction("DPbeKCinGzgzcWxDRDe45tVdfyakRcqRd5hzySgqTXPQ").await.unwrap().unwrap();
 
-        let transaction = crate::provider::transactions_mapper::map_transaction(transaction).unwrap();
+        let transaction = map_transaction(map_graphql_transaction(transaction)).unwrap();
 
         assert_eq!(transaction.hash(), "DPbeKCinGzgzcWxDRDe45tVdfyakRcqRd5hzySgqTXPQ");
         assert_eq!(transaction.transaction_type, primitives::TransactionType::Swap);
@@ -120,7 +118,7 @@ mod tests {
         let client = MockClient::new().with_post(|_, _| Ok(include_str!("../../../testdata/transaction_by_digest_mayan_deposit.json").as_bytes().to_vec()));
 
         let transaction = SuiIndexer::new(client).get_transaction("G923qmxFaS7YUyZ3maYVpJBeW3yLCcMCxDyNJ8kJWfUz").await.unwrap().unwrap();
-        let transaction = crate::provider::transactions_mapper::map_transaction(transaction).unwrap();
+        let transaction = map_transaction(map_graphql_transaction(transaction)).unwrap();
 
         assert_eq!(transaction.transaction_type, primitives::TransactionType::SmartContractCall);
     }
@@ -140,10 +138,10 @@ mod tests {
             Ok(responses_for_client.lock().unwrap().pop_front().unwrap())
         });
 
-        let transactions = SuiIndexer::new(client).get_transaction_digests_by_address("address", 51).await.unwrap();
+        let transactions = SuiIndexer::new(client).list_transactions_by_address("address", 51).await.unwrap();
         let requests = requests.lock().unwrap();
 
-        assert_eq!(transactions.iter().map(|transaction| transaction.digest.as_str()).collect::<Vec<_>>(), vec!["newest", "older", "oldest"]);
+        assert_eq!(transactions.into_iter().map(|transaction| map_graphql_transaction(transaction).digest).collect::<Vec<_>>(), vec!["newest", "older", "oldest"]);
         assert_eq!(requests.len(), 2);
         assert_eq!(requests[0]["operationName"], "GetTransactionsByAddress");
         assert_eq!(
@@ -168,7 +166,7 @@ mod tests {
     async fn test_get_transactions_by_address_error() {
         let client = MockClient::new().with_post(|_, _| Ok(include_str!("../../../testdata/transactions_by_address_error.json").as_bytes().to_vec()));
 
-        let error = SuiIndexer::new(client).get_transaction_digests_by_address("invalid", 1).await.unwrap_err();
+        let error = SuiIndexer::new(client).list_transactions_by_address("invalid", 1).await.unwrap_err();
 
         assert_eq!(error.to_string(), "invalid address");
     }

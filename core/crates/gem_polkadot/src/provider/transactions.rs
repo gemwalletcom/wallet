@@ -23,8 +23,9 @@ impl<C: Client> ChainTransaction for PolkadotProvider<C> {}
 impl<C: Client> ChainTransactions for PolkadotIndexer<C> {
     async fn get_transactions_by_address(&self, request: TransactionsRequest) -> Result<TransactionsResult, Box<dyn Error + Sync + Send>> {
         let TransactionsRequest { address, limit, from_timestamp, .. } = request;
-        let transactions = self.get_transactions_by_address(&address, limit, from_timestamp).await?;
-        Ok(TransactionsResult::Transactions(transactions))
+        let from_timestamp = from_timestamp.map(i64::try_from).transpose()?;
+        let response = self.get_transfers(&address, limit).await?;
+        Ok(TransactionsResult::Transactions(transactions_mapper::map_transfers(response, from_timestamp)?))
     }
 }
 

@@ -19,9 +19,9 @@ impl SpotToken {
 }
 
 pub fn spot_token_id_for_asset_id(asset_id: &AssetId) -> Option<String> {
-    let (symbol, contract, _) = asset_id.token_components()?;
-    let contract = contract?;
-    (!symbol.is_empty()).then(|| format!("{symbol}:{contract}"))
+    let token_id = asset_id.token_id.as_deref().filter(|token_id| is_spot_token_id(token_id))?;
+    let [symbol, contract, _]: [String; 3] = AssetId::decode_token_id(token_id).try_into().ok()?;
+    Some(format!("{symbol}:{contract}"))
 }
 
 pub fn is_spot_token_id(token_id: &str) -> bool {
@@ -35,7 +35,7 @@ pub fn is_spot_token_id(token_id: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::asset_constants::HYPERCORE_SPOT_USDC_TOKEN_ID;
+    use primitives::asset_constants::{HYPERCORE_PERPETUAL_USDC_ASSET_ID, HYPERCORE_SPOT_USDC_TOKEN_ID};
 
     #[test]
     fn test_asset_id() {
@@ -71,5 +71,6 @@ mod tests {
             Some("USDC:0x6d1e7cde53ba9467b783cb7c530ce054".to_string())
         );
         assert_eq!(spot_token_id_for_asset_id(&AssetId::from_token(Chain::HyperCore, "USDC")), None);
+        assert_eq!(spot_token_id_for_asset_id(&HYPERCORE_PERPETUAL_USDC_ASSET_ID), None);
     }
 }

@@ -12,7 +12,7 @@ impl<C: Client + Clone> ChainAddressStatus for NearProvider<C> {
     async fn get_address_status(&self, address: String) -> Result<Vec<AddressStatus>, Box<dyn Error + Sync + Send>> {
         let public_key = address_to_public_key(&address)?;
         let access_keys = self.get_account_access_keys(&address).await?;
-        let account_exists = !access_keys.keys.is_empty() || self.account_exists(&address).await?;
+        let account_exists = !access_keys.keys.is_empty() || self.get_account(&address).await?.is_some();
         Ok(address_mapper::map_address_status(&public_key, &access_keys, account_exists))
     }
 }

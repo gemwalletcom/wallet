@@ -3,7 +3,7 @@ use primitives::hex;
 use std::error::Error;
 
 use async_trait::async_trait;
-use chain_traits::ChainSimulation;
+use chain_traits::{ChainSimulation, ChainToken};
 use futures::future::join_all;
 use gem_client::Client;
 use primitives::Address as _;

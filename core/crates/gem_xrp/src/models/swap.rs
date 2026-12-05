@@ -1,5 +1,5 @@
 use num_bigint::BigUint;
-use primitives::{AssetId, TransactionSwapReferralFee};
+use primitives::{AssetId, TransactionInputType, TransactionSwapReferralFee, swap::SwapQuoteDataType};
 use serde::{Deserialize, Serialize};
 use serde_serializers::{deserialize_biguint_from_str, serialize_biguint};
 
@@ -30,6 +30,20 @@ pub struct XrpPathStep {
 }
 
 impl XrpSwap {
+    pub fn from_input_type(input_type: &TransactionInputType) -> Result<Option<Self>, serde_json::Error> {
+        let Ok(swap_data) = input_type.get_swap_data() else {
+            return Ok(None);
+        };
+        match swap_data.data.data_type {
+            SwapQuoteDataType::Contract => serde_json::from_str(&swap_data.data.data).map(Some),
+            SwapQuoteDataType::Transfer => Ok(None),
+        }
+    }
+
+    pub fn is_batch_input(input_type: &TransactionInputType) -> Result<bool, serde_json::Error> {
+        Ok(Self::from_input_type(input_type)?.is_some_and(|swap| swap.trust_line || swap.fee.is_some()))
+    }
+
     pub fn input_value(&self, from_asset: &AssetId) -> BigUint {
         let input_fee = self.fee.as_ref().filter(|fee| fee.asset_id == *from_asset).map_or(BigUint::ZERO, |fee| fee.value.clone());
         &self.send_max + input_fee

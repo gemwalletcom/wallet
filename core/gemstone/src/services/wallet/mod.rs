@@ -624,15 +624,11 @@ mod tests {
                 chains: vec![Chain::Ethereum],
             };
 
-            let with_record = context.service.store_import("Again".to_string(), import.clone(), WalletSource::Import).await;
-            assert!(with_record.is_err(), "an unreadable file is a read error, not a missing secret");
-            assert_eq!(fs::read_to_string(&path).unwrap(), unreadable, "the file is not rebuilt");
-
-            context.wallets.wallets.lock().unwrap().clear();
-            *context.wallets.add_wallet_error.lock().unwrap() = Some(GemServiceError::Store { msg: "disk full".to_string() });
-            let without_record = context.service.store_import("Again".to_string(), import, WalletSource::Import).await;
-            assert!(without_record.is_err());
-            assert_eq!(fs::read_to_string(&path).unwrap(), unreadable, "a store failure never rolls back a file this import did not create");
+            assert!(
+                context.service.store_import("Again".to_string(), import, WalletSource::Import).await.is_err(),
+                "an unreadable file is a read error, not a missing secret"
+            );
+            assert_eq!(fs::read_to_string(&path).unwrap(), unreadable, "the file is not rebuilt or removed");
         });
     }
 

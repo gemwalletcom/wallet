@@ -1,9 +1,10 @@
 use num_bigint::{BigInt, BigUint};
 use number_formatter::BigNumberFormatter;
-use primitives::{FeePriority, FeeRate, GasPriceType, NodeSyncStatus, chain_cosmos::CosmosChain};
+use primitives::{DateTime, FeePriority, FeeRate, GasPriceType, NodeSyncStatus, chain_cosmos::CosmosChain};
 use std::error::Error;
 
 use crate::constants::{GAS_PRICE_DECIMALS, TRANSFER_GAS_LIMIT};
+use crate::models::BlockHeader;
 
 pub fn calculate_fee_rates(chain: CosmosChain, base_fee: BigInt) -> Vec<FeeRate> {
     match chain {
@@ -25,12 +26,14 @@ pub fn map_transfer_fee(gas_price: &str) -> Result<BigInt, Box<dyn Error + Sync 
     Ok(BigInt::from((gas_price * TRANSFER_GAS_LIMIT + &scale - 1u32) / scale))
 }
 
-pub fn map_node_status(latest_block: u64) -> Result<NodeSyncStatus, Box<dyn Error + Sync + Send>> {
-    Ok(NodeSyncStatus::synced(latest_block))
+pub fn map_node_status(chain: CosmosChain, header: &BlockHeader, now: DateTime) -> Result<NodeSyncStatus, Box<dyn Error + Sync + Send>> {
+    Ok(NodeSyncStatus::from_block_time(chain.as_chain(), header.height.parse()?, header.time, now))
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
 
     #[test]
@@ -56,11 +59,17 @@ mod tests {
 
     #[test]
     fn test_map_node_status() {
-        let latest_block = 12345678u64;
-        let mapped = map_node_status(latest_block).unwrap();
+        let now = DateTime::from_timestamp(1_800_000_000);
+        let fresh = BlockHeader {
+            height: "12345678".to_string(),
+            time: now - Duration::from_secs(300),
+        };
+        let stale = BlockHeader {
+            time: now - Duration::from_secs(301),
+            ..fresh.clone()
+        };
 
-        assert!(mapped.in_sync);
-        assert_eq!(mapped.latest_block_number, Some(12345678));
-        assert_eq!(mapped.current_block_number, Some(12345678));
+        assert_eq!(map_node_status(CosmosChain::Cosmos, &fresh, now).unwrap(), NodeSyncStatus::synced(12345678));
+        assert_eq!(map_node_status(CosmosChain::Cosmos, &stale, now).unwrap(), NodeSyncStatus::new(false, Some(12345678), Some(12345678)));
     }
 }

@@ -27,6 +27,10 @@ impl TronAccount {
     pub fn is_staking(&self) -> bool {
         self.frozen_v2.as_deref().is_some_and(|items| items.iter().any(|item| item.amount > 0)) || self.unfrozen_v2.as_deref().is_some_and(|items| items.iter().any(|item| item.unfreeze_amount > 0)) || self.votes.is_some()
     }
+
+    pub fn is_new(&self) -> bool {
+        self.address.as_deref().is_none_or(str::is_empty)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -66,11 +70,6 @@ pub struct TronAccountUsage {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct TronEmptyAccount {
-    pub address: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TronVote {
     pub vote_address: String,
     pub vote_count: u64,
@@ -105,4 +104,16 @@ pub struct TronUnfrozen {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TronReward {
     pub reward: u64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_is_new() {
+        assert!(serde_json::from_str::<TronAccount>("{}").unwrap().is_new());
+        assert!(serde_json::from_str::<TronAccount>(r#"{"address":""}"#).unwrap().is_new());
+        assert!(!serde_json::from_str::<TronAccount>(r#"{"address":"TJoSEwEqt7cT3TUwmEoUYnYs5cZR3xSukM"}"#).unwrap().is_new());
+    }
 }

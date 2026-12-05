@@ -1,41 +1,37 @@
 use crate::models::{
     XrpSwap,
-    rpc::{AccountInfoResult, Fee},
+    rpc::{AccountInfo, AccountInfoResult, Fee},
 };
 use num_bigint::BigInt;
-use primitives::{AssetId, Chain, FeePriority, FeeRate, GasPriceType, TransactionFee, TransactionLoadInput, TransactionLoadMetadata, swap::SwapQuoteDataType};
+use primitives::{AssetId, Chain, FeePriority, FeeRate, GasPriceType, TransactionFee, TransactionInputType, TransactionLoadInput, TransactionLoadMetadata};
 use std::error::Error;
 
 const NORMAL_FEE_MULTIPLIER: u64 = 2;
 const FAST_FEE_MULTIPLIER: u64 = 4;
 
-pub fn map_fee_rates(fee: &Fee) -> Vec<FeeRate> {
-    let base_fee = fee.open_ledger_fee.max(fee.minimum_fee);
-    vec![
+pub fn map_fee_rates(fee: &Fee, input_type: &TransactionInputType) -> Result<Vec<FeeRate>, serde_json::Error> {
+    let open_ledger_fee = if XrpSwap::is_batch_input(input_type)? { fee.open_ledger_fee.max(fee.median_fee) } else { fee.open_ledger_fee };
+    let base_fee = open_ledger_fee.max(fee.minimum_fee);
+    Ok(vec![
         FeeRate::new(FeePriority::Normal, GasPriceType::regular(BigInt::from(base_fee * NORMAL_FEE_MULTIPLIER))),
         FeeRate::new(FeePriority::Fast, GasPriceType::regular(BigInt::from(base_fee * FAST_FEE_MULTIPLIER))),
-    ]
+    ])
 }
 
 pub fn map_transaction_fee(input: &TransactionLoadInput) -> Result<TransactionFee, Box<dyn Error + Send + Sync>> {
-    let Ok(swap_data) = input.input_type.get_swap_data() else {
-        return Ok(input.default_fee());
-    };
-    match swap_data.data.data_type {
-        SwapQuoteDataType::Contract => {
-            let swap: XrpSwap = serde_json::from_str(&swap_data.data.data)?;
-            Ok(TransactionFee::calculate(swap.fee_multiplier(), &input.gas_price, AssetId::from_chain(Chain::Xrp)))
-        }
-        SwapQuoteDataType::Transfer => Ok(input.default_fee()),
+    match XrpSwap::from_input_type(&input.input_type)? {
+        Some(swap) => Ok(TransactionFee::calculate(swap.fee_multiplier(), &input.gas_price, AssetId::from_chain(Chain::Xrp))),
+        None => Ok(input.default_fee()),
     }
 }
 
-pub fn map_transaction_preload(account_result: AccountInfoResult, destination_exists: bool) -> Result<TransactionLoadMetadata, Box<dyn Error + Send + Sync>> {
+pub fn map_transaction_preload(account_result: AccountInfoResult, destination: Option<&AccountInfo>) -> Result<TransactionLoadMetadata, Box<dyn Error + Send + Sync>> {
     if let Some(account_data) = account_result.account_data {
         Ok(TransactionLoadMetadata::Xrp {
             sequence: account_data.sequence,
             block_number: account_result.ledger_current_index,
-            is_destination_address_exist: destination_exists,
+            is_destination_address_exist: destination.is_some(),
+            is_destination_tag_required: destination.is_some_and(AccountInfo::is_destination_tag_required),
         })
     } else {
         Err("Account not found".into())
@@ -45,7 +41,7 @@ pub fn map_transaction_preload(account_result: AccountInfoResult, destination_ex
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::rpc::{AccountInfo, AccountInfoResult};
+    use crate::constants::ACCOUNT_FLAG_REQUIRE_DEST_TAG;
     use num_bigint::BigUint;
     use primitives::{
         Asset, TransactionInputType,
@@ -79,27 +75,41 @@ mod tests {
 
     #[test]
     fn test_map_fee_rates() {
-        assert_eq!(
-            map_fee_rates(&Fee { minimum_fee: 10, open_ledger_fee: 10 }),
-            vec![
-                FeeRate::new(FeePriority::Normal, GasPriceType::regular(BigInt::from(20))),
-                FeeRate::new(FeePriority::Fast, GasPriceType::regular(BigInt::from(40)))
-            ]
-        );
-        assert_eq!(
-            map_fee_rates(&Fee { minimum_fee: 10, open_ledger_fee: 5000 }),
-            vec![
-                FeeRate::new(FeePriority::Normal, GasPriceType::regular(BigInt::from(10000))),
-                FeeRate::new(FeePriority::Fast, GasPriceType::regular(BigInt::from(20000)))
-            ]
-        );
-        assert_eq!(
-            map_fee_rates(&Fee { minimum_fee: 10, open_ledger_fee: 5 }),
-            vec![
-                FeeRate::new(FeePriority::Normal, GasPriceType::regular(BigInt::from(20))),
-                FeeRate::new(FeePriority::Fast, GasPriceType::regular(BigInt::from(40)))
-            ]
-        );
+        let fee = |open_ledger_fee| Fee {
+            minimum_fee: 10,
+            open_ledger_fee,
+            median_fee: 5000,
+        };
+        let transfer = TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Xrp) };
+        let swap = |swap: XrpSwap| TransactionInputType::Swap {
+            from_asset: Asset::from_chain(Chain::Xrp),
+            to_asset: Asset::mock_xrp_rlusd(),
+            swap_data: SwapData {
+                data: SwapQuoteData {
+                    data: serde_json::to_string(&swap).unwrap(),
+                    ..SwapQuoteData::mock()
+                },
+                ..SwapData::mock()
+            },
+        };
+        let single = swap(XrpSwap { fee: None, ..XrpSwap::mock() });
+        let batch = swap(XrpSwap::mock());
+        for (open_ledger_fee, input_type, normal, fast) in [
+            (10, &transfer, 20, 40),
+            (5000, &transfer, 10000, 20000),
+            (5, &transfer, 20, 40),
+            (10, &single, 20, 40),
+            (10, &batch, 10000, 20000),
+            (8000, &batch, 16000, 32000),
+        ] {
+            assert_eq!(
+                map_fee_rates(&fee(open_ledger_fee), input_type).unwrap(),
+                vec![
+                    FeeRate::new(FeePriority::Normal, GasPriceType::regular(BigInt::from(normal))),
+                    FeeRate::new(FeePriority::Fast, GasPriceType::regular(BigInt::from(fast)))
+                ]
+            );
+        }
     }
 
     #[test]
@@ -116,20 +126,31 @@ mod tests {
             ledger_current_index: 67890,
         };
 
-        let result = map_transaction_preload(account_result, false).unwrap();
+        let result = map_transaction_preload(account_result.clone(), None).unwrap();
 
         if let TransactionLoadMetadata::Xrp {
             sequence,
             block_number,
             is_destination_address_exist,
+            is_destination_tag_required,
         } = result
         {
             assert_eq!(sequence, 12345);
             assert_eq!(block_number, 67890);
             assert!(!is_destination_address_exist);
+            assert!(!is_destination_tag_required);
         } else {
             panic!("Expected XRP metadata");
         }
+
+        let destination = AccountInfo {
+            flags: Some(ACCOUNT_FLAG_REQUIRE_DEST_TAG),
+            ..account_result.account_data.clone().unwrap()
+        };
+        let result = map_transaction_preload(account_result, Some(&destination)).unwrap();
+
+        assert!(result.get_is_destination_address_exist().unwrap());
+        assert!(result.is_memo_required());
     }
 
     #[test]
@@ -139,7 +160,7 @@ mod tests {
             ledger_current_index: 67890,
         };
 
-        let result = map_transaction_preload(account_result, true);
+        let result = map_transaction_preload(account_result, None);
         assert!(result.is_err());
         assert_eq!(result.unwrap_err().to_string(), "Account not found");
     }

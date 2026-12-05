@@ -595,6 +595,7 @@ info_transaction_pending_description = Transaktionen er blevet indsendt og afven
 info_estimated_confirmation_description = Dette er et estimat baseret på transaktionsgebyret og den aktuelle aktivitet på %@-netværket. Den faktiske bekræftelsestid kan ændre sig og er ikke garanteret.
 info_transaction_success_description = Transaktionen er gennemført og bekræftet på netværket. Du kan gennemgå detaljerne for at bekræfte dens status.
 info_lock_time_description = Låsetid, også kendt som ophævelses- eller frigørelsesperioden, er den varighed, hvori satsede aktiver er utilgængelige, efter at du beslutter dig for at ophæve dem.
+info_stake_activating_description = Din stake er modtaget og bliver gjort klar til at tjene belønninger. Den bliver aktiv uden handling fra dig; ventetiden afhænger af netværket og staking-udbyderen.
 info_price_impact_description = Prispåvirkning er ændringen i tokenpris forårsaget af din handelsstørrelse. Større prispåvirkning betyder, at du modtager færre tokens på grund af lav likviditet eller en stor ordrestørrelse.
 info_slippage_description = Slippage refererer til forskellen mellem den forventede pris på en handel og den faktiske pris, den udføres til.
 info_asset_status_unverified_description = Ubekræftede tokens er ikke blevet tilstrækkeligt verificeret af betroede tredjepartstjenester. De kan dukke op i din wallet på grund af airdrops, overførsler eller manuelle importer.

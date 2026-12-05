@@ -1,10 +1,10 @@
 use std::{
     error::Error,
-    str,
+    fmt, str,
     time::{Duration, Instant},
 };
 
-use crate::node_check::{NodeCheckReport, NodeCheckRequest};
+use crate::node_check::{NodeCheckRecorder, NodeCheckReport, NodeCheckRequest};
 use async_trait::async_trait;
 pub use primitives::TransactionIdRequest;
 use primitives::chart::ChartCandleStick;
@@ -168,6 +168,23 @@ pub trait ChainTransaction: Send + Sync {
 
 pub type BlockTransactionsResult = (u64, Result<Vec<Transaction>, Box<dyn Error + Sync + Send>>);
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BlockNotAvailable(pub u64);
+
+impl BlockNotAvailable {
+    pub fn matches(error: &(dyn Error + Send + Sync + 'static)) -> bool {
+        error.downcast_ref::<Self>().is_some()
+    }
+}
+
+impl fmt::Display for BlockNotAvailable {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "block {} not available", self.0)
+    }
+}
+
+impl Error for BlockNotAvailable {}
+
 #[async_trait]
 pub trait ChainBlockTransactions: Send + Sync {
     async fn get_transactions_by_block(&self, _block: u64) -> Result<Vec<Transaction>, Box<dyn Error + Sync + Send>> {
@@ -213,6 +230,9 @@ pub trait ChainState: Send + Sync {
         Ok(NodeSyncStatus::in_sync())
     }
     async fn get_block_latest_number(&self) -> Result<u64, Box<dyn Error + Sync + Send>>;
+    async fn record_chain_checks(&self, _address: &str, recorder: NodeCheckRecorder) -> NodeCheckRecorder {
+        recorder
+    }
 }
 
 #[async_trait]
@@ -230,6 +250,10 @@ pub trait ChainPerpetual: Send + Sync {
 
     async fn get_positions_for_classification(&self, address: String) -> Result<Vec<PerpetualPosition>, Box<dyn Error + Sync + Send>> {
         Ok(self.get_positions(address).await?.summary.positions)
+    }
+
+    async fn has_perpetual_open_orders(&self, _address: String) -> Result<bool, Box<dyn Error + Sync + Send>> {
+        Err("Chain does not support perpetual trading".into())
     }
 
     async fn get_perpetual_account_mode(&self, _address: String) -> Result<PerpetualAccountMode, Box<dyn Error + Sync + Send>> {

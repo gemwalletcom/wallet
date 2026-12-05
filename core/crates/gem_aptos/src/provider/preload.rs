@@ -5,16 +5,20 @@ use std::error::Error;
 use gem_client::Client;
 use primitives::{AssetId, Chain, FeePriority, FeeRate, GasPriceType, TransactionFee, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput};
 
-use super::preload_mapper::map_transaction_preload;
-use crate::provider::payload_builder::build_delegation_pool_payload_data;
+use super::preload_mapper::{map_simulated_transaction, map_transaction_preload};
+use crate::models::TransactionPayload;
+use crate::provider::payload_builder::{build_delegation_pool_payload_data, build_swap_transaction_payload};
 use crate::rpc::client::AptosClient;
+use crate::signer::{build_delegation_pool_transaction_payload, build_token_transfer_transaction_payload, build_transfer_transaction_payload};
+use crate::{DEFAULT_MAX_GAS_AMOUNT, DEFAULT_SWAP_MAX_GAS_AMOUNT, GAS_LIMIT_MULTIPLIER};
 
 #[async_trait]
 impl<C: Client> ChainTransactionLoad for AptosClient<C> {
     fn transaction_fee_estimate_units(&self, operation: TransactionFeeOperation) -> Option<u64> {
         Some(match operation {
-            TransactionFeeOperation::Transfer | TransactionFeeOperation::TokenTransfer => crate::DEFAULT_MAX_GAS_AMOUNT,
-            TransactionFeeOperation::Swap => crate::DEFAULT_SWAP_MAX_GAS_AMOUNT,
+            TransactionFeeOperation::Transfer => crate::TRANSFER_GAS_UNITS,
+            TransactionFeeOperation::TokenTransfer => crate::TOKEN_TRANSFER_GAS_UNITS,
+            TransactionFeeOperation::Swap => crate::SWAP_GAS_UNITS,
         })
     }
 
@@ -48,13 +52,52 @@ impl<C: Client> ChainTransactionLoad for AptosClient<C> {
     }
 }
 
+impl<C: Client> AptosClient<C> {
+    async fn calculate_gas_limit(&self, input: &TransactionLoadInput) -> Result<u64, Box<dyn Error + Send + Sync>> {
+        let sequence = input.metadata.get_sequence()?;
+
+        match &input.input_type {
+            TransactionInputType::Transfer { asset } | TransactionInputType::Withdrawal { asset } | TransactionInputType::Deposit { asset } | TransactionInputType::TransferNft { asset, .. } | TransactionInputType::Account { asset, .. } => {
+                let payload = match &asset.id.token_id {
+                    None => build_transfer_transaction_payload(&input.destination_address, &input.value.to_string()),
+                    Some(token_id) => build_token_transfer_transaction_payload(token_id, &input.destination_address, &input.value.to_string())?,
+                };
+
+                self.simulate_gas(&input.sender_address, sequence, payload.into(), &input.gas_price.gas_price().to_string()).await
+            }
+            TransactionInputType::Swap { from_asset: asset, swap_data, .. } => match &swap_data.data.gas_limit {
+                Some(gas_limit) => gas_limit.parse::<u64>().map_err(|_| "Invalid Aptos gas limit".into()),
+                None => {
+                    let payload = build_swap_transaction_payload(&asset.id.token_id, &swap_data.data)?;
+                    Ok(self
+                        .simulate_gas(&input.sender_address, sequence, payload, &input.gas_price.gas_price().to_string())
+                        .await
+                        .unwrap_or(DEFAULT_SWAP_MAX_GAS_AMOUNT))
+                }
+            },
+            TransactionInputType::Stake { stake_type, .. } => {
+                let payload = build_delegation_pool_transaction_payload(stake_type, &input.value.to_string()).ok_or("Unsupported Aptos stake type")?;
+                let gas_used = self.simulate_gas(&input.sender_address, sequence, payload.into(), &input.gas_price.gas_price().to_string()).await?;
+                Ok(gas_used.saturating_mul(GAS_LIMIT_MULTIPLIER) / 100)
+            }
+            TransactionInputType::Generic { .. } | TransactionInputType::Payment { .. } => Ok(DEFAULT_MAX_GAS_AMOUNT),
+            TransactionInputType::TokenApprove { .. } | TransactionInputType::Perpetual { .. } | TransactionInputType::Earn { .. } => Err("Unsupported Aptos transaction type".into()),
+        }
+    }
+
+    async fn simulate_gas(&self, sender: &str, sequence: u64, payload: TransactionPayload, gas_price: &str) -> Result<u64, Box<dyn Error + Send + Sync>> {
+        map_simulated_transaction(self.simulate_transaction(sender, sequence, payload, gas_price).await?)?.simulated_gas()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use primitives::hex;
     use std::sync::{Arc, Mutex};
 
+    use chain_traits::{ChainTraits, TransactionFeeEstimate};
     use gem_client::testkit::MockClient;
-    use num_bigint::BigUint;
+    use num_bigint::{BigInt, BigUint};
     use primitives::testkit::signer_mock::TEST_PRIVATE_KEY;
     use primitives::{Asset, ChainSigner, Delegation, DelegationValidator, SignerInput, StakeType};
     use serde_json::Value;
@@ -99,6 +142,19 @@ mod tests {
 
         assert_eq!(signed.raw_tx.payload, TransactionPayloadBCS::EntryFunction(simulated));
         assert_eq!(signed.raw_tx.max_gas_amount, max_gas_amount);
+    }
+
+    #[tokio::test]
+    async fn test_get_transaction_fee_estimates_uses_typical_gas_units() {
+        let client = AptosClient::new(MockClient::new().with_get(|_| Ok(br#"{"deprioritized_gas_estimate":100,"gas_estimate":100,"prioritized_gas_estimate":150}"#.to_vec())));
+
+        let estimates = client.get_transaction_fee_estimates().await.unwrap();
+        let fee = |estimates: &[TransactionFeeEstimate], priority| estimates.iter().find(|estimate| estimate.priority == priority).unwrap().fee.clone();
+
+        assert_eq!(fee(&estimates.transfer, FeePriority::Normal), BigInt::from(6_300));
+        assert_eq!(fee(&estimates.transfer, FeePriority::Fast), BigInt::from(9_450));
+        assert_eq!(fee(&estimates.token_transfer.unwrap(), FeePriority::Normal), BigInt::from(15_300));
+        assert_eq!(fee(&estimates.swap.unwrap(), FeePriority::Normal), BigInt::from(70_000));
     }
 
     #[tokio::test]

@@ -2,6 +2,7 @@
 
 import BigInt
 import enum Gemstone.GemInfoTopic
+import enum Gemstone.GemSelectAssetType
 import struct Gemstone.GemSwapPairSuggestion
 import struct Gemstone.SwapperQuote
 import GemstonePrimitives
@@ -44,6 +45,15 @@ struct SwapSceneViewModelTests {
     }
 
     @Test
+    func assetPickerCarriesThePayAsset() {
+        let model = SwapSceneViewModel.mock()
+        model.fromAssetQuery.value = .mock(asset: .mock(id: .mock(chain: .smartChain)))
+
+        #expect(model.selectAssetType(side: .pay) == .swapPay)
+        #expect(model.selectAssetType(side: .receive) == .swapReceive(payAssetId: .mock(chain: .smartChain)))
+    }
+
+    @Test
     func toValue() async {
         let cases: [(BigUInt, String)] = [(250_000_000_000, "250,000"), (1_000_000, "1"), (10000, "0.01"), (12, "0.000012")]
         for (toValue, expected) in cases {
@@ -64,7 +74,7 @@ struct SwapSceneViewModelTests {
         model.session = try #require(model.session.startTransfer(quote: quote))
         await model.load()
 
-        #expect(model.viewState.isQuoteLoading == false)
+        #expect(model.viewState.quotesState != .loading)
         #expect(model.toValue == previousToValue)
         #expect(model.viewState.quote == previousQuote)
     }
@@ -242,7 +252,7 @@ struct SwapSceneViewModelTests {
 
         model.session = model.session.onQuoteStart(request: .mock())
 
-        #expect(model.viewState.isQuoteLoading)
+        #expect(model.viewState.quotesState == .loading)
         #expect(model.viewState.quote != nil)
         #expect(model.swapDetails != nil)
         #expect(model.showsSwapDetails == false)
