@@ -658,6 +658,14 @@ permissions_image_photo_access_denied_description = לאפליקציה הזו א
 # Markets
 
 markets_daily_volume = נפח של 24 שעות
+markets_fear_greed = פחד ותאוות בצע
+markets_top_gainers = העליות הגדולות
+markets_trending = פופולרי
+
+# Explore
+
+explore_search_placeholder = חיפוש אסימונים ושווקים
+explore_title = גילוי
 
 # Search
 

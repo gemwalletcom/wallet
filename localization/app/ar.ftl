@@ -658,6 +658,14 @@ permissions_image_photo_access_denied_description = لا يتوفر لهذا ا�
 # Markets
 
 markets_daily_volume = حجم 24 ساعة
+markets_fear_greed = الخوف والجشع
+markets_top_gainers = الأكثر ارتفاعًا
+markets_trending = رائج
+
+# Explore
+
+explore_search_placeholder = ابحث عن الرموز المميزة والأسواق
+explore_title = استكشاف
 
 # Search
 

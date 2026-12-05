@@ -537,6 +537,11 @@
   <string name="permissions_access_denied">Tinanggihan ang Access</string>
   <string name="permissions_image_photo_access_denied_description">Walang pahintulot ang app na ito na i-access ang iyong library ng larawan. Mangyaring paganahin ang pag-access sa mga setting ng iyong device.</string>
   <string name="markets_daily_volume">24h Volume</string>
+  <string name="markets_fear_greed">Takot at Kasakiman</string>
+  <string name="markets_top_gainers">Pinakamalaking Pagtaas</string>
+  <string name="markets_trending">Trending</string>
+  <string name="explore_search_placeholder">Maghanap ng mga token at pamilihan</string>
+  <string name="explore_title">Tuklasin</string>
   <string name="search_state_empty_description">Suriin ang spelling o subukan ang isang bagong paghahanap.</string>
   <string name="networks_state_empty_search_title">Walang nakitang mga network</string>
   <string name="onboarding_security_create_wallet_intro_title">Makakakuha ka ng Lihim na Parirala — ito lang ang paraan para ma-access ang iyong wallet.</string>

@@ -658,6 +658,14 @@ permissions_image_photo_access_denied_description = Esta aplicación no tiene pe
 # Markets
 
 markets_daily_volume = Volumen de 24 horas
+markets_fear_greed = Miedo y codicia
+markets_top_gainers = Mayores subidas
+markets_trending = Tendencias
+
+# Explore
+
+explore_search_placeholder = Buscar tokens y mercados
+explore_title = Explorar
 
 # Search
 

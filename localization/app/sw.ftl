@@ -658,6 +658,14 @@ permissions_image_photo_access_denied_description = Programu hii haina ruhusa ya
 # Markets
 
 markets_daily_volume = Kiasi cha 24h
+markets_fear_greed = Hofu na Tamaa
+markets_top_gainers = Zilizopanda Zaidi
+markets_trending = Zinazovuma
+
+# Explore
+
+explore_search_placeholder = Tafuta tokeni na masoko
+explore_title = Gundua
 
 # Search
 

@@ -1,0 +1,52 @@
+{
+  "sections": [
+    {
+      "type": "markets",
+      "marketCap": 3120000000000.0,
+      "marketCapChangePercentage24h": 1.24,
+      "totalVolume24h": 118400000000.0,
+      "totalVolumeChangePercentage24h": -3.8,
+      "fearGreedIndex": 64
+    },
+    {
+      "type": "assets",
+      "list": "trending",
+      "layout": "cards",
+      "assetIds": ["zcash", "solana"]
+    },
+    {
+      "type": "news",
+      "items": [{ "title": "A section this app does not know" }]
+    },
+    {
+      "type": "assets",
+      "list": "gainers",
+      "layout": "rows",
+      "assetIds": ["zcash", "bitcoin"]
+    }
+  ],
+  "assets": [
+    {
+      "asset": { "id": "zcash", "name": "Zcash", "symbol": "ZEC", "decimals": 8, "type": "NATIVE" },
+      "properties": { "isEnabled": true, "isBuyable": true, "isSellable": true, "isSwapable": true, "isStakeable": false, "isEarnable": false, "hasImage": true, "hasCandles": false, "hasPrice": true },
+      "score": { "rank": 60, "type": "high" }
+    },
+    {
+      "asset": { "id": "solana", "name": "Solana", "symbol": "SOL", "decimals": 9, "type": "NATIVE" },
+      "properties": { "isEnabled": true, "isBuyable": true, "isSellable": true, "isSwapable": true, "isStakeable": true, "isEarnable": false, "hasImage": true, "hasCandles": false, "hasPrice": true },
+      "score": { "rank": 100, "type": "high" }
+    }
+  ],
+  "prices": [
+    {
+      "assetId": "zcash",
+      "price": { "price": 895.54, "priceChangePercentage24h": 18.42, "updatedAt": "2026-11-30T09:00:00Z" },
+      "market": { "marketCap": 14600000000.0 }
+    },
+    {
+      "assetId": "solana",
+      "price": { "price": 142.1, "priceChangePercentage24h": -1.86, "updatedAt": "2026-11-30T09:00:00Z" },
+      "market": {}
+    }
+  ]
+}

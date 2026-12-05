@@ -537,6 +537,11 @@
   <string name="permissions_access_denied">رسائی سے انکار کر دیا گیا</string>
   <string name="permissions_image_photo_access_denied_description">اس ایپ کو آپ کی تصویری لائبریری تک رسائی کی اجازت نہیں ہے۔ براہ کرم اپنے آلے کی ترتیبات میں رسائی کو فعال کریں۔</string>
   <string name="markets_daily_volume">24h والیوم</string>
+  <string name="markets_fear_greed">خوف اور لالچ</string>
+  <string name="markets_top_gainers">سب سے زیادہ اضافہ</string>
+  <string name="markets_trending">رجحان میں</string>
+  <string name="explore_search_placeholder">ٹوکنز اور منڈیاں تلاش کریں</string>
+  <string name="explore_title">دریافت کریں</string>
   <string name="search_state_empty_description">ہجے چیک کریں یا نئی تلاش کی کوشش کریں۔</string>
   <string name="networks_state_empty_search_title">کوئی نیٹ ورک نہیں ملا</string>
   <string name="onboarding_security_create_wallet_intro_title">آپ کو ایک خفیہ جملہ ملے گا - یہ آپ کے بٹوے تک رسائی کا واحد طریقہ ہے۔</string>

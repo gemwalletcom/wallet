@@ -658,6 +658,14 @@ permissions_image_photo_access_denied_description = แอพนี้ไม่�
 # Markets
 
 markets_daily_volume = ปริมาณ 24 ชั่วโมง
+markets_fear_greed = ความกลัวและความโลภ
+markets_top_gainers = ขึ้นมากที่สุด
+markets_trending = กำลังมาแรง
+
+# Explore
+
+explore_search_placeholder = ค้นหาโทเค็นและตลาด
+explore_title = สำรวจ
 
 # Search
 

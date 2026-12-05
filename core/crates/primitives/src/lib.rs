@@ -232,6 +232,8 @@ pub mod link_type;
 pub use self::link_type::LinkType;
 pub mod markets;
 pub use self::markets::{MarketDominance, Markets, MarketsAssets};
+pub mod explore;
+pub use self::explore::{ExploreAssetList, ExploreAssets, ExploreLayout, ExploreMarkets, ExploreResponse, ExploreSection};
 pub mod list_provider;
 pub use self::list_provider::ListProviderName;
 pub mod list_id;

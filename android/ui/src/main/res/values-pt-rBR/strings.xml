@@ -537,6 +537,11 @@
   <string name="permissions_access_denied">Acesso negado</string>
   <string name="permissions_image_photo_access_denied_description">Este aplicativo não tem permissão para acessar sua biblioteca de fotos. Habilite o acesso nas configurações do seu dispositivo.</string>
   <string name="markets_daily_volume">Volume 24h</string>
+  <string name="markets_fear_greed">Medo e ganância</string>
+  <string name="markets_top_gainers">Maiores altas</string>
+  <string name="markets_trending">Em alta</string>
+  <string name="explore_search_placeholder">Buscar tokens e mercados</string>
+  <string name="explore_title">Explorar</string>
   <string name="search_state_empty_description">Verifique a ortografia ou tente uma nova pesquisa.</string>
   <string name="networks_state_empty_search_title">Nenhuma rede encontrada</string>
   <string name="onboarding_security_create_wallet_intro_title">Você receberá uma Frase Secreta — é a única maneira de acessar sua carteira.</string>

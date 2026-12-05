@@ -20,6 +20,14 @@ impl AssetPriceInfo {
         self.price.with_rate(rate)
     }
 
+    pub fn with_rate(&self, rate: f64) -> Self {
+        Self {
+            asset_id: self.asset_id.clone(),
+            price: self.as_price_primitive_with_rate(rate),
+            market: self.as_market_with_rate(rate),
+        }
+    }
+
     pub fn as_asset_price_primitive(&self) -> AssetPrice {
         self.as_asset_price_primitive_with_rate(1.0)
     }

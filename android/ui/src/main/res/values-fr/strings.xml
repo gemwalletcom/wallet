@@ -537,6 +537,11 @@
   <string name="permissions_access_denied">Accès refusé</string>
   <string name="permissions_image_photo_access_denied_description">Cette application n\'a pas l\'autorisation d\'accéder à votre photothèque. Veuillez autoriser l\'accès dans les paramètres de votre appareil.</string>
   <string name="markets_daily_volume">Volume 24h</string>
+  <string name="markets_fear_greed">Peur et cupidité</string>
+  <string name="markets_top_gainers">Plus fortes hausses</string>
+  <string name="markets_trending">Tendances</string>
+  <string name="explore_search_placeholder">Rechercher des jetons et des marchés</string>
+  <string name="explore_title">Explorer</string>
   <string name="search_state_empty_description">Vérifiez l\'orthographe ou essayez une nouvelle recherche.</string>
   <string name="networks_state_empty_search_title">Aucun réseau trouvé</string>
   <string name="onboarding_security_create_wallet_intro_title">Vous recevrez une phrase secrète : c\'est le seul moyen d\'accéder à votre portefeuille.</string>

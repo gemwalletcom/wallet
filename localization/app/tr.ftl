@@ -658,6 +658,14 @@ permissions_image_photo_access_denied_description = Bu uygulama fotoğraf kütü
 # Markets
 
 markets_daily_volume = 24 saatlik Hacim
+markets_fear_greed = Korku ve Açgözlülük
+markets_top_gainers = En Çok Yükselenler
+markets_trending = Trend
+
+# Explore
+
+explore_search_placeholder = Jeton ve piyasa ara
+explore_title = Keşfet
 
 # Search
 

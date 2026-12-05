@@ -8,6 +8,8 @@ final class NavigationStateManager: Sendable {
     @MainActor
     var wallet = NavigationPathState()
     @MainActor
+    var explore = NavigationPathState()
+    @MainActor
     var activity = NavigationPathState()
     @MainActor
     var settings = NavigationPathState()
@@ -46,6 +48,7 @@ extension NavigationStateManager {
 
         switch tab {
         case .wallet: wallet.reset()
+        case .explore: explore.reset()
         case .activity: activity.reset()
         case .settings: settings.reset()
         }
@@ -71,5 +74,10 @@ extension NavigationStateManager {
         wallet.setPath(path)
         selectedTab = .wallet
         previousSelectedTab = .wallet
+    }
+
+    func openWalletSearch() {
+        openWallet(path: [])
+        isPresentingWalletSearch = true
     }
 }

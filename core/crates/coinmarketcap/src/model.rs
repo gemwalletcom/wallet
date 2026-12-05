@@ -57,6 +57,40 @@ pub struct PlatformCoin {
     pub slug: String,
 }
 
+#[derive(Debug, Deserialize)]
+pub(crate) struct GlobalMetricsResponse {
+    pub data: GlobalMetricsData,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct GlobalMetricsData {
+    pub quote: GlobalMetricsQuote,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct GlobalMetricsQuote {
+    #[serde(rename = "USD")]
+    pub usd: GlobalMetrics,
+}
+
+#[derive(Debug, Deserialize, Clone, PartialEq)]
+pub struct GlobalMetrics {
+    pub total_market_cap: f64,
+    pub total_market_cap_yesterday_percentage_change: f64,
+    pub total_volume_24h: f64,
+    pub total_volume_24h_yesterday_percentage_change: f64,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct FearAndGreedResponse {
+    pub data: FearAndGreed,
+}
+
+#[derive(Debug, Deserialize, Clone, PartialEq)]
+pub struct FearAndGreed {
+    pub value: u32,
+}
+
 impl Listing {
     pub fn is_token(&self) -> bool {
         self.platform.is_some()

@@ -1,0 +1,22 @@
+plugins {
+    alias(libs.plugins.android.library)
+    id("com.google.devtools.ksp")
+}
+
+android {
+    namespace = "com.gemwallet.android.features.explore.viewmodels"
+}
+
+dependencies {
+    api(project(":gemcore"))
+
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+
+    implementation(libs.lifecycle.viewmodel)
+
+    testImplementation(testFixtures(project(":gemcore")))
+    testImplementation(libs.junit)
+    testImplementation(libs.mockk)
+    testImplementation(libs.kotlinx.coroutines.test)
+}

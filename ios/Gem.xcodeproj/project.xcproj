@@ -63,6 +63,7 @@
         { "path": "QRScanner" },
         { "path": "Settings" },
         { "path": "Perpetuals" },
+        { "path": "Explore" },
       ],
     }, {
       "kind": "group",
@@ -128,6 +129,12 @@
                 { "path": "ScanReceiveNavigationStack.swift", "target-membership": [ "Gem/compile-sources" ] },
                 { "path": "WalletNavigationStack.swift", "target-membership": [ "Gem/compile-sources" ] },
                 { "path": "ScanReceiveSheet.swift", "target-membership": [ "Gem/compile-sources" ] },
+              ],
+            }, {
+              "kind": "group",
+              "path": "Explore",
+              "children": [
+                { "path": "ExploreNavigationStack.swift", "target-membership": [ "Gem/compile-sources" ] },
               ],
             }, {
               "kind": "group",
@@ -212,6 +219,7 @@
             { "path": "ViewModelFactory+Perpetuals.swift", "target-membership": [ "Gem/compile-sources" ] },
             { "path": "ViewModelFactory+Collectibles.swift", "target-membership": [ "Gem/compile-sources" ] },
             { "path": "ViewModelFactory+Activity.swift", "target-membership": [ "Gem/compile-sources" ] },
+            { "path": "ViewModelFactory+Explore.swift", "target-membership": [ "Gem/compile-sources" ] },
           ],
         }, {
           "kind": "group",
@@ -312,6 +320,9 @@
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "product-name": "Contacts",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "Explore",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "product-name": "FiatConnect",

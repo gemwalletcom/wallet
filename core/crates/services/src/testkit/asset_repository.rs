@@ -113,6 +113,10 @@ impl Repository for MemoryAssetRepository {
         Ok(self.candidates.iter().filter(|asset| asset_ids.contains(&asset.asset.id)).map(|asset| asset.asset.clone()).collect())
     }
 
+    async fn get_assets_basic(&self, asset_ids: Vec<AssetId>) -> Result<Vec<AssetBasic>, DatabaseError> {
+        Ok(self.candidates.iter().filter(|asset| asset_ids.contains(&asset.asset.id)).cloned().collect())
+    }
+
     async fn get_assets_with_prices(&self, filters: Vec<AssetFilter>, price_max_age: Duration) -> Result<Vec<AssetPriceMetadata>, DatabaseError> {
         self.price_queries.lock().unwrap().push((filters, price_max_age));
         Ok(vec![])

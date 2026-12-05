@@ -1973,6 +1973,7 @@ The table locates the existing owners and consumers; it is not proof that a scre
 | `GemCurrencyService` | — | `CurrencySceneViewModel` | `CurrencyViewModel` (+ `GetCurrentCurrency`); `SessionCoordinator` behind `SetCurrentCurrency` (calls `set_currency` and updates the in-memory currency the session combines, which iOS hears through the `GemPreferencesObserver` that Android's `UserConfig`, behind the `ObservablePreferences` port, holds) |
 | `GemDeviceService` | — | `RootSceneViewModel`, `AppLifecycleService`, `CurrencySceneViewModel` | `DeviceObserverService`, `DevicePushSettings` |
 | `GemDeveloperService` | — | `DeveloperSceneViewModel` | `DeveloperViewModel` |
+| `GemExploreService` | — | `ExploreSceneViewModel` | `ExploreViewModel` |
 | `GemFiatQuoteService` | `GemFiatSession` | `FiatSceneViewModel` | `FiatViewModel` |
 | `GemContactEditorService` | — | `ContactEditorSceneViewModel` (+ `nameService`) | `ContactEditorViewModel` (+ `GemNameServiceInterface`) |
 | `GemNftService` | — | `CollectionsSceneViewModel` | `CollectionsViewModel` (+ `NFTQuery`) |
@@ -2013,7 +2014,7 @@ These primarily serve Core composition or native lifecycle integration. Reuse th
 | `GemSwapService` | composed by `assets`, `confirm` and `swap` |
 | `GemSimulationService` | composed by `confirm` and `wallet_connect` |
 | `GemScanService` | composed by `confirm` |
-| `GemSearchService` | composed by `assets` |
+| `GemSearchService` | composed by `assets` and `explore` |
 | `GemFiatService` | composed by `fiat` and `stream` |
 | `GemAssetDiscoveryService` | composed by `wallet_home` |
 | `GemAvatarService` | composed by `nft` and `wallet` |
