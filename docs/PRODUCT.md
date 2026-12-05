@@ -183,10 +183,18 @@ Confirm and Transaction details show the Network Fee the same way.
 | The user taps Network Fee on Confirm | the fee in its coin above its value, and faster, slower or custom fees where the network allows | |
 | Confirm fails to load after an earlier load found fee options | the row reads `-` until a fee loads and still opens those options, showing the last fee that loaded; picking another fee loads again | the fee the user picked can be what made the load fail, and Try Again would only repeat it |
 | Confirm refreshes while the user types a custom fee | the typed value stays until they confirm it or leave the custom fee screen | a refresh never takes back what the user typed |
-| The fee rows are built on an EVM network | what the network is expected to charge: its current base fee plus a tip; the transaction is signed to allow up to double that base fee, and the balance must cover that room | the base fee can rise by up to 12.5% per block and Confirm refreshes once a minute, so without room a transaction that misses the next block gets stuck; the user pays only the actual base fee, so the room is never charged |
+| The fee rows are built on an EVM network | what the network is expected to charge: its current base fee plus a tip | |
+| A transaction is signed on an EVM network | it allows up to double that base fee, and the balance must cover that room | the base fee can rise by up to 12.5% per block and Confirm refreshes once a minute, so without room a transaction that misses the next block gets stuck |
+| A transaction is mined on an EVM network | the user pays only the actual base fee | the room is never charged |
 | The user sends the most of the network's own coin on an EVM network | the transaction is signed with no room above the base fee, except 5% on Arbitrum and Robinhood | room above the base fee would stay behind in the wallet |
-| The fee rows are built on Ethereum | Normal adds a small tip, above a fifth of the tips in recent blocks; Fast adds a tip above 70% of them, and pays at least 10% more than Normal | Normal stays cheap and goes in whenever a block has room; in a full block, Fast pays more than most transactions, so it is not left out |
-| The user sets a custom fee on an EVM network | two fields in Gwei that open empty with what Normal signs as the placeholder: Base Fee, the most they agree to pay the network, never under the base fee Normal signs; and Priority Fee, the tip, never under the network's minimum tip; an empty field means the suggested value and keeps following the network after a refresh, only typed values are kept; each field is capped at ten times the Normal price; a network whose base fee is zero (BNB Chain) shows only the Priority Fee field | a custom fee never has less headroom than Normal, so it does not get stuck more easily, and the tip is what makes it faster |
+| The fee rows are built on Ethereum | Normal adds a small tip, above a fifth of the tips in recent blocks | Normal stays cheap and goes in whenever a block has room |
+| The fee rows are built on Ethereum | Fast adds a tip above 70% of them, and pays at least 10% more than Normal | in a full block, Fast pays more than most transactions, so it is not left out |
+| The user sets a custom fee on an EVM network | two fields in Gwei, Base Fee and Priority Fee, that open empty with what Normal signs as the placeholder | |
+| The user types a Base Fee, the most they agree to pay the network | never under the base fee Normal signs | a custom fee never has less headroom than Normal, so it does not get stuck more easily |
+| The user types a Priority Fee, the tip | never under the network's minimum tip | the tip is what makes it faster |
+| A custom fee field is left empty | it means the suggested value and keeps following the network after a refresh; only typed values are kept | |
+| The user types a custom fee | each field is capped at ten times the Normal price | |
+| The network's base fee is zero (BNB Chain) | only the Priority Fee field shows | |
 | Transaction details show the fee | as on Confirm: `$0.01`, or without a price `0.000021 ETH`; a tap shows `0.000021 ETH` over `$0.01` | the fee the user approved reads the same afterwards |
 
 ## Network minimums and activation
@@ -207,16 +215,31 @@ Some networks require a balance to keep an account open, a minimum payment to ac
 | Algorand | New account activation | 0.1 ALGO |
 | Tron | New account creation charge | Network's current charges and the sender's bandwidth |
 
+```mermaid
+flowchart TD
+    A[Native coin send or payment] --> B{Max?}
+    B -- yes --> C[Minimum balance check skipped, reserves stay unavailable]
+    B -- no --> D{Leaves less than the minimum after the fee?}
+    D -- yes --> E[Refused, the minimum shown]
+    D -- no --> F{To a new account, below its activation amount?}
+    C --> F
+    F -- yes --> G[Refused, the required amount shown]
+    F -- no --> H[Passes these checks]
+```
+
 | When | Expected | Why |
 |---|---|---|
-| Spending a native coin, other than Max, would leave less than its minimum balance after the fee | it is refused and the minimum is shown | the network can remove an account below its minimum and the remainder can be lost |
-| The user picks Max | the minimum remaining balance check is skipped; reserved balances stay unavailable | the user can empty an account where the network allows it |
-| A native coin send or payment to a new account is below its activation amount | it is refused and the required amount is shown | the recipient's account cannot be created with that amount |
+| Spending a native coin, other than Max, would leave less than its minimum balance after the fee | refused | the network can remove an account below its minimum and the remainder can be lost |
+| The user picks Max | the minimum check is skipped | the user can empty an account where the network allows it |
+| A native coin send or payment to a new account is below its activation amount | refused | the recipient's account cannot be created with that amount |
 | A Solana token transfer needs a recipient token account | its creation amount is included in the Network Fee | the sender funds the new token account |
 | A Solana stake creates its stake account | its rent is included in the Network Fee and the full amount entered is staked | the network stakes only what the account holds above its rent and requires at least 1 SOL staked |
 | A Tron token send, approval, swap or dapp contract call | the Network Fee counts bandwidth for the whole transaction, its call data included | the network charges every byte unless the wallet's free or staked bandwidth covers the whole transaction, and a swap is larger than the daily free bandwidth |
-
-Account reserves are excluded from the available balance. Algorand reports its account's reserve, which can grow with its assets. A Stellar account with one trustline keeps `1.5 XLM`. Amounts a Stellar account offers for sale on the network's exchange are excluded from the available balance of XLM and of tokens until the offer fills or is cancelled; amounts it offers to buy are not. Tron account creation is included in the Network Fee using the network's current charges and the sender's bandwidth.
+| An account holds a reserve | the reserve is excluded from the available balance | |
+| An Algorand account holds assets | the reserve Algorand reports for the account, which can grow with its assets | |
+| A Stellar account has one trustline | it keeps `1.5 XLM` | |
+| A Stellar account offers an amount for sale on the network's exchange | that amount is excluded from the available balance of XLM and of tokens until the offer fills or is cancelled; an amount it offers to buy is not | |
+| A Tron account is created | the creation charge is included in the Network Fee, using the network's current charges and the sender's bandwidth | |
 
 ## Names
 
@@ -246,11 +269,30 @@ Wallet search, every asset picker and its recents match typed text the same way.
 
 ## Charts
 
+Touching the price chart or a candlestick chart:
+
+```mermaid
+flowchart TD
+    A[Finger on the chart] --> B{Gesture}
+    B -- short hold --> C[Point under the finger]
+    B -- sideways slide, not zoomed --> D[Point shows at once]
+    B -- sideways slide, zoomed --> E[Chart pans]
+    B -- drag starts upright --> F[Page scrolls]
+    C -- finger moves --> G[Page stays put]
+    D -- finger moves --> G
+    C -- second finger --> H[Point hidden]
+    D -- second finger --> H
+```
+
 | When | Expected | Why |
 |---|---|---|
 | The price chart or a portfolio chart cannot load | it shows that there is no data; only being offline shows an error | server text is not written for users |
-| The user pinches the price chart or a candlestick chart | it zooms toward the newest point while that point is on screen, and around the fingers once panned back, down to 14 points on screen; a zoomed chart pans back in time with a swipe; pinching out stops at the whole period | the newest point is what the user watches, and fewer points stop reading as a trend |
-| The user touches the price chart or a candlestick chart | a short hold shows the point under the finger; a sideways slide shows it at once while the chart is not zoomed and pans a zoomed chart; a drag that starts upright scrolls the page, and once the point shows the page stays put; a second finger hides the point | the price is read by sliding along the line; the short hold lets a pinch or a page scroll start without the point flashing |
+| The user touches the price chart or a candlestick chart | a short hold, or a sideways slide on a chart that is not zoomed, shows the point under the finger | the price is read by sliding along the line; the short hold lets a pinch or a page scroll start without the point flashing |
+| The user pinches the price chart or a candlestick chart while the newest point is on screen | it zooms toward the newest point | the newest point is what the user watches |
+| The user pinches a chart panned back | it zooms around the fingers | |
+| The user zooms in | it stops at 14 points on screen | fewer points stop reading as a trend |
+| The user pinches out | it stops at the whole period | |
+| The chart is zoomed | a swipe pans it back in time | |
 
 ## Secrets
 
@@ -267,12 +309,39 @@ A Secret Phrase or private key shows when a wallet is created and from "Show Sec
 | The user takes a screenshot of the Secret Phrase or private key screen, of the quick test that confirms a new Secret Phrase, or of Import with a Secret Phrase or private key entered | the screenshot is taken without the words or key, and the user is warned | the screenshot is blocked | Intentional |
 | An accessibility service reads the Secret Phrase, private key or quick test | VoiceOver reads them; no other app can read the screen | from Android 14 only accessibility tools such as TalkBack read them; below 14 they are hidden from every accessibility service | Intentional: other services, which malware uses to steal phrases, read nothing; below 14 Android can't tell a tool from other services |
 
-- The Secret Phrase and private key screens and the quick test hide their content during screen recording and whenever the app is not active, also from VoiceOver. Import and the QR scanner it opens hide the same way, so a scanned Secret Phrase or private key stays out of recordings and the app switcher. On iOS the words and key, and the text typed or pasted into Import, are drawn in a secure layer that the system leaves out of screenshots, recordings and mirroring (GEM-01-018); the QR scanner's camera view is not, so a screenshot of it keeps the scanned code. If that secure layer is unavailable, the words and key show as before and a screenshot is still warned about: hiding them would leave Copy, which puts the secret on the clipboard, as the only way to read it, and would stop wallet creation at the quick test.
-- On Mac the secure layer, the recording state and the screenshot warning are unavailable, so while one of these screens or Import is shown, the app asks macOS to leave its windows out of screen capture. This is best effort: it relies on a legacy window setting that macOS 27 honors for screenshots, recordings and ScreenCaptureKit, but a capture app or a later macOS may not, so a recording or screen share can still show the words or key.
+Screen capture of a Secret Phrase or private key screen, the quick test, or Import:
+
+```mermaid
+flowchart TD
+    A[Secret on screen, or Import] --> B{Device}
+    B -- Android --> C[Screenshot blocked]
+    B -- Mac --> D[macOS asked to leave the windows out of screen capture]
+    B -- iOS --> E{Secure layer available?}
+    E -- yes --> F[Left out of screenshots, recordings and mirroring]
+    E -- no --> G[Shown as before, screenshot warned]
+```
+
+| When | Expected | Why |
+|---|---|---|
+| The Secret Phrase or private key screen or the quick test is open during screen recording, or while the app is not active | its content is hidden, also from VoiceOver | |
+| Import or the QR scanner it opens is shown | hidden the same way | a scanned Secret Phrase or private key stays out of recordings and the app switcher |
+| The secure layer is available on iOS | it holds the words and key, and the text typed or pasted into Import (GEM-01-018) | |
+| A screenshot of the QR scanner is taken on iOS | it keeps the scanned code | the camera view is not in the secure layer |
+| The secure layer is unavailable on iOS | the words and key still show | hiding them would leave Copy, which puts the secret on the clipboard, as the only way to read it, and would stop wallet creation at the quick test |
+| One of these screens or Import is shown on Mac | the secure layer, the recording state and the screenshot warning are unavailable | |
+| A capture app or a later macOS ignores the request on Mac | a recording or screen share can still show the words or key | it is best effort: it relies on a legacy window setting that macOS 27 honors for screenshots, recordings and ScreenCaptureKit |
 
 ## Feature availability
 
-If an action is unavailable, show the Not Available sheet and stop. Learn More opens [regional availability](https://docs.gemwallet.com/faq/feature-availability/). The sheet names the country the config was decided for, detected from the IP address and named in the device language, and says the region comes from the IP address, so a VPN or travel explains a result the user did not expect.
+```mermaid
+flowchart TD
+    A[The user taps an action in the table] --> B{Available in the region?}
+    B -- yes --> C[The action continues]
+    B -- no --> D[Not Available sheet, the action stops]
+    D --> E[Learn More] --> F[Regional availability page]
+```
+
+Learn More opens [regional availability](https://docs.gemwallet.com/faq/feature-availability/). The sheet names the country the availability was decided for, detected from the IP address and named in the device language, and says the region comes from the IP address, so a VPN or travel explains a result the user did not expect.
 
 | Feature | Show the sheet when |
 |---|---|
@@ -283,7 +352,7 @@ If an action is unavailable, show the Not Available sheet and stop. Learn More o
 | Staking | Stake on the staking screen or on a delegation, before opening the amount screen |
 | Rewards | Invite Friends, before opening the share sheet |
 
-Load config at startup and use the stored flags for actions. Features default to enabled until config is loaded. Keep quotes visible, and Withdraw and Close available.
+Availability loads at launch, and each action uses the last one stored; until it has loaded, every feature is enabled. Quotes stay visible, and Withdraw and Close stay available.
 
 ## Feedback
 
@@ -294,10 +363,12 @@ The app answers what the user just did with a toast, a haptic or both: pinning a
 A toast is the short message at the bottom of the screen that confirms what the user just did, or says why it failed. Each area lists the toasts it shows in a Toasts section on its page, and the ones no area owns are below. Anything not listed shows no toast.
 
 ```mermaid
-flowchart LR
-    A[The user acts] --> B{Does the screen stay open?}
+flowchart TD
+    A[The user acts] --> T{Leaves a transaction to follow?}
+    T -- yes --> N[No toast, its Pending row in Activity and its push say how it went]
+    T -- no, such as a perpetual order --> B{Does the screen stay open?}
     B -- yes: pin, copy, add a token --> C[Toast on that screen]
-    B -- no: Confirm or the contact editor closes --> D[Toast on the screen the user lands on]
+    B -- no: Confirm or the contact editor closes --> D[Toast on whichever screen the user lands on]
 ```
 
 The emoji in a Toast column stands for the icon the toast shows:
@@ -327,8 +398,7 @@ The emoji in a Toast column stands for the icon the toast shows:
 
 - A toast confirms or explains; it never asks for a decision. Anything the user must act on is an alert or a sheet.
 - A toast reuses the words the user tapped or already saw: a menu item, a button, an action's name. No toast has wording of its own.
-- A transaction never shows a toast: its Pending row in Activity and its push say how it went. Only an action that leaves no transaction to follow, such as a perpetual order, shows one after Confirm.
-- When the screen the action happened on closes, the toast shows on the screen the user lands on, whichever it is; it is never lost because that screen has nowhere to show it.
+- A toast is never lost because the screen the user lands on has nowhere to show it.
 - A failure shows ❌ with the reason; a success never shows ❌.
 
 ### Haptics
@@ -385,7 +455,7 @@ A haptic is the short vibration that confirms what the user's finger just did, o
 
 One page per area, named after the area's feature module on both apps (`product/<android_module>.md`, [Cross-Platform Awareness rule 7](../skills/cross-platform-awareness.md)). Use the product's own names from the app strings. No internals, no code, no test names. A page has, in order:
 
-1. One sentence on what the area is for, and at most two diagrams of the main flow with one-line labels.
+1. One sentence on what the area is for, and a diagram of the main flow with one-line labels. A section that explains a flow, a decision or an order opens with its own diagram, and its table keeps only the values and reasons a diagram can't hold; prefer a diagram to a paragraph or a long cell.
 2. **Steps:** the success path as numbered user stories, one line each.
 3. **Expected results:** a `When | Expected | Why` table, one row per situation, with example values in the app's wording (`$0.01`, `0.000021 ETH`, "Not supported"). A rule someone might simplify away becomes a row, and its reason goes in Why.
 4. **Platform differences:** a `When | iOS | Android | Expected` table with every recorded difference in the area; an intentional one says Intentional, an open one names the [TODO.md](TODO.md) item that removes it, and a page without any says "None recorded."

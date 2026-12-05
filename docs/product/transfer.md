@@ -32,7 +32,9 @@ flowchart LR
 | A pending send has spent Bitcoin-family coins the wallet still shows | Confirm counts only the coins left unspent: Insufficient Balance when they can't cover the amount and the Network Fee, and Max sends what they hold less the fee; the Network Fee options stay open | the balance updates only when the network confirms, but only unspent coins can be signed |
 | A Bitcoin-family coin is a mining reward that has not matured: under 100 confirmations, 240 on Dogecoin | the balance shows it as Pending, not Available, and a send never spends it: Insufficient Balance when the other coins can't cover the amount and the Network Fee, and Max sends what they hold less the fee | the network rejects a send that spends it before it matures |
 | A Bitcoin-family wallet holds many small coins beside large ones | a send spends the largest coins first, so it uses as few as it can; Max still spends them all | every coin spent adds to the Network Fee, so starting from the small ones raised the fee many times or left too little to cover the amount |
-| An earlier Ethereum send from the same address is still pending | the next send takes the first nonce no pending send holds, so both go through; a send holds its nonce for five blocks and at least a minute, and a payment signature holds none | the network counts only mined transactions, so reusing a pending send's nonce would replace it or be rejected; a send still pending after that is stuck or was dropped, so the next send takes its nonce and replaces it instead of waiting behind it |
+| An earlier Ethereum send from the same address is still pending | the next send takes the first nonce no pending send holds, so both go through | the network counts only mined transactions, so reusing a pending send's nonce would replace it or be rejected |
+| An Ethereum send is pending | it holds its nonce for five blocks and at least a minute; a payment signature holds none | |
+| An Ethereum send is still pending after that | the next send takes its nonce and replaces it | it is stuck or was dropped, so the next send does not wait behind it |
 | Some Cardano coins also hold a token | Confirm counts only the coins without a token: Insufficient Balance when they can't cover the amount and the Network Fee, and Max sends what they hold less the fee; the balance still shows all the ADA | Gem sends only ADA, and the network refuses a transaction that spends a coin without passing its token on |
 | Some SUI sits in coins and some in the address balance, where other Sui wallets and apps now send it | a send or stake draws on both, and Max sends all of it less the Network Fee | the balance shows both, so a send must be able to spend both |
 | A Bitcoin-family amount, or what Max would send, is under the dust limit | the dust explanation | the network rejects such a small output |
@@ -54,14 +56,16 @@ Names, the Network Fee, and account requirements follow the shared [Names](../PR
 ## Scanned codes and payment links
 
 ```mermaid
-flowchart LR
+flowchart TD
     A[Scan or paste] --> B{What is it?}
     B -- complete payment --> C[Confirm]
     B -- address without an amount --> H[Amount] --> C
-    B -- required memo missing --> D[Recipient screen to complete]
+    B -- required memo missing or address not valid for the asset --> D[Recipient screen to complete]
     B -- plain address on several networks --> E[Pick the asset] --> B
     B -- WalletConnect Pay link --> F[Merchant request review] --> C
     B -- WalletConnect code --> G[Connection proposal]
+    B -- read but cannot open --> W[Why it cannot open]
+    B -- cannot read --> N[Not supported]
 ```
 
 Supported codes: a plain address; Bitcoin, Litecoin, Bitcoin Cash, Dogecoin, Dash and Zcash payment codes (amount, label); XRP with a destination tag; Ethereum coin and token transfers; Solana Pay; TON coin and token transfers with a comment; WalletConnect Pay links. The scanner reads them from the camera or a picked image.

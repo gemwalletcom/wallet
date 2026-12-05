@@ -4,7 +4,9 @@ Buy crypto from a partner provider, or sell to one, from inside the wallet: the 
 
 ```mermaid
 flowchart LR
-    A[Buy or Sell] --> B[Pick asset] --> C[Amount] --> D[Quotes from every provider at once] --> E{Any quote?}
+    A[Buy or Sell] --> B[Pick asset] --> C[Amount] --> X{Between $5 and $10,000?}
+    X -- no --> Y[Amount error only, no provider asked]
+    X -- yes --> D[Quotes from every provider at once] --> E{Any quote?}
     E -- no --> F[No quotes available]
     E -- yes --> G[Provider and Rate] --> H[Continue] --> I[Asset switched on in the wallet] --> J[Provider page] --> K[Activity]
 ```
@@ -17,16 +19,27 @@ flowchart LR
 
 ## Expected results
 
+```mermaid
+flowchart TD
+    A[Quotes shown] -- every 5 minutes while the screen stays open --> B[Quotes refresh]
+    B --> C{Provider list open?}
+    C -- yes --> D[The list keeps the providers it opened with until it is closed]
+    A -- the user comes back after a refresh was due --> E{Last request failed?}
+    E -- no --> F[Quotes fetched again at once]
+    E -- yes --> G[Not fetched again at once]
+```
+
 | When | Expected | Why |
 |---|---|---|
 | The screen opens | the amount starts at `$50` for Buy and `$100` for Sell | |
 | The user types an amount | whole dollars between `$5` and `$10,000` | |
-| The amount is below `$5` or above `$10,000` | only the amount error shows, with no "no quotes" message beside it | no provider is asked for that amount, so a quotes message would blame the providers for the amount |
+| The amount is below `$5` or above `$10,000` | no "no quotes" message beside the amount error | no provider is asked for that amount, so a quotes message would blame the providers for the amount |
 | The user types the amount with their keyboard's own digits (Arabic, Persian, Devanagari, …) | it reads as the same amount, so `٥٠` asks for `$50` quotes | the field accepts those digits, so rejecting them leaves the user with only the preset amounts |
-| Gem disables a provider for a country | the provider receives no new quote requests there; the screen shows a localized region-unavailable message when no provider serves the country; provider country syncs preserve the block | Gem controls availability independently of provider-reported coverage |
+| Gem disables a provider for a country | the provider receives no new quote requests there | Gem controls availability independently of provider-reported coverage |
+| No provider serves the country | a localized region-unavailable message | |
+| Provider countries sync | Gem's block is preserved | |
 | The asset row | the asset and its balance with the symbol on the left, and the `$100` and `$250` presets on the right | the balance is what the user checks before buying or selling, so the row holds nothing else |
 | More than one provider quoted | the user can pick another; the choice survives refreshes, and a new amount shows the best quote again | a provider picked at one amount can quote far worse at another |
-| The screen stays open | quotes refresh every `5 minutes` | |
 | Quotes refresh while the provider list is open | the list keeps the providers it opened with until it is closed | a refresh never blanks a list the user is reading |
 | The user comes back to the screen after a refresh was due | quotes are fetched again at once, unless the last request failed | a quote kept while the app was away could expire before Continue |
 | A shown quote is up to `15 minutes` old, even after a network change | it stays usable on the device that asked for it | Buy never fails just because the refresh came late |

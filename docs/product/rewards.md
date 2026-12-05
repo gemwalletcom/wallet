@@ -3,16 +3,8 @@
 Earn points by inviting friends, and spend them on assets.
 
 ```mermaid
-sequenceDiagram
-    participant U as User
-    participant F as Friend
-    U->>U: Create Username, it is the referral code
-    Note over U: Rewards activate once the wallet has real use
-    U->>F: Share the referral link
-    F->>F: Redeem code
-    Note over F: Bonus Pending, a waiting period
-    F->>F: Confirm when the bonus is ready
-    Note over U,F: Both get points
+flowchart LR
+    A[Create Username, the referral code] --> B[Share the referral link] --> C[Friend taps Redeem code] --> D[Bonus Pending, a waiting period] --> E[Friend confirms when the bonus is ready] --> F[Both get points]
 ```
 
 1. The user opens Rewards from Settings and sees their points, their referrals and the ways to spend.
@@ -30,8 +22,17 @@ flowchart LR
 
 ## Expected results
 
+```mermaid
+flowchart TD
+    A[A referral link opens Rewards] --> B{Multi-Coin wallets}
+    B -- none --> N[Says a Multi-Coin wallet is needed]
+    B -- one --> R[Code redeemed directly]
+    B -- several --> C[Asks for confirmation once the wallet has loaded] --> R
+```
+
 | When | Expected | Why |
 |---|---|---|
+| The wallet has no real use yet | Rewards are not active until it does | |
 | The user types a username | it takes letters and digits, 4 to 16 characters | |
 | The wallet already has a username | it cannot set another | a username is permanent |
 | A typed code has spaces around it | the spaces are ignored | |
@@ -42,7 +43,6 @@ flowchart LR
 | The user redeems with too few points, or an option that has run out | it says so instead of a generic error | |
 | An option has no stock left, or none set | "Ways to Spend" does not list it and it cannot be redeemed | the server decides once; the app shows the options it returns |
 | No wallet is Multi-Coin and a referral link opens Rewards | it says a Multi-Coin wallet is needed | Settings hides Rewards for the same wallets |
-| A referral link opens Rewards with several Multi-Coin wallets | it asks for confirmation once the wallet has loaded; with one wallet the code is redeemed directly | |
 
 ## Toasts
 
