@@ -1,5 +1,4 @@
 use super::{
-    asset::THORChainAsset,
     model::{AsgardVault, ErrorResponse, InboundAddress, QuoteSwapRequest, QuoteSwapResponse, TransactionStatus},
     target::ThorChainTarget,
 };
@@ -23,16 +22,7 @@ where
         Self { client }
     }
 
-    pub async fn get_quote(&self, from_asset: THORChainAsset, to_asset: THORChainAsset, value: String, streaming_interval: i64, streaming_quantity: i64, affiliate: String, affiliate_bps: i64) -> Result<QuoteSwapResponse, SwapperError> {
-        let request = QuoteSwapRequest {
-            from_asset: from_asset.quote_asset_name(),
-            to_asset: to_asset.quote_asset_name(),
-            amount: value,
-            affiliate,
-            affiliate_bps,
-            streaming_interval,
-            streaming_quantity,
-        };
+    pub async fn get_quote(&self, request: QuoteSwapRequest) -> Result<QuoteSwapResponse, SwapperError> {
         self.client.get_or_error::<_, ErrorResponse>(ThorChainTarget::Quote(request)).await.map_err(SwapperError::from)
     }
 

@@ -19,10 +19,10 @@ use primitives::Chain;
 
 use super::Deployment;
 
-const QUOTE_MINIMUM: i64 = 0;
 const QUOTE_INTERVAL: i64 = 1;
 const QUOTE_QUANTITY: i64 = 0;
 const DUST_THRESHOLD_MULTIPLIER: i64 = 2;
+const UTXO_MEMO_MAX_BYTES: usize = 80;
 
 const THORCHAIN_BLOCK_SECONDS: u32 = 6;
 const SIGNING_PERIOD_BLOCKS: u32 = 300;
