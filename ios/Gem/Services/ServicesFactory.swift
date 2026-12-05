@@ -381,6 +381,7 @@ struct ServicesFactory {
                 assets: assetsService,
                 transactionStatus: GemstoneTransactionStatusService(service: transactionStateService),
                 walletPreferences: walletPreferencesService,
+                banners: bannerService,
             ),
             explorer: explorerService,
             names: nameService,

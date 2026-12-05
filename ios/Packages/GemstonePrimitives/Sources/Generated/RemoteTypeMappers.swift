@@ -134,6 +134,7 @@ public extension Gemstone.BannerEvent {
         switch self {
         case .stake: .stake
         case .accountActivation: .accountActivation
+        case .accountUpgrade: .accountUpgrade
         case .accountBlockedMultiSignature: .accountBlockedMultiSignature
         case .activateAsset: .activateAsset
         case .suspiciousAsset: .suspiciousAsset
@@ -148,6 +149,7 @@ public extension Primitives.BannerEvent {
         switch self {
         case .stake: .stake
         case .accountActivation: .accountActivation
+        case .accountUpgrade: .accountUpgrade
         case .accountBlockedMultiSignature: .accountBlockedMultiSignature
         case .activateAsset: .activateAsset
         case .suspiciousAsset: .suspiciousAsset

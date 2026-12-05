@@ -758,6 +758,7 @@ public extension GemBannerTitle {
         switch self {
         case let .stake(assetName): Localized.Banner.Stake.title(assetName)
         case .accountActivation: Localized.Banner.AccountActivation.title
+        case .accountUpgrade: Localized.Banner.accountUpgradeTitle
         case .warning: Localized.Common.warning
         case .activateAsset: Localized.Transfer.ActivateAsset.title
         case .suspiciousAsset: Localized.Banner.AssetStatus.title
@@ -772,6 +773,7 @@ public extension GemBannerDescription {
         switch self {
         case let .stake(assetSymbol): Localized.Banner.Stake.description(assetSymbol)
         case let .accountActivation(networkName, fee): Localized.Banner.AccountActivation.description(networkName, fee.text())
+        case let .accountUpgrade(networkName): Localized.Banner.accountUpgradeDescription(networkName)
         case let .externallyControlledAccount(networkName): Localized.Warnings.externallyControlledAccount(networkName)
         case let .activateAsset(assetSymbol, networkName): Localized.Banner.ActivateAsset.description(assetSymbol, networkName)
         case .suspiciousAsset: Localized.Banner.AssetStatus.description
@@ -1675,6 +1677,7 @@ public extension GemConfirmTitle {
         case .freeze: Localized.Transfer.Freeze.title
         case .unfreeze: Localized.Transfer.Unfreeze.title
         case .activateAsset: Localized.Transfer.ActivateAsset.title
+        case .upgradeAccount: Localized.Transfer.upgradeAccountTitle
         case let .perpetualOpen(direction): direction.toPrimitives().title
         case let .perpetualIncrease(direction): direction.toPrimitives().increaseTitle
         case let .perpetualReduce(direction): direction.toPrimitives().reduceTitle
