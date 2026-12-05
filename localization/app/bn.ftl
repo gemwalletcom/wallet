@@ -159,6 +159,7 @@ transfer_withdraw_title = প্রত্যাহার করুন
 transfer_rewards_title = পুরস্কার
 transfer_minimum_amount = ন্যূনতম পরিমাণ হল %@
 transfer_activate_asset_title = অ্যাসেট সক্রিয় করুন
+transfer_upgrade_account_title = অ্যাকাউন্ট আপগ্রেড করুন
 transfer_recipient_my_wallets = আমার ওয়ালেট
 transfer_recipient_view_wallets = ওয়ালেট দেখুন
 transfer_minimum_account_balance = এর পরেও ন্যূনতম %@ ব্যালেন্স থাকতে হবে, যদি না আপনি আপনার সম্পূর্ণ ব্যালেন্স ব্যবহার করছেন।
@@ -511,6 +512,8 @@ fee_rate_base = বেস ফি
 
 banner_account_activation_title = অ্যাকাউন্ট অ্যাক্টিভেশন ফি
 banner_account_activation_description = %@ নেটওয়ার্কের জন্য %@ এর এককালীন ফি প্রয়োজন।
+banner_account_upgrade_title = অ্যাকাউন্টের নিরাপত্তা আপগ্রেড করুন
+banner_account_upgrade_description = কোয়ান্টাম-নিরাপদ কী দিয়ে আপনার %@ অ্যাকাউন্ট সুরক্ষিত করুন। আপগ্রেডের পর শুধু Gem Wallet এতে স্বাক্ষর করতে পারবে।
 banner_stake_title = %@ স্টেক করা শুরু করুন
 banner_stake_description = আপনি যখন ঘুমান তখনও আপনার স্টেকে %@ পুরস্কার অর্জন করুন।
 banner_activate_asset_description = %@ সম্পদ ব্যবহার করতে, আপনাকে প্রথমে নেটওয়ার্কের নির্দিষ্ট প্রয়োজনীয়তা পূরণ করে %@ নেটওয়ার্কে এটি সক্রিয় করতে হবে।

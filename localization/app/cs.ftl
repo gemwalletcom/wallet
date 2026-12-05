@@ -159,6 +159,7 @@ transfer_withdraw_title = Výběr
 transfer_rewards_title = Odměny
 transfer_minimum_amount = Minimální částka je %@
 transfer_activate_asset_title = Aktivujte aktivum
+transfer_upgrade_account_title = Vylepšit účet
 transfer_recipient_my_wallets = Moje peněženky
 transfer_recipient_view_wallets = Zobrazit peněženky
 transfer_minimum_account_balance = Po uplynutí této doby musí zůstat minimální zůstatek %@, pokud nepoužíváte celý zůstatek.
@@ -511,6 +512,8 @@ fee_rate_base = Základní poplatek
 
 banner_account_activation_title = Poplatek za aktivaci účtu
 banner_account_activation_description = Síť %@ vyžaduje jednorázový poplatek %@.
+banner_account_upgrade_title = Vylepšit zabezpečení účtu
+banner_account_upgrade_description = Chraňte svůj účet %@ klíčem odolným vůči kvantovým počítačům. Po vylepšení za něj může podepisovat pouze Gem Wallet.
 banner_stake_title = Začněte stakovat %@
 banner_stake_description = Získejte %@ odměn na svůj vklad, když budete spát.
 banner_activate_asset_description = Chcete-li použít aktivum %@, musíte jej nejprve povolit v síti %@ splněním specifických požadavků sítě.

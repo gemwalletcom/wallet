@@ -138,6 +138,7 @@
   <string name="transfer_rewards_title">Ganjaran</string>
   <string name="transfer_minimum_amount">Jumlah minimum ialah %1$s</string>
   <string name="transfer_activate_asset_title">Aktifkan Aset</string>
+  <string name="transfer_upgrade_account_title">Naik Taraf Akaun</string>
   <string name="transfer_recipient_my_wallets">Dompet Saya</string>
   <string name="transfer_recipient_view_wallets">Lihat Dompet</string>
   <string name="transfer_minimum_account_balance">Baki minimum %1$s mesti kekal selepas ini, melainkan anda menggunakan baki penuh anda.</string>
@@ -424,6 +425,8 @@
   <string name="fee_rate_base">Yuran Asas</string>
   <string name="banner_account_activation_title">Yuran Pengaktifan Akaun</string>
   <string name="banner_account_activation_description">Rangkaian %1$s memerlukan bayaran sekali sebanyak %2$s.</string>
+  <string name="banner_account_upgrade_title">Naik Taraf Keselamatan Akaun</string>
+  <string name="banner_account_upgrade_description">Lindungi akaun %1$s anda dengan kunci yang selamat daripada komputer kuantum. Selepas naik taraf, hanya Gem Wallet boleh menandatangani untuknya.</string>
   <string name="banner_stake_title">Mula staking %1$s</string>
   <string name="banner_stake_description">Peroleh %1$s ganjaran daripada staking anda semasa anda tidur.</string>
   <string name="banner_activate_asset_description">Untuk menggunakan aset %1$s, anda mesti mendayakannya pada rangkaian %2$s terlebih dahulu dengan memenuhi keperluan khusus rangkaian.</string>

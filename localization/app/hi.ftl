@@ -159,6 +159,7 @@ transfer_withdraw_title = निकालना
 transfer_rewards_title = पुरस्कार
 transfer_minimum_amount = न्यूनतम राशि %@ है
 transfer_activate_asset_title = संपत्ति सक्रिय करें
+transfer_upgrade_account_title = खाता अपग्रेड करें
 transfer_recipient_my_wallets = मेरे बटुए
 transfer_recipient_view_wallets = वॉलेट देखें
 transfer_minimum_account_balance = इसके बाद न्यूनतम %@ शेष राशि बनी रहनी चाहिए, जब तक कि आप अपनी पूरी शेष राशि का उपयोग नहीं कर रहे हों।
@@ -511,6 +512,8 @@ fee_rate_base = बेस शुल्क
 
 banner_account_activation_title = खाता सक्रियण शुल्क
 banner_account_activation_description = %@ नेटवर्क को %@ का एक बार शुल्क देना पड़ता है।
+banner_account_upgrade_title = खाते की सुरक्षा अपग्रेड करें
+banner_account_upgrade_description = क्वांटम-सुरक्षित कुंजी से अपने %@ खाते को सुरक्षित करें। अपग्रेड के बाद केवल Gem Wallet ही इसके लिए हस्ताक्षर कर सकेगा।
 banner_stake_title = %@ स्टेक करना शुरू करें
 banner_stake_description = सोते समय अपने स्टेक पर %@ पुरस्कार अर्जित करें।
 banner_activate_asset_description = %@ एसेट का उपयोग करने के लिए, आपको पहले नेटवर्क की विशिष्ट आवश्यकताओं को पूरा करके इसे %@ नेटवर्क पर सक्षम करना होगा।

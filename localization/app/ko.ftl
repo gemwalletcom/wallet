@@ -159,6 +159,7 @@ transfer_withdraw_title = 출금
 transfer_rewards_title = 보상
 transfer_minimum_amount = 최소 금액은 %@ 입니다.
 transfer_activate_asset_title = 자산 활성화
+transfer_upgrade_account_title = 계정 업그레이드
 transfer_recipient_my_wallets = 내 지갑
 transfer_recipient_view_wallets = 지갑 보기
 transfer_minimum_account_balance = 전체 잔액을 사용하지 않는 한, 이 후에는 최소 %@ 잔액이 남아 있어야 합니다.
@@ -511,6 +512,8 @@ fee_rate_base = 기본 수수료
 
 banner_account_activation_title = 계정 활성화 수수료
 banner_account_activation_description = %@ 네트워크에는 %@ 의 일회성 수수료가 필요합니다.
+banner_account_upgrade_title = 계정 보안 업그레이드
+banner_account_upgrade_description = 양자 내성 키로 %@ 계정을 보호하세요. 업그레이드 후에는 Gem Wallet에서만 서명할 수 있습니다.
 banner_stake_title = %@ 스테이킹 시작
 banner_stake_description = 잠자는 동안에도 스테이킹으로 %@ 보상을 받으세요.
 banner_activate_asset_description = %@ 자산을 사용하려면 먼저 네트워크의 특정 요구 사항을 충족하여 %@ 네트워크에서 해당 자산을 활성화해야 합니다.

@@ -138,6 +138,7 @@
   <string name="transfer_rewards_title">Beloningen</string>
   <string name="transfer_minimum_amount">Minimumbedrag is %1$s</string>
   <string name="transfer_activate_asset_title">Activa activeren</string>
+  <string name="transfer_upgrade_account_title">Account upgraden</string>
   <string name="transfer_recipient_my_wallets">Mijn portemonnees</string>
   <string name="transfer_recipient_view_wallets">Bekijk portemonnees</string>
   <string name="transfer_minimum_account_balance">Hierna moet er minimaal %1$s saldo overblijven, tenzij u uw volledige saldo gebruikt.</string>
@@ -424,6 +425,8 @@
   <string name="fee_rate_base">Basiskosten</string>
   <string name="banner_account_activation_title">Accountactivatiekosten</string>
   <string name="banner_account_activation_description">Voor het %1$s-netwerk is een eenmalige vergoeding van %2$s vereist.</string>
+  <string name="banner_account_upgrade_title">Accountbeveiliging upgraden</string>
+  <string name="banner_account_upgrade_description">Bescherm uw %1$s-account met een kwantumveilige sleutel. Na de upgrade kan alleen Gem Wallet ervoor ondertekenen.</string>
   <string name="banner_stake_title">Begin met uitzetten %1$s</string>
   <string name="banner_stake_description">Verdien %1$s beloningen op uw inzet terwijl u slaapt.</string>
   <string name="banner_activate_asset_description">Als u de asset %1$s wilt gebruiken, moet u deze eerst inschakelen op het netwerk %2$s door te voldoen aan de specifieke vereisten van het netwerk.</string>

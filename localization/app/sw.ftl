@@ -159,6 +159,7 @@ transfer_withdraw_title = Ondoa
 transfer_rewards_title = Zawadi
 transfer_minimum_amount = Kiasi cha chini ni %@
 transfer_activate_asset_title = Washa Kipengee
+transfer_upgrade_account_title = Pandisha Daraja Akaunti
 transfer_recipient_my_wallets = Pochi Zangu
 transfer_recipient_view_wallets = Tazama Pochi
 transfer_minimum_account_balance = Salio la chini la %@ lazima lisalie baada ya hili, isipokuwa kama unatumia salio lako kamili.
@@ -511,6 +512,8 @@ fee_rate_base = Ada ya Msingi
 
 banner_account_activation_title = Ada ya Kuanzisha Akaunti
 banner_account_activation_description = Mtandao wa %@ unahitaji ada ya mara moja ya %@.
+banner_account_upgrade_title = Imarisha Usalama wa Akaunti
+banner_account_upgrade_description = Linda akaunti yako ya %@ kwa ufunguo salama dhidi ya kompyuta za quantum. Baada ya kupandisha daraja, ni Gem Wallet pekee itakayoweza kuisaini.
 banner_stake_title = Anza kuweka hisa %@
 banner_stake_description = Pata zawadi %@ kwenye hisa yako unapolala.
 banner_activate_asset_description = Ili kutumia kipengee %@, lazima kwanza uiwashe kwenye mtandao wa %@ kwa kutimiza mahitaji mahususi ya mtandao.

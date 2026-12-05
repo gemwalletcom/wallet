@@ -159,6 +159,7 @@ transfer_withdraw_title = Auszahlen
 transfer_rewards_title = Belohnungen
 transfer_minimum_amount = Mindestbetrag ist %@
 transfer_activate_asset_title = Asset aktivieren
+transfer_upgrade_account_title = Konto upgraden
 transfer_recipient_my_wallets = Meine Wallets
 transfer_recipient_view_wallets = Wallets anzeigen
 transfer_minimum_account_balance = Danach muss ein Mindestguthaben von %@ übrig bleiben, es sei denn, Sie nutzen Ihr gesamtes Guthaben.
@@ -511,6 +512,8 @@ fee_rate_base = Grundgebühr
 
 banner_account_activation_title = Kontoaktivierungsgebühr
 banner_account_activation_description = Das %@-Netzwerk erfordert eine einmalige Gebühr von %@.
+banner_account_upgrade_title = Kontosicherheit upgraden
+banner_account_upgrade_description = Schützen Sie Ihr %@-Konto mit einem quantensicheren Schlüssel. Nach dem Upgrade kann nur noch Gem Wallet dafür signieren.
 banner_stake_title = Starten Sie mit %@ Staking
 banner_stake_description = Verdienen Sie %@-Belohnungen mit Ihrem Stake, während Sie schlafen.
 banner_activate_asset_description = Um das %@-Asset zu verwenden, müssen Sie es zuerst im %@-Netzwerk aktivieren, indem Sie die spezifischen Anforderungen des Netzwerks erfüllen.
