@@ -15,6 +15,14 @@ pub fn grants_authority_data(data: &[u8]) -> bool {
     matches!(data.first(), Some(&(APPROVE_DISCRIMINANT | SET_AUTHORITY_DISCRIMINANT | APPROVE_CHECKED_DISCRIMINANT)))
 }
 
+pub fn transfer_checked_amount(data: &[u8]) -> Option<u64> {
+    let (discriminant, amount) = data.split_first()?;
+    if *discriminant != TRANSFER_CHECKED_DISCRIMINANT {
+        return None;
+    }
+    Some(u64::from_le_bytes(*amount.first_chunk::<8>()?))
+}
+
 pub fn transfer(source: &Pubkey, destination: &Pubkey, owner: &Pubkey, amount: u64) -> Instruction {
     transfer_with_program_id(source, destination, owner, amount, &token_program())
 }
