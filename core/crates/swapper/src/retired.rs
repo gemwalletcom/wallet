@@ -2,7 +2,7 @@ use crate::{ProviderType, Quote, QuoteDataInput, QuoteRequest, SwapAmountMode, S
 use async_trait::async_trait;
 
 /// Providers that no longer quote. They stay registered so lookups by provider still find them.
-pub const RETIRED_PROVIDERS: [SwapperProvider; 2] = [SwapperProvider::Panora, SwapperProvider::Mayachain];
+pub const RETIRED_PROVIDERS: [SwapperProvider; 3] = [SwapperProvider::Panora, SwapperProvider::Mayachain, SwapperProvider::Wagmi];
 
 #[derive(Debug)]
 pub struct RetiredSwapper {

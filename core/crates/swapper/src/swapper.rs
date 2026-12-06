@@ -86,7 +86,6 @@ impl GemSwapper {
             Some(Box::new(hyperliquid::HyperCoreSpot::new(rpc_provider.clone()))),
             Some(Box::new(hyperliquid::HyperCoreBridge::new())),
             Some(uniswap::default::boxed_oku(rpc_provider.clone())),
-            Some(uniswap::default::boxed_wagmi(rpc_provider.clone())),
             stonfi::Stonfi::new(rpc_provider.clone()).map(Self::boxed),
             dedust::Dedust::new(rpc_provider.clone()).map(Self::boxed),
             Some(Self::boxed(uniswap::sunswap::SunSwap::new(rpc_provider.clone()))),

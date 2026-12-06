@@ -16,7 +16,6 @@ pub enum FeeTier {
     Hundred = 100,
     TwoHundred = 200,
     FiveHundred = 500,
-    ThousandFiveHundred = 1500,
     TwoThousand = 2000,
     TwoThousandFiveHundred = 2500,
     ThreeThousand = 3000,
@@ -39,7 +38,7 @@ impl FeeTier {
             FeeTier::FiveHundred => Some(I24::unchecked_from(10)),
             FeeTier::ThreeThousand => Some(I24::unchecked_from(60)),
             FeeTier::TenThousand => Some(I24::unchecked_from(200)),
-            FeeTier::One | FeeTier::Ten | FeeTier::Fifty | FeeTier::TwoHundred | FeeTier::ThousandFiveHundred | FeeTier::TwoThousand | FeeTier::TwoThousandFiveHundred => None,
+            FeeTier::One | FeeTier::Ten | FeeTier::Fifty | FeeTier::TwoHundred | FeeTier::TwoThousand | FeeTier::TwoThousandFiveHundred => None,
         }
     }
 }
@@ -65,7 +64,6 @@ impl TryFrom<u32> for FeeTier {
             100 => Ok(FeeTier::Hundred),
             200 => Ok(FeeTier::TwoHundred),
             500 => Ok(FeeTier::FiveHundred),
-            1500 => Ok(FeeTier::ThousandFiveHundred),
             2000 => Ok(FeeTier::TwoThousand),
             2500 => Ok(FeeTier::TwoThousandFiveHundred),
             3000 => Ok(FeeTier::ThreeThousand),
