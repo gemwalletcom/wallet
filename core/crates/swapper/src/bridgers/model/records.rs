@@ -86,10 +86,7 @@ impl RecordStatus {
 
 #[cfg(test)]
 mod tests {
-    use primitives::{
-        AssetId, Chain,
-        asset_constants::{ARBITRUM_USDC_ASSET_ID, SMARTCHAIN_USDT_ASSET_ID},
-    };
+    use primitives::{AssetId, Chain, asset_constants::SMARTCHAIN_USDT_ASSET_ID};
 
     use super::*;
     use crate::bridgers::model::BridgersResponse;
@@ -98,29 +95,29 @@ mod tests {
     fn test_record() {
         let response: BridgersResponse = serde_json::from_str(include_str!("../testdata/records.json")).unwrap();
         let records = serde_json::from_value::<RecordsData>(response.data).unwrap().list;
-        let arbitrum_to_opbnb = &records[0];
-        let opbnb_to_ton = &records[1];
+        let stable_to_bsc = &records[0];
+        let bsc_to_ton = &records[1];
 
-        assert_eq!(arbitrum_to_opbnb.hash, "0x8cb98cd501b2e0b5da96a97492c1f1819fe2a72de6db8a8c40c6d5b862a7cd28");
-        assert_eq!(arbitrum_to_opbnb.status, RecordStatus::ReceiveComplete);
+        assert_eq!(stable_to_bsc.hash, "0x72caf7f1d64a2270fbb608a3226bf3a7f68e5952e213d691253f3c90ef6086b5");
+        assert_eq!(stable_to_bsc.status, RecordStatus::ReceiveComplete);
         assert_eq!(
-            arbitrum_to_opbnb.swap_metadata(),
+            stable_to_bsc.swap_metadata(),
             Some(TransactionSwapMetadata {
-                from_asset: ARBITRUM_USDC_ASSET_ID.clone(),
-                from_value: BigUint::from(20_000_000u64),
-                to_asset: AssetId::from_chain(Chain::OpBNB),
-                to_value: BigUint::from(25_126_000_000_000_000u64),
+                from_asset: AssetId::from_chain(Chain::Stable),
+                from_value: BigUint::from(15_000_000_000_000_000_000u128),
+                to_asset: AssetId::from_chain(Chain::SmartChain),
+                to_value: BigUint::from(20_397_000_000_000_000u64),
                 provider: Some("bridgers".to_string()),
                 referral_fee: Some(TransactionSwapReferralFee {
-                    asset_id: ARBITRUM_USDC_ASSET_ID.clone(),
-                    value: BigUint::from(100_000u64),
+                    asset_id: AssetId::from_chain(Chain::Stable),
+                    value: BigUint::from(75_000_000_000_000_000u64),
                 }),
             })
         );
         assert_eq!(
             Record {
                 status: RecordStatus::RefundComplete,
-                ..arbitrum_to_opbnb.clone()
+                ..stable_to_bsc.clone()
             }
             .swap_metadata()
             .and_then(|metadata| metadata.referral_fee),
@@ -128,18 +125,18 @@ mod tests {
             "a refunded swap earns no fee"
         );
         assert_eq!(
-            opbnb_to_ton.swap_metadata(),
+            bsc_to_ton.swap_metadata(),
             Some(
                 TransactionSwapMetadata::new(
-                    AssetId::from_chain(Chain::OpBNB),
-                    BigUint::from(20_000_000_000_000_000u64),
+                    AssetId::from_chain(Chain::SmartChain),
+                    BigUint::from(30_000_000_000_000_000u64),
                     AssetId::from_chain(Chain::Ton),
-                    BigUint::from(9_887_073_000u64),
+                    BigUint::from(15_890_336_000u64),
                     SwapperProvider::Bridgers,
                 )
                 .with_referral_fee(Some(TransactionSwapReferralFee {
-                    asset_id: AssetId::from_chain(Chain::OpBNB),
-                    value: BigUint::from(100_000_000_000_000u64),
+                    asset_id: AssetId::from_chain(Chain::SmartChain),
+                    value: BigUint::from(150_000_000_000_000u64),
                 }))
             )
         );

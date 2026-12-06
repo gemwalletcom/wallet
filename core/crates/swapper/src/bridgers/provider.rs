@@ -215,11 +215,11 @@ mod tests {
 #[cfg(all(test, feature = "swap_integration_tests"))]
 mod swap_integration_tests {
     use super::*;
-    use crate::bridgers::testkit::{TEST_XRP_WALLET, mock_base_usdc_to_ton_usdt_request, mock_bsc_usdt_to_rlusd_request, mock_ton_to_bsc_usdt_request, mock_ton_usdt_to_bsc_usdt_request, mock_xrp_to_bsc_usdt_request};
+    use crate::bridgers::testkit::{TEST_EVM_WALLET, TEST_XRP_WALLET, mock_base_usdc_to_ton_usdt_request, mock_bsc_usdt_to_rlusd_request, mock_ton_to_bsc_usdt_request, mock_ton_usdt_to_bsc_usdt_request, mock_xrp_to_bsc_usdt_request};
     use gem_reqwest::NativeProvider;
     use primitives::{
         Chain, TransactionSwapMetadata, TransactionSwapReferralFee,
-        asset_constants::{ARBITRUM_USDC_ASSET_ID, TON_USDT_ASSET_ID, XRP_RLUSD_ASSET_ID},
+        asset_constants::{TON_USDT_ASSET_ID, XRP_RLUSD_ASSET_ID},
     };
 
     #[tokio::test]
@@ -259,8 +259,8 @@ mod swap_integration_tests {
         assert_eq!(serde_json::from_str::<Vec<TonConnectMessage>>(&data.data)?.len(), 1);
 
         let request = SwapResultRequest {
-            from_address: Some("0x1085c5f70f7f7591d97da281a64688385455c2bd".to_string()),
-            ..SwapResultRequest::new(Chain::Arbitrum, "0x8cb98cd501b2e0b5da96a97492c1f1819fe2a72de6db8a8c40c6d5b862a7cd28")
+            from_address: Some(TEST_EVM_WALLET.to_string()),
+            ..SwapResultRequest::new(Chain::Stable, "0x72caf7f1d64a2270fbb608a3226bf3a7f68e5952e213d691253f3c90ef6086b5")
         };
         let result = provider.get_swap_result(&request).await?;
 
@@ -270,15 +270,15 @@ mod swap_integration_tests {
                 status: SwapStatus::Completed,
                 metadata: Some(
                     TransactionSwapMetadata::new(
-                        ARBITRUM_USDC_ASSET_ID.clone(),
-                        BigUint::from(20_000_000u64),
-                        AssetId::from_chain(Chain::OpBNB),
-                        BigUint::from(25_126_000_000_000_000u64),
+                        AssetId::from_chain(Chain::Stable),
+                        BigUint::from(15_000_000_000_000_000_000u128),
+                        AssetId::from_chain(Chain::SmartChain),
+                        BigUint::from(20_397_000_000_000_000u64),
                         SwapperProvider::Bridgers,
                     )
                     .with_referral_fee(Some(TransactionSwapReferralFee {
-                        asset_id: ARBITRUM_USDC_ASSET_ID.clone(),
-                        value: BigUint::from(100_000u64),
+                        asset_id: AssetId::from_chain(Chain::Stable),
+                        value: BigUint::from(75_000_000_000_000_000u64),
                     }))
                 ),
                 eta_in_seconds: None,

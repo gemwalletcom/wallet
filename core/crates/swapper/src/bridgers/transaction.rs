@@ -47,20 +47,20 @@ mod tests {
 
     #[test]
     fn test_get_transaction_value() {
-        let native: BridgersResponse = serde_json::from_str(include_str!("testdata/swap_opbnb_native.json")).unwrap();
+        let native: BridgersResponse = serde_json::from_str(include_str!("testdata/swap_bsc_native.json")).unwrap();
         let token: BridgersResponse = serde_json::from_str(include_str!("testdata/swap_base_usdc_bsc_usdt.json")).unwrap();
         let SwapTransaction::Evm(native_tx) = serde_json::from_value::<SwapData>(native.data).unwrap().tx_data else {
             panic!()
         };
         let SwapTransaction::Evm(token_tx) = serde_json::from_value::<SwapData>(token.data).unwrap().tx_data else { panic!() };
-        let bnb = AssetId::from_chain(Chain::OpBNB);
+        let bnb = AssetId::from_chain(Chain::SmartChain);
         let native_swap = SwapRequest {
             quote: QuoteRequest {
                 from_token_amount: BigUint::from(100_000_000_000_000_000u64),
                 ..Default::default()
             },
             to_address: TEST_EVM_WALLET.to_string(),
-            amount_out_min: BigUint::from(77_563_731_000_000_000_000u128),
+            amount_out_min: BigUint::from(43_096_816u64),
             slippage: "0.005".to_string(),
             ..Default::default()
         };
@@ -76,14 +76,14 @@ mod tests {
             to_address: "0x0000000000000000000000000000000000000001".to_string(),
             ..native_swap.clone()
         };
-        let opbnb_router = "0x8F957Ed3F969D7b6e5d6dF81e61A5Ff45F594dD1";
+        let bsc_router = "0xc1d13492285eb664951E201BF7C80c7c6318a1b5";
 
-        assert_eq!(get_transaction_value(&native_tx, opbnb_router, &bnb, "USDT(BSC)", &native_swap).unwrap(), U256::from(100_000_000_000_000_000u64));
+        assert_eq!(get_transaction_value(&native_tx, bsc_router, &bnb, "USDT(ARB)", &native_swap).unwrap(), U256::from(100_000_000_000_000_000u64));
         assert_eq!(
             get_transaction_value(&token_tx, "0xa18968Cc31232724F1DBD0D1e8d0b323D89F3501", &BASE_USDC_ASSET_ID, "USDT(BSC)", &token_swap).unwrap(),
             U256::ZERO
         );
-        assert_eq!(get_transaction_value(&native_tx, opbnb_router, &bnb, "USDT(BSC)", &other_destination).unwrap_err(), SwapperError::InvalidRoute);
+        assert_eq!(get_transaction_value(&native_tx, bsc_router, &bnb, "USDT(ARB)", &other_destination).unwrap_err(), SwapperError::InvalidRoute);
     }
 
     #[test]

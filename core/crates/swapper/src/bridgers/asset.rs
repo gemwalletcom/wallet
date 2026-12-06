@@ -4,9 +4,9 @@ use chain_primitives::checksum_address;
 use primitives::{
     AssetId, Chain,
     asset_constants::{
-        ARBITRUM_USDC_ASSET_ID, ARBITRUM_USDT_ASSET_ID, AVALANCHE_USDC_ASSET_ID, AVALANCHE_USDT_ASSET_ID, BASE_USDC_ASSET_ID, CELO_USDC_ASSET_ID, CELO_USDT_ASSET_ID, ETHEREUM_USDC_ASSET_ID, ETHEREUM_USDT_ASSET_ID, HYPEREVM_USDC_ASSET_ID,
-        LINEA_USDC_E_ASSET_ID, MANTLE_USDT0_ASSET_ID, OPTIMISM_USDC_ASSET_ID, OPTIMISM_USDT0_ASSET_ID, POLYGON_USDC_ASSET_ID, POLYGON_USDT_ASSET_ID, SMARTCHAIN_USDC_ASSET_ID, SMARTCHAIN_USDT_ASSET_ID, SOLANA_USDC_ASSET_ID,
-        SOLANA_USDT_ASSET_ID, TON_USDT_ASSET_ID, XLAYER_USDT_ASSET_ID, XRP_RLUSD_ASSET_ID,
+        ARBITRUM_USDC_ASSET_ID, ARBITRUM_USDT_ASSET_ID, AVALANCHE_USDC_ASSET_ID, AVALANCHE_USDT_ASSET_ID, BASE_USDC_ASSET_ID, ETHEREUM_USDC_ASSET_ID, ETHEREUM_USDT_ASSET_ID, HYPEREVM_USDC_ASSET_ID, LINEA_USDC_E_ASSET_ID,
+        MANTLE_USDT0_ASSET_ID, OPTIMISM_USDC_ASSET_ID, OPTIMISM_USDT0_ASSET_ID, POLYGON_USDC_ASSET_ID, POLYGON_USDT_ASSET_ID, SMARTCHAIN_USDC_ASSET_ID, SMARTCHAIN_USDT_ASSET_ID, SOLANA_USDC_ASSET_ID, SOLANA_USDT_ASSET_ID,
+        TON_USDT_ASSET_ID, XLAYER_USDT_ASSET_ID, XRP_RLUSD_ASSET_ID,
     },
     contract_constants::EVM_NATIVE_TOKEN_ADDRESS,
 };
@@ -23,17 +23,15 @@ pub(super) struct Network {
     payout: Option<&'static str>,
 }
 
-pub(super) const NETWORKS: [Network; 22] = [
+pub(super) const NETWORKS: [Network; 20] = [
     Network::new(Chain::SmartChain, "BSC", "0xc1d13492285eb664951E201BF7C80c7c6318a1b5"),
     Network::new(Chain::Polygon, "POLYGON", "0xc1d13492285eb664951E201BF7C80c7c6318a1b5"),
     Network::new(Chain::Arbitrum, "ARBITRUM", "0xc1d13492285eb664951E201BF7C80c7c6318a1b5"),
     Network::new(Chain::AvalancheC, "AVALANCHE", "0xc1d13492285eb664951E201BF7C80c7c6318a1b5"),
     Network::new(Chain::Optimism, "OPTIMISM", "0xc1d13492285eb664951E201BF7C80c7c6318a1b5"),
     Network::new(Chain::Base, "BASE", "0xa18968Cc31232724F1DBD0D1e8d0b323D89F3501"),
-    Network::new(Chain::OpBNB, "opBNB", "0x8F957Ed3F969D7b6e5d6dF81e61A5Ff45F594dD1"),
     Network::new(Chain::Mantle, "MNT", "0xD1088D3376C2384D469d1c0d55D503695e1BE3E6"),
     Network::new(Chain::Linea, "LINEA", "0x8159891DFe9de7fC3bF1b665EB1aDda60F2aCd0e"),
-    Network::new(Chain::Celo, "CELO", "0xD1088D3376C2384D469d1c0d55D503695e1BE3E6"),
     Network::new(Chain::XLayer, "XLayer", "0xD1088D3376C2384D469d1c0d55D503695e1BE3E6"),
     Network::new(Chain::Sonic, "Sonic", "0x89A70b162bE7dBc8b5e7579066fA58190C48d693"),
     Network::new(Chain::Robinhood, "Robinhood", "0x89A70b162bE7dBc8b5e7579066fA58190C48d693"),
@@ -114,13 +112,9 @@ static TOKENS: LazyLock<Vec<(AssetId, &'static str)>> = LazyLock::new(|| {
         (OPTIMISM_USDT0_ASSET_ID.clone(), "USDT(Optimism)"),
         (AssetId::from_chain(Chain::Base), "ETH(BASE)"),
         (BASE_USDC_ASSET_ID.clone(), "USDC(BASE)"),
-        (AssetId::from_chain(Chain::OpBNB), "BNB(opBNB)"),
         (MANTLE_USDT0_ASSET_ID.clone(), "USDT0(MNT)"),
         (AssetId::from_chain(Chain::Linea), "ETH(LINEA)"),
         (LINEA_USDC_E_ASSET_ID.clone(), "USDC(LINEA)"),
-        (AssetId::from_chain(Chain::Celo), "CELO"),
-        (CELO_USDC_ASSET_ID.clone(), "USDC(CELO)"),
-        (CELO_USDT_ASSET_ID.clone(), "USDT(CELO)"),
         (AssetId::from_chain(Chain::XLayer), "OKB(XLayer)"),
         (XLAYER_USDT_ASSET_ID.clone(), "USDT0(XLayer)"),
         (AssetId::from_chain(Chain::Sonic), "S(Sonic)"),
@@ -209,7 +203,7 @@ mod tests {
 
     #[test]
     fn test_network_from_source_chain() {
-        assert_eq!(Network::from_source_chain(Chain::OpBNB).unwrap().code, "opBNB");
+        assert_eq!(Network::from_source_chain(Chain::Mantle).unwrap().code, "MNT");
         assert_eq!(Network::from_source_chain(Chain::Bitcoin).unwrap_err(), SwapperError::NotSupportedChain);
         assert_eq!(Network::from_source_chain(Chain::Tron).unwrap_err(), SwapperError::NotSupportedChain);
     }
