@@ -4,7 +4,7 @@ use num_bigint::BigUint;
 #[cfg(feature = "swap_integration_tests")]
 use primitives::{
     AssetId, Chain,
-    asset_constants::{BASE_USDC_ASSET_ID, SMARTCHAIN_USDT_ASSET_ID, TON_USDT_ASSET_ID, XRP_RLUSD_ASSET_ID},
+    asset_constants::{BASE_USDC_ASSET_ID, SMARTCHAIN_USDT_ASSET_ID, TON_USDT_ASSET_ID},
 };
 
 use super::model::{BridgersResponse, QuoteRequest as BridgersQuoteRequest, SwapData, SwapRequest, SwapTransaction, XrpTransaction};
@@ -20,23 +20,10 @@ pub fn mock_xrp_to_bsc_usdt_request() -> QuoteRequest {
     QuoteRequest {
         wallet_address: TEST_XRP_FUNDED_WALLET.to_string(),
         destination_address: TEST_EVM_WALLET.to_string(),
-        value: BigUint::from(10_000_000u64),
+        value: BigUint::from(20_000_000u64),
         ..mock_quote(
             SwapperQuoteAsset::mock_with_asset_id(AssetId::from_chain(Chain::Xrp), "XRP", 6),
             SwapperQuoteAsset::mock_with_asset_id(SMARTCHAIN_USDT_ASSET_ID.clone(), "USDT", 18),
-        )
-    }
-}
-
-#[cfg(feature = "swap_integration_tests")]
-pub fn mock_bsc_usdt_to_rlusd_request() -> QuoteRequest {
-    QuoteRequest {
-        wallet_address: TEST_EVM_WALLET.to_string(),
-        destination_address: TEST_XRP_WALLET.to_string(),
-        value: BigUint::from(20_000_000_000_000_000_000u128),
-        ..mock_quote(
-            SwapperQuoteAsset::mock_with_asset_id(SMARTCHAIN_USDT_ASSET_ID.clone(), "USDT", 18),
-            SwapperQuoteAsset::mock_with_asset_id(XRP_RLUSD_ASSET_ID.clone(), "RLUSD", 15),
         )
     }
 }
