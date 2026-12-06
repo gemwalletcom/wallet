@@ -2,9 +2,9 @@ use std::collections::HashMap;
 use std::sync::{PoisonError, RwLock};
 use std::time::Duration;
 
+use gem_cache::{MemoryCache, MemoryCacheConfig};
 use primitives::Chain;
 
-use super::types::CacheEntry;
 use crate::config::routes::RouteConfig;
 use crate::config::{CacheConfig, CacheRules, ChainConfig, ChainTypesConfig};
 use crate::jsonrpc_types::{JsonRpcCall, RequestType};
@@ -27,20 +27,22 @@ impl CacheScope {
 
 #[derive(Debug)]
 struct NamespaceCache {
-    entries: RwLock<HashMap<String, CacheEntry>>,
+    entries: RwLock<MemoryCache<String, ProxyResponse>>,
     rules: CacheRules,
 }
 
 impl NamespaceCache {
-    fn new(rules: CacheRules) -> Self {
-        Self { entries: RwLock::new(HashMap::new()), rules }
+    fn new(rules: CacheRules, max_memory: usize) -> Self {
+        Self {
+            entries: RwLock::new(MemoryCache::new(MemoryCacheConfig::weighted(max_memory, ProxyResponse::cache_size))),
+            rules,
+        }
     }
 }
 
 #[derive(Debug, Default)]
 pub struct RequestCache {
     namespaces: HashMap<CacheScope, NamespaceCache>,
-    max_memory: usize,
 }
 
 impl RequestCache {
@@ -58,9 +60,10 @@ impl RequestCache {
     }
 
     fn new(max_memory: usize, rules: impl IntoIterator<Item = (CacheScope, CacheRules)>) -> Self {
+        let rules = rules.into_iter().collect::<Vec<_>>();
+        let namespace_memory = max_memory / rules.len().max(1);
         Self {
-            namespaces: rules.into_iter().map(|(scope, rules)| (scope, NamespaceCache::new(rules))).collect(),
-            max_memory,
+            namespaces: rules.into_iter().map(|(scope, rules)| (scope, NamespaceCache::new(rules, namespace_memory))).collect(),
         }
     }
 
@@ -78,50 +81,14 @@ impl RequestCache {
 
     fn get_scoped(&self, scope: &CacheScope, key: &str) -> Option<ProxyResponse> {
         let cache = self.namespaces.get(scope)?;
-        let read_guard = cache.entries.read().unwrap_or_else(PoisonError::into_inner);
-        let entry = read_guard.get(key)?;
-        if entry.is_expired() {
-            drop(read_guard);
-            let mut write_guard = cache.entries.write().unwrap_or_else(PoisonError::into_inner);
-            if write_guard.get(key).is_some_and(CacheEntry::is_expired) {
-                write_guard.remove(key);
-            }
-            return None;
-        }
-        Some(entry.response.clone().into_cached())
+        let entries = cache.entries.read().unwrap_or_else(PoisonError::into_inner);
+        entries.get(key).map(|response| response.clone().into_cached())
     }
 
     fn set_scoped(&self, scope: &CacheScope, key: String, response: ProxyResponse, ttl: Duration) {
         if let Some(cache) = self.namespaces.get(scope) {
-            let entry = CacheEntry::new(response, ttl);
-            let mut guard = cache.entries.write().unwrap_or_else(PoisonError::into_inner);
-            guard.insert(key, entry);
-            Self::evict_if_needed(&mut guard, self.max_memory / self.namespaces.len());
-        }
-    }
-
-    fn evict_if_needed(cache: &mut HashMap<String, CacheEntry>, max_size: usize) {
-        let mut size = 0;
-        cache.retain(|_, entry| {
-            if entry.is_expired() {
-                false
-            } else {
-                size += entry.size();
-                true
-            }
-        });
-        if size <= max_size {
-            return;
-        }
-        let mut valid_entries: Vec<_> = cache.iter().map(|(key, entry)| (key.clone(), entry.created_at)).collect();
-        valid_entries.sort_unstable_by_key(|(_, created)| *created);
-        for (key, _) in valid_entries {
-            if size <= max_size {
-                break;
-            }
-            if let Some(entry) = cache.remove(&key) {
-                size -= entry.size();
-            }
+            let ttl = (!ttl.is_zero()).then_some(ttl);
+            cache.entries.write().unwrap_or_else(PoisonError::into_inner).insert(key, response, ttl);
         }
     }
 
@@ -148,8 +115,9 @@ impl RequestCache {
 
 #[cfg(test)]
 mod tests {
+    use std::thread;
+
     use bytes::Bytes;
-    use std::time::Instant;
 
     use primitives::{HOUR, MINUTE};
     use reqwest::StatusCode;
@@ -333,15 +301,13 @@ mod tests {
     #[test]
     fn test_chain_and_provider_caches_have_independent_budgets() {
         let response = ProxyResponse::with_content_type(200, Bytes::from_static(b"response"), JSON_CONTENT_TYPE);
-        let size = CacheEntry::new(response.clone(), MINUTE).size();
+        let size = response.cache_size();
         let node_config = CacheConfig { memory: MemoryConfig { max: 2 * size } };
         let provider_config = CacheConfig { memory: MemoryConfig { max: 3 * size } };
         let chains = [ChainConfig::mock(Chain::Ethereum), ChainConfig::mock(Chain::Optimism)];
         let nodes = RequestCache::for_chains(&node_config, &ChainTypesConfig::mock(), chains.iter());
         let providers = RequestCache::mock_providers(&provider_config);
         nodes.set(&Chain::Ethereum, "first".into(), response.clone(), MINUTE);
-        let namespace = nodes.namespaces.get(&CacheScope::Chain(Chain::Ethereum)).unwrap();
-        namespace.entries.write().unwrap().get_mut("first").unwrap().created_at = Instant::now() - MINUTE;
         nodes.set(&Chain::Ethereum, "second".into(), response.clone(), MINUTE);
         nodes.set(&Chain::Optimism, "other".into(), response.clone(), MINUTE);
         for key in ["first", "second", "third"] {
@@ -359,7 +325,7 @@ mod tests {
         for (cache, expected_size) in [(&nodes, node_config.memory.max), (&providers, provider_config.memory.max)] {
             let mut total = 0;
             for namespace in cache.namespaces.values() {
-                total += namespace.entries.read().unwrap().values().map(CacheEntry::size).sum::<usize>();
+                total += namespace.entries.read().unwrap().weight();
             }
             assert_eq!(total, expected_size);
         }
@@ -370,19 +336,19 @@ mod tests {
         let nodes = RequestCache::mock();
         let providers = RequestCache::mock_providers(&CacheConfig::mock());
         let response = ProxyResponse::with_content_type(200, Bytes::from_static(b"expired"), JSON_CONTENT_TYPE);
-        nodes.set(&Chain::Ethereum, "expired".into(), response.clone(), MINUTE);
-        providers.set_provider("evm", "ethereum", "expired".into(), response, MINUTE);
-        for cache in [&nodes, &providers] {
-            for namespace in cache.namespaces.values() {
-                namespace.entries.write().unwrap().get_mut("expired").unwrap().expires_at = Some(Instant::now() - MINUTE);
-            }
-        }
+        nodes.set(&Chain::Ethereum, "expired".into(), response.clone(), Duration::from_nanos(1));
+        nodes.set(&Chain::Ethereum, "forever".into(), response.clone(), Duration::ZERO);
+        providers.set_provider("evm", "ethereum", "expired".into(), response.clone(), Duration::from_nanos(1));
+        thread::sleep(Duration::from_millis(1));
+
         assert_eq!(nodes.get(&Chain::Ethereum, "expired"), None);
         assert_eq!(providers.get_provider("evm", "ethereum", "expired"), None);
-        for cache in [&nodes, &providers] {
-            for namespace in cache.namespaces.values() {
-                assert_eq!(namespace.entries.read().unwrap().len(), 0);
-            }
+        assert_eq!(nodes.get(&Chain::Ethereum, "forever"), Some(response.clone().into_cached()));
+
+        nodes.set(&Chain::Ethereum, "next".into(), response.clone(), MINUTE);
+        providers.set_provider("evm", "ethereum", "next".into(), response, MINUTE);
+        for (cache, scope, expected) in [(&nodes, CacheScope::Chain(Chain::Ethereum), 2), (&providers, CacheScope::provider("evm", "ethereum"), 1)] {
+            assert_eq!(cache.namespaces.get(&scope).unwrap().entries.read().unwrap().len(), expected);
         }
     }
 

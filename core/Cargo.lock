@@ -1476,6 +1476,7 @@ dependencies = [
  "chain_providers",
  "config",
  "futures",
+ "gem_cache",
  "gem_client",
  "gem_crypto",
  "gem_encoding",
@@ -1950,6 +1951,10 @@ dependencies = [
  "settings",
  "tokio",
 ]
+
+[[package]]
+name = "gem_cache"
+version = "2.114.106"
 
 [[package]]
 name = "gem_cardano"
@@ -4888,6 +4893,7 @@ dependencies = [
  "futures",
  "gem_aptos",
  "gem_bitcoin",
+ "gem_cache",
  "gem_client",
  "gem_cosmos",
  "gem_crypto",
