@@ -1,4 +1,5 @@
 use crate::model::{FiatProviderAsset, filter_token_id};
+use primitives::asset_constants::{APTOS_USDC_TOKEN_ID, TON_USDT_TOKEN_ID};
 use primitives::currency::Currency;
 use primitives::fiat_assets::FiatAssetLimits;
 use primitives::{Chain, FiatProviderName, FiatTransactionStatus, FiatTransactionUpdate, PaymentType};
@@ -46,6 +47,14 @@ pub fn map_asset_chain(chain: &str) -> Option<Chain> {
     }
 }
 
+fn map_token_id(symbol: &str, chain: &str) -> Option<String> {
+    match (symbol, chain) {
+        ("USDC", "APT") => Some(APTOS_USDC_TOKEN_ID.to_string()),
+        ("USDT", "TON") => Some(TON_USDT_TOKEN_ID.to_string()),
+        _ => None,
+    }
+}
+
 pub fn map_order(order: Order) -> Result<FiatTransactionUpdate, Box<dyn std::error::Error + Send + Sync>> {
     match order.order_type.as_str() {
         "BUY" | "SELL" => {}
@@ -89,7 +98,7 @@ fn map_asset_base(asset: Asset, buy_limits: Vec<FiatAssetLimits>, sell_limits: V
         .into_iter()
         .map(|blockchain| {
             let chain = map_asset_chain(blockchain.id.as_str());
-            let token_id = filter_token_id(chain, blockchain.address);
+            let token_id = filter_token_id(chain, blockchain.address).or_else(|| map_token_id(&symbol, &blockchain.id));
             let chain = chain.filter(|chain| token_id.is_some() || primitives::Asset::from_chain(*chain).symbol.eq_ignore_ascii_case(&symbol));
 
             FiatProviderAsset {
@@ -149,7 +158,7 @@ fn map_payment_type(payment_id: &str) -> Option<PaymentType> {
 #[cfg(test)]
 mod tests {
     use crate::providers::banxa::models::{Asset, FiatCurrency, Order};
-    use primitives::asset_constants::APTOS_USDC_ASSET_ID;
+    use primitives::asset_constants::{APTOS_USDC_ASSET_ID, TON_USDT_ASSET_ID};
     use primitives::currency::Currency;
     use primitives::{AssetId, Chain, FiatTransactionStatus, FiatTransactionUpdate, PaymentType};
 
@@ -160,15 +169,22 @@ mod tests {
         let assets: Vec<Asset> = serde_json::from_str(include_str!("../../../testdata/banxa/assets_aptos.json")).unwrap();
         let asset_ids: Vec<(String, Option<AssetId>)> = assets.into_iter().flat_map(|asset| map_asset_with_limits(asset, &[], &[])).map(|asset| (asset.id.clone(), asset.asset_id())).collect();
 
-        assert_eq!(asset_ids, vec![("APT-APT".to_string(), Some(Chain::Aptos.as_asset_id())), ("USDC-APT".to_string(), Some(APTOS_USDC_ASSET_ID.clone())),]);
+        assert_eq!(
+            asset_ids,
+            vec![
+                ("APT-APT".to_string(), Some(Chain::Aptos.as_asset_id())),
+                ("USDC-APT".to_string(), Some(APTOS_USDC_ASSET_ID.clone())),
+                ("USDT-APT".to_string(), None),
+            ]
+        );
     }
 
     #[test]
-    fn test_map_asset_without_address_maps_only_the_native_symbol() {
+    fn test_map_asset_without_address() {
         let assets: Vec<Asset> = serde_json::from_str(include_str!("../../../testdata/banxa/assets_ton.json")).unwrap();
         let asset_ids: Vec<(String, Option<AssetId>)> = assets.into_iter().flat_map(|asset| map_asset_with_limits(asset, &[], &[])).map(|asset| (asset.id.clone(), asset.asset_id())).collect();
 
-        assert_eq!(asset_ids, vec![("GRAM-TON".to_string(), Some(Chain::Ton.as_asset_id())), ("USDT-TON".to_string(), None)]);
+        assert_eq!(asset_ids, vec![("GRAM-TON".to_string(), Some(Chain::Ton.as_asset_id())), ("USDT-TON".to_string(), Some(TON_USDT_ASSET_ID.clone()))]);
     }
 
     #[test]
