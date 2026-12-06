@@ -150,7 +150,9 @@ impl GemWalletService {
         let import = rules::import_request(request.kind, request.chain, &request.input, request.name_record.as_ref())?;
         let name = rules::import_name(request.name_record.as_ref(), &request.default_name);
         let result = self.store_import(name, import, request.source).await?;
-        self.session.set_current_wallet_id(Some(result.wallet().id))?;
+        if let GemWalletImportResult::New { wallet, .. } = &result {
+            self.session.set_current_wallet_id(Some(wallet.id.clone()))?;
+        }
         Ok(result)
     }
 
@@ -546,7 +548,7 @@ mod tests {
     }
 
     #[test]
-    fn test_import_names_stores_and_activates_the_wallet_in_one_call() {
+    fn test_import_activates_a_new_wallet_but_not_an_existing_one() {
         block_on(async {
             let context = WalletTestkit::new();
             let request = |words: [&str; 12], default_name: &str| GemWalletImportRequest {
@@ -568,6 +570,12 @@ mod tests {
 
             assert!(matches!(second, GemWalletImportResult::New { .. }));
             assert_eq!(context.service.current_wallet_id().unwrap(), Some(second.wallet().id));
+
+            let again = context.service.import_wallet(request(PHRASE, "Wallet #3")).await.unwrap();
+
+            assert!(matches!(again, GemWalletImportResult::Existing { .. }));
+            assert_eq!(again.wallet().id, first.wallet().id);
+            assert_eq!(context.service.current_wallet_id().unwrap(), Some(second.wallet().id), "an existing wallet opens only when the user continues from the sheet");
 
             let error = context.service.import_wallet(request(PHRASE, "   ")).await.unwrap_err();
 

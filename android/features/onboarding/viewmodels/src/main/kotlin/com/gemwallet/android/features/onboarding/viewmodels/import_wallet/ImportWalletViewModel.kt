@@ -43,6 +43,8 @@ import uniffi.gemstone.GemNameServiceInterface
 import uniffi.gemstone.GemWalletImportKind
 import uniffi.gemstone.GemWalletImportResult
 import uniffi.gemstone.GemWalletServiceInterface
+import uniffi.gemstone.Wallet
+import uniffi.gemstone.WalletId
 import uniffi.gemstone.phraseSuggestions
 
 @HiltViewModel(assistedFactory = ImportWalletViewModel.Factory::class)
@@ -142,7 +144,7 @@ class ImportWalletViewModel @AssistedInject constructor(
                         _isImported.value = true
                     }
 
-                    is GemWalletImportResult.Existing -> state.update { it.copy(existingWalletName = imported.wallet.name) }
+                    is GemWalletImportResult.Existing -> state.update { it.copy(existingWallet = imported.wallet) }
                 }
             } catch (err: CancellationException) {
                 throw err
@@ -163,13 +165,22 @@ class ImportWalletViewModel @AssistedInject constructor(
     }
 
     fun dismissExistingWallet() {
-        state.update { it.copy(existingWalletName = null) }
+        state.update { it.copy(existingWallet = null) }
     }
 
-    fun continueExistingWallet(onImported: () -> Unit) {
+    fun continueExistingWallet(walletId: WalletId) {
         dismissExistingWallet()
-        enablePushForNewWallet.enablePushForNewWallet()
-        onImported()
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                service.setCurrentWalletId(walletId)
+                enablePushForNewWallet.enablePushForNewWallet()
+                _isImported.value = true
+            } catch (err: CancellationException) {
+                throw err
+            } catch (err: Throwable) {
+                state.update { it.copy(errorAlert = err.errorText()) }
+            }
+        }
     }
 
     @AssistedFactory
@@ -186,7 +197,7 @@ data class ImportWalletUIState(
     val showsTabs: Boolean = false,
     val dataError: GemErrorText? = null,
     val errorAlert: GemErrorText? = null,
-    val existingWalletName: String? = null,
+    val existingWallet: Wallet? = null,
 ) {
     val tabs: List<ImportTabUIModel>
         get() = kinds.map { kind -> ImportTabUIModel(type = importType.copy(kind = kind), title = kind.tabStringRes(), isSelected = kind == importType.kind) }
