@@ -165,7 +165,7 @@ fn created_order_accounts_rent(context: &ParseContext<'_>, instruction: &Instruc
 #[cfg(test)]
 mod tests {
     use num_bigint::BigUint;
-    use primitives::{AssetId, Chain, DateTime, TransactionState, TransactionType, testkit::json_rpc::load_json_rpc_result};
+    use primitives::{AssetId, Chain, DateTime, TransactionId, TransactionState, TransactionType, testkit::json_rpc::load_json_rpc_result};
 
     use crate::models::{InnerInstructions, SingleTransaction};
 
@@ -190,6 +190,7 @@ mod tests {
     #[test]
     fn test_parse_settle_payout() {
         let (settle, created_at) = decode_transaction(include_str!("../../../testdata/mayan_swift_settle_sol.json"));
+        let (token_settle, _) = decode_transaction(include_str!("../../../testdata/mayan_swift_settle_token.json"));
         let parse = |transaction: &BlockTransaction| ProtocolParsers::map_transaction(transaction, created_at, None);
         let payout = TransactionAssetTransfer {
             asset_id: Chain::Solana.as_asset_id(),
@@ -197,22 +198,28 @@ mod tests {
             to: "9hL4w5EbRWmQyKSnuJtSfSHfY4v9WdoydGYX52T5MjDF".to_string(),
             value: BigUint::from(179_035_091u64),
         };
-
-        let native = parse(&settle).unwrap();
-        assert_eq!(native.transaction_type, TransactionType::Transfer);
-        assert_eq!(native.state, TransactionState::Confirmed);
-        assert_eq!(native.asset_id, payout.asset_id);
-        assert_eq!(native.from, payout.from);
-        assert_eq!(native.to, payout.to);
-        assert_eq!(native.value, payout.value);
-        assert_eq!(native.metadata, None);
-
-        let token = parse_transaction(include_str!("../../../testdata/mayan_swift_settle_token.json"));
-        assert_eq!(token.transaction_type, TransactionType::Transfer);
-        assert_eq!(token.asset_id, AssetId::from_token(Chain::Solana, "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"));
-        assert_eq!(token.from, "D8cJRpXaCWVK8c3doDq7Ymoz2XE4WyhFhbgNytWwqptA");
-        assert_eq!(token.to, "A58atRa44FuEJQpYHJLCVDVLvkQTBmV4EFhkrbBkR3rd");
-        assert_eq!(token.value, BigUint::from(59_919_504u64));
+        let native = Transaction::new(
+            "sEuNxMUZDyhAqSXms9RbHMkcHVYUFj6ETi5FPMuDmiAEXXaPvvBUUkuvKiSV3AkSTfwMu5xM4uz6CwFiexeTpqB".to_string(),
+            payout.asset_id.clone(),
+            payout.from.clone(),
+            payout.to.clone(),
+            None,
+            TransactionType::Transfer,
+            TransactionState::Confirmed,
+            BigUint::from(5_000u64),
+            Chain::Solana.as_asset_id(),
+            payout.value.clone(),
+            None,
+            None,
+            created_at,
+        );
+        let token = Transaction {
+            id: TransactionId::new(Chain::Solana, "546YesyvZ1X2T1sP2mTxSK73QpkYXtJAS1qdi65JN93TUDdt8CeamDTU5Jz1GH7iKMGVKpabxiwqx5JaMxVCdRzg".to_string()),
+            asset_id: AssetId::from_token(Chain::Solana, "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"),
+            to: "A58atRa44FuEJQpYHJLCVDVLvkQTBmV4EFhkrbBkR3rd".to_string(),
+            value: BigUint::from(59_919_504u64),
+            ..native.clone()
+        };
 
         let mut batched = settle.clone();
         let tip = batched.transaction.message.instructions[1].clone();
@@ -225,44 +232,38 @@ mod tests {
             value: BigUint::from(50_000u64),
             ..payout.clone()
         };
-        let batched = parse(&batched).unwrap();
-        assert_eq!(batched.to, payout.to);
-        assert_eq!(batched.value, payout.value);
+        let asset_transfers = TransactionAssetTransfersMetadata {
+            asset_transfers: vec![payout, second_payout],
+        };
+
+        assert_eq!(parse(&settle), Some(native.clone()));
+        assert_eq!(parse(&token_settle), Some(token));
         assert_eq!(
-            batched.metadata,
-            serde_json::to_value(TransactionAssetTransfersMetadata {
-                asset_transfers: vec![payout, second_payout]
+            parse(&batched),
+            Some(Transaction {
+                metadata: serde_json::to_value(asset_transfers).ok(),
+                ..native
             })
-            .ok()
         );
 
         let mut credited_more = settle.clone();
         credited_more.meta.post_balances[3] += 1;
-        assert_eq!(parse(&credited_more), None);
-
         let mut other_instruction = settle.clone();
         other_instruction.meta.inner_instructions.as_mut().unwrap()[0].index = 1;
-        assert_eq!(parse(&other_instruction), None);
-
         let mut other_payer = settle.clone();
         other_payer.meta.inner_instructions.as_mut().unwrap()[0].instructions[1].accounts[0] = 1;
-        assert_eq!(parse(&other_payer), None);
-
         let mut other_program = settle.clone();
         other_program.meta.inner_instructions.as_mut().unwrap()[0].instructions[1].program_id_index = 5;
-        assert_eq!(parse(&other_program), None);
-
         let mut other_discriminator = settle.clone();
         other_discriminator.transaction.message.instructions[0].data = settle.transaction.message.instructions[1].data.clone();
-        assert_eq!(parse(&other_discriminator), None);
-
         let mut failed = settle.clone();
         failed.meta.err = Some(serde_json::Value::Null);
-        assert_eq!(parse(&failed), None);
-
-        let (mut other_token_account, created_at) = decode_transaction(include_str!("../../../testdata/mayan_swift_settle_token.json"));
+        let mut other_token_account = token_settle;
         other_token_account.meta.inner_instructions.as_mut().unwrap()[0].instructions[0].accounts[2] = 3;
-        assert_eq!(ProtocolParsers::map_transaction(&other_token_account, created_at, None), None);
+
+        for rejected in [credited_more, other_instruction, other_payer, other_program, other_discriminator, failed, other_token_account] {
+            assert_eq!(parse(&rejected), None);
+        }
     }
 
     #[test]
