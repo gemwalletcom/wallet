@@ -1,6 +1,5 @@
 import Components
 import Foundation
-import struct Gemstone.GemInfoSheet
 import enum Gemstone.GemInfoTopic
 import protocol Gemstone.GemNameServiceProtocol
 import enum Gemstone.GemWalletImportKind
@@ -36,7 +35,7 @@ final class ImportWalletSceneViewModel {
 
     var isPresentingScanner = false
     var isPresentingAlertMessage: AlertMessage?
-    var isPresentingExistingWallet: GemInfoSheet?
+    var isPresentingExistingWallet: InfoSheetModel?
 
     private let onComplete: VoidAction
 
@@ -159,11 +158,6 @@ extension ImportWalletSceneViewModel {
             Clipboard.clear()
         }
     }
-
-    func onSelectExistingWalletContinue() {
-        isPresentingExistingWallet = nil
-        onComplete?()
-    }
 }
 
 // MARK: - Private
@@ -180,7 +174,21 @@ extension ImportWalletSceneViewModel {
         isImporting = false
         switch result {
         case .new: onComplete?()
-        case let .existing(wallet): isPresentingExistingWallet = GemInfoTopic.existingWalletImported(name: wallet.name).infoSheet
+        case let .existing(wallet):
+            isPresentingExistingWallet = InfoSheetModel(
+                sheet: GemInfoTopic.existingWalletImported(name: wallet.name).infoSheet,
+                onAction: { [weak self] _ in self?.openExistingWallet(walletId: wallet.id) },
+            )
+        }
+    }
+
+    private func openExistingWallet(walletId: WalletId) {
+        isPresentingExistingWallet = nil
+        do {
+            try service.setCurrentWalletId(walletId: walletId)
+            onComplete?()
+        } catch {
+            isPresentingAlertMessage = AlertMessage(title: alertTitle, error: error)
         }
     }
 }
