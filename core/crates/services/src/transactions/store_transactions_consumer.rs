@@ -85,7 +85,7 @@ impl StoreTransactionsConsumer {
             .filter(|transaction| should_publish_transaction(&payload.notification_type, inserted_transaction_ids.contains(&transaction.id)))
             .collect::<Vec<_>>();
 
-        self.perpetual_addresses.add_active_addresses(payload.chain, &perpetual_traders(&subscribed_transactions)).await?;
+        self.perpetual_addresses.add_active_addresses(payload.chain, &perpetual_traders(&subscribed_transactions, is_notify_devices)).await?;
 
         let notifications = self.get_notifications(config, &subscriptions, &publishable_transactions, &assets, is_notify_devices, &send_addresses).await?;
         let wallet_events = Self::wallet_events(&subscriptions, &subscribed_transactions, &publishable_transactions);
@@ -368,11 +368,11 @@ fn referral_processing_queue(transaction: &Transaction) -> Option<QueueName> {
     }
 }
 
-fn perpetual_traders(subscribed_transactions: &[(&DeviceSubscription, &Transaction)]) -> Vec<String> {
+fn perpetual_traders(subscribed_transactions: &[(&DeviceSubscription, &Transaction)], is_notify_devices: bool) -> Vec<String> {
     let perpetual_types = TransactionType::perpetual_types();
     subscribed_transactions
         .iter()
-        .filter(|(_, transaction)| perpetual_types.contains(&transaction.transaction_type))
+        .filter(|(_, transaction)| is_notify_devices && perpetual_types.contains(&transaction.transaction_type))
         .map(|(subscription, _)| subscription.address.clone())
         .collect::<HashSet<_>>()
         .into_iter()
@@ -848,7 +848,9 @@ mod tests {
         let sender = DeviceSubscription::mock("0xsender");
         let perpetual = Transaction::mock_with_params(HYPERCORE_PERPETUAL_USDC.id.clone(), TransactionType::PerpetualOpenPosition, BigUint::from(1u32));
         let transfer = Transaction::mock();
+        let subscribed = [(&trader, &perpetual), (&trader, &perpetual), (&sender, &transfer)];
 
-        assert_eq!(perpetual_traders(&[(&trader, &perpetual), (&trader, &perpetual), (&sender, &transfer)]), vec!["0xtrader".to_string()]);
+        assert_eq!(perpetual_traders(&subscribed, true), vec!["0xtrader".to_string()]);
+        assert_eq!(perpetual_traders(&subscribed, false), Vec::<String>::new());
     }
 }
