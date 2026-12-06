@@ -9,6 +9,7 @@ use super::constants::{JSON_CONTENT_TYPE, JSON_HEADER};
 const X_REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
 const X_UPSTREAM_LATENCY: HeaderName = HeaderName::from_static("x-upstream-latency");
 const X_CACHE: HeaderName = HeaderName::from_static("x-cache");
+const CACHE_ENTRY_OVERHEAD: usize = 64;
 
 pub(crate) fn response_log(status: u16) -> fn(&str, &[(&str, &dyn std::fmt::Display)]) {
     match status {
@@ -78,6 +79,10 @@ impl ProxyResponse {
     pub(crate) fn cache_status(&self) -> CacheStatus {
         self.cache_status
     }
+
+    pub(crate) fn cache_size(&self) -> usize {
+        self.body.len() + self.headers.iter().map(|(name, value)| name.as_str().len() + value.as_bytes().len()).sum::<usize>() + CACHE_ENTRY_OVERHEAD
+    }
 }
 
 #[cfg(test)]
@@ -113,5 +118,13 @@ mod tests {
             assert_eq!(response.headers, HeaderMap::from_iter([(CONTENT_TYPE, HeaderValue::from_str(expected).unwrap())]));
             assert!(!response.is_from_cache());
         }
+    }
+
+    #[test]
+    fn test_cache_size() {
+        let content_type = "application/json";
+        let response = ProxyResponse::with_content_type(200, Bytes::from_static(b"hello world"), content_type);
+
+        assert_eq!(response.cache_size(), "hello world".len() + "content-type".len() + content_type.len() + CACHE_ENTRY_OVERHEAD);
     }
 }

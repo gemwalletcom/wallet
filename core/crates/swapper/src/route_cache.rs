@@ -6,6 +6,7 @@ use std::{
 };
 
 use futures::future::join_all;
+use gem_cache::MemoryCache;
 use num_bigint::BigUint;
 use num_traits::ToPrimitive;
 use primitives::{DAY, HOUR, MINUTE, WEEK, swap::HUNDRED_PERCENT_IN_BPS};
@@ -14,6 +15,8 @@ use crate::SwapperError;
 
 const OUTPRICED_BPS: u32 = 300;
 const OUTPRICED_TTL: Duration = Duration::from_secs(5 * MINUTE.as_secs());
+const MAX_CACHED_VALUES: usize = 10_000;
+const CACHED_VALUE_WEIGHT: usize = 1;
 
 type PairKey<Key> = (Key, Key);
 type Discoveries<Key, Probe, Candidate> = HashMap<PairKey<Key>, HashMap<Probe, Cached<Option<Candidate>>>>;
@@ -26,7 +29,7 @@ struct Cached<T> {
 
 #[derive(Debug)]
 pub(crate) struct Cache<Key, Value> {
-    values: Mutex<HashMap<Key, Cached<Value>>>,
+    values: Mutex<MemoryCache<Key, Value>>,
     ttl: Duration,
 }
 
@@ -124,7 +127,10 @@ impl<Key, Value> Default for Cache<Key, Value> {
 
 impl<Key, Value> Cache<Key, Value> {
     pub(crate) fn new(ttl: Duration) -> Self {
-        Self { values: Mutex::new(HashMap::new()), ttl }
+        Self {
+            values: Mutex::new(MemoryCache::new(MAX_CACHED_VALUES)),
+            ttl,
+        }
     }
 }
 
@@ -226,26 +232,15 @@ where
 
 impl<Key, Value> Cache<Key, Value>
 where
-    Key: Eq + Hash,
+    Key: Eq + Hash + Clone,
     Value: Clone,
 {
     pub fn get(&self, key: &Key) -> Option<Value> {
-        let now = Instant::now();
-        let mut values = lock(&self.values);
-        if values.get(key).is_some_and(|cached| cached.expires_at <= now) {
-            values.remove(key);
-        }
-        values.get(key).map(|cached| cached.value.clone())
+        lock(&self.values).get(key).cloned()
     }
 
     pub fn put(&self, key: Key, value: Value) {
-        lock(&self.values).insert(
-            key,
-            Cached {
-                value,
-                expires_at: Instant::now() + self.ttl,
-            },
-        );
+        lock(&self.values).insert(key, value, CACHED_VALUE_WEIGHT, Some(self.ttl));
     }
 }
 
