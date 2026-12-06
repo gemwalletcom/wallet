@@ -158,16 +158,6 @@ extension ImportWalletSceneViewModel {
             Clipboard.clear()
         }
     }
-
-    func onSelectExistingWalletContinue(walletId: WalletId) {
-        isPresentingExistingWallet = nil
-        do {
-            try service.setCurrentWalletId(walletId: walletId)
-            onComplete?()
-        } catch {
-            isPresentingAlertMessage = AlertMessage(title: alertTitle, error: error)
-        }
-    }
 }
 
 // MARK: - Private
@@ -187,8 +177,18 @@ extension ImportWalletSceneViewModel {
         case let .existing(wallet):
             isPresentingExistingWallet = InfoSheetModel(
                 sheet: GemInfoTopic.existingWalletImported(name: wallet.name).infoSheet,
-                onAction: { [weak self] _ in self?.onSelectExistingWalletContinue(walletId: wallet.id) },
+                onAction: { [weak self] _ in self?.openExistingWallet(walletId: wallet.id) },
             )
+        }
+    }
+
+    private func openExistingWallet(walletId: WalletId) {
+        isPresentingExistingWallet = nil
+        do {
+            try service.setCurrentWalletId(walletId: walletId)
+            onComplete?()
+        } catch {
+            isPresentingAlertMessage = AlertMessage(title: alertTitle, error: error)
         }
     }
 }

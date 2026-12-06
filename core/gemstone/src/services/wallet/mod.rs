@@ -150,7 +150,7 @@ impl GemWalletService {
         let import = rules::import_request(request.kind, request.chain, &request.input, request.name_record.as_ref())?;
         let name = rules::import_name(request.name_record.as_ref(), &request.default_name);
         let result = self.store_import(name, import, request.source).await?;
-        if let GemWalletImportResult::New { wallet, .. } = &result {
+        if let GemWalletImportResult::New { wallet } = &result {
             self.session.set_current_wallet_id(Some(wallet.id.clone()))?;
         }
         Ok(result)

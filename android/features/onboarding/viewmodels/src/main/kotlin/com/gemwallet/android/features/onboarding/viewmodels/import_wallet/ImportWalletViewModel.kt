@@ -139,11 +139,7 @@ class ImportWalletViewModel @AssistedInject constructor(
                 val imported = service.importWallet(importType.kind, importType.chain, data, nameRecord, WalletSource.Import, context)
                 isImporting.value = false
                 when (imported) {
-                    is GemWalletImportResult.New -> {
-                        enablePushForNewWallet.enablePushForNewWallet()
-                        _isImported.value = true
-                    }
-
+                    is GemWalletImportResult.New -> finishImport()
                     is GemWalletImportResult.Existing -> state.update { it.copy(existingWallet = imported.wallet) }
                 }
             } catch (err: CancellationException) {
@@ -173,14 +169,18 @@ class ImportWalletViewModel @AssistedInject constructor(
         viewModelScope.launch(ioDispatcher) {
             try {
                 service.setCurrentWalletId(walletId)
-                enablePushForNewWallet.enablePushForNewWallet()
-                _isImported.value = true
+                finishImport()
             } catch (err: CancellationException) {
                 throw err
             } catch (err: Throwable) {
                 state.update { it.copy(errorAlert = err.errorText()) }
             }
         }
+    }
+
+    private fun finishImport() {
+        enablePushForNewWallet.enablePushForNewWallet()
+        _isImported.value = true
     }
 
     @AssistedFactory

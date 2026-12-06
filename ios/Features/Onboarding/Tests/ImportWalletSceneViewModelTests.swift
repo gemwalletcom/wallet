@@ -30,7 +30,7 @@ struct ImportWalletSceneViewModelTests {
         await model.onSelectActionButton()
 
         #expect(model.isPresentingExistingWallet == nil)
-        #expect(try session.getCurrentWalletId() != nil, "an import needs no second call to become current")
+        #expect(try await session.getCurrentWalletId() == service.wallets().first?.id, "an import needs no second call to become current")
         #expect(completed)
     }
 
