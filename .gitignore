@@ -1,5 +1,6 @@
 .DS_Store
 .idea/
+__pycache__/
 android/gradle/gradle-daemon-jvm.properties
 
 core/target/
