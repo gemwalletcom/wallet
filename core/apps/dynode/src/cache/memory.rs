@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{PoisonError, RwLock};
 use std::time::Duration;
 
-use gem_cache::MemoryCache;
+use gem_cache::{MemoryCache, MemoryCacheConfig};
 use primitives::Chain;
 
 use crate::config::routes::RouteConfig;
@@ -34,7 +34,7 @@ struct NamespaceCache {
 impl NamespaceCache {
     fn new(rules: CacheRules, max_memory: usize) -> Self {
         Self {
-            entries: RwLock::new(MemoryCache::new(max_memory)),
+            entries: RwLock::new(MemoryCache::new(MemoryCacheConfig::weighted(max_memory, ProxyResponse::cache_size))),
             rules,
         }
     }
@@ -87,9 +87,8 @@ impl RequestCache {
 
     fn set_scoped(&self, scope: &CacheScope, key: String, response: ProxyResponse, ttl: Duration) {
         if let Some(cache) = self.namespaces.get(scope) {
-            let size = response.cache_size();
             let ttl = (!ttl.is_zero()).then_some(ttl);
-            cache.entries.write().unwrap_or_else(PoisonError::into_inner).insert(key, response, size, ttl);
+            cache.entries.write().unwrap_or_else(PoisonError::into_inner).insert(key, response, ttl);
         }
     }
 
