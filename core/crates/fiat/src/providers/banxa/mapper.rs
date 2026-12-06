@@ -30,7 +30,7 @@ pub fn map_asset_chain(chain: &str) -> Option<Chain> {
         "ADA" => Some(Chain::Cardano),
         "DOT" => Some(Chain::Polkadot),
         "ALGO" => Some(Chain::Algorand),
-        "ZKSYNC" => Some(Chain::ZkSync),
+        "ZKSYNC2" => Some(Chain::ZkSync),
         "BCH" => Some(Chain::BitcoinCash),
         "WLD" => Some(Chain::World),
         "OPTIMISM" => Some(Chain::Optimism),
@@ -169,6 +169,14 @@ mod tests {
         let asset_ids: Vec<(String, Option<AssetId>)> = assets.into_iter().flat_map(|asset| map_asset_with_limits(asset, &[], &[])).map(|asset| (asset.id.clone(), asset.asset_id())).collect();
 
         assert_eq!(asset_ids, vec![("GRAM-TON".to_string(), Some(Chain::Ton.as_asset_id())), ("USDT-TON".to_string(), None)]);
+    }
+
+    #[test]
+    fn test_map_asset_zksync_base_token_is_native() {
+        let assets: Vec<Asset> = serde_json::from_str(include_str!("../../../testdata/banxa/assets_zksync.json")).unwrap();
+        let asset_ids: Vec<(String, Option<AssetId>)> = assets.into_iter().flat_map(|asset| map_asset_with_limits(asset, &[], &[])).map(|asset| (asset.id.clone(), asset.asset_id())).collect();
+
+        assert_eq!(asset_ids, vec![("ETH-ZKSYNC2".to_string(), Some(Chain::ZkSync.as_asset_id()))]);
     }
 
     #[test]
