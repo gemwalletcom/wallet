@@ -8,11 +8,11 @@ use crate::{
     ORCA_WHIRLPOOL_PROGRAM_ID, PUMP_AMM_PROGRAM_ID, RAYDIUM_AMM_PROGRAM_ID, RAYDIUM_CLMM_PROGRAM_ID, RAYDIUM_CPMM_PROGRAM_ID, STAKE_PROGRAM_ID, SYSTEM_PROGRAM_ID, SYSTEM_PROGRAMS, TOKEN_PROGRAM, TOKEN_PROGRAM_2022, WSOL_TOKEN_ADDRESS,
     constants::STAKE_ACCOUNT_RENT,
     instructions::{stake, system},
-    models::{BlockTransaction, BlockTransactions, SingleTransaction, TokenBalanceChange, TransactionSignature},
+    models::{BlockTransaction, BlockTransactions, Instruction, SingleTransaction, TokenBalance, TokenBalanceChange, TransactionSignature},
 };
 use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
 use primitives::{
-    Chain, DateTime, NFTAssetId, OptionStringExt, SwapProvider, Transaction, TransactionNFTTransferMetadata, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType, swap::SOLANA_REFERRAL_ADDRESS,
+    AssetId, Chain, DateTime, NFTAssetId, OptionStringExt, SwapProvider, Transaction, TransactionNFTTransferMetadata, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType, swap::SOLANA_REFERRAL_ADDRESS,
 };
 
 use super::parsers::ProtocolParsers;
@@ -94,20 +94,61 @@ fn is_token_pair_transaction(transaction: &BlockTransaction) -> bool {
         && meta.pre_token_balances.iter().chain(&meta.post_token_balances).all(|balance| balance.mint == first.mint)
 }
 
-fn map_token_transfers(transaction: &BlockTransaction) -> Option<Vec<TransactionAssetTransfer>> {
-    if !is_token_pair_transaction(transaction) {
-        for instruction in &transaction.transaction.message.instructions {
-            let data = decode_base58(&instruction.data).ok()?;
-            let is_transfer_step = match transaction.instruction_program(instruction)? {
-                COMPUTE_BUDGET_PROGRAM_ID | MEMO_PROGRAM_ID | ASSOCIATED_TOKEN_ACCOUNT_PROGRAM => true,
-                SYSTEM_PROGRAM_ID => system::is_advance_nonce_account_data(&data),
-                TOKEN_PROGRAM | TOKEN_PROGRAM_2022 => data.first().is_some_and(|code| [SPL_TRANSFER, SPL_TRANSFER_CHECKED].contains(code)),
-                _ => false,
-            };
-            if !is_transfer_step {
-                return None;
-            }
+fn map_token_transfer_instructions(transaction: &BlockTransaction) -> Option<Vec<TransactionAssetTransfer>> {
+    let mut transfers = Vec::new();
+    for instruction in &transaction.transaction.message.instructions {
+        let data = decode_base58(&instruction.data).ok()?;
+        match transaction.instruction_program(instruction)? {
+            COMPUTE_BUDGET_PROGRAM_ID | MEMO_PROGRAM_ID | ASSOCIATED_TOKEN_ACCOUNT_PROGRAM => {}
+            SYSTEM_PROGRAM_ID if system::is_advance_nonce_account_data(&data) => {}
+            TOKEN_PROGRAM | TOKEN_PROGRAM_2022 => transfers.push(map_token_transfer_instruction(transaction, instruction, &data)?),
+            _ => return None,
         }
+    }
+    Some(transfers)
+}
+
+fn map_token_transfer_instruction(transaction: &BlockTransaction, instruction: &Instruction, data: &[u8]) -> Option<TransactionAssetTransfer> {
+    let (code, amount) = data.split_first()?;
+    let destination_position = match *code {
+        SPL_TRANSFER => 1,
+        SPL_TRANSFER_CHECKED => 2,
+        _ => return None,
+    };
+    let source = token_account_balance(transaction, instruction, 0)?;
+    Some(TransactionAssetTransfer {
+        asset_id: AssetId::from_token(CHAIN, &source.mint),
+        from: source.owner.clone(),
+        to: token_account_owner(transaction, instruction, destination_position)?,
+        value: BigUint::from(u64::from_le_bytes(*amount.first_chunk::<8>()?)),
+    })
+}
+
+fn token_account_balance<'a>(transaction: &'a BlockTransaction, instruction: &Instruction, position: usize) -> Option<&'a TokenBalance> {
+    let account_index = i64::from(*instruction.accounts.get(position)?);
+    let meta = &transaction.meta;
+    meta.pre_token_balances.iter().chain(&meta.post_token_balances).find(|balance| balance.account_index == account_index)
+}
+
+fn token_account_owner(transaction: &BlockTransaction, instruction: &Instruction, position: usize) -> Option<String> {
+    if let Some(balance) = token_account_balance(transaction, instruction, position) {
+        return Some(balance.owner.clone());
+    }
+    let account = transaction.instruction_account(instruction, position)?;
+    transaction.transaction.message.instructions.iter().find_map(|create| {
+        if transaction.instruction_program(create) != Some(ASSOCIATED_TOKEN_ACCOUNT_PROGRAM) || transaction.instruction_account(create, 1) != Some(account) {
+            return None;
+        }
+        transaction.instruction_account(create, 2).cloned()
+    })
+}
+
+fn map_token_transfers(transaction: &BlockTransaction) -> Option<Vec<TransactionAssetTransfer>> {
+    if transaction.meta.has_error() {
+        return map_token_transfer_instructions(transaction);
+    }
+    if !is_token_pair_transaction(transaction) {
+        map_token_transfer_instructions(transaction)?;
     }
 
     let meta = &transaction.meta;
@@ -453,11 +494,10 @@ mod tests {
 
     use super::*;
     use crate::instructions::token::SET_AUTHORITY_DISCRIMINANT;
-    use crate::models::Instruction;
     use crate::provider::testkit::TEST_TRANSACTION_ID;
     use crate::{PYUSD_TOKEN_MINT, RELAY_DEPOSITORY_PROGRAM_ID, USDC_TOKEN_MINT, USDT_TOKEN_MINT};
     use gem_encoding::encode_base58;
-    use primitives::{AssetId, JsonRpcResult, TransactionDirection, asset_constants::SOLANA_USDC_ASSET_ID, testkit::json::load_json_rpc_result, testkit::signer_mock::TEST_SOLANA_SENDER};
+    use primitives::{JsonRpcResult, TransactionDirection, asset_constants::SOLANA_USDC_ASSET_ID, testkit::json::load_json_rpc_result, testkit::signer_mock::TEST_SOLANA_SENDER};
 
     const SPL_NFT_MINT: &str = "4umMdShNxbdnoV2EZjUp6h5GYYneZFLH9otBEU2K3ZYP";
     const PNFT_MINT: &str = "HP82kPNXnQcozjDrV4dLYfV6wwABQDMVPJXezDbZXHEy";
@@ -1065,7 +1105,6 @@ mod tests {
                     TransactionState::Confirmed,
                 )),
             ),
-            (include_str!("../../testdata/spl_move_between_own_accounts.json"), None),
         ] {
             let transaction = map_single_transaction(load_json_rpc_result(json));
 
@@ -1083,6 +1122,34 @@ mod tests {
                 expected.map(|(transaction_type, asset_id, from, to, value, contract, state)| (transaction_type, asset_id, from.to_string(), to.to_string(), BigUint::from(value), contract.map(str::to_string), state, None))
             );
         }
+
+        let mut own_move: SingleTransaction = load_json_rpc_result(include_str!("../../testdata/usdc_transfer.json"));
+        for balance in own_move.meta.post_token_balances.iter_mut() {
+            balance.owner = "37BenMAXFJMo3GaXKb2XLsNQXmd6VbbdShZWnwDj9D6k".to_string();
+        }
+
+        assert_eq!(map_single_transaction(own_move), None);
+
+        let failed = map_single_transaction(load_json_rpc_result(include_str!("../../testdata/spl_failed_transfer_to_new_account.json"))).unwrap();
+        let usdt = AssetId::from_token(Chain::Solana, USDT_TOKEN_MINT);
+        let sender = "3CJoxK7VaP1jPt6TJ1ECvKJaEB6gzwv8pvZBCwTE4sMd";
+        let recipients = ["GP7hzvShUD3mhiRVWXZ7Ti56uc3BF1dvPGcMJebPgC6Q", "3WD87mnpTZtaNZYk2ZasN83iQYn7f5aEcH5M1kQrLCQv"];
+
+        assert_eq!(
+            (failed.transaction_type.clone(), failed.state.clone(), &failed.asset_id, failed.from.as_str(), failed.to.as_str(), &failed.value),
+            (TransactionType::Transfer, TransactionState::Reverted, &usdt, sender, recipients[0], &BigUint::from(11002165696u64))
+        );
+        assert_eq!(
+            failed.asset_transfers_metadata().unwrap().asset_transfers,
+            recipients
+                .map(|to| TransactionAssetTransfer {
+                    asset_id: usdt.clone(),
+                    from: sender.to_string(),
+                    to: to.to_string(),
+                    value: BigUint::from(11002165696u64),
+                })
+                .to_vec()
+        );
     }
 
     #[test]
