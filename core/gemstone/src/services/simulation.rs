@@ -75,8 +75,8 @@ impl GemSimulationService {
 
         let simulation = match &transaction_type {
             WalletConnectTransactionType::Ethereum => self.simulate_ethereum_transaction(chain, &data).await,
-            WalletConnectTransactionType::Solana { .. } => self.simulate_encoded_transaction(Chain::Solana, &data).await,
-            WalletConnectTransactionType::Sui { .. } => self.simulate_sui_transaction(&data, signer_address).await,
+            WalletConnectTransactionType::Solana { .. } => self.simulate_params_transaction(Chain::Solana, &data, signer_address).await,
+            WalletConnectTransactionType::Sui { .. } => self.simulate_params_transaction(Chain::Sui, &data, signer_address).await,
             WalletConnectTransactionType::Ton { .. } => self.simulate_chain_transaction(Chain::Ton, session_input()).await,
             WalletConnectTransactionType::Tron { .. } => self.simulate_chain_transaction(Chain::Tron, session_input()).await,
         }
@@ -133,18 +133,13 @@ impl GemSimulationService {
         Ok(provider.simulate_transaction(SimulationInput::new(encoded_transaction)).await?)
     }
 
-    async fn simulate_encoded_transaction(&self, chain: Chain, data: &str) -> Result<SimulationResult, GemstoneError> {
-        let input: SimulationInput = serde_json::from_str(data).map_err(|error| error.to_string())?;
-        self.simulate_chain_transaction(chain, input).await
-    }
-
-    async fn simulate_sui_transaction(&self, data: &str, signer_address: &str) -> Result<SimulationResult, GemstoneError> {
+    async fn simulate_params_transaction(&self, chain: Chain, data: &str, signer_address: &str) -> Result<SimulationResult, GemstoneError> {
         let params: serde_json::Value = serde_json::from_str(data).map_err(|error| error.to_string())?;
         let input = SimulationInput {
             encoded_transaction: params.get_value("transaction")?.string()?.to_string(),
             signer_address: Some(signer_address.to_string()),
         };
-        self.simulate_chain_transaction(Chain::Sui, input).await
+        self.simulate_chain_transaction(chain, input).await
     }
 
     async fn simulate_chain_transaction(&self, chain: Chain, input: SimulationInput) -> Result<SimulationResult, GemstoneError> {
@@ -437,7 +432,7 @@ mod tests {
     use crate::services::node::GemNodeService;
     use crate::testkit::{TestAlienProvider, mock_wc_ethereum_transaction};
     use num_bigint::BigInt;
-    use primitives::testkit::signer_mock::TEST_EVM_SENDER;
+    use primitives::testkit::signer_mock::{TEST_EVM_SENDER, TEST_SOLANA_SENDER};
     use primitives::{AddressType, Asset, AssetId, AssetProperties, AssetScore, AssetType, SimulationPayloadFieldDisplay, SimulationWarningApproval};
 
     const CONTRACT_CODE_RESPONSE: &str = r#"{"jsonrpc":"2.0","id":1,"result":"0x1234"}"#;
@@ -810,6 +805,31 @@ mod tests {
             futures::executor::block_on(service.simulate_send_transaction(Chain::Sui, transaction_type, data.to_string(), session_account)).unwrap();
 
             assert!(!provider.requested_paths().is_empty(), "{data}");
+        }
+    }
+
+    #[test]
+    fn test_wallet_connect_solana_send_simulates_as_the_session_account_whatever_account_the_dapp_names() {
+        let request: serde_json::Value = serde_json::from_str(include_str!("../../../crates/gem_wallet_connect/testdata/solana_send_transaction.json")).unwrap();
+        let recipient = "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9";
+        let requests = [
+            request.clone(),
+            serde_json::json!({ "transaction": request["transaction"], "pubkey": recipient }),
+            serde_json::json!({ "transaction": request["transaction"], "account": recipient }),
+            serde_json::json!({ "transaction": request["transaction"], "address": recipient }),
+        ];
+
+        for data in requests {
+            let provider = Arc::new(TestAlienProvider::with_json(200, include_str!("../../../crates/gem_solana/testdata/simulate_transfer_sol.json")));
+            let service = GemSimulationService::new(provider, Arc::new(GemNodeService::mock()));
+            let transaction_type = WalletConnectTransactionType::Solana {
+                output_type: primitives::TransferDataOutputType::EncodedTransaction,
+            };
+
+            let result = futures::executor::block_on(service.simulate_send_transaction(Chain::Solana, transaction_type, data.to_string(), TEST_SOLANA_SENDER)).unwrap();
+
+            let changes = result.balance_changes.into_iter().map(|change| (change.asset_id, change.value)).collect::<Vec<_>>();
+            assert_eq!(changes, vec![(AssetId::from_chain(Chain::Solana), BigInt::from(-1_000_005_000i64))], "{data}");
         }
     }
 
