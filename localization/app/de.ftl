@@ -227,6 +227,7 @@ errors_invalid_request = Diese Anfrage ist ungültig und kann nicht abgeschlosse
 errors_invalid_url = Ungültige URL
 errors_error_occurred = Es ist ein Fehler aufgetreten!
 errors_invalid_network_id = Ungültige Netzwerk-ID
+errors_node_out_of_sync = Node hinkt dem Netzwerk hinterher und kann falsche Daten anzeigen
 errors_error = Fehler
 errors_cancelled = Abgebrochen
 errors_connections_user_cancelled = Benutzer hat abgebrochen

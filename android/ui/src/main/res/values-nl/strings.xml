@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">Ongeldige URL</string>
   <string name="errors_error_occurred">Er is een fout opgetreden!</string>
   <string name="errors_invalid_network_id">Ongeldige netwerk-ID</string>
+  <string name="errors_node_out_of_sync">Node loopt achter op het netwerk en kan onjuiste gegevens tonen</string>
   <string name="errors_error">Fout</string>
   <string name="errors_cancelled">Geannuleerd</string>
   <string name="errors_connections_user_cancelled">Geannuleerd door gebruiker</string>

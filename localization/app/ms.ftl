@@ -227,6 +227,7 @@ errors_invalid_request = Permintaan ini tidak sah dan tidak dapat diselesaikan.
 errors_invalid_url = URL tidak sah
 errors_error_occurred = Ralat berlaku!
 errors_invalid_network_id = ID Rangkaian tidak sah
+errors_node_out_of_sync = Nod ketinggalan daripada rangkaian dan mungkin menunjukkan data yang salah
 errors_error = Ralat
 errors_cancelled = Dibatalkan
 errors_connections_user_cancelled = Dibatalkan oleh pengguna

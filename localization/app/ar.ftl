@@ -227,6 +227,7 @@ errors_invalid_request = هذا الطلب غير صالح ولا يمكن إك�
 errors_invalid_url = URL غير صالح
 errors_error_occurred = حدث خطأ!
 errors_invalid_network_id = معرف الشبكة غير صالح
+errors_node_out_of_sync = العقدة متأخرة عن الشبكة وقد تعرض بيانات غير صحيحة
 errors_error = خطأ
 errors_cancelled = ملغى
 errors_connections_user_cancelled = تم الإلغاء بواسطة المستخدم

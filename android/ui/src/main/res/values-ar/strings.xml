@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">URL غير صالح</string>
   <string name="errors_error_occurred">حدث خطأ!</string>
   <string name="errors_invalid_network_id">معرف الشبكة غير صالح</string>
+  <string name="errors_node_out_of_sync">العقدة متأخرة عن الشبكة وقد تعرض بيانات غير صحيحة</string>
   <string name="errors_error">خطأ</string>
   <string name="errors_cancelled">ملغى</string>
   <string name="errors_connections_user_cancelled">تم الإلغاء بواسطة المستخدم</string>

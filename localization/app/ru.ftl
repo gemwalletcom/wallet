@@ -227,6 +227,7 @@ errors_invalid_request = Этот запрос недействителен и �
 errors_invalid_url = Неверная ссылка
 errors_error_occurred = Произошла ошибка!
 errors_invalid_network_id = Неверный идентификатор сети
+errors_node_out_of_sync = Нод отстаёт от сети и может показывать неверные данные
 errors_error = Ошибка
 errors_cancelled = Отменено
 errors_connections_user_cancelled = Отменено пользователем

@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">Invalid URL</string>
   <string name="errors_error_occurred">An error occurred!</string>
   <string name="errors_invalid_network_id">Invalid Network ID</string>
+  <string name="errors_node_out_of_sync">This node is behind the network and may show wrong data</string>
   <string name="errors_error">Error</string>
   <string name="errors_cancelled">Cancelled</string>
   <string name="errors_connections_user_cancelled">User cancelled</string>

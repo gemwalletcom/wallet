@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">URL tidak sah</string>
   <string name="errors_error_occurred">Ralat berlaku!</string>
   <string name="errors_invalid_network_id">ID Rangkaian tidak sah</string>
+  <string name="errors_node_out_of_sync">Nod ketinggalan daripada rangkaian dan mungkin menunjukkan data yang salah</string>
   <string name="errors_error">Ralat</string>
   <string name="errors_cancelled">Dibatalkan</string>
   <string name="errors_connections_user_cancelled">Dibatalkan oleh pengguna</string>

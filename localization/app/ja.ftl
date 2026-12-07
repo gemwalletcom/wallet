@@ -227,6 +227,7 @@ errors_invalid_request = このリクエストは無効なため、完了でき�
 errors_invalid_url = 無効なURL
 errors_error_occurred = エラーが発生しました！
 errors_invalid_network_id = 無効なネットワークID
+errors_node_out_of_sync = ノードがネットワークより遅れているため、誤ったデータが表示される可能性があります
 errors_error = エラー
 errors_cancelled = キャンセルされました
 errors_connections_user_cancelled = ユーザーがキャンセルしました

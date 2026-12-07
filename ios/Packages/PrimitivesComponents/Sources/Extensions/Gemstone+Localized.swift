@@ -664,6 +664,7 @@ public extension GemErrorText {
         case let .networkMessage(text): Localized.Errors.networkError(text)
         case let .networkStatus(status): Localized.Errors.networkError(status)
         case .invalidNetworkId: Localized.Errors.invalidNetworkId
+        case .nodeOutOfSync: Localized.Errors.nodeOutOfSync
         case .invalidUrl: Localized.Errors.invalidUrl
         case .notSupported: Localized.Errors.notSupported
         case .unsupportedChain: Localized.Errors.Connections.unsupportedChain

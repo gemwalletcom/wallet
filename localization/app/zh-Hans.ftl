@@ -227,6 +227,7 @@ errors_invalid_request = 此请求无效，无法完成。
 errors_invalid_url = 无效的网址
 errors_error_occurred = 出错了！
 errors_invalid_network_id = 网络 ID 无效
+errors_node_out_of_sync = 节点落后于网络，可能显示错误的数据
 errors_error = 错误
 errors_cancelled = 已取消
 errors_connections_user_cancelled = 用户已取消

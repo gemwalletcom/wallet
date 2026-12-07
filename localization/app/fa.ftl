@@ -227,6 +227,7 @@ errors_invalid_request = این درخواست نامعتبر است و قابل
 errors_invalid_url = URL نامعتبر
 errors_error_occurred = خطایی رخ داد!
 errors_invalid_network_id = شناسه شبکه نامعتبر است
+errors_node_out_of_sync = نود از شبکه عقب است و ممکن است داده‌های نادرست نشان دهد
 errors_error = خطا
 errors_cancelled = لغو شد
 errors_connections_user_cancelled = توسط کاربر لغو شد

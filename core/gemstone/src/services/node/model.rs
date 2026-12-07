@@ -144,6 +144,7 @@ impl GemNodeSelection {
 pub enum GemAddNodeError {
     InvalidUrl,
     InvalidNetworkId,
+    OutOfSync,
     Gateway(GatewayError),
 }
 
@@ -152,6 +153,7 @@ impl std::fmt::Display for GemAddNodeError {
         match self {
             Self::InvalidUrl => write!(f, "invalid node url"),
             Self::InvalidNetworkId => write!(f, "node answered for a different network"),
+            Self::OutOfSync => write!(f, "node is behind the network"),
             Self::Gateway(error) => write!(f, "{error}"),
         }
     }

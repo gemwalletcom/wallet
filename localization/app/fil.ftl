@@ -227,6 +227,7 @@ errors_invalid_request = Di-wasto ang kahilingang ito at hindi ito makukumpleto.
 errors_invalid_url = Di-wastong URL
 errors_error_occurred = May naganap na error!
 errors_invalid_network_id = Di-wastong Network ID
+errors_node_out_of_sync = Nahuhuli ang node sa network at maaaring magpakita ng maling data
 errors_error = Error
 errors_cancelled = Nakansela
 errors_connections_user_cancelled = Kinansela ng user

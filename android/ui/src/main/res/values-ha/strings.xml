@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">URL mara inganci</string>
   <string name="errors_error_occurred">An sami kuskure!</string>
   <string name="errors_invalid_network_id">ID na hanyar sadarwa mara inganci</string>
+  <string name="errors_node_out_of_sync">Node ɗin yana baya da cibiyar sadarwa kuma yana iya nuna bayanan da ba daidai ba</string>
   <string name="errors_error">Kuskure</string>
   <string name="errors_cancelled">An soke</string>
   <string name="errors_connections_user_cancelled">Mai amfani ya soke</string>

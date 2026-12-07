@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">无效的网址</string>
   <string name="errors_error_occurred">出错了！</string>
   <string name="errors_invalid_network_id">网络 ID 无效</string>
+  <string name="errors_node_out_of_sync">节点落后于网络，可能显示错误的数据</string>
   <string name="errors_error">错误</string>
   <string name="errors_cancelled">已取消</string>
   <string name="errors_connections_user_cancelled">用户已取消</string>

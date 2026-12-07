@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">Неверная ссылка</string>
   <string name="errors_error_occurred">Произошла ошибка!</string>
   <string name="errors_invalid_network_id">Неверный идентификатор сети</string>
+  <string name="errors_node_out_of_sync">Нод отстаёт от сети и может показывать неверные данные</string>
   <string name="errors_error">Ошибка</string>
   <string name="errors_cancelled">Отменено</string>
   <string name="errors_connections_user_cancelled">Отменено пользователем</string>

@@ -15,6 +15,7 @@ pub enum GemErrorText {
     NetworkMessage { text: String },
     NetworkStatus { status: u32 },
     InvalidNetworkId,
+    NodeOutOfSync,
     InvalidUrl,
     NotSupported,
     UnsupportedChain,
@@ -109,6 +110,7 @@ impl GemAddNodeError {
         match self {
             Self::InvalidUrl => GemErrorText::InvalidUrl,
             Self::InvalidNetworkId => GemErrorText::InvalidNetworkId,
+            Self::OutOfSync => GemErrorText::NodeOutOfSync,
             Self::Gateway(error) => error.text(),
         }
     }

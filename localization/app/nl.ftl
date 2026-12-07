@@ -227,6 +227,7 @@ errors_invalid_request = Dit verzoek is ongeldig en kan niet worden voltooid.
 errors_invalid_url = Ongeldige URL
 errors_error_occurred = Er is een fout opgetreden!
 errors_invalid_network_id = Ongeldige netwerk-ID
+errors_node_out_of_sync = Node loopt achter op het netwerk en kan onjuiste gegevens tonen
 errors_error = Fout
 errors_cancelled = Geannuleerd
 errors_connections_user_cancelled = Geannuleerd door gebruiker
