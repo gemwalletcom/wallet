@@ -354,7 +354,7 @@ public final class GemCurrencyServiceMock: GemCurrencyServiceProtocol, @unchecke
         try preferencesService.setCurrency(currency: currency)
     }
 
-    public func list(currency _: Gemstone.Currency, locale _: Gemstone.Currency?, query: String, localizedNames _: [String: String]) async throws -> GemGroupList {
+    public func list(locale _: Gemstone.Currency?, query: String, localizedNames _: [String: String]) async throws -> GemGroupList {
         queries.append(query)
         return GemGroupList(groups: groupsValue, phase: groupsValue.isEmpty ? .empty(state: emptyState(kind: .searchResults)) : .rows)
     }

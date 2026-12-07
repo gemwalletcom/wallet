@@ -125,7 +125,7 @@ struct PerpetualSceneViewModelTests {
         #expect(model.isPresentingLeverage == selection)
         #expect(service.leverageSelectionPositions == [position])
 
-        model.onFinishLeverage([LeverageOption(option: .mock(value: 10))])
+        model.onFinishLeverage([.mock(value: 10)])
 
         #expect(model.isPresentingLeverage == nil)
         #expect(service.leverageTransferPositions == [position])

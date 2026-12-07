@@ -67,7 +67,7 @@ public final class FiatSceneViewModel {
     }
 
     var viewState: GemFiatViewState {
-        session.viewState(assetPrice: priceUsdQuery.value, isUrlLoading: isUrlLoading, isSellEnabled: assetData.metadata.isSellEnabled)
+        session.viewState(assetPrice: priceUsdQuery.value, isUrlLoading: isUrlLoading)
     }
 
     var amount: String {

@@ -866,6 +866,7 @@ public extension Gemstone.GemFiatSession {
         buy: Gemstone.GemFiatOperation = .mock(),
         sell: Gemstone.GemFiatOperation = .mock(),
         available: BigUInt = 0,
+        isSellEnabled: Bool = false,
         format: Gemstone.GemNumberFormat = .mock(),
     ) -> Gemstone.GemFiatSession {
         Gemstone.GemFiatSession(
@@ -873,6 +874,7 @@ public extension Gemstone.GemFiatSession {
             buy: buy,
             sell: sell,
             available: available,
+            isSellEnabled: isSellEnabled,
             format: format,
         )
     }

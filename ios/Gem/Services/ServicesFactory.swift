@@ -142,7 +142,6 @@ struct ServicesFactory {
             nft: nftService,
             payments: paymentService,
         )
-        transactionStateService.setStatus(status: GemstoneTransactionStatusService(service: transactionStateService))
         let transactionsService = Gemstone.GemTransactionsService(
             api: deviceApiClient,
             assets: assetsService,

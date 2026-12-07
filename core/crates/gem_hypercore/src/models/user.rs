@@ -146,11 +146,6 @@ pub enum LedgerDelta {
     Withdraw {
         nonce: u64,
     },
-    CStakingTransfer {
-        token: String,
-        amount: String,
-        is_deposit: bool,
-    },
     AccountClassTransfer {
         to_perp: bool,
     },

@@ -78,6 +78,7 @@ pub struct GemFiatSession {
     pub buy: GemFiatOperation,
     pub sell: GemFiatOperation,
     pub available: GemBigUint,
+    pub is_sell_enabled: bool,
     pub format: GemNumberFormat,
 }
 
@@ -164,6 +165,7 @@ impl GemFiatSession {
             buy: operation(FiatQuoteType::Buy),
             sell: operation(FiatQuoteType::Sell),
             available: GemBigUint::default(),
+            is_sell_enabled: false,
             format,
         }
     }
@@ -197,7 +199,7 @@ impl GemFiatViewState {
 
 #[uniffi::export]
 impl GemFiatSession {
-    pub fn view_state(&self, asset_price: Option<f64>, is_url_loading: bool, is_sell_enabled: bool) -> GemFiatViewState {
+    pub fn view_state(&self, asset_price: Option<f64>, is_url_loading: bool) -> GemFiatViewState {
         let operation = self.current();
         let selected_quote_row = self.selected_quote_row(asset_price);
         GemFiatViewState {
@@ -215,7 +217,7 @@ impl GemFiatSession {
             amount_error: self.amount_error(),
             button_action: self.button_action(),
             button_state: self.button_state(is_url_loading),
-            shows_type_picker: is_sell_enabled,
+            shows_type_picker: self.is_sell_enabled,
         }
     }
 
@@ -224,13 +226,14 @@ impl GemFiatSession {
     }
 
     pub fn on_sell_enabled_changed(&self, is_sell_enabled: bool) -> GemFiatSession {
+        let session = GemFiatSession { is_sell_enabled, ..self.clone() };
         if is_sell_enabled || self.quote_type != FiatQuoteType::Sell {
-            return self.clone();
+            return session;
         }
         GemFiatSession {
             quote_type: FiatQuoteType::Buy,
             buy: self.buy.on_amount_changed(self.sell.amount.clone(), &self.format),
-            ..self.clone()
+            ..session
         }
     }
 
@@ -580,17 +583,17 @@ mod tests {
         assert!(matches!(session.amount_check(), GemFiatAmountCheck::InsufficientBalance { .. }));
         assert_eq!(session.button_state(false), GemButtonState::Disabled);
 
-        assert!(matches!(session.view_state(None, false, true).amount_error, Some(GemFiatAmountError::InsufficientBalance { .. })));
+        assert!(matches!(session.view_state(None, false).amount_error, Some(GemFiatAmountError::InsufficientBalance { .. })));
 
         let funded = session.on_balance_changed(BigUint::from(1_000_000_000_000_000_000u64));
         assert_eq!(funded.amount_check(), GemFiatAmountCheck::Valid);
         assert_eq!(funded.button_state(false), GemButtonState::Enabled);
-        assert_eq!(funded.view_state(None, false, true).amount_error, None);
+        assert_eq!(funded.view_state(None, false).amount_error, None);
     }
 
     #[test]
     fn test_the_amount_error_follows_the_phase() {
-        let error = |amount: &str| GemFiatSession::mock(FiatQuoteType::Buy, None).on_amount_changed(amount.to_string()).view_state(None, false, false).amount_error;
+        let error = |amount: &str| GemFiatSession::mock(FiatQuoteType::Buy, None).on_amount_changed(amount.to_string()).view_state(None, false).amount_error;
 
         assert_eq!(error("12.5"), Some(GemFiatAmountError::InvalidAmount));
         assert!(matches!(error("1"), Some(GemFiatAmountError::BelowMinimum { .. })));
@@ -602,7 +605,7 @@ mod tests {
     fn test_losing_sell_support_moves_to_buy_with_the_sell_amount() {
         let session = GemFiatSession::mock(FiatQuoteType::Sell, Some(25));
 
-        assert_eq!(session.on_sell_enabled_changed(true), session);
+        assert_eq!(session.on_sell_enabled_changed(true), GemFiatSession { is_sell_enabled: true, ..session.clone() });
         let buy = session.on_sell_enabled_changed(false);
         assert_eq!(buy.quote_type, FiatQuoteType::Buy);
         assert_eq!(buy.buy.amount, "25");
@@ -640,7 +643,7 @@ mod tests {
                 ])
             });
 
-        let state = session.view_state(Some(50.0), false, true);
+        let state = session.view_state(Some(50.0), false);
         assert_eq!(state.quote_type, FiatQuoteType::Buy);
         assert_eq!(state.phase, GemFiatQuotePhase::Ready);
         assert_eq!(state.provider_rows.len(), 2);
@@ -665,14 +668,15 @@ mod tests {
         assert!(state.can_select_provider);
         assert_eq!(state.button_action, GemFiatButtonAction::Continue);
         assert_eq!(state.button_state, GemButtonState::Enabled);
-        assert_eq!(session.view_state(None, true, false).button_state, GemButtonState::Loading);
-        assert!(!session.view_state(None, false, false).shows_type_picker);
-        assert!(session.view_state(None, false, true).shows_type_picker);
+        assert_eq!(session.view_state(None, true).button_state, GemButtonState::Loading);
+        assert!(!session.view_state(None, false).shows_type_picker);
+        assert!(session.on_sell_enabled_changed(true).view_state(None, false).shows_type_picker);
+        assert!(!session.on_sell_enabled_changed(true).on_sell_enabled_changed(false).view_state(None, false).shows_type_picker);
     }
 
     #[test]
     fn test_the_amount_is_whole_dollars_after_a_leading_symbol() {
-        let field = GemFiatSession::mock(FiatQuoteType::Buy, Some(50)).view_state(None, false, false).amount_field;
+        let field = GemFiatSession::mock(FiatQuoteType::Buy, Some(50)).view_state(None, false).amount_field;
 
         assert_eq!(field.symbol, GemAmountSymbol::Currency { currency: primitives::Currency::USD });
         assert_eq!(field.placement, GemAmountSymbolPlacement::Leading);
@@ -700,7 +704,7 @@ mod tests {
         assert_eq!(state(GemFiatQuotePhase::NoQuotes).quotes_message(), Some(GemFiatQuotesMessage::NoResults));
         assert_eq!(state(GemFiatQuotePhase::Ready).quotes_message(), None);
         for amount in ["4", "10001"] {
-            let invalid = GemFiatSession::mock(FiatQuoteType::Buy, None).on_amount_changed(amount.to_string()).view_state(None, false, false);
+            let invalid = GemFiatSession::mock(FiatQuoteType::Buy, None).on_amount_changed(amount.to_string()).view_state(None, false);
             assert!(invalid.amount_error.is_some());
             assert_eq!(invalid.quotes_message(), None, "{amount} shows only the amount error, never no quotes beside it");
         }

@@ -98,10 +98,7 @@ public extension ViewModelFactory {
 
     @MainActor
     func currencyScene() -> CurrencySceneViewModel {
-        CurrencySceneViewModel(
-            preferences: observablePreferences,
-            service: GemCurrencyService(prices: priceService),
-        )
+        CurrencySceneViewModel(service: GemCurrencyService(prices: priceService))
     }
 
     @MainActor
