@@ -108,7 +108,7 @@ impl GemDeviceService {
             ..device
         };
         match self.preferences.get_pushed_device() {
-            Some(pushed) if self.preferences.is_device_registered() => rules::device_changed(&pushed, &local),
+            Some(pushed) if self.preferences.is_device_registered() => rules::needs_sync(&pushed, &local),
             _ => true,
         }
     }
@@ -122,7 +122,7 @@ impl GemDeviceService {
         }
 
         let local = Device { subscriptions_version: version, ..device };
-        let synced = if rules::device_changed(&remote, &local) {
+        let synced = if rules::needs_update(&remote, &local) {
             self.api.client.update_device(local.clone()).await.map_err(GemApiError::from)?
         } else {
             remote
@@ -204,5 +204,31 @@ mod tests {
         let paths = synchronized_paths(preferences);
 
         assert!(!paths.iter().any(|path| path.contains("devices/subscriptions")), "{paths:?}");
+    }
+
+    fn version_change_paths(sync: impl FnOnce(&GemDeviceService)) -> Vec<String> {
+        let preferences = Arc::new(GemPreferencesService::new(Arc::new(MemoryPreferencesStore::default())));
+        let session = Arc::new(GemWalletSessionService::mock(Arc::new(MemoryWalletStore::with_wallets(vec![Wallet::mock()])), None));
+        let offline = GemDeviceService::mock(Arc::new(GemDeviceApiClient::mock(Arc::new(TestAlienProvider::with_status(500)))), session.clone(), preferences.clone());
+        let published = Device { version: "0.9".into(), ..block_on(offline.current_device()).unwrap() };
+        let provider = Arc::new(TestAlienProvider::with_json_by_path(200, &[("/v1/devices", &serde_json::to_string(&published).unwrap())]));
+        preferences.set_device_registered(true).unwrap();
+        preferences.set_pushed_device(&published).unwrap();
+        sync(&GemDeviceService::mock(Arc::new(GemDeviceApiClient::mock(provider.clone())), session, preferences));
+        provider.requested_paths()
+    }
+
+    #[test]
+    fn test_a_new_app_version_does_not_hold_requests() {
+        assert_eq!(version_change_paths(|service| block_on(service.synchronize_if_needed()).unwrap()), Vec::<String>::new());
+    }
+
+    #[test]
+    fn test_app_start_publishes_a_new_app_version() {
+        let paths = version_change_paths(|service| {
+            block_on(service.synchronize()).unwrap();
+        });
+
+        assert_eq!(paths.iter().filter(|path| path.ends_with("/v1/devices")).count(), 2, "GET then PUT: {paths:?}");
     }
 }
