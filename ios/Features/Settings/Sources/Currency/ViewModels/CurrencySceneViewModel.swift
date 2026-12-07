@@ -3,25 +3,22 @@
 import Components
 import Foundation
 import enum Gemstone.Currency
-import struct Gemstone.GemGroupList
 import protocol Gemstone.GemCurrencyServiceProtocol
+import struct Gemstone.GemGroupList
 import GemstonePrimitives
-import GemstoneServices
 import Localization
 import Primitives
 
 @Observable
 @MainActor
 public final class CurrencySceneViewModel {
-    private let preferences: ObservablePreferences
     private let service: any GemCurrencyServiceProtocol
 
     var isPresentingAlertMessage: AlertMessage?
     var searchQuery = ""
     private(set) var list: GemGroupList?
 
-    public init(preferences: ObservablePreferences, service: any GemCurrencyServiceProtocol) {
-        self.preferences = preferences
+    public init(service: any GemCurrencyServiceProtocol) {
         self.service = service
     }
 
@@ -32,7 +29,6 @@ public final class CurrencySceneViewModel {
     func refreshSections() async {
         do {
             list = try await service.list(
-                currency: preferences.currency.toGem(),
                 locale: Locale.current.currency.flatMap { Primitives.Currency(rawValue: $0.identifier) }?.toGem(),
                 query: searchQuery,
                 localizedNames: Dictionary(uniqueKeysWithValues: Primitives.Currency.allCases.map {

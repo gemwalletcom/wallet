@@ -49,9 +49,6 @@ interface StakeDao {
     )
     fun getValidators(assetId: AssetId, providerType: StakeProviderType): Flow<List<DbDelegationValidator>>
 
-    @Query("SELECT * FROM stake_validators WHERE assetId=:assetId AND validatorId=:validatorId LIMIT 1")
-    suspend fun getValidator(assetId: AssetId, validatorId: String): DbDelegationValidator?
-
     @Transaction
     @Query(
         "SELECT base.* FROM stake_delegations as base " +

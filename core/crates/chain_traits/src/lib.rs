@@ -12,7 +12,7 @@ use primitives::perpetual::{PerpetualAccountMode, PerpetualAccountPositions, Per
 use primitives::portfolio::PerpetualPortfolio;
 use primitives::{
     AddressStatus, Asset, AssetBalance, AssetId, BroadcastOptions, Chain, ChainRequest, ChainRequestType, ChartPeriod, DelegationBase, DelegationValidator, FeeRate, NodeStatus, NodeSyncStatus, PerpetualPosition, SimulationInput,
-    SimulationResult, Transaction, TransactionFee, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput, TransactionStateRequest, TransactionUpdate, UTXO,
+    SimulationResult, Transaction, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput, TransactionStateRequest, TransactionUpdate, UTXO,
 };
 
 pub mod node_check;
@@ -296,10 +296,6 @@ pub trait ChainTransactionLoad: Send + Sync {
 
     async fn get_transaction_load(&self, _input: TransactionLoadInput) -> Result<TransactionLoadData, Box<dyn Error + Sync + Send>> {
         Err("Chain does not support transaction loading".into())
-    }
-
-    async fn get_transaction_fee_from_data(&self, _data: String) -> Result<TransactionFee, Box<dyn Error + Sync + Send>> {
-        Err("Chain does not support transaction fee".into())
     }
 
     async fn get_transaction_fee_rates(&self, _input_type: TransactionInputType) -> Result<Vec<FeeRate>, Box<dyn Error + Sync + Send>> {

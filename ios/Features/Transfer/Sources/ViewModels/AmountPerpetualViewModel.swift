@@ -6,6 +6,7 @@ import enum Gemstone.GemAmountRequest
 import struct Gemstone.GemAssetItemRow
 import struct Gemstone.GemAutocloseSession
 import struct Gemstone.GemPerpetualAmountSession
+import struct Gemstone.GemPickerOption
 import Localization
 import PrimitivesComponents
 
@@ -17,11 +18,11 @@ public final class AmountPerpetualViewModel {
         self.session = session
     }
 
-    var leverageSelection: SelectionState<LeverageOption>? {
+    var leverageSelection: SelectionState<GemPickerOption>? {
         session.leverage.map {
             SelectionState(
-                options: $0.options.map(LeverageOption.init(option:)),
-                selected: LeverageOption(option: $0.selected),
+                options: $0.options,
+                selected: $0.selected,
                 isEnabled: true,
                 title: Localized.Perpetual.leverage,
             )

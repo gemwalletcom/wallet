@@ -22,6 +22,7 @@ import com.gemwallet.android.testkit.mockGemAssetDetailsState
 import com.gemwallet.android.testkit.mockPriceAlert
 import com.gemwallet.android.testkit.mockSession
 import com.gemwallet.android.ui.models.navigation.RouteArgument
+import com.wallet.core.primitives.AssetId
 import com.wallet.core.primitives.AssetType
 import com.wallet.core.primitives.Banner
 import com.wallet.core.primitives.Chain
@@ -140,9 +141,19 @@ class AssetViewModelTest {
         coVerify { service.refresh(asset.id.toIdentifier()) }
     }
 
-    private fun createViewModel(ioDispatcher: CoroutineDispatcher = testDispatcher): AssetViewModel = AssetViewModel(
+    @Test
+    fun `a Tempo token draws its stored first frame with the token as its fee asset`() = runTest(testDispatcher) {
+        val token = mockAsset(id = mockAssetId(chain = Chain.Tempo, tokenId = "0x20c0000000000000000000000000000000000001"), name = "AlphaUSD", symbol = "AlphaUSD", decimals = 6u, type = AssetType.TIP20)
+        every { getWalletAssets.invoke() } returns MutableStateFlow(listOf(mockAssetData(asset = token)))
+
+        val viewModel = createViewModel(assetId = token.id)
+
+        assertEquals(token, viewModel.asset.value)
+    }
+
+    private fun createViewModel(ioDispatcher: CoroutineDispatcher = testDispatcher, assetId: AssetId = asset.id): AssetViewModel = AssetViewModel(
         getSession = getSession,
-        savedStateHandle = SavedStateHandle(mapOf(RouteArgument.AssetId.key to asset.id.toIdentifier())),
+        savedStateHandle = SavedStateHandle(mapOf(RouteArgument.AssetId.key to assetId.toIdentifier())),
         getCurrentWalletId = getCurrentWalletId,
         chainAssetQuery = chainAssetQuery,
         getWalletAssets = getWalletAssets,

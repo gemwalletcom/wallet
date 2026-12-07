@@ -51,9 +51,9 @@ class CurrencyViewModel @Inject constructor(
     private val _isSelected = MutableStateFlow(false)
     val isSelected: StateFlow<Boolean> = _isSelected.asStateFlow()
 
-    val list: StateFlow<GemGroupList?> = combine(getCurrentCurrency.getCurrency(), snapshotFlow { query.text.toString() }) { currency, query ->
+    val list: StateFlow<GemGroupList?> = combine(getCurrentCurrency.getCurrency(), snapshotFlow { query.text.toString() }) { _, query ->
         val localizedNames = Currency.entries.associate { it.string to android.icu.util.Currency.getInstance(it.string).displayName }
-        runCatchingCancellable { service.list(currency.toGem(), localeCurrency?.toGem(), query, localizedNames) }
+        runCatchingCancellable { service.list(localeCurrency?.toGem(), query, localizedNames) }
             .onFailure { errorState.value = it.errorText().text(context) }
             .getOrNull()
     }
