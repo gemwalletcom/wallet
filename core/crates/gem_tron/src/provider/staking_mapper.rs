@@ -1,26 +1,52 @@
 use crate::address::TronAddress;
-use crate::models::{TronAccount, TronReward, TronUnfrozen, TronVote, WitnessesList};
+use crate::models::{ChainParametersResponse, TronAccount, TronReward, TronUnfrozen, TronVote, WitnessesList};
+use crate::rpc::constants::{GET_WITNESS_127_PAY_PER_BLOCK, GET_WITNESS_PAY_PER_BLOCK};
 use num_bigint::BigUint;
 use primitives::{Address as _, Asset, AssetId, Chain, DateTime, DelegationBase, DelegationState, DelegationValidator};
 use std::cmp::Reverse;
+use std::collections::HashSet;
 
+const WITNESS_ACTIVE_LENGTH: usize = 27;
 const WITNESS_STANDBY_LENGTH: usize = 127;
+const BLOCKS_PER_YEAR: f64 = 365.25 * 24.0 * 60.0 * 60.0 / 3.0;
 
-pub fn map_staking_delegations(account: TronAccount, reward: TronReward, validators: &[DelegationValidator], now: DateTime) -> Vec<DelegationBase> {
+pub struct WitnessRewards {
+    block: f64,
+    vote: f64,
+}
+
+pub fn map_witness_rewards(params: &ChainParametersResponse) -> WitnessRewards {
+    let value = |key: &str, default: i64| params.chain_parameter.iter().find(|param| param.key == key).and_then(|param| param.value).unwrap_or(default) as f64 / 1_000_000.0;
+    WitnessRewards {
+        block: value(GET_WITNESS_PAY_PER_BLOCK, 16_000_000),
+        vote: value(GET_WITNESS_127_PAY_PER_BLOCK, 160_000_000),
+    }
+}
+
+pub fn map_staking_apy(rewards: &WitnessRewards, witnesses: &WitnessesList) -> f64 {
+    let total_votes: i64 = witnesses.witnesses.iter().map(|witness| witness.vote_count.unwrap_or(0)).sum();
+    if total_votes == 0 {
+        return 0.0;
+    }
+    (rewards.block + rewards.vote) * BLOCKS_PER_YEAR / total_votes as f64 * 100.0
+}
+
+pub fn map_staking_delegations(account: TronAccount, reward: TronReward, witnesses: &WitnessesList, now: DateTime) -> Vec<DelegationBase> {
     let asset_id = Chain::Tron.as_asset_id();
     let unfreezes = account.unfrozen_v2.map(|unfrozen| map_unfreeze_delegations(unfrozen, &asset_id, now)).unwrap_or_default();
-    let votes = account.votes.map(|votes| map_vote_delegations(votes, reward.reward, validators, &asset_id)).unwrap_or_default();
+    let votes = account.votes.map(|votes| map_vote_delegations(votes, reward.reward, witnesses, &asset_id)).unwrap_or_default();
 
     unfreezes.into_iter().chain(votes).collect()
 }
 
-fn map_vote_delegations(votes: Vec<TronVote>, reward: u64, validators: &[DelegationValidator], asset_id: &AssetId) -> Vec<DelegationBase> {
+fn map_vote_delegations(votes: Vec<TronVote>, reward: u64, witnesses: &WitnessesList, asset_id: &AssetId) -> Vec<DelegationBase> {
+    let witness_ids: HashSet<String> = witnesses.witnesses.iter().filter_map(|witness| Some(TronAddress::from_hex(&witness.address)?.encode())).collect();
     let total_votes: u64 = votes.iter().map(|vote| vote.vote_count).sum();
     let decimals = 10_u64.pow(Asset::from_chain(Chain::Tron).decimals);
 
     votes
         .into_iter()
-        .filter(|vote| validators.iter().any(|validator| validator.id == vote.vote_address))
+        .filter(|vote| witness_ids.contains(&vote.vote_address))
         .map(|vote| {
             let proportional_reward = if total_votes > 0 { (reward as f64 * vote.vote_count as f64 / total_votes as f64) as u64 } else { 0 };
             DelegationBase {
@@ -80,10 +106,10 @@ fn unfreeze_delegation(asset_id: &AssetId, state: DelegationState, balance: BigU
     }
 }
 
-pub fn map_staking_validators(witnesses: WitnessesList, apy: Option<f64>) -> Vec<DelegationValidator> {
-    let default_apy = apy.unwrap_or(0.0);
+pub fn map_staking_validators(witnesses: WitnessesList, rewards: &WitnessRewards) -> Vec<DelegationValidator> {
     let mut witnesses = witnesses.witnesses;
     witnesses.sort_by_key(|witness| Reverse(witness.vote_count.unwrap_or(0)));
+    let standby_votes: i64 = witnesses.iter().take(WITNESS_STANDBY_LENGTH).map(|witness| witness.vote_count.unwrap_or(0)).sum();
     let mut validators: Vec<DelegationValidator> = witnesses
         .into_iter()
         .enumerate()
@@ -94,7 +120,7 @@ pub fn map_staking_validators(witnesses: WitnessesList, apy: Option<f64>) -> Vec
                 String::new(),
                 rank < WITNESS_STANDBY_LENGTH,
                 0.0,
-                default_apy,
+                voter_apr(rank, witness.vote_count.unwrap_or(0), standby_votes, rewards),
             ))
         })
         .collect();
@@ -104,10 +130,23 @@ pub fn map_staking_validators(witnesses: WitnessesList, apy: Option<f64>) -> Vec
     validators
 }
 
+fn voter_apr(rank: usize, votes: i64, standby_votes: i64, rewards: &WitnessRewards) -> f64 {
+    if rank >= WITNESS_STANDBY_LENGTH || votes <= 0 {
+        return 0.0;
+    }
+    let block_reward = if rank < WITNESS_ACTIVE_LENGTH {
+        rewards.block * BLOCKS_PER_YEAR / WITNESS_ACTIVE_LENGTH as f64 / votes as f64
+    } else {
+        0.0
+    };
+    let vote_reward = rewards.vote * BLOCKS_PER_YEAR / standby_votes as f64;
+    (block_reward + vote_reward) * 100.0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::WitnessAccount;
+    use crate::models::{ChainParameter, WitnessAccount};
 
     #[test]
     fn test_every_expired_unfreeze_is_one_withdrawal() {
@@ -136,6 +175,27 @@ mod tests {
     }
 
     #[test]
+    fn test_map_vote_delegations_keeps_witness_votes() {
+        let witness = TronAddress::from_hex(&WitnessesList::mock().witnesses[0].address).unwrap().encode();
+        let votes = vec![
+            TronVote {
+                vote_address: witness.clone(),
+                vote_count: 3,
+            },
+            TronVote {
+                vote_address: "TJoSEwEqt7cT3TUwmEoUYnYs5cZR3xSukM".to_string(),
+                vote_count: 1,
+            },
+        ];
+
+        let delegations = map_vote_delegations(votes, 400, &WitnessesList::mock(), &Chain::Tron.as_asset_id());
+
+        assert_eq!(delegations.len(), 1);
+        assert_eq!(delegations[0].validator_id, witness);
+        assert_eq!(delegations[0].rewards, BigUint::from(300u32));
+    }
+
+    #[test]
     fn test_map_withdrawable_unfreeze() {
         let now = DateTime::from_timestamp(1_000_000);
         let account = TronAccount {
@@ -150,7 +210,7 @@ mod tests {
     #[test]
     fn test_map_staking_validators() {
         let witnesses = WitnessesList::mock();
-        let validators = map_staking_validators(witnesses, Some(4.2));
+        let validators = map_staking_validators(witnesses, &WitnessRewards { block: 8.0, vote: 128.0 });
 
         assert_eq!(validators.len(), 3);
 
@@ -159,7 +219,6 @@ mod tests {
         assert_eq!(validators[0].name, "");
         assert!(validators[0].is_active);
         assert_eq!(validators[0].commission, 0.0);
-        assert_eq!(validators[0].apr, 4.2);
 
         assert_eq!(validators[1].id, "TEqyWRKCzREYC2bK2fc3j7pp8XjAa6tJK1");
         assert!(validators[1].is_active);
@@ -174,9 +233,36 @@ mod tests {
         let witnesses = WitnessesList {
             witnesses: (1..=128).map(WitnessAccount::mock_with_vote_count).collect(),
         };
-        let validators = map_staking_validators(witnesses, None);
+        let validators = map_staking_validators(witnesses, &WitnessRewards { block: 8.0, vote: 128.0 });
 
         assert_eq!(validators[0].id, TronAddress::from_hex(&WitnessAccount::mock_with_vote_count(128).address).unwrap().encode());
         assert_eq!(validators.iter().map(|validator| validator.is_active).collect::<Vec<_>>(), [vec![true; 127], vec![false, true]].concat());
+    }
+
+    #[test]
+    fn test_map_staking_validators_apr_by_rank() {
+        let witnesses = WitnessesList {
+            witnesses: [vec![200; 27], vec![100; 100], vec![50]].concat().into_iter().map(WitnessAccount::mock_with_vote_count).collect(),
+        };
+        let validators = map_staking_validators(witnesses, &WitnessRewards { block: 27.0, vote: 154.0 });
+
+        assert_eq!(validators[0].apr, 1.5 * BLOCKS_PER_YEAR);
+        assert_eq!(validators[26].apr, 1.5 * BLOCKS_PER_YEAR);
+        assert_eq!(validators[27].apr, BLOCKS_PER_YEAR);
+        assert_eq!(validators[126].apr, BLOCKS_PER_YEAR);
+        assert_eq!(validators[127].apr, 0.0);
+    }
+
+    #[test]
+    fn test_map_staking_apy() {
+        let params = ChainParametersResponse {
+            chain_parameter: vec![ChainParameter::mock(GET_WITNESS_PAY_PER_BLOCK, 8_000_000), ChainParameter::mock(GET_WITNESS_127_PAY_PER_BLOCK, 128_000_000)],
+        };
+        let rewards = map_witness_rewards(&params);
+
+        assert_eq!(rewards.block, 8.0);
+        assert_eq!(rewards.vote, 128.0);
+        assert_eq!(map_staking_apy(&rewards, &WitnessesList::mock()), 136.0 * BLOCKS_PER_YEAR / 1_500_000.0 * 100.0);
+        assert_eq!(map_staking_apy(&rewards, &WitnessesList { witnesses: vec![] }), 0.0);
     }
 }
