@@ -4,12 +4,9 @@ use serde_serializers::{deserialize_option_bigint_from_str, serialize_option_big
 
 use crate::{Asset, AssetId};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SimulationInput {
-    #[serde(alias = "transaction")]
     pub encoded_transaction: String,
-    #[serde(default, skip_serializing_if = "Option::is_none", alias = "pubkey", alias = "account", alias = "address")]
     pub signer_address: Option<String>,
 }
 
@@ -309,10 +306,10 @@ mod tests {
     use num_bigint::{BigInt, BigUint};
 
     use super::{
-        SimulationBalanceChange, SimulationHeader, SimulationInput, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadFieldType, SimulationResult, SimulationSeverity, SimulationWarning,
+        SimulationBalanceChange, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadFieldType, SimulationResult, SimulationSeverity, SimulationWarning,
         SimulationWarningApproval, SimulationWarningType, promote_single_secondary_payload_field,
     };
-    use crate::{AssetId, Chain, testkit::signer_mock::TEST_SOLANA_SENDER};
+    use crate::{AssetId, Chain};
 
     #[test]
     fn test_an_unlimited_header_decodes_when_the_value_key_is_absent() {
@@ -380,39 +377,6 @@ mod tests {
             );
         }
         assert!(SimulationResult::default().valid_header().is_none());
-    }
-
-    #[test]
-    fn simulation_input_decodes_wallet_connect_transaction_field() {
-        let input: SimulationInput = serde_json::from_value(serde_json::json!({
-            "transaction": "AAACAAhkAAA",
-        }))
-        .unwrap();
-
-        assert_eq!(input, SimulationInput::new("AAACAAhkAAA"));
-    }
-
-    #[test]
-    fn simulation_input_decodes_optional_signer_aliases() {
-        let input: SimulationInput = serde_json::from_value(serde_json::json!({
-            "pubkey": TEST_SOLANA_SENDER,
-            "transaction": "AAACAAhkAAA",
-        }))
-        .unwrap();
-
-        let expected = SimulationInput {
-            encoded_transaction: "AAACAAhkAAA".to_string(),
-            signer_address: Some(TEST_SOLANA_SENDER.to_string()),
-        };
-        assert_eq!(input, expected);
-
-        let input: SimulationInput = serde_json::from_value(serde_json::json!({
-            "address": TEST_SOLANA_SENDER,
-            "transaction": "AAACAAhkAAA",
-        }))
-        .unwrap();
-
-        assert_eq!(input, expected);
     }
 
     #[test]
