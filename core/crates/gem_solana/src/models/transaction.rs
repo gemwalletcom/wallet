@@ -58,10 +58,6 @@ impl Meta {
         self.err.is_some()
     }
 
-    pub fn get_pre_token_balance(&self, account_index: i64) -> Option<TokenBalance> {
-        self.pre_token_balances.iter().find(|b| b.account_index == account_index).cloned()
-    }
-
     pub fn get_post_token_balance(&self, account_index: i64) -> Option<TokenBalance> {
         self.post_token_balances.iter().find(|b| b.account_index == account_index).cloned()
     }
