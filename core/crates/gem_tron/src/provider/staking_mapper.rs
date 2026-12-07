@@ -1,5 +1,5 @@
 use crate::address::TronAddress;
-use crate::models::{ChainParametersResponse, TronAccount, TronReward, TronUnfrozen, TronVote, WitnessesList};
+use crate::models::{ChainParametersResponse, TronAccount, TronUnfrozen, TronVote, WitnessesList};
 use crate::rpc::constants::{GET_WITNESS_127_PAY_PER_BLOCK, GET_WITNESS_PAY_PER_BLOCK};
 use num_bigint::BigUint;
 use primitives::{Address as _, Asset, AssetId, Chain, DateTime, DelegationBase, DelegationState, DelegationValidator};
@@ -31,34 +31,30 @@ pub fn map_staking_apy(rewards: &WitnessRewards, witnesses: &WitnessesList) -> f
     (rewards.block + rewards.vote) * BLOCKS_PER_YEAR / total_votes as f64 * 100.0
 }
 
-pub fn map_staking_delegations(account: TronAccount, reward: TronReward, witnesses: &WitnessesList, now: DateTime) -> Vec<DelegationBase> {
+pub fn map_staking_delegations(account: TronAccount, witnesses: &WitnessesList, now: DateTime) -> Vec<DelegationBase> {
     let asset_id = Chain::Tron.as_asset_id();
     let unfreezes = account.unfrozen_v2.map(|unfrozen| map_unfreeze_delegations(unfrozen, &asset_id, now)).unwrap_or_default();
-    let votes = account.votes.map(|votes| map_vote_delegations(votes, reward.reward, witnesses, &asset_id)).unwrap_or_default();
+    let votes = account.votes.map(|votes| map_vote_delegations(votes, witnesses, &asset_id)).unwrap_or_default();
 
     unfreezes.into_iter().chain(votes).collect()
 }
 
-fn map_vote_delegations(votes: Vec<TronVote>, reward: u64, witnesses: &WitnessesList, asset_id: &AssetId) -> Vec<DelegationBase> {
+fn map_vote_delegations(votes: Vec<TronVote>, witnesses: &WitnessesList, asset_id: &AssetId) -> Vec<DelegationBase> {
     let witness_ids: HashSet<String> = witnesses.witnesses.iter().filter_map(|witness| Some(TronAddress::from_hex(&witness.address)?.encode())).collect();
-    let total_votes: u64 = votes.iter().map(|vote| vote.vote_count).sum();
     let decimals = 10_u64.pow(Asset::from_chain(Chain::Tron).decimals);
 
     votes
         .into_iter()
         .filter(|vote| witness_ids.contains(&vote.vote_address))
-        .map(|vote| {
-            let proportional_reward = if total_votes > 0 { (reward as f64 * vote.vote_count as f64 / total_votes as f64) as u64 } else { 0 };
-            DelegationBase {
-                asset_id: asset_id.clone(),
-                state: DelegationState::Active,
-                balance: BigUint::from(vote.vote_count * decimals),
-                shares: BigUint::from(vote.vote_count),
-                rewards: BigUint::from(proportional_reward),
-                completion_date: None,
-                delegation_id: format!("vote_{}", vote.vote_address),
-                validator_id: vote.vote_address,
-            }
+        .map(|vote| DelegationBase {
+            asset_id: asset_id.clone(),
+            state: DelegationState::Active,
+            balance: BigUint::from(vote.vote_count * decimals),
+            shares: BigUint::from(vote.vote_count),
+            rewards: BigUint::ZERO,
+            completion_date: None,
+            delegation_id: format!("vote_{}", vote.vote_address),
+            validator_id: vote.vote_address,
         })
         .collect()
 }
@@ -188,11 +184,11 @@ mod tests {
             },
         ];
 
-        let delegations = map_vote_delegations(votes, 400, &WitnessesList::mock(), &Chain::Tron.as_asset_id());
+        let delegations = map_vote_delegations(votes, &WitnessesList::mock(), &Chain::Tron.as_asset_id());
 
         assert_eq!(delegations.len(), 1);
         assert_eq!(delegations[0].validator_id, witness);
-        assert_eq!(delegations[0].rewards, BigUint::from(300u32));
+        assert_eq!(delegations[0].rewards, BigUint::ZERO);
     }
 
     #[test]

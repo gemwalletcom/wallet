@@ -11,6 +11,7 @@ use primitives::{
     AddressFormatStyle, AddressFormatter, AddressType, Asset, BlockExplorerLink, Chain, Currency, Delegation, DelegationBase, DelegationState, DelegationValidator, EarnType, RedelegateData, Resource, StakeChain, StakeProviderType,
     StakeType, VerificationStatus, WalletType, YieldProvider,
 };
+use primitives::chain_config::RewardsClaim;
 use primitives::{AddressName, DateTime, OptionStringExt};
 use std::str::FromStr;
 
@@ -157,7 +158,7 @@ pub fn can_claim_rewards(wallet_type: WalletType, delegation: &Delegation) -> bo
     let Some(config) = delegation.base.asset_id.chain.stake_config() else {
         return false;
     };
-    wallet_type != WalletType::View && config.can_claim_rewards && shows_rewards(&delegation.base)
+    wallet_type != WalletType::View && config.rewards_claim.is_some() && shows_rewards(&delegation.base)
 }
 
 fn validator_display_name(validator: &DelegationValidator) -> String {
@@ -334,12 +335,8 @@ fn requires_frozen_balance(chain: Chain, frozen_value: &BigUint) -> bool {
     uses_freeze(chain) && *frozen_value == BigUint::ZERO
 }
 
-fn can_claim_stake_rewards(chain: Chain, rewards_value: &BigUint) -> bool {
-    chain.stake_config().is_some_and(|config| config.can_claim_rewards) && *rewards_value > BigUint::ZERO
-}
-
-pub fn can_claim_all_rewards(chain: Chain, delegations_with_rewards: usize) -> bool {
-    chain.stake_config().is_some_and(|config| config.can_claim_all_rewards) || delegations_with_rewards == 1
+fn can_claim_stake_rewards(chain: Chain, rewards: &BigUint) -> bool {
+    chain.stake_config().is_some_and(|config| config.rewards_claim.is_some()) && *rewards > BigUint::ZERO
 }
 
 pub fn stake_view_state(input: GemStakeInput, platform: Platform, unavailable_topic: Option<&GemInfoTopic>) -> GemStakeViewState {
@@ -493,10 +490,6 @@ pub fn uses_whole_amounts(chain: Chain) -> bool {
     chain.stake_config().is_some_and(|config| config.uses_whole_amounts)
 }
 
-fn rewards_value(delegations: &[Delegation]) -> BigUint {
-    delegations.iter().map(|delegation| delegation.base.rewards.clone()).sum()
-}
-
 fn resource_options(chain: Chain) -> Vec<Resource> {
     match uses_freeze(chain) {
         true => vec![Resource::Bandwidth, Resource::Energy],
@@ -525,7 +518,7 @@ fn stake_actions(wallet_type: WalletType, chain: Chain, validators: &[Delegation
         GemStakeActionKind::Unfreeze => Some(GemStakeDestination::Amount {
             input: GemStakeAmountInput::Unfreeze { resource },
         }),
-        GemStakeActionKind::ClaimRewards => claim_destination(chain, delegations.to_vec()),
+        GemStakeActionKind::ClaimRewards => claim_destination(chain, &balance.rewards, delegations.to_vec()),
     };
     let item = |kind: GemStakeActionKind, value: Option<GemFormattedNumber>, requires_frozen_balance: bool| GemStakeActionItem {
         kind,
@@ -539,12 +532,12 @@ fn stake_actions(wallet_type: WalletType, chain: Chain, validators: &[Delegation
             false => destination(kind).map_or(GemStakeAction::Disabled, |destination| stake_action(destination, unavailable_topic)),
         },
     };
-    let rewards = rewards_value(delegations);
+    let rewards = &balance.rewards;
     [
         Some(item(GemStakeActionKind::Stake, None, requires_frozen_balance)),
         uses_freeze.then(|| item(GemStakeActionKind::Freeze, None, false)),
         uses_freeze.then(|| item(GemStakeActionKind::Unfreeze, None, false)),
-        can_claim_stake_rewards(chain, &rewards).then(|| item(GemStakeActionKind::ClaimRewards, Some(rewards_amount(chain, &rewards)), false)),
+        can_claim_stake_rewards(chain, rewards).then(|| item(GemStakeActionKind::ClaimRewards, Some(rewards_amount(chain, rewards)), false)),
     ]
     .into_iter()
     .flatten()
@@ -572,19 +565,24 @@ fn rewards_amount(chain: Chain, rewards: &BigUint) -> GemFormattedNumber {
     GemFormattedNumber::amount(BigNumberFormatter::f64_value(rewards, asset.decimals), Some(asset.symbol), ValueStyle::Auto)
 }
 
-fn claim_destination(chain: Chain, delegations: Vec<Delegation>) -> Option<GemStakeDestination> {
+fn claim_destination(chain: Chain, rewards: &BigUint, delegations: Vec<Delegation>) -> Option<GemStakeDestination> {
+    let confirm = |validators, value| GemStakeDestination::Confirm {
+        transfer: transfer_rules::stake_transfer_data(Asset::from_chain(chain), StakeType::Rewards(validators), value, false),
+    };
     let with_rewards: Vec<Delegation> = delegations.into_iter().filter(|delegation| delegation.base.rewards > BigUint::ZERO).collect();
-    let validator = with_rewards.first()?.validator.clone();
-    let value = BigInt::from(rewards_value(&with_rewards));
-    if can_claim_all_rewards(chain, with_rewards.len()) {
-        let validators = with_rewards.into_iter().map(|delegation| delegation.validator).collect();
-        Some(GemStakeDestination::Confirm {
-            transfer: transfer_rules::stake_transfer_data(Asset::from_chain(chain), StakeType::Rewards(validators), value, false),
-        })
-    } else {
-        Some(GemStakeDestination::Amount {
-            input: GemStakeAmountInput::Rewards { delegations: with_rewards, validator },
-        })
+    match (chain.stake_config()?.rewards_claim?, with_rewards.as_slice()) {
+        (RewardsClaim::Account, _) => Some(confirm(vec![], BigInt::from(rewards.clone()))),
+        (RewardsClaim::AllValidators | RewardsClaim::Validator, []) => None,
+        (RewardsClaim::Validator, [first, _, ..]) => Some(GemStakeDestination::Amount {
+            input: GemStakeAmountInput::Rewards {
+                validator: first.validator.clone(),
+                delegations: with_rewards.clone(),
+            },
+        }),
+        (RewardsClaim::AllValidators, _) | (RewardsClaim::Validator, [_]) => Some(confirm(
+            with_rewards.iter().map(|delegation| delegation.validator.clone()).collect(),
+            BigInt::from(with_rewards.iter().map(|delegation| delegation.base.rewards.clone()).sum::<BigUint>()),
+        )),
     }
 }
 
@@ -889,7 +887,7 @@ mod tests {
     use super::*;
     use crate::duration_formatter::GemDurationUnit;
     use crate::services::transfer::GemTransferData;
-    use primitives::{AssetData, Balance, DurationExt, HOUR, MINUTE, Resource};
+    use primitives::{AssetData, Balance, DurationExt, HOUR, MINUTE, Resource, TransactionInputType};
     use std::time::Duration;
 
     #[test]
@@ -1681,6 +1679,10 @@ mod tests {
             true => vec![DelegationValidator::mock()],
             false => Vec::new(),
         };
+        let rewarded = |rewards: u64| GemAssetBalance {
+            rewards: BigUint::from(rewards),
+            ..GemAssetBalance::mock()
+        };
         let actions = |chain, has_validators: bool, balance: GemAssetBalance, rewards: Vec<Delegation>| {
             stake_actions(WalletType::Multicoin, chain, &validators(has_validators), &balance, &rewards, None)
                 .into_iter()
@@ -1695,11 +1697,11 @@ mod tests {
         assert_eq!(actions(Chain::Cosmos, true, GemAssetBalance::mock(), vec![]), vec![(Stake, true, false)]);
         assert_eq!(actions(Chain::Cosmos, false, GemAssetBalance::mock(), vec![]), vec![(Stake, false, false)]);
         assert_eq!(
-            actions(Chain::Cosmos, true, GemAssetBalance::mock(), vec![Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 5)]),
+            actions(Chain::Cosmos, true, rewarded(5), vec![Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 5)]),
             vec![(Stake, true, false), (ClaimRewards, true, false)]
         );
         assert_eq!(
-            actions(Chain::Sui, true, GemAssetBalance::mock(), vec![Delegation::mock_with(Chain::Sui, StakeProviderType::Stake, DelegationState::Active, 5)]),
+            actions(Chain::Sui, true, rewarded(5), vec![Delegation::mock_with(Chain::Sui, StakeProviderType::Stake, DelegationState::Active, 5)]),
             vec![(Stake, true, false)],
             "a chain whose rewards cannot be claimed offers no claim"
         );
@@ -1707,7 +1709,7 @@ mod tests {
             WalletType::Multicoin,
             Chain::Cosmos,
             &validators(true),
-            &GemAssetBalance::mock(),
+            &rewarded(1_500_000),
             &[Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 1_500_000)],
             None,
         )
@@ -1726,6 +1728,11 @@ mod tests {
             actions(Chain::Tron, true, GemAssetBalance::mock(), vec![]),
             vec![(Stake, true, true), (Freeze, true, false), (Unfreeze, true, false)],
             "a freeze chain with nothing frozen asks for a frozen balance before staking"
+        );
+        assert_eq!(
+            actions(Chain::Tron, true, rewarded(5), vec![]),
+            vec![(Stake, true, true), (Freeze, true, false), (Unfreeze, true, false), (ClaimRewards, true, false)],
+            "TRON rewards stay claimable after every vote is gone"
         );
         assert_eq!(
             actions(
@@ -1786,14 +1793,18 @@ mod tests {
             })
             .collect::<Vec<_>>()
         };
-        let frozen = GemAssetBalance {
-            frozen: BigUint::from(10_000_000u32),
+        let rewarded = GemAssetBalance {
+            rewards: BigUint::from(5u32),
             ..GemAssetBalance::mock()
         };
+        let frozen = GemAssetBalance {
+            frozen: BigUint::from(10_000_000u32),
+            ..rewarded.clone()
+        };
 
-        assert_eq!(actions(Chain::Cosmos, vec![DelegationValidator::mock()], GemAssetBalance::mock()), vec![(Stake, "region"), (ClaimRewards, "open")]);
+        assert_eq!(actions(Chain::Cosmos, vec![DelegationValidator::mock()], rewarded.clone()), vec![(Stake, "region"), (ClaimRewards, "open")]);
         assert_eq!(
-            actions(Chain::Cosmos, vec![], GemAssetBalance::mock()),
+            actions(Chain::Cosmos, vec![], rewarded.clone()),
             vec![(Stake, "disabled"), (ClaimRewards, "open")],
             "nothing to stake with stays disabled"
         );
@@ -1802,51 +1813,46 @@ mod tests {
             vec![(Stake, "region"), (Freeze, "open"), (Unfreeze, "open"), (ClaimRewards, "open")]
         );
         assert_eq!(
-            actions(Chain::Tron, vec![DelegationValidator::mock()], GemAssetBalance::mock()),
+            actions(Chain::Tron, vec![DelegationValidator::mock()], rewarded),
             vec![(Stake, "frozen"), (Freeze, "open"), (Unfreeze, "open"), (ClaimRewards, "open")],
             "a missing frozen balance is explained first, as before"
         );
     }
 
     #[test]
-    fn test_can_claim_all_rewards() {
-        assert!(can_claim_all_rewards(Chain::Cosmos, 3));
-        assert!(!can_claim_all_rewards(Chain::Sui, 3));
-        assert!(can_claim_all_rewards(Chain::Sui, 1));
-        assert!(!can_claim_all_rewards(Chain::Bitcoin, 2));
+    fn test_claim_destination() {
+        let delegation = |chain, rewards| Delegation::mock_with(chain, StakeProviderType::Stake, DelegationState::Active, rewards);
+        let rewards = BigUint::from(20u32);
+        let claimed_validators = |transfer: &GemTransferData| {
+            let TransactionInputType::Stake {
+                stake_type: StakeType::Rewards(validators),
+                ..
+            } = &transfer.input_type
+            else {
+                panic!("expected a rewards claim");
+            };
+            validators.len()
+        };
 
-        let one = stake_confirm_transfer(claim_destination(
-            Chain::Sui,
-            vec![
-                Delegation::mock_with(Chain::Sui, StakeProviderType::Stake, DelegationState::Active, 0),
-                Delegation::mock_with(Chain::Sui, StakeProviderType::Stake, DelegationState::Active, 7),
-            ],
-        ));
-        assert_eq!(one.value, BigInt::from(7));
-        let several = claim_destination(
-            Chain::Sui,
-            vec![
-                Delegation::mock_with(Chain::Sui, StakeProviderType::Stake, DelegationState::Active, 3),
-                Delegation::mock_with(Chain::Sui, StakeProviderType::Stake, DelegationState::Active, 4),
-                Delegation::mock_with(Chain::Sui, StakeProviderType::Stake, DelegationState::Active, 0),
-            ],
-        );
+        let one = stake_confirm_transfer(claim_destination(Chain::Monad, &rewards, vec![delegation(Chain::Monad, 0), delegation(Chain::Monad, 7)]));
+        assert_eq!((one.value.clone(), claimed_validators(&one)), (BigInt::from(7), 1), "a validator claim takes that validator's rewards");
+        let several = claim_destination(Chain::Monad, &rewards, vec![delegation(Chain::Monad, 3), delegation(Chain::Monad, 4), delegation(Chain::Monad, 0)]);
         assert!(
             matches!(several, Some(GemStakeDestination::Amount { input: GemStakeAmountInput::Rewards { ref delegations, ref validator } }) if delegations.len() == 2 && *validator == delegations[0].validator),
             "claiming one of several starts from the first validator with rewards"
         );
-        let cosmos = stake_confirm_transfer(claim_destination(
-            Chain::Cosmos,
-            vec![
-                Delegation::mock_with(Chain::Sui, StakeProviderType::Stake, DelegationState::Active, 3),
-                Delegation::mock_with(Chain::Sui, StakeProviderType::Stake, DelegationState::Active, 4),
-            ],
-        ));
-        assert_eq!(cosmos.value, BigInt::from(7), "claiming all claims the rewards of every validator");
+        assert!(claim_destination(Chain::Monad, &rewards, vec![delegation(Chain::Monad, 0)]).is_none(), "nothing to claim opens nothing");
+
+        let cosmos = stake_confirm_transfer(claim_destination(Chain::Cosmos, &rewards, vec![delegation(Chain::Cosmos, 3), delegation(Chain::Cosmos, 6), delegation(Chain::Cosmos, 0)]));
+        assert_eq!((cosmos.value.clone(), claimed_validators(&cosmos)), (BigInt::from(9), 2), "claiming all names every validator with rewards and takes theirs");
         assert!(
-            claim_destination(Chain::Cosmos, vec![Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 0)]).is_none(),
-            "nothing to claim opens nothing"
+            claim_destination(Chain::Cosmos, &rewards, vec![delegation(Chain::Cosmos, 0)]).is_none(),
+            "a claim that must name validators opens nothing before any delegation has rewards"
         );
+        let tron = stake_confirm_transfer(claim_destination(Chain::Tron, &rewards, vec![]));
+        assert_eq!((tron.value.clone(), claimed_validators(&tron)), (BigInt::from(20), 0), "a TRON claim takes the account's rewards with no vote left");
+
+        assert!(claim_destination(Chain::Sui, &rewards, vec![delegation(Chain::Sui, 5)]).is_none(), "a chain whose rewards cannot be claimed opens nothing");
     }
 
     #[test]
@@ -1924,7 +1930,7 @@ mod tests {
         assert!(!can_claim_rewards(WalletType::Multicoin, &Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 0)));
         for chain in Chain::stakeable() {
             let inactive = Delegation::mock_with(chain, StakeProviderType::Stake, DelegationState::Inactive, 10);
-            assert_eq!(can_claim_rewards(WalletType::Multicoin, &inactive), chain.stake_config().is_some_and(|config| config.can_claim_rewards), "{chain}");
+            assert_eq!(can_claim_rewards(WalletType::Multicoin, &inactive), chain.stake_config().is_some_and(|config| config.rewards_claim.is_some()), "{chain}");
         }
         assert!(!can_claim_rewards(WalletType::View, &Delegation::mock_with(Chain::Cosmos, StakeProviderType::Stake, DelegationState::Active, 10)));
         assert!(!can_claim_rewards(WalletType::Multicoin, &Delegation::mock_with(Chain::Solana, StakeProviderType::Stake, DelegationState::Active, 10)));
