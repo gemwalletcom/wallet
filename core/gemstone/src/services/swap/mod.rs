@@ -18,7 +18,7 @@ use std::time::Duration;
 use primitives::swap::Permit2ApprovalData;
 use primitives::{Asset, Wallet};
 use swapper::permit2_data::{Permit2Data, PermitSingle, permit2_data_to_eip712_json};
-use swapper::{AssetList, QuoteDataInput, Quote, QuoteRequest, SwapperError, SwapperProvider};
+use swapper::{AssetList, Quote, QuoteDataInput, QuoteRequest, SwapperError, SwapperProvider};
 
 use crate::config::swap_config::get_swap_config;
 use crate::gem_swapper::GemSwapper;
@@ -31,7 +31,7 @@ use gem_wallet_connect::SignDigestType;
 pub use model::{GemAssetRate, GemSwapButtonAction, GemSwapButtonInput, GemSwapPair, GemSwapPairSuggestion, GemSwapQuoteSummary, GemSwapRequote, swap_quote_summary};
 use primitives::AssetId;
 use session::GemSwapQuoteInput;
-pub use session::{GemSwapProviderAnswer, GemSwapQuotePhase, GemSwapQuoteProviders, GemSwapQuotesResult, GemSwapRequest, GemSwapSession, GemSwapSessionAction, GemSwapTransferPhase};
+pub use session::{GemSwapProviderAnswer, GemSwapQuotePhase, GemSwapQuoteProviders, GemSwapQuotesResult, GemSwapRequest, GemSwapSession, GemSwapTransferPhase};
 pub use store::GemSwapStore;
 
 #[derive(uniffi::Object)]

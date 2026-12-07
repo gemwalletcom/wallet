@@ -1,5 +1,6 @@
 use crate::contracts::IERC20;
 use crate::signer::Eip1559Transaction;
+use crate::u256::str_to_u256;
 use alloy_primitives::{Address, Bytes, U256};
 use alloy_sol_types::SolCall;
 use primitives::AssetId;
@@ -7,7 +8,7 @@ use std::error::Error;
 use std::str::FromStr;
 
 pub fn create_transfer_tx(asset_id: &AssetId, recipient: &str, amount: &str, nonce: u64, chain_id: u64, max_fee_per_gas: u128, max_priority_fee_per_gas: u128, gas_limit: u64) -> Result<Eip1559Transaction, Box<dyn Error + Send + Sync>> {
-    let amount_u256 = U256::from_str(amount)?;
+    let amount_u256 = str_to_u256(amount)?;
     let recipient_address = Address::from_str(recipient)?;
 
     let (to, value, input) = if let Some(token_address) = &asset_id.token_id {

@@ -92,7 +92,6 @@ pub fn v2_router(state: &AppState, limit: usize) -> Router<AppState> {
         .route("/nft/report", post(nft::report_nft))
         .route("/defi/positions", get(assets::get_defi_positions))
         .route("/rewards", get(rewards::get_rewards))
-        .route("/rewards/events", get(rewards::get_rewards_events))
         .route("/rewards/redemptions/{code}", get(rewards::get_redemption_option))
         .route("/rewards/referrals/create", post(rewards::create_referral))
         .route("/rewards/referrals/use", post(rewards::use_referral_code))

@@ -19,6 +19,8 @@ Fix the broken invariant at its owner, even when that requires changing a type o
 - No code comments; express intent through names and structure. Only compiler- or tooling-required comments and license headers are exceptions
 - Use full domain terms except for external protocol fields, database columns, or URLs. Core error fields keep `msg`: UniFFI's generated Kotlin exceptions cannot declare `message` without shadowing `Throwable.message`
 - Name the domain action and result (`parse_destination_tag`, `build_transfer_message`, `map_balance_assets`). Keep generic verbs (`apply`, `process`, `handle`, `manage`, `perform`, `execute`, `resolve`) only when a framework or protocol owns the signature
+- One name per meaning: reuse the existing name, and land a rename in every use, across repos, in one change
+- Values keep their domain type end to end; convert to a primitive only at the boundary that requires one
 - Extend existing components, types, mappers, and fixtures. Reuse loading, error, navigation, and cancellation behavior for new entry points
 - Model variants with exhaustive enums or sealed types, replacing paired flags, optional-plus-flag pairs, and strings that hide missing states
 - Keep types and functions single-purpose; expose only what current callers require
@@ -46,4 +48,4 @@ Fix the broken invariant at its owner, even when that requires changing a type o
 - Use focused database checks for straightforward schema, operator flags, and unchanged persistence mechanics; tests must protect behavior beyond repeating SQL or mappings
 - Unit tests use testkit fixtures, pure rules, or injected clients; never ad hoc HTTP/TCP servers. Network compatibility belongs in gated integration tests
 
-Review criteria live in `skills/code-review.md`; this file is for writing code.
+Review criteria live in `skills/code-review.md`.

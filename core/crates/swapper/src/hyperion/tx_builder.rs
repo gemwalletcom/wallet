@@ -1,5 +1,6 @@
 use super::model::{PartnerSwap, PoolRoute};
 use crate::{Quote, SwapperError, SwapperQuoteData, fees::ReferralFee};
+use gem_aptos::provider::preload_mapper::map_simulated_transaction;
 use gem_aptos::{AccountAddress, AptosClient, GAS_LIMIT_MULTIPLIER};
 use gem_client::Client;
 use num_bigint::BigUint;
@@ -11,8 +12,9 @@ pub(super) async fn build_quote_data<C: Client>(client: &AptosClient<C>, quote: 
 
     let (account, gas_price) = futures::try_join!(client.get_account(wallet), client.get_gas_price()).map_err(SwapperError::transaction_error)?;
     let simulation = client
-        .get_simulated_transaction(wallet, account.sequence_number, payload.clone(), &gas_price.gas_estimate.to_string())
+        .simulate_transaction(wallet, account.sequence_number, payload.clone(), &gas_price.gas_estimate.to_string())
         .await
+        .and_then(map_simulated_transaction)
         .map_err(SwapperError::transaction_error)?;
     let gas_used = swap.verify_simulation(&AccountAddress::from_hex(wallet).map_err(SwapperError::transaction_error)?, &simulation)?;
     let gas_limit = gas_used.saturating_mul(GAS_LIMIT_MULTIPLIER) / 100;

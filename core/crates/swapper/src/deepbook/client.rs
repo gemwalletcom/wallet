@@ -7,10 +7,10 @@ use crate::{
     ProviderType, RpcProvider, SwapperError, SwapperProvider,
     client_factory::create_sui_client,
     route_cache::DiscoveryCache,
-    sui_swap::{MoveAbort, is_move_abort, lookup_pools, upgraded_error},
+    sui_swap::{MoveAbort, inspect_transaction, is_move_abort, lookup_pools, upgraded_error},
 };
 use futures::future::join_all;
-use gem_sui::{EMPTY_ADDRESS, SuiClient};
+use gem_sui::SuiClient;
 use std::{collections::HashMap, sync::Arc};
 
 const MISSING_POOL: MoveAbort = (MODULE_REGISTRY, FUNCTION_GET_POOL_ID, EPOOL_DOES_NOT_EXIST);
@@ -78,7 +78,7 @@ impl Deepbook {
 
     async fn quote_route(&self, legs: &[(&Pool, OrderSide)], amount_in: u64) -> Result<Vec<(OrderSide, PoolQuote)>, SwapperError> {
         let transaction = tx_builder::build_quote_inspect(legs, amount_in)?;
-        let result = self.sui_client.inspect_transaction_block(EMPTY_ADDRESS, &transaction).await.map_err(SwapperError::compute_quote_error)?;
+        let result = inspect_transaction(&self.sui_client, &transaction).await?;
         if let Some(error) = result.error.as_deref() {
             return Err(match is_move_abort(error, PACKAGE_VERSION_DISABLED) {
                 true => upgraded_error(&self.provider.name),

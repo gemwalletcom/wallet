@@ -1,6 +1,7 @@
 use std::error::Error;
 
 use async_trait::async_trait;
+use chain_traits::node_check::NodeCheckRecorder;
 use chain_traits::{ChainAccount, ChainAddressStatus, ChainBalances, ChainPerpetual, ChainProvider, ChainSimulation, ChainStaking, ChainState, ChainToken, ChainTraits, ChainTransactionBroadcast, ChainTransactionState};
 use gem_bitcoin::BitcoinClient;
 use gem_client::Client;
@@ -45,6 +46,10 @@ impl<C: Client> ChainState for ZcashProvider<C> {
 
     async fn get_block_latest_number(&self) -> Result<u64, Box<dyn Error + Sync + Send>> {
         self.client.get_block_latest_number().await
+    }
+
+    async fn record_chain_checks(&self, address: &str, recorder: NodeCheckRecorder) -> NodeCheckRecorder {
+        self.client.record_chain_checks(address, recorder).await
     }
 }
 

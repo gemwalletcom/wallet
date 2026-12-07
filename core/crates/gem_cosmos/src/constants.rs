@@ -22,7 +22,7 @@ pub const OSMOSIS_TAKER_FEE_STAKING_REWARDS_BUFFER: &str = "osmo1wd8rxw3j07jcj40
 pub const TRANSFER_GAS_LIMIT: u64 = 200_000;
 pub const GAS_PRICE_DECIMALS: u32 = 18;
 
-pub fn get_base_fee(chain: CosmosChain) -> u64 {
+pub fn default_base_fee(chain: CosmosChain) -> u64 {
     match chain {
         CosmosChain::Thorchain => 2_000_000,
         CosmosChain::Mayachain => 2_000_000_000,

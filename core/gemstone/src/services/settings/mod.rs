@@ -61,12 +61,7 @@ impl GemSettingsService {
     }
 
     pub fn sections(&self, wallets: Vec<WalletListItem>, notifications_available: bool) -> Vec<GemGroup> {
-        rules::sections(
-            wallets.len(),
-            notifications_available,
-            wallet_session::rules::shows_rewards(&wallets),
-            self.preferences.is_developer_enabled(),
-        )
+        rules::sections(wallets.len(), notifications_available, wallet_session::rules::shows_rewards(&wallets), self.preferences.is_developer_enabled())
     }
 }
 

@@ -26,12 +26,15 @@ impl<'a> Upstream<'a> {
             .collect()
     }
 
-    pub(super) fn request_url(self, request: &ProxyRequest) -> Result<RequestUrl, ParseError> {
-        let url = match self {
-            Self::Override(override_config) => override_config.to_url(),
-            Self::Node { url, .. } => url.clone(),
+    pub(super) fn request_url(self, request: &ProxyRequest, chain_config: &ChainConfig) -> Result<RequestUrl, ParseError> {
+        let (url, timeout) = match self {
+            Self::Override(override_config) => (override_config.to_url(), override_config.request.timeout.or(chain_config.request.timeout)),
+            Self::Node { url, .. } => (url.clone(), chain_config.request.timeout),
         };
-        RequestUrl::from_parts(url, &request.path_with_query)
+        Ok(RequestUrl {
+            timeout,
+            ..RequestUrl::from_parts(url, &request.path_with_query)?
+        })
     }
 
     pub(super) fn active_node(self) -> Option<&'a Url> {
@@ -44,15 +47,18 @@ impl<'a> Upstream<'a> {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use primitives::Chain;
     use reqwest::Method;
 
     use super::*;
+    use crate::config::UpstreamRequestConfig;
 
     fn hosts(request: &ProxyRequest, config: &ChainConfig, urls: &[Url], retry: &RetryConfig) -> Vec<String> {
         Upstream::plan(request, config, urls, retry)
             .into_iter()
-            .map(|upstream| upstream.request_url(request).unwrap().url.host_str().unwrap().to_string())
+            .map(|upstream| upstream.request_url(request, config).unwrap().url.host_str().unwrap().to_string())
             .collect()
     }
 
@@ -67,6 +73,7 @@ mod tests {
                 headers: None,
                 fallback,
                 relay: false,
+                request: Default::default(),
             }]),
             ..ChainConfig::mock(Chain::Solana)
         };
@@ -91,6 +98,7 @@ mod tests {
                     headers: None,
                     fallback: false,
                     relay: false,
+                    request: Default::default(),
                 },
                 Override {
                     rpc_method: None,
@@ -99,6 +107,7 @@ mod tests {
                     headers: None,
                     fallback: false,
                     relay: false,
+                    request: Default::default(),
                 },
             ]),
             ..ChainConfig::mock(Chain::Ethereum)
@@ -113,6 +122,33 @@ mod tests {
     }
 
     #[test]
+    fn test_request_url_timeout_prefers_override_then_chain() {
+        let node = Url::mock("https://node.example");
+        let override_config = |timeout| Override {
+            rpc_method: Some("getMultipleAccounts".to_string()),
+            path: None,
+            url: "https://override.example".to_string(),
+            headers: None,
+            fallback: true,
+            relay: false,
+            request: UpstreamRequestConfig { timeout },
+        };
+        let fast = override_config(Some(Duration::from_secs(1)));
+        let inherited = override_config(None);
+        let chain = ChainConfig {
+            request: UpstreamRequestConfig { timeout: Some(Duration::from_secs(3)) },
+            ..ChainConfig::mock(Chain::Solana)
+        };
+        let request = ProxyRequest::mock_jsonrpc(Chain::Solana, "getMultipleAccounts");
+        let timeout = |upstream: Upstream, config: &ChainConfig| upstream.request_url(&request, config).unwrap().timeout;
+
+        assert_eq!(timeout(Upstream::Override(&fast), &chain), Some(Duration::from_secs(1)));
+        assert_eq!(timeout(Upstream::Override(&inherited), &chain), Some(Duration::from_secs(3)));
+        assert_eq!(timeout(Upstream::Node { index: 0, url: &node }, &chain), Some(Duration::from_secs(3)));
+        assert_eq!(timeout(Upstream::Node { index: 0, url: &node }, &ChainConfig::mock(Chain::Solana)), None);
+    }
+
+    #[test]
     fn test_active_node_is_only_the_first_node() {
         let url = Url::mock("https://node.example");
         let override_config = Override {
@@ -122,6 +158,7 @@ mod tests {
             headers: None,
             fallback: true,
             relay: false,
+            request: Default::default(),
         };
 
         assert_eq!(Upstream::Node { index: 0, url: &url }.active_node(), Some(&url));

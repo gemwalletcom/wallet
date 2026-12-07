@@ -1,14 +1,16 @@
-use config_keys::{RateLimitKey, RateLimitWindow};
-use primitives::{SECONDS_PER_DAY, SECONDS_PER_HOUR, SECONDS_PER_MINUTE};
+use std::time::Duration;
 
-const SECONDS_PER_YEAR: u64 = 365 * SECONDS_PER_DAY;
+use config_keys::{RateLimitKey, RateLimitWindow};
+use primitives::{DAY, HOUR, MINUTE, SECONDS_PER_DAY};
+
+const YEAR: Duration = Duration::from_secs(365 * SECONDS_PER_DAY);
 
 #[derive(Clone, Copy)]
 pub(crate) enum CacheKey<'a> {
     ReferralIpCheck(&'a str),
 
     InactiveDeviceObserver(&'a str),
-    DeviceStreamEvents(&'a str, u64),
+    DeviceStreamEvents(&'a str, Duration),
 
     FetchCoinAddresses(&'a str, &'a str),
     FetchTokenAddresses(&'a str, &'a str),
@@ -19,19 +21,19 @@ pub(crate) enum CacheKey<'a> {
     FetchNftAsset(&'a str),
     Price(&'a str),
     PriceProviders,
-    PriceMetadata(&'a str, u64),
-    PriceMissingMapping(&'a str, &'a str, u64),
+    PriceMetadata(&'a str, Duration),
+    PriceMissingMapping(&'a str, &'a str, Duration),
 
     FiatRates,
     FiatQuote(i32, i32, &'a str),
     FiatIpCheck(&'a str),
-    AssetCatalog(u64),
-    SubscriptionAddressStatus(&'a str, &'a str, u64),
+    AssetCatalog(Duration),
+    SubscriptionAddressStatus(&'a str, &'a str, Duration),
 
     RateLimit(RateLimitKey, &'a str, RateLimitWindow),
 
     AuthNonce(&'a str, &'a str),
-    AccessToken(&'a str, u64),
+    AccessToken(&'a str, Duration),
 
     AddressStatus(&'a str, &'a str),
 
@@ -47,7 +49,6 @@ pub(crate) enum CacheKey<'a> {
 
     AlerterStakeRewards(&'a str, &'a str),
 
-    PerpetualTrackedAddresses(&'a str),
     PerpetualActiveAddresses(&'a str),
     PerpetualPriorityAddresses(&'a str),
     PerpetualObserverCheckpoint(&'a str, &'a str),
@@ -57,7 +58,7 @@ pub(crate) enum CacheKey<'a> {
     TransactionCheckSchedule(&'a str),
     TransactionFeeEstimates(&'a str),
 
-    ScanSafe(&'a str, &'a str, u64),
+    ScanSafe(&'a str, &'a str, Duration),
 }
 
 impl CacheKey<'_> {
@@ -93,8 +94,7 @@ impl CacheKey<'_> {
             Self::ChartsHistory(provider) => format!("charts:history:{}", provider),
             Self::ChartCandles(price_id, period) => format!("charts:candles:{}:{}", price_id, period),
             Self::AlerterStakeRewards(chain, address) => format!("alerter:stake_rewards:{}:{}", chain, address),
-            Self::PerpetualTrackedAddresses(chain) => format!("perpetual:tracked_addresses:{}", chain),
-            Self::PerpetualActiveAddresses(chain) => format!("perpetual:active_addresses:{}", chain),
+            Self::PerpetualActiveAddresses(chain) => format!("perpetual:active:{}", chain),
             Self::PerpetualPriorityAddresses(chain) => format!("perpetual:priority_addresses:{}", chain),
             Self::PerpetualObserverCheckpoint(chain, address) => format!("perpetual:last_seen:{}:{}", chain, address),
             Self::PendingTransactions(chain) => format!("transactions:pending:{}", chain),
@@ -104,43 +104,42 @@ impl CacheKey<'_> {
         }
     }
 
-    pub(crate) fn ttl(&self) -> u64 {
+    pub(crate) fn ttl(&self) -> Duration {
         match self {
-            Self::ReferralIpCheck(_) => SECONDS_PER_DAY,
-            Self::InactiveDeviceObserver(_) => 30 * SECONDS_PER_DAY,
+            Self::ReferralIpCheck(_) => DAY,
+            Self::InactiveDeviceObserver(_) => 30 * DAY,
             Self::DeviceStreamEvents(_, ttl) => *ttl,
-            Self::FetchCoinAddresses(_, _) => 7 * SECONDS_PER_DAY,
-            Self::FetchTokenAddresses(_, _) => 30 * SECONDS_PER_DAY,
-            Self::FetchNftAssetsAddresses(_, _) => 30 * SECONDS_PER_DAY,
-            Self::FetchAddressTransactions(_, _) => 30 * SECONDS_PER_DAY,
-            Self::FetchTransaction(_, _) => 30 * SECONDS_PER_DAY,
-            Self::FetchAssets(_) => 30 * SECONDS_PER_DAY,
-            Self::FetchNftAsset(_) => SECONDS_PER_HOUR,
-            Self::Price(_) => 30 * SECONDS_PER_DAY,
-            Self::PriceProviders => SECONDS_PER_MINUTE,
+            Self::FetchCoinAddresses(_, _) => 7 * DAY,
+            Self::FetchTokenAddresses(_, _) => 30 * DAY,
+            Self::FetchNftAssetsAddresses(_, _) => 30 * DAY,
+            Self::FetchAddressTransactions(_, _) => 30 * DAY,
+            Self::FetchTransaction(_, _) => 30 * DAY,
+            Self::FetchAssets(_) => 30 * DAY,
+            Self::FetchNftAsset(_) => HOUR,
+            Self::Price(_) => 30 * DAY,
+            Self::PriceProviders => MINUTE,
             Self::PriceMetadata(_, ttl) | Self::PriceMissingMapping(_, _, ttl) => *ttl,
-            Self::FiatRates => SECONDS_PER_DAY,
-            Self::FiatQuote(_, _, _) => 15 * SECONDS_PER_MINUTE,
-            Self::FiatIpCheck(_) => SECONDS_PER_DAY,
+            Self::FiatRates => DAY,
+            Self::FiatQuote(_, _, _) => 15 * MINUTE,
+            Self::FiatIpCheck(_) => DAY,
             Self::AssetCatalog(ttl) => *ttl,
             Self::SubscriptionAddressStatus(_, _, ttl) => *ttl,
-            Self::RateLimit(_, _, window) => window.duration().as_secs(),
-            Self::AuthNonce(_, _) => 5 * SECONDS_PER_MINUTE,
+            Self::RateLimit(_, _, window) => window.duration(),
+            Self::AuthNonce(_, _) => 5 * MINUTE,
             Self::AccessToken(_, ttl) => *ttl,
-            Self::AddressStatus(_, _) => SECONDS_PER_YEAR,
-            Self::JobStatus(_) => 7 * SECONDS_PER_DAY,
-            Self::Markets => SECONDS_PER_DAY,
-            Self::SwapDepositIds(_) => 30 * SECONDS_PER_DAY,
-            Self::SwapSendAddresses(_) => 7 * SECONDS_PER_DAY,
-            Self::ChartsHistory(_) => 10 * 365 * SECONDS_PER_DAY,
-            Self::ChartCandles(_, _) => SECONDS_PER_DAY,
-            Self::AlerterStakeRewards(_, _) => 30 * SECONDS_PER_DAY,
-            Self::PerpetualTrackedAddresses(_) => 2 * 60 * SECONDS_PER_MINUTE,
-            Self::PerpetualActiveAddresses(_) => 30 * SECONDS_PER_MINUTE,
-            Self::PerpetualPriorityAddresses(_) => 30 * SECONDS_PER_MINUTE,
-            Self::PerpetualObserverCheckpoint(_, _) => 30 * SECONDS_PER_DAY,
-            Self::PendingTransactions(_) | Self::TransactionCheckSchedule(_) => 30 * SECONDS_PER_DAY,
-            Self::TransactionFeeEstimates(_) => 5 * SECONDS_PER_YEAR,
+            Self::AddressStatus(_, _) => YEAR,
+            Self::JobStatus(_) => 7 * DAY,
+            Self::Markets => DAY,
+            Self::SwapDepositIds(_) => 30 * DAY,
+            Self::SwapSendAddresses(_) => 7 * DAY,
+            Self::ChartsHistory(_) => 10 * YEAR,
+            Self::ChartCandles(_, _) => DAY,
+            Self::AlerterStakeRewards(_, _) => 30 * DAY,
+            Self::PerpetualActiveAddresses(_) => 30 * DAY,
+            Self::PerpetualPriorityAddresses(_) => 2 * HOUR,
+            Self::PerpetualObserverCheckpoint(_, _) => 30 * DAY,
+            Self::PendingTransactions(_) | Self::TransactionCheckSchedule(_) => 30 * DAY,
+            Self::TransactionFeeEstimates(_) => 5 * YEAR,
             Self::ScanSafe(_, _, ttl) => *ttl,
         }
     }
@@ -148,38 +147,38 @@ impl CacheKey<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CacheKey, SECONDS_PER_DAY};
+    use super::{CacheKey, DAY, HOUR, MINUTE, YEAR};
 
     #[test]
     fn test_fetch_transaction() {
         let key = CacheKey::FetchTransaction("ethereum", "0x123");
         assert_eq!(key.key(), "fetch:transaction:ethereum:0x123");
-        assert_eq!(key.ttl(), 30 * SECONDS_PER_DAY);
+        assert_eq!(key.ttl(), 30 * DAY);
     }
 
     #[test]
     fn test_scan_safe() {
-        let key = CacheKey::ScanSafe("website", "example.com", 3600);
+        let key = CacheKey::ScanSafe("website", "example.com", HOUR);
         assert_eq!(key.key(), "scan:safe:website:example.com");
-        assert_eq!(key.ttl(), 3600);
+        assert_eq!(key.ttl(), HOUR);
     }
 
     #[test]
     fn test_fee_estimates_schema_and_retention() {
         assert_eq!(CacheKey::TransactionFeeEstimates("tron").key(), "transactions:fee_estimates:tron");
-        assert_eq!(CacheKey::TransactionFeeEstimates("tron").ttl(), 5 * 365 * SECONDS_PER_DAY);
+        assert_eq!(CacheKey::TransactionFeeEstimates("tron").ttl(), 5 * YEAR);
     }
 
     #[test]
     fn test_fiat_quote() {
         let key = CacheKey::FiatQuote(1, 2, "quote");
         assert_eq!(key.key(), "fiat:quote:1:2:quote");
-        assert_eq!(key.ttl(), 15 * 60);
+        assert_eq!(key.ttl(), 15 * MINUTE);
     }
 
     #[test]
     fn test_ip_checks_last_one_day() {
-        assert_eq!(CacheKey::ReferralIpCheck("1.1.1.1").ttl(), SECONDS_PER_DAY);
-        assert_eq!(CacheKey::FiatIpCheck("1.1.1.1").ttl(), SECONDS_PER_DAY);
+        assert_eq!(CacheKey::ReferralIpCheck("1.1.1.1").ttl(), DAY);
+        assert_eq!(CacheKey::FiatIpCheck("1.1.1.1").ttl(), DAY);
     }
 }

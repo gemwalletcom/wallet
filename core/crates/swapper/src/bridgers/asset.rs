@@ -4,16 +4,14 @@ use chain_primitives::checksum_address;
 use primitives::{
     AssetId, Chain,
     asset_constants::{
-        ARBITRUM_USDC_ASSET_ID, ARBITRUM_USDT_ASSET_ID, AVALANCHE_USDC_ASSET_ID, AVALANCHE_USDT_ASSET_ID, BASE_USDC_ASSET_ID, CELO_USDC_ASSET_ID, CELO_USDT_ASSET_ID, ETHEREUM_USDC_ASSET_ID, ETHEREUM_USDT_ASSET_ID, HYPEREVM_USDC_ASSET_ID,
-        LINEA_USDC_E_ASSET_ID, MANTLE_USDT0_ASSET_ID, OPTIMISM_USDC_ASSET_ID, OPTIMISM_USDT0_ASSET_ID, POLYGON_USDC_ASSET_ID, POLYGON_USDT_ASSET_ID, SMARTCHAIN_USDC_ASSET_ID, SMARTCHAIN_USDT_ASSET_ID, SOLANA_USDC_ASSET_ID,
-        SOLANA_USDT_ASSET_ID, TON_USDT_ASSET_ID, XLAYER_USDT_ASSET_ID, XRP_RLUSD_ASSET_ID,
+        ARBITRUM_USDC_ASSET_ID, ARBITRUM_USDT_ASSET_ID, AVALANCHE_USDC_ASSET_ID, AVALANCHE_USDT_ASSET_ID, BASE_USDC_ASSET_ID, ETHEREUM_USDC_ASSET_ID, ETHEREUM_USDT_ASSET_ID, HYPEREVM_USDC_ASSET_ID, LINEA_USDC_E_ASSET_ID,
+        MANTLE_USDT0_ASSET_ID, OPTIMISM_USDC_ASSET_ID, OPTIMISM_USDT0_ASSET_ID, POLYGON_USDC_ASSET_ID, POLYGON_USDT_ASSET_ID, SMARTCHAIN_USDC_ASSET_ID, SMARTCHAIN_USDT_ASSET_ID, SOLANA_USDC_ASSET_ID, SOLANA_USDT_ASSET_ID,
+        TON_USDT_ASSET_ID, XLAYER_USDT_ASSET_ID,
     },
     contract_constants::EVM_NATIVE_TOKEN_ADDRESS,
 };
 
-use num_bigint::BigUint;
-
-use crate::{SwapperChainAsset, SwapperError, cross_chain::VaultAddresses, hyperliquid::provider::spot::math::scale_units};
+use crate::{SwapperChainAsset, SwapperError, cross_chain::VaultAddresses};
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Network {
@@ -23,17 +21,15 @@ pub(super) struct Network {
     payout: Option<&'static str>,
 }
 
-pub(super) const NETWORKS: [Network; 22] = [
+pub(super) const NETWORKS: [Network; 20] = [
     Network::new(Chain::SmartChain, "BSC", "0xc1d13492285eb664951E201BF7C80c7c6318a1b5"),
     Network::new(Chain::Polygon, "POLYGON", "0xc1d13492285eb664951E201BF7C80c7c6318a1b5"),
     Network::new(Chain::Arbitrum, "ARBITRUM", "0xc1d13492285eb664951E201BF7C80c7c6318a1b5"),
     Network::new(Chain::AvalancheC, "AVALANCHE", "0xc1d13492285eb664951E201BF7C80c7c6318a1b5"),
     Network::new(Chain::Optimism, "OPTIMISM", "0xc1d13492285eb664951E201BF7C80c7c6318a1b5"),
     Network::new(Chain::Base, "BASE", "0xa18968Cc31232724F1DBD0D1e8d0b323D89F3501"),
-    Network::new(Chain::OpBNB, "opBNB", "0x8F957Ed3F969D7b6e5d6dF81e61A5Ff45F594dD1"),
     Network::new(Chain::Mantle, "MNT", "0xD1088D3376C2384D469d1c0d55D503695e1BE3E6"),
     Network::new(Chain::Linea, "LINEA", "0x8159891DFe9de7fC3bF1b665EB1aDda60F2aCd0e"),
-    Network::new(Chain::Celo, "CELO", "0xD1088D3376C2384D469d1c0d55D503695e1BE3E6"),
     Network::new(Chain::XLayer, "XLayer", "0xD1088D3376C2384D469d1c0d55D503695e1BE3E6"),
     Network::new(Chain::Sonic, "Sonic", "0x89A70b162bE7dBc8b5e7579066fA58190C48d693"),
     Network::new(Chain::Robinhood, "Robinhood", "0x89A70b162bE7dBc8b5e7579066fA58190C48d693"),
@@ -88,13 +84,6 @@ pub fn routers() -> impl Iterator<Item = (Chain, &'static str)> {
     NETWORKS.iter().filter_map(|network| network.router.map(|router| (network.chain, router)))
 }
 
-struct TokenDecimals {
-    asset: u32,
-    bridgers: u32,
-}
-
-static TOKEN_DECIMALS: LazyLock<Vec<(AssetId, TokenDecimals)>> = LazyLock::new(|| vec![(XRP_RLUSD_ASSET_ID.clone(), TokenDecimals { asset: 15, bridgers: 18 })]);
-
 static TOKENS: LazyLock<Vec<(AssetId, &'static str)>> = LazyLock::new(|| {
     vec![
         (AssetId::from_chain(Chain::SmartChain), "BNB(BSC)"),
@@ -114,13 +103,9 @@ static TOKENS: LazyLock<Vec<(AssetId, &'static str)>> = LazyLock::new(|| {
         (OPTIMISM_USDT0_ASSET_ID.clone(), "USDT(Optimism)"),
         (AssetId::from_chain(Chain::Base), "ETH(BASE)"),
         (BASE_USDC_ASSET_ID.clone(), "USDC(BASE)"),
-        (AssetId::from_chain(Chain::OpBNB), "BNB(opBNB)"),
         (MANTLE_USDT0_ASSET_ID.clone(), "USDT0(MNT)"),
         (AssetId::from_chain(Chain::Linea), "ETH(LINEA)"),
         (LINEA_USDC_E_ASSET_ID.clone(), "USDC(LINEA)"),
-        (AssetId::from_chain(Chain::Celo), "CELO"),
-        (CELO_USDC_ASSET_ID.clone(), "USDC(CELO)"),
-        (CELO_USDT_ASSET_ID.clone(), "USDT(CELO)"),
         (AssetId::from_chain(Chain::XLayer), "OKB(XLayer)"),
         (XLAYER_USDT_ASSET_ID.clone(), "USDT0(XLayer)"),
         (AssetId::from_chain(Chain::Sonic), "S(Sonic)"),
@@ -131,7 +116,6 @@ static TOKENS: LazyLock<Vec<(AssetId, &'static str)>> = LazyLock::new(|| {
         (AssetId::from_chain(Chain::Ton), "GRAM(TON)"),
         (TON_USDT_ASSET_ID.clone(), "USDT(TON)"),
         (AssetId::from_chain(Chain::Xrp), "XRP"),
-        (XRP_RLUSD_ASSET_ID.clone(), "RLUSD"),
         (AssetId::from_chain(Chain::Ethereum), "ETH"),
         (ETHEREUM_USDC_ASSET_ID.clone(), "USDC"),
         (ETHEREUM_USDT_ASSET_ID.clone(), "USDT(ERC20)"),
@@ -166,24 +150,6 @@ pub(super) fn get_asset_id(code: &str, address: &str) -> Option<AssetId> {
         .map(|id| AssetId::from(chain, id.token_id.as_ref().map(|_| address)))
 }
 
-fn token_decimals(asset_id: &AssetId) -> Option<&'static TokenDecimals> {
-    TOKEN_DECIMALS.iter().find(|(id, _)| id == asset_id).map(|(_, decimals)| decimals)
-}
-
-pub(super) fn get_asset_value(asset_id: &AssetId, value: BigUint) -> Option<BigUint> {
-    match token_decimals(asset_id) {
-        Some(decimals) => scale_units(value, decimals.bridgers, decimals.asset).ok(),
-        None => Some(value),
-    }
-}
-
-pub(super) fn get_bridgers_value(asset_id: &AssetId, value: BigUint) -> Result<BigUint, SwapperError> {
-    match token_decimals(asset_id) {
-        Some(decimals) => scale_units(value, decimals.asset, decimals.bridgers),
-        None => Ok(value),
-    }
-}
-
 pub(super) fn supported_assets() -> Vec<SwapperChainAsset> {
     NETWORKS
         .iter()
@@ -209,7 +175,7 @@ mod tests {
 
     #[test]
     fn test_network_from_source_chain() {
-        assert_eq!(Network::from_source_chain(Chain::OpBNB).unwrap().code, "opBNB");
+        assert_eq!(Network::from_source_chain(Chain::Mantle).unwrap().code, "MNT");
         assert_eq!(Network::from_source_chain(Chain::Bitcoin).unwrap_err(), SwapperError::NotSupportedChain);
         assert_eq!(Network::from_source_chain(Chain::Tron).unwrap_err(), SwapperError::NotSupportedChain);
     }
@@ -227,13 +193,5 @@ mod tests {
         assert_eq!(get_asset_id("SOLANA", &token_address(&SOLANA_USDC_ASSET_ID)), Some(SOLANA_USDC_ASSET_ID.clone()));
         assert_eq!(get_asset_id("SOLANA", &token_address(&SOLANA_USDC_ASSET_ID).to_lowercase()), None);
         assert_eq!(get_asset_id("BSC", &token_address(&ARBITRUM_USDC_ASSET_ID)), None);
-    }
-
-    #[test]
-    fn test_get_asset_value() {
-        assert_eq!(get_asset_value(&XRP_RLUSD_ASSET_ID, BigUint::from(10u64.pow(18))), Some(BigUint::from(10u64.pow(15))));
-        assert_eq!(get_asset_value(&AssetId::from_chain(Chain::Xrp), BigUint::from(1_000_000u64)), Some(BigUint::from(1_000_000u64)));
-        assert_eq!(get_bridgers_value(&XRP_RLUSD_ASSET_ID, BigUint::from(10u64.pow(15))).unwrap(), BigUint::from(10u64.pow(18)));
-        assert_eq!(get_bridgers_value(&AssetId::from_chain(Chain::Xrp), BigUint::from(1_000_000u64)).unwrap(), BigUint::from(1_000_000u64));
     }
 }

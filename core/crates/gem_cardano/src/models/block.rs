@@ -1,3 +1,4 @@
+use primitives::DateTime;
 use serde::{Deserialize, Serialize};
 use serde_serializers::deserialize_u64_from_str;
 
@@ -7,6 +8,7 @@ pub struct Block {
     pub number: u64,
     #[serde(deserialize_with = "deserialize_u64_from_str")]
     pub slot_no: u64,
+    pub forged_at: DateTime,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

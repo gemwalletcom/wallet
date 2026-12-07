@@ -102,7 +102,7 @@ impl PricesUpdater {
 
             let assets_by_id: HashMap<String, PriceProviderAsset> = known.iter().map(|a| (a.mapping.asset_id.to_string(), (*a).clone())).collect();
             let prices: Vec<AssetPriceFull> = assets_by_id.values().cloned().map(|a| AssetPriceFull::from_provider_asset(a, provider)).collect();
-            saved += self.price_client.save_prices(provider, &prices).await?;
+            saved += self.price_client.save_prices(&prices).await?;
         }
 
         info_with_fields!("update prices assets", provider = provider.id(), saved = saved, queued_for_fetch = queued);

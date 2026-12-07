@@ -3,7 +3,7 @@ use std::error::Error;
 use gem_client::{Client, ClientExt};
 use primitives::Chain;
 
-use crate::models::{Account, AssetDetails, BlockResponse, BlockTransactionIds, TransactionBroadcast, TransactionStatus, TransactionsParams};
+use crate::models::{Account, AssetDetails, BlockResponse, BlockTransactionIds, NodeStatus, TransactionBroadcast, TransactionStatus, TransactionsParams};
 use crate::rpc::target::AlgorandTarget;
 
 #[derive(Debug)]
@@ -39,6 +39,10 @@ impl<C: Client> AlgorandClient<C> {
 
     pub async fn get_transactions_params(&self) -> Result<TransactionsParams, Box<dyn Error + Send + Sync>> {
         Ok(self.client.get(AlgorandTarget::GetTransactionsParams).await?)
+    }
+
+    pub async fn get_status(&self) -> Result<NodeStatus, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.get(AlgorandTarget::GetStatus).await?)
     }
 
     pub async fn broadcast_transaction(&self, data: &str) -> Result<TransactionBroadcast, Box<dyn Error + Send + Sync>> {

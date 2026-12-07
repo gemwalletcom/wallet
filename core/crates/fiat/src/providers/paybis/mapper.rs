@@ -36,6 +36,8 @@ fn map_symbol_to_asset_id(symbol: &str) -> Option<AssetId> {
         "USDC-SOL" => Some(SOLANA_USDC_ASSET_ID.clone()),
         "USDT-SOL" => Some(SOLANA_USDT_ASSET_ID.clone()),
         "BONK-SOL" => Some(AssetId::token(Chain::Solana, "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263")),
+        "TRUMP" => Some(AssetId::token(Chain::Solana, "6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN")),
+        "MELANIA" => Some(AssetId::token(Chain::Solana, "FUAfBo2jgks6gB4Z4LfZkqSZgzNucisEHqnNebaRxM1P")),
         "USDT-TRC20" => Some(TRON_USDT_ASSET_ID.clone()),
         "BNB" | "BNBSC" => Some(AssetId::from_chain(Chain::SmartChain)),
         "CAKE" => Some(AssetId::token(Chain::SmartChain, "0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82")),
@@ -258,6 +260,8 @@ mod tests {
         assert_eq!(map_symbol_to_asset_id("BNBSC"), Some(AssetId::from_chain(Chain::SmartChain)));
 
         assert_eq!(map_symbol_to_asset_id("ETH-BASE"), Some(AssetId::from_chain(Chain::Base)));
+        assert_eq!(map_symbol_to_asset_id("TRUMP"), Some(AssetId::token(Chain::Solana, "6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN")));
+        assert_eq!(map_symbol_to_asset_id("MELANIA"), Some(AssetId::token(Chain::Solana, "FUAfBo2jgks6gB4Z4LfZkqSZgzNucisEHqnNebaRxM1P")));
 
         assert_eq!(map_symbol_to_asset_id("UNKNOWN"), None);
     }

@@ -4,6 +4,7 @@ use alloy_primitives::hex;
 use num_bigint::BigInt;
 use num_traits::Num;
 use primitives::{EVMChain, FeeRate, TransactionInputType, TransactionLoadInput, TransactionLoadMetadata, fee::FeePriority, fee::GasPriceType};
+use serde_serializers::u64_from_str;
 
 use crate::constants::TRANSFER_GAS_LIMIT;
 use crate::fee_calculator::FeeCalculator;
@@ -19,9 +20,9 @@ pub fn bytes_to_hex_string(data: &[u8]) -> String {
     format!("0x{}", hex::encode(data))
 }
 
-pub fn map_transaction_preload(nonce: u64, chain_id: String) -> Result<TransactionLoadMetadata, Box<dyn std::error::Error + Send + Sync>> {
+pub fn map_transaction_preload(transaction_count: &str, chain_id: String) -> Result<TransactionLoadMetadata, Box<dyn std::error::Error + Send + Sync>> {
     Ok(TransactionLoadMetadata::Evm {
-        nonce,
+        nonce: u64_from_str(transaction_count)?,
         chain_id: chain_id.parse::<u64>()?,
         contract_call: None,
     })
@@ -74,7 +75,7 @@ mod tests {
     fn test_map_transaction_preload() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let chain_id = "1".to_string();
 
-        let result = map_transaction_preload(10, chain_id)?;
+        let result = map_transaction_preload("0xa", chain_id)?;
 
         match result {
             TransactionLoadMetadata::Evm { nonce, chain_id, contract_call } => {
@@ -92,7 +93,7 @@ mod tests {
     fn test_map_transaction_preload_invalid_chain_id() {
         let chain_id_hex = "invalid".to_string();
 
-        let result = map_transaction_preload(1, chain_id_hex);
+        let result = map_transaction_preload("0x1", chain_id_hex);
 
         assert!(result.is_err());
     }

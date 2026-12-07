@@ -11,7 +11,10 @@ use crate::{
     address::TronAddress,
     models::TronRpcError,
     provider::balances_mapper::{map_balance_staking, map_coin_balance, map_token_balance},
-    rpc::{TronProvider, trongrid::mapper::TronGridMapper},
+    rpc::{
+        TronAccountProvider, TronProvider,
+        trongrid::{client::TronGridClient, mapper::TronGridMapper, model::TronGridAccount},
+    },
 };
 
 #[async_trait]
@@ -29,13 +32,13 @@ impl<C: Client> ChainBalances for TronProvider<C> {
             .map(|token_id| {
                 let parameter = parameter.clone();
                 async move {
-                    let balance_hex = match self.trigger_constant_contract(&token_id, "balanceOf(address)", &parameter).await {
-                        Ok(balance_hex) => balance_hex,
+                    let response = match self.trigger_constant_contract(&token_id, "balanceOf(address)", &parameter).await {
+                        Ok(response) => response,
                         Err(error) if error.downcast_ref::<TronRpcError>().is_some() => return Ok(None),
                         Err(error) => return Err(error),
                     };
                     let asset_id = AssetId::from(self.get_chain(), Some(token_id));
-                    map_token_balance(&balance_hex, asset_id).map(Some)
+                    map_token_balance(response.get_constant_result()?, asset_id).map(Some)
                 }
             })
             .collect();
@@ -60,6 +63,13 @@ impl<C: Client> ChainBalances for TronProvider<C> {
 
     async fn get_balance_assets(&self, address: String) -> Result<Option<Vec<AssetBalance>>, Box<dyn Error + Send + Sync>> {
         Ok(Some(self.get_indexer_accounts(&address).await?.into_iter().next().map(TronGridMapper::map_asset_balances).unwrap_or_default()))
+    }
+}
+
+#[async_trait]
+impl<C: Client> TronAccountProvider for TronGridClient<C> {
+    async fn get_accounts_by_address(&self, address: &str) -> Result<Vec<TronGridAccount>, Box<dyn Error + Send + Sync>> {
+        Ok(self.get_accounts(address).await?.data)
     }
 }
 

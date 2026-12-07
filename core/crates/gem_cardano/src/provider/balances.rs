@@ -11,8 +11,7 @@ use crate::rpc::client::CardanoClient;
 #[async_trait]
 impl<C: Client> ChainBalances for CardanoClient<C> {
     async fn get_balance_coin(&self, address: String) -> Result<AssetBalance, Box<dyn Error + Sync + Send>> {
-        let balance = self.get_balance(&address).await?;
-        Ok(map_balance_coin(balance, self.get_chain()))
+        Ok(map_balance_coin(self.get_balance(&address).await?, self.get_chain()))
     }
 }
 

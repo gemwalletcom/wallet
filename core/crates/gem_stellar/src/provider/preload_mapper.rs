@@ -1,4 +1,5 @@
 use crate::models::swap::StellarSwapData;
+use crate::models::{AccountEmpty, AccountResult};
 use num_bigint::BigInt;
 use primitives::{AssetId, Chain, FeeOption, TransactionFee, TransactionInputType, TransactionLoadData, TransactionLoadInput, swap::SwapQuoteDataType};
 use std::error::Error;
@@ -16,11 +17,26 @@ pub fn map_transaction_load(input: TransactionLoadInput) -> Result<TransactionLo
     Ok(TransactionLoadData { fee, metadata: input.metadata })
 }
 
+pub fn map_destination_exists(destination: Option<AccountResult<AccountEmpty>>) -> bool {
+    match destination {
+        Some(AccountResult::Found(account)) => account.id.is_some(),
+        Some(AccountResult::NotFound) | None => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use num_bigint::BigUint;
     use primitives::{Asset, Chain, GasPriceType, SwapProvider, TransactionInputType, TransactionLoadMetadata, TransactionSwapReferralFee, swap::SwapData};
+
+    #[test]
+    fn test_map_destination_exists() {
+        assert!(map_destination_exists(Some(AccountResult::Found(AccountEmpty { id: Some("GFUNDED".to_string()) }))));
+        assert!(!map_destination_exists(Some(AccountResult::Found(AccountEmpty { id: None }))));
+        assert!(!map_destination_exists(Some(AccountResult::NotFound)));
+        assert!(!map_destination_exists(None));
+    }
 
     #[test]
     fn test_map_transaction_load_destination_exists() {

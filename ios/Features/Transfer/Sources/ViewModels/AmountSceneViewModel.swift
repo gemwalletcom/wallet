@@ -14,6 +14,7 @@ import struct Gemstone.GemAmountSession
 import enum Gemstone.GemAmountType
 import enum Gemstone.GemInfoAction
 import enum Gemstone.GemInfoTopic
+import struct Gemstone.GemPickerOption
 import struct Gemstone.GemTransferData
 import struct Gemstone.GemValidatorRow
 import func Gemstone.newAmountSession
@@ -250,7 +251,7 @@ extension AmountSceneViewModel {
         )
     }
 
-    public func onChangeLeverage(_: LeverageOption, _ leverage: LeverageOption) {
+    public func onChangeLeverage(_: GemPickerOption, _ leverage: GemPickerOption) {
         perpetual?.onChangeLeverage(leverage.value)
         refreshEntry()
     }

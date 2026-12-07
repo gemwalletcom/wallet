@@ -6,18 +6,20 @@ use async_trait::async_trait;
 use chain_traits::ChainBalances;
 use primitives::AssetBalance;
 
+use crate::SUI_COIN_TYPE_FULL;
 use crate::provider::balances_mapper::{map_assets_balances, map_balance_coin, map_balance_staking, map_balance_tokens};
 use crate::rpc::SuiProvider;
+use crate::rpc::mapper::{map_balance, map_balances};
 
 #[cfg(feature = "rpc")]
 #[async_trait]
 impl ChainBalances for SuiProvider {
     async fn get_balance_coin(&self, address: String) -> Result<AssetBalance, Box<dyn Error + Sync + Send>> {
-        Ok(map_balance_coin(self.get_balance(address).await?))
+        Ok(map_balance_coin(map_balance(self.get_balance(&address, SUI_COIN_TYPE_FULL).await?, SUI_COIN_TYPE_FULL)))
     }
 
     async fn get_balance_tokens(&self, address: String, token_ids: Vec<String>) -> Result<Vec<AssetBalance>, Box<dyn Error + Sync + Send>> {
-        Ok(map_balance_tokens(self.get_all_balances(address).await?, token_ids))
+        Ok(map_balance_tokens(map_balances(self.get_all_balances(address).await?)?, token_ids))
     }
 
     async fn get_balance_staking(&self, address: String) -> Result<Option<AssetBalance>, Box<dyn Error + Sync + Send>> {
@@ -25,7 +27,7 @@ impl ChainBalances for SuiProvider {
     }
 
     async fn get_balance_assets(&self, address: String) -> Result<Option<Vec<AssetBalance>>, Box<dyn Error + Send + Sync>> {
-        Ok(Some(map_assets_balances(self.get_all_balances(address).await?)))
+        Ok(Some(map_assets_balances(map_balances(self.get_all_balances(address).await?)?)))
     }
 }
 

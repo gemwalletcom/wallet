@@ -30,12 +30,6 @@ use crate::config::HypercoreConfig;
 use crate::models::info::{CandleSnapshotRequest, InfoRequest};
 use crate::rpc::target::HyperCoreTarget;
 
-pub(crate) const AGENT_OWNER_CACHE_PREFIX: &str = "hypercore_agent_owner_";
-
-pub(crate) fn agent_owner_cache_key(agent_address: &str) -> String {
-    format!("{AGENT_OWNER_CACHE_PREFIX}{}", agent_address.to_lowercase())
-}
-
 pub struct HyperCoreClient<C: Client> {
     client: C,
     pub chain: Chain,

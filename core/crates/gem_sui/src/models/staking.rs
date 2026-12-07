@@ -5,12 +5,24 @@ use serde_serializers::deserialize_biguint_from_str;
 use serde_serializers::{deserialize_option_biguint_from_str, deserialize_u64_from_str};
 
 #[cfg(feature = "rpc")]
+use crate::types::Address;
+
+#[cfg(feature = "rpc")]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SuiStakeDelegation {
     pub validator_address: String,
     pub staking_pool: String,
     pub stakes: Vec<SuiStake>,
+}
+
+#[cfg(feature = "rpc")]
+#[derive(Debug, Deserialize)]
+pub(crate) struct StakedSuiObject {
+    pub(crate) id: Address,
+    pub(crate) pool_id: Address,
+    pub(crate) stake_activation_epoch: u64,
+    pub(crate) principal: u64,
 }
 
 #[derive(Debug, Clone)]

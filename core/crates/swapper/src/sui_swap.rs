@@ -5,11 +5,12 @@ use crate::{
 };
 use futures::future::join_all;
 use gem_sui::{
-    EMPTY_ADDRESS, ESTIMATION_GAS_BUDGET, SUI_COIN_TYPE, SUI_COIN_TYPE_FULL, SuiClient,
+    EMPTY_ADDRESS, SUI_COIN_TYPE, SUI_COIN_TYPE_FULL, SuiClient,
     address::SuiAddress,
     coin_type_matches, full_coin_type, is_sui_coin,
-    models::TxOutput,
-    tx_builder::{Argument, ObjectResolver, TransactionBuilder},
+    models::{InspectResult, TxOutput},
+    rpc::mapper::map_inspect_result,
+    tx_builder::{Argument, ObjectResolver, TransactionBuilder, TransactionBuilderInput},
     types::{Address, ObjectInput, TransactionKind},
 };
 use num_bigint::BigUint;
@@ -64,8 +65,13 @@ pub(crate) async fn lookup_pools<Probe>(client: &SuiClient, lookups: Vec<(Probe,
         .collect()
 }
 
+pub(crate) async fn inspect_transaction(client: &SuiClient, transaction: &[u8]) -> Result<InspectResult, SwapperError> {
+    let response = client.inspect_transaction_block(EMPTY_ADDRESS, transaction).await.map_err(SwapperError::compute_quote_error)?;
+    Ok(map_inspect_result(response))
+}
+
 async fn lookup_pool_id(client: &SuiClient, transaction: &[u8], (module, function, code): MoveAbort<'_>) -> Result<Option<String>, SwapperError> {
-    let result = client.inspect_transaction_block(EMPTY_ADDRESS, transaction).await.map_err(SwapperError::compute_quote_error)?;
+    let result = inspect_transaction(client, transaction).await?;
     if let Some(error) = result.error.as_deref() {
         return if is_move_abort(error, (module, function, code)) {
             Ok(None)
@@ -92,17 +98,17 @@ pub(crate) fn upgraded_error(provider: &str) -> SwapperError {
     SwapperError::TransactionError(format!("{provider} was upgraded since this app was built; on-chain {provider} quotes are temporarily unavailable."))
 }
 
-pub(crate) async fn build_quote_data(client: &SuiClient, gas_coin_total: Option<u64>, build_transaction: impl Fn(u64) -> Result<TxOutput, SwapperError>) -> Result<SwapperQuoteData, SwapperError> {
-    let estimate = build_transaction(ESTIMATION_GAS_BUDGET)?;
-    let gas = client.estimate_gas(&estimate.base64_encoded(), gas_coin_total).await.map_err(SwapperError::transaction_error)?;
-    if gas.status.status != "success" {
-        let detail = gas.status.error.as_deref().unwrap_or("no details available");
-        return Err(SwapperError::TransactionError(format!("Sui swap simulation failed: {detail}")));
-    }
+pub(crate) async fn build_quote_data(client: &SuiClient, quote: &Quote, transaction: &TransactionBuilderInput, build_transaction: impl Fn(u64) -> Result<TxOutput, SwapperError>) -> Result<SwapperQuoteData, SwapperError> {
+    let sui_spent = if quote.request.from_asset.asset_id().is_native() { quote.from_value_u64()? } else { 0 };
+    let gas_room = transaction.gas_coin_total.unwrap_or_default().saturating_add(transaction.address_balance).saturating_sub(sui_spent);
+    let gas = client
+        .estimate_gas_within(gas_room, transaction.gas_coin_total, |gas_budget| Ok(build_transaction(gas_budget)?.base64_encoded()))
+        .await
+        .map_err(SwapperError::transaction_error)?;
+    let gas_budget = gas.budget_within(gas_room);
+    let output = build_transaction(gas_budget)?;
 
-    let output = build_transaction(gas.budget)?;
-
-    Ok(SwapperQuoteData::new_contract(String::new(), BigUint::from(0u64), output.base64_encoded(), None, Some(gas.budget.to_string())))
+    Ok(SwapperQuoteData::new_contract(String::new(), BigUint::from(0u64), output.base64_encoded(), None, Some(gas_budget.to_string())))
 }
 
 pub(crate) fn pay_referral_fee(txb: &mut TransactionBuilder, input_coin: Argument, fee: u64, referral_fee: &ReferralFee) -> Result<Argument, SwapperError> {

@@ -1,9 +1,4 @@
 {
-    "block_header": {
-        "raw_data": {
-            "number": 82834891
-        }
-    },
     "transactions": [
         {
             "ret": [

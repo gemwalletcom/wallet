@@ -29,7 +29,7 @@ impl NodeTelemetry {
     pub(super) fn log_node_switch(chain: Chain, previous: &Url, switch: &NodeSwitchResult<'_>) {
         let chain = chain.as_ref();
         let observation = &switch.observation;
-        let latency = DurationMs(observation.latency);
+        let duration = DurationMs(observation.latency);
         let (latest, current) = match &observation.state {
             NodeStatusState::Healthy(status) => (status.latest_block_number, if status.in_sync { None } else { status.current_block_number }),
             NodeStatusState::Error { .. } => (None, None),
@@ -43,7 +43,7 @@ impl NodeTelemetry {
             "Node switch",
             chain,
             [("new_host", observation.url.host()), ("old_host", previous.host()), ("reason", reason)],
-            &latency,
+            &duration,
             latest,
             current,
             info_with_fields_impl,
@@ -60,7 +60,7 @@ impl NodeTelemetry {
 }
 
 fn log_observation(message: &'static str, chain: &str, observation: &NodeStatusObservation, sink: impl Fn(&'static str, &[(&str, &dyn Display)])) {
-    let latency = DurationMs(observation.latency);
+    let duration = DurationMs(observation.latency);
     match &observation.state {
         NodeStatusState::Healthy(status) => {
             let mut fields = vec![("host", observation.url.host())];
@@ -68,7 +68,7 @@ fn log_observation(message: &'static str, chain: &str, observation: &NodeStatusO
                 fields.push(("in_sync", "false".to_string()));
             }
             let current = if status.in_sync { None } else { status.current_block_number };
-            emit_event(message, chain, fields, &latency, status.latest_block_number, current, sink);
+            emit_event(message, chain, fields, &duration, status.latest_block_number, current, sink);
         }
         NodeStatusState::Error { message: error } => {
             let fields = [
@@ -76,12 +76,12 @@ fn log_observation(message: &'static str, chain: &str, observation: &NodeStatusO
                 ("error_type", observation.monitor_error.as_ref().to_string()),
                 ("error", format!("{}: {error}", observation.monitor_error)),
             ];
-            emit_event(message, chain, fields, &latency, None, None, sink);
+            emit_event(message, chain, fields, &duration, None, None, sink);
         }
     }
 }
 
-fn emit_event<I>(message: &'static str, chain: &str, fields: I, latency: &DurationMs, latest: Option<u64>, current: Option<u64>, sink: impl Fn(&'static str, &[(&str, &dyn Display)]))
+fn emit_event<I>(message: &'static str, chain: &str, fields: I, duration: &DurationMs, latest: Option<u64>, current: Option<u64>, sink: impl Fn(&'static str, &[(&str, &dyn Display)]))
 where
     I: IntoIterator<Item = (&'static str, String)>,
 {
@@ -96,7 +96,7 @@ where
 
     let mut display: Vec<(&str, &dyn Display)> = Vec::with_capacity(values.len() + 2);
     display.push(("chain", &chain));
-    display.push(("latency", latency));
+    display.push(("duration", duration));
     for (key, value) in &values {
         display.push((*key, value));
     }

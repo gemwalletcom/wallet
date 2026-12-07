@@ -14,8 +14,10 @@ pub const SUI_UNSTAKE_EVENT: &str = "0x3::validator::UnstakingRequestEvent";
 pub const DEEPBOOK_ORDER_FILLED_EVENT: &str = "0x2c8d603bc51326b8c13cef9dd07031a408a48dddb541963357661df5d3204809::order_info::OrderFilled";
 
 #[cfg(feature = "rpc")]
-pub(crate) const TRANSFER_GAS_UNITS: u64 = 3_000;
+pub(crate) const TRANSFER_GAS_UNITS: u64 = 1_000;
 #[cfg(feature = "rpc")]
-pub(crate) const TOKEN_TRANSFER_GAS_UNITS: u64 = 5_000;
+pub(crate) const TOKEN_TRANSFER_GAS_UNITS: u64 = 1_000;
 #[cfg(feature = "rpc")]
 pub(crate) const SWAP_GAS_UNITS: u64 = 10_000;
+#[cfg(feature = "rpc")]
+pub(crate) const COIN_OBJECT_STORAGE_COST: u64 = 988_000;

@@ -71,7 +71,7 @@ impl<C: Client> ChainProvider for TronProvider<C> {
 #[async_trait]
 impl<C: Client> ChainTraits for TronProvider<C> {
     async fn get_transaction_fee_estimates(&self) -> Result<TransactionFeeEstimates, Box<dyn Error + Sync + Send>> {
-        map_transaction_fee_estimates(&self.get_chain_parameters().await?)
+        map_transaction_fee_estimates(&self.get_chain_parameters().await?.chain_parameter)
     }
 }
 impl<C: Client> ChainAccount for TronProvider<C> {}

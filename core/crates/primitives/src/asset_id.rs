@@ -3,7 +3,12 @@ use std::fmt;
 use num_bigint::BigUint;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 
-use crate::{Asset, AssetSubtype, ChainType, EVMChain, EvmNativeCurrency, asset_constants::HYPERCORE_SPOT_HYPE_TOKEN_ID, chain::Chain, known_assets};
+use crate::{
+    Asset, AssetSubtype, ChainType, EVMChain, EvmNativeCurrency,
+    asset_constants::{HYPERCORE_SPOT_HYPE_TOKEN_ID, HYPERCORE_SPOT_USDC_ASSET_ID, TEMPO_PATHUSD_ASSET_ID},
+    chain::Chain,
+    known_assets,
+};
 
 pub const CHAIN_SEPARATOR: &str = "_";
 pub const TOKEN_ID_SEPARATOR: &str = "::";
@@ -153,6 +158,17 @@ impl AssetId {
         }
     }
 
+    pub fn fee_asset_id(&self) -> AssetId {
+        match self.chain {
+            Chain::Tempo => match self.is_native() {
+                true => TEMPO_PATHUSD_ASSET_ID.clone(),
+                false => self.clone(),
+            },
+            Chain::HyperCore => HYPERCORE_SPOT_USDC_ASSET_ID.clone(),
+            _ => AssetId::from_chain(self.chain),
+        }
+    }
+
     pub fn is_native_mirror(&self) -> bool {
         self.native_mirror_exponent().is_some()
     }
@@ -218,13 +234,22 @@ impl AssetIdVecExt for Vec<AssetId> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::asset_constants::{ARC_EURC_ASSET_ID, ARC_USDC_ASSET_ID, ETHEREUM_USDT_ASSET_ID, ETHEREUM_USDT_TOKEN_ID, HYPERCORE_SPOT_HYPE_ASSET_ID, HYPERCORE_SPOT_USDC_ASSET_ID, STABLE_USDT0_ASSET_ID, STELLAR_USDC_ASSET_ID};
+    use crate::asset_constants::{ARC_EURC_ASSET_ID, ARC_USDC_ASSET_ID, ETHEREUM_USDT_ASSET_ID, ETHEREUM_USDT_TOKEN_ID, HYPERCORE_SPOT_HYPE_ASSET_ID, STABLE_USDT0_ASSET_ID, STELLAR_USDC_ASSET_ID, TEMPO_USDT0_ASSET_ID};
 
     #[test]
     fn test_price_scale() {
         assert_eq!(AssetId::from_chain(Chain::Lightning).price_scale(), 100_000_000.0);
         assert_eq!(AssetId::from_chain(Chain::Bitcoin).price_scale(), 1.0);
         assert_eq!(AssetId::from_token(Chain::Lightning, "token").price_scale(), 1.0);
+    }
+
+    #[test]
+    fn test_fee_asset_id() {
+        assert_eq!(ETHEREUM_USDT_ASSET_ID.fee_asset_id(), AssetId::from_chain(Chain::Ethereum));
+        assert_eq!(AssetId::from_chain(Chain::Bitcoin).fee_asset_id(), AssetId::from_chain(Chain::Bitcoin));
+        assert_eq!(TEMPO_USDT0_ASSET_ID.fee_asset_id(), TEMPO_USDT0_ASSET_ID.clone(), "Tempo charges the fee in the token it moves");
+        assert_eq!(AssetId::from_chain(Chain::Tempo).fee_asset_id(), TEMPO_PATHUSD_ASSET_ID.clone(), "Tempo has no chain coin and defaults to pathUSD");
+        assert_eq!(AssetId::from_chain(Chain::HyperCore).fee_asset_id(), HYPERCORE_SPOT_USDC_ASSET_ID.clone(), "HyperCore charges its fees in spot USDC");
     }
 
     #[test]

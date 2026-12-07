@@ -7,7 +7,7 @@ use chain_primitives::{BalanceDiff, SwapMapper};
 use num_bigint::{BigInt, BigUint};
 use num_traits::Zero;
 use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
-use primitives::{AssetId, Chain, DateTime, SwapProvider, Transaction as PrimitivesTransaction, TransactionState, TransactionSwapReferralFee, TransactionType, swap::APTOS_REFERRAL_ADDRESS};
+use primitives::{Address, AssetId, Chain, DateTime, SwapProvider, Transaction as PrimitivesTransaction, TransactionState, TransactionSwapReferralFee, TransactionType, swap::APTOS_REFERRAL_ADDRESS};
 use std::collections::HashSet;
 use std::error::Error;
 
@@ -34,8 +34,8 @@ struct PanoraFeeIntegratorEventData {
     token_amount: BigUint,
 }
 
-fn map_referral_fee(events: &[Event], chain: Chain, sender: &str) -> Option<TransactionSwapReferralFee> {
-    if sender == APTOS_REFERRAL_ADDRESS {
+fn map_referral_fee(events: &[Event], chain: Chain, sender: &AccountAddress) -> Option<TransactionSwapReferralFee> {
+    if *sender == AccountAddress::from_hex(APTOS_REFERRAL_ADDRESS).ok()? {
         return None;
     }
     events
@@ -88,7 +88,7 @@ pub fn map_transactions(transactions: Vec<Transaction>) -> Vec<PrimitivesTransac
 
 struct TransactionMeta {
     hash: String,
-    sender: String,
+    sender: AccountAddress,
     state: TransactionState,
     fee: BigUint,
     created_at: DateTime,
@@ -96,7 +96,7 @@ struct TransactionMeta {
 
 fn extract_meta(transaction: &Transaction) -> Option<TransactionMeta> {
     let hash = transaction.hash.clone().unwrap_or_default();
-    let sender = transaction.sender.clone().unwrap_or_default();
+    let sender = AccountAddress::from_hex(transaction.sender.as_deref()?).ok()?;
     let state = if transaction.success { TransactionState::Confirmed } else { TransactionState::Failed };
     let gas_used = BigUint::from(transaction.gas_used.unwrap_or_default());
     let gas_unit_price = BigUint::from(transaction.gas_unit_price.unwrap_or_default());
@@ -114,11 +114,10 @@ fn called_contract(transaction: &Transaction) -> Option<String> {
     transaction.payload.as_ref()?.function.as_deref()?.split("::").next().filter(|address| !address.is_empty()).map(str::to_string)
 }
 
-fn map_hyperion_swap(events: &[Event], chain: Chain, sender: &str) -> Option<(Vec<BalanceDiff>, Option<TransactionSwapReferralFee>)> {
+fn map_hyperion_swap(events: &[Event], chain: Chain, owner: &AccountAddress) -> Option<(Vec<BalanceDiff>, Option<TransactionSwapReferralFee>)> {
     let pool_swaps = events.iter().filter_map(Event::hyperion_pool_swap).collect::<Vec<_>>();
     let token_in = pool_swaps.first()?.from_token.inner.clone();
     let token_out = pool_swaps.last()?.to_token.inner.clone();
-    let owner = AccountAddress::from_hex(sender).ok()?;
     let input_store = owner.primary_store(&AccountAddress::from_hex(&token_in).ok()?);
     let output_store = owner.primary_store(&AccountAddress::from_hex(&token_out).ok()?);
 
@@ -126,7 +125,7 @@ fn map_hyperion_swap(events: &[Event], chain: Chain, sender: &str) -> Option<(Ve
     let referral_fee = events
         .iter()
         .filter_map(Event::hyperion_third_party_swap)
-        .find(|data| owner != referral_address && AccountAddress::from_hex(&data.third_party_receiver).ok().as_ref() == Some(&referral_address))
+        .find(|data| *owner != referral_address && AccountAddress::from_hex(&data.third_party_receiver).ok().as_ref() == Some(&referral_address))
         .map(|data| TransactionSwapReferralFee {
             asset_id: map_token_address_to_asset_id(chain, &data.token_in.inner),
             value: data.third_party_fee,
@@ -217,12 +216,26 @@ fn build_swap_transaction(meta: TransactionMeta, contract: Option<String>, chain
 
     Some(PrimitivesTransaction {
         contract,
-        ..build_transaction(meta, asset_id, chain.as_asset_id(), to, swap.from_value, TransactionType::Swap, metadata)
+        ..build_transaction(meta, asset_id, chain.as_asset_id(), &to, swap.from_value, TransactionType::Swap, metadata)
     })
 }
 
-fn build_transaction(meta: TransactionMeta, asset_id: AssetId, fee_asset_id: AssetId, to: String, value: BigUint, transaction_type: TransactionType, metadata: Option<serde_json::Value>) -> PrimitivesTransaction {
-    PrimitivesTransaction::new(meta.hash, asset_id, meta.sender, to, None, transaction_type, meta.state, meta.fee, fee_asset_id, value, None, metadata, meta.created_at)
+fn build_transaction(meta: TransactionMeta, asset_id: AssetId, fee_asset_id: AssetId, to: &AccountAddress, value: BigUint, transaction_type: TransactionType, metadata: Option<serde_json::Value>) -> PrimitivesTransaction {
+    PrimitivesTransaction::new(
+        meta.hash,
+        asset_id,
+        meta.sender.encode(),
+        to.encode(),
+        None,
+        transaction_type,
+        meta.state,
+        meta.fee,
+        fee_asset_id,
+        value,
+        None,
+        metadata,
+        meta.created_at,
+    )
 }
 
 fn map_batch_transfer(meta: TransactionMeta, payload: &TransactionPayload, events: &[Event], chain: Chain) -> Option<PrimitivesTransaction> {
@@ -230,23 +243,25 @@ fn map_batch_transfer(meta: TransactionMeta, payload: &TransactionPayload, event
     let asset_metadata = AccountAddress::from_hex(asset_address).ok()?;
     let asset_id = map_token_address_to_asset_id(chain, asset_address);
     let recipients: Vec<String> = serde_json::from_value(payload.arguments.get(1)?.clone()).ok()?;
-    let mut stores = HashSet::new();
-    let asset_transfers = recipients
-        .into_iter()
-        .filter_map(|to| Some((AccountAddress::from_hex(&to).ok()?.primary_store(&asset_metadata), to)))
-        .filter(|(store, _)| stores.insert(store.clone()))
-        .filter_map(|(store, to)| {
-            let value = fungible_store_change(events, &store).to_biguint().filter(|value| !value.is_zero())?;
-            Some(TransactionAssetTransfer {
-                asset_id: asset_id.clone(),
-                from: meta.sender.clone(),
-                to,
-                value,
-            })
-        })
+    let mut unique_recipients = HashSet::new();
+    let transfers = recipients
+        .iter()
+        .filter_map(|to| AccountAddress::from_hex(to).ok())
+        .filter(|to| unique_recipients.insert(to.clone()))
+        .filter_map(|to| Some((to.clone(), fungible_store_change(events, &to.primary_store(&asset_metadata)).to_biguint().filter(|value| !value.is_zero())?)))
         .collect::<Vec<_>>();
-    let (transfer, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(asset_transfers)?;
-    Some(build_transaction(meta, transfer.asset_id, chain.as_asset_id(), transfer.to, transfer.value, TransactionType::Transfer, metadata))
+    let (to, value) = transfers.first()?.clone();
+    let asset_transfers = transfers
+        .into_iter()
+        .map(|(to, value)| TransactionAssetTransfer {
+            asset_id: asset_id.clone(),
+            from: meta.sender.encode(),
+            to: to.encode(),
+            value,
+        })
+        .collect();
+    let (_, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(asset_transfers)?;
+    Some(build_transaction(meta, asset_id, chain.as_asset_id(), &to, value, TransactionType::Transfer, metadata))
 }
 
 pub fn map_transaction(transaction: Transaction) -> Option<PrimitivesTransaction> {
@@ -260,21 +275,22 @@ pub fn map_transaction(transaction: Transaction) -> Option<PrimitivesTransaction
     }
 
     for event in &events {
-        match event.event_type.as_str() {
+        let (pool_address, value, transaction_type) = match event.event_type.as_str() {
             DELEGATION_POOL_ADD_STAKE_EVENT => {
                 let data: DelegationPoolAddStakeData = serde_json::from_value(event.data.clone()?).ok()?;
-                return Some(build_transaction(meta, asset_id.clone(), asset_id, data.pool_address, data.amount_added, TransactionType::StakeDelegate, None));
+                (data.pool_address, data.amount_added, TransactionType::StakeDelegate)
             }
             DELEGATION_POOL_UNLOCK_STAKE_EVENT => {
                 let data: DelegationPoolUnlockStakeData = serde_json::from_value(event.data.clone()?).ok()?;
-                return Some(build_transaction(meta, asset_id.clone(), asset_id, data.pool_address, data.amount_unlocked, TransactionType::StakeUndelegate, None));
+                (data.pool_address, data.amount_unlocked, TransactionType::StakeUndelegate)
             }
             DELEGATION_POOL_WITHDRAW_STAKE_EVENT => {
                 let data: DelegationPoolWithdrawStakeData = serde_json::from_value(event.data.clone()?).ok()?;
-                return Some(build_transaction(meta, asset_id.clone(), asset_id, data.pool_address, data.amount_withdrawn, TransactionType::StakeWithdraw, None));
+                (data.pool_address, data.amount_withdrawn, TransactionType::StakeWithdraw)
             }
-            _ => {}
-        }
+            _ => continue,
+        };
+        return Some(build_transaction(meta, asset_id.clone(), asset_id, &AccountAddress::from_hex(&pool_address).ok()?, value, transaction_type, None));
     }
 
     if let Some(payload) = transaction.payload.as_ref().filter(|payload| payload.function.as_deref() == Some(FUNGIBLE_BATCH_TRANSFER_FUNCTION)) {
@@ -290,13 +306,14 @@ pub fn map_transaction(transaction: Transaction) -> Option<PrimitivesTransaction
                 Some(FUNGIBLE_TRANSFER_FUNCTION) => (payload.arguments.first()?.get("inner")?.as_str()?, payload.arguments.get(1)?.as_str()?),
                 _ => (APTOS_NATIVE_METADATA_ADDRESS, payload.arguments.first()?.as_str()?),
             };
-            let store = AccountAddress::from_hex(to).ok()?.primary_store(&AccountAddress::from_hex(asset_address).ok()?);
+            let to = AccountAddress::from_hex(to).ok()?;
+            let store = to.primary_store(&AccountAddress::from_hex(asset_address).ok()?);
             (map_token_address_to_asset_id(chain, asset_address), to, fungible_store_deposit(&events, &store)?)
         } else {
-            (asset_id.clone(), deposit_event.guid.account_address.as_str(), deposit_event.get_amount()?)
+            (asset_id.clone(), AccountAddress::from_hex(&deposit_event.guid.account_address).ok()?, deposit_event.get_amount()?)
         };
 
-        return Some(build_transaction(meta, transfer_asset_id, asset_id, to.to_string(), value, TransactionType::Transfer, None));
+        return Some(build_transaction(meta, transfer_asset_id, asset_id, &to, value, TransactionType::Transfer, None));
     }
     None
 }
@@ -384,6 +401,46 @@ mod tests {
                 None,
                 None,
                 DateTime::from_timestamp_micros(1_789_429_930_321_207),
+            )
+        );
+    }
+
+    #[test]
+    fn test_map_transaction_short_addresses() {
+        assert_eq!(
+            transaction(include_str!("../../testdata/transaction_native_transfer_short_recipient.json")),
+            PrimitivesTransaction::new(
+                "0xa6b594cc4b67f0b58c3128ade2cc36601e0f89be91531746e10923d7aa99d22f".to_string(),
+                Chain::Aptos.as_asset_id(),
+                "0x6039b81afea1bf4abe9ae284b29b593f16ff47b67e24f3942b11ddb29af06da5".to_string(),
+                "0x094fa6cb3006c75c8c47d64c55288f2c07d7f4e22497a995df14479585975de3".to_string(),
+                None,
+                TransactionType::Transfer,
+                TransactionState::Confirmed,
+                BigUint::from(541_400u32),
+                Chain::Aptos.as_asset_id(),
+                BigUint::from(1_000_000u32),
+                None,
+                None,
+                DateTime::from_timestamp_micros(1_796_282_079_156_711),
+            )
+        );
+        assert_eq!(
+            transaction(include_str!("../../testdata/transaction_fungible_asset_transfer_short_sender.json")),
+            PrimitivesTransaction::new(
+                "0x01721595cc04341c2893deb30efacbdb082cb48da7bf1aa15cde74087f9f6745".to_string(),
+                AssetId::from_token(Chain::Aptos, APTOS_USDT_TOKEN_ID),
+                "0x0717bb4ee16588a5fed91816ba1a9997ba82b99556eaa5fde66ee5a67deaf86f".to_string(),
+                "0x9bb0eda169c10d09c042733125bd43a5ddc16fde27af994b884fd63445ac945d".to_string(),
+                None,
+                TransactionType::Transfer,
+                TransactionState::Confirmed,
+                BigUint::from(15_000u32),
+                Chain::Aptos.as_asset_id(),
+                BigUint::from(79_199_100u32),
+                None,
+                None,
+                DateTime::from_timestamp_micros(1_796_320_202_592_055),
             )
         );
     }

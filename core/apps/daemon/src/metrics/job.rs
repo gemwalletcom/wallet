@@ -1,6 +1,7 @@
 use primitives::unix_timestamp;
 use std::collections::HashMap;
 use std::sync::Mutex;
+use std::time::Duration;
 
 use metrics::{Family, Gauge, LabelEncoder, LabelSet, MetricsRegistry};
 
@@ -21,8 +22,8 @@ impl LabelSet for JobLabels {
 
 #[derive(Default)]
 struct JobState {
-    interval: u64,
-    duration: Option<u64>,
+    interval: Duration,
+    duration: Option<Duration>,
     last_success: Option<u64>,
 }
 
@@ -39,7 +40,7 @@ impl JobMetrics {
         }
     }
 
-    pub fn restore(&self, name: &str, interval: u64, last_success_at: Option<u64>) {
+    pub fn restore(&self, name: &str, interval: Duration, last_success_at: Option<u64>) {
         let mut jobs = super::locked(&self.jobs);
         let state = jobs.entry(name.to_string()).or_default();
 
@@ -47,7 +48,7 @@ impl JobMetrics {
         state.last_success = state.last_success.max(last_success_at);
     }
 
-    pub fn report(&self, name: &str, interval: u64, duration: u64, success: bool) {
+    pub fn report(&self, name: &str, interval: Duration, duration: Duration, success: bool) {
         let mut jobs = super::locked(&self.jobs);
         let state = jobs.entry(name.to_string()).or_default();
 
@@ -74,9 +75,9 @@ impl MetricsProvider for JobMetrics {
                 job_name: name.clone(),
             };
 
-            interval.get_or_create(&labels).set(state.interval as i64);
-            if let Some(milliseconds) = state.duration {
-                duration.get_or_create(&labels).set(milliseconds as i64);
+            interval.get_or_create(&labels).set(state.interval.as_secs() as i64);
+            if let Some(job_duration) = state.duration {
+                duration.get_or_create(&labels).set(job_duration.as_millis() as i64);
             }
 
             if let Some(ts) = state.last_success {
@@ -97,11 +98,11 @@ mod tests {
     #[test]
     fn test_restore_reports_persisted_last_success_until_a_newer_one() {
         let metrics = JobMetrics::new("alerter");
-        metrics.restore("failing", 21600, Some(1_700_000_000));
-        metrics.report("failing", 21600, 10, false);
-        metrics.report("succeeded", 60, 10, true);
-        metrics.restore("succeeded", 60, Some(1_700_000_000));
-        metrics.restore("never", 60, None);
+        metrics.restore("failing", Duration::from_secs(21600), Some(1_700_000_000));
+        metrics.report("failing", Duration::from_secs(21600), Duration::from_millis(10), false);
+        metrics.report("succeeded", Duration::from_secs(60), Duration::from_millis(10), true);
+        metrics.restore("succeeded", Duration::from_secs(60), Some(1_700_000_000));
+        metrics.restore("never", Duration::from_secs(60), None);
 
         let mut registry = MetricsRegistry::new();
         metrics.register(&mut registry);

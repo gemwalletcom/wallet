@@ -13,8 +13,12 @@ use url::Url;
 use crate::config::path::path_without_query;
 use crate::jsonrpc_types::{JsonRpcCall, JsonRpcRequest, RequestType};
 
-fn generate_request_id() -> String {
+pub(crate) fn generate_request_id() -> String {
     format!("{:016x}", RandomState::new().hash_one(0u8))
+}
+
+pub(crate) fn header_user_agent(headers: &HeaderMap) -> &str {
+    headers.get(USER_AGENT).and_then(|header| header.to_str().ok()).unwrap_or_default()
 }
 
 #[derive(Debug)]
@@ -36,7 +40,7 @@ impl ProxyRequest {
     pub fn from_http(method: Method, headers: HeaderMap, body: Bytes, uri: &str, chain: Chain) -> Result<Self, StatusCode> {
         let host = headers.get(HOST).and_then(|header| header.to_str().ok()).ok_or(StatusCode::BAD_REQUEST)?;
         let host = Self::parse_hostname(host);
-        let user_agent = headers.get(USER_AGENT).and_then(|header| header.to_str().ok()).unwrap_or_default().to_string();
+        let user_agent = header_user_agent(&headers).to_string();
         let (path, path_with_query) = Self::prepare_paths(uri)?;
         Ok(Self::new(method, headers, body, path, path_with_query, host, user_agent, chain))
     }
@@ -211,7 +215,10 @@ mod tests {
 
     #[test]
     fn test_prepare_paths() {
-        assert_eq!(ProxyRequest::prepare_paths("/bitcoin/api/v2/address/../block/900000"), Ok(("/api/v2/block/900000".to_string(), "/api/v2/block/900000".to_string())));
+        assert_eq!(
+            ProxyRequest::prepare_paths("/bitcoin/api/v2/address/../block/900000"),
+            Ok(("/api/v2/block/900000".to_string(), "/api/v2/block/900000".to_string()))
+        );
         assert_eq!(ProxyRequest::prepare_paths("/bitcoin/api/v2/address/%2e%2e/block"), Ok(("/api/v2/block".to_string(), "/api/v2/block".to_string())));
         assert_eq!(ProxyRequest::prepare_paths("/ethereum/../secret"), Ok(("/secret".to_string(), "/secret".to_string())));
         assert_eq!(

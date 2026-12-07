@@ -194,16 +194,6 @@ pub enum GemSwapTransferPhase {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
-pub enum GemSwapSessionAction {
-    None,
-    QuoteLoading,
-    Ready,
-    TransferLoading,
-    QuoteError { error: SwapperError },
-    TransferError { error: SwapperError },
-}
-
 #[uniffi::export]
 pub fn swap_error_display(error: SwapperError, pay_asset: Option<Asset>) -> GemSwapErrorDisplay {
     GemSwapErrorDisplay::new(&error, pay_asset.as_ref())
@@ -323,11 +313,9 @@ pub struct GemSwapSideState {
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemSwapViewState {
     pub quotes_state: GemSwapQuotesState,
-    pub action: GemSwapSessionAction,
     pub button_action: GemSwapButtonAction,
     pub button_state: GemButtonState,
     pub quote: Option<SwapperQuote>,
-    pub is_quote_loading: bool,
     pub is_transfer_loading: bool,
     pub allows_provider_selection: bool,
     pub is_input_empty: bool,
@@ -364,8 +352,6 @@ pub struct GemSwapSession {
     pub quotes: Option<GemSwapQuotesResult>,
     #[uniffi(default = None)]
     pub selected_provider: Option<SwapperProvider>,
-    #[uniffi(default = None)]
-    pub selected_quote: Option<SwapperQuote>,
     pub quote_phase: GemSwapQuotePhase,
     pub transfer_phase: GemSwapTransferPhase,
     #[uniffi(default = false)]
@@ -474,7 +460,6 @@ impl GemSwapSession {
     pub fn on_provider_selected(&self, provider: SwapperProvider) -> GemSwapSession {
         GemSwapSession {
             selected_provider: Some(provider),
-            selected_quote: self.quotes.as_ref().and_then(|quotes| rules::selected_quote(&quotes.quotes, Some(provider))),
             ..self.on_quote_invalidated()
         }
     }
@@ -571,10 +556,8 @@ impl GemSwapSession {
         let shows_details = details.is_some() && !self.is_quote_loading();
         GemSwapViewState {
             quotes_state: self.quotes_state(pay.as_ref().map(|pay| &pay.asset)),
-            action: self.action(),
             button_state: self.button_state(button_action.clone()),
             button_action,
-            is_quote_loading: self.is_quote_loading(),
             is_transfer_loading,
             allows_provider_selection: self.allows_provider_selection(),
             is_input_empty: self.is_input_empty(),
@@ -646,22 +629,6 @@ impl GemSwapSession {
             .collect()
     }
 
-    fn action(&self) -> GemSwapSessionAction {
-        match (&self.transfer_phase, &self.quote_phase) {
-            (GemSwapTransferPhase::Loading { .. }, _) => GemSwapSessionAction::TransferLoading,
-            (GemSwapTransferPhase::Failed { error, .. }, _) => GemSwapSessionAction::TransferError { error: error.clone() },
-            (GemSwapTransferPhase::Idle, GemSwapQuotePhase::Loading { .. }) => GemSwapSessionAction::QuoteLoading,
-            (GemSwapTransferPhase::Idle, GemSwapQuotePhase::Failed { error, .. }) => GemSwapSessionAction::QuoteError { error: error.clone() },
-            (GemSwapTransferPhase::Idle, GemSwapQuotePhase::Ready | GemSwapQuotePhase::NoInput) => {
-                if self.current_quote().is_some() {
-                    GemSwapSessionAction::Ready
-                } else {
-                    GemSwapSessionAction::None
-                }
-            }
-        }
-    }
-
     fn button_state(&self, action: GemSwapButtonAction) -> GemButtonState {
         match action {
             GemSwapButtonAction::InsufficientBalance => GemButtonState::Disabled,
@@ -715,12 +682,7 @@ impl GemSwapSession {
         } else {
             self.quote_phase.clone()
         };
-        GemSwapSession {
-            selected_quote: quotes.as_ref().and_then(|quotes| rules::selected_quote(&quotes.quotes, self.selected_provider)),
-            quotes,
-            quote_phase,
-            ..self.clone()
-        }
+        GemSwapSession { quotes, quote_phase, ..self.clone() }
     }
 
     fn on_answers(&self, answers: GemSwapQuoteAnswers) -> GemSwapSession {
@@ -743,8 +705,7 @@ impl GemSwapSession {
     }
 
     fn current_quote(&self) -> Option<&SwapperQuote> {
-        self.quotes.as_ref()?;
-        self.selected_quote.as_ref()
+        rules::selected_quote(&self.quotes.as_ref()?.quotes, self.selected_provider)
     }
 
     fn accepts_quotes(&self) -> bool {
@@ -773,6 +734,7 @@ mod tests {
     use crate::services::swap::testkit::mock_asset_data;
     use num_bigint::BigUint;
     use primitives::{Asset, Chain, DateTime, Price, PriceProvider};
+    use swapper::SwapperQuoteAsset;
 
     fn view(session: &GemSwapSession, available: u64) -> GemSwapViewState {
         session.view_state(Some(mock_asset_data(Chain::Ethereum, available)), Some(mock_asset_data(Chain::Solana, 0)), Currency::USD)
@@ -864,19 +826,16 @@ mod tests {
         let loading = GemSwapSession::default().on_request_changed(Some(GemSwapRequest::mock()));
         assert_eq!(loading.quote_phase, GemSwapQuotePhase::Loading { request: GemSwapRequest::mock() });
         assert!(loading.quotes.is_none());
-        assert_eq!(loading.action(), GemSwapSessionAction::QuoteLoading);
 
         let reset = GemSwapSession::mock_ready().on_request_changed(None);
         assert_eq!(reset, GemSwapSession::default());
         assert!(reset.is_input_empty());
-        assert_eq!(reset.action(), GemSwapSessionAction::None);
     }
 
     #[test]
     fn test_quote_results_pick_the_best_quote_and_report_failures() {
         let session = GemSwapSession::mock_ready();
         assert_eq!(session.quote().unwrap().data.provider.id, SwapperProvider::Okx);
-        assert_eq!(session.action(), GemSwapSessionAction::Ready);
 
         let failed = session.on_quote_results(GemSwapQuotesResult {
             error: Some(SwapperError::NoAvailableProvider),
@@ -885,7 +844,6 @@ mod tests {
         assert!(failed.quotes.is_none());
         assert!(failed.quote().is_none());
         assert_eq!(failed.quote_error(), Some(SwapperError::NoAvailableProvider));
-        assert_eq!(failed.action(), GemSwapSessionAction::QuoteError { error: SwapperError::NoAvailableProvider });
 
         let empty = session.on_quote_results(GemSwapQuotesResult::mock(vec![]));
         assert_eq!(empty.quote_error(), Some(SwapperError::NoQuoteAvailable));
@@ -988,7 +946,7 @@ mod tests {
             .start_transfer(shown.clone())
             .expect("the quote the user saw still trades while a refresh loads");
         let failed = refreshing.on_transfer_failed(refreshing.transfer_phase.clone(), SwapperError::TransactionError("boom".into()));
-        assert!(!view(&failed, 1000).is_quote_loading, "the abandoned refresh does not leave the screen spinning after the transfer");
+        assert!(!view(&failed, 1000).is_receive_loading, "the abandoned refresh does not leave the screen spinning after the transfer");
         let replaced = ready.on_quote_results(GemSwapQuotesResult::mock(vec![SwapperQuote::mock_with_provider(SwapperProvider::Okx, "11")]));
         assert!(replaced.start_transfer(shown).is_none(), "once a new quote takes its place, the old one no longer trades");
     }
@@ -1009,7 +967,6 @@ mod tests {
     fn test_a_loading_transfer_keeps_its_quote_and_ignores_new_results() {
         let started = start(&GemSwapSession::mock_ready()).unwrap();
         assert!(started.is_transfer_loading());
-        assert_eq!(started.action(), GemSwapSessionAction::TransferLoading);
         assert!(start(&started).is_none());
         assert!(!started.accepts_quotes());
 
@@ -1023,11 +980,20 @@ mod tests {
 
     #[test]
     fn test_the_receive_amount_is_the_selected_quote_in_the_receive_asset_units() {
-        let ready = GemSwapSession::mock_ready();
-        let quote = ready.quote().unwrap();
-        let amount = receive_amount(&quote);
+        let quote = GemSwapSession::mock_ready().quote().unwrap();
+        let request = quote.request.clone();
+        let eth_to_usdc = SwapperQuote {
+            to_value: BigUint::from(11_000_000u32),
+            request: SwapperQuoteRequest {
+                from_asset: SwapperQuoteAsset { decimals: 18, ..request.from_asset },
+                to_asset: SwapperQuoteAsset { decimals: 6, ..request.to_asset },
+                ..request
+            },
+            ..quote
+        };
+        let amount = receive_amount(&eth_to_usdc);
 
-        assert_eq!(amount.value, BigNumberFormatter::f64_value(&quote.to_value, quote.request.to_asset.decimals));
+        assert_eq!(amount.value, 11.0);
         assert_eq!(amount.unit, crate::formatted_number::GemNumberUnit::Plain, "the receive field shows the number without a symbol");
         assert!(GemSwapSession::default().view_state(None, None, Currency::USD).receive_amount.is_none());
     }
@@ -1064,12 +1030,10 @@ mod tests {
         let failed = started.on_transfer_failed(transfer.clone(), SwapperError::TransactionError("boom".into()));
         let failed_view = view(&failed, 1000);
         assert_eq!(failed_view.quotes_state, GemSwapQuotesState::Quotes, "a quote-data failure does not become an inline quote error");
-        assert_eq!(
-            failed.action(),
-            GemSwapSessionAction::TransferError {
-                error: SwapperError::TransactionError("boom".into())
-            }
-        );
+        let GemSwapTransferPhase::Failed { error, .. } = &failed.transfer_phase else {
+            panic!("the started transfer fails");
+        };
+        assert_eq!(error, &SwapperError::TransactionError("boom".into()));
         assert!(failed.quote().is_some());
         assert_eq!(failed.on_transfer_failed(transfer.clone(), SwapperError::NoQuoteAvailable), failed);
 
@@ -1106,7 +1070,6 @@ mod tests {
 
         assert_eq!(refreshed.transfer_phase, GemSwapTransferPhase::Idle);
         assert_eq!(refreshed.quote().unwrap().to_value, BigUint::from(99u32));
-        assert_eq!(refreshed.action(), GemSwapSessionAction::Ready);
     }
 
     #[test]
@@ -1158,19 +1121,6 @@ mod tests {
     }
 
     #[test]
-    fn test_a_selected_quote_without_results_is_not_a_quote() {
-        let stale = GemSwapSession {
-            quotes: None,
-            ..GemSwapSession::mock_ready()
-        };
-
-        assert!(stale.selected_quote.is_some(), "the selection outlives the results it came from");
-        assert!(stale.quote().is_none());
-        assert_eq!(stale.action(), GemSwapSessionAction::None);
-        assert_eq!(stale.button_state(GemSwapButtonAction::Swap), GemButtonState::Disabled);
-    }
-
-    #[test]
     fn test_a_side_without_an_asset_asks_for_one_and_shows_no_zero() {
         let state = GemSwapSession::default().view_state(Some(mock_asset_data(Chain::Ethereum, 0)), None, Currency::USD);
 
@@ -1189,10 +1139,9 @@ mod tests {
         let state = view(&session, 200);
         assert!(state.shows_button);
         assert_eq!(state.quote, session.quote());
-        assert_eq!(state.action, GemSwapSessionAction::Ready);
         assert_eq!(state.button_action, GemSwapButtonAction::Swap);
         assert_eq!(state.button_state, GemButtonState::Enabled);
-        assert!(!state.is_quote_loading);
+        assert!(!state.is_receive_loading);
         assert_eq!(state.quotes_state, GemSwapQuotesState::Quotes);
         assert_eq!(view(&session, 50).button_action, GemSwapButtonAction::InsufficientBalance);
     }

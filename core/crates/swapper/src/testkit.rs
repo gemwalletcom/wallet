@@ -1,5 +1,5 @@
 use crate::{
-    AssetList, Contracts, QuoteDataInput, Permit2ApprovalData, ProviderData, ProviderType, Route, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteAsset, SwapperQuoteData, SwapperSlippage,
+    AssetList, Contracts, Permit2ApprovalData, ProviderData, ProviderType, QuoteDataInput, Route, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteAsset, SwapperQuoteData, SwapperSlippage,
     SwapperSlippageMode,
 };
 use async_trait::async_trait;

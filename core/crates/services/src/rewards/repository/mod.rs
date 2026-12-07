@@ -54,11 +54,10 @@ pub(crate) struct RedemptionStart {
 pub(crate) trait Repository: Send + Sync {
     async fn get_rewards(&self, wallet_id: i32, rules: UsernameRules) -> Result<Rewards, DatabaseError>;
     async fn get_referral_use_facts(&self, wallet_id: i32, device_id: i32) -> Result<ReferralUseFacts, DatabaseError>;
-    async fn get_reward_events(&self, wallet_id: i32) -> Result<Vec<RewardEvent>, DatabaseError>;
     async fn get_leaderboard(&self) -> Result<ReferralLeaderboard, DatabaseError>;
     async fn get_redemption_option(&self, code: String) -> Result<RewardRedemptionOption, DatabaseError>;
     async fn get_or_add_multicoin_wallet(&self, address: String) -> Result<WalletRecord, DatabaseError>;
-    async fn add_username(&self, wallet_id: i32, username: String, rules: UsernameRules) -> Result<Result<i32, UsernameValidationError>, DatabaseError>;
+    async fn add_username(&self, wallet_id: i32, device_id: i32, username: String, rules: UsernameRules) -> Result<Result<i32, UsernameValidationError>, DatabaseError>;
     async fn get_referral_code_use(&self, request: ReferralCodeRequest) -> Result<Result<ReferralCodeUse, ReferralError>, DatabaseError>;
     async fn get_referrer_info(&self, username: String) -> Result<ReferrerInfo, DatabaseError>;
     async fn get_referral_use_check(&self, check: ReferralUseCheck) -> Result<Result<(), ReferralError>, DatabaseError>;
@@ -76,7 +75,7 @@ pub(crate) trait Repository: Send + Sync {
     async fn get_redemption_limit_check(&self, username: String, cooldown_since: DateTime, window_limits: Vec<(DateTime, i64)>) -> Result<Result<(), RewardsRedemptionError>, DatabaseError>;
     async fn add_redemption(&self, username: String, points: i32, option_id: String, device_id: i32, wallet_id: i32) -> Result<Result<RedemptionResponse, RewardsRedemptionError>, DatabaseError>;
     async fn get_event_notifications(&self, event_id: i32) -> Result<Vec<InAppNotificationPayload>, DatabaseError>;
-    async fn get_abuse_facts(&self, since: DateTime, min_referrals: i64, velocity_window_secs: i64) -> Result<Vec<AbuseFacts>, DatabaseError>;
+    async fn get_abuse_facts(&self, since: DateTime, min_referrals: i64, velocity_window: Duration) -> Result<Vec<AbuseFacts>, DatabaseError>;
     async fn set_rewards_disabled(&self, username: String, reason: String, comment: String) -> Result<i32, DatabaseError>;
     async fn get_usernames_with_status(&self, status: RewardStatus) -> Result<Vec<String>, DatabaseError>;
     async fn update_rewards_verified_if_eligible(&self, username: String, eligibility: RewardsEligibilityConfig) -> Result<Option<(i32, Vec<i32>)>, DatabaseError>;
@@ -100,7 +99,7 @@ impl Repository for PostgresRepository {
     async fn get_rewards(&self, wallet_id: i32, rules: UsernameRules) -> Result<Rewards, DatabaseError> {
         self.database
             .run(move |client| {
-                let identity = mapper::reward_identity(client.get_or_add_reward_identity(wallet_id)?);
+                let identity = mapper::reward_identity(client.get_reward_identity(wallet_id)?);
                 let record = client.get_rewards_record(&identity.username)?;
                 let redemption_options = if offers_redemptions(record.status) {
                     available_redemption_options(client.get_redemption_options(&[RewardRedemptionType::Asset])?)
@@ -114,10 +113,6 @@ impl Repository for PostgresRepository {
 
     async fn get_referral_use_facts(&self, wallet_id: i32, device_id: i32) -> Result<ReferralUseFacts, DatabaseError> {
         self.database.run(move |client| Ok(mapper::referral_use_facts(client.get_referral_use_facts(wallet_id, device_id)?))).await
-    }
-
-    async fn get_reward_events(&self, wallet_id: i32) -> Result<Vec<RewardEvent>, DatabaseError> {
-        self.database.run(move |client| client.get_reward_events_by_wallet_id(wallet_id)).await
     }
 
     async fn get_leaderboard(&self) -> Result<ReferralLeaderboard, DatabaseError> {
@@ -140,7 +135,7 @@ impl Repository for PostgresRepository {
             .await
     }
 
-    async fn add_username(&self, wallet_id: i32, username: String, rules: UsernameRules) -> Result<Result<i32, UsernameValidationError>, DatabaseError> {
+    async fn add_username(&self, wallet_id: i32, device_id: i32, username: String, rules: UsernameRules) -> Result<Result<i32, UsernameValidationError>, DatabaseError> {
         self.database
             .run(move |client| {
                 if let Err(error) = validate_username(&username, &rules) {
@@ -149,7 +144,7 @@ impl Repository for PostgresRepository {
                 if let Err(error) = validate_username_available(client.get_referral_code(&username)?.is_some()) {
                     return Ok(Err(error));
                 }
-                if let Err(error) = validate_wallet_without_username(&mapper::reward_identity(client.get_or_add_reward_identity(wallet_id)?), &rules) {
+                if let Err(error) = validate_wallet_without_username(&mapper::reward_identity(client.get_or_add_reward_identity(wallet_id, device_id)?), &rules) {
                     return Ok(Err(error));
                 }
                 Ok(Ok(client.set_username(wallet_id, &username)?))
@@ -277,7 +272,7 @@ impl Repository for PostgresRepository {
     ) -> Result<Result<Vec<RewardEvent>, ReferralError>, DatabaseError> {
         self.database
             .run(move |client| {
-                let referred_username = client.get_or_add_reward_identity(wallet_id)?.username;
+                let referred_username = client.get_or_add_reward_identity(wallet_id, device_id)?.username;
                 let verification = client.get_rewards_verification(&referred_username)?;
                 let referred = ReferredRewards {
                     status: verification.status,
@@ -371,11 +366,11 @@ impl Repository for PostgresRepository {
             .await
     }
 
-    async fn get_abuse_facts(&self, since: DateTime, min_referrals: i64, velocity_window_secs: i64) -> Result<Vec<AbuseFacts>, DatabaseError> {
+    async fn get_abuse_facts(&self, since: DateTime, min_referrals: i64, velocity_window: Duration) -> Result<Vec<AbuseFacts>, DatabaseError> {
         self.database
             .run(move |client| {
                 let usernames = client.get_referrer_usernames_with_referrals(since, min_referrals)?;
-                Ok(usernames.iter().filter_map(|username| client.get_abuse_facts(username, since, velocity_window_secs).ok()).collect())
+                Ok(usernames.iter().filter_map(|username| client.get_abuse_facts(username, since, velocity_window).ok()).collect())
             })
             .await
     }

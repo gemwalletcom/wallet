@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::time::Duration;
 
 use bytes::Bytes;
 use reqwest::header::{HeaderMap, HeaderName};
@@ -12,6 +13,7 @@ pub struct RequestUrl {
     pub url: ReqwestUrl,
     pub headers: HashMap<String, String>,
     pub relay: bool,
+    pub timeout: Option<Duration>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -30,6 +32,7 @@ impl RequestUrl {
         let mut request = Request::new(method.clone(), self.url.clone());
         *request.headers_mut() = headers;
         *request.body_mut() = Some(body.into());
+        *request.timeout_mut() = self.timeout;
         request
     }
 
@@ -41,6 +44,7 @@ impl RequestUrl {
             url: resolved,
             headers: url.headers.unwrap_or_default(),
             relay: url.relay,
+            timeout: None,
         })
     }
 
@@ -140,6 +144,7 @@ mod tests {
             url: url.clone(),
             headers: HashMap::new(),
             relay: false,
+            timeout: Some(Duration::from_secs(1)),
         };
         let request = request_url.build_request(&Method::POST, body.clone(), headers.clone());
 
@@ -147,5 +152,6 @@ mod tests {
         assert_eq!(request.url(), &url);
         assert_eq!(request.headers(), &headers);
         assert_eq!(request.body().unwrap().as_bytes(), Some(&body[..]));
+        assert_eq!(request.timeout(), Some(&Duration::from_secs(1)));
     }
 }

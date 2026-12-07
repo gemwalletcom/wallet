@@ -17,7 +17,7 @@ use crate::BoxError;
 use crate::cache::RequestCache;
 use crate::config::RoutesConfig;
 use crate::metrics::Metrics;
-use crate::proxy::{ProxyResponse, transport};
+use crate::proxy::{ProxyResponse, header_user_agent, transport};
 use crate::response::upstream_status;
 
 pub(crate) struct Gateway {
@@ -87,7 +87,7 @@ impl Gateway {
                     MatchError::NotAllowed => (StatusCode::FORBIDDEN, "allowlist", "request not allowed"),
                 };
                 let uri = path::redact(uri);
-                AccessLog::rejected(&method, &uri, status.as_u16(), reason);
+                AccessLog::rejected(&method, &uri, header_user_agent(headers), status.as_u16(), reason);
                 return Err(ErrorBody::new(status, message));
             }
         };
@@ -95,7 +95,7 @@ impl Gateway {
         let path = route_match.redacted_path();
         let source = route_match.source;
         let group = route_match.group;
-        let access = AccessLog::new(source, group, route, &method, &path);
+        let access = AccessLog::new(source, group, route, &method, &path, header_user_agent(headers));
         access.request();
         let _inflight = self.metrics.track_inflight(source, group, &route.service);
         let cache_ttl = self.cache.provider_ttl(&route.group, &route.service, route_match.cache_path(), method.as_str(), &body);

@@ -19,13 +19,14 @@ pub(crate) fn map_transaction_fee(fee: u64) -> TransactionFee {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{rpc::Data, utxo::UTXOS};
+    use crate::models::utxo::UTXOS;
     use num_bigint::BigUint;
+    use primitives::graphql::GraphqlData;
 
     #[test]
     fn test_map_transaction_preload() {
-        let response: Data<UTXOS<Vec<CardanoUTXO>>> = serde_json::from_str(include_str!("../../testdata/utxos_with_token.json")).unwrap();
-        let metadata = map_transaction_preload(response.data.utxos, 1);
+        let response: GraphqlData<UTXOS<Vec<CardanoUTXO>>> = serde_json::from_str(include_str!("../../testdata/utxos_with_token.json")).unwrap();
+        let metadata = map_transaction_preload(response.data.unwrap().utxos, 1);
 
         assert_eq!(
             metadata.get_utxos().unwrap().into_iter().map(|utxo| utxo.transaction_id).collect::<Vec<_>>(),

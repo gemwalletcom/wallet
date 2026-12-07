@@ -1,23 +1,24 @@
 use num_bigint::BigInt;
 use std::sync::Arc;
 
-use async_trait::async_trait;
 use gem_bitcoin::models::BitcoinUTXO;
-use primitives::{Asset, AssetBasic, AssetFull, AssetId, Chain, PlatformStore, TransactionFee, TransactionLoadMetadata, Wallet, WalletId};
+use primitives::{ApplicationMetadata, Asset, AssetId, Chain, PlatformStore, SimulationHeader, SimulationResult, TransactionFee, TransactionLoadMetadata, TransferDataExtra, Wallet, WalletId};
 
 use super::GemConfirmError;
-use super::{GemConfirmData, GemConfirmFee, GemConfirmFeeSelection, GemConfirmInput, GemConfirmLoad, GemConfirmMetadata, GemConfirmService, GemConfirmSimulationState, GemConfirmTransferService, GemTransferAmountResult, SendInput};
+use super::{
+    GemConfirmData, GemConfirmFee, GemConfirmFeeSelection, GemConfirmInput, GemConfirmLoad, GemConfirmMetadata, GemConfirmService, GemConfirmSimulationState, GemConfirmTransferService, GemFeeAsset, GemTransferAmountResult, SendInput,
+};
 use crate::api::{GemApiClient, GemDeviceApiClient, GemStaticApiClient};
 use crate::gateway::GemGateway;
 use crate::keystore::GemKeystore;
 use crate::keystore::{GemImportType, decode_password};
 use crate::payment::GemPaymentService;
+use crate::services::assets::GemAssetsService;
 use crate::services::assets::rules::default_asset_basic;
-use crate::services::assets::{GemAssetFilter, GemAssetStore, GemAssetsService};
+use crate::services::assets::testkit::MemoryAssetStore;
 use crate::services::balance::testkit::MemoryBalanceStore;
 use crate::services::balance::{GemAssetBalance, GemBalanceService};
 use crate::services::config::GemConfigService;
-use crate::services::error::GemServiceError;
 use crate::services::explorer::GemExplorerService;
 use crate::services::name::GemNameService;
 use crate::services::nft::{GemNftService, testkit::MemoryNftStore};
@@ -52,6 +53,7 @@ pub struct ConfirmTestkit {
     pub keystore: Arc<GemKeystore>,
     pub passwords: Arc<MemoryKeystorePassword>,
     pub wallet_preferences: Arc<GemWalletPreferencesService>,
+    pub assets: Arc<MemoryAssetStore>,
     pub _directory: TempDir,
 }
 
@@ -102,8 +104,9 @@ impl ConfirmTestkit {
         let api = Arc::new(GemApiClient::new(provider.clone()));
         let device_api = Arc::new(GemDeviceApiClient::mock(provider.clone()));
         let price = Arc::new(GemPriceService::mock(Arc::new(MemoryPriceStore::default())));
-        let asset_store = Arc::new(MemoryAssetStore);
-        let assets = Arc::new(GemAssetsService::new(api, gateway.clone(), asset_store, price.clone(), preferences.clone()));
+        let asset_store = Arc::new(MemoryAssetStore::default());
+        *asset_store.assets.lock().unwrap() = Chain::all().into_iter().map(|chain| default_asset_basic(Asset::from_chain(chain))).collect();
+        let assets = Arc::new(GemAssetsService::new(api, gateway.clone(), asset_store.clone(), price.clone(), preferences.clone()));
         let balances = Arc::new(MemoryBalanceStore::with_balances(
             wallet.id.clone(),
             wallet
@@ -170,38 +173,9 @@ impl ConfirmTestkit {
             keystore,
             passwords,
             wallet_preferences,
+            assets: asset_store,
             _directory: directory,
         }
-    }
-}
-
-struct MemoryAssetStore;
-
-#[async_trait]
-impl GemAssetStore for MemoryAssetStore {
-    async fn get_asset_ids(&self, asset_ids: Vec<AssetId>) -> Result<Vec<AssetId>, GemServiceError> {
-        Ok(asset_ids)
-    }
-    async fn get_asset_basics(&self, asset_ids: Vec<AssetId>) -> Result<Vec<AssetBasic>, GemServiceError> {
-        Ok(self.get_assets(asset_ids).await?.into_iter().map(default_asset_basic).collect())
-    }
-    async fn get_assets(&self, asset_ids: Vec<AssetId>) -> Result<Vec<Asset>, GemServiceError> {
-        Ok(asset_ids.into_iter().map(|id| Asset::from_chain(id.chain)).collect())
-    }
-    async fn get_wallet_assets(&self, _: WalletId, _: Vec<GemAssetFilter>) -> Result<Vec<Asset>, GemServiceError> {
-        Ok(vec![])
-    }
-    async fn save_assets(&self, _: Vec<AssetBasic>) -> Result<(), GemServiceError> {
-        panic!("unexpected asset write")
-    }
-    async fn save_asset(&self, _: AssetFull) -> Result<(), GemServiceError> {
-        panic!("unexpected asset write")
-    }
-    async fn set_buyable_assets(&self, _: Vec<AssetId>) -> Result<(), GemServiceError> {
-        panic!("unexpected asset write")
-    }
-    async fn set_sellable_assets(&self, _: Vec<AssetId>) -> Result<(), GemServiceError> {
-        panic!("unexpected asset write")
     }
 }
 
@@ -378,6 +352,24 @@ pub fn mock_tron_transfer(value: BigInt) -> GemTransferData {
     }
 }
 
+pub fn mock_tron_dapp_transfer() -> GemTransferData {
+    GemTransferData {
+        recipient: GemRecipient::address(TEST_TRON_RECIPIENT.into()),
+        ..GemTransferData::mock(TransactionInputType::Generic {
+            asset: Asset::from_chain(Chain::Tron),
+            metadata: ApplicationMetadata::mock(),
+            extra: TransferDataExtra::default(),
+        })
+    }
+}
+
+pub fn mock_unlimited_approval_simulation(asset_id: AssetId) -> SimulationResult {
+    SimulationResult {
+        header: Some(SimulationHeader { asset_id, value: None, is_unlimited: true }),
+        ..SimulationResult::new(vec![], vec![])
+    }
+}
+
 const TEST_BITCOIN_SENDER: &str = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4";
 const TEST_BITCOIN_RECIPIENT: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
 pub const TEST_BITCOIN_FEE: u64 = 423;
@@ -451,4 +443,19 @@ impl SendInput {
 
 pub fn gwei(value: u64) -> BigInt {
     BigInt::from(value) * 1_000_000_000
+}
+
+impl GemFeeAsset {
+    pub fn mock(asset: Asset) -> Self {
+        let balance = GemAssetBalance {
+            asset_id: asset.id.clone(),
+            ..GemAssetBalance::mock_with_available(1)
+        };
+        Self {
+            row: super::rules::fee_asset_row(&asset, &balance, None, &primitives::currency::Currency::USD),
+            asset,
+            balance,
+            price: None,
+        }
+    }
 }

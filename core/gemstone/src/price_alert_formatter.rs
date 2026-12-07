@@ -1,7 +1,7 @@
 use primitives::{Asset, Currency, Price, PriceAlert, PriceAlertData};
 
-use crate::models::state::GemLoadState;
 use crate::models::list::GemGroupList;
+use crate::models::state::GemLoadState;
 use crate::services::price_alert::rules::{self, GemAssetPriceAlerts};
 
 #[derive(Default, uniffi::Object)]

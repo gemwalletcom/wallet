@@ -74,7 +74,7 @@ Swaps rely on Dynode only for lookups that do not price a quote, what a pool is 
 
 | Chain | Request | TTL |
 |---|---|---|
-| Ethereum and EVM networks | `eth_call` `getPool` to the Uniswap v3, Pancake, Aerodrome, Aero, Oku and Wagmi factories | `1d` |
+| Ethereum and EVM networks | `eth_call` `getPool` to the Uniswap v3, Pancake, Aerodrome, Aero and Oku factories | `1d` |
 | Ethereum and EVM networks | `eth_call` `getSlot0` to the Uniswap v4 StateView; the wallet reads it only to learn whether a pool exists, never for its price | `1d` |
 | Sui | `SimulateTransaction` calling Cetus `factory::new_pool_key`, `factory::pool_simple_info` or `factory::pool_id` | `1d` |
 | Solana | `getProgramAccounts` of the Meteora DAMM v2 and DLMM, Raydium CPMM and Raydium AMM v4 programs, the pools that hold a pair | `1d` |
@@ -99,13 +99,13 @@ Each accepted broadcast emits a `Broadcast accepted` log with its chain, request
 
 ## Node monitoring
 
-Dynode monitoring keeps one active RPC URL per chain and moves traffic between configured URLs when health changes. The mechanism is chain-agnostic: each chain provider defines how node status and profile checks are performed.
+Dynode monitoring keeps one active RPC URL per chain and moves traffic between configured URLs when health changes. The mechanism is chain-agnostic: each chain provider defines how node status is read.
 
 ### Core rules
 
 - URL order is priority order. The first configured URL is preferred.
-- A node is usable only when its status and configured profile checks succeed and it is in sync.
-- If `monitoring.trigger.latency` is set, a node observation must complete within that latency.
+- A node is usable only when its status request succeeds and it is in sync.
+- If `monitoring.latency` is set, the status request must answer within it.
 - A healthy fallback remains active until a higher-priority URL becomes healthy again.
 - Selection uses configuration order among usable nodes.
 - Switching is atomic: the selected URL is installed only if the active URL has not changed since the monitoring cycle started.
@@ -117,7 +117,8 @@ Dynode also starts a monitoring cycle when the active URL reaches either configu
 
 - `trigger.failures`: consecutive retryable failures.
 - `trigger.rate`: retryable failure percentage within `trigger.window`, after at least `trigger.failures` failed requests.
-- `trigger.latency`: maximum acceptable latency for one node monitoring observation before alternatives are checked.
+
+The failing requests are the evidence, so that cycle does not re-observe the active URL: it moves to the first other URL whose status is usable, and keeps the active URL only when none is.
 
 Transport errors always count. Responses count when any `retry.errors` rule matches. Each rule has an optional HTTP `status` and an optional `message` substring matched case-insensitively against JSON `error` or `error.message`. When both are configured, both must match; a message-only rule applies at any HTTP status. After status-only rules, a response matching a `retry.ignore` rule never counts: a contract writes its own revert text, so a revert reading "rate limit" is the contract's answer, not the node's. Empty rules and blank message patterns never match. Cache hits and fallback attempts do not count. The window also acts as the cooldown between triggered checks for the active URL.
 
@@ -136,7 +137,7 @@ The rolling rate uses bounded time buckets, so memory use does not grow with req
 
 ### Monitoring cycle
 
-Monitoring runs only for chains with more than one configured URL.
+Monitoring runs for every chain, so a chain with one URL still records whether its node is in sync; with no other URL to move to, it keeps that URL without logging a missing candidate.
 
 ```mermaid
 flowchart TD
@@ -175,24 +176,15 @@ flowchart TD
     Start["Build client with configured headers"] --> Status["Provider: get_node_status"]
     Status --> StatusResult{"Status succeeded?"}
     StatusResult -- "No" --> Error["Record unhealthy observation"]
-    StatusResult -- "Yes" --> Profile["Run configured node-check profile"]
-    Profile --> ProfileResult{"Checks succeeded?"}
-    ProfileResult -- "No" --> Error
-    ProfileResult -- "Yes" --> Healthy["Record status observation"]
+    StatusResult -- "Yes" --> Healthy["Record status observation"]
     Healthy --> Sync{"In sync?"}
     Sync -- "Yes" --> Usable["Eligible for selection"]
     Sync -- "No" --> Unusable["Not eligible for selection"]
 ```
 
-`get_node_status` is implemented by each chain provider. For example, an EVM provider may use `eth_blockNumber`, while another chain uses its native status method. If the initial status call fails, profile checks are skipped because the node is already known to be unusable.
+`get_node_status` is implemented by each chain provider with one call that returns the latest block and its time, for example `eth_getBlockByNumber("latest")` on EVM chains. A node whose latest block is older than 5 minutes or 30 block times, whichever is longer, is out of sync. Bitcoin-family chains read Blockbook's status: Blockbook must report itself in sync and its last indexed block must meet the same age limit.
 
-Every profile verifies the chain identity and latest block number. Additional checks depend on the configured profile:
-
-- `basic` performs no additional checks.
-- `wallet` checks the configured address balance on every chain and adds richer chain-specific checks where available.
-- `parser` verifies the latest block number and that the node can return transactions for a recent block.
-
-Failed required checks make the observation unhealthy. Optional checks may be recorded as warnings without rejecting the node.
+Monitoring sends only this request, and a node's latency is this request's latency. Chain identity and the methods a wallet or parser needs are verified once with `nodecheck` before a URL is added; a node that later fails real requests is left through the failure trigger.
 
 ### Ordered selection
 
@@ -218,9 +210,9 @@ This matters for authenticated endpoints where `/v1/key` and `/v1/key/` can have
 
 Each observed URL publishes its last check success, sync state, latest and current block, check latency, and check timestamp. A cycle counter distinguishes `scheduled` checks from `failure_trigger` checks.
 
-Node-switch metrics use the same stable reasons as request retries: `status=<code>`, `timeout`, `connect_error`, `transport`, `response_body`, `response_decode`, `invalid_rpc_batch`, and the uncategorized fallback `request_error`. Profile failures use `request_error`. Malformed non-2xx JSON-RPC responses retain their HTTP status in retry metrics; malformed 2xx responses use `response_decode` or `invalid_rpc_batch`. Parsing failures remain retryable, and retry limits and routing are unchanged.
+Node-switch metrics use the same stable reasons as request retries: `status=<code>`, `timeout`, `connect_error`, `transport`, `response_body`, `response_decode`, `invalid_rpc_batch`, and the uncategorized fallback `request_error`. A switch made because live requests failed uses `request_failures`. Malformed non-2xx JSON-RPC responses retain their HTTP status in retry metrics; malformed 2xx responses use `response_decode` or `invalid_rpc_batch`. Parsing failures remain retryable, and retry limits and routing are unchanged.
 
-`Upstream error` logs include the request ID, chain, remote hostname, HTTP method, RPC methods or HTTP path, stable reason, latency, and a safe error detail. Decode details contain only HTTP status, parser category, line, and column; batch details contain only HTTP status and a bounded validation reason. Transport details identify the transport or response-body stage. Raw exceptions, keyed upstream URLs, and response bodies are excluded. Monitoring error logs retain their bounded type (`upstream`, `request`, or `node_check`) and provider message; raw provider errors are never Prometheus labels.
+`Upstream error` logs include the request ID, chain, remote hostname, HTTP method, RPC methods or HTTP path, stable reason, latency, and a safe error detail. Decode details contain only HTTP status, parser category, line, and column; batch details contain only HTTP status and a bounded validation reason. Transport details identify the transport or response-body stage. Raw exceptions, keyed upstream URLs, and response bodies are excluded. Monitoring error logs retain their bounded type (`upstream`, `request`, or `request_failures`) and provider message; raw provider errors are never Prometheus labels.
 
 Each `Retry attempt` log records `original_host` (the first selected upstream), `failed_host` (the preceding failed upstream), `remote_host` (the selected fallback), the attempt number, and the preceding failure reason. Hosts come from the resolved endpoint after method/path overrides and exclude URL credentials, paths, and query strings; `unknown` means URL resolution did not yield a hostname. The fallback-host chart displays the original host and each failed-host → fallback-host transition, grouped by attempt and reason. It measures retry attempts per minute, not unique requests or successful recoveries. Older logs remain visible with missing host context marked `unknown`.
 

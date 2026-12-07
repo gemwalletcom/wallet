@@ -3,6 +3,8 @@ use std::collections::HashMap;
 use serde::Deserialize;
 use url::Url as UrlParser;
 
+use super::UpstreamRequestConfig;
+
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Url {
     pub url: String,
@@ -21,6 +23,8 @@ pub struct Override {
     pub fallback: bool,
     #[serde(default)]
     pub relay: bool,
+    #[serde(default)]
+    pub request: UpstreamRequestConfig,
 }
 
 fn default_fallback() -> bool {

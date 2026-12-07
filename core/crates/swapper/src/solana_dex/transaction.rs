@@ -31,7 +31,7 @@ impl SolanaTransaction {
 
     pub(crate) async fn quote_data(self, wallet_address: &str, rpc_provider: Arc<dyn RpcProvider>) -> Result<SwapperQuoteData, SwapperError> {
         let client = SolanaClient::new(create_client_with_chain(rpc_provider, Chain::Solana)?);
-        let lookup_tables = client.get_address_lookup_tables(self.lookup_table_addresses.clone()).await.map_err(SwapperError::transaction_error)?;
+        let lookup_tables = client.get_address_lookup_tables(&self.lookup_table_addresses).await.map_err(SwapperError::transaction_error)?;
         self.encode(wallet_address, &lookup_tables)
     }
 

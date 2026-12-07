@@ -1,0 +1,12 @@
+[
+  {
+    "id": "ETH",
+    "blockchains": [
+      {
+        "id": "ZKSYNC2",
+        "address": "0x000000000000000000000000000000000000800A",
+        "unsupportedCountries": []
+      }
+    ]
+  }
+]

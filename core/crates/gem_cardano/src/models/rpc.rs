@@ -3,11 +3,6 @@ use primitives::DateTime;
 use serde::{Deserialize, Serialize};
 use serde_serializers::deserialize_biguint_from_str;
 
-#[derive(Debug, Deserialize, Serialize)]
-pub struct Data<T> {
-    pub data: T,
-}
-
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Blocks {
     pub blocks: Vec<Block>,

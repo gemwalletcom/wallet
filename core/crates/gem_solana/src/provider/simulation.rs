@@ -20,7 +20,7 @@ impl<C: Client + Clone> ChainSimulation for SolanaProvider<C> {
             None => transaction.account_keys().iter().take(transaction.num_required_signatures() as usize).map(ToString::to_string).collect(),
         };
 
-        let simulation = self.simulate_encoded_transaction(&input.encoded_transaction).await?;
+        let simulation = self.simulate_encoded_transaction(&input.encoded_transaction).await?.value;
         let mut result = map_simulation_result(&account_keys, &signer_addresses, simulation);
 
         let assets = self.get_balance_change_assets(&result.balance_changes).await;

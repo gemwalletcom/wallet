@@ -24,9 +24,6 @@ let package = Package(
                 "GemstoneFFI",
                 .product(name: "BigInt", package: "BigInt"),
                 .product(name: "Primitives", package: "Primitives"),
-            ],
-            swiftSettings: [
-                .swiftLanguageMode(.v5)
             ]
         ),
         .target(

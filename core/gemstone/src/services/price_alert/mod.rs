@@ -17,6 +17,7 @@ use crate::services::amount::model::GemNumberFormat;
 use crate::services::assets::GemAssetsService;
 use crate::services::banner::GemNotificationPermissions;
 use crate::services::device::GemDeviceService;
+use crate::services::notifications::request_notification_permission;
 use crate::services::preferences::GemPreferencesService;
 use session::GemPriceAlertSession;
 
@@ -120,7 +121,7 @@ impl GemPriceAlertService {
     }
 
     async fn enable(&self) -> Result<bool, GemServiceError> {
-        if !self.permissions.request_permissions_or_open_settings().await? {
+        if !request_notification_permission(self.permissions.as_ref(), &self.preferences).await? {
             return Ok(false);
         }
         self.device.set_price_alerts_enabled(true).await?;
@@ -165,6 +166,7 @@ mod tests {
     use crate::services::banner::testkit::MemoryNotificationPermissions;
     use crate::services::device::testkit::registering_device_provider;
     use crate::services::error::GemServiceError;
+    use crate::services::preferences::rules::GemNotificationPrompt;
     use crate::services::price_alert::store::GemPriceAlertStore;
     use crate::testkit::TestAlienProvider;
     use futures::executor::block_on;
@@ -197,6 +199,11 @@ mod tests {
         assert_eq!(block_on(denied.service.set_auto_alert(asset.clone(), true)), Ok(None));
         assert!(denied.store.identifiers().is_empty(), "a refused permission keeps no alert");
         assert!(denied.provider.requested_paths().is_empty());
+        assert_eq!(
+            denied.service.preferences.notification_prompt(false),
+            GemNotificationPrompt::OpenSettings,
+            "the refusal is remembered, so the next tap opens Settings"
+        );
 
         let granted = PriceAlertTestkit::with_provider(Arc::new(registering_device_provider()), Arc::new(MemoryNotificationPermissions::granted()));
         assert!(block_on(granted.service.set_auto_alert(asset, true)).unwrap().is_some());

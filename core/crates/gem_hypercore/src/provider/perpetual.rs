@@ -92,6 +92,11 @@ impl<C: Client> ChainPerpetual for HyperCoreClient<C> {
         Ok(summaries.into_iter().flat_map(|summary| summary.positions).collect())
     }
 
+    async fn has_perpetual_open_orders(&self, address: String) -> Result<bool, Box<dyn Error + Sync + Send>> {
+        let orders = try_join_all(self.config.perp_dexes.iter().map(|dex| self.get_open_orders(&address, *dex))).await?;
+        Ok(orders.iter().any(|orders| !orders.is_empty()))
+    }
+
     async fn get_perpetual_account_mode(&self, address: String) -> Result<PerpetualAccountMode, Box<dyn Error + Sync + Send>> {
         Ok(self.get_user_abstraction(&address).await?.into())
     }
@@ -208,6 +213,17 @@ mod tests {
 
         assert_eq!(positions.len(), 1);
         assert_eq!(seen_request_types.lock().unwrap().as_slice(), ["clearinghouseState", "frontendOpenOrders"]);
+    }
+
+    #[tokio::test]
+    async fn test_has_perpetual_open_orders() {
+        let mut resting = HyperCoreClient::mock_with_responses_by_request_type(vec![("frontendOpenOrders", include_bytes!("../../testdata/perpetual_positions_response_open_orders.json").to_vec())]);
+        let mut none = HyperCoreClient::mock_with_responses_by_request_type(vec![("frontendOpenOrders", b"[]".to_vec())]);
+        resting.config.perp_dexes = vec![PerpDex::Main];
+        none.config.perp_dexes = vec![PerpDex::Main];
+
+        assert!(resting.has_perpetual_open_orders("0x123".to_string()).await.unwrap());
+        assert!(!none.has_perpetual_open_orders("0x123".to_string()).await.unwrap());
     }
 
     #[tokio::test]

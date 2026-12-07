@@ -415,7 +415,7 @@ nft:
     key:
       secret: ""
   offchain:
-    timeout: 5
+    timeout: 5s
     concurrency: 8
     limit: 1048576
 

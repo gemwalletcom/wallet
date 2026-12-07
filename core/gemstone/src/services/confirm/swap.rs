@@ -48,8 +48,8 @@ pub(super) fn max_swap_fit(transfer: &GemTransferData, metadata: &GemConfirmMeta
     let TransactionInputType::Swap { from_asset, swap_data, .. } = &transfer.input_type else {
         return None;
     };
-    let exact_native = from_asset.id.is_native() && swap_data.data.data_type == SwapQuoteDataType::Contract;
-    if !transfer.use_max_amount || !exact_native || !max_amount_spends_all_but_fee(from_asset.chain()) {
+    let pays_own_fee = from_asset.id == metadata.fee_asset_balance.asset_id && swap_data.data.data_type == SwapQuoteDataType::Contract;
+    if !transfer.use_max_amount || !pays_own_fee || !max_amount_spends_all_but_fee(from_asset.chain()) {
         return None;
     }
     let target = GemBigInt::from(metadata.asset_balance.available.clone()) - fee;
@@ -113,7 +113,7 @@ mod tests {
     use primitives::swap::{Permit2ApprovalData, SwapData};
     use primitives::{Asset, Chain, Currency, SwapProvider, TransactionFee, TransactionInputType, Wallet};
     use swapper::testkit::MockSwapper;
-    use swapper::{QuoteDataInput, Quote, SwapperProvider};
+    use swapper::{Quote, QuoteDataInput, SwapperProvider};
 
     use super::*;
     use crate::services::confirm::GemTransferAmountResult;
@@ -121,8 +121,9 @@ mod tests {
     use crate::services::swap::GemSwapService;
 
     #[test]
-    fn test_a_max_swap_of_a_network_coin_is_fitted_to_the_fee_only_where_the_fee_is_the_whole_cost() {
+    fn test_a_max_swap_of_the_fee_asset_is_fitted_to_the_fee_only_where_the_fee_is_the_whole_cost() {
         use primitives::SwapProvider;
+        use primitives::known_assets::{TEMPO_PATHUSD, TEMPO_USDT0};
         use primitives::swap::SwapData;
         let swap = |from_asset: Asset, swap_data: SwapData, use_max_amount: bool, value: u32| GemTransferData {
             value: value.into(),
@@ -151,6 +152,17 @@ mod tests {
             max_swap_fit(&swap(Asset::mock_sol(), contract.clone(), true, 995), &GemConfirmMetadata::mock(&Asset::mock_sol().id, 1_000), &fee),
             None,
             "a network that charges more than its fee keeps its reserve"
+        );
+        let usdt0 = TEMPO_USDT0.clone();
+        assert_eq!(
+            max_swap_fit(&swap(usdt0.clone(), contract.clone(), true, 1_000), &GemConfirmMetadata::mock(&usdt0.id, 1_000), &fee),
+            Some(990.into()),
+            "a token that pays its own fee leaves room for it"
+        );
+        assert_eq!(
+            max_swap_fit(&swap(usdt0.clone(), contract.clone(), true, 1_000), &GemConfirmMetadata::mock_with_fee(&usdt0.id, 1_000, &TEMPO_PATHUSD.id, 500), &fee),
+            None,
+            "a token whose fee another token pays swaps all of it"
         );
         assert_eq!(
             max_swap_fit(&swap(Asset::mock_eth(), contract, true, 995), &metadata, &GemBigInt::from(1_000)),

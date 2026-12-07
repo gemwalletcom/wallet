@@ -140,6 +140,18 @@ macro_rules! warn_with_fields {
 }
 
 #[macro_export]
+macro_rules! log_with_fields {
+    ($log:expr, $message:expr $(, $field:ident = $value:expr)* $(,)?) => {
+        {
+            let fields: &[(&str, &dyn std::fmt::Display)] = &[
+                $((stringify!($field), &$value),)*
+            ];
+            $log($message, fields);
+        }
+    };
+}
+
+#[macro_export]
 macro_rules! error_fields {
     ($message:expr $(, $field:ident = $value:expr)* $(,)?) => {
         {

@@ -1,6 +1,5 @@
 use std::{collections::HashMap, iter, sync::Arc, time::Duration};
 
-use chain_traits::node_check::NodeCheckRequest;
 use primitives::Chain;
 use tokio::sync::RwLock;
 
@@ -16,17 +15,15 @@ use crate::metrics::Metrics;
 pub(super) struct NodeHealthEvaluator {
     chain_config: ChainConfig,
     latency_threshold: Option<Duration>,
-    request: NodeCheckRequest,
     nodes: Arc<RwLock<HashMap<Chain, Url>>>,
     metrics: Arc<Metrics>,
 }
 
 impl NodeHealthEvaluator {
-    pub(super) fn new(chain_config: ChainConfig, latency_threshold: Option<Duration>, request: NodeCheckRequest, nodes: Arc<RwLock<HashMap<Chain, Url>>>, metrics: Arc<Metrics>) -> Self {
+    pub(super) fn new(chain_config: ChainConfig, latency_threshold: Option<Duration>, nodes: Arc<RwLock<HashMap<Chain, Url>>>, metrics: Arc<Metrics>) -> Self {
         Self {
             chain_config,
             latency_threshold,
-            request,
             nodes,
             metrics,
         }
@@ -47,7 +44,7 @@ impl NodeHealthEvaluator {
             }
         };
 
-        let observations = self.observe_nodes(&current_node).await;
+        let observations = self.observe_nodes(&current_node, source).await;
 
         let Some(current_observation) = observations.iter().find(|observation| observation.url == current_node) else {
             NodeTelemetry::log_missing_current(self.chain_config.chain);
@@ -59,14 +56,17 @@ impl NodeHealthEvaluator {
                     NodeTelemetry::log_node_switch(self.chain_config.chain, &current_node, &switch);
                 }
             }
-            None if current_observation.is_usable(self.latency_threshold) => {}
+            None if current_observation.is_usable(self.latency_threshold) || self.chain_config.urls.len() == 1 => {}
             None => NodeTelemetry::log_no_candidate(self.chain_config.chain),
         }
         self.current_url().await
     }
 
-    async fn observe_nodes(&self, current: &Url) -> Vec<NodeStatusObservation> {
-        let current_observation = self.observe_node(current, current.clone()).await;
+    async fn observe_nodes(&self, current: &Url, source: MonitorCycleSource) -> Vec<NodeStatusObservation> {
+        let current_observation = match source {
+            MonitorCycleSource::Scheduled => self.observe_node(current, current.clone()).await,
+            MonitorCycleSource::FailureTrigger => NodeStatusObservation::request_failures(current.clone()),
+        };
         let Some(current_index) = self.chain_config.urls.iter().position(|url| url == current) else {
             return vec![current_observation];
         };
@@ -90,7 +90,7 @@ impl NodeHealthEvaluator {
     }
 
     async fn observe_node(&self, current: &Url, url: Url) -> NodeStatusObservation {
-        let observation = observe_node(self.chain_config.chain, &self.request, url).await;
+        let observation = observe_node(self.chain_config.chain, url).await;
         self.metrics.record_node_monitor_observation(self.chain_config.chain.as_ref(), &observation.url.host(), &observation.state, observation.latency);
         NodeTelemetry::log_observation(self.chain_config.chain, current, &observation);
         observation
@@ -130,8 +130,6 @@ impl NodeHealthEvaluator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chain_traits::node_check::NodeCheckProfile;
-    use node_probes::node_check_request;
 
     #[test]
     fn test_probe_order() {
@@ -149,7 +147,7 @@ mod tests {
             ..ChainConfig::mock(Chain::Ethereum)
         };
         let nodes = Arc::new(RwLock::new(HashMap::from([(chain_config.chain, Url::mock("https://a"))])));
-        let evaluator = NodeHealthEvaluator::new(chain_config, None, node_check_request(Chain::Ethereum, NodeCheckProfile::Wallet), nodes, Arc::new(Metrics::mock()));
+        let evaluator = NodeHealthEvaluator::new(chain_config, None, nodes, Arc::new(Metrics::mock()));
 
         assert!(evaluator.switch_if_current(&Url::mock("https://a"), &Url::mock("https://b"), &NodeSwitchReason::PreferredNode).await);
         assert_eq!(*evaluator.nodes.read().await.get(&Chain::Ethereum).unwrap(), Url::mock("https://b"));

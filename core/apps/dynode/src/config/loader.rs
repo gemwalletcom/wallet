@@ -206,6 +206,7 @@ mod tests {
                 headers: Some(HashMap::from([("Drpc-Key".to_string(), "${KEY}".to_string())])),
                 fallback: true,
                 relay: false,
+                request: Default::default(),
             }]),
             ..ChainConfig::mock(Chain::Ethereum)
         };

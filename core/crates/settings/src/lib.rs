@@ -495,7 +495,8 @@ pub struct NFT {
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct NFTOffchain {
-    pub timeout: u64,
+    #[serde(deserialize_with = "duration::deserialize")]
+    pub timeout: Duration,
     pub concurrency: usize,
     pub limit: usize,
 }

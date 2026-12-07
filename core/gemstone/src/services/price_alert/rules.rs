@@ -15,7 +15,7 @@ use crate::services::collections::stale;
 use crate::services::empty_state::{GemEmptyStateKind, empty_state};
 use crate::services::localization::GemLocalizedText;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GemPriceAlertKind {
     Auto,
     Over,
@@ -77,8 +77,6 @@ impl GemPriceAlertText {
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemPriceAlertRow {
     pub asset_id: AssetId,
-    pub kind: GemPriceAlertKind,
-    pub direction: Option<PriceAlertDirection>,
     pub row: GemAssetItemRow,
 }
 
@@ -104,8 +102,6 @@ impl From<PriceAlertLine> for GemPriceAlertRow {
         };
         Self {
             asset_id: line.asset_id,
-            kind: line.kind,
-            direction: line.direction,
             row: GemAssetItemRow {
                 icon: line.icon,
                 title: line.title,
@@ -519,7 +515,7 @@ mod tests {
         assert_eq!(ids(&both.list), vec![over.price_alert.id()], "the auto alert is the toggle, not a row");
         assert_eq!(both.list.groups[0].title, Some(GemLocalizedText::SectionTitle { title: GemListSectionTitle::Active }));
         assert_eq!(both.list.phase, GemListPhase::Rows, "stored alerts hide a failed sync");
-        assert_eq!(both.auto_row.kind, GemPriceAlertKind::Auto);
+        assert_eq!(both.auto_row, price_alert_row(&auto, Currency::USD));
 
         let auto_only = asset_price_alerts(asset.clone(), None, vec![auto], Currency::USD, failed());
         assert_eq!(auto_only.list.phase, GemListPhase::Rows, "an enabled auto alert is something to show");
@@ -549,7 +545,16 @@ mod tests {
             summary,
             vec![(Some("auto".to_string()), false, GemListSectionFooter::PriceAlertsAuto, 1), (Some(bitcoin.to_string()), true, GemListSectionFooter::None, 1)]
         );
-        assert_eq!(list.groups[0].items, vec![GemListItem::PriceAlert { item: GemPriceAlertItem { id: auto.price_alert.id(), row: price_alert_row(&auto, Currency::USD), data: auto } }]);
+        assert_eq!(
+            list.groups[0].items,
+            vec![GemListItem::PriceAlert {
+                item: GemPriceAlertItem {
+                    id: auto.price_alert.id(),
+                    row: price_alert_row(&auto, Currency::USD),
+                    data: auto
+                }
+            }]
+        );
     }
 
     #[test]
@@ -695,7 +700,7 @@ mod tests {
     }
 
     #[test]
-    fn test_price_alert_row_names_the_kind_and_the_direction_it_shows() {
+    fn test_price_alert_line_names_the_kind_and_the_direction_it_shows() {
         let asset = Asset::from_chain(Chain::Bitcoin);
         let asset_id = asset.id.clone();
         let auto = PriceAlert::new_auto(asset_id.clone(), Currency::USD);

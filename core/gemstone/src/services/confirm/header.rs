@@ -241,7 +241,7 @@ mod tests {
                 },
                 is_reserved: false,
             },
-            "the head keeps its place until the simulation answers"
+            "the head keeps its place until the asset it names is known"
         );
     }
 

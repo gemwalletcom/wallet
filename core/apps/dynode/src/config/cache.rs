@@ -73,7 +73,7 @@ pub(crate) struct CacheRule {
     pub(crate) path: Option<String>,
     pub(crate) method: Option<String>,
     pub(crate) rpc_method: Option<String>,
-    #[serde(default, alias = "ttl_seconds", deserialize_with = "duration::deserialize_option")]
+    #[serde(default, deserialize_with = "duration::deserialize_option")]
     pub(crate) ttl: Option<Duration>,
     #[serde(default)]
     pub(crate) params: HashMap<String, Value>,

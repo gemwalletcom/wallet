@@ -41,7 +41,7 @@ Five dot-separated parts: the 64-hex Ed25519 public key, the Unix timestamp in m
 
 The backend checks the body hash on every signed request, including requests without a body, and keeps the timestamp within the configured tolerance.
 
-Both schemes live in the shared `gem_auth` crate, used by the client and the backend; the device key never crosses the FFI boundary ([Keystore v4](KEYSTORE_V4.md)). Backend side: [device authentication](../core/apps/api/src/auth/device/middleware.rs), [HTTP message signature](../core/crates/gem_auth/src/http_signature.rs), [`Gem` header](../core/crates/gem_auth/src/device_signature.rs), [request guards](../core/apps/api/src/auth/device/guard.rs).
+Both schemes live in the shared `gem_auth` crate, used by the client and the backend; the device key never crosses the FFI boundary ([Keystore v4](KEYSTORE_V4.md)). Backend side: [device authentication](../core/apps/api/src/auth/device/middleware.rs), [HTTP message signature](../core/crates/gem_auth/src/http_signature.rs), [`Gem` header](../core/crates/gem_auth/src/device_signature.rs), [request guards](../core/apps/api/src/auth/device/guards/mod.rs).
 
 ## Device key storage
 
@@ -61,7 +61,7 @@ GET/POST/PUT  /v1/devices          GET  /v1/devices/is-registered
 GET/POST/DELETE  /v1/devices/subscriptions
 ```
 
-Wallet-scoped endpoints such as `/v1/devices/assets` return `404` until that wallet is subscribed, so a wallet is subscribed before the first wallet-scoped fetch for it.
+Wallet-scoped endpoints such as `/v1/devices/assets` return `404` until that wallet is subscribed, so a wallet is subscribed before the first wallet-scoped fetch for it. `GET /v1/devices/rewards` only needs the wallet to be known: a rewards profile is public, so any device may read it.
 
 ```mermaid
 flowchart LR
@@ -75,7 +75,7 @@ flowchart LR
     Device --> Record
 ```
 
-Subscriptions are reconciled by diffing local wallets against `GET /v1/devices/subscriptions`: missing addresses are added per wallet grouped by chain, and wallets the backend still knows but the device no longer has are removed in full. A sync reconciles when the remote `subscriptionsVersion` differs from the local one, or when this install has never published its device, because a record adopted after a reinstall carries a version counted by the previous install. The backend keeps the version honest from its side: dropping a dormant device's subscriptions (no update for 120 days) resets its version to `0`, so the next sync sees the difference and resubscribes. Registration comes first; if it fails nothing else assumes the device exists and the next sync retries. App start always checks the remote record so one lost by the backend is recreated; every other trigger runs only when local state diverges.
+Subscriptions are reconciled by diffing local wallets against `GET /v1/devices/subscriptions`: missing addresses are added per wallet grouped by chain, and wallets the backend still knows but the device no longer has are removed in full. A sync reconciles when the remote `subscriptionsVersion` differs from the local one, or when this install has never published its device, because a record adopted after a reinstall carries a version counted by the previous install. The backend keeps the version honest from its side: dropping a dormant device's subscriptions (no update for 120 days) resets its version to `0`, so the next sync sees the difference and resubscribes. Registration comes first; if it fails nothing else assumes the device exists and the next sync retries. App start always checks the remote record so one lost by the backend is recreated, and publishes the app version, which changes only between launches; every other trigger runs only when the rest of local state diverges, so a new version alone never holds a request or the stream behind the launch sync.
 
 [`GemDeviceService`](../core/gemstone/src/services/device/mod.rs) owns registration, divergence detection, serialization of concurrent syncs and the published-state checkpoint; [`GemSubscriptionService`](../core/gemstone/src/services/subscription/mod.rs) owns reconciliation. Divergence is derived from the current device and the local `subscriptionsVersion`, which Core bumps on wallet import, delete and chain setup, so a service that writes a record value (the currency) just writes it and the next occasion finds the difference; a new field needs the field and the comparison, no new call site. The values that decide whether the backend may push at all are written through `GemDeviceService` and synced at once: `set_push_enabled`, because the push token is read from the platform at that moment, and `set_price_alerts_enabled`, because the next occasion may be the next app open and price alerts are pushed while the app is closed.
 
@@ -137,4 +137,4 @@ Endpoints that act for a wallet (rewards and referrals, for example) also need p
 }
 ```
 
-The request is still device-authenticated: the signed `Content-Digest` binds the wallet-signed body to the request. The wallet signature is accepted only in its low-S form, so one nonce has exactly one valid signature encoding. Backend side: [wallet signature verification](../core/crates/gem_auth/src/signature.rs), [wallet-signed body guard](../core/apps/api/src/auth/wallet_signed.rs), [nonce management](../core/crates/services/src/auth/client.rs), [auth primitives](../core/crates/primitives/src/auth.rs).
+The request is still device-authenticated: the signed `Content-Digest` binds the wallet-signed body to the request. The wallet signature is accepted only in its low-S form, so one nonce has exactly one valid signature encoding. Backend side: [wallet signature verification](../core/crates/gem_auth/src/signature.rs), [wallet-signed body guard](../core/apps/api/src/auth/device/guards/wallet_signed.rs), [nonce management](../core/crates/services/src/auth/client.rs), [auth primitives](../core/crates/primitives/src/auth.rs).

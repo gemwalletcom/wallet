@@ -5,25 +5,29 @@ use async_trait::async_trait;
 #[cfg(feature = "rpc")]
 use chain_traits::ChainState;
 
+#[cfg(feature = "rpc")]
+use crate::jsonrpc::BlockParameter;
 use crate::rpc::{EthereumClient, EthereumProvider};
 use gem_client::Client;
 #[cfg(feature = "rpc")]
-use primitives::NodeSyncStatus;
+use primitives::{DateTime, NodeSyncStatus};
+use serde_serializers::u64_from_str;
 
 #[cfg(feature = "rpc")]
 #[async_trait]
 impl<C: Client + Clone> ChainState for EthereumProvider<C> {
     async fn get_chain_id(&self) -> Result<Option<String>, Box<dyn Error + Sync + Send>> {
-        Ok(Some(EthereumClient::get_chain_id(self).await?.to_string()))
+        Ok(Some(u64_from_str(&EthereumClient::get_chain_id(self).await?)?.to_string()))
     }
 
     async fn get_node_status(&self) -> Result<NodeSyncStatus, Box<dyn Error + Sync + Send>> {
-        let latest_block = self.get_block_latest_number().await?;
-        Ok(NodeSyncStatus::synced(latest_block))
+        let header = self.get_block_header(BlockParameter::Latest).await?.ok_or("latest block not available")?;
+        let block_time = DateTime::from_timestamp(i64::try_from(&header.timestamp)?);
+        Ok(NodeSyncStatus::from_block_time(self.get_chain(), header.number, block_time, DateTime::now()))
     }
 
     async fn get_block_latest_number(&self) -> Result<u64, Box<dyn Error + Sync + Send>> {
-        self.get_latest_block().await
+        u64_from_str(&self.get_block_number().await?)
     }
 }
 

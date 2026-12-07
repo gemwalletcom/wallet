@@ -25,5 +25,5 @@ impl CacherClient {
 }
 
 fn events_key(device_id: &str, retention: Duration) -> CacheKey<'_> {
-    CacheKey::DeviceStreamEvents(device_id, retention.as_secs())
+    CacheKey::DeviceStreamEvents(device_id, retention)
 }

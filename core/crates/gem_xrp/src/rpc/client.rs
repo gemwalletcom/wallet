@@ -10,9 +10,7 @@ use gem_jsonrpc::types::{ERROR_CLIENT_ERROR, JsonRpcError};
 use primitives::Chain;
 
 use crate::jsonrpc::XrpRpc;
-use crate::models::rpc::{
-    AccountInfo, AccountInfoResult, AccountLedger, AccountObjects, FeesResult, Ledger, LedgerData, LedgerInfo, PathAlternative, PathFindRequest, PathFindResult, ServerInfo, ServerInfoResult, TransactionBroadcast, ValidatedAccountInfoResult,
-};
+use crate::models::rpc::{AccountInfoResult, AccountLedger, AccountObjects, FeesResult, LedgerData, LedgerInfo, PathFindRequest, PathFindResult, ServerInfoResult, TransactionBroadcast, ValidatedAccountInfoResult};
 
 pub(crate) const ACCOUNT_NOT_FOUND_ERROR_CODE: i32 = 19;
 const TRANSACTION_NOT_FOUND_ERROR_CODE: i32 = 29;
@@ -40,40 +38,20 @@ impl<C: Client + Clone> XrpClient<C> {
         deserialize_result(result)
     }
 
-    pub async fn get_account_info(&self, address: &str) -> Result<Option<AccountInfo>, Box<dyn Error + Send + Sync>> {
-        let result = self.get_account_info_full(address).await?;
-        Ok(result.account_data)
-    }
-
-    pub async fn get_validated_account_info(&self, address: &str) -> Result<Option<AccountInfo>, Box<dyn Error + Send + Sync>> {
-        let result: ValidatedAccountInfoResult = self.request(XrpRpc::GetValidatedAccountInfo { address: address.to_string() }).await?;
-        Ok(result.account_data)
-    }
-
-    pub async fn get_destination_account(&self, destination: Option<&str>) -> Result<Option<AccountInfo>, Box<dyn Error + Send + Sync>> {
-        let Some(destination) = destination else {
-            return Ok(None);
-        };
-        match self.get_account_info(destination).await {
-            Err(error) if is_account_not_found(&*error) => Ok(None),
-            result => result,
-        }
-    }
-
-    pub async fn get_account_info_full(&self, address: &str) -> Result<AccountInfoResult, Box<dyn Error + Send + Sync>> {
+    pub async fn get_account_info(&self, address: &str) -> Result<AccountInfoResult, Box<dyn Error + Send + Sync>> {
         self.request(XrpRpc::GetAccountInfo { address: address.to_string() }).await
     }
 
-    pub async fn get_latest_validated_ledger(&self) -> Result<LedgerInfo, Box<dyn Error + Send + Sync>> {
-        let ledger: LedgerInfo = self.request(XrpRpc::GetLatestValidatedLedger).await?;
-        if !ledger.validated {
-            return Err("XRP RPC returned an unvalidated ledger".into());
-        }
-        Ok(ledger)
+    pub async fn get_validated_account_info(&self, address: &str) -> Result<ValidatedAccountInfoResult, Box<dyn Error + Send + Sync>> {
+        self.request(XrpRpc::GetValidatedAccountInfo { address: address.to_string() }).await
     }
 
-    pub async fn get_server_info(&self) -> Result<ServerInfo, Box<dyn Error + Send + Sync>> {
-        Ok(self.request::<ServerInfoResult>(XrpRpc::GetServerInfo).await?.info)
+    pub async fn get_latest_validated_ledger(&self) -> Result<LedgerInfo, Box<dyn Error + Send + Sync>> {
+        self.request(XrpRpc::GetLatestValidatedLedger).await
+    }
+
+    pub async fn get_server_info(&self) -> Result<ServerInfoResult, Box<dyn Error + Send + Sync>> {
+        self.request(XrpRpc::GetServerInfo).await
     }
 
     pub async fn get_fees(&self) -> Result<FeesResult, Box<dyn Error + Send + Sync>> {
@@ -99,8 +77,8 @@ impl<C: Client + Clone> XrpClient<C> {
         self.request(XrpRpc::GetAccountObjects { address: address.to_string() }).await
     }
 
-    pub async fn get_block_transactions(&self, block_number: u64) -> Result<Ledger, Box<dyn Error + Send + Sync>> {
-        Ok(self.request::<LedgerData>(XrpRpc::GetLedger { index: block_number }).await?.ledger)
+    pub async fn get_block_transactions(&self, block_number: u64) -> Result<LedgerData, Box<dyn Error + Send + Sync>> {
+        self.request(XrpRpc::GetLedger { index: block_number }).await
     }
 
     pub async fn get_account_transactions(&self, address: String, limit: usize) -> Result<AccountLedger, Box<dyn Error + Send + Sync>> {
@@ -111,8 +89,8 @@ impl<C: Client + Clone> XrpClient<C> {
         self.request(XrpRpc::GetLedgerAccountTransactions { address: address.to_string(), ledger_index }).await
     }
 
-    pub async fn get_path_alternatives(&self, request: PathFindRequest) -> Result<Vec<PathAlternative>, Box<dyn Error + Send + Sync>> {
-        Ok(self.request::<PathFindResult>(XrpRpc::FindPaths(request)).await?.alternatives)
+    pub async fn find_paths(&self, request: PathFindRequest) -> Result<PathFindResult, Box<dyn Error + Send + Sync>> {
+        self.request(XrpRpc::FindPaths(request)).await
     }
 }
 
@@ -127,8 +105,12 @@ where
     Ok(serde_json::from_value(result)?)
 }
 
-pub(crate) fn is_account_not_found(error: &(dyn Error + Send + Sync + 'static)) -> bool {
-    has_error_code(error, ACCOUNT_NOT_FOUND_ERROR_CODE)
+pub(crate) fn default_if_account_not_found<T: Default>(result: Result<T, Box<dyn Error + Send + Sync>>) -> Result<T, Box<dyn Error + Send + Sync>> {
+    match result {
+        Ok(value) => Ok(value),
+        Err(error) if has_error_code(&*error, ACCOUNT_NOT_FOUND_ERROR_CODE) => Ok(T::default()),
+        Err(error) => Err(error),
+    }
 }
 
 fn has_error_code(error: &(dyn Error + Send + Sync + 'static), code: i32) -> bool {
@@ -181,6 +163,7 @@ mod tests {
         let ledger = deserialize_result::<LedgerInfo>(json!({
             "ledger_index": 80123456,
             "validated": true,
+            "ledger": {"close_time": 849571480},
             "status": "success"
         }))
         .unwrap();

@@ -33,7 +33,6 @@ import com.gemwallet.android.ui.models.ToastEmitterImpl
 import com.gemwallet.android.ui.models.ToastMessage
 import com.gemwallet.android.ui.models.navigation.requireAssetId
 import com.wallet.core.primitives.Asset
-import com.wallet.core.primitives.AssetId
 import com.wallet.core.primitives.Banner
 import com.wallet.core.primitives.ChainAssetData
 import com.wallet.core.primitives.PriceAlert
@@ -116,7 +115,9 @@ class AssetViewModel @Inject constructor(
 
     private val transactionsState = MutableStateFlow<GemLoadState>(GemLoadState.Loading)
 
-    private val chainAssetInfo = getCurrentWalletId().flatMapLatest { walletId -> chainAssetQuery(walletId.id, assetId, feeAssetId(assetId.toIdentifier()).toAssetId() ?: assetId) }
+    private val feeAssetId = feeAssetId(assetId.toIdentifier()).toAssetId() ?: assetId
+
+    private val chainAssetInfo = getCurrentWalletId().flatMapLatest { walletId -> chainAssetQuery(walletId.id, assetId, feeAssetId) }
         .onStart { restartAssetSync() }
         .filterNotNull()
         .flowOn(ioDispatcher)
@@ -125,7 +126,7 @@ class AssetViewModel @Inject constructor(
     private fun storedChainAssetInfo(): ChainAssetData? {
         val stored = getWalletAssets().value
         val assetInfo = stored.firstOrNull { it.asset.id == assetId } ?: return null
-        val feeInfo = stored.firstOrNull { it.asset.id == AssetId(assetId.chain) } ?: return null
+        val feeInfo = stored.firstOrNull { it.asset.id == feeAssetId } ?: return null
         return ChainAssetData(assetInfo, feeInfo)
     }
 

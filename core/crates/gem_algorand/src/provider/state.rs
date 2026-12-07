@@ -3,7 +3,9 @@ use chain_traits::ChainState;
 use std::error::Error;
 
 use gem_client::Client;
+use primitives::{DateTime, NodeSyncStatus};
 
+use crate::provider::state_mapper;
 use crate::rpc::AlgorandProvider;
 
 #[async_trait]
@@ -14,6 +16,10 @@ impl<C: Client> ChainState for AlgorandProvider<C> {
 
     async fn get_block_latest_number(&self) -> Result<u64, Box<dyn Error + Sync + Send>> {
         Ok(self.get_transactions_params().await?.last_round)
+    }
+
+    async fn get_node_status(&self) -> Result<NodeSyncStatus, Box<dyn Error + Sync + Send>> {
+        Ok(state_mapper::map_node_status(&self.get_status().await?, DateTime::now()))
     }
 }
 

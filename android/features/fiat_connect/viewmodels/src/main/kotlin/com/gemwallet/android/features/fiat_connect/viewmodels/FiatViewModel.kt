@@ -103,11 +103,11 @@ class FiatViewModel @Inject constructor(
     private val assetPriceUsd: StateFlow<Double?> = priceUsdQuery(assetId)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val viewState: StateFlow<GemFiatViewState> = combine(session, isUrlLoading, assetPriceUsd, assetInfo) { session, isUrlLoading, priceUsd, assetInfo ->
-        session.viewState(priceUsd, isUrlLoading, assetInfo?.metadata?.isSellEnabled == true)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, session.value.viewState(null, false, false))
+    val viewState: StateFlow<GemFiatViewState> = combine(session, isUrlLoading, assetPriceUsd) { session, isUrlLoading, priceUsd ->
+        session.viewState(priceUsd, isUrlLoading)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, session.value.viewState(null, false))
 
-    val amount = TextFieldState(session.value.amountText)
+    val amount = TextFieldState(session.value.amount())
 
     val assetInfoUIModel = assetInfo
         .mapNotNull { it }
@@ -162,7 +162,7 @@ class FiatViewModel @Inject constructor(
             .launchIn(viewModelScope)
 
         snapshotFlow { amount.text.toString() }
-            .onEach { text -> session.update { if (it.amountText == text) it else it.onAmountChanged(text) } }
+            .onEach { text -> session.update { if (it.amount() == text) it else it.onAmountChanged(text) } }
             .launchIn(viewModelScope)
 
         combine(
@@ -195,8 +195,8 @@ class FiatViewModel @Inject constructor(
 
     private fun showSession(next: GemFiatSession) {
         session.value = next
-        if (amount.text.toString() != next.amountText) {
-            amount.setTextAndPlaceCursorAtEnd(next.amountText)
+        if (amount.text.toString() != next.amount()) {
+            amount.setTextAndPlaceCursorAtEnd(next.amount())
         }
     }
 
@@ -237,9 +237,3 @@ class FiatViewModel @Inject constructor(
 
     private data class QuoteFetch(val request: GemFiatQuoteRequest, val assetId: AssetId)
 }
-
-private val GemFiatSession.amountText: String
-    get() = when (quoteType.toPrimitives()) {
-        FiatQuoteType.Buy -> buy.amount
-        FiatQuoteType.Sell -> sell.amount
-    }

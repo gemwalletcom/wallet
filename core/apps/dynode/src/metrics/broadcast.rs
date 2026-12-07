@@ -190,7 +190,7 @@ mod tests {
                 include_bytes!("../../../../crates/gem_algorand/testdata/transaction_broadcast_error.json").as_slice(),
                 "txgroup had 0 in fees, which is less than the minimum 1 * 1000",
             ),
-            (Chain::Cardano, br#"{"errors":[{"message":"BadInputsUTxO"}]}"#.as_slice(), "Failed to broadcast transaction"),
+            (Chain::Cardano, br#"{"errors":[{"message":"BadInputsUTxO"}]}"#.as_slice(), "BadInputsUTxO"),
             (Chain::Polkadot, br#"{"error":"Invalid Transaction","cause":"Stale"}"#.as_slice(), "Invalid Transaction: Stale"),
             (
                 Chain::HyperCore,

@@ -34,7 +34,7 @@ install-ios-targets:
 
 install-android-targets:
     rustup target add x86_64-linux-android aarch64-linux-android armv7-linux-androideabi
-    . ../../android/reproducible/versions.sh && cargo install "cargo-ndk@$CARGO_NDK_VERSION"
+    . ../../android/reproducible/versions.sh && cargo install --locked "cargo-ndk@$CARGO_NDK_VERSION"
 
 export LIB_NAME := "gemstone"
 export DY_LIB_NAME := if os() == "macos" { "libgemstone.dylib" } else { "libgemstone.so" }

@@ -65,14 +65,14 @@ impl Parser {
         Ok(updated)
     }
 
-    fn retry_after(&self, error: &(dyn Error + Send + Sync + 'static), state: &ParserState, blocks: &str) -> Duration {
+    fn retry_after(&self, error: &(dyn Error + Send + Sync + 'static), state: &ParserState, blocks: &str, duration: Duration) -> Duration {
         if BlockNotAvailable::matches(error) {
             let retry = min_interval_for_state(state, self.options.min_check);
-            info_with_fields!("parser block not available", chain = self.chain.as_ref(), blocks = blocks, next_check = DurationMs(retry));
+            info_with_fields!("parser block not available", chain = self.chain.as_ref(), blocks = blocks, duration = DurationMs(duration), next_check = DurationMs(retry));
             retry
         } else {
             let retry = timeout_for_state(state, Duration::ZERO, self.options.min_check, self.options.max_check);
-            error_with_fields!("parser parse_block", error, chain = self.chain.as_ref(), blocks = blocks, next_check = DurationMs(retry));
+            error_with_fields!("parser parse_block", error, chain = self.chain.as_ref(), blocks = blocks, duration = DurationMs(duration), next_check = DurationMs(retry));
             retry
         }
     }
@@ -116,7 +116,7 @@ impl Parser {
                 );
             }
             Err(error) => {
-                self.sleep_or_shutdown(self.retry_after(&*error, state, &blocks_desc)).await;
+                self.sleep_or_shutdown(self.retry_after(&*error, state, &blocks_desc, start.elapsed())).await;
                 return Ok(false);
             }
         }

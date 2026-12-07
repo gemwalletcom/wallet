@@ -23,6 +23,10 @@ impl NodeStatusObservation {
         }
     }
 
+    pub(super) fn request_failures(url: Url) -> Self {
+        Self::new(url, NodeStatusState::error("requests failing"), Duration::ZERO).with_monitor_error(NodeMonitorError::RequestFailures)
+    }
+
     pub(super) fn with_monitor_error(self, monitor_error: NodeMonitorError) -> Self {
         Self { monitor_error, ..self }
     }

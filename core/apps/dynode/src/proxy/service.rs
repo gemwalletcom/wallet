@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use chain_providers::BroadcastProviders;
-use gem_tracing::{DurationMs, info_with_fields};
+use gem_tracing::{DurationMs, info_with_fields, log_with_fields};
 use primitives::{Chain, ValueAccess};
 use reqwest::Client;
 use reqwest::StatusCode;
@@ -21,7 +21,7 @@ use crate::proxy::jsonrpc::JsonRpcHandler;
 use crate::proxy::proxy_request::ProxyRequest;
 use crate::proxy::request_url::{BroadcastUpstream, RequestUrl};
 use crate::proxy::transport;
-use crate::proxy::{CacheStatus, ProxyResponse};
+use crate::proxy::{CacheStatus, ProxyResponse, response_log};
 use crate::webhook::DynodeBroadcastWebhookClient;
 
 const GRPC_ACCEPT_ENCODING: HeaderName = HeaderName::from_static("grpc-accept-encoding");
@@ -112,7 +112,8 @@ impl ProxyRequestService {
 
         self.broadcast_webhook.notify_broadcast(request, url, status, &body, &self.broadcast_providers);
 
-        info_with_fields!(
+        log_with_fields!(
+            response_log(status),
             "Proxy response",
             id = request.id.as_str(),
             chain = request.chain.as_ref(),
@@ -120,7 +121,7 @@ impl ProxyRequestService {
             method = request.method.as_str(),
             uri = request.path.as_str(),
             status = status,
-            latency = DurationMs(request.elapsed()),
+            duration = DurationMs(request.elapsed()),
         );
 
         if let (Some(ttl), Some(key)) = (cache_ttl, cache_key)
@@ -139,7 +140,7 @@ impl ProxyRequestService {
                 path = request.path.as_str(),
                 ttl_ms = ttl.as_millis(),
                 size_bytes = size,
-                latency = DurationMs(request.elapsed()),
+                duration = DurationMs(request.elapsed()),
             );
         }
 

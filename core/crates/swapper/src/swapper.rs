@@ -1,7 +1,7 @@
 use crate::ranking::{leaves_no_dust, rank_quotes};
 use crate::retired::{RETIRED_PROVIDERS, RetiredSwapper};
 use crate::{
-    AssetList, QuoteDataInput, ProviderType, Quote, QuoteRequest, SwapAmountMode, SwapQuoteError, SwapQuotes, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperProviderMode, SwapperQuoteData,
+    AssetList, ProviderType, Quote, QuoteDataInput, QuoteRequest, SwapAmountMode, SwapQuoteError, SwapQuotes, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperProviderMode, SwapperQuoteData,
     across, alien::RpcProvider, bridgers, cetus_clmm, chainflip, config::quote_preferences, cross_chain::VaultAddresses, dedust, deepbook, hyperion, hyperliquid, jupiter, mayan, meteora_damm_v2, meteora_dlmm, near_intents, okx, orca,
     provider_group::ProviderGroup, pump_swap, raydium_amm, raydium_clmm, raydium_cpmm, relay, solana_dex, squid, stellar_dex, stonfi, swaps_xyz, thorchain, uniswap, xrp_ledger,
 };
@@ -86,7 +86,6 @@ impl GemSwapper {
             Some(Box::new(hyperliquid::HyperCoreSpot::new(rpc_provider.clone()))),
             Some(Box::new(hyperliquid::HyperCoreBridge::new())),
             Some(uniswap::default::boxed_oku(rpc_provider.clone())),
-            Some(uniswap::default::boxed_wagmi(rpc_provider.clone())),
             stonfi::Stonfi::new(rpc_provider.clone()).map(Self::boxed),
             dedust::Dedust::new(rpc_provider.clone()).map(Self::boxed),
             Some(Self::boxed(uniswap::sunswap::SunSwap::new(rpc_provider.clone()))),

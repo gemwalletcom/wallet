@@ -4,7 +4,7 @@ use futures::TryFutureExt;
 use std::error::Error;
 
 use crate::constants::{DEFAULT_GAS_LIMIT, DEFAULT_SWAP_GAS_LIMIT};
-use crate::provider::preload_mapper::{calculate_fee_rates, calculate_transaction_fee, recipient_mint};
+use crate::provider::preload_mapper::{calculate_fee_rates, calculate_transaction_fee, map_token_account_address, recipient_mint};
 use gem_client::Client;
 use primitives::{FeeRate, SolanaNftStandard, SolanaTokenProgramId, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput};
 
@@ -59,13 +59,13 @@ impl<C: Client + Clone> ChainTransactionLoad for SolanaProvider<C> {
 
         let sender_token_future = async {
             match sender_mint {
-                Some(mint) => self.find_token_account(sender_lookup, mint).await,
+                Some(mint) => self.get_token_accounts_by_mint(sender_lookup, mint).await.map(map_token_account_address),
                 None => Ok(None),
             }
         };
         let recipient_token_future = async {
             match (&input_type, recipient_mint, &token_program) {
-                (TransactionInputType::Swap { .. }, Some(mint), _) | (_, Some(mint), None) => Ok(self.find_token_account(recipient_lookup, mint).await?),
+                (TransactionInputType::Swap { .. }, Some(mint), _) | (_, Some(mint), None) => Ok(map_token_account_address(self.get_token_accounts_by_mint(recipient_lookup, mint).await?)),
                 (_, Some(mint), Some(token_program)) => {
                     let token_program = token_program.program_id().to_base58();
                     let address = get_token_account(recipient_lookup, mint, &token_program)?;

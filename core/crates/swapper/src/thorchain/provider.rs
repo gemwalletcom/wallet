@@ -6,18 +6,23 @@ use gem_bitcoin::address::zcash_transparent_address;
 use gem_client::Client;
 use primitives::{AssetId, Chain, ChainType, MINUTE, swap::ApprovalData};
 
-use num_bigint::BigInt;
+use num_bigint::{BigInt, BigUint};
 
 use super::{
-    DUST_THRESHOLD_MULTIPLIER, QUOTE_INTERVAL, QUOTE_MINIMUM, QUOTE_QUANTITY, THORCHAIN_ROUTERS,
-    asset::{THORChainAsset, value_to},
+    DUST_THRESHOLD_MULTIPLIER, QUOTE_INTERVAL, QUOTE_QUANTITY, THORCHAIN_ROUTERS, UTXO_MEMO_MAX_BYTES,
+    asset::{THORChainAsset, value_from, value_to},
     chain::ChainName,
-    model::{AsgardVault, InboundAddress, InboundAddressesExt, RouteData},
+    model::{AsgardVault, InboundAddress, InboundAddressesExt, QuoteSwapRequest, RouteData},
     quote_data_mapper, quote_mapper, swap_mapper,
 };
 use crate::{
-    Contracts, Deployment, QuoteDataInput, ProviderType, Quote, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData,
-    approval::check_approval_erc20, client_factory::create_rpc_client, cross_chain::VaultAddresses, fees::default_referral_fees, route_cache::Cache, thorchain::client::ThorChainSwapClient,
+    Contracts, Deployment, ProviderType, Quote, QuoteDataInput, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData,
+    approval::check_approval_erc20,
+    client_factory::create_rpc_client,
+    cross_chain::VaultAddresses,
+    fees::{default_referral_fees, subtract_bps},
+    route_cache::Cache,
+    thorchain::client::ThorChainSwapClient,
 };
 
 const INBOUND_ADDRESS_CACHE_TTL: Duration = MINUTE.saturating_mul(5);
@@ -142,7 +147,16 @@ where
         let fee = default_referral_fees().thorchain;
         let quote = self
             .client
-            .get_quote(from_asset.clone(), to_asset.clone(), value.to_string(), QUOTE_INTERVAL, QUOTE_QUANTITY, fee.address, fee.bps.into())
+            .get_quote(QuoteSwapRequest {
+                from_asset: from_asset.quote_asset_name(),
+                to_asset: to_asset.quote_asset_name(),
+                amount: value.to_string(),
+                affiliate: fee.address,
+                affiliate_bps: fee.bps.into(),
+                streaming_interval: QUOTE_INTERVAL,
+                streaming_quantity: QUOTE_QUANTITY,
+                liquidity_tolerance_bps: request.options.slippage.bps,
+            })
             .await
             .map_err(|error| self.map_quote_error(error, from_asset.decimals))?;
 
@@ -180,7 +194,11 @@ where
         let to_asset = THORChainAsset::from_asset_id(&quote.request.to_asset.id).ok_or(SwapperError::NotSupportedAsset)?;
         let memo_asset_name = if to_asset.is_token() { to_asset.quote_asset_name() } else { to_asset.chain.short_name().to_string() };
 
-        let memo = to_asset.swap_memo(&memo_asset_name, quote.request.destination_address.clone(), QUOTE_MINIMUM, QUOTE_INTERVAL, QUOTE_QUANTITY, fee.address, fee.bps);
+        let swap_memo = |minimum: &BigUint| to_asset.swap_memo(&memo_asset_name, quote.request.destination_address.clone(), minimum, QUOTE_INTERVAL, QUOTE_QUANTITY, fee.address.clone(), fee.bps);
+        let minimum = subtract_bps(value_from(&quote.to_value.to_string(), to_asset.decimals).magnitude(), quote.data.slippage_bps);
+        let memo = Some(swap_memo(&minimum))
+            .filter(|memo| !from_asset.chain.chain().is_utxo() || memo.len() <= UTXO_MEMO_MAX_BYTES)
+            .unwrap_or_else(|| swap_memo(&BigUint::ZERO));
 
         let route_data: RouteData = quote.route_data()?;
         let value = quote.from_value.clone();
@@ -309,44 +327,88 @@ mod tests {
         assert_eq!(inbound_address_calls.load(Ordering::Relaxed), 1);
     }
 
-    #[tokio::test]
-    async fn test_get_quote_data_uses_quote_from_value() {
-        let provider = Arc::new(ProviderMock::new(String::new()));
-        let swapper = ThorChain::new(provider).unwrap();
+    async fn quote_data(from: Chain, to: Chain, destination_address: &str, to_value: u64, slippage_bps: u32) -> SwapperQuoteData {
+        let swapper = ThorChain::new(Arc::new(ProviderMock::new(String::new()))).unwrap();
         let route_data = RouteData {
             router_address: None,
             inbound_address: "t1Ku2KLyndDPsR32jwnrTMd3yvi9tfFP8ML".to_string(),
         };
         let request = QuoteRequest {
-            from_asset: SwapperQuoteAsset::from(Chain::Zcash.as_asset_id()),
-            to_asset: SwapperQuoteAsset::from(Chain::Bitcoin.as_asset_id()),
-            wallet_address: "t1sender".to_string(),
-            destination_address: "bc1qdestination".to_string(),
+            from_asset: SwapperQuoteAsset::from(from.as_asset_id()),
+            to_asset: SwapperQuoteAsset::from(to.as_asset_id()),
+            wallet_address: "sender".to_string(),
+            destination_address: destination_address.to_string(),
             value: BigUint::from(11000000u64),
             options: Options::default(),
         };
         let quote = Quote {
             from_value: BigUint::from(10000000u64),
             min_from_value: None,
-            to_value: BigUint::from(1u64),
+            to_value: BigUint::from(to_value),
             data: ProviderData {
                 provider: swapper.provider().clone(),
                 routes: vec![Route {
-                    input: Chain::Zcash.as_asset_id(),
-                    output: Chain::Bitcoin.as_asset_id(),
+                    input: from.as_asset_id(),
+                    output: to.as_asset_id(),
                     route_data: serde_json::to_string(&route_data).unwrap(),
                 }],
-                slippage_bps: 50,
+                slippage_bps,
             },
             request,
             eta_in_seconds: None,
         };
+        swapper.get_quote_data(&quote, QuoteDataInput::None).await.unwrap()
+    }
 
-        let data = swapper.get_quote_data(&quote, QuoteDataInput::None).await.unwrap();
+    #[tokio::test]
+    async fn test_get_quote_data_uses_quote_from_value() {
+        let data = quote_data(Chain::Zcash, Chain::Bitcoin, "bc1qdestination", 1, 50).await;
 
         assert_eq!(data.to, "t1Ku2KLyndDPsR32jwnrTMd3yvi9tfFP8ML");
         assert_eq!(data.value, BigUint::from(10000000u64));
         assert_eq!(data.memo, Some("=:b:bc1qdestination:0/1/0:g1:50".to_string()));
+    }
+
+    #[tokio::test]
+    async fn test_get_quote_data_limits_the_output_to_the_slippage() {
+        let destination = "0x1111111111111111111111111111111111111111";
+
+        assert_eq!(
+            quote_data(Chain::Bitcoin, Chain::Ethereum, destination, 1_000_000_000_000_000_000, 100).await.memo,
+            Some(format!("=:e:{destination}:99000000/1/0:g1:50"))
+        );
+        assert_eq!(
+            quote_data(Chain::Doge, Chain::Bitcoin, "bc1qdestination", 123_456_789, 50).await.memo,
+            Some("=:b:bc1qdestination:122839505/1/0:g1:50".to_string())
+        );
+    }
+
+    #[tokio::test]
+    async fn test_get_quote_data_drops_the_limit_when_a_utxo_memo_runs_out_of_room() {
+        let taproot = "bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr";
+
+        assert_eq!(quote_data(Chain::Litecoin, Chain::Bitcoin, taproot, 100_000_000, 100).await.memo, Some(format!("=:b:{taproot}:0/1/0:g1:50")));
+        assert_eq!(quote_data(Chain::Solana, Chain::Bitcoin, taproot, 100_000_000, 100).await.memo, Some(format!("=:b:{taproot}:99000000/1/0:g1:50")));
+    }
+
+    #[tokio::test]
+    async fn test_get_quote_sends_the_slippage_as_liquidity_tolerance() {
+        let swapper = ThorChain::mock(MockClient::new().with_get(|path| {
+            if path == "/thorchain/inbound_addresses" {
+                return Ok(include_str!("testdata/inbound_addresses.json").as_bytes().to_vec());
+            }
+            assert!(path.contains("liquidity_tolerance_bps=250"), "{path}");
+            Ok(r#"{"expected_amount_out":"100000","recommended_min_amount_in":"1","inbound_address":"bc1qinbound","fees":{},"total_swap_seconds":600}"#
+                .as_bytes()
+                .to_vec())
+        }));
+        let mut request = mock_quote(SwapperQuoteAsset::from(Chain::Bitcoin.as_asset_id()), SwapperQuoteAsset::from(Chain::Ethereum.as_asset_id()));
+        request.value = BigUint::from(10_000_000u64);
+        request.options.slippage = 250.into();
+
+        let quote = swapper.get_quote(&request).await.unwrap();
+
+        assert_eq!(quote.data.slippage_bps, 250);
     }
 
     #[test]

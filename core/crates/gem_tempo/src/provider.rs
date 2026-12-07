@@ -10,8 +10,8 @@ use gem_evm::constants::TOKEN_TRANSFER_GAS_LIMIT;
 use gem_evm::provider::transaction_state_mapper::map_transaction_status_with_fee;
 use gem_evm::rpc::{EthereumClient, EthereumProvider};
 use primitives::{
-    Asset, AssetBalance, BroadcastOptions, Chain, FeeRate, SimulationInput, SimulationResult, Transaction, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput, TransactionState,
-    TransactionStateRequest, TransactionUpdate, asset_constants::TEMPO_PATHUSD_ASSET_ID, fee::FeePriority,
+    Asset, AssetBalance, BroadcastOptions, Chain, FeeRate, NodeSyncStatus, SimulationInput, SimulationResult, Transaction, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput,
+    TransactionState, TransactionStateRequest, TransactionUpdate, asset_constants::TEMPO_PATHUSD_ASSET_ID, fee::FeePriority,
 };
 
 use crate::{fee::scale_fee_to_token_units, fee_calculator::TempoFeeCalculator, mapper};
@@ -133,6 +133,10 @@ impl<C: Client + Clone> ChainToken for TempoProvider<C> {
 impl<C: Client + Clone> ChainState for TempoProvider<C> {
     async fn get_chain_id(&self) -> Result<Option<String>, Box<dyn Error + Sync + Send>> {
         ChainState::get_chain_id(&self.provider).await
+    }
+
+    async fn get_node_status(&self) -> Result<NodeSyncStatus, Box<dyn Error + Sync + Send>> {
+        self.provider.get_node_status().await
     }
 
     async fn get_block_latest_number(&self) -> Result<u64, Box<dyn Error + Sync + Send>> {

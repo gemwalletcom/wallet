@@ -1,28 +1,27 @@
 use crate::models::Chainhead;
-use primitives::NodeSyncStatus;
+use primitives::{Chain, DateTime, NodeSyncStatus};
 use std::error::Error;
 
-pub fn map_node_status(chainhead: &Chainhead) -> Result<NodeSyncStatus, Box<dyn Error + Sync + Send>> {
-    Ok(NodeSyncStatus::synced(chainhead.last.seqno))
+pub fn map_node_status(chainhead: &Chainhead, now: DateTime) -> Result<NodeSyncStatus, Box<dyn Error + Sync + Send>> {
+    let block_time = DateTime::from_timestamp(i64::try_from(chainhead.last.gen_utime)?);
+    Ok(NodeSyncStatus::from_block_time(Chain::Ton, chainhead.last.seqno, block_time, now))
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
     use crate::models::{BlockInfo, Chainhead};
 
     #[test]
     fn test_map_node_status() {
-        let block_info = BlockInfo {
-            seqno: 12345,
-            root_hash: String::new(),
-            gen_utime: 0,
+        let chainhead = Chainhead {
+            last: BlockInfo { seqno: 12345, gen_utime: 1_800_000_000 },
         };
-        let chainhead = Chainhead { first: block_info.clone(), last: block_info };
-        let mapped = map_node_status(&chainhead).unwrap();
+        let block_time = DateTime::from_timestamp(1_800_000_000);
 
-        assert!(mapped.in_sync);
-        assert_eq!(mapped.latest_block_number, Some(12345));
-        assert_eq!(mapped.current_block_number, Some(12345));
+        assert_eq!(map_node_status(&chainhead, block_time + Duration::from_secs(60)).unwrap(), NodeSyncStatus::synced(12345));
+        assert_eq!(map_node_status(&chainhead, block_time + Duration::from_secs(600)).unwrap(), NodeSyncStatus::new(false, Some(12345), Some(12345)));
     }
 }

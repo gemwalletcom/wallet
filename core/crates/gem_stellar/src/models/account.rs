@@ -27,7 +27,7 @@ pub struct Signer {
     pub weight: u32,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AccountEmpty {
     pub id: Option<String>,
 }

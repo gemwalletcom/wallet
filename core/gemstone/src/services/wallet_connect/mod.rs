@@ -18,6 +18,7 @@ use primitives::{Account, ApplicationMetadata, Chain, DateTime, Platform, Wallet
 
 use crate::application;
 use crate::config::docs::DocsUrl;
+use crate::config::wallet_connect::supported_chains;
 use crate::gateway::GemGateway;
 use crate::models::list::{GemGroup, GemGroupList, GemListItem};
 use crate::models::state::GemListPhase;
@@ -25,7 +26,6 @@ use crate::services::GemScanService;
 use crate::services::assets::GemAssetsService;
 use crate::services::empty_state::{GemEmptyStateKind, empty_state};
 use crate::services::error::GemServiceError;
-use crate::services::error_text::GemErrorText;
 use crate::services::scan::rules::{self as scan_rules, SignMessageVerdict};
 use crate::services::simulation::GemSimulationService;
 use crate::services::wallet_session::GemWalletSessionService;
@@ -37,7 +37,7 @@ use wallet_connect_protocol::sign::Reason;
 pub use client::{GemWalletConnectAuthMessage, GemWalletConnectAuthentication, GemWalletConnectClient, GemWalletConnectEvent, GemWalletConnectListener, GemWalletConnectProposal, GemWalletConnectRelay, wallet_connect_relay};
 pub use error::GemWalletConnectError;
 pub use model::{
-    GemConnection, GemConnectionDetails, GemConnectionsView, GemSessionApproval, GemSessionProposal, GemSignerFailure, GemWalletConnectAuthAccount, GemWalletConnectFailure, GemWalletConnectMessageRequest, GemWalletConnectOutcome,
+    GemConnection, GemConnectionDetails, GemConnectionsView, GemSessionApproval, GemSessionProposal, GemWalletConnectAuthAccount, GemWalletConnectFailure, GemWalletConnectMessageRequest, GemWalletConnectOutcome,
     GemWalletConnectRejectionReason, GemWalletConnectResponse, GemWalletConnectSessionRequest, GemWalletConnectTransactionAction, GemWalletConnectTransactionRequest,
 };
 pub use sign_message::{GemSignMessagePreview, GemSignMessageService};
@@ -58,11 +58,6 @@ pub struct GemWalletConnectService {
 }
 
 const SEEN_MESSAGES_LIMIT: usize = 512;
-
-#[uniffi::export]
-pub fn signer_failure(error: GemErrorText) -> GemSignerFailure {
-    rules::signer_failure(error)
-}
 
 #[uniffi::export]
 impl GemWalletConnectService {
@@ -106,6 +101,9 @@ impl GemWalletConnectService {
         let current_wallet_id = self.session.get_current_wallet_id()?;
         let required = rules::parse_chains(&required_chain_ids).ok_or(GemWalletConnectError::UnsupportedChains)?;
         let optional = rules::parse_known_chains(&optional_chain_ids);
+        if required.is_empty() && optional.is_empty() && !optional_chain_ids.is_empty() {
+            return Err(GemWalletConnectError::UnsupportedChains);
+        }
         let verification_status = WalletConnectVerifier::validate_origin(metadata.url.clone(), origin, validation);
         if rules::is_origin_rejected(&verification_status) {
             return Err(GemWalletConnectError::InvalidOrigin);
@@ -173,7 +171,7 @@ impl GemWalletConnectService {
     }
 
     pub(crate) fn session_approval(&self, wallet: Wallet) -> GemSessionApproval {
-        let chains = rules::session_chains(&wallet, &rules::supported_chains());
+        let chains = rules::session_chains(&wallet, &supported_chains());
         let accounts = wallet.accounts.into_iter().filter(|account| chains.contains(&account.chain)).collect();
         GemSessionApproval {
             chains,
@@ -406,6 +404,7 @@ impl GemWalletConnectService {
 mod tests {
     use super::testkit::TestWalletConnectSigner;
     use super::*;
+    use crate::services::error_text::GemErrorText;
     use futures::executor::block_on;
     use gem_wallet_connect::WalletConnectResponseType;
     use num_bigint::BigUint;
@@ -429,6 +428,43 @@ mod tests {
                 "no connections shows the walletconnect empty state"
             );
             assert_eq!(view.docs_url, DocsUrl::WalletConnect.url_for(Platform::IOS));
+        });
+    }
+
+    async fn prepare_session_proposal(service: &GemWalletConnectService, required: &[&str], optional: &[&str]) -> Result<GemSessionProposal, GemWalletConnectError> {
+        let chain_ids = |chain_ids: &[&str]| chain_ids.iter().map(|chain_id| chain_id.to_string()).collect();
+        let metadata = rules::application_metadata("dApp".to_string(), String::new(), "https://app.example.com".to_string(), vec![]);
+        service
+            .prepare_session_proposal(chain_ids(required), chain_ids(optional), metadata, Some("https://app.example.com".to_string()), WalletConnectionVerificationStatus::Verified)
+            .await
+    }
+
+    #[test]
+    fn test_prepare_session_proposal_refuses_chains_the_session_cannot_hold() {
+        block_on(async {
+            let wallet = Wallet::mock_with_chains(&[Chain::Ethereum, Chain::Cosmos, Chain::Osmosis, Chain::Algorand]);
+            let service = GemWalletConnectService::mock(Ok(String::new()), wallet.clone()).await;
+            let unsupported = ["cosmos:cosmoshub-4", "cosmos:osmosis-1", "algorand:wGHE2Pwdvd7S12BL5FaOP20EGYesN73k", "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"];
+
+            for chain_id in unsupported {
+                assert_eq!(
+                    prepare_session_proposal(&service, &[chain_id], &[]).await.err(),
+                    Some(GemWalletConnectError::UnsupportedChains),
+                    "a dApp requiring {chain_id} is refused before the connect sheet, as approval would refuse it"
+                );
+                assert_eq!(
+                    prepare_session_proposal(&service, &[], &[chain_id]).await.err(),
+                    Some(GemWalletConnectError::UnsupportedChains),
+                    "sign-client sends every namespace as optional, so a dApp offering only {chain_id} is told its network is unsupported"
+                );
+            }
+            assert_eq!(
+                prepare_session_proposal(&service, &[], &["eip155:56"]).await.err(),
+                Some(GemWalletConnectError::UnsupportedWallets),
+                "a supported network the wallet has no account on is a missing wallet, not an unsupported network"
+            );
+            let prepared = prepare_session_proposal(&service, &["eip155:1"], &unsupported).await.unwrap();
+            assert_eq!(prepared.proposal.default_wallet.id, wallet.id);
         });
     }
 

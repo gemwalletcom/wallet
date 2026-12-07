@@ -65,10 +65,10 @@ where
     info_with_fields!("processing", consumer = name, payload = payload_display.as_str());
     let start = Instant::now();
     let queue_wait = match published_at {
-        Some(timestamp) => Some(unix_seconds()?.saturating_sub(timestamp)),
+        Some(timestamp) => Some(Duration::from_secs(unix_seconds()?.saturating_sub(timestamp))),
         None => None,
     };
-    reporter.report(name, ConsumerStatus::Started { queue_wait_seconds: queue_wait }).await;
+    reporter.report(name, ConsumerStatus::Started { queue_wait }).await;
     let result = match consumer.should_consume(&payload).await {
         Ok(true) => match consumer.consume(payload).await {
             Ok(r) => ConsumeResult::Consumed(r),
@@ -80,37 +80,25 @@ where
 
     match result {
         ConsumeResult::Consumed(value) => {
-            let duration = start.elapsed().as_millis() as u64;
+            let duration = start.elapsed();
             let result_str = format!("{:?}", value);
-            info_with_fields!("processed", consumer = name, payload = payload_display.as_str(), result = result_str, elapsed = DurationMs(start.elapsed()));
-            reporter.report(name, ConsumerStatus::Success { duration_milliseconds: duration }).await;
+            info_with_fields!("processed", consumer = name, payload = payload_display.as_str(), result = result_str, duration = DurationMs(duration));
+            reporter.report(name, ConsumerStatus::Success { duration }).await;
             if !config.delay.is_zero() {
                 tokio::time::sleep(config.delay).await;
             }
             Ok(())
         }
         ConsumeResult::Skipped => {
-            info_with_fields!("skipped", consumer = name, payload = payload_display.as_str(), elapsed = DurationMs(start.elapsed()));
-            reporter
-                .report(
-                    name,
-                    ConsumerStatus::Skipped {
-                        duration_milliseconds: start.elapsed().as_millis() as u64,
-                    },
-                )
-                .await;
+            let duration = start.elapsed();
+            info_with_fields!("skipped", consumer = name, payload = payload_display.as_str(), duration = DurationMs(duration));
+            reporter.report(name, ConsumerStatus::Skipped { duration }).await;
             Ok(())
         }
         ConsumeResult::Error(e) => {
-            error_with_fields!("failed", &*e, consumer = name, payload = payload_display.as_str(), elapsed = DurationMs(start.elapsed()));
-            reporter
-                .report(
-                    name,
-                    ConsumerStatus::Error {
-                        duration_milliseconds: start.elapsed().as_millis() as u64,
-                    },
-                )
-                .await;
+            let duration = start.elapsed();
+            error_with_fields!("failed", &*e, consumer = name, payload = payload_display.as_str(), duration = DurationMs(duration));
+            reporter.report(name, ConsumerStatus::Error { duration }).await;
             if !config.timeout_on_error.is_zero() {
                 tokio::time::sleep(config.timeout_on_error).await;
             }

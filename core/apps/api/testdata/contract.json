@@ -1245,17 +1245,6 @@
       "useReferralCodeUntil": "string"
     }
   },
-  "v2_rewards_events": {
-    "status": 200,
-    "content_type": "application/json",
-    "body": [
-      {
-        "event": "string",
-        "points": "number",
-        "createdAt": "string"
-      }
-    ]
-  },
   "v2_rewards_redeem": {
     "status": 200,
     "content_type": "application/json",

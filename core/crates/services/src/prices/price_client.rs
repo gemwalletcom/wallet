@@ -9,7 +9,7 @@ use gem_tracing::{error_with_fields, warn_with_fields};
 use prices::{AssetPriceFull, AssetPriceMapping, PriceAssetsProvider, PriceProviders};
 use primitives::currency::Currency;
 use primitives::price_provider::primary_price;
-use primitives::{AssetId, AssetMarketPrice, AssetPriceInfo, AssetPrices, ChartTimeframe, DateTime, FiatRate, FiatRateProvider, PriceData, PriceId, PriceProvider, PriceProviderConfig};
+use primitives::{AssetId, AssetMarketPrice, AssetPriceInfo, AssetPrices, ChartTimeframe, DateTime, FiatRate, FiatRateProvider, PriceData, PriceId, PriceProviderConfig};
 use storage::{AssetFilter, PriceAsset};
 
 use super::repository::Repository;
@@ -144,7 +144,7 @@ impl PriceClient {
         if prices.is_empty() {
             return Ok(vec![]);
         }
-        self.save_prices(provider.provider(), &prices).await?;
+        self.save_prices(&prices).await?;
         Ok(prices.iter().map(AssetPriceFull::as_price_data).collect())
     }
 
@@ -200,20 +200,14 @@ impl PriceClient {
         Ok(mappings.into_iter().filter(|m| existing.contains(&m.asset_id)).collect())
     }
 
-    pub async fn save_prices(&self, provider: PriceProvider, prices: &[AssetPriceFull]) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        let new_prices: Vec<PriceData> = prices
+    pub async fn save_prices(&self, prices: &[AssetPriceFull]) -> Result<usize, Box<dyn Error + Send + Sync>> {
+        let new_prices: Vec<PriceData> = prices.iter().map(AssetPriceFull::as_price_data).collect();
+        let price_assets: Vec<PriceAsset> = new_prices
             .iter()
-            .map(|price| PriceData {
-                id: PriceId::new(provider, price.mapping.provider_price_id.clone()),
-                provider,
-                ..price.as_price_data()
-            })
-            .collect();
-        let price_assets: Vec<PriceAsset> = prices
-            .iter()
-            .map(|price| PriceAsset {
+            .zip(prices)
+            .map(|(data, price)| PriceAsset {
                 asset_id: price.mapping.asset_id.clone(),
-                price_id: PriceId::new(provider, price.mapping.provider_price_id.clone()),
+                price_id: data.id.clone(),
             })
             .collect();
         self.repository.add_prices(new_prices, price_assets).await?;
@@ -223,7 +217,7 @@ impl PriceClient {
 
 #[cfg(test)]
 mod tests {
-    use primitives::{AssetMarket, Chain, HOUR, Price};
+    use primitives::{AssetMarket, Chain, HOUR, Price, PriceProvider};
 
     use super::*;
     use crate::testkit::{MemoryConfigRepository, MemoryPriceCacher, MemoryPricesRepository};

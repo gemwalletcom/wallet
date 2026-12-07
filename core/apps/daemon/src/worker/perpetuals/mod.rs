@@ -2,7 +2,8 @@ use std::error::Error;
 use std::sync::Arc;
 
 use job_runner::{JobHandle, ShutdownReceiver};
-use primitives::Chain;
+use primitives::{Chain, PerpetualProvider};
+use strum::IntoEnumIterator;
 
 use crate::model::WorkerService;
 use crate::worker::context::WorkerContext;
@@ -38,11 +39,12 @@ pub async fn jobs(context: WorkerContext, shutdown: ShutdownReceiver) -> Result<
                 async move { observer.observe_priority().await }
             }
         })
-        .jobs(WorkerJob::RefreshPerpetualTrackedAddresses, Chain::perpetual_chains(), |chain, _| {
+        .jobs(WorkerJob::RefreshPerpetualTrackedAddresses, PerpetualProvider::iter(), |provider, _| {
             let refresher = refresher.clone();
             move |_| {
                 let refresher = refresher.clone();
-                async move { refresher.update(chain).await }
+                let provider = provider.clone();
+                async move { refresher.update(provider).await }
             }
         })
         .finish()

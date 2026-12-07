@@ -22,9 +22,9 @@ use super::{
     xrp::get_transaction_memo,
 };
 use crate::{
-    Contracts, QuoteDataInput, ProviderType, Quote, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData,
+    Contracts, ProviderType, Quote, QuoteDataInput, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData,
     approval::{check_approval_erc20, get_swap_gas_limit_with_approval},
-    client_factory::{create_ton_client, create_xrp_client},
+    client_factory::create_ton_client,
     config::get_swap_proxy_url,
     cross_chain::VaultAddresses,
 };
@@ -88,21 +88,6 @@ impl Bridgers {
         Ok(SwapperQuoteData::new_transfer(router.to_string(), value, Some(memo)))
     }
 
-    async fn check_destination(&self, request: &QuoteRequest) -> Result<(), SwapperError> {
-        let asset_id = request.to_asset.asset_id();
-        let Some(token_id) = asset_id.token_id.filter(|_| asset_id.chain == Chain::Xrp) else {
-            return Ok(());
-        };
-        let has_trust_line = create_xrp_client(self.rpc_provider.clone())?
-            .has_trust_line(&request.destination_address, &token_id)
-            .await
-            .map_err(SwapperError::compute_quote_error)?;
-        match has_trust_line {
-            true => Ok(()),
-            false => Err(SwapperError::NotSupportedAsset),
-        }
-    }
-
     async fn get_approval(&self, network: Network, router: &str, from_asset: &AssetId, swap: &SwapRequest) -> Result<Option<ApprovalData>, SwapperError> {
         let Some(token_id) = &from_asset.token_id else {
             return Ok(None);
@@ -146,8 +131,7 @@ impl Swapper for Bridgers {
 
     async fn get_quote(&self, request: &QuoteRequest) -> Result<Quote, SwapperError> {
         let bridgers_request = BridgersQuoteRequest::new(request, request.value.clone())?;
-        let (quote, _) = futures::try_join!(self.client.get_quote(&bridgers_request), self.check_destination(request))?;
-        let quote = quote.tx_data;
+        let quote = self.client.get_quote(&bridgers_request).await?.tx_data;
 
         let min_value = get_min_from_value(&quote, request)?;
         let to_value = quote.get_to_value(request.to_asset.decimals)?;
@@ -215,12 +199,9 @@ mod tests {
 #[cfg(all(test, feature = "swap_integration_tests"))]
 mod swap_integration_tests {
     use super::*;
-    use crate::bridgers::testkit::{TEST_XRP_WALLET, mock_base_usdc_to_ton_usdt_request, mock_bsc_usdt_to_rlusd_request, mock_ton_to_bsc_usdt_request, mock_ton_usdt_to_bsc_usdt_request, mock_xrp_to_bsc_usdt_request};
+    use crate::bridgers::testkit::{TEST_EVM_WALLET, TEST_XRP_WALLET, mock_base_usdc_to_ton_usdt_request, mock_ton_to_bsc_usdt_request, mock_ton_usdt_to_bsc_usdt_request, mock_xrp_to_bsc_usdt_request};
     use gem_reqwest::NativeProvider;
-    use primitives::{
-        Chain, TransactionSwapMetadata, TransactionSwapReferralFee,
-        asset_constants::{ARBITRUM_USDC_ASSET_ID, TON_USDT_ASSET_ID, XRP_RLUSD_ASSET_ID},
-    };
+    use primitives::{Chain, TransactionSwapMetadata, TransactionSwapReferralFee, asset_constants::TON_USDT_ASSET_ID};
 
     #[tokio::test]
     async fn test_bridgers_quote_and_quote_data() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -238,19 +219,6 @@ mod swap_integration_tests {
             assert_eq!(data.to, network.router()?);
         }
 
-        let to_rlusd = mock_bsc_usdt_to_rlusd_request();
-        provider.get_quote(&to_rlusd).await?;
-        assert_eq!(
-            provider
-                .get_quote(&QuoteRequest {
-                    destination_address: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh".to_string(),
-                    ..to_rlusd
-                })
-                .await
-                .unwrap_err(),
-            SwapperError::NotSupportedAsset
-        );
-
         let quote = provider.get_quote(&mock_ton_usdt_to_bsc_usdt_request()).await?;
         let data = provider.get_quote_data(&quote, QuoteDataInput::None).await?;
         (&provider as &dyn Swapper).verify_contracts(&quote, &data)?;
@@ -259,8 +227,8 @@ mod swap_integration_tests {
         assert_eq!(serde_json::from_str::<Vec<TonConnectMessage>>(&data.data)?.len(), 1);
 
         let request = SwapResultRequest {
-            from_address: Some("0x1085c5f70f7f7591d97da281a64688385455c2bd".to_string()),
-            ..SwapResultRequest::new(Chain::Arbitrum, "0x8cb98cd501b2e0b5da96a97492c1f1819fe2a72de6db8a8c40c6d5b862a7cd28")
+            from_address: Some(TEST_EVM_WALLET.to_string()),
+            ..SwapResultRequest::new(Chain::Stable, "0x72caf7f1d64a2270fbb608a3226bf3a7f68e5952e213d691253f3c90ef6086b5")
         };
         let result = provider.get_swap_result(&request).await?;
 
@@ -270,15 +238,15 @@ mod swap_integration_tests {
                 status: SwapStatus::Completed,
                 metadata: Some(
                     TransactionSwapMetadata::new(
-                        ARBITRUM_USDC_ASSET_ID.clone(),
-                        BigUint::from(20_000_000u64),
-                        AssetId::from_chain(Chain::OpBNB),
-                        BigUint::from(25_126_000_000_000_000u64),
+                        AssetId::from_chain(Chain::Stable),
+                        BigUint::from(15_000_000_000_000_000_000u128),
+                        AssetId::from_chain(Chain::SmartChain),
+                        BigUint::from(20_397_000_000_000_000u64),
                         SwapperProvider::Bridgers,
                     )
                     .with_referral_fee(Some(TransactionSwapReferralFee {
-                        asset_id: ARBITRUM_USDC_ASSET_ID.clone(),
-                        value: BigUint::from(100_000u64),
+                        asset_id: AssetId::from_chain(Chain::Stable),
+                        value: BigUint::from(75_000_000_000_000_000u64),
                     }))
                 ),
                 eta_in_seconds: None,
@@ -311,7 +279,7 @@ mod swap_integration_tests {
 
         let request = SwapResultRequest {
             from_address: Some(TEST_XRP_WALLET.to_string()),
-            ..SwapResultRequest::new(Chain::Xrp, "F11F4E9A9D3028B8858F4F212E3561CD235E9433CC17CB66224934E67D2BB287")
+            ..SwapResultRequest::new(Chain::Xrp, "C2EEF4DA36BEE15E62EA3D4EAE882C3ACE1497A3A3A24903D7EDD416E8BA9E8B")
         };
         let result = provider.get_swap_result(&request).await?;
 
@@ -320,15 +288,15 @@ mod swap_integration_tests {
             result.metadata,
             Some(
                 TransactionSwapMetadata::new(
-                    XRP_RLUSD_ASSET_ID.clone(),
-                    BigUint::from(18_000_000_000_000_000u64),
+                    AssetId::from_chain(Chain::Xrp),
+                    BigUint::from(10_000_000u64),
                     AssetId::from_chain(Chain::SmartChain),
-                    BigUint::from(24_391_000_000_000_000u64),
+                    BigUint::from(17_495_000_000_000_000u64),
                     SwapperProvider::Bridgers
                 )
                 .with_referral_fee(Some(TransactionSwapReferralFee {
-                    asset_id: XRP_RLUSD_ASSET_ID.clone(),
-                    value: BigUint::from(90_000_000_000_000u64),
+                    asset_id: AssetId::from_chain(Chain::Xrp),
+                    value: BigUint::from(50_000u64),
                 }))
             )
         );

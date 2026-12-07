@@ -6,15 +6,18 @@ use chain_traits::{ChainBlockTransactions, ChainTransaction, ChainTransactions, 
 use gem_client::Client;
 use primitives::Transaction;
 
+use crate::models::TransactionBlocks;
 use crate::provider::transactions_mapper::{map_transaction, map_transaction_blocks};
+use crate::rpc::indexer::mapper::map_graphql_transaction;
+use crate::rpc::mapper::{map_checkpoint_transactions, map_transaction_response};
 use crate::rpc::{SuiIndexer, SuiProvider};
 
 #[cfg(feature = "rpc")]
 #[async_trait]
 impl ChainBlockTransactions for SuiProvider {
     async fn get_transactions_by_block(&self, block: u64) -> Result<Vec<Transaction>, Box<dyn std::error::Error + Sync + Send>> {
-        let transaction_blocks = self.get_checkpoint_transactions(block, None).await?;
-        Ok(map_transaction_blocks(transaction_blocks))
+        let data = map_checkpoint_transactions(self.get_checkpoint(block).await?)?;
+        Ok(map_transaction_blocks(TransactionBlocks { data }))
     }
 }
 
@@ -22,7 +25,7 @@ impl ChainBlockTransactions for SuiProvider {
 #[async_trait]
 impl ChainTransaction for SuiProvider {
     async fn get_transaction_by_hash(&self, request: TransactionIdRequest) -> Result<Option<Transaction>, Box<dyn std::error::Error + Sync + Send>> {
-        match self.get_transaction(request.hash.clone()).await {
+        match self.get_transaction(request.hash.clone()).await.and_then(map_transaction_response) {
             Ok(transaction) => Ok(map_transaction(transaction)),
             Err(_) => self.indexer.get_transaction_by_hash(request).await,
         }
@@ -33,7 +36,7 @@ impl ChainTransaction for SuiProvider {
 #[async_trait]
 impl<C: Client> ChainTransaction for SuiIndexer<C> {
     async fn get_transaction_by_hash(&self, request: TransactionIdRequest) -> Result<Option<Transaction>, Box<dyn std::error::Error + Sync + Send>> {
-        Ok(self.get_transaction(&request.hash).await?.and_then(map_transaction))
+        Ok(self.get_transaction(&request.hash).await?.map(map_graphql_transaction).and_then(map_transaction))
     }
 }
 
@@ -41,8 +44,8 @@ impl<C: Client> ChainTransaction for SuiIndexer<C> {
 #[async_trait]
 impl<C: Client> ChainTransactions for SuiIndexer<C> {
     async fn get_transactions_by_address(&self, request: TransactionsRequest) -> Result<TransactionsResult, Box<dyn std::error::Error + Sync + Send>> {
-        let transactions = self.get_transaction_digests_by_address(&request.address, request.limit).await?;
-        Ok(TransactionsResult::Transactions(transactions.into_iter().filter_map(map_transaction).collect()))
+        let transactions = self.list_transactions_by_address(&request.address, request.limit).await?;
+        Ok(TransactionsResult::Transactions(transactions.into_iter().map(map_graphql_transaction).filter_map(map_transaction).collect()))
     }
 }
 

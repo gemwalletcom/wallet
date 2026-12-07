@@ -42,6 +42,12 @@ pub struct LedgerInfo {
     pub ledger_index: u64,
     #[serde(default)]
     pub validated: bool,
+    pub ledger: LedgerHeader,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LedgerHeader {
+    pub close_time: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -360,6 +366,8 @@ pub struct Fee {
     pub minimum_fee: u64,
     #[serde(deserialize_with = "deserialize_u64_from_str")]
     pub open_ledger_fee: u64,
+    #[serde(deserialize_with = "deserialize_u64_from_str")]
+    pub median_fee: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

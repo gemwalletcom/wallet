@@ -1,3 +1,4 @@
+use primitives::DateTime;
 use serde::{Deserialize, Serialize};
 use serde_serializers::deserialize_f64_from_str;
 
@@ -25,6 +26,7 @@ pub struct Block {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BlockHeader {
     pub height: String,
+    pub time: DateTime,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

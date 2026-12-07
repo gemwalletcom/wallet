@@ -16,11 +16,14 @@ struct ClipboardTests {
     }
 
     @Test
-    func pasteboardOptionsWithExpiration() {
+    func pasteboardOptionsWithExpiration() throws {
+        let start = Date()
         let options = Clipboard.pasteboardOptions(expirationTime: 60)
+        let end = Date()
 
+        let expirationDate = try #require(options[.expirationDate] as? Date)
         #expect(options[.localOnly] as? Bool == true)
-        #expect(options[.expirationDate] as? Date != nil)
+        #expect((start.addingTimeInterval(60) ... end.addingTimeInterval(60)).contains(expirationDate))
     }
 
     @Test

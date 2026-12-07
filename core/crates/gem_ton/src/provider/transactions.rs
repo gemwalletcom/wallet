@@ -5,7 +5,14 @@ use std::error::Error;
 use gem_client::Client;
 use primitives::Transaction;
 
-use crate::{provider::transactions_mapper::map_trace_transactions, rpc::client::TonClient};
+use crate::{models::TraceResponse, provider::transactions_mapper::map_trace_transactions, rpc::client::TonClient};
+
+impl<C: Client> TonClient<C> {
+    pub async fn get_traces_by_hash(&self, hash: String) -> Result<TraceResponse, Box<dyn Error + Send + Sync>> {
+        let traces = self.get_traces_by_message(hash.clone()).await?;
+        if traces.traces.is_empty() { self.get_traces_by_transaction(hash).await } else { Ok(traces) }
+    }
+}
 
 #[async_trait]
 impl<C: Client> ChainBlockTransactions for TonClient<C> {

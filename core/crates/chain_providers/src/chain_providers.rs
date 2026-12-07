@@ -124,6 +124,10 @@ impl ChainProviders {
         self.get_provider(chain)?.get_positions_for_classification(address).await
     }
 
+    pub async fn has_perpetual_open_orders(&self, chain: Chain, address: String) -> Result<bool, Box<dyn Error + Send + Sync>> {
+        self.get_provider(chain)?.has_perpetual_open_orders(address).await
+    }
+
     pub async fn get_perpetuals_data(&self, chain: Chain) -> Result<Vec<PerpetualData>, Box<dyn Error + Send + Sync>> {
         self.get_provider(chain)?.get_perpetuals_data().await
     }

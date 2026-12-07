@@ -1,8 +1,8 @@
 use gem_evm::transaction::decode_calldata;
 use std::collections::HashSet;
-use std::str::FromStr;
 
 use crate::application::url_host;
+use crate::config::wallet_connect::supported_chains;
 use crate::services::collections::{stale, unique};
 
 use gem_solana::{Pubkey, SolanaTransfer, VersionedTransaction, VersionedTransactionExt};
@@ -19,10 +19,10 @@ use primitives::{DateTime, WalletConnectionVerificationStatus};
 use url::Url;
 
 use crate::models::list::{GemListRow, GemListRowTitle};
+use crate::services::assets::rules as asset_rules;
 use crate::services::error::GemServiceError;
-use crate::services::error_text::GemErrorText;
 use crate::services::transfer::{GemRecipient, GemTransferData};
-use crate::services::wallet_connect::model::{GemSignerFailure, GemWalletConnectAuthAccount, GemWalletConnectOutcome, GemWalletConnectResponse, GemWalletConnectTransactionAction};
+use crate::services::wallet_connect::model::{GemWalletConnectAuthAccount, GemWalletConnectOutcome, GemWalletConnectResponse, GemWalletConnectTransactionAction};
 use gem_wallet_connect::{EvmTransactionKind, WalletConnectResponseType, WalletConnectTransaction};
 use num_bigint::BigInt;
 use primitives::GasPriceType;
@@ -175,10 +175,6 @@ pub fn default_wallet(wallets: &[Wallet], current_wallet_id: Option<WalletId>) -
     wallets.iter().find(|wallet| Some(&wallet.id) == current_wallet_id.as_ref()).or_else(|| wallets.first()).cloned()
 }
 
-pub fn supported_chains() -> Vec<Chain> {
-    crate::config::wallet_connect::get_wallet_connect_config().chains.iter().filter_map(|chain| Chain::from_str(chain).ok()).collect()
-}
-
 pub fn session_chains(wallet: &Wallet, supported: &[Chain]) -> Vec<Chain> {
     let wallet_chains: HashSet<Chain> = wallet.accounts.iter().map(|account| account.chain).collect();
     supported.iter().copied().filter(|chain| wallet_chains.contains(chain)).collect()
@@ -283,13 +279,6 @@ fn is_same_or_subdomain(host: &str, domain: &str) -> bool {
     host == domain || host.strip_suffix(domain).is_some_and(|prefix| prefix.ends_with('.'))
 }
 
-pub fn signer_failure(error: GemErrorText) -> GemSignerFailure {
-    match error {
-        GemErrorText::Cancelled => GemSignerFailure::Reject,
-        error => GemSignerFailure::Retry { error },
-    }
-}
-
 pub fn is_expired(expiry: Option<u64>, now: DateTime) -> bool {
     expiry.is_some_and(|expiry| now.timestamp() >= expiry as i64)
 }
@@ -315,18 +304,16 @@ fn serde_name<T: serde::Serialize>(value: &T) -> Option<String> {
 }
 
 fn parse_chain(chain_id: &str) -> Option<Chain> {
-    WalletConnectCAIP2::parse_chain_id(chain_id.to_string())
+    supported_chains().into_iter().find(|chain| caip2_chain_ids(*chain).iter().any(|id| id == chain_id))
 }
 
 fn supports(wallet: &Wallet, required: &[Chain], optional: &[Chain]) -> bool {
-    let chains: HashSet<Chain> = wallet.accounts.iter().map(|account| account.chain).filter(|chain| WalletConnectCAIP2::get_namespace(*chain).is_some()).collect();
-    if chains.is_empty() {
-        return false;
+    let chains: HashSet<Chain> = wallet.accounts.iter().map(|account| account.chain).collect();
+    if required.is_empty() {
+        optional.iter().any(|chain| chains.contains(chain))
+    } else {
+        required.iter().all(|chain| chains.contains(chain))
     }
-    if !required.is_empty() {
-        return required.iter().all(|chain| chains.contains(chain));
-    }
-    optional.is_empty() || optional.iter().any(|chain| chains.contains(chain))
 }
 
 pub fn validate_transaction_sender(transaction: &WalletConnectTransaction, account: &Account) -> Result<(), GemServiceError> {
@@ -423,7 +410,7 @@ pub fn transfer_data(metadata: ApplicationMetadata, transaction: WalletConnectTr
             references: vec![],
         },
         input_type: TransactionInputType::Generic {
-            asset: Asset::from_chain(account.chain),
+            asset: asset_rules::fee_asset(Asset::from_chain(account.chain)),
             metadata,
             extra,
         },
@@ -469,7 +456,8 @@ mod tests {
     use gem_wallet_connect::WCEthereumTransaction;
     use gem_wallet_connect::WCSuiTransactionData;
     use num_bigint::BigUint;
-    use primitives::{Account, DAY};
+    use primitives::testkit::signer_mock::TEST_EVM_SENDER;
+    use primitives::{Account, DAY, asset_constants::TEMPO_PATHUSD_ASSET_ID};
     use std::time::Duration;
 
     use crate::testkit::mock_wc_ethereum_transaction;
@@ -671,8 +659,7 @@ mod tests {
         let optional = session_wallets(wallets.clone(), &[], &[Chain::Ethereum]);
         assert_eq!(optional.iter().map(|wallet| wallet.name.as_str()).collect::<Vec<_>>(), vec!["multi", "single"]);
 
-        let any = session_wallets(wallets, &[], &[]);
-        assert_eq!(any.len(), 2);
+        assert!(session_wallets(wallets, &[], &[]).is_empty(), "a proposal with no chains has nothing to approve");
     }
 
     #[test]
@@ -969,6 +956,13 @@ mod tests {
         assert!(extra.approval.is_some());
         assert_eq!(extra.output_action, TransferDataOutputAction::Send);
 
+        let tempo = WalletConnectTransaction::Ethereum {
+            data: mock_wc_ethereum_transaction(),
+            kind: EvmTransactionKind::ContractCall,
+        };
+        let transfer = transfer_data(metadata.clone(), tempo, &Account::mock(Chain::Tempo, TEST_EVM_SENDER), GemWalletConnectTransactionAction::Send).unwrap();
+        assert_eq!(transfer.input_type.get_asset().id, TEMPO_PATHUSD_ASSET_ID.clone(), "Tempo has no chain coin, so a request carries its default fee token");
+
         let solana = WalletConnectTransaction::Solana {
             data: gem_wallet_connect::WCSolanaTransactionData {
                 transaction: "AQID".to_string(),
@@ -1010,16 +1004,6 @@ pub fn record_seen_message(seen: &mut Vec<String>, message_id: String, limit: us
 #[cfg(test)]
 mod message_tests {
     use super::*;
-
-    #[test]
-    fn test_only_a_cancelled_signature_answers_the_dapp() {
-        assert_eq!(signer_failure(GemErrorText::Cancelled), GemSignerFailure::Reject);
-        assert_eq!(
-            signer_failure(GemErrorText::NetworkOffline),
-            GemSignerFailure::Retry { error: GemErrorText::NetworkOffline },
-            "a signature that failed on its own leaves the request open to try again"
-        );
-    }
 
     #[test]
     fn test_a_repeated_message_is_only_processed_once() {
@@ -1103,15 +1087,6 @@ mod message_tests {
             ),
             None,
             "a dapp claiming Gem's own site still cannot steer the user into Gem"
-        );
-    }
-
-    #[test]
-    fn test_supported_chains() {
-        assert_eq!(
-            super::supported_chains().iter().map(Chain::to_string).collect::<Vec<_>>(),
-            crate::config::wallet_connect::get_wallet_connect_config().chains,
-            "every configured chain is offered to dapps, in the configured order"
         );
     }
 }

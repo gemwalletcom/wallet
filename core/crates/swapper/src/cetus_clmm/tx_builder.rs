@@ -55,7 +55,7 @@ pub(super) async fn build_quote_data(client: &SuiClient, quote: &Quote, route: &
         from_coins: &input_coins,
     };
 
-    sui_swap::build_quote_data(client, input.transaction.gas_coin_total, |gas_budget| {
+    sui_swap::build_quote_data(client, quote, &input.transaction, |gas_budget| {
         build_transaction(&resolver, quote, route, referral_fee, published_at, &input.with_gas_budget(gas_budget))
     })
     .await

@@ -27,12 +27,17 @@ pub(crate) struct SetupSeed {
     pub(crate) config_params: Vec<ConfigParamKey>,
 }
 
+pub(crate) struct DevWallet {
+    pub(crate) wallet_id: i32,
+    pub(crate) device_id: i32,
+}
+
 #[async_trait]
 pub(crate) trait Repository: Send + Sync {
     async fn update_schema(&self) -> Result<(), DatabaseError>;
     async fn set_seed(&self, seed: SetupSeed) -> Result<(), DatabaseError>;
     async fn add_missing_scan_addresses(&self, addresses: HashMap<(Chain, String), ScanAddress>) -> Result<usize, DatabaseError>;
-    async fn set_dev_seed(&self) -> Result<i32, Box<dyn Error + Send + Sync>>;
+    async fn set_dev_seed(&self) -> Result<DevWallet, Box<dyn Error + Send + Sync>>;
 }
 
 pub(crate) struct PostgresRepository {
@@ -120,7 +125,7 @@ impl Repository for PostgresRepository {
             .await
     }
 
-    async fn set_dev_seed(&self) -> Result<i32, Box<dyn Error + Send + Sync>> {
+    async fn set_dev_seed(&self) -> Result<DevWallet, Box<dyn Error + Send + Sync>> {
         self.database
             .run(|client| -> Result<_, Box<dyn Error + Send + Sync>> {
                 info_with_fields!("setup_dev", step = "add currency");
@@ -198,7 +203,10 @@ impl Repository for PostgresRepository {
                 }
                 info_with_fields!("setup_dev", step = "charts added");
 
-                Ok(wallet.id)
+                Ok(DevWallet {
+                    wallet_id: wallet.id,
+                    device_id: ios_device_row_id,
+                })
             })
             .await
     }

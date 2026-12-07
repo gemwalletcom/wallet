@@ -1,11 +1,11 @@
 use std::{
-    collections::HashMap,
     hash::Hash,
     sync::{Mutex, MutexGuard},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use futures::future::join_all;
+use gem_cache::{MemoryCache, MemoryCacheConfig};
 use num_bigint::BigUint;
 use num_traits::ToPrimitive;
 use primitives::{DAY, HOUR, MINUTE, WEEK, swap::HUNDRED_PERCENT_IN_BPS};
@@ -14,19 +14,14 @@ use crate::SwapperError;
 
 const OUTPRICED_BPS: u32 = 300;
 const OUTPRICED_TTL: Duration = Duration::from_secs(5 * MINUTE.as_secs());
+const MAX_CACHED_VALUES: usize = 10_000;
 
 type PairKey<Key> = (Key, Key);
-type Discoveries<Key, Probe, Candidate> = HashMap<PairKey<Key>, HashMap<Probe, Cached<Option<Candidate>>>>;
-
-#[derive(Debug)]
-struct Cached<T> {
-    value: T,
-    expires_at: Instant,
-}
+type Discoveries<Key, Probe, Candidate> = MemoryCache<(PairKey<Key>, Probe), Option<Candidate>>;
 
 #[derive(Debug)]
 pub(crate) struct Cache<Key, Value> {
-    values: Mutex<HashMap<Key, Cached<Value>>>,
+    values: Mutex<MemoryCache<Key, Value>>,
     ttl: Duration,
 }
 
@@ -124,7 +119,10 @@ impl<Key, Value> Default for Cache<Key, Value> {
 
 impl<Key, Value> Cache<Key, Value> {
     pub(crate) fn new(ttl: Duration) -> Self {
-        Self { values: Mutex::new(HashMap::new()), ttl }
+        Self {
+            values: Mutex::new(MemoryCache::new(MemoryCacheConfig::entries(MAX_CACHED_VALUES))),
+            ttl,
+        }
     }
 }
 
@@ -141,7 +139,7 @@ impl<Candidate, Probe, Key> DiscoveryCache<Candidate, Probe, Key> {
 
     fn new(ttl: DiscoveryTtl) -> Self {
         Self {
-            discoveries: Mutex::new(HashMap::new()),
+            discoveries: Mutex::new(MemoryCache::new(MemoryCacheConfig::entries(MAX_CACHED_VALUES))),
             ttl,
         }
     }
@@ -151,11 +149,12 @@ impl<Candidate, Probe, Key> DiscoveryCache<Candidate, Probe, Key>
 where
     Candidate: Clone + PartialEq,
     Probe: Clone + Eq + Hash,
-    Key: Eq + Hash + Ord,
+    Key: Eq + Hash + Ord + Clone,
 {
     pub fn candidates_for_probes(&self, from: impl Into<Key>, to: impl Into<Key>, probes: &[Probe]) -> Vec<Candidate> {
-        let discovery = self.discovery(from, to);
-        let candidates = probes.iter().filter_map(|probe| discovery.get(probe).and_then(Option::as_ref)).collect::<Vec<_>>();
+        let pair = Self::pair_key(from, to);
+        let discoveries = lock(&self.discoveries);
+        let candidates = probes.iter().filter_map(|probe| discoveries.get(&(pair.clone(), probe.clone())).and_then(Option::as_ref)).collect::<Vec<_>>();
         candidates
             .iter()
             .enumerate()
@@ -170,8 +169,9 @@ where
     }
 
     pub fn missing_probes(&self, from: impl Into<Key>, to: impl Into<Key>, probes: &[Probe]) -> Vec<Probe> {
-        let discovery = self.discovery(from, to);
-        probes.iter().filter(|probe| !discovery.contains_key(*probe)).cloned().collect()
+        let pair = Self::pair_key(from, to);
+        let discoveries = lock(&self.discoveries);
+        probes.iter().filter(|probe| discoveries.get(&(pair.clone(), (*probe).clone())).is_none()).cloned().collect()
     }
 
     pub fn record_discovery(&self, from: impl Into<Key>, to: impl Into<Key>, facts: impl IntoIterator<Item = (Probe, Option<Candidate>)>) {
@@ -191,30 +191,12 @@ where
         self.record(from, to, probes.into_iter().map(|probe| (probe, None, unusable)));
     }
 
-    fn discovery(&self, from: impl Into<Key>, to: impl Into<Key>) -> HashMap<Probe, Option<Candidate>> {
-        let now = Instant::now();
-        lock(&self.discoveries)
-            .get(&Self::pair_key(from, to))
-            .into_iter()
-            .flatten()
-            .filter(|(_, cached)| cached.expires_at > now)
-            .map(|(probe, cached)| (probe.clone(), cached.value.clone()))
-            .collect()
-    }
-
     fn record(&self, from: impl Into<Key>, to: impl Into<Key>, facts: impl Iterator<Item = (Probe, Option<Candidate>, Duration)>) {
-        let now = Instant::now();
-        let facts = facts.map(|(probe, value, ttl)| (probe, Cached { value, expires_at: now + ttl })).collect::<HashMap<_, _>>();
-        if facts.is_empty() {
-            return;
+        let pair = Self::pair_key(from, to);
+        let mut discoveries = lock(&self.discoveries);
+        for (probe, candidate, ttl) in facts {
+            discoveries.insert((pair.clone(), probe), candidate, Some(ttl));
         }
-        Self::insert(&mut lock(&self.discoveries), Self::pair_key(from, to), facts, now);
-    }
-
-    fn insert(discoveries: &mut Discoveries<Key, Probe, Candidate>, key: PairKey<Key>, facts: HashMap<Probe, Cached<Option<Candidate>>>, now: Instant) {
-        discoveries.values_mut().for_each(|discovery| discovery.retain(|_, cached| cached.expires_at > now));
-        discoveries.retain(|_, discovery| !discovery.is_empty());
-        discoveries.entry(key).or_default().extend(facts);
     }
 
     fn pair_key(from: impl Into<Key>, to: impl Into<Key>) -> PairKey<Key> {
@@ -226,26 +208,15 @@ where
 
 impl<Key, Value> Cache<Key, Value>
 where
-    Key: Eq + Hash,
+    Key: Eq + Hash + Clone,
     Value: Clone,
 {
     pub fn get(&self, key: &Key) -> Option<Value> {
-        let now = Instant::now();
-        let mut values = lock(&self.values);
-        if values.get(key).is_some_and(|cached| cached.expires_at <= now) {
-            values.remove(key);
-        }
-        values.get(key).map(|cached| cached.value.clone())
+        lock(&self.values).get(key).cloned()
     }
 
     pub fn put(&self, key: Key, value: Value) {
-        lock(&self.values).insert(
-            key,
-            Cached {
-                value,
-                expires_at: Instant::now() + self.ttl,
-            },
-        );
+        lock(&self.values).insert(key, value, Some(self.ttl));
     }
 }
 

@@ -3,6 +3,7 @@
 import Components
 import class Gemstone.GemChainService
 import struct Gemstone.GemLeverageSelection
+import struct Gemstone.GemPickerOption
 import struct Gemstone.GemProviderRow
 import struct Gemstone.GemWalletRow
 import struct Gemstone.GemWalletSection
@@ -73,12 +74,12 @@ public extension SelectableListViewModel where Item == Chain {
     }
 }
 
-public extension SelectableListViewModel where Item == LeverageOption {
+public extension SelectableListViewModel where Item == GemPickerOption {
     init(leverage selection: GemLeverageSelection) {
         self.init(
             title: Localized.Perpetual.leverage,
-            state: .data(.plain(selection.options.map(LeverageOption.init(option:)))),
-            selectedItems: [LeverageOption(option: selection.selected)],
+            state: .data(.plain(selection.options)),
+            selectedItems: [selection.selected],
             selectionType: .checkmark,
         )
     }

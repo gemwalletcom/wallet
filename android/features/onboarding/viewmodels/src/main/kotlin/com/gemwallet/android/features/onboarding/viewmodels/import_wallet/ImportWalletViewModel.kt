@@ -43,6 +43,8 @@ import uniffi.gemstone.GemNameServiceInterface
 import uniffi.gemstone.GemWalletImportKind
 import uniffi.gemstone.GemWalletImportResult
 import uniffi.gemstone.GemWalletServiceInterface
+import uniffi.gemstone.Wallet
+import uniffi.gemstone.WalletId
 import uniffi.gemstone.phraseSuggestions
 
 @HiltViewModel(assistedFactory = ImportWalletViewModel.Factory::class)
@@ -137,12 +139,8 @@ class ImportWalletViewModel @AssistedInject constructor(
                 val imported = service.importWallet(importType.kind, importType.chain, data, nameRecord, WalletSource.Import, context)
                 isImporting.value = false
                 when (imported) {
-                    is GemWalletImportResult.New -> {
-                        enablePushForNewWallet.enablePushForNewWallet()
-                        _isImported.value = true
-                    }
-
-                    is GemWalletImportResult.Existing -> state.update { it.copy(existingWalletName = imported.wallet.name) }
+                    is GemWalletImportResult.New -> finishImport()
+                    is GemWalletImportResult.Existing -> state.update { it.copy(existingWallet = imported.wallet) }
                 }
             } catch (err: CancellationException) {
                 throw err
@@ -163,13 +161,26 @@ class ImportWalletViewModel @AssistedInject constructor(
     }
 
     fun dismissExistingWallet() {
-        state.update { it.copy(existingWalletName = null) }
+        state.update { it.copy(existingWallet = null) }
     }
 
-    fun continueExistingWallet(onImported: () -> Unit) {
+    fun continueExistingWallet(walletId: WalletId) {
         dismissExistingWallet()
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                service.setCurrentWalletId(walletId)
+                finishImport()
+            } catch (err: CancellationException) {
+                throw err
+            } catch (err: Throwable) {
+                state.update { it.copy(errorAlert = err.errorText()) }
+            }
+        }
+    }
+
+    private fun finishImport() {
         enablePushForNewWallet.enablePushForNewWallet()
-        onImported()
+        _isImported.value = true
     }
 
     @AssistedFactory
@@ -186,7 +197,7 @@ data class ImportWalletUIState(
     val showsTabs: Boolean = false,
     val dataError: GemErrorText? = null,
     val errorAlert: GemErrorText? = null,
-    val existingWalletName: String? = null,
+    val existingWallet: Wallet? = null,
 ) {
     val tabs: List<ImportTabUIModel>
         get() = kinds.map { kind -> ImportTabUIModel(type = importType.copy(kind = kind), title = kind.tabStringRes(), isSelected = kind == importType.kind) }

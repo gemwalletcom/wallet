@@ -5,11 +5,12 @@ use std::error::Error;
 use std::str::FromStr;
 
 use crate::contracts::{IERC20, IERC721, IERC1155};
+use crate::u256::{bigint_to_u256, str_to_u256};
 
 pub fn encode_erc20_transfer(to: &str, amount: &BigInt) -> Result<Vec<u8>, Box<dyn Error + Send + Sync>> {
     Ok(IERC20::transferCall {
         to: Address::from_str(to)?,
-        value: U256::from_str(&amount.to_string())?,
+        value: bigint_to_u256(amount)?,
     }
     .abi_encode())
 }
@@ -26,7 +27,7 @@ pub fn encode_erc721_transfer(from: &str, to: &str, token_id: &str) -> Result<Ve
     Ok(IERC721::safeTransferFromCall {
         from: Address::from_str(from)?,
         to: Address::from_str(to)?,
-        tokenId: U256::from_str(token_id)?,
+        tokenId: str_to_u256(token_id)?,
     }
     .abi_encode())
 }
@@ -35,7 +36,7 @@ pub fn encode_erc1155_transfer(from: &str, to: &str, token_id: &str) -> Result<V
     Ok(IERC1155::safeTransferFromCall {
         from: Address::from_str(from)?,
         to: Address::from_str(to)?,
-        id: U256::from_str(token_id)?,
+        id: str_to_u256(token_id)?,
         amount: U256::from(1),
         data: vec![].into(),
     }

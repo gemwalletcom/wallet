@@ -334,7 +334,7 @@ fn payment_destination(request: &PaymentRequest, assets: &[Asset]) -> PaymentDes
             PaymentDestination::SelectAsset {
                 payment: GemPaymentRecipient {
                     recipient: payment_recipient(request, None),
-                    amount: exact_amount(request),
+                    amount: exact_amount(request, None),
                 },
                 chains,
             }
@@ -354,7 +354,7 @@ fn payment_step(request: &PaymentRequest, asset: &Asset) -> GemPaymentStep {
     let chain = asset.id.chain;
     let payment = || GemPaymentRecipient {
         recipient: payment_recipient(request, Some(chain)),
-        amount: exact_amount(request),
+        amount: exact_amount(request, Some(asset.decimals)),
     };
     if requires_memo(chain, request) || !validate_address(&request.address, chain) {
         return GemPaymentStep::Recipient { payment: payment() };
@@ -393,10 +393,10 @@ fn payment_recipient(request: &PaymentRequest, chain: Option<Chain>) -> GemRecip
     }
 }
 
-fn exact_amount(request: &PaymentRequest) -> Option<String> {
+fn exact_amount(request: &PaymentRequest, decimals: Option<u32>) -> Option<String> {
     match request.amount.as_ref()? {
         PaymentAmount::ExactValue { value: amount } => Some(amount.clone()),
-        PaymentAmount::AtomicValue { value: _ } => None,
+        PaymentAmount::AtomicValue { value } => BigNumberFormatter::plain_value(value, decimals?).ok(),
     }
 }
 
@@ -438,7 +438,7 @@ mod tests {
     use crate::testkit::mock_payment_transaction;
     use futures::executor::block_on;
     use gem_spark::testkit::{INVOICE_2000_SATS, INVOICE_AMOUNTLESS};
-    use primitives::asset_constants::TON_DUST_ASSET_ID;
+    use primitives::asset_constants::{ETHEREUM_USDC_TOKEN_ID, TON_DUST_ASSET_ID, TON_USDT_TOKEN_ID};
     use primitives::{Account, Asset, AssetBasic, AssetId, AssetProperties, AssetScore, AssetType, Chain, PaymentInvoice};
     use std::sync::Arc;
 
@@ -767,6 +767,19 @@ mod tests {
         let payment = recipient(payment_step(&request("0x123", None, Some("order 7")), &ethereum));
         assert_eq!(payment.recipient.address, "0x123");
         assert_eq!(payment.recipient.memo, None);
+
+        let Ok(Payment::Request { request: usdt }) = PaymentURLDecoder::decode(&format!("ton://transfer/{TON_ADDRESS}?jetton={TON_USDT_TOKEN_ID}&amount=5250000")) else {
+            panic!("expected a payment request");
+        };
+        let payment = recipient(payment_step(&usdt, &Asset::mock_ton_usdt()));
+        assert_eq!(payment.amount.as_deref(), Some("5.25"), "a token amount in atomic units keeps its value");
+
+        let Ok(Payment::Request { request: usdc }) = PaymentURLDecoder::decode(&format!("ethereum:{ETHEREUM_USDC_TOKEN_ID}@1/transfer?address=vitalik.eth&uint256=2500000")) else {
+            panic!("expected a payment request");
+        };
+        let payment = recipient(payment_step(&usdc, &Asset::mock_ethereum_usdc()));
+        assert_eq!(payment.recipient.address, "vitalik.eth");
+        assert_eq!(payment.amount.as_deref(), Some("2.5"));
     }
 
     #[test]

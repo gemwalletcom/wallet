@@ -4,20 +4,25 @@ use primitives::Chain;
 
 use crate::{CacheKey, CacherClient};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PerpetualAddressTier {
-    Tracked,
-    Active,
-    Priority,
-}
-
 impl CacherClient {
-    pub async fn addresses(&self, chain: Chain, tier: PerpetualAddressTier) -> Result<Vec<String>, Box<dyn Error + Send + Sync>> {
-        Ok(self.get::<Vec<String>>(tier_key(&chain, tier)).await?.unwrap_or_default())
+    pub async fn active_addresses(&self, chain: Chain) -> Result<Vec<String>, Box<dyn Error + Send + Sync>> {
+        Ok(self.set_members(&[CacheKey::PerpetualActiveAddresses(chain.as_ref())]).await?.into_iter().flatten().collect())
     }
 
-    pub async fn set_addresses(&self, chain: Chain, tier: PerpetualAddressTier, addresses: &[String]) -> Result<(), Box<dyn Error + Send + Sync>> {
-        self.set(tier_key(&chain, tier), &addresses).await
+    pub async fn add_active_addresses(&self, chain: Chain, addresses: &[String]) -> Result<usize, Box<dyn Error + Send + Sync>> {
+        self.add_to_set(CacheKey::PerpetualActiveAddresses(chain.as_ref()), addresses).await
+    }
+
+    pub async fn remove_active_addresses(&self, chain: Chain, addresses: &[String]) -> Result<usize, Box<dyn Error + Send + Sync>> {
+        self.remove_from_set(CacheKey::PerpetualActiveAddresses(chain.as_ref()), addresses).await
+    }
+
+    pub async fn priority_addresses(&self, chain: Chain) -> Result<Vec<String>, Box<dyn Error + Send + Sync>> {
+        Ok(self.get::<Vec<String>>(CacheKey::PerpetualPriorityAddresses(chain.as_ref())).await?.unwrap_or_default())
+    }
+
+    pub async fn set_priority_addresses(&self, chain: Chain, addresses: &[String]) -> Result<(), Box<dyn Error + Send + Sync>> {
+        self.set(CacheKey::PerpetualPriorityAddresses(chain.as_ref()), &addresses).await
     }
 
     pub async fn checkpoint(&self, chain: Chain, address: &str) -> Result<Option<u64>, Box<dyn Error + Send + Sync>> {
@@ -26,13 +31,5 @@ impl CacherClient {
 
     pub async fn set_checkpoint(&self, chain: Chain, address: &str, timestamp: u64) -> Result<(), Box<dyn Error + Send + Sync>> {
         self.set(CacheKey::PerpetualObserverCheckpoint(chain.as_ref(), address), &timestamp).await
-    }
-}
-
-fn tier_key(chain: &Chain, tier: PerpetualAddressTier) -> CacheKey<'_> {
-    match tier {
-        PerpetualAddressTier::Tracked => CacheKey::PerpetualTrackedAddresses(chain.as_ref()),
-        PerpetualAddressTier::Active => CacheKey::PerpetualActiveAddresses(chain.as_ref()),
-        PerpetualAddressTier::Priority => CacheKey::PerpetualPriorityAddresses(chain.as_ref()),
     }
 }

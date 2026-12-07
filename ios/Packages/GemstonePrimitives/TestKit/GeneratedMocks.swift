@@ -886,6 +886,7 @@ public extension Gemstone.GemFiatSession {
         buy: Gemstone.GemFiatOperation = .mock(),
         sell: Gemstone.GemFiatOperation = .mock(),
         available: BigUInt = 0,
+        isSellEnabled: Bool = false,
         format: Gemstone.GemNumberFormat = .mock(),
     ) -> Gemstone.GemFiatSession {
         Gemstone.GemFiatSession(
@@ -893,6 +894,7 @@ public extension Gemstone.GemFiatSession {
             buy: buy,
             sell: sell,
             available: available,
+            isSellEnabled: isSellEnabled,
             format: format,
         )
     }
@@ -1380,7 +1382,6 @@ public extension Gemstone.GemSwapSession {
     static func mock(
         quotes: Gemstone.GemSwapQuotesResult? = nil,
         selectedProvider: Gemstone.SwapProvider? = nil,
-        selectedQuote: Gemstone.SwapperQuote? = nil,
         quotePhase: Gemstone.GemSwapQuotePhase = .noInput,
         transferPhase: Gemstone.GemSwapTransferPhase = .idle,
         refreshPausedUntilRestart: Bool = false,
@@ -1391,7 +1392,6 @@ public extension Gemstone.GemSwapSession {
         Gemstone.GemSwapSession(
             quotes: quotes,
             selectedProvider: selectedProvider,
-            selectedQuote: selectedQuote,
             quotePhase: quotePhase,
             transferPhase: transferPhase,
             refreshPausedUntilRestart: refreshPausedUntilRestart,

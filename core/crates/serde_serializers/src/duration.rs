@@ -49,7 +49,7 @@ fn parse_duration(s: &str) -> Result<Duration, String> {
         "m" => Duration::from_secs_f64(value * 60.0),
         "h" => Duration::from_secs_f64(value * 3600.0),
         "d" => Duration::from_secs_f64(value * 86400.0),
-        "" => Duration::from_millis(value as u64),
+        "" => return Err(format!("duration '{}' has no unit, supported: ns, us, ms, s, m, h, d", s)),
         _ => return Err(format!("unknown duration unit '{}', supported: ns, us, ms, s, m, h, d", unit)),
     };
 
@@ -67,7 +67,7 @@ mod tests {
         assert_eq!(parse_duration("1m").unwrap(), Duration::from_secs(60));
         assert_eq!(parse_duration("1h").unwrap(), Duration::from_secs(3600));
         assert_eq!(parse_duration("1.5s").unwrap(), Duration::from_millis(1500));
-        assert_eq!(parse_duration("3000").unwrap(), Duration::from_millis(3000));
+        assert!(parse_duration("3000").is_err());
     }
 
     #[test]

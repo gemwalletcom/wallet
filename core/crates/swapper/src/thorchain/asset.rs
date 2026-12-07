@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use num_bigint::BigInt;
+use num_bigint::{BigInt, BigUint};
 use primitives::{Asset, AssetId, BITCOINCASH_PREFIX, Chain};
 
 use super::chain::ChainName;
@@ -68,7 +68,7 @@ impl THORChainAsset {
         })
     }
 
-    pub fn swap_memo(&self, asset_name: &str, destination_address: String, minimum: i64, interval: i64, quantity: i64, fee_address: String, bps: u32) -> String {
+    pub fn swap_memo(&self, asset_name: &str, destination_address: String, minimum: &BigUint, interval: i64, quantity: i64, fee_address: String, bps: u32) -> String {
         let address = match self.chain.chain() {
             Chain::BitcoinCash => destination_address.trim_prefix(BITCOINCASH_PREFIX),
             _ => destination_address.as_str(),
@@ -139,37 +139,43 @@ mod tests {
         assert_eq!(
             THORChainAsset::from_asset_id(Chain::SmartChain.as_ref())
                 .unwrap()
-                .swap_memo("s", destination_address.clone(), 0, 1, 0, fee_address.clone(), bps),
+                .swap_memo("s", destination_address.clone(), &BigUint::ZERO, 1, 0, fee_address.clone(), bps),
             "=:s:0x1234567890abcdef:0/1/0:g1:50"
         );
         assert_eq!(
-            THORChainAsset::from_asset_id(Chain::Ethereum.as_ref()).unwrap().swap_memo("e", destination_address.clone(), 0, 1, 0, fee_address.clone(), bps),
+            THORChainAsset::from_asset_id(Chain::Ethereum.as_ref())
+                .unwrap()
+                .swap_memo("e", destination_address.clone(), &BigUint::ZERO, 1, 0, fee_address.clone(), bps),
             "=:e:0x1234567890abcdef:0/1/0:g1:50"
         );
         assert_eq!(
-            THORChainAsset::from_asset_id(Chain::Doge.as_ref()).unwrap().swap_memo("d", destination_address.clone(), 0, 1, 0, fee_address.clone(), bps),
+            THORChainAsset::from_asset_id(Chain::Doge.as_ref())
+                .unwrap()
+                .swap_memo("d", destination_address.clone(), &BigUint::ZERO, 1, 0, fee_address.clone(), bps),
             "=:d:0x1234567890abcdef:0/1/0:g1:50"
         );
         assert_eq!(
-            THORChainAsset::from_id(&ETHEREUM_USDT_ASSET_ID).unwrap().swap_memo("ETH.USDT", destination_address.clone(), 0, 1, 0, fee_address.clone(), bps),
+            THORChainAsset::from_id(&ETHEREUM_USDT_ASSET_ID)
+                .unwrap()
+                .swap_memo("ETH.USDT", destination_address.clone(), &BigUint::ZERO, 1, 0, fee_address.clone(), bps),
             "=:ETH.USDT:0x1234567890abcdef:0/1/0:g1:50"
         );
         assert_eq!(
             THORChainAsset::from_asset_id(Chain::BitcoinCash.as_ref())
                 .unwrap()
-                .swap_memo("c", "bitcoincash:qpcns7lget89x9km0t8ry5fk52e8lhl53q0a64gd65".to_string(), 0, 1, 0, fee_address.clone(), bps),
+                .swap_memo("c", "bitcoincash:qpcns7lget89x9km0t8ry5fk52e8lhl53q0a64gd65".to_string(), &BigUint::ZERO, 1, 0, fee_address.clone(), bps),
             "=:c:qpcns7lget89x9km0t8ry5fk52e8lhl53q0a64gd65:0/1/0:g1:50"
         );
         assert_eq!(
             THORChainAsset::from_asset_id(&THORCHAIN_TCY_ASSET_ID.to_string())
                 .unwrap()
-                .swap_memo("THOR.TCY", destination_address, 0, 1, 0, fee_address.clone(), bps),
+                .swap_memo("THOR.TCY", destination_address, &BigUint::ZERO, 1, 0, fee_address.clone(), bps),
             "=:THOR.TCY:0x1234567890abcdef:0/1/0:g1:50"
         );
         assert_eq!(
             THORChainAsset::from_asset_id(Chain::Zcash.as_ref())
                 .unwrap()
-                .swap_memo("z", "t1Ku2KLyndDPsR32jwnrTMd3yvi9tfFP8ML".to_string(), 0, 1, 0, fee_address, bps),
+                .swap_memo("z", "t1Ku2KLyndDPsR32jwnrTMd3yvi9tfFP8ML".to_string(), &BigUint::ZERO, 1, 0, fee_address, bps),
             "=:z:t1Ku2KLyndDPsR32jwnrTMd3yvi9tfFP8ML:0/1/0:g1:50"
         );
     }
@@ -200,7 +206,7 @@ mod tests {
 
         assert!(asset.is_some(), "TRON USDT asset should be recognized");
 
-        let memo = asset.unwrap().swap_memo("TRON.USDT", tron_destination, 0, 1, 0, fee_address, bps);
+        let memo = asset.unwrap().swap_memo("TRON.USDT", tron_destination, &BigUint::ZERO, 1, 0, fee_address, bps);
 
         assert_eq!(memo, "=:TRON.USDT:TEB39Rt69QkgD1BKhqaRNqGxfQzCarkRCb:0/1/0:g1:50");
     }

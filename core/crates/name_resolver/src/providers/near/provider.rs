@@ -36,11 +36,7 @@ impl<C: Client + Clone> NameResolver for NearProvider<C> {
     }
 
     async fn resolve(&self, query: &NameQuery, _chain: Chain) -> Result<Option<String>, Box<dyn Error + Send + Sync>> {
-        match self.client.get_account(&query.domain).await {
-            Ok(_) => Ok(Some(query.domain.clone())),
-            Err(error) if error.payload.is_unknown_account() => Ok(None),
-            Err(error) => Err(error.into()),
-        }
+        Ok(self.client.get_account(&query.domain).await?.map(|_| query.domain.clone()))
     }
 }
 

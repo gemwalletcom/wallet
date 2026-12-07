@@ -1,3 +1,5 @@
+use std::error::Error;
+
 use num_bigint::BigUint;
 use primitives::{Chain, DateTime, DelegationBase, DelegationState, DelegationValidator};
 
@@ -50,6 +52,15 @@ pub fn map_delegations(stakes: Vec<(String, DelegationPoolStake)>, lockup_secs: 
         .collect()
 }
 
+pub fn map_commission_percentage(values: &[String]) -> f64 {
+    let commission_bps = values.first().and_then(|value| value.parse::<u64>().ok()).unwrap_or(0);
+    commission_bps as f64 / 100.0
+}
+
+pub fn map_lockup_secs(values: &[String]) -> Result<u64, Box<dyn Error + Sync + Send>> {
+    Ok(values.first().and_then(|value| value.parse::<u64>().ok()).ok_or("Failed to parse lockup_secs")?)
+}
+
 pub fn calculate_apy(reward_rate: &RewardRate) -> f64 {
     if reward_rate.denominator == 0 {
         return 0.0;
@@ -74,6 +85,20 @@ mod tests {
             map_validators(ValidatorSet::mock(), 10.0, KNOWN_VALIDATOR_POOL, 10.0),
             vec![DelegationValidator::stake(Chain::Aptos, KNOWN_VALIDATOR_POOL.to_string(), String::new(), true, 10.0, 9.0)]
         );
+    }
+
+    #[test]
+    fn test_map_commission_percentage() {
+        assert_eq!(map_commission_percentage(&["1050".to_string()]), 10.5);
+        assert_eq!(map_commission_percentage(&["invalid".to_string()]), 0.0);
+        assert_eq!(map_commission_percentage(&[]), 0.0);
+    }
+
+    #[test]
+    fn test_map_lockup_secs() {
+        assert_eq!(map_lockup_secs(&[LOCKUP_SECS.to_string()]).unwrap(), LOCKUP_SECS);
+        assert_eq!(map_lockup_secs(&["invalid".to_string()]).unwrap_err().to_string(), "Failed to parse lockup_secs");
+        assert_eq!(map_lockup_secs(&[]).unwrap_err().to_string(), "Failed to parse lockup_secs");
     }
 
     #[test]

@@ -84,6 +84,31 @@ Markets come from two sets on Hyperliquid:
 
 Pinching and touching the chart follow the shared [Charts](../PRODUCT.md#charts) section.
 
+## Position notifications
+
+A wallet with notifications on gets a push when a position opens or closes, including by Auto Close or liquidation, even while the app is closed. Gem watches only wallets that are trading, so a wallet that never trades costs no requests to Hyperliquid.
+
+```mermaid
+flowchart TD
+    A[Order placed in Gem] --> C{Notifications on for this wallet?}
+    B[Trade outside Gem, seen within an hour] --> C
+    C -- yes --> D[Watched: new trades checked every minute]
+    C -- no --> E[Not watched]
+    D --> F{Open position or resting order? checked every hour}
+    F -- yes --> D
+    F -- no --> E
+    E -- next trade --> C
+```
+
+| When | Expected | Why |
+|---|---|---|
+| An order placed in Gem fills | the wallet is watched from that fill on | Gem sees its own orders as they are sent |
+| A wallet that already traded on Hyperliquid is imported | the wallet is not watched until its next order in Gem, or until Hyperliquid reports new volume for a wallet Gem referred | past trades do not show that a wallet is trading now |
+| A wallet Gem referred to Hyperliquid trades on Hyperliquid's own site | the wallet is watched within an hour | Hyperliquid reports a referred wallet's trading volume, and Gem checks it hourly |
+| A position comes close to its liquidation, take profit or stop loss price | the position is checked more often than the others | a push that arrives late is worth little |
+| A watched wallet has no open position and no resting order | the wallet stops being watched until its next trade | checking it would cost requests and could find nothing |
+| A wallet Gem did not refer trades only outside Gem | no position pushes | Gem has no way to see that trade |
+
 ## Toasts
 
 Toasts follow the shared [Toasts](../PRODUCT.md#toasts) section.

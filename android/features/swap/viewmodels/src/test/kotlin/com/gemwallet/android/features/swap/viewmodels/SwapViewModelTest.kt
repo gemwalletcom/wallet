@@ -389,7 +389,7 @@ class SwapViewModelTest {
         requestQuote(viewModel, "0.25")
 
         coVerify(exactly = 2) { swapQuoteService.quoteProviders(any()) }
-        assertTrue(viewModel.viewState.value.isQuoteLoading)
+        assertTrue(viewModel.viewState.value.quotesState is GemSwapQuotesState.Loading)
         assertFalse(viewModel.viewState.value.quotesState is GemSwapQuotesState.Failed)
     }
 
@@ -688,7 +688,7 @@ class SwapViewModelTest {
 
         advanceUntilIdle()
 
-        assertTrue(viewModel.viewState.value.isQuoteLoading)
+        assertTrue(viewModel.viewState.value.quotesState is GemSwapQuotesState.Loading)
         assertNull(viewModel.viewState.value.receiveAmount)
     }
 

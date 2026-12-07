@@ -109,14 +109,13 @@ impl StreamProducer {
         let mut attempt = 0;
 
         loop {
-            if *self.shutdown.borrow() {
-                return Err("shutdown during operation".into());
-            }
-
             let channel = self.channel().await?;
             match operation(channel).await {
                 Ok(value) => return Ok(value),
                 Err(error) => {
+                    if *self.shutdown.borrow() {
+                        return Err(error);
+                    }
                     attempt += 1;
                     info_with_fields!(
                         "rabbitmq producer retry",
@@ -129,7 +128,7 @@ impl StreamProducer {
                     let mut shutdown = self.shutdown.clone();
                     tokio::select! {
                         _ = tokio::time::sleep(delay) => {}
-                        _ = shutdown.changed() => return Err("shutdown during operation".into()),
+                        _ = shutdown.changed() => return Err(error),
                     }
                     delay = next_delay(delay, &self.retry);
                 }

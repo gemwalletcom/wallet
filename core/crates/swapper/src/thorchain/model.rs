@@ -22,6 +22,7 @@ pub struct QuoteSwapRequest {
     pub affiliate_bps: i64,
     pub streaming_interval: i64,
     pub streaming_quantity: i64,
+    pub liquidity_tolerance_bps: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

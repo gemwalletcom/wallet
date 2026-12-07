@@ -1,4 +1,5 @@
 use std::error::Error;
+use std::time::Duration;
 
 use primitives::ScanType;
 
@@ -7,7 +8,7 @@ use crate::{CacheKey, CacherClient};
 pub struct SafeScanTarget {
     pub scan_type: ScanType,
     pub target: String,
-    pub ttl: u64,
+    pub ttl: Duration,
 }
 
 impl SafeScanTarget {

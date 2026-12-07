@@ -26,7 +26,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     A[Import Wallet] --> B[Multi-Coin or a network] --> C[Secret Phrase, private key or address] --> D{Already in the app?}
-    D -- yes --> E[Opens the existing wallet]
+    D -- yes --> E["Already imported" sheet] -- Continue --> H[Opens the existing wallet]
     D -- no --> F[Wallet imported] --> G[Wallet screen]
 ```
 
@@ -57,7 +57,7 @@ The Import screen, top to bottom:
 | The user types a Secret Phrase | word suggestions complete the last word, and a tap replaces it | |
 | The cursor is inside the phrase | no suggestions show | a tap never changes the wrong word |
 | An address is typed as a name | the resolved name becomes the wallet name | |
-| The wallet already exists | it is simply opened | |
+| The wallet already exists | the "already imported" sheet shows; Continue opens that wallet, and closing the sheet leaves the import screen and the current wallet as they were | the user decides whether to switch; the import must not switch wallets behind a sheet the user dismissed |
 | The wallet already exists and the app lock offer is due | the "already imported" sheet closes, then the offer opens | the offer must not open behind the sheet |
 | An import fails | its error shows in an alert after every failed attempt | a retry with the same mistake must not look like nothing happened |
 | A Secret Phrase has words outside the word list | those words turn red in the input until it changes | the user sees which word to fix without matching the list to the phrase |

@@ -28,7 +28,7 @@ where
     let swap = get_swap_transaction(client, &sui_client, quote, route, mctp_input_contract);
     let (context, swap) = try_join!(context, swap)?;
 
-    sui_swap::build_quote_data(&sui_client, context.transaction.gas_coin_total, |gas_budget| {
+    sui_swap::build_quote_data(&sui_client, quote, &context.transaction, |gas_budget| {
         build_mctp_transaction(quote, route, &context, destination_address, swap.as_ref(), gas_budget)
     })
     .await

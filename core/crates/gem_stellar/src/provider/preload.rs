@@ -1,22 +1,27 @@
 use async_trait::async_trait;
 use chain_traits::ChainTransactionLoad;
-use futures;
+use futures::future::OptionFuture;
 use std::error::Error;
 
 use gem_client::Client;
 use primitives::{FeePriority, FeeRate, GasPriceType, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput};
 
-use crate::{models::AccountResult, provider::preload_mapper::map_transaction_load, rpc::client::StellarClient};
+use crate::{
+    models::{Account, AccountEmpty, AccountResult},
+    provider::preload_mapper::{map_destination_exists, map_transaction_load},
+    rpc::client::StellarClient,
+};
 
 #[async_trait]
 impl<C: Client> ChainTransactionLoad for StellarClient<C> {
     async fn get_transaction_preload(&self, input: TransactionPreloadInput) -> Result<TransactionLoadMetadata, Box<dyn Error + Sync + Send>> {
         let destination = input.input_type.swap_to_address().or(Some(input.destination_address.as_str())).filter(|address| !address.is_empty());
-        let (sender_account, destination_exists) = futures::join!(self.get_account(input.sender_address.clone()), self.destination_exists(destination));
+        let destination_account = OptionFuture::from(destination.map(|address| self.get_account::<AccountEmpty>(address.to_string())));
+        let (sender_account, destination_account) = futures::join!(self.get_account::<Account>(input.sender_address.clone()), destination_account);
         match sender_account? {
             AccountResult::Found(account) => Ok(TransactionLoadMetadata::Stellar {
                 sequence: account.sequence + 1,
-                is_destination_address_exist: destination_exists?,
+                is_destination_address_exist: map_destination_exists(destination_account.transpose()?),
             }),
             AccountResult::NotFound => Err("Sender account not found".into()),
         }

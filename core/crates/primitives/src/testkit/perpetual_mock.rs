@@ -5,6 +5,7 @@ use crate::{
     PerpetualTriggerOrder, TPSLOrderData,
     chart::ChartDateValue,
     known_assets::HYPERCORE_PERPETUAL_USDC,
+    perpetual::PerpetualAddress,
     portfolio::{PerpetualPortfolio, PerpetualPortfolioTimeframeData},
 };
 
@@ -147,6 +148,25 @@ impl PerpetualPortfolio {
             month: None,
             all_time: None,
             account_summary: None,
+        }
+    }
+}
+
+impl PerpetualAddress {
+    pub fn mock(address: &str) -> Self {
+        Self {
+            provider: PerpetualProvider::Hypercore,
+            address: address.to_string(),
+            referred_at: DateTime::from_timestamp(1),
+            cumulative_volume_usd: 0.0,
+            cumulative_referral_earned_usd: 0.0,
+        }
+    }
+
+    pub fn mock_with_volume(address: &str, cumulative_volume_usd: f64) -> Self {
+        Self {
+            cumulative_volume_usd,
+            ..Self::mock(address)
         }
     }
 }

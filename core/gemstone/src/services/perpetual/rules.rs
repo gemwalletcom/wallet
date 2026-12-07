@@ -421,15 +421,8 @@ pub fn balance_update(balance: &PerpetualBalance) -> Result<GemBalanceUpdate, Nu
     })
 }
 
-pub fn provider(chain: Chain) -> Option<PerpetualProvider> {
-    match chain {
-        Chain::HyperCore | Chain::Hyperliquid => Some(PerpetualProvider::Hypercore),
-        _ => None,
-    }
-}
-
 pub fn display_price(asset: &Asset, price: f64) -> GemFormattedNumber {
-    match provider(asset.chain()) {
+    match asset.chain().perpetual_provider() {
         Some(provider) => GemPerpetual::new(provider).display_price(price, asset.decimals),
         None => GemFormattedNumber::usd(price),
     }

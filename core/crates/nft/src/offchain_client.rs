@@ -1,6 +1,5 @@
 use std::error::Error;
 use std::net::IpAddr;
-use std::time::Duration;
 
 use reqwest::{Client, Url};
 use serde::de::DeserializeOwned;
@@ -15,10 +14,9 @@ pub(crate) struct OffchainClient {
 
 impl OffchainClient {
     pub(crate) fn new(config: OffchainClientConfig) -> Self {
-        let timeout = Duration::from_secs(config.timeout);
         let client = gem_reqwest::builder()
-            .timeout(timeout)
-            .connect_timeout(timeout)
+            .timeout(config.timeout)
+            .connect_timeout(config.timeout)
             .no_proxy()
             .no_gzip()
             .no_brotli()

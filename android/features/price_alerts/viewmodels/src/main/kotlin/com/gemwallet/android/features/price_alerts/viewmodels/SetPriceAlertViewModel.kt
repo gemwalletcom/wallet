@@ -49,7 +49,6 @@ import uniffi.gemstone.GemPriceAlertServiceInterface
 import uniffi.gemstone.GemPriceAlertViewState
 import uniffi.gemstone.GemPriceSuggestion
 import uniffi.gemstone.GemSelectAssetType
-import uniffi.gemstone.PriceAlertFormatter
 import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -58,7 +57,6 @@ class SetPriceAlertViewModel @Inject constructor(
     getCurrentWalletId: GetCurrentWalletId,
     assetQuery: AssetQuery,
     private val service: GemPriceAlertServiceInterface,
-    private val priceAlertFormatter: PriceAlertFormatter,
     savedStateHandle: SavedStateHandle,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     @param:ApplicationContext private val context: Context,

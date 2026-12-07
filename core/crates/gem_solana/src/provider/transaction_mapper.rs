@@ -381,9 +381,9 @@ pub fn map_transaction(transaction: &BlockTransaction, created_at: DateTime) -> 
             };
             let recipient_account_index = post_token_balances.iter().find(|b| b.account_index != sender_account_index)?.account_index;
 
-            let sender = transaction.meta.get_post_token_balance(sender_account_index)?;
+            let sender = transaction.meta.get_pre_token_balance(sender_account_index)?;
             let recipient = transaction.meta.get_post_token_balance(recipient_account_index)?;
-            let from_value = transaction.meta.get_pre_token_balance(sender_account_index)?.get_amount();
+            let from_value = sender.get_amount();
             let to_value = transaction.meta.get_post_token_balance(sender_account_index)?.get_amount();
 
             if to_value > from_value {
@@ -477,9 +477,12 @@ pub fn map_transaction(transaction: &BlockTransaction, created_at: DateTime) -> 
 mod tests {
 
     use super::*;
+    use crate::instructions::token::SET_AUTHORITY_DISCRIMINANT;
+    use crate::models::Instruction;
     use crate::provider::testkit::TEST_TRANSACTION_ID;
     use crate::{PYUSD_TOKEN_MINT, RELAY_DEPOSITORY_PROGRAM_ID, USDC_TOKEN_MINT, USDT_TOKEN_MINT};
-    use primitives::{JsonRpcResult, asset_constants::SOLANA_USDC_ASSET_ID, testkit::json::load_json_rpc_result};
+    use gem_encoding::encode_base58;
+    use primitives::{JsonRpcResult, asset_constants::SOLANA_USDC_ASSET_ID, testkit::json::load_json_rpc_result, testkit::signer_mock::TEST_SOLANA_SENDER};
 
     const SPL_NFT_MINT: &str = "4umMdShNxbdnoV2EZjUp6h5GYYneZFLH9otBEU2K3ZYP";
     const PNFT_MINT: &str = "HP82kPNXnQcozjDrV4dLYfV6wwABQDMVPJXezDbZXHEy";
@@ -1021,6 +1024,18 @@ mod tests {
         );
 
         assert_eq!(transaction, expected);
+
+        let mut owner_changed: SingleTransaction = load_json_rpc_result(include_str!("../../testdata/usdc_transfer.json"));
+        let instructions = &mut owner_changed.transaction.message.instructions;
+        let set_owner = Instruction {
+            data: encode_base58([SET_AUTHORITY_DISCRIMINANT, 2, 1]),
+            ..instructions.last().unwrap().clone()
+        };
+        instructions.push(set_owner);
+        let sender_balance = owner_changed.meta.post_token_balances.iter_mut().find(|balance| balance.owner == expected.from).unwrap();
+        sender_balance.owner = TEST_SOLANA_SENDER.to_string();
+
+        assert_eq!(map_single_transaction(owner_changed).unwrap(), expected);
     }
 
     #[test]

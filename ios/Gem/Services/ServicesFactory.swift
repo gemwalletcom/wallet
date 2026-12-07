@@ -102,8 +102,7 @@ struct ServicesFactory {
             avatar: avatarService,
             securePreferences: encryptedStore,
         )
-        let pushNotificationEnablerService = PushNotificationEnablerService(preferencesService: preferencesService, systemPrompt: storages.systemPrompt)
-        let notificationPermissions = GemstoneNotificationPermissions(service: pushNotificationEnablerService)
+        let notificationPermissions = GemstoneNotificationPermissions(preferencesService: preferencesService, systemPrompt: storages.systemPrompt)
         let priceAlertService = Gemstone.GemPriceAlertService(
             api: deviceApiClient,
             preferences: preferencesService,
@@ -144,7 +143,6 @@ struct ServicesFactory {
             nft: nftService,
             payments: paymentService,
         )
-        transactionStateService.setStatus(status: GemstoneTransactionStatusService(service: transactionStateService))
         let transactionsService = Gemstone.GemTransactionsService(
             api: deviceApiClient,
             assets: assetsService,

@@ -49,8 +49,8 @@ impl<C: Client> ChainTransactionLoad for BitcoinClient<C> {
 
 impl<C: Client> BitcoinClient<C> {
     async fn get_fee(&self, blocks: i32) -> Result<BigInt, Box<dyn Error + Sync + Send>> {
-        let fee_sat_per_kb = self.get_fee_priority(blocks).await?;
-        calculate_fee_rate(&fee_sat_per_kb, self.chain.minimum_byte_fee() as u32)
+        let fee = self.get_fee_priority(blocks).await?;
+        calculate_fee_rate(&fee.result, self.chain.minimum_byte_fee() as u32)
     }
 }
 

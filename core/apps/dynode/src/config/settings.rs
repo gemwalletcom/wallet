@@ -19,6 +19,12 @@ pub struct RequestConfig {
     pub timeout: Duration,
 }
 
+#[derive(Debug, Default, Deserialize, Clone, PartialEq)]
+pub struct UpstreamRequestConfig {
+    #[serde(default, deserialize_with = "duration::deserialize_option")]
+    pub timeout: Option<Duration>,
+}
+
 #[derive(Debug, Deserialize, Clone)]
 pub struct HeadersConfig {
     pub forward: Vec<String>,

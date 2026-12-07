@@ -4,7 +4,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::node_check::{NodeCheckReport, NodeCheckRequest};
+use crate::node_check::{NodeCheckRecorder, NodeCheckReport, NodeCheckRequest};
 use async_trait::async_trait;
 pub use primitives::TransactionIdRequest;
 use primitives::chart::ChartCandleStick;
@@ -12,7 +12,7 @@ use primitives::perpetual::{PerpetualAccountMode, PerpetualAccountPositions, Per
 use primitives::portfolio::PerpetualPortfolio;
 use primitives::{
     AddressStatus, Asset, AssetBalance, AssetId, BroadcastOptions, Chain, ChainRequest, ChainRequestType, ChartPeriod, DelegationBase, DelegationValidator, FeeRate, NodeStatus, NodeSyncStatus, PerpetualPosition, SimulationInput,
-    SimulationResult, Transaction, TransactionFee, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput, TransactionStateRequest, TransactionUpdate, UTXO,
+    SimulationResult, Transaction, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput, TransactionStateRequest, TransactionUpdate, UTXO,
 };
 
 pub mod node_check;
@@ -230,6 +230,9 @@ pub trait ChainState: Send + Sync {
         Ok(NodeSyncStatus::in_sync())
     }
     async fn get_block_latest_number(&self) -> Result<u64, Box<dyn Error + Sync + Send>>;
+    async fn record_chain_checks(&self, _address: &str, recorder: NodeCheckRecorder) -> NodeCheckRecorder {
+        recorder
+    }
 }
 
 #[async_trait]
@@ -247,6 +250,10 @@ pub trait ChainPerpetual: Send + Sync {
 
     async fn get_positions_for_classification(&self, address: String) -> Result<Vec<PerpetualPosition>, Box<dyn Error + Sync + Send>> {
         Ok(self.get_positions(address).await?.summary.positions)
+    }
+
+    async fn has_perpetual_open_orders(&self, _address: String) -> Result<bool, Box<dyn Error + Sync + Send>> {
+        Err("Chain does not support perpetual trading".into())
     }
 
     async fn get_perpetual_account_mode(&self, _address: String) -> Result<PerpetualAccountMode, Box<dyn Error + Sync + Send>> {
@@ -289,10 +296,6 @@ pub trait ChainTransactionLoad: Send + Sync {
 
     async fn get_transaction_load(&self, _input: TransactionLoadInput) -> Result<TransactionLoadData, Box<dyn Error + Sync + Send>> {
         Err("Chain does not support transaction loading".into())
-    }
-
-    async fn get_transaction_fee_from_data(&self, _data: String) -> Result<TransactionFee, Box<dyn Error + Sync + Send>> {
-        Err("Chain does not support transaction fee".into())
     }
 
     async fn get_transaction_fee_rates(&self, _input_type: TransactionInputType) -> Result<Vec<FeeRate>, Box<dyn Error + Sync + Send>> {

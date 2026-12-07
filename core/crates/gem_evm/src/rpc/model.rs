@@ -20,6 +20,8 @@ pub struct Block {
 
 #[derive(Debug, Deserialize)]
 pub struct BlockHeader {
+    #[serde(deserialize_with = "deserialize_u64_from_str")]
+    pub number: u64,
     #[serde(deserialize_with = "deserialize_biguint_from_hex_str")]
     pub timestamp: BigUint,
 }

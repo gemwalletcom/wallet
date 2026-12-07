@@ -75,7 +75,7 @@ pub fn create_blockscout_test_client() -> BlockscoutProvider<ReqwestClient> {
 impl crate::config::OffchainClientConfig {
     pub(crate) fn mock() -> Self {
         Self {
-            timeout: 5,
+            timeout: std::time::Duration::from_secs(5),
             concurrency: 8,
             limit: 1_048_576,
         }

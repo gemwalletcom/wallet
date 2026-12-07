@@ -22,6 +22,7 @@ use std::{str::FromStr, sync::Arc};
 const MAX_BPS: u32 = 10_000;
 
 sol! {
+    #[derive(Debug, PartialEq)]
     interface MayanHyperCoreDeposit {
         function depositToHyperCore(address tokenIn, uint256 amountIn, uint16 referrerBps, address referrerAddr, address destAddr, uint32 destDex) external;
     }
@@ -90,49 +91,48 @@ fn build_swap_forward_transaction(route: &MayanMonoChainQuote, deposit_call: &Ev
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mayan::constants::MAYAN_FORWARDER;
-    use crate::mayan::model::{MayanQuoteCommon, MayanToken};
+    use crate::{QuoteRequest, SwapperQuoteAsset, alien::mock::ProviderMock, mayan::constants::MAYAN_FORWARDER, testkit::mock_quote};
+    use alloy_primitives::address;
     use num_bigint::BigUint;
-    use primitives::{Chain, asset_constants::HYPERCORE_SPOT_USDC_TOKEN_ID};
+    use primitives::{
+        asset_constants::{HYPERCORE_SPOT_USDC_ASSET_ID, HYPEREVM_USDC_ASSET_ID},
+        decode_hex,
+        hex::encode_with_0x,
+        swap::{ApprovalData, EVM_REFERRAL_ADDRESS},
+    };
 
     #[tokio::test]
-    async fn test_build_direct_hyperevm_to_hypercore_transaction() {
-        let mut quote = Quote::mock(Chain::Hyperliquid, Some(HYPEREVM_USDC_TOKEN_ID));
-        quote.request.destination_address = "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7".to_string();
-        quote.from_value = BigUint::from(1000000u64);
-        let route = MayanMonoChainQuote {
-            common: MayanQuoteCommon {
-                effective_amount_in64: "1000000".to_string(),
-                min_amount_out: serde_json::json!(1),
-                from_chain: WormholeChain::Hyperevm.name().to_string(),
-                to_chain: WormholeChain::Hypercore.name().to_string(),
-                from_token: MayanToken {
-                    contract: HYPEREVM_USDC_TOKEN_ID.to_string(),
-                    w_chain_id: 47,
-                    decimals: 6,
-                    verified_address: None,
-                    currency_id: None,
-                },
-                to_token: MayanToken {
-                    contract: crate::mayan::constants::HYPERCORE_SPOT_USDC_CONTRACT.to_string(),
-                    w_chain_id: 65000,
-                    decimals: 6,
-                    verified_address: Some(HYPERCORE_SPOT_USDC_TOKEN_ID.to_string()),
-                    currency_id: None,
-                },
-                referrer_bps: Some(50),
-                ..Default::default()
-            },
-            mono_chain_mayan_contract: "0xd788230d2d3d5460b030cc4f21f17250276399d1".to_string(),
-            evm_swap_router_address: None,
-            evm_swap_router_calldata: None,
+    async fn test_build_quote_data() {
+        let recipient = address!("0x1111111111111111111111111111111111111111");
+        let request = QuoteRequest {
+            destination_address: recipient.to_string(),
+            value: BigUint::from(10_000_000u64),
+            ..mock_quote(SwapperQuoteAsset::from(HYPEREVM_USDC_ASSET_ID.clone()), SwapperQuoteAsset::from(HYPERCORE_SPOT_USDC_ASSET_ID.clone()))
+        };
+        let rpc_provider = Arc::new(ProviderMock::mock_json_rpc_result(&encode_with_0x(&U256::ZERO.to_be_bytes::<32>())));
+
+        let data = build_quote_data(&Quote::mock_with_request(&request), &MayanMonoChainQuote::mock(), rpc_provider).await.unwrap();
+        let forward = evm_builder::MayanForwarder::forwardERC20Call::abi_decode(&decode_hex(&data.data).unwrap()).unwrap();
+        let deposit = MayanHyperCoreDeposit::depositToHyperCoreCall {
+            tokenIn: address!("0xb88339CB7199b77E23DB6E890353E22632Ba630f"),
+            amountIn: U256::from(10_000_000u64),
+            referrerBps: 50,
+            referrerAddr: EVM_REFERRAL_ADDRESS.parse().unwrap(),
+            destAddr: recipient,
+            destDex: 65535,
         };
 
-        let transaction = build(&quote, &route).await.unwrap();
-
-        assert_eq!(transaction.to, MAYAN_FORWARDER);
-        assert_eq!(transaction.value, "0");
-        assert!(transaction.data.starts_with("0x"));
-        assert!(!transaction.data.is_empty());
+        assert_eq!((data.to.as_str(), data.value), (MAYAN_FORWARDER, BigUint::ZERO));
+        assert_eq!(data.approval, Some(ApprovalData::make(HYPEREVM_USDC_TOKEN_ID, MAYAN_FORWARDER, BigUint::from(10_000_000u64), true)));
+        assert_eq!(
+            forward,
+            evm_builder::MayanForwarder::forwardERC20Call {
+                tokenIn: deposit.tokenIn,
+                amountIn: deposit.amountIn,
+                permitParams: Default::default(),
+                mayanProtocol: address!("0xd788230d2d3d5460b030cc4f21f17250276399d1"),
+                protocolData: deposit.abi_encode().into(),
+            }
+        );
     }
 }

@@ -146,11 +146,9 @@ fun ImportWalletScreen(importType: ImportType, onImported: () -> Unit, onCancel:
         onDismiss = viewModel::dismissError,
         title = stringResource(R.string.errors_validation, ""),
     )
-    uiState.existingWalletName?.let { walletName ->
+    uiState.existingWallet?.let { wallet ->
         InfoBottomSheet(
-            item = GemInfoTopic.ExistingWalletImported(walletName).infoSheet {
-                viewModel.continueExistingWallet(onImported)
-            },
+            item = GemInfoTopic.ExistingWalletImported(wallet.name).infoSheet { viewModel.continueExistingWallet(wallet.id) },
             onClose = viewModel::dismissExistingWallet,
         )
     }

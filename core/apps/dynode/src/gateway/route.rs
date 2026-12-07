@@ -2,8 +2,6 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use gem_crypto::{CryptoError, random};
-use gem_encoding::encode_base64_url;
-use gem_hash::sha2::sha256;
 use gem_tracing::path;
 use reqwest::header::{HeaderMap, HeaderName};
 use reqwest::{Client, Method};
@@ -12,6 +10,7 @@ use url::Url;
 use super::endpoint::Endpoint;
 use super::proxy::OutboundProxy;
 use crate::BoxError;
+use crate::cache;
 use crate::config::path::PathAllowlist;
 use crate::config::routes::{RouteConfig, Selection};
 
@@ -102,12 +101,7 @@ impl RouteMatch<'_> {
         for (name, value) in headers {
             values.extend([name.as_str().as_bytes(), value.as_bytes()]);
         }
-        let mut bytes = Vec::new();
-        for value in values {
-            bytes.extend_from_slice(&(value.len() as u64).to_be_bytes());
-            bytes.extend_from_slice(value);
-        }
-        encode_base64_url(&sha256(&bytes))
+        cache::digest(&values)
     }
 
     pub(super) fn target_url(&self, endpoint: &Endpoint) -> Result<Url, url::ParseError> {

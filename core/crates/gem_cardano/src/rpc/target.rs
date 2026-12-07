@@ -6,7 +6,8 @@ use crate::models::rpc::{GraphqlRequest, GraphqlVariables};
 pub enum CardanoTarget {
     Tip,
     Block { number: u64 },
-    AddressTransactions { address: String, limit: usize },
+    ReceivedTransactions { address: String, limit: usize },
+    SentTransactions { address: String, limit: usize },
     Transaction { hash: String },
     Balance { address: String },
     Utxos { address: String },
@@ -33,7 +34,8 @@ impl CardanoTarget {
         match self {
             Self::Tip => None,
             Self::Block { .. } => Some("GetBlockByNumber"),
-            Self::AddressTransactions { .. } => Some("GetTransactionsByAddress"),
+            Self::ReceivedTransactions { .. } => Some("GetReceivedTransactions"),
+            Self::SentTransactions { .. } => Some("GetSentTransactions"),
             Self::Transaction { .. } => Some("GetTransactionByHash"),
             Self::Balance { .. } => Some("GetBalance"),
             Self::Utxos { .. } => Some("UtxoSetForAddress"),
@@ -44,10 +46,13 @@ impl CardanoTarget {
 
     pub fn query(&self) -> &'static str {
         match self {
-            Self::Tip => "{ cardano { tip { number slotNo } } }",
+            Self::Tip => "{ cardano { tip { number slotNo forgedAt } } }",
             Self::Block { .. } => "query GetBlockByNumber($blockNumber: Int!) { blocks(where: { number: { _eq: $blockNumber } }) { number hash forgedAt transactions { hash inputs { address value } outputs { address value } fee } } }",
-            Self::AddressTransactions { .. } => {
-                "query GetTransactionsByAddress($address: String!, $limit: Int!) { received: transactions(limit: $limit, order_by: { includedAt: desc }, where: { outputs: { address: { _eq: $address } } }) { hash includedAt inputs { address value } outputs { address value } fee } sent: transactions(limit: $limit, order_by: { includedAt: desc }, where: { inputs: { address: { _eq: $address } } }) { hash includedAt inputs { address value } outputs { address value } fee } }"
+            Self::ReceivedTransactions { .. } => {
+                "query GetReceivedTransactions($address: String!, $limit: Int!) { transactions(limit: $limit, order_by: { includedAt: desc }, where: { outputs: { address: { _eq: $address } } }) { hash includedAt inputs { address value } outputs { address value } fee } }"
+            }
+            Self::SentTransactions { .. } => {
+                "query GetSentTransactions($address: String!, $limit: Int!) { transactions(limit: $limit, order_by: { includedAt: desc }, where: { inputs: { address: { _eq: $address } } }) { hash includedAt inputs { address value } outputs { address value } fee } }"
             }
             Self::Transaction { .. } => "query GetTransactionByHash($hash: Hash32Hex!) { transactions(where: { hash: { _eq: $hash } }) { hash includedAt inputs { address value } outputs { address value } fee } }",
             Self::Balance { .. } => "query GetBalance($address: String!) { utxos: utxos_aggregate(where: { address: { _eq: $address }  } ) { aggregate { sum { value } } } }",
@@ -64,7 +69,7 @@ impl CardanoTarget {
                 block_number: Some(*number),
                 ..Default::default()
             },
-            Self::AddressTransactions { address, limit } => GraphqlVariables {
+            Self::ReceivedTransactions { address, limit } | Self::SentTransactions { address, limit } => GraphqlVariables {
                 address: Some(address.clone()),
                 limit: Some(*limit),
                 ..Default::default()

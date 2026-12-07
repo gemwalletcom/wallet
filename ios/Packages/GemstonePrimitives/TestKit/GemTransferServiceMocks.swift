@@ -61,7 +61,7 @@ public final class GemFiatQuoteServiceMock: GemFiatQuoteServiceProtocol, @unchec
             let value = (type == quoteType ? amount : nil) ?? self.defaultAmount(quoteType: type)
             return GemFiatOperation(quoteType: type, amount: String(value), quotes: [], selectedProvider: nil, phase: .loading(amount: Double(value)))
         }
-        return GemFiatSession(quoteType: quoteType, buy: operation(.buy), sell: operation(.sell), available: 0, format: format)
+        return GemFiatSession(quoteType: quoteType, buy: operation(.buy), sell: operation(.sell), available: 0, isSellEnabled: false, format: format)
     }
 
     public func refreshTransactions() async -> GemLoadState {
@@ -226,8 +226,6 @@ private func loadedPhase(state: GemLoadState, hasRows: Bool, kind: GemEmptyState
 
 public final class GemTransactionStateServiceMock: GemTransactionStateServiceProtocol, @unchecked Sendable {
     public init() {}
-
-    public func setStatus(status _: any GemTransactionStatusService) {}
 
     public func trackPending() async throws {}
 

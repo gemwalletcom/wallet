@@ -201,6 +201,47 @@ impl Swapper for SunSwap {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Permit2ApprovalData, alien::mock::ProviderMock, testkit::mock_quote};
+    use gem_evm::uniswap::{FeeTier, path::TokenPair};
+    use primitives::{AssetId, asset_constants::TRON_USDT_ASSET_ID, swap::ApprovalData};
+
+    #[tokio::test]
+    async fn test_get_quote_data_token_approvals() {
+        let provider = SunSwap::new(Arc::new(ProviderMock::mock_tron_constant_result(&"0".repeat(192))));
+        let request = QuoteRequest {
+            wallet_address: "TV6MuMXfmLbBqPZvBHdwFsDnQeVfnmiuSi".to_string(),
+            ..mock_quote(TRON_USDT_ASSET_ID.clone().into(), AssetId::from_chain(Chain::Tron).into())
+        };
+        let pair = TokenPair {
+            token_in: eth_address::parse(Chain::Tron, TRON_USDT_TOKEN_ID).unwrap(),
+            token_out: eth_address::parse(Chain::Tron, TRON_WTRX_TOKEN_ID).unwrap(),
+            fee_tier: FeeTier::FiveHundred,
+        };
+        let quote = QuoteResult {
+            amount_out: U256::from(1_000_000u64),
+            path: PoolPath::new(Protocol::V3, vec![pair]),
+        }
+        .into_quote(&request, provider.provider().clone(), true, U256::from(1));
+
+        let data = provider.get_quote_data(&quote, QuoteDataInput::None).await.unwrap();
+
+        assert_eq!(data.approval, Some(ApprovalData::make(TRON_USDT_TOKEN_ID, TRON_SUNSWAP_PERMIT2_CONTRACT, BigUint::from(1_000_000u64), true)));
+        assert_eq!(
+            data.permit2,
+            Some(Permit2ApprovalData {
+                token: "0xa614f803B6FD780986A42c78Ec9c7f77e6DeD13C".to_string(),
+                spender: "0xa31d689a84244BC01BE56E07aEaFb7686F56bB89".to_string(),
+                value: BigUint::from(1_000_000u64),
+                permit2_contract: "0xBE365314f2E77FD1257d60C346Bb32DbDa369403".to_string(),
+                permit2_nonce: 0,
+            })
+        );
+    }
+}
+
 #[cfg(all(test, feature = "swap_integration_tests"))]
 mod swap_integration_tests {
     use super::*;
@@ -241,15 +282,21 @@ mod swap_integration_tests {
             fee_limit: None,
             call_value: data.value.to_u64().filter(|value| *value > 0),
         };
-        create_tron_client(rpc_provider)?.estimate_energy_with_data(&contract).await.map_err(SwapperError::transaction_error)
+        create_tron_client(rpc_provider)?
+            .trigger_smart_contract_call(&contract)
+            .await
+            .map_err(SwapperError::transaction_error)?
+            .get_energy()
+            .map_err(SwapperError::transaction_error)
     }
 
     async fn funded_permit2_holder(rpc_provider: Arc<dyn RpcProvider>, value: u64) -> Result<Option<&'static str>, SwapperError> {
         let client = create_tron_client(rpc_provider)?;
         for holder in PERMIT2_USDT_HOLDERS {
             let parameter = hex::encode(eth_address::parse(Chain::Tron, holder)?.into_word());
-            let balance = client.trigger_constant_contract(TRON_USDT_TOKEN_ID, "balanceOf(address)", &parameter).await.map_err(SwapperError::transaction_error)?;
-            if U256::from_str_radix(&balance, 16).map_err(SwapperError::transaction_error)? >= U256::from(value) {
+            let response = client.trigger_constant_contract(TRON_USDT_TOKEN_ID, "balanceOf(address)", &parameter).await.map_err(SwapperError::transaction_error)?;
+            let balance = response.get_constant_result().map_err(SwapperError::transaction_error)?;
+            if U256::from_str_radix(balance, 16).map_err(SwapperError::transaction_error)? >= U256::from(value) {
                 return Ok(Some(holder));
             }
         }
