@@ -22,6 +22,8 @@ pub static SMARTCHAIN_CAKE_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetI
 
 pub const ETHEREUM_XAUT_TOKEN_ID: &str = "0x68749665FF8D2d112Fa859AA293F07A622782F38";
 pub static ETHEREUM_XAUT_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::from_token(Chain::Ethereum, ETHEREUM_XAUT_TOKEN_ID));
+pub const ETHEREUM_WSTETH_TOKEN_ID: &str = "0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0";
+pub static ETHEREUM_WSTETH_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::from_token(Chain::Ethereum, ETHEREUM_WSTETH_TOKEN_ID));
 
 pub const ETHEREUM_DAI_TOKEN_ID: &str = "0x6B175474E89094C44Da98b954EedeAC495271d0F";
 pub static ETHEREUM_DAI_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::from_token(Chain::Ethereum, ETHEREUM_DAI_TOKEN_ID));
@@ -34,6 +36,8 @@ pub static UNICHAIN_DAI_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::
 
 pub const SMARTCHAIN_ETH_TOKEN_ID: &str = "0x2170Ed0880ac9A755fd29B2688956BD959F933F8";
 pub static SMARTCHAIN_ETH_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::from_token(Chain::SmartChain, SMARTCHAIN_ETH_TOKEN_ID));
+pub const SMARTCHAIN_BTCB_TOKEN_ID: &str = "0x7130d2A12B9BCbFAe4f2634d864A1Ee1Ce3Ead9c";
+pub static SMARTCHAIN_BTCB_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::from_token(Chain::SmartChain, SMARTCHAIN_BTCB_TOKEN_ID));
 
 pub const ARBITRUM_USDC_TOKEN_ID: &str = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831";
 pub static ARBITRUM_USDC_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::from_token(Chain::Arbitrum, ARBITRUM_USDC_TOKEN_ID));
@@ -261,6 +265,14 @@ pub const ARC_USDC_TOKEN_ID: &str = "0x3600000000000000000000000000000000000000"
 pub static ARC_USDC_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::from_token(Chain::Arc, ARC_USDC_TOKEN_ID));
 pub const ARC_EURC_TOKEN_ID: &str = "0xbEf5f6d51CB62b58e6A8f77868681825C6fe21c1";
 pub static ARC_EURC_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::from_token(Chain::Arc, ARC_EURC_TOKEN_ID));
+pub const ETHEREUM_EURC_TOKEN_ID: &str = "0x1aBaEA1f7C830bD89Acc67eC4af516284b1bC33c";
+pub static ETHEREUM_EURC_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::from_token(Chain::Ethereum, ETHEREUM_EURC_TOKEN_ID));
+pub const BASE_EURC_TOKEN_ID: &str = "0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42";
+pub static BASE_EURC_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::from_token(Chain::Base, BASE_EURC_TOKEN_ID));
+pub const AVALANCHE_EURC_TOKEN_ID: &str = "0xC891EB4cbdEFf6e073e859e987815Ed1505c2ACD";
+pub static AVALANCHE_EURC_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::from_token(Chain::AvalancheC, AVALANCHE_EURC_TOKEN_ID));
+pub const SOLANA_EURC_TOKEN_ID: &str = "HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr";
+pub static SOLANA_EURC_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::from_token(Chain::Solana, SOLANA_EURC_TOKEN_ID));
 pub const ARC_CIRBTC_TOKEN_ID: &str = "0x171A4217b86A807A64eB94757Db6849fb4bDbAA0";
 pub static ARC_CIRBTC_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::from_token(Chain::Arc, ARC_CIRBTC_TOKEN_ID));
 
@@ -410,7 +422,9 @@ pub const APTOS_USD1_TOKEN_ID: &str = "0x05fabd1b12e39967a3c24e91b7b8f67719a6dac
 pub const USDG_TOKEN_ID: &str = "0xe343167631d89B6Ffc58B88d6b7fB0228795491D";
 pub static ETHEREUM_USDG_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::from_token(Chain::Ethereum, USDG_TOKEN_ID));
 pub const XLAYER_USDG_TOKEN_ID: &str = "0x4ae46a509F6b1D9056937BA4500cb143933D2dc8";
+pub static XLAYER_USDG_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::from_token(Chain::XLayer, XLAYER_USDG_TOKEN_ID));
 pub const ARBITRUM_USDG_TOKEN_ID: &str = "0x004B506865409877C9fA29bfb1ebA929984B9bbC";
+pub static ARBITRUM_USDG_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::from_token(Chain::Arbitrum, ARBITRUM_USDG_TOKEN_ID));
 pub const MANTLE_USDG_TOKEN_ID: &str = "0x063C1d1ef6e9099Ce3E8e9AD5C6173d12C49C086";
 
 pub const ETHEREUM_PYUSD_TOKEN_ID: &str = "0x6c3ea9036406852006290770BEdFcAbA0e23A0e8";

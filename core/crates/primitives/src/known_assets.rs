@@ -33,6 +33,8 @@ pub static POLYGON_USDC: LazyLock<Asset> = LazyLock::new(|| token_asset(Chain::P
 
 pub static SMARTCHAIN_USDT: LazyLock<Asset> = LazyLock::new(|| token_asset(Chain::SmartChain, SMARTCHAIN_USDT_TOKEN_ID, USDT_NAME, USDT_SYMBOL, 18, AssetType::BEP20));
 pub static SMARTCHAIN_USDC: LazyLock<Asset> = LazyLock::new(|| token_asset(Chain::SmartChain, SMARTCHAIN_USDC_TOKEN_ID, USDC_NAME, USDC_SYMBOL, 18, AssetType::BEP20));
+pub static SMARTCHAIN_ETH: LazyLock<Asset> = LazyLock::new(|| token_asset(Chain::SmartChain, SMARTCHAIN_ETH_TOKEN_ID, "Ethereum Token", "ETH", 18, AssetType::BEP20));
+pub static SMARTCHAIN_BTCB: LazyLock<Asset> = LazyLock::new(|| token_asset(Chain::SmartChain, SMARTCHAIN_BTCB_TOKEN_ID, "BTCB Token", "BTCB", 18, AssetType::BEP20));
 
 pub static AVALANCHE_USDT: LazyLock<Asset> = LazyLock::new(|| token_asset(Chain::AvalancheC, AVALANCHE_USDT_TOKEN_ID, USDT_NAME, USDT_SYMBOL, 6, AssetType::ERC20));
 pub static AVALANCHE_USDC: LazyLock<Asset> = LazyLock::new(|| token_asset(Chain::AvalancheC, AVALANCHE_USDC_TOKEN_ID, USDC_NAME, USDC_SYMBOL, 6, AssetType::ERC20));

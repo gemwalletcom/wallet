@@ -81,14 +81,18 @@ impl THORChainAsset {
 mod tests {
     use primitives::{
         Chain,
-        asset_constants::{ETHEREUM_USDT_ASSET_ID, ETHEREUM_USDT_TOKEN_ID, SMARTCHAIN_USDT_TOKEN_ID, THORCHAIN_TCY_ASSET_ID, TRON_USDT_ASSET_ID},
+        asset_constants::{ETHEREUM_USDT_ASSET_ID, ETHEREUM_USDT_TOKEN_ID, SMARTCHAIN_BTCB_TOKEN_ID, SMARTCHAIN_USDT_TOKEN_ID, THORCHAIN_TCY_ASSET_ID, TRON_USDT_ASSET_ID},
     };
 
     use super::*;
 
     #[test]
     fn test_thorchain_name_token() {
-        let test_cases = vec![(Chain::Ethereum, ETHEREUM_USDT_TOKEN_ID, "USDT", 6), (Chain::SmartChain, SMARTCHAIN_USDT_TOKEN_ID, "USDT", 18)];
+        let test_cases = vec![
+            (Chain::Ethereum, ETHEREUM_USDT_TOKEN_ID, "USDT", 6),
+            (Chain::SmartChain, SMARTCHAIN_USDT_TOKEN_ID, "USDT", 18),
+            (Chain::SmartChain, SMARTCHAIN_BTCB_TOKEN_ID, "BTCB", 18),
+        ];
 
         for (chain, token_id, expected_symbol, expected_decimals) in test_cases {
             let chain = ChainName::from_chain(chain).unwrap();
