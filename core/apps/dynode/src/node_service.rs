@@ -138,7 +138,7 @@ impl NodeService {
         let mut last_error_data: Option<Value> = None;
         let mut original_host = String::new();
         let mut failed_host = String::new();
-        let max_attempts = upstreams.len();
+        let attempts = upstreams.len();
 
         for (index, upstream) in upstreams.into_iter().enumerate() {
             let upstream_url = upstream.request_url(request, chain_config);
@@ -177,7 +177,7 @@ impl NodeService {
                         return self.log_and_create_error_response(request, Some(remote_host.as_str()), NodeServiceError::UpstreamStatus(response.status), upstream_data);
                     }
                     let retry_reason = FailureReason::Status(response.status).to_string();
-                    if index + 1 < max_attempts {
+                    if index + 1 < attempts {
                         self.metrics.add_proxy_retry(request.chain.as_ref(), remote_host.as_str(), &retry_reason);
                         self.metrics.record_node_failover(request.chain, remote_host.as_str(), route, &retry_reason);
                     }
@@ -207,7 +207,7 @@ impl NodeService {
                         error_detail = error_detail.as_str(),
                         duration = duration,
                     );
-                    if index + 1 < max_attempts {
+                    if index + 1 < attempts {
                         self.metrics.add_proxy_retry(request.chain.as_ref(), remote_host.as_str(), &retry_reason);
                         self.metrics.record_node_failover(request.chain, remote_host.as_str(), route, &retry_reason);
                     }
@@ -418,7 +418,7 @@ mod tests {
                 urls: urls.into_iter().map(Url::mock).collect(),
                 overrides: override_url.map(|url| {
                     vec![Override {
-                        rpc_method: Some("eth_sendRawTransaction".to_string()),
+                        call: Some("eth_sendRawTransaction".to_string()),
                         path: None,
                         url: url.to_string(),
                         headers: None,
@@ -485,7 +485,7 @@ mod tests {
         let config = |fallback| ChainConfig {
             urls: vec![Url::mock(&node)],
             overrides: Some(vec![Override {
-                rpc_method: Some("getTransaction".to_string()),
+                call: Some("getTransaction".to_string()),
                 path: None,
                 url: "http://127.0.0.1:9".to_string(),
                 headers: None,
@@ -515,7 +515,7 @@ mod tests {
         let config = |node: &str, url: &str| ChainConfig {
             urls: vec![Url::mock(node)],
             overrides: Some(vec![Override {
-                rpc_method: Some("getProgramAccounts".to_string()),
+                call: Some("getProgramAccounts".to_string()),
                 path: None,
                 url: url.to_string(),
                 headers: None,

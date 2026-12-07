@@ -79,13 +79,13 @@ mod tests {
     fn test_cache_policies_extend_without_changing_access() {
         let config: ChainTypesConfig = serde_json::from_value(json!({
             "ethereum": {
-                "allowlist": [{ "rpc_method": "eth_chainId" }],
-                "cache": [{ "rpc_method": "eth_blockNumber", "ttl": "1m" }],
+                "allowlist": [{ "call": "eth_chainId" }],
+                "cache": [{ "call": "eth_blockNumber", "ttl": "1m" }],
                 "chains": {
                     "ethereum": {
                         "cache": [
-                            { "rpc_method": "eth_blockNumber", "ttl": "2m" },
-                            { "rpc_method": "eth_chainId", "ttl": "3m" }
+                            { "call": "eth_blockNumber", "ttl": "2m" },
+                            { "call": "eth_chainId", "ttl": "3m" }
                         ]
                     }
                 }
@@ -109,7 +109,7 @@ mod tests {
         let config: ChainTypesConfig = serde_json::from_value(json!({
             "ethereum": {
                 "allowlist": [
-                    { "rpc_method": "eth_call" }
+                    { "call": "eth_call" }
                 ]
             }
         }))

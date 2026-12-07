@@ -18,7 +18,7 @@ impl<'a> Upstream<'a> {
         {
             return vec![Self::Override(override_config)];
         }
-        let node_attempts = if retry.enabled { retry.effective_max_attempts(urls.len()) } else { 1 };
+        let node_attempts = if retry.enabled { retry.effective_attempts(urls.len()) } else { 1 };
         override_config
             .map(Self::Override)
             .into_iter()
@@ -67,7 +67,7 @@ mod tests {
         let urls = vec![Url::mock("https://node-1.example"), Url::mock("https://node-2.example")];
         let config = |fallback| ChainConfig {
             overrides: Some(vec![Override {
-                rpc_method: Some("getTransaction".to_string()),
+                call: Some("getTransaction".to_string()),
                 path: None,
                 url: "https://override.example".to_string(),
                 headers: None,
@@ -92,7 +92,7 @@ mod tests {
         let config = ChainConfig {
             overrides: Some(vec![
                 Override {
-                    rpc_method: Some("eth_call".to_string()),
+                    call: Some("eth_call".to_string()),
                     path: None,
                     url: "https://relay.example/another-secret-key".to_string(),
                     headers: None,
@@ -101,7 +101,7 @@ mod tests {
                     request: Default::default(),
                 },
                 Override {
-                    rpc_method: None,
+                    call: None,
                     path: Some("/rest".to_string()),
                     url: "https://rest.example/rest-secret-key".to_string(),
                     headers: None,
@@ -125,7 +125,7 @@ mod tests {
     fn test_request_url_timeout_prefers_override_then_chain() {
         let node = Url::mock("https://node.example");
         let override_config = |timeout| Override {
-            rpc_method: Some("getMultipleAccounts".to_string()),
+            call: Some("getMultipleAccounts".to_string()),
             path: None,
             url: "https://override.example".to_string(),
             headers: None,
@@ -152,7 +152,7 @@ mod tests {
     fn test_active_node_is_only_the_first_node() {
         let url = Url::mock("https://node.example");
         let override_config = Override {
-            rpc_method: None,
+            call: None,
             path: None,
             url: "https://override.example".to_string(),
             headers: None,

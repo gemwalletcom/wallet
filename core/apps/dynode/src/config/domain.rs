@@ -36,7 +36,7 @@ impl ChainConfig {
         self.overrides
             .as_ref()?
             .iter()
-            .position(|override_config| override_config.rpc_method.as_deref().is_none_or(|method| Some(method) == rpc_method) && override_config.path.as_deref().is_none_or(|path| Some(path) == request_path))
+            .position(|override_config| override_config.call.as_deref().is_none_or(|method| Some(method) == rpc_method) && override_config.path.as_deref().is_none_or(|path| Some(path) == request_path))
     }
 }
 
@@ -108,7 +108,7 @@ mod tests {
     fn find_override_with_rpc_method_override() {
         let chain_config = ChainConfig {
             overrides: Some(vec![Override {
-                rpc_method: Some("eth_sendTransaction".to_string()),
+                call: Some("eth_sendTransaction".to_string()),
                 path: None,
                 url: "https://tx-relay.example.com".to_string(),
                 headers: None,
@@ -125,7 +125,7 @@ mod tests {
     fn find_override_with_rpc_method_and_path_override() {
         let chain_config = ChainConfig {
             overrides: Some(vec![Override {
-                rpc_method: Some("eth_sendTransaction".to_string()),
+                call: Some("eth_sendTransaction".to_string()),
                 path: None,
                 url: "https://tx-relay.example.com/tx/submit".to_string(),
                 headers: None,
@@ -142,7 +142,7 @@ mod tests {
     fn find_override_without_matching_override() {
         let chain_config = ChainConfig {
             overrides: Some(vec![Override {
-                rpc_method: Some("eth_sendTransaction".to_string()),
+                call: Some("eth_sendTransaction".to_string()),
                 path: None,
                 url: "https://tx-relay.example.com".to_string(),
                 headers: None,
@@ -159,7 +159,7 @@ mod tests {
     fn find_override_with_wildcard_override() {
         let chain_config = ChainConfig {
             overrides: Some(vec![Override {
-                rpc_method: None,
+                call: None,
                 path: None,
                 url: "https://fallback.example.com/v2/rpc".to_string(),
                 headers: None,
@@ -176,7 +176,7 @@ mod tests {
     fn find_override_with_path_override() {
         let chain_config = ChainConfig {
             overrides: Some(vec![Override {
-                rpc_method: None,
+                call: None,
                 path: Some("/api/v1/block".to_string()),
                 url: "https://api.example.com/v2/block".to_string(),
                 headers: None,
@@ -195,7 +195,7 @@ mod tests {
         let chain_config = ChainConfig {
             overrides: Some(vec![
                 Override {
-                    rpc_method: Some("trace_call".to_string()),
+                    call: Some("trace_call".to_string()),
                     path: None,
                     url: "https://trace.example.com".to_string(),
                     headers: Some(headers.clone()),
@@ -204,7 +204,7 @@ mod tests {
                     request: Default::default(),
                 },
                 Override {
-                    rpc_method: Some("eth_sendTransaction".to_string()),
+                    call: Some("eth_sendTransaction".to_string()),
                     path: None,
                     url: "https://tx-relay.example.com".to_string(),
                     headers: None,

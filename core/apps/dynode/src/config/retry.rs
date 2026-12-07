@@ -29,7 +29,7 @@ impl ErrorMatcherConfig {
 #[serde(default)]
 pub struct RetryConfig {
     pub enabled: bool,
-    pub max_attempts: usize,
+    pub attempts: usize,
     pub errors: Vec<ErrorMatcherConfig>,
     pub ignore: Vec<ErrorMatcherConfig>,
     #[serde(deserialize_with = "duration::deserialize")]
@@ -41,7 +41,7 @@ impl Default for RetryConfig {
     fn default() -> Self {
         Self {
             enabled: false,
-            max_attempts: 0,
+            attempts: 0,
             errors: Vec::new(),
             ignore: Vec::new(),
             cooldown: Duration::from_secs(60),
@@ -51,8 +51,8 @@ impl Default for RetryConfig {
 }
 
 impl RetryConfig {
-    pub fn effective_max_attempts(&self, urls_count: usize) -> usize {
-        if self.max_attempts == 0 { urls_count } else { self.max_attempts.min(urls_count) }
+    pub fn effective_attempts(&self, urls_count: usize) -> usize {
+        if self.attempts == 0 { urls_count } else { self.attempts.min(urls_count) }
     }
 }
 
@@ -110,13 +110,13 @@ mod tests {
     }
 
     #[test]
-    fn test_effective_max_attempts() {
+    fn test_effective_attempts() {
         let config_zero = RetryConfig::mock();
-        assert_eq!(config_zero.effective_max_attempts(5), 5);
-        assert_eq!(config_zero.effective_max_attempts(10), 10);
+        assert_eq!(config_zero.effective_attempts(5), 5);
+        assert_eq!(config_zero.effective_attempts(10), 10);
 
-        let config_limited = RetryConfig { max_attempts: 3, ..RetryConfig::mock() };
-        assert_eq!(config_limited.effective_max_attempts(5), 3);
-        assert_eq!(config_limited.effective_max_attempts(2), 2);
+        let config_limited = RetryConfig { attempts: 3, ..RetryConfig::mock() };
+        assert_eq!(config_limited.effective_attempts(5), 3);
+        assert_eq!(config_limited.effective_attempts(2), 2);
     }
 }

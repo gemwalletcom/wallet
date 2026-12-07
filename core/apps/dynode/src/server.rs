@@ -77,12 +77,12 @@ impl Server {
             let settings = config.chains.ok_or("chain configuration is required")?;
             node_limit = settings.request.limit;
             let client = gem_reqwest::builder().timeout(settings.request.timeout).build()?;
-            let cache = RequestCache::for_chains(&settings.cache, &settings.chain_types, chains.values());
+            let cache = RequestCache::for_chains(&settings.cache, &settings.types, chains.values());
             Some(NodeService::new(
                 chains,
                 metrics.clone(),
                 client,
-                settings.chain_types,
+                settings.types,
                 cache,
                 settings.retry,
                 settings.headers,

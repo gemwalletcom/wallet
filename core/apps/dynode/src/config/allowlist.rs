@@ -27,7 +27,7 @@ impl AllowlistConfig {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 enum AllowlistRule {
-    Rpc { rpc_method: String },
+    Rpc { call: String },
     Path(PathRule),
 }
 
@@ -41,7 +41,7 @@ impl AllowlistRule {
 
     fn matches_rpc(&self, rpc_method: &str) -> bool {
         match self {
-            Self::Rpc { rpc_method: allowed } => allowed == rpc_method,
+            Self::Rpc { call: allowed } => allowed == rpc_method,
             Self::Path(_) => false,
         }
     }
@@ -132,7 +132,7 @@ mod tests {
             allowlist: AllowlistConfig,
         }
 
-        let input = "allowlist:\n  - rpc_method: eth_call\n  - path: /api/v2/address/**\n    method: GET\n";
+        let input = "allowlist:\n  - call: eth_call\n  - path: /api/v2/address/**\n    method: GET\n";
         let wrapper = Config::builder().add_source(File::from_str(input, FileFormat::Yaml)).build().unwrap().try_deserialize::<Wrapper>().unwrap();
 
         assert!(wrapper.allowlist.route(&RequestType::mock_jsonrpc("eth_call")).is_some());

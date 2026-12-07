@@ -81,11 +81,11 @@ impl ChainTypesConfig {
         serde_json::from_value(json!({
             "ethereum": {
                 "allowlist": [
-                    { "rpc_method": "eth_chainId" }
+                    { "call": "eth_chainId" }
                 ],
                 "cache": [
                     { "path": "/api/v1/data", "method": "GET", "ttl": "5m" },
-                    { "rpc_method": "eth_blockNumber", "ttl": "1m" }
+                    { "call": "eth_blockNumber", "ttl": "1m" }
                 ]
             }
         }))
@@ -96,8 +96,8 @@ impl ChainTypesConfig {
 impl AllowlistConfig {
     pub fn mock() -> Self {
         serde_json::from_value(json!([
-            { "rpc_method": "eth_call" },
-            { "rpc_method": "eth_chainId" },
+            { "call": "eth_call" },
+            { "call": "eth_chainId" },
             { "path": "/api/v2/address/**", "method": "GET" },
             { "path": "/api/v2/sendtx/", "method": "POST" }
         ]))

@@ -15,7 +15,7 @@ pub struct Url {
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Override {
-    pub rpc_method: Option<String>,
+    pub call: Option<String>,
     pub path: Option<String>,
     pub url: String,
     pub headers: Option<HashMap<String, String>>,
@@ -67,7 +67,7 @@ mod tests {
 
     #[test]
     fn override_fallback_defaults_to_true() {
-        let override_config: Override = serde_json::from_value(serde_json::json!({ "rpc_method": "getTransaction", "url": "https://example.com" })).unwrap();
+        let override_config: Override = serde_json::from_value(serde_json::json!({ "call": "getTransaction", "url": "https://example.com" })).unwrap();
         assert!(override_config.fallback);
 
         let override_config: Override = serde_json::from_value(serde_json::json!({ "url": "https://example.com", "fallback": false })).unwrap();

@@ -72,7 +72,7 @@ impl CacheRules {
 pub(crate) struct CacheRule {
     pub(crate) path: Option<String>,
     pub(crate) method: Option<String>,
-    pub(crate) rpc_method: Option<String>,
+    pub(crate) call: Option<String>,
     #[serde(default, deserialize_with = "duration::deserialize_option")]
     pub(crate) ttl: Option<Duration>,
     #[serde(default)]
@@ -109,7 +109,7 @@ impl CacheRule {
     }
 
     pub(crate) fn matches_rpc(&self, rpc_method: &str) -> bool {
-        rpc_method != ETH_CALL && self.rpc_method.as_deref() == Some(rpc_method)
+        rpc_method != ETH_CALL && self.call.as_deref() == Some(rpc_method)
     }
 
     fn matches_body(&self, body: Option<&[u8]>) -> bool {
@@ -254,7 +254,7 @@ mod tests {
     #[test]
     fn test_legacy_rpc_rule_compatibility() {
         let rule: CacheRule = serde_json::from_value(serde_json::json!({
-            "rpc_method": "eth_chainId",
+            "call": "eth_chainId",
             "ttl": "1h"
         }))
         .unwrap();
@@ -263,7 +263,7 @@ mod tests {
         assert!(!rule.matches_rpc("eth_blockNumber"));
 
         let broad_evm_rule: CacheRule = serde_json::from_value(serde_json::json!({
-            "rpc_method": "eth_call",
+            "call": "eth_call",
             "ttl": "1h"
         }))
         .unwrap();
