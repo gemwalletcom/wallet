@@ -12,8 +12,8 @@ use num_bigint::BigUint;
 use number_formatter::{BigNumberFormatter, Decimal, NumberFormatterError};
 use primitives::{
     Chain, HOUR,
-    asset_constants::{HYPERCORE_SPOT_HYPE_ASSET_ID, HYPERCORE_SPOT_UBTC_ASSET_ID, HYPERCORE_SPOT_USDC_ASSET_ID},
-    known_assets::{HYPERCORE_HYPE, HYPERCORE_SPOT_HYPE, HYPERCORE_SPOT_UBTC, HYPERCORE_SPOT_USDC},
+    asset_constants::{HYPERCORE_SPOT_HYPE_ASSET_ID, HYPERCORE_SPOT_UBTC_ASSET_ID, HYPERCORE_SPOT_UETH_ASSET_ID, HYPERCORE_SPOT_USDC_ASSET_ID, HYPERCORE_SPOT_USOL_ASSET_ID},
+    known_assets::{HYPERCORE_HYPE, HYPERCORE_SPOT_HYPE, HYPERCORE_SPOT_UBTC, HYPERCORE_SPOT_UETH, HYPERCORE_SPOT_USDC, HYPERCORE_SPOT_USOL},
 };
 
 use crate::{
@@ -31,6 +31,8 @@ use super::{
 
 const HYPE_USDC_MARKET_INDEX: u32 = 107;
 const UBTC_USDC_MARKET_INDEX: u32 = 142;
+const UETH_USDC_MARKET_INDEX: u32 = 151;
+const USOL_USDC_MARKET_INDEX: u32 = 156;
 
 fn shipped_market_index(base_token: &SpotToken, quote_token: &SpotToken) -> Option<u32> {
     let (base, quote) = (base_token.asset_id(Chain::HyperCore), quote_token.asset_id(Chain::HyperCore));
@@ -41,6 +43,10 @@ fn shipped_market_index(base_token: &SpotToken, quote_token: &SpotToken) -> Opti
         Some(HYPE_USDC_MARKET_INDEX)
     } else if base == *HYPERCORE_SPOT_UBTC_ASSET_ID {
         Some(UBTC_USDC_MARKET_INDEX)
+    } else if base == *HYPERCORE_SPOT_UETH_ASSET_ID {
+        Some(UETH_USDC_MARKET_INDEX)
+    } else if base == *HYPERCORE_SPOT_USOL_ASSET_ID {
+        Some(USOL_USDC_MARKET_INDEX)
     } else {
         None
     }
@@ -129,7 +135,10 @@ impl Swapper for HyperCoreSpot {
     }
 
     fn supported_assets(&self) -> Vec<SwapperChainAsset> {
-        vec![SwapperChainAsset::Assets(Chain::HyperCore, vec![HYPERCORE_SPOT_USDC.id.clone(), HYPERCORE_SPOT_UBTC.id.clone()])]
+        vec![SwapperChainAsset::Assets(
+            Chain::HyperCore,
+            vec![HYPERCORE_SPOT_USDC.id.clone(), HYPERCORE_SPOT_UBTC.id.clone(), HYPERCORE_SPOT_UETH.id.clone(), HYPERCORE_SPOT_USOL.id.clone()],
+        )]
     }
 
     fn amount_mode(&self, _request: &QuoteRequest) -> SwapAmountMode {
@@ -396,5 +405,13 @@ mod swap_integration_tests {
     async fn test_spot_quote_ubtc_usdc() {
         assert_spot_quote(&HYPERCORE_SPOT_UBTC, &HYPERCORE_SPOT_USDC).await;
         assert_spot_quote(&HYPERCORE_SPOT_USDC, &HYPERCORE_SPOT_UBTC).await;
+    }
+
+    #[tokio::test]
+    async fn test_spot_quote_ueth_usol_usdc() {
+        for asset in [&HYPERCORE_SPOT_UETH, &HYPERCORE_SPOT_USOL] {
+            assert_spot_quote(asset, &HYPERCORE_SPOT_USDC).await;
+            assert_spot_quote(&HYPERCORE_SPOT_USDC, asset).await;
+        }
     }
 }

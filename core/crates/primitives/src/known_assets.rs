@@ -44,6 +44,8 @@ pub static HYPERCORE_SPOT_HYPE: LazyLock<Asset> = LazyLock::new(|| Asset::new(HY
 pub static HYPERCORE_SPOT_USDC: LazyLock<Asset> = LazyLock::new(|| Asset::new(HYPERCORE_SPOT_USDC_ASSET_ID.clone(), USDC_NAME.to_string(), USDC_SYMBOL.to_string(), 8, AssetType::TOKEN));
 pub static HYPERCORE_PERPETUAL_USDC: LazyLock<Asset> = LazyLock::new(|| Asset::new(HYPERCORE_PERPETUAL_USDC_ASSET_ID.clone(), USDC_NAME.to_string(), USDC_SYMBOL.to_string(), 6, AssetType::PERPETUAL));
 pub static HYPERCORE_SPOT_UBTC: LazyLock<Asset> = LazyLock::new(|| Asset::new(HYPERCORE_SPOT_UBTC_ASSET_ID.clone(), "Bitcoin".to_string(), "UBTC".to_string(), 10, AssetType::TOKEN));
+pub static HYPERCORE_SPOT_UETH: LazyLock<Asset> = LazyLock::new(|| Asset::new(HYPERCORE_SPOT_UETH_ASSET_ID.clone(), "Ethereum".to_string(), "UETH".to_string(), 9, AssetType::TOKEN));
+pub static HYPERCORE_SPOT_USOL: LazyLock<Asset> = LazyLock::new(|| Asset::new(HYPERCORE_SPOT_USOL_ASSET_ID.clone(), "Solana".to_string(), "USOL".to_string(), 8, AssetType::TOKEN));
 
 pub static HYPEREVM_HYPE: LazyLock<Asset> = LazyLock::new(|| Asset::from_chain(Chain::Hyperliquid));
 
@@ -243,7 +245,7 @@ pub static STABLECOIN_ASSET_IDS: LazyLock<HashSet<AssetId>> = LazyLock::new(|| {
 });
 
 pub fn hypercore_spot_asset_id(contract: &str) -> Option<AssetId> {
-    [&HYPERCORE_SPOT_HYPE, &HYPERCORE_SPOT_USDC, &HYPERCORE_SPOT_UBTC]
+    [&HYPERCORE_SPOT_HYPE, &HYPERCORE_SPOT_USDC, &HYPERCORE_SPOT_UBTC, &HYPERCORE_SPOT_UETH, &HYPERCORE_SPOT_USOL]
         .into_iter()
         .map(|asset| &asset.id)
         .find(|asset_id| asset_id.contract().as_deref() == Some(contract))

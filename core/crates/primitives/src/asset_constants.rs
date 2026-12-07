@@ -370,6 +370,10 @@ pub static HYPERCORE_PERPETUAL_USDC_ASSET_ID: LazyLock<AssetId> = LazyLock::new(
 
 pub const HYPERCORE_SPOT_UBTC_TOKEN_ID: &str = "UBTC::0x8f254b963e8468305d409b33aa137c67::197";
 pub static HYPERCORE_SPOT_UBTC_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::from_token(Chain::HyperCore, HYPERCORE_SPOT_UBTC_TOKEN_ID));
+pub const HYPERCORE_SPOT_UETH_TOKEN_ID: &str = "UETH::0xe1edd30daaf5caac3fe63569e24748da::221";
+pub static HYPERCORE_SPOT_UETH_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::from_token(Chain::HyperCore, HYPERCORE_SPOT_UETH_TOKEN_ID));
+pub const HYPERCORE_SPOT_USOL_TOKEN_ID: &str = "USOL::0x49b67c39f5566535de22b29b0e51e685::254";
+pub static HYPERCORE_SPOT_USOL_ASSET_ID: LazyLock<AssetId> = LazyLock::new(|| AssetId::from_token(Chain::HyperCore, HYPERCORE_SPOT_USOL_TOKEN_ID));
 
 pub const HYPERCORE_CORE_HYPE_TOKEN_ID: &str = "HYPE:0x0d01dc56dcaaca66ad901c959b4011ec";
 
