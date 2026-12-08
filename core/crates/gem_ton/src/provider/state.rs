@@ -11,7 +11,7 @@ use crate::rpc::client::TonClient;
 #[async_trait]
 impl<C: Client> ChainState for TonClient<C> {
     async fn get_chain_id(&self) -> Result<Option<String>, Box<dyn Error + Sync + Send>> {
-        Ok(None)
+        Ok(state_mapper::map_chain_id(&self.get_master_head().await?))
     }
 
     async fn get_block_latest_number(&self) -> Result<u64, Box<dyn Error + Sync + Send>> {
@@ -29,11 +29,35 @@ impl<C: Client> ChainState for TonClient<C> {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use chain_traits::ChainState;
+    use primitives::Chain;
+
+    use crate::rpc::client::TonClient;
+
+    #[tokio::test]
+    async fn test_get_chain_id() {
+        let client = TonClient::mock_with_get("/api/v3/masterchainInfo", include_bytes!("../../testdata/masterchain_info_mainnet.json"));
+        assert_eq!(client.get_chain_id().await.unwrap().as_deref(), Some(Chain::Ton.network_id()));
+    }
+}
+
 #[cfg(all(test, feature = "chain_integration_tests"))]
 mod chain_integration_tests {
     use chain_traits::ChainState;
+    use primitives::Chain;
 
     use crate::provider::testkit::*;
+
+    #[tokio::test]
+    async fn test_ton_get_chain_id() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let client = create_ton_test_client();
+        let chain_id = client.get_chain_id().await?;
+
+        assert_eq!(chain_id.as_deref(), Some(Chain::Ton.network_id()));
+        Ok(())
+    }
 
     #[tokio::test]
     async fn test_ton_get_block_latest_number() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
