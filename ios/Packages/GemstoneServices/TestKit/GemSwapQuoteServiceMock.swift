@@ -6,14 +6,12 @@ import typealias Gemstone.AssetId
 import typealias Gemstone.Currency
 import enum Gemstone.GemInfoTopic
 import struct Gemstone.GemSwapPairFailure
-import struct Gemstone.GemSwapPairSelection
 import struct Gemstone.GemSwapPairSuggestion
 import enum Gemstone.GemSwapProviderAnswer
 import struct Gemstone.GemSwapQuoteInput
 import struct Gemstone.GemSwapQuoteProviders
 import protocol Gemstone.GemSwapQuoteServiceProtocol
 import struct Gemstone.GemSwapSession
-import enum Gemstone.GemSwapSide
 import struct Gemstone.GemTransferData
 import struct Gemstone.SwapData
 import enum Gemstone.SwapperError
@@ -89,17 +87,6 @@ public final class GemSwapQuoteServiceMock: GemSwapQuoteServiceProtocol, @unchec
 
     public func setSlippageBps(bps: UInt32?) throws {
         storedSlippageBps = bps
-    }
-
-    public func amountForPercent(available: BigUInt, percent: UInt32) -> BigUInt {
-        available * BigUInt(percent) / BigUInt(100)
-    }
-
-    public func selectPairAsset(selection: GemSwapPairSelection, side: GemSwapSide, assetId: AssetId) -> GemSwapPairSelection {
-        switch side {
-        case .pay: GemSwapPairSelection(payAssetId: assetId, receiveAssetId: selection.receiveAssetId)
-        case .receive: GemSwapPairSelection(payAssetId: selection.payAssetId, receiveAssetId: assetId)
-        }
     }
 
     public func refreshPair(assetIds: [AssetId]) async -> [GemSwapPairFailure] {

@@ -121,7 +121,7 @@ class HyperliquidObserverServiceTest {
         val connectCount = AtomicInteger()
         val activeConnections = AtomicInteger()
 
-        override val connectionLatency: Duration? = null
+        override suspend fun ping(): Duration? = null
 
         override val isConnected: Boolean
             get() = activeConnections.get() > 0

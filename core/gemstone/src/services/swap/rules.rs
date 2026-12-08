@@ -9,6 +9,7 @@ use swapper::{AssetList, Options, Permit2ApprovalData, Quote, QuoteRequest, Swap
 
 use crate::config::swap_config::{SwapConfig, get_default_slippage};
 use crate::formatted_number::GemValueTone;
+use crate::models::custom_types::GemBigUint;
 use crate::models::swap::GemSlippageCheck;
 use crate::percentage::GemPercentageStyle;
 use crate::services::amount::model::GemNumberFormat;
@@ -92,7 +93,8 @@ pub fn slippage_bps_from_percent(percent: f64) -> Option<u32> {
     }
 }
 
-pub fn amount_for_percent(available: &BigUint, percent: u32) -> BigUint {
+#[uniffi::export]
+pub fn amount_for_percent(available: GemBigUint, percent: u32) -> GemBigUint {
     available * BigUint::from(percent) / BigUint::from(100u32)
 }
 
@@ -289,24 +291,24 @@ pub fn minimum_amount(error: Option<&SwapperError>) -> Option<BigInt> {
     (minimum > BigInt::from(0)).then_some(minimum)
 }
 
-pub fn select_pair_asset(selection: GemSwapPairSelection, side: GemSwapSide, asset_id: AssetId) -> GemSwapPairSelection {
-    let (chosen, other) = match side {
-        GemSwapSide::Pay => (selection.pay_asset_id, selection.receive_asset_id),
-        GemSwapSide::Receive => (selection.receive_asset_id, selection.pay_asset_id),
-    };
-    let other = match other.as_ref() == Some(&asset_id) {
-        true => chosen,
-        false => other,
-    };
-    match side {
-        GemSwapSide::Pay => GemSwapPairSelection {
-            pay_asset_id: Some(asset_id),
-            receive_asset_id: other,
-        },
-        GemSwapSide::Receive => GemSwapPairSelection {
-            pay_asset_id: other,
-            receive_asset_id: Some(asset_id),
-        },
+#[uniffi::export]
+impl GemSwapPairSelection {
+    pub fn select_asset(&self, side: GemSwapSide, asset_id: AssetId) -> GemSwapPairSelection {
+        let (chosen, other) = match side {
+            GemSwapSide::Pay => (&self.pay_asset_id, &self.receive_asset_id),
+            GemSwapSide::Receive => (&self.receive_asset_id, &self.pay_asset_id),
+        };
+        let other = if other.as_ref() == Some(&asset_id) { chosen.clone() } else { other.clone() };
+        match side {
+            GemSwapSide::Pay => GemSwapPairSelection {
+                pay_asset_id: Some(asset_id),
+                receive_asset_id: other,
+            },
+            GemSwapSide::Receive => GemSwapPairSelection {
+                pay_asset_id: other,
+                receive_asset_id: Some(asset_id),
+            },
+        }
     }
 }
 
@@ -405,11 +407,11 @@ mod tests {
     #[test]
     fn test_a_percent_button_takes_that_share_of_the_balance() {
         let available = BigUint::from(1_000_000_000u64);
-        assert_eq!(amount_for_percent(&available, 100), available);
-        assert_eq!(amount_for_percent(&available, 50), BigUint::from(500_000_000u64));
-        assert_eq!(amount_for_percent(&available, 25), BigUint::from(250_000_000u64));
-        assert_eq!(amount_for_percent(&available, 0), BigUint::from(0u32));
-        assert_eq!(amount_for_percent(&BigUint::from(3u32), 50), BigUint::from(1u32), "a share that does not divide evenly rounds down, never up past the balance");
+        assert_eq!(amount_for_percent(available.clone(), 100), available);
+        assert_eq!(amount_for_percent(available.clone(), 50), BigUint::from(500_000_000u64));
+        assert_eq!(amount_for_percent(available.clone(), 25), BigUint::from(250_000_000u64));
+        assert_eq!(amount_for_percent(available, 0), BigUint::from(0u32));
+        assert_eq!(amount_for_percent(BigUint::from(3u32), 50), BigUint::from(1u32), "a share that does not divide evenly rounds down, never up past the balance");
     }
 
     #[test]
@@ -459,20 +461,20 @@ mod tests {
             receive_asset_id: Some(btc.clone()),
         };
 
-        let swapped = select_pair_asset(pair.clone(), GemSwapSide::Pay, btc.clone());
+        let swapped = pair.select_asset(GemSwapSide::Pay, btc.clone());
         assert_eq!(
             (swapped.pay_asset_id, swapped.receive_asset_id),
             (Some(btc.clone()), Some(eth.clone())),
             "paying with what was being received turns the pair around instead of emptying a side"
         );
 
-        let swapped_back = select_pair_asset(pair.clone(), GemSwapSide::Receive, eth.clone());
+        let swapped_back = pair.select_asset(GemSwapSide::Receive, eth.clone());
         assert_eq!((swapped_back.pay_asset_id, swapped_back.receive_asset_id), (Some(btc.clone()), Some(eth)));
 
-        let replaced = select_pair_asset(pair, GemSwapSide::Pay, sol.clone());
+        let replaced = pair.select_asset(GemSwapSide::Pay, sol.clone());
         assert_eq!((replaced.pay_asset_id, replaced.receive_asset_id), (Some(sol.clone()), Some(btc)), "any other asset only replaces the side it was chosen for");
 
-        let first = select_pair_asset(GemSwapPairSelection { pay_asset_id: None, receive_asset_id: None }, GemSwapSide::Receive, sol.clone());
+        let first = GemSwapPairSelection { pay_asset_id: None, receive_asset_id: None }.select_asset(GemSwapSide::Receive, sol.clone());
         assert_eq!((first.pay_asset_id, first.receive_asset_id), (None, Some(sol)));
     }
 

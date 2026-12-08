@@ -72,6 +72,7 @@ import uniffi.gemstone.GemSwapViewState
 import uniffi.gemstone.SwapProvider
 import uniffi.gemstone.SwapperException
 import uniffi.gemstone.SwapperQuote
+import uniffi.gemstone.amountForPercent
 import uniffi.gemstone.formattedPercentage
 import uniffi.gemstone.newSlippageSession
 import uniffi.gemstone.swapErrorDisplay
@@ -222,14 +223,10 @@ class SwapViewModel @Inject constructor(
     }
 
     fun onSelect(type: SwapItemType, assetId: AssetId) {
-        val selection = service.selectPairAsset(
-            GemSwapPairSelection(
-                payAssetId = payAsset.value?.asset?.id?.toIdentifier(),
-                receiveAssetId = receiveAsset.value?.asset?.id?.toIdentifier(),
-            ),
-            type.toGem(),
-            assetId.toIdentifier(),
-        )
+        val selection = GemSwapPairSelection(
+            payAssetId = payAsset.value?.asset?.id?.toIdentifier(),
+            receiveAssetId = receiveAsset.value?.asset?.id?.toIdentifier(),
+        ).selectAsset(type.toGem(), assetId.toIdentifier())
         val payChanged = selection.payAssetId != payAsset.value?.asset?.id?.toIdentifier()
         savedStateHandle[RouteArgument.FromAssetId.key] = selection.payAssetId
         savedStateHandle[RouteArgument.ToAssetId.key] = selection.receiveAssetId
@@ -285,7 +282,7 @@ class SwapViewModel @Inject constructor(
 
     fun onSelectPercent(percent: Int) {
         val asset = payAsset.value ?: return
-        val value = service.amountForPercent(asset.balance.available, percent.toUInt())
+        val value = amountForPercent(asset.balance.available, percent.toUInt())
         val text = numberFormat().inputText(value.toString(), asset.asset.decimals) ?: return
         setPresetPayValue(text)
     }
