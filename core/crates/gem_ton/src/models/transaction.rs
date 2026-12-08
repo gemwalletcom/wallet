@@ -89,6 +89,11 @@ impl Trace {
         None
     }
 
+    pub fn has_sent(&self, address: &Address) -> bool {
+        let mut messages = self.transactions.values().flat_map(|transaction| &transaction.out_msgs).filter(|message| message.bounced != Some(true));
+        messages.any(|message| Address::try_parse_hex(&message.source).as_ref() == Some(address))
+    }
+
     fn has_actions(&self) -> bool {
         !self.actions.is_empty()
     }
@@ -199,6 +204,7 @@ pub struct TransactionMessage {
 pub struct OutMessage {
     pub source: String,
     pub destination: Option<String>,
+    pub bounced: Option<bool>,
     #[serde(default, deserialize_with = "deserialize_option_biguint_from_str")]
     pub value: Option<BigUint>,
     #[serde(alias = "opcode")]

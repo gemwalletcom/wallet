@@ -82,7 +82,7 @@ fn settle_payout(context: &ParseContext<'_>) -> Option<Transaction> {
 
 fn settle_transfer(transaction: &BlockTransaction, index: usize, settle: &Instruction) -> Option<TransactionAssetTransfer> {
     let account = |position: usize| settle.accounts.get(position).copied();
-    let payer = transaction.instruction_account(settle, SETTLE_PAYER_ACCOUNT_INDEX)?;
+    let payer = transaction.instruction_signer(settle, SETTLE_PAYER_ACCOUNT_INDEX)?;
     let mint = transaction.instruction_account(settle, SETTLE_MINT_ACCOUNT_INDEX)?;
     let recipient = transaction.instruction_account(settle, SETTLE_RECIPIENT_ACCOUNT_INDEX)?;
     let inner = &transaction.meta.inner_instructions.as_ref()?.iter().find(|group| group.index == index)?.instructions;
@@ -258,10 +258,12 @@ mod tests {
         other_discriminator.transaction.message.instructions[0].data = settle.transaction.message.instructions[1].data.clone();
         let mut failed = settle.clone();
         failed.meta.err = Some(serde_json::Value::Null);
+        let mut payer_not_signed = token_settle.clone();
+        payer_not_signed.transaction.message.instructions[0].accounts[SETTLE_PAYER_ACCOUNT_INDEX] = 1;
         let mut other_token_account = token_settle;
         other_token_account.meta.inner_instructions.as_mut().unwrap()[0].instructions[0].accounts[2] = 3;
 
-        for rejected in [credited_more, other_instruction, other_payer, other_program, other_discriminator, failed, other_token_account] {
+        for rejected in [credited_more, other_instruction, other_payer, other_program, other_discriminator, failed, payer_not_signed, other_token_account] {
             assert_eq!(parse(&rejected), None);
         }
     }

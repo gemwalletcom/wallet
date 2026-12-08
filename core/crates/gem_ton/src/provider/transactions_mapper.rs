@@ -93,7 +93,7 @@ fn map_root_trace_transaction(trace: Trace) -> Option<Transaction> {
     let root = trace.root_transaction()?;
 
     let details = jetton_swap_details(&trace, root)
-        .or_else(|| nft_transfer_details(&trace.actions))
+        .or_else(|| nft_transfer_details(&trace))
         .or_else(|| batch_transfer_details(&trace.actions))
         .or_else(|| jetton_transfer_details(&trace.actions))
         .or_else(|| simple_transfer_details(root))
@@ -193,8 +193,9 @@ fn ton_transfer_details(actions: &[TraceAction]) -> Option<TransferDetails> {
     Some(TransferDetails::transfer(ton_asset_transfer(&details)?, memo, None))
 }
 
-fn nft_transfer_details(actions: &[TraceAction]) -> Option<TransferDetails> {
-    let details: NftTransferDetails = action_details(find_action(actions, TRACE_ACTION_NFT_TRANSFER)?)?;
+fn nft_transfer_details(trace: &Trace) -> Option<TransferDetails> {
+    let details: NftTransferDetails = action_details(find_action(&trace.actions, TRACE_ACTION_NFT_TRANSFER)?)?;
+    let sender = if trace.has_sent(&details.old_owner) { details.old_owner } else { details.nft_item };
     let collection = details.nft_collection.encode_bounceable();
     let item = details.nft_item.encode_bounceable();
     let metadata = TransactionNFTTransferMetadata::from_asset_id(NFTAssetId::new(Chain::Ton, &collection, &item));
@@ -202,7 +203,7 @@ fn nft_transfer_details(actions: &[TraceAction]) -> Option<TransferDetails> {
 
     Some(TransferDetails {
         asset_id: AssetId::from_chain(Chain::Ton),
-        from: details.old_owner.encode_non_bounceable(),
+        from: sender.encode_non_bounceable(),
         to: details.new_owner.encode_non_bounceable(),
         value: BigUint::from(0u32),
         transaction_type: TransactionType::TransferNFT,
@@ -240,7 +241,7 @@ fn called_contract(root: &TransactionMessage) -> Option<String> {
 fn jetton_swap_metadata(trace: &Trace) -> Option<(String, TransactionSwapMetadata)> {
     let action = find_action(&trace.actions, TRACE_ACTION_JETTON_SWAP)?;
     let swap: JettonSwapDetails = action_details(action)?;
-    let sender = parse_address(&swap.sender)?;
+    let sender = Address::try_parse_hex(&swap.sender).filter(|sender| trace.has_sent(sender))?.encode_non_bounceable();
     let (Some(from_asset), Some(to_asset)) = (ton_asset_id(swap.asset_in.as_deref()), ton_asset_id(swap.asset_out.as_deref())) else {
         return None;
     };
@@ -655,6 +656,15 @@ mod tests {
         assert!(swap.to_asset.token_id.is_some());
         assert_eq!(swap.to_value, BigUint::from(2436222u64));
         assert_eq!(swap.provider.as_deref(), Some("stonfi_v2"));
+
+        let mut not_sent = TraceResponse::mock_jetton_swap().traces;
+        let action = not_sent[0].actions.iter_mut().find(|action| action.action_type.as_deref() == Some(TRACE_ACTION_JETTON_SWAP)).unwrap();
+        action.details.as_mut().unwrap()["sender"] = json!(base64_to_hex_address(NFT_NEW_OWNER).unwrap());
+        let transactions = map_trace_transactions(not_sent);
+
+        assert_eq!(transactions.len(), 1);
+        assert_eq!(transactions[0].transaction_type, TransactionType::Transfer);
+        assert_eq!(transactions[0].from, TEST_TON_SENDER);
     }
 
     #[test]
@@ -846,9 +856,9 @@ mod tests {
 
     #[test]
     fn test_map_trace_transactions_nft_transfer_real() {
-        let traces: TraceResponse = serde_json::from_str(include_str!("../../testdata/nft_transfer_trace.json")).unwrap();
+        let mut traces: TraceResponse = serde_json::from_str(include_str!("../../testdata/nft_transfer_trace.json")).unwrap();
 
-        let transactions = map_trace_transactions(traces.traces);
+        let transactions = map_trace_transactions(traces.traces.clone());
 
         assert_eq!(transactions.len(), 1);
         let transaction = &transactions[0];
@@ -861,6 +871,14 @@ mod tests {
         assert_eq!(nft_asset_id.chain, Chain::Ton);
         assert!(!nft_asset_id.contract_address.is_empty());
         assert!(!nft_asset_id.token_id.is_empty());
+        assert_eq!(transaction.from, TEST_TON_SENDER);
+
+        traces.traces[0].actions[0].details.as_mut().unwrap()["old_owner"] = json!(base64_to_hex_address(TON_REFERRAL_ADDRESS).unwrap());
+        let transactions = map_trace_transactions(traces.traces);
+
+        assert_eq!(transactions.len(), 1);
+        assert_eq!(transactions[0].transaction_type, TransactionType::TransferNFT);
+        assert_eq!(transactions[0].from, "UQBWVAkzfLoy33SURWxoviOhfRlEMerMqUtlQjePiN-zZDMm");
     }
 
     #[test]

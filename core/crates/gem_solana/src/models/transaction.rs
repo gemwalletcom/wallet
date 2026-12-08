@@ -142,6 +142,10 @@ impl BlockTransaction {
         self.account_key(index)
     }
 
+    pub fn is_signer(&self, address: &str) -> bool {
+        self.transaction.message.account_keys.iter().take(self.transaction.signatures.len()).any(|key| key == address)
+    }
+
     pub fn fee(&self) -> BigUint {
         BigUint::from(self.meta.fee)
     }
