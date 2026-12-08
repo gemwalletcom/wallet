@@ -227,6 +227,7 @@ errors_invalid_request = 이 요청은 잘못되어 완료할 수 없습니다.
 errors_invalid_url = 잘못된 URL
 errors_error_occurred = 오류가 발생했습니다!
 errors_invalid_network_id = 잘못된 네트워크 ID
+errors_node_out_of_sync = 노드가 네트워크보다 뒤처져 있어 잘못된 데이터가 표시될 수 있습니다
 errors_error = 오류
 errors_cancelled = 취소됨
 errors_connections_user_cancelled = 사용자가 취소했습니다.

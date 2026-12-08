@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">Di-wastong URL</string>
   <string name="errors_error_occurred">May naganap na error!</string>
   <string name="errors_invalid_network_id">Di-wastong Network ID</string>
+  <string name="errors_node_out_of_sync">Nahuhuli ang node sa network at maaaring magpakita ng maling data</string>
   <string name="errors_error">Error</string>
   <string name="errors_cancelled">Nakansela</string>
   <string name="errors_connections_user_cancelled">Kinansela ng user</string>

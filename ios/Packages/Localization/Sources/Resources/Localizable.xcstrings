@@ -33808,6 +33808,197 @@
         }
       }
     },
+    "errors.node_out_of_sync": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "العقدة متأخرة عن الشبكة وقد تعرض بيانات غير صحيحة"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "নোডটি নেটওয়ার্কের চেয়ে পিছিয়ে আছে এবং ভুল তথ্য দেখাতে পারে"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uzel zaostává za sítí a může zobrazovat nesprávná data"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noden er bagud i forhold til netværket og kan vise forkerte data"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Node hinkt dem Netzwerk hinterher und kann falsche Daten anzeigen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This node is behind the network and may show wrong data"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El nodo va por detrás de la red y puede mostrar datos incorrectos"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نود از شبکه عقب است و ممکن است داده‌های نادرست نشان دهد"
+          }
+        },
+        "fil": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nahuhuli ang node sa network at maaaring magpakita ng maling data"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le nœud est en retard sur le réseau et peut afficher des données incorrectes"
+          }
+        },
+        "ha": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Node ɗin yana baya da cibiyar sadarwa kuma yana iya nuna bayanan da ba daidai ba"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הצומת מפגר אחרי הרשת ועלול להציג נתונים שגויים"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "नोड नेटवर्क से पीछे है और गलत डेटा दिखा सकता है"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Node tertinggal dari jaringan dan dapat menampilkan data yang salah"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il nodo è indietro rispetto alla rete e può mostrare dati errati"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ノードがネットワークより遅れているため、誤ったデータが表示される可能性があります"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "노드가 네트워크보다 뒤처져 있어 잘못된 데이터가 표시될 수 있습니다"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nod ketinggalan daripada rangkaian dan mungkin menunjukkan data yang salah"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Node loopt achter op het netwerk en kan onjuiste gegevens tonen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Węzeł jest w tyle za siecią i może pokazywać nieprawidłowe dane"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O nó está atrasado em relação à rede e pode mostrar dados incorretos"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nodul este în urma rețelei și poate afișa date incorecte"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нод отстаёт от сети и может показывать неверные данные"
+          }
+        },
+        "sw": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nodi iko nyuma ya mtandao na inaweza kuonyesha data isiyo sahihi"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "โหนดตามหลังเครือข่ายและอาจแสดงข้อมูลที่ไม่ถูกต้อง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düğüm ağın gerisinde ve yanlış veriler gösterebilir"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вузол відстає від мережі й може показувати неправильні дані"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نوڈ نیٹ ورک سے پیچھے ہے اور غلط ڈیٹا دکھا سکتا ہے"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nút đang chậm hơn mạng và có thể hiển thị dữ liệu sai"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "节点落后于网络，可能显示错误的数据"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "節點落後於網路，可能顯示錯誤的資料"
+          }
+        }
+      }
+    },
     "errors.not_supported": {
       "extractionState": "manual",
       "localizations": {

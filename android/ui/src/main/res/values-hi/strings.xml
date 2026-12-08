@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">अमान्य यूआरएल</string>
   <string name="errors_error_occurred">एक त्रुटि पाई गई!</string>
   <string name="errors_invalid_network_id">अमान्य नेटवर्क आईडी</string>
+  <string name="errors_node_out_of_sync">नोड नेटवर्क से पीछे है और गलत डेटा दिखा सकता है</string>
   <string name="errors_error">त्रुटि</string>
   <string name="errors_cancelled">रद्द किया गया</string>
   <string name="errors_connections_user_cancelled">उपयोगकर्ता ने रद्द किया</string>

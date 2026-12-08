@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">Ugyldig URL</string>
   <string name="errors_error_occurred">Der opstod en fejl!</string>
   <string name="errors_invalid_network_id">Ugyldigt netværks-id</string>
+  <string name="errors_node_out_of_sync">Noden er bagud i forhold til netværket og kan vise forkerte data</string>
   <string name="errors_error">Fejl</string>
   <string name="errors_cancelled">Annulleret</string>
   <string name="errors_connections_user_cancelled">Annulleret af brugeren</string>

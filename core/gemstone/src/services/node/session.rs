@@ -223,6 +223,7 @@ mod tests {
             Some(GemErrorText::Unknown),
             "storage text is internal"
         );
+        assert_eq!(session.on_check_failed("https://node".to_string(), Some(GemAddNodeError::OutOfSync)).error, Some(GemErrorText::NodeOutOfSync));
         assert_eq!(session.on_check_failed("https://node".to_string(), None).error, Some(GemErrorText::Unknown));
     }
 

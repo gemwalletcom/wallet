@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">URL batili</string>
   <string name="errors_error_occurred">Hitilafu imetokea!</string>
   <string name="errors_invalid_network_id">Kitambulisho batili cha Mtandao</string>
+  <string name="errors_node_out_of_sync">Nodi iko nyuma ya mtandao na inaweza kuonyesha data isiyo sahihi</string>
   <string name="errors_error">Hitilafu</string>
   <string name="errors_cancelled">Imeghairiwa</string>
   <string name="errors_connections_user_cancelled">Mtumiaji ameghairi</string>

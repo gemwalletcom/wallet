@@ -227,6 +227,7 @@ errors_invalid_request = Denne anmodning er ugyldig og kan ikke gennemføres.
 errors_invalid_url = Ugyldig URL
 errors_error_occurred = Der opstod en fejl!
 errors_invalid_network_id = Ugyldigt netværks-id
+errors_node_out_of_sync = Noden er bagud i forhold til netværket og kan vise forkerte data
 errors_error = Fejl
 errors_cancelled = Annulleret
 errors_connections_user_cancelled = Annulleret af brugeren

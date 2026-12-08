@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">無効なURL</string>
   <string name="errors_error_occurred">エラーが発生しました！</string>
   <string name="errors_invalid_network_id">無効なネットワークID</string>
+  <string name="errors_node_out_of_sync">ノードがネットワークより遅れているため、誤ったデータが表示される可能性があります</string>
   <string name="errors_error">エラー</string>
   <string name="errors_cancelled">キャンセルされました</string>
   <string name="errors_connections_user_cancelled">ユーザーがキャンセルしました</string>

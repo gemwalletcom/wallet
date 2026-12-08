@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">Adresă URL nevalidă</string>
   <string name="errors_error_occurred">A apărut o eroare!</string>
   <string name="errors_invalid_network_id">ID de rețea nevalid</string>
+  <string name="errors_node_out_of_sync">Nodul este în urma rețelei și poate afișa date incorecte</string>
   <string name="errors_error">Eroare</string>
   <string name="errors_cancelled">Anulat</string>
   <string name="errors_connections_user_cancelled">Anulat de utilizator</string>
