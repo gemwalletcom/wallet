@@ -249,7 +249,7 @@ fun ConfirmTransferScreen(
                     is GemConfirmSection.Payload -> simulationPayloadFieldsContent(
                         fields = section.primary,
                         onAddressClick = openPayloadAddress,
-                        onDetailsClick = section.secondary
+                        onActionClick = section.secondary
                             .takeIf { it.isNotEmpty() }
                             ?.let { { showSimulationDetails = true } },
                     )
