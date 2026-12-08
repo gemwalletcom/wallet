@@ -366,7 +366,7 @@ static CHAIN_CONFIGS: LazyLock<Vec<ChainConfig>> = LazyLock::new(|| {
         },
         ChainConfig {
             chain: Chain::Ton,
-            network_id: "F6OpKZKqvqeFp6CQmFomXNMfMj2EnaUSOXN+Mh+wVWk=",
+            network_id: "-239",
             denom: None,
             slip44: 607,
             chain_type: ChainType::Ton,

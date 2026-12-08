@@ -9,6 +9,7 @@ pub struct Chainhead {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BlockInfo {
     pub seqno: u64,
+    pub global_id: Option<i32>,
     #[serde(deserialize_with = "deserialize_u64_from_str")]
     pub gen_utime: u64,
 }
