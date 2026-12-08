@@ -24,7 +24,6 @@ enum WalletPreferenceKey {
     NotificationsTimestamp,
     CompleteInitialLoadAssets,
     CompleteInitialLoadTransactions,
-    CompleteInitialLoadNfts,
     CompleteInitialWalletConfiguration,
     PerpetualAccountMode,
 }
@@ -103,7 +102,7 @@ impl GemWalletPreferencesService {
 
     pub fn complete_initial_synchronization(&self, wallet_id: WalletId) -> Result<(), GemServiceError> {
         self.set_flag(wallet_id.clone(), WalletPreferenceKey::CompleteInitialWalletConfiguration)?;
-        for step in [GemDiscoveryStep::Assets, GemDiscoveryStep::Transactions, GemDiscoveryStep::Nfts] {
+        for step in [GemDiscoveryStep::Assets, GemDiscoveryStep::Transactions] {
             self.set_flag(wallet_id.clone(), initial_load_key(step))?;
         }
         Ok(())
@@ -152,7 +151,6 @@ fn initial_load_key(step: GemDiscoveryStep) -> WalletPreferenceKey {
     match step {
         GemDiscoveryStep::Assets => WalletPreferenceKey::CompleteInitialLoadAssets,
         GemDiscoveryStep::Transactions => WalletPreferenceKey::CompleteInitialLoadTransactions,
-        GemDiscoveryStep::Nfts => WalletPreferenceKey::CompleteInitialLoadNfts,
     }
 }
 
@@ -179,10 +177,10 @@ mod tests {
         assert_eq!(service.get_transactions_timestamp(wallet.clone(), Some(asset_id)), 42);
         assert_eq!(service.get_transactions_timestamp(wallet.clone(), None), 7);
 
-        let steps = [GemDiscoveryStep::Assets, GemDiscoveryStep::Transactions, GemDiscoveryStep::Nfts];
-        assert_eq!(steps.map(|step| service.is_initial_load_completed(wallet.clone(), step)), [false; 3]);
+        let steps = [GemDiscoveryStep::Assets, GemDiscoveryStep::Transactions];
+        assert_eq!(steps.map(|step| service.is_initial_load_completed(wallet.clone(), step)), [false; 2]);
         service.complete_initial_synchronization(wallet.clone()).unwrap();
-        assert_eq!(steps.map(|step| service.is_initial_load_completed(wallet.clone(), step)), [true; 3]);
+        assert_eq!(steps.map(|step| service.is_initial_load_completed(wallet.clone(), step)), [true; 2]);
         assert!(service.is_wallet_configuration_completed(wallet.clone()));
         assert!(!service.is_wallet_configuration_completed(other.clone()));
 

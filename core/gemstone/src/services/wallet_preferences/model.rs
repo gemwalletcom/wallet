@@ -2,5 +2,4 @@
 pub enum GemDiscoveryStep {
     Assets,
     Transactions,
-    Nfts,
 }
