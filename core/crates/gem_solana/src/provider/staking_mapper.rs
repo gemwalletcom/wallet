@@ -1,4 +1,4 @@
-use crate::models::{EpochInfo, TokenAccountInfo, VoteAccount};
+use crate::models::{Clock, EpochInfo, TokenAccountInfo, VoteAccount};
 use num_bigint::BigUint;
 use primitives::{AssetId, Chain, DateTime, DelegationBase, DelegationState, DelegationValidator};
 use std::time::Duration;
@@ -24,7 +24,17 @@ pub fn map_staking_validators(vote_accounts: Vec<VoteAccount>, chain: Chain, net
         .collect()
 }
 
-pub fn map_staking_delegations(stake_accounts: Vec<TokenAccountInfo>, epoch: EpochInfo, asset_id: AssetId, now: DateTime) -> Vec<DelegationBase> {
+fn epoch_end_date(epoch: &EpochInfo, clock: &Clock) -> Option<DateTime> {
+    if clock.epoch != epoch.epoch {
+        return None;
+    }
+    let elapsed_millis = u64::try_from(clock.unix_timestamp.saturating_sub(clock.epoch_start_timestamp)).ok()?.saturating_mul(1000);
+    let epoch_millis = elapsed_millis.saturating_mul(epoch.slots_in_epoch).checked_div(epoch.slot_index)?;
+    Some(DateTime::from_timestamp(clock.epoch_start_timestamp) + Duration::from_millis(epoch_millis))
+}
+
+pub fn map_staking_delegations(stake_accounts: Vec<TokenAccountInfo>, epoch: EpochInfo, clock: Clock, asset_id: AssetId) -> Vec<DelegationBase> {
+    let epoch_end_date = epoch_end_date(&epoch, &clock);
     stake_accounts
         .into_iter()
         .filter_map(|account| {
@@ -54,10 +64,7 @@ pub fn map_staking_delegations(stake_accounts: Vec<TokenAccountInfo>, epoch: Epo
                 };
 
                 let completion_date = match state {
-                    DelegationState::Activating | DelegationState::Deactivating => {
-                        let remaining_slots = epoch.slots_in_epoch.saturating_sub(epoch.slot_index);
-                        Some(now + Duration::from_millis(remaining_slots.saturating_mul(420)))
-                    }
+                    DelegationState::Activating | DelegationState::Deactivating => epoch_end_date,
                     DelegationState::Active | DelegationState::Pending | DelegationState::Inactive | DelegationState::AwaitingWithdrawal => None,
                 };
 
@@ -82,7 +89,7 @@ pub fn map_staking_delegations(stake_accounts: Vec<TokenAccountInfo>, epoch: Epo
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{EpochInfo, TokenAccountInfo, VoteAccount};
+    use crate::models::{Clock, EpochInfo, TokenAccountInfo, VoteAccount};
     use primitives::{AssetId, Chain, DelegationState};
 
     #[test]
@@ -111,9 +118,7 @@ mod tests {
 
     #[test]
     fn test_map_staking_delegations() {
-        let now = DateTime::from_timestamp(1_757_000_000);
-
-        let result = map_staking_delegations(vec![TokenAccountInfo::mock_stake(100, u64::MAX)], EpochInfo::mock(0), AssetId::from_chain(Chain::Solana), now);
+        let result = map_staking_delegations(vec![TokenAccountInfo::mock_stake(100, u64::MAX)], EpochInfo::mock(0), Clock::mock(), AssetId::from_chain(Chain::Solana));
 
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].validator_id, "validator1");
@@ -124,14 +129,12 @@ mod tests {
 
     #[test]
     fn test_map_staking_delegations_completion_date() {
-        let now = DateTime::from_timestamp(1_757_000_000);
-        let deactivating = |slot_index: u64| map_staking_delegations(vec![TokenAccountInfo::mock_stake(100, 200)], EpochInfo::mock(slot_index), AssetId::from_chain(Chain::Solana), now)[0].clone();
+        let epoch = |epoch: u64, slot_index: u64| EpochInfo { epoch, slot_index, slots_in_epoch: 432_000 };
+        let deactivating = |epoch: EpochInfo| map_staking_delegations(vec![TokenAccountInfo::mock_stake(100, epoch.epoch)], epoch, Clock::mock(), AssetId::from_chain(Chain::Solana))[0].clone();
 
-        assert_eq!(deactivating(0).state, DelegationState::Deactivating);
-
-        assert_eq!(deactivating(0).completion_date, Some(now + Duration::from_secs(181_440)));
-        assert_eq!(deactivating(216_000).completion_date, Some(now + Duration::from_secs(90_720)));
-        assert_eq!(deactivating(431_000).completion_date, Some(now + Duration::from_secs(420)));
-        assert_eq!(deactivating(432_000).completion_date, Some(now));
+        assert_eq!(deactivating(epoch(1_059, 253_049)).state, DelegationState::Deactivating);
+        assert_eq!(deactivating(epoch(1_059, 253_049)).completion_date, Some(DateTime::from_timestamp_millis(1_792_214_762_638)));
+        assert_eq!(deactivating(epoch(1_059, 0)).completion_date, None);
+        assert_eq!(deactivating(epoch(1_060, 1_000)).completion_date, None);
     }
 }

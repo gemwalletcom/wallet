@@ -1,8 +1,8 @@
 use crate::{
-    STAKE_PROGRAM_ID,
+    STAKE_PROGRAM_ID, SYSVAR_CLOCK_ID,
     jsonrpc::{SolanaAccountEncoding, SolanaProgramAccountsFilter, SolanaRpc, SolanaRpcConfig, SolanaTokenAccountsFilter},
     models::{
-        AccountData, EpochInfo, InflationRate, ResultTokenInfo, SupplyResult, TokenAccountInfo, ValueResult, VoteAccounts,
+        AccountData, Clock, EpochInfo, InflationRate, ResultTokenInfo, SupplyResult, TokenAccountInfo, ValueResult, VoteAccounts,
         balances::SolanaBalance,
         blockhash::SolanaBlockhashResult,
         prioritization_fee::SolanaPrioritizationFee,
@@ -12,6 +12,7 @@ use crate::{
 };
 #[cfg(feature = "rpc")]
 use gem_client::Client;
+use gem_encoding::borsh::BorshDeserialize;
 #[cfg(feature = "rpc")]
 use gem_jsonrpc::{client::JsonRpcClient, types::JsonRpcError};
 use primitives::Chain;
@@ -110,6 +111,11 @@ impl<C: Client + Clone> SolanaClient<C> {
 
     pub(crate) async fn get_account_info_base64(&self, address: &str) -> Result<ValueResult<Option<AccountData>>, JsonRpcError> {
         self.client.request(SolanaRpc::GetAccountInfo(address.to_string(), SolanaAccountEncoding::Base64)).await
+    }
+
+    pub async fn get_clock(&self) -> Result<Clock, Box<dyn Error + Send + Sync>> {
+        let account = self.get_account_info_base64(SYSVAR_CLOCK_ID).await?.value.ok_or("clock sysvar not available")?;
+        Ok(Clock::try_from_slice(&account.decoded_data()?)?)
     }
 
     pub async fn get_block_transactions(&self, slot: u64) -> Result<BlockTransactions, JsonRpcError> {
