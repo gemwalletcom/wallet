@@ -22,6 +22,12 @@ struct SignMessagePayloadSection: View {
 
                 if secondaryRows.isNotEmpty {
                     NavigationCustomLink(with: ListItemView(model: ListItemModel(title: Localized.Common.details)), action: onViewDetails)
+                } else {
+                    NavigationLink {
+                        TextMessageScene(text: messageText)
+                    } label: {
+                        ListItemView(model: ListItemModel(title: Localized.SignMessage.viewFullMessage))
+                    }
                 }
             }
         } else {
