@@ -77,7 +77,7 @@ bcs = { version = "0.2.2" }
 bech32 = { version = "0.11.1" }
 bytes = { version = "1.12.2" }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = { version = "1.0.154", features = ["preserve_order"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
 
 # Async runtime
 async-trait = { version = "0.1.92" }
