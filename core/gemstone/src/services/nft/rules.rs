@@ -84,9 +84,8 @@ pub fn search_collections(data: Vec<NFTData>, query: &str) -> Vec<GemNftItem> {
     if query.is_empty() {
         return Vec::new();
     }
-    sorted_collections(data)
+    sorted_collections(collections(data, true))
         .into_iter()
-        .filter(|data| !data.assets.is_empty())
         .flat_map(|mut data| {
             if data.collection.name.to_lowercase().contains(&query) {
                 return vec![item(data)];
@@ -401,14 +400,15 @@ mod tests {
     }
 
     #[test]
-    fn test_search_matches_the_collection_name_or_its_assets() {
+    fn test_search_matches_verified_collection_names_or_their_assets() {
         let punks = NFTData::mock_with("Punks", VerificationStatus::Verified, 2);
         let mut apes = NFTData::mock_with("Apes", VerificationStatus::Verified, 3);
         apes.assets[1].name = "Punk Ape".to_string();
         apes.assets[2].name = "Ape 2".to_string();
         let lone = NFTData::mock_with("Punk Solo", VerificationStatus::Verified, 1);
         let emptied = NFTData::mock_with("Punk Gone", VerificationStatus::Verified, 0);
-        let items = vec![punks, apes, lone, emptied];
+        let spam = NFTData::mock_with("Punk Airdrop", VerificationStatus::Unverified, 1);
+        let items = vec![punks, apes, lone, emptied, spam];
 
         assert_eq!(labels(search_collections(items.clone(), " punk ")), vec!["asset Punk Ape of Apes", "collection Punks (2)", "asset Punk Solo of Punk Solo"]);
         assert!(search_collections(items.clone(), "").is_empty());
