@@ -139,7 +139,8 @@ fn balance_rows(chain: Chain, coin: AssetBalance, stake: Option<AssetBalance>) -
         GemBalanceRow::Available { .. } => false,
         GemBalanceRow::Staked { .. } | GemBalanceRow::Earn { .. } | GemBalanceRow::PendingUnconfirmed { .. } | GemBalanceRow::Reserved { .. } => true,
     });
-    once(GemBalanceRow::Available { value: balance.available }).chain(breakdown).collect()
+    let available = chain.has_native_asset().then_some(GemBalanceRow::Available { value: balance.available });
+    available.into_iter().chain(breakdown).collect()
 }
 
 fn balance_section(details: &GemAddressDetails, asset: &Asset) -> Vec<GemListRow> {
@@ -188,6 +189,7 @@ mod tests {
             ),
             vec![GemBalanceRow::Available { value: BigUint::from(5u32) }]
         );
+        assert_eq!(balance_rows(Chain::Tempo, AssetBalance::new_zero_balance(AssetId::from_chain(Chain::Tempo)), None), vec![]);
     }
 
     #[test]
