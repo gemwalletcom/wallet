@@ -6,7 +6,7 @@ use std::error::Error;
 use crate::constants::{DEFAULT_GAS_LIMIT, DEFAULT_SWAP_GAS_LIMIT};
 use crate::provider::preload_mapper::{calculate_fee_rates, calculate_transaction_fee, map_token_account_address, recipient_mint};
 use gem_client::Client;
-use primitives::{FeeRate, SolanaNftStandard, SolanaTokenProgramId, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput};
+use primitives::{FeeRate, SolanaNftStandard, SolanaTokenProgramId, SwapQuoteDataType, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput};
 
 use crate::{
     METAPLEX_CORE_PROGRAM, SolanaTokenProgramIdExt, get_token_program_id_by_address,
@@ -40,10 +40,8 @@ impl<C: Client + Clone> ChainTransactionLoad for SolanaProvider<C> {
             references,
         } = input;
 
-        let (sender_lookup, recipient_lookup) = match input_type {
-            TransactionInputType::Swap { .. } => (sender_address.as_str(), sender_address.as_str()),
-            _ => (sender_address.as_str(), destination_address.as_str()),
-        };
+        let sender_lookup = sender_address.as_str();
+        let recipient_lookup = recipient_owner(&input_type, sender_lookup, &destination_address);
 
         let (sender_mint, token_program, nft) = match &input_type {
             TransactionInputType::TransferNft { nft_asset, .. } => {
@@ -65,7 +63,8 @@ impl<C: Client + Clone> ChainTransactionLoad for SolanaProvider<C> {
         };
         let recipient_token_future = async {
             match (&input_type, recipient_mint, &token_program) {
-                (TransactionInputType::Swap { .. }, Some(mint), _) | (_, Some(mint), None) => Ok(map_token_account_address(self.get_token_accounts_by_mint(recipient_lookup, mint).await?)),
+                (TransactionInputType::Swap { swap_data, .. }, Some(mint), _) if swap_data.data.data_type == SwapQuoteDataType::Contract => Ok(map_token_account_address(self.get_token_accounts_by_mint(recipient_lookup, mint).await?)),
+                (_, Some(mint), None) => Ok(map_token_account_address(self.get_token_accounts_by_mint(recipient_lookup, mint).await?)),
                 (_, Some(mint), Some(token_program)) => {
                     let token_program = token_program.program_id().to_base58();
                     let address = get_token_account(recipient_lookup, mint, &token_program)?;
@@ -119,6 +118,16 @@ impl<C: Client + Clone> ChainTransactionLoad for SolanaProvider<C> {
     }
 }
 
+fn recipient_owner<'a>(input_type: &'a TransactionInputType, sender_address: &'a str, destination_address: &'a str) -> &'a str {
+    match input_type {
+        TransactionInputType::Swap { swap_data, .. } => match swap_data.data.data_type {
+            SwapQuoteDataType::Contract => sender_address,
+            SwapQuoteDataType::Transfer => &swap_data.data.to,
+        },
+        _ => destination_address,
+    }
+}
+
 fn token_account_address(address: String, account: Option<AccountData>, token_program: &str) -> Option<String> {
     account.filter(|account| account.owner == token_program).map(|_| address)
 }
@@ -154,6 +163,21 @@ impl<C: Client + Clone> SolanaClient<C> {
 mod tests {
     use super::*;
     use crate::{SYSTEM_PROGRAM_ID, TOKEN_PROGRAM, TOKEN_PROGRAM_2022};
+    use primitives::{Asset, SwapProvider, swap::SwapData};
+
+    #[test]
+    fn test_recipient_owner() {
+        let deposit = "HzfiSLqX11khGecEXTqjfEJpgbaHYUrL6DM94xnDC4Dj";
+        let swap = |swap_data| TransactionInputType::Swap {
+            from_asset: Asset::mock_spl_token(),
+            to_asset: Asset::mock_btc(),
+            swap_data,
+        };
+
+        assert_eq!(recipient_owner(&swap(SwapData::mock_transfer(SwapProvider::NearIntents, "75000000", "1", deposit)), "sender", "destination"), deposit);
+        assert_eq!(recipient_owner(&swap(SwapData::mock_with_provider(SwapProvider::Jupiter)), "sender", "destination"), "sender");
+        assert_eq!(recipient_owner(&TransactionInputType::Transfer { asset: Asset::mock_spl_token() }, "sender", "destination"), "destination");
+    }
 
     #[test]
     fn test_token_account_address_counts_only_accounts_the_token_program_owns() {
