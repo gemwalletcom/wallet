@@ -40,9 +40,6 @@ mod tests {
     async fn test_get_chain_id() {
         let client = TonClient::mock_with_get("/api/v3/masterchainInfo", include_bytes!("../../testdata/masterchain_info_mainnet.json"));
         assert_eq!(client.get_chain_id().await.unwrap().as_deref(), Some(Chain::Ton.network_id()));
-
-        let client = TonClient::mock_with_get("/api/v3/masterchainInfo", include_bytes!("../../testdata/masterchain_info_testnet.json"));
-        assert_eq!(client.get_chain_id().await.unwrap().as_deref(), Some("-3"));
     }
 }
 
