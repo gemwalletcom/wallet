@@ -16,7 +16,7 @@ flowchart LR
 1. The screen opens instantly with what the app already knows: wallet name, total with its 24h change, the action buttons, the asset rows with balance, price and value, and any banner.
 2. Pinned assets come first, then the rest by value.
 3. Send, Receive and Buy show for every wallet that can sign, and Swap where a swap is possible.
-4. Pull-to-refresh fetches balances, discovers new tokens, and loads NFTs, all as separate requests at the same time. Transactions load with the wallet's first refresh only, so Activity opens with history already there; after that Activity keeps them current itself.
+4. Pull-to-refresh updates the screen in place; [Refresh](#refresh) says what each refresh loads.
 5. One search covers assets, perpetuals and NFTs, grouped, and an asset the wallet does not have can be added from the result.
 
 | When | Expected | Why |
@@ -29,11 +29,29 @@ flowchart LR
 | The user hides balances | one switch hides them everywhere | |
 | Prices change | they arrive live, with no timer | |
 | The user switches wallet | the screen is rebuilt for the new wallet | |
-| NFTs answer after the rest of a refresh | the loading row and the pull-to-refresh spinner end without them, and Collections appears when they arrive | a slow NFT lookup never holds back balances, tokens or transactions |
 | Search matches an NFT in an unverified collection | it is not listed; it stays under Collections' "Unverified" row | spam never mixes with the wallet's real NFTs |
 | Search finds more assets than its preview shows | the Assets header opens the full list, also when some of the found assets are pinned | pinned rows share the fetched window, so they count toward more |
 
 Asset logos and charts follow the shared [Asset logos](../PRODUCT.md#asset-logos) and [Charts](../PRODUCT.md#charts) sections.
+
+## Refresh
+
+```mermaid
+flowchart LR
+    A[Wallet screen opens, at launch or after a wallet switch] --> C[Refresh]
+    B[Pull to refresh] --> C
+    C --> D[Balances and new tokens, every refresh] --> E[Asset rows]
+    C --> F[NFTs, every refresh] --> G[Collections preview]
+    C --> H[Transactions, the wallet's first refresh only] --> I[Activity keeps them current]
+```
+
+1. Opening the wallet screen, at launch or after switching wallet, and pulling to refresh run the same refresh.
+2. Balances, new tokens and NFTs load on every refresh, all as separate requests at the same time, so the Collections preview is current after each pull.
+3. Transactions load with the wallet's first refresh only, so Activity opens with history already there; after that Activity keeps them current itself.
+
+| When | Expected | Why |
+|---|---|---|
+| NFTs answer after the rest of a refresh | the loading row and the pull-to-refresh spinner end without them, and Collections appears when they arrive | a slow NFT lookup never holds back balances, tokens or transactions |
 
 ## Balances
 
