@@ -39,6 +39,8 @@ Apply [Security](security.md) to the changed paths:
 
 Report findings by severity with file and line references. Each correctness/security finding needs a reachable failing scenario, expected versus actual behavior, impact, and the smallest reasonable fix. Trace callers and guards, compare with the base revision, and distinguish reproduction from code inspection.
 
+Weigh likelihood, severity, and duration when deciding whether to report a finding. Omit rare cases with minor consequences from review comments and merge recommendations. Report failures with serious consequences even when they are rare.
+
 For explicit repository-contract violations, cite the rule and concrete mismatch; rate by demonstrated impact. Style preferences, speculation, duplication, or missing tests alone are not correctness findings. Optional cleanup belongs in the author's cleanup rounds.
 
 Separate verification gaps (uncovered scenarios, missing regression coverage, skipped checks) from pre-existing bugs verified against the base. Gaps are not proof of defects; required checks still gate completion. Report exact commands run, skipped, or blocked. If no findings remain, say so and disclose residual risks or gaps.
@@ -47,7 +49,7 @@ Use native severity labels when available; otherwise:
 
 - Critical: security compromise, wallet-critical correctness, data loss, signing or transaction integrity failures
 - High: likely user-facing regressions, parity breaks, broken builds, missing migrations, invalid bindings
-- Medium: edge-case correctness bugs or incorrect error handling
+- Medium: reachable correctness or error-handling bugs with material user impact
 - Low: minor correctness bugs with limited impact
 
 For authorized fixes, make the smallest complete patch within scope, run affected [Quality Checks](quality-checks.md), and re-review the diff.
