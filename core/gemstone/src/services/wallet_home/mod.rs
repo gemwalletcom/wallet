@@ -264,7 +264,6 @@ mod tests {
 
             assert!(testkit.service.refresh_nfts().await.is_err());
             assert!(testkit.provider.requested_paths().iter().any(|path| path.contains("devices/nft-assets")));
-            assert!(!testkit.wallet_preferences.is_initial_load_completed(testkit.wallet_id.clone(), GemDiscoveryStep::Nfts));
         })
     }
 

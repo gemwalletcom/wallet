@@ -3,7 +3,6 @@ pub mod rules;
 pub(crate) mod testkit;
 
 use crate::services::error::GemServiceError;
-use std::future::Future;
 use std::sync::Arc;
 
 use primitives::{DateTime, WalletId};
@@ -57,7 +56,8 @@ impl GemAssetDiscoveryService {
     }
 
     pub async fn discover_nfts(&self, wallet_id: WalletId) -> Result<(), GemServiceError> {
-        self.run_initial_load(wallet_id.clone(), GemDiscoveryStep::Nfts, self.nft.sync_wallet(wallet_id)).await
+        self.nft.sync_wallet(wallet_id).await?;
+        Ok(())
     }
 
     async fn sync_assets(&self, wallet_id: WalletId) -> Result<(), GemServiceError> {
@@ -77,18 +77,11 @@ impl GemAssetDiscoveryService {
     }
 
     async fn sync_transactions(&self, wallet_id: WalletId) -> Result<(), GemServiceError> {
-        self.run_initial_load(wallet_id.clone(), GemDiscoveryStep::Transactions, self.transactions.sync_wallet(wallet_id, None)).await
-    }
-
-    async fn run_initial_load<F, T>(&self, wallet_id: WalletId, step: GemDiscoveryStep, sync: F) -> Result<(), GemServiceError>
-    where
-        F: Future<Output = Result<T, GemServiceError>>,
-    {
-        if self.preferences.is_initial_load_completed(wallet_id.clone(), step) {
+        if self.preferences.is_initial_load_completed(wallet_id.clone(), GemDiscoveryStep::Transactions) {
             return Ok(());
         }
-        sync.await?;
-        self.preferences.set_initial_load_completed(wallet_id, step)
+        self.transactions.sync_wallet(wallet_id.clone(), None).await?;
+        self.preferences.set_initial_load_completed(wallet_id, GemDiscoveryStep::Transactions)
     }
 }
 
@@ -97,7 +90,6 @@ mod tests {
     use futures::executor::block_on;
 
     use super::testkit::DiscoveryTestkit;
-    use crate::services::wallet_preferences::GemDiscoveryStep;
     use crate::testkit::TestAlienProvider;
 
     #[test]
@@ -116,7 +108,7 @@ mod tests {
     }
 
     #[test]
-    fn test_nfts_load_once_and_are_not_loaded_again() {
+    fn test_every_nft_discovery_loads_the_nfts() {
         block_on(async {
             let testkit = DiscoveryTestkit::with_response(TestAlienProvider::with_json_by_path(200, &[("devices/", "[]")]));
 
@@ -124,8 +116,7 @@ mod tests {
             testkit.discovery.discover_nfts(testkit.wallet_id.clone()).await.unwrap();
 
             let paths = testkit.provider.requested_paths();
-            assert_eq!(paths.iter().filter(|path| path.contains("devices/nft-assets")).count(), 1, "{paths:?}");
-            assert!(testkit.wallet_preferences.is_initial_load_completed(testkit.wallet_id.clone(), GemDiscoveryStep::Nfts));
+            assert_eq!(paths.iter().filter(|path| path.contains("devices/nft-assets")).count(), 2, "{paths:?}");
         })
     }
 
