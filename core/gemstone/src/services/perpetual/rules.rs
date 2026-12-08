@@ -215,7 +215,7 @@ fn pnl_text(pnl: f64, initial_margin: f64) -> (GemLocalizedText, GemValueTone) {
     (
         GemLocalizedText::Pnl {
             amount,
-            percent: GemFormattedNumber::percentage(PriceChangeCalculator::pnl_percentage(pnl, initial_margin), GemPercentageStyle::Signed),
+            percent: GemFormattedNumber::percentage(PriceChangeCalculator::pnl_percentage(pnl, initial_margin), GemPercentageStyle::Unsigned),
         },
         tone,
     )
@@ -1321,7 +1321,7 @@ mod tests {
                 title: GemListRowTitle::Pnl,
                 text: GemLocalizedText::Pnl {
                     amount: GemFormattedNumber::signed_usd(5.0),
-                    percent: GemFormattedNumber::percentage(25.0, GemPercentageStyle::Signed),
+                    percent: GemFormattedNumber::percentage(25.0, GemPercentageStyle::Unsigned),
                 },
                 tone: GemValueTone::Positive,
                 info: None,
@@ -1692,7 +1692,7 @@ mod tests {
             row.pnl,
             GemLocalizedText::Pnl {
                 amount: GemFormattedNumber::signed_usd(-0.25),
-                percent: GemFormattedNumber::percentage(-1.25, GemPercentageStyle::Signed),
+                percent: GemFormattedNumber::percentage(-1.25, GemPercentageStyle::Unsigned),
             },
             "the percent is the return on the margin the position opened with, as Hyperliquid and Auto Close read it"
         );
@@ -2078,7 +2078,7 @@ mod tests {
                     title: GemListRowTitle::Pnl,
                     text: GemLocalizedText::Pnl {
                         amount: GemFormattedNumber::signed_usd(5.0),
-                        percent: GemFormattedNumber::percentage(10.0, GemPercentageStyle::Signed),
+                        percent: GemFormattedNumber::percentage(10.0, GemPercentageStyle::Unsigned),
                     },
                     tone: GemValueTone::Positive,
                     info: None,

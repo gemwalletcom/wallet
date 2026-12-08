@@ -83,7 +83,7 @@ fn autoclose_field_state(field: GemAutocloseField, text: String, estimator: &Aut
     let estimate = field.price.zip(percent.clone()).map(|(price, percent)| match estimator.has_size() {
         true => GemLocalizedText::Pnl {
             amount: GemFormattedNumber::signed_currency(estimator.pnl(price), Currency::USD, GemCurrencyStyle::Currency),
-            percent,
+            percent: GemFormattedNumber::percentage(estimator.roe(price), GemPercentageStyle::Unsigned),
         },
         false => GemLocalizedText::Number { number: percent },
     });

@@ -153,7 +153,7 @@ private fun PerpetualScenePreview() {
                 sections = listOf(
                     GemPerpetualSection.Position(
                         rows = listOf(
-                            GemPerpetualPositionDetail(GemPerpetualPositionDetailRow.PNL, GemListRow.Text(GemListRowTitle.PNL, "+$460.25 (+9.64%)")),
+                            GemPerpetualPositionDetail(GemPerpetualPositionDetailRow.PNL, GemListRow.Text(GemListRowTitle.PNL, "+$460.25 (9.64%)")),
                             GemPerpetualPositionDetail(
                                 GemPerpetualPositionDetailRow.AUTOCLOSE,
                                 GemListRow.Lines(

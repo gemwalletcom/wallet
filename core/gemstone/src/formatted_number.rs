@@ -4,6 +4,9 @@ use number_formatter::ValueStyle;
 use number_formatter::precision::round_to_places;
 use primitives::Currency;
 
+#[cfg(test)]
+mod product_tables;
+
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
 pub enum GemNumberUnit {
     Currency { code: String },

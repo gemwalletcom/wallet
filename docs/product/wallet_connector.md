@@ -91,7 +91,7 @@ Toasts follow the shared [Toasts](../PRODUCT.md#toasts) section.
 | A WalletConnect link is scanned, pasted or opened | 🌐 WalletConnect... | any screen, until the connection sheet opens |
 | A payment link is being prepared | 🌐 Loading | any screen, until the payment opens |
 | An answer goes back to a dapp Gem cannot open itself, on iOS | ✅ Return to the dapp's name | where the user lands after answering |
-| A payment's gateway reports a problem after paying | ❌ the gateway's message | where the user lands after Confirm |
+| A payment's gateway reports a problem after paying | ❌ the payment's status: failed, expired or cancelled | where the user lands after Confirm |
 | A payment's verification fails | ❌ An error occurred! | where the user lands |
 | A verified payment cannot be prepared | ❌ the reason | Payment verification |
 

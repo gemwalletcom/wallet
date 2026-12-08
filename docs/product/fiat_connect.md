@@ -19,7 +19,7 @@ flowchart LR
 
 | When | Expected | Why |
 |---|---|---|
-| The screen opens | the amount starts at `$50` for Buy and `$100` for Sell | |
+| The screen opens | the amount starts at `$50` for Buy and `$100` for Sell; `$10` when Buy opens from the Network Fee required sheet on Confirm | a fee costs a few dollars |
 | The user types an amount | whole dollars between `$5` and `$10,000` | |
 | The amount is below `$5` or above `$10,000` | only the amount error shows, with no "no quotes" message beside it | no provider is asked for that amount, so a quotes message would blame the providers for the amount |
 | The user types the amount with their keyboard's own digits (Arabic, Persian, Devanagari, …) | it reads as the same amount, so `٥٠` asks for `$50` quotes | the field accepts those digits, so rejecting them leaves the user with only the preset amounts |

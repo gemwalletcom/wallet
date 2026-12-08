@@ -92,6 +92,14 @@ Coin and token amounts. An amount is cut, never rounded up, so the wallet never 
 | 1234.567891 | `1,234.567891 ETH` | every digit |
 | 0.000021 | `0.000021 ETH` | |
 
+**Sent:** the amount on Confirm, so a six-decimal stablecoin payment reads in full.
+
+| Value | Shows as | Rule |
+|---|---|---|
+| 12.345678 | `12.345678 USDC` | up to eight places, cut |
+| 1.123456789 | `1.12345678 ETH` | |
+| 0.0000001234 | `0.0000001234 ETH` | a smaller amount keeps its first four digits |
+
 **In list rows:** the wallet's assets, activity, stake and supply.
 
 | Value | Shows as | Rule |
@@ -134,10 +142,10 @@ Coin and token amounts. An amount is cut, never rounded up, so the wallet never 
 
 - **A row is a glance.** List rows (the wallet's assets, asset lists, Activity, delegations) use the list-row formats: cut to fit, dust as `<0.0001`, large values shortened.
 - **A screen about one thing reads in full.** The asset screen, transaction details, delegation details and the amount being typed use the regular formats.
-- **What is signed is exact.** On Confirm, balance changes and approval amounts show every digit; the amount and the Network Fee use the regular formats.
+- **What is signed is exact.** On Confirm, balance changes and approval amounts show every digit; the amount sent shows up to eight decimals, cut; the Network Fee uses the regular format.
 - **Totals count cents.** The wallet total and its gain or loss, Buy and Sell amounts and a perpetual position's margin always show two places.
 - **Market sizes shorten.** Market cap, valuation, volume and open interest read `$1.24M`.
-- **A change carries its sign, a level does not.** Price change, profit and loss and Price Impact show `+` or `-`; APR, Slippage and fees never do.
+- **A change carries its sign, a level does not.** Price change, profit and loss and Price Impact show `+` or `-`; a staking APR, Slippage and fees never do. A percent in parentheses after a signed amount, `+$5.00 (2.50%)`, carries no sign of its own: the amount before it does.
 - **Numbers that should add up share one precision.** When the usual precision would show two of them the same, both are cut to the places of the difference.
 - **One value, one format.** A price, a profit and loss or a volume reads the same on every screen; a different format for the same value is a bug.
 
@@ -151,7 +159,7 @@ Coin and token amounts. An amount is cut, never rounded up, so the wallet never 
 | Transaction details | amount, its value, Network Fee | Amounts, Money | `-0.1992 ATOM` `$1,234.50` `0.000021 ETH` |
 | Amount entry and Swap | available balance, the value of what is typed | Amounts, Money | `5.2 ATOM` `$1,234.50` |
 | Swap details | Rate; Price Impact; Slippage | rate; change; rate | `3,456.79 USDC` `-2.00%` `0.50%` |
-| Confirm | amount and its value, Network Fee | Amounts, Money | `0.1992 ATOM` `$0.0731` |
+| Confirm | amount sent and its value, Network Fee | Amounts, sent; Money; Amounts | `12.345678 USDC` `$12.35` `0.000021 ETH` |
 | Confirm | balance changes, approval amount | Amounts, exact | `-1,234.567891 ETH` |
 | Balance or Network Fee required sheet | what is required, what is available, what is missing | Amounts, cut to the missing amount's places when they would read the same | `0.0664881778 ETH` `0.0664880466 ETH` `0.0000001312 ETH` |
 | Stake and Earn | APR | rate | `5.00%` |
@@ -326,8 +334,8 @@ The emoji in a Toast column stands for the icon the toast shows:
 | A value is copied | 📋 Copied: Ethereum (0x12…34) | Android 13 and newer show the system's own clipboard notice; older versions toast "Copied to clipboard" | Intentional: Android already confirms every copy |
 
 - A toast confirms or explains; it never asks for a decision. Anything the user must act on is an alert or a sheet.
-- A toast reuses the words the user tapped or already saw: a menu item, a button, an action's name. No toast has wording of its own.
-- A transaction never shows a toast: its Pending row in Activity and its push say how it went. Only an action that leaves no transaction to follow, such as a perpetual order, shows one after Confirm.
+- A toast reuses the words the user tapped or already saw: a menu item, a button, an action's name. No toast has wording of its own, except the iOS toast that names the dapp to return to after a WalletConnect answer: Gem cannot open the dapp itself, so the toast says where to go.
+- A transaction never shows a toast that it was sent: its Pending row in Activity and its push say how it went. Only an action that leaves no transaction to follow, such as a perpetual order, shows one after Confirm.
 - When the screen the action happened on closes, the toast shows on the screen the user lands on, whichever it is; it is never lost because that screen has nowhere to show it.
 - A failure shows ❌ with the reason; a success never shows ❌.
 
