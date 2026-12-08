@@ -151,11 +151,19 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_simulate_transaction_rejects_approval_payload_mismatch() {
+    async fn test_simulate_transaction_rejects_malformed_approval_calldata() {
         let mock = MockClient::new().with_post(|_, _| Ok(br#"{"result":{"result":true},"constant_result":[],"energy_used":100}"#.to_vec()));
         let client = TronProvider::new_rpc_only(TronClient::new(mock));
-        let data = include_str!("../../../gem_wallet_connect/testdata/tron_send_transaction.json").replacen("095ea7b3", "095ea7b3ff", 1);
-        assert!(client.simulate_transaction(SimulationInput::new(data)).await.is_err());
+        let mut payload: serde_json::Value = serde_json::from_str(include_str!("../../../gem_wallet_connect/testdata/tron_send_transaction.json")).unwrap();
+        let transaction = payload["transaction"].as_object_mut().unwrap();
+        transaction.remove("raw_data_hex");
+        transaction.remove("txID");
+        let call = &mut transaction["raw_data"]["contract"][0]["parameter"]["value"]["data"];
+        *call = call.as_str().unwrap().replacen("095ea7b3", "095ea7b3ff", 1).into();
+
+        let error = client.simulate_transaction(SimulationInput::new(payload.to_string())).await.unwrap_err();
+
+        assert_eq!(error.to_string(), "Invalid input: Invalid TRC20 approval calldata");
     }
 
     #[tokio::test]

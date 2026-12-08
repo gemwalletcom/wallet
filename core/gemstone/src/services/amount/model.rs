@@ -496,7 +496,7 @@ mod tests {
     use super::*;
     use crate::formatted_number::{GemNumberUnit, GemValueTone};
     use crate::services::perpetual::model::GemPerpetualTransferData;
-    use primitives::Chain;
+    use primitives::{Chain, PerpetualPosition};
 
     #[test]
     fn test_the_amount_field_fills_max_and_prefill_in_the_callers_separator_and_a_toggle_clears_it() {
@@ -616,12 +616,20 @@ mod tests {
 
     #[test]
     fn test_increase_and_reduce_keep_the_position_leverage_and_take_no_autoclose() {
-        let increase = perpetual_session(GemPerpetualPositionAction::Increase { data: GemPerpetualTransferData::mock() }, ".");
+        for action in [
+            GemPerpetualPositionAction::Increase { data: GemPerpetualTransferData::mock() },
+            GemPerpetualPositionAction::Reduce {
+                data: GemPerpetualTransferData::mock(),
+                position: PerpetualPosition::mock(),
+            },
+        ] {
+            let session = perpetual_session(action.clone(), ".");
 
-        assert_eq!(increase.leverage, None);
-        assert_eq!(increase.leverage(), 3);
-        assert_eq!(increase.autoclose, autoclose_draft(None, None));
-        assert_eq!(increase.on_leverage(10).leverage(), 3);
+            assert_eq!(session.leverage, None, "{action:?}");
+            assert_eq!(session.leverage(), 3, "{action:?}");
+            assert_eq!(session.autoclose, autoclose_draft(None, None), "{action:?}");
+            assert_eq!(session.on_leverage(10).leverage(), 3, "{action:?}");
+        }
     }
 
     #[test]
