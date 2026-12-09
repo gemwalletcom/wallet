@@ -139,6 +139,11 @@ fun ModalBottomSheet(
             isPresented = false
         }
     }
+    LaunchedEffect(ownsKeyboard) {
+        if (ownsKeyboard && sheetState.targetValue == SheetValue.PartiallyExpanded) {
+            sheetState.expand()
+        }
+    }
 
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismissRequest,
