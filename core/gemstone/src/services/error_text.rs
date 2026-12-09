@@ -64,7 +64,8 @@ impl GemServiceError {
             Self::Offline => GemErrorText::NetworkOffline,
             Self::WalletImport { error } => error.text(),
             Self::WalletConnect { error } => error.text(),
-            Self::Cancelled | Self::Expired => GemErrorText::Cancelled,
+            Self::Cancelled => GemErrorText::Cancelled,
+            Self::Expired => GemErrorText::ConnectionExpired,
         }
     }
 }
@@ -229,6 +230,7 @@ mod tests {
         assert_eq!(GemServiceError::Store { msg: "database is locked".into() }.text(), GemErrorText::Unknown, "storage text is internal");
         assert_eq!(GemServiceError::NotFound { msg: "wallet 7 not found".into() }.text(), GemErrorText::Unknown);
         assert_eq!(GemServiceError::Cancelled.text(), GemErrorText::Cancelled);
+        assert_eq!(GemServiceError::Expired.text(), GemErrorText::ConnectionExpired);
         assert_eq!(GatewayError::Offline.text(), GemErrorText::NetworkOffline);
         assert_eq!(
             GatewayError::NetworkIdMismatch {
