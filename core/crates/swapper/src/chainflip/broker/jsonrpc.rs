@@ -106,7 +106,7 @@ mod tests {
             destination_asset: ChainflipAsset { chain: "Solana".into(), asset: "SOL".into() },
             destination_address: "destination".into(),
             broker_commission: 10,
-            extra_params: extras.clone(),
+            extra_params: extras,
             boost_fee: Some(5),
             dca_params: None,
         }
@@ -121,7 +121,7 @@ mod tests {
                 {"chain": "Solana", "asset": "SOL"},
                 "destination",
                 10,
-                serde_json::to_value(&extras).unwrap(),
+                {"chain": "Ethereum", "input_amount": "0x3e8", "refund_parameters": {"retry_duration": 0, "refund_address": "", "min_price": ""}},
                 null,
                 5,
                 [],

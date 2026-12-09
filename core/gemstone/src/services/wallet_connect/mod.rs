@@ -409,7 +409,7 @@ mod tests {
     use gem_wallet_connect::WalletConnectResponseType;
     use num_bigint::BigUint;
     use primitives::testkit::signer_mock::TEST_PRIVATE_KEY_SOLANA_ADDRESS;
-    use primitives::{ApprovalData, WalletId};
+    use primitives::{ApprovalData, AssetId, SimulationSeverity, SimulationWarning, SimulationWarningApproval, SimulationWarningType, WalletId};
     use std::time::Duration;
 
     #[test]
@@ -818,7 +818,17 @@ mod tests {
             service.request_outcome(permit2_request()).await;
 
             let messages = signer.messages.lock().unwrap();
-            assert!(!messages[0].simulation.warnings.iter().any(|warning| warning.warning == primitives::SimulationWarningType::SuspiciousSpender));
+            assert_eq!(
+                messages[0].simulation.warnings,
+                vec![SimulationWarning {
+                    severity: SimulationSeverity::Warning,
+                    warning: SimulationWarningType::PermitApproval(SimulationWarningApproval {
+                        asset_id: AssetId::from_token(Chain::Ethereum, "0xdAC17F958D2ee523a2206206994597C13D831ec7"),
+                        value: None,
+                    }),
+                    message: None,
+                }]
+            );
         })
     }
 

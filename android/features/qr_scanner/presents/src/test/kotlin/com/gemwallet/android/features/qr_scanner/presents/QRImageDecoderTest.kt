@@ -43,7 +43,8 @@ class QRImageDecoderTest {
     fun keepsFullResolutionUpToSixteenMegapixels() {
         assertEquals(1, QRImageDecoder.sampleSize(1080, 2340))
         assertEquals(1, QRImageDecoder.sampleSize(1440, 6400))
-        assertEquals(1, QRImageDecoder.sampleSize(4000, 3000))
+        assertEquals(1, QRImageDecoder.sampleSize(4000, 4000))
+        assertEquals(2, QRImageDecoder.sampleSize(4000, 4001))
         assertEquals(2, QRImageDecoder.sampleSize(8160, 6120))
     }
 

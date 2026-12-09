@@ -1109,7 +1109,11 @@ mod tests {
         assert_eq!(input.request.value, GemBigUint::from(1_000_000_000_000_000_000u128));
         assert!(!input.use_max_amount);
 
-        assert_eq!(changed(&typed, "1"), typed, "re-deriving the same request changes nothing");
+        let ready = typed.on_quote_results(GemSwapQuotesResult {
+            request: input.request.clone(),
+            ..GemSwapQuotesResult::mock(vec![SwapperQuote::mock_with_provider(SwapperProvider::Okx, "11")])
+        });
+        assert_eq!(changed(&ready, "1.0"), ready, "the same request keeps the quote on screen");
         assert!(changed(&typed, "2").input.unwrap().use_max_amount);
 
         let cleared = changed(&typed, "");
@@ -1419,6 +1423,7 @@ mod tests {
         assert_eq!(first.on_first_quote_wait_ended(outdated.clone()), first);
         let changed = first.on_request_changed(Some(outdated));
         assert_eq!(changed.on_provider_answer(GemSwapRequest::mock(), quote_answer(SwapperProvider::NearIntents, "11")), changed);
+        assert_eq!(changed.on_quotes_requested(GemSwapRequest::mock(), vec![SwapperProvider::Relay]), changed);
     }
 
     #[test]
