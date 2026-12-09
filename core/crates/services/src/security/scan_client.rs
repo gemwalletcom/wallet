@@ -12,7 +12,6 @@ use primitives::{ScanOutcome, ScanProvider, ScanTransaction, ScanTransactionPayl
 use security::providers::goplus::GoPlusProvider;
 use security::transaction_scan::{ProviderCheck, ScanSubject, ScanTargets, TransactionScanInput, TransactionScanResult, evaluate_transaction_scan, plan_transaction_scan, scan_addresses, scan_subjects, token_asset_ids, website_host};
 use security::{ScanProviderConfig, ScanProviderFactory, ScanResult, TransactionScanProviders};
-use serde_json::json;
 use settings::Settings;
 
 use super::repository::{Repository, ScanRecords};
@@ -169,13 +168,12 @@ impl ScanClient {
                 ScanType::Asset => has_token_assets,
             })
             .collect::<Vec<_>>();
-        let scan_types = format!("|{}|", scan_types.iter().map(AsRef::as_ref).collect::<Vec<_>>().join("|"));
+        let scan_types = pipe_list(&scan_types);
         let providers = ScanProvider::all()
             .into_iter()
             .filter(|provider| result.checks.iter().any(|check| check.provider == *provider) || result.detections.iter().any(|detection| detection.provider == *provider))
             .collect::<Vec<_>>();
-        let scan_providers = providers.iter().map(AsRef::as_ref).collect::<Vec<_>>().join("|");
-        let scan_providers = format!("|{scan_providers}|");
+        let scan_providers = pipe_list(&providers);
         let website_host = website_host(payload);
         let target = if payload.target.address.is_empty() {
             website_host.clone().unwrap_or_default()
@@ -191,11 +189,11 @@ impl ScanClient {
             scan_types = scan_types,
             scan_providers = scan_providers,
             malicious = result.scan.is_malicious == Some(true),
-            target = format!("{target:?}"),
+            target = target,
             origin_asset_id = payload.origin.asset_id,
             target_asset_id = payload.target.asset_id,
-            website_host = json!(website_host),
-            cached_safe = json!(result.safe)
+            website_host = website_host.as_deref().unwrap_or_default(),
+            cached_safe = pipe_list(&result.safe)
         );
         for detection in &result.detections {
             info_with_fields!(
@@ -203,9 +201,9 @@ impl ScanClient {
                 transaction_type = transaction_type,
                 chain = chain,
                 scan_type = detection.scan_type.as_ref(),
-                target = format!("{:?}", detection.target),
+                target = detection.target,
                 provider = detection.provider.as_ref(),
-                reason = format!("{:?}", detection.reason.as_deref().unwrap_or_default()),
+                reason = detection.reason.as_deref().unwrap_or_default(),
                 enforced = detection.is_enforced,
                 cached = detection.is_cached
             );
@@ -216,10 +214,14 @@ impl ScanClient {
                 transaction_type = transaction_type,
                 chain = chain,
                 scan_type = check.scan_type.as_ref(),
-                target = format!("{:?}", result.subject_target(check.scan_type)),
+                target = result.subject_target(check.scan_type),
                 provider = check.provider.as_ref(),
-                error = format!("{:?}", check.error.as_deref().unwrap_or_default())
+                error = check.error.as_deref().unwrap_or_default()
             );
         }
     }
+}
+
+fn pipe_list<T: AsRef<str>>(items: &[T]) -> String {
+    format!("|{}|", items.iter().map(AsRef::as_ref).collect::<Vec<_>>().join("|"))
 }

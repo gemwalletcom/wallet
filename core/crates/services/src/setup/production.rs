@@ -69,8 +69,8 @@ async fn setup_queues(services: &Services) -> Result<(), Box<dyn std::error::Err
     info_with_fields!(
         "setup",
         step = "queue exchanges for chain-based consumers",
-        queues = format!("{:?}", chain_queues.iter().map(ToString::to_string).collect::<Vec<_>>()),
-        chains = format!("{:?}", chains)
+        queues = chain_queues.iter().map(ToString::to_string).collect::<Vec<_>>().join(","),
+        chains = chains.iter().map(AsRef::as_ref).collect::<Vec<_>>().join(",")
     );
 
     for queue in &chain_queues {
@@ -90,7 +90,7 @@ async fn setup_queues(services: &Services) -> Result<(), Box<dyn std::error::Err
             "setup",
             step = "exchange bindings",
             exchange = exchange.to_string(),
-            queues = format!("{:?}", exchange_queues.iter().map(ToString::to_string).collect::<Vec<_>>())
+            queues = exchange_queues.iter().map(ToString::to_string).collect::<Vec<_>>().join(",")
         );
         for queue in &exchange_queues {
             for chain in queue_supported_chains(queue, &chains) {
