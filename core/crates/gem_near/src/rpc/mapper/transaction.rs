@@ -56,6 +56,7 @@ pub(in crate::rpc) fn map_transaction(transaction: BroadcastTransaction, receipt
                     None
                 }
             })
+            .filter(|_| state == TransactionState::Confirmed)
             .unwrap_or((&transaction.signer_id, &transaction.receiver_id, &transaction.actions));
         let mut transfer_deposits = actions
             .iter()
@@ -111,6 +112,7 @@ pub(in crate::rpc) fn map_transaction(transaction: BroadcastTransaction, receipt
 
 #[cfg(test)]
 mod tests {
+    use primitives::testkit::json::load_json_rpc_result;
     use serde_json::{Value, json};
 
     use super::*;
@@ -137,5 +139,40 @@ mod tests {
         assert!(!is_transfer(&action(json!({"FunctionCall": {"method_name": "ft_deposit", "deposit": "0"}}))));
         assert!(!is_transfer(&action(json!({"FunctionCall": {"method_name": "execute_intents", "deposit": "0"}}))));
         assert!(!is_transfer(&action(json!("CreateAccount"))));
+    }
+
+    #[test]
+    fn test_map_transaction() {
+        let relayed = load_json_rpc_result::<BroadcastResult>(include_str!("../../../testdata/transaction_transfer_pending.json")).transaction;
+        let created_at = DateTime::from_timestamp(1786451219);
+        let confirmed = Transaction {
+            block_number: Some("1".to_string()),
+            ..Transaction::new(
+                "7ZDa5PRCrpk4bfXbB7AbJVHgykLPW6TdTs3Krw61VrmB".to_string(),
+                Chain::Near.as_asset_id(),
+                "meryllacher28002.tg".to_string(),
+                "game.hot.tg".to_string(),
+                None,
+                TransactionType::SmartContractCall,
+                TransactionState::Confirmed,
+                BigUint::ZERO,
+                Chain::Near.as_asset_id(),
+                BigUint::ZERO,
+                None,
+                None,
+                created_at,
+            )
+        };
+
+        assert_eq!(map_transaction(relayed.clone(), vec![], 1, created_at, TransactionState::Confirmed, BigUint::ZERO).unwrap(), confirmed);
+        assert_eq!(
+            map_transaction(relayed, vec![], 1, created_at, TransactionState::Failed, BigUint::ZERO).unwrap(),
+            Transaction {
+                state: TransactionState::Failed,
+                from: "0-relay.hot.tg".to_string(),
+                to: "meryllacher28002.tg".to_string(),
+                ..confirmed
+            }
+        );
     }
 }

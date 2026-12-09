@@ -145,7 +145,7 @@ fn token_account_owner(transaction: &BlockTransaction, instruction: &Instruction
 
 fn map_token_transfers(transaction: &BlockTransaction) -> Option<Vec<TransactionAssetTransfer>> {
     if transaction.meta.has_error() {
-        return map_token_transfer_instructions(transaction);
+        return map_token_transfer_instructions(transaction).filter(|transfers| transfers.iter().all(|transfer| transaction.is_signer(&transfer.from)));
     }
     if !is_token_pair_transaction(transaction) {
         map_token_transfer_instructions(transaction)?;
@@ -1150,6 +1150,14 @@ mod tests {
                 })
                 .to_vec()
         );
+
+        let mut not_signed: SingleTransaction = load_json_rpc_result(include_str!("../../testdata/spl_failed_transfer_to_new_account.json"));
+        let meta = &mut not_signed.meta;
+        for balance in meta.pre_token_balances.iter_mut().chain(&mut meta.post_token_balances).filter(|balance| balance.owner == sender) {
+            balance.owner = TEST_SOLANA_SENDER.to_string();
+        }
+
+        assert_eq!(map_single_transaction(not_signed), None);
     }
 
     #[test]

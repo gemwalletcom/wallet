@@ -2,8 +2,10 @@ use alloy_primitives::Address;
 
 use crate::across::{
     deployment::AcrossDeployment,
-    deposit::{Deposit, parse_deposit, parse_deposit_call},
+    deposit::{Deposit, RelayData, parse_deposit, parse_deposit_call},
 };
+use crate::rpc::transaction_payload::Erc20TransferPayload;
+use crate::u256::u256_to_biguint;
 use primitives::{Transaction as PrimitivesTransaction, TransactionState, decode_hex};
 
 use super::{ParseContext, ParseContextExt, TransactionParser};
@@ -37,6 +39,9 @@ impl TransactionParser<ParseContext<'_>, PrimitivesTransaction> for AcrossParser
         let relay_data = &deposit.relay_data;
         let depositor = Address::from_word(relay_data.depositor).to_checksum(None);
         let recipient = Address::from_word(relay_data.recipient).to_checksum(None);
+        if !context.transaction.from.eq_ignore_ascii_case(&depositor) && !Self::is_paid_by(context, relay_data, &depositor) {
+            return None;
+        }
 
         let transaction = context.make_swap_transaction(&depositor, &recipient, &metadata)?;
         Some(match transaction.state {
@@ -50,13 +55,18 @@ impl TransactionParser<ParseContext<'_>, PrimitivesTransaction> for AcrossParser
 }
 
 impl AcrossParser {
+    fn is_paid_by(context: &ParseContext<'_>, relay_data: &RelayData, depositor: &str) -> bool {
+        let input_token = Address::from_word(relay_data.input_token).to_checksum(None);
+        let input_amount = u256_to_biguint(&relay_data.input_amount);
+        let mut transfers = context.metadata.receipt.logs.iter().filter_map(Erc20TransferPayload::from_log);
+        transfers.any(|transfer| transfer.from == depositor && transfer.contract_address == input_token && transfer.value >= input_amount)
+    }
+
     fn reverted_deposit(context: &ParseContext<'_>, origin_chain_id: u64) -> Option<Deposit> {
         if context.metadata.receipt.get_state() != TransactionState::Reverted {
             return None;
         }
-        let deposit = parse_deposit_call(&decode_hex(&context.transaction.input).ok()?, origin_chain_id).ok()?;
-        let depositor = Address::from_word(deposit.relay_data.depositor).to_checksum(None);
-        context.transaction.from.eq_ignore_ascii_case(&depositor).then_some(deposit)
+        parse_deposit_call(&decode_hex(&context.transaction.input).ok()?, origin_chain_id).ok()
     }
 }
 
@@ -104,13 +114,17 @@ mod tests {
         assert_eq!(metadata.to_value, BigUint::from(10500000u64));
         assert_eq!(metadata.provider, Some(SwapProvider::Across.id().to_string()));
         assert_eq!(metadata.referral_fee, None);
+
+        let mut unpaid = receipt;
+        unpaid.logs.remove(0);
+        assert_eq!(ProtocolParsers::map_transaction(&Chain::Polygon, &transaction, &unpaid, DateTime::default()), None);
     }
 
     #[test]
     fn test_parse_across_deposit_to_unknown_destination() {
         let transaction = load_json_rpc_result::<Transaction>(include_str!("../../../testdata/across_polygon_deposit_transaction.json"));
         let mut receipt = load_json_rpc_result::<TransactionReceipt>(include_str!("../../../testdata/across_polygon_deposit_receipt.json"));
-        receipt.logs[0].topics[1] = encode_with_0x(&U256::MAX.to_be_bytes::<32>());
+        receipt.logs[1].topics[1] = encode_with_0x(&U256::MAX.to_be_bytes::<32>());
 
         assert_eq!(ProtocolParsers::map_transaction(&Chain::Polygon, &transaction, &receipt, DateTime::default()), None);
     }
