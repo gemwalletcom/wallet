@@ -132,7 +132,13 @@ impl RequestType {
     }
 
     pub fn get_methods_list(&self) -> String {
-        self.get_methods_for_metrics().join(",")
+        let mut methods = self.get_methods_for_metrics();
+        methods.sort();
+        methods
+            .chunk_by(|left, right| left == right)
+            .map(|group| if group.len() == 1 { group[0].clone() } else { format!("{}({})", group[0], group.len()) })
+            .collect::<Vec<_>>()
+            .join(",")
     }
 
     pub fn cache_key(&self, host: &str) -> Option<String> {
@@ -202,6 +208,17 @@ mod tests {
             }
             _ => panic!("Expected batch request"),
         }
+    }
+
+    #[test]
+    fn test_methods_list_groups_repeated_methods() {
+        let batch = r#"[
+            {"jsonrpc":"2.0","method":"eth_call","params":[],"id":1},
+            {"jsonrpc":"2.0","method":"eth_getBalance","params":[],"id":2},
+            {"jsonrpc":"2.0","method":"eth_call","params":[],"id":3}
+        ]"#;
+
+        assert_eq!(RequestType::from_request("POST", "/".to_string(), Bytes::from(batch)).get_methods_list(), "eth_call(2),eth_getBalance");
     }
 
     #[test]
