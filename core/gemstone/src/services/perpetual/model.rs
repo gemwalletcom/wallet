@@ -25,10 +25,11 @@ pub enum GemPerpetualSocketUpdate {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum GemPerpetualOrderAction {
     Open,
     Increase,
-    Reduce { position_direction: PerpetualDirection },
+    Reduce { position: PerpetualPosition },
 }
 
 #[derive(Debug, Clone, PartialEq)]
