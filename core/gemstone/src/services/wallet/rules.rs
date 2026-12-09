@@ -113,14 +113,14 @@ fn validated_words(words: Vec<String>) -> Result<Vec<String>, GemWalletImportErr
 #[derive(Debug, Clone, PartialEq)]
 pub enum SecretExport {
     Words,
-    PrivateKey(Chain),
+    PrivateKey(Account),
     None,
 }
 
 pub fn secret_export(wallet: &Wallet) -> SecretExport {
     match wallet.wallet_type {
         WalletType::Multicoin | WalletType::Single => SecretExport::Words,
-        WalletType::PrivateKey => wallet.accounts.first().map(|account| SecretExport::PrivateKey(account.chain)).unwrap_or(SecretExport::None),
+        WalletType::PrivateKey => wallet.accounts.first().cloned().map(SecretExport::PrivateKey).unwrap_or(SecretExport::None),
         WalletType::View => SecretExport::None,
     }
 }

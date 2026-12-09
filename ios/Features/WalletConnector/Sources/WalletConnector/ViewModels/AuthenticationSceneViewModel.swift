@@ -115,7 +115,7 @@ public extension AuthenticationSceneViewModel {
         isSigning = true
         Task {
             do {
-                let signature = try await service.sign(walletId: approval.wallet.toGem().id, message: approval.preview.message)
+                let signature = try await service.sign(wallet: approval.wallet.toGem(), message: approval.preview.message)
                 try await request.approve(approval.wallet, signature)
                 confirmTransferDelegate(.success(signature))
                 onComplete()

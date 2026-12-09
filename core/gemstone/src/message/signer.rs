@@ -18,7 +18,7 @@ use super::{
 use crate::{GemstoneError, keystore::GemKeystore};
 use gem_tron::signer::tron_hash_message;
 use gem_wallet_connect::SignDigestType;
-use primitives::{BlockExplorerLink, Chain, ChainSigner, SimulationPayloadField};
+use primitives::{Account, BlockExplorerLink, Chain, ChainSigner, SimulationPayloadField};
 use std::sync::Arc;
 use zeroize::Zeroizing;
 
@@ -77,8 +77,8 @@ impl MessageSigner {
 }
 
 impl MessageSigner {
-    pub fn sign_with_keystore(&self, keystore: Arc<GemKeystore>, keystore_id: String, password: Vec<u8>) -> Result<String, GemstoneError> {
-        let private_key = keystore.signing_key(&keystore_id, self.message.chain, password)?;
+    pub fn sign_with_keystore(&self, keystore: Arc<GemKeystore>, keystore_id: String, account: &Account, password: Vec<u8>) -> Result<String, GemstoneError> {
+        let private_key = keystore.signing_key(&keystore_id, account, password)?;
         self.sign(private_key)
     }
 

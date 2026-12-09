@@ -106,7 +106,7 @@ impl GemConfirmTransferService {
         let keystore_id = keystore_id_for_wallet(input.wallet.id.id());
         let input = self.with_signed_permit(input, &keystore_id, &password).await?;
         let input_type = &input.confirm.input.transfer.input_type;
-        let signed = self.confirm.sign(&input, |chain, signer_input| self.keystore.sign(keystore_id, chain, signer_input, password.to_vec()))?;
+        let signed = self.confirm.sign(&input, |account, signer_input| self.keystore.sign(keystore_id, account, signer_input, password.to_vec()))?;
         let (transactions, signatures): (Vec<GemSignedTransaction>, Vec<GemSignedTransaction>) = signed.into_iter().partition(|transaction| is_broadcast(input_type, transaction));
         let data: Vec<String> = signatures.iter().map(|transaction| transaction.data.clone()).collect();
         if transactions.is_empty() {

@@ -7,8 +7,10 @@ import com.gemwallet.android.application.PasswordStore
 import com.gemwallet.android.data.services.gemstone.keystore.GemMigrateKeystoreOperator
 import com.gemwallet.android.data.services.store.queries.WalletsQuery
 import com.gemwallet.android.services.MigrateV3KeystoreService
+import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.testkit.KEYSTORE_TEST_ETH_ADDRESS
 import com.gemwallet.android.testkit.KEYSTORE_TEST_PASSWORD
+import com.gemwallet.android.testkit.mockAccount
 import com.gemwallet.android.testkit.mockWallet
 import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.Wallet
@@ -38,7 +40,7 @@ class MigrateV3KeystoreFilesTest {
     private val service = MigrateV3KeystoreService(context, walletsQuery, passwordStore, GemMigrateKeystoreOperator(baseDir.toString()))
 
     private fun loadKey(wallet: Wallet, chain: Chain, password: String): String = uniffi.gemstone.GemKeystore(baseDir.toString()).use {
-        it.exportPrivateKey(it.keystoreId(wallet.id.id), chain.string, it.decodePassword(password)).removePrefix("0x")
+        it.exportPrivateKey(it.keystoreId(wallet.id.id), mockAccount(chain = chain, address = KEYSTORE_TEST_ETH_ADDRESS).toGem(), it.decodePassword(password)).removePrefix("0x")
     }
 
     @Before
