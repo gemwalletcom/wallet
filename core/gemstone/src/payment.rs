@@ -12,7 +12,7 @@ use crate::services::transfer::model::{GemRecipient, GemTransferData};
 use crate::services::transfer::rules::TransferInput;
 use num_bigint::{BigInt, BigUint};
 use number_formatter::BigNumberFormatter;
-use payment::{PaymentError, PaymentLoad, PaymentService, PaymentTransaction, PaymentURLDecoder, PaymentUpdate, VerificationOutcome, WalletConnectPayAuth, verification_outcome};
+use payment::{PaymentError, PaymentLoad, PaymentService, PaymentTransaction, PaymentURLDecoder, PaymentUpdate, PaymentVerificationOutcome, WalletConnectPayAuth, verification_outcome};
 use primitives::name::is_name;
 use primitives::{
     Account, Asset, AssetId, Chain, ChainAddress, ChainType, Payment, PaymentAmount, PaymentInvoice, PaymentLink, PaymentQuote, PaymentRequest, PaymentStatus, PaymentVerification, TransactionChange, TransactionInputType, TransactionState,
@@ -43,20 +43,16 @@ pub enum GemPaymentLoad {
     Verify { invoice: PaymentInvoice, asset_id: AssetId, url: String },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
-pub enum GemPaymentVerificationOutcome {
+#[uniffi::remote(Enum)]
+pub enum PaymentVerificationOutcome {
     Complete,
     Error,
     Ignored,
 }
 
 #[uniffi::export]
-pub fn payment_verification_outcome(message_type: String) -> GemPaymentVerificationOutcome {
-    match verification_outcome(&message_type) {
-        VerificationOutcome::Complete => GemPaymentVerificationOutcome::Complete,
-        VerificationOutcome::Error => GemPaymentVerificationOutcome::Error,
-        VerificationOutcome::Ignored => GemPaymentVerificationOutcome::Ignored,
-    }
+pub fn payment_verification_outcome(message_type: String) -> PaymentVerificationOutcome {
+    verification_outcome(&message_type)
 }
 
 #[derive(uniffi::Object)]

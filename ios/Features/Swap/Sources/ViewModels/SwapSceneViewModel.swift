@@ -2,6 +2,7 @@
 
 import Components
 import Foundation
+import func Gemstone.amountForPercent
 import class Gemstone.Config
 import func Gemstone.formattedPercentage
 import enum Gemstone.GemInfoTopic
@@ -315,14 +316,10 @@ extension SwapSceneViewModel {
 
     public func onFinishAssetSelection(asset: Asset) {
         guard case let .selectAsset(side) = isPresentingInfoSheet else { return }
-        let selection = service.selectPairAsset(
-            selection: GemSwapPairSelection(
-                payAssetId: pairSelectorModel.fromAssetId,
-                receiveAssetId: pairSelectorModel.toAssetId,
-            ),
-            side: side,
-            assetId: asset.id,
-        )
+        let selection = GemSwapPairSelection(
+            payAssetId: pairSelectorModel.fromAssetId,
+            receiveAssetId: pairSelectorModel.toAssetId,
+        ).selectAsset(side: side, assetId: asset.id)
         pairSelectorModel.fromAssetId = selection.payAssetId
         pairSelectorModel.toAssetId = selection.receiveAssetId
         isPresentingInfoSheet = nil
@@ -353,7 +350,7 @@ extension SwapSceneViewModel {
     }
 
     private func setFromValue(percent: Int, assetData: AssetData) {
-        let value = service.amountForPercent(available: assetData.balance.available, percent: UInt32(percent))
+        let value = amountForPercent(available: assetData.balance.available, percent: UInt32(percent))
         guard let text = NumberInput.format().inputText(value: value.description, decimals: UInt32(assetData.asset.decimals)) else { return }
         amountInputModel.text = text
     }

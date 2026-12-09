@@ -19,7 +19,7 @@ class WebSocketConnectionMock : WebSocketConnectable {
 
     override val isConnected: Boolean get() = isOpen
 
-    override val connectionLatency: Duration? = null
+    override suspend fun ping(): Duration? = null
 
     override fun connect(): Flow<WebSocketEvent> = events
         .onStart {

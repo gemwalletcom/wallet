@@ -8,19 +8,16 @@ public struct ContextMenuItem: View {
     private let systemImage: String?
     private let role: ButtonRole?
     private let action: () -> Void
-    private let defaultColor: Color
 
     public init(
         title: String,
         systemImage: String? = nil,
         role: ButtonRole? = nil,
-        defaultColor: Color = Colors.black,
         action: @escaping () -> Void,
     ) {
         self.title = title
         self.systemImage = systemImage
         self.role = role
-        self.defaultColor = defaultColor
         self.action = action
     }
 
@@ -32,6 +29,6 @@ public struct ContextMenuItem: View {
                 Text(title)
             }
         }
-        .tint(role == .destructive ? Colors.red : defaultColor)
+        .tint(role == .destructive ? Colors.red : Colors.black)
     }
 }
