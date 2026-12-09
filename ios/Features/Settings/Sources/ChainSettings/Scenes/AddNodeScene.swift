@@ -10,6 +10,7 @@ import SwiftUI
 
 struct AddNodeScene: View {
     @State private var model: AddNodeSceneViewModel
+    @State private var isPresentingUrl: URL?
     @FocusState private var focusedField: Field?
     enum Field: Int, Hashable {
         case address
@@ -52,6 +53,7 @@ struct AddNodeScene: View {
             QRScannerNavigationStack(scanType: .url, action: onHandleScan(_:))
         }
         .alertSheet($model.isPresentingAlertMessage)
+        .safariSheet(url: $isPresentingUrl)
     }
 }
 
@@ -84,7 +86,11 @@ extension AddNodeScene {
             .onSubmit(onSubmitUrl)
         }
         if case let .error(error) = model.state {
-            ListItemErrorView(errorTitle: model.errorTitle, error: error)
+            ListItemErrorView(
+                errorTitle: model.errorTitle,
+                error: error,
+                infoAction: { isPresentingUrl = model.customNodeRefusedUrl },
+            )
         }
     }
 

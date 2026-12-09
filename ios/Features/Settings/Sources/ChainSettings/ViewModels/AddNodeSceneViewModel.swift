@@ -7,6 +7,7 @@ import struct Gemstone.GemAddNodeSession
 import struct Gemstone.GemChainRow
 import protocol Gemstone.GemChainSettingsServiceProtocol
 import enum Gemstone.GemServiceError
+import GemstonePrimitives
 import Localization
 import Primitives
 import PrimitivesComponents
@@ -67,6 +68,10 @@ final class AddNodeSceneViewModel {
 
     var chainModel: GemChainRow {
         chainRow(chain: chain.rawValue)
+    }
+
+    var customNodeRefusedUrl: URL {
+        AppUrl.docs(.customNodeRefused)
     }
 
     var warningModel: ListItemModel {
