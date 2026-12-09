@@ -162,7 +162,7 @@ impl Pusher {
                 };
                 Ok(Message { title, message: Some(description) })
             }
-            TransactionType::AssetActivation | TransactionType::PerpetualModifyPosition => Err(format!("no notification copy for {:?}", transaction.transaction_type).into()),
+            TransactionType::AssetActivation | TransactionType::PerpetualModifyPosition => return Ok(None),
             TransactionType::StakeFreeze => Ok(Message {
                 title: localizer.notification_freeze_title(&amount),
                 message: None,
@@ -225,6 +225,8 @@ mod tests {
         let assets = vec![Asset::mock_eth()];
         let swap = Transaction::mock_with_state(TransactionType::Swap, TransactionState::Confirmed, TransactionDirection::Outgoing);
         let refunded_swap = Transaction::mock_with_state(TransactionType::Swap, TransactionState::Refunded, TransactionDirection::Outgoing);
+        let asset_activation = Transaction::mock_with_state(TransactionType::AssetActivation, TransactionState::Confirmed, TransactionDirection::SelfTransfer);
+        let modify_position = Transaction::mock_with_state(TransactionType::PerpetualModifyPosition, TransactionState::Confirmed, TransactionDirection::Outgoing);
         let titles = |notifications: Vec<GorushNotification>| notifications.into_iter().map(|notification| notification.title).collect::<Vec<_>>();
 
         assert_eq!(
@@ -232,7 +234,9 @@ mod tests {
             vec!["💸 Sent: \u{2068}0.000000000001 ETH\u{2069}".to_string()]
         );
         assert_eq!(titles(pusher.get_messages(&subscription, swap, assets.clone()).await.unwrap()), Vec::<String>::new());
-        assert_eq!(titles(pusher.get_messages(&subscription, refunded_swap, assets).await.unwrap()), Vec::<String>::new());
+        assert_eq!(titles(pusher.get_messages(&subscription, refunded_swap, assets.clone()).await.unwrap()), Vec::<String>::new());
+        assert_eq!(titles(pusher.get_messages(&subscription, asset_activation, assets.clone()).await.unwrap()), Vec::<String>::new());
+        assert_eq!(titles(pusher.get_messages(&subscription, modify_position, assets).await.unwrap()), Vec::<String>::new());
     }
 
     #[tokio::test]
