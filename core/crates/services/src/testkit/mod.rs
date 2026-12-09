@@ -30,5 +30,5 @@ pub(crate) use push_provider::RecordingPushProvider;
 pub(crate) use rate_limiter::MemoryRateLimiter;
 pub(crate) use search_provider::MemorySearchProvider;
 pub(crate) use stream_producer::RecordingStreamProducer;
-pub(crate) use subscription_lookup::{MemorySubscriptionAddressCacher, MemorySubscriptionRepository};
+pub(crate) use subscription_lookup::MemorySubscriptionRepository;
 pub(crate) use transactions_repository::MemoryTransactionsRepository;

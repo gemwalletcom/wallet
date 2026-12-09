@@ -101,8 +101,8 @@ impl Services {
         Ok(client.clone())
     }
 
-    pub(crate) fn subscription_lookup(&self, cacher: CacherClient) -> Arc<SubscriptionLookup> {
-        Arc::new(SubscriptionLookup::new(Arc::new(crate::subscriptions::repository::PostgresRepository::new(self.database())), Arc::new(cacher), self.config()))
+    pub(crate) fn subscription_lookup(&self) -> Arc<SubscriptionLookup> {
+        Arc::new(SubscriptionLookup::new(Arc::new(crate::subscriptions::repository::PostgresRepository::new(self.database()))))
     }
 
     pub async fn auth(&self) -> Result<AuthClient, Box<dyn Error + Send + Sync>> {
@@ -284,8 +284,8 @@ impl Services {
         DevicesClient::new(self.devices_repository(), self.pusher())
     }
 
-    pub fn wallets(&self, stream_producer: StreamProducer, cacher: CacherClient) -> WalletsClient {
-        WalletsClient::new(self.devices_repository(), Arc::new(stream_producer), self.subscription_lookup(cacher), self.config())
+    pub fn wallets(&self, stream_producer: StreamProducer) -> WalletsClient {
+        WalletsClient::new(self.devices_repository(), Arc::new(stream_producer), self.config())
     }
 
     pub fn wallet_configuration(&self, cacher: CacherClient, user_agent: &str) -> WalletConfigurationClient {
