@@ -16,10 +16,20 @@ pub struct PerpetualFormatter;
 
 impl PerpetualFormatter {
     pub fn minimum_order_usd_amount(price: f64, sz_decimals: u32, leverage: u8) -> u64 {
-        let size_multiplier = 10_f64.powi(sz_decimals as i32);
-        let rounded_size = ((f64::from(MIN_ORDER_VALUE_USD) / price) * size_multiplier).ceil() / size_multiplier;
-        let min_usd = ((rounded_size * price / f64::from(leverage)) * USDC_CENTS_MULTIPLIER).ceil() / USDC_CENTS_MULTIPLIER;
+        Self::usd_amount_in_cents(Self::minimum_order_size(price, sz_decimals) * price / f64::from(leverage))
+    }
 
+    pub fn minimum_reduce_usd_amount(price: f64, sz_decimals: u32, size: f64, margin_amount: f64) -> u64 {
+        Self::usd_amount_in_cents(Self::minimum_order_size(price, sz_decimals) * margin_amount / size)
+    }
+
+    fn minimum_order_size(price: f64, sz_decimals: u32) -> f64 {
+        let size_multiplier = 10_f64.powi(sz_decimals as i32);
+        ((f64::from(MIN_ORDER_VALUE_USD) / price) * size_multiplier).ceil() / size_multiplier
+    }
+
+    fn usd_amount_in_cents(usd_amount: f64) -> u64 {
+        let min_usd = (usd_amount * USDC_CENTS_MULTIPLIER).ceil() / USDC_CENTS_MULTIPLIER;
         (min_usd * USDC_DECIMALS_MULTIPLIER) as u64
     }
 
@@ -73,6 +83,15 @@ mod tests {
         assert_eq!(PerpetualFormatter::minimum_order_usd_amount(487.0, 2, 1), 14_610_000);
         assert_eq!(PerpetualFormatter::minimum_order_usd_amount(200.0, 1, 10), 2_000_000);
         assert_eq!(PerpetualFormatter::minimum_order_usd_amount(0.5, 0, 1), 10_000_000);
+    }
+
+    #[test]
+    fn test_minimum_reduce_usd_amount_is_the_margin_share_of_the_minimum_order() {
+        assert_eq!(PerpetualFormatter::minimum_reduce_usd_amount(105.0, 2, 1.0, 15.0), 1_500_000);
+        assert_eq!(PerpetualFormatter::minimum_reduce_usd_amount(80.0, 1, 1.0, 5.0), 1_000_000);
+        assert_eq!(PerpetualFormatter::minimum_reduce_usd_amount(105.0, 2, 1.0, 10.5), PerpetualFormatter::minimum_order_usd_amount(105.0, 2, 10));
+        assert_eq!(PerpetualFormatter::minimum_order_usd_amount(105.0, 2, 10), 1_050_000);
+        assert_eq!(PerpetualFormatter::minimum_reduce_usd_amount(105.0, 2, 1.0, 10.505), 1_060_000);
     }
 
     #[test]

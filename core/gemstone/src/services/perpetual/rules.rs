@@ -383,6 +383,11 @@ fn order_amounts(usd_amount: f64, leverage: u8, price: f64) -> (f64, f64, f64) {
     (size, fiat_value, margin_amount)
 }
 
+fn reduce_amounts(usd_amount: f64, position: &PerpetualPosition, price: f64) -> (f64, f64, f64) {
+    let size = position.size * usd_amount / position.margin_amount;
+    (size, price * size, usd_amount)
+}
+
 pub fn spot_is_perpetual_collateral(mode: PerpetualAccountMode) -> bool {
     match mode {
         PerpetualAccountMode::Standard => false,
@@ -481,7 +486,10 @@ pub fn collateral_price(chain: Chain) -> Option<AssetPrice> {
 pub fn order(provider: PerpetualProvider, input: GemPerpetualOrderInput) -> PerpetualType {
     let usd_amount = BigNumberFormatter::f64_value(&input.usdc_value, input.usdc_decimals);
     let slippage = slippage_percent(input.slippage);
-    let (size, fiat_value, margin_amount) = order_amounts(usd_amount, input.leverage, input.price);
+    let (size, fiat_value, margin_amount) = match &input.action {
+        GemPerpetualOrderAction::Open | GemPerpetualOrderAction::Increase => order_amounts(usd_amount, input.leverage, input.price),
+        GemPerpetualOrderAction::Reduce { position } => reduce_amounts(usd_amount, position, input.price),
+    };
     let price = slippage_price(input.price, input.direction.clone(), input.action.opens_position(), slippage);
     let formatter = GemPerpetual::new(provider);
 
@@ -505,8 +513,11 @@ pub fn order(provider: PerpetualProvider, input: GemPerpetualOrderInput) -> Perp
     match input.action {
         GemPerpetualOrderAction::Open => PerpetualType::Open { data },
         GemPerpetualOrderAction::Increase => PerpetualType::Increase { data },
-        GemPerpetualOrderAction::Reduce { position_direction } => PerpetualType::Reduce {
-            data: PerpetualReduceData { data, position_direction },
+        GemPerpetualOrderAction::Reduce { position } => PerpetualType::Reduce {
+            data: PerpetualReduceData {
+                data,
+                position_direction: position.direction,
+            },
         },
     }
 }
@@ -525,6 +536,10 @@ fn position_for(perpetual: &Perpetual, position: Option<PerpetualPosition>) -> R
 
 pub(crate) fn margin_amount_value(position: &PerpetualPosition) -> BigUint {
     gem_hypercore::perpetual_formatter::usdc_value(position.margin_amount)
+}
+
+pub(crate) fn reduce_minimum_value(position: &PerpetualPosition, price: f64, size_decimals: u32) -> BigUint {
+    BigUint::from(gem_hypercore::perpetual_formatter::PerpetualFormatter::minimum_reduce_usd_amount(price, size_decimals, position.size, position.margin_amount))
 }
 
 pub fn position_action(perpetual: &Perpetual, asset: &Asset, position: Option<PerpetualPosition>, kind: GemPerpetualPositionKind, margin_type: PerpetualMarginType) -> Result<GemPerpetualPositionAction, GemServiceError> {
@@ -626,7 +641,7 @@ pub fn order_transfer(action: GemPerpetualPositionAction, usdc_value: GemBigInt,
         GemPerpetualPositionAction::Reduce { position, .. } if usdc_value > GemBigInt::ZERO && usdc_value == GemBigInt::from(margin_amount_value(position)) => {
             return position_close_transfer(data.provider, data.asset_index, data.price, data.asset, position.clone());
         }
-        GemPerpetualPositionAction::Reduce { .. } => GemPerpetualOrderAction::Reduce { position_direction: data.direction.clone() },
+        GemPerpetualPositionAction::Reduce { position, .. } => GemPerpetualOrderAction::Reduce { position: position.clone() },
     };
     let trigger = |price: Option<f64>| price.map(|price| perpetual.format_price(price, data.asset.decimals));
     let perpetual_type = order(
@@ -1748,7 +1763,10 @@ mod tests {
         assert_eq!(
             perpetual_amount_type(&reduce, held.leverage),
             GemAmountType::Perpetual {
-                position: GemAmountPerpetualPosition::Reduce { available: 2_500_000u64.into() },
+                position: GemAmountPerpetualPosition::Reduce {
+                    available: 2_500_000u64.into(),
+                    minimum: reduce_minimum_value(&held, market.price, asset.decimals),
+                },
                 direction: PerpetualDirection::Short,
                 price: market.price,
                 leverage: 5,
@@ -1818,6 +1836,7 @@ mod tests {
         for (direction, price) in [(PerpetualDirection::Long, "3322.2"), (PerpetualDirection::Short, "3457.8")] {
             let held = PerpetualPosition {
                 direction: direction.clone(),
+                size: 0.0118,
                 margin_amount: 40.0,
                 ..PerpetualPosition::mock()
             };
@@ -1831,6 +1850,48 @@ mod tests {
                 assert_eq!(reduced, Some(("0.0035", price, &direction)));
                 assert_eq!(transfer.value, 12_000_000.into());
             }
+        }
+    }
+
+    #[test]
+    fn test_partial_reduce_closes_the_typed_share_of_the_position() {
+        let asset = Asset {
+            decimals: 4,
+            ..Asset::from_chain(Chain::HyperCore)
+        };
+        for (margin_type, price, margin_amount, half) in [
+            (PerpetualMarginType::Isolated, 105.0, 15.0, 7_500_000u64),
+            (PerpetualMarginType::Isolated, 95.0, 5.0, 2_500_000),
+            (PerpetualMarginType::Cross, 105.0, 10.5, 5_250_000),
+        ] {
+            let market = Perpetual { price, ..Perpetual::mock() };
+            let held = PerpetualPosition {
+                margin_type,
+                size: 1.0,
+                leverage: 10,
+                entry_price: 100.0,
+                margin_amount,
+                ..PerpetualPosition::mock()
+            };
+            let action = position_action(&market, &asset, Some(held), GemPerpetualPositionKind::Reduce, PerpetualMarginType::Isolated).unwrap();
+            let reduced = |usdc_value: BigInt| match order_transfer(action.clone(), usdc_value, false, 10, None, None).input_type.get_perpetual_type().unwrap() {
+                PerpetualType::Reduce { data } => data.data.clone(),
+                perpetual_type => panic!("expected a reduce, got {perpetual_type:?}"),
+            };
+            let data = reduced(half.into());
+            assert_eq!(
+                (data.size.as_str(), data.margin_amount, data.fiat_value),
+                ("0.5", margin_amount / 2.0, price / 2.0),
+                "half of the shown margin reduces half of the position, the isolated margin carrying the unrealized pnl"
+            );
+            let GemAmountType::Perpetual {
+                position: GemAmountPerpetualPosition::Reduce { minimum, .. },
+                ..
+            } = perpetual_amount_type(&action, 10)
+            else {
+                panic!("expected a reduce amount")
+            };
+            assert!(reduced(minimum.into()).fiat_value >= 10.0, "the smallest amount the screen accepts still makes a $10 order");
         }
     }
 
@@ -1986,12 +2047,7 @@ mod tests {
     fn test_only_reduce_closes_a_position() {
         assert!(GemPerpetualOrderAction::Open.opens_position());
         assert!(GemPerpetualOrderAction::Increase.opens_position());
-        assert!(
-            !GemPerpetualOrderAction::Reduce {
-                position_direction: PerpetualDirection::Long
-            }
-            .opens_position()
-        );
+        assert!(!GemPerpetualOrderAction::Reduce { position: PerpetualPosition::mock() }.opens_position());
     }
 
     #[test]
@@ -2170,7 +2226,10 @@ mod tests {
         let reduce = order(
             PerpetualProvider::Hypercore,
             GemPerpetualOrderInput::mock(GemPerpetualOrderAction::Reduce {
-                position_direction: PerpetualDirection::Short,
+                position: PerpetualPosition {
+                    direction: PerpetualDirection::Short,
+                    ..PerpetualPosition::mock()
+                },
             }),
         );
 

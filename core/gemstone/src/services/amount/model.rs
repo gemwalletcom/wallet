@@ -122,7 +122,7 @@ pub enum GemAmountEarnType {
 pub enum GemAmountPerpetualPosition {
     Open,
     Increase,
-    Reduce { available: GemBigUint },
+    Reduce { available: GemBigUint, minimum: GemBigUint },
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
