@@ -1,26 +1,46 @@
 use std::time::Duration;
 
 use serde::Deserialize;
+use serde_json::Value;
 use serde_serializers::duration;
 
 #[derive(Debug, Deserialize, Clone, Default)]
 pub struct ErrorMatcherConfig {
     pub status: Option<u16>,
     pub message: Option<String>,
+    pub cause: Option<String>,
+}
+
+#[derive(Debug, Default)]
+pub struct ErrorBody<'a> {
+    pub message: Option<&'a str>,
+    pub cause: Option<&'a str>,
+}
+
+impl<'a> From<&'a Value> for ErrorBody<'a> {
+    fn from(body: &'a Value) -> Self {
+        let error = body.get("error");
+        Self {
+            message: error
+                .and_then(|error| error.as_str().or_else(|| error.get("message").and_then(Value::as_str)))
+                .or_else(|| body.get("message").and_then(Value::as_str)),
+            cause: error.and_then(|error| error.pointer("/cause/name")).and_then(Value::as_str),
+        }
+    }
 }
 
 impl ErrorMatcherConfig {
-    pub fn matches(&self, status: u16, message: Option<&str>) -> bool {
-        if self.status.is_some_and(|expected| expected != status) {
+    pub fn matches(&self, status: u16, error: &ErrorBody) -> bool {
+        if self.status.is_some_and(|expected| expected != status) || self.cause.as_deref().is_some_and(|cause| error.cause != Some(cause)) {
             return false;
         }
 
         match self.message.as_deref() {
             Some(pattern) => {
                 let pattern = pattern.trim();
-                !pattern.is_empty() && message.is_some_and(|message| message.to_ascii_lowercase().contains(&pattern.to_ascii_lowercase()))
+                !pattern.is_empty() && error.message.is_some_and(|message| message.to_ascii_lowercase().contains(&pattern.to_ascii_lowercase()))
             }
-            None => self.status.is_some(),
+            None => self.status.is_some() || self.cause.is_some(),
         }
     }
 }
@@ -59,6 +79,11 @@ impl RetryConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    fn message(text: &str) -> ErrorBody<'_> {
+        ErrorBody { message: Some(text), cause: None }
+    }
 
     #[test]
     fn test_matches_message() {
@@ -67,23 +92,24 @@ mod tests {
             ..ErrorMatcherConfig::default()
         };
 
-        assert!(rule.matches(200, Some("rate limit exceeded")));
-        assert!(rule.matches(400, Some("Rate Limit Exceeded")));
-        assert!(!rule.matches(400, Some("internal server error")));
-        assert!(!rule.matches(400, Some("")));
-        assert!(!rule.matches(400, None));
+        assert!(rule.matches(200, &message("rate limit exceeded")));
+        assert!(rule.matches(400, &message("Rate Limit Exceeded")));
+        assert!(!rule.matches(400, &message("internal server error")));
+        assert!(!rule.matches(400, &message("")));
+        assert!(!rule.matches(400, &ErrorBody::default()));
     }
 
     #[test]
     fn test_matches_empty_rule() {
         let rule = ErrorMatcherConfig::default();
-        assert!(!rule.matches(400, Some("error")));
+        assert!(!rule.matches(400, &message("error")));
 
         let rule = ErrorMatcherConfig {
             status: Some(400),
             message: Some(" ".to_string()),
+            ..ErrorMatcherConfig::default()
         };
-        assert!(!rule.matches(400, Some("error")));
+        assert!(!rule.matches(400, &message("error")));
     }
 
     #[test]
@@ -92,9 +118,9 @@ mod tests {
             status: Some(429),
             ..ErrorMatcherConfig::default()
         };
-        assert!(rule.matches(429, None));
-        assert!(rule.matches(429, Some("any error")));
-        assert!(!rule.matches(500, None));
+        assert!(rule.matches(429, &ErrorBody::default()));
+        assert!(rule.matches(429, &message("any error")));
+        assert!(!rule.matches(500, &ErrorBody::default()));
     }
 
     #[test]
@@ -102,11 +128,26 @@ mod tests {
         let rule = ErrorMatcherConfig {
             status: Some(400),
             message: Some("502 Bad Gateway".to_string()),
+            ..ErrorMatcherConfig::default()
         };
-        assert!(rule.matches(400, Some("502 Bad Gateway invalid character '<'")));
-        assert!(!rule.matches(200, Some("502 Bad Gateway invalid character '<'")));
-        assert!(!rule.matches(400, Some("invalid transaction")));
-        assert!(!rule.matches(400, None));
+        assert!(rule.matches(400, &message("502 Bad Gateway invalid character '<'")));
+        assert!(!rule.matches(200, &message("502 Bad Gateway invalid character '<'")));
+        assert!(!rule.matches(400, &message("invalid transaction")));
+        assert!(!rule.matches(400, &ErrorBody::default()));
+    }
+
+    #[test]
+    fn test_matches_cause() {
+        let rule = ErrorMatcherConfig {
+            cause: Some("UNKNOWN_ACCOUNT".to_string()),
+            ..ErrorMatcherConfig::default()
+        };
+        let body = json!({"error": {"name": "HANDLER_ERROR", "cause": {"name": "UNKNOWN_ACCOUNT"}, "code": -32000, "message": "Server error"}});
+        let error = ErrorBody::from(&body);
+
+        assert_eq!(error.message, Some("Server error"));
+        assert!(rule.matches(200, &error));
+        assert!(!rule.matches(200, &message("Server error")));
     }
 
     #[test]

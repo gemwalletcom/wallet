@@ -3,6 +3,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Instant;
 
+use bytes::Bytes;
 use chain_providers::BroadcastProviders;
 use gem_tracing::{DurationMs, info_with_fields, log_with_fields};
 use primitives::{Chain, ValueAccess};
@@ -13,11 +14,10 @@ use serde_json::Value;
 
 use crate::BoxError;
 use crate::cache::RequestCache;
-use crate::config::HeadersConfig;
+use crate::config::{ErrorMatcherConfig, HeadersConfig};
 use crate::jsonrpc_types::RequestType;
 use crate::metrics::Metrics;
 use crate::proxy::constants::JSON_CONTENT_TYPE;
-use crate::proxy::jsonrpc::JsonRpcHandler;
 use crate::proxy::proxy_request::ProxyRequest;
 use crate::proxy::request_url::{BroadcastUpstream, RequestUrl};
 use crate::proxy::transport;
@@ -28,16 +28,25 @@ const GRPC_ACCEPT_ENCODING: HeaderName = HeaderName::from_static("grpc-accept-en
 const GRPC_CONTENT_TYPE: &str = "application/grpc";
 
 pub struct ProxyRequestService {
-    metrics: Metrics,
-    cache: RequestCache,
+    pub(super) metrics: Metrics,
+    pub(super) cache: RequestCache,
     client: Client,
     forward_headers: HashSet<HeaderName>,
-    broadcast_webhook: DynodeBroadcastWebhookClient,
-    broadcast_providers: Arc<BroadcastProviders>,
+    pub(super) broadcast_webhook: DynodeBroadcastWebhookClient,
+    pub(super) broadcast_providers: Arc<BroadcastProviders>,
+    pub(super) retry_ignore: Vec<ErrorMatcherConfig>,
 }
 
 impl ProxyRequestService {
-    pub fn new(metrics: Metrics, cache: RequestCache, client: Client, headers_config: HeadersConfig, broadcast_webhook: DynodeBroadcastWebhookClient, broadcast_providers: Arc<BroadcastProviders>) -> Self {
+    pub fn new(
+        metrics: Metrics,
+        cache: RequestCache,
+        client: Client,
+        headers_config: HeadersConfig,
+        broadcast_webhook: DynodeBroadcastWebhookClient,
+        broadcast_providers: Arc<BroadcastProviders>,
+        retry_ignore: Vec<ErrorMatcherConfig>,
+    ) -> Self {
         let forward_headers = headers_config.forward.iter().filter_map(|name| HeaderName::from_str(name).ok()).filter(|name| *name != CONTENT_LENGTH).collect();
 
         Self {
@@ -47,6 +56,7 @@ impl ProxyRequestService {
             forward_headers,
             broadcast_webhook,
             broadcast_providers,
+            retry_ignore,
         }
     }
 
@@ -76,7 +86,7 @@ impl ProxyRequestService {
         self.metrics.add_proxy_request(request.chain.as_ref(), &methods_for_metrics);
 
         if let RequestType::JsonRpc(rpc_request) = request_type {
-            return JsonRpcHandler::forward_request(rpc_request, request, &self.cache, &self.metrics, url, &self.client, &headers, &self.broadcast_webhook, &self.broadcast_providers).await;
+            return self.forward_jsonrpc(rpc_request, request, url, &headers).await;
         }
 
         let cache_ttl = self.cache.should_cache_request(&chain, request_type);
@@ -87,17 +97,7 @@ impl ProxyRequestService {
             return Ok(response);
         }
 
-        let upstream_request = url.build_request(&request.method, request.body.clone(), headers);
-        let attempt_start = Instant::now();
-        let result = transport::send(&self.client, upstream_request).await;
-        self.metrics.record_node_upstream(
-            request.chain,
-            url.url.host_str().unwrap_or_default(),
-            route,
-            result.as_ref().map_or(StatusCode::BAD_GATEWAY.as_u16(), |response| response.status),
-            attempt_start.elapsed(),
-        );
-        let response = result?;
+        let response = self.send_upstream(request, url, request.body.clone(), headers, route).await?;
         let status = response.status;
         let response_headers = response.headers;
         let body = response.body;
@@ -145,6 +145,20 @@ impl ProxyRequestService {
         }
 
         Ok(ProxyResponse::new(status, headers, body).with_proxy_headers(request.id.as_str(), response_latency, CacheStatus::Miss))
+    }
+
+    pub(super) async fn send_upstream(&self, request: &ProxyRequest, url: &RequestUrl, body: Bytes, headers: HeaderMap, route: &str) -> Result<ProxyResponse, BoxError> {
+        let upstream_request = url.build_request(&request.method, body, headers);
+        let attempt_start = Instant::now();
+        let result = transport::send(&self.client, upstream_request).await;
+        self.metrics.record_node_upstream(
+            request.chain,
+            url.url.host_str().unwrap_or_default(),
+            route,
+            result.as_ref().map_or(StatusCode::BAD_GATEWAY.as_u16(), |response| response.status),
+            attempt_start.elapsed(),
+        );
+        Ok(result?)
     }
 
     fn try_cache_hit(&self, cache_key: &str, request: &ProxyRequest, methods_for_metrics: &[String]) -> Option<ProxyResponse> {

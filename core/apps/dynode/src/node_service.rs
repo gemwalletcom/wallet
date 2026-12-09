@@ -15,7 +15,7 @@ use self::error::NodeServiceError;
 use self::upstream::Upstream;
 use crate::BoxError;
 use crate::cache::RequestCache;
-use crate::config::{ChainConfig, ChainTypesConfig, HeadersConfig, MonitoringConfig, REJECTED_ROUTE, RetryConfig, Url};
+use crate::config::{ChainConfig, ChainTypesConfig, ErrorBody, HeadersConfig, MonitoringConfig, REJECTED_ROUTE, RetryConfig, Url};
 use crate::failure_reason::FailureReason;
 use crate::jsonrpc_types::{JsonRpcErrorResponse, RequestType};
 use crate::metrics::Metrics;
@@ -23,8 +23,7 @@ use crate::monitoring::NodeMonitor;
 use crate::proxy::constants::JSON_CONTENT_TYPE;
 use crate::proxy::proxy_request::ProxyRequest;
 use crate::proxy::request_url::BroadcastUpstream;
-use crate::proxy::response_log;
-use crate::proxy::{CacheStatus, ProxyRequestService, ProxyResponse};
+use crate::proxy::{CacheStatus, ProxyRequestService, ProxyResponse, response_log};
 use crate::webhook::DynodeBroadcastWebhookClient;
 
 mod batch;
@@ -58,7 +57,7 @@ impl NodeService {
 
         metrics.initialize_transaction_broadcasts(chains.keys().copied());
         let broadcast_providers = Arc::new(BroadcastProviders::from_chains(chains.keys().copied()));
-        let proxy = ProxyRequestService::new(metrics.clone(), cache, client, headers_config, broadcast_webhook, Arc::clone(&broadcast_providers));
+        let proxy = ProxyRequestService::new(metrics.clone(), cache, client, headers_config, broadcast_webhook, Arc::clone(&broadcast_providers), retry_config.ignore.clone());
         let nodes = Arc::new(RwLock::new(nodes));
         let metrics = Arc::new(metrics);
         let node_monitor = NodeMonitor::new(chains.values().cloned(), Arc::clone(&nodes), Arc::clone(&metrics), monitoring_config);
@@ -308,25 +307,19 @@ impl NodeService {
         iter::once(current.clone()).chain(urls.iter().filter(|url| *url != current).cloned()).collect()
     }
 
-    fn error_message(body: &Value) -> Option<&str> {
-        body.get("error")
-            .and_then(|error| error.as_str().or_else(|| error.get("message").and_then(Value::as_str)))
-            .or_else(|| body.get("message").and_then(Value::as_str))
-    }
-
     fn matches_response_error_signal(&self, response: &ProxyResponse) -> bool {
-        if self.retry_config.errors.iter().any(|rule| rule.matches(response.status, None)) {
+        if self.retry_config.errors.iter().any(|rule| rule.matches(response.status, &ErrorBody::default())) {
             return true;
         }
 
         let Ok(body) = serde_json::from_slice::<Value>(&response.body) else {
             return false;
         };
-        let message = Self::error_message(&body);
-        if self.retry_config.ignore.iter().any(|rule| rule.matches(response.status, message)) {
+        let error = ErrorBody::from(&body);
+        if self.retry_config.ignore.iter().any(|rule| rule.matches(response.status, &error)) {
             return false;
         }
-        self.retry_config.errors.iter().any(|rule| rule.matches(response.status, message))
+        self.retry_config.errors.iter().any(|rule| rule.matches(response.status, &error))
     }
 
     fn log_and_create_error_response(&self, request: &ProxyRequest, host: Option<&str>, error: NodeServiceError, upstream_data: Option<Value>) -> Result<ProxyResponse, BoxError> {
@@ -718,6 +711,7 @@ mod tests {
                 ErrorMatcherConfig {
                     status: Some(400),
                     message: Some("502 Bad Gateway".to_string()),
+                    ..ErrorMatcherConfig::default()
                 },
             ]),
             ..NodeService::mock(ChainConfig::mock(Chain::Ethereum))

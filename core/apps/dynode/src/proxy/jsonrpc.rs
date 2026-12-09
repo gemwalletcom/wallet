@@ -1,10 +1,8 @@
 use bytes::Bytes;
 use std::collections::{HashMap, HashSet};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use chain_providers::BroadcastProviders;
-use gem_tracing::{DurationMs, info_with_fields, log_with_fields, warn_with_fields};
-use reqwest::Client;
+use gem_tracing::{DurationMs, info_with_fields, info_with_fields_impl, log_with_fields, warn_fields_impl};
 use reqwest::StatusCode;
 use reqwest::header::HeaderMap;
 use serde::Serialize;
@@ -13,56 +11,30 @@ use serde_json::Value;
 
 use self::error::ResponseError;
 use crate::BoxError;
-use crate::cache::RequestCache;
-use crate::config::RPC_ROUTE;
+use crate::config::{ErrorBody, RPC_ROUTE};
 use crate::jsonrpc_types::{JsonRpcCall, JsonRpcRequest, JsonRpcResult};
-use crate::metrics::Metrics;
 use crate::proxy::constants::JSON_CONTENT_TYPE;
 use crate::proxy::proxy_request::ProxyRequest;
 use crate::proxy::request_url::RequestUrl;
-use crate::proxy::transport;
-use crate::proxy::{CacheStatus, ProxyResponse, response_log};
-use crate::webhook::DynodeBroadcastWebhookClient;
+use crate::proxy::{CacheStatus, ProxyRequestService, ProxyResponse, response_log};
 
 mod cache;
 pub(crate) mod error;
 
-pub struct JsonRpcHandler;
-
-impl JsonRpcHandler {
-    pub async fn forward_request(
-        rpc_request: &JsonRpcRequest,
-        request: &ProxyRequest,
-        cache: &RequestCache,
-        metrics: &Metrics,
-        url: &RequestUrl,
-        client: &Client,
-        forward_headers: &HeaderMap,
-        broadcast_webhook: &DynodeBroadcastWebhookClient,
-        broadcast_providers: &BroadcastProviders,
-    ) -> Result<ProxyResponse, BoxError> {
+impl ProxyRequestService {
+    pub(super) async fn forward_jsonrpc(&self, rpc_request: &JsonRpcRequest, request: &ProxyRequest, url: &RequestUrl, headers: &HeaderMap) -> Result<ProxyResponse, BoxError> {
         match rpc_request {
-            JsonRpcRequest::Single(call) => Self::forward_call(call, request, cache, metrics, url, client, forward_headers, broadcast_webhook, broadcast_providers).await,
-            JsonRpcRequest::Batch(calls) => Self::forward_batch(calls, request, cache, metrics, url, client, forward_headers).await,
+            JsonRpcRequest::Single(call) => self.forward_call(call, request, url, headers).await,
+            JsonRpcRequest::Batch(calls) => self.forward_batch(calls, request, url, headers).await,
         }
     }
 
-    async fn forward_call(
-        call: &JsonRpcCall,
-        request: &ProxyRequest,
-        cache: &RequestCache,
-        metrics: &Metrics,
-        url: &RequestUrl,
-        client: &Client,
-        forward_headers: &HeaderMap,
-        broadcast_webhook: &DynodeBroadcastWebhookClient,
-        broadcast_providers: &BroadcastProviders,
-    ) -> Result<ProxyResponse, BoxError> {
-        let cache_ttl = cache.should_cache_call(&request.chain, call);
+    async fn forward_call(&self, call: &JsonRpcCall, request: &ProxyRequest, url: &RequestUrl, headers: &HeaderMap) -> Result<ProxyResponse, BoxError> {
+        let cache_ttl = self.cache.should_cache_call(&request.chain, call);
         if cache_ttl.is_some()
-            && let Some(response) = cache::get(call, request, cache)
+            && let Some(response) = cache::get(call, request, &self.cache)
         {
-            metrics.add_cache_hit(request.chain.as_ref(), &call.method);
+            self.metrics.add_cache_hit(request.chain.as_ref(), &call.method);
             let request_id = request.id.as_str();
             info_with_fields!("Cache HIT", id = request_id, chain = request.chain.as_ref(), host = request.host.as_str(), method = call.method.as_str());
 
@@ -71,12 +43,13 @@ impl JsonRpcHandler {
             return Ok(ProxyResponse::with_content_type(StatusCode::OK.as_u16(), body, JSON_CONTENT_TYPE).with_proxy_headers(request.id.as_str(), response_latency, CacheStatus::Hit));
         }
         if cache_ttl.is_some() {
-            metrics.add_cache_miss(request.chain.as_ref(), &call.method);
+            self.metrics.add_cache_miss(request.chain.as_ref(), &call.method);
         }
 
-        let (response, response_status, response_body) = Self::send_call_upstream(call, cache_ttl, request, cache, metrics, url, client, forward_headers).await?;
+        let (response, response_status, response_body) = self.send_rpc_call(call, cache_ttl, request, url, headers).await?;
 
-        metrics.add_proxy_upstream_response(request.chain.as_ref(), &call.method, url.url.host_str().unwrap_or_default(), response_status, request.elapsed().as_millis());
+        self.metrics
+            .add_proxy_upstream_response(request.chain.as_ref(), &call.method, url.url.host_str().unwrap_or_default(), response_status, request.elapsed().as_millis());
 
         let request_id = request.id.as_str();
         match &response {
@@ -95,7 +68,15 @@ impl JsonRpcHandler {
                 );
             }
             JsonRpcResult::Error(error_response) => {
-                warn_with_fields!(
+                let body = serde_json::from_slice::<Value>(&response_body).unwrap_or_default();
+                let error = ErrorBody::from(&body);
+                let log = if self.retry_ignore.iter().any(|rule| rule.matches(response_status, &error)) {
+                    info_with_fields_impl
+                } else {
+                    warn_fields_impl
+                };
+                log_with_fields!(
+                    log,
                     "Proxy response",
                     id = request_id,
                     chain = request.chain.as_ref(),
@@ -111,25 +92,25 @@ impl JsonRpcHandler {
             }
         }
 
-        broadcast_webhook.notify_broadcast(request, url, response_status, &response_body, broadcast_providers);
+        self.broadcast_webhook.notify_broadcast(request, url, response_status, &response_body, &self.broadcast_providers);
 
         Ok(ProxyResponse::with_content_type(response_status, response_body, JSON_CONTENT_TYPE).with_proxy_headers(request.id.as_str(), request.elapsed(), CacheStatus::Miss))
     }
 
-    async fn forward_batch(calls: &[JsonRpcCall], request: &ProxyRequest, cache: &RequestCache, metrics: &Metrics, url: &RequestUrl, client: &Client, forward_headers: &HeaderMap) -> Result<ProxyResponse, BoxError> {
+    async fn forward_batch(&self, calls: &[JsonRpcCall], request: &ProxyRequest, url: &RequestUrl, headers: &HeaderMap) -> Result<ProxyResponse, BoxError> {
         let request_ids = calls.iter().map(|call| call.id).collect::<HashSet<_>>();
         let cache_ttls = if request_ids.len() == calls.len() {
-            calls.iter().map(|call| cache.should_cache_call(&request.chain, call)).collect::<Vec<_>>()
+            calls.iter().map(|call| self.cache.should_cache_call(&request.chain, call)).collect::<Vec<_>>()
         } else {
             vec![None; calls.len()]
         };
-        let cached_results = cache::get_many(calls, &cache_ttls, request, cache);
+        let cached_results = cache::get_many(calls, &cache_ttls, request, &self.cache);
         for ((call, ttl), result) in calls.iter().zip(&cache_ttls).zip(&cached_results) {
             if ttl.is_some() {
                 if result.is_some() {
-                    metrics.add_cache_hit(request.chain.as_ref(), &call.method);
+                    self.metrics.add_cache_hit(request.chain.as_ref(), &call.method);
                 } else {
-                    metrics.add_cache_miss(request.chain.as_ref(), &call.method);
+                    self.metrics.add_cache_miss(request.chain.as_ref(), &call.method);
                 }
             }
         }
@@ -142,23 +123,24 @@ impl JsonRpcHandler {
             let results = cached_results.into_iter().flatten().collect::<Vec<_>>();
             (Bytes::from(serde_json::to_vec(&results)?), StatusCode::OK.as_u16(), CacheStatus::Hit)
         } else {
-            let (body, missing_status) = Self::send_upstream(&missing_calls, request, metrics, url, client, forward_headers).await?;
-            let response = Self::single_call_batch_response(&missing_calls, Self::parse_response(missing_status, &body)?);
+            let (body, missing_status) = self.send_rpc(&missing_calls, request, url, headers).await?;
+            let response = single_call_batch_response(&missing_calls, parse_response(missing_status, &body)?);
             let (body, status, cache_status) = if let Value::Array(results) = response {
-                let results = Self::order_batch(&missing_calls, results, missing_status)?;
+                let results = order_batch(&missing_calls, results, missing_status)?;
                 if missing_status == StatusCode::OK.as_u16() {
-                    cache::set_many(&missing_calls, &missing_ttls, &results, request, cache)?;
+                    cache::set_many(&missing_calls, &missing_ttls, &results, request, &self.cache)?;
                 }
                 let cache_status = if cache_hits == 0 { CacheStatus::Miss } else { CacheStatus::Partial };
-                (Bytes::from(serde_json::to_vec(&Self::merge_batch_results(cached_results, results, missing_status)?)?), missing_status, cache_status)
+                (Bytes::from(serde_json::to_vec(&merge_batch_results(cached_results, results, missing_status)?)?), missing_status, cache_status)
             } else if cache_hits > 0 {
-                let (body, status) = Self::send_upstream(calls, request, metrics, url, client, forward_headers).await?;
-                let body = match Self::parse_response(status, &body)? {
-                    Value::Array(results) => Bytes::from(serde_json::to_vec(&Self::order_batch(calls, results, status)?)?),
+                let (body, status) = self.send_rpc(calls, request, url, headers).await?;
+                let body = match parse_response(status, &body)? {
+                    Value::Array(results) => Bytes::from(serde_json::to_vec(&order_batch(calls, results, status)?)?),
                     _ => body,
                 };
                 for call in calls {
-                    metrics.add_proxy_upstream_response(request.chain.as_ref(), &call.method, url.url.host_str().unwrap_or_default(), status, request.elapsed().as_millis());
+                    self.metrics
+                        .add_proxy_upstream_response(request.chain.as_ref(), &call.method, url.url.host_str().unwrap_or_default(), status, request.elapsed().as_millis());
                 }
                 (body, status, CacheStatus::Miss)
             } else {
@@ -166,7 +148,8 @@ impl JsonRpcHandler {
             };
 
             for call in &missing_calls {
-                metrics.add_proxy_upstream_response(request.chain.as_ref(), &call.method, url.url.host_str().unwrap_or_default(), missing_status, request.elapsed().as_millis());
+                self.metrics
+                    .add_proxy_upstream_response(request.chain.as_ref(), &call.method, url.url.host_str().unwrap_or_default(), missing_status, request.elapsed().as_millis());
             }
             (body, status, cache_status)
         };
@@ -189,89 +172,68 @@ impl JsonRpcHandler {
         Ok(ProxyResponse::with_content_type(response_status, response_body, JSON_CONTENT_TYPE).with_proxy_headers(request.id.as_str(), request.elapsed(), cache_status))
     }
 
-    async fn send_upstream<T: Serialize + ?Sized>(data: &T, request: &ProxyRequest, metrics: &Metrics, url: &RequestUrl, client: &Client, headers: &HeaderMap) -> Result<(Bytes, u16), BoxError> {
-        let body = Bytes::from(serde_json::to_vec(data)?);
-        let upstream_request = url.build_request(&request.method, body, headers.clone());
-        let attempt_start = Instant::now();
-        let result = transport::send(client, upstream_request).await;
-        metrics.record_node_upstream(
-            request.chain,
-            url.url.host_str().unwrap_or_default(),
-            RPC_ROUTE,
-            result.as_ref().map_or(StatusCode::BAD_GATEWAY.as_u16(), |response| response.status),
-            attempt_start.elapsed(),
-        );
-        let response = result?;
+    async fn send_rpc<T: Serialize + ?Sized>(&self, data: &T, request: &ProxyRequest, url: &RequestUrl, headers: &HeaderMap) -> Result<(Bytes, u16), BoxError> {
+        let response = self.send_upstream(request, url, Bytes::from(serde_json::to_vec(data)?), headers.clone(), RPC_ROUTE).await?;
         Ok((response.body, response.status))
     }
 
-    async fn send_call_upstream(
-        call: &JsonRpcCall,
-        cache_ttl: Option<Duration>,
-        request: &ProxyRequest,
-        cache: &RequestCache,
-        metrics: &Metrics,
-        url: &RequestUrl,
-        client: &Client,
-        forward_headers: &HeaderMap,
-    ) -> Result<(JsonRpcResult, u16, Bytes), BoxError> {
-        let (body, status) = Self::send_upstream(call, request, metrics, url, client, forward_headers).await?;
-
-        let result = Self::parse_response(status, &body)?;
+    async fn send_rpc_call(&self, call: &JsonRpcCall, cache_ttl: Option<Duration>, request: &ProxyRequest, url: &RequestUrl, headers: &HeaderMap) -> Result<(JsonRpcResult, u16, Bytes), BoxError> {
+        let (body, status) = self.send_rpc(call, request, url, headers).await?;
+        let result = parse_response(status, &body)?;
 
         if status == StatusCode::OK.as_u16()
             && let (JsonRpcResult::Success(success), Some(ttl)) = (&result, cache_ttl)
         {
-            cache::set_result(call, &success.result, ttl, request, cache)?;
+            cache::set_result(call, &success.result, ttl, request, &self.cache)?;
         }
 
         Ok((result, status, body))
     }
+}
 
-    fn single_call_batch_response(calls: &[JsonRpcCall], response: Value) -> Value {
-        match (calls, response) {
-            ([call], Value::Object(object)) if object.get("id").and_then(Value::as_u64) == Some(call.id) => Value::Array(vec![Value::Object(object)]),
-            (_, response) => response,
-        }
+fn single_call_batch_response(calls: &[JsonRpcCall], response: Value) -> Value {
+    match (calls, response) {
+        ([call], Value::Object(object)) if object.get("id").and_then(Value::as_u64) == Some(call.id) => Value::Array(vec![Value::Object(object)]),
+        (_, response) => response,
+    }
+}
+
+fn order_batch(calls: &[JsonRpcCall], results: Vec<Value>, status: u16) -> Result<Vec<Value>, ResponseError> {
+    let request_ids = calls.iter().map(|call| call.id).collect::<HashSet<_>>();
+    if request_ids.len() != calls.len() {
+        return Ok(results);
+    }
+    if results.len() != calls.len() {
+        return Err(ResponseError::InvalidBatch { status, detail: "length" });
     }
 
-    fn order_batch(calls: &[JsonRpcCall], results: Vec<Value>, status: u16) -> Result<Vec<Value>, ResponseError> {
-        let request_ids = calls.iter().map(|call| call.id).collect::<HashSet<_>>();
-        if request_ids.len() != calls.len() {
-            return Ok(results);
-        }
-        if results.len() != calls.len() {
-            return Err(ResponseError::InvalidBatch { status, detail: "length" });
-        }
-
-        let mut results_by_id = results.into_iter().filter_map(|result| result.get("id").and_then(Value::as_u64).map(|id| (id, result))).collect::<HashMap<_, _>>();
-        if results_by_id.len() != calls.len() || !results_by_id.keys().all(|id| request_ids.contains(id)) {
-            return Err(ResponseError::InvalidBatch { status, detail: "ids" });
-        }
-
-        Ok(calls.iter().filter_map(|call| results_by_id.remove(&call.id)).collect())
+    let mut results_by_id = results.into_iter().filter_map(|result| result.get("id").and_then(Value::as_u64).map(|id| (id, result))).collect::<HashMap<_, _>>();
+    if results_by_id.len() != calls.len() || !results_by_id.keys().all(|id| request_ids.contains(id)) {
+        return Err(ResponseError::InvalidBatch { status, detail: "ids" });
     }
 
-    fn merge_batch_results(cached_results: Vec<Option<JsonRpcResult>>, upstream_results: Vec<Value>, status: u16) -> Result<Vec<Value>, BoxError> {
-        let mut upstream_results = upstream_results.into_iter();
-        let results = cached_results
-            .into_iter()
-            .map(|result| -> Result<Value, BoxError> {
-                match result {
-                    Some(result) => Ok(serde_json::to_value(result)?),
-                    None => upstream_results.next().ok_or_else(|| ResponseError::InvalidBatch { status, detail: "partial_length" }.into()),
-                }
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        if upstream_results.next().is_some() {
-            return Err(ResponseError::InvalidBatch { status, detail: "partial_length" }.into());
-        }
-        Ok(results)
-    }
+    Ok(calls.iter().filter_map(|call| results_by_id.remove(&call.id)).collect())
+}
 
-    fn parse_response<T: DeserializeOwned>(status: u16, body: &[u8]) -> Result<T, ResponseError> {
-        serde_json::from_slice(body).map_err(|error| ResponseError::decode(status, error))
+fn merge_batch_results(cached_results: Vec<Option<JsonRpcResult>>, upstream_results: Vec<Value>, status: u16) -> Result<Vec<Value>, BoxError> {
+    let mut upstream_results = upstream_results.into_iter();
+    let results = cached_results
+        .into_iter()
+        .map(|result| -> Result<Value, BoxError> {
+            match result {
+                Some(result) => Ok(serde_json::to_value(result)?),
+                None => upstream_results.next().ok_or_else(|| ResponseError::InvalidBatch { status, detail: "partial_length" }.into()),
+            }
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    if upstream_results.next().is_some() {
+        return Err(ResponseError::InvalidBatch { status, detail: "partial_length" }.into());
     }
+    Ok(results)
+}
+
+fn parse_response<T: DeserializeOwned>(status: u16, body: &[u8]) -> Result<T, ResponseError> {
+    serde_json::from_slice(body).map_err(|error| ResponseError::decode(status, error))
 }
 
 #[cfg(test)]
@@ -284,20 +246,20 @@ mod tests {
     #[test]
     fn test_parse_response_preserves_failure_status_and_excludes_body() {
         for (status, expected_reason) in [(500, "status=500"), (429, "status=429"), (200, "response_decode")] {
-            let error = JsonRpcHandler::parse_response::<JsonRpcResult>(status, b"<html>https://node.example/secret-key</html>").unwrap_err();
+            let error = parse_response::<JsonRpcResult>(status, b"<html>https://node.example/secret-key</html>").unwrap_err();
             assert_eq!(FailureReason::from_error(&error).to_string(), expected_reason);
             assert_eq!(error.to_string(), format!("response_decode status={status} category=syntax line=1 column=1"));
         }
 
-        let error = JsonRpcHandler::parse_response::<JsonRpcResult>(200, br#"{"credential":"secret-key"}"#).unwrap_err();
+        let error = parse_response::<JsonRpcResult>(200, br#"{"credential":"secret-key"}"#).unwrap_err();
         assert_eq!(FailureReason::from_error(&error).to_string(), "response_decode");
         assert_eq!(error.to_string(), "response_decode status=200 category=data line=0 column=0");
 
-        let error = JsonRpcHandler::parse_response::<Value>(429, b"Too many requests").unwrap_err();
+        let error = parse_response::<Value>(429, b"Too many requests").unwrap_err();
         assert_eq!(FailureReason::from_error(&error).to_string(), "status=429");
         assert_eq!(FailureReason::error_detail(&error), "response_decode status=429 category=syntax line=1 column=1");
 
-        let response: JsonRpcResult = JsonRpcHandler::parse_response(200, br#"{"jsonrpc":"2.0","id":1,"result":"0x12"}"#).unwrap();
+        let response: JsonRpcResult = parse_response(200, br#"{"jsonrpc":"2.0","id":1,"result":"0x12"}"#).unwrap();
         assert_eq!(serde_json::to_value(response).unwrap(), json!({ "jsonrpc": "2.0", "id": 1, "result": "0x12" }));
     }
 
@@ -306,11 +268,11 @@ mod tests {
         let calls = vec![JsonRpcCall::mock(1, "eth_call")];
         let result = json!({ "jsonrpc": "2.0", "id": 1, "result": "0x12" });
 
-        assert_eq!(JsonRpcHandler::single_call_batch_response(&calls, result.clone()), json!([result]));
-        assert_eq!(JsonRpcHandler::single_call_batch_response(&calls, json!([result])), json!([result]));
+        assert_eq!(single_call_batch_response(&calls, result.clone()), json!([result]));
+        assert_eq!(single_call_batch_response(&calls, json!([result])), json!([result]));
 
         let batch_error = json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32600, "message": "invalid request" } });
-        assert_eq!(JsonRpcHandler::single_call_batch_response(&calls, batch_error.clone()), batch_error);
+        assert_eq!(single_call_batch_response(&calls, batch_error.clone()), batch_error);
     }
 
     #[test]
@@ -331,15 +293,15 @@ mod tests {
             "id": 7
         });
 
-        let ordered = JsonRpcHandler::order_batch(&calls, vec![failed.clone(), cached.clone()], 200).unwrap();
+        let ordered = order_batch(&calls, vec![failed.clone(), cached.clone()], 200).unwrap();
         assert_eq!(ordered, vec![cached, failed]);
 
         let duplicate = vec![json!({ "jsonrpc": "2.0", "result": "first", "id": 7 }), json!({ "jsonrpc": "2.0", "result": "second", "id": 7 })];
-        let error = JsonRpcHandler::order_batch(&calls, duplicate, 200).unwrap_err();
+        let error = order_batch(&calls, duplicate, 200).unwrap_err();
         assert_eq!(FailureReason::from_error(&error).to_string(), "invalid_rpc_batch");
         assert_eq!(error.to_string(), "invalid_rpc_batch status=200 detail=ids");
 
-        let error = JsonRpcHandler::order_batch(&calls, Vec::new(), 429).unwrap_err();
+        let error = order_batch(&calls, Vec::new(), 429).unwrap_err();
         assert_eq!(FailureReason::from_error(&error).to_string(), "status=429");
         assert_eq!(FailureReason::error_detail(&error), "invalid_rpc_batch status=429 detail=length");
     }
@@ -363,7 +325,7 @@ mod tests {
         }))
         .unwrap();
 
-        let merged = JsonRpcHandler::merge_batch_results(vec![Some(cached), None], vec![upstream], 200).unwrap();
+        let merged = merge_batch_results(vec![Some(cached), None], vec![upstream], 200).unwrap();
 
         assert_eq!(
             serde_json::to_value(merged).unwrap(),
@@ -380,7 +342,7 @@ mod tests {
                 }
             ])
         );
-        let error = JsonRpcHandler::merge_batch_results(vec![None], Vec::new(), 200).unwrap_err();
+        let error = merge_batch_results(vec![None], Vec::new(), 200).unwrap_err();
         assert_eq!(FailureReason::from_error(error.as_ref()).to_string(), "invalid_rpc_batch");
         assert_eq!(error.to_string(), "invalid_rpc_batch status=200 detail=partial_length");
     }

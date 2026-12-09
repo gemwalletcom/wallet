@@ -46,6 +46,7 @@ impl ProxyRequestService {
             headers_config,
             DynodeBroadcastWebhookClient::disabled(),
             Arc::new(BroadcastProviders::from_chains([Chain::Ethereum])),
+            Vec::new(),
         )
     }
 }

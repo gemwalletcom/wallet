@@ -19,6 +19,6 @@ pub use domain::ChainConfig;
 pub use loader::load_config;
 pub use metrics::MetricsConfig;
 pub use monitoring::{ChainMonitoringConfig, FailureTriggerConfig, MonitoringConfig};
-pub use retry::{ErrorMatcherConfig, RetryConfig};
+pub use retry::{ErrorBody, ErrorMatcherConfig, RetryConfig};
 pub use settings::{ChainsConfig, Config, HeadersConfig, RequestConfig, RoutesConfig, ServerConfig, UpstreamRequestConfig, WebhookConfig};
 pub use url::{Override, Url};
