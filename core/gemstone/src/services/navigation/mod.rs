@@ -1,3 +1,4 @@
+pub mod model;
 pub mod rules;
 #[cfg(test)]
 pub(crate) mod testkit;

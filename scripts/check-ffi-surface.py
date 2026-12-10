@@ -26,7 +26,6 @@ TEST_MARKERS = ["/Tests/", "/TestKit/", "/src/test/", "/src/androidTest/", "/tes
 EXPORT = re.compile(r"#\[uniffi::export\]\s*\n\s*((?:pub(?:\([^)]*\))? )?(?:async )?fn (\w+)|impl (\w+) \{)")
 METHOD = re.compile(r"^    (?:pub(?:\([^)]*\))? )?(?:async )?fn (\w+)", re.MULTILINE)
 CALL = re.compile(r"(\bfunc\s+|\bfun\s+)?\b([a-z][A-Za-z0-9]*)\(")
-REFERENCE = re.compile(r"::([a-z][A-Za-z0-9]*)\b")
 DOUBLE = "a test double answers it as Core does"
 ALLOWED = {
     "GemKeystore.create_store": "VM181",
@@ -101,11 +100,11 @@ def callers():
         in_tests = any(marker in relative for marker in TEST_MARKERS)
         lines = path.read_text(errors="ignore").splitlines()
         for index, line in enumerate(lines):
-            names = [match.group(2) for match in CALL.finditer(line) if not match.group(1)]
-            names += REFERENCE.findall(line)
-            for name in names:
+            for match in CALL.finditer(line):
+                if match.group(1):
+                    continue
                 kind = "test" if in_tests else "preview" if is_preview(lines, index) else "app"
-                found.setdefault(name, set()).add(kind)
+                found.setdefault(match.group(2), set()).add(kind)
     return found
 
 
