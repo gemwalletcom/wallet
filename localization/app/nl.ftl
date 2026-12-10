@@ -460,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Geen persoon, website of app
 private_key_export_reminder_no_recovery_title = Wij kunnen een diefstal niet terugdraaien
 private_key_export_reminder_no_recovery_subtitle = Als iemand uw tegoed meeneemt, kan het niet worden teruggegeven.
 private_key_scope_shared = Deze sleutel beheert ook uw accounts op de netwerken %@.
-private_key_accounts_info = Uw geheime zin maakt al een back-up van deze accounts. Exporteer alleen een sleutel om één account in een andere portemonnee te gebruiken.
+private_key_accounts_info = Uw geheime zin maakt al een back-up van deze accounts. Exporteer alleen een sleutel om één account in een andere portemonnee te gebruiken. Een account dat is geüpgraded naar een kwantumveilige sleutel heeft in plaats daarvan uw geheime zin nodig.
 
 # Social
 

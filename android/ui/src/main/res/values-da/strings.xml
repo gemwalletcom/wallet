@@ -391,7 +391,7 @@
   <string name="private_key_export_reminder_no_recovery_title">Vi kan ikke omgøre et tyveri</string>
   <string name="private_key_export_reminder_no_recovery_subtitle">Hvis nogen tager dine midler, kan de ikke returneres.</string>
   <string name="private_key_scope_shared">Denne nøgle styrer også dine konti på netværkene %1$s.</string>
-  <string name="private_key_accounts_info">Din hemmelige sætning sikkerhedskopierer allerede disse konti. Eksportér kun en nøgle for at bruge én konto i en anden tegnebog.</string>
+  <string name="private_key_accounts_info">Din hemmelige sætning sikkerhedskopierer allerede disse konti. Eksportér kun en nøgle for at bruge én konto i en anden tegnebog. En konto, der er opgraderet til en kvantesikker nøgle, kræver i stedet din hemmelige sætning.</string>
   <string name="social_x">X (tidligere Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>

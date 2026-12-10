@@ -391,7 +391,7 @@
   <string name="private_key_export_reminder_no_recovery_title">Ми не можемо скасувати крадіжку</string>
   <string name="private_key_export_reminder_no_recovery_subtitle">Якщо хтось забере ваші кошти, повернути їх буде неможливо.</string>
   <string name="private_key_scope_shared">Цей ключ також керує вашими обліковими записами в мережах %1$s.</string>
-  <string name="private_key_accounts_info">Ваша секретна фраза вже є резервною копією цих облікових записів. Експортуйте ключ, лише щоб використати один обліковий запис в іншому гаманці.</string>
+  <string name="private_key_accounts_info">Ваша секретна фраза вже є резервною копією цих облікових записів. Експортуйте ключ, лише щоб використати один обліковий запис в іншому гаманці. Обліковий запис, оновлений до ключа, стійкого до квантових комп’ютерів, натомість потребує вашої секретної фрази.</string>
   <string name="social_x">X (раніше Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>

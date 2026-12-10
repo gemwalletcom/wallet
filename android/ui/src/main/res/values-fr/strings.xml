@@ -391,7 +391,7 @@
   <string name="private_key_export_reminder_no_recovery_title">Nous ne pouvons pas annuler un vol</string>
   <string name="private_key_export_reminder_no_recovery_subtitle">Si quelqu\'un prend vos fonds, ils ne peuvent pas être restitués.</string>
   <string name="private_key_scope_shared">Cette clé contrôle aussi vos comptes sur les réseaux %1$s.</string>
-  <string name="private_key_accounts_info">Votre phrase secrète sauvegarde déjà ces comptes. Exportez une clé uniquement pour utiliser un compte dans un autre portefeuille.</string>
+  <string name="private_key_accounts_info">Votre phrase secrète sauvegarde déjà ces comptes. Exportez une clé uniquement pour utiliser un compte dans un autre portefeuille. Un compte mis à niveau vers une clé résistante aux ordinateurs quantiques nécessite votre phrase secrète à la place.</string>
   <string name="social_x">X (anciennement Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>

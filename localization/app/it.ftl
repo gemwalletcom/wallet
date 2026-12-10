@@ -460,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Nessuna persona, sito web o 
 private_key_export_reminder_no_recovery_title = Non possiamo annullare un furto
 private_key_export_reminder_no_recovery_subtitle = Se qualcuno prende i tuoi fondi, non possono essere restituiti.
 private_key_scope_shared = Questa chiave controlla anche i tuoi account sulle reti %@.
-private_key_accounts_info = La tua frase segreta fa già il backup di questi account. Esporta una chiave solo per usare un account in un altro portafoglio.
+private_key_accounts_info = La tua frase segreta fa già il backup di questi account. Esporta una chiave solo per usare un account in un altro portafoglio. Un account aggiornato a una chiave resistente ai computer quantistici richiede invece la tua frase segreta.
 
 # Social
 

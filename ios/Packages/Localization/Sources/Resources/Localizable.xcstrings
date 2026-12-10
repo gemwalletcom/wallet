@@ -71059,187 +71059,187 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "عبارتك السرية تحتفظ بنسخة احتياطية من هذه الحسابات بالفعل. صدّر مفتاحًا فقط لاستخدام حساب واحد في محفظة أخرى."
+            "value": "عبارتك السرية تحتفظ بنسخة احتياطية من هذه الحسابات بالفعل. صدّر مفتاحًا فقط لاستخدام حساب واحد في محفظة أخرى. الحساب الذي تمت ترقيته إلى مفتاح آمن من الحوسبة الكمومية يحتاج إلى عبارتك السرية بدلًا من ذلك."
           }
         },
         "bn": {
           "stringUnit": {
             "state": "translated",
-            "value": "আপনার গোপন বাক্যাংশ ইতিমধ্যে এই অ্যাকাউন্টগুলোর ব্যাকআপ রাখে। শুধু অন্য ওয়ালেটে একটি অ্যাকাউন্ট ব্যবহার করতে কী এক্সপোর্ট করুন।"
+            "value": "আপনার গোপন বাক্যাংশ ইতিমধ্যে এই অ্যাকাউন্টগুলোর ব্যাকআপ রাখে। শুধু অন্য ওয়ালেটে একটি অ্যাকাউন্ট ব্যবহার করতে কী এক্সপোর্ট করুন। কোয়ান্টাম-নিরাপদ কী-তে আপগ্রেড করা অ্যাকাউন্টের জন্য এর বদলে আপনার গোপন বাক্যাংশ প্রয়োজন।"
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vaše tajná fráze už tyto účty zálohuje. Klíč exportujte, jen pokud chcete jeden účet použít v jiné peněžence."
+            "value": "Vaše tajná fráze už tyto účty zálohuje. Klíč exportujte, jen pokud chcete jeden účet použít v jiné peněžence. Účet vylepšený na klíč odolný vůči kvantovým počítačům místo toho vyžaduje vaši tajnou frázi."
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Din hemmelige sætning sikkerhedskopierer allerede disse konti. Eksportér kun en nøgle for at bruge én konto i en anden tegnebog."
+            "value": "Din hemmelige sætning sikkerhedskopierer allerede disse konti. Eksportér kun en nøgle for at bruge én konto i en anden tegnebog. En konto, der er opgraderet til en kvantesikker nøgle, kræver i stedet din hemmelige sætning."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ihre geheime Phrase sichert diese Konten bereits. Exportieren Sie einen Schlüssel nur, um ein Konto in einer anderen Wallet zu nutzen."
+            "value": "Ihre geheime Phrase sichert diese Konten bereits. Exportieren Sie einen Schlüssel nur, um ein Konto in einer anderen Wallet zu nutzen. Für ein Konto, das auf einen quantensicheren Schlüssel aktualisiert wurde, benötigen Sie stattdessen Ihre geheime Phrase."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your Secret Phrase already backs up these accounts. Export a key only to use one account in another wallet."
+            "value": "Your Secret Phrase already backs up these accounts. Export a key only to use one account in another wallet. An account upgraded to a quantum-safe key needs your Secret Phrase instead."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu Frase Secreta ya respalda estas cuentas. Exporta una clave solo para usar una cuenta en otra billetera."
+            "value": "Tu Frase Secreta ya respalda estas cuentas. Exporta una clave solo para usar una cuenta en otra billetera. Una cuenta mejorada a una clave resistente a la computación cuántica necesita tu Frase Secreta en su lugar."
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "عبارت مخفی شما از قبل از این حساب‌ها پشتیبان دارد. فقط برای استفاده از یک حساب در کیف پول دیگر، کلید را خروجی بگیرید."
+            "value": "عبارت مخفی شما از قبل از این حساب‌ها پشتیبان دارد. فقط برای استفاده از یک حساب در کیف پول دیگر، کلید را خروجی بگیرید. حسابی که به کلید مقاوم در برابر رایانش کوانتومی ارتقا یافته، به‌جای آن به عبارت مخفی شما نیاز دارد."
           }
         },
         "fil": {
           "stringUnit": {
             "state": "translated",
-            "value": "Naka-back up na ang mga account na ito sa iyong Lihim na Parirala. Mag-export lang ng susi para gamitin ang isang account sa ibang wallet."
+            "value": "Naka-back up na ang mga account na ito sa iyong Lihim na Parirala. Mag-export lang ng susi para gamitin ang isang account sa ibang wallet. Ang account na na-upgrade sa quantum-safe na key ay nangangailangan ng iyong Lihim na Parirala sa halip."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Votre phrase secrète sauvegarde déjà ces comptes. Exportez une clé uniquement pour utiliser un compte dans un autre portefeuille."
+            "value": "Votre phrase secrète sauvegarde déjà ces comptes. Exportez une clé uniquement pour utiliser un compte dans un autre portefeuille. Un compte mis à niveau vers une clé résistante aux ordinateurs quantiques nécessite votre phrase secrète à la place."
           }
         },
         "ha": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kalmar sirrinku ta riga ta adana waɗannan asusun. Fitar da maɓalli kawai don amfani da asusu ɗaya a wata walat."
+            "value": "Kalmar sirrinku ta riga ta adana waɗannan asusun. Fitar da maɓalli kawai don amfani da asusu ɗaya a wata walat. Asusun da aka inganta zuwa maɓalli mai jure kwamfutocin quantum yana buƙatar kalmar sirrinku maimakon haka."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "הביטוי הסודי שלך כבר מגבה את החשבונות האלה. ייצא מפתח רק כדי להשתמש בחשבון אחד בארנק אחר."
+            "value": "הביטוי הסודי שלך כבר מגבה את החשבונות האלה. ייצא מפתח רק כדי להשתמש בחשבון אחד בארנק אחר. חשבון ששודרג למפתח עמיד למחשוב קוונטי דורש במקום זאת את הביטוי הסודי שלך."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "आपका गुप्त वाक्यांश इन खातों का पहले से बैकअप रखता है। किसी दूसरे वॉलेट में एक खाता इस्तेमाल करने के लिए ही कुंजी एक्सपोर्ट करें।"
+            "value": "आपका गुप्त वाक्यांश इन खातों का पहले से बैकअप रखता है। किसी दूसरे वॉलेट में एक खाता इस्तेमाल करने के लिए ही कुंजी एक्सपोर्ट करें। क्वांटम-सुरक्षित कुंजी में अपग्रेड किए गए खाते के लिए इसके बजाय आपका गुप्त वाक्यांश चाहिए।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frasa Rahasia Anda sudah mencadangkan akun-akun ini. Ekspor kunci hanya untuk memakai satu akun di dompet lain."
+            "value": "Frasa Rahasia Anda sudah mencadangkan akun-akun ini. Ekspor kunci hanya untuk memakai satu akun di dompet lain. Akun yang ditingkatkan ke kunci yang aman dari komputer kuantum memerlukan Frasa Rahasia Anda sebagai gantinya."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La tua frase segreta fa già il backup di questi account. Esporta una chiave solo per usare un account in un altro portafoglio."
+            "value": "La tua frase segreta fa già il backup di questi account. Esporta una chiave solo per usare un account in un altro portafoglio. Un account aggiornato a una chiave resistente ai computer quantistici richiede invece la tua frase segreta."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "これらのアカウントはリカバリーフレーズですでにバックアップされています。キーのエクスポートは、別のウォレットで1つのアカウントを使う場合のみ行ってください。"
+            "value": "これらのアカウントはリカバリーフレーズですでにバックアップされています。キーのエクスポートは、別のウォレットで1つのアカウントを使う場合のみ行ってください。量子コンピュータに耐性のある鍵にアップグレードしたアカウントには、代わりにリカバリーフレーズが必要です。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "비밀 문구로 이미 이 계정들이 백업되어 있습니다. 다른 지갑에서 계정 하나를 사용할 때만 키를 내보내세요."
+            "value": "비밀 문구로 이미 이 계정들이 백업되어 있습니다. 다른 지갑에서 계정 하나를 사용할 때만 키를 내보내세요. 양자 내성 키로 업그레이드한 계정은 대신 비밀 문구가 필요합니다."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frasa Rahsia anda sudah menyandarkan akaun ini. Eksport kunci hanya untuk menggunakan satu akaun dalam dompet lain."
+            "value": "Frasa Rahsia anda sudah menyandarkan akaun ini. Eksport kunci hanya untuk menggunakan satu akaun dalam dompet lain. Akaun yang dinaik taraf kepada kunci yang selamat daripada komputer kuantum memerlukan Frasa Rahsia anda sebagai ganti."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uw geheime zin maakt al een back-up van deze accounts. Exporteer alleen een sleutel om één account in een andere portemonnee te gebruiken."
+            "value": "Uw geheime zin maakt al een back-up van deze accounts. Exporteer alleen een sleutel om één account in een andere portemonnee te gebruiken. Een account dat is geüpgraded naar een kwantumveilige sleutel heeft in plaats daarvan uw geheime zin nodig."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Twoje tajne zdanie już tworzy kopię zapasową tych kont. Eksportuj klucz tylko, aby użyć jednego konta w innym portfelu."
+            "value": "Twoje tajne zdanie już tworzy kopię zapasową tych kont. Eksportuj klucz tylko, aby użyć jednego konta w innym portfelu. Konto uaktualnione do klucza odpornego na komputery kwantowe wymaga zamiast tego Twojego tajnego zdania."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sua frase secreta já faz backup destas contas. Exporte uma chave apenas para usar uma conta em outra carteira."
+            "value": "Sua frase secreta já faz backup destas contas. Exporte uma chave apenas para usar uma conta em outra carteira. Uma conta atualizada para uma chave resistente à computação quântica precisa, em vez disso, da sua frase secreta."
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Expresia ta secretă face deja backup acestor conturi. Exportă o cheie doar pentru a folosi un cont într-un alt portofel."
+            "value": "Expresia ta secretă face deja backup acestor conturi. Exportă o cheie doar pentru a folosi un cont într-un alt portofel. Un cont actualizat la o cheie rezistentă la calculatoarele cuantice are nevoie în schimb de expresia ta secretă."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ваша секретная фраза уже служит резервной копией этих аккаунтов. Экспортируйте ключ, только чтобы использовать один аккаунт в другом кошельке."
+            "value": "Ваша секретная фраза уже служит резервной копией этих аккаунтов. Экспортируйте ключ, только чтобы использовать один аккаунт в другом кошельке. Аккаунту, обновлённому до ключа, устойчивого к квантовым компьютерам, вместо этого нужна ваша секретная фраза."
           }
         },
         "sw": {
           "stringUnit": {
             "state": "translated",
-            "value": "Maneno yako ya siri tayari yanahifadhi akaunti hizi. Hamisha ufunguo tu ili kutumia akaunti moja kwenye pochi nyingine."
+            "value": "Maneno yako ya siri tayari yanahifadhi akaunti hizi. Hamisha ufunguo tu ili kutumia akaunti moja kwenye pochi nyingine. Akaunti iliyopandishwa daraja hadi ufunguo salama dhidi ya kompyuta za quantum inahitaji maneno yako ya siri badala yake."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "วลีลับของคุณสำรองบัญชีเหล่านี้ไว้แล้ว ส่งออกคีย์เฉพาะเมื่อต้องการใช้บัญชีเดียวในกระเป๋าเงินอื่น"
+            "value": "วลีลับของคุณสำรองบัญชีเหล่านี้ไว้แล้ว ส่งออกคีย์เฉพาะเมื่อต้องการใช้บัญชีเดียวในกระเป๋าเงินอื่น บัญชีที่อัปเกรดเป็นคีย์ที่ทนทานต่อคอมพิวเตอร์ควอนตัมต้องใช้วลีลับของคุณแทน"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gizli İfadeniz bu hesapları zaten yedekliyor. Anahtarı yalnızca bir hesabı başka bir cüzdanda kullanmak için dışa aktarın."
+            "value": "Gizli İfadeniz bu hesapları zaten yedekliyor. Anahtarı yalnızca bir hesabı başka bir cüzdanda kullanmak için dışa aktarın. Kuantum bilgisayarlara dayanıklı bir anahtara yükseltilen hesap için bunun yerine Gizli İfadeniz gerekir."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ваша секретна фраза вже є резервною копією цих облікових записів. Експортуйте ключ, лише щоб використати один обліковий запис в іншому гаманці."
+            "value": "Ваша секретна фраза вже є резервною копією цих облікових записів. Експортуйте ключ, лише щоб використати один обліковий запис в іншому гаманці. Обліковий запис, оновлений до ключа, стійкого до квантових комп’ютерів, натомість потребує вашої секретної фрази."
           }
         },
         "ur": {
           "stringUnit": {
             "state": "translated",
-            "value": "آپ کا خفیہ جملہ پہلے ہی ان اکاؤنٹس کا بیک اپ ہے۔ کسی اور والیٹ میں ایک اکاؤنٹ استعمال کرنے کے لیے ہی کلید ایکسپورٹ کریں۔"
+            "value": "آپ کا خفیہ جملہ پہلے ہی ان اکاؤنٹس کا بیک اپ ہے۔ کسی اور والیٹ میں ایک اکاؤنٹ استعمال کرنے کے لیے ہی کلید ایکسپورٹ کریں۔ کوانٹم سے محفوظ کلید پر اپ گریڈ کیے گئے اکاؤنٹ کے لیے اس کے بجائے آپ کا خفیہ جملہ درکار ہے۔"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cụm từ bí mật của bạn đã sao lưu các tài khoản này. Chỉ xuất khóa để dùng một tài khoản trong ví khác."
+            "value": "Cụm từ bí mật của bạn đã sao lưu các tài khoản này. Chỉ xuất khóa để dùng một tài khoản trong ví khác. Tài khoản đã nâng cấp lên khóa an toàn trước máy tính lượng tử thì cần dùng cụm từ bí mật của bạn."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "助记词已经备份了这些账户。只有需要在其他钱包中使用某个账户时，才导出私钥。"
+            "value": "助记词已经备份了这些账户。只有需要在其他钱包中使用某个账户时，才导出私钥。已升级为抗量子密钥的账户需要改用助记词。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "助記詞已經備份了這些帳戶。只有需要在其他錢包中使用某個帳戶時，才匯出私鑰。"
+            "value": "助記詞已經備份了這些帳戶。只有需要在其他錢包中使用某個帳戶時，才匯出私鑰。已升級為抗量子金鑰的帳戶需要改用助記詞。"
           }
         }
       }

@@ -460,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Hakuna mtu, tovuti, au progr
 private_key_export_reminder_no_recovery_title = Hatuwezi Kubatilisha Wizi
 private_key_export_reminder_no_recovery_subtitle = Mtu akichukua fedha zako, haziwezi kurejeshwa.
 private_key_scope_shared = Ufunguo huu pia unadhibiti akaunti zako kwenye mitandao ya %@.
-private_key_accounts_info = Maneno yako ya siri tayari yanahifadhi akaunti hizi. Hamisha ufunguo tu ili kutumia akaunti moja kwenye pochi nyingine.
+private_key_accounts_info = Maneno yako ya siri tayari yanahifadhi akaunti hizi. Hamisha ufunguo tu ili kutumia akaunti moja kwenye pochi nyingine. Akaunti iliyopandishwa daraja hadi ufunguo salama dhidi ya kompyuta za quantum inahitaji maneno yako ya siri badala yake.
 
 # Social
 

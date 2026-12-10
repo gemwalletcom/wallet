@@ -460,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Babu mutum, gidan yanar gizo
 private_key_export_reminder_no_recovery_title = Ba Za Mu Iya Mayar Da Abin Da Aka Sace Ba
 private_key_export_reminder_no_recovery_subtitle = Idan wani ya kwashe kuɗinku, ba za a iya dawo da su ba.
 private_key_scope_shared = Wannan maɓalli kuma yana sarrafa asusunku a hanyoyin sadarwa na %@.
-private_key_accounts_info = Kalmar sirrinku ta riga ta adana waɗannan asusun. Fitar da maɓalli kawai don amfani da asusu ɗaya a wata walat.
+private_key_accounts_info = Kalmar sirrinku ta riga ta adana waɗannan asusun. Fitar da maɓalli kawai don amfani da asusu ɗaya a wata walat. Asusun da aka inganta zuwa maɓalli mai jure kwamfutocin quantum yana buƙatar kalmar sirrinku maimakon haka.
 
 # Social
 

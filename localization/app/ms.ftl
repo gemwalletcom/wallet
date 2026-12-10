@@ -460,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Tiada orang, laman web atau 
 private_key_export_reminder_no_recovery_title = Kami Tidak Dapat Membatalkan Kecurian
 private_key_export_reminder_no_recovery_subtitle = Jika seseorang mengambil dana anda, ia tidak boleh dikembalikan.
 private_key_scope_shared = Kunci ini juga mengawal akaun anda di rangkaian %@.
-private_key_accounts_info = Frasa Rahsia anda sudah menyandarkan akaun ini. Eksport kunci hanya untuk menggunakan satu akaun dalam dompet lain.
+private_key_accounts_info = Frasa Rahsia anda sudah menyandarkan akaun ini. Eksport kunci hanya untuk menggunakan satu akaun dalam dompet lain. Akaun yang dinaik taraf kepada kunci yang selamat daripada komputer kuantum memerlukan Frasa Rahsia anda sebagai ganti.
 
 # Social
 

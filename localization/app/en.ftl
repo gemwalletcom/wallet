@@ -845,8 +845,8 @@ private_key_export_reminder_no_recovery_title = We Can't Reverse a Theft
 private_key_export_reminder_no_recovery_subtitle = If someone takes your funds, they can't be returned.
 # Used on the private key reveal screen when the key also controls accounts on other networks. %@ is EVM or a comma-separated list of network names, for example Osmosis, Celestia.
 private_key_scope_shared = This key also controls your accounts on the %@ networks.
-# Used in the neutral info card above the account list where the user picks which network's private key to reveal.
-private_key_accounts_info = Your Secret Phrase already backs up these accounts. Export a key only to use one account in another wallet.
+# Used in the neutral info card above the account list where the user picks which network's private key to reveal. The last sentence is for an account moved to a post-quantum key (see banner_account_upgrade_description): its exported private key no longer signs for it, only the key derived from the Secret Phrase does.
+private_key_accounts_info = Your Secret Phrase already backs up these accounts. Export a key only to use one account in another wallet. An account upgraded to a quantum-safe key needs your Secret Phrase instead.
 
 # Social
 

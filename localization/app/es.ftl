@@ -460,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Ninguna persona, sitio web n
 private_key_export_reminder_no_recovery_title = No podemos revertir un robo
 private_key_export_reminder_no_recovery_subtitle = Si alguien se lleva tus fondos, no se pueden devolver.
 private_key_scope_shared = Esta clave también controla tus cuentas en las redes %@.
-private_key_accounts_info = Tu Frase Secreta ya respalda estas cuentas. Exporta una clave solo para usar una cuenta en otra billetera.
+private_key_accounts_info = Tu Frase Secreta ya respalda estas cuentas. Exporta una clave solo para usar una cuenta en otra billetera. Una cuenta mejorada a una clave resistente a la computación cuántica necesita tu Frase Secreta en su lugar.
 
 # Social
 

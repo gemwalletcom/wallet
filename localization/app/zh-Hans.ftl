@@ -460,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = 任何人、网站或应用�
 private_key_export_reminder_no_recovery_title = 被盗资金无法追回
 private_key_export_reminder_no_recovery_subtitle = 资金一旦被他人转走，将无法退回。
 private_key_scope_shared = 此私钥同时控制您在 %@ 网络上的账户。
-private_key_accounts_info = 助记词已经备份了这些账户。只有需要在其他钱包中使用某个账户时，才导出私钥。
+private_key_accounts_info = 助记词已经备份了这些账户。只有需要在其他钱包中使用某个账户时，才导出私钥。已升级为抗量子密钥的账户需要改用助记词。
 
 # Social
 

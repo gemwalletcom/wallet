@@ -1084,8 +1084,8 @@ public enum Localized {
     }
   }
   public enum PrivateKey {
-    /// Your Secret Phrase already backs up these accounts. Export a key only to use one account in another wallet.
-    public static let accountsInfo = Localized.tr("Localizable", "private_key.accounts_info", fallback: "Your Secret Phrase already backs up these accounts. Export a key only to use one account in another wallet.")
+    /// Your Secret Phrase already backs up these accounts. Export a key only to use one account in another wallet. An account upgraded to a quantum-safe key needs your Secret Phrase instead.
+    public static let accountsInfo = Localized.tr("Localizable", "private_key.accounts_info", fallback: "Your Secret Phrase already backs up these accounts. Export a key only to use one account in another wallet. An account upgraded to a quantum-safe key needs your Secret Phrase instead.")
     public enum DoNotShare {
       /// If someone has your private key they will have full control of this account!
       public static let description = Localized.tr("Localizable", "private_key.do_not_share.description", fallback: "If someone has your private key they will have full control of this account!")

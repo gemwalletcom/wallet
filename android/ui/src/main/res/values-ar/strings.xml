@@ -391,7 +391,7 @@
   <string name="private_key_export_reminder_no_recovery_title">لا يمكننا التراجع عن السرقة</string>
   <string name="private_key_export_reminder_no_recovery_subtitle">إذا أخذ أحدٌ أموالك، فلا يمكن إرجاعها.</string>
   <string name="private_key_scope_shared">يتحكم هذا المفتاح أيضًا في حساباتك على شبكات %1$s.</string>
-  <string name="private_key_accounts_info">عبارتك السرية تحتفظ بنسخة احتياطية من هذه الحسابات بالفعل. صدّر مفتاحًا فقط لاستخدام حساب واحد في محفظة أخرى.</string>
+  <string name="private_key_accounts_info">عبارتك السرية تحتفظ بنسخة احتياطية من هذه الحسابات بالفعل. صدّر مفتاحًا فقط لاستخدام حساب واحد في محفظة أخرى. الحساب الذي تمت ترقيته إلى مفتاح آمن من الحوسبة الكمومية يحتاج إلى عبارتك السرية بدلًا من ذلك.</string>
   <string name="social_x">X (تويتر سابقًا)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>

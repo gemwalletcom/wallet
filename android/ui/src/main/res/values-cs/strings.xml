@@ -391,7 +391,7 @@
   <string name="private_key_export_reminder_no_recovery_title">Krádež nemůžeme vrátit zpět</string>
   <string name="private_key_export_reminder_no_recovery_subtitle">Pokud vám někdo vezme prostředky, nelze je vrátit.</string>
   <string name="private_key_scope_shared">Tento klíč ovládá také vaše účty v sítích %1$s.</string>
-  <string name="private_key_accounts_info">Vaše tajná fráze už tyto účty zálohuje. Klíč exportujte, jen pokud chcete jeden účet použít v jiné peněžence.</string>
+  <string name="private_key_accounts_info">Vaše tajná fráze už tyto účty zálohuje. Klíč exportujte, jen pokud chcete jeden účet použít v jiné peněžence. Účet vylepšený na klíč odolný vůči kvantovým počítačům místo toho vyžaduje vaši tajnou frázi.</string>
   <string name="social_x">X (dříve Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>
