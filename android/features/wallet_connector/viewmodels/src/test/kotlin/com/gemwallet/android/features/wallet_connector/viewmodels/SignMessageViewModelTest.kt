@@ -30,7 +30,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import uniffi.gemstone.GemSignMessageServiceInterface
-import uniffi.gemstone.InternalException
+import uniffi.InternalException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SignMessageViewModelTest {

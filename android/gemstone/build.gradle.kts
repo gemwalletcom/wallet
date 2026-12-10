@@ -10,8 +10,6 @@ val generatedKotlinDir = gemstoneSrc.resolve("main/java")
 val isRelease = System.getenv("BUILD_MODE") == "release"
 val cargoBuildFlag = if (isRelease) "--release" else ""
 val gemstoneHostLibrary = rootProject.extra["gemstoneHostLibrary"] as File
-val kotlinJni = providers.environmentVariable("GEMSTONE_KOTLIN_JNI").orNull == "true"
-val bindingsSrc = projectDir.resolve(if (kotlinJni) "src/jni" else "src/jna")
 
 apply(from = "$rootDir/gradle/channels.gradle.kts")
 
@@ -32,26 +30,18 @@ android {
     ndkVersion = libs.versions.androidNdk.get()
 
     defaultConfig {
-        consumerProguardFiles(gemstoneRoot.resolve(if (kotlinJni) "android/gemstone/consumer-rules-jni.pro" else "android/gemstone/consumer-rules.pro"))
+        consumerProguardFiles(gemstoneRoot.resolve("android/gemstone/consumer-rules.pro"))
     }
 
     sourceSets {
         getByName("main") {
             kotlin {
                 directories.add(generatedKotlinDir.absolutePath)
-                directories.add(bindingsSrc.resolve("kotlin").absolutePath)
             }
             jniLibs {
                 directories.add(jniLibsDir.absolutePath)
             }
             manifest.srcFile(gemstoneSrc.resolve("main/AndroidManifest.xml"))
-        }
-        if (!kotlinJni) {
-            getByName("test") {
-                kotlin {
-                    directories.add(projectDir.resolve("src/testJna/kotlin").absolutePath)
-                }
-            }
         }
     }
 }
@@ -69,21 +59,17 @@ val buildGemstoneHost = tasks.register<Exec>("buildGemstoneHost") {
     workingDir = coreRoot
     outputs.file(gemstoneHostLibrary)
     outputs.upToDateWhen { false }
-    commandLine("/bin/sh", "-l", "-c", "cargo rustc --package gemstone --lib --crate-type cdylib")
+    commandLine("/bin/sh", "-l", "-c", "cargo rustc --package gemstone --lib --crate-type cdylib --features kotlin-jni")
 }
 
 val bindgenKotlin = tasks.register<Exec>("bindgenKotlin") {
     description = "Generate Kotlin bindings from gemstone via uniffi"
     workingDir = gemstoneRoot
-    inputs.property("kotlinJni", kotlinJni)
-    if (!kotlinJni) {
-        dependsOn(buildGemstoneHost)
-        inputs.file(gemstoneHostLibrary)
-    }
-    inputs.dir(coreRoot.resolve(if (kotlinJni) "bin/uniffi-kotlin-jni" else "bin/uniffi-bindgen"))
-    inputs.dir(coreRoot.resolve("crates/gem_args"))
+    inputs.files(fileTree(coreRoot) {
+        include("**/*.rs", "**/Cargo.toml")
+        exclude("target/**")
+    })
     inputs.files(
-        coreRoot.resolve("Cargo.toml"),
         coreRoot.resolve("Cargo.lock"),
         coreRoot.resolve(".cargo/config.toml"),
         coreRoot.parentFile.resolve("rust-toolchain.toml"),
@@ -91,7 +77,7 @@ val bindgenKotlin = tasks.register<Exec>("bindgenKotlin") {
         gemstoneRoot.resolve("justfile"),
     )
     outputs.dir(generatedKotlinDir.resolve("uniffi"))
-    commandLine("/bin/sh", "-l", "-c", if (kotlinJni) "just bindgen-kotlin-jni" else "just bindgen-kotlin")
+    commandLine("/bin/sh", "-l", "-c", "just bindgen-kotlin")
 }
 
 val buildCargoNdk = tasks.register<Exec>("buildCargoNdk") {
@@ -102,7 +88,7 @@ val buildCargoNdk = tasks.register<Exec>("buildCargoNdk") {
     outputs.upToDateWhen { false }
     doFirst { outputDir.deleteRecursively() }
     environment("CARGO_PROFILE_RELEASE_STRIP", "debuginfo")
-    commandLine("/bin/sh", "-l", "-c", "cargo ndk $cargoNdkTargets -o ${jniLibsDir.absolutePath} rustc --lib --crate-type cdylib $cargoBuildFlag ${if (kotlinJni) "--features kotlin-jni" else ""}")
+    commandLine("/bin/sh", "-l", "-c", "cargo ndk $cargoNdkTargets -o ${jniLibsDir.absolutePath} rustc --lib --crate-type cdylib --features kotlin-jni $cargoBuildFlag")
 }
 
 tasks.configureEach {
@@ -118,8 +104,5 @@ tasks.configureEach {
 }
 
 dependencies {
-    if (!kotlinJni) {
-        api(libs.jna) { artifact { type = "aar" } }
-    }
     implementation(libs.kotlinx.coroutines.android)
 }
