@@ -32,7 +32,7 @@ android {
     ndkVersion = libs.versions.androidNdk.get()
 
     defaultConfig {
-        consumerProguardFiles(gemstoneRoot.resolve("android/gemstone/consumer-rules.pro"))
+        consumerProguardFiles(gemstoneRoot.resolve(if (kotlinJni) "android/gemstone/consumer-rules-jni.pro" else "android/gemstone/consumer-rules.pro"))
     }
 
     sourceSets {
