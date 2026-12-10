@@ -538,6 +538,11 @@
   <string name="permissions_access_denied">An hana shiga</string>
   <string name="permissions_image_photo_access_denied_description">Wannan app ɗin bashi da izinin shiga ɗakin karatu na hoton ku. Da fatan za a ba da damar shiga cikin saitunan na\'urar ku.</string>
   <string name="markets_daily_volume">24h girma</string>
+  <string name="markets_fear_greed">Tsoro da Kwaɗayi</string>
+  <string name="markets_top_gainers">Mafi Hauhawa</string>
+  <string name="markets_trending">Masu Tasowa</string>
+  <string name="explore_search_placeholder">Nemo Alamar Token da kasuwanni</string>
+  <string name="explore_title">Bincika</string>
   <string name="search_state_empty_description">Duba harafin ko gwada sabon bincike.</string>
   <string name="networks_state_empty_search_title">Babu cibiyoyin sadarwa da aka samu</string>
   <string name="onboarding_security_create_wallet_intro_title">Za ku sami kalmar sirri - ita ce kawai hanyar samun damar walat ɗin ku.</string>

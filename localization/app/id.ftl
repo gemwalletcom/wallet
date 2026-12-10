@@ -659,6 +659,14 @@ permissions_image_photo_access_denied_description = Aplikasi ini tidak memiliki 
 # Markets
 
 markets_daily_volume = Volume 24 jam
+markets_fear_greed = Takut dan Serakah
+markets_top_gainers = Kenaikan Teratas
+markets_trending = Trending
+
+# Explore
+
+explore_search_placeholder = Cari token dan pasar
+explore_title = Jelajahi
 
 # Search
 

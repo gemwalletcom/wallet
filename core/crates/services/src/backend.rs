@@ -37,6 +37,7 @@ use crate::config::ConfigCacher;
 use crate::defi::DefiClient;
 use crate::devices::DeviceStreamClient;
 use crate::devices::{DevicesClient, WalletConfigurationClient, WalletsClient};
+use crate::explore::ExploreClient;
 use crate::fiat::FiatClient;
 use crate::indexer::IndexerClient;
 use crate::nft::NFTClient;
@@ -180,6 +181,10 @@ impl Services {
 
     pub fn markets(&self, cacher: CacherClient) -> MarketsClient {
         MarketsClient::new(self.prices_repository(), Arc::new(cacher))
+    }
+
+    pub fn explore(&self, cacher: CacherClient) -> ExploreClient {
+        ExploreClient::new(Arc::new(cacher.clone()), self.assets_repository(), Arc::new(cacher))
     }
 
     pub fn price_alerts(&self) -> PriceAlertClient {

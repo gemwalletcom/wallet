@@ -659,6 +659,14 @@ permissions_image_photo_access_denied_description = Tato aplikace nemá oprávn�
 # Markets
 
 markets_daily_volume = 24hodinový objem
+markets_fear_greed = Strach a chamtivost
+markets_top_gainers = Největší růst
+markets_trending = Populární
+
+# Explore
+
+explore_search_placeholder = Hledat tokeny a trhy
+explore_title = Prozkoumat
 
 # Search
 

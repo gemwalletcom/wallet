@@ -39,6 +39,8 @@ import enum Gemstone.GemEarnSection
 import enum Gemstone.GemEmptyStateAction
 import enum Gemstone.GemEmptyStateText
 import enum Gemstone.GemErrorText
+import enum Gemstone.GemExploreList
+import enum Gemstone.GemExploreStat
 import enum Gemstone.GemFiatAmountError
 import enum Gemstone.GemFiatButtonAction
 import enum Gemstone.GemFiatQuotesMessage
@@ -1835,6 +1837,25 @@ public extension GemWalletSectionKind {
         switch self {
         case .pinned: Localized.Common.pinned
         case .wallets: nil
+        }
+    }
+}
+
+public extension GemExploreStat {
+    var title: String {
+        switch self {
+        case .marketCap: Localized.Asset.marketCap
+        case .fearGreed: Localized.Markets.fearGreed
+        case .volume: Localized.Markets.dailyVolume
+        }
+    }
+}
+
+public extension GemExploreList {
+    var title: String {
+        switch self {
+        case .trending: Localized.Markets.trending
+        case .gainers: Localized.Markets.topGainers
         }
     }
 }

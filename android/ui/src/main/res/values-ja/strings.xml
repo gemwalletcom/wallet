@@ -538,6 +538,11 @@
   <string name="permissions_access_denied">アクセスが拒否されました</string>
   <string name="permissions_image_photo_access_denied_description">このアプリには写真ライブラリにアクセスする権限がありません。デバイスの設定でアクセスを有効にしてください。</string>
   <string name="markets_daily_volume">24時間取引量</string>
+  <string name="markets_fear_greed">恐怖と強欲</string>
+  <string name="markets_top_gainers">値上がり上位</string>
+  <string name="markets_trending">トレンド</string>
+  <string name="explore_search_placeholder">トークンと市場を検索</string>
+  <string name="explore_title">探索</string>
   <string name="search_state_empty_description">スペルを確認するか、新しい検索を試してください。</string>
   <string name="networks_state_empty_search_title">ネットワークが見つかりません</string>
   <string name="onboarding_security_create_wallet_intro_title">リカバリーフレーズが作成されます。ウォレットにアクセスする唯一の手段です。</string>

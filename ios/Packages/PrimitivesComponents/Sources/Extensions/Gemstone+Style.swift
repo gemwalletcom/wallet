@@ -106,6 +106,14 @@ public extension GemValueTone {
         case .plain, .neutral, .warning: .blue()
         }
     }
+
+    var directionGlyph: String? {
+        switch self {
+        case .positive: "▲"
+        case .negative: "▼"
+        case .plain, .neutral, .warning: nil
+        }
+    }
 }
 
 public extension GemHeaderButtonKind {

@@ -538,6 +538,11 @@
   <string name="permissions_access_denied">拒绝访问</string>
   <string name="permissions_image_photo_access_denied_description">此应用无权访问照片库。请在设备设置中启用访问权限。</string>
   <string name="markets_daily_volume">24小时交易量</string>
+  <string name="markets_fear_greed">恐惧与贪婪</string>
+  <string name="markets_top_gainers">涨幅榜</string>
+  <string name="markets_trending">热门</string>
+  <string name="explore_search_placeholder">搜索代币和市场</string>
+  <string name="explore_title">探索</string>
   <string name="search_state_empty_description">检查拼写或尝试新的搜索。</string>
   <string name="networks_state_empty_search_title">未找到任何网络</string>
   <string name="onboarding_security_create_wallet_intro_title">您将获得一组助记词，请务必妥善备份。</string>

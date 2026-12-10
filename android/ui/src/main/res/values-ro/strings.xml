@@ -538,6 +538,11 @@
   <string name="permissions_access_denied">Acces refuzat</string>
   <string name="permissions_image_photo_access_denied_description">Această aplicație nu are permisiunea de a accesa biblioteca dvs. de fotografii. Vă rugăm să activați accesul în setările dispozitivului dvs.</string>
   <string name="markets_daily_volume">Volum 24h</string>
+  <string name="markets_fear_greed">Frică și lăcomie</string>
+  <string name="markets_top_gainers">Cele mai mari creșteri</string>
+  <string name="markets_trending">În tendințe</string>
+  <string name="explore_search_placeholder">Caută tokenuri și piețe</string>
+  <string name="explore_title">Explorează</string>
   <string name="search_state_empty_description">Verificați ortografia sau încercați o căutare nouă.</string>
   <string name="networks_state_empty_search_title">Nu s-au găsit rețele</string>
   <string name="onboarding_security_create_wallet_intro_title">Vei primi o Frază Secretă — este singura modalitate de a accesa portofelul tău.</string>

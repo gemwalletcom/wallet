@@ -538,6 +538,11 @@
   <string name="permissions_access_denied">Доступ заборонено</string>
   <string name="permissions_image_photo_access_denied_description">Ця програма не має дозволу на доступ до вашої бібліотеки фотографій. Увімкніть доступ у налаштуваннях пристрою.</string>
   <string name="markets_daily_volume">24-годинний обсяг</string>
+  <string name="markets_fear_greed">Страх і жадібність</string>
+  <string name="markets_top_gainers">Лідери зростання</string>
+  <string name="markets_trending">У тренді</string>
+  <string name="explore_search_placeholder">Пошук токенів і ринків</string>
+  <string name="explore_title">Огляд</string>
   <string name="search_state_empty_description">Перевірте орфографію або спробуйте новий пошук.</string>
   <string name="networks_state_empty_search_title">Мереж не знайдено</string>
   <string name="onboarding_security_create_wallet_intro_title">Ви отримаєте секретну фразу — це єдиний спосіб отримати доступ до вашого гаманця.</string>

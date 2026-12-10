@@ -538,6 +538,11 @@
   <string name="permissions_access_denied">पहुंच अस्वीकृत</string>
   <string name="permissions_image_photo_access_denied_description">इस ऐप को आपकी फोटो लाइब्रेरी तक पहुंचने की अनुमति नहीं है। कृपया अपनी डिवाइस सेटिंग में पहुंच सक्षम करें।</string>
   <string name="markets_daily_volume">24 घंटे की मात्रा</string>
+  <string name="markets_fear_greed">डर और लालच</string>
+  <string name="markets_top_gainers">सबसे ज़्यादा बढ़त</string>
+  <string name="markets_trending">ट्रेंडिंग</string>
+  <string name="explore_search_placeholder">टोकन और बाज़ार खोजें</string>
+  <string name="explore_title">एक्सप्लोर</string>
   <string name="search_state_empty_description">वर्तनी की जाँच करें या नई खोज का प्रयास करें।</string>
   <string name="networks_state_empty_search_title">कोई नेटवर्क नहीं मिला</string>
   <string name="onboarding_security_create_wallet_intro_title">आपको एक गुप्त वाक्यांश मिलेगा - यह आपके वॉलेट तक पहुंचने का एकमात्र तरीका है।</string>

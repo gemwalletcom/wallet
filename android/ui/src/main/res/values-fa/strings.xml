@@ -538,6 +538,11 @@
   <string name="permissions_access_denied">دسترسی ممنوع شد</string>
   <string name="permissions_image_photo_access_denied_description">این برنامه اجازه دسترسی به کتابخانه عکس شما را ندارد. لطفاً دسترسی را در تنظیمات دستگاه خود فعال کنید.</string>
   <string name="markets_daily_volume">حجم ۲۴ ساعته</string>
+  <string name="markets_fear_greed">ترس و طمع</string>
+  <string name="markets_top_gainers">بیشترین رشد</string>
+  <string name="markets_trending">پرطرفدار</string>
+  <string name="explore_search_placeholder">جستجوی توکن‌ها و بازارها</string>
+  <string name="explore_title">کاوش</string>
   <string name="search_state_empty_description">املای صحیح را بررسی کنید یا جستجوی جدیدی را امتحان کنید.</string>
   <string name="networks_state_empty_search_title">هیچ شبکه‌ای یافت نشد</string>
   <string name="onboarding_security_create_wallet_intro_title">شما یک عبارت مخفی دریافت خواهید کرد - این تنها راه برای دسترسی به کیف پول شما است.</string>

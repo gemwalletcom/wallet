@@ -63,6 +63,8 @@ import uniffi.gemstone.GemEarnSection
 import uniffi.gemstone.GemEmptyStateAction
 import uniffi.gemstone.GemEmptyStateText
 import uniffi.gemstone.GemErrorText
+import uniffi.gemstone.GemExploreList
+import uniffi.gemstone.GemExploreStat
 import uniffi.gemstone.GemFiatAmountError
 import uniffi.gemstone.GemFiatButtonAction
 import uniffi.gemstone.GemFiatQuotesMessage
@@ -1247,6 +1249,19 @@ fun GemAssetSectionKind.titleRes(): Int? = when (this) {
     GemAssetSectionKind.POPULAR -> R.string.assets_popular
     GemAssetSectionKind.PINNED -> R.string.common_pinned
     GemAssetSectionKind.ASSETS -> null
+}
+
+@StringRes
+fun GemExploreStat.titleRes(): Int = when (this) {
+    is GemExploreStat.MarketCap -> R.string.asset_market_cap
+    is GemExploreStat.FearGreed -> R.string.markets_fear_greed
+    is GemExploreStat.Volume -> R.string.markets_daily_volume
+}
+
+@StringRes
+fun GemExploreList.titleRes(): Int = when (this) {
+    GemExploreList.TRENDING -> R.string.markets_trending
+    GemExploreList.GAINERS -> R.string.markets_top_gainers
 }
 
 @StringRes

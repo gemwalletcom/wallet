@@ -659,6 +659,14 @@ permissions_image_photo_access_denied_description = Această aplicație nu are p
 # Markets
 
 markets_daily_volume = Volum 24h
+markets_fear_greed = Frică și lăcomie
+markets_top_gainers = Cele mai mari creșteri
+markets_trending = În tendințe
+
+# Explore
+
+explore_search_placeholder = Caută tokenuri și piețe
+explore_title = Explorează
 
 # Search
 

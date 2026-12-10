@@ -538,6 +538,11 @@
   <string name="permissions_access_denied">Truy cập bị từ chối</string>
   <string name="permissions_image_photo_access_denied_description">Ứng dụng này không có quyền truy cập vào thư viện ảnh của bạn. Vui lòng bật quyền truy cập trong cài đặt thiết bị của bạn.</string>
   <string name="markets_daily_volume">Khối lượng 24 giờ</string>
+  <string name="markets_fear_greed">Sợ hãi và Tham lam</string>
+  <string name="markets_top_gainers">Tăng mạnh nhất</string>
+  <string name="markets_trending">Xu hướng</string>
+  <string name="explore_search_placeholder">Tìm token và thị trường</string>
+  <string name="explore_title">Khám phá</string>
   <string name="search_state_empty_description">Kiểm tra lỗi chính tả hoặc thử tìm kiếm mới.</string>
   <string name="networks_state_empty_search_title">Không tìm thấy mạng lưới nào</string>
   <string name="onboarding_security_create_wallet_intro_title">Bạn sẽ nhận được Cụm từ bí mật — đây là cách duy nhất để truy cập vào ví của bạn.</string>

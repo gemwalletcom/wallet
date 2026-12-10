@@ -12,6 +12,7 @@ chain_primitives = { path = "../chain_primitives" }
 chain_providers = { path = "../chain_providers" }
 chain_traits = { path = "../chain_traits" }
 coingecko = { path = "../coingecko" }
+coinmarketcap = { path = "../coinmarketcap" }
 config_keys = { path = "../config_keys" }
 defi = { path = "../defi" }
 fiat = { path = "../fiat" }

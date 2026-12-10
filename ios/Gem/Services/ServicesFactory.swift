@@ -405,6 +405,7 @@ struct ServicesFactory {
                 payments: paymentService,
             ),
             deeplinkService: Gemstone.GemDeeplinkService(),
+            exploreService: Gemstone.GemExploreService(api: deviceApiClient, search: searchService, preferences: preferencesService),
             explorerService: explorerService,
             fiatService: fiatService,
             gatewayService: gatewayService,

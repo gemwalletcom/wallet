@@ -538,6 +538,11 @@
   <string name="permissions_access_denied">Доступ запрещен</string>
   <string name="permissions_image_photo_access_denied_description">У этого приложения нет разрешения на доступ к вашей библиотеке фотографий. Пожалуйста, включите доступ в настройках вашего устройства.</string>
   <string name="markets_daily_volume">24-часовой объем</string>
+  <string name="markets_fear_greed">Страх и жадность</string>
+  <string name="markets_top_gainers">Лидеры роста</string>
+  <string name="markets_trending">В тренде</string>
+  <string name="explore_search_placeholder">Поиск токенов и рынков</string>
+  <string name="explore_title">Обзор</string>
   <string name="search_state_empty_description">Проверьте орфографию или попробуйте новый поиск.</string>
   <string name="networks_state_empty_search_title">Сети не найдены</string>
   <string name="onboarding_security_create_wallet_intro_title">Вы получите Секретную фразу — это единственный способ получить доступ к вашему кошельку.</string>

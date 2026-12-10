@@ -28,6 +28,7 @@ pub(crate) trait Repository: Send + Sync {
     async fn get_asset(&self, asset_id: AssetId) -> Result<Asset, DatabaseError>;
     async fn get_asset_full(&self, asset_id: AssetId, price_max_age: Duration) -> Result<AssetFull, DatabaseError>;
     async fn get_assets(&self, asset_ids: Vec<AssetId>) -> Result<Vec<Asset>, DatabaseError>;
+    async fn get_assets_basic(&self, asset_ids: Vec<AssetId>) -> Result<Vec<AssetBasic>, DatabaseError>;
     async fn get_assets_with_prices(&self, filters: Vec<AssetFilter>, price_max_age: Duration) -> Result<Vec<AssetPriceMetadata>, DatabaseError>;
     async fn get_wallet_assets_with_prices(&self, device_id: i32, wallet_id: i32, since: Option<DateTime>, filters: Vec<AssetFilter>, price_max_age: Duration) -> Result<Vec<AssetPriceMetadata>, DatabaseError>;
     async fn add_assets(&self, assets: Vec<AssetBasic>) -> Result<usize, DatabaseError>;
@@ -84,6 +85,10 @@ impl Repository for PostgresRepository {
 
     async fn get_assets(&self, asset_ids: Vec<AssetId>) -> Result<Vec<Asset>, DatabaseError> {
         self.database.run(move |client| client.get_assets(asset_ids)).await
+    }
+
+    async fn get_assets_basic(&self, asset_ids: Vec<AssetId>) -> Result<Vec<AssetBasic>, DatabaseError> {
+        self.database.run(move |client| client.get_assets_basic(asset_ids)).await
     }
 
     async fn get_assets_with_prices(&self, filters: Vec<AssetFilter>, price_max_age: Duration) -> Result<Vec<AssetPriceMetadata>, DatabaseError> {

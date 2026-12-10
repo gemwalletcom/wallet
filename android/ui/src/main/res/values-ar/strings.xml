@@ -538,6 +538,11 @@
   <string name="permissions_access_denied">تم الرفض</string>
   <string name="permissions_image_photo_access_denied_description">لا يتوفر لهذا التطبيق إذن بالوصول إلى مكتبة الصور الخاصة بك. يُرجى تمكين هذا الإذن في إعدادات جهازك.</string>
   <string name="markets_daily_volume">حجم 24 ساعة</string>
+  <string name="markets_fear_greed">الخوف والجشع</string>
+  <string name="markets_top_gainers">الأكثر ارتفاعًا</string>
+  <string name="markets_trending">رائج</string>
+  <string name="explore_search_placeholder">ابحث عن الرموز المميزة والأسواق</string>
+  <string name="explore_title">استكشاف</string>
   <string name="search_state_empty_description">تحقق من التهجئة أو حاول إجراء بحث جديد.</string>
   <string name="networks_state_empty_search_title">لم يتم العثور على شبكات</string>
   <string name="onboarding_security_create_wallet_intro_title">ستحصل على عبارة سرية - إنها الطريقة الوحيدة للوصول إلى محفظتك.</string>

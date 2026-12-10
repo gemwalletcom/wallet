@@ -659,6 +659,14 @@ permissions_image_photo_access_denied_description = Este aplicativo não tem per
 # Markets
 
 markets_daily_volume = Volume 24h
+markets_fear_greed = Medo e ganância
+markets_top_gainers = Maiores altas
+markets_trending = Em alta
+
+# Explore
+
+explore_search_placeholder = Buscar tokens e mercados
+explore_title = Explorar
 
 # Search
 

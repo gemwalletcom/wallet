@@ -538,6 +538,11 @@
   <string name="permissions_access_denied">접근 불가</string>
   <string name="permissions_image_photo_access_denied_description">이 앱은 사진 라이브러리에 액세스할 권한이 없습니다. 기기 설정에서 액세스를 활성화하세요.</string>
   <string name="markets_daily_volume">24시간 볼륨</string>
+  <string name="markets_fear_greed">공포·탐욕</string>
+  <string name="markets_top_gainers">상승률 상위</string>
+  <string name="markets_trending">인기</string>
+  <string name="explore_search_placeholder">토큰 및 시장 검색</string>
+  <string name="explore_title">탐색</string>
   <string name="search_state_empty_description">철자를 확인하거나 새로 검색해 보세요.</string>
   <string name="networks_state_empty_search_title">네트워크를 찾을 수 없습니다</string>
   <string name="onboarding_security_create_wallet_intro_title">당신은 비밀 문구를 받게 될 것입니다. 이것이 당신의 지갑에 접근할 수 있는 유일한 방법입니다.</string>

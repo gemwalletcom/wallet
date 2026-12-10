@@ -659,6 +659,14 @@ permissions_image_photo_access_denied_description = Walang pahintulot ang app na
 # Markets
 
 markets_daily_volume = 24h Volume
+markets_fear_greed = Takot at Kasakiman
+markets_top_gainers = Pinakamalaking Pagtaas
+markets_trending = Trending
+
+# Explore
+
+explore_search_placeholder = Maghanap ng mga token at pamilihan
+explore_title = Tuklasin
 
 # Search
 

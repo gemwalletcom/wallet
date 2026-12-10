@@ -659,6 +659,14 @@ permissions_image_photo_access_denied_description = 이 앱은 사진 라이브�
 # Markets
 
 markets_daily_volume = 24시간 볼륨
+markets_fear_greed = 공포·탐욕
+markets_top_gainers = 상승률 상위
+markets_trending = 인기
+
+# Explore
+
+explore_search_placeholder = 토큰 및 시장 검색
+explore_title = 탐색
 
 # Search
 

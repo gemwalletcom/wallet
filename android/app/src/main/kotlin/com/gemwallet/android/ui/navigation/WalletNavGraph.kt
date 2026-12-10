@@ -17,6 +17,7 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
+import com.gemwallet.android.domains.search.WalletSearchTag
 import com.gemwallet.android.features.assets.presents.select.assetsManageScreen
 import com.gemwallet.android.features.assets.viewmodels.asset.models.AssetAction
 import com.gemwallet.android.features.contacts.presents.ContactsAction
@@ -117,7 +118,7 @@ fun WalletNavGraph(
                         is WalletSearchAction.OpenNftCollection -> navigator.openCollection(action.collectionId)
                         is WalletSearchAction.OpenNftAsset -> navigator.openCollectible(action.assetId)
                         is WalletSearchAction.ShowAllAssets -> navigator.openAssetsResults(action.query)
-                        is WalletSearchAction.OpenList -> navigator.openAssetsResultsList(action.listId, action.title)
+                        is WalletSearchAction.OpenList -> navigator.openAssetsResultsList(WalletSearchTag.List(action.listId), action.title)
                         else -> Unit
                     }
                 },
