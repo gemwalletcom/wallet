@@ -1,6 +1,5 @@
 use gem_bitcoin::BitcoinAddress;
 use gem_cosmos::address::CosmosAddress;
-use gem_hash::blake2::blake2b_256;
 use gem_hash::keccak::keccak256;
 use gem_hash::sha2::hash160;
 use gem_hash::sha3::sha3_256;
@@ -69,12 +68,7 @@ fn aptos_address_from_public_key(public_key: &[u8]) -> Result<String, AccountDer
 
 fn sui_address_from_public_key(public_key: &[u8]) -> Result<String, AccountDerivationError> {
     let public_key = ed25519_public_key(public_key)?;
-    let mut input = Vec::with_capacity(ED25519_PUBLIC_KEY_LEN + 1);
-    input.push(0x00);
-    input.extend_from_slice(&public_key);
-    Ok(gem_sui::address::SuiAddress::from_bytes(&blake2b_256(&input))
-        .map_err(|error| AccountDerivationError::invalid_input(error.to_string()))?
-        .encode())
+    Ok(gem_sui::address::SuiAddress::from_public_key(gem_sui::types::SignatureScheme::Ed25519, &public_key).encode())
 }
 
 fn cosmos_address_from_public_key(public_key: &[u8], chain: Chain) -> Result<String, AccountDerivationError> {
