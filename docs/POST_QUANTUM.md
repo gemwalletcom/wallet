@@ -9,13 +9,13 @@ An upgrade is one transaction the user confirms, `TransactionInputType::Account`
 - **Banner:** on a native asset of a network in `ACCOUNT_UPGRADE_CHAINS` (`core/gemstone/src/services/banner/rules.rs`), a wallet with a recovery phrase that holds a balance sees "Upgrade Account Security". The user can close it, and a sent upgrade closes it for that wallet.
 - **Keys:** the post-quantum key is derived from the recovery phrase by the network's own standard, never from the account's existing private key, so the phrase the user already backed up restores it in any wallet that follows the standard. A wallet imported as a bare private key has no phrase to derive it from: it sees no banner and the signer refuses the upgrade.
 - **Signing:** the signer reads which key the account holds on chain from the preload and signs with the matching key. It refuses when the on-chain key is not one this wallet derives.
-- **No C libraries:** every signer is pure Rust. A network whose signatures only one C library can produce waits for a pure-Rust one.
+- **Libraries:** ML-DSA-65 is signed with `mysten-mldsa-native-rs`, a Rust wrapper over the `mldsa-native` C implementation, which Sui's Rust SDK also uses.
 
 ### NEAR
 
 | | |
 |---|---|
-| Scheme | ML-DSA-65 (FIPS 204), RustCrypto `ml-dsa`, deterministic signing with an empty context |
+| Scheme | ML-DSA-65 (FIPS 204), signed with `mysten-mldsa-native-rs` (the `mldsa-native` C implementation), deterministic signing with an empty context |
 | Upgrade | One transaction to the account itself, signed with Ed25519: add the ML-DSA key with full access, delete the Ed25519 key. The account ID does not change. The load refuses the upgrade when the account already has a full-access ML-DSA key, because Gem signs only for an account with exactly one. |
 | Key | [NEP-649](https://github.com/near/NEPs/blob/master/neps/nep-0649.md) (Final): `ML-DSA-65 KeyGen(ξ)`, with `ξ` the SLIP-10 node secret of the BIP-39 seed under the HMAC key `ML-DSA-65 seed` at `m/44'/397'/0'`, the path of the account's Ed25519 key. `derive_ml_dsa_65_seed_from_mnemonic` in `gem_derivation` derives `ξ`, and `GemKeystore.sign` hands the NEAR signer the Ed25519 key followed by `ξ`; tested against NEP-649's vectors. The signer refuses an Ed25519 key pair (private key followed by public key), so a public key is never used as `ξ`. |
 | On chain | The RPC lists the key as `ml-dsa-65-hash:<base58 SHA3-256("near:ml-dsa-65-pubkey-hash:v1" ‖ public key)>`; transactions carry the full 1,952-byte key and a 3,309-byte signature |

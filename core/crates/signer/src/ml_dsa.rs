@@ -1,32 +1,32 @@
-use ml_dsa::{MlDsa65, Seed, SigningKey};
-use zeroize::Zeroizing;
+use mysten_mldsa_native_rs::{RND_LENGTH, SigningKey, SigningKeySeed};
 
 use primitives::SignerError;
 
+const DETERMINISTIC_RANDOMNESS: [u8; RND_LENGTH] = [0u8; RND_LENGTH];
+
 pub struct MlDsa65KeyPair {
-    signing_key: Box<SigningKey<MlDsa65>>,
+    signing_key: SigningKey,
     pub public_key_bytes: Vec<u8>,
 }
 
 impl MlDsa65KeyPair {
     pub fn from_seed(seed: &[u8; 32]) -> Self {
-        let seed = Zeroizing::new(Seed::from(*seed));
-        let signing_key = Box::new(SigningKey::<MlDsa65>::from_seed(&seed));
+        let (signing_key, verifying_key) = SigningKeySeed::from(*seed).expand();
         Self {
-            public_key_bytes: signing_key.expanded_key().verifying_key().encode().to_vec(),
             signing_key,
+            public_key_bytes: verifying_key.as_bytes().to_vec(),
         }
     }
 
     pub fn sign(&self, message: &[u8]) -> Result<Vec<u8>, SignerError> {
-        let signature = self.signing_key.expanded_key().sign_deterministic(message, &[]).map_err(SignerError::from_display)?;
-        Ok(signature.encode().to_vec())
+        let signature = self.signing_key.sign(message, &[], &DETERMINISTIC_RANDOMNESS).map_err(SignerError::from_display)?;
+        Ok(signature.as_bytes().to_vec())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use ml_dsa::{EncodedSignature, EncodedVerifyingKey, Signature, VerifyingKey};
+    use mysten_mldsa_native_rs::{Signature, VerifyingKey};
 
     use super::*;
     use primitives::hex;
@@ -43,9 +43,9 @@ mod tests {
         assert_eq!(MlDsa65KeyPair::from_seed(&[7u8; 32]).sign(message).unwrap(), signature);
         assert_eq!(hex::encode(&key_pair.public_key_bytes[..16]), "37584a6e4279aecee130eea890904536");
 
-        let verifying_key = VerifyingKey::<MlDsa65>::decode(&EncodedVerifyingKey::<MlDsa65>::try_from(key_pair.public_key_bytes.as_slice()).unwrap());
-        let signature = Signature::<MlDsa65>::decode(&EncodedSignature::<MlDsa65>::try_from(signature.as_slice()).unwrap()).unwrap();
-        assert!(verifying_key.verify_with_context(message, &[], &signature));
-        assert!(!verifying_key.verify_with_context(b"other message", &[], &signature));
+        let verifying_key = VerifyingKey::from_bytes(&key_pair.public_key_bytes).unwrap();
+        let signature = Signature::from_bytes(&signature).unwrap();
+        assert!(verifying_key.verify(message, &[], &signature).is_ok());
+        assert!(verifying_key.verify(b"other message", &[], &signature).is_err());
     }
 }
