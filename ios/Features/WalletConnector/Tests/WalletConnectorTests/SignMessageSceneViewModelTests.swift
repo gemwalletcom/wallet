@@ -163,7 +163,7 @@ struct SignMessageSceneViewModelTests {
 
         let viewModel = SignMessageSceneViewModel.mock(request: payload)
 
-        #expect(viewModel.simulationWarnings == [.notice(title: .warning, message: .text(text: "Excessive expiration"), kind: .warning)])
+        #expect(viewModel.simulationWarnings == [.notice(title: .warning, message: .text(text: "Excessive expiration"), kind: .warning, info: nil)])
     }
 
     @Test
@@ -175,7 +175,7 @@ struct SignMessageSceneViewModelTests {
 
         let viewModel = SignMessageSceneViewModel.mock(request: payload)
 
-        #expect(viewModel.simulationWarnings == [.notice(title: .unlimitedApproval, message: .unlimitedApprovalWarning, kind: .warning)])
+        #expect(viewModel.simulationWarnings == [.notice(title: .unlimitedApproval, message: .unlimitedApprovalWarning, kind: .warning, info: nil)])
     }
 
     @Test
@@ -205,7 +205,7 @@ struct SignMessageSceneViewModelTests {
 
         let viewModel = SignMessageSceneViewModel.mock(request: payload)
 
-        #expect(viewModel.simulationWarnings == [.notice(title: .warning, message: .externallyOwnedSpenderWarning, kind: .warning)])
+        #expect(viewModel.simulationWarnings == [.notice(title: .warning, message: .externallyOwnedSpenderWarning, kind: .warning, info: nil)])
         #expect(!viewModel.isButtonDisabled)
         #expect(viewModel.hasPayloadFields)
         #expect(viewModel.primaryPayloadFields.contains { row in
@@ -223,7 +223,7 @@ struct SignMessageSceneViewModelTests {
 
         let viewModel = SignMessageSceneViewModel.mock(request: payload)
 
-        #expect(viewModel.simulationWarnings == [.notice(title: .error, message: .text(text: "Unable to verify spender is a contract"), kind: .error)])
+        #expect(viewModel.simulationWarnings == [.notice(title: .error, message: .text(text: "Unable to verify spender is a contract"), kind: .error, info: nil)])
     }
 
     @Test

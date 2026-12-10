@@ -270,7 +270,7 @@ struct ConfirmTransferSceneViewModelTests {
     @Test
     func loadAfterFeeChangeReplacesTheSceneWithTheServiceAnswer() async {
         let kinds: [GemFeeRateKind] = [.priority(priority: .normal), .priority(priority: .fast)]
-        let warning: GemListRow = .notice(title: .warning, message: .externallyOwnedSpenderWarning, kind: .warning)
+        let warning: GemListRow = .notice(title: .warning, message: .externallyOwnedSpenderWarning, kind: .warning, info: nil)
         let model = ConfirmTransferSceneViewModel.mock(confirmation: GemConfirmationMock(
             feeRates: .mock(rows: [
                 .mock(kind: .priority(priority: .normal), isSelected: true),
@@ -413,7 +413,7 @@ struct ConfirmTransferSceneViewModelTests {
             )),
             load: .success(.mock(
                 simulation: .mock(
-                    warnings: [.notice(title: .unlimitedApproval, message: .unlimitedApprovalWarning, kind: .warning)],
+                    warnings: [.notice(title: .unlimitedApproval, message: .unlimitedApprovalWarning, kind: .warning, info: nil)],
                     simulation: .mock(primaryFields: rows),
                 ),
             )),

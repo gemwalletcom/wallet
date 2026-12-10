@@ -66,9 +66,9 @@ public struct GemListRowView: View {
     @ViewBuilder
     private var itemContent: some View {
         switch row.item(onInfo: onInfo) {
-        case let .notice(title, message, kind):
+        case let .notice(title, message, kind, infoAction):
             switch kind {
-            case .error, .warning: ListItemErrorView(errorTitle: message.map { _ in title }, errorImageColor: kind.color, error: AnyError(message ?? title))
+            case .error, .warning: ListItemErrorView(errorTitle: message.map { _ in title }, errorImageColor: kind.color, error: AnyError(message ?? title), infoAction: infoAction)
             case .info: ListItemInfoView(title: title, description: message)
             }
         case let .listItem(model):
