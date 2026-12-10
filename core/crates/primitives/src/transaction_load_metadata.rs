@@ -124,6 +124,7 @@ pub enum TransactionLoadMetadata {
     },
     Sui {
         message_bytes: String,
+        signers: Vec<String>,
     },
     Hyperliquid {
         order: Option<HyperliquidOrder>,

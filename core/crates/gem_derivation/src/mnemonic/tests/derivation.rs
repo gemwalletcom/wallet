@@ -95,6 +95,10 @@ fn test_derive_ml_dsa_65_seed_from_mnemonic() {
     assert_eq!(hex::encode(near.as_slice()), "e82fe9d0fd2a6af0798736fc2ed44907faf66d4a7a543499e7f1c04f18a7d3c4");
     assert_ne!(near, derive_private_key_from_mnemonic(TEST_24_WORD_PHRASE, Chain::Near).unwrap());
 
+    let sui = derive_ml_dsa_65_seed_from_mnemonic(TEST_24_WORD_PHRASE, Chain::Sui).unwrap().unwrap();
+
+    assert_eq!(hex::encode(sui.as_slice()), "f6cd7efecdcbbc35bf90e6a041922a3405a8e1d08ee4d890c828eaa608fda3e7");
+
     assert!(derive_ml_dsa_65_seed_from_mnemonic(PHRASE, Chain::Ethereum).unwrap().is_none());
     assert!(derive_ml_dsa_65_seed_from_mnemonic(PHRASE, Chain::Solana).unwrap().is_none());
 }

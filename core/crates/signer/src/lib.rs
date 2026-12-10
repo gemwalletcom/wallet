@@ -1,5 +1,6 @@
 mod address;
 mod ed25519;
+mod ed25519_ml_dsa_65;
 mod error;
 mod ml_dsa;
 mod private_key;
@@ -15,6 +16,7 @@ use zeroize::Zeroizing;
 
 pub use crate::address::Base32Address;
 pub use crate::ed25519::{ED25519_KEY_TYPE, Ed25519KeyPair};
+pub use crate::ed25519_ml_dsa_65::Ed25519MlDsa65SigningKey;
 pub use crate::error::InvalidInput;
 pub use crate::ml_dsa::MlDsa65KeyPair;
 pub use crate::secp256k1::{

@@ -1,8 +1,12 @@
+use gem_hash::blake2::blake2b_256;
 use primitives::Address as AddressTrait;
 use primitives::hex;
 use std::str::FromStr;
 
-use crate::{SuiError, types::Address};
+use crate::{
+    SuiError,
+    types::{Address, SignatureScheme},
+};
 
 pub struct SuiAddress(Address);
 
@@ -17,8 +21,8 @@ impl SuiAddress {
         Address::from_str(address).map(Self).map_err(|error| SuiError::invalid_input(format!("Invalid Sui address {address}: {error}")))
     }
 
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, SuiError> {
-        Address::from_bytes(bytes).map(Self)
+    pub fn from_public_key(scheme: SignatureScheme, public_key: &[u8]) -> Self {
+        Self(Address::new(blake2b_256(&[&[scheme.flag()], public_key].concat())))
     }
 }
 

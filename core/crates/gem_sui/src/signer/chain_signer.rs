@@ -1,6 +1,6 @@
-use primitives::{ChainSigner, SignerError, SignerInput, TransactionInputType, decode_hex, stake_type::StakeType};
+use primitives::{ChainSigner, SignerError, SignerInput, TransactionInputType, TransactionLoadMetadata, decode_hex, stake_type::StakeType};
 
-use super::signature::{sign_digest, sign_personal_message};
+use super::{keys::SuiSigningKey, signature::sign_personal_message};
 
 #[derive(Default)]
 pub struct SuiChainSigner;
@@ -42,16 +42,52 @@ impl ChainSigner for SuiChainSigner {
 }
 
 fn sign_from_metadata(input: &SignerInput, private_key: &[u8]) -> Result<String, SignerError> {
-    let message_bytes = input.metadata.get_message_bytes()?;
-    sign_message_bytes(&message_bytes, private_key)
-}
-
-fn sign_message_bytes(message: &str, private_key: &[u8]) -> Result<String, SignerError> {
-    let (prefix, digest_hex) = message.split_once('_').ok_or_else(|| SignerError::InvalidInput("Invalid Sui digest payload".to_string()))?;
+    let TransactionLoadMetadata::Sui { message_bytes, signers } = &input.metadata else {
+        return Err(SignerError::invalid_input("Missing Sui transaction metadata"));
+    };
+    let (prefix, digest_hex) = message_bytes.split_once('_').ok_or_else(|| SignerError::InvalidInput("Invalid Sui digest payload".to_string()))?;
 
     let digest = decode_hex(digest_hex).map_err(|_| SignerError::InvalidInput("Invalid digest hex for Sui transaction".to_string()))?;
 
-    let signature = sign_digest(&digest, private_key)?;
+    let signature = SuiSigningKey::new(private_key)?.for_signers(signers)?.sign(&digest)?;
 
     Ok(format!("{prefix}_{signature}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::signer::testkit::{ED25519_ADDRESS, ED25519_SIGNATURE, ML_DSA_65_ADDRESS, ml_dsa_65_signature, private_key, recovery_phrase_signing_key, transfer_input, transfer_message_bytes};
+
+    fn signed(signature: &str) -> String {
+        let (transaction, _) = transfer_message_bytes().split_once('_').unwrap();
+        format!("{transaction}_{signature}")
+    }
+
+    #[test]
+    fn test_sign_transfer() {
+        let recovery_phrase = recovery_phrase_signing_key();
+
+        assert_eq!(SuiChainSigner.sign_transfer(&transfer_input(&[ED25519_ADDRESS]), &private_key()).unwrap(), signed(ED25519_SIGNATURE));
+        assert_eq!(SuiChainSigner.sign_transfer(&transfer_input(&[ED25519_ADDRESS]), &recovery_phrase).unwrap(), signed(ED25519_SIGNATURE));
+        assert_eq!(SuiChainSigner.sign_transfer(&transfer_input(&[ED25519_ADDRESS, ML_DSA_65_ADDRESS]), &recovery_phrase).unwrap(), signed(ED25519_SIGNATURE));
+    }
+
+    #[test]
+    fn test_sign_transfer_ml_dsa_65() {
+        let input = transfer_input(&[ML_DSA_65_ADDRESS]);
+
+        assert_eq!(SuiChainSigner.sign_transfer(&input, &recovery_phrase_signing_key()).unwrap(), signed(ml_dsa_65_signature()));
+        assert_eq!(
+            SuiChainSigner.sign_transfer(&input, &private_key()).unwrap_err(),
+            SignerError::invalid_input("Sui address needs a signer this wallet does not have")
+        );
+    }
+
+    #[test]
+    fn test_sign_message_with_recovery_phrase_key() {
+        let message = b"Hello, world!";
+
+        assert_eq!(SuiChainSigner.sign_message(message, &recovery_phrase_signing_key()).unwrap(), SuiChainSigner.sign_message(message, &private_key()).unwrap());
+    }
 }

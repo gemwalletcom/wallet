@@ -7,9 +7,12 @@ use super::proto::{
     self, BatchGetObjectsResponse, Command, ExecutedTransaction, FunctionDescriptor, GetBalanceResponse, GetCheckpointResponse, GetCoinInfoResponse, GetEpochResponse, GetFunctionResponse, GetObjectResponse, GetTransactionResponse,
     OwnerKind, SimulateTransactionResponse, Timestamp,
 };
+use crate::models::AddressAliases;
 use crate::models::transaction::{STATUS_FAILURE, STATUS_SUCCESS, SuiStatus, SuiTransaction};
 use crate::models::{Balance, BalanceChange, Coin, Digest, Effect, Event, GasObject, GasUsed, InspectCommandResult, InspectEffects, InspectGasUsed, InspectResult, Object, Owner, OwnerObject, Status, SuiCoinMetadata, SuiEffects, SuiObject};
 use crate::types::{Address, Digest as SuiDigest};
+
+const GRPC_STATUS_NOT_FOUND: i32 = 5;
 
 pub(crate) fn map_balance(response: GetBalanceResponse, coin_type: &str) -> Balance {
     let balance = response.balance.unwrap_or_default();
@@ -81,6 +84,25 @@ pub(crate) fn map_batch_objects(response: BatchGetObjectsResponse) -> Result<Vec
             proto::GetObjectResult::Unknown => Err("missing Sui object result".into()),
         })
         .collect()
+}
+
+pub(crate) fn map_address_signers(address: &Address, response: BatchGetObjectsResponse) -> Result<Vec<String>, Box<dyn Error + Send + Sync>> {
+    let [result] = <[proto::GetObjectResult; 1]>::try_from(response.objects).map_err(|_| "expected one Sui address aliases result")?;
+    match result {
+        proto::GetObjectResult::Object(object) => {
+            let aliases: AddressAliases = object.contents.ok_or("missing Sui address aliases contents")?.deserialize()?;
+            if aliases.id != AddressAliases::object_id(address)? {
+                return Err("Sui address aliases belong to another address".into());
+            }
+            if aliases.aliases.is_empty() {
+                return Err("empty Sui address aliases".into());
+            }
+            Ok(aliases.aliases.iter().map(Address::to_string).collect())
+        }
+        proto::GetObjectResult::Error(status) if status.code == GRPC_STATUS_NOT_FOUND => Ok(vec![address.to_string()]),
+        proto::GetObjectResult::Error(status) => Err(format!("Sui address aliases gRPC error {}: {}", status.code, status.message).into()),
+        proto::GetObjectResult::Unknown => Err("missing Sui address aliases result".into()),
+    }
 }
 
 pub(crate) fn map_function(response: GetFunctionResponse) -> Result<FunctionDescriptor, Box<dyn Error + Send + Sync>> {
@@ -246,6 +268,7 @@ fn required<T>(value: Option<T>, message: &'static str) -> Result<T, Box<dyn Err
 mod tests {
     use super::*;
     use crate::SUI_COIN_TYPE;
+    use primitives::hex;
 
     #[test]
     fn test_map_coins() {
@@ -261,6 +284,40 @@ mod tests {
 
         assert_eq!(map_coins(vec![object.clone()]).unwrap(), vec![coin]);
         assert_eq!(map_coins(vec![proto::Object { balance: None, ..object }]).unwrap_err().to_string(), "missing Sui coin balance");
+    }
+
+    #[test]
+    fn test_map_address_signers() {
+        let address = Address::from_str("0x434d9c12d07efd2910ba16f0afe5a9cc40dd4a8c6ba9a96ee10b900682e789df").unwrap();
+        let other_address = Address::from_str("0x93f65b8c16c263343bbf66cf9f8eef69cb1dbc92d13f0c331b0dcaeb76b4aab6").unwrap();
+        let contents = hex::decode(include_str!("../../testdata/address_aliases_contents.hex").trim()).unwrap();
+        let object = |contents: &[u8]| {
+            proto::GetObjectResult::Object(Box::new(proto::Object {
+                contents: Some(proto::Bcs::new("AddressAliases", contents.to_vec())),
+                ..Default::default()
+            }))
+        };
+        let error = |code| proto::GetObjectResult::Error(proto::Status { code, message: "status".to_string() });
+        let signers = |address: &Address, objects| map_address_signers(address, BatchGetObjectsResponse { objects });
+        let no_aliases = [&contents[..Address::LENGTH], &[0]].concat();
+
+        assert_eq!(
+            signers(&address, vec![object(&contents)]).unwrap(),
+            vec![
+                "0x66b816ed783020ecafb802627afc13d552d7f1235d5ae415ce659a449e15bf05".to_string(),
+                "0x33a86fba8fc9aae2067ffc4705108fbf45d76ecacff342eafb32b26030756fb5".to_string()
+            ]
+        );
+        assert_eq!(signers(&address, vec![error(GRPC_STATUS_NOT_FOUND)]).unwrap(), vec![address.to_string()]);
+        assert_eq!(signers(&other_address, vec![object(&contents)]).unwrap_err().to_string(), "Sui address aliases belong to another address");
+        assert_eq!(signers(&address, vec![error(14)]).unwrap_err().to_string(), "Sui address aliases gRPC error 14: status");
+        assert_eq!(signers(&address, vec![object(&no_aliases)]).unwrap_err().to_string(), "empty Sui address aliases");
+        assert_eq!(signers(&address, vec![object(&contents), object(&contents)]).unwrap_err().to_string(), "expected one Sui address aliases result");
+        assert!(signers(&address, vec![object(&contents[..contents.len() - 1])]).is_err());
+        assert!(signers(&address, vec![object(&[contents.as_slice(), &[0]].concat())]).is_err());
+        assert!(signers(&address, vec![proto::GetObjectResult::Object(Box::default())]).is_err());
+        assert!(signers(&address, vec![proto::GetObjectResult::Unknown]).is_err());
+        assert!(signers(&address, vec![]).is_err());
     }
 
     #[test]

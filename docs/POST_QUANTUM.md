@@ -1,6 +1,6 @@
 # Post-quantum accounts
 
-Where each network stands on post-quantum signatures, and how Gem moves an account to one. Last reviewed 2026-12-05. Review it monthly, and whenever a network ships or drops a plan.
+Where each network stands on post-quantum signatures, and how Gem moves an account to one. Last reviewed 2026-12-05; Sui on 2026-12-10. Review it monthly, and whenever a network ships or drops a plan.
 
 ## How Gem upgrades an account
 
@@ -23,6 +23,19 @@ An upgrade is one transaction the user confirms, `TransactionInputType::Account`
 | Restoring elsewhere | Any wallet that follows NEP-649 derives the same key from the recovery phrase. After the upgrade a wallet without ML-DSA support cannot sign with this wallet's key, and the banner says so. The upgrade removes only this wallet's Ed25519 key; any other access key on the account stays as it was. |
 | Open gap | A wallet restored after its account was upgraded shows the banner again; signing the upgrade is refused because the Ed25519 key is gone |
 
+### Sui
+
+Gem signs for a Sui address with whichever of the wallet's keys the address accepts. It does not offer the upgrade yet.
+
+| | |
+|---|---|
+| Scheme | ML-DSA-65 (FIPS 204), deterministic signing with an empty context, over the same BLAKE2b-256 digest of the intent message that Ed25519 signs |
+| Key | The rule of Sui's CLI and SDK: `ML-DSA-65 KeyGen(ξ)`, with `ξ` the SLIP-10 node secret of the BIP-39 seed under the HMAC key `ML-DSA-65 seed` at `m/94'/784'/0'/0'/0'`. `derive_ml_dsa_65_seed_from_mnemonic` in `gem_derivation` derives `ξ`. The key and address equal the ones `@mysten/sui` 3.1.2 derives from the same phrase; the signature fixture was made with that SDK's ML-DSA library (`@noble/post-quantum`) in deterministic mode and verified by the SDK. |
+| Which key signs | An address's alias set (`0x2::address_alias::AddressAliases`) lists the addresses whose signatures the network accepts for it; an address that never enabled aliases is its own only signer. The transaction load reads the set from the address's `AddressAliases` object (`SuiClient::get_address_signers`), checks the object is the one derived for that address, and puts it into `TransactionLoadMetadata::Sui`; a failed lookup fails the load. The signer uses the Ed25519 key when its address is in the set, otherwise the ML-DSA-65 key when its address is, otherwise it refuses. |
+| On chain | The signature is `0x07 ‖ signature (3,309 bytes) ‖ public key (1,952 bytes)`; the address of an ML-DSA-65 key is `BLAKE2b-256(0x07 ‖ public key)` |
+| Upgrade | Not offered. An account moved to its ML-DSA-65 key elsewhere (the key's address added as an alias, the Ed25519 address removed) keeps sending from Gem. |
+| Open gap | Personal messages are still signed with the Ed25519 key, whatever the alias set says. A wallet imported as a private key has no ML-DSA-65 key, so it cannot sign for an address that removed its Ed25519 signer. |
+
 ## Networks
 
 **Upgrade:** *keeps address* means the account adds or rotates to a post-quantum key; *new address* means funds move to a new account; *vault* means a contract or program holds the funds and checks a post-quantum signature.
@@ -35,7 +48,7 @@ An upgrade is one transaction the user confirms, `TransactionInputType::Account`
 | Arc | SLH-DSA-SHA2-128s | Vault (precompile); native signing through EIP-8141 in progress | Live, verification only | 2026-09-16 | Waiting for native signing | [Arc docs](https://docs.arc.io/arc/concepts/post-quantum-security) |
 | Bitcoin Cash | LM-OTS with Schnorr (Quantumroot) | Vault | Developer preview on mainnet (press only) | After the May 2026 upgrade | Not planned | [Quantumroot](https://bitcoincashresearch.org/t/quantumroot-quantum-secure-vaults-for-bitcoin-cash/1663) |
 | Tron | FN-DSA-512 (Falcon), ML-DSA-44 | Keeps address (permission update) | Testnet (Falcon on Nile) | None; audit before the vote | Waiting | [TIP #899](https://github.com/tronprotocol/tips/issues/899) |
-| Sui | ML-DSA-65; SLH-DSA-SHA2-128s for vaults | Keeps address (address aliases); vault | Testnet | Accounts Q1 2027, vaults H1 2027 | Waiting | [Sui blog](https://www.sui.io/blog/making-sui-quantum-ready) |
+| Sui | ML-DSA-65; SLH-DSA-SHA2-128s for vaults | Keeps address (address aliases); vault | Live for accounts | Protocol 145, 2026-12-09; vaults H1 2027 | Signs for upgraded accounts; upgrade not offered | [Sui docs](https://docs.sui.io/develop/transactions/transaction-auth/post-quantum-signatures) |
 | Aptos | SLH-DSA-SHA2-128s | Keeps address (key rotation) | Devnet only (AIP-137 accepted) | None | Waiting | [AIP-137](https://github.com/aptos-foundation/AIPs/blob/main/aips/aip-137-post-quantum-aptos-accounts-via-slh-dsa-sha2-128s.md) |
 | XRP | ML-DSA-44 | Keeps address (new key, master key off) | Developer network (amendment) | 2028 target | Waiting | [rippled #8815](https://github.com/XRPLF/rippled/pull/8815) |
 | Ethereum | Any, through account abstraction | Keeps address (EIP-8141) | Scheduled for Hegotá | Q2 2027, not confirmed | Waiting | [Hegotá](https://ethereum.org/en/roadmap/hegota/) |
