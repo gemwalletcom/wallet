@@ -16,7 +16,7 @@ An upgrade is one transaction the user confirms, `TransactionInputType::Account`
 | | |
 |---|---|
 | Scheme | ML-DSA-65 (FIPS 204), RustCrypto `ml-dsa`, deterministic signing with an empty context |
-| Upgrade | One transaction to the account itself, signed with Ed25519: add the ML-DSA key with full access, delete the Ed25519 key. The account ID does not change. |
+| Upgrade | One transaction to the account itself, signed with Ed25519: add the ML-DSA key with full access, delete the Ed25519 key. The account ID does not change. The load refuses the upgrade when the account already has a full-access ML-DSA key, because Gem signs only for an account with exactly one. |
 | Key | [NEP-649](https://github.com/near/NEPs/blob/master/neps/nep-0649.md) (Final): `ML-DSA-65 KeyGen(ξ)`, with `ξ` the SLIP-10 node secret of the BIP-39 seed under the HMAC key `ML-DSA-65 seed` at `m/44'/397'/0'`, the path of the account's Ed25519 key. `derive_ml_dsa_65_seed_from_mnemonic` in `gem_derivation` derives `ξ`, and `GemKeystore.sign` hands the NEAR signer the Ed25519 key followed by `ξ`; tested against NEP-649's vectors. The signer refuses an Ed25519 key pair (private key followed by public key), so a public key is never used as `ξ`. |
 | On chain | The RPC lists the key as `ml-dsa-65-hash:<base58 SHA3-256("near:ml-dsa-65-pubkey-hash:v1" ‖ public key)>`; transactions carry the full 1,952-byte key and a 3,309-byte signature |
 | Cost | Each later transaction burns an extra 100 Ggas for verification |

@@ -17,11 +17,19 @@ pub fn map_transaction_preload(entry: &AccountAccessKeyEntry, block: &Block) -> 
     }
 }
 
-pub(super) fn map_ml_dsa_access_key(access_keys: AccountAccessKeyList) -> Option<AccountAccessKeyEntry> {
-    let mut entries = access_keys
+fn ml_dsa_access_keys(access_keys: AccountAccessKeyList) -> impl Iterator<Item = AccountAccessKeyEntry> {
+    access_keys
         .keys
         .into_iter()
-        .filter(|entry| entry.public_key.starts_with(ML_DSA_65_KEY_HASH_PREFIX) && entry.access_key.permission.is_full_access());
+        .filter(|entry| entry.public_key.starts_with(ML_DSA_65_KEY_HASH_PREFIX) && entry.access_key.permission.is_full_access())
+}
+
+pub(super) fn has_ml_dsa_access_key(access_keys: AccountAccessKeyList) -> bool {
+    ml_dsa_access_keys(access_keys).next().is_some()
+}
+
+pub(super) fn map_ml_dsa_access_key(access_keys: AccountAccessKeyList) -> Option<AccountAccessKeyEntry> {
+    let mut entries = ml_dsa_access_keys(access_keys);
     let entry = entries.next()?;
     entries.next().is_none().then_some(entry)
 }
@@ -114,6 +122,8 @@ mod tests {
         assert_eq!(entry.public_key, TEST_ML_DSA_ACCESS_KEY);
         assert_eq!(entry.access_key.nonce, 227727504000002);
         assert!(map_ml_dsa_access_key(access_keys(include_str!("../../testdata/access_key_list_full_access.json"))).is_none());
+        assert!(has_ml_dsa_access_key(access_keys(include_str!("../../testdata/access_key_list_ml_dsa.json"))));
+        assert!(!has_ml_dsa_access_key(access_keys(include_str!("../../testdata/access_key_list_full_access.json"))));
     }
 
     #[test]
