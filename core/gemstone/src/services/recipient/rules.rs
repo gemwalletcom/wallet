@@ -448,6 +448,32 @@ mod tests {
     }
 
     #[test]
+    fn test_a_scanned_memo_never_rides_to_the_next_scanned_address() {
+        let payment = |address: &str, memo: Option<&str>| GemPaymentRecipient {
+            recipient: GemRecipient {
+                address: address.to_string(),
+                name: None,
+                memo: memo.map(str::to_string),
+                references: vec![],
+            },
+            amount: None,
+        };
+        let first = GemRecipientSession::default().on_payment(payment(ADDRESS, Some("42")));
+
+        assert_eq!(first.on_payment(payment(CHECKSUMMED, None)).memo, "", "the first QR's memo is dropped");
+        assert_eq!(first.on_address_changed(String::new()).memo, "", "clearing the scanned address drops its memo");
+        assert_eq!(first.on_address_changed(String::new()).on_payment(payment(CHECKSUMMED, None)).memo, "");
+        assert_eq!(first.on_address_changed(ADDRESS.to_string()).memo, "42");
+        assert_eq!(first.on_payment(payment(CHECKSUMMED, Some("7"))).memo, "7");
+        assert_eq!(first.on_memo_changed("typed".to_string()).on_payment(payment(CHECKSUMMED, None)).memo, "typed");
+        assert_eq!(
+            GemRecipientSession::default().on_memo_changed("typed".to_string()).on_payment(payment(ADDRESS, None)).memo,
+            "typed",
+            "a typed memo survives scanning an address-only QR"
+        );
+    }
+
+    #[test]
     fn test_selecting_a_saved_recipient_keeps_its_name_and_memo_without_an_amount() {
         let asset = GemRecipientType::Asset { asset: Asset::from_chain(Chain::Ethereum) };
         let contact = GemRecipient {
