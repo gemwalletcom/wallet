@@ -6,8 +6,8 @@ Where each network stands on post-quantum signatures, and how Gem moves an accou
 
 An upgrade is one transaction the user confirms, `TransactionInputType::Account` with `AccountDataType::Upgrade`. Each chain builds it in its own signer (`ChainSigner::sign_account_action`), loads it in its own preload and fee, and records it as a smart contract call, so a network can keep its address, move funds or use a vault without changing the shared flow.
 
-- **Banner:** on a native asset of a network in `ACCOUNT_UPGRADE_CHAINS` (`core/gemstone/src/services/banner/rules.rs`), a wallet that can sign and holds a balance sees "Upgrade Account Security". The user can close it, and a sent upgrade closes it for that wallet.
-- **Keys:** the post-quantum key is derived from the account's existing private key, so the seed phrase or private key the user already backed up restores it.
+- **Banner:** on a native asset of a network in `ACCOUNT_UPGRADE_CHAINS` (`core/gemstone/src/services/banner/rules.rs`), a wallet with a recovery phrase that holds a balance sees "Upgrade Account Security". The user can close it, and a sent upgrade closes it for that wallet.
+- **Keys:** the post-quantum key is derived from the recovery phrase by the network's own standard, never from the account's existing private key, so the phrase the user already backed up restores it in any wallet that follows the standard. A wallet imported as a bare private key has no phrase to derive it from: it sees no banner and the signer refuses the upgrade.
 - **Signing:** the signer reads which key the account holds on chain from the preload and signs with the matching key. It refuses when the on-chain key is not one this wallet derives.
 - **No C libraries:** every signer is pure Rust. A network whose signatures only one C library can produce waits for a pure-Rust one.
 
@@ -17,10 +17,10 @@ An upgrade is one transaction the user confirms, `TransactionInputType::Account`
 |---|---|
 | Scheme | ML-DSA-65 (FIPS 204), RustCrypto `ml-dsa`, deterministic signing with an empty context |
 | Upgrade | One transaction to the account itself, signed with Ed25519: add the ML-DSA key with full access, delete the Ed25519 key. The account ID does not change. |
-| Key | `ML-DSA-65 KeyGen(ξ)`, with `ξ = SHA3-256("gemwallet:near:ml-dsa-65-seed:v1" ‖ Ed25519 private seed)` |
+| Key | [NEP-649](https://github.com/near/NEPs/blob/master/neps/nep-0649.md) (Final): `ML-DSA-65 KeyGen(ξ)`, with `ξ` the SLIP-10 node secret of the BIP-39 seed under the HMAC key `ML-DSA-65 seed` at `m/44'/397'/0'`, the path of the account's Ed25519 key. `derive_ml_dsa_65_seed_from_mnemonic` in `gem_derivation` derives `ξ`, and `GemKeystore.sign` hands the NEAR signer the Ed25519 key followed by `ξ`; tested against NEP-649's vectors. The signer refuses an Ed25519 key pair (private key followed by public key), so a public key is never used as `ξ`. |
 | On chain | The RPC lists the key as `ml-dsa-65-hash:<base58 SHA3-256("near:ml-dsa-65-pubkey-hash:v1" ‖ public key)>`; transactions carry the full 1,952-byte key and a 3,309-byte signature |
 | Cost | Each later transaction burns an extra 100 Ggas for verification |
-| Restoring elsewhere | No cross-wallet rule yet derives an ML-DSA key from a seed phrase, so after the upgrade only Gem can sign for the account. The banner says so. |
+| Restoring elsewhere | Any wallet that follows NEP-649 derives the same key from the recovery phrase. After the upgrade a wallet without ML-DSA support cannot sign with this wallet's key, and the banner says so. The upgrade removes only this wallet's Ed25519 key; any other access key on the account stays as it was. |
 | Open gap | A wallet restored after its account was upgraded shows the banner again; signing the upgrade is refused because the Ed25519 key is gone |
 
 ## Networks

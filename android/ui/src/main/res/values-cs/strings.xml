@@ -427,7 +427,7 @@
   <string name="banner_account_activation_title">Poplatek za aktivaci účtu</string>
   <string name="banner_account_activation_description">Síť %1$s vyžaduje jednorázový poplatek %2$s.</string>
   <string name="banner_account_upgrade_title">Vylepšit zabezpečení účtu</string>
-  <string name="banner_account_upgrade_description">Chraňte svůj účet %1$s klíčem odolným vůči kvantovým počítačům. Po vylepšení za něj může podepisovat pouze Gem Wallet.</string>
+  <string name="banner_account_upgrade_description">Chraňte svůj účet %1$s klíčem odolným vůči kvantovým počítačům. Po vylepšení za něj mohou podepisovat pouze peněženky, které takové klíče podporují.</string>
   <string name="banner_stake_title">Začněte stakovat %1$s</string>
   <string name="banner_stake_description">Získejte %1$s odměn na svůj vklad, když budete spát.</string>
   <string name="banner_activate_asset_description">Chcete-li použít aktivum %1$s, musíte jej nejprve povolit v síti %2$s splněním specifických požadavků sítě.</string>

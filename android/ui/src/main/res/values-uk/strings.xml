@@ -427,7 +427,7 @@
   <string name="banner_account_activation_title">Плата за активацію рахунку</string>
   <string name="banner_account_activation_description">Мережа %1$s вимагає одноразової оплати в розмірі %2$s.</string>
   <string name="banner_account_upgrade_title">Посилити захист рахунку</string>
-  <string name="banner_account_upgrade_description">Захистіть свій рахунок %1$s ключем, стійким до квантових комп’ютерів. Після оновлення підписувати за нього зможе лише Gem Wallet.</string>
+  <string name="banner_account_upgrade_description">Захистіть свій рахунок %1$s ключем, стійким до квантових комп’ютерів. Після оновлення підписувати за нього зможуть лише гаманці з підтримкою таких ключів.</string>
   <string name="banner_stake_title">Почніть стейкінг %1$s</string>
   <string name="banner_stake_description">Заробляйте %1$s винагороди на свій стейк, поки ви спите.</string>
   <string name="banner_activate_asset_description">Щоб використовувати актив %1$s, ви повинні спочатку ввімкнути його в мережі %2$s, виконавши спеціальні вимоги мережі.</string>

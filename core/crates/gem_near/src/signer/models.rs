@@ -3,7 +3,7 @@ use num_traits::ToPrimitive;
 use primitives::{FeeOption, SignerError, SignerInput, TransactionLoadMetadata};
 use serde::Serialize;
 
-use super::keys::{NearKeyPair, NearPublicKey};
+use super::keys::{NearPublicKey, NearSigningKey};
 use crate::constants::{FUNGIBLE_TOKEN_FUNCTION_CALL_GAS, FUNGIBLE_TOKEN_TRANSFER_DEPOSIT};
 
 #[derive(Serialize)]
@@ -78,14 +78,11 @@ impl NearTransaction {
     }
 
     pub(super) fn from_account_upgrade_input(input: &SignerInput, private_key: &[u8]) -> Result<Self, SignerError> {
-        let ed25519 = NearKeyPair::ed25519(private_key)?.public_key();
+        let signing_key = NearSigningKey::new(private_key)?;
+        let ed25519 = signing_key.ed25519()?.public_key();
         let ed25519_access_key = ed25519.access_key();
-        let actions = vec![
-            NearAction::AddFullAccessKey {
-                public_key: NearKeyPair::ml_dsa_65(private_key)?.public_key(),
-            },
-            NearAction::DeleteKey { public_key: ed25519 },
-        ];
+        let ml_dsa_65 = signing_key.ml_dsa_65().ok_or_else(|| SignerError::invalid_input("NEAR account upgrade needs the wallet's recovery phrase"))?;
+        let actions = vec![NearAction::AddFullAccessKey { public_key: ml_dsa_65.public_key() }, NearAction::DeleteKey { public_key: ed25519 }];
         let transaction = Self::new(input, input.sender_address.clone(), actions)?;
         if transaction.access_key != ed25519_access_key {
             return Err(SignerError::invalid_input("NEAR account is already upgraded"));

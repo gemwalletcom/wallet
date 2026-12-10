@@ -427,7 +427,7 @@
   <string name="banner_account_activation_title">اکاؤنٹ ایکٹیویشن فیس</string>
   <string name="banner_account_activation_description">%1$s نیٹ ورک کو %2$s کی ایک بار کی فیس درکار ہے۔</string>
   <string name="banner_account_upgrade_title">اکاؤنٹ کی سیکیورٹی اپ گریڈ کریں</string>
-  <string name="banner_account_upgrade_description">کوانٹم سے محفوظ کلید کے ساتھ اپنے %1$s اکاؤنٹ کو محفوظ کریں۔ اپ گریڈ کے بعد صرف Gem Wallet ہی اس کے لیے دستخط کر سکے گا۔</string>
+  <string name="banner_account_upgrade_description">کوانٹم سے محفوظ کلید کے ساتھ اپنے %1$s اکاؤنٹ کو محفوظ کریں۔ اپ گریڈ کے بعد صرف وہی والیٹس اس کے لیے دستخط کر سکیں گے جو کوانٹم سے محفوظ کلیدوں کو سپورٹ کرتے ہیں۔</string>
   <string name="banner_stake_title">%1$s اسٹیکنگ شروع کریں</string>
   <string name="banner_stake_description">سوتے وقت اپنے اسٹیک پر %1$s انعامات حاصل کریں۔</string>
   <string name="banner_activate_asset_description">%1$s اثاثہ استعمال کرنے کے لیے، آپ کو پہلے نیٹ ورک کی مخصوص ضروریات کو پورا کرتے ہوئے اسے %2$s نیٹ ورک پر فعال کرنا ہوگا۔</string>

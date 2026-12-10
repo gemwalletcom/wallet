@@ -935,8 +935,8 @@ banner_account_activation_title = Account Activation Fee
 banner_account_activation_description = The %@ network requires a one time fee of %@.
 # Used in promotional banners for the account upgrade title. The banner offers to move the account to a post-quantum key.
 banner_account_upgrade_title = Upgrade Account Security
-# Used in promotional banners for the account upgrade description. Contains 1 string placeholder: the network name. After the upgrade, other wallets cannot sign for the account until they support the same key.
-banner_account_upgrade_description = Protect your %@ account with a quantum-safe key. After the upgrade, only Gem Wallet can sign for it.
+# Used in promotional banners for the account upgrade description. Contains 1 string placeholder: the network name. After the upgrade, a wallet can sign for the account only if it supports the network's post-quantum keys.
+banner_account_upgrade_description = Protect your %@ account with a quantum-safe key. After the upgrade, only wallets that support quantum-safe keys can sign for it.
 # Used in promotional banners for the stake title. Contains 1 string placeholder.
 banner_stake_title = Start staking %@
 # Used in promotional banners for the stake description. Contains 1 string placeholder.

@@ -427,7 +427,7 @@
   <string name="banner_account_activation_title">Kudin Kunna Asusu</string>
   <string name="banner_account_activation_description">Cibiyar sadarwar %1$s tana buƙatar kuɗin lokaci ɗaya na %2$s.</string>
   <string name="banner_account_upgrade_title">Inganta Tsaron Asusu</string>
-  <string name="banner_account_upgrade_description">Kare asusunka na %1$s da maɓalli mai jure kwamfutocin quantum. Bayan ingantawa, Gem Wallet kaɗai ne zai iya sa hannu a kansa.</string>
+  <string name="banner_account_upgrade_description">Kare asusunka na %1$s da maɓalli mai jure kwamfutocin quantum. Bayan ingantawa, walat ɗin da ke goyan bayan irin wannan maɓalli ne kaɗai za su iya sa hannu a kansa.</string>
   <string name="banner_stake_title">Fara saka hannun jari da %1$s</string>
   <string name="banner_stake_description">Sami ladan %1$s akan hannun jarinku yayin da kuke barci.</string>
   <string name="banner_activate_asset_description">Don amfani da kadarar %1$s, dole ne ka fara kunna ta akan hanyar sadarwar %2$s ta hanyar cika takamaiman buƙatun cibiyar sadarwa.</string>

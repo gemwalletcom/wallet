@@ -1,7 +1,9 @@
 use gem_encoding::{decode_base58, encode_base58};
+use gem_near::NearChainSigner;
 use primitives::hex;
+use primitives::testkit::TEST_24_WORD_PHRASE;
 use primitives::testkit::temp_dir::TempDir;
-use primitives::{Chain, WalletType};
+use primitives::{AccountDataType, Asset, AssetId, Chain, ChainSigner, SignerInput, TransactionFee, TransactionInputType, TransactionLoadInput, TransactionLoadMetadata, WalletType};
 use zeroize::Zeroizing;
 
 use super::testkit::mock_phrase_words;
@@ -220,4 +222,52 @@ fn test_gem_keystore_near_export_round_trip() {
     assert_eq!(hex::encode(&keypair[32..]), stored.accounts[0].address);
     let imported = keystore.preview_import(GemImportType::PrivateKey { value: exported, chain: Chain::Near }).unwrap();
     assert_eq!(imported.accounts[0].address, stored.accounts[0].address);
+}
+
+#[test]
+fn test_gem_keystore_signs_a_near_account_upgrade_with_the_recovery_phrase_key() {
+    const NEP_649_ML_DSA_65_SEED: &str = "e82fe9d0fd2a6af0798736fc2ed44907faf66d4a7a543499e7f1c04f18a7d3c4";
+
+    let dir = TempDir::new().unwrap();
+    let keystore = GemKeystore::new(dir.path().to_string_lossy().to_string()).unwrap();
+    let phrase = GemImportType::MulticoinPhrase {
+        words: TEST_24_WORD_PHRASE.split_whitespace().map(ToString::to_string).collect(),
+        chains: vec![Chain::Near],
+    };
+    let stored = keystore.create_store(phrase, b"password".to_vec()).unwrap();
+    let address = stored.accounts[0].address.clone();
+    let private_key = keystore.private_key(stored.keystore_id.clone(), Chain::Near, b"password".to_vec()).unwrap();
+    let input = SignerInput::new(
+        TransactionLoadInput {
+            input_type: TransactionInputType::Account {
+                asset: Asset::from_chain(Chain::Near),
+                account_type: AccountDataType::Upgrade,
+            },
+            metadata: TransactionLoadMetadata::Near {
+                sequence: 1,
+                block_hash: "244ZQ9cgj3CQ6bWBdytfrJMuMQ1jdXLFGnr4HhvtCTnM".to_string(),
+                public_key: format!("ed25519:{}", encode_base58(&hex::decode(&address).unwrap())),
+            },
+            ..TransactionLoadInput::mock_near(&address, &address, "0", 1, "244ZQ9cgj3CQ6bWBdytfrJMuMQ1jdXLFGnr4HhvtCTnM")
+        },
+        TransactionFee::new_from_fee(0.into(), AssetId::from_chain(Chain::Near)),
+    );
+
+    let signed = keystore.sign(stored.keystore_id.clone(), Chain::Near, input.clone(), b"password".to_vec()).unwrap();
+
+    let recovery_phrase_keys = [private_key, hex::decode(NEP_649_ML_DSA_65_SEED).unwrap()].concat();
+    assert_eq!(signed.len(), 1);
+    assert_eq!(signed[0].data, NearChainSigner.sign_account_action(&input, &recovery_phrase_keys).unwrap());
+
+    let exported = keystore.export_private_key(stored.keystore_id, Chain::Near, b"password".to_vec()).unwrap();
+    let imported = keystore.create_store(GemImportType::PrivateKey { value: exported, chain: Chain::Near }, b"password".to_vec()).unwrap();
+
+    assert_eq!(imported.accounts[0].address, address);
+    assert!(
+        keystore
+            .sign(imported.keystore_id, Chain::Near, input, b"password".to_vec())
+            .unwrap_err()
+            .to_string()
+            .contains("NEAR account upgrade needs the wallet's recovery phrase")
+    );
 }

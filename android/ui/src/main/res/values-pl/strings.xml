@@ -427,7 +427,7 @@
   <string name="banner_account_activation_title">Opłata za aktywację konta</string>
   <string name="banner_account_activation_description">Sieć %1$s wymaga jednorazowej opłaty w wysokości %2$s.</string>
   <string name="banner_account_upgrade_title">Uaktualnij zabezpieczenia konta</string>
-  <string name="banner_account_upgrade_description">Chroń swoje konto %1$s kluczem odpornym na komputery kwantowe. Po uaktualnieniu podpisywać za nie może tylko Gem Wallet.</string>
+  <string name="banner_account_upgrade_description">Chroń swoje konto %1$s kluczem odpornym na komputery kwantowe. Po uaktualnieniu podpisywać za nie mogą tylko portfele obsługujące takie klucze.</string>
   <string name="banner_stake_title">Zacznij stakować %1$s</string>
   <string name="banner_stake_description">Zdobywaj nagrody w %1$s ze stakingu, nawet gdy śpisz.</string>
   <string name="banner_activate_asset_description">Aby użyć zasobu %1$s, należy najpierw włączyć go w sieci %2$s spełniając określone wymagania sieciowe.</string>

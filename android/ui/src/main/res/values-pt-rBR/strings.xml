@@ -427,7 +427,7 @@
   <string name="banner_account_activation_title">Taxa de ativação da conta</string>
   <string name="banner_account_activation_description">A rede %1$s exige uma taxa única de %2$s.</string>
   <string name="banner_account_upgrade_title">Atualizar a segurança da conta</string>
-  <string name="banner_account_upgrade_description">Proteja sua conta %1$s com uma chave resistente à computação quântica. Após a atualização, só a Gem Wallet poderá assinar por ela.</string>
+  <string name="banner_account_upgrade_description">Proteja sua conta %1$s com uma chave resistente à computação quântica. Após a atualização, só carteiras compatíveis com esse tipo de chave poderão assinar por ela.</string>
   <string name="banner_stake_title">Comece a fazer stake de %1$s</string>
   <string name="banner_stake_description">Ganhe recompensas %1$s no seu stake enquanto você dorme.</string>
   <string name="banner_activate_asset_description">Para usar o ativo %1$s, você deve primeiro habilitá-lo na rede %2$s atendendo aos requisitos específicos da rede.</string>

@@ -427,7 +427,7 @@
   <string name="banner_account_activation_title">Hesap Aktivasyon Ücreti</string>
   <string name="banner_account_activation_description">%1$s ağı, %2$s tutarında tek seferlik bir ücret gerektirir.</string>
   <string name="banner_account_upgrade_title">Hesap Güvenliğini Yükselt</string>
-  <string name="banner_account_upgrade_description">%1$s hesabınızı kuantum bilgisayarlara dayanıklı bir anahtarla koruyun. Yükseltmeden sonra bu hesap için yalnızca Gem Wallet imza atabilir.</string>
+  <string name="banner_account_upgrade_description">%1$s hesabınızı kuantum bilgisayarlara dayanıklı bir anahtarla koruyun. Yükseltmeden sonra bu hesap için yalnızca bu tür anahtarları destekleyen cüzdanlar imza atabilir.</string>
   <string name="banner_stake_title">%1$s stake etmeye başlayın</string>
   <string name="banner_stake_description">Uyurken %1$s ödül kazanın.</string>
   <string name="banner_activate_asset_description">%1$s varlığını kullanmak için, öncelikle ağın özel gereksinimlerini karşılayarak %2$s ağında etkinleştirmeniz gerekir.</string>

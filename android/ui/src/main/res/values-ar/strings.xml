@@ -427,7 +427,7 @@
   <string name="banner_account_activation_title">رسوم تفعيل الحساب</string>
   <string name="banner_account_activation_description">تتطلب شبكة %1$s رسومًا لمرة واحدة قدرها %2$s.</string>
   <string name="banner_account_upgrade_title">ترقية أمان الحساب</string>
-  <string name="banner_account_upgrade_description">احمِ حسابك على %1$s بمفتاح آمن من الحوسبة الكمومية. بعد الترقية، لا يمكن التوقيع له إلا عبر Gem Wallet.</string>
+  <string name="banner_account_upgrade_description">احمِ حسابك على %1$s بمفتاح آمن من الحوسبة الكمومية. بعد الترقية، لا يمكن التوقيع له إلا عبر المحافظ التي تدعم هذا النوع من المفاتيح.</string>
   <string name="banner_stake_title">ابدأ تخزين %1$s</string>
   <string name="banner_stake_description">احصل على مكافآت %1$s على حصتك أثناء نومك.</string>
   <string name="banner_activate_asset_description">لاستخدام الأصل %1$s ، يجب عليك أولاً تمكينه على شبكة %2$s من خلال استيفاء المتطلبات المحددة للشبكة.</string>

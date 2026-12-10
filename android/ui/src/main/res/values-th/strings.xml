@@ -427,7 +427,7 @@
   <string name="banner_account_activation_title">ค่าธรรมเนียมการเปิดใช้งานบัญชี</string>
   <string name="banner_account_activation_description">เครือข่าย %1$s ต้องเสียค่าธรรมเนียมครั้งเดียวจำนวน %2$s</string>
   <string name="banner_account_upgrade_title">อัปเกรดความปลอดภัยของบัญชี</string>
-  <string name="banner_account_upgrade_description">ปกป้องบัญชี %1$s ของคุณด้วยคีย์ที่ทนทานต่อคอมพิวเตอร์ควอนตัม หลังอัปเกรด จะมีเพียง Gem Wallet เท่านั้นที่ลงนามให้บัญชีนี้ได้</string>
+  <string name="banner_account_upgrade_description">ปกป้องบัญชี %1$s ของคุณด้วยคีย์ที่ทนทานต่อคอมพิวเตอร์ควอนตัม หลังอัปเกรด จะมีเพียงกระเป๋าเงินที่รองรับคีย์ประเภทนี้เท่านั้นที่ลงนามให้บัญชีนี้ได้</string>
   <string name="banner_stake_title">เริ่มสเตค %1$s</string>
   <string name="banner_stake_description">รับรางวัล %1$s จากการสเตคของคุณในขณะที่คุณนอนหลับ</string>
   <string name="banner_activate_asset_description">ในการใช้สินทรัพย์ %1$s ก่อนอื่นคุณต้องเปิดใช้งานบนเครือข่าย %2$s โดยปฏิบัติตามข้อกำหนดเฉพาะของเครือข่าย</string>

@@ -2251,7 +2251,6 @@ dependencies = [
  "settings",
  "signer",
  "tokio",
- "zeroize",
 ]
 
 [[package]]

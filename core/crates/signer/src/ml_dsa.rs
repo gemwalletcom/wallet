@@ -4,14 +4,14 @@ use zeroize::Zeroizing;
 use primitives::SignerError;
 
 pub struct MlDsa65KeyPair {
-    signing_key: SigningKey<MlDsa65>,
+    signing_key: Box<SigningKey<MlDsa65>>,
     pub public_key_bytes: Vec<u8>,
 }
 
 impl MlDsa65KeyPair {
     pub fn from_seed(seed: &[u8; 32]) -> Self {
         let seed = Zeroizing::new(Seed::from(*seed));
-        let signing_key = SigningKey::<MlDsa65>::from_seed(&seed);
+        let signing_key = Box::new(SigningKey::<MlDsa65>::from_seed(&seed));
         Self {
             public_key_bytes: signing_key.expanded_key().verifying_key().encode().to_vec(),
             signing_key,

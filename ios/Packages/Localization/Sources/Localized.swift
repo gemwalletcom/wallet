@@ -122,9 +122,9 @@ public enum Localized {
     }
   }
   public enum Banner {
-    /// Protect your %@ account with a quantum-safe key. After the upgrade, only Gem Wallet can sign for it.
+    /// Protect your %@ account with a quantum-safe key. After the upgrade, only wallets that support quantum-safe keys can sign for it.
     public static func accountUpgradeDescription(_ p1: Any) -> String {
-      return Localized.tr("Localizable", "banner.account_upgrade_description", String(describing: p1), fallback: "Protect your %@ account with a quantum-safe key. After the upgrade, only Gem Wallet can sign for it.")
+      return Localized.tr("Localizable", "banner.account_upgrade_description", String(describing: p1), fallback: "Protect your %@ account with a quantum-safe key. After the upgrade, only wallets that support quantum-safe keys can sign for it.")
     }
     /// Upgrade Account Security
     public static let accountUpgradeTitle = Localized.tr("Localizable", "banner.account_upgrade_title", fallback: "Upgrade Account Security")

@@ -427,7 +427,7 @@
   <string name="banner_account_activation_title">Tarifa de activación de cuenta</string>
   <string name="banner_account_activation_description">La red %1$s requiere una tarifa única de %2$s.</string>
   <string name="banner_account_upgrade_title">Mejorar la seguridad de la cuenta</string>
-  <string name="banner_account_upgrade_description">Protege tu cuenta de %1$s con una clave resistente a la computación cuántica. Después de la mejora, solo Gem Wallet podrá firmar por ella.</string>
+  <string name="banner_account_upgrade_description">Protege tu cuenta de %1$s con una clave resistente a la computación cuántica. Después de la mejora, solo las billeteras compatibles con este tipo de clave podrán firmar por ella.</string>
   <string name="banner_stake_title">Empezar a hacer stake de %1$s</string>
   <string name="banner_stake_description">Gana recompensas de %1$s por tu stake mientras duermes.</string>
   <string name="banner_activate_asset_description">Para utilizar el activo %1$s, primero debes habilitarlo en la red %2$s cumpliendo con los requisitos específicos de la red.</string>

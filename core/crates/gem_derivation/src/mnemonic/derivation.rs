@@ -1,5 +1,5 @@
 use gem_keystore::{Mnemonic, MnemonicSeed};
-use primitives::{Account, BitcoinChain, Chain};
+use primitives::{Account, BitcoinChain, Chain, ChainType};
 use zeroize::Zeroizing;
 
 use crate::AccountDerivationError;
@@ -40,6 +40,29 @@ pub fn derive_private_key_from_mnemonic(phrase: &str, chain: Chain) -> Result<Ze
     let seed = Mnemonic::seed(phrase)?;
     let entropy = Mnemonic::entropy(phrase)?;
     derive_private_key_by_chain(&seed, entropy.as_slice(), chain).map(|derived| derived.private_key)
+}
+
+pub fn derive_ml_dsa_65_seed_from_mnemonic(phrase: &str, chain: Chain) -> Result<Option<Zeroizing<Vec<u8>>>, AccountDerivationError> {
+    match chain.chain_type() {
+        ChainType::Near => {
+            let seed = Mnemonic::seed(phrase)?;
+            Ok(Some(slip10::derive_ml_dsa_65_seed(&seed, default_derivation_path(chain))?))
+        }
+        ChainType::Ethereum
+        | ChainType::Bitcoin
+        | ChainType::Solana
+        | ChainType::Cosmos
+        | ChainType::Ton
+        | ChainType::Tron
+        | ChainType::Aptos
+        | ChainType::Sui
+        | ChainType::Xrp
+        | ChainType::Stellar
+        | ChainType::Algorand
+        | ChainType::Polkadot
+        | ChainType::Cardano
+        | ChainType::HyperCore => Ok(None),
+    }
 }
 
 fn unique_chains(chains: Vec<Chain>) -> Vec<Chain> {

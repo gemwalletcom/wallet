@@ -427,7 +427,7 @@
   <string name="banner_account_activation_title">Taxa de activare a contului</string>
   <string name="banner_account_activation_description">Rețeaua %1$s necesită o taxă unică de %2$s.</string>
   <string name="banner_account_upgrade_title">Actualizează securitatea contului</string>
-  <string name="banner_account_upgrade_description">Protejează-ți contul %1$s cu o cheie rezistentă la calculatoarele cuantice. După actualizare, doar Gem Wallet poate semna pentru el.</string>
+  <string name="banner_account_upgrade_description">Protejează-ți contul %1$s cu o cheie rezistentă la calculatoarele cuantice. După actualizare, doar portofelele care acceptă astfel de chei pot semna pentru el.</string>
   <string name="banner_stake_title">Începe staking cu %1$s</string>
   <string name="banner_stake_description">Câștigă recompense în %1$s din staking în timp ce dormi.</string>
   <string name="banner_activate_asset_description">Pentru a utiliza activul %1$s, trebuie mai întâi să îl activați în rețeaua %2$s îndeplinind cerințele specifice ale rețelei.</string>

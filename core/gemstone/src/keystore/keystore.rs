@@ -2,7 +2,10 @@ use primitives::hex;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use gem_derivation::{derive_account_from_private_key, derive_account_from_private_key_value, derive_accounts_from_mnemonic, derive_private_key_from_mnemonic, derive_wallet_id_from_account, import_account_from_private_key};
+use gem_derivation::{
+    AccountDerivationError, derive_account_from_private_key, derive_account_from_private_key_value, derive_accounts_from_mnemonic, derive_ml_dsa_65_seed_from_mnemonic, derive_private_key_from_mnemonic, derive_wallet_id_from_account,
+    import_account_from_private_key,
+};
 use gem_keystore::{FileKeystore, Keystore, KeystoreError, KeystoreId, SecretKind};
 use primitives::{Account, Chain, SignerInput, WalletId, WalletType};
 use signer::encode_private_key;
@@ -146,7 +149,7 @@ impl GemKeystore {
         self.inner.verify(&keystore_id, &password).is_ok()
     }
     pub fn sign(&self, keystore_id: String, chain: Chain, input: SignerInput, password: Vec<u8>) -> Result<Vec<GemSignedTransaction>, GemstoneError> {
-        ChainTransactionSigner::new(chain).sign_input(input, self.signing_key(&keystore_id, chain, password)?)
+        ChainTransactionSigner::new(chain).sign_input(input, self.transaction_signing_key(&keystore_id, chain, password)?)
     }
     pub fn sign_auth(&self, keystore_id: String, chain: Chain, hash: [u8; 32], password: Vec<u8>) -> Result<String, GemstoneError> {
         crate::auth::sign_auth_message_hash(hash, self.signing_key(&keystore_id, chain, password)?)
@@ -177,9 +180,24 @@ impl GemKeystore {
         self.load_private_key(keystore_id, chain, &password)
     }
 
+    fn transaction_signing_key(&self, keystore_id: &str, chain: Chain, password: Vec<u8>) -> Result<Zeroizing<Vec<u8>>, GemstoneError> {
+        let password = Zeroizing::new(password);
+        self.load_key(keystore_id, &password, |phrase| {
+            let private_key = derive_private_key_from_mnemonic(phrase, chain)?;
+            match derive_ml_dsa_65_seed_from_mnemonic(phrase, chain)? {
+                Some(ml_dsa_65_seed) => Ok(Zeroizing::new([private_key.as_slice(), ml_dsa_65_seed.as_slice()].concat())),
+                None => Ok(private_key),
+            }
+        })
+    }
+
     fn load_private_key(&self, keystore_id: &str, chain: Chain, password: &[u8]) -> Result<Zeroizing<Vec<u8>>, GemstoneError> {
+        self.load_key(keystore_id, password, |phrase| derive_private_key_from_mnemonic(phrase, chain))
+    }
+
+    fn load_key(&self, keystore_id: &str, password: &[u8], derive: impl FnOnce(&str) -> Result<Zeroizing<Vec<u8>>, AccountDerivationError>) -> Result<Zeroizing<Vec<u8>>, GemstoneError> {
         match self.inner.decrypt_mnemonic(keystore_id, password) {
-            Ok(phrase) => Ok(derive_private_key_from_mnemonic(&phrase, chain)?),
+            Ok(phrase) => Ok(derive(&phrase)?),
             Err(KeystoreError::CorruptFile(message)) if message == "stored secret is not a mnemonic" => Ok(self.inner.decrypt_private_key(keystore_id, password)?),
             Err(error) => Err(error.into()),
         }

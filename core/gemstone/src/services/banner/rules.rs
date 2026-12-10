@@ -1,4 +1,4 @@
-use primitives::{AccountDataType, Asset, AssetId, Banner, BannerEvent, BannerState, Chain, ChainAsset, Platform, TransactionInputType, VerificationStatus, Wallet, WalletId, WalletSource};
+use primitives::{AccountDataType, Asset, AssetId, Banner, BannerEvent, BannerState, Chain, ChainAsset, Platform, TransactionInputType, VerificationStatus, Wallet, WalletId, WalletSource, WalletType};
 
 use super::model::{GemAssetBannerDestination, GemBannerButton, GemBannerContent, GemBannerContext, GemBannerDescription, GemBannerIcon, GemBannerItem, GemBannerKey, GemBannerStyle, GemBannerTitle, GemWalletBannerDestination};
 use crate::config::chain::account_activation_fee_url;
@@ -55,10 +55,14 @@ pub fn wallet_setup_keys(wallet: &Wallet) -> Vec<GemBannerKey> {
 fn is_visible_event(event: BannerEvent, context: &GemBannerContext) -> bool {
     let has_asset = context.asset.is_some();
     let can_sign = context.wallet.as_ref().is_some_and(|wallet| wallet.wallet_type.can_sign());
+    let has_recovery_phrase = context.wallet.as_ref().is_some_and(|wallet| match wallet.wallet_type {
+        WalletType::Multicoin | WalletType::Single => true,
+        WalletType::PrivateKey | WalletType::View => false,
+    });
     match event {
         BannerEvent::AccountBlockedMultiSignature => can_sign,
         BannerEvent::AccountActivation => can_sign && (!has_asset || !context.has_available_balance),
-        BannerEvent::AccountUpgrade => can_sign && has_asset && context.has_available_balance,
+        BannerEvent::AccountUpgrade => has_recovery_phrase && has_asset && context.has_available_balance,
         BannerEvent::Stake => can_sign && has_asset && !context.has_stake_balance,
         BannerEvent::ActivateAsset => can_sign && has_asset && !context.is_asset_activated,
         BannerEvent::SuspiciousAsset => has_asset && is_suspicious(context),
@@ -275,7 +279,6 @@ fn event_priority(event: BannerEvent) -> u8 {
 mod tests {
     use super::*;
     use primitives::known_assets::TRON_USDT;
-    use primitives::WalletType;
 
     #[test]
     fn test_setup_keys() {
@@ -708,14 +711,13 @@ mod tests {
         };
         assert!(visible_banners(vec![], &empty_account).is_empty());
 
-        let view = GemBannerContext {
-            wallet: Some(Wallet {
-                wallet_type: WalletType::View,
-                ..Wallet::mock()
-            }),
-            ..near_account.clone()
-        };
-        assert!(visible_banners(vec![], &view).is_empty());
+        for wallet_type in [WalletType::PrivateKey, WalletType::View] {
+            let without_recovery_phrase = GemBannerContext {
+                wallet: Some(Wallet { wallet_type, ..Wallet::mock() }),
+                ..near_account.clone()
+            };
+            assert!(visible_banners(vec![], &without_recovery_phrase).is_empty());
+        }
 
         let token = GemBannerContext {
             asset: Some(Asset::mock_ethereum_usdc()),

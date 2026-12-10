@@ -22,7 +22,6 @@ futures = { workspace = true, optional = true }
 gem_encoding = { path = "../gem_encoding", optional = true, features = ["base58"] }
 gem_hash = { path = "../gem_hash", optional = true }
 signer = { path = "../signer", optional = true }
-zeroize = { workspace = true, optional = true }
 
 [dev-dependencies]
 gem_reqwest = { path = "../gem_reqwest" }
@@ -35,5 +34,5 @@ settings = { path = "../settings" }
 [features]
 default = []
 rpc = ["dep:gem_jsonrpc", "dep:gem_client", "dep:chain_traits", "dep:async-trait", "dep:futures", "dep:gem_encoding"]
-signer = ["dep:gem_encoding", "dep:gem_hash", "dep:signer", "dep:zeroize"]
+signer = ["dep:gem_encoding", "dep:gem_hash", "dep:signer"]
 chain_integration_tests = ["rpc"]

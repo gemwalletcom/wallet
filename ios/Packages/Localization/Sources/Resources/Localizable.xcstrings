@@ -8220,187 +8220,187 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "احمِ حسابك على %@ بمفتاح آمن من الحوسبة الكمومية. بعد الترقية، لا يمكن التوقيع له إلا عبر Gem Wallet."
+            "value": "احمِ حسابك على %@ بمفتاح آمن من الحوسبة الكمومية. بعد الترقية، لا يمكن التوقيع له إلا عبر المحافظ التي تدعم هذا النوع من المفاتيح."
           }
         },
         "bn": {
           "stringUnit": {
             "state": "translated",
-            "value": "কোয়ান্টাম-নিরাপদ কী দিয়ে আপনার %@ অ্যাকাউন্ট সুরক্ষিত করুন। আপগ্রেডের পর শুধু Gem Wallet এতে স্বাক্ষর করতে পারবে।"
+            "value": "কোয়ান্টাম-নিরাপদ কী দিয়ে আপনার %@ অ্যাকাউন্ট সুরক্ষিত করুন। আপগ্রেডের পর শুধু কোয়ান্টাম-নিরাপদ কী সমর্থনকারী ওয়ালেটই এতে স্বাক্ষর করতে পারবে।"
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chraňte svůj účet %@ klíčem odolným vůči kvantovým počítačům. Po vylepšení za něj může podepisovat pouze Gem Wallet."
+            "value": "Chraňte svůj účet %@ klíčem odolným vůči kvantovým počítačům. Po vylepšení za něj mohou podepisovat pouze peněženky, které takové klíče podporují."
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beskyt din %@-konto med en kvantesikker nøgle. Efter opgraderingen kan kun Gem Wallet signere for den."
+            "value": "Beskyt din %@-konto med en kvantesikker nøgle. Efter opgraderingen kan kun tegnebøger, der understøtter kvantesikre nøgler, signere for den."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schützen Sie Ihr %@-Konto mit einem quantensicheren Schlüssel. Nach dem Upgrade kann nur noch Gem Wallet dafür signieren."
+            "value": "Schützen Sie Ihr %@-Konto mit einem quantensicheren Schlüssel. Nach dem Upgrade können nur noch Wallets dafür signieren, die quantensichere Schlüssel unterstützen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Protect your %@ account with a quantum-safe key. After the upgrade, only Gem Wallet can sign for it."
+            "value": "Protect your %@ account with a quantum-safe key. After the upgrade, only wallets that support quantum-safe keys can sign for it."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Protege tu cuenta de %@ con una clave resistente a la computación cuántica. Después de la mejora, solo Gem Wallet podrá firmar por ella."
+            "value": "Protege tu cuenta de %@ con una clave resistente a la computación cuántica. Después de la mejora, solo las billeteras compatibles con este tipo de clave podrán firmar por ella."
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "از حساب %@ خود با یک کلید مقاوم در برابر رایانش کوانتومی محافظت کنید. پس از ارتقا، فقط Gem Wallet می‌تواند برای آن امضا کند."
+            "value": "از حساب %@ خود با یک کلید مقاوم در برابر رایانش کوانتومی محافظت کنید. پس از ارتقا، فقط کیف پول‌هایی که از این نوع کلید پشتیبانی می‌کنند می‌توانند برای آن امضا کنند."
           }
         },
         "fil": {
           "stringUnit": {
             "state": "translated",
-            "value": "Protektahan ang iyong %@ account gamit ang quantum-safe na key. Pagkatapos ng upgrade, Gem Wallet lang ang makakapag-sign para dito."
+            "value": "Protektahan ang iyong %@ account gamit ang quantum-safe na key. Pagkatapos ng upgrade, mga wallet lang na sumusuporta sa quantum-safe na key ang makakapag-sign para dito."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Protégez votre compte %@ avec une clé résistante aux ordinateurs quantiques. Après la mise à niveau, seul Gem Wallet pourra signer pour ce compte."
+            "value": "Protégez votre compte %@ avec une clé résistante aux ordinateurs quantiques. Après la mise à niveau, seuls les portefeuilles prenant en charge ce type de clé pourront signer pour ce compte."
           }
         },
         "ha": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kare asusunka na %@ da maɓalli mai jure kwamfutocin quantum. Bayan ingantawa, Gem Wallet kaɗai ne zai iya sa hannu a kansa."
+            "value": "Kare asusunka na %@ da maɓalli mai jure kwamfutocin quantum. Bayan ingantawa, walat ɗin da ke goyan bayan irin wannan maɓalli ne kaɗai za su iya sa hannu a kansa."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "הגנו על חשבון ה-%@ שלכם באמצעות מפתח עמיד למחשוב קוונטי. לאחר השדרוג, רק Gem Wallet יוכל לחתום עבורו."
+            "value": "הגנו על חשבון ה-%@ שלכם באמצעות מפתח עמיד למחשוב קוונטי. לאחר השדרוג, רק ארנקים שתומכים במפתחות כאלה יוכלו לחתום עבורו."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "क्वांटम-सुरक्षित कुंजी से अपने %@ खाते को सुरक्षित करें। अपग्रेड के बाद केवल Gem Wallet ही इसके लिए हस्ताक्षर कर सकेगा।"
+            "value": "क्वांटम-सुरक्षित कुंजी से अपने %@ खाते को सुरक्षित करें। अपग्रेड के बाद केवल क्वांटम-सुरक्षित कुंजी का समर्थन करने वाले वॉलेट ही इसके लिए हस्ताक्षर कर सकेंगे।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lindungi akun %@ Anda dengan kunci yang aman dari komputer kuantum. Setelah peningkatan, hanya Gem Wallet yang dapat menandatangani untuk akun ini."
+            "value": "Lindungi akun %@ Anda dengan kunci yang aman dari komputer kuantum. Setelah peningkatan, hanya dompet yang mendukung kunci jenis ini yang dapat menandatangani untuk akun ini."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Proteggi il tuo conto %@ con una chiave resistente ai computer quantistici. Dopo l'aggiornamento, solo Gem Wallet potrà firmare per questo conto."
+            "value": "Proteggi il tuo conto %@ con una chiave resistente ai computer quantistici. Dopo l'aggiornamento, solo i portafogli che supportano questo tipo di chiave potranno firmare per questo conto."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "量子コンピュータに耐性のある鍵で %@ アカウントを保護します。アップグレード後は Gem Wallet でのみ署名できます。"
+            "value": "量子コンピュータに耐性のある鍵で %@ アカウントを保護します。アップグレード後は、この種類の鍵に対応したウォレットでのみ署名できます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "양자 내성 키로 %@ 계정을 보호하세요. 업그레이드 후에는 Gem Wallet에서만 서명할 수 있습니다."
+            "value": "양자 내성 키로 %@ 계정을 보호하세요. 업그레이드 후에는 양자 내성 키를 지원하는 지갑에서만 서명할 수 있습니다."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lindungi akaun %@ anda dengan kunci yang selamat daripada komputer kuantum. Selepas naik taraf, hanya Gem Wallet boleh menandatangani untuknya."
+            "value": "Lindungi akaun %@ anda dengan kunci yang selamat daripada komputer kuantum. Selepas naik taraf, hanya dompet yang menyokong kunci jenis ini boleh menandatangani untuknya."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bescherm uw %@-account met een kwantumveilige sleutel. Na de upgrade kan alleen Gem Wallet ervoor ondertekenen."
+            "value": "Bescherm uw %@-account met een kwantumveilige sleutel. Na de upgrade kunnen alleen wallets die kwantumveilige sleutels ondersteunen ervoor ondertekenen."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chroń swoje konto %@ kluczem odpornym na komputery kwantowe. Po uaktualnieniu podpisywać za nie może tylko Gem Wallet."
+            "value": "Chroń swoje konto %@ kluczem odpornym na komputery kwantowe. Po uaktualnieniu podpisywać za nie mogą tylko portfele obsługujące takie klucze."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Proteja sua conta %@ com uma chave resistente à computação quântica. Após a atualização, só a Gem Wallet poderá assinar por ela."
+            "value": "Proteja sua conta %@ com uma chave resistente à computação quântica. Após a atualização, só carteiras compatíveis com esse tipo de chave poderão assinar por ela."
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Protejează-ți contul %@ cu o cheie rezistentă la calculatoarele cuantice. După actualizare, doar Gem Wallet poate semna pentru el."
+            "value": "Protejează-ți contul %@ cu o cheie rezistentă la calculatoarele cuantice. După actualizare, doar portofelele care acceptă astfel de chei pot semna pentru el."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Защитите аккаунт %@ ключом, устойчивым к квантовым компьютерам. После обновления подписывать за него сможет только Gem Wallet."
+            "value": "Защитите аккаунт %@ ключом, устойчивым к квантовым компьютерам. После обновления подписывать за него смогут только кошельки с поддержкой таких ключей."
           }
         },
         "sw": {
           "stringUnit": {
             "state": "translated",
-            "value": "Linda akaunti yako ya %@ kwa ufunguo salama dhidi ya kompyuta za quantum. Baada ya kupandisha daraja, ni Gem Wallet pekee itakayoweza kuisaini."
+            "value": "Linda akaunti yako ya %@ kwa ufunguo salama dhidi ya kompyuta za quantum. Baada ya kupandisha daraja, ni pochi zinazounga mkono aina hii ya ufunguo pekee zitakazoweza kuisaini."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ปกป้องบัญชี %@ ของคุณด้วยคีย์ที่ทนทานต่อคอมพิวเตอร์ควอนตัม หลังอัปเกรด จะมีเพียง Gem Wallet เท่านั้นที่ลงนามให้บัญชีนี้ได้"
+            "value": "ปกป้องบัญชี %@ ของคุณด้วยคีย์ที่ทนทานต่อคอมพิวเตอร์ควอนตัม หลังอัปเกรด จะมีเพียงกระเป๋าเงินที่รองรับคีย์ประเภทนี้เท่านั้นที่ลงนามให้บัญชีนี้ได้"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ hesabınızı kuantum bilgisayarlara dayanıklı bir anahtarla koruyun. Yükseltmeden sonra bu hesap için yalnızca Gem Wallet imza atabilir."
+            "value": "%@ hesabınızı kuantum bilgisayarlara dayanıklı bir anahtarla koruyun. Yükseltmeden sonra bu hesap için yalnızca bu tür anahtarları destekleyen cüzdanlar imza atabilir."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Захистіть свій рахунок %@ ключем, стійким до квантових комп’ютерів. Після оновлення підписувати за нього зможе лише Gem Wallet."
+            "value": "Захистіть свій рахунок %@ ключем, стійким до квантових комп’ютерів. Після оновлення підписувати за нього зможуть лише гаманці з підтримкою таких ключів."
           }
         },
         "ur": {
           "stringUnit": {
             "state": "translated",
-            "value": "کوانٹم سے محفوظ کلید کے ساتھ اپنے %@ اکاؤنٹ کو محفوظ کریں۔ اپ گریڈ کے بعد صرف Gem Wallet ہی اس کے لیے دستخط کر سکے گا۔"
+            "value": "کوانٹم سے محفوظ کلید کے ساتھ اپنے %@ اکاؤنٹ کو محفوظ کریں۔ اپ گریڈ کے بعد صرف وہی والیٹس اس کے لیے دستخط کر سکیں گے جو کوانٹم سے محفوظ کلیدوں کو سپورٹ کرتے ہیں۔"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bảo vệ tài khoản %@ của bạn bằng khóa an toàn trước máy tính lượng tử. Sau khi nâng cấp, chỉ Gem Wallet mới có thể ký cho tài khoản này."
+            "value": "Bảo vệ tài khoản %@ của bạn bằng khóa an toàn trước máy tính lượng tử. Sau khi nâng cấp, chỉ những ví hỗ trợ loại khóa này mới có thể ký cho tài khoản này."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用抗量子密钥保护您的 %@ 账户。升级后，只有 Gem Wallet 能为该账户签名。"
+            "value": "使用抗量子密钥保护您的 %@ 账户。升级后，只有支持抗量子密钥的钱包才能为该账户签名。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用抗量子金鑰保護您的 %@ 帳戶。升級後，只有 Gem Wallet 能為此帳戶簽署。"
+            "value": "使用抗量子金鑰保護您的 %@ 帳戶。升級後，只有支援抗量子金鑰的錢包才能為此帳戶簽署。"
           }
         }
       }

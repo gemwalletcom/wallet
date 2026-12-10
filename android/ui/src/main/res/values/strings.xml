@@ -427,7 +427,7 @@
   <string name="banner_account_activation_title">Account Activation Fee</string>
   <string name="banner_account_activation_description">The %1$s network requires a one time fee of %2$s.</string>
   <string name="banner_account_upgrade_title">Upgrade Account Security</string>
-  <string name="banner_account_upgrade_description">Protect your %1$s account with a quantum-safe key. After the upgrade, only Gem Wallet can sign for it.</string>
+  <string name="banner_account_upgrade_description">Protect your %1$s account with a quantum-safe key. After the upgrade, only wallets that support quantum-safe keys can sign for it.</string>
   <string name="banner_stake_title">Start staking %1$s</string>
   <string name="banner_stake_description">Earn %1$s rewards on your stake while you sleep.</string>
   <string name="banner_activate_asset_description">To use the %1$s asset, you must first enable it on the %2$s network by fulfilling the network\'s specific requirements.</string>

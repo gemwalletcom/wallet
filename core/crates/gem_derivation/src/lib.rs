@@ -5,7 +5,7 @@ mod private_key;
 mod wallet_id;
 
 pub use error::AccountDerivationError;
-pub use mnemonic::{derive_accounts_from_mnemonic, derive_private_key_from_mnemonic};
+pub use mnemonic::{derive_accounts_from_mnemonic, derive_ml_dsa_65_seed_from_mnemonic, derive_private_key_from_mnemonic};
 pub use private_key::{ImportedPrivateKeyAccount, default_derivation_path, derive_account_from_private_key, derive_account_from_private_key_value, import_account_from_private_key};
 pub use wallet_id::derive_wallet_id_from_account;
 

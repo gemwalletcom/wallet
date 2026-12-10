@@ -2,8 +2,8 @@ use primitives::{Chain, WalletType, hex};
 
 use crate::{AccountDerivationError, derive_wallet_id_from_account};
 
-use super::super::derivation::{derive_accounts_from_mnemonic, derive_private_key_from_mnemonic};
-use super::{PHRASE, TEST_PHRASE, bitcoin_family_v3_vectors, expected_derivation};
+use super::super::derivation::{derive_accounts_from_mnemonic, derive_ml_dsa_65_seed_from_mnemonic, derive_private_key_from_mnemonic};
+use super::{PHRASE, TEST_24_WORD_PHRASE, TEST_PHRASE, bitcoin_family_v3_vectors, expected_derivation};
 
 #[test]
 fn test_derive_accounts_from_mnemonic_selected_chains() {
@@ -86,6 +86,17 @@ fn test_mnemonic_wallet_id() {
 
     assert_eq!(derive_wallet_id_from_account(&ethereum, WalletType::Multicoin).unwrap().to_string(), "multicoin_0x9858EfFD232B4033E47d90003D41EC34EcaEda94");
     assert_eq!(derive_wallet_id_from_account(&solana, WalletType::Single).unwrap().to_string(), "single_solana_HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk");
+}
+
+#[test]
+fn test_derive_ml_dsa_65_seed_from_mnemonic() {
+    let near = derive_ml_dsa_65_seed_from_mnemonic(TEST_24_WORD_PHRASE, Chain::Near).unwrap().unwrap();
+
+    assert_eq!(hex::encode(near.as_slice()), "e82fe9d0fd2a6af0798736fc2ed44907faf66d4a7a543499e7f1c04f18a7d3c4");
+    assert_ne!(near, derive_private_key_from_mnemonic(TEST_24_WORD_PHRASE, Chain::Near).unwrap());
+
+    assert!(derive_ml_dsa_65_seed_from_mnemonic(PHRASE, Chain::Ethereum).unwrap().is_none());
+    assert!(derive_ml_dsa_65_seed_from_mnemonic(PHRASE, Chain::Solana).unwrap().is_none());
 }
 
 #[test]

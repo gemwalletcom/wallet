@@ -427,7 +427,7 @@
   <string name="banner_account_activation_title">کارمزد فعال سازی حساب</string>
   <string name="banner_account_activation_description">شبکه %1$s نیاز به کارمزد اولیه %2$s ای دارد.</string>
   <string name="banner_account_upgrade_title">ارتقای امنیت حساب</string>
-  <string name="banner_account_upgrade_description">از حساب %1$s خود با یک کلید مقاوم در برابر رایانش کوانتومی محافظت کنید. پس از ارتقا، فقط Gem Wallet می‌تواند برای آن امضا کند.</string>
+  <string name="banner_account_upgrade_description">از حساب %1$s خود با یک کلید مقاوم در برابر رایانش کوانتومی محافظت کنید. پس از ارتقا، فقط کیف پول‌هایی که از این نوع کلید پشتیبانی می‌کنند می‌توانند برای آن امضا کنند.</string>
   <string name="banner_stake_title">شروع به استیک کردن %1$s</string>
   <string name="banner_stake_description">هنگامی که خواب هستید پاداش %1$s کسب کنید.</string>
   <string name="banner_activate_asset_description">برای استفاده از دارایی %1$s ، ابتدا باید آن را در شبکه %2$s با انجام الزامات خاص شبکه فعال کنید.</string>
