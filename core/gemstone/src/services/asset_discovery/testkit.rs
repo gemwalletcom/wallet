@@ -28,6 +28,7 @@ use crate::testkit::{EmptyPreferences, TestAlienProvider};
 
 pub struct DiscoveryTestkit {
     pub discovery: Arc<GemAssetDiscoveryService>,
+    pub nft: Arc<GemNftService>,
     pub assets: Arc<GemAssetsService>,
     pub asset_store: Arc<MemoryAssetStore>,
     pub transactions: Arc<GemTransactionsService>,
@@ -80,9 +81,10 @@ impl DiscoveryTestkit {
             transaction_status.clone(),
         ));
         let nft = Arc::new(GemNftService::new(device_api.clone(), Arc::new(MemoryNftStore::default()), session.clone()));
-        let discovery = Arc::new(GemAssetDiscoveryService::new(device_api, balance.clone(), transactions.clone(), nft, session.clone(), wallet_preferences.clone()));
+        let discovery = Arc::new(GemAssetDiscoveryService::new(device_api, balance.clone(), transactions.clone(), session.clone(), wallet_preferences.clone()));
         Self {
             discovery,
+            nft,
             assets,
             asset_store,
             transactions,

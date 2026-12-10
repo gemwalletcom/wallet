@@ -29,6 +29,7 @@ impl WalletHomeTestkit {
         let service = GemWalletHomeService::new(
             discovery.balance.clone(),
             discovery.discovery.clone(),
+            discovery.nft.clone(),
             Arc::new(GemBannerService::mock()),
             discovery.wallet_preferences.clone(),
             discovery.preferences.clone(),

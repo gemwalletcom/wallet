@@ -2012,7 +2012,7 @@ These primarily serve Core composition or native lifecycle integration. Reuse th
 | `GemStreamSubscriptionService` | composed by `assets`, `balance`, `stream`, `swap` |
 | `GemSwapService` | composed by `assets`, `confirm` and `swap` |
 | `GemSimulationService` | composed by `confirm` and `wallet_connect` |
-| `GemScanService` | composed by `confirm` |
+| `GemScanService` | composed by `confirm` and `wallet_connect` |
 | `GemSearchService` | composed by `assets` |
 | `GemFiatService` | composed by `fiat` and `stream` |
 | `GemAssetDiscoveryService` | composed by `wallet_home` |
