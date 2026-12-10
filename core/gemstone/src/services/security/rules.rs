@@ -6,7 +6,7 @@ const MILLISECONDS_PER_MINUTE: u32 = 60 * 1_000;
 
 #[uniffi::export]
 impl GemLockPeriod {
-    pub fn minutes(self) -> u32 {
+    pub fn minutes(&self) -> u32 {
         match self {
             Self::Immediate => 0,
             Self::OneMinute => 1,
@@ -26,7 +26,7 @@ impl GemLockPeriod {
 
 #[uniffi::export]
 impl GemAuthPromptOutcome {
-    pub fn error_text(self) -> Option<GemErrorText> {
+    pub fn error_text(&self) -> Option<GemErrorText> {
         match self {
             Self::CancelledByUser | Self::CancelledBySystem => None,
             Self::Unavailable => Some(GemErrorText::AuthenticationUnavailable),
@@ -35,7 +35,7 @@ impl GemAuthPromptOutcome {
         }
     }
 
-    pub fn retry_delay_milliseconds(self) -> Option<u32> {
+    pub fn retry_delay_milliseconds(&self) -> Option<u32> {
         match self {
             Self::CancelledByUser | Self::CancelledBySystem => Some(500),
             Self::Transient => Some(1_000),
@@ -80,7 +80,7 @@ mod tests {
 
     #[test]
     fn test_lock_periods_carry_the_same_minutes_on_both_platforms() {
-        let minutes: Vec<u32> = LOCK_PERIODS.iter().copied().map(GemLockPeriod::minutes).collect();
+        let minutes: Vec<u32> = LOCK_PERIODS.iter().map(GemLockPeriod::minutes).collect();
         assert_eq!(minutes, vec![0, 1, 5, 15, 60, 360]);
         assert_eq!(GemLockPeriod::SixHours.milliseconds(), 21_600_000);
         assert_eq!(lock_period_from_minutes(Some(15)), GemLockPeriod::FifteenMinutes);
