@@ -56,7 +56,7 @@ mod tests {
     use crate::services::preferences::testkit::MemoryPreferencesStore;
     use crate::testkit::TestAlienProvider;
     use async_trait::async_trait;
-    use primitives::{ConfigVersions, Features, SwapConfig};
+    use primitives::{ConfigVersions, Features};
     use std::collections::HashMap;
     use std::future::Future;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -91,14 +91,12 @@ mod tests {
                     rewards: true,
                     staking: true,
                 },
-                releases: vec![],
                 versions: ConfigVersions {
                     fiat_on_ramp_assets: request as i32,
                     fiat_off_ramp_assets: 0,
                     swap_assets: 0,
                 },
-                swap: SwapConfig { enabled_providers: vec![] },
-                country: "GB".to_string(),
+                ..ConfigResponse::mock()
             };
             Ok(Arc::new(AlienResponse::new(Some(200), HashMap::new(), serde_json::to_vec(&config).unwrap())))
         }
