@@ -12,7 +12,7 @@ pub use subscription::GemStreamSubscriptionService;
 use crate::services::error::GemServiceError;
 use std::sync::Arc;
 
-use primitives::{Chain, StreamEvent, SupportMessageSender, SupportStreamEvent, SupportTypingStatus};
+use primitives::{StreamEvent, SupportMessageSender, SupportStreamEvent, SupportTypingStatus};
 
 use crate::services::balance::GemBalanceService;
 use crate::services::device::GemDeviceService;
@@ -117,13 +117,10 @@ impl GemStreamService {
             GemStreamEvent::PriceAlerts { .. } => self.price_alert.sync(None).await,
             GemStreamEvent::Nft { wallet_id } => self.nft.sync_wallet(wallet_id).await.map(|_| ()),
             GemStreamEvent::Perpetual { wallet_id } => {
-                let Some(wallet) = self.session.get_wallet(wallet_id.clone()).await? else {
+                let Some(wallet) = self.session.get_wallet(wallet_id).await? else {
                     return Ok(());
                 };
-                let Some(account) = rules::hyperliquid_account(&wallet.accounts) else {
-                    return Ok(());
-                };
-                self.perpetual.sync_positions(wallet_id, Chain::HyperCore, account.address.clone()).await.map(|_| ())
+                self.perpetual.sync_wallet_positions(wallet).await
             }
             GemStreamEvent::FiatTransaction { wallet_id } => self.fiat.sync_transactions(wallet_id).await,
             GemStreamEvent::WalletConfiguration { wallet_id } => {

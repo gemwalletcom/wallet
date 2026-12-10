@@ -67,14 +67,12 @@ object AssetModule {
         apiClient: GemDeviceApiClient,
         balanceService: GemBalanceService,
         transactionsService: GemTransactionsService,
-        nftService: GemNftService,
         walletSessionService: GemWalletSessionService,
         walletPreferencesService: GemWalletPreferencesService,
     ): GemAssetDiscoveryService = GemAssetDiscoveryService(
         apiClient,
         balanceService,
         transactionsService,
-        nftService,
         walletSessionService,
         walletPreferencesService,
     )
@@ -83,6 +81,7 @@ object AssetModule {
     fun provideGemWalletHomeService(
         balanceService: GemBalanceService,
         discoveryService: GemAssetDiscoveryService,
+        nftService: GemNftService,
         bannerService: GemBannerService,
         walletPreferencesService: GemWalletPreferencesService,
         preferencesService: GemPreferencesService,
@@ -90,6 +89,7 @@ object AssetModule {
     ): GemWalletHomeServiceInterface = GemWalletHomeService(
         balanceService,
         discoveryService,
+        nftService,
         bannerService,
         walletPreferencesService,
         preferencesService,

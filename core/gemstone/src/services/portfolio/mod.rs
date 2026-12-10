@@ -14,7 +14,6 @@ use crate::services::error::GemServiceError;
 use crate::services::perpetual::GemPerpetualService;
 use crate::services::preferences::GemPreferencesService;
 use crate::services::price::GemPriceService;
-use crate::services::stream::rules::hyperliquid_account;
 
 pub use model::GemPortfolioValues;
 pub use session::{GemPortfolioRequest, GemPortfolioResult, GemPortfolioSession, GemPortfolioViewState};
@@ -54,12 +53,7 @@ impl GemPortfolioService {
     pub async fn portfolio_data(&self, wallet: Wallet, portfolio_type: PortfolioType, period: ChartPeriod) -> Result<PortfolioData, GemServiceError> {
         match portfolio_type {
             PortfolioType::Wallet => Ok(rules::wallet_portfolio_data(self.sync_wallet_values(wallet.id, period, self.preferences.get_currency()).await?)),
-            PortfolioType::Perpetuals => {
-                let account = hyperliquid_account(&wallet.accounts).ok_or_else(|| GemServiceError::NotFound {
-                    msg: "wallet has no perpetual account".to_string(),
-                })?;
-                Ok(rules::perpetual_portfolio_data(self.perpetual.get_portfolio(wallet.id.clone(), Chain::HyperCore, account.address.clone()).await?, period))
-            }
+            PortfolioType::Perpetuals => Ok(rules::perpetual_portfolio_data(self.perpetual.get_portfolio(wallet).await?, period)),
         }
     }
 

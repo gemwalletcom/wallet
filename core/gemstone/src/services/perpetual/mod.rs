@@ -37,7 +37,6 @@ use crate::services::error::GemServiceError;
 use crate::services::failures::record;
 use crate::services::preferences::GemPreferencesService;
 use crate::services::price::GemPriceService;
-use crate::services::stream::rules::hyperliquid_account;
 use crate::services::toast::GemToast;
 use crate::services::transfer::{GemRecentActivityScope, GemRecentActivityService};
 use crate::services::wallet_preferences::GemWalletPreferencesService;
@@ -152,10 +151,9 @@ impl GemPerpetualService {
     }
 
     pub async fn connection_address(&self, wallet: Wallet) -> Result<Option<String>, GemServiceError> {
-        let Some(account) = hyperliquid_account(&wallet.accounts) else {
+        let Some(address) = rules::perpetual_address(&wallet.accounts) else {
             return Ok(None);
         };
-        let address = account.address.clone();
         self.update_account_mode(wallet.id, Chain::HyperCore, address.clone()).await?;
         Ok(Some(address))
     }
@@ -185,11 +183,14 @@ impl GemPerpetualService {
     }
 
     pub async fn sync_current_positions(&self) -> Result<(), GemServiceError> {
-        let wallet = self.session.require_current_wallet().await?;
-        let Some(account) = hyperliquid_account(&wallet.accounts) else {
+        self.sync_wallet_positions(self.session.require_current_wallet().await?).await
+    }
+
+    pub async fn sync_wallet_positions(&self, wallet: Wallet) -> Result<(), GemServiceError> {
+        let Some(address) = rules::perpetual_address(&wallet.accounts) else {
             return Ok(());
         };
-        self.sync_positions(wallet.id, Chain::HyperCore, account.address.clone()).await.map(|_| ())
+        self.sync_positions(wallet.id, Chain::HyperCore, address).await.map(|_| ())
     }
 
     pub async fn sync_markets(&self, chain: Chain) -> Result<(), GemServiceError> {
@@ -217,9 +218,12 @@ impl GemPerpetualService {
         self.save_markets(missing_by(data, stored.into_iter().map(|perpetual| perpetual.id), |data| data.perpetual.id.clone())).await
     }
 
-    pub async fn get_portfolio(&self, wallet_id: WalletId, chain: Chain, address: String) -> Result<PerpetualPortfolio, GemServiceError> {
-        let mode = self.wallet_preferences.get_perpetual_account_mode(wallet_id);
-        Ok(self.gateway.get_perpetual_portfolio(chain, address, mode).await?)
+    pub async fn get_portfolio(&self, wallet: Wallet) -> Result<PerpetualPortfolio, GemServiceError> {
+        let address = rules::perpetual_address(&wallet.accounts).ok_or_else(|| GemServiceError::NotFound {
+            msg: "wallet has no perpetual account".to_string(),
+        })?;
+        let mode = self.wallet_preferences.get_perpetual_account_mode(wallet.id);
+        Ok(self.gateway.get_perpetual_portfolio(Chain::HyperCore, address, mode).await?)
     }
 
     pub async fn on_socket_message(&self, wallet_id: WalletId, data: Vec<u8>) -> Result<GemPerpetualSocketUpdate, GemServiceError> {
