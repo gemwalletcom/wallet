@@ -59,6 +59,7 @@ pub fn state(rewards: Option<&Rewards>, now: DateTime) -> GemRewardsState {
             title: GemListRowTitle::Error,
             message: Some(GemLocalizedText::Text { text: reason }),
             kind: GemNoticeKind::Error,
+            info: None,
         }),
         status_notice: status_notice(is_unverified, has_pending_referral, can_activate_pending_referral, rewards, now),
         sections: sections(
@@ -99,6 +100,7 @@ fn status_notice(is_unverified: bool, has_pending_referral: bool, can_activate: 
         title,
         message: Some(message),
         kind: GemNoticeKind::Info,
+        info: None,
     };
     if is_unverified {
         return Some(notice(GemListRowTitle::RewardsUnverified, GemLocalizedText::RewardsUnverified));
@@ -372,6 +374,7 @@ mod tests {
                 title: GemListRowTitle::Error,
                 message: Some(GemLocalizedText::Text { text: "verification required".to_string() }),
                 kind: GemNoticeKind::Error,
+                info: None,
             })
         );
     }
@@ -431,6 +434,7 @@ mod tests {
             title: GemListRowTitle::RewardsUnverified,
             message: Some(GemLocalizedText::RewardsUnverified),
             kind: GemNoticeKind::Info,
+            info: None,
         };
         assert_eq!(state(Some(&Rewards::mock(Some("gem"), RewardStatus::Unverified)), now()).status_notice, Some(unverified));
         assert_eq!(state(Some(&Rewards::mock(None, RewardStatus::Unverified)), now()).status_notice, None);
@@ -447,6 +451,7 @@ mod tests {
                 title: GemListRowTitle::RewardsPending,
                 message: Some(GemLocalizedText::RewardsPending { countdown: countdown_parts(3600) }),
                 kind: GemNoticeKind::Info,
+                info: None,
             }),
             "a pending referral replaces the unverified notice"
         );

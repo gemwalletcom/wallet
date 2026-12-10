@@ -25,7 +25,7 @@ struct AddressRowModel {
 }
 
 enum GemListRowItem {
-    case notice(title: String, message: String?, kind: GemNoticeKind)
+    case notice(title: String, message: String?, kind: GemNoticeKind, infoAction: VoidAction)
     case listItem(ListItemModel)
     case rate(title: String, direct: String, inverse: String)
     case provider(ListItemModel, contract: String?)
@@ -49,8 +49,8 @@ extension GemListRow {
         switch self {
         case let .latency(title, titleSuffix, host, status):
             .listItem(status.listItem(title: title.text + titleSuffix, titleExtra: host))
-        case let .notice(title, message, kind):
-            .notice(title: title.text, message: message?.text, kind: kind)
+        case let .notice(title, message, kind, info):
+            .notice(title: title.text, message: message?.text, kind: kind, infoAction: infoAction(info, onInfo: onInfo))
         case let .text(title, value):
             .listItem(ListItemModel(title: title.text, subtitle: value))
         case let .provider(title, name, contract):
@@ -160,7 +160,7 @@ extension GemListRow {
         case let .social(links):
             .social(links)
         case let .error(error):
-            .notice(title: GemListRowTitle.error.text, message: error.localizedDescription, kind: .error)
+            .notice(title: GemListRowTitle.error.text, message: error.localizedDescription, kind: .error, infoAction: nil)
         case let .lines(title, lines, info):
             .listItem(
                 ListItemModel(
