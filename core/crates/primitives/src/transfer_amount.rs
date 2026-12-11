@@ -1,4 +1,4 @@
-use crate::{AssetId, AssetType, Chain, EarnType, StakeType, SwapProvider, TransactionInputType};
+use crate::{AssetId, AssetType, Chain, EarnType, StakeType, SwapProvider, SwapQuoteDataType, TransactionInputType};
 use num_bigint::BigInt;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -99,6 +99,23 @@ impl TransactionInputType {
         }
     }
 
+    pub fn returns_asset(&self, asset_id: &AssetId) -> bool {
+        match self {
+            Self::Swap { to_asset, swap_data, .. } => swap_data.data.data_type == SwapQuoteDataType::Contract && &to_asset.id == asset_id,
+            Self::Stake { asset, stake_type } => match stake_type {
+                StakeType::Withdraw(_) | StakeType::Rewards(_) => &asset.id == asset_id,
+                StakeType::Stake(_) | StakeType::Unstake(_) | StakeType::Redelegate(_) | StakeType::Freeze(_) | StakeType::Unfreeze(_) => false,
+            },
+            Self::Earn { asset, earn_type, .. } => match earn_type {
+                EarnType::Withdraw(_) => &asset.id == asset_id,
+                EarnType::Deposit(_) => false,
+            },
+            Self::Transfer { .. } | Self::Withdrawal { .. } | Self::Deposit { .. } | Self::Generic { .. } | Self::Payment { .. } | Self::Perpetual { .. } | Self::TokenApprove { .. } | Self::Account { .. } | Self::TransferNft { .. } => {
+                false
+            }
+        }
+    }
+
     pub fn spends_frozen_balance(&self) -> bool {
         match self {
             Self::Stake { asset, stake_type } => match stake_type {
@@ -165,6 +182,15 @@ impl TransferAmountInput {
             return Err(TransferAmountError::minimum_account_balance_too_low(&asset.id, minimum.clone(), remaining_balance));
         }
 
+        let remaining_fee_asset_balance = &self.fee_asset_balance - &self.fee;
+        if let Some(minimum) = asset.chain().minimum_account_balance().map(BigInt::from)
+            && !(spends_balance && asset.id == self.fee_asset)
+            && !self.input_type.returns_asset(&self.fee_asset)
+            && remaining_fee_asset_balance < minimum
+        {
+            return Err(TransferAmountError::minimum_account_balance_too_low(&self.fee_asset, minimum, remaining_fee_asset_balance));
+        }
+
         if let Some(minimum) = asset.chain().account_activation_fee().map(BigInt::from)
             && self.destination_account_exists == Some(false)
             && asset.asset_type == AssetType::NATIVE
@@ -198,7 +224,7 @@ impl TransferAmountInput {
 mod tests {
     use super::*;
     use crate::{
-        AccountDataType, Asset, Delegation, DelegationValidator, PerpetualConfirmData, PerpetualDirection, PerpetualType, Resource, SwapProvider,
+        AccountDataType, Asset, ContractCallData, Delegation, DelegationValidator, PerpetualConfirmData, PerpetualDirection, PerpetualType, Resource, SwapProvider,
         known_assets::{HYPERCORE_HYPE, HYPERCORE_SPOT_USDC},
         nft::NFTAsset,
         swap::{ApprovalData, SwapData},
@@ -272,6 +298,32 @@ mod tests {
         for input_type in non_spending {
             assert!(!input_type.spends_balance(), "{:?} must not spend the sender balance", input_type.transaction_type());
         }
+    }
+
+    #[test]
+    fn test_returns_asset() {
+        let sol = Asset::mock_sol();
+        let stake = |stake_type| TransactionInputType::Stake { asset: sol.clone(), stake_type };
+        let earn = |earn_type| TransactionInputType::Earn {
+            asset: sol.clone(),
+            earn_type,
+            data: ContractCallData::mock(),
+        };
+        let swap_into_sol = |swap_data| TransactionInputType::Swap {
+            from_asset: Asset::mock_spl_token(),
+            to_asset: sol.clone(),
+            swap_data,
+        };
+
+        assert!(swap_into_sol(SwapData::mock()).returns_asset(&sol.id));
+        assert!(stake(StakeType::Withdraw(Delegation::mock())).returns_asset(&sol.id));
+        assert!(stake(StakeType::Rewards(vec![])).returns_asset(&sol.id));
+        assert!(earn(EarnType::Withdraw(Delegation::mock())).returns_asset(&sol.id));
+
+        assert!(!swap_into_sol(SwapData::mock_transfer(SwapProvider::NearIntents, "1", "1", "deposit")).returns_asset(&sol.id), "a deposit swap pays out later");
+        assert!(!stake(StakeType::Unstake(Delegation::mock())).returns_asset(&sol.id), "unstaked funds arrive after unbonding");
+        assert!(!earn(EarnType::Deposit(DelegationValidator::mock())).returns_asset(&sol.id));
+        assert!(!TransactionInputType::Transfer { asset: sol.clone() }.returns_asset(&sol.id));
     }
 
     #[test]
@@ -462,9 +514,6 @@ mod tests {
             "the amount screen already reserved for fees, core must not spend that reserve"
         );
 
-        let token = TransferAmountInput::mock(TransactionInputType::Transfer { asset: Asset::mock_spl_token() }, 10_000_000, 10_000_000, 10_000);
-        assert!(token.calculate().is_ok());
-
         let dot = TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Polkadot) };
         assert!(
             TransferAmountInput::mock(dot.clone(), 10_000_000_000, 15_000_000_000, 15_000_000_000).calculate().is_ok(),
@@ -478,6 +527,38 @@ mod tests {
                 available: BigInt::from(99_999_999),
             }
         );
+    }
+
+    #[test]
+    fn test_calculate_fee_payer_keeps_minimum_balance() {
+        let rent_and_fee = 754_475 + FEE;
+        let calculate = |input_type, sol_balance| {
+            let mut input = TransferAmountInput::mock(input_type, 0, 10_000_000, sol_balance);
+            input.fee = BigInt::from(rent_and_fee);
+            input.calculate()
+        };
+        let token = TransactionInputType::Transfer { asset: Asset::mock_spl_token() };
+        let nft = TransactionInputType::TransferNft {
+            asset: Asset::mock_sol(),
+            nft_asset: NFTAsset::mock(),
+        };
+        let swap_into_sol = TransactionInputType::Swap {
+            from_asset: Asset::mock_spl_token(),
+            to_asset: Asset::mock_sol(),
+            swap_data: SwapData::mock(),
+        };
+
+        assert_eq!(
+            calculate(token.clone(), 1_000_000).unwrap_err(),
+            TransferAmountError::MinimumAccountBalanceTooLow {
+                asset_id: Asset::mock_sol().id,
+                required: BigInt::from(SOLANA_MINIMUM_ACCOUNT_BALANCE),
+                available: BigInt::from(240_525),
+            }
+        );
+        assert!(calculate(token, rent_and_fee + SOLANA_MINIMUM_ACCOUNT_BALANCE).is_ok());
+        assert!(calculate(nft, 1_000_000).is_err());
+        assert!(calculate(swap_into_sol, 1_000_000).is_ok(), "a swap into SOL pays the fee payer back in the same transaction");
     }
 
     #[test]
