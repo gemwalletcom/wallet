@@ -102,21 +102,16 @@
             init(_ parent: QRScannerViewWrapper) {
                 self.parent = parent
             }
-
-            func didAddItem(item: RecognizedItem) {
-                guard case let .barcode(barcode) = item, let code = barcode.payloadStringValue else { return }
-                parent.scanResult(code)
-            }
         }
     }
 
     // MARK: - DataScannerViewControllerDelegate
 
     extension QRScannerViewWrapper.Coordinator: DataScannerViewControllerDelegate {
-        func dataScanner(_: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems _: [RecognizedItem]) {
-            if let item = addedItems.first {
-                didAddItem(item: item)
-            }
+        func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems _: [RecognizedItem]) {
+            guard case let .barcode(barcode)? = addedItems.first, let code = barcode.payloadStringValue else { return }
+            dataScanner.stopScanning()
+            parent.scanResult(code)
         }
     }
 #endif
