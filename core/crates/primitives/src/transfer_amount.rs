@@ -204,7 +204,7 @@ mod tests {
         swap::{ApprovalData, SwapData},
     };
 
-    const SOLANA_MINIMUM_ACCOUNT_BALANCE: u64 = 650_240;
+    const SOLANA_MINIMUM_ACCOUNT_BALANCE: u64 = 329_600;
     const FEE: u64 = 5_000;
 
     #[test]

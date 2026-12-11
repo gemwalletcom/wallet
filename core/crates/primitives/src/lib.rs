@@ -219,6 +219,8 @@ pub mod validator;
 pub use self::validator::StakeValidator;
 pub mod solana_nft;
 pub use self::solana_nft::SolanaNftStandard;
+pub mod solana_rent;
+pub use self::solana_rent::SOLANA_MINIMUM_ACCOUNT_BALANCE;
 pub mod solana_token_program;
 pub use self::solana_token_program::SolanaTokenProgramId;
 pub mod fee;

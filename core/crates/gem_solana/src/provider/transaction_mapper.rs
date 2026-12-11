@@ -1228,7 +1228,7 @@ mod tests {
             TransactionState::Confirmed,
             BigUint::from(5250u64),
             Chain::Solana.as_asset_id(),
-            BigUint::from(98_333_760u64),
+            BigUint::from(99_155_400u64),
             Some("Stake via Gem Wallet".to_string()),
             None,
             DateTime::from_timestamp(1754945566),
