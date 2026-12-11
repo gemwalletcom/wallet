@@ -1,6 +1,6 @@
 use primitives::SignerError;
-use signer::Ed25519KeyPair;
 
+use super::keys::SuiSigningKey;
 use crate::types::{UserSignature, personal_message_signing_digest};
 
 pub const SUI_PERSONAL_MESSAGE_SIGNATURE_LEN: usize = UserSignature::ED25519_LENGTH;
@@ -11,10 +11,7 @@ pub fn sign_personal_message(message: &[u8], private_key: &[u8]) -> Result<Strin
 }
 
 pub fn sign_digest(digest: &[u8], private_key: &[u8]) -> Result<String, SignerError> {
-    let key_pair = Ed25519KeyPair::from_private_key(private_key)?;
-    UserSignature::ed25519(&key_pair.sign(digest), &key_pair.public_key_bytes)
-        .map(|signature| signature.to_base64())
-        .map_err(|error| SignerError::InvalidInput(error.to_string()))
+    SuiSigningKey::new(private_key)?.ed25519()?.sign(digest)
 }
 
 #[cfg(test)]

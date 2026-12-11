@@ -11,6 +11,8 @@ use super::{
     slip10,
 };
 
+const SUI_ML_DSA_65_DERIVATION_PATH: &str = "m/94'/784'/0'/0'/0'";
+
 struct DerivedPrivateKey {
     private_key: Zeroizing<Vec<u8>>,
     extended_public_key: Option<String>,
@@ -43,11 +45,9 @@ pub fn derive_private_key_from_mnemonic(phrase: &str, chain: Chain) -> Result<Ze
 }
 
 pub fn derive_ml_dsa_65_seed_from_mnemonic(phrase: &str, chain: Chain) -> Result<Option<Zeroizing<Vec<u8>>>, AccountDerivationError> {
-    match chain.chain_type() {
-        ChainType::Near => {
-            let seed = Mnemonic::seed(phrase)?;
-            Ok(Some(slip10::derive_ml_dsa_65_seed(&seed, default_derivation_path(chain))?))
-        }
+    let path = match chain.chain_type() {
+        ChainType::Near => default_derivation_path(chain),
+        ChainType::Sui => SUI_ML_DSA_65_DERIVATION_PATH,
         ChainType::Ethereum
         | ChainType::Bitcoin
         | ChainType::Solana
@@ -55,14 +55,15 @@ pub fn derive_ml_dsa_65_seed_from_mnemonic(phrase: &str, chain: Chain) -> Result
         | ChainType::Ton
         | ChainType::Tron
         | ChainType::Aptos
-        | ChainType::Sui
         | ChainType::Xrp
         | ChainType::Stellar
         | ChainType::Algorand
         | ChainType::Polkadot
         | ChainType::Cardano
-        | ChainType::HyperCore => Ok(None),
-    }
+        | ChainType::HyperCore => return Ok(None),
+    };
+    let seed = Mnemonic::seed(phrase)?;
+    Ok(Some(slip10::derive_ml_dsa_65_seed(&seed, path)?))
 }
 
 fn unique_chains(chains: Vec<Chain>) -> Vec<Chain> {

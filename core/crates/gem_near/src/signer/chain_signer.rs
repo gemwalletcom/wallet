@@ -86,7 +86,7 @@ mod tests {
         );
         assert_eq!(
             NearChainSigner.sign_account_action(&account_upgrade_input(TEST_NEAR_PUBLIC_KEY), &ed25519_key_pair()).unwrap_err(),
-            SignerError::invalid_input("NEAR signing key is an Ed25519 key pair")
+            SignerError::invalid_input("Signing key is an Ed25519 key pair")
         );
     }
 

@@ -5,12 +5,13 @@ use gem_encoding::protobuf::{MessageDecode, MessageEncode, decode_grpc_message, 
 use gem_jsonrpc::grpc::GrpcTransport;
 use serde::de::DeserializeOwned;
 
-use super::mapper::map_batch_objects;
+use super::mapper::{map_address_signers, map_batch_objects};
 use super::proto::{
     self as proto, BatchGetObjectsRequest, ExecuteTransactionRequest, ExecuteTransactionResponse, FieldMask, GetBalanceRequest, GetBalanceResponse, GetCheckpointRequest, GetCheckpointResponse, GetCoinInfoRequest, GetCoinInfoResponse,
     GetEpochRequest, GetEpochResponse, GetFunctionRequest, GetFunctionResponse, GetObjectRequest, GetObjectResponse, GetServiceInfoRequest, GetServiceInfoResponse, GetTransactionRequest, GetTransactionResponse, ListBalancesRequest,
     ListBalancesResponse, ListOwnedObjectsRequest, ListOwnedObjectsResponse, SimulateTransactionRequest, SimulateTransactionResponse, Transaction as GrpcTransaction, TransactionChecks, UserSignature as GrpcUserSignature, WithMut,
 };
+use crate::models::AddressAliases;
 use crate::types::{Address, GasPayment, Transaction, TransactionKind, UserSignature};
 use crate::{SUI_COIN_TYPE, SUI_COIN_TYPE_FULL};
 
@@ -30,6 +31,7 @@ const TRANSACTION_READ_MASK: &[&str] = &[
 
 pub(crate) const PATH_GET_EPOCH: &str = "/sui.rpc.v2.LedgerService/GetEpoch";
 const PATH_GET_OBJECT: &str = "/sui.rpc.v2.LedgerService/GetObject";
+const PATH_BATCH_GET_OBJECTS: &str = "/sui.rpc.v2.LedgerService/BatchGetObjects";
 pub(crate) const PATH_LIST_BALANCES: &str = "/sui.rpc.v2.StateService/ListBalances";
 pub(super) const PATH_LIST_OWNED_OBJECTS: &str = "/sui.rpc.v2.StateService/ListOwnedObjects";
 pub(super) const PATH_SIMULATE_TRANSACTION: &str = "/sui.rpc.v2.TransactionExecutionService/SimulateTransaction";
@@ -207,6 +209,16 @@ impl SuiClient {
         self.grpc_unary(PATH_EXECUTE_TRANSACTION, request).await
     }
 
+    pub(crate) async fn get_address_signers(&self, address: &str) -> Result<Vec<String>, Box<dyn Error + Send + Sync>> {
+        let address = Address::from_str(address)?;
+        let request = BatchGetObjectsRequest {
+            requests: vec![GetObjectRequest::new(&AddressAliases::object_id(&address)?)],
+            read_mask: Some(FieldMask::from_paths(["contents"])),
+        };
+        let response: proto::BatchGetObjectsResponse = self.grpc_unary(PATH_BATCH_GET_OBJECTS, request).await?;
+        map_address_signers(&address, response)
+    }
+
     pub(crate) async fn get_multiple_objects(&self, object_ids: Vec<String>) -> Result<Vec<proto::Object>, Box<dyn Error + Send + Sync>> {
         let requests = object_ids
             .into_iter()
@@ -216,7 +228,7 @@ impl SuiClient {
             requests,
             read_mask: Some(FieldMask::from_paths(["object_id", "version", "digest", "owner"])),
         };
-        map_batch_objects(self.grpc_unary("/sui.rpc.v2.LedgerService/BatchGetObjects", request).await?)
+        map_batch_objects(self.grpc_unary(PATH_BATCH_GET_OBJECTS, request).await?)
     }
 
     pub(crate) async fn get_service_info(&self) -> Result<GetServiceInfoResponse, Box<dyn Error + Send + Sync>> {
