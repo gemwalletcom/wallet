@@ -151,8 +151,10 @@ tower-http = { version = "0.6.11", features = ["timeout", "catch-panic", "set-he
 # Code generation and bindings
 quote = { version = "1.0.47" }
 syn = { version = "3.0.10" }
-uniffi = { version = "0.33.0", default-features = false, features = ["macro-scaffolding"] }
-uniffi_bindgen = { version = "0.33.0" }
+uniffi = { git = "https://github.com/mozilla/uniffi-rs", rev = "584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff", default-features = false, features = ["macro-scaffolding"] }
+uniffi_bindgen = { git = "https://github.com/mozilla/uniffi-rs", rev = "584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff" }
+uniffi-bindgen-kotlin-jni = { git = "https://github.com/mozilla/uniffi-rs", rev = "584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff" }
+uniffi-bindgen-kotlin-jni-runtime = { git = "https://github.com/mozilla/uniffi-rs", rev = "584e99cffb10f9c2a40b61f4b50ef3ee97dba2ff" }
 
 [profile.dev]
 debug = "line-tables-only"

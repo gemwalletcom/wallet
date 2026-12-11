@@ -59,18 +59,17 @@ val buildGemstoneHost = tasks.register<Exec>("buildGemstoneHost") {
     workingDir = coreRoot
     outputs.file(gemstoneHostLibrary)
     outputs.upToDateWhen { false }
-    commandLine("/bin/sh", "-l", "-c", "cargo rustc --package gemstone --lib --crate-type cdylib")
+    commandLine("/bin/sh", "-l", "-c", "cargo rustc --package gemstone --lib --crate-type cdylib --features kotlin-jni")
 }
 
 val bindgenKotlin = tasks.register<Exec>("bindgenKotlin") {
     description = "Generate Kotlin bindings from gemstone via uniffi"
     workingDir = gemstoneRoot
-    dependsOn(buildGemstoneHost)
-    inputs.file(gemstoneHostLibrary)
-    inputs.dir(coreRoot.resolve("bin/uniffi-bindgen"))
-    inputs.dir(coreRoot.resolve("crates/gem_args"))
+    inputs.files(fileTree(coreRoot) {
+        include("**/*.rs", "**/Cargo.toml")
+        exclude("target/**")
+    })
     inputs.files(
-        coreRoot.resolve("Cargo.toml"),
         coreRoot.resolve("Cargo.lock"),
         coreRoot.resolve(".cargo/config.toml"),
         coreRoot.parentFile.resolve("rust-toolchain.toml"),
@@ -89,7 +88,7 @@ val buildCargoNdk = tasks.register<Exec>("buildCargoNdk") {
     outputs.upToDateWhen { false }
     doFirst { outputDir.deleteRecursively() }
     environment("CARGO_PROFILE_RELEASE_STRIP", "debuginfo")
-    commandLine("/bin/sh", "-l", "-c", "cargo ndk $cargoNdkTargets -o ${jniLibsDir.absolutePath} rustc --lib --crate-type cdylib $cargoBuildFlag")
+    commandLine("/bin/sh", "-l", "-c", "cargo ndk $cargoNdkTargets -o ${jniLibsDir.absolutePath} rustc --lib --crate-type cdylib --features kotlin-jni $cargoBuildFlag")
 }
 
 tasks.configureEach {
@@ -105,6 +104,5 @@ tasks.configureEach {
 }
 
 dependencies {
-    api(libs.jna) { artifact { type = "aar" } }
     implementation(libs.kotlinx.coroutines.android)
 }

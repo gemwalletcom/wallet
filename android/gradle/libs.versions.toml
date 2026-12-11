@@ -34,7 +34,6 @@ mockkVersion = "1.14.12"
 robolectric = "4.18.1"
 
 tink = "1.24.0"
-jna = "5.19.1"
 
 [libraries]
 gradle = { module = "com.android.tools.build:gradle", version.ref = "gradle" }
@@ -96,7 +95,6 @@ lifecycle-viewmodel-savedstate = { module = "androidx.lifecycle:lifecycle-viewmo
 datastore = { module ="androidx.datastore:datastore-preferences", version.ref = "datastore" }
 
 tink = { module = "com.google.crypto.tink:tink-android", version.ref = "tink"}
-jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 
 
 #tests

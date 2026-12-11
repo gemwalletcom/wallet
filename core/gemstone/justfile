@@ -56,10 +56,12 @@ _generate-bindings LANGUAGE OUTPUT:
 
 bindgen-swift: (_generate-bindings "swift" GEN_SWIFT_FOLDER)
 
-bindgen-kotlin: (_generate-bindings "kotlin" GEN_KOTLIN_FOLDER)
+bindgen-kotlin:
     #!/usr/bin/env bash
     set -euo pipefail
-    mkdir -p ${ANDROID_MODULE_FOLDER}
+    rm -rf "${GEN_KOTLIN_FOLDER}"
+    mkdir -p "${GEN_KOTLIN_FOLDER}" "${ANDROID_MODULE_FOLDER}"
+    cargo run -p uniffi-kotlin-jni -- bindings src:${LIB_NAME} --features kotlin-jni "${GEN_KOTLIN_FOLDER}"
     if ! diff -qr "${GEN_KOTLIN_FOLDER}/uniffi" "${ANDROID_MODULE_FOLDER}/uniffi" >/dev/null 2>&1; then
         rm -rf "${ANDROID_MODULE_FOLDER}/uniffi"
         cp -R "${GEN_KOTLIN_FOLDER}/uniffi" "${ANDROID_MODULE_FOLDER}/uniffi"

@@ -1,6 +1,6 @@
 mod error;
 pub use error::SwapperError;
-mod remote_types;
+pub mod remote_types;
 use remote_types::*;
 type Swapper = swapper::swapper::GemSwapper;
 

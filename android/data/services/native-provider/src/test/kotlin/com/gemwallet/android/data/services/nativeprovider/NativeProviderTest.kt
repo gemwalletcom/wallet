@@ -74,7 +74,7 @@ class NativeProviderTest {
     }
 
     @Test
-    fun requestRethrowsCancellation() {
+    fun requestReportsAnUnexpectedFailureAsARequestError() {
         val provider = NativeProvider(
             httpClient = OkHttpClient.Builder()
                 .addInterceptor {
@@ -83,7 +83,7 @@ class NativeProviderTest {
                 .build(),
         )
 
-        val error = assertThrows(CancellationException::class.java) {
+        val error = assertThrows(AlienException.RequestException::class.java) {
             runBlocking {
                 provider.request(
                     AlienTarget(
@@ -95,7 +95,7 @@ class NativeProviderTest {
                 )
             }
         }
-        assertEquals("cancelled", error.message)
+        assertEquals("java.util.concurrent.CancellationException: cancelled", error.msg)
     }
 
     @Test
