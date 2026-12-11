@@ -99,13 +99,18 @@ impl NftQuery {
 }
 
 #[derive(Debug, Clone, Serialize)]
-pub struct PageQuery {
+pub struct TransactionsQuery {
     pub sort: &'static str,
     pub order: &'static str,
     pub items_count: usize,
 }
 
-impl PageQuery {
+#[derive(Debug, Clone, Serialize)]
+pub struct TokenTransfersQuery {
+    pub items_count: usize,
+}
+
+impl TransactionsQuery {
     pub fn newest(items_count: usize) -> Self {
         Self {
             sort: "block_number",

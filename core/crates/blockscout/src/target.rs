@@ -1,12 +1,12 @@
 use gem_client::{Target, build_path_with_query};
 
-use crate::model::{NftQuery, PageQuery};
+use crate::model::{NftQuery, TokenTransfersQuery, TransactionsQuery};
 
 #[derive(Clone, Debug)]
 pub enum BlockscoutTarget {
     Address { chain_id: u64, address: String },
-    Transactions { chain_id: u64, address: String, query: PageQuery },
-    TokenTransfers { chain_id: u64, address: String, query: PageQuery },
+    Transactions { chain_id: u64, address: String, query: TransactionsQuery },
+    TokenTransfers { chain_id: u64, address: String, query: TokenTransfersQuery },
     TokenBalances { chain_id: u64, address: String },
     AddressNfts { chain_id: u64, address: String, query: NftQuery },
     Token { chain_id: u64, address: String },
