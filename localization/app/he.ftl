@@ -159,6 +159,7 @@ transfer_withdraw_title = משיכה
 transfer_rewards_title = תגמולים
 transfer_minimum_amount = הסכום המינימלי הוא %@
 transfer_activate_asset_title = הפעל את הנכס
+transfer_upgrade_account_title = שדרוג החשבון
 transfer_recipient_my_wallets = הארנקים שלי
 transfer_recipient_view_wallets = הצג ארנקים
 transfer_minimum_account_balance = לאחר מכן חייבת להישאר יתרה מינימלית %@, אלא אם כן אתה משתמש ביתרה מלאה.
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = אף אדם, אתר או א�
 private_key_export_reminder_no_recovery_title = איננו יכולים לבטל גניבה
 private_key_export_reminder_no_recovery_subtitle = אם מישהו ייקח את הכספים שלך, לא ניתן להחזיר אותם.
 private_key_scope_shared = מפתח זה שולט גם בחשבונות שלך ברשתות %@.
-private_key_accounts_info = הביטוי הסודי שלך כבר מגבה את החשבונות האלה. ייצא מפתח רק כדי להשתמש בחשבון אחד בארנק אחר.
+private_key_accounts_info = הביטוי הסודי שלך כבר מגבה את החשבונות האלה. ייצא מפתח רק כדי להשתמש בחשבון אחד בארנק אחר. חשבון ששודרג למפתח עמיד למחשוב קוונטי דורש במקום זאת את הביטוי הסודי שלך.
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = עמלת בסיס
 
 banner_account_activation_title = עמלת הפעלת חשבון
 banner_account_activation_description = הרשת %@ דורשת תשלום חד פעמי של %@.
+banner_account_upgrade_title = שדרוג אבטחת החשבון
+banner_account_upgrade_description = הגנו על חשבון ה-%@ שלכם באמצעות מפתח עמיד למחשוב קוונטי. לאחר השדרוג, רק ארנקים שתומכים במפתחות כאלה יוכלו לחתום עבורו.
 banner_stake_title = התחל להמר %@
 banner_stake_description = קבל תגמולי %@ על הסטייקינג שלך בזמן שאתה ישן.
 banner_activate_asset_description = כדי להשתמש בנכס %@, תחילה עליך להפעיל אותו ברשת %@ על ידי מילוי הדרישות הספציפיות של הרשת.

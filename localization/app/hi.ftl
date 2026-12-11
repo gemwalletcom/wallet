@@ -159,6 +159,7 @@ transfer_withdraw_title = निकालना
 transfer_rewards_title = पुरस्कार
 transfer_minimum_amount = न्यूनतम राशि %@ है
 transfer_activate_asset_title = संपत्ति सक्रिय करें
+transfer_upgrade_account_title = खाता अपग्रेड करें
 transfer_recipient_my_wallets = मेरे बटुए
 transfer_recipient_view_wallets = वॉलेट देखें
 transfer_minimum_account_balance = इसके बाद न्यूनतम %@ शेष राशि बनी रहनी चाहिए, जब तक कि आप अपनी पूरी शेष राशि का उपयोग नहीं कर रहे हों।
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = किसी भी व्�
 private_key_export_reminder_no_recovery_title = हम चोरी हुए फंड वापस नहीं ला सकते
 private_key_export_reminder_no_recovery_subtitle = अगर कोई आपके फंड ले जाता है, तो उन्हें लौटाया नहीं जा सकता।
 private_key_scope_shared = यह कुंजी %@ नेटवर्क पर आपके खातों को भी नियंत्रित करती है।
-private_key_accounts_info = आपका गुप्त वाक्यांश इन खातों का पहले से बैकअप रखता है। किसी दूसरे वॉलेट में एक खाता इस्तेमाल करने के लिए ही कुंजी एक्सपोर्ट करें।
+private_key_accounts_info = आपका गुप्त वाक्यांश इन खातों का पहले से बैकअप रखता है। किसी दूसरे वॉलेट में एक खाता इस्तेमाल करने के लिए ही कुंजी एक्सपोर्ट करें। क्वांटम-सुरक्षित कुंजी में अपग्रेड किए गए खाते के लिए इसके बजाय आपका गुप्त वाक्यांश चाहिए।
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = बेस शुल्क
 
 banner_account_activation_title = खाता सक्रियण शुल्क
 banner_account_activation_description = %@ नेटवर्क को %@ का एक बार शुल्क देना पड़ता है।
+banner_account_upgrade_title = खाते की सुरक्षा अपग्रेड करें
+banner_account_upgrade_description = क्वांटम-सुरक्षित कुंजी से अपने %@ खाते को सुरक्षित करें। अपग्रेड के बाद केवल क्वांटम-सुरक्षित कुंजी का समर्थन करने वाले वॉलेट ही इसके लिए हस्ताक्षर कर सकेंगे।
 banner_stake_title = %@ स्टेक करना शुरू करें
 banner_stake_description = सोते समय अपने स्टेक पर %@ पुरस्कार अर्जित करें।
 banner_activate_asset_description = %@ एसेट का उपयोग करने के लिए, आपको पहले नेटवर्क की विशिष्ट आवश्यकताओं को पूरा करके इसे %@ नेटवर्क पर सक्षम करना होगा।

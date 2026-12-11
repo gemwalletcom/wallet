@@ -138,6 +138,7 @@
   <string name="transfer_rewards_title">پاداش ها</string>
   <string name="transfer_minimum_amount">حداقل مبلغ %1$s می باشد</string>
   <string name="transfer_activate_asset_title">دارایی را فعال کنید</string>
+  <string name="transfer_upgrade_account_title">ارتقای حساب</string>
   <string name="transfer_recipient_my_wallets">کیف پول‌های من</string>
   <string name="transfer_recipient_view_wallets">مشاهده کیف پول‌ها</string>
   <string name="transfer_minimum_account_balance">حداقل موجودی %1$s باید بعد از این باقی بماند، مگر اینکه از موجودی کامل خود استفاده کنید.</string>
@@ -390,7 +391,7 @@
   <string name="private_key_export_reminder_no_recovery_title">ما نمی‌توانیم سرقت را برگردانیم</string>
   <string name="private_key_export_reminder_no_recovery_subtitle">اگر کسی دارایی‌های شما را ببرد، قابل بازگرداندن نیستند.</string>
   <string name="private_key_scope_shared">این کلید حساب‌های شما در شبکه‌های %1$s را نیز کنترل می‌کند.</string>
-  <string name="private_key_accounts_info">عبارت مخفی شما از قبل از این حساب‌ها پشتیبان دارد. فقط برای استفاده از یک حساب در کیف پول دیگر، کلید را خروجی بگیرید.</string>
+  <string name="private_key_accounts_info">عبارت مخفی شما از قبل از این حساب‌ها پشتیبان دارد. فقط برای استفاده از یک حساب در کیف پول دیگر، کلید را خروجی بگیرید. حسابی که به کلید مقاوم در برابر رایانش کوانتومی ارتقا یافته، به‌جای آن به عبارت مخفی شما نیاز دارد.</string>
   <string name="social_x">X (توییتر سابق)</string>
   <string name="social_discord">دیسکورد</string>
   <string name="social_reddit">ردیت</string>
@@ -425,6 +426,8 @@
   <string name="fee_rate_base">کارمزد پایه</string>
   <string name="banner_account_activation_title">کارمزد فعال سازی حساب</string>
   <string name="banner_account_activation_description">شبکه %1$s نیاز به کارمزد اولیه %2$s ای دارد.</string>
+  <string name="banner_account_upgrade_title">ارتقای امنیت حساب</string>
+  <string name="banner_account_upgrade_description">از حساب %1$s خود با یک کلید مقاوم در برابر رایانش کوانتومی محافظت کنید. پس از ارتقا، فقط کیف پول‌هایی که از این نوع کلید پشتیبانی می‌کنند می‌توانند برای آن امضا کنند.</string>
   <string name="banner_stake_title">شروع به استیک کردن %1$s</string>
   <string name="banner_stake_description">هنگامی که خواب هستید پاداش %1$s کسب کنید.</string>
   <string name="banner_activate_asset_description">برای استفاده از دارایی %1$s ، ابتدا باید آن را در شبکه %2$s با انجام الزامات خاص شبکه فعال کنید.</string>

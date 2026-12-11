@@ -10,4 +10,4 @@ mod slip10;
 #[cfg(test)]
 mod tests;
 
-pub use derivation::{derive_accounts_from_mnemonic, derive_private_key_from_mnemonic};
+pub use derivation::{derive_accounts_from_mnemonic, derive_ml_dsa_65_seed_from_mnemonic, derive_private_key_from_mnemonic};

@@ -159,6 +159,7 @@ transfer_withdraw_title = Retirar
 transfer_rewards_title = Recompensas
 transfer_minimum_amount = O valor mínimo é %@
 transfer_activate_asset_title = Ativar ativo
+transfer_upgrade_account_title = Atualizar conta
 transfer_recipient_my_wallets = Minhas Carteiras
 transfer_recipient_view_wallets = Ver carteiras
 transfer_minimum_account_balance = Um saldo mínimo de %@ deve permanecer após isso, a menos que você esteja usando seu saldo total.
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Nenhuma pessoa, site ou apli
 private_key_export_reminder_no_recovery_title = Não podemos reverter um roubo
 private_key_export_reminder_no_recovery_subtitle = Se alguém levar seus fundos, eles não poderão ser devolvidos.
 private_key_scope_shared = Esta chave também controla suas contas nas redes %@.
-private_key_accounts_info = Sua frase secreta já faz backup destas contas. Exporte uma chave apenas para usar uma conta em outra carteira.
+private_key_accounts_info = Sua frase secreta já faz backup destas contas. Exporte uma chave apenas para usar uma conta em outra carteira. Uma conta atualizada para uma chave resistente à computação quântica precisa, em vez disso, da sua frase secreta.
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = Taxa base
 
 banner_account_activation_title = Taxa de ativação da conta
 banner_account_activation_description = A rede %@ exige uma taxa única de %@.
+banner_account_upgrade_title = Atualizar a segurança da conta
+banner_account_upgrade_description = Proteja sua conta %@ com uma chave resistente à computação quântica. Após a atualização, só carteiras compatíveis com esse tipo de chave poderão assinar por ela.
 banner_stake_title = Comece a fazer stake de %@
 banner_stake_description = Ganhe recompensas %@ no seu stake enquanto você dorme.
 banner_activate_asset_description = Para usar o ativo %@, você deve primeiro habilitá-lo na rede %@ atendendo aos requisitos específicos da rede.

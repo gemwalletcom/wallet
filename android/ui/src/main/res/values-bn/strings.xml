@@ -138,6 +138,7 @@
   <string name="transfer_rewards_title">পুরস্কার</string>
   <string name="transfer_minimum_amount">ন্যূনতম পরিমাণ হল %1$s</string>
   <string name="transfer_activate_asset_title">অ্যাসেট সক্রিয় করুন</string>
+  <string name="transfer_upgrade_account_title">অ্যাকাউন্ট আপগ্রেড করুন</string>
   <string name="transfer_recipient_my_wallets">আমার ওয়ালেট</string>
   <string name="transfer_recipient_view_wallets">ওয়ালেট দেখুন</string>
   <string name="transfer_minimum_account_balance">এর পরেও ন্যূনতম %1$s ব্যালেন্স থাকতে হবে, যদি না আপনি আপনার সম্পূর্ণ ব্যালেন্স ব্যবহার করছেন।</string>
@@ -390,7 +391,7 @@
   <string name="private_key_export_reminder_no_recovery_title">চুরি হওয়া তহবিল আমরা ফেরাতে পারি না</string>
   <string name="private_key_export_reminder_no_recovery_subtitle">কেউ আপনার তহবিল নিয়ে গেলে তা আর ফেরত পাওয়া যাবে না।</string>
   <string name="private_key_scope_shared">এই কী %1$s নেটওয়ার্কে আপনার অ্যাকাউন্টগুলোও নিয়ন্ত্রণ করে।</string>
-  <string name="private_key_accounts_info">আপনার গোপন বাক্যাংশ ইতিমধ্যে এই অ্যাকাউন্টগুলোর ব্যাকআপ রাখে। শুধু অন্য ওয়ালেটে একটি অ্যাকাউন্ট ব্যবহার করতে কী এক্সপোর্ট করুন।</string>
+  <string name="private_key_accounts_info">আপনার গোপন বাক্যাংশ ইতিমধ্যে এই অ্যাকাউন্টগুলোর ব্যাকআপ রাখে। শুধু অন্য ওয়ালেটে একটি অ্যাকাউন্ট ব্যবহার করতে কী এক্সপোর্ট করুন। কোয়ান্টাম-নিরাপদ কী-তে আপগ্রেড করা অ্যাকাউন্টের জন্য এর বদলে আপনার গোপন বাক্যাংশ প্রয়োজন।</string>
   <string name="social_x">X (পূর্বে Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>
@@ -425,6 +426,8 @@
   <string name="fee_rate_base">বেস ফি</string>
   <string name="banner_account_activation_title">অ্যাকাউন্ট অ্যাক্টিভেশন ফি</string>
   <string name="banner_account_activation_description">%1$s নেটওয়ার্কের জন্য %2$s এর এককালীন ফি প্রয়োজন।</string>
+  <string name="banner_account_upgrade_title">অ্যাকাউন্টের নিরাপত্তা আপগ্রেড করুন</string>
+  <string name="banner_account_upgrade_description">কোয়ান্টাম-নিরাপদ কী দিয়ে আপনার %1$s অ্যাকাউন্ট সুরক্ষিত করুন। আপগ্রেডের পর শুধু কোয়ান্টাম-নিরাপদ কী সমর্থনকারী ওয়ালেটই এতে স্বাক্ষর করতে পারবে।</string>
   <string name="banner_stake_title">%1$s স্টেক করা শুরু করুন</string>
   <string name="banner_stake_description">আপনি যখন ঘুমান তখনও আপনার স্টেকে %1$s পুরস্কার অর্জন করুন।</string>
   <string name="banner_activate_asset_description">%1$s সম্পদ ব্যবহার করতে, আপনাকে প্রথমে নেটওয়ার্কের নির্দিষ্ট প্রয়োজনীয়তা পূরণ করে %2$s নেটওয়ার্কে এটি সক্রিয় করতে হবে।</string>

@@ -12,6 +12,7 @@ gem_crypto = { path = "../gem_crypto", default-features = false, features = ["ra
 primitives = { path = "../primitives" }
 alloy-primitives = { workspace = true }
 zeroize = { workspace = true }
+ml-dsa = { workspace = true }
 strum = { workspace = true }
 
 [dev-dependencies]

@@ -1,0 +1,30 @@
+{
+  "jsonrpc": "2.0",
+  "result": {
+    "block_hash": "CTe9GAQDBZJZC1rydhwQXszPGDD2kTZjFZZLtZUos5um",
+    "block_height": 217390938,
+    "keys": [
+      {
+        "public_key": "ed25519:6j4b6zUaty6fD1awqcGCCU9JYGCWYUgdJhQrzfZhqE25",
+        "access_key": {
+          "nonce": 116489113000005,
+          "permission": {
+            "FunctionCall": {
+              "allowance": "250000000000000000000000",
+              "receiver_id": "app.near",
+              "method_names": []
+            }
+          }
+        }
+      },
+      {
+        "public_key": "ml-dsa-65-hash:9vwLPu52AWDLcuTv6NJrTudA6yAfUYQjScU5123i2pkr",
+        "access_key": {
+          "nonce": 227727504000002,
+          "permission": "FullAccess"
+        }
+      }
+    ]
+  },
+  "id": 1
+}

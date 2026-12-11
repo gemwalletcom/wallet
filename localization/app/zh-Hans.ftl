@@ -159,6 +159,7 @@ transfer_withdraw_title = 赎回
 transfer_rewards_title = 奖励
 transfer_minimum_amount = 最低金额为%@
 transfer_activate_asset_title = 启用资产
+transfer_upgrade_account_title = 升级账户
 transfer_recipient_my_wallets = 我的钱包
 transfer_recipient_view_wallets = 查看钱包
 transfer_minimum_account_balance = 除非使用全部余额，否则需保留至少 %@ 余额。
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = 任何人、网站或应用�
 private_key_export_reminder_no_recovery_title = 被盗资金无法追回
 private_key_export_reminder_no_recovery_subtitle = 资金一旦被他人转走，将无法退回。
 private_key_scope_shared = 此私钥同时控制您在 %@ 网络上的账户。
-private_key_accounts_info = 助记词已经备份了这些账户。只有需要在其他钱包中使用某个账户时，才导出私钥。
+private_key_accounts_info = 助记词已经备份了这些账户。只有需要在其他钱包中使用某个账户时，才导出私钥。已升级为抗量子密钥的账户需要改用助记词。
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = 基础费用
 
 banner_account_activation_title = 账户激活费用
 banner_account_activation_description = %@ 网络需要一次性费用 %@。
+banner_account_upgrade_title = 升级账户安全
+banner_account_upgrade_description = 使用抗量子密钥保护您的 %@ 账户。升级后，只有支持抗量子密钥的钱包才能为该账户签名。
 banner_stake_title = 开始质押 %@
 banner_stake_description = 质押 %@ 赚取奖励，躺着也赚
 banner_activate_asset_description = 要使用 %@ 资产，必须先在 %@ 网络上启用它，并满足该网络的特定要求。

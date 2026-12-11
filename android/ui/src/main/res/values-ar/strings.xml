@@ -138,6 +138,7 @@
   <string name="transfer_rewards_title">المكافآت</string>
   <string name="transfer_minimum_amount">الحد الأدنى للمبلغ هو %1$s</string>
   <string name="transfer_activate_asset_title">تفعيل الأصول</string>
+  <string name="transfer_upgrade_account_title">ترقية الحساب</string>
   <string name="transfer_recipient_my_wallets">محفظتي</string>
   <string name="transfer_recipient_view_wallets">عرض المحافظ</string>
   <string name="transfer_minimum_account_balance">يجب أن يتبقى حد أدنى من الرصيد %1$s بعد ذلك، ما لم تكن تستخدم رصيدك بالكامل.</string>
@@ -390,7 +391,7 @@
   <string name="private_key_export_reminder_no_recovery_title">لا يمكننا التراجع عن السرقة</string>
   <string name="private_key_export_reminder_no_recovery_subtitle">إذا أخذ أحدٌ أموالك، فلا يمكن إرجاعها.</string>
   <string name="private_key_scope_shared">يتحكم هذا المفتاح أيضًا في حساباتك على شبكات %1$s.</string>
-  <string name="private_key_accounts_info">عبارتك السرية تحتفظ بنسخة احتياطية من هذه الحسابات بالفعل. صدّر مفتاحًا فقط لاستخدام حساب واحد في محفظة أخرى.</string>
+  <string name="private_key_accounts_info">عبارتك السرية تحتفظ بنسخة احتياطية من هذه الحسابات بالفعل. صدّر مفتاحًا فقط لاستخدام حساب واحد في محفظة أخرى. الحساب الذي تمت ترقيته إلى مفتاح آمن من الحوسبة الكمومية يحتاج إلى عبارتك السرية بدلًا من ذلك.</string>
   <string name="social_x">X (تويتر سابقًا)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>
@@ -425,6 +426,8 @@
   <string name="fee_rate_base">الرسوم الأساسية</string>
   <string name="banner_account_activation_title">رسوم تفعيل الحساب</string>
   <string name="banner_account_activation_description">تتطلب شبكة %1$s رسومًا لمرة واحدة قدرها %2$s.</string>
+  <string name="banner_account_upgrade_title">ترقية أمان الحساب</string>
+  <string name="banner_account_upgrade_description">احمِ حسابك على %1$s بمفتاح آمن من الحوسبة الكمومية. بعد الترقية، لا يمكن التوقيع له إلا عبر المحافظ التي تدعم هذا النوع من المفاتيح.</string>
   <string name="banner_stake_title">ابدأ تخزين %1$s</string>
   <string name="banner_stake_description">احصل على مكافآت %1$s على حصتك أثناء نومك.</string>
   <string name="banner_activate_asset_description">لاستخدام الأصل %1$s ، يجب عليك أولاً تمكينه على شبكة %2$s من خلال استيفاء المتطلبات المحددة للشبكة.</string>

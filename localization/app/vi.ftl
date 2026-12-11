@@ -159,6 +159,7 @@ transfer_withdraw_title = Rút
 transfer_rewards_title = Phần thưởng
 transfer_minimum_amount = Số tiền tối thiểu là %@
 transfer_activate_asset_title = Kích hoạt tài sản
+transfer_upgrade_account_title = Nâng cấp tài khoản
 transfer_recipient_my_wallets = Ví của tôi
 transfer_recipient_view_wallets = Xem ví
 transfer_minimum_account_balance = Sau đó, bạn phải giữ lại số dư tối thiểu %@, trừ khi bạn sử dụng hết số dư.
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Không người, trang web h
 private_key_export_reminder_no_recovery_title = Chúng tôi không thể đảo ngược vụ trộm
 private_key_export_reminder_no_recovery_subtitle = Nếu ai đó lấy tiền của bạn, số tiền đó không thể được trả lại.
 private_key_scope_shared = Khóa này cũng kiểm soát các tài khoản của bạn trên mạng %@.
-private_key_accounts_info = Cụm từ bí mật của bạn đã sao lưu các tài khoản này. Chỉ xuất khóa để dùng một tài khoản trong ví khác.
+private_key_accounts_info = Cụm từ bí mật của bạn đã sao lưu các tài khoản này. Chỉ xuất khóa để dùng một tài khoản trong ví khác. Tài khoản đã nâng cấp lên khóa an toàn trước máy tính lượng tử thì cần dùng cụm từ bí mật của bạn.
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = Phí cơ bản
 
 banner_account_activation_title = Phí kích hoạt tài khoản
 banner_account_activation_description = Mạng %@ yêu cầu một khoản phí một lần là %@.
+banner_account_upgrade_title = Nâng cấp bảo mật tài khoản
+banner_account_upgrade_description = Bảo vệ tài khoản %@ của bạn bằng khóa an toàn trước máy tính lượng tử. Sau khi nâng cấp, chỉ những ví hỗ trợ loại khóa này mới có thể ký cho tài khoản này.
 banner_stake_title = Bắt đầu đặt cọc %@
 banner_stake_description = Kiếm %@ phần thưởng cho số tiền đặt cọc của bạn khi bạn ngủ.
 banner_activate_asset_description = Để sử dụng tài sản %@, trước tiên bạn phải bật nó trên mạng %@ bằng cách đáp ứng các yêu cầu cụ thể của mạng.

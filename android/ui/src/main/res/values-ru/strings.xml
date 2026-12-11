@@ -138,6 +138,7 @@
   <string name="transfer_rewards_title">Награды</string>
   <string name="transfer_minimum_amount">Минимальная сумма %1$s</string>
   <string name="transfer_activate_asset_title">Активировать актив</string>
+  <string name="transfer_upgrade_account_title">Обновить аккаунт</string>
   <string name="transfer_recipient_my_wallets">Мои кошельки</string>
   <string name="transfer_recipient_view_wallets">Посмотреть кошельки</string>
   <string name="transfer_minimum_account_balance">После этого должен оставаться минимальный баланс %1$s, если только вы не используете весь свой баланс.</string>
@@ -390,7 +391,7 @@
   <string name="private_key_export_reminder_no_recovery_title">Мы не можем отменить кражу</string>
   <string name="private_key_export_reminder_no_recovery_subtitle">Если кто-то заберёт ваши средства, вернуть их будет невозможно.</string>
   <string name="private_key_scope_shared">Этот ключ также управляет вашими аккаунтами в сетях %1$s.</string>
-  <string name="private_key_accounts_info">Ваша секретная фраза уже служит резервной копией этих аккаунтов. Экспортируйте ключ, только чтобы использовать один аккаунт в другом кошельке.</string>
+  <string name="private_key_accounts_info">Ваша секретная фраза уже служит резервной копией этих аккаунтов. Экспортируйте ключ, только чтобы использовать один аккаунт в другом кошельке. Аккаунту, обновлённому до ключа, устойчивого к квантовым компьютерам, вместо этого нужна ваша секретная фраза.</string>
   <string name="social_x">X (бывший Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>
@@ -425,6 +426,8 @@
   <string name="fee_rate_base">Базовая комиссия</string>
   <string name="banner_account_activation_title">Плата за активацию аккаунта</string>
   <string name="banner_account_activation_description">Сеть %1$s требует единовременную плату в размере %2$s.</string>
+  <string name="banner_account_upgrade_title">Усилить защиту аккаунта</string>
+  <string name="banner_account_upgrade_description">Защитите аккаунт %1$s ключом, устойчивым к квантовым компьютерам. После обновления подписывать за него смогут только кошельки с поддержкой таких ключей.</string>
   <string name="banner_stake_title">Начните стейкинг %1$s</string>
   <string name="banner_stake_description">Зарабатывайте награды в %1$s за свой стейк, пока спите.</string>
   <string name="banner_activate_asset_description">Чтобы использовать актив %1$s, необходимо сначала включить его в сети %2$s выполнив особые требования сети.</string>

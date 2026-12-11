@@ -294,6 +294,8 @@ transfer_rewards_title = Rewards
 transfer_minimum_amount = Minimum Amount is %@
 # Used in Transfer, Send, Stake, and confirmation flows for the activate asset title.
 transfer_activate_asset_title = Activate Asset
+# Used in Transfer, Send, Stake, and confirmation flows for the upgrade account title, shown on the confirmation screen of a transaction that moves the account to a post-quantum key.
+transfer_upgrade_account_title = Upgrade Account
 # Used in Transfer, Send, Stake, and confirmation flows for the recipient my wallets label.
 transfer_recipient_my_wallets = My Wallets
 # Used in Transfer, Send, Stake, and confirmation flows for the recipient view wallets label.
@@ -843,8 +845,8 @@ private_key_export_reminder_no_recovery_title = We Can't Reverse a Theft
 private_key_export_reminder_no_recovery_subtitle = If someone takes your funds, they can't be returned.
 # Used on the private key reveal screen when the key also controls accounts on other networks. %@ is EVM or a comma-separated list of network names, for example Osmosis, Celestia.
 private_key_scope_shared = This key also controls your accounts on the %@ networks.
-# Used in the neutral info card above the account list where the user picks which network's private key to reveal.
-private_key_accounts_info = Your Secret Phrase already backs up these accounts. Export a key only to use one account in another wallet.
+# Used in the neutral info card above the account list where the user picks which network's private key to reveal. The last sentence is for an account moved to a post-quantum key (see banner_account_upgrade_description): its exported private key no longer signs for it, only the key derived from the Secret Phrase does.
+private_key_accounts_info = Your Secret Phrase already backs up these accounts. Export a key only to use one account in another wallet. An account upgraded to a quantum-safe key needs your Secret Phrase instead.
 
 # Social
 
@@ -931,6 +933,10 @@ fee_rate_base = Base Fee
 banner_account_activation_title = Account Activation Fee
 # Used in promotional banners for the account activation description. Contains 2 string placeholders.
 banner_account_activation_description = The %@ network requires a one time fee of %@.
+# Used in promotional banners for the account upgrade title. The banner offers to move the account to a post-quantum key.
+banner_account_upgrade_title = Upgrade Account Security
+# Used in promotional banners for the account upgrade description. Contains 1 string placeholder: the network name. After the upgrade, a wallet can sign for the account only if it supports the network's post-quantum keys.
+banner_account_upgrade_description = Protect your %@ account with a quantum-safe key. After the upgrade, only wallets that support quantum-safe keys can sign for it.
 # Used in promotional banners for the stake title. Contains 1 string placeholder.
 banner_stake_title = Start staking %@
 # Used in promotional banners for the stake description. Contains 1 string placeholder.

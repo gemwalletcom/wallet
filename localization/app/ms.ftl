@@ -159,6 +159,7 @@ transfer_withdraw_title = Tarik Balik
 transfer_rewards_title = Ganjaran
 transfer_minimum_amount = Jumlah minimum ialah %@
 transfer_activate_asset_title = Aktifkan Aset
+transfer_upgrade_account_title = Naik Taraf Akaun
 transfer_recipient_my_wallets = Dompet Saya
 transfer_recipient_view_wallets = Lihat Dompet
 transfer_minimum_account_balance = Baki minimum %@ mesti kekal selepas ini, melainkan anda menggunakan baki penuh anda.
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Tiada orang, laman web atau 
 private_key_export_reminder_no_recovery_title = Kami Tidak Dapat Membatalkan Kecurian
 private_key_export_reminder_no_recovery_subtitle = Jika seseorang mengambil dana anda, ia tidak boleh dikembalikan.
 private_key_scope_shared = Kunci ini juga mengawal akaun anda di rangkaian %@.
-private_key_accounts_info = Frasa Rahsia anda sudah menyandarkan akaun ini. Eksport kunci hanya untuk menggunakan satu akaun dalam dompet lain.
+private_key_accounts_info = Frasa Rahsia anda sudah menyandarkan akaun ini. Eksport kunci hanya untuk menggunakan satu akaun dalam dompet lain. Akaun yang dinaik taraf kepada kunci yang selamat daripada komputer kuantum memerlukan Frasa Rahsia anda sebagai ganti.
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = Yuran Asas
 
 banner_account_activation_title = Yuran Pengaktifan Akaun
 banner_account_activation_description = Rangkaian %@ memerlukan bayaran sekali sebanyak %@.
+banner_account_upgrade_title = Naik Taraf Keselamatan Akaun
+banner_account_upgrade_description = Lindungi akaun %@ anda dengan kunci yang selamat daripada komputer kuantum. Selepas naik taraf, hanya dompet yang menyokong kunci jenis ini boleh menandatangani untuknya.
 banner_stake_title = Mula staking %@
 banner_stake_description = Peroleh %@ ganjaran daripada staking anda semasa anda tidur.
 banner_activate_asset_description = Untuk menggunakan aset %@, anda mesti mendayakannya pada rangkaian %@ terlebih dahulu dengan memenuhi keperluan khusus rangkaian.

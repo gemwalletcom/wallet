@@ -159,6 +159,7 @@ transfer_withdraw_title = Janye
 transfer_rewards_title = Kyauta
 transfer_minimum_amount = Mafi ƙarancin kuɗi shine %@
 transfer_activate_asset_title = Kunna Kadari
+transfer_upgrade_account_title = Inganta Asusu
 transfer_recipient_my_wallets = Wallets dina
 transfer_recipient_view_wallets = Duba Wallet
 transfer_minimum_account_balance = Mafi ƙarancin ma'auni %@ dole ne ya kasance bayan wannan, sai dai idan kuna amfani da cikakken ma'aunin ku.
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Babu mutum, gidan yanar gizo
 private_key_export_reminder_no_recovery_title = Ba Za Mu Iya Mayar Da Abin Da Aka Sace Ba
 private_key_export_reminder_no_recovery_subtitle = Idan wani ya kwashe kuɗinku, ba za a iya dawo da su ba.
 private_key_scope_shared = Wannan maɓalli kuma yana sarrafa asusunku a hanyoyin sadarwa na %@.
-private_key_accounts_info = Kalmar sirrinku ta riga ta adana waɗannan asusun. Fitar da maɓalli kawai don amfani da asusu ɗaya a wata walat.
+private_key_accounts_info = Kalmar sirrinku ta riga ta adana waɗannan asusun. Fitar da maɓalli kawai don amfani da asusu ɗaya a wata walat. Asusun da aka inganta zuwa maɓalli mai jure kwamfutocin quantum yana buƙatar kalmar sirrinku maimakon haka.
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = Kudin tushe
 
 banner_account_activation_title = Kudin Kunna Asusu
 banner_account_activation_description = Cibiyar sadarwar %@ tana buƙatar kuɗin lokaci ɗaya na %@.
+banner_account_upgrade_title = Inganta Tsaron Asusu
+banner_account_upgrade_description = Kare asusunka na %@ da maɓalli mai jure kwamfutocin quantum. Bayan ingantawa, walat ɗin da ke goyan bayan irin wannan maɓalli ne kaɗai za su iya sa hannu a kansa.
 banner_stake_title = Fara saka hannun jari da %@
 banner_stake_description = Sami ladan %@ akan hannun jarinku yayin da kuke barci.
 banner_activate_asset_description = Don amfani da kadarar %@, dole ne ka fara kunna ta akan hanyar sadarwar %@ ta hanyar cika takamaiman buƙatun cibiyar sadarwa.

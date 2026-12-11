@@ -159,6 +159,7 @@ transfer_withdraw_title = Вывести стейк
 transfer_rewards_title = Награды
 transfer_minimum_amount = Минимальная сумма %@
 transfer_activate_asset_title = Активировать актив
+transfer_upgrade_account_title = Обновить аккаунт
 transfer_recipient_my_wallets = Мои кошельки
 transfer_recipient_view_wallets = Посмотреть кошельки
 transfer_minimum_account_balance = После этого должен оставаться минимальный баланс %@, если только вы не используете весь свой баланс.
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Ни люди, ни сайт
 private_key_export_reminder_no_recovery_title = Мы не можем отменить кражу
 private_key_export_reminder_no_recovery_subtitle = Если кто-то заберёт ваши средства, вернуть их будет невозможно.
 private_key_scope_shared = Этот ключ также управляет вашими аккаунтами в сетях %@.
-private_key_accounts_info = Ваша секретная фраза уже служит резервной копией этих аккаунтов. Экспортируйте ключ, только чтобы использовать один аккаунт в другом кошельке.
+private_key_accounts_info = Ваша секретная фраза уже служит резервной копией этих аккаунтов. Экспортируйте ключ, только чтобы использовать один аккаунт в другом кошельке. Аккаунту, обновлённому до ключа, устойчивого к квантовым компьютерам, вместо этого нужна ваша секретная фраза.
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = Базовая комиссия
 
 banner_account_activation_title = Плата за активацию аккаунта
 banner_account_activation_description = Сеть %@ требует единовременную плату в размере %@.
+banner_account_upgrade_title = Усилить защиту аккаунта
+banner_account_upgrade_description = Защитите аккаунт %@ ключом, устойчивым к квантовым компьютерам. После обновления подписывать за него смогут только кошельки с поддержкой таких ключей.
 banner_stake_title = Начните стейкинг %@
 banner_stake_description = Зарабатывайте награды в %@ за свой стейк, пока спите.
 banner_activate_asset_description = Чтобы использовать актив %@, необходимо сначала включить его в сети %@ выполнив особые требования сети.

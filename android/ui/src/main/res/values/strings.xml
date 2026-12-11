@@ -138,6 +138,7 @@
   <string name="transfer_rewards_title">Rewards</string>
   <string name="transfer_minimum_amount">Minimum Amount is %1$s</string>
   <string name="transfer_activate_asset_title">Activate Asset</string>
+  <string name="transfer_upgrade_account_title">Upgrade Account</string>
   <string name="transfer_recipient_my_wallets">My Wallets</string>
   <string name="transfer_recipient_view_wallets">View Wallets</string>
   <string name="transfer_minimum_account_balance">A minimum %1$s balance must remain after this, unless you\'re using your full balance.</string>
@@ -390,7 +391,7 @@
   <string name="private_key_export_reminder_no_recovery_title">We Can\'t Reverse a Theft</string>
   <string name="private_key_export_reminder_no_recovery_subtitle">If someone takes your funds, they can\'t be returned.</string>
   <string name="private_key_scope_shared">This key also controls your accounts on the %1$s networks.</string>
-  <string name="private_key_accounts_info">Your Secret Phrase already backs up these accounts. Export a key only to use one account in another wallet.</string>
+  <string name="private_key_accounts_info">Your Secret Phrase already backs up these accounts. Export a key only to use one account in another wallet. An account upgraded to a quantum-safe key needs your Secret Phrase instead.</string>
   <string name="social_x">X (formerly Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>
@@ -425,6 +426,8 @@
   <string name="fee_rate_base">Base Fee</string>
   <string name="banner_account_activation_title">Account Activation Fee</string>
   <string name="banner_account_activation_description">The %1$s network requires a one time fee of %2$s.</string>
+  <string name="banner_account_upgrade_title">Upgrade Account Security</string>
+  <string name="banner_account_upgrade_description">Protect your %1$s account with a quantum-safe key. After the upgrade, only wallets that support quantum-safe keys can sign for it.</string>
   <string name="banner_stake_title">Start staking %1$s</string>
   <string name="banner_stake_description">Earn %1$s rewards on your stake while you sleep.</string>
   <string name="banner_activate_asset_description">To use the %1$s asset, you must first enable it on the %2$s network by fulfilling the network\'s specific requirements.</string>

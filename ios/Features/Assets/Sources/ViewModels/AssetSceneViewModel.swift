@@ -207,7 +207,7 @@ public extension AssetSceneViewModel {
         switch destination {
         case .stake:
             onSelectStake()
-        case let .activateAsset(transfer):
+        case let .transfer(transfer):
             isPresentingAssetSheet = .transfer(transfer)
         case .perpetuals:
             preferences.isPerpetualEnabled = true

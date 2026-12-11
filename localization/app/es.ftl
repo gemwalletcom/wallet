@@ -159,6 +159,7 @@ transfer_withdraw_title = Retirar
 transfer_rewards_title = Recompensas
 transfer_minimum_amount = La cantidad mínima es %@
 transfer_activate_asset_title = Activar activo
+transfer_upgrade_account_title = Mejorar cuenta
 transfer_recipient_my_wallets = Mis billeteras
 transfer_recipient_view_wallets = Ver billeteras
 transfer_minimum_account_balance = Después de esto, debe quedar un saldo mínimo de %@, a menos que uses tu saldo completo.
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Ninguna persona, sitio web n
 private_key_export_reminder_no_recovery_title = No podemos revertir un robo
 private_key_export_reminder_no_recovery_subtitle = Si alguien se lleva tus fondos, no se pueden devolver.
 private_key_scope_shared = Esta clave también controla tus cuentas en las redes %@.
-private_key_accounts_info = Tu Frase Secreta ya respalda estas cuentas. Exporta una clave solo para usar una cuenta en otra billetera.
+private_key_accounts_info = Tu Frase Secreta ya respalda estas cuentas. Exporta una clave solo para usar una cuenta en otra billetera. Una cuenta mejorada a una clave resistente a la computación cuántica necesita tu Frase Secreta en su lugar.
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = Tarifa base
 
 banner_account_activation_title = Tarifa de activación de cuenta
 banner_account_activation_description = La red %@ requiere una tarifa única de %@.
+banner_account_upgrade_title = Mejorar la seguridad de la cuenta
+banner_account_upgrade_description = Protege tu cuenta de %@ con una clave resistente a la computación cuántica. Después de la mejora, solo las billeteras compatibles con este tipo de clave podrán firmar por ella.
 banner_stake_title = Empezar a hacer stake de %@
 banner_stake_description = Gana recompensas de %@ por tu stake mientras duermes.
 banner_activate_asset_description = Para utilizar el activo %@, primero debes habilitarlo en la red %@ cumpliendo con los requisitos específicos de la red.

@@ -159,6 +159,7 @@ transfer_withdraw_title = سحب
 transfer_rewards_title = المكافآت
 transfer_minimum_amount = الحد الأدنى للمبلغ هو %@
 transfer_activate_asset_title = تفعيل الأصول
+transfer_upgrade_account_title = ترقية الحساب
 transfer_recipient_my_wallets = محفظتي
 transfer_recipient_view_wallets = عرض المحافظ
 transfer_minimum_account_balance = يجب أن يتبقى حد أدنى من الرصيد %@ بعد ذلك، ما لم تكن تستخدم رصيدك بالكامل.
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = لا ينبغي لأي شخ�
 private_key_export_reminder_no_recovery_title = لا يمكننا التراجع عن السرقة
 private_key_export_reminder_no_recovery_subtitle = إذا أخذ أحدٌ أموالك، فلا يمكن إرجاعها.
 private_key_scope_shared = يتحكم هذا المفتاح أيضًا في حساباتك على شبكات %@.
-private_key_accounts_info = عبارتك السرية تحتفظ بنسخة احتياطية من هذه الحسابات بالفعل. صدّر مفتاحًا فقط لاستخدام حساب واحد في محفظة أخرى.
+private_key_accounts_info = عبارتك السرية تحتفظ بنسخة احتياطية من هذه الحسابات بالفعل. صدّر مفتاحًا فقط لاستخدام حساب واحد في محفظة أخرى. الحساب الذي تمت ترقيته إلى مفتاح آمن من الحوسبة الكمومية يحتاج إلى عبارتك السرية بدلًا من ذلك.
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = الرسوم الأساسية
 
 banner_account_activation_title = رسوم تفعيل الحساب
 banner_account_activation_description = تتطلب شبكة %@ رسومًا لمرة واحدة قدرها %@.
+banner_account_upgrade_title = ترقية أمان الحساب
+banner_account_upgrade_description = احمِ حسابك على %@ بمفتاح آمن من الحوسبة الكمومية. بعد الترقية، لا يمكن التوقيع له إلا عبر المحافظ التي تدعم هذا النوع من المفاتيح.
 banner_stake_title = ابدأ تخزين %@
 banner_stake_description = احصل على مكافآت %@ على حصتك أثناء نومك.
 banner_activate_asset_description = لاستخدام الأصل %@ ، يجب عليك أولاً تمكينه على شبكة %@ من خلال استيفاء المتطلبات المحددة للشبكة.

@@ -138,6 +138,7 @@
   <string name="transfer_rewards_title">תגמולים</string>
   <string name="transfer_minimum_amount">הסכום המינימלי הוא %1$s</string>
   <string name="transfer_activate_asset_title">הפעל את הנכס</string>
+  <string name="transfer_upgrade_account_title">שדרוג החשבון</string>
   <string name="transfer_recipient_my_wallets">הארנקים שלי</string>
   <string name="transfer_recipient_view_wallets">הצג ארנקים</string>
   <string name="transfer_minimum_account_balance">לאחר מכן חייבת להישאר יתרה מינימלית %1$s, אלא אם כן אתה משתמש ביתרה מלאה.</string>
@@ -390,7 +391,7 @@
   <string name="private_key_export_reminder_no_recovery_title">איננו יכולים לבטל גניבה</string>
   <string name="private_key_export_reminder_no_recovery_subtitle">אם מישהו ייקח את הכספים שלך, לא ניתן להחזיר אותם.</string>
   <string name="private_key_scope_shared">מפתח זה שולט גם בחשבונות שלך ברשתות %1$s.</string>
-  <string name="private_key_accounts_info">הביטוי הסודי שלך כבר מגבה את החשבונות האלה. ייצא מפתח רק כדי להשתמש בחשבון אחד בארנק אחר.</string>
+  <string name="private_key_accounts_info">הביטוי הסודי שלך כבר מגבה את החשבונות האלה. ייצא מפתח רק כדי להשתמש בחשבון אחד בארנק אחר. חשבון ששודרג למפתח עמיד למחשוב קוונטי דורש במקום זאת את הביטוי הסודי שלך.</string>
   <string name="social_x">X (לשעבר Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>
@@ -425,6 +426,8 @@
   <string name="fee_rate_base">עמלת בסיס</string>
   <string name="banner_account_activation_title">עמלת הפעלת חשבון</string>
   <string name="banner_account_activation_description">הרשת %1$s דורשת תשלום חד פעמי של %2$s.</string>
+  <string name="banner_account_upgrade_title">שדרוג אבטחת החשבון</string>
+  <string name="banner_account_upgrade_description">הגנו על חשבון ה-%1$s שלכם באמצעות מפתח עמיד למחשוב קוונטי. לאחר השדרוג, רק ארנקים שתומכים במפתחות כאלה יוכלו לחתום עבורו.</string>
   <string name="banner_stake_title">התחל להמר %1$s</string>
   <string name="banner_stake_description">קבל תגמולי %1$s על הסטייקינג שלך בזמן שאתה ישן.</string>
   <string name="banner_activate_asset_description">כדי להשתמש בנכס %1$s, תחילה עליך להפעיל אותו ברשת %2$s על ידי מילוי הדרישות הספציפיות של הרשת.</string>

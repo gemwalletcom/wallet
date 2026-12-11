@@ -159,6 +159,7 @@ transfer_withdraw_title = Penarikan
 transfer_rewards_title = Hadiah
 transfer_minimum_amount = Jumlah Minimum adalah %@
 transfer_activate_asset_title = Aktifkan Aset
+transfer_upgrade_account_title = Tingkatkan Akun
 transfer_recipient_my_wallets = Dompetku
 transfer_recipient_view_wallets = Lihat Dompet
 transfer_minimum_account_balance = Saldo minimum %@ harus tetap ada setelah ini, kecuali Anda menggunakan saldo penuh.
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Tidak ada orang, situs web, 
 private_key_export_reminder_no_recovery_title = Kami Tidak Dapat Membatalkan Pencurian
 private_key_export_reminder_no_recovery_subtitle = Jika seseorang mengambil dana Anda, dana tersebut tidak dapat dikembalikan.
 private_key_scope_shared = Kunci ini juga mengendalikan akun Anda di jaringan %@.
-private_key_accounts_info = Frasa Rahasia Anda sudah mencadangkan akun-akun ini. Ekspor kunci hanya untuk memakai satu akun di dompet lain.
+private_key_accounts_info = Frasa Rahasia Anda sudah mencadangkan akun-akun ini. Ekspor kunci hanya untuk memakai satu akun di dompet lain. Akun yang ditingkatkan ke kunci yang aman dari komputer kuantum memerlukan Frasa Rahasia Anda sebagai gantinya.
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = Biaya Dasar
 
 banner_account_activation_title = Biaya aktivasi akun
 banner_account_activation_description = Jaringan %@ memerlukan biaya satu kali sebesar %@
+banner_account_upgrade_title = Tingkatkan Keamanan Akun
+banner_account_upgrade_description = Lindungi akun %@ Anda dengan kunci yang aman dari komputer kuantum. Setelah peningkatan, hanya dompet yang mendukung kunci jenis ini yang dapat menandatangani untuk akun ini.
 banner_stake_title = Mulai Staking %@
 banner_stake_description = Dapatkan hadiah %@ dari staking ketika anda istirahat
 banner_activate_asset_description = Untuk menggunakan aset %@, Anda harus terlebih dahulu mengaktifkannya di jaringan %@ dengan memenuhi persyaratan khusus jaringan.

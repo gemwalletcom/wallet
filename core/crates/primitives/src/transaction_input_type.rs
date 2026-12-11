@@ -132,7 +132,10 @@ impl TransactionInputType {
             TransactionInputType::TokenApprove { .. } => TransactionType::TokenApproval,
             TransactionInputType::Generic { extra, .. } | TransactionInputType::Payment { extra, .. } => extra.transaction_type.clone(),
             TransactionInputType::TransferNft { .. } => TransactionType::TransferNFT,
-            TransactionInputType::Account { .. } => TransactionType::AssetActivation,
+            TransactionInputType::Account { account_type, .. } => match account_type {
+                AccountDataType::Activate => TransactionType::AssetActivation,
+                AccountDataType::Upgrade => TransactionType::SmartContractCall,
+            },
             TransactionInputType::Perpetual { perpetual_type, .. } => match perpetual_type {
                 PerpetualType::Open { .. } | PerpetualType::Increase { .. } => TransactionType::PerpetualOpenPosition,
                 PerpetualType::Close { .. } | PerpetualType::Reduce { .. } => TransactionType::PerpetualClosePosition,

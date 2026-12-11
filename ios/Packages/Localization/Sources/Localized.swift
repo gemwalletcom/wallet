@@ -122,6 +122,12 @@ public enum Localized {
     }
   }
   public enum Banner {
+    /// Protect your %@ account with a quantum-safe key. After the upgrade, only wallets that support quantum-safe keys can sign for it.
+    public static func accountUpgradeDescription(_ p1: Any) -> String {
+      return Localized.tr("Localizable", "banner.account_upgrade_description", String(describing: p1), fallback: "Protect your %@ account with a quantum-safe key. After the upgrade, only wallets that support quantum-safe keys can sign for it.")
+    }
+    /// Upgrade Account Security
+    public static let accountUpgradeTitle = Localized.tr("Localizable", "banner.account_upgrade_title", fallback: "Upgrade Account Security")
     public enum AccountActivation {
       /// The %@ network requires a one time fee of %@.
       public static func description(_ p1: Any, _ p2: Any) -> String {
@@ -1078,8 +1084,8 @@ public enum Localized {
     }
   }
   public enum PrivateKey {
-    /// Your Secret Phrase already backs up these accounts. Export a key only to use one account in another wallet.
-    public static let accountsInfo = Localized.tr("Localizable", "private_key.accounts_info", fallback: "Your Secret Phrase already backs up these accounts. Export a key only to use one account in another wallet.")
+    /// Your Secret Phrase already backs up these accounts. Export a key only to use one account in another wallet. An account upgraded to a quantum-safe key needs your Secret Phrase instead.
+    public static let accountsInfo = Localized.tr("Localizable", "private_key.accounts_info", fallback: "Your Secret Phrase already backs up these accounts. Export a key only to use one account in another wallet. An account upgraded to a quantum-safe key needs your Secret Phrase instead.")
     public enum DoNotShare {
       /// If someone has your private key they will have full control of this account!
       public static let description = Localized.tr("Localizable", "private_key.do_not_share.description", fallback: "If someone has your private key they will have full control of this account!")
@@ -1619,6 +1625,8 @@ public enum Localized {
     public static let title = Localized.tr("Localizable", "transfer.title", fallback: "Transfer")
     /// To
     public static let to = Localized.tr("Localizable", "transfer.to", fallback: "To")
+    /// Upgrade Account
+    public static let upgradeAccountTitle = Localized.tr("Localizable", "transfer.upgrade_account_title", fallback: "Upgrade Account")
     public enum ActivateAsset {
       /// Activate Asset
       public static let title = Localized.tr("Localizable", "transfer.activate_asset.title", fallback: "Activate Asset")

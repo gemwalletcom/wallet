@@ -83,6 +83,7 @@ pub enum TransactionLoadMetadata {
     Near {
         sequence: u64,
         block_hash: String,
+        public_key: String,
     },
     Stellar {
         sequence: u64,

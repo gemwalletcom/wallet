@@ -159,6 +159,7 @@ transfer_withdraw_title = Зняти
 transfer_rewards_title = Винагороди
 transfer_minimum_amount = Мінімальна сума становить %@
 transfer_activate_asset_title = Активувати актив
+transfer_upgrade_account_title = Оновити рахунок
 transfer_recipient_my_wallets = Мої гаманці
 transfer_recipient_view_wallets = Переглянути гаманці
 transfer_minimum_account_balance = Після цього має залишитися мінімальний баланс %@, якщо ви не використовуєте весь баланс.
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Жодна людина, с�
 private_key_export_reminder_no_recovery_title = Ми не можемо скасувати крадіжку
 private_key_export_reminder_no_recovery_subtitle = Якщо хтось забере ваші кошти, повернути їх буде неможливо.
 private_key_scope_shared = Цей ключ також керує вашими обліковими записами в мережах %@.
-private_key_accounts_info = Ваша секретна фраза вже є резервною копією цих облікових записів. Експортуйте ключ, лише щоб використати один обліковий запис в іншому гаманці.
+private_key_accounts_info = Ваша секретна фраза вже є резервною копією цих облікових записів. Експортуйте ключ, лише щоб використати один обліковий запис в іншому гаманці. Обліковий запис, оновлений до ключа, стійкого до квантових комп’ютерів, натомість потребує вашої секретної фрази.
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = Базова плата
 
 banner_account_activation_title = Плата за активацію рахунку
 banner_account_activation_description = Мережа %@ вимагає одноразової оплати в розмірі %@.
+banner_account_upgrade_title = Посилити захист рахунку
+banner_account_upgrade_description = Захистіть свій рахунок %@ ключем, стійким до квантових комп’ютерів. Після оновлення підписувати за нього зможуть лише гаманці з підтримкою таких ключів.
 banner_stake_title = Почніть стейкінг %@
 banner_stake_description = Заробляйте %@ винагороди на свій стейк, поки ви спите.
 banner_activate_asset_description = Щоб використовувати актив %@, ви повинні спочатку ввімкнути його в мережі %@, виконавши спеціальні вимоги мережі.

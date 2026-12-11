@@ -120,6 +120,7 @@ public actor GatewayService: Sendable {
         assets: GemAssetsService,
         transactionStatus: any GemTransactionStatusService,
         walletPreferences: GemWalletPreferencesService,
+        banners: GemBannerService,
     ) -> GemConfirmService {
         GemConfirmService(
             gateway: gateway,
@@ -131,6 +132,7 @@ public actor GatewayService: Sendable {
             assets: assets,
             transactionStatus: transactionStatus,
             walletPreferences: walletPreferences,
+            banners: banners,
         )
     }
 }

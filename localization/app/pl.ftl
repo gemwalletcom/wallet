@@ -159,6 +159,7 @@ transfer_withdraw_title = Wypłać
 transfer_rewards_title = Nagrody
 transfer_minimum_amount = Minimalna kwota to %@
 transfer_activate_asset_title = Aktywuj zasób
+transfer_upgrade_account_title = Uaktualnij konto
 transfer_recipient_my_wallets = Moje portfele
 transfer_recipient_view_wallets = Wyświetl portfele
 transfer_minimum_account_balance = Po tym musi pozostać minimalne saldo %@, chyba że wykorzystujesz całe saldo.
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Żadna osoba, strona ani apl
 private_key_export_reminder_no_recovery_title = Nie możemy cofnąć kradzieży
 private_key_export_reminder_no_recovery_subtitle = Jeśli ktoś zabierze Twoje środki, nie da się ich zwrócić.
 private_key_scope_shared = Ten klucz kontroluje również Twoje konta w sieciach %@.
-private_key_accounts_info = Twoje tajne zdanie już tworzy kopię zapasową tych kont. Eksportuj klucz tylko, aby użyć jednego konta w innym portfelu.
+private_key_accounts_info = Twoje tajne zdanie już tworzy kopię zapasową tych kont. Eksportuj klucz tylko, aby użyć jednego konta w innym portfelu. Konto uaktualnione do klucza odpornego na komputery kwantowe wymaga zamiast tego Twojego tajnego zdania.
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = Opłata bazowa
 
 banner_account_activation_title = Opłata za aktywację konta
 banner_account_activation_description = Sieć %@ wymaga jednorazowej opłaty w wysokości %@.
+banner_account_upgrade_title = Uaktualnij zabezpieczenia konta
+banner_account_upgrade_description = Chroń swoje konto %@ kluczem odpornym na komputery kwantowe. Po uaktualnieniu podpisywać za nie mogą tylko portfele obsługujące takie klucze.
 banner_stake_title = Zacznij stakować %@
 banner_stake_description = Zdobywaj nagrody w %@ ze stakingu, nawet gdy śpisz.
 banner_activate_asset_description = Aby użyć zasobu %@, należy najpierw włączyć go w sieci %@ spełniając określone wymagania sieciowe.

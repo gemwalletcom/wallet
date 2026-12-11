@@ -1,4 +1,5 @@
 pub const ABANDON_PHRASE: &str = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+pub const TEST_24_WORD_PHRASE: &str = "orbit pill once attitude garbage prefer afford what banner weird path present dream tide unfold despair inject physical lens battle fancy finish fever toward";
 
 pub mod account_mock;
 pub mod address_details_mock;

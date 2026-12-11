@@ -159,6 +159,7 @@ transfer_withdraw_title = برداشت
 transfer_rewards_title = پاداش ها
 transfer_minimum_amount = حداقل مبلغ %@ می باشد
 transfer_activate_asset_title = دارایی را فعال کنید
+transfer_upgrade_account_title = ارتقای حساب
 transfer_recipient_my_wallets = کیف پول‌های من
 transfer_recipient_view_wallets = مشاهده کیف پول‌ها
 transfer_minimum_account_balance = حداقل موجودی %@ باید بعد از این باقی بماند، مگر اینکه از موجودی کامل خود استفاده کنید.
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = هیچ شخص، وب‌سا�
 private_key_export_reminder_no_recovery_title = ما نمی‌توانیم سرقت را برگردانیم
 private_key_export_reminder_no_recovery_subtitle = اگر کسی دارایی‌های شما را ببرد، قابل بازگرداندن نیستند.
 private_key_scope_shared = این کلید حساب‌های شما در شبکه‌های %@ را نیز کنترل می‌کند.
-private_key_accounts_info = عبارت مخفی شما از قبل از این حساب‌ها پشتیبان دارد. فقط برای استفاده از یک حساب در کیف پول دیگر، کلید را خروجی بگیرید.
+private_key_accounts_info = عبارت مخفی شما از قبل از این حساب‌ها پشتیبان دارد. فقط برای استفاده از یک حساب در کیف پول دیگر، کلید را خروجی بگیرید. حسابی که به کلید مقاوم در برابر رایانش کوانتومی ارتقا یافته، به‌جای آن به عبارت مخفی شما نیاز دارد.
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = کارمزد پایه
 
 banner_account_activation_title = کارمزد فعال سازی حساب
 banner_account_activation_description = شبکه %@ نیاز به کارمزد اولیه %@ ای دارد.
+banner_account_upgrade_title = ارتقای امنیت حساب
+banner_account_upgrade_description = از حساب %@ خود با یک کلید مقاوم در برابر رایانش کوانتومی محافظت کنید. پس از ارتقا، فقط کیف پول‌هایی که از این نوع کلید پشتیبانی می‌کنند می‌توانند برای آن امضا کنند.
 banner_stake_title = شروع به استیک کردن %@
 banner_stake_description = هنگامی که خواب هستید پاداش %@ کسب کنید.
 banner_activate_asset_description = برای استفاده از دارایی %@ ، ابتدا باید آن را در شبکه %@ با انجام الزامات خاص شبکه فعال کنید.

@@ -159,6 +159,7 @@ transfer_withdraw_title = 출금
 transfer_rewards_title = 보상
 transfer_minimum_amount = 최소 금액은 %@ 입니다.
 transfer_activate_asset_title = 자산 활성화
+transfer_upgrade_account_title = 계정 업그레이드
 transfer_recipient_my_wallets = 내 지갑
 transfer_recipient_view_wallets = 지갑 보기
 transfer_minimum_account_balance = 전체 잔액을 사용하지 않는 한, 이 후에는 최소 %@ 잔액이 남아 있어야 합니다.
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = 어떤 사람, 웹사이트,
 private_key_export_reminder_no_recovery_title = 도난당한 자금은 되돌릴 수 없습니다
 private_key_export_reminder_no_recovery_subtitle = 누군가 자금을 가져가면 되돌릴 수 없습니다.
 private_key_scope_shared = 이 키는 %@ 네트워크의 계정도 제어합니다.
-private_key_accounts_info = 비밀 문구로 이미 이 계정들이 백업되어 있습니다. 다른 지갑에서 계정 하나를 사용할 때만 키를 내보내세요.
+private_key_accounts_info = 비밀 문구로 이미 이 계정들이 백업되어 있습니다. 다른 지갑에서 계정 하나를 사용할 때만 키를 내보내세요. 양자 내성 키로 업그레이드한 계정은 대신 비밀 문구가 필요합니다.
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = 기본 수수료
 
 banner_account_activation_title = 계정 활성화 수수료
 banner_account_activation_description = %@ 네트워크에는 %@ 의 일회성 수수료가 필요합니다.
+banner_account_upgrade_title = 계정 보안 업그레이드
+banner_account_upgrade_description = 양자 내성 키로 %@ 계정을 보호하세요. 업그레이드 후에는 양자 내성 키를 지원하는 지갑에서만 서명할 수 있습니다.
 banner_stake_title = %@ 스테이킹 시작
 banner_stake_description = 잠자는 동안에도 스테이킹으로 %@ 보상을 받으세요.
 banner_activate_asset_description = %@ 자산을 사용하려면 먼저 네트워크의 특정 요구 사항을 충족하여 %@ 네트워크에서 해당 자산을 활성화해야 합니다.

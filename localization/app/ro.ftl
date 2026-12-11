@@ -159,6 +159,7 @@ transfer_withdraw_title = Retrage
 transfer_rewards_title = Recompense
 transfer_minimum_amount = Suma minimă este %@
 transfer_activate_asset_title = Activați activul
+transfer_upgrade_account_title = Actualizează contul
 transfer_recipient_my_wallets = Portofelele mele
 transfer_recipient_view_wallets = Vizualizați portofele
 transfer_minimum_account_balance = După aceasta, trebuie să rămână un sold minim %@, cu excepția cazului în care utilizați soldul integral.
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Nicio persoană, site web sa
 private_key_export_reminder_no_recovery_title = Nu putem anula un furt
 private_key_export_reminder_no_recovery_subtitle = Dacă cineva îți ia fondurile, acestea nu pot fi returnate.
 private_key_scope_shared = Această cheie controlează și conturile tale din rețelele %@.
-private_key_accounts_info = Expresia ta secretă face deja backup acestor conturi. Exportă o cheie doar pentru a folosi un cont într-un alt portofel.
+private_key_accounts_info = Expresia ta secretă face deja backup acestor conturi. Exportă o cheie doar pentru a folosi un cont într-un alt portofel. Un cont actualizat la o cheie rezistentă la calculatoarele cuantice are nevoie în schimb de expresia ta secretă.
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = Taxa de bază
 
 banner_account_activation_title = Taxa de activare a contului
 banner_account_activation_description = Rețeaua %@ necesită o taxă unică de %@.
+banner_account_upgrade_title = Actualizează securitatea contului
+banner_account_upgrade_description = Protejează-ți contul %@ cu o cheie rezistentă la calculatoarele cuantice. După actualizare, doar portofelele care acceptă astfel de chei pot semna pentru el.
 banner_stake_title = Începe staking cu %@
 banner_stake_description = Câștigă recompense în %@ din staking în timp ce dormi.
 banner_activate_asset_description = Pentru a utiliza activul %@, trebuie mai întâi să îl activați în rețeaua %@ îndeplinind cerințele specifice ale rețelei.

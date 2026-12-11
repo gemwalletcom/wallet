@@ -138,6 +138,7 @@
   <string name="transfer_rewards_title">報酬</string>
   <string name="transfer_minimum_amount">最小金額は%1$sです</string>
   <string name="transfer_activate_asset_title">資産を有効化</string>
+  <string name="transfer_upgrade_account_title">アカウントをアップグレード</string>
   <string name="transfer_recipient_my_wallets">マイウォレット</string>
   <string name="transfer_recipient_view_wallets">ウォレットを表示</string>
   <string name="transfer_minimum_account_balance">全額を使用する場合を除き、取引後も最低 %1$s の残高を維持する必要があります。</string>
@@ -390,7 +391,7 @@
   <string name="private_key_export_reminder_no_recovery_title">盗まれた資金は取り戻せません</string>
   <string name="private_key_export_reminder_no_recovery_subtitle">資金を移されると、元に戻すことはできません。</string>
   <string name="private_key_scope_shared">このキーは、%1$s ネットワーク上のアカウントも操作できます。</string>
-  <string name="private_key_accounts_info">これらのアカウントはリカバリーフレーズですでにバックアップされています。キーのエクスポートは、別のウォレットで1つのアカウントを使う場合のみ行ってください。</string>
+  <string name="private_key_accounts_info">これらのアカウントはリカバリーフレーズですでにバックアップされています。キーのエクスポートは、別のウォレットで1つのアカウントを使う場合のみ行ってください。量子コンピュータに耐性のある鍵にアップグレードしたアカウントには、代わりにリカバリーフレーズが必要です。</string>
   <string name="social_x">エックス（旧ツイッター）</string>
   <string name="social_discord">ディスコード</string>
   <string name="social_reddit">レディット</string>
@@ -425,6 +426,8 @@
   <string name="fee_rate_base">基本手数料</string>
   <string name="banner_account_activation_title">アカウントの有効化手数料</string>
   <string name="banner_account_activation_description">%1$s ネットワークでは、1回限りの有効化手数料 %2$s が必要です。</string>
+  <string name="banner_account_upgrade_title">アカウントのセキュリティをアップグレード</string>
+  <string name="banner_account_upgrade_description">量子コンピュータに耐性のある鍵で %1$s アカウントを保護します。アップグレード後は、この種類の鍵に対応したウォレットでのみ署名できます。</string>
   <string name="banner_stake_title">%1$s のステーキングを開始</string>
   <string name="banner_stake_description">%1$s をステーキングして、寝ている間も報酬を獲得できます。</string>
   <string name="banner_activate_asset_description">%1$s を利用するには、%2$s ネットワーク固有の要件を満たして有効化する必要があります。</string>

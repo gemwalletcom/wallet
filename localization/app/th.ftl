@@ -159,6 +159,7 @@ transfer_withdraw_title = ถอน
 transfer_rewards_title = รางวัล
 transfer_minimum_amount = จำนวนเงินขั้นต่ำคือ %@
 transfer_activate_asset_title = เปิดใช้งานสินทรัพย์
+transfer_upgrade_account_title = อัปเกรดบัญชี
 transfer_recipient_my_wallets = กระเป๋าสตางค์ของฉัน
 transfer_recipient_view_wallets = ดูกระเป๋าสตางค์
 transfer_minimum_account_balance = ยอดคงเหลือขั้นต่ำ %@ ต้องคงอยู่หลังจากนี้ เว้นแต่คุณจะใช้ยอดคงเหลือทั้งหมดของคุณ
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = ไม่ควรมีบ�
 private_key_export_reminder_no_recovery_title = เราไม่สามารถย้อนกลับการโจรกรรมได้
 private_key_export_reminder_no_recovery_subtitle = หากมีผู้นำเงินของคุณไป จะไม่สามารถคืนได้
 private_key_scope_shared = คีย์นี้ยังควบคุมบัญชีของคุณบนเครือข่าย %@ ด้วย
-private_key_accounts_info = วลีลับของคุณสำรองบัญชีเหล่านี้ไว้แล้ว ส่งออกคีย์เฉพาะเมื่อต้องการใช้บัญชีเดียวในกระเป๋าเงินอื่น
+private_key_accounts_info = วลีลับของคุณสำรองบัญชีเหล่านี้ไว้แล้ว ส่งออกคีย์เฉพาะเมื่อต้องการใช้บัญชีเดียวในกระเป๋าเงินอื่น บัญชีที่อัปเกรดเป็นคีย์ที่ทนทานต่อคอมพิวเตอร์ควอนตัมต้องใช้วลีลับของคุณแทน
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = ค่าธรรมเนียมพื้นฐาน
 
 banner_account_activation_title = ค่าธรรมเนียมการเปิดใช้งานบัญชี
 banner_account_activation_description = เครือข่าย %@ ต้องเสียค่าธรรมเนียมครั้งเดียวจำนวน %@
+banner_account_upgrade_title = อัปเกรดความปลอดภัยของบัญชี
+banner_account_upgrade_description = ปกป้องบัญชี %@ ของคุณด้วยคีย์ที่ทนทานต่อคอมพิวเตอร์ควอนตัม หลังอัปเกรด จะมีเพียงกระเป๋าเงินที่รองรับคีย์ประเภทนี้เท่านั้นที่ลงนามให้บัญชีนี้ได้
 banner_stake_title = เริ่มสเตค %@
 banner_stake_description = รับรางวัล %@ จากการสเตคของคุณในขณะที่คุณนอนหลับ
 banner_activate_asset_description = ในการใช้สินทรัพย์ %@ ก่อนอื่นคุณต้องเปิดใช้งานบนเครือข่าย %@ โดยปฏิบัติตามข้อกำหนดเฉพาะของเครือข่าย

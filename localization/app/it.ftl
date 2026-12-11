@@ -159,6 +159,7 @@ transfer_withdraw_title = Ritirare
 transfer_rewards_title = Premi
 transfer_minimum_amount = L'importo minimo è %@
 transfer_activate_asset_title = Attiva risorsa
+transfer_upgrade_account_title = Aggiorna conto
 transfer_recipient_my_wallets = I miei portafogli
 transfer_recipient_view_wallets = Visualizza portafogli
 transfer_minimum_account_balance = Dopo questo importo deve rimanere un saldo minimo %@, a meno che non si utilizzi l'intero saldo.
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Nessuna persona, sito web o 
 private_key_export_reminder_no_recovery_title = Non possiamo annullare un furto
 private_key_export_reminder_no_recovery_subtitle = Se qualcuno prende i tuoi fondi, non possono essere restituiti.
 private_key_scope_shared = Questa chiave controlla anche i tuoi account sulle reti %@.
-private_key_accounts_info = La tua frase segreta fa già il backup di questi account. Esporta una chiave solo per usare un account in un altro portafoglio.
+private_key_accounts_info = La tua frase segreta fa già il backup di questi account. Esporta una chiave solo per usare un account in un altro portafoglio. Un account aggiornato a una chiave resistente ai computer quantistici richiede invece la tua frase segreta.
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = Commissione base
 
 banner_account_activation_title = Commissione di attivazione del conto
 banner_account_activation_description = La rete %@ richiede una tariffa una tantum di %@.
+banner_account_upgrade_title = Aggiorna la sicurezza del conto
+banner_account_upgrade_description = Proteggi il tuo conto %@ con una chiave resistente ai computer quantistici. Dopo l'aggiornamento, solo i portafogli che supportano questo tipo di chiave potranno firmare per questo conto.
 banner_stake_title = Inizia a puntare %@
 banner_stake_description = Guadagna %@ premi sulla tua puntata mentre dormi.
 banner_activate_asset_description = Per utilizzare la risorsa %@, è necessario prima abilitarla sulla rete %@ soddisfacendo i requisiti specifici della rete.

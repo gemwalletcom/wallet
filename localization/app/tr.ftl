@@ -159,6 +159,7 @@ transfer_withdraw_title = Para Çek
 transfer_rewards_title = Ödüller
 transfer_minimum_amount = Minimum Tutar %@
 transfer_activate_asset_title = Varlığı Etkinleştir
+transfer_upgrade_account_title = Hesabı Yükselt
 transfer_recipient_my_wallets = Cüzdanlarım
 transfer_recipient_view_wallets = Cüzdanları Görüntüle
 transfer_minimum_account_balance = Bakiyenizin tamamını kullanmadığınız sürece, bundan sonra minimum %@ bakiye kalmalıdır.
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Hiçbir kişi, web sitesi ve
 private_key_export_reminder_no_recovery_title = Hırsızlığı Geri Alamayız
 private_key_export_reminder_no_recovery_subtitle = Biri fonlarınızı alırsa, geri verilemez.
 private_key_scope_shared = Bu anahtar, %@ ağlarındaki hesaplarınızı da kontrol eder.
-private_key_accounts_info = Gizli İfadeniz bu hesapları zaten yedekliyor. Anahtarı yalnızca bir hesabı başka bir cüzdanda kullanmak için dışa aktarın.
+private_key_accounts_info = Gizli İfadeniz bu hesapları zaten yedekliyor. Anahtarı yalnızca bir hesabı başka bir cüzdanda kullanmak için dışa aktarın. Kuantum bilgisayarlara dayanıklı bir anahtara yükseltilen hesap için bunun yerine Gizli İfadeniz gerekir.
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = Temel Ücret
 
 banner_account_activation_title = Hesap Aktivasyon Ücreti
 banner_account_activation_description = %@ ağı, %@ tutarında tek seferlik bir ücret gerektirir.
+banner_account_upgrade_title = Hesap Güvenliğini Yükselt
+banner_account_upgrade_description = %@ hesabınızı kuantum bilgisayarlara dayanıklı bir anahtarla koruyun. Yükseltmeden sonra bu hesap için yalnızca bu tür anahtarları destekleyen cüzdanlar imza atabilir.
 banner_stake_title = %@ stake etmeye başlayın
 banner_stake_description = Uyurken %@ ödül kazanın.
 banner_activate_asset_description = %@ varlığını kullanmak için, öncelikle ağın özel gereksinimlerini karşılayarak %@ ağında etkinleştirmeniz gerekir.

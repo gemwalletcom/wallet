@@ -159,6 +159,7 @@ transfer_withdraw_title = 引き出す
 transfer_rewards_title = 報酬
 transfer_minimum_amount = 最小金額は%@です
 transfer_activate_asset_title = 資産を有効化
+transfer_upgrade_account_title = アカウントをアップグレード
 transfer_recipient_my_wallets = マイウォレット
 transfer_recipient_view_wallets = ウォレットを表示
 transfer_minimum_account_balance = 全額を使用する場合を除き、取引後も最低 %@ の残高を維持する必要があります。
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = 人、ウェブサイト、�
 private_key_export_reminder_no_recovery_title = 盗まれた資金は取り戻せません
 private_key_export_reminder_no_recovery_subtitle = 資金を移されると、元に戻すことはできません。
 private_key_scope_shared = このキーは、%@ ネットワーク上のアカウントも操作できます。
-private_key_accounts_info = これらのアカウントはリカバリーフレーズですでにバックアップされています。キーのエクスポートは、別のウォレットで1つのアカウントを使う場合のみ行ってください。
+private_key_accounts_info = これらのアカウントはリカバリーフレーズですでにバックアップされています。キーのエクスポートは、別のウォレットで1つのアカウントを使う場合のみ行ってください。量子コンピュータに耐性のある鍵にアップグレードしたアカウントには、代わりにリカバリーフレーズが必要です。
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = 基本手数料
 
 banner_account_activation_title = アカウントの有効化手数料
 banner_account_activation_description = %@ ネットワークでは、1回限りの有効化手数料 %@ が必要です。
+banner_account_upgrade_title = アカウントのセキュリティをアップグレード
+banner_account_upgrade_description = 量子コンピュータに耐性のある鍵で %@ アカウントを保護します。アップグレード後は、この種類の鍵に対応したウォレットでのみ署名できます。
 banner_stake_title = %@ のステーキングを開始
 banner_stake_description = %@ をステーキングして、寝ている間も報酬を獲得できます。
 banner_activate_asset_description = %@ を利用するには、%@ ネットワーク固有の要件を満たして有効化する必要があります。

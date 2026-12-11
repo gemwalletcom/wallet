@@ -159,6 +159,7 @@ transfer_withdraw_title = Mag-withdraw
 transfer_rewards_title = Mga gantimpala
 transfer_minimum_amount = Minimum na Halaga ay %@
 transfer_activate_asset_title = I-activate ang Asset
+transfer_upgrade_account_title = I-upgrade ang Account
 transfer_recipient_my_wallets = Aking mga Wallets
 transfer_recipient_view_wallets = Tingnan ang mga Wallet
 transfer_minimum_account_balance = Ang isang minimum na balanse %@ ay dapat manatili pagkatapos nito, maliban kung ginagamit mo ang iyong buong balanse.
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Walang tao, website, o app a
 private_key_export_reminder_no_recovery_title = Hindi Namin Mababawi ang Ninakaw
 private_key_export_reminder_no_recovery_subtitle = Kapag kinuha ng iba ang iyong pondo, hindi na ito maibabalik.
 private_key_scope_shared = Kontrolado rin ng susing ito ang iyong mga account sa mga network ng %@.
-private_key_accounts_info = Naka-back up na ang mga account na ito sa iyong Lihim na Parirala. Mag-export lang ng susi para gamitin ang isang account sa ibang wallet.
+private_key_accounts_info = Naka-back up na ang mga account na ito sa iyong Lihim na Parirala. Mag-export lang ng susi para gamitin ang isang account sa ibang wallet. Ang account na na-upgrade sa quantum-safe na key ay nangangailangan ng iyong Lihim na Parirala sa halip.
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = Batayang Bayad
 
 banner_account_activation_title = Bayarin sa Pag-activate ng Account
 banner_account_activation_description = Ang %@ network ay nangangailangan ng isang beses na bayad na %@.
+banner_account_upgrade_title = I-upgrade ang Seguridad ng Account
+banner_account_upgrade_description = Protektahan ang iyong %@ account gamit ang quantum-safe na key. Pagkatapos ng upgrade, mga wallet lang na sumusuporta sa quantum-safe na key ang makakapag-sign para dito.
 banner_stake_title = Simulan ang staking %@
 banner_stake_description = Makakuha ng %@ reward sa iyong stake habang natutulog ka.
 banner_activate_asset_description = Upang magamit ang asset na %@, dapat mo muna itong paganahin sa %@ network sa pamamagitan ng pagtupad sa mga partikular na kinakailangan ng network.

@@ -159,6 +159,7 @@ transfer_withdraw_title = واپس لینا
 transfer_rewards_title = انعامات
 transfer_minimum_amount = کم از کم رقم %@ ہے
 transfer_activate_asset_title = اثاثہ کو چالو کریں
+transfer_upgrade_account_title = اکاؤنٹ اپ گریڈ کریں
 transfer_recipient_my_wallets = میرے والیٹس
 transfer_recipient_view_wallets = بٹوے دیکھیں
 transfer_minimum_account_balance = اس کے بعد ایک کم از کم %@ بیلنس باقی رہنا چاہیے، جب تک کہ آپ اپنا پورا بیلنس استعمال نہ کر رہے ہوں۔
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = کسی شخص، ویب سا�
 private_key_export_reminder_no_recovery_title = ہم چوری شدہ فنڈز واپس نہیں لا سکتے
 private_key_export_reminder_no_recovery_subtitle = اگر کوئی آپ کے فنڈز لے جائے تو انہیں واپس نہیں کیا جا سکتا۔
 private_key_scope_shared = یہ کلید %@ نیٹ ورکس پر آپ کے اکاؤنٹس کو بھی کنٹرول کرتی ہے۔
-private_key_accounts_info = آپ کا خفیہ جملہ پہلے ہی ان اکاؤنٹس کا بیک اپ ہے۔ کسی اور والیٹ میں ایک اکاؤنٹ استعمال کرنے کے لیے ہی کلید ایکسپورٹ کریں۔
+private_key_accounts_info = آپ کا خفیہ جملہ پہلے ہی ان اکاؤنٹس کا بیک اپ ہے۔ کسی اور والیٹ میں ایک اکاؤنٹ استعمال کرنے کے لیے ہی کلید ایکسپورٹ کریں۔ کوانٹم سے محفوظ کلید پر اپ گریڈ کیے گئے اکاؤنٹ کے لیے اس کے بجائے آپ کا خفیہ جملہ درکار ہے۔
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = بنیادی فیس
 
 banner_account_activation_title = اکاؤنٹ ایکٹیویشن فیس
 banner_account_activation_description = %@ نیٹ ورک کو %@ کی ایک بار کی فیس درکار ہے۔
+banner_account_upgrade_title = اکاؤنٹ کی سیکیورٹی اپ گریڈ کریں
+banner_account_upgrade_description = کوانٹم سے محفوظ کلید کے ساتھ اپنے %@ اکاؤنٹ کو محفوظ کریں۔ اپ گریڈ کے بعد صرف وہی والیٹس اس کے لیے دستخط کر سکیں گے جو کوانٹم سے محفوظ کلیدوں کو سپورٹ کرتے ہیں۔
 banner_stake_title = %@ اسٹیکنگ شروع کریں
 banner_stake_description = سوتے وقت اپنے اسٹیک پر %@ انعامات حاصل کریں۔
 banner_activate_asset_description = %@ اثاثہ استعمال کرنے کے لیے، آپ کو پہلے نیٹ ورک کی مخصوص ضروریات کو پورا کرتے ہوئے اسے %@ نیٹ ورک پر فعال کرنا ہوگا۔

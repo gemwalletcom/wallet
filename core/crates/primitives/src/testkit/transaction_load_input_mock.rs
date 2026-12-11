@@ -1,4 +1,4 @@
-use super::signer_mock::{TEST_EVM_RECIPIENT, TEST_EVM_SENDER, TEST_OSMOSIS_SENDER, TEST_POLKADOT_SENDER, TEST_TRON_SENDER};
+use super::signer_mock::{TEST_EVM_RECIPIENT, TEST_EVM_SENDER, TEST_NEAR_PUBLIC_KEY, TEST_OSMOSIS_SENDER, TEST_POLKADOT_SENDER, TEST_TRON_SENDER};
 use crate::{
     Asset, AssetId, AssetType, Chain, GasPriceType, SignerInput, TransactionFee, TransactionInputType, TransactionLoadInput, TransactionLoadMetadata, TransferDataExtra, TransferDataOutputAction, TransferDataOutputType, UTXO,
     asset_constants::NEAR_USDT_ASSET_ID,
@@ -176,7 +176,11 @@ impl TransactionLoadInput {
             gas_price: GasPriceType::regular(0),
             memo: None,
             is_max_value: false,
-            metadata: TransactionLoadMetadata::Near { sequence, block_hash: block_hash.into() },
+            metadata: TransactionLoadMetadata::Near {
+                sequence,
+                block_hash: block_hash.into(),
+                public_key: TEST_NEAR_PUBLIC_KEY.to_string(),
+            },
         }
     }
 

@@ -138,6 +138,7 @@
   <string name="transfer_rewards_title">Zawadi</string>
   <string name="transfer_minimum_amount">Kiasi cha chini ni %1$s</string>
   <string name="transfer_activate_asset_title">Washa Kipengee</string>
+  <string name="transfer_upgrade_account_title">Pandisha Daraja Akaunti</string>
   <string name="transfer_recipient_my_wallets">Pochi Zangu</string>
   <string name="transfer_recipient_view_wallets">Tazama Pochi</string>
   <string name="transfer_minimum_account_balance">Salio la chini la %1$s lazima lisalie baada ya hili, isipokuwa kama unatumia salio lako kamili.</string>
@@ -390,7 +391,7 @@
   <string name="private_key_export_reminder_no_recovery_title">Hatuwezi Kubatilisha Wizi</string>
   <string name="private_key_export_reminder_no_recovery_subtitle">Mtu akichukua fedha zako, haziwezi kurejeshwa.</string>
   <string name="private_key_scope_shared">Ufunguo huu pia unadhibiti akaunti zako kwenye mitandao ya %1$s.</string>
-  <string name="private_key_accounts_info">Maneno yako ya siri tayari yanahifadhi akaunti hizi. Hamisha ufunguo tu ili kutumia akaunti moja kwenye pochi nyingine.</string>
+  <string name="private_key_accounts_info">Maneno yako ya siri tayari yanahifadhi akaunti hizi. Hamisha ufunguo tu ili kutumia akaunti moja kwenye pochi nyingine. Akaunti iliyopandishwa daraja hadi ufunguo salama dhidi ya kompyuta za quantum inahitaji maneno yako ya siri badala yake.</string>
   <string name="social_x">X (formerly Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>
@@ -425,6 +426,8 @@
   <string name="fee_rate_base">Ada ya Msingi</string>
   <string name="banner_account_activation_title">Ada ya Kuanzisha Akaunti</string>
   <string name="banner_account_activation_description">Mtandao wa %1$s unahitaji ada ya mara moja ya %2$s.</string>
+  <string name="banner_account_upgrade_title">Imarisha Usalama wa Akaunti</string>
+  <string name="banner_account_upgrade_description">Linda akaunti yako ya %1$s kwa ufunguo salama dhidi ya kompyuta za quantum. Baada ya kupandisha daraja, ni pochi zinazounga mkono aina hii ya ufunguo pekee zitakazoweza kuisaini.</string>
   <string name="banner_stake_title">Anza kuweka hisa %1$s</string>
   <string name="banner_stake_description">Pata zawadi %1$s kwenye hisa yako unapolala.</string>
   <string name="banner_activate_asset_description">Ili kutumia kipengee %1$s, lazima kwanza uiwashe kwenye mtandao wa %2$s kwa kutimiza mahitaji mahususi ya mtandao.</string>

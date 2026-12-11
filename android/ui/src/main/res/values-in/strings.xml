@@ -138,6 +138,7 @@
   <string name="transfer_rewards_title">Hadiah</string>
   <string name="transfer_minimum_amount">Jumlah Minimum adalah %1$s</string>
   <string name="transfer_activate_asset_title">Aktifkan Aset</string>
+  <string name="transfer_upgrade_account_title">Tingkatkan Akun</string>
   <string name="transfer_recipient_my_wallets">Dompetku</string>
   <string name="transfer_recipient_view_wallets">Lihat Dompet</string>
   <string name="transfer_minimum_account_balance">Saldo minimum %1$s harus tetap ada setelah ini, kecuali Anda menggunakan saldo penuh.</string>
@@ -390,7 +391,7 @@
   <string name="private_key_export_reminder_no_recovery_title">Kami Tidak Dapat Membatalkan Pencurian</string>
   <string name="private_key_export_reminder_no_recovery_subtitle">Jika seseorang mengambil dana Anda, dana tersebut tidak dapat dikembalikan.</string>
   <string name="private_key_scope_shared">Kunci ini juga mengendalikan akun Anda di jaringan %1$s.</string>
-  <string name="private_key_accounts_info">Frasa Rahasia Anda sudah mencadangkan akun-akun ini. Ekspor kunci hanya untuk memakai satu akun di dompet lain.</string>
+  <string name="private_key_accounts_info">Frasa Rahasia Anda sudah mencadangkan akun-akun ini. Ekspor kunci hanya untuk memakai satu akun di dompet lain. Akun yang ditingkatkan ke kunci yang aman dari komputer kuantum memerlukan Frasa Rahasia Anda sebagai gantinya.</string>
   <string name="social_x">X (sebelumnya Twitter)</string>
   <string name="social_discord">Discord</string>
   <string name="social_reddit">Reddit</string>
@@ -425,6 +426,8 @@
   <string name="fee_rate_base">Biaya Dasar</string>
   <string name="banner_account_activation_title">Biaya aktivasi akun</string>
   <string name="banner_account_activation_description">Jaringan %1$s memerlukan biaya satu kali sebesar %2$s</string>
+  <string name="banner_account_upgrade_title">Tingkatkan Keamanan Akun</string>
+  <string name="banner_account_upgrade_description">Lindungi akun %1$s Anda dengan kunci yang aman dari komputer kuantum. Setelah peningkatan, hanya dompet yang mendukung kunci jenis ini yang dapat menandatangani untuk akun ini.</string>
   <string name="banner_stake_title">Mulai Staking %1$s</string>
   <string name="banner_stake_description">Dapatkan hadiah %1$s dari staking ketika anda istirahat</string>
   <string name="banner_activate_asset_description">Untuk menggunakan aset %1$s, Anda harus terlebih dahulu mengaktifkannya di jaringan %2$s dengan memenuhi persyaratan khusus jaringan.</string>

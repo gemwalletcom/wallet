@@ -159,6 +159,7 @@ transfer_withdraw_title = Opnemen
 transfer_rewards_title = Beloningen
 transfer_minimum_amount = Minimumbedrag is %@
 transfer_activate_asset_title = Activa activeren
+transfer_upgrade_account_title = Account upgraden
 transfer_recipient_my_wallets = Mijn portemonnees
 transfer_recipient_view_wallets = Bekijk portemonnees
 transfer_minimum_account_balance = Hierna moet er minimaal %@ saldo overblijven, tenzij u uw volledige saldo gebruikt.
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Geen persoon, website of app
 private_key_export_reminder_no_recovery_title = Wij kunnen een diefstal niet terugdraaien
 private_key_export_reminder_no_recovery_subtitle = Als iemand uw tegoed meeneemt, kan het niet worden teruggegeven.
 private_key_scope_shared = Deze sleutel beheert ook uw accounts op de netwerken %@.
-private_key_accounts_info = Uw geheime zin maakt al een back-up van deze accounts. Exporteer alleen een sleutel om één account in een andere portemonnee te gebruiken.
+private_key_accounts_info = Uw geheime zin maakt al een back-up van deze accounts. Exporteer alleen een sleutel om één account in een andere portemonnee te gebruiken. Een account dat is geüpgraded naar een kwantumveilige sleutel heeft in plaats daarvan uw geheime zin nodig.
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = Basiskosten
 
 banner_account_activation_title = Accountactivatiekosten
 banner_account_activation_description = Voor het %@-netwerk is een eenmalige vergoeding van %@ vereist.
+banner_account_upgrade_title = Accountbeveiliging upgraden
+banner_account_upgrade_description = Bescherm uw %@-account met een kwantumveilige sleutel. Na de upgrade kunnen alleen wallets die kwantumveilige sleutels ondersteunen ervoor ondertekenen.
 banner_stake_title = Begin met uitzetten %@
 banner_stake_description = Verdien %@ beloningen op uw inzet terwijl u slaapt.
 banner_activate_asset_description = Als u de asset %@ wilt gebruiken, moet u deze eerst inschakelen op het netwerk %@ door te voldoen aan de specifieke vereisten van het netwerk.

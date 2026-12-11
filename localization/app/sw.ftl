@@ -159,6 +159,7 @@ transfer_withdraw_title = Ondoa
 transfer_rewards_title = Zawadi
 transfer_minimum_amount = Kiasi cha chini ni %@
 transfer_activate_asset_title = Washa Kipengee
+transfer_upgrade_account_title = Pandisha Daraja Akaunti
 transfer_recipient_my_wallets = Pochi Zangu
 transfer_recipient_view_wallets = Tazama Pochi
 transfer_minimum_account_balance = Salio la chini la %@ lazima lisalie baada ya hili, isipokuwa kama unatumia salio lako kamili.
@@ -459,7 +460,7 @@ private_key_export_reminder_do_not_share_subtitle = Hakuna mtu, tovuti, au progr
 private_key_export_reminder_no_recovery_title = Hatuwezi Kubatilisha Wizi
 private_key_export_reminder_no_recovery_subtitle = Mtu akichukua fedha zako, haziwezi kurejeshwa.
 private_key_scope_shared = Ufunguo huu pia unadhibiti akaunti zako kwenye mitandao ya %@.
-private_key_accounts_info = Maneno yako ya siri tayari yanahifadhi akaunti hizi. Hamisha ufunguo tu ili kutumia akaunti moja kwenye pochi nyingine.
+private_key_accounts_info = Maneno yako ya siri tayari yanahifadhi akaunti hizi. Hamisha ufunguo tu ili kutumia akaunti moja kwenye pochi nyingine. Akaunti iliyopandishwa daraja hadi ufunguo salama dhidi ya kompyuta za quantum inahitaji maneno yako ya siri badala yake.
 
 # Social
 
@@ -512,6 +513,8 @@ fee_rate_base = Ada ya Msingi
 
 banner_account_activation_title = Ada ya Kuanzisha Akaunti
 banner_account_activation_description = Mtandao wa %@ unahitaji ada ya mara moja ya %@.
+banner_account_upgrade_title = Imarisha Usalama wa Akaunti
+banner_account_upgrade_description = Linda akaunti yako ya %@ kwa ufunguo salama dhidi ya kompyuta za quantum. Baada ya kupandisha daraja, ni pochi zinazounga mkono aina hii ya ufunguo pekee zitakazoweza kuisaini.
 banner_stake_title = Anza kuweka hisa %@
 banner_stake_description = Pata zawadi %@ kwenye hisa yako unapolala.
 banner_activate_asset_description = Ili kutumia kipengee %@, lazima kwanza uiwashe kwenye mtandao wa %@ kwa kutimiza mahitaji mahususi ya mtandao.
