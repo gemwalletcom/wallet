@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use gem_client::{Client as Transport, ClientError, ClientExt, GetRequest};
 
-use crate::model::{Items, NftPage, NftQuery, PageQuery};
+use crate::model::{Items, NftPage, NftQuery, TokenTransfersQuery, TransactionsQuery};
 use crate::target::BlockscoutTarget;
 use crate::{Address, NftInstance, NftItem, Token, TokenBalance, TokenTransfer, Transaction};
 
@@ -29,7 +29,7 @@ impl<C: Transport> Client<C> {
         let target = BlockscoutTarget::Transactions {
             chain_id: self.chain_id,
             address: address.to_string(),
-            query: PageQuery::newest(limit),
+            query: TransactionsQuery::newest(limit),
         };
         Ok(self.get::<Items<Transaction>>(target).await?.items)
     }
@@ -38,7 +38,7 @@ impl<C: Transport> Client<C> {
         let target = BlockscoutTarget::TokenTransfers {
             chain_id: self.chain_id,
             address: address.to_string(),
-            query: PageQuery::newest(limit),
+            query: TokenTransfersQuery { items_count: limit },
         };
         Ok(self.get::<Items<TokenTransfer>>(target).await?.items)
     }
@@ -111,7 +111,7 @@ mod tests {
             MockClient::new().with_get(|path| {
                 let response = match path {
                     "/1/api/v2/addresses/0x123/transactions?sort=block_number&order=desc&items_count=3" => TRANSACTIONS,
-                    "/1/api/v2/addresses/0x123/token-transfers?sort=block_number&order=desc&items_count=3" => TOKEN_TRANSFERS,
+                    "/1/api/v2/addresses/0x123/token-transfers?items_count=3" => TOKEN_TRANSFERS,
                     _ => panic!("unexpected path: {path}"),
                 };
                 Ok(response.as_bytes().to_vec())

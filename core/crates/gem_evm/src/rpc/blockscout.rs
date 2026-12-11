@@ -40,7 +40,7 @@ mod tests {
             MockClient::new().with_get(|path| {
                 let response = match path {
                     "/1/api/v2/addresses/0x123/transactions?sort=block_number&order=desc&items_count=3" => TRANSACTIONS,
-                    "/1/api/v2/addresses/0x123/token-transfers?sort=block_number&order=desc&items_count=3" => TOKEN_TRANSFERS,
+                    "/1/api/v2/addresses/0x123/token-transfers?items_count=3" => TOKEN_TRANSFERS,
                     "/1/api/v2/addresses/0x123/token-balances" => TOKEN_BALANCES,
                     _ => panic!("unexpected path: {path}"),
                 };
