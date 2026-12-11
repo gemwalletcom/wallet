@@ -15,7 +15,7 @@ use crate::{
 impl<C: Client + Clone> ChainBlockTransactions for SolanaProvider<C> {
     async fn get_transactions_by_block(&self, block: u64) -> Result<Vec<Transaction>, Box<dyn Error + Sync + Send>> {
         match self.get_block_transactions(block).await {
-            Ok(block_transactions) => Ok(map_block_transactions(&block_transactions)),
+            Ok(block_transactions) => Ok(map_block_transactions(&block_transactions, block)),
             Err(error) => {
                 if MISSING_BLOCKS_ERRORS.contains(&error.code) {
                     return Ok(vec![]);
