@@ -212,7 +212,7 @@ static CHAIN_CONFIGS: LazyLock<Vec<ChainConfig>> = LazyLock::new(|| {
             is_utxo: false,
             evm: None,
             stake: Some(StakeChainConfig {
-                lock_time: 259_200,
+                lock_time: 86_400,
                 min_stake_amount: 1_000_000_000,
                 change_amount_on_unstake: false,
                 uses_freeze: false,
