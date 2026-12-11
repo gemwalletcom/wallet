@@ -127,7 +127,7 @@ class AuthRequestViewModel @Inject constructor(
         _state.update { AuthRequestUIState.Approving(current) }
 
         viewModelScope.launch(ioDispatcher) {
-            val signature = runCatchingCancellable { signMessageService.sign(approval.wallet.id.id, approval.preview.message) }.getOrElse { err ->
+            val signature = runCatchingCancellable { signMessageService.sign(approval.wallet.toGem(), approval.preview.message) }.getOrElse { err ->
                 if (phase.compareAndSet(AuthRequestPhase.Signing(request), AuthRequestPhase.Waiting(request))) {
                     _state.update { AuthRequestUIState.Error(err.errorText().text(context)) }
                 }

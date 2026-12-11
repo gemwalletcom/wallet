@@ -254,7 +254,7 @@ class AuthRequestViewModelTest {
         assertEquals(main, approved.await())
         coVerify {
             signMessageService.sign(
-                "multicoin_0xabc",
+                main.toGem(),
                 match { it.chain == Chain.Ethereum.string && it.signType == SignDigestType.SIWE && it.data.contentEquals(message.toByteArray()) },
             )
         }

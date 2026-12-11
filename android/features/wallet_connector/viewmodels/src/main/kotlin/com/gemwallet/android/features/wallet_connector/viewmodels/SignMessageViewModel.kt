@@ -57,7 +57,7 @@ class SignMessageViewModel @AssistedInject constructor(
         val state = uiState.value
         viewModelScope.launch(ioDispatcher) {
             val signature = try {
-                signMessageService.sign(state.wallet.id.id, state.signMessage)
+                signMessageService.sign(state.wallet.toGem(), state.signMessage)
             } catch (err: CancellationException) {
                 throw err
             } catch (err: Exception) {
