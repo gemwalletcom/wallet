@@ -1,7 +1,8 @@
 use serde::Deserialize;
 
-use super::path::{PathRule, path_without_query};
-use crate::jsonrpc_types::{JsonRpcRequest, RequestType};
+use super::params::ParamsPattern;
+use super::path::{PathRule, split_query};
+use crate::jsonrpc_types::{JsonRpcCall, JsonRpcRequest, RequestType};
 
 pub const RPC_ROUTE: &str = "rpc";
 pub const REJECTED_ROUTE: &str = "rejected";
@@ -17,9 +18,9 @@ impl AllowlistConfig {
 
     pub fn route(&self, request_type: &RequestType) -> Option<String> {
         match request_type {
-            RequestType::Regular { path, method, .. } => self.0.iter().find_map(|rule| rule.path_route(path, method)),
-            RequestType::JsonRpc(JsonRpcRequest::Single(call)) => self.0.iter().any(|rule| rule.matches_rpc(&call.method)).then(|| RPC_ROUTE.to_string()),
-            RequestType::JsonRpc(JsonRpcRequest::Batch(calls)) => calls.iter().all(|call| self.0.iter().any(|rule| rule.matches_rpc(&call.method))).then(|| RPC_ROUTE.to_string()),
+            RequestType::Regular { path, method, body } => self.0.iter().find_map(|rule| rule.path_route(path, method, body)),
+            RequestType::JsonRpc(JsonRpcRequest::Single(call)) => self.0.iter().any(|rule| rule.matches_rpc(call)).then(|| RPC_ROUTE.to_string()),
+            RequestType::JsonRpc(JsonRpcRequest::Batch(calls)) => calls.iter().all(|call| self.0.iter().any(|rule| rule.matches_rpc(call))).then(|| RPC_ROUTE.to_string()),
         }
     }
 }
@@ -27,21 +28,28 @@ impl AllowlistConfig {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 enum AllowlistRule {
-    Rpc { call: String },
+    Rpc {
+        call: String,
+        #[serde(default)]
+        params: Option<ParamsPattern>,
+    },
     Path(PathRule),
 }
 
 impl AllowlistRule {
-    fn path_route(&self, path: &str, method: &str) -> Option<String> {
+    fn path_route(&self, path: &str, method: &str, body: &[u8]) -> Option<String> {
         match self {
-            Self::Path(rule) => rule.matches(method, path_without_query(path)).then(|| rule.path.clone()),
+            Self::Path(rule) => {
+                let (path, query) = split_query(path);
+                rule.matches(method, path, query, body).then(|| rule.path.clone())
+            }
             Self::Rpc { .. } => None,
         }
     }
 
-    fn matches_rpc(&self, rpc_method: &str) -> bool {
+    fn matches_rpc(&self, rpc_call: &JsonRpcCall) -> bool {
         match self {
-            Self::Rpc { call: allowed } => allowed == rpc_method,
+            Self::Rpc { call, params } => *call == rpc_call.method && params.as_ref().is_none_or(|params| params.matches(&rpc_call.params)),
             Self::Path(_) => false,
         }
     }
@@ -99,6 +107,35 @@ mod tests {
         let request = RequestType::from_request("GET", "/api/v2/address/bc1qtest?pageSize=25&details=txs".to_string(), Bytes::new());
 
         assert!(config.route(&request).is_some());
+    }
+
+    #[test]
+    fn test_rpc_params_limit_calls() {
+        let config = Config::builder()
+            .add_source(File::from_str("allowlist:\n  - call: ledger\n    params:\n      - ledger_index: validated\n", FileFormat::Yaml))
+            .build()
+            .unwrap()
+            .get::<AllowlistConfig>("allowlist")
+            .unwrap();
+        let request = |params: serde_json::Value| RequestType::from_request("POST", "/".to_string(), Bytes::from(json!({"jsonrpc": "2.0", "method": "ledger", "params": params, "id": 1}).to_string()));
+
+        assert_eq!(config.route(&request(json!([{"ledger_index": "validated"}]))).as_deref(), Some(RPC_ROUTE));
+        assert!(config.route(&request(json!([{"ledger_index": 100, "transactions": true, "expand": true}]))).is_none());
+    }
+
+    #[test]
+    fn test_path_params_check_query_and_body() {
+        let config = Config::builder()
+            .add_source(File::from_str("allowlist:\n  - path: /wallet/getblock\n    method: GET\n    params: {}\n", FileFormat::Yaml))
+            .build()
+            .unwrap()
+            .get::<AllowlistConfig>("allowlist")
+            .unwrap();
+        let request = |path: &str, body: &'static [u8]| RequestType::from_request("GET", path.to_string(), Bytes::from_static(body));
+
+        assert_eq!(config.route(&request("/wallet/getblock", b"")).as_deref(), Some("/wallet/getblock"));
+        assert!(config.route(&request("/wallet/getblock?id_or_num=88367013&detail=true", b"")).is_none());
+        assert!(config.route(&request("/wallet/getblock", br#"{"detail":true}"#)).is_none());
     }
 
     #[test]

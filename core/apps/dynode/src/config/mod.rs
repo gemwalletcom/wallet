@@ -5,6 +5,7 @@ mod domain;
 mod loader;
 mod metrics;
 mod monitoring;
+mod params;
 pub(crate) mod path;
 mod retry;
 pub(crate) mod routes;
