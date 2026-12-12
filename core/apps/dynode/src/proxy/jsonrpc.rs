@@ -70,11 +70,7 @@ impl ProxyRequestService {
             JsonRpcResult::Error(error_response) => {
                 let body = serde_json::from_slice::<Value>(&response_body).unwrap_or_default();
                 let error = ErrorBody::from(&body);
-                let log = if self.retry_ignore.iter().any(|rule| rule.matches(response_status, &error)) {
-                    info_with_fields_impl
-                } else {
-                    warn_fields_impl
-                };
+                let log = if self.retry_config.ignores(response_status, &error) { info_with_fields_impl } else { warn_fields_impl };
                 log_with_fields!(
                     log,
                     "Proxy response",
