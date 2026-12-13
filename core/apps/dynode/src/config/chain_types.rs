@@ -7,6 +7,7 @@ use crate::jsonrpc_types::RequestType;
 
 use super::cache::ContractCacheConfig;
 use super::format::Formats;
+use super::refusal::Refusal;
 use super::{AllowlistConfig, CacheRule, CacheRules, ChainConfig};
 
 #[derive(Debug, Default, Clone, Deserialize)]
@@ -27,13 +28,12 @@ impl From<HashMap<ChainType, ChainTypeConfig>> for ChainTypesConfig {
 }
 
 impl ChainTypesConfig {
-    pub fn route(&self, chain_config: &ChainConfig, request_type: &RequestType) -> Option<String> {
+    pub fn route(&self, chain_config: &ChainConfig, request_type: &RequestType) -> Result<String, Refusal> {
         let allowlists = self.allowlists(chain_config);
         if allowlists.iter().all(|allowlist| allowlist.is_empty()) {
-            return Some(request_type.route());
+            return Ok(request_type.route());
         }
-        let formats = self.formats(chain_config.chain);
-        allowlists.into_iter().find_map(|allowlist| allowlist.route(request_type, formats))
+        AllowlistConfig::route(&allowlists, request_type, self.formats(chain_config.chain))
     }
 
     fn formats(&self, chain: Chain) -> &Formats {
@@ -116,11 +116,17 @@ mod tests {
         let transaction = request("/api/v2/tx/98dd4d9a586620f84e8066f1b015d663f9c0c94c4e0e02377840c3e6d43e2ad3");
         let doge = ChainConfig::mock(Chain::Doge);
 
-        assert_eq!(config.route(&doge, &transaction).as_deref(), Some("/api/v2/tx/{hash}"));
-        assert_eq!(config.route(&doge, &request("/api/v2/utxo/DH5yaieqoZN36fDVciNyRueRGvGLR3mr7L")).as_deref(), Some("/api/v2/utxo/{address}"));
-        assert_eq!(config.route(&doge, &request("/api/v2/tx/mvp-doge-4E84D2BC-2ADF-4AAA-8DDD-69B959EF9551")), None);
-        assert_eq!(config.route(&ChainConfig::mock(Chain::Litecoin), &request("/api/v2/utxo/DH5yaieqoZN36fDVciNyRueRGvGLR3mr7L")), None);
-        assert!(config.route(&ChainConfig::mock(Chain::Litecoin), &transaction).is_some());
+        assert_eq!(config.route(&doge, &transaction).as_deref(), Ok("/api/v2/tx/{hash}"));
+        assert_eq!(config.route(&doge, &request("/api/v2/utxo/DH5yaieqoZN36fDVciNyRueRGvGLR3mr7L")).as_deref(), Ok("/api/v2/utxo/{address}"));
+        assert_eq!(
+            config.route(&doge, &request("/api/v2/tx/mvp-doge-4E84D2BC-2ADF-4AAA-8DDD-69B959EF9551")).unwrap_err().to_string(),
+            "path is not /api/v2/tx/{hash}"
+        );
+        assert_eq!(
+            config.route(&ChainConfig::mock(Chain::Litecoin), &request("/api/v2/utxo/DH5yaieqoZN36fDVciNyRueRGvGLR3mr7L")).unwrap_err().to_string(),
+            "path is not /api/v2/utxo/{address}"
+        );
+        assert!(config.route(&ChainConfig::mock(Chain::Litecoin), &transaction).is_ok());
     }
 
     #[test]
@@ -147,8 +153,8 @@ mod tests {
         assert_eq!(optimism.rpc_ttl("eth_blockNumber"), Some(Duration::from_secs(60)));
         assert_eq!(optimism.rpc_ttl("eth_chainId"), None);
         let chain = ChainConfig::mock(Chain::Ethereum);
-        assert!(config.route(&chain, &RequestType::mock_jsonrpc("eth_chainId")).is_some());
-        assert!(config.route(&chain, &RequestType::mock_jsonrpc("eth_blockNumber")).is_none());
+        assert!(config.route(&chain, &RequestType::mock_jsonrpc("eth_chainId")).is_ok());
+        assert!(config.route(&chain, &RequestType::mock_jsonrpc("eth_blockNumber")).is_err());
         assert!(config.cache_rules(Chain::Solana).is_none());
     }
 
@@ -163,9 +169,9 @@ mod tests {
         }))
         .unwrap();
 
-        assert!(config.route(&ChainConfig::mock(Chain::Ethereum), &RequestType::mock_jsonrpc("eth_call")).is_some());
-        assert!(config.route(&ChainConfig::mock(Chain::Arbitrum), &RequestType::mock_jsonrpc("eth_call")).is_some());
-        assert!(config.route(&ChainConfig::mock(Chain::Ethereum), &RequestType::mock_jsonrpc("unsupported_method")).is_none());
+        assert!(config.route(&ChainConfig::mock(Chain::Ethereum), &RequestType::mock_jsonrpc("eth_call")).is_ok());
+        assert!(config.route(&ChainConfig::mock(Chain::Arbitrum), &RequestType::mock_jsonrpc("eth_call")).is_ok());
+        assert!(config.route(&ChainConfig::mock(Chain::Ethereum), &RequestType::mock_jsonrpc("unsupported_method")).is_err());
     }
 
     #[test]
@@ -177,9 +183,9 @@ mod tests {
 
         let block = RequestType::from_request("GET", "/v1/blocks/by_height/1215808983?with_transactions=true".to_string(), Bytes::new());
 
-        assert_eq!(config.route(&ChainConfig::mock(Chain::Tron), &RequestType::mock_jsonrpc("unknown_method")).as_deref(), Some(RPC_ROUTE));
-        assert_eq!(config.route(&ChainConfig::mock(Chain::Solana), &RequestType::mock_jsonrpc("unknown_method")).as_deref(), Some(RPC_ROUTE));
-        assert_eq!(config.route(&ChainConfig::mock(Chain::Aptos), &block).as_deref(), Some("/v1/blocks/by_height/1215808983?with_transactions=true"));
+        assert_eq!(config.route(&ChainConfig::mock(Chain::Tron), &RequestType::mock_jsonrpc("unknown_method")).as_deref(), Ok(RPC_ROUTE));
+        assert_eq!(config.route(&ChainConfig::mock(Chain::Solana), &RequestType::mock_jsonrpc("unknown_method")).as_deref(), Ok(RPC_ROUTE));
+        assert_eq!(config.route(&ChainConfig::mock(Chain::Aptos), &block).as_deref(), Ok("/v1/blocks/by_height/1215808983?with_transactions=true"));
     }
 
     #[test]
@@ -204,8 +210,8 @@ mod tests {
         let denied = RequestType::from_request("GET", "/thorchain/vaults/asgard".to_string(), Bytes::new());
 
         let chain = ChainConfig::mock(Chain::Thorchain);
-        assert_eq!(config.route(&chain, &balance).as_deref(), Some("/cosmos/bank/v1beta1/balances/**"));
-        assert_eq!(config.route(&chain, &quote).as_deref(), Some("/thorchain/quote/swap"));
-        assert_eq!(config.route(&chain, &denied), None);
+        assert_eq!(config.route(&chain, &balance).as_deref(), Ok("/cosmos/bank/v1beta1/balances/**"));
+        assert_eq!(config.route(&chain, &quote).as_deref(), Ok("/thorchain/quote/swap"));
+        assert_eq!(config.route(&chain, &denied), Err(Refusal::Path));
     }
 }
