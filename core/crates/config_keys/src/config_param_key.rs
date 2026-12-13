@@ -34,6 +34,8 @@ pub enum RateLimitKey {
     RedemptionPerUserLimit,
 
     ChartCandlesPerIpLimit,
+
+    SupportMessagePerDeviceLimit,
 }
 
 impl RateLimitKey {
@@ -54,6 +56,7 @@ impl RateLimitKey {
             Self::ReferralPerUserLimit => RateLimit::new(2, 2, 5, 15),
             Self::RedemptionPerUserLimit => RateLimit::new(1, 1, 1, 3),
             Self::ChartCandlesPerIpLimit => RateLimit::scaled(60),
+            Self::SupportMessagePerDeviceLimit => RateLimit::new(30, 120, 300, 1000),
         }
     }
 }

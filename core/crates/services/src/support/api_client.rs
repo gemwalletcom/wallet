@@ -2,22 +2,33 @@ use std::error::Error;
 use std::future::Future;
 use std::sync::Arc;
 
-use primitives::{DateTime, Device, Platform, SupportAction, SupportMessage, SupportMessageInput};
+use cacher::RateLimitCacher;
+use config_keys::RateLimitKey;
+use primitives::{DateTime, Device, Platform, RequestError, SupportAction, SupportMessage, SupportMessageInput};
 use storage::DeviceRecord;
 
 use super::chatwoot::ChatwootClient;
 use super::model::ChatwootSession;
 use super::repository::Repository;
+use crate::ConfigCacher;
 
 pub struct SupportApiClient {
     chatwoot_ios: ChatwootClient,
     chatwoot_android: ChatwootClient,
     repository: Arc<dyn Repository>,
+    config: Arc<ConfigCacher>,
+    rate_limiter: Arc<dyn RateLimitCacher>,
 }
 
 impl SupportApiClient {
-    pub(crate) fn new(chatwoot_ios: ChatwootClient, chatwoot_android: ChatwootClient, repository: Arc<dyn Repository>) -> Self {
-        Self { chatwoot_ios, chatwoot_android, repository }
+    pub(crate) fn new(chatwoot_ios: ChatwootClient, chatwoot_android: ChatwootClient, repository: Arc<dyn Repository>, config: Arc<ConfigCacher>, rate_limiter: Arc<dyn RateLimitCacher>) -> Self {
+        Self {
+            chatwoot_ios,
+            chatwoot_android,
+            repository,
+            config,
+            rate_limiter,
+        }
     }
 
     pub async fn messages(&self, device: &DeviceRecord, since: Option<DateTime>) -> Result<Vec<SupportMessage>, Box<dyn Error + Send + Sync>> {
@@ -26,11 +37,13 @@ impl SupportApiClient {
     }
 
     pub async fn send_message(&self, device: &DeviceRecord, input: SupportMessageInput) -> Result<SupportMessage, Box<dyn Error + Send + Sync>> {
+        self.consume_message_limit(device).await?;
         let chatwoot = self.chatwoot(device.device.platform);
         self.with_session(device, |session| async move { chatwoot.send_message(&session, input.content).await }).await
     }
 
     pub async fn send_image(&self, device: &DeviceRecord, data: Vec<u8>, file_name: String, content_type: String) -> Result<SupportMessage, Box<dyn Error + Send + Sync>> {
+        self.consume_message_limit(device).await?;
         let chatwoot = self.chatwoot(device.device.platform);
         self.with_session(device, |session| async move { chatwoot.send_image(&session, data, file_name, content_type).await }).await
     }
@@ -93,5 +106,38 @@ impl SupportApiClient {
     async fn set_session(&self, device_id: i32, session: &ChatwootSession) -> Result<(), Box<dyn Error + Send + Sync>> {
         self.repository.set_session_token(device_id, session.auth_token.clone()).await?;
         Ok(())
+    }
+
+    async fn consume_message_limit(&self, device: &DeviceRecord) -> Result<(), Box<dyn Error + Send + Sync>> {
+        let key = RateLimitKey::SupportMessagePerDeviceLimit;
+        match self.rate_limiter.consume(key, &device.id.to_string(), self.config.get_rate_limit(key).await?).await? {
+            true => Ok(()),
+            false => Err(RequestError::LimitReached.into()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testkit::{MemoryConfigRepository, MemoryRateLimiter, MemorySupportRepository};
+    use config_keys::RateLimitWindow;
+    use primitives::SupportMessageInput;
+
+    #[tokio::test]
+    async fn test_send_message() {
+        let config = Arc::new(ConfigCacher::new(Arc::new(MemoryConfigRepository::new())));
+        let chatwoot = || ChatwootClient::new("http://127.0.0.1:9".to_string(), "widget".to_string(), "identity".to_string());
+        let client = SupportApiClient::new(chatwoot(), chatwoot(), Arc::new(MemorySupportRepository::default()), config.clone(), Arc::new(MemoryRateLimiter::default()));
+        let limit = config.get_rate_limit(RateLimitKey::SupportMessagePerDeviceLimit).await.unwrap().get(RateLimitWindow::Minute);
+        let device = DeviceRecord::mock();
+        let limited = |error: Box<dyn Error + Send + Sync>| matches!(error.downcast_ref::<RequestError>(), Some(RequestError::LimitReached));
+
+        for _ in 0..limit {
+            assert!(!limited(client.send_message(&device, SupportMessageInput::mock()).await.unwrap_err()));
+        }
+        assert!(limited(client.send_message(&device, SupportMessageInput::mock()).await.unwrap_err()));
+        assert!(limited(client.send_image(&device, vec![], "image.png".to_string(), "image/png".to_string()).await.unwrap_err()));
+        assert!(!limited(client.send_message(&DeviceRecord { id: device.id + 1, ..DeviceRecord::mock() }, SupportMessageInput::mock()).await.unwrap_err()));
     }
 }
