@@ -117,12 +117,11 @@ impl NodeService {
     }
 
     async fn proxy_request_to_node(&self, request: &ProxyRequest, route: Option<&str>, broadcast_upstream: &mut Option<BroadcastUpstream>) -> Result<ProxyResponse, BoxError> {
+        let chain_config = self.get_chain_config(request)?;
         let Some(route) = route else {
             return Self::request_not_allowed_response(request);
         };
         Self::log_incoming_request(request);
-
-        let chain_config = self.get_chain_config(request)?;
         let Some(urls) = self.request_urls(chain_config).await else {
             return self.node_not_found_response(request);
         };
