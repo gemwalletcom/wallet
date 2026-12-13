@@ -121,7 +121,6 @@ impl NodeService {
         let Some(route) = route else {
             return Self::request_not_allowed_response(request);
         };
-        Self::log_incoming_request(request);
         let Some(urls) = self.request_urls(chain_config).await else {
             return self.node_not_found_response(request);
         };
@@ -235,34 +234,6 @@ impl NodeService {
     fn report_active_node_outcome(&self, upstream: Upstream, chain: Chain, failed: bool) {
         if let Some(url) = upstream.active_node() {
             self.node_monitor.report(chain, url, failed);
-        }
-    }
-
-    fn log_incoming_request(request: &ProxyRequest) {
-        let request_type = request.request_type();
-
-        match request_type {
-            RequestType::JsonRpc(_) => {
-                info_with_fields!(
-                    "Incoming request",
-                    id = request.id.as_str(),
-                    chain = request.chain.as_ref(),
-                    method = request.method.as_str(),
-                    uri = request.path.as_str(),
-                    rpc_method = &request_type.get_methods_list(),
-                    user_agent = request.user_agent.as_str(),
-                );
-            }
-            RequestType::Regular { .. } => {
-                info_with_fields!(
-                    "Incoming request",
-                    id = request.id.as_str(),
-                    chain = request.chain.as_ref(),
-                    method = request.method.as_str(),
-                    uri = request.path.as_str(),
-                    user_agent = request.user_agent.as_str(),
-                );
-            }
         }
     }
 
