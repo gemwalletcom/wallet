@@ -23,8 +23,7 @@ use crate::monitoring::NodeMonitor;
 use crate::proxy::constants::JSON_CONTENT_TYPE;
 use crate::proxy::proxy_request::ProxyRequest;
 use crate::proxy::request_url::BroadcastUpstream;
-use crate::proxy::response_log;
-use crate::proxy::{CacheStatus, ProxyRequestService, ProxyResponse};
+use crate::proxy::{CacheStatus, ProxyRequestService, ProxyResponse, response_log};
 use crate::webhook::DynodeBroadcastWebhookClient;
 
 mod batch;
@@ -58,7 +57,7 @@ impl NodeService {
 
         metrics.initialize_transaction_broadcasts(chains.keys().copied());
         let broadcast_providers = Arc::new(BroadcastProviders::from_chains(chains.keys().copied()));
-        let proxy = ProxyRequestService::new(metrics.clone(), cache, client, headers_config, broadcast_webhook, Arc::clone(&broadcast_providers));
+        let proxy = ProxyRequestService::new(metrics.clone(), cache, client, headers_config, broadcast_webhook, Arc::clone(&broadcast_providers), retry_config.clone());
         let nodes = Arc::new(RwLock::new(nodes));
         let metrics = Arc::new(metrics);
         let node_monitor = NodeMonitor::new(chains.values().cloned(), Arc::clone(&nodes), Arc::clone(&metrics), monitoring_config);
@@ -138,7 +137,7 @@ impl NodeService {
         let mut last_error_data: Option<Value> = None;
         let mut original_host = String::new();
         let mut failed_host = String::new();
-        let max_attempts = upstreams.len();
+        let attempts = upstreams.len();
 
         for (index, upstream) in upstreams.into_iter().enumerate() {
             let upstream_url = upstream.request_url(request, chain_config);
@@ -164,7 +163,7 @@ impl NodeService {
             };
             match result {
                 Ok(response) => {
-                    let retry_error = self.matches_response_error_signal(&response);
+                    let retry_error = self.retry_config.retries(response.status, &response.body);
                     if !response.is_from_cache() {
                         self.report_active_node_outcome(upstream, request.chain, retry_error);
                     }
@@ -177,7 +176,7 @@ impl NodeService {
                         return self.log_and_create_error_response(request, Some(remote_host.as_str()), NodeServiceError::UpstreamStatus(response.status), upstream_data);
                     }
                     let retry_reason = FailureReason::Status(response.status).to_string();
-                    if index + 1 < max_attempts {
+                    if index + 1 < attempts {
                         self.metrics.add_proxy_retry(request.chain.as_ref(), remote_host.as_str(), &retry_reason);
                         self.metrics.record_node_failover(request.chain, remote_host.as_str(), route, &retry_reason);
                     }
@@ -194,7 +193,10 @@ impl NodeService {
                     let chain = request.chain.as_ref();
                     let duration = DurationMs(request.elapsed());
                     let retry_reason = FailureReason::from_error(error.as_ref()).to_string();
-                    let rpc_methods = request.request_type().get_methods_list();
+                    let rpc_methods = match request.request_type() {
+                        RequestType::JsonRpc(_) => request.request_type().get_methods_list(),
+                        RequestType::Regular { .. } => route.to_string(),
+                    };
                     let error_detail = FailureReason::error_detail(error.as_ref());
                     info_with_fields!(
                         "Upstream error",
@@ -207,7 +209,7 @@ impl NodeService {
                         error_detail = error_detail.as_str(),
                         duration = duration,
                     );
-                    if index + 1 < max_attempts {
+                    if index + 1 < attempts {
                         self.metrics.add_proxy_retry(request.chain.as_ref(), remote_host.as_str(), &retry_reason);
                         self.metrics.record_node_failover(request.chain, remote_host.as_str(), route, &retry_reason);
                     }
@@ -308,27 +310,6 @@ impl NodeService {
         iter::once(current.clone()).chain(urls.iter().filter(|url| *url != current).cloned()).collect()
     }
 
-    fn error_message(body: &Value) -> Option<&str> {
-        body.get("error")
-            .and_then(|error| error.as_str().or_else(|| error.get("message").and_then(Value::as_str)))
-            .or_else(|| body.get("message").and_then(Value::as_str))
-    }
-
-    fn matches_response_error_signal(&self, response: &ProxyResponse) -> bool {
-        if self.retry_config.errors.iter().any(|rule| rule.matches(response.status, None)) {
-            return true;
-        }
-
-        let Ok(body) = serde_json::from_slice::<Value>(&response.body) else {
-            return false;
-        };
-        let message = Self::error_message(&body);
-        if self.retry_config.ignore.iter().any(|rule| rule.matches(response.status, message)) {
-            return false;
-        }
-        self.retry_config.errors.iter().any(|rule| rule.matches(response.status, message))
-    }
-
     fn log_and_create_error_response(&self, request: &ProxyRequest, host: Option<&str>, error: NodeServiceError, upstream_data: Option<Value>) -> Result<ProxyResponse, BoxError> {
         let error_message = error.to_string();
         let request_id = request.id.as_str();
@@ -369,7 +350,7 @@ impl NodeService {
 #[cfg(test)]
 mod tests {
     use primitives::Chain;
-    use reqwest::{Method, header::HeaderMap};
+    use reqwest::Method;
 
     use super::*;
     use crate::config::{AllowlistConfig, ErrorMatcherConfig, Override, RPC_ROUTE};
@@ -418,7 +399,7 @@ mod tests {
                 urls: urls.into_iter().map(Url::mock).collect(),
                 overrides: override_url.map(|url| {
                     vec![Override {
-                        rpc_method: Some("eth_sendRawTransaction".to_string()),
+                        call: Some("eth_sendRawTransaction".to_string()),
                         path: None,
                         url: url.to_string(),
                         headers: None,
@@ -485,7 +466,7 @@ mod tests {
         let config = |fallback| ChainConfig {
             urls: vec![Url::mock(&node)],
             overrides: Some(vec![Override {
-                rpc_method: Some("getTransaction".to_string()),
+                call: Some("getTransaction".to_string()),
                 path: None,
                 url: "http://127.0.0.1:9".to_string(),
                 headers: None,
@@ -515,7 +496,7 @@ mod tests {
         let config = |node: &str, url: &str| ChainConfig {
             urls: vec![Url::mock(node)],
             overrides: Some(vec![Override {
-                rpc_method: Some("getProgramAccounts".to_string()),
+                call: Some("getProgramAccounts".to_string()),
                 path: None,
                 url: url.to_string(),
                 headers: None,
@@ -590,151 +571,6 @@ mod tests {
         let result = service.get_chain_config(&request);
         assert!(result.is_err());
         assert!(result.unwrap_err().to_string().contains("Chain ethereum not configured"));
-    }
-
-    #[test]
-    fn test_matches_retry_status_codes() {
-        let service = NodeService {
-            retry_config: RetryConfig::mock_with_errors(vec![ErrorMatcherConfig {
-                status: Some(429),
-                ..ErrorMatcherConfig::default()
-            }]),
-            ..NodeService::mock(ChainConfig::mock(Chain::Ethereum))
-        };
-
-        let response = ProxyResponse::new(429, HeaderMap::new(), Bytes::new());
-
-        assert!(service.matches_response_error_signal(&response));
-    }
-
-    #[test]
-    fn test_matches_retry_jsonrpc_messages() {
-        let service = NodeService {
-            retry_config: RetryConfig::mock_with_errors(vec![ErrorMatcherConfig {
-                message: Some("Exceeded the quota usage".to_string()),
-                ..ErrorMatcherConfig::default()
-            }]),
-            ..NodeService::mock(ChainConfig::mock(Chain::Ethereum))
-        };
-
-        let response = ProxyResponse::new(200, HeaderMap::new(), Bytes::from_static(br#"{"jsonrpc":"2.0","error":{"code":-32000,"message":"Exceeded the quota usage"},"id":1}"#));
-
-        assert!(service.matches_response_error_signal(&response));
-    }
-
-    #[test]
-    fn test_matches_retry_error_message_from_rest_style_error_fields() {
-        let service = NodeService {
-            retry_config: RetryConfig::mock_with_errors(vec![ErrorMatcherConfig {
-                message: Some("stale state".to_string()),
-                ..ErrorMatcherConfig::default()
-            }]),
-            ..NodeService::mock(ChainConfig::mock(Chain::Thorchain))
-        };
-
-        for (status, body, retry) in [
-            (400, br#"{"code":3, "message":"refusing quote on node with stale state: invalid request", "details":[]}"#.as_slice(), true),
-            (400, br#"{"error":{"code":3,"message":"refusing quote on node with stale state"}}"#.as_slice(), true),
-            (400, br#"{"error":"refusing quote on node with stale state"}"#.as_slice(), true),
-            (400, br#"{"code":3,"message":"trading is halted, can't process swap: invalid request","details":[]}"#.as_slice(), false),
-        ] {
-            let response = ProxyResponse::new(status, HeaderMap::new(), Bytes::copy_from_slice(body));
-            assert_eq!(service.matches_response_error_signal(&response), retry, "{}", String::from_utf8_lossy(body));
-        }
-    }
-
-    #[test]
-    fn test_matches_retry_error_message_across_statuses() {
-        let service = NodeService {
-            retry_config: RetryConfig::mock_with_errors(vec![ErrorMatcherConfig {
-                message: Some("502 Bad Gateway".to_string()),
-                ..ErrorMatcherConfig::default()
-            }]),
-            ..NodeService::mock(ChainConfig::mock(Chain::Zcash))
-        };
-        let gateway_error = br#"{"error":"502 Bad Gateway invalid character '<' looking for beginning of value"}"#;
-
-        for (status, body, retry) in [
-            (200, gateway_error.as_slice(), true),
-            (400, gateway_error.as_slice(), true),
-            (500, gateway_error.as_slice(), true),
-            (400, br#"{"error":"-26: txn-mempool-conflict"}"#.as_slice(), false),
-            (400, br#"{"error":"transaction already in block chain"}"#.as_slice(), false),
-            (400, br#"{"error":"-26: min relay fee not met"}"#.as_slice(), false),
-            (400, br#"{"error":"invalid transaction"}"#.as_slice(), false),
-        ] {
-            let response = ProxyResponse::new(status, HeaderMap::new(), Bytes::copy_from_slice(body));
-            assert_eq!(service.matches_response_error_signal(&response), retry);
-        }
-    }
-
-    #[test]
-    fn test_matches_retry_ignore_rules() {
-        let service = NodeService {
-            retry_config: RetryConfig {
-                ignore: vec![ErrorMatcherConfig {
-                    message: Some("execution reverted".to_string()),
-                    ..ErrorMatcherConfig::default()
-                }],
-                ..RetryConfig::mock_with_errors(vec![
-                    ErrorMatcherConfig {
-                        status: Some(429),
-                        ..ErrorMatcherConfig::default()
-                    },
-                    ErrorMatcherConfig {
-                        message: Some("rate limit".to_string()),
-                        ..ErrorMatcherConfig::default()
-                    },
-                    ErrorMatcherConfig {
-                        message: Some("Unauthorized".to_string()),
-                        ..ErrorMatcherConfig::default()
-                    },
-                ])
-            },
-            ..NodeService::mock(ChainConfig::mock(Chain::Ethereum))
-        };
-
-        for (status, body, retry) in [
-            (200, br#"{"error":{"code":3,"message":"execution reverted: Unauthorized","data":"0x"}}"#.as_slice(), false),
-            (200, br#"{"error":{"code":-32000,"message":"Execution reverted: rate limit"}}"#.as_slice(), false),
-            (429, br#"{"error":{"code":3,"message":"execution reverted"}}"#.as_slice(), true),
-            (200, br#"{"error":{"code":-32000,"message":"rate limit exceeded"}}"#.as_slice(), true),
-            (200, br#"{"error":{"code":-32001,"message":"Unauthorized"}}"#.as_slice(), true),
-            (200, br#"{"error":"Unauthorized"}"#.as_slice(), true),
-        ] {
-            let response = ProxyResponse::new(status, HeaderMap::new(), Bytes::copy_from_slice(body));
-            assert_eq!(service.matches_response_error_signal(&response), retry, "{}", String::from_utf8_lossy(body));
-        }
-    }
-
-    #[test]
-    fn test_matches_retry_combined_rules() {
-        let service = NodeService {
-            retry_config: RetryConfig::mock_with_errors(vec![
-                ErrorMatcherConfig {
-                    status: Some(429),
-                    ..ErrorMatcherConfig::default()
-                },
-                ErrorMatcherConfig {
-                    status: Some(400),
-                    message: Some("502 Bad Gateway".to_string()),
-                },
-            ]),
-            ..NodeService::mock(ChainConfig::mock(Chain::Ethereum))
-        };
-
-        for (status, body, retry) in [
-            (429, b"rate limited".as_slice(), true),
-            (400, br#"{"error":"502 Bad Gateway"}"#.as_slice(), true),
-            (400, br#"{"error":{"message":"502 Bad Gateway"}}"#.as_slice(), true),
-            (500, br#"{"error":"502 Bad Gateway"}"#.as_slice(), false),
-            (400, br#"{"error":"invalid transaction"}"#.as_slice(), false),
-            (400, br#"{"result":"502 Bad Gateway"}"#.as_slice(), false),
-            (400, b"invalid json".as_slice(), false),
-        ] {
-            let response = ProxyResponse::new(status, HeaderMap::new(), Bytes::copy_from_slice(body));
-            assert_eq!(service.matches_response_error_signal(&response), retry);
-        }
     }
 
     #[tokio::test]

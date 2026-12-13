@@ -391,6 +391,7 @@ pub fn broadcast_failed(error: &GemConfirmError) -> bool {
     match error {
         GemConfirmError::Offline | GemConfirmError::Network { .. } | GemConfirmError::Broadcast { .. } | GemConfirmError::PartialBroadcast { .. } => true,
         GemConfirmError::ScanMalicious
+        | GemConfirmError::ScanSuspiciousAsset
         | GemConfirmError::ScanMemoRequired { .. }
         | GemConfirmError::FeeRatesMissing
         | GemConfirmError::Load { .. }

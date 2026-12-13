@@ -7,7 +7,7 @@ use reqwest::Method;
 use reqwest::header::HeaderMap;
 
 use crate::cache::RequestCache;
-use crate::config::HeadersConfig;
+use crate::config::{HeadersConfig, RetryConfig};
 use crate::jsonrpc_types::JsonRpcCall;
 use crate::metrics::Metrics;
 use crate::proxy::{ProxyRequest, ProxyRequestService};
@@ -46,6 +46,7 @@ impl ProxyRequestService {
             headers_config,
             DynodeBroadcastWebhookClient::disabled(),
             Arc::new(BroadcastProviders::from_chains([Chain::Ethereum])),
+            RetryConfig::default(),
         )
     }
 }

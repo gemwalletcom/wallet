@@ -12,4 +12,4 @@ mod verification;
 
 pub use config::WalletConnectPayAuth;
 pub(crate) use provider::WalletConnectPayProvider;
-pub use verification::{VerificationOutcome, verification_outcome};
+pub use verification::{PaymentVerificationOutcome, verification_outcome};

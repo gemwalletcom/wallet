@@ -227,6 +227,7 @@ errors_invalid_request = Yêu cầu này không hợp lệ và không thể hoà
 errors_invalid_url = URL không hợp lệ
 errors_error_occurred = Đã xảy ra lỗi!
 errors_invalid_network_id = ID mạng không hợp lệ
+errors_node_out_of_sync = Nút đang chậm hơn mạng và có thể hiển thị dữ liệu sai
 errors_error = Lỗi
 errors_cancelled = Đã hủy
 errors_connections_user_cancelled = Người dùng đã hủy

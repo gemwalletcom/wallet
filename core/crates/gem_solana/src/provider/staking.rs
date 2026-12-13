@@ -1,9 +1,10 @@
 use async_trait::async_trait;
 use chain_traits::ChainStaking;
+use futures::TryFutureExt;
 use std::error::Error;
 
 use gem_client::Client;
-use primitives::{DateTime, DelegationBase, DelegationValidator};
+use primitives::{DelegationBase, DelegationValidator};
 
 use crate::{
     provider::staking_mapper::{calculate_network_apy, map_staking_delegations, map_staking_validators},
@@ -32,8 +33,8 @@ impl<C: Client + Clone> ChainStaking for SolanaProvider<C> {
     }
 
     async fn get_staking_delegations(&self, address: String) -> Result<Vec<DelegationBase>, Box<dyn Error + Sync + Send>> {
-        let (epoch, accounts) = futures::try_join!(self.get_epoch_info(), self.get_staking_balance(&address))?;
-        Ok(map_staking_delegations(accounts, epoch, self.get_chain().as_asset_id(), DateTime::now()))
+        let (epoch, clock, accounts) = futures::try_join!(self.get_epoch_info().err_into(), self.get_clock(), self.get_staking_balance(&address).err_into())?;
+        Ok(map_staking_delegations(accounts, epoch, clock, self.get_chain().as_asset_id()))
     }
 }
 

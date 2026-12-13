@@ -1,10 +1,7 @@
-use std::collections::{HashMap, HashSet};
-use std::error::Error;
+use std::collections::HashSet;
 use std::sync::Mutex;
-use std::time::Duration;
 
 use async_trait::async_trait;
-use cacher::SubscriptionAddressCacher;
 use primitives::{Chain, DeviceSubscription};
 use storage::DatabaseError;
 
@@ -39,51 +36,5 @@ impl Repository for MemorySubscriptionRepository {
             .filter(|subscription| subscription.chain == chain && addresses.contains(&subscription.address))
             .cloned()
             .collect())
-    }
-}
-
-#[derive(Default)]
-pub(crate) struct MemorySubscriptionAddressCacher {
-    statuses: Mutex<HashMap<(Chain, String), bool>>,
-    unavailable: bool,
-}
-
-impl MemorySubscriptionAddressCacher {
-    pub(crate) fn unavailable() -> Self {
-        Self {
-            statuses: Mutex::new(HashMap::new()),
-            unavailable: true,
-        }
-    }
-
-    fn check_available(&self) -> Result<(), Box<dyn Error + Send + Sync>> {
-        if self.unavailable { Err(std::io::Error::other("subscription cache unavailable").into()) } else { Ok(()) }
-    }
-}
-
-#[async_trait]
-impl SubscriptionAddressCacher for MemorySubscriptionAddressCacher {
-    async fn unsubscribed_addresses(&self, chain: Chain, addresses: &[String]) -> Result<HashSet<String>, Box<dyn Error + Send + Sync>> {
-        self.check_available()?;
-        let statuses = self.statuses.lock().unwrap();
-        Ok(addresses.iter().filter(|address| statuses.get(&(chain, (*address).clone())) == Some(&false)).cloned().collect())
-    }
-
-    async fn set_unsubscribed_addresses(&self, chain: Chain, addresses: &[String], _ttl: Duration) -> Result<(), Box<dyn Error + Send + Sync>> {
-        self.check_available()?;
-        let mut statuses = self.statuses.lock().unwrap();
-        for address in addresses {
-            statuses.entry((chain, address.clone())).or_insert(false);
-        }
-        Ok(())
-    }
-
-    async fn set_subscribed_addresses(&self, addresses: &[(Chain, String)], _ttl: Duration) -> Result<(), Box<dyn Error + Send + Sync>> {
-        self.check_available()?;
-        let mut statuses = self.statuses.lock().unwrap();
-        for (chain, address) in addresses {
-            statuses.insert((*chain, address.clone()), true);
-        }
-        Ok(())
     }
 }

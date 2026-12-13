@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">URL ไม่ถูกต้อง</string>
   <string name="errors_error_occurred">เกิดข้อผิดพลาด!</string>
   <string name="errors_invalid_network_id">รหัสเครือข่ายไม่ถูกต้อง</string>
+  <string name="errors_node_out_of_sync">โหนดตามหลังเครือข่ายและอาจแสดงข้อมูลที่ไม่ถูกต้อง</string>
   <string name="errors_error">เกิดข้อผิดพลาด</string>
   <string name="errors_cancelled">ยกเลิกแล้ว</string>
   <string name="errors_connections_user_cancelled">ผู้ใช้ยกเลิก</string>

@@ -921,6 +921,7 @@ fun GemErrorText.text(context: Context): String = when (this) {
     is GemErrorText.NetworkMessage -> context.getString(R.string.errors_network_error, text)
     is GemErrorText.NetworkStatus -> context.getString(R.string.errors_network_error, status.toString())
     GemErrorText.InvalidNetworkId -> context.getString(R.string.errors_invalid_network_id)
+    GemErrorText.NodeOutOfSync -> context.getString(R.string.errors_node_out_of_sync)
     GemErrorText.InvalidUrl -> context.getString(R.string.errors_invalid_url)
     GemErrorText.NotSupported -> context.getString(R.string.errors_not_supported)
     GemErrorText.UnsupportedChain -> context.getString(R.string.errors_connections_unsupported_chain)

@@ -14,7 +14,7 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath(libs.gradle)
+        classpath(libs.agp)
         classpath(libs.hilt.android.gradle.plugin)
         classpath(libs.kotlin.serialization)
         constraints {
@@ -120,6 +120,10 @@ subprojects {
             extensions.getByType(com.android.build.api.dsl.CommonExtension::class.java).sourceSets.getByName("test").resources.directories.add(rootProject.file("gradle/robolectric").path)
         }
     }
+}
+
+tasks.wrapper {
+    gradleVersion = libs.versions.gradle.get()
 }
 
 tasks.register("clean", Delete::class) {

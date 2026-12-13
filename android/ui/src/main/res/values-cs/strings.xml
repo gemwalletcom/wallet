@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">Neplatná adresa URL</string>
   <string name="errors_error_occurred">Došlo k chybě!</string>
   <string name="errors_invalid_network_id">Neplatné ID sítě</string>
+  <string name="errors_node_out_of_sync">Uzel zaostává za sítí a může zobrazovat nesprávná data</string>
   <string name="errors_error">Chyba</string>
   <string name="errors_cancelled">Zrušeno</string>
   <string name="errors_connections_user_cancelled">Zrušeno uživatelem</string>

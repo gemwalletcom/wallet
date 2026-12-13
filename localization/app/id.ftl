@@ -227,6 +227,7 @@ errors_invalid_request = Permintaan ini tidak valid dan tidak dapat diselesaikan
 errors_invalid_url = URL Tidak Valid
 errors_error_occurred = Terjadi kesalahan!
 errors_invalid_network_id = ID Jaringan Tidak Valid
+errors_node_out_of_sync = Node tertinggal dari jaringan dan dapat menampilkan data yang salah
 errors_error = Kesalahan
 errors_cancelled = Dibatalkan
 errors_connections_user_cancelled = Dibatalkan oleh pengguna

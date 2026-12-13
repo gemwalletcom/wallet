@@ -12,16 +12,9 @@ pub fn encode_transaction_data(data: &str) -> String {
 }
 
 pub fn map_transaction_broadcast(response: &StellarTransactionBroadcast) -> Result<String, Box<dyn Error + Sync + Send>> {
-    if let Some(hash) = &response.hash
-        && response.tx_status == "PENDING"
-    {
-        Ok(hash.clone())
-    } else if let Some(error) = &response.error_message {
-        Err(format!("Broadcast error: {}", error).into())
-    } else if let Some(error) = &response.error_result_xdr {
-        Err(format!("Broadcast error: {}", error).into())
-    } else {
-        Err("Unknown broadcast error".into())
+    match (response.tx_status.as_str(), &response.hash) {
+        ("PENDING" | "DUPLICATE", Some(hash)) => Ok(hash.clone()),
+        _ => Err(format!("Broadcast error: {}", response.error_message.as_ref().or(response.error_result_xdr.as_ref()).unwrap_or(&response.tx_status)).into()),
     }
 }
 
@@ -155,6 +148,30 @@ mod tests {
 
         let result = map_transaction_broadcast(&response).unwrap();
         assert_eq!(result, "test_hash_123");
+    }
+
+    #[test]
+    fn test_map_transaction_broadcast_duplicate() {
+        let response = StellarTransactionBroadcast {
+            hash: Some("test_hash_123".to_string()),
+            error_message: None,
+            tx_status: "DUPLICATE".to_string(),
+            error_result_xdr: None,
+        };
+
+        assert_eq!(map_transaction_broadcast(&response).unwrap(), "test_hash_123");
+    }
+
+    #[test]
+    fn test_map_transaction_broadcast_try_again_later() {
+        let response = StellarTransactionBroadcast {
+            hash: Some("test_hash_123".to_string()),
+            error_message: None,
+            tx_status: "TRY_AGAIN_LATER".to_string(),
+            error_result_xdr: None,
+        };
+
+        assert_eq!(map_transaction_broadcast(&response).unwrap_err().to_string(), "Broadcast error: TRY_AGAIN_LATER");
     }
 
     #[test]

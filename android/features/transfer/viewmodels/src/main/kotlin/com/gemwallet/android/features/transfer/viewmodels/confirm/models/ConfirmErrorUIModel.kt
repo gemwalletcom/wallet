@@ -2,15 +2,15 @@ package com.gemwallet.android.features.transfer.viewmodels.confirm.models
 
 import androidx.compose.runtime.Immutable
 import com.gemwallet.android.ext.toAssetId
-import com.gemwallet.android.ui.components.InfoSheetEntity
 import com.wallet.core.primitives.Asset
 import com.wallet.core.primitives.AssetId
 import uniffi.gemstone.GemAcquireAsset
 import uniffi.gemstone.GemAcquireAssetFlow
 import uniffi.gemstone.GemAcquireOption
+import uniffi.gemstone.GemConfirmErrorInfo
 
 @Immutable
-data class ConfirmErrorUIModel(val text: String, val info: InfoSheetEntity?)
+data class ConfirmErrorUIModel(val text: String, val sheet: GemConfirmErrorInfo?)
 
 @Immutable
 data class AcquireAssetRequest(val asset: Asset, val acquire: GemAcquireAsset) {

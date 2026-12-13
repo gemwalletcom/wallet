@@ -40,6 +40,11 @@ impl NodeSyncStatus {
         now - block_time <= Self::max_block_age(chain)
     }
 
+    pub fn max_block_lag(chain: Chain) -> u64 {
+        let block_time = u128::from(chain.block_time().max(1));
+        u64::try_from(Self::max_block_age(chain).as_millis() / block_time).unwrap_or(u64::MAX)
+    }
+
     fn max_block_age(chain: Chain) -> Duration {
         STALE_BLOCK_AGE_FLOOR.max(Duration::from_millis(u64::from(chain.block_time())) * STALE_BLOCK_COUNT)
     }
@@ -83,5 +88,12 @@ mod tests {
         assert_eq!(NodeSyncStatus::from_block_time(Chain::Base, 10, now - Duration::from_secs(300), now), NodeSyncStatus::synced(10));
         assert_eq!(NodeSyncStatus::from_block_time(Chain::Base, 10, now - Duration::from_secs(301), now), out_of_sync);
         assert_eq!(NodeSyncStatus::from_block_time(Chain::Base, 10, now + Duration::from_secs(5), now), NodeSyncStatus::synced(10));
+    }
+
+    #[test]
+    fn test_max_block_lag() {
+        assert_eq!(NodeSyncStatus::max_block_lag(Chain::Ethereum), 30);
+        assert_eq!(NodeSyncStatus::max_block_lag(Chain::Bitcoin), 30);
+        assert_eq!(NodeSyncStatus::max_block_lag(Chain::Solana), 600);
     }
 }

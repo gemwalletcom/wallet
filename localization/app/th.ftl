@@ -227,6 +227,7 @@ errors_invalid_request = คำขอนี้ไม่ถูกต้องแ�
 errors_invalid_url = URL ไม่ถูกต้อง
 errors_error_occurred = เกิดข้อผิดพลาด!
 errors_invalid_network_id = รหัสเครือข่ายไม่ถูกต้อง
+errors_node_out_of_sync = โหนดตามหลังเครือข่ายและอาจแสดงข้อมูลที่ไม่ถูกต้อง
 errors_error = เกิดข้อผิดพลาด
 errors_cancelled = ยกเลิกแล้ว
 errors_connections_user_cancelled = ผู้ใช้ยกเลิก

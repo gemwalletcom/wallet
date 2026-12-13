@@ -9,9 +9,9 @@ use primitives::{
         ARBITRUM_USDC_ASSET_ID, ARBITRUM_USDE_ASSET_ID, ARBITRUM_USDT_ASSET_ID, ARC_CIRBTC_ASSET_ID, ARC_EURC_ASSET_ID, AVALANCHE_USDC_ASSET_ID, AVALANCHE_USDE_ASSET_ID, AVALANCHE_USDT_ASSET_ID, BASE_USDC_ASSET_ID, BASE_USDT_ASSET_ID,
         CELO_USDC_ASSET_ID, CELO_USDT_ASSET_ID, ETHEREUM_PYUSD_ASSET_ID, ETHEREUM_USDC_ASSET_ID, ETHEREUM_USDE_ASSET_ID, ETHEREUM_USDG_ASSET_ID, ETHEREUM_USDT_ASSET_ID, GNOSIS_USDC_ASSET_ID, HYPEREVM_USDC_ASSET_ID, HYPEREVM_USDE_ASSET_ID,
         HYPEREVM_USDT_ASSET_ID, INK_USDC_ASSET_ID, INK_USDT0_ASSET_ID, LINEA_LINEA_ASSET_ID, LINEA_USDT_ASSET_ID, MANTLE_USDC_ASSET_ID, MANTLE_USDT0_ASSET_ID, MONAD_USDC_ASSET_ID, OPTIMISM_USDC_ASSET_ID, OPTIMISM_USDT_ASSET_ID,
-        PLASMA_USDT_ASSET_ID, POLYGON_USDC_ASSET_ID, POLYGON_USDC_E_ASSET_ID, POLYGON_USDT_ASSET_ID, SMARTCHAIN_CAKE_ASSET_ID, SMARTCHAIN_USDC_ASSET_ID, SMARTCHAIN_USDE_ASSET_ID, SMARTCHAIN_USDT_ASSET_ID, SOLANA_CBBTC_ASSET_ID,
-        SOLANA_PYUSD_ASSET_ID, SOLANA_USDC_ASSET_ID, SOLANA_USDG_ASSET_ID, SOLANA_USDT_ASSET_ID, SONIC_USDC_ASSET_ID, TEMPO_BRIDGED_USDC_ASSET_ID, TEMPO_PATHUSD_ASSET_ID, TEMPO_USDT0_ASSET_ID, TRON_USDT_ASSET_ID, TRON_USDT_TOKEN_ID,
-        UNICHAIN_USDC_ASSET_ID, WORLD_USDC_E_ASSET_ID, XLAYER_USDC_ASSET_ID, ZKSYNC_USDC_ASSET_ID, ZKSYNC_USDT_ASSET_ID,
+        OPTIMISM_USDT0_ASSET_ID, PLASMA_USDT_ASSET_ID, POLYGON_USDC_ASSET_ID, POLYGON_USDC_E_ASSET_ID, POLYGON_USDT_ASSET_ID, ROBINHOOD_USDG_ASSET_ID, SMARTCHAIN_CAKE_ASSET_ID, SMARTCHAIN_USDC_ASSET_ID, SMARTCHAIN_USDE_ASSET_ID,
+        SMARTCHAIN_USDT_ASSET_ID, SOLANA_CBBTC_ASSET_ID, SOLANA_PYUSD_ASSET_ID, SOLANA_USDC_ASSET_ID, SOLANA_USDG_ASSET_ID, SOLANA_USDT_ASSET_ID, SONIC_USDC_ASSET_ID, TEMPO_BRIDGED_USDC_ASSET_ID, TEMPO_PATHUSD_ASSET_ID,
+        TEMPO_USDT0_ASSET_ID, TRON_USDT_ASSET_ID, TRON_USDT_TOKEN_ID, UNICHAIN_USDC_ASSET_ID, WORLD_USDC_E_ASSET_ID, XLAYER_USDC_ASSET_ID, XLAYER_USDG_ASSET_ID, ZKSYNC_USDC_ASSET_ID, ZKSYNC_USDT_ASSET_ID,
     },
     contract_constants::{EVM_ZERO_ADDRESS, TON_ZERO_ADDRESS, TRON_BLACK_HOLE_ADDRESS},
 };
@@ -64,7 +64,7 @@ pub static SUPPORTED_CHAINS: LazyLock<Vec<SwapperChainAsset>> = LazyLock::new(||
         ),
         SwapperChainAsset::Assets(Chain::Base, vec![BASE_USDC_ASSET_ID.clone(), BASE_USDT_ASSET_ID.clone()]),
         SwapperChainAsset::Assets(Chain::Arbitrum, vec![ARBITRUM_USDC_ASSET_ID.clone(), ARBITRUM_USDT_ASSET_ID.clone(), ARBITRUM_USDE_ASSET_ID.clone()]),
-        SwapperChainAsset::Assets(Chain::Optimism, vec![OPTIMISM_USDC_ASSET_ID.clone(), OPTIMISM_USDT_ASSET_ID.clone()]),
+        SwapperChainAsset::Assets(Chain::Optimism, vec![OPTIMISM_USDC_ASSET_ID.clone(), OPTIMISM_USDT_ASSET_ID.clone(), OPTIMISM_USDT0_ASSET_ID.clone()]),
         SwapperChainAsset::Assets(Chain::Polygon, vec![POLYGON_USDC_ASSET_ID.clone(), POLYGON_USDT_ASSET_ID.clone(), POLYGON_USDC_E_ASSET_ID.clone()]),
         SwapperChainAsset::Assets(Chain::AvalancheC, vec![AVALANCHE_USDC_ASSET_ID.clone(), AVALANCHE_USDT_ASSET_ID.clone(), AVALANCHE_USDE_ASSET_ID.clone()]),
         SwapperChainAsset::Assets(Chain::Linea, vec![LINEA_USDT_ASSET_ID.clone(), LINEA_LINEA_ASSET_ID.clone()]),
@@ -76,8 +76,8 @@ pub static SUPPORTED_CHAINS: LazyLock<Vec<SwapperChainAsset>> = LazyLock::new(||
         SwapperChainAsset::Assets(Chain::Abstract, vec![]),
         SwapperChainAsset::Assets(Chain::Celo, vec![CELO_USDT_ASSET_ID.clone(), CELO_USDC_ASSET_ID.clone()]),
         SwapperChainAsset::Assets(Chain::Stable, vec![]),
-        SwapperChainAsset::Assets(Chain::Robinhood, vec![]),
-        SwapperChainAsset::Assets(Chain::XLayer, vec![XLAYER_USDC_ASSET_ID.clone()]),
+        SwapperChainAsset::Assets(Chain::Robinhood, vec![ROBINHOOD_USDG_ASSET_ID.clone()]),
+        SwapperChainAsset::Assets(Chain::XLayer, vec![XLAYER_USDC_ASSET_ID.clone(), XLAYER_USDG_ASSET_ID.clone()]),
         SwapperChainAsset::Assets(Chain::Gnosis, vec![GNOSIS_USDC_ASSET_ID.clone()]),
         SwapperChainAsset::Assets(Chain::Mantle, vec![MANTLE_USDC_ASSET_ID.clone(), MANTLE_USDT0_ASSET_ID.clone()]),
         SwapperChainAsset::Assets(Chain::World, vec![WORLD_USDC_E_ASSET_ID.clone()]),
@@ -197,7 +197,7 @@ mod tests {
             _ => None,
         });
 
-        assert_eq!(assets, Some(vec![]));
+        assert_eq!(assets, Some(vec![ROBINHOOD_USDG_ASSET_ID.clone()]));
         assert_eq!(asset_to_currency(&AssetId::from_chain(Chain::Robinhood)).unwrap(), EVM_ZERO_ADDRESS);
     }
 }

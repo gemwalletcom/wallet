@@ -282,7 +282,6 @@ struct ServicesFactory {
             api: deviceApiClient,
             balance: balanceService,
             transactions: transactionsService,
-            nft: nftService,
             session: walletSessionService,
             preferences: walletPreferencesService,
         )

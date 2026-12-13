@@ -227,6 +227,7 @@ errors_invalid_request = בקשה זו אינה חוקית ולא ניתן לה�
 errors_invalid_url = כתובת אתר לא חוקית
 errors_error_occurred = אירעה שגיאה!
 errors_invalid_network_id = מזהה רשת לא חוקי
+errors_node_out_of_sync = הצומת מפגר אחרי הרשת ועלול להציג נתונים שגויים
 errors_error = שגיאה
 errors_cancelled = בוטל
 errors_connections_user_cancelled = המשתמש ביטל

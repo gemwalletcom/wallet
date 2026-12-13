@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">URL نامعتبر</string>
   <string name="errors_error_occurred">خطایی رخ داد!</string>
   <string name="errors_invalid_network_id">شناسه شبکه نامعتبر است</string>
+  <string name="errors_node_out_of_sync">نود از شبکه عقب است و ممکن است داده‌های نادرست نشان دهد</string>
   <string name="errors_error">خطا</string>
   <string name="errors_cancelled">لغو شد</string>
   <string name="errors_connections_user_cancelled">توسط کاربر لغو شد</string>

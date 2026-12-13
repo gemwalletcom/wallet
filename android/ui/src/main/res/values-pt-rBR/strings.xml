@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">URL inválida</string>
   <string name="errors_error_occurred">Ocorreu um erro!</string>
   <string name="errors_invalid_network_id">ID de rede inválida</string>
+  <string name="errors_node_out_of_sync">O nó está atrasado em relação à rede e pode mostrar dados incorretos</string>
   <string name="errors_error">Erro</string>
   <string name="errors_cancelled">Cancelado</string>
   <string name="errors_connections_user_cancelled">Cancelado pelo usuário</string>

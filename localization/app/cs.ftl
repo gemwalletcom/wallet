@@ -227,6 +227,7 @@ errors_invalid_request = Tato žádost je neplatná a nelze ji dokončit.
 errors_invalid_url = Neplatná adresa URL
 errors_error_occurred = Došlo k chybě!
 errors_invalid_network_id = Neplatné ID sítě
+errors_node_out_of_sync = Uzel zaostává za sítí a může zobrazovat nesprávná data
 errors_error = Chyba
 errors_cancelled = Zrušeno
 errors_connections_user_cancelled = Zrušeno uživatelem

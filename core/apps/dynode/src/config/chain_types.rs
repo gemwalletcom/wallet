@@ -6,12 +6,24 @@ use serde::Deserialize;
 use crate::jsonrpc_types::RequestType;
 
 use super::cache::ContractCacheConfig;
+use super::format::Formats;
 use super::{AllowlistConfig, CacheRule, CacheRules, ChainConfig};
 
 #[derive(Debug, Default, Clone, Deserialize)]
-#[serde(transparent)]
+#[serde(from = "HashMap<ChainType, ChainTypeConfig>")]
 pub struct ChainTypesConfig {
     chain_types: HashMap<ChainType, ChainTypeConfig>,
+}
+
+impl From<HashMap<ChainType, ChainTypeConfig>> for ChainTypesConfig {
+    fn from(mut chain_types: HashMap<ChainType, ChainTypeConfig>) -> Self {
+        for config in chain_types.values_mut() {
+            for policy in config.chains.values_mut() {
+                policy.formats.inherit(&config.policy.formats);
+            }
+        }
+        Self { chain_types }
+    }
 }
 
 impl ChainTypesConfig {
@@ -20,7 +32,15 @@ impl ChainTypesConfig {
         if allowlists.iter().all(|allowlist| allowlist.is_empty()) {
             return Some(request_type.route());
         }
-        allowlists.into_iter().find_map(|allowlist| allowlist.route(request_type))
+        let formats = self.formats(chain_config.chain);
+        allowlists.into_iter().find_map(|allowlist| allowlist.route(request_type, formats))
+    }
+
+    fn formats(&self, chain: Chain) -> &Formats {
+        let Some(config) = self.chain_types.get(&chain.chain_type()) else {
+            return Formats::none();
+        };
+        config.chains.get(&chain).map_or(&config.policy.formats, |policy| &policy.formats)
     }
 
     fn allowlists<'a>(&'a self, chain_config: &'a ChainConfig) -> Vec<&'a AllowlistConfig> {
@@ -60,6 +80,8 @@ struct ChainTypeConfig {
 struct ChainPolicyConfig {
     allowlist: Option<AllowlistConfig>,
     #[serde(default)]
+    formats: Formats,
+    #[serde(default)]
     cache: Vec<CacheRule>,
     #[serde(default)]
     contracts: ContractCacheConfig,
@@ -76,16 +98,42 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn test_chain_formats_extend_chain_type_formats() {
+        let config: ChainTypesConfig = serde_json::from_value(json!({
+            "bitcoin": {
+                "formats": { "hash": { "chars": "hex", "length": 64 } },
+                "allowlist": [
+                    { "path": "/api/v2/tx/{hash}", "method": "GET" },
+                    { "path": "/api/v2/utxo/{address}", "method": "GET" }
+                ],
+                "chains": {
+                    "doge": { "formats": { "address": { "prefix": "D", "chars": "base58", "length": "26-35" } } }
+                }
+            }
+        }))
+        .unwrap();
+        let request = |path: &str| RequestType::from_request("GET", path.to_string(), Bytes::new());
+        let transaction = request("/api/v2/tx/98dd4d9a586620f84e8066f1b015d663f9c0c94c4e0e02377840c3e6d43e2ad3");
+        let doge = ChainConfig::mock(Chain::Doge);
+
+        assert_eq!(config.route(&doge, &transaction).as_deref(), Some("/api/v2/tx/{hash}"));
+        assert_eq!(config.route(&doge, &request("/api/v2/utxo/DH5yaieqoZN36fDVciNyRueRGvGLR3mr7L")).as_deref(), Some("/api/v2/utxo/{address}"));
+        assert_eq!(config.route(&doge, &request("/api/v2/tx/mvp-doge-4E84D2BC-2ADF-4AAA-8DDD-69B959EF9551")), None);
+        assert_eq!(config.route(&ChainConfig::mock(Chain::Litecoin), &request("/api/v2/utxo/DH5yaieqoZN36fDVciNyRueRGvGLR3mr7L")), None);
+        assert!(config.route(&ChainConfig::mock(Chain::Litecoin), &transaction).is_some());
+    }
+
+    #[test]
     fn test_cache_policies_extend_without_changing_access() {
         let config: ChainTypesConfig = serde_json::from_value(json!({
             "ethereum": {
-                "allowlist": [{ "rpc_method": "eth_chainId" }],
-                "cache": [{ "rpc_method": "eth_blockNumber", "ttl": "1m" }],
+                "allowlist": [{ "call": "eth_chainId" }],
+                "cache": [{ "call": "eth_blockNumber", "ttl": "1m" }],
                 "chains": {
                     "ethereum": {
                         "cache": [
-                            { "rpc_method": "eth_blockNumber", "ttl": "2m" },
-                            { "rpc_method": "eth_chainId", "ttl": "3m" }
+                            { "call": "eth_blockNumber", "ttl": "2m" },
+                            { "call": "eth_chainId", "ttl": "3m" }
                         ]
                     }
                 }
@@ -109,7 +157,7 @@ mod tests {
         let config: ChainTypesConfig = serde_json::from_value(json!({
             "ethereum": {
                 "allowlist": [
-                    { "rpc_method": "eth_call" }
+                    { "call": "eth_call" }
                 ]
             }
         }))

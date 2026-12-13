@@ -227,6 +227,7 @@ errors_invalid_request = এই অনুরোধটি অবৈধ এবং 
 errors_invalid_url = অবৈধ URL
 errors_error_occurred = একটি ত্রুটি ঘটেছে!
 errors_invalid_network_id = অবৈধ নেটওয়ার্ক আইডি
+errors_node_out_of_sync = নোডটি নেটওয়ার্কের চেয়ে পিছিয়ে আছে এবং ভুল তথ্য দেখাতে পারে
 errors_error = ত্রুটি
 errors_cancelled = বাতিল করা হয়েছে
 errors_connections_user_cancelled = ব্যবহারকারী বাতিল করেছেন

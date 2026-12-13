@@ -16,7 +16,7 @@ import SwiftUI
 public struct ShowSecretDataScene: View {
     private let secret: GemWalletSecret
     private let continueAction: VoidAction
-    @State private var isPresentingCopyToast = false
+    @State private var isPresentingCopyToast: GemCopy?
 
     public init(secret: GemWalletSecret, continueAction: VoidAction = nil) {
         self.secret = secret
@@ -63,10 +63,7 @@ public struct ShowSecretDataScene: View {
         .listSectionSpacing(.custom(.medium))
         .toolbarInfoButton(url: docsUrl)
         .navigationTitle(screen.title.text)
-        .copyToast(
-            copy: secretCopy,
-            isPresenting: $isPresentingCopyToast,
-        )
+        .copyToast($isPresentingCopyToast)
         .detectScreenshots(kind: secret.kind)
         .protectFromScreenRecording()
     }
@@ -94,7 +91,7 @@ public struct ShowSecretDataScene: View {
     }
 
     private func copy() {
-        isPresentingCopyToast = true
+        isPresentingCopyToast = secretCopy
     }
 
     private func onContinue() {

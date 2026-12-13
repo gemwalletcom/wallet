@@ -3,11 +3,8 @@ use std::sync::Arc;
 use primitives::{Asset, AssetId, Currency, Feature, Wallet};
 use swapper::{Quote, QuoteDataInput, QuoteRequest, SwapperError, SwapperProvider};
 
-use super::model::{GemSwapPairSelection, GemSwapSide};
-use super::rules;
 use super::session::GemSwapQuoteInput;
 use super::{GemSwapPairSuggestion, GemSwapProviderAnswer, GemSwapQuoteProviders, GemSwapService, GemSwapSession};
-use crate::models::custom_types::GemBigUint;
 use crate::models::list::GemInfoTopic;
 use crate::services::assets::GemAssetsService;
 use crate::services::balance::GemBalanceService;
@@ -93,14 +90,6 @@ impl GemSwapQuoteService {
         self.preferences.set_swap_slippage_bps(bps)
     }
 
-    pub fn select_pair_asset(&self, selection: GemSwapPairSelection, side: GemSwapSide, asset_id: AssetId) -> GemSwapPairSelection {
-        rules::select_pair_asset(selection, side, asset_id)
-    }
-
-    pub fn amount_for_percent(&self, available: GemBigUint, percent: u32) -> GemBigUint {
-        rules::amount_for_percent(&available, percent)
-    }
-
     pub async fn quote_providers(&self, input: GemSwapQuoteInput) -> Result<GemSwapQuoteProviders, SwapperError> {
         let request = &input.request;
         let (wallet, from_asset, to_asset) = self
@@ -160,6 +149,7 @@ mod tests {
     use swapper::testkit::MockSwapper;
     use swapper::{QuoteDataInput, SwapperProvider};
 
+    use super::super::rules;
     use super::super::session::GemSwapRequest;
     use super::super::testkit::SwapQuoteTestkit;
     use super::*;

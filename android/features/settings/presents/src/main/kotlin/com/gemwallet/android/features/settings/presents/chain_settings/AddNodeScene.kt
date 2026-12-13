@@ -12,7 +12,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import com.gemwallet.android.AppUrl
 import com.gemwallet.android.features.qr_scanner.presents.QRScannerModal
 import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.GemTextField
@@ -31,9 +33,11 @@ import com.gemwallet.android.ui.localization.stringRes
 import com.gemwallet.android.ui.localization.text
 import com.gemwallet.android.ui.models.ListPosition
 import com.gemwallet.android.ui.models.buttonState
+import com.gemwallet.android.ui.open
 import com.gemwallet.android.ui.theme.Spacer16
 import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.QRScanType
+import uniffi.gemstone.DocsUrl
 import uniffi.gemstone.GemAddNodePhase
 import uniffi.gemstone.GemAddNodeViewState
 import uniffi.gemstone.GemNodeCheckRow
@@ -43,6 +47,7 @@ import uniffi.gemstone.chainRow
 @Composable
 internal fun AddNodeScene(chain: Chain, state: GemAddNodeViewState, url: MutableState<String>, onAction: (AddNodeAction) -> Unit) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     var isShowQRScan by rememberSaveable { mutableStateOf(false) }
     val phase = state.phase
 
@@ -82,6 +87,7 @@ internal fun AddNodeScene(chain: Chain, state: GemAddNodeViewState, url: Mutable
                 message = it.error.text(context),
                 color = MaterialTheme.colorScheme.error,
                 position = ListPosition.Single,
+                onClick = { uriHandler.open(context, AppUrl.docs(DocsUrl.CustomNodeRefused)) },
             )
         }
         Spacer16()

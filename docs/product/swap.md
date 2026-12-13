@@ -169,7 +169,7 @@ A stablecoin is one on the official list, USDT, USDC, USDS, USDe, USD1, USDG and
 |---|---|---|
 | A token takes a fee when it moves | it gets no Uniswap or Pancake v2 quote and no Aerodrome classic quote | those quotes assume the pool receives the full amount, so the swap would fail its slippage check |
 | A Solana trade between two tokens routes through SOL on PumpSwap, Meteora or Raydium CPMM and AMM v4 | it goes as two swaps in one transaction, and the Minimum Receive still holds | these pools cannot pass one pool's output into the next |
-| A wallet's first PumpSwap trade | about `0.0018 SOL` of rent on top of the network fee | it creates the wallet's pump.fun volume account |
+| A wallet's first PumpSwap trade | about `0.0007 SOL` of rent on top of the network fee | it creates the wallet's pump.fun volume account |
 | A Solana swap runs out of compute | it fails on chain and the network fee is spent | swaps are sent without the node's own check |
 | A Sui pair has no DeepBook pool, such as DEEP to WAL | DeepBook trades it in two pools through SUI or USDC, whichever pays more | |
 | The amount is below a DeepBook pool's smallest trade, such as 1 SUI to USDC | no DeepBook quote; if no other provider quotes, the minimum to pay shows, Gem's fee included | the pool would hand the coins back unswapped |
@@ -195,7 +195,7 @@ A stablecoin is one on the official list, USDT, USDC, USDS, USDe, USD1, USDG and
 | THORChain has not sent a payout on time | the time left counts to THORChain's next try from another vault, then to the payout | THORChain tries a payout no one sent again from another vault about every `30 minutes`, every `90 minutes` for a token on an EVM network |
 | THORChain refunds a swap | it stays in progress, its time left counting to the refund, and shows Refunded only once THORChain has sent the funds back | Refunded tells the user the funds are back in the wallet |
 | Near Intents with HyperCore | HyperCore spot USDC can be paid but not received | the provider pays HyperCore USDC into perps, apart from the wallet's spot balance |
-| A Hyperliquid spot swap | the Network Fee is in the token received: HYPE or UBTC when buying, USDC with Gem's fee when selling; no balance is needed for it | Hyperliquid takes the fee out of what the order receives, and Gem's fee only on sells |
+| A Hyperliquid spot swap | the Network Fee is in the token received: HYPE, UBTC, UETH or USOL when buying, USDC with Gem's fee when selling; no balance is needed for it | Hyperliquid takes the fee out of what the order receives, and Gem's fee only on sells |
 | A Hyperliquid spot swap in History | it shows Confirmed once the order fills, without the In Progress steps of a cross-chain swap | the order completes in its own action |
 | A Hyperliquid spot order would be worth under `10 USDC` once its size is rounded to the token's step, such as 10 USDC of HYPE | Amount too small before Confirm | Hyperliquid rejects orders under `10 USDC` |
 | HyperCore spot HYPE | it is the network's HYPE: one HYPE in the wallet, in swaps and in History | the HYPE spot token and the network coin are one balance |
@@ -223,7 +223,7 @@ A provider may only move funds into contracts the app ships for it. Before Confi
 | Relay, Chainflip, Near Intents, swaps.xyz | Bitcoin and other deposit-address swaps | Not bound: a deposit address made per swap | |
 | Mayan on Sui; Bridgers for TON tokens and XRP | | Not bound | |
 | DeDust, STON.fi | TON tokens | Not bound: the sender's own jetton wallet, which comes from the TON node | |
-| Hyperliquid | HYPE and UBTC against USDC | The pair's market, shipped with the app | |
+| Hyperliquid | HYPE, UBTC, UETH and USOL against USDC | The pair's market, shipped with the app | |
 | Hyperliquid | Any other pair | Not bound: the market comes from the Hyperliquid node | |
 | Uniswap family, Across, SunSwap, STON.fi, DeDust, Hyperion, Cetus, DeepBook, Stellar DEX, XRP Ledger DEX | All | Built on the device against shipped contracts | |
 

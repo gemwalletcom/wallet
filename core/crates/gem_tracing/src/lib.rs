@@ -90,8 +90,13 @@ impl std::fmt::Display for DurationMs {
     }
 }
 
+fn format_value(value: &dyn std::fmt::Display) -> String {
+    let value = value.to_string();
+    if value.contains(char::is_whitespace) || value.contains('"') { format!("{value:?}") } else { value }
+}
+
 fn format_fields(fields: &[(&str, &dyn std::fmt::Display)]) -> String {
-    fields.iter().map(|(key, value)| format!("{key}={value}")).collect::<Vec<_>>().join(" ")
+    fields.iter().map(|(key, value)| format!("{key}={}", format_value(*value))).collect::<Vec<_>>().join(" ")
 }
 
 fn with_fields(message: &str, fields: &[(&str, &dyn std::fmt::Display)]) -> String {
@@ -112,7 +117,7 @@ pub fn warn_fields_impl(message: &str, fields: &[(&str, &dyn std::fmt::Display)]
 }
 
 pub fn error_with_fields_impl<E: std::error::Error + ?Sized>(message: &str, error: &E, fields: &[(&str, &dyn std::fmt::Display)]) {
-    write_line(Level::Error, &format!("{} error={error}", with_fields(message, fields)));
+    write_line(Level::Error, &format!("{} error={}", with_fields(message, fields), format_value(&error)));
 }
 
 #[macro_export]
@@ -211,5 +216,12 @@ mod tests {
     fn test_with_fields() {
         assert_eq!(with_fields("synced", &[]), "synced");
         assert_eq!(with_fields("synced", &[("chain", &"ethereum"), ("count", &3)]), "synced chain=ethereum count=3");
+        assert_eq!(
+            with_fields(
+                "failed",
+                &[("error", &"Server error"), ("reason", &"status=429"), ("detail", &r#"say "hi""#), ("duration", &DurationMs(Duration::from_secs(90)))]
+            ),
+            r#"failed error="Server error" reason=status=429 detail="say \"hi\"" duration="1m 30s""#
+        );
     }
 }

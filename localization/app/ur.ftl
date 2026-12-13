@@ -227,6 +227,7 @@ errors_invalid_request = یہ درخواست غلط ہے اور مکمل نہی�
 errors_invalid_url = غلط URL
 errors_error_occurred = ایک خرابی پیش آگئی!
 errors_invalid_network_id = غلط نیٹ ورک ID
+errors_node_out_of_sync = نوڈ نیٹ ورک سے پیچھے ہے اور غلط ڈیٹا دکھا سکتا ہے
 errors_error = خرابی
 errors_cancelled = منسوخ کر دیا گیا
 errors_connections_user_cancelled = صارف نے منسوخ کر دیا

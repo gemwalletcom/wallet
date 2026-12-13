@@ -227,6 +227,7 @@ errors_invalid_request = 此請求無效，無法完成。
 errors_invalid_url = 無效的網址
 errors_error_occurred = 出錯了！
 errors_invalid_network_id = 無效的網路ID
+errors_node_out_of_sync = 節點落後於網路，可能顯示錯誤的資料
 errors_error = 錯誤
 errors_cancelled = 已取消
 errors_connections_user_cancelled = 使用者已取消

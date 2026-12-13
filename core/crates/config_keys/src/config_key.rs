@@ -97,7 +97,6 @@ pub enum ConfigKey {
     TransactionsNotificationsBatchSize,
     TransactionsSwapMaxOutputToInputValue,
     TransactionsSwapMaxInputToOutputValue,
-    SubscriptionAddressStatusCacheDuration,
 
     AlerterPriceAlertsTimer,
     AlerterPriceAlertsCooldown,
@@ -304,7 +303,6 @@ impl ConfigKey {
             Self::TransactionsNotificationsBatchSize => "10",
             Self::TransactionsSwapMaxOutputToInputValue => "2",
             Self::TransactionsSwapMaxInputToOutputValue => "2",
-            Self::SubscriptionAddressStatusCacheDuration => "15m",
             Self::AlerterPriceAlertsTimer => "60s",
             Self::AlerterPriceAlertsCooldown => "24h",
             Self::AlerterPriceAlertsThreshold => "5.0",

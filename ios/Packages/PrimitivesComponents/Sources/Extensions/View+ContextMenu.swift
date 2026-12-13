@@ -36,12 +36,12 @@ private struct ContextMenuItems: View {
     @ViewBuilder
     private func build(_ item: ContextMenuItemType) -> some View {
         switch item {
-        case let .copy(title, value, expirationTime, onCopied):
+        case let .copy(title, value, onCopied):
             ContextMenuItem(
                 title: title ?? Localized.Common.copy,
                 systemImage: SystemImage.copy,
             ) {
-                Clipboard.copy(value, expirationTime: expirationTime)
+                Clipboard.copy(value, expirationTime: nil)
                 onCopied?(value)
             }
         case let .pin(isPinned, onPin):

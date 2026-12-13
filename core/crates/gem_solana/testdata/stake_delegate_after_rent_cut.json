@@ -1,0 +1,95 @@
+{
+  "result": {
+    "blockTime": 1796972376,
+    "meta": {
+      "err": null,
+      "fee": 25000,
+      "preBalances": [
+        2005427971,
+        0,
+        1,
+        3000010000,
+        1,
+        1141440,
+        960480,
+        1169280,
+        1009200,
+        114979200
+      ],
+      "postBalances": [
+        5402971,
+        2000000000,
+        1,
+        3000010000,
+        1,
+        1141440,
+        960480,
+        1169280,
+        1009200,
+        114979200
+      ],
+      "preTokenBalances": [],
+      "postTokenBalances": []
+    },
+    "slot": 480110348,
+    "transaction": {
+      "message": {
+        "accountKeys": [
+          "6WW56fRGAZC5LPZCsgijCHmzpfzc5JdoAZCE52Vz2Nep",
+          "6BKkobK1HAPJMBsqsxEn61HR4yXCBYnCC1qcuBScGSR4",
+          "11111111111111111111111111111111",
+          "BbM5kJgrwEj3tYFfBPnjcARB54wDUHkXmLUTkazUmt2x",
+          "ComputeBudget111111111111111111111111111111",
+          "Stake11111111111111111111111111111111111111",
+          "StakeConfig11111111111111111111111111111111",
+          "SysvarC1ock11111111111111111111111111111111",
+          "SysvarRent111111111111111111111111111111111",
+          "SysvarStakeHistory1111111111111111111111111"
+        ],
+        "instructions": [
+          {
+            "accounts": [],
+            "data": "HMypLP",
+            "programIdIndex": 4
+          },
+          {
+            "accounts": [],
+            "data": "3Sy41WEwNLnT",
+            "programIdIndex": 4
+          },
+          {
+            "accounts": [
+              0,
+              1
+            ],
+            "data": "96rjTUTLexvWUtTnHqUurDjqUJnaHSEtmzV9hXggJVhaaSTbSCfoiB6eLk2LU5uhAaNFTq7Gu5GM14u6BS2sKGLPyMhmoUFAFcpkZpTVfhvjoZrzp7uCoD1s66EBURn9y2rPXskkxifDuqoMt68WgoF8K5LtcYR5pCG935",
+            "programIdIndex": 2
+          },
+          {
+            "accounts": [
+              1,
+              8
+            ],
+            "data": "1111GNHkVbXsvhYydsZyVun2unC5aAPpX6hnr7bmk7F1WKT9WBaRJkZXqB1wXeW6Kc4TdRPzsWxX4YQzLu58MKTZ1Ja4LbYbmef9cygFHgFu96Mehz6PiCwCQf9g7y1yMaefLhA1pHhMX6Y7zG5mXwrgqvLVM",
+            "programIdIndex": 5
+          },
+          {
+            "accounts": [
+              1,
+              3,
+              7,
+              9,
+              6,
+              0
+            ],
+            "data": "3xyZh",
+            "programIdIndex": 5
+          }
+        ]
+      },
+      "signatures": [
+        "4yMuyUPD9Lexr7sQAVwsAG2LkoJcvKBqspMZ32h7U9prC7PzfapHWwbDCHZeh8zd5beev95BNrC493svUQbqDAsK"
+      ]
+    }
+  }
+}

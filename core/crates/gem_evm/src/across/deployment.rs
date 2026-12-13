@@ -126,7 +126,7 @@ impl AcrossDeployment {
             (Chain::Optimism, vec![OPTIMISM_USDT_ASSET_ID.clone(), OPTIMISM_USDC_ASSET_ID.clone(), OPTIMISM_WETH_ASSET_ID.clone()]),
             (Chain::Polygon, vec![POLYGON_USDC_ASSET_ID.clone(), POLYGON_USDT_ASSET_ID.clone(), POLYGON_WETH_ASSET_ID.clone()]),
             (Chain::Arbitrum, vec![ARBITRUM_USDT_ASSET_ID.clone(), ARBITRUM_USDC_ASSET_ID.clone(), ARBITRUM_WETH_ASSET_ID.clone()]),
-            (Chain::Base, vec![BASE_WETH_ASSET_ID.clone(), BASE_USDC_ASSET_ID.clone()]),
+            (Chain::Base, vec![BASE_WETH_ASSET_ID.clone(), BASE_USDC_ASSET_ID.clone(), BASE_USDT_ASSET_ID.clone()]),
             (Chain::AvalancheC, vec![AVALANCHE_USDC_ASSET_ID.clone(), AVALANCHE_USDT_ASSET_ID.clone()]),
             (Chain::Hyperliquid, vec![HYPEREVM_USDC_ASSET_ID.clone(), HYPEREVM_USDT_ASSET_ID.clone()]),
             (Chain::Linea, vec![LINEA_USDT_ASSET_ID.clone(), LINEA_WETH_ASSET_ID.clone(), LINEA_USDC_E_ASSET_ID.clone()]),
@@ -212,9 +212,10 @@ impl AcrossDeployment {
             &LINEA_USDC_E_ASSET_ID,
             &WORLD_USDC_E_ASSET_ID,
         ];
-        let usdt: [&AssetId; 12] = [
+        let usdt: [&AssetId; 13] = [
             &ARBITRUM_USDT_ASSET_ID,
             &AVALANCHE_USDT_ASSET_ID,
+            &BASE_USDT_ASSET_ID,
             &ETHEREUM_USDT_ASSET_ID,
             &LINEA_USDT_ASSET_ID,
             &OPTIMISM_USDT_ASSET_ID,

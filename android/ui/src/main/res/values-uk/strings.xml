@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">Недійсний URL</string>
   <string name="errors_error_occurred">Виникла помилка!</string>
   <string name="errors_invalid_network_id">Неправильний ідентифікатор мережі</string>
+  <string name="errors_node_out_of_sync">Вузол відстає від мережі й може показувати неправильні дані</string>
   <string name="errors_error">Помилка</string>
   <string name="errors_cancelled">Скасовано</string>
   <string name="errors_connections_user_cancelled">Скасовано користувачем</string>

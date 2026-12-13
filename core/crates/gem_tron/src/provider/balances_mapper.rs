@@ -60,7 +60,7 @@ pub fn map_staking_balance(account: &TronAccount, reward: &TronReward, usage: &T
 }
 
 pub fn map_balance_staking(account: &TronAccount, reward: &TronReward, usage: &TronAccountUsage) -> Result<AssetBalance, Box<dyn Error + Sync + Send>> {
-    if account.is_staking() {
+    if account.is_staking() || reward.reward > 0 {
         map_staking_balance(account, reward, usage)
     } else {
         let metadata = map_metadata_from_usage(usage, 0);
@@ -371,6 +371,10 @@ mod tests {
         assert_eq!(metadata.bandwidth_available, 500);
         assert_eq!(metadata.bandwidth_total, 600);
         assert_eq!(metadata.votes, 0);
+
+        let balance = map_balance_staking(&account, &TronReward { reward: 7 }, &usage).unwrap();
+
+        assert_eq!(balance.balance.rewards, BigUint::from(7u32), "rewards stay after every unstake is withdrawn");
     }
 
     #[test]

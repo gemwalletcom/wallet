@@ -374,7 +374,7 @@ class StreamObserverServiceTest {
         var activeConnections = 0
             private set
 
-        override val connectionLatency: Duration? = null
+        override suspend fun ping(): Duration? = null
 
         override val isConnected: Boolean
             get() = activeConnections > 0

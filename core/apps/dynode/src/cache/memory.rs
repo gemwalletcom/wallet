@@ -360,7 +360,7 @@ mod tests {
         let config: ChainTypesConfig = serde_json::from_value(serde_json::json!({
                 "ethereum": {
                     "cache": [
-                        { "rpc_method": "eth_blockNumber", "ttl": "1m" }
+                        { "call": "eth_blockNumber", "ttl": "1m" }
                     ],
                     "contracts": {
                         "methods": [{

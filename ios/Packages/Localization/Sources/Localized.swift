@@ -452,6 +452,8 @@ public enum Localized {
     public static let noInternetConnection = Localized.tr("Localizable", "errors.no_internet_connection", fallback: "No internet connection")
     /// No service connection
     public static let noServiceConnection = Localized.tr("Localizable", "errors.no_service_connection", fallback: "No service connection")
+    /// This node is behind the network and may show wrong data
+    public static let nodeOutOfSync = Localized.tr("Localizable", "errors.node_out_of_sync", fallback: "This node is behind the network and may show wrong data")
     /// Not Supported
     public static let notSupported = Localized.tr("Localizable", "errors.not_supported", fallback: "Not Supported")
     /// This device does not support QR code scanning. You can only select QR code image from library.

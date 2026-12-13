@@ -356,10 +356,9 @@ impl TransactionJobs {
 impl Services {
     pub async fn alerter_jobs(&self, stream_producer: StreamProducer) -> Result<AlerterJobs, Box<dyn Error + Send + Sync>> {
         let config = self.config();
-        let cacher = self.cacher().await?;
         Ok(AlerterJobs {
             database: self.database(),
-            throttle: cacher.clone(),
+            throttle: self.cacher().await?,
             price_alert_client: self.price_alerts(),
             chain_providers: Arc::new(self.chain_providers(&service_user_agent("daemon", Some("stake_rewards")))),
             stake_rewards_config: StakeRewardsConfig {
@@ -368,7 +367,7 @@ impl Services {
             },
             config,
             stream_producer: Arc::new(stream_producer),
-            subscription_lookup: self.subscription_lookup(cacher),
+            subscription_lookup: self.subscription_lookup(),
         })
     }
 
@@ -405,10 +404,9 @@ impl Services {
 
     pub async fn perpetual_jobs(&self, stream_producer: StreamProducer) -> Result<PerpetualJobs, Box<dyn Error + Send + Sync>> {
         let config = self.config();
-        let cacher = self.cacher().await?;
         Ok(PerpetualJobs {
             repository: Arc::new(PerpetualsPostgresRepository::new(self.database())),
-            addresses: cacher.clone(),
+            addresses: self.cacher().await?,
             providers: Arc::new(self.chain_providers(&service_user_agent("daemon", Some("perpetual_observer")))),
             classifier_config: PerpetualPositionClassifierConfig {
                 trigger_bps: config.get_i64(ConfigKey::PerpetualPriorityTriggerBps).await?,
@@ -417,7 +415,7 @@ impl Services {
             },
             config,
             stream_producer: Arc::new(stream_producer),
-            subscription_lookup: self.subscription_lookup(cacher),
+            subscription_lookup: self.subscription_lookup(),
         })
     }
 

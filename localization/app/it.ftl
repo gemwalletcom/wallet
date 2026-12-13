@@ -227,6 +227,7 @@ errors_invalid_request = Questa richiesta non è valida e non può essere comple
 errors_invalid_url = URL non valido
 errors_error_occurred = Si è verificato un errore!
 errors_invalid_network_id = ID di rete non valido
+errors_node_out_of_sync = Il nodo è indietro rispetto alla rete e può mostrare dati errati
 errors_error = Errore
 errors_cancelled = Annullato
 errors_connections_user_cancelled = Annullato dall'utente

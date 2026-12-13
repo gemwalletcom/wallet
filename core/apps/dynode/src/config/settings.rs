@@ -67,7 +67,7 @@ pub struct ChainsConfig {
     #[serde(default)]
     pub cache: CacheConfig,
     #[serde(default)]
-    pub chain_types: ChainTypesConfig,
+    pub types: ChainTypesConfig,
     pub monitoring: MonitoringConfig,
     pub retry: RetryConfig,
     pub request: RequestConfig,

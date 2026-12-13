@@ -13,7 +13,6 @@ class StreamConnectionTest {
     fun latencyAsksForAFreshPing() = runTest {
         val connection = object : WebSocketConnectable {
             override val isConnected: Boolean = true
-            override val connectionLatency: Duration = Duration.ofMillis(10)
             override suspend fun ping(): Duration = Duration.ofMillis(80)
             override fun connect(): Flow<WebSocketEvent> = emptyFlow()
             override suspend fun send(message: String): Boolean = true

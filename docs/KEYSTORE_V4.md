@@ -187,11 +187,16 @@ stateDiagram-v2
 
 ## Keystore-Internal Signing
 
-Routine signing runs inside Rust. The decrypted key never crosses the UniFFI/JNI boundary, and neither do these signing methods: Core's own services pass the keystore id, chain, prepared input, and password bytes, and receive only signatures.
+Routine signing runs inside Rust. The decrypted key never crosses the UniFFI/JNI boundary, and neither do these signing methods: Core's own services pass the keystore id, the wallet's account, prepared input, and password bytes, and receive only signatures.
 
-- `GemKeystore.sign(keystore_id, chain, input, password) -> [signature]`: loads the key internally, routes by transaction input type (transfer, token transfer, swap, stake, token approval, perpetual, account action, data, etc.), signs, and returns signatures. Multi-signature chains return more than one.
-- `GemKeystore.sign_auth(keystore_id, chain, hash, password) -> signature`: signs a device / WalletConnect auth hash.
-- `MessageSigner.sign_with_keystore(keystore, keystore_id, password) -> signature`: typed/personal message signing, selected by `signType` (EIP-191, EIP-712, SIWE, Sui/Ton/Tron personal, base58).
+- `GemKeystore.sign(keystore_id, account, input, password) -> [signature]`: loads the key internally, routes by transaction input type (transfer, token transfer, swap, stake, token approval, perpetual, account action, data, etc.), signs, and returns signatures. Multi-signature chains return more than one.
+- `GemKeystore.sign_auth(keystore_id, account, hash, password) -> signature`: signs a device / WalletConnect auth hash.
+- `MessageSigner.sign_with_keystore(keystore, keystore_id, account, password) -> signature`: typed/personal message signing, selected by `signType` (EIP-191, EIP-712, SIWE, Sui/Ton/Tron personal, base58).
+
+Which key signs for an account of a recovery phrase (`derive_private_key_from_mnemonic` in `gem_derivation`; signing and private-key export share it):
+
+- The key at the network's default derivation path. The account says which network; its recorded `derivation_path` is not used, because every phrase account has always been derived at the default path and old rows can carry another label: Android recorded Solana's coin path `m/44'/501'/0'` while deriving the address and the key at `m/44'/501'/0'/0'`.
+- A wallet imported as a private key has one key and signs with it for its account.
 
 Boundaries:
 

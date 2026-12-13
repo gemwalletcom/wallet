@@ -404,6 +404,7 @@ pub fn warning_rows(warnings: &[SimulationWarning]) -> Vec<GemListRow> {
                 title: kind.title(warning.severity),
                 message: warning.message.clone().map(|text| GemLocalizedText::Text { text }).or_else(|| kind.default_message(warning.severity)),
                 kind: notice_kind(warning.severity),
+                info: None,
             })
         })
         .collect()
@@ -455,6 +456,7 @@ mod tests {
             title,
             message,
             kind: GemNoticeKind::Warning,
+            info: None,
         };
         let unlimited = notice(GemListRowTitle::UnlimitedApproval, Some(GemLocalizedText::UnlimitedApprovalWarning));
 
@@ -470,11 +472,13 @@ mod tests {
                     title: GemListRowTitle::SuspiciousAddress,
                     message: Some(GemLocalizedText::SuspiciousAddressDescription),
                     kind: GemNoticeKind::Error,
+                    info: None,
                 },
                 GemListRow::Notice {
                     title: GemListRowTitle::Error,
                     message: Some(GemLocalizedText::Text { text: "Chain ID mismatch".to_string() }),
                     kind: GemNoticeKind::Error,
+                    info: None,
                 },
             ]
         );
@@ -492,6 +496,7 @@ mod tests {
                 title: GemListRowTitle::Error,
                 message: Some(GemLocalizedText::ErrorOccurred),
                 kind: GemNoticeKind::Error,
+                info: None,
             }]
         );
         let low = SimulationWarning {
@@ -505,6 +510,7 @@ mod tests {
                 title: GemListRowTitle::Warning,
                 message: None,
                 kind: GemNoticeKind::Warning,
+                info: None,
             }]
         );
     }

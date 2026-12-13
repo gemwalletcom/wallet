@@ -227,6 +227,7 @@ errors_invalid_request = Wannan buƙatar ba ta da inganci kuma ba za a iya kamma
 errors_invalid_url = URL mara inganci
 errors_error_occurred = An sami kuskure!
 errors_invalid_network_id = ID na hanyar sadarwa mara inganci
+errors_node_out_of_sync = Node ɗin yana baya da cibiyar sadarwa kuma yana iya nuna bayanan da ba daidai ba
 errors_error = Kuskure
 errors_cancelled = An soke
 errors_connections_user_cancelled = Mai amfani ya soke

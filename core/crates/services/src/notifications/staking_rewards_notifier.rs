@@ -9,6 +9,7 @@ use gem_tracing::info_with_fields;
 use localizer::LanguageLocalizer;
 use num_bigint::BigUint;
 use number_formatter::{BigNumberFormatter, ValueFormatter, ValueStyle};
+use primitives::chain_config::RewardsClaim;
 use primitives::{Asset, Chain, DateTime, DelegationBase, DeviceSubscription, TransactionType};
 use push_notification::{GorushNotification, PushNotification};
 use streamer::{NotificationsPayload, StreamProducerQueue};
@@ -82,7 +83,10 @@ impl StakingRewardsNotifier {
         let delegations = self.chain_providers.get_staking_delegations(chain, address.to_string()).await?;
 
         let total_staked = DelegationBase::total_active_balance(&delegations);
-        let total_rewards = DelegationBase::total_active_rewards(&delegations);
+        let total_rewards = match chain.stake_config().and_then(|config| config.rewards_claim) {
+            Some(RewardsClaim::Account) => self.chain_providers.get_balance_staking(chain, address.to_string()).await?.map(|balance| balance.balance.rewards).unwrap_or_default(),
+            Some(RewardsClaim::Validator | RewardsClaim::AllValidators) | None => DelegationBase::total_active_rewards(&delegations),
+        };
         if total_staked == BigUint::from(0u32) || total_rewards == BigUint::from(0u32) {
             return Ok(false);
         }

@@ -200,7 +200,7 @@ mod tests {
                 ..Url::mock("https://${HOST}/rpc")
             }],
             overrides: Some(vec![Override {
-                rpc_method: Some("eth_chainId".to_string()),
+                call: Some("eth_chainId".to_string()),
                 path: None,
                 url: "https://${HOST}/override".to_string(),
                 headers: Some(HashMap::from([("Drpc-Key".to_string(), "${KEY}".to_string())])),
@@ -256,6 +256,7 @@ mod tests {
             ("PORT".to_string(), "8080".to_string()),
             ("METRICS_SOURCE".to_string(), "parser".to_string()),
             ("CHAINS_CARDANO_URL".to_string(), "https://credential.example.invalid".to_string()),
+            ("RETRY_ATTEMPTS".to_string(), "5".to_string()),
         ])));
         let (config, chains) = load_files(&directory.join("config.yml"), source).unwrap();
         let chain_settings = config.chains.as_ref().unwrap();
@@ -264,6 +265,7 @@ mod tests {
         assert_eq!(config.metrics.source, "parser");
         assert_eq!(chain_settings.request.timeout, Duration::from_secs(9));
         assert_eq!(route_settings.request.timeout, Duration::from_secs(9));
+        assert_eq!(chain_settings.retry.attempts, 5);
         assert_eq!(chain_settings.request.limit, 32 * 1024 * 1024);
         assert_eq!(chain_settings.cache.memory.max, 1024 * 1024);
         assert_eq!(route_settings.cache.memory.max, 64_000_000);

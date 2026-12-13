@@ -199,7 +199,7 @@ mod tests {
 #[cfg(all(test, feature = "swap_integration_tests"))]
 mod swap_integration_tests {
     use super::*;
-    use crate::bridgers::testkit::{TEST_EVM_WALLET, TEST_XRP_WALLET, mock_base_usdc_to_ton_usdt_request, mock_ton_to_bsc_usdt_request, mock_ton_usdt_to_bsc_usdt_request, mock_xrp_to_bsc_usdt_request};
+    use crate::bridgers::testkit::{TEST_EVM_WALLET, TEST_XRP_WALLET, mock_arc_to_bsc_usdt_request, mock_base_usdc_to_ton_usdt_request, mock_ton_to_bsc_usdt_request, mock_ton_usdt_to_bsc_usdt_request, mock_xrp_to_bsc_usdt_request};
     use gem_reqwest::NativeProvider;
     use primitives::{Chain, TransactionSwapMetadata, TransactionSwapReferralFee, asset_constants::TON_USDT_ASSET_ID};
 
@@ -208,7 +208,7 @@ mod swap_integration_tests {
         let rpc_provider = Arc::new(NativeProvider::default());
         let provider = Bridgers::new(rpc_provider);
 
-        for request in [mock_base_usdc_to_ton_usdt_request(), mock_ton_to_bsc_usdt_request(), mock_xrp_to_bsc_usdt_request()] {
+        for request in [mock_base_usdc_to_ton_usdt_request(), mock_ton_to_bsc_usdt_request(), mock_xrp_to_bsc_usdt_request(), mock_arc_to_bsc_usdt_request()] {
             let quote = provider.get_quote(&request).await?;
             let data = provider.get_quote_data(&quote, QuoteDataInput::None).await?;
             (&provider as &dyn Swapper).verify_contracts(&quote, &data)?;

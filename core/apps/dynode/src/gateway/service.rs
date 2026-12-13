@@ -79,7 +79,7 @@ impl Gateway {
     }
 
     pub(crate) async fn forward(&self, method: Method, uri: &str, headers: &HeaderMap, body: Bytes) -> Result<ProxyResponse, ErrorBody> {
-        let route_match = match match_route(&self.routes, &method, uri) {
+        let route_match = match match_route(&self.routes, &method, uri, &body) {
             Ok(route_match) => route_match,
             Err(error) => {
                 let (status, reason, message) = match error {

@@ -26,7 +26,8 @@ flowchart LR
 | A TON address is marked for testnet or names a workchain other than 0 or -1 | "Invalid address" wherever an address is typed, pasted or scanned | sending on mainnet to an address meant elsewhere can strand the funds |
 | The recipient is one of the user's own wallets or a contact | Confirm shows its name alone; a tap shows the address | the user gave that name |
 | The recipient has any other name, such as `vitalik.eth` | the name with the short address beside it | a name the user did not give could imitate another address |
-| The recipient is flagged | "Suspicious address" with one line on why, under the amount; Confirm stays disabled | |
+| The recipient is flagged | "Suspicious address" with one line on why, under the amount; Confirm stays disabled and tapping the warning opens its explanation again | retrying would only find the same flag |
+| The token sent or swapped is flagged and the recipient is not | "Suspicious Asset" under the amount; Confirm stays disabled and tapping the warning opens its explanation again | the warning names what was flagged; a swap within one network is checked on the token it receives as well as the one it pays |
 | An XRP recipient's account requires a destination tag and none is entered | the required memo explanation | the account says so on the ledger, and the network refuses a payment to it without one |
 | The balance can't cover the amount and the Network Fee, on any network | Insufficient Balance | the user sees what to fix, never a network error |
 | A pending send has spent Bitcoin-family coins the wallet still shows | Confirm counts only the coins left unspent: Insufficient Balance when they can't cover the amount and the Network Fee, and Max sends what they hold less the fee; the Network Fee options stay open | the balance updates only when the network confirms, but only unspent coins can be signed |

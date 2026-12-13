@@ -19,7 +19,6 @@ mod price;
 mod price_metadata;
 mod rate_limit;
 mod scan_safe;
-mod subscription_address;
 mod swap_vault_address;
 mod throttle;
 
@@ -33,6 +32,5 @@ pub use markets::MarketsCacher;
 pub use price::{PriceCacher, price_channel};
 pub use rate_limit::{GLOBAL_RATE_LIMIT_SCOPE, RateLimitCacher};
 pub use scan_safe::SafeScanTarget;
-pub use subscription_address::SubscriptionAddressCacher;
 pub use swap_vault_address::SwapVaultAddressKind;
 pub use throttle::ThrottledTask;

@@ -21,9 +21,9 @@ impl<C: Client> ChainStaking for TronProvider<C> {
     }
 
     async fn get_staking_delegations(&self, address: String) -> Result<Vec<DelegationBase>, Box<dyn Error + Sync + Send>> {
-        let (account, reward, witnesses) = futures::try_join!(self.get_account(&address), self.get_reward(&address), self.get_witnesses_list())?;
+        let (account, witnesses) = futures::try_join!(self.get_account(&address), self.get_witnesses_list())?;
 
-        Ok(map_staking_delegations(account, reward, &witnesses, DateTime::now()))
+        Ok(map_staking_delegations(account, &witnesses, DateTime::now()))
     }
 }
 

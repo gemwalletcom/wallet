@@ -15,6 +15,10 @@ pub struct JsonRpcCall {
 }
 
 impl JsonRpcCall {
+    fn items(&self) -> usize {
+        self.params.get(0).and_then(Value::as_array).map_or(1, |items| items.len().max(1))
+    }
+
     pub fn cache_key(&self, host: &str, path: &str) -> String {
         cache::digest(&[host.as_bytes(), b"POST", path.as_bytes(), self.method.as_bytes(), &serde_json::to_vec(&self.params).unwrap_or_default()])
     }
@@ -132,7 +136,20 @@ impl RequestType {
     }
 
     pub fn get_methods_list(&self) -> String {
-        self.get_methods_for_metrics().join(",")
+        let mut methods = match self {
+            Self::JsonRpc(JsonRpcRequest::Single(call)) => vec![(call.method.as_str(), call.items())],
+            Self::JsonRpc(JsonRpcRequest::Batch(calls)) => calls.iter().map(|call| (call.method.as_str(), call.items())).collect(),
+            Self::Regular { path, .. } => vec![(path.as_str(), 1)],
+        };
+        methods.sort();
+        methods
+            .chunk_by(|left, right| left.0 == right.0)
+            .map(|group| match group.iter().map(|(_, items)| items).sum::<usize>() {
+                1 => group[0].0.to_string(),
+                items => format!("{}({items})", group[0].0),
+            })
+            .collect::<Vec<_>>()
+            .join(",")
     }
 
     pub fn cache_key(&self, host: &str) -> Option<String> {
@@ -202,6 +219,39 @@ mod tests {
             }
             _ => panic!("Expected batch request"),
         }
+    }
+
+    #[test]
+    fn test_methods_list_groups_repeated_methods() {
+        let batch = r#"[
+            {"jsonrpc":"2.0","method":"eth_call","params":[],"id":1},
+            {"jsonrpc":"2.0","method":"eth_getBalance","params":[],"id":2},
+            {"jsonrpc":"2.0","method":"eth_call","params":[],"id":3}
+        ]"#;
+
+        assert_eq!(RequestType::from_request("POST", "/".to_string(), Bytes::from(batch)).get_methods_list(), "eth_call(2),eth_getBalance");
+    }
+
+    #[test]
+    fn test_methods_list_counts_items_of_a_list_parameter() {
+        let request = |body: &str| RequestType::from_request("POST", "/".to_string(), Bytes::from(body.to_string())).get_methods_list();
+
+        assert_eq!(request(r#"{"jsonrpc":"2.0","method":"getMultipleAccounts","params":[["a","b","c"],{"encoding":"base64"}],"id":1}"#), "getMultipleAccounts(3)");
+        assert_eq!(request(r#"{"jsonrpc":"2.0","method":"getMultipleAccounts","params":[["a"]],"id":1}"#), "getMultipleAccounts");
+        assert_eq!(
+            request(r#"{"jsonrpc":"2.0","method":"getProgramAccounts","params":["Stake11111111111111111111111111111111111111",{}],"id":1}"#),
+            "getProgramAccounts"
+        );
+        assert_eq!(request(r#"{"jsonrpc":"2.0","method":"eth_call","params":[{"to":"0x1"},"latest"],"id":1}"#), "eth_call");
+        assert_eq!(request(r#"{"jsonrpc":"2.0","method":"getRecentPrioritizationFees","params":[[]],"id":1}"#), "getRecentPrioritizationFees");
+        assert_eq!(
+            request(r#"[{"jsonrpc":"2.0","method":"getTokenAccountsByOwner","params":["a",{"programId":"b"}],"id":1},{"jsonrpc":"2.0","method":"getTokenAccountsByOwner","params":["a",{"programId":"c"}],"id":2}]"#),
+            "getTokenAccountsByOwner(2)"
+        );
+        assert_eq!(
+            request(r#"[{"jsonrpc":"2.0","method":"getSignatureStatuses","params":[["a","b"]],"id":1},{"jsonrpc":"2.0","method":"getSignatureStatuses","params":[["c"]],"id":2}]"#),
+            "getSignatureStatuses(3)"
+        );
     }
 
     #[test]

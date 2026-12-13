@@ -227,6 +227,7 @@ errors_invalid_request = To żądanie jest nieprawidłowe i nie można go ukońc
 errors_invalid_url = nieprawidłowy URL
 errors_error_occurred = Wystąpił błąd!
 errors_invalid_network_id = Nieprawidłowy identyfikator sieci
+errors_node_out_of_sync = Węzeł jest w tyle za siecią i może pokazywać nieprawidłowe dane
 errors_error = Błąd
 errors_cancelled = Anulowano
 errors_connections_user_cancelled = Anulowane przez użytkownika

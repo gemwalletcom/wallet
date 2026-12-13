@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">URL không hợp lệ</string>
   <string name="errors_error_occurred">Đã xảy ra lỗi!</string>
   <string name="errors_invalid_network_id">ID mạng không hợp lệ</string>
+  <string name="errors_node_out_of_sync">Nút đang chậm hơn mạng và có thể hiển thị dữ liệu sai</string>
   <string name="errors_error">Lỗi</string>
   <string name="errors_cancelled">Đã hủy</string>
   <string name="errors_connections_user_cancelled">Người dùng đã hủy</string>

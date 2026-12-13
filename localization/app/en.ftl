@@ -421,6 +421,8 @@ errors_invalid_url = Invalid URL
 errors_error_occurred = An error occurred!
 # Used in error cards and validation UI for the invalid network id label.
 errors_invalid_network_id = Invalid Network ID
+# Add node screen error when the node's latest block is old or far behind the Gem Wallet Node, so its balances are not current.
+errors_node_out_of_sync = This node is behind the network and may show wrong data
 # Used in error cards and validation UI for the error label.
 errors_error = Error
 # Used in error cards and validation UI for the cancelled label.

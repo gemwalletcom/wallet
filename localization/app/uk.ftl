@@ -227,6 +227,7 @@ errors_invalid_request = Цей запит недійсний і не може �
 errors_invalid_url = Недійсний URL
 errors_error_occurred = Виникла помилка!
 errors_invalid_network_id = Неправильний ідентифікатор мережі
+errors_node_out_of_sync = Вузол відстає від мережі й може показувати неправильні дані
 errors_error = Помилка
 errors_cancelled = Скасовано
 errors_connections_user_cancelled = Скасовано користувачем

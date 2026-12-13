@@ -17,6 +17,7 @@ pub use model::{GemCollectibleAttribute, GemCollectibleAttributeValue, GemCollec
 pub use store::GemNftStore;
 
 use crate::api::{GemApiError, GemDeviceApiClient};
+use crate::services::wallet::rules::show_collections;
 use crate::services::wallet_session::GemWalletSessionService;
 
 #[derive(uniffi::Object)]
@@ -70,6 +71,12 @@ impl GemNftService {
     }
 
     pub async fn sync_wallet(&self, wallet_id: WalletId) -> Result<usize, GemServiceError> {
+        let Some(wallet) = self.session.get_wallet(wallet_id.clone()).await? else {
+            return Ok(0);
+        };
+        if !show_collections(wallet.wallet_type, &wallet.chains()) {
+            return Ok(0);
+        }
         let data = self.api.client.get_nft_assets(wallet_id.id()).await.map_err(GemApiError::from)?;
         let count = data.len();
         self.store.save_nfts(wallet_id, data).await?;
@@ -87,7 +94,9 @@ impl GemNftService {
 mod tests {
     use super::testkit::MemoryNftStore;
     use super::*;
-    use primitives::{NFTCollection, VerificationStatus};
+    use crate::services::asset_discovery::testkit::DiscoveryTestkit;
+    use crate::testkit::TestAlienProvider;
+    use primitives::{Chain, NFTCollection, VerificationStatus, Wallet};
     use std::sync::Mutex;
 
     #[test]
@@ -129,5 +138,16 @@ mod tests {
 
         assert_eq!(data.collection.name, "remote");
         assert_eq!(store.added.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn test_sync_wallet_skips_wallet_without_collections() {
+        let wallet = Wallet::mock_with_type(WalletType::Single, &[Chain::Bitcoin]);
+        let testkit = DiscoveryTestkit::with_provider(Arc::new(TestAlienProvider::with_status(503)), wallet.clone());
+
+        let count = futures::executor::block_on(testkit.nft.sync_wallet(wallet.id)).unwrap();
+
+        assert_eq!(count, 0);
+        assert!(!testkit.provider.requested_paths().iter().any(|path| path.contains("devices/nft-assets")));
     }
 }

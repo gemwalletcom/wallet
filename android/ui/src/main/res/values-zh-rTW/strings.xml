@@ -197,6 +197,7 @@
   <string name="errors_invalid_url">無效的網址</string>
   <string name="errors_error_occurred">出錯了！</string>
   <string name="errors_invalid_network_id">無效的網路ID</string>
+  <string name="errors_node_out_of_sync">節點落後於網路，可能顯示錯誤的資料</string>
   <string name="errors_error">錯誤</string>
   <string name="errors_cancelled">已取消</string>
   <string name="errors_connections_user_cancelled">使用者已取消</string>

@@ -227,6 +227,7 @@ errors_invalid_request = Bu istek geçersiz olduğundan tamamlanamıyor.
 errors_invalid_url = Geçersiz URL
 errors_error_occurred = Bir hata oluştu!
 errors_invalid_network_id = Geçersiz Ağ Kimliği
+errors_node_out_of_sync = Düğüm ağın gerisinde ve yanlış veriler gösterebilir
 errors_error = Hata
 errors_cancelled = İptal edildi
 errors_connections_user_cancelled = Kullanıcı iptal etti

@@ -127,8 +127,8 @@ impl Services {
             stream_producer: Arc::new(stream_producer),
             pusher: Pusher::new(self.notifications_repository()),
             config: self.config(),
-            vault_client: SwapVaultAddressClient::new(cacher.clone()),
-            subscription_lookup: self.subscription_lookup(cacher),
+            vault_client: SwapVaultAddressClient::new(cacher),
+            subscription_lookup: self.subscription_lookup(),
         })
     }
 

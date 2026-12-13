@@ -1,4 +1,4 @@
-use primitives::{AssetId, Chain, ChainAsset, Platform, StakeChain};
+use primitives::{AssetId, Chain, ChainAsset, Platform, StakeChain, VerificationStatus};
 
 use super::model::{GemInfoAction, GemInfoDescription, GemInfoImage, GemInfoSheet, GemInfoTitle};
 use crate::config::docs::DocsUrl;
@@ -84,6 +84,7 @@ pub fn sheet(topic: &GemInfoTopic, platform: Platform) -> GemInfoSheet {
             GemInfoImage::AssetStatus { status: *status },
             learn_more(DocsUrl::TokenVerification),
         ),
+        GemInfoTopic::MaliciousTransaction => info_sheet(GemInfoTitle::MaliciousTransaction, GemInfoDescription::MaliciousTransaction, GemInfoImage::Logo, None),
         GemInfoTopic::ExistingWalletImported { name } => info_sheet(GemInfoTitle::WalletName { name: name.clone() }, GemInfoDescription::ExistingWalletImported, GemInfoImage::Logo, Some(GemInfoAction::Continue)),
     }
 }
@@ -113,7 +114,8 @@ pub fn confirm_error_sheet(info: &GemConfirmErrorInfo, platform: Platform) -> Ge
             },
             Some(GemInfoAction::LearnMore { url: DocsUrl::Dust.url_for(platform) }),
         ),
-        GemConfirmErrorSheet::Malicious => info_sheet(GemInfoTitle::MaliciousTransaction, description, GemInfoImage::Logo, None),
+        GemConfirmErrorSheet::Malicious => sheet(&GemInfoTopic::MaliciousTransaction, platform),
+        GemConfirmErrorSheet::SuspiciousAsset => sheet(&GemInfoTopic::AssetStatus { status: VerificationStatus::Suspicious }, platform),
         GemConfirmErrorSheet::MemoRequired { .. } => info_sheet(GemInfoTitle::Warning, description, GemInfoImage::Logo, None),
     }
 }
@@ -290,5 +292,12 @@ mod tests {
 
         assert_eq!(swap.image, GemInfoImage::SwapProvider { provider: SwapProvider::NearIntents });
         assert_eq!(dust.action, Some(GemInfoAction::LearnMore { url: DocsUrl::Dust.url_for(Platform::IOS) }));
+    }
+
+    #[test]
+    fn test_a_flagged_token_opens_the_suspicious_asset_sheet() {
+        let suspicious = GemInfoTopic::AssetStatus { status: VerificationStatus::Suspicious };
+        assert_eq!(confirm_sheet(GemConfirmError::ScanSuspiciousAsset), sheet(&suspicious, Platform::IOS));
+        assert_eq!(confirm_sheet(GemConfirmError::ScanMalicious).title, GemInfoTitle::MaliciousTransaction);
     }
 }

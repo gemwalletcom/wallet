@@ -102,8 +102,10 @@ pub struct GemRecipientRow {
 #[uniffi::export]
 impl GemRecipientSession {
     pub fn on_address_changed(&self, address: String) -> Self {
-        let payment = self.payment.clone().filter(|payment| payment.recipient.address == address);
-        Self { address, payment, ..self.clone() }
+        if self.payment.as_ref().is_some_and(|payment| payment.recipient.address == address) {
+            return Self { address, ..self.clone() };
+        }
+        self.cleared(address)
     }
 
     pub fn on_memo_changed(&self, memo: String) -> Self {
@@ -111,10 +113,11 @@ impl GemRecipientSession {
     }
 
     pub fn on_payment(&self, payment: GemPaymentRecipient) -> Self {
+        let session = self.cleared(payment.recipient.address.clone());
         Self {
-            address: payment.recipient.address.clone(),
-            memo: payment.recipient.memo.clone().unwrap_or_else(|| self.memo.clone()),
+            memo: payment.recipient.memo.clone().unwrap_or(session.memo),
             payment: Some(payment),
+            ..session
         }
     }
 
@@ -128,5 +131,13 @@ impl GemRecipientSession {
                 amount: self.payment.as_ref().and_then(|payment| payment.amount.clone()),
             },
         ))
+    }
+}
+
+impl GemRecipientSession {
+    fn cleared(&self, address: String) -> Self {
+        let scanned_memo = self.payment.as_ref().and_then(|payment| payment.recipient.memo.as_deref());
+        let memo = if scanned_memo == Some(self.memo.as_str()) { String::new() } else { self.memo.clone() };
+        Self { address, memo, payment: None }
     }
 }

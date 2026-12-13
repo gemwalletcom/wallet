@@ -135,7 +135,8 @@ class ConfirmTransferViewModelNetworkFeeSheetTest {
 
         val error = requireNotNull(viewModel.loadError.value)
         assertEquals(R.string.transfer_insufficient_network_fee_balance.toString(), error.text)
-        assertTrue(error.info?.sheet?.action is GemInfoAction.Acquire)
+        viewModel.showErrorSheet(requireNotNull(error.sheet))
+        assertTrue(viewModel.presentedErrorSheet.value?.sheet?.action is GemInfoAction.Acquire)
 
         val acquire = GemAcquireAsset(GemAcquireAssetFlow.FIAT, emptyList(), 10, GemSwapPairSelection(payAssetId = payAsset.id.toIdentifier(), receiveAssetId = asset.id.toIdentifier()))
         viewModel.acquire(asset, acquire)

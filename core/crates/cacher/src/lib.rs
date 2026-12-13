@@ -22,7 +22,6 @@ pub struct CacherClient {
 #[derive(Clone, Copy)]
 enum WriteMode {
     Set,
-    SetIfAbsent,
     SetAndPublish,
 }
 
@@ -39,15 +38,11 @@ impl CacherClient {
     }
 
     pub(crate) async fn get_many<T: DeserializeOwned>(&self, keys: &[CacheKey<'_>]) -> Result<Vec<T>, Box<dyn Error + Send + Sync>> {
-        Ok(self.get_many_optional(keys).await?.into_iter().flatten().collect())
-    }
-
-    pub(crate) async fn get_many_optional<T: DeserializeOwned>(&self, keys: &[CacheKey<'_>]) -> Result<Vec<Option<T>>, Box<dyn Error + Send + Sync>> {
         if keys.is_empty() {
             return Ok(vec![]);
         }
         let values: Vec<Option<String>> = self.connection.clone().mget(keys.iter().map(CacheKey::key).collect::<Vec<_>>()).await?;
-        Ok(values.into_iter().map(|value| value.map(|value| serde_json::from_str(&value)).transpose()).collect::<Result<_, _>>()?)
+        Ok(values.into_iter().flatten().map(|value| serde_json::from_str(&value)).collect::<Result<_, _>>()?)
     }
 
     pub(crate) async fn take<T: DeserializeOwned>(&self, key: CacheKey<'_>) -> Result<T, Box<dyn Error + Send + Sync>> {
@@ -67,12 +62,6 @@ impl CacherClient {
     pub(crate) async fn set_many<T: Serialize>(&self, entries: &[(CacheKey<'_>, &T)]) -> Result<usize, Box<dyn Error + Send + Sync>> {
         let values = entries.iter().map(|(key, value)| Ok((key.key(), serde_json::to_string(value)?, key.ttl()))).collect::<Result<Vec<_>, serde_json::Error>>()?;
         self.write_values(values, WriteMode::Set).await
-    }
-
-    pub(crate) async fn set_many_if_absent<T: Serialize>(&self, entries: &[(CacheKey<'_>, &T)]) -> Result<(), Box<dyn Error + Send + Sync>> {
-        let values = entries.iter().map(|(key, value)| Ok((key.key(), serde_json::to_string(value)?, key.ttl()))).collect::<Result<Vec<_>, serde_json::Error>>()?;
-        self.write_values(values, WriteMode::SetIfAbsent).await?;
-        Ok(())
     }
 
     pub(crate) async fn set_many_and_publish<T: Serialize>(&self, entries: &[(CacheKey<'_>, &T)], ttl: Duration) -> Result<usize, Box<dyn Error + Send + Sync>> {
@@ -238,9 +227,6 @@ impl CacherClient {
             match mode {
                 WriteMode::Set => {
                     command.ignore();
-                }
-                WriteMode::SetIfAbsent => {
-                    command.arg("NX").ignore();
                 }
                 WriteMode::SetAndPublish => {
                     command.ignore();
