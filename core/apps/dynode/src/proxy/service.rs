@@ -112,6 +112,7 @@ impl ProxyRequestService {
             remote_host = remote_host,
             method = request.method.as_str(),
             uri = request.path.as_str(),
+            rpc_method = route,
             status = status,
             duration = DurationMs(request.elapsed()),
         );

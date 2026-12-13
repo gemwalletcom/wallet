@@ -193,7 +193,10 @@ impl NodeService {
                     let chain = request.chain.as_ref();
                     let duration = DurationMs(request.elapsed());
                     let retry_reason = FailureReason::from_error(error.as_ref()).to_string();
-                    let rpc_methods = request.request_type().get_methods_list();
+                    let rpc_methods = match request.request_type() {
+                        RequestType::JsonRpc(_) => request.request_type().get_methods_list(),
+                        RequestType::Regular { .. } => route.to_string(),
+                    };
                     let error_detail = FailureReason::error_detail(error.as_ref());
                     info_with_fields!(
                         "Upstream error",
