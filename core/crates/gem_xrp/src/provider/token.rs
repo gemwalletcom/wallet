@@ -31,6 +31,6 @@ impl<C: Client + Clone> ChainToken for XrpClient<C> {
     }
 
     fn get_is_token_address(&self, token_id: &str) -> bool {
-        token_id.len() == 34 && token_id.starts_with('r')
+        (25..=35).contains(&token_id.len()) && token_id.starts_with('r')
     }
 }

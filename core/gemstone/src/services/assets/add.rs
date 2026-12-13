@@ -197,7 +197,13 @@ impl GemAddAssetService {
     }
 
     pub async fn token(&self, chain: Chain, address: String) -> Result<Asset, GemServiceError> {
-        self.assets.ensure_token_asset(AssetId::from(chain, Some(checksum_address(&address, chain)))).await
+        let token_id = checksum_address(&address, chain);
+        if !self.assets.is_token_address(chain, &token_id)? {
+            return Err(GemServiceError::InvalidInput {
+                msg: format!("{token_id} is not a {chain} token address"),
+            });
+        }
+        self.assets.ensure_token_asset(AssetId::from(chain, Some(token_id))).await
     }
 
     pub async fn add(&self, wallet: Wallet, asset_id: AssetId) -> Result<(), GemServiceError> {
@@ -291,6 +297,50 @@ mod session_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::assets::testkit::MemoryAssetStore;
+    use crate::services::balance::testkit::{BalanceTestkit, MemoryBalanceStore};
+    use crate::testkit::TestAlienProvider;
+    use futures::executor::block_on;
+    use primitives::asset_constants::{ETHEREUM_USDT_TOKEN_ID, TON_USDT_TOKEN_ID, XRP_RLUSD_TOKEN_ID};
+
+    fn service(provider: Arc<TestAlienProvider>) -> GemAddAssetService {
+        GemAddAssetService::new(
+            Arc::new(GemAssetsService::mock(provider, Arc::new(MemoryAssetStore::default()))),
+            Arc::new(BalanceTestkit::new(MemoryBalanceStore::default()).service),
+            Arc::new(GemExplorerService::mock()),
+        )
+    }
+
+    #[test]
+    fn test_only_a_token_address_of_the_chosen_chain_is_looked_up() {
+        block_on(async {
+            for (chain, address) in [
+                (Chain::Ethereum, "usdt"),
+                (Chain::Ethereum, TON_USDT_TOKEN_ID),
+                (Chain::Ton, "usdt"),
+                (Chain::Ton, ETHEREUM_USDT_TOKEN_ID),
+                (Chain::Xrp, "usdt"),
+            ] {
+                let provider = Arc::new(TestAlienProvider::offline());
+                let result = service(provider.clone()).token(chain, address.to_string()).await;
+
+                assert!(matches!(result, Err(GemServiceError::InvalidInput { .. })), "{chain}: {address} is not a token address");
+                assert!(provider.requested_paths().is_empty(), "{chain}: {address} is never sent to a node");
+            }
+
+            for (chain, address) in [
+                (Chain::Ethereum, ETHEREUM_USDT_TOKEN_ID),
+                (Chain::Ton, TON_USDT_TOKEN_ID),
+                (Chain::Xrp, XRP_RLUSD_TOKEN_ID),
+                (Chain::Xrp, "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B"),
+            ] {
+                let provider = Arc::new(TestAlienProvider::offline());
+                let _ = service(provider.clone()).token(chain, address.to_string()).await;
+
+                assert!(!provider.requested_paths().is_empty(), "{chain}: {address} is looked up");
+            }
+        })
+    }
 
     #[test]
     fn test_sections_describe_a_found_asset_and_nothing_before_it() {
