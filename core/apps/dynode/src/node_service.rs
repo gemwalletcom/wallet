@@ -3,7 +3,7 @@ use std::{collections::HashMap, iter, sync::Arc};
 use bytes::Bytes;
 use chain_providers::BroadcastProviders;
 use futures::future::join_all;
-use gem_tracing::{DurationMs, info_with_fields, log_with_fields};
+use gem_tracing::{DurationMs, info_with_fields, log_with_fields, path};
 use http_server::method_label;
 use primitives::{Chain, ResponseError, ResponseResult, response::ErrorDetail};
 use reqwest::StatusCode;
@@ -117,12 +117,12 @@ impl NodeService {
     }
 
     async fn proxy_request_to_node(&self, request: &ProxyRequest, route: Option<&str>, broadcast_upstream: &mut Option<BroadcastUpstream>) -> Result<ProxyResponse, BoxError> {
-        Self::log_incoming_request(request);
-
-        let chain_config = self.get_chain_config(request)?;
         let Some(route) = route else {
             return Self::request_not_allowed_response(request);
         };
+        Self::log_incoming_request(request);
+
+        let chain_config = self.get_chain_config(request)?;
         let Some(urls) = self.request_urls(chain_config).await else {
             return self.node_not_found_response(request);
         };
@@ -291,14 +291,20 @@ impl NodeService {
         let error = NodeServiceError::RequestNotAllowed;
         let error_message = error.to_string();
         let status = error.status();
+        let request_type = request.request_type();
+        let methods = match request_type {
+            RequestType::JsonRpc(_) => request_type.get_methods_list(),
+            RequestType::Regular { path: uri, .. } => path::redact(uri),
+        };
+        let uri = path::redact(&request.path);
         info_with_fields!(
             error_message.as_str(),
             id = request.id.as_str(),
             chain = request.chain.as_ref(),
             method = request.method.as_str(),
-            uri = request.path.as_str(),
+            uri = uri.as_str(),
             user_agent = request.user_agent.as_str(),
-            request = &request.request_type().get_methods_list(),
+            request = methods.as_str(),
         );
 
         let body = Bytes::from(serde_json::to_vec(&ResponseResult::<()>::error(error_message))?);
