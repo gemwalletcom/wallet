@@ -1,6 +1,6 @@
 use std::error::Error;
 
-use gem_client::{Client, ClientExt};
+use gem_client::{Client, ClientError, ClientExt};
 use primitives::chain::Chain;
 use primitives::unix_timestamp;
 use serde::Serialize;
@@ -79,7 +79,13 @@ impl<C: Client> AptosClient<C> {
     }
 
     pub async fn submit_transaction(&self, transaction: Vec<u8>) -> Result<TransactionResponse, Box<dyn Error + Send + Sync>> {
-        Ok(self.client.post(AptosTarget::SubmitTransaction, &transaction).await?)
+        match self.client.post(AptosTarget::SubmitTransaction, &transaction).await {
+            Err(ClientError::Http { status, body }) => Ok(serde_json::from_slice::<TransactionResponse>(&body)
+                .ok()
+                .filter(|response| response.message.is_some())
+                .ok_or(ClientError::Http { status, body })?),
+            result => Ok(result?),
+        }
     }
 
     pub async fn get_transaction_by_hash(&self, hash: &str) -> Result<Transaction, Box<dyn Error + Send + Sync>> {
@@ -151,6 +157,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
+    use crate::provider::transactions_mapper::map_transaction_broadcast;
     use crate::signer::build_transfer_transaction_payload;
 
     #[tokio::test]
@@ -171,6 +178,29 @@ mod tests {
                 vm_error_code: None,
             }
         );
+    }
+
+    #[tokio::test]
+    async fn test_submit_transaction_rejected_by_the_node_carries_its_message() {
+        let rejected = br#"{"message":"Invalid transaction: Type: Validation Code: MAX_GAS_UNITS_BELOW_MIN_TRANSACTION_GAS_UNITS","error_code":"vm_error","vm_error_code":14}"#;
+        let client = AptosClient::new(MockClient::new().with_post(|_, _| Err(ClientError::Http { status: 400, body: rejected.to_vec() })));
+        let response = client.submit_transaction(vec![1, 2, 3]).await.unwrap();
+        assert_eq!(
+            response,
+            TransactionResponse {
+                hash: None,
+                message: Some("Invalid transaction: Type: Validation Code: MAX_GAS_UNITS_BELOW_MIN_TRANSACTION_GAS_UNITS".to_string()),
+                error_code: Some("vm_error".to_string()),
+                vm_error_code: Some(14),
+            }
+        );
+        assert_eq!(
+            map_transaction_broadcast(&response).unwrap_err().to_string(),
+            "Invalid transaction: Type: Validation Code: MAX_GAS_UNITS_BELOW_MIN_TRANSACTION_GAS_UNITS"
+        );
+
+        let client = AptosClient::new(MockClient::new().with_post(|_, _| Err(ClientError::Http { status: 502, body: b"Bad Gateway".to_vec() })));
+        assert_eq!(client.submit_transaction(vec![1, 2, 3]).await.unwrap_err().to_string(), "HTTP error: status 502");
     }
 
     #[tokio::test]

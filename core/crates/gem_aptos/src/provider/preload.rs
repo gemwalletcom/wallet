@@ -63,30 +63,30 @@ impl<C: Client> AptosClient<C> {
                     Some(token_id) => build_token_transfer_transaction_payload(token_id, &input.destination_address, &input.value.to_string())?,
                 };
 
-                self.simulate_gas(&input.sender_address, sequence, payload.into(), &input.gas_price.gas_price().to_string()).await
+                self.simulate_gas_limit(&input.sender_address, sequence, payload.into(), &input.gas_price.gas_price().to_string()).await
             }
             TransactionInputType::Swap { from_asset: asset, swap_data, .. } => match &swap_data.data.gas_limit {
                 Some(gas_limit) => gas_limit.parse::<u64>().map_err(|_| "Invalid Aptos gas limit".into()),
                 None => {
                     let payload = build_swap_transaction_payload(&asset.id.token_id, &swap_data.data)?;
                     Ok(self
-                        .simulate_gas(&input.sender_address, sequence, payload, &input.gas_price.gas_price().to_string())
+                        .simulate_gas_limit(&input.sender_address, sequence, payload, &input.gas_price.gas_price().to_string())
                         .await
                         .unwrap_or(DEFAULT_SWAP_MAX_GAS_AMOUNT))
                 }
             },
             TransactionInputType::Stake { stake_type, .. } => {
                 let payload = build_delegation_pool_transaction_payload(stake_type, &input.value.to_string()).ok_or("Unsupported Aptos stake type")?;
-                let gas_used = self.simulate_gas(&input.sender_address, sequence, payload.into(), &input.gas_price.gas_price().to_string()).await?;
-                Ok(gas_used.saturating_mul(GAS_LIMIT_MULTIPLIER) / 100)
+                self.simulate_gas_limit(&input.sender_address, sequence, payload.into(), &input.gas_price.gas_price().to_string()).await
             }
             TransactionInputType::Generic { .. } | TransactionInputType::Payment { .. } => Ok(DEFAULT_MAX_GAS_AMOUNT),
             TransactionInputType::TokenApprove { .. } | TransactionInputType::Perpetual { .. } | TransactionInputType::Earn { .. } => Err("Unsupported Aptos transaction type".into()),
         }
     }
 
-    async fn simulate_gas(&self, sender: &str, sequence: u64, payload: TransactionPayload, gas_price: &str) -> Result<u64, Box<dyn Error + Send + Sync>> {
-        map_simulated_transaction(self.simulate_transaction(sender, sequence, payload, gas_price).await?)?.simulated_gas()
+    async fn simulate_gas_limit(&self, sender: &str, sequence: u64, payload: TransactionPayload, gas_price: &str) -> Result<u64, Box<dyn Error + Send + Sync>> {
+        let gas_used = map_simulated_transaction(self.simulate_transaction(sender, sequence, payload, gas_price).await?)?.simulated_gas()?;
+        Ok(gas_used.saturating_mul(GAS_LIMIT_MULTIPLIER) / 100)
     }
 }
 
@@ -162,8 +162,8 @@ mod tests {
         let pool = DelegationValidator::stake(Chain::Aptos, KNOWN_VALIDATOR_POOL.to_string(), String::new(), true, 0.0, 0.0);
         let asset = Asset::from_chain(Chain::Aptos);
 
-        assert_signs_simulated_payload(TransactionInputType::Transfer { asset: asset.clone() }, TEST_TRANSFER_ABI, 5075).await;
-        assert_signs_simulated_payload(TransactionLoadInput::mock_aptos_token_transfer(TEST_TOKEN_ID).input_type, TEST_FUNGIBLE_TRANSFER_ABI, 5075).await;
+        assert_signs_simulated_payload(TransactionInputType::Transfer { asset: asset.clone() }, TEST_TRANSFER_ABI, 6090).await;
+        assert_signs_simulated_payload(TransactionLoadInput::mock_aptos_token_transfer(TEST_TOKEN_ID).input_type, TEST_FUNGIBLE_TRANSFER_ABI, 6090).await;
         assert_signs_simulated_payload(
             TransactionInputType::Stake {
                 asset: asset.clone(),
