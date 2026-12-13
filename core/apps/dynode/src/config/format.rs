@@ -140,12 +140,12 @@ mod tests {
 
     #[test]
     fn test_hex_with_prefix_and_exact_length() {
-        let formats = formats("transaction_id:\n  prefix: \"0x\"\n  chars: hex\n  length: 66\n");
+        let formats = formats("hash:\n  prefix: \"0x\"\n  chars: hex\n  length: 66\n");
 
-        assert!(formats.matches("transaction_id", HASH));
-        assert!(formats.matches("transaction_id", &format!("0x{}", HASH[2..].to_uppercase())));
+        assert!(formats.matches("hash", HASH));
+        assert!(formats.matches("hash", &format!("0x{}", HASH[2..].to_uppercase())));
         for value in [&HASH[2..], &HASH[..65], &format!("{HASH}0"), "0x", "", "mvp-fantom-4E84D2BC-2ADF-4AAA-8DDD-69B959EF9551", &HASH.replace('d', "g")] {
-            assert!(!formats.matches("transaction_id", value), "{value}");
+            assert!(!formats.matches("hash", value), "{value}");
         }
         assert!(!formats.matches("address", HASH));
     }
@@ -181,12 +181,12 @@ mod tests {
     #[test]
     fn test_inherit_keeps_own_formats() {
         let mut doge = formats("address:\n  prefix: D\n  chars: base58\n  length: 26-35\n");
-        doge.inherit(&formats("address:\n  prefix: \"1\"\n  chars: base58\n  length: 26-35\ntransaction_id:\n  chars: hex\n  length: 64\n"));
+        doge.inherit(&formats("address:\n  prefix: \"1\"\n  chars: base58\n  length: 26-35\nhash:\n  chars: hex\n  length: 64\n"));
 
         assert!(doge.matches("address", "DH5yaieqoZN36fDVciNyRueRGvGLR3mr7L"));
         assert!(!doge.matches("address", "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"));
-        assert!(doge.matches("transaction_id", &HASH[2..]));
-        assert!(!Formats::none().matches("transaction_id", HASH));
+        assert!(doge.matches("hash", &HASH[2..]));
+        assert!(!Formats::none().matches("hash", HASH));
     }
 
     #[test]

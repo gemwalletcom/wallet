@@ -152,15 +152,15 @@ mod tests {
 
     #[test]
     fn test_format_segments_match_one_segment_each() {
-        let formats: Formats = serde_json::from_value(serde_json::json!({ "transaction_id": { "chars": "hex", "length": 64 } })).unwrap();
+        let formats: Formats = serde_json::from_value(serde_json::json!({ "hash": { "chars": "hex", "length": 64 } })).unwrap();
         let id = "98dd4d9a586620f84e8066f1b015d663f9c0c94c4e0e02377840c3e6d43e2ad3";
 
-        assert!(path_matches("/api/v2/tx/{transaction_id}", &format!("/api/v2/tx/{id}"), &formats));
-        assert!(!path_matches("/api/v2/tx/{transaction_id}", "/api/v2/tx/mvp-bitcoin-4E84D2BC-2ADF-4AAA-8DDD-69B959EF9551", &formats));
-        assert!(!path_matches("/api/v2/tx/{transaction_id}", &format!("/api/v2/tx/{id}/extra"), &formats));
-        assert!(!path_matches("/api/v2/tx/{transaction_id}", &format!("/api/v2/tx/{id}"), Formats::none()));
-        assert!(path_matches("/api/v2/tx/{transaction_id}/**", &format!("/api/v2/tx/{id}/extra"), &formats));
-        assert!(!path_matches("/api/v2/tx/{transaction_id}/**", &format!("/api/v2/tx/{id}"), &formats));
+        assert!(path_matches("/api/v2/tx/{hash}", &format!("/api/v2/tx/{id}"), &formats));
+        assert!(!path_matches("/api/v2/tx/{hash}", "/api/v2/tx/mvp-bitcoin-4E84D2BC-2ADF-4AAA-8DDD-69B959EF9551", &formats));
+        assert!(!path_matches("/api/v2/tx/{hash}", &format!("/api/v2/tx/{id}/extra"), &formats));
+        assert!(!path_matches("/api/v2/tx/{hash}", &format!("/api/v2/tx/{id}"), Formats::none()));
+        assert!(path_matches("/api/v2/tx/{hash}/**", &format!("/api/v2/tx/{id}/extra"), &formats));
+        assert!(!path_matches("/api/v2/tx/{hash}/**", &format!("/api/v2/tx/{id}"), &formats));
     }
 
     #[test]

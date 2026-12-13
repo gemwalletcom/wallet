@@ -68,7 +68,7 @@ mod tests {
     fn evm_formats() -> Formats {
         serde_json::from_value(json!({
             "address": { "prefix": "0x", "chars": "hex", "length": 42 },
-            "transaction_id": { "prefix": "0x", "chars": "hex", "length": 66 },
+            "hash": { "prefix": "0x", "chars": "hex", "length": 66 },
             "number": { "prefix": "0x", "chars": "hex", "length": "3-66" },
             "data": { "prefix": "0x", "chars": "hex" }
         }))
@@ -78,7 +78,7 @@ mod tests {
     #[test]
     fn test_format_values_check_each_param() {
         let formats = evm_formats();
-        let receipt = pattern(json!(["{transaction_id}"]));
+        let receipt = pattern(json!(["{hash}"]));
         let balance = pattern(json!(["{address}", "latest"]));
 
         assert!(receipt.matches(&json!([HASH]), &formats));

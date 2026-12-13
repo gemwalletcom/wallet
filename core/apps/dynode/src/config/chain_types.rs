@@ -101,9 +101,9 @@ mod tests {
     fn test_chain_formats_extend_chain_type_formats() {
         let config: ChainTypesConfig = serde_json::from_value(json!({
             "bitcoin": {
-                "formats": { "transaction_id": { "chars": "hex", "length": 64 } },
+                "formats": { "hash": { "chars": "hex", "length": 64 } },
                 "allowlist": [
-                    { "path": "/api/v2/tx/{transaction_id}", "method": "GET" },
+                    { "path": "/api/v2/tx/{hash}", "method": "GET" },
                     { "path": "/api/v2/utxo/{address}", "method": "GET" }
                 ],
                 "chains": {
@@ -116,7 +116,7 @@ mod tests {
         let transaction = request("/api/v2/tx/98dd4d9a586620f84e8066f1b015d663f9c0c94c4e0e02377840c3e6d43e2ad3");
         let doge = ChainConfig::mock(Chain::Doge);
 
-        assert_eq!(config.route(&doge, &transaction).as_deref(), Some("/api/v2/tx/{transaction_id}"));
+        assert_eq!(config.route(&doge, &transaction).as_deref(), Some("/api/v2/tx/{hash}"));
         assert_eq!(config.route(&doge, &request("/api/v2/utxo/DH5yaieqoZN36fDVciNyRueRGvGLR3mr7L")).as_deref(), Some("/api/v2/utxo/{address}"));
         assert_eq!(config.route(&doge, &request("/api/v2/tx/mvp-doge-4E84D2BC-2ADF-4AAA-8DDD-69B959EF9551")), None);
         assert_eq!(config.route(&ChainConfig::mock(Chain::Litecoin), &request("/api/v2/utxo/DH5yaieqoZN36fDVciNyRueRGvGLR3mr7L")), None);
