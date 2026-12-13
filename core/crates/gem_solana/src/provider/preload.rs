@@ -4,7 +4,7 @@ use futures::TryFutureExt;
 use std::error::Error;
 
 use crate::constants::{DEFAULT_GAS_LIMIT, DEFAULT_SWAP_GAS_LIMIT};
-use crate::provider::preload_mapper::{calculate_fee_rates, calculate_transaction_fee, map_token_account_address, recipient_mint};
+use crate::provider::preload_mapper::{calculate_fee_rates, calculate_transaction_fee, map_token_account_address, recipient_token};
 use gem_client::Client;
 use primitives::{FeeRate, SolanaNftStandard, SolanaTokenProgramId, SwapQuoteDataType, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput};
 
@@ -53,7 +53,7 @@ impl<C: Client + Clone> ChainTransactionLoad for SolanaProvider<C> {
                 (source.id.token_id.as_deref(), SolanaTokenProgramId::from_asset_type(&source.asset_type), None)
             }
         };
-        let recipient_mint = recipient_mint(&input_type, token_program.as_ref());
+        let recipient_mint = recipient_token(&input_type, token_program.as_ref()).map(|(mint, _)| mint);
 
         let sender_token_future = async {
             match sender_mint {

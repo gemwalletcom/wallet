@@ -62,7 +62,7 @@ pub(super) fn sections(details: &GemAddressDetails, address_name: Option<&Addres
     let name = display_name(address_name.map(|address_name| address_name.name.clone()).or_else(|| details.name.clone()), &details.address);
     let address_type = address_name.map(|address_name| address_name.address_type.clone()).or_else(|| details.address_type.clone());
     let warning = match details.status {
-        VerificationStatus::Suspicious => Some(GemGroup::untitled(vec![suspicious_address_notice(GemNoticeKind::Warning)])),
+        VerificationStatus::Suspicious => Some(GemGroup::untitled(vec![suspicious_address_notice(GemNoticeKind::Warning, None)])),
         VerificationStatus::Verified | VerificationStatus::Unverified => None,
     };
     let header = header(details, address_name);
@@ -316,7 +316,7 @@ mod tests {
         assert_eq!(identity(&sections(&loading, Some(&wallet))), (vec![wallet_avatar(None)], named("Savings", AddressType::InternalWallet)));
         let flagged = sections(&flagged_contract, Some(&contact));
         let without_warning = |sections: &[GemGroup]| [&sections[..1], &sections[2..]].concat();
-        assert_eq!(flagged[1].rows(), vec![suspicious_address_notice(GemNoticeKind::Warning)]);
+        assert_eq!(flagged[1].rows(), vec![suspicious_address_notice(GemNoticeKind::Warning, None)]);
         assert_eq!(identity(&without_warning(&flagged)), (vec![avatar], named("John Smith", AddressType::Contact)));
         assert_eq!(identity(&without_warning(&sections(&flagged_contract, None))).1, named("Tether USD", AddressType::Contract));
     }

@@ -7,6 +7,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use serde_serializers::{duration, size};
 
+use super::format::Formats;
 use super::path::{path_matches, path_without_query};
 use crate::cache::decoder::{ContractCall, ContractRequest, decode_contract_calls};
 use crate::jsonrpc_types::JsonRpcCall;
@@ -105,7 +106,7 @@ impl CacheRule {
         let Some(rule_path) = self.path.as_ref() else {
             return false;
         };
-        path_matches(rule_path, path_without_query(path)) && self.matches_body(body)
+        path_matches(rule_path, path_without_query(path), Formats::none()) && self.matches_body(body)
     }
 
     pub(crate) fn matches_rpc(&self, rpc_method: &str) -> bool {

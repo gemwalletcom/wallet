@@ -11,8 +11,10 @@ const PRIORITY_FEE_DIVISOR: i64 = 2;
 
 pub fn calculate_transaction_fee(input_type: &TransactionInputType, gas_price_type: &GasPriceType, recipient_token_address: Option<String>, token_program: Option<&SolanaTokenProgramId>) -> TransactionFee {
     let mut options = HashMap::new();
-    if recipient_token_address.is_none() && recipient_mint(input_type, token_program).is_some() {
-        options.insert(FeeOption::TokenAccountCreation, BigInt::from(input_type.get_asset().id.chain.token_activation_fee().unwrap_or(0)));
+    if recipient_token_address.is_none()
+        && let Some((_, program)) = recipient_token(input_type, token_program)
+    {
+        options.insert(FeeOption::TokenAccountCreation, BigInt::from(program.account_rent()));
     }
     if let TransactionInputType::Stake { stake_type: StakeType::Stake(_), .. } = input_type {
         options.insert(FeeOption::TokenAccountCreation, BigInt::from(STAKE_ACCOUNT_RENT));
@@ -24,14 +26,14 @@ pub(crate) fn map_token_account_address(accounts: ValueResult<Vec<TokenAccountIn
     accounts.value.into_iter().next().map(|account| account.pubkey)
 }
 
-pub(crate) fn recipient_mint<'a>(input_type: &'a TransactionInputType, token_program: Option<&SolanaTokenProgramId>) -> Option<&'a str> {
+pub(crate) fn recipient_token<'a>(input_type: &'a TransactionInputType, token_program: Option<&SolanaTokenProgramId>) -> Option<(&'a str, SolanaTokenProgramId)> {
     match input_type {
-        TransactionInputType::TransferNft { nft_asset, .. } => token_program.map(|_| nft_asset.token_id.as_str()),
-        TransactionInputType::Swap { from_asset, swap_data, .. } if swap_data.data.data_type == SwapQuoteDataType::Transfer => from_asset.id.token_id.as_deref(),
+        TransactionInputType::TransferNft { nft_asset, .. } => token_program.map(|program| (nft_asset.token_id.as_str(), program.clone())),
+        TransactionInputType::Swap { from_asset, swap_data, .. } if swap_data.data.data_type == SwapQuoteDataType::Transfer => from_asset.id.token_id.as_deref().zip(SolanaTokenProgramId::from_asset_type(&from_asset.asset_type)),
         _ => {
             let recipient = input_type.get_recipient_asset();
             match recipient.chain() {
-                Chain::Solana => recipient.id.token_id.as_deref(),
+                Chain::Solana => recipient.id.token_id.as_deref().zip(SolanaTokenProgramId::from_asset_type(&recipient.asset_type)),
                 _ => None,
             }
         }
@@ -202,8 +204,8 @@ mod tests {
         };
 
         let fee = calculate_transaction_fee(&input_type, &gas_price_type, None, Some(&SolanaTokenProgramId::Token));
-        assert_eq!(fee.options.get(&FeeOption::TokenAccountCreation), Some(&BigInt::from(1_488_440u64)));
-        assert_eq!(fee.fee, BigInt::from(1_514_440u64));
+        assert_eq!(fee.options.get(&FeeOption::TokenAccountCreation), Some(&BigInt::from(754_475u64)));
+        assert_eq!(fee.fee, BigInt::from(780_475u64));
 
         let fee = calculate_transaction_fee(&input_type, &gas_price_type, Some("deposit_token_address".to_string()), Some(&SolanaTokenProgramId::Token));
         assert!(fee.options.is_empty());
@@ -371,7 +373,7 @@ mod tests {
         let existing = calculate_transaction_fee(&input_type, &gas_price_type, Some("recipient_token_address".to_string()), Some(&SolanaTokenProgramId::Token));
         let core = calculate_transaction_fee(&input_type, &gas_price_type, None, None);
 
-        assert_eq!(spl.options[&FeeOption::TokenAccountCreation], BigInt::from(1_488_440u64));
+        assert_eq!(spl.options[&FeeOption::TokenAccountCreation], BigInt::from(754_475u64));
         assert!(existing.options.is_empty());
         assert!(core.options.is_empty());
     }
@@ -390,10 +392,38 @@ mod tests {
 
         let fee = calculate_transaction_fee(&input_type, &gas_price_type, None, None);
 
-        assert_eq!(fee.fee, BigInt::from(1_508_440u64));
+        assert_eq!(fee.fee, BigInt::from(774_475u64));
         assert_eq!(fee.options.len(), 1);
         assert!(fee.options.contains_key(&FeeOption::TokenAccountCreation));
-        assert_eq!(fee.options[&FeeOption::TokenAccountCreation], BigInt::from(1_488_440u64));
+        assert_eq!(fee.options[&FeeOption::TokenAccountCreation], BigInt::from(754_475u64));
+    }
+
+    #[test]
+    fn test_calculate_transaction_fee_token_2022_recipient_new() {
+        let gas_price_type = GasPriceType::solana(5000u64, 21000u64, 100u64);
+        let rent = |input_type: &TransactionInputType, token_program| calculate_transaction_fee(input_type, &gas_price_type, None, token_program).options.get(&FeeOption::TokenAccountCreation).cloned();
+
+        let transfer = TransactionInputType::Transfer { asset: Asset::mock_spl_token_2022() };
+        let deposit = TransactionInputType::Swap {
+            from_asset: Asset::mock_spl_token_2022(),
+            to_asset: Asset::mock_btc(),
+            swap_data: SwapData::mock_transfer(SwapProvider::NearIntents, "75000000", "1", "HzfiSLqX11khGecEXTqjfEJpgbaHYUrL6DM94xnDC4Dj"),
+        };
+        let swap_into_token_2022 = TransactionInputType::Swap {
+            from_asset: Asset::mock_spl_token(),
+            to_asset: Asset::mock_spl_token_2022(),
+            swap_data: SwapData::mock_with_provider(SwapProvider::Jupiter),
+        };
+        let swap_into_token = TransactionInputType::Swap {
+            from_asset: Asset::mock_spl_token_2022(),
+            to_asset: Asset::mock_spl_token(),
+            swap_data: SwapData::mock_with_provider(SwapProvider::Jupiter),
+        };
+
+        assert_eq!(rent(&transfer, Some(&SolanaTokenProgramId::Token2022)), Some(BigInt::from(831_725u64)));
+        assert_eq!(rent(&deposit, Some(&SolanaTokenProgramId::Token2022)), Some(BigInt::from(831_725u64)));
+        assert_eq!(rent(&swap_into_token_2022, Some(&SolanaTokenProgramId::Token)), Some(BigInt::from(831_725u64)));
+        assert_eq!(rent(&swap_into_token, Some(&SolanaTokenProgramId::Token2022)), Some(BigInt::from(754_475u64)));
     }
 
     #[test]
@@ -407,7 +437,7 @@ mod tests {
 
         let fee = calculate_transaction_fee(&input_type, &gas_price_type, None, None);
 
-        assert_eq!(fee.fee, BigInt::from(1_673_740u64));
-        assert_eq!(fee.options, HashMap::from([(FeeOption::TokenAccountCreation, BigInt::from(1_666_240u64))]));
+        assert_eq!(fee.fee, BigInt::from(852_100u64));
+        assert_eq!(fee.options, HashMap::from([(FeeOption::TokenAccountCreation, BigInt::from(844_600u64))]));
     }
 }

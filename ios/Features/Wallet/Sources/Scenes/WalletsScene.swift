@@ -87,8 +87,5 @@ public struct WalletsScene: View {
         .onChange(of: model.currentWalletId) {
             model.updateSections()
         }
-        .onChange(of: model.hasWallets) {
-            model.onChangeWallets(dismiss: dismiss)
-        }
     }
 }

@@ -11,7 +11,7 @@ use super::endpoint::Endpoint;
 use super::proxy::OutboundProxy;
 use crate::BoxError;
 use crate::cache;
-use crate::config::path::PathAllowlist;
+use crate::config::path::{PathAllowlist, split_query};
 use crate::config::routes::{RouteConfig, Selection};
 
 pub(super) struct Route {
@@ -64,8 +64,8 @@ impl Route {
         })
     }
 
-    pub(super) fn allows(&self, method: &Method, path: &str) -> bool {
-        self.allowlist.allows(method.as_str(), path)
+    pub(super) fn allows(&self, method: &Method, path: &str, query: Option<&str>, body: &[u8]) -> bool {
+        self.allowlist.allows(method.as_str(), path, query, body)
     }
 
     pub(super) fn should_retry(&self, status: u16) -> bool {
@@ -123,8 +123,8 @@ impl RouteMatch<'_> {
     }
 }
 
-pub(super) fn match_route<'a>(routes: &'a HashMap<String, Route>, method: &Method, uri: &'a str) -> Result<RouteMatch<'a>, MatchError> {
-    let (path, query) = uri.split_once('?').map_or((uri, None), |(path, query)| (path, Some(query)));
+pub(super) fn match_route<'a>(routes: &'a HashMap<String, Route>, method: &Method, uri: &'a str, body: &[u8]) -> Result<RouteMatch<'a>, MatchError> {
+    let (path, query) = split_query(uri);
     let path = path.strip_prefix('/').ok_or(MatchError::NotFound)?;
     let (source, path) = path.split_once('/').ok_or(MatchError::NotFound)?;
     if source.is_empty() {
@@ -140,7 +140,7 @@ pub(super) fn match_route<'a>(routes: &'a HashMap<String, Route>, method: &Metho
             (route, group.as_str(), remainder)
         }
     };
-    if !is_canonical(remainder) || !route.allows(method, remainder) {
+    if !is_canonical(remainder) || !route.allows(method, remainder, query, body) {
         return Err(MatchError::NotAllowed);
     }
     Ok(RouteMatch { source, group, route, remainder, query })
@@ -195,14 +195,14 @@ mod tests {
         let routes = HashMap::from([("tonapi".to_string(), Route::mock("prices", "tonapi")), ("tonapi_rates".to_string(), Route::mock("prices", "tonapi_rates"))]);
         for source in ["api", "consumer", "parser"] {
             let uri = format!("/{source}/tonapi_rates/v2");
-            let matched = match_route(&routes, &Method::GET, &uri).unwrap();
+            let matched = match_route(&routes, &Method::GET, &uri, b"").unwrap();
             assert_eq!(matched.source, source);
             assert_eq!(matched.route.group, "prices");
             assert_eq!(matched.route.service, "tonapi_rates");
             assert_eq!(matched.redacted_path(), "/v2");
         }
         for uri in ["/", "//tonapi/v2", "/api", "/api/prices", "/api/nft/opensea/v2", "/api/tonapi-other"] {
-            assert_eq!(match_route(&routes, &Method::GET, uri).err(), Some(MatchError::NotFound));
+            assert_eq!(match_route(&routes, &Method::GET, uri, b"").err(), Some(MatchError::NotFound));
         }
     }
 
@@ -216,11 +216,11 @@ mod tests {
             ("/api/nft/alchemy", "nft", "alchemy", ""),
             ("/api/prices/tonapi/v2", "prices", "tonapi", "/v2"),
         ] {
-            let matched = match_route(&routes, &Method::GET, uri).unwrap();
+            let matched = match_route(&routes, &Method::GET, uri, b"").unwrap();
             assert_eq!((matched.group, matched.route.service.as_str(), matched.redacted_path().as_str()), (group, service, path), "{uri}");
         }
         for uri in ["/api/swap/alchemy/v2", "/api/nft/tonapi/v2", "/api/nft", "/api/nft/", "/api/nft/nft/alchemy/v2"] {
-            assert_eq!(match_route(&routes, &Method::GET, uri).err(), Some(MatchError::NotFound), "{uri}");
+            assert_eq!(match_route(&routes, &Method::GET, uri, b"").err(), Some(MatchError::NotFound), "{uri}");
         }
     }
 
@@ -235,11 +235,11 @@ mod tests {
             ..Route::mock("swap", "relay")
         };
         let routes = HashMap::from([("relay".to_string(), relay), ("jupiter".to_string(), Route::mock("swap", "jupiter"))]);
-        assert!(match_route(&routes, &Method::POST, "/worker/relay/quote/v2").is_ok());
-        assert!(match_route(&routes, &Method::GET, "/worker/relay/chains").is_ok());
-        assert_eq!(match_route(&routes, &Method::GET, "/worker/relay/quote/v2").err(), Some(MatchError::NotAllowed));
-        assert_eq!(match_route(&routes, &Method::POST, "/worker/relay/execute").err(), Some(MatchError::NotAllowed));
-        assert!(match_route(&routes, &Method::POST, "/worker/jupiter/execute").is_ok());
+        assert!(match_route(&routes, &Method::POST, "/worker/relay/quote/v2", b"").is_ok());
+        assert!(match_route(&routes, &Method::GET, "/worker/relay/chains", b"").is_ok());
+        assert_eq!(match_route(&routes, &Method::GET, "/worker/relay/quote/v2", b"").err(), Some(MatchError::NotAllowed));
+        assert_eq!(match_route(&routes, &Method::POST, "/worker/relay/execute", b"").err(), Some(MatchError::NotAllowed));
+        assert!(match_route(&routes, &Method::POST, "/worker/jupiter/execute", b"").is_ok());
     }
 
     #[test]
@@ -249,28 +249,28 @@ mod tests {
             ..Route::mock("indexer", "blockscout")
         };
         let routes = HashMap::from([("blockscout".to_string(), blockscout)]);
-        assert!(match_route(&routes, &Method::GET, "/worker/blockscout/api/v2/addresses/0xabc?limit=1").is_ok());
+        assert!(match_route(&routes, &Method::GET, "/worker/blockscout/api/v2/addresses/0xabc?limit=1", b"").is_ok());
         for uri in [
             "/worker/blockscout/api/v2/addresses/../../../admin",
             "/worker/blockscout/api/v2/addresses/%2e%2e/%2E%2e/%2e./admin",
             "/worker/blockscout/api/v2/addresses/.%2e\\..\\admin",
             "/worker/blockscout/api/v2/addresses/./0xabc",
         ] {
-            assert_eq!(match_route(&routes, &Method::GET, uri).err(), Some(MatchError::NotAllowed), "{uri}");
+            assert_eq!(match_route(&routes, &Method::GET, uri, b"").err(), Some(MatchError::NotAllowed), "{uri}");
         }
     }
 
     #[test]
     fn test_target_url() {
         let routes = HashMap::from([("tonapi".to_string(), Route::mock("prices", "tonapi"))]);
-        let matched = match_route(&routes, &Method::GET, "/worker/tonapi/v2/rates/TON%2FUSD?currency=usd").unwrap();
+        let matched = match_route(&routes, &Method::GET, "/worker/tonapi/v2/rates/TON%2FUSD?currency=usd", b"").unwrap();
         assert_eq!(matched.target_url(&Endpoint::mock("https://tonapi.io/api/")).unwrap().as_str(), "https://tonapi.io/api/v2/rates/TON%2FUSD?currency=usd");
     }
 
     #[test]
     fn test_target_url_without_suffix() {
         let routes = HashMap::from([("sui".to_string(), Route::mock("indexer", "sui"))]);
-        let matched = match_route(&routes, &Method::POST, "/parser/sui").unwrap();
+        let matched = match_route(&routes, &Method::POST, "/parser/sui", b"").unwrap();
         assert_eq!(matched.target_url(&Endpoint::mock("https://graphql.mainnet.sui.io/graphql")).unwrap().as_str(), "https://graphql.mainnet.sui.io/graphql");
         assert_eq!(
             matched.target_url(&Endpoint::mock("https://sui.blockpi.network/v1/graphql/key")).unwrap().as_str(),
@@ -281,7 +281,7 @@ mod tests {
     #[test]
     fn test_target_credentials() {
         let routes = HashMap::from([("blockscout".to_string(), Route::mock("indexer", "blockscout"))]);
-        let matched = match_route(&routes, &Method::GET, "/worker/blockscout/api?apikey=client&chain=1").unwrap();
+        let matched = match_route(&routes, &Method::GET, "/worker/blockscout/api?apikey=client&chain=1", b"").unwrap();
         let mut endpoint = Endpoint::mock("https://api.blockscout.com");
         endpoint.query = HashMap::from([("apikey".to_string(), "secret".to_string())]);
         assert_eq!(matched.target_url(&endpoint).unwrap().as_str(), "https://api.blockscout.com/api?chain=1&apikey=secret");

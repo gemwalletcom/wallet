@@ -31,8 +31,6 @@ public final class WalletsSceneViewModel {
 
     let walletsQuery: ObservableQuery<WalletListItemsQuery>
 
-    var hasWallets: Bool { walletsQuery.value.isNotEmpty }
-
     public init(
         navigationPath: Binding<NavigationPath>,
         walletService: any GemWalletServiceProtocol,
@@ -88,11 +86,6 @@ extension WalletsSceneViewModel {
 
     func onSelect(row: GemWalletRow, dismiss: DismissAction) {
         setCurrent(row.id)
-        dismiss()
-    }
-
-    func onChangeWallets(dismiss: DismissAction) {
-        guard !hasWallets else { return }
         dismiss()
     }
 

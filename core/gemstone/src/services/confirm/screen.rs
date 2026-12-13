@@ -25,6 +25,10 @@ impl GemConfirmScreen {
         self.failure.as_ref().is_some_and(|failure| failure.error.is_account_missing())
     }
 
+    fn can_retry(&self) -> bool {
+        self.failure.as_ref().is_none_or(|failure| failure.error.can_retry())
+    }
+
     fn has_load_failure(&self) -> bool {
         self.failure.as_ref().is_some_and(|failure| failure.stage == GemConfirmStage::Load)
     }
@@ -66,6 +70,7 @@ impl GemConfirmScreen {
         match self.phase {
             GemConfirmPhase::Loading | GemConfirmPhase::Confirming => button(GemConfirmButtonKind::Confirm, GemButtonState::Loading),
             GemConfirmPhase::Failed if self.is_account_missing() => button(GemConfirmButtonKind::AccountMissing, GemButtonState::Disabled),
+            GemConfirmPhase::Failed if !self.can_retry() => button(GemConfirmButtonKind::Confirm, GemButtonState::Disabled),
             GemConfirmPhase::Failed => button(GemConfirmButtonKind::Retry, GemButtonState::Enabled),
             GemConfirmPhase::Ready if !self.has_fee || self.has_load_failure() || self.has_critical_warning => button(GemConfirmButtonKind::Confirm, GemButtonState::Disabled),
             GemConfirmPhase::Ready => button(GemConfirmButtonKind::Confirm, GemButtonState::Enabled),
@@ -90,7 +95,7 @@ impl GemConfirmScreen {
     pub fn action(&self) -> Option<GemConfirmAction> {
         match self.phase {
             GemConfirmPhase::Loading | GemConfirmPhase::Confirming | GemConfirmPhase::Sent => None,
-            GemConfirmPhase::Failed if self.is_account_missing() => None,
+            GemConfirmPhase::Failed if !self.can_retry() => None,
             GemConfirmPhase::Failed => Some(GemConfirmAction::Load),
             GemConfirmPhase::Ready if !self.has_fee || self.has_load_failure() || self.has_critical_warning => None,
             GemConfirmPhase::Ready => Some(GemConfirmAction::Execute),
@@ -226,9 +231,10 @@ mod tests {
 
     #[test]
     fn test_retry_opens_the_sheet_of_a_problem_that_is_still_there() {
-        let failed = GemConfirmScreen::initial(None).on_load_failed(GemConfirmError::ScanMalicious);
+        let memo_required = || GemConfirmError::ScanMemoRequired { symbol: "XRP".to_string() };
+        let failed = GemConfirmScreen::initial(None).on_load_failed(memo_required());
         assert!(failed.presents_sheet());
-        assert!(failed.on_load_started().on_load_failed(GemConfirmError::ScanMalicious).presents_sheet());
+        assert!(failed.on_load_started().on_load_failed(memo_required()).presents_sheet());
     }
 
     #[test]
@@ -266,6 +272,24 @@ mod tests {
         );
         assert_eq!(missing.action(), None);
         assert_eq!(GemConfirmScreen::initial(None).on_load_failed(GemConfirmError::Offline).action(), Some(GemConfirmAction::Load));
+    }
+
+    #[test]
+    fn test_a_flagged_transaction_offers_no_retry() {
+        for error in [GemConfirmError::ScanMalicious, GemConfirmError::ScanSuspiciousAsset] {
+            let flagged = GemConfirmScreen::initial(None).on_load_failed(error);
+
+            assert_eq!(
+                flagged.button(),
+                GemConfirmButton {
+                    kind: GemConfirmButtonKind::Confirm,
+                    state: GemButtonState::Disabled,
+                    icon: GemKeystoreAuthentication::None,
+                }
+            );
+            assert_eq!(flagged.action(), None);
+            assert!(flagged.presents_sheet());
+        }
     }
 
     #[test]

@@ -15,6 +15,7 @@ mod search_provider;
 pub mod store_transactions_consumer_config_mock;
 mod stream_producer;
 mod subscription_lookup;
+mod support_repository;
 mod transactions_repository;
 
 pub(crate) use asset_repository::{ListAssets, MemoryAssetRepository};
@@ -31,4 +32,5 @@ pub(crate) use rate_limiter::MemoryRateLimiter;
 pub(crate) use search_provider::MemorySearchProvider;
 pub(crate) use stream_producer::RecordingStreamProducer;
 pub(crate) use subscription_lookup::MemorySubscriptionRepository;
+pub(crate) use support_repository::MemorySupportRepository;
 pub(crate) use transactions_repository::MemoryTransactionsRepository;

@@ -21,7 +21,7 @@ use primitives::{
 };
 use primitives::{
     Asset, AssetId, Chain, ChainAsset, ChainType, EVMChain, FeePriority, FeeUnitType, GasPriceType, ScanTransaction, SimulationResult, SimulationWarningType, Transaction, TransactionType, TransferDataOutputAction, TransferDataOutputType,
-    Wallet,
+    VerificationStatus, Wallet,
 };
 use primitives::{OptionStringExt, currency::Currency};
 
@@ -441,6 +441,7 @@ pub fn error_info(error: &GemConfirmError, prices: &[AssetPrice], currency: Curr
             },
         ),
         GemConfirmError::ScanMalicious => (None, String::new(), GemInfoDescription::MaliciousTransaction),
+        GemConfirmError::ScanSuspiciousAsset => (None, String::new(), GemInfoDescription::AssetStatus { status: VerificationStatus::Suspicious }),
         GemConfirmError::ScanMemoRequired { symbol } => (None, symbol.clone(), GemInfoDescription::MemoRequired { symbol: symbol.clone() }),
         GemConfirmError::Offline
         | GemConfirmError::FeeRatesMissing
@@ -564,8 +565,9 @@ pub(super) fn broadcast_delay_milliseconds(chain: Chain) -> u64 {
 }
 
 pub(super) fn validate_recipient(scan: Option<&ScanTransaction>, is_memo_required: bool, memo: Option<&str>, symbol: &str) -> Result<(), GemConfirmError> {
-    if scan.is_some_and(|scan| scan.is_malicious == Some(true)) {
-        return Err(GemConfirmError::ScanMalicious);
+    if let Some(scan) = scan.filter(|scan| scan.is_malicious == Some(true)) {
+        let is_only_asset = scan.malicious_addresses.as_ref().is_none_or(Vec::is_empty) && scan.malicious_website.is_none() && scan.malicious_assets.as_ref().is_some_and(|assets| !assets.is_empty());
+        return Err(if is_only_asset { GemConfirmError::ScanSuspiciousAsset } else { GemConfirmError::ScanMalicious });
     }
     let is_memo_required = is_memo_required || scan.is_some_and(|scan| scan.is_memo_required == Some(true));
     if is_memo_required && memo.unwrap_or_default().trim().is_empty() {
@@ -791,6 +793,7 @@ mod tests {
     use crate::services::confirm::error::GemConfirmErrorDisplay;
     use crate::services::confirm::testkit::{TEST_BITCOIN_FEE, TEST_CARDANO_FEE, gwei};
     use crate::services::info_sheet::GemInfoAmount;
+    use primitives::ChainAddress;
 
     #[test]
     fn test_the_confirm_screen_lists_its_blocks_in_one_order() {
@@ -860,7 +863,7 @@ mod tests {
         known_assets::HYPERCORE_PERPETUAL_USDC,
         swap::{ApprovalData, SwapData},
     };
-    use primitives::{AddressName, AddressType, Delegation, DelegationValidator, VerificationStatus};
+    use primitives::{AddressName, AddressType, Delegation, DelegationValidator};
     use std::collections::HashMap;
 
     #[test]
@@ -1839,6 +1842,16 @@ mod tests {
         assert!(validate_recipient(None, true, Some("12345"), "XRP").is_ok());
 
         assert_eq!(validate_recipient(Some(&malicious), false, Some("memo"), "USDT"), Err(GemConfirmError::ScanMalicious));
+        let token = ScanTransaction {
+            malicious_assets: Some(vec![AssetId::from_token(Chain::Ethereum, "0xtoken")]),
+            ..malicious.clone()
+        };
+        assert_eq!(validate_recipient(Some(&token), false, None, "USDT"), Err(GemConfirmError::ScanSuspiciousAsset));
+        let token_and_address = ScanTransaction {
+            malicious_addresses: Some(vec![ChainAddress::new(Chain::Ethereum, "0xrouter".to_string())]),
+            ..token
+        };
+        assert_eq!(validate_recipient(Some(&token_and_address), false, None, "USDT"), Err(GemConfirmError::ScanMalicious));
         for memo in [None, Some("  ")] {
             assert_eq!(validate_recipient(Some(&memo_required), false, memo, "USDT"), Err(GemConfirmError::ScanMemoRequired { symbol: "USDT".to_string() }), "{memo:?}");
             assert_eq!(validate_recipient(None, true, memo, "XRP"), Err(GemConfirmError::ScanMemoRequired { symbol: "XRP".to_string() }), "{memo:?}");

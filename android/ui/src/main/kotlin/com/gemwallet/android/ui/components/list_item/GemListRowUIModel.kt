@@ -11,6 +11,7 @@ import com.gemwallet.android.ext.errorText
 import com.gemwallet.android.ext.requireChain
 import com.gemwallet.android.model.text
 import com.gemwallet.android.ui.R
+import com.gemwallet.android.ui.components.InfoSheetEntity
 import com.gemwallet.android.ui.components.infoSheet
 import com.gemwallet.android.ui.components.list_item.property.icon
 import com.gemwallet.android.ui.format.rowDateFormatter
@@ -45,7 +46,7 @@ import java.time.ZoneId
 import java.util.Locale
 
 internal sealed interface GemListRowUIModel {
-    data class Notice(val title: String, val message: String?, val kind: GemNoticeKind) : GemListRowUIModel
+    data class Notice(val title: String, val message: String?, val kind: GemNoticeKind, val info: InfoSheetEntity?) : GemListRowUIModel
     data class Item(
         val model: ListItemModel,
         val url: String? = null,
@@ -77,7 +78,7 @@ internal sealed interface GemListRowMenuItem {
 internal fun GemListRow.uiModel(context: Context): GemListRowUIModel = when (this) {
     is GemListRow.Latency -> GemListRowUIModel.Item(status.listItemModel(context, title.text(context) + titleSuffix, host))
 
-    is GemListRow.Notice -> GemListRowUIModel.Notice(title = title.text(context), message = message?.string(context), kind = kind)
+    is GemListRow.Notice -> GemListRowUIModel.Notice(title = title.text(context), message = message?.string(context), kind = kind, info = info?.infoSheet())
 
     is GemListRow.Text -> GemListRowUIModel.Item(ListItemModel(title = title.text(context), subtitle = value))
 
@@ -198,7 +199,7 @@ internal fun GemListRow.uiModel(context: Context): GemListRowUIModel = when (thi
 
     is GemListRow.Explorer -> GemListRowUIModel.Item(ListItemModel(title = title.string(context)), url = url)
 
-    is GemListRow.Error -> GemListRowUIModel.Notice(title = GemListRowTitle.ERROR.text(context), message = error.errorText().text(context), kind = GemNoticeKind.ERROR)
+    is GemListRow.Error -> GemListRowUIModel.Notice(title = GemListRowTitle.ERROR.text(context), message = error.errorText().text(context), kind = GemNoticeKind.ERROR, info = null)
 
     is GemListRow.Icon -> GemListRowUIModel.Icon(icon = icon, imageUrl = imageUrl)
 

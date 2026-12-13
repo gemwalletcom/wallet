@@ -6,7 +6,7 @@ use primitives::currency::Currency;
 use primitives::known_assets::HYPERCORE_PERPETUAL_USDC;
 use primitives::perpetual::{PerpetualBalance, PerpetualData, PerpetualMarketData, PerpetualPrice};
 use primitives::{
-    Asset, AssetBasic, AssetId, AssetPrice, AssetProperties, AssetScore, AssetType, Chain, ChartPeriod, Perpetual, PerpetualAccountMode, PerpetualDirection, PerpetualMarginType, PerpetualPosition, PerpetualProvider, WalletType,
+    Account, Asset, AssetBasic, AssetId, AssetPrice, AssetProperties, AssetScore, AssetType, Chain, ChartPeriod, Perpetual, PerpetualAccountMode, PerpetualDirection, PerpetualMarginType, PerpetualPosition, PerpetualProvider, WalletType,
 };
 use primitives::{DateTime, PriceChangeCalculator};
 use strum::IntoEnumIterator;
@@ -400,7 +400,15 @@ pub fn show_perpetuals(enabled: bool, wallet_type: WalletType, chains: &[Chain])
 }
 
 pub fn supports_perpetuals(wallet_type: WalletType, chains: &[Chain]) -> bool {
-    wallet_type == WalletType::Multicoin && chains.iter().any(|chain| crate::services::stream::rules::is_hyperliquid_chain(*chain))
+    wallet_type == WalletType::Multicoin && chains.iter().copied().any(is_hyperliquid_chain)
+}
+
+fn is_hyperliquid_chain(chain: Chain) -> bool {
+    matches!(chain, Chain::Arbitrum | Chain::HyperCore | Chain::Hyperliquid)
+}
+
+pub fn perpetual_address(accounts: &[Account]) -> Option<String> {
+    accounts.iter().find(|account| is_hyperliquid_chain(account.chain)).map(|account| account.address.clone())
 }
 
 impl GemMarketsRefreshTrigger {
@@ -2403,5 +2411,13 @@ mod tests {
         assert_eq!(balance_total(Some(&leveraged)), GemFormattedNumber::usd(100.0));
         assert_eq!(balance_total(Some(&underwater)), GemFormattedNumber::usd(706.0));
         assert_eq!(balance_total(None), GemFormattedNumber::usd(0.0));
+    }
+
+    #[test]
+    fn test_perpetual_address() {
+        for chain in [Chain::Arbitrum, Chain::HyperCore, Chain::Hyperliquid] {
+            assert_eq!(perpetual_address(&[Account::mock(Chain::Bitcoin, "bc1"), Account::mock(chain, "0xhl")]), Some("0xhl".to_string()), "{chain:?}");
+        }
+        assert_eq!(perpetual_address(&[Account::mock(Chain::Bitcoin, "bc1"), Account::mock(Chain::Ethereum, "0xeth")]), None);
     }
 }

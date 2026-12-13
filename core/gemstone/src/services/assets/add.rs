@@ -73,6 +73,7 @@ impl GemAddAssetSession {
                 title: GemListRowTitle::Error,
                 message: Some(GemLocalizedText::InvalidTokenId),
                 kind: GemNoticeKind::Error,
+                info: None,
             }])],
             None => Vec::new(),
         }
@@ -328,6 +329,7 @@ mod tests {
                 title: GemListRowTitle::Error,
                 message: Some(GemLocalizedText::InvalidTokenId),
                 kind: GemNoticeKind::Error,
+                info: None,
             }])]
         );
         assert!(failed.on_address("0xdef".to_string()).sections(None).is_empty(), "retyping clears the failure");

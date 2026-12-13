@@ -1,6 +1,6 @@
 use crate::chain_cosmos::CosmosChain;
 use crate::chain_evm::EvmNativeCurrency;
-use crate::{AssetType, Chain, ChainType, asset_constants::*};
+use crate::{AssetType, Chain, ChainType, SOLANA_MINIMUM_ACCOUNT_BALANCE, asset_constants::*};
 use std::sync::LazyLock;
 
 pub(crate) const NO_NATIVE_ASSET_RANK: i32 = -1;
@@ -202,9 +202,9 @@ static CHAIN_CONFIGS: LazyLock<Vec<ChainConfig>> = LazyLock::new(|| {
             slip44: 501,
             chain_type: ChainType::Solana,
             default_asset_type: Some(AssetType::SPL),
-            account_activation_fee: Some(650_240),
-            token_activation_fee: Some(1_488_440),
-            minimum_account_balance: Some(650_240),
+            account_activation_fee: Some(SOLANA_MINIMUM_ACCOUNT_BALANCE as i32),
+            token_activation_fee: None,
+            minimum_account_balance: Some(SOLANA_MINIMUM_ACCOUNT_BALANCE),
             block_time: 500,
             rank: 80,
             is_swap_supported: true,
@@ -212,7 +212,7 @@ static CHAIN_CONFIGS: LazyLock<Vec<ChainConfig>> = LazyLock::new(|| {
             is_utxo: false,
             evm: None,
             stake: Some(StakeChainConfig {
-                lock_time: 259_200,
+                lock_time: 86_400,
                 min_stake_amount: 1_000_000_000,
                 change_amount_on_unstake: false,
                 uses_freeze: false,

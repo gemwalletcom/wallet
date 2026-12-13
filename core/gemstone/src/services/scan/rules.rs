@@ -35,11 +35,12 @@ pub fn transaction_payload(input: &TransactionPreloadInput, value: &BigInt) -> O
 }
 
 fn scan_target(input: &TransactionPreloadInput, value: &BigInt) -> ScanAddressTarget {
-    if let TransactionInputType::Swap { from_asset, swap_data, .. } = &input.input_type
+    if let TransactionInputType::Swap { from_asset, to_asset, swap_data } = &input.input_type
         && !swap_data.data.to.is_empty()
     {
+        let asset = if to_asset.chain() == from_asset.chain() { to_asset } else { from_asset };
         return ScanAddressTarget {
-            asset_id: from_asset.id.clone(),
+            asset_id: asset.id.clone(),
             address: swap_data.data.to.clone(),
         };
     }
@@ -164,6 +165,27 @@ mod tests {
         let target = transaction_payload(&swap, &BigInt::ZERO).unwrap().target;
         assert_eq!(target.address, "0xrouter", "the scan asks about the contract, not the address the user already owns");
         assert_eq!(target.asset_id, Asset::mock_eth().id, "the contract is on the chain the funds leave");
+
+        let same_chain = transaction_payload(
+            &TransactionPreloadInput {
+                input_type: TransactionInputType::Swap {
+                    from_asset: Asset::mock_eth(),
+                    to_asset: Asset::mock_erc20(),
+                    swap_data: SwapData {
+                        data: SwapQuoteData {
+                            to: "0xrouter".to_string(),
+                            ..SwapQuoteData::mock()
+                        },
+                        ..SwapData::mock()
+                    },
+                },
+                ..swap.clone()
+            },
+            &BigInt::ZERO,
+        )
+        .unwrap();
+        assert_eq!(same_chain.target.asset_id, Asset::mock_erc20().id, "the scan checks the token the user receives");
+        assert_eq!(same_chain.origin.asset_id, Asset::mock_eth().id, "and still the token the user pays");
 
         let without_contract = transaction_payload(
             &TransactionPreloadInput {

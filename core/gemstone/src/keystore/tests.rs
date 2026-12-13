@@ -11,6 +11,7 @@ use super::*;
 use crate::auth::sign_auth_message_hash;
 use crate::message::sign_type::SignMessage;
 use crate::message::signer::MessageSigner;
+use crate::services::wallet::rules::account;
 use gem_wallet_connect::SignDigestType;
 
 #[test]
@@ -18,7 +19,7 @@ fn test_gem_keystore_solana_export_round_trip() {
     let dir = TempDir::new().unwrap();
     let keystore = GemKeystore::new(dir.path().to_string_lossy().to_string()).unwrap();
     let stored = keystore.create_store(GemImportType::mock_single_phrase(), b"password".to_vec()).unwrap();
-    let exported = keystore.export_private_key(stored.keystore_id, Chain::Solana, b"password".to_vec()).unwrap();
+    let exported = keystore.export_private_key(stored.keystore_id, account(stored.accounts[0].clone()), b"password".to_vec()).unwrap();
     let keypair = decode_base58(&exported).unwrap();
 
     assert_eq!(keypair.len(), 64);
@@ -34,7 +35,7 @@ fn test_gem_keystore_solana_export_round_trip() {
         )
         .unwrap();
     assert_eq!(imported.accounts[0].address, stored.accounts[0].address);
-    assert_eq!(keystore.export_private_key(imported.keystore_id, Chain::Solana, b"password".to_vec()).unwrap(), exported);
+    assert_eq!(keystore.export_private_key(imported.keystore_id, account(imported.accounts[0].clone()), b"password".to_vec()).unwrap(), exported);
 }
 
 #[test]
@@ -46,7 +47,7 @@ fn test_gem_keystore_private_key_create_export_delete() {
     assert_eq!(stored.wallet_type, WalletType::PrivateKey);
     assert_eq!(stored.accounts[0].address, "0x4ce31c0b2114abe61Ac123E1E6254E961C18D10B");
     assert_eq!(
-        keystore.export_private_key(stored.keystore_id.clone(), Chain::Ethereum, b"password".to_vec()).unwrap(),
+        keystore.export_private_key(stored.keystore_id.clone(), account(stored.accounts[0].clone()), b"password".to_vec()).unwrap(),
         "0x30df0ffc2b43717f4653c2a1e827e9dfb3d9364e019cc60092496cd4997d5d6e"
     );
     assert_eq!(
@@ -61,7 +62,8 @@ fn test_gem_keystore_sign_with_keystore_matches_raw_key() {
     let dir = TempDir::new().unwrap();
     let keystore = GemKeystore::new(dir.path().to_string_lossy().to_string()).unwrap();
     let stored = keystore.create_store(GemImportType::mock_private_key(), b"password".to_vec()).unwrap();
-    let raw_key = keystore.private_key(stored.keystore_id.clone(), Chain::Ethereum, b"password".to_vec()).unwrap();
+    let account = account(stored.accounts[0].clone());
+    let raw_key = keystore.private_key(stored.keystore_id.clone(), &account, b"password".to_vec()).unwrap();
 
     let signer = MessageSigner::new(SignMessage {
         chain: Chain::Ethereum,
@@ -69,7 +71,7 @@ fn test_gem_keystore_sign_with_keystore_matches_raw_key() {
         data: b"hello world".to_vec(),
     });
     let expected = signer.sign(Zeroizing::new(raw_key)).unwrap();
-    let actual = signer.sign_with_keystore(keystore, stored.keystore_id, b"password".to_vec()).unwrap();
+    let actual = signer.sign_with_keystore(keystore, stored.keystore_id, &account, b"password".to_vec()).unwrap();
     assert_eq!(actual, expected);
 }
 
@@ -78,12 +80,13 @@ fn test_gem_keystore_sign_auth_matches_raw_key() {
     let dir = TempDir::new().unwrap();
     let keystore = GemKeystore::new(dir.path().to_string_lossy().to_string()).unwrap();
     let stored = keystore.create_store(GemImportType::mock_private_key(), b"password".to_vec()).unwrap();
-    let raw_key = keystore.private_key(stored.keystore_id.clone(), Chain::Ethereum, b"password".to_vec()).unwrap();
+    let account = account(stored.accounts[0].clone());
+    let raw_key = keystore.private_key(stored.keystore_id.clone(), &account, b"password".to_vec()).unwrap();
 
     // Auth signing through the keystore must match signing the hash with the exported raw key.
     let hash = [7u8; 32];
     let expected = sign_auth_message_hash(hash, Zeroizing::new(raw_key)).unwrap();
-    let actual = keystore.sign_auth(stored.keystore_id, Chain::Ethereum, hash, b"password".to_vec()).unwrap();
+    let actual = keystore.sign_auth(stored.keystore_id, &account, hash, b"password".to_vec()).unwrap();
     assert_eq!(actual, expected);
 }
 
@@ -106,11 +109,11 @@ fn test_gem_keystore_mnemonic_import_create_export_add_accounts() {
     assert_eq!(stored.accounts.len(), 1);
     assert_eq!(keystore.export_recovery_phrase(stored.keystore_id.clone(), b"password".to_vec()).unwrap(), mock_phrase_words());
     assert_eq!(
-        keystore.export_private_key(stored.keystore_id.clone(), Chain::Ethereum, b"password".to_vec()).unwrap(),
+        keystore.export_private_key(stored.keystore_id.clone(), account(stored.accounts[0].clone()), b"password".to_vec()).unwrap(),
         "0x1ab42cc412b618bdea3a599e3c9bae199ebf030895b039e9db1e30dafb12b727"
     );
     assert_eq!(
-        primitives::hex::encode(keystore.private_key(stored.keystore_id.clone(), Chain::Ethereum, b"password".to_vec()).unwrap()),
+        primitives::hex::encode(keystore.private_key(stored.keystore_id.clone(), &account(stored.accounts[0].clone()), b"password".to_vec()).unwrap()),
         "1ab42cc412b618bdea3a599e3c9bae199ebf030895b039e9db1e30dafb12b727"
     );
 
@@ -216,7 +219,7 @@ fn test_gem_keystore_near_export_round_trip() {
     let dir = TempDir::new().unwrap();
     let keystore = GemKeystore::new(dir.path().to_string_lossy().to_string()).unwrap();
     let stored = keystore.create_store(GemImportType::mock_multicoin_phrase(vec![Chain::Near]), b"password".to_vec()).unwrap();
-    let exported = keystore.export_private_key(stored.keystore_id, Chain::Near, b"password".to_vec()).unwrap();
+    let exported = keystore.export_private_key(stored.keystore_id, account(stored.accounts[0].clone()), b"password".to_vec()).unwrap();
     let keypair = decode_base58(exported.strip_prefix("ed25519:").unwrap()).unwrap();
     assert_eq!(keypair.len(), 64);
     assert_eq!(hex::encode(&keypair[32..]), stored.accounts[0].address);
@@ -235,8 +238,9 @@ fn test_gem_keystore_signs_a_near_account_upgrade_with_the_recovery_phrase_key()
         chains: vec![Chain::Near],
     };
     let stored = keystore.create_store(phrase, b"password".to_vec()).unwrap();
-    let address = stored.accounts[0].address.clone();
-    let private_key = keystore.private_key(stored.keystore_id.clone(), Chain::Near, b"password".to_vec()).unwrap();
+    let near_account = account(stored.accounts[0].clone());
+    let address = near_account.address.clone();
+    let private_key = keystore.private_key(stored.keystore_id.clone(), &near_account, b"password".to_vec()).unwrap();
     let input = SignerInput::new(
         TransactionLoadInput {
             input_type: TransactionInputType::Account {
@@ -253,19 +257,19 @@ fn test_gem_keystore_signs_a_near_account_upgrade_with_the_recovery_phrase_key()
         TransactionFee::new_from_fee(0.into(), AssetId::from_chain(Chain::Near)),
     );
 
-    let signed = keystore.sign(stored.keystore_id.clone(), Chain::Near, input.clone(), b"password".to_vec()).unwrap();
+    let signed = keystore.sign(stored.keystore_id.clone(), &near_account, input.clone(), b"password".to_vec()).unwrap();
 
     let recovery_phrase_keys = [private_key, hex::decode(NEP_649_ML_DSA_65_SEED).unwrap()].concat();
     assert_eq!(signed.len(), 1);
     assert_eq!(signed[0].data, NearChainSigner.sign_account_action(&input, &recovery_phrase_keys).unwrap());
 
-    let exported = keystore.export_private_key(stored.keystore_id, Chain::Near, b"password".to_vec()).unwrap();
+    let exported = keystore.export_private_key(stored.keystore_id, near_account, b"password".to_vec()).unwrap();
     let imported = keystore.create_store(GemImportType::PrivateKey { value: exported, chain: Chain::Near }, b"password".to_vec()).unwrap();
 
     assert_eq!(imported.accounts[0].address, address);
     assert!(
         keystore
-            .sign(imported.keystore_id, Chain::Near, input, b"password".to_vec())
+            .sign(imported.keystore_id, &account(imported.accounts[0].clone()), input, b"password".to_vec())
             .unwrap_err()
             .to_string()
             .contains("NEAR account upgrade needs the wallet's recovery phrase")
