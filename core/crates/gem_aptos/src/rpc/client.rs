@@ -6,16 +6,16 @@ use primitives::unix_timestamp;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::SIMULATION_MAX_GAS_AMOUNT;
 use crate::models::{
     Account, Block, BlockHeader, DelegationPoolStake, GasFee, Ledger, Resource, RewardRate, SimulateTransactionQuery, SponsoredSimulationSignature, Transaction, TransactionPayload, TransactionResponse, TransactionSimulation, ValidatorSet,
     ViewRequest,
 };
 use crate::rpc::target::AptosTarget;
+use crate::{ACCOUNT_RESOURCE_TYPE, SIMULATION_MAX_GAS_AMOUNT};
 
 #[derive(Debug)]
 pub struct AptosClient<C: Client> {
-    client: C,
+    pub(crate) client: C,
     pub chain: Chain,
     pub(crate) archive: Option<Box<AptosClient<C>>>,
 }
@@ -76,6 +76,18 @@ impl<C: Client> AptosClient<C> {
 
     pub async fn get_account(&self, address: &str) -> Result<Account, Box<dyn Error + Send + Sync>> {
         Ok(self.client.get(AptosTarget::GetAccount { address: address.to_string() }).await?)
+    }
+
+    pub async fn has_account_resource(&self, address: &str) -> Result<bool, Box<dyn Error + Send + Sync>> {
+        let target = AptosTarget::GetAccountResource {
+            address: address.to_string(),
+            resource: ACCOUNT_RESOURCE_TYPE.to_string(),
+        };
+        match self.client.get::<serde_json::Value>(target).await {
+            Ok(_) => Ok(true),
+            Err(ClientError::Http { status: 404, .. }) => Ok(false),
+            Err(error) => Err(error.into()),
+        }
     }
 
     pub async fn submit_transaction(&self, transaction: Vec<u8>) -> Result<TransactionResponse, Box<dyn Error + Send + Sync>> {

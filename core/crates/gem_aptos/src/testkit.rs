@@ -1,15 +1,42 @@
 use num_bigint::BigUint;
 use serde_json::Value;
 
-use crate::models::{Account, DelegationPoolStake, Event, Guid, RawTransaction, Transaction, ValidatorInfo, ValidatorSet};
+use crate::models::{Account, DelegationPoolStake, Event, Features, GasSchedule, GasScheduleEntry, Guid, RawTransaction, Transaction, ValidatorInfo, ValidatorSet};
 use crate::signer::{EntryFunctionPayload, build_raw_transaction};
-use crate::{AccountAddress, FUNGIBLE_ASSET_WITHDRAW_EVENT, KNOWN_VALIDATOR_POOL};
+use crate::{AccountAddress, FUNGIBLE_ASSET_WITHDRAW_EVENT, KNOWN_VALIDATOR_POOL, STORAGE_FEE_PER_STATE_BYTE_KEY, STORAGE_FEE_PER_STATE_SLOT_KEY};
 
 impl Account {
     pub fn mock() -> Self {
         Self {
             sequence_number: 0,
             authentication_key: "0x6467997d9c3a5bc9f714e17a168984595ce9bec7350645713a1fe7983a7f5fcc".to_string(),
+        }
+    }
+}
+
+impl GasSchedule {
+    pub fn mock_with_storage_fees(slot: u64, byte: u64) -> Self {
+        Self {
+            entries: vec![
+                GasScheduleEntry {
+                    key: STORAGE_FEE_PER_STATE_SLOT_KEY.to_string(),
+                    val: slot,
+                },
+                GasScheduleEntry {
+                    key: STORAGE_FEE_PER_STATE_BYTE_KEY.to_string(),
+                    val: byte,
+                },
+            ],
+        }
+    }
+}
+
+impl Features {
+    pub fn mock_with_flags(flags: &[u64]) -> Self {
+        let mut bytes = vec![0u8; 12];
+        flags.iter().for_each(|flag| bytes[(flag / 8) as usize] |= 1 << (flag % 8));
+        Self {
+            features: primitives::hex::encode_with_0x(&bytes),
         }
     }
 }
