@@ -33,8 +33,3 @@ pub struct GasScheduleEntry {
     #[serde(deserialize_with = "deserialize_u64_from_str")]
     pub val: u64,
 }
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Features {
-    pub features: String,
-}

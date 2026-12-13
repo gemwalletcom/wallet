@@ -1,7 +1,7 @@
 use num_bigint::BigUint;
 use serde_json::Value;
 
-use crate::models::{Account, DelegationPoolStake, Event, Features, GasSchedule, GasScheduleEntry, Guid, RawTransaction, Transaction, ValidatorInfo, ValidatorSet};
+use crate::models::{Account, DelegationPoolStake, Event, GasSchedule, GasScheduleEntry, Guid, RawTransaction, Transaction, ValidatorInfo, ValidatorSet};
 use crate::signer::{EntryFunctionPayload, build_raw_transaction};
 use crate::{AccountAddress, FUNGIBLE_ASSET_WITHDRAW_EVENT, KNOWN_VALIDATOR_POOL, STORAGE_FEE_PER_STATE_BYTE_KEY, STORAGE_FEE_PER_STATE_SLOT_KEY};
 
@@ -27,16 +27,6 @@ impl GasSchedule {
                     val: byte,
                 },
             ],
-        }
-    }
-}
-
-impl Features {
-    pub fn mock_with_flags(flags: &[u64]) -> Self {
-        let mut bytes = vec![0u8; 12];
-        flags.iter().for_each(|flag| bytes[(flag / 8) as usize] |= 1 << (flag % 8));
-        Self {
-            features: primitives::hex::encode_with_0x(&bytes),
         }
     }
 }

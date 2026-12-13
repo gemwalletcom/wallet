@@ -6,11 +6,11 @@ use gem_client::Client;
 use primitives::{AssetId, Chain, FeePriority, FeeRate, GasPriceType, TransactionFee, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput};
 
 use super::preload_mapper::{map_account_creation_fee, map_gas_limit, map_simulated_transaction, map_transaction_preload};
-use crate::models::{Features, GasSchedule, TransactionPayload};
+use crate::models::TransactionPayload;
 use crate::provider::payload_builder::{build_delegation_pool_payload_data, build_swap_transaction_payload};
 use crate::rpc::client::AptosClient;
 use crate::signer::{build_delegation_pool_transaction_payload, build_token_transfer_transaction_payload, build_transfer_transaction_payload};
-use crate::{DEFAULT_MAX_GAS_AMOUNT, DEFAULT_SWAP_MAX_GAS_AMOUNT, FEATURES_RESOURCE_TYPE, GAS_LIMIT_MULTIPLIER, GAS_SCHEDULE_RESOURCE_TYPE};
+use crate::{DEFAULT_MAX_GAS_AMOUNT, DEFAULT_SWAP_MAX_GAS_AMOUNT, GAS_LIMIT_MULTIPLIER};
 
 #[async_trait]
 impl<C: Client> ChainTransactionLoad for AptosClient<C> {
@@ -29,7 +29,7 @@ impl<C: Client> ChainTransactionLoad for AptosClient<C> {
 
     async fn get_transaction_load(&self, input: TransactionLoadInput) -> Result<TransactionLoadData, Box<dyn Error + Sync + Send>> {
         let sequence = input.metadata.get_sequence()?;
-        let gas_price = u64::try_from(input.gas_price.gas_price()).map_err(|_| "Invalid Aptos gas price")?;
+        let gas_price = input.gas_price.gas_price_u64()?;
         let (gas_limit, account_creation_fee) = futures::try_join!(self.calculate_gas_limit(&input), self.get_account_creation_fee(&input.sender_address, sequence))?;
         let gas_limit = map_gas_limit(gas_limit, gas_price, account_creation_fee);
         let fee = TransactionFee::calculate(gas_limit, &input.gas_price, AssetId::from_chain(Chain::Aptos));
@@ -87,15 +87,11 @@ impl<C: Client> AptosClient<C> {
         }
     }
 
-    async fn get_account_creation_fee(&self, sender: &str, sequence: u64) -> Result<Option<u64>, Box<dyn Error + Send + Sync>> {
+    pub(crate) async fn get_account_creation_fee(&self, sender: &str, sequence: u64) -> Result<Option<u64>, Box<dyn Error + Send + Sync>> {
         if sequence > 0 || self.has_account_resource(sender).await? {
             return Ok(None);
         }
-        let (gas_schedule, features) = futures::try_join!(
-            self.get_account_resource::<GasSchedule>("0x1".to_string(), GAS_SCHEDULE_RESOURCE_TYPE),
-            self.get_account_resource::<Features>("0x1".to_string(), FEATURES_RESOURCE_TYPE),
-        )?;
-        map_account_creation_fee(&gas_schedule.data, &features.data)
+        Ok(Some(map_account_creation_fee(&self.get_gas_schedule().await?.data)?))
     }
 
     async fn simulate_gas(&self, sender: &str, sequence: u64, payload: TransactionPayload, gas_price: &str) -> Result<u64, Box<dyn Error + Send + Sync>> {
@@ -139,7 +135,6 @@ mod tests {
                         body: br#"{"error_code":"resource_not_found"}"#.to_vec(),
                     }),
                     "/v1/accounts/0x1/resource/0x1::gas_schedule::GasScheduleV2" => Ok(include_bytes!("../../testdata/gas_schedule.json").to_vec()),
-                    "/v1/accounts/0x1/resource/0x1::features::Features" => Ok(include_bytes!("../../testdata/features.json").to_vec()),
                     path => panic!("unexpected request {path}"),
                 }),
         )
@@ -290,47 +285,12 @@ mod tests {
 #[cfg(all(test, feature = "chain_integration_tests"))]
 mod chain_integration_tests {
     use super::*;
+    use crate::KNOWN_VALIDATOR_POOL;
     use crate::provider::testkit::{TEST_ADDRESS_STAKING, create_aptos_test_client};
-    use crate::{KNOWN_VALIDATOR_POOL, NO_ACCOUNT_SIGNATURE_TYPE};
     use num_bigint::BigInt;
     use num_bigint::BigUint;
     use primitives::{Asset, Chain, DelegationValidator, StakeType};
     use serde_json::Value;
-
-    async fn simulate_unsigned(client: &AptosClient<gem_reqwest::ReqwestClient>, sender: &str, max_gas_amount: u64, gas_price: u64) -> String {
-        let payload = serde_json::to_string(&TransactionPayload::from(build_transfer_transaction_payload(KNOWN_VALIDATOR_POOL, "1"))).unwrap();
-        let expiration = primitives::unix_timestamp() + 600;
-        let simulation: Value = serde_json::from_str(&format!(
-            r#"{{"sender":"{sender}","sequence_number":"0","max_gas_amount":"{max_gas_amount}","gas_unit_price":"{gas_price}","expiration_timestamp_secs":"{expiration}","payload":{payload},"signature":{{"type":"{NO_ACCOUNT_SIGNATURE_TYPE}"}}}}"#
-        ))
-        .unwrap();
-        let query = crate::models::SimulateTransactionQuery {
-            estimate_max_gas_amount: false,
-            estimate_gas_unit_price: false,
-            estimate_prioritized_gas_unit_price: false,
-        };
-        let simulation: Vec<Value> = gem_client::ClientExt::post(&client.client, crate::rpc::target::AptosTarget::SimulateTransaction { query }, &simulation).await.unwrap();
-        simulation[0]["vm_status"].as_str().unwrap().to_string()
-    }
-
-    #[tokio::test]
-    async fn test_aptos_first_send_gas_limit_is_the_node_bound() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        let client = create_aptos_test_client();
-        let sender = format!("0x{}", "5a".repeat(32));
-        assert!(!client.has_account_resource(&sender).await?);
-
-        let account_creation_fee = client.get_account_creation_fee(&sender, 0).await?;
-        assert!(account_creation_fee.is_some());
-
-        for gas_price in [100, 150, 233] {
-            let gas_limit = map_gas_limit(0, gas_price, account_creation_fee);
-            assert_eq!(simulate_unsigned(&client, &sender, gas_limit - 1, gas_price).await, "MAX_GAS_UNITS_BELOW_MIN_TRANSACTION_GAS_UNITS", "price {gas_price}");
-            assert_eq!(simulate_unsigned(&client, &sender, gas_limit, gas_price).await, "INSUFFICIENT_BALANCE_FOR_TRANSACTION_FEE", "price {gas_price}");
-        }
-        assert_eq!(client.get_account_creation_fee(TEST_ADDRESS_STAKING, 0).await?, None, "an address with an account");
-
-        Ok(())
-    }
 
     #[tokio::test]
     async fn test_aptos_get_transaction_load_stake() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {

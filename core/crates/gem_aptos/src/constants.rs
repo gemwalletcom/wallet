@@ -15,13 +15,11 @@ pub const TRANSFER_GAS_UNITS: u64 = 63;
 pub const TOKEN_TRANSFER_GAS_UNITS: u64 = 153;
 pub const SWAP_GAS_UNITS: u64 = 700;
 pub const GAS_LIMIT_MULTIPLIER: u64 = 120;
+pub const FRAMEWORK_ADDRESS: &str = "0x1";
 pub const ACCOUNT_RESOURCE_TYPE: &str = "0x1::account::Account";
 pub const GAS_SCHEDULE_RESOURCE_TYPE: &str = "0x1::gas_schedule::GasScheduleV2";
-pub const FEATURES_RESOURCE_TYPE: &str = "0x1::features::Features";
 pub const STORAGE_FEE_PER_STATE_SLOT_KEY: &str = "txn.storage_fee_per_state_slot";
 pub const STORAGE_FEE_PER_STATE_BYTE_KEY: &str = "txn.storage_fee_per_state_byte";
-pub const NEW_ACCOUNTS_DEFAULT_TO_FA_STORE_FEATURE: u64 = 90;
-pub const DEFAULT_ACCOUNT_RESOURCE_FEATURE: u64 = 91;
 // A sender without 0x1::account::Account must offer gas worth these units plus the fee for creating it, or the node rejects the
 // transaction with MAX_GAS_UNITS_BELOW_MIN_TRANSACTION_GAS_UNITS: aptos-vm gas.rs check_gas and space_pricing.rs.
 pub const ACCOUNT_CREATION_GAS_UNITS: u64 = 10;

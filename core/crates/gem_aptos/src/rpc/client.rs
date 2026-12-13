@@ -7,15 +7,15 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::models::{
-    Account, Block, BlockHeader, DelegationPoolStake, GasFee, Ledger, Resource, RewardRate, SimulateTransactionQuery, SponsoredSimulationSignature, Transaction, TransactionPayload, TransactionResponse, TransactionSimulation, ValidatorSet,
-    ViewRequest,
+    Account, Block, BlockHeader, DelegationPoolStake, GasFee, GasSchedule, Ledger, Resource, RewardRate, SimulateTransactionQuery, SponsoredSimulationSignature, Transaction, TransactionPayload, TransactionResponse, TransactionSimulation,
+    ValidatorSet, ViewRequest,
 };
 use crate::rpc::target::AptosTarget;
-use crate::{ACCOUNT_RESOURCE_TYPE, SIMULATION_MAX_GAS_AMOUNT};
+use crate::{ACCOUNT_RESOURCE_TYPE, FRAMEWORK_ADDRESS, GAS_SCHEDULE_RESOURCE_TYPE, SIMULATION_MAX_GAS_AMOUNT};
 
 #[derive(Debug)]
 pub struct AptosClient<C: Client> {
-    pub(crate) client: C,
+    client: C,
     pub chain: Chain,
     pub(crate) archive: Option<Box<AptosClient<C>>>,
 }
@@ -129,7 +129,11 @@ impl<C: Client> AptosClient<C> {
     }
 
     pub async fn get_validator_set(&self) -> Result<Resource<ValidatorSet>, Box<dyn Error + Send + Sync>> {
-        self.get_account_resource("0x1".to_string(), "0x1::stake::ValidatorSet").await
+        self.get_account_resource(FRAMEWORK_ADDRESS.to_string(), "0x1::stake::ValidatorSet").await
+    }
+
+    pub async fn get_gas_schedule(&self) -> Result<Resource<GasSchedule>, Box<dyn Error + Send + Sync>> {
+        self.get_account_resource(FRAMEWORK_ADDRESS.to_string(), GAS_SCHEDULE_RESOURCE_TYPE).await
     }
 
     pub async fn get_reward_rate(&self) -> Result<RewardRate, Box<dyn Error + Send + Sync>> {
@@ -261,5 +265,50 @@ mod tests {
                 denominator: 168461538461
             }
         );
+    }
+}
+
+#[cfg(all(test, feature = "chain_integration_tests"))]
+mod chain_integration_tests {
+    use serde_json::Value;
+
+    use super::*;
+    use crate::provider::preload_mapper::map_gas_limit;
+    use crate::provider::testkit::{TEST_ADDRESS_STAKING, create_aptos_test_client};
+    use crate::signer::build_transfer_transaction_payload;
+    use crate::{KNOWN_VALIDATOR_POOL, NO_ACCOUNT_SIGNATURE_TYPE};
+
+    async fn simulate_unsigned(client: &AptosClient<gem_reqwest::ReqwestClient>, sender: &str, max_gas_amount: u64, gas_price: u64) -> String {
+        let payload = serde_json::to_string(&TransactionPayload::from(build_transfer_transaction_payload(KNOWN_VALIDATOR_POOL, "1"))).unwrap();
+        let expiration = unix_timestamp() + 600;
+        let simulation: Value = serde_json::from_str(&format!(
+            r#"{{"sender":"{sender}","sequence_number":"0","max_gas_amount":"{max_gas_amount}","gas_unit_price":"{gas_price}","expiration_timestamp_secs":"{expiration}","payload":{payload},"signature":{{"type":"{NO_ACCOUNT_SIGNATURE_TYPE}"}}}}"#
+        ))
+        .unwrap();
+        let query = SimulateTransactionQuery {
+            estimate_max_gas_amount: false,
+            estimate_gas_unit_price: false,
+            estimate_prioritized_gas_unit_price: false,
+        };
+        let simulation: Vec<Value> = client.client.post(AptosTarget::SimulateTransaction { query }, &simulation).await.unwrap();
+        simulation[0]["vm_status"].as_str().unwrap().to_string()
+    }
+
+    #[tokio::test]
+    async fn test_aptos_first_send_gas_limit_is_the_node_bound() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let client = create_aptos_test_client();
+        let sender = format!("0x{}", "5a".repeat(32));
+        assert!(!client.has_account_resource(&sender).await?);
+
+        let account_creation_fee = client.get_account_creation_fee(&sender, 0).await?;
+
+        for gas_price in [100, 150, 233] {
+            let gas_limit = map_gas_limit(0, gas_price, account_creation_fee);
+            assert_eq!(simulate_unsigned(&client, &sender, gas_limit - 1, gas_price).await, "MAX_GAS_UNITS_BELOW_MIN_TRANSACTION_GAS_UNITS", "price {gas_price}");
+            assert_eq!(simulate_unsigned(&client, &sender, gas_limit, gas_price).await, "INSUFFICIENT_BALANCE_FOR_TRANSACTION_FEE", "price {gas_price}");
+        }
+        assert_eq!(client.get_account_creation_fee(TEST_ADDRESS_STAKING, 0).await?, None, "an address with an account");
+
+        Ok(())
     }
 }
