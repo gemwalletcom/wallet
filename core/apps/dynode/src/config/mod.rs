@@ -2,6 +2,7 @@ mod allowlist;
 mod cache;
 mod chain_types;
 mod domain;
+mod format;
 mod loader;
 mod metrics;
 mod monitoring;
