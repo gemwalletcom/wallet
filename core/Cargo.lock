@@ -854,6 +854,7 @@ version = "2.114.108"
 dependencies = [
  "alloy-primitives",
  "gem_evm",
+ "gem_ton",
  "num-bigint",
  "primitives",
 ]
