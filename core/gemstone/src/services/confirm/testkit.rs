@@ -1,7 +1,10 @@
 use num_bigint::BigInt;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use gem_bitcoin::models::BitcoinUTXO;
+use gem_client::testkit::MockClient;
+use gem_jsonrpc::testkit::mock_jsonrpc_transport;
 use primitives::{ApplicationMetadata, Asset, AssetId, Chain, PlatformStore, SimulationHeader, SimulationResult, TransactionFee, TransactionLoadMetadata, TransferDataExtra, Wallet, WalletId};
 
 use super::GemConfirmError;
@@ -374,6 +377,24 @@ const TEST_BITCOIN_SENDER: &str = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4";
 const TEST_BITCOIN_RECIPIENT: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
 pub const TEST_BITCOIN_FEE: u64 = 423;
 pub const TEST_CARDANO_FEE: u64 = 168_479;
+
+pub fn mock_tempo_node(fee_loads: Arc<AtomicUsize>) -> MockClient {
+    mock_jsonrpc_transport(move |method, params| {
+        Ok(match method {
+            "eth_getTransactionCount" => serde_json::json!("0x1"),
+            "eth_estimateGas" => {
+                fee_loads.fetch_add(1, Ordering::SeqCst);
+                serde_json::json!("0x5208")
+            }
+            "eth_feeHistory" => {
+                let rewards = vec!["0x0"; params[2].as_array().map_or(0, Vec::len)];
+                serde_json::json!({ "oldestBlock": "0x1", "baseFeePerGas": ["0x4a817c800", "0x4a817c800"], "gasUsedRatio": [0.5], "reward": [rewards] })
+            }
+            "eth_call" => serde_json::json!(format!("0x{}", "0".repeat(64))),
+            _ => serde_json::Value::Null,
+        })
+    })
+}
 
 pub fn mock_bitcoin_wallet() -> Wallet {
     Wallet::mock_with_accounts(vec![Account::mock(Chain::Bitcoin, TEST_BITCOIN_SENDER)])

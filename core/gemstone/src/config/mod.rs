@@ -36,10 +36,7 @@ mod tests {
 use crate::config::chain::ChainConfig;
 use primitives::{Chain, node_config::NodeRegion};
 
-use {
-    swap_config::{SwapConfig, get_swap_config},
-    wallet_connect::{WalletConnectConfig, get_wallet_connect_config},
-};
+use swap_config::{SwapConfig, get_swap_config};
 
 #[derive(uniffi::Object)]
 struct Config {}
@@ -56,10 +53,6 @@ impl Config {
 
     fn get_chain_config(&self, chain: Chain) -> ChainConfig {
         crate::config::chain::get_chain_config(chain)
-    }
-
-    fn get_wallet_connect_config(&self) -> WalletConnectConfig {
-        get_wallet_connect_config()
     }
 
     fn get_node_url(&self, chain: Chain, region: NodeRegion) -> String {

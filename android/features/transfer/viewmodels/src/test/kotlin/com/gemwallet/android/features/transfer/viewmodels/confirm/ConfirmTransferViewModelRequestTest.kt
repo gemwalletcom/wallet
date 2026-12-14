@@ -10,7 +10,6 @@ import com.gemwallet.android.testkit.mockAssetId
 import com.gemwallet.android.testkit.mockGemAssetBalance
 import com.gemwallet.android.testkit.mockGemConfirmHeader
 import com.gemwallet.android.testkit.mockGemConfirmLoad
-import com.gemwallet.android.testkit.mockGemConfirmLoadOptions
 import com.gemwallet.android.testkit.mockGemConfirmMetadata
 import com.gemwallet.android.testkit.mockGemConfirmScreen
 import com.gemwallet.android.testkit.mockGemConfirmSimulationState
@@ -35,7 +34,6 @@ import org.junit.Rule
 import org.junit.Test
 import uniffi.gemstone.GemButtonState
 import uniffi.gemstone.GemConfirmFeeSelection
-import uniffi.gemstone.GemConfirmLoadOptions
 import uniffi.gemstone.GemConfirmPhase
 import uniffi.gemstone.GemConfirmation
 import uniffi.gemstone.GemRecipient
@@ -112,15 +110,11 @@ class ConfirmTransferViewModelRequestTest {
         viewModel.changeFeePriority(FeePriority.Fast)
         advanceUntilIdle()
 
-        val options = mutableListOf<GemConfirmLoadOptions>()
-        coEvery { confirmation.load(capture(options)) } throws IllegalStateException("preload failed")
-
         viewModel.init(transfer)
         advanceUntilIdle()
-        viewModel.load()
-        advanceUntilIdle()
 
-        assertEquals(GemConfirmFeeSelection.Priority(FeePriority.Fast.toGem()), options.last().feeSelection)
+        verify(exactly = 1) { confirm.confirmService.confirmation(any(), transfer, any()) }
+        verify(exactly = 1) { confirmation.changeFee(GemConfirmFeeSelection.Priority(FeePriority.Fast.toGem())) }
     }
 
     @Test
@@ -140,7 +134,6 @@ class ConfirmTransferViewModelRequestTest {
     private fun viewModel(handle: SavedStateHandle): ConfirmTransferViewModel {
         every { confirm.confirmService.confirmation(any(), any(), any()) } returns confirmation
         every { confirmation.screen() } returns mockGemConfirmScreen()
-        every { confirmation.loadOptions() } returns mockGemConfirmLoadOptions()
         every { confirmation.header(any()) } returns mockGemConfirmHeader()
         every { confirmation.errorInfo(any()) } returns null
         coEvery { confirmation.state() } returns
@@ -151,7 +144,7 @@ class ConfirmTransferViewModelRequestTest {
                 metadata = mockGemConfirmMetadata(assetBalance = mockGemAssetBalance(assetId = asset.id.toIdentifier(), isActive = true), feeAssetBalance = mockGemAssetBalance(assetId = asset.id.toIdentifier(), isActive = true)),
                 simulation = mockGemConfirmSimulationState(chain = asset.id.chain.string),
             )
-        coEvery { confirmation.load(any()) } throws IllegalStateException("preload failed")
+        coEvery { confirmation.load() } throws IllegalStateException("preload failed")
         return confirm.viewModel(handle)
     }
 }

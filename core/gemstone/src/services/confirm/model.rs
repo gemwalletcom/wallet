@@ -40,7 +40,7 @@ pub enum GemConfirmFeeSelection {
     Custom { base_fee: Option<GemBigInt>, rate: Option<GemBigInt> },
 }
 
-#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct GemConfirmLoadOptions {
     pub fee_selection: GemConfirmFeeSelection,
     pub fee_asset_id: Option<AssetId>,
@@ -65,15 +65,12 @@ impl GemConfirmLoadOptions {
             ..self.clone()
         }
     }
-}
 
-#[uniffi::export]
-impl GemConfirmLoadOptions {
-    pub fn on_fee_selection(&self, selection: GemConfirmFeeSelection) -> GemConfirmLoadOptions {
+    pub(super) fn on_fee_selection(&self, selection: GemConfirmFeeSelection) -> GemConfirmLoadOptions {
         Self { fee_selection: selection, ..self.clone() }
     }
 
-    pub fn on_fee_asset(&self, picked: AssetId, loaded_fee_asset: Option<AssetId>) -> GemConfirmLoadOptions {
+    pub(super) fn on_fee_asset(&self, picked: AssetId, loaded_fee_asset: Option<AssetId>) -> GemConfirmLoadOptions {
         let current = self.fee_asset_id.clone().or(loaded_fee_asset);
         if current.is_some_and(|current| !super::rules::asset_pick_needs_reload(&current, &picked, None)) {
             return self.clone();
@@ -81,7 +78,7 @@ impl GemConfirmLoadOptions {
         Self { fee_asset_id: Some(picked), ..self.clone() }
     }
 
-    pub fn on_payment_asset(&self, picked: AssetId, transfer: GemTransferData) -> GemConfirmLoadOptions {
+    pub(super) fn on_payment_asset(&self, picked: AssetId, transfer: &GemTransferData) -> GemConfirmLoadOptions {
         let current = self.asset_id.clone().unwrap_or_else(|| transfer.input_asset().id);
         if !super::rules::asset_pick_needs_reload(&current, &picked, transfer.verification().as_ref()) {
             return self.clone();
@@ -761,13 +758,13 @@ mod tests {
         let transfer = GemTransferData::mock(primitives::TransactionInputType::Transfer { asset: ethereum.clone() });
         let options = GemConfirmLoadOptions::initial(&transfer);
 
-        assert_eq!(options.on_payment_asset(ethereum.id.clone(), transfer.clone()), options, "paying with the asset already shown is not a change");
+        assert_eq!(options.on_payment_asset(ethereum.id.clone(), &transfer), options, "paying with the asset already shown is not a change");
 
-        let selected = options.on_payment_asset(smartchain.clone(), transfer.clone());
+        let selected = options.on_payment_asset(smartchain.clone(), &transfer);
         assert_eq!(selected.asset_id, Some(smartchain.clone()));
-        assert_eq!(selected.on_payment_asset(smartchain, transfer.clone()), selected);
+        assert_eq!(selected.on_payment_asset(smartchain, &transfer), selected);
         assert_eq!(
-            selected.on_payment_asset(ethereum.id.clone(), transfer).asset_id,
+            selected.on_payment_asset(ethereum.id.clone(), &transfer).asset_id,
             Some(ethereum.id),
             "going back to the original asset while the first load is still running is a change"
         );
@@ -787,7 +784,7 @@ mod tests {
         });
         let options = GemConfirmLoadOptions::initial(&transfer);
 
-        assert_eq!(options.on_payment_asset(ethereum.id.clone(), transfer).asset_id, Some(ethereum.id));
+        assert_eq!(options.on_payment_asset(ethereum.id.clone(), &transfer).asset_id, Some(ethereum.id));
     }
 }
 

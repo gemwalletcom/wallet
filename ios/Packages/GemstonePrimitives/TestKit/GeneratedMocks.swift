@@ -468,20 +468,6 @@ public extension Gemstone.GemConfirmLoad {
     }
 }
 
-public extension Gemstone.GemConfirmLoadOptions {
-    static func mock(
-        feeSelection: Gemstone.GemConfirmFeeSelection = .mock(),
-        feeAssetId: Primitives.AssetId? = nil,
-        assetId: Primitives.AssetId? = nil,
-    ) -> Gemstone.GemConfirmLoadOptions {
-        Gemstone.GemConfirmLoadOptions(
-            feeSelection: feeSelection,
-            feeAssetId: feeAssetId,
-            assetId: assetId,
-        )
-    }
-}
-
 public extension Gemstone.GemConfirmMetadata {
     static func mock(
         assetBalance: Gemstone.GemAssetBalance = .mock(),
