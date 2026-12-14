@@ -3,6 +3,7 @@ use chain_traits::{ChainTransactionLoad, TransactionFeeOperation};
 use std::error::Error;
 
 use gem_client::Client;
+use num_bigint::BigInt;
 use primitives::{AssetId, Chain, FeePriority, FeeRate, GasPriceType, TransactionFee, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput};
 
 use super::preload_mapper::{map_account_creation_fee, map_gas_limit, map_simulated_transaction, map_transaction_preload};
@@ -30,8 +31,10 @@ impl<C: Client> ChainTransactionLoad for AptosClient<C> {
     async fn get_transaction_load(&self, input: TransactionLoadInput) -> Result<TransactionLoadData, Box<dyn Error + Sync + Send>> {
         let sequence = input.metadata.get_sequence()?;
         let (gas_limit, account_creation_fee) = futures::try_join!(self.calculate_gas_limit(&input), self.get_account_creation_fee(&input.sender_address, sequence))?;
-        let gas_limit = map_gas_limit(gas_limit, input.gas_price.gas_price_u64()?, account_creation_fee);
-        let fee = TransactionFee::calculate(gas_limit, &input.gas_price, AssetId::from_chain(Chain::Aptos));
+        let fee = TransactionFee {
+            gas_limit: BigInt::from(map_gas_limit(gas_limit, input.gas_price.gas_price_u64()?, account_creation_fee)),
+            ..TransactionFee::calculate(gas_limit, &input.gas_price, AssetId::from_chain(Chain::Aptos))
+        };
 
         let data = match &input.input_type {
             TransactionInputType::Stake { stake_type, .. } => build_delegation_pool_payload_data(stake_type, &input.value.to_string())?,
@@ -177,8 +180,9 @@ mod tests {
             },
             load.fee,
         ));
-        let signed_amount = balance - signed.raw_tx.max_gas_amount * signed.raw_tx.gas_unit_price;
-        let transfer = build_transfer_transaction_payload(&input.destination_address, &signed_amount.to_string()).to_entry_function(Some(TEST_TRANSFER_ABI)).unwrap();
+        let transfer = build_transfer_transaction_payload(&input.destination_address, &(balance - 5075 * 100).to_string())
+            .to_entry_function(Some(TEST_TRANSFER_ABI))
+            .unwrap();
 
         assert_eq!(signed.raw_tx.max_gas_amount, 5210);
         assert_eq!(signed.raw_tx.payload, TransactionPayloadBCS::EntryFunction(transfer));
