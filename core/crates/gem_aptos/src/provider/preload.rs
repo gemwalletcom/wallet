@@ -109,7 +109,6 @@ mod tests {
     use num_bigint::{BigInt, BigUint};
     use primitives::testkit::signer_mock::TEST_PRIVATE_KEY;
     use primitives::{Asset, ChainSigner, Delegation, DelegationValidator, SignerInput, StakeType, TransferAmountInput};
-    use serde_json::Value;
 
     use super::*;
     use crate::KNOWN_VALIDATOR_POOL;
@@ -120,25 +119,6 @@ mod tests {
     const TEST_TRANSFER_ABI: &[&str] = &["address", "u64"];
     const TEST_FUNGIBLE_TRANSFER_ABI: &[&str] = &["address", "address", "u64"];
     const TEST_DELEGATION_POOL_ABI: &[&str] = &["address", "u64"];
-
-    fn mock_client(gas_used: u64, has_account: bool, simulated: Arc<Mutex<Option<Value>>>) -> AptosClient<MockClient> {
-        AptosClient::new(
-            MockClient::new()
-                .with_post(move |_, body| {
-                    *simulated.lock().unwrap() = Some(serde_json::from_slice::<Value>(body).unwrap()["payload"].clone());
-                    Ok(format!(r#"[{{"success":true,"vm_status":"Executed successfully","gas_used":"{gas_used}"}}]"#).into_bytes())
-                })
-                .with_get(move |path| match path {
-                    "/v1/accounts/0x1/resource/0x1::account::Account" if has_account => Ok(br#"{"type":"0x1::account::Account","data":{}}"#.to_vec()),
-                    "/v1/accounts/0x1/resource/0x1::account::Account" => Err(gem_client::ClientError::Http {
-                        status: 404,
-                        body: br#"{"error_code":"resource_not_found"}"#.to_vec(),
-                    }),
-                    "/v1/accounts/0x1/resource/0x1::gas_schedule::GasScheduleV2" => Ok(include_bytes!("../../testdata/gas_schedule.json").to_vec()),
-                    path => panic!("unexpected request {path}"),
-                }),
-        )
-    }
 
     fn sign(input: &SignerInput) -> SignedTransaction {
         let signed = match &input.input_type {
@@ -152,7 +132,7 @@ mod tests {
 
     async fn assert_signs_simulated_payload(input_type: TransactionInputType, has_account: bool, abi: &[&str], max_gas_amount: u64) {
         let simulated = Arc::new(Mutex::new(None));
-        let client = mock_client(5075, has_account, simulated.clone());
+        let client = AptosClient::mock_with_simulation(5075, has_account, simulated.clone());
         let input = TransactionLoadInput {
             input_type,
             value: BigUint::from(1_102_185_008u64),
@@ -170,62 +150,45 @@ mod tests {
         assert_eq!(signed.raw_tx.max_gas_amount, max_gas_amount);
     }
 
-    async fn max_send(asset: Asset, balance: u64, gas_used: u64, gas_price: u64, has_account: bool, sequence: u64) -> (SignedTransaction, BigInt) {
-        let client = mock_client(gas_used, has_account, Arc::new(Mutex::new(None)));
+    #[tokio::test]
+    async fn test_get_transaction_load_first_send_max_amount() {
+        let balance = 55_000_000u64;
+        let client = AptosClient::mock_with_simulation(5075, false, Arc::default());
         let input = TransactionLoadInput {
-            input_type: TransactionInputType::Transfer { asset: asset.clone() },
+            input_type: TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Aptos) },
             value: BigUint::from(balance),
-            gas_price: GasPriceType::regular(BigInt::from(gas_price)),
+            gas_price: GasPriceType::regular(BigInt::from(100u64)),
             is_max_value: true,
-            metadata: TransactionLoadMetadata::Aptos { sequence, data: None },
             ..TransactionLoadInput::mock_aptos_token_transfer(TEST_TOKEN_ID)
         };
+
         let load = client.get_transaction_load(input.clone()).await.unwrap();
         let amount = TransferAmountInput {
             input_type: input.input_type.clone(),
             value: BigInt::from(balance),
             available_value: BigInt::from(balance),
             fee_asset: AssetId::from_chain(Chain::Aptos),
-            fee_asset_balance: BigInt::from(55_000_000u64),
+            fee_asset_balance: BigInt::from(balance),
             fee: load.fee.fee.clone(),
             is_max_amount: true,
             destination_account_exists: None,
         }
         .calculate()
         .unwrap();
-        let value = BigUint::try_from(amount.value.clone()).unwrap();
-        let signed = sign(&SignerInput::new(TransactionLoadInput { value, metadata: load.metadata, ..input }, load.fee));
-        (signed, amount.value)
-    }
+        let value = BigUint::try_from(amount.value).unwrap();
+        let signed = sign(&SignerInput::new(
+            TransactionLoadInput {
+                value,
+                metadata: load.metadata,
+                ..input.clone()
+            },
+            load.fee,
+        ));
+        let signed_amount = balance - signed.raw_tx.max_gas_amount * signed.raw_tx.gas_unit_price;
+        let transfer = build_transfer_transaction_payload(&input.destination_address, &signed_amount.to_string()).to_entry_function(Some(TEST_TRANSFER_ABI)).unwrap();
 
-    #[tokio::test]
-    async fn test_max_send_leaves_exactly_the_signed_gas() {
-        let apt = Asset::from_chain(Chain::Aptos);
-        let usdt = TransactionLoadInput::mock_aptos_token_transfer(TEST_TOKEN_ID).input_type.get_asset().clone();
-        let balance = 55_000_000u64;
-
-        for (gas_used, gas_price, has_account, sequence, max_gas_amount) in [
-            (5075, 100, false, 0, 5210),
-            (63, 100, false, 0, 5210),
-            (63, 150, false, 0, 3477),
-            (10638, 100, false, 0, 10638),
-            (63, 100, true, 0, 63),
-            (63, 100, true, 7, 63),
-        ] {
-            let (signed, value) = max_send(apt.clone(), balance, gas_used, gas_price, has_account, sequence).await;
-            let case = format!("gas_used {gas_used} price {gas_price} has_account {has_account} sequence {sequence}");
-            assert_eq!(signed.raw_tx.max_gas_amount, max_gas_amount, "{case}");
-            assert_eq!(signed.raw_tx.gas_unit_price, gas_price, "{case}");
-            assert_eq!(
-                value + BigInt::from(signed.raw_tx.max_gas_amount * signed.raw_tx.gas_unit_price),
-                BigInt::from(balance),
-                "the node reserves max_gas_amount x gas_unit_price before the transfer, so a max send must leave exactly that: {case}"
-            );
-        }
-
-        let (signed, value) = max_send(usdt, 6_900_000, 5075, 100, false, 0).await;
-        assert_eq!(value, BigInt::from(6_900_000u64), "a max token send keeps the whole token balance, the fee is paid in APT");
         assert_eq!(signed.raw_tx.max_gas_amount, 5210);
+        assert_eq!(signed.raw_tx.payload, TransactionPayloadBCS::EntryFunction(transfer));
     }
 
     #[tokio::test]

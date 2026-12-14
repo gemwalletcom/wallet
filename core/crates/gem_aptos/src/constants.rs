@@ -20,8 +20,6 @@ pub const ACCOUNT_RESOURCE_TYPE: &str = "0x1::account::Account";
 pub const GAS_SCHEDULE_RESOURCE_TYPE: &str = "0x1::gas_schedule::GasScheduleV2";
 pub const STORAGE_FEE_PER_STATE_SLOT_KEY: &str = "txn.storage_fee_per_state_slot";
 pub const STORAGE_FEE_PER_STATE_BYTE_KEY: &str = "txn.storage_fee_per_state_byte";
-// A sender without 0x1::account::Account must offer gas worth these units plus the fee for creating it, or the node rejects the
-// transaction with MAX_GAS_UNITS_BELOW_MIN_TRANSACTION_GAS_UNITS: aptos-vm gas.rs check_gas and space_pricing.rs.
 pub const ACCOUNT_CREATION_GAS_UNITS: u64 = 10;
 pub const ACCOUNT_RESOURCE_BYTES_OVER_ESTIMATE: u64 = 300;
 pub const TRANSACTIONS_PAGE_LIMIT: u64 = 100;

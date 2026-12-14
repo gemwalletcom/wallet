@@ -31,6 +31,28 @@ impl GasSchedule {
     }
 }
 
+#[cfg(feature = "rpc")]
+impl crate::AptosClient<gem_client::testkit::MockClient> {
+    pub fn mock_with_simulation(gas_used: u64, has_account: bool, simulated_payload: std::sync::Arc<std::sync::Mutex<Option<Value>>>) -> Self {
+        Self::new(
+            gem_client::testkit::MockClient::new()
+                .with_post(move |_, body| {
+                    *simulated_payload.lock().unwrap() = Some(serde_json::from_slice::<Value>(body).unwrap()["payload"].clone());
+                    Ok(format!(r#"[{{"success":true,"vm_status":"Executed successfully","gas_used":"{gas_used}"}}]"#).into_bytes())
+                })
+                .with_get(move |path| match path {
+                    "/v1/accounts/0x1/resource/0x1::account::Account" if has_account => Ok(br#"{"type":"0x1::account::Account","data":{}}"#.to_vec()),
+                    "/v1/accounts/0x1/resource/0x1::account::Account" => Err(gem_client::ClientError::Http {
+                        status: 404,
+                        body: br#"{"error_code":"resource_not_found"}"#.to_vec(),
+                    }),
+                    "/v1/accounts/0x1/resource/0x1::gas_schedule::GasScheduleV2" => Ok(include_bytes!("../testdata/gas_schedule.json").to_vec()),
+                    path => panic!("unexpected request {path}"),
+                }),
+        )
+    }
+}
+
 impl RawTransaction {
     pub fn mock() -> Self {
         let address = "0x4eb20e735591a85bb58921ef2e6b55c385bba10e817ffe1e02e50deb6c594aef";
