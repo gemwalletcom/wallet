@@ -3,14 +3,13 @@ use std::sync::Arc;
 
 use services::Services;
 use settings::Settings;
-use streamer::{ConsumerStatusReporter, FiatWebhookPayload, QueueName, ShutdownReceiver, run_consumer};
+use streamer::{ConsumerStatusReporter, FiatWebhookPayload, QueueName, ShutdownReceiver};
 
-use crate::consumers::{consumer_config, reader_for_queue};
+use crate::consumers::run_queue;
 
 pub async fn run_consumer_fiat(settings: Settings, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
-    let services = Services::new(Arc::new(settings.clone()))?;
+    let services = Services::new(Arc::new(settings))?;
     let queue = QueueName::FiatOrderWebhooks;
-    let (name, stream_reader) = reader_for_queue(&settings, &queue, &shutdown).await?;
-    let consumer = services.fiat_webhook_consumer(&name, shutdown.clone()).await?;
-    run_consumer::<FiatWebhookPayload, _, bool>(&name, stream_reader, queue, None, consumer, consumer_config(&settings.consumer), shutdown, reporter).await
+    let consumer = services.fiat_webhook_consumer(&queue.to_string(), shutdown.clone()).await?;
+    run_queue::<FiatWebhookPayload, _, bool>(&services, queue, consumer, shutdown, reporter).await
 }

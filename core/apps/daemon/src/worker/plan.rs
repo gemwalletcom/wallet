@@ -1,5 +1,5 @@
 use crate::model::WorkerService;
-use crate::worker::jobs::{JobLabel, JobVariant, WorkerJob};
+use crate::worker::jobs::{JobVariant, WorkerJob};
 use config_keys::ConfigParamKey;
 use job_runner::{JobContext, JobError, JobHandle, JobPlan};
 use services::ConfigCacher;
@@ -48,9 +48,7 @@ impl<'a> JobPlanBuilder<'a> {
         R: Debug + Send + Sync + 'static,
     {
         let variant: JobVariant = job.into();
-        if self.plan.is_ok() && variant.worker() != self.worker {
-            self.plan = Err(format!("job {} belongs to {:?} worker but builder is {:?}", variant.name(), variant.worker(), self.worker).into());
-        }
+        self.check_worker(&variant.name(), variant.worker());
         if self.plan.is_ok() && should_include(&variant.name(), self.filter.as_deref()) {
             self.pending.push(Self::pending_job(variant, job_fn));
         }
@@ -60,7 +58,7 @@ impl<'a> JobPlanBuilder<'a> {
     pub fn jobs<Items, Item, Builder, F, Fut, R>(self, job: WorkerJob, items: Items, build_job: Builder) -> Self
     where
         Items: IntoIterator<Item = Item>,
-        Item: JobLabel + Clone + Send + Sync + 'static,
+        Item: AsRef<str> + Clone + Send + Sync + 'static,
         Builder: Fn(Item, JobVariant) -> F,
         F: Fn(JobContext) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Result<R, JobError>> + Send + 'static,
@@ -72,7 +70,7 @@ impl<'a> JobPlanBuilder<'a> {
     pub fn jobs_with_config<Items, Item, K, Builder, F, Fut, R>(self, job: WorkerJob, items: Items, config_key: K, build_job: Builder) -> Self
     where
         Items: IntoIterator<Item = Item>,
-        Item: JobLabel + Clone + Send + Sync + 'static,
+        Item: AsRef<str> + Clone + Send + Sync + 'static,
         K: Fn(Item) -> ConfigParamKey,
         Builder: Fn(Item, JobVariant) -> F,
         F: Fn(JobContext) -> Fut + Send + Sync + 'static,
@@ -85,21 +83,19 @@ impl<'a> JobPlanBuilder<'a> {
     fn build_jobs<Items, Item, P, Builder, F, Fut, R>(mut self, job: WorkerJob, items: Items, interval_param: P, build_job: Builder) -> Self
     where
         Items: IntoIterator<Item = Item>,
-        Item: JobLabel + Clone + Send + Sync + 'static,
+        Item: AsRef<str> + Clone + Send + Sync + 'static,
         P: Fn(Item) -> Option<ConfigParamKey>,
         Builder: Fn(Item, JobVariant) -> F,
         F: Fn(JobContext) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Result<R, JobError>> + Send + 'static,
         R: Debug + Send + Sync + 'static,
     {
-        if self.plan.is_ok() && job.worker() != self.worker {
-            self.plan = Err(format!("job {} belongs to {:?} worker but builder is {:?}", job.as_ref(), job.worker(), self.worker).into());
-        }
+        self.check_worker(job.as_ref(), job.worker());
         if self.plan.is_err() {
             return self;
         }
         for item in items {
-            let labeled = JobVariant::labeled(job, item.job_label());
+            let labeled = JobVariant::labeled(job, &item);
             let variant = match interval_param(item.clone()) {
                 Some(key) => labeled.provider_interval(key),
                 None => labeled,
@@ -111,6 +107,12 @@ impl<'a> JobPlanBuilder<'a> {
             self.pending.push(Self::pending_job(variant, job_fn));
         }
         self
+    }
+
+    fn check_worker(&mut self, name: &str, worker: WorkerService) {
+        if self.plan.is_ok() && worker != self.worker {
+            self.plan = Err(format!("job {name} belongs to {worker:?} worker but builder is {:?}", self.worker).into());
+        }
     }
 
     fn pending_job<F, Fut, R>(variant: JobVariant, job_fn: F) -> PendingJob
