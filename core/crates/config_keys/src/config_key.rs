@@ -107,6 +107,7 @@ pub enum ConfigKey {
     AlerterStakeRewardsThreshold,
     AlerterStakeRewardsLookback,
     AlerterStakeRewardsAddressLimit,
+    AlerterStakeRewardsDeviceCooldown,
 
     PriceTimerTopMarketCap,
     PriceTimerHighMarketCap,
@@ -360,7 +361,8 @@ impl ConfigKey {
             Self::AlerterStakeRewardsTimer => "1d",
             Self::AlerterStakeRewardsThreshold => "0.01",
             Self::AlerterStakeRewardsLookback => "365d",
-            Self::AlerterStakeRewardsAddressLimit => "1000",
+            Self::AlerterStakeRewardsAddressLimit => "100",
+            Self::AlerterStakeRewardsDeviceCooldown => "7d",
             Self::DeviceTimerUpdater => "1d",
             Self::DeviceTimerInactiveObserver => "1d",
             Self::DeviceStreamRetention => "7d",

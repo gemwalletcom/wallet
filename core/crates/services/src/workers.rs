@@ -365,6 +365,7 @@ impl Services {
                 threshold: config.get_f64(ConfigKey::AlerterStakeRewardsThreshold).await?,
                 lookback: config.get_duration(ConfigKey::AlerterStakeRewardsLookback).await?,
                 address_limit: config.get_i64(ConfigKey::AlerterStakeRewardsAddressLimit).await?,
+                device_cooldown: config.get_duration(ConfigKey::AlerterStakeRewardsDeviceCooldown).await?,
             },
             config,
             stream_producer: Arc::new(stream_producer),

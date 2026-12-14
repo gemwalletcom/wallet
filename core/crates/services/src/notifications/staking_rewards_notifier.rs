@@ -21,6 +21,7 @@ pub struct StakeRewardsConfig {
     pub threshold: f64,
     pub lookback: Duration,
     pub address_limit: i64,
+    pub device_cooldown: Duration,
 }
 
 pub struct StakingRewardsNotifier {
@@ -92,14 +93,28 @@ impl StakingRewardsNotifier {
             return Ok(false);
         }
 
-        if !self.throttle.try_start(ThrottledTask::StakeRewardsAlert { chain: chain.as_ref(), address }).await? {
-            return Ok(false);
-        }
-
         let asset = Asset::from_chain(chain);
         let rewards_value = ValueFormatter::format(ValueStyle::Auto, total_rewards, asset.decimals)?;
 
-        let notifications: Vec<_> = subscriptions.into_iter().filter_map(|sub| Self::create_notification(sub, &rewards_value, &asset)).collect();
+        let alert = ThrottledTask::StakeRewardsAlert { chain: chain.as_ref(), address };
+        if !self.throttle.try_start(alert).await? {
+            return Ok(false);
+        }
+
+        let mut notifications = Vec::new();
+        for notification in subscriptions.into_iter().filter_map(|sub| Self::create_notification(sub, &rewards_value, &asset)) {
+            let device_alert = ThrottledTask::StakeRewardsDeviceAlert {
+                device_id: &notification.device_id,
+                cooldown: self.config.device_cooldown,
+            };
+            if self.throttle.try_start(device_alert).await? {
+                notifications.push(notification);
+            }
+        }
+        if notifications.is_empty() {
+            self.throttle.reset(&[alert]).await?;
+            return Ok(false);
+        }
 
         self.stream_producer.publish_notifications_observers(NotificationsPayload::new(notifications)).await?;
 
