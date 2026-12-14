@@ -14,6 +14,7 @@
   <string name="common_share">Udostępnij</string>
   <string name="common_continue">Kontynuuj</string>
   <string name="common_continue_anyway">Kontynuuj mimo to</string>
+  <string name="common_next">Dalej</string>
   <string name="common_sign_in_with">Zaloguj się za pomocą %1$s</string>
   <string name="common_provider">Dostawca</string>
   <string name="common_loading">Ładowanie</string>
@@ -371,6 +372,7 @@
   <string name="secret_phrase_do_not_share_description">Jeśli ktoś zna Twoje tajne zdanie, będzie miał pełną kontrolę nad Twoim portfelem!</string>
   <string name="secret_phrase_save_phrase_safely">Zapisz swoje tajne zdanie w bezpiecznym miejscu,\n nad którym tylko Ty masz kontrolę.</string>
   <string name="secret_phrase_confirm_quick_test_title">Wykonaj ten szybki test, aby potwierdzić, że wszystko zostało poprawnie zapisane.</string>
+  <string name="secret_phrase_words_shown">Słowa: %1$d/%2$d</string>
   <string name="secret_phrase_screenshot_detected_title">Wykryto zrzut ekranu</string>
   <string name="secret_phrase_screenshot_detected_description">Zrzuty ekranu mogą być dostępne dla innych aplikacji, a zapisanie ich w ten sposób może narazić Twoją tajną frazę na ryzyko.</string>
   <string name="secret_phrase_content_hidden_description">Zawartość ukryta podczas nagrywania ekranu</string>

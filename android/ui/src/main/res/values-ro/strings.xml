@@ -14,6 +14,7 @@
   <string name="common_share">Distribuie</string>
   <string name="common_continue">Continuă</string>
   <string name="common_continue_anyway">Continuă oricum</string>
+  <string name="common_next">Înainte</string>
   <string name="common_sign_in_with">Autentificare cu %1$s</string>
   <string name="common_provider">Furnizor</string>
   <string name="common_loading">Încărcare</string>
@@ -371,6 +372,7 @@
   <string name="secret_phrase_do_not_share_description">Dacă cineva are expresia ta secretă, va avea control total asupra portofelului tău!</string>
   <string name="secret_phrase_save_phrase_safely">Salvează-ți fraza secretă într-un loc sigur \npe care doar tu îl controlezi.</string>
   <string name="secret_phrase_confirm_quick_test_title">Finalizați acest test rapid pentru a confirma că ați salvat totul corect.</string>
+  <string name="secret_phrase_words_shown">Cuvinte: %1$d/%2$d</string>
   <string name="secret_phrase_screenshot_detected_title">Captură de ecran detectată</string>
   <string name="secret_phrase_screenshot_detected_description">Capturile de ecran pot fi accesibile altor aplicații și pot pune în pericol fraza ta secretă dacă sunt salvate în acest fel.</string>
   <string name="secret_phrase_content_hidden_description">Conținut ascuns în timpul înregistrării ecranului</string>

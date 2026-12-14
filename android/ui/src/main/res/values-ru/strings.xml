@@ -14,6 +14,7 @@
   <string name="common_share">Поделиться</string>
   <string name="common_continue">Продолжить</string>
   <string name="common_continue_anyway">Всё равно продолжить</string>
+  <string name="common_next">Далее</string>
   <string name="common_sign_in_with">Войти через %1$s</string>
   <string name="common_provider">Провайдер</string>
   <string name="common_loading">Загрузка</string>
@@ -371,6 +372,7 @@
   <string name="secret_phrase_do_not_share_description">Если кто-то узнает вашу секретную фразу, он получит полный контроль над вашим кошельком!</string>
   <string name="secret_phrase_save_phrase_safely">Сохраните свою секретную фразу в надежном месте, \nкоторое контролируете только вы.</string>
   <string name="secret_phrase_confirm_quick_test_title">Пройдите этот быстрый тест, чтобы убедиться, что вы все сохранили правильно.</string>
+  <string name="secret_phrase_words_shown">Слова: %1$d/%2$d</string>
   <string name="secret_phrase_screenshot_detected_title">Скриншот обнаружен</string>
   <string name="secret_phrase_screenshot_detected_description">Скриншоты могут быть доступны другим приложениям, и если сохранить их таким образом, они могут поставить под угрозу вашу секретную фразу.</string>
   <string name="secret_phrase_content_hidden_description">Контент скрыт во время записи экрана</string>

@@ -14,6 +14,7 @@
   <string name="common_share">Teilen</string>
   <string name="common_continue">Weiter</string>
   <string name="common_continue_anyway">Trotzdem fortfahren</string>
+  <string name="common_next">Weiter</string>
   <string name="common_sign_in_with">Mit %1$s anmelden</string>
   <string name="common_provider">Anbieter</string>
   <string name="common_loading">Wird geladen</string>
@@ -371,6 +372,7 @@
   <string name="secret_phrase_do_not_share_description">Wenn jemand Ihre geheime Phrase hat, hat er die vollständige Kontrolle über Ihre Wallet!</string>
   <string name="secret_phrase_save_phrase_safely">Speichern Sie Ihre geheime Phrase an einem sicheren Ort,\n den nur Sie kontrollieren.</string>
   <string name="secret_phrase_confirm_quick_test_title">Führen Sie diesen Kurztest durch, um zu bestätigen, dass Sie alles richtig gespeichert haben.</string>
+  <string name="secret_phrase_words_shown">%1$d/%2$d Wörter</string>
   <string name="secret_phrase_screenshot_detected_title">Screenshot erkannt</string>
   <string name="secret_phrase_screenshot_detected_description">Screenshots können von anderen Apps eingesehen werden und gefährden so Ihre geheime Phrase.</string>
   <string name="secret_phrase_content_hidden_description">Inhalt während der Bildschirmaufnahme ausgeblendet</string>

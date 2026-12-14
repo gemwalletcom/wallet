@@ -14,6 +14,7 @@
   <string name="common_share">共有</string>
   <string name="common_continue">続ける</string>
   <string name="common_continue_anyway">このまま続ける</string>
+  <string name="common_next">次へ</string>
   <string name="common_sign_in_with">%1$sでサインイン</string>
   <string name="common_provider">プロバイダー</string>
   <string name="common_loading">読み込み中</string>
@@ -371,6 +372,7 @@
   <string name="secret_phrase_do_not_share_description">リカバリーフレーズを知った人は、このウォレットを完全に操作できます。</string>
   <string name="secret_phrase_save_phrase_safely">リカバリーフレーズは、自分だけが管理できる\n安全な場所に保管してください。</string>
   <string name="secret_phrase_confirm_quick_test_title">この簡単なテストを完了して、すべてが正しく保存されたことを確認してください。</string>
+  <string name="secret_phrase_words_shown">%1$d/%2$d 語</string>
   <string name="secret_phrase_screenshot_detected_title">スクリーンショットが検出されました</string>
   <string name="secret_phrase_screenshot_detected_description">スクリーンショットは他のアプリからアクセスされる可能性があります。この方法でリカバリーフレーズを保存すると、漏えいするおそれがあります。</string>
   <string name="secret_phrase_content_hidden_description">画面録画中はコンテンツが非表示になります</string>

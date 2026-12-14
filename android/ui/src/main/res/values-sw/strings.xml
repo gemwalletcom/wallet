@@ -14,6 +14,7 @@
   <string name="common_share">Shiriki</string>
   <string name="common_continue">Endelea</string>
   <string name="common_continue_anyway">Endelea hata hivyo</string>
+  <string name="common_next">Inayofuata</string>
   <string name="common_sign_in_with">Ingia kwa %1$s</string>
   <string name="common_provider">Mtoa huduma</string>
   <string name="common_loading">Inapakia</string>
@@ -371,6 +372,7 @@
   <string name="secret_phrase_do_not_share_description">Ikiwa mtu ana maneno yako ya siri atakuwa na udhibiti kamili wa pochi yako!</string>
   <string name="secret_phrase_save_phrase_safely">Hifadhi Maneno yako ya Siri mahali salama \nambayo unadhibiti wewe tu.</string>
   <string name="secret_phrase_confirm_quick_test_title">Kamilisha jaribio hili la haraka ili kuthibitisha kuwa umehifadhi kila kitu kwa usahihi.</string>
+  <string name="secret_phrase_words_shown">Maneno %1$d/%2$d</string>
   <string name="secret_phrase_screenshot_detected_title">Picha ya skrini imegunduliwa</string>
   <string name="secret_phrase_screenshot_detected_description">Picha za skrini zinaweza kupatikana kwa programu zingine, zinaweza kuweka maneno yako ya siri hatarini ikiwa yamehifadhiwa kwa njia hii.</string>
   <string name="secret_phrase_content_hidden_description">Maudhui yaliyofichwa wakati wa kurekodi skrini</string>

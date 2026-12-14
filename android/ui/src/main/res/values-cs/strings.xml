@@ -14,6 +14,7 @@
   <string name="common_share">Sdílet</string>
   <string name="common_continue">Pokračovat</string>
   <string name="common_continue_anyway">Přesto pokračovat</string>
+  <string name="common_next">Další</string>
   <string name="common_sign_in_with">Přihlásit se pomocí %1$s</string>
   <string name="common_provider">Poskytovatel</string>
   <string name="common_loading">Načítání</string>
@@ -371,6 +372,7 @@
   <string name="secret_phrase_do_not_share_description">Pokud má někdo vaši tajnou frázi, bude mít plnou kontrolu nad vaší peněženkou!</string>
   <string name="secret_phrase_save_phrase_safely">Uložte si tajnou frázi na bezpečné místo, \nkteré ovládáte pouze vy.</string>
   <string name="secret_phrase_confirm_quick_test_title">Proveďte tento rychlý test, abyste potvrdili, že jste vše uložili správně.</string>
+  <string name="secret_phrase_words_shown">Slova: %1$d/%2$d</string>
   <string name="secret_phrase_screenshot_detected_title">Detekován snímek obrazovky</string>
   <string name="secret_phrase_screenshot_detected_description">Snímky obrazovky mohou být přístupné jiným aplikacím, pokud se uloží tímto způsobem, mohou ohrozit vaši tajnou frázi.</string>
   <string name="secret_phrase_content_hidden_description">Obsah skrytý během nahrávání obrazovky</string>

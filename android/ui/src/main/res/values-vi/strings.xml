@@ -14,6 +14,7 @@
   <string name="common_share">Chia sẻ</string>
   <string name="common_continue">Tiếp tục</string>
   <string name="common_continue_anyway">Vẫn tiếp tục</string>
+  <string name="common_next">Tiếp theo</string>
   <string name="common_sign_in_with">Đăng nhập bằng %1$s</string>
   <string name="common_provider">Nhà cung cấp</string>
   <string name="common_loading">Đang tải</string>
@@ -371,6 +372,7 @@
   <string name="secret_phrase_do_not_share_description">Nếu ai đó có cụm từ bí mật của bạn, họ sẽ có toàn quyền kiểm soát ví của bạn!</string>
   <string name="secret_phrase_save_phrase_safely">Lưu cụm từ bí mật của bạn ở nơi an toàn\n mà chỉ có bạn kiểm soát.</string>
   <string name="secret_phrase_confirm_quick_test_title">Hãy hoàn thành bài kiểm tra nhanh này để xác nhận rằng bạn đã lưu mọi thứ một cách chính xác.</string>
+  <string name="secret_phrase_words_shown">%1$d/%2$d từ</string>
   <string name="secret_phrase_screenshot_detected_title">Đã phát hiện ảnh chụp màn hình</string>
   <string name="secret_phrase_screenshot_detected_description">Ảnh chụp màn hình có thể được các ứng dụng khác truy cập và có thể khiến cụm từ bí mật của bạn gặp rủi ro nếu được lưu theo cách này.</string>
   <string name="secret_phrase_content_hidden_description">Nội dung bị ẩn trong quá trình ghi màn hình</string>

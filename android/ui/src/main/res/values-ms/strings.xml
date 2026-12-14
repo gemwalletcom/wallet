@@ -14,6 +14,7 @@
   <string name="common_share">Kongsi</string>
   <string name="common_continue">Teruskan</string>
   <string name="common_continue_anyway">Teruskan juga</string>
+  <string name="common_next">Seterusnya</string>
   <string name="common_sign_in_with">Log masuk dengan %1$s</string>
   <string name="common_provider">Pembekal</string>
   <string name="common_loading">Memuatkan</string>
@@ -371,6 +372,7 @@
   <string name="secret_phrase_do_not_share_description">Jika seseorang mempunyai frasa rahsia anda, mereka akan mempunyai kawalan penuh ke atas dompet anda!</string>
   <string name="secret_phrase_save_phrase_safely">Simpan Frasa Rahsia anda di tempat selamat \nyang hanya anda kawal.</string>
   <string name="secret_phrase_confirm_quick_test_title">Lengkapkan ujian pantas ini untuk mengesahkan anda telah menyimpan semuanya dengan betul.</string>
+  <string name="secret_phrase_words_shown">%1$d/%2$d perkataan</string>
   <string name="secret_phrase_screenshot_detected_title">Tangkapan Skrin Dikesan</string>
   <string name="secret_phrase_screenshot_detected_description">Tangkapan skrin mungkin boleh diakses oleh apl lain, ia boleh meletakkan frasa rahsia anda pada risiko jika disimpan dengan cara ini.</string>
   <string name="secret_phrase_content_hidden_description">Kandungan tersembunyi semasa rakaman skrin</string>

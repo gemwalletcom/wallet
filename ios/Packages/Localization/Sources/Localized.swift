@@ -284,6 +284,8 @@ public enum Localized {
     public static func minimumValue(_ p1: Any) -> String {
       return Localized.tr("Localizable", "common.minimum_value", String(describing: p1), fallback: "Minimum value is %@")
     }
+    /// Next
+    public static let next = Localized.tr("Localizable", "common.next", fallback: "Next")
     /// No
     public static let no = Localized.tr("Localizable", "common.no", fallback: "No")
     /// No Results Found
@@ -1259,6 +1261,10 @@ public enum Localized {
     /// Save your Secret Phrase in a secure place 
     /// that only you control.
     public static let savePhraseSafely = Localized.tr("Localizable", "secret_phrase.save_phrase_safely", fallback: "Save your Secret Phrase in a secure place \nthat only you control.")
+    /// %d/%d words
+    public static func wordsShown(_ p1: Int, _ p2: Int) -> String {
+      return Localized.tr("Localizable", "secret_phrase.words_shown", p1, p2, fallback: "%d/%d words")
+    }
     public enum Confirm {
       public enum QuickTest {
         /// Complete this quick test to confirm you've saved everything correctly.

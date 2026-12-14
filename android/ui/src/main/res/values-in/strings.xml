@@ -14,6 +14,7 @@
   <string name="common_share">Bagikan</string>
   <string name="common_continue">Lanjutkan</string>
   <string name="common_continue_anyway">Tetap lanjutkan</string>
+  <string name="common_next">Berikutnya</string>
   <string name="common_sign_in_with">Masuk dengan %1$s</string>
   <string name="common_provider">Penyedia</string>
   <string name="common_loading">Memuat</string>
@@ -371,6 +372,7 @@
   <string name="secret_phrase_do_not_share_description">Jika seseorang memiliki frasa rahasia Anda, mereka akan memiliki kendali penuh atas dompet Anda!</string>
   <string name="secret_phrase_save_phrase_safely">Simpan Frasa Rahasia Anda di tempat yang aman \nyang hanya Anda kendalikan.</string>
   <string name="secret_phrase_confirm_quick_test_title">Selesaikan tes cepat ini untuk memastikan bahwa semua sudah tersimpan dengan benar.</string>
+  <string name="secret_phrase_words_shown">%1$d/%2$d kata</string>
   <string name="secret_phrase_screenshot_detected_title">Tangkapan Layar Terdeteksi</string>
   <string name="secret_phrase_screenshot_detected_description">Tangkapan layar mungkin dapat diakses oleh aplikasi lain, namun hal itu dapat membahayakan frasa rahasia Anda jika disimpan dengan cara ini.</string>
   <string name="secret_phrase_content_hidden_description">Konten tersembunyi selama perekaman layar</string>

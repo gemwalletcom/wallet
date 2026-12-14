@@ -29,6 +29,8 @@ common_share = Share
 common_continue = Continue
 # Used in shared app UI when the user continues despite a warning.
 common_continue_anyway = Continue Anyway
+# Button that opens the next page of a screen split into pages, such as the second half of a 24-word Secret Phrase.
+common_next = Next
 common_sign_in_with = Sign In with %@
 # Used in shared app UI for the provider label.
 common_provider = Provider
@@ -802,6 +804,8 @@ secret_phrase_do_not_share_description = If someone has your secret phrase they 
 secret_phrase_save_phrase_safely = Save your Secret Phrase in a secure place \nthat only you control.
 # Used in secret UI for the phrase confirm quick test title.
 secret_phrase_confirm_quick_test_title = Complete this quick test to confirm you've saved everything correctly.
+# Shown under a Secret Phrase split into pages. First %d is how many words have been shown up to this page, second %d the number of words in the phrase, such as 12/24 words on the first page of a 24-word phrase. Where the noun changes with the number, put it first as a label.
+secret_phrase_words_shown = %d/%d words
 # Used in secret UI for the phrase screenshot detected title.
 secret_phrase_screenshot_detected_title = Screenshot Detected
 # Used in secret UI for the phrase screenshot detected description.

@@ -14,6 +14,7 @@
   <string name="common_share">שתף</string>
   <string name="common_continue">המשך</string>
   <string name="common_continue_anyway">המשך בכל זאת</string>
+  <string name="common_next">הבא</string>
   <string name="common_sign_in_with">כניסה באמצעות %1$s</string>
   <string name="common_provider">ספק</string>
   <string name="common_loading">טוען</string>
@@ -371,6 +372,7 @@
   <string name="secret_phrase_do_not_share_description">אם למישהו יש את הביטוי הסודי שלך תהיה לו שליטה מלאה בארנק שלך!</string>
   <string name="secret_phrase_save_phrase_safely">שמור את הביטוי הסודי שלך במקום מאובטח \nשרק אתה שולט בו.</string>
   <string name="secret_phrase_confirm_quick_test_title">השלם את הבדיקה המהירה הזו כדי לוודא ששמרת הכל כהלכה.</string>
+  <string name="secret_phrase_words_shown">%1$d/%2$d מילים</string>
   <string name="secret_phrase_screenshot_detected_title">זוהה צילום מסך</string>
   <string name="secret_phrase_screenshot_detected_description">צילומי מסך עשויים להיות נגישים לאפליקציות אחרות, והם עלולים לסכן את הביטוי הסודי שלך אם יישמרו בדרך זו.</string>
   <string name="secret_phrase_content_hidden_description">תוכן מוסתר במהלך הקלטת מסך</string>

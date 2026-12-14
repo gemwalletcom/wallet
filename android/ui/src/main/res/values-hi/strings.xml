@@ -14,6 +14,7 @@
   <string name="common_share">साझा करें</string>
   <string name="common_continue">जारी रखें</string>
   <string name="common_continue_anyway">फिर भी जारी रखें</string>
+  <string name="common_next">आगे</string>
   <string name="common_sign_in_with">%1$s से साइन इन करें</string>
   <string name="common_provider">प्रदाता</string>
   <string name="common_loading">लोड हो रहा है</string>
@@ -371,6 +372,7 @@
   <string name="secret_phrase_do_not_share_description">यदि किसी के पास आपका गुप्त वाक्यांश है तो आपके बटुए पर उनका पूरा नियंत्रण होगा!</string>
   <string name="secret_phrase_save_phrase_safely">अपने गुप्त वाक्यांश को एक सुरक्षित स्थान पर सहेजें \nजिस पर केवल आपका नियंत्रण हो।</string>
   <string name="secret_phrase_confirm_quick_test_title">यह पुष्टि करने के लिए कि आपने सब कुछ सही ढंग से सहेजा है, इस त्वरित परीक्षण को पूरा करें।</string>
+  <string name="secret_phrase_words_shown">%1$d/%2$d शब्द</string>
   <string name="secret_phrase_screenshot_detected_title">स्क्रीनशॉट का पता चला</string>
   <string name="secret_phrase_screenshot_detected_description">स्क्रीनशॉट अन्य ऐप्स के लिए सुलभ हो सकते हैं, यदि वे इस तरह से सहेजे गए तो वे आपके गुप्त वाक्यांश को खतरे में डाल सकते हैं।</string>
   <string name="secret_phrase_content_hidden_description">स्क्रीन रिकॉर्डिंग के दौरान सामग्री छिपाई गई</string>

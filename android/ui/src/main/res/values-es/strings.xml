@@ -14,6 +14,7 @@
   <string name="common_share">Compartir</string>
   <string name="common_continue">Continuar</string>
   <string name="common_continue_anyway">Continuar de todos modos</string>
+  <string name="common_next">Siguiente</string>
   <string name="common_sign_in_with">Iniciar sesión con %1$s</string>
   <string name="common_provider">Proveedor</string>
   <string name="common_loading">Cargando</string>
@@ -371,6 +372,7 @@
   <string name="secret_phrase_do_not_share_description">¡Si alguien tiene tu frase secreta tendrá control total de tu billetera!</string>
   <string name="secret_phrase_save_phrase_safely">Guarda tu Frase Secreta en un lugar seguro \nque solo tú controlas.</string>
   <string name="secret_phrase_confirm_quick_test_title">Completa esta prueba rápida para confirmar que has guardado todo correctamente.</string>
+  <string name="secret_phrase_words_shown">%1$d/%2$d palabras</string>
   <string name="secret_phrase_screenshot_detected_title">Captura de pantalla detectada</string>
   <string name="secret_phrase_screenshot_detected_description">Las capturas de pantalla pueden ser accesibles a otras aplicaciones y, si se guardan de esta manera, pueden poner en riesgo tu frase secreta.</string>
   <string name="secret_phrase_content_hidden_description">Contenido oculto durante la grabación de pantalla</string>

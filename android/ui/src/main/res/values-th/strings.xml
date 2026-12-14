@@ -14,6 +14,7 @@
   <string name="common_share">แบ่งปัน</string>
   <string name="common_continue">ดำเนินการต่อ</string>
   <string name="common_continue_anyway">ดำเนินการต่ออยู่ดี</string>
+  <string name="common_next">ถัดไป</string>
   <string name="common_sign_in_with">ลงชื่อเข้าใช้ด้วย %1$s</string>
   <string name="common_provider">ผู้ให้บริการ</string>
   <string name="common_loading">กำลังโหลด</string>
@@ -371,6 +372,7 @@
   <string name="secret_phrase_do_not_share_description">หากมีใครมีวลีลับของคุณ พวกเขาจะสามารถควบคุมกระเป๋าเงินของคุณได้อย่างเต็มที่!</string>
   <string name="secret_phrase_save_phrase_safely">บันทึกวลีลับของคุณไว้ในที่ปลอดภัย \nที่มีเพียงคุณเท่านั้นที่ควบคุม</string>
   <string name="secret_phrase_confirm_quick_test_title">ทำการทดสอบด่วนนี้ให้เสร็จสิ้นเพื่อยืนยันว่าคุณได้บันทึกทุกอย่างถูกต้อง</string>
+  <string name="secret_phrase_words_shown">%1$d/%2$d คำ</string>
   <string name="secret_phrase_screenshot_detected_title">ตรวจพบภาพหน้าจอ</string>
   <string name="secret_phrase_screenshot_detected_description">ภาพหน้าจออาจเข้าถึงได้จากแอปอื่น หากบันทึกในลักษณะนี้ อาจทำให้วลีลับของคุณตกอยู่ในความเสี่ยง</string>
   <string name="secret_phrase_content_hidden_description">เนื้อหาที่ซ่อนอยู่ระหว่างการบันทึกหน้าจอ</string>

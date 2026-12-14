@@ -14,6 +14,7 @@
   <string name="common_share">শেয়ার করুন</string>
   <string name="common_continue">চালিয়ে যান</string>
   <string name="common_continue_anyway">তারপরও চালিয়ে যান</string>
+  <string name="common_next">পরবর্তী</string>
   <string name="common_sign_in_with">%1$s দিয়ে সাইন ইন করুন</string>
   <string name="common_provider">প্রদানকারী</string>
   <string name="common_loading">লোড হচ্ছে</string>
@@ -371,6 +372,7 @@
   <string name="secret_phrase_do_not_share_description">কারো কাছে আপনার গোপন বাক্যাংশ থাকলে তারা আপনার ওয়ালেটের সম্পূর্ণ নিয়ন্ত্রণ পাবে!</string>
   <string name="secret_phrase_save_phrase_safely">আপনার গোপন বাক্যাংশটি একটি নিরাপদ স্থানে সংরক্ষণ করুন \nযেটি শুধুমাত্র আপনি নিয়ন্ত্রণ করেন।</string>
   <string name="secret_phrase_confirm_quick_test_title">আপনি সঠিকভাবে সবকিছু সংরক্ষণ করেছেন তা নিশ্চিত করতে এই দ্রুত পরীক্ষাটি সম্পূর্ণ করুন।</string>
+  <string name="secret_phrase_words_shown">%1$d/%2$d শব্দ</string>
   <string name="secret_phrase_screenshot_detected_title">স্ক্রিনশট সনাক্ত করা হয়েছে</string>
   <string name="secret_phrase_screenshot_detected_description">স্ক্রিনশটগুলি অন্যান্য অ্যাপের কাছে অ্যাক্সেসযোগ্য হতে পারে, যদি এইভাবে সংরক্ষণ করা হয় তবে এগুলি আপনার গোপন বাক্যাংশকে ঝুঁকির মধ্যে ফেলতে পারে।</string>
   <string name="secret_phrase_content_hidden_description">স্ক্রিন রেকর্ডিংয়ের সময় লুকানো কন্টেন্ট</string>

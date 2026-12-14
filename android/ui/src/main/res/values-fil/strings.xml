@@ -14,6 +14,7 @@
   <string name="common_share">Ibahagi</string>
   <string name="common_continue">Magpatuloy</string>
   <string name="common_continue_anyway">Magpatuloy pa rin</string>
+  <string name="common_next">Susunod</string>
   <string name="common_sign_in_with">Mag-sign in gamit ang %1$s</string>
   <string name="common_provider">Provider</string>
   <string name="common_loading">Naglo-load</string>
@@ -371,6 +372,7 @@
   <string name="secret_phrase_do_not_share_description">Kung may hawak ng iyong lihim na parirala, magkakaroon sila ng ganap na kontrol sa iyong wallet!</string>
   <string name="secret_phrase_save_phrase_safely">I-save ang iyong Lihim na Parirala sa isang ligtas na lugar \nna ikaw lang ang kumokontrol.</string>
   <string name="secret_phrase_confirm_quick_test_title">Kumpletuhin ang mabilisang pagsubok na ito upang kumpirmahin na na-save mo nang tama ang lahat.</string>
+  <string name="secret_phrase_words_shown">%1$d/%2$d salita</string>
   <string name="secret_phrase_screenshot_detected_title">Natukoy ang screenshot</string>
   <string name="secret_phrase_screenshot_detected_description">Maaaring ma-access ang mga screenshot sa iba pang apps, maaari nilang ilagay sa panganib ang iyong lihim na parirala kung ise-save sa ganitong paraan.</string>
   <string name="secret_phrase_content_hidden_description">Nakatago ang content habang nagre-record ng screen</string>

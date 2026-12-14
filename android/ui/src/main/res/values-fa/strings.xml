@@ -14,6 +14,7 @@
   <string name="common_share">اشتراک گذاری</string>
   <string name="common_continue">ادامه</string>
   <string name="common_continue_anyway">در هر صورت ادامه دهید</string>
+  <string name="common_next">بعدی</string>
   <string name="common_sign_in_with">ورود با %1$s</string>
   <string name="common_provider">ارائه دهنده</string>
   <string name="common_loading">در حال بارگذاری</string>
@@ -371,6 +372,7 @@
   <string name="secret_phrase_do_not_share_description">اگر کسی عبارت مخفی شما را داشته باشد، کنترل کامل کیف پول شما را خواهد داشت!</string>
   <string name="secret_phrase_save_phrase_safely">عبارت بازیابی خود را در مکانی امن ذخیره کنید \nکه فقط شما به آن دسترسی دارید.</string>
   <string name="secret_phrase_confirm_quick_test_title">این آزمایش را کامل کنید تا تایید کنید همه چیز را به درسی ذخیره کرده اید.</string>
+  <string name="secret_phrase_words_shown">%1$d/%2$d کلمه</string>
   <string name="secret_phrase_screenshot_detected_title">تصویر صفحه شناسایی شد</string>
   <string name="secret_phrase_screenshot_detected_description">اسکرین‌شات‌ها ممکن است برای برنامه‌های دیگر قابل دسترسی باشند، اگر به این روش ذخیره شوند، می‌توانند عبارت مخفی شما را در معرض خطر قرار دهند.</string>
   <string name="secret_phrase_content_hidden_description">محتوای پنهان شده هنگام ضبط صفحه نمایش</string>
