@@ -1,13 +1,12 @@
 use async_trait::async_trait;
 use chain_traits::ChainToken;
-use gem_encoding::decode_base58;
 use std::{error::Error, str::FromStr};
 
 use gem_client::Client;
-use primitives::{Asset, AssetType};
+use primitives::{Address as AddressTrait, Asset, AssetType};
 
 use crate::{
-    Pubkey, get_token_program_id_by_address,
+    Pubkey, SolanaAddress, get_token_program_id_by_address,
     metaplex::metadata::Metadata,
     models::Extension,
     provider::token_mapper::{map_metaplex_metadata, map_token_data_metaplex, map_token_data_spl_token_2022},
@@ -36,7 +35,7 @@ impl<C: Client + Clone> ChainToken for SolanaProvider<C> {
     }
 
     fn get_is_token_address(&self, token_id: &str) -> bool {
-        token_id.len() >= 40 && token_id.len() <= 60 && decode_base58(token_id).is_ok()
+        SolanaAddress::is_valid(token_id)
     }
 }
 
