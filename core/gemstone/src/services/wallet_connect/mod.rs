@@ -22,7 +22,7 @@ use crate::config::wallet_connect::supported_chains;
 use crate::gateway::GemGateway;
 use crate::models::list::{GemGroup, GemGroupList, GemListItem};
 use crate::models::state::GemListPhase;
-use crate::services::GemScanService;
+use crate::services::scan::GemScanService;
 use crate::services::assets::GemAssetsService;
 use crate::services::empty_state::{GemEmptyStateKind, empty_state};
 use crate::services::error::GemServiceError;
