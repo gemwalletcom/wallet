@@ -18,6 +18,7 @@ pub const GAS_LIMIT_MULTIPLIER: u64 = 120;
 pub const FRAMEWORK_ADDRESS: &str = "0x1";
 pub const ACCOUNT_RESOURCE_TYPE: &str = "0x1::account::Account";
 pub const GAS_SCHEDULE_RESOURCE_TYPE: &str = "0x1::gas_schedule::GasScheduleV2";
+pub const VALIDATOR_SET_RESOURCE_TYPE: &str = "0x1::stake::ValidatorSet";
 pub const STORAGE_FEE_PER_STATE_SLOT_KEY: &str = "txn.storage_fee_per_state_slot";
 pub const STORAGE_FEE_PER_STATE_BYTE_KEY: &str = "txn.storage_fee_per_state_byte";
 pub const ACCOUNT_CREATION_GAS_UNITS: u64 = 10;

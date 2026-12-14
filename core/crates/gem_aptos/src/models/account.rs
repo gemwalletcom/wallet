@@ -21,15 +21,3 @@ pub struct Resource<T> {
 pub struct ResourceData {
     pub coin: Option<CoinData>,
 }
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct GasSchedule {
-    pub entries: Vec<GasScheduleEntry>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct GasScheduleEntry {
-    pub key: String,
-    #[serde(deserialize_with = "deserialize_u64_from_str")]
-    pub val: u64,
-}

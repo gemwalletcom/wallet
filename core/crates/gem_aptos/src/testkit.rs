@@ -1,9 +1,15 @@
+#[cfg(feature = "rpc")]
+use gem_client::{ClientError, testkit::MockClient};
 use num_bigint::BigUint;
 use serde_json::Value;
+#[cfg(feature = "rpc")]
+use std::sync::{Arc, Mutex};
 
-use crate::models::{Account, DelegationPoolStake, Event, GasSchedule, GasScheduleEntry, Guid, RawTransaction, Transaction, ValidatorInfo, ValidatorSet};
+#[cfg(feature = "rpc")]
+use crate::AptosClient;
+use crate::models::{Account, DelegationPoolStake, Event, Guid, RawTransaction, Transaction, ValidatorInfo, ValidatorSet};
 use crate::signer::{EntryFunctionPayload, build_raw_transaction};
-use crate::{AccountAddress, FUNGIBLE_ASSET_WITHDRAW_EVENT, KNOWN_VALIDATOR_POOL, STORAGE_FEE_PER_STATE_BYTE_KEY, STORAGE_FEE_PER_STATE_SLOT_KEY};
+use crate::{AccountAddress, FUNGIBLE_ASSET_WITHDRAW_EVENT, KNOWN_VALIDATOR_POOL};
 
 impl Account {
     pub fn mock() -> Self {
@@ -14,35 +20,18 @@ impl Account {
     }
 }
 
-impl GasSchedule {
-    pub fn mock_with_storage_fees(slot: u64, byte: u64) -> Self {
-        Self {
-            entries: vec![
-                GasScheduleEntry {
-                    key: STORAGE_FEE_PER_STATE_SLOT_KEY.to_string(),
-                    val: slot,
-                },
-                GasScheduleEntry {
-                    key: STORAGE_FEE_PER_STATE_BYTE_KEY.to_string(),
-                    val: byte,
-                },
-            ],
-        }
-    }
-}
-
 #[cfg(feature = "rpc")]
-impl crate::AptosClient<gem_client::testkit::MockClient> {
-    pub fn mock_with_simulation(gas_used: u64, has_account: bool, simulated_payload: std::sync::Arc<std::sync::Mutex<Option<Value>>>) -> Self {
+impl AptosClient<MockClient> {
+    pub fn mock_with_simulation(gas_used: u64, has_account: bool, simulated_payload: Arc<Mutex<Option<Value>>>) -> Self {
         Self::new(
-            gem_client::testkit::MockClient::new()
+            MockClient::new()
                 .with_post(move |_, body| {
                     *simulated_payload.lock().unwrap() = Some(serde_json::from_slice::<Value>(body).unwrap()["payload"].clone());
                     Ok(format!(r#"[{{"success":true,"vm_status":"Executed successfully","gas_used":"{gas_used}"}}]"#).into_bytes())
                 })
                 .with_get(move |path| match path {
                     "/v1/accounts/0x1/resource/0x1::account::Account" if has_account => Ok(br#"{"type":"0x1::account::Account","data":{}}"#.to_vec()),
-                    "/v1/accounts/0x1/resource/0x1::account::Account" => Err(gem_client::ClientError::Http {
+                    "/v1/accounts/0x1/resource/0x1::account::Account" => Err(ClientError::Http {
                         status: 404,
                         body: br#"{"error_code":"resource_not_found"}"#.to_vec(),
                     }),

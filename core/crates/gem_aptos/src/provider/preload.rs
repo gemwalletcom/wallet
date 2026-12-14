@@ -29,9 +29,8 @@ impl<C: Client> ChainTransactionLoad for AptosClient<C> {
 
     async fn get_transaction_load(&self, input: TransactionLoadInput) -> Result<TransactionLoadData, Box<dyn Error + Sync + Send>> {
         let sequence = input.metadata.get_sequence()?;
-        let gas_price = input.gas_price.gas_price_u64()?;
         let (gas_limit, account_creation_fee) = futures::try_join!(self.calculate_gas_limit(&input), self.get_account_creation_fee(&input.sender_address, sequence))?;
-        let gas_limit = map_gas_limit(gas_limit, gas_price, account_creation_fee);
+        let gas_limit = map_gas_limit(gas_limit, input.gas_price.gas_price_u64()?, account_creation_fee);
         let fee = TransactionFee::calculate(gas_limit, &input.gas_price, AssetId::from_chain(Chain::Aptos));
 
         let data = match &input.input_type {
@@ -101,7 +100,6 @@ impl<C: Client> AptosClient<C> {
 
 #[cfg(test)]
 mod tests {
-    use primitives::hex;
     use std::sync::{Arc, Mutex};
 
     use chain_traits::{ChainTraits, TransactionFeeEstimate};
@@ -112,7 +110,8 @@ mod tests {
 
     use super::*;
     use crate::KNOWN_VALIDATOR_POOL;
-    use crate::models::{SignedTransaction, SubmitTransactionBcsRequest, TransactionPayloadBCS};
+    use crate::models::{SignedTransaction, TransactionPayloadBCS};
+    use crate::provider::transaction_broadcast_mapper::map_transaction_broadcast_request;
     use crate::signer::{AptosChainSigner, EntryFunctionPayload};
 
     const TEST_TOKEN_ID: &str = "0x357b0b74bc833e95a115ad22604854d6b0fca151cecd94111770e5d6ffc9dc2b";
@@ -126,8 +125,7 @@ mod tests {
             TransactionInputType::Transfer { .. } => AptosChainSigner.sign_token_transfer(input, &TEST_PRIVATE_KEY).unwrap(),
             _ => AptosChainSigner.sign_stake(input, &TEST_PRIVATE_KEY).unwrap().remove(0),
         };
-        let request: SubmitTransactionBcsRequest = serde_json::from_str(&signed).unwrap();
-        bcs::from_bytes(&hex::decode(request.bcs).unwrap()).unwrap()
+        bcs::from_bytes(&map_transaction_broadcast_request(&signed).unwrap()).unwrap()
     }
 
     async fn assert_signs_simulated_payload(input_type: TransactionInputType, has_account: bool, abi: &[&str], max_gas_amount: u64) {
@@ -164,14 +162,9 @@ mod tests {
 
         let load = client.get_transaction_load(input.clone()).await.unwrap();
         let amount = TransferAmountInput {
-            input_type: input.input_type.clone(),
-            value: BigInt::from(balance),
-            available_value: BigInt::from(balance),
-            fee_asset: AssetId::from_chain(Chain::Aptos),
-            fee_asset_balance: BigInt::from(balance),
             fee: load.fee.fee.clone(),
             is_max_amount: true,
-            destination_account_exists: None,
+            ..TransferAmountInput::mock(input.input_type.clone(), balance, balance, balance)
         }
         .calculate()
         .unwrap();

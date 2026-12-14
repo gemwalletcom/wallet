@@ -11,7 +11,7 @@ use crate::models::{
     ValidatorSet, ViewRequest,
 };
 use crate::rpc::target::AptosTarget;
-use crate::{ACCOUNT_RESOURCE_TYPE, FRAMEWORK_ADDRESS, GAS_SCHEDULE_RESOURCE_TYPE, SIMULATION_MAX_GAS_AMOUNT};
+use crate::{ACCOUNT_RESOURCE_TYPE, FRAMEWORK_ADDRESS, GAS_SCHEDULE_RESOURCE_TYPE, SIMULATION_MAX_GAS_AMOUNT, VALIDATOR_SET_RESOURCE_TYPE};
 
 #[derive(Debug)]
 pub struct AptosClient<C: Client> {
@@ -129,7 +129,7 @@ impl<C: Client> AptosClient<C> {
     }
 
     pub async fn get_validator_set(&self) -> Result<Resource<ValidatorSet>, Box<dyn Error + Send + Sync>> {
-        self.get_account_resource(FRAMEWORK_ADDRESS.to_string(), "0x1::stake::ValidatorSet").await
+        self.get_account_resource(FRAMEWORK_ADDRESS.to_string(), VALIDATOR_SET_RESOURCE_TYPE).await
     }
 
     pub async fn get_gas_schedule(&self) -> Result<Resource<GasSchedule>, Box<dyn Error + Send + Sync>> {
@@ -302,7 +302,7 @@ mod chain_integration_tests {
             assert_eq!(simulate_unsigned(&client, &sender, gas_limit - 1, gas_price).await, "MAX_GAS_UNITS_BELOW_MIN_TRANSACTION_GAS_UNITS", "price {gas_price}");
             assert_eq!(simulate_unsigned(&client, &sender, gas_limit, gas_price).await, "INSUFFICIENT_BALANCE_FOR_TRANSACTION_FEE", "price {gas_price}");
         }
-        assert_eq!(client.get_account_creation_fee(TEST_ADDRESS_STAKING, 0).await?, None, "an address with an account");
+        assert_eq!(client.get_account_creation_fee(TEST_ADDRESS_STAKING, 0).await?, None);
 
         Ok(())
     }

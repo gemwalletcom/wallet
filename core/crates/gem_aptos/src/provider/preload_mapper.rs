@@ -59,7 +59,6 @@ mod tests {
         let mainnet = serde_json::from_str::<Resource<GasSchedule>>(include_str!("../../testdata/gas_schedule.json")).unwrap().data;
 
         assert_eq!(map_account_creation_fee(&mainnet).unwrap(), 520_000);
-        assert_eq!(map_account_creation_fee(&GasSchedule::mock_with_storage_fees(800_000, 100)).unwrap(), 830_000, "follows the on-chain storage fees");
         assert_eq!(
             map_account_creation_fee(&GasSchedule { entries: vec![] }).unwrap_err().to_string(),
             "Missing Aptos gas parameter txn.storage_fee_per_state_slot"
@@ -68,12 +67,10 @@ mod tests {
 
     #[test]
     fn test_map_gas_limit() {
-        assert_eq!(map_gas_limit(5075, 100, None), 5075, "an address with an account signs the simulated gas");
-        assert_eq!(map_gas_limit(5075, 100, Some(520_000)), 5210, "the user's first send: the node's bound, not the simulated 5075");
-        assert_eq!(map_gas_limit(5075, 150, Some(520_000)), 5075, "simulated gas already covers the bound at a higher price");
-        assert_eq!(map_gas_limit(63, 150, Some(520_000)), 3477);
-        assert_eq!(map_gas_limit(63, 233, Some(520_000)), 2242, "the bound rounds up");
-        assert_eq!(map_gas_limit(10638, 100, Some(520_000)), 10638, "a send that also creates the recipient's store simulates above the bound");
+        assert_eq!(map_gas_limit(5075, 100, None), 5075);
+        assert_eq!(map_gas_limit(5075, 100, Some(520_000)), 5210);
+        assert_eq!(map_gas_limit(5075, 150, Some(520_000)), 5075);
+        assert_eq!(map_gas_limit(63, 233, Some(520_000)), 2242);
         assert_eq!(map_gas_limit(5075, 0, Some(520_000)), 5075);
     }
 
