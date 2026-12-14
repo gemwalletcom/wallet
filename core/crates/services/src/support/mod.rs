@@ -5,6 +5,7 @@ mod client;
 mod constants;
 mod model;
 pub(crate) mod repository;
+mod services;
 mod support_webhook_consumer;
 
 pub use api_client::SupportApiClient;

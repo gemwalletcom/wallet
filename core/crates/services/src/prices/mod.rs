@@ -12,8 +12,8 @@ mod price_alerts_sender;
 mod price_client;
 mod prices_cleanup_updater;
 mod prices_updater;
-mod providers;
 pub(crate) mod repository;
+mod services;
 mod store_prices_consumer;
 
 pub type AssetsProviders = Arc<PriceProviders>;
@@ -33,5 +33,6 @@ pub use price_client::PriceClient;
 use prices::PriceProviders;
 pub use prices_cleanup_updater::PricesCleanupUpdater;
 pub use prices_updater::PricesUpdater;
+pub use services::PriceJobs;
 use std::sync::Arc;
 pub use store_prices_consumer::StorePricesConsumer;
