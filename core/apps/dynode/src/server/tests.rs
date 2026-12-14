@@ -97,7 +97,7 @@ async fn test_egress_unavailable_endpoint_preserves_metrics() {
     assert_eq!(
         metrics.lines().filter(|line| line.starts_with("dynode_") && !line.starts_with("dynode_http_")).collect::<Vec<_>>(),
         vec![
-            "dynode_responses_total{source=\"worker\",group=\"security\",service=\"security_public\",path=\"/allowed\",status=\"503\"} 1",
+            "dynode_responses_total{source=\"worker\",group=\"security\",service=\"security_public\",path=\"/allowed\",status=\"503\",cache=\"miss\"} 1",
             "dynode_inflight{source=\"worker\",group=\"security\",service=\"security_public\"} 0",
         ]
     );

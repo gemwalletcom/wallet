@@ -95,9 +95,9 @@ impl NodeService {
             let remote_host = broadcast_upstream.as_ref().map_or("unknown", |upstream| upstream.host.as_str());
             self.metrics.record_transaction_broadcast(request, &result, &self.broadcast_providers, remote_host);
         }
-        let status = result.as_ref().map_or(StatusCode::INTERNAL_SERVER_ERROR.as_u16(), |response| response.status);
+        let (status, cache) = result.as_ref().map_or((StatusCode::INTERNAL_SERVER_ERROR.as_u16(), CacheStatus::Miss), |response| (response.status, response.cache_status()));
         let route = route.as_deref().unwrap_or(REJECTED_ROUTE);
-        self.metrics.record_node_response(chain, route, status);
+        self.metrics.record_node_response(chain, route, status, cache);
         if let Ok(response) = &result {
             self.metrics.add_proxy_response(chain.as_ref(), method_label(&request.method), route, response.status, request.elapsed().as_millis());
         }

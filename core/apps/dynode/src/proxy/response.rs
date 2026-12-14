@@ -19,11 +19,21 @@ pub(crate) fn response_log(status: u16) -> fn(&str, &[(&str, &dyn std::fmt::Disp
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum CacheStatus {
     Hit,
     Miss,
     Partial,
+}
+
+impl AsRef<str> for CacheStatus {
+    fn as_ref(&self) -> &str {
+        match self {
+            Self::Hit => "hit",
+            Self::Miss => "miss",
+            Self::Partial => "partial",
+        }
+    }
 }
 
 impl CacheStatus {

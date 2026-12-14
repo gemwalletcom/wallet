@@ -17,7 +17,7 @@ use crate::BoxError;
 use crate::cache::RequestCache;
 use crate::config::RoutesConfig;
 use crate::metrics::Metrics;
-use crate::proxy::{ProxyResponse, header_user_agent, transport};
+use crate::proxy::{CacheStatus, ProxyResponse, header_user_agent, transport};
 use crate::response::upstream_status;
 
 pub(crate) struct Gateway {
@@ -103,14 +103,14 @@ impl Gateway {
         if let Some(key) = &cache_key {
             if let Some(response) = self.cache.get_provider(&route.group, &route.service, key) {
                 self.metrics.record_cache_hit(source, group, &route.service, &path);
-                self.metrics.record_response(source, group, &route.service, &path, response.status);
+                self.metrics.record_response(source, group, &route.service, &path, response.status, response.cache_status());
                 return Ok(response);
             }
             self.metrics.record_cache_miss(source, group, &route.service, &path);
         }
         let mut candidates = self.available_endpoints(route, &path).await.map_err(|failure| {
             access.unavailable(failure.status, failure.reason);
-            self.metrics.record_response(source, group, &route.service, &path, failure.status);
+            self.metrics.record_response(source, group, &route.service, &path, failure.status, CacheStatus::Miss);
             ErrorBody::new(upstream_status(failure.status), "no endpoint is available")
         })?;
         route.prioritize_endpoints(&mut candidates).map_err(|error| ErrorBody::new(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
@@ -132,7 +132,7 @@ impl Gateway {
                 Ok(target) => target,
                 Err(error) => {
                     access.response(&endpoint.name, host, StatusCode::BAD_REQUEST.as_u16());
-                    self.metrics.record_response(source, group, &route.service, &path, StatusCode::BAD_REQUEST.as_u16());
+                    self.metrics.record_response(source, group, &route.service, &path, StatusCode::BAD_REQUEST.as_u16(), CacheStatus::Miss);
                     return Err(ErrorBody::new(StatusCode::BAD_REQUEST, error.to_string()));
                 }
             };
@@ -157,7 +157,7 @@ impl Gateway {
                         continue;
                     }
                     access.response(&endpoint.name, host, response.status);
-                    self.metrics.record_response(source, group, &route.service, &path, response.status);
+                    self.metrics.record_response(source, group, &route.service, &path, response.status, CacheStatus::Miss);
                     if cacheable && let (Some(ttl), Some(key)) = (cache_ttl, cache_key) {
                         self.cache.set_provider(&route.group, &route.service, key, response.clone(), ttl);
                     }
@@ -186,7 +186,7 @@ impl Gateway {
         if let Some((response, endpoint_index)) = last_response {
             let endpoint = &route.endpoints[endpoint_index];
             access.response(&endpoint.name, &endpoint.host, response.status);
-            self.metrics.record_response(source, group, &route.service, &path, response.status);
+            self.metrics.record_response(source, group, &route.service, &path, response.status, CacheStatus::Miss);
             return Ok(response);
         }
         let failure = self.available_endpoints(route, &path).await.err().unwrap_or(Failure {
@@ -194,7 +194,7 @@ impl Gateway {
             reason: "upstream",
         });
         access.unavailable(failure.status, failure.reason);
-        self.metrics.record_response(source, group, &route.service, &path, failure.status);
+        self.metrics.record_response(source, group, &route.service, &path, failure.status, CacheStatus::Miss);
         Err(ErrorBody::new(upstream_status(failure.status), "all upstream requests failed"))
     }
 
