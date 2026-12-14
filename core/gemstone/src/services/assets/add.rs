@@ -11,7 +11,7 @@ use crate::services::balance::GemBalanceService;
 use crate::services::error::{GemServiceError, required_account};
 use crate::services::explorer::GemExplorerService;
 use crate::services::localization::GemLocalizedText;
-use chain_primitives::checksum_address;
+use chain_primitives::format_token_id;
 use primitives::BlockExplorerLink;
 
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
@@ -197,7 +197,8 @@ impl GemAddAssetService {
     }
 
     pub async fn token(&self, chain: Chain, address: String) -> Result<Asset, GemServiceError> {
-        let token_id = checksum_address(&address, chain);
+        let address = address.trim().to_string();
+        let token_id = format_token_id(chain, address.clone()).unwrap_or(address);
         if !self.assets.is_token_address(chain, &token_id)? {
             return Err(GemServiceError::InvalidInput {
                 msg: format!("{token_id} is not a {chain} token address"),
@@ -301,11 +302,21 @@ mod tests {
     use crate::services::balance::testkit::{BalanceTestkit, MemoryBalanceStore};
     use crate::testkit::TestAlienProvider;
     use futures::executor::block_on;
-    use primitives::asset_constants::{ETHEREUM_USDT_TOKEN_ID, TON_USDT_TOKEN_ID, XRP_RLUSD_TOKEN_ID};
+    use primitives::asset_constants::{ETHEREUM_USDT_TOKEN_ID, TON_USDT_ASSET_ID, TON_USDT_TOKEN_ID};
+    use primitives::{AssetBasic, AssetType};
+    use std::sync::Mutex;
 
     fn service(provider: Arc<TestAlienProvider>) -> GemAddAssetService {
+        service_with_assets(provider, vec![])
+    }
+
+    fn service_with_assets(provider: Arc<TestAlienProvider>, assets: Vec<AssetBasic>) -> GemAddAssetService {
+        let store = MemoryAssetStore {
+            assets: Mutex::new(assets),
+            ..Default::default()
+        };
         GemAddAssetService::new(
-            Arc::new(GemAssetsService::mock(provider, Arc::new(MemoryAssetStore::default()))),
+            Arc::new(GemAssetsService::mock(provider, Arc::new(store))),
             Arc::new(BalanceTestkit::new(MemoryBalanceStore::default()).service),
             Arc::new(GemExplorerService::mock()),
         )
@@ -328,16 +339,29 @@ mod tests {
                 assert!(provider.requested_paths().is_empty(), "{chain}: {address} is never sent to a node");
             }
 
-            for (chain, address) in [
-                (Chain::Ethereum, ETHEREUM_USDT_TOKEN_ID),
-                (Chain::Ton, TON_USDT_TOKEN_ID),
-                (Chain::Xrp, XRP_RLUSD_TOKEN_ID),
-                (Chain::Xrp, "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B"),
-            ] {
+            let fixtures = Chain::all()
+                .into_iter()
+                .filter(|chain| chain.default_asset_type().is_some())
+                .filter_map(|chain| Some((chain, chain.chain_type().mock_token_id()?)));
+            for (chain, address) in fixtures.chain([(Chain::Xrp, "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B"), (Chain::Stellar, "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN")]) {
                 let provider = Arc::new(TestAlienProvider::offline());
                 let _ = service(provider.clone()).token(chain, address.to_string()).await;
 
                 assert!(!provider.requested_paths().is_empty(), "{chain}: {address} is looked up");
+            }
+        })
+    }
+
+    #[test]
+    fn test_a_ton_token_in_any_address_form_is_the_stored_bounceable_token() {
+        block_on(async {
+            let usdt = Asset::new(TON_USDT_ASSET_ID.clone(), "Tether".to_string(), "USDT".to_string(), 6, AssetType::JETTON);
+            for address in [TON_USDT_TOKEN_ID, "UQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_p0p", "0:b113a994b5024a16719f69139328eb759596c38a25f59028b146fecdc3621dfe"] {
+                let provider = Arc::new(TestAlienProvider::offline());
+                let service = service_with_assets(provider.clone(), vec![rules::default_asset_basic(usdt.clone())]);
+
+                assert_eq!(service.token(Chain::Ton, address.to_string()).await.unwrap(), usdt, "{address}");
+                assert!(provider.requested_paths().is_empty(), "{address} is the stored token, not a new lookup");
             }
         })
     }
