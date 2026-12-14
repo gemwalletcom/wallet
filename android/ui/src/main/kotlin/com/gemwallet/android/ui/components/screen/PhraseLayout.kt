@@ -14,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -28,11 +27,9 @@ import com.gemwallet.android.ui.theme.space2
 import com.gemwallet.android.ui.theme.space6
 import com.gemwallet.android.ui.theme.space8
 import uniffi.gemstone.GemSecretPhraseRow
-import uniffi.gemstone.secretPhraseRows
 
 @Composable
-fun PhraseLayout(words: List<String>, modifier: Modifier = Modifier, highlightIndex: Int? = null) {
-    val rows = remember(words.size) { secretPhraseRows(words.size) }
+fun PhraseLayout(words: List<String>, rows: List<GemSecretPhraseRow>, modifier: Modifier = Modifier, highlightIndex: Int? = null) {
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -71,7 +68,7 @@ private fun PhraseWordItem(index: Int, word: String, isHighlighted: Boolean, mod
         ) {
             Text(
                 text = "${index + 1}.",
-                modifier = Modifier.sensitiveData(),
+                modifier = Modifier.testTag("word_number_$index").sensitiveData(),
                 color = MaterialTheme.colorScheme.secondary,
             )
             Spacer(modifier = Modifier.width(space6))

@@ -44,53 +44,243 @@ appId: ${APP_ID}
 - evalScript: ${output.word11 = maestro.copiedText}
 - tapOn:
     id: "main_action"
+- extendedWaitUntil:
+    visible:
+      id: "word_23"
+    timeout: 10000
+- copyTextFrom:
+    id: "word_12"
+- evalScript: ${output.word12 = maestro.copiedText}
+- copyTextFrom:
+    id: "word_13"
+- evalScript: ${output.word13 = maestro.copiedText}
+- copyTextFrom:
+    id: "word_14"
+- evalScript: ${output.word14 = maestro.copiedText}
+- copyTextFrom:
+    id: "word_15"
+- evalScript: ${output.word15 = maestro.copiedText}
+- copyTextFrom:
+    id: "word_16"
+- evalScript: ${output.word16 = maestro.copiedText}
+- copyTextFrom:
+    id: "word_17"
+- evalScript: ${output.word17 = maestro.copiedText}
+- copyTextFrom:
+    id: "word_18"
+- evalScript: ${output.word18 = maestro.copiedText}
+- copyTextFrom:
+    id: "word_19"
+- evalScript: ${output.word19 = maestro.copiedText}
+- copyTextFrom:
+    id: "word_20"
+- evalScript: ${output.word20 = maestro.copiedText}
+- copyTextFrom:
+    id: "word_21"
+- evalScript: ${output.word21 = maestro.copiedText}
+- copyTextFrom:
+    id: "word_22"
+- evalScript: ${output.word22 = maestro.copiedText}
+- copyTextFrom:
+    id: "word_23"
+- evalScript: ${output.word23 = maestro.copiedText}
 - tapOn:
-    id: "word_option"
-    text: ${output.word0}
-    enabled: true
-- tapOn:
-    id: "word_option"
-    text: ${output.word1}
-    enabled: true
-- tapOn:
-    id: "word_option"
-    text: ${output.word2}
-    enabled: true
-- tapOn:
-    id: "word_option"
-    text: ${output.word3}
-    enabled: true
-- tapOn:
-    id: "word_option"
-    text: ${output.word4}
-    enabled: true
-- tapOn:
-    id: "word_option"
-    text: ${output.word5}
-    enabled: true
-- tapOn:
-    id: "word_option"
-    text: ${output.word6}
-    enabled: true
-- tapOn:
-    id: "word_option"
-    text: ${output.word7}
-    enabled: true
-- tapOn:
-    id: "word_option"
-    text: ${output.word8}
-    enabled: true
-- tapOn:
-    id: "word_option"
-    text: ${output.word9}
-    enabled: true
-- tapOn:
-    id: "word_option"
-    text: ${output.word10}
-    enabled: true
-- tapOn:
-    id: "word_option"
-    text: ${output.word11}
-    enabled: true
+    id: "main_action"
+- extendedWaitUntil:
+    visible:
+      id: "word_option"
+    timeout: 10000
+- runFlow:
+    when:
+      visible:
+        id: "word_number_0"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word0}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_1"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word1}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_2"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word2}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_3"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word3}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_4"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word4}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_5"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word5}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_6"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word6}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_7"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word7}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_8"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word8}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_9"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word9}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_10"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word10}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_11"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word11}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_12"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word12}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_13"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word13}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_14"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word14}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_15"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word15}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_16"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word16}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_17"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word17}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_18"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word18}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_19"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word19}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_20"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word20}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_21"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word21}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_22"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word22}
+- runFlow:
+    when:
+      visible:
+        id: "word_number_23"
+    commands:
+      - tapOn:
+          id: "word_option"
+          text: ${output.word23}
 - tapOn:
     id: "main_action"

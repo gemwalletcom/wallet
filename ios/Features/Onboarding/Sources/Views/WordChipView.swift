@@ -7,7 +7,6 @@ struct WordChipView: View {
     private static let shakeOffsets: [CGFloat] = [6, 3].flatMap { [$0, -$0] } + [0]
 
     let word: String
-    let isVerified: Bool
     let onPick: () -> Bool
 
     @State private var rejections = 0
@@ -20,10 +19,11 @@ struct WordChipView: View {
                 }
             } label: {
                 Text(word)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.styled(palette(offset: offset), paddingHorizontal: .small, paddingVertical: .tiny, glassEffect: .disabled))
-            .disabled(isVerified)
-            .fixedSize()
             .offset(x: offset)
             .accessibilityIdentifier("word_option")
         } keyframes: { _ in
@@ -37,12 +37,6 @@ struct WordChipView: View {
     }
 
     private func palette(offset: CGFloat) -> ButtonStylePalette {
-        if offset != 0 {
-            .red
-        } else if isVerified {
-            .lightGray
-        } else {
-            .blueGrayPressed
-        }
+        offset == 0 ? .blueGrayPressed : .red
     }
 }

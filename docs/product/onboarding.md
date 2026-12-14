@@ -10,16 +10,19 @@ flowchart LR
 ```
 
 1. The user accepts the terms and reads the security reminder.
-2. The user sees a new 12-word Secret Phrase in two numbered columns and can copy it.
-3. The user verifies it on the "Confirm" screen by tapping the words back in order, shuffled inside groups of four.
+2. The user sees a new 24-word Secret Phrase, 12 words to a page in two numbered columns, with dots and "12/24 words" under them, and can copy all of it from either page with Copy, which sits above the main button. On the first page the button reads Next and opens the second page; on the second it reads Continue and opens "Confirm".
+3. The user verifies it on the "Confirm" screen. Six numbered places are asked in order, one from every four words of the phrase, and the six words around the next place show shuffled on buttons, three to a row. Tapping the right word fills its place.
 4. The wallet is created, named "Wallet #N", selected, and the wallet screen opens.
 
 | When | Expected | Why |
 |---|---|---|
 | The terms were already accepted on this install | they are not asked again; the security reminder still shows on every create | |
 | The user accepts the terms | the next screen opens once; whether the terms are asked is decided when create or import opens, not while it is open | accepting must not also replace the screen underneath |
-| The user taps a word that is not the next one on "Confirm" | the word shakes, turns red for a moment and plays the error [haptic](../PRODUCT.md#haptics); nothing is filled in | a tap that did nothing read as slow or broken |
-| The Secret Phrase holds the same word twice | either of its two buttons fills either place, and each button is used once | the two words are the same, so neither tap is wrong |
+| The user is on the first page of the Secret Phrase | the button reads Next and opens the second page; it reads Continue, and opens "Confirm", only on the last page | every word has been on screen before the check, and Continue on the first page read as if 12 words were the whole phrase |
+| "Confirm" opens | one place is picked at random from words 1 to 4, one from 5 to 8, and so on, a new pick each time the screen opens | tapping all 24 back proved no more than six, and one place from every four covers the whole phrase without being predictable |
+| A place is asked on "Confirm" | the six words nearest to it in the phrase are offered, in a new order each time | neighbouring words test the order of the phrase, which only the written copy gives, and six make a blind first tap less likely than four |
+| The user taps a word that does not belong in the outlined place on "Confirm" | the word shakes, turns red for a moment and plays the error [haptic](../PRODUCT.md#haptics); nothing is filled in | a tap that did nothing read as slow or broken |
+| The six offered words hold the same word twice | either of its two buttons fills the place | the two words are the same, so neither tap is wrong |
 
 ## Import wallet
 

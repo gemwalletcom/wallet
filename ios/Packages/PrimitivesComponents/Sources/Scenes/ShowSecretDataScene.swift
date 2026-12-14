@@ -2,10 +2,12 @@
 
 import Components
 import struct Gemstone.GemCopy
+import struct Gemstone.GemSecretPhrasePage
 import struct Gemstone.GemSecretScreen
 import enum Gemstone.GemWalletSecret
 import func Gemstone.privateKeyCopy
 import func Gemstone.secretPhraseCopy
+import func Gemstone.secretPhrasePages
 import func Gemstone.secretScreen
 import GemstonePrimitives
 import Localization
@@ -16,11 +18,17 @@ import SwiftUI
 public struct ShowSecretDataScene: View {
     private let secret: GemWalletSecret
     private let continueAction: VoidAction
+    private let phrasePages: [GemSecretPhrasePage]
+    @State private var phrasePage = 0
     @State private var isPresentingCopyToast: GemCopy?
 
     public init(secret: GemWalletSecret, continueAction: VoidAction = nil) {
         self.secret = secret
         self.continueAction = continueAction
+        phrasePages = switch secret {
+        case let .words(words): secretPhrasePages(wordCount: words.count)
+        case .privateKey: []
+        }
     }
 
     public var body: some View {
@@ -32,7 +40,7 @@ public struct ShowSecretDataScene: View {
             .cleanListRow()
 
             Section {
-                SecretDataTypeView(secret: secret)
+                SecretDataTypeView(secret: secret, phrasePages: phrasePages, phrasePage: $phrasePage)
             }
             .cleanListRow()
 
@@ -45,17 +53,17 @@ public struct ShowSecretDataScene: View {
                     .cleanListRow()
             }
 
-            ListButton(
-                title: Localized.Common.copy,
-                image: Images.System.copy,
-                action: copy,
-            )
-            .frame(maxWidth: .infinity, alignment: .center)
-            .cleanListRow()
+            if continueAction == nil {
+                copyButton
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .cleanListRow()
+            }
         }
         .safeAreaButton(isVisible: continueAction != nil) {
+            copyButton
+        } button: {
             StateButton(
-                text: Localized.Common.continue,
+                text: hasNextPhrasePage ? Localized.Common.next : Localized.Common.continue,
                 action: onContinue,
             )
         }
@@ -66,6 +74,14 @@ public struct ShowSecretDataScene: View {
         .copyToast($isPresentingCopyToast)
         .detectScreenshots(kind: secret.kind)
         .protectFromScreenRecording()
+    }
+
+    private var copyButton: some View {
+        ListButton(
+            title: Localized.Common.copy,
+            image: Images.System.copy,
+            action: copy,
+        )
     }
 
     private var screen: GemSecretScreen {
@@ -94,7 +110,17 @@ public struct ShowSecretDataScene: View {
         isPresentingCopyToast = secretCopy
     }
 
+    private var hasNextPhrasePage: Bool {
+        phrasePage + 1 < phrasePages.count
+    }
+
     private func onContinue() {
-        continueAction?()
+        guard hasNextPhrasePage else {
+            continueAction?()
+            return
+        }
+        withAnimation {
+            phrasePage += 1
+        }
     }
 }

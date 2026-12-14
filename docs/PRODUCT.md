@@ -261,6 +261,7 @@ A Secret Phrase or private key shows when a wallet is created and from "Show Sec
 |---|---|---|
 | The user copies the Secret Phrase or private key | it leaves the clipboard after one minute and is kept off other devices; whatever the user copies after it stays | only a secret is dangerous to leave behind |
 | The user copies an address or anything else | it stays until something replaces it | only a secret is dangerous to leave behind |
+| A Secret Phrase has more than 12 words | it shows 12 words to a page, with dots and a count such as "12/24 words" under it; a swipe changes the page, and Copy takes the whole phrase from any page | 24 words on one screen pushed the last rows and Copy off small phones, and half a phrase is less to photograph or read over a shoulder |
 | A screenshot of a secret is detected, or the screen's info link is opened | the warning and the help page name the secret on screen: the Secret Phrase or the private key; entering an address shows no warning | phrase wording on a key screen misled users (#1394) |
 
 | When | iOS | Android | Expected |

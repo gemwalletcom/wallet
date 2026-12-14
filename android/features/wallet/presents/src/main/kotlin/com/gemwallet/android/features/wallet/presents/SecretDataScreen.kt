@@ -7,12 +7,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -30,7 +32,7 @@ import com.gemwallet.android.ui.components.DocsInfoButton
 import com.gemwallet.android.ui.components.buttons.CopyButton
 import com.gemwallet.android.ui.components.clipboard.rememberClipboard
 import com.gemwallet.android.ui.components.screen.LoadingScene
-import com.gemwallet.android.ui.components.screen.PhraseLayout
+import com.gemwallet.android.ui.components.screen.PhrasePages
 import com.gemwallet.android.ui.components.screen.Scene
 import com.gemwallet.android.ui.components.sensitiveData
 import com.gemwallet.android.ui.localization.string
@@ -44,6 +46,7 @@ import uniffi.gemstone.GemSecretWarning
 import uniffi.gemstone.GemWalletSecret
 import uniffi.gemstone.privateKeyCopy
 import uniffi.gemstone.secretPhraseCopy
+import uniffi.gemstone.secretPhrasePages
 import uniffi.gemstone.secretScreen
 
 @Composable
@@ -128,7 +131,10 @@ fun SecretDataScreen(onCancel: () -> Unit, viewModel: SecretDataViewModel = hilt
                     }
                 }
 
-                is GemWalletSecret.Words -> PhraseLayout(words = secret.words)
+                is GemWalletSecret.Words -> {
+                    val pages = remember(secret.words.size) { secretPhrasePages(secret.words.size) }
+                    PhrasePages(words = secret.words, pages = pages, pagerState = rememberPagerState { pages.size })
+                }
             }
 
             CopyButton(

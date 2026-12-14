@@ -68,7 +68,7 @@ Checks show the code works; proof shows the result. Capture it once after the cl
 | Architecture or data flow | A before and after Mermaid diagram |
 | Performance or size | Before and after numbers from the same setup |
 
-Never capture secret screens or material; prove those with tests.
+Capture a secret screen only with a publicly known test phrase or key, such as the all-`abandon` BIP-39 test vector (`ABANDON_PHRASE`). Never capture a real wallet's secret, including one the app has just generated.
 
 ## Ready-to-Commit Batch
 

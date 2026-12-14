@@ -10,7 +10,7 @@
 
 **Proof:** <!-- What was tested, one result per Proof of Done row (skills/quality-checks.md): the test that fails on main, a live transaction, before and after numbers. What was not run, in one line. A result, not the commands that produced it. -->
 
-<!-- Required when a screen changes: the same screen and state on main and on this branch, cropped to what changed, one row per affected platform. Attach the images through GitHub's form so GitHub hosts them; never commit one, and never capture a secret screen. A new screen has no Before; write "not run" in a cell not captured. Delete the table when no screen changes. -->
+<!-- Required when a screen changes: the same screen and state on main and on this branch, cropped to what changed, one row per affected platform. Attach the images through GitHub's form so GitHub hosts them; never commit one, and capture a secret screen only with a publicly known test phrase or key. A new screen has no Before; write "not run" in a cell not captured. Delete the table when no screen changes. -->
 
 | | Before | After |
 |---|---|---|

@@ -1,19 +1,21 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
 import enum Gemstone.GemSecretPhraseRow
-import func Gemstone.secretPhraseRows
 import Style
 import SwiftUI
 
 public struct SecretPhraseGridView: View {
     private let words: [String]
+    private let rows: [GemSecretPhraseRow]
     private let highlightIndex: Int?
 
     public init(
         words: [String],
+        rows: [GemSecretPhraseRow],
         highlightIndex: Int? = .none,
     ) {
         self.words = words
+        self.rows = rows
         self.highlightIndex = highlightIndex
     }
 
@@ -43,10 +45,6 @@ public struct SecretPhraseGridView: View {
         .frame(maxWidth: .scene.content.maxWidth)
     }
 
-    private var rows: [GemSecretPhraseRow] {
-        secretPhraseRows(wordCount: words.count)
-    }
-
     private func cell(for index: Int) -> some View {
         HStack {
             Text("\(index + 1).")
@@ -54,6 +52,7 @@ public struct SecretPhraseGridView: View {
                 .foregroundStyle(Colors.grayLight)
                 .multilineTextAlignment(.leading)
                 .padding(.leading, .small)
+                .accessibilityIdentifier("word_number_\(index)")
             Text(words[index])
                 .fontWeight(.semibold)
                 .foregroundStyle(Colors.black)

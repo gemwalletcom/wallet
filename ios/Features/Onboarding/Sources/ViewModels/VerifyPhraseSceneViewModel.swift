@@ -2,6 +2,7 @@
 
 import Components
 import Foundation
+import enum Gemstone.GemSecretPhraseRow
 import struct Gemstone.GemVerifyPhraseSession
 import struct Gemstone.GemVerifyPhraseSetup
 import struct Gemstone.GemVerifyPhraseViewState
@@ -17,7 +18,7 @@ import SwiftUI
 final class VerifyPhraseSceneViewModel {
     private let onComplete: ([String]) async throws -> Void
     private let words: [String]
-    private let choices: [String]
+    private let chips: [String]
 
     private var session: GemVerifyPhraseSession {
         didSet { viewState = session.viewState() }
@@ -32,7 +33,7 @@ final class VerifyPhraseSceneViewModel {
         onComplete: @escaping ([String]) async throws -> Void,
     ) {
         self.words = words
-        choices = setup.choices
+        chips = setup.choices
         session = setup.session
         viewState = setup.session.viewState()
         self.onComplete = onComplete
@@ -46,14 +47,16 @@ final class VerifyPhraseSceneViewModel {
         Localized.VerifyPhrase.title
     }
 
-    var verifiedWords: [String] {
-        words.enumerated().map { $0.offset < viewState.verifiedCount ? $0.element : .empty }
+    var rows: [GemSecretPhraseRow] {
+        viewState.rows
     }
 
-    var groups: [[WordIndex]] {
-        viewState.groups.map { group in
-            group.map { WordIndex(index: $0.index, word: choices[$0.index]) }
-        }
+    var verifiedWords: [String] {
+        words.enumerated().map { viewState.verified.contains($0.offset) ? $0.element : .empty }
+    }
+
+    var choices: [WordIndex] {
+        viewState.choices.map { WordIndex(index: $0, word: chips[$0]) }
     }
 
     var buttonState: ButtonState {
@@ -65,10 +68,6 @@ final class VerifyPhraseSceneViewModel {
         guard picked != session else { return false }
         session = picked
         return true
-    }
-
-    func isVerified(index: WordIndex) -> Bool {
-        viewState.groups.joined().first { Int($0.index) == index.index }?.isPicked == true
     }
 }
 

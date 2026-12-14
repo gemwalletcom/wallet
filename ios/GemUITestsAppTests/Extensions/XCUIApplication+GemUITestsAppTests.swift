@@ -63,14 +63,22 @@ extension XCUIApplication {
     }
 
     func getWords() -> [String] {
-        let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND label != ''"), object: staticTexts["word_11"])
-        XCTAssertEqual(XCTWaiter().wait(for: [shown], timeout: 10), .completed, "word_11 not shown")
-        return (0 ..< 12).map { staticTexts["word_\($0)"].label }
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND label != ''"), object: staticTexts["word_0"])
+        XCTAssertEqual(XCTWaiter().wait(for: [shown], timeout: 10), .completed, "word_0 not shown")
+        return (0 ..< 24).map { staticTexts["word_\($0)"] }.filter(\.exists).map(\.label)
+    }
+
+    func continueToConfirm() {
+        tapMainAction()
+        tapMainAction()
+        XCTAssertTrue(buttons["word_option"].firstMatch.waitForExistence(timeout: 10), "Confirm not shown")
     }
 
     func pickWords(_ words: [String]) {
         let options = buttons.matching(identifier: "word_option")
-        words.forEach { options.matching(NSPredicate(format: "label == %@ AND isEnabled == true", $0)).firstMatch.tap() }
+        for index in words.indices where staticTexts["word_number_\(index)"].exists {
+            options.matching(NSPredicate(format: "label == %@", words[index])).firstMatch.tap()
+        }
     }
 
     func tapWalletTab() {

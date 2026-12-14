@@ -42,7 +42,7 @@ struct CreateWalletViewModelTests {
         let words = model.words
         try model.generateSecretPhrase()
 
-        #expect(words.count == 12)
+        #expect(words.count == 24)
         #expect(words != model.words)
     }
 }

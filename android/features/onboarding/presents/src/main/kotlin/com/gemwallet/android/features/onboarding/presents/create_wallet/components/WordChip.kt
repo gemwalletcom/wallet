@@ -2,6 +2,7 @@ package com.gemwallet.android.features.onboarding.presents.create_wallet.compone
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -18,42 +19,27 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import com.gemwallet.android.ui.components.sensitiveData
 import com.gemwallet.android.ui.theme.paddingHalfSmall
 import com.gemwallet.android.ui.theme.paddingSmall
 import com.gemwallet.android.ui.theme.space12
 
-private enum class WordState {
-    Error,
-    Done,
-    Idle,
-}
-
 @Composable
-internal fun WordChip(word: String, isEnable: Boolean, onClick: (String) -> Boolean) {
+internal fun WordChip(word: String, modifier: Modifier = Modifier, onClick: (String) -> Boolean) {
     val shakeController = rememberShakeController()
     val haptic = LocalHapticFeedback.current
-    var wordState by remember { mutableStateOf(WordState.Idle) }
+    var isRejected by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(space12)
     val bgColor: Color by animateColorAsState(
-        when {
-            wordState == WordState.Error -> MaterialTheme.colorScheme.error
-            !isEnable -> MaterialTheme.colorScheme.surfaceVariant
-            else -> MaterialTheme.colorScheme.primary
-        },
+        if (isRejected) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
         label = "Button color",
     )
-    val textColor = if (isEnable) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .shake(shakeController)
             .clip(shape)
-            .clickable(enabled = wordState != WordState.Idle || isEnable) {
-                if (!isEnable) {
-                    return@clickable
-                }
+            .clickable {
                 if (!onClick(word)) {
                     haptic.performHapticFeedback(HapticFeedbackType.Reject)
                     shakeController.shake(
@@ -63,9 +49,9 @@ internal fun WordChip(word: String, isEnable: Boolean, onClick: (String) -> Bool
                             rotateY = 10f,
                             translateX = 10f,
                         ),
-                        onComplete = { wordState = WordState.Idle },
+                        onComplete = { isRejected = false },
                     )
-                    wordState = WordState.Error
+                    isRejected = true
                 }
             },
         shape = shape,
@@ -73,11 +59,13 @@ internal fun WordChip(word: String, isEnable: Boolean, onClick: (String) -> Bool
     ) {
         Text(
             text = word,
-            color = textColor,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
             modifier = Modifier
+                .fillMaxWidth()
                 .padding(horizontal = paddingSmall, vertical = paddingHalfSmall)
                 .testTag("word_option")
-                .semantics { if (!isEnable) disabled() }
                 .sensitiveData(),
         )
     }

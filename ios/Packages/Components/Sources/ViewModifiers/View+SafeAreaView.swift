@@ -30,13 +30,17 @@ public extension View {
         edge: VerticalEdge = .bottom,
         bottomPadding: CGFloat = .scene.bottom,
         maxWidth: CGFloat = .scene.button.maxWidth,
+        @ViewBuilder accessory: () -> some View = { EmptyView() },
         @ViewBuilder button: () -> StateButton,
     ) -> some View {
         if isVisible {
             safeAreaView(edge: edge) {
-                button()
-                    .frame(maxWidth: maxWidth)
-                    .padding(.bottom, bottomPadding)
+                VStack(spacing: .small) {
+                    accessory()
+                    button()
+                        .frame(maxWidth: maxWidth)
+                }
+                .padding(.bottom, bottomPadding)
             }
         } else {
             self

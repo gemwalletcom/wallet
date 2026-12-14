@@ -7,8 +7,8 @@ use primitives::{Account, AddressFormatStyle, AddressName, AddressType, BlockExp
 
 use super::error::GemWalletImportError;
 use super::model::{
-    GemPrivateKeyAccount, GemPrivateKeyScope, GemSecretExport, GemSecretPhraseRow, GemSecretRow, GemSecretScreen, GemSecretWarning, GemWalletDetails, GemWalletImportKind, GemWalletImportScreen, GemWalletImportType, GemWalletPlaceholder,
-    GemWalletRow, GemWalletSecretKind, GemWalletSection, GemWalletSectionKind, GemWalletSubtitle,
+    GemPrivateKeyAccount, GemPrivateKeyScope, GemSecretExport, GemSecretPhrasePage, GemSecretPhraseRow, GemSecretRow, GemSecretScreen, GemSecretWarning, GemWalletDetails, GemWalletImportKind, GemWalletImportScreen, GemWalletImportType,
+    GemWalletPlaceholder, GemWalletRow, GemWalletSecretKind, GemWalletSection, GemWalletSectionKind, GemWalletSubtitle,
 };
 use crate::address_formatter::format_address;
 use crate::models::list::{GemAddressRow, GemListRowTitle};
@@ -17,6 +17,8 @@ use crate::services::localization::GemLocalizedText;
 use crate::services::onboarding::{GemSecurityReminderItem, GemSecurityReminderKind};
 
 const SECRET_PHRASE_COLUMNS: usize = 2;
+pub const SECRET_PHRASE_WORDS: usize = 24;
+const SECRET_PHRASE_PAGE_WORDS: usize = SECRET_PHRASE_WORDS / 2;
 const PRIVATE_KEY_ACCOUNT_ADDRESS_STYLE: AddressFormatStyle = AddressFormatStyle::Short;
 const EVM_NETWORKS_NAME: &str = "EVM";
 use crate::address::parse_address;
@@ -41,17 +43,21 @@ impl GemWalletImportType {
     }
 }
 
-pub const PHRASE_VERIFICATION_GROUP: usize = 4;
+const PHRASE_VERIFICATION_GROUP: usize = 4;
+const PHRASE_VERIFICATION_CHOICES: usize = 6;
 
-pub fn phrase_verification_words(words: Vec<String>) -> Vec<String> {
-    words
-        .chunks(PHRASE_VERIFICATION_GROUP)
-        .flat_map(|group| {
-            let mut group = group.to_vec();
-            random::shuffle(&mut group).unwrap_or_default();
-            group
-        })
+pub fn phrase_verification_places(word_count: usize) -> Vec<usize> {
+    (0..word_count)
+        .step_by(PHRASE_VERIFICATION_GROUP)
+        .map(|start| start + random::index(PHRASE_VERIFICATION_GROUP.min(word_count - start)).unwrap_or_default())
         .collect()
+}
+
+pub fn phrase_verification_choices(place: usize, word_count: usize) -> Vec<usize> {
+    let start = place.saturating_sub(PHRASE_VERIFICATION_CHOICES / 2).min(word_count.saturating_sub(PHRASE_VERIFICATION_CHOICES));
+    let mut choices: Vec<usize> = (start..(start + PHRASE_VERIFICATION_CHOICES).min(word_count)).collect();
+    random::shuffle(&mut choices).unwrap_or_default();
+    choices
 }
 
 pub fn import_screen(chain: Option<Chain>) -> GemWalletImportScreen {
@@ -195,10 +201,24 @@ fn advanced_export(wallet: &Wallet) -> Option<GemSecretExport> {
     }
 }
 
-pub fn secret_phrase_rows(word_count: usize) -> Vec<GemSecretPhraseRow> {
-    let per_column = word_count / SECRET_PHRASE_COLUMNS;
-    let pairs = (0..per_column).map(|row| GemSecretPhraseRow::Pair { left: row, right: row + per_column });
-    let odd_last = (word_count % SECRET_PHRASE_COLUMNS == 1).then(|| GemSecretPhraseRow::Single { index: word_count - 1 });
+pub fn secret_phrase_pages(word_count: usize) -> Vec<GemSecretPhrasePage> {
+    let indexes: Vec<usize> = (0..word_count).collect();
+    indexes
+        .chunks(SECRET_PHRASE_PAGE_WORDS)
+        .map(|page| GemSecretPhrasePage {
+            rows: secret_phrase_rows(page),
+            words_shown: page.last().map_or(0, |index| index + 1),
+        })
+        .collect()
+}
+
+pub fn secret_phrase_rows(indexes: &[usize]) -> Vec<GemSecretPhraseRow> {
+    let per_column = indexes.len() / SECRET_PHRASE_COLUMNS;
+    let pairs = (0..per_column).map(|row| GemSecretPhraseRow::Pair {
+        left: indexes[row],
+        right: indexes[row + per_column],
+    });
+    let odd_last = indexes.last().filter(|_| indexes.len() % SECRET_PHRASE_COLUMNS == 1).map(|index| GemSecretPhraseRow::Single { index: *index });
     pairs.chain(odd_last).collect()
 }
 
@@ -433,27 +453,19 @@ mod tests {
     }
 
     #[test]
-    fn test_phrase_verification_shuffles_inside_a_group_and_never_across_one() {
-        let words: Vec<String> = (1..=12).map(|n| n.to_string()).collect();
-        for _ in 0..50 {
-            let shuffled = phrase_verification_words(words.clone());
-            assert_eq!(shuffled.len(), words.len());
-            for (group, original) in shuffled.chunks(PHRASE_VERIFICATION_GROUP).zip(words.chunks(PHRASE_VERIFICATION_GROUP)) {
-                let mut seen = group.to_vec();
-                let mut expected = original.to_vec();
-                seen.sort();
-                expected.sort();
-                assert_eq!(seen, expected, "a word never leaves its group of {PHRASE_VERIFICATION_GROUP}");
-            }
+    fn test_phrase_verification_offers_the_six_words_around_the_asked_place() {
+        for place in 0..24 {
+            let mut choices = phrase_verification_choices(place, 24);
+            choices.sort();
+            assert_eq!(choices.len(), 6);
+            assert!(choices.contains(&place));
+            assert_eq!(choices, (choices[0]..choices[0] + 6).collect::<Vec<usize>>(), "the words offered sit next to each other in the phrase");
         }
-    }
-
-    #[test]
-    fn test_phrase_verification_keeps_a_short_last_group() {
-        let words: Vec<String> = (1..=6).map(|n| n.to_string()).collect();
-        let shuffled = phrase_verification_words(words.clone());
-        assert_eq!(shuffled.len(), 6);
-        assert_eq!(shuffled[4..].iter().collect::<std::collections::HashSet<_>>(), words[4..].iter().collect());
+        let mut short = phrase_verification_choices(1, 4);
+        short.sort();
+        assert_eq!(short, vec![0, 1, 2, 3]);
+        let seen: std::collections::HashSet<Vec<usize>> = (0..20).map(|_| phrase_verification_choices(10, 24)).collect();
+        assert!(seen.len() > 1, "the offered words change order");
     }
 
     #[test]
@@ -641,12 +653,25 @@ mod tests {
 
     #[test]
     fn test_secret_phrase_rows() {
-        assert_eq!(secret_phrase_rows(4), vec![GemSecretPhraseRow::Pair { left: 0, right: 2 }, GemSecretPhraseRow::Pair { left: 1, right: 3 }]);
+        assert_eq!(secret_phrase_rows(&[0, 1, 2, 3]), vec![GemSecretPhraseRow::Pair { left: 0, right: 2 }, GemSecretPhraseRow::Pair { left: 1, right: 3 }]);
         assert_eq!(
-            secret_phrase_rows(5),
-            vec![GemSecretPhraseRow::Pair { left: 0, right: 2 }, GemSecretPhraseRow::Pair { left: 1, right: 3 }, GemSecretPhraseRow::Single { index: 4 },]
+            secret_phrase_rows(&[2, 6, 9, 13, 18]),
+            vec![GemSecretPhraseRow::Pair { left: 2, right: 9 }, GemSecretPhraseRow::Pair { left: 6, right: 13 }, GemSecretPhraseRow::Single { index: 18 },]
         );
-        assert_eq!(secret_phrase_rows(0), vec![]);
+        assert_eq!(secret_phrase_rows(&[]), vec![]);
+    }
+
+    #[test]
+    fn test_phrase_verification_asks_one_place_from_each_group() {
+        for _ in 0..50 {
+            let places = phrase_verification_places(24);
+            assert_eq!(places.len(), 6);
+            assert!(places.iter().enumerate().all(|(group, place)| place / PHRASE_VERIFICATION_GROUP == group));
+        }
+        assert_eq!(phrase_verification_places(5).last(), Some(&4));
+        assert_eq!(phrase_verification_places(0), Vec::<usize>::new());
+        let seen: std::collections::HashSet<Vec<usize>> = (0..20).map(|_| phrase_verification_places(24)).collect();
+        assert!(seen.len() > 1);
     }
 
     #[test]

@@ -133,9 +133,15 @@ pub enum GemSecretPhraseRow {
     Single { index: usize },
 }
 
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct GemSecretPhrasePage {
+    pub rows: Vec<GemSecretPhraseRow>,
+    pub words_shown: usize,
+}
+
 #[uniffi::export]
-pub fn secret_phrase_rows(word_count: usize) -> Vec<GemSecretPhraseRow> {
-    rules::secret_phrase_rows(word_count)
+pub fn secret_phrase_pages(word_count: usize) -> Vec<GemSecretPhrasePage> {
+    rules::secret_phrase_pages(word_count)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]

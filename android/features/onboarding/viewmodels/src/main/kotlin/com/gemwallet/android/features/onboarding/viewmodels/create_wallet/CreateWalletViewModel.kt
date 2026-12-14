@@ -55,8 +55,8 @@ class CreateWalletViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val verifiedWords: StateFlow<List<String>> = combine(verificationState, state) { verification, current ->
-        val count = verification?.verifiedCount ?: 0
-        current.data.mapIndexed { index, word -> if (index < count) word else "" }
+        val verified = verification?.verified.orEmpty()
+        current.data.mapIndexed { index, word -> if (index in verified) word else "" }
     }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 

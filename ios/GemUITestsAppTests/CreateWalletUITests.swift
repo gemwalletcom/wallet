@@ -40,6 +40,9 @@ final class CreateWalletUITests: XCTestCase {
 
         let displayedWords = app.getWords()
         XCTAssertEqual(words, displayedWords)
+        XCTAssertFalse(app.staticTexts["word_12"].isHittable)
+        app.swipeLeft()
+        XCTAssertTrue(app.staticTexts["word_12"].isHittable, "second page not shown after a swipe")
 
         app.tapBack()
         app.tapBack()
@@ -59,18 +62,19 @@ final class CreateWalletUITests: XCTestCase {
         app.tapMainAction()
 
         let words = app.getWords()
+        XCTAssertEqual(words.count, 24)
         if checkShowSecretDataScene {
             app.reopenFromBackground()
             XCTAssertEqual(app.getWords(), words)
         }
-        app.tapMainAction()
+        app.continueToConfirm()
 
         if checkShowSecretDataScene {
             app.reopenFromBackground()
             app.tapBack(leaving: "word_option")
             XCTAssertEqual(app.getWords(), words)
+            app.continueToConfirm()
         }
-        app.tapMainAction()
 
         app.pickWords(words)
         app.tapMainAction()

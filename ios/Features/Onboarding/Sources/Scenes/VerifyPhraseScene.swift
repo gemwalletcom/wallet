@@ -7,6 +7,8 @@ import Style
 import SwiftUI
 
 struct VerifyPhraseScene: View {
+    private static let choiceColumns = Array(repeating: GridItem(.flexible(), spacing: .small), count: 3)
+
     @State private var model: VerifyPhraseSceneViewModel
 
     init(model: VerifyPhraseSceneViewModel) {
@@ -22,6 +24,7 @@ struct VerifyPhraseScene: View {
                 CaptureProtectedView {
                     SecretPhraseGridView(
                         words: model.verifiedWords,
+                        rows: model.rows,
                         highlightIndex: model.wordsIndex,
                     )
                 }
@@ -30,17 +33,15 @@ struct VerifyPhraseScene: View {
 
             Section {
                 CaptureProtectedView {
-                    Grid(alignment: .center) {
-                        ForEach(model.groups, id: \.self) { section in
-                            GridRow(alignment: .center) {
-                                ForEach(section) { row in
-                                    WordChipView(word: row.word, isVerified: model.isVerified(index: row)) {
-                                        model.pickWord(index: row)
-                                    }
-                                }
+                    LazyVGrid(columns: Self.choiceColumns, spacing: .small) {
+                        ForEach(model.choices) { row in
+                            WordChipView(word: row.word) {
+                                model.pickWord(index: row)
                             }
                         }
                     }
+                    .padding(.horizontal, .medium)
+                    .frame(maxWidth: .scene.content.maxWidth)
                 }
             }
             .cleanListRow()

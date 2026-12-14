@@ -14,6 +14,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import uniffi.gemstone.secretPhrasePages
 
 @RunWith(AndroidJUnit4::class)
 class PhraseLayoutSemanticsTest {
@@ -28,7 +29,7 @@ class PhraseLayoutSemanticsTest {
     private fun setPhrase() {
         composeRule.setContent {
             WalletTheme {
-                PhraseLayout(words = words)
+                PhraseLayout(words = words, rows = secretPhrasePages(words.size).first().rows)
             }
         }
     }
