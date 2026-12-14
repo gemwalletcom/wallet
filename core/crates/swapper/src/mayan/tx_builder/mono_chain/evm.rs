@@ -29,7 +29,7 @@ sol! {
 }
 
 fn hypercore_deposit_call(quote: &Quote, route: &MayanMonoChainQuote) -> Result<EvmForwarderProtocolCall, SwapperError> {
-    if route.from_chain != WormholeChain::Hyperevm.name() || route.to_chain != WormholeChain::Hypercore.name() {
+    if route.from_chain != WormholeChain::Hyperevm.as_ref() || route.to_chain != WormholeChain::Hypercore.as_ref() {
         return Err(SwapperError::InvalidRoute);
     }
 

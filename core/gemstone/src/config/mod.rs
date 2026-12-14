@@ -18,7 +18,7 @@ use primitives::Platform;
 
 pub fn with_utm_source(url: &str, platform: Platform) -> String {
     let separator = if url.contains('?') { '&' } else { '?' };
-    format!("{url}{separator}utm_source=gemwallet_{}", platform.as_str())
+    format!("{url}{separator}utm_source=gemwallet_{}", platform.as_ref())
 }
 
 #[cfg(test)]

@@ -121,7 +121,7 @@ mod tests {
             MockClient::new().with_post_with_headers(|path, body, headers| {
                 assert_eq!(path, "/api/v2/sendtx/");
                 assert_eq!(body, b"0100beef");
-                assert_eq!(headers.get(CONTENT_TYPE).map(String::as_str), Some(ContentType::TextPlain.as_str()));
+                assert_eq!(headers.get(CONTENT_TYPE).map(String::as_str), Some(ContentType::TextPlain.as_ref()));
                 Ok(br#"{"result":"txid"}"#.to_vec())
             }),
             BitcoinChain::Bitcoin,

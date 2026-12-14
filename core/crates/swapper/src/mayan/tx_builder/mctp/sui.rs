@@ -42,7 +42,7 @@ where
         return Ok(None);
     }
 
-    let with_wh_fee = route.has_auction == Some(true) || route.cheaper_chain.as_deref() != Some(WormholeChain::Sui.name());
+    let with_wh_fee = route.has_auction == Some(true) || route.cheaper_chain.as_deref() != Some(WormholeChain::Sui.as_ref());
     let params = GetSwapSuiParams::new(route, quote.request.wallet_address.clone(), mctp_input_contract.to_string(), with_wh_fee, route.destination_referrer_address()?);
     SuiClientSwapReplay::get(client, sui_client, params).await.map(Some)
 }

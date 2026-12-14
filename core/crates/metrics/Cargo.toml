@@ -2,3 +2,6 @@
 name = "metrics"
 version = { workspace = true }
 edition = { workspace = true }
+
+[dependencies]
+strum = { workspace = true }

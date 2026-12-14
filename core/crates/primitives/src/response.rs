@@ -1,22 +1,14 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::fmt;
+use strum::Display;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Display)]
 pub enum RequestError {
     Forbidden,
+    #[strum(to_string = "Invalid request")]
     Invalid,
+    #[strum(to_string = "Rate limit reached")]
     LimitReached,
-}
-
-impl fmt::Display for RequestError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Forbidden => write!(f, "Forbidden"),
-            Self::Invalid => write!(f, "Invalid request"),
-            Self::LimitReached => write!(f, "Rate limit reached"),
-        }
-    }
 }
 
 impl std::error::Error for RequestError {}

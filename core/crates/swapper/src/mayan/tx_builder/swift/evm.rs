@@ -61,7 +61,7 @@ mod tests {
     #[test]
     fn test_hypercore_custom_payload() {
         let mut route = MayanSwiftQuote::mock();
-        route.common.to_chain = WormholeChain::Hypercore.name().to_string();
+        route.common.to_chain = WormholeChain::Hypercore.as_ref().to_string();
         route.common.to_token.contract = HYPERCORE_SPOT_USDC_CONTRACT.to_string();
         route.common.to_token.w_chain_id = 65000;
         route.common.to_token.decimals = 6;

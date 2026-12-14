@@ -47,10 +47,6 @@ pub enum SwapProvider {
 }
 
 impl SwapProvider {
-    pub fn id(&self) -> &str {
-        self.as_ref()
-    }
-
     pub fn all() -> Vec<Self> {
         Self::iter().collect::<Vec<_>>()
     }
@@ -160,7 +156,7 @@ mod tests {
     fn test_a_swap_stored_under_the_old_cetus_id_still_reads_back() {
         assert_eq!(SwapProvider::from_str("cetus_aggregator").unwrap(), SwapProvider::CetusClmm);
         assert_eq!(SwapProvider::from_str("cetus_clmm").unwrap(), SwapProvider::CetusClmm);
-        assert_eq!(SwapProvider::CetusClmm.id(), "cetus_clmm");
+        assert_eq!(SwapProvider::CetusClmm.as_ref(), "cetus_clmm");
         assert_eq!(SwapProvider::CetusClmm.name(), "Cetus");
         assert_eq!(
             serde_json::from_str::<SwapProvider>("\"cetus_aggregator\"").unwrap(),

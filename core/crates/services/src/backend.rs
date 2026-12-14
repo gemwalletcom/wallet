@@ -411,5 +411,5 @@ impl Services {
 }
 
 fn fiat_access_token_cacher(cacher: CacherClient) -> Arc<dyn AccessTokenCacher> {
-    Arc::new(AccessTokenCacherClient::new(cacher, FiatProviderName::Transak.id()))
+    Arc::new(AccessTokenCacherClient::new(cacher, FiatProviderName::Transak.as_ref()))
 }

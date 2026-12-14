@@ -14,6 +14,7 @@ use self::batch::BatchPart;
 use self::error::NodeServiceError;
 use self::upstream::Upstream;
 use crate::BoxError;
+use crate::cache::CacheStatus;
 use crate::cache::RequestCache;
 use crate::config::{ChainConfig, ChainTypesConfig, HeadersConfig, MonitoringConfig, REJECTED_ROUTE, Refusal, RetryConfig, Url};
 use crate::failure_reason::FailureReason;
@@ -23,7 +24,7 @@ use crate::monitoring::NodeMonitor;
 use crate::proxy::constants::JSON_CONTENT_TYPE;
 use crate::proxy::proxy_request::ProxyRequest;
 use crate::proxy::request_url::BroadcastUpstream;
-use crate::proxy::{CacheStatus, ProxyRequestService, ProxyResponse, response_log};
+use crate::proxy::{ProxyRequestService, ProxyResponse, response_log};
 use crate::webhook::DynodeBroadcastWebhookClient;
 
 mod batch;

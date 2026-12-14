@@ -124,7 +124,7 @@ impl PartialEq for ChartValue {
 #[derive(Debug, Serialize, Deserialize, Clone, Copy, AsRefStr, EnumString, PartialEq, Eq, Hash, Model)]
 #[model(swift = "Equatable, Sendable, Hashable")]
 #[serde(rename_all = "lowercase")]
-#[strum(serialize_all = "lowercase")]
+#[strum(serialize_all = "lowercase", ascii_case_insensitive)]
 pub enum ChartPeriod {
     Hour,
     Day,
@@ -142,18 +142,6 @@ pub enum ChartTimeframe {
 }
 
 impl ChartPeriod {
-    pub fn new(period: String) -> Option<Self> {
-        match period.to_lowercase().as_str() {
-            "hour" => Some(Self::Hour),
-            "day" => Some(Self::Day),
-            "week" => Some(Self::Week),
-            "month" => Some(Self::Month),
-            "year" => Some(Self::Year),
-            "all" => Some(Self::All),
-            _ => None,
-        }
-    }
-
     pub fn minutes(&self) -> u64 {
         match self {
             ChartPeriod::Hour => 60,

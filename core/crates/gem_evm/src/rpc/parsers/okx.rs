@@ -166,7 +166,7 @@ mod tests {
         let swap_metadata = swap_tx.swap_metadata().unwrap();
         assert_eq!(swap_tx.transaction_type, primitives::TransactionType::Swap);
         assert_eq!(swap_tx.state, TransactionState::Confirmed);
-        assert_eq!(swap_metadata.provider, Some(SwapProvider::Okx.id().to_string()));
+        assert_eq!(swap_metadata.provider, Some(SwapProvider::Okx.as_ref().to_string()));
         assert_eq!(
             swap_metadata.from_asset,
             AssetId {
@@ -218,7 +218,7 @@ mod tests {
         let transfer_swap_tx = map_transaction(&Chain::Base, &transfer_tx, &transfer_receipt);
         let transfer_metadata = transfer_swap_tx.swap_metadata().unwrap();
         assert_eq!(transfer_swap_tx.transaction_type, primitives::TransactionType::Swap);
-        assert_eq!(transfer_metadata.provider, Some(SwapProvider::Okx.id().to_string()));
+        assert_eq!(transfer_metadata.provider, Some(SwapProvider::Okx.as_ref().to_string()));
         assert_eq!(
             transfer_metadata.from_asset,
             AssetId {
@@ -260,7 +260,7 @@ mod tests {
         let uniswap_v3_swap_to = map_transaction(&Chain::Ethereum, &uniswap_v3_swap_to_tx, &uniswap_v3_swap_to_receipt);
         let uniswap_v3_swap_to_metadata = uniswap_v3_swap_to.swap_metadata().unwrap();
         assert_eq!(uniswap_v3_swap_to.transaction_type, primitives::TransactionType::Swap);
-        assert_eq!(uniswap_v3_swap_to_metadata.provider, Some(SwapProvider::Okx.id().to_string()));
+        assert_eq!(uniswap_v3_swap_to_metadata.provider, Some(SwapProvider::Okx.as_ref().to_string()));
         assert_eq!(
             uniswap_v3_swap_to_metadata.from_asset,
             AssetId::from_token(Chain::Ethereum, &ethereum_address_checksum("0x52498f8d9791736f1d6398fe95ba3bd868114d10").unwrap())
@@ -293,7 +293,7 @@ mod tests {
         let unxswap_by_order_id = map_transaction(&Chain::Ethereum, &unxswap_by_order_id_tx, &unxswap_by_order_id_receipt);
         let unxswap_by_order_id_metadata = unxswap_by_order_id.swap_metadata().unwrap();
         assert_eq!(unxswap_by_order_id.transaction_type, primitives::TransactionType::Swap);
-        assert_eq!(unxswap_by_order_id_metadata.provider, Some(SwapProvider::Okx.id().to_string()));
+        assert_eq!(unxswap_by_order_id_metadata.provider, Some(SwapProvider::Okx.as_ref().to_string()));
         assert_eq!(
             unxswap_by_order_id_metadata.from_asset,
             AssetId::from_token(Chain::Ethereum, &ethereum_address_checksum("0x249e38ea4102d0cf8264d3701f1a0e39c4f2dc3b").unwrap())

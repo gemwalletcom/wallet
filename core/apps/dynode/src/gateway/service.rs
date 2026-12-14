@@ -14,10 +14,10 @@ use super::endpoint::Endpoint;
 use super::proxy::{OutboundProxy, build_client};
 use super::route::{MatchError, Route, match_route};
 use crate::BoxError;
-use crate::cache::RequestCache;
+use crate::cache::{CacheStatus, RequestCache};
 use crate::config::RoutesConfig;
 use crate::metrics::Metrics;
-use crate::proxy::{CacheStatus, ProxyResponse, header_user_agent, transport};
+use crate::proxy::{ProxyResponse, header_user_agent, transport};
 use crate::response::upstream_status;
 
 pub(crate) struct Gateway {

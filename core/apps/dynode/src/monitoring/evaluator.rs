@@ -113,7 +113,7 @@ impl NodeHealthEvaluator {
         };
 
         self.metrics.move_node_host_current(self.chain_config.chain.as_ref(), &old_host, &new_host);
-        self.metrics.add_node_switch(self.chain_config.chain.as_ref(), &old_host, &new_host, &reason.metric_reason());
+        self.metrics.add_node_switch(self.chain_config.chain.as_ref(), &old_host, &new_host, &reason.to_string());
         true
     }
 

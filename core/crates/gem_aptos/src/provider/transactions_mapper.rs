@@ -642,7 +642,7 @@ mod tests {
                 from_value: BigUint::from(100_000_000u64),
                 to_asset: AssetId::from_token(Chain::Aptos, APTOS_USDT_TOKEN_ID),
                 to_value: BigUint::from(835_326u64),
-                provider: Some(SwapProvider::Hyperion.id().to_string()),
+                provider: Some(SwapProvider::Hyperion.as_ref().to_string()),
                 referral_fee: Some(TransactionSwapReferralFee {
                     asset_id: Chain::Aptos.as_asset_id(),
                     value: BigUint::from(500_000u64),

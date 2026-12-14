@@ -81,7 +81,7 @@ impl JobLabel for primitives::SwapProvider {
 
 impl JobLabel for PriceProvider {
     fn job_label(&self) -> String {
-        self.id().to_string()
+        self.as_ref().to_string()
     }
 }
 
@@ -93,7 +93,7 @@ impl JobLabel for FiatRateProvider {
 
 impl JobLabel for ListProviderName {
     fn job_label(&self) -> String {
-        self.id().to_string()
+        self.as_ref().to_string()
     }
 }
 

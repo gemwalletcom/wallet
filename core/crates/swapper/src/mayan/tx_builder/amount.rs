@@ -79,7 +79,7 @@ mod tests {
     #[test]
     fn test_protocol_amounts_keep_eight_decimal_cap() {
         let amount = serde_json::json!(1.183818719);
-        assert_eq!(min_amount_out(&amount, 9, WormholeChain::Solana.name(), &QuoteType::Swift).unwrap(), 118_381_871);
-        assert_eq!(min_amount_out(&amount, 9, WormholeChain::Ton.name(), &QuoteType::Swift).unwrap(), 1_183_818_719);
+        assert_eq!(min_amount_out(&amount, 9, WormholeChain::Solana.as_ref(), &QuoteType::Swift).unwrap(), 118_381_871);
+        assert_eq!(min_amount_out(&amount, 9, WormholeChain::Ton.as_ref(), &QuoteType::Swift).unwrap(), 1_183_818_719);
     }
 }

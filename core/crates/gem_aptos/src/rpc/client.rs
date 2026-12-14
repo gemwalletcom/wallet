@@ -158,7 +158,7 @@ mod tests {
         let client = AptosClient::new(MockClient::new().with_post_with_headers(|path, body, headers| {
             assert_eq!(path, "/v1/transactions");
             assert_eq!(body, [1, 2, 3]);
-            assert_eq!(headers.get(CONTENT_TYPE).map(String::as_str), Some(ContentType::ApplicationAptosBcs.as_str()));
+            assert_eq!(headers.get(CONTENT_TYPE).map(String::as_str), Some(ContentType::ApplicationAptosBcs.as_ref()));
             Ok(br#"{"hash":"0xhash"}"#.to_vec())
         }));
         let response = client.submit_transaction(vec![1, 2, 3]).await.unwrap();

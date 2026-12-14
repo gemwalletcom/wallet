@@ -42,7 +42,7 @@ pub struct TransactionSwapMetadata {
 
 impl TransactionSwapMetadata {
     pub fn new(from_asset: AssetId, from_value: BigUint, to_asset: AssetId, to_value: BigUint, provider: SwapProvider) -> Self {
-        Self::from_provider_id(from_asset, from_value, to_asset, to_value, Some(provider.id().to_string()))
+        Self::from_provider_id(from_asset, from_value, to_asset, to_value, Some(provider.as_ref().to_string()))
     }
 
     pub fn with_referral_fee(self, referral_fee: Option<TransactionSwapReferralFee>) -> Self {

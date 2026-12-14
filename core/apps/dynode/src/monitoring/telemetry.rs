@@ -36,7 +36,7 @@ impl NodeTelemetry {
         };
         let reason = match &switch.reason {
             NodeSwitchReason::CurrentNodeError { error, message } => format!("{error}: {message}"),
-            reason => reason.metric_reason(),
+            reason => reason.to_string(),
         };
 
         emit_event(

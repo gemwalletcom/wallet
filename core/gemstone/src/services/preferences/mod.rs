@@ -132,7 +132,7 @@ impl GemPreferencesService {
     }
 
     pub fn set_appearance(&self, appearance: Appearance) -> Result<(), GemServiceError> {
-        self.set_observed(APPEARANCE, rules::appearance_value(appearance).to_string())
+        self.set_observed(APPEARANCE, appearance.as_ref().to_string())
     }
 
     pub fn increment_launches_count(&self) -> Result<u32, GemServiceError> {

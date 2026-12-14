@@ -44,6 +44,6 @@ pub fn api_client_access_grants(client_name: &str) -> Vec<ApiClientGrant> {
 fn webhook_senders() -> Vec<(WebhookKind, String)> {
     [(WebhookKind::Transactions, "dynode".to_string()), (WebhookKind::Support, "chatwoot".to_string())]
         .into_iter()
-        .chain(FiatProviderName::all().into_iter().map(|provider| (WebhookKind::Fiat, provider.id().to_string())))
+        .chain(FiatProviderName::all().into_iter().map(|provider| (WebhookKind::Fiat, provider.as_ref().to_string())))
         .collect()
 }

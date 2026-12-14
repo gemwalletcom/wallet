@@ -6,6 +6,7 @@ edition = { workspace = true }
 [dependencies]
 gem_args = { path = "../../crates/gem_args" }
 reqwest = { workspace = true }
+strum = { workspace = true }
 tokio = { workspace = true, features = ["time"] }
 
 chain_traits = { path = "../../crates/chain_traits" }

@@ -135,7 +135,7 @@ pub struct AssetLink {
 impl AssetLink {
     pub fn new(url: &str, link_type: LinkType) -> Self {
         Self {
-            name: link_type.name(),
+            name: link_type.as_ref().to_string(),
             url: url.to_string(),
         }
     }

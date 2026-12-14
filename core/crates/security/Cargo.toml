@@ -16,6 +16,7 @@ gem_tracing = { path = "../gem_tracing" }
 chain_primitives = { path = "../chain_primitives" }
 settings = { path = "../settings" }
 url = { workspace = true }
+strum = { workspace = true }
 
 [features]
 security_integration_tests = []

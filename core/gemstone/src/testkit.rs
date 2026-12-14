@@ -140,7 +140,7 @@ pub fn mock_alien_target(request_type: &str) -> AlienTarget {
     AlienTarget {
         url: "https://example.com/info".to_string(),
         method: AlienHttpMethod::Post,
-        headers: Some(HashMap::from([(CONTENT_TYPE.to_string(), ContentType::ApplicationJson.as_str().to_string())])),
+        headers: Some(HashMap::from([(CONTENT_TYPE.to_string(), ContentType::ApplicationJson.as_ref().to_string())])),
         body: Some(serde_json::to_vec(&serde_json::json!({ "type": request_type })).unwrap()),
     }
 }

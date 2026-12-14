@@ -59,7 +59,7 @@ impl PricesUpdater {
                 return Err(format!("Metadata publish rejected for {id}").into());
             }
         }
-        info_with_fields!("publish prices metadata", provider = provider.id(), count = ids.len());
+        info_with_fields!("publish prices metadata", provider = provider.as_ref(), count = ids.len());
         Ok(ids.len())
     }
 
@@ -105,7 +105,7 @@ impl PricesUpdater {
             saved += self.price_client.save_prices(&prices).await?;
         }
 
-        info_with_fields!("update prices assets", provider = provider.id(), saved = saved, queued_for_fetch = queued);
+        info_with_fields!("update prices assets", provider = provider.as_ref(), saved = saved, queued_for_fetch = queued);
         Ok(saved)
     }
 
@@ -121,7 +121,7 @@ impl PricesUpdater {
             self.stream_producer.publish_prices(PricesPayload::new(chunk.to_vec())).await?;
         }
 
-        info_with_fields!("update prices", provider = provider.id(), count = count);
+        info_with_fields!("update prices", provider = provider.as_ref(), count = count);
         Ok(count)
     }
 }

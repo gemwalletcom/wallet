@@ -11,12 +11,13 @@ use serde_json::Value;
 
 use self::error::ResponseError;
 use crate::BoxError;
+use crate::cache::CacheStatus;
 use crate::config::{ErrorBody, RPC_ROUTE};
 use crate::jsonrpc_types::{JsonRpcCall, JsonRpcRequest, JsonRpcResult};
 use crate::proxy::constants::JSON_CONTENT_TYPE;
 use crate::proxy::proxy_request::ProxyRequest;
 use crate::proxy::request_url::RequestUrl;
-use crate::proxy::{CacheStatus, ProxyRequestService, ProxyResponse, response_log};
+use crate::proxy::{ProxyRequestService, ProxyResponse, response_log};
 
 mod cache;
 pub(crate) mod error;

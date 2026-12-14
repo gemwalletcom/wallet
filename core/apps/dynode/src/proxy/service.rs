@@ -13,6 +13,7 @@ use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE, HeaderMap, HeaderName, Heade
 use serde_json::Value;
 
 use crate::BoxError;
+use crate::cache::CacheStatus;
 use crate::cache::RequestCache;
 use crate::config::{HeadersConfig, RetryConfig};
 use crate::jsonrpc_types::RequestType;
@@ -21,7 +22,7 @@ use crate::proxy::constants::JSON_CONTENT_TYPE;
 use crate::proxy::proxy_request::ProxyRequest;
 use crate::proxy::request_url::{BroadcastUpstream, RequestUrl};
 use crate::proxy::transport;
-use crate::proxy::{CacheStatus, ProxyResponse, response_log};
+use crate::proxy::{ProxyResponse, response_log};
 use crate::webhook::DynodeBroadcastWebhookClient;
 
 const GRPC_ACCEPT_ENCODING: HeaderName = HeaderName::from_static("grpc-accept-encoding");

@@ -1,23 +1,17 @@
 use std::error::Error;
-use std::fmt;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+use strum::Display;
+
+#[derive(Debug, Clone, PartialEq, Eq, Display)]
 pub enum JwtError {
+    #[strum(to_string = "invalid JWT key")]
     InvalidKey,
+    #[strum(to_string = "invalid JWT")]
     InvalidToken,
+    #[strum(to_string = "invalid JWT signature")]
     InvalidSignature,
+    #[strum(to_string = "invalid JWT claims")]
     InvalidClaims,
-}
-
-impl fmt::Display for JwtError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidKey => write!(f, "invalid JWT key"),
-            Self::InvalidToken => write!(f, "invalid JWT"),
-            Self::InvalidSignature => write!(f, "invalid JWT signature"),
-            Self::InvalidClaims => write!(f, "invalid JWT claims"),
-        }
-    }
 }
 
 impl Error for JwtError {}

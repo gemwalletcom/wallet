@@ -7,7 +7,7 @@ use metrics::{Gauge, LabelEncoder, LabelSet};
 use primitives::{Chain, ChainType};
 
 use super::Metrics;
-use crate::proxy::CacheStatus;
+use crate::cache::CacheStatus;
 
 pub(crate) struct Inflight {
     gauge: Gauge,
@@ -157,20 +157,7 @@ impl TrafficLabels {
 pub(super) fn chain_group(chain: Chain) -> &'static str {
     match chain.chain_type() {
         ChainType::Ethereum => "evm",
-        ChainType::Bitcoin => "bitcoin",
-        ChainType::Solana => "solana",
-        ChainType::Cosmos => "cosmos",
-        ChainType::Ton => "ton",
-        ChainType::Tron => "tron",
-        ChainType::Aptos => "aptos",
-        ChainType::Sui => "sui",
-        ChainType::Xrp => "xrp",
-        ChainType::Near => "near",
-        ChainType::Stellar => "stellar",
-        ChainType::Algorand => "algorand",
-        ChainType::Polkadot => "polkadot",
-        ChainType::Cardano => "cardano",
-        ChainType::HyperCore => "hypercore",
+        chain_type => chain_type.into(),
     }
 }
 

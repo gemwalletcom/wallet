@@ -3,6 +3,7 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use strum::AsRefStr;
 
 use crate::models::{self, AppField, AppRecord, TypeMappings};
 use crate::remote_mappers::HEADER;
@@ -92,20 +93,14 @@ struct Declared {
     has_default: bool,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, AsRefStr)]
+#[strum(serialize_all = "lowercase")]
 enum Language {
     Swift,
     Kotlin,
 }
 
 impl Language {
-    fn key(self) -> &'static str {
-        match self {
-            Self::Swift => "swift",
-            Self::Kotlin => "kotlin",
-        }
-    }
-
     fn app_type(self, field: &AppField) -> &str {
         match self {
             Self::Swift => &field.swift,
@@ -222,7 +217,7 @@ impl Generator {
                 let declared = self.declarations.get(record).unwrap_or_else(|| {
                     panic!(
                         "{model} is stored in {record}, which the {} store does not declare as a struct or data class with a memberwise constructor",
-                        self.language.key()
+                        self.language.as_ref()
                     )
                 });
                 Mapping {
@@ -392,7 +387,7 @@ impl Mapping<'_> {
             Some(base) => (base.to_string(), "?"),
             None => (type_name.clone(), ""),
         };
-        let aliased = self.generator.config.record_aliases.get(self.language.key()).and_then(|aliases| aliases.get(&base)).cloned().unwrap_or(base);
+        let aliased = self.generator.config.record_aliases.get(self.language.as_ref()).and_then(|aliases| aliases.get(&base)).cloned().unwrap_or(base);
         format!("{aliased}{optional}")
     }
 

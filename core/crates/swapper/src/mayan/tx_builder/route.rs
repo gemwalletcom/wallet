@@ -25,7 +25,7 @@ pub(super) fn swift_destination_address<'a>(quote: &'a Quote, route: &MayanSwift
 }
 
 pub(super) fn swift_destination_chain(route: &MayanSwiftQuote) -> &str {
-    if is_hypercore_deposit(route) { WormholeChain::Hyperevm.name() } else { &route.to_chain }
+    if is_hypercore_deposit(route) { WormholeChain::Hyperevm.as_ref() } else { &route.to_chain }
 }
 
 pub(super) fn swift_destination_chain_id(route: &MayanSwiftQuote) -> Result<u16, SwapperError> {
@@ -33,5 +33,5 @@ pub(super) fn swift_destination_chain_id(route: &MayanSwiftQuote) -> Result<u16,
 }
 
 pub(super) fn is_hypercore_deposit(route: &MayanQuoteCommon) -> bool {
-    route.to_chain == WormholeChain::Hypercore.name()
+    route.to_chain == WormholeChain::Hypercore.as_ref()
 }
