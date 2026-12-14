@@ -1,7 +1,6 @@
 #[cfg(test)]
 pub(crate) mod testkit;
 
-use std::str::FromStr;
 use std::sync::Arc;
 
 use block_explorers::{BlockExplorer, ExplorerInput, get_block_explorer, get_block_explorers, swap_explorer};
@@ -46,8 +45,8 @@ impl GemExplorerService {
         get_block_explorers(chain).into_iter().map(|explorer| explorer.name()).collect()
     }
 
-    pub fn get_transaction_link(&self, chain: Chain, hash: String, provider: Option<String>, recipient: Option<String>, memo: Option<String>) -> BlockExplorerLink {
-        match provider.and_then(|provider| SwapProvider::from_str(&provider).ok()).and_then(|provider| swap_explorer(provider, chain)) {
+    pub fn get_transaction_link(&self, chain: Chain, hash: String, provider: Option<SwapProvider>, recipient: Option<String>, memo: Option<String>) -> BlockExplorerLink {
+        match provider.and_then(|provider| swap_explorer(provider, chain)) {
             Some(explorer) => link(explorer.as_ref(), explorer.get_swap_tx_url(&ExplorerInput { hash, recipient, memo })),
             None => {
                 let explorer = self.explorer(chain);
@@ -93,12 +92,11 @@ mod tests {
     }
 
     #[test]
-    fn test_a_swap_provider_names_its_own_explorer_and_an_unknown_one_falls_back() {
+    fn test_a_swap_provider_names_its_own_explorer() {
         let service = GemExplorerService::mock();
 
-        let across = service.get_transaction_link(Chain::Ethereum, "0xhash".to_string(), Some(SwapProvider::Across.as_ref().to_string()), None, None);
-        let unknown = service.get_transaction_link(Chain::Ethereum, "0xhash".to_string(), Some("not-a-provider".to_string()), None, None);
-        let chainflip = service.get_transaction_link(Chain::Polkadot, "0xhash".to_string(), Some(SwapProvider::Chainflip.as_ref().to_string()), None, None);
+        let across = service.get_transaction_link(Chain::Ethereum, "0xhash".to_string(), Some(SwapProvider::Across), None, None);
+        let chainflip = service.get_transaction_link(Chain::Polkadot, "0xhash".to_string(), Some(SwapProvider::Chainflip), None, None);
 
         assert_eq!(
             across,
@@ -107,14 +105,6 @@ mod tests {
                 link: "https://across.to/transfer/0xhash".to_string()
             },
             "a cross-chain swap is followed on the provider's explorer"
-        );
-        assert_eq!(
-            unknown,
-            BlockExplorerLink {
-                name: "Etherscan".to_string(),
-                link: "https://etherscan.io/tx/0xhash".to_string()
-            },
-            "an unreadable provider falls back to the selected explorer"
         );
         assert_eq!(
             chainflip,

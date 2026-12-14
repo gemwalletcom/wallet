@@ -409,7 +409,7 @@ mod tests {
     use gem_wallet_connect::WalletConnectResponseType;
     use num_bigint::BigUint;
     use primitives::testkit::signer_mock::TEST_PRIVATE_KEY_SOLANA_ADDRESS;
-    use primitives::{ApprovalData, AssetId, SimulationSeverity, SimulationWarning, SimulationWarningApproval, SimulationWarningType, WalletId};
+    use primitives::{ApprovalData, AssetId, SimulationPayloadValue, SimulationSeverity, SimulationWarning, SimulationWarningApproval, SimulationWarningType, WalletId};
     use std::time::Duration;
 
     #[test]
@@ -538,9 +538,9 @@ mod tests {
                         })
                     );
                     assert_eq!(request.simulation.header.as_ref().unwrap().asset_id.to_string(), "tron_TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t");
-                    assert_eq!(request.simulation.payload[0].value, "Approve");
-                    assert_eq!(request.simulation.payload[1].value, contract);
-                    assert_eq!(request.simulation.payload[2].value, spender);
+                    assert_eq!(request.simulation.payload[0].value, SimulationPayloadValue::text("Approve"));
+                    assert_eq!(request.simulation.payload[1].value, SimulationPayloadValue::address(contract));
+                    assert_eq!(request.simulation.payload[2].value, SimulationPayloadValue::address(spender));
                     assert_eq!(request.simulation.header.as_ref().unwrap().is_unlimited, is_unlimited);
                     assert_eq!(request.simulation.warnings.len(), 1);
                 }

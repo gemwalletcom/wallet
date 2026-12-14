@@ -2130,17 +2130,21 @@ public extension Gemstone.SimulationPayloadField {
     static func mock(
         kind: Gemstone.SimulationPayloadFieldKind = .contract,
         label: String? = nil,
-        value: String = "",
-        fieldType: Gemstone.SimulationPayloadFieldType = .text,
+        value: Gemstone.SimulationPayloadValue = .mock(),
         display: Gemstone.SimulationPayloadFieldDisplay = .primary,
     ) -> Gemstone.SimulationPayloadField {
         Gemstone.SimulationPayloadField(
             kind: kind,
             label: label,
             value: value,
-            fieldType: fieldType,
             display: display,
         )
+    }
+}
+
+public extension Gemstone.SimulationPayloadValue {
+    static func mock() -> Gemstone.SimulationPayloadValue {
+        .text("")
     }
 }
 

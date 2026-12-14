@@ -224,7 +224,7 @@ mod tests {
         rpc::EthereumClient,
     };
     use primitives::{
-        Chain, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationResult, SimulationWarningType,
+        Chain, DateTime, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadValue, SimulationResult, SimulationWarningType,
         asset_constants::{ETHEREUM_USDC_ASSET_ID, ETHEREUM_USDC_TOKEN_ID},
         contract_constants::{UNISWAP_PERMIT2_CONTRACT, ZKSYNC_UNISWAP_PERMIT2_CONTRACT},
     };
@@ -315,8 +315,8 @@ mod tests {
                 SimulationPayloadFieldKind::Expiration,
             ]
         );
-        assert_eq!(result.payload[0].value, "Permit");
-        assert_eq!(result.payload[3].value, "Unlimited");
+        assert_eq!(result.payload[0].value, SimulationPayloadValue::text("Permit"));
+        assert_eq!(result.payload[3].value, SimulationPayloadValue::text("Unlimited"));
         assert_eq!(result.header.as_ref().map(|header| header.asset_id.clone()), Some(ETHEREUM_USDC_ASSET_ID.clone()));
         assert_eq!(result.header.as_ref().map(|header| header.is_unlimited), Some(true));
     }
@@ -348,14 +348,14 @@ mod tests {
             let result = simulate_eip712_message(Chain::Ethereum, &permit_message("deadline", json!(deadline))).await;
             assert_eq!(warning_messages(&result), vec![None, Some("Excessive expiration")], "{deadline}");
             assert_eq!(
-                result.payload.iter().find(|field| field.kind == SimulationPayloadFieldKind::Expiration).map(|field| field.value.as_str()),
-                Some("9999999999"),
+                result.payload.iter().find(|field| field.kind == SimulationPayloadFieldKind::Expiration).map(|field| field.value.clone()),
+                Some(SimulationPayloadValue::Timestamp(DateTime::checked_from_timestamp(9_999_999_999).unwrap())),
                 "{deadline}"
             );
         }
 
         let result = simulate_eip712_message(Chain::Ethereum, &permit_message("value", json!("0x3e8"))).await;
-        assert_eq!(result.payload.iter().find(|field| field.kind == SimulationPayloadFieldKind::Value).map(|field| field.value.as_str()), Some("1000"));
+        assert_eq!(result.payload.iter().find(|field| field.kind == SimulationPayloadFieldKind::Value).and_then(|field| field.value.as_text()), Some("1000"));
     }
 
     #[test]
@@ -393,7 +393,7 @@ mod tests {
         let result = simulate_eip712_message(Chain::Ethereum, &parse_eip712_json(&json).unwrap()).await;
 
         assert_eq!(warning(&result), &SimulationWarningType::PermitBatchApproval(Some(3000_u32.into())));
-        assert_eq!(result.payload[0].value, "Permit Batch");
+        assert_eq!(result.payload[0].value, SimulationPayloadValue::text("Permit Batch"));
     }
 
     #[test]
@@ -442,8 +442,8 @@ mod tests {
                 SimulationPayloadFieldKind::Expiration,
             ]
         );
-        assert_eq!(result.payload[0].value, "Permit Single");
-        assert_eq!(result.payload[4].value, "Unlimited");
+        assert_eq!(result.payload[0].value, SimulationPayloadValue::text("Permit Single"));
+        assert_eq!(result.payload[4].value, SimulationPayloadValue::text("Unlimited"));
     }
 
     #[tokio::test]
@@ -454,7 +454,7 @@ mod tests {
 
         assert!(is_permit_warning(warning(&result)));
         assert_eq!(kinds(&result), vec![SimulationPayloadFieldKind::Method, SimulationPayloadFieldKind::Contract, SimulationPayloadFieldKind::Spender]);
-        assert_eq!(result.payload[0].value, "Permit Batch");
+        assert_eq!(result.payload[0].value, SimulationPayloadValue::text("Permit Batch"));
         assert_eq!(result.header, None);
     }
 
@@ -487,7 +487,7 @@ mod tests {
             kinds(&result),
             vec![SimulationPayloadFieldKind::Method, SimulationPayloadFieldKind::Contract, SimulationPayloadFieldKind::Spender, SimulationPayloadFieldKind::Token]
         );
-        assert_eq!(result.payload[3].value, "0x1111111111111111111111111111111111111111");
+        assert_eq!(result.payload[3].value, SimulationPayloadValue::address("0x1111111111111111111111111111111111111111"));
     }
 
     #[tokio::test]
@@ -516,8 +516,8 @@ mod tests {
             primary_kinds(&result),
             vec![SimulationPayloadFieldKind::Method, SimulationPayloadFieldKind::Contract, SimulationPayloadFieldKind::Spender, SimulationPayloadFieldKind::Value]
         );
-        assert_eq!(result.payload[0].value, "Approve");
-        assert_eq!(result.payload[3].value, "Unlimited");
+        assert_eq!(result.payload[0].value, SimulationPayloadValue::text("Approve"));
+        assert_eq!(result.payload[3].value, SimulationPayloadValue::text("Unlimited"));
     }
 
     #[tokio::test]
@@ -537,7 +537,7 @@ mod tests {
             let result = simulate_evm_calldata(Chain::Ethereum, &calldata, ETHEREUM_USDC_TOKEN_ID).await;
             let is_unlimited = expected == "Unlimited";
 
-            assert_eq!(result.payload[3].value, expected);
+            assert_eq!(result.payload[3].value, SimulationPayloadValue::text(expected));
             assert_eq!(result.header.as_ref().map(|header| header.is_unlimited), Some(is_unlimited));
             assert!(is_token_warning(warning(&result)));
             assert_eq!(is_unlimited_warning(warning(&result)), is_unlimited);
@@ -557,7 +557,7 @@ mod tests {
             expiration: U48::from(1_800_000_000u64),
         };
         let permit2 = simulate_evm_calldata(Chain::Ethereum, &call.abi_encode(), UNISWAP_PERMIT2_CONTRACT).await;
-        assert_eq!(permit2.payload[4].value, "Unlimited");
+        assert_eq!(permit2.payload[4].value, SimulationPayloadValue::text("Unlimited"));
         assert_eq!(permit2.header.as_ref().map(|header| header.is_unlimited), Some(true));
     }
 
@@ -573,9 +573,9 @@ mod tests {
             let result = simulate_evm_calldata(Chain::Ethereum, &calldata, ETHEREUM_USDC_TOKEN_ID).await;
 
             assert!(is_token_warning(warning(&result)));
-            assert_eq!(result.payload[0].value, "Approve");
-            assert_eq!(result.payload[2].value, "0x1111111111111111111111111111111111111111");
-            assert_eq!(result.payload[3].value, "100");
+            assert_eq!(result.payload[0].value, SimulationPayloadValue::text("Approve"));
+            assert_eq!(result.payload[2].value, SimulationPayloadValue::address("0x1111111111111111111111111111111111111111"));
+            assert_eq!(result.payload[3].value, SimulationPayloadValue::text("100"));
             assert_eq!(result.header.as_ref().map(|header| header.asset_id.clone()), Some(ETHEREUM_USDC_ASSET_ID.clone()));
         }
     }
@@ -604,12 +604,12 @@ mod tests {
                 SimulationPayloadFieldKind::Expiration,
             ]
         );
-        assert_eq!(result.payload[0].value, "Approve");
-        assert_eq!(result.payload[1].value, UNISWAP_PERMIT2_CONTRACT);
-        assert_eq!(result.payload[2].value, "0x1111111111111111111111111111111111111111");
-        assert_eq!(result.payload[3].value, ETHEREUM_USDC_TOKEN_ID);
-        assert_eq!(result.payload[4].value, "Unlimited");
-        assert_eq!(result.payload[5].value, "1800000000");
+        assert_eq!(result.payload[0].value, SimulationPayloadValue::text("Approve"));
+        assert_eq!(result.payload[1].value, SimulationPayloadValue::address(UNISWAP_PERMIT2_CONTRACT));
+        assert_eq!(result.payload[2].value, SimulationPayloadValue::address("0x1111111111111111111111111111111111111111"));
+        assert_eq!(result.payload[3].value, SimulationPayloadValue::address(ETHEREUM_USDC_TOKEN_ID));
+        assert_eq!(result.payload[4].value, SimulationPayloadValue::text("Unlimited"));
+        assert_eq!(result.payload[5].value, SimulationPayloadValue::unix_timestamp(1_800_000_000));
         assert_eq!(result.header.as_ref().map(|header| header.asset_id.clone()), Some(ETHEREUM_USDC_ASSET_ID.clone()));
 
         let zksync = simulate_evm_calldata(Chain::ZkSync, &calldata, ZKSYNC_UNISWAP_PERMIT2_CONTRACT).await;
@@ -646,7 +646,7 @@ mod tests {
 
         assert!(is_nft_warning(warning(&result)));
         assert_eq!(kinds(&result), vec![SimulationPayloadFieldKind::Method, SimulationPayloadFieldKind::Contract, SimulationPayloadFieldKind::Spender]);
-        assert_eq!(result.payload[0].value, "Set Approval For All");
+        assert_eq!(result.payload[0].value, SimulationPayloadValue::text("Set Approval For All"));
     }
 
     #[tokio::test]
@@ -670,6 +670,6 @@ mod tests {
 
         assert!(is_nft_warning(warning(&result)));
         assert_eq!(primary_kinds(&result), vec![SimulationPayloadFieldKind::Method, SimulationPayloadFieldKind::Contract, SimulationPayloadFieldKind::Spender]);
-        assert_eq!(result.payload[0].value, "Set Approval For All");
+        assert_eq!(result.payload[0].value, SimulationPayloadValue::text("Set Approval For All"));
     }
 }

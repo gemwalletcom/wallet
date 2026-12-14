@@ -92,7 +92,10 @@ mod tests {
     use crate::rpc::TronClient;
     use gem_client::testkit::MockClient;
     use num_bigint::BigInt;
-    use primitives::{SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadFieldType, SimulationSeverity, SimulationWarning, SimulationWarningApproval, SimulationWarningType};
+    use primitives::{
+        Resource, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadValue, SimulationSeverity, SimulationWarning, SimulationWarningApproval, SimulationWarningType, TransactionType,
+    };
+    use std::time::Duration;
 
     const CONTRACT_SPENDER: &str = r#"{"origin_address":"TU3rMHyWHzeEJBReWLzHko728hbz6MtfNg"}"#;
     const WALLET_SPENDER: &str = "{}";
@@ -116,8 +119,8 @@ mod tests {
                 is_unlimited: false,
             })
         );
-        assert_eq!(result.payload[0].value, "Approve");
-        assert_eq!(result.payload[2].value, "TJoSEwEqt7cT3TUwmEoUYnYs5cZR3xSukM");
+        assert_eq!(result.payload[0].value, SimulationPayloadValue::text("Approve"));
+        assert_eq!(result.payload[2].value, SimulationPayloadValue::address("TJoSEwEqt7cT3TUwmEoUYnYs5cZR3xSukM"));
     }
 
     #[tokio::test]
@@ -137,7 +140,7 @@ mod tests {
                 is_unlimited: true
             })
         );
-        assert_eq!(to_wallet.payload[2].value, "TQmowiq7JDW24mfkgk91ZVzQZgAFDMRMwE");
+        assert_eq!(to_wallet.payload[2].value, SimulationPayloadValue::address("TQmowiq7JDW24mfkgk91ZVzQZgAFDMRMwE"));
         assert_eq!(
             to_contract.warnings,
             vec![SimulationWarning::new(
@@ -164,7 +167,7 @@ mod tests {
                 is_unlimited: true,
             })
         );
-        assert_eq!(result.payload[2].value, "TJoSEwEqt7cT3TUwmEoUYnYs5cZR3xSukM");
+        assert_eq!(result.payload[2].value, SimulationPayloadValue::address("TJoSEwEqt7cT3TUwmEoUYnYs5cZR3xSukM"));
         assert_eq!(result.warnings.len(), 1);
     }
 
@@ -181,14 +184,14 @@ mod tests {
             })
         );
         assert_eq!(
-            result.payload.iter().map(|field| field.value.as_str()).collect::<Vec<_>>(),
+            result.payload.iter().map(|field| field.value.clone()).collect::<Vec<_>>(),
             vec![
-                "Approve",
-                "TTJxU3P8rHycAyFY4kVtGNfmnMH4ezcuM9",
-                "TQqgNg13s2DjvXhW1ky4v6TsR8wZGvb7Y4",
-                "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
-                "Unlimited",
-                "1791689320"
+                SimulationPayloadValue::text("Approve"),
+                SimulationPayloadValue::address("TTJxU3P8rHycAyFY4kVtGNfmnMH4ezcuM9"),
+                SimulationPayloadValue::address("TQqgNg13s2DjvXhW1ky4v6TsR8wZGvb7Y4"),
+                SimulationPayloadValue::address("TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"),
+                SimulationPayloadValue::text("Unlimited"),
+                SimulationPayloadValue::unix_timestamp(1_791_689_320)
             ]
         );
         assert_eq!(result.warnings.len(), 1);
@@ -326,10 +329,10 @@ mod tests {
             result,
             SimulationResult {
                 payload: vec![
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, "DelegateResourceContract", SimulationPayloadFieldType::Text, primary.clone()),
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Recipient, "THTR75o8xXAgCTQqpiot2AFRAjvW1tSbVV", SimulationPayloadFieldType::Address, primary.clone()),
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, "energy", SimulationPayloadFieldType::Text, primary.clone()),
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::LockTime, "86400", SimulationPayloadFieldType::Text, primary),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, SimulationPayloadValue::text("DelegateResourceContract"), primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Recipient, SimulationPayloadValue::address("THTR75o8xXAgCTQqpiot2AFRAjvW1tSbVV"), primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, SimulationPayloadValue::Resource(Resource::Energy), primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::LockTime, SimulationPayloadValue::Duration(Duration::from_secs(86400)), primary),
                 ],
                 header: Some(SimulationHeader {
                     asset_id: AssetId::from_chain(Chain::Tron),
@@ -361,8 +364,7 @@ mod tests {
         let failing = TronProvider::new_rpc_only(TronClient::new(MockClient::new()));
         let action = vec![SimulationPayloadField::standard(
             SimulationPayloadFieldKind::Action,
-            "stakeRewards",
-            SimulationPayloadFieldType::Text,
+            SimulationPayloadValue::Action(TransactionType::StakeRewards),
             SimulationPayloadFieldDisplay::Primary,
         )];
 

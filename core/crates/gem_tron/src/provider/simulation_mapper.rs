@@ -2,9 +2,9 @@ use num_bigint::BigUint;
 use num_traits::Zero;
 use primitives::Address as _;
 use primitives::{
-    Asset, AssetId, Chain, Resource, SimulationBalanceChange, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadFieldType, SimulationResult, SimulationWarning,
-    TransactionType,
+    Asset, AssetId, Chain, Resource, SimulationBalanceChange, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadValue, SimulationResult, SimulationWarning, TransactionType,
 };
+use std::time::Duration;
 
 use crate::address::TronAddress;
 use crate::models::{TriggerConstantContractResponse, TronRpcError};
@@ -68,8 +68,8 @@ pub(crate) fn map_stake_simulation(contract: &TronContract, withdrawal: Option<B
 
 fn action_field(contract: &TronContract) -> SimulationPayloadField {
     match stake_transaction_type(contract) {
-        Some(transaction_type) => SimulationPayloadField::standard(SimulationPayloadFieldKind::Action, transaction_type.as_ref(), SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Primary),
-        None => SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, contract.kind().to_string(), SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Primary),
+        Some(transaction_type) => SimulationPayloadField::standard(SimulationPayloadFieldKind::Action, SimulationPayloadValue::Action(transaction_type), SimulationPayloadFieldDisplay::Primary),
+        None => SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, SimulationPayloadValue::text(contract.kind().to_string()), SimulationPayloadFieldDisplay::Primary),
     }
 }
 
@@ -85,17 +85,17 @@ fn stake_transaction_type(contract: &TronContract) -> Option<TransactionType> {
 }
 
 fn address_field(kind: SimulationPayloadFieldKind, address: String) -> SimulationPayloadField {
-    SimulationPayloadField::standard(kind, address, SimulationPayloadFieldType::Address, SimulationPayloadFieldDisplay::Primary)
+    SimulationPayloadField::standard(kind, SimulationPayloadValue::address(address), SimulationPayloadFieldDisplay::Primary)
 }
 
 fn resource_field(resource: Resource) -> SimulationPayloadField {
-    SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, resource.as_ref(), SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Primary)
+    SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, SimulationPayloadValue::Resource(resource), SimulationPayloadFieldDisplay::Primary)
 }
 
 fn lock_time_field(lock_period: u64) -> SimulationPayloadField {
     let blocks = if lock_period == 0 { DEFAULT_DELEGATE_LOCK_BLOCKS } else { lock_period };
     let seconds = blocks.saturating_mul(u64::from(Chain::Tron.block_time()) / 1_000);
-    SimulationPayloadField::standard(SimulationPayloadFieldKind::LockTime, seconds.to_string(), SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Primary)
+    SimulationPayloadField::standard(SimulationPayloadFieldKind::LockTime, SimulationPayloadValue::Duration(Duration::from_secs(seconds)), SimulationPayloadFieldDisplay::Primary)
 }
 
 fn map_balance_changes(owner: &TronAddress, response: &TriggerConstantContractResponse, call_value: Option<u64>) -> Vec<SimulationBalanceChange> {
@@ -134,9 +134,9 @@ mod tests {
                 None,
                 Some(2_000_000u64),
                 vec![
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, "DelegateResourceContract", SimulationPayloadFieldType::Text, primary.clone()),
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Recipient, RECEIVER, SimulationPayloadFieldType::Address, primary.clone()),
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, "energy", SimulationPayloadFieldType::Text, primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, SimulationPayloadValue::text("DelegateResourceContract"), primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Recipient, SimulationPayloadValue::address(RECEIVER), primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, SimulationPayloadValue::Resource(Resource::Energy), primary.clone()),
                 ],
             ),
             (
@@ -144,10 +144,10 @@ mod tests {
                 None,
                 Some(2_000_000),
                 vec![
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, "DelegateResourceContract", SimulationPayloadFieldType::Text, primary.clone()),
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Recipient, RECEIVER, SimulationPayloadFieldType::Address, primary.clone()),
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, "energy", SimulationPayloadFieldType::Text, primary.clone()),
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::LockTime, "86400", SimulationPayloadFieldType::Text, primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, SimulationPayloadValue::text("DelegateResourceContract"), primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Recipient, SimulationPayloadValue::address(RECEIVER), primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, SimulationPayloadValue::Resource(Resource::Energy), primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::LockTime, SimulationPayloadValue::Duration(Duration::from_secs(86400)), primary.clone()),
                 ],
             ),
             (
@@ -155,10 +155,10 @@ mod tests {
                 None,
                 Some(2_000_000),
                 vec![
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, "DelegateResourceContract", SimulationPayloadFieldType::Text, primary.clone()),
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Recipient, RECEIVER, SimulationPayloadFieldType::Address, primary.clone()),
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, "energy", SimulationPayloadFieldType::Text, primary.clone()),
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::LockTime, "259200", SimulationPayloadFieldType::Text, primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, SimulationPayloadValue::text("DelegateResourceContract"), primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Recipient, SimulationPayloadValue::address(RECEIVER), primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, SimulationPayloadValue::Resource(Resource::Energy), primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::LockTime, SimulationPayloadValue::Duration(Duration::from_secs(259200)), primary.clone()),
                 ],
             ),
             (
@@ -166,9 +166,9 @@ mod tests {
                 None,
                 Some(2_000_000),
                 vec![
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, "UnDelegateResourceContract", SimulationPayloadFieldType::Text, primary.clone()),
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Recipient, RECEIVER, SimulationPayloadFieldType::Address, primary.clone()),
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, "bandwidth", SimulationPayloadFieldType::Text, primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, SimulationPayloadValue::text("UnDelegateResourceContract"), primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Recipient, SimulationPayloadValue::address(RECEIVER), primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, SimulationPayloadValue::Resource(Resource::Bandwidth), primary.clone()),
                 ],
             ),
             (
@@ -176,8 +176,8 @@ mod tests {
                 None,
                 Some(2_125_000_000),
                 vec![
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Action, "stakeDelegate", SimulationPayloadFieldType::Text, primary.clone()),
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Validator, "TJvaAeFb8Lykt9RQcVyyTFN2iDvGMuyD4M", SimulationPayloadFieldType::Address, primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Action, SimulationPayloadValue::Action(TransactionType::StakeDelegate), primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Validator, SimulationPayloadValue::address("TJvaAeFb8Lykt9RQcVyyTFN2iDvGMuyD4M"), primary.clone()),
                 ],
             ),
             (
@@ -185,8 +185,8 @@ mod tests {
                 None,
                 Some(10_000_000),
                 vec![
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Action, "stakeFreeze", SimulationPayloadFieldType::Text, primary.clone()),
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, "energy", SimulationPayloadFieldType::Text, primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Action, SimulationPayloadValue::Action(TransactionType::StakeFreeze), primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, SimulationPayloadValue::Resource(Resource::Energy), primary.clone()),
                 ],
             ),
             (
@@ -194,27 +194,35 @@ mod tests {
                 None,
                 Some(100_000_000),
                 vec![
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Action, "stakeUnfreeze", SimulationPayloadFieldType::Text, primary.clone()),
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, "bandwidth", SimulationPayloadFieldType::Text, primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Action, SimulationPayloadValue::Action(TransactionType::StakeUnfreeze), primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, SimulationPayloadValue::Resource(Resource::Bandwidth), primary.clone()),
                 ],
             ),
             (
                 TronContract::WithdrawBalance { owner: TronAddress::mock() },
                 Some(7_000_000u64),
                 Some(7_000_000),
-                vec![SimulationPayloadField::standard(SimulationPayloadFieldKind::Action, "stakeRewards", SimulationPayloadFieldType::Text, primary.clone())],
+                vec![SimulationPayloadField::standard(
+                    SimulationPayloadFieldKind::Action,
+                    SimulationPayloadValue::Action(TransactionType::StakeRewards),
+                    primary.clone(),
+                )],
             ),
             (
                 TronContract::WithdrawBalance { owner: TronAddress::mock() },
                 None,
                 None,
-                vec![SimulationPayloadField::standard(SimulationPayloadFieldKind::Action, "stakeRewards", SimulationPayloadFieldType::Text, primary.clone())],
+                vec![SimulationPayloadField::standard(
+                    SimulationPayloadFieldKind::Action,
+                    SimulationPayloadValue::Action(TransactionType::StakeRewards),
+                    primary.clone(),
+                )],
             ),
             (
                 TronContract::WithdrawExpireUnfreeze { owner: TronAddress::mock() },
                 Some(8_000_000),
                 Some(8_000_000),
-                vec![SimulationPayloadField::standard(SimulationPayloadFieldKind::Action, "stakeWithdraw", SimulationPayloadFieldType::Text, primary)],
+                vec![SimulationPayloadField::standard(SimulationPayloadFieldKind::Action, SimulationPayloadValue::Action(TransactionType::StakeWithdraw), primary)],
             ),
         ];
         for (contract, withdrawal, value, payload) in cases {

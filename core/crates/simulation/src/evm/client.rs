@@ -3,7 +3,7 @@ use std::error::Error;
 use gem_client::Client;
 use gem_evm::{eip712::EIP712Message, ethereum_address_checksum_or_original, rpc::EthereumClient};
 use primitives::hex;
-use primitives::{Chain, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadFieldType, SimulationResult};
+use primitives::{Chain, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadValue, SimulationResult};
 
 use super::decode::{decode_eip712_approval, decode_evm_approval};
 use crate::approval::ApprovalRequest;
@@ -33,8 +33,7 @@ impl<'a, C: Client + Clone> SimulationClient<'a, C> {
                 vec![],
                 vec![SimulationPayloadField::standard(
                     SimulationPayloadFieldKind::Contract,
-                    ethereum_address_checksum_or_original(contract_address),
-                    SimulationPayloadFieldType::Address,
+                    SimulationPayloadValue::address(ethereum_address_checksum_or_original(contract_address)),
                     SimulationPayloadFieldDisplay::Primary,
                 )],
             )),

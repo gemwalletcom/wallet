@@ -151,11 +151,8 @@ impl GemGateway {
         self.with_provider(chain, |provider| async move { provider.get_perpetual_account_mode(address).await }).await
     }
 
-    pub async fn get_perpetual_candlesticks(&self, chain: Chain, symbol: String, period: String) -> Result<Vec<ChartCandleStick>, GatewayError> {
-        let chart_period = period.parse::<ChartPeriod>().map_err(|_| GatewayError::PlatformError {
-            msg: format!("Unknown chart period: {}", period),
-        })?;
-        self.with_provider(chain, |provider| async move { provider.get_perpetual_candlesticks(symbol, chart_period).await }).await
+    pub async fn get_perpetual_candlesticks(&self, chain: Chain, symbol: String, period: ChartPeriod) -> Result<Vec<ChartCandleStick>, GatewayError> {
+        self.with_provider(chain, |provider| async move { provider.get_perpetual_candlesticks(symbol, period).await }).await
     }
 
     pub async fn get_perpetual_portfolio(&self, chain: Chain, address: String, mode: PerpetualAccountMode) -> Result<primitives::portfolio::PerpetualPortfolio, GatewayError> {

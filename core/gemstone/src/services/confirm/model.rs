@@ -574,7 +574,7 @@ pub struct GemConfirmViewState {
 mod tests {
     use super::*;
     use primitives::known_assets::{TEMPO_BRIDGED_USDC, TEMPO_PATHUSD, TEMPO_USDT0};
-    use primitives::{ApplicationMetadata, ApprovalData, DateTime, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldKind, SimulationPayloadFieldType, TransferDataExtra};
+    use primitives::{ApplicationMetadata, ApprovalData, DateTime, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldKind, SimulationPayloadValue, TransferDataExtra};
 
     fn explorer_link(_: Chain, _: String) -> BlockExplorerLink {
         BlockExplorerLink { name: String::new(), link: String::new() }
@@ -587,7 +587,7 @@ mod tests {
     #[test]
     fn test_the_value_and_token_rows_give_way_only_to_a_header_the_screen_shows() {
         let asset = Asset::mock_erc20();
-        let field = |kind| SimulationPayloadField::standard(kind, "1", SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Primary);
+        let field = |kind| SimulationPayloadField::standard(kind, SimulationPayloadValue::text("1"), SimulationPayloadFieldDisplay::Primary);
         let simulation = SimulationResult {
             header: Some(SimulationHeader {
                 asset_id: asset.id.clone(),

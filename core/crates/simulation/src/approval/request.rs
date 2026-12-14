@@ -1,7 +1,7 @@
 use num_bigint::BigInt;
 use primitives::unix_seconds;
 use primitives::{
-    ApprovalData, AssetId, Chain, MONTH, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadFieldType, SimulationResult, SimulationSeverity, SimulationWarning, SimulationWarningApproval,
+    ApprovalData, AssetId, Chain, MONTH, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadValue, SimulationResult, SimulationSeverity, SimulationWarning, SimulationWarningApproval,
     SimulationWarningType,
 };
 use std::time::Duration;
@@ -198,16 +198,15 @@ impl ApprovalRequest {
 
     fn payload(&self) -> Vec<SimulationPayloadField> {
         let mut payload = vec![
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, self.method.to_string(), SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Primary),
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Contract, &self.contract_address, SimulationPayloadFieldType::Address, SimulationPayloadFieldDisplay::Primary),
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Spender, &self.spender_address, SimulationPayloadFieldType::Address, SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, SimulationPayloadValue::text(self.method.to_string()), SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Contract, SimulationPayloadValue::address(&self.contract_address), SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Spender, SimulationPayloadValue::address(&self.spender_address), SimulationPayloadFieldDisplay::Primary),
         ];
 
         if let Some(token_address) = self.token_address.as_deref() {
             payload.push(SimulationPayloadField::standard(
                 SimulationPayloadFieldKind::Token,
-                token_address,
-                SimulationPayloadFieldType::Address,
+                SimulationPayloadValue::address(token_address),
                 SimulationPayloadFieldDisplay::Primary,
             ));
         }
@@ -217,8 +216,7 @@ impl ApprovalRequest {
         {
             payload.push(SimulationPayloadField::standard(
                 SimulationPayloadFieldKind::Value,
-                approval_value.display_value(),
-                SimulationPayloadFieldType::Text,
+                SimulationPayloadValue::text(approval_value.display_value()),
                 SimulationPayloadFieldDisplay::Primary,
             ));
         }
@@ -226,8 +224,7 @@ impl ApprovalRequest {
         if let Some(expiration) = self.display_expiration {
             payload.push(SimulationPayloadField::standard(
                 SimulationPayloadFieldKind::Expiration,
-                expiration.to_string(),
-                SimulationPayloadFieldType::Timestamp,
+                SimulationPayloadValue::unix_timestamp(expiration),
                 SimulationPayloadFieldDisplay::Primary,
             ));
         }

@@ -1,8 +1,10 @@
+use std::time::Duration;
+
 use num_bigint::{BigInt, BigUint};
 use serde::{Deserialize, Serialize};
 use serde_serializers::{deserialize_option_bigint_from_str, serialize_option_bigint};
 
-use crate::{Asset, AssetId};
+use crate::{Asset, AssetId, DateTime, Resource, TransactionType};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SimulationInput {
@@ -136,11 +138,14 @@ impl SimulationBalanceChange {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum SimulationPayloadFieldType {
-    Text,
-    Address,
-    Timestamp,
+#[serde(tag = "type", content = "value", rename_all = "lowercase")]
+pub enum SimulationPayloadValue {
+    Text(String),
+    Address(String),
+    Timestamp(DateTime),
+    Duration(Duration),
+    Resource(Resource),
+    Action(TransactionType),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -173,8 +178,7 @@ pub struct SimulationPayloadField {
     pub kind: SimulationPayloadFieldKind,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
-    pub value: String,
-    pub field_type: SimulationPayloadFieldType,
+    pub value: SimulationPayloadValue,
     pub display: SimulationPayloadFieldDisplay,
 }
 
@@ -193,26 +197,60 @@ impl SimulationHeader {
     }
 }
 
-impl SimulationPayloadField {
-    pub fn standard(kind: SimulationPayloadFieldKind, value: impl Into<String>, field_type: SimulationPayloadFieldType, display: SimulationPayloadFieldDisplay) -> Self {
-        debug_assert!(kind != SimulationPayloadFieldKind::Custom);
-        Self {
-            kind,
-            label: None,
-            value: value.into(),
-            field_type,
-            display,
+impl SimulationPayloadValue {
+    pub fn text(value: impl Into<String>) -> Self {
+        Self::Text(value.into())
+    }
+
+    pub fn address(value: impl Into<String>) -> Self {
+        Self::Address(value.into())
+    }
+
+    pub fn timestamp(value: impl Into<String>) -> Self {
+        let value = value.into();
+        let date = match value.parse::<f64>() {
+            Ok(seconds) => DateTime::checked_from_timestamp_millis((seconds * 1000.0) as i64),
+            Err(_) => DateTime::parse_rfc3339(&value),
+        };
+        date.map_or(Self::Text(value), Self::Timestamp)
+    }
+
+    pub fn unix_timestamp(seconds: u64) -> Self {
+        i64::try_from(seconds).ok().and_then(DateTime::checked_from_timestamp).map_or(Self::Text(seconds.to_string()), Self::Timestamp)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        matches!(self, Self::Text(value) | Self::Address(value) if value.is_empty())
+    }
+
+    pub fn as_text(&self) -> Option<&str> {
+        match self {
+            Self::Text(value) => Some(value),
+            Self::Address(_) | Self::Timestamp(_) | Self::Duration(_) | Self::Resource(_) | Self::Action(_) => None,
         }
     }
 
-    pub fn custom(label: impl Into<String>, value: impl Into<String>, field_type: SimulationPayloadFieldType, display: SimulationPayloadFieldDisplay) -> Self {
+    pub fn as_address(&self) -> Option<&str> {
+        match self {
+            Self::Address(value) => Some(value),
+            Self::Text(_) | Self::Timestamp(_) | Self::Duration(_) | Self::Resource(_) | Self::Action(_) => None,
+        }
+    }
+}
+
+impl SimulationPayloadField {
+    pub fn standard(kind: SimulationPayloadFieldKind, value: SimulationPayloadValue, display: SimulationPayloadFieldDisplay) -> Self {
+        debug_assert!(kind != SimulationPayloadFieldKind::Custom);
+        Self { kind, label: None, value, display }
+    }
+
+    pub fn custom(label: impl Into<String>, value: SimulationPayloadValue, display: SimulationPayloadFieldDisplay) -> Self {
         let label = label.into();
         debug_assert!(!label.is_empty());
         Self {
             kind: SimulationPayloadFieldKind::Custom,
             label: Some(label),
-            value: value.into(),
-            field_type,
+            value,
             display,
         }
     }
@@ -303,13 +341,29 @@ pub fn promote_single_secondary_payload_field(payload: Vec<SimulationPayloadFiel
 
 #[cfg(test)]
 mod tests {
+    use crate::DateTime;
     use num_bigint::{BigInt, BigUint};
 
     use super::{
-        SimulationBalanceChange, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadFieldType, SimulationResult, SimulationSeverity, SimulationWarning,
+        SimulationBalanceChange, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadValue, SimulationResult, SimulationSeverity, SimulationWarning,
         SimulationWarningApproval, SimulationWarningType, promote_single_secondary_payload_field,
     };
     use crate::{AssetId, Chain};
+
+    #[test]
+    fn test_payload_value_timestamp() {
+        assert_eq!(SimulationPayloadValue::timestamp("1700000000"), SimulationPayloadValue::Timestamp(DateTime::checked_from_timestamp(1_700_000_000).unwrap()));
+        assert_eq!(
+            SimulationPayloadValue::timestamp("2026-09-01T12:00:00Z"),
+            SimulationPayloadValue::Timestamp(DateTime::parse_rfc3339("2026-09-01T12:00:00Z").unwrap())
+        );
+        assert_eq!(SimulationPayloadValue::timestamp("soon"), SimulationPayloadValue::text("soon"));
+        assert_eq!(
+            SimulationPayloadValue::unix_timestamp(1_700_000_000),
+            SimulationPayloadValue::Timestamp(DateTime::checked_from_timestamp(1_700_000_000).unwrap())
+        );
+        assert_eq!(SimulationPayloadValue::unix_timestamp(u64::MAX), SimulationPayloadValue::text(u64::MAX.to_string()));
+    }
 
     #[test]
     fn test_an_unlimited_header_decodes_when_the_value_key_is_absent() {
@@ -466,8 +520,8 @@ mod tests {
     #[test]
     fn single_secondary_payload_field_is_promoted_to_primary() {
         let payload = promote_single_secondary_payload_field(vec![
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Contract, "0x123", SimulationPayloadFieldType::Address, SimulationPayloadFieldDisplay::Primary),
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Value, "Unlimited", SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Secondary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Contract, SimulationPayloadValue::address("0x123"), SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Value, SimulationPayloadValue::text("Unlimited"), SimulationPayloadFieldDisplay::Secondary),
         ]);
 
         assert_eq!(payload.len(), 2);
@@ -477,9 +531,9 @@ mod tests {
     #[test]
     fn multiple_secondary_payload_fields_stay_secondary() {
         let payload = promote_single_secondary_payload_field(vec![
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Contract, "0x123", SimulationPayloadFieldType::Address, SimulationPayloadFieldDisplay::Primary),
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Value, "Unlimited", SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Secondary),
-            SimulationPayloadField::custom("expiration", "123", SimulationPayloadFieldType::Timestamp, SimulationPayloadFieldDisplay::Secondary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Contract, SimulationPayloadValue::address("0x123"), SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Value, SimulationPayloadValue::text("Unlimited"), SimulationPayloadFieldDisplay::Secondary),
+            SimulationPayloadField::custom("expiration", SimulationPayloadValue::timestamp("123"), SimulationPayloadFieldDisplay::Secondary),
         ]);
 
         assert_eq!(payload[1].display, SimulationPayloadFieldDisplay::Secondary);
