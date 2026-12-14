@@ -1,9 +1,10 @@
 use crate::address::{Address, hex_to_base64_address};
-use crate::constants::{FAILED_OPERATION_OPCODES, STONFI_PTON_ADDRESSES};
+use crate::constants::FAILED_OPERATION_OPCODES;
 use crate::models::{
     BroadcastTransaction, JettonSwapDetails, JettonTransferDetails, NftTransferDetails, OutMessage, STONFI_PAY_VAULT_V2, StonfiPayVault, TRACE_ACTION_JETTON_SWAP, TRACE_ACTION_JETTON_TRANSFER, TRACE_ACTION_NFT_TRANSFER,
     TRACE_ACTION_TON_TRANSFER, TonTransferDetails, Trace, TraceAction, TransactionMessage,
 };
+use crate::provider::token_mapper::map_jetton_asset_id;
 use gem_encoding::decode_base64;
 use num_bigint::BigUint;
 use primitives::hex;
@@ -291,14 +292,7 @@ fn referral_fee_transfer(action: &TraceAction) -> Option<TransactionSwapReferral
 fn ton_asset_id(raw_address: Option<&str>) -> Option<AssetId> {
     match raw_address {
         None => Some(AssetId::from_chain(Chain::Ton)),
-        Some(hex_address) => {
-            let token_id = hex_to_base64_address(hex_address)?;
-            Some(if STONFI_PTON_ADDRESSES.contains(&token_id.as_str()) {
-                AssetId::from_chain(Chain::Ton)
-            } else {
-                AssetId::from_token(Chain::Ton, &token_id)
-            })
-        }
+        Some(hex_address) => Address::try_parse_hex(hex_address).map(|address| map_jetton_asset_id(&address)),
     }
 }
 
