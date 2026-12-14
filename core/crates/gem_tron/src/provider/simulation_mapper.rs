@@ -1,12 +1,11 @@
-use num_bigint::{BigInt, BigUint};
+use num_bigint::BigUint;
 use num_traits::Zero;
 use primitives::Address as _;
 use primitives::{
-    Asset, AssetId, Chain, Resource, SimulationBalanceChange, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadFieldType, SimulationResult, SimulationSeverity,
-    SimulationWarning, SimulationWarningApproval, SimulationWarningType, TransactionType,
+    Asset, AssetId, Chain, Resource, SimulationBalanceChange, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadFieldType, SimulationResult, SimulationWarning,
+    TransactionType,
 };
 
-use crate::TransactionApproval;
 use crate::address::TronAddress;
 use crate::models::{TriggerConstantContractResponse, TronRpcError};
 use crate::provider::balance_diff::balance_deltas;
@@ -22,39 +21,6 @@ pub fn map_simulation_result(owner: &TronAddress, response: &TriggerConstantCont
 pub fn map_execution_error(error: &TronRpcError) -> SimulationResult {
     let message = error.message.clone().unwrap_or_else(|| error.to_string());
     SimulationResult::new(vec![SimulationWarning::execution_error(message)], vec![])
-}
-
-pub(crate) fn map_approval_simulation(decoded: TransactionApproval) -> SimulationResult {
-    let TransactionApproval { approval, contract, expiration } = decoded;
-    let asset_id = AssetId::from_token(Chain::Tron, &approval.token);
-    let value = (!approval.is_unlimited).then_some(approval.value);
-    let mut result = SimulationResult {
-        header: Some(SimulationHeader {
-            asset_id: asset_id.clone(),
-            value: value.clone(),
-            is_unlimited: approval.is_unlimited,
-        }),
-        warnings: vec![SimulationWarning::new(
-            SimulationSeverity::Low,
-            SimulationWarningType::TokenApproval(SimulationWarningApproval { asset_id, value: value.map(BigInt::from) }),
-            None,
-        )],
-        payload: vec![
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, "approve", SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Primary),
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Contract, contract, SimulationPayloadFieldType::Address, SimulationPayloadFieldDisplay::Primary),
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Spender, approval.spender, SimulationPayloadFieldType::Address, SimulationPayloadFieldDisplay::Primary),
-        ],
-        balance_changes: vec![],
-    };
-    if let Some(expiration) = expiration {
-        result.payload.push(SimulationPayloadField::standard(
-            SimulationPayloadFieldKind::Expiration,
-            expiration.to_string(),
-            SimulationPayloadFieldType::Timestamp,
-            SimulationPayloadFieldDisplay::Primary,
-        ));
-    }
-    result
 }
 
 const DEFAULT_DELEGATE_LOCK_BLOCKS: u64 = 86_400;
@@ -147,35 +113,7 @@ mod tests {
     use super::*;
     use crate::transaction::TronTriggerSmartContract;
     use crate::transaction::decode_wallet_connect_single_contract;
-    use primitives::ApprovalData;
-
-    #[test]
-    fn test_map_approval_simulation() {
-        for (value, is_unlimited) in [(BigUint::from(100u32), false), (BigUint::from_bytes_be(&[0xff; 32]), true)] {
-            let result = map_approval_simulation(TransactionApproval {
-                contract: "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t".to_string(),
-                expiration: None,
-                approval: ApprovalData {
-                    token: "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t".to_string(),
-                    spender: "TJoSEwEqt7cT3TUwmEoUYnYs5cZR3xSukM".to_string(),
-                    value: value.clone(),
-                    is_unlimited,
-                },
-            });
-            assert_eq!(
-                result.header,
-                Some(SimulationHeader {
-                    asset_id: AssetId::from_token(Chain::Tron, "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"),
-                    value: if is_unlimited { None } else { Some(value) },
-                    is_unlimited
-                })
-            );
-            assert_eq!(
-                result.payload.iter().map(|field| field.display.clone()).collect::<Vec<_>>(),
-                vec![SimulationPayloadFieldDisplay::Primary, SimulationPayloadFieldDisplay::Primary, SimulationPayloadFieldDisplay::Primary]
-            );
-        }
-    }
+    use num_bigint::BigInt;
 
     fn fixture_contract(transaction: &serde_json::Value) -> TronContract {
         decode_wallet_connect_single_contract(&serde_json::json!({ "transaction": transaction }).to_string()).unwrap().unwrap()

@@ -510,9 +510,9 @@ mod tests {
             ] {
                 for (method, action) in [("tron_signTransaction", GemWalletConnectTransactionAction::Sign), ("tron_sendTransaction", GemWalletConnectTransactionAction::Send)] {
                     let wallet = Wallet::mock_with_accounts(vec![Account::mock(Chain::Tron, owner)]);
-                    let mut service = GemWalletConnectService::mock(Ok("{}".to_string()), wallet).await;
                     let signer = Arc::new(TestWalletConnectSigner::new(Ok("{}".to_string())));
-                    service.signer = signer.clone();
+                    let provider = crate::testkit::TestAlienProvider::with_json_by_path(200, &[("/wallet/getcontract", r#"{"origin_address":"TU3rMHyWHzeEJBReWLzHko728hbz6MtfNg"}"#)]);
+                    let service = GemWalletConnectService::mock_with_signer(signer.clone(), wallet, Arc::new(provider)).await;
                     let outcome = service
                         .request_outcome(GemWalletConnectSessionRequest {
                             method: method.to_string(),
@@ -538,7 +538,7 @@ mod tests {
                         })
                     );
                     assert_eq!(request.simulation.header.as_ref().unwrap().asset_id.to_string(), "tron_TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t");
-                    assert_eq!(request.simulation.payload[0].value, "approve");
+                    assert_eq!(request.simulation.payload[0].value, "Approve");
                     assert_eq!(request.simulation.payload[1].value, contract);
                     assert_eq!(request.simulation.payload[2].value, spender);
                     assert_eq!(request.simulation.header.as_ref().unwrap().is_unlimited, is_unlimited);

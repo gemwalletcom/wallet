@@ -2,11 +2,7 @@ use alloy_sol_types::SolCall;
 use num_bigint::BigUint;
 use primitives::Chain;
 
-use super::{
-    approval_method::ApprovalMethod,
-    approval_request::{ApprovalRequest, NEVER_EXPIRES},
-    approval_value::ApprovalValue,
-};
+use crate::approval::{ApprovalMethod, ApprovalRequest, ApprovalValue, NEVER_EXPIRES};
 use gem_evm::{
     contracts::IERC20,
     eip712::{EIP712Field, EIP712Message, EIP712TypedValue, find_field_biguint, find_field_bool, find_field_string, find_field_struct},
@@ -477,8 +473,8 @@ mod tests {
         let message = parse_eip712_json(&json).unwrap();
         let approval = decode_eip712_approval(Chain::Ethereum, &message).unwrap();
 
-        assert_eq!(approval.spender_address, "0x3333333333333333333333333333333333333333");
-        assert_ne!(approval.spender_address, UNISWAP_PERMIT2_CONTRACT);
+        assert_eq!(approval.spender_address(), "0x3333333333333333333333333333333333333333");
+        assert_ne!(approval.spender_address(), UNISWAP_PERMIT2_CONTRACT);
     }
 
     #[tokio::test]
