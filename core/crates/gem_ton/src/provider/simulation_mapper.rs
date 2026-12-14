@@ -6,6 +6,7 @@ use primitives::{AssetId, Chain, SimulationBalanceChange, SimulationResult, Simu
 use crate::{
     Address,
     models::simulation::{TonEmulationActionType, TonEmulationJettonSwap, TonEmulationJettonTransfer, TonEmulationResponse},
+    provider::token_mapper::map_jetton_asset_id,
 };
 
 pub(crate) fn map_simulation_result(signer: &Address, response: TonEmulationResponse) -> SimulationResult {
@@ -74,10 +75,10 @@ fn map_swap_balance_changes(signer: &Address, details: &TonEmulationJettonSwap, 
         return;
     }
     if let Some(asset) = &details.asset_in {
-        add_balance_change(deltas, jetton_asset_id(asset), -&details.dex_incoming_transfer.amount);
+        add_jetton_balance_change(deltas, asset, -&details.dex_incoming_transfer.amount);
     }
     if let Some(asset) = &details.asset_out {
-        add_balance_change(deltas, jetton_asset_id(asset), details.dex_outgoing_transfer.amount.clone());
+        add_jetton_balance_change(deltas, asset, details.dex_outgoing_transfer.amount.clone());
     }
 }
 
@@ -87,11 +88,14 @@ fn map_jetton_transfer_balance_change(signer: &Address, details: &TonEmulationJe
         (false, true) => details.amount.clone(),
         _ => return,
     };
-    add_balance_change(deltas, jetton_asset_id(&details.asset), value);
+    add_jetton_balance_change(deltas, &details.asset, value);
 }
 
-fn jetton_asset_id(address: &Address) -> AssetId {
-    AssetId::from_token(Chain::Ton, &address.encode_bounceable())
+fn add_jetton_balance_change(deltas: &mut HashMap<AssetId, BigInt>, master: &Address, value: BigInt) {
+    let asset_id = map_jetton_asset_id(master);
+    if asset_id.is_token() {
+        add_balance_change(deltas, asset_id, value);
+    }
 }
 
 fn add_balance_change(deltas: &mut HashMap<AssetId, BigInt>, asset_id: AssetId, value: BigInt) {
@@ -101,6 +105,7 @@ fn add_balance_change(deltas: &mut HashMap<AssetId, BigInt>, asset_id: AssetId, 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use primitives::asset_constants::TON_USDT_ASSET_ID;
     use serde_json::Value;
 
     #[test]
@@ -111,6 +116,33 @@ mod tests {
 
         assert_eq!(result.warnings, vec![SimulationWarning::execution_error("TON transaction aborted")]);
         assert!(result.balance_changes.is_empty());
+    }
+
+    #[test]
+    fn test_map_simulation_result_stonfi_proxy_ton_leg_is_native() {
+        let ton_to_jetton = map_simulation_result(
+            &Address::parse("0:741A744C33B4488AC4428248422BB32761A66E6D9BFAE19BD56BB8E033A65450").unwrap(),
+            serde_json::from_str(include_str!("../../testdata/emulate_ton_connect_stonfi_ton_to_jetton_response.json")).unwrap(),
+        );
+        assert_eq!(
+            ton_to_jetton.balance_changes,
+            vec![
+                SimulationBalanceChange::new(AssetId::from_chain(Chain::Ton), BigInt::from(-2015324882)),
+                SimulationBalanceChange::new(AssetId::from_token(Chain::Ton, "EQC47093oX5Xhb0xuk2lCr2RhS8rj-vul61u4W2UH5ORmG_O"), BigInt::from(3143543788764u64)),
+            ]
+        );
+
+        let jetton_to_ton = map_simulation_result(
+            &Address::parse("0:D20264841B7356DACF31DBE47A78A894206C6B81E467BD9140130068F8624793").unwrap(),
+            serde_json::from_str(include_str!("../../testdata/emulate_ton_connect_stonfi_jetton_to_ton_response.json")).unwrap(),
+        );
+        assert_eq!(
+            jetton_to_ton.balance_changes,
+            vec![
+                SimulationBalanceChange::new(AssetId::from_chain(Chain::Ton), BigInt::from(10161588385u64)),
+                SimulationBalanceChange::new(TON_USDT_ASSET_ID.clone(), BigInt::from(-7840000)),
+            ]
+        );
     }
 
     #[test]
