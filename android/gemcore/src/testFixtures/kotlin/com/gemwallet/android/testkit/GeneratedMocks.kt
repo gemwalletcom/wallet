@@ -1321,16 +1321,6 @@ fun mockGemConfirmLoad(
     fee = fee,
 )
 
-fun mockGemConfirmLoadOptions(
-    feeSelection: uniffi.gemstone.GemConfirmFeeSelection = mockGemConfirmFeeSelection(),
-    feeAssetId: String? = null,
-    assetId: String? = null,
-) = uniffi.gemstone.GemConfirmLoadOptions(
-    feeSelection = feeSelection,
-    feeAssetId = feeAssetId,
-    assetId = assetId,
-)
-
 fun mockGemConfirmMetadata(
     assetBalance: uniffi.gemstone.GemAssetBalance = mockGemAssetBalance(),
     feeAssetBalance: uniffi.gemstone.GemAssetBalance = mockGemAssetBalance(),

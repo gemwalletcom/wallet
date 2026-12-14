@@ -278,7 +278,6 @@ mocks:
   - GemConfirmFeeSelection
   - GemConfirmHeader
   - GemConfirmLoad
-  - GemConfirmLoadOptions
   - GemConfirmMetadata
   - GemConfirmScreen
   - GemConfirmSimulation

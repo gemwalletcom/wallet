@@ -1,13 +1,14 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
 public import struct Gemstone.AddressName
+public import typealias Gemstone.AssetId
 public import typealias Gemstone.Chain
 public import protocol Gemstone.GemConfirmationProtocol
 public import enum Gemstone.GemConfirmError
 public import struct Gemstone.GemConfirmErrorInfo
+public import enum Gemstone.GemConfirmFeeSelection
 public import struct Gemstone.GemConfirmHeader
 public import struct Gemstone.GemConfirmLoad
-public import struct Gemstone.GemConfirmLoadOptions
 public import enum Gemstone.GemConfirmRowContent
 public import struct Gemstone.GemConfirmScreen
 public import enum Gemstone.GemConfirmSection
@@ -39,9 +40,10 @@ public final class GemConfirmationMock: GemConfirmationProtocol, @unchecked Send
     private let selection: GemTransferData?
     private let feeRates: GemFeeRateRows?
     private let warnings: [GemListRow]
+    private let changesPaymentAsset: Bool
     private var loaded: GemConfirmLoad?
     private var selected: GemTransferData?
-    public private(set) var requestedOptions: [GemConfirmLoadOptions] = []
+    public private(set) var paymentAssetId: AssetId?
     public var onLoad: (@MainActor () -> Void)?
 
     public init(
@@ -53,6 +55,7 @@ public final class GemConfirmationMock: GemConfirmationProtocol, @unchecked Send
         selection: GemTransferData? = nil,
         feeRates: GemFeeRateRows? = nil,
         warnings: [GemListRow] = [],
+        changesPaymentAsset: Bool = true,
     ) {
         initialState = state
         loadResult = load
@@ -62,6 +65,7 @@ public final class GemConfirmationMock: GemConfirmationProtocol, @unchecked Send
         self.selection = selection
         self.feeRates = feeRates
         self.warnings = warnings
+        self.changesPaymentAsset = changesPaymentAsset
     }
 
     var headerValue: GemConfirmHeader = .mock()
@@ -70,8 +74,18 @@ public final class GemConfirmationMock: GemConfirmationProtocol, @unchecked Send
         .mock()
     }
 
-    public func loadOptions() -> GemConfirmLoadOptions {
-        GemConfirmLoadOptions(feeSelection: .priority(priority: .normal), feeAssetId: nil, assetId: nil)
+    public func changeFee(selection _: GemConfirmFeeSelection) -> Bool {
+        true
+    }
+
+    public func changeFeeAsset(assetId _: AssetId) -> Bool {
+        true
+    }
+
+    public func changePaymentAsset(assetId: AssetId) -> Bool {
+        guard changesPaymentAsset else { return false }
+        paymentAssetId = assetId
+        return true
     }
 
     public func header(screen _: GemConfirmScreen) -> GemConfirmHeader {
@@ -83,7 +97,7 @@ public final class GemConfirmationMock: GemConfirmationProtocol, @unchecked Send
         let warnings = loaded?.simulation.warnings ?? warnings
         let sections: [GemConfirmSection?] = [
             .header,
-            .details(rows: rowContents(addressName: loaded?.addressName)),
+            .details(rows: rows(loaded?.addressName)),
             warnings.isEmpty ? nil : .warnings(rows: warnings),
             simulation.flatMap { $0.primaryFields.isEmpty ? nil : .payload(primary: $0.primaryFields, secondary: $0.secondaryFields) },
             simulation.flatMap { $0.balanceChanges.isEmpty ? nil : .balanceChanges(rows: $0.balanceChanges) },
@@ -147,10 +161,9 @@ public final class GemConfirmationMock: GemConfirmationProtocol, @unchecked Send
         return state
     }
 
-    public func load(options: GemConfirmLoadOptions) async throws -> GemConfirmLoad {
-        requestedOptions.append(options)
+    public func load() async throws -> GemConfirmLoad {
         await onLoad?()
-        if options.assetId != nil {
+        if paymentAssetId != nil {
             selected = selection
         }
         loaded = try loadResult.get()
@@ -163,10 +176,6 @@ public final class GemConfirmationMock: GemConfirmationProtocol, @unchecked Send
 
     private var currency: Currency {
         Primitives.Currency.usd.toGem()
-    }
-
-    public func rowContents(addressName: Gemstone.AddressName?) -> [GemConfirmRowContent] {
-        rows(addressName)
     }
 
     public func errorInfo(error: GemConfirmError) -> GemConfirmErrorInfo? {

@@ -6,7 +6,6 @@ import com.gemwallet.android.testkit.mockAccount
 import com.gemwallet.android.testkit.mockAsset
 import com.gemwallet.android.testkit.mockGemAssetBalance
 import com.gemwallet.android.testkit.mockGemConfirmLoad
-import com.gemwallet.android.testkit.mockGemConfirmLoadOptions
 import com.gemwallet.android.testkit.mockGemConfirmMetadata
 import com.gemwallet.android.testkit.mockGemConfirmScreen
 import com.gemwallet.android.testkit.mockGemConfirmSimulationState
@@ -54,11 +53,9 @@ class ConfirmTransferViewModelHeaderTest {
 
     private fun viewModel(transfer: GemTransferData): ConfirmTransferViewModel {
         val confirmation = mockk<GemConfirmation> {
-            every { rowContents(any()) } returns emptyList()
             every { networkFeeScreen(any()) } returns null
         }.stubViewState()
         every { confirmation.screen() } returns mockGemConfirmScreen()
-        every { confirmation.loadOptions() } returns mockGemConfirmLoadOptions()
         every { confirmation.header(any()) } returns symbolHeader(asset)
         coEvery { confirmation.state() } returns
             mockGemConfirmLoad(
@@ -68,7 +65,7 @@ class ConfirmTransferViewModelHeaderTest {
                 metadata = mockGemConfirmMetadata(assetBalance = mockGemAssetBalance(assetId = asset.id.toIdentifier(), isActive = true), feeAssetBalance = mockGemAssetBalance(assetId = asset.id.toIdentifier(), isActive = true)),
                 simulation = mockGemConfirmSimulationState(chain = asset.id.chain.string),
             ).copy(transfer = transfer)
-        coEvery { confirmation.load(any()) } coAnswers { awaitCancellation() }
+        coEvery { confirmation.load() } coAnswers { awaitCancellation() }
         every { confirm.confirmService.confirmation(any(), transfer, any()) } returns confirmation
         return confirm.viewModel(transfer)
     }
