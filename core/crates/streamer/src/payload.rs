@@ -287,6 +287,7 @@ mod tests {
                 data: None,
             },
             device_id: device_id.to_string(),
+            chain: None,
             dry_run: None,
             sound: None,
         }

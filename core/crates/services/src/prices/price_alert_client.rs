@@ -8,7 +8,7 @@ use localizer::LanguageLocalizer;
 use number_formatter::NumberFormatter;
 use prices::{PriceAlertNotification, PriceAlertRules};
 use primitives::{AssetId, DateTime, PriceAlert, PriceAlertType, PriceAlerts};
-use push_notification::{GorushNotification, PushNotification, PushNotificationAsset, PushNotificationTypes};
+use push_notification::{GorushNotification, PushNotification};
 
 use super::repository::Repository;
 
@@ -67,12 +67,9 @@ impl PriceAlertClient {
                 PriceAlertType::AllTimeHigh => localizer.price_alert_all_time_high(&alert.asset.name, &current_price),
             };
 
-            let data = PushNotification {
-                data: serde_json::to_value(&PushNotificationAsset { asset_id: alert.asset.id.clone() }).ok(),
-                notification_type: PushNotificationTypes::PriceAlert,
-            };
+            let data = PushNotification::new_price_alert(alert.asset.id.clone());
 
-            results.extend(GorushNotification::from_device(alert.device, message.title, message.description, data));
+            results.extend(GorushNotification::from_device(alert.device, message.title, message.description, data).map(|push| push.with_chain(alert.asset.chain())));
         }
 
         results

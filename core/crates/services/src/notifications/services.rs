@@ -9,7 +9,7 @@ use settings::service_user_agent;
 use streamer::{ShutdownReceiver, StreamProducer, StreamProducerQueue};
 
 use super::repository::{PostgresRepository, Repository};
-use super::{InAppNotificationsConsumer, NotificationsClient, NotificationsConsumer, NotificationsFailedConsumer, StakeRewardsConfig, StakingRewardsNotifier};
+use super::{InAppNotificationsConsumer, NotificationsClient, NotificationsConsumer, NotificationsFailedConsumer, PushMetrics, StakeRewardsConfig, StakingRewardsNotifier};
 use crate::prices::{PriceAlertClient, PriceAlertSender};
 use crate::subscriptions::SubscriptionLookup;
 use crate::{ConfigCacher, Services};
@@ -56,8 +56,8 @@ impl Services {
         Arc::new(PostgresRepository::new(self.database()))
     }
 
-    pub async fn notifications_consumer(&self, name: &str, shutdown: ShutdownReceiver) -> Result<NotificationsConsumer, Box<dyn Error + Send + Sync>> {
-        Ok(NotificationsConsumer::new(self.pusher(), Arc::new(self.stream_producer(name, shutdown).await?)))
+    pub async fn notifications_consumer(&self, name: &str, shutdown: ShutdownReceiver, metrics: Arc<dyn PushMetrics>) -> Result<NotificationsConsumer, Box<dyn Error + Send + Sync>> {
+        Ok(NotificationsConsumer::new(self.pusher(), Arc::new(self.stream_producer(name, shutdown).await?), metrics))
     }
 
     pub fn notifications_failed_consumer(&self) -> NotificationsFailedConsumer {

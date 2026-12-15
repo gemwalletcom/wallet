@@ -1239,6 +1239,7 @@ dependencies = [
  "num-bigint",
  "prices",
  "primitives",
+ "push_notification",
  "serde",
  "services",
  "settings",
