@@ -38,7 +38,7 @@ fn map_balance_changes(signer: &Address, response: &TonEmulationResponse) -> Res
             continue;
         }
         match action.action_type.as_str() {
-            TRACE_ACTION_JETTON_SWAP => map_swap_balance_changes(signer, &action_details(action)?, &mut deltas),
+            TRACE_ACTION_JETTON_SWAP => map_swap_balance_changes(signer, &action_details(action)?, &mut deltas)?,
             TRACE_ACTION_JETTON_TRANSFER => map_jetton_transfer_balance_change(signer, &action_details(action)?, &mut deltas),
             _ => {}
         }
@@ -57,16 +57,20 @@ fn execution_warning(response: &TonEmulationResponse) -> Option<SimulationWarnin
     response.actions.iter().any(|action| action.success == Some(false)).then(|| SimulationWarning::execution_error("TON action failed"))
 }
 
-fn map_swap_balance_changes(signer: &Address, details: &TonEmulationJettonSwap, deltas: &mut HashMap<AssetId, BigInt>) {
+fn map_swap_balance_changes(signer: &Address, details: &TonEmulationJettonSwap, deltas: &mut HashMap<AssetId, BigInt>) -> Result<(), serde_json::Error> {
     if details.sender != *signer {
-        return;
+        return Ok(());
     }
     if let Some(asset) = &details.asset_in {
         add_jetton_balance_change(deltas, asset, -&details.dex_incoming_transfer.amount);
     }
     if let Some(asset) = &details.asset_out {
-        add_jetton_balance_change(deltas, asset, details.dex_outgoing_transfer.amount.clone());
+        let destination = details.dex_outgoing_transfer.destination.as_ref().ok_or_else(|| serde::de::Error::missing_field("destination"))?;
+        if destination == signer {
+            add_jetton_balance_change(deltas, asset, details.dex_outgoing_transfer.amount.clone());
+        }
     }
+    Ok(())
 }
 
 fn map_jetton_transfer_balance_change(signer: &Address, details: &TonEmulationJettonTransfer, deltas: &mut HashMap<AssetId, BigInt>) {
@@ -165,5 +169,14 @@ mod tests {
                 SimulationBalanceChange::new(AssetId::from_token(Chain::Ton, "EQAvlWFDxGF2lXm67y4yzC17wYKD9A0guwPkMs1gOsM__NOT"), BigInt::from(975463196446i64)),
             ]
         );
+    }
+
+    #[test]
+    fn test_map_simulation_result_swap_through_intermediary_counts_received_transfer_once() {
+        let response = serde_json::from_str(include_str!("../../testdata/emulate_ton_connect_dedust_intermediary_response.json")).unwrap();
+
+        let result = map_simulation_result(&Address::parse("0:4CDA64F65C26B419728167989295BA3670B90C87050F2DCDE6C01F8CCBD2788E").unwrap(), response).unwrap();
+
+        assert_eq!(result.balance_changes, vec![SimulationBalanceChange::new(TON_USDT_ASSET_ID.clone(), BigInt::from(85771463))]);
     }
 }

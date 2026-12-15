@@ -51,11 +51,18 @@ pub(crate) struct TonEmulationJettonSwap {
     pub(crate) asset_in: Option<Address>,
     pub(crate) asset_out: Option<Address>,
     pub(crate) dex_incoming_transfer: TonEmulationJettonValue,
-    pub(crate) dex_outgoing_transfer: TonEmulationJettonValue,
+    pub(crate) dex_outgoing_transfer: TonEmulationSwapOutgoingTransfer,
 }
 
 #[derive(Deserialize)]
 pub(crate) struct TonEmulationJettonValue {
+    #[serde(deserialize_with = "deserialize_bigint_from_str")]
+    pub(crate) amount: BigInt,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct TonEmulationSwapOutgoingTransfer {
+    pub(crate) destination: Option<Address>,
     #[serde(deserialize_with = "deserialize_bigint_from_str")]
     pub(crate) amount: BigInt,
 }
