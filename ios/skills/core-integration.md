@@ -14,7 +14,7 @@ The iOS app consumes the shared Rust core through generated Swift bindings.
 
 ## Generated Files
 
-Add Swift extensions in separate files, typically under the relevant `Extensions/` directory.
+Generated models live in `Packages/Primitives/Sources/Generated/`; the UniFFI bindings `Packages/Gemstone/Sources/Gemstone/Gemstone.swift` and `Packages/Gemstone/Sources/GemstoneFFI/include/GemstoneFFI.h` are generated locally and ignored. Add Swift extensions in separate files, typically under the relevant `Extensions/` directory.
 
 ## Integration Notes
 
