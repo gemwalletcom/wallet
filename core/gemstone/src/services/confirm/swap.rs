@@ -43,7 +43,7 @@ impl ConfirmSwapQuote {
     }
 }
 
-pub(super) fn max_swap_fit(confirm: &GemConfirmData, metadata: &GemConfirmMetadata) -> Option<GemBigInt> {
+pub(super) fn max_swap_fit(confirm: &GemConfirmData, metadata: &GemConfirmMetadata, swap: Option<&ConfirmSwapQuote>) -> Option<GemBigInt> {
     let transfer = &confirm.input.transfer;
     let TransactionInputType::Swap { from_asset, .. } = &transfer.input_type else {
         return None;
@@ -52,11 +52,12 @@ pub(super) fn max_swap_fit(confirm: &GemConfirmData, metadata: &GemConfirmMetada
         return None;
     }
     let target = confirm.spendable_value(transfer.available_value(&metadata.asset_balance)) - &confirm.fee.fee;
-    (target > GemBigInt::ZERO && target != transfer.value).then_some(target)
+    let first_fit = swap.is_none_or(|swap| swap.quote.is_none());
+    (target > GemBigInt::ZERO && (target < transfer.value || (first_fit && target != transfer.value))).then_some(target)
 }
 
 fn with_provider_minimum(mut transfer: GemTransferData, value: GemBigInt, error: SwapperError) -> Result<GemTransferData, SwapperError> {
-    let Some(minimum) = minimum_amount(Some(&error)) else {
+    let Some(minimum) = minimum_amount(Some(&error)).filter(|minimum| *minimum > value) else {
         return Err(error);
     };
     let TransactionInputType::Swap { swap_data, .. } = &mut transfer.input_type else {
@@ -78,24 +79,18 @@ impl GemConfirmTransferService {
         Ok((transfer, Some(ConfirmSwapQuote::requoted(quote, now))))
     }
 
-    pub(super) async fn fitted_max_swap(&self, wallet: &Wallet, fee: GemConfirmFeeLoad, swap: Option<ConfirmSwapQuote>, now: Instant) -> Result<(GemConfirmFeeLoad, Option<ConfirmSwapQuote>), GemConfirmError> {
+    pub(super) async fn fitted_max_swap(&self, wallet: &Wallet, fee: &GemConfirmFeeLoad, swap: Option<ConfirmSwapQuote>, now: Instant) -> Result<Option<(GemTransferData, Option<ConfirmSwapQuote>)>, GemConfirmError> {
         let transfer = &fee.confirm_data.input.transfer;
-        let Some(value) = max_swap_fit(&fee.confirm_data, &fee.metadata) else {
-            return Ok((fee, swap));
+        let Some(value) = max_swap_fit(&fee.confirm_data, &fee.metadata, swap.as_ref()) else {
+            return Ok(None);
         };
         if !self.swap.leaves_no_dust(wallet, transfer) {
-            return Ok((fee, swap));
+            return Ok(None);
         }
-        let (transfer, swap) = match self.swap.requote_at(wallet, transfer, &value).await {
+        Ok(Some(match self.swap.requote_at(wallet, transfer, &value).await {
             Ok(GemSwapRequote { quote, transfer }) => (transfer, Some(ConfirmSwapQuote::requoted(quote, now))),
             Err(error) => (with_provider_minimum(transfer.clone(), value, error)?, swap),
-        };
-        let confirm_data = GemConfirmData {
-            input: GemConfirmInput { transfer, ..fee.confirm_data.input },
-            ..fee.confirm_data
-        };
-        let fitted = confirm_data.fee_load(fee.metadata, fee.fee_asset, self.get_currency());
-        Ok((GemConfirmFeeLoad { simulation: fee.simulation, ..fitted }, swap))
+        }))
     }
 
     pub(super) async fn with_signed_permit(&self, input: SendInput, keystore_id: &str, password: &[u8]) -> Result<SendInput, GemConfirmError> {
@@ -159,27 +154,32 @@ mod tests {
         let balance = |asset: &Asset| GemConfirmMetadata::mock(&asset.id, 1_000);
         let (eth, btc) = (Asset::mock_eth(), Asset::mock_btc());
 
-        assert_eq!(max_swap_fit(&swap(eth.clone(), true, 995), &balance(&eth)), Some(990.into()), "the reserve the quote kept back becomes everything but the fee");
-        assert_eq!(max_swap_fit(&swap(btc.clone(), true, 1_000), &balance(&btc)), Some(990.into()), "a full balance quote becomes everything but the fee");
-        assert_eq!(max_swap_fit(&swap(eth.clone(), true, 990), &balance(&eth)), None, "an amount that already fits is left alone");
-        assert_eq!(max_swap_fit(&swap(eth.clone(), false, 500), &balance(&eth)), None, "only a max amount is fitted");
-        assert_eq!(max_swap_fit(&swap(Asset::mock_erc20(), true, 995), &balance(&eth)), None, "a token pays its fee in the coin");
+        assert_eq!(max_swap_fit(&swap(eth.clone(), true, 995), &balance(&eth), None), Some(990.into()), "the reserve the quote kept back becomes everything but the fee");
+        assert_eq!(max_swap_fit(&swap(btc.clone(), true, 1_000), &balance(&btc), None), Some(990.into()), "a full balance quote becomes everything but the fee");
+        assert_eq!(max_swap_fit(&swap(eth.clone(), true, 990), &balance(&eth), None), None, "an amount that already fits is left alone");
+        assert_eq!(max_swap_fit(&swap(eth.clone(), false, 500), &balance(&eth), None), None, "only a max amount is fitted");
+        assert_eq!(max_swap_fit(&swap(Asset::mock_erc20(), true, 995), &balance(&eth), None), None, "a token pays its fee in the coin");
         let pending_deposit = GemConfirmData {
             metadata: TransactionLoadMetadata::Bitcoin { utxos: vec![UTXO::mock_with_value(600)] },
             ..swap(btc.clone(), true, 1_000)
         };
-        assert_eq!(max_swap_fit(&pending_deposit, &balance(&btc)), Some(590.into()), "a coin still pending is not spent, so it is not quoted");
+        assert_eq!(max_swap_fit(&pending_deposit, &balance(&btc), None), Some(590.into()), "a coin still pending is not spent, so it is not quoted");
 
         let usdt0 = TEMPO_USDT0.clone();
-        assert_eq!(max_swap_fit(&swap(usdt0.clone(), true, 1_000), &balance(&usdt0)), Some(990.into()), "a token that pays its own fee leaves room for it");
+        assert_eq!(max_swap_fit(&swap(usdt0.clone(), true, 1_000), &balance(&usdt0), None), Some(990.into()), "a token that pays its own fee leaves room for it");
         assert_eq!(
-            max_swap_fit(&swap(usdt0.clone(), true, 1_000), &GemConfirmMetadata::mock_with_fee(&usdt0.id, 1_000, &TEMPO_PATHUSD.id, 500)),
+            max_swap_fit(&swap(usdt0.clone(), true, 1_000), &GemConfirmMetadata::mock_with_fee(&usdt0.id, 1_000, &TEMPO_PATHUSD.id, 500), None),
             None,
             "a token whose fee another token pays swaps all of it"
         );
         let mut fee_eats_balance = swap(eth.clone(), true, 995);
         fee_eats_balance.fee.fee = 1_000.into();
-        assert_eq!(max_swap_fit(&fee_eats_balance, &balance(&eth)), None, "a fee that eats the balance is left to the amount check");
+        assert_eq!(max_swap_fit(&fee_eats_balance, &balance(&eth), None), None, "a fee that eats the balance is left to the amount check");
+
+        let request = swapper::testkit::mock_quote(eth.id.clone().into(), Asset::mock_erc20().id.into());
+        let fitted = ConfirmSwapQuote::requoted(Quote::mock_with_request(&request), Instant::now());
+        assert_eq!(max_swap_fit(&swap(eth.clone(), true, 980), &balance(&eth), Some(&fitted)), None, "a fee that falls after the fit does not ask the provider again");
+        assert_eq!(max_swap_fit(&swap(eth.clone(), true, 995), &balance(&eth), Some(&fitted)), Some(990.into()), "a fee that rises past the fitted amount fits it again");
     }
 
     fn max_swap_load(from_asset: &Asset, swap_data: SwapData, value: u32) -> GemConfirmFeeLoad {
@@ -201,6 +201,18 @@ mod tests {
     }
 
     async fn fitted_max_swap(load: GemConfirmFeeLoad, amount_mode: SwapAmountMode, response: fn(&QuoteRequest) -> Result<Quote, SwapperError>, now: Instant) -> (GemConfirmFeeLoad, Option<ConfirmSwapQuote>, Vec<QuoteDataInput>) {
+        let (fitted, swap, builds) = fit(&load, amount_mode, response, now).await.unwrap();
+        let fitted = fitted.map_or(load.clone(), |transfer| {
+            let confirm_data = GemConfirmData {
+                input: GemConfirmInput { transfer, ..load.confirm_data.input.clone() },
+                ..load.confirm_data.clone()
+            };
+            confirm_data.fee_load(load.metadata.clone(), load.fee_asset.clone(), Currency::USD)
+        });
+        (fitted, swap, builds)
+    }
+
+    async fn fit(load: &GemConfirmFeeLoad, amount_mode: SwapAmountMode, response: fn(&QuoteRequest) -> Result<Quote, SwapperError>, now: Instant) -> Result<(Option<GemTransferData>, Option<ConfirmSwapQuote>, Vec<QuoteDataInput>), GemConfirmError> {
         let TransactionInputType::Swap { from_asset, swap_data, .. } = &load.confirm_data.input.transfer.input_type else {
             panic!("a swap is fitted");
         };
@@ -208,9 +220,12 @@ mod tests {
         let builds = swapper.builds();
         let wallet = Wallet::mock_with_chains(&[from_asset.chain(), Chain::Ethereum]);
         let testkit = ConfirmTestkit::with_swap(wallet.clone(), Arc::new(GemSwapService::mock_with_swappers(vec![Box::new(swapper)])));
-        let (fitted, swap) = Box::pin(testkit.service.fitted_max_swap(&wallet, load, None, now)).await.unwrap();
+        let fitted = Box::pin(testkit.service.fitted_max_swap(&wallet, load, None, now)).await?;
         let built = builds.lock().unwrap().clone();
-        (fitted, swap, built)
+        Ok(match fitted {
+            Some((transfer, swap)) => (Some(transfer), swap, built),
+            None => (None, None, built),
+        })
     }
 
     fn quoted(request: &QuoteRequest) -> Result<Quote, SwapperError> {
@@ -278,6 +293,18 @@ mod tests {
                 assert_eq!(provider, SwapperProvider::Thorchain);
                 assert_eq!((requirement.required, requirement.available), (995.into(), 990.into()));
             }
+        });
+    }
+
+    #[test]
+    fn test_a_max_swap_refused_at_a_minimum_it_already_meets_keeps_no_stale_deposit() {
+        block_on(async {
+            let refused = |_: &QuoteRequest| Err(SwapperError::InputAmountError { min_amount: Some("985".to_string()) });
+            let load = max_swap_load(&Asset::mock_btc(), SwapData::mock_transfer(SwapProvider::Thorchain, "1000", "1", "vault"), 1_000);
+
+            let result = fit(&load, SwapAmountMode::Flexible, refused, Instant::now()).await;
+
+            assert!(result.is_err(), "the deposit quoted for the whole balance is never kept for the fitted amount");
         });
     }
 
