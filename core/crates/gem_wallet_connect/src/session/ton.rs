@@ -16,7 +16,7 @@ pub(super) fn ton_session_properties(properties: &mut HashMap<String, String>, a
 }
 
 fn ton_account_properties(account: &Account) -> Option<(String, String)> {
-    let public_key: [u8; 32] = hex::decode(account.extended_public_key.as_deref()?).ok()?.try_into().ok()?;
+    let public_key: [u8; 32] = hex::decode(account.public_key()?).ok()?.try_into().ok()?;
     let wallet = WalletV4R2::new(public_key).ok()?;
     if TonAddress::parse(&account.address).ok()? != wallet.address {
         return None;

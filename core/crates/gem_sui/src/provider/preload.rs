@@ -134,6 +134,7 @@ impl SuiClient {
     async fn finish_transaction_json_input(&self, input: TransactionLoadInput) -> Result<TransactionLoadInput, Box<dyn Error + Send + Sync>> {
         let TransactionLoadInput {
             sender_address,
+            sender_public_key,
             destination_address,
             value,
             input_type,
@@ -159,6 +160,7 @@ impl SuiClient {
 
         Ok(TransactionLoadInput {
             sender_address,
+            sender_public_key,
             destination_address,
             value,
             input_type,
@@ -345,6 +347,7 @@ mod chain_integration_tests {
 
         let input = TransactionLoadInput {
             sender_address: user_address.to_string(),
+            sender_public_key: None,
             destination_address: user_address.to_string(),
             value: BigUint::from(1000000000u64),
             input_type: TransactionInputType::Stake {
