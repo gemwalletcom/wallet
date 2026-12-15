@@ -9,6 +9,12 @@ on:
       xcode:
         description: Xcode version the release was built with (DTXcodeBuild in its Info.plist)
         required: true
+        type: choice
+        options:
+          - "27.3"
+          - "27.2"
+          - "27.1"
+          - "27.0"
         default: "27.2"
 
 permissions:
