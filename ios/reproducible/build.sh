@@ -26,15 +26,10 @@ done
 cd "$build_root/ios"
 PATH="$HOME/.cargo/bin:$PATH"
 rustup target add aarch64-apple-ios
-rustc="$(rustup which rustc)"
-rust_sources="$("$rustc" --print sysroot)/lib/rustlib/src/rust"
-rust_commit="$("$rustc" -vV | sed -n 's/^commit-hash: //p')"
-rust_flags="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/Users/runner/.cargo --remap-path-prefix=$rust_sources=/rustc/$rust_commit"
 
 build() {
     env -i HOME="$HOME" PATH="$PATH" USER="$USER" TMPDIR="${TMPDIR:-/tmp}" LANG=en_US.UTF-8 \
         ${DEVELOPER_DIR:+DEVELOPER_DIR="$DEVELOPER_DIR"} \
-        RUSTC_WRAPPER="$scripts/rustc-wrapper.sh" GEM_RUSTC_FLAGS="$rust_flags" \
         XCODE_XCCONFIG_FILE="$root/ios/Release.xcconfig" \
         "$@" 9>&-
 }
