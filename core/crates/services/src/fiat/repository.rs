@@ -20,6 +20,7 @@ pub(crate) trait Repository: Send + Sync {
     async fn get_device_fiat_transactions(&self, device_id: String) -> Result<Vec<FiatTransaction>, DatabaseError>;
     async fn get_asset(&self, asset_id: AssetId) -> Result<Asset, DatabaseError>;
     async fn get_quote_context(&self, asset_id: AssetId) -> Result<QuoteContext, DatabaseError>;
+    async fn get_fiat_providers(&self) -> Result<Vec<FiatProvider>, DatabaseError>;
     async fn add_fiat_transaction(&self, transaction: FiatTransaction, device_id: i32, wallet_id: i32, address_id: i32) -> Result<usize, DatabaseError>;
     async fn get_subscription_address(&self, device_id: i32, wallet_id: i32, chain: Chain) -> Result<WalletAddress, DatabaseError>;
     async fn get_asset_ids(&self, filters: Vec<AssetFilter>) -> Result<Vec<AssetId>, DatabaseError>;
@@ -72,6 +73,10 @@ impl Repository for PostgresRepository {
                 })
             })
             .await
+    }
+
+    async fn get_fiat_providers(&self) -> Result<Vec<FiatProvider>, DatabaseError> {
+        self.database.run(FiatRepository::get_fiat_providers).await
     }
 
     async fn add_fiat_transaction(&self, transaction: FiatTransaction, device_id: i32, wallet_id: i32, address_id: i32) -> Result<usize, DatabaseError> {

@@ -7,7 +7,6 @@ import protocol Gemstone.GemConfirmationProtocol
 import struct Gemstone.GemConfirmButton
 import enum Gemstone.GemConfirmError
 import enum Gemstone.GemConfirmFeeSelection
-import struct Gemstone.GemConfirmLoadOptions
 import enum Gemstone.GemConfirmRowContent
 import enum Gemstone.GemConfirmSection
 import struct Gemstone.GemConfirmViewState
@@ -15,6 +14,7 @@ import struct Gemstone.GemFeeRateRows
 import enum Gemstone.GemInfoAction
 import enum Gemstone.GemInfoTopic
 import enum Gemstone.GemListRow
+import struct Gemstone.GemNetworkFeeScreen
 import protocol Gemstone.GemPreferencesServiceProtocol
 import enum Gemstone.GemSubmitResult
 import struct Gemstone.GemTransferData
@@ -33,13 +33,12 @@ import WalletConnector
 @Observable
 @MainActor
 public final class ConfirmTransferSceneViewModel {
-    private(set) var loadOptions: GemConfirmLoadOptions
-
     var state: ConfirmTransferState {
         didSet { onStateChange(state: state) }
     }
 
     private(set) var viewState: GemConfirmViewState
+    private(set) var feeScreen: GemNetworkFeeScreen?
 
     public var isPresentingSheet: ConfirmTransferSheetType?
 
@@ -62,14 +61,13 @@ public final class ConfirmTransferSceneViewModel {
         self.confirmation = confirmation
         self.onComplete = onComplete
 
-        let loadOptions = confirmation.loadOptions()
         let state = ConfirmTransferState(
             transfer: request.data,
             screen: confirmation.screen(),
         )
-        self.loadOptions = loadOptions
         self.state = state
         viewState = confirmation.viewState(screen: state.screen)
+        feeScreen = confirmation.networkFeeScreen(format: NumberInput.format())
     }
 
     var payloadDetailsListItem: ListItemModel {
@@ -148,7 +146,7 @@ public final class ConfirmTransferSceneViewModel {
 
     public var feeModel: NetworkFeeSceneViewModel {
         NetworkFeeSceneViewModel(
-            screen: confirmation.networkFeeScreen(format: NumberInput.format()),
+            screen: feeScreen,
             onSelect: { [weak self] in self?.changeFeeSelection($0) },
             onSelectFeeAsset: { [weak self] in self?.selectFeeAsset($0) },
         )
@@ -263,7 +261,9 @@ extension ConfirmTransferSceneViewModel {
 
     public func selectPaymentAsset(_ asset: Asset) {
         isPresentingSheet = nil
-        loadOptions = loadOptions.onPaymentAsset(picked: asset.id, transfer: transfer)
+        if confirmation.changePaymentAsset(assetId: asset.id) {
+            Task { await load() }
+        }
     }
 
     func onSelectVerification() {
@@ -313,7 +313,7 @@ extension ConfirmTransferSceneViewModel {
         state.screen = state.screen.onLoadStarted()
         do {
             state = try await ConfirmTransferState(confirmation.state(), screen: state.screen)
-            let load = try await confirmation.load(options: loadOptions)
+            let load = try await confirmation.load()
             state = ConfirmTransferState(load, screen: state.screen.onLoaded(load: load))
         } catch GemConfirmError.Cancelled {
             return
@@ -327,16 +327,21 @@ extension ConfirmTransferSceneViewModel {
 
     private func onStateChange(state: ConfirmTransferState) {
         viewState = confirmation.viewState(screen: state.screen)
+        feeScreen = confirmation.networkFeeScreen(format: NumberInput.format())
         guard let sheet = viewState.sheet else { return }
         isPresentingSheet = .info(sheet.infoSheet)
     }
 
     func changeFeeSelection(_ selection: GemConfirmFeeSelection) {
-        loadOptions = loadOptions.onFeeSelection(selection: selection)
+        if confirmation.changeFee(selection: selection) {
+            Task { await load() }
+        }
     }
 
     private func selectFeeAsset(_ assetId: AssetId) {
-        loadOptions = loadOptions.onFeeAsset(picked: assetId, loadedFeeAsset: state.feeAsset.id)
+        if confirmation.changeFeeAsset(assetId: assetId) {
+            Task { await load() }
+        }
     }
 }
 

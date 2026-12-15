@@ -257,9 +257,9 @@ impl<E: RpcClientError> GemDeviceApiClient<E> {
         let path = target.path();
         let body = target.body()?;
         let (bytes, content_type) = match &body {
-            Some(GemDeviceApiBody::Json(bytes)) => (bytes.as_slice(), ContentType::ApplicationJson.as_str().to_string()),
+            Some(GemDeviceApiBody::Json(bytes)) => (bytes.as_slice(), ContentType::ApplicationJson.as_ref().to_string()),
             Some(GemDeviceApiBody::Raw { data, content_type }) => (data.as_slice(), content_type.clone()),
-            None => (&[][..], ContentType::ApplicationJson.as_str().to_string()),
+            None => (&[][..], ContentType::ApplicationJson.as_ref().to_string()),
         };
 
         let mut headers = self.signature_headers(&target, bytes)?;
@@ -285,6 +285,6 @@ impl<E: RpcClientError> GemDeviceApiClient<E> {
     fn signature_headers(&self, target: &GemDeviceApiTarget, body: &[u8]) -> Result<HashMap<String, String>, ClientError> {
         let created = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|error| ClientError::Serialization(error.to_string()))?.as_secs();
         let private_key = Zeroizing::new(self.device_key.private_key()?);
-        sign_device_request(&private_key, &String::from(target.method()), &target.path(), target.wallet_id(), body, created).map_err(|error| ClientError::Serialization(error.to_string()))
+        sign_device_request(&private_key, &target.method().to_string(), &target.path(), target.wallet_id(), body, created).map_err(|error| ClientError::Serialization(error.to_string()))
     }
 }

@@ -11,7 +11,6 @@ import enum Gemstone.NodeRegion
 import class Gemstone.PriceAlertFormatter
 import enum Gemstone.PublicUrl
 import enum Gemstone.RewardsUrl
-import typealias Gemstone.WalletConnectConfig
 import Primitives
 
 public extension GemAssetConfigService {
@@ -61,11 +60,5 @@ public enum ChainConfig {
 
     public static func config(chain: Primitives.Chain) -> Gemstone.ChainConfig {
         chainConfigs[chain]!
-    }
-}
-
-public enum WalletConnectConfig {
-    public static func config() -> Gemstone.WalletConnectConfig {
-        Config.shared.getWalletConnectConfig()
     }
 }

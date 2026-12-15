@@ -197,10 +197,10 @@ message = "depends on infra crate {name}"
 [[rule]]
 id = "services-reach-postgres-through-repositories"
 doc = "core/skills/architecture.md § Repository Pattern"
-why = "Only repository adapters and composition roots touch Database, DatabaseClient or a storage repository trait."
+why = "Only repository adapters and backend.rs touch Database, DatabaseClient or a storage repository trait."
 kind = "forbid"
 files = "services"
-allowed = ["core/crates/services/src/**/repository.rs", "core/crates/services/src/**/repository/**", "core/crates/services/src/**/backend.rs", "core/crates/services/src/**/workers.rs", "core/crates/services/src/**/consumers.rs", "core/crates/services/src/**/testkit/**"]
+allowed = ["core/crates/services/src/**/repository.rs", "core/crates/services/src/**/repository/**", "core/crates/services/src/backend.rs", "core/crates/services/src/**/testkit/**"]
 names = { files = "storage", pattern = 'pub trait (\w+Repository)\b' }
 pattern = '\b(?:Database|DatabaseClient|{names})\b'
 message = "touches Postgres outside a repository adapter"

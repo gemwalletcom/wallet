@@ -86,7 +86,12 @@ pub enum SignMessageVerdict {
 
 pub fn sign_message_payload(chain: Chain, account_address: &str, simulation: &SimulationResult, domain: String) -> ScanTransactionPayload {
     let asset_id = simulation.header.as_ref().map(|header| header.asset_id.clone()).unwrap_or_else(|| chain.as_asset_id());
-    let spender = simulation.payload.iter().find(|field| field.kind == SimulationPayloadFieldKind::Spender).map(|field| field.value.clone());
+    let spender = simulation
+        .payload
+        .iter()
+        .find(|field| field.kind == SimulationPayloadFieldKind::Spender)
+        .and_then(|field| field.value.as_address())
+        .map(str::to_string);
     let transaction_type = match spender {
         Some(_) => TransactionType::TokenApproval,
         None => TransactionType::SmartContractCall,
@@ -141,7 +146,7 @@ mod tests {
         AccountDataType, ApplicationMetadata, Asset, ContractCallData, Delegation, DelegationValidator, EarnType, NFTAsset, PerpetualConfirmData, PerpetualDirection, PerpetualType, StakeType, SwapData, SwapQuoteData, TransactionType,
         TransferDataExtra,
     };
-    use primitives::{AssetId, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldType};
+    use primitives::{AssetId, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadValue};
 
     #[test]
     fn test_a_swap_scans_the_contract_that_receives_the_funds() {
@@ -437,8 +442,7 @@ mod tests {
                 .map(|spender| {
                     vec![SimulationPayloadField::standard(
                         SimulationPayloadFieldKind::Spender,
-                        spender,
-                        SimulationPayloadFieldType::Address,
+                        SimulationPayloadValue::address(spender),
                         SimulationPayloadFieldDisplay::Primary,
                     )]
                 })

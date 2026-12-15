@@ -106,7 +106,7 @@ impl<C: Client + 'static> PriceAssetsProvider for CoinGeckoPricesProvider<C> {
             match optional_coin(self.client.get_coin(&provider_price_id).await)? {
                 Some(coin_info) => metadata.extend(map_coin_info_metadata(mappings, coin_info)),
                 None => {
-                    warn_with_fields!("skip unavailable price asset metadata", provider = PriceProvider::Coingecko.id(), provider_price_id = provider_price_id.as_str());
+                    warn_with_fields!("skip unavailable price asset metadata", provider = PriceProvider::Coingecko.as_ref(), provider_price_id = provider_price_id.as_str());
                 }
             }
         }

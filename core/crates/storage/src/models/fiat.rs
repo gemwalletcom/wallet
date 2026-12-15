@@ -58,7 +58,7 @@ pub(crate) struct FiatAssetRow {
 impl FiatAssetRow {
     pub fn from_primitive(asset: FiatAsset) -> Result<Self, DatabaseError> {
         let provider = FiatProviderNameRow::from(asset.provider);
-        let id = format!("{}_{}", provider.0.id(), asset.id).to_lowercase();
+        let id = format!("{}_{}", provider.0.as_ref(), asset.id).to_lowercase();
         let buy_limits = Some(serde_json::to_value(asset.buy_limits)?);
         let sell_limits = Some(serde_json::to_value(asset.sell_limits)?);
         let unsupported_countries = serde_json::to_value(asset.unsupported_countries)?;
@@ -291,7 +291,7 @@ impl FiatProviderCountryRow {
         let provider = FiatProviderNameRow::from(primitive.provider);
 
         Self {
-            id: format!("{}_{}", provider.0.id(), primitive.alpha2).to_lowercase(),
+            id: format!("{}_{}", provider.0.as_ref(), primitive.alpha2).to_lowercase(),
             provider,
             country: primitive.alpha2.clone(),
             is_allowed: primitive.is_allowed,

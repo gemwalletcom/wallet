@@ -6,20 +6,14 @@ use serde::Serialize;
 use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
+use strum::Display;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Display)]
 pub enum SearchSyncAction {
+    #[strum(serialize = "replace")]
     ReplaceIndex,
+    #[strum(serialize = "incremental")]
     IncrementalUpdate,
-}
-
-impl fmt::Display for SearchSyncAction {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            SearchSyncAction::ReplaceIndex => write!(f, "replace"),
-            SearchSyncAction::IncrementalUpdate => write!(f, "incremental"),
-        }
-    }
 }
 
 #[derive(Clone, Copy)]

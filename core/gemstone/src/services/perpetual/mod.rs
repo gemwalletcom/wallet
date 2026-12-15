@@ -318,7 +318,7 @@ impl GemPerpetualService {
 
 impl GemPerpetualService {
     pub async fn get_candlesticks(&self, chain: Chain, symbol: String, period: ChartPeriod) -> Result<Vec<ChartCandleStick>, GemServiceError> {
-        Ok(self.gateway.get_perpetual_candlesticks(chain, symbol, period.as_ref().to_string()).await?)
+        Ok(self.gateway.get_perpetual_candlesticks(chain, symbol, period).await?)
     }
 
     pub async fn clear_markets(&self) -> Result<(), GemServiceError> {

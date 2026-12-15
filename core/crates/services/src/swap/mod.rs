@@ -3,6 +3,7 @@ mod chainflip_client;
 mod near_intents_client;
 mod proxy_client;
 mod relay_client;
+mod services;
 mod swap_client;
 mod swaps_xyz_client;
 

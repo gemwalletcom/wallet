@@ -8,16 +8,17 @@ use futures::future::join_all;
 use gem_client::Client;
 use primitives::Address as _;
 use primitives::{Asset, AssetId, Chain, DateTime, SimulationBalanceChange, SimulationHeader, SimulationInput, SimulationResult};
+use simulation::approval::ApprovalRequest;
 
 use crate::address::TronAddress;
-use crate::decode_wallet_connect_approval;
 use crate::models::TronRpcError;
-use crate::provider::simulation_mapper::{map_approval_simulation, map_execution_error, map_simulation_result, map_stake_simulation};
+use crate::provider::simulation_mapper::{map_execution_error, map_simulation_result, map_stake_simulation};
 use crate::provider::staking_mapper::map_withdrawable_unfreeze;
 use crate::rpc::TronProvider;
 use crate::transaction::approval::PERMIT2_APPROVE_SELECTOR;
 use crate::transaction::{TronContract, decode_wallet_connect_single_contract, decode_wallet_connect_trigger_smart_contract};
 use crate::trc20::is_approval_call;
+use crate::{TransactionApproval, decode_wallet_connect_approval};
 
 #[async_trait]
 impl<C: Client> ChainSimulation for TronProvider<C> {
@@ -28,9 +29,10 @@ impl<C: Client> ChainSimulation for TronProvider<C> {
 
         let data = hex::decode(&contract_data.data)?;
         if (is_approval_call(&data) || data.starts_with(&PERMIT2_APPROVE_SELECTOR))
-            && let Some(approval) = decode_wallet_connect_approval(&input.encoded_transaction)?
+            && let Some(TransactionApproval { approval, contract, expiration }) = decode_wallet_connect_approval(&input.encoded_transaction)?
         {
-            return Ok(map_approval_simulation(approval));
+            let spender_is_externally_owned = !self.get_contract(&approval.spender).await?.is_deployed();
+            return Ok(ApprovalRequest::token_approval(Chain::Tron, contract, approval, expiration).review(spender_is_externally_owned));
         }
 
         let owner = TronAddress::from_hex_or_base58(&contract_data.owner_address).ok_or("invalid owner address")?;
@@ -90,13 +92,25 @@ mod tests {
     use crate::rpc::TronClient;
     use gem_client::testkit::MockClient;
     use num_bigint::BigInt;
-    use primitives::{SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadFieldType, SimulationWarning};
+    use primitives::{
+        Resource, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadValue, SimulationSeverity, SimulationWarning, SimulationWarningApproval, SimulationWarningType, TransactionType,
+    };
+    use std::time::Duration;
+
+    const CONTRACT_SPENDER: &str = r#"{"origin_address":"TU3rMHyWHzeEJBReWLzHko728hbz6MtfNg"}"#;
+    const WALLET_SPENDER: &str = "{}";
+
+    fn provider_with_spender(response: &'static str) -> TronProvider<MockClient> {
+        TronProvider::new_rpc_only(TronClient::new(MockClient::new().with_post(move |path, _| {
+            assert_eq!(path, "/wallet/getcontract");
+            Ok(response.as_bytes().to_vec())
+        })))
+    }
 
     #[tokio::test]
     async fn test_simulate_transaction_decodes_approval() {
-        let client = TronProvider::new_rpc_only(TronClient::new(MockClient::new()));
         let data = include_str!("../../../gem_wallet_connect/testdata/tron_send_transaction.json");
-        let result = client.simulate_transaction(SimulationInput::new(data)).await.unwrap();
+        let result = provider_with_spender(CONTRACT_SPENDER).simulate_transaction(SimulationInput::new(data)).await.unwrap();
         assert_eq!(
             result.header,
             Some(SimulationHeader {
@@ -105,19 +119,46 @@ mod tests {
                 is_unlimited: false,
             })
         );
-        assert_eq!(result.payload[0].value, "approve");
-        assert_eq!(result.payload[2].value, "TJoSEwEqt7cT3TUwmEoUYnYs5cZR3xSukM");
+        assert_eq!(result.payload[0].value, SimulationPayloadValue::text("Approve"));
+        assert_eq!(result.payload[2].value, SimulationPayloadValue::address("TJoSEwEqt7cT3TUwmEoUYnYs5cZR3xSukM"));
+    }
+
+    #[tokio::test]
+    async fn test_simulate_transaction_warns_about_an_approval_to_a_wallet() {
+        let data = include_str!("../../testdata/wallet_connect_approval_to_wallet.json");
+        let usdt = AssetId::from_token(Chain::Tron, "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t");
+
+        let to_wallet = provider_with_spender(WALLET_SPENDER).simulate_transaction(SimulationInput::new(data)).await.unwrap();
+        let to_contract = provider_with_spender(CONTRACT_SPENDER).simulate_transaction(SimulationInput::new(data)).await.unwrap();
+
+        assert_eq!(to_wallet.warnings, vec![SimulationWarning::new(SimulationSeverity::Warning, SimulationWarningType::ExternallyOwnedSpender, None)]);
+        assert_eq!(
+            to_wallet.header,
+            Some(SimulationHeader {
+                asset_id: usdt.clone(),
+                value: None,
+                is_unlimited: true
+            })
+        );
+        assert_eq!(to_wallet.payload[2].value, SimulationPayloadValue::address("TQmowiq7JDW24mfkgk91ZVzQZgAFDMRMwE"));
+        assert_eq!(
+            to_contract.warnings,
+            vec![SimulationWarning::new(
+                SimulationSeverity::Low,
+                SimulationWarningType::TokenApproval(SimulationWarningApproval { asset_id: usdt, value: None }),
+                None
+            )]
+        );
     }
 
     #[tokio::test]
     async fn test_simulate_transaction_decodes_increase_approval() {
-        let client = TronProvider::new_rpc_only(TronClient::new(MockClient::new()));
         let mut data: serde_json::Value = serde_json::from_str(include_str!("../../../gem_wallet_connect/testdata/tron_send_transaction.json")).unwrap();
         let spender_word = "00000000000000000000000060e00625a95cbc180f290e2611c826f90eeba56f";
         data["transaction"]["raw_data"]["contract"][0]["parameter"]["value"]["data"] = format!("d73dd623{spender_word}{}", "ff".repeat(32)).into();
         data["transaction"].as_object_mut().unwrap().remove("raw_data_hex");
         data["transaction"].as_object_mut().unwrap().remove("txID");
-        let result = client.simulate_transaction(SimulationInput::new(data.to_string())).await.unwrap();
+        let result = provider_with_spender(CONTRACT_SPENDER).simulate_transaction(SimulationInput::new(data.to_string())).await.unwrap();
         assert_eq!(
             result.header,
             Some(SimulationHeader {
@@ -126,15 +167,14 @@ mod tests {
                 is_unlimited: true,
             })
         );
-        assert_eq!(result.payload[2].value, "TJoSEwEqt7cT3TUwmEoUYnYs5cZR3xSukM");
+        assert_eq!(result.payload[2].value, SimulationPayloadValue::address("TJoSEwEqt7cT3TUwmEoUYnYs5cZR3xSukM"));
         assert_eq!(result.warnings.len(), 1);
     }
 
     #[tokio::test]
     async fn test_simulate_transaction_decodes_permit2_approval() {
-        let client = TronProvider::new_rpc_only(TronClient::new(MockClient::new()));
         let data = include_str!("../../testdata/wallet_connect_permit2_approval.json");
-        let result = client.simulate_transaction(SimulationInput::new(data)).await.unwrap();
+        let result = provider_with_spender(CONTRACT_SPENDER).simulate_transaction(SimulationInput::new(data)).await.unwrap();
         assert_eq!(
             result.header,
             Some(SimulationHeader {
@@ -143,11 +183,50 @@ mod tests {
                 is_unlimited: true,
             })
         );
-        assert_eq!(result.payload[0].value, "approve");
-        assert_eq!(result.payload[1].value, "TTJxU3P8rHycAyFY4kVtGNfmnMH4ezcuM9");
-        assert_eq!(result.payload[2].value, "TQqgNg13s2DjvXhW1ky4v6TsR8wZGvb7Y4");
-        assert_eq!(result.payload[3].value, "1791689320");
+        assert_eq!(
+            result.payload.iter().map(|field| field.value.clone()).collect::<Vec<_>>(),
+            vec![
+                SimulationPayloadValue::text("Approve"),
+                SimulationPayloadValue::address("TTJxU3P8rHycAyFY4kVtGNfmnMH4ezcuM9"),
+                SimulationPayloadValue::address("TQqgNg13s2DjvXhW1ky4v6TsR8wZGvb7Y4"),
+                SimulationPayloadValue::address("TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"),
+                SimulationPayloadValue::text("Unlimited"),
+                SimulationPayloadValue::unix_timestamp(1_791_689_320)
+            ]
+        );
         assert_eq!(result.warnings.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn test_simulate_transaction_warns_about_a_permit2_approval_that_lasts_too_long() {
+        let mut data: serde_json::Value = serde_json::from_str(include_str!("../../testdata/wallet_connect_permit2_approval.json")).unwrap();
+        let transaction = data["transaction"].as_object_mut().unwrap();
+        transaction.remove("raw_data_hex");
+        transaction.remove("txID");
+        let call = &mut transaction["raw_data"]["contract"][0]["parameter"]["value"]["data"];
+        *call = call
+            .as_str()
+            .unwrap()
+            .replace(&format!("{:0>64}", "f".repeat(40)), &format!("{:0>64}", "0f4240"))
+            .replace(&format!("{:0>64}", "6acb0268"), &format!("{:0>64}", "f".repeat(12)))
+            .into();
+
+        let result = provider_with_spender(CONTRACT_SPENDER).simulate_transaction(SimulationInput::new(data.to_string())).await.unwrap();
+
+        assert_eq!(
+            result.warnings,
+            vec![
+                SimulationWarning::new(
+                    SimulationSeverity::Low,
+                    SimulationWarningType::TokenApproval(SimulationWarningApproval {
+                        asset_id: AssetId::from_token(Chain::Tron, "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"),
+                        value: Some(BigInt::from(1_000_000)),
+                    }),
+                    None
+                ),
+                SimulationWarning::new(SimulationSeverity::Warning, SimulationWarningType::ValidationError, Some("Excessive expiration".to_string())),
+            ]
+        );
     }
 
     #[tokio::test]
@@ -250,10 +329,10 @@ mod tests {
             result,
             SimulationResult {
                 payload: vec![
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, "DelegateResourceContract", SimulationPayloadFieldType::Text, primary.clone()),
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Recipient, "THTR75o8xXAgCTQqpiot2AFRAjvW1tSbVV", SimulationPayloadFieldType::Address, primary.clone()),
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, "energy", SimulationPayloadFieldType::Text, primary.clone()),
-                    SimulationPayloadField::standard(SimulationPayloadFieldKind::LockTime, "86400", SimulationPayloadFieldType::Text, primary),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, SimulationPayloadValue::text("DelegateResourceContract"), primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Recipient, SimulationPayloadValue::address("THTR75o8xXAgCTQqpiot2AFRAjvW1tSbVV"), primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, SimulationPayloadValue::Resource(Resource::Energy), primary.clone()),
+                    SimulationPayloadField::standard(SimulationPayloadFieldKind::LockTime, SimulationPayloadValue::Duration(Duration::from_secs(86400)), primary),
                 ],
                 header: Some(SimulationHeader {
                     asset_id: AssetId::from_chain(Chain::Tron),
@@ -285,8 +364,7 @@ mod tests {
         let failing = TronProvider::new_rpc_only(TronClient::new(MockClient::new()));
         let action = vec![SimulationPayloadField::standard(
             SimulationPayloadFieldKind::Action,
-            "stakeRewards",
-            SimulationPayloadFieldType::Text,
+            SimulationPayloadValue::Action(TransactionType::StakeRewards),
             SimulationPayloadFieldDisplay::Primary,
         )];
 

@@ -1,4 +1,4 @@
-use crate::{contracts::erc20::decode_token_metadata, ethereum_address_checksum};
+use crate::{contracts::erc20::decode_token_metadata, ethereum_address_checksum, validate_address};
 use primitives::{Asset, AssetId, Chain};
 
 pub fn map_token_data(chain: Chain, token_id: String, name_hex: String, symbol_hex: String, decimals_hex: String) -> Result<Asset, Box<dyn std::error::Error + Send + Sync>> {
@@ -13,7 +13,7 @@ pub fn map_token_data(chain: Chain, token_id: String, name_hex: String, symbol_h
 }
 
 pub fn map_is_token_address(token_id: &str) -> bool {
-    token_id.starts_with("0x") && token_id.len() == 42
+    token_id.starts_with("0x") && validate_address(token_id)
 }
 
 #[cfg(test)]
@@ -30,6 +30,9 @@ mod tests {
         assert!(!map_is_token_address(TOKEN_USDC_ADDRESS.trim_start_matches("0x")));
         assert!(!map_is_token_address(""));
         assert!(!map_is_token_address("0x"));
+        assert!(!map_is_token_address(&TOKEN_USDC_ADDRESS.replacen('A', "G", 1)));
+        assert!(!map_is_token_address(&TOKEN_USDC_ADDRESS.replacen('A', "a", 1)));
+        assert!(map_is_token_address(&TOKEN_USDC_ADDRESS.to_ascii_lowercase()));
     }
 
     #[test]

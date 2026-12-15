@@ -2,6 +2,7 @@ pub const TRANSACTION_TYPE_PAYMENT: &str = "payment";
 pub const TRANSACTION_TYPE_CREATE_ACCOUNT: &str = "create_account";
 pub const TRANSACTION_TYPE_PATH_PAYMENT_STRICT_SEND: &str = "path_payment_strict_send";
 pub const STELLAR_DECIMALS: u32 = 7;
+pub const ED25519_PUBLIC_KEY_VERSION: u8 = 0x30;
 pub const BASE_RESERVE: u64 = 5_000_000;
 pub const ACCOUNT_BASE_RESERVES: u64 = 2;
 pub const ASSET_TYPE_NATIVE: &str = "native";

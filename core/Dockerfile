@@ -12,14 +12,16 @@ FROM chef AS builder-core
 COPY --from=planner /app/recipe.json recipe.json
 RUN cargo chef cook --release --recipe-path recipe.json \
     --package api --package daemon
-COPY . .
+# Runtime config is read at startup, not compiled in: keep it out of the build
+# layer so a config-only change doesn't recompile the workspace.
+COPY --exclude=Settings.yaml --exclude=apps/dynode/config.yml . .
 RUN cargo build --release --package api --package daemon && cp target/release/api target/release/daemon /app/
 
 FROM chef AS builder-dynode
 COPY --from=planner /app/recipe.json recipe.json
 RUN cargo chef cook --release --recipe-path recipe.json \
     --package dynode
-COPY . .
+COPY --exclude=Settings.yaml --exclude=apps/dynode/config.yml . .
 RUN cargo build --release --package dynode && cp target/release/dynode /app/
 
 # Shared runtime base
@@ -33,14 +35,13 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=builder-core /app/api /app/
-COPY --from=builder-core /app/daemon /app/
-COPY --from=builder-core /app/Settings.yaml /app/
+COPY --from=builder-core /app/api /app/daemon /app/
+COPY Settings.yaml /app/
 CMD ["sh", "-c", "/app/${BINARY}"]
 
 # Dynode runtime image
 FROM runtime-base AS dynode
 WORKDIR /app
 COPY --from=builder-dynode /app/dynode /app/
-COPY --from=builder-dynode /app/apps/dynode/config.yml /app/
+COPY apps/dynode/config.yml /app/
 CMD ["/app/dynode"]

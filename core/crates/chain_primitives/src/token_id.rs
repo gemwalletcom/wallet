@@ -35,7 +35,8 @@ pub fn format_token_id(chain: Chain, token_id: String) -> Option<String> {
         | Chain::Stable
         | Chain::Tempo
         | Chain::Arc => Address::from_str(&token_id).ok().map(|address| address.to_checksum(None)),
-        Chain::Solana | Chain::Ton | Chain::Near | Chain::HyperCore => Some(token_id),
+        Chain::Solana | Chain::Near | Chain::HyperCore => Some(token_id),
+        Chain::Ton => gem_ton::Address::parse(&token_id).ok().map(|address| address.encode_bounceable()),
         Chain::Tron => (token_id.len() == 34 && token_id.starts_with('T')).then_some(token_id),
         Chain::Xrp => {
             if let Some((_, address)) = token_id.split_once('.')
@@ -80,7 +81,7 @@ pub fn format_token_id(chain: Chain, token_id: String) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use primitives::asset_constants::{APTOS_USDC_TOKEN_ID, HYPERCORE_SPOT_USDC_TOKEN_ID, STELLAR_USDC_TOKEN_ID, SUI_WAL_TOKEN_ID, TRON_USDT_TOKEN_ID};
+    use primitives::asset_constants::{APTOS_USDC_TOKEN_ID, HYPERCORE_SPOT_USDC_TOKEN_ID, STELLAR_USDC_TOKEN_ID, SUI_WAL_TOKEN_ID, TON_USDT_TOKEN_ID, TRON_USDT_TOKEN_ID};
 
     use super::*;
 
@@ -135,6 +136,17 @@ mod tests {
 
         assert_eq!(format_token_id(chain, "1234567890123456789012345678901234".to_string()), None);
         assert_eq!(format_token_id(chain, "T123".to_string()), None);
+    }
+
+    #[test]
+    fn test_format_token_id_ton() {
+        let chain = Chain::Ton;
+
+        for token_id in [TON_USDT_TOKEN_ID, "UQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_p0p", "0:b113a994b5024a16719f69139328eb759596c38a25f59028b146fecdc3621dfe"] {
+            assert_eq!(format_token_id(chain, token_id.to_string()), Some(TON_USDT_TOKEN_ID.to_string()), "{token_id}");
+        }
+        assert_eq!(format_token_id(chain, TRON_USDT_TOKEN_ID.to_string()), None);
+        assert_eq!(format_token_id(chain, "EQinvalid".to_string()), None);
     }
 
     #[test]

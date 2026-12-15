@@ -24,7 +24,7 @@ use crate::GemstoneError;
 use crate::gateway::GemGateway;
 use crate::models::asset::chain_fee_asset_ids;
 use crate::models::transaction::GemSignedTransaction;
-use crate::services::GemScanService;
+use crate::services::scan::GemScanService;
 use crate::services::assets::GemAssetsService;
 use crate::services::balance::GemBalanceService;
 use crate::services::clock::sleep;

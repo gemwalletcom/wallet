@@ -20,7 +20,7 @@ struct RequestKey {
 impl RequestKey {
     fn new(target: &AlienTarget) -> Self {
         Self {
-            method: String::from(target.method),
+            method: target.method.to_string(),
             url: target.url.clone(),
             body: target.body.clone(),
         }

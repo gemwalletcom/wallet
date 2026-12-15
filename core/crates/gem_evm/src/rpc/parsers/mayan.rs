@@ -202,7 +202,7 @@ mod tests {
             assert_eq!(metadata.from_value.to_string(), from_value);
             assert_eq!(metadata.to_asset, AssetId::from_chain(Chain::Polygon));
             assert_eq!(metadata.to_value.to_string(), to_value);
-            assert_eq!(metadata.provider, Some(SwapProvider::Mayan.id().to_string()));
+            assert_eq!(metadata.provider, Some(SwapProvider::Mayan.as_ref().to_string()));
         }
 
         let order_hash = "0xe71714346ea207444f35893dd33f6fbcad9222ec8934ed02ae1722c983362fc6";

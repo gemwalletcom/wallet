@@ -262,7 +262,7 @@ mod tests {
 
 fn swap_route(transaction: &Transaction) -> Option<(SwapperProvider, Chain)> {
     let metadata = transaction.swap_metadata()?;
-    let provider = metadata.provider?.parse().ok()?;
+    let provider = metadata.swap_provider()?;
     Some((provider, metadata.to_asset.chain))
 }
 

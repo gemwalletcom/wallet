@@ -8,6 +8,8 @@ pub(crate) mod repository;
 
 use repository::Repository;
 
+use crate::Services;
+
 pub(crate) struct SubscriptionLookup {
     repository: Arc<dyn Repository>,
 }
@@ -23,6 +25,12 @@ impl SubscriptionLookup {
             return Ok(vec![]);
         }
         Ok(self.repository.get_subscriptions_for_addresses(chain, addresses.into_iter().collect()).await?)
+    }
+}
+
+impl Services {
+    pub(crate) fn subscription_lookup(&self) -> Arc<SubscriptionLookup> {
+        Arc::new(SubscriptionLookup::new(Arc::new(repository::PostgresRepository::new(self.database()))))
     }
 }
 

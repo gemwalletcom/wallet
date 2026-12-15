@@ -446,8 +446,8 @@ mod swap_integration_tests {
         let MayanQuote::Swift(route) = quote.route_data()? else {
             return Err(SwapperError::InvalidRoute);
         };
-        assert_eq!(route.from_chain, wormhole_chain::WormholeChain::Ethereum.name());
-        assert_eq!(route.to_chain, wormhole_chain::WormholeChain::Solana.name());
+        assert_eq!(route.from_chain, wormhole_chain::WormholeChain::Ethereum.as_ref());
+        assert_eq!(route.to_chain, wormhole_chain::WormholeChain::Solana.as_ref());
         assert!(!quote_data.to.is_empty());
         assert!(!quote_data.data.is_empty());
         Ok(())
@@ -477,8 +477,8 @@ mod swap_integration_tests {
         let MayanQuote::Swift(route) = quote.route_data()? else {
             return Err(SwapperError::InvalidRoute);
         };
-        assert_eq!(route.from_chain, wormhole_chain::WormholeChain::Solana.name());
-        assert_eq!(route.to_chain, wormhole_chain::WormholeChain::Base.name());
+        assert_eq!(route.from_chain, wormhole_chain::WormholeChain::Solana.as_ref());
+        assert_eq!(route.to_chain, wormhole_chain::WormholeChain::Base.as_ref());
         assert!(quote_data.to.is_empty());
         assert_eq!(quote_data.value, BigUint::from(0u64));
         assert!(!quote_data.data.is_empty());
@@ -534,8 +534,8 @@ mod swap_integration_tests {
         let MayanQuote::FastMctp(route) = quote.route_data()? else {
             return Err(SwapperError::InvalidRoute);
         };
-        assert_eq!(route.from_chain, wormhole_chain::WormholeChain::Sui.name());
-        assert_eq!(route.to_chain, wormhole_chain::WormholeChain::Base.name());
+        assert_eq!(route.from_chain, wormhole_chain::WormholeChain::Sui.as_ref());
+        assert_eq!(route.to_chain, wormhole_chain::WormholeChain::Base.as_ref());
         assert!(quote_data.to.is_empty());
         assert_eq!(quote_data.value, BigUint::from(0u64));
         assert!(!quote_data.data.is_empty());
@@ -564,8 +564,8 @@ mod swap_integration_tests {
         let MayanQuote::FastMctp(route) = quote.route_data()? else {
             return Err(SwapperError::InvalidRoute);
         };
-        assert_eq!(route.from_chain, wormhole_chain::WormholeChain::Solana.name());
-        assert_eq!(route.to_chain, wormhole_chain::WormholeChain::Sui.name());
+        assert_eq!(route.from_chain, wormhole_chain::WormholeChain::Solana.as_ref());
+        assert_eq!(route.to_chain, wormhole_chain::WormholeChain::Sui.as_ref());
         assert!(quote_data.to.is_empty());
         assert_eq!(quote_data.value, BigUint::from(0u64));
         assert!(!quote_data.data.is_empty());
@@ -594,8 +594,8 @@ mod swap_integration_tests {
         let MayanQuote::FastMctp(route) = quote.route_data()? else {
             return Err(SwapperError::InvalidRoute);
         };
-        assert_eq!(route.from_chain, wormhole_chain::WormholeChain::Ethereum.name());
-        assert_eq!(route.to_chain, wormhole_chain::WormholeChain::Sui.name());
+        assert_eq!(route.from_chain, wormhole_chain::WormholeChain::Ethereum.as_ref());
+        assert_eq!(route.to_chain, wormhole_chain::WormholeChain::Sui.as_ref());
         assert_eq!(quote_data.to, MAYAN_FORWARDER);
         assert!(!quote_data.data.is_empty());
         Ok(())
@@ -621,7 +621,7 @@ mod swap_integration_tests {
         let MayanQuote::FastMctp(route) = quote.route_data()? else {
             return Err(SwapperError::InvalidRoute);
         };
-        assert_eq!(route.from_chain, wormhole_chain::WormholeChain::Sui.name());
+        assert_eq!(route.from_chain, wormhole_chain::WormholeChain::Sui.as_ref());
         assert_eq!(route.has_auction, Some(true));
         assert!(quote.to_value > BigUint::ZERO);
         assert!(quote_data.to.is_empty());
@@ -647,8 +647,8 @@ mod swap_integration_tests {
         let MayanQuote::MonoChain(route) = quote.route_data()? else {
             return Err(SwapperError::InvalidRoute);
         };
-        assert_eq!(route.from_chain, wormhole_chain::WormholeChain::Hyperevm.name());
-        assert_eq!(route.to_chain, wormhole_chain::WormholeChain::Hypercore.name());
+        assert_eq!(route.from_chain, wormhole_chain::WormholeChain::Hyperevm.as_ref());
+        assert_eq!(route.to_chain, wormhole_chain::WormholeChain::Hypercore.as_ref());
         assert_eq!(quote_data.to, MAYAN_FORWARDER);
         assert!(!quote_data.data.is_empty());
         Ok(())

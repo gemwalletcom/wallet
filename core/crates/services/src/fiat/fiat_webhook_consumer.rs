@@ -38,7 +38,7 @@ impl FiatWebhookConsumer {
                 let localizer = LanguageLocalizer::new_with_language(device.locale.as_ref());
                 let message = Pusher::fiat_transaction_message(&localizer, &quote_type, provider.name(), &asset, crypto_value).ok()?;
                 let data = PushNotification::new_fiat_transaction(wallet_id.clone(), asset.id.clone());
-                GorushNotification::from_device(device.clone(), message.title, message.message.unwrap_or_default(), data)
+                GorushNotification::from_device(device.clone(), message.title, message.message.unwrap_or_default(), data).map(|push| push.with_chain(asset.chain()))
             })
             .collect();
 
@@ -53,17 +53,17 @@ impl MessageConsumer<FiatWebhookPayload, bool> for FiatWebhookConsumer {
     }
 
     async fn consume(&self, payload: FiatWebhookPayload) -> Result<bool, Box<dyn Error + Send + Sync>> {
-        info_with_fields!("received webhook", provider = payload.provider.id());
+        info_with_fields!("received webhook", provider = payload.provider.as_ref());
 
         let provider = match self.providers.iter().find(|provider| provider.name() == payload.provider) {
             Some(provider) => provider,
             None => {
-                info_with_fields!("ignoring webhook for unsupported provider", provider = payload.provider.id());
+                info_with_fields!("ignoring webhook for unsupported provider", provider = payload.provider.as_ref());
                 return Ok(false);
             }
         };
         let provider_name = provider.name();
-        let provider_id = provider_name.id();
+        let provider_id = provider_name.as_ref();
 
         let transaction_update = match &payload.payload {
             FiatWebhook::OrderId(order_id) => {

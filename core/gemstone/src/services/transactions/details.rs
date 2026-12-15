@@ -26,7 +26,7 @@ impl GemTransactionDetailsService {
         let explorer = self.explorer.get_transaction_link(
             chain,
             transaction.transaction.hash().to_string(),
-            transaction.transaction.swap_metadata().and_then(|metadata| metadata.provider),
+            transaction.transaction.swap_metadata().and_then(|metadata| metadata.swap_provider()),
             Some(transaction.transaction.to.clone()),
             transaction.transaction.memo.clone(),
         );

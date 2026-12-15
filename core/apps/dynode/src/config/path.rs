@@ -2,6 +2,7 @@ use serde::Deserialize;
 
 use super::format::{Formats, format_name};
 use super::params::ParamsPattern;
+use super::refusal::Refusal;
 
 #[derive(Debug, Default, Clone, Deserialize)]
 #[serde(transparent)]
@@ -13,7 +14,7 @@ impl PathAllowlist {
     }
 
     pub fn allows(&self, method: &str, path: &str, query: Option<&str>, body: &[u8]) -> bool {
-        self.is_empty() || self.0.iter().any(|rule| rule.matches(method, path, query, body, Formats::none()))
+        self.is_empty() || self.0.iter().any(|rule| rule.check(method, path, query, body, Formats::none()).is_ok())
     }
 }
 
@@ -26,12 +27,28 @@ pub struct PathRule {
 }
 
 impl PathRule {
-    pub fn matches(&self, method: &str, path: &str, query: Option<&str>, body: &[u8], formats: &Formats) -> bool {
-        method == self.method && path_matches(&self.path, path, formats) && self.params.as_ref().is_none_or(|params| params.matches_request(query, body, formats))
+    pub fn check(&self, method: &str, path: &str, query: Option<&str>, body: &[u8], formats: &Formats) -> Result<(), Refusal> {
+        match path_match(&self.path, path, formats) {
+            PathMatch::Full if method == self.method => self.params.as_ref().map_or(Ok(()), |params| params.check_request(query, body, formats).map_err(Refusal::Request)),
+            PathMatch::Full => Err(Refusal::HttpMethod(method.to_string())),
+            PathMatch::Shape if method == self.method => Err(Refusal::PathFormat(self.path.clone())),
+            PathMatch::Shape | PathMatch::Mismatch => Err(Refusal::Path),
+        }
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PathMatch {
+    Full,
+    Shape,
+    Mismatch,
+}
+
 pub(crate) fn path_matches(pattern: &str, path: &str, formats: &Formats) -> bool {
+    path_match(pattern, path, formats) == PathMatch::Full
+}
+
+fn path_match(pattern: &str, path: &str, formats: &Formats) -> PathMatch {
     let (pattern, nested) = match pattern.strip_suffix("/**") {
         Some(prefix) => (prefix, true),
         None => (pattern, false),
@@ -39,14 +56,18 @@ pub(crate) fn path_matches(pattern: &str, path: &str, formats: &Formats) -> bool
     let expected: Vec<&str> = pattern.split('/').collect();
     let segments: Vec<&str> = path.split('/').collect();
     let length_matches = if nested { segments.len() > expected.len() } else { segments.len() == expected.len() };
-    length_matches && expected.iter().zip(&segments).all(|(expected, segment)| segment_matches(expected, segment, formats))
-}
-
-fn segment_matches(expected: &str, segment: &str, formats: &Formats) -> bool {
-    match format_name(expected) {
-        Some(name) => formats.matches(name, segment),
-        None => expected == segment,
+    if !length_matches {
+        return PathMatch::Mismatch;
     }
+    expected
+        .iter()
+        .zip(&segments)
+        .try_fold(PathMatch::Full, |result, (expected, segment)| match format_name(expected) {
+            None if expected != segment => None,
+            Some(name) if !formats.matches(name, segment) => Some(PathMatch::Shape),
+            _ => Some(result),
+        })
+        .unwrap_or(PathMatch::Mismatch)
 }
 
 pub(crate) fn split_query(path: &str) -> (&str, Option<&str>) {

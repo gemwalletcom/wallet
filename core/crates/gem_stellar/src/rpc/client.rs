@@ -146,7 +146,7 @@ mod tests {
         let client = StellarClient::new(MockClient::new().with_post_with_headers(|path, body, headers| {
             assert_eq!(path, "/transactions_async");
             assert_eq!(body, b"tx=AAAA%2B%2F%3D%3D");
-            assert_eq!(headers.get(CONTENT_TYPE).map(String::as_str), Some(ContentType::ApplicationFormUrlEncoded.as_str()));
+            assert_eq!(headers.get(CONTENT_TYPE).map(String::as_str), Some(ContentType::ApplicationFormUrlEncoded.as_ref()));
             Ok(br#"{"hash":"abc","tx_status":"PENDING"}"#.to_vec())
         }));
 

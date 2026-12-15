@@ -60,7 +60,7 @@ impl Repository for MemoryNotificationsRepository {
             .ok_or_else(|| DatabaseError::not_found("ScanAddress", address))
     }
 
-    async fn get_addresses_with_transactions(&self, _chain: Chain, _kinds: Vec<TransactionType>, _since: DateTime) -> Result<Vec<String>, DatabaseError> {
+    async fn get_addresses_with_transactions(&self, _chain: Chain, _kinds: Vec<TransactionType>, _since: DateTime, _limit: i64) -> Result<Vec<String>, DatabaseError> {
         Ok(vec![])
     }
 }

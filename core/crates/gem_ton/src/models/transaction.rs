@@ -141,7 +141,7 @@ pub struct JettonSwapDetails {
 impl JettonSwapDetails {
     pub fn provider(&self) -> Option<String> {
         match self.dex.as_deref() {
-            Some(TRACE_DEX_STONFI) => Some(SwapProvider::StonfiV2.id().to_string()),
+            Some(TRACE_DEX_STONFI) => Some(SwapProvider::StonfiV2.as_ref().to_string()),
             _ => self.dex.clone(),
         }
     }

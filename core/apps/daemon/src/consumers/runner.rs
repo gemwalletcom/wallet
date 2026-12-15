@@ -1,23 +1,26 @@
 use std::error::Error;
+use std::fmt::{Debug, Display};
 use std::sync::Arc;
 use std::time::Instant;
 
 use gem_tracing::{error_with_fields, info_with_fields};
 use primitives::Chain;
+use serde::de::DeserializeOwned;
 use services::Services;
 use settings::Settings;
-use streamer::{Backoff, ConsumerConfig, ConsumerStatusReporter, ShutdownReceiver, StreamConnection, StreamProducer, StreamReader};
+use streamer::consumer::MessageConsumer;
+use streamer::{Backoff, ConsumerConfig, ConsumerStatusReporter, ShutdownReceiver, StreamConnection, StreamProducer, StreamReader, run_consumer};
 
 use crate::consumers::{consumer_config, reader_config, stream_connection, stream_retry};
 
 #[derive(Clone)]
 pub struct ChainConsumerRunner {
     pub services: Services,
-    pub settings: Settings,
-    pub connection: StreamConnection,
+    settings: Settings,
+    connection: StreamConnection,
     pub config: ConsumerConfig,
-    pub shutdown: ShutdownReceiver,
-    pub reporter: Arc<dyn ConsumerStatusReporter>,
+    shutdown: ShutdownReceiver,
+    reporter: Arc<dyn ConsumerStatusReporter>,
     queue: streamer::QueueName,
 }
 
@@ -37,13 +40,28 @@ impl ChainConsumerRunner {
         })
     }
 
-    pub async fn stream_reader(&self) -> Result<StreamReader, Box<dyn Error + Send + Sync>> {
+    async fn stream_reader(&self) -> Result<StreamReader, Box<dyn Error + Send + Sync>> {
         let config = reader_config(&self.settings.rabbitmq, self.connection.name().to_string());
         StreamReader::from_connection(&self.connection, config).await
     }
 
     pub async fn stream_producer(&self) -> Result<StreamProducer, Box<dyn Error + Send + Sync>> {
         StreamProducer::from_connection(&self.connection, self.settings.rabbitmq.maxbytes, self.shutdown.clone()).await
+    }
+
+    pub fn name(&self, chain: Chain) -> String {
+        format!("{}.{}", self.queue, chain.as_ref())
+    }
+
+    pub async fn consume<P, C, R>(self, chain: Chain, consumer: C) -> Result<(), Box<dyn Error + Send + Sync>>
+    where
+        P: DeserializeOwned + Debug + Display + Send + 'static,
+        C: MessageConsumer<P, R> + Send + 'static,
+        R: Debug,
+    {
+        let name = self.name(chain);
+        let reader = self.stream_reader().await?;
+        run_consumer::<P, C, R>(&name, reader, self.queue, Some(chain.as_ref()), consumer, self.config, self.shutdown, self.reporter).await
     }
 
     pub async fn run<F, Fut>(self, f: F) -> Result<(), Box<dyn Error + Send + Sync>>

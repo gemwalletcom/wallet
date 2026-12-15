@@ -8,7 +8,6 @@ import com.gemwallet.android.testkit.mockAsset
 import com.gemwallet.android.testkit.mockAssetId
 import com.gemwallet.android.testkit.mockGemAssetBalance
 import com.gemwallet.android.testkit.mockGemConfirmLoad
-import com.gemwallet.android.testkit.mockGemConfirmLoadOptions
 import com.gemwallet.android.testkit.mockGemConfirmMetadata
 import com.gemwallet.android.testkit.mockGemConfirmScreen
 import com.gemwallet.android.testkit.mockGemConfirmSimulationState
@@ -36,7 +35,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import uniffi.gemstone.GemConfirmLoad
-import uniffi.gemstone.GemConfirmLoadOptions
 import uniffi.gemstone.GemConfirmRowContent
 import uniffi.gemstone.GemConfirmRowLink
 import uniffi.gemstone.GemConfirmation
@@ -54,17 +52,17 @@ class ConfirmTransferViewModelPaymentAssetTest {
     private val ethereum = mockAsset(id = mockAssetId(chain = Chain.Ethereum), name = "Ethereum", symbol = "ETH", decimals = 18u)
     private val usdt = mockAsset(id = mockAssetId(chain = Chain.Ethereum, tokenId = "0xdac17f958d2ee523a2206206994597c13d831ec7"), name = "Tether", symbol = "USDT", decimals = 6u, type = AssetType.ERC20)
     private val account = mockAccount(chain = Chain.Ethereum)
-    private val confirmation = mockk<GemConfirmation>(relaxed = true).stubViewState()
+    private val confirmation = mockk<GemConfirmation>(relaxed = true)
 
     @get:Rule
     val confirm = ConfirmTransferRule(testDispatcher, account)
 
     @Test
     fun thePaymentAssetRowOffersTheAssetsCorePicked() = runTest(testDispatcher) {
-        every { confirmation.rowContents(any()) } returns listOf(
+        val rows = listOf(
             GemConfirmRowContent.PaymentAsset(title = GemListRowTitle.PAY_WITH, symbol = ethereum.symbol, link = GemConfirmRowLink.ENABLED, assetIds = listOf(ethereum.id.toIdentifier(), usdt.id.toIdentifier())),
         )
-        val viewModel = viewModel(payment(ethereum))
+        val viewModel = viewModel(payment(ethereum), rows = rows)
 
         val row = viewModel.transactionRows.first { rows -> rows.any { it is GemConfirmRowContent.PaymentAsset } }
             .filterIsInstance<GemConfirmRowContent.PaymentAsset>().single()
@@ -79,7 +77,7 @@ class ConfirmTransferViewModelPaymentAssetTest {
         viewModel.changePaymentAsset(usdt.id)
         advanceUntilIdle()
 
-        coVerify { confirmation.load(match<GemConfirmLoadOptions> { it.assetId == usdt.id.toIdentifier() }) }
+        coVerify(exactly = 2) { confirmation.load() }
         assertEquals(symbolHeader(usdt), viewModel.header.first { it == symbolHeader(usdt) })
     }
 
@@ -95,7 +93,7 @@ class ConfirmTransferViewModelPaymentAssetTest {
         viewModel.init(transfer)
         advanceUntilIdle()
 
-        coVerify(exactly = 0) { confirmation.load(any()) }
+        coVerify(exactly = 0) { confirmation.load() }
     }
 
     @Test
@@ -103,10 +101,11 @@ class ConfirmTransferViewModelPaymentAssetTest {
         val viewModel = viewModel(payment(ethereum))
         viewModel.awaitHeader()
 
+        every { confirmation.changePaymentAsset(ethereum.id.toIdentifier()) } returns false
         viewModel.changePaymentAsset(ethereum.id)
         advanceUntilIdle()
 
-        coVerify(exactly = 0) { confirmation.load(match<GemConfirmLoadOptions> { it.assetId != null }) }
+        coVerify(exactly = 1) { confirmation.load() }
     }
 
     @Test
@@ -122,7 +121,8 @@ class ConfirmTransferViewModelPaymentAssetTest {
         gate.complete(Unit)
         advanceUntilIdle()
 
-        coVerify { confirmation.load(match<GemConfirmLoadOptions> { it.assetId == ethereum.id.toIdentifier() }) }
+        coVerify(exactly = 3) { confirmation.load() }
+        assertEquals(symbolHeader(ethereum), viewModel.awaitHeader())
     }
 
     private fun payment(asset: Asset) = mockGemTransferData(
@@ -148,10 +148,10 @@ class ConfirmTransferViewModelPaymentAssetTest {
 
     private suspend fun ConfirmTransferViewModel.awaitHeader() = header.first { it != null }
 
-    private fun viewModel(transfer: GemTransferData, gate: CompletableDeferred<Unit>? = null): ConfirmTransferViewModel {
+    private fun viewModel(transfer: GemTransferData, gate: CompletableDeferred<Unit>? = null, rows: List<GemConfirmRowContent> = emptyList()): ConfirmTransferViewModel {
+        confirmation.stubViewState(rows)
         every { confirm.confirmService.confirmation(any(), any(), any()) } returns confirmation
         every { confirmation.screen() } returns mockGemConfirmScreen()
-        every { confirmation.loadOptions() } returns mockGemConfirmLoadOptions()
         var loaded: GemConfirmLoad? = null
         every { confirmation.header(any()) } answers { symbolHeader((loaded?.transfer ?: transfer).asset) }
         coEvery { confirmation.state() } returns
@@ -162,12 +162,16 @@ class ConfirmTransferViewModelPaymentAssetTest {
                 metadata = mockGemConfirmMetadata(assetBalance = mockGemAssetBalance(assetId = ethereum.id.toIdentifier(), isActive = true), feeAssetBalance = mockGemAssetBalance(assetId = ethereum.id.toIdentifier(), isActive = true)),
                 simulation = mockGemConfirmSimulationState(chain = ethereum.id.chain.string),
             ).copy(transfer = transfer)
-        coEvery { confirmation.load(any()) } coAnswers {
-            val options = firstArg<GemConfirmLoadOptions>()
-            if (options.assetId == usdt.id.toIdentifier()) {
+        var picked: String? = null
+        every { confirmation.changePaymentAsset(any()) } answers {
+            picked = firstArg()
+            true
+        }
+        coEvery { confirmation.load() } coAnswers {
+            val asset = if (picked == usdt.id.toIdentifier()) usdt else ethereum
+            if (asset == usdt) {
                 gate?.await()
             }
-            val asset = if (options.assetId == usdt.id.toIdentifier()) usdt else ethereum
             mockGemConfirmLoad(
                 transfer = mockGemTransferData(inputType = TransactionInputType.Transfer(asset.toGem()), recipient = GemRecipient(address = "recipient"), value = BigInteger.ONE),
                 sender = mockAccount(chain = asset.id.chain).toGem(),

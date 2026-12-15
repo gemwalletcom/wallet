@@ -1,23 +1,23 @@
 use num_bigint::BigInt;
 use primitives::unix_seconds;
 use primitives::{
-    AssetId, Chain, MONTH, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadFieldType, SimulationResult, SimulationSeverity, SimulationWarning, SimulationWarningApproval,
+    ApprovalData, AssetId, Chain, MONTH, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadValue, SimulationResult, SimulationSeverity, SimulationWarning, SimulationWarningApproval,
     SimulationWarningType,
 };
 use std::time::Duration;
 
-use super::{approval_method::ApprovalMethod, approval_value::ApprovalValue};
+use super::{method::ApprovalMethod, value::ApprovalValue};
 use gem_evm::ethereum_address_checksum;
 
 const EXCESSIVE_EXPIRATION_WINDOW: Duration = MONTH;
 pub(crate) const NEVER_EXPIRES: u64 = u64::MAX;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct ApprovalRequest {
+pub struct ApprovalRequest {
     asset_id: AssetId,
     contract_address: String,
     token_address: Option<String>,
-    pub(crate) spender_address: String,
+    spender_address: String,
     method: ApprovalMethod,
     approval_value: Option<ApprovalValue>,
     display_expiration: Option<u64>,
@@ -26,7 +26,7 @@ pub(crate) struct ApprovalRequest {
 
 impl ApprovalRequest {
     pub(crate) fn erc20(chain: Chain, contract_address: &str, spender_address: String, approval_value: String) -> Option<Self> {
-        Self::new(
+        Self::evm(
             chain,
             ApprovalContext {
                 contract_address: contract_address.to_string(),
@@ -42,7 +42,7 @@ impl ApprovalRequest {
     }
 
     pub(crate) fn nft_collection(chain: Chain, contract_address: &str, spender_address: String) -> Option<Self> {
-        Self::new(
+        Self::evm(
             chain,
             ApprovalContext {
                 contract_address: contract_address.to_string(),
@@ -58,7 +58,7 @@ impl ApprovalRequest {
     }
 
     pub(crate) fn permit(chain: Chain, contract_address: String, spender_address: String, approval_value: Option<ApprovalValue>, expiration: Option<u64>, token_address: Option<String>, method: ApprovalMethod) -> Option<Self> {
-        Self::new(
+        Self::evm(
             chain,
             ApprovalContext {
                 contract_address,
@@ -74,7 +74,7 @@ impl ApprovalRequest {
     }
 
     pub(crate) fn permit_batch(chain: Chain, contract_address: String, spender_address: String, approval_value: ApprovalValue, token_address: Option<String>, warning_expiration: Option<u64>) -> Option<Self> {
-        Self::new(
+        Self::evm(
             chain,
             ApprovalContext {
                 contract_address,
@@ -89,30 +89,61 @@ impl ApprovalRequest {
         )
     }
 
-    fn new(chain: Chain, context: ApprovalContext) -> Option<Self> {
-        let contract_address = ethereum_address_checksum(&context.contract_address).ok()?;
-        let spender_address = ethereum_address_checksum(&context.spender_address).ok()?;
-        let token_address = context.token_address.map(|value| ethereum_address_checksum(&value)).transpose().ok()?;
-        let asset_address = token_address.clone().unwrap_or_else(|| contract_address.clone());
+    pub fn token_approval(chain: Chain, contract_address: String, approval: ApprovalData, expiration: Option<u64>) -> Self {
+        Self::new(
+            chain,
+            ApprovalContext {
+                contract_address,
+                spender_address: approval.spender,
+                token_address: Some(approval.token),
+                approval_value: Some(ApprovalValue::from_value(approval.value)),
+                display_expiration: expiration,
+                warning_expiration: expiration,
+                method: ApprovalMethod::Approve,
+                token_field: TokenField::HideWhenMatchingContract,
+            },
+        )
+    }
+
+    fn evm(chain: Chain, context: ApprovalContext) -> Option<Self> {
+        Some(Self::new(chain, context.checksummed()?))
+    }
+
+    fn new(chain: Chain, context: ApprovalContext) -> Self {
+        let asset_address = context.token_address.clone().unwrap_or_else(|| context.contract_address.clone());
         let token_address = match context.token_field {
             TokenField::AlwaysHide => None,
-            TokenField::HideWhenMatchingContract if asset_address == contract_address => None,
-            TokenField::HideWhenMatchingContract | TokenField::ShowWhenPresent => token_address,
+            TokenField::HideWhenMatchingContract if asset_address == context.contract_address => None,
+            TokenField::HideWhenMatchingContract | TokenField::ShowWhenPresent => context.token_address,
         };
 
-        Some(Self {
+        Self {
             asset_id: AssetId::from_token(chain, &asset_address),
-            contract_address,
+            contract_address: context.contract_address,
             token_address,
-            spender_address,
+            spender_address: context.spender_address,
             method: context.method,
             approval_value: context.approval_value,
             display_expiration: context.display_expiration,
             warning_expiration: context.warning_expiration,
-        })
+        }
     }
 
-    pub(crate) fn build_simulation_result(self, warnings: Vec<SimulationWarning>) -> SimulationResult {
+    pub(crate) fn spender_address(&self) -> &str {
+        &self.spender_address
+    }
+
+    pub fn review(self, spender_is_externally_owned: bool) -> SimulationResult {
+        let warning = if spender_is_externally_owned {
+            SimulationWarning::new(SimulationSeverity::Warning, SimulationWarningType::ExternallyOwnedSpender, None)
+        } else {
+            self.primary_warning()
+        };
+        let warnings = [Some(warning), self.expiration_warning()].into_iter().flatten().collect();
+        self.build_simulation_result(warnings)
+    }
+
+    fn build_simulation_result(self, warnings: Vec<SimulationWarning>) -> SimulationResult {
         let mut result = SimulationResult::new(warnings, self.payload());
 
         if self.method.supports_value_display()
@@ -124,7 +155,7 @@ impl ApprovalRequest {
         result
     }
 
-    pub(crate) fn primary_warning(&self) -> SimulationWarning {
+    fn primary_warning(&self) -> SimulationWarning {
         let warning = match self.method {
             ApprovalMethod::Approve => SimulationWarningType::TokenApproval(SimulationWarningApproval {
                 asset_id: self.asset_id.clone(),
@@ -155,7 +186,7 @@ impl ApprovalRequest {
         }
     }
 
-    pub(crate) fn expiration_warning(&self) -> Option<SimulationWarning> {
+    fn expiration_warning(&self) -> Option<SimulationWarning> {
         let expiration = self.warning_expiration?;
         let now = unix_seconds().ok()?;
         if expiration <= now.saturating_add(EXCESSIVE_EXPIRATION_WINDOW.as_secs()) {
@@ -167,16 +198,15 @@ impl ApprovalRequest {
 
     fn payload(&self) -> Vec<SimulationPayloadField> {
         let mut payload = vec![
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, self.method.to_string(), SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Primary),
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Contract, &self.contract_address, SimulationPayloadFieldType::Address, SimulationPayloadFieldDisplay::Primary),
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Spender, &self.spender_address, SimulationPayloadFieldType::Address, SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, SimulationPayloadValue::text(self.method.to_string()), SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Contract, SimulationPayloadValue::address(&self.contract_address), SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Spender, SimulationPayloadValue::address(&self.spender_address), SimulationPayloadFieldDisplay::Primary),
         ];
 
         if let Some(token_address) = self.token_address.as_deref() {
             payload.push(SimulationPayloadField::standard(
                 SimulationPayloadFieldKind::Token,
-                token_address,
-                SimulationPayloadFieldType::Address,
+                SimulationPayloadValue::address(token_address),
                 SimulationPayloadFieldDisplay::Primary,
             ));
         }
@@ -186,8 +216,7 @@ impl ApprovalRequest {
         {
             payload.push(SimulationPayloadField::standard(
                 SimulationPayloadFieldKind::Value,
-                approval_value.display_value(),
-                SimulationPayloadFieldType::Text,
+                SimulationPayloadValue::text(approval_value.display_value()),
                 SimulationPayloadFieldDisplay::Primary,
             ));
         }
@@ -195,8 +224,7 @@ impl ApprovalRequest {
         if let Some(expiration) = self.display_expiration {
             payload.push(SimulationPayloadField::standard(
                 SimulationPayloadFieldKind::Expiration,
-                expiration.to_string(),
-                SimulationPayloadFieldType::Timestamp,
+                SimulationPayloadValue::unix_timestamp(expiration),
                 SimulationPayloadFieldDisplay::Primary,
             ));
         }
@@ -215,6 +243,17 @@ struct ApprovalContext {
     warning_expiration: Option<u64>,
     method: ApprovalMethod,
     token_field: TokenField,
+}
+
+impl ApprovalContext {
+    fn checksummed(self) -> Option<Self> {
+        Some(Self {
+            contract_address: ethereum_address_checksum(&self.contract_address).ok()?,
+            spender_address: ethereum_address_checksum(&self.spender_address).ok()?,
+            token_address: self.token_address.map(|value| ethereum_address_checksum(&value)).transpose().ok()?,
+            ..self
+        })
+    }
 }
 
 #[derive(Debug, Clone, Copy)]

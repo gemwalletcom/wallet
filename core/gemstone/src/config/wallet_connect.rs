@@ -7,7 +7,7 @@ const APP_NAME: &str = "Gem Wallet";
 const APP_DESCRIPTION: &str = "Gem Web3 Wallet";
 const APP_ICON_URL: &str = "https://gemwallet.com/images/gem-logo-256x256.png";
 
-#[derive(uniffi::Record, Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct WalletConnectConfig {
     pub chains: Vec<String>,
     pub project_id: String,

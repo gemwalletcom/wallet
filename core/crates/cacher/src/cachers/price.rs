@@ -58,10 +58,10 @@ impl PriceCacher for CacherClient {
     }
 
     async fn is_mapping_missing(&self, provider: PriceProvider, asset_id: &str) -> Result<bool, Box<dyn Error + Send + Sync>> {
-        Ok(self.get::<bool>(CacheKey::PriceMissingMapping(provider.id(), asset_id, Duration::ZERO)).await?.is_some())
+        Ok(self.get::<bool>(CacheKey::PriceMissingMapping(provider.as_ref(), asset_id, Duration::ZERO)).await?.is_some())
     }
 
     async fn set_mapping_missing(&self, provider: PriceProvider, asset_id: &str, cooldown: Duration) -> Result<(), Box<dyn Error + Send + Sync>> {
-        self.set(CacheKey::PriceMissingMapping(provider.id(), asset_id, cooldown), &true).await
+        self.set(CacheKey::PriceMissingMapping(provider.as_ref(), asset_id, cooldown), &true).await
     }
 }

@@ -1,4 +1,4 @@
-target/
+**/target/
 .git/
 .github/
 .gitignore
@@ -6,3 +6,12 @@ target/
 *.md
 Dockerfile
 docker-compose*.yml
+justfile
+**/.DS_Store
+.claude/
+.vscode/
+fuzz/
+scripts/
+skills/
+gemstone/android/
+gemstone/generated/

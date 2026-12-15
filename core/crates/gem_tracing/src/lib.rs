@@ -4,12 +4,14 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use date_time::{DateTime, SecondsFormat};
+use strum::Display;
 
 pub mod path;
 
 static ANSI: LazyLock<bool> = LazyLock::new(|| std::env::var("NO_COLOR").map_or(true, |value| value.is_empty()));
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Display)]
+#[strum(serialize_all = "UPPERCASE")]
 enum Level {
     Info,
     Warn,
@@ -17,14 +19,6 @@ enum Level {
 }
 
 impl Level {
-    fn label(self) -> &'static str {
-        match self {
-            Self::Info => " INFO",
-            Self::Warn => " WARN",
-            Self::Error => "ERROR",
-        }
-    }
-
     fn color(self) -> &'static str {
         match self {
             Self::Info => "32",
@@ -48,9 +42,9 @@ impl fmt::Display for Escaped<'_> {
 
 fn format_line(level: Level, message: &str, ansi: bool, timestamp: &str) -> String {
     if ansi {
-        format!("\x1b[2m{timestamp}\x1b[0m \x1b[{}m{}\x1b[0m {}\n", level.color(), level.label(), Escaped(message))
+        format!("\x1b[2m{timestamp}\x1b[0m \x1b[{}m{level:>5}\x1b[0m {}\n", level.color(), Escaped(message))
     } else {
-        format!("{timestamp} {} {}\n", level.label(), Escaped(message))
+        format!("{timestamp} {level:>5} {}\n", Escaped(message))
     }
 }
 

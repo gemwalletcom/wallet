@@ -45,10 +45,10 @@ impl GemWalletPreferencesService {
 
 impl GemWalletPreferencesService {
     pub fn get_perpetual_account_mode(&self, wallet_id: WalletId) -> PerpetualAccountMode {
-        match self.store.get(wallet_id, WalletPreferenceKey::PerpetualAccountMode.as_ref().to_string()).as_deref() {
-            Some("unified") => PerpetualAccountMode::Unified,
-            _ => PerpetualAccountMode::Standard,
-        }
+        self.store
+            .get(wallet_id, WalletPreferenceKey::PerpetualAccountMode.as_ref().to_string())
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(PerpetualAccountMode::Standard)
     }
 
     pub fn get_assets_timestamp(&self, wallet_id: WalletId) -> u64 {
@@ -121,11 +121,7 @@ impl GemWalletPreferencesService {
     }
 
     pub fn set_perpetual_account_mode(&self, wallet_id: WalletId, mode: PerpetualAccountMode) -> Result<(), GemServiceError> {
-        let value = match mode {
-            PerpetualAccountMode::Standard => "standard",
-            PerpetualAccountMode::Unified => "unified",
-        };
-        self.set_value(wallet_id, WalletPreferenceKey::PerpetualAccountMode.as_ref().to_string(), value.to_string())
+        self.set_value(wallet_id, WalletPreferenceKey::PerpetualAccountMode.as_ref().to_string(), mode.as_ref().to_string())
     }
 
     fn get_timestamp(&self, wallet_id: WalletId, key: WalletPreferenceKey) -> u64 {

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::notification::PushNotification;
-use primitives::{Device, Platform};
+use primitives::{Chain, Device, Platform};
 
 const DEFAULT_SOUND: &str = "default";
 
@@ -19,6 +19,8 @@ pub struct GorushNotification {
     pub topic: Option<String>,
     pub data: PushNotification,
     pub device_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chain: Option<Chain>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dry_run: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -42,6 +44,7 @@ impl GorushNotification {
             topic: None,
             data,
             device_id: device.id,
+            chain: None,
             dry_run: None,
             sound,
         })
@@ -59,6 +62,7 @@ impl GorushNotification {
                 data: None,
             },
             device_id: String::new(),
+            chain: None,
             dry_run: Some(true),
             sound: None,
         }
@@ -66,6 +70,11 @@ impl GorushNotification {
 
     pub fn with_topic(mut self, topic: Option<String>) -> Self {
         self.topic = topic;
+        self
+    }
+
+    pub fn with_chain(mut self, chain: Chain) -> Self {
+        self.chain = Some(chain);
         self
     }
 }

@@ -9,7 +9,6 @@ import com.gemwallet.android.testkit.mockGemAssetBalance
 import com.gemwallet.android.testkit.mockGemConfirmFee
 import com.gemwallet.android.testkit.mockGemConfirmHeader
 import com.gemwallet.android.testkit.mockGemConfirmLoad
-import com.gemwallet.android.testkit.mockGemConfirmLoadOptions
 import com.gemwallet.android.testkit.mockGemConfirmMetadata
 import com.gemwallet.android.testkit.mockGemConfirmScreen
 import com.gemwallet.android.testkit.mockGemConfirmSimulationState
@@ -27,6 +26,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -65,8 +65,8 @@ class ConfirmTransferViewModelRetryTest {
     private val asset = mockHyperCoreBtc()
     private val account = mockAccount(chain = Chain.HyperCore)
     private val confirmation = mockk<GemConfirmation> {
-        every { rowContents(any()) } returns emptyList()
         every { networkFeeScreen(any()) } returns null
+        every { changeFee(any()) } returns true
     }.stubViewState()
 
     private val perpetualTransfer = mockGemTransferData(
@@ -92,21 +92,21 @@ class ConfirmTransferViewModelRetryTest {
         val viewModel = viewModel(perpetualTransfer)
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { confirmation.load(any()) }
+        coVerify(exactly = 1) { confirmation.load() }
         assertEquals(GemConfirmPhase.FAILED, viewModel.screen.value.phase)
 
         viewModel.confirm { _, _ -> fail("a failed load retries without authentication") }
         advanceUntilIdle()
 
-        coVerify(exactly = 2) { confirmation.load(any()) }
+        coVerify(exactly = 2) { confirmation.load() }
         assertEquals(GemConfirmPhase.READY, viewModel.screen.value.phase)
 
         viewModel.changeFeePriority(FeePriority.Fast)
         advanceUntilIdle()
         viewModel.load()
         advanceUntilIdle()
-        coVerify(exactly = 4) { confirmation.load(any()) }
-        coVerify(exactly = 2) { confirmation.load(match { it.feeSelection == GemConfirmFeeSelection.Priority(FeePriority.Fast.toGem()) }) }
+        coVerify(exactly = 4) { confirmation.load() }
+        verify(exactly = 1) { confirmation.changeFee(GemConfirmFeeSelection.Priority(FeePriority.Fast.toGem())) }
     }
 
     @Test
@@ -122,7 +122,7 @@ class ConfirmTransferViewModelRetryTest {
         assertNotNull(viewModel.executeErrorText.value)
         assertEquals(GemConfirmPhase.READY, viewModel.screen.value.phase)
         assertEquals(GemConfirmAction.EXECUTE, viewModel.screen.value.action())
-        coVerify(exactly = 2) { confirmation.load(any()) }
+        coVerify(exactly = 2) { confirmation.load() }
 
         viewModel.dismissExecuteError()
         viewModel.confirm { _, onSuccess -> onSuccess() }
@@ -130,7 +130,7 @@ class ConfirmTransferViewModelRetryTest {
 
         assertNotNull(viewModel.executeErrorText.value)
         coVerify(exactly = 2) { confirmation.submit() }
-        coVerify(exactly = 2) { confirmation.load(any()) }
+        coVerify(exactly = 2) { confirmation.load() }
     }
 
     @Test
@@ -176,7 +176,6 @@ class ConfirmTransferViewModelRetryTest {
         every { confirmation.errorInfo(any()) } returns null
         every { confirm.confirmService.confirmation(any(), transfer, any()) } returns confirmation
         every { confirmation.screen() } returns mockGemConfirmScreen()
-        every { confirmation.loadOptions() } returns mockGemConfirmLoadOptions()
         every { confirmation.header(any()) } returns mockGemConfirmHeader()
         coEvery { confirmation.state() } returns
             mockGemConfirmLoad(
@@ -187,7 +186,7 @@ class ConfirmTransferViewModelRetryTest {
                 simulation = mockGemConfirmSimulationState(chain = asset.id.chain.string),
             )
         var calls = 0
-        coEvery { confirmation.load(any()) } answers {
+        coEvery { confirmation.load() } answers {
             calls += 1
             if (calls == 1) {
                 throw IllegalStateException("preload failed")

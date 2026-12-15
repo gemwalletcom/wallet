@@ -42,7 +42,11 @@ pub struct TransactionSwapMetadata {
 
 impl TransactionSwapMetadata {
     pub fn new(from_asset: AssetId, from_value: BigUint, to_asset: AssetId, to_value: BigUint, provider: SwapProvider) -> Self {
-        Self::from_provider_id(from_asset, from_value, to_asset, to_value, Some(provider.id().to_string()))
+        Self::from_provider_id(from_asset, from_value, to_asset, to_value, Some(provider.as_ref().to_string()))
+    }
+
+    pub fn swap_provider(&self) -> Option<SwapProvider> {
+        self.provider.as_deref()?.parse().ok()
     }
 
     pub fn with_referral_fee(self, referral_fee: Option<TransactionSwapReferralFee>) -> Self {
@@ -148,6 +152,24 @@ impl TransactionAssetTransfersMetadata {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_swap_provider() {
+        let swap = |provider: Option<&str>| {
+            TransactionSwapMetadata::from_provider_id(
+                AssetId::from_chain(crate::Chain::Ethereum),
+                BigUint::from(1u8),
+                AssetId::from_chain(crate::Chain::Ethereum),
+                BigUint::from(1u8),
+                provider.map(str::to_string),
+            )
+        };
+
+        assert_eq!(swap(Some("across")).swap_provider(), Some(SwapProvider::Across));
+        assert_eq!(swap(Some("cetus_aggregator")).swap_provider(), Some(SwapProvider::CetusClmm));
+        assert_eq!(swap(Some("not_a_provider")).swap_provider(), None);
+        assert_eq!(swap(None).swap_provider(), None);
+    }
 
     #[test]
     fn test_nft_transfer_metadata_serialization() {

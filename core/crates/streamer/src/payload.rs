@@ -231,7 +231,7 @@ impl FiatWebhookPayload {
 
 impl fmt::Display for FiatWebhookPayload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "provider: {}", self.provider.id())
+        write!(f, "provider: {}", self.provider.as_ref())
     }
 }
 
@@ -287,6 +287,7 @@ mod tests {
                 data: None,
             },
             device_id: device_id.to_string(),
+            chain: None,
             dry_run: None,
             sound: None,
         }

@@ -19,6 +19,7 @@ use crate::worker::runtime::WorkerRuntime;
 use gem_tracing::{error_with_fields, info_with_fields};
 use job_runner::JobHandle;
 use services::Services;
+use services::notifications::PushMetrics;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 use streamer::{Backoff, ConsumerStatusReporter};
@@ -184,7 +185,8 @@ async fn run_consumer_services(settings: settings::Settings, services: &[Consume
     let signal_handle = shutdown::spawn_signal_handler(shutdown_sender);
 
     let consumer_metrics = Arc::new(metrics::consumer::ConsumerMetrics::new());
-    let composite = Arc::new(metrics::Metrics::new(vec![consumer_metrics.clone()]));
+    let notification_metrics = Arc::new(metrics::notifications::NotificationMetrics::default());
+    let composite = Arc::new(metrics::Metrics::new(vec![consumer_metrics.clone(), notification_metrics.clone()]));
     let (health_state, server) = health::spawn_server(composite, bind_address(&settings), serve_config(&settings, settings.consumer.shutdown.timeout), shutdown.clone());
     let reporter: Arc<dyn ConsumerStatusReporter> = Arc::new(ConsumerReporter::new(consumer_metrics));
     let failures = Arc::new(Mutex::new(Vec::new()));
@@ -198,6 +200,7 @@ async fn run_consumer_services(settings: settings::Settings, services: &[Consume
             let svc_name = svc.name();
             let settings = settings.clone();
             let reporter = reporter.clone();
+            let notification_metrics = notification_metrics.clone();
             let shutdown = shutdown.clone();
             let failures = failures.clone();
             let options = options.clone();
@@ -209,7 +212,7 @@ async fn run_consumer_services(settings: settings::Settings, services: &[Consume
                         break;
                     }
                     let started = Instant::now();
-                    match run_consumer((*settings.as_ref()).clone(), svc, shutdown.clone(), reporter.clone(), options.clone()).await {
+                    match run_consumer((*settings.as_ref()).clone(), svc, shutdown.clone(), reporter.clone(), notification_metrics.clone(), options.clone()).await {
                         Ok(_) => {
                             info_with_fields!("consumer stopped", consumer = svc_name, status = "ok");
                             break;
@@ -248,11 +251,18 @@ async fn run_consumer_services(settings: settings::Settings, services: &[Consume
     }
 }
 
-async fn run_consumer(settings: settings::Settings, service: ConsumerService, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>, options: ConsumerOptions) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+async fn run_consumer(
+    settings: settings::Settings,
+    service: ConsumerService,
+    shutdown: ShutdownReceiver,
+    reporter: Arc<dyn ConsumerStatusReporter>,
+    notification_metrics: Arc<dyn PushMetrics>,
+    options: ConsumerOptions,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     match service {
         ConsumerService::Store => consumers::run_consumer_store(settings, shutdown, reporter).await,
         ConsumerService::Indexer(indexer) => consumers::run_consumer_indexer(settings, indexer, shutdown, reporter, options.indexer).await,
-        ConsumerService::Notifications => consumers::notifications::run(settings, shutdown, reporter).await,
+        ConsumerService::Notifications => consumers::notifications::run(settings, shutdown, reporter, notification_metrics).await,
         ConsumerService::Rewards => consumers::run_consumer_rewards(settings, shutdown, reporter).await,
         ConsumerService::Support => consumers::run_consumer_support(settings, shutdown, reporter).await,
         ConsumerService::Fiat => consumers::run_consumer_fiat(settings, shutdown, reporter).await,

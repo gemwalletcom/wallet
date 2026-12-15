@@ -163,7 +163,7 @@ impl GemSwapper {
         for (provider, result) in quote_results {
             match result {
                 Ok(quote) => quotes.push(quote),
-                Err(error) => errors.push(SwapQuoteError::new(Some(provider.id().to_string()), error)),
+                Err(error) => errors.push(SwapQuoteError::new(Some(provider.as_ref().to_string()), error)),
             }
         }
         Ok(SwapQuotes {
@@ -340,9 +340,13 @@ mod tests {
         let providers: BTreeSet<_> = result.errors.iter().map(|e| e.provider.clone().unwrap()).collect();
         assert_eq!(
             providers,
-            BTreeSet::from([SwapperProvider::UniswapV3.id().to_string(), SwapperProvider::PancakeswapV3.id().to_string(), SwapperProvider::Jupiter.id().to_string(),])
+            BTreeSet::from([
+                SwapperProvider::UniswapV3.as_ref().to_string(),
+                SwapperProvider::PancakeswapV3.as_ref().to_string(),
+                SwapperProvider::Jupiter.as_ref().to_string(),
+            ])
         );
-        let pancake_error = result.errors.iter().find(|e| e.provider.as_deref() == Some(SwapperProvider::PancakeswapV3.id())).unwrap();
+        let pancake_error = result.errors.iter().find(|e| e.provider.as_deref() == Some(SwapperProvider::PancakeswapV3.as_ref())).unwrap();
         assert!(pancake_error.error.to_string().contains("1264000"));
     }
 
@@ -542,7 +546,7 @@ mod swap_integration_tests {
             let started = Instant::now();
             provider.preload_routes(&request.from_asset.asset_id(), &request.to_asset.asset_id()).await;
             let outcome = provider.get_quote(request).await;
-            (provider.provider().id.id().to_string(), started.elapsed().as_millis(), outcome.is_ok())
+            (provider.provider().id.as_ref().to_string(), started.elapsed().as_millis(), outcome.is_ok())
         });
 
         let started = Instant::now();

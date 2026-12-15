@@ -1,5 +1,3 @@
-use std::str::FromStr;
-
 use strum::IntoEnumIterator;
 
 use number_formatter::{BigNumberFormatter, ValueStyle};
@@ -31,7 +29,7 @@ use crate::services::perpetual::rules as perpetual_rules;
 use crate::services::swap::model::GemSwapRate;
 use crate::services::swap::rules as swap_rules;
 use crate::services::transfer::GemRecipient;
-use swapper::{ProviderType as SwapperProviderType, SwapperProvider};
+use swapper::ProviderType as SwapperProviderType;
 
 fn transaction_filter(transaction_type: &TransactionType) -> GemTransactionFilter {
     match transaction_type {
@@ -717,11 +715,7 @@ pub fn header_kind(transaction: &Transaction) -> GemTransactionHeaderKind {
 pub fn details(extended: &TransactionExtended, wallet_type: WalletType) -> GemTransactionDetails {
     let transaction = &extended.transaction;
     let swap_metadata = (transaction.transaction_type == TransactionType::Swap).then(|| transaction.swap_metadata()).flatten();
-    let provider = swap_metadata
-        .as_ref()
-        .and_then(|metadata| metadata.provider.as_deref())
-        .and_then(|id| SwapperProvider::from_str(id).ok())
-        .map(SwapperProviderType::new);
+    let provider = swap_metadata.as_ref().and_then(TransactionSwapMetadata::swap_provider).map(SwapperProviderType::new);
     let swap_progress = swap_progress(extended, swap_metadata.as_ref(), provider.as_ref());
     let perpetual = transaction.perpetual_metadata();
     GemTransactionDetails {

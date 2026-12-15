@@ -7,9 +7,14 @@ pub mod store;
 pub mod support;
 
 use std::error::Error;
+use std::fmt::{Debug, Display};
+use std::sync::Arc;
 
+use serde::de::DeserializeOwned;
+use services::Services;
 use settings::Settings;
-use streamer::{ConsumerConfig, QueueName, Retry, ShutdownReceiver, StreamConnection, StreamReader, StreamReaderConfig};
+use streamer::consumer::MessageConsumer;
+use streamer::{ConsumerConfig, ConsumerStatusReporter, QueueName, Retry, ShutdownReceiver, StreamConnection, StreamReader, StreamReaderConfig, run_consumer};
 
 pub use fiat::run_consumer_fiat;
 pub use indexer::run_consumer_indexer;
@@ -48,4 +53,15 @@ pub(crate) async fn reader_for_queue(settings: &Settings, queue: &QueueName, shu
     let config = reader_config(&settings.rabbitmq, name.clone());
     let reader = StreamReader::new(config, shutdown).await?.ok_or("shutdown during connect")?;
     Ok((name, reader))
+}
+
+pub(crate) async fn run_queue<P, C, R>(services: &Services, queue: QueueName, consumer: C, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>>
+where
+    P: DeserializeOwned + Debug + Display + Send + 'static,
+    C: MessageConsumer<P, R> + Send + 'static,
+    R: Debug,
+{
+    let settings = services.settings();
+    let (name, reader) = reader_for_queue(&settings, &queue, &shutdown).await?;
+    run_consumer::<P, C, R>(&name, reader, queue, None, consumer, consumer_config(&settings.consumer), shutdown, reporter).await
 }

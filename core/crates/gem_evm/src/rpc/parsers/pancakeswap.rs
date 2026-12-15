@@ -106,7 +106,7 @@ mod tests {
         assert_eq!(swap_tx.to, "0xBA4D1d35bCe0e8F28E5a3403e7a0b996c5d50AC4");
         assert_eq!(swap_tx.contract.unwrap(), "0x1A0A18AC4BECDDbd6389559687d1A73d8927E416");
         assert_eq!(swap_tx.fee_asset_id, AssetId::from_chain(Chain::SmartChain));
-        assert_eq!(metadata.provider, Some(SwapProvider::PancakeswapV3.id().to_string()));
+        assert_eq!(metadata.provider, Some(SwapProvider::PancakeswapV3.as_ref().to_string()));
         assert_eq!(metadata.from_asset, AssetId::from_token(Chain::SmartChain, "0x55d398326f99059fF775485246999027B3197955"));
         assert_eq!(metadata.from_value, BigUint::parse_bytes(b"2000000000000000000", 10).unwrap());
         assert_eq!(metadata.to_asset, AssetId::from_token(Chain::SmartChain, "0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82"));
@@ -123,7 +123,7 @@ mod tests {
 
         assert_eq!(swap_tx.transaction_type, TransactionType::Swap);
         assert_eq!(swap_tx.state, TransactionState::Confirmed);
-        assert_eq!(metadata.provider, Some(SwapProvider::PancakeswapV3.id().to_string()));
+        assert_eq!(metadata.provider, Some(SwapProvider::PancakeswapV3.as_ref().to_string()));
         assert_eq!(metadata.from_asset, AssetId::from_chain(Chain::SmartChain));
         assert_eq!(metadata.from_value, BigUint::from(500000000000000000u64));
         assert_eq!(metadata.to_asset, AssetId::from_token(Chain::SmartChain, "0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82"));

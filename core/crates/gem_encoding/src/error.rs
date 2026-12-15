@@ -1,11 +1,14 @@
 use std::fmt;
 
+use strum::Display;
+
 #[derive(Debug)]
 pub enum EncodingError {
     Invalid(EncodingType, String),
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Display)]
+#[strum(serialize_all = "lowercase")]
 pub enum EncodingType {
     Base32,
     Base58,
@@ -17,17 +20,6 @@ impl fmt::Display for EncodingError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Invalid(encoding, msg) => write!(f, "invalid {encoding}: {msg}"),
-        }
-    }
-}
-
-impl fmt::Display for EncodingType {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Base32 => write!(f, "base32"),
-            Self::Base58 => write!(f, "base58"),
-            Self::Base64 => write!(f, "base64"),
-            Self::Hex => write!(f, "hex"),
         }
     }
 }

@@ -6,8 +6,7 @@ use futures::future::BoxFuture;
 use job_runner::{JobContext, JobHandle, ShutdownReceiver};
 use prices::PriceProvider;
 use primitives::ChartTimeframe;
-use services::PriceJobs;
-use services::prices::{ChartsHistoryConfig, PricesUpdater};
+use services::prices::{ChartsHistoryConfig, PriceJobs, PricesUpdater};
 
 use crate::model::WorkerService;
 use crate::worker::context::WorkerContext;

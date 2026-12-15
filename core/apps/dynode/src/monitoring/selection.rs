@@ -116,7 +116,7 @@ mod tests {
         let result = NodeSelectionPolicy::select_node(&Url::mock("https://a"), &configured, None).unwrap();
 
         assert_eq!(result.observation.url, Url::mock("https://c"));
-        assert_eq!(result.reason.metric_reason(), "request_failures");
+        assert_eq!(result.reason.to_string(), "request_failures");
     }
 
     #[test]

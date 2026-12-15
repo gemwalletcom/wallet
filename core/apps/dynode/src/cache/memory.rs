@@ -124,8 +124,8 @@ mod tests {
     use reqwest::header::{CONTENT_TYPE, HeaderMap, HeaderValue};
 
     use super::*;
+    use crate::cache::CacheStatus;
     use crate::config::MemoryConfig;
-    use crate::proxy::CacheStatus;
     use crate::proxy::constants::JSON_CONTENT_TYPE;
 
     #[test]
@@ -146,7 +146,7 @@ mod tests {
                     (CONTENT_TYPE, HeaderValue::from_static(JSON_CONTENT_TYPE)),
                     ("x-request-id".parse().unwrap(), HeaderValue::from_static(request_id)),
                     ("x-upstream-latency".parse().unwrap(), HeaderValue::from_static(expected_latency)),
-                    ("x-cache".parse().unwrap(), HeaderValue::from_static("HIT")),
+                    ("x-cache".parse().unwrap(), HeaderValue::from_static("hit")),
                 ])
             );
         }

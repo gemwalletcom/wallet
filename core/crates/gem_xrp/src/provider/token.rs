@@ -4,9 +4,10 @@ use primitives::hex;
 use std::error::Error;
 
 use crate::XRP_DEFAULT_ASSET_DECIMALS;
+use crate::address::XrpAddress;
 use crate::rpc::XrpClient;
 use gem_client::Client;
-use primitives::{Asset, AssetId, AssetType};
+use primitives::{Address as AddressTrait, Asset, AssetId, AssetType};
 
 #[async_trait]
 impl<C: Client + Clone> ChainToken for XrpClient<C> {
@@ -31,6 +32,6 @@ impl<C: Client + Clone> ChainToken for XrpClient<C> {
     }
 
     fn get_is_token_address(&self, token_id: &str) -> bool {
-        token_id.len() == 34 && token_id.starts_with('r')
+        XrpAddress::is_valid(token_id)
     }
 }

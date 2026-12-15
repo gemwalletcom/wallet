@@ -1,5 +1,6 @@
 pub mod consumer;
 pub mod job;
+pub mod notifications;
 pub mod parser;
 pub mod transactions;
 

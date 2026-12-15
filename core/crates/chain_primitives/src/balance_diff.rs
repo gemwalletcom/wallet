@@ -38,7 +38,7 @@ impl SwapMapper {
             from_value,
             received_diff.asset_id.clone(),
             to_value,
-            provider.map(|provider| provider.id().to_string()),
+            provider.map(|provider| provider.as_ref().to_string()),
         ))
     }
 
@@ -89,7 +89,7 @@ mod tests {
         assert_eq!(swap.from_value, BigUint::from(4000u64));
         assert_eq!(swap.to_asset, token_asset);
         assert_eq!(swap.to_value, BigUint::from(100u64));
-        assert_eq!(swap.provider, Some(SwapProvider::UniswapV3.id().to_string()));
+        assert_eq!(swap.provider, Some(SwapProvider::UniswapV3.as_ref().to_string()));
     }
 
     #[test]

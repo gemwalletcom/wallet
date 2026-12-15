@@ -40,7 +40,7 @@ pub fn swap_provider_with_vault_addresses(transaction: &Transaction, deposit_add
 pub fn in_transit_swap_provider(transaction: &Transaction, deposit_addresses: &DepositAddressMap) -> Option<SwapperProvider> {
     transaction
         .swap_metadata()
-        .and_then(|metadata| metadata.provider?.parse::<SwapperProvider>().ok())
+        .and_then(|metadata| metadata.swap_provider())
         .or_else(|| deposit_addresses.get(&transaction.id.to_string()).copied())
         .or_else(|| deposit_address_provider(transaction, deposit_addresses))
 }

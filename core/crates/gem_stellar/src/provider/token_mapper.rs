@@ -1,6 +1,23 @@
-use crate::constants::STELLAR_DECIMALS;
+use crate::constants::{ED25519_PUBLIC_KEY_VERSION, STELLAR_DECIMALS};
 use crate::models::common::StellarAsset;
+use gem_encoding::decode_strkey;
 use primitives::{Asset, AssetId, AssetType, Chain};
+
+pub fn map_is_token_address(token_id: &str) -> bool {
+    match AssetId::decode_token_id(token_id).as_slice() {
+        [issuer] => is_account(issuer),
+        [issuer, code] => is_account(issuer) && is_asset_code(code),
+        _ => false,
+    }
+}
+
+fn is_account(address: &str) -> bool {
+    decode_strkey(address, ED25519_PUBLIC_KEY_VERSION).is_ok()
+}
+
+fn is_asset_code(code: &str) -> bool {
+    (1..=12).contains(&code.len()) && code.bytes().all(|byte| byte.is_ascii_alphanumeric())
+}
 
 pub fn map_token_data(asset: &StellarAsset, token_id: String, chain: Chain) -> Asset {
     Asset {
@@ -16,6 +33,21 @@ pub fn map_token_data(asset: &StellarAsset, token_id: String, chain: Chain) -> A
 mod tests {
     use super::*;
     use primitives::asset_constants::STELLAR_USDC_TOKEN_ID;
+
+    #[test]
+    fn test_map_is_token_address() {
+        let (issuer, _) = STELLAR_USDC_TOKEN_ID.split_once("::").unwrap();
+
+        assert!(map_is_token_address(STELLAR_USDC_TOKEN_ID));
+        assert!(map_is_token_address(issuer));
+        assert!(!map_is_token_address(&format!("{issuer}::")));
+        assert!(!map_is_token_address(&format!("{issuer}::USDC::USDC")));
+        assert!(!map_is_token_address(&format!("{issuer}::USDC-1")));
+        assert!(!map_is_token_address(&format!("{issuer}::ABCDEFGHIJKLM")));
+        assert!(!map_is_token_address(&STELLAR_USDC_TOKEN_ID.replacen('A', "B", 1)));
+        assert!(!map_is_token_address(&format!("{issuer}EXTRA")));
+        assert!(!map_is_token_address("invalid"));
+    }
 
     #[test]
     fn test_map_token_data() {

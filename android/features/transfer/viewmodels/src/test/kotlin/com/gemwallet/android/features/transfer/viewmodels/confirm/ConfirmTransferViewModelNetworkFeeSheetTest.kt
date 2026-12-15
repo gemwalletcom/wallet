@@ -10,7 +10,6 @@ import com.gemwallet.android.testkit.mockGemAssetBalance
 import com.gemwallet.android.testkit.mockGemConfirmFee
 import com.gemwallet.android.testkit.mockGemConfirmHeader
 import com.gemwallet.android.testkit.mockGemConfirmLoad
-import com.gemwallet.android.testkit.mockGemConfirmLoadOptions
 import com.gemwallet.android.testkit.mockGemConfirmMetadata
 import com.gemwallet.android.testkit.mockGemConfirmScreen
 import com.gemwallet.android.testkit.mockGemConfirmSimulationState
@@ -56,7 +55,6 @@ class ConfirmTransferViewModelNetworkFeeSheetTest {
     private val payAsset = mockAsset(id = mockAssetId(chain = Chain.Solana, tokenId = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), name = "USD Coin", symbol = "USDC", decimals = 6u, type = AssetType.SPL)
     private val account = mockAccount(chain = Chain.Solana)
     private val confirmation = mockk<GemConfirmation> {
-        every { rowContents(any()) } returns emptyList()
         every { networkFeeScreen(any()) } returns null
     }.stubViewState()
 
@@ -151,7 +149,6 @@ class ConfirmTransferViewModelNetworkFeeSheetTest {
         every { confirmation.errorInfo(any()) } answers { confirmErrorInfo(firstArg(), emptyList(), Currency.USD.toGem(), asset.id.toIdentifier(), asset.id.toIdentifier()) }
         every { confirm.confirmService.confirmation(any(), transfer, any()) } returns confirmation
         every { confirmation.screen() } returns mockGemConfirmScreen()
-        every { confirmation.loadOptions() } returns mockGemConfirmLoadOptions()
         every { confirmation.header(any()) } returns mockGemConfirmHeader()
         coEvery { confirmation.state() } returns
             mockGemConfirmLoad(
@@ -161,7 +158,7 @@ class ConfirmTransferViewModelNetworkFeeSheetTest {
                 metadata = mockGemConfirmMetadata(assetBalance = mockGemAssetBalance(assetId = asset.id.toIdentifier(), isActive = true), feeAssetBalance = mockGemAssetBalance(assetId = asset.id.toIdentifier(), isActive = true)),
                 simulation = mockGemConfirmSimulationState(chain = asset.id.chain.string),
             )
-        coEvery { confirmation.load(any()) } answers { load() }
+        coEvery { confirmation.load() } answers { load() }
         return confirm.viewModel(transfer)
     }
 }

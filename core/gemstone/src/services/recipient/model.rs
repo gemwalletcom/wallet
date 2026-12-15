@@ -1,4 +1,5 @@
 use primitives::{Asset, Chain, ChainAsset, NFTAsset};
+use strum::Display;
 
 use crate::payment::GemPaymentRecipient;
 use crate::services::name::GemNameRecordState;
@@ -16,19 +17,12 @@ pub enum GemRecipientErrorDisplay {
     InvalidAddress { network: String },
 }
 
-#[derive(Debug, Clone, PartialEq, uniffi::Error)]
+#[derive(Debug, Clone, PartialEq, uniffi::Error, Display)]
 pub enum GemRecipientError {
+    #[strum(to_string = "invalid recipient address")]
     InvalidAddress { chain: Chain },
+    #[strum(to_string = "name record does not match the input")]
     NameRecordMismatch { chain: Chain },
-}
-
-impl std::fmt::Display for GemRecipientError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::InvalidAddress { .. } => write!(f, "invalid recipient address"),
-            Self::NameRecordMismatch { .. } => write!(f, "name record does not match the input"),
-        }
-    }
 }
 
 impl std::error::Error for GemRecipientError {}

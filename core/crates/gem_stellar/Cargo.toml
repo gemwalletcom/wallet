@@ -5,7 +5,7 @@ edition = { workspace = true }
 
 [features]
 default = []
-rpc = ["dep:number_formatter", "dep:async-trait", "dep:chain_traits", "dep:futures", "dep:gem_client"]
+rpc = ["dep:number_formatter", "dep:async-trait", "dep:chain_traits", "dep:futures", "dep:gem_client", "dep:gem_encoding"]
 signer = ["dep:gem_encoding", "dep:gem_hash", "dep:num-traits", "dep:signer"]
 chain_integration_tests = ["rpc"]
 

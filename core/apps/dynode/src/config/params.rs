@@ -3,6 +3,7 @@ use serde_json::{Map, Value};
 use url::form_urlencoded;
 
 use super::format::{Formats, format_name};
+use super::refusal::{At, Expected, Mismatch};
 
 const ANY_VALUE: &str = "*";
 
@@ -11,23 +12,26 @@ const ANY_VALUE: &str = "*";
 pub struct ParamsPattern(Value);
 
 impl ParamsPattern {
-    pub fn matches(&self, params: &Value, formats: &Formats) -> bool {
-        params.is_null() || value_matches(&self.0, params, formats)
+    pub fn check(&self, params: &Value, formats: &Formats) -> Result<(), Mismatch> {
+        if params.is_null() {
+            return Ok(());
+        }
+        check_value(&self.0, params, formats, At::Root("params"))
     }
 
-    pub fn matches_request(&self, query: Option<&str>, body: &[u8], formats: &Formats) -> bool {
+    pub fn check_request(&self, query: Option<&str>, body: &[u8], formats: &Formats) -> Result<(), Mismatch> {
         let Value::Object(allowed) = &self.0 else {
-            return false;
+            return Err(At::Root("params").mismatch(Expected::Object));
         };
         let Some(body) = body_params(body) else {
-            return false;
+            return Err(At::Root("body").mismatch(Expected::Object));
         };
-        query
-            .into_iter()
-            .flat_map(|query| form_urlencoded::parse(query.as_bytes()))
-            .map(|(name, value)| (name.into_owned(), Value::String(value.into_owned())))
-            .chain(body)
-            .all(|(name, value)| allowed.get(&name).is_some_and(|pattern| value_matches(pattern, &value, formats)))
+        let query_root = At::Root("query");
+        for (name, value) in query.into_iter().flat_map(|query| form_urlencoded::parse(query.as_bytes())) {
+            check_field(allowed, &name, &Value::String(value.into_owned()), formats, At::Key(&query_root, &name))?;
+        }
+        let body_root = At::Root("body");
+        body.iter().try_for_each(|(name, value)| check_field(allowed, name, value, formats, At::Key(&body_root, name)))
     }
 }
 
@@ -41,15 +45,27 @@ fn body_params(body: &[u8]) -> Option<Map<String, Value>> {
     }
 }
 
-fn value_matches(pattern: &Value, value: &Value, formats: &Formats) -> bool {
-    match (pattern, value) {
-        (Value::String(any), _) if any == ANY_VALUE => true,
-        (Value::String(pattern), Value::String(value)) if let Some(name) = format_name(pattern) => formats.matches(name, value),
-        (Value::Object(allowed), Value::Object(values)) => values.iter().all(|(name, value)| allowed.get(name).is_some_and(|pattern| value_matches(pattern, value, formats))),
-        (Value::Array(allowed), Value::Array(values)) => values.len() <= allowed.len() && values.iter().zip(allowed).all(|(value, pattern)| value_matches(pattern, value, formats)),
-        (Value::Bool(_) | Value::Number(_) | Value::Null, Value::String(text)) => serde_json::from_str::<Value>(text).is_ok_and(|value| &value == pattern),
-        _ => pattern == value,
+fn check_field(allowed: &Map<String, Value>, name: &str, value: &Value, formats: &Formats, at: At) -> Result<(), Mismatch> {
+    match allowed.get(name) {
+        Some(pattern) => check_value(pattern, value, formats, at),
+        None => Err(at.mismatch(Expected::Absent)),
     }
+}
+
+fn check_value(pattern: &Value, value: &Value, formats: &Formats, at: At) -> Result<(), Mismatch> {
+    match (pattern, value) {
+        (Value::String(any), _) if any == ANY_VALUE => Ok(()),
+        (Value::String(pattern), value) if let Some(name) = format_name(pattern) => expect(value.as_str().is_some_and(|value| formats.matches(name, value)), at, || Expected::Format(name.to_string())),
+        (Value::Object(allowed), Value::Object(values)) => values.iter().try_for_each(|(name, value)| check_field(allowed, name, value, formats, At::Key(&at, name))),
+        (Value::Array(allowed), Value::Array(values)) if values.len() > allowed.len() => Err(at.mismatch(Expected::Values(allowed.len()))),
+        (Value::Array(allowed), Value::Array(values)) => values.iter().zip(allowed).enumerate().try_for_each(|(index, (value, pattern))| check_value(pattern, value, formats, At::Index(&at, index))),
+        (Value::Bool(_) | Value::Number(_) | Value::Null, Value::String(text)) => expect(serde_json::from_str::<Value>(text).is_ok_and(|value| &value == pattern), at, || Expected::pattern(pattern)),
+        _ => expect(pattern == value, at, || Expected::pattern(pattern)),
+    }
+}
+
+fn expect(matches: bool, at: At, expected: impl FnOnce() -> Expected) -> Result<(), Mismatch> {
+    if matches { Ok(()) } else { Err(at.mismatch(expected())) }
 }
 
 #[cfg(test)]
@@ -81,14 +97,14 @@ mod tests {
         let receipt = pattern(json!(["{hash}"]));
         let balance = pattern(json!(["{address}", "latest"]));
 
-        assert!(receipt.matches(&json!([HASH]), &formats));
-        assert!(!receipt.matches(&json!(["mvp-fantom-4E84D2BC-2ADF-4AAA-8DDD-69B959EF9551"]), &formats));
-        assert!(!receipt.matches(&json!([HASH, "latest"]), &formats));
-        assert!(!receipt.matches(&json!([HASH]), Formats::none()));
-        assert!(balance.matches(&json!([ADDRESS, "latest"]), &formats));
-        assert!(!balance.matches(&json!([ADDRESS, "pending"]), &formats));
-        assert!(!balance.matches(&json!([ADDRESS, 26]), &formats));
-        assert!(!balance.matches(&json!([HASH, "latest"]), &formats));
+        assert!(receipt.check(&json!([HASH]), &formats).is_ok());
+        assert!(receipt.check(&json!(["mvp-fantom-4E84D2BC-2ADF-4AAA-8DDD-69B959EF9551"]), &formats).is_err());
+        assert!(receipt.check(&json!([HASH, "latest"]), &formats).is_err());
+        assert!(receipt.check(&json!([HASH]), Formats::none()).is_err());
+        assert!(balance.check(&json!([ADDRESS, "latest"]), &formats).is_ok());
+        assert!(balance.check(&json!([ADDRESS, "pending"]), &formats).is_err());
+        assert!(balance.check(&json!([ADDRESS, 26]), &formats).is_err());
+        assert!(balance.check(&json!([HASH, "latest"]), &formats).is_err());
     }
 
     #[test]
@@ -96,46 +112,73 @@ mod tests {
         let formats = evm_formats();
         let call = pattern(json!([{ "to": "{address}", "value": "{number}", "data": "{data}" }, "latest", "*"]));
 
-        assert!(call.matches(&json!([{ "to": ADDRESS, "data": "0x" }, "latest", { ADDRESS: { "balance": "0x2a" } }]), &formats));
-        assert!(!call.matches(&json!([{ "to": ADDRESS, "input": "0xabcd" }, "latest"]), &formats));
-        assert!(!call.matches(&json!([{ "to": HASH }, "latest"]), &formats));
+        assert!(call.check(&json!([{ "to": ADDRESS, "data": "0x" }, "latest", { ADDRESS: { "balance": "0x2a" } }]), &formats).is_ok());
+        assert!(call.check(&json!([{ "to": ADDRESS, "input": "0xabcd" }, "latest"]), &formats).is_err());
+        assert!(call.check(&json!([{ "to": HASH }, "latest"]), &formats).is_err());
     }
 
     #[test]
     fn test_positional_params_match_by_position() {
         let ledger = pattern(json!([{"ledger_index": "validated"}]));
 
-        assert!(ledger.matches(&json!([{"ledger_index": "validated"}]), Formats::none()));
-        assert!(ledger.matches(&json!([{}]), Formats::none()));
-        assert!(ledger.matches(&json!([]), Formats::none()));
-        assert!(ledger.matches(&Value::Null, Formats::none()));
-        assert!(!ledger.matches(&json!([{"ledger_index": 100, "transactions": true, "expand": true}]), Formats::none()));
-        assert!(!ledger.matches(&json!([{"ledger_index": "validated", "transactions": true}]), Formats::none()));
-        assert!(!ledger.matches(&json!([{"ledger_index": "validated"}, {}]), Formats::none()));
-        assert!(!ledger.matches(&json!({"ledger_index": "validated"}), Formats::none()));
+        assert!(ledger.check(&json!([{"ledger_index": "validated"}]), Formats::none()).is_ok());
+        assert!(ledger.check(&json!([{}]), Formats::none()).is_ok());
+        assert!(ledger.check(&json!([]), Formats::none()).is_ok());
+        assert!(ledger.check(&Value::Null, Formats::none()).is_ok());
+        assert!(ledger.check(&json!([{"ledger_index": 100, "transactions": true, "expand": true}]), Formats::none()).is_err());
+        assert!(ledger.check(&json!([{"ledger_index": "validated", "transactions": true}]), Formats::none()).is_err());
+        assert!(ledger.check(&json!([{"ledger_index": "validated"}, {}]), Formats::none()).is_err());
+        assert!(ledger.check(&json!({"ledger_index": "validated"}), Formats::none()).is_err());
     }
 
     #[test]
     fn test_any_value_matches_whole_subtree() {
         let accounts = pattern(json!(["Stake11111111111111111111111111111111111111", "*"]));
 
-        assert!(accounts.matches(
-            &json!(["Stake11111111111111111111111111111111111111", {"encoding": "jsonParsed", "filters": [{"memcmp": {"offset": 12, "bytes": "a"}}]}]),
-            Formats::none()
-        ));
-        assert!(accounts.matches(&json!(["Stake11111111111111111111111111111111111111"]), Formats::none()));
-        assert!(!accounts.matches(&json!(["TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", {}]), Formats::none()));
+        assert!(
+            accounts
+                .check(
+                    &json!(["Stake11111111111111111111111111111111111111", {"encoding": "jsonParsed", "filters": [{"memcmp": {"offset": 12, "bytes": "a"}}]}]),
+                    Formats::none()
+                )
+                .is_ok()
+        );
+        assert!(accounts.check(&json!(["Stake11111111111111111111111111111111111111"]), Formats::none()).is_ok());
+        assert!(accounts.check(&json!(["TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", {}]), Formats::none()).is_err());
     }
 
     #[test]
     fn test_request_params_check_every_query_pair_and_body_key() {
         let block = pattern(json!({"id_or_num": "*", "detail": false}));
 
-        assert!(block.matches_request(Some("id_or_num=1&detail=false"), b"", Formats::none()));
-        assert!(block.matches_request(None, br#"{"id_or_num": 1, "detail": false}"#, Formats::none()));
-        assert!(!block.matches_request(Some("detail=false&detail=true"), b"", Formats::none()));
-        assert!(!block.matches_request(Some("detail=false"), br#"{"detail": true}"#, Formats::none()));
-        assert!(!block.matches_request(None, b"[]", Formats::none()));
-        assert!(!pattern(json!([])).matches_request(None, b"", Formats::none()));
+        assert!(block.check_request(Some("id_or_num=1&detail=false"), b"", Formats::none()).is_ok());
+        assert!(block.check_request(None, br#"{"id_or_num": 1, "detail": false}"#, Formats::none()).is_ok());
+        assert!(block.check_request(Some("detail=false&detail=true"), b"", Formats::none()).is_err());
+        assert!(block.check_request(Some("detail=false"), br#"{"detail": true}"#, Formats::none()).is_err());
+        assert!(block.check_request(None, b"[]", Formats::none()).is_err());
+        assert!(pattern(json!([])).check_request(None, b"", Formats::none()).is_err());
+    }
+
+    #[test]
+    fn test_mismatch_names_the_field_and_what_it_expected() {
+        let formats = evm_formats();
+        let receipt = pattern(json!(["{hash}"]));
+        let balance = pattern(json!(["{address}", "latest"]));
+        let call = pattern(json!([{ "to": "{address}", "data": "{data}" }, "latest"]));
+        let ledger = pattern(json!([{"ledger_index": "validated"}]));
+        let block = pattern(json!({"id_or_num": "*", "detail": false}));
+        let reason = |result: Result<(), Mismatch>| result.unwrap_err().to_string();
+
+        assert_eq!(reason(receipt.check(&json!(["mvp-fantom-4E84D2BC-2ADF-4AAA-8DDD-69B959EF9551"]), &formats)), "params[0] is not {hash}");
+        assert_eq!(reason(receipt.check(&json!([HASH, "latest"]), &formats)), "params has more than 1 value");
+        assert_eq!(reason(balance.check(&json!([ADDRESS, "pending"]), &formats)), "params[1] is not latest");
+        assert_eq!(reason(call.check(&json!([{ "to": HASH }, "latest"]), &formats)), "params[0].to is not {address}");
+        assert_eq!(reason(call.check(&json!([{ "to": ADDRESS, "input": "0xabcd" }, "latest"]), &formats)), "params[0].input is not allowed");
+        assert_eq!(reason(call.check(&json!([{ "to": 7 }, "latest"]), &formats)), "params[0].to is not {address}");
+        assert_eq!(reason(ledger.check(&json!({"ledger_index": "validated"}), Formats::none())), "params is not a list");
+        assert_eq!(reason(block.check_request(Some("detail=false&detail=true"), b"", Formats::none())), "query.detail is not false");
+        assert_eq!(reason(block.check_request(Some("abandon ability=1"), b"", Formats::none())), "query.:value is not allowed");
+        assert_eq!(reason(block.check_request(None, br#"{"detail": true}"#, Formats::none())), "body.detail is not false");
+        assert_eq!(reason(block.check_request(None, b"[]", Formats::none())), "body is not an object");
     }
 }

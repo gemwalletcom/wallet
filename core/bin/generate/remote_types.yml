@@ -121,7 +121,7 @@ remote:
   - RecentActivityType
   - Release
   - Resource
-  - SimulationPayloadFieldType
+  - SimulationPayloadValue
   - SimulationSeverity
   - SimulationWarningApproval
   - SimulationWarningType
@@ -278,7 +278,6 @@ mocks:
   - GemConfirmFeeSelection
   - GemConfirmHeader
   - GemConfirmLoad
-  - GemConfirmLoadOptions
   - GemConfirmMetadata
   - GemConfirmScreen
   - GemConfirmSimulation
@@ -401,6 +400,7 @@ mocks:
   - Rewards
   - SignMessage
   - SimulationPayloadField
+  - SimulationPayloadValue
   - SimulationResult
   - SimulationWarning
   - SimulationWarningApproval
@@ -490,6 +490,7 @@ declared:
   BigUint: GemBigUint
   BigIntValue: GemBigUint
   DateTime: DateTimeUtc
+  Duration: std::time::Duration
 
 type_mappings:
   swift:

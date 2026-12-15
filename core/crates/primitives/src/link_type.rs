@@ -20,9 +20,3 @@ pub enum LinkType {
     CoinMarketCap,
     TikTok,
 }
-
-impl LinkType {
-    pub fn name(&self) -> String {
-        self.as_ref().to_string()
-    }
-}

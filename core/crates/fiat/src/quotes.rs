@@ -13,7 +13,9 @@ use crate::model::FiatMapping;
 use crate::priority::sort_by_priority_then_amount;
 
 pub fn is_country_allowed(countries: &[FiatProviderCountry], country_code: &str, provider_id: Option<&str>) -> bool {
-    countries.iter().any(|country| country.alpha2 == country_code && country.is_allowed && provider_id.is_none_or(|id| country.provider.id() == id))
+    countries
+        .iter()
+        .any(|country| country.alpha2 == country_code && country.is_allowed && provider_id.is_none_or(|id| country.provider.as_ref() == id))
 }
 
 pub fn is_provider_eligible(db_provider: &PrimitiveFiatProvider, countries: &HashSet<String>, mapping: Option<&FiatMapping>, country_code: &str, request: &FiatQuoteRequest) -> bool {

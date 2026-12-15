@@ -76,8 +76,8 @@ impl MayanMctpQuote {
                     verified_address: Some("0x69b7a7c3c200439c1b5f3b19d7d495d5966d5f08de66c69276152f8db3992ec6".to_string()),
                     currency_id: None,
                 },
-                from_chain: WormholeChain::Solana.name().to_string(),
-                to_chain: WormholeChain::Sui.name().to_string(),
+                from_chain: WormholeChain::Solana.as_ref().to_string(),
+                to_chain: WormholeChain::Sui.as_ref().to_string(),
                 slippage_bps: 0,
                 deadline64: Some("1779326929".to_string()),
                 referrer_bps: Some(50),
@@ -88,7 +88,7 @@ impl MayanMctpQuote {
             },
             min_middle_amount: Some(serde_json::json!(1)),
             has_auction: Some(false),
-            cheaper_chain: Some(WormholeChain::Sui.name().to_string()),
+            cheaper_chain: Some(WormholeChain::Sui.as_ref().to_string()),
             bridge_fee: Some(serde_json::json!(0)),
             redeem_relayer_fee: Some(serde_json::json!(0.2004)),
             mctp_input_contract: Some(SOLANA_USDC_TOKEN_ID.to_string()),
@@ -163,7 +163,7 @@ impl MayanFastMctpQuote {
             verified_address: Some("0x69b7a7c3c200439c1b5f3b19d7d495d5966d5f08de66c69276152f8db3992ec6".to_string()),
             currency_id: Some("0x75cfbbf8c962d542e99a1d15731e6069f60a00db895407785b15d14f606f2b4a".to_string()),
         };
-        route.common.to_chain = WormholeChain::Sui.name().to_string();
+        route.common.to_chain = WormholeChain::Sui.as_ref().to_string();
         route
     }
 

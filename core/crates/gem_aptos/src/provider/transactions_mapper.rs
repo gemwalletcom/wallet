@@ -50,11 +50,12 @@ fn map_referral_fee(events: &[Event], chain: Chain, sender: &AccountAddress) -> 
 }
 
 fn map_token_address_to_asset_id(chain: Chain, token_address: &str) -> AssetId {
-    if token_address == APTOS_NATIVE_METADATA_ADDRESS || token_address == APTOS_NATIVE_COIN {
-        chain.as_asset_id()
-    } else {
-        AssetId::from_token(chain, token_address)
-    }
+    let token_id = AccountAddress::from_hex(token_address).map_or_else(|_| token_address.to_string(), |address| address.encode());
+    if is_native_aptos(&token_id) { chain.as_asset_id() } else { AssetId::from_token(chain, &token_id) }
+}
+
+fn is_native_aptos(token_id: &str) -> bool {
+    token_id == APTOS_NATIVE_COIN || AccountAddress::from_hex(token_id).ok() == AccountAddress::from_hex(APTOS_NATIVE_METADATA_ADDRESS).ok()
 }
 
 pub fn map_transaction_broadcast(response: &TransactionResponse) -> Result<String, Box<dyn Error + Sync + Send>> {
@@ -324,10 +325,27 @@ mod tests {
     use crate::models::TransactionResponse;
     use crate::provider::testkit::TEST_TRANSACTION_ID;
     use primitives::TransactionDirection;
-    use primitives::asset_constants::APTOS_USDT_TOKEN_ID;
+    use primitives::asset_constants::{APTOS_USD1_TOKEN_ID, APTOS_USDT_TOKEN_ID};
 
     fn transaction(json: &str) -> PrimitivesTransaction {
         map_transaction(serde_json::from_str(json).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn test_map_token_address_to_asset_id() {
+        let usd1 = AssetId::from_token(Chain::Aptos, APTOS_USD1_TOKEN_ID);
+        let usdc_coin = "0xf22bede237a07e121b56d91a491eb7bcdfd1f5907926a9e58338f964a01b17fa::asset::USDC";
+
+        for (token_address, expected) in [
+            (APTOS_USD1_TOKEN_ID, usd1.clone()),
+            ("0x5fabd1b12e39967a3c24e91b7b8f67719a6dacee74f3c8b9fb7d93e855437d2", usd1),
+            (APTOS_NATIVE_METADATA_ADDRESS, Chain::Aptos.as_asset_id()),
+            ("0x000000000000000000000000000000000000000000000000000000000000000a", Chain::Aptos.as_asset_id()),
+            (APTOS_NATIVE_COIN, Chain::Aptos.as_asset_id()),
+            (usdc_coin, AssetId::from_token(Chain::Aptos, usdc_coin)),
+        ] {
+            assert_eq!(map_token_address_to_asset_id(Chain::Aptos, token_address), expected, "{token_address}");
+        }
     }
 
     #[test]
@@ -442,6 +460,10 @@ mod tests {
                 None,
                 DateTime::from_timestamp_micros(1_796_320_202_592_055),
             )
+        );
+        assert_eq!(
+            transaction(include_str!("../../testdata/transaction_fungible_asset_transfer_short_token.json")).asset_id,
+            AssetId::from_token(Chain::Aptos, APTOS_USD1_TOKEN_ID)
         );
     }
 
@@ -620,7 +642,7 @@ mod tests {
                 from_value: BigUint::from(100_000_000u64),
                 to_asset: AssetId::from_token(Chain::Aptos, APTOS_USDT_TOKEN_ID),
                 to_value: BigUint::from(835_326u64),
-                provider: Some(SwapProvider::Hyperion.id().to_string()),
+                provider: Some(SwapProvider::Hyperion.as_ref().to_string()),
                 referral_fee: Some(TransactionSwapReferralFee {
                     asset_id: Chain::Aptos.as_asset_id(),
                     value: BigUint::from(500_000u64),

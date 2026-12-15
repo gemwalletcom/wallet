@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use num_bigint::BigUint;
 use number_formatter::BigNumberFormatter;
-use primitives::{AssetId, DAY, DateTime, PriceData, SwapProvider, Transaction, TransactionId, TransactionType, swap::SwapStatus};
+use primitives::{AssetId, DAY, DateTime, PriceData, Transaction, TransactionId, TransactionType, swap::SwapStatus};
 use storage::TransactionSwapRecord;
 use streamer::consumer::MessageConsumer;
 
@@ -35,7 +35,7 @@ impl StoreTransactionsSwapsConsumer {
         let Some(metadata) = transaction.swap_metadata() else {
             return Ok(None);
         };
-        let (Some(referral_fee), Some(provider)) = (metadata.referral_fee, metadata.provider.and_then(|provider| provider.parse::<SwapProvider>().ok())) else {
+        let (Some(provider), Some(referral_fee)) = (metadata.swap_provider(), metadata.referral_fee) else {
             return Ok(None);
         };
         let at = transaction.created_at;

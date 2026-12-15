@@ -42,7 +42,7 @@ pub async fn get_fiat_quotes(
         quote_type: quote_type.0,
         amount: query.amount,
         currency: query.currency.0.as_ref().to_string(),
-        provider_id: query.provider.map(|provider| provider.0.id().to_string()),
+        provider_id: query.provider.map(|provider| provider.0.as_ref().to_string()),
         ip_address: ip_address.clone(),
     };
     let context = fiat::FiatDeviceContext::new(device.record.id, device.wallet_id, device.wallet_type, ip_address, country);

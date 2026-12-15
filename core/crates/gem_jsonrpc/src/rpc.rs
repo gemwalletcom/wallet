@@ -8,6 +8,7 @@ use std::{
 use async_trait::async_trait;
 use gem_client::{Client, ClientError, Response, build_request_url, deserialize_response, encode_request_body};
 use serde::{Serialize, de::DeserializeOwned};
+use strum::Display;
 
 pub type RpcResponse = Response;
 
@@ -25,7 +26,8 @@ pub struct Target {
     pub body: Option<Vec<u8>>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Display)]
+#[strum(serialize_all = "UPPERCASE")]
 pub enum HttpMethod {
     Get,
     Post,
@@ -34,21 +36,6 @@ pub enum HttpMethod {
     Head,
     Options,
     Patch,
-}
-
-impl From<HttpMethod> for String {
-    fn from(value: HttpMethod) -> Self {
-        match value {
-            HttpMethod::Get => "GET",
-            HttpMethod::Post => "POST",
-            HttpMethod::Put => "PUT",
-            HttpMethod::Delete => "DELETE",
-            HttpMethod::Head => "HEAD",
-            HttpMethod::Options => "OPTIONS",
-            HttpMethod::Patch => "PATCH",
-        }
-        .into()
-    }
 }
 
 #[async_trait]
