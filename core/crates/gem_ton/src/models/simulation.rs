@@ -6,7 +6,7 @@ use serde_serializers::deserialize_bigint_from_str;
 
 use crate::Address;
 
-use super::wallet_connect::TonConnectMessage;
+use super::{TraceAction, TransactionDescription, wallet_connect::TonConnectMessage};
 
 #[derive(Serialize)]
 pub(crate) struct TonEmulationRequest<'a> {
@@ -19,22 +19,14 @@ pub(crate) struct TonEmulationRequest<'a> {
 
 #[derive(Deserialize)]
 pub(crate) struct TonEmulationResponse {
-    pub(crate) actions: Vec<TonEmulationAction>,
+    pub(crate) actions: Vec<TraceAction>,
     pub(crate) transactions: HashMap<String, TonEmulationTransaction>,
-}
-
-#[derive(Deserialize)]
-pub(crate) struct TonEmulationAction {
-    pub(crate) success: Option<bool>,
-    #[serde(rename = "type")]
-    pub(crate) action_type: String,
-    #[serde(default)]
-    pub(crate) details: serde_json::Value,
 }
 
 #[derive(Deserialize)]
 pub(crate) struct TonEmulationTransaction {
     pub(crate) account: Address,
+    pub(crate) description: Option<TransactionDescription>,
     pub(crate) account_state_before: TonEmulationAccountState,
     pub(crate) account_state_after: TonEmulationAccountState,
 }

@@ -7,8 +7,8 @@ use serde::Deserialize;
 use crate::{
     Address,
     models::{
-        TRACE_ACTION_JETTON_SWAP, TRACE_ACTION_JETTON_TRANSFER,
-        simulation::{TonEmulationAction, TonEmulationJettonSwap, TonEmulationJettonTransfer, TonEmulationResponse},
+        TRACE_ACTION_JETTON_SWAP, TRACE_ACTION_JETTON_TRANSFER, TraceAction, TransactionDescription,
+        simulation::{TonEmulationJettonSwap, TonEmulationJettonTransfer, TonEmulationResponse},
     },
     provider::token_mapper::map_jetton_asset_id,
 };
@@ -37,9 +37,9 @@ fn map_balance_changes(signer: &Address, response: &TonEmulationResponse) -> Res
         if action.success != Some(true) {
             continue;
         }
-        match action.action_type.as_str() {
-            TRACE_ACTION_JETTON_SWAP => map_swap_balance_changes(signer, &action_details(action)?, &mut deltas)?,
-            TRACE_ACTION_JETTON_TRANSFER => map_jetton_transfer_balance_change(signer, &action_details(action)?, &mut deltas),
+        match action.action_type.as_deref() {
+            Some(TRACE_ACTION_JETTON_SWAP) => map_swap_balance_changes(signer, &action_details(action)?, &mut deltas)?,
+            Some(TRACE_ACTION_JETTON_TRANSFER) => map_jetton_transfer_balance_change(signer, &action_details(action)?, &mut deltas),
             _ => {}
         }
     }
@@ -49,13 +49,17 @@ fn map_balance_changes(signer: &Address, response: &TonEmulationResponse) -> Res
     Ok(balance_changes)
 }
 
-fn action_details<'a, T: Deserialize<'a>>(action: &'a TonEmulationAction) -> Result<T, serde_json::Error> {
-    T::deserialize(&action.details)
+fn action_details<'a, T: Deserialize<'a>>(action: &'a TraceAction) -> Result<T, serde_json::Error> {
+    T::deserialize(action.details.as_ref().ok_or_else(|| serde::de::Error::missing_field("details"))?)
 }
 
 fn execution_warning(response: &TonEmulationResponse) -> Option<SimulationWarning> {
+    if response.transactions.values().filter_map(|transaction| transaction.description.as_ref()).any(TransactionDescription::fails) {
+        return Some(SimulationWarning::execution_error("TON transaction failed"));
+    }
     response.actions.iter().any(|action| action.success == Some(false)).then(|| SimulationWarning::execution_error("TON action failed"))
 }
+
 
 fn map_swap_balance_changes(signer: &Address, details: &TonEmulationJettonSwap, deltas: &mut HashMap<AssetId, BigInt>) -> Result<(), serde_json::Error> {
     if details.sender != *signer {
@@ -106,6 +110,18 @@ mod tests {
         let result = map_simulation_result(&Address::parse("0:DD05C90DD291FA044F00C944F9E67A5E951C1AEE59294E6E2721604532C6310C").unwrap(), response).unwrap();
 
         assert_eq!(result.warnings, vec![SimulationWarning::execution_error("TON action failed")]);
+        assert!(result.balance_changes.is_empty());
+    }
+
+    #[test]
+    fn test_map_simulation_result_surfaces_a_failing_transaction() {
+        let mut response: Value = serde_json::from_str(include_str!("../../testdata/emulate_ton_connect_dedust_response.json")).unwrap();
+        let transaction = response["transactions"].as_object_mut().unwrap().values_mut().next().unwrap();
+        transaction["description"]["compute_ph"]["exit_code"] = Value::from(33);
+
+        let result = map_simulation_result(&Address::parse("0:33A14A5A9406979D59B9328898591660B8B1736342B11632EFDCC911AB9057CF").unwrap(), serde_json::from_value(response).unwrap()).unwrap();
+
+        assert_eq!(result.warnings, vec![SimulationWarning::execution_error("TON transaction failed")]);
         assert!(result.balance_changes.is_empty());
     }
 
