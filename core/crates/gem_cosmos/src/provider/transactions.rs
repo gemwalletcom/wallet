@@ -65,12 +65,12 @@ mod tests {
         let request_count_for_client = request_count.clone();
         let client = MockClient::new().with_get(move |path| {
             let address = "celestia1cvh8mpz04az0x7vht6h6ekksg8wd650rq0wm5l";
-            let query = match request_count_for_client.fetch_add(1, Ordering::SeqCst) {
-                0 => format!("message.sender='{address}'"),
-                1 => format!("transfer.recipient='{address}'"),
+            let expected_path = match request_count_for_client.fetch_add(1, Ordering::SeqCst) {
+                0 => format!("/cosmos/tx/v1beta1/txs?query=message.sender='{address}'&pagination.limit=1&page=1&order_by=ORDER_BY_DESC"),
+                1 => format!("/cosmos/tx/v1beta1/txs?query=transfer.recipient='{address}'&pagination.limit=1&page=1&order_by=ORDER_BY_DESC"),
                 _ => panic!("unexpected request"),
             };
-            assert_eq!(path, format!("/cosmos/tx/v1beta1/txs?query={query}&pagination.limit=1&page=1&order_by=ORDER_BY_DESC"));
+            assert_eq!(path, expected_path);
             Ok(include_str!("../../testdata/empty_transactions.json").as_bytes().to_vec())
         });
 
