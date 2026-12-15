@@ -1,6 +1,6 @@
 # Reproducible iOS builds
 
-Anyone with a Mac can rebuild a release from its tag and check it against the IPA attached to the GitHub release, and check that IPA against the copy the App Store delivers. Nothing in this folder reads a signing key or any other secret: `build.sh` produces an unsigned app, and signing and uploading happen outside this repository.
+Anyone with a Mac can rebuild a release from its tag and check it against the copy the App Store delivers. Nothing in this folder reads a signing key or any other secret: `build.sh` produces an unsigned app, and signing and uploading happen outside this repository.
 
 ## Build
 
@@ -24,10 +24,10 @@ The recipe builds the way the store build is made, so a rebuild matches the app 
 
 The Rust toolchain is the one the root `rust-toolchain.toml` names; `rustup` installs it on first use. `just archive-release` on its own passes none of these settings, so its output is not the store's.
 
-## Verify a rebuild
+## Compare two builds
 
 ```bash
-ios/reproducible/compare.py <published.ipa> ios/build/reproducible/Gem.app
+ios/reproducible/compare.py <first.ipa or .app> <second.ipa or .app>
 ```
 
 `compare.py` takes two apps, each an `.ipa` or an `.app` folder, and compares every file in the app bundle, its contents and whether it is marked executable. It prints a line for each file that is not byte for byte the same and exits with 0 only when none of them is a difference, with 3 when the only differences are `DIFFERENT IMAGES`, and with 1 for any other difference. A file marked executable in one app and not in the other is a difference whatever its contents. It refuses an IPA that holds more than one app or two entries with one name, and any app that holds a symbolic link. A file that is an executable is never accepted under one of the statuses below except the first:
@@ -39,7 +39,7 @@ ios/reproducible/compare.py <published.ipa> ios/build/reproducible/Gem.app
 | `same contents` | An `Assets.car` whose renditions, as `assetutil` lists them, are the same. The asset catalog compiler orders the tables of a catalog with icon appearances differently on every run, so the app's own catalog never matches byte for byte. Needs Xcode; without it the file is reported as `DIFFERENT` |
 | `same apart from the build machine` | An `Info.plist` that differs only in `BuildMachineOSBuild`, the macOS build of the machine. Values are compared with their types, so `true` and `1` differ |
 | `DIFFERENT IMAGES` | An `Assets.car` that lists the same renditions as the other, with other pixels in the ones named. The asset catalog compiler renders the SVG icons while the app builds, and on a busy machine it now and then gives the edge of one icon a colour from another. Which icon, and whether it happens at all, changes from build to build, so this is reported apart from other differences and is still not a match: look at the images named. A `ZZZZPackedAsset` entry is a sheet the compiler packs small images into |
-| `DIFFERENT` | Anything else, with the sections of an executable or the keys of an `Info.plist` that differ. An executable, `Info.plist` or `Assets.car` that cannot be read is a difference too |
+| `DIFFERENT` | Anything else, with the keys of an `Info.plist` that differ. An executable, `Info.plist` or `Assets.car` that cannot be read is a difference too |
 
 ## Verify the App Store copy
 
@@ -59,12 +59,10 @@ The script reads those hashes and does not check who signed the copy, so take th
 
 ## Build on GitHub
 
-The [iOS Reproducible Build](../../.github/workflows/ios-reproducible.yml) workflow runs `build.sh` on a GitHub-hosted Apple Silicon Mac for every tag, and for any tag or commit when it is started by hand, tags from before this folder existed included. It needs no secret, so a fork can run it too.
+The [iOS Reproducible Build](../../.github/workflows/ios-reproducible.yml) workflow runs `build.sh` on a GitHub-hosted Apple Silicon Mac when it is started by hand with a tag or commit and the Xcode version the release was built with, which `DTXcodeBuild` in the release's `Info.plist` names. A version the hosted Mac does not have stops the run before it builds. It needs no secret, so a fork can run it too.
 
-- It stops before building when the selected Xcode is not the build the workflow names.
 - The run summary lists the commit, the Xcode, Rust and macOS versions, and the SHA-256 of the `Gem` executable.
 - The unsigned app is uploaded as `Gem-unsigned.ipa`, which `compare.py` reads like any other IPA.
-- When the release of that tag has an IPA attached, the run compares the two and fails on a difference. `DIFFERENT IMAGES` alone gives a warning that names the images and does not fail the run, because the smaller hosted Mac meets that compiler fault more often. A tag's own run comes before the IPA is attached, so start the workflow by hand for that tag afterwards.
 
 ## What a match does not cover
 
@@ -73,18 +71,3 @@ The [iOS Reproducible Build](../../.github/workflows/ios-reproducible.yml) workf
 - Bytes in an `Assets.car` that `assetutil` does not list.
 - File permissions other than the executable one.
 - That the signature in an App Store copy is Apple's. The check of the encrypted code relies on the hashes in that signature and does not verify the signature itself.
-
-## Layout
-
-| File | Does |
-| --- | --- |
-| `build.sh [tag or commit]` | Copies that commit to the build folder, builds the Rust library and archives the `Gem` scheme unsigned |
-| `store.xcconfig` | The build settings the archive gets on top of the project's own |
-| `rustc-wrapper.sh` | Adds the path remap to each Rust compiler call |
-| `compare.py <app> <app>` | The checks above: decides the status of each file, prints the report and sets the exit code |
-| `lib/bundle.py` | Reads an `.ipa` or an `.app` folder into its files and refuses the ones named above |
-| `lib/macho.py` | Compares two executables outside the code signature, checks an encrypted range against the hashes in the signature, and names the sections that differ |
-| `lib/code_signature.py` | Reads the page hashes a signature keeps of the code before encryption |
-| `lib/records.py` | Reads and writes the fixed-size records of both formats |
-| `lib/catalog.py` | Lists the renditions of an `Assets.car` through `assetutil` |
-| `lib/property_list.py` | Names the keys of two property lists whose values differ |
