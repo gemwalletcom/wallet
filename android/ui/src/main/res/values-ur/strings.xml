@@ -113,6 +113,8 @@
   <string name="buy_providers_title">فراہم کرنے والے</string>
   <string name="buy_rate">شرح</string>
   <string name="buy_no_results">کوئی اقتباسات دستیاب نہیں ہیں</string>
+  <string name="buy_no_quotes_description">اس رقم کے لیے کسی فراہم کنندہ کے پاس کوٹ نہیں ہے۔ کوئی اور رقم یا اثاثہ آزمائیں۔</string>
+  <string name="buy_region_unavailable_description">یہ خصوصیت آپ کے علاقے میں دستیاب نہیں ہے۔</string>
   <string name="transfer_network_fee">نیٹ ورک فیس</string>
   <string name="transfer_pay_with">اس سے ادائیگی کریں</string>
   <string name="transfer_payment_title">ادائیگی</string>
@@ -504,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">کھلی دلچسپی</string>
   <string name="info_perpetual_open_interest_description">کھلی دلچسپی ان تمام بقایا دائمی معاہدوں کی کل قیمت کی نمائندگی کرتی ہے جن کا تصفیہ نہیں ہوا ہے۔ یہ مارکیٹ کی سرگرمی اور لیکویڈیٹی کے بارے میں بصیرت فراہم کرتا ہے۔</string>
   <string name="info_no_quote_description">ممکنہ طور پر کم رقم، لیکویڈیٹی کی کمی، یا تکنیکی حدود کی وجہ سے منتخب کردہ ٹوکن جوڑے کے لیے کوئی اقتباس واپس کرنے سے قاصر ہے۔</string>
+  <string name="info_fiat_no_quotes_description">کوئی بھی فراہم کنندہ اس اثاثے اور رقم کے لیے کوٹ پیش نہیں کر سکا۔ ہر فراہم کنندہ کی اثاثے، رقم، ملک اور ادائیگی کے طریقے کے مطابق اپنی حدیں ہوتی ہیں۔ کوئی اور رقم یا اثاثہ آزمائیں، یا بعد میں دوبارہ دیکھیں۔</string>
   <string name="info_stake_reserved_title">نیٹ ورک فیس کے لیے محفوظ ہے</string>
   <string name="info_stake_reserved_description">ایک چھوٹی سی رقم آپ کے والیٹ میں رہ جاتی ہے تاکہ ان کارروائیوں کے لیے فیس کو پورا کیا جا سکے جیسے کہ ان اسٹیکنگ یا انعامات کا دعویٰ کرنا۔</string>
   <string name="info_stake_apr_description">سالانہ فیصدی شرح (APR) آپ کی کریپٹو کرنسی کو اسٹیک کرنے کے لیے سالانہ انعام کی شرح ہے۔</string>

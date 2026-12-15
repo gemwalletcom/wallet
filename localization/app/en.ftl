@@ -241,6 +241,10 @@ buy_providers_title = Providers
 buy_rate = Rate
 # Used in Buy flow for the no results label.
 buy_no_results = No quotes available
+# Used in Buy flow for the no quotes notice description.
+buy_no_quotes_description = No provider has a quote for this amount. Try a different amount or asset.
+# Used in Buy flow for the region unavailable notice description.
+buy_region_unavailable_description = This feature is not available in your region.
 
 # Transfer
 
@@ -1111,6 +1115,8 @@ info_perpetual_open_interest_title = Open Interest
 info_perpetual_open_interest_description = Open interest represents the total value of all outstanding perpetual contracts that have not been settled. It provides insight into market activity and liquidity.
 # Used in Info bottom sheets for the no quote description.
 info_no_quote_description = Unable to return a quote for the selected token pair, possibly due to low amount, lack of liquidity, or technical limitations.
+# Used in Info bottom sheets for the fiat no quotes description.
+info_fiat_no_quotes_description = No provider could offer a quote for this asset and amount. Each provider has its own limits by asset, amount, country and payment method. Try a different amount or asset, or check back later.
 # Used in Info bottom sheets for the stake reserved title.
 info_stake_reserved_title = Reserved for Network Fee
 # Used in Info bottom sheets for the stake reserved description.

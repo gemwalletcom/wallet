@@ -60,7 +60,7 @@ pub trait FiatRepository {
     fn set_fiat_providers_enabled(&mut self, providers: Vec<FiatProviderName>, enabled: bool) -> Result<usize, DatabaseError>;
     fn add_fiat_providers_countries(&mut self, values: Vec<FiatProviderCountry>) -> Result<usize, DatabaseError>;
     fn set_fiat_providers_countries(&mut self, provider: FiatProviderName, values: Vec<FiatProviderCountry>) -> Result<usize, DatabaseError>;
-    fn get_fiat_providers_countries(&mut self) -> Result<Vec<FiatProviderCountry>, DatabaseError>;
+    fn get_fiat_providers_countries(&mut self, country_code: &str) -> Result<Vec<FiatProviderCountry>, DatabaseError>;
     fn get_fiat_transactions_by_device_id(&mut self, device_id: i32) -> Result<Vec<FiatTransaction>, DatabaseError>;
     fn get_fiat_transactions_by_device_and_wallet_id(&mut self, device_id: i32, wallet_id: i32) -> Result<Vec<FiatTransaction>, DatabaseError>;
     fn get_fiat_transactions_count_by_device_and_wallet_id(&mut self, device_id: i32, wallet_id: i32) -> Result<i64, DatabaseError>;
@@ -113,9 +113,9 @@ fn add_fiat_providers_countries(client: &mut DatabaseClient, values: Vec<FiatPro
         .execute(&mut client.connection)
 }
 
-fn get_fiat_providers_countries(client: &mut DatabaseClient) -> Result<Vec<FiatProviderCountryRow>, diesel::result::Error> {
+fn get_fiat_providers_countries(client: &mut DatabaseClient, country_code: &str) -> Result<Vec<FiatProviderCountryRow>, diesel::result::Error> {
     use crate::schema::fiat_providers_countries::dsl::*;
-    fiat_providers_countries.select(FiatProviderCountryRow::as_select()).load(&mut client.connection)
+    fiat_providers_countries.filter(country.eq(country_code)).select(FiatProviderCountryRow::as_select()).load(&mut client.connection)
 }
 
 fn get_fiat_transactions_by_device_and_wallet_id(client: &mut DatabaseClient, device_id_value: i32, wallet_id_value: i32) -> Result<Vec<FiatTransactionRow>, diesel::result::Error> {
@@ -284,8 +284,8 @@ impl FiatRepository for DatabaseClient {
         )
     }
 
-    fn get_fiat_providers_countries(&mut self) -> Result<Vec<FiatProviderCountry>, DatabaseError> {
-        let result = get_fiat_providers_countries(self)?;
+    fn get_fiat_providers_countries(&mut self, country_code: &str) -> Result<Vec<FiatProviderCountry>, DatabaseError> {
+        let result = get_fiat_providers_countries(self, country_code)?;
         Ok(result.into_iter().map(|x| x.as_primitive()).collect())
     }
 
@@ -469,19 +469,20 @@ mod database_integration_tests {
     #[tokio::test]
     async fn test_sync_fiat_providers_countries_disallows_missing_countries() {
         let database = Database::mock();
-        let countries = database
+        let (fr, de) = database
             .run(|client| -> Result<_, DatabaseError> {
                 client.add_fiat_providers(vec![PROVIDER])?;
                 client.set_fiat_providers_countries(PROVIDER, vec![country("FR"), country("DE")])?;
                 client.set_fiat_providers_countries(PROVIDER, vec![country("FR")])?;
-                client.get_fiat_providers_countries()
+                Ok((client.get_fiat_providers_countries("FR")?, client.get_fiat_providers_countries("DE")?))
             })
             .await
             .unwrap();
 
-        let allowed = |alpha2: &str| countries.iter().find(|country| country.provider == PROVIDER && country.alpha2 == alpha2).map(|country| country.is_allowed);
-        assert_eq!(allowed("FR"), Some(true));
-        assert_eq!(allowed("DE"), Some(false));
+        let allowed = |countries: &[FiatProviderCountry]| countries.iter().find(|country| country.provider == PROVIDER).map(|country| country.is_allowed);
+        assert!(fr.iter().all(|country| country.alpha2 == "FR"));
+        assert_eq!(allowed(&fr), Some(true));
+        assert_eq!(allowed(&de), Some(false));
     }
 
     fn status_update(status: FiatTransactionStatus) -> FiatTransactionUpdate {

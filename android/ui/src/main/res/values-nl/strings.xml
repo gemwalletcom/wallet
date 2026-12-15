@@ -113,6 +113,8 @@
   <string name="buy_providers_title">Aanbieders</string>
   <string name="buy_rate">Koers</string>
   <string name="buy_no_results">Geen offertes beschikbaar</string>
+  <string name="buy_no_quotes_description">Geen enkele aanbieder heeft een offerte voor dit bedrag. Probeer een ander bedrag of activum.</string>
+  <string name="buy_region_unavailable_description">Deze functie is niet beschikbaar in uw regio.</string>
   <string name="transfer_network_fee">Netwerkkosten</string>
   <string name="transfer_pay_with">Betalen met</string>
   <string name="transfer_payment_title">Betaling</string>
@@ -504,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">Open Interest</string>
   <string name="info_perpetual_open_interest_description">Open interest vertegenwoordigt de totale waarde van alle uitstaande eeuwigdurende contracten die nog niet zijn afgewikkeld. Het geeft inzicht in de marktactiviteit en liquiditeit.</string>
   <string name="info_no_quote_description">Er kan geen offerte worden geretourneerd voor het geselecteerde tokenpaar, mogelijk vanwege een te laag bedrag, gebrek aan liquiditeit of technische beperkingen.</string>
+  <string name="info_fiat_no_quotes_description">Geen enkele aanbieder kon een offerte geven voor dit activum en bedrag. Elke aanbieder heeft eigen limieten per activum, bedrag, land en betaalmethode. Probeer een ander bedrag of activum, of kijk later nog eens.</string>
   <string name="info_stake_reserved_title">Gereserveerd voor netwerkkosten</string>
   <string name="info_stake_reserved_description">Een klein bedrag blijft in uw portemonnee staan om de kosten voor handelingen zoals unstaking of het claimen van beloningen te dekken.</string>
   <string name="info_stake_apr_description">Jaarlijks percentage (APR) is het jaarlijkse beloningspercentage voor het staken van uw cryptocurrency.</string>

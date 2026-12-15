@@ -38,6 +38,8 @@ pub enum GemLocalizedText {
     SuspiciousAssetDescription,
     AddressType { address_type: AddressType },
     InvalidTokenId,
+    FiatNoQuotes,
+    FiatRegionUnavailable,
     TriggerOrder { order: GemTriggerOrder, price: Option<GemFormattedNumber> },
     ChartLine { kind: GemPerpetualChartLineKind, price: GemFormattedNumber },
     ExpectedProfit,

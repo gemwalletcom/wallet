@@ -113,6 +113,8 @@
   <string name="buy_providers_title">Dostawcy</string>
   <string name="buy_rate">Kurs</string>
   <string name="buy_no_results">Brak dostępnych ofert</string>
+  <string name="buy_no_quotes_description">Żaden dostawca nie ma oferty na tę kwotę. Spróbuj innej kwoty lub aktywa.</string>
+  <string name="buy_region_unavailable_description">Ta funkcja nie jest dostępna w Twoim regionie.</string>
   <string name="transfer_network_fee">Opłata sieciowa</string>
   <string name="transfer_pay_with">Zapłać za pomocą</string>
   <string name="transfer_payment_title">Płatność</string>
@@ -504,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">Otwarte zainteresowanie</string>
   <string name="info_perpetual_open_interest_description">Otwarte odsetki reprezentują łączną wartość wszystkich pozostających do spłaty kontraktów wieczystych, które nie zostały rozliczone. Zapewnia wgląd w aktywność rynkową i płynność.</string>
   <string name="info_no_quote_description">Nie można zwrócić wyceny dla wybranej pary tokenów, prawdopodobnie z powodu zbyt niskiej kwoty, braku płynności lub ograniczeń technicznych.</string>
+  <string name="info_fiat_no_quotes_description">Żaden dostawca nie mógł przedstawić oferty dla tego aktywa i kwoty. Każdy dostawca ma własne limity zależne od aktywa, kwoty, kraju i metody płatności. Spróbuj innej kwoty lub aktywa albo sprawdź ponownie później.</string>
   <string name="info_stake_reserved_title">Zarezerwowane na opłatę sieciową</string>
   <string name="info_stake_reserved_description">Niewielka kwota pozostaje w Twoim portfelu i służy pokryciu opłat za operacje, takie jak wycofanie stakingu lub odbieranie nagród.</string>
   <string name="info_stake_apr_description">Roczna stopa procentowa (APR) to roczna stopa nagrody za stakowanie kryptowaluty.</string>

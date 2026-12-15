@@ -113,6 +113,8 @@
   <string name="buy_providers_title">Udbydere</string>
   <string name="buy_rate">Kurs</string>
   <string name="buy_no_results">Ingen tilbud tilgængelige</string>
+  <string name="buy_no_quotes_description">Ingen udbyder har et tilbud på dette beløb. Prøv et andet beløb eller aktiv.</string>
+  <string name="buy_region_unavailable_description">Denne funktion er ikke tilgængelig i din region.</string>
   <string name="transfer_network_fee">Netværksgebyr</string>
   <string name="transfer_pay_with">Betal med</string>
   <string name="transfer_payment_title">Betaling</string>
@@ -504,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">Åben interesse</string>
   <string name="info_perpetual_open_interest_description">Åben rente repræsenterer den samlede værdi af alle udestående evige kontrakter, der ikke er blevet afviklet. Det giver indsigt i markedsaktivitet og likviditet.</string>
   <string name="info_no_quote_description">Kan ikke returnere en pris for det valgte tokenpar, muligvis på grund af lavt beløb, manglende likviditet eller tekniske begrænsninger.</string>
+  <string name="info_fiat_no_quotes_description">Ingen udbyder kunne give et tilbud på dette aktiv og beløb. Hver udbyder har sine egne grænser efter aktiv, beløb, land og betalingsmetode. Prøv et andet beløb eller aktiv, eller tjek igen senere.</string>
   <string name="info_stake_reserved_title">Reserveret til netværksgebyr</string>
   <string name="info_stake_reserved_description">Et lille beløb forbliver i din pung til at dække gebyrer for operationer som at fjerne indsatser eller gøre krav på belønninger.</string>
   <string name="info_stake_apr_description">Årlig procentsats (ÅOP) er den årlige belønningssats for at satse din kryptovaluta.</string>

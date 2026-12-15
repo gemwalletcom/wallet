@@ -131,6 +131,8 @@ buy_title = Køb %@
 buy_providers_title = Udbydere
 buy_rate = Kurs
 buy_no_results = Ingen tilbud tilgængelige
+buy_no_quotes_description = Ingen udbyder har et tilbud på dette beløb. Prøv et andet beløb eller aktiv.
+buy_region_unavailable_description = Denne funktion er ikke tilgængelig i din region.
 
 # Transfer
 
@@ -613,6 +615,7 @@ info_perpetual_liquidation_price_description = Likvidationsprisen er det prisniv
 info_perpetual_open_interest_title = Åben interesse
 info_perpetual_open_interest_description = Åben rente repræsenterer den samlede værdi af alle udestående evige kontrakter, der ikke er blevet afviklet. Det giver indsigt i markedsaktivitet og likviditet.
 info_no_quote_description = Kan ikke returnere en pris for det valgte tokenpar, muligvis på grund af lavt beløb, manglende likviditet eller tekniske begrænsninger.
+info_fiat_no_quotes_description = Ingen udbyder kunne give et tilbud på dette aktiv og beløb. Hver udbyder har sine egne grænser efter aktiv, beløb, land og betalingsmetode. Prøv et andet beløb eller aktiv, eller tjek igen senere.
 info_stake_reserved_title = Reserveret til netværksgebyr
 info_stake_reserved_description = Et lille beløb forbliver i din pung til at dække gebyrer for operationer som at fjerne indsatser eller gøre krav på belønninger.
 info_stake_apr_description = Årlig procentsats (ÅOP) er den årlige belønningssats for at satse din kryptovaluta.

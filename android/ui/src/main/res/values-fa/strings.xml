@@ -113,6 +113,8 @@
   <string name="buy_providers_title">ارائه دهندگان</string>
   <string name="buy_rate">نرخ</string>
   <string name="buy_no_results">نقل قولی در دسترس نیست</string>
+  <string name="buy_no_quotes_description">هیچ ارائه‌دهنده‌ای برای این مبلغ پیشنهاد قیمتی ندارد. مبلغ یا دارایی دیگری را امتحان کنید.</string>
+  <string name="buy_region_unavailable_description">این قابلیت در منطقه شما در دسترس نیست.</string>
   <string name="transfer_network_fee">کارمزد شبکه</string>
   <string name="transfer_pay_with">پرداخت با</string>
   <string name="transfer_payment_title">پرداخت</string>
@@ -504,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">بهره باز</string>
   <string name="info_perpetual_open_interest_description">بهره باز نشان دهنده ارزش کل تمام قراردادهای دائمی معوق است که تسویه نشده است. بینشی در مورد فعالیت بازار و نقدینگی ارائه می دهد.</string>
   <string name="info_no_quote_description">امکان ارائه قیمت برای جفت توکن انتخاب شده وجود ندارد، احتمالاً به دلیل مبلغ کم، کمبود نقدینگی یا محدودیت‌های فنی.</string>
+  <string name="info_fiat_no_quotes_description">هیچ ارائه‌دهنده‌ای نتوانست برای این دارایی و مبلغ پیشنهاد قیمتی بدهد. هر ارائه‌دهنده محدودیت‌های خود را بر اساس دارایی، مبلغ، کشور و روش پرداخت دارد. مبلغ یا دارایی دیگری را امتحان کنید یا بعداً دوباره بررسی کنید.</string>
   <string name="info_stake_reserved_title">برای هزینه شبکه رزرو شده است</string>
   <string name="info_stake_reserved_description">مقدار کمی در کیف پول شما باقی می‌ماند تا هزینه‌های عملیاتی مانند لغو استیک یا دریافت پاداش را پوشش دهد.</string>
   <string name="info_stake_apr_description">نرخ درصد سالانه (APR) نرخ پاداش سالانه برای سپرده‌گذاری ارز دیجیتال شما است.</string>

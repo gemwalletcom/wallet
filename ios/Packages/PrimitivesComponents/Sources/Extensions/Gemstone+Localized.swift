@@ -41,7 +41,6 @@ import enum Gemstone.GemEmptyStateText
 import enum Gemstone.GemErrorText
 import enum Gemstone.GemFiatAmountError
 import enum Gemstone.GemFiatButtonAction
-import enum Gemstone.GemFiatQuotesMessage
 import enum Gemstone.GemFiatTransactionBadge
 import struct Gemstone.GemFormattedNumber
 import enum Gemstone.GemHeaderButtonKind
@@ -177,6 +176,10 @@ public extension GemLocalizedText {
             addressType.title
         case .invalidTokenId:
             Localized.Errors.Token.invalidId
+        case .fiatNoQuotes:
+            Localized.Buy.noQuotesDescription
+        case .fiatRegionUnavailable:
+            Localized.Buy.regionUnavailableDescription
         case let .triggerOrder(order, price):
             "\(order.title): \(price?.text() ?? Placeholder.empty)"
         case let .chartLine(kind, price):
@@ -930,6 +933,8 @@ public extension GemListRowTitle {
         case .unverified: Localized.Asset.Verification.unverified
         case .rewardsPending: Localized.Rewards.Pending.title
         case .warning: Localized.Common.warning
+        case .notAvailable: Localized.Common.notAvailable
+        case .noQuotes: Localized.Buy.noResults
         case .suspiciousAddress: Localized.Common.suspiciousAddress
         case .unlimitedApproval: Localized.Simulation.Warning.UnlimitedTokenApproval.title
         case .nftCollectionApproval: Localized.Simulation.Warning.NftCollectionApproval.title
@@ -1039,6 +1044,7 @@ public extension GemInfoTitle {
         case .priceImpact: Localized.Swap.priceImpact
         case .slippage: Localized.Swap.slippage
         case .noQuote: Localized.Errors.Swap.noQuoteAvailable
+        case .noQuotes: Localized.Buy.noResults
         case let .assetStatus(status): status.statusTitle
         case .accountMinimumBalance: Localized.Info.AccountMinimumBalance.title
         case .minimumAmount: Localized.Info.MinimumAmount.title
@@ -1086,6 +1092,7 @@ public extension GemInfoDescription {
         case .priceImpact: Localized.Info.PriceImpact.description
         case .slippage: Localized.Info.Slippage.description
         case .noQuote: Localized.Info.NoQuote.description
+        case .fiatNoQuotes: Localized.Info.fiatNoQuotesDescription
         case let .assetStatus(status): status.statusDescription
         case let .accountMinimumBalance(amount): Localized.Transfer.minimumAccountBalance(amount.boldText)
         case let .minimumAmount(network, amount): Localized.Info.MinimumAmount.description(network.boldMarkdown(), amount.text().boldMarkdown())
@@ -1166,16 +1173,6 @@ public extension GemFiatAmountError {
         case let .belowMinimum(minimum): Localized.Transfer.minimumAmount(minimum.text(locale: locale))
         case let .aboveMaximum(maximum): Localized.Transfer.maximumAmount(maximum.text(locale: locale))
         case let .insufficientBalance(title): Localized.Transfer.insufficientBalance(title.boldMarkdown())
-        }
-    }
-}
-
-public extension GemFiatQuotesMessage {
-    func title(action: String) -> String {
-        switch self {
-        case .enterAmount: Localized.Input.enterAmountTo(action)
-        case .noResults: Localized.Buy.noResults
-        case let .failed(error): error.text
         }
     }
 }

@@ -1581,12 +1581,14 @@ fun mockGemFiatOperation(
     quotes: List<uniffi.gemstone.FiatQuote> = emptyList(),
     selectedProvider: uniffi.gemstone.FiatProviderName? = null,
     phase: uniffi.gemstone.GemFiatQuotePhase = uniffi.gemstone.GemFiatQuotePhase.NoInput,
+    unavailableTopic: uniffi.gemstone.GemInfoTopic? = null,
 ) = uniffi.gemstone.GemFiatOperation(
     quoteType = quoteType,
     amount = amount,
     quotes = quotes,
     selectedProvider = selectedProvider,
     phase = phase,
+    unavailableTopic = unavailableTopic,
 )
 
 fun mockGemFiatQuoteRequest(

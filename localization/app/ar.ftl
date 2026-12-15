@@ -131,6 +131,8 @@ buy_title = شراء %@
 buy_providers_title = مقدمي الخدمات
 buy_rate = معدل
 buy_no_results = لا توجد عروض أسعار متاحة
+buy_no_quotes_description = لا يوجد لدى أي مزوّد عرض سعر لهذا المبلغ. جرّب مبلغًا أو أصلًا آخر.
+buy_region_unavailable_description = هذه الميزة غير متاحة في منطقتك.
 
 # Transfer
 
@@ -613,6 +615,7 @@ info_perpetual_liquidation_price_description = سعر التصفية هو مست
 info_perpetual_open_interest_title = الاهتمام المفتوح
 info_perpetual_open_interest_description = تمثل الفائدة المفتوحة القيمة الإجمالية لجميع العقود الدائمة القائمة التي لم يتم تسويتها. ويوفر نظرة ثاقبة لنشاط السوق والسيولة.
 info_no_quote_description = تعذر إرجاع عرض الأسعار لزوج الرمز المميز المحدد، ربما بسبب انخفاض المبلغ، أو نقص السيولة، أو القيود الفنية.
+info_fiat_no_quotes_description = لم يتمكن أي مزوّد من تقديم عرض سعر لهذا الأصل والمبلغ. لكل مزوّد حدوده الخاصة حسب الأصل والمبلغ والبلد وطريقة الدفع. جرّب مبلغًا أو أصلًا آخر، أو تحقق مرة أخرى لاحقًا.
 info_stake_reserved_title = محجوز لرسوم الشبكة
 info_stake_reserved_description = يبقى مبلغ صغير في محفظتك لتغطية رسوم عمليات مثل إلغاء التخزين أو المطالبة بالمكافآت.
 info_stake_apr_description = معدل النسبة السنوية (APR) هو معدل المكافأة السنوي لتخزين عملتك المشفرة.

@@ -131,6 +131,8 @@ buy_title = Acheter %@
 buy_providers_title = Fournisseurs
 buy_rate = Taux
 buy_no_results = Aucun devis disponible
+buy_no_quotes_description = Aucun prestataire n'a de devis pour ce montant. Essayez un autre montant ou un autre actif.
+buy_region_unavailable_description = Cette fonctionnalité n’est pas disponible dans votre région.
 
 # Transfer
 
@@ -613,6 +615,7 @@ info_perpetual_liquidation_price_description = Le prix de liquidation est le niv
 info_perpetual_open_interest_title = Open Interest
 info_perpetual_open_interest_description = L'open interest représente la valeur totale de tous les contrats perpétuels en cours qui n'ont pas été réglés. Il donne un aperçu de l'activité et de la liquidité du marché.
 info_no_quote_description = Impossible de renvoyer un devis pour la paire de jetons sélectionnée, probablement en raison d'un faible montant, d'un manque de liquidité ou de limitations techniques.
+info_fiat_no_quotes_description = Aucun prestataire n'a pu proposer de devis pour cet actif et ce montant. Chaque prestataire a ses propres limites selon l'actif, le montant, le pays et le moyen de paiement. Essayez un autre montant ou un autre actif, ou réessayez plus tard.
 info_stake_reserved_title = Réservé aux frais de réseau
 info_stake_reserved_description = Une petite somme reste dans votre portefeuille pour couvrir les frais d'opérations telles que le retrait du staking ou la réclamation de récompenses.
 info_stake_apr_description = Le taux annuel en pourcentage (APR) est le taux de récompense annuel pour le staking de votre cryptomonnaie.
