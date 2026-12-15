@@ -1,8 +1,9 @@
 use gem_evm::transaction::decode_calldata;
+use gem_sui::tx_builder::changes_address_signers;
 use gem_tron::decode_wallet_connect_contract;
 use gem_wallet_connect::WCEthereumTransaction;
 use gem_wallet_connect::{EvmTransactionKind, SignDigestType, SignMessageValidation, WalletConnectRequestHandler, WalletConnectTransaction, WalletConnectTransactionType, validate_send_transaction, validate_sign_message};
-use primitives::{Chain, SimulationSeverity, SimulationWarning, SimulationWarningType};
+use primitives::{Chain, SimulationSeverity, SimulationWarning, SimulationWarningType, ValueAccess};
 
 pub(crate) fn parse_eip712_message(data: &str) -> Option<gem_evm::eip712::EIP712Message> {
     serde_json::from_str(data).ok().and_then(|value| gem_evm::eip712::parse_eip712_json(&value).ok())
@@ -15,14 +16,23 @@ pub(crate) fn sign_message_validation_warnings(chain: Chain, sign_type: &SignDig
 }
 
 pub(crate) fn send_transaction_validation_warnings(transaction_type: &WalletConnectTransactionType, data: &str) -> Vec<SimulationWarning> {
-    let invalid = validate_send_transaction(transaction_type, data).err().map(SimulationWarning::validation_error);
-    invalid.into_iter().chain(tron_token_warning(transaction_type, data)).collect()
+    let warning = match transaction_type {
+        WalletConnectTransactionType::Ethereum | WalletConnectTransactionType::Solana { .. } => None,
+        WalletConnectTransactionType::Sui { .. } => sui_signers_warning(data),
+        WalletConnectTransactionType::Ton { .. } => validate_send_transaction(transaction_type, data).err().map(SimulationWarning::validation_error),
+        WalletConnectTransactionType::Tron { .. } => tron_token_warning(data),
+    };
+    warning.into_iter().collect()
 }
 
-fn tron_token_warning(transaction_type: &WalletConnectTransactionType, data: &str) -> Option<SimulationWarning> {
-    let WalletConnectTransactionType::Tron { .. } = transaction_type else {
-        return None;
-    };
+fn sui_signers_warning(data: &str) -> Option<SimulationWarning> {
+    let request: serde_json::Value = serde_json::from_str(data).ok()?;
+    changes_address_signers(request.get_string("transaction").ok()?)
+        .ok()?
+        .then(|| SimulationWarning::validation_error("This transaction changes which keys can sign for your account"))
+}
+
+fn tron_token_warning(data: &str) -> Option<SimulationWarning> {
     let token = decode_wallet_connect_contract(data).ok()??.token?;
     let message = format!("This call also sends {} base units of TRC-10 token {}", token.value, token.id);
     Some(SimulationWarning::new(SimulationSeverity::Warning, SimulationWarningType::ValidationError, Some(message)))
@@ -89,6 +99,23 @@ mod tests {
                 Some("This call also sends 1500 base units of TRC-10 token 1002000".to_string())
             )]
         );
+    }
+
+    #[test]
+    fn test_a_sui_transaction_changing_the_account_signers_is_a_critical_warning() {
+        for output_type in [TransferDataOutputType::EncodedTransaction, TransferDataOutputType::Signature] {
+            let transaction_type = WalletConnectTransactionType::Sui { output_type };
+            let request = |module: &str| {
+                let transaction = serde_json::json!({ "version": 2, "inputs": [], "commands": [{ "MoveCall": { "package": "0x2", "module": module, "function": "enable" } }] });
+                serde_json::json!({ "transaction": transaction.to_string() }).to_string()
+            };
+
+            assert_eq!(
+                send_transaction_validation_warnings(&transaction_type, &request("address_alias")),
+                vec![SimulationWarning::validation_error("This transaction changes which keys can sign for your account")]
+            );
+            assert_eq!(send_transaction_validation_warnings(&transaction_type, &request("clock")), vec![]);
+        }
     }
 
     #[test]
