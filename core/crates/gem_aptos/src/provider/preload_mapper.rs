@@ -1,6 +1,7 @@
-use crate::models::{Account, GasSchedule, Transaction};
+use crate::models::{Account, GasEstimate, GasSchedule, Transaction};
 use crate::{ACCOUNT_CREATION_GAS_UNITS, ACCOUNT_RESOURCE_BYTES_OVER_ESTIMATE, STORAGE_FEE_PER_STATE_BYTE_KEY, STORAGE_FEE_PER_STATE_SLOT_KEY};
-use primitives::TransactionLoadMetadata;
+use num_bigint::BigInt;
+use primitives::{AssetId, Chain, GasPriceType, TransactionFee, TransactionLoadMetadata};
 use std::error::Error;
 
 pub fn map_transaction_preload(account: &Account) -> Result<TransactionLoadMetadata, Box<dyn Error + Sync + Send>> {
@@ -24,6 +25,18 @@ pub fn map_gas_limit(gas_limit: u64, gas_price: u64, account_creation_fee: Optio
         Some(fee) if gas_price > 0 => gas_limit.max(ACCOUNT_CREATION_GAS_UNITS + fee.div_ceil(gas_price)),
         _ => gas_limit,
     }
+}
+
+pub fn map_transaction_fee(gas: GasEstimate, gas_price: &GasPriceType, account_creation_fee: Option<u64>) -> Result<TransactionFee, Box<dyn Error + Sync + Send>> {
+    let gas_limit = map_gas_limit(gas.units(), gas_price.gas_price_u64()?, account_creation_fee);
+    let charged = match gas {
+        GasEstimate::Exact(units) => units,
+        GasEstimate::UpperBound(_) => gas_limit,
+    };
+    Ok(TransactionFee {
+        gas_limit: BigInt::from(gas_limit),
+        ..TransactionFee::calculate(charged, gas_price, AssetId::from_chain(Chain::Aptos))
+    })
 }
 
 #[cfg(test)]
@@ -72,6 +85,20 @@ mod tests {
         assert_eq!(map_gas_limit(5075, 150, Some(520_000)), 5075);
         assert_eq!(map_gas_limit(63, 233, Some(520_000)), 2242);
         assert_eq!(map_gas_limit(5075, 0, Some(520_000)), 5075);
+    }
+
+    #[test]
+    fn test_map_transaction_fee() {
+        let price = GasPriceType::regular(100);
+        let fee = |gas: GasEstimate, account_creation_fee: Option<u64>| {
+            let fee = map_transaction_fee(gas, &price, account_creation_fee).unwrap();
+            (fee.fee, fee.gas_limit)
+        };
+
+        assert_eq!(fee(GasEstimate::Exact(5075), None), (BigInt::from(507_500), BigInt::from(5075)));
+        assert_eq!(fee(GasEstimate::Exact(5075), Some(520_000)), (BigInt::from(507_500), BigInt::from(5210)));
+        assert_eq!(fee(GasEstimate::UpperBound(5075), None), (BigInt::from(507_500), BigInt::from(5075)));
+        assert_eq!(fee(GasEstimate::UpperBound(5075), Some(520_000)), (BigInt::from(521_000), BigInt::from(5210)));
     }
 
     #[test]

@@ -19,3 +19,17 @@ pub struct GasScheduleEntry {
     #[serde(deserialize_with = "deserialize_u64_from_str")]
     pub val: u64,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum GasEstimate {
+    Exact(u64),
+    UpperBound(u64),
+}
+
+impl GasEstimate {
+    pub fn units(&self) -> u64 {
+        match self {
+            Self::Exact(units) | Self::UpperBound(units) => *units,
+        }
+    }
+}

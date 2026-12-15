@@ -17,7 +17,8 @@ use crate::services::transfer::model::{GemConfirmDestination, GemConfirmRow, Gem
 use crate::services::wallet::model::wallet_row;
 use number_formatter::ValueStyle;
 use primitives::{
-    AddressFormatStyle, AddressName, AssetType, BlockExplorerLink, FeeRate, PaymentVerification, PerpetualType, SignerInput, SimulationBalanceChange, TransactionFee, TransactionLoadInput, TransactionLoadMetadata, TransferAmountError,
+    Account, AddressFormatStyle, AddressName, AssetType, BlockExplorerLink, FeeRate, PaymentVerification, PerpetualType, SignerInput, SimulationBalanceChange, TransactionFee, TransactionLoadInput, TransactionLoadMetadata,
+    TransferAmountError,
 };
 use primitives::{
     Asset, AssetId, Chain, ChainAsset, ChainType, EVMChain, FeePriority, FeeUnitType, GasPriceType, ScanTransaction, SimulationResult, SimulationWarningType, Transaction, TransactionType, TransferDataOutputAction, TransferDataOutputType,
@@ -55,7 +56,7 @@ impl SendInput {
         let chain = transfer.input_type.get_asset().chain();
         let sender_address = signing_address(&self.wallet, chain, &from.address)?;
         Ok(SignerInput {
-            input: transfer.load_input(sender_address, &self.value, self.confirm.fee.gas_price_type.clone(), self.confirm.metadata.clone())?,
+            input: transfer.load_input(sender_address, from.extended_public_key.clone(), &self.value, self.confirm.fee.gas_price_type.clone(), self.confirm.metadata.clone())?,
             fee: TransactionFee {
                 fee: self.network_fee.clone(),
                 ..self.confirm.fee.clone()
@@ -65,10 +66,11 @@ impl SendInput {
 }
 
 impl GemTransferData {
-    pub(super) fn load_input(&self, sender_address: String, value: &BigInt, gas_price: GasPriceType, metadata: TransactionLoadMetadata) -> Result<TransactionLoadInput, GemConfirmError> {
+    pub(super) fn load_input(&self, sender_address: String, sender_public_key: Option<String>, value: &BigInt, gas_price: GasPriceType, metadata: TransactionLoadMetadata) -> Result<TransactionLoadInput, GemConfirmError> {
         Ok(TransactionLoadInput {
             input_type: self.input_type.clone(),
             sender_address,
+            sender_public_key,
             destination_address: self.destination_address(),
             value: value.to_biguint().ok_or_else(|| GemConfirmError::Load { msg: "negative transfer value".to_string() })?,
             gas_price,
@@ -86,6 +88,10 @@ impl GemTransferData {
             None => 0,
         }
     }
+}
+
+pub(super) fn needs_public_key(account: &Account) -> bool {
+    account.chain.chain_type() == ChainType::Aptos && account.public_key().is_none()
 }
 
 fn signing_address(wallet: &Wallet, chain: Chain, from: &str) -> Result<String, GemConfirmError> {
@@ -794,6 +800,19 @@ mod tests {
     use crate::services::confirm::testkit::{TEST_BITCOIN_FEE, TEST_CARDANO_FEE, gwei};
     use crate::services::info_sheet::GemInfoAmount;
     use primitives::ChainAddress;
+
+    #[test]
+    fn test_needs_public_key() {
+        let account = |chain: Chain, public_key: Option<&str>| Account {
+            extended_public_key: public_key.map(str::to_string),
+            ..Account::mock(chain, "sender")
+        };
+
+        assert!(needs_public_key(&account(Chain::Aptos, None)));
+        assert!(needs_public_key(&account(Chain::Aptos, Some(""))));
+        assert!(!needs_public_key(&account(Chain::Aptos, Some("key"))));
+        assert!(!needs_public_key(&account(Chain::Ethereum, None)));
+    }
 
     #[test]
     fn test_the_confirm_screen_lists_its_blocks_in_one_order() {

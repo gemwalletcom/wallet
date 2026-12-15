@@ -12,6 +12,8 @@ pub const TEST_TRANSACTION_ID: &str = "0x6a43e0034486583a30cff449c03c4d882c641b3
 
 #[cfg(all(test, feature = "chain_integration_tests"))]
 pub const TEST_ADDRESS_STAKING: &str = "0xc95615aa095c100b18eb6eaa0f0a0f30b9cd96685118a7cbc1a2328a91ca2eda";
+#[cfg(all(test, feature = "chain_integration_tests"))]
+pub const TEST_PUBLIC_KEY_STAKING: &str = "0x91905d75d9b4be7e859353fa8321ce1967fb522d2bd8a4780cfe3676c92bd696";
 
 #[cfg(all(test, feature = "chain_integration_tests"))]
 pub fn create_aptos_test_client() -> AptosClient<ReqwestClient> {

@@ -177,6 +177,10 @@ impl GemKeystore {
         self.load_private_key(keystore_id, account, &password)
     }
 
+    pub(crate) fn public_key(&self, keystore_id: &str, account: &Account, password: Vec<u8>) -> Result<Option<String>, GemstoneError> {
+        Ok(derive_account_from_private_key(&self.signing_key(keystore_id, account, password)?, account.chain)?.extended_public_key)
+    }
+
     fn load_private_key(&self, keystore_id: &str, account: &Account, password: &[u8]) -> Result<Zeroizing<Vec<u8>>, GemstoneError> {
         match self.inner.decrypt_mnemonic(keystore_id, password) {
             Ok(phrase) => Ok(derive_private_key_from_mnemonic(&phrase, account.chain)?),

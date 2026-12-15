@@ -7,7 +7,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::models::{
-    Account, Block, BlockHeader, DelegationPoolStake, GasFee, GasSchedule, Ledger, Resource, RewardRate, SimulateTransactionQuery, SponsoredSimulationSignature, Transaction, TransactionPayload, TransactionResponse, TransactionSimulation,
+    Account, Block, BlockHeader, DelegationPoolStake, GasFee, GasSchedule, Ledger, Resource, RewardRate, SimulateTransactionQuery, SimulationSignature, Transaction, TransactionPayload, TransactionResponse, TransactionSimulation,
     ValidatorSet, ViewRequest,
 };
 use crate::rpc::target::AptosTarget;
@@ -108,10 +108,13 @@ impl<C: Client> AptosClient<C> {
         Ok(self.client.get(AptosTarget::GetGasPrice).await?)
     }
 
-    pub async fn simulate_transaction(&self, sender: &str, sequence: u64, payload: TransactionPayload, gas_price: &str) -> Result<Vec<Transaction>, Box<dyn Error + Send + Sync>> {
+    pub async fn simulate_transaction(&self, sender: &str, sequence: u64, payload: TransactionPayload, gas_price: &str, signature: SimulationSignature) -> Result<Vec<Transaction>, Box<dyn Error + Send + Sync>> {
         let expiration = unix_timestamp() + 1_000_000;
         let query = SimulateTransactionQuery {
-            estimate_max_gas_amount: false,
+            estimate_max_gas_amount: match signature {
+                SimulationSignature::Sender(_) => true,
+                SimulationSignature::FeePayer(_) => false,
+            },
             estimate_gas_unit_price: false,
             estimate_prioritized_gas_unit_price: false,
         };
@@ -122,7 +125,7 @@ impl<C: Client> AptosClient<C> {
             payload,
             sender: sender.to_string(),
             sequence_number: sequence.to_string(),
-            signature: SponsoredSimulationSignature::unsigned(),
+            signature,
         };
 
         Ok(self.client.post(AptosTarget::SimulateTransaction { query }, &simulation).await?)
@@ -172,7 +175,10 @@ mod tests {
     use gem_client::{CONTENT_TYPE, ContentType};
     use serde_json::{Value, json};
 
+    use signer::ED25519_PUBLIC_KEY_LENGTH;
+
     use super::*;
+    use crate::models::TransactionSignature;
     use crate::signer::build_transfer_transaction_payload;
 
     #[tokio::test]
@@ -215,20 +221,30 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_gas_is_measured_as_a_sponsored_transaction_so_an_unfunded_sender_still_gets_a_fee() {
+    async fn test_simulate_transaction_lets_the_node_cap_gas_only_when_the_sender_pays() {
         let payload = TransactionPayload::from(build_transfer_transaction_payload("0x2", "1"));
-        let client = AptosClient::new(MockClient::new().with_post(|path, body| {
-            assert_eq!(path, "/v1/transactions/simulate?estimate_max_gas_amount=false&estimate_gas_unit_price=false&estimate_prioritized_gas_unit_price=false");
-            let request = serde_json::from_slice::<Value>(body).unwrap();
-            assert_eq!(request["max_gas_amount"], json!(SIMULATION_MAX_GAS_AMOUNT.to_string()));
-            assert_eq!(request["signature"]["type"], json!("fee_payer_signature"));
-            assert_eq!(request["signature"]["fee_payer_address"], json!("0x0"));
-            Ok(br#"[{"success":true,"vm_status":"Executed successfully","gas_used":"5075"}]"#.to_vec())
-        }));
+        let public_key = [7; ED25519_PUBLIC_KEY_LENGTH];
+        let simulate = |signature: SimulationSignature, estimates: bool| {
+            let payload = payload.clone();
+            async move {
+                let client = AptosClient::new(MockClient::new().with_post(move |path, body| {
+                    let request = serde_json::from_slice::<Value>(body).unwrap();
+                    assert_eq!(
+                        path,
+                        format!("/v1/transactions/simulate?estimate_max_gas_amount={estimates}&estimate_gas_unit_price=false&estimate_prioritized_gas_unit_price=false")
+                    );
+                    assert_eq!(request["max_gas_amount"], json!(SIMULATION_MAX_GAS_AMOUNT.to_string()));
+                    Ok(br#"[{"success":true,"vm_status":"Executed successfully","gas_used":"5075"}]"#.to_vec())
+                }));
+                client.simulate_transaction("0x1", 0, payload, "100", signature).await.unwrap()
+            }
+        };
 
-        let simulation = client.simulate_transaction("0x1", 0, payload, "100").await.unwrap();
+        let sender = simulate(SimulationSignature::sender(&public_key), true).await;
+        let fee_payer = simulate(SimulationSignature::fee_payer(TransactionSignature::unsigned(&public_key)), false).await;
 
-        assert_eq!(simulation.iter().map(|transaction| transaction.gas_used).collect::<Vec<_>>(), vec![Some(5075)]);
+        assert_eq!(sender.iter().map(|transaction| transaction.gas_used).collect::<Vec<_>>(), vec![Some(5075)]);
+        assert_eq!(fee_payer.iter().map(|transaction| transaction.gas_used).collect::<Vec<_>>(), vec![Some(5075)]);
     }
 
     #[tokio::test]

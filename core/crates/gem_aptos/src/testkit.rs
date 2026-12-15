@@ -5,11 +5,11 @@ use serde_json::Value;
 #[cfg(feature = "rpc")]
 use std::sync::{Arc, Mutex};
 
-#[cfg(feature = "rpc")]
-use crate::AptosClient;
 use crate::models::{Account, DelegationPoolStake, Event, Guid, RawTransaction, Transaction, ValidatorInfo, ValidatorSet};
 use crate::signer::{EntryFunctionPayload, build_raw_transaction};
 use crate::{AccountAddress, FUNGIBLE_ASSET_WITHDRAW_EVENT, KNOWN_VALIDATOR_POOL};
+#[cfg(feature = "rpc")]
+use crate::{AptosClient, ED25519_SIGNATURE_TYPE};
 
 impl Account {
     pub fn mock() -> Self {
@@ -22,12 +22,21 @@ impl Account {
 
 #[cfg(feature = "rpc")]
 impl AptosClient<MockClient> {
-    pub fn mock_with_simulation(gas_used: u64, has_account: bool, simulated_payload: Arc<Mutex<Option<Value>>>) -> Self {
+    pub fn mock_with_simulation(sender_gas: Option<u64>, fee_payer_gas: u64, has_account: bool, simulations: Arc<Mutex<Vec<(String, Value)>>>) -> Self {
         Self::new(
             MockClient::new()
-                .with_post(move |_, body| {
-                    *simulated_payload.lock().unwrap() = Some(serde_json::from_slice::<Value>(body).unwrap()["payload"].clone());
-                    Ok(format!(r#"[{{"success":true,"vm_status":"Executed successfully","gas_used":"{gas_used}"}}]"#).into_bytes())
+                .with_post(move |path, body| {
+                    let request = serde_json::from_slice::<Value>(body).unwrap();
+                    let gas = match request["signature"]["type"].as_str() {
+                        Some(ED25519_SIGNATURE_TYPE) => sender_gas,
+                        _ => Some(fee_payer_gas),
+                    };
+                    simulations.lock().unwrap().push((path.to_string(), request));
+                    Ok(match gas {
+                        Some(gas) => format!(r#"[{{"success":true,"vm_status":"Executed successfully","gas_used":"{gas}"}}]"#),
+                        None => r#"[{"success":false,"vm_status":"INSUFFICIENT_BALANCE_FOR_TRANSACTION_FEE","gas_used":"0"}]"#.to_string(),
+                    }
+                    .into_bytes())
                 })
                 .with_get(move |path| match path {
                     "/v1/accounts/0x1/resource/0x1::account::Account" if has_account => Ok(br#"{"type":"0x1::account::Account","data":{}}"#.to_vec()),
