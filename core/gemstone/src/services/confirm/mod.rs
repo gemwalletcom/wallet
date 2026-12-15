@@ -125,7 +125,10 @@ impl GemConfirmService {
             }
         } else {
             self.gateway
-                .get_transaction_load(chain, transfer.load_input(input.from.address.clone(), &transfer.value, selected.gas_price_type.clone(), metadata)?)
+                .get_transaction_load(
+                    chain,
+                    transfer.load_input(input.from.address.clone(), input.from.extended_public_key.clone(), &transfer.value, selected.gas_price_type.clone(), metadata)?,
+                )
                 .await
                 .map_err(|error| error::load_error(&transfer.input_type, error))?
         };

@@ -69,6 +69,7 @@ impl EvmTransferProvider {
         let load_input = TransactionLoadInput {
             input_type: TransactionInputType::Transfer { asset: asset.clone() },
             sender_address: wallet.address.clone(),
+            sender_public_key: None,
             destination_address: request.recipient_address.clone(),
             value: value.clone(),
             gas_price: fee_rate.gas_price_type.clone(),

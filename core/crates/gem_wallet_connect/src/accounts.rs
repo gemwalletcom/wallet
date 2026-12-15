@@ -11,7 +11,7 @@ pub fn map_sui_get_accounts(accounts: &[Account]) -> Vec<Value> {
 }
 
 fn sui_account_value(account: &Account) -> Option<Value> {
-    let public_key = hex::decode_hex(account.extended_public_key.as_deref()?).ok()?;
+    let public_key = hex::decode_hex(account.public_key()?).ok()?;
     if public_key.len() != ED25519_PUBLIC_KEY_LENGTH {
         return None;
     }

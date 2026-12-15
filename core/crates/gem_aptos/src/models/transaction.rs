@@ -1,15 +1,17 @@
 use std::error::Error;
 
 use crate::{
-    AccountAddress, FEE_PAYER_SIGNATURE_TYPE, FUNGIBLE_ASSET_DEPOSIT_EVENT, FUNGIBLE_ASSET_WITHDRAW_EVENT, HYPERION_POOL_SWAP_EVENTS, HYPERION_THIRD_PARTY_SWAP_EVENT, NO_ACCOUNT_SIGNATURE_TYPE, SIMULATION_FEE_PAYER_ADDRESS,
-    STAKE_DEPOSIT_EVENT, STAKE_WITHDRAW_EVENT,
+    AccountAddress, ED25519_SIGNATURE_TYPE, FEE_PAYER_SIGNATURE_TYPE, FUNGIBLE_ASSET_DEPOSIT_EVENT, FUNGIBLE_ASSET_WITHDRAW_EVENT, HYPERION_POOL_SWAP_EVENTS, HYPERION_THIRD_PARTY_SWAP_EVENT, NO_ACCOUNT_SIGNATURE_TYPE,
+    SIMULATION_FEE_PAYER_ADDRESS, STAKE_DEPOSIT_EVENT, STAKE_WITHDRAW_EVENT,
 };
 use date_time::deserialize_datetime_from_micros;
 use num_bigint::{BigInt, BigUint};
 use num_traits::Zero;
 use primitives::DateTime;
+use primitives::hex::encode_with_0x;
 use serde::{Deserialize, Serialize};
 use serde_serializers::{deserialize_biguint_from_str, deserialize_option_biguint_from_str, deserialize_option_u64_from_str};
+use signer::{ED25519_PUBLIC_KEY_LENGTH, ED25519_SIGNATURE_LENGTH};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Transaction {
@@ -182,6 +184,14 @@ impl TransactionSignature {
             signature: None,
         }
     }
+
+    pub fn unsigned(public_key: &[u8; ED25519_PUBLIC_KEY_LENGTH]) -> Self {
+        TransactionSignature {
+            signature_type: ED25519_SIGNATURE_TYPE.to_string(),
+            public_key: Some(encode_with_0x(public_key)),
+            signature: Some(encode_with_0x(&[0; ED25519_SIGNATURE_LENGTH])),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -196,15 +206,32 @@ pub struct SponsoredSimulationSignature {
 }
 
 impl SponsoredSimulationSignature {
-    pub fn unsigned() -> Self {
+    pub fn new(sender: TransactionSignature) -> Self {
         Self {
             signature_type: FEE_PAYER_SIGNATURE_TYPE.to_string(),
-            sender: TransactionSignature::no_account(),
+            sender,
             secondary_signer_addresses: vec![],
             secondary_signers: vec![],
             fee_payer_address: SIMULATION_FEE_PAYER_ADDRESS.to_string(),
             fee_payer_signer: TransactionSignature::no_account(),
         }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(untagged)]
+pub enum SimulationSignature {
+    Sender(TransactionSignature),
+    FeePayer(SponsoredSimulationSignature),
+}
+
+impl SimulationSignature {
+    pub fn sender(public_key: &[u8; ED25519_PUBLIC_KEY_LENGTH]) -> Self {
+        Self::Sender(TransactionSignature::unsigned(public_key))
+    }
+
+    pub fn fee_payer(sender: TransactionSignature) -> Self {
+        Self::FeePayer(SponsoredSimulationSignature::new(sender))
     }
 }
 
@@ -223,7 +250,7 @@ pub struct TransactionSimulation {
     pub payload: TransactionPayload,
     pub sender: String,
     pub sequence_number: String,
-    pub signature: SponsoredSimulationSignature,
+    pub signature: SimulationSignature,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

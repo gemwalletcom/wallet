@@ -94,6 +94,7 @@ mod chain_integration_tests {
             .get_transaction_load(TransactionLoadInput {
                 input_type,
                 sender_address: TEST_ADDRESS.to_string(),
+                sender_public_key: None,
                 destination_address: TEST_ADDRESS.to_string(),
                 value: BigUint::from(1000000u64),
                 gas_price: GasPriceType::regular(100_000_000u64),

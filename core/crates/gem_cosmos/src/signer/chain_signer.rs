@@ -160,6 +160,7 @@ mod tests {
             TransactionLoadInput {
                 input_type: TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Thorchain) },
                 sender_address: "thor1z53wwe7md6cewz9sqwqzn0aavpaun0gw0exn2r".to_string(),
+                sender_public_key: None,
                 destination_address: "thor1e2ryt8asq4gu0h6z2sx9u7rfrykgxwkmr9upxn".to_string(),
                 value: BigUint::from(38000000u64),
                 gas_price: GasPriceType::regular(fee_amount.clone()),
@@ -190,6 +191,7 @@ mod tests {
             TransactionLoadInput {
                 input_type: TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Injective) },
                 sender_address: "inj13u6g7vqgw074mgmf2ze2cadzvkz9snlwcrtq8a".to_string(),
+                sender_public_key: None,
                 destination_address: "inj1xmpkmxr4as00em23tc2zgmuyy2gr4h3wgcl6vd".to_string(),
                 value: BigUint::from(10000000000u64),
                 gas_price: GasPriceType::regular(fee_amount.clone()),

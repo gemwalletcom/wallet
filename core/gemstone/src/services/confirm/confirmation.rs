@@ -82,7 +82,7 @@ impl GemConfirmation {
         let transfer = self.transfer();
         let held = self.stored().as_ref().and_then(|state| state.swap.clone()).or_else(|| ConfirmSwapQuote::initial(&transfer, self.created_at));
         let (transfer, swap) = Box::pin(self.service.refreshed_swap(&self.wallet, transfer, held, now)).await?;
-        let input = self.service.confirm_input(self.wallet.clone(), transfer)?;
+        let input = self.service.with_sender_public_key(&self.wallet.id, self.service.confirm_input(self.wallet.clone(), transfer)?)?;
         let requested = async {
             match &self.simulation {
                 Some(simulation) => Some(self.service.simulation_state(input.transfer.input_type.clone(), simulation.clone()).await),
