@@ -41,7 +41,7 @@ impl Target for CosmosTarget {
         match self {
             Self::GetTransaction { hash } => format!("/cosmos/tx/v1beta1/txs/{hash}"),
             Self::GetBlock { height } => format!("/cosmos/base/tendermint/v1beta1/blocks/{height}"),
-            Self::GetTransactions { key, filter, limit } => format!("/cosmos/tx/v1beta1/txs?{key}={filter}&pagination.limit={limit}&page=1"),
+            Self::GetTransactions { key, filter, limit } => format!("/cosmos/tx/v1beta1/txs?{key}={filter}&pagination.limit={limit}&page=1&order_by=ORDER_BY_DESC"),
             Self::GetValidators => format!("/cosmos/staking/v1beta1/validators?status={BOND_STATUS_BONDED}&pagination.limit={VALIDATORS_PAGE_LIMIT}"),
             Self::GetDelegatorValidators { address } => format!("/cosmos/staking/v1beta1/delegators/{address}/validators"),
             Self::GetStakingPool => "/cosmos/staking/v1beta1/pool".to_string(),
