@@ -934,7 +934,7 @@ public extension GemListRowTitle {
         case .rewardsPending: Localized.Rewards.Pending.title
         case .warning: Localized.Common.warning
         case .notAvailable: Localized.Common.notAvailable
-        case .noQuotes: Localized.Buy.noResults
+        case .noFiatQuotes: Localized.Buy.noResults
         case .suspiciousAddress: Localized.Common.suspiciousAddress
         case .unlimitedApproval: Localized.Simulation.Warning.UnlimitedTokenApproval.title
         case .nftCollectionApproval: Localized.Simulation.Warning.NftCollectionApproval.title
@@ -1044,7 +1044,7 @@ public extension GemInfoTitle {
         case .priceImpact: Localized.Swap.priceImpact
         case .slippage: Localized.Swap.slippage
         case .noQuote: Localized.Errors.Swap.noQuoteAvailable
-        case .noQuotes: Localized.Buy.noResults
+        case .noFiatQuotes: Localized.Buy.noResults
         case let .assetStatus(status): status.statusTitle
         case .accountMinimumBalance: Localized.Info.AccountMinimumBalance.title
         case .minimumAmount: Localized.Info.MinimumAmount.title

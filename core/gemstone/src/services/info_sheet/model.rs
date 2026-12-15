@@ -28,7 +28,7 @@ pub enum GemInfoTitle {
     PriceImpact,
     Slippage,
     NoQuote,
-    NoQuotes,
+    NoFiatQuotes,
     AssetStatus { status: VerificationStatus },
     AccountMinimumBalance,
     MinimumAmount,

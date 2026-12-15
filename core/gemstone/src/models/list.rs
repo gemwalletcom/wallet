@@ -134,7 +134,7 @@ pub enum GemListRowTitle {
     RewardsPending,
     Warning,
     NotAvailable,
-    NoQuotes,
+    NoFiatQuotes,
     SuspiciousAddress,
     UnlimitedApproval,
     NftCollectionApproval,

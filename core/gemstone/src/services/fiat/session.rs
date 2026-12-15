@@ -208,7 +208,7 @@ impl GemFiatViewState {
         match &self.phase {
             GemFiatQuotePhase::NoInput | GemFiatQuotePhase::InvalidInput => Some(GemFiatQuotesMessage::EnterAmount),
             GemFiatQuotePhase::Failed { error } => Some(GemFiatQuotesMessage::Failed { error: error.text() }),
-            GemFiatQuotePhase::NoQuotes => Some(GemFiatQuotesMessage::notice(GemListRowTitle::NoQuotes, GemLocalizedText::FiatNoQuotes, GemInfoTopic::FiatNoQuotes)),
+            GemFiatQuotePhase::NoQuotes => Some(GemFiatQuotesMessage::notice(GemListRowTitle::NoFiatQuotes, GemLocalizedText::FiatNoQuotes, GemInfoTopic::FiatNoQuotes)),
             GemFiatQuotePhase::Unavailable { topic } => Some(GemFiatQuotesMessage::notice(GemListRowTitle::NotAvailable, GemLocalizedText::FiatRegionUnavailable, topic.clone())),
             GemFiatQuotePhase::Invalid { .. } | GemFiatQuotePhase::Loading { .. } | GemFiatQuotePhase::Ready => None,
         }
@@ -429,7 +429,7 @@ mod tests {
             state.quotes_message(),
             Some(GemFiatQuotesMessage::Notice {
                 row: GemListRow::Notice {
-                    title: GemListRowTitle::NoQuotes,
+                    title: GemListRowTitle::NoFiatQuotes,
                     message: Some(GemLocalizedText::FiatNoQuotes),
                     kind: GemNoticeKind::Warning,
                     info: Some(GemInfoTopic::FiatNoQuotes),
