@@ -17,6 +17,7 @@ impl LabelSet for PushLabels {
         encoder.add("type", self.notification_type.as_ref());
         encoder.add("chain", self.chain.as_ref().map_or("", AsRef::as_ref));
         encoder.add("status", self.status.as_ref());
+        encoder.add("reason", self.status.reason().map_or("", Into::into));
     }
 }
 
@@ -47,6 +48,7 @@ mod tests {
     use super::*;
     use primitives::{Device, WalletId};
     use push_notification::PushNotification;
+    use services::notifications::PushErrorReason;
 
     #[test]
     fn test_register_encodes_push_notifications() {
@@ -57,15 +59,15 @@ mod tests {
 
         metrics.record_push(&stake, PushStatus::Success);
         metrics.record_push(&stake, PushStatus::Success);
-        metrics.record_push(&stake, PushStatus::Error);
+        metrics.record_push(&stake, PushStatus::Error(PushErrorReason::InvalidDevice));
         metrics.record_push(&test, PushStatus::Success);
 
         let mut registry = MetricsRegistry::new();
         metrics.register(&mut registry);
         let output = registry.encode();
 
-        assert!(output.contains(r#"push_notifications_total{type="stake",chain="ethereum",status="success"} 2"#));
-        assert!(output.contains(r#"push_notifications_total{type="stake",chain="ethereum",status="error"} 1"#));
-        assert!(output.contains(r#"push_notifications_total{type="test",chain="",status="success"} 1"#));
+        assert!(output.contains(r#"push_notifications_total{type="stake",chain="ethereum",status="success",reason=""} 2"#));
+        assert!(output.contains(r#"push_notifications_total{type="stake",chain="ethereum",status="error",reason="invalid_device"} 1"#));
+        assert!(output.contains(r#"push_notifications_total{type="test",chain="",status="success",reason=""} 1"#));
     }
 }

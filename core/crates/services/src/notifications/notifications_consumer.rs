@@ -1,12 +1,12 @@
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::error::Error;
 use std::sync::Arc;
 
-use gem_tracing::info_with_fields;
+use gem_tracing::{info_with_fields, warn_with_fields};
 use pusher::PushProvider;
 use streamer::{NotificationsFailedPayload, NotificationsPayload, StreamProducerQueue, consumer::MessageConsumer};
 
-use super::{PushMetrics, PushStatus};
+use super::{PushErrorReason, PushMetrics, PushStatus};
 
 pub struct NotificationsConsumer {
     pub pusher: Arc<dyn PushProvider>,
@@ -38,28 +38,27 @@ impl MessageConsumer<NotificationsPayload, usize> for NotificationsConsumer {
 
         let result = self.pusher.push_notifications(payload.notifications).await?;
         let counts = result.response.counts as usize;
-        let success = &result.response.success;
-        let logs = &result.response.logs;
 
-        info_with_fields!("gorush response", counts = counts, success = success.as_str(), logs = format!("{:?}", logs));
+        info_with_fields!("gorush response", counts = counts, success = result.response.success.as_str());
 
         let failures = result.failures();
-        let failure_tokens: HashSet<&str> = failures.iter().map(|failure| failure.error.token.as_str()).collect();
+        let reasons: HashMap<&str, PushErrorReason> = failures.iter().map(|failure| (failure.error.token.as_str(), PushErrorReason::from(&failure.error))).collect();
         for notification in &result.notifications {
-            let status = if notification.tokens.iter().any(|token| failure_tokens.contains(token.as_str())) {
-                PushStatus::Error
-            } else {
-                PushStatus::Success
-            };
+            let status = notification.tokens.iter().find_map(|token| reasons.get(token.as_str())).map_or(PushStatus::Success, |reason| PushStatus::Error(*reason));
             self.metrics.record_push(notification, status);
         }
 
-        if !failures.is_empty() {
-            info_with_fields!(
-                "push failures",
-                count = failures.len(),
-                failures = format!("{:?}", failures.iter().map(|f| (&f.notification.device_id, &f.error.error)).collect::<Vec<_>>())
+        for failure in &failures {
+            warn_with_fields!(
+                "push error",
+                device_id = failure.notification.device_id.as_str(),
+                notification_type = failure.notification.data.notification_type.as_ref(),
+                chain = failure.notification.chain.as_ref().map_or("", AsRef::as_ref),
+                error = failure.error.error.as_str()
             );
+        }
+
+        if !failures.is_empty() {
             self.stream_producer.publish_notifications_failed(NotificationsFailedPayload::new(failures)).await?;
         }
 
@@ -96,7 +95,7 @@ mod tests {
 
         assert_eq!(consumer.consume(payload()).await.unwrap(), 1);
 
-        assert_eq!(metrics.pushes(), vec![("test-device-id".to_string(), PushStatus::Error)]);
+        assert_eq!(metrics.pushes(), vec![("test-device-id".to_string(), PushStatus::Error(PushErrorReason::InvalidDevice))]);
         assert_eq!(pusher.pushed().len(), 1);
         let published = producer.published();
         assert_eq!(published.len(), 1);
