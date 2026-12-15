@@ -273,7 +273,7 @@ impl GemConfirmData {
         }
     }
 
-    fn spendable_value(&self, balance: GemBigInt) -> GemBigInt {
+    pub(super) fn spendable_value(&self, balance: GemBigInt) -> GemBigInt {
         match self.metadata.get_utxo_value() {
             Some(value) => balance.min(GemBigInt::from(value)),
             None => balance,

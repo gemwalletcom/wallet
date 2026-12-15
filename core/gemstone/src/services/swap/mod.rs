@@ -81,6 +81,10 @@ impl GemSwapService {
         rules::swap_transfer(wallet, quote, data, assets)
     }
 
+    pub fn leaves_no_dust(&self, wallet: &Wallet, transfer: &GemTransferData) -> bool {
+        rules::requote_request(wallet, transfer, &transfer.value).is_ok_and(|(provider, request)| self.swapper.leaves_no_dust(&provider, &request))
+    }
+
     pub async fn requote(&self, wallet: &Wallet, transfer: &GemTransferData) -> Result<GemSwapRequote, SwapperError> {
         self.requote_at(wallet, transfer, &transfer.value).await
     }
@@ -126,7 +130,7 @@ impl GemSwapService {
         match result {
             Ok(quote) => GemSwapProviderAnswer::Quote {
                 provider,
-                leaves_no_dust: self.swapper.leaves_no_dust(&quote),
+                leaves_no_dust: self.swapper.leaves_no_dust(&quote.data.provider.id, &quote.request),
                 quote,
             },
             Err(error) => GemSwapProviderAnswer::Failed { provider, error },
