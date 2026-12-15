@@ -3,13 +3,13 @@ use crate::services::simulation::{asset_status_rows, warning_rows};
 use std::sync::Arc;
 
 use primitives::currency::Currency;
-use primitives::{Account, AssetBasic, Chain, SimulationResult, Wallet, WalletId};
+use primitives::{AssetBasic, Chain, SimulationResult, Wallet, WalletId};
 
 use crate::keystore::{GemKeystore, decode_password, keystore_id_for_wallet};
 use crate::models::custom_types::GemBigInt;
 use crate::models::transaction::GemSignedTransaction;
 use crate::payment::GemPaymentService;
-use crate::services::confirm::rules::{self, confirm_row_contents, insufficient_funds, is_broadcast, submit_message};
+use crate::services::confirm::rules::{confirm_row_contents, insufficient_funds, is_broadcast, submit_message};
 use crate::services::confirm::{GemConfirmError, GemConfirmInput, GemConfirmLoad, GemConfirmRowContent, GemConfirmService, GemConfirmSimulation, GemConfirmSimulationState, GemConfirmation, GemSubmitResult, SendInput};
 use payment::PaymentError;
 
@@ -153,21 +153,6 @@ impl GemConfirmTransferService {
         Ok(GemConfirmInput { from, transfer })
     }
 
-    pub(super) fn with_sender_public_key(&self, wallet_id: &WalletId, input: GemConfirmInput) -> Result<GemConfirmInput, GemConfirmError> {
-        if !rules::needs_public_key(&input.from) {
-            return Ok(input);
-        }
-        let password = Zeroizing::new(decode_password(&self.password.get_password(false)?));
-        let extended_public_key = self
-            .keystore
-            .public_key(&keystore_id_for_wallet(wallet_id.id()), &input.from, password.to_vec())
-            .map_err(|error| GemConfirmError::Load { msg: error.to_string() })?;
-        Ok(GemConfirmInput {
-            from: Account { extended_public_key, ..input.from },
-            ..input
-        })
-    }
-
     pub(super) async fn state(&self, wallet_id: WalletId, input: &GemConfirmInput, simulation: Option<SimulationResult>) -> Result<GemConfirmLoad, GemConfirmError> {
         let input_type = input.transfer.input_type.clone();
         let chain = input_type.transaction_asset().chain();
@@ -228,36 +213,11 @@ impl GemConfirmTransferService {
 #[cfg(test)]
 mod tests {
     use futures::executor::block_on;
-    use primitives::{Account, Asset, Chain, TransactionInputType, Wallet, WalletId};
+    use primitives::{Asset, Chain, TransactionInputType, Wallet};
 
     use super::super::testkit::{ConfirmTestkit, broadcast_failed};
-    use crate::keystore::{GemImportType, decode_password};
-    use crate::services::confirm::{GemConfirmInput, SendInput};
+    use crate::services::confirm::SendInput;
     use crate::services::transfer::{GemRecipient, GemTransferData};
-    use crate::services::wallet::testkit::TEST_PASSWORD;
-
-    #[test]
-    fn test_with_sender_public_key() {
-        let testkit = ConfirmTestkit::new(Wallet::mock_with_chains(&[Chain::Aptos]), Wallet::mock_with_chains(&[Chain::Aptos]));
-        let stored = testkit.keystore.create_store(GemImportType::mock_multicoin_phrase(vec![Chain::Aptos]), decode_password(TEST_PASSWORD)).unwrap();
-        let public_key = stored.accounts[0].public_key.clone().unwrap();
-        let wallet_id = WalletId::from_id(&stored.wallet_id).unwrap();
-        let input = |public_key: Option<&str>| GemConfirmInput {
-            from: Account {
-                extended_public_key: public_key.map(str::to_string),
-                ..Account::mock(Chain::Aptos, &stored.accounts[0].address)
-            },
-            transfer: GemTransferData::mock(TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Aptos) }),
-        };
-        let password_reads = || testkit.passwords.create_requests.lock().unwrap().len();
-
-        for missing in [None, Some("")] {
-            assert_eq!(testkit.service.with_sender_public_key(&wallet_id, input(missing)).unwrap().from.extended_public_key, Some(public_key.clone()));
-        }
-        let reads = password_reads();
-        assert_eq!(testkit.service.with_sender_public_key(&wallet_id, input(Some(&public_key))).unwrap().from.extended_public_key, Some(public_key));
-        assert_eq!(password_reads(), reads, "a stored key needs no password");
-    }
 
     #[test]
     fn test_a_submit_signs_in_core_with_one_password_read() {

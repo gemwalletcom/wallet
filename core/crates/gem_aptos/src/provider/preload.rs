@@ -90,10 +90,13 @@ impl<C: Client> AptosClient<C> {
     }
 
     async fn simulate_gas(&self, input: &TransactionLoadInput, payload: TransactionPayload) -> Result<GasEstimate, Box<dyn Error + Send + Sync>> {
-        let public_key = decode_hex_array::<ED25519_PUBLIC_KEY_LENGTH>(input.sender_public_key.as_deref().ok_or("Missing Aptos sender public key")?)?;
         let sequence = input.metadata.get_sequence()?;
         let gas_price = input.gas_price.gas_price().to_string();
         let simulate = |signature| self.simulate_transaction(&input.sender_address, sequence, payload.clone(), &gas_price, signature);
+        let Some(public_key) = input.sender_public_key.as_deref() else {
+            return Ok(GasEstimate::UpperBound(map_simulated_transaction(simulate(SimulationSignature::fee_payer(TransactionSignature::no_account())).await?)?.simulated_gas()?));
+        };
+        let public_key = decode_hex_array::<ED25519_PUBLIC_KEY_LENGTH>(public_key)?;
 
         match map_simulated_transaction(simulate(SimulationSignature::sender(&public_key)).await?)?.simulated_gas() {
             Ok(units) => Ok(GasEstimate::Exact(units)),
@@ -245,6 +248,27 @@ mod tests {
         assert!(simulations[1].0.contains("estimate_max_gas_amount=false"));
         assert_eq!(simulations[1].1["signature"]["type"], json!("fee_payer_signature"));
         assert_eq!(simulations[1].1["signature"]["sender"], simulations[0].1["signature"]);
+    }
+
+    #[tokio::test]
+    async fn test_get_transaction_load_without_a_stored_public_key_measures_a_sponsored_stand_in() {
+        let simulations = Simulations::default();
+        let client = AptosClient::mock_with_simulation(Some(5075), 5076, true, simulations.clone());
+
+        let load = client
+            .get_transaction_load(TransactionLoadInput {
+                sender_public_key: None,
+                ..native_transfer()
+            })
+            .await
+            .unwrap();
+        let simulations = simulations.lock().unwrap().clone();
+
+        assert_eq!(load.fee.gas_limit, BigInt::from(5076));
+        assert_eq!(load.fee.fee, BigInt::from(5076 * 100));
+        assert_eq!(simulations.len(), 1);
+        assert_eq!(simulations[0].1["signature"]["type"], json!("fee_payer_signature"));
+        assert_eq!(simulations[0].1["signature"]["sender"]["type"], json!(crate::NO_ACCOUNT_SIGNATURE_TYPE));
     }
 
     #[tokio::test]
