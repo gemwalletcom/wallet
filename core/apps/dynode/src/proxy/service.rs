@@ -13,15 +13,16 @@ use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE, HeaderMap, HeaderName, Heade
 use serde_json::Value;
 
 use crate::BoxError;
+use crate::cache::CacheStatus;
 use crate::cache::RequestCache;
-use crate::config::{ErrorMatcherConfig, HeadersConfig};
+use crate::config::{HeadersConfig, RetryConfig};
 use crate::jsonrpc_types::RequestType;
 use crate::metrics::Metrics;
 use crate::proxy::constants::JSON_CONTENT_TYPE;
 use crate::proxy::proxy_request::ProxyRequest;
 use crate::proxy::request_url::{BroadcastUpstream, RequestUrl};
 use crate::proxy::transport;
-use crate::proxy::{CacheStatus, ProxyResponse, response_log};
+use crate::proxy::{ProxyResponse, response_log};
 use crate::webhook::DynodeBroadcastWebhookClient;
 
 const GRPC_ACCEPT_ENCODING: HeaderName = HeaderName::from_static("grpc-accept-encoding");
@@ -34,19 +35,11 @@ pub struct ProxyRequestService {
     forward_headers: HashSet<HeaderName>,
     pub(super) broadcast_webhook: DynodeBroadcastWebhookClient,
     pub(super) broadcast_providers: Arc<BroadcastProviders>,
-    pub(super) retry_ignore: Vec<ErrorMatcherConfig>,
+    pub(super) retry_config: RetryConfig,
 }
 
 impl ProxyRequestService {
-    pub fn new(
-        metrics: Metrics,
-        cache: RequestCache,
-        client: Client,
-        headers_config: HeadersConfig,
-        broadcast_webhook: DynodeBroadcastWebhookClient,
-        broadcast_providers: Arc<BroadcastProviders>,
-        retry_ignore: Vec<ErrorMatcherConfig>,
-    ) -> Self {
+    pub fn new(metrics: Metrics, cache: RequestCache, client: Client, headers_config: HeadersConfig, broadcast_webhook: DynodeBroadcastWebhookClient, broadcast_providers: Arc<BroadcastProviders>, retry_config: RetryConfig) -> Self {
         let forward_headers = headers_config.forward.iter().filter_map(|name| HeaderName::from_str(name).ok()).filter(|name| *name != CONTENT_LENGTH).collect();
 
         Self {
@@ -56,7 +49,7 @@ impl ProxyRequestService {
             forward_headers,
             broadcast_webhook,
             broadcast_providers,
-            retry_ignore,
+            retry_config,
         }
     }
 
@@ -120,6 +113,7 @@ impl ProxyRequestService {
             remote_host = remote_host,
             method = request.method.as_str(),
             uri = request.path.as_str(),
+            rpc_method = route,
             status = status,
             duration = DurationMs(request.elapsed()),
         );

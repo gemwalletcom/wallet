@@ -10,6 +10,7 @@ mod rewards_consumer;
 mod rewards_eligibility_checker;
 mod rewards_redemption_consumer;
 mod risk;
+mod services;
 
 #[cfg(test)]
 pub(crate) use config::AbuseDetectionConfig;
@@ -22,3 +23,4 @@ pub use rewards_client::RewardsClient;
 pub use rewards_consumer::RewardsConsumer;
 pub use rewards_eligibility_checker::RewardsEligibilityChecker;
 pub use rewards_redemption_consumer::{RedemptionRetryConfig, RewardsRedemptionConsumer};
+pub use services::RewardsJobs;

@@ -47,6 +47,7 @@ pub(crate) enum CacheKey<'a> {
     ChartCandles(&'a str, &'a str),
 
     AlerterStakeRewards(&'a str, &'a str),
+    AlerterStakeRewardsDevice(&'a str, Duration),
 
     PerpetualActiveAddresses(&'a str),
     PerpetualPriorityAddresses(&'a str),
@@ -92,6 +93,7 @@ impl CacheKey<'_> {
             Self::ChartsHistory(provider) => format!("charts:history:{}", provider),
             Self::ChartCandles(price_id, period) => format!("charts:candles:{}:{}", price_id, period),
             Self::AlerterStakeRewards(chain, address) => format!("alerter:stake_rewards:{}:{}", chain, address),
+            Self::AlerterStakeRewardsDevice(device_id, _) => format!("alerter:stake_rewards:device:{}", device_id),
             Self::PerpetualActiveAddresses(chain) => format!("perpetual:active:{}", chain),
             Self::PerpetualPriorityAddresses(chain) => format!("perpetual:priority_addresses:{}", chain),
             Self::PerpetualObserverCheckpoint(chain, address) => format!("perpetual:last_seen:{}:{}", chain, address),
@@ -132,6 +134,7 @@ impl CacheKey<'_> {
             Self::ChartsHistory(_) => 10 * YEAR,
             Self::ChartCandles(_, _) => DAY,
             Self::AlerterStakeRewards(_, _) => 30 * DAY,
+            Self::AlerterStakeRewardsDevice(_, ttl) => *ttl,
             Self::PerpetualActiveAddresses(_) => 30 * DAY,
             Self::PerpetualPriorityAddresses(_) => 2 * HOUR,
             Self::PerpetualObserverCheckpoint(_, _) => 30 * DAY,

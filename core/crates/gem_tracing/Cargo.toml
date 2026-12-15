@@ -5,3 +5,4 @@ edition = { workspace = true }
 
 [dependencies]
 date_time = { path = "../date_time" }
+strum = { workspace = true }

@@ -1,20 +1,13 @@
 use crate::{COMMITMENT_CONFIRMED, method};
 use gem_jsonrpc::types::ToJsonRpcRequest;
 use serde_json::{Value, json};
+use strum::AsRefStr;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, AsRefStr)]
+#[strum(serialize_all = "camelCase")]
 pub enum SolanaAccountEncoding {
     Base64,
     JsonParsed,
-}
-
-impl SolanaAccountEncoding {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Base64 => "base64",
-            Self::JsonParsed => "jsonParsed",
-        }
-    }
 }
 
 #[derive(Clone, Debug)]
@@ -133,21 +126,21 @@ impl ToJsonRpcRequest for SolanaRpc {
             Self::GetMultipleAccountsSlice(addresses, slice) => json!([
                 addresses,
                 confirmed_config(json!({
-                    "encoding": SolanaAccountEncoding::Base64.as_str(),
+                    "encoding": SolanaAccountEncoding::Base64.as_ref(),
                     "dataSlice": slice.value(),
                 }))
             ]),
             Self::GetProgramAccounts(program, filters) => json!([
                 program,
                 confirmed_config(json!({
-                    "encoding": SolanaAccountEncoding::JsonParsed.as_str(),
+                    "encoding": SolanaAccountEncoding::JsonParsed.as_ref(),
                     "filters": filters.iter().map(SolanaProgramAccountsFilter::value).collect::<Vec<_>>(),
                 }))
             ]),
             Self::GetProgramAccountsSlice(program, filters, slice) => json!([
                 program,
                 confirmed_config(json!({
-                    "encoding": SolanaAccountEncoding::Base64.as_str(),
+                    "encoding": SolanaAccountEncoding::Base64.as_ref(),
                     "dataSlice": slice.value(),
                     "filters": filters.iter().map(SolanaProgramAccountsFilter::value).collect::<Vec<_>>(),
                 }))
@@ -176,7 +169,7 @@ impl ToJsonRpcRequest for SolanaRpc {
             }))]),
             Self::SendTransaction { data, skip_preflight } => {
                 let mut config = json!({
-                    "encoding": SolanaAccountEncoding::Base64.as_str(),
+                    "encoding": SolanaAccountEncoding::Base64.as_ref(),
                     "preflightCommitment": COMMITMENT_CONFIRMED,
                 });
                 if let Some(skip_preflight) = skip_preflight {
@@ -187,7 +180,7 @@ impl ToJsonRpcRequest for SolanaRpc {
             Self::SimulateTransaction(encoded_transaction) => json!([
                 encoded_transaction,
                 confirmed_config(json!({
-                    "encoding": SolanaAccountEncoding::Base64.as_str(),
+                    "encoding": SolanaAccountEncoding::Base64.as_ref(),
                     "sigVerify": false,
                     "replaceRecentBlockhash": true,
                 }))
@@ -204,7 +197,7 @@ fn confirmed_config(mut config: Value) -> Value {
 }
 
 fn confirmed_encoding_config(encoding: SolanaAccountEncoding) -> Value {
-    confirmed_config(json!({ "encoding": encoding.as_str() }))
+    confirmed_config(json!({ "encoding": encoding.as_ref() }))
 }
 
 impl SolanaRpcConfig {

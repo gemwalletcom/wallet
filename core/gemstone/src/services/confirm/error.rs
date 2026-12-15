@@ -3,19 +3,20 @@ use crate::GemstoneError;
 use crate::formatted_number::GemFormattedNumber;
 use crate::gateway::GatewayError;
 use crate::models::custom_types::GemBigInt;
-use crate::models::list::{GemListRow, GemNoticeKind, suspicious_address_notice};
+use crate::models::list::{GemInfoTopic, GemListRow, GemListRowTitle, GemNoticeKind, suspicious_address_notice};
 use crate::services::balance::GemBalanceRequirement;
 use crate::services::confirm::model::GemAcquireAsset;
 use crate::services::error::GemServiceError;
 use crate::services::info_sheet::{GemInfoAmount, GemInfoDescription};
 use number_formatter::ValueStyle;
 use payment::PaymentError;
-use primitives::{Asset, AssetId, Chain, ChainAsset, PaymentStatus, SignerError, SwapProvider, TransactionInputType};
+use primitives::{Asset, AssetId, Chain, ChainAsset, PaymentStatus, SignerError, SwapProvider, TransactionInputType, VerificationStatus};
 use swapper::SwapperError;
 
 #[derive(Debug, Clone, PartialEq, uniffi::Error)]
 pub enum GemConfirmError {
     ScanMalicious,
+    ScanSuspiciousAsset,
     ScanMemoRequired {
         symbol: String,
     },
@@ -91,6 +92,7 @@ impl GemConfirmError {
         match self {
             Self::AccountMissing { .. } => true,
             Self::ScanMalicious
+            | Self::ScanSuspiciousAsset
             | Self::ScanMemoRequired { .. }
             | Self::FeeRatesMissing
             | Self::Offline
@@ -114,10 +116,37 @@ impl GemConfirmError {
         }
     }
 
+    pub(crate) fn can_retry(&self) -> bool {
+        match self {
+            Self::AccountMissing { .. } | Self::ScanMalicious | Self::ScanSuspiciousAsset => false,
+            Self::ScanMemoRequired { .. }
+            | Self::FeeRatesMissing
+            | Self::Offline
+            | Self::Network { .. }
+            | Self::Load { .. }
+            | Self::Broadcast { .. }
+            | Self::PartialBroadcast { .. }
+            | Self::Record { .. }
+            | Self::BalanceMissing { .. }
+            | Self::InsufficientBalance { .. }
+            | Self::InsufficientNetworkFee { .. }
+            | Self::MinimumAccountBalanceTooLow { .. }
+            | Self::DestinationAccountActivation { .. }
+            | Self::BelowSwapMinimum { .. }
+            | Self::SenderMismatch { .. }
+            | Self::Sign { .. }
+            | Self::InvalidRequest { .. }
+            | Self::ApprovalInvalid { .. }
+            | Self::Payment { .. }
+            | Self::Cancelled => true,
+        }
+    }
+
     pub(crate) fn has_sent_transactions(&self) -> bool {
         match self {
             Self::PartialBroadcast { .. } => true,
             Self::ScanMalicious
+            | Self::ScanSuspiciousAsset
             | Self::Broadcast { .. }
             | Self::ScanMemoRequired { .. }
             | Self::FeeRatesMissing
@@ -146,6 +175,7 @@ impl GemConfirmError {
             Self::InsufficientBalance { asset, .. } | Self::MinimumAccountBalanceTooLow { asset, .. } => &asset.id == fee_asset_id,
             Self::InsufficientNetworkFee { .. } => true,
             Self::ScanMalicious
+            | Self::ScanSuspiciousAsset
             | Self::ScanMemoRequired { .. }
             | Self::FeeRatesMissing
             | Self::Offline
@@ -169,7 +199,13 @@ impl GemConfirmError {
 
     pub(crate) fn notice(&self) -> Option<GemListRow> {
         match self {
-            Self::ScanMalicious => Some(suspicious_address_notice(GemNoticeKind::Error)),
+            Self::ScanMalicious => Some(suspicious_address_notice(GemNoticeKind::Error, Some(GemInfoTopic::MaliciousTransaction))),
+            Self::ScanSuspiciousAsset => Some(GemListRow::Notice {
+                title: GemListRowTitle::SuspiciousAsset,
+                message: None,
+                kind: GemNoticeKind::Error,
+                info: Some(GemInfoTopic::AssetStatus { status: VerificationStatus::Suspicious }),
+            }),
             Self::ScanMemoRequired { .. }
             | Self::FeeRatesMissing
             | Self::Offline
@@ -257,6 +293,7 @@ pub enum GemConfirmErrorSheet {
     SwapMinimum { provider: SwapProvider, provider_name: String },
     DustThreshold { chain: Chain },
     Malicious,
+    SuspiciousAsset,
     MemoRequired { symbol: String },
 }
 
@@ -282,6 +319,7 @@ impl GemConfirmError {
         match self {
             Self::Offline => GemConfirmErrorDisplay::Offline,
             Self::ScanMalicious => described(GemInfoDescription::MaliciousTransaction),
+            Self::ScanSuspiciousAsset => described(GemInfoDescription::AssetStatus { status: VerificationStatus::Suspicious }),
             Self::ScanMemoRequired { symbol } => described(GemInfoDescription::MemoRequired { symbol: symbol.clone() }),
             Self::FeeRatesMissing => GemConfirmErrorDisplay::FeeRatesMissing,
             Self::Cancelled => GemConfirmErrorDisplay::Cancelled,
@@ -313,6 +351,7 @@ impl GemConfirmError {
     pub(crate) fn sheet(&self) -> Option<GemConfirmErrorSheet> {
         match self {
             Self::ScanMalicious => Some(GemConfirmErrorSheet::Malicious),
+            Self::ScanSuspiciousAsset => Some(GemConfirmErrorSheet::SuspiciousAsset),
             Self::ScanMemoRequired { symbol } => Some(GemConfirmErrorSheet::MemoRequired { symbol: symbol.clone() }),
             Self::InsufficientBalance { .. } => Some(GemConfirmErrorSheet::BalanceRequired),
             Self::InsufficientNetworkFee { requirement: Some(_), .. } => Some(GemConfirmErrorSheet::NetworkFeeRequired),
@@ -395,6 +434,7 @@ impl std::fmt::Display for GemConfirmError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::ScanMalicious => write!(f, "transaction flagged as malicious"),
+            Self::ScanSuspiciousAsset => write!(f, "transaction flagged for a suspicious asset"),
             Self::ScanMemoRequired { symbol } => write!(f, "{symbol} transfer requires a memo"),
             Self::FeeRatesMissing => write!(f, "fee rates not found"),
             Self::Offline => write!(f, "network offline"),
@@ -498,7 +538,21 @@ mod tests {
 
     #[test]
     fn test_only_a_flagged_recipient_shows_the_suspicious_address_notice() {
-        assert_eq!(GemConfirmError::ScanMalicious.notice(), Some(suspicious_address_notice(GemNoticeKind::Error)));
+        assert_eq!(
+            GemConfirmError::ScanMalicious.notice(),
+            Some(suspicious_address_notice(GemNoticeKind::Error, Some(GemInfoTopic::MaliciousTransaction))),
+            "tapping the notice opens the same explanation as the sheet"
+        );
+        assert_eq!(
+            GemConfirmError::ScanSuspiciousAsset.notice(),
+            Some(GemListRow::Notice {
+                title: GemListRowTitle::SuspiciousAsset,
+                message: None,
+                kind: GemNoticeKind::Error,
+                info: Some(GemInfoTopic::AssetStatus { status: VerificationStatus::Suspicious }),
+            }),
+            "a flagged token names the token, not an address"
+        );
         assert_eq!(GemConfirmError::ScanMemoRequired { symbol: "XRP".to_string() }.notice(), None);
         assert_eq!(GemConfirmError::Offline.notice(), None);
     }

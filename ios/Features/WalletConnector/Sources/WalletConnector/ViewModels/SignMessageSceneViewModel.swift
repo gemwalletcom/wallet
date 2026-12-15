@@ -114,7 +114,7 @@ public final class SignMessageSceneViewModel {
     }
 
     func signMessage() async throws {
-        let signature = try await service.sign(walletId: request.wallet.id, message: request.message)
+        let signature = try await service.sign(wallet: request.wallet, message: request.message)
         confirmTransferDelegate(.success(signature))
     }
 

@@ -49,5 +49,6 @@ mod tests {
         assert_eq!(SolanaAddress::parse(string).unwrap().encode(), string);
         assert!(SolanaAddress::parse("invalid").is_err());
         assert!(!SolanaAddress::is_valid("invalid"));
+        assert!(!SolanaAddress::is_valid(&format!("{string}1111")));
     }
 }

@@ -87,10 +87,11 @@ impl GemConfirmTransferService {
             return Ok(input);
         };
         let input_type = &transfer.input_type;
+        let account = &input.confirm.input.from;
         let transfer = self
             .swap
             .transfer_with_permit(&input.wallet, quote, transfer, &approval, |message| {
-                let signature = MessageSigner::new(message).sign_with_keystore(self.keystore.clone(), keystore_id.to_string(), password.to_vec());
+                let signature = MessageSigner::new(message).sign_with_keystore(self.keystore.clone(), keystore_id.to_string(), account, password.to_vec());
                 primitives::hex::decode_hex(&signature.map_err(|error| sign_error(input_type, error))?).map_err(|error| sign_error(input_type, GemstoneError::AnyError { msg: error.to_string() }))
             })
             .await?;

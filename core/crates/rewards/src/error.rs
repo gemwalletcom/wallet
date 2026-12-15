@@ -4,6 +4,7 @@ use std::fmt;
 use crate::Localize;
 use config_keys::RateLimitKey;
 use localizer::LanguageLocalizer;
+use strum::Display;
 
 #[derive(Debug)]
 pub enum RewardsError {
@@ -47,21 +48,14 @@ impl fmt::Display for ReferralValidationError {
 
 impl Error for ReferralValidationError {}
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Display)]
 pub enum ReferralConfirmationError {
+    #[strum(to_string = "Referral already verified")]
     AlreadyVerified,
+    #[strum(to_string = "Referral code does not match pending referral")]
     CodeMismatch,
+    #[strum(to_string = "Must verify from same device")]
     DeviceMismatch,
-}
-
-impl fmt::Display for ReferralConfirmationError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::AlreadyVerified => write!(f, "Referral already verified"),
-            Self::CodeMismatch => write!(f, "Referral code does not match pending referral"),
-            Self::DeviceMismatch => write!(f, "Must verify from same device"),
-        }
-    }
 }
 
 impl Error for ReferralConfirmationError {}
@@ -89,35 +83,28 @@ impl fmt::Display for UsernameValidationError {
 
 impl Error for UsernameValidationError {}
 
-#[derive(Debug)]
+#[derive(Debug, Display)]
+#[strum(serialize_all = "snake_case")]
 pub enum ReferralError {
+    #[strum(transparent)]
     Validation(ReferralValidationError),
+    #[strum(transparent)]
     Confirmation(ReferralConfirmationError),
     ReferrerLimitReached,
-    RiskScoreExceeded { score: i64, max_allowed: i64 },
+    #[strum(to_string = "risk_score: {score} (max allowed: {max_allowed})")]
+    RiskScoreExceeded {
+        score: i64,
+        max_allowed: i64,
+    },
     DuplicateAttempt,
     IpTorNotAllowed,
+    #[strum(to_string = "ip_country_ineligible: {0}")]
     IpCountryIneligible(String),
     LimitReached,
+    #[strum(to_string = "invalid_device_token: {0}")]
     InvalidDeviceToken(String),
+    #[strum(transparent)]
     Internal(String),
-}
-
-impl fmt::Display for ReferralError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ReferralError::Validation(e) => write!(f, "{}", e),
-            ReferralError::Confirmation(e) => write!(f, "{}", e),
-            ReferralError::ReferrerLimitReached => write!(f, "referrer_limit_reached"),
-            ReferralError::RiskScoreExceeded { score, max_allowed } => write!(f, "risk_score: {} (max allowed: {})", score, max_allowed),
-            ReferralError::DuplicateAttempt => write!(f, "duplicate_attempt"),
-            ReferralError::IpTorNotAllowed => write!(f, "ip_tor_not_allowed"),
-            ReferralError::IpCountryIneligible(country) => write!(f, "ip_country_ineligible: {}", country),
-            ReferralError::LimitReached => write!(f, "limit_reached"),
-            ReferralError::InvalidDeviceToken(reason) => write!(f, "invalid_device_token: {}", reason),
-            ReferralError::Internal(message) => write!(f, "{}", message),
-        }
-    }
 }
 
 impl Error for ReferralError {}
@@ -165,29 +152,22 @@ impl From<Box<dyn Error + Send + Sync>> for ReferralError {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Display)]
 pub enum RewardsRedemptionError {
+    #[strum(to_string = "Not eligible for rewards")]
     NotEligible,
+    #[strum(to_string = "Redemption limit reached")]
     LimitReached,
+    #[strum(to_string = "Account too new for redemption")]
     AccountTooNew,
+    #[strum(to_string = "Must wait after recent referral activity")]
     CooldownNotElapsed,
+    #[strum(to_string = "Not enough points")]
     NotEnoughPoints,
+    #[strum(to_string = "Redemption option is no longer available")]
     OptionNotAvailable,
+    #[strum(to_string = "No username found for address")]
     NoUsername,
-}
-
-impl fmt::Display for RewardsRedemptionError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            RewardsRedemptionError::NotEligible => write!(f, "Not eligible for rewards"),
-            RewardsRedemptionError::LimitReached => write!(f, "Redemption limit reached"),
-            RewardsRedemptionError::AccountTooNew => write!(f, "Account too new for redemption"),
-            RewardsRedemptionError::CooldownNotElapsed => write!(f, "Must wait after recent referral activity"),
-            RewardsRedemptionError::NotEnoughPoints => write!(f, "Not enough points"),
-            RewardsRedemptionError::OptionNotAvailable => write!(f, "Redemption option is no longer available"),
-            RewardsRedemptionError::NoUsername => write!(f, "No username found for address"),
-        }
-    }
 }
 
 impl Error for RewardsRedemptionError {}

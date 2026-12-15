@@ -1,19 +1,19 @@
 use gem_evm::eip712::EIP712Message;
-use strum::EnumString;
+use strum::{Display, EnumString};
 
 const PERMIT2_DOMAIN_NAME: &str = "Permit2";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, EnumString)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Display, EnumString)]
 pub(crate) enum ApprovalMethod {
-    #[strum(serialize = "approve")]
+    #[strum(serialize = "approve", to_string = "Approve")]
     Approve,
-    #[strum(serialize = "setApprovalForAll")]
+    #[strum(serialize = "setApprovalForAll", to_string = "Set Approval For All")]
     SetApprovalForAll,
     #[strum(serialize = "Permit")]
     Permit,
-    #[strum(serialize = "PermitSingle")]
+    #[strum(serialize = "PermitSingle", to_string = "Permit Single")]
     PermitSingle,
-    #[strum(serialize = "PermitBatch")]
+    #[strum(serialize = "PermitBatch", to_string = "Permit Batch")]
     PermitBatch,
 }
 
@@ -40,19 +40,5 @@ impl ApprovalMethod {
             Self::Permit | Self::PermitSingle | Self::PermitBatch => true,
             Self::Approve | Self::SetApprovalForAll => false,
         }
-    }
-}
-
-impl std::fmt::Display for ApprovalMethod {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let value = match self {
-            Self::Approve => "Approve",
-            Self::SetApprovalForAll => "Set Approval For All",
-            Self::Permit => "Permit",
-            Self::PermitSingle => "Permit Single",
-            Self::PermitBatch => "Permit Batch",
-        };
-
-        f.write_str(value)
     }
 }

@@ -16,6 +16,12 @@ pub struct TronContractInfo {
     pub origin_energy_limit: u64,
 }
 
+impl TronContractInfo {
+    pub fn is_deployed(&self) -> bool {
+        !self.origin_address.is_empty()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TriggerSmartContractData {
     pub contract_address: String,

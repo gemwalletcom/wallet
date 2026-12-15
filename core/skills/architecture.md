@@ -41,7 +41,7 @@ Reference: `crates/gem_hypercore/src/provider/balances.rs` and `balances_mapper.
 
 PostgreSQL adapters reach the database through `Database::run(|client| …)`, or `Database::transaction(|client| …)` when several writes must commit together. The closure runs on a blocking thread with one pooled connection, so async workers never block on diesel. Put the queries of one unit of work in one closure and keep network calls outside it. Storage-level repository traits are implemented on `DatabaseClient` and take and return `primitives` types; row models, `sql_types` wrappers and `schema` stay `pub(crate)` to `storage`. When no primitive fits (surrogate ids, partial projections), return a small plain struct from the repository module (`DeviceRecord`, `PriceAsset`). Resolve surrogate keys inside storage; business logic stays in the service that composes the repositories.
 
-A service receives an async repository port for the operations it uses rather than holding `Database` or `DatabaseClient`. Its PostgreSQL adapter owns `Database`, imports the storage-level repository traits and preserves each existing `run` or `transaction` unit. One domain module has one `repository::Repository`; reuse and extend it only for operations with current consumers rather than making a forwarding trait per service. [`assets::repository`](../crates/services/src/assets/repository.rs) is the example. Only these adapters (`repository.rs`, or a `repository/` module) and the composition roots (`backend.rs`, `workers.rs`, `consumers.rs`) touch `Database`, `DatabaseClient` or storage-level repository traits; `just check-boundaries` enforces it. When a unit interleaves reads, a rule and a write, the adapter keeps the unit and calls the rule from domain or service code; when it only reads, it returns the facts and the service decides.
+A service receives an async repository port for the operations it uses rather than holding `Database` or `DatabaseClient`. Its PostgreSQL adapter owns `Database`, imports the storage-level repository traits and preserves each existing `run` or `transaction` unit. One domain module has one `repository::Repository`; reuse and extend it only for operations with current consumers rather than making a forwarding trait per service. [`assets::repository`](../crates/services/src/assets/repository.rs) is the example. Only these adapters (`repository.rs`, or a `repository/` module) and `backend.rs`, which owns the pool, touch `Database`, `DatabaseClient` or storage-level repository traits; `just check-boundaries` enforces it. When a unit interleaves reads, a rule and a write, the adapter keeps the unit and calls the rule from domain or service code; when it only reads, it returns the facts and the service decides.
 
 No function outside `storage` takes a `DatabaseClient`: only an adapter's `run` or `transaction` closure holds the client. A helper that takes it hides queries behind its name and ties its rule to Postgres. Queries that always go together become one storage-level repository method; a decision (a time window, a fallback, a validation) is a pure domain or service function over what the closure read; a read, rule and write unit stays in its port method's closure.
 
@@ -99,13 +99,12 @@ pub struct AssetRankUpdater {
 let count = self.repository.disable_assets_with_ranks(changes).await?;
 ```
 
-The composition root builds the concrete adapter. A call site never constructs it:
+Each domain module wires itself in its `services.rs`: the `impl Services` constructors for its clients, consumers and job group (`AssetsJobs`), all built from its one repository builder. `backend.rs` keeps only what every domain shares (settings, pool, config, cacher, stream producer). A call site never constructs the adapter:
 
 ```rust
-AssetRankUpdater::new(
-    Arc::new(PostgresRepository::new(self.database.clone())),
-    self.classification_rules.clone(),
-)
+pub(crate) fn assets_repository(&self) -> Arc<dyn Repository> {
+    Arc::new(PostgresRepository::new(self.database()))
+}
 ```
 
 The reusable double lives in the crate testkit beside the other doubles, not inside a service test. It records every write and any read input the test needs to verify:

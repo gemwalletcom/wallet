@@ -62,6 +62,10 @@ impl GemAssetsService {
         self.store.get_wallet_assets(wallet_id, filters).await
     }
 
+    pub fn is_token_address(&self, chain: Chain, token_id: &str) -> Result<bool, GemServiceError> {
+        Ok(self.gateway.get_is_token_address(chain, token_id.to_string())?)
+    }
+
     pub async fn ensure_token_asset(&self, asset_id: AssetId) -> Result<Asset, GemServiceError> {
         if asset_id.is_native_mirror() {
             return Err(GemServiceError::Unsupported {
@@ -211,7 +215,7 @@ impl GemAssetsService {
         let lookups = chains.into_iter().filter(|chain| chain.default_asset_type().is_some()).map(|chain| {
             let token_id = token_id.clone();
             async move {
-                if self.gateway.get_is_token_address(chain, token_id.clone()).ok()? {
+                if self.is_token_address(chain, &token_id).ok()? {
                     let asset = self.gateway.get_token_data(chain, token_id).await.ok()?;
                     (!asset.id.is_native_mirror()).then_some(asset)
                 } else {

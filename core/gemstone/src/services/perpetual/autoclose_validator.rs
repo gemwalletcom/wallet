@@ -149,7 +149,7 @@ impl AutocloseEstimator {
             (PerpetualDirection::Long, TpslType::TakeProfit) | (PerpetualDirection::Short, TpslType::StopLoss) => 1.0,
             (PerpetualDirection::Long, TpslType::StopLoss) | (PerpetualDirection::Short, TpslType::TakeProfit) => -1.0,
         };
-        self.entry_price * (1.0 + sign * fraction)
+        (self.entry_price * (1.0 + sign * fraction)).max(0.0)
     }
 }
 
@@ -176,6 +176,14 @@ mod estimator_tests {
         assert!((AutocloseEstimator::new(100.0, 1.0, PerpetualDirection::Long, 2).target_price_from_roe(20, TpslType::TakeProfit) - 110.0).abs() < 1e-9);
         assert!((AutocloseEstimator::new(100.0, 1.0, PerpetualDirection::Long, 2).target_price_from_roe(20, TpslType::StopLoss) - 90.0).abs() < 1e-9);
         assert!(AutocloseEstimator::new(100.0, 1.0, PerpetualDirection::Long, 0).target_price_from_roe(20, TpslType::TakeProfit).is_finite());
+    }
+
+    #[test]
+    fn test_target_price_from_roe_stops_at_zero() {
+        let short = AutocloseEstimator::new(100.0, -1.0, PerpetualDirection::Short, 1);
+        assert_eq!(short.target_price_from_roe(100, TpslType::TakeProfit), 0.0);
+        assert_eq!(short.target_price_from_roe(200, TpslType::TakeProfit), 0.0);
+        assert_eq!(short.target_price_from_roe(50, TpslType::TakeProfit), 50.0);
     }
 
     #[test]

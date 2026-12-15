@@ -3,9 +3,9 @@ use std::sync::Arc;
 
 use services::Services;
 use settings::Settings;
-use streamer::{ConsumerStatusReporter, InAppNotificationPayload, NotificationsFailedPayload, NotificationsPayload, QueueName, ShutdownReceiver, StreamReader, run_consumer};
+use streamer::{ConsumerStatusReporter, InAppNotificationPayload, NotificationsFailedPayload, NotificationsPayload, QueueName, ShutdownReceiver};
 
-use crate::consumers::{consumer_config, reader_config};
+use crate::consumers::run_queue;
 
 pub async fn run(settings: Settings, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
     let services = Services::new(Arc::new(settings))?;
@@ -25,28 +25,18 @@ pub async fn run(settings: Settings, shutdown: ShutdownReceiver, reporter: Arc<d
     Ok(())
 }
 
-async fn queue_reader(services: &Services, name: &str, shutdown: &ShutdownReceiver) -> Result<StreamReader, Box<dyn Error + Send + Sync>> {
-    Ok(StreamReader::new(reader_config(&services.settings().rabbitmq, name.to_string()), shutdown).await?.ok_or("shutdown during connect")?)
-}
-
 async fn run_notification_consumer(services: Services, queue: QueueName, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
-    let name = queue.to_string();
-    let stream_reader = queue_reader(&services, &name, &shutdown).await?;
-    let consumer = services.notifications_consumer(&name, shutdown.clone()).await?;
-    run_consumer::<NotificationsPayload, _, usize>(&name, stream_reader, queue, None, consumer, consumer_config(&services.settings().consumer), shutdown, reporter).await
+    let consumer = services.notifications_consumer(&queue.to_string(), shutdown.clone()).await?;
+    run_queue::<NotificationsPayload, _, usize>(&services, queue, consumer, shutdown, reporter).await
 }
 
 async fn run_notifications_failed_consumer(services: Services, queue: QueueName, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
-    let name = queue.to_string();
-    let stream_reader = queue_reader(&services, &name, &shutdown).await?;
     let consumer = services.notifications_failed_consumer();
-    run_consumer::<NotificationsFailedPayload, _, usize>(&name, stream_reader, queue, None, consumer, consumer_config(&services.settings().consumer), shutdown, reporter).await
+    run_queue::<NotificationsFailedPayload, _, usize>(&services, queue, consumer, shutdown, reporter).await
 }
 
 async fn run_in_app_notifications_consumer(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
     let queue = QueueName::NotificationsInApp;
-    let name = queue.to_string();
-    let stream_reader = queue_reader(&services, &name, &shutdown).await?;
-    let consumer = services.in_app_notifications_consumer(&name, shutdown.clone()).await?;
-    run_consumer::<InAppNotificationPayload, _, usize>(&name, stream_reader, queue, None, consumer, consumer_config(&services.settings().consumer), shutdown, reporter).await
+    let consumer = services.in_app_notifications_consumer(&queue.to_string(), shutdown.clone()).await?;
+    run_queue::<InAppNotificationPayload, _, usize>(&services, queue, consumer, shutdown, reporter).await
 }

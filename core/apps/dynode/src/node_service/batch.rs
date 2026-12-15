@@ -6,11 +6,12 @@ use serde_json::Value;
 
 use super::error::NodeServiceError;
 use crate::BoxError;
+use crate::cache::CacheStatus;
 use crate::config::ChainConfig;
 use crate::jsonrpc_types::{JsonRpcErrorResponse, JsonRpcRequest, RequestType};
+use crate::proxy::ProxyResponse;
 use crate::proxy::constants::JSON_CONTENT_TYPE;
 use crate::proxy::proxy_request::ProxyRequest;
-use crate::proxy::{CacheStatus, ProxyResponse};
 
 pub(super) struct BatchPart {
     positions: Vec<usize>,

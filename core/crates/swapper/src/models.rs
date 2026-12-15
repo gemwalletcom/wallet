@@ -32,7 +32,7 @@ impl ProviderType {
         Self {
             id,
             name: id.name().to_string(),
-            protocol_id: id.id().to_string(),
+            protocol_id: id.as_ref().to_string(),
             mode: id.mode(),
             slippage_mode: ProviderType::slippage_mode(id),
         }

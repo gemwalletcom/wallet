@@ -1,5 +1,4 @@
 use std::collections::HashSet;
-use std::str::FromStr;
 use std::sync::Arc;
 
 use ::simulation::evm::SimulationClient;
@@ -14,8 +13,8 @@ use gem_tron::rpc::{TronProvider, client::TronClient};
 use gem_wallet_connect::WCEthereumTransaction;
 use gem_wallet_connect::{EvmTransactionKind, SignDigestType, WalletConnectTransactionType};
 use primitives::{
-    AddressName, AssetBasic, BlockExplorerLink, Chain, ChainAddress, DateTime, EVMChain, Resource, SimulationBalanceChange, SimulationInput, SimulationPayloadField, SimulationPayloadFieldKind, SimulationPayloadFieldType, SimulationResult,
-    SimulationSeverity, SimulationWarning, SimulationWarningType, TransactionType, ValueAccess, VerificationStatus,
+    AddressName, AssetBasic, BlockExplorerLink, Chain, ChainAddress, EVMChain, SimulationBalanceChange, SimulationInput, SimulationPayloadField, SimulationPayloadFieldKind, SimulationPayloadValue, SimulationResult, SimulationSeverity,
+    SimulationWarning, SimulationWarningType, TransactionType, ValueAccess, VerificationStatus,
 };
 
 use crate::address_formatter::name_text;
@@ -230,53 +229,34 @@ pub fn address_requests(rows: &[GemListRow], chain: Chain) -> Vec<ChainAddress> 
 }
 
 fn payload_row(field: &SimulationPayloadField, chain: Chain, address_url: impl Fn(Chain, String) -> BlockExplorerLink) -> GemListRow {
-    if let Some(row) = stake_payload_row(field) {
-        return row;
-    }
-    GemListRow::Field {
-        title: payload_title(field),
-        value: match field.field_type {
-            SimulationPayloadFieldType::Text => GemListFieldValue::Text { text: field.value.clone() },
-            SimulationPayloadFieldType::Address => address_value(address_copy(chain, field.value.clone()), &[], address_url(chain, field.value.clone())),
-            SimulationPayloadFieldType::Timestamp => match timestamp(&field.value) {
-                Some(date) => GemListFieldValue::Date { date },
-                None => GemListFieldValue::Text { text: field.value.clone() },
-            },
-        },
-    }
-}
-
-fn stake_payload_row(field: &SimulationPayloadField) -> Option<GemListRow> {
-    match field.kind {
-        SimulationPayloadFieldKind::Resource => Resource::from_str(&field.value).ok().map(|resource| GemListRow::Label {
-            title: GemListRowTitle::Resource,
-            text: GemLocalizedText::Resource { resource },
-            tone: GemValueTone::Plain,
-            info: None,
-            progress: false,
-        }),
-        SimulationPayloadFieldKind::Action => TransactionType::from_str(&field.value).ok().and_then(stake_action_title).map(|title| GemListRow::Label {
-            title: GemListRowTitle::Method,
-            text: GemLocalizedText::RowTitle { title },
-            tone: GemValueTone::Plain,
-            info: None,
-            progress: false,
-        }),
-        SimulationPayloadFieldKind::LockTime => field.value.parse::<i64>().ok().map(|seconds| GemListRow::Duration {
+    let field_row = |value| GemListRow::Field { title: payload_title(field), value };
+    match &field.value {
+        SimulationPayloadValue::Text(text) => field_row(GemListFieldValue::Text { text: text.clone() }),
+        SimulationPayloadValue::Address(address) => field_row(address_value(address_copy(chain, address.clone()), &[], address_url(chain, address.clone()))),
+        SimulationPayloadValue::Timestamp(date) => field_row(GemListFieldValue::Date { date: *date }),
+        SimulationPayloadValue::Duration(duration) => GemListRow::Duration {
             title: GemListRowTitle::LockTime,
-            parts: countdown_parts(seconds),
+            parts: countdown_parts(duration.as_secs() as i64),
             info: None,
             estimate: false,
-        }),
-        SimulationPayloadFieldKind::Contract
-        | SimulationPayloadFieldKind::Method
-        | SimulationPayloadFieldKind::Token
-        | SimulationPayloadFieldKind::Spender
-        | SimulationPayloadFieldKind::Value
-        | SimulationPayloadFieldKind::Expiration
-        | SimulationPayloadFieldKind::Recipient
-        | SimulationPayloadFieldKind::Validator
-        | SimulationPayloadFieldKind::Custom => None,
+        },
+        SimulationPayloadValue::Resource(resource) => GemListRow::Label {
+            title: GemListRowTitle::Resource,
+            text: GemLocalizedText::Resource { resource: *resource },
+            tone: GemValueTone::Plain,
+            info: None,
+            progress: false,
+        },
+        SimulationPayloadValue::Action(transaction_type) => match stake_action_title(transaction_type.clone()) {
+            Some(title) => GemListRow::Label {
+                title: GemListRowTitle::Method,
+                text: GemLocalizedText::RowTitle { title },
+                tone: GemValueTone::Plain,
+                info: None,
+                progress: false,
+            },
+            None => field_row(GemListFieldValue::Text { text: transaction_type.as_ref().to_string() }),
+        },
     }
 }
 
@@ -335,13 +315,6 @@ fn address_value(copy: GemCopy, names: &[AddressName], explorer: BlockExplorerLi
         copy,
         explorer,
     }
-}
-
-fn timestamp(value: &str) -> Option<DateTime> {
-    if let Ok(seconds) = value.parse::<f64>() {
-        return DateTime::checked_from_timestamp_millis((seconds * 1000.0) as i64);
-    }
-    DateTime::parse_rfc3339(value)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -404,6 +377,7 @@ pub fn warning_rows(warnings: &[SimulationWarning]) -> Vec<GemListRow> {
                 title: kind.title(warning.severity),
                 message: warning.message.clone().map(|text| GemLocalizedText::Text { text }).or_else(|| kind.default_message(warning.severity)),
                 kind: notice_kind(warning.severity),
+                info: None,
             })
         })
         .collect()
@@ -434,6 +408,8 @@ mod tests {
     use num_bigint::BigInt;
     use primitives::testkit::signer_mock::{TEST_EVM_SENDER, TEST_SOLANA_SENDER};
     use primitives::{AddressType, Asset, AssetId, AssetProperties, AssetScore, AssetType, SimulationPayloadFieldDisplay, SimulationWarningApproval};
+    use primitives::{DateTime, Resource};
+    use std::time::Duration;
 
     const CONTRACT_CODE_RESPONSE: &str = r#"{"jsonrpc":"2.0","id":1,"result":"0x1234"}"#;
 
@@ -455,6 +431,7 @@ mod tests {
             title,
             message,
             kind: GemNoticeKind::Warning,
+            info: None,
         };
         let unlimited = notice(GemListRowTitle::UnlimitedApproval, Some(GemLocalizedText::UnlimitedApprovalWarning));
 
@@ -470,11 +447,13 @@ mod tests {
                     title: GemListRowTitle::SuspiciousAddress,
                     message: Some(GemLocalizedText::SuspiciousAddressDescription),
                     kind: GemNoticeKind::Error,
+                    info: None,
                 },
                 GemListRow::Notice {
                     title: GemListRowTitle::Error,
                     message: Some(GemLocalizedText::Text { text: "Chain ID mismatch".to_string() }),
                     kind: GemNoticeKind::Error,
+                    info: None,
                 },
             ]
         );
@@ -492,6 +471,7 @@ mod tests {
                 title: GemListRowTitle::Error,
                 message: Some(GemLocalizedText::ErrorOccurred),
                 kind: GemNoticeKind::Error,
+                info: None,
             }]
         );
         let low = SimulationWarning {
@@ -505,6 +485,7 @@ mod tests {
                 title: GemListRowTitle::Warning,
                 message: None,
                 kind: GemNoticeKind::Warning,
+                info: None,
             }]
         );
     }
@@ -583,9 +564,9 @@ mod tests {
     #[test]
     fn test_the_value_and_token_fields_give_way_to_the_header() {
         let payload = vec![
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Value, "", SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Primary),
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Token, "", SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Primary),
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Spender, "", SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Value, SimulationPayloadValue::text(""), SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Token, SimulationPayloadValue::text(""), SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Spender, SimulationPayloadValue::text(""), SimulationPayloadFieldDisplay::Primary),
         ];
 
         assert_eq!(payload_fields(payload.clone(), false).len(), 3);
@@ -603,10 +584,10 @@ mod tests {
     fn test_payload_rows_title_by_kind_and_carry_the_copy_the_link_or_the_parsed_timestamp() {
         let address = "0xBA4D1d35bCe0e8F28E5a3403e7a0b996c5d50AC4";
         let fields = vec![
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Spender, address, SimulationPayloadFieldType::Address, SimulationPayloadFieldDisplay::Primary),
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Expiration, "1662714817", SimulationPayloadFieldType::Timestamp, SimulationPayloadFieldDisplay::Primary),
-            SimulationPayloadField::custom("issuedAt", "2024-01-02T03:04:05.123Z", SimulationPayloadFieldType::Timestamp, SimulationPayloadFieldDisplay::Secondary),
-            SimulationPayloadField::custom("statement", "Sign in", SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Secondary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Spender, SimulationPayloadValue::address(address), SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Expiration, SimulationPayloadValue::timestamp("1662714817"), SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::custom("issuedAt", SimulationPayloadValue::timestamp("2024-01-02T03:04:05.123Z"), SimulationPayloadFieldDisplay::Secondary),
+            SimulationPayloadField::custom("statement", SimulationPayloadValue::text("Sign in"), SimulationPayloadFieldDisplay::Secondary),
         ];
         let copy = address_copy(Chain::Ethereum, address.to_string());
 
@@ -647,10 +628,10 @@ mod tests {
     fn test_payload_rows_show_a_stake_request_with_localized_action_resource_and_lock_time() {
         let receiver = "TJoSEwEqt7cT3TUwmEoUYnYs5cZR3xSukM";
         let fields = vec![
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Action, "stakeRewards", SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Primary),
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Recipient, receiver, SimulationPayloadFieldType::Address, SimulationPayloadFieldDisplay::Primary),
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, "energy", SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Primary),
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::LockTime, "2592000", SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Action, SimulationPayloadValue::Action(TransactionType::StakeRewards), SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Recipient, SimulationPayloadValue::address(receiver), SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Resource, SimulationPayloadValue::Resource(Resource::Energy), SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::LockTime, SimulationPayloadValue::Duration(Duration::from_secs(2_592_000)), SimulationPayloadFieldDisplay::Primary),
         ];
         let copy = address_copy(Chain::Tron, receiver.to_string());
         let explorer = link(Chain::Tron, receiver.to_string());
@@ -697,8 +678,8 @@ mod tests {
         let other = "0x0000000000000000000000000000000000000001";
         let rows = payload_rows(
             &[
-                SimulationPayloadField::standard(SimulationPayloadFieldKind::Spender, address, SimulationPayloadFieldType::Address, SimulationPayloadFieldDisplay::Primary),
-                SimulationPayloadField::standard(SimulationPayloadFieldKind::Contract, other, SimulationPayloadFieldType::Address, SimulationPayloadFieldDisplay::Primary),
+                SimulationPayloadField::standard(SimulationPayloadFieldKind::Spender, SimulationPayloadValue::address(address), SimulationPayloadFieldDisplay::Primary),
+                SimulationPayloadField::standard(SimulationPayloadFieldKind::Contract, SimulationPayloadValue::address(other), SimulationPayloadFieldDisplay::Primary),
             ],
             Chain::Ethereum,
             link,

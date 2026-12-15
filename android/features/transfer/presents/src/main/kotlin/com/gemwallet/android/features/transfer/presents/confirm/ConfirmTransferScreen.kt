@@ -282,6 +282,7 @@ fun ConfirmTransferScreen(
             item {
                 ConfirmErrorInfo(
                     error = loadError,
+                    onSelectError = viewModel::showErrorSheet,
                     acquireRequest = acquireRequest,
                     presentedSheet = presentedErrorSheet,
                     onDismissBottomSheetInfo = viewModel::dismissErrorSheet,

@@ -435,7 +435,7 @@ mod tests {
         let metadata = transaction.swap_metadata().unwrap();
 
         assert_eq!(transaction.transaction_type, TransactionType::Swap);
-        assert_eq!(metadata.provider, Some(SwapProvider::Okx.id().to_string()));
+        assert_eq!(metadata.provider, Some(SwapProvider::Okx.as_ref().to_string()));
         assert_eq!(metadata.from_asset, Chain::Tron.as_asset_id());
         assert_eq!(metadata.from_value, BigUint::from(220000000u64));
         assert_eq!(metadata.to_asset, AssetId::from_token(Chain::Tron, "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"));
@@ -459,7 +459,7 @@ mod tests {
         let metadata = transaction.swap_metadata().unwrap();
 
         assert_eq!(transaction.transaction_type, TransactionType::Swap);
-        assert_eq!(metadata.provider, Some(SwapProvider::SunswapV3.id().to_string()));
+        assert_eq!(metadata.provider, Some(SwapProvider::SunswapV3.as_ref().to_string()));
         assert_eq!(metadata.from_asset, Chain::Tron.as_asset_id());
         assert_eq!(metadata.from_value, BigUint::from(23_000_000u64));
         assert_eq!(metadata.to_asset, AssetId::from_token(Chain::Tron, TRON_USDT_TOKEN_ID));

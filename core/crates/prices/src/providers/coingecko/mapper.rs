@@ -286,7 +286,7 @@ mod tests {
         let discord = |chat_url: &str| {
             let mut coin_info: CoinInfo = serde_json::from_str(include_str!("../../../testdata/coingecko/coin_info_bitcoin.json")).unwrap();
             coin_info.links.chat_url = vec![chat_url.to_string()];
-            map_coin_info_links(&coin_info).into_iter().find(|link| link.name == LinkType::Discord.name()).map(|link| link.url)
+            map_coin_info_links(&coin_info).into_iter().find(|link| link.name == LinkType::Discord.as_ref()).map(|link| link.url)
         };
 
         for url in ["https://discord.gg/FCfyBSbCU5", "https://discord.com/invite/aptosnetwork"] {

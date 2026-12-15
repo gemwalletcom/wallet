@@ -12,6 +12,8 @@ use crate::schema::{transactions::dsl as transactions_dsl, transactions_addresse
 use crate::sql_types::{AssetId as AssetIdRow, ChainRow, DateTimeRow, TransactionState, TransactionType};
 use crate::{DatabaseClient, DatabaseError, DieselResultExt};
 
+diesel::define_sql_function!(fn random() -> Double);
+
 #[derive(Debug, Clone)]
 pub enum TransactionFilter {
     States(Vec<PrimitiveTransactionState>),
@@ -77,7 +79,7 @@ pub trait TransactionsRepository {
     fn get_asset_usage_counts(&mut self, since: DateTime) -> Result<Vec<(AssetId, i64)>, DatabaseError>;
     fn get_transactions_by_filter(&mut self, filters: Vec<TransactionFilter>, limit: i64) -> Result<Vec<Transaction>, DatabaseError>;
     fn update_transactions(&mut self, filters: Vec<TransactionFilter>, updates: Vec<TransactionUpdate>) -> Result<usize, DatabaseError>;
-    fn get_addresses_by_chain_and_kind(&mut self, chain: &str, kinds: Vec<PrimitiveTransactionType>, since: DateTime) -> Result<Vec<String>, DatabaseError>;
+    fn get_addresses_by_chain_and_kind(&mut self, chain: &str, kinds: Vec<PrimitiveTransactionType>, since: DateTime, limit: i64) -> Result<Vec<String>, DatabaseError>;
 }
 
 fn upsert_transaction(connection: &mut PgConnection, transaction: &Transaction) -> Result<(TransactionRow, bool), diesel::result::Error> {
@@ -380,7 +382,7 @@ impl TransactionsRepository for DatabaseClient {
         })?)
     }
 
-    fn get_addresses_by_chain_and_kind(&mut self, chain: &str, kinds: Vec<PrimitiveTransactionType>, since: DateTime) -> Result<Vec<String>, DatabaseError> {
+    fn get_addresses_by_chain_and_kind(&mut self, chain: &str, kinds: Vec<PrimitiveTransactionType>, since: DateTime, limit: i64) -> Result<Vec<String>, DatabaseError> {
         use crate::schema::transactions::dsl as tx_dsl;
 
         Ok(transactions_addresses::table
@@ -390,14 +392,18 @@ impl TransactionsRepository for DatabaseClient {
             .filter(tx_dsl::kind.eq_any(transaction_kinds(kinds)))
             .filter(tx_dsl::state.eq(TransactionState::Confirmed))
             .filter(tx_dsl::created_at.ge(DateTimeRow::from(since)))
+            .group_by(wallets_addresses::address)
             .select(wallets_addresses::address)
-            .distinct()
+            .order(random())
+            .limit(limit)
             .load::<String>(&mut self.connection)?)
     }
 }
 
 #[cfg(all(test, feature = "database_integration_tests"))]
 mod database_integration_tests {
+    use std::collections::HashSet;
+
     use num_bigint::BigUint;
     use primitives::{Asset, Chain, DateTime, Transaction, TransactionDirection, TransactionId, TransactionType};
     use std::time::Duration;
@@ -498,6 +504,37 @@ mod database_integration_tests {
 
         assert_eq!(transactions.len(), 1);
         assert_eq!(transactions[0].id.hash, "0xdevicehistorytest");
+    }
+
+    #[tokio::test]
+    async fn test_get_addresses_by_chain_and_kind_takes_at_most_limit() {
+        let database = Database::mock();
+        let transaction = Transaction {
+            id: TransactionId::new(Chain::Cosmos, "stakelimittest".to_string()),
+            asset_id: Chain::Cosmos.as_asset_id(),
+            fee_asset_id: Chain::Cosmos.as_asset_id(),
+            from: "stakelimitfrom".to_string(),
+            to: "stakelimitto".to_string(),
+            transaction_type: TransactionType::StakeDelegate,
+            ..Transaction::mock()
+        };
+        let (all, limited) = database
+            .run(move |client| -> Result<_, DatabaseError> {
+                client.add_chains(vec![Chain::Cosmos])?;
+                client.add_assets(vec![Asset::from_chain(Chain::Cosmos).as_basic_primitive()])?;
+                client.add_wallet_addresses(vec!["stakelimitfrom".to_string(), "stakelimitto".to_string()])?;
+                client.set_transactions(vec![transaction])?;
+                Ok((
+                    client.get_addresses_by_chain_and_kind(Chain::Cosmos.as_ref(), vec![TransactionType::StakeDelegate], DateTime::UNIX_EPOCH, i64::MAX)?,
+                    client.get_addresses_by_chain_and_kind(Chain::Cosmos.as_ref(), vec![TransactionType::StakeDelegate], DateTime::UNIX_EPOCH, 1)?,
+                ))
+            })
+            .await
+            .unwrap();
+
+        assert!(all.contains(&"stakelimitfrom".to_string()) && all.contains(&"stakelimitto".to_string()));
+        assert_eq!(all.len(), all.iter().collect::<HashSet<_>>().len());
+        assert_eq!(limited.len(), 1);
     }
 
     #[tokio::test]

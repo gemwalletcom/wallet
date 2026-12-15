@@ -1,12 +1,11 @@
-use std::fmt;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use strum::{AsRefStr, EnumIter, EnumString, IntoEnumIterator};
+use strum::{AsRefStr, Display, EnumIter, EnumString, IntoEnumIterator};
 
 use crate::{DateTime, Price};
 
-#[derive(Debug, Clone, Copy, Default, Hash, PartialEq, Eq, Serialize, Deserialize, EnumIter, AsRefStr, EnumString)]
+#[derive(Debug, Clone, Copy, Default, Hash, PartialEq, Eq, Serialize, Deserialize, EnumIter, AsRefStr, Display, EnumString)]
 #[serde(rename_all = "lowercase")]
 #[strum(serialize_all = "lowercase")]
 pub enum PriceProvider {
@@ -46,10 +45,6 @@ impl PriceProvider {
         Self::Coingecko
     }
 
-    pub fn id(&self) -> &str {
-        self.as_ref()
-    }
-
     pub fn has_candles(&self) -> bool {
         match self {
             Self::Coingecko => true,
@@ -66,11 +61,5 @@ impl PriceProvider {
             Self::TonApi => 3,
             Self::Hypercore => 5,
         }
-    }
-}
-
-impl fmt::Display for PriceProvider {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_ref())
     }
 }

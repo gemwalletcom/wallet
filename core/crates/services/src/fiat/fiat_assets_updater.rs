@@ -96,7 +96,7 @@ impl FiatAssetsUpdater {
             .iter()
             .find(|p| p.name() == provider_name)
             .map(AsRef::as_ref)
-            .ok_or_else(|| format!("Provider {} not found", provider_name.id()).into())
+            .ok_or_else(|| format!("Provider {} not found", provider_name.as_ref()).into())
     }
 
     pub async fn update_fiat_assets_for(&self, provider_name: FiatProviderName) -> Result<usize, Box<dyn std::error::Error + Send + Sync>> {
@@ -120,7 +120,7 @@ impl FiatAssetsUpdater {
             .collect();
         let disabled = self.repository.set_fiat_assets(provider_name, fiat_assets).await?;
 
-        info_with_fields!("fiat update assets", provider = provider_name.id(), assets = asset_count, disabled = disabled);
+        info_with_fields!("fiat update assets", provider = provider_name.as_ref(), assets = asset_count, disabled = disabled);
 
         Ok(asset_count)
     }
@@ -130,7 +130,7 @@ impl FiatAssetsUpdater {
         let countries = provider.get_countries().await?;
         let country_count = countries.len();
         let disabled = self.repository.set_countries(provider_name, countries).await?;
-        info_with_fields!("fiat update countries", provider = provider_name.id(), countries = country_count, disabled = disabled);
+        info_with_fields!("fiat update countries", provider = provider_name.as_ref(), countries = country_count, disabled = disabled);
         Ok(country_count)
     }
 

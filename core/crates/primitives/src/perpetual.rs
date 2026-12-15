@@ -143,9 +143,10 @@ impl Sum for PerpetualBalance {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Model)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, AsRefStr, EnumString, Model)]
 #[model(swift = "Equatable, Sendable, Hashable")]
 #[serde(rename_all = "camelCase")]
+#[strum(serialize_all = "camelCase")]
 pub enum PerpetualAccountMode {
     Standard,
     Unified,

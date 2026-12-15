@@ -43,6 +43,24 @@ curl http://localhost:3000/api/fastnear_transfers/
 
 `/health` reports process health; `/metrics` exposes Prometheus metrics.
 
+## Allowlist
+
+A chain type's `allowlist` lists what its chains forward; any other request is refused with 403, and a type with no rules forwards everything. A rule is a JSON-RPC `call` or an HTTP `path` and `method`; a path ending in `/**` matches everything under it. A rule's `params` limit a call's params, or a path's query and JSON body: `*` matches any value, an array matches by position and may be sent shorter, and an object allows only its keys.
+
+`"{name}"` in `params`, or as one path segment, must match the format `name`. A chain type's `formats` defines them, and `chains.<chain>.formats` replaces one by name for that chain. A format is one variant or a list of them; a value matches a variant when it starts with one of its `prefix`, the rest uses only its `chars` (`hex`, `base58` or `bech32`), and its whole length, prefix included, is its `length` (`42` or `42-62`). A name with no format for the chain matches nothing.
+
+```yaml
+ethereum:
+  formats:
+    address:
+      prefix: "0x"
+      chars: hex
+      length: 42
+  allowlist:
+    - call: eth_getBalance
+      params: ["{address}", latest]
+```
+
 ## Caching
 
 Dynode keeps responses in memory, one namespace per chain and one per provider route, with the `cache.memory.max` budget split evenly between them. An entry lives until its rule's TTL ends; when a namespace is full, the oldest entries go first. Each Dynode host keeps its own cache, and only successful responses are kept.

@@ -1321,16 +1321,6 @@ fun mockGemConfirmLoad(
     fee = fee,
 )
 
-fun mockGemConfirmLoadOptions(
-    feeSelection: uniffi.gemstone.GemConfirmFeeSelection = mockGemConfirmFeeSelection(),
-    feeAssetId: String? = null,
-    assetId: String? = null,
-) = uniffi.gemstone.GemConfirmLoadOptions(
-    feeSelection = feeSelection,
-    feeAssetId = feeAssetId,
-    assetId = assetId,
-)
-
 fun mockGemConfirmMetadata(
     assetBalance: uniffi.gemstone.GemAssetBalance = mockGemAssetBalance(),
     feeAssetBalance: uniffi.gemstone.GemAssetBalance = mockGemAssetBalance(),
@@ -2584,16 +2574,16 @@ fun mockSignMessage(
 fun mockSimulationPayloadField(
     kind: uniffi.gemstone.SimulationPayloadFieldKind = uniffi.gemstone.SimulationPayloadFieldKind.CONTRACT,
     label: String? = null,
-    value: String = "",
-    fieldType: uniffi.gemstone.SimulationPayloadFieldType = uniffi.gemstone.SimulationPayloadFieldType.TEXT,
+    value: uniffi.gemstone.SimulationPayloadValue = mockSimulationPayloadValue(),
     display: uniffi.gemstone.SimulationPayloadFieldDisplay = uniffi.gemstone.SimulationPayloadFieldDisplay.PRIMARY,
 ) = uniffi.gemstone.SimulationPayloadField(
     kind = kind,
     label = label,
     value = value,
-    fieldType = fieldType,
     display = display,
 )
+
+fun mockSimulationPayloadValue(): uniffi.gemstone.SimulationPayloadValue = uniffi.gemstone.SimulationPayloadValue.Text("")
 
 fun mockSimulationResult(
     warnings: List<uniffi.gemstone.SimulationWarning> = emptyList(),

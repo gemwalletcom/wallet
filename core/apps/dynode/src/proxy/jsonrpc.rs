@@ -11,12 +11,13 @@ use serde_json::Value;
 
 use self::error::ResponseError;
 use crate::BoxError;
+use crate::cache::CacheStatus;
 use crate::config::{ErrorBody, RPC_ROUTE};
 use crate::jsonrpc_types::{JsonRpcCall, JsonRpcRequest, JsonRpcResult};
 use crate::proxy::constants::JSON_CONTENT_TYPE;
 use crate::proxy::proxy_request::ProxyRequest;
 use crate::proxy::request_url::RequestUrl;
-use crate::proxy::{CacheStatus, ProxyRequestService, ProxyResponse, response_log};
+use crate::proxy::{ProxyRequestService, ProxyResponse, response_log};
 
 mod cache;
 pub(crate) mod error;
@@ -70,11 +71,7 @@ impl ProxyRequestService {
             JsonRpcResult::Error(error_response) => {
                 let body = serde_json::from_slice::<Value>(&response_body).unwrap_or_default();
                 let error = ErrorBody::from(&body);
-                let log = if self.retry_ignore.iter().any(|rule| rule.matches(response_status, &error)) {
-                    info_with_fields_impl
-                } else {
-                    warn_fields_impl
-                };
+                let log = if self.retry_config.ignores(response_status, &error) { info_with_fields_impl } else { warn_fields_impl };
                 log_with_fields!(
                     log,
                     "Proxy response",
@@ -119,43 +116,43 @@ impl ProxyRequestService {
         let missing_calls = calls.iter().zip(&cached_results).filter(|(_, result)| result.is_none()).map(|(call, _)| call.clone()).collect::<Vec<_>>();
         let missing_ttls = cache_ttls.iter().zip(&cached_results).filter(|(_, result)| result.is_none()).map(|(ttl, _)| *ttl).collect::<Vec<_>>();
 
-        let (response_body, response_status, cache_status) = if missing_calls.is_empty() {
-            let results = cached_results.into_iter().flatten().collect::<Vec<_>>();
-            (Bytes::from(serde_json::to_vec(&results)?), StatusCode::OK.as_u16(), CacheStatus::Hit)
-        } else {
-            let (body, missing_status) = self.send_rpc(&missing_calls, request, url, headers).await?;
-            let response = single_call_batch_response(&missing_calls, parse_response(missing_status, &body)?);
-            let (body, status, cache_status) = if let Value::Array(results) = response {
-                let results = order_batch(&missing_calls, results, missing_status)?;
-                if missing_status == StatusCode::OK.as_u16() {
-                    cache::set_many(&missing_calls, &missing_ttls, &results, request, &self.cache)?;
-                }
-                let cache_status = if cache_hits == 0 { CacheStatus::Miss } else { CacheStatus::Partial };
-                (Bytes::from(serde_json::to_vec(&merge_batch_results(cached_results, results, missing_status)?)?), missing_status, cache_status)
-            } else if cache_hits > 0 {
-                let (body, status) = self.send_rpc(calls, request, url, headers).await?;
-                let body = match parse_response(status, &body)? {
-                    Value::Array(results) => Bytes::from(serde_json::to_vec(&order_batch(calls, results, status)?)?),
-                    _ => body,
-                };
-                for call in calls {
-                    self.metrics
-                        .add_proxy_upstream_response(request.chain.as_ref(), &call.method, url.url.host_str().unwrap_or_default(), status, request.elapsed().as_millis());
-                }
-                (body, status, CacheStatus::Miss)
-            } else {
-                (body, missing_status, CacheStatus::Miss)
-            };
-
-            for call in &missing_calls {
-                self.metrics
-                    .add_proxy_upstream_response(request.chain.as_ref(), &call.method, url.url.host_str().unwrap_or_default(), missing_status, request.elapsed().as_millis());
-            }
-            (body, status, cache_status)
-        };
-
         let rpc_methods = request.request_type().get_methods_list();
         let request_id = request.id.as_str();
+        if missing_calls.is_empty() {
+            info_with_fields!("Cache HIT", id = request_id, chain = request.chain.as_ref(), host = request.host.as_str(), method = &rpc_methods);
+            let results = cached_results.into_iter().flatten().collect::<Vec<_>>();
+            return Ok(ProxyResponse::with_content_type(StatusCode::OK.as_u16(), Bytes::from(serde_json::to_vec(&results)?), JSON_CONTENT_TYPE).with_proxy_headers(request_id, request.elapsed(), CacheStatus::Hit));
+        }
+
+        let (body, missing_status) = self.send_rpc(&missing_calls, request, url, headers).await?;
+        let response = single_call_batch_response(&missing_calls, parse_response(missing_status, &body)?);
+        let (response_body, response_status, cache_status) = if let Value::Array(results) = response {
+            let results = order_batch(&missing_calls, results, missing_status)?;
+            if missing_status == StatusCode::OK.as_u16() {
+                cache::set_many(&missing_calls, &missing_ttls, &results, request, &self.cache)?;
+            }
+            let cache_status = if cache_hits == 0 { CacheStatus::Miss } else { CacheStatus::Partial };
+            (Bytes::from(serde_json::to_vec(&merge_batch_results(cached_results, results, missing_status)?)?), missing_status, cache_status)
+        } else if cache_hits > 0 {
+            let (body, status) = self.send_rpc(calls, request, url, headers).await?;
+            let body = match parse_response(status, &body)? {
+                Value::Array(results) => Bytes::from(serde_json::to_vec(&order_batch(calls, results, status)?)?),
+                _ => body,
+            };
+            for call in calls {
+                self.metrics
+                    .add_proxy_upstream_response(request.chain.as_ref(), &call.method, url.url.host_str().unwrap_or_default(), status, request.elapsed().as_millis());
+            }
+            (body, status, CacheStatus::Miss)
+        } else {
+            (body, missing_status, CacheStatus::Miss)
+        };
+
+        for call in &missing_calls {
+            self.metrics
+                .add_proxy_upstream_response(request.chain.as_ref(), &call.method, url.url.host_str().unwrap_or_default(), missing_status, request.elapsed().as_millis());
+        }
+
         log_with_fields!(
             response_log(response_status),
             "Proxy response",

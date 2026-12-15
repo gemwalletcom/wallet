@@ -1228,6 +1228,11 @@ mod tests {
     }
 
     #[test]
+    fn test_solana_lock_time_is_one_epoch() {
+        assert_eq!(lock_time_parts(Chain::Solana), Some(vec![GemDurationPart { value: 1, unit: GemDurationUnit::Day }]));
+    }
+
+    #[test]
     fn test_the_lock_time_reads_as_whole_days() {
         assert_eq!(
             lock_time_parts(Chain::Cosmos),

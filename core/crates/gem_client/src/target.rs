@@ -28,7 +28,7 @@ impl Target for &String {
 
 pub(crate) fn body_headers(target: &impl Target) -> HashMap<String, String> {
     let mut headers = target.headers();
-    headers.entry(CONTENT_TYPE.to_string()).or_insert_with(|| target.content_type().as_str().to_string());
+    headers.entry(CONTENT_TYPE.to_string()).or_insert_with(|| target.content_type().as_ref().to_string());
     headers
 }
 
@@ -43,7 +43,7 @@ mod tests {
         let client = MockClient::new().with_post_with_headers(|path, body, headers| {
             assert_eq!(path, "/messages");
             assert_eq!(body, br#"{"content":"hello"}"#);
-            assert_eq!(headers.get(CONTENT_TYPE).map(String::as_str), Some(ContentType::ApplicationJson.as_str()));
+            assert_eq!(headers.get(CONTENT_TYPE).map(String::as_str), Some(ContentType::ApplicationJson.as_ref()));
             assert_eq!(headers.get("x-auth-token").map(String::as_str), Some("token"));
             Ok(b"{}".to_vec())
         });

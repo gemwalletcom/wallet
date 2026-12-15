@@ -12,6 +12,7 @@ uniffi = ["client", "dep:uniffi"]
 [dependencies]
 serde = { workspace = true }
 serde_json = { workspace = true }
+strum = { workspace = true }
 
 gem_client = { path = "../gem_client", optional = true }
 async-trait = { workspace = true, optional = true }

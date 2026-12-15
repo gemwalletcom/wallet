@@ -11,7 +11,7 @@ const AMOUNT_PERCENT_PRESETS: [u32; 3] = [25, 50, 100];
 pub const API_BASE_URL: &str = "https://api.gemwallet.com";
 
 pub fn get_swap_provider_url(provider: SwapperProvider) -> String {
-    format!("{API_BASE_URL}/v1/swaps/providers/{}", provider.id())
+    format!("{API_BASE_URL}/v1/swaps/providers/{}", provider.as_ref())
 }
 
 pub fn get_swap_proxy_url(path: &str) -> String {

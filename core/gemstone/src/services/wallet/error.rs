@@ -1,24 +1,19 @@
+use strum::Display;
+
 use crate::services::error::GemServiceError;
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Error, Display)]
 pub enum GemWalletImportError {
+    #[strum(to_string = "invalid secret phrase")]
     InvalidSecretPhrase,
+    #[strum(to_string = "invalid secret phrase words")]
     InvalidSecretPhraseWords { words: Vec<String> },
+    #[strum(to_string = "invalid private key")]
     InvalidPrivateKey,
+    #[strum(to_string = "invalid address")]
     InvalidAddress,
+    #[strum(to_string = "import requires a chain")]
     MissingChain,
-}
-
-impl std::fmt::Display for GemWalletImportError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::InvalidSecretPhrase => write!(f, "invalid secret phrase"),
-            Self::InvalidSecretPhraseWords { .. } => write!(f, "invalid secret phrase words"),
-            Self::InvalidPrivateKey => write!(f, "invalid private key"),
-            Self::InvalidAddress => write!(f, "invalid address"),
-            Self::MissingChain => write!(f, "import requires a chain"),
-        }
-    }
 }
 
 impl std::error::Error for GemWalletImportError {}

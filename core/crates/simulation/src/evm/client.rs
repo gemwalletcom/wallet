@@ -3,12 +3,10 @@ use std::error::Error;
 use gem_client::Client;
 use gem_evm::{eip712::EIP712Message, ethereum_address_checksum_or_original, rpc::EthereumClient};
 use primitives::hex;
-use primitives::{Chain, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadFieldType, SimulationResult, SimulationSeverity, SimulationWarning, SimulationWarningType};
+use primitives::{Chain, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadValue, SimulationResult};
 
-use super::{
-    approval_request::ApprovalRequest,
-    decode::{decode_eip712_approval, decode_evm_approval},
-};
+use super::decode::{decode_eip712_approval, decode_evm_approval};
+use crate::approval::ApprovalRequest;
 
 const EIP7702_DELEGATION_PREFIX: [u8; 3] = [0xef, 0x01, 0x00];
 
@@ -35,8 +33,7 @@ impl<'a, C: Client + Clone> SimulationClient<'a, C> {
                 vec![],
                 vec![SimulationPayloadField::standard(
                     SimulationPayloadFieldKind::Contract,
-                    ethereum_address_checksum_or_original(contract_address),
-                    SimulationPayloadFieldType::Address,
+                    SimulationPayloadValue::address(ethereum_address_checksum_or_original(contract_address)),
                     SimulationPayloadFieldDisplay::Primary,
                 )],
             )),
@@ -44,16 +41,8 @@ impl<'a, C: Client + Clone> SimulationClient<'a, C> {
     }
 
     async fn simulate_approval(&self, approval: ApprovalRequest) -> Result<SimulationResult, Box<dyn Error + Send + Sync>> {
-        let warnings = self.approval_warnings(&approval).await?.into_iter().chain(approval.expiration_warning()).collect();
-        Ok(approval.build_simulation_result(warnings))
-    }
-
-    async fn approval_warnings(&self, approval: &ApprovalRequest) -> Result<Vec<SimulationWarning>, Box<dyn Error + Send + Sync>> {
-        if self.spender_is_externally_owned(&approval.spender_address).await? {
-            return Ok(vec![SimulationWarning::new(SimulationSeverity::Warning, SimulationWarningType::ExternallyOwnedSpender, None)]);
-        }
-
-        Ok(vec![approval.primary_warning()])
+        let spender_is_externally_owned = self.spender_is_externally_owned(approval.spender_address()).await?;
+        Ok(approval.review(spender_is_externally_owned))
     }
 
     async fn spender_is_externally_owned(&self, spender_address: &str) -> Result<bool, Box<dyn Error + Send + Sync>> {

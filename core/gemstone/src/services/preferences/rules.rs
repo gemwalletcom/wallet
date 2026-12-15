@@ -32,19 +32,7 @@ pub fn percent_or_default(value: Option<String>, default: u8) -> u8 {
 }
 
 pub fn appearance(value: Option<String>) -> Appearance {
-    match value.as_deref() {
-        Some("light") => Appearance::Light,
-        Some("dark") => Appearance::Dark,
-        _ => Appearance::System,
-    }
-}
-
-pub fn appearance_value(appearance: Appearance) -> &'static str {
-    match appearance {
-        Appearance::System => "system",
-        Appearance::Light => "light",
-        Appearance::Dark => "dark",
-    }
+    value.and_then(|value| Appearance::from_str(&value).ok()).unwrap_or(Appearance::System)
 }
 
 pub fn flag(value: Option<String>) -> bool {
@@ -139,8 +127,8 @@ mod tests {
 
     #[test]
     fn test_appearance_values_are_the_stored_strings() {
-        assert_eq!(appearance_value(Appearance::System), "system");
-        assert_eq!(appearance_value(Appearance::Light), "light");
-        assert_eq!(appearance_value(Appearance::Dark), "dark");
+        assert_eq!(Appearance::System.as_ref(), "system");
+        assert_eq!(Appearance::Light.as_ref(), "light");
+        assert_eq!(Appearance::Dark.as_ref(), "dark");
     }
 }

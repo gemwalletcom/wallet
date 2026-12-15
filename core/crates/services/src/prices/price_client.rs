@@ -165,7 +165,7 @@ impl PriceClient {
             match self.add_prices_with_mappings(provider.as_ref(), mappings).await {
                 Ok(added) => count += added,
                 Err(error) => {
-                    error_with_fields!("fetch prices provider failed", &*error, provider = kind.id(), asset_id = asset_id_str.as_str());
+                    error_with_fields!("fetch prices provider failed", &*error, provider = kind.as_ref(), asset_id = asset_id_str.as_str());
                 }
             }
         }
@@ -181,7 +181,7 @@ impl PriceClient {
             Err(error) => {
                 let kind = provider.provider();
                 let price_id_str = price_id.to_string();
-                error_with_fields!("fetch prices provider failed", &*error, provider = kind.id(), price_id = price_id_str.as_str());
+                error_with_fields!("fetch prices provider failed", &*error, provider = kind.as_ref(), price_id = price_id_str.as_str());
                 Ok(0)
             }
         }

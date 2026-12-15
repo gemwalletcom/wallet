@@ -88,7 +88,7 @@ impl Endpoint {
             .body(body)
             .build()
             .map_err(|_| "transport")?;
-        let response = transport::send(&self.client, request).await.map_err(|error| error.kind())?;
+        let response = transport::send(&self.client, request).await.map_err(<&'static str>::from)?;
         let retry_after = Self::retry_after(&response.headers);
         Ok((response, retry_after))
     }

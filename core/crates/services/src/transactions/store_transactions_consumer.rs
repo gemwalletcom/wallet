@@ -422,7 +422,7 @@ mod tests {
     #[test]
     fn test_chainflip_solana_vault_swap_enters_cross_chain_processing() {
         let response: JsonRpcResult<BlockTransaction> = serde_json::from_str(include_str!("../../../gem_solana/testdata/chainflip_vault_swap.json")).unwrap();
-        let transaction = map_transaction(&response.result, DateTime::from_timestamp(1_772_283_531)).unwrap();
+        let transaction = map_transaction(&response.result, DateTime::from_timestamp(1_772_283_531), 0).unwrap();
         let mut deposit_addresses = DepositAddressMap::from([("J88B7gmadHzTNGiy54c9Ms8BsEXNdB2fntFyhKpk3qoT".to_string(), SwapProvider::Chainflip)]);
         let transactions = StoreTransactionsConsumer::transactions_for_storage(vec![transaction], &deposit_addresses, &SendAddressMap::new(), &TransactionNotificationType::NewTransaction);
 

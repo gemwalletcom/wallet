@@ -2,6 +2,7 @@ use alloy_primitives::hex;
 use gem_jsonrpc::types::ToJsonRpcRequest;
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{Value, json};
+use strum::Display;
 
 use crate::method;
 
@@ -57,28 +58,16 @@ impl TransactionObject {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Display)]
+#[strum(serialize_all = "lowercase")]
 pub enum BlockParameter {
+    #[strum(to_string = "0x{0:x}")]
     Number(u64),
     Latest,
     Earliest,
     Pending,
     Safe,
     Finalized,
-}
-
-impl From<&BlockParameter> for serde_json::Value {
-    fn from(val: &BlockParameter) -> Self {
-        let block = match val {
-            BlockParameter::Number(number) => format!("0x{number:x}"),
-            BlockParameter::Latest => "latest".to_string(),
-            BlockParameter::Earliest => "earliest".to_string(),
-            BlockParameter::Pending => "pending".to_string(),
-            BlockParameter::Safe => "safe".to_string(),
-            BlockParameter::Finalized => "finalized".to_string(),
-        };
-        serde_json::Value::String(block)
-    }
 }
 
 #[derive(Debug, Clone)]
@@ -171,19 +160,19 @@ impl ToJsonRpcRequest for EthereumRpc {
     fn params(&self) -> Value {
         match self {
             Self::BlockNumber | Self::ChainId | Self::GasPrice => json!([]),
-            Self::Call { transaction, block } => json!([transaction, Value::from(block)]),
-            Self::CallWithBalance { transaction, block, address, balance } => json!([transaction, Value::from(block), { address.as_str(): { "balance": balance } }]),
-            Self::EstimateGas { transaction, block } => json!([transaction, Value::from(block)]),
+            Self::Call { transaction, block } => json!([transaction, block.to_string()]),
+            Self::CallWithBalance { transaction, block, address, balance } => json!([transaction, block.to_string(), { address.as_str(): { "balance": balance } }]),
+            Self::EstimateGas { transaction, block } => json!([transaction, block.to_string()]),
             Self::FeeHistory { blocks, reward_percentiles } => {
-                json!([format!("0x{blocks:x}"), Value::from(&BlockParameter::Latest), reward_percentiles])
+                json!([format!("0x{blocks:x}"), BlockParameter::Latest.to_string(), reward_percentiles])
             }
             Self::GetBalance { address, block } | Self::GetCode { address, block } | Self::GetTransactionCount { address, block } => {
-                json!([address, Value::from(block)])
+                json!([address, block.to_string()])
             }
-            Self::GetBlockByNumber { block, include_transactions } => json!([Value::from(block), include_transactions]),
-            Self::GetBlockReceipts { block } => json!([Value::from(block)]),
+            Self::GetBlockByNumber { block, include_transactions } => json!([block.to_string(), include_transactions]),
+            Self::GetBlockReceipts { block } => json!([block.to_string()]),
             Self::GetTransactionByHash { hash } | Self::GetTransactionReceipt { hash } | Self::SendRawTransaction { data: hash } => json!([hash]),
-            Self::TraceCall { transaction, block } => json!([transaction, ["trace", "stateDiff"], Value::from(block)]),
+            Self::TraceCall { transaction, block } => json!([transaction, ["trace", "stateDiff"], block.to_string()]),
         }
     }
 }

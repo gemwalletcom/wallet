@@ -48,10 +48,6 @@ pub enum FiatProviderName {
 }
 
 impl FiatProviderName {
-    pub fn id(&self) -> &str {
-        self.as_ref()
-    }
-
     pub fn name(&self) -> &'static str {
         match self {
             FiatProviderName::Mercuryo => "Mercuryo",

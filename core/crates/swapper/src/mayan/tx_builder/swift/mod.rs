@@ -69,7 +69,7 @@ pub(super) fn swift_to_token(route: &MayanQuoteCommon) -> Result<[u8; 32], Swapp
 }
 
 pub(super) fn token_address_to_bytes32(token_address: &str, chain: &str) -> Result<[u8; 32], SwapperError> {
-    let address = if chain == WormholeChain::Solana.name() && token_address == EVM_ZERO_ADDRESS {
+    let address = if chain == WormholeChain::Solana.as_ref() && token_address == EVM_ZERO_ADDRESS {
         SYSTEM_PROGRAM_ID
     } else {
         token_address
@@ -88,10 +88,10 @@ pub(super) fn referrer_bytes(chain: &str) -> Result<[u8; 32], SwapperError> {
 
 fn swift_to_token_address(route: &MayanQuoteCommon) -> Result<(&str, &str), SwapperError> {
     if is_hypercore_deposit(route) {
-        return Ok((HYPEREVM_USDC_TOKEN_ID, WormholeChain::Hyperevm.name()));
+        return Ok((HYPEREVM_USDC_TOKEN_ID, WormholeChain::Hyperevm.as_ref()));
     }
-    if route.to_chain == WormholeChain::Sui.name() {
-        return Ok((route.to_token.verified_address.as_deref().ok_or(SwapperError::InvalidRoute)?, WormholeChain::Sui.name()));
+    if route.to_chain == WormholeChain::Sui.as_ref() {
+        return Ok((route.to_token.verified_address.as_deref().ok_or(SwapperError::InvalidRoute)?, WormholeChain::Sui.as_ref()));
     }
     Ok((&route.to_token.contract, &route.to_chain))
 }
@@ -114,7 +114,7 @@ pub(super) fn swift_custom_payload_hash(custom_payload: Option<&[u8]>) -> Result
     if let Some(custom_payload) = custom_payload {
         Ok(keccak256(custom_payload))
     } else {
-        native_address_to_bytes32(SYSTEM_PROGRAM_ID, wormhole_chain_id(WormholeChain::Solana.name())?)
+        native_address_to_bytes32(SYSTEM_PROGRAM_ID, wormhole_chain_id(WormholeChain::Solana.as_ref())?)
     }
 }
 

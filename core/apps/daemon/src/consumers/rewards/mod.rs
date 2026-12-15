@@ -4,9 +4,9 @@ use std::sync::Arc;
 use primitives::rewards::RedemptionStatus;
 use services::Services;
 use settings::Settings;
-use streamer::{ConsumerStatusReporter, QueueName, RewardsNotificationPayload, RewardsRedemptionPayload, ShutdownReceiver, run_consumer};
+use streamer::{ConsumerStatusReporter, QueueName, RewardsNotificationPayload, RewardsRedemptionPayload, ShutdownReceiver};
 
-use crate::consumers::{consumer_config, reader_for_queue};
+use crate::consumers::run_queue;
 
 pub async fn run_consumer_rewards(settings: Settings, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
     let services = Services::new(Arc::new(settings))?;
@@ -21,17 +21,13 @@ pub async fn run_consumer_rewards(settings: Settings, shutdown: ShutdownReceiver
 }
 
 async fn run_rewards_events(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
-    let settings = services.settings();
     let queue = QueueName::RewardsEvents;
-    let (name, stream_reader) = reader_for_queue(&settings, &queue, &shutdown).await?;
-    let consumer = services.rewards_consumer(&name, shutdown.clone()).await?;
-    run_consumer::<RewardsNotificationPayload, _, usize>(&name, stream_reader, queue, None, consumer, consumer_config(&settings.consumer), shutdown, reporter).await
+    let consumer = services.rewards_consumer(&queue.to_string(), shutdown.clone()).await?;
+    run_queue::<RewardsNotificationPayload, _, usize>(&services, queue, consumer, shutdown, reporter).await
 }
 
 async fn run_rewards_redemptions(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
-    let settings = services.settings();
     let queue = QueueName::RewardsRedemptions;
-    let (name, stream_reader) = reader_for_queue(&settings, &queue, &shutdown).await?;
-    let consumer = services.rewards_redemption_consumer(&name, shutdown.clone()).await?;
-    run_consumer::<RewardsRedemptionPayload, _, RedemptionStatus>(&name, stream_reader, queue, None, consumer, consumer_config(&settings.consumer), shutdown, reporter).await
+    let consumer = services.rewards_redemption_consumer(&queue.to_string(), shutdown.clone()).await?;
+    run_queue::<RewardsRedemptionPayload, _, RedemptionStatus>(&services, queue, consumer, shutdown, reporter).await
 }

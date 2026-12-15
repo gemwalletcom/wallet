@@ -49,7 +49,7 @@ impl ChartsHistoryUpdater {
 
     pub async fn update(&self) -> Result<usize, Box<dyn Error + Send + Sync>> {
         let provider = self.provider.provider();
-        let provider_id = provider.id();
+        let provider_id = provider.as_ref();
 
         let synced = self.history.synced_prices(provider).await?;
         let prices: Vec<PriceData> = self.repository.get_prices(vec![PriceFilter::Provider(provider)]).await?.into_iter().filter(|p| !synced.contains(&p.id.to_string())).collect();

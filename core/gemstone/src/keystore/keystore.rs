@@ -59,10 +59,10 @@ impl GemKeystore {
         Ok(self.inner.decrypt_mnemonic(&keystore_id, &password)?.split_whitespace().map(ToString::to_string).collect())
     }
 
-    pub fn export_private_key(&self, keystore_id: String, chain: Chain, password: Vec<u8>) -> Result<String, GemstoneError> {
+    pub fn export_private_key(&self, keystore_id: String, account: Account, password: Vec<u8>) -> Result<String, GemstoneError> {
         let password = Zeroizing::new(password);
-        let private_key = self.load_private_key(&keystore_id, chain, &password)?;
-        Ok(encode_private_key(&chain, &private_key)?)
+        let private_key = self.load_private_key(&keystore_id, &account, &password)?;
+        Ok(encode_private_key(&account.chain, &private_key)?)
     }
 
     pub fn migrate_v3(&self, v3_path: String, v3_password: Vec<u8>, new_password: Vec<u8>, wallet_id: String) -> Result<GemStoredSecretMigration, GemstoneError> {
@@ -145,19 +145,19 @@ impl GemKeystore {
         let password = Zeroizing::new(password);
         self.inner.verify(&keystore_id, &password).is_ok()
     }
-    pub fn sign(&self, keystore_id: String, chain: Chain, input: SignerInput, password: Vec<u8>) -> Result<Vec<GemSignedTransaction>, GemstoneError> {
-        ChainTransactionSigner::new(chain).sign_input(input, self.signing_key(&keystore_id, chain, password)?)
+    pub fn sign(&self, keystore_id: String, account: &Account, input: SignerInput, password: Vec<u8>) -> Result<Vec<GemSignedTransaction>, GemstoneError> {
+        ChainTransactionSigner::new(account.chain).sign_input(input, self.signing_key(&keystore_id, account, password)?)
     }
-    pub fn sign_auth(&self, keystore_id: String, chain: Chain, hash: [u8; 32], password: Vec<u8>) -> Result<String, GemstoneError> {
-        crate::auth::sign_auth_message_hash(hash, self.signing_key(&keystore_id, chain, password)?)
+    pub fn sign_auth(&self, keystore_id: String, account: &Account, hash: [u8; 32], password: Vec<u8>) -> Result<String, GemstoneError> {
+        crate::auth::sign_auth_message_hash(hash, self.signing_key(&keystore_id, account, password)?)
     }
 }
 
 #[cfg(test)]
 impl GemKeystore {
-    pub fn private_key(&self, keystore_id: String, chain: Chain, password: Vec<u8>) -> Result<Vec<u8>, GemstoneError> {
+    pub fn private_key(&self, keystore_id: String, account: &Account, password: Vec<u8>) -> Result<Vec<u8>, GemstoneError> {
         let password = Zeroizing::new(password);
-        Ok(self.load_private_key(&keystore_id, chain, &password)?.to_vec())
+        Ok(self.load_private_key(&keystore_id, account, &password)?.to_vec())
     }
 }
 
@@ -172,14 +172,14 @@ impl GemKeystore {
         Ok(())
     }
 
-    pub(crate) fn signing_key(&self, keystore_id: &str, chain: Chain, password: Vec<u8>) -> Result<Zeroizing<Vec<u8>>, GemstoneError> {
+    pub(crate) fn signing_key(&self, keystore_id: &str, account: &Account, password: Vec<u8>) -> Result<Zeroizing<Vec<u8>>, GemstoneError> {
         let password = Zeroizing::new(password);
-        self.load_private_key(keystore_id, chain, &password)
+        self.load_private_key(keystore_id, account, &password)
     }
 
-    fn load_private_key(&self, keystore_id: &str, chain: Chain, password: &[u8]) -> Result<Zeroizing<Vec<u8>>, GemstoneError> {
+    fn load_private_key(&self, keystore_id: &str, account: &Account, password: &[u8]) -> Result<Zeroizing<Vec<u8>>, GemstoneError> {
         match self.inner.decrypt_mnemonic(keystore_id, password) {
-            Ok(phrase) => Ok(derive_private_key_from_mnemonic(&phrase, chain)?),
+            Ok(phrase) => Ok(derive_private_key_from_mnemonic(&phrase, account.chain)?),
             Err(KeystoreError::CorruptFile(message)) if message == "stored secret is not a mnemonic" => Ok(self.inner.decrypt_private_key(keystore_id, password)?),
             Err(error) => Err(error.into()),
         }
@@ -255,7 +255,7 @@ mod migration_tests {
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use primitives::{Chain, hex};
+    use primitives::{Account, Chain, hex};
 
     use super::{GemImportType, GemKeystore, keystore_id_for_wallet};
 
@@ -335,7 +335,10 @@ mod migration_tests {
         let migration = keystore.migrate_v3(v3_path.clone(), V3_PASSWORD.to_vec(), NEW_PASSWORD.to_vec(), wallet_id.clone()).unwrap();
         assert_eq!(migration.keystore_id, keystore_id);
         assert!(!Path::new(&v3_path).exists(), "v3 file must be removed after a verified migration");
-        assert_eq!(hex::encode(keystore.private_key(keystore_id.clone(), Chain::Ethereum, NEW_PASSWORD.to_vec()).unwrap()), EXPECTED_PRIVATE_KEY);
+        assert_eq!(
+            hex::encode(keystore.private_key(keystore_id.clone(), &Account::mock(Chain::Ethereum, EXPECTED_ETHEREUM_ADDRESS), NEW_PASSWORD.to_vec()).unwrap()),
+            EXPECTED_PRIVATE_KEY
+        );
         let account = keystore
             .preview_import(super::GemImportType::PrivateKey {
                 value: EXPECTED_PRIVATE_KEY.to_string(),
@@ -346,7 +349,10 @@ mod migration_tests {
 
         let again = keystore.migrate_v3(v3_path, V3_PASSWORD.to_vec(), NEW_PASSWORD.to_vec(), wallet_id).unwrap();
         assert_eq!(again.keystore_id, keystore_id);
-        assert_eq!(hex::encode(keystore.private_key(keystore_id, Chain::Ethereum, NEW_PASSWORD.to_vec()).unwrap()), EXPECTED_PRIVATE_KEY);
+        assert_eq!(
+            hex::encode(keystore.private_key(keystore_id, &Account::mock(Chain::Ethereum, EXPECTED_ETHEREUM_ADDRESS), NEW_PASSWORD.to_vec()).unwrap()),
+            EXPECTED_PRIVATE_KEY
+        );
 
         let _ = std::fs::remove_dir_all(&base);
     }

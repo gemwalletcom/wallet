@@ -1,6 +1,7 @@
 use std::error::Error;
 
 use serde::Deserialize;
+use strum::AsRefStr;
 
 #[derive(Debug, Deserialize)]
 pub struct AddressSecurity {
@@ -30,7 +31,8 @@ pub struct TokenSecurity {
     pub token_level: TokenLevel,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, AsRefStr)]
+#[strum(serialize_all = "lowercase")]
 pub enum TokenLevel {
     #[serde(rename = "0")]
     Unknown,
@@ -49,8 +51,7 @@ impl TokenSecurity {
         match self.token_level {
             TokenLevel::Unknown => Err("Tronscan token security is unknown".into()),
             TokenLevel::Neutral | TokenLevel::Normal => Ok(None),
-            TokenLevel::Suspicious => Ok(Some("token_level:suspicious".to_string())),
-            TokenLevel::Unsafe => Ok(Some("token_level:unsafe".to_string())),
+            TokenLevel::Suspicious | TokenLevel::Unsafe => Ok(Some(format!("token_level:{}", self.token_level.as_ref()))),
         }
     }
 }

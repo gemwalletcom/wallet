@@ -45,6 +45,7 @@ pub(crate) fn map_coin_metadata(response: GetCoinInfoResponse) -> Result<SuiCoin
 pub(crate) fn map_coins(objects: Vec<proto::Object>) -> Result<Vec<Coin>, Box<dyn Error + Send + Sync>> {
     objects
         .into_iter()
+        .filter(|object| object.balance != Some(0))
         .map(|object| {
             let coin_type = object.object_type.ok_or("missing Sui coin object type")?.trim_start_matches("0x2::coin::Coin<").trim_end_matches('>').to_string();
             let object_id = object.object_id.ok_or("missing Sui coin object id")?;
@@ -259,7 +260,9 @@ mod tests {
             ..Default::default()
         };
 
-        assert_eq!(map_coins(vec![object.clone()]).unwrap(), vec![coin]);
+        let empty = proto::Object { balance: Some(0), ..object.clone() };
+        assert_eq!(map_coins(vec![empty.clone()]).unwrap(), vec![]);
+        assert_eq!(map_coins(vec![empty, object.clone()]).unwrap(), vec![coin]);
         assert_eq!(map_coins(vec![proto::Object { balance: None, ..object }]).unwrap_err().to_string(), "missing Sui coin balance");
     }
 

@@ -50,7 +50,7 @@ pub enum AlienHttpMethod {
 
 #[uniffi::export]
 pub fn alien_method_to_string(method: AlienHttpMethod) -> String {
-    method.into()
+    method.to_string()
 }
 
 #[cfg(test)]

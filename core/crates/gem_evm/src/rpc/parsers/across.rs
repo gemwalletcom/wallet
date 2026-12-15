@@ -112,7 +112,7 @@ mod tests {
         assert_eq!(metadata.from_value, BigUint::from(10500000u64));
         assert_eq!(metadata.to_asset, BASE_USDC_ASSET_ID.clone());
         assert_eq!(metadata.to_value, BigUint::from(10500000u64));
-        assert_eq!(metadata.provider, Some(SwapProvider::Across.id().to_string()));
+        assert_eq!(metadata.provider, Some(SwapProvider::Across.as_ref().to_string()));
         assert_eq!(metadata.referral_fee, None);
 
         let mut unpaid = receipt;

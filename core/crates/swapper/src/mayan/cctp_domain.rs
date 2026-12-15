@@ -59,11 +59,11 @@ mod tests {
 
     #[test]
     fn test_domain_for_wormhole_chain() {
-        assert_eq!(domain_for_wormhole_chain(WormholeChain::Ethereum.name()).unwrap(), CCTPDomain::Ethereum);
-        assert_eq!(domain_for_wormhole_chain(WormholeChain::Base.name()).unwrap(), CCTPDomain::Base);
-        assert_eq!(domain_for_wormhole_chain(WormholeChain::Sui.name()).unwrap(), CCTPDomain::Sui);
-        assert_eq!(domain_for_wormhole_chain(WormholeChain::Solana.name()).unwrap(), CCTPDomain::Solana);
-        assert_eq!(domain_for_wormhole_chain(WormholeChain::Hyperevm.name()).unwrap(), CCTPDomain::Hyperevm);
+        assert_eq!(domain_for_wormhole_chain(WormholeChain::Ethereum.as_ref()).unwrap(), CCTPDomain::Ethereum);
+        assert_eq!(domain_for_wormhole_chain(WormholeChain::Base.as_ref()).unwrap(), CCTPDomain::Base);
+        assert_eq!(domain_for_wormhole_chain(WormholeChain::Sui.as_ref()).unwrap(), CCTPDomain::Sui);
+        assert_eq!(domain_for_wormhole_chain(WormholeChain::Solana.as_ref()).unwrap(), CCTPDomain::Solana);
+        assert_eq!(domain_for_wormhole_chain(WormholeChain::Hyperevm.as_ref()).unwrap(), CCTPDomain::Hyperevm);
         assert_eq!(domain_for_wormhole_chain("bitcoin").unwrap_err(), SwapperError::NotSupportedChain);
     }
 }

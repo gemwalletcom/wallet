@@ -202,14 +202,16 @@ pub(crate) fn asset_status_notice(status: VerificationStatus) -> Option<GemListR
         title,
         message: Some(GemLocalizedText::SuspiciousAssetDescription),
         kind,
+        info: None,
     })
 }
 
-pub(crate) fn suspicious_address_notice(kind: GemNoticeKind) -> GemListRow {
+pub(crate) fn suspicious_address_notice(kind: GemNoticeKind, info: Option<GemInfoTopic>) -> GemListRow {
     GemListRow::Notice {
         title: suspicious_address_title(kind),
         message: Some(GemLocalizedText::SuspiciousAddressDescription),
         kind,
+        info,
     }
 }
 
@@ -249,6 +251,7 @@ pub enum GemInfoTopic {
     StakingReservedFees { asset: Asset },
     PendingUnconfirmedBalance,
     AssetStatus { status: VerificationStatus },
+    MaliciousTransaction,
     ExistingWalletImported { name: String },
 }
 
@@ -355,6 +358,7 @@ pub enum GemListRow {
         title: GemListRowTitle,
         message: Option<GemLocalizedText>,
         kind: GemNoticeKind,
+        info: Option<GemInfoTopic>,
     },
     Text {
         title: GemListRowTitle,

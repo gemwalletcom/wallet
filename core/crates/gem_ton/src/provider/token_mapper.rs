@@ -2,7 +2,7 @@ use std::error::Error;
 
 use primitives::{Asset, AssetId, AssetType, Chain};
 
-use crate::models::JettonMastersResponse;
+use crate::{Address, constants::STONFI_PTON_ADDRESSES, models::JettonMastersResponse};
 
 const DEFAULT_JETTON_DECIMALS: u64 = 9;
 
@@ -16,6 +16,15 @@ pub fn map_token_data(token_id: &str, response: &JettonMastersResponse) -> Resul
     let decimals = u32::from(u8::try_from(decimals).map_err(|_| "invalid jetton decimals")?);
 
     Ok(Asset::new(AssetId::from_token(Chain::Ton, token_id), name.clone(), symbol.clone(), decimals, AssetType::JETTON))
+}
+
+pub fn map_jetton_asset_id(master: &Address) -> AssetId {
+    let token_id = master.encode_bounceable();
+    if STONFI_PTON_ADDRESSES.contains(&token_id.as_str()) {
+        AssetId::from_chain(Chain::Ton)
+    } else {
+        AssetId::from_token(Chain::Ton, &token_id)
+    }
 }
 
 #[cfg(test)]

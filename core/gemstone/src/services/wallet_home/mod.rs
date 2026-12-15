@@ -5,7 +5,7 @@ pub(crate) mod testkit;
 use std::sync::Arc;
 
 use crate::services::localization::GemLocalizedText;
-use primitives::{Asset, AssetFiatValue, AssetId, Banner, Currency, DateTime, NFTData, TotalFiatValue, Wallet, WalletId, WalletListItem};
+use primitives::{Asset, AssetFiatValue, AssetId, Banner, Currency, NFTData, TotalFiatValue, Wallet, WalletId, WalletListItem};
 
 use crate::services::asset_discovery::GemAssetDiscoveryService;
 use crate::services::assets::model::{GemRowText, GemValueHeader, GemValueHeaderSubtitleIcon};
@@ -14,6 +14,7 @@ use crate::services::balance::GemBalanceService;
 use crate::services::balance::rules as balance_rules;
 use crate::services::banner::{GemBannerContext, GemBannerKey, GemBannerService, GemWalletBanner};
 use crate::services::error::GemServiceError;
+use crate::services::nft::GemNftService;
 use crate::services::nft::model::{GemNftEntry, GemNftList};
 use crate::services::nft::rules as nft_rules;
 use crate::services::preferences::GemPreferencesService;
@@ -39,6 +40,7 @@ pub struct GemWalletHomeViewState {
 pub struct GemWalletHomeService {
     balances: Arc<GemBalanceService>,
     discovery: Arc<GemAssetDiscoveryService>,
+    nft: Arc<GemNftService>,
     banners: Arc<GemBannerService>,
     wallet_preferences: Arc<GemWalletPreferencesService>,
     preferences: Arc<GemPreferencesService>,
@@ -51,6 +53,7 @@ impl GemWalletHomeService {
     pub fn new(
         balances: Arc<GemBalanceService>,
         discovery: Arc<GemAssetDiscoveryService>,
+        nft: Arc<GemNftService>,
         banners: Arc<GemBannerService>,
         wallet_preferences: Arc<GemWalletPreferencesService>,
         preferences: Arc<GemPreferencesService>,
@@ -59,6 +62,7 @@ impl GemWalletHomeService {
         Self {
             balances,
             discovery,
+            nft,
             banners,
             wallet_preferences,
             preferences,
@@ -114,20 +118,11 @@ impl GemWalletHomeService {
     }
 
     pub async fn refresh(&self) -> Result<(), GemServiceError> {
-        let wallet_id = self.session.current_wallet_id()?;
-        let assets_timestamp = self.wallet_preferences.get_assets_timestamp(wallet_id.clone());
-        if let Some(wallet) = self.session.get_wallet(wallet_id.clone()).await?
-            && wallet_rules::is_new_wallet(&wallet.source, assets_timestamp > 0)
-        {
-            return self.wallet_preferences.set_assets_timestamp(wallet_id, DateTime::now().timestamp() as u64);
-        }
-        let (balances, discovery) = futures::join!(self.balances.update_enabled_balances(wallet_id.clone()), self.discovery.discover(wallet_id));
-        balances?;
-        discovery
+        self.discovery.refresh(self.session.current_wallet_id()?).await
     }
 
     pub async fn refresh_nfts(&self) -> Result<(), GemServiceError> {
-        self.discovery.discover_nfts(self.session.current_wallet_id()?).await
+        self.nft.sync_wallet(self.session.current_wallet_id()?).await.map(|_| ())
     }
 
     pub async fn set_asset_pinned(&self, asset: Asset, pinned: bool) -> Result<GemToast, GemServiceError> {
@@ -263,7 +258,8 @@ mod tests {
             assert!(!testkit.provider.requested_paths().iter().any(|path| path.contains("devices/nft-assets")));
 
             assert!(testkit.service.refresh_nfts().await.is_err());
-            assert!(testkit.provider.requested_paths().iter().any(|path| path.contains("devices/nft-assets")));
+            assert!(testkit.service.refresh_nfts().await.is_err());
+            assert_eq!(testkit.provider.requested_paths().iter().filter(|path| path.contains("devices/nft-assets")).count(), 2, "every NFT refresh asks the network");
         })
     }
 

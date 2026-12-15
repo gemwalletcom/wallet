@@ -219,6 +219,8 @@ pub mod validator;
 pub use self::validator::StakeValidator;
 pub mod solana_nft;
 pub use self::solana_nft::SolanaNftStandard;
+pub mod solana_rent;
+pub use self::solana_rent::SOLANA_MINIMUM_ACCOUNT_BALANCE;
 pub mod solana_token_program;
 pub use self::solana_token_program::SolanaTokenProgramId;
 pub mod fee;
@@ -340,7 +342,7 @@ pub mod notification;
 pub use self::notification::InAppNotification;
 pub mod simulation;
 pub use self::simulation::{
-    SimulationBalanceChange, SimulationHeader, SimulationInput, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadFieldType, SimulationResult, SimulationSeverity, SimulationWarning,
+    SimulationBalanceChange, SimulationHeader, SimulationInput, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadValue, SimulationResult, SimulationSeverity, SimulationWarning,
     SimulationWarningApproval, SimulationWarningType, promote_single_secondary_payload_field,
 };
 pub mod ip_usage_type;

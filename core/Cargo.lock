@@ -860,6 +860,7 @@ version = "2.114.108"
 dependencies = [
  "alloy-primitives",
  "gem_evm",
+ "gem_ton",
  "num-bigint",
  "primitives",
 ]
@@ -1283,6 +1284,7 @@ dependencies = [
  "num-bigint",
  "prices",
  "primitives",
+ "serde",
  "services",
  "settings",
  "streamer",
@@ -2032,6 +2034,7 @@ dependencies = [
  "primitives",
  "serde",
  "serde_json",
+ "strum",
  "tokio",
 ]
 
@@ -2105,6 +2108,7 @@ version = "2.114.108"
 dependencies = [
  "gem_encoding",
  "gem_hash",
+ "strum",
  "zeroize",
 ]
 
@@ -2135,6 +2139,7 @@ dependencies = [
  "settings",
  "sign_in",
  "signer",
+ "strum",
  "tokio",
  "url",
 ]
@@ -2194,6 +2199,7 @@ dependencies = [
  "primitives",
  "serde",
  "serde_json",
+ "strum",
  "tokio",
  "uniffi",
 ]
@@ -2206,6 +2212,7 @@ dependencies = [
  "gem_encoding",
  "serde",
  "serde_json",
+ "strum",
 ]
 
 [[package]]
@@ -2377,6 +2384,7 @@ dependencies = [
  "settings",
  "sign_in",
  "signer",
+ "strum",
  "tokio",
  "url",
 ]
@@ -2482,6 +2490,7 @@ name = "gem_tracing"
 version = "2.114.108"
 dependencies = [
  "date_time",
+ "strum",
 ]
 
 [[package]]
@@ -2510,6 +2519,7 @@ dependencies = [
  "serde_serializers",
  "settings",
  "signer",
+ "simulation",
  "strum",
  "tokio",
 ]
@@ -2659,6 +2669,7 @@ dependencies = [
  "quote",
  "serde",
  "serde_json",
+ "strum",
  "syn 3.0.10",
 ]
 
@@ -3409,6 +3420,9 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 [[package]]
 name = "metrics"
 version = "2.114.108"
+dependencies = [
+ "strum",
+]
 
 [[package]]
 name = "migrations_internals"
@@ -3560,6 +3574,7 @@ dependencies = [
  "node_probes",
  "primitives",
  "reqwest",
+ "strum",
  "tokio",
 ]
 
@@ -4205,6 +4220,7 @@ dependencies = [
  "primitives",
  "serde",
  "serde_json",
+ "strum",
 ]
 
 [[package]]
@@ -4478,6 +4494,7 @@ dependencies = [
  "serde",
  "serde_json",
  "settings",
+ "strum",
  "tokio",
  "url",
 ]

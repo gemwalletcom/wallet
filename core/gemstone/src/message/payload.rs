@@ -1,6 +1,6 @@
 use gem_evm::siwe::SiweMessage;
 use gem_solana::siws::SiwsMessage;
-use primitives::{BlockExplorerLink, Chain, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadFieldType, promote_single_secondary_payload_field};
+use primitives::{BlockExplorerLink, Chain, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadValue, promote_single_secondary_payload_field};
 use std::borrow::Cow;
 use std::collections::HashSet;
 
@@ -40,8 +40,7 @@ impl MessagePayloadFields {
 struct MessagePayloadField {
     kind: Option<SimulationPayloadFieldKind>,
     label: Option<String>,
-    value: String,
-    field_type: SimulationPayloadFieldType,
+    value: SimulationPayloadValue,
     display: SimulationPayloadFieldDisplay,
 }
 
@@ -69,38 +68,35 @@ impl MessagePayloadFields {
 
     pub(super) fn from_siws(message: &SiwsMessage, simulation_payload: Vec<SimulationPayloadField>) -> Self {
         let mut fields = vec![
-            MessagePayloadField::custom("domain", message.domain.clone(), SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Secondary),
-            MessagePayloadField::custom("address", message.address.clone(), SimulationPayloadFieldType::Address, SimulationPayloadFieldDisplay::Secondary),
+            MessagePayloadField::custom("domain", SimulationPayloadValue::text(message.domain.clone()), SimulationPayloadFieldDisplay::Secondary),
+            MessagePayloadField::custom("address", SimulationPayloadValue::address(message.address.clone()), SimulationPayloadFieldDisplay::Secondary),
         ];
+        let text: fn(String) -> SimulationPayloadValue = SimulationPayloadValue::text;
+        let timestamp: fn(String) -> SimulationPayloadValue = SimulationPayloadValue::timestamp;
         fields.extend(
             [
-                ("statement", message.statement.as_ref(), SimulationPayloadFieldType::Text),
-                ("uri", message.uri.as_ref(), SimulationPayloadFieldType::Text),
-                ("version", message.version.as_ref(), SimulationPayloadFieldType::Text),
-                ("chainId", message.chain_id.as_ref(), SimulationPayloadFieldType::Text),
-                ("nonce", message.nonce.as_ref(), SimulationPayloadFieldType::Text),
-                ("issuedAt", message.issued_at.as_ref(), SimulationPayloadFieldType::Timestamp),
-                ("expirationTime", message.expiration_time.as_ref(), SimulationPayloadFieldType::Timestamp),
-                ("notBefore", message.not_before.as_ref(), SimulationPayloadFieldType::Timestamp),
-                ("requestId", message.request_id.as_ref(), SimulationPayloadFieldType::Text),
+                ("statement", message.statement.as_ref(), text),
+                ("uri", message.uri.as_ref(), text),
+                ("version", message.version.as_ref(), text),
+                ("chainId", message.chain_id.as_ref(), text),
+                ("nonce", message.nonce.as_ref(), text),
+                ("issuedAt", message.issued_at.as_ref(), timestamp),
+                ("expirationTime", message.expiration_time.as_ref(), timestamp),
+                ("notBefore", message.not_before.as_ref(), timestamp),
+                ("requestId", message.request_id.as_ref(), text),
             ]
             .into_iter()
-            .filter_map(|(label, value, field_type)| value.map(|value| MessagePayloadField::custom(label, value.clone(), field_type, SimulationPayloadFieldDisplay::Secondary))),
+            .filter_map(|(label, value, typed)| value.map(|value| MessagePayloadField::custom(label, typed(value.clone()), SimulationPayloadFieldDisplay::Secondary))),
         );
         if !message.resources.is_empty() {
-            fields.push(MessagePayloadField::custom(
-                "resources",
-                message.resources.join("\n"),
-                SimulationPayloadFieldType::Text,
-                SimulationPayloadFieldDisplay::Secondary,
-            ));
+            fields.push(MessagePayloadField::custom("resources", SimulationPayloadValue::text(message.resources.join("\n")), SimulationPayloadFieldDisplay::Secondary));
         }
         grouped_payload_preview(MessageType::Siws, fields, simulation_payload)
     }
 }
 
 fn is_approval_payload(payload: &[SimulationPayloadField]) -> bool {
-    payload.iter().any(|field| field.kind == SimulationPayloadFieldKind::Method && is_approval_method(&field.value))
+    payload.iter().any(|field| field.kind == SimulationPayloadFieldKind::Method && field.value.as_text().is_some_and(is_approval_method))
 }
 
 fn is_approval_method(value: &str) -> bool {
@@ -199,14 +195,13 @@ fn eip712_preview_fields(message: &GemEIP712Message) -> Vec<MessagePayloadField>
     let mut fields = vec![primary_type_payload_field(message)];
 
     if let Some(domain_name) = message.domain.name.as_ref() {
-        fields.insert(0, MessagePayloadField::custom("domain", domain_name.clone(), SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Secondary));
+        fields.insert(0, MessagePayloadField::custom("domain", SimulationPayloadValue::text(domain_name.clone()), SimulationPayloadFieldDisplay::Secondary));
     }
 
     if let Some(verifying_contract) = message.domain.verifying_contract.as_ref() {
         fields.push(MessagePayloadField::standard(
             SimulationPayloadFieldKind::Contract,
-            verifying_contract.clone(),
-            SimulationPayloadFieldType::Address,
+            SimulationPayloadValue::address(verifying_contract.clone()),
             SimulationPayloadFieldDisplay::Secondary,
         ));
     }
@@ -218,28 +213,26 @@ fn eip712_preview_fields(message: &GemEIP712Message) -> Vec<MessagePayloadField>
 fn primary_type_payload_field(message: &GemEIP712Message) -> MessagePayloadField {
     let primary_type = message.message.first().map(|section| section.name.clone()).unwrap_or_default();
 
-    MessagePayloadField::standard(SimulationPayloadFieldKind::Method, primary_type, SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Secondary)
+    MessagePayloadField::standard(SimulationPayloadFieldKind::Method, SimulationPayloadValue::text(primary_type), SimulationPayloadFieldDisplay::Secondary)
 }
 
 fn payload_field_from_eip712_value(field: &GemEIP712Value) -> MessagePayloadField {
-    let field_type = field.value_type.clone();
-
     match canonical_payload_label(&field.name) {
-        Some(CanonicalPayloadLabel::Kind(kind)) => MessagePayloadField::standard(kind, field.value.clone(), field_type, SimulationPayloadFieldDisplay::Secondary),
-        Some(CanonicalPayloadLabel::Custom(label)) => MessagePayloadField::custom(label, field.value.clone(), field_type, SimulationPayloadFieldDisplay::Secondary),
-        None => MessagePayloadField::custom(&field.name, field.value.clone(), field_type, SimulationPayloadFieldDisplay::Secondary),
+        Some(CanonicalPayloadLabel::Kind(kind)) => MessagePayloadField::standard(kind, field.value.clone(), SimulationPayloadFieldDisplay::Secondary),
+        Some(CanonicalPayloadLabel::Custom(label)) => MessagePayloadField::custom(label, field.value.clone(), SimulationPayloadFieldDisplay::Secondary),
+        None => MessagePayloadField::custom(&field.name, field.value.clone(), SimulationPayloadFieldDisplay::Secondary),
     }
 }
 
 fn siwe_preview_fields(message: &SiweMessage) -> Vec<MessagePayloadField> {
     vec![
-        MessagePayloadField::custom("domain", message.domain.clone(), SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Secondary),
-        MessagePayloadField::custom("address", message.address.clone(), SimulationPayloadFieldType::Address, SimulationPayloadFieldDisplay::Secondary),
-        MessagePayloadField::custom("uri", message.uri.clone(), SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Secondary),
-        MessagePayloadField::custom("chainId", message.chain_id.clone(), SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Secondary),
-        MessagePayloadField::custom("nonce", message.nonce.clone(), SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Secondary),
-        MessagePayloadField::custom("issuedAt", message.issued_at.clone(), SimulationPayloadFieldType::Timestamp, SimulationPayloadFieldDisplay::Secondary),
-        MessagePayloadField::custom("version", message.version.clone(), SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Secondary),
+        MessagePayloadField::custom("domain", SimulationPayloadValue::text(message.domain.clone()), SimulationPayloadFieldDisplay::Secondary),
+        MessagePayloadField::custom("address", SimulationPayloadValue::address(message.address.clone()), SimulationPayloadFieldDisplay::Secondary),
+        MessagePayloadField::custom("uri", SimulationPayloadValue::text(message.uri.clone()), SimulationPayloadFieldDisplay::Secondary),
+        MessagePayloadField::custom("chainId", SimulationPayloadValue::text(message.chain_id.clone()), SimulationPayloadFieldDisplay::Secondary),
+        MessagePayloadField::custom("nonce", SimulationPayloadValue::text(message.nonce.clone()), SimulationPayloadFieldDisplay::Secondary),
+        MessagePayloadField::custom("issuedAt", SimulationPayloadValue::timestamp(message.issued_at.clone()), SimulationPayloadFieldDisplay::Secondary),
+        MessagePayloadField::custom("version", SimulationPayloadValue::text(message.version.clone()), SimulationPayloadFieldDisplay::Secondary),
     ]
 }
 
@@ -319,30 +312,28 @@ fn is_identifier_separator(character: char) -> bool {
 }
 
 impl MessagePayloadField {
-    fn standard(kind: SimulationPayloadFieldKind, value: String, field_type: SimulationPayloadFieldType, display: SimulationPayloadFieldDisplay) -> Self {
+    fn standard(kind: SimulationPayloadFieldKind, value: SimulationPayloadValue, display: SimulationPayloadFieldDisplay) -> Self {
         Self {
             kind: Some(kind),
             label: None,
             value,
-            field_type,
             display,
         }
     }
 
-    fn custom(label: impl Into<String>, value: String, field_type: SimulationPayloadFieldType, display: SimulationPayloadFieldDisplay) -> Self {
+    fn custom(label: impl Into<String>, value: SimulationPayloadValue, display: SimulationPayloadFieldDisplay) -> Self {
         Self {
             kind: None,
             label: Some(label.into()),
             value,
-            field_type,
             display,
         }
     }
 
     fn into_public_field(self) -> SimulationPayloadField {
         match self.kind {
-            Some(kind) => SimulationPayloadField::standard(kind, self.value, self.field_type, self.display),
-            None => SimulationPayloadField::custom(self.label.unwrap_or_default(), self.value, self.field_type, self.display),
+            Some(kind) => SimulationPayloadField::standard(kind, self.value, self.display),
+            None => SimulationPayloadField::custom(self.label.unwrap_or_default(), self.value, self.display),
         }
     }
 
@@ -379,7 +370,7 @@ mod tests {
     use gem_evm::EIP712Domain;
     use gem_evm::siwe::SiweMessage;
     use gem_solana::siws::SiwsMessage;
-    use primitives::{SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadFieldType};
+    use primitives::{SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadValue};
 
     #[test]
     fn test_siws_preview_groups_identity_and_preserves_optional_fields() {
@@ -391,26 +382,26 @@ mod tests {
         assert_eq!(
             preview.primary,
             vec![
-                SimulationPayloadField::custom("domain", "example.com", SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Primary),
-                SimulationPayloadField::custom("address", "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9", SimulationPayloadFieldType::Address, SimulationPayloadFieldDisplay::Primary),
+                SimulationPayloadField::custom("domain", SimulationPayloadValue::text("example.com"), SimulationPayloadFieldDisplay::Primary),
+                SimulationPayloadField::custom("address", SimulationPayloadValue::address("AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9"), SimulationPayloadFieldDisplay::Primary),
             ]
         );
         assert_eq!(
             preview.secondary,
             [
-                ("statement", "Sign in to the app.", SimulationPayloadFieldType::Text),
-                ("uri", "https://example.com/login", SimulationPayloadFieldType::Text),
-                ("version", "1", SimulationPayloadFieldType::Text),
-                ("chainId", "mainnet", SimulationPayloadFieldType::Text),
-                ("nonce", "8hK9pX32", SimulationPayloadFieldType::Text),
-                ("issuedAt", "2026-09-01T12:00:00Z", SimulationPayloadFieldType::Timestamp),
-                ("expirationTime", "2026-09-02T12:00:00Z", SimulationPayloadFieldType::Timestamp),
-                ("notBefore", "2026-09-01T11:00:00Z", SimulationPayloadFieldType::Timestamp),
-                ("requestId", "request-123", SimulationPayloadFieldType::Text),
-                ("resources", "https://example.com/terms\nhttps://example.com/privacy", SimulationPayloadFieldType::Text),
+                ("statement", SimulationPayloadValue::text("Sign in to the app.")),
+                ("uri", SimulationPayloadValue::text("https://example.com/login")),
+                ("version", SimulationPayloadValue::text("1")),
+                ("chainId", SimulationPayloadValue::text("mainnet")),
+                ("nonce", SimulationPayloadValue::text("8hK9pX32")),
+                ("issuedAt", SimulationPayloadValue::timestamp("2026-09-01T12:00:00Z")),
+                ("expirationTime", SimulationPayloadValue::timestamp("2026-09-02T12:00:00Z")),
+                ("notBefore", SimulationPayloadValue::timestamp("2026-09-01T11:00:00Z")),
+                ("requestId", SimulationPayloadValue::text("request-123")),
+                ("resources", SimulationPayloadValue::text("https://example.com/terms\nhttps://example.com/privacy")),
             ]
             .into_iter()
-            .map(|(label, value, field_type)| SimulationPayloadField::custom(label, value, field_type, SimulationPayloadFieldDisplay::Secondary))
+            .map(|(label, value)| SimulationPayloadField::custom(label, value, SimulationPayloadFieldDisplay::Secondary))
             .collect::<Vec<_>>()
         );
     }
@@ -449,21 +440,19 @@ mod tests {
                 values: vec![
                     GemEIP712Value {
                         name: "spender".into(),
-                        value: "0xSpender".into(),
-                        value_type: SimulationPayloadFieldType::Address,
+                        value: SimulationPayloadValue::address("0xSpender"),
                     },
                     GemEIP712Value {
                         name: "amount".into(),
-                        value: "100".into(),
-                        value_type: SimulationPayloadFieldType::Text,
+                        value: SimulationPayloadValue::text("100"),
                     },
                 ],
             }],
         }
         .payload_preview(vec![
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Contract, "0xContract", SimulationPayloadFieldType::Address, SimulationPayloadFieldDisplay::Primary),
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, "Permit Single", SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Primary),
-            SimulationPayloadField::standard(SimulationPayloadFieldKind::Spender, "0xSpender", SimulationPayloadFieldType::Address, SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Contract, SimulationPayloadValue::address("0xContract"), SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Method, SimulationPayloadValue::text("Permit Single"), SimulationPayloadFieldDisplay::Primary),
+            SimulationPayloadField::standard(SimulationPayloadFieldKind::Spender, SimulationPayloadValue::address("0xSpender"), SimulationPayloadFieldDisplay::Primary),
         ]);
 
         assert_eq!(preview.message_type, MessageType::Eip712);
@@ -488,12 +477,11 @@ mod tests {
                 name: "Order".into(),
                 values: vec![GemEIP712Value {
                     name: "amount".into(),
-                    value: "100".into(),
-                    value_type: SimulationPayloadFieldType::Text,
+                    value: SimulationPayloadValue::text("100"),
                 }],
             }],
         }
-        .payload_preview(vec![SimulationPayloadField::custom("note", "hello", SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Primary)]);
+        .payload_preview(vec![SimulationPayloadField::custom("note", SimulationPayloadValue::text("hello"), SimulationPayloadFieldDisplay::Primary)]);
 
         assert_eq!(preview.primary.len(), 1);
         assert_eq!(preview.primary[0].label.as_deref(), Some("note"));
@@ -517,8 +505,7 @@ mod tests {
         }
         .payload_preview(vec![SimulationPayloadField::standard(
             SimulationPayloadFieldKind::Contract,
-            "0xContract",
-            SimulationPayloadFieldType::Address,
+            SimulationPayloadValue::address("0xContract"),
             SimulationPayloadFieldDisplay::Primary,
         )]);
 
@@ -538,7 +525,7 @@ mod tests {
                 version: "1".into(),
                 issued_at: "2026-03-09T15:48:34.458Z".into(),
             },
-            vec![SimulationPayloadField::custom("customField", "value", SimulationPayloadFieldType::Text, SimulationPayloadFieldDisplay::Secondary)],
+            vec![SimulationPayloadField::custom("customField", SimulationPayloadValue::text("value"), SimulationPayloadFieldDisplay::Secondary)],
         );
 
         assert_eq!(preview.primary.len(), 8);

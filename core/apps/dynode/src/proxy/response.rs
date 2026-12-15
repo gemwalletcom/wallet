@@ -1,10 +1,10 @@
 use std::time::Duration;
 
+use super::constants::{JSON_CONTENT_TYPE, JSON_HEADER};
+use crate::cache::CacheStatus;
 use bytes::Bytes;
 use gem_tracing::{error_fields_impl, info_with_fields_impl, warn_fields_impl};
 use reqwest::header::{CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
-
-use super::constants::{JSON_CONTENT_TYPE, JSON_HEADER};
 
 const X_REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
 const X_UPSTREAM_LATENCY: HeaderName = HeaderName::from_static("x-upstream-latency");
@@ -16,23 +16,6 @@ pub(crate) fn response_log(status: u16) -> fn(&str, &[(&str, &dyn std::fmt::Disp
         500.. => error_fields_impl,
         400.. => warn_fields_impl,
         _ => info_with_fields_impl,
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum CacheStatus {
-    Hit,
-    Miss,
-    Partial,
-}
-
-impl CacheStatus {
-    fn value(self) -> HeaderValue {
-        match self {
-            Self::Hit => HeaderValue::from_static("HIT"),
-            Self::Miss => HeaderValue::from_static("MISS"),
-            Self::Partial => HeaderValue::from_static("PARTIAL"),
-        }
     }
 }
 
@@ -61,7 +44,7 @@ impl ProxyResponse {
 
     pub(crate) fn with_proxy_headers(mut self, request_id: &str, latency: Duration, cache_status: CacheStatus) -> Self {
         self.headers.insert(X_REQUEST_ID, HeaderValue::from_str(request_id).unwrap_or_else(|_| HeaderValue::from_static("unknown")));
-        self.headers.insert(X_CACHE, cache_status.value());
+        self.headers.insert(X_CACHE, HeaderValue::from_static(cache_status.into()));
         self.headers
             .insert(X_UPSTREAM_LATENCY, HeaderValue::from_str(&format!("{}ms", latency.as_millis())).unwrap_or_else(|_| HeaderValue::from_static("0ms")));
         self.cache_status = cache_status;
@@ -92,7 +75,7 @@ mod tests {
     #[test]
     fn test_proxy_headers_preserve_payload_and_cache_source() {
         let response = ProxyResponse::with_content_type(200, Bytes::from_static(b"body"), JSON_CONTENT_TYPE);
-        for (status, value, cached) in [(CacheStatus::Hit, "HIT", true), (CacheStatus::Miss, "MISS", false), (CacheStatus::Partial, "PARTIAL", false)] {
+        for (status, value, cached) in [(CacheStatus::Hit, "hit", true), (CacheStatus::Miss, "miss", false), (CacheStatus::Partial, "partial", false)] {
             let annotated = response.clone().with_proxy_headers("request-id", Duration::from_millis(42), status);
             assert_eq!(annotated.status, response.status);
             assert_eq!(annotated.body, response.body);
