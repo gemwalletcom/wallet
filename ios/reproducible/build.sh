@@ -35,7 +35,7 @@ build() {
     env -i HOME="$HOME" PATH="$PATH" USER="$USER" TMPDIR="${TMPDIR:-/tmp}" LANG=en_US.UTF-8 \
         ${DEVELOPER_DIR:+DEVELOPER_DIR="$DEVELOPER_DIR"} \
         RUSTC_WRAPPER="$scripts/rustc-wrapper.sh" GEM_RUSTC_FLAGS="$rust_flags" \
-        XCODE_XCCONFIG_FILE="$scripts/store.xcconfig" \
+        XCODE_XCCONFIG_FILE="$root/ios/Release.xcconfig" \
         "$@" 9>&-
 }
 
