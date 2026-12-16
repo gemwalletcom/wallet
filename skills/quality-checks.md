@@ -70,8 +70,6 @@ Checks show the code works; proof shows the result. Capture it once after the cl
 
 Never capture secret screens or material; prove those with tests.
 
-Proof the PR body cannot hold, such as a recording, a Maestro run's screenshots, a diagram or a benchmark, goes in one [pull request artifact](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts) named `proof`, published against the head commit with `gh pr-artifact publish <pr> --name proof --body-file proof.md --attach <file>` (extension `github/gh-pr-artifact`). Publishing under the same name replaces your own `proof` with a new version, so republish after a fix changes the proof. The body's Proof line still states each result and points to the artifact. Everything in it is public, so follow [Security](../AGENTS.md#security).
-
 ## Ready-to-Commit Batch
 
 Run the closing matrix once the change is stable: format → required generation → targeted tests → builds → [proof](#proof-of-done). If checks change source or require fixes, return to the narrow loop and rerun affected final checks. [Cross-Platform Awareness](cross-platform-awareness.md) owns generation and parity requirements.
