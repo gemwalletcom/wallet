@@ -131,6 +131,8 @@ buy_title = Cumpără %@
 buy_providers_title = Furnizorii
 buy_rate = Rata
 buy_no_results = Nu există oferte disponibile
+buy_no_quotes_description = Niciun furnizor nu are o cotație pentru această sumă. Încercați altă sumă sau alt activ.
+buy_region_unavailable_description = Această funcție nu este disponibilă în regiunea ta.
 
 # Transfer
 
@@ -613,6 +615,7 @@ info_perpetual_liquidation_price_description = Prețul de lichidare este nivelul
 info_perpetual_open_interest_title = Interes deschis
 info_perpetual_open_interest_description = Interesul deschis reprezintă valoarea totală a tuturor contractelor perpetue restante care nu au fost decontate. Oferă o perspectivă asupra activității pieței și a lichidității.
 info_no_quote_description = Nu se poate returna o cotație pentru perechea de tokenuri selectată, posibil din cauza sumei mici, a lipsei de lichiditate sau a limitărilor tehnice.
+info_fiat_no_quotes_description = Niciun furnizor nu a putut oferi o cotație pentru acest activ și această sumă. Fiecare furnizor are propriile limite în funcție de activ, sumă, țară și metoda de plată. Încercați altă sumă sau alt activ, ori reveniți mai târziu.
 info_stake_reserved_title = Rezervat pentru comision de rețea
 info_stake_reserved_description = O sumă mică rămâne în portofelul tău pentru a acoperi comisioanele aferente operațiunilor precum unstaking-ul sau revendicarea recompenselor.
 info_stake_apr_description = Rata anuală procentuală (APR) este rata anuală de recompensă pentru plasarea criptomonedei tale.

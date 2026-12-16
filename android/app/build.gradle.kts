@@ -68,8 +68,8 @@ android {
         applicationId = "com.gemwallet.android"
         minSdk = 28
         targetSdk = 37
-        versionCode = 922
-        versionName = "2.114.109"
+        versionCode = 923
+        versionName = "2.114.110"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

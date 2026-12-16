@@ -65,9 +65,7 @@ import uniffi.gemstone.GemEmptyStateText
 import uniffi.gemstone.GemErrorText
 import uniffi.gemstone.GemFiatAmountError
 import uniffi.gemstone.GemFiatButtonAction
-import uniffi.gemstone.GemFiatQuotesMessage
 import uniffi.gemstone.GemFiatTransactionBadge
-import uniffi.gemstone.GemFiatViewState
 import uniffi.gemstone.GemFormattedNumber
 import uniffi.gemstone.GemHeaderButtonKind
 import uniffi.gemstone.GemInfoAction
@@ -212,6 +210,8 @@ fun GemLocalizedText.string(context: Context): String = when (this) {
     is GemLocalizedText.AddressType -> context.getString(addressType.stringRes())
 
     GemLocalizedText.InvalidTokenId -> context.getString(R.string.errors_token_invalid_id)
+    GemLocalizedText.FiatNoQuotes -> context.getString(R.string.buy_no_quotes_description)
+    GemLocalizedText.FiatRegionUnavailable -> context.getString(R.string.buy_region_unavailable_description)
 
     is GemLocalizedText.TriggerOrder -> "${context.getString(order.stringRes())}: ${price?.text() ?: EMPTY_VALUE}"
 
@@ -347,6 +347,7 @@ fun GemInfoTitle.string(context: Context): String = when (this) {
     GemInfoTitle.PriceImpact -> context.getString(R.string.swap_price_impact)
     GemInfoTitle.Slippage -> context.getString(R.string.swap_slippage)
     GemInfoTitle.NoQuote -> context.getString(R.string.errors_swap_no_quote_available)
+    GemInfoTitle.NoFiatQuotes -> context.getString(R.string.buy_no_results)
     is GemInfoTitle.AssetStatus -> context.getString(status.labelRes())
     GemInfoTitle.AccountMinimumBalance -> context.getString(R.string.info_account_minimum_balance_title)
     GemInfoTitle.MinimumAmount -> context.getString(R.string.info_minimum_amount_title)
@@ -408,6 +409,7 @@ fun GemInfoDescription.string(context: Context): String = when (this) {
     GemInfoDescription.Slippage -> context.getString(R.string.info_slippage_description)
 
     GemInfoDescription.NoQuote -> context.getString(R.string.info_no_quote_description)
+    GemInfoDescription.FiatNoQuotes -> context.getString(R.string.info_fiat_no_quotes_description)
 
     is GemInfoDescription.AssetStatus -> when (status) {
         uniffi.gemstone.VerificationStatus.VERIFIED -> ""
@@ -1025,6 +1027,8 @@ fun GemListRowTitle.text(context: Context): String = when (this) {
     GemListRowTitle.UNVERIFIED -> context.getString(R.string.asset_verification_unverified)
     GemListRowTitle.REWARDS_PENDING -> context.getString(R.string.rewards_pending_title)
     GemListRowTitle.WARNING -> context.getString(R.string.common_warning)
+    GemListRowTitle.NOT_AVAILABLE -> context.getString(R.string.common_not_available)
+    GemListRowTitle.NO_FIAT_QUOTES -> context.getString(R.string.buy_no_results)
     GemListRowTitle.SUSPICIOUS_ADDRESS -> context.getString(R.string.common_suspicious_address)
     GemListRowTitle.UNLIMITED_APPROVAL -> context.getString(R.string.simulation_warning_unlimited_token_approval_title)
     GemListRowTitle.NFT_COLLECTION_APPROVAL -> context.getString(R.string.simulation_warning_nft_collection_approval_title)
@@ -1463,19 +1467,6 @@ private fun GemInfoAmount?.bold(): String = this?.text()?.bold().orEmpty()
 fun FiatQuoteType.actionRes(): Int = when (this) {
     FiatQuoteType.Buy -> R.string.wallet_buy
     FiatQuoteType.Sell -> R.string.wallet_sell
-}
-
-fun GemFiatViewState.quotesMessage(context: Context): String? = when (val message = quotesMessage()) {
-    GemFiatQuotesMessage.EnterAmount -> context.getString(
-        R.string.input_enter_amount_to,
-        context.getString(quoteType.toPrimitives().actionRes()),
-    )
-
-    GemFiatQuotesMessage.NoResults -> context.getString(R.string.buy_no_results)
-
-    is GemFiatQuotesMessage.Failed -> message.error.text(context)
-
-    null -> null
 }
 
 @Composable

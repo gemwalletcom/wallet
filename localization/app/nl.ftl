@@ -131,6 +131,8 @@ buy_title = Koop %@
 buy_providers_title = Aanbieders
 buy_rate = Koers
 buy_no_results = Geen offertes beschikbaar
+buy_no_quotes_description = Geen enkele aanbieder heeft een offerte voor dit bedrag. Probeer een ander bedrag of activum.
+buy_region_unavailable_description = Deze functie is niet beschikbaar in uw regio.
 
 # Transfer
 
@@ -613,6 +615,7 @@ info_perpetual_liquidation_price_description = De liquidatieprijs is het prijsni
 info_perpetual_open_interest_title = Open Interest
 info_perpetual_open_interest_description = Open interest vertegenwoordigt de totale waarde van alle uitstaande eeuwigdurende contracten die nog niet zijn afgewikkeld. Het geeft inzicht in de marktactiviteit en liquiditeit.
 info_no_quote_description = Er kan geen offerte worden geretourneerd voor het geselecteerde tokenpaar, mogelijk vanwege een te laag bedrag, gebrek aan liquiditeit of technische beperkingen.
+info_fiat_no_quotes_description = Geen enkele aanbieder kon een offerte geven voor dit activum en bedrag. Elke aanbieder heeft eigen limieten per activum, bedrag, land en betaalmethode. Probeer een ander bedrag of activum, of kijk later nog eens.
 info_stake_reserved_title = Gereserveerd voor netwerkkosten
 info_stake_reserved_description = Een klein bedrag blijft in uw portemonnee staan om de kosten voor handelingen zoals unstaking of het claimen van beloningen te dekken.
 info_stake_apr_description = Jaarlijks percentage (APR) is het jaarlijkse beloningspercentage voor het staken van uw cryptocurrency.

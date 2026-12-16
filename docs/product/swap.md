@@ -95,11 +95,11 @@ Some providers swap whatever arrives at a deposit address, so the network fee si
 
 | When the user swaps 100% of a network's coin and | Expected | Why |
 |---|---|---|
-| the provider swaps whatever arrives: Near Intents except HyperCore, Chainflip from Polkadot, THORChain and Relay from Bitcoin and other non-Ethereum networks | the full balance is quoted and the network fee comes off at signing, so nothing is left behind | a deposit can be any amount |
+| the provider swaps whatever arrives: Near Intents except HyperCore, Chainflip from Polkadot, THORChain and Relay from Bitcoin and other non-Ethereum networks | Swap quotes the full balance; Confirm takes the network fee off what is sent and asks the provider again for that amount, so nothing is left behind and the output and minimum shown are for what arrives | a deposit can be any amount, but THORChain refunds a swap whose output falls under a minimum quoted for more than arrived |
 | what is left after the fee is under that provider's minimum | the minimum is shown, not Insufficient Balance | the provider would reject or refund it |
 | the provider needs the exact amount: Uniswap, Pancake, OKX, Jupiter, Orca, Mayan, Across, Bridgers, Stellar DEX, XRP Ledger DEX | Swap quotes the balance less a fee reserve; Confirm then sends everything but the actual network fee and shows that amount | the fee is known only on the confirmation screen |
 | that provider is on Solana, TON, Tron, Sui, Aptos, Stellar or the XRP Ledger | the reserve stays in the wallet | those networks charge more than the fee shown: rent, forwarding, energy, a trust line's reserve |
-| the provider takes any amount but builds a contract call | it is treated as needing the exact amount | otherwise the fee would not fit |
+| the provider takes any amount but builds a contract call | Confirm asks it again for everything but the network fee, as for a deposit | the call spends exactly the quoted amount, so the fee would not fit otherwise |
 
 ## Gem fee
 

@@ -131,6 +131,8 @@ buy_title = 購買%@
 buy_providers_title = 服務商
 buy_rate = 匯率
 buy_no_results = 暫無報價
+buy_no_quotes_description = 沒有提供商能為此金額報價。請嘗試其他金額或資產。
+buy_region_unavailable_description = 此功能在目前所在地區無法使用。
 
 # Transfer
 
@@ -613,6 +615,7 @@ info_perpetual_liquidation_price_description = 強制平倉價格是市場價格
 info_perpetual_open_interest_title = 未平倉量
 info_perpetual_open_interest_description = 未平倉量是所有尚未結算的永續合約總價值，可反映市場活躍程度和流動性。
 info_no_quote_description = 無法提供所選代幣對的報價，可能是因為金額過低、流動性不足或技術限制。
+info_fiat_no_quotes_description = 沒有提供商能為此資產和金額提供報價。每家提供商都會依資產、金額、國家／地區和付款方式設定各自的限制。請嘗試其他金額或資產，或稍後再回來查看。
 info_stake_reserved_title = 預留網路費用
 info_stake_reserved_description = 錢包中會留有少量資金，用於支付取消質押或領取獎勵等操作的費用。
 info_stake_apr_description = 年利率（APR）是質押加密貨幣的年度報酬率。

@@ -131,6 +131,8 @@ buy_title = 购买%@
 buy_providers_title = 服务商
 buy_rate = 汇率
 buy_no_results = 暂无报价
+buy_no_quotes_description = 没有提供商能为该金额报价。请尝试其他金额或资产。
+buy_region_unavailable_description = 此功能在当前地区不可用。
 
 # Transfer
 
@@ -613,6 +615,7 @@ info_perpetual_liquidation_price_description = 强平价格是当市场价格达
 info_perpetual_open_interest_title = 未平仓量
 info_perpetual_open_interest_description = 未平仓量是所有尚未结算的永续合约总价值，可反映市场活跃度和流动性。
 info_no_quote_description = 无法获取所选代币对的报价，可能是由于交易金额过小、流动性不足或技术限制。
+info_fiat_no_quotes_description = 没有提供商能为该资产和金额给出报价。每家提供商都会按资产、金额、国家/地区和支付方式设定各自的限制。请尝试其他金额或资产，或稍后再来查看。
 info_stake_reserved_title = 预留网络费
 info_stake_reserved_description = 钱包中会留有少量资金，用于支付取消质押或领取奖励等操作的费用。
 info_stake_apr_description = 年利率（APR）是质押加密货币的年度回报率。

@@ -1,17 +1,17 @@
 use std::error::Error;
 
-use gem_client::{Client, ClientExt};
+use gem_client::{Client, ClientError, ClientExt};
 use primitives::chain::Chain;
 use primitives::unix_timestamp;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::SIMULATION_MAX_GAS_AMOUNT;
 use crate::models::{
-    Account, Block, BlockHeader, DelegationPoolStake, GasFee, Ledger, Resource, RewardRate, SimulateTransactionQuery, SponsoredSimulationSignature, Transaction, TransactionPayload, TransactionResponse, TransactionSimulation, ValidatorSet,
-    ViewRequest,
+    Account, Block, BlockHeader, DelegationPoolStake, GasFee, GasSchedule, Ledger, Resource, RewardRate, SimulateTransactionQuery, SimulationSignature, Transaction, TransactionPayload, TransactionResponse, TransactionSimulation,
+    ValidatorSet, ViewRequest,
 };
 use crate::rpc::target::AptosTarget;
+use crate::{ACCOUNT_RESOURCE_TYPE, FRAMEWORK_ADDRESS, GAS_SCHEDULE_RESOURCE_TYPE, SIMULATION_MAX_GAS_AMOUNT, VALIDATOR_SET_RESOURCE_TYPE};
 
 #[derive(Debug)]
 pub struct AptosClient<C: Client> {
@@ -78,8 +78,26 @@ impl<C: Client> AptosClient<C> {
         Ok(self.client.get(AptosTarget::GetAccount { address: address.to_string() }).await?)
     }
 
+    pub async fn has_account_resource(&self, address: &str) -> Result<bool, Box<dyn Error + Send + Sync>> {
+        let target = AptosTarget::GetAccountResource {
+            address: address.to_string(),
+            resource: ACCOUNT_RESOURCE_TYPE.to_string(),
+        };
+        match self.client.get::<serde_json::Value>(target).await {
+            Ok(_) => Ok(true),
+            Err(ClientError::Http { status: 404, .. }) => Ok(false),
+            Err(error) => Err(error.into()),
+        }
+    }
+
     pub async fn submit_transaction(&self, transaction: Vec<u8>) -> Result<TransactionResponse, Box<dyn Error + Send + Sync>> {
-        Ok(self.client.post(AptosTarget::SubmitTransaction, &transaction).await?)
+        match self.client.post(AptosTarget::SubmitTransaction, &transaction).await {
+            Ok(response) => Ok(response),
+            Err(error) => match error.clone().decode_body::<TransactionResponse>() {
+                ClientError::Http { body: Some(response), .. } if response.message.is_some() => Ok(response),
+                _ => Err(error.into()),
+            },
+        }
     }
 
     pub async fn get_transaction_by_hash(&self, hash: &str) -> Result<Transaction, Box<dyn Error + Send + Sync>> {
@@ -90,10 +108,13 @@ impl<C: Client> AptosClient<C> {
         Ok(self.client.get(AptosTarget::GetGasPrice).await?)
     }
 
-    pub async fn simulate_transaction(&self, sender: &str, sequence: u64, payload: TransactionPayload, gas_price: &str) -> Result<Vec<Transaction>, Box<dyn Error + Send + Sync>> {
+    pub async fn simulate_transaction(&self, sender: &str, sequence: u64, payload: TransactionPayload, gas_price: &str, signature: SimulationSignature) -> Result<Vec<Transaction>, Box<dyn Error + Send + Sync>> {
         let expiration = unix_timestamp() + 1_000_000;
         let query = SimulateTransactionQuery {
-            estimate_max_gas_amount: false,
+            estimate_max_gas_amount: match signature {
+                SimulationSignature::Sender(_) => true,
+                SimulationSignature::FeePayer(_) => false,
+            },
             estimate_gas_unit_price: false,
             estimate_prioritized_gas_unit_price: false,
         };
@@ -104,14 +125,18 @@ impl<C: Client> AptosClient<C> {
             payload,
             sender: sender.to_string(),
             sequence_number: sequence.to_string(),
-            signature: SponsoredSimulationSignature::unsigned(),
+            signature,
         };
 
         Ok(self.client.post(AptosTarget::SimulateTransaction { query }, &simulation).await?)
     }
 
     pub async fn get_validator_set(&self) -> Result<Resource<ValidatorSet>, Box<dyn Error + Send + Sync>> {
-        self.get_account_resource("0x1".to_string(), "0x1::stake::ValidatorSet").await
+        self.get_account_resource(FRAMEWORK_ADDRESS.to_string(), VALIDATOR_SET_RESOURCE_TYPE).await
+    }
+
+    pub async fn get_gas_schedule(&self) -> Result<Resource<GasSchedule>, Box<dyn Error + Send + Sync>> {
+        self.get_account_resource(FRAMEWORK_ADDRESS.to_string(), GAS_SCHEDULE_RESOURCE_TYPE).await
     }
 
     pub async fn get_reward_rate(&self) -> Result<RewardRate, Box<dyn Error + Send + Sync>> {
@@ -150,7 +175,10 @@ mod tests {
     use gem_client::{CONTENT_TYPE, ContentType};
     use serde_json::{Value, json};
 
+    use signer::ED25519_PUBLIC_KEY_LENGTH;
+
     use super::*;
+    use crate::models::TransactionSignature;
     use crate::signer::build_transfer_transaction_payload;
 
     #[tokio::test]
@@ -171,23 +199,52 @@ mod tests {
                 vm_error_code: None,
             }
         );
+
+        let client = AptosClient::new(MockClient::new().with_post(|_, _| {
+            Err(ClientError::Http {
+                status: 400,
+                body: include_bytes!("../../testdata/invalid_transaction_response.json").to_vec(),
+            })
+        }));
+        assert_eq!(
+            client.submit_transaction(vec![1, 2, 3]).await.unwrap(),
+            TransactionResponse {
+                hash: None,
+                message: Some("Invalid transaction: Type: Validation Code: MAX_GAS_UNITS_BELOW_MIN_TRANSACTION_GAS_UNITS".to_string()),
+                error_code: Some("vm_error".to_string()),
+                vm_error_code: Some(14),
+            }
+        );
+
+        let client = AptosClient::new(MockClient::new().with_post(|_, _| Err(ClientError::Http { status: 502, body: b"Bad Gateway".to_vec() })));
+        assert_eq!(client.submit_transaction(vec![1, 2, 3]).await.unwrap_err().to_string(), "HTTP error: status 502");
     }
 
     #[tokio::test]
-    async fn test_gas_is_measured_as_a_sponsored_transaction_so_an_unfunded_sender_still_gets_a_fee() {
+    async fn test_simulate_transaction_lets_the_node_cap_gas_only_when_the_sender_pays() {
         let payload = TransactionPayload::from(build_transfer_transaction_payload("0x2", "1"));
-        let client = AptosClient::new(MockClient::new().with_post(|path, body| {
-            assert_eq!(path, "/v1/transactions/simulate?estimate_max_gas_amount=false&estimate_gas_unit_price=false&estimate_prioritized_gas_unit_price=false");
-            let request = serde_json::from_slice::<Value>(body).unwrap();
-            assert_eq!(request["max_gas_amount"], json!(SIMULATION_MAX_GAS_AMOUNT.to_string()));
-            assert_eq!(request["signature"]["type"], json!("fee_payer_signature"));
-            assert_eq!(request["signature"]["fee_payer_address"], json!("0x0"));
-            Ok(br#"[{"success":true,"vm_status":"Executed successfully","gas_used":"5075"}]"#.to_vec())
-        }));
+        let public_key = [7; ED25519_PUBLIC_KEY_LENGTH];
+        let simulate = |signature: SimulationSignature, estimates: bool| {
+            let payload = payload.clone();
+            async move {
+                let client = AptosClient::new(MockClient::new().with_post(move |path, body| {
+                    let request = serde_json::from_slice::<Value>(body).unwrap();
+                    assert_eq!(
+                        path,
+                        format!("/v1/transactions/simulate?estimate_max_gas_amount={estimates}&estimate_gas_unit_price=false&estimate_prioritized_gas_unit_price=false")
+                    );
+                    assert_eq!(request["max_gas_amount"], json!(SIMULATION_MAX_GAS_AMOUNT.to_string()));
+                    Ok(br#"[{"success":true,"vm_status":"Executed successfully","gas_used":"5075"}]"#.to_vec())
+                }));
+                client.simulate_transaction("0x1", 0, payload, "100", signature).await.unwrap()
+            }
+        };
 
-        let simulation = client.simulate_transaction("0x1", 0, payload, "100").await.unwrap();
+        let sender = simulate(SimulationSignature::sender(&public_key), true).await;
+        let fee_payer = simulate(SimulationSignature::fee_payer(TransactionSignature::unsigned(&public_key)), false).await;
 
-        assert_eq!(simulation.iter().map(|transaction| transaction.gas_used).collect::<Vec<_>>(), vec![Some(5075)]);
+        assert_eq!(sender.iter().map(|transaction| transaction.gas_used).collect::<Vec<_>>(), vec![Some(5075)]);
+        assert_eq!(fee_payer.iter().map(|transaction| transaction.gas_used).collect::<Vec<_>>(), vec![Some(5075)]);
     }
 
     #[tokio::test]
@@ -219,5 +276,50 @@ mod tests {
                 denominator: 168461538461
             }
         );
+    }
+}
+
+#[cfg(all(test, feature = "chain_integration_tests"))]
+mod chain_integration_tests {
+    use serde_json::Value;
+
+    use super::*;
+    use crate::provider::preload_mapper::map_gas_limit;
+    use crate::provider::testkit::{TEST_ADDRESS_STAKING, create_aptos_test_client};
+    use crate::signer::build_transfer_transaction_payload;
+    use crate::{KNOWN_VALIDATOR_POOL, NO_ACCOUNT_SIGNATURE_TYPE};
+
+    async fn simulate_unsigned(client: &AptosClient<gem_reqwest::ReqwestClient>, sender: &str, max_gas_amount: u64, gas_price: u64) -> String {
+        let payload = serde_json::to_string(&TransactionPayload::from(build_transfer_transaction_payload(KNOWN_VALIDATOR_POOL, "1"))).unwrap();
+        let expiration = unix_timestamp() + 600;
+        let simulation: Value = serde_json::from_str(&format!(
+            r#"{{"sender":"{sender}","sequence_number":"0","max_gas_amount":"{max_gas_amount}","gas_unit_price":"{gas_price}","expiration_timestamp_secs":"{expiration}","payload":{payload},"signature":{{"type":"{NO_ACCOUNT_SIGNATURE_TYPE}"}}}}"#
+        ))
+        .unwrap();
+        let query = SimulateTransactionQuery {
+            estimate_max_gas_amount: false,
+            estimate_gas_unit_price: false,
+            estimate_prioritized_gas_unit_price: false,
+        };
+        let simulation: Vec<Value> = client.client.post(AptosTarget::SimulateTransaction { query }, &simulation).await.unwrap();
+        simulation[0]["vm_status"].as_str().unwrap().to_string()
+    }
+
+    #[tokio::test]
+    async fn test_aptos_first_send_gas_limit_is_the_node_bound() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let client = create_aptos_test_client();
+        let sender = format!("0x{}", "5a".repeat(32));
+        assert!(!client.has_account_resource(&sender).await?);
+
+        let account_creation_fee = client.get_account_creation_fee(&sender, 0).await?;
+
+        for gas_price in [100, 150, 233] {
+            let gas_limit = map_gas_limit(0, gas_price, account_creation_fee);
+            assert_eq!(simulate_unsigned(&client, &sender, gas_limit - 1, gas_price).await, "MAX_GAS_UNITS_BELOW_MIN_TRANSACTION_GAS_UNITS", "price {gas_price}");
+            assert_eq!(simulate_unsigned(&client, &sender, gas_limit, gas_price).await, "INSUFFICIENT_BALANCE_FOR_TRANSACTION_FEE", "price {gas_price}");
+        }
+        assert_eq!(client.get_account_creation_fee(TEST_ADDRESS_STAKING, 0).await?, None);
+
+        Ok(())
     }
 }

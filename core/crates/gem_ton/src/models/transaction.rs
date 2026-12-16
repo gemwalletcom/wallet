@@ -285,11 +285,34 @@ pub struct TransactionDescription {
     pub action: Option<ActionPhase>,
 }
 
+impl TransactionDescription {
+    pub fn fails(&self) -> bool {
+        if self.compute_ph.as_ref().is_some_and(ComputePhase::has_no_state) {
+            return false;
+        }
+        self.aborted || self.compute_ph.as_ref().is_some_and(ComputePhase::fails) || self.action.as_ref().is_some_and(|action| !action.success.unwrap_or(false))
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ComputePhase {
     pub success: Option<bool>,
     pub exit_code: Option<i32>,
+    pub skipped: Option<bool>,
+    pub reason: Option<String>,
 }
+
+impl ComputePhase {
+    fn has_no_state(&self) -> bool {
+        self.skipped == Some(true) && self.reason.as_deref() == Some(COMPUTE_SKIP_NO_STATE)
+    }
+
+    fn fails(&self) -> bool {
+        !self.success.unwrap_or(false) || self.exit_code.is_some_and(|code| code != 0 && code != 1)
+    }
+}
+
+const COMPUTE_SKIP_NO_STATE: &str = "no_state";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ActionPhase {

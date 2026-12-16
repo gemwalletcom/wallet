@@ -113,6 +113,8 @@
   <string name="buy_providers_title">प्रदाता</string>
   <string name="buy_rate">दर</string>
   <string name="buy_no_results">कोई उद्धरण उपलब्ध नहीं है</string>
+  <string name="buy_no_quotes_description">इस राशि के लिए किसी भी प्रोवाइडर के पास कोट नहीं है। कोई दूसरी राशि या एसेट आज़माएँ।</string>
+  <string name="buy_region_unavailable_description">यह सुविधा आपके क्षेत्र में उपलब्ध नहीं है।</string>
   <string name="transfer_network_fee">नेटवर्क शुल्क</string>
   <string name="transfer_pay_with">इससे भुगतान करें</string>
   <string name="transfer_payment_title">भुगतान</string>
@@ -504,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">ओपन इंटरेस्ट</string>
   <string name="info_perpetual_open_interest_description">ओपन इंटरेस्ट उन सभी बकाया स्थायी अनुबंधों के कुल मूल्य का प्रतिनिधित्व करता है जिनका निपटान नहीं किया गया है। यह बाज़ार गतिविधि और तरलता के बारे में जानकारी प्रदान करता है।</string>
   <string name="info_no_quote_description">चयनित टोकन जोड़ी के लिए कोटेशन लौटाने में असमर्थ, संभवतः कम राशि, तरलता की कमी, या तकनीकी सीमाओं के कारण।</string>
+  <string name="info_fiat_no_quotes_description">कोई भी प्रोवाइडर इस एसेट और राशि के लिए कोट नहीं दे सका। हर प्रोवाइडर की एसेट, राशि, देश और भुगतान विधि के अनुसार अपनी सीमाएँ होती हैं। कोई दूसरी राशि या एसेट आज़माएँ, या बाद में फिर से देखें।</string>
   <string name="info_stake_reserved_title">नेटवर्क शुल्क के लिए आरक्षित</string>
   <string name="info_stake_reserved_description">आपके वॉलेट में एक छोटी राशि रहती है, जो अनस्टेकिंग या पुरस्कार का दावा करने जैसे कार्यों के लिए शुल्क को कवर करती है।</string>
   <string name="info_stake_apr_description">वार्षिक प्रतिशत दर (एपीआर) आपकी क्रिप्टोकरेंसी को स्टेक करने पर मिलने वाली वार्षिक पुरस्कार दर है।</string>

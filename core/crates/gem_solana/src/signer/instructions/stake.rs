@@ -75,6 +75,7 @@ mod tests {
                 stake_type: StakeType::Stake(validator),
             },
             sender_address: TEST_PRIVATE_KEY_SOLANA_ADDRESS.to_string(),
+            sender_public_key: None,
             destination_address: String::new(),
             value: BigUint::from(42u64),
             gas_price: GasPriceType::regular(0),

@@ -55,7 +55,7 @@ impl SendInput {
         let chain = transfer.input_type.get_asset().chain();
         let sender_address = signing_address(&self.wallet, chain, &from.address)?;
         Ok(SignerInput {
-            input: transfer.load_input(sender_address, &self.value, self.confirm.fee.gas_price_type.clone(), self.confirm.metadata.clone())?,
+            input: transfer.load_input(sender_address, from.public_key().map(str::to_string), &self.value, self.confirm.fee.gas_price_type.clone(), self.confirm.metadata.clone())?,
             fee: TransactionFee {
                 fee: self.network_fee.clone(),
                 ..self.confirm.fee.clone()
@@ -65,10 +65,11 @@ impl SendInput {
 }
 
 impl GemTransferData {
-    pub(super) fn load_input(&self, sender_address: String, value: &BigInt, gas_price: GasPriceType, metadata: TransactionLoadMetadata) -> Result<TransactionLoadInput, GemConfirmError> {
+    pub(super) fn load_input(&self, sender_address: String, sender_public_key: Option<String>, value: &BigInt, gas_price: GasPriceType, metadata: TransactionLoadMetadata) -> Result<TransactionLoadInput, GemConfirmError> {
         Ok(TransactionLoadInput {
             input_type: self.input_type.clone(),
             sender_address,
+            sender_public_key,
             destination_address: self.destination_address(),
             value: value.to_biguint().ok_or_else(|| GemConfirmError::Load { msg: "negative transfer value".to_string() })?,
             gas_price,
@@ -273,7 +274,7 @@ impl GemConfirmData {
         }
     }
 
-    fn spendable_value(&self, balance: GemBigInt) -> GemBigInt {
+    pub(super) fn spendable_value(&self, balance: GemBigInt) -> GemBigInt {
         match self.metadata.get_utxo_value() {
             Some(value) => balance.min(GemBigInt::from(value)),
             None => balance,
