@@ -65,23 +65,27 @@ sequenceDiagram
     par every network at once
         par coin
             App->>Chain: coin balance
+            App-->>Screen: the coin balance updates as soon as it answers
         and staking
             App->>Chain: staking balance
+            App-->>Screen: the staked balance updates as soon as it answers
         and tokens
             App->>Chain: token balances
+            App-->>Screen: the token rows update as soon as they answer
         and earn
             App->>Chain: earn balances
+            App-->>Screen: the earn balance updates as soon as it answers
         end
-        App-->>Screen: that network's rows update as soon as it has answered
     end
 ```
 
 1. A refresh asks every network at the same time; on each network the coin, staking, token and earn balances are separate requests.
-2. Each network updates all its rows at once, as soon as it has answered.
+2. Each balance updates its row as soon as its own request answers, without waiting for the other requests of that network.
 
 | When | Expected | Why |
 |---|---|---|
 | Networks answer at different speeds | the fastest network shows first | the fastest answer is never held back by the slowest |
+| Staking answers after the coin | the coin balance shows first, then the staked balance | a slow request never holds back the others |
 | A row did not change | it is not touched | |
 | One balance request fails | the other balances of that network still update | a failing request holds nothing back |
 | A network or balance fails or does not answer | it keeps its last values on screen; there is no "unknown" state | |
