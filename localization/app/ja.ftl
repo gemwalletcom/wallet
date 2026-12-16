@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = この承認により�
 simulation_warning_externally_owned_spender_description = この承認により、通常のウォレットアドレス（EOA）がウォレット内の資産を使用できるようになります。このアドレスを信頼できる場合のみ確認してください。
 simulation_warning_nft_collection_approval_title = NFT コレクション全体へのアクセスが要求されています
 simulation_warning_unlimited_token_approval_title = 無制限のトークン承認
+simulation_warning_account_control_change_title = アカウント管理権限の変更
+simulation_warning_account_control_change_description = この取引はアカウントを管理できる人を変更するため、確認できません。
 
 # Application
 

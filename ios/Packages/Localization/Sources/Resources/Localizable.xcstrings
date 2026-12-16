@@ -89198,6 +89198,388 @@
         }
       }
     },
+    "simulation.warning.account_control_change_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيّر هذه المعاملة من يمكنه التحكم في حسابك، لذلك لا يمكن تأكيدها."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "এই লেনদেনটি আপনার অ্যাকাউন্ট কে নিয়ন্ত্রণ করতে পারে তা পরিবর্তন করে, তাই এটি নিশ্চিত করা যাবে না।"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tato transakce mění, kdo může ovládat váš účet, proto ji nelze potvrdit."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denne transaktion ændrer, hvem der kan kontrollere din konto, så den kan ikke bekræftes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Transaktion ändert, wer Ihr Konto kontrollieren kann, und kann daher nicht bestätigt werden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This transaction changes who can control your account, so it can't be confirmed."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta transacción cambia quién puede controlar tu cuenta, por lo que no se puede confirmar."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این تراکنش تغییر می‌دهد چه کسی می‌تواند حساب شما را کنترل کند، بنابراین قابل تأیید نیست."
+          }
+        },
+        "fil": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Binabago ng transaksyong ito kung sino ang makakakontrol sa iyong account, kaya hindi ito makukumpirma."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette transaction modifie qui peut contrôler votre compte, elle ne peut donc pas être confirmée."
+          }
+        },
+        "ha": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wannan ma'amala tana canja wanda zai iya sarrafa asusunku, don haka ba za a iya tabbatar da ita ba."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "עסקה זו משנה את מי שיכול לשלוט בחשבון שלך, ולכן לא ניתן לאשר אותה."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यह लेनदेन बदल देता है कि आपके खाते को कौन नियंत्रित कर सकता है, इसलिए इसकी पुष्टि नहीं की जा सकती।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transaksi ini mengubah siapa yang dapat mengendalikan akun Anda, sehingga tidak dapat dikonfirmasi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa transazione cambia chi può controllare il tuo account, quindi non può essere confermata."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この取引はアカウントを管理できる人を変更するため、確認できません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 거래는 계정을 제어할 수 있는 사람을 변경하므로 확인할 수 없습니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transaksi ini mengubah siapa yang boleh mengawal akaun anda, jadi ia tidak boleh disahkan."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze transactie wijzigt wie uw account kan beheren en kan daarom niet worden bevestigd."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta transakcja zmienia, kto może kontrolować Twoje konto, dlatego nie można jej potwierdzić."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta transação muda quem pode controlar sua conta, por isso não pode ser confirmada."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Această tranzacție schimbă cine vă poate controla contul, așa că nu poate fi confirmată."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта транзакция меняет того, кто может контролировать ваш аккаунт, поэтому её нельзя подтвердить."
+          }
+        },
+        "sw": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muamala huu unabadilisha nani anaweza kudhibiti akaunti yako, kwa hivyo hauwezi kuthibitishwa."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ธุรกรรมนี้เปลี่ยนผู้ที่สามารถควบคุมบัญชีของคุณ จึงไม่สามารถยืนยันได้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu işlem, hesabınızı kimin kontrol edebileceğini değiştirir, bu nedenle onaylanamaz."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ця транзакція змінює, хто може контролювати ваш обліковий запис, тому її не можна підтвердити."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "یہ لین دین تبدیل کرتا ہے کہ آپ کے اکاؤنٹ کو کون کنٹرول کر سکتا ہے، اس لیے اس کی تصدیق نہیں کی جا سکتی۔"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giao dịch này thay đổi người có thể kiểm soát tài khoản của bạn nên không thể xác nhận."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此交易会更改可控制您账户的人，因此无法确认。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此交易會變更可控制您帳戶的人，因此無法確認。"
+          }
+        }
+      }
+    },
+    "simulation.warning.account_control_change_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيير التحكم في الحساب"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "অ্যাকাউন্টের নিয়ন্ত্রণ পরিবর্তন"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Změna kontroly nad účtem"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ændring af kontrol over konto"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Änderung der Kontokontrolle"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account control change"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambio en el control de la cuenta"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغییر کنترل حساب"
+          }
+        },
+        "fil": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pagbabago sa kontrol ng account"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changement de contrôle du compte"
+          }
+        },
+        "ha": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canjin ikon sarrafa asusu"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שינוי בשליטה בחשבון"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "खाते के नियंत्रण में बदलाव"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perubahan kendali akun"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifica del controllo dell'account"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウント管理権限の変更"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "계정 제어 권한 변경"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perubahan kawalan akaun"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wijziging in accountbeheer"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmiana kontroli nad kontem"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mudança no controle da conta"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schimbarea controlului contului"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Смена контроля над аккаунтом"
+          }
+        },
+        "sw": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mabadiliko ya udhibiti wa akaunti"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การเปลี่ยนผู้ควบคุมบัญชี"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hesap kontrolü değişikliği"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зміна контролю над обліковим записом"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اکاؤنٹ کے کنٹرول میں تبدیلی"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thay đổi quyền kiểm soát tài khoản"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账户控制权变更"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "帳戶控制權變更"
+          }
+        }
+      }
+    },
     "simulation.warning.nft_collection_approval.title": {
       "extractionState": "manual",
       "localizations": {

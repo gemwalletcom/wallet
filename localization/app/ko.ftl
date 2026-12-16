@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = 승인을 취소하거
 simulation_warning_externally_owned_spender_description = 이 승인은 일반 지갑 주소(EOA)가 내 자산을 사용할 수 있게 합니다. 이 주소를 신뢰하는 경우에만 확인하세요.
 simulation_warning_nft_collection_approval_title = NFT 컬렉션 전체 접근 권한이 요청되었습니다.
 simulation_warning_unlimited_token_approval_title = 무제한 토큰 승인
+simulation_warning_account_control_change_title = 계정 제어 권한 변경
+simulation_warning_account_control_change_description = 이 거래는 계정을 제어할 수 있는 사람을 변경하므로 확인할 수 없습니다.
 
 # Application
 

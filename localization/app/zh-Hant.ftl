@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = 此授權允許被授�
 simulation_warning_externally_owned_spender_description = 此授權允許一般錢包位址（EOA）使用您的資產。僅在您信任此位址時確認。
 simulation_warning_nft_collection_approval_title = 要求存取整個 NFT 系列
 simulation_warning_unlimited_token_approval_title = 無限額代幣授權
+simulation_warning_account_control_change_title = 帳戶控制權變更
+simulation_warning_account_control_change_description = 此交易會變更可控制您帳戶的人，因此無法確認。
 
 # Application
 

@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = یہ خرچ کرنے �
 simulation_warning_externally_owned_spender_description = یہ منظوری ایک عام والیٹ ایڈریس (EOA) کو آپ کے اثاثے استعمال کرنے دیتی ہے۔ صرف اس صورت میں تصدیق کریں جب آپ اس ایڈریس پر اعتماد کرتے ہیں۔
 simulation_warning_nft_collection_approval_title = مکمل NFT جمع کرنے تک رسائی کی درخواست کی گئی۔
 simulation_warning_unlimited_token_approval_title = لامحدود ٹوکن کی منظوری
+simulation_warning_account_control_change_title = اکاؤنٹ کے کنٹرول میں تبدیلی
+simulation_warning_account_control_change_description = یہ لین دین تبدیل کرتا ہے کہ آپ کے اکاؤنٹ کو کون کنٹرول کر سکتا ہے، اس لیے اس کی تصدیق نہیں کی جا سکتی۔
 
 # Application
 

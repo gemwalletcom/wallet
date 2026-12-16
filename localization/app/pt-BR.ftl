@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Isso permite que o end
 simulation_warning_externally_owned_spender_description = Esta aprovação permite que um endereço de carteira comum (EOA) use seus ativos. Confirme somente se você confia neste endereço.
 simulation_warning_nft_collection_approval_title = Acesso total à coleção de NFTs solicitado
 simulation_warning_unlimited_token_approval_title = Aprovação ilimitada de tokens
+simulation_warning_account_control_change_title = Mudança no controle da conta
+simulation_warning_account_control_change_description = Esta transação muda quem pode controlar sua conta, por isso não pode ser confirmada.
 
 # Application
 

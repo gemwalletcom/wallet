@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = זה נותן למוצ
 simulation_warning_externally_owned_spender_description = אישור זה מאפשר לכתובת ארנק רגילה (EOA) להשתמש בנכסים שלך. אשר רק אם אתה סומך על כתובת זו.
 simulation_warning_nft_collection_approval_title = התבקשה גישה מלאה לאוסף NFT
 simulation_warning_unlimited_token_approval_title = אישור אסימונים ללא הגבלה
+simulation_warning_account_control_change_title = שינוי בשליטה בחשבון
+simulation_warning_account_control_change_description = עסקה זו משנה את מי שיכול לשלוט בחשבון שלך, ולכן לא ניתן לאשר אותה.
 
 # Application
 

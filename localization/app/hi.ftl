@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = इससे खर्
 simulation_warning_externally_owned_spender_description = यह स्वीकृति एक सामान्य वॉलेट पते (EOA) को आपकी संपत्तियों का उपयोग करने देती है। केवल तभी पुष्टि करें जब आप इस पते पर भरोसा करते हों।
 simulation_warning_nft_collection_approval_title = संपूर्ण एनएफटी संग्रह तक पहुंच का अनुरोध किया गया है
 simulation_warning_unlimited_token_approval_title = असीमित टोकन अनुमोदन
+simulation_warning_account_control_change_title = खाते के नियंत्रण में बदलाव
+simulation_warning_account_control_change_description = यह लेनदेन बदल देता है कि आपके खाते को कौन नियंत्रित कर सकता है, इसलिए इसकी पुष्टि नहीं की जा सकती।
 
 # Application
 

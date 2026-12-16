@@ -1390,6 +1390,10 @@ public enum Localized {
       }
     }
     public enum Warning {
+      /// This transaction changes who can control your account, so it can't be confirmed.
+      public static let accountControlChangeDescription = Localized.tr("Localizable", "simulation.warning.account_control_change_description", fallback: "This transaction changes who can control your account, so it can't be confirmed.")
+      /// Account control change
+      public static let accountControlChangeTitle = Localized.tr("Localizable", "simulation.warning.account_control_change_title", fallback: "Account control change")
       public enum NftCollectionApproval {
         /// Full NFT collection access requested
         public static let title = Localized.tr("Localizable", "simulation.warning.nft_collection_approval.title", fallback: "Full NFT collection access requested")

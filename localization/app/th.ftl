@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = สิ่งนี้�
 simulation_warning_externally_owned_spender_description = การอนุมัตินี้ทำให้ที่อยู่กระเป๋าเงินทั่วไป (EOA) สามารถใช้สินทรัพย์ของคุณได้ ยืนยันเฉพาะเมื่อคุณเชื่อถือที่อยู่นี้
 simulation_warning_nft_collection_approval_title = ขอสิทธิ์เข้าถึงคอลเลกชัน NFT ทั้งหมด
 simulation_warning_unlimited_token_approval_title = อนุมัติโทเค็นได้ไม่จำกัดจำนวน
+simulation_warning_account_control_change_title = การเปลี่ยนผู้ควบคุมบัญชี
+simulation_warning_account_control_change_description = ธุรกรรมนี้เปลี่ยนผู้ที่สามารถควบคุมบัญชีของคุณ จึงไม่สามารถยืนยันได้
 
 # Application
 

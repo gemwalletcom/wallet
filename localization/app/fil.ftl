@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Nagbibigay ito sa guma
 simulation_warning_externally_owned_spender_description = Hinahayaan ng pag-aprubang ito ang isang karaniwang wallet address (EOA) na gamitin ang iyong mga asset. Kumpirmahin lang kung pinagkakatiwalaan mo ang address na ito.
 simulation_warning_nft_collection_approval_title = Hiniling ang kumpletong access sa koleksyon ng NFT
 simulation_warning_unlimited_token_approval_title = Walang limitasyong pag-apruba ng token
+simulation_warning_account_control_change_title = Pagbabago sa kontrol ng account
+simulation_warning_account_control_change_description = Binabago ng transaksyong ito kung sino ang makakakontrol sa iyong account, kaya hindi ito makukumpirma.
 
 # Application
 

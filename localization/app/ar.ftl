@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = يمنح هذا الم
 simulation_warning_externally_owned_spender_description = تسمح هذه الموافقة لعنوان محفظة عادي (EOA) باستخدام أصولك. أكّد فقط إذا كنت تثق بهذا العنوان.
 simulation_warning_nft_collection_approval_title = تم طلب الوصول الكامل إلى مجموعة NFT
 simulation_warning_unlimited_token_approval_title = الموافقة على الرموز المميزة غير محدودة
+simulation_warning_account_control_change_title = تغيير التحكم في الحساب
+simulation_warning_account_control_change_description = تغيّر هذه المعاملة من يمكنه التحكم في حسابك، لذلك لا يمكن تأكيدها.
 
 # Application
 

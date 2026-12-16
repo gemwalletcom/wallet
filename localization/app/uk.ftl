@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Це надає упо
 simulation_warning_externally_owned_spender_description = Це схвалення дозволяє звичайній адресі гаманця (EOA) використовувати ваші активи. Підтверджуйте, лише якщо довіряєте цій адресі.
 simulation_warning_nft_collection_approval_title = Запитується повний доступ до колекції NFT
 simulation_warning_unlimited_token_approval_title = Необмежене схвалення токенів
+simulation_warning_account_control_change_title = Зміна контролю над обліковим записом
+simulation_warning_account_control_change_description = Ця транзакція змінює, хто може контролювати ваш обліковий запис, тому її не можна підтвердити.
 
 # Application
 

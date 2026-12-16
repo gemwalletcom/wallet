@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Hii inampa mtumiaji uw
 simulation_warning_externally_owned_spender_description = Idhini hii inaruhusu anwani ya kawaida ya pochi (EOA) kutumia mali zako. Thibitisha tu ikiwa unaiamini anwani hii.
 simulation_warning_nft_collection_approval_title = Ufikiaji kamili wa ukusanyaji wa NFT umeombwa
 simulation_warning_unlimited_token_approval_title = Idhini ya tokeni isiyo na kikomo
+simulation_warning_account_control_change_title = Mabadiliko ya udhibiti wa akaunti
+simulation_warning_account_control_change_description = Muamala huu unabadilisha nani anaweza kudhibiti akaunti yako, kwa hivyo hauwezi kuthibitishwa.
 
 # Application
 

@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Bu, harcayan tarafa, s
 simulation_warning_externally_owned_spender_description = Bu onay, normal bir cüzdan adresinin (EOA) varlıklarınızı kullanmasına izin verir. Yalnızca bu adrese güveniyorsanız onaylayın.
 simulation_warning_nft_collection_approval_title = NFT koleksiyonunun tamamına erişim talep edildi
 simulation_warning_unlimited_token_approval_title = Sınırsız token onayı
+simulation_warning_account_control_change_title = Hesap kontrolü değişikliği
+simulation_warning_account_control_change_description = Bu işlem, hesabınızı kimin kontrol edebileceğini değiştirir, bu nedenle onaylanamaz.
 
 # Application
 
