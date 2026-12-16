@@ -103,12 +103,19 @@ impl GemBalanceService {
         };
         let sequence = self.next_sequence();
         let requests = rules::balance_requests(&wallet.accounts, &asset_ids);
-        let mut networks: FuturesUnordered<_> = requests.iter().enumerate().map(|(index, request)| async move { (index, self.chain_balances(request).await) }).collect();
+        let mut kinds: FuturesUnordered<_> = requests
+            .iter()
+            .flat_map(|request| rules::request_kinds(request).into_iter().map(move |kind| (request, kind)))
+            .enumerate()
+            .map(|(index, (request, kind))| async move { (index, self.kind_balances(request, kind).await) })
+            .collect();
         let mut failures = Vec::new();
-        while let Some((index, components)) = networks.next().await {
-            let (balances, network_failure) = rules::published_balances(components);
-            let written = self.write_network_balances(&wallet_id, sequence, balances).await.err();
-            failures.extend(network_failure.or(written).map(|error| (index, error)));
+        while let Some((index, balances)) = kinds.next().await {
+            let failure = match balances {
+                Ok(balances) => self.write_network_balances(&wallet_id, sequence, balances).await.err(),
+                Err(error) => Some(error),
+            };
+            failures.extend(failure.map(|error| (index, error)));
         }
         match failures.into_iter().min_by_key(|(index, _)| *index) {
             Some((_, error)) => Err(error),
@@ -235,44 +242,15 @@ impl GemBalanceService {
         self.store.update_balances(wallet_id, records).await
     }
 
-    async fn chain_balances(&self, request: &BalanceRequest) -> Vec<Result<Vec<(BalanceKind, AssetBalance)>, GemServiceError>> {
-        let token_ids = rules::request_token_ids(&request.token_ids);
-        let (coin, stake, tokens, earn) = futures::join!(
-            async {
-                if request.coin {
-                    self.gateway.get_balance_coin(request.chain, request.address.clone()).await.map(|balance| vec![balance])
-                } else {
-                    Ok(Vec::new())
-                }
-            },
-            async {
-                if request.coin {
-                    self.gateway.get_balance_staking(request.chain, request.address.clone()).await.map(|balance| balance.into_iter().collect())
-                } else {
-                    Ok(Vec::new())
-                }
-            },
-            async {
-                if token_ids.is_empty() {
-                    Ok(Vec::new())
-                } else {
-                    self.gateway.get_balance_tokens(request.chain, request.address.clone(), token_ids.clone()).await
-                }
-            },
-            async {
-                if token_ids.is_empty() {
-                    Ok(Vec::new())
-                } else {
-                    self.gateway.get_balance_earn(request.chain, request.address.clone(), token_ids.clone()).await
-                }
-            },
-        );
-        vec![
-            rules::kind_balances(BalanceKind::Coin, coin.map_err(Into::into)),
-            rules::kind_balances(BalanceKind::Stake, stake.map_err(Into::into)),
-            rules::kind_balances(BalanceKind::Token, tokens.map_err(Into::into)),
-            rules::kind_balances(BalanceKind::Earn, earn.map_err(Into::into)),
-        ]
+    async fn kind_balances(&self, request: &BalanceRequest, kind: BalanceKind) -> Result<Vec<(BalanceKind, AssetBalance)>, GemServiceError> {
+        let (chain, address) = (request.chain, request.address.clone());
+        let balances = match kind {
+            BalanceKind::Coin => self.gateway.get_balance_coin(chain, address).await.map(|balance| vec![balance]),
+            BalanceKind::Stake => self.gateway.get_balance_staking(chain, address).await.map(|balance| balance.into_iter().collect()),
+            BalanceKind::Token => self.gateway.get_balance_tokens(chain, address, rules::request_token_ids(&request.token_ids)).await,
+            BalanceKind::Earn => self.gateway.get_balance_earn(chain, address, rules::request_token_ids(&request.token_ids)).await,
+        };
+        rules::kind_balances(kind, balances.map_err(Into::into))
     }
 }
 
@@ -282,7 +260,7 @@ mod tests {
     use super::*;
     use crate::services::asset_discovery::testkit::DiscoveryTestkit;
     use crate::services::assets::rules::{default_asset_basic, default_balances};
-    use crate::testkit::TestAlienProvider;
+    use crate::testkit::{TestAlienProvider, YieldOnce};
     use futures::executor::block_on;
     use num_bigint::BigUint;
     use primitives::{Chain, WalletSource};
@@ -471,6 +449,33 @@ mod tests {
             let writes = testkit.balances.balance_writes.lock().unwrap().clone();
             assert_eq!(writes.len(), 2, "each network writes its own balances without waiting for the other");
             assert!(writes.iter().all(|records| records.len() == 1), "a write holds the one network that answered");
+        });
+    }
+
+    #[test]
+    fn test_a_coin_is_written_while_its_stake_is_still_loading() {
+        block_on(async {
+            let wallet = Wallet::mock_with_chains(&[Chain::Cosmos]);
+            let provider = Arc::new(TestAlienProvider::with_json_by_path(200, &[("/balances/", r#"{"balances":[{"denom":"uatom","amount":"1000"}],"pagination":{"next_key":null}}"#)]));
+            *provider.held_path.lock().unwrap() = Some("/delegat".to_string());
+            let testkit = DiscoveryTestkit::with_provider(provider.clone(), wallet.clone());
+            testkit.asset_store.save_assets(vec![default_asset_basic(Asset::from_chain(Chain::Cosmos))]).await.unwrap();
+
+            let release = async {
+                for _ in 0..100 {
+                    if !testkit.balances.balance_writes.lock().unwrap().is_empty() {
+                        break;
+                    }
+                    YieldOnce::default().await;
+                }
+                let writes = testkit.balances.balance_writes.lock().unwrap().clone();
+                *provider.held_path.lock().unwrap() = None;
+                writes
+            };
+            let (_, writes) = futures::join!(testkit.balance.update(wallet.id.clone(), vec![AssetId::from_chain(Chain::Cosmos)]), release);
+
+            assert_eq!(writes.len(), 1, "the coin balance is written before the stake request answers");
+            assert_eq!(writes[0][0].available.value, BigUint::from(1000u32));
         });
     }
 
