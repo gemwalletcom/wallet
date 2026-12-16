@@ -5,16 +5,19 @@ use futures::try_join;
 use super::{
     builder::digest,
     is_transaction_json,
-    model::{GasData, ObjectRef, TransactionBuilderJson, TransactionInput},
+    model::{GasData, ObjectRef, TransactionBuilderJson, TransactionCommand, TransactionInput},
     replay::{TransactionJsonReplay, parse_transaction_json, prepare_replay},
 };
 use crate::{
     ESTIMATION_GAS_BUDGET, SuiClient, SuiError,
     address::SuiAddress,
     models::{Coin, TxOutput},
+    sui_framework_package_address,
     tx_builder::{TransactionBuilderInput, decode_transaction, finish_transaction},
-    types::{Address, ObjectInput, Transaction},
+    types::{Address, Command, ObjectInput, Transaction, TransactionKind},
 };
+
+const MODULE_ADDRESS_ALIAS: &str = "address_alias";
 
 pub async fn finish_transaction_json(client: &SuiClient, transaction_json: &str, sender: &str) -> Result<TxOutput, SuiError> {
     let transaction = parse_transaction_json(transaction_json)?;
@@ -43,6 +46,29 @@ pub fn validate_wallet_connect_sender(transaction: &str, sender: &str) -> Result
     }
     let transaction: Transaction = decode_transaction(transaction).map_err(SuiError::from_display)?;
     validate_sender_address(transaction.sender, sender)
+}
+
+pub fn changes_address_signers(transaction: &str) -> Result<bool, SuiError> {
+    if is_transaction_json(transaction.as_bytes()) {
+        for command in parse_transaction_json(transaction)?.commands {
+            if let TransactionCommand::MoveCall { move_call } = command
+                && is_address_alias_module(SuiAddress::parse(&move_call.package)?.into(), &move_call.module)
+            {
+                return Ok(true);
+            }
+        }
+        return Ok(false);
+    }
+    let transaction: Transaction = decode_transaction(transaction).map_err(SuiError::from_display)?;
+    let TransactionKind::ProgrammableTransaction(programmable) = transaction.kind;
+    Ok(programmable.commands.iter().any(|command| match command {
+        Command::MoveCall(call) => is_address_alias_module(call.package, &call.module.to_string()),
+        Command::TransferObjects(_) | Command::SplitCoins(_) | Command::MergeCoins(_) | Command::Publish(_) | Command::MakeMoveVector(_) | Command::Upgrade(_) => false,
+    }))
+}
+
+fn is_address_alias_module(package: Address, module: &str) -> bool {
+    package == sui_framework_package_address() && module == MODULE_ADDRESS_ALIAS
 }
 
 fn validate_sender(transaction: &TransactionBuilderJson, sender: &str) -> Result<(), SuiError> {
@@ -118,6 +144,10 @@ async fn estimate_gas_budget(client: &SuiClient, replay: &TransactionJsonReplay,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        tx_builder::{TransactionBuilder, move_call},
+        types::Digest,
+    };
 
     #[test]
     fn test_validate_sender() {
@@ -129,6 +159,37 @@ mod tests {
 
         let senderless = TransactionBuilderJson { sender: None, ..transaction };
         assert!(validate_sender(&senderless, sender).is_ok());
+    }
+
+    #[test]
+    fn test_changes_address_signers() {
+        let framework = "0x0000000000000000000000000000000000000000000000000000000000000002";
+        for (package, module, function, expected) in [
+            ("0x2", "address_alias", "enable", true),
+            ("0x2", "address_alias", "add", true),
+            (framework, "address_alias", "replace_all", true),
+            (framework, "address_alias", "remove", true),
+            ("0x2", "clock", "timestamp_ms", false),
+            ("0x3", "address_alias", "add", false),
+        ] {
+            let call = serde_json::json!({ "MoveCall": { "package": package, "module": module, "function": function } });
+            let split = serde_json::json!({ "SplitCoins": { "coin": { "GasCoin": true }, "amounts": [] } });
+            let json = serde_json::json!({ "version": 2, "inputs": [], "commands": [split, call] }).to_string();
+
+            let mut txb = TransactionBuilder::new();
+            let gas = txb.gas();
+            txb.split_coins(gas, vec![]);
+            move_call(&mut txb, SuiAddress::parse(package).unwrap().into(), module, function, &[], vec![]).unwrap();
+            let gas_coin = ObjectInput::immutable_or_owned(Address::new([1; 32]), 1, Digest::new([1; 32]));
+            let encoded = finish_transaction(txb, TransactionBuilderInput::new(framework, 1, 1, vec![gas_coin])).unwrap().base64_encoded();
+
+            assert_eq!(changes_address_signers(&json).unwrap(), expected, "{package}::{module}::{function}");
+            assert_eq!(changes_address_signers(&encoded).unwrap(), expected, "{package}::{module}::{function}");
+        }
+
+        assert!(!changes_address_signers(include_str!("../../../testdata/wc_sign_transaction_cetus.json")).unwrap());
+        assert!(!changes_address_signers(include_str!("../../../testdata/wc_sign_transaction_bcs.txt").trim()).unwrap());
+        assert!(changes_address_signers("invalid").is_err());
     }
 
     #[test]

@@ -46,6 +46,7 @@ pub enum SimulationWarningType {
     NftCollectionApproval(AssetId),
     PermitApproval(SimulationWarningApproval),
     PermitBatchApproval(#[serde(serialize_with = "serialize_option_bigint", deserialize_with = "deserialize_option_bigint_from_str")] Option<BigInt>),
+    AccountControlChange,
     ValidationError,
 }
 
@@ -54,7 +55,7 @@ impl SimulationWarningType {
         match self {
             Self::TokenApproval(a) | Self::PermitApproval(a) => Some(&a.value),
             Self::PermitBatchApproval(value) => Some(value),
-            Self::SuspiciousSpender | Self::ExternallyOwnedSpender | Self::NftCollectionApproval(_) | Self::ValidationError => None,
+            Self::SuspiciousSpender | Self::ExternallyOwnedSpender | Self::NftCollectionApproval(_) | Self::AccountControlChange | Self::ValidationError => None,
         }
     }
 
@@ -79,6 +80,10 @@ pub struct SimulationWarning {
 impl SimulationWarning {
     pub fn new(severity: SimulationSeverity, warning: SimulationWarningType, message: Option<String>) -> Self {
         Self { severity, warning, message }
+    }
+
+    pub fn account_control_change() -> Self {
+        Self::new(SimulationSeverity::Critical, SimulationWarningType::AccountControlChange, None)
     }
 
     pub fn validation_error(message: impl Into<String>) -> Self {

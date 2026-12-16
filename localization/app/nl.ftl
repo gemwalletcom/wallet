@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Dit geeft de gebruiker
 simulation_warning_externally_owned_spender_description = Met deze goedkeuring kan een gewoon walletadres (EOA) uw assets gebruiken. Bevestig alleen als u dit adres vertrouwt.
 simulation_warning_nft_collection_approval_title = Volledige toegang tot de NFT-collectie aangevraagd
 simulation_warning_unlimited_token_approval_title = Onbeperkte tokengoedkeuring
+simulation_warning_account_control_change_title = Wijziging in accountbeheer
+simulation_warning_account_control_change_description = Deze transactie wijzigt wie uw account kan beheren en kan daarom niet worden bevestigd.
 
 # Application
 

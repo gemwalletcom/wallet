@@ -80,7 +80,7 @@ pub enum SolanaRpc {
     GetTransaction(String),
     GetVoteAccounts { keep_unstaked_delinquents: bool },
     SendTransaction { data: String, skip_preflight: Option<bool> },
-    SimulateTransaction(String),
+    SimulateTransaction { data: String, account: Option<String> },
 }
 
 impl ToJsonRpcRequest for SolanaRpc {
@@ -103,7 +103,7 @@ impl ToJsonRpcRequest for SolanaRpc {
             Self::GetTransaction(_) => method::GET_TRANSACTION,
             Self::GetVoteAccounts { .. } => method::GET_VOTE_ACCOUNTS,
             Self::SendTransaction { .. } => method::SEND_TRANSACTION,
-            Self::SimulateTransaction(_) => method::SIMULATE_TRANSACTION,
+            Self::SimulateTransaction { .. } => method::SIMULATE_TRANSACTION,
         }
     }
 
@@ -177,14 +177,17 @@ impl ToJsonRpcRequest for SolanaRpc {
                 }
                 json!([data, config])
             }
-            Self::SimulateTransaction(encoded_transaction) => json!([
-                encoded_transaction,
-                confirmed_config(json!({
+            Self::SimulateTransaction { data, account } => {
+                let mut config = confirmed_config(json!({
                     "encoding": SolanaAccountEncoding::Base64.as_ref(),
                     "sigVerify": false,
                     "replaceRecentBlockhash": true,
-                }))
-            ]),
+                }));
+                if let Some(account) = account {
+                    config["accounts"] = json!({ "encoding": SolanaAccountEncoding::Base64.as_ref(), "addresses": [account] });
+                }
+                json!([data, config])
+            }
         }
     }
 }
@@ -252,6 +255,27 @@ mod tests {
             SolanaRpc::GetAccountInfo("address".into(), SolanaAccountEncoding::Base64),
             method::GET_ACCOUNT_INFO,
             json!(["address", {"commitment": "confirmed", "encoding": "base64"}]),
+        );
+    }
+
+    #[test]
+    fn builds_simulate_transaction_request() {
+        let request = |account: Option<String>| SolanaRpc::SimulateTransaction { data: "transaction".into(), account };
+        assert_request(
+            request(None),
+            method::SIMULATE_TRANSACTION,
+            json!(["transaction", {"commitment": "confirmed", "encoding": "base64", "sigVerify": false, "replaceRecentBlockhash": true}]),
+        );
+        assert_request(
+            request(Some("wallet".into())),
+            method::SIMULATE_TRANSACTION,
+            json!(["transaction", {
+                "commitment": "confirmed",
+                "encoding": "base64",
+                "sigVerify": false,
+                "replaceRecentBlockhash": true,
+                "accounts": {"encoding": "base64", "addresses": ["wallet"]}
+            }]),
         );
     }
 

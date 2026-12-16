@@ -33,6 +33,7 @@ pub enum GemLocalizedText {
     RewardsPendingReady,
     ErrorOccurred,
     UnlimitedApprovalWarning,
+    AccountControlChangeDescription,
     ExternallyOwnedSpenderWarning,
     SuspiciousAddressDescription,
     SuspiciousAssetDescription,

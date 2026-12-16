@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Esto permite a la dire
 simulation_warning_externally_owned_spender_description = Esta aprobación permite que una dirección de billetera normal (EOA) use tus activos. Confirma solo si confías en esta dirección.
 simulation_warning_nft_collection_approval_title = Se solicita acceso completo a la colección NFT
 simulation_warning_unlimited_token_approval_title = Aprobación ilimitada de tokens
+simulation_warning_account_control_change_title = Cambio en el control de la cuenta
+simulation_warning_account_control_change_description = Esta transacción cambia quién puede controlar tu cuenta, por lo que no se puede confirmar.
 
 # Application
 

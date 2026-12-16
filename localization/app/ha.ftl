@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Wannan yana ba mai kas
 simulation_warning_externally_owned_spender_description = Wannan amincewar tana ba adireshin walat na yau da kullum (EOA) damar amfani da kadarorinku. Tabbatar kawai idan kun amince da wannan adireshin.
 simulation_warning_nft_collection_approval_title = An nemi cikakken damar tattara NFT
 simulation_warning_unlimited_token_approval_title = Amincewa da alamar mara iyaka
+simulation_warning_account_control_change_title = Canjin ikon sarrafa asusu
+simulation_warning_account_control_change_description = Wannan ma'amala tana canja wanda zai iya sarrafa asusunku, don haka ba za a iya tabbatar da ita ba.
 
 # Application
 

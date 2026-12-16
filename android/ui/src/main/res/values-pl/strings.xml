@@ -642,6 +642,8 @@
   <string name="simulation_warning_externally_owned_spender_description">To zatwierdzenie pozwala zwykłemu adresowi portfela (EOA) używać Twoich aktywów. Potwierdź tylko wtedy, gdy ufasz temu adresowi.</string>
   <string name="simulation_warning_nft_collection_approval_title">Zażądano pełnego dostępu do kolekcji NFT</string>
   <string name="simulation_warning_unlimited_token_approval_title">Nieograniczone zatwierdzanie tokenów</string>
+  <string name="simulation_warning_account_control_change_title">Zmiana kontroli nad kontem</string>
+  <string name="simulation_warning_account_control_change_description">Ta transakcja zmienia, kto może kontrolować Twoje konto, dlatego nie można jej potwierdzić.</string>
   <string name="application_name">Gem</string>
   <string name="rootcheck_security_alert">Ostrzeżenie dotyczące bezpieczeństwa</string>
   <string name="rootcheck_jailbreak_body">Wygląda na to, że Twoje urządzenie ma jailbreak. Może to narazić portfel i środki na ryzyko.</string>

@@ -642,6 +642,8 @@
   <string name="simulation_warning_externally_owned_spender_description">Hinahayaan ng pag-aprubang ito ang isang karaniwang wallet address (EOA) na gamitin ang iyong mga asset. Kumpirmahin lang kung pinagkakatiwalaan mo ang address na ito.</string>
   <string name="simulation_warning_nft_collection_approval_title">Hiniling ang kumpletong access sa koleksyon ng NFT</string>
   <string name="simulation_warning_unlimited_token_approval_title">Walang limitasyong pag-apruba ng token</string>
+  <string name="simulation_warning_account_control_change_title">Pagbabago sa kontrol ng account</string>
+  <string name="simulation_warning_account_control_change_description">Binabago ng transaksyong ito kung sino ang makakakontrol sa iyong account, kaya hindi ito makukumpirma.</string>
   <string name="application_name">Gem</string>
   <string name="rootcheck_security_alert">Babala sa Seguridad</string>
   <string name="rootcheck_jailbreak_body">Mukhang naka-jailbreak ang iyong device. Maaari nitong ilagay sa panganib ang iyong wallet at mga pondo.</string>

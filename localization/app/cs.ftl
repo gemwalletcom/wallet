@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = To dává utrácejíc�
 simulation_warning_externally_owned_spender_description = Toto schválení umožní běžné adrese peněženky (EOA) používat vaše aktiva. Potvrďte pouze tehdy, pokud této adrese důvěřujete.
 simulation_warning_nft_collection_approval_title = Požadován plný přístup k NFT kolekci
 simulation_warning_unlimited_token_approval_title = Neomezené schvalování tokenů
+simulation_warning_account_control_change_title = Změna kontroly nad účtem
+simulation_warning_account_control_change_description = Tato transakce mění, kdo může ovládat váš účet, proto ji nelze potvrdit.
 
 # Application
 

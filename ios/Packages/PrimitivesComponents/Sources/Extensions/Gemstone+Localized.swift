@@ -166,6 +166,8 @@ public extension GemLocalizedText {
             Localized.Errors.errorOccurred
         case .unlimitedApprovalWarning:
             Localized.Simulation.Warning.UnlimitedTokenApproval.description
+        case .accountControlChangeDescription:
+            Localized.Simulation.Warning.accountControlChangeDescription
         case .externallyOwnedSpenderWarning:
             Localized.Simulation.warningExternallyOwnedSpenderDescription
         case .suspiciousAddressDescription:
@@ -938,6 +940,7 @@ public extension GemListRowTitle {
         case .suspiciousAddress: Localized.Common.suspiciousAddress
         case .unlimitedApproval: Localized.Simulation.Warning.UnlimitedTokenApproval.title
         case .nftCollectionApproval: Localized.Simulation.Warning.NftCollectionApproval.title
+        case .accountControlChange: Localized.Simulation.Warning.accountControlChangeTitle
         case .suspiciousAsset: Localized.Banner.AssetStatus.title
         case .symbol: Localized.Asset.symbol
         case .decimals: Localized.Asset.decimals

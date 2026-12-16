@@ -642,6 +642,8 @@
   <string name="simulation_warning_externally_owned_spender_description">Met deze goedkeuring kan een gewoon walletadres (EOA) uw assets gebruiken. Bevestig alleen als u dit adres vertrouwt.</string>
   <string name="simulation_warning_nft_collection_approval_title">Volledige toegang tot de NFT-collectie aangevraagd</string>
   <string name="simulation_warning_unlimited_token_approval_title">Onbeperkte tokengoedkeuring</string>
+  <string name="simulation_warning_account_control_change_title">Wijziging in accountbeheer</string>
+  <string name="simulation_warning_account_control_change_description">Deze transactie wijzigt wie uw account kan beheren en kan daarom niet worden bevestigd.</string>
   <string name="application_name">Gem</string>
   <string name="rootcheck_security_alert">Beveiligingswaarschuwing</string>
   <string name="rootcheck_jailbreak_body">Uw apparaat lijkt gejailbreakt te zijn. Dit kan uw portemonnee en tegoeden in gevaar brengen.</string>
