@@ -68,6 +68,7 @@ public extension GemTransactionRow {
         TextValue(
             text: title.title,
             style: TextStyle(font: Font.system(.body, weight: .medium), color: .primary),
+            lineLimit: 1,
         )
     }
 
@@ -86,6 +87,7 @@ public extension GemTransactionRow {
                     color: color,
                     background: color.opacity(.light),
                 ),
+                lineLimit: 1,
             )
         }
     }
@@ -104,16 +106,17 @@ public extension GemTransactionRow {
             TextValue(
                 text: $0,
                 style: .footnote,
+                lineLimit: 1,
             )
         }
     }
 
     var subtitleTextValue: TextValue? {
-        value.textValue(textStyle: TextStyle(font: .body, color: valueTone.color, fontWeight: .medium))
+        value.textValue(textStyle: TextStyle(font: .body, color: valueTone.color, fontWeight: .medium)).map(\.singleLine)
     }
 
     var subtitleExtraTextValue: TextValue? {
-        equivalentValue.textValue(textStyle: .footnote)
+        equivalentValue.textValue(textStyle: .footnote).map(\.singleLine)
     }
 
     private func participantTitle(prefix: String, participant: String) -> String? {
@@ -123,5 +126,11 @@ public extension GemTransactionRow {
 
     private func resourceTitle(prefix: String, resource: Gemstone.Resource) -> String {
         String(format: "%@ %@", prefix, resource.toPrimitives().title)
+    }
+}
+
+private extension TextValue {
+    var singleLine: TextValue {
+        TextValue(text: text, style: style, lineLimit: 1, truncationMode: truncationMode)
     }
 }
