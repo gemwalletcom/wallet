@@ -4,9 +4,11 @@ import android.content.Context
 import com.gemwallet.android.application.IoDispatcher
 import com.gemwallet.android.application.WalletPasswordProtection
 import com.gemwallet.android.application.preferences.cases.ObservablePreferences
+import com.gemwallet.android.application.preferences.cases.ObservableWalletPreferences
 import com.gemwallet.android.application.security.cases.SecurityPreferences
 import com.gemwallet.android.data.services.gemstone.config.AppLockPreferences
 import com.gemwallet.android.data.services.gemstone.config.UserConfig
+import com.gemwallet.android.data.services.gemstone.config.WalletPreferencesConfig
 import com.gemwallet.android.data.services.store.ConfigStore
 import dagger.Module
 import dagger.Provides
@@ -16,6 +18,7 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineDispatcher
 import uniffi.gemstone.GemPreferencesService
 import uniffi.gemstone.GemSecureStore
+import uniffi.gemstone.GemWalletPreferencesService
 import javax.inject.Singleton
 
 @InstallIn(SingletonComponent::class)
@@ -28,6 +31,10 @@ object ConfigModule {
 
     @Provides
     fun provideObservablePreferences(userConfig: UserConfig): ObservablePreferences = userConfig
+
+    @Singleton
+    @Provides
+    fun provideObservableWalletPreferences(walletPreferencesService: GemWalletPreferencesService): ObservableWalletPreferences = WalletPreferencesConfig(walletPreferencesService)
 
     @Singleton
     @Provides

@@ -39,15 +39,16 @@ Asset logos and charts follow the shared [Asset logos](../PRODUCT.md#asset-logos
 
 ```mermaid
 flowchart LR
-    A[Wallet screen opens, at launch or after a wallet switch] --> C[Refresh]
+    A[App launch or a wallet switch] --> C[Refresh]
     B[Pull to refresh] --> C
+    B --> F
+    W[Wallet screen opens] --> F[NFTs] --> G[Collections preview]
     C --> D[Balances and new tokens, every refresh] --> E[Asset rows]
-    C --> F[NFTs, every refresh] --> G[Collections preview]
     C --> H[Transactions, the wallet's first refresh only] --> I[Activity keeps them current]
 ```
 
-1. Opening the wallet screen, at launch or after switching wallet, and pulling to refresh run the same refresh.
-2. Balances, new tokens and NFTs load on every refresh, all as separate requests at the same time, so the Collections preview is current after each pull.
+1. Balances, new tokens and the first transactions start loading when the app launches and when the wallet switches, without waiting for the wallet screen or the unlock. Opening the wallet screen loads only NFTs; a wallet that has never loaded shows its loading row until that refresh completes. Pulling to refresh runs the same refresh again.
+2. Balances, new tokens and NFTs load as separate requests at the same time, so the Collections preview is current after each pull.
 3. Transactions load with the wallet's first refresh only, so Activity opens with history already there; after that Activity keeps them current itself.
 
 | When | Expected | Why |

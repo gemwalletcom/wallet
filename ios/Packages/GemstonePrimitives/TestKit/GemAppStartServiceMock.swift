@@ -8,6 +8,7 @@ import Primitives
 
 public actor GemAppStartServiceMock: GemAppStartServiceProtocol {
     public private(set) var setupWalletIds: [WalletId] = []
+    public private(set) var refreshWalletIds: [WalletId] = []
 
     public init() {}
 
@@ -17,6 +18,11 @@ public actor GemAppStartServiceMock: GemAppStartServiceProtocol {
 
     public func setupWallet(wallet: Gemstone.Wallet) async -> [GemAppStartFailure] {
         setupWalletIds.append(wallet.id)
+        return []
+    }
+
+    public func refreshWallet(wallet: Gemstone.Wallet) async -> [GemAppStartFailure] {
+        refreshWalletIds.append(wallet.id)
         return []
     }
 

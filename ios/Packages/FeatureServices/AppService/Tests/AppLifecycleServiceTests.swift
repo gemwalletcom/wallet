@@ -44,6 +44,20 @@ struct AppLifecycleServiceTests {
     }
 
     @Test
+    func updateWalletSetsUpAndRefreshesTheCurrentWallet() async throws {
+        let appStart = GemAppStartServiceMock()
+        let service = try AppLifecycleService.mock(
+            appStartService: appStart,
+            walletSessionService: GemWalletSessionService.mock(wallet: wallet),
+        )
+
+        await service.updateWallet()
+
+        #expect(await appStart.setupWalletIds == [wallet.id])
+        #expect(await appStart.refreshWalletIds == [wallet.id])
+    }
+
+    @Test
     func updateWalletConnectsWhenCoreSaysSo() async throws {
         let observer = PerpetualObserverMock()
         let service = try AppLifecycleService.mock(

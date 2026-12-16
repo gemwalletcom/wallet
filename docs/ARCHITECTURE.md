@@ -2015,7 +2015,7 @@ These primarily serve Core composition or native lifecycle integration. Reuse th
 | `GemScanService` | composed by `confirm` and `wallet_connect` |
 | `GemSearchService` | composed by `assets` |
 | `GemFiatService` | composed by `fiat` and `stream` |
-| `GemAssetDiscoveryService` | composed by `wallet_home` |
+| `GemAssetDiscoveryService` | composed by `app_start` and `wallet_home` |
 | `GemAvatarService` | composed by `nft` and `wallet` |
 | `GemBannerService` | composed by `app_start`, `assets` and `wallet_home` |
 | `GemAuthService` | composed by `rewards` |

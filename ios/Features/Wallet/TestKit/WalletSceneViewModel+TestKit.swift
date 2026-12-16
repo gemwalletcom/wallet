@@ -2,6 +2,7 @@
 
 import Foundation
 import GemstonePrimitivesTestKit
+import GemstoneServices
 import GemstoneServicesTestKit
 import Primitives
 import PrimitivesTestKit
@@ -13,10 +14,12 @@ public extension WalletSceneViewModel {
         wallet: Wallet = .mock(),
         db: DB? = nil,
         service: GemWalletHomeServiceMock = GemWalletHomeServiceMock(),
+        observableWalletPreferences: ObservableWalletPreferences = .mock(),
     ) -> WalletSceneViewModel {
         let model = WalletSceneViewModel(
             service: service,
             observablePreferences: .mock(),
+            observableWalletPreferences: observableWalletPreferences,
             wallet: wallet,
             isPresentingSelectedAssetInput: .constant(.none),
             isPresentingWallets: .constant(false),

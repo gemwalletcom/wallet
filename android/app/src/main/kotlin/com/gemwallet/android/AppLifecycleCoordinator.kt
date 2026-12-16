@@ -80,7 +80,11 @@ class AppLifecycleCoordinator @Inject constructor(
             getSession()
                 .distinctUntilChangedBy { it?.wallet?.id }
                 .filterNotNull()
-                .collectLatest { appStartService.setupWallet(it.wallet.toGem()).forEach(::logFailure) }
+                .collectLatest {
+                    val wallet = it.wallet.toGem()
+                    appStartService.setupWallet(wallet).forEach(::logFailure)
+                    appStartService.refreshWallet(wallet).forEach(::logFailure)
+                }
         }
     }
 

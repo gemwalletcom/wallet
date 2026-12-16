@@ -1,7 +1,7 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
-import enum Gemstone.GemServiceError
 import GemstonePrimitivesTestKit
+import GemstoneServices
 import GemstoneServicesTestKit
 import Observation
 import Primitives
@@ -34,19 +34,23 @@ struct WalletSceneViewModelTests {
         #expect(model.walletRow.name == "Renamed")
     }
 
-    @Test
-    func aFailedDiscoveryKeepsTheLoadingRowUntilALaterRefreshCompletesIt() async {
+    @Test(.timeLimit(.minutes(1)))
+    func theLoadingRowEndsWhenCoreReportsTheFirstLoadAndTheScreenNeverRefreshes() async {
         let service = GemWalletHomeServiceMock()
         service.showsLoading = true
-        service.refreshError = GemServiceError.Gateway(msg: "offline")
-        let model = WalletSceneViewModel.mock(service: service)
+        let walletPreferences = ObservableWalletPreferences.mock()
+        let model = WalletSceneViewModel.mock(service: service, observableWalletPreferences: walletPreferences)
 
-        await model.loadOnce()
+        model.loadOnce()
         #expect(model.isLoadingAssets)
+        #expect(service.refreshCount == 0)
 
-        service.refreshError = nil
         service.showsLoading = false
-        await model.load()
+        await withCheckedContinuation { changed in
+            withObservationTracking { _ = model.isLoadingAssets } onChange: { changed.resume() }
+            walletPreferences.reload()
+        }
+
         #expect(model.isLoadingAssets == false)
     }
 
@@ -61,7 +65,7 @@ struct WalletSceneViewModelTests {
         }
         let model = WalletSceneViewModel.mock(service: service)
 
-        await model.loadOnce()
+        model.loadOnce()
         #expect(model.isLoadingAssets == false)
 
         for await _ in started {
