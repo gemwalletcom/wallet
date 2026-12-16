@@ -63,4 +63,4 @@ This is a crypto wallet. Treat security-sensitive changes as high risk by defaul
 
 ## Task Completion
 
-Follow [Task Workflow](skills/task-workflow.md#4-verify-the-actual-result) for verification, both cleanup rounds, and handoff; [Quality Checks](skills/quality-checks.md) defines the required commands. Review wallet-critical changes with [Security](skills/security.md#review-checklist).
+Follow [Task Workflow](skills/task-workflow.md#4-verify-the-actual-result) for verification, both cleanup rounds, and handoff; [Quality Checks](skills/quality-checks.md) defines the required commands. Review wallet-critical changes with [Security](skills/security.md#review-checklist). A pull request shows an architecture or data-flow change as a before and after Mermaid diagram in its body.
