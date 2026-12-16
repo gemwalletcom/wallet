@@ -8,6 +8,7 @@ import protocol Gemstone.GemDeviceServiceProtocol
 import protocol Gemstone.GemPerpetualServiceProtocol
 import protocol Gemstone.GemTransactionStateServiceProtocol
 import protocol Gemstone.GemWalletSessionServiceProtocol
+import struct Gemstone.Wallet
 import GemstonePrimitives
 import GemstoneServices
 import Primitives
@@ -138,14 +139,27 @@ extension AppLifecycleService {
     }
 
     private func setupWallet() async {
+        let wallet = await currentWallet()
+        if let wallet {
+            await logFailures(appStartService.setupWallet(wallet: wallet))
+        }
+        async let session: () = streamObserverService.updateSession()
+        async let refresh: () = refreshWallet(wallet)
+        _ = await (session, refresh)
+    }
+
+    private func currentWallet() async -> Wallet? {
         do {
-            if let wallet = try await walletSessionService.getCurrentWallet() {
-                await logFailures(appStartService.setupWallet(wallet: wallet))
-            }
+            return try await walletSessionService.getCurrentWallet()
         } catch {
             debugLog("AppLifecycleService setupWallet error: \(error)")
+            return nil
         }
-        await streamObserverService.updateSession()
+    }
+
+    private func refreshWallet(_ wallet: Wallet?) async {
+        guard let wallet else { return }
+        await logFailures(appStartService.refreshWallet(wallet: wallet))
     }
 
     private func connectObservers() async {
@@ -188,7 +202,7 @@ extension AppLifecycleService {
         await updatePerpetualObserver(wallet: wallet, connect: connect && isForeground)
     }
 
-    private func updatePerpetualObserver(wallet: Wallet?, connect: Bool) async {
+    private func updatePerpetualObserver(wallet: Primitives.Wallet?, connect: Bool) async {
         if connect, let wallet {
             await perpetualObserver.setup(for: wallet)
         } else {

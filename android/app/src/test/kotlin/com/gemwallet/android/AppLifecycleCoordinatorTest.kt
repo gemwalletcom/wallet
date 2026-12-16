@@ -10,6 +10,7 @@ import com.gemwallet.android.testkit.mockWallet
 import com.wallet.core.primitives.WalletId
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -35,6 +36,7 @@ class AppLifecycleCoordinatorTest {
     private val appStartService = mockk<GemAppStartServiceInterface> {
         coEvery { run() } returns emptyList()
         coEvery { setupWallet(any()) } returns emptyList()
+        coEvery { refreshWallet(any()) } returns emptyList()
     }
 
     @Before
@@ -74,6 +76,12 @@ class AppLifecycleCoordinatorTest {
 
         coVerify(exactly = 1) { appStartService.setupWallet(first.toGem()) }
         coVerify(exactly = 1) { appStartService.setupWallet(second.toGem()) }
+        coVerifyOrder {
+            appStartService.setupWallet(first.toGem())
+            appStartService.refreshWallet(first.toGem())
+            appStartService.setupWallet(second.toGem())
+            appStartService.refreshWallet(second.toGem())
+        }
     }
 
     @Test

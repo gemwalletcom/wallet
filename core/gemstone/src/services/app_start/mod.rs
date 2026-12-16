@@ -9,6 +9,7 @@ use primitives::{Chain, Wallet};
 
 pub use model::{GemAppStartFailure, GemAppStartStep};
 
+use crate::services::asset_discovery::GemAssetDiscoveryService;
 use crate::services::assets::GemAssetsService;
 use crate::services::balance::GemBalanceService;
 use crate::services::banner::GemBannerService;
@@ -27,6 +28,7 @@ pub struct GemAppStartService {
     banners: Arc<GemBannerService>,
     assets: Arc<GemAssetsService>,
     balance: Arc<GemBalanceService>,
+    discovery: Arc<GemAssetDiscoveryService>,
     wallet_configuration: Arc<GemWalletConfigurationService>,
     wallet: Arc<GemWalletService>,
     device: Arc<GemDeviceService>,
@@ -42,6 +44,7 @@ impl GemAppStartService {
         banners: Arc<GemBannerService>,
         assets: Arc<GemAssetsService>,
         balance: Arc<GemBalanceService>,
+        discovery: Arc<GemAssetDiscoveryService>,
         wallet_configuration: Arc<GemWalletConfigurationService>,
         wallet: Arc<GemWalletService>,
         device: Arc<GemDeviceService>,
@@ -53,6 +56,7 @@ impl GemAppStartService {
             banners,
             assets,
             balance,
+            discovery,
             wallet_configuration,
             wallet,
             device,
@@ -96,6 +100,10 @@ impl GemAppStartService {
         record(&mut failures, GemAppStartStep::SetupWalletAssets, self.balance.setup_wallet(wallet.clone())).await;
         record(&mut failures, GemAppStartStep::SyncWalletConfiguration, self.wallet_configuration.sync(&wallet)).await;
         failures
+    }
+
+    pub async fn refresh_wallet(&self, wallet: Wallet) -> Vec<GemAppStartFailure> {
+        recorded(GemAppStartStep::RefreshWallet, Box::pin(self.discovery.refresh(wallet.id))).await
     }
 }
 

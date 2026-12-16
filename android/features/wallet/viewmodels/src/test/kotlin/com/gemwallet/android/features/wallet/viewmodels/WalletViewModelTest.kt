@@ -4,6 +4,7 @@ import android.util.Log
 import com.gemwallet.android.application.assets.cases.GetActiveAssetsInfo
 import com.gemwallet.android.application.assets.cases.GetWalletHomeState
 import com.gemwallet.android.application.preferences.cases.ObservablePreferences
+import com.gemwallet.android.application.preferences.cases.ObservableWalletPreferences
 import com.gemwallet.android.application.session.cases.GetSession
 import com.gemwallet.android.domains.asset.aggregates.AssetInfoDataAggregate
 import com.gemwallet.android.ext.toIdentifier
@@ -16,19 +17,18 @@ import com.gemwallet.android.testkit.mockGemWalletHomeViewState
 import com.gemwallet.android.testkit.mockSession
 import com.gemwallet.android.testkit.mockWallet
 import com.wallet.core.primitives.Chain
-import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import io.mockk.verify
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -41,7 +41,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import uniffi.gemstone.GemNftEntry
-import uniffi.gemstone.GemServiceException
 import uniffi.gemstone.GemWalletHomeServiceInterface
 import uniffi.gemstone.GemWalletHomeViewState
 
@@ -76,6 +75,10 @@ class WalletViewModelTest {
         override fun walletCollections(): StateFlow<List<GemNftEntry>> = MutableStateFlow(emptyList())
     }
     private val session = MutableStateFlow<Session?>(null)
+    private val initialLoad = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
+    private val walletPreferences = object : ObservableWalletPreferences {
+        override fun initialLoadChanges(): Flow<Unit> = initialLoad
+    }
     private val getSession = object : GetSession {
         override fun invoke(): StateFlow<Session?> = session
     }
@@ -115,77 +118,22 @@ class WalletViewModelTest {
     }
 
     @Test
-    fun `the loading row follows core's first load answer around the refresh`() = runTest(testDispatcher) {
-        val refreshStarted = CompletableDeferred<Unit>()
-        val refreshGate = CompletableDeferred<Unit>()
-        every { service.showsInitialLoading() } returnsMany listOf(true, false)
-        coEvery { service.refresh() } coAnswers {
-            refreshStarted.complete(Unit)
-            refreshGate.await()
-        }
+    fun `the loading row ends when core reports the first load and the screen never refreshes`() = runTest(testDispatcher) {
+        var loading = true
+        every { service.showsInitialLoading() } answers { loading }
         session.value = mockSession(wallet = mockWallet())
 
         val viewModel = createViewModel()
         advanceUntilIdle()
 
-        refreshStarted.await()
         assertTrue(viewModel.isLoadingAssets.value)
-        refreshGate.complete(Unit)
-        assertFalse(viewModel.isLoadingAssets.first { !it })
-        coVerify(exactly = 1) { service.refresh() }
-    }
-
-    @Test
-    fun `a wallet core has already loaded refreshes without the loading row`() = runTest(testDispatcher) {
-        val refreshStarted = CompletableDeferred<Unit>()
-        val refreshGate = CompletableDeferred<Unit>()
-        every { service.showsInitialLoading() } returns false
-        coEvery { service.refresh() } coAnswers {
-            refreshStarted.complete(Unit)
-            refreshGate.await()
-        }
-        session.value = mockSession(wallet = mockWallet())
-
-        val viewModel = createViewModel()
-        advanceUntilIdle()
-
-        refreshStarted.await()
-        assertFalse(viewModel.isLoadingAssets.value)
-        refreshGate.complete(Unit)
-    }
-
-    @Test
-    fun `the loading row ends while nfts are still loading`() = runTest(testDispatcher) {
-        val nftGate = CompletableDeferred<Unit>()
-        every { service.showsInitialLoading() } returnsMany listOf(true, false)
-        coEvery { service.refreshNfts() } coAnswers { nftGate.await() }
-        session.value = mockSession(wallet = mockWallet())
-
-        val viewModel = createViewModel()
+        loading = false
+        initialLoad.emit(Unit)
         advanceUntilIdle()
 
         assertFalse(viewModel.isLoadingAssets.value)
+        coVerify(exactly = 0) { service.refresh() }
         coVerify(exactly = 1) { service.refreshNfts() }
-        nftGate.complete(Unit)
-    }
-
-    @Test
-    fun `a failed discovery keeps the loading row until a later refresh completes it`() = runTest(testDispatcher) {
-        var discovered = false
-        every { service.showsInitialLoading() } answers { !discovered }
-        coEvery { service.refresh() } throws GemServiceException.Gateway("offline")
-        session.value = mockSession(wallet = mockWallet())
-
-        val viewModel = createViewModel()
-        advanceUntilIdle()
-
-        assertTrue(viewModel.isLoadingAssets.value)
-
-        coEvery { service.refresh() } answers { discovered = true }
-        viewModel.onRefresh()
-        advanceUntilIdle()
-
-        assertFalse(viewModel.isLoadingAssets.value)
     }
 
     @Test
@@ -210,6 +158,7 @@ class WalletViewModelTest {
         getWalletHomeState = getWalletHomeState,
         getSession = getSession,
         preferences = preferences,
+        walletPreferences = walletPreferences,
         ioDispatcher = ioDispatcher,
         context = mockk(relaxed = true),
     )

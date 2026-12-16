@@ -286,6 +286,7 @@ struct ServicesFactory {
             banners: bannerService,
             assets: assetsService,
             balance: balanceService,
+            discovery: assetDiscoveryService,
             walletConfiguration: walletConfigurationService,
             wallet: walletService,
             device: deviceService,
@@ -436,6 +437,7 @@ struct ServicesFactory {
             amountService: Gemstone.GemAmountService(stake: stakeService, preferences: preferencesService, session: walletSessionService),
             toastPresenter: toastPresenter,
             walletPreferencesService: walletPreferencesService,
+            observableWalletPreferences: ObservableWalletPreferences(walletPreferencesService: walletPreferencesService),
             signMessageService: signMessageService,
             devicePlatform: devicePlatform,
             developerService: Gemstone.GemDeveloperService(
