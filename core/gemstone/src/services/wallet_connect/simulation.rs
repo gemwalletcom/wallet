@@ -1,4 +1,5 @@
 use gem_evm::transaction::decode_calldata;
+use gem_solana::{Pubkey, VersionedTransactionExt, decode_transaction};
 use gem_sui::tx_builder::changes_address_signers;
 use gem_tron::decode_wallet_connect_contract;
 use gem_wallet_connect::WCEthereumTransaction;
@@ -15,21 +16,30 @@ pub(crate) fn sign_message_validation_warnings(chain: Chain, sign_type: &SignDig
     validate_sign_message(&input).err().into_iter().map(SimulationWarning::validation_error).collect()
 }
 
-pub(crate) fn send_transaction_validation_warnings(transaction_type: &WalletConnectTransactionType, data: &str) -> Vec<SimulationWarning> {
+pub(crate) fn send_transaction_validation_warnings(transaction_type: &WalletConnectTransactionType, data: &str, signer_address: &str) -> Vec<SimulationWarning> {
     let warning = match transaction_type {
-        WalletConnectTransactionType::Ethereum | WalletConnectTransactionType::Solana { .. } => None,
-        WalletConnectTransactionType::Sui { .. } => sui_signers_warning(data),
+        WalletConnectTransactionType::Ethereum => None,
+        WalletConnectTransactionType::Solana { .. } => solana_account_control_warning(data, signer_address),
+        WalletConnectTransactionType::Sui { .. } => sui_account_control_warning(data),
         WalletConnectTransactionType::Ton { .. } => validate_send_transaction(transaction_type, data).err().map(SimulationWarning::validation_error),
         WalletConnectTransactionType::Tron { .. } => tron_token_warning(data),
     };
     warning.into_iter().collect()
 }
 
-fn sui_signers_warning(data: &str) -> Option<SimulationWarning> {
+fn solana_account_control_warning(data: &str, signer_address: &str) -> Option<SimulationWarning> {
+    let wallet = Pubkey::from_base58(signer_address).ok()?;
+    let transaction = decode_transaction(&encoded_transaction(data)?).ok()?;
+    transaction.assigns_account(&wallet).then(SimulationWarning::account_control_change)
+}
+
+fn sui_account_control_warning(data: &str) -> Option<SimulationWarning> {
+    changes_address_signers(&encoded_transaction(data)?).ok()?.then(SimulationWarning::account_control_change)
+}
+
+fn encoded_transaction(data: &str) -> Option<String> {
     let request: serde_json::Value = serde_json::from_str(data).ok()?;
-    changes_address_signers(request.get_string("transaction").ok()?)
-        .ok()?
-        .then(|| SimulationWarning::validation_error("This transaction changes which keys can sign for your account"))
+    request.get_string("transaction").ok().map(String::from)
 }
 
 fn tron_token_warning(data: &str) -> Option<SimulationWarning> {
@@ -53,7 +63,8 @@ pub(crate) fn decode_ethereum_calldata(transaction: &WCEthereumTransaction) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gem_encoding::encode_base58;
+    use gem_encoding::{encode_base58, encode_base64};
+    use gem_solana::{AccountMeta, Instruction, TransactionBuilder, instructions::program_ids::system_program};
     use primitives::TransferDataOutputType;
 
     fn tron_call(call_token_value: u64) -> String {
@@ -88,9 +99,9 @@ mod tests {
             output_type: TransferDataOutputType::EncodedTransaction,
         };
 
-        assert_eq!(send_transaction_validation_warnings(&transaction_type, &tron_call(0)), vec![]);
+        assert_eq!(send_transaction_validation_warnings(&transaction_type, &tron_call(0), ""), vec![]);
 
-        let warnings = send_transaction_validation_warnings(&transaction_type, &tron_call(1_500));
+        let warnings = send_transaction_validation_warnings(&transaction_type, &tron_call(1_500), "");
         assert_eq!(
             warnings,
             vec![SimulationWarning::new(
@@ -110,11 +121,37 @@ mod tests {
                 serde_json::json!({ "transaction": transaction.to_string() }).to_string()
             };
 
+            assert_eq!(send_transaction_validation_warnings(&transaction_type, &request("address_alias"), ""), vec![SimulationWarning::account_control_change()]);
+            assert_eq!(send_transaction_validation_warnings(&transaction_type, &request("clock"), ""), vec![]);
+        }
+    }
+
+    #[test]
+    fn test_a_solana_transaction_assigning_the_wallet_to_a_program_is_a_critical_warning() {
+        let wallet = Pubkey::new([1; 32]);
+        let new_account = Pubkey::new([2; 32]);
+        let request = |account: Pubkey| {
+            let mut builder = TransactionBuilder::new(wallet, [7; 32]);
+            builder.add_instruction(Instruction {
+                program_id: system_program(),
+                accounts: vec![AccountMeta::new_signer_writable(account)],
+                data: [vec![1, 0, 0, 0], vec![9; 32]].concat(),
+            });
+            serde_json::json!({ "transaction": encode_base64(&builder.build().unwrap().serialize().unwrap()) }).to_string()
+        };
+
+        for output_type in [TransferDataOutputType::EncodedTransaction, TransferDataOutputType::Signature] {
+            let transaction_type = WalletConnectTransactionType::Solana { output_type };
+
             assert_eq!(
-                send_transaction_validation_warnings(&transaction_type, &request("address_alias")),
-                vec![SimulationWarning::validation_error("This transaction changes which keys can sign for your account")]
+                send_transaction_validation_warnings(&transaction_type, &request(wallet), &wallet.to_base58()),
+                vec![SimulationWarning::account_control_change()]
             );
-            assert_eq!(send_transaction_validation_warnings(&transaction_type, &request("clock")), vec![]);
+            assert_eq!(
+                send_transaction_validation_warnings(&transaction_type, &request(new_account), &wallet.to_base58()),
+                vec![],
+                "a dapp may assign an account it creates"
+            );
         }
     }
 

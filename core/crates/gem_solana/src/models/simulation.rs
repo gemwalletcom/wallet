@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use crate::models::token::TokenBalance;
+use crate::models::{AccountData, token::TokenBalance};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -13,4 +13,5 @@ pub struct SimulateTransactionResult {
     pub pre_token_balances: Option<Vec<TokenBalance>>,
     pub post_token_balances: Option<Vec<TokenBalance>>,
     pub units_consumed: Option<u64>,
+    pub accounts: Option<Vec<Option<AccountData>>>,
 }

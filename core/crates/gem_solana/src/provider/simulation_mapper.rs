@@ -1,10 +1,11 @@
 use std::collections::{HashMap, HashSet};
 
 use num_bigint::BigInt;
-use primitives::{Asset, AssetId, Chain, SimulationBalanceChange, SimulationHeader, SimulationResult, SimulationWarning};
+use primitives::{AddressStatus, Asset, AssetId, Chain, SimulationBalanceChange, SimulationHeader, SimulationResult, SimulationWarning};
 use serde_json::Value;
 
 use crate::models::{SimulateTransactionResult, TokenBalance};
+use crate::provider::address_mapper::map_address_status;
 
 pub fn map_simulation_result(account_keys: &[String], signer_addresses: &HashSet<String>, simulation: SimulateTransactionResult) -> SimulationResult {
     if let Some(err) = simulation.err {
@@ -20,8 +21,11 @@ pub fn map_simulation_result(account_keys: &[String], signer_addresses: &HashSet
         &simulation.post_token_balances.unwrap_or_default(),
     );
     let header = outgoing_token_header(&balance_changes);
+    let accounts = simulation.accounts.unwrap_or_default();
+    let changes_control = accounts.iter().any(|account| map_address_status(account.as_ref()).contains(&AddressStatus::ExternallyControlled));
 
     SimulationResult {
+        warnings: changes_control.then(SimulationWarning::account_control_change).into_iter().collect(),
         balance_changes,
         header,
         ..Default::default()
@@ -109,6 +113,7 @@ fn signer_asset_values(account_keys: &[String], signer_addresses: &HashSet<Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::AccountData;
     use num_bigint::BigUint;
     use primitives::asset_constants::{SOLANA_USDC_ASSET_ID, SOLANA_USDC_TOKEN_ID};
     use primitives::{SimulationSeverity, SimulationWarningType};
@@ -144,6 +149,7 @@ mod tests {
                 pre_token_balances: Some(vec![TokenBalance::mock(SOLANA_USDC_TOKEN_ID, "wallet", 20_000_000)]),
                 post_token_balances: Some(vec![TokenBalance::mock(SOLANA_USDC_TOKEN_ID, "wallet", 1_000_000)]),
                 units_consumed: None,
+                accounts: None,
             },
         );
 
@@ -251,6 +257,34 @@ mod tests {
     }
 
     #[test]
+    fn test_map_simulation_result_warns_when_the_wallet_ends_up_owned_by_a_program() {
+        let warnings = |account: Option<AccountData>| {
+            map_simulation_result(
+                &["wallet".to_string()],
+                &HashSet::from(["wallet".to_string()]),
+                SimulateTransactionResult {
+                    err: None,
+                    pre_balances: vec![1_000_000_000],
+                    post_balances: vec![999_995_000],
+                    pre_token_balances: None,
+                    post_token_balances: None,
+                    units_consumed: None,
+                    accounts: Some(vec![account]),
+                },
+            )
+            .warnings
+        };
+        let assigned = AccountData {
+            owner: "9G4pPipvCwQkf2X3CtFFJgK88vdN43EoKn7Kf8wxjKa".to_string(),
+            ..AccountData::mock()
+        };
+
+        assert_eq!(warnings(Some(assigned)), vec![SimulationWarning::account_control_change()]);
+        assert_eq!(warnings(Some(AccountData::mock())), vec![]);
+        assert_eq!(warnings(None), vec![], "an emptied wallet has no account left to own");
+    }
+
+    #[test]
     fn test_map_simulation_result_returns_validation_warning_for_failed_simulation() {
         let result = map_simulation_result(
             &[],
@@ -262,6 +296,7 @@ mod tests {
                 pre_token_balances: None,
                 post_token_balances: None,
                 units_consumed: None,
+                accounts: None,
             },
         );
 

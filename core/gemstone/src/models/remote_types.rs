@@ -632,6 +632,7 @@ pub enum SimulationWarningType {
     NftCollectionApproval(primitives::AssetId),
     PermitApproval(SimulationWarningApproval),
     PermitBatchApproval(Option<GemBigInt>),
+    AccountControlChange,
     ValidationError,
 }
 
