@@ -2,6 +2,7 @@
 
 import ConnectionStatusService
 import Foundation
+import protocol Gemstone.GemAppStartServiceProtocol
 import protocol Gemstone.GemDeviceServiceProtocol
 import protocol Gemstone.GemPerpetualServiceProtocol
 import protocol Gemstone.GemTransactionStateServiceProtocol
@@ -15,6 +16,7 @@ import SwiftUI
 import WalletConnectorService
 
 public actor AppLifecycleService: Sendable {
+    private let appStartService: any GemAppStartServiceProtocol
     private let walletConnector: any WalletConnectorServiceable
     private let connectionStatusObserver: ConnectionStatusObserver
     private let deviceService: any GemDeviceServiceProtocol
@@ -24,8 +26,11 @@ public actor AppLifecycleService: Sendable {
     private let perpetualObserver: any PerpetualObservable
     private let walletSessionService: any GemWalletSessionServiceProtocol
     private let transactionStateService: any GemTransactionStateServiceProtocol
+    private var scenePhase: ScenePhase?
+    private var isForeground = false
 
     public init(
+        appStartService: any GemAppStartServiceProtocol,
         walletConnector: any WalletConnectorServiceable,
         connectionStatusObserver: ConnectionStatusObserver,
         deviceService: any GemDeviceServiceProtocol,
@@ -36,6 +41,7 @@ public actor AppLifecycleService: Sendable {
         walletSessionService: any GemWalletSessionServiceProtocol,
         transactionStateService: any GemTransactionStateServiceProtocol,
     ) {
+        self.appStartService = appStartService
         self.walletConnector = walletConnector
         self.connectionStatusObserver = connectionStatusObserver
         self.deviceService = deviceService
@@ -47,36 +53,35 @@ public actor AppLifecycleService: Sendable {
         self.transactionStateService = transactionStateService
     }
 
-    public func setup() async {
-        async let walletConnect: () = setupWalletConnect()
-        async let device: () = setupDeviceObserver()
-        async let observers: () = connectObservers()
-
-        _ = await (walletConnect, device, observers)
+    public nonisolated func launch() {
+        Task.detached(priority: .userInitiated) { await self.start() }
+        Task.detached(priority: .utility) { await self.setupDeviceObserver() }
+        Task.detached(priority: .utility) { [appStartService] in
+            for failure in await appStartService.run() {
+                debugLog("app start \(failure.step) failed: \(failure.message)")
+            }
+        }
     }
 
-    public func updateWalletConnections() async {
+    public func updateWallet() async {
         async let perpetual: () = syncPerpetual()
-        async let stream: () = streamObserverService.updateSession()
-        _ = await (perpetual, stream)
+        async let wallet: () = setupWallet()
+        _ = await (perpetual, wallet)
     }
 
     public func updatePerpetualConnection() async {
         await syncPerpetual()
     }
 
-    public func updateStreamSession() async {
-        await streamObserverService.updateSession()
-    }
-
     public func onScenePhase(_ phase: ScenePhase) async {
+        scenePhase = phase
         switch phase {
         case .active:
             debugLog("AppLifecycleService: App active — connecting observers")
-            await connectObservers()
+            await enterForeground()
         case .background:
             debugLog("AppLifecycleService: App background — disconnecting observers")
-            await disconnectObservers()
+            await enterBackground()
         case .inactive:
             debugLog("AppLifecycleService: App inactive")
         @unknown default:
@@ -85,20 +90,17 @@ public actor AppLifecycleService: Sendable {
     }
 }
 
-// MARK: - Private
+// MARK: - Internal
 
 extension AppLifecycleService {
-    private func setupWalletConnect() async {
-        do {
-            if try await walletConnector.hasSessions() {
-                try await walletConnector.setup()
-            }
-        } catch {
-            debugLog("AppLifecycleService setupWalletConnect error: \(error)")
-        }
+    func start() async {
+        await ensureCurrentWallet()
+        async let foreground: () = enterForeground()
+        async let wallet: () = setupWallet()
+        _ = await (foreground, wallet)
     }
 
-    private func setupDeviceObserver() async {
+    func setupDeviceObserver() async {
         do {
             for try await _ in subscriptionsObserver.observe().dropFirst() {
                 do {
@@ -110,6 +112,43 @@ extension AppLifecycleService {
         } catch {
             debugLog("AppLifecycleService setupDeviceObserver error: \(error)")
         }
+    }
+}
+
+// MARK: - Private
+
+extension AppLifecycleService {
+    private func enterForeground() async {
+        guard scenePhase != .background, !isForeground else { return }
+        isForeground = true
+        await connectObservers()
+    }
+
+    private func enterBackground() async {
+        guard isForeground else { return }
+        isForeground = false
+        await disconnectObservers()
+    }
+
+    private func ensureCurrentWallet() async {
+        do {
+            _ = try await walletSessionService.ensureCurrentWallet()
+        } catch {
+            debugLog("AppLifecycleService current wallet recovery failed: \(error)")
+        }
+    }
+
+    private func setupWallet() async {
+        do {
+            if let wallet = try await walletSessionService.getCurrentWallet() {
+                for failure in await appStartService.setupWallet(wallet: wallet) {
+                    debugLog("wallet start \(failure.step) failed: \(failure.message)")
+                }
+            }
+        } catch {
+            debugLog("AppLifecycleService setupWallet error: \(error)")
+        }
+        await streamObserverService.updateSession()
     }
 
     private func connectObservers() async {
@@ -123,6 +162,9 @@ extension AppLifecycleService {
 
     private func connectWalletConnect() async {
         do {
+            if try await walletConnector.hasSessions() {
+                try await walletConnector.setup()
+            }
             try await walletConnector.connect()
         } catch {
             debugLog("AppLifecycleService walletConnect connect error: \(error)")
@@ -146,7 +188,7 @@ extension AppLifecycleService {
             debugLog("AppLifecycleService perpetual enablement error: \(error)")
             connect = false
         }
-        await updatePerpetualObserver(wallet: wallet, connect: connect)
+        await updatePerpetualObserver(wallet: wallet, connect: connect && isForeground)
     }
 
     private func updatePerpetualObserver(wallet: Wallet?, connect: Bool) async {

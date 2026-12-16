@@ -359,6 +359,7 @@ struct ServicesFactory {
         )
 
         let appLifecycleService = AppLifecycleService(
+            appStartService: appStartService,
             walletConnector: walletConnector,
             connectionStatusObserver: connectionStatusObserver,
             deviceService: deviceService,
@@ -473,7 +474,6 @@ struct ServicesFactory {
             appUpdateService: appUpdateService,
             rateService: rateService,
             onstartService: onStartService,
-            appStartService: appStartService,
             notificationsService: notificationsService,
             walletConnectorPresenter: walletConnectorPresenter,
             toastPresenter: toastPresenter,

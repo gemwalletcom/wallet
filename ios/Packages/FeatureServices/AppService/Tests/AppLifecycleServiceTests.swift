@@ -11,7 +11,10 @@ import Primitives
 import PrimitivesTestKit
 import Store
 import StoreTestKit
+import StreamServiceTestKit
 import Testing
+import WalletConnectorServiceTestKit
+import WebSocketClientTestKit
 
 struct AppLifecycleServiceTests {
     private let wallet = Wallet.mock(accounts: [.mock(chain: .hyperliquid)])
@@ -22,7 +25,7 @@ struct AppLifecycleServiceTests {
         let synchronized = AsyncStream<Void>.makeStream()
         let device = GemDeviceServiceMock(syncError: AnyError("offline"), onSynchronize: { synchronized.continuation.yield(()) })
         let service = AppLifecycleService.mock(deviceService: device, subscriptionsObserver: SubscriptionsObserver(db: db.dbPool))
-        let running = Task { await service.setup() }
+        let running = Task { await service.setupDeviceObserver() }
         let store = WalletStore(db: db)
         let changes = Task {
             for index in 0 ... .max where !Task.isCancelled {
@@ -41,20 +44,21 @@ struct AppLifecycleServiceTests {
     }
 
     @Test
-    func updateWalletConnectionsConnectsWhenCoreSaysSo() async throws {
+    func updateWalletConnectsWhenCoreSaysSo() async throws {
         let observer = PerpetualObserverMock()
         let service = try AppLifecycleService.mock(
             hyperliquidObserverService: observer,
             walletSessionService: GemWalletSessionService.mock(wallet: wallet),
         )
+        await service.onScenePhase(.active)
 
-        await service.updateWalletConnections()
+        await service.updateWallet()
 
         #expect(await observer.isConnected == true)
     }
 
     @Test
-    func updateWalletConnectionsSkipsWhenCoreDeclines() async throws {
+    func updateWalletSkipsWhenCoreDeclines() async throws {
         let observer = PerpetualObserverMock()
         let perpetuals = GemPerpetualServiceMock()
         let service = try AppLifecycleService.mock(
@@ -63,14 +67,15 @@ struct AppLifecycleServiceTests {
             walletSessionService: GemWalletSessionService.mock(wallet: wallet),
         )
         perpetuals.connects = false
+        await service.onScenePhase(.active)
 
-        await service.updateWalletConnections()
+        await service.updateWallet()
 
         #expect(await observer.isConnected == false)
     }
 
     @Test
-    func updateWalletConnectionsDisconnectsWhenCoreStopsConnecting() async throws {
+    func updateWalletDisconnectsWhenCoreStopsConnecting() async throws {
         let observer = PerpetualObserverMock()
         let perpetuals = GemPerpetualServiceMock()
         let service = try AppLifecycleService.mock(
@@ -78,10 +83,10 @@ struct AppLifecycleServiceTests {
             perpetualService: perpetuals,
             walletSessionService: GemWalletSessionService.mock(wallet: wallet),
         )
-        await service.updateWalletConnections()
+        await service.onScenePhase(.active)
 
         perpetuals.connects = false
-        await service.updateWalletConnections()
+        await service.updateWallet()
 
         #expect(await observer.isConnected == false)
     }
@@ -95,7 +100,7 @@ struct AppLifecycleServiceTests {
             perpetualService: perpetuals,
             walletSessionService: GemWalletSessionService.mock(wallet: wallet),
         )
-        await service.updatePerpetualConnection()
+        await service.onScenePhase(.active)
 
         perpetuals.enablementError = AnyError("disk")
         await service.updatePerpetualConnection()
@@ -104,14 +109,14 @@ struct AppLifecycleServiceTests {
     }
 
     @Test
-    func updateWalletConnectionsDisconnectsWhenNoCurrentWallet() async throws {
+    func updateWalletDisconnectsWhenNoCurrentWallet() async throws {
         let observer = PerpetualObserverMock()
         let session = try GemWalletSessionService.mock(wallet: wallet)
         let service = AppLifecycleService.mock(hyperliquidObserverService: observer, walletSessionService: session)
-        await service.updateWalletConnections()
+        await service.onScenePhase(.active)
 
         try session.setCurrentWalletId(walletId: nil)
-        await service.updateWalletConnections()
+        await service.updateWallet()
 
         #expect(await observer.isConnected == false)
     }
@@ -125,7 +130,7 @@ struct AppLifecycleServiceTests {
             perpetualService: perpetuals,
             walletSessionService: GemWalletSessionService.mock(wallet: wallet),
         )
-        await service.updateWalletConnections()
+        await service.onScenePhase(.active)
 
         perpetuals.isPerpetualEnabled = false
         await service.updatePerpetualConnection()
@@ -157,16 +162,119 @@ struct AppLifecycleServiceTests {
     }
 
     @Test
-    func updateWalletConnectionsLoadsMarketsThatWereNeverSynced() async throws {
+    func updateWalletLoadsMarketsThatWereNeverSynced() async throws {
         let perpetuals = GemPerpetualServiceMock()
         let service = try AppLifecycleService.mock(
             perpetualService: perpetuals,
             walletSessionService: GemWalletSessionService.mock(wallet: wallet),
         )
 
-        await service.updateWalletConnections()
+        await service.updateWallet()
 
         #expect(perpetuals.syncMarketsCount == 1, "a wallet switch loads markets that were never synced")
         #expect(perpetuals.clearMarketsCount == 0)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func startConnectsBeforeTheSceneIsActive() async throws {
+        let opens = AsyncStream<Void>.makeStream()
+        let observer = PerpetualObserverMock()
+        let walletConnector = WalletConnectorServiceMock(hasSessions: true)
+        let service = try AppLifecycleService.mock(
+            walletConnector: walletConnector,
+            streamObserverService: .mock(webSocket: WebSocketConnectionMock(onConnect: { opens.continuation.yield(()) })),
+            hyperliquidObserverService: observer,
+            walletSessionService: GemWalletSessionService.mock(wallet: wallet),
+        )
+
+        await service.start()
+
+        var connections = opens.stream.makeAsyncIterator()
+        _ = await connections.next()
+        #expect(await walletConnector.isSetup)
+        #expect(await observer.isConnected)
+        await service.onScenePhase(.background)
+    }
+
+    @Test
+    func startSetsUpTheCurrentWallet() async throws {
+        let appStart = GemAppStartServiceMock()
+        let service = try AppLifecycleService.mock(
+            appStartService: appStart,
+            walletSessionService: GemWalletSessionService.mock(wallet: wallet),
+        )
+
+        await service.start()
+
+        #expect(await appStart.setupWalletIds == [wallet.id])
+        await service.onScenePhase(.background)
+    }
+
+    @Test
+    func startStaysDisconnectedWhenTheAppIsInBackground() async throws {
+        let observer = PerpetualObserverMock()
+        let walletConnector = WalletConnectorServiceMock(hasSessions: true)
+        let transactions = GemTransactionStateServiceMock()
+        let service = try AppLifecycleService.mock(
+            walletConnector: walletConnector,
+            hyperliquidObserverService: observer,
+            walletSessionService: GemWalletSessionService.mock(wallet: wallet),
+            transactionStateService: transactions,
+        )
+
+        await service.onScenePhase(.background)
+        await service.start()
+
+        #expect(transactions.trackPendingCalls == 0)
+        #expect(await walletConnector.isSetup == false)
+        #expect(await observer.isConnected == false)
+    }
+
+    @Test
+    func activeAfterStartConnectsOnce() async {
+        let transactions = GemTransactionStateServiceMock()
+        let service = AppLifecycleService.mock(transactionStateService: transactions)
+
+        await service.start()
+        await service.onScenePhase(.inactive)
+        await service.onScenePhase(.active)
+
+        #expect(transactions.trackPendingCalls == 1)
+        await service.onScenePhase(.background)
+    }
+
+    @Test
+    func foregroundAfterBackgroundReconnects() async throws {
+        let observer = PerpetualObserverMock()
+        let transactions = GemTransactionStateServiceMock()
+        let service = try AppLifecycleService.mock(
+            hyperliquidObserverService: observer,
+            walletSessionService: GemWalletSessionService.mock(wallet: wallet),
+            transactionStateService: transactions,
+        )
+        await service.start()
+
+        await service.onScenePhase(.background)
+        #expect(await observer.isConnected == false)
+        await service.onScenePhase(.active)
+
+        #expect(transactions.trackPendingCalls == 2)
+        #expect(await observer.isConnected)
+        await service.onScenePhase(.background)
+    }
+
+    @Test
+    func updateWalletKeepsPerpetualDisconnectedInBackground() async throws {
+        let observer = PerpetualObserverMock()
+        let service = try AppLifecycleService.mock(
+            hyperliquidObserverService: observer,
+            walletSessionService: GemWalletSessionService.mock(wallet: wallet),
+        )
+        await service.onScenePhase(.active)
+        await service.onScenePhase(.background)
+
+        await service.updateWallet()
+
+        #expect(await observer.isConnected == false)
     }
 }

@@ -154,6 +154,7 @@ let package = Package(
                 "AppServiceTestKit",
                 "StreamService",
                 "StreamServiceTestKit",
+                "WalletConnectorServiceTestKit",
                 .product(name: "WebSocketClientTestKit", package: "WebSocketClient"),
                 .product(name: "GemstoneServices", package: "GemstoneServices"),
                 .product(name: "GemstoneServicesTestKit", package: "GemstoneServices"),

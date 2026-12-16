@@ -222,9 +222,13 @@ private func loadedPhase(state: GemLoadState, hasRows: Bool, kind: GemEmptyState
 }
 
 public final class GemTransactionStateServiceMock: GemTransactionStateServiceProtocol, @unchecked Sendable {
+    public private(set) var trackPendingCalls = 0
+
     public init() {}
 
-    public func trackPending() async throws {}
+    public func trackPending() async throws {
+        trackPendingCalls += 1
+    }
 
     public func track(walletId _: Gemstone.WalletId, transactions _: [Gemstone.Transaction]) async throws {}
 

@@ -74,7 +74,6 @@ struct RootScene: View {
         .lockWindow(model.lockWindow)
         .onChange(
             of: model.currentWalletId,
-            initial: true,
             model.onChangeWalletId,
         )
         .toast(
