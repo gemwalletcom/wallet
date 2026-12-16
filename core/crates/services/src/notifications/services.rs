@@ -4,7 +4,7 @@ use std::sync::Arc;
 use cacher::CacherClient;
 use chain_providers::ChainProviders;
 use config_keys::ConfigKey;
-use pusher::{PushProvider, PusherClient};
+use pusher::{PushProvider, PusherClient, PusherConfig};
 use settings::service_user_agent;
 use streamer::{ShutdownReceiver, StreamProducer, StreamProducerQueue};
 
@@ -45,7 +45,11 @@ impl AlerterJobs {
 
 impl Services {
     pub fn pusher(&self) -> Arc<dyn PushProvider> {
-        Arc::new(PusherClient::new(self.settings.pusher.url.clone(), self.settings.pusher.ios.topic.clone()))
+        Arc::new(PusherClient::new(PusherConfig {
+            url: self.settings.pusher.url.clone(),
+            topic: self.settings.pusher.ios.topic.clone(),
+            enabled: self.settings.pusher.enabled,
+        }))
     }
 
     pub fn notifications(&self) -> NotificationsClient {

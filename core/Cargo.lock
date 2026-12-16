@@ -3904,6 +3904,7 @@ dependencies = [
  "primitives",
  "push_notification",
  "serde",
+ "tokio",
 ]
 
 [[package]]
