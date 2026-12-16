@@ -149,10 +149,8 @@ impl GemBalanceService {
         let disabled = missing(disabled, stored_ids);
         self.add_balances(wallet.id.clone(), enabled.clone(), true).await?;
         self.add_balances(wallet.id.clone(), disabled, false).await?;
-        if wallet_rules::is_new_wallet(&wallet.source, has_synced) {
+        if wallet_rules::is_new_wallet(&wallet.source, has_synced) || !enabled.is_empty() {
             let _ = self.stream.resubscribe().await;
-        } else {
-            let _ = self.refresh_enabled_assets(wallet.id, enabled).await;
         }
         Ok(())
     }
@@ -380,7 +378,7 @@ mod tests {
     }
 
     #[test]
-    fn test_setup_of_a_created_wallet_adds_its_balances_without_asking_the_chains() {
+    fn test_setup_adds_balances_without_asking_the_chains() {
         block_on(async {
             let imported = Wallet::mock_with_chains(&[Chain::Ethereum]);
             let created = Wallet {
@@ -403,7 +401,7 @@ mod tests {
                 "a created wallet still gets its default rows"
             );
             assert!(created_kit.provider.requested_paths().is_empty(), "a created wallet has nothing to fetch yet");
-            assert!(!imported_kit.provider.requested_paths().is_empty(), "an imported wallet asks the chains for what it holds");
+            assert!(imported_kit.provider.requested_paths().is_empty(), "an imported wallet is fetched by the wallet refresh that follows setup");
         });
     }
 

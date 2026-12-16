@@ -19,6 +19,7 @@ import okhttp3.OkHttpClient
 import uniffi.gemstone.AlienProvider
 import uniffi.gemstone.GemAppStartService
 import uniffi.gemstone.GemAppStartServiceInterface
+import uniffi.gemstone.GemAssetDiscoveryService
 import uniffi.gemstone.GemAssetsService
 import uniffi.gemstone.GemAuthService
 import uniffi.gemstone.GemBalanceService
@@ -131,12 +132,13 @@ object GatewayModule {
         bannerService: GemBannerService,
         assetsService: GemAssetsService,
         balanceService: GemBalanceService,
+        discoveryService: GemAssetDiscoveryService,
         walletConfigurationService: GemWalletConfigurationService,
         walletService: GemWalletService,
         deviceService: GemDeviceService,
         supportService: GemSupportService,
         nodeService: GemNodeService,
-    ): GemAppStartService = GemAppStartService(configService, bannerService, assetsService, balanceService, walletConfigurationService, walletService, deviceService, supportService, nodeService)
+    ): GemAppStartService = GemAppStartService(configService, bannerService, assetsService, balanceService, discoveryService, walletConfigurationService, walletService, deviceService, supportService, nodeService)
 
     @Provides
     fun provideGemAppStartServiceInterface(service: GemAppStartService): GemAppStartServiceInterface = service

@@ -116,7 +116,7 @@ public struct WalletScene: View {
             await model.load()
         }
         .taskOnce {
-            Task { await model.loadOnce() }
+            model.loadOnce()
         }
     }
 }
