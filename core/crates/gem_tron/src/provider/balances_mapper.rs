@@ -1,10 +1,14 @@
 use std::error::Error;
 
+use gem_evm::{
+    contracts::IERC20,
+    multicall3::{IMulticall3, decode_call3_return},
+    u256::u256_to_biguint,
+};
 use num_bigint::BigUint;
 use primitives::{
     AssetBalance, AssetId, Chain, Resource,
     asset_balance::{Balance, BalanceMetadata},
-    decode_hex,
 };
 
 use crate::models::{TronAccount, TronAccountUsage, TronReward};
@@ -30,11 +34,18 @@ fn frozen_resources(account: &TronAccount) -> (BigUint, BigUint) {
     (BigUint::from(bandwidth), BigUint::from(energy))
 }
 
-pub fn map_token_balance(balance_hex: &str, asset_id: AssetId) -> Result<AssetBalance, Box<dyn Error + Sync + Send>> {
-    let balance_bytes = decode_hex(balance_hex).map_err(|error| format!("Failed to parse hex balance: {error}"))?;
-    let balance = BigUint::from_bytes_be(&balance_bytes);
-
-    Ok(AssetBalance::new(asset_id, balance))
+pub fn map_token_balances(token_ids: Vec<String>, results: Vec<IMulticall3::Result>) -> Result<Vec<AssetBalance>, Box<dyn Error + Sync + Send>> {
+    if token_ids.len() != results.len() {
+        return Err(format!("Tron multicall returned {} results for {} tokens", results.len(), token_ids.len()).into());
+    }
+    Ok(token_ids
+        .into_iter()
+        .zip(results)
+        .filter_map(|(token_id, result)| {
+            let balance = decode_call3_return::<IERC20::balanceOfCall>(&result).ok()?;
+            Some(AssetBalance::new(AssetId::from(Chain::Tron, Some(token_id)), u256_to_biguint(&balance)))
+        })
+        .collect())
 }
 
 pub fn map_metadata_from_usage(usage: &TronAccountUsage, votes: u32) -> BalanceMetadata {
@@ -95,7 +106,11 @@ fn new_stake_balance(frozen: BigUint, locked: BigUint, staked: BigUint, pending:
 mod tests {
     use super::*;
     use crate::models::{TriggerConstantContractResponse, TronAccount, TronFrozen, TronReward, TronUnfrozen, TronVote};
-    use primitives::{AssetId, Chain, asset_constants::TRON_USDT_ASSET_ID};
+    use alloy_sol_types::SolCall;
+    use primitives::{
+        AssetId, Chain,
+        asset_constants::{TRON_USDT_ASSET_ID, TRON_USDT_TOKEN_ID},
+    };
     use serde_json;
 
     #[test]
@@ -108,30 +123,13 @@ mod tests {
     }
 
     #[test]
-    fn test_map_token_balance_with_real_payload() {
-        let response: TriggerConstantContractResponse = serde_json::from_str(include_str!("../../testdata/balance_token.json")).unwrap();
-        let asset_id: AssetId = TRON_USDT_ASSET_ID.clone();
-        let balance = map_token_balance(&response.constant_result[0], asset_id.clone()).unwrap();
+    fn test_map_token_balances_skips_failed_calls() {
+        let response: TriggerConstantContractResponse = serde_json::from_str(include_str!("../../testdata/trigger_constant_contract_multicall_balances.json")).unwrap();
+        let results = IMulticall3::aggregate3Call::abi_decode_returns(&primitives::decode_hex(response.get_constant_result().unwrap()).unwrap()).unwrap();
+        let token_ids = vec![TRON_USDT_TOKEN_ID.to_string(), "TKzxdSv2FZKQrEqkKVgp5DcwEXBEKMg2Ax".to_string(), "TWd4WrZ9wn84f5x1hZhL4DHvk738ns5jwb".to_string()];
 
-        assert_eq!(balance.asset_id, asset_id);
-        assert_eq!(balance.balance.available, BigUint::from(136389002_u64));
-    }
-
-    #[test]
-    fn test_map_token_balance_edge_cases() {
-        let asset_id: AssetId = TRON_USDT_ASSET_ID.clone();
-
-        let balance = map_token_balance("", asset_id.clone()).unwrap();
-        assert_eq!(balance.balance.available, BigUint::from(0u32));
-
-        let balance = map_token_balance("0x", asset_id.clone()).unwrap();
-        assert_eq!(balance.balance.available, BigUint::from(0u32));
-
-        let balance = map_token_balance("0x0", asset_id.clone()).unwrap();
-        assert_eq!(balance.balance.available, BigUint::from(0u32));
-
-        let balance = map_token_balance("0x821218a", asset_id).unwrap();
-        assert_eq!(balance.balance.available, BigUint::from(136389002_u64));
+        assert_eq!(map_token_balances(token_ids, results.clone()).unwrap(), vec![AssetBalance::new(TRON_USDT_ASSET_ID.clone(), BigUint::from(310269833002037_u64))]);
+        assert!(map_token_balances(vec![TRON_USDT_TOKEN_ID.to_string()], results).is_err());
     }
 
     #[test]

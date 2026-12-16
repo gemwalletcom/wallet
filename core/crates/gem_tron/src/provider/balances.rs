@@ -1,6 +1,8 @@
+use alloy_sol_types::SolCall;
 use async_trait::async_trait;
 use chain_traits::ChainBalances;
-use futures::future::join_all;
+use futures::future::try_join_all;
+use gem_evm::{contracts::IERC20, multicall3::IMulticall3};
 use std::error::Error;
 
 use gem_client::Client;
@@ -9,10 +11,10 @@ use primitives::{AssetBalance, AssetId, Chain, asset_balance::BalanceMetadata};
 
 use crate::{
     address::TronAddress,
-    models::TronRpcError,
-    provider::balances_mapper::{map_balance_staking, map_coin_balance, map_token_balance},
+    provider::balances_mapper::{map_balance_staking, map_coin_balance, map_token_balances},
     rpc::{
         TronAccountProvider, TronProvider,
+        constants::{MULTICALL3_CALLS_LIMIT, MULTICALL3_CONTRACT},
         trongrid::{client::TronGridClient, mapper::TronGridMapper, model::TronGridAccount},
     },
 };
@@ -25,24 +27,28 @@ impl<C: Client> ChainBalances for TronProvider<C> {
     }
 
     async fn get_balance_tokens(&self, address: String, token_ids: Vec<String>) -> Result<Vec<AssetBalance>, Box<dyn Error + Sync + Send>> {
-        let parameter = TronAddress::parse(&address)?.abi_address_parameter();
-
-        let futures: Vec<_> = token_ids
+        let call_data = IERC20::balanceOfCall {
+            account: TronAddress::parse(&address)?.into(),
+        }
+        .abi_encode();
+        let (token_ids, calls): (Vec<String>, Vec<IMulticall3::Call3>) = token_ids
             .into_iter()
-            .map(|token_id| {
-                let parameter = parameter.clone();
-                async move {
-                    let response = match self.trigger_constant_contract(&token_id, "balanceOf(address)", &parameter).await {
-                        Ok(response) => response,
-                        Err(error) if error.downcast_ref::<TronRpcError>().is_some() => return Ok(None),
-                        Err(error) => return Err(error),
-                    };
-                    let asset_id = AssetId::from(self.get_chain(), Some(token_id));
-                    map_token_balance(response.get_constant_result()?, asset_id).map(Some)
-                }
+            .filter_map(|token_id| {
+                let call = IMulticall3::Call3 {
+                    target: TronAddress::parse(&token_id).ok()?.into(),
+                    allowFailure: true,
+                    callData: call_data.clone().into(),
+                };
+                Some((token_id, call))
             })
-            .collect();
-        Ok(join_all(futures).await.into_iter().collect::<Result<Vec<_>, _>>()?.into_iter().flatten().collect())
+            .unzip();
+        let results = try_join_all(
+            calls
+                .chunks(MULTICALL3_CALLS_LIMIT)
+                .map(|calls| async move { self.call_contract(MULTICALL3_CONTRACT, &IMulticall3::aggregate3Call { calls: calls.to_vec() }).await }),
+        )
+        .await?;
+        map_token_balances(token_ids, results.into_iter().flatten().collect())
     }
 
     async fn get_balance_staking(&self, address: String) -> Result<Option<AssetBalance>, Box<dyn Error + Sync + Send>> {
@@ -79,22 +85,30 @@ mod tests {
     use crate::rpc::TronClient;
     use gem_client::testkit::MockClient;
     use primitives::asset_constants::TRON_USDT_TOKEN_ID;
+    use std::sync::{Arc, Mutex};
 
     #[tokio::test]
-    async fn test_get_balance_tokens_skips_reverted_contract() {
-        let reverted = "TKzxdSv2FZKQrEqkKVgp5DcwEXBEKMg2Ax";
-        let client = MockClient::new().with_post(move |_, body| match String::from_utf8_lossy(body).contains(reverted) {
-            true => Ok(include_bytes!("../../testdata/trigger_constant_contract_reverted.json").to_vec()),
-            false => Ok(include_bytes!("../../testdata/balance_token.json").to_vec()),
+    async fn test_get_balance_tokens_reads_every_token_in_one_multicall() {
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let recorded = requests.clone();
+        let client = MockClient::new().with_post(move |_, body| {
+            recorded.lock().unwrap().push(String::from_utf8_lossy(body).to_string());
+            Ok(include_bytes!("../../testdata/trigger_constant_contract_multicall_balances.json").to_vec())
         });
         let provider = TronProvider::new_rpc_only(TronClient::new(client));
+        let token_ids = vec![
+            TRON_USDT_TOKEN_ID.to_string(),
+            "TKzxdSv2FZKQrEqkKVgp5DcwEXBEKMg2Ax".to_string(),
+            "invalid".to_string(),
+            "TWd4WrZ9wn84f5x1hZhL4DHvk738ns5jwb".to_string(),
+        ];
 
-        let balances = provider
-            .get_balance_tokens("TFdTEn9dJuqh351y8fyJ3eMmghFsZNwakb".to_string(), vec![TRON_USDT_TOKEN_ID.to_string(), reverted.to_string()])
-            .await
-            .unwrap();
+        let balances = provider.get_balance_tokens("TWd4WrZ9wn84f5x1hZhL4DHvk738ns5jwb".to_string(), token_ids).await.unwrap();
 
-        assert_eq!(balances, vec![AssetBalance::new(AssetId::from(Chain::Tron, Some(TRON_USDT_TOKEN_ID.to_string())), BigUint::from(136389002_u64))]);
+        assert_eq!(balances, vec![AssetBalance::new(AssetId::from(Chain::Tron, Some(TRON_USDT_TOKEN_ID.to_string())), BigUint::from(310269833002037_u64))]);
+        let requests = requests.lock().unwrap();
+        assert_eq!(requests.len(), 1);
+        assert!(requests[0].contains(MULTICALL3_CONTRACT));
     }
 }
 
