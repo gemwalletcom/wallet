@@ -41,9 +41,10 @@ import com.gemwallet.android.ui.components.list_item.ListItemSupportText
 import com.gemwallet.android.ui.components.list_item.property.DataBadgeChevron
 import com.gemwallet.android.ui.components.screen.Scene
 import com.gemwallet.android.ui.icons.AppIcons
-import com.gemwallet.android.ui.localization.quotesMessage
+import com.gemwallet.android.ui.localization.actionRes
 import com.gemwallet.android.ui.localization.string
 import com.gemwallet.android.ui.localization.stringRes
+import com.gemwallet.android.ui.localization.text
 import com.gemwallet.android.ui.models.ListPosition
 import com.gemwallet.android.ui.models.buttonState
 import com.gemwallet.android.ui.style.amountSymbol
@@ -56,6 +57,7 @@ import com.wallet.core.primitives.Asset
 import com.wallet.core.primitives.FiatQuoteType
 import uniffi.gemstone.GemFiatButtonAction
 import uniffi.gemstone.GemFiatQuotePhase
+import uniffi.gemstone.GemFiatQuotesMessage
 import uniffi.gemstone.GemFiatQuoteRow
 import uniffi.gemstone.GemFiatSuggestedAmount
 import uniffi.gemstone.GemFiatViewState
@@ -133,50 +135,45 @@ internal fun FiatScene(
             },
         )
 
-        val quotesMessage = viewState.quotesMessage(LocalContext.current)
-        when {
-            viewState.phase is GemFiatQuotePhase.Loading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(paddingDefault),
-                ) {
-                    CircularProgressIndicator(
+        when (val quotesMessage = viewState.quotesMessage()) {
+            is GemFiatQuotesMessage.Notice -> GemListRowView(row = quotesMessage.row, listPosition = ListPosition.Single)
+
+            GemFiatQuotesMessage.EnterAmount -> QuotesMessageText(stringResource(R.string.input_enter_amount_to, stringResource(viewState.quoteType.toPrimitives().actionRes())))
+
+            is GemFiatQuotesMessage.Failed -> QuotesMessageText(quotesMessage.error.text(LocalContext.current))
+
+            null -> when {
+                viewState.phase is GemFiatQuotePhase.Loading -> {
+                    Box(
                         modifier = Modifier
-                            .size(loadingIndicatorSize)
-                            .align(Alignment.Center),
-                        strokeWidth = space1,
-                    )
+                            .fillMaxWidth()
+                            .padding(paddingDefault),
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .size(loadingIndicatorSize)
+                                .align(Alignment.Center),
+                            strokeWidth = space1,
+                        )
+                    }
                 }
-            }
 
-            quotesMessage != null -> {
-                Text(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(quotesMessagePadding),
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.error,
-                    text = quotesMessage,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-
-            selectedProvider != null -> {
-                providerListItem?.let {
-                    ListItem(
-                        model = it,
-                        listPosition = ListPosition.First,
-                        modifier = Modifier.clickable(enabled = viewState.canSelectProvider) { isShowProviders.value = true }.testTag("fiat_provider"),
-                        accessory = {
-                            DataBadgeChevron(
-                                image = selectedProvider.provider.toPrimitives().listItemImage(),
-                                isShowChevron = viewState.canSelectProvider,
-                            )
-                        },
-                    )
+                selectedProvider != null -> {
+                    providerListItem?.let {
+                        ListItem(
+                            model = it,
+                            listPosition = ListPosition.First,
+                            modifier = Modifier.clickable(enabled = viewState.canSelectProvider) { isShowProviders.value = true }.testTag("fiat_provider"),
+                            accessory = {
+                                DataBadgeChevron(
+                                    image = selectedProvider.provider.toPrimitives().listItemImage(),
+                                    isShowChevron = viewState.canSelectProvider,
+                                )
+                            },
+                        )
+                    }
+                    rateRow?.let { GemListRowView(row = it, listPosition = ListPosition.Last) }
                 }
-                rateRow?.let { GemListRowView(row = it, listPosition = ListPosition.Last) }
             }
         }
     }
@@ -185,6 +182,19 @@ internal fun FiatScene(
         isShow = isShowProviders,
         providers = providers,
         onProviderSelect = { onAction(FiatAction.SelectProvider(it)) },
+    )
+}
+
+@Composable
+private fun QuotesMessageText(text: String) {
+    Text(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(quotesMessagePadding),
+        textAlign = TextAlign.Center,
+        color = MaterialTheme.colorScheme.error,
+        text = text,
+        style = MaterialTheme.typography.bodyLarge,
     )
 }
 

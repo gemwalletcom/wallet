@@ -36,6 +36,7 @@ pub fn sheet(topic: &GemInfoTopic, platform: Platform) -> GemInfoSheet {
             Some(GemInfoAction::Buy { symbol: asset.symbol.clone() }),
         ),
         GemInfoTopic::NoQuote => info_sheet(GemInfoTitle::NoQuote, GemInfoDescription::NoQuote, GemInfoImage::Logo, learn_more(DocsUrl::NoQuotes)),
+        GemInfoTopic::FiatNoQuotes => info_sheet(GemInfoTitle::NoFiatQuotes, GemInfoDescription::FiatNoQuotes, GemInfoImage::Logo, learn_more(DocsUrl::FiatProviderUnavailable)),
         GemInfoTopic::PriceImpact => info_sheet(GemInfoTitle::PriceImpact, GemInfoDescription::PriceImpact, GemInfoImage::Logo, learn_more(DocsUrl::PriceImpact)),
         GemInfoTopic::Slippage => info_sheet(GemInfoTitle::Slippage, GemInfoDescription::Slippage, GemInfoImage::Logo, learn_more(DocsUrl::Slippage)),
         GemInfoTopic::OpenInterest => info_sheet(GemInfoTitle::OpenInterest, GemInfoDescription::OpenInterest, GemInfoImage::Logo, learn_more(DocsUrl::PerpetualsOpenInterest)),

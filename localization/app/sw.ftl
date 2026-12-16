@@ -131,6 +131,8 @@ buy_title = Nunua %@
 buy_providers_title = Watoa huduma
 buy_rate = Kiwango
 buy_no_results = Hakuna nukuu zinazopatikana
+buy_no_quotes_description = Hakuna mtoa huduma aliye na nukuu kwa kiasi hiki. Jaribu kiasi au mali nyingine.
+buy_region_unavailable_description = Kipengele hiki hakipatikani katika eneo lako.
 
 # Transfer
 
@@ -613,6 +615,7 @@ info_perpetual_liquidation_price_description = Bei ya kufilisi ni kiwango cha be
 info_perpetual_open_interest_title = Riba Wazi
 info_perpetual_open_interest_description = Riba ya wazi inawakilisha jumla ya thamani ya kandarasi zote za kudumu ambazo hazijatatuliwa. Inatoa maarifa juu ya shughuli za soko na ukwasi.
 info_no_quote_description = Haikuweza kurejesha nukuu kwa jozi ya tokeni iliyochaguliwa, labda kwa sababu ya kiasi kidogo, ukosefu wa ukwasi, au vikwazo vya kiufundi.
+info_fiat_no_quotes_description = Hakuna mtoa huduma aliyeweza kutoa nukuu kwa mali na kiasi hiki. Kila mtoa huduma ana vikomo vyake kulingana na mali, kiasi, nchi na njia ya malipo. Jaribu kiasi au mali nyingine, au angalia tena baadaye.
 info_stake_reserved_title = Imehifadhiwa kwa Ada ya Mtandao
 info_stake_reserved_description = Kiasi kidogo husalia kwenye mkoba wako ili kulipia ada za shughuli kama vile kuondoa hisa au kudai zawadi.
 info_stake_apr_description = Kiwango cha Asilimia cha Mwaka (APR) ni kiwango cha tuzo cha kila mwaka cha kuweka sarafu yako ya cryptocurrency.

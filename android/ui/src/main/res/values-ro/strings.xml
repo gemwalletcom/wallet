@@ -113,6 +113,8 @@
   <string name="buy_providers_title">Furnizorii</string>
   <string name="buy_rate">Rata</string>
   <string name="buy_no_results">Nu există oferte disponibile</string>
+  <string name="buy_no_quotes_description">Niciun furnizor nu are o cotație pentru această sumă. Încercați altă sumă sau alt activ.</string>
+  <string name="buy_region_unavailable_description">Această funcție nu este disponibilă în regiunea ta.</string>
   <string name="transfer_network_fee">Taxa de rețea</string>
   <string name="transfer_pay_with">Plătește cu</string>
   <string name="transfer_payment_title">Plată</string>
@@ -504,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">Interes deschis</string>
   <string name="info_perpetual_open_interest_description">Interesul deschis reprezintă valoarea totală a tuturor contractelor perpetue restante care nu au fost decontate. Oferă o perspectivă asupra activității pieței și a lichidității.</string>
   <string name="info_no_quote_description">Nu se poate returna o cotație pentru perechea de tokenuri selectată, posibil din cauza sumei mici, a lipsei de lichiditate sau a limitărilor tehnice.</string>
+  <string name="info_fiat_no_quotes_description">Niciun furnizor nu a putut oferi o cotație pentru acest activ și această sumă. Fiecare furnizor are propriile limite în funcție de activ, sumă, țară și metoda de plată. Încercați altă sumă sau alt activ, ori reveniți mai târziu.</string>
   <string name="info_stake_reserved_title">Rezervat pentru comision de rețea</string>
   <string name="info_stake_reserved_description">O sumă mică rămâne în portofelul tău pentru a acoperi comisioanele aferente operațiunilor precum unstaking-ul sau revendicarea recompenselor.</string>
   <string name="info_stake_apr_description">Rata anuală procentuală (APR) este rata anuală de recompensă pentru plasarea criptomonedei tale.</string>

@@ -2,7 +2,8 @@ use std::error::Error;
 use std::sync::Arc;
 
 use fiat::IpAddressProvider;
-use primitives::{ConfigResponse, ConfigVersions, Features, PlatformStore, Release, SwapConfig, SwapProvider};
+use fiat::quotes::is_country_allowed;
+use primitives::{ConfigResponse, ConfigVersions, FeaturePolicy, Features, FiatProviderCountry, PlatformStore, Release, SwapConfig, SwapProvider};
 
 use super::client_country;
 use super::repository::Repository;
@@ -45,13 +46,23 @@ impl ConfigClient {
 
     async fn get_country_features(&self, ip_address: &str, country: Option<&str>) -> Result<(String, Features), Box<dyn Error + Send + Sync>> {
         let country = client_country(self.ip_address_provider.as_ref(), ip_address, country).await?;
-        let policies = self.repository.get_features().await?;
-        let features = Features::for_country(&policies, &country);
+        let (policies, fiat_countries) = tokio::try_join!(self.repository.get_features(), self.repository.get_fiat_providers_countries(&country))?;
+        let features = country_features(&policies, &fiat_countries, &country);
         Ok((country, features))
     }
 
     async fn get_releases(&self, store: Option<PlatformStore>) -> Result<Vec<Release>, Box<dyn Error + Send + Sync>> {
         Ok(releases_for_store(self.repository.get_releases().await?, store))
+    }
+}
+
+fn country_features(policies: &[FeaturePolicy], fiat_countries: &[FiatProviderCountry], country: &str) -> Features {
+    let features = Features::for_country(policies, country);
+    let is_fiat_allowed = is_country_allowed(fiat_countries, country, None);
+    Features {
+        buy: features.buy && is_fiat_allowed,
+        sell: features.sell && is_fiat_allowed,
+        ..features
     }
 }
 
@@ -69,6 +80,24 @@ fn releases_for_store(releases: Vec<Release>, store: Option<PlatformStore>) -> V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_country_features() {
+        let policies = vec![FeaturePolicy::mock()];
+        let fiat_countries = vec![FiatProviderCountry::mock("FR", true), FiatProviderCountry::mock("GB", false)];
+
+        assert_eq!(country_features(&policies, &fiat_countries, "FR"), Features::for_country(&policies, "FR"));
+        for country in ["GB", "DE"] {
+            assert_eq!(
+                country_features(&policies, &fiat_countries, country),
+                Features {
+                    buy: false,
+                    sell: false,
+                    ..Features::for_country(&policies, country)
+                }
+            );
+        }
+    }
 
     #[test]
     fn test_releases_for_store() {

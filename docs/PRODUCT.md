@@ -277,8 +277,8 @@ If an action is unavailable, show the Not Available sheet and stop. Learn More o
 
 | Feature | Show the sheet when |
 |---|---|
-| Buy | Continue on the Buy screen, before opening the provider's checkout |
-| Sell | Continue on the Sell screen, before opening the provider's checkout |
+| Buy | Opening the Buy screen: the quotes area shows the Not Available notice, which opens the sheet |
+| Sell | Opening the Sell screen: the quotes area shows the Not Available notice, which opens the sheet |
 | Swap | Continue / Swap on the Swap screen, before preparing the trade |
 | Perpetuals | Deposit, Long, Short, Increase or Reduce before the amount screen; Modify before the options |
 | Staking | Stake on the staking screen or on a delegation, before opening the amount screen |

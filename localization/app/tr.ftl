@@ -131,6 +131,8 @@ buy_title = %@ satın al
 buy_providers_title = Sağlayıcılar
 buy_rate = Kur
 buy_no_results = Teklif bulunamadı
+buy_no_quotes_description = Hiçbir sağlayıcının bu tutar için teklifi yok. Başka bir tutar veya varlık deneyin.
+buy_region_unavailable_description = Bu özellik bölgenizde kullanılamıyor.
 
 # Transfer
 
@@ -613,6 +615,7 @@ info_perpetual_liquidation_price_description = Tasfiye fiyatı, daha fazla kayb�
 info_perpetual_open_interest_title = Açık Pozisyon
 info_perpetual_open_interest_description = Açık pozisyon, henüz kapatılmamış tüm daimi sözleşmelerin toplam değerini temsil eder. Piyasa faaliyetleri ve likidite hakkında bilgi sağlar.
 info_no_quote_description = Seçilen token çifti için bir fiyat teklifi döndürülemiyor; bunun nedeni muhtemelen düşük miktar, likidite eksikliği veya teknik sınırlamalar olabilir.
+info_fiat_no_quotes_description = Hiçbir sağlayıcı bu varlık ve tutar için teklif veremedi. Her sağlayıcının varlık, tutar, ülke ve ödeme yöntemine göre kendi sınırları vardır. Başka bir tutar veya varlık deneyin ya da daha sonra tekrar kontrol edin.
 info_stake_reserved_title = Ağ ücreti için ayrıldı
 info_stake_reserved_description = Cüzdanınızda, stake'lerinizi iptal etme veya ödül talep etme gibi işlemlerin ücretlerini karşılamak için küçük bir miktar kalır.
 info_stake_apr_description = Yıllık Yüzde Oranı (APR), kripto paranızı stake ettiğinizde kazanacağınız yıllık ödül oranıdır.

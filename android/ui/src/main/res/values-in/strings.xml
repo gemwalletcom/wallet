@@ -113,6 +113,8 @@
   <string name="buy_providers_title">Penyedia</string>
   <string name="buy_rate">Nilai Tukar</string>
   <string name="buy_no_results">Tidak ada penawaran tersedia</string>
+  <string name="buy_no_quotes_description">Tidak ada penyedia yang memiliki penawaran untuk jumlah ini. Coba jumlah atau aset lain.</string>
+  <string name="buy_region_unavailable_description">Fitur ini tidak tersedia di wilayah Anda.</string>
   <string name="transfer_network_fee">Biaya Jaringan</string>
   <string name="transfer_pay_with">Bayar dengan</string>
   <string name="transfer_payment_title">Pembayaran</string>
@@ -504,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">Minat Terbuka</string>
   <string name="info_perpetual_open_interest_description">Open interest mewakili nilai total seluruh kontrak perpetual yang belum diselesaikan. Ini memberikan wawasan tentang aktivitas pasar dan likuiditas.</string>
   <string name="info_no_quote_description">Tidak dapat mengembalikan kutipan untuk pasangan token yang dipilih, mungkin karena jumlahnya rendah, kurangnya likuiditas, atau keterbatasan teknis.</string>
+  <string name="info_fiat_no_quotes_description">Tidak ada penyedia yang dapat memberikan penawaran untuk aset dan jumlah ini. Setiap penyedia memiliki batasnya sendiri berdasarkan aset, jumlah, negara, dan metode pembayaran. Coba jumlah atau aset lain, atau periksa lagi nanti.</string>
   <string name="info_stake_reserved_title">Dicadangkan untuk Biaya Jaringan</string>
   <string name="info_stake_reserved_description">Sejumlah kecil dana disimpan di dompet Anda untuk menutupi biaya operasi seperti unstaking atau klaim hadiah.</string>
   <string name="info_stake_apr_description">Tingkat Persentase Tahunan (APR) adalah tingkat imbalan tahunan untuk staking mata uang kripto Anda.</string>

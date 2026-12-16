@@ -113,6 +113,8 @@
   <string name="buy_providers_title">Провайдери</string>
   <string name="buy_rate">Курс</string>
   <string name="buy_no_results">Немає доступних котирувань</string>
+  <string name="buy_no_quotes_description">Жоден провайдер не має котирування на цю суму. Спробуйте іншу суму або актив.</string>
+  <string name="buy_region_unavailable_description">Ця функція недоступна у вашому регіоні.</string>
   <string name="transfer_network_fee">Мережева плата</string>
   <string name="transfer_pay_with">Оплатити за допомогою</string>
   <string name="transfer_payment_title">Платіж</string>
@@ -504,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">Відкритий інтерес</string>
   <string name="info_perpetual_open_interest_description">Відкритий інтерес — це загальна вартість усіх незавершених безстрокових контрактів, які не були розраховані. Він дає уявлення про ринкову активність і ліквідність.</string>
   <string name="info_no_quote_description">Не вдалося отримати котирування для вибраної пари токенів, можливо, через малу суму, брак ліквідності або технічні обмеження.</string>
+  <string name="info_fiat_no_quotes_description">Жоден провайдер не зміг надати котирування для цього активу й суми. У кожного провайдера свої ліміти за активом, сумою, країною та способом оплати. Спробуйте іншу суму або актив чи завітайте пізніше.</string>
   <string name="info_stake_reserved_title">Зарезервовано для комісії мережі</string>
   <string name="info_stake_reserved_description">Невелика сума залишається у вашому гаманці для покриття комісій за такі операції, як зняття коштів зі стейкінгу або отримання винагород.</string>
   <string name="info_stake_apr_description">Річна процентна ставка (APR) – це річна ставка винагороди за стейкінг вашої криптовалюти.</string>

@@ -113,6 +113,8 @@
   <string name="buy_providers_title">Nhà cung cấp</string>
   <string name="buy_rate">Tỷ lệ</string>
   <string name="buy_no_results">Không có báo giá nào</string>
+  <string name="buy_no_quotes_description">Không có nhà cung cấp nào có báo giá cho số tiền này. Hãy thử số tiền hoặc tài sản khác.</string>
+  <string name="buy_region_unavailable_description">Tính năng này không khả dụng ở khu vực của bạn.</string>
   <string name="transfer_network_fee">Phí mạng</string>
   <string name="transfer_pay_with">Thanh toán bằng</string>
   <string name="transfer_payment_title">Thanh toán</string>
@@ -504,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">Vị thế mở</string>
   <string name="info_perpetual_open_interest_description">Lãi suất mở thể hiện tổng giá trị của tất cả các hợp đồng vĩnh viễn chưa thanh toán chưa được thanh toán. Nó cung cấp cái nhìn sâu sắc về hoạt động thị trường và tính thanh khoản.</string>
   <string name="info_no_quote_description">Không thể trả về báo giá cho cặp mã thông báo đã chọn, có thể do số lượng thấp, thiếu thanh khoản hoặc hạn chế về mặt kỹ thuật.</string>
+  <string name="info_fiat_no_quotes_description">Không có nhà cung cấp nào đưa ra được báo giá cho tài sản và số tiền này. Mỗi nhà cung cấp có giới hạn riêng theo tài sản, số tiền, quốc gia và phương thức thanh toán. Hãy thử số tiền hoặc tài sản khác, hoặc quay lại sau.</string>
   <string name="info_stake_reserved_title">Dành riêng cho Phí mạng</string>
   <string name="info_stake_reserved_description">Một số tiền nhỏ sẽ được giữ lại trong ví của bạn để trang trải phí cho các hoạt động như hủy đặt cọc hoặc nhận phần thưởng.</string>
   <string name="info_stake_apr_description">Tỷ lệ phần trăm hàng năm (APR) là tỷ lệ phần thưởng hàng năm cho việc đặt cọc tiền điện tử của bạn.</string>
