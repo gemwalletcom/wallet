@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Ini memberi akses kepa
 simulation_warning_externally_owned_spender_description = Kelulusan ini membenarkan alamat dompet biasa (EOA) menggunakan aset anda. Sahkan hanya jika anda mempercayai alamat ini.
 simulation_warning_nft_collection_approval_title = Akses koleksi NFT penuh diminta
 simulation_warning_unlimited_token_approval_title = Kelulusan token tanpa had
+simulation_warning_account_control_change_title = Perubahan kawalan akaun
+simulation_warning_account_control_change_description = Transaksi ini mengubah siapa yang boleh mengawal akaun anda, jadi ia tidak boleh disahkan.
 
 # Application
 

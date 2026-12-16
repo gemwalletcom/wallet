@@ -97,8 +97,13 @@ impl<C: Client + Clone> SolanaClient<C> {
         self.client.request(SolanaRpc::SendTransaction { data, skip_preflight }).await
     }
 
-    pub async fn simulate_encoded_transaction(&self, encoded_transaction: &str) -> Result<ValueResult<SimulateTransactionResult>, JsonRpcError> {
-        self.client.request(SolanaRpc::SimulateTransaction(encoded_transaction.to_string())).await
+    pub async fn simulate_encoded_transaction(&self, encoded_transaction: &str, account: Option<&str>) -> Result<ValueResult<SimulateTransactionResult>, JsonRpcError> {
+        self.client
+            .request(SolanaRpc::SimulateTransaction {
+                data: encoded_transaction.to_string(),
+                account: account.map(String::from),
+            })
+            .await
     }
 
     pub async fn get_recent_prioritization_fees(&self) -> Result<Vec<SolanaPrioritizationFee>, JsonRpcError> {

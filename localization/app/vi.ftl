@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Điều này cho phép
 simulation_warning_externally_owned_spender_description = Phê duyệt này cho phép một địa chỉ ví thông thường (EOA) sử dụng tài sản của bạn. Chỉ xác nhận nếu bạn tin tưởng địa chỉ này.
 simulation_warning_nft_collection_approval_title = Yêu cầu quyền truy cập đầy đủ vào bộ sưu tập NFT
 simulation_warning_unlimited_token_approval_title = Phê duyệt mã thông báo không giới hạn
+simulation_warning_account_control_change_title = Thay đổi quyền kiểm soát tài khoản
+simulation_warning_account_control_change_description = Giao dịch này thay đổi người có thể kiểm soát tài khoản của bạn nên không thể xác nhận.
 
 # Application
 

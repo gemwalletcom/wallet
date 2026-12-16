@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Это даёт пол
 simulation_warning_externally_owned_spender_description = Это разрешение позволяет обычному адресу кошелька (EOA) использовать ваши активы. Подтверждайте только если доверяете этому адресу.
 simulation_warning_nft_collection_approval_title = Запрошен полный доступ к коллекции NFT.
 simulation_warning_unlimited_token_approval_title = Неограниченное одобрение токена
+simulation_warning_account_control_change_title = Смена контроля над аккаунтом
+simulation_warning_account_control_change_description = Эта транзакция меняет того, кто может контролировать ваш аккаунт, поэтому её нельзя подтвердить.
 
 # Application
 

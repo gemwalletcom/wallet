@@ -642,6 +642,8 @@
   <string name="simulation_warning_externally_owned_spender_description">Це схвалення дозволяє звичайній адресі гаманця (EOA) використовувати ваші активи. Підтверджуйте, лише якщо довіряєте цій адресі.</string>
   <string name="simulation_warning_nft_collection_approval_title">Запитується повний доступ до колекції NFT</string>
   <string name="simulation_warning_unlimited_token_approval_title">Необмежене схвалення токенів</string>
+  <string name="simulation_warning_account_control_change_title">Зміна контролю над обліковим записом</string>
+  <string name="simulation_warning_account_control_change_description">Ця транзакція змінює, хто може контролювати ваш обліковий запис, тому її не можна підтвердити.</string>
   <string name="application_name">Gem</string>
   <string name="rootcheck_security_alert">Попередження безпеки</string>
   <string name="rootcheck_jailbreak_body">Схоже, на вашому пристрої виконано джейлбрейк. Це може поставити під загрозу гаманець і кошти.</string>

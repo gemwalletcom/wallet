@@ -1437,6 +1437,10 @@ simulation_warning_externally_owned_spender_description = This approval lets a r
 simulation_warning_nft_collection_approval_title = Full NFT collection access requested
 # Used in simulation UI for the warning unlimited token approval title.
 simulation_warning_unlimited_token_approval_title = Unlimited token approval
+# Title of the red notice on a dapp's transaction that changes who controls the user's account, such as adding a signing key on Sui or assigning a Solana account to a program. The confirm button is disabled.
+simulation_warning_account_control_change_title = Account control change
+# Description under that title.
+simulation_warning_account_control_change_description = This transaction changes who can control your account, so it can't be confirmed.
 
 # Application
 

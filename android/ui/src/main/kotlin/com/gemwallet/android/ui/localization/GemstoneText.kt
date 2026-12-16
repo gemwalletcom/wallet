@@ -201,6 +201,8 @@ fun GemLocalizedText.string(context: Context): String = when (this) {
 
     GemLocalizedText.UnlimitedApprovalWarning -> context.getString(R.string.simulation_warning_unlimited_token_approval_description)
 
+    GemLocalizedText.AccountControlChangeDescription -> context.getString(R.string.simulation_warning_account_control_change_description)
+
     GemLocalizedText.ExternallyOwnedSpenderWarning -> context.getString(R.string.simulation_warning_externally_owned_spender_description)
 
     GemLocalizedText.SuspiciousAddressDescription -> context.getString(R.string.common_suspicious_address_description)
@@ -1032,6 +1034,7 @@ fun GemListRowTitle.text(context: Context): String = when (this) {
     GemListRowTitle.SUSPICIOUS_ADDRESS -> context.getString(R.string.common_suspicious_address)
     GemListRowTitle.UNLIMITED_APPROVAL -> context.getString(R.string.simulation_warning_unlimited_token_approval_title)
     GemListRowTitle.NFT_COLLECTION_APPROVAL -> context.getString(R.string.simulation_warning_nft_collection_approval_title)
+    GemListRowTitle.ACCOUNT_CONTROL_CHANGE -> context.getString(R.string.simulation_warning_account_control_change_title)
     GemListRowTitle.SUSPICIOUS_ASSET -> context.getString(R.string.banner_asset_status_title)
     GemListRowTitle.SYMBOL -> context.getString(R.string.asset_symbol)
     GemListRowTitle.DECIMALS -> context.getString(R.string.asset_decimals)

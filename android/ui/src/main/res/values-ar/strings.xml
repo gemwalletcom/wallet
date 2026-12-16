@@ -642,6 +642,8 @@
   <string name="simulation_warning_externally_owned_spender_description">تسمح هذه الموافقة لعنوان محفظة عادي (EOA) باستخدام أصولك. أكّد فقط إذا كنت تثق بهذا العنوان.</string>
   <string name="simulation_warning_nft_collection_approval_title">تم طلب الوصول الكامل إلى مجموعة NFT</string>
   <string name="simulation_warning_unlimited_token_approval_title">الموافقة على الرموز المميزة غير محدودة</string>
+  <string name="simulation_warning_account_control_change_title">تغيير التحكم في الحساب</string>
+  <string name="simulation_warning_account_control_change_description">تغيّر هذه المعاملة من يمكنه التحكم في حسابك، لذلك لا يمكن تأكيدها.</string>
   <string name="application_name">Gem</string>
   <string name="rootcheck_security_alert">تحذير أمني</string>
   <string name="rootcheck_jailbreak_body">يبدو أن جهازك قد خضع لكسر الحماية. قد يعرض ذلك محفظتك وأموالك للخطر.</string>

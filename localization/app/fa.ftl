@@ -800,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = این به خرج‌�
 simulation_warning_externally_owned_spender_description = این تأییدیه به یک آدرس کیف پول معمولی (EOA) اجازه می‌دهد از دارایی‌های شما استفاده کند. فقط اگر به این آدرس اعتماد دارید تأیید کنید.
 simulation_warning_nft_collection_approval_title = دسترسی کامل به مجموعه NFT درخواست شد
 simulation_warning_unlimited_token_approval_title = تایید نامحدود توکن
+simulation_warning_account_control_change_title = تغییر کنترل حساب
+simulation_warning_account_control_change_description = این تراکنش تغییر می‌دهد چه کسی می‌تواند حساب شما را کنترل کند، بنابراین قابل تأیید نیست.
 
 # Application
 

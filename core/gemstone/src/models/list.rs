@@ -138,6 +138,7 @@ pub enum GemListRowTitle {
     SuspiciousAddress,
     UnlimitedApproval,
     NftCollectionApproval,
+    AccountControlChange,
     SuspiciousAsset,
     Symbol,
     Decimals,
