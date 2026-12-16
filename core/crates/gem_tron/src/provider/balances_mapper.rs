@@ -10,8 +10,24 @@ use primitives::{
 use crate::models::{TronAccount, TronAccountUsage, TronReward};
 
 pub fn map_coin_balance(account: &TronAccount) -> Result<AssetBalance, Box<dyn Error + Sync + Send>> {
-    let available_balance = BigUint::from(account.balance.unwrap_or(0));
-    Ok(AssetBalance::new(AssetId::from_chain(Chain::Tron), available_balance))
+    let (frozen, locked) = frozen_resources(account);
+    Ok(AssetBalance::new_balance(
+        AssetId::from_chain(Chain::Tron),
+        Balance {
+            frozen,
+            locked,
+            ..Balance::coin_balance(BigUint::from(account.balance.unwrap_or(0)))
+        },
+    ))
+}
+
+fn frozen_resources(account: &TronAccount) -> (BigUint, BigUint) {
+    let (bandwidth, energy) = account.frozen_v2.as_deref().unwrap_or_default().iter().fold((0u64, 0u64), |(bandwidth, energy), frozen| match frozen.resource() {
+        Some(Resource::Bandwidth) => (bandwidth + frozen.amount, energy),
+        Some(Resource::Energy) => (bandwidth, energy + frozen.amount),
+        None => (bandwidth, energy),
+    });
+    (BigUint::from(bandwidth), BigUint::from(energy))
 }
 
 pub fn map_token_balance(balance_hex: &str, asset_id: AssetId) -> Result<AssetBalance, Box<dyn Error + Sync + Send>> {
@@ -37,11 +53,7 @@ pub fn map_metadata_from_usage(usage: &TronAccountUsage, votes: u32) -> BalanceM
 }
 
 pub fn map_staking_balance(account: &TronAccount, reward: &TronReward, usage: &TronAccountUsage) -> Result<AssetBalance, Box<dyn Error + Sync + Send>> {
-    let (bandwidth_frozen, energy_frozen) = account.frozen_v2.as_deref().unwrap_or_default().iter().fold((0u64, 0u64), |(bandwidth, energy), frozen| match frozen.resource() {
-        Some(Resource::Bandwidth) => (bandwidth + frozen.amount, energy),
-        Some(Resource::Energy) => (bandwidth, energy + frozen.amount),
-        None => (bandwidth, energy),
-    });
+    let (frozen, locked) = frozen_resources(account);
     let votes: u64 = account.votes.as_ref().map_or(0, |votes| votes.iter().map(|vote| vote.vote_count).sum());
     let pending_amount: u64 = account.unfrozen_v2.as_ref().map_or(0, |unfrozen_list| unfrozen_list.iter().map(|unfrozen| unfrozen.unfreeze_amount).sum());
     let metadata = map_metadata_from_usage(usage, votes as u32);
@@ -49,8 +61,8 @@ pub fn map_staking_balance(account: &TronAccount, reward: &TronReward, usage: &T
     Ok(AssetBalance::new_balance(
         AssetId::from_chain(Chain::Tron),
         new_stake_balance(
-            BigUint::from(bandwidth_frozen),
-            BigUint::from(energy_frozen),
+            frozen,
+            locked,
             BigUint::from(0u32),
             BigUint::from(pending_amount),
             BigUint::from(reward.reward),
@@ -178,10 +190,12 @@ mod tests {
         };
 
         let balance = map_staking_balance(&account, &reward, &usage).unwrap();
+        let coin = map_coin_balance(&account).unwrap();
 
         assert_eq!(balance.asset_id, AssetId::from_chain(Chain::Tron));
         assert_eq!(balance.balance.frozen, BigUint::from(5000000_u64));
         assert_eq!(balance.balance.locked, BigUint::from(3000000_u64));
+        assert_eq!((coin.balance.available, coin.balance.frozen, coin.balance.locked), (BigUint::from(1000_u64), BigUint::from(5000000_u64), BigUint::from(3000000_u64)), "the coin carries the frozen resources the staking balance reports");
         assert_eq!(balance.balance.staked, BigUint::from(0_u64));
         assert_eq!(balance.balance.pending, BigUint::from(2000000_u64));
         assert_eq!(balance.balance.rewards, BigUint::from(100000_u64));

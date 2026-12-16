@@ -309,15 +309,15 @@ mod tests {
             let coin = GemBalanceUpdate::mock(GemBalanceUpdateType::Coin {
                 available: BigUint::from(7u32),
                 frozen: BigUint::ZERO,
+                locked: BigUint::ZERO,
                 reserved: BigUint::ZERO,
                 pending_unconfirmed: BigUint::ZERO,
+                is_active: true,
             });
             let stake = GemBalanceUpdate::mock(GemBalanceUpdateType::Stake {
                 staked: BigUint::from(3u32),
                 pending: BigUint::ZERO,
                 rewards: BigUint::ZERO,
-                locked: BigUint::ZERO,
-                frozen: BigUint::ZERO,
                 metadata: None,
             });
             let (first, second) = futures::future::join(testkit.service.update_balances(wallet.id.clone(), vec![stake]), testkit.service.update_balances(wallet.id.clone(), vec![coin])).await;
@@ -344,7 +344,7 @@ mod tests {
             let testkit = BalanceTestkit::new(MemoryBalanceStore::with_balances(wallet.id.clone(), vec![GemAssetBalance::zero(ethereum.clone())]));
             testkit.assets.save_assets(vec![default_asset_basic(Asset::from_chain(Chain::Ethereum))]).await.unwrap();
 
-            let token = |available: u32| GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: BigUint::from(available) });
+            let token = |available: u32| GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: BigUint::from(available), is_active: true });
             let older = testkit.next_sequence();
             let newer = testkit.next_sequence();
 
@@ -506,7 +506,7 @@ mod tests {
                 .save_assets(vec![default_asset_basic(Asset::from_chain(Chain::Ethereum)), default_asset_basic(Asset::from_chain(Chain::Cosmos))])
                 .await
                 .unwrap();
-            let update = GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: num_bigint::BigUint::ZERO });
+            let update = GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: num_bigint::BigUint::ZERO, is_active: true });
 
             testkit
                 .service

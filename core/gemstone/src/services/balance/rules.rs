@@ -131,16 +131,19 @@ pub fn balance_updates(balances: Vec<(BalanceKind, AssetBalance)>) -> Vec<GemBal
                 BalanceKind::Coin => GemBalanceUpdateType::Coin {
                     available: balance.balance.available,
                     frozen: balance.balance.frozen,
+                    locked: balance.balance.locked,
                     reserved: balance.balance.reserved,
                     pending_unconfirmed: balance.balance.pending_unconfirmed,
+                    is_active: balance.is_active,
                 },
-                BalanceKind::Token => GemBalanceUpdateType::Token { available: balance.balance.available },
+                BalanceKind::Token => GemBalanceUpdateType::Token {
+                    available: balance.balance.available,
+                    is_active: balance.is_active,
+                },
                 BalanceKind::Stake => GemBalanceUpdateType::Stake {
                     staked: balance.balance.staked,
                     pending: balance.balance.pending,
                     rewards: balance.balance.rewards,
-                    locked: balance.balance.locked,
-                    frozen: balance.balance.frozen,
                     metadata: balance.balance.metadata,
                 },
                 BalanceKind::Earn => GemBalanceUpdateType::Earn { balance: balance.balance.earn },
@@ -148,7 +151,6 @@ pub fn balance_updates(balances: Vec<(BalanceKind, AssetBalance)>) -> Vec<GemBal
             GemBalanceUpdate {
                 asset_id: balance.asset_id,
                 update_type,
-                is_active: balance.is_active,
             }
         })
         .collect()
@@ -272,28 +274,28 @@ mod tests {
         let stored = GemAssetBalance::mock_with_available(10);
 
         assert!(
-            changed_balances(vec![stored.clone()], vec![GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: BigUint::from(10u32) })]).is_empty(),
+            changed_balances(vec![stored.clone()], vec![GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: BigUint::from(10u32), is_active: true })]).is_empty(),
             "same value and state is not a change"
         );
         assert_eq!(
-            changed_balances(vec![stored.clone()], vec![GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: BigUint::from(11u32) })]).len(),
+            changed_balances(vec![stored.clone()], vec![GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: BigUint::from(11u32), is_active: true })]).len(),
             1,
             "a new value is"
         );
         assert_eq!(
             changed_balances(
                 vec![stored.clone()],
-                vec![GemBalanceUpdate {
+                vec![GemBalanceUpdate::mock(GemBalanceUpdateType::Token {
+                    available: BigUint::from(10u32),
                     is_active: false,
-                    ..GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: BigUint::from(10u32) })
-                }]
+                })]
             )
             .len(),
             1,
             "so is an activation change alone"
         );
         assert_eq!(
-            changed_balances(vec![], vec![GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: BigUint::from(10u32) })]).len(),
+            changed_balances(vec![], vec![GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: BigUint::from(10u32), is_active: true })]).len(),
             1,
             "a balance with no stored row is always written"
         );
@@ -302,8 +304,6 @@ mod tests {
             staked: BigUint::ZERO,
             pending: BigUint::ZERO,
             rewards: BigUint::ZERO,
-            locked: BigUint::ZERO,
-            frozen: BigUint::ZERO,
             metadata: None,
         });
         assert!(
@@ -311,7 +311,7 @@ mod tests {
             "a stake update leaves the coin's available alone and compares its own fields"
         );
 
-        let folded = changed_balances(vec![stored], vec![GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: BigUint::from(11u32) }), stake]);
+        let folded = changed_balances(vec![stored], vec![GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: BigUint::from(11u32), is_active: true }), stake]);
         assert_eq!(folded.len(), 1, "two updates for one asset fold into one row");
         assert_eq!(folded[0].available, BigUint::from(11u32));
     }
