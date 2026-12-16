@@ -2,6 +2,7 @@
 
 import ConnectionStatusService
 import Foundation
+import struct Gemstone.GemAppStartFailure
 import protocol Gemstone.GemAppStartServiceProtocol
 import protocol Gemstone.GemDeviceServiceProtocol
 import protocol Gemstone.GemPerpetualServiceProtocol
@@ -57,9 +58,7 @@ public actor AppLifecycleService: Sendable {
         Task.detached(priority: .userInitiated) { await self.start() }
         Task.detached(priority: .utility) { await self.setupDeviceObserver() }
         Task.detached(priority: .utility) { [appStartService] in
-            for failure in await appStartService.run() {
-                debugLog("app start \(failure.step) failed: \(failure.message)")
-            }
+            await logFailures(appStartService.run())
         }
     }
 
@@ -141,9 +140,7 @@ extension AppLifecycleService {
     private func setupWallet() async {
         do {
             if let wallet = try await walletSessionService.getCurrentWallet() {
-                for failure in await appStartService.setupWallet(wallet: wallet) {
-                    debugLog("wallet start \(failure.step) failed: \(failure.message)")
-                }
+                await logFailures(appStartService.setupWallet(wallet: wallet))
             }
         } catch {
             debugLog("AppLifecycleService setupWallet error: \(error)")
@@ -206,5 +203,11 @@ extension AppLifecycleService {
         async let walletConnect: () = walletConnector.disconnect()
         async let perpetual: () = perpetualObserver.disconnect()
         _ = await (connection, price, walletConnect, perpetual)
+    }
+}
+
+private func logFailures(_ failures: [GemAppStartFailure]) {
+    for failure in failures {
+        debugLog("app start \(failure.step) failed: \(failure.message)")
     }
 }
