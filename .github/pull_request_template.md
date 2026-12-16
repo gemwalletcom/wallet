@@ -1,4 +1,4 @@
-<!-- One row per thing a user, dapp or operator sees: the case, what should happen, what happened on main, what happens now. A short value in each cell, the value itself and never "wrong" or "fixed". Last, the nearest case that stays the same. Delete the table only when the change shows nowhere: a refactor, tests, docs. -->
+<!-- One row per thing a user, dapp or operator sees: the case, what should happen, what happened on main, what happens now. A short value in each cell, the value itself and never "wrong" or "fixed". Last, the nearest case that stays the same. When both apps change, give each app its own column in place of Before and After, each cell before → after, so one case reads across one row. Delete the table only when the change shows nowhere: a refactor, tests, docs. -->
 
 | What | Expected | Before | After |
 |---|---|---|---|
@@ -22,4 +22,5 @@
 **Not in this PR:** the sibling left out and where it is tracked.
 **Deploy:** a setting, migration or rollout order the change needs.
 Closes #N
-Leave out what the diff and CI carry: file paths and identifiers, command lists, test counts, checklists. A body that needs two Whys is two PRs. -->
+Leave out what the diff and CI carry: file paths and identifiers, command lists, test counts, checklists. A body that needs two Whys is two PRs.
+When both apps change, the table and Why stay shared, then a ### iOS and a ### Android section, in that order, each with its own What changed, diagrams, Proof and Behavior change; what holds for both, like what was not run, goes in one line after them. -->
