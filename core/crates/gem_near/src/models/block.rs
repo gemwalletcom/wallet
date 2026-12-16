@@ -1,6 +1,7 @@
 use date_time::deserialize_datetime_from_nanos;
 use primitives::DateTime;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use super::transaction::TransactionAction;
 
@@ -31,7 +32,14 @@ pub struct Chunk {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ChunkTransaction {
+#[serde(untagged)]
+pub enum ChunkTransaction {
+    Signed(SignedChunkTransaction),
+    Other(Value),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SignedChunkTransaction {
     pub hash: String,
     pub signer_id: String,
     pub actions: Vec<TransactionAction>,
