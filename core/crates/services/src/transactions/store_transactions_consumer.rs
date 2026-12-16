@@ -247,7 +247,7 @@ impl StoreTransactionsConsumer {
                     wallet_id,
                     event: WalletStreamEvent::Transactions {
                         transaction_ids: wallet_transactions.keys().cloned().collect(),
-                        asset_ids: wallet_transactions.values().flat_map(|transaction| transaction.asset_ids()).collect::<HashSet<_>>().into_iter().collect(),
+                        asset_ids: wallet_transactions.values().flat_map(|transaction| transaction.associated_asset_ids()).collect::<HashSet<_>>().into_iter().collect(),
                     },
                 });
                 let nfts = wallet_transactions
@@ -852,5 +852,29 @@ mod tests {
 
         assert_eq!(perpetual_traders(&subscribed, true), vec!["0xtrader".to_string()]);
         assert_eq!(perpetual_traders(&subscribed, false), Vec::<String>::new());
+    }
+
+    #[test]
+    fn test_wallet_events() {
+        let native = AssetId::from_chain(Chain::Ethereum);
+        let token = AssetId::from_token(Chain::Ethereum, "0xdAC17F958D2ee523a2206206994597C13D831ec7");
+        let transaction = Transaction {
+            fee_asset_id: native.clone(),
+            ..Transaction::mock_with_params(token.clone(), TransactionType::Transfer, BigUint::from(1u32))
+        };
+        let subscription = DeviceSubscription::mock("0xfrom");
+
+        let events = StoreTransactionsConsumer::wallet_events(std::slice::from_ref(&subscription), &[(&subscription, &transaction)], &[&transaction]);
+
+        let asset_ids = events
+            .iter()
+            .flat_map(|payload| match &payload.event {
+                WalletStreamEvent::Transactions { asset_ids, .. } => asset_ids.clone(),
+                _ => vec![],
+            })
+            .collect::<HashSet<_>>();
+
+        assert_eq!(events.len(), 1);
+        assert_eq!(asset_ids, HashSet::from([token, native]));
     }
 }
