@@ -2,11 +2,10 @@ use std::str::FromStr;
 
 use crate::services::perpetual::autoclose_validator::AutocloseEstimator;
 use num_bigint::{BigInt, BigUint};
-use primitives::{Asset, Currency, EarnType, TpslType};
+use primitives::{Asset, Currency, TpslType};
 
 use super::model::{
-    GemAmountEarnType, GemAmountEntry, GemAmountError, GemAmountInput, GemAmountInputType, GemAmountMaxEntry, GemAmountPerpetualPosition, GemAmountStakeType, GemAmountTitle, GemAmountTransfer, GemAmountType, GemLeverageSelection,
-    GemPerpetualAutoclose,
+    GemAmountEntry, GemAmountError, GemAmountInput, GemAmountInputType, GemAmountMaxEntry, GemAmountPerpetualPosition, GemAmountStakeType, GemAmountTitle, GemAmountTransfer, GemAmountType, GemLeverageSelection, GemPerpetualAutoclose,
 };
 use crate::config::perpetual_config::{MIN_DEPOSIT_AMOUNT, MIN_WITHDRAW_AMOUNT, leverage_options, select_leverage};
 use crate::formatted_number::GemFormattedNumber;
@@ -53,7 +52,7 @@ impl GemAmountType {
         GemAmountEntry {
             equivalent: match self {
                 Self::Perpetual { .. } => equivalent(value.as_ref(), asset, Some(1.0), input_type, Currency::USD),
-                Self::Transfer | Self::Deposit | Self::Withdraw | Self::Stake { .. } | Self::Earn { .. } => equivalent(value.as_ref(), asset, price, input_type, currency),
+                Self::Transfer | Self::Deposit | Self::Withdraw | Self::Stake { .. } => equivalent(value.as_ref(), asset, price, input_type, currency),
             },
             is_max,
             reserved_fee: input.reserved_fee.as_ref().filter(|_| is_max).map(|fee| GemLocalizedText::ReservedFees {
@@ -178,17 +177,6 @@ pub fn stake_amount_type(input: &GemStakeAmountInput) -> GemAmountType {
     GemAmountType::Stake { stake_type }
 }
 
-pub fn earn_amount_type(earn_type: EarnType) -> GemAmountType {
-    let (earn_type, validator) = match earn_type {
-        EarnType::Deposit(validator) => (GemAmountEarnType::Deposit, validator),
-        EarnType::Withdraw(delegation) => (GemAmountEarnType::Withdraw { delegation: delegation.clone() }, delegation.validator),
-    };
-    GemAmountType::Earn {
-        earn_type,
-        provider: stake_rules::validator_row(&validator),
-    }
-}
-
 pub fn amount_title(amount_type: &GemAmountType) -> GemAmountTitle {
     match amount_type {
         GemAmountType::Transfer => GemAmountTitle::Send,
@@ -202,10 +190,6 @@ pub fn amount_title(amount_type: &GemAmountType) -> GemAmountTitle {
             GemAmountStakeType::Rewards { .. } => GemAmountTitle::Rewards,
             GemAmountStakeType::Freeze { .. } => GemAmountTitle::Freeze,
             GemAmountStakeType::Unfreeze { .. } => GemAmountTitle::Unfreeze,
-        },
-        GemAmountType::Earn { earn_type, .. } => match earn_type {
-            GemAmountEarnType::Deposit => GemAmountTitle::Deposit,
-            GemAmountEarnType::Withdraw { .. } => GemAmountTitle::Withdraw,
         },
         GemAmountType::Perpetual { position, direction, .. } => match position {
             GemAmountPerpetualPosition::Open => GemAmountTitle::PerpetualOpen { direction: direction.clone() },
@@ -284,10 +268,6 @@ impl GemAmountType {
                 GemAmountStakeType::Rewards { delegations } => BigInt::from(delegations.iter().map(|delegation| delegation.base.rewards.clone()).sum::<BigUint>()),
                 GemAmountStakeType::Unfreeze { resource } => transfer_rules::unfreeze_available(resource, balance),
             },
-            Self::Earn { earn_type, .. } => match earn_type {
-                GemAmountEarnType::Deposit => BigInt::from(balance.available.clone()),
-                GemAmountEarnType::Withdraw { delegation } => BigInt::from(delegation.base.balance.clone()),
-            },
             Self::Perpetual { position, .. } => match position {
                 GemAmountPerpetualPosition::Open | GemAmountPerpetualPosition::Increase => BigInt::from(balance.available.clone()),
                 GemAmountPerpetualPosition::Reduce { available, .. } => BigInt::from(available.clone()),
@@ -340,7 +320,7 @@ pub fn validate(asset: &Asset, value: &BigInt, available: &BigInt, minimum: &Big
 fn minimum_value(amount_type: &GemAmountType, asset: &Asset) -> BigInt {
     let stake_config = asset.chain().stake_config();
     match amount_type {
-        GemAmountType::Transfer | GemAmountType::Earn { .. } => BigInt::from(0),
+        GemAmountType::Transfer => BigInt::from(0),
         GemAmountType::Deposit if asset.id == GemPerpetual::new(PerpetualProvider::Hypercore).deposit_asset().id => BigInt::from(MIN_DEPOSIT_AMOUNT),
         GemAmountType::Deposit => BigInt::from(0),
         GemAmountType::Withdraw => usdc_minimum(asset, MIN_WITHDRAW_AMOUNT),
@@ -552,11 +532,6 @@ mod tests {
     #[test]
     fn test_the_amount_screen_title_follows_the_amount_type() {
         assert_eq!(amount_title(&GemAmountType::Transfer), GemAmountTitle::Send);
-        assert_eq!(
-            amount_title(&earn_amount_type(EarnType::Withdraw(primitives::Delegation::mock()))),
-            GemAmountTitle::Withdraw,
-            "earning and staking withdrawals share the wallet's withdraw title"
-        );
         assert_eq!(
             amount_title(&GemAmountType::Stake {
                 stake_type: GemAmountStakeType::Rewards { delegations: vec![] }
@@ -929,16 +904,7 @@ mod tests {
     }
 
     #[test]
-    fn test_earn_perpetual_and_deposit_sources() {
-        let ethereum = Asset::from_chain(Chain::Ethereum);
-        assert_eq!(
-            earn_amount_type(EarnType::Deposit(DelegationValidator::mock())).available_value(&ethereum, &GemAssetBalance::mock_with_available(11)),
-            BigInt::from(11)
-        );
-        assert_eq!(
-            earn_amount_type(EarnType::Withdraw(Delegation::mock_base(DelegationBase::mock_with_balance(33, 0)))).available_value(&ethereum, &GemAssetBalance::mock_with_available(11)),
-            BigInt::from(33)
-        );
+    fn test_perpetual_and_deposit_sources() {
         assert_eq!(GemAmountType::Deposit.available_value(&Asset::mock_hypercore_usdc(), &GemAssetBalance::mock_with_available(5)), BigInt::from(5));
         assert_eq!(
             GemAmountType::Withdraw.available_value(
@@ -1397,28 +1363,6 @@ mod tests {
             GemAmountType::Stake {
                 stake_type: GemAmountStakeType::Freeze { resource: Resource::Energy }
             }
-        );
-    }
-
-    #[test]
-    fn test_earn_amount_type_keeps_the_withdrawn_delegation_and_names_its_provider() {
-        let delegation = Delegation::mock_base(DelegationBase::mock_with_balance(100, 0));
-        let provider = stake_rules::validator_row(&delegation.validator);
-
-        assert_eq!(
-            earn_amount_type(EarnType::Deposit(delegation.validator.clone())),
-            GemAmountType::Earn {
-                earn_type: GemAmountEarnType::Deposit,
-                provider: provider.clone()
-            }
-        );
-        assert_eq!(
-            earn_amount_type(EarnType::Withdraw(delegation.clone())),
-            GemAmountType::Earn {
-                earn_type: GemAmountEarnType::Withdraw { delegation },
-                provider
-            },
-            "a withdrawal names the validator it is leaving"
         );
     }
 

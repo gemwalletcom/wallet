@@ -44,7 +44,6 @@ public final class GemstoneBalanceStore: GemBalanceStore, @unchecked Sendable {
                 rewards: value(balance.rewards),
                 reserved: value(balance.reserved),
                 withdrawable: value(balance.withdrawable),
-                earn: value(balance.earn),
                 metadata: balance.metadata.map { $0.toPrimitives() },
                 updatedAt: .now,
                 isActive: balance.isActive,

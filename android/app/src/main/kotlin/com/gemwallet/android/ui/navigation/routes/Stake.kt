@@ -3,7 +3,6 @@ package com.gemwallet.android.ui.navigation.routes
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.gemwallet.android.domains.confirm.ConfirmTransferInput
-import com.gemwallet.android.features.stake.presents.EarnScreen
 import com.gemwallet.android.features.stake.presents.StakeScreen
 import com.gemwallet.android.features.stake.presents.delegation.DelegationScreen
 import com.gemwallet.android.ui.models.actions.AmountTransactionAction
@@ -18,9 +17,6 @@ import kotlinx.serialization.Serializable
 data class StakeRoute(val assetId: AssetId) : NavKey
 
 @Serializable
-data class EarnRoute(val assetId: AssetId) : NavKey
-
-@Serializable
 data class DelegationRoute(val validatorId: String, val delegationId: String) : NavKey
 
 fun EntryProviderScope<NavKey>.stake(onAmount: AmountTransactionAction, onConfirm: (ConfirmTransferInput) -> Unit, onDelegation: (String, String) -> Unit, onOpenAddress: (ChainAddress) -> Unit, onCancel: () -> Unit) {
@@ -28,17 +24,6 @@ fun EntryProviderScope<NavKey>.stake(onAmount: AmountTransactionAction, onConfir
         metadata = { key -> routeArguments(assetIdArgument(key.assetId)) },
     ) {
         StakeScreen(
-            amountAction = onAmount,
-            onDelegation = onDelegation,
-            onConfirm = onConfirm,
-            onCancel = onCancel,
-        )
-    }
-
-    entry<EarnRoute>(
-        metadata = { key -> routeArguments(assetIdArgument(key.assetId)) },
-    ) {
-        EarnScreen(
             amountAction = onAmount,
             onDelegation = onDelegation,
             onConfirm = onConfirm,

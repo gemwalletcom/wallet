@@ -268,7 +268,7 @@ class AmountViewModelTest {
                 stakeService = stakeService,
                 getCurrentWalletId = getCurrentWalletId,
                 assetQuery = assetQuery,
-                validatorsQuery = mockk { every { this@mockk.invoke(any(), any()) } returns flowOf(emptyList<DelegationValidator>()) },
+                validatorsQuery = mockk { every { this@mockk.invoke(any()) } returns flowOf(emptyList<DelegationValidator>()) },
                 savedStateHandle = SavedStateHandle(mapOf(RouteArgument.AssetId.key to asset.id.toIdentifier(), RouteArgument.Params.key to request.packRoutePayload())),
                 context = context,
                 ioDispatcher = testDispatcher,

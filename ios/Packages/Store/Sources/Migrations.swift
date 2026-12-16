@@ -359,7 +359,7 @@ struct Migrations {
 
         migrator.registerMigration("Add providerType to stake_validators") { db in
             try db.addColumnIfMissing(StakeValidatorRecord.Columns.providerType.name, .text, to: StakeValidatorRecord.databaseTableName) {
-                $0.defaults(to: StakeProviderType.stake.rawValue)
+                $0.defaults(to: StakeValidatorRecord.stakeProviderType)
             }
         }
 

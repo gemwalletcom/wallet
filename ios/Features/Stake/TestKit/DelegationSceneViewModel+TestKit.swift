@@ -11,12 +11,11 @@ public extension DelegationSceneViewModel {
         wallet: Wallet = .mock(),
         chain: Chain = .cosmos,
         state: DelegationState = .active,
-        providerType: StakeProviderType = .stake,
         stakeService: any GemStakeServiceProtocol = GemStakeServiceMock(),
         onNavigate: StakeRouteAction = nil,
         onSelectAddress: (@MainActor @Sendable (ChainAddress) -> Void)? = nil,
     ) -> DelegationSceneViewModel {
-        let validator = DelegationValidator.mock(chain: chain, providerType: providerType)
+        let validator = DelegationValidator.mock(chain: chain)
         let base = DelegationBase.mock(assetId: .mock(chain: chain), state: state)
         let delegation = Delegation.mock(base: base, validator: validator)
         return DelegationSceneViewModel(

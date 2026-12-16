@@ -778,11 +778,6 @@ recent_activity_state_empty_description = دارایی هایی که اخیرا�
 notifications_inapp_state_empty_title = هنوز هیچ اعلانی وجود ندارد
 notifications_inapp_state_empty_description = به‌روزرسانی‌های مربوط به اعلان‌هایتان را اینجا خواهید دید
 
-# Earn
-
-earn_state_empty_title = موقعیت‌های شما اینجا نمایش داده می‌شوند
-earn_state_empty_description = اولین واریز خود را انجام دهید %@
-
 # Contacts
 
 contacts_title = مخاطبین

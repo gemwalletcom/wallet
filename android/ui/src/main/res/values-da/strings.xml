@@ -628,8 +628,6 @@
   <string name="recent_activity_state_empty_description">Aktiver, du for nylig har brugt, vises her</string>
   <string name="notifications_inapp_state_empty_title">Ingen notifikationer endnu</string>
   <string name="notifications_inapp_state_empty_description">Du kan se opdateringer om dine notifikationer her</string>
-  <string name="earn_state_empty_title">Dine stillinger vil blive vist her</string>
-  <string name="earn_state_empty_description">Indbetal din første %1$s</string>
   <string name="contacts_title">Kontakter</string>
   <string name="contacts_contact">Kontakte</string>
   <string name="contacts_addresses">Adresser</string>

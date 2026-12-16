@@ -778,11 +778,6 @@ recent_activity_state_empty_description = ستظهر هنا الأصول الت�
 notifications_inapp_state_empty_title = لم تصل أي إشعارات بعد
 notifications_inapp_state_empty_description = ستجد هنا تحديثات حول إشعاراتك
 
-# Earn
-
-earn_state_empty_title = ستظهر وظائفك هنا
-earn_state_empty_description = أودع أول مبلغ لك %@
-
 # Contacts
 
 contacts_title = جهات الاتصال

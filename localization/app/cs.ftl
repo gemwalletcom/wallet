@@ -778,11 +778,6 @@ recent_activity_state_empty_description = Zde se zobrazí položky, které jste 
 notifications_inapp_state_empty_title = Zatím žádná oznámení
 notifications_inapp_state_empty_description = Zde se zobrazí aktuální informace o vašich oznámeních
 
-# Earn
-
-earn_state_empty_title = Vaše pozice se zde zobrazí
-earn_state_empty_description = Vložte svůj první %@
-
 # Contacts
 
 contacts_title = Kontakty

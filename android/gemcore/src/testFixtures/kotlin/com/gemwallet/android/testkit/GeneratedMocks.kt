@@ -76,7 +76,6 @@ import com.wallet.core.primitives.PriceAlertData
 import com.wallet.core.primitives.PriceAlertDirection
 import com.wallet.core.primitives.SerializedBigInteger
 import com.wallet.core.primitives.SerializedDate
-import com.wallet.core.primitives.StakeProviderType
 import com.wallet.core.primitives.SupportAgent
 import com.wallet.core.primitives.SupportMessage
 import com.wallet.core.primitives.SupportMessageImage
@@ -230,11 +229,9 @@ fun mockAssetMetaData(
     isSellEnabled: Boolean = false,
     isSwapEnabled: Boolean = false,
     isStakeEnabled: Boolean = false,
-    isEarnEnabled: Boolean = false,
     isPinned: Boolean = false,
     isActive: Boolean = false,
     stakingApr: Double? = null,
-    earnApr: Double? = null,
     rankScore: Int = 0,
 ) = AssetMetaData(
     isEnabled = isEnabled,
@@ -243,11 +240,9 @@ fun mockAssetMetaData(
     isSellEnabled = isSellEnabled,
     isSwapEnabled = isSwapEnabled,
     isStakeEnabled = isStakeEnabled,
-    isEarnEnabled = isEarnEnabled,
     isPinned = isPinned,
     isActive = isActive,
     stakingApr = stakingApr,
-    earnApr = earnApr,
     rankScore = rankScore,
 )
 
@@ -290,7 +285,6 @@ fun mockBalance(
     pendingUnconfirmed: SerializedBigInteger = java.math.BigInteger.ZERO,
     rewards: SerializedBigInteger = java.math.BigInteger.ZERO,
     reserved: SerializedBigInteger = java.math.BigInteger.ZERO,
-    earn: SerializedBigInteger = java.math.BigInteger.ZERO,
     withdrawable: SerializedBigInteger = java.math.BigInteger.ZERO,
     metadata: BalanceMetadata? = null,
 ) = Balance(
@@ -302,7 +296,6 @@ fun mockBalance(
     pendingUnconfirmed = pendingUnconfirmed,
     rewards = rewards,
     reserved = reserved,
-    earn = earn,
     withdrawable = withdrawable,
     metadata = metadata,
 )
@@ -436,7 +429,6 @@ fun mockDelegationValidator(
     isActive: Boolean = false,
     commission: Double = 0.0,
     apr: Double = 0.0,
-    providerType: StakeProviderType = StakeProviderType.Stake,
 ) = DelegationValidator(
     chain = chain,
     id = id,
@@ -444,7 +436,6 @@ fun mockDelegationValidator(
     isActive = isActive,
     commission = commission,
     apr = apr,
-    providerType = providerType,
 )
 
 fun mockFiatRate(
@@ -1072,7 +1063,6 @@ fun mockGemAssetBalance(
     rewards: java.math.BigInteger = java.math.BigInteger.ZERO,
     reserved: java.math.BigInteger = java.math.BigInteger.ZERO,
     withdrawable: java.math.BigInteger = java.math.BigInteger.ZERO,
-    earn: java.math.BigInteger = java.math.BigInteger.ZERO,
     metadata: uniffi.gemstone.BalanceMetadata? = null,
     isActive: Boolean = false,
 ) = uniffi.gemstone.GemAssetBalance(
@@ -1086,7 +1076,6 @@ fun mockGemAssetBalance(
     rewards = rewards,
     reserved = reserved,
     withdrawable = withdrawable,
-    earn = earn,
     metadata = metadata,
     isActive = isActive,
 )
@@ -2078,7 +2067,6 @@ fun mockGemValidatorRow(
     name: String = "",
     imageUrl: String = "",
     placeholder: String = "",
-    provider: uniffi.gemstone.YieldProvider? = null,
     apr: uniffi.gemstone.GemLocalizedText = mockGemLocalizedText(),
     menu: List<uniffi.gemstone.GemRowMenuItem> = emptyList(),
 ) = uniffi.gemstone.GemValidatorRow(
@@ -2086,7 +2074,6 @@ fun mockGemValidatorRow(
     name = name,
     imageUrl = imageUrl,
     placeholder = placeholder,
-    provider = provider,
     apr = apr,
     menu = menu,
 )

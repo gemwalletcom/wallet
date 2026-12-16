@@ -434,7 +434,7 @@ struct ServicesFactory {
             biometryService: biometryService,
             observablePreferences: observablePreferences,
             recentAssetsService: recentAssetsService,
-            amountService: Gemstone.GemAmountService(stake: stakeService, preferences: preferencesService, session: walletSessionService),
+            amountService: Gemstone.GemAmountService(preferences: preferencesService, session: walletSessionService),
             toastPresenter: toastPresenter,
             walletPreferencesService: walletPreferencesService,
             observableWalletPreferences: ObservableWalletPreferences(walletPreferencesService: walletPreferencesService),

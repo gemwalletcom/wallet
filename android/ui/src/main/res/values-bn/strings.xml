@@ -628,8 +628,6 @@
   <string name="recent_activity_state_empty_description">আপনার সম্প্রতি ব্যবহার করা সম্পদ এখানে প্রদর্শিত হবে</string>
   <string name="notifications_inapp_state_empty_title">এখনও কোনও বিজ্ঞপ্তি নেই</string>
   <string name="notifications_inapp_state_empty_description">আপনার বিজ্ঞপ্তি সম্পর্কে আপডেটগুলি এখানে দেখতে পাবেন।</string>
-  <string name="earn_state_empty_title">আপনার অবস্থানগুলি এখানে প্রদর্শিত হবে</string>
-  <string name="earn_state_empty_description">আপনার প্রথম আমানত জমা দিন %1$s</string>
   <string name="contacts_title">পরিচিতি</string>
   <string name="contacts_contact">যোগাযোগ</string>
   <string name="contacts_addresses">ঠিকানা</string>

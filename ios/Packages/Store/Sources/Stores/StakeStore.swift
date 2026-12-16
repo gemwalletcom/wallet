@@ -24,11 +24,10 @@ public struct StakeStore: Sendable {
         }
     }
 
-    public func getValidators(assetId: AssetId, providerType: StakeProviderType) throws -> [DelegationValidator] {
+    public func getValidators(assetId: AssetId) throws -> [DelegationValidator] {
         try db.read { db in
             try StakeValidatorRecord
                 .filter(StakeValidatorRecord.Columns.assetId == assetId.identifier)
-                .filter(StakeValidatorRecord.Columns.providerType == providerType.rawValue)
                 .order(StakeValidatorRecord.Columns.apr.desc)
                 .fetchAll(db)
                 .map(\.validator)
@@ -60,13 +59,11 @@ public struct StakeStore: Sendable {
         }
     }
 
-    public func getDelegationIds(walletId: WalletId, assetId: AssetId, providerType: StakeProviderType) throws -> [String] {
+    public func getDelegationIds(walletId: WalletId, assetId: AssetId) throws -> [String] {
         try db.read { db in
             try StakeDelegationRecord
                 .filter(StakeDelegationRecord.Columns.walletId == walletId.id)
                 .filter(StakeDelegationRecord.Columns.assetId == assetId.identifier)
-                .joining(required: StakeDelegationRecord.validator
-                    .filter(StakeValidatorRecord.Columns.providerType == providerType.rawValue))
                 .select(StakeDelegationRecord.Columns.id, as: String.self)
                 .fetchAll(db)
         }

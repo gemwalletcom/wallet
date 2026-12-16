@@ -129,8 +129,6 @@ remote:
   - SimulationBalanceChange
   - SimulationHeader
   - SimulationResult
-  - StakeProviderType
-  - YieldProvider
   - SwapPriceImpact
   - SwapPriceImpactType
   - SwapProvider
@@ -176,7 +174,6 @@ remote:
   - DelegationBase
   - Delegation
   - StakeType
-  - EarnType
   - SwapQuoteDataType
   - ApprovalData
   - Permit2ApprovalData

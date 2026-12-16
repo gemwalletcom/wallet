@@ -25,7 +25,6 @@ import com.gemwallet.android.ui.models.actions.AmountTransactionAction
 import com.gemwallet.android.ui.models.actions.ConfirmTransactionAction
 import com.gemwallet.android.ui.models.navigation.RouteArgument
 import com.wallet.core.primitives.Chain
-import com.wallet.core.primitives.StakeProviderType
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -80,10 +79,10 @@ class StakeViewModelTest {
         every { this@mockk() } returns MutableStateFlow(emptyList())
     }
     private val delegationsQuery = mockk<DelegationsQuery> {
-        every { this@mockk(any(), asset.id, StakeProviderType.Stake) } returns flowOf(listOf(delegation))
+        every { this@mockk(any(), asset.id) } returns flowOf(listOf(delegation))
     }
     private val validatorsQuery = mockk<ValidatorsQuery> {
-        every { this@mockk(asset.id, StakeProviderType.Stake) } returns flowOf(emptyList())
+        every { this@mockk(asset.id) } returns flowOf(emptyList())
     }
     private val getSession = mockk<GetSession> {
         every { this@mockk() } returns MutableStateFlow(mockSession())

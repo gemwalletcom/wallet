@@ -16,7 +16,7 @@ struct StakeStoreTests {
 
         try store.deactivateValidators(assetId: Chain.cosmos.assetId, validatorIds: [dropped.id])
 
-        let stored = try store.getValidators(assetId: Chain.cosmos.assetId, providerType: .stake)
+        let stored = try store.getValidators(assetId: Chain.cosmos.assetId)
         #expect(stored.count == 2)
         #expect(stored.first { $0.id == dropped.id }?.isActive == false)
         #expect(stored.first { $0.id == elected.id }?.isActive == true)
@@ -32,10 +32,10 @@ struct StakeStoreTests {
         let delegation = DelegationBase.mock(assetId: Chain.cosmos.assetId, delegationId: "d1", validatorId: "validator")
 
         try store.updateAndDelete(walletId: wallet.id, delegations: [(id: "cosmos_validator_active_d1", delegation: delegation)], deleteIds: [])
-        #expect(try store.getDelegationIds(walletId: wallet.id, assetId: Chain.cosmos.assetId, providerType: .stake) == ["cosmos_validator_active_d1"])
+        #expect(try store.getDelegationIds(walletId: wallet.id, assetId: Chain.cosmos.assetId) == ["cosmos_validator_active_d1"])
 
         try store.updateAndDelete(walletId: wallet.id, delegations: [], deleteIds: ["cosmos_validator_active_d1"])
-        #expect(try store.getDelegationIds(walletId: wallet.id, assetId: Chain.cosmos.assetId, providerType: .stake).isEmpty)
+        #expect(try store.getDelegationIds(walletId: wallet.id, assetId: Chain.cosmos.assetId).isEmpty)
     }
 
     @Test
@@ -49,10 +49,10 @@ struct StakeStoreTests {
 
         try store.deactivateValidators(assetId: Chain.cosmos.assetId, validatorIds: [sharedId])
 
-        let cosmos = try store.getValidators(assetId: Chain.cosmos.assetId, providerType: .stake)
+        let cosmos = try store.getValidators(assetId: Chain.cosmos.assetId)
         #expect(cosmos.map(\.isActive) == [false])
 
-        let celestia = try store.getValidators(assetId: Chain.celestia.assetId, providerType: .stake)
+        let celestia = try store.getValidators(assetId: Chain.celestia.assetId)
         #expect(celestia.map(\.id) == [sharedId])
         #expect(celestia.map(\.isActive) == [true])
     }

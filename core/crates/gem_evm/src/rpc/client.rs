@@ -178,16 +178,4 @@ impl<C: Client + Clone> EthereumClient<C> {
     pub async fn call_contract<T: SolCall>(&self, target: Address, sol_call: T) -> Result<T::Return, Box<dyn std::error::Error + Sync + Send>> {
         Ok(T::abi_decode_returns(&self.eth_call(&target.to_string(), &sol_call.abi_encode()).await?)?)
     }
-
-    #[cfg(feature = "rpc")]
-    pub async fn multicall3_map<T, R, const N: usize>(
-        &self,
-        items: &[T],
-        build: impl Fn(&T) -> [Call3; N],
-        decode: impl Fn(&[MulticallResult]) -> Result<R, Box<dyn std::error::Error + Send + Sync>>,
-    ) -> Result<Vec<R>, Box<dyn std::error::Error + Sync + Send>> {
-        let calls = items.iter().flat_map(&build).collect();
-        let results = self.multicall3(calls).await?;
-        results.chunks(N).map(&decode).collect()
-    }
 }

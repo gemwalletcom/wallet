@@ -9,7 +9,6 @@ import com.gemwallet.android.ext.toIdentifier
 import com.wallet.core.primitives.AssetId
 import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.DelegationValidator
-import com.wallet.core.primitives.StakeProviderType
 
 @Entity(
     tableName = "stake_validators",
@@ -24,7 +23,7 @@ import com.wallet.core.primitives.StakeProviderType
         ),
     ],
 )
-data class DbDelegationValidator(@PrimaryKey val id: String, val assetId: String, val validatorId: String, val name: String, val isActive: Boolean, val commission: Double, val apr: Double, val providerType: StakeProviderType)
+data class DbDelegationValidator(@PrimaryKey val id: String, val assetId: String, val validatorId: String, val name: String, val isActive: Boolean, val commission: Double, val apr: Double, val providerType: String = "Stake")
 
 internal fun validatorRecordId(chain: Chain, validatorId: String): String = "${chain.string}_$validatorId"
 
@@ -37,7 +36,6 @@ fun DbDelegationValidator.toDTO(): DelegationValidator? {
         isActive = isActive,
         commission = commission,
         apr = apr,
-        providerType = providerType,
     )
 }
 
@@ -49,7 +47,6 @@ fun DelegationValidator.toRecord(): DbDelegationValidator = DbDelegationValidato
     isActive = isActive,
     commission = commission,
     apr = apr,
-    providerType = providerType,
 )
 
 fun List<DbDelegationValidator>.toDTO() = mapNotNull { it.toDTO() }

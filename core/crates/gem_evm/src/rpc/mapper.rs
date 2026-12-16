@@ -191,7 +191,7 @@ mod tests {
     use primitives::{
         Chain, JsonRpcResult, TransactionDirection, TransactionSwapMetadata,
         asset_constants::{ARBITRUM_USDC_ASSET_ID, ARBITRUM_USDT_ASSET_ID, ETHEREUM_DAI_ASSET_ID, ETHEREUM_USDC_ASSET_ID, ETHEREUM_USDT_ASSET_ID},
-        contract_constants::{ETHEREUM_YO_PROTOCOL_CONTRACT, UNISWAP_PERMIT2_CONTRACT},
+        contract_constants::UNISWAP_PERMIT2_CONTRACT,
         testkit::json_rpc::load_json_rpc_result,
     };
 
@@ -685,33 +685,5 @@ mod tests {
         assert_eq!(mapped.from, "0x34DeFF97889f3A6A483E3b9255cAFCB9a6e03588");
         assert_eq!(mapped.to, "0x0533d3A18D3f812eCFcC838B59B34fEc4d18E4AC");
         assert_eq!(mapped.value, BigUint::from(3900075892u64));
-    }
-
-    #[test]
-    fn test_yo_deposit() {
-        let transaction = load_json_rpc_result::<Transaction>(include_str!("../../testdata/yo_deposit_tx.json"));
-        let receipt = load_json_rpc_result::<TransactionReceipt>(include_str!("../../testdata/yo_deposit_receipt.json"));
-
-        let mapped = EthereumMapper::map_transaction(Chain::Ethereum, &transaction, &receipt, &BigUint::from(1735671600u64)).unwrap();
-
-        assert_eq!(mapped.transaction_type, TransactionType::EarnDeposit);
-        assert_eq!(mapped.asset_id, ETHEREUM_USDT_ASSET_ID.clone());
-        assert_eq!(mapped.from, "0x8d7460E51bCf4eD26877cb77E56f3ce7E9f5EB8F");
-        assert_eq!(mapped.to, ETHEREUM_YO_PROTOCOL_CONTRACT);
-        assert_eq!(mapped.value, BigUint::from(1466009u64));
-    }
-
-    #[test]
-    fn test_yo_withdraw() {
-        let transaction = load_json_rpc_result::<Transaction>(include_str!("../../testdata/yo_withdraw_tx.json"));
-        let receipt = load_json_rpc_result::<TransactionReceipt>(include_str!("../../testdata/yo_withdraw_receipt.json"));
-
-        let mapped = EthereumMapper::map_transaction(Chain::Ethereum, &transaction, &receipt, &BigUint::from(1735671600u64)).unwrap();
-
-        assert_eq!(mapped.transaction_type, TransactionType::EarnWithdraw);
-        assert_eq!(mapped.asset_id, ETHEREUM_USDT_ASSET_ID.clone());
-        assert_eq!(mapped.from, "0x8d7460E51bCf4eD26877cb77E56f3ce7E9f5EB8F");
-        assert_eq!(mapped.to, ETHEREUM_YO_PROTOCOL_CONTRACT);
-        assert_eq!(mapped.value, BigUint::from(1466126u64));
     }
 }

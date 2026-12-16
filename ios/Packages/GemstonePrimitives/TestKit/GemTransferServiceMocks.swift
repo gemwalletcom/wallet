@@ -19,10 +19,7 @@ public final class GemAmountServiceMock: GemAmountServiceProtocol, @unchecked Se
     }
 
     public func transferData(asset: Gemstone.Asset, request: GemAmountRequest, value: Gemstone.GemBigInt, useMaxAmount: Bool) async throws -> GemTransferData {
-        if case .earn = request {
-            throw AnyError("not stubbed")
-        }
-        return try await builder.transferData(asset: asset, request: request, value: value, useMaxAmount: useMaxAmount)
+        try await builder.transferData(asset: asset, request: request, value: value, useMaxAmount: useMaxAmount)
     }
 
     public func extras(request: GemAmountRequest, asset: Gemstone.Asset) -> GemAmountExtras {
@@ -189,22 +186,6 @@ public final class GemStakeServiceMock: GemStakeServiceProtocol, @unchecked Send
 
     public func refresh(chain _: Gemstone.Chain) async -> GemLoadState {
         refreshState
-    }
-
-    public func refreshEarn(assetId _: Gemstone.AssetId) async -> GemLoadState {
-        refreshState
-    }
-
-    public func earnView(input: GemEarnInput) -> GemEarnView {
-        GemEarnView(
-            asset: Gemstone.assetText(asset: input.asset),
-            rateRow: .text(title: .stakeApr, value: ""),
-            sections: [.manage, .positions],
-            depositRow: .action(title: .deposit, value: nil, info: nil),
-            depositProvider: input.providers.first,
-            positions: input.delegations.map(delegationItem),
-            positionsPhase: loadedPhase(state: input.state, hasRows: !input.delegations.isEmpty, kind: .earn),
-        )
     }
 
     private func delegationItem(_ delegation: Gemstone.Delegation) -> GemStakeDelegationItem {

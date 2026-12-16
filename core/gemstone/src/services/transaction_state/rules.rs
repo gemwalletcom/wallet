@@ -47,7 +47,6 @@ pub fn post_processing(transaction: &Transaction, previous_state: TransactionSta
         | TransactionType::StakeUnfreeze => {
             processing.stake_chains = unique(transaction.asset_ids().into_iter().map(|asset_id| asset_id.chain));
         }
-        TransactionType::EarnDeposit | TransactionType::EarnWithdraw => processing.earn_asset_ids = transaction.asset_ids(),
         TransactionType::TransferNFT => processing.sync_nfts = true,
         _ => {}
     }

@@ -45,7 +45,7 @@ public final class DelegationSceneViewModel {
         self.service = service
         self.onNavigate = onNavigate
         self.onSelectAddress = onSelectAddress
-        validatorsQuery = ObservableQuery(ValidatorsQuery(chain: delegation.validator.chain, providerType: .stake), initialValue: [])
+        validatorsQuery = ObservableQuery(ValidatorsQuery(chain: delegation.validator.chain), initialValue: [])
     }
 
     @MainActor

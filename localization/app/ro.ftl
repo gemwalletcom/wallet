@@ -778,11 +778,6 @@ recent_activity_state_empty_description = Elementele pe care le-ați folosit rec
 notifications_inapp_state_empty_title = Nicio notificare încă
 notifications_inapp_state_empty_description = Vei vedea actualizări despre notificările tale aici
 
-# Earn
-
-earn_state_empty_title = Pozițiile dumneavoastră vor apărea aici
-earn_state_empty_description = Depuneți prima dvs. depunere %@
-
 # Contacts
 
 contacts_title = Contacte

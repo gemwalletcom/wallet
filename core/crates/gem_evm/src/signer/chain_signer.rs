@@ -38,23 +38,6 @@ impl ChainSigner for EvmChainSigner {
         }
     }
 
-    fn sign_earn(&self, input: &SignerInput, private_key: &[u8]) -> Result<Vec<String>, SignerError> {
-        let calls = transaction_calls(input)?;
-        let provider_gas_limit = input.input_type.get_earn_data()?.gas_limit.as_ref().and_then(|gas_limit| gas_limit.parse::<u64>().ok());
-        match (&calls, provider_gas_limit) {
-            (TransactionCalls::Call(_), Some(gas_limit)) => sign_calls(
-                input,
-                &TransactionFee {
-                    gas_limit: BigInt::from(gas_limit),
-                    ..input.fee.clone()
-                },
-                &calls,
-                private_key,
-            ),
-            _ => sign_calls(input, &input.fee, &calls, private_key),
-        }
-    }
-
     fn sign_stake(&self, input: &SignerInput, private_key: &[u8]) -> Result<Vec<String>, SignerError> {
         let stake_type = input.input_type.get_stake_type()?;
         let contract_call = input.metadata.get_contract_call()?;
@@ -296,71 +279,6 @@ mod tests {
             signer.sign_data(&input, &TEST_PRIVATE_KEY).unwrap(),
             "02f86e0180843b9aca008504a817c800830186a0942b5ad5c4795c026514f8317c7a215e218dccd6cf8082abcdc080a085087f2d3c999ea4e253274ed68a9e58cc7eb9f2ee7e037897ce371ddc74f0bea06613bd4201e26f5738ca375fcbd19ee8e8a1fd633e7d2f2061a14f3d0ee1173a",
             "the fee's gas limit is signed, the one shown and balance-checked"
-        );
-    }
-
-    #[test]
-    fn test_sign_earn() {
-        let signer = EvmChainSigner;
-        let input = SignerInput::mock_evm(
-            TransactionInputType::Earn {
-                asset: Asset::from_chain(Chain::Ethereum),
-                earn_type: primitives::EarnType::Deposit(DelegationValidator::mock()),
-                data: ContractCallData::mock(),
-            },
-            "0",
-            200000,
-        );
-        let result = signer.sign_earn(&input, &TEST_PRIVATE_KEY).unwrap();
-        assert_eq!(result.len(), 1);
-        assert_eq!(
-            result[0],
-            "02f86e0180843b9aca008504a817c80083030d40942b5ad5c4795c026514f8317c7a215e218dccd6cf8082abcdc001a00a342182b976d28a460ede1a104708d57d1174a5f4ba383eef91c2a774dfab62a0657d5a65976b2241a13554260c538372066938c51eb8116bbad6211c6b29bfff"
-        );
-
-        let input = SignerInput::mock_evm(
-            TransactionInputType::mock_earn(ContractCallData {
-                gas_limit: Some("300000".to_string()),
-                ..ContractCallData::mock()
-            }),
-            "0",
-            200000,
-        );
-        assert_eq!(
-            signer.sign_earn(&input, &TEST_PRIVATE_KEY).unwrap(),
-            vec![
-                "02f86e0180843b9aca008504a817c800830493e0942b5ad5c4795c026514f8317c7a215e218dccd6cf8082abcdc080a09babac95a7855e263320ab8b237c3d3618fb147e7d3c539bb91d9c6c33850614a07fc3c7cf7b166133af818eddbe45aae6962040e4d166247ae056315176643f18"
-            ],
-            "the provider's gas limit is signed"
-        );
-    }
-
-    #[test]
-    fn test_sign_earn_with_approval() {
-        let signer = EvmChainSigner;
-        let earn_data = ContractCallData {
-            approval: Some(ApprovalData::mock()),
-            gas_limit: Some("200000".to_string()),
-            ..ContractCallData::mock()
-        };
-        let input = SignerInput::mock_evm(
-            TransactionInputType::Earn {
-                asset: Asset::from_chain(Chain::Ethereum),
-                earn_type: primitives::EarnType::Deposit(DelegationValidator::mock()),
-                data: earn_data,
-            },
-            "0",
-            65000,
-        );
-        let result = signer.sign_earn(&input, &TEST_PRIVATE_KEY).unwrap();
-        assert_eq!(result.len(), 2);
-        assert_eq!(
-            result[0],
-            "02f8b00180843b9aca008504a817c80082fde894dac17f958d2ee523a2206206994597c13d831ec780b844095ea7b30000000000000000000000002b5ad5c4795c026514f8317c7a215e218dccd6cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc001a02fde3a01cfa4c2349782fa026932003f5eae7077763db75b31be593e7c15f4a3a048071a05fccf3905cb59be79fc9a0442d801907506193c158858cd6b7ef31fa3"
-        );
-        assert_eq!(
-            result[1],
-            "02f86e0101843b9aca008504a817c80083030d40942b5ad5c4795c026514f8317c7a215e218dccd6cf8082abcdc080a02ecc5acc573cb465ae28b24756c384a5dfd5eb4ced9479d73d93e50dea7f30fba01cbb3e7bc343e8294ed26a005b001408498ed364402b5a37830be9b8d850bda4"
         );
     }
 

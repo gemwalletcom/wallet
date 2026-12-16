@@ -87,7 +87,6 @@ pub enum BalanceKind {
     Coin,
     Token,
     Stake,
-    Earn,
 }
 
 pub fn request_token_ids(token_ids: &[AssetId]) -> Vec<String> {
@@ -119,8 +118,8 @@ pub fn balance_requests(accounts: &[Account], asset_ids: &[AssetId]) -> Vec<Bala
 
 pub fn request_kinds(request: &BalanceRequest) -> Vec<BalanceKind> {
     let coin = request.coin.then_some([BalanceKind::Coin, BalanceKind::Stake]);
-    let token = (!request.token_ids.is_empty()).then_some([BalanceKind::Token, BalanceKind::Earn]);
-    coin.into_iter().chain(token).flatten().collect()
+    let token = (!request.token_ids.is_empty()).then_some(BalanceKind::Token);
+    coin.into_iter().flatten().chain(token).collect()
 }
 
 pub fn balance_updates(balances: Vec<(BalanceKind, AssetBalance)>) -> Vec<GemBalanceUpdate> {
@@ -146,7 +145,6 @@ pub fn balance_updates(balances: Vec<(BalanceKind, AssetBalance)>) -> Vec<GemBal
                     rewards: balance.balance.rewards,
                     metadata: balance.balance.metadata,
                 },
-                BalanceKind::Earn => GemBalanceUpdateType::Earn { balance: balance.balance.earn },
             };
             GemBalanceUpdate {
                 asset_id: balance.asset_id,
@@ -397,7 +395,7 @@ mod tests {
     }
 
     #[test]
-    fn test_request_kinds_ask_for_stake_with_the_coin_and_earn_with_the_tokens() {
+    fn test_request_kinds_ask_for_stake_with_the_coin() {
         let request = |coin, token_ids: Vec<AssetId>| BalanceRequest {
             chain: Chain::Ethereum,
             address: String::new(),
@@ -407,8 +405,8 @@ mod tests {
         let token = AssetId::from_token(Chain::Ethereum, "0x1234");
 
         assert_eq!(request_kinds(&request(true, vec![])), vec![BalanceKind::Coin, BalanceKind::Stake]);
-        assert_eq!(request_kinds(&request(false, vec![token.clone()])), vec![BalanceKind::Token, BalanceKind::Earn]);
-        assert_eq!(request_kinds(&request(true, vec![token])), vec![BalanceKind::Coin, BalanceKind::Stake, BalanceKind::Token, BalanceKind::Earn]);
+        assert_eq!(request_kinds(&request(false, vec![token.clone()])), vec![BalanceKind::Token]);
+        assert_eq!(request_kinds(&request(true, vec![token])), vec![BalanceKind::Coin, BalanceKind::Stake, BalanceKind::Token]);
         assert!(request_kinds(&request(false, vec![])).is_empty());
     }
 

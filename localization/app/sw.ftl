@@ -778,11 +778,6 @@ recent_activity_state_empty_description = Vipengee ambavyo umetumia hivi karibun
 notifications_inapp_state_empty_title = Hakuna arifa bado
 notifications_inapp_state_empty_description = Utaona masasisho kuhusu arifa zako hapa
 
-# Earn
-
-earn_state_empty_title = Nafasi zako zitaonekana hapa
-earn_state_empty_description = Weka pesa zako kwanza %@
-
 # Contacts
 
 contacts_title = Anwani

@@ -161,11 +161,9 @@ public extension AssetMetaData {
         isSellEnabled: Bool = false,
         isSwapEnabled: Bool = false,
         isStakeEnabled: Bool = false,
-        isEarnEnabled: Bool = false,
         isPinned: Bool = false,
         isActive: Bool = false,
         stakingApr: Double? = nil,
-        earnApr: Double? = nil,
         rankScore: Int32 = 0,
     ) -> AssetMetaData {
         AssetMetaData(
@@ -175,11 +173,9 @@ public extension AssetMetaData {
             isSellEnabled: isSellEnabled,
             isSwapEnabled: isSwapEnabled,
             isStakeEnabled: isStakeEnabled,
-            isEarnEnabled: isEarnEnabled,
             isPinned: isPinned,
             isActive: isActive,
             stakingApr: stakingApr,
-            earnApr: earnApr,
             rankScore: rankScore,
         )
     }
@@ -233,7 +229,6 @@ public extension Balance {
         pendingUnconfirmed: BigUInt = 0,
         rewards: BigUInt = 0,
         reserved: BigUInt = 0,
-        earn: BigUInt = 0,
         withdrawable: BigUInt = 0,
         metadata: BalanceMetadata? = nil,
     ) -> Balance {
@@ -246,7 +241,6 @@ public extension Balance {
             pendingUnconfirmed: pendingUnconfirmed,
             rewards: rewards,
             reserved: reserved,
-            earn: earn,
             withdrawable: withdrawable,
             metadata: metadata,
         )
@@ -423,7 +417,6 @@ public extension DelegationValidator {
         isActive: Bool = false,
         commission: Double = 0,
         apr: Double = 0,
-        providerType: StakeProviderType = .stake,
     ) -> DelegationValidator {
         DelegationValidator(
             chain: chain,
@@ -432,7 +425,6 @@ public extension DelegationValidator {
             isActive: isActive,
             commission: commission,
             apr: apr,
-            providerType: providerType,
         )
     }
 }

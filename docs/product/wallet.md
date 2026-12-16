@@ -73,14 +73,11 @@ sequenceDiagram
         and tokens
             App->>Chain: token balances
             App-->>Screen: the token rows update as soon as they answer
-        and earn
-            App->>Chain: earn balances
-            App-->>Screen: the earn balance updates as soon as it answers
         end
     end
 ```
 
-1. A refresh asks every network at the same time; on each network the coin, staking, token and earn balances are separate requests.
+1. A refresh asks every network at the same time; on each network the coin, staking and token balances are separate requests.
 2. Each balance updates its row as soon as its own request answers, without waiting for the other requests of that network.
 
 | When | Expected | Why |
@@ -149,7 +146,7 @@ Toasts follow the shared [Toasts](../PRODUCT.md#toasts) section.
 
 ## Rules
 
-- Coin, staking, token and earn balances are separate requests, never merged into one, because one slow or failing request must not hold back the others.
+- Coin, staking and token balances are separate requests, never merged into one, because one slow or failing request must not hold back the others.
 - An answer always belongs to the wallet it was requested for, never the wallet on screen.
 - Prices are kept in USD and converted once to the chosen currency, so every screen shows the same value.
 - While any wallet exists the app always has a selected wallet.

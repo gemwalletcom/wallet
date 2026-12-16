@@ -42,10 +42,8 @@ struct AssetRecord: Identifiable, Codable, PersistableRecord, FetchableRecord, T
     var isSellable: Bool
     var isSwappable: Bool
     var isStakeable: Bool
-    var isEarnable: Bool
     var rank: Int
     var stakingApr: Double?
-    var earnApr: Double?
     var hasImage: Bool
     var hasCandles: Bool
     var associations: [AssetAssociation]
@@ -118,8 +116,8 @@ extension AssetRecord {
             isSwapable: isSwappable,
             isStakeable: isStakeable,
             stakingApr: stakingApr,
-            isEarnable: isEarnable,
-            earnApr: earnApr,
+            isEarnable: false,
+            earnApr: nil,
             hasImage: hasImage,
             hasCandles: hasCandles,
         )
@@ -181,11 +179,9 @@ extension AssetRecordInfo {
             isSellEnabled: properties.isSellable,
             isSwapEnabled: properties.isSwapable,
             isStakeEnabled: properties.isStakeable,
-            isEarnEnabled: properties.isEarnable,
             isPinned: balance?.isPinned ?? false,
             isActive: balance?.isActive ?? true,
             stakingApr: properties.stakingApr,
-            earnApr: properties.earnApr,
             rankScore: asset.rank.asInt32,
         )
     }
@@ -206,10 +202,8 @@ extension AssetBasic {
             isSellable: properties.isSellable,
             isSwappable: properties.isSwapable,
             isStakeable: properties.isStakeable,
-            isEarnable: properties.isEarnable,
             rank: score.rank.asInt,
             stakingApr: properties.stakingApr,
-            earnApr: properties.earnApr,
             hasImage: properties.hasImage,
             hasCandles: properties.hasCandles,
             associations: [],

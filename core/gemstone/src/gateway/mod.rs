@@ -18,19 +18,17 @@ use chain_traits::ChainTraits;
 use std::future::Future;
 use std::sync::Arc;
 use swapper::swapper::GemSwapper as Swapper;
-use yielder::Yielder;
 
 use primitives::TransactionInputType;
 use primitives::perpetual::{PerpetualAccountPositions, PerpetualData};
 use primitives::{
-    Asset, AssetBalance, AssetId, BroadcastOptions, Chain, ChartCandleStick, ChartPeriod, ContractCallData, DelegationBase, DelegationValidator, EarnType, FeeRate, Latency, NodeStatus, PerpetualAccountMode, Transaction,
-    TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput, TransactionUpdate,
+    Asset, AssetBalance, BroadcastOptions, Chain, ChartCandleStick, ChartPeriod, DelegationBase, DelegationValidator, FeeRate, Latency, NodeStatus, PerpetualAccountMode, Transaction, TransactionLoadData, TransactionLoadInput,
+    TransactionLoadMetadata, TransactionPreloadInput, TransactionUpdate,
 };
 
 #[derive(uniffi::Object)]
 pub struct GemGateway {
     chain_factory: Arc<ChainClientFactory>,
-    yielder: Yielder,
     status_provider: StatusProvider,
 }
 
@@ -65,10 +63,6 @@ impl GemGateway {
         self.with_provider(chain, |provider| async move { provider.get_public_key(address).await }).await
     }
 
-    pub async fn get_balance_earn(&self, chain: Chain, address: String, token_ids: Vec<String>) -> Result<Vec<AssetBalance>, GatewayError> {
-        self.yielder.get_balance(chain, &address, &token_ids).await.map_err(|error| GatewayError::NetworkError { msg: error.to_string() })
-    }
-
     pub async fn get_transaction_update(&self, transaction: Transaction) -> Result<TransactionUpdate, GatewayError> {
         Ok(self.status_provider.get_update(&transaction).await?)
     }
@@ -80,13 +74,6 @@ impl GemGateway {
     {
         let provider = self.chain_factory.create(chain)?;
         call(provider).await.map_err(map_network_error)
-    }
-    pub fn get_earn_providers(&self, asset_id: AssetId) -> Vec<DelegationValidator> {
-        self.yielder.get_providers(&asset_id)
-    }
-
-    pub async fn get_earn_positions(&self, address: String, asset_id: AssetId) -> Result<Vec<DelegationBase>, GatewayError> {
-        self.yielder.get_positions(&address, &asset_id).await.map_err(|error| GatewayError::NetworkError { msg: error.to_string() })
     }
 }
 
@@ -114,10 +101,6 @@ impl GemGateway {
             latency: Latency::from_milliseconds(status.latency_ms),
         })
     }
-
-    pub async fn get_earn_data(&self, asset_id: AssetId, address: String, value: String, earn_type: EarnType) -> Result<ContractCallData, GatewayError> {
-        self.yielder.get_data(&asset_id, &address, &value, &earn_type).await.map_err(|error| GatewayError::NetworkError { msg: error.to_string() })
-    }
 }
 
 #[uniffi::export]
@@ -127,10 +110,9 @@ impl GemGateway {
         let provider = coalescing_provider(provider);
         let chain_factory = Arc::new(ChainClientFactory::new(provider.clone(), nodes.clone(), preferences, secure_preferences));
         let alien_wrapper = Arc::new(AlienRpcProvider::new(provider, nodes));
-        let yielder = Yielder::new(alien_wrapper.clone());
         let swapper = Swapper::new(alien_wrapper);
         let status_provider = StatusProvider::new(chain_factory.clone(), swapper);
-        Self { chain_factory, yielder, status_provider }
+        Self { chain_factory, status_provider }
     }
 }
 
@@ -185,7 +167,6 @@ impl GemGateway {
 mod tests {
     use super::*;
     use crate::testkit::{EmptyPreferences, TestAlienProvider};
-    use primitives::asset_constants::BASE_USDC_TOKEN_ID;
 
     #[test]
     fn test_get_node_status_http_404_error() {
@@ -200,21 +181,6 @@ mod tests {
             Ok(status) => panic!("expected network error for 404 response, got {:?}", status),
             Err(GatewayError::NetworkError { msg }) => assert_eq!(msg, "HTTP error: status 404"),
             Err(error) => panic!("expected NetworkError, got {error:?}"),
-        }
-    }
-
-    #[test]
-    fn test_get_balance_earn_reports_a_failed_vault_read() {
-        let provider: Arc<dyn AlienProvider> = Arc::new(TestAlienProvider::offline());
-        let preferences: Arc<dyn GemPreferencesStore> = Arc::new(EmptyPreferences);
-        let secure: Arc<dyn GemSecureStore> = Arc::new(EmptyPreferences);
-        let gateway = GemGateway::new(provider, Arc::new(GemNodeService::mock()), preferences, secure);
-
-        let result = futures::executor::block_on(gateway.get_balance_earn(Chain::Base, "0x0000000000000000000000000000000000000001".to_string(), vec![BASE_USDC_TOKEN_ID.to_string()]));
-
-        match result {
-            Err(GatewayError::NetworkError { .. }) => {}
-            other => panic!("expected NetworkError, got {other:?}"),
         }
     }
 }

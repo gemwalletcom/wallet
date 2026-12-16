@@ -67,7 +67,6 @@ members = [
     "crates/swapper",
     "crates/services",
     "crates/support",
-    "crates/yielder",
     "crates/wallet_connect_protocol",
 ]
 

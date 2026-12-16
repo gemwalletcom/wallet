@@ -132,7 +132,6 @@ pub enum GemConfirmDestination {
     Contract { name: Option<String>, address: String },
     Validator { name: String, address: String },
     Resource { resource: Resource },
-    Provider { name: String, address: String },
 }
 
 #[cfg(test)]

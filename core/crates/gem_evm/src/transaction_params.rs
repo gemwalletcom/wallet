@@ -2,7 +2,7 @@ use std::error::Error;
 
 use num_bigint::BigInt;
 use primitives::swap::{ApprovalData, SwapQuoteData, SwapQuoteDataType};
-use primitives::{Asset, AssetSubtype, ContractCallData, NFTType, TransactionInputType, TransactionLoadInput, TransferDataExtra, decode_hex};
+use primitives::{Asset, AssetSubtype, NFTType, TransactionInputType, TransactionLoadInput, TransferDataExtra, decode_hex};
 
 use crate::encode::{encode_erc20_approve_max_value, encode_erc20_transfer, encode_erc721_transfer, encode_erc1155_transfer};
 
@@ -48,7 +48,6 @@ impl TransactionCalls {
 pub fn transaction_calls(input: &TransactionLoadInput) -> Result<TransactionCalls, Box<dyn Error + Send + Sync>> {
     match &input.input_type {
         TransactionInputType::Swap { from_asset, swap_data, .. } => with_approval(swap_data.data.approval.as_ref(), swap_data.data.gas_limit.as_deref(), swap_call(input, from_asset, &swap_data.data)?),
-        TransactionInputType::Earn { data, .. } => with_approval(data.approval.as_ref(), data.gas_limit.as_deref(), earn_call(data)?),
         _ => Ok(TransactionCalls::Call(transaction_call(input)?)),
     }
 }
@@ -110,10 +109,6 @@ fn swap_call(input: &TransactionLoadInput, from_asset: &Asset, swap_data: &SwapQ
     }
 }
 
-fn earn_call(data: &ContractCallData) -> Result<TransactionParams, Box<dyn Error + Send + Sync>> {
-    Ok(TransactionParams::new(data.contract_address.clone(), decode_hex(&data.call_data)?, BigInt::ZERO))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -151,20 +146,6 @@ mod tests {
             .unwrap_err()
             .to_string(),
             "missing gas limit for the call after approval"
-        );
-
-        let earn = ContractCallData {
-            approval: Some(approval.clone()),
-            gas_limit: Some("300000".to_string()),
-            ..ContractCallData::mock()
-        };
-        assert_eq!(
-            transaction_calls(&TransactionLoadInput::mock_evm(TransactionInputType::mock_earn(earn), "0")).unwrap(),
-            TransactionCalls::ApproveAndCall {
-                approval: TransactionParams::new_approval(&approval).unwrap(),
-                call: TransactionParams::new(TEST_EVM_RECIPIENT, vec![0xab, 0xcd], BigInt::ZERO),
-                call_gas_limit: 300_000,
-            }
         );
 
         let payment = TransactionInputType::mock_payment(

@@ -158,20 +158,6 @@ public extension ViewModelFactory {
     }
 
     @MainActor
-    func earnScene(
-        wallet: Wallet,
-        asset: Asset,
-        onNavigate: StakeRouteAction,
-    ) -> EarnSceneViewModel {
-        EarnSceneViewModel(
-            wallet: wallet,
-            asset: asset,
-            service: stakeService,
-            onNavigate: onNavigate,
-        )
-    }
-
-    @MainActor
     func delegationScene(
         wallet: Wallet,
         delegation: Delegation,

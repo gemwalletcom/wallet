@@ -9,7 +9,6 @@ pub mod public;
 pub mod rewards;
 pub mod search_config;
 pub mod social;
-pub mod stake;
 pub mod swap_config;
 pub mod validators;
 pub mod wallet_connect;

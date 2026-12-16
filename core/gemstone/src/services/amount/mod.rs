@@ -8,23 +8,22 @@ use std::sync::Arc;
 use primitives::{Asset, Currency};
 
 pub use model::{
-    GemAmountEarnType, GemAmountEntry, GemAmountError, GemAmountExtras, GemAmountInput, GemAmountInputType, GemAmountLeverage, GemAmountMaxEntry, GemAmountPerpetualPosition, GemAmountRequest, GemAmountStakeType, GemAmountTransfer,
-    GemAmountType, GemLeverageSelection,
+    GemAmountEntry, GemAmountError, GemAmountExtras, GemAmountInput, GemAmountInputType, GemAmountLeverage, GemAmountMaxEntry, GemAmountPerpetualPosition, GemAmountRequest, GemAmountStakeType, GemAmountTransfer, GemAmountType,
+    GemLeverageSelection,
 };
 
 use crate::models::custom_types::GemBigInt;
 use crate::services::error::{GemServiceError, required_account};
 use crate::services::perpetual::rules as perpetual_rules;
 use crate::services::preferences::GemPreferencesService;
+use crate::services::stake::GemStakeAmountSelection;
 use crate::services::stake::rules as stake_rules;
-use crate::services::stake::{GemStakeAmountSelection, GemStakeService};
 use crate::services::transfer::rules as transfer_rules;
 use crate::services::transfer::{GemRecipient, GemTransferData};
 use crate::services::wallet_session::GemWalletSessionService;
 
 #[derive(uniffi::Object)]
 pub struct GemAmountService {
-    stake: Arc<GemStakeService>,
     preferences: Arc<GemPreferencesService>,
     session: Arc<GemWalletSessionService>,
 }
@@ -32,8 +31,8 @@ pub struct GemAmountService {
 #[uniffi::export]
 impl GemAmountService {
     #[uniffi::constructor]
-    pub fn new(stake: Arc<GemStakeService>, preferences: Arc<GemPreferencesService>, session: Arc<GemWalletSessionService>) -> Self {
-        Self { stake, preferences, session }
+    pub fn new(preferences: Arc<GemPreferencesService>, session: Arc<GemWalletSessionService>) -> Self {
+        Self { preferences, session }
     }
 
     pub fn get_currency(&self) -> Currency {
@@ -46,10 +45,6 @@ impl GemAmountService {
             GemAmountRequest::Stake { input } => match stake_rules::amount_selection(asset.chain(), input) {
                 GemStakeAmountSelection::Validator { validator, can_select } => GemAmountExtras::Validator { row: validator, can_select },
                 GemStakeAmountSelection::Resource { options, selected } => GemAmountExtras::Resources { options, selected },
-            },
-            GemAmountRequest::Earn { .. } => match request.amount_type() {
-                GemAmountType::Earn { provider, .. } => GemAmountExtras::Provider { row: provider },
-                _ => GemAmountExtras::None,
             },
             GemAmountRequest::Perpetual { session } => GemAmountExtras::Perpetual {
                 leverage: session.leverage.clone().map(|selection| GemAmountLeverage {
@@ -78,12 +73,6 @@ impl GemAmountService {
                 rules::transfer_data(asset, transfer, owner, value, use_max_amount)
             }
             GemAmountRequest::Stake { input } => Ok(transfer_rules::stake_transfer_data(asset, input.stake_type(), value, use_max_amount)),
-            GemAmountRequest::Earn { earn_type } => {
-                let wallet = self.session.require_current_wallet().await?;
-                let account = required_account(&wallet, asset.chain())?;
-                let data = self.stake.get_earn_data(asset.id.clone(), account.address.clone(), value.to_string(), earn_type.clone()).await?;
-                Ok(transfer_rules::earn_transfer_data(asset, earn_type, data, value, use_max_amount))
-            }
             GemAmountRequest::Perpetual { session } => {
                 let (take_profit, stop_loss) = match session.action.shows_autoclose() {
                     true => session.autoclose.prices(&session.format.decimal_separator),

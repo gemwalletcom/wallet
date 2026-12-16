@@ -53,7 +53,6 @@ import com.gemwallet.android.ui.navigation.routes.CurrencyRoute
 import com.gemwallet.android.ui.navigation.routes.DelegationRoute
 import com.gemwallet.android.ui.navigation.routes.DeveloperPaymentsRoute
 import com.gemwallet.android.ui.navigation.routes.DeveloperRoute
-import com.gemwallet.android.ui.navigation.routes.EarnRoute
 import com.gemwallet.android.ui.navigation.routes.EditContactRoute
 import com.gemwallet.android.ui.navigation.routes.ExportPrivateKeyRoute
 import com.gemwallet.android.ui.navigation.routes.ExportWalletRoute
@@ -320,8 +319,6 @@ class WalletNavigator(
 
     fun openPerpetualDepositSelect() = push(PerpetualDepositSelectRoute)
 
-    fun openEarn(assetId: AssetId) = push(EarnRoute(assetId))
-
     fun openStake(assetId: AssetId) = push(StakeRoute(assetId))
     fun openDelegation(validatorId: String, delegationId: String) = push(DelegationRoute(validatorId, delegationId))
     fun openReceive() = push(ReceiveSelectRoute)
@@ -426,7 +423,6 @@ internal fun NavKey.isConfirmFlowSegmentRoute(): Boolean = when (this) {
     is ConfirmTransferRoute,
     is DelegationRoute,
     is RecipientRoute,
-    is EarnRoute,
     is StakeRoute,
     is SwapPairRoute,
     is SwapSelectRoute,

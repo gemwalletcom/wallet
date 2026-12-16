@@ -14,7 +14,6 @@ public struct UpdateBalance {
     public let rewards: UpdateBalanceValue
     public let reserved: UpdateBalanceValue
     public let withdrawable: UpdateBalanceValue
-    public let earn: UpdateBalanceValue
     public let metadata: BalanceMetadata?
     public let updatedAt: Date
     public let isActive: Bool
@@ -30,7 +29,6 @@ public struct UpdateBalance {
         rewards: UpdateBalanceValue = .zero,
         reserved: UpdateBalanceValue = .zero,
         withdrawable: UpdateBalanceValue = .zero,
-        earn: UpdateBalanceValue = .zero,
         metadata: BalanceMetadata? = nil,
         updatedAt: Date,
         isActive: Bool,
@@ -45,7 +43,6 @@ public struct UpdateBalance {
         self.rewards = rewards
         self.reserved = reserved
         self.withdrawable = withdrawable
-        self.earn = earn
         self.metadata = metadata
         self.updatedAt = updatedAt
         self.isActive = isActive

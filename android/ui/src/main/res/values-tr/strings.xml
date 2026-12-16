@@ -628,8 +628,6 @@
   <string name="recent_activity_state_empty_description">Yakın zamanda kullandığınız varlıklar burada görünecek</string>
   <string name="notifications_inapp_state_empty_title">Henüz bildirim yok</string>
   <string name="notifications_inapp_state_empty_description">Bildirimlerinizle ilgili güncellemeleri burada göreceksiniz.</string>
-  <string name="earn_state_empty_title">Pozisyonlarınız burada görünecek</string>
-  <string name="earn_state_empty_description">İlk %1$s yatırma işleminizi yapın</string>
   <string name="contacts_title">Kişiler</string>
   <string name="contacts_contact">Kişi</string>
   <string name="contacts_addresses">Adresler</string>

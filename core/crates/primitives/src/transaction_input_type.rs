@@ -1,6 +1,4 @@
 use crate::OptionStringExt;
-use crate::contract_call_data::ContractCallData;
-use crate::earn_type::EarnType;
 use crate::stake_type::StakeType;
 use crate::swap::{ApprovalData, SwapData};
 use crate::transaction_fee::TransactionFee;
@@ -26,7 +24,6 @@ pub enum TransactionInputType {
     TransferNft { asset: Asset, nft_asset: NFTAsset },
     Account { asset: Asset, account_type: AccountDataType },
     Perpetual { asset: Asset, perpetual_type: PerpetualType },
-    Earn { asset: Asset, earn_type: EarnType, data: ContractCallData },
 }
 
 impl TransactionInputType {
@@ -41,7 +38,6 @@ impl TransactionInputType {
             TransactionInputType::TransferNft { asset, .. } => asset,
             TransactionInputType::Account { asset, .. } => asset,
             TransactionInputType::Perpetual { asset, .. } => asset,
-            TransactionInputType::Earn { asset, .. } => asset,
         }
     }
 
@@ -70,13 +66,6 @@ impl TransactionInputType {
         match self {
             TransactionInputType::TransferNft { nft_asset: nft, .. } => Ok(nft),
             _ => Err("expected NFT transfer transaction"),
-        }
-    }
-
-    pub fn get_earn_data(&self) -> Result<&ContractCallData, &'static str> {
-        match self {
-            TransactionInputType::Earn { data, .. } => Ok(data),
-            _ => Err("expected earn transaction"),
         }
     }
 
@@ -112,7 +101,6 @@ impl TransactionInputType {
             TransactionInputType::TransferNft { asset, .. } => asset,
             TransactionInputType::Account { asset, .. } => asset,
             TransactionInputType::Perpetual { asset, .. } => asset,
-            TransactionInputType::Earn { asset, .. } => asset,
         }
     }
 
@@ -137,10 +125,6 @@ impl TransactionInputType {
                 PerpetualType::Open { .. } | PerpetualType::Increase { .. } => TransactionType::PerpetualOpenPosition,
                 PerpetualType::Close { .. } | PerpetualType::Reduce { .. } => TransactionType::PerpetualClosePosition,
                 PerpetualType::Modify { .. } => TransactionType::PerpetualModifyPosition,
-            },
-            TransactionInputType::Earn { earn_type, .. } => match earn_type {
-                EarnType::Deposit(_) => TransactionType::EarnDeposit,
-                EarnType::Withdraw(_) => TransactionType::EarnWithdraw,
             },
         }
     }

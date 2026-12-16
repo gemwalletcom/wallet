@@ -628,8 +628,6 @@
   <string name="recent_activity_state_empty_description">Тут відображатимуться активи, які ви нещодавно використовували</string>
   <string name="notifications_inapp_state_empty_title">Поки що немає сповіщень</string>
   <string name="notifications_inapp_state_empty_description">Тут ви побачите оновлення щодо своїх сповіщень</string>
-  <string name="earn_state_empty_title">Ваші позиції з\'являться тут</string>
-  <string name="earn_state_empty_description">Внесіть свій перший депозит %1$s</string>
   <string name="contacts_title">Контакти</string>
   <string name="contacts_contact">Контакт</string>
   <string name="contacts_addresses">Адреси</string>

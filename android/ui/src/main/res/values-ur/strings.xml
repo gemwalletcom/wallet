@@ -628,8 +628,6 @@
   <string name="recent_activity_state_empty_description">وہ اثاثے جو آپ نے حال ہی میں استعمال کیے ہیں وہ یہاں ظاہر ہوں گے۔</string>
   <string name="notifications_inapp_state_empty_title">ابھی تک کوئی اطلاع نہیں ہے</string>
   <string name="notifications_inapp_state_empty_description">آپ یہاں اپنی اطلاعات کے بارے میں اپ ڈیٹس دیکھیں گے۔</string>
-  <string name="earn_state_empty_title">آپ کی پوزیشنیں یہاں ظاہر ہوں گی۔</string>
-  <string name="earn_state_empty_description">اپنی پہلی جمع کروائیں۔ %1$s</string>
   <string name="contacts_title">رابطے</string>
   <string name="contacts_contact">رابطہ</string>
   <string name="contacts_addresses">پتے</string>

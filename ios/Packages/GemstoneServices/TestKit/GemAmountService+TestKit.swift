@@ -16,16 +16,6 @@ public extension GemAmountService {
     static func mock(session: GemWalletSessionService = .mock()) -> GemAmountService {
         let preferences = GemPreferencesService(store: GemPreferencesStoreMock())
         return GemAmountService(
-            stake: GatewayService.mock().stakeService(
-                staticApi: GemStaticApiClient(provider: NativeProvider()),
-                store: GemstoneStakeStore(store: .mock()),
-                assets: .mock(),
-                names: .mock(),
-                explorer: .mock(),
-                preferences: preferences,
-                session: .mock(),
-                config: GemConfigService(api: GemApiClient(provider: StubAlienProvider()), preferences: preferences, store: .local),
-            ),
             preferences: preferences,
             session: session,
         )

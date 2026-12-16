@@ -67,7 +67,6 @@ struct AssetSceneViewModelTests {
         let apr = GemAssetBalanceRow(row: .staked(value: 0), value: .apr(apr: nil))
 
         #expect(model.accessibilityIdentifier(.balance(row: apr, action: .stake)) == "stake")
-        #expect(model.accessibilityIdentifier(.balance(row: GemAssetBalanceRow(row: .earn(value: 0), value: .apr(apr: nil)), action: .earn)) == "earn")
         #expect(model.accessibilityIdentifier(.row(row: .quote(title: .price, value: nil, change: nil), action: .price)) == "price")
         #expect(model.accessibilityIdentifier(.row(row: .network(title: .network, chain: Chain.ethereum.rawValue, name: "Ethereum"), action: .network)) == nil)
     }
