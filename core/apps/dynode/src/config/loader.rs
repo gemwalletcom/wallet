@@ -61,6 +61,9 @@ fn prepare(config: &mut Config, chains: &mut HashMap<Chain, ChainConfig>, mut ge
         }
     }
     if let Some(config) = &mut config.routes {
+        if config.request.backup.is_some() {
+            return Err(ConfigError::Message("routes have no request.backup".into()));
+        }
         for proxy in config.proxies.iter_mut().flat_map(|proxies| proxies.values_mut()) {
             proxy.url = expand_value(&proxy.url, &mut get)?;
             proxy.health.url = expand_value(&proxy.health.url, &mut get)?;
@@ -89,7 +92,9 @@ fn prepare(config: &mut Config, chains: &mut HashMap<Chain, ChainConfig>, mut ge
             }
         }
     }
+    let backup = config.chains.as_ref().and_then(|config| config.request.backup);
     for chain in chains.values_mut() {
+        chain.request.backup = chain.request.backup.or(backup);
         if chain.urls.is_empty() {
             return Err(ConfigError::Message(format!("chain {} must configure at least one URL", chain.chain)));
         }
@@ -166,7 +171,7 @@ mod tests {
 
     use super::*;
     use crate::config::routes::{ProxyConfig, ProxyHealthConfig};
-    use crate::config::{Override, Url};
+    use crate::config::{Override, UpstreamRequestConfig, Url};
 
     #[test]
     fn test_expand_value_preserves_literal_environment_contents() {
@@ -237,6 +242,27 @@ mod tests {
         let mut config = Config::mock();
         config.routes.as_mut().unwrap().routes.get_mut("fastnear_tx").unwrap().groups.push("fastnear_transfers".to_string());
         assert_eq!(prepare(&mut config, &mut chains, |_| None).unwrap_err().to_string(), "route fastnear_transfers is named like a group");
+        let mut config = Config::mock();
+        config.routes.as_mut().unwrap().request.backup = Some(Duration::from_secs(1));
+        assert_eq!(prepare(&mut config, &mut chains, |_| None).unwrap_err().to_string(), "routes have no request.backup");
+    }
+
+    #[test]
+    fn test_prepare_gives_each_chain_the_default_backup() {
+        let mut config = Config::mock();
+        config.chains.as_mut().unwrap().request.backup = Some(Duration::from_secs(2));
+        let own = ChainConfig {
+            request: UpstreamRequestConfig {
+                backup: Some(Duration::from_secs(1)),
+                ..Default::default()
+            },
+            ..ChainConfig::mock(Chain::Sui)
+        };
+        let mut chains = HashMap::from([(Chain::Ethereum, ChainConfig::mock(Chain::Ethereum)), (Chain::Sui, own)]);
+        prepare(&mut config, &mut chains, |_| None).unwrap();
+
+        assert_eq!(chains[&Chain::Ethereum].request.backup, Some(Duration::from_secs(2)));
+        assert_eq!(chains[&Chain::Sui].request.backup, Some(Duration::from_secs(1)));
     }
 
     #[test]

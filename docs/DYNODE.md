@@ -131,7 +131,13 @@ Dynode monitoring keeps one active RPC URL per chain and moves traffic between c
 
 ### Request retries
 
-Each request is retried on its own; requests sent alongside it are not resent. The server's `request.timeout` bounds the whole request, retries included.
+Each request is retried on its own; requests sent alongside it are not resent. Three settings bound how long it waits:
+
+| Setting | What it does |
+| --- | --- |
+| `server.request.timeout` | Caps the whole request, every URL included |
+| `request.timeout` | Gives up on a URL that has not answered, counts a `timeout`, and moves to the next; it cuts off a hung URL, never a slow one |
+| `request.backup` | Sends a read to the next URL as well while the first keeps running ([backup requests](#backup-requests)) |
 
 ```mermaid
 flowchart TD
@@ -146,12 +152,17 @@ flowchart TD
 
 ### Backup requests
 
-A chain or override with `request.backup` also sends each read to the next planned URL when the first has not answered within that time, and returns the first success: a 2xx answer with no JSON `error` and no gRPC error status. Any other answer from the next URL waits for the first one, and is returned only if that fails too. A request does this at most once, needs `retry` enabled, and the second read is one of its `retry.attempts`. Broadcasts, and batches holding one, are never sent twice; a write the broadcast classifier does not know is treated as a read, so `request.backup` belongs only where requests are reads.
+A config's `request.backup` sends each read to the next planned URL as well when the first has not answered within that time, and a chain or override sets its own to change it. The first success is returned: a 2xx answer with no JSON `error` and no gRPC error status. Any other answer from the next URL waits for the first one, and is returned only if that fails too. A request does this at most once, needs `retry` enabled, and the second read is one of its `retry.attempts`. Broadcasts, and batches holding one, are never sent twice; a write the broadcast classifier does not know is treated as a read, which a signed transaction's duplicate check makes harmless.
 
 ```yaml
-- chain: sui
-  request:
-    backup: 1s
+request:
+  timeout: 15s
+  backup: 2s
+
+chains:
+  - chain: sui
+    request:
+      backup: 1s
 ```
 
 ```mermaid

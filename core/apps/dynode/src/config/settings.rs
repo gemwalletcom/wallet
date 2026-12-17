@@ -17,6 +17,8 @@ pub struct RequestConfig {
     pub limit: usize,
     #[serde(deserialize_with = "duration::deserialize")]
     pub timeout: Duration,
+    #[serde(default, deserialize_with = "duration::deserialize_option")]
+    pub backup: Option<Duration>,
 }
 
 #[derive(Debug, Default, Deserialize, Clone, Copy, PartialEq)]
