@@ -10,12 +10,19 @@
 
 **Proof:** <!-- What was tested, one result per Proof of Done row (skills/quality-checks.md): the test that fails on main, a live transaction, before and after numbers. What was not run, in one line. A result, not the commands that produced it. Attach a recording through GitHub's form, like the screenshots below. -->
 
-<!-- Required when a screen changes: the same screen and state on main and on this branch, cropped to what changed, one row per affected platform. Attach the images through GitHub's form so GitHub hosts them; never commit one, and never capture a secret screen or anything AGENTS.md#security keeps private. A new screen has no Before; write "not run" in a cell not captured. Delete the table when no screen changes. -->
+<!-- Required when a screen changes: the same screen and state on main and on this branch, cropped to what changed, one table per affected platform; delete the table of a platform the change does not touch. Attach the images through GitHub's form so GitHub hosts them; never commit one, and never capture a secret screen or anything AGENTS.md#security keeps private. A new screen has no Before; write "not run" in a cell not captured. Delete both when no screen changes. -->
 
-| | Before | After |
-|---|---|---|
-| iOS | | |
-| Android | | |
+<table>
+<tr><th colspan="2">iOS</th></tr>
+<tr><th>Before</th><th>After</th></tr>
+<tr><td></td><td></td></tr>
+</table>
+
+<table>
+<tr><th colspan="2">Android</th></tr>
+<tr><th>Before</th><th>After</th></tr>
+<tr><td></td><td></td></tr>
+</table>
 
 <!-- Only when it applies, one line each:
 **Behavior change:** what users or dapps see differently and no table row carries.
