@@ -74,7 +74,7 @@ public class LockSceneViewModel {
 // MARK: - Business Logic
 
 extension LockSceneViewModel {
-    func onScenePhase(_ phase: ScenePhase) {
+    func onScenePhase(_ phase: ScenePhase, isMenuBar: Bool = false) {
         guard isAutoLockEnabled else {
             resetLockState()
             return
@@ -82,7 +82,7 @@ extension LockSceneViewModel {
         switch phase {
         case .background:
             setObscured(true)
-            if case let .unlocking(attempt) = state, !attempt.isInvalidated {
+            if !isMenuBar, case let .unlocking(attempt) = state, !attempt.isInvalidated {
                 state = .unlocking(attempt.invalidated())
             }
             if state == .unlocked, leftAt == nil {
