@@ -144,14 +144,14 @@ flowchart TD
     Left -->|No| Fail["Return the last error"]
 ```
 
-### Slow reads
+### Backup requests
 
-A chain with `retry.after` also sends each read to the next planned URL when the first has not answered within that time, and returns the first success: a 2xx answer with no JSON `error` and no gRPC error status. Any other answer from the next URL waits for the first one, and is returned only if that fails too. A request does this at most once, needs `retry` enabled, and the second read is one of its `retry.attempts`. Broadcasts, and batches holding one, are never sent twice; a write the broadcast classifier does not know is treated as a read, so `retry.after` belongs only where requests are reads.
+A chain or override with `request.backup` also sends each read to the next planned URL when the first has not answered within that time, and returns the first success: a 2xx answer with no JSON `error` and no gRPC error status. Any other answer from the next URL waits for the first one, and is returned only if that fails too. A request does this at most once, needs `retry` enabled, and the second read is one of its `retry.attempts`. Broadcasts, and batches holding one, are never sent twice; a write the broadcast classifier does not know is treated as a read, so `request.backup` belongs only where requests are reads.
 
 ```yaml
 - chain: sui
-  retry:
-    after: 1s
+  request:
+    backup: 1s
 ```
 
 ```mermaid
@@ -160,7 +160,7 @@ sequenceDiagram
     participant Active as Active URL
     participant Next as Next URL
     Dynode->>Active: Read
-    Note over Dynode: No answer within retry.after
+    Note over Dynode: No answer within request.backup
     Dynode->>Next: Same read, a retry with reason slow
     Next-->>Dynode: Answer
     Note over Dynode: Return it, cancel the active read, count it as slow
@@ -177,7 +177,7 @@ Dynode also starts a monitoring cycle when the active URL reaches either configu
 
 The failing requests are the evidence, so that cycle does not re-observe the active URL: it moves to the first other URL whose status is usable, and keeps the active URL only when none is.
 
-Transport errors always count, and so does a slow read the next URL answered first. Responses count when any `retry.errors` rule matches. Each rule has an optional HTTP `status` and an optional `message` substring matched case-insensitively against JSON `error` or `error.message`, read from `result` when its `status` is `error`, as XRP answers. When both are configured, both must match; a message-only rule applies at any HTTP status. After status-only rules, a response matching a `retry.ignore` rule never counts: a contract writes its own revert text, so a revert reading "rate limit" is the contract's answer, not the node's. Empty rules and blank message patterns never match. Cache hits and fallback attempts do not count. The window also acts as the cooldown between triggered checks for the active URL.
+Transport errors always count, and so does a read its backup request answered first. Responses count when any `retry.errors` rule matches. Each rule has an optional HTTP `status` and an optional `message` substring matched case-insensitively against JSON `error` or `error.message`, read from `result` when its `status` is `error`, as XRP answers. When both are configured, both must match; a message-only rule applies at any HTTP status. After status-only rules, a response matching a `retry.ignore` rule never counts: a contract writes its own revert text, so a revert reading "rate limit" is the contract's answer, not the node's. Empty rules and blank message patterns never match. Cache hits and fallback attempts do not count. The window also acts as the cooldown between triggered checks for the active URL.
 
 ```yaml
 retry:
@@ -271,7 +271,7 @@ Node-switch metrics use the same stable reasons as request retries: `status=<cod
 
 `Upstream error` logs include the request ID, chain, remote hostname, HTTP method, RPC methods or HTTP path, stable reason, latency, and a safe error detail. Decode details contain only HTTP status, parser category, line, and column; batch details contain only HTTP status and a bounded validation reason. Transport details identify the transport or response-body stage. Raw exceptions, keyed upstream URLs, and response bodies are excluded. Monitoring error logs retain their bounded type (`upstream`, `request`, `request_failures` or `slow_requests`) and provider message; raw provider errors are never Prometheus labels.
 
-Each `Retry attempt` log records `original_host` (the first selected upstream), `failed_host` (the preceding failed upstream, or for a slow read the slow one), `remote_host` (the selected fallback), the attempt number, and the preceding failure reason. Hosts come from the resolved endpoint after method/path overrides and exclude URL credentials, paths, and query strings; `unknown` means URL resolution did not yield a hostname. The fallback-host chart displays the original host and each failed-host → fallback-host transition, grouped by attempt and reason. It measures retry attempts per minute, not unique requests or successful recoveries. Older logs remain visible with missing host context marked `unknown`.
+Each `Retry attempt` log records `original_host` (the first selected upstream), `failed_host` (the preceding failed upstream, or for a backup request the slow one), `remote_host` (the selected fallback), the attempt number, and the preceding failure reason. Hosts come from the resolved endpoint after method/path overrides and exclude URL credentials, paths, and query strings; `unknown` means URL resolution did not yield a hostname. The fallback-host chart displays the original host and each failed-host → fallback-host transition, grouped by attempt and reason. It measures retry attempts per minute, not unique requests or successful recoveries. Older logs remain visible with missing host context marked `unknown`.
 
 ### Code map
 
@@ -281,7 +281,7 @@ Each `Retry attempt` log records `original_host` (the first selected upstream), 
 - [Node observer](../core/apps/dynode/src/monitoring/node_observer.rs): creates one chain-provider observation.
 - [Selection policy](../core/apps/dynode/src/monitoring/selection.rs): applies configured priority and recovery behavior.
 - [Telemetry](../core/apps/dynode/src/monitoring/telemetry.rs): records observations and switch outcomes.
-- [Node service](../core/apps/dynode/src/node_service.rs): routes requests through the active URL and handles per-request retries and slow reads.
-- [Attempts](../core/apps/dynode/src/attempts.rs): runs a request's attempts and says when one is slow.
+- [Node service](../core/apps/dynode/src/node_service.rs): routes requests through the active URL and handles per-request retries and backup requests.
+- [Attempts](../core/apps/dynode/src/attempts.rs): runs a request's attempts and says when to send its backup request.
 - [Throttle](../core/apps/dynode/src/throttle.rs): paces a route's endpoints to its `rate`.
 - [URL construction](../core/crates/gem_client/src/query.rs): joins base endpoints and request paths.

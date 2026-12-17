@@ -19,10 +19,21 @@ pub struct RequestConfig {
     pub timeout: Duration,
 }
 
-#[derive(Debug, Default, Deserialize, Clone, PartialEq)]
+#[derive(Debug, Default, Deserialize, Clone, Copy, PartialEq)]
 pub struct UpstreamRequestConfig {
     #[serde(default, deserialize_with = "duration::deserialize_option")]
     pub timeout: Option<Duration>,
+    #[serde(default, deserialize_with = "duration::deserialize_option")]
+    pub backup: Option<Duration>,
+}
+
+impl UpstreamRequestConfig {
+    pub fn or(self, fallback: Self) -> Self {
+        Self {
+            timeout: self.timeout.or(fallback.timeout),
+            backup: self.backup.or(fallback.backup),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize, Clone)]

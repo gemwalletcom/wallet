@@ -71,7 +71,7 @@ A chain keeps up only while `parallel_blocks` divided by the batch's time stays 
 
 ## Failures
 
-- Dynode retries a failed block request on its next node before the parser sees it, so a failure here means every attempt failed. A slow block that answers is not a failure; it is sent to the next node only when the chain sets `retry.after` ([Dynode slow reads](DYNODE.md#slow-reads)).
+- Dynode retries a failed block request on its next node before the parser sees it, so a failure here means every attempt failed. A slow block that answers is not a failure; it is sent to the next node only when the chain sets `request.backup` ([Dynode backup requests](DYNODE.md#backup-requests)).
 - A block the node reports but doesn't serve yet is retried after the shortest wait, and logged as info.
 - Any other failure is retried after the full wait for the next block, and logged as an error. Blocks of the batch that already succeeded are kept, so the retry fetches only the failed ones.
 - A queued block whose fetch fails goes back on the queue until it succeeds.

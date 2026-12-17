@@ -25,6 +25,6 @@ pub use metrics::MetricsConfig;
 pub use monitoring::{ChainMonitoringConfig, FailureTriggerConfig, MonitoringConfig};
 pub use rate::RateConfig;
 pub use refusal::Refusal;
-pub use retry::{ChainRetryConfig, ErrorBody, ErrorMatcherConfig, RetryConfig};
+pub use retry::{ErrorBody, ErrorMatcherConfig, RetryConfig};
 pub use settings::{ChainsConfig, Config, HeadersConfig, RequestConfig, RoutesConfig, ServerConfig, UpstreamRequestConfig, WebhookConfig};
 pub use url::{Override, Url};
