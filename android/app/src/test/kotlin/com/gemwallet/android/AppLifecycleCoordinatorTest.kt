@@ -105,6 +105,7 @@ class AppLifecycleCoordinatorTest {
         connectionStatusObserver = mockk(relaxed = true),
         transactionStatusService = mockk(relaxed = true),
         walletConnectCoordinator = mockk(relaxed = true),
+        lightningSessionObserver = mockk(relaxed = true),
         deviceKeyService = mockk(relaxed = true),
         appStartService = appStartService,
         getSession = mockk<GetSession> { every { this@mockk.invoke() } returns sessions },
