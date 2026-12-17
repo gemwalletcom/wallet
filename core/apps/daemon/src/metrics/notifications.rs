@@ -1,7 +1,8 @@
 use metrics::{Counter, Family, LabelEncoder, LabelSet, MetricsRegistry};
-use primitives::Chain;
+use primitives::{Chain, Platform};
 use push_notification::{GorushNotification, PushNotificationTypes};
 use services::notifications::{PushMetrics, PushStatus};
+use strum::IntoEnumIterator;
 
 use super::MetricsProvider;
 
@@ -9,6 +10,7 @@ use super::MetricsProvider;
 struct PushLabels {
     notification_type: PushNotificationTypes,
     chain: Option<Chain>,
+    platform: Option<Platform>,
     status: PushStatus,
 }
 
@@ -16,6 +18,7 @@ impl LabelSet for PushLabels {
     fn encode(&self, encoder: &mut LabelEncoder<'_>) {
         encoder.add("type", self.notification_type.as_ref());
         encoder.add("chain", self.chain.as_ref().map_or("", AsRef::as_ref));
+        encoder.add("platform", self.platform.as_ref().map_or("", AsRef::as_ref));
         encoder.add("status", self.status.as_ref());
         encoder.add("reason", self.status.reason().map_or("", Into::into));
     }
@@ -31,6 +34,7 @@ impl PushMetrics for NotificationMetrics {
         let labels = PushLabels {
             notification_type: notification.data.notification_type,
             chain: notification.chain,
+            platform: Platform::iter().find(|platform| platform.as_i32() == notification.platform),
             status,
         };
         self.pushes.get_or_create(&labels).inc();
@@ -66,8 +70,8 @@ mod tests {
         metrics.register(&mut registry);
         let output = registry.encode();
 
-        assert!(output.contains(r#"push_notifications_total{type="stake",chain="ethereum",status="success",reason=""} 2"#));
-        assert!(output.contains(r#"push_notifications_total{type="stake",chain="ethereum",status="error",reason="invalid_device"} 1"#));
-        assert!(output.contains(r#"push_notifications_total{type="test",chain="",status="success",reason=""} 1"#));
+        assert!(output.contains(r#"push_notifications_total{type="stake",chain="ethereum",platform="ios",status="success",reason=""} 2"#));
+        assert!(output.contains(r#"push_notifications_total{type="stake",chain="ethereum",platform="ios",status="error",reason="invalid_device"} 1"#));
+        assert!(output.contains(r#"push_notifications_total{type="test",chain="",platform="ios",status="success",reason=""} 1"#));
     }
 }
