@@ -189,10 +189,7 @@ impl NodeService {
                                 return Err(error);
                             }
 
-                            let rpc_methods = match request.request_type() {
-                                RequestType::JsonRpc(_) => request.request_type().get_methods_list(),
-                                RequestType::Regular { .. } => path::redact(route),
-                            };
+                            let rpc_methods = request.request_type().rpc_method(route);
                             let error_detail = FailureReason::error_detail(error.as_ref());
                             info_with_fields!(
                                 "Upstream error",
@@ -302,10 +299,7 @@ impl NodeService {
         let error_message = error.to_string();
         let status = error.status();
         let request_type = request.request_type();
-        let methods = match request_type {
-            RequestType::JsonRpc(_) => request_type.get_methods_list(),
-            RequestType::Regular { path: uri, .. } => path::redact(uri),
-        };
+        let methods = request_type.rpc_method(&request_type.route());
         let uri = path::redact(&request.path);
         let reason = refusal.to_string();
         info_with_fields!(

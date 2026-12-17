@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use bytes::Bytes;
 use chain_providers::BroadcastProviders;
-use gem_tracing::{DurationMs, info_with_fields, log_with_fields, path};
+use gem_tracing::{DurationMs, info_with_fields, log_with_fields};
 use primitives::{Chain, ValueAccess};
 use reqwest::Client;
 use reqwest::StatusCode;
@@ -105,7 +105,7 @@ impl ProxyRequestService {
 
         self.broadcast_webhook.notify_broadcast(request, url, status, &body, &self.broadcast_providers);
 
-        let rpc_method = path::redact(route);
+        let rpc_method = request_type.rpc_method(route);
         log_with_fields!(
             response_log(status),
             "Proxy response",
@@ -150,6 +150,7 @@ impl ProxyRequestService {
             request.chain,
             url.url.host_str().unwrap_or_default(),
             route,
+            &request.request_type().rpc_method(route),
             result.as_ref().map_or(StatusCode::BAD_GATEWAY.as_u16(), |response| response.status),
             attempt_start.elapsed(),
         );

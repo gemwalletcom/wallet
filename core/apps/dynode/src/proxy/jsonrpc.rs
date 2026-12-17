@@ -116,7 +116,7 @@ impl ProxyRequestService {
         let missing_calls = calls.iter().zip(&cached_results).filter(|(_, result)| result.is_none()).map(|(call, _)| call.clone()).collect::<Vec<_>>();
         let missing_ttls = cache_ttls.iter().zip(&cached_results).filter(|(_, result)| result.is_none()).map(|(ttl, _)| *ttl).collect::<Vec<_>>();
 
-        let rpc_methods = request.request_type().get_methods_list();
+        let rpc_methods = request.request_type().rpc_method(RPC_ROUTE);
         let request_id = request.id.as_str();
         if missing_calls.is_empty() {
             info_with_fields!("Cache HIT", id = request_id, chain = request.chain.as_ref(), host = request.host.as_str(), method = &rpc_methods);
