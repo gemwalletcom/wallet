@@ -1,4 +1,9 @@
-use std::{collections::HashMap, iter, sync::Arc};
+use std::{
+    collections::HashMap,
+    iter,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use bytes::Bytes;
 use chain_providers::BroadcastProviders;
@@ -38,6 +43,7 @@ struct UpstreamAttempt<'a> {
     remote_host: String,
     result: Result<ProxyResponse, BoxError>,
     broadcast_upstream: Option<BroadcastUpstream>,
+    elapsed: Duration,
 }
 
 pub struct NodeService {
@@ -200,7 +206,7 @@ impl NodeService {
                                 rpc_method = rpc_methods.as_str(),
                                 error = reason.to_string(),
                                 error_detail = error_detail.as_str(),
-                                duration = DurationMs(request.elapsed()),
+                                duration = DurationMs(attempt.elapsed),
                             );
                             reason
                         }
@@ -253,6 +259,7 @@ impl NodeService {
         let url = upstream.request_url(request, chain_config);
         let remote_host = url.as_ref().ok().and_then(|url| url.url.host_str()).unwrap_or("unknown").to_string();
         (remote_host.clone(), async move {
+            let started = Instant::now();
             let mut broadcast_upstream = None;
             let result = match url {
                 Ok(url) => self.proxy.forward_request(request, &url, route, &mut broadcast_upstream).await,
@@ -264,6 +271,7 @@ impl NodeService {
                 remote_host,
                 result,
                 broadcast_upstream,
+                elapsed: started.elapsed(),
             }
         })
     }

@@ -1,6 +1,6 @@
 use bytes::Bytes;
 use std::collections::{HashMap, HashSet};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gem_tracing::{DurationMs, info_with_fields, info_with_fields_impl, log_with_fields, warn_fields_impl};
 use reqwest::StatusCode;
@@ -23,14 +23,14 @@ mod cache;
 pub(crate) mod error;
 
 impl ProxyRequestService {
-    pub(super) async fn forward_jsonrpc(&self, rpc_request: &JsonRpcRequest, request: &ProxyRequest, url: &RequestUrl, headers: &HeaderMap) -> Result<ProxyResponse, BoxError> {
+    pub(super) async fn forward_jsonrpc(&self, rpc_request: &JsonRpcRequest, request: &ProxyRequest, url: &RequestUrl, headers: &HeaderMap, started: Instant) -> Result<ProxyResponse, BoxError> {
         match rpc_request {
-            JsonRpcRequest::Single(call) => self.forward_call(call, request, url, headers).await,
-            JsonRpcRequest::Batch(calls) => self.forward_batch(calls, request, url, headers).await,
+            JsonRpcRequest::Single(call) => self.forward_call(call, request, url, headers, started).await,
+            JsonRpcRequest::Batch(calls) => self.forward_batch(calls, request, url, headers, started).await,
         }
     }
 
-    async fn forward_call(&self, call: &JsonRpcCall, request: &ProxyRequest, url: &RequestUrl, headers: &HeaderMap) -> Result<ProxyResponse, BoxError> {
+    async fn forward_call(&self, call: &JsonRpcCall, request: &ProxyRequest, url: &RequestUrl, headers: &HeaderMap, started: Instant) -> Result<ProxyResponse, BoxError> {
         let cache_ttl = self.cache.should_cache_call(&request.chain, call);
         if cache_ttl.is_some()
             && let Some(response) = cache::get(call, request, &self.cache)
@@ -47,10 +47,10 @@ impl ProxyRequestService {
             self.metrics.add_cache_miss(request.chain.as_ref(), &call.method);
         }
 
-        let (response, response_status, response_body) = self.send_rpc_call(call, cache_ttl, request, url, headers).await?;
+        let (response, response_status, response_body) = self.send_rpc_call(call, cache_ttl, request, url, headers, started).await?;
 
         self.metrics
-            .add_proxy_upstream_response(request.chain.as_ref(), &call.method, url.url.host_str().unwrap_or_default(), response_status, request.elapsed().as_millis());
+            .add_proxy_upstream_response(request.chain.as_ref(), &call.method, url.url.host_str().unwrap_or_default(), response_status, started.elapsed().as_millis());
 
         let request_id = request.id.as_str();
         match &response {
@@ -65,7 +65,7 @@ impl ProxyRequestService {
                     uri = request.path.as_str(),
                     rpc_method = call.method.as_str(),
                     status = response_status,
-                    duration = DurationMs(request.elapsed()),
+                    duration = DurationMs(started.elapsed()),
                 );
             }
             JsonRpcResult::Error(error_response) => {
@@ -82,7 +82,7 @@ impl ProxyRequestService {
                     uri = request.path.as_str(),
                     rpc_method = call.method.as_str(),
                     status = response_status,
-                    duration = DurationMs(request.elapsed()),
+                    duration = DurationMs(started.elapsed()),
                     error_code = error_response.error.code,
                     error = error_response.error.message.as_str(),
                 );
@@ -94,7 +94,7 @@ impl ProxyRequestService {
         Ok(ProxyResponse::with_content_type(response_status, response_body, JSON_CONTENT_TYPE).with_proxy_headers(request.id.as_str(), request.elapsed(), CacheStatus::Miss))
     }
 
-    async fn forward_batch(&self, calls: &[JsonRpcCall], request: &ProxyRequest, url: &RequestUrl, headers: &HeaderMap) -> Result<ProxyResponse, BoxError> {
+    async fn forward_batch(&self, calls: &[JsonRpcCall], request: &ProxyRequest, url: &RequestUrl, headers: &HeaderMap, started: Instant) -> Result<ProxyResponse, BoxError> {
         let request_ids = calls.iter().map(|call| call.id).collect::<HashSet<_>>();
         let cache_ttls = if request_ids.len() == calls.len() {
             calls.iter().map(|call| self.cache.should_cache_call(&request.chain, call)).collect::<Vec<_>>()
@@ -124,7 +124,7 @@ impl ProxyRequestService {
             return Ok(ProxyResponse::with_content_type(StatusCode::OK.as_u16(), Bytes::from(serde_json::to_vec(&results)?), JSON_CONTENT_TYPE).with_proxy_headers(request_id, request.elapsed(), CacheStatus::Hit));
         }
 
-        let (body, missing_status) = self.send_rpc(&missing_calls, request, url, headers).await?;
+        let (body, missing_status) = self.send_rpc(&missing_calls, request, url, headers, started).await?;
         let response = single_call_batch_response(&missing_calls, parse_response(missing_status, &body)?);
         let (response_body, response_status, cache_status) = if let Value::Array(results) = response {
             let results = order_batch(&missing_calls, results, missing_status)?;
@@ -134,14 +134,14 @@ impl ProxyRequestService {
             let cache_status = if cache_hits == 0 { CacheStatus::Miss } else { CacheStatus::Partial };
             (Bytes::from(serde_json::to_vec(&merge_batch_results(cached_results, results, missing_status)?)?), missing_status, cache_status)
         } else if cache_hits > 0 {
-            let (body, status) = self.send_rpc(calls, request, url, headers).await?;
+            let (body, status) = self.send_rpc(calls, request, url, headers, started).await?;
             let body = match parse_response(status, &body)? {
                 Value::Array(results) => Bytes::from(serde_json::to_vec(&order_batch(calls, results, status)?)?),
                 _ => body,
             };
             for call in calls {
                 self.metrics
-                    .add_proxy_upstream_response(request.chain.as_ref(), &call.method, url.url.host_str().unwrap_or_default(), status, request.elapsed().as_millis());
+                    .add_proxy_upstream_response(request.chain.as_ref(), &call.method, url.url.host_str().unwrap_or_default(), status, started.elapsed().as_millis());
             }
             (body, status, CacheStatus::Miss)
         } else {
@@ -150,7 +150,7 @@ impl ProxyRequestService {
 
         for call in &missing_calls {
             self.metrics
-                .add_proxy_upstream_response(request.chain.as_ref(), &call.method, url.url.host_str().unwrap_or_default(), missing_status, request.elapsed().as_millis());
+                .add_proxy_upstream_response(request.chain.as_ref(), &call.method, url.url.host_str().unwrap_or_default(), missing_status, started.elapsed().as_millis());
         }
 
         log_with_fields!(
@@ -163,19 +163,19 @@ impl ProxyRequestService {
             uri = request.path.as_str(),
             rpc_method = &rpc_methods,
             status = response_status,
-            duration = DurationMs(request.elapsed()),
+            duration = DurationMs(started.elapsed()),
         );
 
         Ok(ProxyResponse::with_content_type(response_status, response_body, JSON_CONTENT_TYPE).with_proxy_headers(request.id.as_str(), request.elapsed(), cache_status))
     }
 
-    async fn send_rpc<T: Serialize + ?Sized>(&self, data: &T, request: &ProxyRequest, url: &RequestUrl, headers: &HeaderMap) -> Result<(Bytes, u16), BoxError> {
-        let response = self.send_upstream(request, url, Bytes::from(serde_json::to_vec(data)?), headers.clone(), RPC_ROUTE).await?;
+    async fn send_rpc<T: Serialize + ?Sized>(&self, data: &T, request: &ProxyRequest, url: &RequestUrl, headers: &HeaderMap, started: Instant) -> Result<(Bytes, u16), BoxError> {
+        let response = self.send_upstream(request, url, Bytes::from(serde_json::to_vec(data)?), headers.clone(), RPC_ROUTE, started).await?;
         Ok((response.body, response.status))
     }
 
-    async fn send_rpc_call(&self, call: &JsonRpcCall, cache_ttl: Option<Duration>, request: &ProxyRequest, url: &RequestUrl, headers: &HeaderMap) -> Result<(JsonRpcResult, u16, Bytes), BoxError> {
-        let (body, status) = self.send_rpc(call, request, url, headers).await?;
+    async fn send_rpc_call(&self, call: &JsonRpcCall, cache_ttl: Option<Duration>, request: &ProxyRequest, url: &RequestUrl, headers: &HeaderMap, started: Instant) -> Result<(JsonRpcResult, u16, Bytes), BoxError> {
+        let (body, status) = self.send_rpc(call, request, url, headers, started).await?;
         let result = parse_response(status, &body)?;
 
         if status == StatusCode::OK.as_u16()

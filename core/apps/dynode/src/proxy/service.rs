@@ -64,6 +64,7 @@ impl ProxyRequestService {
     }
 
     pub async fn forward_request(&self, request: &ProxyRequest, url: &RequestUrl, route: &str, broadcast_upstream: &mut Option<BroadcastUpstream>) -> Result<ProxyResponse, BoxError> {
+        let started = Instant::now();
         let chain = request.chain;
         let request_type = request.request_type();
 
@@ -79,7 +80,7 @@ impl ProxyRequestService {
         self.metrics.add_proxy_request(request.chain.as_ref(), &methods_for_metrics);
 
         if let RequestType::JsonRpc(rpc_request) = request_type {
-            return self.forward_jsonrpc(rpc_request, request, url, &headers).await;
+            return self.forward_jsonrpc(rpc_request, request, url, &headers, started).await;
         }
 
         let cache_ttl = self.cache.should_cache_request(&chain, request_type);
@@ -90,7 +91,7 @@ impl ProxyRequestService {
             return Ok(response);
         }
 
-        let response = self.send_upstream(request, url, request.body.clone(), headers, route).await?;
+        let response = self.send_upstream(request, url, request.body.clone(), headers, route, started).await?;
         let status = response.status;
         let response_headers = response.headers;
         let body = response.body;
@@ -100,7 +101,7 @@ impl ProxyRequestService {
 
         let remote_host = url.url.host_str().unwrap_or_default();
         for method in &methods_for_metrics {
-            self.metrics.add_proxy_upstream_response(request.chain.as_ref(), method, remote_host, status, request.elapsed().as_millis());
+            self.metrics.add_proxy_upstream_response(request.chain.as_ref(), method, remote_host, status, started.elapsed().as_millis());
         }
 
         self.broadcast_webhook.notify_broadcast(request, url, status, &body, &self.broadcast_providers);
@@ -116,7 +117,7 @@ impl ProxyRequestService {
             uri = request.path_with_query.as_str(),
             rpc_method = rpc_method.as_str(),
             status = status,
-            duration = DurationMs(request.elapsed()),
+            duration = DurationMs(started.elapsed()),
         );
 
         if let (Some(ttl), Some(key)) = (cache_ttl, cache_key)
@@ -142,9 +143,8 @@ impl ProxyRequestService {
         Ok(ProxyResponse::new(status, headers, body).with_proxy_headers(request.id.as_str(), response_latency, CacheStatus::Miss))
     }
 
-    pub(super) async fn send_upstream(&self, request: &ProxyRequest, url: &RequestUrl, body: Bytes, headers: HeaderMap, route: &str) -> Result<ProxyResponse, BoxError> {
+    pub(super) async fn send_upstream(&self, request: &ProxyRequest, url: &RequestUrl, body: Bytes, headers: HeaderMap, route: &str, started: Instant) -> Result<ProxyResponse, BoxError> {
         let upstream_request = url.build_request(&request.method, body, headers);
-        let attempt_start = Instant::now();
         let result = transport::send(&self.client, upstream_request).await;
         self.metrics.record_node_upstream(
             request.chain,
@@ -152,7 +152,7 @@ impl ProxyRequestService {
             route,
             &request.request_type().rpc_method(route),
             result.as_ref().map_or(StatusCode::BAD_GATEWAY.as_u16(), |response| response.status),
-            attempt_start.elapsed(),
+            started.elapsed(),
         );
         Ok(result?)
     }
