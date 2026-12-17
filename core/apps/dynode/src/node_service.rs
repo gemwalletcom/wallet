@@ -144,17 +144,17 @@ impl NodeService {
         let Some((index, first)) = pending.next() else {
             return self.log_and_create_error_response(request, None, NodeServiceError::UpstreamsFailed, None);
         };
-        let hedge = first.request(chain_config).hedge.filter(|_| request.is_read(&self.broadcast_providers));
+        let slow = first.request(chain_config).slow.filter(|_| request.is_read(&self.broadcast_providers));
         let start = |next| self.start_attempt(request, chain_config, route, next);
         let (original_host, attempt) = start((index, first));
-        let mut attempts = Attempts::new(attempt, hedge);
+        let mut attempts = Attempts::new(attempt, slow);
         let mut held: Option<ProxyResponse> = None;
         let mut last_error: Option<FailureReason> = None;
         let mut last_error_data: Option<Value> = None;
 
         while let Some(event) = attempts.next().await {
             let (reason, failed_host) = match event {
-                Event::Hedge => (FailureReason::Slow, original_host.clone()),
+                Event::Slow => (FailureReason::Slow, original_host.clone()),
                 Event::Finished(attempt) => {
                     *broadcast_upstream = attempt.broadcast_upstream;
                     let reason = match attempt.result {
@@ -483,13 +483,13 @@ mod tests {
         assert_eq!(counted(&unreachable), 1);
     }
 
-    fn hedged(urls: Vec<Url>) -> NodeService {
+    fn with_slow_reads(urls: Vec<Url>) -> NodeService {
         NodeService {
             retry_config: RetryConfig::mock(),
             ..NodeService::mock(ChainConfig {
                 urls,
                 request: UpstreamRequestConfig {
-                    hedge: Some(Duration::from_millis(50)),
+                    slow: Some(Duration::from_millis(50)),
                     ..Default::default()
                 },
                 ..ChainConfig::mock(Chain::Ethereum)
@@ -504,17 +504,17 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_hedged_read_answers_from_the_faster_node() {
-        let service = hedged(vec![Url::mock(&spawn_slow_node("slow", Duration::from_secs(10)).await), Url::mock(&spawn_node("fast").await)]);
+    async fn test_slow_read_answers_from_the_faster_node() {
+        let service = with_slow_reads(vec![Url::mock(&spawn_slow_node("slow", Duration::from_secs(10)).await), Url::mock(&spawn_node("fast").await)]);
 
         assert_eq!(block_number(&service).await, "fast eth_blockNumber single");
         assert!(service.metrics.get_metrics().lines().any(|line| line.starts_with("dynode_failovers_total{") && line.contains("reason=\"slow\"")));
     }
 
     #[tokio::test]
-    async fn test_hedged_read_waits_for_the_active_node_when_the_next_one_errors() {
+    async fn test_slow_read_waits_for_the_active_node_when_the_next_one_errors() {
         let failing = serve(Router::new().fallback(|| async { json!({ "jsonrpc": "2.0", "error": { "code": -32000, "message": "block not found" }, "id": 1 }).to_string() })).await;
-        let service = hedged(vec![Url::mock(&spawn_slow_node("slow", Duration::from_millis(300)).await), Url::mock(&failing)]);
+        let service = with_slow_reads(vec![Url::mock(&spawn_slow_node("slow", Duration::from_millis(300)).await), Url::mock(&failing)]);
 
         assert_eq!(block_number(&service).await, "slow eth_blockNumber single");
     }

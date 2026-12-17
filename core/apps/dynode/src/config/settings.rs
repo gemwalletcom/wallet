@@ -24,14 +24,14 @@ pub struct UpstreamRequestConfig {
     #[serde(default, deserialize_with = "duration::deserialize_option")]
     pub timeout: Option<Duration>,
     #[serde(default, deserialize_with = "duration::deserialize_option")]
-    pub hedge: Option<Duration>,
+    pub slow: Option<Duration>,
 }
 
 impl UpstreamRequestConfig {
     pub fn or(self, fallback: Self) -> Self {
         Self {
             timeout: self.timeout.or(fallback.timeout),
-            hedge: self.hedge.or(fallback.hedge),
+            slow: self.slow.or(fallback.slow),
         }
     }
 }
