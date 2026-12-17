@@ -141,10 +141,6 @@ public extension WalletSceneViewModel {
         }
     }
 
-    internal func loadOnce() {
-        refreshNfts()
-    }
-
     func onSelectWalletBar() {
         isPresentingWallets.wrappedValue = true
     }

@@ -35,15 +35,13 @@ struct WalletSceneViewModelTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func theLoadingRowEndsWhenCoreReportsTheFirstLoadAndTheScreenNeverRefreshes() async {
+    func theLoadingRowEndsWhenCoreReportsTheFirstLoad() async {
         let service = GemWalletHomeServiceMock()
         service.showsLoading = true
         let walletPreferences = ObservableWalletPreferences.mock()
         let model = WalletSceneViewModel.mock(service: service, observableWalletPreferences: walletPreferences)
 
-        model.loadOnce()
         #expect(model.isLoadingAssets)
-        #expect(service.refreshCount == 0)
 
         service.showsLoading = false
         await withCheckedContinuation { changed in
@@ -65,8 +63,7 @@ struct WalletSceneViewModelTests {
         }
         let model = WalletSceneViewModel.mock(service: service)
 
-        model.loadOnce()
-        #expect(model.isLoadingAssets == false)
+        await model.load()
 
         for await _ in started {
             break

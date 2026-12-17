@@ -29,7 +29,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -84,12 +83,6 @@ class WalletViewModel @Inject constructor(
         return combine(homeState, walletAssets, items)
             .flowOn(ioDispatcher)
             .stateIn(viewModelScope, SharingStarted.Eagerly, items(homeState.value, walletAssets.value))
-    }
-
-    init {
-        viewModelScope.launch(ioDispatcher) {
-            currentWalletId.filterNotNull().collectLatest { refreshNfts() }
-        }
     }
 
     fun onRefresh() = viewModelScope.launch(ioDispatcher) {
