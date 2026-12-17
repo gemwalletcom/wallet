@@ -131,8 +131,8 @@ impl PendingTransactionsUpdater {
             return Ok(true);
         }
 
-        if self.repository.get_transaction_exists(transaction_id).await? {
-            info_with_fields!("pending complete", chain = chain.as_ref(), hash = identifier, source = "parser", age = DurationMs(age));
+        if let Some(state) = self.repository.get_transaction_state(transaction_id).await? {
+            info_with_fields!("pending complete", chain = chain.as_ref(), hash = identifier, source = "parser", state = state.as_ref(), age = DurationMs(age));
             self.metrics.record_completion(TransactionQueue::Pending, TransactionQueueGroup::new(chain, None), None, age);
             return Ok(true);
         }
