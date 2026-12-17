@@ -1,4 +1,4 @@
-use primitives::{AddressType, Chain, DelegationState, FeeUnitType, PerpetualDirection, PerpetualMarginType, Resource, StakeProviderType, TransactionState};
+use primitives::{AddressType, Chain, DelegationState, FeeUnitType, PerpetualDirection, PerpetualMarginType, Resource, TransactionState};
 
 use crate::duration_formatter::GemDurationPart;
 use crate::formatted_number::GemFormattedNumber;
@@ -71,7 +71,7 @@ pub enum GemLocalizedText {
     Balance { amount: GemFormattedNumber },
     AvailableBalance { amount: GemFormattedNumber },
     UnlimitedAsset { symbol: String },
-    StakeProvider { provider: StakeProviderType },
+    Stake,
     NftCollections,
     SelectAsset,
     NftUnverified,

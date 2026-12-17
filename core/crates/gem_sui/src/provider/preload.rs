@@ -196,12 +196,9 @@ impl SuiClient {
                 SwapQuoteDataType::Contract => Ok((OwnedCoins::default(), None, Vec::new())),
             },
             TransactionInputType::Generic { .. } | TransactionInputType::Payment { .. } => Ok((OwnedCoins::default(), None, Vec::new())),
-            TransactionInputType::Deposit { .. }
-            | TransactionInputType::TokenApprove { .. }
-            | TransactionInputType::TransferNft { .. }
-            | TransactionInputType::Account { .. }
-            | TransactionInputType::Perpetual { .. }
-            | TransactionInputType::Earn { .. } => Err("Unsupported transaction type for Sui".into()),
+            TransactionInputType::Deposit { .. } | TransactionInputType::TokenApprove { .. } | TransactionInputType::TransferNft { .. } | TransactionInputType::Account { .. } | TransactionInputType::Perpetual { .. } => {
+                Err("Unsupported transaction type for Sui".into())
+            }
         }
     }
 

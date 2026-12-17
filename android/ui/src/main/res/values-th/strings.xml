@@ -628,8 +628,6 @@
   <string name="recent_activity_state_empty_description">เนื้อหาที่คุณใช้ล่าสุดจะปรากฏที่นี่</string>
   <string name="notifications_inapp_state_empty_title">ยังไม่มีการแจ้งเตือนใดๆ</string>
   <string name="notifications_inapp_state_empty_description">คุณจะเห็นการอัปเดตเกี่ยวกับการแจ้งเตือนของคุณได้ที่นี่</string>
-  <string name="earn_state_empty_title">ตำแหน่งของคุณจะปรากฏที่นี่</string>
-  <string name="earn_state_empty_description">ฝากเงินครั้งแรกของคุณ %1$s</string>
   <string name="contacts_title">การติดต่อ</string>
   <string name="contacts_contact">ติดต่อ</string>
   <string name="contacts_addresses">ที่อยู่</string>

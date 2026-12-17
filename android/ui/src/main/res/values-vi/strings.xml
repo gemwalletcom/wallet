@@ -628,8 +628,6 @@
   <string name="recent_activity_state_empty_description">Nội dung bạn sử dụng gần đây sẽ xuất hiện ở đây</string>
   <string name="notifications_inapp_state_empty_title">Chưa có thông báo nào</string>
   <string name="notifications_inapp_state_empty_description">Bạn sẽ thấy các cập nhật về thông báo của mình ở đây.</string>
-  <string name="earn_state_empty_title">Vị thế của bạn sẽ hiển thị ở đây</string>
-  <string name="earn_state_empty_description">Nạp %1$s đầu tiên của bạn</string>
   <string name="contacts_title">Liên hệ</string>
   <string name="contacts_contact">Liên hệ</string>
   <string name="contacts_addresses">Địa chỉ</string>

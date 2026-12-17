@@ -778,11 +778,6 @@ recent_activity_state_empty_description = Les éléments que vous avez récemmen
 notifications_inapp_state_empty_title = Aucune notification pour le moment
 notifications_inapp_state_empty_description = Vous trouverez ici les mises à jour concernant vos notifications.
 
-# Earn
-
-earn_state_empty_title = Vos positions apparaîtront ici
-earn_state_empty_description = Déposez votre premier %@
-
 # Contacts
 
 contacts_title = Contacts

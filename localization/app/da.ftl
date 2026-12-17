@@ -778,11 +778,6 @@ recent_activity_state_empty_description = Aktiver, du for nylig har brugt, vises
 notifications_inapp_state_empty_title = Ingen notifikationer endnu
 notifications_inapp_state_empty_description = Du kan se opdateringer om dine notifikationer her
 
-# Earn
-
-earn_state_empty_title = Dine stillinger vil blive vist her
-earn_state_empty_description = Indbetal din første %@
-
 # Contacts
 
 contacts_title = Kontakter

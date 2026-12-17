@@ -14,14 +14,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.gemwallet.android.ui.components.image.IconWithBadge
-import com.gemwallet.android.ui.components.image.iconResource
 import com.gemwallet.android.ui.localization.string
 import com.gemwallet.android.ui.models.ListPosition
 import com.gemwallet.android.ui.theme.WalletTheme
 import uniffi.gemstone.DelegationValidator
 import uniffi.gemstone.GemLocalizedText
 import uniffi.gemstone.GemValidatorRow
-import uniffi.gemstone.StakeProviderType
 
 @Composable
 fun ValidatorItem(data: GemValidatorRow, listPosition: ListPosition, isSelected: Boolean = false, onClick: ((String) -> Unit)?) {
@@ -52,7 +50,7 @@ fun ValidatorItem(data: GemValidatorRow, listPosition: ListPosition, isSelected:
 }
 
 val GemValidatorRow.image: ListItemImage
-    get() = provider?.let { ListItemImage.Drawable(it.iconResource(), style = ListItemImageStyle.Avatar) } ?: ListItemImage.Url(imageUrl, placeholder)
+    get() = ListItemImage.Url(imageUrl, placeholder)
 
 @Composable
 private fun ValidatorIcon(data: GemValidatorRow, isSelected: Boolean) {
@@ -100,12 +98,10 @@ private fun previewValidatorRow(id: String = "some_validator_id", name: String =
         isActive = true,
         commission = 0.0,
         apr = 9.1,
-        providerType = StakeProviderType.STAKE,
     ),
     name = name,
     imageUrl = "",
     placeholder = name.take(1),
-    provider = null,
     apr = GemLocalizedText.Apr(null),
     menu = emptyList(),
 )

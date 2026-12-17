@@ -1,4 +1,4 @@
-use crate::{AssetId, Chain, Delegation, DelegationBase, DelegationState, DelegationValidator, StakeProviderType};
+use crate::{AssetId, Chain, Delegation, DelegationBase, DelegationState, DelegationValidator};
 use num_bigint::BigUint;
 
 impl Delegation {
@@ -18,7 +18,7 @@ impl Delegation {
         }
     }
 
-    pub fn mock_with(chain: Chain, provider_type: StakeProviderType, state: DelegationState, rewards: u64) -> Self {
+    pub fn mock_with(chain: Chain, state: DelegationState, rewards: u64) -> Self {
         Delegation {
             base: DelegationBase {
                 asset_id: AssetId::from_chain(chain),
@@ -26,11 +26,7 @@ impl Delegation {
                 rewards: BigUint::from(rewards),
                 ..DelegationBase::mock()
             },
-            validator: DelegationValidator {
-                chain,
-                provider_type,
-                ..DelegationValidator::mock()
-            },
+            validator: DelegationValidator { chain, ..DelegationValidator::mock() },
             price: None,
         }
     }

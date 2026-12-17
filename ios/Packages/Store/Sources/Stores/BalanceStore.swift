@@ -60,8 +60,6 @@ public struct BalanceStore: Sendable {
                     BalanceRecord.Columns.reservedAmount.set(to: balance.reserved.amount),
                     BalanceRecord.Columns.withdrawable.set(to: balance.withdrawable.value),
                     BalanceRecord.Columns.withdrawableAmount.set(to: balance.withdrawable.amount),
-                    BalanceRecord.Columns.earn.set(to: balance.earn.value),
-                    BalanceRecord.Columns.earnAmount.set(to: balance.earn.amount),
                     BalanceRecord.Columns.updatedAt.set(to: balance.updatedAt),
                     BalanceRecord.Columns.isActive.set(to: balance.isActive),
                     BalanceRecord.Columns.metadata.set(to: metadata),

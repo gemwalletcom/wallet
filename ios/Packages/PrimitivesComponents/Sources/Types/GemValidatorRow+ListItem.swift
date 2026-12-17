@@ -10,9 +10,6 @@ public extension GemValidatorRow {
     }
 
     var assetImage: AssetImage {
-        if let image = provider?.image {
-            return AssetImage(placeholder: image)
-        }
-        return AssetImage(type: .text(placeholder), imageURL: imageUrl.asURL)
+        AssetImage(type: .text(placeholder), imageURL: imageUrl.asURL)
     }
 }

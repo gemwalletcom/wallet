@@ -14,8 +14,7 @@ fn requires_scan(input_type: &TransactionInputType) -> bool {
         | TransactionInputType::Stake { .. }
         | TransactionInputType::TransferNft { .. }
         | TransactionInputType::Account { .. }
-        | TransactionInputType::Perpetual { .. }
-        | TransactionInputType::Earn { .. } => false,
+        | TransactionInputType::Perpetual { .. } => false,
     }
 }
 
@@ -142,10 +141,7 @@ pub fn with_suspicious_spender(mut simulation: SimulationResult) -> SimulationRe
 mod tests {
     use super::*;
     use primitives::swap::ApprovalData;
-    use primitives::{
-        AccountDataType, ApplicationMetadata, Asset, ContractCallData, Delegation, DelegationValidator, EarnType, NFTAsset, PerpetualConfirmData, PerpetualDirection, PerpetualType, StakeType, SwapData, SwapQuoteData, TransactionType,
-        TransferDataExtra,
-    };
+    use primitives::{AccountDataType, ApplicationMetadata, Asset, NFTAsset, PerpetualConfirmData, PerpetualDirection, PerpetualType, StakeType, SwapData, SwapQuoteData, TransactionType, TransferDataExtra};
     use primitives::{AssetId, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadValue};
 
     #[test]
@@ -353,25 +349,9 @@ mod tests {
     fn test_requires_scan() {
         for (input_type, should_scan) in [
             (TransactionInputType::Deposit { asset: Asset::mock_erc20() }, false),
-            (
-                TransactionInputType::Earn {
-                    asset: Asset::mock_erc20(),
-                    earn_type: EarnType::Deposit(DelegationValidator::mock()),
-                    data: ContractCallData::mock(),
-                },
-                false,
-            ),
             (TransactionInputType::Transfer { asset: Asset::mock_erc20() }, true),
             (TransactionInputType::mock_payment(Asset::mock_erc20(), TransferDataExtra::mock()), true),
             (TransactionInputType::Withdrawal { asset: Asset::mock_erc20() }, false),
-            (
-                TransactionInputType::Earn {
-                    asset: Asset::mock_erc20(),
-                    earn_type: EarnType::Withdraw(Delegation::mock()),
-                    data: ContractCallData::mock(),
-                },
-                false,
-            ),
             (
                 TransactionInputType::Account {
                     asset: Asset::mock_erc20(),

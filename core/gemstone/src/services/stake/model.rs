@@ -8,7 +8,7 @@ use crate::services::assets::icon::GemAssetIcon;
 use crate::services::assets::model::{GemAssetText, GemValueHeader};
 use crate::services::localization::GemLocalizedText;
 use crate::services::transfer::GemTransferData;
-use primitives::{Asset, AssetData, Currency, Delegation, DelegationBase, DelegationState, DelegationValidator, Resource, StakeType, WalletType, YieldProvider};
+use primitives::{Asset, AssetData, Currency, Delegation, DelegationBase, DelegationState, DelegationValidator, Resource, StakeType, WalletType};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum GemStakeSection {
@@ -52,7 +52,6 @@ pub enum GemDelegationAction {
     Unstake,
     Redelegate,
     Withdraw,
-    Deposit,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -188,42 +187,12 @@ pub enum GemStakeAmountSelection {
     Resource { options: Vec<Resource>, selected: Resource },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
-pub enum GemEarnSection {
-    Manage,
-    Positions,
-}
-
-#[derive(Debug, Clone, uniffi::Record)]
-pub struct GemEarnView {
-    pub asset: GemAssetText,
-    pub rate_row: GemListRow,
-    pub sections: Vec<GemEarnSection>,
-    pub deposit_row: GemListRow,
-    pub deposit_provider: Option<DelegationValidator>,
-    pub positions: Vec<GemStakeDelegationItem>,
-    pub positions_phase: Option<GemListPhase>,
-}
-
-#[derive(Debug, Clone, uniffi::Record)]
-pub struct GemEarnInput {
-    pub wallet_type: WalletType,
-    pub asset: Asset,
-    pub providers: Vec<DelegationValidator>,
-    pub delegations: Vec<Delegation>,
-    pub asset_apr: Option<f64>,
-    pub price: Option<f64>,
-    pub currency: Currency,
-    pub state: GemLoadState,
-}
-
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemValidatorRow {
     pub validator: DelegationValidator,
     pub name: String,
     pub image_url: String,
     pub placeholder: String,
-    pub provider: Option<YieldProvider>,
     pub apr: GemLocalizedText,
     pub menu: Vec<GemRowMenuItem>,
 }

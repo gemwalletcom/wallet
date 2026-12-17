@@ -778,11 +778,6 @@ recent_activity_state_empty_description = נכסים שבהם השתמשת לא�
 notifications_inapp_state_empty_title = אין עדיין התראות
 notifications_inapp_state_empty_description = כאן תראו עדכונים לגבי ההתראות שלכם
 
-# Earn
-
-earn_state_empty_title = המיקומים שלך יופיעו כאן
-earn_state_empty_description = הפקד את הראשון שלך %@
-
 # Contacts
 
 contacts_title = אנשי קשר

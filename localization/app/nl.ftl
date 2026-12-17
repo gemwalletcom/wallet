@@ -778,11 +778,6 @@ recent_activity_state_empty_description = Activa die u onlangs heeft gebruikt, w
 notifications_inapp_state_empty_title = Nog geen meldingen
 notifications_inapp_state_empty_description = Je ziet hier updates over je meldingen.
 
-# Earn
-
-earn_state_empty_title = Uw posities verschijnen hier.
-earn_state_empty_description = Stort uw eerste %@
-
 # Contacts
 
 contacts_title = Contacten

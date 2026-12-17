@@ -44,9 +44,6 @@ pub enum GemBalanceUpdateType {
         rewards: GemBigUint,
         metadata: Option<BalanceMetadata>,
     },
-    Earn {
-        balance: GemBigUint,
-    },
     Perpetual {
         available: GemBigUint,
         reserved: GemBigUint,
@@ -72,7 +69,6 @@ pub struct GemAssetBalance {
     pub rewards: GemBigUint,
     pub reserved: GemBigUint,
     pub withdrawable: GemBigUint,
-    pub earn: GemBigUint,
     pub metadata: Option<BalanceMetadata>,
     pub is_active: bool,
 }
@@ -90,7 +86,6 @@ impl GemAssetBalance {
             rewards: balance.rewards.clone(),
             reserved: balance.reserved.clone(),
             withdrawable: balance.withdrawable.clone(),
-            earn: balance.earn.clone(),
             metadata: balance.metadata.clone(),
             is_active,
         }
@@ -108,14 +103,13 @@ impl GemAssetBalance {
             rewards: GemBigUint::ZERO,
             reserved: GemBigUint::ZERO,
             withdrawable: GemBigUint::ZERO,
-            earn: GemBigUint::ZERO,
             metadata: None,
             is_active: true,
         }
     }
 
     pub fn total(&self) -> GemBigUint {
-        &self.available + &self.frozen + &self.locked + &self.staked + &self.pending + &self.rewards + &self.earn
+        &self.available + &self.frozen + &self.locked + &self.staked + &self.pending + &self.rewards
     }
 
     pub fn votes(&self) -> u32 {
@@ -152,7 +146,6 @@ impl GemAssetBalance {
                     balance.metadata = metadata.clone();
                 }
             }
-            GemBalanceUpdateType::Earn { balance: earn } => balance.earn = earn.clone(),
             GemBalanceUpdateType::Perpetual { available, reserved, withdrawable } => {
                 balance.available = available.clone();
                 balance.reserved = reserved.clone();
@@ -191,7 +184,6 @@ pub struct GemAssetBalanceRow {
 pub enum GemBalanceRow {
     Available { value: GemBigUint },
     Staked { value: GemBigUint },
-    Earn { value: GemBigUint },
     PendingUnconfirmed { value: GemBigUint },
     Reserved { value: GemBigUint, url: Option<String> },
 }
@@ -202,7 +194,6 @@ impl GemBalanceRow {
         match self {
             Self::Available { .. } => GemListRowTitle::Available,
             Self::Staked { .. } => GemListRowTitle::Stake,
-            Self::Earn { .. } => GemListRowTitle::Earn,
             Self::PendingUnconfirmed { .. } => GemListRowTitle::PendingUnconfirmed,
             Self::Reserved { .. } => GemListRowTitle::Reserved,
         }
@@ -212,7 +203,7 @@ impl GemBalanceRow {
 impl GemBalanceRow {
     pub fn value(&self) -> GemBigUint {
         match self {
-            Self::Available { value } | Self::Staked { value } | Self::Earn { value } | Self::PendingUnconfirmed { value } | Self::Reserved { value, .. } => value.clone(),
+            Self::Available { value } | Self::Staked { value } | Self::PendingUnconfirmed { value } | Self::Reserved { value, .. } => value.clone(),
         }
     }
 }
@@ -229,7 +220,6 @@ pub struct GemBalanceRecord {
     pub rewards: GemBalanceValue,
     pub reserved: GemBalanceValue,
     pub withdrawable: GemBalanceValue,
-    pub earn: GemBalanceValue,
     pub metadata: Option<BalanceMetadata>,
     pub is_active: bool,
 }
@@ -247,7 +237,6 @@ impl From<GemBalanceRecord> for GemAssetBalance {
             rewards: record.rewards.value,
             reserved: record.reserved.value,
             withdrawable: record.withdrawable.value,
-            earn: record.earn.value,
             metadata: record.metadata,
             is_active: record.is_active,
         }
@@ -271,7 +260,6 @@ impl GemBalanceRecord {
             rewards: value(balance.rewards),
             reserved: value(balance.reserved),
             withdrawable: value(balance.withdrawable),
-            earn: value(balance.earn),
             metadata: balance.metadata,
             is_active: balance.is_active,
         }
@@ -363,13 +351,11 @@ mod tests {
 
     #[test]
     fn test_a_record_reads_each_value_at_the_asset_decimals() {
-        let earned = GemAssetBalance::mock().applying(&GemBalanceUpdate::mock(GemBalanceUpdateType::Earn { balance: GemBigUint::from(2_500_000u32) }));
+        let record = GemBalanceRecord::new(GemAssetBalance::mock_with_available(2_500_000), 6);
 
-        let record = GemBalanceRecord::new(earned, 6);
-
-        assert_eq!(record.earn.value, GemBigUint::from(2_500_000u32));
-        assert_eq!(record.earn.amount, 2.5);
-        assert_eq!(record.available.amount, 0.0);
+        assert_eq!(record.available.value, GemBigUint::from(2_500_000u32));
+        assert_eq!(record.available.amount, 2.5);
+        assert_eq!(record.staked.amount, 0.0);
     }
 }
 

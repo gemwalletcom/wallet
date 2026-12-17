@@ -778,11 +778,6 @@ recent_activity_state_empty_description = Hier werden die Assets angezeigt, die 
 notifications_inapp_state_empty_title = Noch keine Benachrichtigungen
 notifications_inapp_state_empty_description = Hier sehen Sie Aktualisierungen zu Ihren Benachrichtigungen.
 
-# Earn
-
-earn_state_empty_title = Ihre Positionen werden hier angezeigt
-earn_state_empty_description = Zahlen Sie Ihre ersten %@ ein
-
 # Contacts
 
 contacts_title = Kontakte

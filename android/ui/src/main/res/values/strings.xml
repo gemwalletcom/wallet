@@ -628,8 +628,6 @@
   <string name="recent_activity_state_empty_description">Assets you\'ve recently used will appear here</string>
   <string name="notifications_inapp_state_empty_title">No notifications yet</string>
   <string name="notifications_inapp_state_empty_description">You\'ll see updates about your notifications here</string>
-  <string name="earn_state_empty_title">Your positions will appear here</string>
-  <string name="earn_state_empty_description">Deposit your first %1$s</string>
   <string name="contacts_title">Contacts</string>
   <string name="contacts_contact">Contact</string>
   <string name="contacts_addresses">Addresses</string>

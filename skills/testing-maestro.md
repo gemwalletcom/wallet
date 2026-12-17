@@ -61,7 +61,7 @@ If the element you need has no id, **adding the id to the app is part of writing
 
 | Platform | Add the id | Existing example |
 |----------|-----------|------------------|
-| SwiftUI | `.accessibilityIdentifier("search")` | `AssetScene.swift` (`price`, `stake`, `earn`) |
+| SwiftUI | `.accessibilityIdentifier("search")` | `AssetScene.swift` (`price`, `stake`) |
 | Compose | `Modifier.testTag("search")` | `WalletTopBar.kt`, `MainScreen.kt` (`mainTab`, `settingsTab`) |
 
 Use the **same id string on both platforms** so one flow logic runs on both. `id` is regex — keep ids specific so they do not substring-match a neighbor.

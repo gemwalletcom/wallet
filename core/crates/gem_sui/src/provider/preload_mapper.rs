@@ -73,8 +73,7 @@ pub(crate) fn map_prebuilt_transaction(input_type: &TransactionInputType) -> Res
         | TransactionInputType::TokenApprove { .. }
         | TransactionInputType::TransferNft { .. }
         | TransactionInputType::Account { .. }
-        | TransactionInputType::Perpetual { .. }
-        | TransactionInputType::Earn { .. } => Ok(None),
+        | TransactionInputType::Perpetual { .. } => Ok(None),
     }
 }
 
@@ -181,9 +180,7 @@ pub(crate) fn map_transaction_plan(input: TransactionLoadInput, sui_coins: Owned
             SwapQuoteDataType::Contract => Err("Sui contract swap is prebuilt".into()),
         },
         TransactionInputType::Generic { .. } | TransactionInputType::Payment { .. } => Err("Sui dapp request is prebuilt".into()),
-        TransactionInputType::TokenApprove { .. } | TransactionInputType::TransferNft { .. } | TransactionInputType::Account { .. } | TransactionInputType::Perpetual { .. } | TransactionInputType::Earn { .. } => {
-            Err("Unsupported transaction type for Sui".into())
-        }
+        TransactionInputType::TokenApprove { .. } | TransactionInputType::TransferNft { .. } | TransactionInputType::Account { .. } | TransactionInputType::Perpetual { .. } => Err("Unsupported transaction type for Sui".into()),
     }
 }
 

@@ -78,8 +78,6 @@ impl<C: Client + Clone> EthereumProvider<C> {
                     contract_call: Some(ContractCallData {
                         contract_address: params.to.clone(),
                         call_data: hex::encode(&params.data),
-                        approval: None,
-                        gas_limit: None,
                     }),
                 },
                 _ => input.metadata,

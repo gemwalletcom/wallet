@@ -42,7 +42,6 @@ pub struct GemTransactionStateResult {
 pub enum GemPostProcessingStep {
     Balances,
     Stake,
-    Earn,
     Nfts,
 }
 
@@ -62,7 +61,6 @@ pub struct GemPendingTransaction {
 pub struct TransactionPostProcessing {
     pub balance_asset_ids: Vec<AssetId>,
     pub stake_chains: Vec<Chain>,
-    pub earn_asset_ids: Vec<AssetId>,
     pub sync_nfts: bool,
 }
 

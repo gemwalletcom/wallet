@@ -67,8 +67,6 @@ class GemstoneBalanceStore(private val balancesDao: BalancesDao, private val ass
                 reservedAmount = balance.reserved.amount,
                 withdrawable = balance.withdrawable.value.toString(),
                 withdrawableAmount = balance.withdrawable.amount,
-                earn = balance.earn.value.toString(),
-                earnAmount = balance.earn.amount,
                 metadata = converters.fromBalanceMetadata(balance.metadata?.toPrimitives()),
                 isActive = balance.isActive,
                 updatedAt = updatedAt,

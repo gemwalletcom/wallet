@@ -29,7 +29,6 @@ import com.wallet.core.primitives.AssetData
 import com.wallet.core.primitives.AssetId
 import com.wallet.core.primitives.Currency
 import com.wallet.core.primitives.Resource
-import com.wallet.core.primitives.StakeProviderType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -84,7 +83,7 @@ class AmountViewModel @Inject constructor(
 
     private val routeRequest: GemAmountRequest = savedStateHandle.requireAmountRequest()
 
-    private val stakeProvider = (routeRequest as? GemAmountRequest.Stake)?.let { AmountStakeProvider(assetId, it.input, validatorsQuery(assetId, StakeProviderType.Stake), stakeService, viewModelScope, ioDispatcher) }
+    private val stakeProvider = (routeRequest as? GemAmountRequest.Stake)?.let { AmountStakeProvider(assetId, it.input, validatorsQuery(assetId), stakeService, viewModelScope, ioDispatcher) }
 
     val perpetualProvider = (routeRequest as? GemAmountRequest.Perpetual)?.let { AmountPerpetualProvider(it.session, getCurrentWalletId, assetQuery, viewModelScope) }
 

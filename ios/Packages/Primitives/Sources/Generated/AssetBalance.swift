@@ -28,11 +28,10 @@ public struct Balance: Codable, Equatable, Hashable, Sendable {
 	public let pendingUnconfirmed: BigUInt
 	public let rewards: BigUInt
 	public let reserved: BigUInt
-	public let earn: BigUInt
 	public let withdrawable: BigUInt
 	public let metadata: BalanceMetadata?
 
-	public init(available: BigUInt, frozen: BigUInt, locked: BigUInt, staked: BigUInt, pending: BigUInt, pendingUnconfirmed: BigUInt, rewards: BigUInt, reserved: BigUInt, earn: BigUInt, withdrawable: BigUInt, metadata: BalanceMetadata?) {
+	public init(available: BigUInt, frozen: BigUInt, locked: BigUInt, staked: BigUInt, pending: BigUInt, pendingUnconfirmed: BigUInt, rewards: BigUInt, reserved: BigUInt, withdrawable: BigUInt, metadata: BalanceMetadata?) {
 		self.available = available
 		self.frozen = frozen
 		self.locked = locked
@@ -41,7 +40,6 @@ public struct Balance: Codable, Equatable, Hashable, Sendable {
 		self.pendingUnconfirmed = pendingUnconfirmed
 		self.rewards = rewards
 		self.reserved = reserved
-		self.earn = earn
 		self.withdrawable = withdrawable
 		self.metadata = metadata
 	}

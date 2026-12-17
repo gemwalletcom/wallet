@@ -451,7 +451,7 @@ A row that acts carries what the act needs, and Core decides it: `Url` says whet
 | Asset | [`GemAssetItemRow`](../core/gemstone/src/services/assets/model.rs) | wallet, network assets, search, select asset, buy, price alerts, perpetual markets and positions, fee assets |
 | Transaction | [`GemTransactionRow`](../core/gemstone/src/services/transactions/model.rs) | activity, asset details, perpetual position |
 | Wallet | [`GemWalletRow`](../core/gemstone/src/services/wallet/model.rs) | wallets list, wallet detail, confirm sender |
-| Validator | [`GemValidatorRow`](../core/gemstone/src/services/stake/model.rs) | stake, earn, delegation |
+| Validator | [`GemValidatorRow`](../core/gemstone/src/services/stake/model.rs) | stake, delegation |
 | Balance | [`GemBalanceRow`](../core/gemstone/src/services/balance/model.rs) | asset details, address details |
 
 A shared rich row lives with the service that owns its domain, not in `models/list.rs`, because its payload is that domain's type (`Asset`, `TransactionId`). The rich record does not contain a `GemListRow`: a plain row's title is a case of `GemListRowTitle`, while an asset or transaction row's title is data the row carries. A plain section can still hold one rich row, which is what `GemListRow::Wallet` does on confirm and sign-message. What a rich row reuses is the smaller shared pieces — `GemFormattedNumber` for an amount, `GemCopy` for a copyable value, `GemListRowTitle` for a labelled sub-field, `GemLoadState` for its list's state.
@@ -527,7 +527,7 @@ GemGroupSections(groups: list.groups) { item in
 }
 ```
 
-The group list is for lists of groups. A flat list that relies on its platform's edit-mode delete (contacts), a block layout whose sections are an order of different blocks (stake, earn, perpetual markets), a grid (NFTs), and the speed-critical windowed lists (wallets, wallet assets, transactions) keep their own records.
+The group list is for lists of groups. A flat list that relies on its platform's edit-mode delete (contacts), a block layout whose sections are an order of different blocks (stake, perpetual markets), a grid (NFTs), and the speed-critical windowed lists (wallets, wallet assets, transactions) keep their own records.
 
 Moving a screen onto the group list deletes its `…Section` and `…List` records, its section-kind enum and both apps' title mappers for it, and its own phase switch; adding a per-screen section type or a second phase switch is the regression this replaces.
 
@@ -1192,7 +1192,7 @@ Activity, the asset screen and the perpetual screen use it, with `GemListWindow.
 
 ### Publish each source of a refresh as it answers
 
-A refresh that asks several sources at once — [`GemBalanceService.update`](../core/gemstone/src/services/balance/mod.rs) asks every chain of a wallet concurrently, and on each chain the coin, staking, token and earn balances separately — writes each chain as soon as that chain has answered, so the fastest network shows first ([product/wallet.md](product/wallet.md)). The contract each app's observers rely on:
+A refresh that asks several sources at once — [`GemBalanceService.update`](../core/gemstone/src/services/balance/mod.rs) asks every chain of a wallet concurrently, and on each chain the coin, staking and token balances separately — writes each chain as soon as that chain has answered, so the fastest network shows first ([product/wallet.md](product/wallet.md)). The contract each app's observers rely on:
 
 - **One write per chain, and it is atomic.** Both adapters write a chain's batch inside a single database transaction, so an observed query never sees a chain half updated.
 - **A source that fails holds nothing back.** On a chain, the components that answered are written even when another failed; across chains, one chain's failure never delays another's write. The first failure in request order is returned after every chain has finished, so the caller can report it without discarding good data. `published_balances` owns the component split and is tested on its own.
@@ -1989,7 +1989,7 @@ The table locates the existing owners and consumers; it is not proof that a scre
 | `GemServiceStatus` | — | `ServiceStatusSceneViewModel` | `ServiceStatusViewModel` |
 | `GemSettingsService` | — | `SettingsSceneViewModel`, `PreferencesSceneViewModel`, `SecuritySceneViewModel` | `SettingsViewModel`, `PreferencesViewModel`, `SecurityViewModel` |
 | `GemSignMessageService` | — | `SignMessageSceneViewModel` | `SignMessageViewModel`, `AuthRequestViewModel` |
-| `GemStakeService` | — | `StakeSceneViewModel`, `DelegationSceneViewModel`, `EarnSceneViewModel`, `ValidatorSelectSceneViewModel` | `StakeViewModel`, `DelegationViewModel`, `EarnViewModel`, `AmountStakeProvider` |
+| `GemStakeService` | — | `StakeSceneViewModel`, `DelegationSceneViewModel`, `ValidatorSelectSceneViewModel` | `StakeViewModel`, `DelegationViewModel`, `AmountStakeProvider` |
 | `GemSupportService` | — | `SupportChatSceneViewModel` (+ `SupportMessagesQuery`) | `SupportChatViewModel` (+ `SupportMessagesQuery`); sends go through `SupportMessagesCoordinator` behind `SendSupportMessage` |
 | `GemSwapQuoteService` | `GemSwapSession` | `SwapSceneViewModel` | `SwapViewModel` |
 | `GemTransactionDetailsService` | — | `TransactionSceneViewModel` | `TransactionViewModel` (with `WalletQuery`, `TransactionQuery`) |
@@ -2067,8 +2067,7 @@ These choices explain apparent parity gaps. They do not authorize copying shared
 | Equivalent integration | Both apps choose the collectible receive network through `GemSelectAssetType::ReceiveCollection`. Payment prefills reach iOS through `GemAmountTransfer::prefilled_amount` and Android through Core-built `GemRecipientNext::Amount` carried in navigation. Perpetual banners use native navigation on each app; both observable preference adapters call `GemPreferencesService.set_perpetual_enabled`. |
 | Platform authentication outcomes | iOS uses `GemAuthPromptOutcome.is_cancelled`; Android uses `retry_delay_milliseconds`. They ask different questions of the same Core result. |
 | Notifications | Android's adapter retains application context for permission status and system settings (`FLAG_ACTIVITY_NEW_TASK`); the permission request itself runs through the activity collector. |
-| Hidden features | Earn exists on both apps behind `EARN_OFFERED` in [`config/stake.rs`](../core/gemstone/src/config/stake.rs). Its flag-disabled screens and services remain live code. |
-| Compatibility cleanup | Keep Android's config-store auth fallback in `TinkGemPreferences` and the dated iOS `FileMigrator` moves until install-base evidence allows removal. The singular devices transaction route is dated after 2026-11-15; the bare `zh` locale supports installed clients. A date alone is not proof that removal is safe. |
+| Compatibility cleanup | Both stores keep the Earn columns on assets and balances and the provider type on validators, although no screen reads them, so removing Earn needed no migration. Each app clears any Earn data still stored when it opens its database (`EarnCleanup`); drop the columns and that cleanup with the next migration that rebuilds those tables. Keep Android's config-store auth fallback in `TinkGemPreferences` and the dated iOS `FileMigrator` moves until install-base evidence allows removal. The singular devices transaction route is dated after 2026-11-15; the bare `zh` locale supports installed clients. A date alone is not proof that removal is safe. |
 | Build and styling exceptions | iOS styles swap-again only on iOS 26. Android disables selected lint tasks for UniFFI-generated Kotlin. |
 | Stream diagnostics | Status sections, concurrent endpoint checks and latency outcomes come from `GemServiceStatus`. The existing `GemStreamConnection` port supplies iOS ping/pong timing and Android’s latest WebSocket upgrade timing (updated on reconnect); native apps render shared latency rows. |
 | Provider limitation | The TON verified-collection allowlist stays hardcoded until an authoritative source is available. |

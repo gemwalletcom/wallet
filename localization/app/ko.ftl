@@ -778,11 +778,6 @@ recent_activity_state_empty_description = 최근에 사용한 자산이 여기�
 notifications_inapp_state_empty_title = 아직 알림이 없습니다.
 notifications_inapp_state_empty_description = 알림 관련 업데이트는 여기에서 확인하실 수 있습니다.
 
-# Earn
-
-earn_state_empty_title = 포지션이 여기에 표시됩니다
-earn_state_empty_description = 첫 %@을(를) 입금하세요
-
 # Contacts
 
 contacts_title = 연락처

@@ -13,7 +13,6 @@ use super::model::{
     GemSelectAssetType, GemSelectRowAction, GemWalletSearchInput, GemWalletSearchLimits, GemWalletSearchResultsInput, GemWalletSearchResultsView, GemWalletSearchState, GemWalletSearchView, WalletSearchCounts,
 };
 use crate::config::search_config::{ASSETS_INITIAL_LIMIT, ASSETS_SEARCH_LIMIT, NFTS_PREVIEW_LIMIT, PERPETUALS_PREVIEW_LIMIT};
-use crate::config::stake::EARN_OFFERED;
 use crate::constants::ASSET_RESULTS_LIMIT;
 
 pub const ASSET_UPDATE_INTERVAL_SECONDS: u32 = 3_600;
@@ -649,10 +648,7 @@ pub fn balance_rows(asset: &Asset, metadata: &AssetMetaData, balance: &GemAssetB
         .map(|row| {
             let value = match &row {
                 GemBalanceRow::Staked { value } if *value == GemBigUint::ZERO => GemBalanceRowValue::Apr { apr: apr(metadata.staking_apr) },
-                GemBalanceRow::Earn { value } if *value == GemBigUint::ZERO => GemBalanceRowValue::Apr { apr: apr(metadata.earn_apr) },
-                GemBalanceRow::Available { .. } | GemBalanceRow::Staked { .. } | GemBalanceRow::Earn { .. } | GemBalanceRow::PendingUnconfirmed { .. } | GemBalanceRow::Reserved { .. } => {
-                    GemBalanceRowValue::Amount { amount: balance_amount(&row.value(), asset) }
-                }
+                GemBalanceRow::Available { .. } | GemBalanceRow::Staked { .. } | GemBalanceRow::PendingUnconfirmed { .. } | GemBalanceRow::Reserved { .. } => GemBalanceRowValue::Amount { amount: balance_amount(&row.value(), asset) },
             };
             GemAssetBalanceRow { row, value }
         })
@@ -660,7 +656,6 @@ pub fn balance_rows(asset: &Asset, metadata: &AssetMetaData, balance: &GemAssetB
 }
 
 pub struct DetailsSectionsInput<'a> {
-    pub wallet_type: WalletType,
     pub asset: &'a Asset,
     pub metadata: &'a AssetMetaData,
     pub balance: &'a GemAssetBalance,
@@ -674,7 +669,6 @@ pub struct DetailsSectionsInput<'a> {
 
 pub fn details_sections(input: DetailsSectionsInput) -> Vec<GemAssetDetailSection> {
     let DetailsSectionsInput {
-        wallet_type,
         asset,
         metadata,
         balance,
@@ -699,7 +693,6 @@ pub fn details_sections(input: DetailsSectionsInput) -> Vec<GemAssetDetailSectio
         true => link(GemListRowTitle::Unpin, None, GemListRowIcon::Unpin, GemRowAction::Pin),
         false => link(GemListRowTitle::Pin, None, GemListRowIcon::Pin, GemRowAction::Pin),
     };
-    let shows_earn = EARN_OFFERED && metadata.is_earn_enabled && wallet_type != WalletType::View && allows_actions && balance.earn == GemBigUint::ZERO;
     let shows_resources = crate::services::stake::rules::uses_freeze(chain);
     [
         section(GemListSectionTitle::None, verification_row(asset, metadata.rank_score).map(|status| row(status, None)).into_iter().collect()),
@@ -746,13 +739,6 @@ pub fn details_sections(input: DetailsSectionsInput) -> Vec<GemAssetDetailSectio
                 .collect(),
         ),
         section(
-            GemListSectionTitle::None,
-            match shows_earn {
-                true => vec![row(crate::services::stake::rules::earn_apr_row(&[], metadata.earn_apr), Some(GemRowAction::Earn))],
-                false => vec![],
-            },
-        ),
-        section(
             GemListSectionTitle::Resources,
             match shows_resources {
                 true => balance_resource_rows(fee_balance_metadata).into_iter().map(|resource| row(resource, None)).collect(),
@@ -779,7 +765,6 @@ pub fn asset_options(address_link: Option<BlockExplorerLink>, token_link: Option
 fn balance_action(row: &GemBalanceRow, allows_actions: bool) -> Option<GemRowAction> {
     match row {
         GemBalanceRow::Staked { .. } => allows_actions.then_some(GemRowAction::Stake),
-        GemBalanceRow::Earn { .. } => allows_actions.then_some(GemRowAction::Earn),
         GemBalanceRow::Reserved { url: Some(url), .. } => Some(GemRowAction::Explorer { url: url.clone() }),
         GemBalanceRow::Available { .. } | GemBalanceRow::PendingUnconfirmed { .. } | GemBalanceRow::Reserved { url: None, .. } => None,
     }
@@ -1731,7 +1716,6 @@ mod tests {
 
     fn sections(asset: &Asset, metadata: &AssetMetaData, balance: &GemAssetBalance, price: Option<f64>, price_alerts: Option<&[PriceAlert]>) -> Vec<GemAssetDetailSection> {
         details_sections(DetailsSectionsInput {
-            wallet_type: WalletType::Multicoin,
             asset,
             metadata,
             balance,
@@ -1865,11 +1849,10 @@ mod tests {
     }
 
     #[test]
-    fn test_details_state_hides_buttons_banners_and_earn_from_a_view_only_wallet() {
+    fn test_details_state_hides_buttons_and_banners_from_a_view_only_wallet() {
         let metadata = AssetMetaData {
             is_buy_enabled: true,
             is_swap_enabled: true,
-            is_earn_enabled: true,
             ..AssetMetaData::mock()
         };
         let state = state(WalletType::View, &metadata, &[]);
@@ -1885,7 +1868,6 @@ mod tests {
         let metadata = AssetMetaData {
             is_buy_enabled: true,
             is_swap_enabled: true,
-            is_earn_enabled: true,
             ..AssetMetaData::mock()
         };
         for wallet_type in [WalletType::Multicoin, WalletType::Single, WalletType::PrivateKey, WalletType::View] {
@@ -1942,7 +1924,6 @@ mod tests {
         };
         let resources = |chain: Chain, fee_balance_metadata: Option<BalanceMetadata>| {
             let sections = details_sections(DetailsSectionsInput {
-                wallet_type: WalletType::Multicoin,
                 asset: &Asset::from_chain(chain),
                 metadata: &AssetMetaData::mock(),
                 balance: &GemAssetBalance::mock(),
@@ -2001,25 +1982,6 @@ mod tests {
     }
 
     #[test]
-    fn test_the_earn_row_reads_its_apr_the_same_way_stake_does() {
-        let earn_enabled = AssetMetaData {
-            is_earn_enabled: true,
-            earn_apr: Some(4.0),
-            ..AssetMetaData::mock()
-        };
-        let rows = sections(&Asset::from_chain(Chain::Ethereum), &earn_enabled, &GemAssetBalance::mock(), Some(1.0), Some(&[]));
-        let earn = rows.iter().flat_map(|section| section.rows.clone()).find_map(|row| match row {
-            GemAssetDetailRow::Row { row, action } if matches!(row, GemListRow::Amount { title: GemListRowTitle::StakeApr, .. } | GemListRow::Text { title: GemListRowTitle::StakeApr, .. }) => {
-                assert_eq!(action, Some(GemRowAction::Earn), "the rate opens earn");
-                Some(row)
-            }
-            _ => None,
-        });
-
-        assert_eq!(earn, EARN_OFFERED.then(|| crate::services::stake::rules::earn_apr_row(&[], Some(4.0))));
-    }
-
-    #[test]
     fn test_details_sections_list_price_network_and_balances_in_order() {
         let token = Asset::mock_ethereum_usdc();
         let reserving = GemAssetBalance {
@@ -2059,7 +2021,6 @@ mod tests {
         };
         let stake_action = |banner_events: &[BannerEvent]| {
             details_sections(DetailsSectionsInput {
-                wallet_type: WalletType::Multicoin,
                 asset: &tron,
                 metadata: &stakeable,
                 balance: &GemAssetBalance::mock_with_available(100),
@@ -2097,7 +2058,7 @@ mod tests {
     }
 
     #[test]
-    fn test_a_balance_row_opens_stake_earn_or_the_reserve_on_the_explorer() {
+    fn test_a_balance_row_opens_stake_or_the_reserve_on_the_explorer() {
         let staked = GemBalanceRow::Staked { value: GemBigUint::ZERO };
         let reserved = |url: Option<&str>| GemBalanceRow::Reserved {
             value: GemBigUint::ZERO,
@@ -2105,7 +2066,6 @@ mod tests {
         };
 
         assert_eq!(balance_action(&staked, true), Some(GemRowAction::Stake));
-        assert_eq!(balance_action(&GemBalanceRow::Earn { value: GemBigUint::ZERO }, true), Some(GemRowAction::Earn));
         assert_eq!(balance_action(&reserved(Some("https://explorer/reserve")), true), Some(GemRowAction::Explorer { url: "https://explorer/reserve".to_string() }));
         assert_eq!(balance_action(&reserved(None), true), None, "a reserve without a page is not tappable");
         assert_eq!(balance_action(&GemBalanceRow::Available { value: GemBigUint::ZERO }, true), None);
@@ -2227,35 +2187,6 @@ mod tests {
         assert!(flow.shows_chain_filter(true, true));
         assert!(!manage.shows_chain_filter(false, true), "a single chain wallet has nothing to filter");
         assert!(!manage.shows_chain_filter(true, false));
-    }
-
-    #[test]
-    fn test_details_sections_offer_earn_until_there_is_an_earn_balance() {
-        let asset = Asset::from_chain(Chain::Ethereum);
-        let earn_enabled = AssetMetaData {
-            is_earn_enabled: true,
-            earn_apr: Some(4.0),
-            ..AssetMetaData::mock()
-        };
-        let earning = GemAssetBalance {
-            earn: GemBigUint::from(100u32),
-            ..GemAssetBalance::mock()
-        };
-        let offers_earn = |metadata: &AssetMetaData, balance: &GemAssetBalance| {
-            sections(&asset, metadata, balance, Some(1.0), Some(&[])).iter().flat_map(|section| section.rows.clone()).any(|row| {
-                matches!(
-                    row,
-                    GemAssetDetailRow::Row {
-                        row: GemListRow::Amount { title: GemListRowTitle::StakeApr, .. } | GemListRow::Text { title: GemListRowTitle::StakeApr, .. },
-                        ..
-                    }
-                )
-            })
-        };
-
-        assert_eq!(offers_earn(&earn_enabled, &GemAssetBalance::mock()), EARN_OFFERED);
-        assert!(!offers_earn(&earn_enabled, &earning));
-        assert!(!offers_earn(&AssetMetaData::mock(), &GemAssetBalance::mock()));
     }
 
     #[test]

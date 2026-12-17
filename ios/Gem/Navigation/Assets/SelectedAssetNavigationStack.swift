@@ -84,14 +84,6 @@ struct SelectedAssetNavigationStack: View {
                             onNavigate: navigate,
                         ),
                     )
-                case .earn:
-                    EarnNavigationView(
-                        model: viewModelFactory.earnScene(
-                            wallet: wallet,
-                            asset: input.asset,
-                            onNavigate: navigate,
-                        ),
-                    )
                 }
             }
             .toolbarDismissItem(type: .close, placement: .topBarLeading)

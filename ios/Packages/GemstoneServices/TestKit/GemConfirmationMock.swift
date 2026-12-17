@@ -133,7 +133,7 @@ public final class GemConfirmationMock: GemConfirmationProtocol, @unchecked Send
             .swap(details: swapQuoteDetails(quote: swapData.quote, fromAsset: fromAsset, toAsset: toAsset, fromPrice: nil, toPrice: nil, currency: currency))
         case let .perpetual(asset, perpetualType):
             perpetualConfirmDetails(asset: asset, perpetualType: perpetualType).map { .perpetual(details: $0) }
-        case .transfer, .deposit, .withdrawal, .stake, .tokenApprove, .generic, .payment, .transferNft, .account, .earn:
+        case .transfer, .deposit, .withdrawal, .stake, .tokenApprove, .generic, .payment, .transferNft, .account:
             nil
         }
     }

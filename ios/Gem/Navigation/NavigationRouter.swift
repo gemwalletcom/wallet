@@ -335,7 +335,7 @@ extension NavigationRouter {
 extension NavigationRouter {
     func completeAssetInput(_ type: SelectedAssetType) {
         switch type {
-        case .receive, .stake, .earn, .buy, .sell, .send(.asset):
+        case .receive, .stake, .buy, .sell, .send(.asset):
             presenter.dismiss()
         case .send(.nft):
             presenter.dismiss()

@@ -778,11 +778,6 @@ recent_activity_state_empty_description = Nội dung bạn sử dụng gần đ�
 notifications_inapp_state_empty_title = Chưa có thông báo nào
 notifications_inapp_state_empty_description = Bạn sẽ thấy các cập nhật về thông báo của mình ở đây.
 
-# Earn
-
-earn_state_empty_title = Vị thế của bạn sẽ hiển thị ở đây
-earn_state_empty_description = Nạp %@ đầu tiên của bạn
-
 # Contacts
 
 contacts_title = Liên hệ

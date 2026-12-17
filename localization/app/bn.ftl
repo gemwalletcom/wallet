@@ -778,11 +778,6 @@ recent_activity_state_empty_description = আপনার সম্প্রত�
 notifications_inapp_state_empty_title = এখনও কোনও বিজ্ঞপ্তি নেই
 notifications_inapp_state_empty_description = আপনার বিজ্ঞপ্তি সম্পর্কে আপডেটগুলি এখানে দেখতে পাবেন।
 
-# Earn
-
-earn_state_empty_title = আপনার অবস্থানগুলি এখানে প্রদর্শিত হবে
-earn_state_empty_description = আপনার প্রথম আমানত জমা দিন %@
-
 # Contacts
 
 contacts_title = পরিচিতি

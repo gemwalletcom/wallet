@@ -24,7 +24,6 @@ data class Balance (
 	val pendingUnconfirmed: SerializedBigInteger,
 	val rewards: SerializedBigInteger,
 	val reserved: SerializedBigInteger,
-	val earn: SerializedBigInteger,
 	val withdrawable: SerializedBigInteger,
 	val metadata: BalanceMetadata? = null
 )

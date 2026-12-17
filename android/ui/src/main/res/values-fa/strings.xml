@@ -628,8 +628,6 @@
   <string name="recent_activity_state_empty_description">دارایی هایی که اخیراً استفاده کرده اید در اینجا ظاهر می شوند</string>
   <string name="notifications_inapp_state_empty_title">هنوز هیچ اعلانی وجود ندارد</string>
   <string name="notifications_inapp_state_empty_description">به‌روزرسانی‌های مربوط به اعلان‌هایتان را اینجا خواهید دید</string>
-  <string name="earn_state_empty_title">موقعیت‌های شما اینجا نمایش داده می‌شوند</string>
-  <string name="earn_state_empty_description">اولین واریز خود را انجام دهید %1$s</string>
   <string name="contacts_title">مخاطبین</string>
   <string name="contacts_contact">تماس</string>
   <string name="contacts_addresses">آدرس‌ها</string>

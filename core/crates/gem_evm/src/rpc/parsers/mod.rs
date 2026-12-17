@@ -5,7 +5,6 @@ pub mod okx;
 pub mod pancakeswap;
 pub mod staking;
 pub mod universal_router;
-pub mod yo;
 
 use chain_traits::transaction_parser::{ParseContext as GenericParseContext, parse_transaction};
 use num_bigint::BigUint;
@@ -20,7 +19,7 @@ use primitives::{
     AssetId, Chain, DateTime, EVMChain, SwapProvider, Transaction as PrimitivesTransaction, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType, contract_constants::EVM_NATIVE_TOKEN_ADDRESS, swap::EVM_REFERRAL_ADDRESS,
 };
 
-use self::{across::AcrossParser, aero::AeroParser, mayan::MayanParser, okx::OkxParser, pancakeswap::PancakeSwapParser, universal_router::UniversalRouterParser, yo::YoParser};
+use self::{across::AcrossParser, aero::AeroParser, mayan::MayanParser, okx::OkxParser, pancakeswap::PancakeSwapParser, universal_router::UniversalRouterParser};
 
 pub use chain_traits::transaction_parser::TransactionParser;
 
@@ -141,8 +140,8 @@ pub fn ethereum_value_from_log_data(data: &str, start: usize, end: usize) -> Opt
 pub struct ProtocolParsers;
 
 impl ProtocolParsers {
-    fn default_parsers() -> [&'static ProtocolParser; 7] {
-        [&AcrossParser, &AeroParser, &MayanParser, &OkxParser, &YoParser, &PancakeSwapParser, &UniversalRouterParser]
+    fn default_parsers() -> [&'static ProtocolParser; 6] {
+        [&AcrossParser, &AeroParser, &MayanParser, &OkxParser, &PancakeSwapParser, &UniversalRouterParser]
     }
 
     pub fn map_transaction(chain: &Chain, transaction: &Transaction, receipt: &TransactionReceipt, created_at: DateTime) -> Option<PrimitivesTransaction> {

@@ -246,7 +246,6 @@ impl GemBalanceService {
             BalanceKind::Coin => self.gateway.get_balance_coin(chain, address).await.map(|balance| vec![balance]),
             BalanceKind::Stake => self.gateway.get_balance_staking(chain, address).await.map(|balance| balance.into_iter().collect()),
             BalanceKind::Token => self.gateway.get_balance_tokens(chain, address, rules::request_token_ids(&request.token_ids)).await,
-            BalanceKind::Earn => self.gateway.get_balance_earn(chain, address, rules::request_token_ids(&request.token_ids)).await,
         };
         rules::kind_balances(kind, balances.map_err(Into::into))
     }

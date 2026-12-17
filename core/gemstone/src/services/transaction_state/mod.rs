@@ -124,9 +124,6 @@ impl GemTransactionStateService {
         for chain in processing.stake_chains {
             record(&mut failures, GemPostProcessingStep::Stake, self.stake.sync_wallet(wallet_id.clone(), chain, transaction.from.clone())).await;
         }
-        for asset_id in processing.earn_asset_ids {
-            record(&mut failures, GemPostProcessingStep::Earn, self.stake.sync_earn_wallet(wallet_id.clone(), asset_id, transaction.from.clone())).await;
-        }
         if processing.sync_nfts {
             record(&mut failures, GemPostProcessingStep::Nfts, async { self.nft.sync_wallet(wallet_id).await.map(|_| ()) }).await;
         }
@@ -383,7 +380,7 @@ mod tests {
 
         let in_transit = rules::post_processing(&swap, TransactionState::Pending, TransactionState::InTransit).unwrap();
         assert_eq!(in_transit.balance_asset_ids.len(), 2);
-        assert!(in_transit.stake_chains.is_empty() && in_transit.earn_asset_ids.is_empty() && !in_transit.sync_nfts);
+        assert!(in_transit.stake_chains.is_empty() && !in_transit.sync_nfts);
 
         let mut stake = Transaction { created_at: now, ..Transaction::mock_swap() };
         stake.transaction_type = TransactionType::StakeFreeze;
@@ -399,7 +396,7 @@ mod tests {
         let mut earn = stake;
         earn.transaction_type = TransactionType::EarnDeposit;
         let completed = rules::post_processing(&earn, TransactionState::Pending, TransactionState::Confirmed).unwrap();
-        assert_eq!(completed.earn_asset_ids, vec![AssetId::from_chain(Chain::Ethereum)]);
+        assert_eq!(completed.balance_asset_ids, vec![AssetId::from_chain(Chain::Ethereum)]);
         assert!(completed.stake_chains.is_empty());
     }
 

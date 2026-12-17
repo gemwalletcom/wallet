@@ -53,11 +53,6 @@ fun ProviderExtras(extras: GemAmountExtras, onPickValidator: () -> Unit, onSelec
                 )
             }
 
-            is GemAmountExtras.Provider -> {
-                SubheaderItem(R.string.common_provider)
-                PropertyValidatorItem(validator = extras.row, listPosition = ListPosition.Single)
-            }
-
             is GemAmountExtras.Perpetual -> PerpetualSections(extras.leverage, extras.autoclose, onSelectLeverage, onOpenAutoclose)
         }
     }

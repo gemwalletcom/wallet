@@ -21,7 +21,6 @@ import com.gemwallet.android.ui.models.actions.AmountTransactionAction
 import com.gemwallet.android.ui.models.actions.ConfirmTransactionAction
 import com.gemwallet.android.ui.models.navigation.RouteArgument
 import com.wallet.core.primitives.Delegation
-import com.wallet.core.primitives.StakeProviderType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -83,11 +82,11 @@ class StakeViewModel @Inject constructor(
     val delegations = session.filterNotNull().combine(assetId) { session, assetId ->
         session.wallet.id to assetId
     }
-        .flatMapLatest { (walletId, assetId) -> delegationsQuery(walletId, assetId, StakeProviderType.Stake) }
+        .flatMapLatest { (walletId, assetId) -> delegationsQuery(walletId, assetId) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val validators = assetId
-        .flatMapLatest { validatorsQuery(it, StakeProviderType.Stake) }
+        .flatMapLatest { validatorsQuery(it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val loadState = MutableStateFlow<GemLoadState>(GemLoadState.Loading)
