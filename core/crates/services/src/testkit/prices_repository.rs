@@ -5,7 +5,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use prices::{AssetPriceMapping, PriceAlertNotification, PriceAlertRules, PriceProviderAssetMetadata};
 use primitives::currency::Currency;
-use primitives::{AssetId, AssetPriceInfo, ChartPeriod, ChartTimeframe, DateTime, FiatRate, FiatRateProvider, PriceAlert, PriceAlerts, PriceData, PriceId, PriceProvider, PriceProviderConfig};
+use primitives::{AssetId, AssetPriceInfo, ChartPeriod, ChartTimeframe, DateTime, FiatRate, FiatRateProvider, PriceAlert, PriceAlertNotificationType, PriceAlerts, PriceData, PriceId, PriceProvider, PriceProviderConfig};
 use storage::{AssetFilter, ChartPoint, ChartResult, DatabaseError, PriceAsset, PriceFilter};
 
 use crate::prices::repository::{ChartData, PortfolioPrice, Repository};
@@ -207,6 +207,14 @@ impl Repository for MemoryPricesRepository {
 
     async fn delete_price_alerts(&self, _device_id: String, ids: Vec<String>) -> Result<usize, DatabaseError> {
         Ok(ids.len())
+    }
+
+    async fn get_price_alerts_counts(&self) -> Result<Vec<(AssetId, PriceAlertNotificationType, i64)>, DatabaseError> {
+        Ok(vec![])
+    }
+
+    async fn get_price_alerts_devices_count(&self) -> Result<i64, DatabaseError> {
+        Ok(0)
     }
 
     async fn update_notified_price_alerts(&self, _rules: PriceAlertRules, _notified_before: DateTime, _now: DateTime, _price_max_age: Duration) -> Result<Vec<PriceAlertNotification>, DatabaseError> {

@@ -1,3 +1,4 @@
+pub mod alerter;
 pub mod consumer;
 pub mod job;
 pub mod notifications;

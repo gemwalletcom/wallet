@@ -10,7 +10,7 @@ use streamer::{ShutdownReceiver, StreamProducer, StreamProducerQueue};
 
 use super::repository::{PostgresRepository, Repository};
 use super::{InAppNotificationsConsumer, NotificationsClient, NotificationsConsumer, NotificationsFailedConsumer, PushMetrics, StakeRewardsConfig, StakingRewardsNotifier};
-use crate::prices::{PriceAlertClient, PriceAlertSender};
+use crate::prices::{PriceAlertClient, PriceAlertMetrics, PriceAlertSender};
 use crate::subscriptions::SubscriptionLookup;
 use crate::{ConfigCacher, Services};
 
@@ -24,11 +24,12 @@ pub struct AlerterJobs {
     stake_rewards_config: StakeRewardsConfig,
     stream_producer: Arc<dyn StreamProducerQueue>,
     subscription_lookup: Arc<SubscriptionLookup>,
+    price_alert_metrics: Arc<dyn PriceAlertMetrics>,
 }
 
 impl AlerterJobs {
     pub fn price_alert_sender(&self) -> PriceAlertSender {
-        PriceAlertSender::new(self.config.clone(), self.price_alert_client.clone(), self.stream_producer.clone())
+        PriceAlertSender::new(self.config.clone(), self.price_alert_client.clone(), self.stream_producer.clone(), self.price_alert_metrics.clone())
     }
 
     pub fn staking_rewards_notifier(&self) -> StakingRewardsNotifier {
@@ -72,7 +73,7 @@ impl Services {
         Ok(InAppNotificationsConsumer::new(self.notifications_repository(), Arc::new(self.stream_producer(name, shutdown).await?)))
     }
 
-    pub async fn alerter_jobs(&self, stream_producer: StreamProducer) -> Result<AlerterJobs, Box<dyn Error + Send + Sync>> {
+    pub async fn alerter_jobs(&self, stream_producer: StreamProducer, price_alert_metrics: Arc<dyn PriceAlertMetrics>) -> Result<AlerterJobs, Box<dyn Error + Send + Sync>> {
         let config = self.config();
         Ok(AlerterJobs {
             repository: self.notifications_repository(),
@@ -88,6 +89,7 @@ impl Services {
             config,
             stream_producer: Arc::new(stream_producer),
             subscription_lookup: self.subscription_lookup(),
+            price_alert_metrics,
         })
     }
 }

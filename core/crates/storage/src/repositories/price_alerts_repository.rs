@@ -1,14 +1,15 @@
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
+use diesel::dsl::{count, count_star};
 use diesel::prelude::*;
-use primitives::{AssetId, DateTime, Device, DevicePriceAlert, PriceAlert, PriceAlerts, PriceData};
+use primitives::{AssetId, DateTime, Device, DevicePriceAlert, PriceAlert, PriceAlertNotificationType, PriceAlerts, PriceData};
 
 use crate::models::{DeviceRow, PriceAlertRow};
 use crate::repositories::devices_repository::device_row;
 use crate::repositories::prices_repository::PricesRepository;
 use crate::repositories::{Condition, QueryFilter, matching};
-use crate::sql_types::DateTimeRow;
+use crate::sql_types::{AssetId as AssetIdRow, DateTimeRow, PriceAlertDirectionRow};
 use crate::{DatabaseClient, DatabaseError, DieselResultExt};
 
 #[derive(Debug, Clone)]
@@ -34,6 +35,8 @@ pub trait PriceAlertsRepository {
     fn get_price_alerts(&mut self, after_notified_at: DateTime, max_age: Duration) -> Result<Vec<(i32, PriceAlert, PriceData, Device)>, DatabaseError>;
     fn get_price_alerts_for_device_id(&mut self, device_id: &str, asset_id: Option<&AssetId>) -> Result<Vec<DevicePriceAlert>, DatabaseError>;
     fn get_price_alerts_count_for_device_id(&mut self, device_id: i32) -> Result<i64, DatabaseError>;
+    fn get_price_alerts_counts(&mut self) -> Result<Vec<(AssetId, PriceAlertNotificationType, i64)>, DatabaseError>;
+    fn get_price_alerts_devices_count(&mut self) -> Result<i64, DatabaseError>;
     fn add_price_alerts(&mut self, device_id: &str, price_alerts: PriceAlerts) -> Result<usize, DatabaseError>;
     fn delete_price_alerts(&mut self, device_id: &str, ids: Vec<String>) -> Result<usize, DatabaseError>;
     fn update_price_alerts(&mut self, filters: Vec<PriceAlertFilter>, updates: Vec<PriceAlertUpdate>) -> Result<usize, DatabaseError>;
@@ -89,6 +92,23 @@ impl PriceAlertsRepository for DatabaseClient {
         Ok(price_alerts.filter(device_id.eq(device_id_value)).count().get_result(&mut self.connection)?)
     }
 
+    fn get_price_alerts_counts(&mut self) -> Result<Vec<(AssetId, PriceAlertNotificationType, i64)>, DatabaseError> {
+        use crate::schema::price_alerts::dsl::*;
+        let rows: Vec<(AssetIdRow, Option<PriceAlertDirectionRow>, Option<f64>, Option<f64>, i64)> = price_alerts
+            .group_by((asset_id, price_direction, price, price_percent_change))
+            .select((asset_id, price_direction, price, price_percent_change, count_star()))
+            .load(&mut self.connection)?;
+        Ok(rows
+            .into_iter()
+            .map(|(asset, direction, target, percent_change, count)| (asset.0, PriceAlertNotificationType::new(direction.as_deref(), target, percent_change), count))
+            .collect())
+    }
+
+    fn get_price_alerts_devices_count(&mut self) -> Result<i64, DatabaseError> {
+        use crate::schema::price_alerts::dsl::*;
+        Ok(price_alerts.select(count(device_id).aggregate_distinct()).get_result(&mut self.connection)?)
+    }
+
     fn add_price_alerts(&mut self, device_id_value: &str, values: PriceAlerts) -> Result<usize, DatabaseError> {
         let device = device_row(self, device_id_value).or_not_found(device_id_value.to_string())?;
         let rows = values.into_iter().map(|x| PriceAlertRow::new_price_alert(x, device.id)).collect::<Vec<_>>();
@@ -116,5 +136,59 @@ impl PriceAlertsRepository for DatabaseClient {
             };
             Ok::<_, diesel::result::Error>(total + updated)
         })?)
+    }
+}
+
+#[cfg(all(test, feature = "database_integration_tests"))]
+mod database_integration_tests {
+    use std::collections::HashMap;
+
+    use primitives::{Asset, AssetId, AssetType, Chain, Currency, Device, FiatRate, FiatRateProvider, PriceAlert, PriceAlertDirection, PriceAlertNotificationType};
+
+    use crate::{AssetsRepository, ChainsRepository, Database, DatabaseError, DevicesRepository, FiatRepository, PriceAlertsRepository};
+
+    #[tokio::test]
+    async fn test_get_price_alerts_counts_groups_by_notification_type() {
+        let asset_id = AssetId::from_token(Chain::Ethereum, "0xpricealertstest");
+        let added = asset_id.clone();
+        let (devices_before, counts, devices_after) = Database::mock()
+            .run(move |client| -> Result<_, DatabaseError> {
+                client.add_chains(vec![Chain::Ethereum])?;
+                client.add_assets(vec![Asset::new(added.clone(), "Price Alerts Test".to_string(), "PAT".to_string(), 18, AssetType::ERC20).as_basic_primitive()])?;
+                client.set_fiat_rates(FiatRateProvider::Coingecko, vec![FiatRate { symbol: Currency::USD, rate: 1.0 }])?;
+                let devices_before = client.get_price_alerts_devices_count()?;
+                client.add_device(Device {
+                    id: "price-alerts-first".to_string(),
+                    ..Device::mock()
+                })?;
+                client.add_device(Device {
+                    id: "price-alerts-second".to_string(),
+                    ..Device::mock()
+                })?;
+                client.add_price_alerts(
+                    "price-alerts-first",
+                    vec![
+                        PriceAlert::new_auto(added.clone(), Currency::USD),
+                        PriceAlert::new_price(added.clone(), Currency::USD, 100.0, PriceAlertDirection::Up),
+                        PriceAlert::new_price(added.clone(), Currency::USD, 200.0, PriceAlertDirection::Up),
+                        PriceAlert::new_price_percent(added.clone(), Currency::USD, 5.0, PriceAlertDirection::Down),
+                    ],
+                )?;
+                client.add_price_alerts("price-alerts-second", vec![PriceAlert::new_auto(added.clone(), Currency::USD)])?;
+                Ok((devices_before, client.get_price_alerts_counts()?, client.get_price_alerts_devices_count()?))
+            })
+            .await
+            .unwrap();
+
+        let mut by_type = HashMap::new();
+        for (_, notification_type, count) in counts.into_iter().filter(|(id, _, _)| *id == asset_id) {
+            *by_type.entry(notification_type).or_default() += count;
+        }
+
+        assert_eq!(
+            by_type,
+            HashMap::from([(PriceAlertNotificationType::Auto, 2), (PriceAlertNotificationType::Price, 2), (PriceAlertNotificationType::PricePercentChange, 1)])
+        );
+        assert_eq!(devices_after - devices_before, 2);
     }
 }

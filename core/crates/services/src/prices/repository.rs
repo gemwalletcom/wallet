@@ -4,7 +4,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use prices::{AssetPriceMapping, PriceAlertNotification, PriceAlertRules, PriceProviderAssetMetadata};
 use primitives::currency::Currency;
-use primitives::{Asset, AssetId, AssetPriceInfo, ChartPeriod, ChartTimeframe, DateTime, FiatRate, FiatRateProvider, PriceAlert, PriceAlerts, PriceData, PriceProvider, PriceProviderConfig};
+use primitives::{Asset, AssetId, AssetPriceInfo, ChartPeriod, ChartTimeframe, DateTime, FiatRate, FiatRateProvider, PriceAlert, PriceAlertNotificationType, PriceAlerts, PriceData, PriceProvider, PriceProviderConfig};
 use storage::{
     AssetFilter, AssetUpdate, AssetsLinksRepository, AssetsRepository, AssetsUsageRanksRepository, ChartFilter, ChartPoint, ChartResult, ChartsRepository, Database, DatabaseError, FiatRepository, PriceAlertFilter, PriceAlertUpdate,
     PriceAlertsRepository, PriceAsset, PriceFilter, PricesProvidersRepository, PricesRepository, TagRepository,
@@ -53,6 +53,8 @@ pub(crate) trait Repository: Send + Sync {
     async fn get_device_price_alerts(&self, device_id: String, asset_id: Option<AssetId>) -> Result<Vec<PriceAlert>, DatabaseError>;
     async fn add_price_alerts(&self, device_id: String, price_alerts: PriceAlerts) -> Result<usize, DatabaseError>;
     async fn delete_price_alerts(&self, device_id: String, ids: Vec<String>) -> Result<usize, DatabaseError>;
+    async fn get_price_alerts_counts(&self) -> Result<Vec<(AssetId, PriceAlertNotificationType, i64)>, DatabaseError>;
+    async fn get_price_alerts_devices_count(&self) -> Result<i64, DatabaseError>;
     async fn update_notified_price_alerts(&self, rules: PriceAlertRules, notified_before: DateTime, now: DateTime, price_max_age: Duration) -> Result<Vec<PriceAlertNotification>, DatabaseError>;
 }
 
@@ -282,6 +284,14 @@ impl Repository for PostgresRepository {
 
     async fn delete_price_alerts(&self, device_id: String, ids: Vec<String>) -> Result<usize, DatabaseError> {
         self.database.run(move |client| client.delete_price_alerts(&device_id, ids)).await
+    }
+
+    async fn get_price_alerts_counts(&self) -> Result<Vec<(AssetId, PriceAlertNotificationType, i64)>, DatabaseError> {
+        self.database.run(PriceAlertsRepository::get_price_alerts_counts).await
+    }
+
+    async fn get_price_alerts_devices_count(&self) -> Result<i64, DatabaseError> {
+        self.database.run(PriceAlertsRepository::get_price_alerts_devices_count).await
     }
 
     async fn update_notified_price_alerts(&self, rules: PriceAlertRules, notified_before: DateTime, now: DateTime, price_max_age: Duration) -> Result<Vec<PriceAlertNotification>, DatabaseError> {
