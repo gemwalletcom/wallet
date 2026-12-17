@@ -13,6 +13,7 @@ pub enum GemAppStartStep {
     SetupWalletBanners,
     SyncWalletConfiguration,
     RefreshWallet,
+    RefreshNfts,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]

@@ -36,6 +36,7 @@ import uniffi.gemstone.GemFiatService
 import uniffi.gemstone.GemFiatStore
 import uniffi.gemstone.GemFileStore
 import uniffi.gemstone.GemGateway
+import uniffi.gemstone.GemNftService
 import uniffi.gemstone.GemNodeService
 import uniffi.gemstone.GemNotificationsService
 import uniffi.gemstone.GemPaymentService
@@ -133,12 +134,13 @@ object GatewayModule {
         assetsService: GemAssetsService,
         balanceService: GemBalanceService,
         discoveryService: GemAssetDiscoveryService,
+        nftService: GemNftService,
         walletConfigurationService: GemWalletConfigurationService,
         walletService: GemWalletService,
         deviceService: GemDeviceService,
         supportService: GemSupportService,
         nodeService: GemNodeService,
-    ): GemAppStartService = GemAppStartService(configService, bannerService, assetsService, balanceService, discoveryService, walletConfigurationService, walletService, deviceService, supportService, nodeService)
+    ): GemAppStartService = GemAppStartService(configService, bannerService, assetsService, balanceService, discoveryService, nftService, walletConfigurationService, walletService, deviceService, supportService, nodeService)
 
     @Provides
     fun provideGemAppStartServiceInterface(service: GemAppStartService): GemAppStartServiceInterface = service

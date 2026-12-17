@@ -287,6 +287,7 @@ struct ServicesFactory {
             assets: assetsService,
             balance: balanceService,
             discovery: assetDiscoveryService,
+            nft: nftService,
             walletConfiguration: walletConfigurationService,
             wallet: walletService,
             device: deviceService,
