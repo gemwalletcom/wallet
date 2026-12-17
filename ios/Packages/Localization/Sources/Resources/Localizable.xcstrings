@@ -9933,6 +9933,197 @@
         }
       }
     },
+    "buy.no_quotes_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يوجد لدى أي مزوّد عرض سعر لهذا المبلغ. جرّب مبلغًا أو أصلًا آخر."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "এই পরিমাণের জন্য কোনো প্রোভাইডারের কোট নেই। অন্য পরিমাণ বা অ্যাসেট চেষ্টা করুন।"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Žádný poskytovatel nemá nabídku pro tuto částku. Zkuste jinou částku nebo aktivum."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen udbyder har et tilbud på dette beløb. Prøv et andet beløb eller aktiv."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Anbieter hat ein Angebot für diesen Betrag. Versuchen Sie einen anderen Betrag oder Vermögenswert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No provider has a quote for this amount. Try a different amount or asset."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún proveedor tiene una cotización para este monto. Prueba con otro monto o activo."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هیچ ارائه‌دهنده‌ای برای این مبلغ پیشنهاد قیمتی ندارد. مبلغ یا دارایی دیگری را امتحان کنید."
+          }
+        },
+        "fil": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Walang provider na may quote para sa halagang ito. Subukan ang ibang halaga o asset."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun prestataire n'a de devis pour ce montant. Essayez un autre montant ou un autre actif."
+          }
+        },
+        "ha": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Babu wani mai bayarwa da ke da farashi don wannan adadin. Gwada wani adadi ko kadara."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "לאף ספק אין הצעת מחיר לסכום הזה. נסו סכום או נכס אחר."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस राशि के लिए किसी भी प्रोवाइडर के पास कोट नहीं है। कोई दूसरी राशि या एसेट आज़माएँ।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak ada penyedia yang memiliki penawaran untuk jumlah ini. Coba jumlah atau aset lain."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun provider ha una quotazione per questo importo. Prova un altro importo o asset."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この金額に対する見積もりを出せるプロバイダーがありません。別の金額や資産をお試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 금액에 대한 견적을 제공하는 제공업체가 없습니다. 다른 금액이나 자산을 시도해 보세요."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiada pembekal mempunyai sebut harga untuk jumlah ini. Cuba jumlah atau aset lain."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen enkele aanbieder heeft een offerte voor dit bedrag. Probeer een ander bedrag of activum."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Żaden dostawca nie ma oferty na tę kwotę. Spróbuj innej kwoty lub aktywa."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum provedor tem uma cotação para este valor. Tente outro valor ou ativo."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niciun furnizor nu are o cotație pentru această sumă. Încercați altă sumă sau alt activ."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ни один провайдер не дал котировку на эту сумму. Попробуйте другую сумму или актив."
+          }
+        },
+        "sw": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hakuna mtoa huduma aliye na nukuu kwa kiasi hiki. Jaribu kiasi au mali nyingine."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไม่มีผู้ให้บริการรายใดมีใบเสนอราคาสำหรับจำนวนนี้ ลองใช้จำนวนหรือสินทรัพย์อื่น"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiçbir sağlayıcının bu tutar için teklifi yok. Başka bir tutar veya varlık deneyin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жоден провайдер не має котирування на цю суму. Спробуйте іншу суму або актив."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اس رقم کے لیے کسی فراہم کنندہ کے پاس کوٹ نہیں ہے۔ کوئی اور رقم یا اثاثہ آزمائیں۔"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không có nhà cung cấp nào có báo giá cho số tiền này. Hãy thử số tiền hoặc tài sản khác."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有提供商能为该金额报价。请尝试其他金额或资产。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有提供商能為此金額報價。請嘗試其他金額或資產。"
+          }
+        }
+      }
+    },
     "buy.no_results": {
       "extractionState": "manual",
       "localizations": {
@@ -10502,6 +10693,197 @@
           "stringUnit": {
             "state": "translated",
             "value": "匯率"
+          }
+        }
+      }
+    },
+    "buy.region_unavailable_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذه الميزة غير متاحة في منطقتك."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "এই বৈশিষ্ট্যটি আপনার অঞ্চলে উপলব্ধ নয়।"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tato funkce není ve vašem regionu k dispozici."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denne funktion er ikke tilgængelig i din region."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Funktion ist in Ihrer Region nicht verfügbar."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This feature is not available in your region."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta función no está disponible en tu región."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این قابلیت در منطقه شما در دسترس نیست."
+          }
+        },
+        "fil": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hindi available ang feature na ito sa iyong rehiyon."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette fonctionnalité n’est pas disponible dans votre région."
+          }
+        },
+        "ha": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wannan fasalin ba ya samuwa a yankinku."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "תכונה זו אינה זמינה באזור שלך."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यह सुविधा आपके क्षेत्र में उपलब्ध नहीं है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fitur ini tidak tersedia di wilayah Anda."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa funzione non è disponibile nella tua regione."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この機能はお住まいの地域では利用できません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기능은 회원님의 지역에서 사용할 수 없습니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ciri ini tidak tersedia di rantau anda."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze functie is niet beschikbaar in uw regio."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta funkcja nie jest dostępna w Twoim regionie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este recurso não está disponível na sua região."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Această funcție nu este disponibilă în regiunea ta."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта функция недоступна в вашем регионе."
+          }
+        },
+        "sw": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kipengele hiki hakipatikani katika eneo lako."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ฟีเจอร์นี้ไม่พร้อมให้บริการในภูมิภาคของคุณ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu özellik bölgenizde kullanılamıyor."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ця функція недоступна у вашому регіоні."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "یہ خصوصیت آپ کے علاقے میں دستیاب نہیں ہے۔"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tính năng này không khả dụng ở khu vực của bạn."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此功能在当前地区不可用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此功能在目前所在地區無法使用。"
           }
         }
       }
@@ -41253,6 +41635,197 @@
           "stringUnit": {
             "state": "translated",
             "value": "此估算是根據交易手續費和 %@ 網路目前的負載情況得出。實際確認時間可能變動，無法保證。"
+          }
+        }
+      }
+    },
+    "info.fiat_no_quotes_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتمكن أي مزوّد من تقديم عرض سعر لهذا الأصل والمبلغ. لكل مزوّد حدوده الخاصة حسب الأصل والمبلغ والبلد وطريقة الدفع. جرّب مبلغًا أو أصلًا آخر، أو تحقق مرة أخرى لاحقًا."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "কোনো প্রোভাইডার এই অ্যাসেট ও পরিমাণের জন্য কোট দিতে পারেনি। প্রতিটি প্রোভাইডারের অ্যাসেট, পরিমাণ, দেশ ও পেমেন্ট পদ্ধতি অনুযায়ী নিজস্ব সীমা থাকে। অন্য পরিমাণ বা অ্যাসেট চেষ্টা করুন, অথবা পরে আবার দেখুন।"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Žádný poskytovatel nemohl nabídnout kurz pro toto aktivum a částku. Každý poskytovatel má vlastní limity podle aktiva, částky, země a platební metody. Zkuste jinou částku nebo aktivum, nebo to zkontrolujte později."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen udbyder kunne give et tilbud på dette aktiv og beløb. Hver udbyder har sine egne grænser efter aktiv, beløb, land og betalingsmetode. Prøv et andet beløb eller aktiv, eller tjek igen senere."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Anbieter konnte ein Angebot für diesen Vermögenswert und Betrag erstellen. Jeder Anbieter hat eigene Limits nach Vermögenswert, Betrag, Land und Zahlungsmethode. Versuchen Sie einen anderen Betrag oder Vermögenswert oder schauen Sie später noch einmal vorbei."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No provider could offer a quote for this asset and amount. Each provider has its own limits by asset, amount, country and payment method. Try a different amount or asset, or check back later."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún proveedor pudo ofrecer una cotización para este activo y monto. Cada proveedor tiene sus propios límites según el activo, el monto, el país y el método de pago. Prueba con otro monto o activo, o vuelve a intentarlo más tarde."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هیچ ارائه‌دهنده‌ای نتوانست برای این دارایی و مبلغ پیشنهاد قیمتی بدهد. هر ارائه‌دهنده محدودیت‌های خود را بر اساس دارایی، مبلغ، کشور و روش پرداخت دارد. مبلغ یا دارایی دیگری را امتحان کنید یا بعداً دوباره بررسی کنید."
+          }
+        },
+        "fil": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Walang provider na makapagbigay ng quote para sa asset at halagang ito. Bawat provider ay may sariling limitasyon ayon sa asset, halaga, bansa at paraan ng pagbabayad. Subukan ang ibang halaga o asset, o tingnan muli mamaya."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun prestataire n'a pu proposer de devis pour cet actif et ce montant. Chaque prestataire a ses propres limites selon l'actif, le montant, le pays et le moyen de paiement. Essayez un autre montant ou un autre actif, ou réessayez plus tard."
+          }
+        },
+        "ha": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Babu wani mai bayarwa da ya iya ba da farashi don wannan kadara da adadin. Kowane mai bayarwa yana da iyakokinsa bisa kadara, adadi, ƙasa da hanyar biya. Gwada wani adadi ko kadara, ko sake dubawa daga baya."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אף ספק לא הצליח להציע הצעת מחיר עבור הנכס והסכום האלה. לכל ספק יש מגבלות משלו לפי נכס, סכום, מדינה ואמצעי תשלום. נסו סכום או נכס אחר, או בדקו שוב מאוחר יותר."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कोई भी प्रोवाइडर इस एसेट और राशि के लिए कोट नहीं दे सका। हर प्रोवाइडर की एसेट, राशि, देश और भुगतान विधि के अनुसार अपनी सीमाएँ होती हैं। कोई दूसरी राशि या एसेट आज़माएँ, या बाद में फिर से देखें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak ada penyedia yang dapat memberikan penawaran untuk aset dan jumlah ini. Setiap penyedia memiliki batasnya sendiri berdasarkan aset, jumlah, negara, dan metode pembayaran. Coba jumlah atau aset lain, atau periksa lagi nanti."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun provider ha potuto fornire una quotazione per questo asset e importo. Ogni provider ha i propri limiti in base ad asset, importo, paese e metodo di pagamento. Prova un altro importo o asset, oppure riprova più tardi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この資産と金額に見積もりを出せるプロバイダーはありませんでした。各プロバイダーは資産、金額、国、支払い方法ごとに独自の上限を設けています。別の金額や資産を試すか、後でもう一度ご確認ください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 자산과 금액에 대해 견적을 제공할 수 있는 제공업체가 없었습니다. 제공업체마다 자산, 금액, 국가, 결제 수단에 따라 자체 한도가 있습니다. 다른 금액이나 자산을 시도하거나 나중에 다시 확인해 주세요."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiada pembekal dapat memberikan sebut harga untuk aset dan jumlah ini. Setiap pembekal mempunyai had tersendiri mengikut aset, jumlah, negara dan kaedah pembayaran. Cuba jumlah atau aset lain, atau semak semula kemudian."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen enkele aanbieder kon een offerte geven voor dit activum en bedrag. Elke aanbieder heeft eigen limieten per activum, bedrag, land en betaalmethode. Probeer een ander bedrag of activum, of kijk later nog eens."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Żaden dostawca nie mógł przedstawić oferty dla tego aktywa i kwoty. Każdy dostawca ma własne limity zależne od aktywa, kwoty, kraju i metody płatności. Spróbuj innej kwoty lub aktywa albo sprawdź ponownie później."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum provedor conseguiu oferecer uma cotação para este ativo e valor. Cada provedor tem seus próprios limites por ativo, valor, país e método de pagamento. Tente outro valor ou ativo, ou verifique novamente mais tarde."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niciun furnizor nu a putut oferi o cotație pentru acest activ și această sumă. Fiecare furnizor are propriile limite în funcție de activ, sumă, țară și metoda de plată. Încercați altă sumă sau alt activ, ori reveniți mai târziu."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ни один провайдер не смог предложить котировку для этого актива и суммы. У каждого провайдера свои лимиты по активу, сумме, стране и способу оплаты. Попробуйте другую сумму или актив либо загляните позже."
+          }
+        },
+        "sw": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hakuna mtoa huduma aliyeweza kutoa nukuu kwa mali na kiasi hiki. Kila mtoa huduma ana vikomo vyake kulingana na mali, kiasi, nchi na njia ya malipo. Jaribu kiasi au mali nyingine, au angalia tena baadaye."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไม่มีผู้ให้บริการรายใดเสนอราคาสำหรับสินทรัพย์และจำนวนนี้ได้ ผู้ให้บริการแต่ละรายมีขีดจำกัดของตนเองตามสินทรัพย์ จำนวนเงิน ประเทศ และวิธีชำระเงิน ลองใช้จำนวนหรือสินทรัพย์อื่น หรือกลับมาตรวจสอบอีกครั้งในภายหลัง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiçbir sağlayıcı bu varlık ve tutar için teklif veremedi. Her sağlayıcının varlık, tutar, ülke ve ödeme yöntemine göre kendi sınırları vardır. Başka bir tutar veya varlık deneyin ya da daha sonra tekrar kontrol edin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жоден провайдер не зміг надати котирування для цього активу й суми. У кожного провайдера свої ліміти за активом, сумою, країною та способом оплати. Спробуйте іншу суму або актив чи завітайте пізніше."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کوئی بھی فراہم کنندہ اس اثاثے اور رقم کے لیے کوٹ پیش نہیں کر سکا۔ ہر فراہم کنندہ کی اثاثے، رقم، ملک اور ادائیگی کے طریقے کے مطابق اپنی حدیں ہوتی ہیں۔ کوئی اور رقم یا اثاثہ آزمائیں، یا بعد میں دوبارہ دیکھیں۔"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không có nhà cung cấp nào đưa ra được báo giá cho tài sản và số tiền này. Mỗi nhà cung cấp có giới hạn riêng theo tài sản, số tiền, quốc gia và phương thức thanh toán. Hãy thử số tiền hoặc tài sản khác, hoặc quay lại sau."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有提供商能为该资产和金额给出报价。每家提供商都会按资产、金额、国家/地区和支付方式设定各自的限制。请尝试其他金额或资产，或稍后再来查看。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有提供商能為此資產和金額提供報價。每家提供商都會依資產、金額、國家／地區和付款方式設定各自的限制。請嘗試其他金額或資產，或稍後再回來查看。"
           }
         }
       }
@@ -88621,6 +89194,388 @@
           "stringUnit": {
             "state": "translated",
             "value": "無限 %@"
+          }
+        }
+      }
+    },
+    "simulation.warning.account_control_change_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيّر هذه المعاملة من يمكنه التحكم في حسابك، لذلك لا يمكن تأكيدها."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "এই লেনদেনটি আপনার অ্যাকাউন্ট কে নিয়ন্ত্রণ করতে পারে তা পরিবর্তন করে, তাই এটি নিশ্চিত করা যাবে না।"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tato transakce mění, kdo může ovládat váš účet, proto ji nelze potvrdit."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denne transaktion ændrer, hvem der kan kontrollere din konto, så den kan ikke bekræftes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Transaktion ändert, wer Ihr Konto kontrollieren kann, und kann daher nicht bestätigt werden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This transaction changes who can control your account, so it can't be confirmed."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta transacción cambia quién puede controlar tu cuenta, por lo que no se puede confirmar."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این تراکنش تغییر می‌دهد چه کسی می‌تواند حساب شما را کنترل کند، بنابراین قابل تأیید نیست."
+          }
+        },
+        "fil": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Binabago ng transaksyong ito kung sino ang makakakontrol sa iyong account, kaya hindi ito makukumpirma."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette transaction modifie qui peut contrôler votre compte, elle ne peut donc pas être confirmée."
+          }
+        },
+        "ha": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wannan ma'amala tana canja wanda zai iya sarrafa asusunku, don haka ba za a iya tabbatar da ita ba."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "עסקה זו משנה את מי שיכול לשלוט בחשבון שלך, ולכן לא ניתן לאשר אותה."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यह लेनदेन बदल देता है कि आपके खाते को कौन नियंत्रित कर सकता है, इसलिए इसकी पुष्टि नहीं की जा सकती।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transaksi ini mengubah siapa yang dapat mengendalikan akun Anda, sehingga tidak dapat dikonfirmasi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa transazione cambia chi può controllare il tuo account, quindi non può essere confermata."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この取引はアカウントを管理できる人を変更するため、確認できません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 거래는 계정을 제어할 수 있는 사람을 변경하므로 확인할 수 없습니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transaksi ini mengubah siapa yang boleh mengawal akaun anda, jadi ia tidak boleh disahkan."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze transactie wijzigt wie uw account kan beheren en kan daarom niet worden bevestigd."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta transakcja zmienia, kto może kontrolować Twoje konto, dlatego nie można jej potwierdzić."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta transação muda quem pode controlar sua conta, por isso não pode ser confirmada."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Această tranzacție schimbă cine vă poate controla contul, așa că nu poate fi confirmată."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта транзакция меняет того, кто может контролировать ваш аккаунт, поэтому её нельзя подтвердить."
+          }
+        },
+        "sw": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muamala huu unabadilisha nani anaweza kudhibiti akaunti yako, kwa hivyo hauwezi kuthibitishwa."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ธุรกรรมนี้เปลี่ยนผู้ที่สามารถควบคุมบัญชีของคุณ จึงไม่สามารถยืนยันได้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu işlem, hesabınızı kimin kontrol edebileceğini değiştirir, bu nedenle onaylanamaz."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ця транзакція змінює, хто може контролювати ваш обліковий запис, тому її не можна підтвердити."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "یہ لین دین تبدیل کرتا ہے کہ آپ کے اکاؤنٹ کو کون کنٹرول کر سکتا ہے، اس لیے اس کی تصدیق نہیں کی جا سکتی۔"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giao dịch này thay đổi người có thể kiểm soát tài khoản của bạn nên không thể xác nhận."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此交易会更改可控制您账户的人，因此无法确认。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此交易會變更可控制您帳戶的人，因此無法確認。"
+          }
+        }
+      }
+    },
+    "simulation.warning.account_control_change_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيير التحكم في الحساب"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "অ্যাকাউন্টের নিয়ন্ত্রণ পরিবর্তন"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Změna kontroly nad účtem"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ændring af kontrol over konto"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Änderung der Kontokontrolle"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account control change"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambio en el control de la cuenta"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغییر کنترل حساب"
+          }
+        },
+        "fil": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pagbabago sa kontrol ng account"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changement de contrôle du compte"
+          }
+        },
+        "ha": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canjin ikon sarrafa asusu"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שינוי בשליטה בחשבון"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "खाते के नियंत्रण में बदलाव"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perubahan kendali akun"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifica del controllo dell'account"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウント管理権限の変更"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "계정 제어 권한 변경"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perubahan kawalan akaun"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wijziging in accountbeheer"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmiana kontroli nad kontem"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mudança no controle da conta"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schimbarea controlului contului"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Смена контроля над аккаунтом"
+          }
+        },
+        "sw": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mabadiliko ya udhibiti wa akaunti"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การเปลี่ยนผู้ควบคุมบัญชี"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hesap kontrolü değişikliği"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зміна контролю над обліковим записом"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اکاؤنٹ کے کنٹرول میں تبدیلی"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thay đổi quyền kiểm soát tài khoản"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账户控制权变更"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "帳戶控制權變更"
           }
         }
       }

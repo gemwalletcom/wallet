@@ -12,6 +12,7 @@ pub enum GemAppStartStep {
     SetupWalletAssets,
     SetupWalletBanners,
     SyncWalletConfiguration,
+    RefreshWallet,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]

@@ -345,6 +345,7 @@ chains:
     url: ""
 
 pusher:
+  enabled: true
   url: "http://localhost:8088"
   ios:
     topic: ""

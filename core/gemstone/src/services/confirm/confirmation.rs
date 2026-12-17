@@ -99,7 +99,10 @@ impl GemConfirmation {
                 Box::pin(self.load_fee(&input, &held)).await?
             }
         };
-        let (fee, swap) = Box::pin(self.service.fitted_max_swap(&self.wallet, fee, swap, now)).await?;
+        let (fee, swap) = match Box::pin(self.service.fitted_max_swap(&self.wallet, &fee, swap.clone(), now)).await? {
+            Some((transfer, swap)) => (Box::pin(self.load_fee(&GemConfirmInput { transfer, ..input }, &held)).await?, swap),
+            None => (fee, swap),
+        };
         let requested = requested.transpose()?;
         let screen = GemConfirmLoad {
             transfer: fee.confirm_data.input.transfer.clone(),

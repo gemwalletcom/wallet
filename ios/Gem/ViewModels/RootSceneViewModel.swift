@@ -3,7 +3,6 @@
 import AppService
 import Components
 import Foundation
-import protocol Gemstone.GemAppStartServiceProtocol
 import struct Gemstone.GemAppUpdateOffer
 import protocol Gemstone.GemAppUpdateServiceProtocol
 import protocol Gemstone.GemNotificationsServiceProtocol
@@ -21,7 +20,6 @@ import WalletConnector
 @MainActor
 final class RootSceneViewModel {
     private let onstartService: OnstartService
-    private let appStartService: any GemAppStartServiceProtocol
     private let notificationsService: any GemNotificationsServiceProtocol
     private let appLifecycleService: AppLifecycleService
     private let navigationRouter: NavigationRouter
@@ -75,7 +73,6 @@ final class RootSceneViewModel {
         observablePreferences: ObservablePreferences,
         walletConnectorPresenter: WalletConnectorPresenter,
         onstartService: OnstartService,
-        appStartService: any GemAppStartServiceProtocol,
         notificationsService: any GemNotificationsServiceProtocol,
         appLifecycleService: AppLifecycleService,
         navigationRouter: NavigationRouter,
@@ -89,7 +86,6 @@ final class RootSceneViewModel {
         self.observablePreferences = observablePreferences
         self.walletConnectorPresenter = walletConnectorPresenter
         self.onstartService = onstartService
-        self.appStartService = appStartService
         self.notificationsService = notificationsService
         self.appLifecycleService = appLifecycleService
         self.navigationRouter = navigationRouter
@@ -107,9 +103,7 @@ final class RootSceneViewModel {
 extension RootSceneViewModel {
     func setup() {
         rateService.requestReviewIfDue()
-        Task { await ensureCurrentWallet() }
         Task { await checkForUpdate() }
-        Task { await appLifecycleService.setup() }
         Task { await setupWallets() }
         Task {
             isPresentingRootWarning = await onstartService.isDeviceCompromised()
@@ -118,7 +112,10 @@ extension RootSceneViewModel {
 
     func onScenePhaseChanged(_: ScenePhase, _ newPhase: ScenePhase) {
         Task {
-            await appLifecycleService.onScenePhase(newPhase, unlocked: waitUntilUnlocked)
+            await appLifecycleService.onScenePhase(newPhase)
+        }
+        if newPhase == .active {
+            openLightning()
         }
     }
 
@@ -136,12 +133,11 @@ extension RootSceneViewModel {
 
 extension RootSceneViewModel {
     func onChangeWalletId() {
-        guard let currentWallet else {
-            Task { await appLifecycleService.updateWalletConnections() }
-            return
+        if currentWallet != nil {
+            navigationRouter.resetNavigation()
         }
-        navigationRouter.resetNavigation()
-        setup(wallet: currentWallet)
+        Task { await appLifecycleService.updateWallet() }
+        openLightning()
     }
 
     func openUrl(_ url: URL) async {
@@ -170,35 +166,15 @@ extension RootSceneViewModel {
 // MARK: - Private
 
 extension RootSceneViewModel {
-    private func setup(wallet: Wallet) {
+    private func openLightning() {
         Task {
-            await appLifecycleService.updatePerpetualConnection()
-        }
-        Task {
-            for failure in await appStartService.setupWallet(wallet: wallet.toGem()) {
-                debugLog("wallet start \(failure.step) failed: \(failure.message)")
-            }
-            await appLifecycleService.updateStreamSession()
-        }
-        Task {
-            await appLifecycleService.openLightning(unlocked: waitUntilUnlocked)
-        }
-    }
-
-    private func waitUntilUnlocked() async {
-        await lockWindow.lockModel.waitUntilUnlocked()
-    }
-
-    private func ensureCurrentWallet() async {
-        do {
-            _ = try await walletSessionService.ensureCurrentWallet()
-        } catch {
-            debugLog("current wallet recovery failed: \(error)")
+            await lockWindow.lockModel.waitUntilUnlocked()
+            await appLifecycleService.openLightning()
         }
     }
 
     private func setupWallets() async {
-        await waitUntilUnlocked()
+        await lockWindow.lockModel.waitUntilUnlocked()
         await onstartService.setupWallets()
     }
 

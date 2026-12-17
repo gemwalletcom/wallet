@@ -25,7 +25,7 @@ use crate::testkit::{EmptyPreferences, TestAlienProvider};
 
 impl GemFiatSession {
     pub fn mock(quote_type: FiatQuoteType, amount: Option<u32>) -> Self {
-        Self::new(quote_type, amount, GemNumberFormat { decimal_separator: ".".to_string() })
+        Self::new(quote_type, amount, GemNumberFormat { decimal_separator: ".".to_string() }, |_| None)
     }
 }
 

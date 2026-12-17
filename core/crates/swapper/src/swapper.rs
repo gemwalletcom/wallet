@@ -26,8 +26,8 @@ impl GemSwapper {
         supported_chains.contains(&from_chain) && supported_chains.contains(&to_chain)
     }
 
-    pub fn leaves_no_dust(&self, quote: &Quote) -> bool {
-        leaves_no_dust(quote, self.get_swapper_by_provider(&quote.data.provider.id).ok().map(|swapper| swapper.amount_mode(&quote.request)))
+    pub fn leaves_no_dust(&self, provider: &SwapperProvider, request: &QuoteRequest) -> bool {
+        leaves_no_dust(request, self.get_swapper_by_provider(provider).ok().map(|swapper| swapper.amount_mode(request)))
     }
 
     fn get_swapper_by_provider(&self, provider: &SwapperProvider) -> Result<&dyn Swapper, SwapperError> {
@@ -167,7 +167,7 @@ impl GemSwapper {
             }
         }
         Ok(SwapQuotes {
-            quotes: rank_quotes(request, quotes, &quote_preferences(), |quote| self.leaves_no_dust(quote)),
+            quotes: rank_quotes(request, quotes, &quote_preferences(), |quote| self.leaves_no_dust(&quote.data.provider.id, &quote.request)),
             errors,
         })
     }

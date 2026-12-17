@@ -4,6 +4,7 @@ use gem_reqwest::ReqwestClient;
 use push_notification::{GorushNotification, GorushNotifications};
 
 use crate::PushProvider;
+use crate::config::PusherConfig;
 use crate::model::{PushResult, Response};
 use crate::target::PusherTarget;
 
@@ -11,13 +12,15 @@ use crate::target::PusherTarget;
 pub struct PusherClient {
     client: ReqwestClient,
     topic: String,
+    enabled: bool,
 }
 
 impl PusherClient {
-    pub fn new(url: String, topic: String) -> Self {
+    pub fn new(config: PusherConfig) -> Self {
         Self {
-            client: ReqwestClient::new(url, gem_reqwest::reqwest_client()),
-            topic,
+            client: ReqwestClient::new(config.url, gem_reqwest::reqwest_client()),
+            topic: config.topic,
+            enabled: config.enabled,
         }
     }
 
@@ -39,7 +42,7 @@ impl PushProvider for PusherClient {
             .map(|x| x.clone().with_topic(self.get_topic(x.platform)))
             .collect();
 
-        if notifications.is_empty() {
+        if !self.enabled || notifications.is_empty() {
             return Ok(PushResult {
                 response: Response {
                     counts: 0,
@@ -68,11 +71,30 @@ impl PushProvider for PusherClient {
 mod tests {
     use super::*;
 
+    fn config(enabled: bool) -> PusherConfig {
+        PusherConfig {
+            url: "http://localhost:1".to_string(),
+            topic: "com.gemwallet.ios".to_string(),
+            enabled,
+        }
+    }
+
     #[test]
     fn test_get_topic() {
-        let client = PusherClient::new("http://localhost".to_string(), "com.gemwallet.ios".to_string());
+        let client = PusherClient::new(config(true));
 
         assert_eq!(client.get_topic(1), Some("com.gemwallet.ios".to_string()));
         assert_eq!(client.get_topic(2), None);
+    }
+
+    #[tokio::test]
+    async fn test_push_notifications_disabled() {
+        let client = PusherClient::new(config(false));
+        let notification = GorushNotification::for_token_validation("token".to_string(), 1);
+
+        let result = client.push_notifications(vec![notification]).await.unwrap();
+
+        assert_eq!(result.response.counts, 0);
+        assert!(result.failures().is_empty());
     }
 }

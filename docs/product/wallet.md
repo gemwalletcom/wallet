@@ -39,15 +39,16 @@ Asset logos and charts follow the shared [Asset logos](../PRODUCT.md#asset-logos
 
 ```mermaid
 flowchart LR
-    A[Wallet screen opens, at launch or after a wallet switch] --> C[Refresh]
+    A[App launch or a wallet switch] --> C[Refresh]
     B[Pull to refresh] --> C
+    B --> F
+    W[Wallet screen opens] --> F[NFTs] --> G[Collections preview]
     C --> D[Balances and new tokens, every refresh] --> E[Asset rows]
-    C --> F[NFTs, every refresh] --> G[Collections preview]
     C --> H[Transactions, the wallet's first refresh only] --> I[Activity keeps them current]
 ```
 
-1. Opening the wallet screen, at launch or after switching wallet, and pulling to refresh run the same refresh.
-2. Balances, new tokens and NFTs load on every refresh, all as separate requests at the same time, so the Collections preview is current after each pull.
+1. Balances, new tokens and the first transactions start loading when the app launches and when the wallet switches, without waiting for the wallet screen or the unlock. Opening the wallet screen loads only NFTs; a wallet that has never loaded shows its loading row until that refresh completes. Pulling to refresh runs the same refresh again.
+2. Balances, new tokens and NFTs load as separate requests at the same time, so the Collections preview is current after each pull.
 3. Transactions load with the wallet's first refresh only, so Activity opens with history already there; after that Activity keeps them current itself.
 
 | When | Expected | Why |
@@ -65,23 +66,27 @@ sequenceDiagram
     par every network at once
         par coin
             App->>Chain: coin balance
+            App-->>Screen: the coin balance updates as soon as it answers
         and staking
             App->>Chain: staking balance
+            App-->>Screen: the staked balance updates as soon as it answers
         and tokens
             App->>Chain: token balances
+            App-->>Screen: the token rows update as soon as they answer
         and earn
             App->>Chain: earn balances
+            App-->>Screen: the earn balance updates as soon as it answers
         end
-        App-->>Screen: that network's rows update as soon as it has answered
     end
 ```
 
 1. A refresh asks every network at the same time; on each network the coin, staking, token and earn balances are separate requests.
-2. Each network updates all its rows at once, as soon as it has answered.
+2. Each balance updates its row as soon as its own request answers, without waiting for the other requests of that network.
 
 | When | Expected | Why |
 |---|---|---|
 | Networks answer at different speeds | the fastest network shows first | the fastest answer is never held back by the slowest |
+| Staking answers after the coin | the coin balance shows first, then the staked balance | a slow request never holds back the others |
 | A row did not change | it is not touched | |
 | One balance request fails | the other balances of that network still update | a failing request holds nothing back |
 | A network or balance fails or does not answer | it keeps its last values on screen; there is no "unknown" state | |

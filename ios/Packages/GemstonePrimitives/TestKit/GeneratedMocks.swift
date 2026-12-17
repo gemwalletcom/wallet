@@ -829,6 +829,7 @@ public extension Gemstone.GemFiatOperation {
         quotes: [Gemstone.FiatQuote] = [],
         selectedProvider: Gemstone.FiatProviderName? = nil,
         phase: Gemstone.GemFiatQuotePhase = .noInput,
+        unavailableTopic: Gemstone.GemInfoTopic? = nil,
     ) -> Gemstone.GemFiatOperation {
         Gemstone.GemFiatOperation(
             quoteType: quoteType,
@@ -836,6 +837,7 @@ public extension Gemstone.GemFiatOperation {
             quotes: quotes,
             selectedProvider: selectedProvider,
             phase: phase,
+            unavailableTopic: unavailableTopic,
         )
     }
 }

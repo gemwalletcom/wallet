@@ -131,6 +131,8 @@ buy_title = خریدیں %@
 buy_providers_title = فراہم کرنے والے
 buy_rate = شرح
 buy_no_results = کوئی اقتباسات دستیاب نہیں ہیں
+buy_no_quotes_description = اس رقم کے لیے کسی فراہم کنندہ کے پاس کوٹ نہیں ہے۔ کوئی اور رقم یا اثاثہ آزمائیں۔
+buy_region_unavailable_description = یہ خصوصیت آپ کے علاقے میں دستیاب نہیں ہے۔
 
 # Transfer
 
@@ -613,6 +615,7 @@ info_perpetual_liquidation_price_description = لیکویڈیشن پرائس ق�
 info_perpetual_open_interest_title = کھلی دلچسپی
 info_perpetual_open_interest_description = کھلی دلچسپی ان تمام بقایا دائمی معاہدوں کی کل قیمت کی نمائندگی کرتی ہے جن کا تصفیہ نہیں ہوا ہے۔ یہ مارکیٹ کی سرگرمی اور لیکویڈیٹی کے بارے میں بصیرت فراہم کرتا ہے۔
 info_no_quote_description = ممکنہ طور پر کم رقم، لیکویڈیٹی کی کمی، یا تکنیکی حدود کی وجہ سے منتخب کردہ ٹوکن جوڑے کے لیے کوئی اقتباس واپس کرنے سے قاصر ہے۔
+info_fiat_no_quotes_description = کوئی بھی فراہم کنندہ اس اثاثے اور رقم کے لیے کوٹ پیش نہیں کر سکا۔ ہر فراہم کنندہ کی اثاثے، رقم، ملک اور ادائیگی کے طریقے کے مطابق اپنی حدیں ہوتی ہیں۔ کوئی اور رقم یا اثاثہ آزمائیں، یا بعد میں دوبارہ دیکھیں۔
 info_stake_reserved_title = نیٹ ورک فیس کے لیے محفوظ ہے
 info_stake_reserved_description = ایک چھوٹی سی رقم آپ کے والیٹ میں رہ جاتی ہے تاکہ ان کارروائیوں کے لیے فیس کو پورا کیا جا سکے جیسے کہ ان اسٹیکنگ یا انعامات کا دعویٰ کرنا۔
 info_stake_apr_description = سالانہ فیصدی شرح (APR) آپ کی کریپٹو کرنسی کو اسٹیک کرنے کے لیے سالانہ انعام کی شرح ہے۔
@@ -797,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = یہ خرچ کرنے �
 simulation_warning_externally_owned_spender_description = یہ منظوری ایک عام والیٹ ایڈریس (EOA) کو آپ کے اثاثے استعمال کرنے دیتی ہے۔ صرف اس صورت میں تصدیق کریں جب آپ اس ایڈریس پر اعتماد کرتے ہیں۔
 simulation_warning_nft_collection_approval_title = مکمل NFT جمع کرنے تک رسائی کی درخواست کی گئی۔
 simulation_warning_unlimited_token_approval_title = لامحدود ٹوکن کی منظوری
+simulation_warning_account_control_change_title = اکاؤنٹ کے کنٹرول میں تبدیلی
+simulation_warning_account_control_change_description = یہ لین دین تبدیل کرتا ہے کہ آپ کے اکاؤنٹ کو کون کنٹرول کر سکتا ہے، اس لیے اس کی تصدیق نہیں کی جا سکتی۔
 
 # Application
 

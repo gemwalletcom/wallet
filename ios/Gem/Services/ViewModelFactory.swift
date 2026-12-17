@@ -98,6 +98,7 @@ public struct ViewModelFactory: Sendable {
     let amountService: GemAmountService
     let toastPresenter: ToastPresenter
     let walletPreferencesService: GemWalletPreferencesService
+    let observableWalletPreferences: ObservableWalletPreferences
     let signMessageService: GemSignMessageService
     let devicePlatform: GemstoneDevicePlatform
     let developerService: GemDeveloperService

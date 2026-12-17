@@ -23,7 +23,9 @@ flowchart LR
 | The user types an amount | whole dollars between `$5` and `$10,000` | |
 | The amount is below `$5` or above `$10,000` | only the amount error shows, with no "no quotes" message beside it | no provider is asked for that amount, so a quotes message would blame the providers for the amount |
 | The user types the amount with their keyboard's own digits (Arabic, Persian, Devanagari, …) | it reads as the same amount, so `٥٠` asks for `$50` quotes | the field accepts those digits, so rejecting them leaves the user with only the preset amounts |
-| Gem disables a provider for a country | the provider receives no new quote requests there; the screen shows a localized region-unavailable message when no provider serves the country; provider country syncs preserve the block | Gem controls availability independently of provider-reported coverage |
+| Gem disables a provider for a country | the provider receives no new quote requests there; provider country syncs preserve the block | Gem controls availability independently of provider-reported coverage |
+| No provider quoted the amount | a No quotes available notice with "No provider has a quote for this amount. Try a different amount or asset." replaces the quotes and Continue stays disabled; a tap opens the sheet that explains provider limits, with Learn More to [why a fiat provider is unavailable](https://docs.gemwallet.com/troubleshoot/fiat-provider-unavailable/) | a bare "no results" leaves the user guessing whether to change the amount, the asset or the provider |
+| Buy or Sell is closed in the user's country | the screen opens with a Not Available notice with "This feature is not available in your region." in place of the quotes, asks for no quote at any amount, keeps Continue disabled, and a tap opens the shared Not Available sheet that names the country, with Learn More; the other of Buy and Sell still quotes when the config keeps it open | the user learns it before typing an amount, from the same config that closes Swap or Perpetuals, instead of an error with Retry that can never succeed |
 | The asset row | the asset and its balance with the symbol on the left, and the `$100` and `$250` presets on the right | the balance is what the user checks before buying or selling, so the row holds nothing else |
 | More than one provider quoted | the user can pick another; the choice survives refreshes, and a new amount shows the best quote again | a provider picked at one amount can quote far worse at another |
 | The screen stays open | quotes refresh every `5 minutes` | |
@@ -39,4 +41,4 @@ flowchart LR
 
 None recorded.
 
-Regional feature restrictions follow the shared [Feature availability](../PRODUCT.md#feature-availability) table. Provider country restrictions still apply when requesting quotes.
+Regional feature restrictions follow the shared [Feature availability](../PRODUCT.md#feature-availability) table. The config closes Buy and Sell in a country no fiat provider serves, from the same provider country list the quotes request checks.

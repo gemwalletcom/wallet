@@ -131,6 +131,8 @@ buy_title = Beli %@
 buy_providers_title = Pembekal
 buy_rate = Kadar
 buy_no_results = Tiada sebut harga tersedia
+buy_no_quotes_description = Tiada pembekal mempunyai sebut harga untuk jumlah ini. Cuba jumlah atau aset lain.
+buy_region_unavailable_description = Ciri ini tidak tersedia di rantau anda.
 
 # Transfer
 
@@ -613,6 +615,7 @@ info_perpetual_liquidation_price_description = Harga pembubaran ialah paras harg
 info_perpetual_open_interest_title = Minat Terbuka
 info_perpetual_open_interest_description = Faedah terbuka mewakili jumlah nilai semua kontrak kekal tertunggak yang belum dijelaskan. Ia memberikan pandangan tentang aktiviti pasaran dan kecairan.
 info_no_quote_description = Tidak dapat mengembalikan sebut harga untuk pasangan token yang dipilih, mungkin disebabkan oleh jumlah yang rendah, kekurangan kecairan atau pengehadan teknikal.
+info_fiat_no_quotes_description = Tiada pembekal dapat memberikan sebut harga untuk aset dan jumlah ini. Setiap pembekal mempunyai had tersendiri mengikut aset, jumlah, negara dan kaedah pembayaran. Cuba jumlah atau aset lain, atau semak semula kemudian.
 info_stake_reserved_title = Dikhaskan untuk Yuran Rangkaian
 info_stake_reserved_description = Sejumlah kecil kekal dalam dompet anda untuk menampung yuran bagi operasi seperti menghentikan staking atau menuntut ganjaran.
 info_stake_apr_description = Kadar Peratusan Tahunan (APR) ialah kadar ganjaran tahunan untuk staking mata wang kripto anda.
@@ -797,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Ini memberi akses kepa
 simulation_warning_externally_owned_spender_description = Kelulusan ini membenarkan alamat dompet biasa (EOA) menggunakan aset anda. Sahkan hanya jika anda mempercayai alamat ini.
 simulation_warning_nft_collection_approval_title = Akses koleksi NFT penuh diminta
 simulation_warning_unlimited_token_approval_title = Kelulusan token tanpa had
+simulation_warning_account_control_change_title = Perubahan kawalan akaun
+simulation_warning_account_control_change_description = Transaksi ini mengubah siapa yang boleh mengawal akaun anda, jadi ia tidak boleh disahkan.
 
 # Application
 

@@ -166,10 +166,14 @@ public enum Localized {
     }
   }
   public enum Buy {
+    /// No provider has a quote for this amount. Try a different amount or asset.
+    public static let noQuotesDescription = Localized.tr("Localizable", "buy.no_quotes_description", fallback: "No provider has a quote for this amount. Try a different amount or asset.")
     /// No quotes available
     public static let noResults = Localized.tr("Localizable", "buy.no_results", fallback: "No quotes available")
     /// Rate
     public static let rate = Localized.tr("Localizable", "buy.rate", fallback: "Rate")
+    /// This feature is not available in your region.
+    public static let regionUnavailableDescription = Localized.tr("Localizable", "buy.region_unavailable_description", fallback: "This feature is not available in your region.")
     /// Buy %@
     public static func title(_ p1: Any) -> String {
       return Localized.tr("Localizable", "buy.title", String(describing: p1), fallback: "Buy %@")
@@ -582,6 +586,8 @@ public enum Localized {
     public static func estimatedConfirmationDescription(_ p1: Any) -> String {
       return Localized.tr("Localizable", "info.estimated_confirmation_description", String(describing: p1), fallback: "This estimate is based on the transaction fee and current %@ network activity. The actual confirmation time may change and is not guaranteed.")
     }
+    /// No provider could offer a quote for this asset and amount. Each provider has its own limits by asset, amount, country and payment method. Try a different amount or asset, or check back later.
+    public static let fiatNoQuotesDescription = Localized.tr("Localizable", "info.fiat_no_quotes_description", fallback: "No provider could offer a quote for this asset and amount. Each provider has its own limits by asset, amount, country and payment method. Try a different amount or asset, or check back later.")
     /// The merchant requires additional information before the payment.
     public static let paymentVerificationDescription = Localized.tr("Localizable", "info.payment_verification_description", fallback: "The merchant requires additional information before the payment.")
     /// Payment Verification
@@ -1384,6 +1390,10 @@ public enum Localized {
       }
     }
     public enum Warning {
+      /// This transaction changes who can control your account, so it can't be confirmed.
+      public static let accountControlChangeDescription = Localized.tr("Localizable", "simulation.warning.account_control_change_description", fallback: "This transaction changes who can control your account, so it can't be confirmed.")
+      /// Account control change
+      public static let accountControlChangeTitle = Localized.tr("Localizable", "simulation.warning.account_control_change_title", fallback: "Account control change")
       public enum NftCollectionApproval {
         /// Full NFT collection access requested
         public static let title = Localized.tr("Localizable", "simulation.warning.nft_collection_approval.title", fallback: "Full NFT collection access requested")

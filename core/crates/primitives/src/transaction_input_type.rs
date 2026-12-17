@@ -150,6 +150,7 @@ impl TransactionInputType {
 pub struct TransactionLoadInput {
     pub input_type: TransactionInputType,
     pub sender_address: String,
+    pub sender_public_key: Option<String>,
     pub destination_address: String,
     pub value: BigUint,
     pub gas_price: GasPriceType,
@@ -287,6 +288,7 @@ mod tests {
         let mut input = TransactionLoadInput {
             input_type: TransactionInputType::Transfer { asset: Asset::mock() },
             sender_address: "sender".to_string(),
+            sender_public_key: None,
             destination_address: "destination".to_string(),
             value: BigUint::from(123u32),
             gas_price: GasPriceType::regular(1u64),

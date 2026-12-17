@@ -27,10 +27,10 @@ pub fn rank_quotes(request: &QuoteRequest, mut quotes: Vec<Quote>, preferences: 
     quotes
 }
 
-pub(crate) fn leaves_no_dust(quote: &Quote, amount_mode: Option<SwapAmountMode>) -> bool {
+pub(crate) fn leaves_no_dust(request: &QuoteRequest, amount_mode: Option<SwapAmountMode>) -> bool {
     match amount_mode {
         Some(SwapAmountMode::Flexible) => true,
-        Some(SwapAmountMode::Fixed) | None => max_amount_spends_all_but_fee(quote.request.from_asset.chain()),
+        Some(SwapAmountMode::Fixed) | None => max_amount_spends_all_but_fee(request.from_asset.chain()),
     }
 }
 
@@ -68,7 +68,7 @@ mod tests {
             SwapperProvider::NearIntents => SwapAmountMode::Flexible,
             _ => SwapAmountMode::Fixed,
         };
-        leaves_no_dust(quote, Some(amount_mode))
+        leaves_no_dust(&quote.request, Some(amount_mode))
     }
 
     fn providers(quotes: Vec<Quote>) -> Vec<SwapperProvider> {

@@ -1,6 +1,6 @@
 # Device
 
-Every install registers a device with the backend, tells it which wallet addresses to watch, and streams updates over one authenticated WebSocket. Every `/v1/devices/*` request, including the stream upgrade, is signed with the device key. The `/v3/devices/*` and `/v2/devices/*` routes serve releases before the one that ships the v1 client, with the same handlers and the older `Gem` header below.
+Every install registers a device with the backend, tells it which wallet addresses to watch, and streams updates over one authenticated WebSocket. Every `/v1/devices/*` request, including the stream upgrade, is signed with the device key.
 
 ## Authentication
 
@@ -27,7 +27,7 @@ The signature covers the method, the path, the raw query as sent (`?` alone when
 
 The backend accepts these headers only in exactly this form: the `device` label, these components in this order, then `created` and `keyid`, and a single `sha-256` digest. Any other spelling, order or extra parameter is rejected, and so is a `Gem-Wallet-Id` the signature does not cover.
 
-Releases before the v1 client call `/v3` and `/v2` with the `Gem` header:
+Releases before the v1 client call `/v3/devices/*` and `/v2/devices/*`, served by the same handlers, with the `Gem` header:
 
 ```
 Authorization: Gem base64(<device_id_hex>.<timestamp_ms>.<wallet_id>.<body_hash_hex>.<signature_hex>)
@@ -75,7 +75,7 @@ flowchart LR
     Device --> Record
 ```
 
-Subscriptions are reconciled by diffing local wallets against `GET /v1/devices/subscriptions`: missing addresses are added per wallet grouped by chain, and wallets the backend still knows but the device no longer has are removed in full. A sync reconciles when the remote `subscriptionsVersion` differs from the local one, or when this install has never published its device, because a record adopted after a reinstall carries a version counted by the previous install. The backend keeps the version honest from its side: dropping a dormant device's subscriptions (no update for 120 days) resets its version to `0`, so the next sync sees the difference and resubscribes. Registration comes first; if it fails nothing else assumes the device exists and the next sync retries. App start always checks the remote record so one lost by the backend is recreated, and publishes the app version, which changes only between launches; every other trigger runs only when the rest of local state diverges, so a new version alone never holds a request or the stream behind the launch sync.
+Subscriptions are reconciled by diffing local wallets against `GET /v1/devices/subscriptions`: missing addresses are added per wallet grouped by chain, and wallets the backend still knows but the device no longer has are removed in full. A sync reconciles when the remote `subscriptionsVersion` differs from the local one, or when this install has never published its device, because a record adopted after a reinstall carries a version counted by the previous install. The backend keeps the version honest from its side: dropping a dormant device's subscriptions (no update for 120 days) resets its version to `0`, so the next sync sees the difference and resubscribes. Registration comes first; if it fails nothing else assumes the device exists and the next sync retries. App start always checks the remote record so one lost by the backend is recreated, and publishes the app version, which changes only between launches, so a new version alone never holds a request or the stream behind the launch sync.
 
 [`GemDeviceService`](../core/gemstone/src/services/device/mod.rs) owns registration, divergence detection, serialization of concurrent syncs and the published-state checkpoint; [`GemSubscriptionService`](../core/gemstone/src/services/subscription/mod.rs) owns reconciliation. Divergence is derived from the current device and the local `subscriptionsVersion`, which Core bumps on wallet import, delete and chain setup, so a service that writes a record value (the currency) just writes it and the next occasion finds the difference; a new field needs the field and the comparison, no new call site. The values that decide whether the backend may push at all are written through `GemDeviceService` and synced at once: `set_push_enabled`, because the push token is read from the platform at that moment, and `set_price_alerts_enabled`, because the next occasion may be the next app open and price alerts are pushed while the app is closed.
 
@@ -88,11 +88,8 @@ Subscriptions are reconciled by diffing local wallets against `GET /v1/devices/s
 
 Rules both platforms keep:
 
-- A wallet-scoped request never runs for a wallet the backend was not told about.
-- Concurrent triggers produce one sync, not one per caller.
 - Published state is recorded only after a successful sync; a failed sync leaves the divergence for the next trigger.
 - Adding a wallet never removes other wallets' subscriptions; deleting one removes its own.
-- Outside the app-start check, nothing changed since the last sync means no requests.
 
 Code: [iOS device platform](../ios/Packages/GemstoneServices/Sources/Device/DevicePlatform.swift), [Android device platform](../android/data/services/gemstone/src/main/kotlin/com/gemwallet/android/data/services/gemstone/device/DevicePlatform.kt), [Android wallet trigger](../android/data/services/gemstone/src/main/kotlin/com/gemwallet/android/data/services/gemstone/device/DeviceObserverService.kt).
 
@@ -122,7 +119,7 @@ How the apps drive it:
 - Both apps use `GemStreamService` for connection preparation, session eligibility, device synchronization, reconnect resets and event application in the current currency; native observers own foreground and session observation, socket I/O, cancellation and ordered forwarding. Session changes while backgrounded cannot open a connection, and a wallet change finishes the previous observer before opening its replacement.
 - Wallet setup and asset enable or disable rebuild the price subscription from the stored enabled assets; nothing calls `POST /v1/prices`. Extra requests from asset details and swaps are retained across reconnects and cleared on a wallet switch.
 - Subscription changes are serialized; a failed send keeps the assets pending, and each new connection resets the sent state before resubscribing.
-- Events are applied in order, rates before later prices. `GemStreamService::decode_event` applies only local effects (prices, rates, notifications, support); the network follow-up for balance, transaction, NFT, perpetual, price-alert and fiat events runs through `GemStreamService::sync`, started outside the socket loop so a replayed backlog never delays the price snapshot.
+- Events are applied in order, rates before later prices. `GemStreamService::decode_event` applies only local effects (prices, rates, notifications, support); the network follow-up for balance, transaction, NFT, perpetual, price-alert and fiat events runs through `GemStreamService::sync`, started outside the socket loop so applying a replayed backlog never delays the price snapshot; the server sends the backlog first.
 
 The server pings every 30 seconds and closes a connection that leaves two pings unanswered; on shutdown it sends a close frame before draining. Backend: [stream loop](../core/apps/api/src/stream/client.rs), [message handling](../core/apps/api/src/stream/observer.rs), [message types](../core/crates/primitives/src/stream.rs), [price payload](../core/crates/primitives/src/websocket.rs).
 

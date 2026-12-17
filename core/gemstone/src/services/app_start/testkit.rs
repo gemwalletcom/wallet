@@ -53,6 +53,7 @@ impl AppStartTestkit {
             banners.clone(),
             discovery.assets.clone(),
             discovery.balance.clone(),
+            discovery.discovery.clone(),
             Arc::new(GemWalletConfigurationService::new(device_api.clone(), banners, discovery.wallet_preferences.clone())),
             wallets.service.clone(),
             GemDeviceService::mock(device_api.clone(), discovery.session.clone(), preferences),

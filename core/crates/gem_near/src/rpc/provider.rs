@@ -12,6 +12,7 @@ use super::{
     mapper::{is_transfer, map_transaction_result},
 };
 use crate::constants::{BLOCK_REQUEST_CONCURRENCY, EMPTY_TRANSACTION_ROOT};
+use crate::models::ChunkTransaction;
 
 pub trait NearTransactionProvider: ChainTransactions + ChainTransaction {}
 
@@ -39,7 +40,14 @@ impl<C: Client + Clone> NearProvider<C> {
             .filter(|chunk| chunk.height_included == height && chunk.tx_root != EMPTY_TRANSACTION_ROOT)
             .map(|chunk| chunk.chunk_hash);
         let chunks = Self::request_all(chunk_hashes.map(|chunk_hash| async move { self.client.get_chunk(&chunk_hash).await })).await?;
-        let transfers = chunks.into_iter().flat_map(|chunk| chunk.transactions).filter(|transaction| transaction.actions.iter().any(is_transfer));
+        let transfers = chunks
+            .into_iter()
+            .flat_map(|chunk| chunk.transactions)
+            .filter_map(|transaction| match transaction {
+                ChunkTransaction::Signed(transaction) => Some(transaction),
+                ChunkTransaction::Other(_) => None,
+            })
+            .filter(|transaction| transaction.actions.iter().any(is_transfer));
         let results = Self::request_all(transfers.map(|transaction| async move { self.client.get_transaction(&transaction.hash, &transaction.signer_id).await })).await?;
         results.into_iter().map(|result| map_transaction_result(result, height, block.header.timestamp)).collect()
     }
@@ -139,6 +147,13 @@ mod tests {
                             "hash": "4mGUYn3ccbKuQ6wP2Jp9qCs43GFnBxgnpERVjYxCZYzu",
                             "signer_id": "relayer.near",
                             "actions": [{"FunctionCall": {"method_name": "execute_intents", "deposit": "0"}}]
+                        },
+                        {
+                            "transaction_id": "2sKDyxXYaKo4xc98LsxfQLgxPZ6nkRdEhYFyQySqXNVi",
+                            "kind": "external_call",
+                            "contract_id": "0usc89sa3ggy06jhnag54vsfdwqh3brnfx9ccsznsjexqrsbbz7rk0",
+                            "payload": "AQcAAABtYWlubmV0",
+                            "state_init": "AAEAQae7xqTlrbeT"
                         }
                     ]}
                 }),

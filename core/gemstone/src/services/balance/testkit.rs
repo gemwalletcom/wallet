@@ -38,7 +38,6 @@ impl GemBalanceUpdate {
         Self {
             asset_id: AssetId::from_chain(Chain::Ethereum),
             update_type,
-            is_active: true,
         }
     }
 }

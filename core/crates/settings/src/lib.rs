@@ -422,6 +422,7 @@ pub struct Auth {
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct Pusher {
+    pub enabled: bool,
     pub url: String,
     pub ios: PusherIOS,
 }

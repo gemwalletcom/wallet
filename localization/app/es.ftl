@@ -131,6 +131,8 @@ buy_title = Comprar %@
 buy_providers_title = Proveedores
 buy_rate = Tasa
 buy_no_results = No hay cotizaciones disponibles
+buy_no_quotes_description = Ningún proveedor tiene una cotización para este monto. Prueba con otro monto o activo.
+buy_region_unavailable_description = Esta función no está disponible en tu región.
 
 # Transfer
 
@@ -613,6 +615,7 @@ info_perpetual_liquidation_price_description = El precio de liquidación es el n
 info_perpetual_open_interest_title = Interés abierto
 info_perpetual_open_interest_description = El interés abierto representa el valor total de todos los contratos perpetuos pendientes que no se han liquidado. Proporciona información sobre la actividad y la liquidez del mercado.
 info_no_quote_description = No se puede devolver una cotización para el par de tokens seleccionado, posiblemente debido a una cantidad baja, falta de liquidez o limitaciones técnicas.
+info_fiat_no_quotes_description = Ningún proveedor pudo ofrecer una cotización para este activo y monto. Cada proveedor tiene sus propios límites según el activo, el monto, el país y el método de pago. Prueba con otro monto o activo, o vuelve a intentarlo más tarde.
 info_stake_reserved_title = Reservado para comisión de red
 info_stake_reserved_description = Una pequeña cantidad permanece en tu billetera para cubrir las tarifas de operaciones como retirar del stake o reclamar recompensas.
 info_stake_apr_description = La tasa de porcentaje anual (APR) es la tasa de recompensa anual por hacer stake de tu criptomoneda.
@@ -797,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Esto permite a la dire
 simulation_warning_externally_owned_spender_description = Esta aprobación permite que una dirección de billetera normal (EOA) use tus activos. Confirma solo si confías en esta dirección.
 simulation_warning_nft_collection_approval_title = Se solicita acceso completo a la colección NFT
 simulation_warning_unlimited_token_approval_title = Aprobación ilimitada de tokens
+simulation_warning_account_control_change_title = Cambio en el control de la cuenta
+simulation_warning_account_control_change_description = Esta transacción cambia quién puede controlar tu cuenta, por lo que no se puede confirmar.
 
 # Application
 

@@ -9,7 +9,7 @@ use crate::{
     instructions::{
         associated_token::is_create_account_data,
         program_ids::{SOLANA_ASSOCIATED_TOKEN_ACCOUNT_PROGRAM_ID, SOLANA_COMPUTE_BUDGET_PROGRAM_ID, SOLANA_MEMO_PROGRAM_ID, SOLANA_SYSTEM_PROGRAM_ID, SOLANA_TOKEN_2022_PROGRAM_ID, SOLANA_TOKEN_PROGRAM_ID, system_program},
-        system::is_advance_nonce_account_data,
+        system::{assigned_account_position, is_advance_nonce_account_data},
     },
 };
 
@@ -31,6 +31,8 @@ pub trait VersionedTransactionExt {
     fn transaction_type(&self) -> TransactionType;
 
     fn uses_durable_nonce(&self) -> bool;
+
+    fn assigns_account(&self, account: &Pubkey) -> bool;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -76,6 +78,13 @@ impl VersionedTransactionExt for VersionedTransaction {
         self.instructions()
             .first()
             .is_some_and(|instruction| account_keys.get(instruction.program_id_index as usize) == Some(&system_program()) && is_advance_nonce_account_data(&instruction.data))
+    }
+
+    fn assigns_account(&self, account: &Pubkey) -> bool {
+        let account_keys = self.account_keys();
+        self.instructions().iter().any(|instruction| {
+            account_keys.get(instruction.program_id_index as usize) == Some(&system_program()) && assigned_account_position(&instruction.data).and_then(|position| instruction_account(instruction, account_keys, position)) == Some(account)
+        })
     }
 }
 
@@ -285,6 +294,31 @@ mod tests {
         assert_eq!(legacy_transfer.transaction_type(), TransactionType::SmartContractCall);
         assert_eq!(ambiguous.transaction_type(), TransactionType::SmartContractCall);
         assert_eq!(contract_call.transaction_type(), TransactionType::SmartContractCall);
+    }
+
+    #[test]
+    fn test_assigns_account() {
+        let wallet = Pubkey::new([1; 32]);
+        let new_account = Pubkey::new([2; 32]);
+        let assigns_wallet = |discriminant: u8, accounts: &[Pubkey]| {
+            let mut builder = TransactionBuilder::new(wallet, [7; 32]);
+            builder.add_instruction(Instruction {
+                program_id: system_program(),
+                accounts: accounts.iter().copied().map(AccountMeta::new_signer_writable).collect(),
+                data: [vec![discriminant, 0, 0, 0], vec![9; 48]].concat(),
+            });
+            builder.build().unwrap().assigns_account(&wallet)
+        };
+
+        assert!(assigns_wallet(1, &[wallet]));
+        assert!(assigns_wallet(13, &[wallet, new_account]));
+        assert!(assigns_wallet(0, &[new_account, wallet]));
+
+        assert!(!assigns_wallet(1, &[new_account]), "an account the dapp creates is not the wallet");
+        assert!(!assigns_wallet(13, &[new_account, wallet]), "the wallet only pays for the new account");
+        assert!(!assigns_wallet(0, &[wallet, new_account]), "the wallet only pays for the new account");
+        assert!(!assigns_wallet(2, &[wallet, new_account]), "a transfer assigns nothing");
+        assert!(!assigns_wallet(1, &[]), "an instruction without its account assigns nothing");
     }
 
     #[test]

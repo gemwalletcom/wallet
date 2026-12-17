@@ -39,14 +39,6 @@ impl GemFiatQuoteService {
         }
     }
 
-    pub fn unavailable_topic(&self, quote_type: FiatQuoteType) -> Option<GemInfoTopic> {
-        let feature = match quote_type {
-            FiatQuoteType::Buy => Feature::Buy,
-            FiatQuoteType::Sell => Feature::Sell,
-        };
-        self.config.unavailable_topic(feature)
-    }
-
     pub fn suggested_amounts(&self) -> Vec<GemFiatSuggestedAmount> {
         get_fiat_config()
             .suggested_amounts
@@ -59,7 +51,7 @@ impl GemFiatQuoteService {
     }
 
     pub fn new_session(&self, quote_type: FiatQuoteType, amount: Option<u32>, format: GemNumberFormat) -> GemFiatSession {
-        GemFiatSession::new(quote_type, amount, format)
+        GemFiatSession::new(quote_type, amount, format, |quote_type| self.unavailable_topic(quote_type))
     }
 
     pub async fn refresh_transactions(&self) -> GemLoadState {
@@ -83,6 +75,14 @@ impl GemFiatQuoteService {
 }
 
 impl GemFiatQuoteService {
+    fn unavailable_topic(&self, quote_type: FiatQuoteType) -> Option<GemInfoTopic> {
+        let feature = match quote_type {
+            FiatQuoteType::Buy => Feature::Buy,
+            FiatQuoteType::Sell => Feature::Sell,
+        };
+        self.config.unavailable_topic(feature)
+    }
+
     async fn get_quotes(&self, quote_type: FiatQuoteType, asset_id: AssetId, amount: f64) -> Result<Vec<FiatQuote>, GemServiceError> {
         let wallet_id = self.session.current_wallet_id()?;
         if let Ok(asset) = self.fiat.asset(asset_id.clone()).await {

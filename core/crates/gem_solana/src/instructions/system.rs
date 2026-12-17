@@ -5,16 +5,26 @@ use crate::{
     types::{AccountMeta, Instruction, Pubkey},
 };
 
+const CREATE_ACCOUNT_DISCRIMINANT: [u8; 4] = decode_hex_literal("00000000");
 const TRANSFER_DISCRIMINANT: [u8; 4] = decode_hex_literal("02000000");
 pub const ADVANCE_NONCE_ACCOUNT_DISCRIMINANT: [u8; 4] = decode_hex_literal("04000000");
 const ASSIGN_DISCRIMINANT: [u8; 4] = decode_hex_literal("01000000");
 const AUTHORIZE_NONCE_ACCOUNT_DISCRIMINANT: [u8; 4] = decode_hex_literal("07000000");
 const ASSIGN_WITH_SEED_DISCRIMINANT: [u8; 4] = decode_hex_literal("0a000000");
+const CREATE_ACCOUNT_ALLOW_PREFUND_DISCRIMINANT: [u8; 4] = decode_hex_literal("0d000000");
 
 pub fn grants_authority_data(data: &[u8]) -> bool {
     [ASSIGN_DISCRIMINANT, AUTHORIZE_NONCE_ACCOUNT_DISCRIMINANT, ASSIGN_WITH_SEED_DISCRIMINANT]
         .iter()
         .any(|discriminant| data.get(..4) == Some(discriminant.as_slice()))
+}
+
+pub fn assigned_account_position(data: &[u8]) -> Option<usize> {
+    match *data.first_chunk::<4>()? {
+        ASSIGN_DISCRIMINANT | CREATE_ACCOUNT_ALLOW_PREFUND_DISCRIMINANT => Some(0),
+        CREATE_ACCOUNT_DISCRIMINANT => Some(1),
+        _ => None,
+    }
 }
 
 pub fn is_advance_nonce_account_data(data: &[u8]) -> bool {

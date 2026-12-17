@@ -294,6 +294,7 @@ struct ServicesFactory {
             banners: bannerService,
             assets: assetsService,
             balance: balanceService,
+            discovery: assetDiscoveryService,
             walletConfiguration: walletConfigurationService,
             wallet: walletService,
             device: deviceService,
@@ -367,6 +368,7 @@ struct ServicesFactory {
         )
 
         let appLifecycleService = AppLifecycleService(
+            appStartService: appStartService,
             walletConnector: walletConnector,
             connectionStatusObserver: connectionStatusObserver,
             deviceService: deviceService,
@@ -445,6 +447,7 @@ struct ServicesFactory {
             amountService: Gemstone.GemAmountService(stake: stakeService, preferences: preferencesService, session: walletSessionService),
             toastPresenter: toastPresenter,
             walletPreferencesService: walletPreferencesService,
+            observableWalletPreferences: ObservableWalletPreferences(walletPreferencesService: walletPreferencesService),
             signMessageService: signMessageService,
             devicePlatform: devicePlatform,
             developerService: Gemstone.GemDeveloperService(
@@ -483,7 +486,6 @@ struct ServicesFactory {
             appUpdateService: appUpdateService,
             rateService: rateService,
             onstartService: onStartService,
-            appStartService: appStartService,
             notificationsService: notificationsService,
             walletConnectorPresenter: walletConnectorPresenter,
             toastPresenter: toastPresenter,
