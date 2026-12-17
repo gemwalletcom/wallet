@@ -1,6 +1,6 @@
 use url::ParseError;
 
-use crate::config::{ChainConfig, Override, RetryConfig, UpstreamRequestConfig, Url};
+use crate::config::{ChainConfig, Override, RetryConfig, Url};
 use crate::proxy::proxy_request::ProxyRequest;
 use crate::proxy::request_url::RequestUrl;
 
@@ -26,20 +26,13 @@ impl<'a> Upstream<'a> {
             .collect()
     }
 
-    pub(super) fn request(self, chain_config: &ChainConfig) -> UpstreamRequestConfig {
-        match self {
-            Self::Override(override_config) => override_config.request.or(chain_config.request),
-            Self::Node { .. } => chain_config.request,
-        }
-    }
-
     pub(super) fn request_url(self, request: &ProxyRequest, chain_config: &ChainConfig) -> Result<RequestUrl, ParseError> {
-        let url = match self {
-            Self::Override(override_config) => override_config.to_url(),
-            Self::Node { url, .. } => url.clone(),
+        let (url, timeout) = match self {
+            Self::Override(override_config) => (override_config.to_url(), override_config.request.timeout.or(chain_config.request.timeout)),
+            Self::Node { url, .. } => (url.clone(), chain_config.request.timeout),
         };
         Ok(RequestUrl {
-            timeout: self.request(chain_config).timeout,
+            timeout,
             ..RequestUrl::from_parts(url, &request.path_with_query)?
         })
     }
@@ -60,6 +53,7 @@ mod tests {
     use reqwest::Method;
 
     use super::*;
+    use crate::config::UpstreamRequestConfig;
 
     fn hosts(request: &ProxyRequest, config: &ChainConfig, urls: &[Url], retry: &RetryConfig) -> Vec<String> {
         Upstream::plan(request, config, urls, retry)
@@ -137,15 +131,12 @@ mod tests {
             headers: None,
             fallback: true,
             relay: false,
-            request: UpstreamRequestConfig { timeout, ..Default::default() },
+            request: UpstreamRequestConfig { timeout },
         };
         let fast = override_config(Some(Duration::from_secs(1)));
         let inherited = override_config(None);
         let chain = ChainConfig {
-            request: UpstreamRequestConfig {
-                timeout: Some(Duration::from_secs(3)),
-                ..Default::default()
-            },
+            request: UpstreamRequestConfig { timeout: Some(Duration::from_secs(3)) },
             ..ChainConfig::mock(Chain::Solana)
         };
         let request = ProxyRequest::mock_jsonrpc(Chain::Solana, "getMultipleAccounts");

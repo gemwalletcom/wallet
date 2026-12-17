@@ -5,7 +5,7 @@ use serde::Deserialize;
 
 use super::AllowlistConfig;
 use super::url::{Override, Url};
-use super::{ChainMonitoringConfig, MonitoringConfig, UpstreamRequestConfig};
+use super::{ChainMonitoringConfig, ChainRetryConfig, MonitoringConfig, UpstreamRequestConfig};
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct ChainConfig {
@@ -14,6 +14,8 @@ pub struct ChainConfig {
     pub monitoring: ChainMonitoringConfig,
     #[serde(default)]
     pub request: UpstreamRequestConfig,
+    #[serde(default)]
+    pub retry: ChainRetryConfig,
     pub overrides: Option<Vec<Override>>,
     pub allowlist: Option<AllowlistConfig>,
     pub urls: Vec<Url>,

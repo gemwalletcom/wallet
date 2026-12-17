@@ -17,10 +17,10 @@ pub(crate) struct Attempts<F: Future> {
 }
 
 impl<F: Future> Attempts<F> {
-    pub(crate) fn new(first: F, slow: Option<Duration>) -> Self {
+    pub(crate) fn new(first: F, after: Option<Duration>) -> Self {
         Self {
             running: FuturesUnordered::from_iter([first]),
-            slow: slow.map(|delay| Box::pin(sleep(delay))),
+            slow: after.map(|delay| Box::pin(sleep(delay))),
         }
     }
 

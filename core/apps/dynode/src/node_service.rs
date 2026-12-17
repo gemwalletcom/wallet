@@ -144,10 +144,10 @@ impl NodeService {
         let Some((index, first)) = pending.next() else {
             return self.log_and_create_error_response(request, None, NodeServiceError::UpstreamsFailed, None);
         };
-        let slow = first.request(chain_config).slow.filter(|_| request.is_read(&self.broadcast_providers));
+        let after = chain_config.retry.after.filter(|_| request.is_read(&self.broadcast_providers));
         let start = |next| self.start_attempt(request, chain_config, route, next);
         let (original_host, attempt) = start((index, first));
-        let mut attempts = Attempts::new(attempt, slow);
+        let mut attempts = Attempts::new(attempt, after);
         let mut held: Option<ProxyResponse> = None;
         let mut last_error: Option<FailureReason> = None;
         let mut last_error_data: Option<Value> = None;
@@ -376,7 +376,7 @@ mod tests {
     use tokio::time::timeout;
 
     use super::*;
-    use crate::config::{AllowlistConfig, ErrorMatcherConfig, Override, RPC_ROUTE, UpstreamRequestConfig};
+    use crate::config::{AllowlistConfig, ChainRetryConfig, ErrorMatcherConfig, Override, RPC_ROUTE};
     use crate::testkit::server_mock::{serve, spawn_node, spawn_slow_node};
 
     #[test]
@@ -488,10 +488,7 @@ mod tests {
             retry_config: RetryConfig::mock(),
             ..NodeService::mock(ChainConfig {
                 urls,
-                request: UpstreamRequestConfig {
-                    slow: Some(Duration::from_millis(50)),
-                    ..Default::default()
-                },
+                retry: ChainRetryConfig { after: Some(Duration::from_millis(50)) },
                 ..ChainConfig::mock(Chain::Ethereum)
             })
         }

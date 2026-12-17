@@ -146,12 +146,12 @@ flowchart TD
 
 ### Slow reads
 
-A chain or override with `request.slow` also sends a read to the next planned URL when the first has not answered within that time, and returns the first success: a 2xx answer with no JSON `error` and no gRPC error status. Any other answer from the next URL waits for the first one, and is returned only if that fails too. A request does this at most once, needs `retry` enabled, and the second read is one of its `retry.attempts`. Broadcasts, and batches holding one, are never sent twice; a write the broadcast classifier does not know is treated as a read, so `slow` belongs only where requests are reads.
+A chain with `retry.after` also sends each read to the next planned URL when the first has not answered within that time, and returns the first success: a 2xx answer with no JSON `error` and no gRPC error status. Any other answer from the next URL waits for the first one, and is returned only if that fails too. A request does this at most once, needs `retry` enabled, and the second read is one of its `retry.attempts`. Broadcasts, and batches holding one, are never sent twice; a write the broadcast classifier does not know is treated as a read, so `retry.after` belongs only where requests are reads.
 
 ```yaml
 - chain: sui
-  request:
-    slow: 1s
+  retry:
+    after: 1s
 ```
 
 ```mermaid
@@ -160,7 +160,7 @@ sequenceDiagram
     participant Active as Active URL
     participant Next as Next URL
     Dynode->>Active: Read
-    Note over Dynode: No answer within request.slow
+    Note over Dynode: No answer within retry.after
     Dynode->>Next: Same read, a retry with reason slow
     Next-->>Dynode: Answer
     Note over Dynode: Return it, cancel the active read, count it as slow

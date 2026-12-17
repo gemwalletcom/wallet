@@ -12,6 +12,12 @@ pub struct ErrorMatcherConfig {
     pub cause: Option<String>,
 }
 
+#[derive(Debug, Default, Deserialize, Clone, Copy, PartialEq)]
+pub struct ChainRetryConfig {
+    #[serde(default, deserialize_with = "duration::deserialize_option")]
+    pub after: Option<Duration>,
+}
+
 #[derive(Debug, Default)]
 pub struct ErrorBody<'a> {
     pub message: Option<&'a str>,

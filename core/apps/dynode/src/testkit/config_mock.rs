@@ -69,6 +69,7 @@ impl ChainConfig {
             chain,
             monitoring: ChainMonitoringConfig::default(),
             request: Default::default(),
+            retry: Default::default(),
             overrides: None,
             allowlist: None,
             urls: vec![Url::mock("https://example.com")],
