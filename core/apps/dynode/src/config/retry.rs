@@ -20,6 +20,7 @@ pub struct ErrorBody<'a> {
 
 impl<'a> From<&'a Value> for ErrorBody<'a> {
     fn from(body: &'a Value) -> Self {
+        let body = body.get("result").filter(|result| result.get("status").and_then(Value::as_str) == Some("error")).unwrap_or(body);
         let error = body.get("error");
         Self {
             message: error
@@ -173,6 +174,19 @@ mod tests {
         assert_eq!(error.message, Some("Server error"));
         assert!(rule.matches(200, &error));
         assert!(!rule.matches(200, &message("Server error")));
+    }
+
+    #[test]
+    fn test_reads_an_error_result() {
+        let rule = ErrorMatcherConfig {
+            message: Some("tooBusy".to_string()),
+            ..ErrorMatcherConfig::default()
+        };
+        let busy = json!({"result": {"error": "tooBusy", "error_code": 9, "error_message": "The server is too busy to help you now.", "status": "error"}});
+        let answer = json!({"result": {"error": "tooBusy", "status": "success"}});
+
+        assert!(rule.matches(200, &ErrorBody::from(&busy)));
+        assert!(!rule.matches(200, &ErrorBody::from(&answer)));
     }
 
     #[test]
