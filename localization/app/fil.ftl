@@ -212,6 +212,7 @@ settings_appearance_dark = Madilim
 support_state_empty_title = Paano ka namin matutulungan?
 support_state_empty_description = Magtanong ka sa amin ng kahit ano. Nandito kami para tumulong.
 support_message_placeholder = Mensahe
+support_transaction_draft = Kailangan ko ng tulong sa transaksyong ito.
 
 # Errors
 

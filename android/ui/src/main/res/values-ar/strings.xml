@@ -185,6 +185,7 @@
   <string name="support_state_empty_title">كيف يمكننا مساعدتك؟</string>
   <string name="support_state_empty_description">اسألنا أي شيء. نحن هنا للمساعدة.</string>
   <string name="support_message_placeholder">رسالة</string>
+  <string name="support_transaction_draft">أحتاج إلى مساعدة بخصوص هذه المعاملة.</string>
   <string name="errors_validation">خطأ التحقق: %1$s</string>
   <string name="errors_create_wallet">خطأ إنشاء المحفظة: %1$s</string>
   <string name="errors_invalid_address_name">العنوان أو الاسم غير صالح</string>

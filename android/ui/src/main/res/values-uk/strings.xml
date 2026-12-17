@@ -185,6 +185,7 @@
   <string name="support_state_empty_title">Чим ми можемо допомогти?</string>
   <string name="support_state_empty_description">Запитуйте нас про що завгодно. Ми завжди раді допомогти.</string>
   <string name="support_message_placeholder">Повідомлення</string>
+  <string name="support_transaction_draft">Мені потрібна допомога з цією транзакцією.</string>
   <string name="errors_validation">Помилка перевірки: %1$s</string>
   <string name="errors_create_wallet">Помилка створення гаманця: %1$s</string>
   <string name="errors_invalid_address_name">Недійсна адреса або ім\'я</string>

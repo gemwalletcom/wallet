@@ -110,3 +110,38 @@ public struct SupportTyping: Codable, Equatable, Sendable {
 		self.agent = agent
 	}
 }
+
+public enum SupportAttachment: Codable, Equatable, Hashable, Sendable {
+	case transaction(TransactionListItem)
+
+	enum CodingKeys: String, CodingKey, Codable {
+		case transaction
+	}
+
+	private enum ContainerCodingKeys: String, CodingKey {
+		case type, data
+	}
+
+	public init(from decoder: Decoder) throws {
+		let container = try decoder.container(keyedBy: ContainerCodingKeys.self)
+		if let type = try? container.decode(CodingKeys.self, forKey: .type) {
+			switch type {
+			case .transaction:
+				if let content = try? container.decode(TransactionListItem.self, forKey: .data) {
+					self = .transaction(content)
+					return
+				}
+			}
+		}
+		throw DecodingError.typeMismatch(SupportAttachment.self, DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "Wrong type for SupportAttachment"))
+	}
+
+	public func encode(to encoder: Encoder) throws {
+		var container = encoder.container(keyedBy: ContainerCodingKeys.self)
+		switch self {
+		case .transaction(let content):
+			try container.encode(CodingKeys.transaction, forKey: .type)
+			try container.encode(content, forKey: .data)
+		}
+	}
+}

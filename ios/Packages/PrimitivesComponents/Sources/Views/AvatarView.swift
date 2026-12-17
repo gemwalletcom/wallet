@@ -30,7 +30,7 @@ public struct AvatarView: View {
         avatar
             .overlay {
                 if let removeAction {
-                    removeButton(action: removeAction)
+                    RemoveButton(action: removeAction)
                         .offset(x: removeButtonOffset, y: -removeButtonOffset)
                 }
             }
@@ -57,24 +57,5 @@ public struct AvatarView: View {
             size: size,
             style: style,
         )
-    }
-
-    private func removeButton(action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Images.System.xmark
-                .resizable()
-                .fontWeight(.semibold)
-                .frame(size: .space12)
-                .foregroundStyle(Colors.black)
-                .padding(.small)
-                .liquidGlass(in: Circle()) { view in
-                    view
-                        .background(Colors.listStyleColor)
-                        .clipShape(Circle())
-                }
-                .padding(.small)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.borderless)
     }
 }

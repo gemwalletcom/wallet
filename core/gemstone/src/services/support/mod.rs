@@ -10,14 +10,15 @@ use std::collections::HashSet;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 
-use primitives::{DateTime, SupportMessage, SupportMessageInput, SupportMessageStatus, SupportTyping};
+use primitives::{DateTime, SupportAttachment, SupportMessage, SupportMessageInput, SupportMessageStatus, SupportTyping};
 
 use crate::alien::AlienProvider;
 use crate::api::{GemApiError, GemDeviceApiClient};
+use crate::services::explorer::GemExplorerService;
 use crate::services::file::{GemFileStore, download};
 use crate::services::notifications::{GemNotificationsService, GemPushState};
 
-pub use model::{GemSupportChatGroup, GemSupportMessageOutcome, GemSupportMessageRow};
+pub use model::{GemSupportAttachment, GemSupportAttachmentRow, GemSupportChatGroup, GemSupportMessageOutcome, GemSupportMessageRow};
 pub use store::GemSupportStore;
 
 #[derive(uniffi::Object)]
@@ -27,19 +28,21 @@ pub struct GemSupportService {
     files: Arc<dyn GemFileStore>,
     provider: Arc<dyn AlienProvider>,
     notifications: Arc<GemNotificationsService>,
+    explorer: Arc<GemExplorerService>,
     sending: Mutex<HashSet<String>>,
 }
 
 #[uniffi::export]
 impl GemSupportService {
     #[uniffi::constructor]
-    pub fn new(api: Arc<GemDeviceApiClient>, store: Arc<dyn GemSupportStore>, files: Arc<dyn GemFileStore>, provider: Arc<dyn AlienProvider>, notifications: Arc<GemNotificationsService>) -> Self {
+    pub fn new(api: Arc<GemDeviceApiClient>, store: Arc<dyn GemSupportStore>, files: Arc<dyn GemFileStore>, provider: Arc<dyn AlienProvider>, notifications: Arc<GemNotificationsService>, explorer: Arc<GemExplorerService>) -> Self {
         Self {
             api,
             store,
             files,
             provider,
             notifications,
+            explorer,
             sending: Mutex::new(HashSet::new()),
         }
     }
@@ -61,7 +64,11 @@ impl GemSupportService {
         GemLoadState::of(&self.sync_messages(rules::sync_from_timestamp(messages)).await)
     }
 
-    pub async fn send_text(&self, content: String) -> Result<(), GemServiceError> {
+    pub async fn send_text(&self, content: String, attachment: Option<SupportAttachment>) -> Result<(), GemServiceError> {
+        let content = match attachment {
+            Some(SupportAttachment::Transaction(item)) => rules::transaction_message(&content, item.transaction.asset_id.chain, &self.explorer.transaction_link(&item.transaction).link),
+            None => content,
+        };
         let message = rules::pending_message(gem_uuid::v4(), content.clone(), vec![], DateTime::now());
         self.deliver(message, self.api.client.send_support_message(SupportMessageInput { content })).await
     }
@@ -162,7 +169,7 @@ mod tests {
             let store = Arc::new(MemorySupportStore::default());
             let service = GemSupportService::mock(store.clone());
 
-            assert!(service.send_text("hello".to_string()).await.is_err(), "the test provider answers 500");
+            assert!(service.send_text("hello".to_string(), None).await.is_err(), "the test provider answers 500");
 
             assert!(service.sending.lock().unwrap().is_empty(), "a finished send leaves nothing to recover");
             assert_eq!(store.statuses().into_iter().map(|(_, status)| status).collect::<Vec<_>>(), vec![SupportMessageStatus::Failed]);

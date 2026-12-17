@@ -70,6 +70,7 @@ impl super::GemSupportService {
                 provider,
                 Arc::new(crate::services::banner::testkit::MemoryNotificationPermissions::default()),
             )),
+            Arc::new(crate::services::explorer::GemExplorerService::mock()),
         )
     }
 }

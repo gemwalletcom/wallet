@@ -12,13 +12,14 @@ flowchart LR
 
 1. Activity lists transactions newest first under Today, Yesterday or the date, each with its type (Sent, Received, Swap, Stake and so on), the asset, the amount and its value, and a Pending badge while it is unconfirmed; filters narrow by type and network.
 2. A pending transaction is tracked in the background, even after the app is closed, and its status and the balances update when the network confirms it.
-3. Tapping a row opens Transaction details: the header with the amount and value, Date, Status, Recipient or Sender, Network Fee, a transfer's memo when there is one, and "View on" the explorer; a swap shows its progress and offers Swap Again.
+3. Tapping a row opens Transaction details: the header with the amount and value, Date, Status, Recipient or Sender, Network Fee, a transfer's memo when there is one, and "View on" the explorer; a swap shows its progress and offers Swap Again; a Failed, Reverted or Refunded transaction offers Support.
 4. A push about a transaction opens its details.
 
 ```mermaid
 flowchart LR
     A[Activity] --> B[Filter by type or network] --> C[Row] --> D[Transaction details] --> E[View on explorer]
     D --> F[Swap Again]
+    D --> G[Support]
 ```
 
 ## Expected results
@@ -33,6 +34,7 @@ flowchart LR
 | A Uniswap, Pancake, OKX or Across swap fails on the network, such as when the price moves past the slippage limit | a Failed swap of its two assets, not a contract call; the received side shows the least the swap would have accepted | nothing moved, so the swap request is all the network keeps |
 | An Ethereum stake or unstake fails on the network | a Failed Stake or Unstake of the amount sent, not a contract call | the user sent a staking action, and that is what they look for |
 | The user taps a swap's header or Swap Again | Swap opens only where the asset screen offers it: nothing in a watch-only wallet or for an asset that cannot be swapped | the details follow the same rule as a link |
+| The user taps Support on a Failed, Reverted or Refunded transaction | the support chat opens with the transaction attached above the message field; the first text the user sends carries its network and explorer link, shown as a link card, and the user can remove it first | the team sees which transaction it is without asking for a hash, and nothing goes that the user did not see |
 | The user taps a perpetual's header | the market opens only where the wallet screen shows Perpetuals | |
 | The wallet switches while details are open, such as a push for another wallet | the details stay on the wallet they were opened for | an open details screen never blanks or swaps |
 | A transaction is deleted while its details are open | the details keep showing it | an open details screen never blanks or swaps |

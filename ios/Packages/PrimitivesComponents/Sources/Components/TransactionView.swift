@@ -8,16 +8,16 @@ import Primitives
 import Style
 import SwiftUI
 
-struct TransactionView: View {
+public struct TransactionView: View {
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = .image.asset
 
     private let row: GemTransactionRow
 
-    init(row: GemTransactionRow) {
+    public init(row: GemTransactionRow) {
         self.row = row
     }
 
-    var body: some View {
+    public var body: some View {
         ListItemView(model: row.listItem)
             .frame(height: height)
     }

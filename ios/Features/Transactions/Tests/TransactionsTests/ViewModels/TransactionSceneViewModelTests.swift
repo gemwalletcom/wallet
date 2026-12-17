@@ -86,6 +86,22 @@ struct TransactionSceneViewModelTests {
     }
 
     @Test
+    func supportOpensTheChatWithAFailedTransactionAttached() throws {
+        var attached: SupportAttachment?
+        let model = TransactionSceneViewModel.mock(id: .mock(hash: "1"), state: .failed, onSupport: { attached = $0 })
+        let attachment = try #require(rows(model).compactMap { row -> SupportAttachment? in
+            guard case let .support(_, attachment) = row else { return nil }
+            return attachment.toPrimitives()
+        }.first)
+
+        model.onSelectSupport(attachment)
+
+        guard case let .transaction(item) = attached else { Issue.record("no transaction attached"); return }
+        #expect(item.transaction.id == .mock(hash: "1"))
+        #expect(ids(TransactionSceneViewModel.mock(state: .confirmed)).contains("support") == false)
+    }
+
+    @Test
     func memoItemModel() {
         let withMemo = listRows(TransactionSceneViewModel.mock(asset: .mock(id: .mock(chain: .cosmos)), memo: "Test memo"))
         #expect(withMemo.contains(.memo(title: .memo, value: "Test memo", menu: [.copy(copy: GemCopy(kind: .plain, value: "Test memo", display: "Test memo"))])))

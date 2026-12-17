@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gemwallet.android.application.IoDispatcher
@@ -15,7 +16,11 @@ import com.gemwallet.android.data.services.store.queries.SupportMessagesQuery
 import com.gemwallet.android.ext.errorText
 import com.gemwallet.android.ext.runCatchingCancellable
 import com.gemwallet.android.ext.toGem
+import com.gemwallet.android.serializer.unpackRoutePayload
+import com.gemwallet.android.ui.localization.string
 import com.gemwallet.android.ui.localization.text
+import com.gemwallet.android.ui.models.navigation.RouteArgument
+import com.wallet.core.primitives.SupportAttachment
 import com.wallet.core.primitives.SupportMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -35,9 +40,11 @@ import uniffi.gemstone.GemErrorText
 import uniffi.gemstone.GemListPhase
 import uniffi.gemstone.GemLoadState
 import uniffi.gemstone.GemPushResult
+import uniffi.gemstone.GemSupportAttachment
 import uniffi.gemstone.GemSupportServiceInterface
 import uniffi.gemstone.emptyState
 import uniffi.gemstone.listPhase
+import uniffi.gemstone.supportAttachment
 import javax.inject.Inject
 
 @HiltViewModel
@@ -51,6 +58,7 @@ class SupportChatViewModel @Inject constructor(
     private val imageAttachmentFactory: SupportImageAttachmentFactory,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     @param:ApplicationContext private val context: Context,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
     private val messages = supportMessagesQuery()
@@ -64,7 +72,11 @@ class SupportChatViewModel @Inject constructor(
         .map { it?.name }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val messageState = TextFieldState()
+    val shownAttachment: StateFlow<GemSupportAttachment?> = savedStateHandle.getStateFlow<String?>(RouteArgument.Attachment.key, null)
+        .map { payload -> payload?.let { unpackRoutePayload<SupportAttachment>(it) }?.let { supportAttachment(it.toGem()) } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val messageState = TextFieldState(attachment()?.let { supportAttachment(it.toGem()).draft.string(context) }.orEmpty())
 
     private val errorState = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = errorState.asStateFlow()
@@ -90,8 +102,10 @@ class SupportChatViewModel @Inject constructor(
         val text = messageState.text.trim().toString()
         if (text.isEmpty()) return
         messageState.clearText()
+        val attached = attachment()
+        removeAttachment()
         viewModelScope.launch(ioDispatcher) {
-            alertOnFailure { sendSupportMessage.sendText(text) }
+            alertOnFailure { sendSupportMessage.sendText(text, attached) }
         }
     }
 
@@ -116,6 +130,12 @@ class SupportChatViewModel @Inject constructor(
     private suspend fun alertOnFailure(block: suspend () -> Unit) {
         runCatchingCancellable(block).onFailure { errorState.value = it.errorText().text(context) }
     }
+
+    fun removeAttachment() {
+        savedStateHandle[RouteArgument.Attachment.key] = null
+    }
+
+    private fun attachment(): SupportAttachment? = savedStateHandle.get<String>(RouteArgument.Attachment.key)?.let { unpackRoutePayload<SupportAttachment>(it) }
 
     fun clearError() = errorState.update { null }
 

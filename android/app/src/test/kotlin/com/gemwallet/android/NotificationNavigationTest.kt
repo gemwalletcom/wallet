@@ -83,7 +83,7 @@ class NotificationNavigationTest {
 
     @Test
     fun `support and rewards need no asset at all`() = runBlocking {
-        assertEquals(PendingNavigation.Routes(listOf(SupportRoute), GemNavigationTab.SETTINGS), navigation(GemNavigationTarget.Support).prepareNavigation(type, data))
+        assertEquals(PendingNavigation.Routes(listOf(SupportRoute()), GemNavigationTab.SETTINGS), navigation(GemNavigationTarget.Support).prepareNavigation(type, data))
         assertEquals(PendingNavigation.Routes(listOf(RewardsRoute(code = null)), GemNavigationTab.SETTINGS), navigation(GemNavigationTarget.Rewards(null)).prepareNavigation(type, data))
         verify(exactly = 0) { walletSessionService.setCurrentWalletId(any()) }
     }

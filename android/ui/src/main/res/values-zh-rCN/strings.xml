@@ -185,6 +185,7 @@
   <string name="support_state_empty_title">需要什么帮助？</string>
   <string name="support_state_empty_description">有任何问题都可以问我们。我们随时提供帮助。</string>
   <string name="support_message_placeholder">消息</string>
+  <string name="support_transaction_draft">我需要这笔交易的帮助。</string>
   <string name="errors_validation">验证错误：%1$s</string>
   <string name="errors_create_wallet">创建钱包错误：%1$s</string>
   <string name="errors_invalid_address_name">地址或域名无效</string>

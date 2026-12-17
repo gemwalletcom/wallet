@@ -54,12 +54,17 @@ fun WalletAvatar(image: ListItemImage, size: Dp, modifier: Modifier = Modifier, 
 
 @Composable
 fun BoxScope.RemoveBadge(onClick: () -> Unit) {
-    IconButton(
+    RemoveButton(
         onClick = onClick,
         modifier = Modifier
             .align(Alignment.TopEnd)
             .offset(x = paddingSmall, y = -paddingSmall),
-    ) {
+    )
+}
+
+@Composable
+fun RemoveButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(onClick = onClick, modifier = modifier) {
         Box(
             modifier = Modifier
                 .size(removeBadgeSize)

@@ -394,6 +394,8 @@ support_state_empty_title = How can we help?
 support_state_empty_description = Ask us anything. We are here to help.
 # Used in Support chat input field as placeholder.
 support_message_placeholder = Message
+# Used in Support chat input as the text a failed transaction opens it with, above the attached transaction.
+support_transaction_draft = I need help with this transaction.
 
 # Errors
 

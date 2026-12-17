@@ -212,6 +212,7 @@ settings_appearance_dark = Gelap
 support_state_empty_title = Bagaimana kami boleh membantu?
 support_state_empty_description = Tanya kami apa sahaja. Kami sedia membantu.
 support_message_placeholder = Mesej
+support_transaction_draft = Saya perlukan bantuan dengan transaksi ini.
 
 # Errors
 

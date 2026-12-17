@@ -69,11 +69,11 @@ import uniffi.gemstone.assetText
 private val badgeStartPadding = 5.dp
 
 @Composable
-fun TransactionItem(data: GemTransactionRow, listPosition: ListPosition, onClick: () -> Unit) {
+fun TransactionItem(data: GemTransactionRow, listPosition: ListPosition, onClick: (() -> Unit)?) {
     val context = LocalContext.current
     ListItem(
         modifier = Modifier
-            .clickable(onClick = onClick)
+            .clickable(enabled = onClick != null) { onClick?.invoke() }
             .testTag("transaction"),
         minHeight = ListItemDefaults.iconMinHeight,
         titleSubtitleSpacing = space0,
@@ -96,7 +96,9 @@ fun TransactionItem(data: GemTransactionRow, listPosition: ListPosition, onClick
                     ListItemSupportText(it)
                 }
             }
-            DataBadgeChevron()
+            if (onClick != null) {
+                DataBadgeChevron()
+            }
         },
     )
 }

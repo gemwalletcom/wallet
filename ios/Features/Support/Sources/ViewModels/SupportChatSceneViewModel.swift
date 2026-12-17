@@ -5,8 +5,10 @@ import Foundation
 import func Gemstone.emptyState
 import enum Gemstone.GemListPhase
 import enum Gemstone.GemLoadState
+import struct Gemstone.GemSupportAttachment
 import protocol Gemstone.GemSupportServiceProtocol
 import func Gemstone.listPhase
+import func Gemstone.supportAttachment
 import GemstonePrimitives
 import GemstoneServices
 import Localization
@@ -22,14 +24,16 @@ public final class SupportChatSceneViewModel {
     private let service: any GemSupportServiceProtocol
     private let typing: ObservableSupportTyping
     let query: ObservableQuery<SupportMessagesQuery>
+    var attachment: SupportAttachment?
     var previewURL: URL?
     var isPresentingAlertMessage: AlertMessage?
 
     private var loadState: GemLoadState = .loading
 
-    public init(service: any GemSupportServiceProtocol, typing: ObservableSupportTyping) {
+    public init(service: any GemSupportServiceProtocol, typing: ObservableSupportTyping, attachment: SupportAttachment? = nil) {
         self.service = service
         self.typing = typing
+        self.attachment = attachment
         query = ObservableQuery(SupportMessagesQuery(), initialValue: [])
     }
 
@@ -40,8 +44,13 @@ public final class SupportChatSceneViewModel {
 
     var typingAgentName: String? { typing.agent?.name }
 
+    var shownAttachment: GemSupportAttachment? {
+        attachment.map { supportAttachment(attachment: $0.toGem()) }
+    }
+
     @ObservationIgnored
     private(set) lazy var inputBarModel = SupportMessageInputBarViewModel(
+        text: shownAttachment?.draft.text ?? "",
         onSendText: { [weak self] in self?.onSendText($0) },
         onSendImages: { [weak self] in self?.onSendImages($0) },
     )
@@ -73,7 +82,9 @@ public final class SupportChatSceneViewModel {
 
     func sendText(_ content: String) async {
         await alertOnFailure {
-            try await service.sendText(content: content)
+            let attached = attachment?.toGem()
+            attachment = nil
+            try await service.sendText(content: content, attachment: attached)
         }
     }
 
@@ -111,6 +122,10 @@ extension SupportChatSceneViewModel {
 
     func onOpenPreview(_ image: SupportMessageImage) {
         Task { await openPreview(image) }
+    }
+
+    func onRemoveAttachment() {
+        attachment = nil
     }
 }
 

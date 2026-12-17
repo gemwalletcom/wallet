@@ -212,6 +212,7 @@ settings_appearance_dark = Giza
 support_state_empty_title = Tunawezaje kukusaidia?
 support_state_empty_description = Tuulize chochote. Tupo hapa kukusaidia.
 support_message_placeholder = Ujumbe
+support_transaction_draft = Ninahitaji msaada kuhusu muamala huu.
 
 # Errors
 

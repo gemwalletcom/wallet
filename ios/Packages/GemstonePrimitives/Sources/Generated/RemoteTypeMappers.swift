@@ -1036,6 +1036,22 @@ public extension Primitives.StakeProviderType {
     }
 }
 
+public extension Gemstone.SupportAttachment {
+    func toPrimitives() -> Primitives.SupportAttachment {
+        switch self {
+        case .transaction(let value): .transaction(value.toPrimitives())
+        }
+    }
+}
+
+public extension Primitives.SupportAttachment {
+    func toGem() -> Gemstone.SupportAttachment {
+        switch self {
+        case .transaction(let value): .transaction(value.toGem())
+        }
+    }
+}
+
 public extension Gemstone.SupportMessageSender {
     func toPrimitives() -> Primitives.SupportMessageSender {
         switch self {

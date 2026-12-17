@@ -185,6 +185,7 @@
   <string name="support_state_empty_title">Jak możemy pomóc?</string>
   <string name="support_state_empty_description">Zapytaj nas o cokolwiek. Jesteśmy tu, aby pomóc.</string>
   <string name="support_message_placeholder">Wiadomość</string>
+  <string name="support_transaction_draft">Potrzebuję pomocy z tą transakcją.</string>
   <string name="errors_validation">Błąd walidacji: %1$s</string>
   <string name="errors_create_wallet">Błąd tworzenia portfela: %1$s</string>
   <string name="errors_invalid_address_name">Nieprawidłowy adres lub nazwa</string>

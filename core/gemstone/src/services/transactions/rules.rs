@@ -2,9 +2,9 @@ use strum::IntoEnumIterator;
 
 use number_formatter::{BigNumberFormatter, ValueStyle};
 use primitives::{
-    AddressFormatStyle, AddressName, Asset, AssetId, AssetPrice, AssetType, BlockExplorerLink, Chain, ChainAsset, Currency, OptionStringExt, PerpetualDirection, Price, Transaction, TransactionDirection, TransactionExtended,
-    TransactionListItem, TransactionNFTTransferMetadata, TransactionResourceTypeMetadata, TransactionState, TransactionSwapMetadata, TransactionType, TransactionWalletConnectMetadata, TransactionsFilter, TransferDataOutputAction,
-    WalletType,
+    AddressFormatStyle, AddressName, Asset, AssetId, AssetPrice, AssetType, BlockExplorerLink, Chain, ChainAsset, Currency, OptionStringExt, PerpetualDirection, Price, SupportAttachment, Transaction, TransactionDirection,
+    TransactionExtended, TransactionListItem, TransactionNFTTransferMetadata, TransactionResourceTypeMetadata, TransactionState, TransactionSwapMetadata, TransactionType, TransactionWalletConnectMetadata, TransactionsFilter,
+    TransferDataOutputAction, WalletType,
 };
 
 use super::model::{
@@ -18,7 +18,7 @@ use crate::duration_formatter::estimated_duration_parts;
 use crate::formatted_number::{GemFormattedNumber, GemValueTone};
 use crate::models::asset::wallet_default_assets;
 use crate::models::custom_types::GemBigUint;
-use crate::models::list::{GemAddressRow, GemGroup, GemInfoTopic, GemListItem, GemListRow, GemListRowTitle};
+use crate::models::list::{GemAddressRow, GemGroup, GemInfoTopic, GemListItem, GemListRow, GemListRowIcon, GemListRowTitle, GemRowAction};
 use crate::precision::GemCurrencyStyle;
 use crate::services::assets::icon::asset_icon;
 use crate::services::assets::icon::{GemAssetIcon, GemAssetIconImage};
@@ -207,7 +207,21 @@ pub fn detail_rows(extended: &TransactionExtended, wallet_type: WalletType, part
         price: details.price.map(|price| perpetual_rules::display_price(&extended.asset, price)),
         fee_row: fee_row(&fee, currency),
         fee,
+        support: support(extended),
         explorer,
+    }
+}
+
+fn support(extended: &TransactionExtended) -> Option<SupportAttachment> {
+    match extended.transaction.state {
+        TransactionState::Failed | TransactionState::Reverted | TransactionState::Refunded => Some(SupportAttachment::Transaction(TransactionListItem {
+            transaction: extended.transaction.clone(),
+            asset: extended.asset.clone(),
+            assets: extended.assets.clone(),
+            from_address: extended.from_address.clone(),
+            to_address: extended.to_address.clone(),
+        })),
+        TransactionState::Pending | TransactionState::InTransit | TransactionState::Confirmed => None,
     }
 }
 
@@ -317,12 +331,26 @@ pub fn detail_sections(rows: &GemTransactionDetailRows) -> Vec<GemGroup> {
         ),
         ("details", details.into_iter().flatten().collect()),
         ("fee", vec![detail_item("fee", Fee { row: fee_list_row(&rows.fee_row) })]),
-        ("explorer", vec![list("explorer", GemListRow::explorer(&rows.explorer))]),
+        (
+            "explorer",
+            std::iter::once(list("explorer", GemListRow::explorer(&rows.explorer)))
+                .chain(rows.support.clone().map(|attachment| detail_item("support", Support { row: support_row(), attachment })))
+                .collect(),
+        ),
     ]
     .into_iter()
     .filter(|(_, items)| !items.is_empty())
     .map(|(id, items)| GemGroup::with_title(id.to_string(), None, items.into_iter().map(|item| GemListItem::TransactionDetail { item }).collect()))
     .collect()
+}
+
+fn support_row() -> GemListRow {
+    GemListRow::Link {
+        title: GemListRowTitle::Support,
+        value: None,
+        icon: GemListRowIcon::None,
+        action: GemRowAction::Support,
+    }
 }
 
 fn detail_item(id: &str, row: GemTransactionDetailRow) -> GemTransactionDetailItem {
@@ -1444,6 +1472,13 @@ mod tests {
             "a transfer has no swap sections and shows its memo beside the recipient"
         );
 
+        let failed = TransactionExtended::mock_transaction(Transaction::mock_with_state(TransactionType::Transfer, TransactionState::Failed, TransactionDirection::Outgoing));
+        assert_eq!(
+            rows_of(detail_sections(&detail_rows(&failed, WalletType::Multicoin, None, explorer.clone(), Currency::USD))),
+            vec![vec!["header"], vec!["date", "status", "network"], vec!["fee"], vec!["explorer", "support"]],
+            "a failed transaction ends with support"
+        );
+
         let sending = TransactionExtended {
             confirmation_eta_seconds: Some(90),
             ..TransactionExtended::mock_transaction(Transaction::mock_with_state(TransactionType::Transfer, TransactionState::Pending, TransactionDirection::Outgoing))
@@ -1580,6 +1615,19 @@ mod tests {
             })
             .is_none()
         );
+    }
+
+    #[test]
+    fn test_only_an_unsuccessful_transaction_offers_support_with_it_attached() {
+        let transaction = |state| TransactionExtended::mock_transaction(Transaction::mock_with_state(TransactionType::Transfer, state, TransactionDirection::Outgoing));
+        let support = |transaction: &TransactionExtended| detail_rows(transaction, WalletType::Multicoin, None, BlockExplorerLink::mock_with_address("tx"), Currency::USD).support;
+
+        assert_eq!(
+            TransactionState::iter().filter(|state| support(&transaction(*state)).is_some()).collect::<Vec<_>>(),
+            vec![TransactionState::Failed, TransactionState::Reverted, TransactionState::Refunded]
+        );
+        let failed = transaction(TransactionState::Failed);
+        assert!(matches!(support(&failed), Some(SupportAttachment::Transaction(item)) if item.transaction == failed.transaction));
     }
 
     #[test]

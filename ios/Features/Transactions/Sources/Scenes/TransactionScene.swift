@@ -48,6 +48,11 @@ public struct TransactionScene: View {
             AddressListItemView(row: row, onSelect: model.selectAction(row), onAddContact: model.addContactAction)
         case let .row(row):
             GemListRowView(row: row, onSelectAddress: model.onSelectProviderContract, onInfo: model.onInfo)
+        case let .support(row, attachment):
+            NavigationCustomLink(
+                with: GemListRowView(row: row),
+                action: { model.onSelectSupport(attachment.toPrimitives()) },
+            )
         case let .swapAgain(title, swap):
             let button = StateButton(
                 text: title.text,

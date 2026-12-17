@@ -102,10 +102,11 @@ public extension ViewModelFactory {
     }
 
     @MainActor
-    func supportChatScene() -> SupportChatSceneViewModel {
+    func supportChatScene(attachment: SupportAttachment?) -> SupportChatSceneViewModel {
         SupportChatSceneViewModel(
             service: supportService,
             typing: supportTyping,
+            attachment: attachment,
         )
     }
 

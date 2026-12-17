@@ -1,6 +1,8 @@
-use super::model::{GemSupportBubbleSide, GemSupportChatGroup, GemSupportMessageOutcome, GemSupportMessageRow};
-use primitives::{DateTime, hex};
-use primitives::{SupportMessage, SupportMessageImage, SupportMessageSender, SupportMessageStatus};
+use super::model::{GemSupportAttachment, GemSupportAttachmentRow, GemSupportBubbleSide, GemSupportChatGroup, GemSupportMessageOutcome, GemSupportMessageRow};
+use crate::services::localization::GemLocalizedText;
+use crate::services::transactions::rules::row;
+use primitives::{Chain, ChainAsset, DateTime, hex};
+use primitives::{SupportAttachment, SupportMessage, SupportMessageImage, SupportMessageSender, SupportMessageStatus};
 use support::parse_support_message_display_content;
 
 pub fn sync_from_timestamp(messages: Vec<SupportMessage>) -> u64 {
@@ -16,6 +18,19 @@ pub fn pending_message(id: String, content: String, images: Vec<SupportMessageIm
         created_at: now,
         images,
     }
+}
+
+pub fn attachment(attachment: &SupportAttachment) -> GemSupportAttachment {
+    match attachment {
+        SupportAttachment::Transaction(item) => GemSupportAttachment {
+            row: GemSupportAttachmentRow::Transaction { row: row(item) },
+            draft: GemLocalizedText::SupportTransactionDraft,
+        },
+    }
+}
+
+pub fn transaction_message(content: &str, chain: Chain, link: &str) -> String {
+    format!("{}\n\n{}:\n{}", content.trim(), ChainAsset::from_chain(chain).network_name, link)
 }
 
 pub fn pending_image(id: String, file_name: String, file_size: u64) -> SupportMessageImage {
@@ -162,6 +177,37 @@ mod tests {
         assert_eq!(row.content.links.len(), 1);
         assert_eq!(row.outcome, GemSupportMessageOutcome::Sending);
         assert_eq!(row.message, message);
+    }
+
+    #[test]
+    fn test_a_transaction_message_shows_its_explorer_link_as_a_card_named_after_the_network() {
+        let message = transaction_message("Help ", Chain::Tron, "https://tronscan.org/#/transaction/abc");
+
+        assert_eq!(message, "Help\n\nTRON:\nhttps://tronscan.org/#/transaction/abc");
+        assert_eq!(
+            parse_support_message_display_content(&message),
+            support::SupportMessageDisplayContent {
+                text: "Help".to_string(),
+                links: vec![support::SupportMessageLink {
+                    title: "TRON".to_string(),
+                    url: "https://tronscan.org/#/transaction/abc".to_string(),
+                    subtitle: Some("tronscan.org".to_string()),
+                }],
+            }
+        );
+    }
+
+    #[test]
+    fn test_an_attached_transaction_shows_as_its_activity_row_and_opens_a_transaction_draft() {
+        let item = primitives::TransactionListItem::mock_transaction(primitives::Transaction::mock());
+
+        assert_eq!(
+            attachment(&SupportAttachment::Transaction(item.clone())),
+            GemSupportAttachment {
+                row: GemSupportAttachmentRow::Transaction { row: row(&item) },
+                draft: GemLocalizedText::SupportTransactionDraft,
+            }
+        );
     }
 
     #[test]

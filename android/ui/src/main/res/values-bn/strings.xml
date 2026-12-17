@@ -185,6 +185,7 @@
   <string name="support_state_empty_title">আমরা কীভাবে সাহায্য করতে পারি?</string>
   <string name="support_state_empty_description">আমাদের যেকোনো প্রশ্ন করুন। আমরা সাহায্য করতে এখানে আছি।</string>
   <string name="support_message_placeholder">বার্তা</string>
+  <string name="support_transaction_draft">এই লেনদেনের বিষয়ে আমার সাহায্য দরকার।</string>
   <string name="errors_validation">যাচাইকরণ ত্রুটি: %1$s</string>
   <string name="errors_create_wallet">ওয়ালেট তৈরির ত্রুটি: %1$s</string>
   <string name="errors_invalid_address_name">অবৈধ ঠিকানা বা নাম</string>

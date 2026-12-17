@@ -185,6 +185,7 @@
   <string name="support_state_empty_title">Chúng tôi có thể giúp gì cho bạn?</string>
   <string name="support_state_empty_description">Hãy hỏi chúng tôi bất cứ điều gì. Chúng tôi luôn sẵn sàng hỗ trợ bạn.</string>
   <string name="support_message_placeholder">Tin nhắn</string>
+  <string name="support_transaction_draft">Tôi cần hỗ trợ về giao dịch này.</string>
   <string name="errors_validation">Lỗi xác thực: %1$s</string>
   <string name="errors_create_wallet">Lỗi tạo ví: %1$s</string>
   <string name="errors_invalid_address_name">Địa chỉ hoặc tên không hợp lệ</string>

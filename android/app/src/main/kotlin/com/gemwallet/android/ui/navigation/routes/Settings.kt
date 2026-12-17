@@ -30,6 +30,7 @@ import com.gemwallet.android.features.settings.presents.developer.DeveloperScree
 import com.gemwallet.android.features.settings.presents.security.SecurityScreen
 import com.gemwallet.android.features.settings.viewmodels.models.PreferencesAction
 import com.gemwallet.android.features.support.presents.SupportChatScreen
+import com.gemwallet.android.serializer.packRoutePayload
 import com.gemwallet.android.ui.models.navigation.RouteArgument
 import com.gemwallet.android.ui.navigation.WalletNavigator
 import com.gemwallet.android.ui.navigation.assetIdArgument
@@ -37,6 +38,7 @@ import com.gemwallet.android.ui.navigation.routeArguments
 import com.gemwallet.android.ui.open
 import com.wallet.core.primitives.AssetId
 import com.wallet.core.primitives.Chain
+import com.wallet.core.primitives.SupportAttachment
 import kotlinx.serialization.Serializable
 import uniffi.gemstone.GemNotificationDestination
 import uniffi.gemstone.GemSelectAssetType
@@ -83,7 +85,7 @@ data class AssetPriceAlertsRoute(val assetId: AssetId) : NavKey
 data class SetPriceAlertRoute(val assetId: AssetId) : NavKey
 
 @Serializable
-data object SupportRoute : NavKey
+data class SupportRoute(val attachment: SupportAttachment? = null) : NavKey
 
 @Serializable
 data object PreferencesRoute : NavKey
@@ -229,7 +231,9 @@ fun EntryProviderScope<NavKey>.settingsScreen(navigator: WalletNavigator, onPaym
         )
     }
 
-    entry<SupportRoute> { key ->
+    entry<SupportRoute>(
+        metadata = { key -> routeArguments(RouteArgument.Attachment to key.attachment?.packRoutePayload()) },
+    ) { key ->
         val context = LocalContext.current
         val defaultUriHandler = LocalUriHandler.current
         val currentOnOpenUrl by rememberUpdatedState(navigator::openNotificationUrl)

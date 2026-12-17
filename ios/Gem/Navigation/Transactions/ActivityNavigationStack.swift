@@ -32,6 +32,7 @@ struct ActivityNavigationStack: View {
                     onHeaderAction: onHeaderAction,
                     onAddContact: { presenter.sheet.wrappedValue = .addContact($0) },
                     onSelectAddress: { presenter.sheet.wrappedValue = .addressDetails($0) },
+                    onSupport: { presenter.sheet.wrappedValue = .support(attachment: $0) },
                 ))
             }
             .navigationDestination(keyedBy: Scenes.Collectible.self, in: wallet.id) {

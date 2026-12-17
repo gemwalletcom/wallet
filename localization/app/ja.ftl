@@ -212,6 +212,7 @@ settings_appearance_dark = ダーク
 support_state_empty_title = どのようなご用件でしょうか？
 support_state_empty_description = 何でもお気軽にお尋ねください。サポートいたします。
 support_message_placeholder = メッセージ
+support_transaction_draft = この取引についてサポートが必要です。
 
 # Errors
 

@@ -212,6 +212,7 @@ settings_appearance_dark = Duhu
 support_state_empty_title = Yaya za mu taimaka?
 support_state_empty_description = Tambaye mu kome. Muna nan don taimaka maka.
 support_message_placeholder = Saƙo
+support_transaction_draft = Ina bukatar taimako game da wannan ciniki.
 
 # Errors
 

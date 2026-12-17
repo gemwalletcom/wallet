@@ -193,6 +193,7 @@ remote:
   - CoreListItem
   - InAppNotification
   - SupportAgent
+  - SupportAttachment
   - SupportMessageSender
   - SupportMessageStatus
   - SupportMessageImage

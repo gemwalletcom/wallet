@@ -212,7 +212,9 @@ fun GemLocalizedText.string(context: Context): String = when (this) {
     is GemLocalizedText.AddressType -> context.getString(addressType.stringRes())
 
     GemLocalizedText.InvalidTokenId -> context.getString(R.string.errors_token_invalid_id)
+
     GemLocalizedText.FiatNoQuotes -> context.getString(R.string.buy_no_quotes_description)
+
     GemLocalizedText.FiatRegionUnavailable -> context.getString(R.string.buy_region_unavailable_description)
 
     is GemLocalizedText.TriggerOrder -> "${context.getString(order.stringRes())}: ${price?.text() ?: EMPTY_VALUE}"
@@ -248,6 +250,8 @@ fun GemLocalizedText.string(context: Context): String = when (this) {
     GemLocalizedText.AppUpdateTitle -> context.getString(R.string.update_app_title)
 
     GemLocalizedText.SwapAgain -> context.getString(R.string.transaction_swap_again)
+
+    GemLocalizedText.SupportTransactionDraft -> context.getString(R.string.support_transaction_draft)
 
     is GemLocalizedText.AppUpdateDescription -> context.getString(R.string.update_app_description, version)
 
@@ -411,6 +415,7 @@ fun GemInfoDescription.string(context: Context): String = when (this) {
     GemInfoDescription.Slippage -> context.getString(R.string.info_slippage_description)
 
     GemInfoDescription.NoQuote -> context.getString(R.string.info_no_quote_description)
+
     GemInfoDescription.FiatNoQuotes -> context.getString(R.string.info_fiat_no_quotes_description)
 
     is GemInfoDescription.AssetStatus -> when (status) {

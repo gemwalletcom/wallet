@@ -116,25 +116,25 @@ class WalletNavigatorTest {
         val navigationService = mockk<GemNavigationServiceInterface> {
             coEvery { openDeeplink(any()) } throws error
         }
-        val navigator = navigatorWith(WalletRootRoute, SupportRoute, navigationService = navigationService, scope = this)
+        val navigator = navigatorWith(WalletRootRoute, SupportRoute(), navigationService = navigationService, scope = this)
 
         val handled = navigator.openNotificationUrl("https://gemwallet.com/tokens/ethereum/0x1111111111111111111111111111111111111111/buy")
         coroutineContext.job.children.toList().joinAll()
 
         assertTrue(handled)
-        assertEquals(listOf(WalletRootRoute, SupportRoute), navigator.backStack.toList())
-        assertEquals(RouteMessage.Error(error.errorText()), navigator.routeMessage(SupportRoute))
+        assertEquals(listOf(WalletRootRoute, SupportRoute()), navigator.backStack.toList())
+        assertEquals(RouteMessage.Error(error.errorText()), navigator.routeMessage(SupportRoute()))
         assertNull(navigator.routeMessage(WalletRootRoute))
 
-        navigator.clearRouteMessage(SupportRoute)
+        navigator.clearRouteMessage(SupportRoute())
 
-        assertNull(navigator.routeMessage(SupportRoute))
+        assertNull(navigator.routeMessage(SupportRoute()))
     }
 
     @Test
     fun openUrlAction_handsPaymentAndWalletConnectActionsToThePendingNavigation() {
         val opened = mutableListOf<UrlAction>()
-        val navigator = navigatorWith(WalletRootRoute, SupportRoute, onOpenAction = { opened.add(it) })
+        val navigator = navigatorWith(WalletRootRoute, SupportRoute(), onOpenAction = { opened.add(it) })
         val walletConnect = UrlAction.WalletConnect(WalletConnectLink.Request)
         val payment = GemDeeplinkService().urlAction("solana:https%3A%2F%2Fexample.com%2Fpay") as UrlAction.Payment
 
@@ -142,7 +142,7 @@ class WalletNavigatorTest {
         assertTrue(navigator.openUrlAction(payment))
 
         assertEquals(listOf(walletConnect, payment), opened)
-        assertEquals(listOf(WalletRootRoute, SupportRoute), navigator.backStack.toList())
+        assertEquals(listOf(WalletRootRoute, SupportRoute()), navigator.backStack.toList())
     }
 
     @Test

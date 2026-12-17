@@ -53,6 +53,7 @@ fun SupportChatScreen(message: RouteMessage?, onMessageShown: () -> Unit, onCanc
     val typingAgentName by viewModel.typingAgentName.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val phase by viewModel.phase.collectAsStateWithLifecycle()
+    val shownAttachment by viewModel.shownAttachment.collectAsStateWithLifecycle()
     val snackbar = rememberSnackbarState(message = error, iconRes = R.drawable.ic_error, onShown = viewModel::clearError)
     val context = LocalContext.current
     LaunchedEffect(message) {
@@ -115,6 +116,7 @@ fun SupportChatScreen(message: RouteMessage?, onMessageShown: () -> Unit, onCanc
                     )
                 }
             }
+            shownAttachment?.let { SupportAttachmentView(row = it.row, onRemove = viewModel::removeAttachment) }
             SupportMessageInputBar(
                 onPickImage = { imagePicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
                 state = viewModel.messageState,

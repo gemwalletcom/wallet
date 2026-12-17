@@ -105,6 +105,7 @@ import com.wallet.core.primitives.FiatQuoteType
 import com.wallet.core.primitives.NFTAsset
 import com.wallet.core.primitives.NFTAssetId
 import com.wallet.core.primitives.PortfolioType
+import com.wallet.core.primitives.SupportAttachment
 import com.wallet.core.primitives.TransactionId
 import com.wallet.core.primitives.WalletId
 import kotlinx.coroutines.CoroutineScope
@@ -309,7 +310,7 @@ class WalletNavigator(
     fun openServiceStatus() = push(ServiceStatusRoute)
     fun openNotifications() = push(NotificationsRoute)
     fun openPreferences() = push(PreferencesRoute)
-    fun openSupport() = push(SupportRoute)
+    fun openSupport(attachment: SupportAttachment? = null) = push(SupportRoute(attachment))
     fun openRewards(code: String? = null) = push(RewardsRoute(code))
     fun openPriceAlerts() = push(PriceAlertsRoute)
     fun openPriceAlerts(assetId: AssetId) = push(AssetPriceAlertsRoute(assetId))

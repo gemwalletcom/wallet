@@ -13,7 +13,7 @@ enum NavigationSheetType {
     case priceAlert(Asset)
     case addressDetails(ChainAddress)
     case addContact(AddContactType)
-    case support
+    case support(attachment: SupportAttachment?)
     case wallets
     case wallet(WalletSheetType)
 

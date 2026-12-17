@@ -1,4 +1,4 @@
-use crate::DateTime;
+use crate::{DateTime, TransactionListItem};
 use model_derive::Model;
 use serde::{Deserialize, Serialize};
 
@@ -70,6 +70,13 @@ pub struct SupportMessage {
     pub status: SupportMessageStatus,
     pub created_at: DateTime,
     pub images: Vec<SupportMessageImage>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Model)]
+#[model(swift = "Sendable, Equatable, Hashable")]
+#[serde(tag = "type", content = "data", rename_all = "lowercase")]
+pub enum SupportAttachment {
+    Transaction(TransactionListItem),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

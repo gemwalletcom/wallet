@@ -68,6 +68,7 @@ impl AppStartTestkit {
                     provider.clone(),
                     Arc::new(crate::services::banner::testkit::MemoryNotificationPermissions::default()),
                 )),
+                Arc::new(crate::services::explorer::GemExplorerService::mock()),
             )),
             nodes.clone(),
         );

@@ -65,3 +65,10 @@ data class SupportTyping (
 	val agent: SupportAgent
 )
 
+@Serializable
+sealed class SupportAttachment {
+	@Serializable
+	@SerialName("transaction")
+	data class Transaction(val data: TransactionListItem): SupportAttachment()
+}
+

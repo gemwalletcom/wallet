@@ -212,6 +212,7 @@ settings_appearance_dark = গাঢ়
 support_state_empty_title = আমরা কীভাবে সাহায্য করতে পারি?
 support_state_empty_description = আমাদের যেকোনো প্রশ্ন করুন। আমরা সাহায্য করতে এখানে আছি।
 support_message_placeholder = বার্তা
+support_transaction_draft = এই লেনদেনের বিষয়ে আমার সাহায্য দরকার।
 
 # Errors
 

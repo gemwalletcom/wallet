@@ -9,16 +9,18 @@ import SwiftUI
 @Observable
 @MainActor
 final class SupportMessageInputBarViewModel {
-    var text: String = ""
+    var text: String
     var selectedItems: [PhotosPickerItem] = []
 
     private let onSendText: (String) -> Void
     private let onSendImages: ([PhotosPickerItem]) -> Void
 
     init(
+        text: String = "",
         onSendText: @escaping (String) -> Void,
         onSendImages: @escaping ([PhotosPickerItem]) -> Void,
     ) {
+        self.text = text
         self.onSendText = onSendText
         self.onSendImages = onSendImages
     }

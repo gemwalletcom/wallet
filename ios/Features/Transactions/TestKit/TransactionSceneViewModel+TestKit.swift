@@ -26,6 +26,7 @@ public extension TransactionSceneViewModel {
         wallet: Wallet = .mock(),
         transactionsService: any GemTransactionsServiceProtocol = GemTransactionsServiceMock(),
         onHeaderAction: ((GemTransactionHeaderAction) -> Void)? = nil,
+        onSupport: ((SupportAttachment) -> Void)? = nil,
     ) -> TransactionSceneViewModel {
         let swapMetadata = swapToAsset.flatMap {
             AnyCodableValue.encode(
@@ -61,6 +62,7 @@ public extension TransactionSceneViewModel {
             service: GemTransactionDetailsService.mock(),
             transactionsService: transactionsService,
             onHeaderAction: onHeaderAction,
+            onSupport: onSupport,
         )
     }
 }

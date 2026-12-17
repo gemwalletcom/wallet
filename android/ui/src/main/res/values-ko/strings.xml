@@ -185,6 +185,7 @@
   <string name="support_state_empty_title">무엇을 도와드릴까요?</string>
   <string name="support_state_empty_description">무엇이든 물어보세요. 저희가 도와드리겠습니다.</string>
   <string name="support_message_placeholder">메시지</string>
+  <string name="support_transaction_draft">이 거래에 대해 도움이 필요합니다.</string>
   <string name="errors_validation">유효성 검사 오류: %1$s</string>
   <string name="errors_create_wallet">지갑 생성 오류: %1$s</string>
   <string name="errors_invalid_address_name">잘못된 주소 또는 이름</string>

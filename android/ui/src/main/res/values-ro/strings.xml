@@ -185,6 +185,7 @@
   <string name="support_state_empty_title">Cum te putem ajuta?</string>
   <string name="support_state_empty_description">Întreabă-ne orice. Suntem aici să te ajutăm.</string>
   <string name="support_message_placeholder">Mesaj</string>
+  <string name="support_transaction_draft">Am nevoie de ajutor cu această tranzacție.</string>
   <string name="errors_validation">Eroare de validare: %1$s</string>
   <string name="errors_create_wallet">Eroare la crearea portofelului: %1$s</string>
   <string name="errors_invalid_address_name">Adresă sau nume nevalide</string>

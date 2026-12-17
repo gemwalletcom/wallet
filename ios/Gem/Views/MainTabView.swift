@@ -100,9 +100,9 @@ extension MainTabView {
             AddressDetailsDestination(chainAddress: chainAddress)
         case let .addContact(action):
             AddContactNavigationStack(action: action)
-        case .support:
+        case let .support(attachment):
             NavigationStack {
-                SupportChatScene(model: viewModelFactory.supportChatScene())
+                SupportChatScene(model: viewModelFactory.supportChatScene(attachment: attachment))
                     .toolbarDismissItem(type: .close, placement: .topBarLeading)
             }
             .environment(\.openURL, OpenURLAction { url in

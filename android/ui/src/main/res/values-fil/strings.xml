@@ -185,6 +185,7 @@
   <string name="support_state_empty_title">Paano ka namin matutulungan?</string>
   <string name="support_state_empty_description">Magtanong ka sa amin ng kahit ano. Nandito kami para tumulong.</string>
   <string name="support_message_placeholder">Mensahe</string>
+  <string name="support_transaction_draft">Kailangan ko ng tulong sa transaksyong ito.</string>
   <string name="errors_validation">Error sa Pagpapatunay: %1$s</string>
   <string name="errors_create_wallet">Error sa Lumikha ng Wallet: %1$s</string>
   <string name="errors_invalid_address_name">Di-wastong address o pangalan</string>

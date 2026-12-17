@@ -185,6 +185,7 @@
   <string name="support_state_empty_title">どのようなご用件でしょうか？</string>
   <string name="support_state_empty_description">何でもお気軽にお尋ねください。サポートいたします。</string>
   <string name="support_message_placeholder">メッセージ</string>
+  <string name="support_transaction_draft">この取引についてサポートが必要です。</string>
   <string name="errors_validation">検証エラー: %1$s</string>
   <string name="errors_create_wallet">ウォレット作成エラー: %1$s</string>
   <string name="errors_invalid_address_name">無効なアドレスまたはドメイン</string>

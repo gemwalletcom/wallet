@@ -25,6 +25,7 @@ public final class TransactionSceneViewModel {
     private let onHeaderAction: ((GemTransactionHeaderAction) -> Void)?
     private let onAddContact: ((AddContactType) -> Void)?
     private let onSelectAddress: (@MainActor @Sendable (ChainAddress) -> Void)?
+    private let onSupport: ((SupportAttachment) -> Void)?
     private let walletId: WalletId
     private let transactionId: TransactionId
     private let transactionsService: any GemTransactionsServiceProtocol
@@ -43,10 +44,12 @@ public final class TransactionSceneViewModel {
         onHeaderAction: ((GemTransactionHeaderAction) -> Void)? = nil,
         onAddContact: ((AddContactType) -> Void)? = nil,
         onSelectAddress: (@MainActor @Sendable (ChainAddress) -> Void)? = nil,
+        onSupport: ((SupportAttachment) -> Void)? = nil,
     ) {
         self.onHeaderAction = onHeaderAction
         self.onAddContact = onAddContact
         self.onSelectAddress = onSelectAddress
+        self.onSupport = onSupport
         self.transactionId = transactionId
         self.transactionsService = transactionsService
         walletId = wallet.id
@@ -127,6 +130,10 @@ extension TransactionSceneViewModel {
 
     func onSelectSwapAgain(_ swap: GemSwapAgain) {
         onHeaderAction?(.swap(fromAssetId: swap.fromAssetId, toAssetId: swap.toAssetId))
+    }
+
+    func onSelectSupport(_ attachment: SupportAttachment) {
+        onSupport?(attachment)
     }
 
     func onSelectShare() {

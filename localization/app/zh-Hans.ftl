@@ -212,6 +212,7 @@ settings_appearance_dark = 深色
 support_state_empty_title = 需要什么帮助？
 support_state_empty_description = 有任何问题都可以问我们。我们随时提供帮助。
 support_message_placeholder = 消息
+support_transaction_draft = 我需要这笔交易的帮助。
 
 # Errors
 

@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.gemwallet.android.domains.asset.chain
 import com.gemwallet.android.ext.toChain
+import com.gemwallet.android.ext.toPrimitives
 import com.gemwallet.android.features.transactions.presents.transaction.components.TransactionSwapProgressItem
 import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.buttons.MainActionButton
@@ -68,6 +69,12 @@ internal fun TransactionScene(title: String, sections: List<GemGroup>, headerAct
                         )
 
                         is GemTransactionDetailRow.SwapProgress -> TransactionSwapProgressItem(row.progress)
+
+                        is GemTransactionDetailRow.Support -> GemListRowView(
+                            row = row.row,
+                            listPosition = position,
+                            onSelect = { onAction(TransactionAction.OpenSupport(row.attachment.toPrimitives())) },
+                        )
 
                         is GemTransactionDetailRow.Row -> GemListRowView(
                             row = row.row,

@@ -23,14 +23,14 @@ class SupportMessagesCoordinatorTest {
         val delivered = CompletableDeferred<Unit>()
         var finished = false
         val supportService = mockk<GemSupportServiceInterface> {
-            coEvery { sendText(any()) } coAnswers {
+            coEvery { sendText(any(), any()) } coAnswers {
                 delivered.await()
                 finished = true
             }
         }
         val coordinator = SupportMessagesCoordinator(supportService, TestScope(testScheduler))
 
-        val chat = launch(start = CoroutineStart.UNDISPATCHED) { coordinator.sendText("My swap is stuck") }
+        val chat = launch(start = CoroutineStart.UNDISPATCHED) { coordinator.sendText("My swap is stuck", null) }
         chat.cancel()
         delivered.complete(Unit)
         advanceUntilIdle()

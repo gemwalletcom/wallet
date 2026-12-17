@@ -81,6 +81,7 @@ public final class GemSupportServiceMock: GemSupportServiceProtocol, @unchecked 
 
     public private(set) var refreshedMessageIds: [[String]] = []
     public private(set) var sentTexts: [String] = []
+    public private(set) var sentAttachments: [Gemstone.SupportAttachment?] = []
     public private(set) var retriedMessageIds: [String] = []
     public private(set) var requestedImageUrls: [String] = []
     public private(set) var recoveredInterrupted = 0
@@ -119,8 +120,9 @@ public final class GemSupportServiceMock: GemSupportServiceProtocol, @unchecked 
         }
     }
 
-    public func sendText(content: String) async throws {
+    public func sendText(content: String, attachment: Gemstone.SupportAttachment?) async throws {
         sentTexts.append(content)
+        sentAttachments.append(attachment)
         if let sendError {
             throw sendError
         }

@@ -62,6 +62,7 @@ struct WalletNavigationStack: View {
                     onHeaderAction: onHeaderAction,
                     onAddContact: { present(.addContact($0)) },
                     onSelectAddress: { present(.addressDetails($0)) },
+                    onSupport: { present(.support(attachment: $0)) },
                 ))
             }
             .navigationDestination(keyedBy: Scenes.Collectible.self, in: wallet.id) {

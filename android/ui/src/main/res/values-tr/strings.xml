@@ -185,6 +185,7 @@
   <string name="support_state_empty_title">Size nasıl yardımcı olabiliriz?</string>
   <string name="support_state_empty_description">Bize her şeyi sorabilirsiniz. Yardım için buradayız.</string>
   <string name="support_message_placeholder">Mesaj</string>
+  <string name="support_transaction_draft">Bu işlemle ilgili yardıma ihtiyacım var.</string>
   <string name="errors_validation">Doğrulama Hatası: %1$s</string>
   <string name="errors_create_wallet">Cüzdan Oluşturma Hatası: %1$s</string>
   <string name="errors_invalid_address_name">Geçersiz adres veya ad</string>

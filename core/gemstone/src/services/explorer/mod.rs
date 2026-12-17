@@ -4,7 +4,7 @@ pub(crate) mod testkit;
 use std::sync::Arc;
 
 use block_explorers::{BlockExplorer, ExplorerInput, get_block_explorer, get_block_explorers, swap_explorer};
-use primitives::{AssetId, BlockExplorerLink, Chain, SwapProvider};
+use primitives::{AssetId, BlockExplorerLink, Chain, SwapProvider, Transaction};
 
 use crate::services::error::GemServiceError;
 use crate::services::preferences::GemPreferencesService;
@@ -53,6 +53,16 @@ impl GemExplorerService {
                 link(explorer.as_ref(), explorer.get_tx_url(&hash))
             }
         }
+    }
+
+    pub fn transaction_link(&self, transaction: &Transaction) -> BlockExplorerLink {
+        self.get_transaction_link(
+            transaction.asset_id.chain,
+            transaction.hash().to_string(),
+            transaction.swap_metadata().and_then(|metadata| metadata.swap_provider()),
+            Some(transaction.to.clone()),
+            transaction.memo.clone(),
+        )
     }
 
     pub fn get_nft_url(&self, chain: Chain, contract_address: String, token_id: String) -> Option<BlockExplorerLink> {

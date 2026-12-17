@@ -49,7 +49,12 @@ public struct SupportChatScene: View {
         .bindQuery(model.query)
         .background(Colors.grayBackground.ignoresSafeArea())
         .safeAreaView(edge: .bottom) {
-            SupportMessageInputBar(model: model.inputBarModel)
+            VStack(spacing: .zero) {
+                if let row = model.shownAttachment?.row {
+                    SupportAttachmentView(row: row, onRemove: model.onRemoveAttachment)
+                }
+                SupportMessageInputBar(model: model.inputBarModel)
+            }
         }
         .navigationTitle(model.title)
         .navigationBarTitleDisplayMode(.inline)

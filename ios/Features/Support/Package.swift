@@ -59,6 +59,7 @@ let package = Package(
                 "Support",
                 "SupportTestKit",
                 "Primitives",
+                "Localization",
                 .product(name: "GemstoneServices", package: "GemstoneServices"),
                 .product(name: "GemstonePrimitivesTestKit", package: "GemstonePrimitives"),
                 .product(name: "PrimitivesTestKit", package: "Primitives"),

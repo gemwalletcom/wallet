@@ -212,6 +212,7 @@ settings_appearance_dark = Tối
 support_state_empty_title = Chúng tôi có thể giúp gì cho bạn?
 support_state_empty_description = Hãy hỏi chúng tôi bất cứ điều gì. Chúng tôi luôn sẵn sàng hỗ trợ bạn.
 support_message_placeholder = Tin nhắn
+support_transaction_draft = Tôi cần hỗ trợ về giao dịch này.
 
 # Errors
 

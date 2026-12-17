@@ -706,6 +706,14 @@ fun com.wallet.core.primitives.StakeProviderType.toGem(): uniffi.gemstone.StakeP
     com.wallet.core.primitives.StakeProviderType.Earn -> uniffi.gemstone.StakeProviderType.EARN
 }
 
+fun uniffi.gemstone.SupportAttachment.toPrimitives(): com.wallet.core.primitives.SupportAttachment = when (this) {
+    is uniffi.gemstone.SupportAttachment.Transaction -> com.wallet.core.primitives.SupportAttachment.Transaction(v1.toPrimitives())
+}
+
+fun com.wallet.core.primitives.SupportAttachment.toGem(): uniffi.gemstone.SupportAttachment = when (this) {
+    is com.wallet.core.primitives.SupportAttachment.Transaction -> uniffi.gemstone.SupportAttachment.Transaction(data.toGem())
+}
+
 fun uniffi.gemstone.SupportMessageSender.toPrimitives(): com.wallet.core.primitives.SupportMessageSender = when (this) {
     is uniffi.gemstone.SupportMessageSender.User -> com.wallet.core.primitives.SupportMessageSender.User
     is uniffi.gemstone.SupportMessageSender.Agent -> com.wallet.core.primitives.SupportMessageSender.Agent(v1.toPrimitives())

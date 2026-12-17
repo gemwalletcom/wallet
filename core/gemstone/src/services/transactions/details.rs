@@ -23,13 +23,7 @@ impl GemTransactionDetailsService {
     pub fn detail_rows(&self, transaction: TransactionExtended, wallet_type: WalletType) -> GemTransactionDetailRows {
         let chain = transaction.transaction.asset_id.chain;
         let participant = rules::participant(&transaction, |address| self.explorer.get_address_url(chain, address.to_string()));
-        let explorer = self.explorer.get_transaction_link(
-            chain,
-            transaction.transaction.hash().to_string(),
-            transaction.transaction.swap_metadata().and_then(|metadata| metadata.swap_provider()),
-            Some(transaction.transaction.to.clone()),
-            transaction.transaction.memo.clone(),
-        );
+        let explorer = self.explorer.transaction_link(&transaction.transaction);
         rules::detail_rows(&transaction, wallet_type, participant, explorer, self.preferences.get_currency())
     }
 }

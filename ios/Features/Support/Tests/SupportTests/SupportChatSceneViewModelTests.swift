@@ -6,6 +6,7 @@ import enum Gemstone.GemErrorText
 import struct Gemstone.GemPushState
 import GemstonePrimitivesTestKit
 import GemstoneServices
+import Localization
 import Primitives
 import PrimitivesComponents
 import PrimitivesTestKit
@@ -26,6 +27,23 @@ struct SupportChatSceneViewModelTests {
 
         #expect(service.enableNotificationsCalls == 1)
         #expect(model.isPresentingAlertMessage?.message == GemErrorText.networkOffline.text)
+    }
+
+    @Test
+    func anAttachedTransactionGoesWithTheFirstMessageOnly() async {
+        let service = GemSupportServiceMock()
+        let attachment = SupportAttachment.transaction(.mock())
+        let model = SupportChatSceneViewModel.mock(service: service, attachment: attachment)
+
+        #expect(model.inputBarModel.text == Localized.Support.transactionDraft)
+        #expect(model.shownAttachment != nil)
+
+        await model.sendText("Help")
+        await model.sendText("Thanks")
+
+        #expect(service.sentAttachments == [attachment.toGem(), nil])
+        #expect(model.shownAttachment == nil)
+        #expect(SupportChatSceneViewModel.mock().inputBarModel.text.isEmpty)
     }
 
     @Test

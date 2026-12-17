@@ -9,7 +9,7 @@ flowchart LR
     D -- no --> G[Marked failed] --> H[Retry a text]
 ```
 
-1. The user opens Support in Settings.
+1. The user opens Support in Settings, or from a Failed, Reverted or Refunded transaction, where the transaction is attached above the message field and can be removed.
 2. The user writes a message or attaches a photo; it appears at once, then as sent.
 3. Messages are grouped by day, with a typing indicator while an agent writes.
 4. A reply arrives, and a support push opens the chat.

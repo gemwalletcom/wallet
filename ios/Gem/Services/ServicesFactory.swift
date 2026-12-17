@@ -188,6 +188,7 @@ struct ServicesFactory {
             files: gemstoneFileStore,
             provider: nativeProvider,
             notifications: notificationsService,
+            explorer: explorerService,
         )
         let inAppNotificationService = Gemstone.GemNotificationService(
             api: deviceApiClient,
