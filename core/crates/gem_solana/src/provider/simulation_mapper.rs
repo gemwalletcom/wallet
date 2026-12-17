@@ -150,6 +150,8 @@ mod tests {
                 post_token_balances: Some(vec![TokenBalance::mock(SOLANA_USDC_TOKEN_ID, "wallet", 1_000_000)]),
                 units_consumed: None,
                 accounts: None,
+                loaded_addresses: None,
+                fee: None,
             },
         );
 
@@ -270,6 +272,8 @@ mod tests {
                     post_token_balances: None,
                     units_consumed: None,
                     accounts: Some(vec![account]),
+                    loaded_addresses: None,
+                    fee: None,
                 },
             )
             .warnings
@@ -297,6 +301,8 @@ mod tests {
                 post_token_balances: None,
                 units_consumed: None,
                 accounts: None,
+                loaded_addresses: None,
+                fee: None,
             },
         );
 

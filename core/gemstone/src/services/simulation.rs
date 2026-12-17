@@ -142,7 +142,13 @@ impl GemSimulationService {
     }
 
     async fn simulate_chain_transaction(&self, chain: Chain, input: SimulationInput) -> Result<SimulationResult, GemstoneError> {
-        Ok(self.chain_simulation(chain)?.simulate_transaction(input).await?)
+        let provider = self.chain_simulation(chain)?;
+        let grants_authority = provider.grants_authority(&input.encoded_transaction);
+        let simulation = provider.simulate_transaction(input).await;
+        if grants_authority && !simulation.as_ref().is_ok_and(SimulationResult::is_verified) {
+            return Ok(SimulationResult::new(vec![SimulationWarning::account_control_change()], vec![]));
+        }
+        Ok(simulation?)
     }
 
     fn ethereum_provider(&self, chain: Chain) -> Result<EthereumProvider<AlienClient>, GemstoneError> {
@@ -409,6 +415,8 @@ mod tests {
     use crate::services::assets::rules::default_asset_basic;
     use crate::services::node::GemNodeService;
     use crate::testkit::{TestAlienProvider, mock_wc_ethereum_transaction};
+    use gem_encoding::encode_base64;
+    use gem_solana::{AccountMeta, Instruction, Pubkey, TransactionBuilder, instructions::program_ids::token_program};
     use num_bigint::BigInt;
     use primitives::testkit::signer_mock::{TEST_EVM_SENDER, TEST_SOLANA_SENDER};
     use primitives::{AddressType, Asset, AssetId, AssetProperties, AssetScore, AssetType, SimulationPayloadFieldDisplay, SimulationWarningApproval};
@@ -748,6 +756,36 @@ mod tests {
             assert_eq!(result, SimulationResult::default());
             assert!(!provider.requested_paths().is_empty());
         });
+    }
+
+    #[test]
+    fn test_a_transaction_that_grants_authority_is_stopped_when_its_simulation_cannot_confirm_it() {
+        let wallet = Pubkey::from_base58(TEST_SOLANA_SENDER).unwrap();
+        let request = |discriminant: u8| {
+            let mut builder = TransactionBuilder::new(wallet, [7; 32]);
+            builder.add_instruction(Instruction {
+                program_id: token_program(),
+                accounts: vec![AccountMeta::new_writable(Pubkey::new([2; 32])), AccountMeta::new_writable(Pubkey::new([3; 32])), AccountMeta::new_signer(wallet)],
+                data: [vec![discriminant], vec![1; 8]].concat(),
+            });
+            serde_json::json!({ "transaction": encode_base64(&builder.build().unwrap().serialize().unwrap()) }).to_string()
+        };
+        let (transfer, approve) = (request(3), request(4));
+        let failed = r#"{"jsonrpc":"2.0","id":1,"result":{"value":{"err":"AccountNotFound"}}}"#;
+
+        for (data, is_stopped) in [(transfer, false), (approve, true)] {
+            for provider in [TestAlienProvider::offline(), TestAlienProvider::with_json(200, failed)] {
+                let service = GemSimulationService::new(Arc::new(provider), Arc::new(GemNodeService::mock()));
+                let transaction_type = WalletConnectTransactionType::Solana {
+                    output_type: primitives::TransferDataOutputType::EncodedTransaction,
+                };
+
+                let result = futures::executor::block_on(service.simulate_send_transaction(Chain::Solana, transaction_type, data.clone(), TEST_SOLANA_SENDER)).unwrap();
+
+                assert_eq!(result.warnings == vec![SimulationWarning::account_control_change()], is_stopped);
+                assert_eq!(result.has_critical_warning(), is_stopped);
+            }
+        }
     }
 
     #[test]
