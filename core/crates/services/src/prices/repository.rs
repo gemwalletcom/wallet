@@ -54,7 +54,6 @@ pub(crate) trait Repository: Send + Sync {
     async fn add_price_alerts(&self, device_id: String, price_alerts: PriceAlerts) -> Result<usize, DatabaseError>;
     async fn delete_price_alerts(&self, device_id: String, ids: Vec<String>) -> Result<usize, DatabaseError>;
     async fn get_price_alerts_counts(&self) -> Result<Vec<(AssetId, PriceAlertNotificationType, i64)>, DatabaseError>;
-    async fn get_price_alerts_devices_count(&self) -> Result<i64, DatabaseError>;
     async fn update_notified_price_alerts(&self, rules: PriceAlertRules, notified_before: DateTime, now: DateTime, price_max_age: Duration) -> Result<Vec<PriceAlertNotification>, DatabaseError>;
 }
 
@@ -288,10 +287,6 @@ impl Repository for PostgresRepository {
 
     async fn get_price_alerts_counts(&self) -> Result<Vec<(AssetId, PriceAlertNotificationType, i64)>, DatabaseError> {
         self.database.run(PriceAlertsRepository::get_price_alerts_counts).await
-    }
-
-    async fn get_price_alerts_devices_count(&self) -> Result<i64, DatabaseError> {
-        self.database.run(PriceAlertsRepository::get_price_alerts_devices_count).await
     }
 
     async fn update_notified_price_alerts(&self, rules: PriceAlertRules, notified_before: DateTime, now: DateTime, price_max_age: Duration) -> Result<Vec<PriceAlertNotification>, DatabaseError> {

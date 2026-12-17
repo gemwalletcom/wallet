@@ -40,9 +40,7 @@ impl PriceAlertSender {
         let price_alert_notifications = self.price_alert_client.get_devices_to_alert(rules, primary_price_max_age).await?;
         let notifications = self.price_alert_client.get_notifications_for_price_alerts(price_alert_notifications);
         self.stream_producer.publish_notifications_price_alerts(NotificationsPayload::new(notifications.clone())).await?;
-        let alerts = self.price_alert_client.get_price_alerts_counts().await?;
-        let devices = self.price_alert_client.get_price_alerts_devices_count().await?;
-        self.metrics.record_price_alerts(alerts, devices);
+        self.metrics.record_price_alerts(self.price_alert_client.get_price_alerts_counts().await?);
         Ok(notifications.len())
     }
 }

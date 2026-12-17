@@ -213,10 +213,6 @@ impl Repository for MemoryPricesRepository {
         Ok(vec![])
     }
 
-    async fn get_price_alerts_devices_count(&self) -> Result<i64, DatabaseError> {
-        Ok(0)
-    }
-
     async fn update_notified_price_alerts(&self, _rules: PriceAlertRules, _notified_before: DateTime, _now: DateTime, _price_max_age: Duration) -> Result<Vec<PriceAlertNotification>, DatabaseError> {
         Ok(vec![])
     }

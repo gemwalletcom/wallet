@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
-use diesel::dsl::{count, count_star};
+use diesel::dsl::count_star;
 use diesel::prelude::*;
 use primitives::{AssetId, DateTime, Device, DevicePriceAlert, PriceAlert, PriceAlertNotificationType, PriceAlerts, PriceData};
 
@@ -36,7 +36,6 @@ pub trait PriceAlertsRepository {
     fn get_price_alerts_for_device_id(&mut self, device_id: &str, asset_id: Option<&AssetId>) -> Result<Vec<DevicePriceAlert>, DatabaseError>;
     fn get_price_alerts_count_for_device_id(&mut self, device_id: i32) -> Result<i64, DatabaseError>;
     fn get_price_alerts_counts(&mut self) -> Result<Vec<(AssetId, PriceAlertNotificationType, i64)>, DatabaseError>;
-    fn get_price_alerts_devices_count(&mut self) -> Result<i64, DatabaseError>;
     fn add_price_alerts(&mut self, device_id: &str, price_alerts: PriceAlerts) -> Result<usize, DatabaseError>;
     fn delete_price_alerts(&mut self, device_id: &str, ids: Vec<String>) -> Result<usize, DatabaseError>;
     fn update_price_alerts(&mut self, filters: Vec<PriceAlertFilter>, updates: Vec<PriceAlertUpdate>) -> Result<usize, DatabaseError>;
@@ -104,11 +103,6 @@ impl PriceAlertsRepository for DatabaseClient {
             .collect())
     }
 
-    fn get_price_alerts_devices_count(&mut self) -> Result<i64, DatabaseError> {
-        use crate::schema::price_alerts::dsl::*;
-        Ok(price_alerts.select(count(device_id).aggregate_distinct()).get_result(&mut self.connection)?)
-    }
-
     fn add_price_alerts(&mut self, device_id_value: &str, values: PriceAlerts) -> Result<usize, DatabaseError> {
         let device = device_row(self, device_id_value).or_not_found(device_id_value.to_string())?;
         let rows = values.into_iter().map(|x| PriceAlertRow::new_price_alert(x, device.id)).collect::<Vec<_>>();
@@ -151,12 +145,11 @@ mod database_integration_tests {
     async fn test_get_price_alerts_counts_groups_by_notification_type() {
         let asset_id = AssetId::from_token(Chain::Ethereum, "0xpricealertstest");
         let added = asset_id.clone();
-        let (devices_before, counts, devices_after) = Database::mock()
+        let counts = Database::mock()
             .run(move |client| -> Result<_, DatabaseError> {
                 client.add_chains(vec![Chain::Ethereum])?;
                 client.add_assets(vec![Asset::new(added.clone(), "Price Alerts Test".to_string(), "PAT".to_string(), 18, AssetType::ERC20).as_basic_primitive()])?;
                 client.set_fiat_rates(FiatRateProvider::Coingecko, vec![FiatRate { symbol: Currency::USD, rate: 1.0 }])?;
-                let devices_before = client.get_price_alerts_devices_count()?;
                 client.add_device(Device {
                     id: "price-alerts-first".to_string(),
                     ..Device::mock()
@@ -175,7 +168,7 @@ mod database_integration_tests {
                     ],
                 )?;
                 client.add_price_alerts("price-alerts-second", vec![PriceAlert::new_auto(added.clone(), Currency::USD)])?;
-                Ok((devices_before, client.get_price_alerts_counts()?, client.get_price_alerts_devices_count()?))
+                client.get_price_alerts_counts()
             })
             .await
             .unwrap();
@@ -189,6 +182,5 @@ mod database_integration_tests {
             by_type,
             HashMap::from([(PriceAlertNotificationType::Auto, 2), (PriceAlertNotificationType::Price, 2), (PriceAlertNotificationType::PricePercentChange, 1)])
         );
-        assert_eq!(devices_after - devices_before, 2);
     }
 }

@@ -43,10 +43,6 @@ impl PriceAlertClient {
         Ok(counts)
     }
 
-    pub async fn get_price_alerts_devices_count(&self) -> Result<i64, Box<dyn Error + Send + Sync>> {
-        Ok(self.repository.get_price_alerts_devices_count().await?)
-    }
-
     pub async fn get_devices_to_alert(&self, rules: PriceAlertRules, primary_price_max_age: Duration) -> Result<Vec<PriceAlertNotification>, Box<dyn Error + Send + Sync>> {
         let now = DateTime::now();
         let notified_before = now - rules.notification_cooldown;

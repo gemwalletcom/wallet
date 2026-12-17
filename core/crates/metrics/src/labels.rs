@@ -52,10 +52,6 @@ impl<'a> LabelEncoder<'a> {
     }
 }
 
-impl LabelSet for () {
-    fn encode(&self, _encoder: &mut LabelEncoder<'_>) {}
-}
-
 impl LabelValue for str {
     fn encode(&self, out: &mut String) {
         let mut start = 0;
