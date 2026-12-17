@@ -5,11 +5,12 @@ use tokio::time::Instant;
 
 use super::failure_tracker::FailureTracker;
 use crate::config::{FailureTriggerConfig, Url};
+use crate::failure_reason::FailureReason;
 
 struct RequestFailureState {
     active_url: Url,
     tracker: FailureTracker,
-    pending: bool,
+    pending: Option<FailureReason>,
 }
 
 struct RequestFailureSignalInner {
@@ -31,36 +32,29 @@ impl RequestFailureSignal {
                 state: Mutex::new(RequestFailureState {
                     active_url,
                     tracker: FailureTracker::default(),
-                    pending: false,
+                    pending: None,
                 }),
                 notify: Notify::new(),
             }),
         }
     }
 
-    pub(super) fn report(&self, url: &Url, failed: bool) {
-        let should_notify = {
+    pub(super) fn report(&self, url: &Url, failure: Option<FailureReason>) {
+        {
             let mut state = self.state();
-            if state.active_url != *url {
+            if state.active_url != *url || !state.tracker.record(failure.is_some(), Instant::now(), &self.inner.config) {
                 return;
             }
-            if state.tracker.record(failed, Instant::now(), &self.inner.config) {
-                state.pending = true;
-                true
-            } else {
-                false
-            }
-        };
-        if should_notify {
-            self.inner.notify.notify_one();
+            state.pending = failure;
         }
+        self.inner.notify.notify_one();
     }
 
-    pub(super) async fn wait(&self) -> Url {
+    pub(super) async fn wait(&self) -> (Url, FailureReason) {
         loop {
             let notified = self.inner.notify.notified();
-            if let Some(url) = self.take_pending() {
-                return url;
+            if let Some(pending) = self.take_pending() {
+                return pending;
             }
             notified.await;
         }
@@ -74,20 +68,17 @@ impl RequestFailureSignal {
         } else {
             state.tracker.clear_samples();
         }
-        state.pending = false;
+        state.pending = None;
     }
 
     fn state(&self) -> MutexGuard<'_, RequestFailureState> {
         self.inner.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    fn take_pending(&self) -> Option<Url> {
+    fn take_pending(&self) -> Option<(Url, FailureReason)> {
         let mut state = self.state();
-        if !state.pending {
-            return None;
-        }
-        state.pending = false;
-        Some(state.active_url.clone())
+        let reason = state.pending.take()?;
+        Some((state.active_url.clone(), reason))
     }
 }
 
@@ -108,24 +99,44 @@ mod tests {
             },
         );
 
-        signal.report(&fallback, true);
-        signal.report(&fallback, true);
-        assert!(!signal.state().pending);
+        signal.report(&fallback, Some(FailureReason::Timeout));
+        signal.report(&fallback, Some(FailureReason::Timeout));
+        assert!(signal.state().pending.is_none());
 
-        signal.report(&first, true);
+        signal.report(&first, Some(FailureReason::Timeout));
         signal.check_completed(&first);
-        signal.report(&first, true);
-        assert!(!signal.state().pending);
-        signal.report(&first, true);
-        assert_eq!(signal.wait().await, first);
+        signal.report(&first, Some(FailureReason::Timeout));
+        assert!(signal.state().pending.is_none());
+        signal.report(&first, Some(FailureReason::Timeout));
+        assert_eq!(signal.wait().await, (first.clone(), FailureReason::Timeout));
 
         signal.check_completed(&fallback);
-        signal.report(&first, true);
-        signal.report(&first, true);
-        assert!(!signal.state().pending);
+        signal.report(&first, Some(FailureReason::Timeout));
+        signal.report(&first, Some(FailureReason::Timeout));
+        assert!(signal.state().pending.is_none());
 
-        signal.report(&fallback, true);
-        signal.report(&fallback, true);
-        assert_eq!(signal.wait().await, fallback);
+        signal.report(&fallback, Some(FailureReason::Timeout));
+        signal.report(&fallback, Some(FailureReason::Timeout));
+        assert_eq!(signal.wait().await, (fallback, FailureReason::Timeout));
+    }
+
+    #[tokio::test]
+    async fn test_trigger_carries_the_failure_that_tripped_it() {
+        let url = Url::mock("https://slow");
+        let signal = RequestFailureSignal::new(
+            url.clone(),
+            FailureTriggerConfig {
+                failures: 2,
+                rate: 100,
+                ..FailureTriggerConfig::mock()
+            },
+        );
+
+        signal.report(&url, Some(FailureReason::Timeout));
+        signal.report(&url, None);
+        signal.report(&url, Some(FailureReason::Timeout));
+        assert!(signal.state().pending.is_none());
+        signal.report(&url, Some(FailureReason::Slow));
+        assert_eq!(signal.wait().await, (url, FailureReason::Slow));
     }
 }

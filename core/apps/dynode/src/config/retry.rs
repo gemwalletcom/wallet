@@ -30,6 +30,17 @@ impl<'a> From<&'a Value> for ErrorBody<'a> {
     }
 }
 
+impl<'a> ErrorBody<'a> {
+    pub fn calls(body: &'a Value) -> impl Iterator<Item = Self> {
+        match body {
+            Value::Array(calls) => calls.as_slice(),
+            body => slice::from_ref(body),
+        }
+        .iter()
+        .map(Self::from)
+    }
+}
+
 impl ErrorMatcherConfig {
     pub fn matches(&self, status: u16, error: &ErrorBody) -> bool {
         if self.status.is_some_and(|expected| expected != status) || self.cause.as_deref().is_some_and(|cause| error.cause != Some(cause)) {
@@ -78,11 +89,7 @@ impl RetryConfig {
 
     pub fn retries(&self, status: u16, body: &[u8]) -> bool {
         let body = serde_json::from_slice::<Value>(body).unwrap_or_default();
-        let calls = match &body {
-            Value::Array(calls) => calls.as_slice(),
-            body => slice::from_ref(body),
-        };
-        self.matches_error(status, &ErrorBody::default()) || calls.iter().map(ErrorBody::from).any(|error| !self.ignores(status, &error) && self.matches_error(status, &error))
+        self.matches_error(status, &ErrorBody::default()) || ErrorBody::calls(&body).any(|error| !self.ignores(status, &error) && self.matches_error(status, &error))
     }
 
     pub fn ignores(&self, status: u16, error: &ErrorBody) -> bool {

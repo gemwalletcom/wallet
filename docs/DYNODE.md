@@ -129,6 +129,45 @@ Dynode monitoring keeps one active RPC URL per chain and moves traffic between c
 - Switching is atomic: the selected URL is installed only if the active URL has not changed since the monitoring cycle started.
 - Request retries and monitoring are separate. Retries select an upstream for one request; monitoring changes the active URL shared by later requests.
 
+### Request retries
+
+Each request is retried on its own; requests sent alongside it are not resent. The server's `request.timeout` bounds the whole request, retries included.
+
+```mermaid
+flowchart TD
+    Send["Send to the active URL"] --> Result{"Result"}
+    Result -->|"Transport error, or no answer within the chain's request.timeout"| Left{"URLs left within retry.attempts?"}
+    Result -->|Response| Match{"Matches retry.errors?"}
+    Match -->|No| Return["Return it, however slow; counts as a success"]
+    Match -->|Yes| Left
+    Left -->|Yes| Next["Resend it alone to the next URL"] --> Result
+    Left -->|No| Fail["Return the last error"]
+```
+
+### Hedged reads
+
+A chain or override with `request.hedge` sends a read to the next planned URL when the first has not answered within that time, and returns the first success: a 2xx answer with no JSON `error` and no gRPC error status. Any other answer from the next URL waits for the first one, and is returned only if that fails too. A request is hedged at most once, needs `retry` enabled, and the hedge is one of its `retry.attempts`. Broadcasts, and batches holding one, are never hedged; a write the broadcast classifier does not know is hedged like a read, so `hedge` belongs only where requests are reads.
+
+```yaml
+- chain: sui
+  request:
+    hedge: 1s
+```
+
+```mermaid
+sequenceDiagram
+    participant Dynode
+    participant Active as Active URL
+    participant Next as Next URL
+    Dynode->>Active: Read
+    Note over Dynode: No answer within request.hedge
+    Dynode->>Next: Same read, a retry with reason slow
+    Next-->>Dynode: Answer
+    Note over Dynode: Return it, cancel the active read, count it as slow
+```
+
+A read the active URL loses counts toward the [failure trigger](#failure-triggered-checks), whose switch then reads `slow_requests`. A scheduled check judges only the status request, so it can return to a URL that is slow only on reads.
+
 ### Failure-triggered checks
 
 Dynode also starts a monitoring cycle when the active URL reaches either configured threshold:
@@ -138,7 +177,7 @@ Dynode also starts a monitoring cycle when the active URL reaches either configu
 
 The failing requests are the evidence, so that cycle does not re-observe the active URL: it moves to the first other URL whose status is usable, and keeps the active URL only when none is.
 
-Transport errors always count. Responses count when any `retry.errors` rule matches. Each rule has an optional HTTP `status` and an optional `message` substring matched case-insensitively against JSON `error` or `error.message`. When both are configured, both must match; a message-only rule applies at any HTTP status. After status-only rules, a response matching a `retry.ignore` rule never counts: a contract writes its own revert text, so a revert reading "rate limit" is the contract's answer, not the node's. Empty rules and blank message patterns never match. Cache hits and fallback attempts do not count. The window also acts as the cooldown between triggered checks for the active URL.
+Transport errors always count, and so does a read the active URL loses to a hedge. Responses count when any `retry.errors` rule matches. Each rule has an optional HTTP `status` and an optional `message` substring matched case-insensitively against JSON `error` or `error.message`. When both are configured, both must match; a message-only rule applies at any HTTP status. After status-only rules, a response matching a `retry.ignore` rule never counts: a contract writes its own revert text, so a revert reading "rate limit" is the contract's answer, not the node's. Empty rules and blank message patterns never match. Cache hits and fallback attempts do not count. The window also acts as the cooldown between triggered checks for the active URL.
 
 ```yaml
 retry:
@@ -228,11 +267,11 @@ This matters for authenticated endpoints where `/v1/key` and `/v1/key/` can have
 
 Each observed URL publishes its last check success, sync state, latest and current block, check latency, and check timestamp. A cycle counter distinguishes `scheduled` checks from `failure_trigger` checks.
 
-Node-switch metrics use the same stable reasons as request retries: `status=<code>`, `timeout`, `connect_error`, `transport`, `response_body`, `response_decode`, `invalid_rpc_batch`, and the uncategorized fallback `request_error`. A switch made because live requests failed uses `request_failures`. Malformed non-2xx JSON-RPC responses retain their HTTP status in retry metrics; malformed 2xx responses use `response_decode` or `invalid_rpc_batch`. Parsing failures remain retryable, and retry limits and routing are unchanged.
+Node-switch metrics use the same stable reasons as request retries: `status=<code>`, `timeout`, `connect_error`, `transport`, `response_body`, `response_decode`, `invalid_rpc_batch`, and the uncategorized fallback `request_error`. A switch made because live requests failed uses `request_failures`, or `slow_requests` when the request that tripped it lost a hedge, which retries record as `slow`. Upstream latency and request counts leave out reads lost to a hedge; `slow` failovers count them. Malformed non-2xx JSON-RPC responses retain their HTTP status in retry metrics; malformed 2xx responses use `response_decode` or `invalid_rpc_batch`. Parsing failures remain retryable, and retry limits and routing are unchanged.
 
-`Upstream error` logs include the request ID, chain, remote hostname, HTTP method, RPC methods or HTTP path, stable reason, latency, and a safe error detail. Decode details contain only HTTP status, parser category, line, and column; batch details contain only HTTP status and a bounded validation reason. Transport details identify the transport or response-body stage. Raw exceptions, keyed upstream URLs, and response bodies are excluded. Monitoring error logs retain their bounded type (`upstream`, `request`, or `request_failures`) and provider message; raw provider errors are never Prometheus labels.
+`Upstream error` logs include the request ID, chain, remote hostname, HTTP method, RPC methods or HTTP path, stable reason, latency, and a safe error detail. Decode details contain only HTTP status, parser category, line, and column; batch details contain only HTTP status and a bounded validation reason. Transport details identify the transport or response-body stage. Raw exceptions, keyed upstream URLs, and response bodies are excluded. Monitoring error logs retain their bounded type (`upstream`, `request`, `request_failures` or `slow_requests`) and provider message; raw provider errors are never Prometheus labels.
 
-Each `Retry attempt` log records `original_host` (the first selected upstream), `failed_host` (the preceding failed upstream), `remote_host` (the selected fallback), the attempt number, and the preceding failure reason. Hosts come from the resolved endpoint after method/path overrides and exclude URL credentials, paths, and query strings; `unknown` means URL resolution did not yield a hostname. The fallback-host chart displays the original host and each failed-host → fallback-host transition, grouped by attempt and reason. It measures retry attempts per minute, not unique requests or successful recoveries. Older logs remain visible with missing host context marked `unknown`.
+Each `Retry attempt` log records `original_host` (the first selected upstream), `failed_host` (the preceding failed upstream, or on a hedge the slow one), `remote_host` (the selected fallback), the attempt number, and the preceding failure reason. Hosts come from the resolved endpoint after method/path overrides and exclude URL credentials, paths, and query strings; `unknown` means URL resolution did not yield a hostname. The fallback-host chart displays the original host and each failed-host → fallback-host transition, grouped by attempt and reason. It measures retry attempts per minute, not unique requests or successful recoveries. Older logs remain visible with missing host context marked `unknown`.
 
 ### Code map
 
@@ -242,5 +281,7 @@ Each `Retry attempt` log records `original_host` (the first selected upstream), 
 - [Node observer](../core/apps/dynode/src/monitoring/node_observer.rs): creates one chain-provider observation.
 - [Selection policy](../core/apps/dynode/src/monitoring/selection.rs): applies configured priority and recovery behavior.
 - [Telemetry](../core/apps/dynode/src/monitoring/telemetry.rs): records observations and switch outcomes.
-- [Node service](../core/apps/dynode/src/node_service.rs): routes requests through the active URL and handles per-request retries.
+- [Node service](../core/apps/dynode/src/node_service.rs): routes requests through the active URL and handles per-request retries and hedges.
+- [Attempts](../core/apps/dynode/src/attempts.rs): runs a request's attempts and says when to hedge.
+- [Throttle](../core/apps/dynode/src/throttle.rs): paces a route's endpoints to its `rate`.
 - [URL construction](../core/crates/gem_client/src/query.rs): joins base endpoints and request paths.

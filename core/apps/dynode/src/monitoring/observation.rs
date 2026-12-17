@@ -4,6 +4,7 @@ use primitives::NodeStatusState;
 
 use super::switch_reason::NodeMonitorError;
 use crate::config::Url;
+use crate::failure_reason::FailureReason;
 
 #[derive(Debug)]
 pub(crate) struct NodeStatusObservation {
@@ -23,8 +24,8 @@ impl NodeStatusObservation {
         }
     }
 
-    pub(super) fn request_failures(url: Url) -> Self {
-        Self::new(url, NodeStatusState::error("requests failing"), Duration::ZERO).with_monitor_error(NodeMonitorError::RequestFailures)
+    pub(super) fn request_failures(url: Url, reason: FailureReason) -> Self {
+        Self::new(url, NodeStatusState::error(reason.to_string()), Duration::ZERO).with_monitor_error(NodeMonitorError::from_request_failure(reason))
     }
 
     pub(super) fn with_monitor_error(self, monitor_error: NodeMonitorError) -> Self {

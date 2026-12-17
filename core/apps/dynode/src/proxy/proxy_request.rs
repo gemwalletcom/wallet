@@ -102,12 +102,22 @@ impl ProxyRequest {
     }
 
     pub(crate) fn is_broadcast(&self, providers: &BroadcastProviders) -> bool {
-        let request = match self.request_type() {
-            RequestType::JsonRpc(JsonRpcRequest::Single(call)) => ChainRequest::new(ChainRequestProtocol::JsonRpc, &call.method, &self.path, &self.body),
-            RequestType::Regular { .. } => ChainRequest::new(ChainRequestProtocol::Http, self.method.as_str(), &self.path, &self.body),
-            RequestType::JsonRpc(JsonRpcRequest::Batch(_)) => return false,
-        };
-        providers.classify_request(self.chain, request) == ChainRequestType::Broadcast
+        match self.request_type() {
+            RequestType::JsonRpc(JsonRpcRequest::Single(call)) => self.is_broadcast_method(providers, ChainRequestProtocol::JsonRpc, &call.method),
+            RequestType::Regular { .. } => self.is_broadcast_method(providers, ChainRequestProtocol::Http, self.method.as_str()),
+            RequestType::JsonRpc(JsonRpcRequest::Batch(_)) => false,
+        }
+    }
+
+    pub(crate) fn is_read(&self, providers: &BroadcastProviders) -> bool {
+        match self.request_type() {
+            RequestType::JsonRpc(JsonRpcRequest::Batch(calls)) => !calls.iter().any(|call| self.is_broadcast_method(providers, ChainRequestProtocol::JsonRpc, &call.method)),
+            RequestType::JsonRpc(JsonRpcRequest::Single(_)) | RequestType::Regular { .. } => !self.is_broadcast(providers),
+        }
+    }
+
+    fn is_broadcast_method(&self, providers: &BroadcastProviders, protocol: ChainRequestProtocol, method: &str) -> bool {
+        providers.classify_request(self.chain, ChainRequest::new(protocol, method, &self.path, &self.body)) == ChainRequestType::Broadcast
     }
 
     fn prepare_paths(uri: &str) -> Result<(String, String), StatusCode> {
@@ -161,6 +171,22 @@ mod tests {
         );
 
         assert!(!request.is_broadcast(&BroadcastProviders::from_chains([Chain::Ethereum, Chain::Tron])));
+    }
+
+    #[test]
+    fn test_read_excludes_batches_holding_a_broadcast() {
+        let providers = BroadcastProviders::from_chains([Chain::Ethereum]);
+        let read = ProxyRequest::mock(Chain::Ethereum, Method::POST, "/rpc", br#"[{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}]"#);
+        let write = ProxyRequest::mock(
+            Chain::Ethereum,
+            Method::POST,
+            "/rpc",
+            br#"[{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1},{"jsonrpc":"2.0","method":"eth_sendRawTransaction","params":["0x1"],"id":2}]"#,
+        );
+
+        assert!(read.is_read(&providers));
+        assert!(!write.is_read(&providers));
+        assert!(!ProxyRequest::mock_jsonrpc(Chain::Ethereum, "eth_sendRawTransaction").is_read(&providers));
     }
 
     #[test]
