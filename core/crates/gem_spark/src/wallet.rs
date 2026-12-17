@@ -5,7 +5,7 @@ use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use bitcoin::secp256k1::ecdsa::Signature;
 use bitcoin::secp256k1::{Message, PublicKey, Secp256k1};
 use primitives::time::unix_timestamp;
-use spark_wallet::{DefaultSigner, HeaderProvider, InvoicePreimage, ListTransfersRequest, Network, Order, PagingFilter, SparkSignerAdapter, SparkWallet, SparkWalletConfig, TransferId, WalletBuilder};
+use spark_wallet::{DefaultSigner, HeaderProvider, InvoicePreimage, LightningSendAmounts, ListTransfersRequest, Network, Order, PagingFilter, SparkSignerAdapter, SparkWallet, SparkWalletConfig, TransferId, WalletBuilder};
 
 use crate::address::SparkAddress;
 use crate::error::LightningError;
@@ -105,7 +105,11 @@ impl LightningWallet {
             invoice: invoice.invoice.clone(),
             amount_sats: amount,
         })?;
-        match Box::pin(self.wallet.pay_lightning_invoice(&invoice.invoice, amount, Some(transfer.max_fee_sats), false, Some(transfer_id.clone()))).await {
+        let amounts = LightningSendAmounts {
+            amount_sat: amount,
+            max_fee_sat: Some(transfer.max_fee_sats),
+        };
+        match Box::pin(self.wallet.pay_lightning_invoice(&invoice.invoice, amounts, false, Some(transfer_id.clone()))).await {
             Ok(result) => Ok(result.transfer.id.to_string()),
             Err(error) => match self.payment(&transfer_id).await {
                 Ok(None) => {
