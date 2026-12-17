@@ -191,7 +191,7 @@ impl NodeService {
 
                             let rpc_methods = match request.request_type() {
                                 RequestType::JsonRpc(_) => request.request_type().get_methods_list(),
-                                RequestType::Regular { .. } => route.to_string(),
+                                RequestType::Regular { .. } => path::redact(route),
                             };
                             let error_detail = FailureReason::error_detail(error.as_ref());
                             info_with_fields!(
