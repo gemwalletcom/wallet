@@ -1,7 +1,8 @@
 use gem_encoding::{decode_base58, encode_base58};
 use primitives::hex;
+use primitives::testkit::TEST_24_WORD_PHRASE;
 use primitives::testkit::temp_dir::TempDir;
-use primitives::{Chain, WalletType};
+use primitives::{AssetId, Chain, SignerInput, TransactionFee, TransactionLoadInput, TransactionLoadMetadata, WalletType};
 use zeroize::Zeroizing;
 
 use super::testkit::mock_phrase_words;
@@ -223,4 +224,56 @@ fn test_gem_keystore_near_export_round_trip() {
     assert_eq!(hex::encode(&keypair[32..]), stored.accounts[0].address);
     let imported = keystore.preview_import(GemImportType::PrivateKey { value: exported, chain: Chain::Near }).unwrap();
     assert_eq!(imported.accounts[0].address, stored.accounts[0].address);
+}
+
+#[test]
+fn test_gem_keystore_signs_a_sui_transfer_with_the_key_the_address_accepts() {
+    const ED25519_ADDRESS: &str = "0xf4249184879f728bbef51b9830e98994097fc3fbfbe371e043d22a2de80bdac9";
+    const ML_DSA_65_ADDRESS: &str = "0x752d37fe9398982b16785b078b30e321057addef43ce025f9c0d6b6de8196be7";
+    let message_bytes = include_str!("../../../crates/gem_sui/testdata/transfer_message_bytes.txt").trim();
+    const ML_DSA_65_PUBLIC_KEY_OFFSET: usize = 1 + 3309;
+    let sdk_ml_dsa_65_signature = include_str!("../../../crates/gem_sui/testdata/transfer_signature_ml_dsa_65.txt").trim();
+    let (transaction, _) = message_bytes.split_once('_').unwrap();
+
+    let dir = TempDir::new().unwrap();
+    let keystore = GemKeystore::new(dir.path().to_string_lossy().to_string()).unwrap();
+    let phrase = GemImportType::MulticoinPhrase {
+        words: TEST_24_WORD_PHRASE.split_whitespace().map(ToString::to_string).collect(),
+        chains: vec![Chain::Sui],
+    };
+    let stored = keystore.create_store(phrase, b"password".to_vec()).unwrap();
+    let input = |signers: &[&str]| {
+        SignerInput::new(
+            TransactionLoadInput {
+                metadata: TransactionLoadMetadata::Sui {
+                    message_bytes: message_bytes.to_string(),
+                    signers: signers.iter().map(ToString::to_string).collect(),
+                },
+                ..TransactionLoadInput::mock()
+            },
+            TransactionFee::new_from_fee(0.into(), AssetId::from_chain(Chain::Sui)),
+        )
+    };
+    let sui_account = account(stored.accounts[0].clone());
+    let sign = |keystore_id: &str, signers: &[&str]| keystore.sign(keystore_id.to_string(), &sui_account, input(signers), b"password".to_vec());
+
+    assert_eq!(sui_account.address, ED25519_ADDRESS);
+
+    let upgraded = sign(&stored.keystore_id, &[ML_DSA_65_ADDRESS]).unwrap();
+    assert_eq!(upgraded.len(), 1);
+    let upgraded_signature = gem_encoding::decode_base64(upgraded[0].data.strip_prefix(&format!("{transaction}_")).unwrap()).unwrap();
+    let sdk_signature = gem_encoding::decode_base64(sdk_ml_dsa_65_signature).unwrap();
+    assert_eq!(upgraded_signature.len(), sdk_signature.len());
+    assert_eq!(upgraded_signature[0], 7);
+    assert_eq!(upgraded_signature[ML_DSA_65_PUBLIC_KEY_OFFSET..], sdk_signature[ML_DSA_65_PUBLIC_KEY_OFFSET..]);
+
+    let ed25519 = sign(&stored.keystore_id, &[ED25519_ADDRESS]).unwrap();
+    assert_eq!(gem_encoding::decode_base64(ed25519[0].data.split_once('_').unwrap().1).unwrap().len(), 97);
+
+    let exported = keystore.export_private_key(stored.keystore_id, sui_account.clone(), b"password".to_vec()).unwrap();
+    let imported = keystore.create_store(GemImportType::PrivateKey { value: exported, chain: Chain::Sui }, b"password".to_vec()).unwrap();
+
+    assert_eq!(imported.accounts[0].address, ED25519_ADDRESS);
+    assert_eq!(sign(&imported.keystore_id, &[ED25519_ADDRESS]).unwrap()[0].data, ed25519[0].data);
+    assert!(sign(&imported.keystore_id, &[ML_DSA_65_ADDRESS]).unwrap_err().to_string().contains("Sui address needs a signer this wallet does not have"));
 }
