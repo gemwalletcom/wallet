@@ -1,5 +1,6 @@
 use gem_evm::ethereum_address_checksum_or_original;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, de::Error};
+use serde_json::Value;
 use serde_serializers::deserialize_f64_from_str;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -14,9 +15,18 @@ pub struct Balance {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Balances {
+    #[serde(deserialize_with = "deserialize_spot_balances")]
     pub balances: Vec<Balance>,
     #[serde(default)]
     pub token_to_available_after_maintenance: Vec<(u32, String)>,
+}
+
+fn deserialize_spot_balances<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Balance>, D::Error> {
+    Vec::<Value>::deserialize(deserializer)?
+        .into_iter()
+        .filter(|row| row.get("token").is_some())
+        .map(|row| Balance::deserialize(row).map_err(D::Error::custom))
+        .collect()
 }
 
 impl Balances {
@@ -79,4 +89,19 @@ impl Validator {
 pub struct ValidatorStats {
     #[serde(deserialize_with = "deserialize_f64_from_str")]
     pub predicted_apr: f64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_balances_skip_outcome_token_rows() {
+        let balances: Balances = serde_json::from_slice(include_bytes!("../../testdata/spot_clearinghouse_state_outcome_tokens.json")).unwrap();
+
+        assert_eq!(balances.balances.iter().map(|balance| (balance.coin.as_str(), balance.token)).collect::<Vec<_>>(), vec![("USDC", 0), ("HYPE", 150)]);
+
+        let broken_spot_row = r#"{"balances":[{"coin":"USDC","token":0,"total":"1.0"}]}"#;
+        assert!(serde_json::from_str::<Balances>(broken_spot_row).is_err(), "only rows without a token are skipped, a broken spot row still fails");
+    }
 }

@@ -952,4 +952,18 @@ mod tests {
         };
         assert!(map_perpetual_balance_from_spot(&balances).is_err(), "a hold that cannot be read never frees the whole balance");
     }
+
+    #[test]
+    fn test_map_perpetual_balance_from_spot_with_outcome_tokens() {
+        let balances: Balances = serde_json::from_slice(include_bytes!("../../testdata/spot_clearinghouse_state_outcome_tokens.json")).unwrap();
+
+        assert_eq!(
+            map_perpetual_balance_from_spot(&balances).unwrap(),
+            PerpetualBalance {
+                available: 260.26556852,
+                reserved: 409.63467852 - 260.26556852,
+                withdrawable: 260.26556852,
+            }
+        );
+    }
 }
