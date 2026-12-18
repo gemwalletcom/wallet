@@ -1,3 +1,5 @@
+use std::error::Error;
+
 use serde::Deserialize;
 use strum::AsRefStr;
 
@@ -45,10 +47,11 @@ pub enum TokenLevel {
 }
 
 impl TokenSecurity {
-    pub fn malicious_reason(&self) -> Option<String> {
+    pub fn malicious_reason(&self) -> Result<Option<String>, Box<dyn Error + Send + Sync>> {
         match self.token_level {
-            TokenLevel::Unknown | TokenLevel::Neutral | TokenLevel::Normal => None,
-            TokenLevel::Suspicious | TokenLevel::Unsafe => Some(format!("token_level:{}", self.token_level.as_ref())),
+            TokenLevel::Unknown => Err("Tronscan token security is unknown".into()),
+            TokenLevel::Neutral | TokenLevel::Normal => Ok(None),
+            TokenLevel::Suspicious | TokenLevel::Unsafe => Ok(Some(format!("token_level:{}", self.token_level.as_ref()))),
         }
     }
 }
@@ -79,10 +82,10 @@ mod tests {
     fn test_token_malicious_reason() {
         for (level, expected) in [("1", None), ("2", None), ("3", Some("token_level:suspicious")), ("4", Some("token_level:unsafe"))] {
             let response = format!(r#"{{"token_level":"{level}","black_list_type":1,"increase_total_supply":1,"is_proxy":true}}"#);
-            assert_eq!(serde_json::from_str::<TokenSecurity>(&response).unwrap().malicious_reason().as_deref(), expected);
+            assert_eq!(serde_json::from_str::<TokenSecurity>(&response).unwrap().malicious_reason().unwrap().as_deref(), expected);
         }
         let unknown = serde_json::from_str::<TokenSecurity>(r#"{"token_level":"0"}"#).unwrap();
-        assert_eq!(unknown.malicious_reason(), None);
+        assert_eq!(unknown.malicious_reason().unwrap_err().to_string(), "Tronscan token security is unknown");
         for response in [r#"{"token_level":"5"}"#, r#"{"token_level":2}"#, r#"{}"#] {
             assert!(serde_json::from_str::<TokenSecurity>(response).is_err());
         }

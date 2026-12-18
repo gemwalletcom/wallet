@@ -84,9 +84,6 @@ impl MessageConsumer<AssetId, bool> for FetchAssetStatusConsumer {
             provider_failures = verdict.failed_providers.len(),
             failed_providers = failed_providers.as_str()
         );
-        if !verdict.is_malicious && !verdict.failed_providers.is_empty() {
-            return Err(format!("Asset status providers failed: {failed_providers}").into());
-        }
         Ok(verdict.is_malicious)
     }
 }
@@ -123,20 +120,21 @@ mod tests {
         }
     }
 
-    async fn consume(result: Option<bool>) -> (Result<bool, Box<dyn Error + Send + Sync>>, Arc<MemoryAssetRepository>) {
+    async fn consume(result: Option<bool>) -> (bool, Arc<MemoryAssetRepository>) {
         let repository = Arc::new(MemoryAssetRepository::new(Vec::<AssetBasic>::new()));
         let consumer = FetchAssetStatusConsumer {
             repository: repository.clone(),
             providers: vec![Arc::new(StaticTokenScan(result))],
         };
-        (consumer.consume(AssetId::from_token(Chain::Ethereum, "0x1")).await, repository)
+        let is_malicious = consumer.consume(AssetId::from_token(Chain::Ethereum, "0x1")).await.unwrap();
+        (is_malicious, repository)
     }
 
     #[tokio::test]
     async fn test_malicious_token_is_disabled_as_fraudulent() {
-        let (result, repository) = consume(Some(true)).await;
+        let (is_malicious, repository) = consume(Some(true)).await;
 
-        assert!(result.unwrap());
+        assert!(is_malicious);
         let updates = repository.updates();
         assert_eq!(updates.len(), 1);
         assert_eq!(updates[0].0, vec![AssetFilter::Ids(vec![AssetId::from_token(Chain::Ethereum, "0x1").to_string()])]);
@@ -144,19 +142,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_clean_scan_leaves_token() {
-        let (result, repository) = consume(Some(false)).await;
-
-        assert!(!result.unwrap());
-        assert!(repository.updates().is_empty());
-    }
-
-    #[tokio::test]
-    async fn test_failed_scan_fails_for_retry() {
-        let (result, repository) = consume(None).await;
-
-        assert!(result.is_err());
-        assert!(repository.updates().is_empty());
+    async fn test_clean_or_failed_scan_leaves_token() {
+        assert!(consume(Some(false)).await.1.updates().is_empty());
+        assert!(consume(None).await.1.updates().is_empty());
     }
 
     #[test]

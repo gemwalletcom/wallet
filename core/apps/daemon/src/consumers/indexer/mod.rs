@@ -86,15 +86,8 @@ async fn run_fetch_assets(services: Services, shutdown: ShutdownReceiver, report
 }
 
 async fn run_fetch_asset_status(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
-    let settings = services.settings();
-    let queue = QueueName::FetchAssetStatus;
-    let (name, reader) = reader_for_queue(&settings, &queue, &shutdown).await?;
     let consumer = services.fetch_asset_status_consumer().await?;
-    let config = ConsumerConfig {
-        skip_on_error: false,
-        ..consumer_config(&settings.consumer)
-    };
-    run_consumer::<AssetId, _, bool>(&name, reader, queue, None, consumer, config, shutdown, reporter).await
+    run_queue::<AssetId, _, bool>(&services, QueueName::FetchAssetStatus, consumer, shutdown, reporter).await
 }
 
 async fn run_fetch_lists(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {

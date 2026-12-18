@@ -61,7 +61,7 @@ impl<C: Client> TokenScanProvider for TronscanProvider<C> {
 
     async fn scan_token(&self, target: &TokenTarget) -> Result<ScanResult<TokenTarget>, Box<dyn Error + Send + Sync>> {
         let security: TokenSecurity = self.client.get(TronscanTarget::TokenSecurity { address: target.token_id.clone() }).headers(self.headers()).await?;
-        let reason = security.malicious_reason();
+        let reason = security.malicious_reason()?;
 
         Ok(ScanResult {
             target: target.clone(),
@@ -168,6 +168,8 @@ mod tests {
             assert!(provider.scan_address(&address).await.is_err());
             assert!(provider.scan_token(&token).await.is_err());
         }
+        let client = MockClient::new().with_get(|_| Ok(br#"{"token_level":"0"}"#.to_vec()));
+        assert!(TronscanProvider::new(client, "test-key").scan_token(&token).await.is_err());
     }
 }
 
