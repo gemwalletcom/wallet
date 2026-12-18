@@ -11,7 +11,11 @@ pub struct Counter {
 
 impl Counter {
     pub fn inc(&self) {
-        self.value.fetch_add(1, Ordering::Relaxed);
+        self.inc_by(1);
+    }
+
+    pub fn inc_by(&self, value: u64) {
+        self.value.fetch_add(value, Ordering::Relaxed);
     }
 }
 

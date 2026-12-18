@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use http_server::HttpMetrics;
-use metrics::{Family, Histogram, LabelEncoder, LabelSet, MetricsRegistry, exponential_buckets};
-use primitives::{ScanOutcome, ScanProvider, ScanType};
+use metrics::{Counter, Family, Histogram, LabelEncoder, LabelSet, MetricsRegistry, exponential_buckets};
+use primitives::{Chain, PriceAlert, PriceAlertNotificationType, ScanOutcome, ScanProvider, ScanType};
 use security::TransactionScanProviders;
 use services::security::ScanMetrics;
 
@@ -23,9 +23,23 @@ impl LabelSet for ScanLabels {
     }
 }
 
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
+struct PriceAlertLabels {
+    chain: Chain,
+    notification_type: PriceAlertNotificationType,
+}
+
+impl LabelSet for PriceAlertLabels {
+    fn encode(&self, encoder: &mut LabelEncoder<'_>) {
+        encoder.add("chain", self.chain.as_ref());
+        encoder.add("type", self.notification_type.as_ref());
+    }
+}
+
 pub struct Metrics {
     registry: MetricsRegistry,
     scan_latency: Family<ScanLabels, Histogram>,
+    price_alerts_enabled: Family<PriceAlertLabels, Counter>,
     http: HttpMetrics,
 }
 
@@ -49,9 +63,27 @@ impl Metrics {
         }
         let mut registry = MetricsRegistry::with_prefix(METRICS_PREFIX);
         registry.register("security_scan_latency_milliseconds", "Security provider request latency", scan_latency.clone());
+        let price_alerts_enabled = Family::<PriceAlertLabels, Counter>::default();
+        registry.register("price_alerts_enabled", "Price alerts users enabled", price_alerts_enabled.clone());
         let http = HttpMetrics::new();
         http.register(&mut registry);
-        Self { registry, scan_latency, http }
+        Self {
+            registry,
+            scan_latency,
+            price_alerts_enabled,
+            http,
+        }
+    }
+
+    pub fn record_price_alerts_enabled(&self, alerts: &[PriceAlert]) {
+        for alert in alerts {
+            self.price_alerts_enabled
+                .get_or_create(&PriceAlertLabels {
+                    chain: alert.asset_id.chain,
+                    notification_type: alert.notification_type(),
+                })
+                .inc();
+        }
     }
 
     pub fn http(&self) -> &HttpMetrics {
@@ -78,6 +110,7 @@ impl ScanMetrics for Metrics {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use primitives::PriceAlertDirection;
 
     #[test]
     fn test_metrics_provider_outcomes() {
@@ -109,5 +142,23 @@ mod tests {
                 "api_security_scan_latency_milliseconds_sum{provider=\"hashdit\",kind=\"website\",outcome=\"error\"} 62500.0",
             ]
         );
+    }
+
+    #[test]
+    fn test_metrics_price_alerts_enabled() {
+        let metrics = Metrics::new(&TransactionScanProviders {
+            addresses: vec![],
+            poisoning: vec![],
+            websites: vec![],
+        });
+        let price = PriceAlert {
+            price_direction: Some(PriceAlertDirection::Up),
+            ..PriceAlert::mock(Chain::Bitcoin, Some(1.0))
+        };
+        metrics.record_price_alerts_enabled(&[price.clone(), price, PriceAlert::mock(Chain::Solana, None)]);
+        let body = metrics.encode();
+
+        assert!(body.contains(r#"api_price_alerts_enabled_total{chain="bitcoin",type="price"} 2"#));
+        assert!(body.contains(r#"api_price_alerts_enabled_total{chain="solana",type="auto"} 1"#));
     }
 }
