@@ -163,23 +163,16 @@ impl<C: Client> CoinGeckoClient<C> {
         Ok(fiat_rates)
     }
 
-    pub async fn get_all_coin_markets(&self, start_page: Option<usize>, per_page: usize, pages: usize) -> Result<Vec<CoinMarket>, Box<dyn Error + Send + Sync>> {
+    pub async fn get_coin_markets_up_to_rank(&self, per_page: usize, rank: usize) -> Result<Vec<CoinMarket>, Box<dyn Error + Send + Sync>> {
         let mut all_coin_markets = Vec::new();
-        let mut page = start_page.unwrap_or(1);
-
-        loop {
+        for page in 1.. {
             let coin_markets = self.get_coin_markets(page, per_page).await?;
-            let is_empty = coin_markets.is_empty();
-
+            let is_done = coin_markets.is_empty() || coin_markets.iter().filter_map(CoinMarket::effective_market_cap_rank).min().is_some_and(|min_rank| min_rank > rank as i32);
             all_coin_markets.extend(coin_markets);
-
-            if is_empty || page == pages {
+            if is_done {
                 break;
             }
-
-            page += 1;
         }
-
         Ok(all_coin_markets)
     }
 
@@ -300,6 +293,28 @@ mod tests {
 
         assert_eq!(markets.len(), 1);
         assert_eq!(markets[0].id, "tesla-xstock");
+    }
+
+    #[tokio::test]
+    async fn test_get_coin_markets_up_to_rank_reads_until_a_whole_page_is_past_the_rank() {
+        let market = |id: &str, market_cap_rank: Option<i32>, position: i32| CoinMarket {
+            market_cap_rank,
+            market_cap_rank_with_rehypothecated: Some(position),
+            ..CoinMarket::mock_with_id(id)
+        };
+        let pages = [
+            vec![market("bitcoin", Some(1), 1), market("staked-ether", None, 2)],
+            vec![market("tether", Some(3), 3), market("ethereum", Some(2), 4)],
+            vec![market("ripple", Some(4), 5), market("solana", Some(5), 6)],
+        ];
+        let client = CoinGeckoClient::new_with_client(MockClient::new().with_get(move |path| {
+            let page = pages.iter().enumerate().find(|(index, _)| path.contains(&format!("&page={}&", index + 1))).map(|(_, page)| page.as_slice()).unwrap_or_default();
+            Ok(serde_json::to_vec(page).unwrap())
+        }));
+
+        let markets = client.get_coin_markets_up_to_rank(2, 2).await.unwrap();
+
+        assert_eq!(markets.iter().map(|market| market.id.as_str()).collect::<Vec<_>>(), vec!["bitcoin", "staked-ether", "tether", "ethereum", "ripple", "solana"]);
     }
 
     #[tokio::test]

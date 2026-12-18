@@ -43,10 +43,10 @@ impl<C: Client + 'static> PriceAssetsProvider for CoinGeckoPricesProvider<C> {
     async fn get_assets(&self, limit: usize) -> Result<Vec<PriceProviderAsset>, Box<dyn Error + Send + Sync>> {
         let mut markets_by_id: HashMap<String, _> = self
             .client
-            .get_all_coin_markets(None, MAX_MARKETS_PER_PAGE, limit.div_ceil(MAX_MARKETS_PER_PAGE))
+            .get_coin_markets_up_to_rank(MAX_MARKETS_PER_PAGE, limit)
             .await?
             .into_iter()
-            .take(limit)
+            .filter(|m| m.effective_market_cap_rank().is_some_and(|rank| (1..=limit as i32).contains(&rank)))
             .map(|m| (m.id.clone(), m))
             .collect();
 
@@ -164,8 +164,10 @@ fn optional_coin(result: Result<CoinInfo, Box<dyn Error + Send + Sync>>) -> Resu
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
     use std::sync::{Arc, Mutex};
 
+    use coingecko::{Coin, CoinMarket};
     use gem_client::{ClientError, testkit::MockClient};
     use primitives::{Chain, DateTime};
 
@@ -183,6 +185,43 @@ mod tests {
         assert_eq!(mappings[0].asset_id, Chain::Arc.as_asset_id());
         assert_eq!(mappings[0].provider_price_id, "usd-coin");
         assert!(provider.get_mappings_for_asset_id(&Chain::Tempo.as_asset_id()).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn test_get_assets_keeps_coins_up_to_the_rank_limit_past_rehypothecated_positions() {
+        let market = |id: &str, market_cap_rank: Option<i32>, position: i32| CoinMarket {
+            market_cap_rank,
+            market_cap_rank_with_rehypothecated: Some(position),
+            ..CoinMarket::mock_with_id(id)
+        };
+        let markets = vec![market("bitcoin", Some(1), 1), market("staked-ether", None, 2), market("ethereum", Some(2), 3), market("tether", Some(3), 4)];
+        let coin = |id: &str, contract: &str| Coin {
+            id: id.to_string(),
+            symbol: String::new(),
+            name: String::new(),
+            platforms: HashMap::from([("ethereum".to_string(), Some(contract.to_string()))]),
+        };
+        let coins = vec![
+            coin("bitcoin", "0xae7ab96520de3a18e5e111b5eaab095312d7fe84"),
+            coin("staked-ether", "0xae7ab96520de3a18e5e111b5eaab095312d7fe85"),
+            coin("ethereum", "0xae7ab96520de3a18e5e111b5eaab095312d7fe86"),
+            coin("tether", "0xae7ab96520de3a18e5e111b5eaab095312d7fe87"),
+        ];
+        let client = MockClient::new().with_get(move |path| {
+            Ok(match path {
+                "/api/v3/coins/list?include_platform=true" => serde_json::to_vec(&coins).unwrap(),
+                path if path.contains("&page=1&") => serde_json::to_vec(&markets).unwrap(),
+                _ => b"[]".to_vec(),
+            })
+        });
+        let provider = CoinGeckoPricesProvider {
+            client: CoinGeckoClient::new_with_client(client),
+        };
+
+        let assets = provider.get_assets(2).await.unwrap();
+        let price_ids: BTreeSet<&str> = assets.iter().map(|asset| asset.mapping.provider_price_id.as_str()).collect();
+
+        assert_eq!(price_ids, BTreeSet::from(["bitcoin", "ethereum", "staked-ether"]));
     }
 
     #[tokio::test]
