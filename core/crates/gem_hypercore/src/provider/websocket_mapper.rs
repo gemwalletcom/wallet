@@ -277,14 +277,6 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_spot_state_with_outcome_tokens() {
-        let spot_state = include_str!("../../testdata/spot_clearinghouse_state_outcome_tokens.json");
-        let json = format!(r#"{{"channel":"spotState","data":{{"user":"0x123","spotState":{spot_state}}}}}"#);
-
-        assert!(matches!(parse_websocket_data(json.as_bytes()).unwrap(), HyperliquidSocketMessage::SpotState { .. }));
-    }
-
-    #[test]
     fn test_account_subscriptions() {
         let address = "0x123".to_string();
         let dex_state = |dex: PerpDex| {

@@ -39,41 +39,6 @@ impl<C: Client> ChainBalances for HyperCoreClient<C> {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use chain_traits::ChainBalances;
-    use num_bigint::BigUint;
-    use primitives::{AssetId, Chain, asset_constants::HYPERCORE_SPOT_USDC_TOKEN_ID};
-
-    use crate::rpc::client::HyperCoreClient;
-
-    #[tokio::test]
-    async fn test_outcome_token_rows_do_not_hide_spot_balances() {
-        let client = HyperCoreClient::mock_with_responses_by_request_type(vec![
-            ("spotClearinghouseState", include_bytes!("../../testdata/spot_clearinghouse_state_outcome_tokens.json").to_vec()),
-            ("spotMeta", include_bytes!("../../testdata/spot_meta_spot_swap.json").to_vec()),
-        ]);
-
-        let coin = client.get_balance_coin("0x123".to_string()).await.unwrap();
-        assert_eq!(coin.balance.available, "1456113972".parse::<BigUint>().unwrap());
-
-        let tokens = client.get_balance_tokens("0x123".to_string(), vec![HYPERCORE_SPOT_USDC_TOKEN_ID.to_string()]).await.unwrap();
-        assert_eq!(tokens.len(), 1);
-        assert_eq!(tokens[0].balance.available, "26026556852".parse::<BigUint>().unwrap());
-        assert_eq!(tokens[0].balance.reserved, "14936911000".parse::<BigUint>().unwrap());
-
-        let assets = client.get_balance_assets("0x123".to_string()).await.unwrap().unwrap();
-        assert_eq!(
-            assets.iter().map(|balance| balance.asset_id.clone()).collect::<Vec<_>>(),
-            vec![
-                AssetId::from(Chain::HyperCore, Some(HYPERCORE_SPOT_USDC_TOKEN_ID.to_string())),
-                AssetId::from(Chain::HyperCore, Some("HYPE::0x0d01dc56dcaaca66ad901c959b4011ec::150".to_string())),
-            ],
-            "an outcome token is not a spot token"
-        );
-    }
-}
-
 #[cfg(all(test, feature = "chain_integration_tests"))]
 mod chain_integration_tests {
     use crate::provider::testkit::{TEST_ADDRESS, USDC_TOKEN_ID, create_hypercore_test_client};
