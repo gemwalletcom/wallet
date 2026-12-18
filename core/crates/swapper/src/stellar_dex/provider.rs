@@ -1,5 +1,5 @@
 use super::model::StellarRoute;
-use crate::{QuoteDataInput, ProviderType, Quote, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData, client_factory::create_stellar_client, fees::fee_side};
+use crate::{ProviderType, Quote, QuoteDataInput, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData, client_factory::create_stellar_client, fees::fee_side};
 use async_trait::async_trait;
 use chain_traits::ChainBalances;
 use gem_client::Client;

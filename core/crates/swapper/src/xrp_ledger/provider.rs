@@ -15,7 +15,7 @@ use primitives::{
 
 use super::model::{ledger_value, map_swap, path_destination, send_max};
 use crate::{
-    QuoteDataInput, ProviderType, Quote, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData, client_factory::create_xrp_client, fees::fee_side,
+    ProviderType, Quote, QuoteDataInput, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData, client_factory::create_xrp_client, fees::fee_side,
     models::nonzero_swap_value,
 };
 

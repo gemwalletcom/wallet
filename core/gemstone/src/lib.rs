@@ -72,20 +72,17 @@ impl From<&str> for GemstoneError {
     }
 }
 
-
 impl From<String> for GemstoneError {
     fn from(error: String) -> Self {
         Self::AnyError { msg: error }
     }
 }
 
-
 impl From<::payment::PaymentDecoderError> for GemstoneError {
     fn from(error: ::payment::PaymentDecoderError) -> Self {
         Self::AnyError { msg: error.to_string() }
     }
 }
-
 
 impl From<primitives::SignerError> for GemstoneError {
     fn from(error: primitives::SignerError) -> Self {
@@ -104,7 +101,6 @@ impl From<gem_derivation::AccountDerivationError> for GemstoneError {
         Self::AnyError { msg: error.to_string() }
     }
 }
-
 
 impl From<std::string::FromUtf8Error> for GemstoneError {
     fn from(error: std::string::FromUtf8Error) -> Self {

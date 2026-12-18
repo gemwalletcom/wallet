@@ -9,12 +9,12 @@ use super::{GemConnectionStore, GemWalletConnectMessageRequest, GemWalletConnect
 use crate::alien::AlienProvider;
 use crate::api::GemDeviceApiClient;
 use crate::gateway::GemGateway;
-use crate::services::scan::GemScanService;
 use crate::services::assets::GemAssetsService;
 use crate::services::assets::testkit::MemoryAssetStore;
 use crate::services::device::GemDeviceKeyService;
 use crate::services::error::GemServiceError;
 use crate::services::node::GemNodeService;
+use crate::services::scan::GemScanService;
 use crate::services::simulation::GemSimulationService;
 use crate::services::wallet::testkit::MemoryWalletStore;
 use crate::services::wallet_session::GemWalletSessionService;

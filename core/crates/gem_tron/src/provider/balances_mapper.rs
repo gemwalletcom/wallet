@@ -71,14 +71,7 @@ pub fn map_staking_balance(account: &TronAccount, reward: &TronReward, usage: &T
 
     Ok(AssetBalance::new_balance(
         AssetId::from_chain(Chain::Tron),
-        new_stake_balance(
-            frozen,
-            locked,
-            BigUint::from(0u32),
-            BigUint::from(pending_amount),
-            BigUint::from(reward.reward),
-            metadata,
-        ),
+        new_stake_balance(frozen, locked, BigUint::from(0u32), BigUint::from(pending_amount), BigUint::from(reward.reward), metadata),
     ))
 }
 
@@ -193,7 +186,11 @@ mod tests {
         assert_eq!(balance.asset_id, AssetId::from_chain(Chain::Tron));
         assert_eq!(balance.balance.frozen, BigUint::from(5000000_u64));
         assert_eq!(balance.balance.locked, BigUint::from(3000000_u64));
-        assert_eq!((coin.balance.available, coin.balance.frozen, coin.balance.locked), (BigUint::from(1000_u64), BigUint::from(5000000_u64), BigUint::from(3000000_u64)), "the coin carries the frozen resources the staking balance reports");
+        assert_eq!(
+            (coin.balance.available, coin.balance.frozen, coin.balance.locked),
+            (BigUint::from(1000_u64), BigUint::from(5000000_u64), BigUint::from(3000000_u64)),
+            "the coin carries the frozen resources the staking balance reports"
+        );
         assert_eq!(balance.balance.staked, BigUint::from(0_u64));
         assert_eq!(balance.balance.pending, BigUint::from(2000000_u64));
         assert_eq!(balance.balance.rewards, BigUint::from(100000_u64));

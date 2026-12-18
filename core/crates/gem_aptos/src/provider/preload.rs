@@ -94,7 +94,9 @@ impl<C: Client> AptosClient<C> {
         let gas_price = input.gas_price.gas_price().to_string();
         let simulate = |signature| self.simulate_transaction(&input.sender_address, sequence, payload.clone(), &gas_price, signature);
         let Some(public_key) = input.sender_public_key.as_deref() else {
-            return Ok(GasEstimate::UpperBound(map_simulated_transaction(simulate(SimulationSignature::fee_payer(TransactionSignature::no_account())).await?)?.simulated_gas()?));
+            return Ok(GasEstimate::UpperBound(
+                map_simulated_transaction(simulate(SimulationSignature::fee_payer(TransactionSignature::no_account())).await?)?.simulated_gas()?,
+            ));
         };
         let public_key = decode_hex_array::<ED25519_PUBLIC_KEY_LENGTH>(public_key)?;
 

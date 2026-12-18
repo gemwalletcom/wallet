@@ -344,7 +344,10 @@ mod tests {
             reserved: GemBigUint::from(6u32),
             withdrawable: GemBigUint::from(7u32),
         }));
-        let token = perpetual.applying(&GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: GemBigUint::from(9u32), is_active: true }));
+        let token = perpetual.applying(&GemBalanceUpdate::mock(GemBalanceUpdateType::Token {
+            available: GemBigUint::from(9u32),
+            is_active: true,
+        }));
 
         assert_eq!(token.available, GemBigUint::from(9u32));
         assert_eq!(token.reserved, GemBigUint::from(6u32));
