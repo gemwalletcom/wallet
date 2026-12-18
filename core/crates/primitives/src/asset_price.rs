@@ -112,7 +112,7 @@ pub struct Charts {
 #[serde(rename_all = "camelCase")]
 pub struct ChartValue {
     pub timestamp: i32,
-    pub value: f32,
+    pub value: f64,
 }
 
 impl PartialEq for ChartValue {

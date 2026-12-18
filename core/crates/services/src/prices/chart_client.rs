@@ -73,7 +73,7 @@ impl ChartClient {
             .into_iter()
             .map(|(ts, price)| ChartValue {
                 timestamp: ts.timestamp() as i32,
-                value: (price * rate_multiplier) as f32,
+                value: price * rate_multiplier,
             })
             .collect())
     }

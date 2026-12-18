@@ -8,8 +8,8 @@ import kotlinx.serialization.SerialName
 @Serializable
 data class ChartValuePercentage (
 	val date: SerializedDate,
-	val value: Float,
-	val percentage: Float
+	val value: Double,
+	val percentage: Double
 )
 
 @Serializable

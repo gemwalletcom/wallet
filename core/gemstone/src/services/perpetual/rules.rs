@@ -864,7 +864,7 @@ fn position_details(asset: &Asset, position: &PerpetualPosition) -> Vec<GemPerpe
         )
     });
     let funding = match position.funding {
-        Some(funding) => amount(GemListRowTitle::FundingPayments, GemFormattedNumber::signed_usd(funding as f64), Some(GemInfoTopic::FundingPayments)),
+        Some(funding) => amount(GemListRowTitle::FundingPayments, GemFormattedNumber::signed_usd(funding), Some(GemInfoTopic::FundingPayments)),
         None => label(
             GemListRowTitle::FundingPayments,
             GemLocalizedText::Text { text: EMPTY_VALUE.to_string() },

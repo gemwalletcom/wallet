@@ -29,7 +29,7 @@ impl PendingTransactionsUpdaterConfig {
             check_interval: JobConfiguration {
                 initial_interval: config.get_duration(ConfigKey::TransactionPendingTimer).await?,
                 max_interval: config.get_duration(ConfigKey::TransactionPendingMaxCheckInterval).await?,
-                step_factor: config.get_f64(ConfigKey::TransactionPendingCheckIntervalFactor).await? as f32,
+                step_factor: config.get_f64(ConfigKey::TransactionPendingCheckIntervalFactor).await?,
             },
             chain_concurrency: config.get_usize(ConfigKey::TransactionPendingChainConcurrency).await?.max(1),
         })

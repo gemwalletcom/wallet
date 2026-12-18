@@ -292,8 +292,8 @@ public extension ChartDateValue {
 public extension ChartValuePercentage {
     static func mock(
         date: Date = Date(timeIntervalSince1970: 0),
-        value: Float = 0,
-        percentage: Float = 0,
+        value: Double = 0,
+        percentage: Double = 0,
     ) -> ChartValuePercentage {
         ChartValuePercentage(
             date: date,
@@ -703,7 +703,7 @@ public extension PerpetualPosition {
         takeProfit: PerpetualTriggerOrder? = nil,
         stopLoss: PerpetualTriggerOrder? = nil,
         pnl: Double = 0,
-        funding: Float? = nil,
+        funding: Double? = nil,
     ) -> PerpetualPosition {
         PerpetualPosition(
             id: id,

@@ -75,8 +75,8 @@ pub struct PortfolioAssetsRequest {
 #[serde(rename_all = "camelCase")]
 pub struct PortfolioAllocation {
     pub asset_id: AssetId,
-    pub percentage: f32,
-    pub value: f32,
+    pub percentage: f64,
+    pub value: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Model)]
@@ -84,15 +84,15 @@ pub struct PortfolioAllocation {
 #[serde(rename_all = "camelCase")]
 pub struct ChartValuePercentage {
     pub date: DateTime,
-    pub value: f32,
-    pub percentage: f32,
+    pub value: f64,
+    pub percentage: f64,
 }
 
 impl ChartValuePercentage {
     pub fn with_rate(&self, rate: f64) -> Self {
         Self {
             date: self.date,
-            value: self.value * rate as f32,
+            value: self.value * rate,
             percentage: self.percentage,
         }
     }
@@ -101,7 +101,7 @@ impl ChartValuePercentage {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct PortfolioAssets {
-    pub total_value: f32,
+    pub total_value: f64,
     pub values: Vec<ChartValue>,
     pub all_time_high: Option<ChartValuePercentage>,
     pub all_time_low: Option<ChartValuePercentage>,

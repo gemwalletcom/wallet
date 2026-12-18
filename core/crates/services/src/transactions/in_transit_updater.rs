@@ -40,7 +40,7 @@ impl InTransitConfig {
             check_interval: JobConfiguration {
                 initial_interval: config.get_duration(ConfigKey::TransactionTimerInTransitUpdate).await?,
                 max_interval: config.get_duration(ConfigKey::TransactionInTransitMaxCheckInterval).await?,
-                step_factor: config.get_f64(ConfigKey::TransactionInTransitCheckIntervalFactor).await? as f32,
+                step_factor: config.get_f64(ConfigKey::TransactionInTransitCheckIntervalFactor).await?,
             },
             enabled_providers,
         })

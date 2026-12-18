@@ -107,7 +107,7 @@ pub fn map_position(position: Position, address: String, orders: &[OpenOrder]) -
     let size: f64 = position.szi.parse().unwrap_or(0.0);
     let direction = if size >= 0.0 { PerpetualDirection::Long } else { PerpetualDirection::Short };
 
-    let raw_funding = position.cum_funding.since_open.parse::<f32>().unwrap_or(0.0);
+    let raw_funding = position.cum_funding.since_open.parse::<f64>().unwrap_or(0.0);
     let funding_value = Some(-raw_funding);
     let perpetual_id = create_perpetual_id(&position.coin);
     let asset_id = perpetual_asset_id(&position.coin);
