@@ -31,6 +31,14 @@ impl<E> ClientError<E> {
             Self::Network(_) | Self::Timeout | Self::Serialization(_) => None,
         }
     }
+
+    pub fn is_retryable(&self) -> bool {
+        match self {
+            Self::Network(_) | Self::Timeout => true,
+            Self::Http { status, .. } | Self::Response { status, .. } => *status == 429 || *status >= 500,
+            Self::Serialization(_) => false,
+        }
+    }
 }
 
 impl ClientError {
@@ -157,6 +165,17 @@ mod tests {
 
     const USERNAME_ERROR: &str = include_str!("../testdata/response_error_message.json");
     const USERNAME_ERROR_MESSAGE: &str = "Username must contain only letters and digits";
+
+    #[test]
+    fn test_is_retryable() {
+        let http = |status| -> ClientError { ClientError::Http { status, body: vec![] } };
+        assert!(http(429).is_retryable());
+        assert!(http(503).is_retryable());
+        assert!(ClientError::<Vec<u8>>::Timeout.is_retryable());
+        assert!(ClientError::<Vec<u8>>::Network("reset".into()).is_retryable());
+        assert!(!http(404).is_retryable());
+        assert!(!ClientError::<Vec<u8>>::Serialization("invalid".into()).is_retryable());
+    }
 
     #[test]
     fn test_validate_response() {

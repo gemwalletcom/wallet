@@ -134,6 +134,7 @@ pub enum ConfigKey {
 
     AssetsSpamMarkers,
     AssetsFraudulentAssets,
+    AssetsFetchAddressMaxCount,
     AssetsTimerUpdateSuspicious,
     AssetsTimerUpdateStakeApy,
     AssetsTimerUpdatePerpetuals,
@@ -153,6 +154,7 @@ pub enum ConfigKey {
     ScanTimerUpdateValidators,
     ScanTimerUpdateValidatorsStatic,
     ScanTimeout,
+    ScanTokenTimeout,
     ScanDetectionMaxAge,
     ScanRequiredSuccesses,
 
@@ -334,6 +336,7 @@ impl ConfigKey {
             Self::PriceMissingPublishInterval => "1h",
             Self::AssetsSpamMarkers => r#"["www."]"#,
             Self::AssetsFraudulentAssets => r#"[{"name":"Tether","symbols":["USDT"]},{"name":"Tether USD","symbols":["USDT","$USD₮"]},{"name":"USD Coin","symbols":["USDC"]}]"#,
+            Self::AssetsFetchAddressMaxCount => "100",
             Self::AssetsTimerUpdateSuspicious => "1h",
             Self::AssetsTimerUpdateStakeApy => "1d",
             Self::AssetsTimerUpdatePerpetuals => "1h",
@@ -351,6 +354,7 @@ impl ConfigKey {
             Self::ScanTimerUpdateValidators => "1d",
             Self::ScanTimerUpdateValidatorsStatic => "1h",
             Self::ScanTimeout => "1200ms",
+            Self::ScanTokenTimeout => "5s",
             Self::ScanDetectionMaxAge => "30d",
             Self::ScanRequiredSuccesses => "1",
             Self::RewardsTimerAbuseChecker => "60s",

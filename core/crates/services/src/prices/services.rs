@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use cacher::CacherClient;
 use coingecko::CoinGeckoClient;
-use config_keys::ConfigKey;
+use config_keys::{ConfigKey, ConfigParamKey};
 use prices::{PriceAssetsProvider, PriceProvider, PriceProviderConfig, PriceProviders, build_price_providers};
 use primitives::{ChartTimeframe, DateTime};
 use streamer::{StreamProducer, StreamProducerQueue};
@@ -149,16 +149,24 @@ impl Services {
     }
 
     pub async fn fetch_prices_metadata_consumer(&self) -> Result<FetchPricesMetadataConsumer, Box<dyn Error + Send + Sync>> {
+        let config = self.config();
         Ok(FetchPricesMetadataConsumer {
             repository: self.prices_repository(),
             cooldowns: self.cacher().await?,
-            config: self.config(),
             providers: self.price_providers(PriceProvider::all()),
+            retry_interval: config.get_duration(ConfigKey::PriceMetadataRetryInterval).await?,
+            missing_cooldown: config.get_duration(ConfigKey::PriceMissingCooldown).await?,
+            metadata_durations: config.get_param_durations(PriceProvider::all(), ConfigParamKey::PriceProviderAssetsMetadataDuration).await?,
         })
     }
 
     pub async fn store_prices_consumer(&self) -> Result<StorePricesConsumer, Box<dyn Error + Send + Sync>> {
-        Ok(StorePricesConsumer::new(self.prices(self.cacher().await?), self.config()))
+        let config = self.config();
+        Ok(StorePricesConsumer::new(
+            self.prices(self.cacher().await?),
+            config.get_duration(ConfigKey::PricePrimaryMaxAge).await?,
+            config.get_duration(ConfigKey::PriceOutdated).await?,
+        ))
     }
 
     pub async fn price_jobs(&self, assets_producer: StreamProducer, prices_producer: StreamProducer) -> Result<PriceJobs, Box<dyn Error + Send + Sync>> {

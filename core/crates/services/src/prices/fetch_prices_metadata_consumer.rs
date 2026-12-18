@@ -1,11 +1,11 @@
+use std::collections::HashMap;
 use std::error::Error;
 use std::sync::Arc;
+use std::time::Duration;
 
-use crate::ConfigCacher;
 use cacher::CacherClient;
-use config_keys::{ConfigKey, ConfigParamKey};
 use gem_tracing::info_with_fields;
-use prices::{AssetPriceMapping, PriceProviders};
+use prices::{AssetPriceMapping, PriceProvider, PriceProviders};
 use primitives::PriceId;
 use storage::AssetFilter;
 use streamer::consumer::MessageConsumer;
@@ -15,8 +15,10 @@ use super::repository::Repository;
 pub struct FetchPricesMetadataConsumer {
     pub(crate) repository: Arc<dyn Repository>,
     pub cooldowns: CacherClient,
-    pub config: Arc<ConfigCacher>,
     pub providers: PriceProviders,
+    pub retry_interval: Duration,
+    pub missing_cooldown: Duration,
+    pub metadata_durations: HashMap<PriceProvider, Duration>,
 }
 
 impl MessageConsumer<PriceId, usize> for FetchPricesMetadataConsumer {
@@ -28,8 +30,7 @@ impl MessageConsumer<PriceId, usize> for FetchPricesMetadataConsumer {
     async fn consume(&self, price_id: PriceId) -> Result<usize, Box<dyn Error + Send + Sync>> {
         let provider = self.providers.get(&price_id.provider).ok_or_else(|| format!("Metadata provider unavailable: {}", price_id.provider))?;
         let id = price_id.to_string();
-        let retry = self.config.get_duration(ConfigKey::PriceMetadataRetryInterval).await?;
-        self.cooldowns.start_cooldown(&price_id, retry).await?;
+        self.cooldowns.start_cooldown(&price_id, self.retry_interval).await?;
         let mappings: Vec<_> = self
             .repository
             .get_price_asset_ids(id.clone(), vec![AssetFilter::IsEnabled(true)])
@@ -44,9 +45,9 @@ impl MessageConsumer<PriceId, usize> for FetchPricesMetadataConsumer {
         let count = metadata.len();
         self.repository.update_assets_metadata(metadata).await?;
         let cooldown = if count == 0 {
-            self.config.get_duration(ConfigKey::PriceMissingCooldown).await?
+            self.missing_cooldown
         } else {
-            self.config.get_param_duration(&ConfigParamKey::PriceProviderAssetsMetadataDuration(price_id.provider)).await?
+            self.metadata_durations.get(&price_id.provider).copied().ok_or_else(|| format!("Metadata duration unavailable: {}", price_id.provider))?
         };
         self.cooldowns.start_cooldown(&price_id, cooldown).await?;
         info_with_fields!("update price metadata", price_id = id, count = count);

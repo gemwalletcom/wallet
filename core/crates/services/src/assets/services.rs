@@ -107,6 +107,7 @@ impl Services {
             self.assets_repository(),
             Arc::new(stream_producer),
             self.cacher().await?,
+            self.config().get_usize(ConfigKey::AssetsFetchAddressMaxCount).await?,
         ))
     }
 

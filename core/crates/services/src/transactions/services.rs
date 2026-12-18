@@ -2,7 +2,7 @@ use std::error::Error;
 use std::sync::Arc;
 
 use cacher::CacherClient;
-use config_keys::ConfigKey;
+use config_keys::{ConfigKey, ConfigParamKey};
 use primitives::{Chain, SwapProvider};
 use settings::service_user_agent;
 use streamer::{StreamProducer, StreamProducerQueue};
@@ -77,7 +77,7 @@ impl Services {
             self.chain_providers_for(chain, user_agent),
             Arc::new(stream_producer),
             self.cacher().await?,
-            self.config(),
+            self.config().get_param_usize(&ConfigParamKey::TransactionsRequestLimit(chain)).await?,
         ))
     }
 
