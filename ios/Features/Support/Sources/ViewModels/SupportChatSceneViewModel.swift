@@ -5,7 +5,7 @@ import Foundation
 import func Gemstone.emptyState
 import enum Gemstone.GemListPhase
 import enum Gemstone.GemLoadState
-import struct Gemstone.GemSupportAttachment
+import enum Gemstone.GemSupportAttachmentRow
 import protocol Gemstone.GemSupportServiceProtocol
 import func Gemstone.listPhase
 import func Gemstone.supportAttachment
@@ -24,16 +24,18 @@ public final class SupportChatSceneViewModel {
     private let service: any GemSupportServiceProtocol
     private let typing: ObservableSupportTyping
     let query: ObservableQuery<SupportMessagesQuery>
+    private let walletId: WalletId
     var attachment: SupportAttachment?
+    var isPresentingTransactions = false
     var previewURL: URL?
     var isPresentingAlertMessage: AlertMessage?
 
     private var loadState: GemLoadState = .loading
 
-    public init(service: any GemSupportServiceProtocol, typing: ObservableSupportTyping, attachment: SupportAttachment? = nil) {
+    public init(service: any GemSupportServiceProtocol, typing: ObservableSupportTyping, walletId: WalletId) {
         self.service = service
         self.typing = typing
-        self.attachment = attachment
+        self.walletId = walletId
         query = ObservableQuery(SupportMessagesQuery(), initialValue: [])
     }
 
@@ -44,16 +46,19 @@ public final class SupportChatSceneViewModel {
 
     var typingAgentName: String? { typing.agent?.name }
 
-    var shownAttachment: GemSupportAttachment? {
+    var shownAttachment: GemSupportAttachmentRow? {
         attachment.map { supportAttachment(attachment: $0.toGem()) }
     }
 
     @ObservationIgnored
     private(set) lazy var inputBarModel = SupportMessageInputBarViewModel(
-        text: shownAttachment?.draft.text ?? "",
         onSendText: { [weak self] in self?.onSendText($0) },
         onSendImages: { [weak self] in self?.onSendImages($0) },
+        onAttachTransaction: { [weak self] in self?.isPresentingTransactions = true },
     )
+
+    @ObservationIgnored
+    private(set) lazy var transactionsModel = SupportTransactionsSceneViewModel(walletId: walletId) { [weak self] in self?.onSelectTransaction($0) }
 
     var days: [SupportChatDay] {
         SupportChatDayBuilder(messages: query.value).build()
@@ -126,6 +131,10 @@ extension SupportChatSceneViewModel {
 
     func onRemoveAttachment() {
         attachment = nil
+    }
+
+    func onSelectTransaction(_ item: TransactionListItem) {
+        attachment = .transaction(item)
     }
 }
 

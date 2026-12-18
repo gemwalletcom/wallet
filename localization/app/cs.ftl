@@ -212,7 +212,6 @@ settings_appearance_dark = Tmavý
 support_state_empty_title = Jak vám můžeme pomoci?
 support_state_empty_description = Zeptejte se nás na cokoli. Jsme tu, abychom vám pomohli.
 support_message_placeholder = Zpráva
-support_transaction_draft = Potřebuji pomoc s touto transakcí.
 
 # Errors
 

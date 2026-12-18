@@ -1499,8 +1499,6 @@ public enum Localized {
     public static let stateEmptyDescription = Localized.tr("Localizable", "support.state_empty_description", fallback: "Ask us anything. We are here to help.")
     /// How can we help?
     public static let stateEmptyTitle = Localized.tr("Localizable", "support.state_empty_title", fallback: "How can we help?")
-    /// I need help with this transaction.
-    public static let transactionDraft = Localized.tr("Localizable", "support.transaction_draft", fallback: "I need help with this transaction.")
   }
   public enum Swap {
     /// Minimum Receive

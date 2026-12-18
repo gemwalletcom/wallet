@@ -212,7 +212,6 @@ settings_appearance_dark = داكن
 support_state_empty_title = كيف يمكننا مساعدتك؟
 support_state_empty_description = اسألنا أي شيء. نحن هنا للمساعدة.
 support_message_placeholder = رسالة
-support_transaction_draft = أحتاج إلى مساعدة بخصوص هذه المعاملة.
 
 # Errors
 

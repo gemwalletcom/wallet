@@ -216,8 +216,6 @@ public extension GemLocalizedText {
             Localized.UpdateApp.title
         case .swapAgain:
             Localized.Transaction.swapAgain
-        case .supportTransactionDraft:
-            Localized.Support.transactionDraft
         case let .appUpdateDescription(version):
             Localized.UpdateApp.description(version)
         case let .currentPrice(price):

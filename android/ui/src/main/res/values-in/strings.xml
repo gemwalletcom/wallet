@@ -185,7 +185,6 @@
   <string name="support_state_empty_title">Apa yang bisa kami bantu?</string>
   <string name="support_state_empty_description">Tanyakan apa saja kepada kami. Kami siap membantu.</string>
   <string name="support_message_placeholder">Pesan</string>
-  <string name="support_transaction_draft">Saya butuh bantuan dengan transaksi ini.</string>
   <string name="errors_validation">Kesalahan Validasi: %1$s</string>
   <string name="errors_create_wallet">Kesalahan Pembuatan Dompet: %1$s</string>
   <string name="errors_invalid_address_name">Alamat atau nama tidak valid</string>

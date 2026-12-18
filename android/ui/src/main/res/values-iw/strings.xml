@@ -185,7 +185,6 @@
   <string name="support_state_empty_title">איך נוכל לעזור?</string>
   <string name="support_state_empty_description">שאלו אותנו כל דבר. אנחנו כאן כדי לעזור.</string>
   <string name="support_message_placeholder">הודעה</string>
-  <string name="support_transaction_draft">אני צריך עזרה עם העסקה הזו.</string>
   <string name="errors_validation">שגיאת אימות: %1$s</string>
   <string name="errors_create_wallet">שגיאת יצירת ארנק: %1$s</string>
   <string name="errors_invalid_address_name">כתובת או שם לא חוקיים</string>

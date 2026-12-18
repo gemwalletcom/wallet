@@ -1,5 +1,4 @@
-use super::model::{GemSupportAttachment, GemSupportAttachmentRow, GemSupportBubbleSide, GemSupportChatGroup, GemSupportMessageOutcome, GemSupportMessageRow};
-use crate::services::localization::GemLocalizedText;
+use super::model::{GemSupportAttachmentRow, GemSupportBubbleSide, GemSupportChatGroup, GemSupportMessageOutcome, GemSupportMessageRow};
 use crate::services::transactions::rules::row;
 use primitives::{Chain, ChainAsset, DateTime, hex};
 use primitives::{SupportAttachment, SupportMessage, SupportMessageImage, SupportMessageSender, SupportMessageStatus};
@@ -20,12 +19,9 @@ pub fn pending_message(id: String, content: String, images: Vec<SupportMessageIm
     }
 }
 
-pub fn attachment(attachment: &SupportAttachment) -> GemSupportAttachment {
+pub fn attachment(attachment: &SupportAttachment) -> GemSupportAttachmentRow {
     match attachment {
-        SupportAttachment::Transaction(item) => GemSupportAttachment {
-            row: GemSupportAttachmentRow::Transaction { row: row(item) },
-            draft: GemLocalizedText::SupportTransactionDraft,
-        },
+        SupportAttachment::Transaction(item) => GemSupportAttachmentRow::Transaction { row: row(item) },
     }
 }
 
@@ -198,16 +194,10 @@ mod tests {
     }
 
     #[test]
-    fn test_an_attached_transaction_shows_as_its_activity_row_and_opens_a_transaction_draft() {
+    fn test_an_attached_transaction_shows_as_its_activity_row() {
         let item = primitives::TransactionListItem::mock_transaction(primitives::Transaction::mock());
 
-        assert_eq!(
-            attachment(&SupportAttachment::Transaction(item.clone())),
-            GemSupportAttachment {
-                row: GemSupportAttachmentRow::Transaction { row: row(&item) },
-                draft: GemLocalizedText::SupportTransactionDraft,
-            }
-        );
+        assert_eq!(attachment(&SupportAttachment::Transaction(item.clone())), GemSupportAttachmentRow::Transaction { row: row(&item) });
     }
 
     #[test]

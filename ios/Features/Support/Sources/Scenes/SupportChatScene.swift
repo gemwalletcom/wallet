@@ -50,7 +50,7 @@ public struct SupportChatScene: View {
         .background(Colors.grayBackground.ignoresSafeArea())
         .safeAreaView(edge: .bottom) {
             VStack(spacing: .zero) {
-                if let row = model.shownAttachment?.row {
+                if let row = model.shownAttachment {
                     SupportAttachmentView(row: row, onRemove: model.onRemoveAttachment)
                 }
                 SupportMessageInputBar(model: model.inputBarModel)
@@ -81,6 +81,12 @@ public struct SupportChatScene: View {
         .onDisappear { model.onDisappear() }
         .quickLookPreview($model.previewURL)
         .alertSheet($model.isPresentingAlertMessage)
+        .sheet(isPresented: $model.isPresentingTransactions) {
+            NavigationStack {
+                SupportTransactionsScene(model: model.transactionsModel)
+                    .toolbarDismissItem(type: .close, placement: .topBarLeading)
+            }
+        }
     }
 
     @ViewBuilder

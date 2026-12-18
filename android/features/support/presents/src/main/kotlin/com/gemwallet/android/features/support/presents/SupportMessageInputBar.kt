@@ -12,6 +12,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -20,7 +22,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -40,9 +45,10 @@ import com.gemwallet.android.ui.theme.paddingSmall
 private val messageInputCornerRadius = 24.dp
 
 @Composable
-internal fun SupportMessageInputBar(state: TextFieldState, onPickImage: () -> Unit, onSend: () -> Unit) {
+internal fun SupportMessageInputBar(state: TextFieldState, onPickImage: () -> Unit, onPickTransaction: () -> Unit, onSend: () -> Unit) {
     val canSend = state.text.isNotBlank()
     val focusRequester = remember { FocusRequester() }
+    var showAttachMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
@@ -57,12 +63,32 @@ internal fun SupportMessageInputBar(state: TextFieldState, onPickImage: () -> Un
             modifier = Modifier.weight(1f),
         ) {
             Row(verticalAlignment = Alignment.Bottom) {
-                IconButton(onClick = onPickImage) {
-                    Icon(
-                        imageVector = AppIcons.AddCircleOutlined,
-                        contentDescription = stringResource(R.string.library_select_from_photo_library),
-                        tint = MaterialTheme.colorScheme.secondary,
-                    )
+                Box {
+                    IconButton(onClick = { showAttachMenu = true }) {
+                        Icon(
+                            imageVector = AppIcons.AddCircleOutlined,
+                            contentDescription = stringResource(R.string.common_add),
+                            tint = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
+                    DropdownMenu(expanded = showAttachMenu, onDismissRequest = { showAttachMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.activity_title)) },
+                            leadingIcon = { Icon(AppIcons.ElectricBolt, contentDescription = null) },
+                            onClick = {
+                                showAttachMenu = false
+                                onPickTransaction()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.library_select_from_photo_library)) },
+                            leadingIcon = { Icon(AppIcons.ImageOutlined, contentDescription = null) },
+                            onClick = {
+                                showAttachMenu = false
+                                onPickImage()
+                            },
+                        )
+                    }
                 }
                 BasicTextField(
                     state = state,

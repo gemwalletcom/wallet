@@ -7,9 +7,7 @@ use crate::services::confirm::GemNetworkFeeScreen;
 use crate::services::localization::GemLocalizedText;
 use crate::services::swap::model::GemSwapRate;
 use number_formatter::ValueStyle;
-use primitives::{
-    Asset, AssetId, AssetPrice, Chain, DateTime, NFTAssetId, PerpetualDirection, Resource, SupportAttachment, Transaction, TransactionDirection, TransactionId, TransactionListItem, TransactionState, TransactionType, TransactionsFilter,
-};
+use primitives::{Asset, AssetId, AssetPrice, Chain, DateTime, NFTAssetId, PerpetualDirection, Resource, Transaction, TransactionDirection, TransactionId, TransactionListItem, TransactionState, TransactionType, TransactionsFilter};
 
 use super::rules;
 use primitives::BlockExplorerLink;
@@ -282,7 +280,6 @@ pub enum GemTransactionDetailRow {
     Participant { row: GemAddressRow },
     Fee { row: GemListRow },
     Row { row: GemListRow },
-    Support { row: GemListRow, attachment: SupportAttachment },
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -322,7 +319,6 @@ pub struct GemTransactionDetailRows {
     pub fee: GemTransactionAmount,
     pub fee_row: GemTransactionFeeRow,
     pub explorer: BlockExplorerLink,
-    pub support: Option<SupportAttachment>,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]

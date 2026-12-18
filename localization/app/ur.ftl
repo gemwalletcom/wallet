@@ -212,7 +212,6 @@ settings_appearance_dark = گہرا
 support_state_empty_title = ہم آپ کی کیسے مدد کر سکتے ہیں؟
 support_state_empty_description = ہم سے کچھ بھی پوچھیں۔ ہم مدد کے لیے موجود ہیں۔
 support_message_placeholder = پیغام
-support_transaction_draft = مجھے اس ٹرانزیکشن کے بارے میں مدد چاہیے۔
 
 # Errors
 

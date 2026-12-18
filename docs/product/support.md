@@ -4,13 +4,13 @@ A chat with the Gem Wallet team inside the app: write, attach photos, read repli
 
 ```mermaid
 flowchart LR
-    A[Support in Settings] --> B[Ask for push permission once] --> C[Write or attach a photo] --> D{Delivered?}
+    A[Support in Settings] --> B[Ask for push permission once] --> C[Write, attach a photo or a transaction] --> D{Delivered?}
     D -- yes --> E[Sent] --> F[Reply arrives, push when the app is closed]
     D -- no --> G[Marked failed] --> H[Retry a text]
 ```
 
-1. The user opens Support in Settings, or from a Failed, Reverted or Refunded transaction, where the transaction is attached above the message field and can be removed.
-2. The user writes a message or attaches a photo; it appears at once, then as sent.
+1. The user opens Support in Settings.
+2. The user writes a message, or taps + to send a photo or to attach a transaction picked from the wallet's history; a message appears at once, then as sent.
 3. Messages are grouped by day, with a typing indicator while an agent writes.
 4. A reply arrives, and a support push opens the chat.
 
@@ -22,6 +22,7 @@ flowchart LR
 | The device cannot register for push | the chat says so | |
 | A new conversation | "How can we help?" | |
 | The user attaches a photo | it is resized before it goes | |
+| The user attaches a transaction | it shows above the message field and can be removed; the next text the user sends carries its network and explorer link, shown as a link card | the team sees which transaction it is without asking for a hash, and nothing goes that the user did not see |
 | The user taps a photo | it opens full-size | |
 | A message fails | it is marked failed, not removed; a failed text can be retried from the message | |
 | The user leaves the chat while a message or photo is sending | it keeps sending and ends as sent or failed | a send cut off by leaving would stay "sending" with no way to retry it |

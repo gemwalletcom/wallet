@@ -212,7 +212,6 @@ settings_appearance_dark = Donker
 support_state_empty_title = Hoe kunnen we helpen?
 support_state_empty_description = Vraag ons wat je maar wilt. We staan voor je klaar.
 support_message_placeholder = Bericht
-support_transaction_draft = Ik heb hulp nodig met deze transactie.
 
 # Errors
 

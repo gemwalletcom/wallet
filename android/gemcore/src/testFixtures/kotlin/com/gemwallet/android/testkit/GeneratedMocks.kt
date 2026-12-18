@@ -2008,7 +2008,6 @@ fun mockGemTransactionDetailRows(
     fee: uniffi.gemstone.GemTransactionAmount = mockGemTransactionAmount(),
     feeRow: uniffi.gemstone.GemTransactionFeeRow = mockGemTransactionFeeRow(),
     explorer: uniffi.gemstone.BlockExplorerLink = mockBlockExplorerLink().toGem(),
-    support: uniffi.gemstone.SupportAttachment? = null,
 ) = uniffi.gemstone.GemTransactionDetailRows(
     id = id,
     asset = asset,
@@ -2034,7 +2033,6 @@ fun mockGemTransactionDetailRows(
     fee = fee,
     feeRow = feeRow,
     explorer = explorer,
-    support = support,
 )
 
 fun mockGemTransactionFeeRow(

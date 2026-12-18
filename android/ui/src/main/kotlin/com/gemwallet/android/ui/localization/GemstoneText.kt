@@ -251,8 +251,6 @@ fun GemLocalizedText.string(context: Context): String = when (this) {
 
     GemLocalizedText.SwapAgain -> context.getString(R.string.transaction_swap_again)
 
-    GemLocalizedText.SupportTransactionDraft -> context.getString(R.string.support_transaction_draft)
-
     is GemLocalizedText.AppUpdateDescription -> context.getString(R.string.update_app_description, version)
 
     is GemLocalizedText.CurrentPrice -> "${context.getString(R.string.price_alerts_set_alert_current_price)} ${price.text()}"

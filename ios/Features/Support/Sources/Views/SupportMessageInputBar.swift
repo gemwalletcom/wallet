@@ -23,6 +23,7 @@ struct SupportMessageInputBar: View {
         .padding(.horizontal, .medium)
         .padding(.vertical, .small)
         .frame(maxWidth: .infinity)
+        .photosPicker(isPresented: $model.isPresentingPhotos, selection: $model.selectedItems, matching: .images, photoLibrary: .shared())
         .onChange(of: model.selectedItems) {
             model.sendSelectedImages()
         }
@@ -30,7 +31,12 @@ struct SupportMessageInputBar: View {
     }
 
     private var attachButton: some View {
-        PhotosPicker(selection: $model.selectedItems, matching: .images, photoLibrary: .shared()) {
+        Menu {
+            Button(model.photoTitle, systemImage: SystemImage.photo, action: model.onSelectPhoto)
+            Button(action: model.onSelectTransaction) {
+                Label { Text(model.transactionTitle) } icon: { Images.Tabs.activity }
+            }
+        } label: {
             AttachButtonLabel()
         }
     }

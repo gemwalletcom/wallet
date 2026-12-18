@@ -185,7 +185,6 @@
   <string name="support_state_empty_title">हम आपकी कैसे मदद कर सकते हैं?</string>
   <string name="support_state_empty_description">हमसे कुछ भी पूछें। हम मदद के लिए यहाँ हैं।</string>
   <string name="support_message_placeholder">संदेश</string>
-  <string name="support_transaction_draft">मुझे इस लेनदेन में मदद चाहिए।</string>
   <string name="errors_validation">सत्यापन त्रुटि: %1$s</string>
   <string name="errors_create_wallet">वॉलेट बनाने में त्रुटि: %1$s</string>
   <string name="errors_invalid_address_name">अमान्य पता या नाम</string>

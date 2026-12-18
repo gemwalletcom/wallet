@@ -212,7 +212,6 @@ settings_appearance_dark = כהה
 support_state_empty_title = איך נוכל לעזור?
 support_state_empty_description = שאלו אותנו כל דבר. אנחנו כאן כדי לעזור.
 support_message_placeholder = הודעה
-support_transaction_draft = אני צריך עזרה עם העסקה הזו.
 
 # Errors
 

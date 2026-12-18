@@ -18,7 +18,7 @@ use crate::services::explorer::GemExplorerService;
 use crate::services::file::{GemFileStore, download};
 use crate::services::notifications::{GemNotificationsService, GemPushState};
 
-pub use model::{GemSupportAttachment, GemSupportAttachmentRow, GemSupportChatGroup, GemSupportMessageOutcome, GemSupportMessageRow};
+pub use model::{GemSupportAttachmentRow, GemSupportChatGroup, GemSupportMessageOutcome, GemSupportMessageRow};
 pub use store::GemSupportStore;
 
 #[derive(uniffi::Object)]

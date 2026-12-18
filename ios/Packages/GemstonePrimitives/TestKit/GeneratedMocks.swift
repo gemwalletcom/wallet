@@ -1400,7 +1400,6 @@ public extension Gemstone.GemTransactionDetailRows {
         fee: Gemstone.GemTransactionAmount = .mock(),
         feeRow: Gemstone.GemTransactionFeeRow = .mock(),
         explorer: Gemstone.BlockExplorerLink = Primitives.BlockExplorerLink.mock().toGem(),
-        support: Gemstone.SupportAttachment? = nil,
     ) -> Gemstone.GemTransactionDetailRows {
         Gemstone.GemTransactionDetailRows(
             id: id,
@@ -1427,7 +1426,6 @@ public extension Gemstone.GemTransactionDetailRows {
             fee: fee,
             feeRow: feeRow,
             explorer: explorer,
-            support: support,
         )
     }
 }

@@ -185,7 +185,6 @@
   <string name="support_state_empty_title">Hoe kunnen we helpen?</string>
   <string name="support_state_empty_description">Vraag ons wat je maar wilt. We staan voor je klaar.</string>
   <string name="support_message_placeholder">Bericht</string>
-  <string name="support_transaction_draft">Ik heb hulp nodig met deze transactie.</string>
   <string name="errors_validation">Validatiefout: %1$s</string>
   <string name="errors_create_wallet">Fout bij het aanmaken van een portemonnee: %1$s</string>
   <string name="errors_invalid_address_name">Ongeldig adres of naam</string>

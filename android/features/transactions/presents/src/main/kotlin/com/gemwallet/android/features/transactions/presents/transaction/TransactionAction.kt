@@ -4,7 +4,6 @@ import com.gemwallet.android.ui.models.navigation.ContactAddressDraft
 import com.wallet.core.primitives.AssetId
 import com.wallet.core.primitives.ChainAddress
 import com.wallet.core.primitives.NFTAssetId
-import com.wallet.core.primitives.SupportAttachment
 
 sealed interface TransactionAction {
     sealed interface Navigation : TransactionAction
@@ -17,7 +16,6 @@ sealed interface TransactionAction {
     data class OpenAddress(val chainAddress: ChainAddress) : Navigation
     data class CreateContact(val draft: ContactAddressDraft) : Navigation
     data class AddToContact(val draft: ContactAddressDraft) : Navigation
-    data class OpenSupport(val attachment: SupportAttachment) : Navigation
 
     data object Share : TransactionAction
     data object ShowFeeDetails : TransactionAction

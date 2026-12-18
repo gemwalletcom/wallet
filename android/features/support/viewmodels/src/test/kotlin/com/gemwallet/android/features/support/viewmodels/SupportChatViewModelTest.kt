@@ -7,11 +7,9 @@ import androidx.lifecycle.SavedStateHandle
 import com.gemwallet.android.application.device.cases.EnablePushForSupport
 import com.gemwallet.android.application.support.cases.SendSupportMessage
 import com.gemwallet.android.data.services.store.queries.SupportMessagesQuery
-import com.gemwallet.android.serializer.packRoutePayload
 import com.gemwallet.android.testkit.MainDispatcherRule
 import com.gemwallet.android.testkit.mockTransactionListItem
 import com.gemwallet.android.ui.R
-import com.gemwallet.android.ui.models.navigation.RouteArgument
 import com.wallet.core.primitives.SupportAttachment
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -86,36 +84,31 @@ class SupportChatViewModelTest {
     }
 
     @Test
-    fun `an attached transaction goes with the first message only`() = runTest(testDispatcher) {
+    fun `a picked transaction goes with the first message only`() = runTest(testDispatcher) {
         val sendSupportMessage = mockk<SendSupportMessage>(relaxed = true)
-        val attachment: SupportAttachment = SupportAttachment.Transaction(mockTransactionListItem())
-        val savedState = SavedStateHandle(mapOf(RouteArgument.Attachment.key to attachment.packRoutePayload()))
+        val item = mockTransactionListItem()
         val viewModel = viewModel(
             supportService = mockk(relaxed = true),
             enablePushForSupport = mockk { coEvery { enablePushForSupport() } returns null },
             sendSupportMessage = sendSupportMessage,
-            savedStateHandle = savedState,
         )
 
+        viewModel.attachTransaction(item)
         advanceUntilIdle()
-        assertEquals("string:${R.string.support_transaction_draft}", viewModel.messageState.text.toString())
+
         assertNotNull(viewModel.shownAttachment.value)
 
+        viewModel.messageState.setTextAndPlaceCursorAtEnd("Help")
         viewModel.sendMessage()
         viewModel.messageState.setTextAndPlaceCursorAtEnd("Thanks")
         viewModel.sendMessage()
         advanceUntilIdle()
 
         coVerifyOrder {
-            sendSupportMessage.sendText("string:${R.string.support_transaction_draft}", attachment)
+            sendSupportMessage.sendText("Help", SupportAttachment.Transaction(item))
             sendSupportMessage.sendText("Thanks", null)
         }
         assertNull(viewModel.shownAttachment.value)
-
-        val restored = viewModel(supportService = mockk(relaxed = true), enablePushForSupport = mockk { coEvery { enablePushForSupport() } returns null }, savedStateHandle = savedState)
-        advanceUntilIdle()
-        assertNull("a chat restored after the app was killed does not attach it again", restored.shownAttachment.value)
-        assertEquals("", restored.messageState.text.toString())
     }
 
     @Test
@@ -147,7 +140,6 @@ class SupportChatViewModelTest {
         enablePushForSupport: EnablePushForSupport,
         sendSupportMessage: SendSupportMessage = mockk(relaxed = true),
         imageAttachmentFactory: SupportImageAttachmentFactory = mockk(relaxed = true),
-        savedStateHandle: SavedStateHandle = SavedStateHandle(),
     ) = SupportChatViewModel(
         supportService = supportService,
         sendSupportMessage = sendSupportMessage,
@@ -158,6 +150,6 @@ class SupportChatViewModelTest {
         imageAttachmentFactory = imageAttachmentFactory,
         ioDispatcher = testDispatcher,
         context = mockk<Context> { every { getString(any()) } answers { "string:${firstArg<Int>()}" } },
-        savedStateHandle = savedStateHandle,
+        savedStateHandle = SavedStateHandle(),
     )
 }

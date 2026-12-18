@@ -259,7 +259,6 @@ fun WalletNavGraph(
                         is TransactionAction.OpenAddress -> navigator.openAddress(it.chainAddress)
                         is TransactionAction.CreateContact -> navigator.openAddContact(it.draft)
                         is TransactionAction.AddToContact -> navigator.openAddToContact(it.draft)
-                        is TransactionAction.OpenSupport -> navigator.openSupport(it.attachment)
                     }
                 },
             )

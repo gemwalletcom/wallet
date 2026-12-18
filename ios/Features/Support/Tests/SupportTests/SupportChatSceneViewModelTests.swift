@@ -6,7 +6,6 @@ import enum Gemstone.GemErrorText
 import struct Gemstone.GemPushState
 import GemstonePrimitivesTestKit
 import GemstoneServices
-import Localization
 import Primitives
 import PrimitivesComponents
 import PrimitivesTestKit
@@ -30,20 +29,20 @@ struct SupportChatSceneViewModelTests {
     }
 
     @Test
-    func anAttachedTransactionGoesWithTheFirstMessageOnly() async {
+    func aPickedTransactionGoesWithTheFirstMessageOnly() async {
         let service = GemSupportServiceMock()
-        let attachment = SupportAttachment.transaction(.mock())
-        let model = SupportChatSceneViewModel.mock(service: service, attachment: attachment)
+        let item = TransactionListItem.mock()
+        let model = SupportChatSceneViewModel.mock(service: service)
 
-        #expect(model.inputBarModel.text == Localized.Support.transactionDraft)
+        model.onSelectTransaction(item)
+
         #expect(model.shownAttachment != nil)
 
         await model.sendText("Help")
         await model.sendText("Thanks")
 
-        #expect(service.sentAttachments == [attachment.toGem(), nil])
+        #expect(service.sentAttachments == [SupportAttachment.transaction(item).toGem(), nil])
         #expect(model.shownAttachment == nil)
-        #expect(SupportChatSceneViewModel.mock().inputBarModel.text.isEmpty)
     }
 
     @Test

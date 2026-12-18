@@ -212,7 +212,6 @@ settings_appearance_dark = Тёмное
 support_state_empty_title = Чем мы можем помочь?
 support_state_empty_description = Спросите нас о чём угодно. Мы всегда рады помочь.
 support_message_placeholder = Сообщение
-support_transaction_draft = Мне нужна помощь с этой транзакцией.
 
 # Errors
 

@@ -185,7 +185,6 @@
   <string name="support_state_empty_title">چطور می‌توانیم کمک کنیم؟</string>
   <string name="support_state_empty_description">هر سوالی دارید از ما بپرسید. ما اینجا هستیم تا کمک کنیم.</string>
   <string name="support_message_placeholder">پیام</string>
-  <string name="support_transaction_draft">برای این تراکنش به کمک نیاز دارم.</string>
   <string name="errors_validation">خطای اعتبارسنجی: %1$s</string>
   <string name="errors_create_wallet">خطای ایجاد کیف پول: %1$s</string>
   <string name="errors_invalid_address_name">نام یا آدرس نامعتبر</string>

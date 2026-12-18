@@ -212,7 +212,6 @@ settings_appearance_dark = Întunecat
 support_state_empty_title = Cum te putem ajuta?
 support_state_empty_description = Întreabă-ne orice. Suntem aici să te ajutăm.
 support_message_placeholder = Mesaj
-support_transaction_draft = Am nevoie de ajutor cu această tranzacție.
 
 # Errors
 

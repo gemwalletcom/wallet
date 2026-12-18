@@ -1,5 +1,4 @@
 use super::rules;
-use crate::services::localization::GemLocalizedText;
 use crate::services::transactions::model::GemTransactionRow;
 use primitives::{SupportAttachment, SupportMessage};
 use support::SupportMessageDisplayContent;
@@ -41,13 +40,7 @@ pub enum GemSupportAttachmentRow {
     Transaction { row: GemTransactionRow },
 }
 
-#[derive(Debug, Clone, PartialEq, uniffi::Record)]
-pub struct GemSupportAttachment {
-    pub row: GemSupportAttachmentRow,
-    pub draft: GemLocalizedText,
-}
-
 #[uniffi::export]
-pub fn support_attachment(attachment: SupportAttachment) -> GemSupportAttachment {
+pub fn support_attachment(attachment: SupportAttachment) -> GemSupportAttachmentRow {
     rules::attachment(&attachment)
 }

@@ -16,12 +16,12 @@ import com.gemwallet.android.data.services.store.queries.SupportMessagesQuery
 import com.gemwallet.android.ext.errorText
 import com.gemwallet.android.ext.runCatchingCancellable
 import com.gemwallet.android.ext.toGem
+import com.gemwallet.android.serializer.packRoutePayload
 import com.gemwallet.android.serializer.unpackRoutePayload
-import com.gemwallet.android.ui.localization.string
 import com.gemwallet.android.ui.localization.text
-import com.gemwallet.android.ui.models.navigation.RouteArgument
 import com.wallet.core.primitives.SupportAttachment
 import com.wallet.core.primitives.SupportMessage
+import com.wallet.core.primitives.TransactionListItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -40,7 +40,7 @@ import uniffi.gemstone.GemErrorText
 import uniffi.gemstone.GemListPhase
 import uniffi.gemstone.GemLoadState
 import uniffi.gemstone.GemPushResult
-import uniffi.gemstone.GemSupportAttachment
+import uniffi.gemstone.GemSupportAttachmentRow
 import uniffi.gemstone.GemSupportServiceInterface
 import uniffi.gemstone.emptyState
 import uniffi.gemstone.listPhase
@@ -72,11 +72,11 @@ class SupportChatViewModel @Inject constructor(
         .map { it?.name }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val shownAttachment: StateFlow<GemSupportAttachment?> = savedStateHandle.getStateFlow<String?>(RouteArgument.Attachment.key, null)
+    val shownAttachment: StateFlow<GemSupportAttachmentRow?> = savedStateHandle.getStateFlow<String?>(ATTACHMENT_KEY, null)
         .map { payload -> payload?.let { unpackRoutePayload<SupportAttachment>(it) }?.let { supportAttachment(it.toGem()) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val messageState = TextFieldState(attachment()?.let { supportAttachment(it.toGem()).draft.string(context) }.orEmpty())
+    val messageState = TextFieldState()
 
     private val errorState = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = errorState.asStateFlow()
@@ -131,15 +131,20 @@ class SupportChatViewModel @Inject constructor(
         runCatchingCancellable(block).onFailure { errorState.value = it.errorText().text(context) }
     }
 
-    fun removeAttachment() {
-        savedStateHandle[RouteArgument.Attachment.key] = null
+    fun attachTransaction(item: TransactionListItem) {
+        savedStateHandle[ATTACHMENT_KEY] = (SupportAttachment.Transaction(item) as SupportAttachment).packRoutePayload()
     }
 
-    private fun attachment(): SupportAttachment? = savedStateHandle.get<String>(RouteArgument.Attachment.key)?.let { unpackRoutePayload<SupportAttachment>(it) }
+    fun removeAttachment() {
+        savedStateHandle[ATTACHMENT_KEY] = null
+    }
+
+    private fun attachment(): SupportAttachment? = savedStateHandle.get<String>(ATTACHMENT_KEY)?.let { unpackRoutePayload<SupportAttachment>(it) }
 
     fun clearError() = errorState.update { null }
 
     companion object {
         private const val TAG = "SupportChat"
+        private const val ATTACHMENT_KEY = "attachment"
     }
 }

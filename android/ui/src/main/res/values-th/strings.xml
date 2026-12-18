@@ -185,7 +185,6 @@
   <string name="support_state_empty_title">เราช่วยอะไรคุณได้บ้าง?</string>
   <string name="support_state_empty_description">ถามเราได้ทุกเรื่อง เราพร้อมช่วยเหลือคุณ</string>
   <string name="support_message_placeholder">ข้อความ</string>
-  <string name="support_transaction_draft">ฉันต้องการความช่วยเหลือเกี่ยวกับธุรกรรมนี้</string>
   <string name="errors_validation">ข้อผิดพลาดในการตรวจสอบ: %1$s</string>
   <string name="errors_create_wallet">สร้างกระเป๋าสตางค์ผิดพลาด: %1$s</string>
   <string name="errors_invalid_address_name">ที่อยู่หรือชื่อไม่ถูกต้อง</string>

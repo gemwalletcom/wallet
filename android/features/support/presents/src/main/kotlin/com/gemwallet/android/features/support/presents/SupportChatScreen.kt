@@ -63,6 +63,7 @@ fun SupportChatScreen(message: RouteMessage?, onMessageShown: () -> Unit, onCanc
         }
     }
     var previewUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var showTransactions by rememberSaveable { mutableStateOf(false) }
 
     val imagePicker = rememberLauncherForActivityResult(PickMultipleVisualMedia()) { uris ->
         viewModel.sendImages(uris)
@@ -116,14 +117,21 @@ fun SupportChatScreen(message: RouteMessage?, onMessageShown: () -> Unit, onCanc
                     )
                 }
             }
-            shownAttachment?.let { SupportAttachmentView(row = it.row, onRemove = viewModel::removeAttachment) }
+            shownAttachment?.let { SupportAttachmentView(row = it, onRemove = viewModel::removeAttachment) }
             SupportMessageInputBar(
                 onPickImage = { imagePicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+                onPickTransaction = { showTransactions = true },
                 state = viewModel.messageState,
                 onSend = viewModel::sendMessage,
             )
         }
     }
+
+    SupportTransactionsDialog(
+        isVisible = showTransactions,
+        onSelect = viewModel::attachTransaction,
+        onDismiss = { showTransactions = false },
+    )
 
     previewUrl?.let { url ->
         SupportImagePreviewDialog(url = url, onDismiss = { previewUrl = null })

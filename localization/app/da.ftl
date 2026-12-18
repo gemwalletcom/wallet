@@ -212,7 +212,6 @@ settings_appearance_dark = Mørk
 support_state_empty_title = Hvordan kan vi hjælpe?
 support_state_empty_description = Spørg os om hvad som helst. Vi er her for at hjælpe.
 support_message_placeholder = Besked
-support_transaction_draft = Jeg har brug for hjælp med denne transaktion.
 
 # Errors
 

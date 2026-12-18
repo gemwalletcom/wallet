@@ -30,7 +30,7 @@ internal fun GemNavigationTarget.routes(): List<NavKey> = when (this) {
     is GemNavigationTarget.Swap -> listOf(SwapPairRoute(from.toPrimitives().id, to?.toPrimitives()?.id))
     GemNavigationTarget.Perpetuals -> listOf(PerpetualsRoute)
     is GemNavigationTarget.Rewards -> listOf(RewardsRoute(code = code))
-    GemNavigationTarget.Support -> listOf(SupportRoute())
+    GemNavigationTarget.Support -> listOf(SupportRoute)
     is GemNavigationTarget.Transaction -> destination.routes() + TransactionRoute(WalletId(walletId), TransactionId(transactionId))
     is GemNavigationTarget.Address -> listOf(AddressDetailsRoute(ChainAddress(chain.toChain(), address)))
     GemNavigationTarget.None -> emptyList()

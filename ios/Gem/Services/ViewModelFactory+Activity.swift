@@ -19,7 +19,6 @@ public extension ViewModelFactory {
         onHeaderAction: @escaping (GemTransactionHeaderAction) -> Void,
         onAddContact: @escaping (AddContactType) -> Void,
         onSelectAddress: @escaping @MainActor @Sendable (ChainAddress) -> Void,
-        onSupport: @escaping (SupportAttachment) -> Void,
     ) -> TransactionSceneViewModel {
         TransactionSceneViewModel(
             transactionId: transactionId,
@@ -30,7 +29,6 @@ public extension ViewModelFactory {
             onHeaderAction: onHeaderAction,
             onAddContact: onAddContact,
             onSelectAddress: onSelectAddress,
-            onSupport: onSupport,
         )
     }
 

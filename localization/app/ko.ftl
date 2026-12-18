@@ -212,7 +212,6 @@ settings_appearance_dark = 다크
 support_state_empty_title = 무엇을 도와드릴까요?
 support_state_empty_description = 무엇이든 물어보세요. 저희가 도와드리겠습니다.
 support_message_placeholder = 메시지
-support_transaction_draft = 이 거래에 대해 도움이 필요합니다.
 
 # Errors
 

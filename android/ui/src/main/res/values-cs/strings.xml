@@ -185,7 +185,6 @@
   <string name="support_state_empty_title">Jak vám můžeme pomoci?</string>
   <string name="support_state_empty_description">Zeptejte se nás na cokoli. Jsme tu, abychom vám pomohli.</string>
   <string name="support_message_placeholder">Zpráva</string>
-  <string name="support_transaction_draft">Potřebuji pomoc s touto transakcí.</string>
   <string name="errors_validation">Chyba ověření: %1$s</string>
   <string name="errors_create_wallet">Chyba vytvoření peněženky: %1$s</string>
   <string name="errors_invalid_address_name">Neplatná adresa nebo jméno</string>

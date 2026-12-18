@@ -212,7 +212,6 @@ settings_appearance_dark = Koyu
 support_state_empty_title = Size nasıl yardımcı olabiliriz?
 support_state_empty_description = Bize her şeyi sorabilirsiniz. Yardım için buradayız.
 support_message_placeholder = Mesaj
-support_transaction_draft = Bu işlemle ilgili yardıma ihtiyacım var.
 
 # Errors
 

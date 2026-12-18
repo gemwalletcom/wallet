@@ -172,7 +172,7 @@ extension NavigationRouter {
         case let .rewards(code):
             navigationState.settings.setPath([Scenes.Rewards(code: code)])
         case .support:
-            presenter.sheet.wrappedValue = .support(attachment: nil)
+            presenter.sheet.wrappedValue = .support
         case let .address(chain, address):
             presenter.sheet.wrappedValue = .addressDetails(ChainAddress(chain: Chain(core: chain), address: address))
         case let .transaction(destination, walletId, transactionId):

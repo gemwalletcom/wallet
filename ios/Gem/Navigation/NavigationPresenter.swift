@@ -35,7 +35,7 @@ extension NavigationPresenter {
     }
 
     var isPresentingSupport: Binding<Bool> {
-        Binding(get: { self.presented?.type.id == NavigationSheetType.support(attachment: nil).id }, set: { self.present($0 ? .support(attachment: nil) : nil) })
+        Binding(get: { self.presented?.type.id == NavigationSheetType.support.id }, set: { self.present($0 ? .support : nil) })
     }
 
     func dismiss() {

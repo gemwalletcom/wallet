@@ -49,6 +49,7 @@ let package = Package(
                 "Gemstone",
                 .product(name: "GemstoneServices", package: "GemstoneServices"),
                 .product(name: "GemstonePrimitivesTestKit", package: "GemstonePrimitives"),
+                .product(name: "PrimitivesTestKit", package: "Primitives"),
                 "Primitives",
             ],
             path: "TestKit",
