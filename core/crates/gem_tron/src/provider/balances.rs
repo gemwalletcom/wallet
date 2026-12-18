@@ -6,8 +6,7 @@ use gem_evm::{contracts::IERC20, multicall3::IMulticall3};
 use std::error::Error;
 
 use gem_client::Client;
-use num_bigint::BigUint;
-use primitives::{AssetBalance, AssetId, Chain, asset_balance::BalanceMetadata};
+use primitives::AssetBalance;
 
 use crate::{
     address::TronAddress,
@@ -52,19 +51,8 @@ impl<C: Client> ChainBalances for TronProvider<C> {
     }
 
     async fn get_balance_staking(&self, address: String) -> Result<Option<AssetBalance>, Box<dyn Error + Sync + Send>> {
-        let account = self.get_account(&address).await?;
-        if let Some(address) = &account.address {
-            let (reward, usage) = futures::try_join!(self.get_reward(address), self.get_account_usage(address))?;
-            Ok(Some(map_balance_staking(&account, &reward, &usage)?))
-        } else {
-            Ok(Some(AssetBalance::new_staking_with_metadata(
-                AssetId::from_chain(Chain::Tron),
-                BigUint::from(0u32),
-                BigUint::from(0u32),
-                BigUint::from(0u32),
-                BalanceMetadata::default(),
-            )))
-        }
+        let (account, reward, usage) = futures::try_join!(self.get_account(&address), self.get_reward(&address), self.get_account_usage(&address))?;
+        Ok(Some(map_balance_staking(&account, &reward, &usage)?))
     }
 
     async fn get_balance_assets(&self, address: String) -> Result<Option<Vec<AssetBalance>>, Box<dyn Error + Send + Sync>> {
@@ -84,7 +72,8 @@ mod tests {
     use super::*;
     use crate::rpc::TronClient;
     use gem_client::testkit::MockClient;
-    use primitives::asset_constants::TRON_USDT_TOKEN_ID;
+    use num_bigint::BigUint;
+    use primitives::{AssetId, Chain, asset_balance::BalanceMetadata, asset_constants::TRON_USDT_TOKEN_ID};
     use std::sync::{Arc, Mutex};
 
     #[tokio::test]
@@ -109,6 +98,38 @@ mod tests {
         let requests = requests.lock().unwrap();
         assert_eq!(requests.len(), 1);
         assert!(requests[0].contains(MULTICALL3_CONTRACT));
+    }
+
+    #[tokio::test]
+    async fn test_get_balance_staking_new_account() {
+        let (provider, requests) = TronProvider::mock_staking("{}", r#"{"reward": 0}"#, "{}");
+
+        let balance = provider.get_balance_staking("TWyfeETbW7FToY5YdiYCMLpZSS1oCsNE8h".to_string()).await.unwrap().unwrap();
+
+        assert_eq!(
+            balance,
+            AssetBalance::new_staking_with_metadata(AssetId::from_chain(Chain::Tron), BigUint::from(0u32), BigUint::from(0u32), BigUint::from(0u32), BalanceMetadata::default())
+        );
+        assert_eq!(*requests.lock().unwrap(), vec!["/wallet/getaccount", "/wallet/getReward", "/wallet/getaccountresource"]);
+    }
+
+    #[tokio::test]
+    async fn test_get_balance_staking_with_votes() {
+        let (provider, _) = TronProvider::mock_staking(include_str!("../../testdata/balance_coin.json"), r#"{"reward": 17167235}"#, include_str!("../../testdata/account_resource.json"));
+
+        let balance = provider.get_balance_staking("TEB39Rt69QkgD1BKhqaRNqGxfQzCarkRCb".to_string()).await.unwrap().unwrap();
+
+        assert_eq!(balance.balance.rewards, BigUint::from(17167235u32));
+        assert_eq!(
+            balance.balance.metadata,
+            Some(BalanceMetadata {
+                votes: 650,
+                energy_available: 14101,
+                energy_total: 14101,
+                bandwidth_available: 4147,
+                bandwidth_total: 4147,
+            })
+        );
     }
 }
 

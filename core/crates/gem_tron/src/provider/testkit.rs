@@ -270,6 +270,24 @@ impl TronProvider<MockClient> {
         (provider, requests)
     }
 
+    pub fn mock_staking(account: &'static str, reward: &'static str, usage: &'static str) -> (Self, Arc<Mutex<Vec<String>>>) {
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let recorded = requests.clone();
+        let provider = Self::mock_with_post(
+            |path| panic!("unexpected request {path}"),
+            move |path, _| {
+                recorded.lock().unwrap().push(path.to_string());
+                match path {
+                    "/wallet/getaccount" => Ok(account.as_bytes().to_vec()),
+                    "/wallet/getReward" => Ok(reward.as_bytes().to_vec()),
+                    "/wallet/getaccountresource" => Ok(usage.as_bytes().to_vec()),
+                    _ => panic!("unexpected request {path}"),
+                }
+            },
+        );
+        (provider, requests)
+    }
+
     fn mock_with_client(mock: MockClient) -> Self {
         let trongrid = TronGridClient::new(mock.clone(), String::new());
         Self::new(TronClient::new(mock), Box::new(trongrid.clone()), Box::new(trongrid))
