@@ -36,8 +36,7 @@ impl<C: Client> TokenScanProvider for JupiterProvider<C> {
             return Err(format!("Unsupported Jupiter token chain: {}", target.chain).into());
         }
 
-        let token = self.client.get_token(&target.token_id).await?.ok_or_else(|| format!("Jupiter token not found: {}", target.token_id))?;
-        let is_malicious = token.is_suspicious();
+        let is_malicious = self.client.get_token(&target.token_id).await?.is_some_and(|token| token.is_suspicious());
 
         Ok(ScanResult {
             target: target.clone(),
@@ -77,9 +76,10 @@ mod tests {
         assert_eq!(safe.reason, None);
 
         let missing_client = MockClient::new().with_get(|_| Ok(br#"[]"#.to_vec()));
-        let missing_error = JupiterProvider::new(missing_client, "").scan_token(&target).await.unwrap_err();
+        let missing = JupiterProvider::new(missing_client, "").scan_token(&target).await.unwrap();
 
-        assert_eq!(missing_error.to_string(), "Jupiter token not found: mint");
+        assert!(!missing.is_malicious);
+        assert_eq!(missing.reason, None);
 
         let unsupported_target = TokenTarget {
             token_id: "mint".to_string(),

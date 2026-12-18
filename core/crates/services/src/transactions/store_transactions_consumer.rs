@@ -17,7 +17,6 @@ use super::StoreTransactionsConsumerConfig;
 use super::SwapVaultAddressClient;
 use super::repository::Repository;
 use crate::assets::AssetsClient;
-use crate::config::ConfigCacher;
 use crate::notifications::Pusher;
 use crate::subscriptions::SubscriptionLookup;
 use push_notification::GorushNotification;
@@ -30,7 +29,7 @@ pub struct StoreTransactionsConsumer {
     pub assets: AssetsClient,
     pub stream_producer: Arc<dyn StreamProducerQueue>,
     pub pusher: Pusher,
-    pub config: Arc<ConfigCacher>,
+    pub config: StoreTransactionsConsumerConfig,
     pub vault_client: SwapVaultAddressClient,
     pub(crate) subscription_lookup: Arc<SubscriptionLookup>,
 }
@@ -41,11 +40,10 @@ impl MessageConsumer<TransactionsPayload, usize> for StoreTransactionsConsumer {
     }
 
     async fn consume(&self, payload: TransactionsPayload) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        let config = StoreTransactionsConsumerConfig::read(&self.config).await?;
         let referral_transactions = payload.transactions.iter().filter(|transaction| referral_processing_queue(transaction).is_some()).cloned().collect();
         let notification_type = payload.notification_type.clone();
-        let count = self.store_subscribed_transactions(&config, payload).await?;
-        self.store_referral_transactions(&config, referral_transactions, &notification_type).await?;
+        let count = self.store_subscribed_transactions(&self.config, payload).await?;
+        self.store_referral_transactions(&self.config, referral_transactions, &notification_type).await?;
         Ok(count)
     }
 }

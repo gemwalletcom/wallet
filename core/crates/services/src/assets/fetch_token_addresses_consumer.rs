@@ -3,27 +3,41 @@ use std::sync::Arc;
 
 use cacher::{CacherClient, ThrottledTask};
 use chain_providers::ChainProviders;
+use config_keys::ConfigKey;
 use gem_tracing::info_with_fields;
 use streamer::{ChainAddressPayload, StreamProducerQueue, consumer::MessageConsumer};
 
+use crate::ConfigCacher;
 use crate::assets::repository::Repository;
+
+pub struct FetchTokenAddressesConsumerConfig {
+    pub address_max_count: usize,
+}
+
+impl FetchTokenAddressesConsumerConfig {
+    pub async fn read(config: &ConfigCacher) -> Result<Self, Box<dyn Error + Send + Sync>> {
+        Ok(Self {
+            address_max_count: config.get_usize(ConfigKey::AssetsFetchAddressMaxCount).await?,
+        })
+    }
+}
 
 pub struct FetchTokenAddressesConsumer {
     pub provider: ChainProviders,
     pub(crate) repository: Arc<dyn Repository>,
     pub stream_producer: Arc<dyn StreamProducerQueue>,
     pub throttle: CacherClient,
-    pub address_max_count: usize,
+    pub config: FetchTokenAddressesConsumerConfig,
 }
 
 impl FetchTokenAddressesConsumer {
-    pub(crate) fn new(provider: ChainProviders, repository: Arc<dyn Repository>, stream_producer: Arc<dyn StreamProducerQueue>, throttle: CacherClient, address_max_count: usize) -> Self {
+    pub(crate) fn new(provider: ChainProviders, repository: Arc<dyn Repository>, stream_producer: Arc<dyn StreamProducerQueue>, throttle: CacherClient, config: FetchTokenAddressesConsumerConfig) -> Self {
         Self {
             provider,
             repository,
             stream_producer,
             throttle,
-            address_max_count,
+            config,
         }
     }
 }
@@ -43,7 +57,7 @@ impl MessageConsumer<ChainAddressPayload, usize> for FetchTokenAddressesConsumer
         let Some(balances) = self.provider.get_balance_assets(chain_address.chain, chain_address.address.clone()).await? else {
             return Ok(0);
         };
-        let over_max_count = balances.len() > self.address_max_count;
+        let over_max_count = balances.len() > self.config.address_max_count;
         if over_max_count {
             info_with_fields!("address over max count", chain = chain_address.chain.as_ref(), address = chain_address.address.as_str(), tokens = balances.len());
         }

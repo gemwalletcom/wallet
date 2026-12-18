@@ -2,7 +2,6 @@ use std::error::Error;
 use std::sync::Arc;
 
 use futures::future;
-use gem_client::ClientError;
 use gem_tracing::{error_with_fields, info_with_fields};
 use primitives::{AssetId, asset_score::AssetRank};
 use security::{TokenScanProviders, TokenTarget};
@@ -48,7 +47,6 @@ impl MessageConsumer<AssetId, bool> for FetchAssetStatusConsumer {
                 .map(|provider| async { (provider.name(), provider.scan_token(&target).await) }),
         )
         .await;
-        let mut refusal = None;
         let provider_results = results
             .into_iter()
             .map(|(provider, result)| match result {
@@ -65,9 +63,6 @@ impl MessageConsumer<AssetId, bool> for FetchAssetStatusConsumer {
                 }
                 Err(error) => {
                     error_with_fields!("asset status fetch failed", error.as_ref(), provider = provider, chain = target.chain.as_ref(), token_id = target.token_id.as_str());
-                    if error.downcast_ref::<ClientError>().is_some_and(ClientError::is_retryable) {
-                        refusal = Some(error);
-                    }
                     (provider, None)
                 }
             })
@@ -89,10 +84,10 @@ impl MessageConsumer<AssetId, bool> for FetchAssetStatusConsumer {
             provider_failures = verdict.failed_providers.len(),
             failed_providers = failed_providers.as_str()
         );
-        match refusal {
-            Some(error) if !verdict.is_malicious => Err(error),
-            _ => Ok(verdict.is_malicious),
+        if !verdict.is_malicious && !verdict.failed_providers.is_empty() {
+            return Err(format!("Asset status providers failed: {failed_providers}").into());
         }
+        Ok(verdict.is_malicious)
     }
 }
 
@@ -105,7 +100,7 @@ mod tests {
     use super::*;
     use crate::testkit::MemoryAssetRepository;
 
-    struct StaticTokenScan(Result<bool, u16>);
+    struct StaticTokenScan(Option<bool>);
 
     #[async_trait]
     impl TokenScanProvider for StaticTokenScan {
@@ -118,7 +113,7 @@ mod tests {
         }
 
         async fn scan_token(&self, target: &TokenTarget) -> Result<ScanResult<TokenTarget>, Box<dyn Error + Send + Sync>> {
-            let is_malicious = self.0.map_err(|status| ClientError::Http { status, body: vec![] })?;
+            let is_malicious = self.0.ok_or("scan unavailable")?;
             Ok(ScanResult {
                 target: target.clone(),
                 is_malicious,
@@ -128,7 +123,7 @@ mod tests {
         }
     }
 
-    async fn consume(result: Result<bool, u16>) -> (Result<bool, Box<dyn Error + Send + Sync>>, Arc<MemoryAssetRepository>) {
+    async fn consume(result: Option<bool>) -> (Result<bool, Box<dyn Error + Send + Sync>>, Arc<MemoryAssetRepository>) {
         let repository = Arc::new(MemoryAssetRepository::new(Vec::<AssetBasic>::new()));
         let consumer = FetchAssetStatusConsumer {
             repository: repository.clone(),
@@ -139,7 +134,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_malicious_token_is_disabled_as_fraudulent() {
-        let (result, repository) = consume(Ok(true)).await;
+        let (result, repository) = consume(Some(true)).await;
 
         assert!(result.unwrap());
         let updates = repository.updates();
@@ -149,17 +144,16 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_clean_or_failed_scan_leaves_token() {
-        for result in [Ok(false), Err(404)] {
-            let (result, repository) = consume(result).await;
-            assert!(!result.unwrap());
-            assert!(repository.updates().is_empty());
-        }
+    async fn test_clean_scan_leaves_token() {
+        let (result, repository) = consume(Some(false)).await;
+
+        assert!(!result.unwrap());
+        assert!(repository.updates().is_empty());
     }
 
     #[tokio::test]
-    async fn test_refused_scan_fails() {
-        let (result, repository) = consume(Err(429)).await;
+    async fn test_failed_scan_fails_for_retry() {
+        let (result, repository) = consume(None).await;
 
         assert!(result.is_err());
         assert!(repository.updates().is_empty());

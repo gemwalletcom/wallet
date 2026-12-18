@@ -2,7 +2,7 @@ use std::error::Error;
 use std::sync::Arc;
 
 use cacher::CacherClient;
-use config_keys::{ConfigKey, ConfigParamKey};
+use config_keys::ConfigKey;
 use primitives::{Chain, SwapProvider};
 use settings::service_user_agent;
 use streamer::{StreamProducer, StreamProducerQueue};
@@ -10,9 +10,9 @@ use swapper::swapper::GemSwapper;
 
 use super::repository::{PostgresRepository, Repository};
 use super::{
-    AddressDetailsClient, AddressNamesClient, CheckSchedule, FetchAddressTransactionsConsumer, FetchBlocksConsumer, FetchTransactionConsumer, InTransitUpdater, ParserStateService, PendingTransactionsUpdater,
-    PendingTransactionsUpdaterConfig, StorePendingTransactionsConsumer, StoreTransactionsConsumer, StoreTransactionsPerpetualsConsumer, StoreTransactionsSwapsConsumer, SwapVaultAddressClient, TransactionQueue, TransactionQueueMetrics,
-    TransactionsClient, VaultAddressesUpdater, WalletStreamConsumer,
+    AddressDetailsClient, AddressNamesClient, CheckSchedule, FetchAddressTransactionsConsumer, FetchAddressTransactionsConsumerConfig, FetchBlocksConsumer, FetchTransactionConsumer, InTransitUpdater, ParserStateService,
+    PendingTransactionsUpdater, PendingTransactionsUpdaterConfig, StorePendingTransactionsConsumer, StoreTransactionsConsumer, StoreTransactionsConsumerConfig, StoreTransactionsPerpetualsConsumer, StoreTransactionsSwapsConsumer,
+    SwapVaultAddressClient, TransactionQueue, TransactionQueueMetrics, TransactionsClient, VaultAddressesUpdater, WalletStreamConsumer,
 };
 use crate::Services;
 use crate::notifications::Pusher;
@@ -77,7 +77,7 @@ impl Services {
             self.chain_providers_for(chain, user_agent),
             Arc::new(stream_producer),
             self.cacher().await?,
-            self.config().get_param_usize(&ConfigParamKey::TransactionsRequestLimit(chain)).await?,
+            FetchAddressTransactionsConsumerConfig::read(&self.config(), chain).await?,
         ))
     }
 
@@ -99,7 +99,7 @@ impl Services {
             assets: self.assets(),
             stream_producer: Arc::new(stream_producer),
             pusher: Pusher::new(self.notifications_repository()),
-            config: self.config(),
+            config: StoreTransactionsConsumerConfig::read(&self.config()).await?,
             vault_client: SwapVaultAddressClient::new(cacher),
             subscription_lookup: self.subscription_lookup(),
         })

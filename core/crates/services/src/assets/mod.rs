@@ -33,7 +33,7 @@ pub use fetch_asset_status_consumer::FetchAssetStatusConsumer;
 pub use fetch_assets_consumer::FetchAssetsConsumer;
 pub use fetch_coin_addresses_consumer::FetchCoinAddressesConsumer;
 pub use fetch_list_consumer::FetchListConsumer;
-pub use fetch_token_addresses_consumer::FetchTokenAddressesConsumer;
+pub use fetch_token_addresses_consumer::{FetchTokenAddressesConsumer, FetchTokenAddressesConsumerConfig};
 pub use lists::ListsClient;
 pub use perpetual_updater::PerpetualUpdater;
 pub use search_client::SearchClient;

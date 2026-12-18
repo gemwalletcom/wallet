@@ -13,7 +13,7 @@ use streamer::StreamProducer;
 use super::repository::{PostgresRepository, Repository};
 use super::{
     AssetClassificationRules, AssetRankUpdater, AssetsClient, AssetsHasPriceUpdater, AssetsImagesUpdater, FetchAssetAssociationsConsumer, FetchAssetStatusConsumer, FetchAssetsConsumer, FetchCoinAddressesConsumer, FetchListConsumer,
-    FetchTokenAddressesConsumer, ListsClient, PerpetualUpdater, SearchClient, StakeApyUpdater, UsageRankUpdater, UsageRankUpdaterConfig, ValidatorScanner,
+    FetchTokenAddressesConsumer, FetchTokenAddressesConsumerConfig, ListsClient, PerpetualUpdater, SearchClient, StakeApyUpdater, UsageRankUpdater, UsageRankUpdaterConfig, ValidatorScanner,
 };
 use crate::{Services, StaticAssetsClient};
 
@@ -107,7 +107,7 @@ impl Services {
             self.assets_repository(),
             Arc::new(stream_producer),
             self.cacher().await?,
-            self.config().get_usize(ConfigKey::AssetsFetchAddressMaxCount).await?,
+            FetchTokenAddressesConsumerConfig::read(&self.config()).await?,
         ))
     }
 

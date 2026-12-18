@@ -26,7 +26,7 @@ mod wallet_stream_consumer;
 pub use address_details_client::AddressDetailsClient;
 pub use address_names_client::AddressNamesClient;
 pub use check_schedule::CheckSchedule;
-pub use fetch_address_transactions_consumer::FetchAddressTransactionsConsumer;
+pub use fetch_address_transactions_consumer::{FetchAddressTransactionsConsumer, FetchAddressTransactionsConsumerConfig};
 pub use fetch_blocks_consumer::FetchBlocksConsumer;
 pub use fetch_transaction_consumer::FetchTransactionConsumer;
 pub use in_transit_updater::InTransitUpdater;
