@@ -3455,6 +3455,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "mysten-mldsa-native-rs"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "517f745c19cba9e36fd2a98051ceecce73a0c4c1d16d4124b3813e23246f5323"
+dependencies = [
+ "cc",
+ "zeroize",
+]
+
+[[package]]
 name = "name_resolver"
 version = "2.114.113"
 dependencies = [
@@ -4715,6 +4725,7 @@ dependencies = [
  "ed25519-dalek",
  "gem_crypto",
  "gem_encoding",
+ "mysten-mldsa-native-rs",
  "primitives",
  "secp256k1",
  "strum",
