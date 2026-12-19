@@ -129,14 +129,7 @@ hypercore:
 
 ## Forwarded headers
 
-`headers.forward` lists the request headers Dynode sends on to a node and the response headers it sends back; it drops the rest. A chain type's `headers.forward`, or a `chains.<chain>` one, adds headers for those chains only, so TON alone forwards `x-actions-version`, which Toncenter reads to pick the format of its emulated actions (`test_proxy_request_forwards_chain_headers`).
-
-```yaml
-ton:
-  headers:
-    forward:
-      - x-actions-version
-```
+`headers.forward` lists the request headers Dynode sends on to a node and the response headers it sends back; it drops the rest. A chain type's `headers.forward`, or one under `chains.<chain>`, adds headers for those chains only, so a header that only one network's nodes read never reaches the others (`test_proxy_request_forwards_chain_headers`).
 
 ## Transaction broadcast metrics
 
