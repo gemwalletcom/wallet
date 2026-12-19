@@ -69,7 +69,7 @@ pub(crate) async fn assert_swaps_simulate<P: DexProtocol>(protocol: P, swaps: Ve
         println!("to_value={} units={units} gas_limit={gas_limit} route={}", quote.to_value, quote.data.routes[0].route_data);
 
         assert!(quote.to_value > BigUint::ZERO);
-        assert_eq!(simulation.err, None);
+        assert!(simulation.err.is_none());
         assert!(units <= gas_limit, "{units} units exceed the {gas_limit} limit");
     }
     Ok(())
