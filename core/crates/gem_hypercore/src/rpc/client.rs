@@ -19,7 +19,7 @@ use crate::models::{
 };
 use async_trait::async_trait;
 use chain_traits::{
-    ChainSimulation, ChainTraits,
+    AssetStore, ChainSimulation, ChainTraits, InMemoryAssetStore,
     node_check::{NodeCheckReport, NodeCheckRequest, NodeCheckResult, NodeCheckStatus},
 };
 use gem_client::{Client, ClientExt};
@@ -36,6 +36,7 @@ pub struct HyperCoreClient<C: Client> {
     pub config: HypercoreConfig,
     pub preferences: Arc<dyn Preferences>,
     pub secure_preferences: Arc<dyn Preferences>,
+    pub asset_store: Arc<dyn AssetStore>,
 }
 
 impl<C: Client> std::fmt::Debug for HyperCoreClient<C> {
@@ -45,30 +46,24 @@ impl<C: Client> std::fmt::Debug for HyperCoreClient<C> {
             .field("config", &self.config)
             .field("preferences", &"<Preferences>")
             .field("secure_preferences", &"<Preferences>")
+            .field("asset_store", &"<AssetStore>")
             .finish()
     }
 }
 
 impl<C: Client> HyperCoreClient<C> {
     pub fn new(client: C) -> Self {
-        let preferences = Arc::new(InMemoryPreferences::new());
-        let secure_preferences = Arc::new(InMemoryPreferences::new());
-        Self {
-            client,
-            chain: Chain::HyperCore,
-            config: HypercoreConfig::default(),
-            preferences,
-            secure_preferences,
-        }
+        Self::new_with_stores(client, Arc::new(InMemoryPreferences::new()), Arc::new(InMemoryPreferences::new()), Arc::new(InMemoryAssetStore::default()))
     }
 
-    pub fn new_with_preferences(client: C, preferences: Arc<dyn Preferences>, secure_preferences: Arc<dyn Preferences>) -> Self {
+    pub fn new_with_stores(client: C, preferences: Arc<dyn Preferences>, secure_preferences: Arc<dyn Preferences>, asset_store: Arc<dyn AssetStore>) -> Self {
         Self {
             client,
             chain: Chain::HyperCore,
             config: HypercoreConfig::default(),
             preferences,
             secure_preferences,
+            asset_store,
         }
     }
 

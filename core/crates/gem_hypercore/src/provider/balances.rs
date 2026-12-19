@@ -6,8 +6,7 @@ use std::error::Error;
 use gem_client::Client;
 use primitives::{Asset, AssetBalance, AssetId};
 
-use super::balances_mapper::{map_balance_assets, map_balance_staking, map_balance_token, map_balance_tokens};
-use super::preload_cache::HyperCoreCache;
+use super::balances_mapper::{map_balance_assets, map_balance_staking, map_balance_stored_tokens, map_balance_token, map_balance_tokens};
 use crate::rpc::client::HyperCoreClient;
 
 const NATIVE_TOKEN_INDEX: u32 = 150;
@@ -25,10 +24,13 @@ impl<C: Client> ChainBalances for HyperCoreClient<C> {
     }
 
     async fn get_balance_tokens(&self, address: String, token_ids: Vec<String>) -> Result<Vec<AssetBalance>, Box<dyn Error + Sync + Send>> {
-        let indexes: Vec<i32> = token_ids.iter().filter_map(|token_id| AssetId::from(self.chain, Some(token_id.clone())).token_components()?.2).collect();
-        let cache = HyperCoreCache::new(self.preferences.clone(), self.config.clone());
-        let (spot_balances, spot_tokens) = try_join!(self.get_spot_balances(&address), cache.get_spot_tokens(&indexes, self.get_spot_meta()))?;
-        Ok(map_balance_tokens(&spot_balances, &spot_tokens, &token_ids, self.chain))
+        let asset_ids: Vec<AssetId> = token_ids.iter().map(|token_id| AssetId::from_token(self.chain, token_id)).collect();
+        let (spot_balances, assets) = try_join!(self.get_spot_balances(&address), self.asset_store.get_assets(asset_ids.clone()))?;
+        if let Some(balances) = map_balance_stored_tokens(&spot_balances, &assets, &asset_ids) {
+            return Ok(balances);
+        }
+        let spot_meta = self.get_spot_meta().await?;
+        Ok(map_balance_tokens(&spot_balances, &spot_meta.tokens, &token_ids, self.chain))
     }
 
     async fn get_balance_staking(&self, address: String) -> Result<Option<AssetBalance>, Box<dyn Error + Sync + Send>> {
@@ -37,11 +39,8 @@ impl<C: Client> ChainBalances for HyperCoreClient<C> {
     }
 
     async fn get_balance_assets(&self, address: String) -> Result<Option<Vec<AssetBalance>>, Box<dyn Error + Send + Sync>> {
-        let spot_balances = self.get_spot_balances(&address).await?;
-        let indexes: Vec<i32> = spot_balances.balances.iter().map(|balance| balance.token as i32).collect();
-        let cache = HyperCoreCache::new(self.preferences.clone(), self.config.clone());
-        let spot_tokens = cache.get_spot_tokens(&indexes, self.get_spot_meta()).await?;
-        Ok(Some(map_balance_assets(&spot_balances, &spot_tokens, self.chain)))
+        let (spot_balances, spot_meta) = try_join!(self.get_spot_balances(&address), self.get_spot_meta())?;
+        Ok(Some(map_balance_assets(&spot_balances, &spot_meta.tokens, self.chain)))
     }
 }
 
@@ -49,57 +48,43 @@ impl<C: Client> ChainBalances for HyperCoreClient<C> {
 mod tests {
     use std::sync::{Arc, Mutex};
 
-    use chain_traits::ChainBalances;
+    use chain_traits::{ChainBalances, InMemoryAssetStore};
     use primitives::Chain;
-    use primitives::asset_constants::HYPERCORE_SPOT_USDC_TOKEN_ID;
     use serde_json::json;
 
     use crate::models::balance::Balances;
     use crate::models::spot::SpotMeta;
-    use crate::provider::balances_mapper::{map_balance_assets, map_balance_tokens};
+    use crate::provider::balances_mapper::map_balance_tokens;
     use crate::rpc::client::HyperCoreClient;
 
     #[tokio::test]
-    async fn test_balances_get_spot_meta_only_for_new_tokens() {
+    async fn test_get_balance_tokens() {
         let balances_response = include_bytes!("../../testdata/perpetual_balance_response_spot_clearinghouse_state.json");
         let spot_meta_response = include_bytes!("../../testdata/spot_meta_spot_swap.json");
+        let balances: Balances = serde_json::from_slice(balances_response).unwrap();
+        let spot_meta: SpotMeta = serde_json::from_slice(spot_meta_response).unwrap();
+        let assets: Vec<_> = spot_meta.tokens.iter().map(|token| token.asset(Chain::HyperCore)).collect();
+        let token_ids: Vec<String> = assets.iter().map(|asset| asset.id.token_id.clone().unwrap()).collect();
+        let expected = map_balance_tokens(&balances, &spot_meta.tokens, &token_ids, Chain::HyperCore);
         let seen_requests = Arc::new(Mutex::new(Vec::new()));
-        let client = HyperCoreClient::mock_with_responses_by_request(
+        let mut client = HyperCoreClient::mock_with_responses_by_request(
             vec![
                 (json!({"type": "spotClearinghouseState", "user": "0x123"}), balances_response.to_vec()),
-                (json!({"type": "spotClearinghouseState", "user": "0x456"}), br#"{"balances": [], "tokenToAvailableAfterMaintenance": []}"#.to_vec()),
                 (json!({"type": "spotMeta"}), spot_meta_response.to_vec()),
             ],
             Arc::clone(&seen_requests),
         );
         let spot_meta_requests = || seen_requests.lock().unwrap().iter().filter(|request| request["type"] == "spotMeta").count();
-        let balances: Balances = serde_json::from_slice(balances_response).unwrap();
-        let spot_meta: SpotMeta = serde_json::from_slice(spot_meta_response).unwrap();
-        let usdc = HYPERCORE_SPOT_USDC_TOKEN_ID.to_string();
-        let token_ids = vec![usdc.clone(), spot_meta.tokens[1].asset_id(Chain::HyperCore).token_id.unwrap()];
 
-        assert_eq!(client.get_balance_assets("0x456".to_string()).await.unwrap(), Some(vec![]));
-        assert_eq!(spot_meta_requests(), 0);
-
-        assert_eq!(client.get_balance_assets("0x123".to_string()).await.unwrap(), Some(map_balance_assets(&balances, &spot_meta.tokens, Chain::HyperCore)));
+        assert_eq!(client.get_balance_tokens("0x123".to_string(), token_ids.clone()).await.unwrap(), expected);
         assert_eq!(spot_meta_requests(), 1);
 
-        assert_eq!(
-            client.get_balance_tokens("0x123".to_string(), vec![usdc.clone()]).await.unwrap(),
-            map_balance_tokens(&balances, &spot_meta.tokens, &[usdc], Chain::HyperCore)
-        );
-        assert_eq!(spot_meta_requests(), 1);
-
-        assert_eq!(
-            client.get_balance_tokens("0x123".to_string(), token_ids.clone()).await.unwrap(),
-            map_balance_tokens(&balances, &spot_meta.tokens, &token_ids, Chain::HyperCore)
-        );
+        client.asset_store = Arc::new(InMemoryAssetStore::mock_with_assets(assets[..1].to_vec()));
+        assert_eq!(client.get_balance_tokens("0x123".to_string(), token_ids.clone()).await.unwrap(), expected);
         assert_eq!(spot_meta_requests(), 2);
 
-        assert_eq!(
-            client.get_balance_tokens("0x123".to_string(), token_ids.clone()).await.unwrap(),
-            map_balance_tokens(&balances, &spot_meta.tokens, &token_ids, Chain::HyperCore)
-        );
+        client.asset_store = Arc::new(InMemoryAssetStore::mock_with_assets(assets));
+        assert_eq!(client.get_balance_tokens("0x123".to_string(), token_ids).await.unwrap(), expected);
         assert_eq!(spot_meta_requests(), 2);
     }
 }
