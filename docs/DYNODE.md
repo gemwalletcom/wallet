@@ -14,7 +14,7 @@ Configuration lives in [core/apps/dynode](../core/apps/dynode):
 - `chains.yml`: node inventory, monitoring, request settings, allowlists, cache rules, response fields, and forwarded headers. Additional `chains*.yml` files load in filename order and override matching chains.
 - `routes.yml`: provider services, endpoints, request settings, allowlists, and cache rules.
 
-Supply the family files you need. Chains and provider routes share the cache implementation but have separate `cache.memory.max` budgets. Keep `allowlist`, `cache` and `fields` rules separate.
+Supply the family files you need. Chains and provider routes share the cache implementation but have separate `cache.memory.max` budgets. Keep `allowlist`, `cache` and `fields` rules separate. A key Dynode does not know under a chain type, or under one of its `chains`, stops it from starting, so a misspelled rule never goes unnoticed (`test_chain_types_reject_unknown_keys`).
 
 ## Routes
 

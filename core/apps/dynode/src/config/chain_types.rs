@@ -80,6 +80,7 @@ impl ChainTypesConfig {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ChainTypeConfig {
     #[serde(flatten)]
     policy: ChainPolicyConfig,
@@ -88,6 +89,7 @@ struct ChainTypeConfig {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ChainPolicyConfig {
     allowlist: Option<AllowlistConfig>,
     #[serde(default)]
@@ -156,6 +158,13 @@ mod tests {
         assert_eq!(config.headers(Chain::Doge, &defaults).forward, ["content-type", "x-doge"]);
         assert_eq!(config.headers(Chain::Bitcoin, &defaults).forward, ["content-type"]);
         assert_eq!(config.headers(Chain::Ethereum, &defaults).forward, ["content-type"]);
+    }
+
+    #[test]
+    fn test_chain_types_reject_unknown_keys() {
+        for config in [json!({ "ton": { "header": { "forward": ["x-actions-version"] } } }), json!({ "bitcoin": { "chains": { "doge": { "field": [] } } } })] {
+            assert!(serde_json::from_value::<ChainTypesConfig>(config).unwrap_err().to_string().starts_with("unknown field"));
+        }
     }
 
     #[test]
