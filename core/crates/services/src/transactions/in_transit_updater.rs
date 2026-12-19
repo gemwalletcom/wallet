@@ -103,15 +103,17 @@ impl InTransitUpdater {
         let chain = transaction.id.chain;
         let hash = transaction.id.hash.as_str();
         let age = now - transaction.created_at;
+        let to_chain = transaction.swap_metadata().map(|metadata| metadata.to_asset.chain);
+        let to_chain_name = to_chain.as_ref().map(|chain| chain.as_ref()).unwrap_or_default();
 
         let provider_name = provider.as_ref().map(|provider| provider.as_ref().to_string()).unwrap_or_default();
         let result = match provider {
             Some(provider) => match self.swapper.get_swap_result(provider, &SwapResultRequest::from(transaction)).await {
                 Ok(r) => r,
                 Err(error) => {
-                    error_with_fields!("in_transit error", &error as &dyn Error, chain = chain.as_ref(), hash = hash, provider = provider_name);
+                    error_with_fields!("in_transit error", &error as &dyn Error, chain = chain.as_ref(), to_chain = to_chain_name, hash = hash, provider = provider_name);
                     if transaction.created_at < cutoff {
-                        info_with_fields!("in_transit expired", chain = chain.as_ref(), hash = hash, provider = provider_name, age = DurationMs(age));
+                        info_with_fields!("in_transit expired", chain = chain.as_ref(), to_chain = to_chain_name, hash = hash, provider = provider_name, age = DurationMs(age));
                         self.schedule.remove(&transaction.id).await?;
                         self.save_and_publish(chain, transaction, TransactionState::Failed, None).await?;
                         return Ok(true);
@@ -127,15 +129,24 @@ impl InTransitUpdater {
             },
         };
         let Some((state, metadata)) = final_swap_state(&result, transaction.created_at, cutoff) else {
-            info_with_fields!("in_transit waiting", chain = chain.as_ref(), hash = hash, provider = provider_name, age = DurationMs(age));
+            info_with_fields!("in_transit waiting", chain = chain.as_ref(), to_chain = to_chain_name, hash = hash, provider = provider_name, age = DurationMs(age));
             self.schedule.schedule_next(&transaction.id, &config.check_interval, age, now).await?;
             return Ok(false);
         };
 
-        info_with_fields!("in_transit complete", chain = chain.as_ref(), hash = hash, provider = provider_name, state = state.as_ref(), age = DurationMs(age));
+        let to_chain = metadata.as_ref().map(|metadata| metadata.to_asset.chain).or(to_chain);
+        let to_chain_name = to_chain.as_ref().map(|chain| chain.as_ref()).unwrap_or_default();
+        info_with_fields!(
+            "in_transit complete",
+            chain = chain.as_ref(),
+            to_chain = to_chain_name,
+            hash = hash,
+            provider = provider_name,
+            state = state.as_ref(),
+            age = DurationMs(age)
+        );
         if transaction.created_at >= cutoff {
-            let to_chain = metadata.as_ref().map(|metadata| metadata.to_asset.chain).or_else(|| transaction.swap_metadata().map(|metadata| metadata.to_asset.chain));
-            self.metrics.record_completion(TransactionQueue::InTransit, TransactionQueueGroup::new(chain, provider), to_chain, age);
+            self.metrics.record_completion(TransactionQueue::InTransit, TransactionQueueGroup::new(chain, to_chain, provider), age);
         }
 
         self.schedule.remove(&transaction.id).await?;
@@ -212,7 +223,13 @@ fn final_swap_state(result: &SwapResult, created_at: DateTime, cutoff: DateTime)
 fn in_transit_counts(transactions: &[Transaction], vault_addresses: &DepositAddressMap) -> BTreeMap<TransactionQueueGroup, usize> {
     transactions
         .iter()
-        .map(|transaction| TransactionQueueGroup::new(transaction.id.chain, cross_chain::in_transit_swap_provider(transaction, vault_addresses)))
+        .map(|transaction| {
+            TransactionQueueGroup::new(
+                transaction.id.chain,
+                transaction.swap_metadata().map(|metadata| metadata.to_asset.chain),
+                cross_chain::in_transit_swap_provider(transaction, vault_addresses),
+            )
+        })
         .fold(BTreeMap::new(), |mut counts, group| {
             *counts.entry(group).or_default() += 1;
             counts
@@ -317,7 +334,10 @@ mod tests {
 
         assert_eq!(
             in_transit_counts(&[vault_deposit.clone(), vault_deposit, solana], &vault_addresses),
-            BTreeMap::from([(TransactionQueueGroup::new(Chain::Ethereum, Some(SwapProvider::Thorchain)), 2), (TransactionQueueGroup::new(Chain::Solana, None), 1),])
+            BTreeMap::from([
+                (TransactionQueueGroup::new(Chain::Ethereum, None, Some(SwapProvider::Thorchain)), 2),
+                (TransactionQueueGroup::new(Chain::Solana, None, None), 1),
+            ])
         );
         assert_eq!(in_transit_counts(&[], &vault_addresses), BTreeMap::new());
     }

@@ -8,7 +8,7 @@ use cacher::{AccessTokenCacherClient, CacherClient, SafeScanTarget};
 use futures::future;
 use gem_reqwest::ReqwestClient;
 use gem_tracing::{error_with_fields, info_with_fields};
-use primitives::{ScanOutcome, ScanProvider, ScanTransaction, ScanTransactionPayload, ScanType};
+use primitives::{Chain, ScanOutcome, ScanProvider, ScanTransaction, ScanTransactionPayload, ScanType};
 use security::providers::goplus::GoPlusProvider;
 use security::transaction_scan::{ProviderCheck, ScanSubject, ScanTargets, TransactionScanInput, TransactionScanResult, evaluate_transaction_scan, plan_transaction_scan, scan_addresses, scan_subjects, token_asset_ids, website_host};
 use security::{ScanProviderConfig, ScanProviderFactory, ScanResult, TransactionScanProviders};
@@ -19,7 +19,7 @@ use super::scan_config::ScanConfig;
 use crate::ConfigCacher;
 
 pub trait ScanMetrics: Send + Sync {
-    fn record_scan(&self, provider: ScanProvider, scan_type: ScanType, outcome: ScanOutcome, latency: Duration);
+    fn record_scan(&self, chain: Chain, provider: ScanProvider, scan_type: ScanType, outcome: ScanOutcome, latency: Duration);
 }
 
 pub fn scan_providers(settings: &Settings, cacher: CacherClient, timeout: Duration) -> Result<TransactionScanProviders, Box<dyn Error + Send + Sync>> {
@@ -54,7 +54,7 @@ impl ScanClient {
         let input = self.get_scan_input(&config, payload, &subjects, safe).await?;
         let plan = plan_transaction_scan(&input, &config.enabled_providers);
         let checks = match &plan.targets {
-            Some(targets) => self.run_checks(&config.enabled_providers, targets).await?,
+            Some(targets) => self.run_checks(input.payload.target.asset_id.chain, &config.enabled_providers, targets).await?,
             None => Vec::new(),
         };
         let result = evaluate_transaction_scan(&input, plan, checks);
@@ -120,7 +120,7 @@ impl ScanClient {
         self.safe_targets.add_safe(&new_safe).await
     }
 
-    async fn run_checks(&self, enabled_providers: &HashSet<ScanProvider>, targets: &ScanTargets) -> Result<Vec<ProviderCheck>, Box<dyn Error + Send + Sync>> {
+    async fn run_checks(&self, chain: Chain, enabled_providers: &HashSet<ScanProvider>, targets: &ScanTargets) -> Result<Vec<ProviderCheck>, Box<dyn Error + Send + Sync>> {
         let providers = self.providers.filter_enabled(enabled_providers);
         let (addresses, poisoning, websites) = future::join3(
             future::join_all(targets.address.iter().flat_map(|target| {
@@ -128,32 +128,32 @@ impl ScanClient {
                     .addresses
                     .iter()
                     .filter(|provider| provider.supports_chain(target.chain))
-                    .map(move |provider| self.run_check(provider.provider(), ScanType::Address, provider.scan_address(target)))
+                    .map(move |provider| self.run_check(chain, provider.provider(), ScanType::Address, provider.scan_address(target)))
             })),
             future::join_all(targets.poisoning.iter().flat_map(|target| {
                 providers
                     .poisoning
                     .iter()
                     .filter(|provider| provider.supports_chain(target.target.chain))
-                    .map(move |provider| self.run_check(provider.provider(), ScanType::AddressPoisoning, provider.scan_address_poisoning(target)))
+                    .map(move |provider| self.run_check(chain, provider.provider(), ScanType::AddressPoisoning, provider.scan_address_poisoning(target)))
             })),
             future::join_all(
                 targets
                     .website
                     .iter()
-                    .flat_map(|target| providers.websites.iter().map(move |provider| self.run_check(provider.provider(), ScanType::Website, provider.scan_website(target)))),
+                    .flat_map(|target| providers.websites.iter().map(move |provider| self.run_check(chain, provider.provider(), ScanType::Website, provider.scan_website(target)))),
             ),
         )
         .await;
         Ok([addresses, poisoning, websites].concat())
     }
 
-    async fn run_check<T>(&self, provider: ScanProvider, scan_type: ScanType, request: impl Future<Output = Result<ScanResult<T>, Box<dyn Error + Send + Sync>>>) -> ProviderCheck {
+    async fn run_check<T>(&self, chain: Chain, provider: ScanProvider, scan_type: ScanType, request: impl Future<Output = Result<ScanResult<T>, Box<dyn Error + Send + Sync>>>) -> ProviderCheck {
         let start = Instant::now();
         let result = request.await;
         let latency = start.elapsed();
         let check = ProviderCheck::new(provider, scan_type, result, latency);
-        self.metrics.record_scan(provider, scan_type, check.outcome, latency);
+        self.metrics.record_scan(chain, provider, scan_type, check.outcome, latency);
         check
     }
 

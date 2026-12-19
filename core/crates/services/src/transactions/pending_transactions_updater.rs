@@ -78,7 +78,7 @@ impl PendingTransactionsUpdater {
     pub async fn update(&self) -> Result<usize, Box<dyn Error + Send + Sync>> {
         let pending_counts = self.pending_counts().await?;
         let chains = pending_counts.keys().copied().collect::<Vec<_>>();
-        let groups = pending_counts.into_iter().map(|(chain, count)| (TransactionQueueGroup::new(chain, None), count)).collect();
+        let groups = pending_counts.into_iter().map(|(chain, count)| (TransactionQueueGroup::new(chain, None, None), count)).collect();
         self.metrics.record_queue(TransactionQueue::Pending, groups);
 
         stream::iter(chains)
@@ -133,7 +133,7 @@ impl PendingTransactionsUpdater {
 
         if let Some(state) = self.repository.get_transaction_state(transaction_id).await? {
             info_with_fields!("pending complete", chain = chain.as_ref(), hash = identifier, source = "parser", state = state.as_ref(), age = DurationMs(age));
-            self.metrics.record_completion(TransactionQueue::Pending, TransactionQueueGroup::new(chain, None), None, age);
+            self.metrics.record_completion(TransactionQueue::Pending, TransactionQueueGroup::new(chain, None, None), age);
             return Ok(true);
         }
 
@@ -153,7 +153,7 @@ impl PendingTransactionsUpdater {
                 );
                 self.stream_producer.publish_transactions(TransactionsPayload::new_with_notify(chain, vec![], vec![transaction])).await?;
                 if state.is_completed() {
-                    self.metrics.record_completion(TransactionQueue::Pending, TransactionQueueGroup::new(chain, None), None, age);
+                    self.metrics.record_completion(TransactionQueue::Pending, TransactionQueueGroup::new(chain, None, None), age);
                     return Ok(true);
                 }
                 Ok(false)
