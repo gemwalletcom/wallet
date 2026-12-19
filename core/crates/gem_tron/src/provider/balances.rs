@@ -6,7 +6,8 @@ use gem_evm::{contracts::IERC20, multicall3::IMulticall3};
 use std::error::Error;
 
 use gem_client::Client;
-use primitives::AssetBalance;
+use num_bigint::BigUint;
+use primitives::{AssetBalance, AssetId, Chain, asset_balance::BalanceMetadata};
 
 use crate::{
     address::TronAddress,
@@ -51,7 +52,17 @@ impl<C: Client> ChainBalances for TronProvider<C> {
     }
 
     async fn get_balance_staking(&self, address: String) -> Result<Option<AssetBalance>, Box<dyn Error + Sync + Send>> {
-        let (account, reward, usage) = futures::try_join!(self.get_account(&address), self.get_reward(&address), self.get_account_usage(&address))?;
+        let account = self.get_account(&address).await?;
+        if account.is_new() {
+            return Ok(Some(AssetBalance::new_staking_with_metadata(
+                AssetId::from_chain(Chain::Tron),
+                BigUint::from(0u32),
+                BigUint::from(0u32),
+                BigUint::from(0u32),
+                BalanceMetadata::default(),
+            )));
+        }
+        let (reward, usage) = futures::try_join!(self.get_reward(&address), self.get_account_usage(&address))?;
         Ok(Some(map_balance_staking(&account, &reward, &usage)?))
     }
 
@@ -72,8 +83,7 @@ mod tests {
     use super::*;
     use crate::rpc::TronClient;
     use gem_client::testkit::MockClient;
-    use num_bigint::BigUint;
-    use primitives::{AssetId, Chain, asset_balance::BalanceMetadata, asset_constants::TRON_USDT_TOKEN_ID};
+    use primitives::asset_constants::TRON_USDT_TOKEN_ID;
     use std::sync::{Arc, Mutex};
 
     #[tokio::test]
@@ -110,7 +120,7 @@ mod tests {
             balance,
             AssetBalance::new_staking_with_metadata(AssetId::from_chain(Chain::Tron), BigUint::from(0u32), BigUint::from(0u32), BigUint::from(0u32), BalanceMetadata::default())
         );
-        assert_eq!(*requests.lock().unwrap(), vec!["/wallet/getaccount", "/wallet/getReward", "/wallet/getaccountresource"]);
+        assert_eq!(*requests.lock().unwrap(), vec!["/wallet/getaccount"]);
     }
 
     #[tokio::test]
