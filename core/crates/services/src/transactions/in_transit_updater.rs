@@ -104,7 +104,7 @@ impl InTransitUpdater {
         let hash = transaction.id.hash.as_str();
         let age = now - transaction.created_at;
         let to_chain = transaction.swap_metadata().map(|metadata| metadata.to_asset.chain);
-        let to_chain_name = to_chain.as_ref().map(|chain| chain.as_ref()).unwrap_or_default();
+        let to_chain_name = to_chain.as_ref().map(AsRef::as_ref).unwrap_or_default();
 
         let provider_name = provider.as_ref().map(|provider| provider.as_ref().to_string()).unwrap_or_default();
         let result = match provider {
@@ -135,7 +135,7 @@ impl InTransitUpdater {
         };
 
         let to_chain = metadata.as_ref().map(|metadata| metadata.to_asset.chain).or(to_chain);
-        let to_chain_name = to_chain.as_ref().map(|chain| chain.as_ref()).unwrap_or_default();
+        let to_chain_name = to_chain.as_ref().map(AsRef::as_ref).unwrap_or_default();
         info_with_fields!(
             "in_transit complete",
             chain = chain.as_ref(),
