@@ -1,0 +1,8 @@
+{
+  "id": 1,
+  "error": {
+    "code": -32002,
+    "message": "Transaction simulation failed"
+  },
+  "jsonrpc": "2.0"
+}
