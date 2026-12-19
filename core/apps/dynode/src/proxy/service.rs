@@ -32,7 +32,8 @@ pub struct ProxyRequestService {
     pub(super) metrics: Metrics,
     pub(super) cache: RequestCache,
     client: Client,
-    forward_headers: HashMap<Chain, HashSet<HeaderName>>,
+    forward_headers: HashSet<HeaderName>,
+    chain_headers: HashMap<Chain, HashSet<HeaderName>>,
     pub(super) broadcast_webhook: DynodeBroadcastWebhookClient,
     pub(super) broadcast_providers: Arc<BroadcastProviders>,
     pub(super) retry_config: RetryConfig,
@@ -43,21 +44,20 @@ impl ProxyRequestService {
         metrics: Metrics,
         cache: RequestCache,
         client: Client,
-        headers: HashMap<Chain, HeadersConfig>,
+        headers: HeadersConfig,
+        chain_headers: HashMap<Chain, HeadersConfig>,
         broadcast_webhook: DynodeBroadcastWebhookClient,
         broadcast_providers: Arc<BroadcastProviders>,
         retry_config: RetryConfig,
     ) -> Self {
-        let forward_headers = headers
-            .into_iter()
-            .map(|(chain, headers)| (chain, headers.forward.iter().filter_map(|name| HeaderName::from_str(name).ok()).filter(|name| *name != CONTENT_LENGTH).collect()))
-            .collect();
+        let names = |headers: &HeadersConfig| headers.forward.iter().filter_map(|name| HeaderName::from_str(name).ok()).filter(|name| *name != CONTENT_LENGTH).collect();
 
         Self {
             metrics,
             cache,
             client,
-            forward_headers,
+            forward_headers: names(&headers),
+            chain_headers: chain_headers.iter().map(|(chain, headers)| (*chain, names(headers))).collect(),
             broadcast_webhook,
             broadcast_providers,
             retry_config,
@@ -65,7 +65,7 @@ impl ProxyRequestService {
     }
 
     fn filter_headers(&self, chain: Chain, headers: &HeaderMap) -> HeaderMap {
-        self.forward_headers.get(&chain).map(|names| transport::filter_headers(headers, names)).unwrap_or_default()
+        transport::filter_headers(headers, self.chain_headers.get(&chain).unwrap_or(&self.forward_headers))
     }
 
     fn build_headers(&self, chain: Chain, original: &HeaderMap) -> HeaderMap {

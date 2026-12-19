@@ -73,8 +73,8 @@ impl NodeService {
 
         metrics.initialize_transaction_broadcasts(chains.keys().copied());
         let broadcast_providers = Arc::new(BroadcastProviders::from_chains(chains.keys().copied()));
-        let headers = chains.keys().map(|chain| (*chain, chain_types.headers(*chain, &headers_config))).collect();
-        let proxy = ProxyRequestService::new(metrics.clone(), cache, client, headers, broadcast_webhook, Arc::clone(&broadcast_providers), retry_config.clone());
+        let chain_headers = chains.keys().map(|chain| (*chain, chain_types.headers(*chain, &headers_config))).collect();
+        let proxy = ProxyRequestService::new(metrics.clone(), cache, client, headers_config, chain_headers, broadcast_webhook, Arc::clone(&broadcast_providers), retry_config.clone());
         let nodes = Arc::new(RwLock::new(nodes));
         let metrics = Arc::new(metrics);
         let node_monitor = NodeMonitor::new(chains.values().cloned(), Arc::clone(&nodes), Arc::clone(&metrics), monitoring_config);
