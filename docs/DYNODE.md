@@ -11,7 +11,7 @@ cargo run -p dynode
 Configuration lives in [core/apps/dynode](../core/apps/dynode):
 
 - `config.yml`: listener address, port, and metrics prefix/source.
-- `chains.yml`: node inventory, monitoring, request settings, allowlists, cache rules, and response fields. Additional `chains*.yml` files load in filename order and override matching chains.
+- `chains.yml`: node inventory, monitoring, request settings, allowlists, cache rules, response fields, and forwarded headers. Additional `chains*.yml` files load in filename order and override matching chains.
 - `routes.yml`: provider services, endpoints, request settings, allowlists, and cache rules.
 
 Supply the family files you need. Chains and provider routes share the cache implementation but have separate `cache.memory.max` budgets. Keep `allowlist`, `cache` and `fields` rules separate.
@@ -125,6 +125,17 @@ hypercore:
       keep:
         - tokens[].name
         - tokens[].weiDecimals
+```
+
+## Forwarded headers
+
+`headers.forward` lists the request headers Dynode sends on to a node and the response headers it sends back; it drops the rest. A chain type's `headers.forward`, or a `chains.<chain>` one, adds headers for those chains only, so TON alone forwards `x-actions-version`, which Toncenter reads to pick the format of its emulated actions (`test_proxy_request_forwards_chain_headers`).
+
+```yaml
+ton:
+  headers:
+    forward:
+      - x-actions-version
 ```
 
 ## Transaction broadcast metrics

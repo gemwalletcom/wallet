@@ -73,7 +73,8 @@ impl NodeService {
 
         metrics.initialize_transaction_broadcasts(chains.keys().copied());
         let broadcast_providers = Arc::new(BroadcastProviders::from_chains(chains.keys().copied()));
-        let proxy = ProxyRequestService::new(metrics.clone(), cache, client, headers_config, broadcast_webhook, Arc::clone(&broadcast_providers), retry_config.clone());
+        let headers = chains.keys().map(|chain| (*chain, chain_types.headers(*chain, &headers_config))).collect();
+        let proxy = ProxyRequestService::new(metrics.clone(), cache, client, headers, broadcast_webhook, Arc::clone(&broadcast_providers), retry_config.clone());
         let nodes = Arc::new(RwLock::new(nodes));
         let metrics = Arc::new(metrics);
         let node_monitor = NodeMonitor::new(chains.values().cloned(), Arc::clone(&nodes), Arc::clone(&metrics), monitoring_config);
@@ -377,6 +378,7 @@ mod tests {
     use axum::Router;
     use primitives::Chain;
     use reqwest::Method;
+    use reqwest::header::{CONTENT_TYPE, HeaderMap, HeaderValue};
     use serde_json::json;
     use tokio::time::timeout;
 
@@ -575,6 +577,38 @@ mod tests {
             let response = service.proxy_request(&request).await.unwrap();
 
             assert_eq!((response.status, response.body), (status, Bytes::from_static(expected.as_bytes())));
+        }
+    }
+
+    #[tokio::test]
+    async fn test_proxy_request_forwards_chain_headers() {
+        let node = serve(Router::new().fallback(|headers: HeaderMap| async move { headers.get("x-actions-version").and_then(|value| value.to_str().ok()).unwrap_or_default().to_string() })).await;
+        let chain = |chain| {
+            (
+                chain,
+                ChainConfig {
+                    urls: vec![Url::mock(&node)],
+                    ..ChainConfig::mock(chain)
+                },
+            )
+        };
+        let service = NodeService::new(
+            HashMap::from([chain(Chain::Ton), chain(Chain::Ethereum)]),
+            Metrics::mock(),
+            gem_reqwest::reqwest_client(),
+            serde_json::from_value(json!({ "ton": { "headers": { "forward": ["x-actions-version"] } } })).unwrap(),
+            RequestCache::default(),
+            RetryConfig::default(),
+            HeadersConfig { forward: vec![CONTENT_TYPE.to_string()] },
+            DynodeBroadcastWebhookClient::disabled(),
+            MonitoringConfig { enabled: false, ..MonitoringConfig::mock() },
+        );
+
+        for (chain, expected) in [(Chain::Ton, "5"), (Chain::Ethereum, "")] {
+            let mut request = ProxyRequest::mock(chain, Method::GET, "/api/v3/masterchainInfo", b"");
+            request.headers.insert("x-actions-version", HeaderValue::from_static("5"));
+
+            assert_eq!(service.proxy_request(&request).await.unwrap().body, expected);
         }
     }
 

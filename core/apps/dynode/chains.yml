@@ -243,6 +243,9 @@ types:
           - activeReferralDiscount
           - feeSchedule.referralDiscount
   ton:
+    headers:
+      forward:
+        - x-actions-version
     fields:
       - path: /api/v3/addressInformation
         method: GET

@@ -10,7 +10,7 @@ use super::cache::ContractCacheConfig;
 use super::fields::FieldsRule;
 use super::format::Formats;
 use super::refusal::Refusal;
-use super::{AllowlistConfig, CacheRule, CacheRules, ChainConfig, ResponseFields};
+use super::{AllowlistConfig, CacheRule, CacheRules, ChainConfig, HeadersConfig, ResponseFields};
 
 #[derive(Debug, Default, Clone, Deserialize)]
 #[serde(from = "HashMap<ChainType, ChainTypeConfig>")]
@@ -66,6 +66,17 @@ impl ChainTypesConfig {
         let rules: Vec<&FieldsRule> = self.policies(chain).flat_map(|policy| &policy.fields).collect();
         ResponseFields::new(&rules, request_type, self.formats(chain))
     }
+
+    pub(crate) fn headers(&self, chain: Chain, defaults: &HeadersConfig) -> HeadersConfig {
+        HeadersConfig {
+            forward: defaults
+                .forward
+                .iter()
+                .chain(self.policies(chain).flat_map(|policy| policy.headers.iter().flat_map(|headers| &headers.forward)))
+                .cloned()
+                .collect(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -87,6 +98,7 @@ struct ChainPolicyConfig {
     contracts: ContractCacheConfig,
     #[serde(default)]
     fields: Vec<FieldsRule>,
+    headers: Option<HeadersConfig>,
 }
 
 #[cfg(test)]
@@ -129,6 +141,21 @@ mod tests {
             "path is not /api/v2/utxo/{address}"
         );
         assert!(config.route(&ChainConfig::mock(Chain::Litecoin), &transaction).is_ok());
+    }
+
+    #[test]
+    fn test_chain_headers_extend_forwarded_headers() {
+        let config: ChainTypesConfig = serde_json::from_value(json!({
+            "ton": { "headers": { "forward": ["x-actions-version"] } },
+            "bitcoin": { "chains": { "doge": { "headers": { "forward": ["x-doge"] } } } }
+        }))
+        .unwrap();
+        let defaults = HeadersConfig { forward: vec!["content-type".to_string()] };
+
+        assert_eq!(config.headers(Chain::Ton, &defaults).forward, ["content-type", "x-actions-version"]);
+        assert_eq!(config.headers(Chain::Doge, &defaults).forward, ["content-type", "x-doge"]);
+        assert_eq!(config.headers(Chain::Bitcoin, &defaults).forward, ["content-type"]);
+        assert_eq!(config.headers(Chain::Ethereum, &defaults).forward, ["content-type"]);
     }
 
     #[test]
