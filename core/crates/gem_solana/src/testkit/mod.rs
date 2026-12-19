@@ -6,12 +6,16 @@ mod instruction_mock;
 mod lookup_table_mock;
 mod message_mock;
 mod pubkey_mock;
+#[cfg(feature = "rpc")]
+mod simulation_mock;
 mod siws_mock;
 mod token_account_info_mock;
 mod token_balance_mock;
 mod transaction_mock;
 
 pub(crate) use pubkey_mock::test_wallet_pubkey;
+#[cfg(feature = "rpc")]
+pub(crate) use simulation_mock::MockSimulationNode;
 pub(crate) use siws_mock::mock_siws_message;
 pub(crate) use transaction_mock::{TEST_LEGACY_TX, TEST_MAYAN_V0_TX, mock_transaction, mock_transaction_with_accounts, mock_v0_transaction, mock_v1_mainnet_transaction_bytes, mock_v1_transaction};
 #[cfg(feature = "signer")]

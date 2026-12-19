@@ -12,6 +12,8 @@ pub struct ValueResult<T> {
 pub struct ValueData<T> {
     pub data: T,
     pub owner: String,
+    #[serde(default)]
+    pub lamports: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

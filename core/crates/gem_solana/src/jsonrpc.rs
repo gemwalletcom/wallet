@@ -80,7 +80,7 @@ pub enum SolanaRpc {
     GetTransaction(String),
     GetVoteAccounts { keep_unstaked_delinquents: bool },
     SendTransaction { data: String, skip_preflight: Option<bool> },
-    SimulateTransaction { data: String, account: Option<String> },
+    SimulateTransaction { data: String, accounts: Vec<String> },
 }
 
 impl ToJsonRpcRequest for SolanaRpc {
@@ -177,14 +177,14 @@ impl ToJsonRpcRequest for SolanaRpc {
                 }
                 json!([data, config])
             }
-            Self::SimulateTransaction { data, account } => {
+            Self::SimulateTransaction { data, accounts } => {
                 let mut config = confirmed_config(json!({
                     "encoding": SolanaAccountEncoding::Base64.as_ref(),
                     "sigVerify": false,
                     "replaceRecentBlockhash": true,
                 }));
-                if let Some(account) = account {
-                    config["accounts"] = json!({ "encoding": SolanaAccountEncoding::Base64.as_ref(), "addresses": [account] });
+                if !accounts.is_empty() {
+                    config["accounts"] = json!({ "encoding": SolanaAccountEncoding::Base64.as_ref(), "addresses": accounts });
                 }
                 json!([data, config])
             }
@@ -260,14 +260,14 @@ mod tests {
 
     #[test]
     fn builds_simulate_transaction_request() {
-        let request = |account: Option<String>| SolanaRpc::SimulateTransaction { data: "transaction".into(), account };
+        let request = |accounts: Vec<String>| SolanaRpc::SimulateTransaction { data: "transaction".into(), accounts };
         assert_request(
-            request(None),
+            request(vec![]),
             method::SIMULATE_TRANSACTION,
             json!(["transaction", {"commitment": "confirmed", "encoding": "base64", "sigVerify": false, "replaceRecentBlockhash": true}]),
         );
         assert_request(
-            request(Some("wallet".into())),
+            request(vec!["wallet".into()]),
             method::SIMULATE_TRANSACTION,
             json!(["transaction", {
                 "commitment": "confirmed",

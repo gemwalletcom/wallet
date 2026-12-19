@@ -31,7 +31,7 @@ fn create_program_address(program_id: &Pubkey, seeds: &[&[u8]]) -> Result<Pubkey
     validate_seeds(seeds, false)?;
 
     let address = Pubkey::new(sha256(&[seeds.concat().as_slice(), program_id.as_bytes(), PROGRAM_DERIVED_ADDRESS_MARKER].concat()));
-    if is_on_curve(address.as_bytes()) {
+    if address.is_on_curve() {
         return Err(SolanaError::invalid_input("Solana program address must be off curve"));
     }
 
@@ -50,8 +50,10 @@ fn validate_seeds(seeds: &[&[u8]], reserve_bump: bool) -> Result<()> {
     Ok(())
 }
 
-fn is_on_curve(bytes: &[u8; 32]) -> bool {
-    CompressedEdwardsY(*bytes).decompress().is_some()
+impl Pubkey {
+    pub(crate) fn is_on_curve(&self) -> bool {
+        CompressedEdwardsY(*self.as_bytes()).decompress().is_some()
+    }
 }
 
 #[cfg(test)]
@@ -73,7 +75,7 @@ mod tests {
         let (address, bump) = find_program_address(&system_program, &[b"test_seed"]).unwrap();
         let bump_seed = [bump];
         assert_eq!(address, create_program_address(&system_program, &[b"test_seed", &bump_seed]).unwrap());
-        assert!(!is_on_curve(address.as_bytes()));
+        assert!(!address.is_on_curve());
     }
 
     #[test]

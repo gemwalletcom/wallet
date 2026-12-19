@@ -8,6 +8,7 @@ use crate::{
     AccountMeta, AddressLookupTableAccount, CompiledInstruction, Instruction, MAX_TRANSACTION_SIZE, Pubkey, TransactionBuilder, VersionedTransaction,
     instructions::{
         associated_token::is_create_account_data,
+        grants_authority,
         program_ids::{SOLANA_ASSOCIATED_TOKEN_ACCOUNT_PROGRAM_ID, SOLANA_COMPUTE_BUDGET_PROGRAM_ID, SOLANA_MEMO_PROGRAM_ID, SOLANA_SYSTEM_PROGRAM_ID, SOLANA_TOKEN_2022_PROGRAM_ID, SOLANA_TOKEN_PROGRAM_ID, system_program},
         system::{assigned_account_position, is_advance_nonce_account_data},
     },
@@ -33,6 +34,8 @@ pub trait VersionedTransactionExt {
     fn uses_durable_nonce(&self) -> bool;
 
     fn assigns_account(&self, account: &Pubkey) -> bool;
+
+    fn grants_authority(&self) -> bool;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,6 +87,13 @@ impl VersionedTransactionExt for VersionedTransaction {
         let account_keys = self.account_keys();
         self.instructions().iter().any(|instruction| {
             account_keys.get(instruction.program_id_index as usize) == Some(&system_program()) && assigned_account_position(&instruction.data).and_then(|position| instruction_account(instruction, account_keys, position)) == Some(account)
+        })
+    }
+
+    fn grants_authority(&self) -> bool {
+        self.instructions().iter().any(|instruction| {
+            let program = self.account_keys().get(instruction.program_id_index as usize);
+            program.is_some_and(|program| grants_authority(&program.to_base58(), &instruction.data))
         })
     }
 }

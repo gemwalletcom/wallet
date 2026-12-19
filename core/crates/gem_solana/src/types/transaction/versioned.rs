@@ -15,6 +15,13 @@ pub enum VersionedTransaction {
 }
 
 impl VersionedTransaction {
+    pub fn lookup_address_count(&self) -> usize {
+        match self {
+            Self::V0 { message, .. } => message.address_table_lookups.iter().map(|lookup| lookup.writable_indexes.len() + lookup.readonly_indexes.len()).sum(),
+            Self::Legacy { .. } | Self::V1 { .. } => 0,
+        }
+    }
+
     pub fn message(&self) -> &Message {
         match self {
             Self::Legacy { message, .. } => message,
