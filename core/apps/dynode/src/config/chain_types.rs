@@ -148,13 +148,13 @@ mod tests {
     #[test]
     fn test_chain_headers_extend_forwarded_headers() {
         let config: ChainTypesConfig = serde_json::from_value(json!({
-            "ton": { "headers": { "forward": ["x-actions-version"] } },
+            "ton": { "headers": { "forward": ["x-chain-header"] } },
             "bitcoin": { "chains": { "doge": { "headers": { "forward": ["x-doge"] } } } }
         }))
         .unwrap();
         let defaults = HeadersConfig { forward: vec!["content-type".to_string()] };
 
-        assert_eq!(config.headers(Chain::Ton, &defaults).forward, ["content-type", "x-actions-version"]);
+        assert_eq!(config.headers(Chain::Ton, &defaults).forward, ["content-type", "x-chain-header"]);
         assert_eq!(config.headers(Chain::Doge, &defaults).forward, ["content-type", "x-doge"]);
         assert_eq!(config.headers(Chain::Bitcoin, &defaults).forward, ["content-type"]);
         assert_eq!(config.headers(Chain::Ethereum, &defaults).forward, ["content-type"]);
@@ -162,7 +162,7 @@ mod tests {
 
     #[test]
     fn test_chain_types_reject_unknown_keys() {
-        for config in [json!({ "ton": { "header": { "forward": ["x-actions-version"] } } }), json!({ "bitcoin": { "chains": { "doge": { "field": [] } } } })] {
+        for config in [json!({ "ton": { "header": { "forward": ["x-chain-header"] } } }), json!({ "bitcoin": { "chains": { "doge": { "field": [] } } } })] {
             assert!(serde_json::from_value::<ChainTypesConfig>(config).unwrap_err().to_string().starts_with("unknown field"));
         }
     }

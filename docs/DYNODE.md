@@ -109,23 +109,11 @@ A chain type's `fields` rules list the fields its successful responses keep. Dyn
 
 A response is answered unchanged when:
 
-- its status is not 2xx, or its body carries an error Dynode recognizes (`error`, `error.message` or `message`), such as a Horizon 404 or a TON `{"error": ...}`
+- its status is not 2xx, or its body carries an error Dynode recognizes (`error`, `error.message` or `message`), such as a 404 or an `{"error": ...}` body
 - its body is not JSON
-- an object has none of the kept fields, such as a Tron `{"Error": ...}`, or a value has another shape than the path expects, such as `null` where an object is kept; that value stays whole
+- an object has none of the kept fields, such as an `{"Error": ...}` body, or a value has another shape than the path expects, such as `null` where an object is kept; that value stays whole
 
-A rule must keep every field that any wallet version still calling Dynode decodes: a missing required field fails the whole response, and a missing optional field silently reads as empty. `test_chain_rules_keep_core_fields` decodes saved responses with the Core models, full and with the rules of `chains.yml`, and expects the same values (`test_proxy_request_keeps_fields_of_successful_responses` covers the unchanged answers).
-
-```yaml
-hypercore:
-  fields:
-    - path: /info
-      method: POST
-      params:
-        type: spotMeta
-      keep:
-        - tokens[].name
-        - tokens[].weiDecimals
-```
+A rule must keep every field that any wallet version still calling Dynode decodes: a missing required field fails the whole response, and a missing optional field silently reads as empty. The rules live in the deployment's chains config, not in this repository (`test_proxy_request_keeps_fields_of_successful_responses`).
 
 ## Forwarded headers
 

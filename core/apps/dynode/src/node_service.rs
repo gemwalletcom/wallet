@@ -582,7 +582,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_proxy_request_forwards_chain_headers() {
-        let node = serve(Router::new().fallback(|headers: HeaderMap| async move { headers.get("x-actions-version").and_then(|value| value.to_str().ok()).unwrap_or_default().to_string() })).await;
+        let node = serve(Router::new().fallback(|headers: HeaderMap| async move { headers.get("x-chain-header").and_then(|value| value.to_str().ok()).unwrap_or_default().to_string() })).await;
         let chain = |chain| {
             (
                 chain,
@@ -596,7 +596,7 @@ mod tests {
             HashMap::from([chain(Chain::Ton), chain(Chain::Ethereum)]),
             Metrics::mock(),
             gem_reqwest::reqwest_client(),
-            serde_json::from_value(json!({ "ton": { "headers": { "forward": ["x-actions-version"] } } })).unwrap(),
+            serde_json::from_value(json!({ "ton": { "headers": { "forward": ["x-chain-header"] } } })).unwrap(),
             RequestCache::default(),
             RetryConfig::default(),
             HeadersConfig { forward: vec![CONTENT_TYPE.to_string()] },
@@ -606,7 +606,7 @@ mod tests {
 
         for (chain, expected) in [(Chain::Ton, "5"), (Chain::Ethereum, "")] {
             let mut request = ProxyRequest::mock(chain, Method::GET, "/api/v3/masterchainInfo", b"");
-            request.headers.insert("x-actions-version", HeaderValue::from_static("5"));
+            request.headers.insert("x-chain-header", HeaderValue::from_static("5"));
 
             assert_eq!(service.proxy_request(&request).await.unwrap().body, expected);
         }

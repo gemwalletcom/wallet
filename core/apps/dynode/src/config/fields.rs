@@ -154,43 +154,12 @@ impl<'a> ResponseFields<'a> {
 
 #[cfg(test)]
 mod tests {
-    use std::fmt::Debug;
-
     use bytes::Bytes;
-    use gem_aptos::models::{Resource, ValidatorSet};
-    use gem_bitcoin::models::{BitcoinAccount, BitcoinNodeInfo};
-    use gem_cosmos::models::ValidatorsResponse;
-    use gem_cosmos::models::block::BlockResponse;
-    use gem_hypercore::models::info::InfoRequest;
-    use gem_hypercore::models::spot::SpotMeta;
-    use gem_hypercore::models::user::UserFee;
-    use gem_jsonrpc::types::{JsonRpcResponse, ToJsonRpcRequest};
-    use gem_polkadot::models::PolkadotAccountBalance;
-    use gem_solana::models::{TokenAccountInfo, ValueResult, VoteAccounts};
-    use gem_solana::{SolanaRpc, SolanaTokenAccountsFilter, TOKEN_PROGRAM};
-    use gem_stellar::models::{AccountEmpty, StellarTransactionStatus};
-    use gem_ton::models::{AddressInformation, Chainhead, JettonWalletsResponse};
-    use gem_tron::models::{Block, TriggerConstantContractRequest, TriggerConstantContractResponse, TronAccount, TronAccountRequest, TronAccountUsage, TronContractInfo, TronContractRequest, WitnessesList};
     use primitives::Chain;
-    use serde::de::DeserializeOwned;
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::config::{ChainTypesConfig, Config};
-
-    const TRON_ADDRESS: &str = "TFdTEn9dJuqh351y8fyJ3eMmghFsZNwakb";
-    const TRON_USDT: &str = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t";
-    const STELLAR_ADDRESS: &str = "GAN2JTIWVKGZIDN5R2AFYLUV4IUXLBG3MQA3R5ECIIM5RUYT74Y3LDOP";
-    const HYPERCORE_ADDRESS: &str = "0xBA4D1d35bCe0e8F28E5a3403e7a0b996c5d50AC4";
-
-    fn assert_keeps_core_fields<T: DeserializeOwned + Debug>(chain: Chain, method: &str, path: &str, body: &[u8], response: &str) {
-        let request = RequestType::from_request(method, path.to_string(), Bytes::copy_from_slice(body));
-        let trimmed = Config::mock().chains.unwrap().types.response_fields(chain, &request).unwrap().project(response.as_bytes()).unwrap();
-        let full = serde_json::to_vec(&serde_json::from_str::<Value>(response).unwrap()).unwrap();
-
-        assert!(trimmed.len() < full.len());
-        assert_eq!(format!("{:?}", serde_json::from_slice::<T>(&trimmed).unwrap()), format!("{:?}", serde_json::from_str::<T>(response).unwrap()));
-    }
+    use crate::config::ChainTypesConfig;
 
     #[test]
     fn test_keep_try_from() {
@@ -281,114 +250,5 @@ mod tests {
             String::from_utf8(ResponseFields::Calls(HashMap::from([(7, &value)])).project(br#"{"jsonrpc":"2.0","result":null,"id":7}"#).unwrap()).unwrap(),
             r#"{"id":7,"jsonrpc":"2.0","result":null}"#
         );
-    }
-
-    #[test]
-    fn test_chain_rules_keep_core_fields() {
-        let tron_account = serde_json::to_vec(&TronAccountRequest {
-            address: TRON_ADDRESS.to_string(),
-            visible: true,
-        })
-        .unwrap();
-        let tron_call = serde_json::to_vec(&TriggerConstantContractRequest {
-            owner_address: TRON_ADDRESS.to_string(),
-            contract_address: TRON_USDT.to_string(),
-            function_selector: "balanceOf(address)".to_string(),
-            parameter: "0000000000000000000000003e3e5d4a1ed72cd4e5a4bd9aa71cd4d24eff0aa7".to_string(),
-            fee_limit: None,
-            call_value: None,
-            visible: true,
-        })
-        .unwrap();
-        let tron_contract = serde_json::to_vec(&TronContractRequest { value: TRON_USDT.to_string(), visible: true }).unwrap();
-        let token_accounts = SolanaRpc::GetTokenAccountsByOwner("vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg".to_string(), SolanaTokenAccountsFilter::ProgramId(TOKEN_PROGRAM.to_string()));
-        let vote_accounts = SolanaRpc::GetVoteAccounts { keep_unstaked_delinquents: false };
-        let status = include_str!("../../testdata/fields/blockbook_status.json");
-        let stellar_account = include_str!("../../testdata/fields/stellar_account.json");
-
-        assert_keeps_core_fields::<BitcoinAccount>(Chain::Bitcoin, "GET", "/api/v2/address/1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", b"", include_str!("../../testdata/fields/blockbook_address.json"));
-        assert_keeps_core_fields::<BitcoinNodeInfo>(Chain::Zcash, "GET", "/api/v2/", b"", status);
-        assert_keeps_core_fields::<BitcoinNodeInfo>(Chain::Zcash, "GET", "/api/", b"", status);
-        assert_keeps_core_fields::<AddressInformation>(
-            Chain::Ton,
-            "GET",
-            "/api/v3/addressInformation?address=UQAzoUpalAaXnVm5MoiYWRZguLFzY0KxFjLv3MkRq5BXz3VV",
-            b"",
-            include_str!("../../testdata/fields/ton_address_information.json"),
-        );
-        assert_keeps_core_fields::<Chainhead>(Chain::Ton, "GET", "/api/v3/masterchainInfo", b"", include_str!("../../testdata/fields/ton_masterchain_info.json"));
-        assert_keeps_core_fields::<JettonWalletsResponse>(
-            Chain::Ton,
-            "GET",
-            "/api/v3/jetton/wallets?owner_address=EQB3ncyBUTjZUA5EnFKR5_EnOMI9V1tTEAAPaiU71gc4TiUt&limit=100&offset=0",
-            b"",
-            include_str!("../../testdata/fields/ton_jetton_wallets.json"),
-        );
-        assert_keeps_core_fields::<TronAccount>(Chain::Tron, "POST", "/wallet/getaccount", &tron_account, include_str!("../../testdata/fields/tron_account.json"));
-        assert_keeps_core_fields::<TronAccountUsage>(Chain::Tron, "POST", "/wallet/getaccountresource", &tron_account, include_str!("../../testdata/fields/tron_account_resource.json"));
-        assert_keeps_core_fields::<TriggerConstantContractResponse>(Chain::Tron, "POST", "/wallet/triggerconstantcontract", &tron_call, include_str!("../../testdata/fields/tron_trigger_constant_contract.json"));
-        assert_keeps_core_fields::<Block>(Chain::Tron, "POST", "/wallet/getnowblock", b"{}", include_str!("../../testdata/fields/tron_now_block.json"));
-        assert_keeps_core_fields::<TronContractInfo>(Chain::Tron, "POST", "/wallet/getcontract", &tron_contract, include_str!("../../testdata/fields/tron_contract.json"));
-        assert_keeps_core_fields::<WitnessesList>(Chain::Tron, "GET", "/wallet/listwitnesses", b"", include_str!("../../testdata/fields/tron_witnesses.json"));
-        assert_keeps_core_fields::<JsonRpcResponse<ValueResult<Vec<TokenAccountInfo>>>>(
-            Chain::Solana,
-            "POST",
-            "/",
-            &serde_json::to_vec(&token_accounts.to_jsonrpc_request(1)).unwrap(),
-            include_str!("../../testdata/fields/solana_token_accounts.json"),
-        );
-        assert_keeps_core_fields::<JsonRpcResponse<VoteAccounts>>(
-            Chain::Solana,
-            "POST",
-            "/",
-            &serde_json::to_vec(&vote_accounts.to_jsonrpc_request(1)).unwrap(),
-            include_str!("../../testdata/fields/solana_vote_accounts.json"),
-        );
-        assert_keeps_core_fields::<ValidatorsResponse>(
-            Chain::Cosmos,
-            "GET",
-            "/cosmos/staking/v1beta1/validators?status=BOND_STATUS_BONDED&pagination.limit=100",
-            b"",
-            include_str!("../../testdata/fields/cosmos_validators.json"),
-        );
-        assert_keeps_core_fields::<BlockResponse>(Chain::Cosmos, "GET", "/cosmos/base/tendermint/v1beta1/blocks/latest", b"", include_str!("../../testdata/fields/cosmos_block_latest.json"));
-        assert_keeps_core_fields::<SpotMeta>(
-            Chain::HyperCore,
-            "POST",
-            "/info",
-            &serde_json::to_vec(&InfoRequest::SpotMeta).unwrap(),
-            include_str!("../../testdata/fields/hypercore_spot_meta.json"),
-        );
-        assert_keeps_core_fields::<UserFee>(
-            Chain::HyperCore,
-            "POST",
-            "/info",
-            &serde_json::to_vec(&InfoRequest::UserFees { user: HYPERCORE_ADDRESS.to_string() }).unwrap(),
-            include_str!("../../testdata/fields/hypercore_user_fees.json"),
-        );
-        assert_keeps_core_fields::<gem_stellar::models::Account>(Chain::Stellar, "GET", &format!("/accounts/{STELLAR_ADDRESS}"), b"", stellar_account);
-        assert_keeps_core_fields::<AccountEmpty>(Chain::Stellar, "GET", &format!("/accounts/{STELLAR_ADDRESS}"), b"", stellar_account);
-        assert_keeps_core_fields::<StellarTransactionStatus>(
-            Chain::Stellar,
-            "GET",
-            "/transactions/356f0ece1eb64da9569b9a2b7a2fe0c3c5a00346a6ea33915c61f19e9ccdf418",
-            b"",
-            include_str!("../../testdata/fields/stellar_transaction.json"),
-        );
-        assert_keeps_core_fields::<gem_algorand::models::Account>(
-            Chain::Algorand,
-            "GET",
-            "/v2/accounts/RXIOUIR5IGFZMIZ7CR7FJXDYY4JI7NZG5UCWCZZNWXUPFJRLG6K6X5ITXM",
-            b"",
-            include_str!("../../testdata/fields/algorand_account.json"),
-        );
-        assert_keeps_core_fields::<PolkadotAccountBalance>(
-            Chain::Polkadot,
-            "GET",
-            "/v1/accounts/15oF4uVJwmo4TdGW7VfQxNLavjCXviqxT9S1MgbjMNHr6Sp5/balance-info",
-            b"",
-            include_str!("../../testdata/fields/polkadot_balance_info.json"),
-        );
-        assert_keeps_core_fields::<Resource<ValidatorSet>>(Chain::Aptos, "GET", "/v1/accounts/0x1/resource/0x1::stake::ValidatorSet", b"", include_str!("../../testdata/fields/aptos_validator_set.json"));
     }
 }

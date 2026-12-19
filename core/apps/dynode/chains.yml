@@ -73,28 +73,6 @@ types:
         method: GET
       - path: /api/v2/sendtx/
         method: POST
-    fields:
-      - path: /api/v2/address/**
-        method: GET
-        params: {}
-        keep:
-          - balance
-          - unconfirmedBalance
-          - immatureBalance
-      - path: /api/v2/
-        method: GET
-        keep: &blockbook_status
-          - blockbook.coin
-          - blockbook.network
-          - blockbook.inSync
-          - blockbook.bestHeight
-          - blockbook.lastBlockTime
-          - backend.blocks
-          - backend.chain
-          - backend.consensus
-      - path: /api/
-        method: GET
-        keep: *blockbook_status
   cosmos:
     chains:
       thorchain:
@@ -117,25 +95,6 @@ types:
       - path: /cosmos/staking/v1beta1/validators
         method: GET
         ttl: 1d
-    fields:
-      - path: /cosmos/staking/v1beta1/validators
-        method: GET
-        params:
-          status: BOND_STATUS_BONDED
-          pagination.limit: "*"
-        keep:
-          - validators[].operator_address
-          - validators[].jailed
-          - validators[].status
-          - validators[].description.moniker
-          - validators[].commission.commission_rates.rate
-      - path: /cosmos/base/tendermint/v1beta1/blocks/latest
-        method: GET
-        params: {}
-        keep:
-          - block.header.height
-          - block.header.time
-          - block.data.txs
   tron:
     cache:
       - path: /wallet/getchainparameters
@@ -144,73 +103,10 @@ types:
       - path: /wallet/listwitnesses
         method: GET
         ttl: 1d
-    fields:
-      - path: /wallet/getaccount
-        method: POST
-        keep:
-          - balance
-          - address
-          - owner_permission
-          - active_permission
-          - votes
-          - frozenV2
-          - unfrozenV2
-      - path: /wallet/getaccountresource
-        method: POST
-        keep:
-          - freeNetUsed
-          - freeNetLimit
-          - NetUsed
-          - NetLimit
-          - EnergyUsed
-          - EnergyLimit
-      - path: /wallet/triggerconstantcontract
-        method: POST
-        keep:
-          - constant_result
-          - result
-          - energy_used
-          - energy_penalty
-          - logs
-          - internal_transactions
-      - path: /wallet/getnowblock
-        method: POST
-        keep:
-          - block_header.raw_data
-      - path: /wallet/getcontract
-        method: POST
-        keep:
-          - origin_address
-          - consume_user_resource_percent
-          - origin_energy_limit
-      - path: /wallet/listwitnesses
-        method: GET
-        keep:
-          - witnesses[].address
-          - witnesses[].voteCount
-          - witnesses[].url
-          - witnesses[].isJobs
   solana:
     cache:
       - call: getVoteAccounts
         ttl: 1h
-    fields:
-      - call: getTokenAccountsByOwner
-        params: ["*", "*", { commitment: confirmed, encoding: jsonParsed }]
-        keep:
-          - value[].pubkey
-          - value[].account.owner
-          - value[].account.lamports
-          - value[].account.data.parsed.info.mint
-          - value[].account.data.parsed.info.tokenAmount.amount
-          - value[].account.data.parsed.info.tokenAmount.decimals
-      - call: getVoteAccounts
-        params: [{ commitment: confirmed, keepUnstakedDelinquents: false }]
-        keep:
-          - current[].votePubkey
-          - current[].nodePubkey
-          - current[].commission
-          - current[].activatedStake
   hypercore:
     cache:
       - path: /info
@@ -218,63 +114,6 @@ types:
         ttl: 1h
         params:
           type: metaAndAssetCtxs
-    fields:
-      - path: /info
-        method: POST
-        params:
-          type: spotMeta
-        keep:
-          - tokens[].name
-          - tokens[].weiDecimals
-          - tokens[].index
-          - tokens[].tokenId
-          - tokens[].szDecimals
-          - universe[].tokens
-          - universe[].name
-          - universe[].index
-      - path: /info
-        method: POST
-        params:
-          type: userFees
-          user: "*"
-        keep:
-          - userCrossRate
-          - userSpotCrossRate
-          - activeReferralDiscount
-          - feeSchedule.referralDiscount
-  ton:
-    headers:
-      forward:
-        - x-actions-version
-    fields:
-      - path: /api/v3/addressInformation
-        method: GET
-        params:
-          address: "*"
-        keep:
-          - balance
-      - path: /api/v3/masterchainInfo
-        method: GET
-        params: {}
-        keep:
-          - last.seqno
-          - last.global_id
-          - last.gen_utime
-          - last.root_hash
-          - first.seqno
-          - first.global_id
-          - first.gen_utime
-          - first.root_hash
-      - path: /api/v3/jetton/wallets
-        method: GET
-        params:
-          owner_address: "*"
-          limit: "*"
-          offset: "*"
-        keep:
-          - jetton_wallets[].address
-          - jetton_wallets[].balance
-          - jetton_wallets[].jetton
   aptos:
     cache:
       - path: /v1/view
@@ -282,77 +121,6 @@ types:
         ttl: 1h
         params:
           function: 0x1::delegation_pool::operator_commission_percentage
-    fields:
-      - path: /v1/accounts/0x1/resource/0x1::stake::ValidatorSet
-        method: GET
-        params: {}
-        keep:
-          - type
-          - data.active_validators[].addr
-          - data.active_validators[].voting_power
-  stellar:
-    formats:
-      address:
-        prefix: G
-        length: 56
-      hash:
-        chars: hex
-        length: 64
-    fields:
-      - path: /accounts/{address}
-        method: GET
-        params: {}
-        keep:
-          - id
-          - sequence
-          - subentry_count
-          - num_sponsoring
-          - num_sponsored
-          - balances[].balance
-          - balances[].asset_type
-          - balances[].asset_code
-          - balances[].asset_issuer
-          - balances[].selling_liabilities
-          - thresholds.med_threshold
-          - signers[].key
-          - signers[].weight
-      - path: /transactions/{hash}
-        method: GET
-        params: {}
-        keep:
-          - successful
-          - fee_charged
-          - hash
-  algorand:
-    formats:
-      address:
-        length: 58
-    fields:
-      - path: /v2/accounts/{address}
-        method: GET
-        params: {}
-        keep:
-          - amount
-          - min-balance
-          - assets[].amount
-          - assets[].asset-id
-          - auth-addr
-  polkadot:
-    formats:
-      address:
-        prefix: "1"
-        chars: base58
-        length: 46-48
-    fields:
-      - path: /v1/accounts/{address}/balance-info
-        method: GET
-        params: {}
-        keep:
-          - free
-          - reserved
-          - frozen
-          - transferable
-          - nonce
 cache:
   memory:
     max: 2GB

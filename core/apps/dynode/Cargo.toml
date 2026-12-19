@@ -42,15 +42,5 @@ url = { workspace = true }
 
 [dev-dependencies]
 gem_uuid = { path = "../../crates/gem_uuid" }
-gem_algorand = { path = "../../crates/gem_algorand" }
-gem_aptos = { path = "../../crates/gem_aptos" }
-gem_bitcoin = { path = "../../crates/gem_bitcoin" }
-gem_cosmos = { path = "../../crates/gem_cosmos" }
-gem_hypercore = { path = "../../crates/gem_hypercore" }
-gem_jsonrpc = { path = "../../crates/gem_jsonrpc" }
-gem_polkadot = { path = "../../crates/gem_polkadot" }
-gem_stellar = { path = "../../crates/gem_stellar" }
-gem_ton = { path = "../../crates/gem_ton" }
-gem_tron = { path = "../../crates/gem_tron" }
 tokio = { workspace = true, features = ["test-util", "net"] }
 tower = { workspace = true }
