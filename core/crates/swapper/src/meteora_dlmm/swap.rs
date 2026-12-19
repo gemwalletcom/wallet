@@ -1,6 +1,9 @@
 use gem_solana::{
     AccountMeta, Instruction, Pubkey, anchor,
-    instructions::program_ids::{memo_program, meteora_dlmm_program},
+    instructions::{
+        program_ids::{memo_program, meteora_dlmm_program},
+        swap::METEORA_DLMM_SWAP2,
+    },
 };
 use primitives::decode_hex_literal;
 
@@ -10,7 +13,6 @@ use crate::{
     solana_dex::{DexPool, PoolSwap},
 };
 
-const SWAP2: &str = "swap2";
 const EVENT_AUTHORITY: Pubkey = Pubkey::new(decode_hex_literal("b270d67fa98c51cf0213051358962baf35742bed59c9d9445e9c0d0c85c7cd91"));
 pub(super) const SWAP_BIN_ARRAYS: usize = 3;
 
@@ -45,7 +47,7 @@ pub(super) fn swap2_instruction(address: &Pubkey, pair: &Pair, swap: &PoolSwap) 
     ]
     .concat();
     let remaining_accounts_slices: Vec<(u8, u8)> = vec![];
-    Ok(anchor::instruction(meteora_dlmm_program(), SWAP2, &(swap.amounts(), remaining_accounts_slices), accounts))
+    Ok(anchor::instruction(meteora_dlmm_program(), METEORA_DLMM_SWAP2, &(swap.amounts(), remaining_accounts_slices), accounts))
 }
 
 #[cfg(test)]
@@ -53,10 +55,10 @@ mod tests {
     use super::*;
     use crate::{
         meteora_dlmm::testkit::{TEST_SOL_USDC_POOL, mock_pool_snapshot},
-        solana_dex::SwapToken,
+        solana_dex::{SwapToken, testkit::assert_reverted_swap},
     };
     use gem_solana::{anchor::global_discriminator, find_program_address, instructions::program_ids::token_program, wrapped_sol::wrapped_sol_mint};
-    use primitives::hex;
+    use primitives::{SwapProvider, hex};
 
     #[test]
     fn test_program_addresses() {
@@ -67,7 +69,7 @@ mod tests {
         assert_eq!(pda(&[b"__event_authority"]), EVENT_AUTHORITY);
         assert_eq!(pda(&[b"oracle", address.as_bytes()]), pair.oracle);
         assert_eq!(pda(&[address.as_bytes(), pair.token_x_mint.as_bytes()]), pair.reserve_x);
-        assert_eq!(global_discriminator(SWAP2), decode_hex_literal("414b3f4ceb5b5b88"));
+        assert_eq!(global_discriminator(METEORA_DLMM_SWAP2), decode_hex_literal("414b3f4ceb5b5b88"));
     }
 
     #[test]
@@ -127,5 +129,6 @@ mod tests {
             ]
             .concat()
         );
+        assert_reverted_swap(swap, instruction, SwapProvider::MeteoraDammV2);
     }
 }

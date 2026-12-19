@@ -13,7 +13,7 @@ use self::error::ResponseError;
 use crate::BoxError;
 use crate::cache::CacheStatus;
 use crate::config::{ErrorBody, RPC_ROUTE};
-use crate::jsonrpc_types::{JsonRpcCall, JsonRpcRequest, JsonRpcResult};
+use crate::jsonrpc_types::{JsonRpcCall, JsonRpcRequest, JsonRpcResult, has_unique_ids};
 use crate::proxy::constants::JSON_CONTENT_TYPE;
 use crate::proxy::proxy_request::ProxyRequest;
 use crate::proxy::request_url::RequestUrl;
@@ -95,8 +95,7 @@ impl ProxyRequestService {
     }
 
     async fn forward_batch(&self, calls: &[JsonRpcCall], request: &ProxyRequest, url: &RequestUrl, headers: &HeaderMap, started: Instant) -> Result<ProxyResponse, BoxError> {
-        let request_ids = calls.iter().map(|call| call.id).collect::<HashSet<_>>();
-        let cache_ttls = if request_ids.len() == calls.len() {
+        let cache_ttls = if has_unique_ids(calls) {
             calls.iter().map(|call| self.cache.should_cache_call(&request.chain, call)).collect::<Vec<_>>()
         } else {
             vec![None; calls.len()]

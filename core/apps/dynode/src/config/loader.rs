@@ -48,7 +48,9 @@ fn load_files(config_path: &Path, environment: Environment) -> Result<(Config, H
 
 fn prepare(config: &mut Config, chains: &mut HashMap<Chain, ChainConfig>, mut get: impl FnMut(&str) -> Option<String>) -> Result<(), ConfigError> {
     if let Some(config) = &mut config.chains {
-        validate_forward_headers(&config.headers)?;
+        for chain in chains.keys() {
+            validate_forward_headers(&config.types.headers(*chain, &config.headers))?;
+        }
         if config.monitoring.enabled && config.monitoring.interval.is_zero() {
             return Err(ConfigError::Message("monitoring interval must be greater than zero".into()));
         }
