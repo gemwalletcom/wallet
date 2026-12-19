@@ -2,7 +2,7 @@
   "blockbook": {
     "coin": "Zcash",
     "network": "ZEC",
-    "host": "zec-blockbook-ax52-host4-mainnet-0",
+    "host": "zcash-blockbook",
     "version": "unknown",
     "gitCommit": "unknown",
     "buildTime": "unknown",

@@ -103,9 +103,9 @@ The production rules live in the infra repository's Dynode template.
 
 ## Response fields
 
-A chain type's `fields` rules list the fields its successful responses keep. Dynode drops the rest before answering, so a wallet downloads only what Core reads, and node details such as versions, host names and database sizes never leave Dynode. A rule matches a request the way an [allowlist](#allowlist) rule does: a JSON-RPC `call`, or a `path` and `method`, with `params` the request must fit, so `params: {}` matches a path sent with no query and no body. The first matching rule applies, and a request no rule matches is answered unchanged.
+A chain type's `fields` rules list the fields its successful responses keep. Dynode drops the rest before answering, so a wallet downloads only what Core reads, and node details in those replies, such as versions, host names and database sizes, never leave Dynode. A rule matches a request the way an [allowlist](#allowlist) rule does: a JSON-RPC `call`, or a `path` and `method`, with `params` the request must fit. A request may leave a listed key out, and `params: {}` matches a path sent with no query and no body. The chain type's rules are checked before its `chains.<chain>` rules, the first match applies, and a request no rule matches is answered unchanged.
 
-`keep` lists field paths: `.` steps into an object and `[]` into every item of a list, so `tokens[].name` keeps each token's name. A JSON-RPC rule keeps fields of `result`; `jsonrpc`, `id` and `error` always stay, and each call of a batch follows its own rule. Kept values are copied byte for byte, so large numbers and their formatting never change.
+`keep` lists field paths: `.` steps into an object and `[]` into every item of a list, so `tokens[].name` keeps each token's name. A JSON-RPC rule keeps fields of `result`; `jsonrpc`, `id` and `error` always stay, and each call of a batch follows its own rule; a batch that repeats a call `id` is answered unchanged. Kept values are copied byte for byte, so large numbers and their formatting never change.
 
 A response is answered unchanged when:
 

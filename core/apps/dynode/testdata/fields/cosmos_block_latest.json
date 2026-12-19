@@ -1,0 +1,131 @@
+{
+  "block_id": {
+    "hash": "eqk4n2lxho1KtFDQggNCeONqEsk2N9MFoS9p8ro0H4s=",
+    "part_set_header": {
+      "total": 1,
+      "hash": "dqBjFXoNa0thKuX5s5NXIgC1ZiFdjXrzkmDCxWf2EG8="
+    }
+  },
+  "block": {
+    "header": {
+      "version": {
+        "block": "11",
+        "app": "0"
+      },
+      "chain_id": "cosmoshub-4",
+      "height": "34395586",
+      "time": "2026-12-19T01:27:40.222595573Z",
+      "last_block_id": {
+        "hash": "2wZ1ujv/+aWk4IDqWgsIDI1aufI/dfr9IPdI7QRbjE0=",
+        "part_set_header": {
+          "total": 1,
+          "hash": "8+xaQWF499vSz7nEDQ7aPKgUizAPEzbmc94ZusGusdc="
+        }
+      },
+      "last_commit_hash": "dBYbiSGAKenI5drgZLDzwNK8dulxBJ64erAGqMOTY74=",
+      "data_hash": "5D28yDDg1a2LQzHKiWjfjg3NCUvshnKvnfHCtWRUeVY=",
+      "validators_hash": "Uy20m2GKOJRzMqtjdHae14VAxJ0sIyULR0oGscDEu/I=",
+      "next_validators_hash": "Uy20m2GKOJRzMqtjdHae14VAxJ0sIyULR0oGscDEu/I=",
+      "consensus_hash": "IMpeP0Lgegzbe9mG7/GUeiP8J/9HIEMD4IK8RLs0jgs=",
+      "app_hash": "NBcSB8j/cKV653j+6b5u1Ain3IpWP6G0GJuMKwyK214=",
+      "last_results_hash": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+      "evidence_hash": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+      "proposer_address": "VrLwU60TZkLT/JCY+y3QFFTzltU="
+    },
+    "data": {
+      "txs": [
+        "CqMBCqABCjcvY29zbW9zLmRpc3RyaWJ1dGlvbi52MWJldGExLk1zZ1dpdGhkcmF3...",
+        "CqEBCpIBChwvY29zbW9zLmJhbmsudjFiZXRhMS5Nc2dTZW5kEnIKLWNvc21vczFr..."
+      ]
+    },
+    "evidence": {
+      "evidence": []
+    },
+    "last_commit": {
+      "height": "34395585",
+      "round": 0,
+      "block_id": {
+        "hash": "2wZ1ujv/+aWk4IDqWgsIDI1aufI/dfr9IPdI7QRbjE0=",
+        "part_set_header": {
+          "total": 1,
+          "hash": "8+xaQWF499vSz7nEDQ7aPKgUizAPEzbmc94ZusGusdc="
+        }
+      },
+      "signatures": [
+        {
+          "block_id_flag": "BLOCK_ID_FLAG_COMMIT",
+          "validator_address": "VrLwU60TZkLT/JCY+y3QFFTzltU=",
+          "timestamp": "2026-12-19T01:27:40.211285444Z",
+          "signature": "xpqysP/GRERsuhLgfdrogfQyPN971BeG9wOBXUb//BozgXnYlKmeP5TmXfZXVja3o6ttJI6fP/gMcYVXwGk4Cw=="
+        },
+        {
+          "block_id_flag": "BLOCK_ID_FLAG_COMMIT",
+          "validator_address": "Y4wRVF3yCWG94Dc9FgLs7LO8bNA=",
+          "timestamp": "2026-12-19T01:27:40.222595573Z",
+          "signature": "IBJGKs5T8mbYaxJFx6+o40tjnFb9iXTEiIZ3HS2ihSv5o16TjaAKQxO314HOU/QABzKMDe/XxiBb1nF/iofhAg=="
+        }
+      ]
+    }
+  },
+  "sdk_block": {
+    "header": {
+      "version": {
+        "block": "11",
+        "app": "0"
+      },
+      "chain_id": "cosmoshub-4",
+      "height": "34395586",
+      "time": "2026-12-19T01:27:40.222595573Z",
+      "last_block_id": {
+        "hash": "2wZ1ujv/+aWk4IDqWgsIDI1aufI/dfr9IPdI7QRbjE0=",
+        "part_set_header": {
+          "total": 1,
+          "hash": "8+xaQWF499vSz7nEDQ7aPKgUizAPEzbmc94ZusGusdc="
+        }
+      },
+      "last_commit_hash": "dBYbiSGAKenI5drgZLDzwNK8dulxBJ64erAGqMOTY74=",
+      "data_hash": "5D28yDDg1a2LQzHKiWjfjg3NCUvshnKvnfHCtWRUeVY=",
+      "validators_hash": "Uy20m2GKOJRzMqtjdHae14VAxJ0sIyULR0oGscDEu/I=",
+      "next_validators_hash": "Uy20m2GKOJRzMqtjdHae14VAxJ0sIyULR0oGscDEu/I=",
+      "consensus_hash": "IMpeP0Lgegzbe9mG7/GUeiP8J/9HIEMD4IK8RLs0jgs=",
+      "app_hash": "NBcSB8j/cKV653j+6b5u1Ain3IpWP6G0GJuMKwyK214=",
+      "last_results_hash": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+      "evidence_hash": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+      "proposer_address": "cosmosvalcons126e0q5adzdny95lujzv0ktwsz32089k4w465aw"
+    },
+    "data": {
+      "txs": [
+        "CqMBCqABCjcvY29zbW9zLmRpc3RyaWJ1dGlvbi52MWJldGExLk1zZ1dpdGhkcmF3...",
+        "CqEBCpIBChwvY29zbW9zLmJhbmsudjFiZXRhMS5Nc2dTZW5kEnIKLWNvc21vczFr..."
+      ]
+    },
+    "evidence": {
+      "evidence": []
+    },
+    "last_commit": {
+      "height": "34395585",
+      "round": 0,
+      "block_id": {
+        "hash": "2wZ1ujv/+aWk4IDqWgsIDI1aufI/dfr9IPdI7QRbjE0=",
+        "part_set_header": {
+          "total": 1,
+          "hash": "8+xaQWF499vSz7nEDQ7aPKgUizAPEzbmc94ZusGusdc="
+        }
+      },
+      "signatures": [
+        {
+          "block_id_flag": "BLOCK_ID_FLAG_COMMIT",
+          "validator_address": "VrLwU60TZkLT/JCY+y3QFFTzltU=",
+          "timestamp": "2026-12-19T01:27:40.211285444Z",
+          "signature": "xpqysP/GRERsuhLgfdrogfQyPN971BeG9wOBXUb//BozgXnYlKmeP5TmXfZXVja3o6ttJI6fP/gMcYVXwGk4Cw=="
+        },
+        {
+          "block_id_flag": "BLOCK_ID_FLAG_COMMIT",
+          "validator_address": "Y4wRVF3yCWG94Dc9FgLs7LO8bNA=",
+          "timestamp": "2026-12-19T01:27:40.222595573Z",
+          "signature": "IBJGKs5T8mbYaxJFx6+o40tjnFb9iXTEiIZ3HS2ihSv5o16TjaAKQxO314HOU/QABzKMDe/XxiBb1nF/iofhAg=="
+        }
+      ]
+    }
+  }
+}

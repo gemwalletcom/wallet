@@ -83,7 +83,6 @@ types:
           - immatureBalance
       - path: /api/v2/
         method: GET
-        params: {}
         keep: &blockbook_status
           - blockbook.coin
           - blockbook.network
@@ -95,7 +94,6 @@ types:
           - backend.consensus
       - path: /api/
         method: GET
-        params: {}
         keep: *blockbook_status
   cosmos:
     chains:
@@ -131,6 +129,13 @@ types:
           - validators[].status
           - validators[].description.moniker
           - validators[].commission.commission_rates.rate
+      - path: /cosmos/base/tendermint/v1beta1/blocks/latest
+        method: GET
+        params: {}
+        keep:
+          - block.header.height
+          - block.header.time
+          - block.data.txs
   tron:
     cache:
       - path: /wallet/getchainparameters
@@ -168,6 +173,23 @@ types:
           - energy_penalty
           - logs
           - internal_transactions
+      - path: /wallet/getnowblock
+        method: POST
+        keep:
+          - block_header.raw_data
+      - path: /wallet/getcontract
+        method: POST
+        keep:
+          - origin_address
+          - consume_user_resource_percent
+          - origin_energy_limit
+      - path: /wallet/listwitnesses
+        method: GET
+        keep:
+          - witnesses[].address
+          - witnesses[].voteCount
+          - witnesses[].url
+          - witnesses[].isJobs
   solana:
     cache:
       - call: getVoteAccounts
@@ -210,6 +232,16 @@ types:
           - universe[].tokens
           - universe[].name
           - universe[].index
+      - path: /info
+        method: POST
+        params:
+          type: userFees
+          user: "*"
+        keep:
+          - userCrossRate
+          - userSpotCrossRate
+          - activeReferralDiscount
+          - feeSchedule.referralDiscount
   ton:
     fields:
       - path: /api/v3/addressInformation
@@ -247,6 +279,77 @@ types:
         ttl: 1h
         params:
           function: 0x1::delegation_pool::operator_commission_percentage
+    fields:
+      - path: /v1/accounts/0x1/resource/0x1::stake::ValidatorSet
+        method: GET
+        params: {}
+        keep:
+          - type
+          - data.active_validators[].addr
+          - data.active_validators[].voting_power
+  stellar:
+    formats:
+      address:
+        prefix: G
+        length: 56
+      hash:
+        chars: hex
+        length: 64
+    fields:
+      - path: /accounts/{address}
+        method: GET
+        params: {}
+        keep:
+          - id
+          - sequence
+          - subentry_count
+          - num_sponsoring
+          - num_sponsored
+          - balances[].balance
+          - balances[].asset_type
+          - balances[].asset_code
+          - balances[].asset_issuer
+          - balances[].selling_liabilities
+          - thresholds.med_threshold
+          - signers[].key
+          - signers[].weight
+      - path: /transactions/{hash}
+        method: GET
+        params: {}
+        keep:
+          - successful
+          - fee_charged
+          - hash
+  algorand:
+    formats:
+      address:
+        length: 58
+    fields:
+      - path: /v2/accounts/{address}
+        method: GET
+        params: {}
+        keep:
+          - amount
+          - min-balance
+          - assets[].amount
+          - assets[].asset-id
+          - auth-addr
+  polkadot:
+    formats:
+      address:
+        prefix: "1"
+        chars: base58
+        length: 46-48
+    fields:
+      - path: /v1/accounts/{address}/balance-info
+        method: GET
+        params: {}
+        keep:
+          - free
+          - reserved
+          - frozen
+          - transferable
+          - nonce
 cache:
   memory:
     max: 2GB
