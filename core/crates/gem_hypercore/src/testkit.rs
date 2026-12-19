@@ -10,6 +10,7 @@ use crate::rpc::client::HyperCoreClient;
 #[cfg(test)]
 use crate::{config::HypercoreConfig, provider::preload_cache::HyperCoreCache};
 use gem_client::{ClientError, testkit::MockClient};
+#[cfg(test)]
 use primitives::InMemoryPreferences;
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
@@ -181,6 +182,6 @@ impl HyperCoreClient<MockClient> {
     }
 
     pub fn mock_with_client(client: MockClient) -> Self {
-        Self::new_with_preferences(client, Arc::new(InMemoryPreferences::new()), Arc::new(InMemoryPreferences::new()))
+        Self::new(client)
     }
 }

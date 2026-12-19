@@ -36,13 +36,28 @@ pub fn map_balance_tokens(spot_balances: &Balances, spot_tokens: &[SpotToken], t
         .filter_map(|token_id| {
             let asset_id = AssetId::from(chain, Some(token_id.clone()));
             let token = spot_tokens.iter().find(|token| token_matches(token, &asset_id))?;
-            if let Some(balance) = spot_balances.balances.iter().find(|b| b.token == Some(token.index as u32)) {
-                map_balance_token(asset_id, balance, spot_balances.available_after_maintenance(balance), token.wei_decimals).ok()
-            } else {
-                Some(AssetBalance::new_zero_balance(asset_id))
-            }
+            map_requested_balance(spot_balances, asset_id, token.index, token.wei_decimals)
         })
         .collect()
+}
+
+pub fn map_balance_stored_tokens(spot_balances: &Balances, assets: &[Asset], asset_ids: &[AssetId]) -> Option<Vec<AssetBalance>> {
+    let stored_tokens = asset_ids
+        .iter()
+        .map(|asset_id| {
+            let index = asset_id.token_components()?.2?;
+            let decimals = assets.iter().find(|asset| asset.id == *asset_id)?.decimals;
+            Some((asset_id.clone(), index, decimals))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some(stored_tokens.into_iter().filter_map(|(asset_id, index, decimals)| map_requested_balance(spot_balances, asset_id, index, decimals)).collect())
+}
+
+fn map_requested_balance(spot_balances: &Balances, asset_id: AssetId, index: i32, decimals: u32) -> Option<AssetBalance> {
+    match spot_balances.balances.iter().find(|balance| balance.token == Some(index as u32)) {
+        Some(balance) => map_balance_token(asset_id, balance, spot_balances.available_after_maintenance(balance), decimals).ok(),
+        None => Some(AssetBalance::new_zero_balance(asset_id)),
+    }
 }
 
 fn token_matches(token: &SpotToken, asset_id: &AssetId) -> bool {
