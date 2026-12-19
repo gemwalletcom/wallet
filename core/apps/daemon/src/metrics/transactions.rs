@@ -11,6 +11,7 @@ use super::MetricsProvider;
 struct QueueLabels {
     queue: String,
     chain: String,
+    transaction_type: String,
     to_chain: String,
     provider: String,
 }
@@ -20,6 +21,7 @@ impl QueueLabels {
         Self {
             queue: queue.as_ref().to_string(),
             chain: group.chain.as_ref().to_string(),
+            transaction_type: group.transaction_type.as_ref().map(|transaction_type| transaction_type.as_ref().to_string()).unwrap_or_default(),
             to_chain: group.to_chain.map(|chain| chain.as_ref().to_string()).unwrap_or_default(),
             provider: group.provider.map(|provider| provider.as_ref().to_string()).unwrap_or_default(),
         }
@@ -30,6 +32,7 @@ impl LabelSet for QueueLabels {
     fn encode(&self, encoder: &mut LabelEncoder<'_>) {
         encoder.add("queue", &self.queue);
         encoder.add("chain", &self.chain);
+        encoder.add("type", &self.transaction_type);
         encoder.add("provider", &self.provider);
         encoder.add("to_chain", &self.to_chain);
     }
@@ -81,20 +84,20 @@ mod tests {
     #[test]
     fn test_register_encodes_queue_metrics() {
         let metrics = TransactionMetrics::default();
-        let near_intents = TransactionQueueGroup::new(Chain::Near, Some(Chain::Ethereum), Some(SwapProvider::NearIntents));
-        metrics.record_queue(TransactionQueue::Pending, BTreeMap::from([(TransactionQueueGroup::new(Chain::HyperCore, None, None), 2)]));
-        metrics.record_queue(TransactionQueue::InTransit, BTreeMap::from([(near_intents, 3)]));
-        metrics.record_queue(TransactionQueue::Pending, BTreeMap::from([(TransactionQueueGroup::new(Chain::Solana, None, None), 1)]));
+        let near_intents = TransactionQueueGroup::swap(Chain::Near, Some(Chain::Ethereum), Some(SwapProvider::NearIntents));
+        metrics.record_queue(TransactionQueue::Pending, BTreeMap::from([(TransactionQueueGroup::new(Chain::HyperCore), 2)]));
+        metrics.record_queue(TransactionQueue::InTransit, BTreeMap::from([(near_intents.clone(), 3)]));
+        metrics.record_queue(TransactionQueue::Pending, BTreeMap::from([(TransactionQueueGroup::new(Chain::Solana), 1)]));
         metrics.record_completion(TransactionQueue::InTransit, near_intents, Duration::from_secs(90));
 
         let mut registry = MetricsRegistry::new();
         metrics.register(&mut registry);
         let output = registry.encode();
 
-        assert!(output.contains(r#"transactions_queue_size{queue="pending",chain="solana",provider="",to_chain=""} 1"#));
-        assert!(output.contains(r#"transactions_queue_size{queue="in_transit",chain="near",provider="near_intents",to_chain="ethereum"} 3"#));
+        assert!(output.contains(r#"transactions_queue_size{queue="pending",chain="solana",type="",provider="",to_chain=""} 1"#));
+        assert!(output.contains(r#"transactions_queue_size{queue="in_transit",chain="near",type="swap",provider="near_intents",to_chain="ethereum"} 3"#));
         assert!(!output.contains(r#"chain="hypercore""#));
-        assert!(output.contains(r#"transactions_queue_completion_seconds_count{queue="in_transit",chain="near",provider="near_intents",to_chain="ethereum"} 1"#));
-        assert!(output.contains(r#"transactions_queue_completion_seconds_sum{queue="in_transit",chain="near",provider="near_intents",to_chain="ethereum"} 90.0"#));
+        assert!(output.contains(r#"transactions_queue_completion_seconds_count{queue="in_transit",chain="near",type="swap",provider="near_intents",to_chain="ethereum"} 1"#));
+        assert!(output.contains(r#"transactions_queue_completion_seconds_sum{queue="in_transit",chain="near",type="swap",provider="near_intents",to_chain="ethereum"} 90.0"#));
     }
 }

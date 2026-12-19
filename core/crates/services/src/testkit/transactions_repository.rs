@@ -3,7 +3,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use primitives::{Asset, AssetId, AssetPriceMetadata, Chain, ChainAddress, DateTime, Device, NFTAssetId, ScanAddress, Transaction, TransactionId, TransactionState, TransactionsResponse};
+use primitives::{Asset, AssetId, AssetPriceMetadata, Chain, ChainAddress, DateTime, Device, NFTAssetId, ScanAddress, Transaction, TransactionId, TransactionsResponse};
 use storage::{AssetFilter, DatabaseError, ParserState, TransactionFilter, TransactionPerpetualRecord, TransactionSwapRecord, TransactionUpdate, WalletRecord};
 
 use crate::transactions::repository::{AddressRecords, AssetPriceHistory, Repository, WalletTransactionsQuery};
@@ -124,10 +124,6 @@ impl Repository for MemoryTransactionsRepository {
 
     async fn update_transactions(&self, _filters: Vec<TransactionFilter>, _updates: Vec<TransactionUpdate>) -> Result<usize, DatabaseError> {
         Ok(1)
-    }
-
-    async fn get_transaction_state(&self, id: TransactionId) -> Result<Option<TransactionState>, DatabaseError> {
-        Ok(self.transactions.iter().find(|transaction| transaction.id == id).map(|transaction| transaction.state))
     }
 
     async fn set_transaction_swap(&self, _id: TransactionId, _record: TransactionSwapRecord) -> Result<usize, DatabaseError> {

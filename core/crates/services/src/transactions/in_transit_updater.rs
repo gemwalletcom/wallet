@@ -146,7 +146,7 @@ impl InTransitUpdater {
             age = DurationMs(age)
         );
         if transaction.created_at >= cutoff {
-            self.metrics.record_completion(TransactionQueue::InTransit, TransactionQueueGroup::new(chain, to_chain, provider), age);
+            self.metrics.record_completion(TransactionQueue::InTransit, TransactionQueueGroup::swap(chain, to_chain, provider), age);
         }
 
         self.schedule.remove(&transaction.id).await?;
@@ -224,7 +224,7 @@ fn in_transit_counts(transactions: &[Transaction], vault_addresses: &DepositAddr
     transactions
         .iter()
         .map(|transaction| {
-            TransactionQueueGroup::new(
+            TransactionQueueGroup::swap(
                 transaction.id.chain,
                 transaction.swap_metadata().map(|metadata| metadata.to_asset.chain),
                 cross_chain::in_transit_swap_provider(transaction, vault_addresses),
@@ -335,8 +335,8 @@ mod tests {
         assert_eq!(
             in_transit_counts(&[vault_deposit.clone(), vault_deposit, solana], &vault_addresses),
             BTreeMap::from([
-                (TransactionQueueGroup::new(Chain::Ethereum, None, Some(SwapProvider::Thorchain)), 2),
-                (TransactionQueueGroup::new(Chain::Solana, None, None), 1),
+                (TransactionQueueGroup::swap(Chain::Ethereum, None, Some(SwapProvider::Thorchain)), 2),
+                (TransactionQueueGroup::swap(Chain::Solana, None, None), 1),
             ])
         );
         assert_eq!(in_transit_counts(&[], &vault_addresses), BTreeMap::new());
