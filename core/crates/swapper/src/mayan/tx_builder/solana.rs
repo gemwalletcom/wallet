@@ -7,7 +7,10 @@ use gem_solana::{
     ASSOCIATED_TOKEN_ACCOUNT_PROGRAM, AccountMeta, Base64InstructionData, COMPUTE_BUDGET_PROGRAM_ID, Instruction, JUPITER_PROGRAM_ID, Pubkey, SYSTEM_PROGRAM_ID, SolanaAddress, TOKEN_PROGRAM, TOKEN_PROGRAM_2022, anchor,
     associated_token::{create_associated_token_account_idempotent_with_address, get_associated_token_address_with_program_id, is_create_account_data},
     compute_budget, decode_instruction, decode_instructions,
-    instructions::program_ids,
+    instructions::{
+        program_ids,
+        swap::{JUPITER_ROUTE, JUPITER_ROUTE_V2, JUPITER_SHARED_ACCOUNTS_ROUTE, JUPITER_SHARED_ACCOUNTS_ROUTE_V2},
+    },
     system, token, wrapped_sol,
 };
 
@@ -18,7 +21,7 @@ use crate::{
 
 const MAX_SETUP_INSTRUCTIONS: usize = 6;
 const MAX_COMPUTE_UNIT_PRICE: u64 = 100_000_000;
-const JUPITER_DESTINATION_ACCOUNTS: [(&str, usize); 4] = [("route", 4), ("route_v2", 7), ("shared_accounts_route", 6), ("shared_accounts_route_v2", 5)];
+const JUPITER_DESTINATION_ACCOUNTS: [(&str, usize); 4] = [(JUPITER_ROUTE, 4), (JUPITER_ROUTE_V2, 7), (JUPITER_SHARED_ACCOUNTS_ROUTE, 6), (JUPITER_SHARED_ACCOUNTS_ROUTE_V2, 5)];
 
 pub(in crate::mayan::tx_builder) struct SolanaLedgerDeposit<'a> {
     pub user: &'a Pubkey,
@@ -308,14 +311,14 @@ mod tests {
         let jupiter = Pubkey::from_base58(JUPITER_PROGRAM_ID).unwrap();
 
         for (name, destination_index, expected) in [
-            ("route", 4, true),
-            ("route", 3, false),
-            ("route_v2", 7, true),
-            ("route_v2", 6, false),
-            ("shared_accounts_route", 6, true),
-            ("shared_accounts_route", 5, false),
-            ("shared_accounts_route_v2", 5, true),
-            ("shared_accounts_route_v2", 4, false),
+            (JUPITER_ROUTE, 4, true),
+            (JUPITER_ROUTE, 3, false),
+            (JUPITER_ROUTE_V2, 7, true),
+            (JUPITER_ROUTE_V2, 6, false),
+            (JUPITER_SHARED_ACCOUNTS_ROUTE, 6, true),
+            (JUPITER_SHARED_ACCOUNTS_ROUTE, 5, false),
+            (JUPITER_SHARED_ACCOUNTS_ROUTE_V2, 5, true),
+            (JUPITER_SHARED_ACCOUNTS_ROUTE_V2, 4, false),
             ("exact_out_route", 4, false),
         ] {
             let mut accounts = vec![AccountMeta::new_readonly(user); 8];
