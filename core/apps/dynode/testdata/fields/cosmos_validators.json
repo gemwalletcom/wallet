@@ -1,0 +1,74 @@
+{
+  "validators": [
+    {
+      "operator_address": "cosmosvaloper1qe2s0gguw2khnpfteqy8mhsh5qtmmujfa6fas9",
+      "consensus_pubkey": {
+        "@type": "/cosmos.crypto.ed25519.PubKey",
+        "key": "DQpPo7CJ4sFe6laZa00A26UC5vpzT0ktapdU4qa6E+0="
+      },
+      "jailed": false,
+      "status": "BOND_STATUS_BONDED",
+      "tokens": "17718907248265",
+      "delegator_shares": "17718907248265.000000000000000000",
+      "description": {
+        "moniker": "Kraken03",
+        "identity": "F748A43D5B6066ED",
+        "website": "https://www.kraken.com/",
+        "security_contact": "devops@staked.us",
+        "details": "Kraken Exchange validator"
+      },
+      "unbonding_height": "33179450",
+      "unbonding_time": "2026-10-20T14:53:59.253922157Z",
+      "commission": {
+        "commission_rates": {
+          "rate": "0.100000000000000000",
+          "max_rate": "0.200000000000000000",
+          "max_change_rate": "0.020000000000000000"
+        },
+        "update_time": "2026-09-18T07:49:38.931120292Z"
+      },
+      "min_self_delegation": "1",
+      "unbonding_on_hold_ref_count": "0",
+      "unbonding_ids": [
+        "1658387"
+      ]
+    },
+    {
+      "operator_address": "cosmosvaloper1q6d3d089hg59x6gcx92uumx70s5y5wadklue8s",
+      "consensus_pubkey": {
+        "@type": "/cosmos.crypto.ed25519.PubKey",
+        "key": "uEUR1gpesU4bnSWL2TOXOf3org2mCYhQHMYkiCJyMD4="
+      },
+      "jailed": false,
+      "status": "BOND_STATUS_BONDED",
+      "tokens": "809765383542",
+      "delegator_shares": "809765383542.000000000000000000",
+      "description": {
+        "moniker": "Ubik Capital",
+        "identity": "8265DEAF50B61DF7",
+        "website": "https://www.ubik.capital",
+        "security_contact": "",
+        "details": "Ubik Capital secures major proof of stake networks and is a trusted staking provider with years of industry experience. By delegating to us, you agree to the Terms of Service at: https://ubik.capital"
+      },
+      "unbonding_height": "16925816",
+      "unbonding_time": "2023-09-30T06:17:37.572905825Z",
+      "commission": {
+        "commission_rates": {
+          "rate": "0.050000000000000000",
+          "max_rate": "0.200000000000000000",
+          "max_change_rate": "0.010000000000000000"
+        },
+        "update_time": "2024-03-20T10:40:35.784132044Z"
+      },
+      "min_self_delegation": "1",
+      "unbonding_on_hold_ref_count": "0",
+      "unbonding_ids": [
+        "131285"
+      ]
+    }
+  ],
+  "pagination": {
+    "next_key": "FAd0bUPl/BxZ5xkGMTa6c57o/7QH",
+    "total": "0"
+  }
+}

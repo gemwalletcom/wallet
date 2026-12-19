@@ -6,9 +6,10 @@ use serde::Deserialize;
 use crate::jsonrpc_types::RequestType;
 
 use super::cache::ContractCacheConfig;
+use super::fields::FieldsRule;
 use super::format::Formats;
 use super::refusal::Refusal;
-use super::{AllowlistConfig, CacheRule, CacheRules, ChainConfig};
+use super::{AllowlistConfig, CacheRule, CacheRules, ChainConfig, ResponseFields};
 
 #[derive(Debug, Default, Clone, Deserialize)]
 #[serde(from = "HashMap<ChainType, ChainTypeConfig>")]
@@ -66,6 +67,12 @@ impl ChainTypesConfig {
         let rules = CacheRules { cache, contracts };
         (!rules.is_empty()).then_some(rules)
     }
+
+    pub(crate) fn response_fields(&self, chain: Chain, request_type: &RequestType) -> Option<ResponseFields<'_>> {
+        let config = self.chain_types.get(&chain.chain_type())?;
+        let rules: Vec<&FieldsRule> = config.policy.fields.iter().chain(config.chains.get(&chain).into_iter().flat_map(|policy| &policy.fields)).collect();
+        ResponseFields::new(&rules, request_type, self.formats(chain))
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -85,6 +92,8 @@ struct ChainPolicyConfig {
     cache: Vec<CacheRule>,
     #[serde(default)]
     contracts: ContractCacheConfig,
+    #[serde(default)]
+    fields: Vec<FieldsRule>,
 }
 
 #[cfg(test)]

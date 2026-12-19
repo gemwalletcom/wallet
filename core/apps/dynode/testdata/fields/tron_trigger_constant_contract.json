@@ -1,0 +1,37 @@
+{
+  "transaction": {
+    "raw_data": {
+      "ref_block_bytes": "dce7",
+      "ref_block_hash": "cdbdd3a7816deb92",
+      "expiration": 1797641673000,
+      "contract": [
+        {
+          "parameter": {
+            "value": {
+              "owner_address": "TFdTEn9dJuqh351y8fyJ3eMmghFsZNwakb",
+              "contract_address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+              "data": "70a082310000000000000000000000003e1451cdb84d440345de6195b0384d1b77aa4eaa"
+            },
+            "type_url": "type.googleapis.com/protocol.TriggerSmartContract"
+          },
+          "type": "TriggerSmartContract"
+        }
+      ],
+      "timestamp": 1797641613405
+    },
+    "ret": [
+      {}
+    ],
+    "raw_data_hex": "0a02dce72208cdbdd3a7816deb9240a8b2acdea8345a8e01081f1289010a31747970652e676f6f676c65617069732e636f6d2f70726f746f636f6c2e54726967676572536d617274436f6e747261637412540a15413e1451cdb84d440345de6195b0384d1b77aa4eaa121541a614f803b6fd780986a42c78ec9c7f77e6ded13c222470a082310000000000000000000000003e1451cdb84d440345de6195b0384d1b77aa4eaa70dde0a8dea834",
+    "txID": "08844c816444b5ce8e36c0be62f23691cd8612a4e8fd189df63b40fee6375680",
+    "visible": true
+  },
+  "constant_result": [
+    "0000000000000000000000000000000000000000000000000000000000000000"
+  ],
+  "result": {
+    "result": true
+  },
+  "energy_used": 4062,
+  "energy_penalty": 3127
+}

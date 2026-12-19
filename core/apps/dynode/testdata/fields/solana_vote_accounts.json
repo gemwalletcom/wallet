@@ -1,0 +1,76 @@
+{
+  "jsonrpc": "2.0",
+  "result": {
+    "current": [
+      {
+        "activatedStake": 172396147142886,
+        "commission": 0,
+        "epochCredits": [
+          [
+            1114,
+            1192148915242,
+            1164041435516
+          ],
+          [
+            1115,
+            1215859797632,
+            1192148915242
+          ]
+        ],
+        "epochVoteAccount": true,
+        "inflationRewardsCommissionBps": 0,
+        "lastVote": 483209706,
+        "nodePubkey": "nymsGg7ZXcYBwGYKZL8qEHk9PQ8sAkKvnXgUNLPyGDV",
+        "rootSlot": 483209706,
+        "votePubkey": "nymsndUdAZyUPpWYz5VEg8Ghj9cFvwTRgciLogpmYaQ"
+      },
+      {
+        "activatedStake": 10323789671047229,
+        "commission": 10,
+        "epochCredits": [
+          [
+            1114,
+            71650437677776,
+            70230488066401
+          ],
+          [
+            1115,
+            73149112653719,
+            71650437677776
+          ]
+        ],
+        "epochVoteAccount": true,
+        "inflationRewardsCommissionBps": 1000,
+        "lastVote": 483209706,
+        "nodePubkey": "7jtWrBuj9k2E5RnoHGWSBosBwqwjZMvEnhe9qGLJdhT4",
+        "rootSlot": 483209706,
+        "votePubkey": "51JBzSTU5rAM8gLAVQKgp4WoZerQcSqWC7BitBzgUNAm"
+      }
+    ],
+    "delinquent": [
+      {
+        "activatedStake": 41559916459,
+        "commission": 10,
+        "epochCredits": [
+          [
+            1102,
+            235824618779,
+            235822029681
+          ],
+          [
+            1103,
+            235827641084,
+            235824618779
+          ]
+        ],
+        "epochVoteAccount": false,
+        "inflationRewardsCommissionBps": 1000,
+        "lastVote": 477791999,
+        "nodePubkey": "D9JLbvVE2yNVJF7RWmP8X9i3Ds7jAAiu4W1faL2WpzxA",
+        "rootSlot": 477791999,
+        "votePubkey": "3zHz5kVVEpye87tPihqnrwgqpqH4PqczHAn8nJZnndx4"
+      }
+    ]
+  },
+  "id": 1
+}

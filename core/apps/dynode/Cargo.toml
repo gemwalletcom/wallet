@@ -14,7 +14,7 @@ required-features = ["proxy_integration_tests"]
 [dependencies]
 config = { workspace = true }
 serde = { workspace = true }
-serde_json = { workspace = true }
+serde_json = { workspace = true, features = ["raw_value"] }
 strum = { workspace = true }
 tokio = { workspace = true }
 futures = { workspace = true }
@@ -42,5 +42,11 @@ url = { workspace = true }
 
 [dev-dependencies]
 gem_uuid = { path = "../../crates/gem_uuid" }
+gem_bitcoin = { path = "../../crates/gem_bitcoin" }
+gem_cosmos = { path = "../../crates/gem_cosmos" }
+gem_hypercore = { path = "../../crates/gem_hypercore" }
+gem_jsonrpc = { path = "../../crates/gem_jsonrpc" }
+gem_ton = { path = "../../crates/gem_ton" }
+gem_tron = { path = "../../crates/gem_tron" }
 tokio = { workspace = true, features = ["test-util", "net"] }
 tower = { workspace = true }

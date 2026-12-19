@@ -73,6 +73,30 @@ types:
         method: GET
       - path: /api/v2/sendtx/
         method: POST
+    fields:
+      - path: /api/v2/address/**
+        method: GET
+        params: {}
+        keep:
+          - balance
+          - unconfirmedBalance
+          - immatureBalance
+      - path: /api/v2/
+        method: GET
+        params: {}
+        keep: &blockbook_status
+          - blockbook.coin
+          - blockbook.network
+          - blockbook.inSync
+          - blockbook.bestHeight
+          - blockbook.lastBlockTime
+          - backend.blocks
+          - backend.chain
+          - backend.consensus
+      - path: /api/
+        method: GET
+        params: {}
+        keep: *blockbook_status
   cosmos:
     chains:
       thorchain:
@@ -95,6 +119,18 @@ types:
       - path: /cosmos/staking/v1beta1/validators
         method: GET
         ttl: 1d
+    fields:
+      - path: /cosmos/staking/v1beta1/validators
+        method: GET
+        params:
+          status: BOND_STATUS_BONDED
+          pagination.limit: "*"
+        keep:
+          - validators[].operator_address
+          - validators[].jailed
+          - validators[].status
+          - validators[].description.moniker
+          - validators[].commission.commission_rates.rate
   tron:
     cache:
       - path: /wallet/getchainparameters
@@ -103,10 +139,56 @@ types:
       - path: /wallet/listwitnesses
         method: GET
         ttl: 1d
+    fields:
+      - path: /wallet/getaccount
+        method: POST
+        keep:
+          - balance
+          - address
+          - owner_permission
+          - active_permission
+          - votes
+          - frozenV2
+          - unfrozenV2
+      - path: /wallet/getaccountresource
+        method: POST
+        keep:
+          - freeNetUsed
+          - freeNetLimit
+          - NetUsed
+          - NetLimit
+          - EnergyUsed
+          - EnergyLimit
+      - path: /wallet/triggerconstantcontract
+        method: POST
+        keep:
+          - constant_result
+          - result
+          - energy_used
+          - energy_penalty
+          - logs
+          - internal_transactions
   solana:
     cache:
       - call: getVoteAccounts
         ttl: 1h
+    fields:
+      - call: getTokenAccountsByOwner
+        params: ["*", "*", { commitment: confirmed, encoding: jsonParsed }]
+        keep:
+          - value[].pubkey
+          - value[].account.owner
+          - value[].account.lamports
+          - value[].account.data.parsed.info.mint
+          - value[].account.data.parsed.info.tokenAmount.amount
+          - value[].account.data.parsed.info.tokenAmount.decimals
+      - call: getVoteAccounts
+        params: [{ commitment: confirmed, keepUnstakedDelinquents: false }]
+        keep:
+          - current[].votePubkey
+          - current[].nodePubkey
+          - current[].commission
+          - current[].activatedStake
   hypercore:
     cache:
       - path: /info
@@ -114,6 +196,50 @@ types:
         ttl: 1h
         params:
           type: metaAndAssetCtxs
+    fields:
+      - path: /info
+        method: POST
+        params:
+          type: spotMeta
+        keep:
+          - tokens[].name
+          - tokens[].weiDecimals
+          - tokens[].index
+          - tokens[].tokenId
+          - tokens[].szDecimals
+          - universe[].tokens
+          - universe[].name
+          - universe[].index
+  ton:
+    fields:
+      - path: /api/v3/addressInformation
+        method: GET
+        params:
+          address: "*"
+        keep:
+          - balance
+      - path: /api/v3/masterchainInfo
+        method: GET
+        params: {}
+        keep:
+          - last.seqno
+          - last.global_id
+          - last.gen_utime
+          - last.root_hash
+          - first.seqno
+          - first.global_id
+          - first.gen_utime
+          - first.root_hash
+      - path: /api/v3/jetton/wallets
+        method: GET
+        params:
+          owner_address: "*"
+          limit: "*"
+          offset: "*"
+        keep:
+          - jetton_wallets[].address
+          - jetton_wallets[].balance
+          - jetton_wallets[].jetton
   aptos:
     cache:
       - path: /v1/view
