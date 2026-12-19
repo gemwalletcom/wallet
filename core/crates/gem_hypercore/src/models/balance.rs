@@ -6,7 +6,7 @@ use serde_serializers::deserialize_f64_from_str;
 #[serde(rename_all = "camelCase")]
 pub struct Balance {
     pub coin: String,
-    pub token: u32,
+    pub token: Option<u32>,
     pub total: String,
     pub hold: String,
 }
@@ -20,7 +20,8 @@ pub struct Balances {
 }
 
 impl Balances {
-    pub fn available_after_maintenance(&self, token: u32) -> Option<&str> {
+    pub fn available_after_maintenance(&self, balance: &Balance) -> Option<&str> {
+        let token = balance.token?;
         self.token_to_available_after_maintenance.iter().find(|(index, _)| *index == token).map(|(_, amount)| amount.as_str())
     }
 }

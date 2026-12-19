@@ -24,8 +24,8 @@ pub fn map_balance_assets(spot_balances: &Balances, spot_tokens: &[SpotToken], c
         .balances
         .iter()
         .filter_map(|x| {
-            let token = spot_tokens.iter().find(|t| t.index as u32 == x.token)?;
-            map_balance_token(token.asset_id(chain), x, spot_balances.available_after_maintenance(x.token), token.wei_decimals).ok()
+            let token = spot_tokens.iter().find(|t| x.token == Some(t.index as u32))?;
+            map_balance_token(token.asset_id(chain), x, spot_balances.available_after_maintenance(x), token.wei_decimals).ok()
         })
         .collect()
 }
@@ -36,8 +36,8 @@ pub fn map_balance_tokens(spot_balances: &Balances, spot_tokens: &[SpotToken], t
         .filter_map(|token_id| {
             let asset_id = AssetId::from(chain, Some(token_id.clone()));
             let token = spot_tokens.iter().find(|token| token_matches(token, &asset_id))?;
-            if let Some(balance) = spot_balances.balances.iter().find(|b| b.token == token.index as u32) {
-                map_balance_token(asset_id, balance, spot_balances.available_after_maintenance(balance.token), token.wei_decimals).ok()
+            if let Some(balance) = spot_balances.balances.iter().find(|b| b.token == Some(token.index as u32)) {
+                map_balance_token(asset_id, balance, spot_balances.available_after_maintenance(balance), token.wei_decimals).ok()
             } else {
                 Some(AssetBalance::new_zero_balance(asset_id))
             }
@@ -63,7 +63,7 @@ pub fn map_balance_staking(balance: &StakeBalance, chain: Chain) -> Result<Asset
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::balance::Balance;
+    use crate::models::{balance::Balance, spot::SpotMeta};
     use num_bigint::BigUint;
     use primitives::{Chain, asset_constants::HYPERCORE_SPOT_USDC_TOKEN_ID};
 
@@ -72,7 +72,7 @@ mod tests {
         let asset_id = AssetId::from(Chain::HyperCore, Some("USDC::0".to_string()));
         let balance = SpotBalance {
             coin: "USDC".to_string(),
-            token: 0,
+            token: Some(0),
             total: "12.89353003".to_string(),
             hold: "2.020032".to_string(),
         };
@@ -100,7 +100,7 @@ mod tests {
             token_to_available_after_maintenance: vec![],
             balances: vec![Balance {
                 coin: "USDC".to_string(),
-                token: 0,
+                token: Some(0),
                 total: "56003537".to_string(),
                 hold: "0".to_string(),
             }],
@@ -150,13 +150,13 @@ mod tests {
             balances: vec![
                 Balance {
                     coin: "USDC".to_string(),
-                    token: 0,
+                    token: Some(0),
                     total: "1".to_string(),
                     hold: "0".to_string(),
                 },
                 Balance {
                     coin: "USDC".to_string(),
-                    token: 7,
+                    token: Some(7),
                     total: "9".to_string(),
                     hold: "0".to_string(),
                 },
@@ -204,6 +204,19 @@ mod tests {
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].asset_id.chain, Chain::HyperCore);
         assert_eq!(results[0].balance.available, BigUint::from(0u64));
+    }
+
+    #[test]
+    fn test_outcome_shares_are_not_spot_assets() {
+        let spot_balances: Balances = serde_json::from_str(include_str!("../../testdata/spot_clearinghouse_state_outcome_tokens.json")).unwrap();
+        let spot_meta: SpotMeta = serde_json::from_str(include_str!("../../testdata/spot_meta_spot_swap.json")).unwrap();
+
+        let results = map_balance_assets(&spot_balances, &spot_meta.tokens, Chain::HyperCore);
+
+        assert_eq!(
+            results.iter().map(|result| result.asset_id.clone()).collect::<Vec<_>>(),
+            spot_meta.tokens.iter().map(|token| token.asset_id(Chain::HyperCore)).collect::<Vec<_>>()
+        );
     }
 
     #[test]
