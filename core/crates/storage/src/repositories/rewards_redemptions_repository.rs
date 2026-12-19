@@ -40,6 +40,7 @@ pub enum RedemptionUpdate {
 pub trait RewardsRedemptionsRepository {
     fn add_redemption(&mut self, username: &str, option_id: &str, device_id: i32, wallet_id: i32) -> Result<RewardRedemption, DatabaseError>;
     fn get_redemption(&mut self, redemption_id: i32) -> Result<RedemptionRecord, DatabaseError>;
+    fn get_redemptions(&mut self, wallet_id: i32) -> Result<Vec<RewardRedemption>, DatabaseError>;
     fn update_redemptions(&mut self, filters: Vec<RedemptionFilter>, updates: Vec<RedemptionUpdate>) -> Result<usize, DatabaseError>;
     fn get_redemption_options(&mut self, types: &[PrimitiveRewardRedemptionType]) -> Result<Vec<RewardRedemptionOption>, DatabaseError>;
     fn get_redemption_option(&mut self, id: &str) -> Result<RewardRedemptionOption, DatabaseError>;
@@ -133,6 +134,18 @@ impl RewardsRedemptionsRepository for DatabaseClient {
         })
     }
 
+    fn get_redemptions(&mut self, wallet_id: i32) -> Result<Vec<RewardRedemption>, DatabaseError> {
+        use crate::schema::{assets, rewards_redemption_options, rewards_redemptions};
+        let rows: Vec<(RewardRedemptionRow, RewardRedemptionOptionRow, Option<AssetRow>)> = rewards_redemptions::table
+            .filter(rewards_redemptions::wallet_id.eq(wallet_id))
+            .inner_join(rewards_redemption_options::table.on(rewards_redemptions::option_id.eq(rewards_redemption_options::id)))
+            .left_join(assets::table.on(rewards_redemption_options::asset_id.eq(assets::id.nullable())))
+            .order(rewards_redemptions::id.desc())
+            .select((RewardRedemptionRow::as_select(), RewardRedemptionOptionRow::as_select(), Option::<AssetRow>::as_select()))
+            .load(&mut self.connection)?;
+        rows.into_iter().map(|(row, option, asset)| Ok(row.as_primitive(RedemptionOptionFull::new(option, asset).as_primitive()?))).collect()
+    }
+
     fn update_redemptions(&mut self, filters: Vec<RedemptionFilter>, updates: Vec<RedemptionUpdate>) -> Result<usize, DatabaseError> {
         use crate::schema::rewards_redemptions::dsl;
         Ok(updates.into_iter().try_fold(0, |total, update| {
@@ -168,5 +181,62 @@ impl RewardsRedemptionsRepository for DatabaseClient {
             .filter(dsl::created_at.ge(DateTimeRow::from(since)))
             .count()
             .get_result(&mut self.connection)?)
+    }
+}
+
+#[cfg(all(test, feature = "database_integration_tests"))]
+mod database_integration_tests {
+    use diesel::prelude::*;
+    use primitives::{Asset, AssetId, Chain, Currency, DateTime, Device, FiatRate, FiatRateProvider, RedemptionStatus, RewardRedemptionType};
+
+    use crate::models::RewardRedemptionOptionRow;
+    use crate::sql_types::{DateTimeRow, RewardRedemptionType as RewardRedemptionTypeRow};
+    use crate::{AssetsRepository, ChainsRepository, Database, DatabaseError, DevicesRepository, FiatRepository, NewWallet, RewardsRedemptionsRepository, RewardsRepository, WalletsRepository};
+
+    #[tokio::test]
+    async fn test_get_redemptions_lists_one_wallets_redemptions_newest_first() {
+        let (redemptions, other_redemptions, ids) = Database::mock()
+            .run(|client| {
+                client.add_chains(vec![Chain::Ethereum])?;
+                client.add_assets(vec![Asset::from_chain(Chain::Ethereum).as_basic_primitive()])?;
+                client.set_fiat_rates(FiatRateProvider::Coingecko, vec![FiatRate { symbol: Currency::USD, rate: 1.0 }])?;
+                client.add_device(Device::mock())?;
+                let device_id = client.get_device_record(&Device::mock().id)?.id;
+                let wallets = vec![NewWallet::mock("0x0000000000000000000000000000000000000001"), NewWallet::mock("0x0000000000000000000000000000000000000002")];
+                let identifiers = wallets.iter().map(|wallet| wallet.wallet_id.id()).collect::<Vec<_>>();
+                client.add_wallets(wallets)?;
+                let wallet_ids = client
+                    .get_wallets(identifiers.clone())?
+                    .into_iter()
+                    .map(|wallet| (wallet.wallet_id.id(), wallet.id))
+                    .collect::<std::collections::HashMap<_, _>>();
+                let (wallet_id, other_wallet_id) = (wallet_ids[&identifiers[0]], wallet_ids[&identifiers[1]]);
+                let username = client.get_or_add_reward_identity(wallet_id, device_id)?.username;
+                diesel::insert_into(crate::schema::rewards_redemption_options::table)
+                    .values(RewardRedemptionOptionRow {
+                        id: "test_eth".to_string(),
+                        redemption_type: RewardRedemptionTypeRow::from(RewardRedemptionType::Asset),
+                        points: 0,
+                        asset_id: Some(AssetId::from_chain(Chain::Ethereum).into()),
+                        value: "1".to_string(),
+                        remaining: Some(10),
+                        updated_at: DateTimeRow::from(DateTime::now()),
+                        created_at: DateTimeRow::from(DateTime::now()),
+                    })
+                    .execute(&mut client.connection)?;
+                let first = client.add_redemption(&username, "test_eth", device_id, wallet_id)?;
+                let second = client.add_redemption(&username, "test_eth", device_id, wallet_id)?;
+                Ok::<_, DatabaseError>((client.get_redemptions(wallet_id)?, client.get_redemptions(other_wallet_id)?, vec![second.id, first.id]))
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(redemptions.iter().map(|redemption| redemption.id).collect::<Vec<_>>(), ids);
+        assert!(
+            redemptions
+                .iter()
+                .all(|redemption| redemption.option.id == "test_eth" && redemption.option.asset.is_some() && redemption.status == RedemptionStatus::Pending)
+        );
+        assert!(other_redemptions.is_empty());
     }
 }
