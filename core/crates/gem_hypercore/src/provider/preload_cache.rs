@@ -1,5 +1,7 @@
 use crate::config::HypercoreConfig;
 use crate::models::referral::Referral;
+use crate::models::spot::SpotMeta;
+use crate::models::token::SpotToken;
 use crate::models::user::{AgentApproval, AgentSession, UserAbstractionMode, UserFee};
 use primitives::unix_seconds;
 use primitives::{Preferences, PreferencesExt, UnifiedAccountSwitch};
@@ -50,6 +52,7 @@ impl HyperCoreCache {
     const USER_SPOT_FEE_RATE_KEY: &'static str = "user_spot_fee_rate";
     const USER_REFERRAL_PERPETUAL_FEE_RATE_KEY: &'static str = "user_referral_perpetual_fee_rate";
     const USER_REFERRAL_SPOT_FEE_RATE_KEY: &'static str = "user_referral_spot_fee_rate";
+    const SPOT_TOKEN_KEY: &'static str = "spot_token";
     const USER_FEES_TTL: u64 = 86_400 * 7;
     const USER_FEE_RATE_SCALE: f64 = 1_000_000_000.0;
 
@@ -59,6 +62,10 @@ impl HyperCoreCache {
 
     fn cache_key(&self, address: &str, key: &str) -> String {
         format!("{}_{}", address, key)
+    }
+
+    fn spot_token_key(index: i32) -> String {
+        format!("{}_{}", Self::SPOT_TOKEN_KEY, index)
     }
 
     fn current_time() -> Result<i64, Box<dyn Error + Send + Sync>> {
@@ -181,6 +188,26 @@ impl HyperCoreCache {
         self.set_cached_fee_rates(address, Self::USER_PERPETUAL_FEE_RATE_KEY, Self::USER_SPOT_FEE_RATE_KEY, current)?;
         self.set_cached_fee_rates(address, Self::USER_REFERRAL_PERPETUAL_FEE_RATE_KEY, Self::USER_REFERRAL_SPOT_FEE_RATE_KEY, referral)?;
         Ok(UserFeeRateOptions { current, referral })
+    }
+
+    fn get_spot_token(&self, index: i32) -> Result<Option<SpotToken>, Box<dyn Error + Send + Sync>> {
+        Ok(self.preferences.get(Self::spot_token_key(index))?.and_then(|value| serde_json::from_str(&value).ok()))
+    }
+
+    pub(crate) async fn get_spot_tokens<F>(&self, indexes: &[i32], request: F) -> Result<Vec<SpotToken>, Box<dyn Error + Send + Sync>>
+    where
+        F: Future<Output = Result<SpotMeta, Box<dyn Error + Send + Sync>>>,
+    {
+        let hits: Vec<Option<SpotToken>> = indexes.iter().map(|index| self.get_spot_token(*index)).collect::<Result<_, _>>()?;
+        if let Some(tokens) = hits.iter().cloned().collect::<Option<Vec<_>>>() {
+            return Ok(tokens);
+        }
+
+        let tokens: Vec<SpotToken> = request.await?.tokens.into_iter().filter(|token| indexes.contains(&token.index)).collect();
+        for token in tokens.iter().filter(|token| hits.iter().flatten().all(|hit| hit.index != token.index)) {
+            self.preferences.set(Self::spot_token_key(token.index), serde_json::to_string(token)?)?;
+        }
+        Ok(tokens)
     }
 
     pub(crate) fn activate_referral_fee_rates(&self, address: &str, fee_rates: &UserFeeRateOptions) -> Result<UserFeeRates, Box<dyn Error + Send + Sync>> {
