@@ -16,6 +16,7 @@ import enum Gemstone.GemInfoTopic
 import enum Gemstone.GemListRow
 import struct Gemstone.GemNetworkFeeScreen
 import protocol Gemstone.GemPreferencesServiceProtocol
+import enum Gemstone.GemRefreshKind
 import enum Gemstone.GemSubmitResult
 import struct Gemstone.GemTransferData
 import struct Gemstone.SimulationResult
@@ -125,6 +126,8 @@ public final class ConfirmTransferSceneViewModel {
     }
 
     var transfer: GemTransferData { state.transfer }
+
+    var refreshKind: GemRefreshKind { .confirm(chain: transfer.chain.rawValue) }
 
     var confirmButtonModel: ConfirmButtonViewModel {
         ConfirmButtonViewModel(
