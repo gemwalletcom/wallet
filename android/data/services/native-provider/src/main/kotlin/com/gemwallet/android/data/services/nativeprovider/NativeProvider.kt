@@ -6,6 +6,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -21,7 +23,16 @@ import uniffi.gemstone.alienMethodToString
 import java.io.IOException
 
 class NativeProvider(private val httpClient: OkHttpClient = OkHttpClient()) : AlienProvider {
-    override suspend fun request(target: AlienTarget): AlienResponse = coroutineScope {
+    override suspend fun request(target: AlienTarget): AlienResponse = try {
+        execute(target)
+    } catch (error: AlienException) {
+        throw error
+    } catch (error: Exception) {
+        currentCoroutineContext().ensureActive()
+        throw AlienException.RequestException(error.toString())
+    }
+
+    private suspend fun execute(target: AlienTarget): AlienResponse = coroutineScope {
         val requestBuilder = Request.Builder()
             .url(target.url)
             .method(alienMethodToString(target.method), target.requestBody())

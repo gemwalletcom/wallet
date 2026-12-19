@@ -20,7 +20,7 @@ import org.junit.Test
 import uniffi.gemstone.GemRecipient
 import uniffi.gemstone.GemRecipientServiceInterface
 import uniffi.gemstone.GemRecipientType
-import uniffi.gemstone.InternalException
+import uniffi.InternalException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class RecipientViewModelTest {

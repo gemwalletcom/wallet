@@ -58,7 +58,8 @@ subprojects {
         inputs.file(gemstoneHostLibrary)
             .withPropertyName("gemstoneHostLibrary")
             .withPathSensitivity(PathSensitivity.NONE)
-        systemProperty("jna.library.path", gemstoneHostLibrary.parentFile.absolutePath)
+        systemProperty("java.library.path", gemstoneHostLibrary.parentFile.absolutePath)
+        systemProperty("android.junit.runner", "com.gemwallet.android.testing.GemstoneRobolectricTestRunner")
         jvmArgs("-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC")
         when (providers.gradleProperty("integrationTests").orNull) {
             "skip" -> filter {
@@ -114,10 +115,12 @@ subprojects {
     }
     listOf("com.android.library", "com.android.application").forEach { pluginId ->
         plugins.withId(pluginId) {
-            dependencies.add("testImplementation", libs.jna)
             dependencies.add("testImplementation", libs.robolectric)
             dependencies.add("testImplementation", libs.androidx.junit)
-            extensions.getByType(com.android.build.api.dsl.CommonExtension::class.java).sourceSets.getByName("test").resources.directories.add(rootProject.file("gradle/robolectric").path)
+            extensions.getByType(com.android.build.api.dsl.CommonExtension::class.java).sourceSets.getByName("test").apply {
+                resources.directories.add(rootProject.file("gradle/robolectric").path)
+                if (file("src/test").exists()) kotlin.directories.add(rootProject.file("gradle/robolectric-runner").path)
+            }
         }
     }
 }
