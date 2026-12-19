@@ -91,7 +91,7 @@ pub fn map_perpetual_balance_from_spot(balances: &Balances) -> Result<PerpetualB
     let total = f64::max(collateral.total.parse()?, 0.0);
     let hold = f64::max(collateral.hold.parse()?, 0.0).min(total);
     let unheld = total - hold;
-    let available = match balances.available_after_maintenance(collateral.token) {
+    let available = match balances.available_after_maintenance(collateral) {
         Some(value) => f64::max(value.parse()?, 0.0).min(unheld),
         None => unheld,
     };
@@ -893,7 +893,7 @@ mod tests {
         let fully_held = Balances {
             balances: vec![Balance {
                 coin: "USDC".to_string(),
-                token: 0,
+                token: Some(0),
                 total: "13886.403816".to_string(),
                 hold: "13886.403816".to_string(),
             }],
@@ -911,7 +911,7 @@ mod tests {
 
         let collateral = Balance {
             coin: "USDC".to_string(),
-            token: 0,
+            token: Some(0),
             total: "100.5".to_string(),
             hold: "70.25".to_string(),
         };
