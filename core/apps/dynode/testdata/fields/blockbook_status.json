@@ -1,0 +1,36 @@
+{
+  "blockbook": {
+    "coin": "Zcash",
+    "network": "ZEC",
+    "host": "zcash-blockbook",
+    "version": "unknown",
+    "gitCommit": "unknown",
+    "buildTime": "unknown",
+    "syncMode": true,
+    "initialSync": false,
+    "inSync": true,
+    "bestHeight": 3691536,
+    "lastBlockTime": "2026-12-19T00:52:57.72252132Z",
+    "inSyncMempool": true,
+    "lastMempoolTime": "2026-12-19T00:53:22.683854789Z",
+    "mempoolSize": 1,
+    "decimals": 8,
+    "dbSize": 34197945830,
+    "hasFiatRates": true,
+    "currentFiatRatesTime": "2026-12-19T00:45:02.856645034Z",
+    "about": "Blockbook - blockchain indexer for Trezor Suite https://trezor.io/trezor-suite. Do not use for any other purpose."
+  },
+  "backend": {
+    "chain": "main",
+    "blocks": 3691539,
+    "headers": 3691539,
+    "bestBlockHash": "0000000000f2a7b037e263bee4959c80e8a8a25cfadbf9a6141d4b00187c0d9e",
+    "difficulty": "113894551.92272434",
+    "sizeOnDisk": 284773254635,
+    "version": "zebra",
+    "consensus": {
+      "chaintip": "42e13092",
+      "nextblock": "42e13092"
+    }
+  }
+}

@@ -34,7 +34,7 @@ impl AllowlistConfig {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
-enum AllowlistRule {
+pub(super) enum AllowlistRule {
     Rpc {
         call: String,
         #[serde(default)]
@@ -44,7 +44,7 @@ enum AllowlistRule {
 }
 
 impl AllowlistRule {
-    fn path_route(&self, path: &str, method: &str, body: &[u8], formats: &Formats) -> Option<Result<String, Refusal>> {
+    pub(super) fn path_route(&self, path: &str, method: &str, body: &[u8], formats: &Formats) -> Option<Result<String, Refusal>> {
         match self {
             Self::Path(rule) => {
                 let (path, query) = split_query(path);
@@ -54,7 +54,7 @@ impl AllowlistRule {
         }
     }
 
-    fn check_rpc(&self, rpc_call: &JsonRpcCall, formats: &Formats) -> Option<Result<(), Refusal>> {
+    pub(super) fn check_rpc(&self, rpc_call: &JsonRpcCall, formats: &Formats) -> Option<Result<(), Refusal>> {
         match self {
             Self::Rpc { call, params } if *call == rpc_call.method => Some(
                 params

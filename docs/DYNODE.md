@@ -11,10 +11,10 @@ cargo run -p dynode
 Configuration lives in [core/apps/dynode](../core/apps/dynode):
 
 - `config.yml`: listener address, port, and metrics prefix/source.
-- `chains.yml`: node inventory, monitoring, request settings, allowlists, and cache rules. Additional `chains*.yml` files load in filename order and override matching chains.
+- `chains.yml`: node inventory, monitoring, request settings, allowlists, cache rules, and response fields. Additional `chains*.yml` files load in filename order and override matching chains.
 - `routes.yml`: provider services, endpoints, request settings, allowlists, and cache rules.
 
-Supply the family files you need. Chains and provider routes share the cache implementation but have separate `cache.memory.max` budgets. Keep `allowlist` and `cache` rules separate.
+Supply the family files you need. Chains and provider routes share the cache implementation but have separate `cache.memory.max` budgets. Keep `allowlist`, `cache` and `fields` rules separate.
 
 ## Routes
 
@@ -100,6 +100,32 @@ Swaps rely on Dynode only for lookups that do not price a quote, what a pool is 
 | TON | `runGetMethod` `get_wallet_address`, `get_pool_address` or `get_vault_address` | `30d` |
 
 The production rules live in the infra repository's Dynode template.
+
+## Response fields
+
+A chain type's `fields` rules list the fields its successful responses keep. Dynode drops the rest before answering, so a wallet downloads only what Core reads, and node details in those replies, such as versions, host names and database sizes, never leave Dynode. A rule matches a request the way an [allowlist](#allowlist) rule does: a JSON-RPC `call`, or a `path` and `method`, with `params` the request must fit. A request may leave a listed key out, and `params: {}` matches a path sent with no query and no body. The chain type's rules are checked before its `chains.<chain>` rules, the first match applies, and a request no rule matches is answered unchanged.
+
+`keep` lists field paths: `.` steps into an object and `[]` into every item of a list, so `tokens[].name` keeps each token's name. A JSON-RPC rule keeps fields of `result`; `jsonrpc`, `id` and `error` always stay, and each call of a batch follows its own rule; a batch that repeats a call `id` is answered unchanged. Kept values are copied byte for byte, so large numbers and their formatting never change.
+
+A response is answered unchanged when:
+
+- its status is not 2xx, or its body carries an error Dynode recognizes (`error`, `error.message` or `message`), such as a Horizon 404 or a TON `{"error": ...}`
+- its body is not JSON
+- an object has none of the kept fields, such as a Tron `{"Error": ...}`, or a value has another shape than the path expects, such as `null` where an object is kept; that value stays whole
+
+A rule must keep every field that any wallet version still calling Dynode decodes: a missing required field fails the whole response, and a missing optional field silently reads as empty. `test_chain_rules_keep_core_fields` decodes saved responses with the Core models, full and with the rules of `chains.yml`, and expects the same values (`test_proxy_request_keeps_fields_of_successful_responses` covers the unchanged answers).
+
+```yaml
+hypercore:
+  fields:
+    - path: /info
+      method: POST
+      params:
+        type: spotMeta
+      keep:
+        - tokens[].name
+        - tokens[].weiDecimals
+```
 
 ## Transaction broadcast metrics
 
@@ -293,6 +319,7 @@ Each `Retry attempt` log records `original_host` (the first selected upstream), 
 - [Selection policy](../core/apps/dynode/src/monitoring/selection.rs): applies configured priority and recovery behavior.
 - [Telemetry](../core/apps/dynode/src/monitoring/telemetry.rs): records observations and switch outcomes.
 - [Node service](../core/apps/dynode/src/node_service.rs): routes requests through the active URL and handles per-request retries and backup requests.
+- [Response fields](../core/apps/dynode/src/config/fields.rs): matches `fields` rules and keeps their fields in successful responses.
 - [Attempts](../core/apps/dynode/src/attempts.rs): runs a request's attempts and says when to send its backup request.
 - [Throttle](../core/apps/dynode/src/throttle.rs): paces a route's endpoints to its `rate`.
 - [URL construction](../core/crates/gem_client/src/query.rs): joins base endpoints and request paths.

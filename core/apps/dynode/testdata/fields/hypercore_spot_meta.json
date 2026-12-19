@@ -1,0 +1,49 @@
+{
+  "universe": [
+    {
+      "tokens": [
+        1,
+        0
+      ],
+      "name": "PURR/USDC",
+      "index": 0,
+      "isCanonical": true
+    },
+    {
+      "tokens": [
+        150,
+        0
+      ],
+      "name": "@107",
+      "index": 107,
+      "isCanonical": false
+    }
+  ],
+  "tokens": [
+    {
+      "name": "USDC",
+      "szDecimals": 8,
+      "weiDecimals": 8,
+      "index": 0,
+      "tokenId": "0x6d1e7cde53ba9467b783cb7c530ce054",
+      "isCanonical": true,
+      "evmContract": {
+        "address": "0x6b9e773128f453f5c2c60935ee2de2cbc5390a24",
+        "evm_extra_wei_decimals": -2
+      },
+      "fullName": null,
+      "deployerTradingFeeShare": "0.0"
+    },
+    {
+      "name": "HYPE",
+      "szDecimals": 2,
+      "weiDecimals": 8,
+      "index": 150,
+      "tokenId": "0x0d01dc56dcaaca66ad901c959b4011ec",
+      "isCanonical": false,
+      "evmContract": null,
+      "fullName": "Hyperliquid",
+      "deployerTradingFeeShare": "0.0"
+    }
+  ]
+}

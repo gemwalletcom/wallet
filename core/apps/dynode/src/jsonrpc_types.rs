@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 use bytes::Bytes;
 use gem_tracing::path;
@@ -87,6 +87,10 @@ pub enum RequestType {
 pub enum JsonRpcRequest {
     Single(JsonRpcCall),
     Batch(Vec<JsonRpcCall>),
+}
+
+pub fn has_unique_ids(calls: &[JsonRpcCall]) -> bool {
+    calls.iter().map(|call| call.id).collect::<HashSet<_>>().len() == calls.len()
 }
 
 impl JsonRpcRequest {

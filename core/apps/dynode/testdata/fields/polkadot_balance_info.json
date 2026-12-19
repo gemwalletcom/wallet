@@ -1,0 +1,21 @@
+{
+  "at": {
+    "hash": "0x73ac9210074277be6872e214bea48504c5bb4679e8deefb7d3e7815271185003",
+    "height": "24584096"
+  },
+  "nonce": "58",
+  "tokenSymbol": "DOT",
+  "free": "31415926535",
+  "reserved": "0",
+  "miscFrozen": "miscFrozen does not exist for this runtime",
+  "feeFrozen": "feeFrozen does not exist for this runtime",
+  "frozen": "31415926535",
+  "transferable": "0",
+  "locks": [
+    {
+      "id": "0x76657374696e6720",
+      "amount": "31415926535",
+      "reasons": "Misc"
+    }
+  ]
+}

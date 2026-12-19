@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::iter;
 
 use primitives::{Chain, ChainType};
 use serde::Deserialize;
@@ -6,9 +7,10 @@ use serde::Deserialize;
 use crate::jsonrpc_types::RequestType;
 
 use super::cache::ContractCacheConfig;
+use super::fields::FieldsRule;
 use super::format::Formats;
 use super::refusal::Refusal;
-use super::{AllowlistConfig, CacheRule, CacheRules, ChainConfig};
+use super::{AllowlistConfig, CacheRule, CacheRules, ChainConfig, ResponseFields};
 
 #[derive(Debug, Default, Clone, Deserialize)]
 #[serde(from = "HashMap<ChainType, ChainTypeConfig>")]
@@ -36,35 +38,33 @@ impl ChainTypesConfig {
         AllowlistConfig::route(&allowlists, request_type, self.formats(chain_config.chain))
     }
 
+    fn policies(&self, chain: Chain) -> impl Iterator<Item = &ChainPolicyConfig> {
+        self.chain_types.get(&chain.chain_type()).into_iter().flat_map(move |config| iter::once(&config.policy).chain(config.chains.get(&chain)))
+    }
+
     fn formats(&self, chain: Chain) -> &Formats {
-        let Some(config) = self.chain_types.get(&chain.chain_type()) else {
-            return Formats::none();
-        };
-        config.chains.get(&chain).map_or(&config.policy.formats, |policy| &policy.formats)
+        self.policies(chain).last().map_or(Formats::none(), |policy| &policy.formats)
     }
 
     fn allowlists<'a>(&'a self, chain_config: &'a ChainConfig) -> Vec<&'a AllowlistConfig> {
         if let Some(allowlist) = chain_config.allowlist.as_ref() {
             return vec![allowlist];
         }
-        let Some(config) = self.chain_types.get(&chain_config.chain.chain_type()) else {
-            return Vec::new();
-        };
-        [config.policy.allowlist.as_ref(), config.chains.get(&chain_config.chain).and_then(|policy| policy.allowlist.as_ref())]
-            .into_iter()
-            .flatten()
-            .collect()
+        self.policies(chain_config.chain).filter_map(|policy| policy.allowlist.as_ref()).collect()
     }
 
     pub(crate) fn cache_rules(&self, chain: Chain) -> Option<CacheRules> {
-        let config = self.chain_types.get(&chain.chain_type())?;
-        let policy = config.chains.get(&chain);
-        let cache = config.policy.cache.iter().chain(policy.into_iter().flat_map(|policy| &policy.cache)).cloned().collect();
+        let cache = self.policies(chain).flat_map(|policy| &policy.cache).cloned().collect();
         let contracts = ContractCacheConfig {
-            methods: config.policy.contracts.methods.iter().chain(policy.into_iter().flat_map(|policy| &policy.contracts.methods)).cloned().collect(),
+            methods: self.policies(chain).flat_map(|policy| &policy.contracts.methods).cloned().collect(),
         };
         let rules = CacheRules { cache, contracts };
         (!rules.is_empty()).then_some(rules)
+    }
+
+    pub(crate) fn response_fields(&self, chain: Chain, request_type: &RequestType) -> Option<ResponseFields<'_>> {
+        let rules: Vec<&FieldsRule> = self.policies(chain).flat_map(|policy| &policy.fields).collect();
+        ResponseFields::new(&rules, request_type, self.formats(chain))
     }
 }
 
@@ -85,6 +85,8 @@ struct ChainPolicyConfig {
     cache: Vec<CacheRule>,
     #[serde(default)]
     contracts: ContractCacheConfig,
+    #[serde(default)]
+    fields: Vec<FieldsRule>,
 }
 
 #[cfg(test)]
