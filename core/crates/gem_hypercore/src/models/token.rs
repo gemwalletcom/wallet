@@ -1,4 +1,4 @@
-use primitives::{AssetId, Chain};
+use primitives::{Asset, AssetId, AssetType, Chain};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -15,6 +15,16 @@ impl SpotToken {
     pub fn asset_id(&self, chain: Chain) -> AssetId {
         let token_id = AssetId::sub_token_id(&[self.name.clone(), self.token_id.clone(), self.index.to_string()]);
         AssetId::from(chain, Some(token_id))
+    }
+
+    pub fn asset(&self, chain: Chain) -> Asset {
+        Asset {
+            id: self.asset_id(chain),
+            name: self.name.clone(),
+            symbol: self.name.clone(),
+            decimals: self.wei_decimals,
+            asset_type: AssetType::TOKEN,
+        }
     }
 }
 

@@ -10,7 +10,7 @@ use settings::Settings;
 use crate::ProviderFactory;
 
 pub struct ChainProviders {
-    providers: Vec<Box<dyn ChainTraits>>,
+    pub(crate) providers: Vec<Box<dyn ChainTraits>>,
 }
 
 impl ChainProviders {

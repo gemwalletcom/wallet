@@ -129,7 +129,7 @@ mod tests {
 
     #[test]
     fn test_broadcast_result_requires_chain_acceptance() {
-        let providers = BroadcastProviders::from_chains([Chain::Ethereum, Chain::Tron]);
+        let providers = BroadcastProviders::from_chains([Chain::Ethereum, Chain::Tron, Chain::Solana]);
         for (chain, status, body, expected) in [
             (Chain::Ethereum, 200, r#"{"jsonrpc":"2.0","id":1,"result":"0xabc"}"#, Ok("0xabc")),
             (Chain::Ethereum, 200, r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"insufficient funds"}}"#, Err("insufficient funds (-32000)")),
@@ -138,6 +138,12 @@ mod tests {
             (Chain::Ethereum, 200, r#"{"jsonrpc":"2.0","id":1,"result":""}"#, Err("Broadcast rejected or response could not be decoded (HTTP 200)")),
             (Chain::Tron, 200, r#"{"result":true,"txid":"abc"}"#, Ok("abc")),
             (Chain::Tron, 200, r#"{"result":false,"txid":"abc","code":"SIGERROR","message":"invalid signature"}"#, Err("invalid signature")),
+            (
+                Chain::Solana,
+                200,
+                r#"{"jsonrpc":"2.0","error":{"code":-32002,"message":"Transaction simulation failed","data":{"err":"BlockhashNotFound","logs":[]}},"id":1}"#,
+                Err("Transaction simulation failed: BlockhashNotFound (-32002)"),
+            ),
         ] {
             let response = Ok(ProxyResponse::new(status, HeaderMap::new(), Bytes::copy_from_slice(body.as_bytes())));
             assert_eq!(broadcast_result(chain, b"", &response, &providers).as_deref().map_err(String::as_str), expected);

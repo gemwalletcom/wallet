@@ -12,7 +12,7 @@ use super::repository::{PostgresRepository, Repository};
 use super::{
     AddressDetailsClient, AddressNamesClient, CheckSchedule, FetchAddressTransactionsConsumer, FetchAddressTransactionsConsumerConfig, FetchBlocksConsumer, FetchTransactionConsumer, InTransitUpdater, ParserStateService,
     PendingTransactionsUpdater, PendingTransactionsUpdaterConfig, StorePendingTransactionsConsumer, StoreTransactionsConsumer, StoreTransactionsConsumerConfig, StoreTransactionsPerpetualsConsumer, StoreTransactionsSwapsConsumer,
-    SwapVaultAddressClient, TransactionQueue, TransactionQueueMetrics, TransactionsClient, VaultAddressesUpdater, WalletStreamConsumer,
+    SwapVaultAddressClient, TransactionQueue, TransactionQueueMetrics, TransactionStoreMetrics, TransactionsClient, VaultAddressesUpdater, WalletStreamConsumer,
 };
 use crate::Services;
 use crate::notifications::Pusher;
@@ -91,7 +91,7 @@ impl Services {
         ))
     }
 
-    pub async fn store_transactions_consumer(&self, stream_producer: StreamProducer) -> Result<StoreTransactionsConsumer, Box<dyn Error + Send + Sync>> {
+    pub async fn store_transactions_consumer(&self, stream_producer: StreamProducer, metrics: Arc<dyn TransactionStoreMetrics>) -> Result<StoreTransactionsConsumer, Box<dyn Error + Send + Sync>> {
         let cacher = self.cacher().await?;
         Ok(StoreTransactionsConsumer {
             repository: self.transactions_repository(),
@@ -102,6 +102,7 @@ impl Services {
             config: StoreTransactionsConsumerConfig::read(&self.config()).await?,
             vault_client: SwapVaultAddressClient::new(cacher),
             subscription_lookup: self.subscription_lookup(),
+            metrics,
         })
     }
 

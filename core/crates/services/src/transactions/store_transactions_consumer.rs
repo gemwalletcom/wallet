@@ -15,6 +15,7 @@ use swapper::cross_chain::{self, DepositAddressMap, SendAddressMap};
 
 use super::StoreTransactionsConsumerConfig;
 use super::SwapVaultAddressClient;
+use super::TransactionStoreMetrics;
 use super::repository::Repository;
 use crate::assets::AssetsClient;
 use crate::notifications::Pusher;
@@ -32,6 +33,7 @@ pub struct StoreTransactionsConsumer {
     pub config: StoreTransactionsConsumerConfig,
     pub vault_client: SwapVaultAddressClient,
     pub(crate) subscription_lookup: Arc<SubscriptionLookup>,
+    pub metrics: Arc<dyn TransactionStoreMetrics>,
 }
 
 impl MessageConsumer<TransactionsPayload, usize> for StoreTransactionsConsumer {
@@ -329,7 +331,11 @@ impl StoreTransactionsConsumer {
     }
 
     async fn upsert_transactions(&self, transactions: Vec<Transaction>, batch_size: usize) -> Result<HashSet<TransactionId>, Box<dyn Error + Send + Sync>> {
-        Ok(self.repository.set_transactions(transactions, batch_size).await?)
+        let inserted_transaction_ids = self.repository.set_transactions(transactions.clone(), batch_size).await?;
+        for transaction in transactions.iter().filter(|transaction| inserted_transaction_ids.contains(&transaction.id)) {
+            self.metrics.record_stored(transaction);
+        }
+        Ok(inserted_transaction_ids)
     }
 }
 
@@ -399,6 +405,32 @@ mod tests {
         known_assets::HYPERCORE_PERPETUAL_USDC,
         transaction_metadata_types::TransactionAssetTransfer,
     };
+
+    use crate::ConfigCacher;
+    use crate::testkit::{MemoryAssetRepository, MemoryConfigRepository, MemoryNotificationsRepository, MemorySubscriptionRepository, MemoryTransactionsRepository, RecordingStreamProducer, RecordingTransactionStoreMetrics};
+
+    #[tokio::test]
+    async fn test_upsert_transactions() {
+        let existing = Transaction::mock();
+        let new = Transaction::mock_swap();
+        let metrics = Arc::new(RecordingTransactionStoreMetrics::default());
+        let consumer = StoreTransactionsConsumer {
+            repository: Arc::new(MemoryTransactionsRepository::new(vec![existing.clone()], vec![])),
+            perpetual_addresses: CacherClient::mock(),
+            assets: AssetsClient::new(Arc::new(MemoryAssetRepository::new(vec![])), Arc::new(ConfigCacher::new(Arc::new(MemoryConfigRepository::new())))),
+            stream_producer: Arc::new(RecordingStreamProducer::new()),
+            pusher: Pusher::new(Arc::new(MemoryNotificationsRepository::new(vec![]))),
+            config: StoreTransactionsConsumerConfig::mock(),
+            vault_client: SwapVaultAddressClient::new(CacherClient::mock()),
+            subscription_lookup: Arc::new(SubscriptionLookup::new(Arc::new(MemorySubscriptionRepository::default()))),
+            metrics: metrics.clone(),
+        };
+
+        let inserted_transaction_ids = consumer.upsert_transactions(vec![existing, new.clone()], 10).await.unwrap();
+
+        assert_eq!(inserted_transaction_ids, HashSet::from([new.id.clone()]));
+        assert_eq!(metrics.stored(), vec![new]);
+    }
 
     #[test]
     fn test_mayan_swift_deposit_enters_cross_chain_processing() {

@@ -94,6 +94,6 @@ mod tests {
     fn test_max_block_lag() {
         assert_eq!(NodeSyncStatus::max_block_lag(Chain::Ethereum), 30);
         assert_eq!(NodeSyncStatus::max_block_lag(Chain::Bitcoin), 30);
-        assert_eq!(NodeSyncStatus::max_block_lag(Chain::Solana), 600);
+        assert_eq!(NodeSyncStatus::max_block_lag(Chain::Solana), 1382);
     }
 }

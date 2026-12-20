@@ -20,6 +20,7 @@ import uniffi.gemstone.AlienProvider
 import uniffi.gemstone.GemAppStartService
 import uniffi.gemstone.GemAppStartServiceInterface
 import uniffi.gemstone.GemAssetDiscoveryService
+import uniffi.gemstone.GemAssetStore
 import uniffi.gemstone.GemAssetsService
 import uniffi.gemstone.GemAuthService
 import uniffi.gemstone.GemBalanceService
@@ -87,13 +88,14 @@ object GatewayModule {
 
     @Provides
     @Singleton
-    fun provideGateway(alienProvider: AlienProvider, nodes: GemNodeService, securePreferences: GemSecureStore, @ApplicationContext context: Context): GemGateway = GemGateway(
+    fun provideGateway(alienProvider: AlienProvider, nodes: GemNodeService, securePreferences: GemSecureStore, assetStore: GemAssetStore, @ApplicationContext context: Context): GemGateway = GemGateway(
         alienProvider,
         nodes = nodes,
         preferences = GemstonePreferencesStore(
             sharedPreferences = context.getSharedPreferences("gateway_preferences", Context.MODE_PRIVATE),
         ),
         securePreferences = securePreferences,
+        assetStore = assetStore,
     )
 
     @Provides

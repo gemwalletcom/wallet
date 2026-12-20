@@ -73,7 +73,8 @@ impl NodeService {
 
         metrics.initialize_transaction_broadcasts(chains.keys().copied());
         let broadcast_providers = Arc::new(BroadcastProviders::from_chains(chains.keys().copied()));
-        let proxy = ProxyRequestService::new(metrics.clone(), cache, client, headers_config, broadcast_webhook, Arc::clone(&broadcast_providers), retry_config.clone());
+        let chain_headers = chains.keys().map(|chain| (*chain, chain_types.headers(*chain, &headers_config))).collect();
+        let proxy = ProxyRequestService::new(metrics.clone(), cache, client, headers_config, chain_headers, broadcast_webhook, Arc::clone(&broadcast_providers), retry_config.clone());
         let nodes = Arc::new(RwLock::new(nodes));
         let metrics = Arc::new(metrics);
         let node_monitor = NodeMonitor::new(chains.values().cloned(), Arc::clone(&nodes), Arc::clone(&metrics), monitoring_config);
@@ -103,8 +104,7 @@ impl NodeService {
         let result = match (&route, parts) {
             (Ok(route), Some(parts)) => self.proxy_batch_parts(request, &parts, route).await,
             (Ok(route), None) => self.proxy_request_to_node(request, route, &mut broadcast_upstream).await,
-            (Err(NodeServiceError::RequestNotAllowed(refusal)), _) => Self::request_not_allowed_response(request, refusal),
-            (Err(error), _) => Err(error.clone().into()),
+            (Err(refusal), _) => Self::request_not_allowed_response(request, refusal),
         };
         let is_relay_answer = result.is_ok() && broadcast_upstream.as_ref().is_some_and(|upstream| upstream.relay);
         if request.is_broadcast(&self.broadcast_providers) && !is_relay_answer {
@@ -117,12 +117,15 @@ impl NodeService {
         if let Ok(response) = &result {
             self.metrics.add_proxy_response(chain.as_ref(), method_label(&request.method), route, response.status, request.elapsed().as_millis());
         }
-        result
+        match self.chain_types.response_fields(chain, request.request_type()) {
+            Some(fields) => result.map(|response| response.keep_fields(&fields)),
+            None => result,
+        }
     }
 
-    fn route(&self, request: &ProxyRequest) -> Result<String, NodeServiceError> {
-        let chain_config = self.get_chain_config(request)?;
-        self.chain_types.route(chain_config, request.request_type()).map_err(NodeServiceError::RequestNotAllowed)
+    fn route(&self, request: &ProxyRequest) -> Result<String, Refusal> {
+        let chain_config = self.get_chain_config(request).map_err(|_| Refusal::Chain)?;
+        self.chain_types.route(chain_config, request.request_type())
     }
 
     fn batch_parts(&self, request: &ProxyRequest) -> Option<Vec<BatchPart>> {
@@ -303,7 +306,7 @@ impl NodeService {
     }
 
     fn request_not_allowed_response(request: &ProxyRequest, refusal: &Refusal) -> Result<ProxyResponse, BoxError> {
-        let error = NodeServiceError::RequestNotAllowed(refusal.clone());
+        let error = NodeServiceError::RequestNotAllowed;
         let error_message = error.to_string();
         let status = error.status();
         let request_type = request.request_type();
@@ -374,6 +377,7 @@ mod tests {
     use axum::Router;
     use primitives::Chain;
     use reqwest::Method;
+    use reqwest::header::{CONTENT_TYPE, HeaderMap, HeaderValue};
     use serde_json::json;
     use tokio::time::timeout;
 
@@ -522,6 +526,92 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn test_proxy_request_keeps_fields_of_successful_responses() {
+        let chain_types: ChainTypesConfig = serde_json::from_value(json!({
+            "bitcoin": { "fields": [{ "path": "/api/v2/address/**", "method": "GET", "params": {}, "keep": ["balance"] }] },
+            "stellar": { "fields": [{ "path": "/accounts/**", "method": "GET", "keep": ["sequence", "balances"] }] },
+            "ton": { "fields": [{ "path": "/api/v3/addressInformation", "method": "GET", "params": { "address": "*" }, "keep": ["balance"] }] },
+            "tron": { "fields": [{ "path": "/wallet/getaccount", "method": "POST", "keep": ["balance", "address"] }] },
+            "hypercore": { "fields": [{ "path": "/info", "method": "POST", "params": { "type": "spotMeta" }, "keep": ["tokens", "universe"] }] },
+            "solana": { "fields": [{ "call": "getVoteAccounts", "keep": ["current"] }] }
+        }))
+        .unwrap();
+        let address = || ProxyRequest::mock(Chain::Bitcoin, Method::GET, "/api/v2/address/bc1q", b"");
+        let spot_meta = || ProxyRequest::mock(Chain::HyperCore, Method::POST, "/info", br#"{"type":"spotMeta"}"#);
+        let horizon = r#"{"type":"https://stellar.org/horizon-errors/not_found","title":"Resource Missing","status":404,"detail":"The resource at the url requested was not found."}"#;
+        let behind = r#"{"jsonrpc":"2.0","error":{"code":-32005,"message":"Node is behind by 120 slots"},"id":1}"#;
+        let tron_error = r#"{"Error":"class org.tron.core.exception.BadItemException : address is invalid"}"#;
+        let hypercore_error = r#"{"status":"err","response":"Unknown request"}"#;
+
+        for (request, status, body, expected) in [
+            (address(), 200, r#"{"address":"bc1q","balance":"5","txids":["ab"]}"#, r#"{"balance":"5"}"#),
+            (
+                ProxyRequest::mock_jsonrpc(Chain::Solana, "getVoteAccounts"),
+                200,
+                r#"{"jsonrpc":"2.0","result":{"current":[],"delinquent":[]},"id":1}"#,
+                r#"{"id":1,"jsonrpc":"2.0","result":{"current":[]}}"#,
+            ),
+            (ProxyRequest::mock(Chain::Stellar, Method::GET, "/accounts/GABC", b""), 404, horizon, horizon),
+            (address(), 400, r#"{"error":"Invalid address"}"#, r#"{"error":"Invalid address"}"#),
+            (address(), 200, "<html>502 Bad Gateway</html>", "<html>502 Bad Gateway</html>"),
+            (
+                ProxyRequest::mock(Chain::Ton, Method::GET, "/api/v3/addressInformation?address=EQ", b""),
+                200,
+                r#"{"error":"Incorrect address"}"#,
+                r#"{"error":"Incorrect address"}"#,
+            ),
+            (ProxyRequest::mock(Chain::Tron, Method::POST, "/wallet/getaccount", br#"{"address":"T","visible":true}"#), 200, tron_error, tron_error),
+            (spot_meta(), 200, hypercore_error, hypercore_error),
+            (spot_meta(), 422, "Failed to deserialize the JSON body into the target type", "Failed to deserialize the JSON body into the target type"),
+            (ProxyRequest::mock_jsonrpc(Chain::Solana, "getVoteAccounts"), 200, behind, behind),
+        ] {
+            let node = serve(Router::new().fallback(move || async move { (StatusCode::from_u16(status).unwrap(), body) })).await;
+            let service = NodeService {
+                chain_types: chain_types.clone(),
+                ..NodeService::mock(ChainConfig {
+                    urls: vec![Url::mock(&node)],
+                    ..ChainConfig::mock(request.chain)
+                })
+            };
+            let response = service.proxy_request(&request).await.unwrap();
+
+            assert_eq!((response.status, response.body), (status, Bytes::from_static(expected.as_bytes())));
+        }
+    }
+
+    #[tokio::test]
+    async fn test_proxy_request_forwards_chain_headers() {
+        let node = serve(Router::new().fallback(|headers: HeaderMap| async move { headers.get("x-chain-header").and_then(|value| value.to_str().ok()).unwrap_or_default().to_string() })).await;
+        let chain = |chain| {
+            (
+                chain,
+                ChainConfig {
+                    urls: vec![Url::mock(&node)],
+                    ..ChainConfig::mock(chain)
+                },
+            )
+        };
+        let service = NodeService::new(
+            HashMap::from([chain(Chain::Ton), chain(Chain::Ethereum)]),
+            Metrics::mock(),
+            gem_reqwest::reqwest_client(),
+            serde_json::from_value(json!({ "ton": { "headers": { "forward": ["x-chain-header"] } } })).unwrap(),
+            RequestCache::default(),
+            RetryConfig::default(),
+            HeadersConfig { forward: vec![CONTENT_TYPE.to_string()] },
+            DynodeBroadcastWebhookClient::disabled(),
+            MonitoringConfig { enabled: false, ..MonitoringConfig::mock() },
+        );
+
+        for (chain, expected) in [(Chain::Ton, "5"), (Chain::Ethereum, "")] {
+            let mut request = ProxyRequest::mock(chain, Method::GET, "/api/v3/masterchainInfo", b"");
+            request.headers.insert("x-chain-header", HeaderValue::from_static("5"));
+
+            assert_eq!(service.proxy_request(&request).await.unwrap().body, expected);
+        }
+    }
+
+    #[tokio::test]
     async fn test_failed_override_falls_back_to_nodes() {
         let node = spawn_node("node").await;
         let config = |fallback| ChainConfig {
@@ -606,7 +696,7 @@ mod tests {
         });
         for path in ["/random/a1", "/random/b2"] {
             let response = service.proxy_request(&ProxyRequest::mock(Chain::Bitcoin, Method::GET, path, &[])).await.unwrap();
-            assert_eq!(response.status, NodeServiceError::RequestNotAllowed(Refusal::Path).status());
+            assert_eq!(response.status, NodeServiceError::RequestNotAllowed.status());
         }
 
         let encoded = service.metrics.get_metrics();
@@ -648,9 +738,20 @@ mod tests {
         assert_eq!(
             serde_json::from_slice::<Value>(&response.body).unwrap(),
             serde_json::json!({
-                "error": { "message": NodeServiceError::RequestNotAllowed(Refusal::Path).to_string() }
+                "error": { "message": NodeServiceError::RequestNotAllowed.to_string() }
             })
         );
+    }
+
+    #[tokio::test]
+    async fn test_proxy_request_denies_unconfigured_chain() {
+        let service = NodeService::mock(ChainConfig::mock(Chain::Bitcoin));
+
+        let response = service.proxy_request(&ProxyRequest::mock_jsonrpc(Chain::Ethereum, "eth_chainId")).await.unwrap();
+
+        assert_eq!(response.status, StatusCode::FORBIDDEN.as_u16());
+        assert_eq!(Refusal::Chain.to_string(), "chain is not allowed");
+        assert!(service.metrics.get_metrics().contains(r#"path="rejected""#));
     }
 
     #[tokio::test]

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use primitives::rewards::{RedemptionResponse, RedemptionResult, RedemptionStatus, RewardRedemptionOption, RewardRedemptionType, RewardStatus};
-use primitives::{DateTime, NotificationRewardsMetadata, ReferralLeaderboard, RewardEvent, RewardEventType, Rewards, WalletId, WalletSource, WalletType};
+use primitives::{DateTime, NotificationRewardsMetadata, ReferralLeaderboard, RewardEvent, RewardEventType, RewardRedemption, Rewards, WalletId, WalletSource, WalletType};
 use rewards::{
     NewReferralVerification, ReferralError, ReferralUseFacts, ReferralValidationError, ReferredRewards, RewardsRedemptionError, RiskScoreConfig, RiskScoringInput, UsernameRules, UsernameValidationError, available_redemption_options,
     evaluate_risk, new_referral_verification, offers_redemptions, referral_verification_delay, validate_username, validate_username_available, validate_wallet_without_username,
@@ -80,6 +80,7 @@ pub(crate) trait Repository: Send + Sync {
     async fn get_usernames_with_status(&self, status: RewardStatus) -> Result<Vec<String>, DatabaseError>;
     async fn update_rewards_verified_if_eligible(&self, username: String, eligibility: RewardsEligibilityConfig) -> Result<Option<(i32, Vec<i32>)>, DatabaseError>;
     async fn get_redemption(&self, redemption_id: i32) -> Result<RedemptionRecord, DatabaseError>;
+    async fn get_redemptions(&self, wallet_id: i32) -> Result<Vec<RewardRedemption>, DatabaseError>;
     async fn update_redemption_processing(&self, redemption_id: i32) -> Result<RedemptionStart, DatabaseError>;
     async fn update_redemptions(&self, filters: Vec<RedemptionFilter>, updates: Vec<RedemptionUpdate>) -> Result<usize, DatabaseError>;
 }
@@ -396,6 +397,10 @@ impl Repository for PostgresRepository {
 
     async fn get_redemption(&self, redemption_id: i32) -> Result<RedemptionRecord, DatabaseError> {
         self.database.run(move |client| client.get_redemption(redemption_id)).await
+    }
+
+    async fn get_redemptions(&self, wallet_id: i32) -> Result<Vec<RewardRedemption>, DatabaseError> {
+        self.database.run(move |client| client.get_redemptions(wallet_id)).await
     }
 
     async fn update_redemption_processing(&self, redemption_id: i32) -> Result<RedemptionStart, DatabaseError> {

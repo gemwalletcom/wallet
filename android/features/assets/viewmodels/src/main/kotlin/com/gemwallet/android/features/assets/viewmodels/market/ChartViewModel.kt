@@ -62,7 +62,7 @@ class ChartViewModel internal constructor(
     private val session = MutableStateFlow(chartService.newSession())
     private val storedAssetInfo: AssetData? = getWalletAssets().value.firstOrNull { it.asset.id == assetId }
 
-    val refreshIntervalMillis = observeRefreshInterval.refreshIntervalMillis(GemRefreshKind.CHART)
+    val refreshIntervalMillis = observeRefreshInterval.refreshIntervalMillis(GemRefreshKind.Chart)
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
     private val priceData = priceQuery(assetId)

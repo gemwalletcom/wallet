@@ -511,7 +511,7 @@ mod swap_integration_tests {
             assert!(quote_data.gas_limit.is_some());
             assert_eq!(quote_data.gas_limit, transaction.get_compute_unit_limit().map(|limit| limit.to_string()));
             assert!(quote_data.approval.is_none());
-            assert_eq!(client.simulate_encoded_transaction(&quote_data.data, vec![]).await?.value.err, None);
+            assert!(client.simulate_encoded_transaction(&quote_data.data, vec![]).await?.value.err.is_none());
         }
 
         let reverse_request = QuoteRequest {

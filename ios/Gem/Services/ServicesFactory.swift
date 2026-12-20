@@ -68,6 +68,7 @@ struct ServicesFactory {
             nodes: nodeService,
             preferences: GemstonePreferencesStore(namespace: "gateway"),
             securePreferences: gatewaySecurePreferences,
+            assetStore: gemstoneAssetStore,
         )
         let nameService = Gemstone.GemNameService(api: deviceApiClient, store: gemstoneAddressStore)
         let assetsService = gatewayService.assetsService(api: apiClient, store: gemstoneAssetStore, price: priceService, preferences: preferencesService)

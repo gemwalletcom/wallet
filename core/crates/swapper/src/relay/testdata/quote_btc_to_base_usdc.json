@@ -6,21 +6,22 @@
       "action": "Confirm transaction in your wallet",
       "description": "Depositing funds to the relayer to execute the swap for USDC",
       "kind": "transaction",
-      "items": [
-        {
-          "status": "incomplete",
-          "data": {
-            "amount": "2000000",
-            "tokenSymbol": "BTC"
-          },
-          "check": {
-            "endpoint": "/intents/status/v3?requestId=0x1789640713c2c76a335dc51c0732d3437bc97b1353368a029e7f185b0c9ea12f",
-            "method": "GET"
-          }
-        }
-      ],
-      "requestId": "0x1789640713c2c76a335dc51c0732d3437bc97b1353368a029e7f185b0c9ea12f",
-      "depositAddress": "bc1qa0z550eacdsxytnxf9yk7xvvhqzqvlx2tl44z2"
+      "status": "incomplete",
+      "data": {
+        "amount": "2000000",
+        "tokenSymbol": "BTC"
+      },
+      "depositAddress": {
+        "address": "bc1qa0z550eacdsxytnxf9yk7xvvhqzqvlx2tl44z2",
+        "type": "open",
+        "depositor": null,
+        "depositTxHash": null,
+        "recoveryAddress": null
+      },
+      "check": {
+        "endpoint": "/intents/status/v3?requestId=0x1789640713c2c76a335dc51c0732d3437bc97b1353368a029e7f185b0c9ea12f",
+        "method": "GET"
+      }
     }
   ],
   "details": {
@@ -85,23 +86,6 @@
     "swapImpact": {
       "usd": "-3.477480",
       "percent": "-0.23"
-    },
-    "expandedPriceImpact": {
-      "swap": {
-        "usd": "-11.085230"
-      },
-      "execution": {
-        "usd": "-1.304055"
-      },
-      "relay": {
-        "usd": "-0.914364"
-      },
-      "app": {
-        "usd": "0"
-      },
-      "sponsored": {
-        "usd": "0"
-      }
     },
     "rate": "75604.26585",
     "slippageTolerance": {

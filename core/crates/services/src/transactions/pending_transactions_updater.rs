@@ -11,7 +11,7 @@ use config_keys::{ConfigKey, ConfigParamKey};
 use futures::{StreamExt, TryStreamExt, future::try_join_all, stream};
 use gem_tracing::{DurationMs, error_with_fields, info_with_fields};
 use primitives::{Chain, DateTime, JobConfiguration, TransactionId, chain_transaction_timeout};
-use storage::DatabaseError;
+use storage::{DatabaseError, TransactionFilter};
 
 use super::repository::Repository;
 use streamer::{StreamProducerQueue, TransactionsPayload};
@@ -78,7 +78,7 @@ impl PendingTransactionsUpdater {
     pub async fn update(&self) -> Result<usize, Box<dyn Error + Send + Sync>> {
         let pending_counts = self.pending_counts().await?;
         let chains = pending_counts.keys().copied().collect::<Vec<_>>();
-        let groups = pending_counts.into_iter().map(|(chain, count)| (TransactionQueueGroup::new(chain, None), count)).collect();
+        let groups = pending_counts.into_iter().map(|(chain, count)| (TransactionQueueGroup::new(chain), count)).collect();
         self.metrics.record_queue(TransactionQueue::Pending, groups);
 
         stream::iter(chains)
@@ -124,16 +124,27 @@ impl PendingTransactionsUpdater {
 
     async fn update_pending_transaction(&self, chain: Chain, identifier: &str, expires_at: f64, now: f64) -> Result<bool, Box<dyn Error + Send + Sync>> {
         let age = pending_transaction_age(chain, expires_at, now);
-        let transaction_id = TransactionId::new(chain, identifier.to_string());
 
         if pending_transaction_expired(expires_at, now) {
             info_with_fields!("pending expired", chain = chain.as_ref(), hash = identifier, age = DurationMs(age));
             return Ok(true);
         }
 
-        if let Some(state) = self.repository.get_transaction_state(transaction_id).await? {
-            info_with_fields!("pending complete", chain = chain.as_ref(), hash = identifier, source = "parser", state = state.as_ref(), age = DurationMs(age));
-            self.metrics.record_completion(TransactionQueue::Pending, TransactionQueueGroup::new(chain, None), None, age);
+        let filters = vec![TransactionFilter::Chain(chain.as_ref().to_string()), TransactionFilter::Hash(identifier.to_string())];
+        if let Some(transaction) = self.repository.get_transactions(filters, 1).await?.into_iter().next() {
+            let group = TransactionQueueGroup::transaction(&transaction);
+            info_with_fields!(
+                "pending complete",
+                chain = chain.as_ref(),
+                hash = identifier,
+                source = "parser",
+                state = transaction.state.as_ref(),
+                transaction_type = transaction.transaction_type.as_ref(),
+                to_chain = group.to_chain.as_ref().map(AsRef::as_ref).unwrap_or_default(),
+                provider = group.provider.as_ref().map(AsRef::as_ref).unwrap_or_default(),
+                age = DurationMs(age)
+            );
+            self.metrics.record_completion(TransactionQueue::Pending, group, age);
             return Ok(true);
         }
 
@@ -141,6 +152,7 @@ impl PendingTransactionsUpdater {
         match self.providers.get_transaction_by_hash(TransactionIdRequest::new(chain, identifier.to_string(), None)).await {
             Ok(Some(transaction)) => {
                 let state = transaction.state;
+                let group = TransactionQueueGroup::transaction(&transaction);
                 let message = if state.is_completed() { "pending complete" } else { "pending waiting" };
                 info_with_fields!(
                     message,
@@ -148,12 +160,15 @@ impl PendingTransactionsUpdater {
                     hash = identifier,
                     source = "node",
                     state = state.as_ref(),
+                    transaction_type = transaction.transaction_type.as_ref(),
+                    to_chain = group.to_chain.as_ref().map(AsRef::as_ref).unwrap_or_default(),
+                    provider = group.provider.as_ref().map(AsRef::as_ref).unwrap_or_default(),
                     age = DurationMs(age),
                     duration = DurationMs(start.elapsed())
                 );
                 self.stream_producer.publish_transactions(TransactionsPayload::new_with_notify(chain, vec![], vec![transaction])).await?;
                 if state.is_completed() {
-                    self.metrics.record_completion(TransactionQueue::Pending, TransactionQueueGroup::new(chain, None), None, age);
+                    self.metrics.record_completion(TransactionQueue::Pending, group, age);
                     return Ok(true);
                 }
                 Ok(false)

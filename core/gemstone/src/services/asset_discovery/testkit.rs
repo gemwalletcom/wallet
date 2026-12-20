@@ -54,9 +54,9 @@ impl DiscoveryTestkit {
         let preferences = Arc::new(GemPreferencesService::new(preferences_store.clone()));
         let wallets = Arc::new(MemoryWalletStore::with_wallets(vec![wallet.clone()]));
         let session = Arc::new(GemWalletSessionService::mock(wallets.clone(), Some(wallet.id.clone())));
-        let gateway = Arc::new(GemGateway::new(provider.clone(), Arc::new(GemNodeService::mock()), preferences_store, Arc::new(EmptyPreferences)));
-        let device_api = Arc::new(GemDeviceApiClient::mock(provider.clone()));
         let asset_store = Arc::new(MemoryAssetStore::default());
+        let gateway = Arc::new(GemGateway::new(provider.clone(), Arc::new(GemNodeService::mock()), preferences_store, Arc::new(EmptyPreferences), asset_store.clone()));
+        let device_api = Arc::new(GemDeviceApiClient::mock(provider.clone()));
         let assets: Arc<GemAssetsService> = Arc::new(GemAssetsService::new(
             Arc::new(GemApiClient::new(provider.clone())),
             gateway.clone(),

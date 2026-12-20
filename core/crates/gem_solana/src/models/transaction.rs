@@ -1,10 +1,13 @@
 use date_time::deserialize_datetime_from_seconds;
 use num_bigint::BigUint;
-use primitives::{AssetId, Chain, DateTime};
+use primitives::{AssetId, Chain, DateTime, TransactionState};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
-use crate::models::token::{BigInt, TokenBalance, TokenBalanceChange};
+use crate::{
+    ASSOCIATED_TOKEN_ACCOUNT_PROGRAM,
+    models::token::{BigInt, TokenBalance, TokenBalanceChange},
+};
 
 #[derive(Debug, Deserialize)]
 pub struct TransactionSignature {
@@ -116,6 +119,11 @@ pub struct BlockTransaction {
     pub transaction: Transaction,
 }
 
+pub struct InstructionTokenAccount<'a> {
+    pub owner: &'a str,
+    pub mint: &'a str,
+}
+
 impl BlockTransaction {
     pub fn account_key(&self, index: usize) -> Option<&String> {
         self.transaction
@@ -142,12 +150,37 @@ impl BlockTransaction {
         self.account_key(index)
     }
 
+    pub fn instruction_token_balance(&self, instruction: &Instruction, position: usize) -> Option<&TokenBalance> {
+        let account_index = i64::from(*instruction.accounts.get(position)?);
+        self.meta.pre_token_balances.iter().chain(&self.meta.post_token_balances).find(|balance| balance.account_index == account_index)
+    }
+
+    pub fn instruction_token_account(&self, instruction: &Instruction, position: usize) -> Option<InstructionTokenAccount<'_>> {
+        if let Some(balance) = self.instruction_token_balance(instruction, position) {
+            return Some(InstructionTokenAccount { owner: &balance.owner, mint: &balance.mint });
+        }
+        let account = self.instruction_account(instruction, position)?;
+        self.transaction.message.instructions.iter().find_map(|create| {
+            if self.instruction_program(create) != Some(ASSOCIATED_TOKEN_ACCOUNT_PROGRAM) || self.instruction_account(create, 1) != Some(account) {
+                return None;
+            }
+            Some(InstructionTokenAccount {
+                owner: self.instruction_account(create, 2)?,
+                mint: self.instruction_account(create, 3)?,
+            })
+        })
+    }
+
     pub fn is_signer(&self, address: &str) -> bool {
         self.transaction.message.account_keys.iter().take(self.transaction.signatures.len()).any(|key| key == address)
     }
 
     pub fn fee(&self) -> BigUint {
         BigUint::from(self.meta.fee)
+    }
+
+    pub fn state(&self) -> TransactionState {
+        if self.meta.has_error() { TransactionState::Reverted } else { TransactionState::Confirmed }
     }
 
     pub fn get_balance_change(&self, address: &str) -> u64 {

@@ -5,6 +5,7 @@ use futures::future;
 use nft::NFTChain;
 use primitives::{AssetId, Chain, PriceId, TransactionIdRequest};
 use services::Services;
+use services::assets::AssetMetrics;
 use settings::Settings;
 use streamer::{
     ChainAddressPayload, ConsumerConfig, ConsumerStatusReporter, FetchAssetAssociationsPayload, FetchAssetsPayload, FetchBlocksPayload, FetchListPayload, FetchNFTAssetPayload, FetchPricesPayload, QueueName, ShutdownReceiver,
@@ -15,7 +16,14 @@ use crate::consumers::runner::ChainConsumerRunner;
 use crate::consumers::{consumer_config, consumer_user_agent, reader_config, reader_for_queue, run_queue, stream_connection};
 use crate::model::{IndexerConsumer, IndexerService};
 
-pub async fn run_consumer_indexer(settings: Settings, service: IndexerService, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>, only: Option<IndexerConsumer>) -> Result<(), Box<dyn Error + Send + Sync>> {
+pub async fn run_consumer_indexer(
+    settings: Settings,
+    service: IndexerService,
+    shutdown: ShutdownReceiver,
+    reporter: Arc<dyn ConsumerStatusReporter>,
+    metrics: Arc<dyn AssetMetrics>,
+    only: Option<IndexerConsumer>,
+) -> Result<(), Box<dyn Error + Send + Sync>> {
     use IndexerConsumer::*;
 
     let services = Services::new(Arc::new(settings))?;
@@ -32,16 +40,17 @@ pub async fn run_consumer_indexer(settings: Settings, service: IndexerService, s
             let services = services.clone();
             let shutdown = shutdown.clone();
             let reporter = reporter.clone();
+            let metrics = metrics.clone();
             tokio::spawn(async move {
                 match kind {
                     FetchBlocks => run_fetch_blocks(services, shutdown, reporter).await,
-                    FetchAssets => run_fetch_assets(services, shutdown, reporter).await,
-                    FetchAssetStatus => run_fetch_asset_status(services, shutdown, reporter).await,
+                    FetchAssets => run_fetch_assets(services, shutdown, reporter, metrics).await,
+                    FetchAssetStatus => run_fetch_asset_status(services, shutdown, reporter, metrics).await,
                     FetchAssetAssociations => run_fetch_asset_associations(services, shutdown, reporter).await,
                     FetchLists => run_fetch_lists(services, shutdown, reporter).await,
                     FetchPrices => run_fetch_prices(services, shutdown, reporter).await,
                     FetchPricesMetadata => run_fetch_prices_metadata(services, shutdown, reporter).await,
-                    FetchTokenAssociations => run_fetch_token_associations(services, shutdown, reporter).await,
+                    FetchTokenAssociations => run_fetch_token_associations(services, shutdown, reporter, metrics).await,
                     FetchCoinAssociations => run_fetch_coin_associations(services, shutdown, reporter).await,
                     FetchNftAssociations => run_fetch_nft_associations(services, shutdown, reporter).await,
                     FetchNftAssets => run_fetch_nft_assets(services, shutdown, reporter).await,
@@ -74,19 +83,19 @@ async fn run_fetch_blocks(services: Services, shutdown: ShutdownReceiver, report
         .await
 }
 
-async fn run_fetch_assets(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
+async fn run_fetch_assets(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>, metrics: Arc<dyn AssetMetrics>) -> Result<(), Box<dyn Error + Send + Sync>> {
     let settings = services.settings();
     let queue = QueueName::FetchAssets;
     let name = queue.to_string();
     let connection = stream_connection(&settings.rabbitmq, name.clone(), &shutdown).await?;
     let reader = StreamReader::from_connection(&connection, reader_config(&settings.rabbitmq, name.clone())).await?;
     let stream_producer = StreamProducer::from_connection(&connection, settings.rabbitmq.maxbytes, shutdown.clone()).await?;
-    let consumer = services.fetch_assets_consumer(&consumer_user_agent(&name), stream_producer).await?;
+    let consumer = services.fetch_assets_consumer(&consumer_user_agent(&name), stream_producer, metrics).await?;
     run_consumer::<FetchAssetsPayload, _, usize>(&name, reader, queue, None, consumer, consumer_config(&settings.consumer), shutdown, reporter).await
 }
 
-async fn run_fetch_asset_status(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
-    let consumer = services.fetch_asset_status_consumer().await?;
+async fn run_fetch_asset_status(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>, metrics: Arc<dyn AssetMetrics>) -> Result<(), Box<dyn Error + Send + Sync>> {
+    let consumer = services.fetch_asset_status_consumer(metrics).await?;
     run_queue::<AssetId, _, bool>(&services, QueueName::FetchAssetStatus, consumer, shutdown, reporter).await
 }
 
@@ -112,12 +121,18 @@ async fn run_fetch_prices(services: Services, shutdown: ShutdownReceiver, report
     run_queue::<FetchPricesPayload, _, usize>(&services, QueueName::FetchPrices, consumer, shutdown, reporter).await
 }
 
-async fn run_fetch_token_associations(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
+async fn run_fetch_token_associations(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>, metrics: Arc<dyn AssetMetrics>) -> Result<(), Box<dyn Error + Send + Sync>> {
     ChainConsumerRunner::new(services, QueueName::FetchTokenAssociations, shutdown, reporter)
         .await?
-        .run(|runner, chain| async move {
-            let consumer = runner.services.fetch_token_addresses_consumer(chain, &consumer_user_agent(&runner.name(chain)), runner.stream_producer().await?).await?;
-            runner.consume::<ChainAddressPayload, _, usize>(chain, consumer).await
+        .run(move |runner, chain| {
+            let metrics = metrics.clone();
+            async move {
+                let consumer = runner
+                    .services
+                    .fetch_token_addresses_consumer(chain, &consumer_user_agent(&runner.name(chain)), runner.stream_producer().await?, metrics)
+                    .await?;
+                runner.consume::<ChainAddressPayload, _, usize>(chain, consumer).await
+            }
         })
         .await
 }

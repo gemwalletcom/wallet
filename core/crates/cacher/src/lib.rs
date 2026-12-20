@@ -10,6 +10,9 @@ mod cache;
 mod cachers;
 mod error;
 mod keys;
+#[cfg(any(test, debug_assertions))]
+pub mod testkit;
+
 pub use cachers::*;
 pub use error::*;
 pub(crate) use keys::CacheKey;

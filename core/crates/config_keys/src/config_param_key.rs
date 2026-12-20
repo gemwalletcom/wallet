@@ -206,7 +206,30 @@ impl ConfigParamKey {
         match self {
             Self::TransactionsRequestLimit(_) => "100".to_string(),
             Self::TransactionsPendingErrorMaxAge(_) => "3d".to_string(),
-            Self::TransactionsFeeEstimatesUpdateDuration(_) => "1m".to_string(),
+            Self::TransactionsFeeEstimatesUpdateDuration(chain) => match chain {
+                Chain::Ethereum | Chain::Solana => "1m",
+                Chain::SmartChain | Chain::Base | Chain::Arbitrum | Chain::Optimism | Chain::Polygon | Chain::AvalancheC => "5m",
+                Chain::Bitcoin | Chain::BitcoinCash => "15m",
+                Chain::Tron
+                | Chain::Xrp
+                | Chain::Algorand
+                | Chain::Cardano
+                | Chain::Near
+                | Chain::Sui
+                | Chain::Ton
+                | Chain::Polkadot
+                | Chain::Cosmos
+                | Chain::Celestia
+                | Chain::Injective
+                | Chain::Sei
+                | Chain::Noble
+                | Chain::Thorchain
+                | Chain::Mayachain
+                | Chain::HyperCore => "1h",
+                Chain::Zcash => "1d",
+                _ => "30m",
+            }
+            .to_string(),
             Self::TransactionInTransitProviderEnable(_) => "true".to_string(),
             Self::SwapperVaultAddresses(_) => "5m".to_string(),
             Self::PriceProviderAssetsLimit(PriceProvider::TonApi) => "1000".to_string(),
@@ -257,6 +280,18 @@ mod tests {
 
         assert_eq!(bitcoin.key(), "transactionsPendingErrorMaxAge.bitcoin");
         assert_eq!(bitcoin.default_value(), "3d");
+    }
+
+    #[test]
+    fn test_transactions_fee_estimates_update_duration() {
+        let bitcoin = ConfigParamKey::TransactionsFeeEstimatesUpdateDuration(Chain::Bitcoin);
+
+        assert_eq!(bitcoin.key(), "transactionsFeeEstimatesUpdateDuration.bitcoin");
+        assert_eq!(bitcoin.default_value(), "15m");
+        assert_eq!(ConfigParamKey::TransactionsFeeEstimatesUpdateDuration(Chain::Ethereum).default_value(), "1m");
+        assert_eq!(ConfigParamKey::TransactionsFeeEstimatesUpdateDuration(Chain::Tron).default_value(), "1h");
+        assert_eq!(ConfigParamKey::TransactionsFeeEstimatesUpdateDuration(Chain::Fantom).default_value(), "30m");
+        assert_eq!(ConfigParamKey::TransactionsFeeEstimatesUpdateDuration(Chain::Zcash).default_value(), "1d");
     }
 
     #[test]

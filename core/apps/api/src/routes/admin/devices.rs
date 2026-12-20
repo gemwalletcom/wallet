@@ -4,6 +4,7 @@ use axum::extract::State;
 use primitives::{FiatTransactionData, TransactionsResponse, WalletSubscription};
 use services::devices::{AdminDevice, DevicesClient, WalletsClient};
 use services::fiat::FiatClient;
+use services::rewards::RewardsClient;
 use services::transactions::TransactionsClient;
 
 use crate::auth::api_client::{DeviceRead, DeviceSubscriptionsRead, DeviceTransactionsRead, FiatTransactionsRead};
@@ -11,8 +12,14 @@ use crate::error::ApiError;
 use crate::request::Path;
 use crate::response::ApiResponse;
 
-pub async fn get_device(_permission: DeviceRead, Path(device_id): Path<String>, State(devices): State<Arc<DevicesClient>>, State(wallets): State<Arc<WalletsClient>>) -> Result<ApiResponse<AdminDevice>, ApiError> {
-    Ok(devices.get_admin_device(&device_id, &wallets).await?.into())
+pub async fn get_device(
+    _permission: DeviceRead,
+    Path(device_id): Path<String>,
+    State(devices): State<Arc<DevicesClient>>,
+    State(wallets): State<Arc<WalletsClient>>,
+    State(rewards): State<Arc<RewardsClient>>,
+) -> Result<ApiResponse<AdminDevice>, ApiError> {
+    Ok(devices.get_admin_device(&device_id, &wallets, &rewards).await?.into())
 }
 
 pub async fn get_device_subscriptions(_permission: DeviceSubscriptionsRead, Path(device_id): Path<String>, State(client): State<Arc<WalletsClient>>) -> Result<ApiResponse<Vec<WalletSubscription>>, ApiError> {

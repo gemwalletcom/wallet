@@ -1,11 +1,14 @@
+use std::fmt::{self, Display};
+
 use serde::Deserialize;
+use serde_json::Value;
 
 use crate::models::{AccountData, LoadedAddresses, token::TokenBalance};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SimulateTransactionResult {
-    pub err: Option<serde_json::Value>,
+    pub err: Option<TransactionError>,
     #[serde(default)]
     pub pre_balances: Vec<u64>,
     #[serde(default)]
@@ -16,4 +19,17 @@ pub struct SimulateTransactionResult {
     pub accounts: Option<Vec<Option<AccountData>>>,
     pub loaded_addresses: Option<LoadedAddresses>,
     pub fee: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(transparent)]
+pub struct TransactionError(Value);
+
+impl Display for TransactionError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.0 {
+            Value::String(name) => f.write_str(name),
+            error => write!(f, "{error}"),
+        }
+    }
 }

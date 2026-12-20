@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
@@ -92,9 +93,6 @@ class ConfirmTransferViewModel @Inject constructor(
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
-
-    val refreshIntervalMillis = observeRefreshInterval.refreshIntervalMillis(GemRefreshKind.CONFIRM)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
     private val reload = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val screen = MutableStateFlow(GemConfirmScreen(phase = GemConfirmPhase.LOADING, hasCriticalWarning = false, failure = null))
@@ -163,6 +161,10 @@ class ConfirmTransferViewModel @Inject constructor(
 
     val payloadChain = transfer.map { it?.inputAsset()?.toPrimitives()?.id?.chain }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val refreshIntervalMillis = payloadChain.filterNotNull()
+        .flatMapLatest { observeRefreshInterval.refreshIntervalMillis(GemRefreshKind.Confirm(it.string)) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
     val title = viewState.map { it?.title }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)

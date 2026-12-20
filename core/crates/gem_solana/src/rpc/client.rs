@@ -9,6 +9,7 @@ use crate::{
         simulation::SimulateTransactionResult,
         transaction::{BlockTransactions, TransactionSignature},
     },
+    rpc::SolanaRpcError,
 };
 #[cfg(feature = "rpc")]
 use gem_client::Client;
@@ -97,8 +98,8 @@ impl<C: Client + Clone> SolanaClient<C> {
         self.client.request(SolanaRpc::GetSupply).await
     }
 
-    pub async fn broadcast_transaction(&self, data: String, skip_preflight: Option<bool>) -> Result<String, JsonRpcError> {
-        self.client.request(SolanaRpc::SendTransaction { data, skip_preflight }).await
+    pub async fn broadcast_transaction(&self, data: String, skip_preflight: Option<bool>) -> Result<String, SolanaRpcError> {
+        self.client.request_with_error(SolanaRpc::SendTransaction { data, skip_preflight }).await
     }
 
     pub async fn simulate_encoded_transaction(&self, encoded_transaction: &str, accounts: Vec<String>) -> Result<ValueResult<SimulateTransactionResult>, JsonRpcError> {

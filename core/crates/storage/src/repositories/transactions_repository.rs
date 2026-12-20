@@ -60,7 +60,6 @@ fn transactions_with_addresses(rows: Vec<TransactionRow>, addresses: &[String]) 
 pub trait TransactionsRepository {
     fn get_transaction_by_id(&mut self, id: &TransactionId, wallet_addresses: Vec<String>) -> Result<Transaction, DatabaseError>;
     fn get_transactions_by_hash(&mut self, hash: &str) -> Result<Vec<Transaction>, DatabaseError>;
-    fn get_transaction_state(&mut self, id: &TransactionId) -> Result<Option<PrimitiveTransactionState>, DatabaseError>;
     fn set_transactions(&mut self, transactions: Vec<Transaction>) -> Result<HashSet<TransactionId>, DatabaseError>;
     fn get_transactions_by_device_id(
         &mut self,
@@ -125,12 +124,6 @@ fn upsert_transaction(connection: &mut PgConnection, transaction: &Transaction) 
 fn get_transaction_by_id(client: &mut DatabaseClient, chain: &str, hash: &str) -> Result<TransactionRow, diesel::result::Error> {
     use crate::schema::transactions::dsl;
     dsl::transactions.filter(dsl::chain.eq(chain)).filter(dsl::hash.eq(hash)).select(TransactionRow::as_select()).first(&mut client.connection)
-}
-
-fn get_transaction_state(client: &mut DatabaseClient, chain: &str, hash: &str) -> Result<Option<TransactionState>, diesel::result::Error> {
-    use crate::schema::transactions::dsl;
-
-    dsl::transactions.filter(dsl::chain.eq(chain)).filter(dsl::hash.eq(hash)).select(dsl::state).first(&mut client.connection).optional()
 }
 
 fn get_transactions_by_device_id(
@@ -211,10 +204,6 @@ impl TransactionsRepository for DatabaseClient {
             .select(TransactionRow::as_select())
             .load(&mut self.connection)?;
         transactions_with_addresses(rows, &[])
-    }
-
-    fn get_transaction_state(&mut self, id: &TransactionId) -> Result<Option<PrimitiveTransactionState>, DatabaseError> {
-        Ok(get_transaction_state(self, id.chain.as_ref(), &id.hash)?.map(PrimitiveTransactionState::from))
     }
 
     fn set_transactions(&mut self, transactions: Vec<Transaction>) -> Result<HashSet<TransactionId>, DatabaseError> {

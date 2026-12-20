@@ -20,6 +20,10 @@ pub fn instruction_data(name: &str, args: &impl BorshSerialize) -> Vec<u8> {
     [global_discriminator(name).to_vec(), args.to_vec()].concat()
 }
 
+pub fn instruction_arguments<T: BorshDeserialize>(data: &[u8], name: &str) -> Option<T> {
+    T::deserialize(&mut data.strip_prefix(&global_discriminator(name))?).ok()
+}
+
 pub fn instruction(program_id: Pubkey, name: &str, args: &impl BorshSerialize, accounts: Vec<AccountMeta>) -> Instruction {
     Instruction {
         program_id,

@@ -1,6 +1,12 @@
-use primitives::{Transaction, TransactionIdRequest};
+use primitives::{Asset, Transaction, TransactionIdRequest};
 
-use crate::TransactionsResult;
+use crate::{InMemoryAssetStore, TransactionsResult};
+
+impl InMemoryAssetStore {
+    pub fn mock_with_assets(assets: Vec<Asset>) -> Self {
+        Self { assets }
+    }
+}
 
 impl TransactionsResult {
     pub fn transactions(&self) -> Option<&[Transaction]> {

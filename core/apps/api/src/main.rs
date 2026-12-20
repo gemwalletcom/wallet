@@ -49,7 +49,7 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
     let native_provider = Arc::new(NativeProvider::new_with_endpoints(endpoints));
     let stream_producer = services.stream_producer("api", services::no_shutdown()).await?;
     let providers = services.scan_providers(cacher_client.clone()).await?;
-    let metrics = Arc::new(metrics::Metrics::new(&providers));
+    let metrics = Arc::new(metrics::Metrics::new());
     let assets = services.assets();
     let ip_security = services.ip_security().await?;
 

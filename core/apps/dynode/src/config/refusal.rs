@@ -8,6 +8,7 @@ const REDACTED: &str = ":value";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
+    Chain,
     Method(String),
     Path,
     HttpMethod(String),
@@ -19,7 +20,7 @@ pub enum Refusal {
 impl Refusal {
     fn rank(&self) -> usize {
         match self {
-            Self::Method(_) | Self::Path => 0,
+            Self::Chain | Self::Method(_) | Self::Path => 0,
             Self::HttpMethod(_) => 1,
             Self::PathFormat(_) => 2,
             Self::Params(_, mismatch) | Self::Request(mismatch) => 3 + mismatch.depth,
@@ -42,6 +43,7 @@ impl Refusal {
 impl fmt::Display for Refusal {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Chain => formatter.write_str("chain is not allowed"),
             Self::Method(method) => write!(formatter, "{} is not allowed", redact(method)),
             Self::Path => formatter.write_str("path is not allowed"),
             Self::HttpMethod(method) => write!(formatter, "{} is not allowed on this path", redact(method)),
