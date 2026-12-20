@@ -104,8 +104,7 @@ impl NodeService {
         let result = match (&route, parts) {
             (Ok(route), Some(parts)) => self.proxy_batch_parts(request, &parts, route).await,
             (Ok(route), None) => self.proxy_request_to_node(request, route, &mut broadcast_upstream).await,
-            (Err(NodeServiceError::RequestNotAllowed(refusal)), _) => Self::request_not_allowed_response(request, refusal),
-            (Err(error), _) => Err(error.clone().into()),
+            (Err(refusal), _) => Self::request_not_allowed_response(request, refusal),
         };
         let is_relay_answer = result.is_ok() && broadcast_upstream.as_ref().is_some_and(|upstream| upstream.relay);
         if request.is_broadcast(&self.broadcast_providers) && !is_relay_answer {
@@ -124,9 +123,9 @@ impl NodeService {
         }
     }
 
-    fn route(&self, request: &ProxyRequest) -> Result<String, NodeServiceError> {
-        let chain_config = self.get_chain_config(request)?;
-        self.chain_types.route(chain_config, request.request_type()).map_err(NodeServiceError::RequestNotAllowed)
+    fn route(&self, request: &ProxyRequest) -> Result<String, Refusal> {
+        let chain_config = self.get_chain_config(request).map_err(|_| Refusal::Chain)?;
+        self.chain_types.route(chain_config, request.request_type())
     }
 
     fn batch_parts(&self, request: &ProxyRequest) -> Option<Vec<BatchPart>> {
@@ -307,7 +306,7 @@ impl NodeService {
     }
 
     fn request_not_allowed_response(request: &ProxyRequest, refusal: &Refusal) -> Result<ProxyResponse, BoxError> {
-        let error = NodeServiceError::RequestNotAllowed(refusal.clone());
+        let error = NodeServiceError::RequestNotAllowed;
         let error_message = error.to_string();
         let status = error.status();
         let request_type = request.request_type();
@@ -697,7 +696,7 @@ mod tests {
         });
         for path in ["/random/a1", "/random/b2"] {
             let response = service.proxy_request(&ProxyRequest::mock(Chain::Bitcoin, Method::GET, path, &[])).await.unwrap();
-            assert_eq!(response.status, NodeServiceError::RequestNotAllowed(Refusal::Path).status());
+            assert_eq!(response.status, NodeServiceError::RequestNotAllowed.status());
         }
 
         let encoded = service.metrics.get_metrics();
@@ -739,9 +738,20 @@ mod tests {
         assert_eq!(
             serde_json::from_slice::<Value>(&response.body).unwrap(),
             serde_json::json!({
-                "error": { "message": NodeServiceError::RequestNotAllowed(Refusal::Path).to_string() }
+                "error": { "message": NodeServiceError::RequestNotAllowed.to_string() }
             })
         );
+    }
+
+    #[tokio::test]
+    async fn test_proxy_request_denies_unconfigured_chain() {
+        let service = NodeService::mock(ChainConfig::mock(Chain::Bitcoin));
+
+        let response = service.proxy_request(&ProxyRequest::mock_jsonrpc(Chain::Ethereum, "eth_chainId")).await.unwrap();
+
+        assert_eq!(response.status, StatusCode::FORBIDDEN.as_u16());
+        assert_eq!(Refusal::Chain.to_string(), "chain is not allowed");
+        assert!(service.metrics.get_metrics().contains(r#"path="rejected""#));
     }
 
     #[tokio::test]
