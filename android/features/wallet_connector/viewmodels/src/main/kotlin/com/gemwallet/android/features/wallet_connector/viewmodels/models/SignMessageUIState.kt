@@ -17,7 +17,7 @@ class SignMessageUIState(
     private val row: GemConnectionRow,
     private val service: GemSignMessageServiceInterface,
     private val texts: ReviewTexts,
-    private val namedPreview: GemSignMessagePreview? = null,
+    private val preview: GemSignMessagePreview = service.preview(request.request),
 ) : WalletConnectReviewModel {
     val wallet: Wallet get() = request.wallet
 
@@ -32,8 +32,6 @@ class SignMessageUIState(
     val signMessage: GemSignMessage get() = request.message
 
     override val viewFullMessageListItem: ListItemModel get() = ListItemModel(title = texts.viewFullMessage)
-
-    private val preview: GemSignMessagePreview by lazy { namedPreview ?: service.preview(request.request) }
 
     val rows: List<GemListRow> get() = preview.rows
 
