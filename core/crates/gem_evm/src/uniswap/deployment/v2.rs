@@ -1,4 +1,4 @@
-use alloy_primitives::{Address, B256, U256, b256, hex, keccak256};
+use alloy_primitives::{Address, B256, U256, aliases::U112, b256, hex, keccak256};
 
 use crate::uniswap::FeeTier;
 
@@ -59,6 +59,9 @@ impl V2Deployment {
     }
 
     pub fn amount_out(&self, amount_in: U256, reserve_in: U256, reserve_out: U256) -> Option<U256> {
+        if reserve_in.checked_add(amount_in)? > U256::from(U112::MAX) {
+            return None;
+        }
         constant_product_amount_out(self.fee_tier as u32, amount_in, reserve_in, reserve_out)
     }
 }
@@ -135,5 +138,17 @@ mod tests {
         assert_eq!(pancakeswap.amount_out(amount_in, reserve_in, reserve_out), Some(U256::from(20_212_957_560_239_272_486u128)));
         assert_eq!(uniswap.amount_out(amount_in, U256::ZERO, reserve_out), None);
         assert_eq!(uniswap.amount_out(U256::MAX, reserve_in, reserve_out), None);
+    }
+
+    #[test]
+    fn test_a_sale_past_the_pair_reserve_limit_has_no_quote() {
+        let pancakeswap = V2Deployment::pancakeswap(Address::ZERO);
+        let reserve_in = U256::from(0xffff_ffff_ffee_5c59_472b_9182_05d5u128);
+        let reserve_out = U256::from(0x01a6_68a6_4625_4f1au64);
+        let room = U256::from(U112::MAX) - reserve_in;
+
+        assert!(pancakeswap.amount_out(room, reserve_in, reserve_out).is_some());
+        assert_eq!(pancakeswap.amount_out(room + U256::from(1), reserve_in, reserve_out), None);
+        assert_eq!(pancakeswap.amount_out(U256::from(9_999_999_999_999_999u64) * U256::from(10u64).pow(U256::from(18)), reserve_in, reserve_out), None);
     }
 }
