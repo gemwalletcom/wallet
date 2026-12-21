@@ -12,6 +12,7 @@ on:
       - ".gitmodules"
       - ".github/actions/**"
       - ".github/workflows/ios-ui-tests.yml"
+      - "!**/*.md"
   pull_request:
     branches: ["main"]
     paths:
@@ -22,6 +23,7 @@ on:
       - ".gitmodules"
       - ".github/actions/**"
       - ".github/workflows/ios-ui-tests.yml"
+      - "!**/*.md"
 
 permissions:
   contents: read
