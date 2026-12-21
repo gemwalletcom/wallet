@@ -19,7 +19,7 @@ pub(crate) trait Repository: Send + Sync {
     async fn set_asset(&self, collection_id: NFTCollectionId, asset: NFTAsset) -> Result<(), DatabaseError>;
     async fn add_collections(&self, collections: Vec<NFTCollection>) -> Result<usize, DatabaseError>;
     async fn add_assets(&self, assets: Vec<NFTAsset>) -> Result<usize, DatabaseError>;
-    async fn set_asset_associations(&self, associations: Vec<(String, Vec<Chain>, Vec<NFTAssetId>)>) -> Result<(), DatabaseError>;
+    async fn set_asset_associations(&self, chain: Chain, address: String, asset_ids: Vec<NFTAssetId>) -> Result<(), DatabaseError>;
     async fn add_report(&self, device_id: String, collection_id: String, asset_id: Option<String>, reason: Option<String>) -> Result<usize, DatabaseError>;
 }
 
@@ -96,15 +96,8 @@ impl Repository for PostgresRepository {
         self.database.run(move |client| client.add_nft_assets(assets)).await
     }
 
-    async fn set_asset_associations(&self, associations: Vec<(String, Vec<Chain>, Vec<NFTAssetId>)>) -> Result<(), DatabaseError> {
-        self.database
-            .run(move |client| {
-                for (address, chains, owned) in associations {
-                    client.set_nft_asset_associations(&address, chains, owned)?;
-                }
-                Ok(())
-            })
-            .await
+    async fn set_asset_associations(&self, chain: Chain, address: String, asset_ids: Vec<NFTAssetId>) -> Result<(), DatabaseError> {
+        self.database.run(move |client| client.set_nft_asset_associations(&address, vec![chain], asset_ids)).await
     }
 
     async fn add_report(&self, device_id: String, collection_id: String, asset_id: Option<String>, reason: Option<String>) -> Result<usize, DatabaseError> {
