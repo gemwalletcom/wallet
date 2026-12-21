@@ -615,6 +615,7 @@ fun GemChartStyle.stringRes(): Int = when (this) {
 @StringRes
 fun FeeOption.stringRes(): Int = when (this) {
     FeeOption.TOKEN_ACCOUNT_CREATION -> R.string.banner_account_activation_title
+    FeeOption.RESERVE -> R.string.asset_balances_reserved
 }
 
 @StringRes
