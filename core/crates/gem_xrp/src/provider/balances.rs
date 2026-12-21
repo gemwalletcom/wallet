@@ -3,6 +3,7 @@ use chain_traits::ChainBalances;
 use std::error::Error;
 
 use gem_client::Client;
+use num_bigint::BigUint;
 use primitives::AssetBalance;
 
 use crate::{
@@ -11,9 +12,14 @@ use crate::{
 };
 
 impl<C: Client + Clone> XrpClient<C> {
-    pub async fn has_trust_line(&self, address: &str, token_id: &str) -> Result<bool, Box<dyn Error + Send + Sync>> {
-        let balances = self.get_balance_tokens(address.to_string(), vec![token_id.to_string()]).await?;
-        Ok(balances.first().is_some_and(|balance| balance.is_active))
+    pub async fn can_receive_token(&self, address: &str, token_id: &str, value: &BigUint) -> Result<bool, Box<dyn Error + Send + Sync>> {
+        let objects = default_if_account_not_found(self.get_account_objects(address).await)?;
+        Ok(objects
+            .account_objects
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|object| object.trust_line(address))
+            .any(|line| line.issuer == token_id && line.can_receive(value)))
     }
 }
 

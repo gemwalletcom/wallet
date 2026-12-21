@@ -19,21 +19,9 @@ pub fn map_native_balance(account: &Account) -> Result<AssetBalance, Box<dyn Err
 pub fn map_token_balances(account: &Account, token_ids: Vec<String>, chain: Chain) -> Vec<AssetBalance> {
     token_ids
         .into_iter()
-        .map(|token_id| {
-            if let Some((issuer, symbol)) = token_id.split_once("::") {
-                if let Some(balance) = account
-                    .balances
-                    .iter()
-                    .find(|b| b.asset_issuer.as_deref() == Some(issuer) && b.asset_code.as_deref() == Some(symbol) && b.asset_type != "native")
-                {
-                    let balance = map_token_balance(balance).unwrap_or_else(|_| Balance::coin_balance(BigUint::ZERO));
-                    AssetBalance::new_with_active(AssetId::from_token(chain, &token_id), balance, true)
-                } else {
-                    AssetBalance::new_with_active(AssetId::from_token(chain, &token_id), Balance::coin_balance(BigUint::from(0u32)), false)
-                }
-            } else {
-                AssetBalance::new_with_active(AssetId::from_token(chain, &token_id), Balance::coin_balance(BigUint::from(0u32)), false)
-            }
+        .map(|token_id| match account.token_balance(&token_id) {
+            Some(balance) => AssetBalance::new_with_active(AssetId::from_token(chain, &token_id), map_token_balance(balance).unwrap_or_else(|_| Balance::coin_balance(BigUint::ZERO)), true),
+            None => AssetBalance::new_with_active(AssetId::from_token(chain, &token_id), Balance::coin_balance(BigUint::ZERO), false),
         })
         .collect()
 }
