@@ -107,6 +107,7 @@ public extension FeeOption {
     var title: String {
         switch self {
         case .tokenAccountCreation: Localized.Banner.AccountActivation.title
+        case .reserve: Localized.Asset.Balances.reserved
         }
     }
 }
