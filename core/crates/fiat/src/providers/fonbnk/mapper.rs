@@ -5,7 +5,7 @@ use primitives::fiat_assets::FiatAssetLimits;
 use primitives::{AssetId, Chain, FiatAssetSymbol, FiatProviderCountry, FiatQuoteType, FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook, PaymentType};
 
 use crate::error::FiatQuoteError;
-use crate::model::{FiatMapping, FiatProviderAsset, filter_token_id};
+use crate::model::{FiatMapping, FiatProviderAsset, filter_token_id, map_transaction_error};
 
 use super::client::FonbnkClient;
 use super::model::{FonbnkCurrency, FonbnkCurrencyChannel, FonbnkOrder, FonbnkOrderLimits, FonbnkOrderWebhookData, FonbnkPaymentChannel, FonbnkQuote, FonbnkQuoteLeg, FonbnkWebhook};
@@ -183,13 +183,16 @@ fn map_order(order: FonbnkOrder) -> Option<FiatTransactionUpdate> {
         _ => return None,
     };
 
+    let status = map_status(&order.status);
+
     Some(FiatTransactionUpdate {
         transaction_id,
         provider_transaction_id: Some(order.id),
-        status: map_status(&order.status),
+        status,
         transaction_hash: crypto_leg.transaction_hash(),
         fiat_amount: Some(fiat_amount),
         fiat_currency: Some(fiat_leg.currency_code.clone()),
+        error: map_transaction_error(status, &order.status, None),
     })
 }
 
@@ -290,6 +293,7 @@ mod tests {
                 transaction_hash: Some("0x5c504ed432cb51138bcf09aa5e8a410dd4a1e204ef84bfed1be16dfba1b22060".to_string()),
                 fiat_amount: Some(71705.0),
                 fiat_currency: Some("NGN".to_string()),
+                error: None,
             })
         );
     }
@@ -307,6 +311,7 @@ mod tests {
                 transaction_hash: Some("4f1e5c0b2d9a8e7f6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a3928170605".to_string()),
                 fiat_amount: Some(6084.0),
                 fiat_currency: Some("KES".to_string()),
+                error: None,
             })
         );
     }

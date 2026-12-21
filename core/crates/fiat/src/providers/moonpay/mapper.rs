@@ -1,3 +1,4 @@
+use crate::model::map_transaction_error;
 use crate::provider::DEFAULT_PAYMENT_METHODS;
 use crate::providers::moonpay::models::{Asset, FiatCurrencyType, Transaction, WebhookEvent, WebhookPayload};
 use primitives::currency::Currency;
@@ -112,6 +113,7 @@ pub fn map_order(payload: Transaction) -> FiatTransactionUpdate {
         transaction_hash: payload.crypto_transaction_id,
         fiat_amount: Some(fiat_amount),
         fiat_currency,
+        error: map_transaction_error(status, &payload.status, payload.failure_reason),
     }
 }
 
@@ -174,6 +176,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(20.0),
                 fiat_currency: Some("USD".to_string()),
+                error: Some("failed".to_string()),
             })
         );
         assert_eq!(
@@ -185,6 +188,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(3123.07),
                 fiat_currency: Some("USD".to_string()),
+                error: None,
             })
         );
         assert_eq!(
@@ -196,6 +200,7 @@ mod tests {
                 transaction_hash: Some("0xabc123456789".to_string()),
                 fiat_amount: Some(3123.07),
                 fiat_currency: Some("USD".to_string()),
+                error: None,
             })
         );
         assert_eq!(
@@ -219,6 +224,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(8419.77),
                 fiat_currency: Some("USD".to_string()),
+                error: Some("timeout_deposit".to_string()),
             }
         );
     }
@@ -263,6 +269,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(72.0),
                 fiat_currency: Some("EUR".to_string()),
+                error: None,
             }
         );
     }

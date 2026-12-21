@@ -206,6 +206,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(270.0),
                 fiat_currency: Some("USD".to_string()),
+                error: Some("cancelled".to_string()),
             },
         );
     }

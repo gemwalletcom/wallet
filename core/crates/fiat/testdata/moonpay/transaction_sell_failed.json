@@ -2,6 +2,7 @@
     "id": "bcd0315e-4264-48bb-8c10-1a5207297341",
     "externalTransactionId": null,
     "status": "failed",
+    "failureReason": "timeout_deposit",
     "baseCurrencyAmount": 16.468,
     "quoteCurrencyAmount": 8419.77,
     "baseCurrency": {

@@ -1,7 +1,10 @@
 use std::collections::HashMap;
 
 use super::models::{Asset, CurrencyLimits, WebhookData};
-use crate::{model::FiatProviderAsset, providers::mercuryo::models::FiatPaymentMethod};
+use crate::{
+    model::{FiatProviderAsset, map_transaction_error},
+    providers::mercuryo::models::FiatPaymentMethod,
+};
 use primitives::{AssetId, Chain, FiatProviderName, FiatTransactionStatus, FiatTransactionUpdate};
 use primitives::{PaymentType, currency::Currency, fiat_assets::FiatAssetLimits};
 use serde_json::Value;
@@ -101,13 +104,16 @@ pub fn map_order_from_webhook(webhook: WebhookData) -> FiatTransactionUpdate {
         ..
     } = webhook;
 
+    let transaction_status = map_status(&transaction_type, &status);
+
     FiatTransactionUpdate {
         transaction_id: merchant_transaction_id,
         provider_transaction_id: None,
-        status: map_status(&transaction_type, &status),
+        status: transaction_status,
         transaction_hash: transaction.and_then(|transaction| transaction.id),
         fiat_amount: Some(fiat_amount),
         fiat_currency: Some(fiat_currency.to_ascii_uppercase()),
+        error: map_transaction_error(transaction_status, &status, None),
     }
 }
 
@@ -221,6 +227,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(270.0),
                 fiat_currency: Some("USD".to_string()),
+                error: Some("cancelled".to_string()),
             }
         );
 
@@ -233,6 +240,7 @@ mod tests {
                 transaction_hash: Some("SELL_DEPOSIT_TX_HASH_123".to_string()),
                 fiat_amount: Some(250.5),
                 fiat_currency: Some("GBP".to_string()),
+                error: None,
             }
         );
 
@@ -245,6 +253,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(1500.0),
                 fiat_currency: Some("USD".to_string()),
+                error: None,
             }
         );
 
@@ -257,6 +266,7 @@ mod tests {
                 transaction_hash: Some("WITHDRAW_TX_HASH_123".to_string()),
                 fiat_amount: Some(1192.13),
                 fiat_currency: Some("EUR".to_string()),
+                error: None,
             }
         );
 
@@ -269,6 +279,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(1500.0),
                 fiat_currency: Some("USD".to_string()),
+                error: Some("failed".to_string()),
             }
         );
 

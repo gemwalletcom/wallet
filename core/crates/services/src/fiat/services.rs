@@ -9,7 +9,7 @@ use settings::Settings;
 use streamer::{ShutdownReceiver, StreamProducer};
 
 use super::repository::{PostgresRepository, Repository};
-use super::{FiatAssetsUpdater, FiatClient, FiatRatesUpdater, FiatWebhookConsumer};
+use super::{FiatAssetsUpdater, FiatClient, FiatMetrics, FiatRatesUpdater, FiatWebhookConsumer};
 use crate::Services;
 use crate::prices::PriceClient;
 
@@ -66,10 +66,10 @@ impl Services {
         Arc::new(PostgresRepository::new(self.database()))
     }
 
-    pub async fn fiat_webhook_consumer(&self, name: &str, shutdown: ShutdownReceiver) -> Result<FiatWebhookConsumer, Box<dyn Error + Send + Sync>> {
+    pub async fn fiat_webhook_consumer(&self, name: &str, shutdown: ShutdownReceiver, metrics: Arc<dyn FiatMetrics>) -> Result<FiatWebhookConsumer, Box<dyn Error + Send + Sync>> {
         let stream_producer = self.stream_producer(&format!("{name}_producer"), shutdown).await?;
         let providers = self.fiat_providers(self.fiat_access_token_cacher().await?);
-        Ok(FiatWebhookConsumer::new(self.fiat_repository(), providers, Arc::new(stream_producer)))
+        Ok(FiatWebhookConsumer::new(self.fiat_repository(), providers, Arc::new(stream_producer), metrics))
     }
 
     pub async fn fiat_jobs(&self) -> Result<FiatJobs, Box<dyn Error + Send + Sync>> {

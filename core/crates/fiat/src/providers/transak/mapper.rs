@@ -1,5 +1,5 @@
 use super::models::{Asset, FiatCurrency, TransakOrderResponse, TransakQuote};
-use crate::model::{FiatProviderAsset, filter_token_id};
+use crate::model::{FiatProviderAsset, filter_token_id, map_transaction_error};
 use primitives::FiatQuoteUrlData;
 use primitives::PaymentType;
 use primitives::currency::Currency;
@@ -73,13 +73,16 @@ pub fn map_order_from_response(payload: TransakOrderResponse) -> FiatTransaction
     let transaction_id = payload.partner_order_id.clone().or_else(|| payload.quote_id.clone()).unwrap_or_else(|| payload.id.clone());
     let provider_transaction_id = (transaction_id != payload.id).then_some(payload.id.clone());
 
+    let status = map_status(&payload.status);
+
     FiatTransactionUpdate {
         transaction_id,
         provider_transaction_id,
-        status: map_status(&payload.status),
+        status,
         transaction_hash: payload.transaction_hash,
         fiat_amount: Some(payload.fiat_amount),
         fiat_currency: Some(payload.fiat_currency.to_ascii_uppercase()),
+        error: map_transaction_error(status, &payload.status, None),
     }
 }
 
@@ -233,6 +236,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(108.0),
                 fiat_currency: Some("USD".to_string()),
+                error: Some("FAILED".to_string()),
             }
         );
     }
@@ -252,6 +256,7 @@ mod tests {
                 transaction_hash: Some("0x123".to_string()),
                 fiat_amount: Some(42.0),
                 fiat_currency: Some("USD".to_string()),
+                error: None,
             }
         );
     }
