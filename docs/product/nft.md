@@ -8,7 +8,7 @@ flowchart LR
     A --> E[Unverified] --> B
 ```
 
-1. NFTs are loaded with the wallet's first discovery, when Collections opens, and on a pull; the wallet screen shows a Collections preview, and Collections lists every verified collection with its count.
+1. NFTs load once when a wallet is imported, when Collections opens or is pulled, and when an NFT arrives or leaves; [Refresh](wallet.md#refresh) lists every moment. The wallet screen shows a Collections preview, and Collections lists every verified collection with its count.
 2. A collection shows its NFTs in a grid; an NFT shows its image, name, collection, Properties, description, links, and its contract and token ID.
 3. From an NFT the user can Send it, "Save to Photos", "Set as Avatar" for the current wallet, or Report it (Spam, Malicious, Inappropriate Content, Copyright, Other).
 
