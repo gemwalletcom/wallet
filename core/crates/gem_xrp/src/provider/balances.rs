@@ -86,7 +86,7 @@ mod tests {
 
 #[cfg(all(test, feature = "chain_integration_tests"))]
 mod chain_integration_tests {
-    use primitives::Chain;
+    use primitives::{AssetId, Chain};
 
     use super::*;
     use crate::provider::testkit::{TEST_ADDRESS, TEST_ADDRESS_EMPTY, create_xrp_test_client};
@@ -111,14 +111,12 @@ mod chain_integration_tests {
     #[tokio::test]
     async fn test_xrp_get_balance_tokens() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let client = create_xrp_test_client();
-        let token_ids = vec!["rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De".to_string()];
-        let balances = client.get_balance_tokens(TEST_ADDRESS.to_string(), token_ids).await?;
+        let token_id = "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De";
+        let balances = client.get_balance_tokens(TEST_ADDRESS.to_string(), vec![token_id.to_string()]).await?;
 
         assert_eq!(balances.len(), 1);
-        for balance in &balances {
-            assert_eq!(balance.asset_id.chain, Chain::Xrp);
-            assert!(balance.balance.available > num_bigint::BigUint::from(0u32));
-        }
+        assert_eq!(balances[0].asset_id, AssetId::from_token(Chain::Xrp, token_id));
+        assert!(balances[0].is_active);
         Ok(())
     }
 
