@@ -88,14 +88,12 @@ Generated files: `gemstone/generated/swift/`
 
 ### Kotlin Bindings (Android)
 ```sh
-just gemstone bindgen-kotlin    # Generate Kotlin bindings only
-just gemstone build-android     # Generate Kotlin bindings and publish the debug AAR to Maven Local
+just gemstone bindgen-kotlin    # Generate Kotlin bindings
 ```
 Generated files: `gemstone/generated/kotlin/` → copied to `gemstone/android/gemstone/src/main/java/uniffi/`
 
 ## Utilities
 
 ```sh
-just localize                   # Update English localization files only
 just outdated                   # Check for outdated dependencies
 ```
