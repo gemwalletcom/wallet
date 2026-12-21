@@ -143,7 +143,6 @@ mod tests {
     use super::*;
     use crate::models::custom_types::GemBigInt;
     use crate::services::balance::GemBalanceRequirement;
-    use crate::services::confirm::GemAcquireAssetFlow;
     use crate::services::confirm::error::GemConfirmError;
     use crate::services::confirm::rules::error_info;
     use crate::services::transactions::GemTransactionStateTone;
@@ -261,7 +260,7 @@ mod tests {
         });
 
         assert_eq!(sheet.title, GemInfoTitle::BalanceRequired { symbol: ethereum.symbol.clone() });
-        assert!(matches!(sheet.action, Some(GemInfoAction::Acquire { ref asset, ref acquire }) if *asset == ethereum && acquire.flow == GemAcquireAssetFlow::Fiat));
+        assert!(matches!(sheet.action, Some(GemInfoAction::Acquire { ref asset, ref acquire }) if *asset == ethereum && !acquire.options.is_empty()));
     }
 
     #[test]

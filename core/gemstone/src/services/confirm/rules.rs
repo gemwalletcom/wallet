@@ -27,8 +27,8 @@ use primitives::{OptionStringExt, currency::Currency};
 
 use super::error::{GemConfirmError, GemConfirmErrorInfo, GemConfirmErrorSheet, balance_required_description, minimum_account_balance_description, network_fee_description, swap_minimum_description};
 use super::model::{
-    ConfirmState, GemAcquireAsset, GemAcquireAssetFlow, GemAcquireOption, GemApprovalValue, GemConfirmData, GemConfirmFee, GemConfirmFeeLoad, GemConfirmFeeSelection, GemConfirmInput, GemConfirmLoad, GemConfirmMetadata,
-    GemConfirmSimulationState, GemFeeAsset, GemFeeRateKind, GemFeeRateRow, GemFeeRateRows, GemSubmitMessage, GemTransferAmountResult, SendInput,
+    ConfirmState, GemAcquireAsset, GemAcquireOption, GemApprovalValue, GemConfirmData, GemConfirmFee, GemConfirmFeeLoad, GemConfirmFeeSelection, GemConfirmInput, GemConfirmLoad, GemConfirmMetadata, GemConfirmSimulationState, GemFeeAsset,
+    GemFeeRateKind, GemFeeRateRow, GemFeeRateRows, GemSubmitMessage, GemTransferAmountResult, SendInput,
 };
 use crate::config::fiat_config::get_fiat_config;
 use crate::fee::fee_rate_text;
@@ -414,13 +414,6 @@ fn asset_balance(balances: &[GemAssetBalance], asset_id: &AssetId) -> Result<Gem
         .ok_or_else(|| GemConfirmError::BalanceMissing { asset_id: asset_id.clone() })
 }
 
-fn acquire_options(flow: GemAcquireAssetFlow) -> Vec<GemAcquireOption> {
-    match flow {
-        GemAcquireAssetFlow::Options => vec![GemAcquireOption::Buy, GemAcquireOption::Swap, GemAcquireOption::Receive],
-        GemAcquireAssetFlow::Fiat => vec![],
-    }
-}
-
 pub fn error_info(error: &GemConfirmError, prices: &[AssetPrice], currency: Currency, input_asset_id: &AssetId, fee_asset_id: &AssetId) -> Option<GemConfirmErrorInfo> {
     let sheet = error.sheet()?;
     let required_fiat = |asset: &Asset| {
@@ -468,25 +461,17 @@ pub fn error_info(error: &GemConfirmError, prices: &[AssetPrice], currency: Curr
         title,
         description,
         acquire: asset.filter(|asset| asset.asset_type != AssetType::PERPETUAL).map(|asset| GemAcquireAsset {
-            flow: acquire_asset_flow(asset.chain()),
-            options: acquire_options(acquire_asset_flow(asset.chain())),
+            options: vec![GemAcquireOption::Buy, GemAcquireOption::Swap, GemAcquireOption::Receive],
             buy_amount,
             swap_pair: acquire_swap_pair(input_asset_id, fee_asset_id, asset.id.clone()),
         }),
     })
 }
 
-fn acquire_asset_flow(chain: Chain) -> GemAcquireAssetFlow {
-    match chain {
-        Chain::Tron => GemAcquireAssetFlow::Options,
-        _ => GemAcquireAssetFlow::Fiat,
-    }
-}
-
 fn acquire_swap_pair(input_asset_id: &AssetId, fee_asset_id: &AssetId, asset_id: AssetId) -> GemSwapPairSelection {
     let pay_asset_id = if *input_asset_id == asset_id { fee_asset_id } else { input_asset_id };
     GemSwapPairSelection {
-        pay_asset_id: Some(pay_asset_id.clone()).filter(|pay| *pay != asset_id),
+        pay_asset_id: Some(pay_asset_id.clone()).filter(|pay| *pay != asset_id && !asset_id.is_native()),
         receive_asset_id: Some(asset_id),
     }
 }
@@ -1582,7 +1567,7 @@ mod tests {
         assert_eq!(shortfall.as_ref().map(|number| number.value), Some(2.0));
         assert_eq!(required.as_ref().and_then(|required| required.fiat.as_ref()).map(|number| number.value), Some(6_000.0));
         let acquire = info.acquire.unwrap();
-        assert_eq!(acquire.flow, GemAcquireAssetFlow::Fiat);
+        assert_eq!(acquire.options, vec![GemAcquireOption::Buy, GemAcquireOption::Swap, GemAcquireOption::Receive]);
         assert_eq!(acquire.buy_amount, Some(get_fiat_config().insufficient_network_fee_buy_amount), "a fee sheet buys the fee amount");
         assert_eq!(acquire.swap_pair, acquire_swap_pair(&token, &asset.id, asset.id.clone()));
 
@@ -1709,14 +1694,6 @@ mod tests {
     }
 
     #[test]
-    fn test_acquire_asset_flow_offers_options_only_on_tron() {
-        assert_eq!(acquire_asset_flow(Chain::Tron), GemAcquireAssetFlow::Options);
-        assert_eq!(acquire_asset_flow(Chain::Ethereum), GemAcquireAssetFlow::Fiat);
-        assert_eq!(acquire_options(GemAcquireAssetFlow::Options), vec![GemAcquireOption::Buy, GemAcquireOption::Swap, GemAcquireOption::Receive]);
-        assert!(acquire_options(GemAcquireAssetFlow::Fiat).is_empty(), "the fiat flow goes straight to buying");
-    }
-
-    #[test]
     fn test_acquiring_an_asset_pays_with_the_other_one_on_the_screen() {
         let usdt = Asset::mock_ethereum_usdc().id;
         let ethereum = Asset::from_chain(Chain::Ethereum).id;
@@ -1732,10 +1709,10 @@ mod tests {
         assert_eq!(
             acquire_swap_pair(&usdt, &ethereum, ethereum.clone()),
             GemSwapPairSelection {
-                pay_asset_id: Some(usdt),
+                pay_asset_id: None,
                 receive_asset_id: Some(ethereum.clone())
             },
-            "the missing fee asset is bought with the transfer asset"
+            "a missing network coin leaves the pay side to the swap: a token on its network cannot pay without it"
         );
         assert_eq!(
             acquire_swap_pair(&ethereum, &ethereum, ethereum.clone()),

@@ -131,15 +131,8 @@ pub struct SendInput {
     pub swap_quote: Option<Quote>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
-pub enum GemAcquireAssetFlow {
-    Options,
-    Fiat,
-}
-
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemAcquireAsset {
-    pub flow: GemAcquireAssetFlow,
     pub options: Vec<GemAcquireOption>,
     pub buy_amount: Option<i32>,
     pub swap_pair: GemSwapPairSelection,
