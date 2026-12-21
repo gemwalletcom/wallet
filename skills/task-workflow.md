@@ -46,5 +46,5 @@ Do not hard-wrap prose in docs, skills, commit messages, or PR bodies. Keep one 
 ## 6. Maintain Agent Guidance
 
 - At handoff, evaluate corrections and costly discoveries. Fix demonstrably wrong guidance during implementation or authorized guidance work; investigations and reviews stay read-only. Otherwise propose the lesson's home. Memory aids retrieval, not policy.
-- Keep procedures in `skills/`, platform rules beside the platform, current contracts in `docs/`, and rationale in decision records. Never retain temporary paths, credentials, transient status, or unverified workarounds.
+- Keep procedures in `skills/`, platform rules beside the platform, current contracts in `docs/`, and rationale in [Architecture](../docs/ARCHITECTURE.md) (§13 for shapes tried and reverted, §14 for repo-wide choices). Never retain temporary paths, credentials, transient status, or unverified workarounds.
 - Use [Guidance Refresh](../.agents/skills/guidance-refresh/SKILL.md) for periodic history sweeps. Verify guidance changes with the documentation checks in [Quality Checks](quality-checks.md).
