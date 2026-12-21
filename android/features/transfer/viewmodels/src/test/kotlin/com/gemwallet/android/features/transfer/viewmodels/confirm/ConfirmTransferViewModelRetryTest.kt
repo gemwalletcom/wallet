@@ -1,61 +1,39 @@
 package com.gemwallet.android.features.transfer.viewmodels.confirm
 
 import com.gemwallet.android.ext.toGem
-import com.gemwallet.android.ext.toIdentifier
+import com.gemwallet.android.features.transfer.viewmodels.confirm.ScriptedConfirmation.Call
 import com.gemwallet.android.testkit.mockAccount
-import com.gemwallet.android.testkit.mockAsset
-import com.gemwallet.android.testkit.mockAssetId
-import com.gemwallet.android.testkit.mockGemAssetBalance
-import com.gemwallet.android.testkit.mockGemConfirmFee
-import com.gemwallet.android.testkit.mockGemConfirmHeader
-import com.gemwallet.android.testkit.mockGemConfirmLoad
-import com.gemwallet.android.testkit.mockGemConfirmMetadata
-import com.gemwallet.android.testkit.mockGemConfirmScreen
-import com.gemwallet.android.testkit.mockGemConfirmSimulationState
+import com.gemwallet.android.testkit.mockGemConfirmSnapshot
 import com.gemwallet.android.testkit.mockGemTransferData
 import com.gemwallet.android.testkit.mockHyperCoreBtc
-import com.gemwallet.android.testkit.mockHyperCoreUsdc
-import com.gemwallet.android.testkit.mockPerpetualConfirmData
 import com.gemwallet.android.ui.R
 import com.wallet.core.primitives.Chain
-import com.wallet.core.primitives.Currency
 import com.wallet.core.primitives.FeePriority
-import com.wallet.core.primitives.PerpetualDirection
-import com.wallet.core.primitives.PerpetualMarginType
-import io.mockk.coEvery
-import io.mockk.coVerify
 import io.mockk.every
-import io.mockk.mockk
-import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import uniffi.gemstone.GemConfirmAction
 import uniffi.gemstone.GemConfirmException
-import uniffi.gemstone.GemConfirmFeeSelection
 import uniffi.gemstone.GemConfirmPhase
-import uniffi.gemstone.GemConfirmation
+import uniffi.gemstone.GemConfirmSnapshot
 import uniffi.gemstone.GemLocalizedText
 import uniffi.gemstone.GemPerpetualConfirmedAction
 import uniffi.gemstone.GemRecipient
 import uniffi.gemstone.GemSubmitMessage
+import uniffi.gemstone.GemSubmitOutcome
 import uniffi.gemstone.GemSubmitResult
-import uniffi.gemstone.GemTransferAmountResult
-import uniffi.gemstone.GemTransferData
-import uniffi.gemstone.PerpetualType
 import uniffi.gemstone.TransactionInputType
-import uniffi.gemstone.TransferAmount
-import uniffi.gemstone.feeAmount
 import java.math.BigInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -64,105 +42,155 @@ class ConfirmTransferViewModelRetryTest {
     private val testDispatcher = UnconfinedTestDispatcher()
     private val asset = mockHyperCoreBtc()
     private val account = mockAccount(chain = Chain.HyperCore)
-    private val confirmation = mockk<GemConfirmation> {
-        every { networkFeeScreen(any()) } returns null
-        every { changeFee(any()) } returns true
-    }.stubViewState()
-
-    private val perpetualTransfer = mockGemTransferData(
-        inputType = TransactionInputType.Perpetual(
-            asset.toGem(),
-            PerpetualType.Open(
-                mockPerpetualConfirmData(
-                    direction = PerpetualDirection.Long.toGem(), marginType = PerpetualMarginType.Cross.toGem(),
-                    baseAsset = mockHyperCoreUsdc().toGem(),
-                    price = "100.0", fiatValue = 100.0, size = "1.0", slippage = 2.0, leverage = 1u, marketPrice = 100.0, marginAmount = 100.0,
-                ),
-            ),
-        ),
-        recipient = GemRecipient(address = "recipient"),
-        value = BigInteger.TEN,
-    )
+    private val transfer = mockGemTransferData(inputType = TransactionInputType.Transfer(asset.toGem()), recipient = GemRecipient(address = "recipient"), value = BigInteger.ONE)
+    private val ready = mockGemConfirmSnapshot(phase = GemConfirmPhase.READY, action = GemConfirmAction.EXECUTE)
+    private val failed = mockGemConfirmSnapshot(phase = GemConfirmPhase.FAILED, action = GemConfirmAction.LOAD)
+    private var afterSubmit: GemConfirmSnapshot? = null
+    private val scripted = ScriptedConfirmation { call ->
+        when (call) {
+            is Call.Load -> if (call.revision == 1uL) failed.copy(revision = call.revision) else ready.copy(revision = call.revision)
+            Call.Reload, Call.Refresh -> nextRevision()
+            is Call.StartSend -> if (sendStarts) current.copy(phase = GemConfirmPhase.SENDING, action = null) else null
+            Call.CancelSend -> current.copy(phase = GemConfirmPhase.READY, action = GemConfirmAction.EXECUTE)
+            Call.Submit -> afterSubmit
+            else -> null
+        }
+    }
 
     @get:Rule
     val confirm = ConfirmTransferRule(testDispatcher, account)
 
     @Test
-    fun retryAndRefreshUseTheCurrentFeeSelection() = runTest(testDispatcher) {
-        val viewModel = viewModel(perpetualTransfer)
+    fun theRetryButtonAndTheTimerStartANewLoad() = runTest(testDispatcher) {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        assertEquals(GemConfirmAction.LOAD, viewModel.snapshot.value?.action)
+
+        viewModel.retryLoad()
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { confirmation.load() }
-        assertEquals(GemConfirmPhase.FAILED, viewModel.screen.value.phase)
+        assertEquals(1, scripted.count<Call.Reload>())
+        assertEquals(2, scripted.count<Call.Load>())
+        assertEquals(GemConfirmAction.EXECUTE, viewModel.snapshot.value?.action)
 
-        viewModel.confirm { _, _ -> fail("a failed load retries without authentication") }
+        viewModel.refresh()
         advanceUntilIdle()
 
-        coVerify(exactly = 2) { confirmation.load() }
-        assertEquals(GemConfirmPhase.READY, viewModel.screen.value.phase)
+        assertEquals(1, scripted.count<Call.Refresh>())
+        assertEquals(3, scripted.count<Call.Load>())
+    }
 
-        viewModel.changeFeePriority(FeePriority.Fast)
+    @Test
+    fun everyCommandReReadsTheSnapshot() = runTest(testDispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val scripted = ScriptedConfirmation(onLoad = { revision -> if (revision > 1uL) gate.await() }) { call ->
+            when (call) {
+                is Call.Load -> ready.copy(revision = call.revision)
+                is Call.SelectFee, is Call.SelectFeeAsset, is Call.SelectPaymentAsset, Call.Refresh, Call.Reload -> nextRevision()
+                else -> null
+            }
+        }
+        every { confirm.confirmService.confirmation(any(), transfer, any(), any()) } returns scripted
+        val viewModel = confirm.viewModel(transfer)
         advanceUntilIdle()
-        viewModel.load()
+        val commands = listOf<() -> Unit>(
+            { viewModel.changeFeePriority(FeePriority.Fast) },
+            { viewModel.changeFeeAsset(asset.id) },
+            { viewModel.changePaymentAsset(asset.id) },
+            { viewModel.refresh() },
+            { viewModel.verificationBridge.onDataCollectionComplete("""{"type":"IC_COMPLETE"}""") },
+        )
+
+        commands.forEach { command ->
+            command()
+            advanceUntilIdle()
+            assertEquals(scripted.current, viewModel.snapshot.value)
+        }
+        assertEquals(6uL, viewModel.snapshot.value?.revision)
+    }
+
+    @Test
+    fun confirmStartsTheSendOfTheShownRevision() = runTest(testDispatcher) {
+        val viewModel = readyViewModel()
+        val shown = checkNotNull(viewModel.snapshot.value).revision
+
+        viewModel.confirm { _, _ -> assertEquals(GemConfirmPhase.SENDING, viewModel.snapshot.value?.phase) }
+
+        assertEquals(listOf(Call.StartSend(shown)), scripted.calls.filterIsInstance<Call.StartSend>())
+    }
+
+    @Test
+    fun aTapCoreRefusesAsksForNoAuthentication() = runTest(testDispatcher) {
+        val viewModel = readyViewModel()
+        scripted.sendStarts = false
+
+        viewModel.confirm { _, _ -> fail("a refused tap asks for no authentication") }
         advanceUntilIdle()
-        coVerify(exactly = 4) { confirmation.load() }
-        verify(exactly = 1) { confirmation.changeFee(GemConfirmFeeSelection.Priority(FeePriority.Fast.toGem())) }
+
+        assertEquals(0, scripted.count<Call.Submit>())
     }
 
     @Test
     fun aFailedSendShowsItsErrorAndConfirmSendsAgainWithoutReloading() = runTest(testDispatcher) {
-        val viewModel = viewModel(mockGemTransferData(inputType = TransactionInputType.Transfer(asset.toGem()), recipient = GemRecipient(address = "recipient"), value = BigInteger.ONE))
-        coEvery { confirmation.submit() } throws GemConfirmException.Broadcast("rejected")
-        viewModel.load()
-        advanceUntilIdle()
+        val viewModel = readyViewModel()
+        val sendFailed = ready.copy(revision = scripted.current.revision, phase = GemConfirmPhase.READY)
+        afterSubmit = sendFailed
+        scripted.outcome = GemSubmitOutcome.Failed(GemConfirmException.Broadcast("rejected"))
 
         viewModel.confirm { _, onSuccess -> onSuccess() }
         advanceUntilIdle()
 
         assertNotNull(viewModel.executeErrorText.value)
-        assertEquals(GemConfirmPhase.READY, viewModel.screen.value.phase)
-        assertEquals(GemConfirmAction.EXECUTE, viewModel.screen.value.action())
-        coVerify(exactly = 2) { confirmation.load() }
+        assertEquals(sendFailed, viewModel.snapshot.value)
 
         viewModel.dismissExecuteError()
         viewModel.confirm { _, onSuccess -> onSuccess() }
         advanceUntilIdle()
 
         assertNotNull(viewModel.executeErrorText.value)
-        coVerify(exactly = 2) { confirmation.submit() }
-        coVerify(exactly = 2) { confirmation.load() }
+        assertEquals(2, scripted.count<Call.Submit>())
+        assertEquals(2, scripted.count<Call.Load>())
     }
 
     @Test
-    fun aConfirmWaitingOnAuthStopsRefreshingAndCancelReturnsToALiveConfirm() = runTest(testDispatcher) {
-        val viewModel = viewModel(mockGemTransferData(inputType = TransactionInputType.Transfer(asset.toGem()), recipient = GemRecipient(address = "recipient"), value = BigInteger.ONE))
-        viewModel.load()
+    fun aCancelledSignerShowsNoError() = runTest(testDispatcher) {
+        val viewModel = readyViewModel()
+        afterSubmit = ready.copy(revision = scripted.current.revision)
+        scripted.outcome = GemSubmitOutcome.Cancelled
+
+        viewModel.confirm { _, onSuccess -> onSuccess() }
         advanceUntilIdle()
+
+        assertNull(viewModel.executeErrorText.value)
+        assertEquals(scripted.current, viewModel.snapshot.value)
+    }
+
+    @Test
+    fun aCancelledAuthenticationCancelsTheSend() = runTest(testDispatcher) {
+        val viewModel = readyViewModel()
 
         var cancelAuth: (() -> Unit)? = null
         viewModel.confirm { onCancel, _ ->
-            assertEquals(GemConfirmPhase.CONFIRMING, viewModel.screen.value.phase)
-            assertFalse(viewModel.screen.value.refreshes())
-            assertNull(viewModel.screen.value.action())
+            assertEquals(GemConfirmPhase.SENDING, viewModel.snapshot.value?.phase)
             cancelAuth = onCancel
         }
 
         checkNotNull(cancelAuth).invoke()
-        assertEquals(GemConfirmPhase.READY, viewModel.screen.value.phase)
-        assertTrue(viewModel.screen.value.refreshes())
-        assertEquals(GemConfirmAction.EXECUTE, viewModel.screen.value.action())
-        coVerify(exactly = 0) { confirmation.submit() }
+        assertEquals(listOf(Call.StartSend(2u), Call.CancelSend), scripted.calls.takeLast(2))
+        assertEquals(GemConfirmAction.EXECUTE, viewModel.snapshot.value?.action)
+        assertEquals(0, scripted.count<Call.Submit>())
     }
 
     @Test
     fun aConfirmedOrderShowsItsToastOnWhicheverScreenTheUserLandsOn() = runTest(testDispatcher) {
-        val viewModel = viewModel(perpetualTransfer)
-        coEvery { confirmation.submit() } returns GemSubmitResult.Sent(
-            hashes = listOf("0xhash"),
-            message = GemSubmitMessage.Confirmed(GemLocalizedText.PerpetualConfirmed(GemPerpetualConfirmedAction.Open(uniffi.gemstone.PerpetualDirection.LONG))),
+        val viewModel = readyViewModel()
+        scripted.outcome = GemSubmitOutcome.Done(
+            GemSubmitResult.Sent(
+                hashes = listOf("0xhash"),
+                message = GemSubmitMessage.Confirmed(GemLocalizedText.PerpetualConfirmed(GemPerpetualConfirmedAction.Open(uniffi.gemstone.PerpetualDirection.LONG))),
+            ),
         )
-        viewModel.load()
-        advanceUntilIdle()
+
         viewModel.confirm { _, onSuccess -> onSuccess() }
         advanceUntilIdle()
 
@@ -172,40 +200,18 @@ class ConfirmTransferViewModelRetryTest {
         assertEquals(R.drawable.ic_check_circle, toast.image)
     }
 
-    private fun viewModel(transfer: GemTransferData): ConfirmTransferViewModel {
-        every { confirmation.errorInfo(any()) } returns null
-        every { confirm.confirmService.confirmation(any(), transfer, any()) } returns confirmation
-        every { confirmation.screen() } returns mockGemConfirmScreen()
-        every { confirmation.header(any()) } returns mockGemConfirmHeader()
-        coEvery { confirmation.state() } returns
-            mockGemConfirmLoad(
-                transfer = mockGemTransferData(inputType = TransactionInputType.Transfer(asset.toGem()), recipient = GemRecipient(address = "recipient"), value = BigInteger.ONE),
-                sender = mockAccount(chain = asset.id.chain).toGem(),
-                feeAsset = asset.toGem(),
-                metadata = mockGemConfirmMetadata(assetBalance = mockGemAssetBalance(assetId = asset.id.toIdentifier(), isActive = true), feeAssetBalance = mockGemAssetBalance(assetId = asset.id.toIdentifier(), isActive = true)),
-                simulation = mockGemConfirmSimulationState(chain = asset.id.chain.string),
-            )
-        var calls = 0
-        coEvery { confirmation.load() } answers {
-            calls += 1
-            if (calls == 1) {
-                throw IllegalStateException("preload failed")
-            } else {
-                mockGemConfirmLoad(
-                    transfer = mockGemTransferData(inputType = TransactionInputType.Transfer(asset.toGem()), recipient = GemRecipient(address = "recipient"), value = BigInteger.ONE),
-                    sender = mockAccount(chain = asset.id.chain).toGem(),
-                    feeAsset = asset.toGem(),
-                    metadata = mockGemConfirmMetadata(assetBalance = mockGemAssetBalance(assetId = asset.id.toIdentifier(), isActive = true), feeAssetBalance = mockGemAssetBalance(assetId = asset.id.toIdentifier(), isActive = true)),
-                    simulation = mockGemConfirmSimulationState(chain = asset.id.chain.string),
-                    fee = mockGemConfirmFee(
-                        value = BigInteger.ONE,
-                        formatted = feeAmount(mockAsset(id = mockAssetId(chain = Chain.Ethereum), name = "Ethereum", symbol = "ETH", decimals = 18u).toGem(), BigInteger.ONE, null, Currency.USD.toGem()),
-                        selectedPriority = FeePriority.Normal.toGem(),
-                        amount = GemTransferAmountResult.Amount(TransferAmount(value = BigInteger.ONE, networkFee = BigInteger.ONE, isMaxAmount = false)),
-                    ),
-                )
-            }
-        }
+    private fun viewModel(): ConfirmTransferViewModel {
+        every { confirm.confirmService.confirmation(any(), transfer, any(), any()) } returns scripted
         return confirm.viewModel(transfer)
     }
+
+    private fun TestScope.readyViewModel(): ConfirmTransferViewModel {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.retryLoad()
+        advanceUntilIdle()
+        return viewModel
+    }
+
+    private fun ConfirmTransferViewModel.retryLoad() = confirm { _, _ -> fail("a failed load retries without authentication") }
 }

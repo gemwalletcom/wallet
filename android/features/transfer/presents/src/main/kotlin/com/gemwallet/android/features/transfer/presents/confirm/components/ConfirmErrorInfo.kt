@@ -16,9 +16,7 @@ import com.wallet.core.primitives.AssetId
 import uniffi.gemstone.GemConfirmErrorInfo
 
 @Composable
-internal fun ConfirmErrorInfo(
-    error: ConfirmErrorUIModel?,
-    onSelectError: (GemConfirmErrorInfo) -> Unit,
+internal fun ConfirmErrorSheets(
     acquireRequest: AcquireAssetRequest?,
     presentedSheet: InfoSheetEntity?,
     onDismissBottomSheetInfo: () -> Unit,
@@ -45,9 +43,10 @@ internal fun ConfirmErrorInfo(
     )
 
     InfoBottomSheet(item = presentedSheet, onClose = onDismissBottomSheetInfo)
+}
 
-    error ?: return
-
+@Composable
+internal fun ConfirmErrorItem(error: ConfirmErrorUIModel, onSelectError: (GemConfirmErrorInfo) -> Unit) {
     WarningItem(
         title = stringResource(R.string.errors_error_occurred),
         message = error.text,

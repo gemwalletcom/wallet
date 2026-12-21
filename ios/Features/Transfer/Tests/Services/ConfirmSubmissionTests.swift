@@ -1,9 +1,7 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
 import Foundation
-import enum Gemstone.GemConfirmError
 import enum Gemstone.GemListRow
-import enum Gemstone.GemSubmitResult
 import GemstonePrimitives
 import GemstonePrimitivesTestKit
 import GemstoneServices
@@ -19,69 +17,74 @@ import TransferTestKit
 @MainActor
 struct ConfirmSubmissionTests {
     @Test
-    func confirmReportsTheRequestedTransactionHash() async throws {
+    func confirmReportsTheRequestedTransactionHash() async {
         let reported = ReportedValues()
 
         let request = ConfirmTransferRequest.mock(delegate: { reported.append(try? $0.get()) })
-        _ = try await ConfirmTransferSceneViewModel.mock(
+        await ConfirmTransferSceneViewModel.mock(
             request: request,
-            execute: .success(.sent(hashes: ["hash-1", "hash-2"], message: nil)),
-        ).submit(request: request)
+            confirmation: GemConfirmationMock(outcome: .done(result: .sent(hashes: ["hash-1", "hash-2"], message: nil))),
+        ).submit()
 
         #expect(reported.values == ["hash-2"])
     }
 
     @Test
-    func confirmReportsSignedDataWithoutTracking() async throws {
+    func confirmReportsSignedDataWithoutTracking() async {
         let reported = ReportedValues()
 
         let request = ConfirmTransferRequest.mock(delegate: { reported.append(try? $0.get()) })
-        _ = try await ConfirmTransferSceneViewModel.mock(request: request, execute: .success(.signed(data: ["signed"], message: nil))).submit(request: request)
+        await ConfirmTransferSceneViewModel.mock(request: request, confirmation: GemConfirmationMock(outcome: .done(result: .signed(data: ["signed"], message: nil)))).submit()
 
         #expect(reported.values == ["signed"])
     }
 
     @Test
-    func partialBroadcastReportsNothingAndRethrows() async throws {
+    func partialBroadcastReportsNothingAndShowsTheError() async {
         let reported = ReportedValues()
+        let request = ConfirmTransferRequest.mock(delegate: { reported.append(try? $0.get()) })
+        let model = ConfirmTransferSceneViewModel.mock(
+            request: request,
+            confirmation: GemConfirmationMock(outcome: .partial(error: .PartialBroadcast(hashes: ["hash-1"], msg: "second leg failed"))),
+        )
 
-        await #expect(throws: GemConfirmError.self) {
-            let request = ConfirmTransferRequest.mock(delegate: { reported.append(try? $0.get()) })
-            _ = try await ConfirmTransferSceneViewModel.mock(
-                request: request,
-                execute: .failure(GemConfirmError.PartialBroadcast(hashes: ["hash-1"], msg: "second leg failed")),
-            ).submit(request: request)
-        }
+        await model.submit()
 
         #expect(reported.values.isEmpty)
+        #expect(model.isPresentingAlertMessage != nil)
     }
 
     @Test
-    func simulationStateKeepsPrimaryAndSecondaryFieldsApart() async {
+    func cancelledSignerShowsNothing() async {
+        let model = ConfirmTransferSceneViewModel.mock(confirmation: GemConfirmationMock(outcome: .cancelled))
+
+        await model.submit()
+
+        #expect(model.isPresentingAlertMessage == nil)
+    }
+
+    @Test
+    func simulationStateKeepsPrimaryAndSecondaryFieldsApart() {
         let primary = GemListRow.field(title: .rowTitle(title: .contract), value: .text(text: "0x1"))
-        let model = ConfirmTransferSceneViewModel.mock(load: .success(.mock(
-            simulation: .mock(simulation: .mock(primaryFields: [primary])),
+        let model = ConfirmTransferSceneViewModel.mock(confirmation: GemConfirmationMock(current: .mock(
+            viewState: .mock(sections: [.payload(primary: [primary], secondary: [])]),
         )))
-        await model.load()
 
-        #expect(model.primaryPayloadFields.count == 1)
-        #expect(model.primaryPayloadFields == [primary])
-        #expect(model.secondaryPayloadFields.isEmpty)
+        #expect(model.sections.first?.values == [.payload(primary: [primary], secondary: [])])
     }
 
     @Test
-    func simulationStateMapsBalanceChanges() async {
+    func simulationStateMapsBalanceChanges() {
         let change = GemListRow.assetChange(
             name: "Tether",
             icon: .mock(),
             amount: .mock(value: 1, unit: .currency(code: "USD"), display: .number(precision: .fraction(min: 2, max: 2)), notation: .signed, tone: .plain, rounding: .toNearest),
         )
-        let model = ConfirmTransferSceneViewModel.mock(load: .success(.mock(
-            simulation: .mock(simulation: .mock(balanceChanges: [change])),
+        let model = ConfirmTransferSceneViewModel.mock(confirmation: GemConfirmationMock(current: .mock(
+            viewState: .mock(sections: [.balanceChanges(rows: [change])]),
         )))
-        await model.load()
 
-        #expect(model.viewState.sections.contains(.balanceChanges(rows: [change])))
+        #expect(model.sections.first?.values == [.balanceChange(0, change)])
     }
 }
 

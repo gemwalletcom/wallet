@@ -33,8 +33,6 @@ ALLOWED = {
     "GemKeystore.export_recovery_phrase": "VM181",
     "GemKeystore.keystore_id": "VM181",
     "GemConfirmation.row_contents": DOUBLE,
-    "GemConfirmScreen.fee_value": DOUBLE,
-    "GemConfirmScreen.presents_sheet": DOUBLE,
     "confirm_error_info": DOUBLE,
     "delegation_list_rows": DOUBLE,
     "fee_amount": DOUBLE,

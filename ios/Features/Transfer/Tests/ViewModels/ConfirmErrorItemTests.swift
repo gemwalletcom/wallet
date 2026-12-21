@@ -2,10 +2,10 @@
 
 import struct Gemstone.GemBalanceRequirement
 import enum Gemstone.GemConfirmError
-import struct Gemstone.GemConfirmFailure
-import struct Gemstone.GemConfirmFee
+import enum Gemstone.GemConfirmSection
 import GemstonePrimitives
 import GemstonePrimitivesTestKit
+import GemstoneServicesTestKit
 import Localization
 @testable import Primitives
 import PrimitivesTestKit
@@ -18,10 +18,9 @@ struct ConfirmErrorItemTests {
     @Test
     func loadFailureFillsTheList() {
         let error = GemConfirmError.Load(msg: "test error")
-        let state = ConfirmTransferState.mock(screen: .mock(phase: .failed, failure: GemConfirmFailure(stage: .load, error: error)))
-        let item = errorItem(state)
+        let item = errorItem([.error(error: error, info: nil)])
 
-        guard case let .error(title, errorValue, onInfoAction) = item else {
+        guard case let .error(title, errorValue, onInfoAction)? = item else {
             Issue.record("Expected .error")
             return
         }
@@ -31,44 +30,19 @@ struct ConfirmErrorItemTests {
     }
 
     @Test
-    func submitFailureStaysOutOfTheList() {
-        let failure = GemConfirmFailure(stage: .execute, error: .Broadcast(msg: "rejected"))
-        let state = ConfirmTransferState.mock(load: .mock(fee: .mock()), screen: .mock(phase: .failed, failure: failure))
-        let item = errorItem(state)
-
-        guard case .empty = item else {
-            Issue.record("Expected .empty")
-            return
-        }
-    }
-
-    @Test
     func transferFailure() {
         let error = GemConfirmError.InsufficientBalance(asset: Asset.mock().toGem(), requirement: GemBalanceRequirement(required: 1, available: 0, shortfall: 1))
-        let fee = GemConfirmFee.mock(amount: .error(error: error))
-        let state = ConfirmTransferState.mock(load: .mock(fee: fee), screen: .mock(phase: .ready, failure: GemConfirmFailure(stage: .load, error: error)))
-        let item = errorItem(state)
+        let item = errorItem([.error(error: error, info: GemConfirmationMock().errorInfo(error: error))])
 
-        guard case let .error(_, _, onInfoAction) = item else {
+        guard case let .error(_, _, onInfoAction)? = item else {
             Issue.record("Expected .error")
             return
         }
         #expect(onInfoAction != nil)
     }
 
-    @Test
-    func loaded() {
-        let state = ConfirmTransferState.mock(load: .mock(fee: .mock()), screen: .mock(phase: .ready))
-        let item = errorItem(state)
-        guard case .empty = item else {
-            Issue.record("Expected .empty")
-            return
-        }
-    }
-
-    private func errorItem(_ state: ConfirmTransferState) -> ConfirmTransferItemModel {
-        let model = ConfirmTransferSceneViewModel.mock()
-        model.state = state
-        return model.itemModel(for: .error)
+    private func errorItem(_ sections: [GemConfirmSection]) -> ConfirmTransferItemModel? {
+        let model = ConfirmTransferSceneViewModel.mock(confirmation: GemConfirmationMock(current: .mock(viewState: .mock(sections: sections))))
+        return model.sections.first?.values.first.map(model.itemModel)
     }
 }

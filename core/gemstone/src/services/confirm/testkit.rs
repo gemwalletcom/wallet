@@ -9,7 +9,8 @@ use primitives::{ApplicationMetadata, Asset, AssetId, Chain, PlatformStore, Simu
 
 use super::GemConfirmError;
 use super::{
-    GemConfirmData, GemConfirmFee, GemConfirmFeeSelection, GemConfirmInput, GemConfirmLoad, GemConfirmMetadata, GemConfirmService, GemConfirmSimulationState, GemConfirmTransferService, GemFeeAsset, GemTransferAmountResult, SendInput,
+    ConfirmPhase, ConfirmRequest, ConfirmSession, ConfirmState, GemConfirmData, GemConfirmFee, GemConfirmFeeSelection, GemConfirmInput, GemConfirmLoad, GemConfirmLoadOptions, GemConfirmMetadata, GemConfirmService,
+    GemConfirmSimulationState, GemConfirmTransferService, GemFeeAsset, GemSubmitResult, GemTransferAmountResult, PreparedSend, SendInput,
 };
 use crate::api::{GemApiClient, GemDeviceApiClient, GemStaticApiClient};
 use crate::gateway::GemGateway;
@@ -322,6 +323,108 @@ impl GemConfirmLoad {
             simulation: GemConfirmSimulationState::mock(),
             address_name: None,
             fee: None,
+        }
+    }
+}
+
+impl ConfirmRequest {
+    pub fn mock() -> Self {
+        ConfirmRequest {
+            id: 1,
+            options: GemConfirmLoadOptions {
+                fee_selection: GemConfirmFeeSelection::Priority { priority: FeePriority::Normal },
+                fee_asset_id: None,
+                asset_id: None,
+            },
+        }
+    }
+}
+
+impl ConfirmSession {
+    pub fn mock(phase: ConfirmPhase) -> Self {
+        ConfirmSession {
+            request: ConfirmRequest::mock(),
+            phase,
+            transfer: GemTransferData::mock(TransactionInputType::Transfer { asset: Asset::mock_eth() }),
+            state: None,
+            shown_sheet: None,
+        }
+    }
+}
+
+pub trait ConfirmSteps {
+    fn with(&self, step: impl FnOnce(&mut ConfirmSession)) -> ConfirmSession;
+
+    fn reloaded(&self) -> ConfirmSession {
+        self.with(ConfirmSession::on_reload)
+    }
+
+    fn refreshed(&self) -> ConfirmSession {
+        self.with(ConfirmSession::on_refresh)
+    }
+
+    fn fee(&self, priority: FeePriority) -> ConfirmSession {
+        self.with(|session| session.on_fee_selection(GemConfirmFeeSelection::Priority { priority }))
+    }
+
+    fn fee_asset(&self, asset_id: AssetId) -> ConfirmSession {
+        self.with(|session| session.on_fee_asset(asset_id))
+    }
+
+    fn paid_with(&self, asset_id: AssetId) -> ConfirmSession {
+        self.with(|session| session.on_payment_asset(asset_id))
+    }
+
+    fn sheet_acknowledged(&self) -> ConfirmSession {
+        self.with(|session| session.on_sheet_shown(session.request.id))
+    }
+
+    fn tapped(&self) -> ConfirmSession {
+        self.with(|session| {
+            session.on_send_started(session.request.id);
+        })
+    }
+
+    fn submitted(&self) -> ConfirmSession {
+        self.with(|session| {
+            session.on_submit();
+        })
+    }
+
+    fn cancelled(&self) -> ConfirmSession {
+        self.with(ConfirmSession::on_send_cancelled)
+    }
+
+    fn send_result(&self, result: Result<GemSubmitResult, GemConfirmError>) -> ConfirmSession {
+        self.with(|session| {
+            session.on_submitted(result);
+        })
+    }
+}
+
+impl ConfirmSteps for ConfirmSession {
+    fn with(&self, step: impl FnOnce(&mut ConfirmSession)) -> ConfirmSession {
+        let mut session = self.clone();
+        step(&mut session);
+        session
+    }
+}
+
+impl ConfirmState {
+    pub fn mock(load: GemConfirmLoad) -> Self {
+        let prepared = load.fee.as_ref().map(|_| PreparedSend {
+            confirm_data: GemConfirmData::mock(Chain::Ethereum, TransactionInputType::Transfer { asset: Asset::mock_eth() }),
+            swap: None,
+        });
+        ConfirmState { load, prepared }
+    }
+}
+
+impl GemConfirmLoad {
+    pub fn mock_with_fee() -> Self {
+        GemConfirmLoad {
+            fee: Some(GemConfirmFee::mock(GemTransferAmountResult::mock())),
+            ..GemConfirmLoad::mock()
         }
     }
 }

@@ -273,15 +273,18 @@ mocks:
   - GemChart
   - GemChartBounds
   - GemChartData
+  - GemConfirmButton
   - GemConfirmFee
   - GemConfirmFeeRow
   - GemConfirmFeeSelection
   - GemConfirmHeader
   - GemConfirmLoad
   - GemConfirmMetadata
-  - GemConfirmScreen
+  - GemConfirmPhase
   - GemConfirmSimulation
   - GemConfirmSimulationState
+  - GemConfirmSnapshot
+  - GemConfirmViewState
   - GemConnectionRow
   - GemContactAddressSession
   - GemContactScannedAddress

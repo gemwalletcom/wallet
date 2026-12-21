@@ -54,7 +54,7 @@ public extension ViewModelFactory {
                 delegate: confirmTransferDelegate,
             ),
             wallet: wallet,
-            confirmation: confirmTransferService.confirmation(wallet: wallet.toGem(), transfer: data, simulation: simulation),
+            confirmation: confirmTransferService.confirmation(wallet: wallet.toGem(), transfer: data, simulation: simulation, format: NumberInput.format()),
             onComplete: { [toastPresenter] result in
                 Task { toastPresenter.present(.transfer(result)) }
                 onComplete?()

@@ -3,7 +3,7 @@ use std::str::FromStr;
 use number_formatter::{BigNumberFormatter, ValueStyle};
 use primitives::{Asset, AssetPrice, Currency, DateTime, PerpetualProvider, SimulationResult, TransactionInputType};
 
-use super::model::{GemConfirmLoad, GemConfirmPhase, GemConfirmScreen, GemSimulationValue, GemTransferAmountResult};
+use super::model::{ConfirmSession, GemConfirmLoad, GemSimulationValue, GemTransferAmountResult};
 use super::rules;
 use crate::config::image::GemImage;
 use crate::models::custom_types::{GemBigInt, GemBigUint};
@@ -11,7 +11,7 @@ use crate::perpetual::GemPerpetual;
 use crate::services::assets::icon::asset_icon;
 use crate::services::assets::model::GemValueHeader;
 use crate::services::localization::GemLocalizedText;
-use crate::services::transactions::model::{GemAmountSign, GemTransactionAmount, GemTransactionHeader, GemTransactionHeaderKind};
+use crate::services::transactions::model::{GemAmountSign, GemTransactionAmount, GemTransactionHeader};
 use crate::services::transactions::rules::header_amount;
 use crate::services::transfer::model::GemTransferData;
 
@@ -21,10 +21,10 @@ pub struct GemConfirmHeader {
     pub is_reserved: bool,
 }
 
-pub fn header(transfer: &GemTransferData, requested: Option<&SimulationResult>, load: Option<&GemConfirmLoad>, currency: Currency, screen: &GemConfirmScreen) -> GemConfirmHeader {
+pub(super) fn header(session: &ConfirmSession, requested: Option<&SimulationResult>, currency: Currency) -> GemConfirmHeader {
     GemConfirmHeader {
-        is_reserved: screen.phase == GemConfirmPhase::Loading && is_amountless_payment(transfer),
-        header: confirm_header(transfer, requested, load, currency),
+        is_reserved: session.is_loading() && is_amountless_payment(&session.transfer),
+        header: confirm_header(&session.transfer, requested, session.load(), currency),
     }
 }
 
@@ -32,51 +32,55 @@ fn confirm_header(transfer: &GemTransferData, requested: Option<&SimulationResul
     if let Some(value) = load.and_then(|load| load.simulation.simulation.as_ref()).and_then(|simulation| simulation.header.clone()) {
         return GemTransactionHeader::Value { header: value.header };
     }
-    if let TransactionInputType::TokenApprove { asset, approval_data } = &transfer.input_type {
-        return GemTransactionHeader::Value {
+    let prices = load.map(|load| load.metadata.prices.as_slice()).unwrap_or_default();
+    let amount = |shows_fiat: bool| GemTransactionHeader::amount(header_amount(amount(transfer, load, prices, &currency), ValueStyle::Medium, &currency, shows_fiat));
+    match &transfer.input_type {
+        TransactionInputType::Transfer { .. }
+        | TransactionInputType::Deposit { .. }
+        | TransactionInputType::Withdrawal { .. }
+        | TransactionInputType::Stake { .. }
+        | TransactionInputType::Earn { .. }
+        | TransactionInputType::Payment { .. } => amount(true),
+        TransactionInputType::Generic { .. } => match requested.and_then(|result| result.valid_header()) {
+            Some(header) => GemTransactionHeader::Value {
+                header: GemValueHeader::asset(asset_icon(&header.asset_id), GemLocalizedText::Text { text: String::new() }, None),
+            },
+            None => amount(true),
+        },
+        TransactionInputType::Account { .. } => amount(false),
+        TransactionInputType::Swap { from_asset, to_asset, swap_data } => GemTransactionHeader::Swap {
+            from: header_amount(leg(from_asset.clone(), sent_value(load).unwrap_or_else(|| swap_data.quote.from_value.clone()), prices), ValueStyle::Auto, &currency, true),
+            to: header_amount(leg(to_asset.clone(), swap_data.quote.to_value.clone(), prices), ValueStyle::Auto, &currency, true),
+        },
+        TransactionInputType::TransferNft { nft_asset, .. } => GemTransactionHeader::Nft {
+            image_url: GemImage::NftAsset { asset_id: nft_asset.id.to_string() }.url(),
+            name: Some(nft_asset.name.clone()),
+        },
+        TransactionInputType::Perpetual { .. } => GemTransactionHeader::symbol(&header_asset(transfer)),
+        TransactionInputType::TokenApprove { asset, approval_data } => GemTransactionHeader::Value {
             header: GemSimulationValue::new(asset.clone(), rules::approval_value_from(Some(&approval_data.value), approval_data.is_unlimited)).header,
-        };
+        },
     }
-    if let (TransactionInputType::Generic { .. }, Some(header)) = (&transfer.input_type, requested.and_then(|result| result.valid_header())) {
-        return GemTransactionHeader::Value {
-            header: GemValueHeader::asset(asset_icon(&header.asset_id), GemLocalizedText::Text { text: String::new() }, None),
-        };
-    }
-    transaction_header(transfer, load, currency)
 }
 
 fn is_amountless_payment(transfer: &GemTransferData) -> bool {
-    matches!(transfer.input_type, TransactionInputType::Payment { .. }) && transfer.value == GemBigInt::ZERO
-}
-
-fn transaction_header(transfer: &GemTransferData, load: Option<&GemConfirmLoad>, currency: Currency) -> GemTransactionHeader {
-    let prices = load.map(|load| load.metadata.prices.as_slice()).unwrap_or_default();
-    let amount = |shows_fiat: bool| GemTransactionHeader::amount(header_amount(amount(transfer, load, prices, &currency), ValueStyle::Medium, &currency, shows_fiat));
-    match transfer.header_kind() {
-        GemTransactionHeaderKind::Amount { shows_fiat } => amount(shows_fiat),
-        GemTransactionHeaderKind::Swap => match &transfer.input_type {
-            TransactionInputType::Swap { from_asset, to_asset, swap_data } => GemTransactionHeader::Swap {
-                from: header_amount(leg(from_asset.clone(), sent_value(load).unwrap_or_else(|| swap_data.quote.from_value.clone()), prices), ValueStyle::Auto, &currency, true),
-                to: header_amount(leg(to_asset.clone(), swap_data.quote.to_value.clone(), prices), ValueStyle::Auto, &currency, true),
-            },
-            _ => amount(true),
-        },
-        GemTransactionHeaderKind::Nft => match &transfer.input_type {
-            TransactionInputType::TransferNft { nft_asset, .. } => GemTransactionHeader::Nft {
-                image_url: GemImage::NftAsset { asset_id: nft_asset.id.to_string() }.url(),
-                name: Some(nft_asset.name.clone()),
-            },
-            _ => amount(false),
-        },
-        GemTransactionHeaderKind::Symbol => GemTransactionHeader::symbol(&header_asset(transfer)),
-        GemTransactionHeaderKind::AssetImage => GemTransactionHeader::asset_image(&header_asset(transfer)),
-    }
+    transfer.input_type.get_payment_invoice().is_some() && transfer.value == GemBigInt::ZERO
 }
 
 fn header_asset(transfer: &GemTransferData) -> Asset {
     match &transfer.input_type {
         TransactionInputType::Withdrawal { .. } => GemPerpetual::new(PerpetualProvider::Hypercore).deposit_asset(),
-        _ => transfer.input_type.get_asset().clone(),
+        TransactionInputType::Transfer { .. }
+        | TransactionInputType::Deposit { .. }
+        | TransactionInputType::Stake { .. }
+        | TransactionInputType::Earn { .. }
+        | TransactionInputType::Generic { .. }
+        | TransactionInputType::Payment { .. }
+        | TransactionInputType::Account { .. }
+        | TransactionInputType::Swap { .. }
+        | TransactionInputType::TransferNft { .. }
+        | TransactionInputType::Perpetual { .. }
+        | TransactionInputType::TokenApprove { .. } => transfer.input_type.get_asset().clone(),
     }
 }
 
@@ -84,10 +88,9 @@ fn amount(transfer: &GemTransferData, load: Option<&GemConfirmLoad>, prices: &[A
     let asset = header_asset(transfer);
     let value = match load.and_then(|load| load.fee.as_ref()).map(|fee| &fee.amount) {
         Some(GemTransferAmountResult::Amount { amount }) => amount.value.to_biguint().unwrap_or_default(),
-        _ => transfer.value.to_biguint().unwrap_or_default(),
+        Some(GemTransferAmountResult::Error { .. }) | None => transfer.value.to_biguint().unwrap_or_default(),
     };
-    if let TransactionInputType::Payment { invoice, .. } = &transfer.input_type
-        && let Some(price) = &invoice.price
+    if let Some(price) = transfer.input_type.get_payment_invoice().and_then(|invoice| invoice.price.as_ref())
         && Currency::from_str(&price.currency).is_ok_and(|price_currency| price_currency == *currency)
         && value != GemBigUint::ZERO
     {
@@ -122,7 +125,7 @@ mod tests {
     use primitives::{ApprovalData, AssetId, Chain, NFTAsset, PaymentInvoice, PerpetualConfirmData, PerpetualDirection, PerpetualType, TransferDataExtra};
 
     use super::super::error::GemConfirmError;
-    use super::super::model::GemApprovalValue;
+    use super::super::model::{ConfirmPhase, ConfirmState, GemApprovalValue};
     use crate::formatted_number::{GemFormattedNumber, GemNumberDisplay, GemNumberNotation, GemNumberRounding, GemNumberUnit, GemValueTone};
     use crate::precision::GemPrecision;
     use crate::services::assets::model::{GemRowText, GemValueHeaderIcon};
@@ -133,11 +136,17 @@ mod tests {
         GemTransferData::mock(input_type)
     }
 
-    fn ready() -> GemConfirmScreen {
-        GemConfirmScreen {
-            phase: GemConfirmPhase::Ready,
-            ..GemConfirmScreen::initial(None)
-        }
+    fn shown_header(transfer: &GemTransferData, requested: Option<&SimulationResult>, load: Option<&GemConfirmLoad>, currency: Currency, session: &ConfirmSession) -> GemConfirmHeader {
+        let shown = ConfirmSession {
+            transfer: transfer.clone(),
+            state: load.cloned().map(ConfirmState::preloaded),
+            ..session.clone()
+        };
+        header(&shown, requested, currency)
+    }
+
+    fn ready() -> ConfirmSession {
+        ConfirmSession::mock(ConfirmPhase::Ready { send_error: None })
     }
 
     fn amount_header(header: GemConfirmHeader) -> GemValueHeader {
@@ -150,7 +159,7 @@ mod tests {
     #[test]
     fn test_a_token_approval_shows_the_asset_and_what_it_approves() {
         let asset = Asset::mock();
-        let unlimited = header(
+        let unlimited = shown_header(
             &transfer(TransactionInputType::TokenApprove {
                 asset: asset.clone(),
                 approval_data: ApprovalData {
@@ -177,7 +186,7 @@ mod tests {
 
     #[test]
     fn test_a_withdrawal_shows_the_asset_it_moves_rather_than_the_one_it_is_priced_in() {
-        let header = amount_header(header(&transfer(TransactionInputType::Withdrawal { asset: Asset::mock() }), None, None, Currency::USD, &ready()));
+        let header = amount_header(shown_header(&transfer(TransactionInputType::Withdrawal { asset: Asset::mock() }), None, None, Currency::USD, &ready()));
 
         assert_eq!(
             header.icon,
@@ -194,7 +203,7 @@ mod tests {
             symbol: "BTC".to_string(),
             ..Asset::from_chain(Chain::HyperCore)
         };
-        let header = header(
+        let header = shown_header(
             &transfer(TransactionInputType::Perpetual {
                 asset: market.clone(),
                 perpetual_type: PerpetualType::Open {
@@ -224,7 +233,7 @@ mod tests {
         };
 
         assert_eq!(
-            header(
+            shown_header(
                 &transfer(TransactionInputType::Generic {
                     asset: asset.clone(),
                     metadata: primitives::ApplicationMetadata::mock(),
@@ -259,7 +268,7 @@ mod tests {
         let simulation = SimulationResult::new(vec![], vec![]);
 
         assert_eq!(
-            amount_header(header(&request, Some(&simulation), None, Currency::USD, &ready())).title,
+            amount_header(shown_header(&request, Some(&simulation), None, Currency::USD, &ready())).title,
             GemLocalizedText::Number {
                 number: GemFormattedNumber::asset_amount(&150_000u32.into(), &asset, ValueStyle::Medium)
             },
@@ -275,7 +284,7 @@ mod tests {
         };
 
         assert_eq!(
-            amount_header(header(&sent, None, None, Currency::USD, &ready())).title,
+            amount_header(shown_header(&sent, None, None, Currency::USD, &ready())).title,
             GemLocalizedText::Number {
                 number: GemFormattedNumber::asset_amount(&150_000u32.into(), &Asset::mock(), ValueStyle::Medium)
             },
@@ -291,7 +300,7 @@ mod tests {
         };
 
         assert_eq!(
-            amount_header(header(&payment, None, None, Currency::USD, &ready())).title,
+            amount_header(shown_header(&payment, None, None, Currency::USD, &ready())).title,
             GemLocalizedText::Number {
                 number: GemFormattedNumber {
                     value: 12.345678,
@@ -329,7 +338,7 @@ mod tests {
             })),
             ..GemConfirmLoad::mock()
         };
-        let from = |load: Option<&GemConfirmLoad>| match header(&deposit, None, load, Currency::USD, &ready()).header {
+        let from = |load: Option<&GemConfirmLoad>| match shown_header(&deposit, None, load, Currency::USD, &ready()).header {
             GemTransactionHeader::Swap { from, .. } => from.amount,
             other => panic!("expected a swap header, got {other:?}"),
         };
@@ -342,7 +351,7 @@ mod tests {
     #[test]
     fn test_an_nft_transfer_carries_its_collectible_rather_than_an_amount() {
         let nft = NFTAsset::mock();
-        let header = header(
+        let header = shown_header(
             &transfer(TransactionInputType::TransferNft {
                 asset: Asset::mock(),
                 nft_asset: nft.clone(),
@@ -381,13 +390,17 @@ mod tests {
         let Some(GemRowText {
             text: GemLocalizedText::Number { number: fiat },
             ..
-        }) = amount_header(header(&payment, None, None, Currency::USD, &ready())).subtitle
+        }) = amount_header(shown_header(&payment, None, None, Currency::USD, &ready())).subtitle
         else {
             panic!("a payment reads as an amount with its fiat");
         };
         assert!((fiat.value - 0.1).abs() < 1e-9, "the fiat is the invoice price, not the market price: {}", fiat.value);
 
-        assert_eq!(amount_header(header(&payment, None, None, Currency::EUR, &ready())).subtitle, None, "another wallet currency falls back to the market price");
+        assert_eq!(
+            amount_header(shown_header(&payment, None, None, Currency::EUR, &ready())).subtitle,
+            None,
+            "another wallet currency falls back to the market price"
+        );
     }
 
     #[test]
@@ -400,16 +413,25 @@ mod tests {
                 extra: TransferDataExtra::mock(),
             })
         };
-        let loading = GemConfirmScreen::initial(None);
+        let loading = ConfirmSession::mock(ConfirmPhase::Loading);
 
-        assert!(header(&payment, None, None, Currency::USD, &loading).is_reserved);
-        assert!(!header(&payment, None, None, Currency::USD, &ready()).is_reserved);
+        assert!(shown_header(&payment, None, None, Currency::USD, &loading).is_reserved);
+        assert!(!shown_header(&payment, None, None, Currency::USD, &ready()).is_reserved);
         assert!(
-            !header(&payment, None, None, Currency::USD, &loading.on_load_failed(GemConfirmError::Load { msg: "offline".into() })).is_reserved,
+            !shown_header(
+                &payment,
+                None,
+                None,
+                Currency::USD,
+                &ConfirmSession::mock(ConfirmPhase::Failed {
+                    error: GemConfirmError::Load { msg: "offline".into() }
+                })
+            )
+            .is_reserved,
             "a failed load shows the head"
         );
         assert!(
-            !header(&transfer(TransactionInputType::Transfer { asset: Asset::mock() }), None, None, Currency::USD, &loading).is_reserved,
+            !shown_header(&transfer(TransactionInputType::Transfer { asset: Asset::mock() }), None, None, Currency::USD, &loading).is_reserved,
             "only an amountless payment waits"
         );
     }

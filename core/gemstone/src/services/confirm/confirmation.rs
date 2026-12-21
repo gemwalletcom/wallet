@@ -1,15 +1,14 @@
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
-use primitives::{AddressName, AssetId, ChainAddress, PaymentVerification, PerpetualType, SimulationResult, TransactionInputType, Wallet};
+use primitives::{AssetId, ChainAddress, PaymentLink, PaymentVerification, PerpetualType, SimulationResult, TransactionInputType, Wallet};
 
 use super::error::GemConfirmErrorInfo;
-use super::header::{self, GemConfirmHeader};
-use super::rules::{asset_pick_needs_reload, preload_simulation};
+use super::header;
+use super::rules::preload_simulation;
 use super::{
-    ConfirmState, ConfirmSwapQuote, GemConfirmDetails, GemConfirmError, GemConfirmFeeLoad, GemConfirmFeeRow, GemConfirmFeeSelection, GemConfirmInput, GemConfirmLoad, GemConfirmLoadOptions, GemConfirmRowContent, GemConfirmRowLink,
-    GemConfirmScreen, GemConfirmStage, GemConfirmTransferService, GemConfirmViewState, GemNetworkFeeScreen, GemSubmitResult, GemTransferAmountResult, SendInput,
+    ConfirmRequest, ConfirmSession, ConfirmState, ConfirmSwapQuote, GemConfirmDetails, GemConfirmError, GemConfirmFeeLoad, GemConfirmFeeRow, GemConfirmFeeSelection, GemConfirmInput, GemConfirmLoad, GemConfirmLoadOptions, GemConfirmRowLink,
+    GemConfirmSnapshot, GemConfirmTransferService, GemConfirmViewState, GemSubmitOutcome, GemSubmitResult, SendInput, SendPlan,
 };
 use crate::models::list::GemListRow;
 use crate::payment::GemPaymentLoad;
@@ -25,63 +24,50 @@ use crate::services::wallet::GemKeystoreAuthentication;
 pub struct GemConfirmation {
     service: Arc<GemConfirmTransferService>,
     wallet: Wallet,
-    transfer: Mutex<GemTransferData>,
-    options: Mutex<GemConfirmLoadOptions>,
     simulation: Option<SimulationResult>,
-    state: Mutex<Option<ConfirmState>>,
-    latest_load: AtomicU64,
+    format: GemNumberFormat,
+    session: Mutex<ConfirmSession>,
     created_at: Instant,
     authentication: GemKeystoreAuthentication,
 }
 
 impl GemConfirmation {
-    pub(super) fn new(service: Arc<GemConfirmTransferService>, wallet: Wallet, transfer: GemTransferData, simulation: Option<SimulationResult>) -> Self {
+    pub(super) fn new(service: Arc<GemConfirmTransferService>, wallet: Wallet, transfer: GemTransferData, simulation: Option<SimulationResult>, format: GemNumberFormat) -> Self {
         Self {
             authentication: service.authentication(),
             service,
             wallet,
-            options: Mutex::new(GemConfirmLoadOptions::initial(&transfer)),
-            transfer: Mutex::new(transfer),
             simulation,
-            state: Mutex::new(None),
-            latest_load: AtomicU64::new(0),
+            format,
+            session: Mutex::new(ConfirmSession::new(&transfer)),
             created_at: Instant::now(),
         }
     }
 
-    fn stored(&self) -> MutexGuard<'_, Option<ConfirmState>> {
-        self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    fn session(&self) -> MutexGuard<'_, ConfirmSession> {
+        self.session.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    fn options(&self) -> MutexGuard<'_, GemConfirmLoadOptions> {
-        self.options.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
-
-    fn update_options(&self, update: impl FnOnce(&GemConfirmLoadOptions) -> GemConfirmLoadOptions) -> bool {
-        let mut options = self.options();
-        let updated = update(&options);
-        let changed = updated != *options;
-        *options = updated;
-        changed
-    }
-
-    fn store_latest(&self, load: u64, result: Result<ConfirmState, GemConfirmError>) -> Result<GemConfirmLoad, GemConfirmError> {
-        let mut stored = self.stored();
-        if self.latest_load.load(Ordering::SeqCst) != load {
-            return Err(GemConfirmError::Cancelled);
+    async fn load_payment(&self, request: ConfirmRequest, link: PaymentLink, asset_id: AssetId) {
+        let transfer = match self.payment_transfer(&link, asset_id).await {
+            Ok(transfer) => transfer,
+            Err(error) => return self.session().on_load_failed(request.id, error),
+        };
+        let result = Box::pin(self.load_screen(transfer.clone(), None, None, &request)).await;
+        let mut session = self.session();
+        match result {
+            Ok((request, state)) => session.on_loaded(request, *state),
+            Err(error) => session.on_payment_failed(request.id, transfer, error),
         }
-        let state = result?;
-        let loaded = state.load.clone();
-        *self.transfer.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = loaded.transfer.clone();
-        *stored = Some(state);
-        Ok(loaded)
     }
 
-    async fn load_screen(&self, options: &GemConfirmLoadOptions) -> Result<ConfirmState, GemConfirmError> {
+    async fn load_screen(&self, transfer: GemTransferData, held: Option<GemConfirmLoad>, quote: Option<ConfirmSwapQuote>, request: &ConfirmRequest) -> Result<(ConfirmRequest, Box<ConfirmState>), GemConfirmError> {
+        if transfer.verification().is_some() {
+            return Box::pin(self.verification_screen(transfer, held, request)).await;
+        }
         let now = Instant::now();
-        let transfer = self.transfer();
-        let held = self.stored().as_ref().and_then(|state| state.swap.clone()).or_else(|| ConfirmSwapQuote::initial(&transfer, self.created_at));
-        let (transfer, swap) = Box::pin(self.service.refreshed_swap(&self.wallet, transfer, held, now)).await?;
+        let quote = quote.or_else(|| ConfirmSwapQuote::initial(&transfer, self.created_at));
+        let (transfer, swap) = Box::pin(self.service.refreshed_swap(&self.wallet, transfer, quote, now)).await?;
         let input = self.service.confirm_input(self.wallet.clone(), transfer)?;
         let requested = async {
             match &self.simulation {
@@ -89,18 +75,15 @@ impl GemConfirmation {
                 None => None,
             }
         };
-        let (screen, fee, requested) = futures::join!(Box::pin(self.state()), Box::pin(self.load_fee(&input, options)), Box::pin(requested));
+        let (screen, fee, requested) = futures::join!(Box::pin(self.shown_load(input.transfer.clone(), held)), Box::pin(self.load_fee(&input, &request.options)), Box::pin(requested));
         let (screen, fee) = (screen?, fee?);
-        let held = options.with_held_fee_asset(&fee.fee_asset.id, &screen.fee_assets);
-        let fee = match held == *options {
+        let options = request.options.with_held_fee_asset(&fee.fee_asset.id, &screen.fee_assets);
+        let fee = match options == request.options {
             true => fee,
-            false => {
-                self.update_options(|current| current.with_held_fee_asset(&fee.fee_asset.id, &screen.fee_assets));
-                Box::pin(self.load_fee(&input, &held)).await?
-            }
+            false => Box::pin(self.load_fee(&input, &options)).await?,
         };
         let (fee, swap) = match Box::pin(self.service.fitted_max_swap(&self.wallet, &fee, swap.clone(), now)).await? {
-            Some((transfer, swap)) => (Box::pin(self.load_fee(&GemConfirmInput { transfer, ..input }, &held)).await?, swap),
+            Some((transfer, swap)) => (Box::pin(self.load_fee(&GemConfirmInput { transfer, ..input }, &options)).await?, swap),
             None => (fee, swap),
         };
         let requested = requested.transpose()?;
@@ -108,16 +91,45 @@ impl GemConfirmation {
             transfer: fee.confirm_data.input.transfer.clone(),
             ..screen
         };
-        Ok(screen.with_fee(fee, requested, swap))
+        Ok((ConfirmRequest { id: request.id, options }, Box::new(screen.with_fee(fee, requested, swap))))
     }
 
-    fn row_contents(&self, address_name: Option<AddressName>) -> Vec<GemConfirmRowContent> {
-        self.service.row_contents(self.transfer(), self.wallet.clone(), address_name)
+    async fn verification_screen(&self, transfer: GemTransferData, held: Option<GemConfirmLoad>, request: &ConfirmRequest) -> Result<(ConfirmRequest, Box<ConfirmState>), GemConfirmError> {
+        Ok((request.clone(), Box::new(ConfirmState::preloaded(Box::pin(self.shown_load(transfer, held)).await?))))
     }
 
-    fn simulation_warnings(&self, state: Option<&ConfirmState>) -> Vec<GemListRow> {
-        match state {
-            Some(state) => state.load.simulation.warnings.clone(),
+    async fn shown_load(&self, transfer: GemTransferData, held: Option<GemConfirmLoad>) -> Result<GemConfirmLoad, GemConfirmError> {
+        match held {
+            Some(load) => Ok(load),
+            None => Box::pin(self.preload_transfer(transfer)).await,
+        }
+    }
+
+    async fn preload_transfer(&self, transfer: GemTransferData) -> Result<GemConfirmLoad, GemConfirmError> {
+        let input = self.service.confirm_input(self.wallet.clone(), transfer)?;
+        self.service.state(self.wallet.id.clone(), &input, self.simulation.clone()).await
+    }
+
+    async fn payment_transfer(&self, link: &PaymentLink, asset_id: AssetId) -> Result<GemTransferData, GemConfirmError> {
+        let addresses = self.wallet.accounts.iter().map(|account| ChainAddress::new(account.chain, account.address.clone())).collect();
+        match self.service.payment().select_asset(link, addresses, asset_id).await? {
+            GemPaymentLoad::Sign { transfer } => Ok(transfer),
+            GemPaymentLoad::Verify { invoice, asset_id, url } => Ok(self.service.payment().quote_transfer_data(invoice, asset_id, PaymentVerification { url }).await?),
+        }
+    }
+
+    fn error_info(&self, session: &ConfirmSession, error: GemConfirmError) -> Option<GemConfirmErrorInfo> {
+        let transfer = &session.transfer;
+        let (prices, fee_asset_id) = match session.load() {
+            Some(load) => (load.metadata.prices.clone(), load.fee_asset.id.clone()),
+            None => (Vec::new(), transfer.fee_asset().id),
+        };
+        super::error::confirm_error_info(error, prices, self.service.get_currency(), transfer.input_asset().id, fee_asset_id)
+    }
+
+    fn simulation_warnings(&self, load: Option<&GemConfirmLoad>) -> Vec<GemListRow> {
+        match load {
+            Some(load) => load.simulation.warnings.clone(),
             None => warning_rows(self.simulation.as_ref().map(|simulation| simulation.warnings.as_slice()).unwrap_or_default()),
         }
     }
@@ -139,18 +151,75 @@ impl GemConfirmation {
                 perpetual_type: PerpetualType::Modify { data },
             } => modify_row(asset, data).map(|row| GemConfirmDetails::PerpetualModify { row }),
             TransactionInputType::Perpetual { asset, perpetual_type } => perpetual_confirm_details(asset.clone(), perpetual_type.clone()).map(|details| GemConfirmDetails::Perpetual { details }),
-            _ => None,
+            TransactionInputType::Transfer { .. }
+            | TransactionInputType::Deposit { .. }
+            | TransactionInputType::Withdrawal { .. }
+            | TransactionInputType::Stake { .. }
+            | TransactionInputType::TokenApprove { .. }
+            | TransactionInputType::Generic { .. }
+            | TransactionInputType::Payment { .. }
+            | TransactionInputType::TransferNft { .. }
+            | TransactionInputType::Account { .. }
+            | TransactionInputType::Earn { .. } => None,
         }
+    }
+
+    fn view_state(&self, session: &ConfirmSession) -> GemConfirmViewState {
+        let load = session.load();
+        let transfer = &session.transfer;
+        let send_started = session.send_started();
+        let rows = self.service.row_contents(
+            transfer,
+            self.wallet.clone(),
+            load.and_then(|load| load.address_name.clone()),
+            session.is_loading() || send_started,
+            self.details(transfer, load),
+        );
+        let load_error = session.load_error().cloned();
+        let error_info = load_error.clone().and_then(|error| self.error_info(session, error));
+        let verification = transfer.verification();
+        GemConfirmViewState {
+            button: session.button().authenticated(self.authentication),
+            fee_row: GemConfirmFeeRow::new(
+                session.fee_value(),
+                load.map(|load| load.fee_asset.clone()).unwrap_or_else(|| transfer.fee_asset()),
+                GemConfirmRowLink::new(load.is_some_and(|load| load.fee.is_some() || load.shows_fee_assets())).closed(send_started),
+            ),
+            title: transfer.title(),
+            sheet: error_info.clone().filter(|_| session.sheet().is_some()),
+            sections: super::rules::confirm_sections(
+                rows,
+                transfer.payment_message(),
+                self.simulation_warnings(load),
+                load.and_then(|load| load.simulation.simulation.clone()),
+                verification.is_some(),
+                load_error,
+                error_info,
+            ),
+            verification,
+        }
+    }
+
+    async fn send(&self, plan: SendPlan) -> Result<GemSubmitResult, GemConfirmError> {
+        let input = SendInput {
+            wallet: self.wallet.clone(),
+            simulation: self.simulation.clone().or_else(|| plan.confirm_data.simulation.clone()),
+            confirm: plan.confirm_data,
+            value: plan.amount.value,
+            network_fee: plan.amount.network_fee,
+            swap_quote: plan.swap_quote,
+        };
+        Box::pin(self.service.submit(input)).await
     }
 
     async fn load_fee(&self, input: &GemConfirmInput, options: &GemConfirmLoadOptions) -> Result<GemConfirmFeeLoad, GemConfirmError> {
         let input_type = &input.transfer.input_type;
-        let fee = match self.service.confirm().load(&self.wallet.id, input, options, self.service.get_currency()).await {
+        let fee = match Box::pin(self.service.confirm().load(&self.wallet.id, input, options, self.service.get_currency())).await {
             Ok(fee) => fee,
-            Err(error) => return Err(self.service.insufficient_funds(self.wallet.id.clone(), &input.transfer).await.unwrap_or(error)),
+            Err(error) => return Err(Box::pin(self.service.insufficient_funds(self.wallet.id.clone(), &input.transfer)).await.unwrap_or(error)),
         };
         let simulation = match preload_simulation(self.simulation.as_ref(), &fee.confirm_data) {
-            Some(simulation) => Some(self.service.simulation_state(input_type.clone(), simulation).await?),
+            Some(simulation) => Some(Box::pin(self.service.simulation_state(input_type.clone(), simulation)).await?),
             None => None,
         };
         Ok(GemConfirmFeeLoad { simulation, ..fee })
@@ -159,160 +228,95 @@ impl GemConfirmation {
 
 #[uniffi::export]
 impl GemConfirmation {
-    pub fn screen(&self) -> GemConfirmScreen {
-        GemConfirmScreen::initial(self.simulation.as_ref())
-    }
-
-    pub fn change_fee(&self, selection: GemConfirmFeeSelection) -> bool {
-        self.update_options(|options| options.on_fee_selection(selection))
-    }
-
-    pub fn change_fee_asset(&self, asset_id: AssetId) -> bool {
-        let loaded = self.stored().as_ref().map(|state| state.load.fee_asset.id.clone());
-        self.update_options(|options| options.on_fee_asset(asset_id, loaded))
-    }
-
-    pub fn change_payment_asset(&self, asset_id: AssetId) -> bool {
-        let transfer = self.transfer();
-        self.update_options(|options| options.on_payment_asset(asset_id, &transfer))
-    }
-
-    pub fn header(&self, screen: GemConfirmScreen) -> GemConfirmHeader {
-        let transfer = self.transfer();
-        let stored = self.stored();
-        header::header(&transfer, self.simulation.as_ref(), stored.as_ref().map(|state| &state.load), self.service.get_currency(), &screen)
-    }
-
-    pub fn view_state(&self, screen: GemConfirmScreen) -> GemConfirmViewState {
-        let state = self.stored().clone();
-        let load = state.as_ref().map(|state| &state.load);
-        let transfer = self.transfer();
-        let send_started = screen.send_started();
-        let rows = self
-            .row_contents(load.and_then(|load| load.address_name.clone()))
-            .into_iter()
-            .map(|content| match content {
-                GemConfirmRowContent::PaymentAsset { title, symbol, link, asset_ids } => GemConfirmRowContent::PaymentAsset {
-                    title,
-                    link: link.closed(screen.phase == super::model::GemConfirmPhase::Loading || send_started),
-                    symbol,
-                    asset_ids,
-                },
-                content => content,
-            })
-            .collect();
-        let load_error = screen.failure.as_ref().filter(|failure| failure.stage == GemConfirmStage::Load).map(|failure| failure.error.clone());
-        let verification = transfer.verification();
-        let details = self.details(&transfer, load);
-        let sheet = load_error.clone().filter(|_| screen.presents_sheet()).and_then(|error| self.error_info(error));
-        GemConfirmViewState {
-            button: screen.button().authenticated(self.authentication),
-            details,
-            fee_row: GemConfirmFeeRow::new(
-                screen.fee_value(load.cloned()),
-                load.map(|load| load.fee_asset.clone()).unwrap_or_else(|| transfer.fee_asset()),
-                GemConfirmRowLink::new(state.as_ref().is_some_and(|state| state.confirm_data.is_some() || state.load.shows_fee_assets())).closed(send_started),
-            ),
-            title: transfer.title(),
-            sections: super::rules::confirm_sections(
-                rows,
-                transfer.payment_message(),
-                self.simulation_warnings(state.as_ref()),
-                load.and_then(|load| load.simulation.simulation.clone()),
-                verification.is_some(),
-                load_error,
-            ),
-            verification,
-            sheet,
+    pub fn snapshot(&self) -> GemConfirmSnapshot {
+        let session = self.session();
+        GemConfirmSnapshot {
+            revision: session.request.id,
+            phase: session.phase(),
+            transfer: session.transfer.clone(),
+            action: session.action(),
+            header: header::header(&session, self.simulation.as_ref(), self.service.get_currency()),
+            view_state: self.view_state(&session),
+            network_fee: session.state.as_ref().map(|state| state.network_fee_screen(self.service.get_currency(), self.format.clone())),
         }
     }
 
-    pub fn network_fee_screen(&self, format: GemNumberFormat) -> Option<GemNetworkFeeScreen> {
-        let stored = self.stored();
-        Some(stored.as_ref()?.network_fee_screen(self.service.get_currency(), format))
+    pub fn reload(&self) {
+        self.session().on_reload();
     }
 
-    pub fn error_info(&self, error: GemConfirmError) -> Option<GemConfirmErrorInfo> {
-        let transfer = self.transfer();
-        let (prices, fee_asset_id) = match self.stored().as_ref() {
-            Some(state) => (state.load.metadata.prices.clone(), state.load.fee_asset.id.clone()),
-            None => (Vec::new(), transfer.fee_asset().id),
-        };
-        super::error::confirm_error_info(error, prices, self.service.get_currency(), transfer.input_asset().id, fee_asset_id)
+    pub fn refresh(&self) {
+        self.session().on_refresh();
     }
 
-    pub async fn submit(&self) -> Result<GemSubmitResult, GemConfirmError> {
-        let Some(ConfirmState {
-            load: GemConfirmLoad { fee: Some(fee), .. },
-            confirm_data: Some(confirm_data),
-            swap,
-        }) = self.stored().clone()
-        else {
-            return Err(GemConfirmError::Load {
-                msg: "confirm input is not loaded".to_string(),
-            });
-        };
-        let amount = match fee.amount {
-            GemTransferAmountResult::Amount { amount } => amount,
-            GemTransferAmountResult::Error { error } => return Err(error),
-        };
-        let input = SendInput {
-            wallet: self.wallet.clone(),
-            simulation: self.simulation.clone().or_else(|| confirm_data.simulation.clone()),
-            confirm: confirm_data,
-            value: amount.value,
-            network_fee: amount.network_fee,
-            swap_quote: swap.and_then(|swap| swap.quote),
-        };
-        Box::pin(self.service.submit(input)).await
+    pub fn select_fee(&self, selection: GemConfirmFeeSelection) {
+        self.session().on_fee_selection(selection);
     }
 
-    pub fn transfer(&self) -> GemTransferData {
-        self.transfer.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
+    pub fn select_fee_asset(&self, asset_id: AssetId) {
+        self.session().on_fee_asset(asset_id);
     }
 
-    pub async fn state(&self) -> Result<GemConfirmLoad, GemConfirmError> {
-        if let Some(load) = self.stored().as_ref().map(|state| state.load.clone()) {
-            return Ok(load);
+    pub fn select_payment_asset(&self, asset_id: AssetId) {
+        self.session().on_payment_asset(asset_id);
+    }
+
+    pub fn sheet_shown(&self, revision: u64) {
+        self.session().on_sheet_shown(revision);
+    }
+
+    pub async fn preload(&self, revision: u64) {
+        let Some(transfer) = self.session().transfer_to_preload(revision).cloned() else {
+            return;
+        };
+        let result = self.preload_transfer(transfer).await;
+        let mut session = self.session();
+        match result {
+            Ok(load) => session.on_preloaded(revision, load),
+            Err(error) => session.on_load_failed(revision, error),
         }
-        let input = self.service.confirm_input(self.wallet.clone(), self.transfer())?;
-        let load = self.service.state(self.wallet.id.clone(), &input, self.simulation.clone()).await?;
-        Ok(self.stored().get_or_insert(ConfirmState { load, confirm_data: None, swap: None }).load.clone())
     }
 
-    pub async fn load(&self) -> Result<GemConfirmLoad, GemConfirmError> {
-        let load = self.latest_load.fetch_add(1, Ordering::SeqCst) + 1;
-        let options = self.options().clone();
-        if let Some(asset_id) = options.asset_id.clone() {
-            self.load_payment_asset(asset_id).await?;
+    pub async fn load(&self, revision: u64) {
+        let (request, transfer, held, quote, pick) = {
+            let session = self.session();
+            let Some(request) = session.loading(revision) else {
+                return;
+            };
+            let state = session.state.as_ref();
+            (
+                request.clone(),
+                session.transfer.clone(),
+                state.map(|state| state.load.clone()),
+                state.and_then(|state| state.prepared.as_ref()).and_then(|prepared| prepared.swap.clone()),
+                session.payment_pick(),
+            )
+        };
+        if let Some((link, asset_id)) = pick {
+            return Box::pin(self.load_payment(request, link, asset_id)).await;
         }
-        if self.transfer().verification().is_some() {
-            return self.state().await;
+        let result = Box::pin(self.load_screen(transfer, held, quote, &request)).await;
+        let mut session = self.session();
+        match result {
+            Ok((request, state)) => session.on_loaded(request, *state),
+            Err(error) => session.on_load_failed(request.id, error),
         }
-        let result = Box::pin(self.load_screen(&options)).await;
-        self.store_latest(load, result)
     }
-}
 
-impl GemConfirmation {
-    async fn load_payment_asset(&self, asset_id: AssetId) -> Result<(), GemConfirmError> {
-        let transfer = self.transfer();
-        if !asset_pick_needs_reload(&transfer.input_asset().id, &asset_id, transfer.verification().as_ref()) {
-            return Ok(());
-        }
-        let TransactionInputType::Payment { invoice, .. } = transfer.input_type else {
-            return Err(GemConfirmError::Load {
-                msg: "Transfer is not a payment".to_string(),
-            });
+    pub fn start_send(&self, revision: u64) -> bool {
+        self.session().on_send_started(revision)
+    }
+
+    pub fn cancel_send(&self) {
+        self.session().on_send_cancelled();
+    }
+
+    pub async fn submit(&self) -> GemSubmitOutcome {
+        let Some(plan) = self.session().on_submit() else {
+            return GemSubmitOutcome::Skipped;
         };
-        let addresses = self.wallet.accounts.iter().map(|account| ChainAddress::new(account.chain, account.address.clone())).collect();
-        let transfer = match self.service.payment().select_asset(&invoice.link, addresses, asset_id).await? {
-            GemPaymentLoad::Sign { transfer } => transfer,
-            GemPaymentLoad::Verify { invoice, asset_id, url } => self.service.payment().quote_transfer_data(invoice, asset_id, PaymentVerification { url }).await?,
-        };
-        *self.transfer.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = transfer;
-        *self.stored() = None;
-        Ok(())
+        let result = Box::pin(self.send(plan)).await;
+        self.session().on_submitted(result)
     }
 }
 
@@ -326,9 +330,44 @@ mod tests {
 
     use primitives::{AddressName, AddressType, VerificationStatus};
 
+    fn current(confirmation: &GemConfirmation) -> ConfirmSession {
+        confirmation.session().clone()
+    }
+
+    fn format() -> GemNumberFormat {
+        GemNumberFormat { decimal_separator: ".".to_string() }
+    }
+
+    async fn loaded(confirmation: &GemConfirmation, session: ConfirmSession) -> ConfirmSession {
+        let revision = session.request.id;
+        *confirmation.session() = session;
+        confirmation.load(revision).await;
+        current(confirmation)
+    }
+
+    async fn load(confirmation: &GemConfirmation, session: &ConfirmSession) -> Result<GemConfirmLoad, GemConfirmError> {
+        let loaded = loaded(confirmation, session.clone()).await;
+        match &loaded.phase {
+            ConfirmPhase::Failed { error } => Err(error.clone()),
+            ConfirmPhase::Loading | ConfirmPhase::Ready { .. } | ConfirmPhase::Sending { .. } | ConfirmPhase::Submitting | ConfirmPhase::Sent => Ok(loaded.load().cloned().unwrap()),
+        }
+    }
+
+    async fn preloaded(confirmation: &GemConfirmation) -> GemConfirmLoad {
+        confirmation.preload(confirmation.snapshot().revision).await;
+        let session = current(confirmation);
+        match &session.phase {
+            ConfirmPhase::Failed { error } => panic!("preload failed: {error}"),
+            ConfirmPhase::Loading | ConfirmPhase::Ready { .. } | ConfirmPhase::Sending { .. } | ConfirmPhase::Submitting | ConfirmPhase::Sent => session.load().cloned().unwrap(),
+        }
+    }
+
+    use super::super::ConfirmState;
     use super::super::error::{GemConfirmErrorDisplay, GemConfirmErrorSheet};
-    use super::super::model::{GemConfirmAction, GemConfirmFeeValue, GemConfirmPhase, GemConfirmRowLink, GemFeeRateKind};
-    use super::super::testkit::{ConfirmTestkit, TEST_TRON_RECIPIENT, mock_bitcoin_transfer, mock_bitcoin_wallet, mock_tempo_node, mock_tron_dapp_transfer, mock_tron_transfer, mock_tron_wallet, mock_unlimited_approval_simulation};
+    use super::super::model::{ConfirmPhase, ConfirmSession, GemConfirmAction, GemConfirmFeeValue, GemConfirmPhase, GemConfirmRowLink, GemFeeRateKind, GemSubmitOutcome};
+    use super::super::testkit::{
+        ConfirmSteps, ConfirmTestkit, TEST_TRON_RECIPIENT, mock_bitcoin_transfer, mock_bitcoin_wallet, mock_tempo_node, mock_tron_dapp_transfer, mock_tron_transfer, mock_tron_wallet, mock_unlimited_approval_simulation,
+    };
     use super::GemConfirmation;
     use crate::models::button::GemButtonState;
     use crate::models::placeholder::EMPTY_VALUE;
@@ -339,7 +378,7 @@ mod tests {
     use crate::services::balance::GemAssetBalance;
     use crate::services::balance::GemBalanceRequirement;
     use crate::services::confirm::model::{GemApprovalValue, GemSimulationValue};
-    use crate::services::confirm::{ConfirmState, GemConfirmDetails, GemConfirmError, GemConfirmFeeSelection, GemConfirmLoad, GemConfirmRowContent, GemConfirmScreen, GemConfirmSection, GemConfirmViewState};
+    use crate::services::confirm::{GemConfirmDetails, GemConfirmError, GemConfirmFeeSelection, GemConfirmLoad, GemConfirmRowContent, GemConfirmSection, GemConfirmViewState};
     use crate::services::localization::GemLocalizedText;
     use crate::services::simulation::warning_rows;
     use crate::services::swap::model::swap_quote_details;
@@ -362,9 +401,9 @@ mod tests {
             };
             let testkit = ConfirmTestkit::new(wallet.clone(), selected_wallet);
             let transfer = mock_tron_transfer(0.into());
-            let confirmation = testkit.service.confirmation(wallet.clone(), transfer, None);
+            let confirmation = testkit.service.confirmation(wallet.clone(), transfer, None, format());
 
-            let state = confirmation.state().await.unwrap();
+            let state = preloaded(&confirmation).await;
 
             assert_eq!(state.sender.address, wallet.accounts[0].address);
             assert_eq!(state.sender.chain, Chain::Tron);
@@ -372,7 +411,7 @@ mod tests {
             assert_eq!(state.metadata.fee_asset_balance.available, 100u32.into());
             assert_eq!(*testkit.balances.requests.lock().unwrap(), vec![wallet.id.clone()]);
 
-            assert!(confirmation.load().await.is_err());
+            assert!(load(&confirmation, &current(&confirmation)).await.is_err());
             assert_eq!(*testkit.balances.requests.lock().unwrap(), vec![wallet.id.clone(), wallet.id]);
             assert!(testkit.balances.balance_writes.lock().unwrap().is_empty(), "confirming reads balances and never writes them");
             assert!(testkit.balances.enable_writes.lock().unwrap().is_empty());
@@ -384,16 +423,16 @@ mod tests {
         let wallet = mock_tron_wallet();
         let testkit = ConfirmTestkit::new(wallet.clone(), wallet.clone());
         let transfer = mock_tron_transfer(10.into());
-        let confirmation = testkit.service.confirmation(wallet, transfer, None);
-        let screen = confirmation.screen();
+        let confirmation = testkit.service.confirmation(wallet, transfer, None, format());
+        let session = current(&confirmation);
 
-        let state = confirmation.view_state(screen.clone());
+        let state = confirmation.view_state(&session.clone());
 
-        assert_eq!(state.button, screen.button().authenticated(confirmation.authentication));
-        assert_eq!(state.fee_row, super::super::GemConfirmFeeRow::new(screen.fee_value(None), confirmation.transfer().fee_asset(), GemConfirmRowLink::None));
-        assert_eq!(confirmation.network_fee_screen(GemNumberFormat { decimal_separator: ".".to_string() }), None, "nothing loaded, no fee screen");
-        assert_eq!(details(&state), confirmation.row_contents(None));
-        assert_eq!(state.title, confirmation.transfer().title());
+        assert_eq!(state.button, session.button().authenticated(confirmation.authentication));
+        assert_eq!(state.fee_row, super::super::GemConfirmFeeRow::new(session.fee_value(), current(&confirmation).transfer.fee_asset(), GemConfirmRowLink::None));
+        assert_eq!(confirmation.snapshot().network_fee, None, "nothing loaded, no fee screen");
+        assert_eq!(details(&state), confirmation.service.row_contents(&session.transfer, confirmation.wallet.clone(), None, true, None));
+        assert_eq!(state.title, current(&confirmation).transfer.title());
         assert_eq!(state.verification, None);
     }
 
@@ -401,44 +440,45 @@ mod tests {
     fn test_view_state_carries_the_sheet_a_load_failure_presents() {
         let wallet = mock_tron_wallet();
         let testkit = ConfirmTestkit::new(wallet.clone(), wallet.clone());
-        let confirmation = testkit.service.confirmation(wallet, mock_tron_transfer(10.into()), None);
-        let failed = confirmation.screen().on_load_failed(GemConfirmError::ScanMalicious);
+        let confirmation = testkit.service.confirmation(wallet, mock_tron_transfer(10.into()), None, format());
+        let failed = |error: GemConfirmError| current(&confirmation).with(|session| session.on_load_failed(session.request.id, error));
 
-        let state = confirmation.view_state(failed);
+        let state = confirmation.view_state(&failed(GemConfirmError::ScanMalicious));
 
         assert_eq!(state.sections.last(), Some(&GemConfirmSection::NetworkFee), "the suspicious-address notice replaces the error row");
         assert_eq!(state.sheet.map(|info| info.sheet), Some(GemConfirmErrorSheet::Malicious));
-        assert_eq!(confirmation.view_state(confirmation.screen().on_load_failed(GemConfirmError::Offline)).sheet, None, "an error without a sheet stays in its row");
+        assert_eq!(confirmation.view_state(&failed(GemConfirmError::Offline)).sheet, None, "an error without a sheet stays in its row");
     }
 
     #[test]
     fn test_a_bitcoin_send_without_utxos_keeps_the_fee_options_above_its_balance_error() {
         block_on(async {
             let testkit = ConfirmTestkit::with_bitcoin_utxos(129_576, &[]);
-            let confirmation = testkit.service.confirmation(mock_bitcoin_wallet(), mock_bitcoin_transfer(10_000.into()), None);
+            let confirmation = testkit.service.confirmation(mock_bitcoin_wallet(), mock_bitcoin_transfer(10_000.into()), None, format());
 
-            let load = confirmation.load().await.unwrap();
-            let fee = load.fee.clone().unwrap().value;
-            let screen = confirmation.screen().on_loaded(load);
-            let state = confirmation.view_state(screen.clone());
-            let rates = confirmation.network_fee_screen(GemNumberFormat { decimal_separator: ".".to_string() }).and_then(|screen| screen.rates).unwrap();
+            let session = loaded(&confirmation, current(&confirmation)).await;
+            let fee = session.load().and_then(|load| load.fee.clone()).unwrap().value;
+            let state = confirmation.view_state(&session.clone());
+            let rates = confirmation.snapshot().network_fee.and_then(|screen| screen.rates).unwrap();
 
-            assert_eq!(screen.phase, GemConfirmPhase::Ready);
-            assert_eq!(screen.button().state, GemButtonState::Disabled);
+            assert!(matches!(session.phase, ConfirmPhase::Ready { .. }));
+            assert_eq!(session.button().state, GemButtonState::Disabled);
             assert_eq!(state.fee_row.link, GemConfirmRowLink::Enabled);
             assert_eq!(
                 rates.rows.into_iter().map(|row| row.kind).collect::<Vec<_>>(),
                 vec![GemFeeRateKind::Priority { priority: FeePriority::Normal }, GemFeeRateKind::Priority { priority: FeePriority::Fast }, GemFeeRateKind::Custom,],
             );
+            let Some(GemConfirmSection::Error { error, info }) = state.sections.last() else {
+                panic!("expected the balance error row last");
+            };
             assert_eq!(
-                state.sections.last(),
-                Some(&GemConfirmSection::Error {
-                    error: GemConfirmError::InsufficientBalance {
-                        asset: Asset::mock_btc(),
-                        requirement: GemBalanceRequirement::new(BigInt::from(10_000) + fee, 0u64.into()),
-                    },
-                }),
+                error,
+                &GemConfirmError::InsufficientBalance {
+                    asset: Asset::mock_btc(),
+                    requirement: GemBalanceRequirement::new(BigInt::from(10_000) + fee, 0u64.into()),
+                },
             );
+            assert!(info.is_some(), "the row opens the same sheet the load offers");
         });
     }
 
@@ -461,7 +501,7 @@ mod tests {
             value: BigInt::from(1_000_000),
             ..GemTransferData::mock(TransactionInputType::Transfer { asset: TEMPO_USDT0.clone() })
         };
-        let confirmation = testkit.service.clone().confirmation(wallet, transfer, None);
+        let confirmation = testkit.service.clone().confirmation(wallet, transfer, None, format());
         (testkit, confirmation)
     }
 
@@ -471,10 +511,11 @@ mod tests {
             let fee_loads = Arc::new(AtomicUsize::new(0));
             let (_testkit, confirmation) = tempo_confirmation(GemAssetBalance::zero(TEMPO_PATHUSD.id.clone()), fee_loads.clone());
 
-            assert_eq!(confirmation.load().await.unwrap().fee_asset, *TEMPO_USDT0);
+            let ready = loaded(&confirmation, current(&confirmation)).await;
+            assert_eq!(ready.load().map(|load| load.fee_asset.clone()), Some(TEMPO_USDT0.clone()));
             assert_eq!(fee_loads.load(Ordering::SeqCst), 2, "the default fee token is not held, so the fee is loaded again with a held one");
 
-            confirmation.load().await.unwrap();
+            loaded(&confirmation, ready.refreshed()).await;
             assert_eq!(fee_loads.load(Ordering::SeqCst), 3, "a reload starts from the held fee token");
         });
     }
@@ -488,10 +529,12 @@ mod tests {
             };
             let (_testkit, confirmation) = tempo_confirmation(pathusd, Arc::new(AtomicUsize::new(0)));
 
-            assert_eq!(confirmation.load().await.unwrap().fee_asset, *TEMPO_PATHUSD);
-            assert!(!confirmation.change_fee_asset(TEMPO_PATHUSD.id.clone()), "the fee token already loaded is not a change");
-            assert!(confirmation.change_fee_asset(TEMPO_USDT0.id.clone()));
-            assert!(!confirmation.change_fee_asset(TEMPO_USDT0.id.clone()), "picking it again before the reload is not a change");
+            let ready = loaded(&confirmation, current(&confirmation)).await;
+            assert_eq!(ready.load().map(|load| load.fee_asset.clone()), Some(TEMPO_PATHUSD.clone()));
+            assert_eq!(ready.fee_asset(TEMPO_PATHUSD.id.clone()).request, ready.request, "the fee token already loaded is not a change");
+            let picked = ready.fee_asset(TEMPO_USDT0.id.clone());
+            assert_ne!(picked.request, ready.request);
+            assert_eq!(picked.fee_asset(TEMPO_USDT0.id.clone()).request, picked.request, "picking it again before the reload is not a change");
         });
     }
 
@@ -503,27 +546,30 @@ mod tests {
                 use_max_amount: true,
                 ..mock_bitcoin_transfer(2_000.into())
             };
-            let confirmation = testkit.service.confirmation(mock_bitcoin_wallet(), transfer, None);
+            let confirmation = testkit.service.confirmation(mock_bitcoin_wallet(), transfer, None, format());
             let normal = GemConfirmFeeSelection::Priority {
-                priority: confirmation.transfer().default_fee_priority(),
+                priority: current(&confirmation).transfer.default_fee_priority(),
             };
 
-            confirmation.load().await.unwrap();
-            assert!(confirmation.change_fee(GemConfirmFeeSelection::Custom {
-                base_fee: None,
-                rate: Some(BigInt::from(170)),
-            }));
-            let error = confirmation.load().await.unwrap_err();
+            let ready = loaded(&confirmation, current(&confirmation)).await;
+            let custom = ready.with(|session| {
+                session.on_fee_selection(GemConfirmFeeSelection::Custom {
+                    base_fee: None,
+                    rate: Some(BigInt::from(170)),
+                })
+            });
+            let failed = loaded(&confirmation, custom).await;
+            let ConfirmPhase::Failed { error } = &failed.phase else {
+                panic!("expected the custom fee to fail the load");
+            };
             assert_eq!(error.display(), GemConfirmErrorDisplay::DustThreshold { chain: Chain::Bitcoin });
-            let state = confirmation.view_state(confirmation.screen().on_load_failed(error));
+            let state = confirmation.view_state(&failed.clone());
 
             assert_eq!(state.fee_row.value, GemConfirmFeeValue::Unavailable { text: EMPTY_VALUE.to_string() });
             assert_eq!(state.fee_row.link, GemConfirmRowLink::Enabled, "the fee that failed is the one the user has to change");
-            assert!(confirmation.network_fee_screen(GemNumberFormat { decimal_separator: ".".to_string() }).and_then(|screen| screen.rates).is_some());
+            assert!(confirmation.snapshot().network_fee.and_then(|screen| screen.rates).is_some());
 
-            assert!(confirmation.change_fee(normal));
-            let load = confirmation.load().await.unwrap();
-            assert_eq!(confirmation.screen().on_loaded(load).action(), Some(GemConfirmAction::Execute));
+            assert_eq!(loaded(&confirmation, failed.with(|session| session.on_fee_selection(normal))).await.action(), Some(GemConfirmAction::Execute));
         });
     }
 
@@ -532,11 +578,12 @@ mod tests {
         block_on(async {
             let wallet = mock_tron_wallet();
             let testkit = ConfirmTestkit::new(wallet.clone(), wallet.clone());
-            let confirmation = testkit.service.confirmation(wallet, mock_tron_transfer(10.into()), None);
+            let confirmation = testkit.service.confirmation(wallet, mock_tron_transfer(10.into()), None, format());
 
-            let error = confirmation.load().await.unwrap_err();
-            let state = confirmation.view_state(confirmation.screen().on_load_failed(error));
+            let failed = loaded(&confirmation, current(&confirmation)).await;
+            let state = confirmation.view_state(&failed.clone());
 
+            assert!(matches!(failed.phase, ConfirmPhase::Failed { .. }));
             assert_eq!(state.fee_row.link, GemConfirmRowLink::None);
         });
     }
@@ -545,17 +592,17 @@ mod tests {
     fn test_a_sending_screen_keeps_the_fee_row_closed() {
         block_on(async {
             let testkit = ConfirmTestkit::with_bitcoin_utxos(100_000, &[100_000]);
-            let confirmation = testkit.service.confirmation(mock_bitcoin_wallet(), mock_bitcoin_transfer(10_000.into()), None);
-            let ready = confirmation.screen().on_loaded(confirmation.load().await.unwrap());
-            let sending = ready.on_execute_started();
+            let confirmation = testkit.service.confirmation(mock_bitcoin_wallet(), mock_bitcoin_transfer(10_000.into()), None, format());
+            let ready = loaded(&confirmation, current(&confirmation)).await;
+            let sending = ready.tapped();
 
-            assert_eq!(confirmation.view_state(ready).fee_row.link, GemConfirmRowLink::Enabled);
+            assert_eq!(confirmation.view_state(&ready).fee_row.link, GemConfirmRowLink::Enabled);
             assert_eq!(
-                confirmation.view_state(sending.clone()).fee_row.link,
+                confirmation.view_state(&sending.clone()).fee_row.link,
                 GemConfirmRowLink::Disabled,
                 "a new fee would reload the screen under the transaction being sent"
             );
-            assert_eq!(confirmation.view_state(sending.on_execute_failed(GemConfirmError::Offline)).fee_row.link, GemConfirmRowLink::Enabled);
+            assert_eq!(confirmation.view_state(&sending.submitted().send_result(Err(GemConfirmError::Offline))).fee_row.link, GemConfirmRowLink::Enabled);
         });
     }
 
@@ -572,23 +619,24 @@ mod tests {
             invoice,
             extra: TransferDataExtra::mock(),
         });
-        let confirmation = testkit.service.confirmation(wallet, transfer, None);
-        let link = |screen: GemConfirmScreen| {
-            details(&confirmation.view_state(screen)).into_iter().find_map(|row| match row {
+        let confirmation = testkit.service.confirmation(wallet, transfer, None, format());
+        let link = |session: ConfirmSession| {
+            details(&confirmation.view_state(&session)).into_iter().find_map(|row| match row {
                 GemConfirmRowContent::PaymentAsset { link, .. } => Some(link),
                 _ => None,
             })
         };
-        let ready = GemConfirmScreen {
-            phase: GemConfirmPhase::Ready,
-            ..GemConfirmScreen::initial(None)
+        let ready = ConfirmSession {
+            phase: ConfirmPhase::Ready { send_error: None },
+            state: Some(ConfirmState::mock(GemConfirmLoad::mock_with_fee())),
+            ..current(&confirmation)
         };
-        let sending = ready.on_execute_started();
+        let sending = ready.tapped();
 
-        assert_eq!(link(GemConfirmScreen::initial(None)), Some(GemConfirmRowLink::Disabled), "the row keeps its arrow while the screen loads");
+        assert_eq!(link(current(&confirmation)), Some(GemConfirmRowLink::Disabled), "the row keeps its arrow while the screen loads");
         assert_eq!(link(ready), Some(GemConfirmRowLink::Enabled));
         assert_eq!(link(sending.clone()), Some(GemConfirmRowLink::Disabled), "another asset would reload the screen under the payment being sent");
-        assert_eq!(link(sending.on_execute_failed(GemConfirmError::Offline)), Some(GemConfirmRowLink::Enabled));
+        assert_eq!(link(sending.submitted().send_result(Err(GemConfirmError::Offline))), Some(GemConfirmRowLink::Enabled));
     }
 
     #[test]
@@ -596,11 +644,11 @@ mod tests {
         let wallet = mock_tron_wallet();
         let testkit = ConfirmTestkit::new(wallet.clone(), wallet.clone());
         let transfer = mock_tron_transfer(10.into());
-        let confirmation = testkit.service.confirmation(wallet, transfer, None);
-        let screen = confirmation.screen();
+        let confirmation = testkit.service.confirmation(wallet, transfer, None, format());
+        let session = current(&confirmation);
 
         for _ in 0..3 {
-            confirmation.view_state(screen.clone());
+            confirmation.view_state(&session.clone());
         }
 
         assert_eq!(testkit.passwords.authentication_reads.load(Ordering::SeqCst), 1);
@@ -617,44 +665,41 @@ mod tests {
             to_asset: to_asset.clone(),
             swap_data: swap_data.clone(),
         });
-        let confirmation = testkit.service.clone().confirmation(wallet.clone(), swap, None);
+        let confirmation = testkit.service.clone().confirmation(wallet.clone(), swap, None, format());
 
-        assert_eq!(
-            confirmation.view_state(confirmation.screen()).details,
-            Some(GemConfirmDetails::Swap {
-                details: swap_quote_details(swap_data.quote, from_asset, to_asset, None, None, Currency::USD),
+        assert!(
+            details(&confirmation.view_state(&current(&confirmation))).contains(&GemConfirmRowContent::Details {
+                details: GemConfirmDetails::Swap {
+                    details: swap_quote_details(swap_data.quote, from_asset, to_asset, None, None, Currency::USD),
+                },
             }),
             "a swap shows its quote before the load prices it"
         );
 
-        let transfer = testkit.service.confirmation(wallet, GemTransferData::mock(TransactionInputType::Transfer { asset: Asset::mock_eth() }), None);
-        assert_eq!(transfer.view_state(transfer.screen()).details, None);
+        let transfer = testkit.service.confirmation(wallet, GemTransferData::mock(TransactionInputType::Transfer { asset: Asset::mock_eth() }), None, format());
+        let shown = transfer.view_state(&transfer.session());
+        assert!(!details(&shown).iter().any(|row| matches!(row, GemConfirmRowContent::Details { .. })));
     }
 
     #[test]
-    fn test_view_state_names_the_recipient_from_the_last_stored_load() {
+    fn test_view_state_names_the_recipient_from_the_shown_load() {
         block_on(async {
             let wallet = mock_tron_wallet();
             let testkit = ConfirmTestkit::new(wallet.clone(), wallet.clone());
-            let transfer = mock_tron_transfer(0.into());
-            let confirmation = testkit.service.confirmation(wallet, transfer, None);
+            let confirmation = testkit.service.confirmation(wallet, mock_tron_transfer(0.into()), None, format());
             let name = AddressName::mock(TEST_TRON_RECIPIENT, "Friend", AddressType::Address, VerificationStatus::Verified);
-            let named = GemConfirmLoad {
+            let session = current(&confirmation);
+            let shown = ConfirmState::preloaded(GemConfirmLoad {
                 address_name: Some(name.clone()),
-                ..confirmation.state().await.unwrap()
-            };
-            let load = confirmation.latest_load.fetch_add(1, Ordering::SeqCst) + 1;
-            assert!(confirmation.store_latest(load, Ok(ConfirmState { load: named, confirm_data: None, swap: None })).is_ok());
+                ..preloaded(&confirmation).await
+            });
+            let named = session.with(|session| session.on_loaded(session.request.clone(), shown));
+            let names = confirmation.service.row_contents(&named.transfer, confirmation.wallet.clone(), Some(name), false, None);
 
-            assert_eq!(details(&confirmation.view_state(confirmation.screen())), confirmation.row_contents(Some(name.clone())));
+            assert_eq!(details(&confirmation.view_state(&named.clone())), names);
 
-            let failed = confirmation.latest_load.fetch_add(1, Ordering::SeqCst) + 1;
-            assert!(confirmation.store_latest(failed, Err(GemConfirmError::Offline)).is_err());
-            assert_eq!(
-                details(&confirmation.view_state(confirmation.screen())),
-                confirmation.row_contents(Some(name)),
-                "a failed reload keeps the name the screen already shows"
-            );
+            let failed = named.refreshed().with(|session| session.on_load_failed(session.request.id, GemConfirmError::Offline));
+            assert_eq!(details(&confirmation.view_state(&failed)), names, "a failed reload keeps the name the screen already shows");
         });
     }
 
@@ -668,9 +713,9 @@ mod tests {
             warnings: warnings.clone(),
             ..SimulationResult::default()
         };
-        let confirmation = testkit.service.confirmation(wallet, transfer, Some(simulation));
+        let confirmation = testkit.service.confirmation(wallet, transfer, Some(simulation), format());
 
-        let state = confirmation.view_state(confirmation.screen());
+        let state = confirmation.view_state(&current(&confirmation));
 
         assert!(!warning_rows(&warnings).is_empty());
         assert!(state.sections.contains(&GemConfirmSection::Warnings { rows: warning_rows(&warnings) }));
@@ -688,42 +733,133 @@ mod tests {
     }
 
     #[test]
-    fn test_a_load_overtaken_by_a_newer_one_is_cancelled_and_not_stored() {
+    fn test_only_the_shown_revision_can_be_sent() {
         block_on(async {
-            let wallet = mock_tron_wallet();
-            let testkit = ConfirmTestkit::new(wallet.clone(), wallet.clone());
-            let transfer = mock_tron_transfer(0.into());
-            let confirmation = testkit.service.confirmation(wallet, transfer, None);
-            let shown = confirmation.state().await.unwrap();
-            let stale = GemConfirmLoad {
-                address_name: Some(AddressName::mock(TEST_TRON_RECIPIENT, "stale", AddressType::Address, VerificationStatus::Unverified)),
-                ..shown
-            };
+            let testkit = ConfirmTestkit::with_bitcoin_utxos(100_000, &[100_000]);
+            let confirmation = testkit.service.confirmation(mock_bitcoin_wallet(), mock_bitcoin_transfer(10_000.into()), None, format());
+            confirmation.load(confirmation.snapshot().revision).await;
+            let shown = confirmation.snapshot().revision;
 
-            let older = confirmation.latest_load.fetch_add(1, Ordering::SeqCst) + 1;
-            let newer = confirmation.latest_load.fetch_add(1, Ordering::SeqCst) + 1;
+            confirmation.select_fee(GemConfirmFeeSelection::Priority { priority: FeePriority::Fast });
+            let changed = confirmation.snapshot().revision;
 
-            let state = |load: GemConfirmLoad| Ok(ConfirmState { load, confirm_data: None, swap: None });
-            assert_eq!(confirmation.store_latest(older, state(stale.clone())).unwrap_err(), GemConfirmError::Cancelled);
-            assert_eq!(confirmation.store_latest(older, Err(GemConfirmError::Offline)).unwrap_err(), GemConfirmError::Cancelled);
-            assert!(confirmation.state().await.unwrap().address_name.is_none());
+            assert_ne!(changed, shown);
+            assert!(!confirmation.start_send(shown), "a tap on the fee the screen no longer shows sends nothing");
+            assert!(!confirmation.start_send(changed), "the new fee is not loaded yet");
+            assert!(matches!(confirmation.submit().await, GemSubmitOutcome::Skipped), "nothing is signed without a started send");
 
-            assert!(confirmation.store_latest(newer, state(stale)).is_ok());
-            assert!(confirmation.state().await.unwrap().address_name.is_some());
+            confirmation.load(confirmation.snapshot().revision).await;
+            assert!(!confirmation.start_send(shown));
+            assert!(confirmation.start_send(changed));
+            assert!(!confirmation.start_send(changed), "a second tap does not start a second send");
+            assert_eq!(confirmation.snapshot().phase, GemConfirmPhase::Sending);
         });
     }
 
     #[test]
-    fn test_execute_refuses_a_confirmation_without_a_preload() {
+    fn test_a_send_that_fails_shows_its_error_and_can_be_sent_again() {
+        block_on(async {
+            let testkit = ConfirmTestkit::with_bitcoin_utxos(100_000, &[100_000]);
+            let confirmation = testkit.service.confirmation(mock_bitcoin_wallet(), mock_bitcoin_transfer(10_000.into()), None, format());
+            confirmation.load(confirmation.snapshot().revision).await;
+            let revision = confirmation.snapshot().revision;
+
+            assert!(confirmation.start_send(revision));
+            confirmation.cancel_send();
+            assert_eq!(confirmation.snapshot().phase, GemConfirmPhase::Ready, "a cancelled authentication returns to the shown plan");
+
+            assert!(confirmation.start_send(revision));
+            assert!(matches!(confirmation.submit().await, GemSubmitOutcome::Failed { .. }), "the test keystore cannot sign");
+            let failed = confirmation.snapshot();
+
+            assert_eq!(failed.phase, GemConfirmPhase::Ready);
+            assert_eq!(failed.revision, revision);
+            assert!(matches!(confirmation.submit().await, GemSubmitOutcome::Skipped), "a finished send is not signed again without a new tap");
+            assert!(confirmation.start_send(revision), "the same plan can be sent again");
+        });
+    }
+
+    #[test]
+    fn test_a_failed_newer_load_leaves_nothing_to_send() {
+        block_on(async {
+            let testkit = ConfirmTestkit::with_bitcoin_utxos(2_000, &[2_000]);
+            let transfer = GemTransferData {
+                use_max_amount: true,
+                ..mock_bitcoin_transfer(2_000.into())
+            };
+            let confirmation = testkit.service.confirmation(mock_bitcoin_wallet(), transfer, None, format());
+            confirmation.load(confirmation.snapshot().revision).await;
+            let shown = confirmation.snapshot().revision;
+
+            confirmation.select_fee(GemConfirmFeeSelection::Custom {
+                base_fee: None,
+                rate: Some(BigInt::from(170)),
+            });
+            confirmation.load(confirmation.snapshot().revision).await;
+            let failed = confirmation.snapshot();
+
+            assert_eq!(failed.action, Some(GemConfirmAction::Load));
+            assert!(!confirmation.start_send(shown), "the plan shown before the failed change is not signed");
+            assert!(!confirmation.start_send(failed.revision));
+            assert!(matches!(confirmation.submit().await, GemSubmitOutcome::Skipped));
+        });
+    }
+
+    #[test]
+    fn test_a_load_fits_the_stack_swift_polls_it_on() {
+        let loaded = std::thread::Builder::new()
+            .stack_size(512 * 1024)
+            .spawn(|| {
+                block_on(async {
+                    let testkit = ConfirmTestkit::with_bitcoin_utxos(100_000, &[100_000]);
+                    let confirmation = testkit.service.confirmation(mock_bitcoin_wallet(), mock_bitcoin_transfer(10_000.into()), None, format());
+                    let revision = confirmation.snapshot().revision;
+                    confirmation.preload(revision).await;
+                    confirmation.load(revision).await;
+                    confirmation.snapshot().phase
+                })
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+
+        assert_eq!(loaded, GemConfirmPhase::Ready);
+    }
+
+    #[test]
+    fn test_an_answer_to_an_older_revision_is_dropped() {
+        block_on(async {
+            let testkit = ConfirmTestkit::with_bitcoin_utxos(100_000, &[100_000]);
+            let confirmation = testkit.service.confirmation(mock_bitcoin_wallet(), mock_bitcoin_transfer(10_000.into()), None, format());
+            let older = current(&confirmation);
+            let (request, state) = confirmation.load_screen(older.transfer.clone(), None, None, &older.request).await.unwrap();
+
+            confirmation.select_fee(GemConfirmFeeSelection::Priority { priority: FeePriority::Fast });
+            let newer = confirmation.snapshot().revision;
+            confirmation.session().on_loaded(request, *state);
+            confirmation.preload(older.request.id).await;
+            confirmation.load(older.request.id).await;
+
+            assert_eq!(confirmation.snapshot().revision, newer);
+            assert_eq!(confirmation.snapshot().phase, GemConfirmPhase::Loading, "the newer revision still waits for its own answer");
+            assert!(confirmation.session().load().is_none(), "a driver of the older revision starts no load for the newer one");
+            assert!(!confirmation.start_send(older.request.id));
+        });
+    }
+
+    #[test]
+    fn test_execute_refuses_a_confirmation_without_a_load() {
         block_on(async {
             let wallet = mock_tron_wallet();
             let testkit = ConfirmTestkit::new(wallet.clone(), wallet.clone());
             let transfer = mock_tron_transfer(0.into());
-            let confirmation = testkit.service.confirmation(wallet, transfer, None);
+            let confirmation = testkit.service.confirmation(wallet, transfer, None, format());
+            let revision = confirmation.snapshot().revision;
 
-            assert!(matches!(confirmation.submit().await, Err(GemConfirmError::Load { .. })));
-            confirmation.state().await.unwrap();
-            assert!(matches!(confirmation.submit().await, Err(GemConfirmError::Load { .. })));
+            assert!(!confirmation.start_send(revision));
+            assert!(matches!(confirmation.submit().await, GemSubmitOutcome::Skipped));
+            preloaded(&confirmation).await;
+            assert!(!confirmation.start_send(revision), "a preload alone is not a plan to sign");
         });
     }
 
@@ -738,9 +874,9 @@ mod tests {
                 ..SimulationResult::default()
             };
             let transfer = mock_tron_transfer(0.into());
-            let confirmation = testkit.service.confirmation(wallet, transfer, Some(simulation.clone()));
+            let confirmation = testkit.service.confirmation(wallet, transfer, Some(simulation.clone()), format());
 
-            let state = confirmation.state().await.unwrap();
+            let state = preloaded(&confirmation).await;
 
             assert_eq!(state.simulation.warnings.len(), 1);
             assert!(state.simulation.simulation.is_none());
@@ -752,16 +888,14 @@ mod tests {
         block_on(async {
             let wallet = Wallet::mock_with_accounts(vec![Account::mock(Chain::Ethereum, "0x0000000000000000000000000000000000000001")]);
             let testkit = ConfirmTestkit::new(wallet.clone(), wallet.clone());
-            let confirmation = |input_type| testkit.service.clone().confirmation(wallet.clone(), GemTransferData::mock(input_type), None);
+            let confirmation = |input_type| testkit.service.clone().confirmation(wallet.clone(), GemTransferData::mock(input_type), None, format());
             let ethereum = Asset::from_chain(Chain::Ethereum);
             let sent = confirmation(TransactionInputType::Transfer { asset: ethereum.clone() });
             let paid = confirmation(TransactionInputType::mock_payment(ethereum.clone(), TransferDataExtra::mock()));
 
-            assert_eq!(
-                sent.load_payment_asset(AssetId::from_chain(Chain::SmartChain)).await.map_err(|error| error.to_string()),
-                Err("Transfer is not a payment".to_string())
-            );
-            assert_eq!(paid.load_payment_asset(ethereum.id).await.map_err(|error| error.to_string()), Ok(()), "the asset already paid with is not loaded again");
+            assert_eq!(current(&sent).paid_with(AssetId::from_chain(Chain::SmartChain)).request, current(&sent).request, "a transfer has no payment asset to pick");
+            let session = current(&paid);
+            assert_eq!(session.paid_with(ethereum.id).request, session.request, "the asset already paid with is not loaded again");
         });
     }
 
@@ -777,10 +911,13 @@ mod tests {
             let placeholder = GemValueHeader::asset(asset_icon(&usdt.id), GemLocalizedText::Text { text: String::new() }, None);
 
             for (testkit, expected) in [(known, named), (unknown, placeholder)] {
-                let confirmation = testkit.service.clone().confirmation(wallet.clone(), mock_tron_dapp_transfer(), Some(mock_unlimited_approval_simulation(usdt.id.clone())));
-                confirmation.state().await.unwrap();
+                let confirmation = testkit
+                    .service
+                    .clone()
+                    .confirmation(wallet.clone(), mock_tron_dapp_transfer(), Some(mock_unlimited_approval_simulation(usdt.id.clone())), format());
+                confirmation.preload(confirmation.snapshot().revision).await;
 
-                assert_eq!(confirmation.header(confirmation.screen()).header, GemTransactionHeader::Value { header: expected });
+                assert_eq!(confirmation.snapshot().header.header, GemTransactionHeader::Value { header: expected });
             }
         });
     }

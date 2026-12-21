@@ -1265,6 +1265,16 @@ fun mockGemChartData(
     isZoomed = isZoomed,
 )
 
+fun mockGemConfirmButton(
+    kind: uniffi.gemstone.GemConfirmButtonKind = uniffi.gemstone.GemConfirmButtonKind.CONFIRM,
+    state: uniffi.gemstone.GemButtonState = uniffi.gemstone.GemButtonState.DISABLED,
+    icon: uniffi.gemstone.GemKeystoreAuthentication = uniffi.gemstone.GemKeystoreAuthentication.BIOMETRICS,
+) = uniffi.gemstone.GemConfirmButton(
+    kind = kind,
+    state = state,
+    icon = icon,
+)
+
 fun mockGemConfirmFee(
     value: java.math.BigInteger = java.math.BigInteger.ZERO,
     formatted: uniffi.gemstone.GemFeeAmount = mockGemFeeAmount(),
@@ -1331,19 +1341,7 @@ fun mockGemConfirmMetadata(
     prices = prices,
 )
 
-fun mockGemConfirmScreen(
-    phase: uniffi.gemstone.GemConfirmPhase = uniffi.gemstone.GemConfirmPhase.LOADING,
-    hasCriticalWarning: Boolean = false,
-    failure: uniffi.gemstone.GemConfirmFailure? = null,
-    hasFee: Boolean = false,
-    shownSheet: uniffi.gemstone.GemConfirmErrorSheet? = null,
-) = uniffi.gemstone.GemConfirmScreen(
-    phase = phase,
-    hasCriticalWarning = hasCriticalWarning,
-    failure = failure,
-    hasFee = hasFee,
-    shownSheet = shownSheet,
-)
+fun mockGemConfirmPhase(): uniffi.gemstone.GemConfirmPhase = uniffi.gemstone.GemConfirmPhase.LOADING
 
 fun mockGemConfirmSimulation(
     primaryFields: List<uniffi.gemstone.GemListRow> = emptyList(),
@@ -1367,6 +1365,40 @@ fun mockGemConfirmSimulationState(
     chain = chain,
     warnings = warnings,
     simulation = simulation,
+)
+
+fun mockGemConfirmSnapshot(
+    revision: ULong = 0u,
+    phase: uniffi.gemstone.GemConfirmPhase = mockGemConfirmPhase(),
+    transfer: uniffi.gemstone.GemTransferData = mockGemTransferData(),
+    action: uniffi.gemstone.GemConfirmAction? = null,
+    header: uniffi.gemstone.GemConfirmHeader = mockGemConfirmHeader(),
+    viewState: uniffi.gemstone.GemConfirmViewState = mockGemConfirmViewState(),
+    networkFee: uniffi.gemstone.GemNetworkFeeScreen? = null,
+) = uniffi.gemstone.GemConfirmSnapshot(
+    revision = revision,
+    phase = phase,
+    transfer = transfer,
+    action = action,
+    header = header,
+    viewState = viewState,
+    networkFee = networkFee,
+)
+
+fun mockGemConfirmViewState(
+    button: uniffi.gemstone.GemConfirmButton = mockGemConfirmButton(),
+    feeRow: uniffi.gemstone.GemConfirmFeeRow = mockGemConfirmFeeRow(),
+    title: uniffi.gemstone.GemConfirmTitle = uniffi.gemstone.GemConfirmTitle.Send,
+    verification: uniffi.gemstone.PaymentVerification? = null,
+    sections: List<uniffi.gemstone.GemConfirmSection> = emptyList(),
+    sheet: uniffi.gemstone.GemConfirmErrorInfo? = null,
+) = uniffi.gemstone.GemConfirmViewState(
+    button = button,
+    feeRow = feeRow,
+    title = title,
+    verification = verification,
+    sections = sections,
+    sheet = sheet,
 )
 
 fun mockGemConnectionRow(

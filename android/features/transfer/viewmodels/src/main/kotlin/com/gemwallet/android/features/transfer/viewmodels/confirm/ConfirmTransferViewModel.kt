@@ -20,7 +20,6 @@ import com.gemwallet.android.features.transfer.viewmodels.confirm.models.Confirm
 import com.gemwallet.android.math.numberFormat
 import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.infoSheet
-import com.gemwallet.android.ui.localization.broadcastLabel
 import com.gemwallet.android.ui.localization.label
 import com.gemwallet.android.ui.localization.text
 import com.gemwallet.android.ui.models.ButtonState
@@ -35,14 +34,15 @@ import com.wallet.core.primitives.FeePriority
 import com.wallet.core.primitives.Wallet
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -50,11 +50,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.gemstone.GemAcquireAsset
@@ -63,19 +61,20 @@ import uniffi.gemstone.GemConfirmAction
 import uniffi.gemstone.GemConfirmButton
 import uniffi.gemstone.GemConfirmButtonKind
 import uniffi.gemstone.GemConfirmErrorInfo
-import uniffi.gemstone.GemConfirmException
 import uniffi.gemstone.GemConfirmFeeSelection
 import uniffi.gemstone.GemConfirmHeader
+import uniffi.gemstone.GemConfirmSection
 import uniffi.gemstone.GemConfirmPhase
 import uniffi.gemstone.GemConfirmRowContent
-import uniffi.gemstone.GemConfirmScreen
-import uniffi.gemstone.GemConfirmSection
+import uniffi.gemstone.GemConfirmDetails
+import uniffi.gemstone.GemConfirmSnapshot
 import uniffi.gemstone.GemConfirmTransferServiceInterface
+import uniffi.gemstone.GemConfirmation
 import uniffi.gemstone.GemInfoAction
 import uniffi.gemstone.GemKeystoreAuthentication
-import uniffi.gemstone.GemListRow
 import uniffi.gemstone.GemNetworkFeeScreen
 import uniffi.gemstone.GemRefreshKind
+import uniffi.gemstone.GemSubmitOutcome
 import uniffi.gemstone.GemSubmitResult
 import uniffi.gemstone.GemTransferData
 import uniffi.gemstone.SimulationResult
@@ -94,8 +93,8 @@ class ConfirmTransferViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
 
-    private val reload = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val screen = MutableStateFlow(GemConfirmScreen(phase = GemConfirmPhase.LOADING, hasCriticalWarning = false, failure = null))
+    private val _snapshot = MutableStateFlow<GemConfirmSnapshot?>(null)
+    internal val snapshot: StateFlow<GemConfirmSnapshot?> = _snapshot.asStateFlow()
 
     private val presentedSheet = MutableStateFlow<GemConfirmErrorInfo?>(null)
     private val _sentTransactionHash = MutableStateFlow<String?>(null)
@@ -119,41 +118,47 @@ class ConfirmTransferViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val confirmation = combine(request.filterNotNull(), wallet.filterNotNull()) { request, wallet ->
-        confirmService.confirmation(wallet.toGem(), request, requestSimulation.value).also {
-            screen.value = it.screen()
-        }
+        confirmService.confirmation(wallet.toGem(), request, requestSimulation.value, numberFormat())
     }
         .flowOn(ioDispatcher)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private val load = combine(
-        confirmation.filterNotNull(),
-        reload.onStart { emit(Unit) },
-    ) { session, _ -> session }
-        .transformLatest { session ->
-            screen.update { it.onLoadStarted() }
-            try {
-                emit(session.state())
-                val load = session.load()
-                emit(load)
-                screen.update { it.onLoaded(load) }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                showError(error)
+    private val commands = Channel<GemConfirmation.() -> Unit>(Channel.UNLIMITED)
+
+    init {
+        viewModelScope.launch(ioDispatcher) {
+            for (action in commands) {
+                val confirmation = confirmation.value ?: continue
+                confirmation.action()
+                confirmation.sync()
             }
         }
-        .flowOn(ioDispatcher)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-
-    val viewState = combine(confirmation.filterNotNull(), screen, load) { confirmation, screen, _ ->
-        confirmation.viewState(screen)
+        viewModelScope.launch(ioDispatcher) {
+            confirmation.filterNotNull().collectLatest { confirmation ->
+                confirmation.sync()
+                _snapshot.map { it?.revision }.distinctUntilChanged().filterNotNull().collectLatest { revision ->
+                    confirmation.preload(revision)
+                    confirmation.sync()
+                    confirmation.load(revision)
+                    confirmation.sync()
+                }
+            }
+        }
     }
-        .onEach { state -> state.sheet?.let { presentedSheet.value = it } }
+
+    private fun GemConfirmation.sync() {
+        val snapshot = _snapshot.updateAndGet { snapshot() } ?: return
+        val sheet = snapshot.viewState.sheet ?: return
+        presentedSheet.value = sheet
+        sheetShown(snapshot.revision)
+        _snapshot.update { snapshot() }
+    }
+
+    val viewState = _snapshot.map { it?.viewState }
         .flowOn(ioDispatcher)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private val transfer = combine(request, load) { request, load -> load?.transfer ?: request }
+    private val transfer = combine(request, _snapshot) { request, snapshot -> snapshot?.transfer ?: request }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val sections = viewState.map { it?.sections ?: listOf(GemConfirmSection.Header) }
@@ -181,34 +186,23 @@ class ConfirmTransferViewModel @Inject constructor(
     val feeRow = viewState.map { it?.feeRow }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val feeScreen: StateFlow<GemNetworkFeeScreen?> = combine(confirmation, load) { confirmation, _ -> confirmation?.networkFeeScreen(numberFormat()) }
-        .flowOn(ioDispatcher)
+    val feeScreen: StateFlow<GemNetworkFeeScreen?> = _snapshot.map { it?.networkFee }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-
-    val detailElements = viewState.map { listOfNotNull(it?.details) }
-        .distinctUntilChanged()
-        .flowOn(ioDispatcher)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
-    val transactionRows: StateFlow<List<GemConfirmRowContent>> = combine(load, viewState) { load, viewState ->
-        load ?: return@combine emptyList()
-        viewState?.sections.orEmpty().filterIsInstance<GemConfirmSection.Details>().firstOrNull()?.rows.orEmpty().filterNot { it is GemConfirmRowContent.Details }
-    }
-        .flowOn(ioDispatcher)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val acquireRequestState = MutableStateFlow<AcquireAssetRequest?>(null)
     val acquireRequest = acquireRequestState.asStateFlow()
 
-    val loadError = combine(sections, confirmation) { sections, confirmation ->
-        val error = sections.filterIsInstance<GemConfirmSection.Error>().firstOrNull()?.error ?: return@combine null
-        ConfirmErrorUIModel(text = error.display().text(context), sheet = confirmation?.errorInfo(error))
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    fun loadError(section: GemConfirmSection.Error) = ConfirmErrorUIModel(text = section.error.display().text(context), sheet = section.info)
 
     val presentedErrorSheet = presentedSheet.map { it?.let(::errorSheet) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private fun errorSheet(info: GemConfirmErrorInfo) = info.infoSheet { action -> (action as? GemInfoAction.Acquire)?.let { acquire(it.asset.toPrimitives(), it.acquire) } }
+    private fun errorSheet(info: GemConfirmErrorInfo) = info.infoSheet { action ->
+        when (action) {
+            is GemInfoAction.Acquire -> acquire(action.asset.toPrimitives(), action.acquire)
+            is GemInfoAction.LearnMore, is GemInfoAction.Buy, GemInfoAction.Continue -> Unit
+        }
+    }
 
     fun acquire(asset: Asset, acquire: GemAcquireAsset) {
         acquireRequestState.value = AcquireAssetRequest(asset = asset, acquire = acquire)
@@ -224,7 +218,6 @@ class ConfirmTransferViewModel @Inject constructor(
             if (savedStateHandle.get<String?>(RouteArgument.Params.key) == pack) {
                 return@launch
             }
-            screen.update { it.onLoadStarted() }
             savedStateHandle[RouteArgument.Params.key] = pack
         }
     }
@@ -247,7 +240,7 @@ class ConfirmTransferViewModel @Inject constructor(
 
     private fun onPaymentVerified() {
         isVerificationVisible.value = false
-        load()
+        command { reload() }
     }
 
     private fun onPaymentVerificationFailed() {
@@ -259,13 +252,6 @@ class ConfirmTransferViewModel @Inject constructor(
         isVerificationFailed.value = false
     }
 
-    private fun showError(error: Throwable) {
-        screen.update { it.onLoadFailed(error.toConfirmError()) }
-    }
-
-    val balanceChangeRows: StateFlow<List<GemListRow>> = sections.map { sections -> sections.filterIsInstance<GemConfirmSection.BalanceChanges>().firstOrNull()?.rows.orEmpty() }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
     private val executeError = MutableStateFlow<String?>(null)
     val executeErrorText: StateFlow<String?> = executeError.asStateFlow()
 
@@ -275,38 +261,51 @@ class ConfirmTransferViewModel @Inject constructor(
     val buttonState: StateFlow<ButtonState> = button.map { it.state.buttonState() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ButtonState.Loading)
 
-    val header: StateFlow<GemConfirmHeader?> = combine(confirmation, load, screen) { confirmation, _, screen ->
-        confirmation?.header(screen)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val header: StateFlow<GemConfirmHeader?> = _snapshot.map { it?.header }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val payload: StateFlow<GemConfirmSection.Payload?> = sections.map { sections -> sections.firstNotNullOfOrNull { it.payload() } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val details: StateFlow<GemConfirmDetails?> = sections.map { sections -> sections.firstNotNullOfOrNull { it.details() } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val isSending: StateFlow<Boolean> = _snapshot.map { it?.phase == GemConfirmPhase.SENDING }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     fun changeFeePriority(priority: FeePriority) = changeFeeSelection(GemConfirmFeeSelection.Priority(priority.toGem()))
 
-    fun changeFeeSelection(selection: GemConfirmFeeSelection) {
-        if (confirmation.value?.changeFee(selection) == true) load()
-    }
+    fun changeFeeSelection(selection: GemConfirmFeeSelection) = command { selectFee(selection) }
 
-    fun changePaymentAsset(assetId: AssetId) {
-        if (confirmation.value?.changePaymentAsset(assetId.toIdentifier()) == true) load()
-    }
+    fun changePaymentAsset(assetId: AssetId) = command { selectPaymentAsset(assetId.toIdentifier()) }
 
-    fun changeFeeAsset(assetId: AssetId) {
-        if (confirmation.value?.changeFeeAsset(assetId.toIdentifier()) == true) load()
-    }
+    fun changeFeeAsset(assetId: AssetId) = command { selectFeeAsset(assetId.toIdentifier()) }
 
-    fun load() {
-        screen.update { it.onLoadStarted() }
-        reload.tryEmit(Unit)
+    fun refresh() = command { refresh() }
+
+    private fun command(action: GemConfirmation.() -> Unit) {
+        commands.trySend(action)
     }
 
     fun confirm(requestAuth: (onCancel: () -> Unit, onSuccess: () -> Unit) -> Unit) {
-        when (screen.value.action()) {
+        val confirmation = confirmation.value ?: return
+        val snapshot = _snapshot.value ?: return
+        when (snapshot.action) {
             GemConfirmAction.EXECUTE -> {
                 executeError.value = null
-                screen.update { it.onExecuteStarted() }
-                requestAuth({ screen.update { it.onExecuteCancelled() } }, ::submit)
+                val started = confirmation.startSend(snapshot.revision)
+                confirmation.sync()
+                if (!started) return
+                requestAuth(
+                    {
+                        confirmation.cancelSend()
+                        confirmation.sync()
+                    },
+                    { submit(confirmation) },
+                )
             }
 
-            GemConfirmAction.LOAD -> load()
+            GemConfirmAction.LOAD -> command { reload() }
 
             null -> Unit
         }
@@ -316,25 +315,22 @@ class ConfirmTransferViewModel @Inject constructor(
         executeError.value = null
     }
 
-    private fun submit() = viewModelScope.launch {
-        val session = confirmation.value ?: return@launch
-
-        try {
-            val result = withContext(ioDispatcher) { session.submit() }
-            val message = when (result) {
-                is GemSubmitResult.Signed -> result.message
-                is GemSubmitResult.Sent -> result.message
+    private fun submit(confirmation: GemConfirmation) = viewModelScope.launch {
+        val outcome = withContext(ioDispatcher + NonCancellable) { confirmation.submit() }
+        confirmation.sync()
+        when (outcome) {
+            is GemSubmitOutcome.Done -> {
+                val result = outcome.result
+                val message = when (result) {
+                    is GemSubmitResult.Signed -> result.message
+                    is GemSubmitResult.Sent -> result.message
+                }
+                message?.let { toastPresenter.emitToast(ToastMessage(it.text(context), it.iconRes())) }
+                _sentTransactionHash.value = checkNotNull(result.transactionId())
             }
-            message?.let { toastPresenter.emitToast(ToastMessage(it.text(context), it.iconRes())) }
-            _sentTransactionHash.value = checkNotNull(result.transactionId())
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: GemConfirmException.Cancelled) {
-            screen.update { it.onExecuteCancelled() }
-        } catch (error: Throwable) {
-            val confirmError = error.toConfirmError()
-            screen.update { it.onExecuteFailed(confirmError) }
-            executeError.value = confirmError.broadcastLabel(context)
+            is GemSubmitOutcome.Partial -> executeError.value = outcome.error.display().text(context)
+            is GemSubmitOutcome.Failed -> executeError.value = outcome.error.display().text(context)
+            GemSubmitOutcome.Cancelled, GemSubmitOutcome.Skipped -> Unit
         }
     }
 
@@ -345,4 +341,35 @@ class ConfirmTransferViewModel @Inject constructor(
 
 private val loadingButton = GemConfirmButton(GemConfirmButtonKind.CONFIRM, GemButtonState.LOADING, GemKeystoreAuthentication.NONE)
 
-private fun Throwable.toConfirmError(): GemConfirmException = this as? GemConfirmException ?: GemConfirmException.Load(msg = message.orEmpty())
+private fun GemConfirmSection.payload(): GemConfirmSection.Payload? = when (this) {
+    is GemConfirmSection.Payload -> this
+    GemConfirmSection.Header,
+    is GemConfirmSection.Notice,
+    is GemConfirmSection.Details,
+    is GemConfirmSection.Message,
+    is GemConfirmSection.Warnings,
+    is GemConfirmSection.BalanceChanges,
+    GemConfirmSection.NetworkFee,
+    GemConfirmSection.Verification,
+    is GemConfirmSection.Error,
+    -> null
+}
+
+private fun GemConfirmSection.details(): GemConfirmDetails? = when (this) {
+    is GemConfirmSection.Details -> rows.firstNotNullOfOrNull { row ->
+        when (row) {
+            is GemConfirmRowContent.Details -> row.details
+            is GemConfirmRowContent.Row, is GemConfirmRowContent.Recipient, is GemConfirmRowContent.PaymentAsset -> null
+        }
+    }
+    GemConfirmSection.Header,
+    is GemConfirmSection.Notice,
+    is GemConfirmSection.Message,
+    is GemConfirmSection.Warnings,
+    is GemConfirmSection.Payload,
+    is GemConfirmSection.BalanceChanges,
+    GemConfirmSection.NetworkFee,
+    GemConfirmSection.Verification,
+    is GemConfirmSection.Error,
+    -> null
+}

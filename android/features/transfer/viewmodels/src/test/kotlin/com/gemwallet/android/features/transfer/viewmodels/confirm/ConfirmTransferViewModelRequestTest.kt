@@ -3,25 +3,18 @@ package com.gemwallet.android.features.transfer.viewmodels.confirm
 import androidx.lifecycle.SavedStateHandle
 import com.gemwallet.android.domains.confirm.pack
 import com.gemwallet.android.ext.toGem
-import com.gemwallet.android.ext.toIdentifier
+import com.gemwallet.android.features.transfer.viewmodels.confirm.ScriptedConfirmation.Call
 import com.gemwallet.android.testkit.mockAccount
 import com.gemwallet.android.testkit.mockAsset
 import com.gemwallet.android.testkit.mockAssetId
-import com.gemwallet.android.testkit.mockGemAssetBalance
-import com.gemwallet.android.testkit.mockGemConfirmHeader
-import com.gemwallet.android.testkit.mockGemConfirmLoad
-import com.gemwallet.android.testkit.mockGemConfirmMetadata
-import com.gemwallet.android.testkit.mockGemConfirmScreen
-import com.gemwallet.android.testkit.mockGemConfirmSimulationState
+import com.gemwallet.android.testkit.mockGemConfirmSnapshot
 import com.gemwallet.android.testkit.mockGemTransferData
 import com.gemwallet.android.testkit.mockWallet
 import com.gemwallet.android.ui.models.navigation.RouteArgument
 import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.FeePriority
 import com.wallet.core.primitives.WalletId
-import io.mockk.coEvery
 import io.mockk.every
-import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -33,9 +26,9 @@ import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import uniffi.gemstone.GemButtonState
+import uniffi.gemstone.GemConfirmAction
 import uniffi.gemstone.GemConfirmFeeSelection
 import uniffi.gemstone.GemConfirmPhase
-import uniffi.gemstone.GemConfirmation
 import uniffi.gemstone.GemRecipient
 import uniffi.gemstone.TransactionInputType
 import java.math.BigInteger
@@ -46,7 +39,14 @@ class ConfirmTransferViewModelRequestTest {
     private val testDispatcher = UnconfinedTestDispatcher()
     private val asset = mockAsset(id = mockAssetId(chain = Chain.Ethereum), name = "Ethereum", symbol = "ETH", decimals = 18u)
     private val account = mockAccount(chain = Chain.Ethereum)
-    private val confirmation = mockk<GemConfirmation>(relaxed = true).stubViewState()
+    private val failed = mockGemConfirmSnapshot(revision = 1u, phase = GemConfirmPhase.FAILED, action = GemConfirmAction.LOAD)
+    private val scripted = ScriptedConfirmation { call ->
+        when (call) {
+            is Call.Load -> failed.copy(revision = call.revision)
+            is Call.SelectFee -> nextRevision()
+            else -> null
+        }
+    }
 
     @get:Rule
     val confirm = ConfirmTransferRule(testDispatcher, account)
@@ -57,9 +57,9 @@ class ConfirmTransferViewModelRequestTest {
         val viewModel = viewModel(handle)
 
         assertNull(viewModel.title.first())
-        assertEquals(GemConfirmPhase.LOADING, viewModel.screen.value.phase)
+        assertNull(viewModel.snapshot.value)
         assertEquals(GemButtonState.LOADING, viewModel.button.value.state)
-        verify(exactly = 0) { confirm.confirmService.confirmation(any(), any(), any()) }
+        verify(exactly = 0) { confirm.confirmService.confirmation(any(), any(), any(), any()) }
     }
 
     @Test
@@ -69,7 +69,7 @@ class ConfirmTransferViewModelRequestTest {
         viewModel(handle)
         advanceUntilIdle()
 
-        verify(exactly = 1) { confirm.confirmService.confirmation(any(), transfer, any()) }
+        verify(exactly = 1) { confirm.confirmService.confirmation(any(), transfer, any(), any()) }
     }
 
     @Test
@@ -79,12 +79,12 @@ class ConfirmTransferViewModelRequestTest {
         val handle = SavedStateHandle(mapOf(RouteArgument.Params.key to requireNotNull(first.pack())))
         viewModel(handle)
         advanceUntilIdle()
-        verify { confirm.confirmService.confirmation(any(), first, any()) }
+        verify { confirm.confirmService.confirmation(any(), first, any(), any()) }
 
         handle[RouteArgument.Params.key] = requireNotNull(second.pack())
         advanceUntilIdle()
 
-        verify { confirm.confirmService.confirmation(any(), second, any()) }
+        verify { confirm.confirmService.confirmation(any(), second, any(), any()) }
     }
 
     @Test
@@ -97,12 +97,12 @@ class ConfirmTransferViewModelRequestTest {
         viewModel.init(transfer, wallet = connected)
         advanceUntilIdle()
 
-        verify(exactly = 1) { confirm.confirmService.confirmation(connected.toGem(), transfer, any()) }
-        verify(exactly = 0) { confirm.confirmService.confirmation(current.toGem(), any(), any()) }
+        verify(exactly = 1) { confirm.confirmService.confirmation(connected.toGem(), transfer, any(), any()) }
+        verify(exactly = 0) { confirm.confirmService.confirmation(current.toGem(), any(), any(), any()) }
     }
 
     @Test
-    fun initForTheSameTransferKeepsTheChosenFee() = runTest(testDispatcher) {
+    fun initForTheSameTransferKeepsTheConfirmationAndItsChosenFee() = runTest(testDispatcher) {
         val transfer = mockGemTransferData(inputType = TransactionInputType.Transfer(asset.toGem()), recipient = GemRecipient(address = account.address, memo = "fee"), value = BigInteger.ONE)
         val viewModel = viewModel(SavedStateHandle())
         viewModel.init(transfer)
@@ -113,8 +113,9 @@ class ConfirmTransferViewModelRequestTest {
         viewModel.init(transfer)
         advanceUntilIdle()
 
-        verify(exactly = 1) { confirm.confirmService.confirmation(any(), transfer, any()) }
-        verify(exactly = 1) { confirmation.changeFee(GemConfirmFeeSelection.Priority(FeePriority.Fast.toGem())) }
+        verify(exactly = 1) { confirm.confirmService.confirmation(any(), transfer, any(), any()) }
+        assertEquals(listOf(Call.SelectFee(GemConfirmFeeSelection.Priority(FeePriority.Fast.toGem()))), scripted.calls.filterIsInstance<Call.SelectFee>())
+        assertEquals(2, scripted.count<Call.Load>())
     }
 
     @Test
@@ -123,28 +124,17 @@ class ConfirmTransferViewModelRequestTest {
         val viewModel = viewModel(SavedStateHandle())
         viewModel.init(transfer)
         advanceUntilIdle()
-        assertEquals(GemConfirmPhase.FAILED, viewModel.screen.value.phase)
+        assertEquals(failed, viewModel.snapshot.value)
 
         viewModel.init(transfer)
         advanceUntilIdle()
 
-        assertEquals(GemConfirmPhase.FAILED, viewModel.screen.value.phase)
+        assertEquals(failed, viewModel.snapshot.value)
+        assertEquals(1, scripted.count<Call.Load>())
     }
 
     private fun viewModel(handle: SavedStateHandle): ConfirmTransferViewModel {
-        every { confirm.confirmService.confirmation(any(), any(), any()) } returns confirmation
-        every { confirmation.screen() } returns mockGemConfirmScreen()
-        every { confirmation.header(any()) } returns mockGemConfirmHeader()
-        every { confirmation.errorInfo(any()) } returns null
-        coEvery { confirmation.state() } returns
-            mockGemConfirmLoad(
-                transfer = mockGemTransferData(inputType = TransactionInputType.Transfer(asset.toGem()), recipient = GemRecipient(address = "recipient"), value = BigInteger.ONE),
-                sender = mockAccount(chain = asset.id.chain).toGem(),
-                feeAsset = asset.toGem(),
-                metadata = mockGemConfirmMetadata(assetBalance = mockGemAssetBalance(assetId = asset.id.toIdentifier(), isActive = true), feeAssetBalance = mockGemAssetBalance(assetId = asset.id.toIdentifier(), isActive = true)),
-                simulation = mockGemConfirmSimulationState(chain = asset.id.chain.string),
-            )
-        coEvery { confirmation.load() } throws IllegalStateException("preload failed")
+        every { confirm.confirmService.confirmation(any(), any(), any(), any()) } returns scripted
         return confirm.viewModel(handle)
     }
 }

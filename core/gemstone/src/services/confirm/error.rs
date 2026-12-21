@@ -1,3 +1,4 @@
+use super::model::GemSubmitOutcome;
 use super::rules::ConfirmInput;
 use crate::GemstoneError;
 use crate::formatted_number::GemFormattedNumber;
@@ -142,9 +143,10 @@ impl GemConfirmError {
         }
     }
 
-    pub(crate) fn has_sent_transactions(&self) -> bool {
+    pub(crate) fn submit_outcome(self) -> GemSubmitOutcome {
         match self {
-            Self::PartialBroadcast { .. } => true,
+            Self::Cancelled => GemSubmitOutcome::Cancelled,
+            Self::PartialBroadcast { .. } => GemSubmitOutcome::Partial { error: self },
             Self::ScanMalicious
             | Self::ScanSuspiciousAsset
             | Self::Broadcast { .. }
@@ -165,8 +167,7 @@ impl GemConfirmError {
             | Self::Sign { .. }
             | Self::InvalidRequest { .. }
             | Self::ApprovalInvalid { .. }
-            | Self::Payment { .. }
-            | Self::Cancelled => false,
+            | Self::Payment { .. } => GemSubmitOutcome::Failed { error: self },
         }
     }
 

@@ -1,3 +1,4 @@
+use crate::services::amount::model::GemNumberFormat;
 use crate::services::collections::missing;
 use crate::services::simulation::{asset_status_rows, warning_rows};
 use std::sync::Arc;
@@ -10,7 +11,7 @@ use crate::models::custom_types::GemBigInt;
 use crate::models::transaction::GemSignedTransaction;
 use crate::payment::GemPaymentService;
 use crate::services::confirm::rules::{confirm_row_contents, insufficient_funds, is_broadcast, submit_message};
-use crate::services::confirm::{GemConfirmError, GemConfirmInput, GemConfirmLoad, GemConfirmRowContent, GemConfirmService, GemConfirmSimulation, GemConfirmSimulationState, GemConfirmation, GemSubmitResult, SendInput};
+use crate::services::confirm::{GemConfirmDetails, GemConfirmError, GemConfirmInput, GemConfirmLoad, GemConfirmRowContent, GemConfirmService, GemConfirmSimulation, GemConfirmSimulationState, GemConfirmation, GemSubmitResult, SendInput};
 use payment::PaymentError;
 
 use crate::services::error_text::{GemErrorText, payment_error_text};
@@ -66,8 +67,8 @@ impl GemConfirmTransferService {
         }
     }
 
-    pub fn confirmation(self: Arc<Self>, wallet: Wallet, transfer: GemTransferData, simulation: Option<SimulationResult>) -> Arc<GemConfirmation> {
-        Arc::new(GemConfirmation::new(self, wallet, transfer, simulation))
+    pub fn confirmation(self: Arc<Self>, wallet: Wallet, transfer: GemTransferData, simulation: Option<SimulationResult>, format: GemNumberFormat) -> Arc<GemConfirmation> {
+        Arc::new(GemConfirmation::new(self, wallet, transfer, simulation, format))
     }
 }
 
@@ -84,8 +85,8 @@ impl GemConfirmTransferService {
         self.explorer.get_address_url(chain, address)
     }
 
-    pub(super) fn row_contents(&self, transfer: GemTransferData, wallet: Wallet, address_name: Option<AddressName>) -> Vec<GemConfirmRowContent> {
-        confirm_row_contents(&transfer, wallet, address_name, |chain, address| self.address_url(chain, address))
+    pub(super) fn row_contents(&self, transfer: &GemTransferData, wallet: Wallet, address_name: Option<AddressName>, is_locked: bool, details: Option<GemConfirmDetails>) -> Vec<GemConfirmRowContent> {
+        confirm_row_contents(transfer, wallet, address_name, is_locked, details, |chain, address| self.address_url(chain, address))
     }
 
     pub(super) fn get_currency(&self) -> Currency {

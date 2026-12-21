@@ -31,9 +31,8 @@ public struct ConfirmTransferScene: View {
         .task {
             await model.load()
         }
-        .refreshableTimer(every: connectionStatus.refreshInterval(for: model.refreshKind)) { @MainActor _ in
-            guard model.state.screen.refreshes() else { return }
-            await model.load()
+        .refreshableTimer(every: connectionStatus.refreshInterval(for: model.refreshKind)) { @MainActor source in
+            await model.refresh(source)
         }
         .navigationTitle(model.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -55,14 +54,14 @@ extension ConfirmTransferScene {
             GemListRowView(row: row, onInfo: model.onInfo)
         case let .recipient(row):
             AddressListItemView(row: row, onSelect: { model.onSelectAddress(ChainAddress(chain: Chain(core: row.chain), address: row.address)) })
-        case let .paymentAsset(model, link):
-            linkView(model: model, link: link, action: self.model.onSelectPaymentAsset)
+        case let .paymentAsset(model, link, assetIds):
+            linkView(model: model, link: link, action: { self.model.onSelectPaymentAsset(assetIds) })
         case let .message(text):
             Text(text)
         case let .swapDetails(details):
             NavigationCustomLink(
                 with: SwapDetailsListView(details: details),
-                action: { self.model.onSelectSwapDetails() },
+                action: model.onSelectSwapDetails,
             )
         case let .perpetualDetails(model):
             NavigationCustomLink(
@@ -80,13 +79,13 @@ extension ConfirmTransferScene {
             )
         case let .warnings(rows):
             ForEach(rows, id: \.self) { GemListRowView(row: $0) }
-        case let .payload(rows):
+        case let .payload(primary, secondary):
             Group {
-                ForEach(Array(rows.enumerated()), id: \.offset) {
+                ForEach(Array(primary.enumerated()), id: \.offset) {
                     GemListRowView(row: $0.element, onSelectAddress: self.model.onSelectPayloadAddress)
                 }
 
-                if !self.model.secondaryPayloadFields.isEmpty {
+                if !secondary.isEmpty {
                     NavigationCustomLink(
                         with: ListItemView(model: self.model.payloadDetailsListItem),
                         action: self.model.onSelectPayloadDetails,

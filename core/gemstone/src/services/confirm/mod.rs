@@ -5,7 +5,7 @@ pub(crate) mod error;
 pub(crate) mod header;
 mod model;
 pub(crate) mod rules;
-pub(crate) mod screen;
+pub(crate) mod session;
 mod swap;
 #[cfg(test)]
 pub(crate) mod testkit;

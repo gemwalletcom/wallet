@@ -1,4 +1,4 @@
-use super::model::{GemConfirmRowContent, GemConfirmRowLink, GemConfirmSection, GemConfirmSimulation};
+use super::model::{GemConfirmDetails, GemConfirmRowContent, GemConfirmRowLink, GemConfirmSection, GemConfirmSimulation};
 use super::swap::ConfirmSwapQuote;
 use crate::address_formatter::{format_address, name_text};
 use crate::application;
@@ -28,7 +28,7 @@ use primitives::{OptionStringExt, currency::Currency};
 use super::error::{GemConfirmError, GemConfirmErrorInfo, GemConfirmErrorSheet, balance_required_description, minimum_account_balance_description, network_fee_description, swap_minimum_description};
 use super::model::{
     ConfirmState, GemAcquireAsset, GemAcquireAssetFlow, GemAcquireOption, GemApprovalValue, GemConfirmData, GemConfirmFee, GemConfirmFeeLoad, GemConfirmFeeSelection, GemConfirmInput, GemConfirmLoad, GemConfirmMetadata,
-    GemConfirmSimulationState, GemFeeAsset, GemFeeRateKind, GemFeeRateRow, GemFeeRateRows, GemSubmitMessage, GemTransferAmountResult, SendInput,
+    GemConfirmSimulationState, GemFeeAsset, GemFeeRateKind, GemFeeRateRow, GemFeeRateRows, GemSubmitMessage, GemTransferAmountResult, PreparedSend, SendInput,
 };
 use crate::config::fiat_config::get_fiat_config;
 use crate::fee::fee_rate_text;
@@ -324,8 +324,7 @@ impl GemConfirmLoad {
                 fee: Some(fee.fee),
                 ..self
             },
-            confirm_data: Some(fee.confirm_data),
-            swap,
+            prepared: Some(PreparedSend { confirm_data: fee.confirm_data, swap }),
         }
     }
 }
@@ -666,7 +665,14 @@ impl GemConfirmFeeSelection {
     }
 }
 
-pub fn confirm_row_contents(transfer: &GemTransferData, wallet: Wallet, address_name: Option<AddressName>, address_url: impl Fn(Chain, String) -> BlockExplorerLink) -> Vec<GemConfirmRowContent> {
+pub fn confirm_row_contents(
+    transfer: &GemTransferData,
+    wallet: Wallet,
+    address_name: Option<AddressName>,
+    is_locked: bool,
+    details: Option<GemConfirmDetails>,
+    address_url: impl Fn(Chain, String) -> BlockExplorerLink,
+) -> Vec<GemConfirmRowContent> {
     let asset = transfer.input_asset();
     let chain = asset.chain();
     transfer
@@ -732,16 +738,13 @@ pub fn confirm_row_contents(transfer: &GemTransferData, wallet: Wallet, address_
                     row: GemListRow::memo(text_or_placeholder(memo.as_deref()), memo),
                 })
             }
-            GemConfirmRow::Details => Some(GemConfirmRowContent::Details),
-            GemConfirmRow::PaymentAsset => match &transfer.input_type {
-                TransactionInputType::Payment { asset, invoice, .. } => Some(GemConfirmRowContent::PaymentAsset {
-                    title: GemListRowTitle::PayWith,
-                    symbol: asset.symbol.clone(),
-                    link: GemConfirmRowLink::new(invoice.quotes.len() > 1),
-                    asset_ids: invoice.quotes.iter().map(|quote| quote.asset_id.clone()).collect(),
-                }),
-                _ => None,
-            },
+            GemConfirmRow::Details => details.clone().map(|details| GemConfirmRowContent::Details { details }),
+            GemConfirmRow::PaymentAsset => transfer.input_type.get_payment_invoice().map(|invoice| GemConfirmRowContent::PaymentAsset {
+                title: GemListRowTitle::PayWith,
+                symbol: asset.symbol.clone(),
+                link: GemConfirmRowLink::new(invoice.quotes.len() > 1).closed(is_locked),
+                asset_ids: invoice.quotes.iter().map(|quote| quote.asset_id.clone()).collect(),
+            }),
         })
         .collect()
 }
@@ -765,7 +768,15 @@ pub fn submit_message(input_type: &TransactionInputType, warning: Option<GemErro
     })
 }
 
-pub fn confirm_sections(rows: Vec<GemConfirmRowContent>, message: Option<String>, warnings: Vec<GemListRow>, simulation: Option<GemConfirmSimulation>, verifies: bool, load_error: Option<GemConfirmError>) -> Vec<GemConfirmSection> {
+pub fn confirm_sections(
+    rows: Vec<GemConfirmRowContent>,
+    message: Option<String>,
+    warnings: Vec<GemListRow>,
+    simulation: Option<GemConfirmSimulation>,
+    verifies: bool,
+    load_error: Option<GemConfirmError>,
+    error_info: Option<GemConfirmErrorInfo>,
+) -> Vec<GemConfirmSection> {
     let notice = load_error.as_ref().and_then(GemConfirmError::notice);
     let (primary, secondary, changes) = simulation.map(|simulation| (simulation.primary_fields, simulation.secondary_fields, simulation.balance_changes)).unwrap_or_default();
     [
@@ -780,7 +791,7 @@ pub fn confirm_sections(rows: Vec<GemConfirmRowContent>, message: Option<String>
             true => GemConfirmSection::Verification,
             false => GemConfirmSection::NetworkFee,
         }),
-        load_error.filter(|_| notice.is_none()).map(|error| GemConfirmSection::Error { error }),
+        load_error.filter(|_| notice.is_none()).map(|error| GemConfirmSection::Error { error, info: error_info }),
     ]
     .into_iter()
     .flatten()
@@ -821,7 +832,7 @@ mod tests {
         };
 
         assert_eq!(
-            confirm_sections(vec![], Some("Annual plan".to_string()), vec![warning.clone()], Some(simulation), false, None),
+            confirm_sections(vec![], Some("Annual plan".to_string()), vec![warning.clone()], Some(simulation), false, None, None),
             vec![
                 GemConfirmSection::Header,
                 GemConfirmSection::Details { rows: vec![] },
@@ -836,7 +847,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            confirm_sections(vec![], None, vec![], None, true, None),
+            confirm_sections(vec![], None, vec![], None, true, None, None),
             vec![GemConfirmSection::Header, GemConfirmSection::Details { rows: vec![] }, GemConfirmSection::Verification],
             "a payment to verify shows its verification instead of the fee, and empty simulation blocks and no message are left out"
         );
@@ -844,12 +855,12 @@ mod tests {
 
     #[test]
     fn test_a_notice_replaces_the_load_error_it_explains() {
-        let malicious = confirm_sections(vec![], None, vec![], None, false, Some(GemConfirmError::ScanMalicious));
-        let offline = confirm_sections(vec![], None, vec![], None, false, Some(GemConfirmError::Offline));
+        let malicious = confirm_sections(vec![], None, vec![], None, false, Some(GemConfirmError::ScanMalicious), None);
+        let offline = confirm_sections(vec![], None, vec![], None, false, Some(GemConfirmError::Offline), None);
 
         assert!(matches!(malicious[1], GemConfirmSection::Notice { .. }));
         assert!(!malicious.iter().any(|section| matches!(section, GemConfirmSection::Error { .. })));
-        assert_eq!(offline.last(), Some(&GemConfirmSection::Error { error: GemConfirmError::Offline }));
+        assert_eq!(offline.last(), Some(&GemConfirmSection::Error { error: GemConfirmError::Offline, info: None }));
         assert!(!offline.iter().any(|section| matches!(section, GemConfirmSection::Notice { .. })));
     }
     use crate::models::custom_types::GemBigInt;
@@ -2295,11 +2306,11 @@ mod tests {
             simulation: None,
         };
 
-        let ConfirmState { load: loaded, confirm_data, .. } = screen.clone().with_fee(fee.clone(), None, None);
+        let ConfirmState { load: loaded, prepared } = screen.clone().with_fee(fee.clone(), None, None);
         assert_eq!(loaded.fee_asset, btc);
         assert_eq!(loaded.metadata.asset_balance.available, GemBigUint::from(2u32));
         assert!(loaded.fee.is_some());
-        assert!(confirm_data.is_some(), "the signing data stays in Core next to the screen");
+        assert!(prepared.is_some(), "the signing data stays in Core next to the screen");
         assert_eq!(loaded.fee_assets, screen.fee_assets, "the selectable fee assets come from the first answer");
         assert_eq!(loaded.address_name, screen.address_name, "the recipient's name comes from the first answer");
         assert!(loaded.simulation.warnings.is_empty(), "without a preload simulation the request simulation state stays");
@@ -2322,7 +2333,7 @@ mod tests {
         let contact = AddressName::mock("recipient", "John Smith", AddressType::Contact, VerificationStatus::Verified);
         let text = |text: &str| GemLocalizedText::Text { text: text.to_string() };
         let recipient_row = |transfer: &GemTransferData, address_name: Option<AddressName>| {
-            confirm_row_contents(transfer, Wallet::mock(), address_name, link).into_iter().find_map(|content| match content {
+            confirm_row_contents(transfer, Wallet::mock(), address_name, false, None, link).into_iter().find_map(|content| match content {
                 GemConfirmRowContent::Recipient { row } => Some(row),
                 _ => None,
             })
@@ -2387,7 +2398,7 @@ mod tests {
     #[test]
     fn the_confirm_rows_carry_their_finished_content() {
         let link = |chain: Chain, address: String| BlockExplorerLink { name: chain.to_string(), link: address };
-        let contents = confirm_row_contents(&GemTransferData::mock(TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Ethereum) }), Wallet::mock(), None, link);
+        let contents = confirm_row_contents(&GemTransferData::mock(TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Ethereum) }), Wallet::mock(), None, false, None, link);
         assert!(matches!(
             &contents[0],
             GemConfirmRowContent::Row { row: GemListRow::Wallet { menu, .. } } if matches!(menu.as_slice(), [GemRowMenuItem::Copy { copy }, GemRowMenuItem::Open { url, .. }] if copy.value == "address" && url == "address")
@@ -2398,7 +2409,7 @@ mod tests {
             GemConfirmRowContent::Row { row: GemListRow::Network { chain: Chain::Ethereum, name, .. } } if name == "Ethereum"
         ));
 
-        let token = confirm_row_contents(&GemTransferData::mock(TransactionInputType::Transfer { asset: Asset::mock_ethereum_usdc() }), Wallet::mock(), None, link);
+        let token = confirm_row_contents(&GemTransferData::mock(TransactionInputType::Transfer { asset: Asset::mock_ethereum_usdc() }), Wallet::mock(), None, false, None, link);
         assert!(matches!(&token[2], GemConfirmRowContent::Row { row: GemListRow::Network { name, .. } } if name == "Ethereum (ERC20)"));
 
         let solana = GemTransferData::mock(TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Solana) });
@@ -2407,7 +2418,7 @@ mod tests {
             ..solana.clone()
         };
         let memo_row = |transfer: &GemTransferData| {
-            confirm_row_contents(transfer, Wallet::mock(), None, link).into_iter().find_map(|content| match content {
+            confirm_row_contents(transfer, Wallet::mock(), None, false, None, link).into_iter().find_map(|content| match content {
                 GemConfirmRowContent::Row { row: row @ GemListRow::Memo { .. } } => Some(row),
                 _ => None,
             })
@@ -2437,6 +2448,8 @@ mod tests {
                 extra: TransferDataExtra::mock(),
             }),
             Wallet::mock(),
+            None,
+            false,
             None,
             link,
         );

@@ -19,12 +19,12 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.runner.Description
-import uniffi.gemstone.GemConfirmTransferService
+import uniffi.gemstone.GemConfirmTransferServiceInterface
 import uniffi.gemstone.GemTransferData
 
 class ConfirmTransferRule(dispatcher: TestDispatcher, private val account: Account) : MainDispatcherRule(dispatcher) {
 
-    val confirmService = mockk<GemConfirmTransferService>(relaxed = true)
+    val confirmService = mockk<GemConfirmTransferServiceInterface>(relaxed = true)
     val toastPresenter = ToastPresenter()
     private var model: ConfirmTransferViewModel? = null
 

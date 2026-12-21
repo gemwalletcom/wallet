@@ -392,6 +392,20 @@ public extension Gemstone.GemChartData {
     }
 }
 
+public extension Gemstone.GemConfirmButton {
+    static func mock(
+        kind: Gemstone.GemConfirmButtonKind = .confirm,
+        state: Gemstone.GemButtonState = .disabled,
+        icon: Gemstone.GemKeystoreAuthentication = .biometrics,
+    ) -> Gemstone.GemConfirmButton {
+        Gemstone.GemConfirmButton(
+            kind: kind,
+            state: state,
+            icon: icon,
+        )
+    }
+}
+
 public extension Gemstone.GemConfirmFee {
     static func mock(
         value: BigInt = 0,
@@ -482,21 +496,9 @@ public extension Gemstone.GemConfirmMetadata {
     }
 }
 
-public extension Gemstone.GemConfirmScreen {
-    static func mock(
-        phase: Gemstone.GemConfirmPhase = .loading,
-        hasCriticalWarning: Bool = false,
-        failure: Gemstone.GemConfirmFailure? = nil,
-        hasFee: Bool = false,
-        shownSheet: Gemstone.GemConfirmErrorSheet? = nil,
-    ) -> Gemstone.GemConfirmScreen {
-        Gemstone.GemConfirmScreen(
-            phase: phase,
-            hasCriticalWarning: hasCriticalWarning,
-            failure: failure,
-            hasFee: hasFee,
-            shownSheet: shownSheet,
-        )
+public extension Gemstone.GemConfirmPhase {
+    static func mock() -> Gemstone.GemConfirmPhase {
+        .loading
     }
 }
 
@@ -528,6 +530,48 @@ public extension Gemstone.GemConfirmSimulationState {
             chain: chain,
             warnings: warnings,
             simulation: simulation,
+        )
+    }
+}
+
+public extension Gemstone.GemConfirmSnapshot {
+    static func mock(
+        revision: UInt64 = 0,
+        phase: Gemstone.GemConfirmPhase = .mock(),
+        transfer: Gemstone.GemTransferData = .mock(),
+        action: Gemstone.GemConfirmAction? = nil,
+        header: Gemstone.GemConfirmHeader = .mock(),
+        viewState: Gemstone.GemConfirmViewState = .mock(),
+        networkFee: Gemstone.GemNetworkFeeScreen? = nil,
+    ) -> Gemstone.GemConfirmSnapshot {
+        Gemstone.GemConfirmSnapshot(
+            revision: revision,
+            phase: phase,
+            transfer: transfer,
+            action: action,
+            header: header,
+            viewState: viewState,
+            networkFee: networkFee,
+        )
+    }
+}
+
+public extension Gemstone.GemConfirmViewState {
+    static func mock(
+        button: Gemstone.GemConfirmButton = .mock(),
+        feeRow: Gemstone.GemConfirmFeeRow = .mock(),
+        title: Gemstone.GemConfirmTitle = .send,
+        verification: Gemstone.PaymentVerification? = nil,
+        sections: [Gemstone.GemConfirmSection] = [],
+        sheet: Gemstone.GemConfirmErrorInfo? = nil,
+    ) -> Gemstone.GemConfirmViewState {
+        Gemstone.GemConfirmViewState(
+            button: button,
+            feeRow: feeRow,
+            title: title,
+            verification: verification,
+            sections: sections,
+            sheet: sheet,
         )
     }
 }

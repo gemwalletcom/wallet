@@ -1,14 +1,7 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
-import func Gemstone.addressCopy
-import struct Gemstone.AddressName
-import struct Gemstone.GemConfirmLoad
-import enum Gemstone.GemConfirmRowContent
-import struct Gemstone.GemCopy
 import enum Gemstone.GemSubmitResult
 import struct Gemstone.GemTransferData
-import func Gemstone.walletRow
-import GemstonePrimitives
 import GemstonePrimitivesTestKit
 import GemstoneServicesTestKit
 import Primitives
@@ -19,44 +12,13 @@ public extension ConfirmTransferSceneViewModel {
     static func mock(
         request: ConfirmTransferRequest? = nil,
         data: GemTransferData = .mock(),
-        load: Result<GemConfirmLoad, any Error>? = nil,
-        execute: Result<GemSubmitResult, any Error> = .success(.signed(data: [], message: nil)),
-        rows: ((Gemstone.AddressName?) -> [GemConfirmRowContent])? = nil,
         confirmation: GemConfirmationMock? = nil,
         onComplete: ((GemSubmitResult) -> Void)? = nil,
     ) -> ConfirmTransferSceneViewModel {
-        let wallet = Wallet.mock(accounts: [.mock(chain: data.chain)])
-        let rows = rows ?? { addressName in
-            let explorer = BlockExplorerLink.mock()
-            let walletContent: GemConfirmRowContent = .row(row: .wallet(
-                title: .wallet,
-                wallet: walletRow(wallet: wallet.toGem()),
-                menu: [
-                    .copy(copy: addressCopy(chain: data.chain.rawValue, address: wallet.accounts[0].address)),
-                    .open(title: .viewOn(name: explorer.name), url: explorer.link),
-                ],
-                action: nil,
-            ))
-            let recipient: GemConfirmRowContent = .recipient(row: .mock(
-                title: .confirmDestination(destination: .recipient(name: addressName?.name, address: data.recipient.address)),
-                text: .text(text: addressName?.name ?? addressCopy(chain: data.chain.rawValue, address: data.recipient.address).display),
-                chain: data.chain.rawValue,
-                address: data.recipient.address,
-                isSelectable: true,
-            ))
-            let network: GemConfirmRowContent = .row(row: .network(title: .network, chain: data.chain.rawValue, name: data.chain.rawValue))
-            let memo: GemConfirmRowContent? = data.recipient.memo.map { .row(row: .memo(title: .memo, value: $0, menu: [.copy(copy: GemCopy(kind: .plain, value: $0, display: $0))])) }
-            return [walletContent, recipient, network, memo, .details].compactMap(\.self)
-        }
-        return ConfirmTransferSceneViewModel(
+        ConfirmTransferSceneViewModel(
             request: request ?? .mock(data: data),
-            wallet: wallet,
-            confirmation: confirmation ?? GemConfirmationMock(
-                state: .mock(transfer: data, feeAsset: data.feeAsset(), fee: nil),
-                load: load ?? .success(.mock(transfer: data, fee: .mock())),
-                execute: execute,
-                rows: rows,
-            ),
+            wallet: Wallet.mock(accounts: [.mock(chain: data.chain)]),
+            confirmation: confirmation ?? GemConfirmationMock(current: .mock(transfer: data)),
             onComplete: onComplete,
         )
     }

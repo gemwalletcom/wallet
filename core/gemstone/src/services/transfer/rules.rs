@@ -13,13 +13,11 @@ use crate::config::chain::is_memo_supported;
 use crate::models::transaction::transaction_metadata_block_number;
 use crate::services::assets::rules as asset_rules;
 use crate::services::balance::GemAssetBalance;
-use crate::services::transactions::GemTransactionHeaderKind;
 
 pub(crate) trait TransferInput {
     fn input_asset(&self) -> Asset;
     fn transaction_asset(&self) -> Asset;
     fn balance_asset(&self) -> Asset;
-    fn header_kind(&self) -> GemTransactionHeaderKind;
     fn title(&self) -> GemConfirmTitle;
     fn shows_memo(&self) -> bool;
     fn fee_asset(&self) -> Asset;
@@ -45,20 +43,13 @@ impl GemTransferData {
     }
 
     pub fn verification(&self) -> Option<PaymentVerification> {
-        let TransactionInputType::Payment { invoice, .. } = &self.input_type else {
-            return None;
-        };
-        invoice.verification.clone()
-    }
-
-    pub fn fee_asset(&self) -> Asset {
-        self.input_type.fee_asset()
+        self.input_type.get_payment_invoice()?.verification.clone()
     }
 }
 
 impl GemTransferData {
-    pub fn header_kind(&self) -> GemTransactionHeaderKind {
-        self.input_type.header_kind()
+    pub fn fee_asset(&self) -> Asset {
+        self.input_type.fee_asset()
     }
 
     pub fn default_fee_priority(&self) -> FeePriority {
@@ -82,18 +73,6 @@ impl TransferInput for TransactionInputType {
         match self {
             Self::Perpetual { perpetual_type, .. } => perpetual_type.base_asset().clone(),
             _ => self.transaction_asset(),
-        }
-    }
-
-    fn header_kind(&self) -> GemTransactionHeaderKind {
-        match self {
-            Self::Transfer { .. } | Self::Deposit { .. } | Self::Withdrawal { .. } | Self::Stake { .. } | Self::Earn { .. } | Self::Generic { .. } => GemTransactionHeaderKind::Amount { shows_fiat: true },
-            Self::Payment { .. } => GemTransactionHeaderKind::Amount { shows_fiat: true },
-            Self::Account { .. } => GemTransactionHeaderKind::Amount { shows_fiat: false },
-            Self::TokenApprove { .. } => GemTransactionHeaderKind::AssetImage,
-            Self::TransferNft { .. } => GemTransactionHeaderKind::Nft,
-            Self::Swap { .. } => GemTransactionHeaderKind::Swap,
-            Self::Perpetual { .. } => GemTransactionHeaderKind::Symbol,
         }
     }
 
@@ -638,8 +617,8 @@ mod tests {
     use num_bigint::BigUint;
     use primitives::asset_balance::BalanceMetadata;
     use primitives::{
-        AssetType, Delegation, DelegationBase, DelegationValidator, NFTAsset, PaymentInvoice, PaymentMerchant, PaymentPrice, PerpetualConfirmData, PerpetualDirection, PerpetualModifyConfirmData, PerpetualReduceData, RedelegateData,
-        Resource, SwapProvider, TransactionType, TransferDataExtra,
+        AssetType, Delegation, DelegationBase, DelegationValidator, NFTAsset, PaymentInvoice, PaymentMerchant, PerpetualConfirmData, PerpetualDirection, PerpetualModifyConfirmData, PerpetualReduceData, RedelegateData, Resource,
+        SwapProvider, TransactionType, TransferDataExtra,
         known_assets::HYPERCORE_PERPETUAL_USDC,
         swap::{SwapData, SwapQuote, SwapQuoteData},
     };
@@ -666,39 +645,6 @@ mod tests {
         assert_eq!(metadata["toValue"], "90");
         assert!(input.approval(TransactionType::TokenApproval).is_err());
         assert_eq!(input.approval(TransactionType::Swap).unwrap(), None);
-    }
-
-    #[test]
-    fn test_header_kind_by_input_type() {
-        assert_eq!(
-            TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Ethereum) }.header_kind(),
-            GemTransactionHeaderKind::Amount { shows_fiat: true }
-        );
-        let payment = |price| TransactionInputType::Payment {
-            asset: Asset::from_chain(Chain::Ethereum),
-            invoice: PaymentInvoice { price, ..PaymentInvoice::mock() },
-            extra: TransferDataExtra::mock(),
-        };
-        assert_eq!(payment(Some(PaymentPrice::mock())).header_kind(), GemTransactionHeaderKind::Amount { shows_fiat: true });
-        assert_eq!(payment(None).header_kind(), GemTransactionHeaderKind::Amount { shows_fiat: true });
-        assert_eq!(
-            TransactionInputType::TokenApprove {
-                asset: Asset::from_chain(Chain::Ethereum),
-                approval_data: primitives::swap::ApprovalData::mock(),
-            }
-            .header_kind(),
-            GemTransactionHeaderKind::AssetImage
-        );
-        assert_eq!(
-            TransactionInputType::Perpetual {
-                asset: Asset::from_chain(Chain::HyperCore),
-                perpetual_type: PerpetualType::Open {
-                    data: PerpetualConfirmData::mock(PerpetualDirection::Long, 0, None, None),
-                },
-            }
-            .header_kind(),
-            GemTransactionHeaderKind::Symbol
-        );
     }
 
     #[test]

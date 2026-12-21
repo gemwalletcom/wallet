@@ -1,4 +1,5 @@
 use super::error::{GemConfirmError, GemConfirmErrorInfo, GemConfirmErrorSheet};
+use super::header::GemConfirmHeader;
 use super::rules::{ConfirmInput, approval_value_from, balance_change_rows};
 use super::swap::ConfirmSwapQuote;
 use crate::fee::GemCustomFeeSession;
@@ -303,17 +304,61 @@ pub struct GemConfirmFeeLoad {
     pub simulation: Option<GemConfirmSimulationState>,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConfirmRequest {
+    pub id: u64,
+    pub options: GemConfirmLoadOptions,
+}
+
+impl ConfirmRequest {
+    pub(super) fn next(&self, options: GemConfirmLoadOptions) -> Self {
+        Self { id: self.id + 1, options }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct SendPlan {
+    pub confirm_data: GemConfirmData,
+    pub amount: TransferAmount,
+    pub swap_quote: Option<Quote>,
+}
+
 #[derive(Debug, Clone)]
 pub struct ConfirmState {
     pub load: GemConfirmLoad,
-    pub confirm_data: Option<GemConfirmData>,
+    pub prepared: Option<PreparedSend>,
+}
+
+#[derive(Debug, Clone)]
+pub struct PreparedSend {
+    pub confirm_data: GemConfirmData,
     pub swap: Option<ConfirmSwapQuote>,
 }
 
 impl ConfirmState {
+    pub(super) fn preloaded(load: GemConfirmLoad) -> Self {
+        Self { load, prepared: None }
+    }
+
+    pub(super) fn send_plan(&self) -> Option<SendPlan> {
+        if self.load.simulation.simulation.as_ref().is_some_and(|simulation| simulation.has_critical_warning) {
+            return None;
+        }
+        let amount = match &self.load.fee.as_ref()?.amount {
+            GemTransferAmountResult::Amount { amount } => amount.clone(),
+            GemTransferAmountResult::Error { .. } => return None,
+        };
+        let prepared = self.prepared.as_ref()?;
+        Some(SendPlan {
+            confirm_data: prepared.confirm_data.clone(),
+            amount,
+            swap_quote: prepared.swap.as_ref().and_then(|swap| swap.quote.clone()),
+        })
+    }
+
     pub(super) fn fee_rate_rows(&self, currency: Currency) -> Option<GemFeeRateRows> {
         let price = self.load.metadata.fee_price().map(|price| price.price);
-        Some(self.confirm_data.as_ref()?.fee_rate_rows(&self.load.fee_asset, price, currency))
+        Some(self.prepared.as_ref()?.confirm_data.fee_rate_rows(&self.load.fee_asset, price, currency))
     }
 
     pub(super) fn network_fee_screen(&self, currency: Currency, format: GemNumberFormat) -> GemNetworkFeeScreen {
@@ -327,7 +372,7 @@ impl ConfirmState {
                 load.fee.as_ref().map(|fee| fee.value.clone()),
                 load.metadata.fee_price().map(|price| price.price),
                 currency.clone(),
-                self.confirm_data.as_ref().map(|data| &data.fee_selection),
+                self.prepared.as_ref().map(|prepared| &prepared.confirm_data.fee_selection),
             )
         });
         GemNetworkFeeScreen {
@@ -413,36 +458,52 @@ pub struct GemConfirmSimulation {
     pub has_critical_warning: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, uniffi::Enum)]
-pub enum GemConfirmPhase {
+#[derive(Debug, Clone)]
+pub enum ConfirmPhase {
     Loading,
-    Ready,
-    Confirming,
-    Failed,
+    Ready { send_error: Option<GemConfirmError> },
+    Failed { error: GemConfirmError },
+    Sending { plan: Box<SendPlan> },
+    Submitting,
     Sent,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
-pub enum GemConfirmStage {
-    Load,
-    Execute,
-}
-
-#[derive(Debug, Clone, uniffi::Record)]
-pub struct GemConfirmFailure {
-    pub stage: GemConfirmStage,
-    pub error: GemConfirmError,
-}
-
-#[derive(Debug, Clone, uniffi::Record)]
-pub struct GemConfirmScreen {
-    pub phase: GemConfirmPhase,
-    pub has_critical_warning: bool,
-    pub failure: Option<GemConfirmFailure>,
-    #[uniffi(default = true)]
-    pub has_fee: bool,
-    #[uniffi(default = None)]
+#[derive(Debug, Clone)]
+pub struct ConfirmSession {
+    pub request: ConfirmRequest,
+    pub phase: ConfirmPhase,
+    pub transfer: GemTransferData,
+    pub state: Option<ConfirmState>,
     pub shown_sheet: Option<GemConfirmErrorSheet>,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
+pub enum GemConfirmPhase {
+    Loading,
+    Ready,
+    Failed,
+    Sending,
+    Sent,
+}
+
+#[derive(Debug, Clone, uniffi::Enum)]
+pub enum GemSubmitOutcome {
+    Done { result: GemSubmitResult },
+    Partial { error: GemConfirmError },
+    Failed { error: GemConfirmError },
+    Cancelled,
+    Skipped,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct GemConfirmSnapshot {
+    pub revision: u64,
+    pub phase: GemConfirmPhase,
+    pub transfer: GemTransferData,
+    pub action: Option<GemConfirmAction>,
+    pub header: GemConfirmHeader,
+    pub view_state: GemConfirmViewState,
+    pub network_fee: Option<GemNetworkFeeScreen>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -548,7 +609,7 @@ pub enum GemConfirmSection {
     BalanceChanges { rows: Vec<GemListRow> },
     NetworkFee,
     Verification,
-    Error { error: GemConfirmError },
+    Error { error: GemConfirmError, info: Option<GemConfirmErrorInfo> },
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
@@ -563,7 +624,6 @@ pub enum GemConfirmDetails {
 pub struct GemConfirmViewState {
     pub button: GemConfirmButton,
     pub fee_row: GemConfirmFeeRow,
-    pub details: Option<GemConfirmDetails>,
     pub title: GemConfirmTitle,
     pub verification: Option<PaymentVerification>,
     pub sections: Vec<GemConfirmSection>,
@@ -665,12 +725,14 @@ mod tests {
                 fee: Some(fee.clone()),
                 ..GemConfirmLoad::mock()
             },
-            confirm_data: Some(GemConfirmData {
-                fee_rates: vec![FeeRate::mock(FeePriority::Normal, 10), FeeRate::mock(FeePriority::Fast, 25)],
-                fee_selection,
-                ..GemConfirmData::mock(chain, primitives::TransactionInputType::Transfer { asset: Asset::from_chain(chain) })
+            prepared: Some(PreparedSend {
+                confirm_data: GemConfirmData {
+                    fee_rates: vec![FeeRate::mock(FeePriority::Normal, 10), FeeRate::mock(FeePriority::Fast, 25)],
+                    fee_selection,
+                    ..GemConfirmData::mock(chain, primitives::TransactionInputType::Transfer { asset: Asset::from_chain(chain) })
+                },
+                swap: None,
             }),
-            swap: None,
         };
 
         let picked = state(
@@ -797,7 +859,9 @@ pub enum GemConfirmRowContent {
     Recipient {
         row: GemAddressRow,
     },
-    Details,
+    Details {
+        details: GemConfirmDetails,
+    },
     PaymentAsset {
         title: GemListRowTitle,
         symbol: String,

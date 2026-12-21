@@ -29,7 +29,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gemwallet.android.domains.confirm.ConfirmTransferInput
 import com.gemwallet.android.ext.toAssetId
 import com.gemwallet.android.ext.toChain
-import com.gemwallet.android.features.transfer.presents.confirm.components.ConfirmErrorInfo
+import com.gemwallet.android.features.transfer.presents.confirm.components.ConfirmErrorItem
+import com.gemwallet.android.features.transfer.presents.confirm.components.ConfirmErrorSheets
 import com.gemwallet.android.features.transfer.presents.confirm.components.FeeDetails
 import com.gemwallet.android.features.transfer.presents.confirm.components.confirmBalanceChangesContent
 import com.gemwallet.android.features.transfer.viewmodels.confirm.ConfirmTransferViewModel
@@ -96,14 +97,12 @@ fun ConfirmTransferScreen(
 ) {
     val refreshIntervalMillis by viewModel.refreshIntervalMillis.collectAsStateWithLifecycle()
     RefreshOnTimer(refreshIntervalMillis) {
-        if (viewModel.screen.value.refreshes()) viewModel.load()
+        viewModel.refresh()
     }
 
     val context = LocalContext.current
-    val transactionRows by viewModel.transactionRows.collectAsStateWithLifecycle()
-    val balanceChangeRows by viewModel.balanceChangeRows.collectAsStateWithLifecycle()
-    val loadError by viewModel.loadError.collectAsStateWithLifecycle()
     val sections by viewModel.sections.collectAsStateWithLifecycle()
+    val isSending by viewModel.isSending.collectAsStateWithLifecycle()
     val payloadChain by viewModel.payloadChain.collectAsStateWithLifecycle()
     val acquireRequest by viewModel.acquireRequest.collectAsStateWithLifecycle()
     val feeRow by viewModel.feeRow.collectAsStateWithLifecycle()
@@ -114,17 +113,17 @@ fun ConfirmTransferScreen(
     val button by viewModel.button.collectAsStateWithLifecycle()
     val header by viewModel.header.collectAsStateWithLifecycle()
     val feeScreen by viewModel.feeScreen.collectAsStateWithLifecycle()
-    val detailElements by viewModel.detailElements.collectAsStateWithLifecycle()
     val title by viewModel.title.collectAsStateWithLifecycle()
     val isExternalRequest by viewModel.isExternalRequest.collectAsStateWithLifecycle()
     val verification by viewModel.verification.collectAsStateWithLifecycle()
     val isVerificationVisible by viewModel.isVerificationVisible.collectAsStateWithLifecycle()
 
     var showSelectTxSpeed by rememberSaveable { mutableStateOf(false) }
+    val payload by viewModel.payload.collectAsStateWithLifecycle()
+    val details by viewModel.details.collectAsStateWithLifecycle()
     var showSimulationDetails by rememberSaveable { mutableStateOf(false) }
     var isVerificationInfoVisible by rememberSaveable { mutableStateOf(false) }
-    var selectedDetailIndex by rememberSaveable(input) { mutableStateOf<Int?>(null) }
-    val payload = sections.filterIsInstance<GemConfirmSection.Payload>().firstOrNull()
+    var showDetails by rememberSaveable(input) { mutableStateOf(false) }
     val openPayloadAddress = payloadChain?.let { chain ->
         { address: String ->
             showSimulationDetails = false
@@ -167,10 +166,12 @@ fun ConfirmTransferScreen(
         cancelAction()
     }
 
+    BackHandler(isSending) {}
+
     Scene(
         title = title?.string().orEmpty(),
         closeIcon = isExternalRequest,
-        onClose = { cancelAction() },
+        onClose = if (isSending) null else ({ cancelAction() }),
         mainAction = {
             MainActionButton(
                 title = buttonLabel,
@@ -210,9 +211,8 @@ fun ConfirmTransferScreen(
                     is GemConfirmSection.Notice -> item { GemListRowView(row = section.row, listPosition = ListPosition.Single) }
 
                     is GemConfirmSection.Details -> {
-                        val sectionSize = transactionRows.size + detailElements.size
-                        itemsIndexed(transactionRows) { index, row ->
-                            val listPosition = ListPosition.getPosition(index, sectionSize)
+                        itemsIndexed(section.rows) { index, row ->
+                            val listPosition = ListPosition.getPosition(index, section.rows.size)
                             when (row) {
                                 is GemConfirmRowContent.Row -> GemListRowView(row = row.row, listPosition = listPosition)
 
@@ -229,16 +229,12 @@ fun ConfirmTransferScreen(
                                     onClick = { onSelectPaymentAsset(row.assetIds.mapNotNull { it.toAssetId() }) },
                                 )
 
-                                GemConfirmRowContent.Details -> Unit
+                                is GemConfirmRowContent.Details -> ConfirmDetailsRow(
+                                    item = row.details,
+                                    listPosition = listPosition,
+                                    onClick = { showDetails = true },
+                                )
                             }
-                        }
-                        itemsIndexed(detailElements) { index, item ->
-                            val listPosition = ListPosition.getPosition(transactionRows.size + index, sectionSize)
-                            ConfirmDetailsRow(
-                                item = item,
-                                listPosition = listPosition,
-                                onClick = { selectedDetailIndex = index },
-                            )
                         }
                     }
 
@@ -254,7 +250,7 @@ fun ConfirmTransferScreen(
                             ?.let { { showSimulationDetails = true } },
                     )
 
-                    is GemConfirmSection.BalanceChanges -> confirmBalanceChangesContent(balanceChangeRows)
+                    is GemConfirmSection.BalanceChanges -> confirmBalanceChangesContent(section.rows)
 
                     GemConfirmSection.NetworkFee -> item {
                         feeRow?.let { row ->
@@ -276,13 +272,13 @@ fun ConfirmTransferScreen(
                         )
                     }
 
-                    is GemConfirmSection.Error -> Unit
+                    is GemConfirmSection.Error -> item {
+                        ConfirmErrorItem(error = viewModel.loadError(section), onSelectError = viewModel::showErrorSheet)
+                    }
                 }
             }
             item {
-                ConfirmErrorInfo(
-                    error = loadError,
-                    onSelectError = viewModel::showErrorSheet,
+                ConfirmErrorSheets(
                     acquireRequest = acquireRequest,
                     presentedSheet = presentedErrorSheet,
                     onDismissBottomSheetInfo = viewModel::dismissErrorSheet,
@@ -317,8 +313,8 @@ fun ConfirmTransferScreen(
         }
 
         ConfirmDetailsSheet(
-            item = selectedDetailIndex?.let(detailElements::getOrNull),
-            onDismiss = { selectedDetailIndex = null },
+            item = details?.takeIf { showDetails },
+            onDismiss = { showDetails = false },
         )
 
         ModalBottomSheet(
