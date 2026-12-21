@@ -230,8 +230,8 @@ mod tests {
         assert_eq!(
             result,
             FiatTransactionUpdate {
-                transaction_id: "e75764cd-1275-476e-b6fa-9af787b40974".to_string(),
-                provider_transaction_id: Some("df7997b7-a19f-447e-b9fe-2f0eb7cb7b3a".to_string()),
+                transaction_id: "77777777-8888-4999-8aaa-bbbbbbbbbbbb".to_string(),
+                provider_transaction_id: Some("66666666-7777-4888-8999-aaaaaaaaaaaa".to_string()),
                 status: FiatTransactionStatus::Failed,
                 transaction_hash: None,
                 fiat_amount: Some(108.0),

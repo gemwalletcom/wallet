@@ -240,9 +240,9 @@ mod tests {
         assert_eq!(
             map_order(order(include_str!("../../../testdata/flashnet/order_completed_eth.json"))),
             FiatTransactionUpdate::mock(
-                "ord_019de25e-59d8-7ca6-b5e1-39651db9717f",
+                "ord_test_completed_eth",
                 FiatTransactionStatus::Complete,
-                Some("0xf3fa9ca081e1f97022352c80345b46ae5934b0fae68c76ab5ccc70773ef1443e")
+                Some("0x1111111111111111111111111111111111111111111111111111111111111111")
             )
         );
         assert_eq!(

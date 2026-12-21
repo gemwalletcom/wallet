@@ -308,8 +308,8 @@ mod tests {
         assert_eq!(
             transaction,
             FiatTransactionUpdate {
-                transaction_id: "a4a211ad-3bcf-47d9-b4ae-073e841e3e7a".to_string(),
-                provider_transaction_id: Some("PB21095868675TX1".to_string()),
+                transaction_id: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx".to_string(),
+                provider_transaction_id: Some("PBXXXXXXXXXXTXX".to_string()),
                 status: FiatTransactionStatus::Pending,
                 transaction_hash: None,
                 fiat_amount: Some(50.0),
@@ -331,8 +331,8 @@ mod tests {
         assert_eq!(
             transaction,
             FiatTransactionUpdate {
-                transaction_id: "59b799d4-dc8c-458d-b9c7-292726ab6255".to_string(),
-                provider_transaction_id: Some("PB25095868675TX8".to_string()),
+                transaction_id: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx".to_string(),
+                provider_transaction_id: Some("PBXXXXXXXXXXTXX".to_string()),
                 status: FiatTransactionStatus::Pending,
                 transaction_hash: None,
                 fiat_amount: Some(50.0),
@@ -411,10 +411,10 @@ mod tests {
         let webhook = |json: &str| map_webhook(serde_json::from_str(json).unwrap()).unwrap();
         let expected = |error: &str| {
             FiatWebhook::Transaction(FiatTransactionUpdate {
-                provider_transaction_id: Some("PB21095868675TX1".to_string()),
+                provider_transaction_id: Some("PBXXXXXXXXXXTXX".to_string()),
                 fiat_amount: Some(50.0),
                 error: Some(error.to_string()),
-                ..FiatTransactionUpdate::mock("a4a211ad-3bcf-47d9-b4ae-073e841e3e7a", FiatTransactionStatus::Failed, None)
+                ..FiatTransactionUpdate::mock("xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx", FiatTransactionStatus::Failed, None)
             })
         };
 

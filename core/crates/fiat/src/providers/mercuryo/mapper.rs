@@ -247,7 +247,7 @@ mod tests {
         assert_eq!(
             map_order_from_webhook(mobile_pay.data),
             FiatTransactionUpdate {
-                transaction_id: "0d274c2f-cd7f-4137-a5b4-e63c4c2c020b".to_string(),
+                transaction_id: "22222222-3333-4444-8555-666666666666".to_string(),
                 provider_transaction_id: None,
                 status: FiatTransactionStatus::Pending,
                 transaction_hash: None,
@@ -260,7 +260,7 @@ mod tests {
         assert_eq!(
             map_order_from_webhook(withdraw.data),
             FiatTransactionUpdate {
-                transaction_id: "0d274c2f-cd7f-4137-a5b4-e63c4c2c020b".to_string(),
+                transaction_id: "22222222-3333-4444-8555-666666666666".to_string(),
                 provider_transaction_id: None,
                 status: FiatTransactionStatus::Complete,
                 transaction_hash: Some("WITHDRAW_TX_HASH_123".to_string()),
@@ -273,7 +273,7 @@ mod tests {
         assert_eq!(
             map_order_from_webhook(withdraw_failed.data),
             FiatTransactionUpdate {
-                transaction_id: "0d274c2f-cd7f-4137-a5b4-e63c4c2c020b".to_string(),
+                transaction_id: "22222222-3333-4444-8555-666666666666".to_string(),
                 provider_transaction_id: None,
                 status: FiatTransactionStatus::Failed,
                 transaction_hash: None,
