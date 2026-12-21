@@ -36,7 +36,7 @@ After setup, open a new shell and verify that `command -v cargo` resolves to the
 
 - Remove stale local kache or sccache `build.rustc-wrapper` settings and `RUSTC_WRAPPER` overrides when migrating to mbx. Preserve CI's explicit sccache configuration.
 - A worktree's `target` symlink into the mbx cache is expected. The link can remain after mbx prunes its destination; do not replace it with a shared manually configured `CARGO_TARGET_DIR`.
-- Inspect configuration with `mbx settings ls` and storage with `mbx stats`. Set a combined budget with `mbx settings set gc.max_total_size 40GiB`; inspect proposed cleanup with `mbx gc --dry-run` before requesting manual collection.
+- Inspect configuration with `mbx settings ls` and storage with `mbx stats`. Set a combined budget with `mbx settings set gc.max_total_size <size>`. The budget covers the shared cache and every managed target together, so keep it well above the shared cache size `mbx stats` reports: with no room left, mbx prunes a target right after the build that filled it. Inspect proposed cleanup with `mbx gc --dry-run` before requesting manual collection.
 - After upgrading Cargo, verify a cold build, a warm build, and cache reuse in a second checkout. Build scripts and tooling must consume Cargo's reported output paths rather than assume the layout of intermediate artifacts.
 
 The local/CI split is documented in [Architecture](../../docs/ARCHITECTURE.md#rust-build-cache-mbx-locally-sccache-in-ci).
