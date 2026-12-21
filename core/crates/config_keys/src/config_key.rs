@@ -334,7 +334,7 @@ impl ConfigKey {
             Self::PriceOutdated => "7d",
             Self::PricePrimaryMaxAge => "24h",
             Self::PriceMissingPublishInterval => "1h",
-            Self::AssetsSpamMarkers => r#"["www."]"#,
+            Self::AssetsSpamMarkers => r#"["www.", "t.me/", "gg/"]"#,
             Self::AssetsFraudulentAssets => r#"[{"name":"Tether","symbols":["USDT"]},{"name":"Tether USD","symbols":["USDT","$USD₮"]},{"name":"USD Coin","symbols":["USDC"]}]"#,
             Self::AssetsFetchAddressMaxCount => "100",
             Self::AssetsTimerUpdateSuspicious => "1h",
