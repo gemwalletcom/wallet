@@ -5,6 +5,7 @@ import Foundation
 import struct Gemstone.GemAppStartFailure
 import protocol Gemstone.GemAppStartServiceProtocol
 import protocol Gemstone.GemDeviceServiceProtocol
+import protocol Gemstone.GemLightningServiceProtocol
 import protocol Gemstone.GemPerpetualServiceProtocol
 import protocol Gemstone.GemTransactionStateServiceProtocol
 import protocol Gemstone.GemWalletSessionServiceProtocol
@@ -28,6 +29,7 @@ public actor AppLifecycleService: Sendable {
     private let perpetualObserver: any PerpetualObservable
     private let walletSessionService: any GemWalletSessionServiceProtocol
     private let transactionStateService: any GemTransactionStateServiceProtocol
+    private let lightningService: any GemLightningServiceProtocol
     private var scenePhase: ScenePhase?
     private var isForeground = false
 
@@ -42,6 +44,7 @@ public actor AppLifecycleService: Sendable {
         perpetualObserver: any PerpetualObservable,
         walletSessionService: any GemWalletSessionServiceProtocol,
         transactionStateService: any GemTransactionStateServiceProtocol,
+        lightningService: any GemLightningServiceProtocol,
     ) {
         self.appStartService = appStartService
         self.walletConnector = walletConnector
@@ -53,6 +56,7 @@ public actor AppLifecycleService: Sendable {
         self.perpetualObserver = perpetualObserver
         self.walletSessionService = walletSessionService
         self.transactionStateService = transactionStateService
+        self.lightningService = lightningService
     }
 
     public nonisolated func launch() {
@@ -71,6 +75,14 @@ public actor AppLifecycleService: Sendable {
 
     public func updatePerpetualConnection() async {
         await syncPerpetual()
+    }
+
+    public func openLightning() async {
+        do {
+            try await lightningService.openEnabled()
+        } catch {
+            debugLog("AppLifecycleService lightning open error: \(error)")
+        }
     }
 
     public func onScenePhase(_ phase: ScenePhase) async {
