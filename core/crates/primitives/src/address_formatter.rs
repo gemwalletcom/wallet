@@ -46,7 +46,7 @@ impl AddressFormatter {
         match chain.chain_type() {
             ChainType::Ethereum | ChainType::HyperCore | ChainType::Aptos | ChainType::Sui => Self::known_prefix_len(address, &["0x"]),
             ChainType::Bitcoin => Self::human_readable_prefix_len(address).unwrap_or(1),
-            ChainType::Cosmos | ChainType::Cardano => Self::human_readable_prefix_len(address).unwrap_or(0),
+            ChainType::Cosmos | ChainType::Cardano | ChainType::Lightning => Self::human_readable_prefix_len(address).unwrap_or(0),
             ChainType::Tron => Self::known_prefix_len(address, &["T"]),
             ChainType::Stellar => Self::known_prefix_len(address, &["G"]),
             ChainType::Xrp => Self::known_prefix_len(address, &["r"]),

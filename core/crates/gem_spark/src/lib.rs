@@ -8,6 +8,8 @@ mod keys;
 #[cfg(feature = "wallet")]
 mod mapper;
 mod model;
+#[cfg(feature = "rpc")]
+pub mod provider;
 #[cfg(feature = "wallet")]
 mod store;
 #[cfg(any(test, debug_assertions))]

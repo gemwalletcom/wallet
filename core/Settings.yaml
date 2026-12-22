@@ -330,6 +330,8 @@ chains:
     url: https://rpc.tempo.xyz
   arc:
     url: https://rpc.mainnet.arc.io
+  lightning:
+    url: ""
 
 pusher:
   enabled: true
