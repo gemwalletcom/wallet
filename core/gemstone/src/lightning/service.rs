@@ -2,13 +2,14 @@ use std::sync::Arc;
 
 use gem_spark::{LIGHTNING_SCHEME, LightningWallet, PartnerHeaders, decode_invoice};
 use primitives::time::unix_timestamp;
-use primitives::{AddressFormatStyle, AssetId, Chain, GEM_NODES_HOST, WalletId};
+use primitives::{AddressFormatStyle, AssetId, Chain, WalletId};
 
 use super::model::{GemLightningReceive, GemLightningReceiveState};
 use super::runtime::run;
 use super::sessions::{LightningAccounts, SESSIONS, account_key_name};
 use crate::address_formatter::format_address;
 use crate::alien::{AlienProvider, new_alien_client};
+use crate::config::public::API_URL;
 use crate::keystore::{GemKeystore, decode_password, keystore_id_for_wallet};
 use crate::models::copy::{GemCopy, GemCopyKind};
 use crate::services::balance::GemBalanceService;
@@ -46,7 +47,7 @@ impl GemLightningService {
             secure: secure.clone(),
             preferences,
             session: session.clone(),
-            partner: Arc::new(PartnerHeaders::new(new_alien_client(format!("https://{GEM_NODES_HOST}"), provider))),
+            partner: Arc::new(PartnerHeaders::new(new_alien_client(API_URL.to_string(), provider))),
         });
         Self {
             keystore,

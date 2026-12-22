@@ -10,7 +10,7 @@ use spark_wallet::{HeaderProvider, HeaderProviderError};
 
 use super::model::{PartnerToken, PartnerTokenResponse, map_token};
 
-const TOKEN_PATH: &str = "/lightning/token";
+const TOKEN_PATH: &str = "/proxy/lightning/breez/api/jwt";
 const PARTNER_HEADER: &str = "x-partner-jwt";
 const REFRESH_MARGIN: u64 = SECONDS_PER_DAY;
 const RETRY_INTERVAL: u64 = SECONDS_PER_MINUTE;
@@ -101,7 +101,7 @@ mod tests {
         let jwt = mock_partner_token(&format!(r#"{{"exp":{}}}"#, unix_timestamp() + 7 * SECONDS_PER_DAY));
         let body = format!(r#"{{"token":"{jwt}"}}"#).into_bytes();
         let client = MockClient::new().with_get(move |path| {
-            assert_eq!(path, "/lightning/token");
+            assert_eq!(path, "/proxy/lightning/breez/api/jwt");
             Ok(body.clone())
         });
         let headers = PartnerHeaders::new(client);
