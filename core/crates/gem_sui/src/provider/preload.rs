@@ -39,7 +39,8 @@ impl ChainTransactionLoad for SuiProvider {
     async fn get_transaction_load(&self, input: TransactionLoadInput) -> Result<TransactionLoadData, Box<dyn Error + Sync + Send>> {
         let input = self.finish_transaction_json_input(input).await?;
         let sender_address = input.sender_address.clone();
-        let ((fee, message_bytes), signers) = futures::try_join!(self.load_transaction(input), self.get_address_signers(&sender_address))?;
+        let signers = async { Ok(self.get_address_signers_or_sender(&sender_address).await) };
+        let ((fee, message_bytes), signers) = futures::try_join!(self.load_transaction(input), signers)?;
 
         Ok(TransactionLoadData {
             fee,
@@ -74,6 +75,10 @@ pub(crate) fn map_transaction_fee_estimates(rates: Vec<FeeRate>) -> TransactionF
 }
 
 impl SuiClient {
+    async fn get_address_signers_or_sender(&self, sender_address: &str) -> Vec<String> {
+        self.get_address_signers(sender_address).await.unwrap_or_else(|_| vec![sender_address.to_string()])
+    }
+
     async fn load_transaction(&self, input: TransactionLoadInput) -> Result<(TransactionFee, String), Box<dyn Error + Sync + Send>> {
         let (sui_coins, token_coins, objects) = self.get_coins_for_input_type(input.sender_address.as_str(), &input.input_type).await?;
 
@@ -223,7 +228,30 @@ impl SuiClient {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
+    use gem_jsonrpc::grpc::GrpcTransport;
+
     use super::*;
+    use crate::provider::testkit::TEST_ADDRESS;
+
+    #[derive(Debug)]
+    struct OfflineTransport;
+
+    #[async_trait]
+    impl GrpcTransport for OfflineTransport {
+        async fn unary(&self, _endpoint: &str, _path: &str, _body: Vec<u8>) -> Result<Vec<u8>, Box<dyn Error + Send + Sync>> {
+            Err("offline".into())
+        }
+    }
+
+    #[tokio::test]
+    async fn test_failed_signer_lookup_falls_back_to_the_sender() {
+        let client = SuiClient::new_with_transport("https://example.com", Arc::new(OfflineTransport));
+
+        assert_eq!(client.get_address_signers(TEST_ADDRESS).await.unwrap_err().to_string(), "offline");
+        assert_eq!(client.get_address_signers_or_sender(TEST_ADDRESS).await, vec![TEST_ADDRESS.to_string()]);
+    }
 
     #[test]
     fn test_map_transaction_fee_estimates_adds_coin_storage() {
