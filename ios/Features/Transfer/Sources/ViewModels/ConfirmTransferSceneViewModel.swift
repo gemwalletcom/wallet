@@ -290,17 +290,7 @@ extension ConfirmTransferSceneViewModel {
 extension ConfirmTransferSceneViewModel {
     private func onSelectGetAsset(_ asset: Asset, acquire: GemAcquireAsset) {
         guard let account = try? wallet.account(for: asset.chain) else { return }
-        let assetAddress = AssetAddress(asset: asset, address: account.address)
-        switch acquire.flow {
-        case .options:
-            isPresentingSheet = .getAsset(assetAddress, acquire: acquire)
-        case .fiat:
-            isPresentingSheet = .fiatConnect(
-                assetAddress: assetAddress,
-                wallet: wallet,
-                amount: acquire.buyAmount.map(Int.init),
-            )
-        }
+        isPresentingSheet = .getAsset(AssetAddress(asset: asset, address: account.address), acquire: acquire)
     }
 
     private func confirm() async {

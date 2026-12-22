@@ -594,7 +594,6 @@ public extension Gemstone.FiatProviderName {
         case .paybis: .paybis
         case .flashnet: .flashnet
         case .fonbnk: .fonbnk
-        case .topper: .topper
         }
     }
 }
@@ -609,7 +608,6 @@ public extension Primitives.FiatProviderName {
         case .paybis: .paybis
         case .flashnet: .flashnet
         case .fonbnk: .fonbnk
-        case .topper: .topper
         }
     }
 }

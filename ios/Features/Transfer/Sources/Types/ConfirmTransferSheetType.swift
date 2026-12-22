@@ -15,7 +15,6 @@ public enum ConfirmTransferSheetType: Identifiable, Sendable {
     case paymentAsset(GemSelectAssetType)
     case paymentVerification(URL)
     case payloadDetails
-    case fiatConnect(assetAddress: AssetAddress, wallet: Wallet, amount: Int?)
     case getAsset(AssetAddress, acquire: GemAcquireAsset)
     case details
     case addressDetails(ChainAddress)
@@ -27,7 +26,6 @@ public enum ConfirmTransferSheetType: Identifiable, Sendable {
         case let .paymentAsset(type): "payment-asset-\(type)"
         case let .paymentVerification(url): "payment-verification-\(url)"
         case .payloadDetails: "payload-details"
-        case .fiatConnect: "fiat-connect"
         case let .getAsset(assetAddress, _): "get-asset-\(assetAddress.asset.id.identifier)"
         case .details: "details"
         case let .addressDetails(chainAddress): "address-details-\(chainAddress.chain.rawValue)-\(chainAddress.address)"

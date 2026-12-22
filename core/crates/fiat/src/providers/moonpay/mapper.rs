@@ -1,3 +1,4 @@
+use crate::model::map_transaction_error;
 use crate::provider::DEFAULT_PAYMENT_METHODS;
 use crate::providers::moonpay::models::{Asset, FiatCurrencyType, Transaction, WebhookEvent, WebhookPayload};
 use primitives::currency::Currency;
@@ -112,6 +113,7 @@ pub fn map_order(payload: Transaction) -> FiatTransactionUpdate {
         transaction_hash: payload.crypto_transaction_id,
         fiat_amount: Some(fiat_amount),
         fiat_currency,
+        error: map_transaction_error(status, &payload.status, payload.failure_reason),
     }
 }
 
@@ -168,34 +170,37 @@ mod tests {
         assert_eq!(
             map_webhook(serde_json::from_str(include_str!("../../../testdata/moonpay/webhook_buy_complete.json")).unwrap()).unwrap(),
             FiatWebhook::Transaction(FiatTransactionUpdate {
-                transaction_id: "1b6cdb1e-9299-45b1-9670-54db1ea5a21f".to_string(),
+                transaction_id: "55555555-6666-4777-8888-999999999999".to_string(),
                 provider_transaction_id: None,
                 status: FiatTransactionStatus::Failed,
                 transaction_hash: None,
                 fiat_amount: Some(20.0),
                 fiat_currency: Some("USD".to_string()),
+                error: Some("failed".to_string()),
             })
         );
         assert_eq!(
             map_webhook(serde_json::from_str(include_str!("../../../testdata/moonpay/webhook_sell_complete_.json")).unwrap()).unwrap(),
             FiatWebhook::Transaction(FiatTransactionUpdate {
-                transaction_id: "557d8fc1-0657-4505-8702-6bd9e1cd6241".to_string(),
+                transaction_id: "44444444-5555-4666-8777-888888888888".to_string(),
                 provider_transaction_id: None,
                 status: FiatTransactionStatus::Pending,
                 transaction_hash: None,
                 fiat_amount: Some(3123.07),
                 fiat_currency: Some("USD".to_string()),
+                error: None,
             })
         );
         assert_eq!(
             map_webhook(serde_json::from_str(include_str!("../../../testdata/moonpay/sell_transaction_complete.json")).unwrap()).unwrap(),
             FiatWebhook::Transaction(FiatTransactionUpdate {
-                transaction_id: "bcd0315e-4264-48bb-8c10-1a5207297341".to_string(),
+                transaction_id: "33333333-4444-4555-8666-777777777777".to_string(),
                 provider_transaction_id: None,
                 status: FiatTransactionStatus::Complete,
                 transaction_hash: Some("0xabc123456789".to_string()),
                 fiat_amount: Some(3123.07),
                 fiat_currency: Some("USD".to_string()),
+                error: None,
             })
         );
         assert_eq!(
@@ -213,12 +218,13 @@ mod tests {
         assert_eq!(
             result,
             FiatTransactionUpdate {
-                transaction_id: "bcd0315e-4264-48bb-8c10-1a5207297341".to_string(),
+                transaction_id: "33333333-4444-4555-8666-777777777777".to_string(),
                 provider_transaction_id: None,
                 status: FiatTransactionStatus::Failed,
                 transaction_hash: None,
                 fiat_amount: Some(8419.77),
                 fiat_currency: Some("USD".to_string()),
+                error: Some("timeout_deposit".to_string()),
             }
         );
     }
@@ -263,6 +269,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(72.0),
                 fiat_currency: Some("EUR".to_string()),
+                error: None,
             }
         );
     }

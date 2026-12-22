@@ -47,7 +47,7 @@ impl Services {
     }
 
     pub async fn cacher(&self) -> Result<CacherClient, Box<dyn Error + Send + Sync>> {
-        Ok(self.cacher.get_or_try_init(|| CacherClient::new(&self.settings.redis.url)).await?.clone())
+        Ok(self.cacher.get_or_try_init(|| CacherClient::new(&self.settings.redis.url, self.config())).await?.clone())
     }
 
     pub(crate) async fn asset_catalog(&self) -> Result<Arc<AssetCatalogClient>, Box<dyn Error + Send + Sync>> {

@@ -1,0 +1,25 @@
+{
+  "event": "TRANSACTION_STATUS_CHANGED",
+  "data": {
+    "partnerTransactionId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+    "quote": {
+      "quoteId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+    },
+    "transaction": {
+      "invoice": "PBXXXXXXXXXXTXX",
+      "status": "payment-error",
+      "flow": "buyCrypto"
+    },
+    "amountFrom": {
+      "amount": "50.00",
+      "currency": "USD"
+    },
+    "amountTo": {
+      "amount": "0.23230161",
+      "currency": "SOL"
+    },
+    "payment": {
+      "errorCode": "3DS_FAILED"
+    }
+  }
+}

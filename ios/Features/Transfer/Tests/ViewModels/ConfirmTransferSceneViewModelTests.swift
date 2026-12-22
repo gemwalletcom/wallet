@@ -260,31 +260,22 @@ struct ConfirmTransferSceneViewModelTests {
         for (error, asset, amount) in [
             (GemConfirmError.InsufficientNetworkFee(asset: eth.toGem(), requirement: nil), eth, 10),
             (.InsufficientBalance(asset: usdt.toGem(), requirement: shortfall), usdt, nil),
+            (.InsufficientBalance(asset: trx.toGem(), requirement: shortfall), trx, nil),
         ] {
             let confirmation = GemConfirmationMock(current: .mock(transfer: .mock(inputType: .transfer(asset: asset.toGem()))))
             let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
 
             try model.onInfoAction(#require(confirmation.errorInfo(error: error)?.infoSheet.action))
 
-            guard case let .fiatConnect(offered, _, buyAmount) = model.isPresentingSheet else {
-                Issue.record("Expected fiatConnect sheet")
+            guard case let .getAsset(offered, acquire) = model.isPresentingSheet else {
+                Issue.record("Expected getAsset sheet")
                 return
             }
             #expect(offered.asset == asset)
-            #expect(buyAmount == amount, "only a fee sheet names the amount to buy")
+            #expect(try offered.address == model.assetAcquisitionWallet.account(for: asset.chain).address)
+            #expect(acquire.options == [.buy, .swap, .receive])
+            #expect(acquire.buyAmount.map(Int.init) == amount, "only a fee sheet names the amount to buy")
         }
-
-        let confirmation = GemConfirmationMock(current: .mock(transfer: .mock(inputType: .transfer(asset: trx.toGem()))))
-        let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
-
-        try model.onInfoAction(#require(confirmation.errorInfo(error: .InsufficientBalance(asset: trx.toGem(), requirement: shortfall))?.infoSheet.action))
-
-        guard case let .getAsset(offered, _) = model.isPresentingSheet else {
-            Issue.record("Expected getAsset sheet")
-            return
-        }
-        #expect(offered.asset == trx)
-        #expect(offered.address == model.assetAcquisitionWallet.accounts.first?.address)
     }
 
     @Test

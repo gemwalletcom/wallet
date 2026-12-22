@@ -9,12 +9,12 @@ use redis::PushKind;
 use services::devices::DeviceStreamClient;
 use tokio_tungstenite::tungstenite::Error as WsError;
 
+use super::StreamObserverConfig;
 use super::observer::StreamObserver;
 use super::redis::connect;
-use super::{MISSED_PONGS_LIMIT, PING_INTERVAL};
 
-pub async fn run(redis_url: &str, device_stream: &DeviceStreamClient, observer: &mut StreamObserver, mut socket: WebSocket, mut shutdown: ShutdownReceiver) {
-    let Ok((mut redis_connection, mut rx)) = connect(redis_url).await else {
+pub async fn run(config: &StreamObserverConfig, observer: &mut StreamObserver, mut socket: WebSocket, mut shutdown: ShutdownReceiver) {
+    let Ok((mut redis_connection, mut rx)) = connect(&config.redis_url).await else {
         error_fields!("websocket failed to setup redis connection");
         return;
     };
@@ -24,12 +24,12 @@ pub async fn run(redis_url: &str, device_stream: &DeviceStreamClient, observer: 
         error_fields!("websocket failed to subscribe device channel", message = format!("{error:?}"));
         return;
     }
-    if let Err(error) = flush_device_stream_events(observer, device_stream, &mut socket).await {
+    if let Err(error) = flush_device_stream_events(observer, &config.device_stream, &mut socket).await {
         error_fields!("websocket failed to flush device stream events", message = format!("{error:?}"));
         return;
     }
 
-    let mut ping_interval = tokio::time::interval(PING_INTERVAL);
+    let mut ping_interval = tokio::time::interval(config.socket.ping_interval);
     ping_interval.tick().await;
     let mut unanswered_pings = 0;
     loop {
@@ -40,7 +40,7 @@ pub async fn run(redis_url: &str, device_stream: &DeviceStreamClient, observer: 
                 break;
             }
             _ = ping_interval.tick() => {
-                if unanswered_pings >= MISSED_PONGS_LIMIT {
+                if unanswered_pings >= config.socket.missed_pongs_limit {
                     info_with_fields!("websocket client stopped answering pings", device_id = observer.device_id());
                     break;
                 }

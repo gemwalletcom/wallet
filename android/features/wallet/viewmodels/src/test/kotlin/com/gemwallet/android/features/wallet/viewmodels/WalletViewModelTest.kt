@@ -133,7 +133,6 @@ class WalletViewModelTest {
 
         assertFalse(viewModel.isLoadingAssets.value)
         coVerify(exactly = 0) { service.refresh() }
-        coVerify(exactly = 0) { service.refreshNfts() }
     }
 
     @Test

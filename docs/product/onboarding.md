@@ -89,17 +89,19 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    A[Wallet screen opens] --> B{Created here?}
+    A[Wallet added and selected] --> B{Created here?}
     B -- yes --> C[Default assets at zero, live prices, welcome banner]
     B -- no --> D[Fetch balances]
     B -- no --> E[Discover tokens]
-    B -- no --> F[Load transactions]
-    B -- no --> G[Load NFTs]
+    B -- no --> F[Load transactions, once]
+    B -- no --> G[Load NFTs, once]
     D --> H[List updates]
     E --> H
     F --> H
-    G --> H
+    G --> I[Collections preview appears]
 ```
+
+What loads after that is in [Refresh](wallet.md#refresh).
 
 | When | Expected | Why |
 |---|---|---|

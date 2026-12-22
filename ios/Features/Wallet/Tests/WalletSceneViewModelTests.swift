@@ -51,23 +51,4 @@ struct WalletSceneViewModelTests {
 
         #expect(model.isLoadingAssets == false)
     }
-
-    @Test(.timeLimit(.minutes(1)))
-    func theWalletRefreshEndsWhileNftsAreStillLoading() async {
-        let service = GemWalletHomeServiceMock()
-        let (started, startedContinuation) = AsyncStream<Void>.makeStream()
-        let (gate, release) = AsyncStream<Void>.makeStream()
-        service.nftRefresh = {
-            startedContinuation.yield()
-            for await _ in gate {}
-        }
-        let model = WalletSceneViewModel.mock(service: service)
-
-        await model.load()
-
-        for await _ in started {
-            break
-        }
-        release.finish()
-    }
 }

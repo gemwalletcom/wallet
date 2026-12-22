@@ -34,7 +34,6 @@ import org.junit.Rule
 import org.junit.Test
 import uniffi.gemstone.FeePriority
 import uniffi.gemstone.GemAcquireAsset
-import uniffi.gemstone.GemAcquireAssetFlow
 import uniffi.gemstone.GemAcquireOption
 import uniffi.gemstone.GemConfirmAction
 import uniffi.gemstone.GemConfirmException
@@ -189,7 +188,6 @@ class ConfirmTransferViewModelTest {
         val request = AcquireAssetRequest(
             asset = asset,
             acquire = GemAcquireAsset(
-                flow = GemAcquireAssetFlow.OPTIONS,
                 options = listOf(GemAcquireOption.BUY, GemAcquireOption.SWAP, GemAcquireOption.RECEIVE),
                 buyAmount = 25,
                 swapPair = GemSwapPairSelection(payAssetId = usdt.toIdentifier(), receiveAssetId = asset.id.toIdentifier()),

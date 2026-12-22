@@ -3,23 +3,40 @@ use std::error::Error;
 use std::sync::Arc;
 
 use cacher::PriceCacher;
-use primitives::{AssetBasic, AssetId, AssetList, NFTCollection, PerpetualSearchData};
+use config_keys::ConfigKey;
+use primitives::{AssetBasic, AssetId, AssetList, NFTCollection, PerpetualSearchData, SearchResponse};
 use search_index::SearchProvider;
 
 use super::search_request::SearchRequest;
+use crate::ConfigCacher;
 
 pub struct SearchClient {
+    config: Arc<ConfigCacher>,
     search: Arc<dyn SearchProvider>,
     prices: Arc<dyn PriceCacher>,
 }
 
 impl SearchClient {
-    pub fn new(search: Arc<dyn SearchProvider>, prices: Arc<dyn PriceCacher>) -> Self {
-        Self { search, prices }
+    pub fn new(config: Arc<ConfigCacher>, search: Arc<dyn SearchProvider>, prices: Arc<dyn PriceCacher>) -> Self {
+        Self { config, search, prices }
+    }
+
+    pub async fn get_search(&self, request: SearchRequest) -> Result<SearchResponse, Box<dyn Error + Send + Sync>> {
+        let limit = request.limit.min(self.config.get_usize(ConfigKey::SearchResultsLimit).await?);
+        let min_query_length = self.config.get_usize(ConfigKey::SearchListsMinQueryLength).await?;
+        let request = SearchRequest { limit, ..request };
+
+        let lists = async { if request.should_search_lists(min_query_length) { self.get_asset_lists_search(&request).await } else { Ok(vec![]) } };
+        let nfts = async { if request.has_tag_filter() { Ok(vec![]) } else { self.get_nfts_search(&request).await } };
+        let (assets, lists, perpetuals, nfts) = futures::try_join!(self.get_assets_search(&request), lists, self.get_perpetuals_search(&request), nfts)?;
+
+        Ok(SearchResponse { assets, perpetuals, nfts, lists })
     }
 
     pub async fn get_assets_search(&self, request: &SearchRequest) -> Result<Vec<AssetBasic>, Box<dyn Error + Send + Sync>> {
-        let assets = self.search.search_assets(&request.search_query(), request.rank_threshold()).await?;
+        let strict_query_length = self.config.get_usize(ConfigKey::SearchStrictRankQueryLength).await?;
+        let strict_threshold = self.config.get_i64(ConfigKey::SearchStrictRankThreshold).await?.try_into()?;
+        let assets = self.search.search_assets(&request.search_query(), request.rank_threshold(strict_query_length, strict_threshold)).await?;
 
         if assets.is_empty() {
             return Ok(vec![]);
@@ -37,15 +54,15 @@ impl SearchClient {
             .collect())
     }
 
-    pub async fn get_asset_lists_search(&self, request: &SearchRequest) -> Result<Vec<AssetList>, Box<dyn Error + Send + Sync>> {
+    async fn get_asset_lists_search(&self, request: &SearchRequest) -> Result<Vec<AssetList>, Box<dyn Error + Send + Sync>> {
         self.search.search_asset_lists(&request.search_query()).await
     }
 
-    pub async fn get_perpetuals_search(&self, request: &SearchRequest) -> Result<Vec<PerpetualSearchData>, Box<dyn Error + Send + Sync>> {
+    async fn get_perpetuals_search(&self, request: &SearchRequest) -> Result<Vec<PerpetualSearchData>, Box<dyn Error + Send + Sync>> {
         self.search.search_perpetuals(&request.search_query()).await
     }
 
-    pub async fn get_nfts_search(&self, request: &SearchRequest) -> Result<Vec<NFTCollection>, Box<dyn Error + Send + Sync>> {
+    async fn get_nfts_search(&self, request: &SearchRequest) -> Result<Vec<NFTCollection>, Box<dyn Error + Send + Sync>> {
         self.search.search_nfts(&request.search_query()).await
     }
 }
@@ -55,7 +72,11 @@ mod tests {
     use primitives::{Asset, AssetMarket, AssetPriceInfo, Chain, DateTime, MAX_QUERY_LIMIT, Price, PriceProvider};
 
     use super::*;
-    use crate::testkit::{MemoryPriceCacher, MemorySearchProvider};
+    use crate::testkit::{MemoryConfigRepository, MemoryPriceCacher, MemorySearchProvider};
+
+    fn config() -> Arc<ConfigCacher> {
+        Arc::new(ConfigCacher::new(Arc::new(MemoryConfigRepository::new())))
+    }
 
     fn price_info(chain: Chain, price: f64) -> AssetPriceInfo {
         AssetPriceInfo {
@@ -68,7 +89,7 @@ mod tests {
     #[tokio::test]
     async fn test_get_assets_search_adds_cached_prices() {
         let search = Arc::new(MemorySearchProvider::new(vec![Asset::from_chain(Chain::Ethereum).as_basic_primitive(), Asset::from_chain(Chain::Bitcoin).as_basic_primitive()]));
-        let client = SearchClient::new(search.clone(), Arc::new(MemoryPriceCacher::new(vec![price_info(Chain::Ethereum, 2000.0)])));
+        let client = SearchClient::new(config(), search.clone(), Arc::new(MemoryPriceCacher::new(vec![price_info(Chain::Ethereum, 2000.0)])));
         let request = SearchRequest::new("ethereum contract", Some("ethereum"), None, MAX_QUERY_LIMIT, None);
 
         let assets = client.get_assets_search(&request).await.unwrap();
@@ -80,7 +101,7 @@ mod tests {
     #[tokio::test]
     async fn test_get_assets_search_without_results_skips_prices() {
         let prices = Arc::new(MemoryPriceCacher::new(vec![]));
-        let client = SearchClient::new(Arc::new(MemorySearchProvider::new(vec![])), prices.clone());
+        let client = SearchClient::new(config(), Arc::new(MemorySearchProvider::new(vec![])), prices.clone());
 
         let assets = client.get_assets_search(&SearchRequest::new("BTC", None, None, MAX_QUERY_LIMIT, None)).await.unwrap();
 
@@ -91,7 +112,7 @@ mod tests {
     #[tokio::test]
     async fn test_get_assets_search_failure() {
         let prices = Arc::new(MemoryPriceCacher::new(vec![]));
-        let client = SearchClient::new(Arc::new(MemorySearchProvider::failing("meilisearch unavailable")), prices.clone());
+        let client = SearchClient::new(config(), Arc::new(MemorySearchProvider::failing("meilisearch unavailable")), prices.clone());
 
         let error = client.get_assets_search(&SearchRequest::new("BTC", None, None, MAX_QUERY_LIMIT, None)).await.unwrap_err();
 

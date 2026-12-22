@@ -14,22 +14,22 @@ use streamer::{PricesPayload, StreamProducerQueue};
 
 use super::repository::Repository;
 
-const BATCH_SIZE: usize = 1000;
-
 pub struct PricesUpdater {
     provider: Arc<dyn PriceAssetsProvider>,
     repository: Arc<dyn Repository>,
     price_client: PriceClient,
     stream_producer: Arc<dyn StreamProducerQueue>,
+    batch_size: usize,
 }
 
 impl PricesUpdater {
-    pub(crate) fn new(provider: Arc<dyn PriceAssetsProvider>, repository: Arc<dyn Repository>, price_client: PriceClient, stream_producer: Arc<dyn StreamProducerQueue>) -> Self {
+    pub(crate) fn new(provider: Arc<dyn PriceAssetsProvider>, repository: Arc<dyn Repository>, price_client: PriceClient, stream_producer: Arc<dyn StreamProducerQueue>, batch_size: usize) -> Self {
         Self {
             provider,
             repository,
             price_client,
             stream_producer,
+            batch_size,
         }
     }
 
@@ -87,7 +87,7 @@ impl PricesUpdater {
         let mut saved = 0;
         let mut queued = 0;
 
-        for chunk in assets.chunks(BATCH_SIZE) {
+        for chunk in assets.chunks(self.batch_size) {
             let asset_ids: Vec<AssetId> = chunk.iter().map(|a| a.mapping.asset_id.clone()).collect();
             let existing: HashSet<AssetId> = self.repository.get_asset_ids(vec![AssetFilter::Ids(asset_ids.iter().map(ToString::to_string).collect())]).await?.into_iter().collect();
             let (known, missing): (Vec<&PriceProviderAsset>, Vec<&PriceProviderAsset>) = chunk.iter().partition(|asset| existing.contains(&asset.mapping.asset_id));
@@ -117,7 +117,7 @@ impl PricesUpdater {
 
         let payload: Vec<PriceData> = prices.iter().map(AssetPriceFull::as_price_data).map(|data| (data.id.clone(), data)).collect::<HashMap<_, _>>().into_values().collect();
         let count = payload.len();
-        for chunk in payload.chunks(BATCH_SIZE) {
+        for chunk in payload.chunks(self.batch_size) {
             self.stream_producer.publish_prices(PricesPayload::new(chunk.to_vec())).await?;
         }
 

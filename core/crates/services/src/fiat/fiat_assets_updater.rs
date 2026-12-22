@@ -1,14 +1,15 @@
 use cacher::AssetCatalogCacher;
+use config_keys::ConfigKey;
 use fiat::{FiatProvider, model::FiatProviderAsset};
 use gem_tracing::{info_with_fields, warn_with_fields};
-use primitives::{AssetId, AssetIdVecExt, AssetTag, DateTime, DurationExt, FiatProviderName, currency::Currency};
+use primitives::{AssetId, AssetIdVecExt, AssetTag, DateTime, FiatProviderName, currency::Currency};
 use std::collections::HashSet;
 use std::sync::Arc;
-use std::time::Duration;
 
 use storage::{AssetFilter, AssetUpdate, FiatAssetFilter};
 
 use super::repository::Repository;
+use crate::ConfigCacher;
 
 #[derive(Clone, Copy)]
 enum FiatAssetDirection {
@@ -34,13 +35,19 @@ impl FiatAssetDirection {
 
 pub struct FiatAssetsUpdater {
     repository: Arc<dyn Repository>,
+    config: Arc<ConfigCacher>,
     providers: Vec<Box<dyn FiatProvider + Send + Sync>>,
     asset_catalog: Arc<dyn AssetCatalogCacher>,
 }
 
 impl FiatAssetsUpdater {
-    pub(crate) fn new(repository: Arc<dyn Repository>, providers: Vec<Box<dyn FiatProvider + Send + Sync>>, asset_catalog: Arc<dyn AssetCatalogCacher>) -> Self {
-        Self { repository, providers, asset_catalog }
+    pub(crate) fn new(repository: Arc<dyn Repository>, config: Arc<ConfigCacher>, providers: Vec<Box<dyn FiatProvider + Send + Sync>>, asset_catalog: Arc<dyn AssetCatalogCacher>) -> Self {
+        Self {
+            repository,
+            config,
+            providers,
+            asset_catalog,
+        }
     }
 
     pub async fn update_buyable_assets(&self) -> Result<usize, Box<dyn std::error::Error + Send + Sync>> {
@@ -87,8 +94,9 @@ impl FiatAssetsUpdater {
     }
 
     pub async fn update_trending_fiat_assets(&self) -> Result<usize, Box<dyn std::error::Error + Send + Sync>> {
-        let from = DateTime::now() - Duration::days(30);
-        Ok(self.repository.set_popular_assets_tag(AssetTag::TrendingFiatPurchase.as_ref().to_string(), from, 30).await?)
+        let from = DateTime::now() - self.config.get_duration(ConfigKey::FiatTrendingLookback).await?;
+        let limit = self.config.get_i64(ConfigKey::FiatTrendingLimit).await?;
+        Ok(self.repository.set_popular_assets_tag(AssetTag::TrendingFiatPurchase.as_ref().to_string(), from, limit).await?)
     }
 
     fn get_provider(&self, provider_name: FiatProviderName) -> Result<&(dyn FiatProvider + Send + Sync), Box<dyn std::error::Error + Send + Sync>> {

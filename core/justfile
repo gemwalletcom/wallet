@@ -79,6 +79,7 @@ lint:
     @cargo clippy --version
     cargo clippy -- -D warnings {{clippy_lints}}
     cargo clippy --release -- -D warnings {{clippy_lints}}
+    cargo clippy -p signer --features ml_dsa -- -D warnings {{clippy_lints}}
 
 audit:
     @command -v cargo-audit >/dev/null || cargo install cargo-audit --locked --version 0.22.0

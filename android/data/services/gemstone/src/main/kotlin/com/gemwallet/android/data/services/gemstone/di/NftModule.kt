@@ -13,6 +13,7 @@ import uniffi.gemstone.GemDeviceApiClient
 import uniffi.gemstone.GemExplorerService
 import uniffi.gemstone.GemNftService
 import uniffi.gemstone.GemNftServiceInterface
+import uniffi.gemstone.GemWalletPreferencesService
 import uniffi.gemstone.GemWalletSessionService
 import javax.inject.Singleton
 
@@ -26,7 +27,12 @@ class NftModule {
 
     @Provides
     @Singleton
-    fun provideGemNftService(apiClient: GemDeviceApiClient, nftStore: GemstoneNftStore, walletSessionService: GemWalletSessionService): GemNftService = GemNftService(apiClient, nftStore, walletSessionService)
+    fun provideGemNftService(
+        apiClient: GemDeviceApiClient,
+        nftStore: GemstoneNftStore,
+        walletSessionService: GemWalletSessionService,
+        walletPreferencesService: GemWalletPreferencesService,
+    ): GemNftService = GemNftService(apiClient, nftStore, walletSessionService, walletPreferencesService)
 
     @Provides
     fun provideGemCollectibleService(nfts: GemNftService, avatars: GemAvatarService, explorer: GemExplorerService): GemCollectibleServiceInterface = GemCollectibleService(nfts, avatars, explorer)

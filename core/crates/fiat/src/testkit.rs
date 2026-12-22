@@ -44,9 +44,7 @@ impl MercuryoWidget {
 #[cfg(all(test, feature = "fiat_integration_tests"))]
 use crate::model::FiatMapping;
 #[cfg(all(test, feature = "fiat_integration_tests"))]
-use crate::providers::{
-    banxa::client::BanxaClient, fonbnk::client::FonbnkClient, mercuryo::client::MercuryoClient, moonpay::client::MoonPayClient, paybis::client::PaybisClient, topper::client::TopperClient, transak::client::TransakClient,
-};
+use crate::providers::{banxa::client::BanxaClient, fonbnk::client::FonbnkClient, mercuryo::client::MercuryoClient, moonpay::client::MoonPayClient, paybis::client::PaybisClient, transak::client::TransakClient};
 #[cfg(all(test, feature = "fiat_integration_tests"))]
 use gem_reqwest::ReqwestClient;
 #[cfg(all(test, feature = "fiat_integration_tests"))]
@@ -131,12 +129,6 @@ pub fn create_banxa_test_client() -> BanxaClient {
 pub fn create_fonbnk_test_client() -> FonbnkClient {
     let settings = get_test_settings();
     crate::fonbnk_client(&settings, crate::request_client(settings.fiat.timeout))
-}
-
-#[cfg(all(test, feature = "fiat_integration_tests"))]
-pub fn create_topper_test_client() -> TopperClient {
-    let settings = get_test_settings();
-    crate::topper_client(&settings, crate::request_client(settings.fiat.timeout))
 }
 
 #[cfg(all(test, feature = "fiat_integration_tests"))]

@@ -32,6 +32,7 @@ public extension GemNftService {
             ),
             store: GemstoneNftStore(store: nftStore),
             session: .mock(),
+            preferences: .mock(),
         )
     }
 }

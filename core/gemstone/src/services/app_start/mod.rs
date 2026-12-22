@@ -109,7 +109,7 @@ impl GemAppStartService {
     pub async fn refresh_wallet(&self, wallet: Wallet) -> Vec<GemAppStartFailure> {
         let (assets, nfts) = futures::join!(
             recorded(GemAppStartStep::RefreshWallet, Box::pin(self.discovery.refresh(wallet.id.clone()))),
-            recorded(GemAppStartStep::RefreshNfts, async { self.nft.sync_wallet(wallet.id).await.map(|_| ()) }),
+            recorded(GemAppStartStep::RefreshNfts, self.nft.ensure_wallet(wallet.id)),
         );
         [assets, nfts].concat()
     }
@@ -151,14 +151,16 @@ mod tests {
     use crate::services::support::{GemSupportStore, rules::pending_message};
 
     #[test]
-    fn test_the_wallet_refresh_loads_nfts() {
+    fn test_the_wallet_refresh_loads_nfts_once() {
         block_on(async {
             let testkit = AppStartTestkit::new().await;
 
-            let failures = testkit.service.refresh_wallet(testkit.first.clone()).await;
+            for _ in 0..2 {
+                let failures = testkit.service.refresh_wallet(testkit.first.clone()).await;
+                assert!(!failures.iter().any(|failure| failure.step == GemAppStartStep::RefreshNfts), "{failures:?}");
+            }
 
             assert_eq!(testkit.provider.requested_paths().iter().filter(|path| path.contains("devices/nft-assets")).count(), 1);
-            assert!(!failures.iter().any(|failure| failure.step == GemAppStartStep::RefreshNfts), "{failures:?}");
         })
     }
 

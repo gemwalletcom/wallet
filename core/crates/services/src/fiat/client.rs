@@ -74,12 +74,14 @@ impl FiatClient {
 
     pub async fn get_transactions_by_device_wallet_id(&self, device_row_id: i32, wallet_id: i32) -> Result<Vec<FiatTransactionData>, Box<dyn Error + Send + Sync>> {
         let transactions = self.repository.get_wallet_fiat_transactions(device_row_id, wallet_id).await?;
-        Ok(transactions.into_iter().map(fiat::fiat_transaction_info).collect())
+        let pending_timeout = self.config.get_duration(ConfigKey::FiatTransactionPendingTimeout).await?;
+        Ok(transactions.into_iter().map(|transaction| fiat::fiat_transaction_info(transaction, pending_timeout)).collect())
     }
 
     pub async fn get_transactions_by_device_id(&self, device_id: &str) -> Result<Vec<FiatTransactionData>, Box<dyn Error + Send + Sync>> {
         let transactions = self.repository.get_device_fiat_transactions(device_id.to_string()).await?;
-        Ok(transactions.into_iter().map(fiat::fiat_transaction_info).collect())
+        let pending_timeout = self.config.get_duration(ConfigKey::FiatTransactionPendingTimeout).await?;
+        Ok(transactions.into_iter().map(|transaction| fiat::fiat_transaction_info(transaction, pending_timeout)).collect())
     }
 
     pub async fn publish_webhook(&self, request: FiatWebhookRequest, provider_name: &str) -> Result<FiatWebhookPayload, FiatServiceError> {
