@@ -1,10 +1,9 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
+internal import BigInt
 import Foundation
 import GRDB
 import Primitives
-
-internal import BigInt
 
 struct BalanceRecord: Codable, FetchableRecord, PersistableRecord {
     static let databaseTableName: String = "balances"
@@ -69,9 +68,6 @@ struct BalanceRecord: Codable, FetchableRecord, PersistableRecord {
 
     var withdrawable: String
     var withdrawableAmount: Double
-
-    var earn: String
-    var earnAmount: Double
 
     var totalAmount: Double
 
@@ -160,7 +156,6 @@ extension BalanceRecord {
             pendingUnconfirmed: BigUInt(stringLiteral: pendingUnconfirmed),
             rewards: BigUInt(stringLiteral: rewards),
             reserved: BigUInt(stringLiteral: reserved),
-            earn: BigUInt(stringLiteral: earn),
             withdrawable: BigUInt(stringLiteral: withdrawable),
             metadata: metadata,
         )

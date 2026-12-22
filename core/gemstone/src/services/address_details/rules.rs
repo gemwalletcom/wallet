@@ -137,7 +137,7 @@ fn balance_rows(chain: Chain, coin: AssetBalance, stake: Option<AssetBalance>) -
         .fold(GemAssetBalance::zero(AssetId::from_chain(chain)), |balance, update| balance.applying(update));
     let breakdown = balance.detail_rows(chain, false).into_iter().filter(|row| match row {
         GemBalanceRow::Available { .. } => false,
-        GemBalanceRow::Staked { .. } | GemBalanceRow::Earn { .. } | GemBalanceRow::PendingUnconfirmed { .. } | GemBalanceRow::Reserved { .. } => true,
+        GemBalanceRow::Staked { .. } | GemBalanceRow::PendingUnconfirmed { .. } | GemBalanceRow::Reserved { .. } => true,
     });
     let available = chain.has_native_asset().then_some(GemBalanceRow::Available { value: balance.available });
     available.into_iter().chain(breakdown).collect()

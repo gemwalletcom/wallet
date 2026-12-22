@@ -628,8 +628,6 @@
   <string name="recent_activity_state_empty_description">Le risorse che hai utilizzato di recente verranno visualizzate qui</string>
   <string name="notifications_inapp_state_empty_title">Nessuna notifica ancora</string>
   <string name="notifications_inapp_state_empty_description">Qui vedrai gli aggiornamenti sulle tue notifiche</string>
-  <string name="earn_state_empty_title">Le tue posizioni appariranno qui</string>
-  <string name="earn_state_empty_description">Deposita il tuo primo %1$s</string>
   <string name="contacts_title">Contatti</string>
   <string name="contacts_contact">Contatto</string>
   <string name="contacts_addresses">Indirizzi</string>

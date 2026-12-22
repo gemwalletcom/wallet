@@ -778,11 +778,6 @@ recent_activity_state_empty_description = Тут відображатимуть�
 notifications_inapp_state_empty_title = Поки що немає сповіщень
 notifications_inapp_state_empty_description = Тут ви побачите оновлення щодо своїх сповіщень
 
-# Earn
-
-earn_state_empty_title = Ваші позиції з'являться тут
-earn_state_empty_description = Внесіть свій перший депозит %@
-
 # Contacts
 
 contacts_title = Контакти

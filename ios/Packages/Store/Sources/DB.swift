@@ -37,6 +37,7 @@ public struct DB: Sendable {
             if !isRunningTests {
                 try migrations.runChanges(dbPool)
             }
+            try EarnCleanup.run(dbPool)
         } catch {
             os_log(
                 "DB Migration error: %{public}@",

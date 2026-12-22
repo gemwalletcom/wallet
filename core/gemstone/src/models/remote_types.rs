@@ -6,19 +6,18 @@ use primitives::{
     Account, AccountDataType, AddressName, AddressType, Appearance, ApplicationMetadata, ApplicationMetadataSource, ApprovalData, Asset, AssetAssociation, AssetAssociationType, AssetBalance, AssetBasic, AssetData, AssetFiatValue,
     AssetFull, AssetLink, AssetList, AssetMarket, AssetMetaData, AssetPrice, AssetProperties, AssetRank, AssetScore, AssetType, Balance, BalanceMetadata, Banner, BannerEvent, BannerState, BlockExplorerLink, CancelOrderData, Chain,
     ChainAsset, ChartCandleStick, ChartCandleUpdate, ChartDateValue, ChartPeriod, ChartValuePercentage, ConnectionComponent, ConnectionStatus, Contact, ContactAddress, ContactData, ContractCallData, CoreEmoji, CoreListItem,
-    CoreListItemBadge, CoreListItemIcon, Currency, Delegation, DelegationBase, DelegationState, DelegationValidator, DeviceLocale, EarnType, FeePriority, FeeUnitType, FiatProvider, FiatProviderName, FiatQuote, FiatQuoteType, FiatQuoteUrl,
-    FiatRate, FiatTransaction, FiatTransactionAssetData, FiatTransactionData, FiatTransactionStatus, GasPriceType, InAppNotification, Latency, LatencyType, LinkType, NFTAsset, NFTAssetData, NFTAttribute, NFTAttributeType, NFTCollection,
-    NFTData, NFTImages, NFTResource, NFTType, NameProvider, NameRecord, Node, NodeState, Payment, PaymentAmount, PaymentInvoice, PaymentLink, PaymentMerchant, PaymentPrice, PaymentQuote, PaymentRequest, PaymentStatus, PaymentType,
+    CoreListItemBadge, CoreListItemIcon, Currency, Delegation, DelegationBase, DelegationState, DelegationValidator, DeviceLocale, FeePriority, FeeUnitType, FiatProvider, FiatProviderName, FiatQuote, FiatQuoteType, FiatQuoteUrl, FiatRate,
+    FiatTransaction, FiatTransactionAssetData, FiatTransactionData, FiatTransactionStatus, GasPriceType, InAppNotification, Latency, LatencyType, LinkType, NFTAsset, NFTAssetData, NFTAttribute, NFTAttributeType, NFTCollection, NFTData,
+    NFTImages, NFTResource, NFTType, NameProvider, NameRecord, Node, NodeState, Payment, PaymentAmount, PaymentInvoice, PaymentLink, PaymentMerchant, PaymentPrice, PaymentQuote, PaymentRequest, PaymentStatus, PaymentType,
     PaymentVerification, Permit2ApprovalData, Perpetual, PerpetualAccountMode, PerpetualBalance, PerpetualBasic, PerpetualClosingPosition, PerpetualConfirmData, PerpetualData, PerpetualDirection, PerpetualMarginType, PerpetualMarketData,
     PerpetualMetadata, PerpetualModifyConfirmData, PerpetualModifyPositionType, PerpetualOrderType, PerpetualPosition, PerpetualPositionData, PerpetualPrice, PerpetualProvider, PerpetualReduceData, PerpetualSearchData,
     PerpetualTriggerOrder, PerpetualType, Platform, PlatformStore, PortfolioChartData, PortfolioChartType, PortfolioData, PortfolioMarginUsage, PortfolioStatistic, PortfolioType, Price, PriceAlert, PriceAlertData, PriceAlertDirection,
     PriceAlertNotificationType, PriceProvider, RecentActivityType, RecentAsset, RedelegateData, RedemptionResult, RedemptionStatus, ReferralAllowance, ReferralQuota, Release, ReportReason, Resource, RewardRedemption,
     RewardRedemptionOption, RewardRedemptionType, RewardStatus, Rewards, SimulationBalanceChange, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadValue,
-    SimulationResult, SimulationSeverity, SimulationWarning, SimulationWarningApproval, SimulationWarningType, StakeProviderType, StakeType, SupportAgent, SupportMessage, SupportMessageImage, SupportMessageSender, SupportMessageStatus,
-    SupportTyping, SupportTypingStatus, SwapData, SwapPriceImpact, SwapPriceImpactType, SwapProvider, SwapProviderData, SwapQuote, SwapQuoteData, SwapQuoteDataType, TPSLOrderData, TotalFiatValue, TpslType, Transaction,
-    TransactionDirection, TransactionExtended, TransactionInputType, TransactionListItem, TransactionState, TransactionType, TransactionUtxoInput, TransactionsFilter, TransferDataExtra, TransferDataOutputAction, TransferDataOutputType,
-    VerificationStatus, Wallet, WalletAddressItem, WalletConnection, WalletConnectionSession, WalletConnectionSessionProposal, WalletConnectionState, WalletConnectionVerificationStatus, WalletListItem, WalletSource, WalletType,
-    YieldProvider,
+    SimulationResult, SimulationSeverity, SimulationWarning, SimulationWarningApproval, SimulationWarningType, StakeType, SupportAgent, SupportMessage, SupportMessageImage, SupportMessageSender, SupportMessageStatus, SupportTyping,
+    SupportTypingStatus, SwapData, SwapPriceImpact, SwapPriceImpactType, SwapProvider, SwapProviderData, SwapQuote, SwapQuoteData, SwapQuoteDataType, TPSLOrderData, TotalFiatValue, TpslType, Transaction, TransactionDirection,
+    TransactionExtended, TransactionInputType, TransactionListItem, TransactionState, TransactionType, TransactionUtxoInput, TransactionsFilter, TransferDataExtra, TransferDataOutputAction, TransferDataOutputType, VerificationStatus,
+    Wallet, WalletAddressItem, WalletConnection, WalletConnectionSession, WalletConnectionSessionProposal, WalletConnectionState, WalletConnectionVerificationStatus, WalletListItem, WalletSource, WalletType,
 };
 use std::str::FromStr;
 
@@ -263,12 +262,6 @@ pub enum DeviceLocale {
     VI,
     ZhHans,
     ZhHant,
-}
-
-#[uniffi::remote(Enum)]
-pub enum EarnType {
-    Deposit(DelegationValidator),
-    Withdraw(Delegation),
 }
 
 #[uniffi::remote(Enum)]
@@ -636,12 +629,6 @@ pub enum SimulationWarningType {
 }
 
 #[uniffi::remote(Enum)]
-pub enum StakeProviderType {
-    Stake,
-    Earn,
-}
-
-#[uniffi::remote(Enum)]
 pub enum StakeType {
     Stake(DelegationValidator),
     Unstake(Delegation),
@@ -749,7 +736,6 @@ pub enum TransactionInputType {
     TransferNft { asset: Asset, nft_asset: NFTAsset },
     Account { asset: Asset, account_type: AccountDataType },
     Perpetual { asset: Asset, perpetual_type: PerpetualType },
-    Earn { asset: Asset, earn_type: EarnType, data: ContractCallData },
 }
 
 #[uniffi::remote(Enum)]
@@ -830,11 +816,6 @@ pub enum WalletType {
     Single,
     PrivateKey,
     View,
-}
-
-#[uniffi::remote(Enum)]
-pub enum YieldProvider {
-    Yo,
 }
 
 #[uniffi::remote(Record)]
@@ -974,11 +955,9 @@ pub struct AssetMetaData {
     pub is_sell_enabled: bool,
     pub is_swap_enabled: bool,
     pub is_stake_enabled: bool,
-    pub is_earn_enabled: bool,
     pub is_pinned: bool,
     pub is_active: bool,
     pub staking_apr: Option<f64>,
-    pub earn_apr: Option<f64>,
     pub rank_score: i32,
 }
 
@@ -1021,7 +1000,6 @@ pub struct Balance {
     pub pending_unconfirmed: GemBigUint,
     pub rewards: GemBigUint,
     pub reserved: GemBigUint,
-    pub earn: GemBigUint,
     pub withdrawable: GemBigUint,
     pub metadata: Option<BalanceMetadata>,
 }
@@ -1120,8 +1098,6 @@ pub struct ContactData {
 pub struct ContractCallData {
     pub contract_address: String,
     pub call_data: String,
-    pub approval: Option<ApprovalData>,
-    pub gas_limit: Option<String>,
 }
 
 #[uniffi::remote(Record)]
@@ -1163,7 +1139,6 @@ pub struct DelegationValidator {
     pub is_active: bool,
     pub commission: f64,
     pub apr: f64,
-    pub provider_type: StakeProviderType,
 }
 
 #[uniffi::remote(Record)]

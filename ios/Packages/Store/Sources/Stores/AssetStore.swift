@@ -29,9 +29,7 @@ public struct AssetStore: Sendable {
                         AssetRecord.Columns.isSellable.set(to: asset.properties.isSellable),
                         AssetRecord.Columns.isSwappable.set(to: asset.properties.isSwapable),
                         AssetRecord.Columns.isStakeable.set(to: asset.properties.isStakeable),
-                        AssetRecord.Columns.isEarnable.set(to: asset.properties.isEarnable),
                         AssetRecord.Columns.stakingApr.set(to: asset.properties.stakingApr),
-                        AssetRecord.Columns.earnApr.set(to: asset.properties.earnApr),
                         AssetRecord.Columns.hasImage.set(to: asset.properties.hasImage),
                         AssetRecord.Columns.hasCandles.set(to: asset.properties.hasCandles),
                     )

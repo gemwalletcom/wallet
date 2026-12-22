@@ -778,11 +778,6 @@ recent_activity_state_empty_description = Aset yang anda gunakan baru-baru ini a
 notifications_inapp_state_empty_title = Tiada pemberitahuan lagi
 notifications_inapp_state_empty_description = Anda akan melihat kemas kini tentang pemberitahuan anda di sini
 
-# Earn
-
-earn_state_empty_title = Kedudukan anda akan dipaparkan di sini
-earn_state_empty_description = Depositkan yang pertama %@
-
 # Contacts
 
 contacts_title = Kenalan

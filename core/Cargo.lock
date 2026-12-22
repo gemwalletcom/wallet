@@ -2610,7 +2610,6 @@ dependencies = [
  "uniffi",
  "url",
  "wallet_connect_protocol",
- "yielder",
  "zeroize",
 ]
 
@@ -5879,20 +5878,6 @@ dependencies = [
  "arraydeque",
  "encoding_rs",
  "hashlink",
-]
-
-[[package]]
-name = "yielder"
-version = "2.114.114"
-dependencies = [
- "alloy-primitives",
- "alloy-sol-types",
- "async-trait",
- "futures",
- "gem_evm",
- "gem_jsonrpc",
- "num-bigint",
- "primitives",
 ]
 
 [[package]]

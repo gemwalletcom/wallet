@@ -58,7 +58,6 @@ import uniffi.gemstone.GemConnectionPermission
 import uniffi.gemstone.GemCustomFeeCheck
 import uniffi.gemstone.GemDelegationAction
 import uniffi.gemstone.GemDelegationStatus
-import uniffi.gemstone.GemEarnSection
 import uniffi.gemstone.GemEmptyStateAction
 import uniffi.gemstone.GemEmptyStateText
 import uniffi.gemstone.GemErrorText
@@ -120,7 +119,6 @@ import uniffi.gemstone.LinkType
 import uniffi.gemstone.PaymentStatus
 import uniffi.gemstone.PerpetualMarginType
 import uniffi.gemstone.PortfolioChartType
-import uniffi.gemstone.StakeProviderType
 import java.util.Locale
 import uniffi.gemstone.PriceChangeCalculator as GemPriceChangeCalculator
 
@@ -211,7 +209,9 @@ fun GemLocalizedText.string(context: Context): String = when (this) {
     is GemLocalizedText.AddressType -> context.getString(addressType.stringRes())
 
     GemLocalizedText.InvalidTokenId -> context.getString(R.string.errors_token_invalid_id)
+
     GemLocalizedText.FiatNoQuotes -> context.getString(R.string.buy_no_quotes_description)
+
     GemLocalizedText.FiatRegionUnavailable -> context.getString(R.string.buy_region_unavailable_description)
 
     is GemLocalizedText.TriggerOrder -> "${context.getString(order.stringRes())}: ${price?.text() ?: EMPTY_VALUE}"
@@ -300,10 +300,7 @@ fun GemLocalizedText.string(context: Context): String = when (this) {
 
     GemLocalizedText.DisableDeveloper -> context.getString(R.string.settings_disable_value, context.getString(R.string.settings_developer))
 
-    is GemLocalizedText.StakeProvider -> when (provider) {
-        StakeProviderType.STAKE -> context.getString(R.string.transfer_stake_title)
-        StakeProviderType.EARN -> context.getString(R.string.common_earn)
-    }
+    GemLocalizedText.Stake -> context.getString(R.string.transfer_stake_title)
 
     is GemLocalizedText.PositionChange -> when (change) {
         GemPositionChange.INCREASE -> context.getString(R.string.perpetual_increase_direction, context.getString(direction.toPrimitives().stringRes()))
@@ -410,6 +407,7 @@ fun GemInfoDescription.string(context: Context): String = when (this) {
     GemInfoDescription.Slippage -> context.getString(R.string.info_slippage_description)
 
     GemInfoDescription.NoQuote -> context.getString(R.string.info_no_quote_description)
+
     GemInfoDescription.FiatNoQuotes -> context.getString(R.string.info_fiat_no_quotes_description)
 
     is GemInfoDescription.AssetStatus -> when (status) {
@@ -737,13 +735,6 @@ fun GemDelegationAction.stringRes(): Int = when (this) {
     GemDelegationAction.STAKE -> R.string.transfer_stake_title
     GemDelegationAction.UNSTAKE -> R.string.transfer_unstake_title
     GemDelegationAction.WITHDRAW -> R.string.transfer_withdraw_title
-    GemDelegationAction.DEPOSIT -> R.string.wallet_deposit
-}
-
-@StringRes
-fun GemEarnSection.stringRes(): Int = when (this) {
-    GemEarnSection.MANAGE -> R.string.common_manage
-    GemEarnSection.POSITIONS -> R.string.perpetual_positions
 }
 
 @StringRes
@@ -970,7 +961,6 @@ fun GemListRowTitle.text(context: Context): String = when (this) {
     GemListRowTitle.UNFREEZE -> context.getString(R.string.transfer_unfreeze_title)
     GemListRowTitle.CLAIM_REWARDS -> context.getString(R.string.transfer_claim_rewards_title)
     GemListRowTitle.WITHDRAW -> context.getString(R.string.transfer_withdraw_title)
-    GemListRowTitle.EARN -> context.getString(R.string.common_earn)
     GemListRowTitle.PENDING_UNCONFIRMED -> context.getString(R.string.stake_pending)
     GemListRowTitle.RESERVED -> context.getString(R.string.asset_balances_reserved)
     GemListRowTitle.ERROR -> context.getString(R.string.errors_error_occurred)
@@ -1089,7 +1079,6 @@ fun GemListRowTitle.text(context: Context): String = when (this) {
     GemListRowTitle.ADD_TO_WALLET -> context.getString(R.string.asset_add_to_wallet)
     GemListRowTitle.PRICE_ALERTS -> context.getString(R.string.settings_price_alerts_title)
     GemListRowTitle.ENABLE_PRICE_ALERTS -> context.getString(R.string.settings_enable_value, context.getString(R.string.settings_price_alerts_title))
-    GemListRowTitle.DEPOSIT -> context.getString(R.string.wallet_deposit)
     GemListRowTitle.NO_DATA -> context.getString(R.string.errors_no_data_available)
     GemListRowTitle.CONNECTION -> context.getString(R.string.wallet_connect_connection_title)
     GemListRowTitle.SET_PRICE_ALERT -> context.getString(R.string.price_alerts_set_alert_title)
@@ -1342,8 +1331,6 @@ fun GemEmptyStateText.text(context: Context, symbol: String): String = when (thi
     GemEmptyStateText.ACTIVITY_DESCRIPTION -> context.getString(R.string.activity_state_empty_description)
     GemEmptyStateText.STAKE_TITLE -> context.getString(R.string.stake_state_empty_title)
     GemEmptyStateText.STAKE_DESCRIPTION -> context.getString(R.string.stake_state_empty_description, symbol)
-    GemEmptyStateText.EARN_TITLE -> context.getString(R.string.earn_state_empty_title)
-    GemEmptyStateText.EARN_DESCRIPTION -> context.getString(R.string.earn_state_empty_description, symbol)
     GemEmptyStateText.VALIDATORS_TITLE -> context.getString(R.string.stake_state_empty_validators_title)
     GemEmptyStateText.WALLET_CONNECT_TITLE -> context.getString(R.string.wallet_connect_no_active_connections)
     GemEmptyStateText.WALLET_CONNECT_DESCRIPTION -> context.getString(R.string.wallet_connect_state_empty_description)
@@ -1383,7 +1370,6 @@ fun GemConfirmDestination.title(): Int = when (this) {
     is GemConfirmDestination.Contract -> R.string.asset_contract
     is GemConfirmDestination.Validator -> R.string.stake_validator
     is GemConfirmDestination.Resource -> R.string.stake_resource
-    is GemConfirmDestination.Provider -> R.string.common_provider
 }
 
 fun PaymentStatus.errorText(context: Context): String = context.getString(R.string.errors_payment_status, context.getString(stringRes()))

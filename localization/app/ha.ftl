@@ -778,11 +778,6 @@ recent_activity_state_empty_description = Kadarorin da kuka yi amfani da su kwan
 notifications_inapp_state_empty_title = Babu sanarwa tukuna
 notifications_inapp_state_empty_description = Za ku ga sabbin bayanai game da sanarwarku a nan
 
-# Earn
-
-earn_state_empty_title = Matsayinka zai bayyana a nan
-earn_state_empty_description = Ajiye kuɗin farko %@
-
 # Contacts
 
 contacts_title = Lambobin Sadarwa

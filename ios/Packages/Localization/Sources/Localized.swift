@@ -387,18 +387,6 @@ public enum Localized {
     /// Yesterday
     public static let yesterday = Localized.tr("Localizable", "date.yesterday", fallback: "Yesterday")
   }
-  public enum Earn {
-    public enum State {
-      public enum Empty {
-        /// Deposit your first %@
-        public static func description(_ p1: Any) -> String {
-          return Localized.tr("Localizable", "earn.state.empty.description", String(describing: p1), fallback: "Deposit your first %@")
-        }
-        /// Your positions will appear here
-        public static let title = Localized.tr("Localizable", "earn.state.empty.title", fallback: "Your positions will appear here")
-      }
-    }
-  }
   public enum Errors {
     /// Authentication failed. Please try again.
     public static let authenticationFailed = Localized.tr("Localizable", "errors.authentication_failed", fallback: "Authentication failed. Please try again.")

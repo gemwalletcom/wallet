@@ -778,11 +778,6 @@ recent_activity_state_empty_description = 最近使用过的资产将显示在�
 notifications_inapp_state_empty_title = 暂无通知
 notifications_inapp_state_empty_description = 可以在这里查看通知更新。
 
-# Earn
-
-earn_state_empty_title = 持仓将显示在此处
-earn_state_empty_description = 首次存入 %@
-
 # Contacts
 
 contacts_title = 联系人

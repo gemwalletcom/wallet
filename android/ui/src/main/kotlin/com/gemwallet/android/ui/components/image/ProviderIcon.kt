@@ -6,7 +6,6 @@ import com.gemwallet.android.ui.components.list_item.ListItemImage
 import com.gemwallet.android.ui.components.list_item.ListItemImageStyle
 import com.wallet.core.primitives.FiatProviderName
 import uniffi.gemstone.SwapProvider
-import uniffi.gemstone.YieldProvider
 
 @DrawableRes
 fun SwapProvider.iconResource(): Int = when (this) {
@@ -88,11 +87,6 @@ fun FiatProviderName.iconResource(): Int = when (this) {
     FiatProviderName.Paybis -> R.drawable.fiat_provider_paybis
     FiatProviderName.Flashnet -> R.drawable.fiat_provider_cashapp
     FiatProviderName.Fonbnk -> R.drawable.fiat_provider_fonbnk
-}
-
-@DrawableRes
-fun YieldProvider.iconResource(): Int = when (this) {
-    YieldProvider.YO -> R.drawable.yield_provider_yo
 }
 
 fun SwapProvider.listItemImage(): ListItemImage = ListItemImage.Drawable(iconResource(), style = ListItemImageStyle.Avatar)

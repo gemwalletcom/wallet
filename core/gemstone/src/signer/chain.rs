@@ -88,7 +88,6 @@ impl ChainTransactionSigner {
             TransactionInputType::Account { .. } => self.one(input, private_key, transaction_type, "account action", |signer, i, key| signer.sign_account_action(i, key)),
             TransactionInputType::Stake { .. } => self.many(input, private_key, "stake", |signer, i, key| signer.sign_stake(i, key)),
             TransactionInputType::Perpetual { .. } => self.many(input, private_key, "perpetual", |signer, i, key| signer.sign_perpetual(i, key)),
-            TransactionInputType::Earn { .. } => self.many(input, private_key, "earn", |signer, i, key| signer.sign_earn(i, key)),
             TransactionInputType::Swap { from_asset, swap_data, .. } => match swap_data.data.data_type {
                 SwapQuoteDataType::Contract => self.many(input, private_key, "swap", |signer, i, key| signer.sign_swap(i, key)),
                 SwapQuoteDataType::Transfer => self.sign_swap_transfer(input, private_key, from_asset, swap_data),
@@ -164,9 +163,6 @@ impl ChainTransactionSigner {
                 vec![transaction_type]
             }
             TransactionInputType::Swap { swap_data: data, .. } if data.data.approval.is_some() => {
-                vec![TransactionType::TokenApproval, transaction_type]
-            }
-            TransactionInputType::Earn { data, .. } if data.approval.is_some() => {
                 vec![TransactionType::TokenApproval, transaction_type]
             }
             _ => return Ok(vec![transaction_type; count]),

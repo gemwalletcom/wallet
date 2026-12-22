@@ -76,8 +76,7 @@ A settled transaction pushes to every device subscribed to the wallet. A failed 
 | Unstake | 🔒 Unstake 10 SOL<br>From Everstake | ❌ Unstake: Failed |
 | Redelegate | 🔄 Redelegate 10 SOL<br>To Everstake | ❌ Redelegate: Failed |
 | Claim rewards | 🎁 Claim Rewards 0.1 SOL | ❌ Claim Rewards: Failed |
-| Withdraw, stake or earn | 🔓 Withdraw 10 SOL<br>From Everstake | ❌ Withdraw: Failed |
-| Earn deposit | 🔒 Stake 10 USDC<br>To Yo | ❌ Stake: Failed |
+| Withdraw | 🔓 Withdraw 10 SOL<br>From Everstake | ❌ Withdraw: Failed |
 | Freeze, Unfreeze | Freeze 10 TRX, Unfreeze 10 TRX | ❌ Freeze: Failed, ❌ Unfreeze: Failed |
 | Contract call | 💸 Sent: 0.5 SOL<br>To JUP6…TaV4 | ❌ Smart Contract: Failed |
 | Perpetual open, close | 📈 Long BTC<br>Entered at $65,000 🚀; 📉 Short BTC<br>You made $12 💰 | no push; only filled Hyperliquid orders are recorded |

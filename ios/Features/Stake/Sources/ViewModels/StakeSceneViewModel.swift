@@ -50,8 +50,8 @@ public final class StakeSceneViewModel {
         self.chain = chain
         self.service = service
         self.onNavigate = onNavigate
-        delegationsQuery = ObservableQuery(DelegationsQuery(walletId: wallet.id, assetId: chain.chain.assetId, providerType: .stake), initialValue: [])
-        validatorsQuery = ObservableQuery(ValidatorsQuery(chain: chain.chain, providerType: .stake), initialValue: [])
+        delegationsQuery = ObservableQuery(DelegationsQuery(walletId: wallet.id, assetId: chain.chain.assetId), initialValue: [])
+        validatorsQuery = ObservableQuery(ValidatorsQuery(chain: chain.chain), initialValue: [])
         assetQuery = ObservableQuery(AssetQuery(walletId: wallet.id, assetId: chain.chain.assetId), initialValue: .with(asset: chain.chain.asset))
     }
 

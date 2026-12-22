@@ -34,7 +34,6 @@ import enum Gemstone.GemCopyKind
 import enum Gemstone.GemCustomFeeCheck
 import enum Gemstone.GemDayLabel
 import enum Gemstone.GemDelegationAction
-import enum Gemstone.GemEarnSection
 import enum Gemstone.GemEmptyStateAction
 import enum Gemstone.GemEmptyStateText
 import enum Gemstone.GemErrorText
@@ -268,11 +267,8 @@ public extension GemLocalizedText {
             Localized.Settings.enableValue(Localized.Settings.developer)
         case .disableDeveloper:
             Localized.Settings.disableValue(Localized.Settings.developer)
-        case let .stakeProvider(provider):
-            switch provider {
-            case .stake: Localized.Transfer.Stake.title
-            case .earn: Localized.Common.earn
-            }
+        case .stake:
+            Localized.Transfer.Stake.title
         case let .positionChange(change, direction):
             switch change {
             case .increase: Localized.Perpetual.increaseDirection(direction.toPrimitives().title)
@@ -621,8 +617,6 @@ public extension GemEmptyStateText {
         case .activityDescription: Localized.Activity.State.Empty.description
         case .stakeTitle: Localized.Stake.State.Empty.title
         case .stakeDescription: Localized.Stake.State.Empty.description(symbol)
-        case .earnTitle: Localized.Earn.State.Empty.title
-        case .earnDescription: Localized.Earn.State.Empty.description(symbol)
         case .validatorsTitle: Localized.Stake.State.Empty.validatorsTitle
         case .walletConnectTitle: Localized.WalletConnect.noActiveConnections
         case .walletConnectDescription: Localized.WalletConnect.State.Empty.description
@@ -863,7 +857,6 @@ public extension GemListRowTitle {
         case .unfreeze: Localized.Transfer.Unfreeze.title
         case .claimRewards: Localized.Transfer.ClaimRewards.title
         case .withdraw: Localized.Transfer.Withdraw.title
-        case .earn: Localized.Common.earn
         case .pendingUnconfirmed: Localized.Stake.pending
         case .reserved: Localized.Asset.Balances.reserved
         case .error: Localized.Errors.errorOccurred
@@ -925,7 +918,6 @@ public extension GemListRowTitle {
         case .addToWallet: Localized.Asset.addToWallet
         case .priceAlerts: Localized.Settings.PriceAlerts.title
         case .enablePriceAlerts: Localized.Settings.enableValue(Localized.Settings.PriceAlerts.title)
-        case .deposit: Localized.Wallet.deposit
         case .noData: Localized.Errors.noDataAvailable
         case .connection: Localized.WalletConnect.Connection.title
         case .setPriceAlert: Localized.PriceAlerts.SetAlert.title
@@ -1489,15 +1481,6 @@ public extension GemLockPeriod {
     }
 }
 
-public extension GemEarnSection {
-    var title: String {
-        switch self {
-        case .manage: Localized.Common.manage
-        case .positions: Localized.Perpetual.positions
-        }
-    }
-}
-
 public extension GemStakeSection {
     var title: String {
         switch self {
@@ -1514,7 +1497,6 @@ public extension GemDelegationAction {
         case .stake: Localized.Transfer.Stake.title
         case .unstake: Localized.Transfer.Unstake.title
         case .redelegate: Localized.Transfer.Redelegate.title
-        case .deposit: Localized.Wallet.deposit
         case .withdraw: Localized.Transfer.Withdraw.title
         }
     }
@@ -1729,7 +1711,6 @@ public extension GemConfirmDestination {
         case .contract: Localized.Asset.contract
         case .validator: Localized.Stake.validator
         case .resource: Localized.Stake.resource
-        case .provider: Localized.Common.provider
         }
     }
 }

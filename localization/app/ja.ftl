@@ -778,11 +778,6 @@ recent_activity_state_empty_description = 最近使用した資産がここに�
 notifications_inapp_state_empty_title = まだ通知はありません
 notifications_inapp_state_empty_description = 通知に関する最新情報はここで確認できます
 
-# Earn
-
-earn_state_empty_title = ポジションはここに表示されます
-earn_state_empty_description = %@ を入金して始めましょう
-
 # Contacts
 
 contacts_title = 連絡先

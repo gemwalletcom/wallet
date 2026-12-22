@@ -778,11 +778,6 @@ recent_activity_state_empty_description = आपके द्वारा हा
 notifications_inapp_state_empty_title = अभी तक कोई सूचना नहीं मिली है
 notifications_inapp_state_empty_description = आपको अपनी सूचनाओं से संबंधित अपडेट यहां मिलेंगे।
 
-# Earn
-
-earn_state_empty_title = आपके पद यहां दिखाई देंगे
-earn_state_empty_description = अपनी पहली राशि जमा करें %@
-
 # Contacts
 
 contacts_title = संपर्क

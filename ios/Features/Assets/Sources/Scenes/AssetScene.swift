@@ -113,8 +113,6 @@ extension AssetScene {
             NavigationLink(value: Scenes.NetworkAssets(chain: Chain(core: chain)), label: label)
         case (.stake, _):
             NavigationCustomLink(with: label(), action: model.onSelectStake)
-        case (.earn, _):
-            NavigationCustomLink(with: label(), action: model.onSelectEarn)
         case let (.explorer(url), _):
             if let url = URL(string: url) {
                 SafariNavigationLink(url: url, content: label)

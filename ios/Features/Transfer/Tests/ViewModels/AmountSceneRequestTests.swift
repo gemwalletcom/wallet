@@ -46,17 +46,6 @@ struct AmountSceneRequestTests {
     }
 
     @Test
-    func anEarnNamesItsProvider() {
-        let deposit = AmountSceneViewModel.mock(request: .earn(earnType: .deposit(DelegationValidator.mock(name: "Figment").toGem())))
-        let withdraw = AmountSceneViewModel.mock(request: .earn(earnType: .withdraw(Delegation.mock(validator: .mock(name: "Chorus One")).toGem())))
-
-        #expect(deposit.providerName == "Figment")
-        #expect(withdraw.providerName == "Chorus One")
-        #expect(deposit.title != withdraw.title)
-        #expect(AmountSceneViewModel.mock().providerName == nil)
-    }
-
-    @Test
     func theRequestBuildsTheTransferItNames() async throws {
         let send = try await transferData(AmountSceneViewModel.mock(), value: 100, useMaxAmount: false)
         let arbitrumUSDC = AssetData.mock(asset: .mock(id: .mock(chain: .arbitrum, tokenId: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831"), name: "USD Coin", symbol: "USDC", decimals: 6, type: .erc20))
@@ -78,12 +67,5 @@ struct AmountSceneRequestTests {
 
     private func transferData(_ model: AmountSceneViewModel, value: BigInt, useMaxAmount: Bool, session: GemWalletSessionService = .mock()) async throws -> GemTransferData {
         try await GemAmountService.mock(session: session).transferData(asset: model.asset.toGem(), request: model.request, value: value, useMaxAmount: useMaxAmount)
-    }
-}
-
-private extension AmountSceneViewModel {
-    var providerName: String? {
-        guard case let .provider(row) = extras else { return nil }
-        return row.name
     }
 }

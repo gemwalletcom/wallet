@@ -662,8 +662,8 @@ mod tests {
 
     #[test]
     fn test_kotlin_properties_drop_annotations_and_keep_defaults() {
-        let property = kotlin_property(r#"@ColumnInfo("is_earn_enabled", defaultValue = "0") val isEarnEnabled: Boolean = false"#).unwrap();
-        assert_eq!(property.name, "isEarnEnabled");
+        let property = kotlin_property(r#"@ColumnInfo("is_stake_enabled", defaultValue = "0") val isStakeEnabled: Boolean = false"#).unwrap();
+        assert_eq!(property.name, "isStakeEnabled");
         assert_eq!(property.type_name, "Boolean");
         assert!(property.has_default);
         assert_eq!(split_top_level("val a: Map<String, Int>, @ColumnInfo(\"b,c\") val b: String").len(), 2);

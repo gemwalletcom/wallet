@@ -164,7 +164,6 @@
               "kind": "group",
               "path": "Stake",
               "children": [
-                { "path": "EarnNavigationView.swift", "target-membership": [ "Gem/compile-sources" ] },
                 { "path": "StakeNavigationView.swift", "target-membership": [ "Gem/compile-sources" ] },
               ],
             }, {

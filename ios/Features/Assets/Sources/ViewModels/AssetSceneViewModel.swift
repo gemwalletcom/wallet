@@ -100,7 +100,6 @@ public final class AssetSceneViewModel: Sendable {
         case let .balance(item, _):
             switch item.row {
             case .staked: "stake"
-            case .earn: "earn"
             case .available, .pendingUnconfirmed, .reserved: nil
             }
         case .row(.quote, _): "price"
@@ -110,7 +109,7 @@ public final class AssetSceneViewModel: Sendable {
 
     func balanceListItem(for item: GemAssetBalanceRow) -> ListItemModel {
         switch item.row {
-        case .available, .staked, .earn, .reserved: ListItemModel(title: item.row.title().text, subtitle: item.value.text)
+        case .available, .staked, .reserved: ListItemModel(title: item.row.title().text, subtitle: item.value.text)
         case .pendingUnconfirmed: ListItemModel(title: item.row.title().text, subtitle: item.value.text, infoAction: onSelectPendingUnconfirmedInfo)
         }
     }
@@ -225,10 +224,6 @@ public extension AssetSceneViewModel {
                 isPresentingToastMessage = .error(error)
             }
         }
-    }
-
-    internal func onSelectEarn() {
-        onSelect(assetType: .earn(assetData.asset))
     }
 
     internal func onSelectStake() {

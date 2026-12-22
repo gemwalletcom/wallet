@@ -34,7 +34,6 @@ sealed interface AssetAction {
     data class OpenNetwork(val assetId: AssetId) : Navigation
     data class OpenNetworkAssets(val chain: Chain) : Navigation
     data class Stake(val assetId: AssetId) : Navigation
-    data class Earn(val assetId: AssetId) : Navigation
     data object OpenPerpetuals : Navigation
     data class OpenPriceAlerts(val assetId: AssetId) : Navigation
     data class Confirm(val input: ConfirmTransferInput) : Navigation
@@ -55,8 +54,6 @@ fun GemRowAction.detailsAction(assetId: AssetId, network: AssetAction.Navigation
     GemRowAction.Price -> AssetAction.OpenChart(assetId)
 
     GemRowAction.Network -> network
-
-    GemRowAction.Earn -> AssetAction.Earn(assetId)
 
     GemRowAction.Stake -> AssetAction.Stake(assetId)
 

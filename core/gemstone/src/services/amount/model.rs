@@ -10,7 +10,7 @@ use crate::services::perpetual::autoclose::{GemAutocloseDraft, GemAutocloseSessi
 use crate::services::perpetual::model::perpetual_open_row;
 use crate::services::stake::model::{GemStakeAmountInput, GemValidatorRow};
 use number_formatter::ValueStyle;
-use primitives::{Asset, AssetData, Currency, Delegation, EarnType, PerpetualDirection, Resource, TpslType};
+use primitives::{Asset, AssetData, Currency, Delegation, PerpetualDirection, Resource, TpslType};
 
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
@@ -20,10 +20,6 @@ pub enum GemAmountType {
     Withdraw,
     Stake {
         stake_type: GemAmountStakeType,
-    },
-    Earn {
-        earn_type: GemAmountEarnType,
-        provider: GemValidatorRow,
     },
     Perpetual {
         position: GemAmountPerpetualPosition,
@@ -69,7 +65,6 @@ pub enum GemAmountTransfer {
 pub enum GemAmountRequest {
     Transfer { transfer: GemAmountTransfer },
     Stake { input: GemStakeAmountInput },
-    Earn { earn_type: EarnType },
     Perpetual { session: GemPerpetualAmountSession },
 }
 
@@ -79,7 +74,6 @@ impl GemAmountRequest {
         match self {
             Self::Transfer { transfer } => super::rules::transfer_amount_type(transfer),
             Self::Stake { input } => input.amount_type(),
-            Self::Earn { earn_type } => super::rules::earn_amount_type(earn_type.clone()),
             Self::Perpetual { session } => super::rules::perpetual_amount_type(&session.action, session.leverage()),
         }
     }
@@ -87,7 +81,7 @@ impl GemAmountRequest {
     pub fn display_asset(&self, asset: Asset) -> Asset {
         match self {
             Self::Transfer { transfer } => super::rules::transfer_display_asset(transfer, asset),
-            Self::Stake { .. } | Self::Earn { .. } | Self::Perpetual { .. } => asset,
+            Self::Stake { .. } | Self::Perpetual { .. } => asset,
         }
     }
 
@@ -95,7 +89,7 @@ impl GemAmountRequest {
         let balance = GemAssetBalance::from(&data);
         match self {
             Self::Transfer { transfer } => super::rules::transfer_input(transfer, &data.asset, &balance),
-            Self::Stake { .. } | Self::Earn { .. } | Self::Perpetual { .. } => self.amount_type().input(&data.asset, &balance),
+            Self::Stake { .. } | Self::Perpetual { .. } => self.amount_type().input(&data.asset, &balance),
         }
     }
 }
@@ -109,13 +103,6 @@ pub enum GemAmountStakeType {
     Rewards { delegations: Vec<Delegation> },
     Freeze { resource: Resource },
     Unfreeze { resource: Resource },
-}
-
-#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
-#[allow(clippy::large_enum_variant)]
-pub enum GemAmountEarnType {
-    Deposit,
-    Withdraw { delegation: Delegation },
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
@@ -391,9 +378,6 @@ pub enum GemAmountExtras {
     Resources {
         options: Vec<primitives::Resource>,
         selected: primitives::Resource,
-    },
-    Provider {
-        row: GemValidatorRow,
     },
     Perpetual {
         leverage: Option<GemAmountLeverage>,

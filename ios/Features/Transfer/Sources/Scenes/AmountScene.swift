@@ -83,10 +83,6 @@ public struct AmountScene: View {
                     .frame(width: Sizing.picker.segmentedWidth)
                 }
                 .cleanListRow()
-            case let .provider(row):
-                Section(model.providerTitle) {
-                    ValidatorView(row: row)
-                }
             case let .perpetual(leverage, autoclose):
                 if let leverage {
                     Section {

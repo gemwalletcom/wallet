@@ -13,17 +13,10 @@ public struct ValidatorImageView: View {
     }
 
     public var body: some View {
-        if let image = row.provider?.image {
-            image
-                .resizable()
-                .frame(width: Sizing.image.asset, height: Sizing.image.asset)
-                .clipShape(Circle())
-        } else {
-            AsyncImageView(
-                url: row.imageUrl.asURL,
-                size: .image.asset,
-                placeholder: .letter(row.placeholder.first ?? " "),
-            )
-        }
+        AsyncImageView(
+            url: row.imageUrl.asURL,
+            size: .image.asset,
+            placeholder: .letter(row.placeholder.first ?? " "),
+        )
     }
 }

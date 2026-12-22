@@ -140,7 +140,6 @@ public extension Gemstone.GemAssetBalance {
         rewards: BigUInt = 0,
         reserved: BigUInt = 0,
         withdrawable: BigUInt = 0,
-        earn: BigUInt = 0,
         metadata: Gemstone.BalanceMetadata? = nil,
         isActive: Bool = false,
     ) -> Gemstone.GemAssetBalance {
@@ -155,7 +154,6 @@ public extension Gemstone.GemAssetBalance {
             rewards: rewards,
             reserved: reserved,
             withdrawable: withdrawable,
-            earn: earn,
             metadata: metadata,
             isActive: isActive,
         )
@@ -1494,7 +1492,6 @@ public extension Gemstone.GemValidatorRow {
         name: String = "",
         imageUrl: String = "",
         placeholder: String = "",
-        provider: Gemstone.YieldProvider? = nil,
         apr: Gemstone.GemLocalizedText = .mock(),
         menu: [Gemstone.GemRowMenuItem] = [],
     ) -> Gemstone.GemValidatorRow {
@@ -1503,7 +1500,6 @@ public extension Gemstone.GemValidatorRow {
             name: name,
             imageUrl: imageUrl,
             placeholder: placeholder,
-            provider: provider,
             apr: apr,
             menu: menu,
         )

@@ -1016,24 +1016,6 @@ public extension Primitives.Resource {
     }
 }
 
-public extension Gemstone.StakeProviderType {
-    func toPrimitives() -> Primitives.StakeProviderType {
-        switch self {
-        case .stake: .stake
-        case .earn: .earn
-        }
-    }
-}
-
-public extension Primitives.StakeProviderType {
-    func toGem() -> Gemstone.StakeProviderType {
-        switch self {
-        case .stake: .stake
-        case .earn: .earn
-        }
-    }
-}
-
 public extension Gemstone.SupportMessageSender {
     func toPrimitives() -> Primitives.SupportMessageSender {
         switch self {
@@ -1711,11 +1693,9 @@ public extension Gemstone.AssetMetaData {
             isSellEnabled: isSellEnabled,
             isSwapEnabled: isSwapEnabled,
             isStakeEnabled: isStakeEnabled,
-            isEarnEnabled: isEarnEnabled,
             isPinned: isPinned,
             isActive: isActive,
             stakingApr: stakingApr,
-            earnApr: earnApr,
             rankScore: rankScore,
         )
     }
@@ -1730,11 +1710,9 @@ public extension Primitives.AssetMetaData {
             isSellEnabled: isSellEnabled,
             isSwapEnabled: isSwapEnabled,
             isStakeEnabled: isStakeEnabled,
-            isEarnEnabled: isEarnEnabled,
             isPinned: isPinned,
             isActive: isActive,
             stakingApr: stakingApr,
-            earnApr: earnApr,
             rankScore: rankScore,
         )
     }
@@ -1825,7 +1803,6 @@ public extension Gemstone.Balance {
             pendingUnconfirmed: pendingUnconfirmed,
             rewards: rewards,
             reserved: reserved,
-            earn: earn,
             withdrawable: withdrawable,
             metadata: metadata.map { $0.toPrimitives() },
         )
@@ -1843,7 +1820,6 @@ public extension Primitives.Balance {
             pendingUnconfirmed: pendingUnconfirmed,
             rewards: rewards,
             reserved: reserved,
-            earn: earn,
             withdrawable: withdrawable,
             metadata: metadata.map { $0.toGem() },
         )
@@ -2173,7 +2149,6 @@ public extension Gemstone.DelegationValidator {
             isActive: isActive,
             commission: commission,
             apr: apr,
-            providerType: providerType.toPrimitives(),
         )
     }
 }
@@ -2187,7 +2162,6 @@ public extension Primitives.DelegationValidator {
             isActive: isActive,
             commission: commission,
             apr: apr,
-            providerType: providerType.toGem(),
         )
     }
 }

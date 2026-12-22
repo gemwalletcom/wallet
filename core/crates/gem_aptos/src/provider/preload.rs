@@ -78,7 +78,7 @@ impl<C: Client> AptosClient<C> {
                 Ok(GasEstimate::UpperBound(gas.units().saturating_mul(GAS_LIMIT_MULTIPLIER) / 100))
             }
             TransactionInputType::Generic { .. } | TransactionInputType::Payment { .. } => Ok(GasEstimate::UpperBound(DEFAULT_MAX_GAS_AMOUNT)),
-            TransactionInputType::TokenApprove { .. } | TransactionInputType::Perpetual { .. } | TransactionInputType::Earn { .. } => Err("Unsupported Aptos transaction type".into()),
+            TransactionInputType::TokenApprove { .. } | TransactionInputType::Perpetual { .. } => Err("Unsupported Aptos transaction type".into()),
         }
     }
 

@@ -85,7 +85,7 @@ class BalancesDaoTest {
             frozen = "0", frozenAmount = 0.0, locked = "0", lockedAmount = 0.0, staked = "0", stakedAmount = 0.0,
             pending = "0", pendingAmount = 0.0, pendingUnconfirmed = "0", pendingUnconfirmedAmount = 0.0,
             rewards = "0", rewardsAmount = 0.0, reserved = "0", reservedAmount = 0.0,
-            withdrawable = "0", withdrawableAmount = 0.0, earn = "0", earnAmount = 0.0,
+            withdrawable = "0", withdrawableAmount = 0.0,
             metadata = null, isActive = true, updatedAt = 1,
         )
 

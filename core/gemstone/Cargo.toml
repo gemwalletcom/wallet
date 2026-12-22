@@ -59,7 +59,6 @@ gem_uuid = { path = "../crates/gem_uuid" }
 chain_traits = { path = "../crates/chain_traits" }
 signer = { path = "../crates/signer" }
 number_formatter = { path = "../crates/number_formatter" }
-yielder = { path = "../crates/yielder" }
 
 gem_encoding = { path = "../crates/gem_encoding", features = ["base58"] }
 

@@ -154,7 +154,7 @@ Coin and token amounts. An amount is cut, never rounded up, so the wallet never 
 | Confirm | amount and its value, Network Fee | Amounts, Money | `0.1992 ATOM` `$0.0731` |
 | Confirm | balance changes, approval amount | Amounts, exact | `-1,234.567891 ETH` |
 | Balance or Network Fee required sheet | what is required, what is available, what is missing | Amounts, cut to the missing amount's places when they would read the same | `0.0664881778 ETH` `0.0664880466 ETH` `0.0000001312 ETH` |
-| Stake and Earn | APR | rate | `5.00%` |
+| Stake | APR | rate | `5.00%` |
 | Buy and Sell | the amount paid or received | Money, totals | `$100.00` |
 
 ## Asset logos
@@ -373,7 +373,7 @@ A haptic is the short vibration that confirms what the user's finger just did, o
 - [Transactions](product/transactions.md) — activity, filters, transaction details, pending tracking
 - [Swap](product/swap.md) — quotes, providers, slippage, price impact, approval
 - [Buy and Sell](product/fiat_connect.md) — buy and sell through providers
-- [Stake](product/stake.md) — validators, stake, unstake, rewards, earn
+- [Stake](product/stake.md) — validators, stake, unstake, rewards
 - [Perpetuals](product/perpetuals.md) — markets, positions, leverage, take profit and stop loss
 - [NFT](product/nft.md) — collections, an NFT's details and actions, unverified collections
 - [WalletConnect](product/wallet_connector.md) — connecting dapps, requests, signing, WalletConnect Pay

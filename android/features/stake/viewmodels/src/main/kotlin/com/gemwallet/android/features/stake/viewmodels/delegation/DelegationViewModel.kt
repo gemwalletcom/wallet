@@ -15,7 +15,6 @@ import com.gemwallet.android.ui.models.actions.AmountTransactionAction
 import com.gemwallet.android.ui.models.actions.ConfirmTransactionAction
 import com.gemwallet.android.ui.models.navigation.RouteArgument
 import com.gemwallet.android.ui.models.navigation.requireString
-import com.wallet.core.primitives.StakeProviderType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,7 +61,7 @@ class DelegationViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val validators = delegation.filterNotNull()
-        .flatMapLatest { validatorsQuery(it.base.assetId, StakeProviderType.Stake) }
+        .flatMapLatest { validatorsQuery(it.base.assetId) }
 
     val details = combine(
         delegation,

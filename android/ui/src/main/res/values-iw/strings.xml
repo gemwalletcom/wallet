@@ -628,8 +628,6 @@
   <string name="recent_activity_state_empty_description">נכסים שבהם השתמשת לאחרונה יופיעו כאן</string>
   <string name="notifications_inapp_state_empty_title">אין עדיין התראות</string>
   <string name="notifications_inapp_state_empty_description">כאן תראו עדכונים לגבי ההתראות שלכם</string>
-  <string name="earn_state_empty_title">המיקומים שלך יופיעו כאן</string>
-  <string name="earn_state_empty_description">הפקד את הראשון שלך %1$s</string>
   <string name="contacts_title">אנשי קשר</string>
   <string name="contacts_contact">איש קשר</string>
   <string name="contacts_addresses">כתובות</string>

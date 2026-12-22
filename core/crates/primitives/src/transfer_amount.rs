@@ -1,4 +1,4 @@
-use crate::{AssetId, AssetType, Chain, EarnType, StakeType, SwapProvider, SwapQuoteDataType, TransactionInputType};
+use crate::{AssetId, AssetType, Chain, StakeType, SwapProvider, SwapQuoteDataType, TransactionInputType};
 use num_bigint::BigInt;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,10 +92,6 @@ impl TransactionInputType {
                 StakeType::Stake(_) | StakeType::Freeze(_) => true,
                 StakeType::Unstake(_) | StakeType::Unfreeze(_) | StakeType::Redelegate(_) | StakeType::Rewards(_) | StakeType::Withdraw(_) => false,
             },
-            Self::Earn { earn_type, .. } => match earn_type {
-                EarnType::Deposit(_) => true,
-                EarnType::Withdraw(_) => false,
-            },
             Self::Perpetual { .. } | Self::TokenApprove { .. } | Self::Account { .. } | Self::TransferNft { .. } => false,
         }
     }
@@ -106,10 +102,6 @@ impl TransactionInputType {
             Self::Stake { asset, stake_type } => match stake_type {
                 StakeType::Withdraw(_) | StakeType::Rewards(_) => &asset.id == asset_id,
                 StakeType::Stake(_) | StakeType::Unstake(_) | StakeType::Redelegate(_) | StakeType::Freeze(_) | StakeType::Unfreeze(_) => false,
-            },
-            Self::Earn { asset, earn_type, .. } => match earn_type {
-                EarnType::Withdraw(_) => &asset.id == asset_id,
-                EarnType::Deposit(_) => false,
             },
             Self::Transfer { .. } | Self::Withdrawal { .. } | Self::Deposit { .. } | Self::Generic { .. } | Self::Payment { .. } | Self::Perpetual { .. } | Self::TokenApprove { .. } | Self::Account { .. } | Self::TransferNft { .. } => {
                 false
@@ -129,7 +121,6 @@ impl TransactionInputType {
             | Self::Swap { .. }
             | Self::Generic { .. }
             | Self::Payment { .. }
-            | Self::Earn { .. }
             | Self::Perpetual { .. }
             | Self::TokenApprove { .. }
             | Self::Account { .. }
@@ -229,7 +220,7 @@ impl TransferAmountInput {
 mod tests {
     use super::*;
     use crate::{
-        AccountDataType, Asset, ContractCallData, Delegation, DelegationValidator, PerpetualConfirmData, PerpetualDirection, PerpetualType, Resource, SwapProvider,
+        AccountDataType, Asset, Delegation, DelegationValidator, PerpetualConfirmData, PerpetualDirection, PerpetualType, Resource, SwapProvider,
         known_assets::{HYPERCORE_HYPE, HYPERCORE_SPOT_USDC},
         nft::NFTAsset,
         swap::{ApprovalData, SwapData},
@@ -309,11 +300,6 @@ mod tests {
     fn test_returns_asset() {
         let sol = Asset::mock_sol();
         let stake = |stake_type| TransactionInputType::Stake { asset: sol.clone(), stake_type };
-        let earn = |earn_type| TransactionInputType::Earn {
-            asset: sol.clone(),
-            earn_type,
-            data: ContractCallData::mock(),
-        };
         let swap_into_sol = |swap_data| TransactionInputType::Swap {
             from_asset: Asset::mock_spl_token(),
             to_asset: sol.clone(),
@@ -323,11 +309,9 @@ mod tests {
         assert!(swap_into_sol(SwapData::mock()).returns_asset(&sol.id));
         assert!(stake(StakeType::Withdraw(Delegation::mock())).returns_asset(&sol.id));
         assert!(stake(StakeType::Rewards(vec![])).returns_asset(&sol.id));
-        assert!(earn(EarnType::Withdraw(Delegation::mock())).returns_asset(&sol.id));
 
         assert!(!swap_into_sol(SwapData::mock_transfer(SwapProvider::NearIntents, "1", "1", "deposit")).returns_asset(&sol.id), "a deposit swap pays out later");
         assert!(!stake(StakeType::Unstake(Delegation::mock())).returns_asset(&sol.id), "unstaked funds arrive after unbonding");
-        assert!(!earn(EarnType::Deposit(DelegationValidator::mock())).returns_asset(&sol.id));
         assert!(!TransactionInputType::Transfer { asset: sol.clone() }.returns_asset(&sol.id));
     }
 

@@ -778,11 +778,6 @@ recent_activity_state_empty_description = وہ اثاثے جو آپ نے حال 
 notifications_inapp_state_empty_title = ابھی تک کوئی اطلاع نہیں ہے
 notifications_inapp_state_empty_description = آپ یہاں اپنی اطلاعات کے بارے میں اپ ڈیٹس دیکھیں گے۔
 
-# Earn
-
-earn_state_empty_title = آپ کی پوزیشنیں یہاں ظاہر ہوں گی۔
-earn_state_empty_description = اپنی پہلی جمع کروائیں۔ %@
-
 # Contacts
 
 contacts_title = رابطے

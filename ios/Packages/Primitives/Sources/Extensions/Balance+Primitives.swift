@@ -12,7 +12,6 @@ public extension Balance {
         pendingUnconfirmed: .zero,
         rewards: .zero,
         reserved: .zero,
-        earn: .zero,
         withdrawable: .zero,
         metadata: nil,
     )

@@ -7,7 +7,7 @@ pub(crate) mod testkit;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use primitives::{Asset, AssetId, Chain, ContractCallData, Currency, DateTime, Delegation, DelegationBase, DelegationValidator, EarnType, Feature, Platform, StakeProviderType, WalletId, WalletType};
+use primitives::{Asset, AssetId, Chain, Currency, DateTime, Delegation, DelegationBase, DelegationValidator, Feature, Platform, WalletId, WalletType};
 
 use crate::api::GemStaticApiClient;
 use crate::gateway::GemGateway;
@@ -22,8 +22,8 @@ use crate::services::preferences::GemPreferencesService;
 use crate::services::wallet_session::GemWalletSessionService;
 
 pub use model::{
-    GemDelegationAction, GemDelegationActionItem, GemDelegationActionTarget, GemDelegationDestination, GemDelegationDetails, GemDelegationRecord, GemDelegationStatus, GemEarnInput, GemEarnView, GemStakeAction, GemStakeActionItem,
-    GemStakeActionKind, GemStakeAmountInput, GemStakeAmountSelection, GemStakeDelegationItem, GemStakeDestination, GemStakeInput, GemStakeSection, GemStakeViewState, GemValidatorRow,
+    GemDelegationAction, GemDelegationActionItem, GemDelegationActionTarget, GemDelegationDestination, GemDelegationDetails, GemDelegationRecord, GemDelegationStatus, GemStakeAction, GemStakeActionItem, GemStakeActionKind,
+    GemStakeAmountInput, GemStakeAmountSelection, GemStakeDelegationItem, GemStakeDestination, GemStakeInput, GemStakeSection, GemStakeViewState, GemValidatorRow,
 };
 pub use store::GemStakeStore;
 
@@ -108,14 +108,6 @@ impl GemStakeService {
         GemLoadState::of(&self.sync(chain).await)
     }
 
-    pub async fn refresh_earn(&self, asset_id: AssetId) -> GemLoadState {
-        GemLoadState::of(&self.sync_earn(asset_id).await)
-    }
-
-    pub fn earn_view(&self, input: GemEarnInput) -> GemEarnView {
-        rules::earn_view(input)
-    }
-
     pub fn stake_view_state(&self, input: GemStakeInput) -> GemStakeViewState {
         rules::stake_view_state(input, self.platform, self.unavailable_topic().as_ref())
     }
@@ -131,11 +123,6 @@ impl GemStakeService {
         self.config.unavailable_topic(Feature::Staking)
     }
 
-    pub async fn sync_earn(&self, asset_id: AssetId) -> Result<(), GemServiceError> {
-        let (wallet_id, address) = self.current_account(asset_id.chain).await?;
-        self.sync_earn_wallet(wallet_id, asset_id, address).await
-    }
-
     pub fn delegation_rows(&self, delegation: Delegation) -> Vec<GemListRow> {
         rules::delegation_rows(&delegation, DateTime::now())
     }
@@ -143,10 +130,6 @@ impl GemStakeService {
     pub async fn sync(&self, chain: Chain) -> Result<(), GemServiceError> {
         let (wallet_id, address) = self.current_account(chain).await?;
         self.sync_wallet(wallet_id, chain, address).await
-    }
-
-    pub async fn get_earn_data(&self, asset_id: AssetId, address: String, value: String, earn_type: EarnType) -> Result<ContractCallData, GemServiceError> {
-        Ok(self.gateway.get_earn_data(asset_id, address, value, earn_type).await?)
     }
 
     pub async fn sync_wallet(&self, wallet_id: WalletId, chain: Chain, address: String) -> Result<(), GemServiceError> {
@@ -159,23 +142,10 @@ impl GemStakeService {
         );
         let names: HashMap<String, String> = match names {
             Ok(validators) => validators.into_iter().map(|validator| (validator.id, validator.name)).collect(),
-            Err(_) => rules::validator_names(self.store.get_validators(AssetId::from_chain(chain), StakeProviderType::Stake).await?),
+            Err(_) => rules::validator_names(self.store.get_validators(AssetId::from_chain(chain)).await?),
         };
         self.save_validators(chain, rules::merge_validators(validators?, delegation_validators?, &names)).await?;
         self.save_delegations(wallet_id, chain, delegations?, &names).await
-    }
-
-    pub async fn sync_earn_wallet(&self, wallet_id: WalletId, asset_id: AssetId, address: String) -> Result<(), GemServiceError> {
-        let apr = self.assets.asset_properties(asset_id.clone()).await?.and_then(|properties| properties.earn_apr).unwrap_or_default();
-        let providers = rules::earn_validators(self.gateway.get_earn_providers(asset_id.clone()), apr);
-        let changed = rules::changed_validators(providers, &self.store.get_validators(asset_id.clone(), StakeProviderType::Earn).await?);
-        if !changed.is_empty() {
-            self.store.save_validators(changed).await?;
-        }
-        let positions = self.gateway.get_earn_positions(address, asset_id.clone()).await?;
-        let existing_ids = self.store.get_delegation_ids(wallet_id.clone(), asset_id, StakeProviderType::Earn).await?;
-        let delete_ids = rules::stale_delegation_ids(existing_ids, &positions);
-        self.store.update_delegations(wallet_id, positions.into_iter().map(GemDelegationRecord::new).collect(), delete_ids).await
     }
 
     async fn current_account(&self, chain: Chain) -> Result<(WalletId, String), GemServiceError> {
@@ -186,7 +156,7 @@ impl GemStakeService {
     async fn save_validators(&self, chain: Chain, validators: Vec<DelegationValidator>) -> Result<(), GemServiceError> {
         if !validators.is_empty() {
             let asset_id = AssetId::from_chain(chain);
-            let stored = self.store.get_validators(asset_id.clone(), StakeProviderType::Stake).await?;
+            let stored = self.store.get_validators(asset_id.clone()).await?;
             let changed = rules::changed_validators(validators.clone(), &stored);
             let stale_ids = rules::stale_validator_ids(stored, &validators);
             if !changed.is_empty() {
@@ -202,13 +172,7 @@ impl GemStakeService {
 
     async fn save_delegations(&self, wallet_id: WalletId, chain: Chain, delegations: Vec<DelegationBase>, names: &HashMap<String, String>) -> Result<(), GemServiceError> {
         let asset_id = AssetId::from_chain(chain);
-        let mut validators: HashMap<String, DelegationValidator> = self
-            .store
-            .get_validators(asset_id.clone(), StakeProviderType::Stake)
-            .await?
-            .into_iter()
-            .map(|validator| (validator.id.clone(), validator))
-            .collect();
+        let mut validators: HashMap<String, DelegationValidator> = self.store.get_validators(asset_id.clone()).await?.into_iter().map(|validator| (validator.id.clone(), validator)).collect();
 
         let missing = rules::missing_validators(chain, &delegations, &validators, names);
         if !missing.is_empty() {
@@ -217,7 +181,7 @@ impl GemStakeService {
         }
 
         let incoming = rules::delegations_with_state(delegations, &validators);
-        let existing_ids = self.store.get_delegation_ids(wallet_id.clone(), asset_id, StakeProviderType::Stake).await?;
+        let existing_ids = self.store.get_delegation_ids(wallet_id.clone(), asset_id).await?;
         let delete_ids = rules::stale_delegation_ids(existing_ids, &incoming);
         self.store.update_delegations(wallet_id, incoming.into_iter().map(GemDelegationRecord::new).collect(), delete_ids).await
     }
@@ -227,7 +191,7 @@ impl GemStakeService {
 mod tests {
     use super::model::GemDelegationRecord;
     use super::rules::*;
-    use primitives::{AssetId, Chain, DelegationBase, DelegationState, DelegationValidator, StakeProviderType};
+    use primitives::{AssetId, Chain, DelegationBase, DelegationState, DelegationValidator};
     use std::collections::HashMap;
 
     #[test]
@@ -311,7 +275,7 @@ mod tests {
             validator_id: "16".to_string(),
             ..DelegationBase::mock()
         };
-        let earn = DelegationBase {
+        let token = DelegationBase {
             asset_id: AssetId::from_token(Chain::Ethereum, "0xdAC17F958D2ee523a2206206994597C13D831ec7"),
             state: DelegationState::AwaitingWithdrawal,
             delegation_id: "position".to_string(),
@@ -320,7 +284,7 @@ mod tests {
         };
 
         assert_eq!(GemDelegationRecord::new(monad.clone()).id, "monad_16_activating_0xbae:16:activating:0");
-        assert_eq!(GemDelegationRecord::new(earn).id, "ethereum_0xdAC17F958D2ee523a2206206994597C13D831ec7_aave_awaitingwithdrawal_position");
+        assert_eq!(GemDelegationRecord::new(token).id, "ethereum_0xdAC17F958D2ee523a2206206994597C13D831ec7_aave_awaitingwithdrawal_position");
         assert_eq!(GemDelegationRecord::new(DelegationBase { balance: 200u32.into(), ..monad.clone() }).id, GemDelegationRecord::new(monad).id);
     }
 
@@ -343,23 +307,5 @@ mod tests {
         assert_eq!(merged.len(), 2);
         assert!(merged[0].is_active);
         assert_eq!(merged[1].name, "Bee");
-    }
-
-    #[test]
-    fn test_earn_validators_take_asset_apr() {
-        let provider = DelegationValidator {
-            chain: Chain::Ethereum,
-            id: "provider".into(),
-            name: "Provider".into(),
-            is_active: true,
-            commission: 0.0,
-            apr: 0.0,
-            provider_type: StakeProviderType::Earn,
-        };
-
-        let validators = earn_validators(vec![provider], 4.5);
-
-        assert_eq!(validators[0].apr, 4.5);
-        assert_eq!(validators[0].provider_type, StakeProviderType::Earn);
     }
 }

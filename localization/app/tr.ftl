@@ -778,11 +778,6 @@ recent_activity_state_empty_description = Yakın zamanda kullandığınız varl�
 notifications_inapp_state_empty_title = Henüz bildirim yok
 notifications_inapp_state_empty_description = Bildirimlerinizle ilgili güncellemeleri burada göreceksiniz.
 
-# Earn
-
-earn_state_empty_title = Pozisyonlarınız burada görünecek
-earn_state_empty_description = İlk %@ yatırma işleminizi yapın
-
 # Contacts
 
 contacts_title = Kişiler

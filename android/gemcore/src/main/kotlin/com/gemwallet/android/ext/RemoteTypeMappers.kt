@@ -694,16 +694,6 @@ fun com.wallet.core.primitives.Resource.toGem(): uniffi.gemstone.Resource = when
     com.wallet.core.primitives.Resource.Energy -> uniffi.gemstone.Resource.ENERGY
 }
 
-fun uniffi.gemstone.StakeProviderType.toPrimitives(): com.wallet.core.primitives.StakeProviderType = when (this) {
-    uniffi.gemstone.StakeProviderType.STAKE -> com.wallet.core.primitives.StakeProviderType.Stake
-    uniffi.gemstone.StakeProviderType.EARN -> com.wallet.core.primitives.StakeProviderType.Earn
-}
-
-fun com.wallet.core.primitives.StakeProviderType.toGem(): uniffi.gemstone.StakeProviderType = when (this) {
-    com.wallet.core.primitives.StakeProviderType.Stake -> uniffi.gemstone.StakeProviderType.STAKE
-    com.wallet.core.primitives.StakeProviderType.Earn -> uniffi.gemstone.StakeProviderType.EARN
-}
-
 fun uniffi.gemstone.SupportMessageSender.toPrimitives(): com.wallet.core.primitives.SupportMessageSender = when (this) {
     is uniffi.gemstone.SupportMessageSender.User -> com.wallet.core.primitives.SupportMessageSender.User
     is uniffi.gemstone.SupportMessageSender.Agent -> com.wallet.core.primitives.SupportMessageSender.Agent(v1.toPrimitives())
@@ -1171,11 +1161,9 @@ fun uniffi.gemstone.AssetMetaData.toPrimitives(): com.wallet.core.primitives.Ass
     isSellEnabled = isSellEnabled,
     isSwapEnabled = isSwapEnabled,
     isStakeEnabled = isStakeEnabled,
-    isEarnEnabled = isEarnEnabled,
     isPinned = isPinned,
     isActive = isActive,
     stakingApr = stakingApr,
-    earnApr = earnApr,
     rankScore = rankScore,
 )
 
@@ -1186,11 +1174,9 @@ fun com.wallet.core.primitives.AssetMetaData.toGem(): uniffi.gemstone.AssetMetaD
     isSellEnabled = isSellEnabled,
     isSwapEnabled = isSwapEnabled,
     isStakeEnabled = isStakeEnabled,
-    isEarnEnabled = isEarnEnabled,
     isPinned = isPinned,
     isActive = isActive,
     stakingApr = stakingApr,
-    earnApr = earnApr,
     rankScore = rankScore,
 )
 
@@ -1253,7 +1239,6 @@ fun uniffi.gemstone.Balance.toPrimitives(): com.wallet.core.primitives.Balance =
     pendingUnconfirmed = pendingUnconfirmed,
     rewards = rewards,
     reserved = reserved,
-    earn = earn,
     withdrawable = withdrawable,
     metadata = metadata?.let { it.toPrimitives() },
 )
@@ -1267,7 +1252,6 @@ fun com.wallet.core.primitives.Balance.toGem(): uniffi.gemstone.Balance = uniffi
     pendingUnconfirmed = pendingUnconfirmed,
     rewards = rewards,
     reserved = reserved,
-    earn = earn,
     withdrawable = withdrawable,
     metadata = metadata?.let { it.toGem() },
 )
@@ -1481,7 +1465,6 @@ fun uniffi.gemstone.DelegationValidator.toPrimitives(): com.wallet.core.primitiv
     isActive = isActive,
     commission = commission,
     apr = apr,
-    providerType = providerType.toPrimitives(),
 )
 
 fun com.wallet.core.primitives.DelegationValidator.toGem(): uniffi.gemstone.DelegationValidator = uniffi.gemstone.DelegationValidator(
@@ -1491,7 +1474,6 @@ fun com.wallet.core.primitives.DelegationValidator.toGem(): uniffi.gemstone.Dele
     isActive = isActive,
     commission = commission,
     apr = apr,
-    providerType = providerType.toGem(),
 )
 
 fun uniffi.gemstone.FiatRate.toPrimitives(): com.wallet.core.primitives.FiatRate = com.wallet.core.primitives.FiatRate(

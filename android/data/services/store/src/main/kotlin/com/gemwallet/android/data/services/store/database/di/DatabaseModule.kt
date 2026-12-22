@@ -75,6 +75,7 @@ object DatabaseModule {
         .addMigrations(Migration_69_70)
         .addMigrations(Migration_70_71)
         .addMigrations(*gemDatabaseMigrations(context))
+        .addCallback(EarnCleanup)
         .build()
 
     @Singleton

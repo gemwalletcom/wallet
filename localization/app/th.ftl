@@ -778,11 +778,6 @@ recent_activity_state_empty_description = เนื้อหาที่คุ�
 notifications_inapp_state_empty_title = ยังไม่มีการแจ้งเตือนใดๆ
 notifications_inapp_state_empty_description = คุณจะเห็นการอัปเดตเกี่ยวกับการแจ้งเตือนของคุณได้ที่นี่
 
-# Earn
-
-earn_state_empty_title = ตำแหน่งของคุณจะปรากฏที่นี่
-earn_state_empty_description = ฝากเงินครั้งแรกของคุณ %@
-
 # Contacts
 
 contacts_title = การติดต่อ

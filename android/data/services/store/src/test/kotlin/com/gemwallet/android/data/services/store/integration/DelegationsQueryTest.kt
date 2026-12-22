@@ -13,7 +13,6 @@ import com.wallet.core.primitives.AssetId
 import com.wallet.core.primitives.AssetType
 import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.Delegation
-import com.wallet.core.primitives.StakeProviderType
 import com.wallet.core.primitives.WalletId
 import com.wallet.core.primitives.WalletSource
 import com.wallet.core.primitives.WalletType
@@ -36,7 +35,6 @@ class DelegationsQueryTest {
     private val cosmos = AssetId(Chain.Cosmos)
     private val osmosis = AssetId(Chain.Osmosis)
     private val stakeValidator = mockDelegationValidator(chain = Chain.Cosmos, id = "stake")
-    private val earnValidator = mockDelegationValidator(chain = Chain.Cosmos, id = "earn", providerType = StakeProviderType.Earn)
     private val osmoValidator = mockDelegationValidator(chain = Chain.Osmosis, id = "osmo")
     private val staked =
         mockDelegation(
@@ -50,7 +48,6 @@ class DelegationsQueryTest {
             ),
             validator = stakeValidator,
         )
-    private val earning = mockDelegation(base = mockDelegationBase(assetId = cosmos, balance = BigInteger("500"), shares = BigInteger("500"), delegationId = "d2", validatorId = "earn"), validator = earnValidator)
     private val otherWallet = mockDelegation(base = mockDelegationBase(assetId = cosmos, balance = BigInteger("999"), shares = BigInteger("999"), delegationId = "d3", validatorId = "stake"), validator = stakeValidator)
     private val osmo = mockDelegation(base = mockDelegationBase(assetId = osmosis, balance = BigInteger("42"), shares = BigInteger("42"), delegationId = "d4", validatorId = "osmo"), validator = osmoValidator)
 
@@ -61,11 +58,10 @@ class DelegationsQueryTest {
         }
         database.assetsDao().insert(DbAsset(id = "cosmos", chain = Chain.Cosmos, name = "Cosmos", symbol = "ATOM", decimals = 6, type = AssetType.NATIVE))
         database.assetsDao().insert(DbAsset(id = "osmosis", chain = Chain.Osmosis, name = "Osmosis", symbol = "OSMO", decimals = 6, type = AssetType.NATIVE))
-        database.stakeDao().upsertValidators(listOf(stakeValidator, earnValidator, osmoValidator).map { it.toRecord() })
+        database.stakeDao().upsertValidators(listOf(stakeValidator, osmoValidator).map { it.toRecord() })
         database.stakeDao().upsertDelegations(
             listOf(
                 staked.base.toRecord("staked", wallet1),
-                earning.base.toRecord("earning", wallet1),
                 osmo.base.toRecord("osmo", wallet1),
                 otherWallet.base.toRecord("other", wallet2),
             ),
@@ -76,16 +72,15 @@ class DelegationsQueryTest {
     fun tearDown() = database.close()
 
     @Test
-    fun theWalletDelegationsOfTheAssetAndProviderTypeKeepTheirExactValues() = runBlocking(Dispatchers.IO) {
-        assertEquals(listOf(staked), query(wallet1, cosmos, StakeProviderType.Stake).first())
-        assertEquals(listOf(earning), query(wallet1, cosmos, StakeProviderType.Earn).first())
-        assertEquals(listOf(osmo), query(wallet1, osmosis, StakeProviderType.Stake).first())
+    fun theWalletDelegationsOfTheAssetKeepTheirExactValues() = runBlocking(Dispatchers.IO) {
+        assertEquals(listOf(staked), query(wallet1, cosmos).first())
+        assertEquals(listOf(osmo), query(wallet1, osmosis).first())
     }
 
     @Test
     fun anotherWalletSeesOnlyItsOwnDelegations() = runBlocking(Dispatchers.IO) {
-        assertEquals(listOf(otherWallet), query(wallet2, cosmos, StakeProviderType.Stake).first())
-        assertEquals(emptyList<Delegation>(), query(wallet2, osmosis, StakeProviderType.Stake).first())
+        assertEquals(listOf(otherWallet), query(wallet2, cosmos).first())
+        assertEquals(emptyList<Delegation>(), query(wallet2, osmosis).first())
     }
 
     @Test
@@ -93,6 +88,6 @@ class DelegationsQueryTest {
         val second = mockDelegation(base = mockDelegationBase(assetId = cosmos, balance = BigInteger("7"), shares = BigInteger("7"), delegationId = "d5", validatorId = "stake"), validator = stakeValidator)
         database.stakeDao().upsertDelegations(listOf(second.base.toRecord("second", wallet1)))
 
-        assertEquals(setOf(staked, second), query(wallet1, cosmos, StakeProviderType.Stake).first().toSet())
+        assertEquals(setOf(staked, second), query(wallet1, cosmos).first().toSet())
     }
 }

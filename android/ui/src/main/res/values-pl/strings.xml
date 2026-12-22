@@ -628,8 +628,6 @@
   <string name="recent_activity_state_empty_description">Tutaj pojawią się ostatnio używane zasoby</string>
   <string name="notifications_inapp_state_empty_title">Brak powiadomień</string>
   <string name="notifications_inapp_state_empty_description">Tutaj zobaczysz aktualizacje dotyczące powiadomień</string>
-  <string name="earn_state_empty_title">Twoje pozycje będą widoczne tutaj</string>
-  <string name="earn_state_empty_description">Wpłać swój pierwszy %1$s</string>
   <string name="contacts_title">Kontakty</string>
   <string name="contacts_contact">Kontakt</string>
   <string name="contacts_addresses">Adresy</string>

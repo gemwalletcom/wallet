@@ -66,16 +66,6 @@ impl AssetBalance {
             is_active: true,
         }
     }
-    pub fn new_earn(asset_id: AssetId, earn: BigUint) -> Self {
-        Self {
-            asset_id,
-            balance: Balance {
-                earn,
-                ..Balance::coin_balance(BigUint::from(0u32))
-            },
-            is_active: true,
-        }
-    }
 
     pub fn new_staking_with_metadata(asset_id: AssetId, staked: BigUint, pending: BigUint, rewards: BigUint, metadata: BalanceMetadata) -> Self {
         Self {
@@ -116,9 +106,6 @@ pub struct Balance {
     pub reserved: BigUint,
     #[serde(with = "serde_serializers::biguint::string")]
     #[model(serialized_as = "BigIntValue")]
-    pub earn: BigUint,
-    #[serde(with = "serde_serializers::biguint::string")]
-    #[model(serialized_as = "BigIntValue")]
     pub withdrawable: BigUint,
     pub metadata: Option<BalanceMetadata>,
 }
@@ -145,7 +132,6 @@ impl Balance {
             pending_unconfirmed: BigUint::from(0u32),
             rewards: BigUint::from(0u32),
             reserved: BigUint::from(0u32),
-            earn: BigUint::from(0u32),
             withdrawable: BigUint::from(0u32),
             metadata: None,
         }
@@ -200,7 +186,6 @@ mod tests {
                 "pendingUnconfirmed": "12",
                 "rewards": "0",
                 "reserved": "0",
-                "earn": "0",
                 "withdrawable": "0",
                 "metadata": null
             })

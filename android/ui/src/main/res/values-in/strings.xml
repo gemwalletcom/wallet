@@ -628,8 +628,6 @@
   <string name="recent_activity_state_empty_description">Aset yang baru-baru ini Anda gunakan akan muncul di sini</string>
   <string name="notifications_inapp_state_empty_title">Belum ada notifikasi</string>
   <string name="notifications_inapp_state_empty_description">Anda akan melihat pembaruan tentang notifikasi Anda di sini.</string>
-  <string name="earn_state_empty_title">Posisi Anda akan muncul di sini.</string>
-  <string name="earn_state_empty_description">Setorkan pertama Anda %1$s</string>
   <string name="contacts_title">Kontak</string>
   <string name="contacts_contact">Kontak</string>
   <string name="contacts_addresses">Alamat</string>

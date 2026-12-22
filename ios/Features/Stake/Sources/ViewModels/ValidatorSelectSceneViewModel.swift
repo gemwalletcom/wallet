@@ -2,9 +2,9 @@
 
 import Components
 import Foundation
+import struct Gemstone.GemGroupList
 import enum Gemstone.GemStakeAmountInput
 import protocol Gemstone.GemStakeServiceProtocol
-import struct Gemstone.GemGroupList
 import struct Gemstone.GemValidatorRow
 import GemstonePrimitives
 import Localization
@@ -32,7 +32,7 @@ public final class ValidatorSelectSceneViewModel {
         self.chain = chain
         self.input = input
         self.selectValidator = selectValidator
-        validatorsQuery = ObservableQuery(ValidatorsQuery(chain: chain, providerType: .stake), initialValue: [])
+        validatorsQuery = ObservableQuery(ValidatorsQuery(chain: chain), initialValue: [])
     }
 
     var title: String {

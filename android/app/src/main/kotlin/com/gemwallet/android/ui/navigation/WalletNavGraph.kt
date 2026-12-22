@@ -136,7 +136,6 @@ fun WalletNavGraph(
                         is AssetAction.OpenNetwork -> navigator.openAsset(action.assetId)
                         is AssetAction.OpenNetworkAssets -> navigator.openNetworkAssets(action.chain)
                         is AssetAction.Stake -> navigator.openStake(action.assetId)
-                        is AssetAction.Earn -> navigator.openEarn(action.assetId)
                         AssetAction.OpenPerpetuals -> navigator.openPerpetuals()
                         is AssetAction.OpenPriceAlerts -> navigator.openPriceAlerts(action.assetId)
                         is AssetAction.Confirm -> navigator.openConfirmTransfer(action.input)

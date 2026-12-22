@@ -628,8 +628,6 @@
   <string name="recent_activity_state_empty_description">Activa die u onlangs heeft gebruikt, worden hier weergegeven</string>
   <string name="notifications_inapp_state_empty_title">Nog geen meldingen</string>
   <string name="notifications_inapp_state_empty_description">Je ziet hier updates over je meldingen.</string>
-  <string name="earn_state_empty_title">Uw posities verschijnen hier.</string>
-  <string name="earn_state_empty_description">Stort uw eerste %1$s</string>
   <string name="contacts_title">Contacten</string>
   <string name="contacts_contact">Contacteer</string>
   <string name="contacts_addresses">Adressen</string>

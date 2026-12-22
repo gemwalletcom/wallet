@@ -4,7 +4,6 @@ use serde::{Deserialize, Serialize};
 use serde_serializers::{deserialize_biguint_from_str, serialize_biguint};
 use strum::{AsRefStr, Display, EnumString};
 
-use crate::stake_provider_type::StakeProviderType;
 use crate::{AssetId, Chain, DateTime, Price, StakeValidator};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Model)]
@@ -66,7 +65,6 @@ pub struct DelegationValidator {
     pub is_active: bool,
     pub commission: f64,
     pub apr: f64,
-    pub provider_type: StakeProviderType,
 }
 
 impl DelegationValidator {
@@ -74,15 +72,7 @@ impl DelegationValidator {
     pub const SYSTEM_NAME: &str = "Unstaking";
 
     pub fn stake(chain: Chain, id: String, name: String, is_active: bool, commission: f64, apr: f64) -> Self {
-        Self {
-            chain,
-            id,
-            name,
-            is_active,
-            commission,
-            apr,
-            provider_type: StakeProviderType::Stake,
-        }
+        Self { chain, id, name, is_active, commission, apr }
     }
 
     pub fn system(chain: Chain) -> Self {

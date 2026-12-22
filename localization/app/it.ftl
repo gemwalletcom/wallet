@@ -778,11 +778,6 @@ recent_activity_state_empty_description = Le risorse che hai utilizzato di recen
 notifications_inapp_state_empty_title = Nessuna notifica ancora
 notifications_inapp_state_empty_description = Qui vedrai gli aggiornamenti sulle tue notifiche
 
-# Earn
-
-earn_state_empty_title = Le tue posizioni appariranno qui
-earn_state_empty_description = Deposita il tuo primo %@
-
 # Contacts
 
 contacts_title = Contatti

@@ -54,7 +54,6 @@ import enum Gemstone.GemWalletSectionKind
 import enum Gemstone.LinkType
 import enum Gemstone.PriceAlertDirection
 import enum Gemstone.VerificationStatus
-import enum Gemstone.YieldProvider
 import GemstonePrimitives
 import LocalAuthentication
 import Localization
@@ -750,16 +749,8 @@ public extension SwapProvider {
     }
 }
 
-public extension YieldProvider {
-    var image: Image {
-        switch self {
-        case .yo: Images.EarnProviders.yo
-        }
-    }
-}
-
+@MainActor
 public extension GemBannerButton {
-    @MainActor
     var style: ColorButtonStyle {
         switch self {
         case .buy: .blue(paddingVertical: .small)

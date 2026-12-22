@@ -80,7 +80,6 @@ fn stored_balance(balance: GemAssetBalance) -> AssetBalance {
         pending_unconfirmed: balance.pending_unconfirmed,
         rewards: balance.rewards,
         reserved: balance.reserved,
-        earn: balance.earn,
         withdrawable: balance.withdrawable,
         metadata: balance.metadata,
     };

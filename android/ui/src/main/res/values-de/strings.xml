@@ -628,8 +628,6 @@
   <string name="recent_activity_state_empty_description">Hier werden die Assets angezeigt, die Sie kürzlich verwendet haben</string>
   <string name="notifications_inapp_state_empty_title">Noch keine Benachrichtigungen</string>
   <string name="notifications_inapp_state_empty_description">Hier sehen Sie Aktualisierungen zu Ihren Benachrichtigungen.</string>
-  <string name="earn_state_empty_title">Ihre Positionen werden hier angezeigt</string>
-  <string name="earn_state_empty_description">Zahlen Sie Ihre ersten %1$s ein</string>
   <string name="contacts_title">Kontakte</string>
   <string name="contacts_contact">Kontakt</string>
   <string name="contacts_addresses">Adressen</string>

@@ -628,8 +628,6 @@
   <string name="recent_activity_state_empty_description">Lalabas dito ang mga asset na ginamit mo kamakailan</string>
   <string name="notifications_inapp_state_empty_title">Wala pang mga abiso</string>
   <string name="notifications_inapp_state_empty_description">Makakakita ka ng mga update tungkol sa iyong mga notification dito</string>
-  <string name="earn_state_empty_title">Lalabas dito ang iyong mga posisyon</string>
-  <string name="earn_state_empty_description">Ideposito ang iyong unang %1$s</string>
   <string name="contacts_title">Mga Kontak</string>
   <string name="contacts_contact">Makipag-ugnayan</string>
   <string name="contacts_addresses">Mga Address</string>

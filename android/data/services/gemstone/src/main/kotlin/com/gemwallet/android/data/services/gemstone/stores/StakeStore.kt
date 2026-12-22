@@ -13,10 +13,9 @@ import uniffi.gemstone.GemStakeStore
 
 class GemstoneStakeStore(private val stakeDao: StakeDao) : GemStakeStore {
 
-    override suspend fun getValidators(assetId: String, providerType: uniffi.gemstone.StakeProviderType): List<uniffi.gemstone.DelegationValidator> =
-        stakeDao.getValidators(AssetId(assetId), providerType.toPrimitives()).first().toDTO().map {
-            it.toGem()
-        }
+    override suspend fun getValidators(assetId: String): List<uniffi.gemstone.DelegationValidator> = stakeDao.getValidators(AssetId(assetId)).first().toDTO().map {
+        it.toGem()
+    }
 
     override suspend fun saveValidators(validators: List<uniffi.gemstone.DelegationValidator>) = stakeDao.upsertValidators(validators.map { it.toPrimitives() }.toRecord())
 
@@ -27,7 +26,7 @@ class GemstoneStakeStore(private val stakeDao: StakeDao) : GemStakeStore {
         stakeDao.deactivateValidators(AssetId(assetId), validatorIds)
     }
 
-    override suspend fun getDelegationIds(walletId: String, assetId: String, providerType: uniffi.gemstone.StakeProviderType): List<String> = stakeDao.getDelegationIds(WalletId(walletId), AssetId(assetId), providerType.toPrimitives())
+    override suspend fun getDelegationIds(walletId: String, assetId: String): List<String> = stakeDao.getDelegationIds(WalletId(walletId), AssetId(assetId))
 
     override suspend fun updateDelegations(walletId: String, delegations: List<GemDelegationRecord>, deleteIds: List<String>) {
         val wallet = WalletId(walletId)

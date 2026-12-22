@@ -17,7 +17,6 @@ import uniffi.gemstone.GemListSectionFooter
 import uniffi.gemstone.GemListSectionTitle
 import uniffi.gemstone.GemLocalizedText
 import uniffi.gemstone.GemValidatorRow
-import uniffi.gemstone.StakeProviderType
 
 @Composable
 fun ValidatorSelectScene(selection: GemGroupList, onSelect: (String) -> Unit, onCancel: () -> Unit) {
@@ -67,12 +66,10 @@ private fun previewRow(id: String, name: String) = GemValidatorRow(
         isActive = true,
         commission = 0.0,
         apr = 9.1,
-        providerType = StakeProviderType.STAKE,
     ),
     name = name,
     imageUrl = "",
     placeholder = name.take(1),
-    provider = null,
     apr = GemLocalizedText.Apr(null),
     menu = emptyList(),
 )

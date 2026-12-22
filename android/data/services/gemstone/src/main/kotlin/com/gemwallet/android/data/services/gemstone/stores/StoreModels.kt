@@ -17,7 +17,6 @@ fun DbBalance.toAssetBalance(): AssetBalance = AssetBalance(
         pendingUnconfirmed = BigInteger(pendingUnconfirmed),
         rewards = BigInteger(rewards),
         reserved = BigInteger(reserved),
-        earn = BigInteger(earn),
         withdrawable = BigInteger(withdrawable),
         metadata = metadata?.toGem(),
     ),

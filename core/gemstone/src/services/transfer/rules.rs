@@ -2,9 +2,9 @@ use gem_hypercore::perpetual_formatter::usdc_value;
 use num_bigint::BigInt;
 use primitives::swap::{ApprovalData, SwapQuoteDataType};
 use primitives::{
-    AccountDataType, AddressName, Asset, AssetId, Chain, ContractCallData, DelegationValidator, EarnType, FeePriority, PaymentVerification, PerpetualType, RecentActivityType, StakeType, Transaction, TransactionDirection,
-    TransactionInputType, TransactionNFTTransferMetadata, TransactionPaymentMetadata, TransactionPerpetualMetadata, TransactionResourceTypeMetadata, TransactionState, TransactionSwapMetadata, TransactionType,
-    TransactionWalletConnectMetadata, TransferDataOutputAction, TransferDataOutputType,
+    AccountDataType, AddressName, Asset, AssetId, Chain, DelegationValidator, FeePriority, PaymentVerification, PerpetualType, RecentActivityType, StakeType, Transaction, TransactionDirection, TransactionInputType,
+    TransactionNFTTransferMetadata, TransactionPaymentMetadata, TransactionPerpetualMetadata, TransactionResourceTypeMetadata, TransactionState, TransactionSwapMetadata, TransactionType, TransactionWalletConnectMetadata,
+    TransferDataOutputAction, TransferDataOutputType,
 };
 use primitives::{DateTime, OptionStringExt, SwapProvider};
 
@@ -87,7 +87,7 @@ impl TransferInput for TransactionInputType {
 
     fn header_kind(&self) -> GemTransactionHeaderKind {
         match self {
-            Self::Transfer { .. } | Self::Deposit { .. } | Self::Withdrawal { .. } | Self::Stake { .. } | Self::Earn { .. } | Self::Generic { .. } => GemTransactionHeaderKind::Amount { shows_fiat: true },
+            Self::Transfer { .. } | Self::Deposit { .. } | Self::Withdrawal { .. } | Self::Stake { .. } | Self::Generic { .. } => GemTransactionHeaderKind::Amount { shows_fiat: true },
             Self::Payment { .. } => GemTransactionHeaderKind::Amount { shows_fiat: true },
             Self::Account { .. } => GemTransactionHeaderKind::Amount { shows_fiat: false },
             Self::TokenApprove { .. } => GemTransactionHeaderKind::AssetImage,
@@ -115,10 +115,6 @@ impl TransferInput for TransactionInputType {
                 StakeType::Withdraw(_) => GemConfirmTitle::Withdraw,
                 StakeType::Freeze(_) => GemConfirmTitle::Freeze,
                 StakeType::Unfreeze(_) => GemConfirmTitle::Unfreeze,
-            },
-            Self::Earn { earn_type, .. } => match earn_type {
-                EarnType::Deposit(_) => GemConfirmTitle::Deposit,
-                EarnType::Withdraw(_) => GemConfirmTitle::Withdraw,
             },
             Self::Perpetual { perpetual_type, .. } => match perpetual_type {
                 PerpetualType::Open { data } => GemConfirmTitle::PerpetualOpen { direction: data.direction.clone() },
@@ -158,7 +154,6 @@ impl TransferInput for TransactionInputType {
             | Self::TransferNft { .. }
             | Self::Account { .. }
             | Self::Perpetual { .. }
-            | Self::Earn { .. }
             | Self::Withdrawal { .. } => FeePriority::Normal,
         }
     }
@@ -167,16 +162,7 @@ impl TransferInput for TransactionInputType {
         match self {
             Self::Generic { metadata, .. } => Some(metadata.short_name()),
             Self::Payment { invoice, .. } => Some(invoice.merchant.name.clone()),
-            Self::Transfer { .. }
-            | Self::Deposit { .. }
-            | Self::Swap { .. }
-            | Self::Stake { .. }
-            | Self::TokenApprove { .. }
-            | Self::TransferNft { .. }
-            | Self::Account { .. }
-            | Self::Perpetual { .. }
-            | Self::Earn { .. }
-            | Self::Withdrawal { .. } => None,
+            Self::Transfer { .. } | Self::Deposit { .. } | Self::Swap { .. } | Self::Stake { .. } | Self::TokenApprove { .. } | Self::TransferNft { .. } | Self::Account { .. } | Self::Perpetual { .. } | Self::Withdrawal { .. } => None,
         }
     }
 
@@ -191,7 +177,6 @@ impl TransferInput for TransactionInputType {
             | Self::TransferNft { .. }
             | Self::Account { .. }
             | Self::Perpetual { .. }
-            | Self::Earn { .. }
             | Self::Withdrawal { .. }
             | Self::Generic { .. } => None,
         }
@@ -229,16 +214,7 @@ impl TransferInput for TransactionInputType {
                 asset_id: from_asset.id.clone(),
                 to_asset_id: Some(to_asset.id.clone()),
             }),
-            Self::Deposit { .. }
-            | Self::Stake { .. }
-            | Self::TokenApprove { .. }
-            | Self::Generic { .. }
-            | Self::Payment { .. }
-            | Self::TransferNft { .. }
-            | Self::Account { .. }
-            | Self::Perpetual { .. }
-            | Self::Earn { .. }
-            | Self::Withdrawal { .. } => None,
+            Self::Deposit { .. } | Self::Stake { .. } | Self::TokenApprove { .. } | Self::Generic { .. } | Self::Payment { .. } | Self::TransferNft { .. } | Self::Account { .. } | Self::Perpetual { .. } | Self::Withdrawal { .. } => None,
         }
     }
 
@@ -248,7 +224,6 @@ impl TransferInput for TransactionInputType {
         }
         match self {
             Self::Swap { swap_data, .. } => swap_data.data.approval.clone().map(Some).ok_or("Missing swap approval data".to_string()),
-            Self::Earn { data, .. } => data.approval.clone().map(Some).ok_or("Missing earn approval data".to_string()),
             Self::TokenApprove { approval_data, .. } => Ok(Some(approval_data.clone())),
             Self::Generic { extra, .. } | Self::Payment { extra, .. } => Ok(extra.approval.clone()),
             Self::Transfer { .. } | Self::Deposit { .. } | Self::Stake { .. } | Self::TransferNft { .. } | Self::Account { .. } | Self::Perpetual { .. } | Self::Withdrawal { .. } => {
@@ -295,7 +270,7 @@ impl TransferInput for TransactionInputType {
                 link: invoice.link.clone(),
                 merchant: invoice.merchant.clone(),
             })?),
-            Self::Transfer { .. } | Self::Deposit { .. } | Self::Withdrawal { .. } | Self::TokenApprove { .. } | Self::Account { .. } | Self::Earn { .. } => None,
+            Self::Transfer { .. } | Self::Deposit { .. } | Self::Withdrawal { .. } | Self::TokenApprove { .. } | Self::Account { .. } => None,
         };
         Ok(value)
     }
@@ -312,7 +287,7 @@ impl TransferInput for TransactionInputType {
             Self::Stake { .. } => !is_intermediate,
             Self::Perpetual { .. } => hash.starts_with(HYPERCORE_ORDER_PREFIX),
             Self::Swap { to_asset, swap_data, .. } => !(to_asset.chain() == Chain::HyperCore && swap_data.quote.provider_data.provider == SwapProvider::Hyperliquid && is_intermediate),
-            Self::Transfer { .. } | Self::Deposit { .. } | Self::TokenApprove { .. } | Self::Generic { .. } | Self::Payment { .. } | Self::TransferNft { .. } | Self::Account { .. } | Self::Earn { .. } | Self::Withdrawal { .. } => true,
+            Self::Transfer { .. } | Self::Deposit { .. } | Self::TokenApprove { .. } | Self::Generic { .. } | Self::Payment { .. } | Self::TransferNft { .. } | Self::Account { .. } | Self::Withdrawal { .. } => true,
         }
     }
 }
@@ -347,7 +322,7 @@ impl GemConfirmDestination {
 
     pub fn address(&self) -> String {
         match self {
-            Self::Recipient { address, .. } | Self::Contract { address, .. } | Self::Validator { address, .. } | Self::Provider { address, .. } => address.clone(),
+            Self::Recipient { address, .. } | Self::Contract { address, .. } | Self::Validator { address, .. } => address.clone(),
             Self::Resource { .. } => String::new(),
         }
     }
@@ -355,14 +330,14 @@ impl GemConfirmDestination {
     pub fn shows_address_beside_name(&self) -> bool {
         match self {
             Self::Recipient { .. } | Self::Contract { .. } => true,
-            Self::Validator { .. } | Self::Provider { .. } | Self::Resource { .. } => false,
+            Self::Validator { .. } | Self::Resource { .. } => false,
         }
     }
 
     pub fn name(&self) -> Option<String> {
         match self {
             Self::Recipient { name, .. } | Self::Contract { name, .. } => name.clone(),
-            Self::Validator { name, .. } | Self::Provider { name, .. } => Some(name.clone()),
+            Self::Validator { name, .. } => Some(name.clone()),
             Self::Resource { .. } => None,
         }
     }
@@ -400,16 +375,6 @@ impl GemTransferData {
                 },
                 StakeType::Freeze(resource) | StakeType::Unfreeze(resource) => Some(GemConfirmDestination::Resource { resource: *resource }),
             },
-            TransactionInputType::Earn { earn_type, .. } => {
-                let provider = match earn_type {
-                    EarnType::Deposit(provider) => provider,
-                    EarnType::Withdraw(delegation) => &delegation.validator,
-                };
-                Some(GemConfirmDestination::Provider {
-                    name: provider.name.clone(),
-                    address: self.recipient.address.clone(),
-                })
-            }
             TransactionInputType::Swap { .. } | TransactionInputType::Account { .. } | TransactionInputType::Perpetual { .. } => None,
         }
     }
@@ -444,19 +409,6 @@ pub fn activate_asset_transfer_data(asset: Asset) -> GemTransferData {
         recipient: GemRecipient::address(String::new()),
         value: BigInt::from(0),
         use_max_amount: false,
-    }
-}
-
-pub fn earn_transfer_data(asset: Asset, earn_type: EarnType, data: ContractCallData, value: BigInt, use_max_amount: bool) -> GemTransferData {
-    let provider = match &earn_type {
-        EarnType::Deposit(provider) => provider,
-        EarnType::Withdraw(delegation) => &delegation.validator,
-    };
-    GemTransferData {
-        recipient: GemRecipient::named(data.contract_address.clone(), provider.name.clone()),
-        input_type: TransactionInputType::Earn { asset, earn_type, data },
-        value,
-        use_max_amount,
     }
 }
 
@@ -521,10 +473,6 @@ impl GemTransferData {
                 StakeType::Stake(_) if crate::services::stake::rules::uses_freeze(asset.chain()) => tron_stake_available(asset, balance),
                 StakeType::Stake(_) | StakeType::Freeze(_) => BigInt::from(balance.available.clone()),
             },
-            TransactionInputType::Earn { earn_type, .. } => match earn_type {
-                EarnType::Withdraw(delegation) => BigInt::from(delegation.base.balance.clone()),
-                EarnType::Deposit(_) => BigInt::from(balance.available.clone()),
-            },
             TransactionInputType::Transfer { .. }
             | TransactionInputType::Deposit { .. }
             | TransactionInputType::Swap { .. }
@@ -580,7 +528,7 @@ impl GemPendingTransactionInput {
             _ => None,
         };
         let metadata = match transfer.input_type {
-            TransactionInputType::Swap { .. } | TransactionInputType::Earn { .. } | TransactionInputType::Payment { .. } if approval.is_some() => None,
+            TransactionInputType::Swap { .. } | TransactionInputType::Payment { .. } if approval.is_some() => None,
             _ => transfer.input_type.metadata().map_err(|error| error.to_string())?,
         };
         let mut transaction = Transaction::new(
@@ -842,21 +790,6 @@ mod tests {
     }
 
     #[test]
-    fn test_earn_transfer_data_sends_to_the_contract_under_the_provider_name() {
-        let provider = primitives::DelegationValidator::mock();
-        let data = ContractCallData {
-            contract_address: "0xvault".to_string(),
-            call_data: "0x".to_string(),
-            approval: None,
-            gas_limit: None,
-        };
-        let transfer = earn_transfer_data(Asset::from_chain(Chain::Ethereum), EarnType::Deposit(provider.clone()), data, BigInt::from(1), false);
-        assert_eq!(transfer.recipient.address, "0xvault");
-        assert_eq!(transfer.recipient.name.as_deref(), Some(provider.name.as_str()));
-        assert!(matches!(transfer.input_type, TransactionInputType::Earn { .. }));
-    }
-
-    #[test]
     fn test_a_generic_request_shows_the_app_instead_of_a_recipient() {
         let send = GemTransferData::mock(TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Cosmos) });
         assert_eq!(send.confirm_rows(), vec![GemConfirmRow::Sender, GemConfirmRow::Recipient, GemConfirmRow::Network, GemConfirmRow::Memo, GemConfirmRow::Details]);
@@ -1069,21 +1002,6 @@ mod tests {
         };
         assert_eq!(swap(SwapData::mock()), None, "a contract quote names its provider in Swap Details only");
         assert_eq!(swap(SwapData::mock_transfer(SwapProvider::NearIntents, "1", "1", "deposit")), None, "a deposit address stays plain");
-
-        let provider = DelegationValidator::mock();
-        let data = ContractCallData {
-            contract_address: "0xvault".to_string(),
-            call_data: "0x".to_string(),
-            approval: None,
-            gas_limit: None,
-        };
-        assert_eq!(
-            earn_transfer_data(eth.clone(), EarnType::Deposit(provider.clone()), data, BigInt::from(1), false).destination(),
-            Some(GemConfirmDestination::Provider {
-                name: provider.name,
-                address: "0xvault".into()
-            })
-        );
     }
 
     #[test]

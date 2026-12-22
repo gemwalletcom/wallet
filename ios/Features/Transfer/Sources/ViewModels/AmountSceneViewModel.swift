@@ -71,7 +71,7 @@ public final class AmountSceneViewModel {
         asset = input.asset
         baseRequest = input.request
         switch input.request {
-        case .transfer, .earn:
+        case .transfer:
             stake = nil
             perpetual = nil
         case let .stake(stakeInput):
@@ -110,10 +110,6 @@ public final class AmountSceneViewModel {
 
     var validatorTitle: String {
         Localized.Stake.validator
-    }
-
-    var providerTitle: String {
-        Localized.Common.provider
     }
 
     func leverageListItem(_ leverage: GemAmountLeverage) -> ListItemModel {

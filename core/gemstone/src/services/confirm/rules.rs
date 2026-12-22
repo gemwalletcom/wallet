@@ -126,7 +126,6 @@ impl ConfirmInput for TransactionInputType {
             | Self::TransferNft { .. }
             | Self::Account { .. }
             | Self::Perpetual { .. }
-            | Self::Earn { .. }
             | Self::Withdrawal { .. } => None,
         }
     }
@@ -179,8 +178,7 @@ impl ConfirmInput for TransactionInputType {
             | Self::Payment { .. }
             | Self::TransferNft { .. }
             | Self::Account { .. }
-            | Self::Perpetual { .. }
-            | Self::Earn { .. } => false,
+            | Self::Perpetual { .. } => false,
         }
     }
 }

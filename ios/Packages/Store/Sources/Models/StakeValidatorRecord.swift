@@ -6,6 +6,7 @@ import Primitives
 
 struct StakeValidatorRecord: Codable, FetchableRecord, PersistableRecord {
     static let databaseTableName: String = "stake_validators"
+    static let stakeProviderType = "stake"
 
     enum Columns {
         static let id = Column("id")
@@ -25,7 +26,7 @@ struct StakeValidatorRecord: Codable, FetchableRecord, PersistableRecord {
     var isActive: Bool
     var commission: Double
     var apr: Double
-    var providerType: StakeProviderType
+    var providerType: String = Self.stakeProviderType
 }
 
 extension StakeValidatorRecord: CreateTable {
@@ -62,7 +63,6 @@ extension StakeValidatorRecord {
             isActive: isActive,
             commission: commission,
             apr: apr,
-            providerType: providerType,
         )
     }
 }
@@ -83,7 +83,6 @@ extension DelegationValidator {
             isActive: isActive,
             commission: commission,
             apr: apr,
-            providerType: providerType,
         )
     }
 }

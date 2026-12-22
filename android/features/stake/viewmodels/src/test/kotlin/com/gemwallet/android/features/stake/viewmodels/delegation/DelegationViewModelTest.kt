@@ -21,7 +21,6 @@ import com.gemwallet.android.ui.models.actions.ConfirmTransactionAction
 import com.gemwallet.android.ui.models.navigation.RouteArgument
 import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.Currency
-import com.wallet.core.primitives.StakeProviderType
 import com.wallet.core.primitives.WalletId
 import io.mockk.every
 import io.mockk.mockk
@@ -60,7 +59,7 @@ class DelegationViewModelTest {
     private val delegationQuery = mockk<DelegationQuery>()
     private val validator = mockDelegationValidator(chain = asset.id.chain, id = "v2", name = "Validator 2", isActive = true)
     private val validatorsQuery = mockk<ValidatorsQuery> {
-        every { this@mockk(asset.id, StakeProviderType.Stake) } returns flowOf(listOf(validator))
+        every { this@mockk(asset.id) } returns flowOf(listOf(validator))
     }
 
     @Test

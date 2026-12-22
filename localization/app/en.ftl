@@ -1401,13 +1401,6 @@ notifications_inapp_state_empty_title = No notifications yet
 notifications_inapp_state_empty_description = You'll see updates about your notifications here
 # Used in in-app notification screens for the inapp rewards invite subtitle.
 
-# Earn
-
-# Used in Earn tab and staking positions for the state empty title.
-earn_state_empty_title = Your positions will appear here
-# Used in Earn tab and staking positions for the state empty description. Contains 1 string placeholder.
-earn_state_empty_description = Deposit your first %@
-
 # Contacts
 
 # Used in contacts UI as a title.

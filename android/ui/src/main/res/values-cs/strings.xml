@@ -628,8 +628,6 @@
   <string name="recent_activity_state_empty_description">Zde se zobrazí položky, které jste nedávno použili</string>
   <string name="notifications_inapp_state_empty_title">Zatím žádná oznámení</string>
   <string name="notifications_inapp_state_empty_description">Zde se zobrazí aktuální informace o vašich oznámeních</string>
-  <string name="earn_state_empty_title">Vaše pozice se zde zobrazí</string>
-  <string name="earn_state_empty_description">Vložte svůj první %1$s</string>
   <string name="contacts_title">Kontakty</string>
   <string name="contacts_contact">Kontakt</string>
   <string name="contacts_addresses">Adresy</string>

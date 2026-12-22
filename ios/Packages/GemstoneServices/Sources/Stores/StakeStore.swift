@@ -5,7 +5,6 @@ import typealias Gemstone.AssetId
 import struct Gemstone.DelegationValidator
 import struct Gemstone.GemDelegationRecord
 import protocol Gemstone.GemStakeStore
-import typealias Gemstone.StakeProviderType
 import GemstonePrimitives
 import Primitives
 import Store
@@ -17,8 +16,8 @@ public final class GemstoneStakeStore: GemStakeStore, @unchecked Sendable {
         self.store = store
     }
 
-    public func getValidators(assetId: Gemstone.AssetId, providerType: Gemstone.StakeProviderType) async throws -> [Gemstone.DelegationValidator] {
-        try store.getValidators(assetId: assetId, providerType: providerType.toPrimitives()).map { $0.toGem() }
+    public func getValidators(assetId: Gemstone.AssetId) async throws -> [Gemstone.DelegationValidator] {
+        try store.getValidators(assetId: assetId).map { $0.toGem() }
     }
 
     public func saveValidators(validators: [Gemstone.DelegationValidator]) async throws {
@@ -29,8 +28,8 @@ public final class GemstoneStakeStore: GemStakeStore, @unchecked Sendable {
         try store.deactivateValidators(assetId: assetId, validatorIds: validatorIds)
     }
 
-    public func getDelegationIds(walletId: WalletId, assetId: Gemstone.AssetId, providerType: Gemstone.StakeProviderType) async throws -> [String] {
-        try store.getDelegationIds(walletId: walletId, assetId: assetId, providerType: providerType.toPrimitives())
+    public func getDelegationIds(walletId: WalletId, assetId: Gemstone.AssetId) async throws -> [String] {
+        try store.getDelegationIds(walletId: walletId, assetId: assetId)
     }
 
     public func updateDelegations(walletId: WalletId, delegations: [GemDelegationRecord], deleteIds: [String]) async throws {

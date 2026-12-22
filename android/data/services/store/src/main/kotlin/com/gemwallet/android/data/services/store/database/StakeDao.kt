@@ -8,7 +8,6 @@ import com.gemwallet.android.data.services.store.database.entities.DbDelegationB
 import com.gemwallet.android.data.services.store.database.entities.DbDelegationData
 import com.gemwallet.android.data.services.store.database.entities.DbDelegationValidator
 import com.wallet.core.primitives.AssetId
-import com.wallet.core.primitives.StakeProviderType
 import com.wallet.core.primitives.WalletId
 import kotlinx.coroutines.flow.Flow
 
@@ -36,26 +35,15 @@ interface StakeDao {
     @Query("DELETE FROM stake_delegations WHERE walletId=:walletId AND id IN (:ids)")
     suspend fun deleteDelegations(walletId: WalletId, ids: List<String>)
 
-    @Query(
-        "SELECT base.id FROM stake_delegations as base " +
-            "INNER JOIN stake_validators as validator ON base.validatorId=validator.id " +
-            "WHERE base.walletId=:walletId AND base.assetId=:assetId AND validator.providerType=:providerType",
-    )
-    suspend fun getDelegationIds(walletId: WalletId, assetId: AssetId, providerType: StakeProviderType): List<String>
+    @Query("SELECT id FROM stake_delegations WHERE walletId=:walletId AND assetId=:assetId")
+    suspend fun getDelegationIds(walletId: WalletId, assetId: AssetId): List<String>
 
-    @Query(
-        "SELECT * FROM stake_validators WHERE assetId=:assetId AND providerType=:providerType " +
-            "ORDER BY apr DESC",
-    )
-    fun getValidators(assetId: AssetId, providerType: StakeProviderType): Flow<List<DbDelegationValidator>>
+    @Query("SELECT * FROM stake_validators WHERE assetId=:assetId ORDER BY apr DESC")
+    fun getValidators(assetId: AssetId): Flow<List<DbDelegationValidator>>
 
     @Transaction
-    @Query(
-        "SELECT base.* FROM stake_delegations as base " +
-            "INNER JOIN stake_validators as validator ON base.validatorId=validator.id " +
-            "WHERE base.walletId=:walletId AND base.assetId=:assetId AND validator.providerType=:providerType",
-    )
-    fun getDelegations(walletId: WalletId, assetId: AssetId, providerType: StakeProviderType): Flow<List<DbDelegationData>>
+    @Query("SELECT * FROM stake_delegations WHERE walletId=:walletId AND assetId=:assetId")
+    fun getDelegations(walletId: WalletId, assetId: AssetId): Flow<List<DbDelegationData>>
 
     @Transaction
     @Query(

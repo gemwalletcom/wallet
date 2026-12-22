@@ -628,8 +628,6 @@
   <string name="recent_activity_state_empty_description">Vipengee ambavyo umetumia hivi karibuni vitaonekana hapa</string>
   <string name="notifications_inapp_state_empty_title">Hakuna arifa bado</string>
   <string name="notifications_inapp_state_empty_description">Utaona masasisho kuhusu arifa zako hapa</string>
-  <string name="earn_state_empty_title">Nafasi zako zitaonekana hapa</string>
-  <string name="earn_state_empty_description">Weka pesa zako kwanza %1$s</string>
   <string name="contacts_title">Anwani</string>
   <string name="contacts_contact">Mawasiliano</string>
   <string name="contacts_addresses">Anwani</string>

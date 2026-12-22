@@ -778,11 +778,6 @@ recent_activity_state_empty_description = Lalabas dito ang mga asset na ginamit 
 notifications_inapp_state_empty_title = Wala pang mga abiso
 notifications_inapp_state_empty_description = Makakakita ka ng mga update tungkol sa iyong mga notification dito
 
-# Earn
-
-earn_state_empty_title = Lalabas dito ang iyong mga posisyon
-earn_state_empty_description = Ideposito ang iyong unang %@
-
 # Contacts
 
 contacts_title = Mga Kontak

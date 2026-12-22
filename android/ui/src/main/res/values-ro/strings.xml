@@ -628,8 +628,6 @@
   <string name="recent_activity_state_empty_description">Elementele pe care le-ați folosit recent vor apărea aici</string>
   <string name="notifications_inapp_state_empty_title">Nicio notificare încă</string>
   <string name="notifications_inapp_state_empty_description">Vei vedea actualizări despre notificările tale aici</string>
-  <string name="earn_state_empty_title">Pozițiile dumneavoastră vor apărea aici</string>
-  <string name="earn_state_empty_description">Depuneți prima dvs. depunere %1$s</string>
   <string name="contacts_title">Contacte</string>
   <string name="contacts_contact">Contact</string>
   <string name="contacts_addresses">Adrese</string>
