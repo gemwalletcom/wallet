@@ -17,7 +17,7 @@ use primitives::{
 };
 
 use crate::{
-    ProviderType, Quote, QuoteDataInput, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteAsset, SwapperQuoteData,
+    Binding, ProviderType, Quote, QuoteDataInput, QuoteRequest, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteAsset, SwapperQuoteData,
     alien::{RpcClient, RpcProvider},
     client_factory::create_rpc_client,
     error::INVALID_AMOUNT,
@@ -139,6 +139,10 @@ impl Swapper for HyperCoreSpot {
             Chain::HyperCore,
             vec![HYPERCORE_SPOT_USDC.id.clone(), HYPERCORE_SPOT_UBTC.id.clone(), HYPERCORE_SPOT_UETH.id.clone(), HYPERCORE_SPOT_USOL.id.clone()],
         )]
+    }
+
+    fn binding(&self, _quote: &Quote) -> Binding {
+        Binding::BuiltOnDevice
     }
 
     fn amount_mode(&self, _request: &QuoteRequest) -> SwapAmountMode {

@@ -18,9 +18,24 @@ flowchart LR
 8. Deposit moves USDC from the wallet's Arbitrum account, at least `5 USDC`, or, on a standard Hyperliquid account, from its HyperCore spot USDC; Withdraw moves the withdrawable balance back, at least `2 USDC`, plus Hyperliquid's `1 USDC` network fee.
 
 ```mermaid
-flowchart LR
-    A[Perpetual balance] --> B[Deposit from the wallet's Arbitrum USDC or HyperCore spot USDC] --> C[Confirm] --> D[Available balance]
-    A --> E[Withdraw the withdrawable balance] --> C
+flowchart TD
+    A[Deposit] --> B{Unified account?}
+    B -- yes --> R[Arbitrum USDC amount]
+    B -- no --> C{Which holds USDC: Arbitrum or HyperCore spot?}
+    C -- both --> D[Choose one] --> E[That one's amount]
+    C -- only one --> E
+    C -- neither --> R
+    R --> F[Confirm] --> G[Available balance]
+    E --> F
+    W[Withdraw the withdrawable balance] --> X[Confirm]
+```
+
+```mermaid
+flowchart TD
+    A[Order on a standard account] --> B{Opens or increases a position?}
+    B -- yes --> C[The same Confirm also switches the account to unified, once]
+    C --> D[From then on the balance is its spot USDC]
+    B -- no: close, reduce or edit --> E[Sent without the switch]
 ```
 
 ## Markets
@@ -55,10 +70,14 @@ Markets come from two sets on Hyperliquid:
 | A market's name shows (the list, search, a position, a pin, a toast) | Hyperliquid's own markets by their plain name, `BTC`; xyz markets with their `xyz:` prefix, `xyz:AAPL`, the name Hyperliquid gives them | users can tell a stock or commodity market run by another team, with its own fees, from Hyperliquid's own |
 | The market has fewer than 14 candles | the chart draws them at the width of 14, newest on the right | wider bodies stop reading as a trend |
 | The chart shows its time labels | at most four, on round times of the user's own clock (quarter hours, six hours, whole days, calendar months); a pan slides them with their candles and only a pinch changes the step | a label that jumps or re-spaces while the user drags cannot be read |
-| The chart covers the user's trades in that market | a dot over the candle for every trade it holds, green with ▲ for a buy (Open Long, Close Short) and red with ▼ for a sell (Open Short, Close Long), stacked oldest lowest, at most the latest four per candle, and only on candles whose middle is on the plot | the user sees where and how often they traded against the price; the trades come from the wallet's own activity, so the chart, Activity and both apps agree |
+| The chart covers the user's trades in that market | a dot over the candle for every trade it holds, green with ▲ for a buy (Open Long, Close Short) and red with ▼ for a sell (Open Short, Close Long) | the user sees where and how often they traded against the price; the trades come from the wallet's own activity, so the chart, Activity and both apps agree |
+| A candle has several trades | the dots stack oldest lowest, at most the latest four | |
+| A candle's middle is off the plot | no dots | |
 | The market has a position | the position shows, with Modify and Close in place of Long and Short | |
 | Long or Short opens | the leverage starts at the default from Settings | |
-| A position is opened | it uses the Default Margin from Settings, Isolated unless the user picks Cross; a market Hyperliquid marks isolated only, as most xyz markets are, opens isolated either way; a position that is already open keeps its margin type when it is increased, reduced, closed or given a new leverage | isolated loses only the margin the user set, while on a unified account a cross position is backed by all the user's USDC on Hyperliquid |
+| A position is opened | it uses the Default Margin from Settings, Isolated unless the user picks Cross | isolated loses only the margin the user set, while on a unified account a cross position is backed by all the user's USDC on Hyperliquid |
+| A position is opened on a market Hyperliquid marks isolated only, as most xyz markets are | it opens isolated either way | |
+| A position that is already open is increased, reduced, closed or given a new leverage | it keeps its margin type | |
 | The user changes the leverage | an untouched default take profit or stop loss is refreshed; an edited price is kept | |
 | The user picks Leverage under Modify | a list from `1x` to the market's cap with the position's leverage checked, also one set outside the app such as `7x`; another leverage goes to Confirm, which shows it, and the checked one only closes the list | Hyperliquid sets leverage for the whole position, so it changes on its own rather than while increasing |
 | The user reopens Auto Close before confirming | the prices already set, with their expected PnL | |
@@ -71,12 +90,12 @@ Markets come from two sets on Hyperliquid:
 | The user withdraws | the amount is what arrives on Arbitrum, the Network Fee shows Hyperliquid's `1 USDC`, and Max leaves the fee out | Hyperliquid takes the fee out of every withdrawal, so the screen shows what actually arrives |
 | A standard account also holds margin on an xyz market | Withdraw Max is what the main Hyperliquid dex can pay out; margin on xyz is not counted | Hyperliquid pays a withdrawal from its main dex only |
 | The wallet's currency is not dollars | every perpetual value is still in dollars | the collateral is USDC |
-| The user taps Deposit on a standard Hyperliquid account | a choice between the Arbitrum USDC and the HyperCore spot USDC when both hold USDC, otherwise straight to the amount of the one that does, even when it is not in the wallet list | spot and perpetual balances are separate there, spot USDC often arrives from outside the wallet, and a choice of one is no choice |
-| The user taps Deposit on a unified Hyperliquid account | straight to the Arbitrum USDC amount | the spot USDC already is the perpetual balance |
-| The user taps Deposit with no USDC to deposit | straight to the Arbitrum USDC amount, which shows the zero balance | the Arbitrum USDC deposits on every account |
+| The user taps Deposit on a standard Hyperliquid account | a choice when both the Arbitrum and the HyperCore spot USDC hold USDC, otherwise the one that does, even when it is not in the wallet list | spot and perpetual balances are separate there, spot USDC often arrives from outside the wallet, and a choice of one is no choice |
+| The user taps Deposit on a unified Hyperliquid account | the Arbitrum USDC amount | the spot USDC already is the perpetual balance |
+| The user taps Deposit with no USDC to deposit | the Arbitrum USDC amount shows the zero balance | the Arbitrum USDC deposits on every account |
 | The wallet total shows | the Perpetuals balance counts once, margin included, on every account; on a unified account the HyperCore USDC is that same balance and is not added again | a switch to unified must not move money out of the total, and the same dollar never counts twice |
 | A unified account shows what is available (the Perpetuals balance, Withdraw Max, the HyperCore USDC to send) | only the USDC Hyperliquid does not hold for the margin of open positions and resting orders; the held USDC counts as margin | Hyperliquid refuses an order, withdrawal or send that needs held USDC, however far the account is from liquidation |
-| The user opens or increases a position on a standard Hyperliquid account | the same Confirm also switches the account to unified, once, with no extra step; from then on the balance is its spot USDC | one USDC balance backs every market, as on Hyperliquid itself |
+| The user opens or increases a position on a standard Hyperliquid account | no extra step | one USDC balance backs every market, as on Hyperliquid itself |
 | The user closes, reduces or edits a position on a standard account | it is sent without the switch | an order that lowers risk never waits on an account change |
 | The user opens the Perpetuals portfolio on a unified account | the value, its history and the margin usage cover the account's spot USDC, while volume and PnL count only perpetual trades | on a unified account the spot USDC is the perpetual balance, and each market holds only the margin in use |
 | A perpetual is opened from search, recents, a transaction, a notification or a link | its market screen; from a notification or a link, over the Perpetuals list | one rule decides which screen an asset opens, for both apps, and Back from a market opened from outside the app lands on Perpetuals |

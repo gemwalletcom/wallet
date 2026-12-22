@@ -51,7 +51,9 @@ The Import screen, top to bottom:
 | The user picks a single network | it takes a Secret Phrase, a private key where the network supports one, or an address for a watch-only wallet | |
 | The user taps Paste | the copied text fills the input; a pasted Secret Phrase or private key is then cleared from the clipboard | a secret must not stay on the clipboard |
 | A private key is entered for Sui or Aptos | Sui takes `suiprivkey1…` (SIP-15) and Aptos `ed25519-priv-0x…` (AIP-80), and both still take bare hex | bare hex is what the app and older wallets exported before the standard formats |
-| A private key is entered for Solana or NEAR | Solana takes the base58 64-byte keypair or hex, NEAR `ed25519:` with the base58 64-byte keypair; a Solana address, a NEAR public key and a NEAR implicit account are refused as an invalid private key | an address read as a key makes a wallet at another address whose key is public, and anyone can take funds sent there |
+| A private key is entered for Solana | it takes the base58 64-byte keypair or hex | |
+| A private key is entered for NEAR | it takes `ed25519:` with the base58 64-byte keypair | |
+| A Solana address, a NEAR public key or a NEAR implicit account is entered as a private key | refused as an invalid private key | an address read as a key makes a wallet at another address whose key is public, and anyone can take funds sent there |
 | The user taps Paste with nothing on the clipboard | the input stays as it is | there is nothing to paste over what was typed |
 | The user taps Scan | the scanner opens for the picked kind, and the scanned code fills the input | |
 | The user types a Secret Phrase | word suggestions complete the last word, and a tap replaces it | |
@@ -68,22 +70,23 @@ Names follow the shared [Names](../PRODUCT.md#names) section.
 ## App lock offer
 
 ```mermaid
-flowchart LR
-    A[Wallet created or imported] --> B{Offered before, already on, or unavailable?}
-    B -- no --> C[Enable Face ID or Passcode, or Skip] --> D[Wallet screen]
-    B -- yes --> D
+flowchart TD
+    A[Wallet created or imported] --> B{Offered before on this install, already on, or no biometrics or passcode?}
+    B -- yes --> W[Wallet screen]
+    B -- no --> C[Enable Face ID or Passcode, or Skip]
+    C -- Skip or back --> W
+    C -- Enable --> D[Device asks for authentication]
+    D -- cancelled or fails --> C
+    D -- success --> E[App authentication on] --> W
 ```
 
 | When | Expected | Why |
 |---|---|---|
-| A wallet is created or imported, the device has biometrics or a passcode, and app authentication is off | before the wallet screen, the app offers to turn it on with Enable and Skip | a new wallet should not stay open to anyone holding the unlocked phone |
+| A wallet is created or imported, the device has biometrics or a passcode, and app authentication is off | the offer, before the wallet screen | a new wallet should not stay open to anyone holding the unlocked phone |
 | The offer opens | it is titled with the device's unlock method, Face ID, Touch ID, Optic ID or Passcode, with that method's symbol and Enable with its name | the user sees the exact unlock they are turning on |
-| The user taps Enable | the device asks for authentication, then app authentication is on as if turned on in Settings → Security | |
-| The authentication prompt is cancelled or fails | the offer stays open | |
-| The user taps Skip or goes back | the wallet screen opens | Settings → Security still turns it on |
-| The offer was shown once on this install | it is not shown again, whatever was chosen | |
+| The user taps Enable and authenticates | app authentication is on as if turned on in Settings → Security | |
+| The user taps Skip or goes back | the wallet screen | Settings → Security still turns it on |
 | The phone rotates, or the theme or language changes, while the offer is open | the offer stays open over the wallet | the wallet is already created; going back to the welcome screen would offer to create it again |
-| App authentication is already on, or the device has no biometrics or passcode | no offer | |
 
 ## After create and import
 

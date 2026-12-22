@@ -33,7 +33,7 @@ Account requirements follow the shared [Network minimums and activation](../PROD
 ## Market
 
 ```mermaid
-flowchart LR
+flowchart TD
     A[Asset screen opens] --> B[Header usable at once]
     A --> C[Chart loads]
     A --> D[Market data loads]
