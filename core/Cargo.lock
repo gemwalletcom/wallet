@@ -4728,6 +4728,7 @@ dependencies = [
  "mysten-mldsa-native-rs",
  "primitives",
  "secp256k1",
+ "signer",
  "strum",
  "zeroize",
 ]

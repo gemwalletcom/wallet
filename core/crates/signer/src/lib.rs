@@ -1,6 +1,7 @@
 mod address;
 mod ed25519;
 mod error;
+#[cfg(feature = "ml_dsa")]
 mod ml_dsa;
 mod private_key;
 mod secp256k1;
@@ -16,6 +17,7 @@ use zeroize::Zeroizing;
 pub use crate::address::Base32Address;
 pub use crate::ed25519::{ED25519_KEY_TYPE, ED25519_PUBLIC_KEY_LENGTH, ED25519_SIGNATURE_LENGTH, Ed25519KeyPair};
 pub use crate::error::InvalidInput;
+#[cfg(feature = "ml_dsa")]
 pub use crate::ml_dsa::MlDsa65KeyPair;
 pub use crate::secp256k1::{
     generate_private_key as generate_secp256k1_private_key, public_key_from_private as secp256k1_public_key, uncompressed_public_key as secp256k1_uncompress_public_key,
