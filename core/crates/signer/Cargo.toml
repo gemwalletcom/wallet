@@ -3,6 +3,10 @@ name = "signer"
 version = { workspace = true }
 edition = { workspace = true }
 
+[features]
+default = []
+ml_dsa = ["dep:mysten-mldsa-native-rs"]
+
 [dependencies]
 gem_encoding = { path = "../gem_encoding", default-features = false, features = ["base32", "base58"] }
 ed25519-dalek = { workspace = true, default-features = false, features = ["zeroize"] }
@@ -12,6 +16,8 @@ gem_crypto = { path = "../gem_crypto", default-features = false, features = ["ra
 primitives = { path = "../primitives" }
 alloy-primitives = { workspace = true }
 zeroize = { workspace = true }
+mysten-mldsa-native-rs = { workspace = true, optional = true }
 strum = { workspace = true }
 
 [dev-dependencies]
+signer = { path = ".", features = ["ml_dsa"] }
