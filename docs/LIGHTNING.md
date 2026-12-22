@@ -31,6 +31,10 @@ The operators return the balance and history from the seed alone. Gem does not k
 
 Spark is not plain Lightning and must not be presented as plain Bitcoin. Three permissioned operators (Lightspark, Breez, Flashnet) co-sign with 2-of-3 threshold signatures, and security after a transfer relies on operators deleting old key shares, which cannot be proven. Spark still calls itself beta mainnet and has no published audit. Lightning send and receive go through Lightspark's gateway: 0.25% to send, free to receive. The stored Lightning key is a hot key: anyone who can read the app's secure storage on an unlocked device can spend the Lightning balance, which is the trade-off for prompt-free use.
 
+## Partner attribution
+
+Breez attributes Spark traffic to Gem through an `x-partner-jwt` header on every operator and gateway request. The header carries a token Breez signs for its partners, which expires after 7 days. Gem's proxy holds the Breez API key and serves the token at `gemnodes.com/lightning/token`, so the app carries no key and no build needs one; `PartnerHeaders` in `gem_spark` (`partner/`) fetches it from there and keeps it in memory. It is fetched in the background on the first Spark request of a run and again once it has less than a day left, retried at most once a minute, so a slow or failing proxy never delays Lightning; requests made before it arrives go out without the header. Spark requests themselves go straight to the operators and the gateway: sending them through the proxy to add the header there would stop Lightning whenever the proxy is down, and would put every user behind the proxy's addresses, where the operators' per-address rate limits apply.
+
 ## Open items
 
 - `bitcoin:?lightning=` QR parsing, Spark-address sends, Lightning Address, and a wallet event callback so incoming payments update without polling.
