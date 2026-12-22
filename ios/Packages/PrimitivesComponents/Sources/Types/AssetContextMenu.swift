@@ -2,6 +2,7 @@
 
 import func Gemstone.assetMenuRows
 import struct Gemstone.GemAssetMenuInput
+import GemstonePrimitives
 import Primitives
 
 public enum AssetContextMenu {
@@ -14,6 +15,7 @@ public enum AssetContextMenu {
     ) -> [ContextMenuItemType] {
         let rows = assetMenuRows(
             input: GemAssetMenuInput(
+                chain: assetData.asset.chain.toGem(),
                 isPinned: assetData.metadata.isPinned,
                 isBalanceEnabled: assetData.metadata.isBalanceEnabled,
                 address: assetData.account.address,

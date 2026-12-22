@@ -60,7 +60,6 @@ object DataModule {
     @Provides
     fun provideGemAssetSelectionService(
         searchService: GemSearchService,
-        balanceService: GemBalanceService,
         recentActivity: GemRecentActivityService,
         preferencesService: GemPreferencesService,
         perpetualService: GemPerpetualService,
@@ -69,7 +68,6 @@ object DataModule {
         lightningService: GemLightningService,
     ): GemAssetSelectionServiceInterface = GemAssetSelectionService(
         searchService,
-        balanceService,
         recentActivity,
         preferencesService,
         perpetualService,

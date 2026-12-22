@@ -3,7 +3,7 @@ use std::fmt;
 #[cfg(feature = "wallet")]
 use spark_wallet::SparkWalletError;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum LightningError {
     InvalidInvoice(String),
     InvalidTransfer,

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use primitives::currency::Currency;
-use primitives::{Asset, AssetBasic, AssetId, Chain, PerpetualId, Wallet, WalletType};
+use primitives::{Asset, AssetBasic, AssetId, PerpetualId, Wallet, WalletType};
 
 use super::model::{
     GemAssetAction, GemAssetFilter, GemSelectAssetFlow, GemSelectAssetType, GemSelectAssetWalletFlow, GemWalletSearchInput, GemWalletSearchLimits, GemWalletSearchResultsInput, GemWalletSearchResultsView, GemWalletSearchView,
@@ -10,7 +10,6 @@ use super::rules;
 use crate::services::chain::rules as chain_rules;
 
 use crate::lightning::GemLightningService;
-use crate::services::balance::GemBalanceService;
 use crate::services::error::GemServiceError;
 use crate::services::perpetual::GemPerpetualService;
 use crate::services::preferences::GemPreferencesService;
@@ -23,7 +22,6 @@ use crate::services::wallet_session::GemWalletSessionService;
 #[derive(uniffi::Object)]
 pub struct GemAssetSelectionService {
     search: Arc<GemSearchService>,
-    balances: Arc<GemBalanceService>,
     recent_activity: Arc<GemRecentActivityService>,
     preferences: Arc<GemPreferencesService>,
     perpetuals: Arc<GemPerpetualService>,
@@ -37,8 +35,7 @@ impl GemAssetSelectionService {
     #[uniffi::constructor]
     pub fn new(
         search: Arc<GemSearchService>,
-        balances: Arc<GemBalanceService>,
-        recent_activity: Arc<GemRecentActivityService>,
+            recent_activity: Arc<GemRecentActivityService>,
         preferences: Arc<GemPreferencesService>,
         perpetuals: Arc<GemPerpetualService>,
         session: Arc<GemWalletSessionService>,
@@ -47,7 +44,6 @@ impl GemAssetSelectionService {
     ) -> Self {
         Self {
             search,
-            balances,
             recent_activity,
             preferences,
             perpetuals,
@@ -113,16 +109,11 @@ impl GemAssetSelectionService {
     }
 
     pub async fn set_assets_enabled(&self, asset_ids: Vec<AssetId>, enabled: bool) -> Result<(), GemServiceError> {
-        let sets_up_lightning = enabled && asset_ids.contains(&AssetId::from_chain(Chain::Lightning));
-        self.balances.set_assets_enabled(self.session.current_wallet_id()?, asset_ids, enabled).await?;
-        if sets_up_lightning {
-            let _ = self.lightning.set_up().await;
-        }
-        Ok(())
+        self.lightning.set_assets_enabled(self.session.current_wallet_id()?, asset_ids, enabled).await
     }
 
     pub async fn set_asset_pinned(&self, asset: Asset, pinned: bool) -> Result<GemToast, GemServiceError> {
-        self.balances.set_asset_pinned(self.session.current_wallet_id()?, asset.id, pinned).await?;
+        self.lightning.set_asset_pinned(self.session.current_wallet_id()?, asset.id, pinned).await?;
         Ok(GemToast::pinned(asset.name, pinned))
     }
 

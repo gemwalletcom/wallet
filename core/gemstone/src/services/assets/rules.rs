@@ -45,12 +45,16 @@ pub fn menu_rows(input: &GemAssetMenuInput) -> Vec<GemAssetMenuRow> {
         Some(GemAssetMenuAction::Pin { is_pinned: input.is_pinned }),
         input.offers_hide.then_some(GemAssetMenuAction::Hide),
         (input.offers_add_to_wallet && !input.is_balance_enabled).then_some(GemAssetMenuAction::AddToWallet),
-        (!input.address.is_empty()).then(|| GemAssetMenuAction::CopyAddress { address: input.address.clone() }),
+        (!input.address.is_empty() && receives_to_address(input.chain)).then(|| GemAssetMenuAction::CopyAddress { address: input.address.clone() }),
     ]
     .into_iter()
     .flatten()
     .map(|action| GemAssetMenuRow { icon: menu_icon(&action), action })
     .collect()
+}
+
+fn receives_to_address(chain: Chain) -> bool {
+    chain != Chain::Lightning
 }
 
 fn menu_icon(action: &GemAssetMenuAction) -> GemAssetMenuIcon {
@@ -299,8 +303,8 @@ pub fn asset_list_row(data: &AssetData, currency: &Currency, scope: GemAssetBala
                 extra: fiat_amount_of(asset, &value, price, currency.clone(), GemCurrencyStyle::Short).map(GemRowText::neutral_number),
             },
             GemAssetTrailingStyle::Toggle => GemAssetItemTrailing::Toggle { is_on: data.metadata.is_balance_enabled },
-            GemAssetTrailingStyle::Copy => GemAssetItemTrailing::Copy,
-            GemAssetTrailingStyle::None => GemAssetItemTrailing::None,
+            GemAssetTrailingStyle::Copy if receives_to_address(asset.chain()) => GemAssetItemTrailing::Copy,
+            GemAssetTrailingStyle::Copy | GemAssetTrailingStyle::None => GemAssetItemTrailing::None,
         },
         masks_balance: style.trailing == GemAssetTrailingStyle::Balance,
         ..row
@@ -945,6 +949,26 @@ mod tests {
     }
 
     #[test]
+    fn test_lightning_never_offers_its_address_to_copy() {
+        let data = AssetData::mock(Asset::from_chain(Chain::Lightning), Balance::coin_balance(0u32.into()));
+        let style = GemAssetRowStyle {
+            trailing: GemAssetTrailingStyle::Copy,
+            ..wallet_asset_row_style()
+        };
+        let menu = menu_rows(&GemAssetMenuInput {
+            chain: Chain::Lightning,
+            is_pinned: false,
+            is_balance_enabled: true,
+            address: "spark1address".to_string(),
+            offers_hide: false,
+            offers_add_to_wallet: false,
+        });
+
+        assert_eq!(asset_list_row(&data, &Currency::USD, GemAssetBalanceScope::Total, style).trailing, GemAssetItemTrailing::None);
+        assert_eq!(menu.into_iter().map(|row| row.action).collect::<Vec<_>>(), vec![GemAssetMenuAction::Pin { is_pinned: false }]);
+    }
+
+    #[test]
     fn test_a_row_titled_by_its_network_reads_the_network_not_the_coin() {
         let style = |title| GemAssetRowStyle {
             title,
@@ -1015,6 +1039,7 @@ mod tests {
     #[test]
     fn test_asset_menu_offers_pin_always_and_the_rest_only_when_they_apply() {
         let input = GemAssetMenuInput {
+            chain: Chain::Ethereum,
             is_pinned: false,
             is_balance_enabled: false,
             address: "0xabc".to_string(),
@@ -1052,6 +1077,7 @@ mod tests {
     #[test]
     fn test_each_menu_row_shows_the_icon_for_what_it_does() {
         let input = GemAssetMenuInput {
+            chain: Chain::Ethereum,
             is_pinned: true,
             is_balance_enabled: false,
             address: "0xabc".to_string(),

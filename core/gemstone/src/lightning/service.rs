@@ -68,17 +68,17 @@ impl GemLightningService {
         if !self.balances.is_asset_enabled(wallet.id.clone(), AssetId::from_chain(Chain::Lightning)).await? {
             return Ok(());
         }
-        let (lightning, opened) = SESSIONS.open(&account.address).await?;
-        if opened {
-            let _ = run(async move { lightning.sync().await }).await;
-            let _ = self.update_wallet(wallet.id).await;
-        }
+        let lightning = SESSIONS.wallet(&account.address).await?;
+        let _ = run(async move { lightning.sync().await }).await;
+        let _ = self.update_wallet(wallet.id).await;
         Ok(())
     }
 
     pub async fn receive(&self, wallet_id: WalletId) -> Result<GemLightningReceive, GemServiceError> {
-        let wallet = self.wallet(wallet_id).await?;
-        let invoice = run(async move { wallet.create_invoice().await }).await?;
+        let wallet = self.wallet(wallet_id.clone()).await?;
+        let (invoice, enabled) = futures::join!(run(async move { wallet.create_invoice().await }), self.balances.enable_assets(wallet_id, vec![AssetId::from_chain(Chain::Lightning)]));
+        enabled?;
+        let invoice = invoice?;
         Ok(GemLightningReceive {
             qr: format!("{LIGHTNING_SCHEME}{invoice}").to_uppercase(),
             copy: GemCopy {
@@ -105,9 +105,28 @@ impl GemLightningService {
 }
 
 impl GemLightningService {
-    pub(crate) async fn set_up(&self) -> Result<(), GemServiceError> {
-        self.store_key(&self.session.current_wallet_id()?)?;
-        self.open_enabled().await
+    pub(crate) async fn set_assets_enabled(&self, wallet_id: WalletId, asset_ids: Vec<AssetId>, enabled: bool) -> Result<(), GemServiceError> {
+        if !enabled || !asset_ids.contains(&AssetId::from_chain(Chain::Lightning)) {
+            return self.balances.set_assets_enabled(wallet_id, asset_ids, enabled).await;
+        }
+        match self.store_key(&wallet_id) {
+            Ok(()) => {}
+            Err(GemServiceError::Cancelled) => return self.balances.enable_assets(wallet_id, asset_ids).await,
+            Err(error) => return Err(error),
+        }
+        self.balances.set_assets_enabled(wallet_id, asset_ids, true).await?;
+        let _ = self.open_enabled().await;
+        Ok(())
+    }
+
+    pub(crate) async fn set_asset_pinned(&self, wallet_id: WalletId, asset_id: AssetId, pinned: bool) -> Result<(), GemServiceError> {
+        if pinned && asset_id.chain == Chain::Lightning {
+            match self.store_key(&wallet_id) {
+                Ok(()) | Err(GemServiceError::Cancelled) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        self.balances.set_asset_pinned(wallet_id, asset_id, pinned).await
     }
 
     async fn wallet(&self, wallet_id: WalletId) -> Result<Arc<LightningWallet>, GemServiceError> {
@@ -144,7 +163,60 @@ fn receive_state(received: bool, expires_at: u64, now: u64) -> GemLightningRecei
 
 #[cfg(test)]
 mod tests {
+    use futures::executor::block_on;
+
     use super::*;
+    use crate::lightning::testkit::LightningTestkit;
+    use crate::services::balance::rules::{enabled_configuration, pinned_configuration};
+
+    #[test]
+    fn test_enable_stores_the_key_before_the_balance_needs_it() {
+        let testkit = LightningTestkit::new();
+
+        let result = block_on(testkit.service.set_assets_enabled(testkit.wallet.id.clone(), vec![AssetId::from_chain(Chain::Lightning)], true));
+
+        assert!(result.is_err(), "the balance refresh read the stored key");
+        assert_eq!(*testkit.secure.keys.lock().unwrap(), vec![account_key_name(&testkit.wallet.id)]);
+    }
+
+    #[test]
+    fn test_enable_while_locked_still_shows_the_coin() {
+        let testkit = LightningTestkit::new();
+        *testkit.wallets.passwords.error.lock().unwrap() = Some(GemServiceError::Cancelled);
+
+        block_on(testkit.service.set_assets_enabled(testkit.wallet.id.clone(), vec![AssetId::from_chain(Chain::Lightning)], true)).unwrap();
+
+        assert!(testkit.secure.keys.lock().unwrap().is_empty());
+        assert_eq!(
+            *testkit.discovery.balances.configuration_writes.lock().unwrap(),
+            vec![(vec![AssetId::from_chain(Chain::Lightning)], enabled_configuration(true))]
+        );
+    }
+
+    #[test]
+    fn test_enable_reports_a_key_it_cannot_derive() {
+        let testkit = LightningTestkit::new();
+        testkit.wallets.lock_out(&testkit.wallet);
+
+        assert!(block_on(testkit.service.set_assets_enabled(testkit.wallet.id.clone(), vec![AssetId::from_chain(Chain::Lightning)], true)).is_err());
+        assert!(testkit.discovery.balances.configuration_writes.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn test_pinning_stores_the_key_and_pins_when_the_refresh_fails() {
+        let testkit = LightningTestkit::new();
+
+        block_on(testkit.service.set_asset_pinned(testkit.wallet.id.clone(), AssetId::from_chain(Chain::Lightning), true)).unwrap();
+
+        assert_eq!(*testkit.secure.keys.lock().unwrap(), vec![account_key_name(&testkit.wallet.id)]);
+        assert_eq!(
+            *testkit.discovery.balances.configuration_writes.lock().unwrap(),
+            vec![
+                (vec![AssetId::from_chain(Chain::Lightning)], enabled_configuration(true)),
+                (vec![AssetId::from_chain(Chain::Lightning)], pinned_configuration(true)),
+            ]
+        );
+    }
 
     #[test]
     fn test_receive_state() {

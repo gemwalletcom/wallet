@@ -4,6 +4,7 @@ use links::Deeplink;
 use primitives::{Asset, AssetData, AssetId, BannerEvent, OptionStringExt};
 
 use crate::deeplink::GemDeeplinkService;
+use crate::lightning::GemLightningService;
 use crate::models::custom_types::GemBigUint;
 use crate::models::state::GemLoadState;
 use crate::services::balance::rules::balance_amount;
@@ -66,6 +67,7 @@ pub struct GemAssetDetailsService {
     stream: Arc<GemStreamSubscriptionService>,
     deeplinks: Arc<GemDeeplinkService>,
     session: Arc<GemWalletSessionService>,
+    lightning: Arc<GemLightningService>,
 }
 
 #[uniffi::export]
@@ -82,6 +84,7 @@ impl GemAssetDetailsService {
         stream: Arc<GemStreamSubscriptionService>,
         deeplinks: Arc<GemDeeplinkService>,
         session: Arc<GemWalletSessionService>,
+        lightning: Arc<GemLightningService>,
     ) -> Self {
         Self {
             assets,
@@ -94,6 +97,7 @@ impl GemAssetDetailsService {
             stream,
             deeplinks,
             session,
+            lightning,
         }
     }
 
@@ -127,12 +131,12 @@ impl GemAssetDetailsService {
     }
 
     pub async fn set_asset_pinned(&self, asset: Asset, pinned: bool) -> Result<GemToast, GemServiceError> {
-        self.balances.set_asset_pinned(self.session.current_wallet_id()?, asset.id, pinned).await?;
+        self.lightning.set_asset_pinned(self.session.current_wallet_id()?, asset.id, pinned).await?;
         Ok(GemToast::pinned(asset.name, pinned))
     }
 
     pub async fn set_assets_enabled(&self, asset_ids: Vec<AssetId>, enabled: bool) -> Result<(), GemServiceError> {
-        self.balances.set_assets_enabled(self.session.current_wallet_id()?, asset_ids, enabled).await
+        self.lightning.set_assets_enabled(self.session.current_wallet_id()?, asset_ids, enabled).await
     }
 
     pub async fn close_banner(&self, key: GemBannerKey) -> Result<(), GemServiceError> {

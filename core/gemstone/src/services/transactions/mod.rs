@@ -7,9 +7,9 @@ use crate::lightning::SESSIONS;
 use crate::models::state::GemLoadState;
 use crate::services::error::GemServiceError;
 use crate::services::transaction_state::GemTransactionStateStore;
-use std::sync::Arc;
 use gem_spark::provider::transactions_mapper::map_payment;
 use primitives::{AssetId, Chain, DateTime, Transaction, TransactionId, Wallet, WalletId};
+use std::sync::Arc;
 
 pub use details::GemTransactionDetailsService;
 pub use model::{
@@ -125,13 +125,19 @@ impl GemTransactionsService {
         let Some(account) = self.session.get_wallet(wallet_id.clone()).await?.and_then(|wallet| wallet.account(Chain::Lightning).cloned()) else {
             return Ok(());
         };
-        let payments = match SESSIONS.payments(&account.address).await {
+        let asset_id = Some(AssetId::from_chain(Chain::Lightning));
+        let from_timestamp = self.wallet_preferences.get_transactions_timestamp(wallet_id.clone(), asset_id.clone());
+        let payments = match SESSIONS.payments_since(&account.address, from_timestamp).await {
             Ok(payments) => payments,
             Err(GemServiceError::Cancelled) => return Ok(()),
             Err(error) => return Err(error),
         };
         let transactions = payments.iter().map(|payment| map_payment(&account.address, payment)).collect();
-        self.save_transactions(wallet_id, transactions).await
+        self.save_transactions(wallet_id.clone(), transactions).await?;
+        let Some(timestamp) = payments.iter().map(|payment| payment.created_at.timestamp().max(0) as u64).max() else {
+            return Ok(());
+        };
+        self.wallet_preferences.set_transactions_timestamp(wallet_id, asset_id, timestamp)
     }
 
     async fn save_api_transactions(&self, wallet_id: WalletId, transactions: Vec<Transaction>) -> Result<(), GemServiceError> {

@@ -2,6 +2,10 @@
 use std::sync::Mutex;
 
 use date_time::DateTime;
+#[cfg(feature = "wallet")]
+use gem_encoding::encode_base64_url;
+#[cfg(feature = "wallet")]
+use spark_wallet::{PagingFilter, PagingResult};
 
 #[cfg(feature = "wallet")]
 use crate::error::LightningError;
@@ -24,6 +28,20 @@ impl LightningPayment {
             invoice: None,
         }
     }
+}
+
+#[cfg(feature = "wallet")]
+pub fn mock_page(total: u64, page: PagingFilter) -> PagingResult<u64> {
+    let end = (page.offset + page.limit).min(total);
+    PagingResult {
+        items: (page.offset..end).map(|index| total - index).collect(),
+        next: (end < total).then(|| page.next()),
+    }
+}
+
+#[cfg(feature = "wallet")]
+pub fn mock_partner_token(claims: &str) -> String {
+    format!("header.{}.signature", encode_base64_url(claims.as_bytes()))
 }
 
 #[cfg(feature = "wallet")]

@@ -32,7 +32,7 @@ import javax.inject.Inject
 @HiltViewModel
 class LightningReceiveViewModel @Inject constructor(
     private val service: GemLightningServiceInterface,
-    getSession: GetSession,
+    private val getSession: GetSession,
     observeRefreshInterval: ObserveRefreshInterval,
     private val toastPresenter: ToastPresenter,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
@@ -47,7 +47,8 @@ class LightningReceiveViewModel @Inject constructor(
         data object Received : State
     }
 
-    private val walletId = getSession().value?.wallet?.id?.id
+    private var walletId: String? = null
+    private var isOpen = false
 
     private val stateFlow = MutableStateFlow<State>(State.Loading)
     val state: StateFlow<State> = stateFlow.asStateFlow()
@@ -55,14 +56,26 @@ class LightningReceiveViewModel @Inject constructor(
     val refreshIntervalMillis: StateFlow<Long> = observeRefreshInterval.refreshIntervalMillis(GemRefreshKind.Receive)
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
+    private var receiveJob: Job? = null
     private var checkJob: Job? = null
 
-    init {
-        viewModelScope.launch { receive() }
+    fun onOpen() {
+        isOpen = true
+        walletId = getSession().value?.wallet?.id?.id
+        onRetry()
+    }
+
+    fun onClose() {
+        isOpen = false
+        receiveJob?.cancel()
+        checkJob?.cancel()
+        stateFlow.value = State.Loading
     }
 
     fun onRetry() {
-        viewModelScope.launch { receive() }
+        if (!isOpen) return
+        receiveJob?.cancel()
+        receiveJob = viewModelScope.launch { receive() }
     }
 
     fun refresh() {

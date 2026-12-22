@@ -61,10 +61,10 @@ impl LightningSessionRegistry {
         *self.accounts.write().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(accounts));
     }
 
-    pub(crate) async fn open(&self, address: &str) -> Result<(Arc<LightningWallet>, bool), GemServiceError> {
+    async fn open(&self, address: &str) -> Result<Arc<LightningWallet>, GemServiceError> {
         let _opening = self.opening.lock().await;
         if let Some(wallet) = self.open_wallet(address) {
-            return Ok((wallet, false));
+            return Ok(wallet);
         }
         let accounts = self.accounts.read().unwrap_or_else(PoisonError::into_inner).clone().ok_or(GemServiceError::Cancelled)?;
         let wallet = Arc::new(accounts.open(address).await?);
@@ -72,13 +72,13 @@ impl LightningSessionRegistry {
             return Err(LightningError::AccountMismatch.into());
         }
         self.wallets.write().unwrap_or_else(PoisonError::into_inner).insert(address.to_string(), wallet.clone());
-        Ok((wallet, true))
+        Ok(wallet)
     }
 
     pub(crate) async fn wallet(&self, address: &str) -> Result<Arc<LightningWallet>, GemServiceError> {
         match self.open_wallet(address) {
             Some(wallet) => Ok(wallet),
-            None => Ok(self.open(address).await?.0),
+            None => self.open(address).await,
         }
     }
 
@@ -94,8 +94,8 @@ impl LightningSessionRegistry {
         self.wallets.read().unwrap_or_else(PoisonError::into_inner).get(address).cloned()
     }
 
-    pub(crate) async fn payments(&self, address: &str) -> Result<Vec<LightningPayment>, GemServiceError> {
-        self.with_wallet(address, |wallet| async move { wallet.payments().await }).await
+    pub(crate) async fn payments_since(&self, address: &str, timestamp: u64) -> Result<Vec<LightningPayment>, GemServiceError> {
+        self.with_wallet(address, move |wallet| async move { wallet.payments_since(timestamp).await }).await
     }
 
     async fn with_wallet<T, F, Fut>(&self, address: &str, call: F) -> Result<T, GemServiceError>

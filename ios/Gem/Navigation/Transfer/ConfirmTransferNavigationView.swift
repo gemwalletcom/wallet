@@ -140,7 +140,11 @@ private struct GetAssetNavigationStack: View {
                 ),
             )
         case .receive:
-            ReceiveScene(model: viewModelFactory.receiveScene(assetAddress: model.assetAddress(asset), wallet: model.assetAcquisitionWallet))
+            if asset.chain == .lightning {
+                LightningReceiveScene(model: viewModelFactory.lightningReceiveScene(wallet: model.assetAcquisitionWallet, onComplete: { model.isPresentingSheet = nil }))
+            } else {
+                ReceiveScene(model: viewModelFactory.receiveScene(assetAddress: model.assetAddress(asset), wallet: model.assetAcquisitionWallet))
+            }
         }
     }
 }

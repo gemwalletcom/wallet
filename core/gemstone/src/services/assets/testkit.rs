@@ -11,6 +11,7 @@ use crate::api::{GemApiClient, GemDeviceApiClient};
 use crate::config::image::GemImage;
 use crate::deeplink::GemDeeplinkService;
 use crate::gateway::GemGateway;
+use crate::lightning::GemLightningService;
 use crate::services::asset_discovery::testkit::DiscoveryTestkit;
 use crate::services::banner::GemBannerService;
 use crate::services::banner::testkit::MemoryNotificationPermissions;
@@ -19,7 +20,7 @@ use crate::services::error::GemServiceError;
 use crate::services::explorer::GemExplorerService;
 use crate::services::node::GemNodeService;
 use crate::services::preferences::GemPreferencesService;
-use crate::services::preferences::testkit::MemoryPreferencesStore;
+use crate::services::preferences::testkit::{MemoryPreferencesStore, MemorySecureStore};
 use crate::services::price::GemPriceService;
 use crate::services::price::testkit::MemoryPriceStore;
 use crate::services::price_alert::GemPriceAlertService;
@@ -27,6 +28,7 @@ use crate::services::price_alert::testkit::MemoryPriceAlertStore;
 use crate::services::stream::testkit::SubscriptionTestkit;
 use crate::services::swap::GemSwapService;
 use crate::services::swap::testkit::MemorySwapStore;
+use crate::services::wallet::testkit::WalletTestkit;
 use crate::testkit::{EmptyPreferences, TestAlienProvider};
 
 fn as_stored(basic: AssetBasic) -> AssetBasic {
@@ -161,6 +163,7 @@ impl AssetDetailsTestkit {
             Arc::new(SubscriptionTestkit::new(&[], &[]).service),
             Arc::new(GemDeeplinkService::new()),
             discovery.session.clone(),
+            Arc::new(GemLightningService::mock(&WalletTestkit::new(), Arc::new(MemorySecureStore::default()), &discovery)),
         );
         Self { service, provider, discovery }
     }

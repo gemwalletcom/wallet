@@ -97,11 +97,15 @@ pub struct MemoryKeystorePassword {
     pub wallet_passwords: Mutex<HashMap<String, String>>,
     pub create_requests: Mutex<Vec<bool>>,
     pub authentication_reads: AtomicUsize,
+    pub error: Mutex<Option<GemServiceError>>,
 }
 
 impl GemKeystorePassword for MemoryKeystorePassword {
     fn get_password(&self, create_if_missing: bool) -> Result<String, GemServiceError> {
         self.create_requests.lock().unwrap().push(create_if_missing);
+        if let Some(error) = self.error.lock().unwrap().clone() {
+            return Err(error);
+        }
         Ok(TEST_PASSWORD.to_string())
     }
     fn get_wallet_password(&self, wallet_id: WalletId) -> Result<Option<String>, GemServiceError> {

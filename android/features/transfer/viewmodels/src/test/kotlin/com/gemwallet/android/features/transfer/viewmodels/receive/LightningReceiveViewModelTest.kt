@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.gemwallet.android.application.connection.cases.ObserveRefreshInterval
 import com.gemwallet.android.application.session.cases.GetSession
 import com.gemwallet.android.features.transfer.viewmodels.receive.LightningReceiveViewModel.State
+import com.gemwallet.android.model.Session
 import com.gemwallet.android.testkit.MainDispatcherRule
 import com.gemwallet.android.testkit.mockGemCopy
 import com.gemwallet.android.testkit.mockGemLightningReceive
@@ -52,10 +53,15 @@ class LightningReceiveViewModelTest {
         coEvery { receiveState(walletId, any()) } returns GemLightningReceiveState.PENDING
     }
 
+    private val sessions = MutableStateFlow<Session?>(mockSession(wallet = mockWallet(id = WalletId(walletId))))
+
     private fun model(): LightningReceiveViewModel {
-        val session: GetSession = mockk { every { this@mockk.invoke() } returns MutableStateFlow(mockSession(wallet = mockWallet(id = WalletId(walletId)))) }
+        val session: GetSession = mockk { every { this@mockk.invoke() } returns sessions }
         val refreshInterval: ObserveRefreshInterval = mockk { every { refreshIntervalMillis(any()) } returns flowOf(REFRESH_MILLIS) }
-        return LightningReceiveViewModel(service, session, refreshInterval, ToastPresenter(), dispatcher, mockk(relaxed = true)).also { models.add(it) }
+        return LightningReceiveViewModel(service, session, refreshInterval, ToastPresenter(), dispatcher, mockk(relaxed = true)).also {
+            models.add(it)
+            it.onOpen()
+        }
     }
 
     @Test
@@ -86,6 +92,28 @@ class LightningReceiveViewModelTest {
         model.refresh()
         runCurrent()
         assertEquals(State.Received, model.state.value)
+    }
+
+    @Test
+    fun `reopening after a payment asks for a new invoice of the current wallet`() = runTest(dispatcher) {
+        val other = "multicoin_0xdef"
+        val otherReceive = mockGemLightningReceive(copy = mockGemCopy(value = "lnbc1other"))
+        coEvery { service.receive(other) } returns otherReceive
+        coEvery { service.receiveState(walletId, any()) } returns GemLightningReceiveState.RECEIVED
+        val model = model()
+        runCurrent()
+        model.refresh()
+        runCurrent()
+
+        model.onClose()
+        model.onRetry()
+        runCurrent()
+        assertEquals("an unlock that answers late must not reopen the screen", State.Loading, model.state.value)
+        sessions.value = mockSession(wallet = mockWallet(id = WalletId(other)))
+        model.onOpen()
+        runCurrent()
+
+        assertEquals(State.Ready(otherReceive), model.state.value)
     }
 
     private companion object {

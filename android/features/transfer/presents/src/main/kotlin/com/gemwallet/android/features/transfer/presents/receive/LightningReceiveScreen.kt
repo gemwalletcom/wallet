@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -43,6 +44,11 @@ fun LightningReceiveScreen(closeIcon: Boolean, onCancel: () -> Unit) {
     val context = LocalContext.current
     val title = stringResource(R.string.wallet_receive)
     val unlock = { context.requestAuth(AuthRequest.Default, onCancel = {}, onSuccess = viewModel::onRetry) }
+
+    DisposableEffect(viewModel) {
+        viewModel.onOpen()
+        onDispose { viewModel.onClose() }
+    }
 
     LaunchedEffect(state) {
         when (state) {

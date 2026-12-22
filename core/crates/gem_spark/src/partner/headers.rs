@@ -65,14 +65,18 @@ impl<C: Client + 'static> HeaderProvider for PartnerHeaders<C> {
         }
         Ok(self.state.token(now).map(|token| HashMap::from([(PARTNER_HEADER.to_string(), token)])).unwrap_or_default())
     }
+
+    async fn headers_refresh(&self) -> Result<HashMap<String, String>, HeaderProviderError> {
+        Ok(HashMap::new())
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use gem_client::testkit::MockClient;
-    use gem_encoding::encode_base64_url;
 
     use super::*;
+    use crate::testkit::mock_partner_token;
 
     #[test]
     fn test_state() {
@@ -94,7 +98,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_headers() {
-        let jwt = format!("header.{}.signature", encode_base64_url(format!(r#"{{"exp":{}}}"#, unix_timestamp() + 7 * SECONDS_PER_DAY).as_bytes()));
+        let jwt = mock_partner_token(&format!(r#"{{"exp":{}}}"#, unix_timestamp() + 7 * SECONDS_PER_DAY));
         let body = format!(r#"{{"token":"{jwt}"}}"#).into_bytes();
         let client = MockClient::new().with_get(move |path| {
             assert_eq!(path, "/lightning/token");
@@ -108,5 +112,6 @@ mod tests {
         }
 
         assert_eq!(headers.headers().await.unwrap(), HashMap::from([(PARTNER_HEADER.to_string(), jwt)]));
+        assert!(headers.headers_refresh().await.unwrap().is_empty(), "a rejected request is retried without attribution");
     }
 }

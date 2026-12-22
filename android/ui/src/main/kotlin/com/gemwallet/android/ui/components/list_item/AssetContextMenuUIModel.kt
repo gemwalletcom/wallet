@@ -24,6 +24,7 @@ fun assetContextMenuItems(clipboard: Clipboard, assetId: AssetId, address: Strin
     if (actions.isEmpty) return emptyList()
     return assetMenuRows(
         GemAssetMenuInput(
+            chain = assetId.chain.string,
             isPinned = isPinned,
             isBalanceEnabled = isBalanceEnabled,
             address = address.orEmpty(),

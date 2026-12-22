@@ -56,7 +56,7 @@ class AppLifecycleCoordinator @Inject constructor(
         connectionStatusObserver.start()
         transactionStatusService.start()
         walletConnectCoordinator.start()
-        lightningSessionObserver.openLightning()
+        if (launchJob != null) lightningSessionObserver.openLightning()
         launch()
     }
 
@@ -84,6 +84,7 @@ class AppLifecycleCoordinator @Inject constructor(
                 .distinctUntilChangedBy { it?.wallet?.id }
                 .filterNotNull()
                 .collectLatest {
+                    lightningSessionObserver.openLightning()
                     val wallet = it.wallet.toGem()
                     appStartService.setupWallet(wallet).forEach(::logFailure)
                     appStartService.refreshWallet(wallet).forEach(::logFailure)

@@ -1,11 +1,16 @@
 use std::collections::HashSet;
+use std::future::Future;
 use std::str::FromStr;
-use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock, PoisonError};
+use std::time::{Duration, SystemTime};
 
 use bitcoin::secp256k1::ecdsa::Signature;
 use bitcoin::secp256k1::{Message, PublicKey, Secp256k1};
 use primitives::time::unix_timestamp;
-use spark_wallet::{DefaultSigner, HeaderProvider, InvoicePreimage, LightningSendAmounts, ListTransfersRequest, Network, Order, PagingFilter, SparkSignerAdapter, SparkWallet, SparkWalletConfig, TransferId, WalletBuilder};
+use spark_wallet::{
+    DefaultSigner, HeaderProvider, InvoicePreimage, LightningSendAmounts, ListTransfersRequest, Network, Order, PagingFilter, PagingResult, SparkSignerAdapter, SparkWallet, SparkWalletConfig, TransferId, WalletBuilder, WalletTransfer,
+};
+use tokio::sync::Mutex as AsyncMutex;
 
 use crate::address::SparkAddress;
 use crate::error::LightningError;
@@ -24,6 +29,9 @@ static IN_FLIGHT: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Mutex::defaul
 pub struct LightningWallet {
     wallet: SparkWallet,
     store: Arc<dyn LightningStore>,
+    loaded: OnceLock<()>,
+    sending: AsyncMutex<()>,
+    syncing: AsyncMutex<Result<(), LightningError>>,
 }
 
 enum SendState {
@@ -60,7 +68,13 @@ impl LightningWallet {
             .build()
             .await?;
         wallet.start_background_processing().await;
-        Ok(Self { wallet, store })
+        Ok(Self {
+            wallet,
+            store,
+            loaded: OnceLock::new(),
+            sending: AsyncMutex::new(()),
+            syncing: AsyncMutex::new(Ok(())),
+        })
     }
 
     pub fn verify(&self, digest: &[u8; 32], signature: &[u8]) -> bool {
@@ -72,7 +86,18 @@ impl LightningWallet {
     }
 
     pub async fn balance(&self) -> Result<u64, LightningError> {
+        self.load().await?;
         Ok(self.wallet.get_balance().await?)
+    }
+
+    async fn load(&self) -> Result<(), LightningError> {
+        if self.loaded.get().is_some() {
+            return Ok(());
+        }
+        match self.sync().await {
+            Err(error) if self.wallet.get_balance().await? == 0 => Err(error),
+            Ok(()) | Err(_) => Ok(()),
+        }
     }
 
     pub async fn create_invoice(&self) -> Result<String, LightningError> {
@@ -84,8 +109,10 @@ impl LightningWallet {
     }
 
     pub async fn send(&self, transfer: &LightningTransfer) -> Result<String, LightningError> {
+        let _ = self.load().await;
         let invoice = decode_invoice(&transfer.invoice)?;
         let amount = amount_to_send(&invoice, transfer.amount_sats, unix_timestamp())?;
+        let sending = self.sending.lock().await;
         if let Some(pending) = self.store.get_sends()?.into_iter().find(|send| send.invoice == invoice.invoice) {
             if let (Some(recorded), Some(requested)) = (pending.amount_sats, amount)
                 && recorded != requested
@@ -97,6 +124,7 @@ impl LightningWallet {
                 Ok(SendState::Sent) | Err(_) => return Ok(pending.transfer_id),
             }
         }
+        amount_to_send(&invoice, transfer.amount_sats, unix_timestamp())?;
         let transfer_id = TransferId::generate();
         let id = transfer_id.to_string();
         let _in_flight = InFlight::begin(&id);
@@ -105,6 +133,7 @@ impl LightningWallet {
             invoice: invoice.invoice.clone(),
             amount_sats: amount,
         })?;
+        drop(sending);
         let amounts = LightningSendAmounts {
             amount_sat: amount,
             max_fee_sat: Some(transfer.max_fee_sats),
@@ -122,16 +151,18 @@ impl LightningWallet {
     }
 
     pub async fn payments(&self) -> Result<Vec<LightningPayment>, LightningError> {
-        let request = ListTransfersRequest {
-            paging: Some(PagingFilter {
-                offset: 0,
-                limit: PAYMENTS_LIMIT,
-                order: Order::Descending,
-            }),
-            transfer_ids: vec![],
-        };
-        let transfers = self.wallet.list_transfers(request).await?;
-        Ok(transfers.items.iter().filter_map(map_transfer).collect())
+        Ok(self.transfers(latest_page()).await?.items.iter().filter_map(map_transfer).collect())
+    }
+
+    pub async fn payments_since(&self, timestamp: u64) -> Result<Vec<LightningPayment>, LightningError> {
+        let since = SystemTime::UNIX_EPOCH + Duration::from_secs(timestamp);
+        let transfers = collect_until(|page| self.transfers(page), |transfer| transfer.created_at.is_some_and(|created_at| created_at < since)).await?;
+        Ok(transfers.iter().filter_map(map_transfer).collect())
+    }
+
+    async fn transfers(&self, page: PagingFilter) -> Result<PagingResult<WalletTransfer>, LightningError> {
+        let request = ListTransfersRequest { paging: Some(page), transfer_ids: vec![] };
+        Ok(self.wallet.list_transfers(request).await?)
     }
 
     pub async fn payment_status(&self, id: &str) -> Result<LightningPaymentStatus, LightningError> {
@@ -153,9 +184,22 @@ impl LightningWallet {
     }
 
     pub async fn sync(&self) -> Result<(), LightningError> {
+        let Ok(mut syncing) = self.syncing.try_lock() else {
+            return self.syncing.lock().await.clone();
+        };
+        *syncing = self.sync_wallet().await;
+        syncing.clone()
+    }
+
+    async fn sync_wallet(&self) -> Result<(), LightningError> {
         let synced = self.wallet.sync().await.map_err(LightningError::from);
-        if synced.is_err() {
-            let _ = self.wallet.claim_pending_transfers().await;
+        match synced {
+            Ok(()) => {
+                let _ = self.loaded.set(());
+            }
+            Err(_) => {
+                let _ = self.wallet.claim_pending_transfers().await;
+            }
         }
         let resumed = self.resume_sends().await;
         synced.and(resumed)
@@ -190,6 +234,28 @@ impl LightningWallet {
         }
         Ok(state)
     }
+}
+
+fn latest_page() -> PagingFilter {
+    PagingFilter {
+        offset: 0,
+        limit: PAYMENTS_LIMIT,
+        order: Order::Descending,
+    }
+}
+
+async fn collect_until<T, Fut>(fetch: impl Fn(PagingFilter) -> Fut, is_known: impl Fn(&T) -> bool) -> Result<Vec<T>, LightningError>
+where
+    Fut: Future<Output = Result<PagingResult<T>, LightningError>>,
+{
+    let mut items = Vec::new();
+    let mut next = Some(latest_page());
+    while let Some(page) = next {
+        let result = fetch(page).await?;
+        next = result.next.filter(|_| !result.items.iter().any(&is_known));
+        items.extend(result.items);
+    }
+    Ok(items)
 }
 
 fn verify_signature(public_key: &PublicKey, digest: &[u8; 32], signature: &[u8]) -> bool {
@@ -241,6 +307,16 @@ mod tests {
     use signer::{SignatureScheme, Signer};
 
     use super::*;
+    use crate::testkit::mock_page;
+
+    #[tokio::test]
+    async fn test_collect_until() {
+        let fetch = |page| async move { Ok(mock_page(250, page)) };
+
+        assert_eq!(collect_until(fetch, |_| false).await.unwrap(), (1..=250).rev().collect::<Vec<u64>>());
+        assert_eq!(collect_until(fetch, |created_at| *created_at < 120).await.unwrap(), (51..=250).rev().collect::<Vec<u64>>());
+        assert_eq!(collect_until(fetch, |created_at| *created_at < 240).await.unwrap(), (151..=250).rev().collect::<Vec<u64>>());
+    }
 
     #[test]
     fn test_verify_signature() {

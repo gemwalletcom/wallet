@@ -26,7 +26,7 @@ bitcoin = { workspace = true, optional = true }
 spark-wallet = { workspace = true, optional = true }
 gem_client = { path = "../gem_client", optional = true }
 gem_encoding = { path = "../gem_encoding", optional = true }
-tokio = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true, features = ["sync"] }
 
 [dev-dependencies]
 signer = { path = "../signer" }
