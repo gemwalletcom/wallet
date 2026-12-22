@@ -80,7 +80,7 @@ impl DiscoveryTestkit {
             session.clone(),
             transaction_status.clone(),
         ));
-        let nft = Arc::new(GemNftService::new(device_api.clone(), Arc::new(MemoryNftStore::default()), session.clone()));
+        let nft = Arc::new(GemNftService::new(device_api.clone(), Arc::new(MemoryNftStore::default()), session.clone(), wallet_preferences.clone()));
         let discovery = Arc::new(GemAssetDiscoveryService::new(device_api, balance.clone(), transactions.clone(), session.clone(), wallet_preferences.clone()));
         Self {
             discovery,

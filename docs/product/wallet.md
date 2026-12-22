@@ -8,7 +8,7 @@ The home screen and the wallets themselves: what the selected wallet holds and i
 flowchart LR
     A[Wallet opens from what is stored] --> B[Name, total, actions, asset rows, banner]
     B --> C[Prices arrive live]
-    B --> D[Pull to refresh] --> E[Balances, new tokens and NFTs, all at once]
+    B --> D[Pull to refresh] --> E[Balances and new tokens]
     B --> F[Search] --> G[Assets, perpetuals and NFTs, grouped] --> H[Add a missing asset]
     B --> I[Tap an asset] --> J[Asset screen]
 ```
@@ -38,21 +38,49 @@ Asset logos and charts follow the shared [Asset logos](../PRODUCT.md#asset-logos
 ## Refresh
 
 ```mermaid
-flowchart LR
-    A[App launch or a wallet switch] --> C[Refresh]
-    B[Pull to refresh] --> C
-    C --> F[NFTs] --> G[Collections preview]
-    C --> D[Balances and new tokens, every refresh] --> E[Asset rows]
-    C --> H[Transactions, the wallet's first refresh only] --> I[Activity keeps them current]
+flowchart TD
+    A[Import] --> F{First load done?}
+    B[App launch] --> F
+    C[Wallet switch] --> F
+    F -- not yet --> G[Transactions and NFTs, once per wallet]
+    A --> R[Balances and new tokens, every time]
+    B --> R
+    C --> R
+    D[Pull to refresh on the wallet screen] --> R
+    H[Collections opens or is pulled] --> N[NFTs]
+    I[An NFT arrives or leaves] --> N
+    J[Activity opens, is pulled or stays open] --> T[Transactions]
+    K[A transaction arrives] --> T
 ```
 
-1. Balances, new tokens, NFTs and the first transactions start loading when the app launches and when the wallet switches, without waiting for the wallet screen or the unlock. Opening the wallet screen loads nothing; a wallet that has never loaded shows its loading row until that refresh completes. Pulling to refresh runs the same refresh again.
-2. Balances, new tokens and NFTs load as separate requests at the same time, so the Collections preview is current after each pull.
-3. Transactions load with the wallet's first refresh only, so Activity opens with history already there; after that Activity keeps them current itself.
+What each moment loads:
+
+| Moment | Balances | New tokens | Transactions | NFTs |
+|---|---|---|---|---|
+| A wallet is imported | yes | yes | yes, the first load | yes, the first load |
+| A wallet is created | no | no | no | no |
+| The app launches | yes | yes | only if the first load is not done | only if the first load is not done |
+| The user switches wallet | yes | yes | only if the first load is not done | only if the first load is not done |
+| The user pulls to refresh the wallet screen | yes | yes | only if the first load is not done | no |
+| The wallet screen opens, or the app returns from the background | no | no | no | no |
+| Activity opens, is pulled or stays open | no | no | yes | no |
+| Collections opens or is pulled | no | no | no | yes |
+| A transaction arrives | the assets it moved | no | yes | only if it moved an NFT |
+| The user's own NFT transfer completes | the assets it moved | no | no | yes |
+
+1. Everything a moment loads starts at the same time as separate requests, without waiting for the wallet screen or the unlock.
+2. A wallet's first load brings in its transactions and NFTs once. After that Activity and Collections load their own, and a change on the network brings in what it touched.
 
 | When | Expected | Why |
 |---|---|---|
-| NFTs answer after the rest of a refresh | the loading row and the pull-to-refresh spinner end without them, and Collections appears when they arrive | a slow NFT lookup never holds back balances, tokens or transactions |
+| A wallet has never loaded | a "Loading" row shows until its tokens have loaded | |
+| NFTs answer after the rest of the first load | the loading row and the pull-to-refresh spinner end without them, and the Collections preview appears when they arrive | a slow NFT lookup never holds back balances, tokens or transactions |
+| The first NFT load is done | launching, switching wallet and pulling the wallet screen never load NFTs again | an NFT that arrives or leaves brings the list up to date on its own |
+| The first NFT load fails | it is tried again at the next launch or wallet switch, or when Collections opens | a first load counts only once it succeeds |
+| The first transactions load fails | it is tried again at the next launch, wallet switch or pull, or when Activity opens | a first load counts only once it succeeds |
+| A created wallet is refreshed for the second time | balances and new tokens load as for any wallet; its transactions and NFTs count as already loaded | a wallet created a moment ago has no history |
+| Something changed while the app was closed | the change arrives when the app reconnects, for up to 7 days; after that the Collections preview is current again once Collections opens | |
+| The wallet's networks have no NFTs, such as a Bitcoin wallet | NFTs are never loaded and Collections does not show | |
 
 ## Balances
 

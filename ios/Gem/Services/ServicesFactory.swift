@@ -134,7 +134,7 @@ struct ServicesFactory {
             session: walletSessionService,
             config: configService,
         )
-        let nftService = Gemstone.GemNftService(api: deviceApiClient, store: GemstoneNftStore(store: stores.nftStore), session: walletSessionService)
+        let nftService = Gemstone.GemNftService(api: deviceApiClient, store: GemstoneNftStore(store: stores.nftStore), session: walletSessionService, preferences: walletPreferencesService)
         let transactionStateStore = GemstoneTransactionStateStore(store: stores.transactionStore)
         let transactionStateService = gatewayService.transactionStateService(
             store: transactionStateStore,

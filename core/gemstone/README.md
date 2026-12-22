@@ -15,7 +15,9 @@ The iOS app builds the static library and its bindings through `just generate-st
 Android
 
 ```bash
-just bindgen-kotlin && just build-android
+just bindgen-kotlin        # UniFFI Kotlin sources in generated/kotlin
 ```
+
+The Android app's Gradle build generates the bindings and builds the native libraries itself.
 
 See the [iOS app's Gemstone package](../../ios/Packages/Gemstone) and the [Android app's Gemstone module](../../android/gemstone) for client integration.

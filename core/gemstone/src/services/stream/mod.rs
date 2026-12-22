@@ -115,7 +115,7 @@ impl GemStreamService {
                 transactions.and(balances)
             }
             GemStreamEvent::PriceAlerts { .. } => self.price_alert.sync(None).await,
-            GemStreamEvent::Nft { wallet_id } => self.nft.sync_wallet(wallet_id).await.map(|_| ()),
+            GemStreamEvent::Nft { wallet_id } => self.nft.sync_wallet(wallet_id).await,
             GemStreamEvent::Perpetual { wallet_id } => {
                 let Some(wallet) = self.session.get_wallet(wallet_id).await? else {
                     return Ok(());

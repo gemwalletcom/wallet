@@ -95,16 +95,8 @@ class WalletViewModel @Inject constructor(
     }
 
     private suspend fun refresh() {
-        refreshNfts()
         runCatchingCancellable { service.refresh() }
             .onFailure { Log.e(TAG, "assets refresh failed", it) }
-    }
-
-    private fun refreshNfts() {
-        viewModelScope.launch(ioDispatcher) {
-            runCatchingCancellable { service.refreshNfts() }
-                .onFailure { Log.e(TAG, "nfts refresh failed", it) }
-        }
     }
 
     fun hideAsset(assetId: AssetId) = viewModelScope.launch(ioDispatcher) {

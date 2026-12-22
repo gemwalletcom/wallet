@@ -34,7 +34,6 @@ import uniffi.gemstone.AutocloseValidation
 import uniffi.gemstone.DelegationState
 import uniffi.gemstone.FeeOption
 import uniffi.gemstone.GemAcceptTermsItem
-import uniffi.gemstone.GemAcquireAssetFlow
 import uniffi.gemstone.GemAcquireOption
 import uniffi.gemstone.GemAmountErrorDisplay
 import uniffi.gemstone.GemAmountTitle
@@ -615,6 +614,7 @@ fun GemChartStyle.stringRes(): Int = when (this) {
 @StringRes
 fun FeeOption.stringRes(): Int = when (this) {
     FeeOption.TOKEN_ACCOUNT_CREATION -> R.string.banner_account_activation_title
+    FeeOption.RESERVE -> R.string.asset_balances_reserved
 }
 
 @StringRes
@@ -1442,7 +1442,7 @@ fun GemInfoAmount.text(): String = fiat?.let { "${amount.text()} (~${it.text()})
 fun GemInfoAction.label(context: Context): String = when (this) {
     is GemInfoAction.LearnMore -> context.getString(R.string.common_learn_more)
     is GemInfoAction.Buy -> context.getString(R.string.asset_buy_asset, symbol)
-    is GemInfoAction.Acquire -> acquire.flow.actionLabel(context, asset.symbol)
+    is GemInfoAction.Acquire -> context.getString(R.string.asset_get_asset, asset.symbol)
     GemInfoAction.Continue -> context.getString(R.string.common_continue)
 }
 
@@ -1452,13 +1452,6 @@ fun GemConfirmButtonKind.label(context: Context): String = when (this) {
     GemConfirmButtonKind.ACCOUNT_MISSING -> context.getString(R.string.errors_wallet_account_missing)
 }
 
-fun GemAcquireAssetFlow.actionLabel(context: Context, symbol: String): String = context.getString(
-    when (this) {
-        GemAcquireAssetFlow.OPTIONS -> R.string.asset_get_asset
-        GemAcquireAssetFlow.FIAT -> R.string.asset_buy_asset
-    },
-    symbol,
-)
 
 private fun String.bold(): String = "**$this**"
 

@@ -1,6 +1,6 @@
 # Development Commands
 
-All commands use the `just` task runner. Run from the workspace root unless specified.
+All commands use the `just` task runner. Run from `core/` unless specified.
 
 ## Build
 
@@ -8,8 +8,6 @@ All commands use the `just` task runner. Run from the workspace root unless spec
 just build                      # Build the workspace
 just clean                      # Clean workspace build artifacts
 just build-gemstone             # Build cross-platform library
-just gemstone bindgen-swift     # Generate iOS Swift bindings (run in gemstone/)
-just gemstone build-android     # Build Android AAR (run in gemstone/)
 ```
 
 First-time machine setup, including the mbx build cache, is in [Setup](setup.md).
@@ -39,17 +37,9 @@ Cargo accepts one positional test filter. Run multiple filters as separate comma
 ## Code Quality
 
 ```sh
-just format                     # Format all code (prefer per-file below)
 just lint                       # Run clippy with warnings as errors and the extra lints in `clippy_lints`
 just fix                        # Auto-fix clippy issues
 just unused                     # Check unused dependencies with Cargo
-```
-
-**Formatting and Linting**:
-```sh
-just format
-just lint
-cargo clippy -p <crate> --all-features -- -D warnings
 ```
 
 Before committing or pushing Core changes, run `just lint`, the same command as Core CI. It enables `redundant_clone`, `implicit_clone` and `redundant_closure_for_method_calls` in addition to treating warnings as errors, and runs clippy a second time in release, where testkits do not exist, so production code that calls a mock fails. Per-crate clippy checks provide focused feature coverage and do not replace this closing check.
@@ -78,8 +68,8 @@ just setup-services             # Start Docker services (PostgreSQL, Redis, Meil
 ## Mobile
 
 ```sh
-just gemstone install-ios-targets       # Install iOS Rust targets (run in gemstone/)
-just gemstone install-android-targets   # Install Android Rust targets and cargo-ndk (run in gemstone/)
+just gemstone install-ios-targets       # Install iOS Rust targets
+just gemstone install-android-targets   # Install Android Rust targets and cargo-ndk
 ```
 
 Note: Mobile builds require UniFFI bindings generation and platform-specific compilation.
@@ -92,20 +82,18 @@ For the apps, `just generate-stone` from the repo root builds the iOS library an
 
 ### Swift Bindings (iOS)
 ```sh
-just gemstone bindgen-swift     # Generate Swift bindings only (run in gemstone/)
+just gemstone bindgen-swift     # Generate Swift bindings only
 ```
 Generated files: `gemstone/generated/swift/`
 
 ### Kotlin Bindings (Android)
 ```sh
-just gemstone bindgen-kotlin    # Generate Kotlin bindings only (run in gemstone/)
-just gemstone build-android     # Full Android build including Kotlin binding generation (run in gemstone/)
+just gemstone bindgen-kotlin    # Generate Kotlin bindings
 ```
 Generated files: `gemstone/generated/kotlin/` → copied to `gemstone/android/gemstone/src/main/java/uniffi/`
 
 ## Utilities
 
 ```sh
-just localize                   # Update English localization files only
 just outdated                   # Check for outdated dependencies
 ```

@@ -1,6 +1,6 @@
 use model_derive::Model;
 use serde::{Deserialize, Serialize};
-use strum::{AsRefStr, EnumString};
+use strum::{AsRefStr, EnumIter, EnumString, IntoEnumIterator};
 
 use crate::currency::Currency;
 use crate::portfolio::ChartValuePercentage;
@@ -121,7 +121,7 @@ impl PartialEq for ChartValue {
     }
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone, Copy, AsRefStr, EnumString, PartialEq, Eq, Hash, Model)]
+#[derive(Debug, Serialize, Deserialize, Clone, Copy, AsRefStr, EnumIter, EnumString, PartialEq, Eq, Hash, Model)]
 #[model(swift = "Equatable, Sendable, Hashable")]
 #[serde(rename_all = "lowercase")]
 #[strum(serialize_all = "lowercase", ascii_case_insensitive)]
@@ -142,6 +142,10 @@ pub enum ChartTimeframe {
 }
 
 impl ChartPeriod {
+    pub fn all() -> Vec<Self> {
+        Self::iter().collect()
+    }
+
     pub fn minutes(&self) -> u64 {
         match self {
             ChartPeriod::Hour => 60,

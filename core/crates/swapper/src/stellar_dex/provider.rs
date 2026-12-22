@@ -1,11 +1,10 @@
 use super::model::StellarRoute;
 use crate::{ProviderType, Quote, QuoteDataInput, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData, client_factory::create_stellar_client, fees::fee_side};
 use async_trait::async_trait;
-use chain_traits::ChainBalances;
 use gem_client::Client;
 use gem_stellar::{models::StrictSendPathsQuery, rpc::StellarClient};
 use num_bigint::BigUint;
-use primitives::{AssetId, Chain, swap::STELLAR_REFERRAL_FEE_ASSET_IDS, unix_timestamp};
+use primitives::{Chain, swap::STELLAR_REFERRAL_FEE_ASSET_IDS, unix_timestamp};
 use std::sync::Arc;
 
 const SWAP_DEADLINE_SECONDS: u64 = 15 * 60;
@@ -28,14 +27,6 @@ impl<C: Client> StellarDex<C> {
             provider: ProviderType::new(SwapperProvider::StellarDex),
             client,
         }
-    }
-
-    async fn needs_trustline(&self, address: &str, asset_id: &AssetId) -> Result<bool, SwapperError> {
-        let Some(token_id) = asset_id.token_id.clone() else {
-            return Ok(false);
-        };
-        let balances = self.client.get_balance_tokens(address.to_string(), vec![token_id]).await.map_err(SwapperError::transaction_error)?;
-        Ok(!balances.first().is_some_and(|balance| balance.is_active))
     }
 }
 
@@ -70,7 +61,14 @@ impl<C: Client> Swapper for StellarDex<C> {
         if BigUint::from(route.fee.input_value(route.swap_value)) != quote.from_value {
             return Err(SwapperError::InvalidRoute);
         }
-        let change_trust = self.needs_trustline(&quote.request.wallet_address, &quote.request.to_asset.asset_id()).await?;
+        let change_trust = match quote.request.to_asset.asset_id().token_id {
+            Some(token_id) => !self
+                .client
+                .can_receive_token(&quote.request.wallet_address, &token_id, &BigUint::from(route.output_value))
+                .await
+                .map_err(SwapperError::transaction_error)?,
+            None => false,
+        };
         let data = route.swap_data(&quote.request, change_trust, unix_timestamp() + SWAP_DEADLINE_SECONDS);
 
         Ok(SwapperQuoteData::new_contract(String::new(), BigUint::ZERO, serde_json::to_string(&data)?, None, None))
@@ -80,29 +78,44 @@ impl<C: Client> Swapper for StellarDex<C> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::stellar_dex::testkit::{TEST_WALLET, eurc, mock_request};
+    use crate::stellar_dex::testkit::{EURC_TOKEN_ID, TEST_WALLET, eurc, mock_request};
     use gem_client::{ClientError, testkit::MockClient};
     use gem_stellar::models::StellarSwapData;
-    use primitives::{TransactionSwapReferralFee, asset_constants::STELLAR_USDC_ASSET_ID};
+    use primitives::{AssetId, TransactionSwapReferralFee, asset_constants::STELLAR_USDC_ASSET_ID};
+    use serde_json::json;
     use std::sync::Mutex;
 
     const XLM_TO_EURC_PATHS: &str = "/paths/strict-send?source_asset_type=native&source_amount=50000&destination_assets=EURC%3AGDHU6WRG4IEQXM5NZ4BMPKOXHW76MZM4Y2IEMFDVXBSDP6SJY4ITNPP2";
 
-    fn provider(requests: Arc<Mutex<Vec<String>>>) -> StellarDex<MockClient> {
+    fn provider(requests: Arc<Mutex<Vec<String>>>, account: Vec<u8>) -> StellarDex<MockClient> {
         StellarDex::with_client(StellarClient::new(MockClient::new().with_get(move |path| {
             requests.lock().unwrap().push(path.to_string());
             match path {
                 XLM_TO_EURC_PATHS => Ok(include_bytes!("testdata/xlm_to_eurc_paths.json").to_vec()),
-                path if path == format!("/accounts/{TEST_WALLET}") => Ok(include_bytes!("testdata/account_with_usdc_trustline.json").to_vec()),
+                path if path == format!("/accounts/{TEST_WALLET}") => Ok(account.clone()),
                 _ => Err(ClientError::Http { status: 404, body: Vec::new() }),
             }
         })))
     }
 
+    fn account_with_eurc_trustline(limit: &str, buying_liabilities: &str) -> Vec<u8> {
+        let (issuer, code) = EURC_TOKEN_ID.split_once("::").unwrap();
+        serde_json::to_vec(&json!({
+            "sequence": "278896359950521657",
+            "balances": [
+                { "balance": "0.0000000", "limit": limit, "buying_liabilities": buying_liabilities, "asset_type": "credit_alphanum4", "asset_code": code, "asset_issuer": issuer },
+                { "balance": "373.5153715", "asset_type": "native" }
+            ],
+            "thresholds": { "med_threshold": 0 },
+            "signers": []
+        }))
+        .unwrap()
+    }
+
     #[tokio::test]
     async fn test_swap_takes_the_best_path_pays_itself_the_minimum_and_gem_its_fee() {
         let requests = Arc::default();
-        let provider = provider(Arc::clone(&requests));
+        let provider = provider(Arc::clone(&requests), include_bytes!("testdata/account_with_usdc_trustline.json").to_vec());
         let xlm = AssetId::from_chain(Chain::Stellar);
 
         let quote = provider.get_quote(&mock_request(xlm.clone(), eurc(), 502_512_562_814)).await.unwrap();
@@ -132,6 +145,23 @@ mod tests {
         };
         assert_eq!(provider.get_quote_data(&tampered, QuoteDataInput::None).await, Err(SwapperError::InvalidRoute));
     }
+
+    #[tokio::test]
+    async fn test_swap_changes_trust_when_the_trustline_cannot_hold_the_output() {
+        let xlm = AssetId::from_chain(Chain::Stellar);
+        for (limit, buying_liabilities, change_trust) in [
+            ("922337203685.4775807", "0.0000000", false),
+            ("7693.2168543", "0.0000000", false),
+            ("7693.2168542", "0.0000000", true),
+            ("7693.2168543", "0.0000001", true),
+        ] {
+            let provider = provider(Arc::default(), account_with_eurc_trustline(limit, buying_liabilities));
+            let quote = provider.get_quote(&mock_request(xlm.clone(), eurc(), 502_512_562_814)).await.unwrap();
+            let data: StellarSwapData = serde_json::from_str(&provider.get_quote_data(&quote, QuoteDataInput::None).await.unwrap().data).unwrap();
+
+            assert_eq!(data.change_trust, change_trust, "limit {limit}, buying liabilities {buying_liabilities}");
+        }
+    }
 }
 
 #[cfg(all(test, feature = "swap_integration_tests"))]
@@ -140,7 +170,7 @@ mod swap_integration_tests {
     use crate::stellar_dex::testkit::mock_request;
     use gem_reqwest::NativeProvider;
     use gem_stellar::models::StellarSwapData;
-    use primitives::asset_constants::STELLAR_USDC_ASSET_ID;
+    use primitives::{AssetId, asset_constants::STELLAR_USDC_ASSET_ID};
 
     #[tokio::test]
     async fn test_stellar_dex_quotes_and_builds_xlm_and_usdc() -> Result<(), SwapperError> {

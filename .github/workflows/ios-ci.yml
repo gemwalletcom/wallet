@@ -11,6 +11,7 @@ on:
       - ".gitmodules"
       - ".github/actions/**"
       - ".github/workflows/ios-ci.yml"
+      - "!**/*.md"
   pull_request:
     branches: ["main"]
     paths:
@@ -21,6 +22,7 @@ on:
       - ".gitmodules"
       - ".github/actions/**"
       - ".github/workflows/ios-ci.yml"
+      - "!**/*.md"
 
 permissions:
   contents: read

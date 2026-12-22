@@ -43,13 +43,15 @@ fn vault_key(provider: &str, kind: SwapVaultAddressKind) -> CacheKey<'_> {
 #[cfg(test)]
 mod tests {
     use primitives::SECONDS_PER_DAY;
+    use std::sync::Arc;
 
     use super::*;
+    use crate::testkit::DefaultCacheRetentionConfig;
 
     #[tokio::test]
     #[ignore = "requires REDIS_URL pointing at a disposable Redis instance"]
     async fn test_add_to_expiring_set() {
-        let client = CacherClient::new(&std::env::var("REDIS_URL").unwrap()).await.unwrap();
+        let client = CacherClient::new(&std::env::var("REDIS_URL").unwrap(), Arc::new(DefaultCacheRetentionConfig)).await.unwrap();
         let tag = format!("expiring-test-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos());
         let key = CacheKey::SwapDepositIds(&tag);
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs_f64();

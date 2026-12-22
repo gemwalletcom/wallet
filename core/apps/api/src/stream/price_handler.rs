@@ -4,12 +4,14 @@ use services::prices::{PriceClient, price_channel};
 use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::routes::fiat_rates::filter_fiat_rates;
 
 #[derive(Debug, Clone, Copy)]
 pub struct StreamPricesConfig {
     pub limit: usize,
+    pub interval: Duration,
 }
 
 pub struct PriceHandler {
@@ -29,7 +31,7 @@ impl PriceHandler {
             config,
             assets: HashSet::new(),
             prices_to_publish: HashMap::new(),
-            interval: tokio::time::interval(std::time::Duration::from_secs(5)),
+            interval: tokio::time::interval(config.interval),
         }
     }
 

@@ -32,6 +32,21 @@ struct SwapSceneViewModelTests {
     }
 
     @Test
+    func suggestPairFillsThePaySideForANamedReceiveAsset() async {
+        let receive = AssetId.mock(chain: .tron)
+        let suggestion = GemSwapPairSuggestion(payAssetId: AssetId.mock(chain: .ethereum), receiveAssetId: receive)
+        let model = SwapSceneViewModel.mock(
+            service: GemSwapQuoteServiceMock(pairSuggestion: suggestion),
+            pairSelector: SwapPairSelectorViewModel(fromAssetId: nil, toAssetId: receive),
+        )
+
+        await model.suggestPair()
+
+        #expect(model.pairSelectorModel.fromAssetId == .mock(chain: .ethereum))
+        #expect(model.pairSelectorModel.toAssetId == receive)
+    }
+
+    @Test
     func suggestPairKeepsAnAlreadySelectedReceiveAsset() async {
         let suggestion = GemSwapPairSuggestion(payAssetId: AssetId.mock(chain: .ethereum), receiveAssetId: AssetId.mock(chain: .solana))
         let model = SwapSceneViewModel.mock(

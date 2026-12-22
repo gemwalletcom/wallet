@@ -14,7 +14,6 @@ use crate::services::balance::GemBalanceService;
 use crate::services::balance::rules as balance_rules;
 use crate::services::banner::{GemBannerContext, GemBannerKey, GemBannerService, GemWalletBanner};
 use crate::services::error::GemServiceError;
-use crate::services::nft::GemNftService;
 use crate::services::nft::model::{GemNftEntry, GemNftList};
 use crate::services::nft::rules as nft_rules;
 use crate::services::preferences::GemPreferencesService;
@@ -40,7 +39,6 @@ pub struct GemWalletHomeViewState {
 pub struct GemWalletHomeService {
     balances: Arc<GemBalanceService>,
     discovery: Arc<GemAssetDiscoveryService>,
-    nft: Arc<GemNftService>,
     banners: Arc<GemBannerService>,
     wallet_preferences: Arc<GemWalletPreferencesService>,
     preferences: Arc<GemPreferencesService>,
@@ -53,7 +51,6 @@ impl GemWalletHomeService {
     pub fn new(
         balances: Arc<GemBalanceService>,
         discovery: Arc<GemAssetDiscoveryService>,
-        nft: Arc<GemNftService>,
         banners: Arc<GemBannerService>,
         wallet_preferences: Arc<GemWalletPreferencesService>,
         preferences: Arc<GemPreferencesService>,
@@ -62,7 +59,6 @@ impl GemWalletHomeService {
         Self {
             balances,
             discovery,
-            nft,
             banners,
             wallet_preferences,
             preferences,
@@ -119,10 +115,6 @@ impl GemWalletHomeService {
 
     pub async fn refresh(&self) -> Result<(), GemServiceError> {
         self.discovery.refresh(self.session.current_wallet_id()?).await
-    }
-
-    pub async fn refresh_nfts(&self) -> Result<(), GemServiceError> {
-        self.nft.sync_wallet(self.session.current_wallet_id()?).await.map(|_| ())
     }
 
     pub async fn set_asset_pinned(&self, asset: Asset, pinned: bool) -> Result<GemToast, GemServiceError> {
@@ -250,16 +242,12 @@ mod tests {
     }
 
     #[test]
-    fn test_refresh_never_waits_on_nfts_and_refresh_nfts_loads_them() {
+    fn test_refresh_never_asks_for_nfts() {
         block_on(async {
             let testkit = WalletHomeTestkit::with_status(503);
 
             assert!(testkit.service.refresh().await.is_err());
             assert!(!testkit.provider.requested_paths().iter().any(|path| path.contains("devices/nft-assets")));
-
-            assert!(testkit.service.refresh_nfts().await.is_err());
-            assert!(testkit.service.refresh_nfts().await.is_err());
-            assert_eq!(testkit.provider.requested_paths().iter().filter(|path| path.contains("devices/nft-assets")).count(), 2, "every NFT refresh asks the network");
         })
     }
 

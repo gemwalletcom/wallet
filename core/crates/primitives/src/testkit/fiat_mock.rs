@@ -70,6 +70,7 @@ impl FiatTransactionUpdate {
             transaction_hash: transaction_hash.map(str::to_string),
             fiat_amount: None,
             fiat_currency: Some(Currency::USD.to_string()),
+            error: None,
         }
     }
 }

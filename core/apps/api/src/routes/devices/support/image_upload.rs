@@ -2,17 +2,15 @@ use primitives::ImageType;
 
 use crate::error::ApiError;
 
-pub const MAX_SUPPORT_IMAGE_BYTES: usize = 10 * 1024 * 1024;
-
-const MIN_SUPPORT_IMAGE_BYTES: usize = 512;
-
 #[derive(Debug, Clone)]
 pub struct SupportImageUploadConfig {
     allowed_types: Vec<ImageType>,
+    min_bytes: usize,
+    pub max_bytes: usize,
 }
 
 impl SupportImageUploadConfig {
-    pub fn new(types: &[String]) -> Result<Self, String> {
+    pub fn new(types: &[String], min_bytes: usize, max_bytes: usize) -> Result<Self, String> {
         let allowed_types: Vec<ImageType> = types
             .iter()
             .map(|value| ImageType::from_label(value).ok_or_else(|| format!("unsupported support image type: {value}")))
@@ -22,7 +20,7 @@ impl SupportImageUploadConfig {
             return Err("support image types cannot be empty".to_string());
         }
 
-        Ok(Self { allowed_types })
+        Ok(Self { allowed_types, min_bytes, max_bytes })
     }
 
     fn allows(&self, image_type: ImageType) -> bool {
@@ -50,7 +48,7 @@ pub fn validate_support_image_upload(config: &SupportImageUploadConfig, file_nam
     }
     .ok_or_else(|| ApiError::bad_request("Image upload type is not supported"))?;
 
-    if data.len() < MIN_SUPPORT_IMAGE_BYTES {
+    if data.len() < config.min_bytes {
         return Err(ApiError::bad_request("Image upload is too small"));
     }
 
@@ -87,13 +85,13 @@ mod tests {
 
     fn jpeg_bytes() -> Vec<u8> {
         let mut data = vec![0xFF, 0xD8, 0xFF];
-        data.resize(MIN_SUPPORT_IMAGE_BYTES, 0);
+        data.resize(SupportImageUploadConfig::mock().min_bytes, 0);
         data
     }
 
     fn png_bytes() -> Vec<u8> {
         let mut data = b"\x89PNG\r\n\x1A\n".to_vec();
-        data.resize(MIN_SUPPORT_IMAGE_BYTES, 0);
+        data.resize(SupportImageUploadConfig::mock().min_bytes, 0);
         data
     }
 
@@ -137,7 +135,7 @@ mod tests {
     #[test]
     fn rejects_non_image_bytes() {
         let mut data = b"<html></html>".to_vec();
-        data.resize(MIN_SUPPORT_IMAGE_BYTES, b' ');
+        data.resize(SupportImageUploadConfig::mock().min_bytes, b' ');
 
         let error = validate_support_image_upload(&SupportImageUploadConfig::mock(), Some("proof.png".to_string()), "image/png", data).unwrap_err();
 
@@ -146,7 +144,7 @@ mod tests {
 
     #[test]
     fn rejects_type_not_allowed_by_config() {
-        let config = SupportImageUploadConfig::new(&["jpeg".to_string()]).unwrap();
+        let config = SupportImageUploadConfig::new(&["jpeg".to_string()], 512, 1024).unwrap();
         let error = validate_support_image_upload(&config, Some("proof.png".to_string()), "image/png", png_bytes()).unwrap_err();
 
         assert_eq!(error, ApiError::bad_request("Image upload type is not supported"));
@@ -154,7 +152,7 @@ mod tests {
 
     #[test]
     fn rejects_invalid_configured_type() {
-        let error = SupportImageUploadConfig::new(&["html".to_string()]).unwrap_err();
+        let error = SupportImageUploadConfig::new(&["html".to_string()], 512, 1024).unwrap_err();
 
         assert_eq!(error, "unsupported support image type: html");
     }

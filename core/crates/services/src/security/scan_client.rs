@@ -22,9 +22,9 @@ pub trait ScanMetrics: Send + Sync {
     fn record_scan(&self, chain: Chain, provider: ScanProvider, scan_type: ScanType, outcome: ScanOutcome, latency: Duration);
 }
 
-pub fn scan_providers(settings: &Settings, cacher: CacherClient, timeout: Duration) -> Result<TransactionScanProviders, Box<dyn Error + Send + Sync>> {
+pub fn scan_providers(settings: &Settings, cacher: CacherClient, timeout: Duration, expiration_margin: Duration) -> Result<TransactionScanProviders, Box<dyn Error + Send + Sync>> {
     let config = ScanProviderConfig::new(settings, timeout);
-    ScanProviderFactory::new_transaction_providers(&config, Arc::new(AccessTokenCacherClient::new(cacher, GoPlusProvider::<ReqwestClient>::NAME)))
+    ScanProviderFactory::new_transaction_providers(&config, Arc::new(AccessTokenCacherClient::new(cacher, GoPlusProvider::<ReqwestClient>::NAME, expiration_margin)))
 }
 
 pub struct ScanClient {

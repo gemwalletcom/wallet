@@ -122,7 +122,7 @@ public final class GemSwapQuoteServiceMock: GemSwapQuoteServiceProtocol, @unchec
         )
     }
 
-    public func suggestPair(payAssetId _: AssetId?) async -> GemSwapPairSuggestion? {
+    public func suggestPair(payAssetId _: AssetId?, receiveAssetId _: AssetId?) async -> GemSwapPairSuggestion? {
         pairSuggestion
     }
 }

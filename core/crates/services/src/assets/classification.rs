@@ -70,7 +70,7 @@ mod tests {
     #[test]
     fn test_asset_classification_rules() {
         let rules = AssetClassificationRules {
-            spam_markers: vec!["www.".to_string()],
+            spam_markers: vec!["www.".to_string(), "t.me/".to_string(), "gg/".to_string()],
             fraudulent_assets: vec![FraudulentAssetRule {
                 name: "Tether".to_string(),
                 symbols: vec!["USDT".to_string()],
@@ -78,6 +78,9 @@ mod tests {
         };
         assert_eq!(rules.classify(15, "www.example.com", "URL"), Some(AssetRank::Spam));
         assert_eq!(rules.classify(15, "Example", "WWW.EXAMPLE.COM"), Some(AssetRank::Spam));
+        assert_eq!(rules.classify(15, "Token Distribution", "EX | t.me/s/example | claim"), Some(AssetRank::Spam));
+        assert_eq!(rules.classify(15, "Example", "www`chat`gg/Example"), Some(AssetRank::Spam));
+        assert_eq!(rules.classify(15, "Discord Inu", "DISCORD"), None);
         assert_eq!(rules.classify(15, "Tether", "USDT"), Some(AssetRank::Fraudulent));
         assert_eq!(rules.classify(25, "www.example.com", "URL"), None);
         assert_eq!(rules.classify(15, "Bitcoin", "BTC"), None);
