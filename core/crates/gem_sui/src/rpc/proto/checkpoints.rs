@@ -1,4 +1,4 @@
-use super::{FieldMask, Timestamp};
+use super::{ExecutedTransaction, FieldMask};
 use gem_encoding::protobuf::{proto_decode, proto_encode};
 
 #[derive(Clone, Debug, Default)]
@@ -32,50 +32,11 @@ proto_decode!(GetCheckpointResponse {
 
 #[derive(Clone, Debug, Default)]
 pub struct Checkpoint {
-    pub sequence_number: Option<u64>,
-    pub digest: Option<String>,
-    pub summary: Option<CheckpointSummary>,
-    pub contents: Option<CheckpointContents>,
+    pub transactions: Vec<ExecutedTransaction>,
 }
 
 proto_decode!(Checkpoint {
-    1 => sequence_number: optional_varint_u64,
-    2 => digest: optional_string,
-    3 => summary: optional_message,
-    5 => contents: optional_message,
-});
-
-#[derive(Clone, Debug, Default)]
-pub struct CheckpointSummary {
-    pub epoch: Option<u64>,
-    pub total_network_transactions: Option<u64>,
-    pub previous_digest: Option<String>,
-    pub timestamp: Option<Timestamp>,
-}
-
-proto_decode!(CheckpointSummary {
-    3 => epoch: optional_varint_u64,
-    5 => total_network_transactions: optional_varint_u64,
-    7 => previous_digest: optional_string,
-    9 => timestamp: optional_message,
-});
-
-#[derive(Clone, Debug, Default)]
-pub struct CheckpointContents {
-    pub transactions: Vec<CheckpointedTransactionInfo>,
-}
-
-proto_decode!(CheckpointContents {
-    4 => transactions: repeated_message,
-});
-
-#[derive(Clone, Debug, Default)]
-pub struct CheckpointedTransactionInfo {
-    pub transaction: Option<String>,
-}
-
-proto_decode!(CheckpointedTransactionInfo {
-    1 => transaction: optional_string,
+    6 => transactions: repeated_message,
 });
 
 #[cfg(test)]
@@ -86,16 +47,10 @@ mod tests {
 
     #[test]
     fn test_checkpoint_response_wire_bytes_decode() {
-        let response = hex::decode("0a2a082a1211636865636b706f696e742d6469676573741a0a180728633a04707265762a0722050a03747831").unwrap();
+        let response = hex::decode("0a0e32050a0374783132050a03747832").unwrap();
         let checkpoint = GetCheckpointResponse::decode(&response).unwrap().checkpoint.unwrap();
-        let summary = checkpoint.summary.unwrap();
-        let contents = checkpoint.contents.unwrap();
+        let digests: Vec<_> = checkpoint.transactions.iter().map(|transaction| transaction.digest.as_deref()).collect();
 
-        assert_eq!(checkpoint.sequence_number, Some(42));
-        assert_eq!(checkpoint.digest.as_deref(), Some("checkpoint-digest"));
-        assert_eq!(summary.epoch, Some(7));
-        assert_eq!(summary.total_network_transactions, Some(99));
-        assert_eq!(summary.previous_digest.as_deref(), Some("prev"));
-        assert_eq!(contents.transactions[0].transaction.as_deref(), Some("tx1"));
+        assert_eq!(digests, vec![Some("tx1"), Some("tx2")]);
     }
 }

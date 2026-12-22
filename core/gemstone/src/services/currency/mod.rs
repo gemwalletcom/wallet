@@ -25,9 +25,9 @@ impl GemCurrencyService {
         Self { prices }
     }
 
-    pub async fn list(&self, currency: Currency, locale: Option<Currency>, query: String, localized_names: HashMap<String, String>) -> Result<GemGroupList, GemServiceError> {
+    pub async fn list(&self, locale: Option<Currency>, query: String, localized_names: HashMap<String, String>) -> Result<GemGroupList, GemServiceError> {
         let rated = self.prices.rated_currencies().await?;
-        let groups = rules::groups(currency, locale, &query, &localized_names, &rated);
+        let groups = rules::groups(self.prices.currency(), locale, &query, &localized_names, &rated);
         Ok(GemGroupList {
             phase: GemListPhase::local(!groups.is_empty(), empty_state(GemEmptyStateKind::SearchResults)),
             groups,
@@ -65,9 +65,10 @@ mod tests {
 
     #[test]
     fn test_the_picker_offers_only_currencies_with_a_rate() {
-        let (service, _, _) = service(MemoryPriceStore::with_rate(Currency::EUR, 0.9));
+        let (service, _, preferences) = service(MemoryPriceStore::with_rate(Currency::EUR, 0.9));
+        preferences.set_currency(Currency::GBP).unwrap();
 
-        let currencies: Vec<Currency> = block_on(service.list(Currency::GBP, None, String::new(), HashMap::new()))
+        let currencies: Vec<Currency> = block_on(service.list(None, String::new(), HashMap::new()))
             .unwrap()
             .groups
             .into_iter()
@@ -81,9 +82,9 @@ mod tests {
     fn test_a_currency_search_that_matches_nothing_shows_no_results() {
         let (service, _, _) = service(MemoryPriceStore::with_rate(Currency::EUR, 0.9));
 
-        assert_eq!(block_on(service.list(Currency::GBP, None, String::new(), HashMap::new())).unwrap().phase, GemListPhase::Rows);
+        assert_eq!(block_on(service.list(None, String::new(), HashMap::new())).unwrap().phase, GemListPhase::Rows);
         assert_eq!(
-            block_on(service.list(Currency::GBP, None, "zzz".to_string(), HashMap::new())).unwrap().phase,
+            block_on(service.list(None, "zzz".to_string(), HashMap::new())).unwrap().phase,
             GemListPhase::Empty {
                 state: empty_state(GemEmptyStateKind::SearchResults)
             }
@@ -112,7 +113,7 @@ mod tests {
             let names = HashMap::from([(currency.to_string(), name.to_string())]);
 
             for query in [name, currency.as_ref()] {
-                let list = block_on(service.list(Currency::USD, Some(currency.clone()), query.to_string(), names.clone())).unwrap();
+                let list = block_on(service.list(Some(currency.clone()), query.to_string(), names.clone())).unwrap();
                 assert_eq!(list.phase, GemListPhase::Rows);
                 assert_eq!(list.groups.len(), 1);
                 assert_eq!(
@@ -135,7 +136,7 @@ mod tests {
 
             assert_eq!(preferences.get_currency(), currency);
             assert_eq!(*prices.converted.lock().unwrap(), vec![(currency, rate)]);
-            let list = block_on(service.list(preferences.get_currency(), None, name.to_string(), names)).unwrap();
+            let list = block_on(service.list(None, name.to_string(), names)).unwrap();
             assert!(rules::tests::currency_rows(&list.groups[0].items)[0].is_selected);
         }
     }

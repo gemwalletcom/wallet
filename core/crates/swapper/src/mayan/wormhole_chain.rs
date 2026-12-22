@@ -1,16 +1,14 @@
 use crate::SwapperError;
 use primitives::Chain;
 use std::str::FromStr;
-use strum::{EnumString, IntoStaticStr};
+use strum::{AsRefStr, EnumString, IntoStaticStr};
 
 macro_rules! wormhole_chains {
-    ($($variant:ident => { id: $id:expr, chain: $chain:path, name: $name:literal }),+ $(,)?) => {
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, EnumString, IntoStaticStr)]
+    ($($variant:ident => { id: $id:expr, chain: $chain:path }),+ $(,)?) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, AsRefStr, EnumString, IntoStaticStr)]
+        #[strum(serialize_all = "lowercase")]
         pub(in crate::mayan) enum WormholeChain {
-            $(
-                #[strum(serialize = $name)]
-                $variant,
-            )+
+            $($variant,)+
         }
 
         impl WormholeChain {
@@ -43,38 +41,34 @@ macro_rules! wormhole_chains {
                     $(Self::$variant => $chain,)+
                 }
             }
-
-            pub(in crate::mayan) fn name(self) -> &'static str {
-                self.into()
-            }
         }
     };
 }
 
 wormhole_chains! {
-    Solana => { id: 1, chain: Chain::Solana, name: "solana" },
-    Ethereum => { id: 2, chain: Chain::Ethereum, name: "ethereum" },
-    Bsc => { id: 4, chain: Chain::SmartChain, name: "bsc" },
-    Polygon => { id: 5, chain: Chain::Polygon, name: "polygon" },
-    Avalanche => { id: 6, chain: Chain::AvalancheC, name: "avalanche" },
-    Fantom => { id: 10, chain: Chain::Fantom, name: "fantom" },
-    Ton => { id: 13, chain: Chain::Ton, name: "ton" },
-    Celo => { id: 14, chain: Chain::Celo, name: "celo" },
-    Near => { id: 15, chain: Chain::Near, name: "near" },
-    Sui => { id: 21, chain: Chain::Sui, name: "sui" },
-    Aptos => { id: 22, chain: Chain::Aptos, name: "aptos" },
-    Arbitrum => { id: 23, chain: Chain::Arbitrum, name: "arbitrum" },
-    Optimism => { id: 24, chain: Chain::Optimism, name: "optimism" },
-    Base => { id: 30, chain: Chain::Base, name: "base" },
-    Linea => { id: 38, chain: Chain::Linea, name: "linea" },
-    Berachain => { id: 39, chain: Chain::Berachain, name: "berachain" },
-    Unichain => { id: 44, chain: Chain::Unichain, name: "unichain" },
-    World => { id: 45, chain: Chain::World, name: "world" },
-    Hyperevm => { id: 47, chain: Chain::Hyperliquid, name: "hyperevm" },
-    Monad => { id: 48, chain: Chain::Monad, name: "monad" },
-    Sonic => { id: 52, chain: Chain::Sonic, name: "sonic" },
-    Plasma => { id: 58, chain: Chain::Plasma, name: "plasma" },
-    Hypercore => { id: 65000, chain: Chain::HyperCore, name: "hypercore" },
+    Solana => { id: 1, chain: Chain::Solana },
+    Ethereum => { id: 2, chain: Chain::Ethereum },
+    Bsc => { id: 4, chain: Chain::SmartChain },
+    Polygon => { id: 5, chain: Chain::Polygon },
+    Avalanche => { id: 6, chain: Chain::AvalancheC },
+    Fantom => { id: 10, chain: Chain::Fantom },
+    Ton => { id: 13, chain: Chain::Ton },
+    Celo => { id: 14, chain: Chain::Celo },
+    Near => { id: 15, chain: Chain::Near },
+    Sui => { id: 21, chain: Chain::Sui },
+    Aptos => { id: 22, chain: Chain::Aptos },
+    Arbitrum => { id: 23, chain: Chain::Arbitrum },
+    Optimism => { id: 24, chain: Chain::Optimism },
+    Base => { id: 30, chain: Chain::Base },
+    Linea => { id: 38, chain: Chain::Linea },
+    Berachain => { id: 39, chain: Chain::Berachain },
+    Unichain => { id: 44, chain: Chain::Unichain },
+    World => { id: 45, chain: Chain::World },
+    Hyperevm => { id: 47, chain: Chain::Hyperliquid },
+    Monad => { id: 48, chain: Chain::Monad },
+    Sonic => { id: 52, chain: Chain::Sonic },
+    Plasma => { id: 58, chain: Chain::Plasma },
+    Hypercore => { id: 65000, chain: Chain::HyperCore },
 }
 
 pub fn chain_from_id(chain_id: u16) -> Option<Chain> {
@@ -90,7 +84,7 @@ pub fn id_for_name(chain: &str) -> Result<u16, SwapperError> {
 }
 
 pub fn name_for_chain(chain: Chain) -> Result<&'static str, SwapperError> {
-    WormholeChain::from_chain(chain).map(WormholeChain::name).ok_or(SwapperError::NotSupportedChain)
+    WormholeChain::from_chain(chain).map(<&'static str>::from).ok_or(SwapperError::NotSupportedChain)
 }
 
 #[cfg(test)]
@@ -139,10 +133,10 @@ mod tests {
 
     #[test]
     fn test_wormhole_chain_names() {
-        assert_eq!(WormholeChain::Bsc.name(), "bsc");
-        assert_eq!(WormholeChain::Avalanche.name(), "avalanche");
-        assert_eq!(WormholeChain::Hyperevm.name(), "hyperevm");
-        assert_eq!(WormholeChain::Hypercore.name(), "hypercore");
+        assert_eq!(WormholeChain::Bsc.as_ref(), "bsc");
+        assert_eq!(WormholeChain::Avalanche.as_ref(), "avalanche");
+        assert_eq!(WormholeChain::Hyperevm.as_ref(), "hyperevm");
+        assert_eq!(WormholeChain::Hypercore.as_ref(), "hypercore");
         assert_eq!(WormholeChain::from_name("bitcoin").unwrap_err(), SwapperError::NotSupportedChain);
     }
 }

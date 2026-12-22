@@ -5,10 +5,10 @@ use primitives::{AssetId, Chain, OptionStringExt, TransactionType};
 
 use crate::models::SolanaInstruction;
 use crate::{
-    AccountMeta, AddressLookupTableAccount, Instruction, MAX_TRANSACTION_SIZE, Pubkey, StandardInstruction, TransactionBuilder, VersionedTransaction,
+    AccountMeta, AddressLookupTableAccount, CompiledInstruction, Instruction, MAX_TRANSACTION_SIZE, Pubkey, StandardInstruction, TransactionBuilder, VersionedTransaction,
     instructions::{
         program_ids::{SOLANA_MEMO_PROGRAM_ID, system_program},
-        system::is_advance_nonce_account_data,
+        system::{assigned_account_position, is_advance_nonce_account_data},
     },
 };
 
@@ -30,6 +30,8 @@ pub trait VersionedTransactionExt {
     fn transaction_type(&self) -> TransactionType;
 
     fn uses_durable_nonce(&self) -> bool;
+
+    fn assigns_account(&self, account: &Pubkey) -> bool;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,6 +77,13 @@ impl VersionedTransactionExt for VersionedTransaction {
         self.instructions()
             .first()
             .is_some_and(|instruction| account_keys.get(instruction.program_id_index as usize) == Some(&system_program()) && is_advance_nonce_account_data(&instruction.data))
+    }
+
+    fn assigns_account(&self, account: &Pubkey) -> bool {
+        let account_keys = self.account_keys();
+        self.instructions().iter().any(|instruction| {
+            account_keys.get(instruction.program_id_index as usize) == Some(&system_program()) && assigned_account_position(&instruction.data).and_then(|position| instruction_account(instruction, account_keys, position)) == Some(account)
+        })
     }
 }
 
@@ -133,6 +142,16 @@ fn authorized(account: &Pubkey, signer: Option<&Pubkey>) -> bool {
         Some(signer) => account == signer,
         None => true,
     }
+}
+
+pub(crate) fn opens_and_closes(transaction: &VersionedTransaction, token_account: &Pubkey) -> bool {
+    let keys = transaction.account_keys();
+    let instructions = transaction.instructions().iter().filter_map(|instruction| StandardInstruction::compiled(instruction, keys)).collect::<Vec<_>>();
+    instructions.iter().any(|instruction| instruction.created_account_owner(token_account).is_some()) && instructions.iter().any(|instruction| instruction.closes(token_account))
+}
+
+fn instruction_account<'a>(instruction: &CompiledInstruction, account_keys: &'a [Pubkey], position: usize) -> Option<&'a Pubkey> {
+    account_keys.get(*instruction.accounts.get(position)? as usize)
 }
 
 pub fn try_decode_transaction(transaction_base64: &str) -> Option<VersionedTransaction> {
@@ -297,6 +316,31 @@ mod tests {
         );
         assert_eq!(transfer.simple_transfer(&recipient), None, "a transfer signed by another account");
         assert_eq!(closing.simple_transfer(&payer), None, "a transfer that also closes an account");
+    }
+
+    #[test]
+    fn test_assigns_account() {
+        let wallet = Pubkey::new([1; 32]);
+        let new_account = Pubkey::new([2; 32]);
+        let assigns_wallet = |discriminant: u8, accounts: &[Pubkey]| {
+            let mut builder = TransactionBuilder::new(wallet, [7; 32]);
+            builder.add_instruction(Instruction {
+                program_id: system_program(),
+                accounts: accounts.iter().copied().map(AccountMeta::new_signer_writable).collect(),
+                data: [vec![discriminant, 0, 0, 0], vec![9; 48]].concat(),
+            });
+            builder.build().unwrap().assigns_account(&wallet)
+        };
+
+        assert!(assigns_wallet(1, &[wallet]));
+        assert!(assigns_wallet(13, &[wallet, new_account]));
+        assert!(assigns_wallet(0, &[new_account, wallet]));
+
+        assert!(!assigns_wallet(1, &[new_account]), "an account the dapp creates is not the wallet");
+        assert!(!assigns_wallet(13, &[new_account, wallet]), "the wallet only pays for the new account");
+        assert!(!assigns_wallet(0, &[wallet, new_account]), "the wallet only pays for the new account");
+        assert!(!assigns_wallet(2, &[wallet, new_account]), "a transfer assigns nothing");
+        assert!(!assigns_wallet(1, &[]), "an instruction without its account assigns nothing");
     }
 
     #[test]

@@ -1,0 +1,6 @@
+[package]
+name = "gem_cache"
+version = { workspace = true }
+edition = { workspace = true }
+
+[dependencies]

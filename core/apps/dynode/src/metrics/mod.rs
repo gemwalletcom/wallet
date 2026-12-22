@@ -15,6 +15,8 @@ use broadcast::BroadcastLabels;
 use node_check::{NodeCheckLabels, NodeCheckOutcome};
 use traffic::{ClientResponseLabels, CooldownLabels, EndpointLabels, FailoverLabels, ProxyLabels, RequestLabels, TrafficLabels, UpstreamLabels};
 
+const UPSTREAM_LATENCY_BUCKETS: [f64; 9] = [25.0, 50.0, 100.0, 250.0, 500.0, 1_000.0, 2_500.0, 5_000.0, 10_000.0];
+
 #[derive(Debug, Clone)]
 pub struct Metrics {
     registry: Arc<MetricsRegistry>,
@@ -210,7 +212,7 @@ impl Metrics {
         let responses = Family::<ClientResponseLabels, Counter>::default();
         let failovers = Family::<FailoverLabels, Counter>::default();
         let inflight = Family::<TrafficLabels, Gauge>::default();
-        let upstream_latency = Family::<UpstreamLabels, Histogram>::new_with_constructor(|| Histogram::new(exponential_buckets(10.0, 2.0, 10)));
+        let upstream_latency = Family::<UpstreamLabels, Histogram>::new_with_constructor(|| Histogram::new(UPSTREAM_LATENCY_BUCKETS));
         let throttle_wait = Family::<EndpointLabels, Histogram>::new_with_constructor(|| Histogram::new(exponential_buckets(10.0, 2.0, 10)));
         let cooldowns = Family::<CooldownLabels, NodeMonitorGauge>::default();
         let proxy_available = Family::<ProxyLabels, Gauge>::default();
@@ -456,8 +458,12 @@ impl NodeMonitorMetrics {
         self.checks.get_or_create(&NodeCheckLabels { node: labels.clone(), outcome }).inc();
         self.check_success.get_or_create(&labels).set(u64::from(outcome != NodeCheckOutcome::Failed));
         self.in_sync.get_or_create(&labels).set(u64::from(outcome == NodeCheckOutcome::InSync));
-        self.latest_block.get_or_create(&labels).set(latest_block.unwrap_or_default());
-        self.current_block.get_or_create(&labels).set(current_block.unwrap_or_default());
+        if let Some(block) = latest_block {
+            self.latest_block.get_or_create(&labels).set(block);
+        }
+        if let Some(block) = current_block {
+            self.current_block.get_or_create(&labels).set(block);
+        }
         self.latency_milliseconds.get_or_create(&labels).set(latency.as_millis().try_into().unwrap_or(u64::MAX));
         if let Ok(timestamp) = unix_seconds() {
             self.last_check_timestamp_seconds.get_or_create(&labels).set(timestamp);
@@ -494,6 +500,7 @@ impl NodeMonitorMetrics {
 mod tests {
     use super::*;
     use crate::config::MetricsConfig;
+    use primitives::NodeSyncStatus;
 
     #[test]
     fn test_truncate_method() {
@@ -547,6 +554,29 @@ mod tests {
             vec![
                 "test_node_host_current{source=\"public\",group=\"cosmos\",service=\"thorchain\",chain=\"thorchain\",host=\"gateway.liquify.com\"} 1",
                 "test_node_host_current{source=\"public\",group=\"cosmos\",service=\"thorchain\",chain=\"thorchain\",host=\"thornode.ninerealms.com\"} 0"
+            ]
+        );
+    }
+
+    #[test]
+    fn test_failed_check_keeps_last_block() {
+        let metrics = Metrics::new(MetricsConfig {
+            prefix: "test".to_string(),
+            ..MetricsConfig::mock()
+        });
+
+        metrics.record_node_monitor_observation("ton", "toncenter.com", &NodeStatusState::healthy(NodeSyncStatus::synced(100)), Duration::ZERO);
+        metrics.record_node_monitor_observation("ton", "toncenter.com", &NodeStatusState::error("timeout"), Duration::ZERO);
+
+        let encoded = metrics.get_metrics();
+        assert_eq!(
+            encoded
+                .lines()
+                .filter(|line| line.starts_with("test_node_monitor_latest_block{") || line.starts_with("test_node_monitor_check_success{"))
+                .collect::<Vec<_>>(),
+            vec![
+                "test_node_monitor_check_success{source=\"public\",group=\"ton\",service=\"ton\",chain=\"ton\",host=\"toncenter.com\"} 0",
+                "test_node_monitor_latest_block{source=\"public\",group=\"ton\",service=\"ton\",chain=\"ton\",host=\"toncenter.com\"} 100"
             ]
         );
     }

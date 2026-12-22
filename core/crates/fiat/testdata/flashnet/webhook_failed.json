@@ -1,0 +1,11 @@
+{
+  "event": "order.failed",
+  "data": {
+    "id": "ord_test_failed",
+    "status": "failed",
+    "error": {
+      "code": "slippage_exceeded",
+      "message": "Execution fell outside the slippage limit"
+    }
+  }
+}

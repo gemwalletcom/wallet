@@ -124,11 +124,10 @@ final class FiatSceneViewModelTests {
 
         model.session = model.session.onQuoteResults(results: .mock(request: .mock(quoteType: .buy, amount: 50)))
         #expect(model.viewState.buttonState.state == .disabled)
-        #expect(model.emptyTitle(model.viewState) == Localized.Buy.noResults)
 
         model.amount = "0"
         #expect(model.viewState.buttonState.state == .disabled)
-        #expect(model.emptyTitle(model.viewState) == Localized.Input.enterAmountTo(Localized.Wallet.buy))
+        #expect(model.viewState.quotesMessage() == .enterAmount)
 
         model.amount = "100"
         model.session = model.session.onQuoteResults(results: .mock(
@@ -220,11 +219,11 @@ final class FiatSceneViewModelTests {
 
         model.amount = "4"
         #expect(model.amountError(model.viewState)?.localizedDescription == Localized.Transfer.minimumAmount("$5.00"))
-        #expect(model.emptyTitle(model.viewState) == nil)
+        #expect(model.viewState.quotesMessage() == nil)
 
         model.amount = "10001"
         #expect(model.amountError(model.viewState)?.localizedDescription == Localized.Transfer.maximumAmount("$10,000.00"))
-        #expect(model.emptyTitle(model.viewState) == nil)
+        #expect(model.viewState.quotesMessage() == nil)
 
         model.amount = "100"
         #expect(model.quotesState(model.viewState).isLoading)
@@ -324,21 +323,25 @@ final class FiatSceneViewModelTests {
         #expect(row?.listItem.subtitleExtra == "$48.80")
     }
 
-    @Test(arguments: [FiatQuoteType.buy, .sell])
-    func unavailableFiatKeepsTheQuoteAndStopsContinue(type: FiatQuoteType) async {
+    @Test(arguments: [
+        (GemInfoTopic?.none, GemInfoTopic.fiatNoQuotes),
+        (.regionUnavailable(country: "GB"), .regionUnavailable(country: "GB")),
+    ])
+    func aNoticeReplacesTheQuotesAndOpensItsSheet(unavailable: GemInfoTopic?, topic: GemInfoTopic) {
         let service = GemFiatQuoteServiceMock()
-        service.unavailableTopicValue = .regionUnavailable(country: "GB")
-        let model = FiatSceneViewModel.mock(service: service, type: type, amount: 100)
-        model.session = model.session.onQuoteResults(results: .mock(
-            request: .mock(quoteType: type.toGem(), amount: 100),
-            quotes: [.mock(provider: .mock(id: .moonPay, enabled: true, buyEnabled: true, sellEnabled: true), quoteType: type.toGem(), fiatAmount: 100, fiatCurrency: "USD", cryptoAmount: 1)],
-        ))
-        #expect(model.isPresentingInfoSheet == nil)
+        service.unavailableTopicValue = unavailable
+        let model = FiatSceneViewModel.mock(service: service, amount: 100)
+        model.session = model.session.onQuoteResults(results: .mock(request: .mock(quoteType: .buy, amount: 100)))
 
-        await model.onSelectContinue()
+        #expect(model.quotesState(model.viewState).isNoData)
+        guard case let .notice(row)? = model.viewState.quotesMessage(), case .notice(_, _, _, topic) = row else {
+            Issue.record("the quotes area shows the notice that opens \(topic)")
+            return
+        }
 
-        #expect(model.isPresentingInfoSheet?.description == InfoSheetModel(sheet: GemInfoTopic.regionUnavailable(country: "GB").infoSheet).description)
-        #expect(model.viewState.selectedQuoteRow != nil)
+        model.onInfo(topic)
+
+        #expect(model.isPresentingInfoSheet?.description == InfoSheetModel(sheet: topic.infoSheet).description)
     }
 
     @Test

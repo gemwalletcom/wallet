@@ -121,7 +121,6 @@ mod tests {
         for (json, expected) in [
             (include_str!("../testdata/swap_ton_bsc_usdt.json"), "03649dcfca44d7fe76c5a22ff8c955097e5cb60d32fef4feb9c368bee9df9d15"),
             (include_str!("../testdata/swap_xrp_bsc_usdt.json"), "3fed38eafa6b3bf232aaf79bd5ce2e20a8e41769eb1759a44a7f1ede8989a995"),
-            (include_str!("../testdata/swap_rlusd_bsc_usdt.json"), "6d4a249eec51b33a5dc11e60d1cc6f7653c2d85474986e7c31ac02b1ae392366"),
         ] {
             let response: DepositResponse = serde_json::from_str(json).unwrap();
             assert_eq!(response.deposit_id().unwrap().as_deref(), Some(expected));

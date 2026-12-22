@@ -3,23 +3,18 @@ use std::{error::Error, fmt};
 
 use reqwest::header::{HeaderMap, HeaderName};
 use reqwest::{Client, Error as RequestError, Request};
+use strum::{AsRefStr, IntoStaticStr};
 
 use super::ProxyResponse;
 
-#[derive(Debug)]
+#[derive(Debug, AsRefStr, IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
 pub(crate) enum TransportError {
     Transport(RequestError),
     ResponseBody(RequestError),
 }
 
 impl TransportError {
-    pub(crate) fn kind(&self) -> &'static str {
-        match self {
-            Self::Transport(_) => "transport",
-            Self::ResponseBody(_) => "response_body",
-        }
-    }
-
     fn cause(&self) -> Option<&(dyn Error + 'static)> {
         let (Self::Transport(error) | Self::ResponseBody(error)) = self;
         std::iter::successors(error.source(), |error| (*error).source()).last()
@@ -28,7 +23,7 @@ impl TransportError {
 
 impl fmt::Display for TransportError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.kind())?;
+        formatter.write_str(self.as_ref())?;
         match self.cause() {
             Some(cause) => write!(formatter, " cause={cause}"),
             None => Ok(()),

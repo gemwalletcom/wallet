@@ -131,6 +131,8 @@ buy_title = خرید %@
 buy_providers_title = ارائه دهندگان
 buy_rate = نرخ
 buy_no_results = نقل قولی در دسترس نیست
+buy_no_quotes_description = هیچ ارائه‌دهنده‌ای برای این مبلغ پیشنهاد قیمتی ندارد. مبلغ یا دارایی دیگری را امتحان کنید.
+buy_region_unavailable_description = این قابلیت در منطقه شما در دسترس نیست.
 
 # Transfer
 
@@ -227,6 +229,7 @@ errors_invalid_request = این درخواست نامعتبر است و قابل
 errors_invalid_url = URL نامعتبر
 errors_error_occurred = خطایی رخ داد!
 errors_invalid_network_id = شناسه شبکه نامعتبر است
+errors_node_out_of_sync = نود از شبکه عقب است و ممکن است داده‌های نادرست نشان دهد
 errors_error = خطا
 errors_cancelled = لغو شد
 errors_connections_user_cancelled = توسط کاربر لغو شد
@@ -612,6 +615,7 @@ info_perpetual_liquidation_price_description = قیمت انحلال سطح قی
 info_perpetual_open_interest_title = بهره باز
 info_perpetual_open_interest_description = بهره باز نشان دهنده ارزش کل تمام قراردادهای دائمی معوق است که تسویه نشده است. بینشی در مورد فعالیت بازار و نقدینگی ارائه می دهد.
 info_no_quote_description = امکان ارائه قیمت برای جفت توکن انتخاب شده وجود ندارد، احتمالاً به دلیل مبلغ کم، کمبود نقدینگی یا محدودیت‌های فنی.
+info_fiat_no_quotes_description = هیچ ارائه‌دهنده‌ای نتوانست برای این دارایی و مبلغ پیشنهاد قیمتی بدهد. هر ارائه‌دهنده محدودیت‌های خود را بر اساس دارایی، مبلغ، کشور و روش پرداخت دارد. مبلغ یا دارایی دیگری را امتحان کنید یا بعداً دوباره بررسی کنید.
 info_stake_reserved_title = برای هزینه شبکه رزرو شده است
 info_stake_reserved_description = مقدار کمی در کیف پول شما باقی می‌ماند تا هزینه‌های عملیاتی مانند لغو استیک یا دریافت پاداش را پوشش دهد.
 info_stake_apr_description = نرخ درصد سالانه (APR) نرخ پاداش سالانه برای سپرده‌گذاری ارز دیجیتال شما است.
@@ -796,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = این به خرج‌�
 simulation_warning_externally_owned_spender_description = این تأییدیه به یک آدرس کیف پول معمولی (EOA) اجازه می‌دهد از دارایی‌های شما استفاده کند. فقط اگر به این آدرس اعتماد دارید تأیید کنید.
 simulation_warning_nft_collection_approval_title = دسترسی کامل به مجموعه NFT درخواست شد
 simulation_warning_unlimited_token_approval_title = تایید نامحدود توکن
+simulation_warning_account_control_change_title = تغییر کنترل حساب
+simulation_warning_account_control_change_description = این تراکنش تغییر می‌دهد چه کسی می‌تواند حساب شما را کنترل کند، بنابراین قابل تأیید نیست.
 
 # Application
 

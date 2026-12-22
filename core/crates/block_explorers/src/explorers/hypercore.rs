@@ -5,7 +5,7 @@ use crate::explorers::metadata::{Explorer, Metadata};
 
 pub struct HyperliquidExplorer;
 pub struct HypurrScan;
-pub struct FlowScan;
+pub struct Hydromancer;
 
 impl HyperliquidExplorer {
     pub fn boxed() -> Box<dyn BlockExplorer> {
@@ -19,9 +19,9 @@ impl HypurrScan {
     }
 }
 
-impl FlowScan {
+impl Hydromancer {
     pub fn boxed() -> Box<dyn BlockExplorer> {
-        HyperCoreExplorer::boxed(Metadata::new("FlowScan", "https://www.flowscan.xyz"))
+        HyperCoreExplorer::boxed(Metadata::new("Hydromancer Explorer", "https://hydromancer.xyz/explorer"))
     }
 }
 
@@ -105,13 +105,13 @@ mod tests {
     }
 
     #[test]
-    fn test_flowscan_urls() {
-        let explorer = FlowScan::boxed();
+    fn test_hydromancer_urls() {
+        let explorer = Hydromancer::boxed();
         let tx_hash = "0x09f4a204b1230fbd0b6e043023ef7200002fb9ea4c262e8fadbd4d577026e9a7";
         let address = "0xE4bfadD038B5ec2cab0e5F0354F2249cCF5d38eE";
 
-        assert_eq!(explorer.get_tx_url(tx_hash), "https://www.flowscan.xyz/tx/0x09f4a204b1230fbd0b6e043023ef7200002fb9ea4c262e8fadbd4d577026e9a7");
+        assert_eq!(explorer.get_tx_url(tx_hash), "https://hydromancer.xyz/explorer/tx/0x09f4a204b1230fbd0b6e043023ef7200002fb9ea4c262e8fadbd4d577026e9a7");
         assert_eq!(explorer.get_tx_url(&format!("{tx_hash}:327271591086")), explorer.get_tx_url(tx_hash));
-        assert_eq!(explorer.get_address_url(address), "https://www.flowscan.xyz/address/0xE4bfadD038B5ec2cab0e5F0354F2249cCF5d38eE");
+        assert_eq!(explorer.get_address_url(address), "https://hydromancer.xyz/explorer/address/0xE4bfadD038B5ec2cab0e5F0354F2249cCF5d38eE");
     }
 }

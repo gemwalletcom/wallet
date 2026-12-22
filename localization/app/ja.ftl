@@ -131,6 +131,8 @@ buy_title = %@を購入
 buy_providers_title = プロバイダー
 buy_rate = レート
 buy_no_results = 見積もりなし
+buy_no_quotes_description = この金額に対する見積もりを出せるプロバイダーがありません。別の金額や資産をお試しください。
+buy_region_unavailable_description = この機能はお住まいの地域では利用できません。
 
 # Transfer
 
@@ -227,6 +229,7 @@ errors_invalid_request = このリクエストは無効なため、完了でき�
 errors_invalid_url = 無効なURL
 errors_error_occurred = エラーが発生しました！
 errors_invalid_network_id = 無効なネットワークID
+errors_node_out_of_sync = ノードがネットワークより遅れているため、誤ったデータが表示される可能性があります
 errors_error = エラー
 errors_cancelled = キャンセルされました
 errors_connections_user_cancelled = ユーザーがキャンセルしました
@@ -612,6 +615,7 @@ info_perpetual_liquidation_price_description = 清算価格は、損失拡大を
 info_perpetual_open_interest_title = 未決済建玉
 info_perpetual_open_interest_description = 未決済建玉は、決済されていないすべてのパーペチュアル契約の合計価値を表し、市場の活発さや流動性の指標となります。
 info_no_quote_description = 選択したトークンペアの見積もりを取得できません。取引額が小さすぎる、流動性が不足している、または技術的な制約がある可能性があります。
+info_fiat_no_quotes_description = この資産と金額に見積もりを出せるプロバイダーはありませんでした。各プロバイダーは資産、金額、国、支払い方法ごとに独自の上限を設けています。別の金額や資産を試すか、後でもう一度ご確認ください。
 info_stake_reserved_title = ネットワーク手数料として確保
 info_stake_reserved_description = ステーキング解除や報酬の受け取りなどの操作にかかる手数料をカバーするために、少額がウォレットに残ります。
 info_stake_apr_description = 年率 (APR) は、暗号資産をステーキングした場合の年間報酬率です。
@@ -796,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = この承認により�
 simulation_warning_externally_owned_spender_description = この承認により、通常のウォレットアドレス（EOA）がウォレット内の資産を使用できるようになります。このアドレスを信頼できる場合のみ確認してください。
 simulation_warning_nft_collection_approval_title = NFT コレクション全体へのアクセスが要求されています
 simulation_warning_unlimited_token_approval_title = 無制限のトークン承認
+simulation_warning_account_control_change_title = アカウント管理権限の変更
+simulation_warning_account_control_change_description = この取引はアカウントを管理できる人を変更するため、確認できません。
 
 # Application
 

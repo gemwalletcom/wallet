@@ -10,6 +10,7 @@ use gem_client::Client;
 use gem_jsonrpc::client::JsonRpcClient;
 use num_bigint::BigUint;
 use primitives::{AssetBalance, EVMChain, try_in_order};
+use strum::IntoStaticStr;
 
 use super::etherscan::{self as etherscan_indexer, EtherscanClients};
 use super::provider::AssetBalanceProvider;
@@ -46,6 +47,7 @@ pub(crate) trait EVMIndexerClient {
     async fn get_token_balances(&self, address: &str) -> Result<Vec<(String, BigUint)>, Box<dyn Error + Send + Sync>>;
 }
 
+#[derive(IntoStaticStr)]
 enum Provider<C: Client + Clone> {
     Alchemy(AlchemyClient<C>),
     Ankr(AnkrClient<C>),
@@ -85,17 +87,6 @@ impl Error for IndexerProviderError {
     }
 }
 
-impl<C: Client + Clone> Provider<C> {
-    fn name(&self) -> &'static str {
-        match self {
-            Self::Alchemy(_) => "Alchemy",
-            Self::Ankr(_) => "Ankr",
-            Self::Blockscout(_) => "Blockscout",
-            Self::Etherscan(..) => "Etherscan",
-        }
-    }
-}
-
 impl<C: Client + Clone> EVMIndexerClient for Provider<C> {
     async fn get_transactions_by_address(&self, address: &str, limit: usize) -> Result<Vec<TransactionReference>, Box<dyn Error + Send + Sync>> {
         let result = match self {
@@ -104,7 +95,7 @@ impl<C: Client + Clone> EVMIndexerClient for Provider<C> {
             Self::Blockscout(client) => client.get_transactions_by_address(address, limit).await,
             Self::Etherscan(client, chain) => etherscan_indexer::get_transactions_by_address(client, *chain, address, limit).await,
         };
-        result.map_err(|error| IndexerProviderError::new(self.name(), error).into())
+        result.map_err(|error| IndexerProviderError::new(self.into(), error).into())
     }
 
     async fn get_token_balances(&self, address: &str) -> Result<Vec<(String, BigUint)>, Box<dyn Error + Send + Sync>> {
@@ -114,7 +105,7 @@ impl<C: Client + Clone> EVMIndexerClient for Provider<C> {
             Self::Blockscout(client) => EVMIndexerClient::get_token_balances(client, address).await,
             Self::Etherscan(..) => Err(TOKEN_BALANCES_UNSUPPORTED.into()),
         };
-        result.map_err(|error| IndexerProviderError::new(self.name(), error).into())
+        result.map_err(|error| IndexerProviderError::new(self.into(), error).into())
     }
 }
 
@@ -139,9 +130,9 @@ impl<C: Client + Clone> EVMIndexer<C> {
             EVMChain::XLayer => vec![ProviderKind::Ankr("xlayer")],
             EVMChain::Celo | EVMChain::World | EVMChain::Unichain => vec![ProviderKind::Etherscan, ProviderKind::Blockscout, ProviderKind::Alchemy],
             EVMChain::Ink | EVMChain::Robinhood | EVMChain::Arc => vec![ProviderKind::Blockscout, ProviderKind::Alchemy],
-            EVMChain::Abstract | EVMChain::Berachain | EVMChain::Hyperliquid | EVMChain::Monad => vec![ProviderKind::Etherscan, ProviderKind::Alchemy],
+            EVMChain::Berachain | EVMChain::Hyperliquid | EVMChain::Monad => vec![ProviderKind::Etherscan, ProviderKind::Alchemy],
             EVMChain::ZkSync => vec![ProviderKind::ZkSync, ProviderKind::Alchemy],
-            EVMChain::Blast | EVMChain::OpBNB | EVMChain::Manta | EVMChain::Mantle | EVMChain::Sonic | EVMChain::SeiEvm | EVMChain::Plasma | EVMChain::Stable | EVMChain::Tempo => {
+            EVMChain::Abstract | EVMChain::Blast | EVMChain::OpBNB | EVMChain::Manta | EVMChain::Mantle | EVMChain::Sonic | EVMChain::SeiEvm | EVMChain::Plasma | EVMChain::Stable | EVMChain::Tempo => {
                 return None;
             }
         };

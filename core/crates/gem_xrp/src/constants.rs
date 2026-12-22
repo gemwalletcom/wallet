@@ -1,5 +1,6 @@
 pub const XRP_EPOCH_OFFSET_SECONDS: i64 = 946684800;
 pub const XRP_DEFAULT_ASSET_DECIMALS: u32 = 15;
+pub const TRUST_LINE_LIMIT: u64 = 690_000_000_000;
 pub const RESULT_SUCCESS: &str = "tesSUCCESS";
 pub const TRANSACTION_TYPE_PAYMENT: &str = "Payment";
 pub const TRANSACTION_TYPE_BATCH: &str = "Batch";

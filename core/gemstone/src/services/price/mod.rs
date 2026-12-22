@@ -46,6 +46,10 @@ impl GemPriceService {
         self.preferences.set_currency(currency)
     }
 
+    pub fn currency(&self) -> Currency {
+        self.preferences.get_currency()
+    }
+
     pub async fn rated_currencies(&self) -> Result<Vec<Currency>, GemServiceError> {
         Ok(self.store.get_rates().await?.into_iter().map(|rate| rate.symbol).collect())
     }

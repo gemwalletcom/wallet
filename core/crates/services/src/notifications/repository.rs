@@ -10,7 +10,7 @@ pub(crate) trait Repository: Send + Sync {
     async fn set_notifications_read(&self, wallet_id: i32) -> Result<usize, DatabaseError>;
     async fn update_devices(&self, filters: Vec<DeviceFilter>, updates: Vec<DeviceUpdate>) -> Result<usize, DatabaseError>;
     async fn get_scan_address(&self, chain: Chain, address: String) -> Result<ScanAddress, DatabaseError>;
-    async fn get_addresses_with_transactions(&self, chain: Chain, kinds: Vec<TransactionType>, since: DateTime) -> Result<Vec<String>, DatabaseError>;
+    async fn get_addresses_with_transactions(&self, chain: Chain, kinds: Vec<TransactionType>, since: DateTime, limit: i64) -> Result<Vec<String>, DatabaseError>;
 }
 
 pub(crate) struct PostgresRepository {
@@ -61,7 +61,7 @@ impl Repository for PostgresRepository {
         self.database.run(move |client| client.get_scan_address(chain, &address)).await
     }
 
-    async fn get_addresses_with_transactions(&self, chain: Chain, kinds: Vec<TransactionType>, since: DateTime) -> Result<Vec<String>, DatabaseError> {
-        self.database.run(move |client| client.get_addresses_by_chain_and_kind(chain.as_ref(), kinds, since)).await
+    async fn get_addresses_with_transactions(&self, chain: Chain, kinds: Vec<TransactionType>, since: DateTime, limit: i64) -> Result<Vec<String>, DatabaseError> {
+        self.database.run(move |client| client.get_addresses_by_chain_and_kind(chain.as_ref(), kinds, since, limit)).await
     }
 }

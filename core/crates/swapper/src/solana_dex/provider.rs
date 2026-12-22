@@ -153,12 +153,12 @@ impl<P: DexProtocol, C: Client + Clone + Send + Sync + 'static> SolanaDex<P, C> 
 
     async fn get_pool_depths(&self, query: PoolQuery) -> Result<Vec<(Pubkey, u128)>, SwapperError> {
         let slice = query.depth;
-        let requests = query
-            .filters
-            .into_iter()
-            .map(|filters| self.client.request::<Vec<ProgramAccount>, _>(SolanaRpc::GetProgramAccountsSlice(P::PROGRAM_ID.to_base58(), filters, slice)));
-        let pools = try_join_all(requests)
+        let requests = query.filters.into_iter().map(|filters| SolanaRpc::GetProgramAccountsSlice(P::PROGRAM_ID.to_base58(), filters, slice)).collect();
+        let pools = self
+            .client
+            .requests::<Vec<ProgramAccount>, _>(requests)
             .await?
+            .take_all()?
             .into_iter()
             .flatten()
             .map(|account| Ok((Pubkey::from_base58(&account.pubkey)?, self.protocol.pool_depth(&account.account.decoded_data()?))))

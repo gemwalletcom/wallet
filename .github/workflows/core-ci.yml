@@ -10,6 +10,7 @@ on:
       - ".github/workflows/core-ci.yml"
       - ".github/workflows/publish-containers.yml"
       - ".github/docker-bake.hcl"
+      - "!**/*.md"
   pull_request:
     branches: ["main"]
     paths:
@@ -17,6 +18,7 @@ on:
       - "rust-toolchain.toml"
       - ".github/actions/**"
       - ".github/workflows/core-ci.yml"
+      - "!**/*.md"
 
 permissions:
   contents: read

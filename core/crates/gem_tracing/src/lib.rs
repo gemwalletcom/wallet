@@ -4,12 +4,14 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use date_time::{DateTime, SecondsFormat};
+use strum::Display;
 
 pub mod path;
 
 static ANSI: LazyLock<bool> = LazyLock::new(|| std::env::var("NO_COLOR").map_or(true, |value| value.is_empty()));
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Display)]
+#[strum(serialize_all = "UPPERCASE")]
 enum Level {
     Info,
     Warn,
@@ -17,14 +19,6 @@ enum Level {
 }
 
 impl Level {
-    fn label(self) -> &'static str {
-        match self {
-            Self::Info => " INFO",
-            Self::Warn => " WARN",
-            Self::Error => "ERROR",
-        }
-    }
-
     fn color(self) -> &'static str {
         match self {
             Self::Info => "32",
@@ -48,9 +42,9 @@ impl fmt::Display for Escaped<'_> {
 
 fn format_line(level: Level, message: &str, ansi: bool, timestamp: &str) -> String {
     if ansi {
-        format!("\x1b[2m{timestamp}\x1b[0m \x1b[{}m{}\x1b[0m {}\n", level.color(), level.label(), Escaped(message))
+        format!("\x1b[2m{timestamp}\x1b[0m \x1b[{}m{level:>5}\x1b[0m {}\n", level.color(), Escaped(message))
     } else {
-        format!("{timestamp} {} {}\n", level.label(), Escaped(message))
+        format!("{timestamp} {level:>5} {}\n", Escaped(message))
     }
 }
 
@@ -90,8 +84,13 @@ impl std::fmt::Display for DurationMs {
     }
 }
 
+fn format_value(value: &dyn std::fmt::Display) -> String {
+    let value = value.to_string();
+    if value.contains(char::is_whitespace) || value.contains('"') { format!("{value:?}") } else { value }
+}
+
 fn format_fields(fields: &[(&str, &dyn std::fmt::Display)]) -> String {
-    fields.iter().map(|(key, value)| format!("{key}={value}")).collect::<Vec<_>>().join(" ")
+    fields.iter().map(|(key, value)| format!("{key}={}", format_value(*value))).collect::<Vec<_>>().join(" ")
 }
 
 fn with_fields(message: &str, fields: &[(&str, &dyn std::fmt::Display)]) -> String {
@@ -112,7 +111,7 @@ pub fn warn_fields_impl(message: &str, fields: &[(&str, &dyn std::fmt::Display)]
 }
 
 pub fn error_with_fields_impl<E: std::error::Error + ?Sized>(message: &str, error: &E, fields: &[(&str, &dyn std::fmt::Display)]) {
-    write_line(Level::Error, &format!("{} error={error}", with_fields(message, fields)));
+    write_line(Level::Error, &format!("{} error={}", with_fields(message, fields), format_value(&error)));
 }
 
 #[macro_export]
@@ -211,5 +210,12 @@ mod tests {
     fn test_with_fields() {
         assert_eq!(with_fields("synced", &[]), "synced");
         assert_eq!(with_fields("synced", &[("chain", &"ethereum"), ("count", &3)]), "synced chain=ethereum count=3");
+        assert_eq!(
+            with_fields(
+                "failed",
+                &[("error", &"Server error"), ("reason", &"status=429"), ("detail", &r#"say "hi""#), ("duration", &DurationMs(Duration::from_secs(90)))]
+            ),
+            r#"failed error="Server error" reason=status=429 detail="say \"hi\"" duration="1m 30s""#
+        );
     }
 }

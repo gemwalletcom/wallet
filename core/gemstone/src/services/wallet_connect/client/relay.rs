@@ -21,7 +21,7 @@ pub fn wallet_connect_relay(store: Arc<dyn GemSecureStore>, platform: Platform) 
     let issued_at = u64::try_from(DateTime::now().timestamp()).unwrap_or_default();
     let token = relay::auth_token(&seed, RELAY_URL, &subject, issued_at);
     Ok(GemWalletConnectRelay {
-        url: format!("{RELAY_URL}/?projectId={}&auth={token}&ua=wc-2/gem/{}", get_wallet_connect_config().project_id, platform.as_str()),
+        url: format!("{RELAY_URL}/?projectId={}&auth={token}&ua=wc-2/gem/{}", get_wallet_connect_config().project_id, platform.as_ref()),
         origin: RELAY_ORIGIN.to_string(),
     })
 }

@@ -1,9 +1,9 @@
 use chain_primitives::format_token_id;
 use primitives::fiat_assets::FiatAssetLimits;
 use primitives::{
-    Asset, AssetId, Chain, CosmosDenom, FiatAssetSymbol, FiatProviderName, RequestError, WalletType,
+    Asset, AssetId, Chain, CosmosDenom, FiatAssetSymbol, FiatProviderName, FiatTransactionStatus, RequestError, WalletType,
     asset_constants::WORLD_WETH_TOKEN_ID,
-    contract_constants::{EVM_ZERO_ADDRESS, SOLANA_SYSTEM_PROGRAM_ID, TON_ZERO_ADDRESS},
+    contract_constants::{EVM_ZERO_ADDRESS, SOLANA_SYSTEM_PROGRAM_ID, TON_ZERO_ADDRESS, ZKSYNC_L2_BASE_TOKEN_ADDRESS},
     known_assets::hypercore_spot_asset_id,
 };
 use std::collections::HashMap;
@@ -98,6 +98,7 @@ pub fn filter_token_id(chain: Option<Chain>, token_id: Option<String>) -> Option
             CosmosDenom::Utia.as_ref(),
             SOLANA_SYSTEM_PROGRAM_ID,
             TON_ZERO_ADDRESS,
+            ZKSYNC_L2_BASE_TOKEN_ADDRESS,
         ]
         .contains(&contract_address.as_str())
     });
@@ -136,11 +137,19 @@ mod tests {
         assert_eq!(filter(Chain::Arc, ARC_USDC_TOKEN_ID), None);
         assert_eq!(filter(Chain::Arc, &ARC_EURC_TOKEN_ID.to_lowercase()), Some(ARC_EURC_TOKEN_ID.to_string()));
         assert_eq!(filter(Chain::Ton, TON_ZERO_ADDRESS), None);
+        assert_eq!(filter(Chain::ZkSync, ZKSYNC_L2_BASE_TOKEN_ADDRESS), None);
     }
 
     #[test]
     fn test_validate_wallet() {
         assert_eq!(FiatDeviceContext::mock_with_wallet_type(WalletType::View).validate_wallet(), Err(RequestError::Forbidden));
         assert_eq!(FiatDeviceContext::mock().validate_wallet(), Ok(()));
+    }
+}
+
+pub fn map_transaction_error(status: FiatTransactionStatus, provider_status: &str, provider_error: Option<String>) -> Option<String> {
+    match status {
+        FiatTransactionStatus::Failed => Some(provider_error.unwrap_or_else(|| provider_status.to_string())),
+        FiatTransactionStatus::Complete | FiatTransactionStatus::Pending | FiatTransactionStatus::Unknown => None,
     }
 }

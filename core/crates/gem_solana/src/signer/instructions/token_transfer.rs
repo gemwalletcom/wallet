@@ -144,6 +144,7 @@ mod tests {
         let input = TransactionLoadInput {
             input_type: TransactionInputType::Transfer { asset: Asset::mock_spl_token() },
             sender_address: TEST_PRIVATE_KEY_SOLANA_ADDRESS.to_string(),
+            sender_public_key: None,
             destination_address: TEST_RECIPIENT.to_string(),
             value: BigUint::from(123456u64),
             gas_price: GasPriceType::regular(0),
@@ -189,6 +190,7 @@ mod tests {
         let input = TransactionLoadInput {
             input_type: TransactionInputType::Transfer { asset: Asset::mock_spl_token() },
             sender_address: TEST_PRIVATE_KEY_SOLANA_ADDRESS.to_string(),
+            sender_public_key: None,
             destination_address: TEST_RECIPIENT.to_string(),
             value: BigUint::from(123456u64),
             gas_price: GasPriceType::regular(0),

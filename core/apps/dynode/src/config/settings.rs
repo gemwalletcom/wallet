@@ -17,12 +17,25 @@ pub struct RequestConfig {
     pub limit: usize,
     #[serde(deserialize_with = "duration::deserialize")]
     pub timeout: Duration,
+    #[serde(default, deserialize_with = "duration::deserialize_option")]
+    pub backup: Option<Duration>,
 }
 
-#[derive(Debug, Default, Deserialize, Clone, PartialEq)]
+#[derive(Debug, Default, Deserialize, Clone, Copy, PartialEq)]
 pub struct UpstreamRequestConfig {
     #[serde(default, deserialize_with = "duration::deserialize_option")]
     pub timeout: Option<Duration>,
+    #[serde(default, deserialize_with = "duration::deserialize_option")]
+    pub backup: Option<Duration>,
+}
+
+impl UpstreamRequestConfig {
+    pub fn or(self, fallback: Self) -> Self {
+        Self {
+            timeout: self.timeout.or(fallback.timeout),
+            backup: self.backup.or(fallback.backup),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -67,7 +80,7 @@ pub struct ChainsConfig {
     #[serde(default)]
     pub cache: CacheConfig,
     #[serde(default)]
-    pub chain_types: ChainTypesConfig,
+    pub types: ChainTypesConfig,
     pub monitoring: MonitoringConfig,
     pub retry: RetryConfig,
     pub request: RequestConfig,

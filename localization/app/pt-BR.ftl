@@ -131,6 +131,8 @@ buy_title = Comprar %@
 buy_providers_title = Provedores
 buy_rate = Cotação
 buy_no_results = Não há cotações disponíveis
+buy_no_quotes_description = Nenhum provedor tem uma cotação para este valor. Tente outro valor ou ativo.
+buy_region_unavailable_description = Este recurso não está disponível na sua região.
 
 # Transfer
 
@@ -227,6 +229,7 @@ errors_invalid_request = Esta solicitação é inválida e não pode ser conclu�
 errors_invalid_url = URL inválida
 errors_error_occurred = Ocorreu um erro!
 errors_invalid_network_id = ID de rede inválida
+errors_node_out_of_sync = O nó está atrasado em relação à rede e pode mostrar dados incorretos
 errors_error = Erro
 errors_cancelled = Cancelado
 errors_connections_user_cancelled = Cancelado pelo usuário
@@ -612,6 +615,7 @@ info_perpetual_liquidation_price_description = O preço de liquidação é o ní
 info_perpetual_open_interest_title = Contratos em Aberto
 info_perpetual_open_interest_description = Os contratos em aberto representam o valor total de todos os contratos perpétuos pendentes que não foram liquidados. Esse indicador fornece informações sobre a atividade e a liquidez do mercado.
 info_no_quote_description = Não é possível retornar uma cotação para o par de tokens selecionado, possivelmente devido à baixa quantidade, falta de liquidez ou limitações técnicas.
+info_fiat_no_quotes_description = Nenhum provedor conseguiu oferecer uma cotação para este ativo e valor. Cada provedor tem seus próprios limites por ativo, valor, país e método de pagamento. Tente outro valor ou ativo, ou verifique novamente mais tarde.
 info_stake_reserved_title = Reservado para taxa de rede
 info_stake_reserved_description = Uma pequena quantia fica na sua carteira para cobrir taxas de operações como remoção de stake ou resgate de recompensas.
 info_stake_apr_description = Taxa Percentual Anual (APR) é a taxa de recompensa anual por fazer stake da sua criptomoeda.
@@ -796,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Isso permite que o end
 simulation_warning_externally_owned_spender_description = Esta aprovação permite que um endereço de carteira comum (EOA) use seus ativos. Confirme somente se você confia neste endereço.
 simulation_warning_nft_collection_approval_title = Acesso total à coleção de NFTs solicitado
 simulation_warning_unlimited_token_approval_title = Aprovação ilimitada de tokens
+simulation_warning_account_control_change_title = Mudança no controle da conta
+simulation_warning_account_control_change_description = Esta transação muda quem pode controlar sua conta, por isso não pode ser confirmada.
 
 # Application
 

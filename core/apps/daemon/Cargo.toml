@@ -10,6 +10,7 @@ http = { workspace = true }
 futures = { workspace = true }
 strum = { workspace = true }
 async-trait = { workspace = true }
+serde = { workspace = true }
 
 metrics = { path = "../../crates/metrics" }
 nft = { path = "../../crates/nft" }
@@ -19,6 +20,7 @@ settings = { path = "../../crates/settings" }
 prices = { path = "../../crates/prices" }
 config_keys = { path = "../../crates/config_keys" }
 primitives = { path = "../../crates/primitives" }
+push_notification = { path = "../../crates/push_notification" }
 job_runner = { path = "../../crates/job_runner" }
 services = { path = "../../crates/services" }
 streamer = { path = "../../crates/streamer" }

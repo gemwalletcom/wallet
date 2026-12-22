@@ -456,7 +456,6 @@ fn complete_referral(client: &mut DatabaseClient, referred_username: &str) -> Re
 
 pub trait RewardsRepository {
     fn get_rewards_record(&mut self, username: &str) -> Result<RewardsRecord, DatabaseError>;
-    fn get_username_by_wallet_id(&mut self, wallet_id: i32) -> Result<Option<String>, DatabaseError>;
     fn get_reward_event(&mut self, event_id: i32) -> Result<RewardEvent, DatabaseError>;
     fn get_reward_identity(&mut self, wallet_id: i32) -> Result<RewardIdentityRecord, DatabaseError>;
     fn get_or_add_reward_identity(&mut self, wallet_id: i32, device_id: i32) -> Result<RewardIdentityRecord, DatabaseError>;
@@ -493,10 +492,6 @@ pub trait RewardsRepository {
 impl RewardsRepository for DatabaseClient {
     fn get_rewards_record(&mut self, username: &str) -> Result<RewardsRecord, DatabaseError> {
         Ok(require_rewards(self, username)?.into())
-    }
-
-    fn get_username_by_wallet_id(&mut self, wallet_id: i32) -> Result<Option<String>, DatabaseError> {
-        Ok(find_username(self, UsernameLookup::WalletId(wallet_id))?.map(|username| username.username))
     }
 
     fn get_reward_event(&mut self, event_id: i32) -> Result<RewardEvent, DatabaseError> {

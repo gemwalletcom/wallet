@@ -4,6 +4,7 @@ import Foundation
 import struct Gemstone.GemAssetItemRow
 import struct Gemstone.GemAutocloseSession
 import struct Gemstone.GemInfoSheet
+import struct Gemstone.GemPickerOption
 import InfoSheet
 import Primitives
 import PrimitivesComponents
@@ -11,7 +12,7 @@ import PrimitivesComponents
 public enum AmountSheetType: Identifiable {
     case infoAction(GemInfoSheet)
     case fiatConnect(assetAddress: AssetAddress, wallet: Wallet)
-    case leverageSelector(selection: SelectionState<LeverageOption>)
+    case leverageSelector(selection: SelectionState<GemPickerOption>)
     case autoclose(session: GemAutocloseSession, row: GemAssetItemRow)
 
     public var id: String {

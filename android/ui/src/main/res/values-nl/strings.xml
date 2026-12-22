@@ -113,6 +113,8 @@
   <string name="buy_providers_title">Aanbieders</string>
   <string name="buy_rate">Koers</string>
   <string name="buy_no_results">Geen offertes beschikbaar</string>
+  <string name="buy_no_quotes_description">Geen enkele aanbieder heeft een offerte voor dit bedrag. Probeer een ander bedrag of activum.</string>
+  <string name="buy_region_unavailable_description">Deze functie is niet beschikbaar in uw regio.</string>
   <string name="transfer_network_fee">Netwerkkosten</string>
   <string name="transfer_pay_with">Betalen met</string>
   <string name="transfer_payment_title">Betaling</string>
@@ -197,6 +199,7 @@
   <string name="errors_invalid_url">Ongeldige URL</string>
   <string name="errors_error_occurred">Er is een fout opgetreden!</string>
   <string name="errors_invalid_network_id">Ongeldige netwerk-ID</string>
+  <string name="errors_node_out_of_sync">Node loopt achter op het netwerk en kan onjuiste gegevens tonen</string>
   <string name="errors_error">Fout</string>
   <string name="errors_cancelled">Geannuleerd</string>
   <string name="errors_connections_user_cancelled">Geannuleerd door gebruiker</string>
@@ -503,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">Open Interest</string>
   <string name="info_perpetual_open_interest_description">Open interest vertegenwoordigt de totale waarde van alle uitstaande eeuwigdurende contracten die nog niet zijn afgewikkeld. Het geeft inzicht in de marktactiviteit en liquiditeit.</string>
   <string name="info_no_quote_description">Er kan geen offerte worden geretourneerd voor het geselecteerde tokenpaar, mogelijk vanwege een te laag bedrag, gebrek aan liquiditeit of technische beperkingen.</string>
+  <string name="info_fiat_no_quotes_description">Geen enkele aanbieder kon een offerte geven voor dit activum en bedrag. Elke aanbieder heeft eigen limieten per activum, bedrag, land en betaalmethode. Probeer een ander bedrag of activum, of kijk later nog eens.</string>
   <string name="info_stake_reserved_title">Gereserveerd voor netwerkkosten</string>
   <string name="info_stake_reserved_description">Een klein bedrag blijft in uw portemonnee staan om de kosten voor handelingen zoals unstaking of het claimen van beloningen te dekken.</string>
   <string name="info_stake_apr_description">Jaarlijks percentage (APR) is het jaarlijkse beloningspercentage voor het staken van uw cryptocurrency.</string>
@@ -638,6 +642,8 @@
   <string name="simulation_warning_externally_owned_spender_description">Met deze goedkeuring kan een gewoon walletadres (EOA) uw assets gebruiken. Bevestig alleen als u dit adres vertrouwt.</string>
   <string name="simulation_warning_nft_collection_approval_title">Volledige toegang tot de NFT-collectie aangevraagd</string>
   <string name="simulation_warning_unlimited_token_approval_title">Onbeperkte tokengoedkeuring</string>
+  <string name="simulation_warning_account_control_change_title">Wijziging in accountbeheer</string>
+  <string name="simulation_warning_account_control_change_description">Deze transactie wijzigt wie uw account kan beheren en kan daarom niet worden bevestigd.</string>
   <string name="application_name">Gem</string>
   <string name="rootcheck_security_alert">Beveiligingswaarschuwing</string>
   <string name="rootcheck_jailbreak_body">Uw apparaat lijkt gejailbreakt te zijn. Dit kan uw portemonnee en tegoeden in gevaar brengen.</string>

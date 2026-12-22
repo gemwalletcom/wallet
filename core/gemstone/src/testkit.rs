@@ -6,7 +6,8 @@ use crate::services::balance::testkit::{BalanceTestkit, MemoryBalanceStore};
 use crate::services::error::GemServiceError;
 use crate::services::preferences::{GemPreferencesStore, GemSecureStore};
 use async_trait::async_trait;
-use gem_client::{CONTENT_TYPE, ContentType};
+use gem_client::testkit::MockClient;
+use gem_client::{CONTENT_TYPE, Client, ContentType};
 use gem_wallet_connect::WCEthereumTransaction;
 use num_bigint::BigUint;
 use payment::PaymentTransaction;
@@ -29,7 +30,9 @@ pub struct TestAlienProvider {
     requested_types: Mutex<Vec<String>>,
     signed_wallet_ids: Mutex<Vec<String>>,
     error: Option<AlienError>,
+    jsonrpc: Option<MockClient>,
     pub yields_while_requesting: AtomicBool,
+    pub held_path: Mutex<Option<String>>,
 }
 
 impl TestAlienProvider {
@@ -42,7 +45,9 @@ impl TestAlienProvider {
             requested_types: Mutex::new(Vec::new()),
             signed_wallet_ids: Mutex::new(Vec::new()),
             error: None,
+            jsonrpc: None,
             yields_while_requesting: AtomicBool::new(false),
+            held_path: Mutex::new(None),
         }
     }
 
@@ -70,6 +75,13 @@ impl TestAlienProvider {
                 .map(|(kind, body)| ((*kind).to_string(), Arc::new(AlienResponse::new(Some(200), HashMap::new(), body.as_bytes().to_vec()))))
                 .collect(),
             ..Self::with_status(404)
+        }
+    }
+
+    pub fn with_jsonrpc(node: MockClient) -> Self {
+        Self {
+            jsonrpc: Some(node),
+            ..Self::with_status(200)
         }
     }
 
@@ -105,8 +117,16 @@ impl AlienProvider for TestAlienProvider {
         if self.yields_while_requesting.load(Ordering::SeqCst) {
             YieldOnce::default().await;
         }
+        while self.held_path.lock().unwrap().as_deref().is_some_and(|held| path.contains(held)) {
+            YieldOnce::default().await;
+        }
         if let Some(error) = &self.error {
             return Err(error.clone());
+        }
+        if let Some(node) = &self.jsonrpc {
+            let body: Value = serde_json::from_slice(target.body.as_deref().unwrap_or_default()).unwrap_or_default();
+            let answer: Value = node.post_with(&path, &body, HashMap::new()).await.map_err(|error| AlienError::ResponseError { msg: error.to_string() })?;
+            return Ok(Arc::new(AlienResponse::new(Some(200), HashMap::new(), serde_json::to_vec(&answer).unwrap())));
         }
         if !self.by_request_type.is_empty() {
             let body: Value = serde_json::from_slice(target.body.as_deref().unwrap()).unwrap();
@@ -125,7 +145,7 @@ pub fn mock_alien_target(request_type: &str) -> AlienTarget {
     AlienTarget {
         url: "https://example.com/info".to_string(),
         method: AlienHttpMethod::Post,
-        headers: Some(HashMap::from([(CONTENT_TYPE.to_string(), ContentType::ApplicationJson.as_str().to_string())])),
+        headers: Some(HashMap::from([(CONTENT_TYPE.to_string(), ContentType::ApplicationJson.as_ref().to_string())])),
         body: Some(serde_json::to_vec(&serde_json::json!({ "type": request_type })).unwrap()),
     }
 }

@@ -113,6 +113,8 @@
   <string name="buy_providers_title">مقدمي الخدمات</string>
   <string name="buy_rate">معدل</string>
   <string name="buy_no_results">لا توجد عروض أسعار متاحة</string>
+  <string name="buy_no_quotes_description">لا يوجد لدى أي مزوّد عرض سعر لهذا المبلغ. جرّب مبلغًا أو أصلًا آخر.</string>
+  <string name="buy_region_unavailable_description">هذه الميزة غير متاحة في منطقتك.</string>
   <string name="transfer_network_fee">رسوم الشبكة</string>
   <string name="transfer_pay_with">الدفع بواسطة</string>
   <string name="transfer_payment_title">الدفع</string>
@@ -197,6 +199,7 @@
   <string name="errors_invalid_url">URL غير صالح</string>
   <string name="errors_error_occurred">حدث خطأ!</string>
   <string name="errors_invalid_network_id">معرف الشبكة غير صالح</string>
+  <string name="errors_node_out_of_sync">العقدة متأخرة عن الشبكة وقد تعرض بيانات غير صحيحة</string>
   <string name="errors_error">خطأ</string>
   <string name="errors_cancelled">ملغى</string>
   <string name="errors_connections_user_cancelled">تم الإلغاء بواسطة المستخدم</string>
@@ -503,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">الاهتمام المفتوح</string>
   <string name="info_perpetual_open_interest_description">تمثل الفائدة المفتوحة القيمة الإجمالية لجميع العقود الدائمة القائمة التي لم يتم تسويتها. ويوفر نظرة ثاقبة لنشاط السوق والسيولة.</string>
   <string name="info_no_quote_description">تعذر إرجاع عرض الأسعار لزوج الرمز المميز المحدد، ربما بسبب انخفاض المبلغ، أو نقص السيولة، أو القيود الفنية.</string>
+  <string name="info_fiat_no_quotes_description">لم يتمكن أي مزوّد من تقديم عرض سعر لهذا الأصل والمبلغ. لكل مزوّد حدوده الخاصة حسب الأصل والمبلغ والبلد وطريقة الدفع. جرّب مبلغًا أو أصلًا آخر، أو تحقق مرة أخرى لاحقًا.</string>
   <string name="info_stake_reserved_title">محجوز لرسوم الشبكة</string>
   <string name="info_stake_reserved_description">يبقى مبلغ صغير في محفظتك لتغطية رسوم عمليات مثل إلغاء التخزين أو المطالبة بالمكافآت.</string>
   <string name="info_stake_apr_description">معدل النسبة السنوية (APR) هو معدل المكافأة السنوي لتخزين عملتك المشفرة.</string>
@@ -638,6 +642,8 @@
   <string name="simulation_warning_externally_owned_spender_description">تسمح هذه الموافقة لعنوان محفظة عادي (EOA) باستخدام أصولك. أكّد فقط إذا كنت تثق بهذا العنوان.</string>
   <string name="simulation_warning_nft_collection_approval_title">تم طلب الوصول الكامل إلى مجموعة NFT</string>
   <string name="simulation_warning_unlimited_token_approval_title">الموافقة على الرموز المميزة غير محدودة</string>
+  <string name="simulation_warning_account_control_change_title">تغيير التحكم في الحساب</string>
+  <string name="simulation_warning_account_control_change_description">تغيّر هذه المعاملة من يمكنه التحكم في حسابك، لذلك لا يمكن تأكيدها.</string>
   <string name="application_name">Gem</string>
   <string name="rootcheck_security_alert">تحذير أمني</string>
   <string name="rootcheck_jailbreak_body">يبدو أن جهازك قد خضع لكسر الحماية. قد يعرض ذلك محفظتك وأموالك للخطر.</string>

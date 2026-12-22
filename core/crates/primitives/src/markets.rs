@@ -5,13 +5,13 @@ use crate::AssetId;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Markets {
-    pub market_cap: f32,
-    pub market_cap_change_percentage_24h: f32,
+    pub market_cap: f64,
+    pub market_cap_change_percentage_24h: f64,
 
     pub assets: MarketsAssets,
     pub dominance: Vec<MarketDominance>,
 
-    pub total_volume_24h: f32,
+    pub total_volume_24h: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -26,5 +26,5 @@ pub struct MarketsAssets {
 #[serde(rename_all = "camelCase")]
 pub struct MarketDominance {
     pub asset_id: String,
-    pub dominance: f32,
+    pub dominance: f64,
 }

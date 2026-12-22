@@ -43,6 +43,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+    use crate::failure_reason::FailureReason;
     use crate::monitoring::switch_reason::NodeMonitorError;
 
     #[test]
@@ -108,7 +109,7 @@ mod tests {
     #[test]
     fn leaves_a_node_whose_requests_fail_for_the_first_healthy_one() {
         let configured = vec![
-            NodeStatusObservation::request_failures(Url::mock("https://a")),
+            NodeStatusObservation::request_failures(Url::mock("https://a"), FailureReason::Timeout),
             NodeStatusObservation::mock_error("https://b", "unavailable"),
             NodeStatusObservation::mock_healthy("https://c", 110, 300),
         ];
@@ -116,7 +117,7 @@ mod tests {
         let result = NodeSelectionPolicy::select_node(&Url::mock("https://a"), &configured, None).unwrap();
 
         assert_eq!(result.observation.url, Url::mock("https://c"));
-        assert_eq!(result.reason.metric_reason(), "request_failures");
+        assert_eq!(result.reason.to_string(), "request_failures");
     }
 
     #[test]

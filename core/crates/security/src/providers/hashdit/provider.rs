@@ -40,7 +40,7 @@ impl<C: Client> HashDitProvider<C> {
         Ok(ScanResult {
             target: target.clone(),
             is_malicious,
-            reason: Some(risk_level.as_str().to_string()),
+            reason: Some(risk_level.as_ref().to_string()),
             provider: PROVIDER_NAME.into(),
         })
     }

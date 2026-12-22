@@ -7,6 +7,8 @@ import LocalAuthentication
 import os
 import Primitives
 @testable import Settings
+import SwiftUI
+import Testing
 
 extension LockSceneViewModel {
     var isUnlocking: Bool {
@@ -17,8 +19,6 @@ extension LockSceneViewModel {
         }
     }
 }
-
-import Testing
 
 @MainActor
 struct LockSceneViewModelTests {
@@ -189,6 +189,39 @@ struct LockSceneViewModelTests {
         await viewModel.startUnlock()?.value
         #expect(viewModel.state == .unlocked)
         #expect(mockService.authenticateCallsCount == 2)
+    }
+
+    @Test
+    func macMenuBarGivingWayToTheUnlockPromptKeepsThatPrompt() async {
+        let mockService = BiometryAuthenticationMock()
+        mockService.holdAuthentication = true
+        let viewModel = LockSceneViewModel(service: mockService)
+
+        let task = viewModel.startUnlock()
+        await Task.yield()
+        for phase in [ScenePhase.inactive, .background, .inactive, .active] {
+            viewModel.onScenePhase(phase, isMenuBar: true)
+        }
+        await Task.yield()
+        #expect(mockService.authenticateCallsCount == 1)
+
+        mockService.releaseAuthentication()
+        await task?.value
+        #expect(viewModel.state == .unlocked)
+        #expect(!viewModel.isCovered)
+    }
+
+    @Test
+    func leavingGemOnTheMacStartsTheLockPeriod() {
+        let viewModel = LockSceneViewModel(service: BiometryAuthenticationMock(lockPeriod: .oneMinute))
+        viewModel.state = .unlocked
+
+        viewModel.onScenePhase(.background, isMenuBar: true)
+        #expect(viewModel.leftAt != nil)
+
+        viewModel.leftAt = ContinuousClock.now - .seconds(3600)
+        viewModel.onScenePhase(.active, isMenuBar: true)
+        #expect(viewModel.isUnlocking)
     }
 
     @Test

@@ -1,5 +1,9 @@
 use serde::Deserialize;
 
+use super::format::{Formats, format_name};
+use super::params::ParamsPattern;
+use super::refusal::Refusal;
+
 #[derive(Debug, Default, Clone, Deserialize)]
 #[serde(transparent)]
 pub struct PathAllowlist(Vec<PathRule>);
@@ -9,8 +13,8 @@ impl PathAllowlist {
         self.0.is_empty()
     }
 
-    pub fn allows(&self, method: &str, path: &str) -> bool {
-        self.is_empty() || self.0.iter().any(|rule| rule.matches(method, path))
+    pub fn allows(&self, method: &str, path: &str, query: Option<&str>, body: &[u8]) -> bool {
+        self.is_empty() || self.0.iter().any(|rule| rule.check(method, path, query, body, Formats::none()).is_ok())
     }
 }
 
@@ -18,26 +22,60 @@ impl PathAllowlist {
 pub struct PathRule {
     pub path: String,
     pub method: String,
+    #[serde(default)]
+    pub params: Option<ParamsPattern>,
 }
 
 impl PathRule {
-    pub fn matches(&self, method: &str, path: &str) -> bool {
-        if method != self.method {
-            return false;
+    pub fn check(&self, method: &str, path: &str, query: Option<&str>, body: &[u8], formats: &Formats) -> Result<(), Refusal> {
+        match path_match(&self.path, path, formats) {
+            PathMatch::Full if method == self.method => self.params.as_ref().map_or(Ok(()), |params| params.check_request(query, body, formats).map_err(Refusal::Request)),
+            PathMatch::Full => Err(Refusal::HttpMethod(method.to_string())),
+            PathMatch::Shape if method == self.method => Err(Refusal::PathFormat(self.path.clone())),
+            PathMatch::Shape | PathMatch::Mismatch => Err(Refusal::Path),
         }
-        path_matches(&self.path, path)
     }
 }
 
-pub(crate) fn path_matches(pattern: &str, path: &str) -> bool {
-    match pattern.strip_suffix("/**") {
-        Some(prefix) => path.strip_prefix(prefix).is_some_and(|rest| rest.starts_with('/')),
-        None => path == pattern,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PathMatch {
+    Full,
+    Shape,
+    Mismatch,
+}
+
+pub(crate) fn path_matches(pattern: &str, path: &str, formats: &Formats) -> bool {
+    path_match(pattern, path, formats) == PathMatch::Full
+}
+
+fn path_match(pattern: &str, path: &str, formats: &Formats) -> PathMatch {
+    let (pattern, nested) = match pattern.strip_suffix("/**") {
+        Some(prefix) => (prefix, true),
+        None => (pattern, false),
+    };
+    let expected: Vec<&str> = pattern.split('/').collect();
+    let segments: Vec<&str> = path.split('/').collect();
+    let length_matches = if nested { segments.len() > expected.len() } else { segments.len() == expected.len() };
+    if !length_matches {
+        return PathMatch::Mismatch;
     }
+    expected
+        .iter()
+        .zip(&segments)
+        .try_fold(PathMatch::Full, |result, (expected, segment)| match format_name(expected) {
+            None if expected != segment => None,
+            Some(name) if !formats.matches(name, segment) => Some(PathMatch::Shape),
+            _ => Some(result),
+        })
+        .unwrap_or(PathMatch::Mismatch)
+}
+
+pub(crate) fn split_query(path: &str) -> (&str, Option<&str>) {
+    path.split_once('?').map_or((path, None), |(path, query)| (path, Some(query)))
 }
 
 pub(crate) fn path_without_query(path: &str) -> &str {
-    path.split_once('?').map_or(path, |(path, _)| path)
+    split_query(path).0
 }
 
 #[cfg(test)]
@@ -50,30 +88,30 @@ mod tests {
     fn test_allows_exact_path_and_method() {
         let allowlist = PathAllowlist::mock();
 
-        assert!(allowlist.allows("POST", "/quote/v2"));
-        assert!(allowlist.allows("GET", "/chains"));
-        assert!(!allowlist.allows("GET", "/quote/v2"));
-        assert!(!allowlist.allows("POST", "/chains"));
-        assert!(!allowlist.allows("GET", "/execute"));
+        assert!(allowlist.allows("POST", "/quote/v2", None, b""));
+        assert!(allowlist.allows("GET", "/chains", None, b""));
+        assert!(!allowlist.allows("GET", "/quote/v2", None, b""));
+        assert!(!allowlist.allows("POST", "/chains", None, b""));
+        assert!(!allowlist.allows("GET", "/execute", None, b""));
     }
 
     #[test]
     fn test_denies_path_prefix_without_wildcard() {
         let allowlist = PathAllowlist::mock();
 
-        assert!(!allowlist.allows("GET", "/chains/"));
-        assert!(!allowlist.allows("GET", "/chains/1"));
-        assert!(!allowlist.allows("GET", "//chains"));
+        assert!(!allowlist.allows("GET", "/chains/", None, b""));
+        assert!(!allowlist.allows("GET", "/chains/1", None, b""));
+        assert!(!allowlist.allows("GET", "//chains", None, b""));
     }
 
     #[test]
     fn test_allows_wildcard_suffix() {
         let allowlist = PathAllowlist::mock();
 
-        assert!(allowlist.allows("GET", "/api/v2/address/bc1qtest"));
-        assert!(allowlist.allows("GET", "/api/v2/address/bc1qtest/utxo"));
-        assert!(!allowlist.allows("GET", "/api/v2/address"));
-        assert!(!allowlist.allows("GET", "/api/v2/addressbook/1"));
+        assert!(allowlist.allows("GET", "/api/v2/address/bc1qtest", None, b""));
+        assert!(allowlist.allows("GET", "/api/v2/address/bc1qtest/utxo", None, b""));
+        assert!(!allowlist.allows("GET", "/api/v2/address", None, b""));
+        assert!(!allowlist.allows("GET", "/api/v2/addressbook/1", None, b""));
     }
 
     #[test]
@@ -81,7 +119,7 @@ mod tests {
         let allowlist = PathAllowlist::default();
 
         assert!(allowlist.is_empty());
-        assert!(allowlist.allows("DELETE", "/anything"));
+        assert!(allowlist.allows("DELETE", "/anything", None, b""));
     }
 
     #[test]
@@ -95,7 +133,61 @@ mod tests {
         let input = "allowlist:\n  - path: /chains\n    method: GET\n";
         let wrapper = Config::builder().add_source(File::from_str(input, FileFormat::Yaml)).build().unwrap().try_deserialize::<Wrapper>().unwrap();
 
-        assert!(wrapper.allowlist.allows("GET", "/chains"));
-        assert!(!wrapper.allowlist.allows("GET", "/other"));
+        assert!(wrapper.allowlist.allows("GET", "/chains", None, b""));
+        assert!(!wrapper.allowlist.allows("GET", "/other", None, b""));
+    }
+
+    fn allowlist(yaml: &str) -> PathAllowlist {
+        #[derive(Deserialize)]
+        struct Wrapper {
+            allowlist: PathAllowlist,
+        }
+
+        Config::builder().add_source(File::from_str(yaml, FileFormat::Yaml)).build().unwrap().try_deserialize::<Wrapper>().unwrap().allowlist
+    }
+
+    #[test]
+    fn test_empty_params_allow_no_parameters() {
+        let allowlist = allowlist("allowlist:\n  - path: /wallet/getblock\n    method: GET\n    params: {}\n");
+
+        assert!(allowlist.allows("GET", "/wallet/getblock", None, b""));
+        assert!(allowlist.allows("GET", "/wallet/getblock", Some(""), b"  "));
+        assert!(!allowlist.allows("GET", "/wallet/getblock", Some("id_or_num=88367013&detail=true"), b""));
+        assert!(!allowlist.allows("GET", "/wallet/getblock", Some("detail=false"), b""));
+        assert!(!allowlist.allows("GET", "/wallet/getblock", None, br#"{"detail":true}"#));
+    }
+
+    #[test]
+    fn test_params_limit_names_and_values() {
+        let allowlist = allowlist("allowlist:\n  - path: /wallet/getblock\n    method: POST\n    params:\n      id_or_num: \"*\"\n      detail: false\n");
+
+        assert!(allowlist.allows("POST", "/wallet/getblock", None, br#"{"id_or_num":"88367013","detail":false}"#));
+        assert!(allowlist.allows("POST", "/wallet/getblock", Some("id_or_num=88367013&detail=false"), b""));
+        assert!(allowlist.allows("POST", "/wallet/getblock", None, br#"{"id_or_num":"88367013"}"#));
+        assert!(!allowlist.allows("POST", "/wallet/getblock", None, br#"{"id_or_num":"88367013","detail":true}"#));
+        assert!(!allowlist.allows("POST", "/wallet/getblock", Some("detail=true"), b""));
+        assert!(!allowlist.allows("POST", "/wallet/getblock", None, br#"{"visible":true}"#));
+        assert!(!allowlist.allows("POST", "/wallet/getblock", None, b"[1]"));
+        assert!(!allowlist.allows("POST", "/wallet/getblock", None, b"not json"));
+    }
+
+    #[test]
+    fn test_format_segments_match_one_segment_each() {
+        let formats: Formats = serde_json::from_value(serde_json::json!({ "hash": { "chars": "hex", "length": 64 } })).unwrap();
+        let id = "98dd4d9a586620f84e8066f1b015d663f9c0c94c4e0e02377840c3e6d43e2ad3";
+
+        assert!(path_matches("/api/v2/tx/{hash}", &format!("/api/v2/tx/{id}"), &formats));
+        assert!(!path_matches("/api/v2/tx/{hash}", "/api/v2/tx/mvp-bitcoin-4E84D2BC-2ADF-4AAA-8DDD-69B959EF9551", &formats));
+        assert!(!path_matches("/api/v2/tx/{hash}", &format!("/api/v2/tx/{id}/extra"), &formats));
+        assert!(!path_matches("/api/v2/tx/{hash}", &format!("/api/v2/tx/{id}"), Formats::none()));
+        assert!(path_matches("/api/v2/tx/{hash}/**", &format!("/api/v2/tx/{id}/extra"), &formats));
+        assert!(!path_matches("/api/v2/tx/{hash}/**", &format!("/api/v2/tx/{id}"), &formats));
+    }
+
+    #[test]
+    fn test_rule_without_params_allows_any_parameters() {
+        let allowlist = allowlist("allowlist:\n  - path: /wallet/getblock\n    method: GET\n");
+
+        assert!(allowlist.allows("GET", "/wallet/getblock", Some("id_or_num=88367013&detail=true"), b"not json"));
     }
 }

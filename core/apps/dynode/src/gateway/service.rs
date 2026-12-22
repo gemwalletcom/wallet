@@ -14,7 +14,7 @@ use super::endpoint::Endpoint;
 use super::proxy::{OutboundProxy, build_client};
 use super::route::{MatchError, Route, match_route};
 use crate::BoxError;
-use crate::cache::RequestCache;
+use crate::cache::{CacheStatus, RequestCache};
 use crate::config::RoutesConfig;
 use crate::metrics::Metrics;
 use crate::proxy::{ProxyResponse, header_user_agent, transport};
@@ -79,7 +79,7 @@ impl Gateway {
     }
 
     pub(crate) async fn forward(&self, method: Method, uri: &str, headers: &HeaderMap, body: Bytes) -> Result<ProxyResponse, ErrorBody> {
-        let route_match = match match_route(&self.routes, &method, uri) {
+        let route_match = match match_route(&self.routes, &method, uri, &body) {
             Ok(route_match) => route_match,
             Err(error) => {
                 let (status, reason, message) = match error {
@@ -103,14 +103,14 @@ impl Gateway {
         if let Some(key) = &cache_key {
             if let Some(response) = self.cache.get_provider(&route.group, &route.service, key) {
                 self.metrics.record_cache_hit(source, group, &route.service, &path);
-                self.metrics.record_response(source, group, &route.service, &path, response.status);
+                self.metrics.record_response(source, group, &route.service, &path, response.status, response.cache_status());
                 return Ok(response);
             }
             self.metrics.record_cache_miss(source, group, &route.service, &path);
         }
         let mut candidates = self.available_endpoints(route, &path).await.map_err(|failure| {
             access.unavailable(failure.status, failure.reason);
-            self.metrics.record_response(source, group, &route.service, &path, failure.status);
+            self.metrics.record_response(source, group, &route.service, &path, failure.status, CacheStatus::Miss);
             ErrorBody::new(upstream_status(failure.status), "no endpoint is available")
         })?;
         route.prioritize_endpoints(&mut candidates).map_err(|error| ErrorBody::new(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
@@ -132,7 +132,7 @@ impl Gateway {
                 Ok(target) => target,
                 Err(error) => {
                     access.response(&endpoint.name, host, StatusCode::BAD_REQUEST.as_u16());
-                    self.metrics.record_response(source, group, &route.service, &path, StatusCode::BAD_REQUEST.as_u16());
+                    self.metrics.record_response(source, group, &route.service, &path, StatusCode::BAD_REQUEST.as_u16(), CacheStatus::Miss);
                     return Err(ErrorBody::new(StatusCode::BAD_REQUEST, error.to_string()));
                 }
             };
@@ -147,7 +147,7 @@ impl Gateway {
                 Ok((mut response, retry_after)) => {
                     let cacheable = cacheable_response(&response);
                     response.headers = transport::filter_headers(&response.headers, &route.forward_headers);
-                    self.metrics.record_upstream_latency(source, group, &route.service, &endpoint.name, response.status, started.elapsed());
+                    self.metrics.record_upstream_latency(source, group, &route.service, &endpoint.name, &path, response.status, started.elapsed());
                     self.metrics.record_request(source, group, &route.service, &endpoint.name, &path, response.status);
                     if route.should_retry(response.status) {
                         self.start_cooldown(route, endpoint_index, &path, Failure { status: response.status, reason: "cooldown" }, retry_after).await;
@@ -157,7 +157,7 @@ impl Gateway {
                         continue;
                     }
                     access.response(&endpoint.name, host, response.status);
-                    self.metrics.record_response(source, group, &route.service, &path, response.status);
+                    self.metrics.record_response(source, group, &route.service, &path, response.status, CacheStatus::Miss);
                     if cacheable && let (Some(ttl), Some(key)) = (cache_ttl, cache_key) {
                         self.cache.set_provider(&route.group, &route.service, key, response.clone(), ttl);
                     }
@@ -165,7 +165,7 @@ impl Gateway {
                 }
                 Err(reason) => {
                     self.metrics.record_request(source, group, &route.service, &endpoint.name, &path, StatusCode::BAD_GATEWAY.as_u16());
-                    self.metrics.record_upstream_latency(source, group, &route.service, &endpoint.name, StatusCode::BAD_GATEWAY.as_u16(), started.elapsed());
+                    self.metrics.record_upstream_latency(source, group, &route.service, &endpoint.name, &path, StatusCode::BAD_GATEWAY.as_u16(), started.elapsed());
                     access.upstream_failed(&endpoint.name, host, reason);
                     self.start_cooldown(
                         route,
@@ -186,7 +186,7 @@ impl Gateway {
         if let Some((response, endpoint_index)) = last_response {
             let endpoint = &route.endpoints[endpoint_index];
             access.response(&endpoint.name, &endpoint.host, response.status);
-            self.metrics.record_response(source, group, &route.service, &path, response.status);
+            self.metrics.record_response(source, group, &route.service, &path, response.status, CacheStatus::Miss);
             return Ok(response);
         }
         let failure = self.available_endpoints(route, &path).await.err().unwrap_or(Failure {
@@ -194,7 +194,7 @@ impl Gateway {
             reason: "upstream",
         });
         access.unavailable(failure.status, failure.reason);
-        self.metrics.record_response(source, group, &route.service, &path, failure.status);
+        self.metrics.record_response(source, group, &route.service, &path, failure.status, CacheStatus::Miss);
         Err(ErrorBody::new(upstream_status(failure.status), "all upstream requests failed"))
     }
 

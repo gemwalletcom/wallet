@@ -19,7 +19,7 @@ const FAST_MCTP_PAYLOAD_TYPE_ORDER: u8 = 3;
 
 fn referrer_bytes(route: &MayanFastMctpQuote) -> Result<[u8; 32], SwapperError> {
     let Some(address) = route.destination_referrer_address()? else {
-        return native_address_to_bytes32(SYSTEM_PROGRAM_ID, wormhole_chain_id(WormholeChain::Solana.name())?);
+        return native_address_to_bytes32(SYSTEM_PROGRAM_ID, wormhole_chain_id(WormholeChain::Solana.as_ref())?);
     };
     native_address_to_bytes32(&address, wormhole_chain_id(&route.to_chain)?)
 }
@@ -46,10 +46,10 @@ fn circle_max_fee64(route: &MayanFastMctpQuote) -> Result<&str, SwapperError> {
 
 fn token_out(route: &MayanFastMctpQuote) -> Result<[u8; 32], SwapperError> {
     if route.to_token.contract == EVM_ZERO_ADDRESS {
-        return native_address_to_bytes32(SYSTEM_PROGRAM_ID, wormhole_chain_id(WormholeChain::Solana.name())?);
+        return native_address_to_bytes32(SYSTEM_PROGRAM_ID, wormhole_chain_id(WormholeChain::Solana.as_ref())?);
     }
-    if route.to_chain == WormholeChain::Sui.name() {
-        return token_address_to_bytes32(route.to_token.currency_id.as_deref().ok_or(SwapperError::InvalidRoute)?, WormholeChain::Sui.name());
+    if route.to_chain == WormholeChain::Sui.as_ref() {
+        return token_address_to_bytes32(route.to_token.currency_id.as_deref().ok_or(SwapperError::InvalidRoute)?, WormholeChain::Sui.as_ref());
     }
     native_address_to_bytes32(&route.to_token.contract, route.to_token.w_chain_id)
 }
@@ -74,7 +74,7 @@ mod tests {
         let route = MayanFastMctpQuote::mock_evm_to_sui();
         assert_eq!(
             referrer_bytes(&route).unwrap(),
-            native_address_to_bytes32(&default_referral_address(Chain::Sui), wormhole_chain_id(WormholeChain::Sui.name()).unwrap()).unwrap()
+            native_address_to_bytes32(&default_referral_address(Chain::Sui), wormhole_chain_id(WormholeChain::Sui.as_ref()).unwrap()).unwrap()
         );
     }
 }

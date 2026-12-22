@@ -24,7 +24,7 @@ pub use self::chain_stake::StakeChain;
 pub mod chain_type;
 pub use self::chain_type::ChainType;
 pub mod chain_transaction_timeout;
-pub use self::chain_transaction_timeout::{chain_nonce_hold, chain_transaction_timeout, swap_transaction_timeout};
+pub use self::chain_transaction_timeout::{chain_nonce_hold, chain_transaction_expiry, chain_transaction_timeout, swap_transaction_timeout};
 pub mod chain_evm;
 pub use self::chain_evm::{EVMChain, EvmNativeCurrency};
 pub mod chain_aptos;
@@ -219,6 +219,8 @@ pub mod validator;
 pub use self::validator::StakeValidator;
 pub mod solana_nft;
 pub use self::solana_nft::SolanaNftStandard;
+pub mod solana_rent;
+pub use self::solana_rent::SOLANA_MINIMUM_ACCOUNT_BALANCE;
 pub mod solana_token_program;
 pub use self::solana_token_program::SolanaTokenProgramId;
 pub mod fee;
@@ -340,7 +342,7 @@ pub mod notification;
 pub use self::notification::InAppNotification;
 pub mod simulation;
 pub use self::simulation::{
-    SimulationBalanceChange, SimulationHeader, SimulationInput, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadFieldType, SimulationResult, SimulationSeverity, SimulationWarning,
+    SimulationBalanceChange, SimulationHeader, SimulationInput, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadValue, SimulationResult, SimulationSeverity, SimulationWarning,
     SimulationWarningApproval, SimulationWarningType, promote_single_secondary_payload_field,
 };
 pub mod ip_usage_type;

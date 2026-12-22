@@ -1,0 +1,12 @@
+{
+  "jsonrpc": "2.0",
+  "error": {
+    "code": -32002,
+    "message": "Transaction simulation failed",
+    "data": {
+      "err": "BlockhashNotFound",
+      "logs": []
+    }
+  },
+  "id": 1
+}

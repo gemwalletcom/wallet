@@ -1,0 +1,2 @@
+SWIFT_OPTIMIZATION_LEVEL = -Osize
+OTHER_SWIFT_FLAGS = $(inherited) -driver-batch-count 16

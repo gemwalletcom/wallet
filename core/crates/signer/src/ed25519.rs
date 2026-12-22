@@ -5,11 +5,13 @@ use primitives::SignerError;
 
 /// Byte value representing the Ed25519 scheme in on-chain serialization formats.
 pub const ED25519_KEY_TYPE: u8 = 0;
+pub const ED25519_PUBLIC_KEY_LENGTH: usize = ed25519_dalek::PUBLIC_KEY_LENGTH;
+pub const ED25519_SIGNATURE_LENGTH: usize = ed25519_dalek::SIGNATURE_LENGTH;
 
 #[derive(Debug)]
 pub struct Ed25519KeyPair {
     signing_key: SigningKey,
-    pub public_key_bytes: [u8; ed25519_dalek::PUBLIC_KEY_LENGTH],
+    pub public_key_bytes: [u8; ED25519_PUBLIC_KEY_LENGTH],
 }
 
 impl Ed25519KeyPair {
@@ -22,7 +24,7 @@ impl Ed25519KeyPair {
         })
     }
 
-    pub fn sign(&self, digest: &[u8]) -> [u8; ed25519_dalek::SIGNATURE_LENGTH] {
+    pub fn sign(&self, digest: &[u8]) -> [u8; ED25519_SIGNATURE_LENGTH] {
         self.signing_key.sign(digest).to_bytes()
     }
 }

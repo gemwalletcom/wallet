@@ -131,6 +131,8 @@ buy_title = Nunua %@
 buy_providers_title = Watoa huduma
 buy_rate = Kiwango
 buy_no_results = Hakuna nukuu zinazopatikana
+buy_no_quotes_description = Hakuna mtoa huduma aliye na nukuu kwa kiasi hiki. Jaribu kiasi au mali nyingine.
+buy_region_unavailable_description = Kipengele hiki hakipatikani katika eneo lako.
 
 # Transfer
 
@@ -227,6 +229,7 @@ errors_invalid_request = Ombi hili si sahihi na haliwezi kukamilika.
 errors_invalid_url = URL batili
 errors_error_occurred = Hitilafu imetokea!
 errors_invalid_network_id = Kitambulisho batili cha Mtandao
+errors_node_out_of_sync = Nodi iko nyuma ya mtandao na inaweza kuonyesha data isiyo sahihi
 errors_error = Hitilafu
 errors_cancelled = Imeghairiwa
 errors_connections_user_cancelled = Mtumiaji ameghairi
@@ -612,6 +615,7 @@ info_perpetual_liquidation_price_description = Bei ya kufilisi ni kiwango cha be
 info_perpetual_open_interest_title = Riba Wazi
 info_perpetual_open_interest_description = Riba ya wazi inawakilisha jumla ya thamani ya kandarasi zote za kudumu ambazo hazijatatuliwa. Inatoa maarifa juu ya shughuli za soko na ukwasi.
 info_no_quote_description = Haikuweza kurejesha nukuu kwa jozi ya tokeni iliyochaguliwa, labda kwa sababu ya kiasi kidogo, ukosefu wa ukwasi, au vikwazo vya kiufundi.
+info_fiat_no_quotes_description = Hakuna mtoa huduma aliyeweza kutoa nukuu kwa mali na kiasi hiki. Kila mtoa huduma ana vikomo vyake kulingana na mali, kiasi, nchi na njia ya malipo. Jaribu kiasi au mali nyingine, au angalia tena baadaye.
 info_stake_reserved_title = Imehifadhiwa kwa Ada ya Mtandao
 info_stake_reserved_description = Kiasi kidogo husalia kwenye mkoba wako ili kulipia ada za shughuli kama vile kuondoa hisa au kudai zawadi.
 info_stake_apr_description = Kiwango cha Asilimia cha Mwaka (APR) ni kiwango cha tuzo cha kila mwaka cha kuweka sarafu yako ya cryptocurrency.
@@ -796,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Hii inampa mtumiaji uw
 simulation_warning_externally_owned_spender_description = Idhini hii inaruhusu anwani ya kawaida ya pochi (EOA) kutumia mali zako. Thibitisha tu ikiwa unaiamini anwani hii.
 simulation_warning_nft_collection_approval_title = Ufikiaji kamili wa ukusanyaji wa NFT umeombwa
 simulation_warning_unlimited_token_approval_title = Idhini ya tokeni isiyo na kikomo
+simulation_warning_account_control_change_title = Mabadiliko ya udhibiti wa akaunti
+simulation_warning_account_control_change_description = Muamala huu unabadilisha nani anaweza kudhibiti akaunti yako, kwa hivyo hauwezi kuthibitishwa.
 
 # Application
 

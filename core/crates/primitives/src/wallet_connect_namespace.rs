@@ -45,12 +45,11 @@ impl WalletConnectCAIP2 {
 
     pub fn get_reference(chain: Chain) -> Option<String> {
         match chain.chain_type() {
-            ChainType::Ethereum => Some(chain.network_id().to_string()),
+            ChainType::Ethereum | ChainType::Ton => Some(chain.network_id().to_string()),
             ChainType::Solana => Some(chain.network_id().chars().take(32).collect()),
             ChainType::Cosmos => Self::get_namespace(chain).map(|namespace| format!("{}:{}", namespace, chain.network_id())),
             ChainType::Algorand => Some("wGHE2Pwdvd7S12BL5FaOP20EGYesN73k".to_string()),
             ChainType::Sui => Some("mainnet".to_string()),
-            ChainType::Ton => Some("-239".to_string()),
             ChainType::Tron => chain.network_id_value().map(|value| value.to_string()),
             ChainType::Bitcoin | ChainType::Aptos | ChainType::Xrp | ChainType::Near | ChainType::Stellar | ChainType::Polkadot | ChainType::Cardano | ChainType::HyperCore => None,
         }

@@ -1,0 +1,37 @@
+use std::error::Error;
+use std::sync::Arc;
+
+use cacher::CacherClient;
+use config_keys::ConfigKey;
+use streamer::StreamProducer;
+
+use super::repository::{PostgresRepository, Repository};
+use super::{DeviceStreamClient, DevicesClient, WalletConfigurationClient, WalletsClient};
+use crate::Services;
+
+impl Services {
+    pub fn devices(&self) -> DevicesClient {
+        DevicesClient::new(self.devices_repository(), self.pusher())
+    }
+
+    pub fn wallets(&self, stream_producer: StreamProducer) -> WalletsClient {
+        WalletsClient::new(self.devices_repository(), Arc::new(stream_producer), self.config())
+    }
+
+    pub fn wallet_configuration(&self, cacher: CacherClient, user_agent: &str) -> WalletConfigurationClient {
+        WalletConfigurationClient::new(self.devices_repository(), self.chain_providers(user_agent), cacher)
+    }
+
+    pub async fn device_stream(&self, cacher: CacherClient) -> Result<DeviceStreamClient, Box<dyn Error + Send + Sync>> {
+        let config = self.config();
+        Ok(DeviceStreamClient::new(
+            cacher,
+            config.get_duration(ConfigKey::DeviceStreamRetention).await?,
+            config.get_usize(ConfigKey::DeviceStreamHistoryLimit).await?,
+        ))
+    }
+
+    pub(crate) fn devices_repository(&self) -> Arc<dyn Repository> {
+        Arc::new(PostgresRepository::new(self.database()))
+    }
+}

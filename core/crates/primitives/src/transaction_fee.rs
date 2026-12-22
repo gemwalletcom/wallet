@@ -8,6 +8,16 @@ use strum::{AsRefStr, Display, EnumString};
 #[derive(Debug, Clone, Serialize, Deserialize, AsRefStr, Display, EnumString, PartialEq, Eq, Hash)]
 pub enum FeeOption {
     TokenAccountCreation,
+    Reserve,
+}
+
+impl FeeOption {
+    pub fn adds_to_fee(&self) -> bool {
+        match self {
+            Self::TokenAccountCreation => true,
+            Self::Reserve => false,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -31,18 +41,19 @@ impl TransactionFee {
     }
 
     pub fn new_from_fee_with_option(fee: BigInt, option: FeeOption, option_value: BigInt, fee_asset: AssetId) -> Self {
+        let options = HashMap::from([(option, option_value)]);
         Self {
-            fee: fee.clone() + option_value.clone(),
+            fee: &fee + options_fee(&options),
             gas_price_type: GasPriceType::regular(fee),
             gas_limit: BigInt::from(0),
-            options: HashMap::from([(option, option_value)]),
+            options,
             fee_asset,
         }
     }
 
     pub fn new_gas_price_type(gas_price_type: GasPriceType, base_fee: BigInt, gas_limit: BigInt, options: HashMap<FeeOption, BigInt>, fee_asset: AssetId) -> Self {
         Self {
-            fee: base_fee + options.values().sum::<BigInt>(),
+            fee: base_fee + options_fee(&options),
             gas_price_type,
             gas_limit,
             options,
@@ -62,6 +73,14 @@ impl TransactionFee {
             options: HashMap::new(),
             fee_asset,
         }
+    }
+
+    pub fn options_fee(&self) -> BigInt {
+        options_fee(&self.options)
+    }
+
+    pub fn reserve(&self) -> BigInt {
+        self.options.get(&FeeOption::Reserve).cloned().unwrap_or_default()
     }
 
     pub fn fee(&self) -> Result<u64, SignerError> {
@@ -89,6 +108,10 @@ impl TransactionFee {
     pub fn unit_price_u64(&self) -> Result<u64, SignerError> {
         self.gas_price_type.unit_price_u64()
     }
+}
+
+fn options_fee(options: &HashMap<FeeOption, BigInt>) -> BigInt {
+    options.iter().filter(|(option, _)| option.adds_to_fee()).map(|(_, value)| value).sum()
 }
 
 #[cfg(test)]
@@ -125,6 +148,16 @@ mod tests {
 
         let fee = TransactionFee::new_gas_price_type(GasPriceType::eip1559(BigInt::from(300), BigInt::from(10)), BigInt::from(60000), BigInt::from(200), HashMap::new(), Asset::mock_eth().id);
         assert_eq!(fee.gas_price_type.priority_fee(), BigInt::from(10));
+    }
+
+    #[test]
+    fn test_reserve_stays_out_of_the_fee() {
+        let options = HashMap::from([(FeeOption::TokenAccountCreation, BigInt::from(2_000)), (FeeOption::Reserve, BigInt::from(754_475))]);
+        let fee = TransactionFee::new_gas_price_type(GasPriceType::regular(BigInt::from(10_000)), BigInt::from(10_000), BigInt::from(1), options, Asset::mock_sol().id);
+
+        assert_eq!(fee.fee, BigInt::from(12_000));
+        assert_eq!(fee.options_fee(), BigInt::from(2_000));
+        assert_eq!(fee.reserve(), BigInt::from(754_475));
     }
 
     #[test]

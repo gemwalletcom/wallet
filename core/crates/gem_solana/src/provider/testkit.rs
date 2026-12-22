@@ -17,3 +17,14 @@ pub fn create_solana_test_client() -> SolanaProvider<ReqwestClient> {
     let settings = get_test_settings();
     SolanaProvider::new(SolanaClient::new(JsonRpcClient::new(ReqwestClient::new_test_client(settings.chains.solana.url))))
 }
+
+#[cfg(all(test, feature = "rpc"))]
+pub fn map_reverted_transaction(transaction: crate::models::SingleTransaction) -> Option<primitives::Transaction> {
+    use crate::models::BlockTransaction;
+
+    let mut meta = transaction.meta;
+    meta.err = Some(serde_json::json!({ "InstructionError": [0, { "Custom": 1 }] }));
+    meta.post_balances.clone_from(&meta.pre_balances);
+    meta.post_token_balances.clone_from(&meta.pre_token_balances);
+    super::transaction_mapper::map_transaction(&BlockTransaction { meta, transaction: transaction.transaction }, transaction.block_time, transaction.slot)
+}

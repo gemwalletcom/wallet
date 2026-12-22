@@ -34,7 +34,7 @@ pub async fn get_fiat_quotes(
         quote_type: quote_type.0,
         amount: query.amount,
         currency: query.currency.0.as_ref().to_string(),
-        provider_id: query.provider_id.map(|provider| provider.0.id().to_string()),
+        provider_id: query.provider_id.map(|provider| provider.0.as_ref().to_string()),
         ip_address: query.ip_address.unwrap_or_else(|| ip.to_string()),
     };
     Ok(client.get_quotes(quote_request).await?.into())

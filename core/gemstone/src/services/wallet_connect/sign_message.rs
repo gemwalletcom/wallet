@@ -10,7 +10,7 @@ use crate::models::copy::address_copy;
 use crate::models::list::{GemGroup, GemListRow, GemListRowTitle};
 use crate::services::assets::rules::asset_text;
 use crate::services::confirm::GemSimulationValue;
-use crate::services::error::GemServiceError;
+use crate::services::error::{GemServiceError, required_account};
 use crate::services::explorer::GemExplorerService;
 use crate::services::localization::GemLocalizedText;
 use crate::services::name::GemNameService;
@@ -59,9 +59,10 @@ impl GemSignMessageService {
         Self { names, explorer, keystore, password }
     }
 
-    pub async fn sign(&self, wallet_id: WalletId, message: SignMessage) -> Result<String, GemServiceError> {
+    pub async fn sign(&self, wallet: Wallet, message: SignMessage) -> Result<String, GemServiceError> {
+        let account = required_account(&wallet, message.chain)?;
         let password = decode_password(&self.password.get_password(false)?);
-        Ok(MessageSigner::new(message).sign_with_keystore(self.keystore.clone(), keystore_id_for_wallet(wallet_id.id()), password)?)
+        Ok(MessageSigner::new(message).sign_with_keystore(self.keystore.clone(), keystore_id_for_wallet(wallet.id.id()), &account, password)?)
     }
 
     pub fn preview(&self, request: GemWalletConnectMessageRequest) -> GemSignMessagePreview {

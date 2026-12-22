@@ -126,7 +126,6 @@ enum Type {
     U8,
     U16,
     U32,
-    F32,
     F64,
 }
 
@@ -167,9 +166,8 @@ impl Type {
                     "i8" => Self::I8,
                     "i16" => Self::I16,
                     "i32" => Self::I32,
-                    "f32" => Self::F32,
                     "f64" => Self::F64,
-                    unsupported @ ("i64" | "usize" | "isize") => return Err(format!("{unsupported} is not supported")),
+                    unsupported @ ("f32" | "i64" | "usize" | "isize") => return Err(format!("{unsupported} is not supported")),
                     name => Self::Named(name.to_string(), parameters),
                 })
             }
@@ -216,7 +214,6 @@ impl Type {
             Self::U8 => "UInt8".into(),
             Self::U16 => "UInt16".into(),
             Self::U32 => "UInt32".into(),
-            Self::F32 => "Float".into(),
             Self::F64 => "Double".into(),
         }
     }
@@ -239,7 +236,6 @@ impl Type {
             Self::U8 => "UByte".into(),
             Self::U16 => "UShort".into(),
             Self::U32 => "UInt".into(),
-            Self::F32 => "Float".into(),
             Self::F64 => "Double".into(),
         }
     }

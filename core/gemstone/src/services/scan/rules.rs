@@ -35,11 +35,12 @@ pub fn transaction_payload(input: &TransactionPreloadInput, value: &BigInt) -> O
 }
 
 fn scan_target(input: &TransactionPreloadInput, value: &BigInt) -> ScanAddressTarget {
-    if let TransactionInputType::Swap { from_asset, swap_data, .. } = &input.input_type
+    if let TransactionInputType::Swap { from_asset, to_asset, swap_data } = &input.input_type
         && !swap_data.data.to.is_empty()
     {
+        let asset = if to_asset.chain() == from_asset.chain() { to_asset } else { from_asset };
         return ScanAddressTarget {
-            asset_id: from_asset.id.clone(),
+            asset_id: asset.id.clone(),
             address: swap_data.data.to.clone(),
         };
     }
@@ -85,7 +86,12 @@ pub enum SignMessageVerdict {
 
 pub fn sign_message_payload(chain: Chain, account_address: &str, simulation: &SimulationResult, domain: String) -> ScanTransactionPayload {
     let asset_id = simulation.header.as_ref().map(|header| header.asset_id.clone()).unwrap_or_else(|| chain.as_asset_id());
-    let spender = simulation.payload.iter().find(|field| field.kind == SimulationPayloadFieldKind::Spender).map(|field| field.value.clone());
+    let spender = simulation
+        .payload
+        .iter()
+        .find(|field| field.kind == SimulationPayloadFieldKind::Spender)
+        .and_then(|field| field.value.as_address())
+        .map(str::to_string);
     let transaction_type = match spender {
         Some(_) => TransactionType::TokenApproval,
         None => TransactionType::SmartContractCall,
@@ -140,7 +146,7 @@ mod tests {
         AccountDataType, ApplicationMetadata, Asset, ContractCallData, Delegation, DelegationValidator, EarnType, NFTAsset, PerpetualConfirmData, PerpetualDirection, PerpetualType, StakeType, SwapData, SwapQuoteData, TransactionType,
         TransferDataExtra,
     };
-    use primitives::{AssetId, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldType};
+    use primitives::{AssetId, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadValue};
 
     #[test]
     fn test_a_swap_scans_the_contract_that_receives_the_funds() {
@@ -164,6 +170,27 @@ mod tests {
         let target = transaction_payload(&swap, &BigInt::ZERO).unwrap().target;
         assert_eq!(target.address, "0xrouter", "the scan asks about the contract, not the address the user already owns");
         assert_eq!(target.asset_id, Asset::mock_eth().id, "the contract is on the chain the funds leave");
+
+        let same_chain = transaction_payload(
+            &TransactionPreloadInput {
+                input_type: TransactionInputType::Swap {
+                    from_asset: Asset::mock_eth(),
+                    to_asset: Asset::mock_erc20(),
+                    swap_data: SwapData {
+                        data: SwapQuoteData {
+                            to: "0xrouter".to_string(),
+                            ..SwapQuoteData::mock()
+                        },
+                        ..SwapData::mock()
+                    },
+                },
+                ..swap.clone()
+            },
+            &BigInt::ZERO,
+        )
+        .unwrap();
+        assert_eq!(same_chain.target.asset_id, Asset::mock_erc20().id, "the scan checks the token the user receives");
+        assert_eq!(same_chain.origin.asset_id, Asset::mock_eth().id, "and still the token the user pays");
 
         let without_contract = transaction_payload(
             &TransactionPreloadInput {
@@ -415,8 +442,7 @@ mod tests {
                 .map(|spender| {
                     vec![SimulationPayloadField::standard(
                         SimulationPayloadFieldKind::Spender,
-                        spender,
-                        SimulationPayloadFieldType::Address,
+                        SimulationPayloadValue::address(spender),
                         SimulationPayloadFieldDisplay::Primary,
                     )]
                 })

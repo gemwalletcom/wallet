@@ -1,8 +1,8 @@
 use model_derive::Model;
 use serde::{Deserialize, Serialize};
-use strum::{AsRefStr, EnumIter, EnumString};
+use strum::{AsRefStr, Display, EnumIter, EnumString};
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, AsRefStr, EnumIter, EnumString, Serialize, Deserialize, Model)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, AsRefStr, Display, EnumIter, EnumString, Serialize, Deserialize, Model)]
 #[model(swift = "Equatable, CaseIterable, Sendable")]
 #[strum(serialize_all = "UPPERCASE")]
 pub enum Currency {
@@ -130,11 +130,5 @@ impl Currency {
             Self::AMD => "🇦🇲",
             Self::MDL => "🇲🇩",
         }
-    }
-}
-
-impl std::fmt::Display for Currency {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{:?}", self)
     }
 }

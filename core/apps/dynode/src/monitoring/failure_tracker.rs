@@ -34,7 +34,7 @@ impl FailureTracker {
         }
 
         let rate_reached = self.failures >= config.failures && self.failures.saturating_mul(100) >= usize::from(config.rate).saturating_mul(self.requests);
-        if self.consecutive_failures < config.failures && !rate_reached {
+        if !failed || (self.consecutive_failures < config.failures && !rate_reached) {
             return false;
         }
         if self.last_triggered_at.is_some_and(|triggered_at| now.duration_since(triggered_at) < config.window) {

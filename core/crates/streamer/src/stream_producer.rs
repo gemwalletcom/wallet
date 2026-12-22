@@ -57,9 +57,8 @@ impl StreamProducer {
         })
     }
 
-    pub async fn from_connection(connection: &StreamConnection, max_queue_bytes: i64, shutdown: ShutdownReceiver) -> Result<Self, Box<dyn Error + Send + Sync>> {
+    pub async fn from_connection(connection: &StreamConnection, retry: Retry, max_queue_bytes: i64, shutdown: ShutdownReceiver) -> Result<Self, Box<dyn Error + Send + Sync>> {
         let channel = Self::configure_channel(connection.create_channel().await?).await?;
-        let retry = Retry::new(Duration::from_secs(1), Duration::from_secs(30));
         Ok(Self {
             url: connection.url().to_string(),
             connection_name: connection.name().to_string(),
@@ -109,14 +108,13 @@ impl StreamProducer {
         let mut attempt = 0;
 
         loop {
-            if *self.shutdown.borrow() {
-                return Err("shutdown during operation".into());
-            }
-
             let channel = self.channel().await?;
             match operation(channel).await {
                 Ok(value) => return Ok(value),
                 Err(error) => {
+                    if *self.shutdown.borrow() {
+                        return Err(error);
+                    }
                     attempt += 1;
                     info_with_fields!(
                         "rabbitmq producer retry",
@@ -129,7 +127,7 @@ impl StreamProducer {
                     let mut shutdown = self.shutdown.clone();
                     tokio::select! {
                         _ = tokio::time::sleep(delay) => {}
-                        _ = shutdown.changed() => return Err("shutdown during operation".into()),
+                        _ = shutdown.changed() => return Err(error),
                     }
                     delay = next_delay(delay, &self.retry);
                 }

@@ -3,6 +3,7 @@ use std::{fmt::Debug, sync::Arc};
 use gem_client::Client;
 use gem_crypto::random;
 use gem_solana::{AccountMeta, Instruction, Pubkey, SolanaAddress, anchor::global_discriminator, associated_token::get_associated_token_address_with_program_id, find_program_address, instructions::program_ids};
+use strum::IntoStaticStr;
 
 use super::redeem_relayer_fee;
 use crate::{
@@ -29,7 +30,8 @@ const MCTP_MODE_WITH_FEE: u8 = 1;
 const MCTP_MODE_LOCK_FEE: u8 = 2;
 const MCTP_MODE_SWAP: u8 = 3;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, IntoStaticStr)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 enum BridgeMode {
     WithFee,
     LockFee,
@@ -37,20 +39,13 @@ enum BridgeMode {
 
 impl BridgeMode {
     fn for_route(route: &MayanMctpQuote) -> Self {
-        if route.cheaper_chain.as_deref() == Some(WormholeChain::Solana.name()) { Self::LockFee } else { Self::WithFee }
+        if route.cheaper_chain.as_deref() == Some(WormholeChain::Solana.as_ref()) { Self::LockFee } else { Self::WithFee }
     }
 
     const fn ledger_mode(self) -> u8 {
         match self {
             Self::WithFee => MCTP_MODE_WITH_FEE,
             Self::LockFee => MCTP_MODE_LOCK_FEE,
-        }
-    }
-
-    const fn deposit_mode(self) -> &'static str {
-        match self {
-            Self::WithFee => "WITH_FEE",
-            Self::LockFee => "LOCK_FEE",
         }
     }
 }
@@ -71,7 +66,7 @@ struct MctpBuildContext {
 
 impl MctpBuildContext {
     fn new(quote: &Quote, route: &MayanMctpQuote) -> Result<Self, SwapperError> {
-        if route.to_chain == WormholeChain::Solana.name() {
+        if route.to_chain == WormholeChain::Solana.as_ref() {
             return Err(SwapperError::NotSupportedChain);
         }
 
@@ -159,7 +154,7 @@ where
     C: Client + Clone + Send + Sync + Debug + 'static,
 {
     let min_middle_amount = route.min_middle_amount.as_ref().ok_or(SwapperError::InvalidRoute)?;
-    let deposit_mode = if route.has_auction == Some(true) { "SWAP" } else { context.bridge_mode.deposit_mode() };
+    let deposit_mode = if route.has_auction == Some(true) { "SWAP" } else { context.bridge_mode.into() };
     let swap: SolanaClientSwap = client
         .get_swap_solana(GetSwapSolanaParams::new(
             route,
@@ -250,7 +245,7 @@ fn bridge_ledger_data(route: &MayanMctpQuote, context: &MctpBuildContext, amount
 }
 
 fn mctp_token_out(route: &MayanMctpQuote) -> Result<&str, SwapperError> {
-    if route.to_chain == WormholeChain::Sui.name() {
+    if route.to_chain == WormholeChain::Sui.as_ref() {
         return route.to_token.verified_address.as_deref().ok_or(SwapperError::InvalidRoute);
     }
     Ok(&route.to_token.contract)

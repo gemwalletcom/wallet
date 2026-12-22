@@ -22,6 +22,7 @@ import com.wallet.core.primitives.AssetData
 import com.wallet.core.primitives.AssetType
 import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.WalletId
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -46,10 +47,13 @@ import uniffi.gemstone.GemAssetAction
 import uniffi.gemstone.GemAssetFilter
 import uniffi.gemstone.GemAssetSelectionServiceInterface
 import uniffi.gemstone.GemAssetsFilterSession
+import uniffi.gemstone.GemLocalizedText
 import uniffi.gemstone.GemSelectAssetFlow
 import uniffi.gemstone.GemSelectAssetScope
 import uniffi.gemstone.GemSelectAssetType
 import uniffi.gemstone.GemSelectAssetWalletFlow
+import uniffi.gemstone.GemToast
+import uniffi.gemstone.GemToastIcon
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BaseSelectAssetViewModelTest {
@@ -172,6 +176,7 @@ class BaseSelectAssetViewModelTest {
         val service: GemAssetSelectionServiceInterface = mockk(relaxed = true) {
             every { flow(any()) } returns sendFlow()
             every { walletFlow(any(), any()) } answers { GemSelectAssetWalletFlow(flow = firstArg<GemSelectAssetType>().flow(), chains = emptyList(), showsAddToken = false, showsChainFilter = false, emptyState = mockGemEmptyState()) }
+            coEvery { setAssetPinned(any(), true) } returns GemToast(GemLocalizedText.Pinned(ethereum.name, true), GemToastIcon.PIN)
         }
         val model = viewModel(listOf(mockAssetData(asset = ethereum)), service = service)
         model.unpinned.first { it.isNotEmpty() }

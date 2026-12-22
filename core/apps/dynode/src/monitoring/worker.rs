@@ -7,6 +7,7 @@ use super::chain_monitor::ChainMonitor;
 use super::evaluator::NodeHealthEvaluator;
 use super::request_failure::RequestFailureSignal;
 use crate::config::{ChainConfig, MonitoringConfig, Url};
+use crate::failure_reason::FailureReason;
 use crate::metrics::Metrics;
 
 pub(crate) struct NodeMonitor {
@@ -28,9 +29,6 @@ impl NodeMonitor {
             };
             let chain = chain_config.chain;
             metrics.set_node_host_current(chain.as_ref(), &url.host());
-            if chain_config.urls.len() <= 1 {
-                continue;
-            }
 
             let interval = chain_config.monitoring_interval(&monitoring_config);
             let latency_threshold = chain_config.monitoring_latency(&monitoring_config);
@@ -50,9 +48,9 @@ impl NodeMonitor {
         }
     }
 
-    pub(crate) fn report(&self, chain: Chain, url: &Url, failed: bool) {
+    pub(crate) fn report(&self, chain: Chain, url: &Url, failure: Option<FailureReason>) {
         if let Some(signal) = self.signals.get(&chain) {
-            signal.report(url, failed);
+            signal.report(url, failure);
         }
     }
 }

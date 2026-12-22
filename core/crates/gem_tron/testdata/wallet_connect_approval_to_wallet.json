@@ -1,0 +1,28 @@
+{
+    "address": "TCawWDkXAGJmxX2t4PP2aZSxQc99agyNi8",
+    "transaction": {
+        "raw_data_hex": "0a029a192208cf574bfd9d2aaadf40e0e8fd8ba7345aae01081f12a9010a31747970652e676f6f676c65617069732e636f6d2f70726f746f636f6c2e54726967676572536d617274436f6e747261637412740a15411cb24a2e5f8b249bd5fbd9b50ecab6a55c05e1f6121541a614f803b6fd780986a42c78ec9c7f77e6ded13c2244095ea7b3000000000000000000000000a262104fbcea9ae5aaba8fe4f923e3651a45e888ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7088a3a28aa734900180a3c347",
+        "raw_data": {
+            "ref_block_bytes": "9a19",
+            "ref_block_hash": "cf574bfd9d2aaadf",
+            "expiration": 1797200508000,
+            "contract": [
+                {
+                    "parameter": {
+                        "value": {
+                            "owner_address": "411cb24a2e5f8b249bd5fbd9b50ecab6a55c05e1f6",
+                            "contract_address": "41a614f803b6fd780986a42c78ec9c7f77e6ded13c",
+                            "data": "095ea7b3000000000000000000000000a262104fbcea9ae5aaba8fe4f923e3651a45e888ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                        },
+                        "type_url": "type.googleapis.com/protocol.TriggerSmartContract"
+                    },
+                    "type": "TriggerSmartContract"
+                }
+            ],
+            "timestamp": 1797196910984,
+            "fee_limit": 150000000
+        },
+        "txID": "96fe4f6ba6840b9057609ff0d81b68dd0471420470d424a5a93ac0e9c5f9e7d9",
+        "visible": false
+    }
+}

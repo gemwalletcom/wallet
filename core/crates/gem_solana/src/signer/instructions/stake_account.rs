@@ -2,11 +2,10 @@ use gem_hash::sha2::sha256;
 use num_traits::ToPrimitive;
 use primitives::{FeeOption, SignerError, SignerInput};
 
-use crate::{AccountMeta, Instruction, Pubkey, STAKE_PROGRAM_ID, SYSTEM_PROGRAM_ID, SYSVAR_CLOCK_ID, SYSVAR_RENT_ID, instructions::stake};
+use crate::{AccountMeta, Instruction, Pubkey, STAKE_PROGRAM_ID, SYSTEM_PROGRAM_ID, SYSVAR_CLOCK_ID, SYSVAR_RENT_ID, constants::STAKE_ACCOUNT_SPACE, instructions::stake};
 
 const SYSVAR_STAKE_HISTORY_ID: &str = "SysvarStakeHistory1111111111111111111111111";
 const STAKE_CONFIG_ID: &str = "StakeConfig11111111111111111111111111111111";
-const DEFAULT_STAKE_ACCOUNT_SPACE: u64 = 200;
 const SYSTEM_CREATE_ACCOUNT_WITH_SEED: u32 = 3;
 
 pub(super) fn delegate_instructions(sender: Pubkey, validator: Pubkey, stake_account: Pubkey, seed: String, lamports: u64) -> Result<Vec<Instruction>, SignerError> {
@@ -103,7 +102,7 @@ fn create_with_seed_instruction(sender: Pubkey, stake_account: Pubkey, seed: Str
     data.extend_from_slice(&(seed.len() as u64).to_le_bytes());
     data.extend_from_slice(seed.as_bytes());
     data.extend_from_slice(&lamports.to_le_bytes());
-    data.extend_from_slice(&DEFAULT_STAKE_ACCOUNT_SPACE.to_le_bytes());
+    data.extend_from_slice(&STAKE_ACCOUNT_SPACE.to_le_bytes());
     data.extend_from_slice(stake_program.as_bytes());
 
     Ok(Instruction {

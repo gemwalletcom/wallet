@@ -23,6 +23,7 @@ import GemstoneServices
 import GemstoneServicesTestKit
 import InfoSheet
 import Localization
+import Observation
 import Primitives
 import PrimitivesComponents
 import PrimitivesTestKit
@@ -66,7 +67,7 @@ struct ConfirmTransferSceneViewModelTests {
         await model.load()
 
         #expect(model.isPresentingSheet == nil)
-        #expect(confirmation.requestedOptions.last?.assetId == Asset.mock(id: .mock(chain: .smartChain), name: "BNB", symbol: "BNB", decimals: 18).id)
+        #expect(confirmation.paymentAssetId == Asset.mock(id: .mock(chain: .smartChain), name: "BNB", symbol: "BNB", decimals: 18).id)
         #expect(model.transfer.chain == .smartChain)
         #expect(model.state.fee != nil)
     }
@@ -148,17 +149,20 @@ struct ConfirmTransferSceneViewModelTests {
             price: .mock(currency: "USD", amount: 0.30),
             quotes: [.mock(id: "option-smartchain", assetId: AssetId(chain: .smartChain), value: 1_000_000_000_000_000)],
         )
-        let model = ConfirmTransferSceneViewModel.mock(data: .mock(inputType: .payment(
+        let data = GemTransferData.mock(inputType: .payment(
             asset: Primitives.Asset.mock(id: .mock(chain: .smartChain), name: "BNB", symbol: "BNB", decimals: 18).toGem(),
             invoice: invoice,
             extra: .mock(data: Data("transaction".utf8)),
-        )))
+        ))
+        let model = ConfirmTransferSceneViewModel.mock(
+            data: data,
+            confirmation: GemConfirmationMock(state: .mock(transfer: data, fee: nil), load: .success(.mock(transfer: data, fee: .mock())), changesPaymentAsset: false),
+        )
         await model.load()
         model.onSelectPaymentAsset()
 
         model.selectPaymentAsset(.mock(id: .mock(chain: .smartChain), name: "BNB", symbol: "BNB", decimals: 18))
 
-        #expect(model.loadOptions.assetId == nil)
         #expect(model.isPresentingSheet == nil)
         #expect(model.state.fee != nil)
     }
@@ -270,7 +274,7 @@ struct ConfirmTransferSceneViewModelTests {
     @Test
     func loadAfterFeeChangeReplacesTheSceneWithTheServiceAnswer() async {
         let kinds: [GemFeeRateKind] = [.priority(priority: .normal), .priority(priority: .fast)]
-        let warning: GemListRow = .notice(title: .warning, message: .externallyOwnedSpenderWarning, kind: .warning)
+        let warning: GemListRow = .notice(title: .warning, message: .externallyOwnedSpenderWarning, kind: .warning, info: nil)
         let model = ConfirmTransferSceneViewModel.mock(confirmation: GemConfirmationMock(
             feeRates: .mock(rows: [
                 .mock(kind: .priority(priority: .normal), isSelected: true),
@@ -318,10 +322,22 @@ struct ConfirmTransferSceneViewModelTests {
                 #expect(link == .enabled)
                 reloading()
             }
-            model.changeFeeSelection(.priority(priority: .fast))
             await model.load()
         }
         #expect(model.feeModel.feeRateRows.count == 2)
+    }
+
+    @Test
+    func openFeeSheetFollowsTheLoadedFee() async {
+        let confirmationMock = GemConfirmationMock(state: .mock(fee: nil), load: .success(.mock(fee: .mock())), feeRates: .mock())
+        let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmationMock)
+        #expect(model.feeModel.feeListItem.subtitle == nil)
+
+        await confirmation { changed in
+            withObservationTracking { _ = model.feeModel } onChange: { changed() }
+            await model.load()
+        }
+        #expect(model.feeModel.feeListItem.subtitle != nil)
     }
 
     @Test
@@ -413,7 +429,7 @@ struct ConfirmTransferSceneViewModelTests {
             )),
             load: .success(.mock(
                 simulation: .mock(
-                    warnings: [.notice(title: .unlimitedApproval, message: .unlimitedApprovalWarning, kind: .warning)],
+                    warnings: [.notice(title: .unlimitedApproval, message: .unlimitedApprovalWarning, kind: .warning, info: nil)],
                     simulation: .mock(primaryFields: rows),
                 ),
             )),
@@ -527,7 +543,7 @@ struct ConfirmTransferSceneViewModelTests {
     }
 
     @Test
-    func insufficientNetworkFeeBuyActionUsesSmallDefaultAmount() {
+    func insufficientNetworkFeeActionOffersEveryWayToGetTheCoin() {
         let model = ConfirmTransferSceneViewModel.mock()
         model.onSelectListError(error: .InsufficientNetworkFee(asset: Asset.mock(id: .mock(chain: .ethereum), name: "Ethereum", symbol: "ETH", decimals: 18).toGem(), requirement: nil))
 
@@ -538,11 +554,13 @@ struct ConfirmTransferSceneViewModelTests {
 
         model.onInfoAction(action)
 
-        guard case let .fiatConnect(_, _, amount) = model.isPresentingSheet else {
-            Issue.record("Expected fiatConnect sheet")
+        guard case let .getAsset(_, acquire) = model.isPresentingSheet else {
+            Issue.record("Expected getAsset sheet")
             return
         }
-        #expect(amount == 10, "a fee sheet buys the small fee amount Core names, not the default buy amount")
+        #expect(acquire.options == [.buy, .swap, .receive])
+        #expect(acquire.buyAmount == 10, "a fee sheet buys the small fee amount Core names, not the default buy amount")
+        #expect(acquire.swapPair.payAssetId == nil, "the swap picks a pay asset that can cover its own fee")
     }
 
     @Test
@@ -602,7 +620,7 @@ struct ConfirmTransferSceneViewModelTests {
     }
 
     @Test
-    func insufficientBalanceBuyActionUsesErrorAsset() {
+    func insufficientBalanceActionUsesErrorAsset() {
         let asset = Asset.mock(id: .mock(chain: .ethereum, tokenId: "0xdAC17F958D2ee523a2206206994597C13D831ec7"), name: "Tether", symbol: "USDT", decimals: 6, type: .erc20)
         let model = ConfirmTransferSceneViewModel.mock(data: .mock(inputType: .transfer(asset: asset.toGem())))
         model.onSelectListError(error: .InsufficientBalance(asset: asset.toGem(), requirement: GemBalanceRequirement(required: 2, available: 1, shortfall: 1)))
@@ -613,12 +631,12 @@ struct ConfirmTransferSceneViewModelTests {
         }
         model.onInfoAction(action)
 
-        guard case let .fiatConnect(assetAddress, _, amount) = model.isPresentingSheet else {
-            Issue.record("Expected fiatConnect sheet")
+        guard case let .getAsset(sheetAsset, acquire) = model.isPresentingSheet else {
+            Issue.record("Expected getAsset sheet")
             return
         }
-        #expect(assetAddress.asset.id == asset.id)
-        #expect(amount == nil)
+        #expect(sheetAsset.id == asset.id)
+        #expect(acquire.buyAmount == nil)
     }
 
     @Test

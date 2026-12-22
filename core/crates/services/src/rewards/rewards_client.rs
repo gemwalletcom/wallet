@@ -6,7 +6,7 @@ use config_keys::{ConfigKey, RateLimitKey, RateLimitWindow};
 use gem_tracing::error_with_fields;
 use localizer::LanguageLocalizer;
 use primitives::rewards::{RewardRedemptionOption, RewardStatus};
-use primitives::{DateTime, Platform, ReferralLeaderboard, RewardEvent, Rewards};
+use primitives::{DateTime, Platform, ReferralLeaderboard, RewardEvent, RewardRedemption, Rewards};
 use pusher::PushProvider;
 use rewards::Localize;
 use rewards::{ReferralError, ReferralValidationError, RewardsError, RiskScoringInput, UsernameError};
@@ -75,6 +75,10 @@ impl RewardsClient {
             use_referral_code_until: Some(facts.eligibility_ends_at(device.created_at, eligibility)),
             ..rewards
         })
+    }
+
+    pub async fn get_redemptions_by_wallet_id(&self, wallet_id: i32) -> Result<Vec<RewardRedemption>, Box<dyn Error + Send + Sync>> {
+        Ok(self.repository.get_redemptions(wallet_id).await?)
     }
 
     pub async fn get_rewards_leaderboard(&self) -> Result<ReferralLeaderboard, Box<dyn Error + Send + Sync>> {

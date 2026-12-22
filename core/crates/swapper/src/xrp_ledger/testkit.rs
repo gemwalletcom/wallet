@@ -23,13 +23,18 @@ pub fn mock_request(from_asset: &Asset, to_asset: &Asset, value: u64) -> QuoteRe
     }
 }
 
-pub fn mock_xrp_client(path_find: &'static str, has_rlusd_line: bool, path_requests: Arc<Mutex<Vec<Value>>>) -> XrpClient<MockClient> {
-    let rlusd_line = json!({
-        "LowLimit": { "currency": RLUSD_CURRENCY, "issuer": TEST_WALLET, "value": "690000000000" },
-        "HighLimit": { "currency": RLUSD_CURRENCY, "issuer": XRP_RLUSD_TOKEN_ID, "value": "0" },
-        "Balance": { "currency": RLUSD_CURRENCY, "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji", "value": "0" }
-    });
-    let account_objects = json!({ "account_objects": if has_rlusd_line { vec![rlusd_line] } else { vec![] } });
+pub fn mock_xrp_client(path_find: &'static str, rlusd_limit: Option<&str>, path_requests: Arc<Mutex<Vec<Value>>>) -> XrpClient<MockClient> {
+    let rlusd_lines: Vec<Value> = rlusd_limit
+        .map(|limit| {
+            json!({
+                "LowLimit": { "currency": RLUSD_CURRENCY, "issuer": TEST_WALLET, "value": limit },
+                "HighLimit": { "currency": RLUSD_CURRENCY, "issuer": XRP_RLUSD_TOKEN_ID, "value": "0" },
+                "Balance": { "currency": RLUSD_CURRENCY, "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji", "value": "0" }
+            })
+        })
+        .into_iter()
+        .collect();
+    let account_objects = json!({ "account_objects": rlusd_lines });
     XrpClient::new(mock_jsonrpc_client(move |rpc_method, params| match rpc_method {
         method::RIPPLE_PATH_FIND => {
             path_requests.lock().unwrap().push(params[0].clone());

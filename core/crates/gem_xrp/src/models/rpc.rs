@@ -86,6 +86,41 @@ pub struct Balance {
     pub value: BigInt,
 }
 
+pub struct TrustLine<'a> {
+    pub issuer: &'a str,
+    pub balance: BigInt,
+    pub limit: &'a BigInt,
+}
+
+impl TrustLine<'_> {
+    pub fn can_receive(&self, value: &BigUint) -> bool {
+        self.limit - &self.balance >= BigInt::from(value.clone())
+    }
+}
+
+impl AccountObject {
+    pub fn trust_line(&self, address: &str) -> Option<TrustLine<'_>> {
+        if self.high_limit.currency.len() <= 3 {
+            return None;
+        }
+        if self.low_limit.issuer == address {
+            Some(TrustLine {
+                issuer: &self.high_limit.issuer,
+                balance: self.balance.value.clone(),
+                limit: &self.low_limit.value,
+            })
+        } else if self.high_limit.issuer == address {
+            Some(TrustLine {
+                issuer: &self.low_limit.issuer,
+                balance: -self.balance.value.clone(),
+                limit: &self.high_limit.value,
+            })
+        } else {
+            None
+        }
+    }
+}
+
 impl AccountObjectLimit {
     pub fn symbol(&self) -> Option<String> {
         let currency_bytes: Vec<u8> = hex::decode(&self.currency).ok()?;
@@ -97,6 +132,8 @@ impl AccountObjectLimit {
 pub struct AccountObjectLimit {
     pub currency: String,
     pub issuer: String,
+    #[serde(deserialize_with = "deserialize_balance")]
+    pub value: BigInt,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -481,7 +518,23 @@ mod tests {
         let account_object = AccountObjectLimit {
             currency: "524C555344000000000000000000000000000000".to_string(),
             issuer: String::new(),
+            value: BigInt::ZERO,
         };
         assert_eq!(account_object.symbol(), Some("RLUSD".to_string()));
+    }
+
+    #[test]
+    fn test_trust_line_can_receive_up_to_its_limit() {
+        let response: crate::models::result::XRPResult<AccountObjects> = serde_json::from_str(include_str!("../testdata/account_objects_trust_line_sides.json")).unwrap();
+        let objects = response.result.account_objects.unwrap();
+        let lines: Vec<TrustLine> = objects.iter().filter_map(|object| object.trust_line("rJ9L1E8CTfz8XXADbV4LJe5nxWhnA4SBfW")).collect();
+        let unit = BigUint::from(10u64).pow(XRP_DEFAULT_ASSET_DECIMALS);
+        let (rlusd_room, usdc_room) = (BigUint::from(690_000_000_000u64) * &unit, BigUint::from(999_995u64) * &unit);
+
+        assert_eq!(lines.iter().map(|line| line.issuer).collect::<Vec<_>>(), vec!["rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De", "rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE"]);
+        assert!(lines[0].can_receive(&rlusd_room));
+        assert!(!lines[0].can_receive(&(rlusd_room + 1u32)));
+        assert!(lines[1].can_receive(&usdc_room));
+        assert!(!lines[1].can_receive(&(usdc_room + 1u32)));
     }
 }

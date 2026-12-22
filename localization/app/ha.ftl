@@ -131,6 +131,8 @@ buy_title = Saya %@
 buy_providers_title = Masu bayarwa
 buy_rate = Rate
 buy_no_results = Babu abin da ake so
+buy_no_quotes_description = Babu wani mai bayarwa da ke da farashi don wannan adadin. Gwada wani adadi ko kadara.
+buy_region_unavailable_description = Wannan fasalin ba ya samuwa a yankinku.
 
 # Transfer
 
@@ -227,6 +229,7 @@ errors_invalid_request = Wannan buƙatar ba ta da inganci kuma ba za a iya kamma
 errors_invalid_url = URL mara inganci
 errors_error_occurred = An sami kuskure!
 errors_invalid_network_id = ID na hanyar sadarwa mara inganci
+errors_node_out_of_sync = Node ɗin yana baya da cibiyar sadarwa kuma yana iya nuna bayanan da ba daidai ba
 errors_error = Kuskure
 errors_cancelled = An soke
 errors_connections_user_cancelled = Mai amfani ya soke
@@ -612,6 +615,7 @@ info_perpetual_liquidation_price_description = Farashin ruwa shine matakin faras
 info_perpetual_open_interest_title = Buɗe Sha'awa
 info_perpetual_open_interest_description = Buɗaɗɗen sha'awa tana wakiltar jimillar ƙimar duk wasu fitattun kwangiloli na dindindin waɗanda ba a daidaita su ba. Yana ba da haske game da ayyukan kasuwa da yawan ruwa.
 info_no_quote_description = Ba za a iya dawo da ƙididdiga don nau'in alamar da aka zaɓa ba, maiyuwa saboda ƙarancin ƙima, ƙarancin ruwa, ko iyakan fasaha.
+info_fiat_no_quotes_description = Babu wani mai bayarwa da ya iya ba da farashi don wannan kadara da adadin. Kowane mai bayarwa yana da iyakokinsa bisa kadara, adadi, ƙasa da hanyar biya. Gwada wani adadi ko kadara, ko sake dubawa daga baya.
 info_stake_reserved_title = An tanada don Kudin hanyar sadarwa
 info_stake_reserved_description = Ƙananan kuɗi yana tsayawa a cikin walat ɗin ku don biyan kuɗi don ayyuka kamar cirewa ko neman lada.
 info_stake_apr_description = Yawan Kashi na shekara-shekara (APR) shine ƙimar lada na shekara don tara kuɗin cryptocurrency.
@@ -796,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Wannan yana ba mai kas
 simulation_warning_externally_owned_spender_description = Wannan amincewar tana ba adireshin walat na yau da kullum (EOA) damar amfani da kadarorinku. Tabbatar kawai idan kun amince da wannan adireshin.
 simulation_warning_nft_collection_approval_title = An nemi cikakken damar tattara NFT
 simulation_warning_unlimited_token_approval_title = Amincewa da alamar mara iyaka
+simulation_warning_account_control_change_title = Canjin ikon sarrafa asusu
+simulation_warning_account_control_change_description = Wannan ma'amala tana canja wanda zai iya sarrafa asusunku, don haka ba za a iya tabbatar da ita ba.
 
 # Application
 

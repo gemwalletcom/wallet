@@ -22,10 +22,10 @@ use crate::config::wallet_connect::supported_chains;
 use crate::gateway::GemGateway;
 use crate::models::list::{GemGroup, GemGroupList, GemListItem};
 use crate::models::state::GemListPhase;
-use crate::services::GemScanService;
 use crate::services::assets::GemAssetsService;
 use crate::services::empty_state::{GemEmptyStateKind, empty_state};
 use crate::services::error::GemServiceError;
+use crate::services::scan::GemScanService;
 use crate::services::scan::rules::{self as scan_rules, SignMessageVerdict};
 use crate::services::simulation::GemSimulationService;
 use crate::services::wallet_session::GemWalletSessionService;
@@ -409,7 +409,7 @@ mod tests {
     use gem_wallet_connect::WalletConnectResponseType;
     use num_bigint::BigUint;
     use primitives::testkit::signer_mock::TEST_PRIVATE_KEY_SOLANA_ADDRESS;
-    use primitives::{ApprovalData, WalletId};
+    use primitives::{ApprovalData, AssetId, SimulationPayloadValue, SimulationSeverity, SimulationWarning, SimulationWarningApproval, SimulationWarningType, WalletId};
     use std::time::Duration;
 
     #[test]
@@ -510,9 +510,9 @@ mod tests {
             ] {
                 for (method, action) in [("tron_signTransaction", GemWalletConnectTransactionAction::Sign), ("tron_sendTransaction", GemWalletConnectTransactionAction::Send)] {
                     let wallet = Wallet::mock_with_accounts(vec![Account::mock(Chain::Tron, owner)]);
-                    let mut service = GemWalletConnectService::mock(Ok("{}".to_string()), wallet).await;
                     let signer = Arc::new(TestWalletConnectSigner::new(Ok("{}".to_string())));
-                    service.signer = signer.clone();
+                    let provider = crate::testkit::TestAlienProvider::with_json_by_path(200, &[("/wallet/getcontract", r#"{"origin_address":"TU3rMHyWHzeEJBReWLzHko728hbz6MtfNg"}"#)]);
+                    let service = GemWalletConnectService::mock_with_signer(signer.clone(), wallet, Arc::new(provider)).await;
                     let outcome = service
                         .request_outcome(GemWalletConnectSessionRequest {
                             method: method.to_string(),
@@ -538,9 +538,9 @@ mod tests {
                         })
                     );
                     assert_eq!(request.simulation.header.as_ref().unwrap().asset_id.to_string(), "tron_TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t");
-                    assert_eq!(request.simulation.payload[0].value, "approve");
-                    assert_eq!(request.simulation.payload[1].value, contract);
-                    assert_eq!(request.simulation.payload[2].value, spender);
+                    assert_eq!(request.simulation.payload[0].value, SimulationPayloadValue::text("Approve"));
+                    assert_eq!(request.simulation.payload[1].value, SimulationPayloadValue::address(contract));
+                    assert_eq!(request.simulation.payload[2].value, SimulationPayloadValue::address(spender));
                     assert_eq!(request.simulation.header.as_ref().unwrap().is_unlimited, is_unlimited);
                     assert_eq!(request.simulation.warnings.len(), 1);
                 }
@@ -818,7 +818,17 @@ mod tests {
             service.request_outcome(permit2_request()).await;
 
             let messages = signer.messages.lock().unwrap();
-            assert!(!messages[0].simulation.warnings.iter().any(|warning| warning.warning == primitives::SimulationWarningType::SuspiciousSpender));
+            assert_eq!(
+                messages[0].simulation.warnings,
+                vec![SimulationWarning {
+                    severity: SimulationSeverity::Warning,
+                    warning: SimulationWarningType::PermitApproval(SimulationWarningApproval {
+                        asset_id: AssetId::from_token(Chain::Ethereum, "0xdAC17F958D2ee523a2206206994597C13D831ec7"),
+                        value: None,
+                    }),
+                    message: None,
+                }]
+            );
         })
     }
 

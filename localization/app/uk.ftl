@@ -131,6 +131,8 @@ buy_title = Купити %@
 buy_providers_title = Провайдери
 buy_rate = Курс
 buy_no_results = Немає доступних котирувань
+buy_no_quotes_description = Жоден провайдер не має котирування на цю суму. Спробуйте іншу суму або актив.
+buy_region_unavailable_description = Ця функція недоступна у вашому регіоні.
 
 # Transfer
 
@@ -227,6 +229,7 @@ errors_invalid_request = Цей запит недійсний і не може �
 errors_invalid_url = Недійсний URL
 errors_error_occurred = Виникла помилка!
 errors_invalid_network_id = Неправильний ідентифікатор мережі
+errors_node_out_of_sync = Вузол відстає від мережі й може показувати неправильні дані
 errors_error = Помилка
 errors_cancelled = Скасовано
 errors_connections_user_cancelled = Скасовано користувачем
@@ -612,6 +615,7 @@ info_perpetual_liquidation_price_description = Ліквідаційна ціна
 info_perpetual_open_interest_title = Відкритий інтерес
 info_perpetual_open_interest_description = Відкритий інтерес — це загальна вартість усіх незавершених безстрокових контрактів, які не були розраховані. Він дає уявлення про ринкову активність і ліквідність.
 info_no_quote_description = Не вдалося отримати котирування для вибраної пари токенів, можливо, через малу суму, брак ліквідності або технічні обмеження.
+info_fiat_no_quotes_description = Жоден провайдер не зміг надати котирування для цього активу й суми. У кожного провайдера свої ліміти за активом, сумою, країною та способом оплати. Спробуйте іншу суму або актив чи завітайте пізніше.
 info_stake_reserved_title = Зарезервовано для комісії мережі
 info_stake_reserved_description = Невелика сума залишається у вашому гаманці для покриття комісій за такі операції, як зняття коштів зі стейкінгу або отримання винагород.
 info_stake_apr_description = Річна процентна ставка (APR) – це річна ставка винагороди за стейкінг вашої криптовалюти.
@@ -796,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Це надає упо
 simulation_warning_externally_owned_spender_description = Це схвалення дозволяє звичайній адресі гаманця (EOA) використовувати ваші активи. Підтверджуйте, лише якщо довіряєте цій адресі.
 simulation_warning_nft_collection_approval_title = Запитується повний доступ до колекції NFT
 simulation_warning_unlimited_token_approval_title = Необмежене схвалення токенів
+simulation_warning_account_control_change_title = Зміна контролю над обліковим записом
+simulation_warning_account_control_change_description = Ця транзакція змінює, хто може контролювати ваш обліковий запис, тому її не можна підтвердити.
 
 # Application
 

@@ -1,4 +1,5 @@
 use std::error::Error;
+use std::time::Duration;
 
 use crate::{CacheKey, CacherClient};
 
@@ -12,6 +13,7 @@ pub enum ThrottledTask<'a> {
     FetchNftAssetsAddresses { chain: &'a str, address: &'a str },
     FetchAddressTransactions { chain: &'a str, address: &'a str },
     StakeRewardsAlert { chain: &'a str, address: &'a str },
+    StakeRewardsDeviceAlert { device_id: &'a str, cooldown: Duration },
     InactiveDeviceObservation { device_id: &'a str },
 }
 
@@ -26,6 +28,7 @@ impl<'a> ThrottledTask<'a> {
             Self::FetchNftAssetsAddresses { chain, address } => CacheKey::FetchNftAssetsAddresses(chain, address),
             Self::FetchAddressTransactions { chain, address } => CacheKey::FetchAddressTransactions(chain, address),
             Self::StakeRewardsAlert { chain, address } => CacheKey::AlerterStakeRewards(chain, address),
+            Self::StakeRewardsDeviceAlert { device_id, cooldown } => CacheKey::AlerterStakeRewardsDevice(device_id, cooldown),
             Self::InactiveDeviceObservation { device_id } => CacheKey::InactiveDeviceObserver(device_id),
         }
     }

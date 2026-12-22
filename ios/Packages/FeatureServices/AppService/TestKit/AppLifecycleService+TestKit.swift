@@ -4,6 +4,7 @@
 import ConnectionStatusService
 import ConnectionStatusServiceTestKit
 import Foundation
+import protocol Gemstone.GemAppStartServiceProtocol
 import protocol Gemstone.GemDeviceServiceProtocol
 import protocol Gemstone.GemPerpetualServiceProtocol
 import protocol Gemstone.GemTransactionStateServiceProtocol
@@ -20,6 +21,7 @@ import WalletConnectorServiceTestKit
 
 public extension AppLifecycleService {
     static func mock(
+        appStartService: any GemAppStartServiceProtocol = GemAppStartServiceMock(),
         walletConnector: any WalletConnectorServiceable = WalletConnectorServiceMock(),
         connectionStatusObserver: ConnectionStatusObserver = .mock(),
         deviceService: any GemDeviceServiceProtocol = GemDeviceServiceMock(),
@@ -31,6 +33,7 @@ public extension AppLifecycleService {
         transactionStateService: any GemTransactionStateServiceProtocol = GemTransactionStateServiceMock(),
     ) -> AppLifecycleService {
         AppLifecycleService(
+            appStartService: appStartService,
             walletConnector: walletConnector,
             connectionStatusObserver: connectionStatusObserver,
             deviceService: deviceService,

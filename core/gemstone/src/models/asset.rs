@@ -27,7 +27,7 @@ pub fn wallet_asset_is_enabled(asset_id: AssetId, wallet_type: WalletType) -> bo
     match wallet_type {
         WalletType::Multicoin => asset_ids_enabled_by_default().contains(&asset_id),
         WalletType::Single | WalletType::PrivateKey | WalletType::View => {
-            let is_native = asset_id.is_native() && asset_id.chain.rank() >= 0;
+            let is_native = asset_id.is_native() && asset_id.chain.has_native_asset();
             let is_default = wallet_default_assets(asset_id.chain).iter().any(|asset| asset.id == asset_id);
             is_native || is_default
         }

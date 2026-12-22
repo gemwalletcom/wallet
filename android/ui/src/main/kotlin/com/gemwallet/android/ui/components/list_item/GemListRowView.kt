@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,6 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.gemwallet.android.ui.components.InfoBottomSheet
 import com.gemwallet.android.ui.components.clickable
 import com.gemwallet.android.ui.components.clipboard.rememberClipboard
 import com.gemwallet.android.ui.components.image.IconWithBadge
@@ -75,13 +77,18 @@ fun GemListRowView(
     val rowModifier = row.action()?.let { modifier.testTag(it.identifier()) } ?: modifier
 
     when (val row = row.uiModel(context)) {
-        is GemListRowUIModel.Notice -> WarningItem(
-            title = row.title,
-            message = row.message,
-            color = row.kind.color(),
-            position = listPosition,
-            icon = row.kind.icon(),
-        )
+        is GemListRowUIModel.Notice -> {
+            var showInfo by rememberSaveable { mutableStateOf(false) }
+            WarningItem(
+                title = row.title,
+                message = row.message,
+                color = row.kind.color(),
+                position = listPosition,
+                icon = row.kind.icon(),
+                onClick = row.info?.let { { showInfo = true } },
+            )
+            InfoBottomSheet(item = row.info.takeIf { showInfo }) { showInfo = false }
+        }
 
         is GemListRowUIModel.Provider -> {
             val openContract = row.contract?.let { contract -> onSelectAddress?.let { select -> { select(contract) } } }

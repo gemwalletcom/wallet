@@ -43,7 +43,6 @@ scalars:
   - u32
   - u64
   - bool
-  - f32
   - f64
 declared:
   BigInt: GemBigInt

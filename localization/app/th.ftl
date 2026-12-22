@@ -131,6 +131,8 @@ buy_title = ซื้อ %@
 buy_providers_title = ผู้ให้บริการ
 buy_rate = อัตรา
 buy_no_results = ไม่มีใบเสนอราคา
+buy_no_quotes_description = ไม่มีผู้ให้บริการรายใดมีใบเสนอราคาสำหรับจำนวนนี้ ลองใช้จำนวนหรือสินทรัพย์อื่น
+buy_region_unavailable_description = ฟีเจอร์นี้ไม่พร้อมให้บริการในภูมิภาคของคุณ
 
 # Transfer
 
@@ -227,6 +229,7 @@ errors_invalid_request = คำขอนี้ไม่ถูกต้องแ�
 errors_invalid_url = URL ไม่ถูกต้อง
 errors_error_occurred = เกิดข้อผิดพลาด!
 errors_invalid_network_id = รหัสเครือข่ายไม่ถูกต้อง
+errors_node_out_of_sync = โหนดตามหลังเครือข่ายและอาจแสดงข้อมูลที่ไม่ถูกต้อง
 errors_error = เกิดข้อผิดพลาด
 errors_cancelled = ยกเลิกแล้ว
 errors_connections_user_cancelled = ผู้ใช้ยกเลิก
@@ -612,6 +615,7 @@ info_perpetual_liquidation_price_description = ราคาการชำระ
 info_perpetual_open_interest_title = Open Interest
 info_perpetual_open_interest_description = ดอกเบี้ยคงเหลือแสดงถึงมูลค่ารวมของสัญญาระยะยาวคงค้างทั้งหมดที่ยังไม่ได้ชำระ ให้ข้อมูลเชิงลึกเกี่ยวกับกิจกรรมทางการตลาดและสภาพคล่อง
 info_no_quote_description = ไม่สามารถส่งคืนใบเสนอราคาสำหรับคู่โทเค็นที่เลือกได้ อาจเป็นเพราะจำนวนเงินน้อย ขาดสภาพคล่อง หรือข้อจำกัดทางเทคนิค
+info_fiat_no_quotes_description = ไม่มีผู้ให้บริการรายใดเสนอราคาสำหรับสินทรัพย์และจำนวนนี้ได้ ผู้ให้บริการแต่ละรายมีขีดจำกัดของตนเองตามสินทรัพย์ จำนวนเงิน ประเทศ และวิธีชำระเงิน ลองใช้จำนวนหรือสินทรัพย์อื่น หรือกลับมาตรวจสอบอีกครั้งในภายหลัง
 info_stake_reserved_title = สงวนไว้สำหรับค่าธรรมเนียมเครือข่าย
 info_stake_reserved_description = เงินจำนวนเล็กน้อยจะอยู่ในกระเป๋าเงินของคุณเพื่อชำระค่าธรรมเนียมการดำเนินการ เช่น การเลิกสเตคหรือการรับรางวัล
 info_stake_apr_description = อัตราเปอร์เซ็นต์ต่อปี (APR) คืออัตราผลตอบแทนรายปีสำหรับการสเตคสกุลเงินดิจิทัลของคุณ
@@ -796,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = สิ่งนี้�
 simulation_warning_externally_owned_spender_description = การอนุมัตินี้ทำให้ที่อยู่กระเป๋าเงินทั่วไป (EOA) สามารถใช้สินทรัพย์ของคุณได้ ยืนยันเฉพาะเมื่อคุณเชื่อถือที่อยู่นี้
 simulation_warning_nft_collection_approval_title = ขอสิทธิ์เข้าถึงคอลเลกชัน NFT ทั้งหมด
 simulation_warning_unlimited_token_approval_title = อนุมัติโทเค็นได้ไม่จำกัดจำนวน
+simulation_warning_account_control_change_title = การเปลี่ยนผู้ควบคุมบัญชี
+simulation_warning_account_control_change_description = ธุรกรรมนี้เปลี่ยนผู้ที่สามารถควบคุมบัญชีของคุณ จึงไม่สามารถยืนยันได้
 
 # Application
 

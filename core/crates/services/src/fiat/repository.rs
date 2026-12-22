@@ -19,7 +19,8 @@ pub(crate) trait Repository: Send + Sync {
     async fn get_wallet_fiat_transactions(&self, device_row_id: i32, wallet_id: i32) -> Result<Vec<FiatTransaction>, DatabaseError>;
     async fn get_device_fiat_transactions(&self, device_id: String) -> Result<Vec<FiatTransaction>, DatabaseError>;
     async fn get_asset(&self, asset_id: AssetId) -> Result<Asset, DatabaseError>;
-    async fn get_quote_context(&self, asset_id: AssetId) -> Result<QuoteContext, DatabaseError>;
+    async fn get_quote_context(&self, asset_id: AssetId, country_code: &str) -> Result<QuoteContext, DatabaseError>;
+    async fn get_fiat_providers(&self) -> Result<Vec<FiatProvider>, DatabaseError>;
     async fn add_fiat_transaction(&self, transaction: FiatTransaction, device_id: i32, wallet_id: i32, address_id: i32) -> Result<usize, DatabaseError>;
     async fn get_subscription_address(&self, device_id: i32, wallet_id: i32, chain: Chain) -> Result<WalletAddress, DatabaseError>;
     async fn get_asset_ids(&self, filters: Vec<AssetFilter>) -> Result<Vec<AssetId>, DatabaseError>;
@@ -62,16 +63,21 @@ impl Repository for PostgresRepository {
         self.database.run(move |client| client.get_asset(&asset_id)).await
     }
 
-    async fn get_quote_context(&self, asset_id: AssetId) -> Result<QuoteContext, DatabaseError> {
+    async fn get_quote_context(&self, asset_id: AssetId, country_code: &str) -> Result<QuoteContext, DatabaseError> {
+        let country_code = country_code.to_string();
         self.database
             .run(move |client| {
                 Ok(QuoteContext {
-                    countries: client.get_fiat_providers_countries()?,
+                    countries: client.get_fiat_providers_countries(&country_code)?,
                     fiat_assets: client.get_fiat_assets_for_asset_id(&asset_id)?,
                     providers: client.get_fiat_providers()?,
                 })
             })
             .await
+    }
+
+    async fn get_fiat_providers(&self) -> Result<Vec<FiatProvider>, DatabaseError> {
+        self.database.run(FiatRepository::get_fiat_providers).await
     }
 
     async fn add_fiat_transaction(&self, transaction: FiatTransaction, device_id: i32, wallet_id: i32, address_id: i32) -> Result<usize, DatabaseError> {

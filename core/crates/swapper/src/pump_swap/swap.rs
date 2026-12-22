@@ -1,17 +1,18 @@
 use gem_solana::{
     AccountMeta, Instruction, Pubkey, anchor, find_program_address,
-    instructions::program_ids::{pump_amm_program, system_program},
+    instructions::{
+        program_ids::{pump_amm_program, system_program},
+        swap::{PUMP_AMM_BUY_EXACT_QUOTE_IN_V2, PUMP_AMM_SELL_V2, SwapAmounts},
+    },
 };
 use primitives::decode_hex_literal;
 
 use super::{fee_config::FEE_CONFIG, pool::Pool};
 use crate::{
     SwapperError,
-    solana_dex::{DexPool, PoolSwap, SwapAmounts},
+    solana_dex::{DexPool, PoolSwap},
 };
 
-const SELL_V2: &str = "sell_v2";
-const BUY_EXACT_QUOTE_IN_V2: &str = "buy_exact_quote_in_v2";
 const GLOBAL_CONFIG: Pubkey = Pubkey::new(decode_hex_literal("890ba644fe1f55aa19f11cd2d2ec14d3233b6e0a4beaeef72b69858e21e170d6"));
 const EVENT_AUTHORITY: Pubkey = Pubkey::new(decode_hex_literal("e54a709528839f61c0b9b86079891c139216e47a71b62fb73bec72169458745e"));
 const BUYBACK_FEE_RECIPIENT: Pubkey = Pubkey::new(decode_hex_literal("439e6510c03d65fad931e89d04be0bb70d51971f51c415fb344c07db419f2122"));
@@ -20,9 +21,9 @@ const MIN_BUY_OUTPUT: u64 = 1;
 pub(super) fn swap_v2_instruction(address: &Pubkey, pool: &Pool, swap: &PoolSwap) -> Result<Instruction, SwapperError> {
     let sells_base = pool.swap_direction(&swap.input.mint, &swap.output.mint)?;
     let (name, base, quote, minimum_out) = if sells_base {
-        (SELL_V2, swap.input, swap.output, swap.minimum_out)
+        (PUMP_AMM_SELL_V2, swap.input, swap.output, swap.minimum_out)
     } else {
-        (BUY_EXACT_QUOTE_IN_V2, swap.output, swap.input, swap.minimum_out.max(MIN_BUY_OUTPUT))
+        (PUMP_AMM_BUY_EXACT_QUOTE_IN_V2, swap.output, swap.input, swap.minimum_out.max(MIN_BUY_OUTPUT))
     };
     let accounts = vec![
         AccountMeta::new_writable(*address),
@@ -58,14 +59,14 @@ mod tests {
             fee_config::PUMP_FEES_PROGRAM,
             testkit::{TEST_SOL_POOL, TEST_USDC_POOL, mock_pool_snapshot},
         },
-        solana_dex::SwapToken,
+        solana_dex::{SwapToken, testkit::assert_reverted_swap},
     };
     use gem_solana::{
         USDC_TOKEN_MINT,
         instructions::program_ids::{token_2022_program, token_program},
         wrapped_sol::wrapped_sol_mint,
     };
-    use primitives::hex;
+    use primitives::{SwapProvider, hex};
 
     #[test]
     fn test_program_addresses() {
@@ -131,6 +132,11 @@ mod tests {
         assert_eq!(swap_v2_instruction(&address, &pool, &buy).unwrap().accounts, sell_instruction.accounts);
         assert_eq!(swap_v2_instruction(&address, &pool, &buy).unwrap().data, hex::decode("c2ab1c46684d5b2f80969800000000000100000000000000").unwrap());
         assert_eq!(swap_v2_instruction(&address, &pool, &PoolSwap { output: &tos, ..sell }), Err(SwapperError::InvalidRoute));
+
+        let buy = PoolSwap { minimum_out: 25_000_000, ..buy };
+        let buy_instruction = swap_v2_instruction(&address, &pool, &buy).unwrap();
+        assert_reverted_swap(sell, sell_instruction, SwapProvider::PumpSwap);
+        assert_reverted_swap(buy, buy_instruction, SwapProvider::PumpSwap);
     }
 
     #[test]

@@ -13,7 +13,7 @@ use primitives::{
     PerpetualMetadata, PerpetualModifyConfirmData, PerpetualModifyPositionType, PerpetualOrderType, PerpetualPosition, PerpetualPositionData, PerpetualPrice, PerpetualProvider, PerpetualReduceData, PerpetualSearchData,
     PerpetualTriggerOrder, PerpetualType, Platform, PlatformStore, PortfolioChartData, PortfolioChartType, PortfolioData, PortfolioMarginUsage, PortfolioStatistic, PortfolioType, Price, PriceAlert, PriceAlertData, PriceAlertDirection,
     PriceAlertNotificationType, PriceProvider, RecentActivityType, RecentAsset, RedelegateData, RedemptionResult, RedemptionStatus, ReferralAllowance, ReferralQuota, Release, ReportReason, Resource, RewardRedemption,
-    RewardRedemptionOption, RewardRedemptionType, RewardStatus, Rewards, SimulationBalanceChange, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadFieldType,
+    RewardRedemptionOption, RewardRedemptionType, RewardStatus, Rewards, SimulationBalanceChange, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadValue,
     SimulationResult, SimulationSeverity, SimulationWarning, SimulationWarningApproval, SimulationWarningType, StakeProviderType, StakeType, SupportAgent, SupportMessage, SupportMessageImage, SupportMessageSender, SupportMessageStatus,
     SupportTyping, SupportTypingStatus, SwapData, SwapPriceImpact, SwapPriceImpactType, SwapProvider, SwapProviderData, SwapQuote, SwapQuoteData, SwapQuoteDataType, TPSLOrderData, TotalFiatValue, TpslType, Transaction,
     TransactionDirection, TransactionExtended, TransactionInputType, TransactionListItem, TransactionState, TransactionType, TransactionUtxoInput, TransactionsFilter, TransferDataExtra, TransferDataOutputAction, TransferDataOutputType,
@@ -293,7 +293,6 @@ pub enum FiatProviderName {
     Paybis,
     Flashnet,
     Fonbnk,
-    Topper,
 }
 
 #[uniffi::remote(Enum)]
@@ -608,10 +607,13 @@ pub enum SimulationPayloadFieldKind {
 }
 
 #[uniffi::remote(Enum)]
-pub enum SimulationPayloadFieldType {
-    Text,
-    Address,
-    Timestamp,
+pub enum SimulationPayloadValue {
+    Text(String),
+    Address(String),
+    Timestamp(DateTimeUtc),
+    Duration(std::time::Duration),
+    Resource(Resource),
+    Action(TransactionType),
 }
 
 #[uniffi::remote(Enum)]
@@ -629,6 +631,7 @@ pub enum SimulationWarningType {
     NftCollectionApproval(primitives::AssetId),
     PermitApproval(SimulationWarningApproval),
     PermitBatchApproval(Option<GemBigInt>),
+    AccountControlChange,
     ValidationError,
 }
 
@@ -1084,8 +1087,8 @@ pub struct ChartDateValue {
 #[uniffi::remote(Record)]
 pub struct ChartValuePercentage {
     pub date: DateTimeUtc,
-    pub value: f32,
-    pub percentage: f32,
+    pub value: f64,
+    pub percentage: f64,
 }
 
 #[uniffi::remote(Record)]
@@ -1483,7 +1486,7 @@ pub struct PerpetualPosition {
     pub take_profit: Option<PerpetualTriggerOrder>,
     pub stop_loss: Option<PerpetualTriggerOrder>,
     pub pnl: f64,
-    pub funding: Option<f32>,
+    pub funding: Option<f64>,
 }
 
 #[uniffi::remote(Record)]
@@ -1658,8 +1661,7 @@ pub struct SimulationHeader {
 pub struct SimulationPayloadField {
     pub kind: SimulationPayloadFieldKind,
     pub label: Option<String>,
-    pub value: String,
-    pub field_type: SimulationPayloadFieldType,
+    pub value: SimulationPayloadValue,
     pub display: SimulationPayloadFieldDisplay,
 }
 

@@ -97,7 +97,7 @@ class PerpetualsViewModel @Inject constructor(
         session.update { it.onSearchingChanged(searching) }
     }
 
-    val refreshIntervalMillis: StateFlow<Long> = observeRefreshInterval.refreshIntervalMillis(GemRefreshKind.MARKET)
+    val refreshIntervalMillis: StateFlow<Long> = observeRefreshInterval.refreshIntervalMillis(GemRefreshKind.Market)
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
     private val query: StateFlow<String?> = session.map { it.searchQuery().takeIf(String::isNotEmpty) }

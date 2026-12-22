@@ -156,20 +156,6 @@ fn ledger_match_delta(update: &LedgerUpdate, action_id: &HyperCoreActionId, nonc
             }
             HyperCoreActionId::Order(_) | HyperCoreActionId::CDeposit { .. } | HyperCoreActionId::CWithdraw { .. } | HyperCoreActionId::TokenDelegate { .. } | HyperCoreActionId::UsdClassTransfer { .. } => None,
         },
-        LedgerDelta::CStakingTransfer { token, amount, is_deposit } => {
-            let (wei, expected_deposit) = match action_id {
-                HyperCoreActionId::CDeposit { wei, .. } => (*wei, true),
-                HyperCoreActionId::CWithdraw { wei, .. } => (*wei, false),
-                HyperCoreActionId::TokenDelegate { wei, is_undelegate, .. } => (*wei, !*is_undelegate),
-                HyperCoreActionId::Nonce(_) | HyperCoreActionId::Order(_) | HyperCoreActionId::UsdClassTransfer { .. } => return None,
-            };
-
-            if token != HYPERCORE_HYPE.symbol.as_str() || *is_deposit != expected_deposit {
-                return None;
-            }
-
-            action_history_time_delta(update.time, nonce).filter(|_| amount_matches_wei(amount, wei))
-        }
         LedgerDelta::AccountClassTransfer { to_perp } => match action_id {
             HyperCoreActionId::UsdClassTransfer { to_perp: expected_to_perp, .. } => action_history_time_delta(update.time, nonce).filter(|_| to_perp == expected_to_perp),
             HyperCoreActionId::Nonce(_) | HyperCoreActionId::Order(_) | HyperCoreActionId::CDeposit { .. } | HyperCoreActionId::CWithdraw { .. } | HyperCoreActionId::TokenDelegate { .. } => None,
@@ -460,48 +446,6 @@ mod tests {
     }
 
     #[test]
-    fn test_map_transaction_state_action_confirms_staking_transfer_with_typed_action() {
-        let updates = serde_json::from_str(include_str!("../../testdata/user_non_funding_ledger_updates_c_staking_transfer.json")).unwrap();
-        let request_id = "action:cDeposit:1000000:1779376553779".to_string();
-        let action_id = HyperCoreActionId::CDeposit { wei: 1_000_000, nonce: 1779376553779 };
-        let update = map_transaction_state_action(updates, action_id, request_id.clone());
-
-        assert_eq!(
-            update,
-            TransactionUpdate::new(
-                TransactionState::Confirmed,
-                vec![TransactionChange::HashChange {
-                    old: request_id,
-                    new: "0xf0515f4aee4cd625f1cb043be9536a0203ca0030894ff4f8941a0a9dad40b010".to_string(),
-                }]
-            )
-        );
-    }
-
-    #[test]
-    fn test_map_transaction_state_action_resolves_token_delegate_to_staking_transfer() {
-        let updates = serde_json::from_str(include_str!("../../testdata/user_non_funding_ledger_updates_c_staking_transfer.json")).unwrap();
-        let request_id = "action:tokenDelegate:1000000:stake:1779376553780".to_string();
-        let action_id = HyperCoreActionId::TokenDelegate {
-            wei: 1_000_000,
-            is_undelegate: false,
-            nonce: 1779376553780,
-        };
-        let update = map_transaction_state_action(updates, action_id, request_id.clone());
-
-        assert_eq!(
-            update,
-            TransactionUpdate::new(
-                TransactionState::Confirmed,
-                vec![TransactionChange::HashChange {
-                    old: request_id,
-                    new: "0xf0515f4aee4cd625f1cb043be9536a0203ca0030894ff4f8941a0a9dad40b010".to_string(),
-                }]
-            )
-        );
-    }
-
-    #[test]
     fn test_map_transaction_state_staking_action_confirms_delegator_history_actions() {
         let updates: Vec<DelegatorHistoryUpdate> = serde_json::from_str(include_str!("../../testdata/delegator_history_staking_actions.json")).unwrap();
 
@@ -546,20 +490,6 @@ mod tests {
                 )
             );
         }
-    }
-
-    #[test]
-    fn test_map_transaction_state_action_without_matching_window_stays_pending() {
-        let updates = serde_json::from_str(include_str!("../../testdata/user_non_funding_ledger_updates_c_staking_transfer.json")).unwrap();
-        let action_id = HyperCoreActionId::TokenDelegate {
-            wei: 1_000_000,
-            is_undelegate: false,
-            nonce: 1779376558000,
-        };
-        let update = map_transaction_state_action(updates, action_id, "action:tokenDelegate:1000000:stake:1779376558000".to_string());
-
-        assert_eq!(update.state, TransactionState::Pending);
-        assert!(update.changes.is_empty());
     }
 
     #[test]

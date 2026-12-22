@@ -1,4 +1,7 @@
+use std::collections::{BTreeSet, HashSet};
+
 use bytes::Bytes;
+use gem_tracing::path;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -86,6 +89,10 @@ pub enum JsonRpcRequest {
     Batch(Vec<JsonRpcCall>),
 }
 
+pub fn has_unique_ids(calls: &[JsonRpcCall]) -> bool {
+    calls.iter().map(|call| call.id).collect::<HashSet<_>>().len() == calls.len()
+}
+
 impl JsonRpcRequest {
     pub fn get_methods_for_metrics(&self) -> Vec<String> {
         match self {
@@ -131,8 +138,12 @@ impl RequestType {
         }
     }
 
-    pub fn get_methods_list(&self) -> String {
-        self.get_methods_for_metrics().join(",")
+    pub fn rpc_method(&self, route: &str) -> String {
+        match self {
+            Self::JsonRpc(JsonRpcRequest::Single(call)) => call.method.clone(),
+            Self::JsonRpc(JsonRpcRequest::Batch(calls)) => calls.iter().map(|call| call.method.as_str()).collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>().join(","),
+            Self::Regular { .. } => path::redact(route),
+        }
     }
 
     pub fn cache_key(&self, host: &str) -> Option<String> {
@@ -202,6 +213,22 @@ mod tests {
             }
             _ => panic!("Expected batch request"),
         }
+    }
+
+    #[test]
+    fn test_rpc_method() {
+        let rpc_method = |method: &str, path: &str, body: &str| RequestType::from_request(method, path.to_string(), Bytes::from(body.to_string())).rpc_method(path);
+
+        assert_eq!(rpc_method("POST", "/", r#"{"jsonrpc":"2.0","method":"getMultipleAccounts","params":[["a","b","c"]],"id":1}"#), "getMultipleAccounts");
+        assert_eq!(
+            rpc_method(
+                "POST",
+                "/",
+                r#"[{"jsonrpc":"2.0","method":"eth_getBalance","params":[],"id":1},{"jsonrpc":"2.0","method":"eth_call","params":[],"id":2},{"jsonrpc":"2.0","method":"eth_call","params":[],"id":3}]"#
+            ),
+            "eth_call,eth_getBalance"
+        );
+        assert_eq!(rpc_method("GET", "/v1/blocks/by_height/12345", ""), "/v1/blocks/by_height/:number");
     }
 
     #[test]

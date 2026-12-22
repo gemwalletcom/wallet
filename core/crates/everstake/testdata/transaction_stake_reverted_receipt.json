@@ -1,0 +1,12 @@
+{
+  "jsonrpc": "2.0",
+  "result": {
+    "blockHash": "0xbbf7d3f5fd4d03b4b14422b4725c8127697d9a35732f4904ae4b5c772ce7f4d1",
+    "blockNumber": "0x1958e42",
+    "effectiveGasPrice": "0x25243856",
+    "gasUsed": "0x2fc79",
+    "logs": [],
+    "status": "0x0"
+  },
+  "id": 1
+}

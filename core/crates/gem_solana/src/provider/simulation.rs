@@ -15,12 +15,13 @@ impl<C: Client + Clone> ChainSimulation for SolanaProvider<C> {
         let bytes = decode_base64(&input.encoded_transaction)?;
         let transaction = VersionedTransaction::deserialize_with_version(&bytes).map_err(|error| format!("parse transaction: {error}"))?;
         let account_keys: Vec<String> = transaction.account_keys().iter().map(ToString::to_string).collect();
-        let signer_addresses = match input.signer_address.as_deref().non_empty() {
+        let signer_address = input.signer_address.as_deref().non_empty();
+        let signer_addresses = match signer_address {
             Some(signer_address) => HashSet::from([signer_address.to_string()]),
             None => transaction.account_keys().iter().take(transaction.num_required_signatures() as usize).map(ToString::to_string).collect(),
         };
 
-        let simulation = self.simulate_encoded_transaction(&input.encoded_transaction).await?.value;
+        let simulation = self.simulate_encoded_transaction(&input.encoded_transaction, signer_address).await?.value;
         let mut result = map_simulation_result(&account_keys, &signer_addresses, simulation);
 
         let assets = self.get_balance_change_assets(&result.balance_changes).await;

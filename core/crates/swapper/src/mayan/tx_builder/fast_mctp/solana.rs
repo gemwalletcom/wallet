@@ -43,7 +43,7 @@ struct FastMctpBuildContext {
 
 impl FastMctpBuildContext {
     fn new(quote: &Quote, route: &MayanFastMctpQuote) -> Result<Self, SwapperError> {
-        if route.to_chain == WormholeChain::Solana.name() {
+        if route.to_chain == WormholeChain::Solana.as_ref() {
             return Err(SwapperError::InvalidRoute);
         }
 

@@ -43,7 +43,7 @@ pub struct CoinInfo {
     pub preview_listing: bool,
     pub market_cap_rank: Option<i32>,
     pub market_cap_rank_with_rehypothecated: Option<i32>,
-    pub watchlist_portfolio_users: Option<f32>,
+    pub watchlist_portfolio_users: Option<f64>,
     pub platforms: HashMap<String, Option<String>>,
     pub detail_platforms: HashMap<String, Option<DetailPlatform>>,
     pub links: CoinMarketLinks,

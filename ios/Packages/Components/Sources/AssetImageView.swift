@@ -30,7 +30,7 @@ public struct AssetImageView: View {
             size: size,
             scale: scale,
             content: {
-                $0.resizable().animation(.default)
+                $0.resizable()
             },
             placeholder: {
                 placeholderView

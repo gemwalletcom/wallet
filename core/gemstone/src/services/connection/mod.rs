@@ -2,14 +2,14 @@ pub mod rules;
 
 use std::time::Duration;
 
-use primitives::{ConnectionComponent, ConnectionStatus};
+use primitives::{Chain, ConnectionComponent, ConnectionStatus};
 
 #[derive(Debug, Clone, Copy, PartialEq, uniffi::Enum)]
 pub enum GemRefreshKind {
     Market,
     Wallet,
     Chart,
-    Confirm,
+    Confirm { chain: Chain },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]

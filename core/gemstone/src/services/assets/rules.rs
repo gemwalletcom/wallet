@@ -186,7 +186,7 @@ pub fn can_open(wallet: &Wallet, asset_id: &AssetId) -> bool {
 pub fn default_balances(wallet: &Wallet) -> (Vec<AssetId>, Vec<AssetId>) {
     unique(wallet.accounts.iter().flat_map(|account| {
         let chain = account.chain;
-        let native = (chain.rank() >= 0).then(|| AssetId::from_chain(chain));
+        let native = chain.has_native_asset().then(|| AssetId::from_chain(chain));
         native.into_iter().chain(wallet_default_assets(chain).into_iter().map(|asset| asset.id))
     }))
     .into_iter()

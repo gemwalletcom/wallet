@@ -1,7 +1,9 @@
 import Components
+import enum Gemstone.GemFiatQuotesMessage
 import struct Gemstone.GemFiatViewState
 import GemstonePrimitives
 import InfoSheet
+import Localization
 import Primitives
 import PrimitivesComponents
 import Store
@@ -78,8 +80,11 @@ extension FiatScene {
         Section {
             switch model.quotesState(viewState) {
             case .noData:
-                if let title = model.emptyTitle(viewState) {
-                    StateEmptyView(title: title)
+                switch viewState.quotesMessage() {
+                case let .notice(row): GemListRowView(row: row, onInfo: model.onInfo)
+                case .enterAmount: StateEmptyView(title: Localized.Input.enterAmountTo(model.type.action))
+                case let .failed(error): StateEmptyView(title: error.text)
+                case nil: EmptyView()
                 }
             case .loading:
                 ListItemLoadingView()

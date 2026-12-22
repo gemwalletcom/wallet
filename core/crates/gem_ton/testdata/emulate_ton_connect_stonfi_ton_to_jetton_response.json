@@ -1,0 +1,65 @@
+{
+  "actions": [
+    {
+      "success": true,
+      "type": "jetton_swap",
+      "details": {
+        "dex": "stonfi",
+        "sender": "0:741A744C33B4488AC4428248422BB32761A66E6D9BFAE19BD56BB8E033A65450",
+        "asset_in": "0:8CDC1D7640AD5EE326527FC1AD0514F468B30DC84B0173F0E155F451B4E11F7C",
+        "asset_out": "0:B8EF4F77A17E5785BD31BA4DA50ABD91852F2B8FEBEE97AD6EE16D941F939198",
+        "dex_incoming_transfer": {
+          "amount": "2000000000"
+        },
+        "dex_outgoing_transfer": {
+          "destination": "0:741A744C33B4488AC4428248422BB32761A66E6D9BFAE19BD56BB8E033A65450",
+          "amount": "3143543788764"
+        }
+      }
+    }
+  ],
+  "transactions": {
+    "4E76JUSeh/45Lg4+zLP6I9kqoMTXRDcpVmu6/fo3RII=": {
+      "account": "0:741A744C33B4488AC4428248422BB32761A66E6D9BFAE19BD56BB8E033A65450",
+      "description": {
+        "aborted": false,
+        "compute_ph": {
+          "success": true,
+          "exit_code": 0
+        },
+        "action": {
+          "success": true,
+          "no_funds": false,
+          "result_code": 0
+        }
+      },
+      "account_state_before": {
+        "balance": "17784008783"
+      },
+      "account_state_after": {
+        "balance": "17954257572"
+      }
+    },
+    "Aeq9qW0dAjRAMR9hCbcdFAn/siZtftqh3j/QyIRPEZw=": {
+      "account": "0:741A744C33B4488AC4428248422BB32761A66E6D9BFAE19BD56BB8E033A65450",
+      "description": {
+        "aborted": false,
+        "compute_ph": {
+          "success": true,
+          "exit_code": 0
+        },
+        "action": {
+          "success": true,
+          "no_funds": false,
+          "result_code": 0
+        }
+      },
+      "account_state_before": {
+        "balance": "19969582454"
+      },
+      "account_state_after": {
+        "balance": "17784008783"
+      }
+    }
+  }
+}

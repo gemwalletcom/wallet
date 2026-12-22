@@ -13,6 +13,7 @@ pub fn mock_signer_input(sender_address: String, destination_address: String) ->
         TransactionLoadInput {
             input_type: TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Zcash) },
             sender_address: sender_address.clone(),
+            sender_public_key: None,
             destination_address,
             value: BigUint::from(20000u64),
             gas_price: GasPriceType::regular(BigInt::from(1u64)),

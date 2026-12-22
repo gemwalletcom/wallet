@@ -6,6 +6,7 @@ use primitives::{Chain, Latency};
 use super::model::{GemNodeCheck, GemNodeSelection, GemNodeStatusState};
 use super::{GemChainSettingsService, GemNodeService, GemNodeStore};
 use crate::gateway::GemGateway;
+use crate::services::assets::testkit::MemoryAssetStore;
 use crate::services::error::GemServiceError;
 use crate::services::explorer::GemExplorerService;
 use crate::services::preferences::testkit::MemoryPreferencesStore;
@@ -43,7 +44,13 @@ impl GemChainSettingsService {
         Self::new(
             nodes.clone(),
             Arc::new(GemExplorerService::mock()),
-            Arc::new(GemGateway::new(Arc::new(TestAlienProvider::with_status(200)), nodes, preferences, Arc::new(EmptyPreferences))),
+            Arc::new(GemGateway::new(
+                Arc::new(TestAlienProvider::with_status(200)),
+                nodes,
+                preferences,
+                Arc::new(EmptyPreferences),
+                Arc::new(MemoryAssetStore::default()),
+            )),
         )
     }
 }

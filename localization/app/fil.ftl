@@ -131,6 +131,8 @@ buy_title = Bumili ng %@
 buy_providers_title = Mga Provider
 buy_rate = Rate
 buy_no_results = Walang available na quotes
+buy_no_quotes_description = Walang provider na may quote para sa halagang ito. Subukan ang ibang halaga o asset.
+buy_region_unavailable_description = Hindi available ang feature na ito sa iyong rehiyon.
 
 # Transfer
 
@@ -227,6 +229,7 @@ errors_invalid_request = Di-wasto ang kahilingang ito at hindi ito makukumpleto.
 errors_invalid_url = Di-wastong URL
 errors_error_occurred = May naganap na error!
 errors_invalid_network_id = Di-wastong Network ID
+errors_node_out_of_sync = Nahuhuli ang node sa network at maaaring magpakita ng maling data
 errors_error = Error
 errors_cancelled = Nakansela
 errors_connections_user_cancelled = Kinansela ng user
@@ -612,6 +615,7 @@ info_perpetual_liquidation_price_description = Ang presyo ng pagpuksa ay ang ant
 info_perpetual_open_interest_title = Bukas na Interes
 info_perpetual_open_interest_description = Ang bukas na interes ay kumakatawan sa kabuuang halaga ng lahat ng hindi pa nababayarang panghabang-buhay na mga kontrata na hindi pa nababayaran. Nagbibigay ito ng pananaw sa aktibidad ng merkado at pagkatubig.
 info_no_quote_description = Hindi maibalik ang isang quote para sa napiling pares ng token, posibleng dahil sa mababang halaga, kakulangan ng pagkatubig, o mga teknikal na limitasyon.
+info_fiat_no_quotes_description = Walang provider na makapagbigay ng quote para sa asset at halagang ito. Bawat provider ay may sariling limitasyon ayon sa asset, halaga, bansa at paraan ng pagbabayad. Subukan ang ibang halaga o asset, o tingnan muli mamaya.
 info_stake_reserved_title = Nakalaan para sa Bayad ng Network
 info_stake_reserved_description = May maliit na halaga ang nananatili sa iyong wallet para mabayaran ang mga bayarin para sa mga operasyon tulad ng pag-unstaking o pag-claim ng mga reward.
 info_stake_apr_description = Ang Annual Percentage Rate (APR) ay ang taunang reward rate para sa staking ng iyong cryptocurrency.
@@ -796,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Nagbibigay ito sa guma
 simulation_warning_externally_owned_spender_description = Hinahayaan ng pag-aprubang ito ang isang karaniwang wallet address (EOA) na gamitin ang iyong mga asset. Kumpirmahin lang kung pinagkakatiwalaan mo ang address na ito.
 simulation_warning_nft_collection_approval_title = Hiniling ang kumpletong access sa koleksyon ng NFT
 simulation_warning_unlimited_token_approval_title = Walang limitasyong pag-apruba ng token
+simulation_warning_account_control_change_title = Pagbabago sa kontrol ng account
+simulation_warning_account_control_change_description = Binabago ng transaksyong ito kung sino ang makakakontrol sa iyong account, kaya hindi ito makukumpirma.
 
 # Application
 

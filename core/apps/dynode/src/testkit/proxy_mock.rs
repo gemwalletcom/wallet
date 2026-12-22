@@ -1,4 +1,5 @@
 use bytes::Bytes;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use chain_providers::BroadcastProviders;
@@ -7,7 +8,7 @@ use reqwest::Method;
 use reqwest::header::HeaderMap;
 
 use crate::cache::RequestCache;
-use crate::config::HeadersConfig;
+use crate::config::{HeadersConfig, RetryConfig};
 use crate::jsonrpc_types::JsonRpcCall;
 use crate::metrics::Metrics;
 use crate::proxy::{ProxyRequest, ProxyRequestService};
@@ -44,8 +45,10 @@ impl ProxyRequestService {
             RequestCache::default(),
             gem_reqwest::reqwest_client(),
             headers_config,
+            HashMap::new(),
             DynodeBroadcastWebhookClient::disabled(),
             Arc::new(BroadcastProviders::from_chains([Chain::Ethereum])),
+            RetryConfig::default(),
         )
     }
 }

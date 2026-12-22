@@ -99,6 +99,13 @@ impl<'a> StandardInstruction<'a> {
         }
     }
 
+    pub(crate) fn closes(&self, account: &Pubkey) -> bool {
+        match self {
+            Self::CloseAccount { account: closed, .. } => *closed == Some(account),
+            Self::ComputeBudget { .. } | Self::Memo | Self::Transfer { .. } | Self::CreateTokenAccount { .. } | Self::SyncNative | Self::TransferChecked { .. } | Self::Program(_) | Self::Unsupported => false,
+        }
+    }
+
     pub(crate) fn created_account_owner(&self, account: &Pubkey) -> Option<&'a Pubkey> {
         match self {
             Self::CreateTokenAccount { account: created, owner, .. } if *created == Some(account) => *owner,

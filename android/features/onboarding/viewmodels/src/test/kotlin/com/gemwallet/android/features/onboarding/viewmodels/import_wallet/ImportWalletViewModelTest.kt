@@ -172,26 +172,48 @@ class ImportWalletViewModelTest {
     }
 
     @Test
-    fun continuingWithAnExistingWalletOffersPush() = runTest(dispatcher) {
+    fun anExistingWalletOpensOnlyWhenTheUserContinues() = runTest(dispatcher) {
         val service = service()
-        coEvery { service.importWallet(any()) } returns GemWalletImportResult.Existing(mockWallet(name = "Main").toGem())
+        val existing = mockWallet(name = "Main").toGem()
+        coEvery { service.importWallet(any()) } returns GemWalletImportResult.Existing(existing)
         val enablePush = mockk<EnablePushForNewWallet>(relaxed = true)
-        val onImported = mockk<() -> Unit>(relaxed = true)
         val viewModel = viewModel(ImportType(GemWalletImportKind.PHRASE, chain), NameServiceMock(), dispatcher, service, enablePush)
 
         viewModel.type("abandon ability")
         viewModel.import()
         advanceUntilIdle()
 
-        assertEquals("Main", viewModel.uiState.value.existingWalletName)
+        assertEquals(existing, viewModel.uiState.value.existingWallet)
+        verify(exactly = 0) { service.setCurrentWalletId(any()) }
         verify(exactly = 0) { enablePush.enablePushForNewWallet() }
+        assertFalse(viewModel.isImported.value)
 
-        viewModel.continueExistingWallet(onImported)
+        viewModel.continueExistingWallet(existing.id)
         advanceUntilIdle()
 
-        assertNull(viewModel.uiState.value.existingWalletName)
+        assertNull(viewModel.uiState.value.existingWallet)
+        verify(exactly = 1) { service.setCurrentWalletId(existing.id) }
         verify(exactly = 1) { enablePush.enablePushForNewWallet() }
-        verify(exactly = 1) { onImported() }
+        assertTrue(viewModel.isImported.value)
+    }
+
+    @Test
+    fun closingTheExistingWalletSheetChangesNothing() = runTest(dispatcher) {
+        val service = service()
+        coEvery { service.importWallet(any()) } returns GemWalletImportResult.Existing(mockWallet(name = "Main").toGem())
+        val enablePush = mockk<EnablePushForNewWallet>(relaxed = true)
+        val viewModel = viewModel(ImportType(GemWalletImportKind.PHRASE, chain), NameServiceMock(), dispatcher, service, enablePush)
+
+        viewModel.type("abandon ability")
+        viewModel.import()
+        advanceUntilIdle()
+        viewModel.dismissExistingWallet()
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.existingWallet)
+        verify(exactly = 0) { service.setCurrentWalletId(any()) }
+        verify(exactly = 0) { enablePush.enablePushForNewWallet() }
+        assertFalse(viewModel.isImported.value)
     }
 
     @Test

@@ -53,7 +53,13 @@ pub(crate) struct DepositResponse {
 
 impl DepositResponse {
     pub(crate) fn deposit_id(&self) -> Option<String> {
-        let address = self.steps.iter().flatten().filter_map(|step| step.deposit_address.as_deref()).find(|address| !address.is_empty());
+        let address = self
+            .steps
+            .iter()
+            .flatten()
+            .filter_map(|step| step.deposit_address.as_ref())
+            .map(DepositStepAddress::address)
+            .find(|address| !address.is_empty());
         let order_id = self.protocol.as_ref().and_then(|protocol| protocol.v2.as_ref()).and_then(|order| order.order_id.as_deref()).filter(|id| !id.is_empty());
         address.or(order_id).map(str::to_string)
     }
@@ -62,7 +68,23 @@ impl DepositResponse {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct DepositStep {
-    deposit_address: Option<String>,
+    deposit_address: Option<DepositStepAddress>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum DepositStepAddress {
+    Object(RelayDepositAddress),
+    Text(String),
+}
+
+impl DepositStepAddress {
+    fn address(&self) -> &str {
+        match self {
+            Self::Object(deposit) => &deposit.address,
+            Self::Text(address) => address,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -82,14 +104,14 @@ impl RelayQuoteResponse {
             .iter()
             .find(|step| step.id == STEP_SWAP || step.id == STEP_DEPOSIT)
             .or_else(|| self.steps.iter().find(|step| step.kind == STEP_TRANSACTION && step.id != STEP_APPROVE))
-            .or_else(|| self.steps.iter().find(|step| step.id != STEP_APPROVE && step.step_data().is_some()))
-            .and_then(Step::step_data)
+            .or_else(|| self.steps.iter().find(|step| step.id != STEP_APPROVE && step.data.is_some()))
+            .and_then(|step| step.data.as_ref())
     }
 
     pub fn get_deposit_address(&self) -> Option<(&str, &DepositStepData)> {
         let step = self.steps.iter().find(|step| step.id == STEP_DEPOSIT)?;
-        match (step.deposit_address.as_deref()?, step.step_data()?) {
-            (deposit_address, StepData::Deposit(deposit)) => Some((deposit_address, deposit)),
+        match (step.deposit_address.as_ref()?, step.data.as_ref()?) {
+            (deposit_address, StepData::Deposit(deposit)) => Some((&deposit_address.address, deposit)),
             (_, StepData::Evm(_) | StepData::Tron(_) | StepData::Solana(_) | StepData::Ton(_) | StepData::Xrp(_)) => None,
         }
     }
@@ -143,24 +165,19 @@ impl RelayQuoteResponse {
 pub struct Step {
     pub id: String,
     pub kind: String,
-    pub items: Option<Vec<StepItem>>,
-    pub deposit_address: Option<String>,
+    pub data: Option<StepData>,
+    pub deposit_address: Option<RelayDepositAddress>,
 }
 
 impl Step {
-    pub fn step_data(&self) -> Option<&StepData> {
-        self.items.as_ref()?.first()?.data.as_ref()
-    }
-
     pub fn to_addresses(&self) -> Vec<String> {
-        self.step_data().map(StepData::to_addresses).unwrap_or_default()
+        self.data.as_ref().map(StepData::to_addresses).unwrap_or_default()
     }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct StepItem {
-    pub data: Option<StepData>,
+pub struct RelayDepositAddress {
+    pub address: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

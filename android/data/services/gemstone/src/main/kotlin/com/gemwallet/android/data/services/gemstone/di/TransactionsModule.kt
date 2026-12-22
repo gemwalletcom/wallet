@@ -67,7 +67,7 @@ object TransactionsModule {
 
     @Singleton
     @Provides
-    fun provideTransactionStatusService(stateService: GemTransactionStateService): TransactionStatusService = TransactionStatusService(stateService = stateService).also { stateService.setStatus(it) }
+    fun provideTransactionStatusService(stateService: GemTransactionStateService): TransactionStatusService = TransactionStatusService(stateService = stateService)
 
     @Provides
     fun provideGemTransactionsServiceInterface(service: GemTransactionsService): GemTransactionsServiceInterface = service

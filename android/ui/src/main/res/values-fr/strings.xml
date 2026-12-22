@@ -113,6 +113,8 @@
   <string name="buy_providers_title">Fournisseurs</string>
   <string name="buy_rate">Taux</string>
   <string name="buy_no_results">Aucun devis disponible</string>
+  <string name="buy_no_quotes_description">Aucun prestataire n\'a de devis pour ce montant. Essayez un autre montant ou un autre actif.</string>
+  <string name="buy_region_unavailable_description">Cette fonctionnalité n’est pas disponible dans votre région.</string>
   <string name="transfer_network_fee">Frais de réseau</string>
   <string name="transfer_pay_with">Payer avec</string>
   <string name="transfer_payment_title">Paiement</string>
@@ -197,6 +199,7 @@
   <string name="errors_invalid_url">URL invalide</string>
   <string name="errors_error_occurred">Une erreur s\'est produite !</string>
   <string name="errors_invalid_network_id">ID de réseau invalide</string>
+  <string name="errors_node_out_of_sync">Le nœud est en retard sur le réseau et peut afficher des données incorrectes</string>
   <string name="errors_error">Erreur</string>
   <string name="errors_cancelled">Annulé</string>
   <string name="errors_connections_user_cancelled">Annulé par l\'utilisateur</string>
@@ -503,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">Open Interest</string>
   <string name="info_perpetual_open_interest_description">L\'open interest représente la valeur totale de tous les contrats perpétuels en cours qui n\'ont pas été réglés. Il donne un aperçu de l\'activité et de la liquidité du marché.</string>
   <string name="info_no_quote_description">Impossible de renvoyer un devis pour la paire de jetons sélectionnée, probablement en raison d\'un faible montant, d\'un manque de liquidité ou de limitations techniques.</string>
+  <string name="info_fiat_no_quotes_description">Aucun prestataire n\'a pu proposer de devis pour cet actif et ce montant. Chaque prestataire a ses propres limites selon l\'actif, le montant, le pays et le moyen de paiement. Essayez un autre montant ou un autre actif, ou réessayez plus tard.</string>
   <string name="info_stake_reserved_title">Réservé aux frais de réseau</string>
   <string name="info_stake_reserved_description">Une petite somme reste dans votre portefeuille pour couvrir les frais d\'opérations telles que le retrait du staking ou la réclamation de récompenses.</string>
   <string name="info_stake_apr_description">Le taux annuel en pourcentage (APR) est le taux de récompense annuel pour le staking de votre cryptomonnaie.</string>
@@ -638,6 +642,8 @@
   <string name="simulation_warning_externally_owned_spender_description">Cette approbation permet à une adresse de portefeuille classique (EOA) d’utiliser vos actifs. Confirmez uniquement si vous faites confiance à cette adresse.</string>
   <string name="simulation_warning_nft_collection_approval_title">Demande d\'accès à l\'intégralité de la collection NFT</string>
   <string name="simulation_warning_unlimited_token_approval_title">Approbation illimitée des jetons</string>
+  <string name="simulation_warning_account_control_change_title">Changement de contrôle du compte</string>
+  <string name="simulation_warning_account_control_change_description">Cette transaction modifie qui peut contrôler votre compte, elle ne peut donc pas être confirmée.</string>
   <string name="application_name">Gem</string>
   <string name="rootcheck_security_alert">Avertissement de sécurité</string>
   <string name="rootcheck_jailbreak_body">Votre appareil semble jailbreaké. Cela peut mettre votre portefeuille et vos fonds en danger.</string>

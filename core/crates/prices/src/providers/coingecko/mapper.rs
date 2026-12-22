@@ -42,7 +42,7 @@ pub fn map_market_chart(chart: MarketChart) -> Vec<ChartValue> {
             let ts_ms = *p.first()?;
             let value = *p.get(1)?;
             let ts = DateTime::from_timestamp_millis(ts_ms as i64).timestamp() as i32;
-            Some(ChartValue { timestamp: ts, value: value as f32 })
+            Some(ChartValue { timestamp: ts, value })
         })
         .collect()
 }
@@ -107,13 +107,13 @@ pub fn coin_market_to_asset_market(market: &CoinMarket) -> AssetMarket {
         all_time_low_change_percentage: atl_percentage,
         all_time_high_value: market.ath_date.map(|date| ChartValuePercentage {
             date,
-            value: ath as f32,
-            percentage: ath_percentage.unwrap_or_default() as f32,
+            value: ath,
+            percentage: ath_percentage.unwrap_or_default(),
         }),
         all_time_low_value: market.atl_date.map(|date| ChartValuePercentage {
             date,
-            value: atl as f32,
-            percentage: atl_percentage.unwrap_or_default() as f32,
+            value: atl,
+            percentage: atl_percentage.unwrap_or_default(),
         }),
     }
 }
@@ -286,7 +286,7 @@ mod tests {
         let discord = |chat_url: &str| {
             let mut coin_info: CoinInfo = serde_json::from_str(include_str!("../../../testdata/coingecko/coin_info_bitcoin.json")).unwrap();
             coin_info.links.chat_url = vec![chat_url.to_string()];
-            map_coin_info_links(&coin_info).into_iter().find(|link| link.name == LinkType::Discord.name()).map(|link| link.url)
+            map_coin_info_links(&coin_info).into_iter().find(|link| link.name == LinkType::Discord.as_ref()).map(|link| link.url)
         };
 
         for url in ["https://discord.gg/FCfyBSbCU5", "https://discord.com/invite/aptosnetwork"] {

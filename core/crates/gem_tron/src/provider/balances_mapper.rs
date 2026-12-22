@@ -1,24 +1,51 @@
 use std::error::Error;
 
+use gem_evm::{
+    contracts::IERC20,
+    multicall3::{IMulticall3, decode_call3_return},
+    u256::u256_to_biguint,
+};
 use num_bigint::BigUint;
 use primitives::{
     AssetBalance, AssetId, Chain, Resource,
     asset_balance::{Balance, BalanceMetadata},
-    decode_hex,
 };
 
 use crate::models::{TronAccount, TronAccountUsage, TronReward};
 
 pub fn map_coin_balance(account: &TronAccount) -> Result<AssetBalance, Box<dyn Error + Sync + Send>> {
-    let available_balance = BigUint::from(account.balance.unwrap_or(0));
-    Ok(AssetBalance::new(AssetId::from_chain(Chain::Tron), available_balance))
+    let (frozen, locked) = frozen_resources(account);
+    Ok(AssetBalance::new_balance(
+        AssetId::from_chain(Chain::Tron),
+        Balance {
+            frozen,
+            locked,
+            ..Balance::coin_balance(BigUint::from(account.balance.unwrap_or(0)))
+        },
+    ))
 }
 
-pub fn map_token_balance(balance_hex: &str, asset_id: AssetId) -> Result<AssetBalance, Box<dyn Error + Sync + Send>> {
-    let balance_bytes = decode_hex(balance_hex).map_err(|error| format!("Failed to parse hex balance: {error}"))?;
-    let balance = BigUint::from_bytes_be(&balance_bytes);
+fn frozen_resources(account: &TronAccount) -> (BigUint, BigUint) {
+    let (bandwidth, energy) = account.frozen_v2.as_deref().unwrap_or_default().iter().fold((0u64, 0u64), |(bandwidth, energy), frozen| match frozen.resource() {
+        Some(Resource::Bandwidth) => (bandwidth + frozen.amount, energy),
+        Some(Resource::Energy) => (bandwidth, energy + frozen.amount),
+        None => (bandwidth, energy),
+    });
+    (BigUint::from(bandwidth), BigUint::from(energy))
+}
 
-    Ok(AssetBalance::new(asset_id, balance))
+pub fn map_token_balances(token_ids: Vec<String>, results: Vec<IMulticall3::Result>) -> Result<Vec<AssetBalance>, Box<dyn Error + Sync + Send>> {
+    if token_ids.len() != results.len() {
+        return Err(format!("Tron multicall returned {} results for {} tokens", results.len(), token_ids.len()).into());
+    }
+    Ok(token_ids
+        .into_iter()
+        .zip(results)
+        .filter_map(|(token_id, result)| {
+            let balance = decode_call3_return::<IERC20::balanceOfCall>(&result).ok()?;
+            Some(AssetBalance::new(AssetId::from(Chain::Tron, Some(token_id)), u256_to_biguint(&balance)))
+        })
+        .collect())
 }
 
 pub fn map_metadata_from_usage(usage: &TronAccountUsage, votes: u32) -> BalanceMetadata {
@@ -37,30 +64,19 @@ pub fn map_metadata_from_usage(usage: &TronAccountUsage, votes: u32) -> BalanceM
 }
 
 pub fn map_staking_balance(account: &TronAccount, reward: &TronReward, usage: &TronAccountUsage) -> Result<AssetBalance, Box<dyn Error + Sync + Send>> {
-    let (bandwidth_frozen, energy_frozen) = account.frozen_v2.as_deref().unwrap_or_default().iter().fold((0u64, 0u64), |(bandwidth, energy), frozen| match frozen.resource() {
-        Some(Resource::Bandwidth) => (bandwidth + frozen.amount, energy),
-        Some(Resource::Energy) => (bandwidth, energy + frozen.amount),
-        None => (bandwidth, energy),
-    });
+    let (frozen, locked) = frozen_resources(account);
     let votes: u64 = account.votes.as_ref().map_or(0, |votes| votes.iter().map(|vote| vote.vote_count).sum());
     let pending_amount: u64 = account.unfrozen_v2.as_ref().map_or(0, |unfrozen_list| unfrozen_list.iter().map(|unfrozen| unfrozen.unfreeze_amount).sum());
     let metadata = map_metadata_from_usage(usage, votes as u32);
 
     Ok(AssetBalance::new_balance(
         AssetId::from_chain(Chain::Tron),
-        new_stake_balance(
-            BigUint::from(bandwidth_frozen),
-            BigUint::from(energy_frozen),
-            BigUint::from(0u32),
-            BigUint::from(pending_amount),
-            BigUint::from(reward.reward),
-            metadata,
-        ),
+        new_stake_balance(frozen, locked, BigUint::from(0u32), BigUint::from(pending_amount), BigUint::from(reward.reward), metadata),
     ))
 }
 
 pub fn map_balance_staking(account: &TronAccount, reward: &TronReward, usage: &TronAccountUsage) -> Result<AssetBalance, Box<dyn Error + Sync + Send>> {
-    if account.is_staking() {
+    if account.is_staking() || reward.reward > 0 {
         map_staking_balance(account, reward, usage)
     } else {
         let metadata = map_metadata_from_usage(usage, 0);
@@ -83,7 +99,11 @@ fn new_stake_balance(frozen: BigUint, locked: BigUint, staked: BigUint, pending:
 mod tests {
     use super::*;
     use crate::models::{TriggerConstantContractResponse, TronAccount, TronFrozen, TronReward, TronUnfrozen, TronVote};
-    use primitives::{AssetId, Chain, asset_constants::TRON_USDT_ASSET_ID};
+    use alloy_sol_types::SolCall;
+    use primitives::{
+        AssetId, Chain,
+        asset_constants::{TRON_USDT_ASSET_ID, TRON_USDT_TOKEN_ID},
+    };
     use serde_json;
 
     #[test]
@@ -96,30 +116,13 @@ mod tests {
     }
 
     #[test]
-    fn test_map_token_balance_with_real_payload() {
-        let response: TriggerConstantContractResponse = serde_json::from_str(include_str!("../../testdata/balance_token.json")).unwrap();
-        let asset_id: AssetId = TRON_USDT_ASSET_ID.clone();
-        let balance = map_token_balance(&response.constant_result[0], asset_id.clone()).unwrap();
+    fn test_map_token_balances_skips_failed_calls() {
+        let response: TriggerConstantContractResponse = serde_json::from_str(include_str!("../../testdata/trigger_constant_contract_multicall_balances.json")).unwrap();
+        let results = IMulticall3::aggregate3Call::abi_decode_returns(&primitives::decode_hex(response.get_constant_result().unwrap()).unwrap()).unwrap();
+        let token_ids = vec![TRON_USDT_TOKEN_ID.to_string(), "TKzxdSv2FZKQrEqkKVgp5DcwEXBEKMg2Ax".to_string(), "TWd4WrZ9wn84f5x1hZhL4DHvk738ns5jwb".to_string()];
 
-        assert_eq!(balance.asset_id, asset_id);
-        assert_eq!(balance.balance.available, BigUint::from(136389002_u64));
-    }
-
-    #[test]
-    fn test_map_token_balance_edge_cases() {
-        let asset_id: AssetId = TRON_USDT_ASSET_ID.clone();
-
-        let balance = map_token_balance("", asset_id.clone()).unwrap();
-        assert_eq!(balance.balance.available, BigUint::from(0u32));
-
-        let balance = map_token_balance("0x", asset_id.clone()).unwrap();
-        assert_eq!(balance.balance.available, BigUint::from(0u32));
-
-        let balance = map_token_balance("0x0", asset_id.clone()).unwrap();
-        assert_eq!(balance.balance.available, BigUint::from(0u32));
-
-        let balance = map_token_balance("0x821218a", asset_id).unwrap();
-        assert_eq!(balance.balance.available, BigUint::from(136389002_u64));
+        assert_eq!(map_token_balances(token_ids, results.clone()).unwrap(), vec![AssetBalance::new(TRON_USDT_ASSET_ID.clone(), BigUint::from(310269833002037_u64))]);
+        assert!(map_token_balances(vec![TRON_USDT_TOKEN_ID.to_string()], results).is_err());
     }
 
     #[test]
@@ -178,10 +181,16 @@ mod tests {
         };
 
         let balance = map_staking_balance(&account, &reward, &usage).unwrap();
+        let coin = map_coin_balance(&account).unwrap();
 
         assert_eq!(balance.asset_id, AssetId::from_chain(Chain::Tron));
         assert_eq!(balance.balance.frozen, BigUint::from(5000000_u64));
         assert_eq!(balance.balance.locked, BigUint::from(3000000_u64));
+        assert_eq!(
+            (coin.balance.available, coin.balance.frozen, coin.balance.locked),
+            (BigUint::from(1000_u64), BigUint::from(5000000_u64), BigUint::from(3000000_u64)),
+            "the coin carries the frozen resources the staking balance reports"
+        );
         assert_eq!(balance.balance.staked, BigUint::from(0_u64));
         assert_eq!(balance.balance.pending, BigUint::from(2000000_u64));
         assert_eq!(balance.balance.rewards, BigUint::from(100000_u64));
@@ -371,6 +380,10 @@ mod tests {
         assert_eq!(metadata.bandwidth_available, 500);
         assert_eq!(metadata.bandwidth_total, 600);
         assert_eq!(metadata.votes, 0);
+
+        let balance = map_balance_staking(&account, &TronReward { reward: 7 }, &usage).unwrap();
+
+        assert_eq!(balance.balance.rewards, BigUint::from(7u32), "rewards stay after every unstake is withdrawn");
     }
 
     #[test]

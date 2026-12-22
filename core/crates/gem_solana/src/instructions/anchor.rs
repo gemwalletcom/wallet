@@ -20,6 +20,10 @@ pub fn instruction_data(name: &str, args: &impl BorshSerialize) -> Vec<u8> {
     [global_discriminator(name).to_vec(), args.to_vec()].concat()
 }
 
+pub fn instruction_arguments<T: BorshDeserialize>(data: &[u8], name: &str) -> Option<T> {
+    T::deserialize(&mut instruction_body(data, name)?).ok()
+}
+
 pub fn instruction(program_id: Pubkey, name: &str, args: &impl BorshSerialize, accounts: Vec<AccountMeta>) -> Instruction {
     Instruction {
         program_id,
@@ -38,11 +42,6 @@ pub trait AnchorAccount: BorshDeserialize {
 
 pub fn instruction_body<'a>(data: &'a [u8], name: &str) -> Option<&'a [u8]> {
     discriminated_body(data, global_discriminator(name))
-}
-
-pub fn instruction_arguments<T: BorshDeserialize>(data: &[u8], name: &str) -> SolanaResult<T> {
-    let mut arguments = instruction_body(data, name).ok_or_else(|| SolanaError::invalid_input(format!("Invalid {name} instruction")))?;
-    T::deserialize(&mut arguments).map_err(|error| SolanaError::invalid_input(format!("Invalid {name} instruction: {error}")))
 }
 
 fn account_body<'a>(data: &'a [u8], name: &str) -> SolanaResult<&'a [u8]> {
@@ -103,9 +102,9 @@ mod tests {
     fn test_instruction_arguments() {
         let data = [global_discriminator("swap").as_slice(), &7u64.to_le_bytes(), &[1]].concat();
 
-        assert_eq!(instruction_arguments::<u64>(&data, "swap"), Ok(7));
-        assert_eq!(instruction_arguments::<u64>(&data, "route"), Err(SolanaError::invalid_input("Invalid route instruction")));
-        assert_eq!(instruction_arguments::<u64>(&data[..12], "swap"), Err(SolanaError::invalid_input("Invalid swap instruction: Unexpected length of input")));
+        assert_eq!(instruction_arguments::<u64>(&data, "swap"), Some(7));
+        assert_eq!(instruction_arguments::<u64>(&data, "route"), None);
+        assert_eq!(instruction_arguments::<u64>(&data[..12], "swap"), None);
     }
 
     #[test]

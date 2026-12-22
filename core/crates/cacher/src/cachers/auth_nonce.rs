@@ -16,15 +16,17 @@ impl CacherClient {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::*;
+    use crate::testkit::DefaultCacheRetentionConfig;
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     #[ignore = "requires REDIS_URL pointing at a disposable Redis instance"]
     async fn test_take_nonce_is_atomic_under_concurrency() {
         let redis_url = std::env::var("REDIS_URL").unwrap();
-        let client = CacherClient::new(&redis_url).await.unwrap();
+        let client = CacherClient::new(&redis_url, Arc::new(DefaultCacheRetentionConfig)).await.unwrap();
         let timestamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
         let device_id = format!("test-device-{}-{timestamp}", std::process::id());
         let nonce = AuthNonce {

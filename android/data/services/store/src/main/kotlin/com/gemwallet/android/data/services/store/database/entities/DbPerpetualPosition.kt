@@ -64,7 +64,7 @@ data class DbPerpetualPosition(
     val stopLossType: PerpetualOrderType? = null,
     val stopLossOrderId: String? = null,
     val pnl: Double,
-    val funding: Float? = null,
+    val funding: Double? = null,
     val updatedAt: Long = System.currentTimeMillis(),
 )
 

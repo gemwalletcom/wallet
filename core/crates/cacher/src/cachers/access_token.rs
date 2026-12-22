@@ -6,19 +6,19 @@ use tokio::sync::Semaphore;
 
 use crate::{CacheKey, CacherClient};
 
-const EXPIRATION_SAFETY_MARGIN: Duration = Duration::from_secs(60);
-
 pub struct AccessTokenCacherClient {
     cacher: CacherClient,
     provider: String,
+    expiration_margin: Duration,
     refresh: Semaphore,
 }
 
 impl AccessTokenCacherClient {
-    pub fn new(cacher: CacherClient, provider: &str) -> Self {
+    pub fn new(cacher: CacherClient, provider: &str, expiration_margin: Duration) -> Self {
         Self {
             cacher,
             provider: provider.to_string(),
+            expiration_margin,
             refresh: Semaphore::new(1),
         }
     }
@@ -34,16 +34,16 @@ impl AccessTokenCacherClient {
     }
 
     async fn get(&self) -> Result<Option<String>, Box<dyn Error + Send + Sync>> {
-        self.cacher.get(CacheKey::AccessToken(&self.provider, 0)).await
+        self.cacher.get(CacheKey::AccessToken(&self.provider, Duration::ZERO)).await
     }
 
     async fn set(&self, access_token: &str, provider_ttl: Duration) -> Result<(), Box<dyn Error + Send + Sync>> {
-        let ttl = provider_ttl.saturating_sub(EXPIRATION_SAFETY_MARGIN);
+        let ttl = provider_ttl.saturating_sub(self.expiration_margin);
         if ttl.is_zero() {
             return Ok(());
         }
 
-        self.cacher.set(CacheKey::AccessToken(&self.provider, ttl.as_secs()), &access_token).await
+        self.cacher.set(CacheKey::AccessToken(&self.provider, ttl), &access_token).await
     }
 }
 

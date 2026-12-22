@@ -131,6 +131,8 @@ buy_title = Kup %@
 buy_providers_title = Dostawcy
 buy_rate = Kurs
 buy_no_results = Brak dostępnych ofert
+buy_no_quotes_description = Żaden dostawca nie ma oferty na tę kwotę. Spróbuj innej kwoty lub aktywa.
+buy_region_unavailable_description = Ta funkcja nie jest dostępna w Twoim regionie.
 
 # Transfer
 
@@ -227,6 +229,7 @@ errors_invalid_request = To żądanie jest nieprawidłowe i nie można go ukońc
 errors_invalid_url = nieprawidłowy URL
 errors_error_occurred = Wystąpił błąd!
 errors_invalid_network_id = Nieprawidłowy identyfikator sieci
+errors_node_out_of_sync = Węzeł jest w tyle za siecią i może pokazywać nieprawidłowe dane
 errors_error = Błąd
 errors_cancelled = Anulowano
 errors_connections_user_cancelled = Anulowane przez użytkownika
@@ -612,6 +615,7 @@ info_perpetual_liquidation_price_description = Cena likwidacji to poziom ceny, p
 info_perpetual_open_interest_title = Otwarte zainteresowanie
 info_perpetual_open_interest_description = Otwarte odsetki reprezentują łączną wartość wszystkich pozostających do spłaty kontraktów wieczystych, które nie zostały rozliczone. Zapewnia wgląd w aktywność rynkową i płynność.
 info_no_quote_description = Nie można zwrócić wyceny dla wybranej pary tokenów, prawdopodobnie z powodu zbyt niskiej kwoty, braku płynności lub ograniczeń technicznych.
+info_fiat_no_quotes_description = Żaden dostawca nie mógł przedstawić oferty dla tego aktywa i kwoty. Każdy dostawca ma własne limity zależne od aktywa, kwoty, kraju i metody płatności. Spróbuj innej kwoty lub aktywa albo sprawdź ponownie później.
 info_stake_reserved_title = Zarezerwowane na opłatę sieciową
 info_stake_reserved_description = Niewielka kwota pozostaje w Twoim portfelu i służy pokryciu opłat za operacje, takie jak wycofanie stakingu lub odbieranie nagród.
 info_stake_apr_description = Roczna stopa procentowa (APR) to roczna stopa nagrody za stakowanie kryptowaluty.
@@ -796,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Dzięki temu osoba wyd
 simulation_warning_externally_owned_spender_description = To zatwierdzenie pozwala zwykłemu adresowi portfela (EOA) używać Twoich aktywów. Potwierdź tylko wtedy, gdy ufasz temu adresowi.
 simulation_warning_nft_collection_approval_title = Zażądano pełnego dostępu do kolekcji NFT
 simulation_warning_unlimited_token_approval_title = Nieograniczone zatwierdzanie tokenów
+simulation_warning_account_control_change_title = Zmiana kontroli nad kontem
+simulation_warning_account_control_change_description = Ta transakcja zmienia, kto może kontrolować Twoje konto, dlatego nie można jej potwierdzić.
 
 # Application
 

@@ -14,6 +14,7 @@ pub mod banner_mock;
 pub mod block_explorer_mock;
 pub mod chain_type_mock;
 pub mod chart_mock;
+pub mod config_mock;
 pub mod contact_mock;
 pub mod contract_call_data_mock;
 pub mod delegation_mock;

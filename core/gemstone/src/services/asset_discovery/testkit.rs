@@ -28,6 +28,7 @@ use crate::testkit::{EmptyPreferences, TestAlienProvider};
 
 pub struct DiscoveryTestkit {
     pub discovery: Arc<GemAssetDiscoveryService>,
+    pub nft: Arc<GemNftService>,
     pub assets: Arc<GemAssetsService>,
     pub asset_store: Arc<MemoryAssetStore>,
     pub transactions: Arc<GemTransactionsService>,
@@ -53,9 +54,9 @@ impl DiscoveryTestkit {
         let preferences = Arc::new(GemPreferencesService::new(preferences_store.clone()));
         let wallets = Arc::new(MemoryWalletStore::with_wallets(vec![wallet.clone()]));
         let session = Arc::new(GemWalletSessionService::mock(wallets.clone(), Some(wallet.id.clone())));
-        let gateway = Arc::new(GemGateway::new(provider.clone(), Arc::new(GemNodeService::mock()), preferences_store, Arc::new(EmptyPreferences)));
-        let device_api = Arc::new(GemDeviceApiClient::mock(provider.clone()));
         let asset_store = Arc::new(MemoryAssetStore::default());
+        let gateway = Arc::new(GemGateway::new(provider.clone(), Arc::new(GemNodeService::mock()), preferences_store, Arc::new(EmptyPreferences), asset_store.clone()));
+        let device_api = Arc::new(GemDeviceApiClient::mock(provider.clone()));
         let assets: Arc<GemAssetsService> = Arc::new(GemAssetsService::new(
             Arc::new(GemApiClient::new(provider.clone())),
             gateway.clone(),
@@ -79,10 +80,11 @@ impl DiscoveryTestkit {
             session.clone(),
             transaction_status.clone(),
         ));
-        let nft = Arc::new(GemNftService::new(device_api.clone(), Arc::new(MemoryNftStore::default()), session.clone()));
-        let discovery = Arc::new(GemAssetDiscoveryService::new(device_api, balance.clone(), transactions.clone(), nft, session.clone(), wallet_preferences.clone()));
+        let nft = Arc::new(GemNftService::new(device_api.clone(), Arc::new(MemoryNftStore::default()), session.clone(), wallet_preferences.clone()));
+        let discovery = Arc::new(GemAssetDiscoveryService::new(device_api, balance.clone(), transactions.clone(), session.clone(), wallet_preferences.clone()));
         Self {
             discovery,
+            nft,
             assets,
             asset_store,
             transactions,

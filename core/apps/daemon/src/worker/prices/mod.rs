@@ -1,13 +1,12 @@
 use std::error::Error;
 use std::future::Future;
 
-use config_keys::ConfigParamKey;
+use config_keys::{ConfigKey, ConfigParamKey};
 use futures::future::BoxFuture;
 use job_runner::{JobContext, JobHandle, ShutdownReceiver};
 use prices::PriceProvider;
 use primitives::ChartTimeframe;
-use services::PriceJobs;
-use services::prices::{ChartsHistoryConfig, PricesUpdater};
+use services::prices::{ChartsHistoryConfig, PriceJobs, PricesUpdater};
 
 use crate::model::WorkerService;
 use crate::worker::context::WorkerContext;
@@ -102,26 +101,30 @@ async fn add_provider_jobs<'a>(builder: JobPlanBuilder<'a>, prices: &PriceJobs, 
     });
 
     builder = match kind {
-        PriceProvider::Coingecko => builder
-            .job(
-                JobVariant::labeled(WorkerJob::UpdatePricesTop, kind),
-                updater_job(prices, kind, UpdaterProducer::Prices, |updater| async move { updater.update_prices_window(0, 500).await }),
-            )
-            .job(
-                JobVariant::labeled(WorkerJob::UpdatePricesHigh, kind),
-                updater_job(prices, kind, UpdaterProducer::Prices, |updater| async move { updater.update_prices_window(500, 2500).await }),
-            )
-            .job(
-                JobVariant::labeled(WorkerJob::UpdatePricesLow, kind),
-                updater_job(prices, kind, UpdaterProducer::Prices, |updater| async move { updater.update_prices_window(3000, usize::MAX).await }),
-            )
-            .job(WorkerJob::UpdateMarkets, {
-                let prices = prices.clone();
-                move |_| {
-                    let updater = prices.markets_updater();
-                    Box::pin(async move { updater.update_markets().await })
-                }
-            }),
+        PriceProvider::Coingecko => {
+            let top_limit = config.get_usize(ConfigKey::PriceTopMarketCapLimit).await?;
+            let high_limit = config.get_usize(ConfigKey::PriceHighMarketCapLimit).await?;
+            builder
+                .job(
+                    JobVariant::labeled(WorkerJob::UpdatePricesTop, kind),
+                    updater_job(prices, kind, UpdaterProducer::Prices, move |updater| async move { updater.update_prices_window(0, top_limit).await }),
+                )
+                .job(
+                    JobVariant::labeled(WorkerJob::UpdatePricesHigh, kind),
+                    updater_job(prices, kind, UpdaterProducer::Prices, move |updater| async move { updater.update_prices_window(top_limit, high_limit).await }),
+                )
+                .job(
+                    JobVariant::labeled(WorkerJob::UpdatePricesLow, kind),
+                    updater_job(prices, kind, UpdaterProducer::Prices, move |updater| async move { updater.update_prices_window(top_limit + high_limit, usize::MAX).await }),
+                )
+                .job(WorkerJob::UpdateMarkets, {
+                    let prices = prices.clone();
+                    move |_| {
+                        let updater = prices.markets_updater();
+                        Box::pin(async move { updater.update_markets().await })
+                    }
+                })
+        }
         PriceProvider::Pyth | PriceProvider::Jupiter | PriceProvider::DefiLlama | PriceProvider::TonApi | PriceProvider::Hypercore => add_updater_job(
             builder,
             prices,

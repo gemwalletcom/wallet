@@ -103,9 +103,9 @@ class FiatViewModel @Inject constructor(
     private val assetPriceUsd: StateFlow<Double?> = priceUsdQuery(assetId)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val viewState: StateFlow<GemFiatViewState> = combine(session, isUrlLoading, assetPriceUsd, assetInfo) { session, isUrlLoading, priceUsd, assetInfo ->
-        session.viewState(priceUsd, isUrlLoading, assetInfo?.metadata?.isSellEnabled == true)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, session.value.viewState(null, false, false))
+    val viewState: StateFlow<GemFiatViewState> = combine(session, isUrlLoading, assetPriceUsd) { session, isUrlLoading, priceUsd ->
+        session.viewState(priceUsd, isUrlLoading)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, session.value.viewState(null, false))
 
     val amount = TextFieldState(session.value.amount())
 
@@ -215,10 +215,6 @@ class FiatViewModel @Inject constructor(
         val quote = viewState.value.selectedQuoteRow
         val request = session.value.quoteRequest()
         if (isUrlLoading.value || quote == null || request == null) return Result.success(Unit)
-        service.unavailableTopic(request.quoteType)?.let { topic ->
-            infoSheet.value = topic
-            return Result.success(Unit)
-        }
         isUrlLoading.value = true
         return try {
             runCatchingCancellable {

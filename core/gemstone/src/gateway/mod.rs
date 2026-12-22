@@ -1,12 +1,15 @@
+mod asset_store;
 mod chain_factory;
 mod error;
 mod preferences;
 
+pub(crate) use asset_store::AssetStoreWrapper;
 pub use chain_factory::ChainClientFactory;
 pub use error::GatewayError;
 pub(crate) use error::map_network_error;
 pub(crate) use preferences::{PreferencesWrapper, SecureStoreWrapper};
 
+use crate::services::assets::GemAssetStore;
 use crate::services::chain::rules as chain_rules;
 use crate::services::node::GemNodeCheck;
 use crate::services::node::GemNodeService;
@@ -123,9 +126,9 @@ impl GemGateway {
 #[uniffi::export]
 impl GemGateway {
     #[uniffi::constructor]
-    pub fn new(provider: Arc<dyn AlienProvider>, nodes: Arc<GemNodeService>, preferences: Arc<dyn GemPreferencesStore>, secure_preferences: Arc<dyn GemSecureStore>) -> Self {
+    pub fn new(provider: Arc<dyn AlienProvider>, nodes: Arc<GemNodeService>, preferences: Arc<dyn GemPreferencesStore>, secure_preferences: Arc<dyn GemSecureStore>, asset_store: Arc<dyn GemAssetStore>) -> Self {
         let provider = coalescing_provider(provider);
-        let chain_factory = Arc::new(ChainClientFactory::new(provider.clone(), nodes.clone(), preferences, secure_preferences));
+        let chain_factory = Arc::new(ChainClientFactory::new(provider.clone(), nodes.clone(), preferences, secure_preferences, asset_store));
         let alien_wrapper = Arc::new(AlienRpcProvider::new(provider, nodes));
         let yielder = Yielder::new(alien_wrapper.clone());
         let swapper = Swapper::new(alien_wrapper);
@@ -151,11 +154,8 @@ impl GemGateway {
         self.with_provider(chain, |provider| async move { provider.get_perpetual_account_mode(address).await }).await
     }
 
-    pub async fn get_perpetual_candlesticks(&self, chain: Chain, symbol: String, period: String) -> Result<Vec<ChartCandleStick>, GatewayError> {
-        let chart_period = ChartPeriod::new(period.clone()).ok_or_else(|| GatewayError::PlatformError {
-            msg: format!("Unknown chart period: {}", period),
-        })?;
-        self.with_provider(chain, |provider| async move { provider.get_perpetual_candlesticks(symbol, chart_period).await }).await
+    pub async fn get_perpetual_candlesticks(&self, chain: Chain, symbol: String, period: ChartPeriod) -> Result<Vec<ChartCandleStick>, GatewayError> {
+        self.with_provider(chain, |provider| async move { provider.get_perpetual_candlesticks(symbol, period).await }).await
     }
 
     pub async fn get_perpetual_portfolio(&self, chain: Chain, address: String, mode: PerpetualAccountMode) -> Result<primitives::portfolio::PerpetualPortfolio, GatewayError> {
@@ -187,6 +187,7 @@ impl GemGateway {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::assets::testkit::MemoryAssetStore;
     use crate::testkit::{EmptyPreferences, TestAlienProvider};
     use primitives::asset_constants::BASE_USDC_TOKEN_ID;
 
@@ -195,7 +196,7 @@ mod tests {
         let provider: Arc<dyn AlienProvider> = Arc::new(TestAlienProvider::with_status(404));
         let preferences: Arc<dyn GemPreferencesStore> = Arc::new(EmptyPreferences);
         let secure: Arc<dyn GemSecureStore> = Arc::new(EmptyPreferences);
-        let gateway = GemGateway::new(provider, Arc::new(GemNodeService::mock()), preferences.clone(), secure);
+        let gateway = GemGateway::new(provider, Arc::new(GemNodeService::mock()), preferences.clone(), secure, Arc::new(MemoryAssetStore::default()));
 
         let result = futures::executor::block_on(gateway.get_node_status(Chain::Bitcoin, "https://httpbin.org/status/404"));
 
@@ -211,7 +212,7 @@ mod tests {
         let provider: Arc<dyn AlienProvider> = Arc::new(TestAlienProvider::offline());
         let preferences: Arc<dyn GemPreferencesStore> = Arc::new(EmptyPreferences);
         let secure: Arc<dyn GemSecureStore> = Arc::new(EmptyPreferences);
-        let gateway = GemGateway::new(provider, Arc::new(GemNodeService::mock()), preferences, secure);
+        let gateway = GemGateway::new(provider, Arc::new(GemNodeService::mock()), preferences, secure, Arc::new(MemoryAssetStore::default()));
 
         let result = futures::executor::block_on(gateway.get_balance_earn(Chain::Base, "0x0000000000000000000000000000000000000001".to_string(), vec![BASE_USDC_TOKEN_ID.to_string()]));
 

@@ -6,7 +6,7 @@ use primitives::currency::Currency;
 use primitives::known_assets::HYPERCORE_PERPETUAL_USDC;
 use primitives::perpetual::{PerpetualBalance, PerpetualData, PerpetualMarketData, PerpetualPrice};
 use primitives::{
-    Asset, AssetBasic, AssetId, AssetPrice, AssetProperties, AssetScore, AssetType, Chain, ChartPeriod, Perpetual, PerpetualAccountMode, PerpetualDirection, PerpetualMarginType, PerpetualPosition, PerpetualProvider, WalletType,
+    Account, Asset, AssetBasic, AssetId, AssetPrice, AssetProperties, AssetScore, AssetType, Chain, ChartPeriod, Perpetual, PerpetualAccountMode, PerpetualDirection, PerpetualMarginType, PerpetualPosition, PerpetualProvider, WalletType,
 };
 use primitives::{DateTime, PriceChangeCalculator};
 use strum::IntoEnumIterator;
@@ -80,7 +80,6 @@ pub fn perpetual_asset_basics(data: &[PerpetualData]) -> Vec<AssetBasic> {
 }
 
 pub fn confirm_details(asset: &Asset, perpetual_type: &PerpetualType) -> Option<GemPerpetualConfirmDetails> {
-    let provider = asset.chain().perpetual_provider()?;
     let (direction, data, summarised_by) = match perpetual_type {
         PerpetualType::Open { data } => (data.direction.clone(), data, SummarisedBy::Position),
         PerpetualType::Close { data } => (data.direction.clone(), data, SummarisedBy::Pnl),
@@ -106,7 +105,7 @@ pub fn confirm_details(asset: &Asset, perpetual_type: &PerpetualType) -> Option<
     Some(GemPerpetualConfirmDetails {
         id: data.base_asset.id.to_string(),
         summary,
-        sections: details_sections(&provider, asset, &direction, data, pnl),
+        sections: details_sections(asset, &direction, data, pnl),
     })
 }
 
@@ -116,7 +115,7 @@ enum SummarisedBy {
     Change(GemPositionChange),
 }
 
-fn details_sections(provider: &PerpetualProvider, asset: &Asset, direction: &PerpetualDirection, data: &PerpetualConfirmData, pnl: Option<(GemLocalizedText, GemValueTone)>) -> Vec<GemGroup> {
+fn details_sections(asset: &Asset, direction: &PerpetualDirection, data: &PerpetualConfirmData, pnl: Option<(GemLocalizedText, GemValueTone)>) -> Vec<GemGroup> {
     let label = |title: GemListRowTitle, text: GemLocalizedText, tone: GemValueTone| GemListRow::Label {
         title,
         text,
@@ -131,9 +130,9 @@ fn details_sections(provider: &PerpetualProvider, asset: &Asset, direction: &Per
         position_rows.push(label(GemListRowTitle::Pnl, text, tone));
     }
 
-    let mut price_rows = vec![amount(GemListRowTitle::MarketPrice, display_price(provider, asset, data.market_price))];
+    let mut price_rows = vec![amount(GemListRowTitle::MarketPrice, display_price(asset, data.market_price))];
     if let Some(closing) = &data.closing {
-        price_rows.push(amount(GemListRowTitle::EntryPrice, display_price(provider, asset, closing.entry_price)));
+        price_rows.push(amount(GemListRowTitle::EntryPrice, display_price(asset, closing.entry_price)));
     }
     price_rows.push(amount(GemListRowTitle::Slippage, GemFormattedNumber::percentage(data.slippage, GemPercentageStyle::Unsigned)));
 
@@ -143,7 +142,7 @@ fn details_sections(provider: &PerpetualProvider, asset: &Asset, direction: &Per
             amount(GemListRowTitle::Margin, GemFormattedNumber::usd(data.margin_amount)),
             amount(GemListRowTitle::Size, GemFormattedNumber::usd(data.fiat_value)),
         ]),
-        trigger_order_section(provider, asset, data),
+        trigger_order_section(asset, data),
         Some(price_rows),
     ]
     .into_iter()
@@ -152,11 +151,11 @@ fn details_sections(provider: &PerpetualProvider, asset: &Asset, direction: &Per
     .collect()
 }
 
-fn trigger_order_lines(provider: &PerpetualProvider, asset: &Asset, take_profit: TriggerOrderState, stop_loss: TriggerOrderState) -> Vec<GemLocalizedText> {
+fn trigger_order_lines(asset: &Asset, take_profit: TriggerOrderState, stop_loss: TriggerOrderState) -> Vec<GemLocalizedText> {
     let line = |order: GemTriggerOrder, state: TriggerOrderState| {
         (state.price.is_some() || state.is_cleared).then(|| GemLocalizedText::TriggerOrder {
             order,
-            price: state.price.map(|price| display_price(provider, asset, price)),
+            price: state.price.map(|price| display_price(asset, price)),
         })
     };
     [line(GemTriggerOrder::TakeProfit, take_profit), line(GemTriggerOrder::StopLoss, stop_loss)].into_iter().flatten().collect()
@@ -174,8 +173,8 @@ impl TriggerOrderState {
     }
 }
 
-pub fn amount_autoclose_row(provider: &PerpetualProvider, asset: &Asset, take_profit: Option<f64>, stop_loss: Option<f64>) -> GemListRow {
-    let lines = trigger_order_lines(provider, asset, TriggerOrderState::set(take_profit), TriggerOrderState::set(stop_loss));
+pub fn amount_autoclose_row(asset: &Asset, take_profit: Option<f64>, stop_loss: Option<f64>) -> GemListRow {
+    let lines = trigger_order_lines(asset, TriggerOrderState::set(take_profit), TriggerOrderState::set(stop_loss));
     GemListRow::Lines {
         title: GemListRowTitle::AutoClose,
         lines: match lines.is_empty() {
@@ -186,9 +185,9 @@ pub fn amount_autoclose_row(provider: &PerpetualProvider, asset: &Asset, take_pr
     }
 }
 
-fn trigger_order_section(provider: &PerpetualProvider, asset: &Asset, data: &PerpetualConfirmData) -> Option<Vec<GemListRow>> {
+fn trigger_order_section(asset: &Asset, data: &PerpetualConfirmData) -> Option<Vec<GemListRow>> {
     let price = |value: &Option<String>| TriggerOrderState::set(value.as_ref().and_then(|value| value.parse::<f64>().ok()));
-    let lines = trigger_order_lines(provider, asset, price(&data.take_profit), price(&data.stop_loss));
+    let lines = trigger_order_lines(asset, price(&data.take_profit), price(&data.stop_loss));
     (!lines.is_empty()).then_some(vec![GemListRow::Lines {
         title: GemListRowTitle::AutoClose,
         lines,
@@ -227,7 +226,7 @@ fn initial_margin(entry_price: f64, size: f64, leverage: u8) -> f64 {
 }
 
 pub fn modify_row(asset: &Asset, data: &PerpetualModifyConfirmData) -> Option<GemListRow> {
-    leverage_row(data).or_else(|| autoclose_row(&asset.chain().perpetual_provider()?, asset, data))
+    leverage_row(data).or_else(|| autoclose_row(asset, data))
 }
 
 fn leverage_row(data: &PerpetualModifyConfirmData) -> Option<GemListRow> {
@@ -241,7 +240,7 @@ fn leverage_row(data: &PerpetualModifyConfirmData) -> Option<GemListRow> {
     })
 }
 
-fn autoclose_row(provider: &PerpetualProvider, asset: &Asset, data: &PerpetualModifyConfirmData) -> Option<GemListRow> {
+fn autoclose_row(asset: &Asset, data: &PerpetualModifyConfirmData) -> Option<GemListRow> {
     let orders = data.modify_types.iter().find_map(|modify| match modify {
         PerpetualModifyPositionType::Tpsl { order } => Some(order),
         PerpetualModifyPositionType::Cancel { .. } | PerpetualModifyPositionType::Leverage { .. } => None,
@@ -263,7 +262,6 @@ fn autoclose_row(provider: &PerpetualProvider, asset: &Asset, data: &PerpetualMo
     let stop_loss_cleared = stop_loss.is_none() && data.stop_loss_order_id.is_some_and(|id| canceled.contains(&id));
 
     let lines = trigger_order_lines(
-        provider,
         asset,
         TriggerOrderState {
             price: take_profit,
@@ -385,6 +383,11 @@ fn order_amounts(usd_amount: f64, leverage: u8, price: f64) -> (f64, f64, f64) {
     (size, fiat_value, margin_amount)
 }
 
+fn reduce_amounts(usd_amount: f64, position: &PerpetualPosition, price: f64) -> (f64, f64, f64) {
+    let size = position.size * usd_amount / position.margin_amount;
+    (size, price * size, usd_amount)
+}
+
 pub fn spot_is_perpetual_collateral(mode: PerpetualAccountMode) -> bool {
     match mode {
         PerpetualAccountMode::Standard => false,
@@ -397,7 +400,15 @@ pub fn show_perpetuals(enabled: bool, wallet_type: WalletType, chains: &[Chain])
 }
 
 pub fn supports_perpetuals(wallet_type: WalletType, chains: &[Chain]) -> bool {
-    wallet_type == WalletType::Multicoin && chains.iter().any(|chain| crate::services::stream::rules::is_hyperliquid_chain(*chain))
+    wallet_type == WalletType::Multicoin && chains.iter().copied().any(is_hyperliquid_chain)
+}
+
+fn is_hyperliquid_chain(chain: Chain) -> bool {
+    matches!(chain, Chain::Arbitrum | Chain::HyperCore | Chain::Hyperliquid)
+}
+
+pub fn perpetual_address(accounts: &[Account]) -> Option<String> {
+    accounts.iter().find(|account| is_hyperliquid_chain(account.chain)).map(|account| account.address.clone())
 }
 
 impl GemMarketsRefreshTrigger {
@@ -419,12 +430,14 @@ pub fn balance_update(balance: &PerpetualBalance) -> Result<GemBalanceUpdate, Nu
             reserved: value(balance.reserved)?,
             withdrawable: value(balance.withdrawable)?,
         },
-        is_active: true,
     })
 }
 
-pub fn display_price(provider: &PerpetualProvider, asset: &Asset, price: f64) -> GemFormattedNumber {
-    GemPerpetual::new(provider.clone()).display_price(price, asset.decimals)
+pub fn display_price(asset: &Asset, price: f64) -> GemFormattedNumber {
+    match asset.chain().perpetual_provider() {
+        Some(provider) => GemPerpetual::new(provider).display_price(price, asset.decimals),
+        None => GemFormattedNumber::usd(price),
+    }
 }
 
 pub fn collateral_asset_id(chain: Chain) -> Option<AssetId> {
@@ -480,7 +493,10 @@ pub fn collateral_price(chain: Chain) -> Option<AssetPrice> {
 pub fn order(provider: PerpetualProvider, input: GemPerpetualOrderInput) -> PerpetualType {
     let usd_amount = BigNumberFormatter::f64_value(&input.usdc_value, input.usdc_decimals);
     let slippage = slippage_percent(input.slippage);
-    let (size, fiat_value, margin_amount) = order_amounts(usd_amount, input.leverage, input.price);
+    let (size, fiat_value, margin_amount) = match &input.action {
+        GemPerpetualOrderAction::Open | GemPerpetualOrderAction::Increase => order_amounts(usd_amount, input.leverage, input.price),
+        GemPerpetualOrderAction::Reduce { position } => reduce_amounts(usd_amount, position, input.price),
+    };
     let price = slippage_price(input.price, input.direction.clone(), input.action.opens_position(), slippage);
     let formatter = GemPerpetual::new(provider);
 
@@ -504,8 +520,11 @@ pub fn order(provider: PerpetualProvider, input: GemPerpetualOrderInput) -> Perp
     match input.action {
         GemPerpetualOrderAction::Open => PerpetualType::Open { data },
         GemPerpetualOrderAction::Increase => PerpetualType::Increase { data },
-        GemPerpetualOrderAction::Reduce { position_direction } => PerpetualType::Reduce {
-            data: PerpetualReduceData { data, position_direction },
+        GemPerpetualOrderAction::Reduce { position } => PerpetualType::Reduce {
+            data: PerpetualReduceData {
+                data,
+                position_direction: position.direction,
+            },
         },
     }
 }
@@ -524,6 +543,10 @@ fn position_for(perpetual: &Perpetual, position: Option<PerpetualPosition>) -> R
 
 pub(crate) fn margin_amount_value(position: &PerpetualPosition) -> BigUint {
     gem_hypercore::perpetual_formatter::usdc_value(position.margin_amount)
+}
+
+pub(crate) fn reduce_minimum_value(position: &PerpetualPosition, price: f64, size_decimals: u32) -> BigUint {
+    BigUint::from(gem_hypercore::perpetual_formatter::PerpetualFormatter::minimum_reduce_usd_amount(price, size_decimals, position.size, position.margin_amount))
 }
 
 pub fn position_action(perpetual: &Perpetual, asset: &Asset, position: Option<PerpetualPosition>, kind: GemPerpetualPositionKind, margin_type: PerpetualMarginType) -> Result<GemPerpetualPositionAction, GemServiceError> {
@@ -625,7 +648,7 @@ pub fn order_transfer(action: GemPerpetualPositionAction, usdc_value: GemBigInt,
         GemPerpetualPositionAction::Reduce { position, .. } if usdc_value > GemBigInt::ZERO && usdc_value == GemBigInt::from(margin_amount_value(position)) => {
             return position_close_transfer(data.provider, data.asset_index, data.price, data.asset, position.clone());
         }
-        GemPerpetualPositionAction::Reduce { .. } => GemPerpetualOrderAction::Reduce { position_direction: data.direction.clone() },
+        GemPerpetualPositionAction::Reduce { position, .. } => GemPerpetualOrderAction::Reduce { position: position.clone() },
     };
     let trigger = |price: Option<f64>| price.map(|price| perpetual.format_price(price, data.asset.decimals));
     let perpetual_type = order(
@@ -757,7 +780,7 @@ pub fn market_row(perpetual: &Perpetual, asset: &Asset) -> PerpetualMarketLine {
         asset_id: perpetual.asset_id.clone(),
         title: title(perpetual, asset),
         price: GemPriceRow {
-            price: row.price.map(|price| display_price(&perpetual.provider, asset, price.value)),
+            price: row.price.map(|price| display_price(asset, price.value)),
             ..row
         },
         volume_24h: GemFormattedNumber::usd_abbreviated(perpetual.volume_24h),
@@ -806,9 +829,7 @@ pub fn details(perpetual: &Perpetual, asset: &Asset, positions: Vec<PerpetualPos
     GemPerpetualDetails {
         title: market.title.clone(),
         sections: [
-            position.as_ref().map(|position| GemPerpetualSection::Position {
-                rows: position_details(&perpetual.provider, asset, position),
-            }),
+            position.as_ref().map(|position| GemPerpetualSection::Position { rows: position_details(asset, position) }),
             Some(GemPerpetualSection::Info {
                 buttons: perpetual_buttons(perpetual, position.is_some()),
                 rows: info_rows(market),
@@ -824,7 +845,7 @@ pub fn details(perpetual: &Perpetual, asset: &Asset, positions: Vec<PerpetualPos
     }
 }
 
-fn position_details(provider: &PerpetualProvider, asset: &Asset, position: &PerpetualPosition) -> Vec<GemPerpetualPositionDetail> {
+fn position_details(asset: &Asset, position: &PerpetualPosition) -> Vec<GemPerpetualPositionDetail> {
     let amount = |title: GemListRowTitle, amount: GemFormattedNumber, info: Option<GemInfoTopic>| GemListRow::Amount { title, amount, info };
     let label = |title: GemListRowTitle, text: GemLocalizedText, tone: GemValueTone, info: Option<GemInfoTopic>| GemListRow::Label { title, text, tone, info, progress: false };
     let (pnl, pnl_tone) = pnl_text(position.pnl, initial_margin(position.entry_price, position.size, position.leverage));
@@ -837,13 +858,13 @@ fn position_details(provider: &PerpetualProvider, asset: &Asset, position: &Perp
             GemListRowTitle::LiquidationPrice,
             GemFormattedNumber {
                 tone: GemValueTone::Neutral,
-                ..display_price(provider, asset, price)
+                ..display_price(asset, price)
             },
             Some(GemInfoTopic::LiquidationPrice),
         )
     });
     let funding = match position.funding {
-        Some(funding) => amount(GemListRowTitle::FundingPayments, GemFormattedNumber::signed_usd(funding as f64), Some(GemInfoTopic::FundingPayments)),
+        Some(funding) => amount(GemListRowTitle::FundingPayments, GemFormattedNumber::signed_usd(funding), Some(GemInfoTopic::FundingPayments)),
         None => label(
             GemListRowTitle::FundingPayments,
             GemLocalizedText::Text { text: EMPTY_VALUE.to_string() },
@@ -857,12 +878,12 @@ fn position_details(provider: &PerpetualProvider, asset: &Asset, position: &Perp
             GemPerpetualPositionDetailRow::Autoclose,
             Some(GemListRow::Lines {
                 title: GemListRowTitle::AutoClose,
-                lines: autoclose_lines(provider, asset, position),
+                lines: autoclose_lines(asset, position),
                 info: Some(GemInfoTopic::AutoClose),
             }),
         ),
         (GemPerpetualPositionDetailRow::Size, Some(amount(GemListRowTitle::Size, GemFormattedNumber::usd(position.size_value), None))),
-        (GemPerpetualPositionDetailRow::EntryPrice, Some(amount(GemListRowTitle::EntryPrice, display_price(provider, asset, position.entry_price), None))),
+        (GemPerpetualPositionDetailRow::EntryPrice, Some(amount(GemListRowTitle::EntryPrice, display_price(asset, position.entry_price), None))),
         (GemPerpetualPositionDetailRow::LiquidationPrice, liquidation_price),
         (GemPerpetualPositionDetailRow::Margin, Some(label(GemListRowTitle::Margin, margin, GemValueTone::Plain, None))),
         (GemPerpetualPositionDetailRow::FundingPayments, Some(funding)),
@@ -872,11 +893,11 @@ fn position_details(provider: &PerpetualProvider, asset: &Asset, position: &Perp
     .collect()
 }
 
-fn autoclose_lines(provider: &PerpetualProvider, asset: &Asset, position: &PerpetualPosition) -> Vec<GemLocalizedText> {
+fn autoclose_lines(asset: &Asset, position: &PerpetualPosition) -> Vec<GemLocalizedText> {
     let line = |order: GemTriggerOrder, trigger: &Option<primitives::PerpetualTriggerOrder>| {
         trigger.as_ref().map(|trigger| GemLocalizedText::TriggerOrder {
             order,
-            price: Some(display_price(provider, asset, trigger.price)),
+            price: Some(display_price(asset, trigger.price)),
         })
     };
     let lines: Vec<GemLocalizedText> = [line(GemTriggerOrder::TakeProfit, &position.take_profit), line(GemTriggerOrder::StopLoss, &position.stop_loss)].into_iter().flatten().collect();
@@ -1053,9 +1074,7 @@ mod tests {
             GemPerpetualDetails {
                 title: market_row(&perpetual, &asset).title,
                 sections: vec![
-                    GemPerpetualSection::Position {
-                        rows: position_details(&PerpetualProvider::Hypercore, &asset, &position)
-                    },
+                    GemPerpetualSection::Position { rows: position_details(&asset, &position) },
                     GemPerpetualSection::Info {
                         buttons: button_rows(&[GemPerpetualButton::Modify, GemPerpetualButton::Close]),
                         rows: info_rows(market_row(&perpetual, &asset)),
@@ -1082,7 +1101,7 @@ mod tests {
             "a position on a delisted market can only be reduced"
         );
 
-        let detail_kinds = |position: &PerpetualPosition| position_details(&PerpetualProvider::Hypercore, &asset, position).into_iter().map(|detail| detail.kind).collect::<Vec<_>>();
+        let detail_kinds = |position: &PerpetualPosition| position_details(&asset, position).into_iter().map(|detail| detail.kind).collect::<Vec<_>>();
 
         let without_liquidation = PerpetualPosition {
             liquidation_price: Some(0.0),
@@ -1257,11 +1276,7 @@ mod tests {
                 info: None,
             })
         );
-        assert_eq!(
-            modify_row(&asset, &autoclose),
-            autoclose_row(&PerpetualProvider::Hypercore, &asset, &autoclose),
-            "an auto close change reads as its trigger prices"
-        );
+        assert_eq!(modify_row(&asset, &autoclose), autoclose_row(&asset, &autoclose), "an auto close change reads as its trigger prices");
     }
 
     #[test]
@@ -1278,25 +1293,16 @@ mod tests {
         let asset = Asset::mock_perpetual();
 
         assert_eq!(
-            autoclose_row(
-                &PerpetualProvider::Hypercore,
-                &asset,
-                &PerpetualModifyConfirmData::mock(vec![PerpetualModifyPositionType::mock_tpsl(Some("65000"), Some("55000"))], None, None,)
-            ),
+            autoclose_row(&asset, &PerpetualModifyConfirmData::mock(vec![PerpetualModifyPositionType::mock_tpsl(Some("65000"), Some("55000"))], None, None,)),
             Some(row(vec![order(GemTriggerOrder::TakeProfit, Some(65000.0)), order(GemTriggerOrder::StopLoss, Some(55000.0))]))
         );
         assert_eq!(
-            autoclose_row(
-                &PerpetualProvider::Hypercore,
-                &asset,
-                &PerpetualModifyConfirmData::mock(vec![PerpetualModifyPositionType::mock_cancel(vec![111, 222])], Some(111), Some(222),)
-            ),
+            autoclose_row(&asset, &PerpetualModifyConfirmData::mock(vec![PerpetualModifyPositionType::mock_cancel(vec![111, 222])], Some(111), Some(222),)),
             Some(row(vec![order(GemTriggerOrder::TakeProfit, None), order(GemTriggerOrder::StopLoss, None)])),
             "a cleared order reads as an empty price"
         );
         assert_eq!(
             autoclose_row(
-                &PerpetualProvider::Hypercore,
                 &asset,
                 &PerpetualModifyConfirmData::mock(vec![PerpetualModifyPositionType::mock_tpsl(Some("70000"), None), PerpetualModifyPositionType::mock_cancel(vec![111]),], Some(111), None,)
             ),
@@ -1304,22 +1310,13 @@ mod tests {
             "a replaced order is not a cleared one"
         );
         assert_eq!(
-            autoclose_row(
-                &PerpetualProvider::Hypercore,
-                &asset,
-                &PerpetualModifyConfirmData::mock(vec![PerpetualModifyPositionType::mock_tpsl(None, Some("50000"))], None, None)
-            ),
+            autoclose_row(&asset, &PerpetualModifyConfirmData::mock(vec![PerpetualModifyPositionType::mock_tpsl(None, Some("50000"))], None, None)),
             Some(row(vec![order(GemTriggerOrder::StopLoss, Some(50000.0))]))
         );
 
-        assert!(autoclose_row(&PerpetualProvider::Hypercore, &asset, &PerpetualModifyConfirmData::mock(vec![], None, None)).is_none());
+        assert!(autoclose_row(&asset, &PerpetualModifyConfirmData::mock(vec![], None, None)).is_none());
         assert!(
-            autoclose_row(
-                &PerpetualProvider::Hypercore,
-                &asset,
-                &PerpetualModifyConfirmData::mock(vec![PerpetualModifyPositionType::mock_cancel(vec![999])], Some(111), None)
-            )
-            .is_none(),
+            autoclose_row(&asset, &PerpetualModifyConfirmData::mock(vec![PerpetualModifyPositionType::mock_cancel(vec![999])], Some(111), None)).is_none(),
             "cancelling an unrelated order leaves nothing to show"
         );
     }
@@ -1338,7 +1335,7 @@ mod tests {
             ..PerpetualPosition::mock()
         };
         let asset = Asset::mock_perpetual();
-        let row = |kind: GemPerpetualPositionDetailRow| position_details(&PerpetualProvider::Hypercore, &asset, &position).into_iter().find(|detail| detail.kind == kind).unwrap().row;
+        let row = |kind: GemPerpetualPositionDetailRow| position_details(&asset, &position).into_iter().find(|detail| detail.kind == kind).unwrap().row;
 
         assert_eq!(
             row(GemPerpetualPositionDetailRow::Pnl),
@@ -1380,7 +1377,7 @@ mod tests {
             }
         ));
         assert_eq!(
-            position_details(&PerpetualProvider::Hypercore, &asset, &PerpetualPosition::mock())
+            position_details(&asset, &PerpetualPosition::mock())
                 .into_iter()
                 .find(|detail| detail.kind == GemPerpetualPositionDetailRow::Autoclose)
                 .map(|detail| detail.row),
@@ -1773,7 +1770,10 @@ mod tests {
         assert_eq!(
             perpetual_amount_type(&reduce, held.leverage),
             GemAmountType::Perpetual {
-                position: GemAmountPerpetualPosition::Reduce { available: 2_500_000u64.into() },
+                position: GemAmountPerpetualPosition::Reduce {
+                    available: 2_500_000u64.into(),
+                    minimum: reduce_minimum_value(&held, market.price, asset.decimals),
+                },
                 direction: PerpetualDirection::Short,
                 price: market.price,
                 leverage: 5,
@@ -1843,6 +1843,7 @@ mod tests {
         for (direction, price) in [(PerpetualDirection::Long, "3322.2"), (PerpetualDirection::Short, "3457.8")] {
             let held = PerpetualPosition {
                 direction: direction.clone(),
+                size: 0.0118,
                 margin_amount: 40.0,
                 ..PerpetualPosition::mock()
             };
@@ -1856,6 +1857,48 @@ mod tests {
                 assert_eq!(reduced, Some(("0.0035", price, &direction)));
                 assert_eq!(transfer.value, 12_000_000.into());
             }
+        }
+    }
+
+    #[test]
+    fn test_partial_reduce_closes_the_typed_share_of_the_position() {
+        let asset = Asset {
+            decimals: 4,
+            ..Asset::from_chain(Chain::HyperCore)
+        };
+        for (margin_type, price, margin_amount, half) in [
+            (PerpetualMarginType::Isolated, 105.0, 15.0, 7_500_000u64),
+            (PerpetualMarginType::Isolated, 95.0, 5.0, 2_500_000),
+            (PerpetualMarginType::Cross, 105.0, 10.5, 5_250_000),
+        ] {
+            let market = Perpetual { price, ..Perpetual::mock() };
+            let held = PerpetualPosition {
+                margin_type,
+                size: 1.0,
+                leverage: 10,
+                entry_price: 100.0,
+                margin_amount,
+                ..PerpetualPosition::mock()
+            };
+            let action = position_action(&market, &asset, Some(held), GemPerpetualPositionKind::Reduce, PerpetualMarginType::Isolated).unwrap();
+            let reduced = |usdc_value: BigInt| match order_transfer(action.clone(), usdc_value, false, 10, None, None).input_type.get_perpetual_type().unwrap() {
+                PerpetualType::Reduce { data } => data.data.clone(),
+                perpetual_type => panic!("expected a reduce, got {perpetual_type:?}"),
+            };
+            let data = reduced(half.into());
+            assert_eq!(
+                (data.size.as_str(), data.margin_amount, data.fiat_value),
+                ("0.5", margin_amount / 2.0, price / 2.0),
+                "half of the shown margin reduces half of the position, the isolated margin carrying the unrealized pnl"
+            );
+            let GemAmountType::Perpetual {
+                position: GemAmountPerpetualPosition::Reduce { minimum, .. },
+                ..
+            } = perpetual_amount_type(&action, 10)
+            else {
+                panic!("expected a reduce amount")
+            };
+            assert!(reduced(minimum.into()).fiat_value >= 10.0, "the smallest amount the screen accepts still makes a $10 order");
         }
     }
 
@@ -1965,7 +2008,6 @@ mod tests {
         })
         .unwrap();
         assert_eq!(update.asset_id, HYPERCORE_PERPETUAL_USDC.id);
-        assert!(update.is_active);
         match update.update_type {
             GemBalanceUpdateType::Perpetual { available, reserved, withdrawable } => {
                 assert_eq!(available, BigUint::from(1_234_500_000u64));
@@ -2011,12 +2053,7 @@ mod tests {
     fn test_only_reduce_closes_a_position() {
         assert!(GemPerpetualOrderAction::Open.opens_position());
         assert!(GemPerpetualOrderAction::Increase.opens_position());
-        assert!(
-            !GemPerpetualOrderAction::Reduce {
-                position_direction: PerpetualDirection::Long
-            }
-            .opens_position()
-        );
+        assert!(!GemPerpetualOrderAction::Reduce { position: PerpetualPosition::mock() }.opens_position());
     }
 
     #[test]
@@ -2141,7 +2178,7 @@ mod tests {
         };
 
         assert_eq!(
-            lines(amount_autoclose_row(&PerpetualProvider::Hypercore, &Asset::mock_perpetual(), Some(12.345), Some(9.0))),
+            lines(amount_autoclose_row(&Asset::mock_perpetual(), Some(12.345), Some(9.0))),
             vec![
                 GemLocalizedText::TriggerOrder {
                     order: GemTriggerOrder::TakeProfit,
@@ -2154,19 +2191,16 @@ mod tests {
             ]
         );
         assert_eq!(
-            lines(amount_autoclose_row(&PerpetualProvider::Hypercore, &Asset::mock_perpetual(), None, Some(9.0))),
+            lines(amount_autoclose_row(&Asset::mock_perpetual(), None, Some(9.0))),
             vec![GemLocalizedText::TriggerOrder {
                 order: GemTriggerOrder::StopLoss,
                 price: Some(GemFormattedNumber::usd(9.0).with_places(4)),
             }],
             "a stop loss on its own is still named"
         );
+        assert_eq!(lines(amount_autoclose_row(&Asset::mock_perpetual(), None, None)), vec![GemLocalizedText::Text { text: EMPTY_VALUE.to_string() }]);
         assert_eq!(
-            lines(amount_autoclose_row(&PerpetualProvider::Hypercore, &Asset::mock_perpetual(), None, None)),
-            vec![GemLocalizedText::Text { text: EMPTY_VALUE.to_string() }]
-        );
-        assert_eq!(
-            amount_autoclose_row(&PerpetualProvider::Hypercore, &Asset::mock_perpetual(), None, None),
+            amount_autoclose_row(&Asset::mock_perpetual(), None, None),
             GemListRow::Lines {
                 title: GemListRowTitle::AutoClose,
                 lines: vec![GemLocalizedText::Text { text: EMPTY_VALUE.to_string() }],
@@ -2198,7 +2232,10 @@ mod tests {
         let reduce = order(
             PerpetualProvider::Hypercore,
             GemPerpetualOrderInput::mock(GemPerpetualOrderAction::Reduce {
-                position_direction: PerpetualDirection::Short,
+                position: PerpetualPosition {
+                    direction: PerpetualDirection::Short,
+                    ..PerpetualPosition::mock()
+                },
             }),
         );
 
@@ -2372,5 +2409,13 @@ mod tests {
         assert_eq!(balance_total(Some(&leveraged)), GemFormattedNumber::usd(100.0));
         assert_eq!(balance_total(Some(&underwater)), GemFormattedNumber::usd(706.0));
         assert_eq!(balance_total(None), GemFormattedNumber::usd(0.0));
+    }
+
+    #[test]
+    fn test_perpetual_address() {
+        for chain in [Chain::Arbitrum, Chain::HyperCore, Chain::Hyperliquid] {
+            assert_eq!(perpetual_address(&[Account::mock(Chain::Bitcoin, "bc1"), Account::mock(chain, "0xhl")]), Some("0xhl".to_string()), "{chain:?}");
+        }
+        assert_eq!(perpetual_address(&[Account::mock(Chain::Bitcoin, "bc1"), Account::mock(Chain::Ethereum, "0xeth")]), None);
     }
 }

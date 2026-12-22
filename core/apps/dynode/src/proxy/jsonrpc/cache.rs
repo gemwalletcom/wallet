@@ -43,7 +43,7 @@ pub(super) fn set_result(call: &JsonRpcCall, result: &Value, ttl: Duration, requ
         method = call.method.as_str(),
         ttl_ms = ttl.as_millis(),
         size_bytes = size,
-        latency = DurationMs(request.elapsed()),
+        duration = DurationMs(request.elapsed()),
     );
     Ok(())
 }
@@ -94,7 +94,7 @@ mod tests {
     #[test]
     fn test_result_cache_roundtrip_rebuilds_request_id() {
         let policies: ChainTypesConfig = serde_json::from_value(json!({
-            "ethereum": { "cache": [{ "rpc_method": "eth_chainId", "ttl": "1m" }] }
+            "ethereum": { "cache": [{ "call": "eth_chainId", "ttl": "1m" }] }
         }))
         .unwrap();
         let cache = RequestCache::for_chains(&CacheConfig::mock(), &policies, [ChainConfig::mock(Chain::Ethereum)].iter());
@@ -115,7 +115,7 @@ mod tests {
     #[test]
     fn test_empty_answers_are_not_cached() {
         let policies: ChainTypesConfig = serde_json::from_value(json!({
-            "ethereum": { "cache": [{ "rpc_method": "eth_getCode", "ttl": "30d" }] }
+            "ethereum": { "cache": [{ "call": "eth_getCode", "ttl": "30d" }] }
         }))
         .unwrap();
         let cache = RequestCache::for_chains(&CacheConfig::mock(), &policies, [ChainConfig::mock(Chain::Ethereum)].iter());

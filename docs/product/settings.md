@@ -36,7 +36,7 @@ flowchart TD
 flowchart LR
     A[Add node] --> B[Type, paste or scan URL] --> C{https with a dotted host name?}
     C -- no --> D[Invalid URL under the field, Import off]
-    C -- yes --> E[Check: Chain ID, In Sync, Latest Block, Latency] --> F{Answers for this network?}
+    C -- yes --> E[Check: Chain ID, In Sync, Latest Block against the Gem Wallet Node, Latency] --> F{Answers for this network and not behind it?}
     F -- no --> G[Error in its own row below the field, Import off]
     F -- yes --> H[Import] --> I[Node selected]
 ```
@@ -62,6 +62,7 @@ flowchart TD
 | Hide Balance is turned on | balances are masked everywhere, with no prompt | |
 | Gem opens with the lock on | nothing of the wallet shows until the user unlocks | |
 | The unlock prompt is open | Gem stays covered behind it | |
+| On a Mac, Gem is locked and comes back to the front | one unlock prompt opens and stays until it is answered | the prompt takes the menu bar from Gem, which is not leaving Gem |
 | A push is tapped or a link opens Gem while the lock is on | the target opens, and the wallet switches if it must, only after the user unlocks | nothing moves behind the cover; Android holds the pending route the same way |
 | The lock period has passed, whatever the app was doing | the lock re-engages | |
 | The user returns before the lock period passes | the app stays unlocked, and the period starts again the next time the user leaves the app | time spent in the app never counts, so a Face ID prompt for a transaction is not followed by an unlock prompt |
@@ -88,6 +89,8 @@ flowchart TD
 | The user types spaces around a node URL that was already checked | the check result and Import stay | spaces are not part of the URL, so the node is the same |
 | The user types a node URL that is not https or whose host is not a dotted name, such as `rpc..example.com` | both apps say Invalid URL under the field and Import stays off | the app rejects the address before asking any node, so the error names the address and not the connection |
 | The node does not answer, or answers for another network | both apps show the error in its own row below the field and Import stays off | the address is valid, so the error belongs to the check, as a failed token lookup does |
+| The user taps the error row of a refused node | both apps open the Why Can't I Add a Custom Node page of the docs | the row names what failed; the page says how to fix it and warns about the fake balance scam |
+| The node's block height is behind the Gem Wallet Node by more than 30 blocks, and never less than 5 minutes of blocks | both apps say "This node is behind the network and may show wrong data" below the field and Import stays off | such a node shows old or made-up balances, as a private copy of a network does in scams that then ask to pay "gas"; the height is compared, not the block time, so a wrong phone clock does not refuse a good node; when the Gem Wallet Node does not answer, a latest block older than the same margin is refused instead |
 | The app has offered push | it asks again no sooner than 30 days later, unless the user turned push off, or notifications are not allowed after the system has asked | after a refusal only the system settings can turn notifications on, and opening them unasked would interrupt the user |
 | The user taps a push | the app switches to the wallet the push belongs to, then opens the transaction, the asset or the chat | |
 | The user taps Update in the Mac app | the DMG of that version downloads, and Update App in About Us downloads the latest DMG | the Mac app is installed from a DMG, not a store |

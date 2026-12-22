@@ -56,9 +56,9 @@ impl GemAmountService {
                     selection,
                     direction: session.action.data().direction.clone(),
                 }),
-                autoclose: session.action.data().asset.chain().perpetual_provider().filter(|_| session.action.shows_autoclose()).map(|provider| {
+                autoclose: session.action.shows_autoclose().then(|| {
                     let (take_profit, stop_loss) = session.autoclose.prices(&session.format.decimal_separator);
-                    perpetual_rules::amount_autoclose_row(&provider, &session.action.data().asset, take_profit, stop_loss)
+                    perpetual_rules::amount_autoclose_row(&session.action.data().asset, take_profit, stop_loss)
                 }),
             },
         }

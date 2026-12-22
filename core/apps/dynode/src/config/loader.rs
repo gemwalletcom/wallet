@@ -48,7 +48,9 @@ fn load_files(config_path: &Path, environment: Environment) -> Result<(Config, H
 
 fn prepare(config: &mut Config, chains: &mut HashMap<Chain, ChainConfig>, mut get: impl FnMut(&str) -> Option<String>) -> Result<(), ConfigError> {
     if let Some(config) = &mut config.chains {
-        validate_forward_headers(&config.headers)?;
+        for chain in chains.keys() {
+            validate_forward_headers(&config.types.headers(*chain, &config.headers))?;
+        }
         if config.monitoring.enabled && config.monitoring.interval.is_zero() {
             return Err(ConfigError::Message("monitoring interval must be greater than zero".into()));
         }
@@ -61,6 +63,9 @@ fn prepare(config: &mut Config, chains: &mut HashMap<Chain, ChainConfig>, mut ge
         }
     }
     if let Some(config) = &mut config.routes {
+        if config.request.backup.is_some() {
+            return Err(ConfigError::Message("routes have no request.backup".into()));
+        }
         for proxy in config.proxies.iter_mut().flat_map(|proxies| proxies.values_mut()) {
             proxy.url = expand_value(&proxy.url, &mut get)?;
             proxy.health.url = expand_value(&proxy.health.url, &mut get)?;
@@ -89,7 +94,9 @@ fn prepare(config: &mut Config, chains: &mut HashMap<Chain, ChainConfig>, mut ge
             }
         }
     }
+    let backup = config.chains.as_ref().and_then(|config| config.request.backup);
     for chain in chains.values_mut() {
+        chain.request.backup = chain.request.backup.or(backup);
         if chain.urls.is_empty() {
             return Err(ConfigError::Message(format!("chain {} must configure at least one URL", chain.chain)));
         }
@@ -166,7 +173,7 @@ mod tests {
 
     use super::*;
     use crate::config::routes::{ProxyConfig, ProxyHealthConfig};
-    use crate::config::{Override, Url};
+    use crate::config::{Override, UpstreamRequestConfig, Url};
 
     #[test]
     fn test_expand_value_preserves_literal_environment_contents() {
@@ -200,7 +207,7 @@ mod tests {
                 ..Url::mock("https://${HOST}/rpc")
             }],
             overrides: Some(vec![Override {
-                rpc_method: Some("eth_chainId".to_string()),
+                call: Some("eth_chainId".to_string()),
                 path: None,
                 url: "https://${HOST}/override".to_string(),
                 headers: Some(HashMap::from([("Drpc-Key".to_string(), "${KEY}".to_string())])),
@@ -237,6 +244,27 @@ mod tests {
         let mut config = Config::mock();
         config.routes.as_mut().unwrap().routes.get_mut("fastnear_tx").unwrap().groups.push("fastnear_transfers".to_string());
         assert_eq!(prepare(&mut config, &mut chains, |_| None).unwrap_err().to_string(), "route fastnear_transfers is named like a group");
+        let mut config = Config::mock();
+        config.routes.as_mut().unwrap().request.backup = Some(Duration::from_secs(1));
+        assert_eq!(prepare(&mut config, &mut chains, |_| None).unwrap_err().to_string(), "routes have no request.backup");
+    }
+
+    #[test]
+    fn test_prepare_gives_each_chain_the_default_backup() {
+        let mut config = Config::mock();
+        config.chains.as_mut().unwrap().request.backup = Some(Duration::from_secs(2));
+        let own = ChainConfig {
+            request: UpstreamRequestConfig {
+                backup: Some(Duration::from_secs(1)),
+                ..Default::default()
+            },
+            ..ChainConfig::mock(Chain::Sui)
+        };
+        let mut chains = HashMap::from([(Chain::Ethereum, ChainConfig::mock(Chain::Ethereum)), (Chain::Sui, own)]);
+        prepare(&mut config, &mut chains, |_| None).unwrap();
+
+        assert_eq!(chains[&Chain::Ethereum].request.backup, Some(Duration::from_secs(2)));
+        assert_eq!(chains[&Chain::Sui].request.backup, Some(Duration::from_secs(1)));
     }
 
     #[test]
@@ -256,6 +284,7 @@ mod tests {
             ("PORT".to_string(), "8080".to_string()),
             ("METRICS_SOURCE".to_string(), "parser".to_string()),
             ("CHAINS_CARDANO_URL".to_string(), "https://credential.example.invalid".to_string()),
+            ("RETRY_ATTEMPTS".to_string(), "5".to_string()),
         ])));
         let (config, chains) = load_files(&directory.join("config.yml"), source).unwrap();
         let chain_settings = config.chains.as_ref().unwrap();
@@ -264,6 +293,7 @@ mod tests {
         assert_eq!(config.metrics.source, "parser");
         assert_eq!(chain_settings.request.timeout, Duration::from_secs(9));
         assert_eq!(route_settings.request.timeout, Duration::from_secs(9));
+        assert_eq!(chain_settings.retry.attempts, 5);
         assert_eq!(chain_settings.request.limit, 32 * 1024 * 1024);
         assert_eq!(chain_settings.cache.memory.max, 1024 * 1024);
         assert_eq!(route_settings.cache.memory.max, 64_000_000);

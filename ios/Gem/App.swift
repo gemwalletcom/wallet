@@ -26,7 +26,6 @@ struct GemApp: App {
                     observablePreferences: resolver.services.observablePreferences,
                     walletConnectorPresenter: resolver.services.walletConnectorPresenter,
                     onstartService: resolver.services.onstartService,
-                    appStartService: resolver.services.appStartService,
                     notificationsService: resolver.services.notificationsService,
                     appLifecycleService: resolver.services.appLifecycleService,
                     navigationRouter: resolver.services.navigationRouter,
@@ -54,12 +53,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UIWindowSceneDelegate {
     }
 
     func application(_: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        AppResolver.main.services.onstartService.configure()
-        Task {
-            for failure in await AppResolver.main.services.appStartService.run() {
-                debugLog("app start \(failure.step) failed: \(failure.message)")
-            }
-        }
+        let services = AppResolver.main.services
+        services.onstartService.configure()
+        services.appLifecycleService.launch()
         return true
     }
 

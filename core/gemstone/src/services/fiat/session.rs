@@ -6,10 +6,11 @@ use super::rules;
 use crate::config::fiat_config::get_fiat_config;
 use crate::constants::FIAT_QUOTE_CURRENCY;
 use crate::models::custom_types::GemBigUint;
-use crate::models::list::{GemListRow, GemListRowTitle, GemProviderKind, GemProviderRow};
+use crate::models::list::{GemInfoTopic, GemListRow, GemListRowTitle, GemNoticeKind, GemProviderKind, GemProviderRow};
 use crate::services::amount::model::{GemAmountField, GemAmountKeyboard, GemAmountSymbol, GemAmountSymbolPlacement, GemNumberFormat};
 use crate::services::error::GemServiceError;
 use crate::services::error_text::GemErrorText;
+use crate::services::localization::GemLocalizedText;
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemFiatQuoteRequest {
@@ -33,13 +34,15 @@ pub enum GemFiatQuotePhase {
     Ready,
     NoQuotes,
     Failed { error: GemServiceError },
+    Unavailable { topic: GemInfoTopic },
 }
 
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
 pub enum GemFiatQuotesMessage {
     EnterAmount,
-    NoResults,
     Failed { error: GemErrorText },
+    Notice { row: GemListRow },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -55,6 +58,7 @@ pub struct GemFiatOperation {
     pub quotes: Vec<FiatQuote>,
     pub selected_provider: Option<FiatProviderName>,
     pub phase: GemFiatQuotePhase,
+    pub unavailable_topic: Option<GemInfoTopic>,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -78,6 +82,7 @@ pub struct GemFiatSession {
     pub buy: GemFiatOperation,
     pub sell: GemFiatOperation,
     pub available: GemBigUint,
+    pub is_sell_enabled: bool,
     pub format: GemNumberFormat,
 }
 
@@ -133,7 +138,7 @@ impl GemFiatSession {
             GemFiatQuotePhase::InvalidInput => Some(GemFiatAmountError::InvalidAmount),
             GemFiatQuotePhase::Invalid { check } => check.error(),
             GemFiatQuotePhase::Ready => self.amount_check().error(),
-            GemFiatQuotePhase::NoInput | GemFiatQuotePhase::Loading { .. } | GemFiatQuotePhase::NoQuotes | GemFiatQuotePhase::Failed { .. } => None,
+            GemFiatQuotePhase::NoInput | GemFiatQuotePhase::Loading { .. } | GemFiatQuotePhase::NoQuotes | GemFiatQuotePhase::Failed { .. } | GemFiatQuotePhase::Unavailable { .. } => None,
         }
     }
 
@@ -152,18 +157,19 @@ impl GemFiatSession {
         }
     }
 
-    pub fn new(quote_type: FiatQuoteType, amount: Option<u32>, format: GemNumberFormat) -> Self {
+    pub fn new(quote_type: FiatQuoteType, amount: Option<u32>, format: GemNumberFormat, unavailable_topic: impl Fn(FiatQuoteType) -> Option<GemInfoTopic>) -> Self {
         let config = get_fiat_config();
         let operation = |operation_type: FiatQuoteType| {
             let default = rules::default_amount(&config, operation_type);
             let initial = amount.filter(|_| operation_type == quote_type).unwrap_or(default);
-            GemFiatOperation::new(operation_type, initial.to_string(), &format)
+            GemFiatOperation::new(operation_type, initial.to_string(), &format, unavailable_topic(operation_type))
         };
         Self {
             quote_type,
             buy: operation(FiatQuoteType::Buy),
             sell: operation(FiatQuoteType::Sell),
             available: GemBigUint::default(),
+            is_sell_enabled: false,
             format,
         }
     }
@@ -183,13 +189,27 @@ impl GemFiatSession {
     }
 }
 
+impl GemFiatQuotesMessage {
+    fn notice(title: GemListRowTitle, message: GemLocalizedText, info: GemInfoTopic) -> Self {
+        Self::Notice {
+            row: GemListRow::Notice {
+                title,
+                message: Some(message),
+                kind: GemNoticeKind::Warning,
+                info: Some(info),
+            },
+        }
+    }
+}
+
 #[uniffi::export]
 impl GemFiatViewState {
     pub fn quotes_message(&self) -> Option<GemFiatQuotesMessage> {
         match &self.phase {
             GemFiatQuotePhase::NoInput | GemFiatQuotePhase::InvalidInput => Some(GemFiatQuotesMessage::EnterAmount),
-            GemFiatQuotePhase::NoQuotes => Some(GemFiatQuotesMessage::NoResults),
             GemFiatQuotePhase::Failed { error } => Some(GemFiatQuotesMessage::Failed { error: error.text() }),
+            GemFiatQuotePhase::NoQuotes => Some(GemFiatQuotesMessage::notice(GemListRowTitle::NoFiatQuotes, GemLocalizedText::FiatNoQuotes, GemInfoTopic::FiatNoQuotes)),
+            GemFiatQuotePhase::Unavailable { topic } => Some(GemFiatQuotesMessage::notice(GemListRowTitle::NotAvailable, GemLocalizedText::FiatRegionUnavailable, topic.clone())),
             GemFiatQuotePhase::Invalid { .. } | GemFiatQuotePhase::Loading { .. } | GemFiatQuotePhase::Ready => None,
         }
     }
@@ -197,7 +217,7 @@ impl GemFiatViewState {
 
 #[uniffi::export]
 impl GemFiatSession {
-    pub fn view_state(&self, asset_price: Option<f64>, is_url_loading: bool, is_sell_enabled: bool) -> GemFiatViewState {
+    pub fn view_state(&self, asset_price: Option<f64>, is_url_loading: bool) -> GemFiatViewState {
         let operation = self.current();
         let selected_quote_row = self.selected_quote_row(asset_price);
         GemFiatViewState {
@@ -215,7 +235,7 @@ impl GemFiatSession {
             amount_error: self.amount_error(),
             button_action: self.button_action(),
             button_state: self.button_state(is_url_loading),
-            shows_type_picker: is_sell_enabled,
+            shows_type_picker: self.is_sell_enabled,
         }
     }
 
@@ -224,13 +244,14 @@ impl GemFiatSession {
     }
 
     pub fn on_sell_enabled_changed(&self, is_sell_enabled: bool) -> GemFiatSession {
+        let session = GemFiatSession { is_sell_enabled, ..self.clone() };
         if is_sell_enabled || self.quote_type != FiatQuoteType::Sell {
-            return self.clone();
+            return session;
         }
         GemFiatSession {
             quote_type: FiatQuoteType::Buy,
             buy: self.buy.on_amount_changed(self.sell.amount.clone(), &self.format),
-            ..self.clone()
+            ..session
         }
     }
 
@@ -251,7 +272,7 @@ impl GemFiatSession {
     }
 
     pub fn refreshes_quotes(&self, is_screen_active: bool) -> bool {
-        is_screen_active && !matches!(self.current().phase, GemFiatQuotePhase::Failed { .. })
+        is_screen_active && !matches!(self.current().phase, GemFiatQuotePhase::Failed { .. } | GemFiatQuotePhase::Unavailable { .. })
     }
 
     pub fn on_quote_start(&self, request: GemFiatQuoteRequest) -> GemFiatSession {
@@ -268,17 +289,21 @@ impl GemFiatSession {
 }
 
 impl GemFiatOperation {
-    fn new(quote_type: FiatQuoteType, amount: String, format: &GemNumberFormat) -> Self {
+    fn new(quote_type: FiatQuoteType, amount: String, format: &GemNumberFormat, unavailable_topic: Option<GemInfoTopic>) -> Self {
         Self {
             quote_type,
-            phase: Self::input_phase(quote_type, &amount, format),
+            phase: Self::input_phase(quote_type, &amount, format, unavailable_topic.clone()),
             amount,
             quotes: vec![],
             selected_provider: None,
+            unavailable_topic,
         }
     }
 
-    fn input_phase(quote_type: FiatQuoteType, amount: &str, format: &GemNumberFormat) -> GemFiatQuotePhase {
+    fn input_phase(quote_type: FiatQuoteType, amount: &str, format: &GemNumberFormat, unavailable_topic: Option<GemInfoTopic>) -> GemFiatQuotePhase {
+        if let Some(topic) = unavailable_topic {
+            return GemFiatQuotePhase::Unavailable { topic };
+        }
         match rules::parse_amount(&format.decimal_separator, amount) {
             rules::FiatAmountInput::Empty => GemFiatQuotePhase::NoInput,
             rules::FiatAmountInput::Invalid => GemFiatQuotePhase::InvalidInput,
@@ -300,12 +325,12 @@ impl GemFiatOperation {
         if rules::parse_amount(&format.decimal_separator, &amount) == rules::parse_amount(&format.decimal_separator, &self.amount) {
             return Self { amount, ..self.clone() };
         }
-        Self::new(self.quote_type, amount, format)
+        Self::new(self.quote_type, amount, format, self.unavailable_topic.clone())
     }
 
     fn quote_request(&self, format: &GemNumberFormat) -> Option<GemFiatQuoteRequest> {
         match self.phase {
-            GemFiatQuotePhase::NoInput | GemFiatQuotePhase::InvalidInput | GemFiatQuotePhase::Invalid { .. } => None,
+            GemFiatQuotePhase::NoInput | GemFiatQuotePhase::InvalidInput | GemFiatQuotePhase::Invalid { .. } | GemFiatQuotePhase::Unavailable { .. } => None,
             GemFiatQuotePhase::Loading { .. } | GemFiatQuotePhase::Ready | GemFiatQuotePhase::NoQuotes | GemFiatQuotePhase::Failed { .. } => Some(GemFiatQuoteRequest {
                 quote_type: self.quote_type,
                 amount: self.parsed_amount(format)?,
@@ -364,6 +389,55 @@ mod tests {
     use super::*;
     use num_bigint::BigUint;
     use primitives::{Asset, Chain, FiatProviderName};
+
+    #[test]
+    fn test_a_side_the_config_closes_shows_the_not_available_notice_and_never_asks() {
+        let region = GemInfoTopic::RegionUnavailable { country: "GB".to_string() };
+        let session = GemFiatSession::new(FiatQuoteType::Buy, Some(50), GemNumberFormat { decimal_separator: ".".to_string() }, |quote_type| {
+            (quote_type == FiatQuoteType::Buy).then(|| region.clone())
+        });
+        let state = session.view_state(None, false);
+
+        assert_eq!(state.phase, GemFiatQuotePhase::Unavailable { topic: region.clone() });
+        assert_eq!(
+            state.quotes_message(),
+            Some(GemFiatQuotesMessage::Notice {
+                row: GemListRow::Notice {
+                    title: GemListRowTitle::NotAvailable,
+                    message: Some(GemLocalizedText::FiatRegionUnavailable),
+                    kind: GemNoticeKind::Warning,
+                    info: Some(region),
+                }
+            })
+        );
+        assert_eq!(state.button_state, GemButtonState::Disabled);
+        assert_eq!(session.quote_request(), None);
+        assert!(!session.refreshes_quotes(true));
+        let changed = session.on_amount_changed("75".to_string());
+        assert_eq!((changed.amount(), changed.quote_request()), ("75".to_string(), None));
+        assert!(session.on_type_changed(FiatQuoteType::Sell).quote_request().is_some(), "the side the config keeps open still asks");
+    }
+
+    #[test]
+    fn test_no_quotes_shows_the_notice_with_the_providers_sheet() {
+        let session = GemFiatSession::mock(FiatQuoteType::Buy, Some(50));
+        let request = session.quote_request().unwrap();
+        let state = session.on_quote_start(request.clone()).on_quote_results(GemFiatQuotesResult { request, quotes: vec![], error: None }).view_state(None, false);
+
+        assert_eq!(state.phase, GemFiatQuotePhase::NoQuotes);
+        assert_eq!(
+            state.quotes_message(),
+            Some(GemFiatQuotesMessage::Notice {
+                row: GemListRow::Notice {
+                    title: GemListRowTitle::NoFiatQuotes,
+                    message: Some(GemLocalizedText::FiatNoQuotes),
+                    kind: GemNoticeKind::Warning,
+                    info: Some(GemInfoTopic::FiatNoQuotes),
+                }
+            })
+        );
+        assert_eq!(state.button_state, GemButtonState::Disabled);
+    }
 
     #[test]
     fn test_a_new_session_starts_each_type_on_its_default_and_the_initial_amount_on_its_type() {
@@ -580,17 +654,17 @@ mod tests {
         assert!(matches!(session.amount_check(), GemFiatAmountCheck::InsufficientBalance { .. }));
         assert_eq!(session.button_state(false), GemButtonState::Disabled);
 
-        assert!(matches!(session.view_state(None, false, true).amount_error, Some(GemFiatAmountError::InsufficientBalance { .. })));
+        assert!(matches!(session.view_state(None, false).amount_error, Some(GemFiatAmountError::InsufficientBalance { .. })));
 
         let funded = session.on_balance_changed(BigUint::from(1_000_000_000_000_000_000u64));
         assert_eq!(funded.amount_check(), GemFiatAmountCheck::Valid);
         assert_eq!(funded.button_state(false), GemButtonState::Enabled);
-        assert_eq!(funded.view_state(None, false, true).amount_error, None);
+        assert_eq!(funded.view_state(None, false).amount_error, None);
     }
 
     #[test]
     fn test_the_amount_error_follows_the_phase() {
-        let error = |amount: &str| GemFiatSession::mock(FiatQuoteType::Buy, None).on_amount_changed(amount.to_string()).view_state(None, false, false).amount_error;
+        let error = |amount: &str| GemFiatSession::mock(FiatQuoteType::Buy, None).on_amount_changed(amount.to_string()).view_state(None, false).amount_error;
 
         assert_eq!(error("12.5"), Some(GemFiatAmountError::InvalidAmount));
         assert!(matches!(error("1"), Some(GemFiatAmountError::BelowMinimum { .. })));
@@ -602,7 +676,7 @@ mod tests {
     fn test_losing_sell_support_moves_to_buy_with_the_sell_amount() {
         let session = GemFiatSession::mock(FiatQuoteType::Sell, Some(25));
 
-        assert_eq!(session.on_sell_enabled_changed(true), session);
+        assert_eq!(session.on_sell_enabled_changed(true), GemFiatSession { is_sell_enabled: true, ..session.clone() });
         let buy = session.on_sell_enabled_changed(false);
         assert_eq!(buy.quote_type, FiatQuoteType::Buy);
         assert_eq!(buy.buy.amount, "25");
@@ -640,7 +714,7 @@ mod tests {
                 ])
             });
 
-        let state = session.view_state(Some(50.0), false, true);
+        let state = session.view_state(Some(50.0), false);
         assert_eq!(state.quote_type, FiatQuoteType::Buy);
         assert_eq!(state.phase, GemFiatQuotePhase::Ready);
         assert_eq!(state.provider_rows.len(), 2);
@@ -665,14 +739,15 @@ mod tests {
         assert!(state.can_select_provider);
         assert_eq!(state.button_action, GemFiatButtonAction::Continue);
         assert_eq!(state.button_state, GemButtonState::Enabled);
-        assert_eq!(session.view_state(None, true, false).button_state, GemButtonState::Loading);
-        assert!(!session.view_state(None, false, false).shows_type_picker);
-        assert!(session.view_state(None, false, true).shows_type_picker);
+        assert_eq!(session.view_state(None, true).button_state, GemButtonState::Loading);
+        assert!(!session.view_state(None, false).shows_type_picker);
+        assert!(session.on_sell_enabled_changed(true).view_state(None, false).shows_type_picker);
+        assert!(!session.on_sell_enabled_changed(true).on_sell_enabled_changed(false).view_state(None, false).shows_type_picker);
     }
 
     #[test]
     fn test_the_amount_is_whole_dollars_after_a_leading_symbol() {
-        let field = GemFiatSession::mock(FiatQuoteType::Buy, Some(50)).view_state(None, false, false).amount_field;
+        let field = GemFiatSession::mock(FiatQuoteType::Buy, Some(50)).view_state(None, false).amount_field;
 
         assert_eq!(field.symbol, GemAmountSymbol::Currency { currency: primitives::Currency::USD });
         assert_eq!(field.placement, GemAmountSymbolPlacement::Leading);
@@ -697,10 +772,10 @@ mod tests {
 
         assert_eq!(state(GemFiatQuotePhase::NoInput).quotes_message(), Some(GemFiatQuotesMessage::EnterAmount));
         assert_eq!(state(GemFiatQuotePhase::InvalidInput).quotes_message(), Some(GemFiatQuotesMessage::EnterAmount));
-        assert_eq!(state(GemFiatQuotePhase::NoQuotes).quotes_message(), Some(GemFiatQuotesMessage::NoResults));
+        assert!(matches!(state(GemFiatQuotePhase::NoQuotes).quotes_message(), Some(GemFiatQuotesMessage::Notice { .. })));
         assert_eq!(state(GemFiatQuotePhase::Ready).quotes_message(), None);
         for amount in ["4", "10001"] {
-            let invalid = GemFiatSession::mock(FiatQuoteType::Buy, None).on_amount_changed(amount.to_string()).view_state(None, false, false);
+            let invalid = GemFiatSession::mock(FiatQuoteType::Buy, None).on_amount_changed(amount.to_string()).view_state(None, false);
             assert!(invalid.amount_error.is_some());
             assert_eq!(invalid.quotes_message(), None, "{amount} shows only the amount error, never no quotes beside it");
         }

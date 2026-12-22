@@ -5,6 +5,7 @@ pub mod memo;
 pub mod program_ids;
 pub mod stake;
 pub mod standard;
+pub mod swap;
 pub mod system;
 pub mod token;
 pub mod wrapped_sol;

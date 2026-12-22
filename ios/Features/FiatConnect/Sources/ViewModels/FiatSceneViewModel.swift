@@ -67,7 +67,7 @@ public final class FiatSceneViewModel {
     }
 
     var viewState: GemFiatViewState {
-        session.viewState(assetPrice: priceUsdQuery.value, isUrlLoading: isUrlLoading, isSellEnabled: assetData.metadata.isSellEnabled)
+        session.viewState(assetPrice: priceUsdQuery.value, isUrlLoading: isUrlLoading)
     }
 
     var amount: String {
@@ -81,7 +81,7 @@ public final class FiatSceneViewModel {
 
     func quotesState(_ viewState: GemFiatViewState) -> StateViewType<[GemProviderRow]> {
         switch viewState.phase {
-        case .noInput, .invalidInput, .invalid, .noQuotes: .noData
+        case .noInput, .invalidInput, .invalid, .noQuotes, .unavailable: .noData
         case .loading: .loading
         case .ready: .data(viewState.providerRows)
         case let .failed(error): .error(error)
@@ -110,8 +110,8 @@ public final class FiatSceneViewModel {
         Localized.Errors.errorOccurred
     }
 
-    func emptyTitle(_ viewState: GemFiatViewState) -> String? {
-        viewState.quotesMessage()?.title(action: type.action)
+    func onInfo(_ topic: GemInfoTopic) {
+        isPresentingInfoSheet = InfoSheetModel(sheet: topic.infoSheet)
     }
 
     var assetTitle: String {
@@ -225,10 +225,6 @@ extension FiatSceneViewModel {
 
     private func openQuoteUrl() async {
         guard !isUrlLoading, let quote = viewState.selectedQuoteRow, let request = session.quoteRequest() else { return }
-        if let topic = service.unavailableTopic(quoteType: request.quoteType) {
-            isPresentingInfoSheet = InfoSheetModel(sheet: topic.infoSheet)
-            return
-        }
         isUrlLoading = true
         defer { isUrlLoading = false }
         do {

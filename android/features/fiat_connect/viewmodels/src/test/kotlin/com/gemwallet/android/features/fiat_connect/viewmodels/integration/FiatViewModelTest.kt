@@ -30,8 +30,8 @@ import com.gemwallet.android.testkit.mockPrice
 import com.gemwallet.android.testkit.mockSession
 import com.gemwallet.android.testkit.mockWallet
 import com.gemwallet.android.ui.R
-import com.gemwallet.android.ui.localization.quotesMessage
 import com.gemwallet.android.ui.localization.string
+import com.gemwallet.android.ui.localization.text
 import com.gemwallet.android.ui.models.ButtonState
 import com.gemwallet.android.ui.models.buttonState
 import com.gemwallet.android.ui.models.navigation.RouteArgument
@@ -47,7 +47,6 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
-import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -71,11 +70,13 @@ import uniffi.gemstone.FiatQuoteUrl
 import uniffi.gemstone.GemCurrencyStyle
 import uniffi.gemstone.GemFiatButtonAction
 import uniffi.gemstone.GemFiatQuotePhase
+import uniffi.gemstone.GemFiatQuotesMessage
 import uniffi.gemstone.GemFiatQuoteRequest
 import uniffi.gemstone.GemFiatQuoteServiceInterface
 import uniffi.gemstone.GemFiatQuotesResult
 import uniffi.gemstone.GemFiatSuggestedAmount
 import uniffi.gemstone.GemInfoTopic
+import uniffi.gemstone.GemListRow
 import uniffi.gemstone.GemLocalizedText
 import uniffi.gemstone.GemServiceException
 import uniffi.gemstone.formattedCurrency
@@ -109,6 +110,7 @@ class FiatViewModelTest {
         every { getString(any()) } answers { "string:${firstArg<Int>()}" }
         every { getString(any(), *anyVararg()) } answers { "string:${firstArg<Int>()}" }
     }
+    private var unavailableTopic: GemInfoTopic? = null
     private val service = mockk<GemFiatQuoteServiceInterface> {
         every { suggestedAmounts() } returns listOf(GemFiatSuggestedAmount(100u, mockGemFormattedNumber(value = 100.0)), GemFiatSuggestedAmount(250u, mockGemFormattedNumber(value = 250.0)))
         every { newSession(any(), any(), any()) } answers {
@@ -116,11 +118,10 @@ class FiatViewModelTest {
             val amount = secondArg<UInt?>()
             val operation = { type: uniffi.gemstone.FiatQuoteType, default: UInt ->
                 val value = amount?.takeIf { type == quoteType } ?: default
-                mockGemFiatOperation(quoteType = type, amount = value.toString(), phase = GemFiatQuotePhase.Loading(value.toDouble()))
+                mockGemFiatOperation(quoteType = type, amount = value.toString(), phase = unavailableTopic?.let { GemFiatQuotePhase.Unavailable(it) } ?: GemFiatQuotePhase.Loading(value.toDouble()), unavailableTopic = unavailableTopic)
             }
             mockGemFiatSession(quoteType = quoteType, buy = operation(uniffi.gemstone.FiatQuoteType.BUY, MockBuyAmount), sell = operation(uniffi.gemstone.FiatQuoteType.SELL, MockSellAmount), format = thirdArg())
         }
-        every { unavailableTopic(any()) } returns null
         coEvery { quotes(any(), any()) } returnsQuotes
             listOf(
                 mockFiatQuote(
@@ -307,7 +308,7 @@ class FiatViewModelTest {
             advanceTimeBy(DebounceSettleMs)
             runCurrent()
 
-            assertEquals("offline", viewModel.viewState.value.quotesMessage(context))
+            assertEquals("offline", (viewModel.viewState.value.quotesMessage() as? GemFiatQuotesMessage.Failed)?.error?.text(context))
             assertTrue((viewModel.viewState.value.buttonAction == GemFiatButtonAction.RETRY_QUOTE))
             assertEquals(ButtonState.Enabled, viewModel.viewState.value.buttonState.buttonState())
 
@@ -326,7 +327,7 @@ class FiatViewModelTest {
             viewModel.retry()
             runCurrent()
 
-            assertNull(viewModel.viewState.value.quotesMessage(context))
+            assertNull(viewModel.viewState.value.quotesMessage())
             assertFalse((viewModel.viewState.value.buttonAction == GemFiatButtonAction.RETRY_QUOTE))
             assertTrue(viewModel.providers.value.isNotEmpty())
             coVerify(exactly = 2) {
@@ -345,24 +346,7 @@ class FiatViewModelTest {
             viewModel.setAmount("")
             runCurrent()
 
-            assertEquals("string:${R.string.input_enter_amount_to}", viewModel.viewState.value.quotesMessage(context))
-            verify { context.getString(R.string.input_enter_amount_to, "string:${R.string.wallet_buy}") }
-        } finally {
-            viewModel.viewModelScope.cancel()
-        }
-    }
-
-    @Test
-    fun `empty quote list remains quote not available`() = runTest(testDispatcher) {
-        coEvery { service.quotes(any(), any()) } returnsQuotes emptyList()
-        val viewModel = createViewModel()
-
-        try {
-            advanceTimeBy(DebounceSettleMs)
-            runCurrent()
-
-            assertEquals("string:${R.string.buy_no_results}", viewModel.viewState.value.quotesMessage(context))
-            assertEquals(ButtonState.Disabled, viewModel.viewState.value.buttonState.buttonState())
+            assertEquals(GemFiatQuotesMessage.EnterAmount, viewModel.viewState.value.quotesMessage())
         } finally {
             viewModel.viewModelScope.cancel()
         }
@@ -390,7 +374,7 @@ class FiatViewModelTest {
             runCurrent()
 
             assertTrue(viewModel.providers.value.isNotEmpty())
-            assertNull(viewModel.viewState.value.quotesMessage(context))
+            assertNull(viewModel.viewState.value.quotesMessage())
             assertEquals("string:${R.string.transfer_insufficient_balance}", viewModel.viewState.value.amountError?.string(context))
             assertEquals(ButtonState.Disabled, viewModel.viewState.value.buttonState.buttonState())
         } finally {
@@ -634,21 +618,30 @@ class FiatViewModelTest {
     }
 
     @Test
-    fun `unavailable fiat keeps quotes but never requests a checkout url`() = runTest(testDispatcher) {
-        every { service.unavailableTopic(any()) } returns GemInfoTopic.RegionUnavailable(country = "GB")
+    fun `a side the config closes shows the notice and never asks`() = runTest(testDispatcher) {
+        unavailableTopic = GemInfoTopic.RegionUnavailable(country = "GB")
         val subject = createViewModel()
         try {
             advanceTimeBy(DebounceSettleMs)
             runCurrent()
-            val quote = subject.viewState.value.selectedQuoteRow
-            assertNull(subject.infoSheet.value)
 
-            var redirects = 0
-            subject.continueToProvider { redirects += 1 }.getOrThrow()
-            assertEquals(0, redirects)
-            assertEquals(GemInfoTopic.RegionUnavailable(country = "GB"), subject.infoSheet.value)
-            assertEquals(quote, subject.viewState.value.selectedQuoteRow)
-            coVerify(exactly = 0) { service.quoteUrl(any(), any()) }
+            val message = subject.viewState.value.quotesMessage()
+            assertEquals(unavailableTopic, ((message as? GemFiatQuotesMessage.Notice)?.row as? GemListRow.Notice)?.info)
+            coVerify(exactly = 0) { service.quotes(any(), any()) }
+        } finally {
+            subject.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun `no quotes shows the notice`() = runTest(testDispatcher) {
+        coEvery { service.quotes(any(), any()) } returnsQuotes emptyList()
+        val subject = createViewModel()
+        try {
+            advanceTimeBy(DebounceSettleMs)
+            runCurrent()
+
+            assertTrue(subject.viewState.value.quotesMessage() is GemFiatQuotesMessage.Notice)
         } finally {
             subject.viewModelScope.cancel()
         }
@@ -674,7 +667,6 @@ class FiatViewModelTest {
 
             assertEquals(0, redirects)
             assertNull(subject.infoSheet.value)
-            verify(exactly = 1) { service.unavailableTopic(FiatQuoteType.Buy.toGem()) }
             coVerify(exactly = 1) { service.quoteUrl(any(), any()) }
         } finally {
             subject.viewModelScope.cancel()

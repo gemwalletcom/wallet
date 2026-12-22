@@ -6,6 +6,7 @@ import GemstonePrimitives
 import GemstonePrimitivesTestKit
 import GemstoneServices
 import GemstoneServicesTestKit
+import InfoSheet
 @testable import Onboarding
 @testable import OnboardingTestKit
 import Primitives
@@ -17,42 +18,31 @@ import Testing
 @MainActor
 struct ImportWalletSceneViewModelTests {
     @Test
-    func importActivatesTheWalletItStored() async throws {
+    func importActivatesANewWallet() async throws {
         let db = DB.mock(chains: [.ethereum])
         let sessionStore = GemstoneWalletSessionStore.mock()
         let session = GemWalletSessionService.mock(store: WalletStore.mock(db: db), sessionStore: sessionStore)
         let service = GemWalletService.mock(db: db, sessionStore: sessionStore)
-
-        let walletA = try await service.importWallet(
-            kind: .phrase,
-            chain: .ethereum,
-            input: LocalKeystore.words.joined(separator: " "),
-            nameRecord: .none,
-            source: .import,
-        ).wallet().toPrimitives()
-
-        let walletB = try await service.importWallet(
-            kind: .phrase,
-            chain: .ethereum,
-            input: service.createWallet().joined(separator: " "),
-            nameRecord: .none,
-            source: .import,
-        ).wallet().toPrimitives()
-
-        #expect(try session.getCurrentWalletId() == walletB.id, "an import needs no second call to become current")
-
-        let model = ImportWalletSceneViewModel.mock(service: service)
+        var completed = false
+        let model = ImportWalletSceneViewModel.mock(service: service, onComplete: { completed = true })
         model.inputModel.text = LocalKeystore.words.joined(separator: " ")
+
         await model.onSelectActionButton()
 
-        #expect(try session.getCurrentWalletId() == walletA.id)
+        #expect(model.isPresentingExistingWallet == nil)
+        #expect(try await session.getCurrentWalletId() == service.wallets().first?.id, "an import needs no second call to become current")
+        #expect(completed)
     }
 
     @Test
-    func continuingFromTheExistingWalletSheetClosesItFirst() async throws {
-        let service = GemWalletService.mock(db: .mock(chains: [.ethereum]))
+    func anExistingWalletOpensOnlyWhenTheUserContinues() async throws {
+        let db = DB.mock(chains: [.ethereum])
+        let sessionStore = GemstoneWalletSessionStore.mock()
+        let session = GemWalletSessionService.mock(store: WalletStore.mock(db: db), sessionStore: sessionStore)
+        let service = GemWalletService.mock(db: db, sessionStore: sessionStore)
         let phrase = LocalKeystore.words.joined(separator: " ")
-        _ = try await service.importWallet(kind: .phrase, chain: .ethereum, input: phrase, nameRecord: .none, source: .import)
+        let existing = try await service.importWallet(kind: .phrase, chain: .ethereum, input: phrase, nameRecord: .none, source: .import).wallet().toPrimitives()
+        let current = try await service.importWallet(kind: .phrase, chain: .ethereum, input: service.createWallet().joined(separator: " "), nameRecord: .none, source: .import).wallet().toPrimitives()
         var completed = false
         let model = ImportWalletSceneViewModel.mock(service: service, onComplete: { completed = true })
         model.inputModel.text = phrase
@@ -60,11 +50,17 @@ struct ImportWalletSceneViewModelTests {
         await model.onSelectActionButton()
 
         #expect(model.isPresentingExistingWallet != nil)
+        #expect(try session.getCurrentWalletId() == current.id, "closing the sheet leaves the current wallet as it was")
         #expect(completed == false)
 
-        model.onSelectExistingWalletContinue()
+        guard case let .action(_, onContinue) = try #require(model.isPresentingExistingWallet?.button) else {
+            Issue.record("the sheet offers Continue")
+            return
+        }
+        onContinue()
 
         #expect(model.isPresentingExistingWallet == nil)
+        #expect(try session.getCurrentWalletId() == existing.id)
         #expect(completed)
     }
 

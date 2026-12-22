@@ -258,7 +258,6 @@ public final class GemWalletHomeServiceMock: GemWalletHomeServiceProtocol, @unch
     public private(set) var updatedBalances: [[Gemstone.AssetId]] = []
     public var showsLoading = false
     public var refreshError: (any Error)?
-    public var nftRefresh: @Sendable () async throws -> Void = {}
 
     public init() {}
 
@@ -313,10 +312,6 @@ public final class GemWalletHomeServiceMock: GemWalletHomeServiceProtocol, @unch
         }
     }
 
-    public func refreshNfts() async throws {
-        try await nftRefresh()
-    }
-
     public func setAssetPinned(asset: Gemstone.Asset, pinned isPinned: Bool) async throws -> GemToast {
         pinned.append((asset.id, isPinned))
         return GemToast(text: .pinned(name: asset.name, pinned: isPinned), icon: isPinned ? .pin : .unpin)
@@ -354,7 +349,7 @@ public final class GemCurrencyServiceMock: GemCurrencyServiceProtocol, @unchecke
         try preferencesService.setCurrency(currency: currency)
     }
 
-    public func list(currency _: Gemstone.Currency, locale _: Gemstone.Currency?, query: String, localizedNames _: [String: String]) async throws -> GemGroupList {
+    public func list(locale _: Gemstone.Currency?, query: String, localizedNames _: [String: String]) async throws -> GemGroupList {
         queries.append(query)
         return GemGroupList(groups: groupsValue, phase: groupsValue.isEmpty ? .empty(state: emptyState(kind: .searchResults)) : .rows)
     }

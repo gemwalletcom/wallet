@@ -131,6 +131,8 @@ buy_title = %@ kaufen
 buy_providers_title = Anbieter
 buy_rate = Kurs
 buy_no_results = Keine Angebote verfügbar
+buy_no_quotes_description = Kein Anbieter hat ein Angebot für diesen Betrag. Versuchen Sie einen anderen Betrag oder Vermögenswert.
+buy_region_unavailable_description = Diese Funktion ist in Ihrer Region nicht verfügbar.
 
 # Transfer
 
@@ -227,6 +229,7 @@ errors_invalid_request = Diese Anfrage ist ungültig und kann nicht abgeschlosse
 errors_invalid_url = Ungültige URL
 errors_error_occurred = Es ist ein Fehler aufgetreten!
 errors_invalid_network_id = Ungültige Netzwerk-ID
+errors_node_out_of_sync = Node hinkt dem Netzwerk hinterher und kann falsche Daten anzeigen
 errors_error = Fehler
 errors_cancelled = Abgebrochen
 errors_connections_user_cancelled = Benutzer hat abgebrochen
@@ -612,6 +615,7 @@ info_perpetual_liquidation_price_description = Der Liquidationspreis ist das Pre
 info_perpetual_open_interest_title = Open Interest
 info_perpetual_open_interest_description = Das Open Interest stellt den Gesamtwert aller ausstehenden unbefristeten Verträge dar, die noch nicht abgewickelt wurden. Es bietet Einblick in die Marktaktivität und Liquidität.
 info_no_quote_description = Für das ausgewählte Token-Paar kann kein Angebot zurückgegeben werden, möglicherweise aufgrund eines geringen Betrags, mangelnder Liquidität oder technischer Einschränkungen.
+info_fiat_no_quotes_description = Kein Anbieter konnte ein Angebot für diesen Vermögenswert und Betrag erstellen. Jeder Anbieter hat eigene Limits nach Vermögenswert, Betrag, Land und Zahlungsmethode. Versuchen Sie einen anderen Betrag oder Vermögenswert oder schauen Sie später noch einmal vorbei.
 info_stake_reserved_title = Reserviert für Netzwerkgebühr
 info_stake_reserved_description = Ein kleiner Betrag verbleibt in Ihrer Wallet, um Gebühren für Vorgänge wie das Beenden des Stakings oder das Einfordern von Belohnungen zu decken.
 info_stake_apr_description = Der effektive Jahreszins (APR) ist der jährliche Belohnungssatz für das Staking Ihrer Kryptowährung.
@@ -796,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Dadurch erhält die be
 simulation_warning_externally_owned_spender_description = Diese Genehmigung erlaubt einer normalen Wallet-Adresse (EOA), Ihre Assets zu verwenden. Bestätigen Sie nur, wenn Sie dieser Adresse vertrauen.
 simulation_warning_nft_collection_approval_title = Vollständiger Zugriff auf die NFT-Sammlung angefordert
 simulation_warning_unlimited_token_approval_title = Unbegrenzte Token-Genehmigung
+simulation_warning_account_control_change_title = Änderung der Kontokontrolle
+simulation_warning_account_control_change_description = Diese Transaktion ändert, wer Ihr Konto kontrollieren kann, und kann daher nicht bestätigt werden.
 
 # Application
 

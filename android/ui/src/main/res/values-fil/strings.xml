@@ -113,6 +113,8 @@
   <string name="buy_providers_title">Mga Provider</string>
   <string name="buy_rate">Rate</string>
   <string name="buy_no_results">Walang available na quotes</string>
+  <string name="buy_no_quotes_description">Walang provider na may quote para sa halagang ito. Subukan ang ibang halaga o asset.</string>
+  <string name="buy_region_unavailable_description">Hindi available ang feature na ito sa iyong rehiyon.</string>
   <string name="transfer_network_fee">Bayad sa Network</string>
   <string name="transfer_pay_with">Magbayad gamit ang</string>
   <string name="transfer_payment_title">Bayad</string>
@@ -197,6 +199,7 @@
   <string name="errors_invalid_url">Di-wastong URL</string>
   <string name="errors_error_occurred">May naganap na error!</string>
   <string name="errors_invalid_network_id">Di-wastong Network ID</string>
+  <string name="errors_node_out_of_sync">Nahuhuli ang node sa network at maaaring magpakita ng maling data</string>
   <string name="errors_error">Error</string>
   <string name="errors_cancelled">Nakansela</string>
   <string name="errors_connections_user_cancelled">Kinansela ng user</string>
@@ -503,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">Bukas na Interes</string>
   <string name="info_perpetual_open_interest_description">Ang bukas na interes ay kumakatawan sa kabuuang halaga ng lahat ng hindi pa nababayarang panghabang-buhay na mga kontrata na hindi pa nababayaran. Nagbibigay ito ng pananaw sa aktibidad ng merkado at pagkatubig.</string>
   <string name="info_no_quote_description">Hindi maibalik ang isang quote para sa napiling pares ng token, posibleng dahil sa mababang halaga, kakulangan ng pagkatubig, o mga teknikal na limitasyon.</string>
+  <string name="info_fiat_no_quotes_description">Walang provider na makapagbigay ng quote para sa asset at halagang ito. Bawat provider ay may sariling limitasyon ayon sa asset, halaga, bansa at paraan ng pagbabayad. Subukan ang ibang halaga o asset, o tingnan muli mamaya.</string>
   <string name="info_stake_reserved_title">Nakalaan para sa Bayad ng Network</string>
   <string name="info_stake_reserved_description">May maliit na halaga ang nananatili sa iyong wallet para mabayaran ang mga bayarin para sa mga operasyon tulad ng pag-unstaking o pag-claim ng mga reward.</string>
   <string name="info_stake_apr_description">Ang Annual Percentage Rate (APR) ay ang taunang reward rate para sa staking ng iyong cryptocurrency.</string>
@@ -638,6 +642,8 @@
   <string name="simulation_warning_externally_owned_spender_description">Hinahayaan ng pag-aprubang ito ang isang karaniwang wallet address (EOA) na gamitin ang iyong mga asset. Kumpirmahin lang kung pinagkakatiwalaan mo ang address na ito.</string>
   <string name="simulation_warning_nft_collection_approval_title">Hiniling ang kumpletong access sa koleksyon ng NFT</string>
   <string name="simulation_warning_unlimited_token_approval_title">Walang limitasyong pag-apruba ng token</string>
+  <string name="simulation_warning_account_control_change_title">Pagbabago sa kontrol ng account</string>
+  <string name="simulation_warning_account_control_change_description">Binabago ng transaksyong ito kung sino ang makakakontrol sa iyong account, kaya hindi ito makukumpirma.</string>
   <string name="application_name">Gem</string>
   <string name="rootcheck_security_alert">Babala sa Seguridad</string>
   <string name="rootcheck_jailbreak_body">Mukhang naka-jailbreak ang iyong device. Maaari nitong ilagay sa panganib ang iyong wallet at mga pondo.</string>

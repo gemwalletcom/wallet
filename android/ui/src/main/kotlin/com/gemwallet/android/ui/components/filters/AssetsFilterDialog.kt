@@ -3,8 +3,10 @@ package com.gemwallet.android.ui.components.filters
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -18,6 +20,11 @@ import uniffi.gemstone.GemAssetsFilterView
 @Composable
 fun AssetsFilter(isVisible: Boolean, availableChains: List<Chain>, filter: GemAssetsFilterView, onDismissRequest: () -> Unit, onChainFilter: (Chain) -> Unit, onBalanceFilter: (Boolean) -> Unit, onClearFilters: () -> Unit) {
     val query = rememberTextFieldState()
+    LaunchedEffect(isVisible) {
+        if (isVisible) {
+            query.clearText()
+        }
+    }
 
     val matchingChains = rememberMatchingChains(availableChains, query.text.toString())
     val chainFilter = remember(filter.selectedChains) { filter.selectedChains.map { it.requireChain() } }
@@ -25,7 +32,10 @@ fun AssetsFilter(isVisible: Boolean, availableChains: List<Chain>, filter: GemAs
         isVisible = isVisible,
         title = stringResource(R.string.filter_title),
         onDismiss = onDismissRequest,
-        onClear = onClearFilters,
+        onClear = {
+            query.clearText()
+            onClearFilters()
+        },
     ) {
         availableChains.takeIf { it.size > 1 }?.let { SearchBar(query) }
         if (filter.showsBalanceToggle) {

@@ -32,7 +32,7 @@ impl<C: Client> ChainSimulation for TonClient<C> {
             with_actions: true,
         };
         let response = self.emulate_ton_connect(&emulation_request).await?;
-        Ok(map_simulation_result(&sender, response))
+        Ok(map_simulation_result(&sender, response)?)
     }
 }
 

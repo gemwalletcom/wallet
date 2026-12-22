@@ -27,6 +27,7 @@ pub fn mock_transfer_input_with_utxos(chain: BitcoinChain, sender_address: &str,
         TransactionLoadInput {
             input_type: TransactionInputType::Transfer { asset: Asset::from_chain(chain.get_chain()) },
             sender_address: sender_address.to_string(),
+            sender_public_key: None,
             destination_address: destination_address.to_string(),
             value: value.parse().unwrap(),
             gas_price: GasPriceType::regular(BigInt::from(10u64)),

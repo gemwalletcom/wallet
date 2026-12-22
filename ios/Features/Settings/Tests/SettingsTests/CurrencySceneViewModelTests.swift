@@ -5,7 +5,6 @@ import struct Gemstone.GemGroup
 import class Gemstone.GemPreferencesService
 import GemstonePrimitives
 import GemstonePrimitivesTestKit
-import GemstoneServices
 import Primitives
 @testable import Settings
 import Testing
@@ -16,7 +15,7 @@ struct CurrencySceneViewModelTests {
     func searchUsesGemstoneSections() async {
         let preferences = GemPreferencesService(store: GemPreferencesStoreMock())
         let service = GemCurrencyServiceMock(preferencesService: preferences)
-        let viewModel = CurrencySceneViewModel(preferences: ObservablePreferences(preferencesService: preferences), service: service)
+        let viewModel = CurrencySceneViewModel(service: service)
         service.groupsValue = [
             GemGroup(id: "All", title: .sectionTitle(title: .all), footer: .none, items: [.currency(row: GemCurrencyRow(currency: Currency.ars.toGem(), title: "ARS", isSelected: false))]),
         ]
@@ -35,28 +34,23 @@ struct CurrencySceneViewModelTests {
     @Test(arguments: [Currency.ars, .ron, .gel, .amd, .mdl])
     func setNewCurrency(currency: Currency) async throws {
         let preferences = GemPreferencesService(store: GemPreferencesStoreMock())
-        let observablePreferences = ObservablePreferences(preferencesService: preferences)
         let service = GemCurrencyServiceMock(preferencesService: preferences)
-        let viewModel = CurrencySceneViewModel(preferences: observablePreferences, service: service)
+        let viewModel = CurrencySceneViewModel(service: service)
 
         try await viewModel.setCurrency(currency.toGem())
 
         #expect(service.setCurrencies == [currency.toGem()])
-        #expect(observablePreferences.currency == currency)
+        #expect(preferences.getCurrency() == currency.toGem())
     }
 
     @Test
     func aFailedChangeLeavesTheStoredCurrency() async {
         let preferences = GemPreferencesService(store: GemPreferencesStoreMock())
-        let observablePreferences = ObservablePreferences(preferencesService: preferences)
-        let viewModel = CurrencySceneViewModel(
-            preferences: observablePreferences,
-            service: GemCurrencyServiceMock(preferencesService: preferences, error: AnyError("offline")),
-        )
+        let viewModel = CurrencySceneViewModel(service: GemCurrencyServiceMock(preferencesService: preferences, error: AnyError("offline")))
 
         await #expect(throws: (any Error).self) {
             try await viewModel.setCurrency(Currency.ars.toGem())
         }
-        #expect(observablePreferences.currency == .usd)
+        #expect(preferences.getCurrency() == Currency.usd.toGem())
     }
 }

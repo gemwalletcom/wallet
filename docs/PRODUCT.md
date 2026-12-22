@@ -180,6 +180,7 @@ Confirm and Transaction details show the Network Fee the same way.
 | The fee's coin has no price | the fee in that coin: `0.000021 ETH` | |
 | There is not enough of the coin that pays the fee | the fee in that coin above its value: `0.0000129 BNB` over `$0.01` | that is the amount the user has to add |
 | The user can pick which asset pays the fee | its value and the asset: `$0.01` with `USDC` | |
+| There is not enough of the coin that pays the fee, or of the asset sent, on any network | the explanation offers Buy, Swap and Receive for that asset; Swap opens with that asset to receive and pays with the most valuable held asset, in the wallet's order, that can cover its own network fee: it pays its fee itself or the wallet holds its fee asset, which is never the coin being bought; nothing found leaves the pay side to the user | a token on the same network needs that coin to move, so swapping it for the coin led back to the same explanation; ranking by value leaves a small coin kept only for gas below the assets the user holds as money |
 | The user taps Network Fee on Confirm | the fee in its coin above its value, and faster, slower or custom fees where the network allows | |
 | Confirm fails to load after an earlier load found fee options | the row reads `-` until a fee loads and still opens those options, showing the last fee that loaded; picking another fee loads again | the fee the user picked can be what made the load fail, and Try Again would only repeat it |
 | Confirm refreshes while the user types a custom fee | the typed value stays until they confirm it or leave the custom fee screen | a refresh never takes back what the user typed |
@@ -195,6 +196,7 @@ Confirm and Transaction details show the Network Fee the same way.
 | A custom fee field is left empty | it means the suggested value and keeps following the network after a refresh; only typed values are kept | |
 | The user types a custom fee | each field is capped at ten times the Normal price | |
 | The network's base fee is zero (BNB Chain) | only the Priority Fee field shows | |
+| A transaction holds some of the fee's coin only while it runs | the Network Fee leaves it out and tapping Network Fee lists it as Reserved, after the fee's own parts; the balance must keep it after the fee, in place of the network's minimum balance and with Max too, or Confirm asks for it as the minimum balance | the network gives it back when the transaction ends, so it is never charged |
 | Transaction details show the fee | as on Confirm: `$0.01`, or without a price `0.000021 ETH`; a tap shows `0.000021 ETH` over `$0.01` | the fee the user approved reads the same afterwards |
 
 ## Network minimums and activation
@@ -204,10 +206,11 @@ Some networks require a balance to keep an account open, a minimum payment to ac
 | Network | Requirement | Amount |
 |---|---|---|
 | Polkadot Asset Hub | Minimum remaining balance | 0.01 DOT |
-| Solana | Minimum remaining balance | 0.00065024 SOL |
-| Solana | New account activation | 0.00065024 SOL |
-| Solana | Recipient token account creation | 0.00148844 SOL |
-| Solana | New stake account rent | 0.00166624 SOL |
+| Solana | Minimum remaining balance | 0.0003296 SOL |
+| Solana | New account activation | 0.0003296 SOL |
+| Solana | Recipient token account creation | 0.000754475 SOL |
+| Solana | Recipient Token-2022 token account creation, the largest account any token can require | 0.000831725 SOL |
+| Solana | New stake account rent | 0.0008446 SOL |
 | XRP | New account activation and base reserve | 1 XRP |
 | XRP | Additional reserve per owned object, including a token trust line | 0.2 XRP |
 | Stellar | New account activation | 1 XLM |
@@ -345,8 +348,8 @@ Learn More opens [regional availability](https://docs.gemwallet.com/faq/feature-
 
 | Feature | Show the sheet when |
 |---|---|
-| Buy | Continue on the Buy screen, before opening the provider's checkout |
-| Sell | Continue on the Sell screen, before opening the provider's checkout |
+| Buy | Opening the Buy screen: the quotes area shows the Not Available notice, which opens the sheet |
+| Sell | Opening the Sell screen: the quotes area shows the Not Available notice, which opens the sheet |
 | Swap | Continue / Swap on the Swap screen, before preparing the trade |
 | Perpetuals | Deposit, Long, Short, Increase or Reduce before the amount screen; Modify before the options |
 | Staking | Stake on the staking screen or on a delegation, before opening the amount screen |

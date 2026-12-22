@@ -1,14 +1,18 @@
 use chain_traits::node_check::NodeCheckStatus;
 use gem_tracing::{error_fields, info_with_fields};
+use strum::AsRefStr;
 
 const FIELD_WIDTH: usize = 30;
 const LATENCY_WIDTH: usize = 9;
 const STATUS_WIDTH: usize = 6;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, AsRefStr)]
 pub(crate) enum ResultStatus {
+    #[strum(serialize = "PASS")]
     Passed,
+    #[strum(serialize = "WARN")]
     Warning,
+    #[strum(serialize = "FAIL")]
     Failed,
 }
 
@@ -20,14 +24,6 @@ impl ResultStatus {
             Self::Warning
         } else {
             Self::Passed
-        }
-    }
-
-    fn label(self) -> &'static str {
-        match self {
-            Self::Passed => "PASS",
-            Self::Warning => "WARN",
-            Self::Failed => "FAIL",
         }
     }
 }
@@ -58,7 +54,7 @@ impl ResultTable {
     }
 
     pub(crate) fn row(&self, status: ResultStatus, field: &str, latency_ms: Option<u64>, result: &str) {
-        let label = status.label();
+        let label = status.as_ref();
         let line = if self.has_latency {
             let latency = latency_ms.map_or_else(|| "-".to_string(), |latency| format!("{latency} ms"));
             format!("│ {label:<STATUS_WIDTH$} │ {field:<FIELD_WIDTH$} │ {latency:<LATENCY_WIDTH$} │ {result}")

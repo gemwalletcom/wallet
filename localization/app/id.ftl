@@ -131,6 +131,8 @@ buy_title = Beli %@
 buy_providers_title = Penyedia
 buy_rate = Nilai Tukar
 buy_no_results = Tidak ada penawaran tersedia
+buy_no_quotes_description = Tidak ada penyedia yang memiliki penawaran untuk jumlah ini. Coba jumlah atau aset lain.
+buy_region_unavailable_description = Fitur ini tidak tersedia di wilayah Anda.
 
 # Transfer
 
@@ -227,6 +229,7 @@ errors_invalid_request = Permintaan ini tidak valid dan tidak dapat diselesaikan
 errors_invalid_url = URL Tidak Valid
 errors_error_occurred = Terjadi kesalahan!
 errors_invalid_network_id = ID Jaringan Tidak Valid
+errors_node_out_of_sync = Node tertinggal dari jaringan dan dapat menampilkan data yang salah
 errors_error = Kesalahan
 errors_cancelled = Dibatalkan
 errors_connections_user_cancelled = Dibatalkan oleh pengguna
@@ -612,6 +615,7 @@ info_perpetual_liquidation_price_description = Harga likuidasi adalah tingkat ha
 info_perpetual_open_interest_title = Minat Terbuka
 info_perpetual_open_interest_description = Open interest mewakili nilai total seluruh kontrak perpetual yang belum diselesaikan. Ini memberikan wawasan tentang aktivitas pasar dan likuiditas.
 info_no_quote_description = Tidak dapat mengembalikan kutipan untuk pasangan token yang dipilih, mungkin karena jumlahnya rendah, kurangnya likuiditas, atau keterbatasan teknis.
+info_fiat_no_quotes_description = Tidak ada penyedia yang dapat memberikan penawaran untuk aset dan jumlah ini. Setiap penyedia memiliki batasnya sendiri berdasarkan aset, jumlah, negara, dan metode pembayaran. Coba jumlah atau aset lain, atau periksa lagi nanti.
 info_stake_reserved_title = Dicadangkan untuk Biaya Jaringan
 info_stake_reserved_description = Sejumlah kecil dana disimpan di dompet Anda untuk menutupi biaya operasi seperti unstaking atau klaim hadiah.
 info_stake_apr_description = Tingkat Persentase Tahunan (APR) adalah tingkat imbalan tahunan untuk staking mata uang kripto Anda.
@@ -796,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Ini memberi pihak yang
 simulation_warning_externally_owned_spender_description = Persetujuan ini memungkinkan alamat dompet biasa (EOA) menggunakan aset Anda. Konfirmasikan hanya jika Anda mempercayai alamat ini.
 simulation_warning_nft_collection_approval_title = Akses penuh ke koleksi NFT diminta.
 simulation_warning_unlimited_token_approval_title = Persetujuan token tanpa batas
+simulation_warning_account_control_change_title = Perubahan kendali akun
+simulation_warning_account_control_change_description = Transaksi ini mengubah siapa yang dapat mengendalikan akun Anda, sehingga tidak dapat dikonfirmasi.
 
 # Application
 

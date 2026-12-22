@@ -1,9 +1,10 @@
 use crate::address::{Address, hex_to_base64_address};
-use crate::constants::{FAILED_OPERATION_OPCODES, STONFI_PTON_ADDRESSES};
+use crate::constants::FAILED_OPERATION_OPCODES;
 use crate::models::{
     BroadcastTransaction, JettonSwapDetails, JettonTransferDetails, NftTransferDetails, OutMessage, STONFI_PAY_VAULT_V2, StonfiPayVault, TRACE_ACTION_JETTON_SWAP, TRACE_ACTION_JETTON_TRANSFER, TRACE_ACTION_NFT_TRANSFER,
-    TRACE_ACTION_TON_TRANSFER, TonTransferDetails, Trace, TraceAction, TransactionMessage,
+    TRACE_ACTION_TON_TRANSFER, TonTransferDetails, Trace, TraceAction, TransactionDescription, TransactionMessage,
 };
+use crate::provider::token_mapper::map_jetton_asset_id;
 use gem_encoding::decode_base64;
 use num_bigint::BigUint;
 use primitives::hex;
@@ -18,26 +19,8 @@ pub fn map_transaction_broadcast(broadcast_result: BroadcastTransaction) -> Resu
 }
 
 pub(crate) fn map_transaction_state(transaction: &TransactionMessage) -> TransactionState {
-    if let Some(description) = &transaction.description {
-        if description.aborted {
-            return TransactionState::Failed;
-        }
-        if let Some(compute_phase) = &description.compute_ph {
-            if !compute_phase.success.unwrap_or(false) {
-                return TransactionState::Failed;
-            }
-            if let Some(exit_code) = compute_phase.exit_code
-                && exit_code != 0
-                && exit_code != 1
-            {
-                return TransactionState::Failed;
-            }
-        }
-        if let Some(action) = &description.action
-            && !action.success.unwrap_or(false)
-        {
-            return TransactionState::Failed;
-        }
+    if transaction.description.as_ref().is_some_and(TransactionDescription::fails) {
+        return TransactionState::Failed;
     }
 
     if transaction.out_msgs.is_empty() {
@@ -291,14 +274,7 @@ fn referral_fee_transfer(action: &TraceAction) -> Option<TransactionSwapReferral
 fn ton_asset_id(raw_address: Option<&str>) -> Option<AssetId> {
     match raw_address {
         None => Some(AssetId::from_chain(Chain::Ton)),
-        Some(hex_address) => {
-            let token_id = hex_to_base64_address(hex_address)?;
-            Some(if STONFI_PTON_ADDRESSES.contains(&token_id.as_str()) {
-                AssetId::from_chain(Chain::Ton)
-            } else {
-                AssetId::from_token(Chain::Ton, &token_id)
-            })
-        }
+        Some(hex_address) => Address::try_parse_hex(hex_address).map(|address| map_jetton_asset_id(&address)),
     }
 }
 

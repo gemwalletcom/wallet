@@ -6,6 +6,7 @@ buildscript {
         "org.jdom:jdom2:2.0.6.1",
         "org.apache.commons:commons-lang3:3.22.0",
         "org.apache.httpcomponents:httpclient:4.5.14",
+        "androidx.navigationevent:navigationevent:1.2.0",
     )
     extra["patchedVersions"] = patchedVersions
     repositories {
@@ -14,7 +15,7 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath(libs.gradle)
+        classpath(libs.agp)
         classpath(libs.hilt.android.gradle.plugin)
         classpath(libs.kotlin.serialization)
         constraints {
@@ -120,6 +121,10 @@ subprojects {
             extensions.getByType(com.android.build.api.dsl.CommonExtension::class.java).sourceSets.getByName("test").resources.directories.add(rootProject.file("gradle/robolectric").path)
         }
     }
+}
+
+tasks.wrapper {
+    gradleVersion = libs.versions.gradle.get()
 }
 
 tasks.register("clean", Delete::class) {

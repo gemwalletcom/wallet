@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use strum::AsRefStr;
 
 use crate::ScanPendingError;
 
@@ -112,7 +113,8 @@ impl DomainSecurityData {
     }
 }
 
-#[derive(Debug, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Deserialize, PartialEq, Eq, AsRefStr)]
+#[strum(serialize_all = "title_case", suffix = " Risk")]
 pub(super) enum RiskLevel {
     #[serde(rename = "No Obvious Risk")]
     NoObvious,
@@ -131,16 +133,6 @@ impl RiskLevel {
         match self {
             Self::NoObvious | Self::Low | Self::Medium => false,
             Self::High | Self::Significant => true,
-        }
-    }
-
-    pub(super) fn as_str(&self) -> &'static str {
-        match self {
-            Self::NoObvious => "No Obvious Risk",
-            Self::Low => "Low Risk",
-            Self::Medium => "Medium Risk",
-            Self::High => "High Risk",
-            Self::Significant => "Significant Risk",
         }
     }
 }

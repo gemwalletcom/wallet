@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use primitives::{ConnectionComponent, ConnectionStatus};
+use primitives::{ConnectionComponent, ConnectionStatus, chain_transaction_expiry};
 
 use super::{GemReconnection, GemRefreshKind};
 use crate::constants::PING_INTERVAL;
@@ -10,6 +10,7 @@ const RECONNECT_MAXIMUM_MILLISECONDS: f64 = 30_000.0;
 const MARKET_REFRESH: Duration = Duration::from_secs(60);
 const WALLET_REFRESH: Duration = Duration::from_secs(300);
 const STREAMING_REFRESH: Duration = Duration::from_secs(900);
+const CONFIRM_REFRESH: Duration = Duration::from_secs(60);
 
 pub fn reconnection(attempt: usize, connected: Duration) -> GemReconnection {
     let attempt = if connected >= PING_INTERVAL { 0 } else { attempt };
@@ -25,7 +26,8 @@ fn reconnect_delay(attempt: usize) -> Duration {
 
 pub fn refresh_interval(kind: GemRefreshKind, status: ConnectionStatus) -> Duration {
     match (kind, status) {
-        (GemRefreshKind::Chart | GemRefreshKind::Confirm, _) => MARKET_REFRESH,
+        (GemRefreshKind::Chart, _) => MARKET_REFRESH,
+        (GemRefreshKind::Confirm { chain }, _) => chain_transaction_expiry(chain).min(CONFIRM_REFRESH),
         (GemRefreshKind::Market | GemRefreshKind::Wallet, ConnectionStatus::Online) => STREAMING_REFRESH,
         (GemRefreshKind::Market, ConnectionStatus::NoInternet | ConnectionStatus::NoService) => MARKET_REFRESH,
         (GemRefreshKind::Wallet, ConnectionStatus::NoInternet | ConnectionStatus::NoService) => WALLET_REFRESH,
@@ -39,14 +41,20 @@ pub fn resets_component_health(component: ConnectionComponent, is_healthy: bool,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use primitives::Chain;
 
     #[test]
     fn test_charts_and_confirmation_refresh_even_when_prices_are_streaming() {
         for status in [ConnectionStatus::Online, ConnectionStatus::NoService, ConnectionStatus::NoInternet] {
-            for kind in [GemRefreshKind::Chart, GemRefreshKind::Confirm] {
+            for kind in [GemRefreshKind::Chart, GemRefreshKind::Confirm { chain: Chain::Ethereum }] {
                 assert_eq!(refresh_interval(kind, status), Duration::from_secs(60));
             }
         }
+    }
+
+    #[test]
+    fn test_confirmation_refreshes_by_the_time_its_transaction_expires() {
+        assert_eq!(refresh_interval(GemRefreshKind::Confirm { chain: Chain::Solana }, ConnectionStatus::Online), Duration::from_millis(32_550));
     }
 
     #[test]

@@ -38,8 +38,8 @@ class CompactFormatterTest {
     }
 
     @Test
-    fun testCompactKeepsDigitsWithoutRounding() {
+    fun testCompactKeepsTwoFractionDigitsRoundedToNearest() {
         val formatter = currency(GemCurrencyStyle.ABBREVIATED, "USD", Locale.US)
-        assertEquals("\$267.12K", formatter(267_123.0))
+        assertEquals("\$267.13K", formatter(267_126.0))
     }
 }

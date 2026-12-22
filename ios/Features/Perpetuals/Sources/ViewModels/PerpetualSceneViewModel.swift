@@ -10,6 +10,7 @@ import enum Gemstone.GemPerpetualButton
 import struct Gemstone.GemPerpetualDetails
 import protocol Gemstone.GemPerpetualDetailsServiceProtocol
 import enum Gemstone.GemPerpetualPositionKind
+import struct Gemstone.GemPickerOption
 import struct Gemstone.GemTransactionRow
 import GemstonePrimitives
 import GemstoneServices
@@ -215,7 +216,7 @@ public extension PerpetualSceneViewModel {
         }
     }
 
-    func onFinishLeverage(_ options: [LeverageOption]) {
+    func onFinishLeverage(_ options: [GemPickerOption]) {
         isPresentingLeverage = nil
         guard let option = options.first else { return }
         do {

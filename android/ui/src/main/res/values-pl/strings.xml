@@ -113,6 +113,8 @@
   <string name="buy_providers_title">Dostawcy</string>
   <string name="buy_rate">Kurs</string>
   <string name="buy_no_results">Brak dostępnych ofert</string>
+  <string name="buy_no_quotes_description">Żaden dostawca nie ma oferty na tę kwotę. Spróbuj innej kwoty lub aktywa.</string>
+  <string name="buy_region_unavailable_description">Ta funkcja nie jest dostępna w Twoim regionie.</string>
   <string name="transfer_network_fee">Opłata sieciowa</string>
   <string name="transfer_pay_with">Zapłać za pomocą</string>
   <string name="transfer_payment_title">Płatność</string>
@@ -197,6 +199,7 @@
   <string name="errors_invalid_url">nieprawidłowy URL</string>
   <string name="errors_error_occurred">Wystąpił błąd!</string>
   <string name="errors_invalid_network_id">Nieprawidłowy identyfikator sieci</string>
+  <string name="errors_node_out_of_sync">Węzeł jest w tyle za siecią i może pokazywać nieprawidłowe dane</string>
   <string name="errors_error">Błąd</string>
   <string name="errors_cancelled">Anulowano</string>
   <string name="errors_connections_user_cancelled">Anulowane przez użytkownika</string>
@@ -503,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">Otwarte zainteresowanie</string>
   <string name="info_perpetual_open_interest_description">Otwarte odsetki reprezentują łączną wartość wszystkich pozostających do spłaty kontraktów wieczystych, które nie zostały rozliczone. Zapewnia wgląd w aktywność rynkową i płynność.</string>
   <string name="info_no_quote_description">Nie można zwrócić wyceny dla wybranej pary tokenów, prawdopodobnie z powodu zbyt niskiej kwoty, braku płynności lub ograniczeń technicznych.</string>
+  <string name="info_fiat_no_quotes_description">Żaden dostawca nie mógł przedstawić oferty dla tego aktywa i kwoty. Każdy dostawca ma własne limity zależne od aktywa, kwoty, kraju i metody płatności. Spróbuj innej kwoty lub aktywa albo sprawdź ponownie później.</string>
   <string name="info_stake_reserved_title">Zarezerwowane na opłatę sieciową</string>
   <string name="info_stake_reserved_description">Niewielka kwota pozostaje w Twoim portfelu i służy pokryciu opłat za operacje, takie jak wycofanie stakingu lub odbieranie nagród.</string>
   <string name="info_stake_apr_description">Roczna stopa procentowa (APR) to roczna stopa nagrody za stakowanie kryptowaluty.</string>
@@ -638,6 +642,8 @@
   <string name="simulation_warning_externally_owned_spender_description">To zatwierdzenie pozwala zwykłemu adresowi portfela (EOA) używać Twoich aktywów. Potwierdź tylko wtedy, gdy ufasz temu adresowi.</string>
   <string name="simulation_warning_nft_collection_approval_title">Zażądano pełnego dostępu do kolekcji NFT</string>
   <string name="simulation_warning_unlimited_token_approval_title">Nieograniczone zatwierdzanie tokenów</string>
+  <string name="simulation_warning_account_control_change_title">Zmiana kontroli nad kontem</string>
+  <string name="simulation_warning_account_control_change_description">Ta transakcja zmienia, kto może kontrolować Twoje konto, dlatego nie można jej potwierdzić.</string>
   <string name="application_name">Gem</string>
   <string name="rootcheck_security_alert">Ostrzeżenie dotyczące bezpieczeństwa</string>
   <string name="rootcheck_jailbreak_body">Wygląda na to, że Twoje urządzenie ma jailbreak. Może to narazić portfel i środki na ryzyko.</string>

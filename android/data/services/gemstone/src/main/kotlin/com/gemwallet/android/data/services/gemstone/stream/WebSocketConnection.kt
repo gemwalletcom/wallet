@@ -35,9 +35,8 @@ sealed interface WebSocketEvent {
 
 interface WebSocketConnectable {
     val isConnected: Boolean
-    val connectionLatency: Duration?
 
-    suspend fun ping(): Duration? = connectionLatency
+    suspend fun ping(): Duration?
 
     fun connect(): Flow<WebSocketEvent>
     suspend fun send(message: String): Boolean
@@ -51,9 +50,6 @@ class WebSocketConnection(private val requestProvider: suspend () -> WebSocketRe
 
     override val isConnected: Boolean
         get() = activeSession.get()?.webSocket?.get() != null
-
-    override val connectionLatency: Duration?
-        get() = activeSession.get()?.connectionLatency?.get()
 
     override suspend fun ping(): Duration? {
         val request = requestProvider()
@@ -108,10 +104,6 @@ class WebSocketConnection(private val requestProvider: suspend () -> WebSocketRe
                         webSocket.cancel()
                         return
                     }
-                    session.connectionLatency.set(
-                        (response.receivedResponseAtMillis - response.sentRequestAtMillis)
-                            .takeIf { it >= 0 }?.let(Duration::ofMillis),
-                    )
                     session.webSocket.set(webSocket)
                     if (trySend(WebSocketEvent.Connected).isFailure) {
                         activeSession.compareAndSet(session, null)
@@ -160,7 +152,6 @@ class WebSocketConnection(private val requestProvider: suspend () -> WebSocketRe
 
     private class WebSocketSession {
         val webSocket = AtomicReference<WebSocket?>()
-        val connectionLatency = AtomicReference<Duration?>()
     }
 
     companion object {

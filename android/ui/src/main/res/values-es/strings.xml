@@ -113,6 +113,8 @@
   <string name="buy_providers_title">Proveedores</string>
   <string name="buy_rate">Tasa</string>
   <string name="buy_no_results">No hay cotizaciones disponibles</string>
+  <string name="buy_no_quotes_description">Ningún proveedor tiene una cotización para este monto. Prueba con otro monto o activo.</string>
+  <string name="buy_region_unavailable_description">Esta función no está disponible en tu región.</string>
   <string name="transfer_network_fee">Tarifa de red</string>
   <string name="transfer_pay_with">Pagar con</string>
   <string name="transfer_payment_title">Pago</string>
@@ -197,6 +199,7 @@
   <string name="errors_invalid_url">URL no válida</string>
   <string name="errors_error_occurred">¡Ocurrió un error!</string>
   <string name="errors_invalid_network_id">ID de red no válida</string>
+  <string name="errors_node_out_of_sync">El nodo va por detrás de la red y puede mostrar datos incorrectos</string>
   <string name="errors_error">Error</string>
   <string name="errors_cancelled">Cancelado</string>
   <string name="errors_connections_user_cancelled">Cancelado por el usuario</string>
@@ -503,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">Interés abierto</string>
   <string name="info_perpetual_open_interest_description">El interés abierto representa el valor total de todos los contratos perpetuos pendientes que no se han liquidado. Proporciona información sobre la actividad y la liquidez del mercado.</string>
   <string name="info_no_quote_description">No se puede devolver una cotización para el par de tokens seleccionado, posiblemente debido a una cantidad baja, falta de liquidez o limitaciones técnicas.</string>
+  <string name="info_fiat_no_quotes_description">Ningún proveedor pudo ofrecer una cotización para este activo y monto. Cada proveedor tiene sus propios límites según el activo, el monto, el país y el método de pago. Prueba con otro monto o activo, o vuelve a intentarlo más tarde.</string>
   <string name="info_stake_reserved_title">Reservado para comisión de red</string>
   <string name="info_stake_reserved_description">Una pequeña cantidad permanece en tu billetera para cubrir las tarifas de operaciones como retirar del stake o reclamar recompensas.</string>
   <string name="info_stake_apr_description">La tasa de porcentaje anual (APR) es la tasa de recompensa anual por hacer stake de tu criptomoneda.</string>
@@ -638,6 +642,8 @@
   <string name="simulation_warning_externally_owned_spender_description">Esta aprobación permite que una dirección de billetera normal (EOA) use tus activos. Confirma solo si confías en esta dirección.</string>
   <string name="simulation_warning_nft_collection_approval_title">Se solicita acceso completo a la colección NFT</string>
   <string name="simulation_warning_unlimited_token_approval_title">Aprobación ilimitada de tokens</string>
+  <string name="simulation_warning_account_control_change_title">Cambio en el control de la cuenta</string>
+  <string name="simulation_warning_account_control_change_description">Esta transacción cambia quién puede controlar tu cuenta, por lo que no se puede confirmar.</string>
   <string name="application_name">Gem</string>
   <string name="rootcheck_security_alert">Advertencia de seguridad</string>
   <string name="rootcheck_jailbreak_body">Tu dispositivo parece tener jailbreak. Esto puede poner en riesgo tu billetera y tus fondos.</string>

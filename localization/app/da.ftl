@@ -131,6 +131,8 @@ buy_title = Køb %@
 buy_providers_title = Udbydere
 buy_rate = Kurs
 buy_no_results = Ingen tilbud tilgængelige
+buy_no_quotes_description = Ingen udbyder har et tilbud på dette beløb. Prøv et andet beløb eller aktiv.
+buy_region_unavailable_description = Denne funktion er ikke tilgængelig i din region.
 
 # Transfer
 
@@ -227,6 +229,7 @@ errors_invalid_request = Denne anmodning er ugyldig og kan ikke gennemføres.
 errors_invalid_url = Ugyldig URL
 errors_error_occurred = Der opstod en fejl!
 errors_invalid_network_id = Ugyldigt netværks-id
+errors_node_out_of_sync = Noden er bagud i forhold til netværket og kan vise forkerte data
 errors_error = Fejl
 errors_cancelled = Annulleret
 errors_connections_user_cancelled = Annulleret af brugeren
@@ -612,6 +615,7 @@ info_perpetual_liquidation_price_description = Likvidationsprisen er det prisniv
 info_perpetual_open_interest_title = Åben interesse
 info_perpetual_open_interest_description = Åben rente repræsenterer den samlede værdi af alle udestående evige kontrakter, der ikke er blevet afviklet. Det giver indsigt i markedsaktivitet og likviditet.
 info_no_quote_description = Kan ikke returnere en pris for det valgte tokenpar, muligvis på grund af lavt beløb, manglende likviditet eller tekniske begrænsninger.
+info_fiat_no_quotes_description = Ingen udbyder kunne give et tilbud på dette aktiv og beløb. Hver udbyder har sine egne grænser efter aktiv, beløb, land og betalingsmetode. Prøv et andet beløb eller aktiv, eller tjek igen senere.
 info_stake_reserved_title = Reserveret til netværksgebyr
 info_stake_reserved_description = Et lille beløb forbliver i din pung til at dække gebyrer for operationer som at fjerne indsatser eller gøre krav på belønninger.
 info_stake_apr_description = Årlig procentsats (ÅOP) er den årlige belønningssats for at satse din kryptovaluta.
@@ -796,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Dette giver brugeren a
 simulation_warning_externally_owned_spender_description = Denne godkendelse lader en almindelig walletadresse (EOA) bruge dine aktiver. Bekræft kun, hvis du har tillid til denne adresse.
 simulation_warning_nft_collection_approval_title = Fuld adgang til NFT-samling anmodes
 simulation_warning_unlimited_token_approval_title = Ubegrænset tokengodkendelse
+simulation_warning_account_control_change_title = Ændring af kontrol over konto
+simulation_warning_account_control_change_description = Denne transaktion ændrer, hvem der kan kontrollere din konto, så den kan ikke bekræftes.
 
 # Application
 

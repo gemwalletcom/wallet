@@ -9,12 +9,12 @@ use super::{GemConnectionStore, GemWalletConnectMessageRequest, GemWalletConnect
 use crate::alien::AlienProvider;
 use crate::api::GemDeviceApiClient;
 use crate::gateway::GemGateway;
-use crate::services::GemScanService;
 use crate::services::assets::GemAssetsService;
 use crate::services::assets::testkit::MemoryAssetStore;
 use crate::services::device::GemDeviceKeyService;
 use crate::services::error::GemServiceError;
 use crate::services::node::GemNodeService;
+use crate::services::scan::GemScanService;
 use crate::services::simulation::GemSimulationService;
 use crate::services::wallet::testkit::MemoryWalletStore;
 use crate::services::wallet_session::GemWalletSessionService;
@@ -129,7 +129,13 @@ impl GemWalletConnectService {
             signer,
             wallet_session,
             Arc::new(GemAssetsService::mock(provider.clone(), Arc::new(MemoryAssetStore::default()))),
-            Arc::new(GemGateway::new(provider, Arc::new(GemNodeService::mock()), Arc::new(EmptyPreferences), Arc::new(EmptyPreferences))),
+            Arc::new(GemGateway::new(
+                provider,
+                Arc::new(GemNodeService::mock()),
+                Arc::new(EmptyPreferences),
+                Arc::new(EmptyPreferences),
+                Arc::new(MemoryAssetStore::default()),
+            )),
             primitives::Platform::IOS,
         )
     }

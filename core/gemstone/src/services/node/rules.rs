@@ -1,10 +1,11 @@
 use std::collections::{HashMap, HashSet};
 
-use super::model::{GemNodeSelection, GemNodeStatusState};
+use super::model::{GemNodeCheck, GemNodeSelection, GemNodeStatusState};
 use crate::services::collections::unique_by;
 use crate::services::service_status::GemLatencyStatus;
 use primitives::Chain;
 use primitives::Latency;
+use primitives::NodeSyncStatus;
 use primitives::node::{Node, NodeState};
 use primitives::node_config::{self, NodePriority, NodeRegion};
 use primitives::node_status::NodeStatus;
@@ -36,6 +37,13 @@ pub fn selected_node(chain: Chain, url: String, stored_nodes: Vec<Node>) -> Node
 
 pub fn fallback_node(chain: Chain) -> Node {
     region_node(chain, NodeRegion::Us)
+}
+
+pub fn is_behind(chain: Chain, check: &GemNodeCheck, reference_block: Option<u64>) -> bool {
+    match (check.latest_block_number, reference_block) {
+        (Some(latest), Some(reference)) => latest.saturating_add(NodeSyncStatus::max_block_lag(chain)) < reference,
+        _ => !check.is_in_sync,
+    }
 }
 
 pub fn node_selections(nodes: Vec<Node>, selected_url: &str) -> Vec<GemNodeSelection> {
@@ -138,6 +146,23 @@ pub fn visible_statuses(nodes: &[GemNodeSelection], statuses: &HashMap<String, G
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_a_node_behind_the_gem_node_by_more_than_the_stale_lag_is_behind() {
+        let lag = NodeSyncStatus::max_block_lag(Chain::Ethereum);
+        let at = |block: u64, is_in_sync: bool| GemNodeCheck {
+            latest_block_number: Some(block),
+            is_in_sync,
+            ..GemNodeCheck::mock()
+        };
+
+        assert!(!is_behind(Chain::Ethereum, &at(1_000, true), Some(1_000 + lag)));
+        assert!(is_behind(Chain::Ethereum, &at(1_000, true), Some(1_000 + lag + 1)));
+        assert!(!is_behind(Chain::Ethereum, &at(2_000, true), Some(1_000)), "a node ahead of the Gem node is not behind");
+        assert!(!is_behind(Chain::Ethereum, &at(1_000, false), Some(1_000)), "the height decides, not the device clock");
+        assert!(is_behind(Chain::Ethereum, &at(1_000, false), None), "without a Gem node answer the block age decides");
+        assert!(!is_behind(Chain::Ethereum, &at(1_000, true), None));
+    }
 
     #[test]
     fn test_latency_status_keeps_the_latency_and_drops_the_block_number() {

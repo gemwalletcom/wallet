@@ -131,6 +131,8 @@ buy_title = Acquista %@
 buy_providers_title = Fornitori
 buy_rate = Tasso
 buy_no_results = Nessun preventivo disponibile
+buy_no_quotes_description = Nessun provider ha una quotazione per questo importo. Prova un altro importo o asset.
+buy_region_unavailable_description = Questa funzione non è disponibile nella tua regione.
 
 # Transfer
 
@@ -227,6 +229,7 @@ errors_invalid_request = Questa richiesta non è valida e non può essere comple
 errors_invalid_url = URL non valido
 errors_error_occurred = Si è verificato un errore!
 errors_invalid_network_id = ID di rete non valido
+errors_node_out_of_sync = Il nodo è indietro rispetto alla rete e può mostrare dati errati
 errors_error = Errore
 errors_cancelled = Annullato
 errors_connections_user_cancelled = Annullato dall'utente
@@ -612,6 +615,7 @@ info_perpetual_liquidation_price_description = Il prezzo di liquidazione è il l
 info_perpetual_open_interest_title = Interesse aperto
 info_perpetual_open_interest_description = L'interesse aperto rappresenta il valore totale di tutti i contratti perpetui in essere che non sono stati regolati. Fornisce informazioni sull'attività del mercato e sulla liquidità.
 info_no_quote_description = Impossibile restituire una quotazione per la coppia di token selezionata, probabilmente a causa dell'importo basso, della mancanza di liquidità o di limitazioni tecniche.
+info_fiat_no_quotes_description = Nessun provider ha potuto fornire una quotazione per questo asset e importo. Ogni provider ha i propri limiti in base ad asset, importo, paese e metodo di pagamento. Prova un altro importo o asset, oppure riprova più tardi.
 info_stake_reserved_title = Riservato per la commissione di rete
 info_stake_reserved_description = Una piccola somma rimane nel tuo portafoglio per coprire le commissioni per operazioni come l'annullamento dello staking o la richiesta di premi.
 info_stake_apr_description = Il tasso percentuale annuo (APR) è il tasso di ricompensa annuale per lo staking della tua criptovaluta.
@@ -796,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Ciò consente allo spe
 simulation_warning_externally_owned_spender_description = Questa approvazione consente a un normale indirizzo wallet (EOA) di usare i tuoi asset. Conferma solo se ti fidi di questo indirizzo.
 simulation_warning_nft_collection_approval_title = È richiesto l'accesso completo alla collezione NFT
 simulation_warning_unlimited_token_approval_title = Approvazione token illimitata
+simulation_warning_account_control_change_title = Modifica del controllo dell'account
+simulation_warning_account_control_change_description = Questa transazione cambia chi può controllare il tuo account, quindi non può essere confermata.
 
 # Application
 

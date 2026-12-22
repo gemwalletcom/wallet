@@ -100,7 +100,7 @@ impl Repository for MemoryTransactionsRepository {
     }
 
     async fn set_transactions(&self, transactions: Vec<Transaction>, _batch_size: usize) -> Result<HashSet<TransactionId>, DatabaseError> {
-        Ok(transactions.into_iter().map(|transaction| transaction.id).collect())
+        Ok(transactions.into_iter().map(|transaction| transaction.id).filter(|id| !self.transactions.iter().any(|existing| &existing.id == id)).collect())
     }
 
     async fn get_transactions(&self, filters: Vec<TransactionFilter>, limit: i64) -> Result<Vec<Transaction>, DatabaseError> {
@@ -124,10 +124,6 @@ impl Repository for MemoryTransactionsRepository {
 
     async fn update_transactions(&self, _filters: Vec<TransactionFilter>, _updates: Vec<TransactionUpdate>) -> Result<usize, DatabaseError> {
         Ok(1)
-    }
-
-    async fn get_transaction_exists(&self, id: TransactionId) -> Result<bool, DatabaseError> {
-        Ok(self.transactions.iter().any(|transaction| transaction.id == id))
     }
 
     async fn set_transaction_swap(&self, _id: TransactionId, _record: TransactionSwapRecord) -> Result<usize, DatabaseError> {

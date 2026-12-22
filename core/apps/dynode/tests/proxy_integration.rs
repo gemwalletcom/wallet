@@ -422,7 +422,7 @@ async fn test_ton_v3_cache() -> Result<(), BoxError> {
         sleep(Duration::from_millis(20)).await;
         let second = harness.call(&format!("/ton{path}"), 200, Some(body.as_bytes()), &[]).await?;
         assert_eq!(first.body, second.body);
-        assert_eq!(second.headers.get("x-cache").unwrap(), if cached { "HIT" } else { "MISS" });
+        assert_eq!(second.headers.get("x-cache").unwrap(), if cached { "hit" } else { "miss" });
         assert_eq!(harness.upstream.count(path), before + if cached { 1 } else { 2 });
     }
     for (path, body) in [
@@ -437,7 +437,7 @@ async fn test_ton_v3_cache() -> Result<(), BoxError> {
         let first = harness.call(&format!("/ton{path}"), 200, body, &[]).await?;
         let second = harness.call(&format!("/ton{path}"), 200, body, &[]).await?;
         assert_ne!(first.body, second.body);
-        assert_eq!(second.headers.get("x-cache").unwrap(), "MISS");
+        assert_eq!(second.headers.get("x-cache").unwrap(), "miss");
     }
     Ok(())
 }

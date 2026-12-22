@@ -29,18 +29,19 @@ pub enum GemBalanceUpdateType {
     Coin {
         available: GemBigUint,
         frozen: GemBigUint,
+        locked: GemBigUint,
         reserved: GemBigUint,
         pending_unconfirmed: GemBigUint,
+        is_active: bool,
     },
     Token {
         available: GemBigUint,
+        is_active: bool,
     },
     Stake {
         staked: GemBigUint,
         pending: GemBigUint,
         rewards: GemBigUint,
-        locked: GemBigUint,
-        frozen: GemBigUint,
         metadata: Option<BalanceMetadata>,
     },
     Earn {
@@ -57,7 +58,6 @@ pub enum GemBalanceUpdateType {
 pub struct GemBalanceUpdate {
     pub asset_id: AssetId,
     pub update_type: GemBalanceUpdateType,
-    pub is_active: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -124,33 +124,30 @@ impl GemAssetBalance {
 
     pub fn applying(&self, update: &GemBalanceUpdate) -> Self {
         let mut balance = self.clone();
-        balance.is_active = update.is_active;
         match &update.update_type {
             GemBalanceUpdateType::Coin {
                 available,
                 frozen,
+                locked,
                 reserved,
                 pending_unconfirmed,
+                is_active,
             } => {
                 balance.available = available.clone();
                 balance.frozen = frozen.clone();
+                balance.locked = locked.clone();
                 balance.reserved = reserved.clone();
                 balance.pending_unconfirmed = pending_unconfirmed.clone();
+                balance.is_active = *is_active;
             }
-            GemBalanceUpdateType::Token { available } => balance.available = available.clone(),
-            GemBalanceUpdateType::Stake {
-                staked,
-                pending,
-                rewards,
-                locked,
-                frozen,
-                metadata,
-            } => {
+            GemBalanceUpdateType::Token { available, is_active } => {
+                balance.available = available.clone();
+                balance.is_active = *is_active;
+            }
+            GemBalanceUpdateType::Stake { staked, pending, rewards, metadata } => {
                 balance.staked = staked.clone();
                 balance.pending = pending.clone();
                 balance.rewards = rewards.clone();
-                balance.locked = locked.clone();
-                balance.frozen = frozen.clone();
                 if metadata.is_some() {
                     balance.metadata = metadata.clone();
                 }
@@ -295,28 +292,29 @@ mod tests {
     }
 
     #[test]
-    fn test_a_coin_update_leaves_the_staking_fields_alone() {
-        let staked = GemAssetBalance::mock().applying(&GemBalanceUpdate::mock(GemBalanceUpdateType::Stake {
+    fn test_a_coin_and_a_stake_update_give_the_same_row_in_either_order() {
+        let coin = GemBalanceUpdate::mock(GemBalanceUpdateType::Coin {
+            available: GemBigUint::from(11u32),
+            frozen: GemBigUint::from(12u32),
+            locked: GemBigUint::from(15u32),
+            reserved: GemBigUint::from(13u32),
+            pending_unconfirmed: GemBigUint::from(14u32),
+            is_active: false,
+        });
+        let stake = GemBalanceUpdate::mock(GemBalanceUpdateType::Stake {
             staked: GemBigUint::from(70u32),
             pending: GemBigUint::from(5u32),
             rewards: GemBigUint::from(3u32),
-            locked: GemBigUint::from(2u32),
-            frozen: GemBigUint::from(1u32),
             metadata: Some(BalanceMetadata { votes: 9, ..BalanceMetadata::default() }),
-        }));
+        });
 
-        let after_coin = staked.applying(&GemBalanceUpdate::mock(GemBalanceUpdateType::Coin {
-            available: GemBigUint::from(11u32),
-            frozen: GemBigUint::from(12u32),
-            reserved: GemBigUint::from(13u32),
-            pending_unconfirmed: GemBigUint::from(14u32),
-        }));
+        let coin_first = GemAssetBalance::mock().applying(&coin).applying(&stake);
+        let stake_first = GemAssetBalance::mock().applying(&stake).applying(&coin);
 
-        assert_eq!(after_coin.available, GemBigUint::from(11u32));
-        assert_eq!(after_coin.frozen, GemBigUint::from(12u32));
-        assert_eq!(after_coin.staked, GemBigUint::from(70u32));
-        assert_eq!(after_coin.rewards, GemBigUint::from(3u32));
-        assert_eq!(after_coin.votes(), 9);
+        assert_eq!(coin_first, stake_first, "no field is written by both updates");
+        assert_eq!((&coin_first.frozen, &coin_first.locked), (&GemBigUint::from(12u32), &GemBigUint::from(15u32)));
+        assert_eq!((&coin_first.staked, coin_first.votes()), (&GemBigUint::from(70u32), 9));
+        assert!(!coin_first.is_active, "only the coin update decides whether the account is active");
     }
 
     #[test]
@@ -325,8 +323,6 @@ mod tests {
             staked: GemBigUint::from(70u32),
             pending: GemBigUint::ZERO,
             rewards: GemBigUint::ZERO,
-            locked: GemBigUint::ZERO,
-            frozen: GemBigUint::ZERO,
             metadata: Some(BalanceMetadata { votes: 9, ..BalanceMetadata::default() }),
         }));
 
@@ -334,8 +330,6 @@ mod tests {
             staked: GemBigUint::from(80u32),
             pending: GemBigUint::ZERO,
             rewards: GemBigUint::ZERO,
-            locked: GemBigUint::ZERO,
-            frozen: GemBigUint::ZERO,
             metadata: None,
         }));
 
@@ -350,7 +344,10 @@ mod tests {
             reserved: GemBigUint::from(6u32),
             withdrawable: GemBigUint::from(7u32),
         }));
-        let token = perpetual.applying(&GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: GemBigUint::from(9u32) }));
+        let token = perpetual.applying(&GemBalanceUpdate::mock(GemBalanceUpdateType::Token {
+            available: GemBigUint::from(9u32),
+            is_active: true,
+        }));
 
         assert_eq!(token.available, GemBigUint::from(9u32));
         assert_eq!(token.reserved, GemBigUint::from(6u32));
@@ -359,10 +356,10 @@ mod tests {
 
     #[test]
     fn test_an_inactive_update_deactivates_the_balance() {
-        let inactive = GemBalanceUpdate {
+        let inactive = GemBalanceUpdate::mock(GemBalanceUpdateType::Token {
+            available: GemBigUint::from(1u32),
             is_active: false,
-            ..GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: GemBigUint::from(1u32) })
-        };
+        });
 
         assert!(!GemAssetBalance::mock().applying(&inactive).is_active);
     }

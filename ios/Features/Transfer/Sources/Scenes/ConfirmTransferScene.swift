@@ -28,10 +28,10 @@ public struct ConfirmTransferScene: View {
             StateButton(model.confirmButtonModel)
         }
         .frame(maxWidth: .infinity)
-        .task(id: model.loadOptions) {
+        .task {
             await model.load()
         }
-        .refreshableTimer(every: connectionStatus.refreshInterval(for: .confirm)) { @MainActor _ in
+        .refreshableTimer(every: connectionStatus.refreshInterval(for: model.refreshKind)) { @MainActor _ in
             guard model.state.screen.refreshes() else { return }
             await model.load()
         }
@@ -52,7 +52,7 @@ extension ConfirmTransferScene {
             TransactionHeaderListItemView(header: header.header)
                 .isVisible(!header.isReserved)
         case let .row(row):
-            GemListRowView(row: row)
+            GemListRowView(row: row, onInfo: model.onInfo)
         case let .recipient(row):
             AddressListItemView(row: row, onSelect: { model.onSelectAddress(ChainAddress(chain: Chain(core: row.chain), address: row.address)) })
         case let .paymentAsset(model, link):

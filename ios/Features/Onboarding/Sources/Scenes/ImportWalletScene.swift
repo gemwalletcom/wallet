@@ -115,9 +115,7 @@ struct ImportWalletScene: View {
         }
         .navigationBarTitle(model.title)
         .alertSheet($model.isPresentingAlertMessage)
-        .sheet(item: $model.isPresentingExistingWallet) {
-            InfoSheetScene(sheet: $0, onAction: { _ in model.onSelectExistingWalletContinue() })
-        }
+        .sheet(item: $model.isPresentingExistingWallet) { InfoSheetScene(model: $0) }
         .sheet(isPresented: $model.isPresentingScanner) {
             QRScannerNavigationStack(scanType: scanType, action: model.onHandleScan)
                 .protectFromScreenRecording()

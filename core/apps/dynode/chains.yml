@@ -31,7 +31,7 @@ retry:
   cooldown: 60s
   statuses: [403, 429]
   enabled: true
-  max_attempts: 3
+  attempts: 3
   errors:
     - status: 401
     - status: 403
@@ -49,13 +49,13 @@ retry:
   ignore:
     - message: "execution reverted"
 
-chain_types:
+types:
   ethereum:
     allowlist:
-      - rpc_method: eth_chainId
-      - rpc_method: eth_sendRawTransaction
-      - rpc_method: eth_blockNumber
-      - rpc_method: eth_call
+      - call: eth_chainId
+      - call: eth_sendRawTransaction
+      - call: eth_blockNumber
+      - call: eth_call
     contracts:
       methods:
         - identifiers:
@@ -65,7 +65,7 @@ chain_types:
             - '0x1F98431c8aD98523631AE4a59f267346ea31F984'
             - '0x1f7d7550B1b028f7571E69A784071F0205FD2EfA'
     cache:
-      - rpc_method: eth_chainId
+      - call: eth_chainId
         ttl: 1h
   bitcoin:
     allowlist:
@@ -105,7 +105,7 @@ chain_types:
         ttl: 1d
   solana:
     cache:
-      - rpc_method: getVoteAccounts
+      - call: getVoteAccounts
         ttl: 1h
   hypercore:
     cache:
@@ -129,7 +129,7 @@ chains:
   # Ethereum
   - chain: ethereum
     overrides:
-      - rpc_method: eth_chainId
+      - call: eth_chainId
         url: https://public-eth.nownodes.io
     urls:
       - url: https://rpc.ankr.com/eth

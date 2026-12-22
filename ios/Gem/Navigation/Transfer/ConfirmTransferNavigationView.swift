@@ -45,14 +45,6 @@ struct ConfirmTransferNavigationView: View {
                         )
                     }
                     .sheetPresentation([.large])
-                case let .fiatConnect(assetAddress, wallet, amount):
-                    NavigationStack {
-                        FiatConnectNavigationView(
-                            model: viewModelFactory.fiatScene(assetAddress: assetAddress, wallet: wallet, amount: amount),
-                        )
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbarDismissItem(type: .close, placement: .topBarLeading)
-                    }
                 case let .getAsset(asset, acquire):
                     GetAssetNavigationStack(
                         asset: asset,

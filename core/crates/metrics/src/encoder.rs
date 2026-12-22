@@ -1,10 +1,13 @@
 use std::fmt::{Debug, Display, Write};
 
+use strum::AsRefStr;
+
 use crate::labels::{LabelEncoder, LabelSet};
 
 pub(crate) const TOTAL_SUFFIX: &str = "_total";
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, AsRefStr)]
+#[strum(serialize_all = "lowercase")]
 pub enum MetricType {
     Counter,
     Gauge,
@@ -12,14 +15,6 @@ pub enum MetricType {
 }
 
 impl MetricType {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Counter => "counter",
-            Self::Gauge => "gauge",
-            Self::Histogram => "histogram",
-        }
-    }
-
     pub(crate) fn appends_total_suffix(self) -> bool {
         match self {
             Self::Counter => true,
@@ -54,7 +49,7 @@ impl<'a> MetricEncoder<'a> {
         self.out.push_str(".\n# TYPE ");
         self.push_name();
         self.out.push(' ');
-        self.out.push_str(metric_type.as_str());
+        self.out.push_str(metric_type.as_ref());
         self.out.push('\n');
     }
 

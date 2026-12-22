@@ -18,7 +18,7 @@ use crate::services::balance::{GemAssetBalance, GemBalanceRequirement};
 use crate::services::error::GemServiceError;
 use crate::services::localization::GemLocalizedText;
 use crate::services::perpetual::GemPerpetualPositionAction;
-use crate::services::perpetual::rules::margin_amount_value;
+use crate::services::perpetual::rules::{margin_amount_value, reduce_minimum_value};
 use crate::services::settings::rules::{GemPickerOption, leverage_option};
 use crate::services::stake::model::GemStakeAmountInput;
 use crate::services::stake::rules as stake_rules;
@@ -151,7 +151,10 @@ pub fn perpetual_amount_type(action: &GemPerpetualPositionAction, leverage: u8) 
         position: match action {
             GemPerpetualPositionAction::Open { .. } => GemAmountPerpetualPosition::Open,
             GemPerpetualPositionAction::Increase { .. } => GemAmountPerpetualPosition::Increase,
-            GemPerpetualPositionAction::Reduce { position, .. } => GemAmountPerpetualPosition::Reduce { available: margin_amount_value(position) },
+            GemPerpetualPositionAction::Reduce { position, .. } => GemAmountPerpetualPosition::Reduce {
+                available: margin_amount_value(position),
+                minimum: reduce_minimum_value(position, data.price, data.asset.decimals),
+            },
         },
         direction: data.direction.clone(),
         price: data.price,
@@ -287,7 +290,7 @@ impl GemAmountType {
             },
             Self::Perpetual { position, .. } => match position {
                 GemAmountPerpetualPosition::Open | GemAmountPerpetualPosition::Increase => BigInt::from(balance.available.clone()),
-                GemAmountPerpetualPosition::Reduce { available } => BigInt::from(available.clone()),
+                GemAmountPerpetualPosition::Reduce { available, .. } => BigInt::from(available.clone()),
             },
         }
     }
@@ -348,13 +351,10 @@ fn minimum_value(amount_type: &GemAmountType, asset: &Asset) -> BigInt {
         },
         GemAmountType::Perpetual {
             position, price, leverage, size_decimals, ..
-        } => {
-            let minimum = BigInt::from(PerpetualFormatter::minimum_order_usd_amount(*price, *size_decimals, *leverage));
-            match position {
-                GemAmountPerpetualPosition::Open | GemAmountPerpetualPosition::Increase => minimum,
-                GemAmountPerpetualPosition::Reduce { available } => minimum.min(BigInt::from(available.clone())),
-            }
-        }
+        } => match position {
+            GemAmountPerpetualPosition::Open | GemAmountPerpetualPosition::Increase => BigInt::from(PerpetualFormatter::minimum_order_usd_amount(*price, *size_decimals, *leverage)),
+            GemAmountPerpetualPosition::Reduce { available, minimum } => BigInt::from(minimum.min(available).clone()),
+        },
     }
 }
 
@@ -1155,7 +1155,10 @@ mod tests {
                     )
                 };
                 let reduce = GemAmountType::Perpetual {
-                    position: GemAmountPerpetualPosition::Reduce { available: available.into() },
+                    position: GemAmountPerpetualPosition::Reduce {
+                        available: available.into(),
+                        minimum: minimum.into(),
+                    },
                     direction: direction.clone(),
                     price: 3390.0,
                     leverage,
@@ -1178,7 +1181,14 @@ mod tests {
                         requirement: GemBalanceRequirement::new((available + 1).into(), available.into())
                     })
                 );
-                for position in [GemAmountPerpetualPosition::Open, GemAmountPerpetualPosition::Increase, GemAmountPerpetualPosition::Reduce { available: 20_000_000u64.into() }] {
+                for position in [
+                    GemAmountPerpetualPosition::Open,
+                    GemAmountPerpetualPosition::Increase,
+                    GemAmountPerpetualPosition::Reduce {
+                        available: 20_000_000u64.into(),
+                        minimum: minimum.into(),
+                    },
+                ] {
                     let amount = GemAmountType::Perpetual {
                         position,
                         direction: direction.clone(),
@@ -1229,7 +1239,10 @@ mod tests {
         );
         assert_eq!(
             GemAmountType::Perpetual {
-                position: GemAmountPerpetualPosition::Reduce { available: BigUint::from(42u32) },
+                position: GemAmountPerpetualPosition::Reduce {
+                    available: BigUint::from(42u32),
+                    minimum: BigUint::ZERO,
+                },
                 direction: PerpetualDirection::Long,
                 price: 1.0,
                 leverage: 1,

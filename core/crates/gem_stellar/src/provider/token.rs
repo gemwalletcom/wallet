@@ -3,6 +3,7 @@ use chain_traits::ChainToken;
 use std::error::Error;
 
 use crate::constants::STELLAR_DECIMALS;
+use crate::provider::token_mapper::map_is_token_address;
 use crate::rpc::client::StellarClient;
 use gem_client::Client;
 use primitives::{Asset, AssetId, AssetType};
@@ -40,6 +41,6 @@ impl<C: Client> ChainToken for StellarClient<C> {
     }
 
     fn get_is_token_address(&self, token_id: &str) -> bool {
-        token_id.len() >= 56 && token_id.starts_with("G")
+        map_is_token_address(token_id)
     }
 }

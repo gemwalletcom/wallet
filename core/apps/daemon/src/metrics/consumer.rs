@@ -1,6 +1,7 @@
 use primitives::unix_timestamp;
 use std::collections::HashMap;
 use std::sync::Mutex;
+use std::time::Duration;
 
 use metrics::{Family, Gauge, Histogram, LabelEncoder, LabelSet, MetricsRegistry};
 
@@ -25,8 +26,14 @@ struct ConsumerState {
     in_flight: u64,
     last_success: Option<u64>,
     last_failure: Option<u64>,
-    avg_duration: u64,
-    duration_count: u64,
+    total_duration: Duration,
+    duration_count: u32,
+}
+
+impl ConsumerState {
+    fn avg_duration(&self) -> Duration {
+        self.total_duration.checked_div(self.duration_count).unwrap_or_default()
+    }
 }
 
 pub struct ConsumerMetrics {
@@ -44,15 +51,15 @@ impl ConsumerMetrics {
         }
     }
 
-    pub fn record_started(&self, name: &str, queue_wait: Option<u64>) {
+    pub fn record_started(&self, name: &str, queue_wait: Option<Duration>) {
         let mut consumers = super::locked(&self.consumers);
         consumers.entry(name.to_string()).or_default().in_flight += 1;
         if let Some(queue_wait) = queue_wait {
-            self.queue_wait.get_or_create(&ConsumerLabels { consumer: name.to_string() }).observe(queue_wait as f64);
+            self.queue_wait.get_or_create(&ConsumerLabels { consumer: name.to_string() }).observe(queue_wait.as_secs_f64());
         }
     }
 
-    pub fn record_success(&self, name: &str, duration: u64) {
+    pub fn record_success(&self, name: &str, duration: Duration) {
         let mut consumers = super::locked(&self.consumers);
         let state = consumers.entry(name.to_string()).or_default();
         let timestamp = unix_timestamp();
@@ -63,7 +70,7 @@ impl ConsumerMetrics {
         self.observe_duration(name, duration);
     }
 
-    pub fn record_skipped(&self, name: &str, duration: u64) {
+    pub fn record_skipped(&self, name: &str, duration: Duration) {
         let mut consumers = super::locked(&self.consumers);
         let state = consumers.entry(name.to_string()).or_default();
         state.total_skipped += 1;
@@ -71,7 +78,7 @@ impl ConsumerMetrics {
         self.observe_duration(name, duration);
     }
 
-    pub fn record_error(&self, name: &str, duration: u64) {
+    pub fn record_error(&self, name: &str, duration: Duration) {
         let mut consumers = super::locked(&self.consumers);
         let state = consumers.entry(name.to_string()).or_default();
         state.total_failed += 1;
@@ -80,15 +87,14 @@ impl ConsumerMetrics {
         self.observe_duration(name, duration);
     }
 
-    fn record_finished(state: &mut ConsumerState, duration: u64) {
+    fn record_finished(state: &mut ConsumerState, duration: Duration) {
         state.in_flight = state.in_flight.saturating_sub(1);
-        let previous_count = state.duration_count;
+        state.total_duration += duration;
         state.duration_count += 1;
-        state.avg_duration = (state.avg_duration * previous_count + duration) / state.duration_count;
     }
 
-    fn observe_duration(&self, name: &str, duration: u64) {
-        self.duration.get_or_create(&ConsumerLabels { consumer: name.to_string() }).observe(duration as f64);
+    fn observe_duration(&self, name: &str, duration: Duration) {
+        self.duration.get_or_create(&ConsumerLabels { consumer: name.to_string() }).observe(duration.as_secs_f64() * 1000.0);
     }
 }
 
@@ -116,7 +122,7 @@ impl MetricsProvider for ConsumerMetrics {
             if let Some(ts) = state.last_failure {
                 last_failure_at.get_or_create(&labels).set(ts as i64);
             }
-            avg_duration.get_or_create(&labels).set(state.avg_duration as i64);
+            avg_duration.get_or_create(&labels).set(state.avg_duration().as_millis() as i64);
         }
 
         registry.register("consumer_processed", "Messages processed", processed);
@@ -139,12 +145,12 @@ mod tests {
     fn records_each_consumer_outcome_and_in_flight() {
         let metrics = ConsumerMetrics::new();
 
-        metrics.record_started("store_transactions.ethereum", Some(12));
-        metrics.record_success("store_transactions.ethereum", 120);
+        metrics.record_started("store_transactions.ethereum", Some(Duration::from_secs(12)));
+        metrics.record_success("store_transactions.ethereum", Duration::from_millis(120));
         metrics.record_started("store_transactions.ethereum", None);
-        metrics.record_skipped("store_transactions.ethereum", 20);
-        metrics.record_started("store_transactions.ethereum", Some(15));
-        metrics.record_error("store_transactions.ethereum", 220);
+        metrics.record_skipped("store_transactions.ethereum", Duration::from_millis(20));
+        metrics.record_started("store_transactions.ethereum", Some(Duration::from_secs(15)));
+        metrics.record_error("store_transactions.ethereum", Duration::from_millis(220));
 
         let consumers = super::super::locked(&metrics.consumers);
         let state = consumers.get("store_transactions.ethereum").unwrap();
@@ -152,7 +158,7 @@ mod tests {
         assert_eq!(state.total_skipped, 1);
         assert_eq!(state.total_failed, 1);
         assert_eq!(state.in_flight, 0);
-        assert_eq!(state.avg_duration, 120);
+        assert_eq!(state.avg_duration(), Duration::from_millis(120));
         assert!(state.last_success.is_some());
         assert!(state.last_failure.is_some());
     }

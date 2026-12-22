@@ -56,7 +56,7 @@ impl NodeHealthEvaluator {
                     NodeTelemetry::log_node_switch(self.chain_config.chain, &current_node, &switch);
                 }
             }
-            None if current_observation.is_usable(self.latency_threshold) => {}
+            None if current_observation.is_usable(self.latency_threshold) || self.chain_config.urls.len() == 1 => {}
             None => NodeTelemetry::log_no_candidate(self.chain_config.chain),
         }
         self.current_url().await
@@ -65,7 +65,7 @@ impl NodeHealthEvaluator {
     async fn observe_nodes(&self, current: &Url, source: MonitorCycleSource) -> Vec<NodeStatusObservation> {
         let current_observation = match source {
             MonitorCycleSource::Scheduled => self.observe_node(current, current.clone()).await,
-            MonitorCycleSource::FailureTrigger => NodeStatusObservation::request_failures(current.clone()),
+            MonitorCycleSource::FailureTrigger(reason) => NodeStatusObservation::request_failures(current.clone(), reason),
         };
         let Some(current_index) = self.chain_config.urls.iter().position(|url| url == current) else {
             return vec![current_observation];
@@ -113,7 +113,7 @@ impl NodeHealthEvaluator {
         };
 
         self.metrics.move_node_host_current(self.chain_config.chain.as_ref(), &old_host, &new_host);
-        self.metrics.add_node_switch(self.chain_config.chain.as_ref(), &old_host, &new_host, &reason.metric_reason());
+        self.metrics.add_node_switch(self.chain_config.chain.as_ref(), &old_host, &new_host, &reason.to_string());
         true
     }
 

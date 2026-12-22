@@ -82,12 +82,12 @@ extension AssetMarketRecord {
             circulatingSupply: market.circulatingSupply,
             totalSupply: market.totalSupply,
             maxSupply: market.maxSupply,
-            allTimeHigh: market.allTimeHighValue.map { Double($0.value) },
+            allTimeHigh: market.allTimeHighValue?.value,
             allTimeHighDate: market.allTimeHighValue?.date,
-            allTimeHighChangePercentage: market.allTimeHighValue.map { Double($0.percentage) },
-            allTimeLow: market.allTimeLowValue.map { Double($0.value) },
+            allTimeHighChangePercentage: market.allTimeHighValue?.percentage,
+            allTimeLow: market.allTimeLowValue?.value,
             allTimeLowDate: market.allTimeLowValue?.date,
-            allTimeLowChangePercentage: market.allTimeLowValue.map { Double($0.percentage) },
+            allTimeLowChangePercentage: market.allTimeLowValue?.percentage,
         )
     }
 
@@ -101,10 +101,10 @@ extension AssetMarketRecord {
             totalSupply: totalSupply,
             maxSupply: maxSupply,
             allTimeHighValue: allTimeHigh.flatMap { value in
-                allTimeHighDate.map { ChartValuePercentage(date: $0, value: Float(value), percentage: Float(allTimeHighChangePercentage ?? 0)) }
+                allTimeHighDate.map { ChartValuePercentage(date: $0, value: value, percentage: allTimeHighChangePercentage ?? 0) }
             },
             allTimeLowValue: allTimeLow.flatMap { value in
-                allTimeLowDate.map { ChartValuePercentage(date: $0, value: Float(value), percentage: Float(allTimeLowChangePercentage ?? 0)) }
+                allTimeLowDate.map { ChartValuePercentage(date: $0, value: value, percentage: allTimeLowChangePercentage ?? 0) }
             },
         )
     }

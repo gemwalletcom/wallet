@@ -1,0 +1,86 @@
+{
+  "actions": [
+    {
+      "success": true,
+      "type": "jetton_swap",
+      "details": {
+        "dex": "stonfi",
+        "sender": "0:D20264841B7356DACF31DBE47A78A894206C6B81E467BD9140130068F8624793",
+        "asset_in": "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE",
+        "asset_out": "0:8CDC1D7640AD5EE326527FC1AD0514F468B30DC84B0173F0E155F451B4E11F7C",
+        "dex_incoming_transfer": {
+          "amount": "7840000"
+        },
+        "dex_outgoing_transfer": {
+          "destination": "0:D20264841B7356DACF31DBE47A78A894206C6B81E467BD9140130068F8624793",
+          "amount": "10166320825"
+        }
+      }
+    }
+  ],
+  "transactions": {
+    "Vf05I6x6T0PU/+KTI8jNs+nrsXcZZn0dV13j24QLDRg=": {
+      "account": "0:D20264841B7356DACF31DBE47A78A894206C6B81E467BD9140130068F8624793",
+      "description": {
+        "aborted": false,
+        "compute_ph": {
+          "success": true,
+          "exit_code": 0
+        },
+        "action": {
+          "success": true,
+          "no_funds": false,
+          "result_code": 0
+        }
+      },
+      "account_state_before": {
+        "balance": "10777184740"
+      },
+      "account_state_after": {
+        "balance": "21065144622"
+      }
+    },
+    "iztQJmq0g86fNiyxPWwqdamkooYLv7YK02LZP80ENl8=": {
+      "account": "0:D20264841B7356DACF31DBE47A78A894206C6B81E467BD9140130068F8624793",
+      "description": {
+        "aborted": false,
+        "compute_ph": {
+          "success": true,
+          "exit_code": 0
+        },
+        "action": {
+          "success": true,
+          "no_funds": false,
+          "result_code": 0
+        }
+      },
+      "account_state_before": {
+        "balance": "10903556237"
+      },
+      "account_state_after": {
+        "balance": "10732824613"
+      }
+    },
+    "oBM7Lyf6oTMOnsPvDspKfkHUOlWgMGTiYa/oGeetQtk=": {
+      "account": "0:D20264841B7356DACF31DBE47A78A894206C6B81E467BD9140130068F8624793",
+      "description": {
+        "aborted": false,
+        "compute_ph": {
+          "success": true,
+          "exit_code": 0
+        },
+        "action": {
+          "success": true,
+          "no_funds": false,
+          "result_code": 0
+        }
+      },
+      "account_state_before": {
+        "balance": "10732824613"
+      },
+      "account_state_after": {
+        "balance": "10777184740"
+      }
+    }
+  }
+}

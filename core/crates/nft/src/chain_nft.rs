@@ -32,3 +32,17 @@ impl From<NFTChain> for Chain {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::*;
+
+    #[test]
+    fn test_all_matches_the_supported_chains() {
+        let supported = Chain::all().into_iter().filter(Chain::is_nft_supported).collect::<HashSet<_>>();
+
+        assert_eq!(NFTChain::all().into_iter().map(Chain::from).collect::<HashSet<_>>(), supported);
+    }
+}

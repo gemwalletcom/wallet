@@ -35,12 +35,8 @@ impl ReqwestClient {
         }
     }
 
-    pub fn new_with_retry(url: String, timeout_secs: u64, max_retries: u32) -> Self {
-        let client = builder()
-            .timeout(Duration::from_secs(timeout_secs))
-            .retry(retry_policy(url.clone(), max_retries))
-            .build()
-            .expect("Failed to build reqwest client with retry");
+    pub fn new_with_retry(url: String, timeout: Duration, max_retries: u32) -> Self {
+        let client = builder().timeout(timeout).retry(retry_policy(url.clone(), max_retries)).build().expect("Failed to build reqwest client with retry");
         Self {
             base_url: url,
             client,
@@ -63,7 +59,7 @@ impl ReqwestClient {
     }
 
     pub fn new_test_client(url: String) -> Self {
-        Self::new_with_retry(url, 30, 3)
+        Self::new_with_retry(url, Duration::from_secs(30), 3)
     }
 
     pub async fn send(&self, request: RequestBuilder) -> Result<Response, ClientError> {

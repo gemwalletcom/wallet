@@ -105,8 +105,8 @@ impl<'a> RelayStep<'a> {
         let deposit = |name| instruction_arguments::<u64>(&instruction.data, name);
         match instruction.program_id.to_base58().as_str() {
             SOLANA_RELAY_DEPOSITORY_PROGRAM_ID => match (deposit(DEPOSIT_NATIVE), deposit(DEPOSIT_TOKEN), instruction.account(DEPOSIT_TOKEN_MINT)) {
-                (Ok(amount), _, _) => Self::Deposit { mint: None, amount },
-                (_, Ok(amount), Some(mint)) => Self::Deposit { mint: Some(mint), amount },
+                (Some(amount), _, _) => Self::Deposit { mint: None, amount },
+                (_, Some(amount), Some(mint)) => Self::Deposit { mint: Some(mint), amount },
                 _ => Self::Unsupported,
             },
             SOLANA_RELAY_FORWARDER_PROGRAM_ID => match (instruction_body(&instruction.data, FORWARD_TOKEN).is_some(), instruction.account(FORWARDER_TOKEN_ACCOUNT)) {

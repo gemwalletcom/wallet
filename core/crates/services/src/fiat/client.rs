@@ -74,18 +74,20 @@ impl FiatClient {
 
     pub async fn get_transactions_by_device_wallet_id(&self, device_row_id: i32, wallet_id: i32) -> Result<Vec<FiatTransactionData>, Box<dyn Error + Send + Sync>> {
         let transactions = self.repository.get_wallet_fiat_transactions(device_row_id, wallet_id).await?;
-        Ok(transactions.into_iter().map(fiat::fiat_transaction_info).collect())
+        let pending_timeout = self.config.get_duration(ConfigKey::FiatTransactionPendingTimeout).await?;
+        Ok(transactions.into_iter().map(|transaction| fiat::fiat_transaction_info(transaction, pending_timeout)).collect())
     }
 
     pub async fn get_transactions_by_device_id(&self, device_id: &str) -> Result<Vec<FiatTransactionData>, Box<dyn Error + Send + Sync>> {
         let transactions = self.repository.get_device_fiat_transactions(device_id.to_string()).await?;
-        Ok(transactions.into_iter().map(fiat::fiat_transaction_info).collect())
+        let pending_timeout = self.config.get_duration(ConfigKey::FiatTransactionPendingTimeout).await?;
+        Ok(transactions.into_iter().map(|transaction| fiat::fiat_transaction_info(transaction, pending_timeout)).collect())
     }
 
     pub async fn publish_webhook(&self, request: FiatWebhookRequest, provider_name: &str) -> Result<FiatWebhookPayload, FiatServiceError> {
         let provider = self.provider(provider_name)?;
         let name = provider.name();
-        let provider_id = name.id();
+        let provider_id = name.as_ref();
         let webhook_data = request.data.clone();
         let webhook = provider.parse_webhook(request).await.map_err(|error| {
             let error = FiatServiceError::provider(error);
@@ -157,7 +159,7 @@ impl FiatClient {
     fn provider(&self, provider_name: &str) -> Result<&(dyn FiatProvider + Send + Sync), FiatServiceError> {
         self.providers
             .iter()
-            .find(|provider| provider.name().id() == provider_name)
+            .find(|provider| provider.name().as_ref() == provider_name)
             .map(AsRef::as_ref)
             .ok_or_else(|| FiatServiceError::Internal(format!("Provider {provider_name} not found").into()))
     }
@@ -173,13 +175,13 @@ impl FiatClient {
             countries: providers_countries,
             fiat_assets,
             providers: db_providers,
-        } = self.repository.get_quote_context(asset.id.clone()).await?;
+        } = self.repository.get_quote_context(asset.id.clone(), country_code).await?;
         let fiat_mapping_map = fiat_mapping(asset, request.quote_type, country_code, fiat_assets);
         if !is_country_allowed(&providers_countries, country_code, request.provider_id.as_deref()) {
             return Err(FiatQuoteError::RegionUnavailable.into());
         }
 
-        let requests = self.providers.iter().filter(|provider| request.provider_id.as_deref().is_none_or(|id| provider.name().id() == id)).filter_map(|provider| {
+        let requests = self.providers.iter().filter(|provider| request.provider_id.as_deref().is_none_or(|id| provider.name().as_ref() == id)).filter_map(|provider| {
             let provider_name = provider.name();
             let db_provider = db_providers.iter().find(|db_provider| db_provider.id == provider_name)?;
             let countries: HashSet<String> = providers_countries
@@ -187,7 +189,7 @@ impl FiatClient {
                 .filter(|country| country.provider == provider_name && country.is_allowed)
                 .map(|country| country.alpha2.clone())
                 .collect();
-            let mapping = fiat_mapping_map.get(provider_name.id());
+            let mapping = fiat_mapping_map.get(provider_name.as_ref());
             if !is_provider_eligible(db_provider, &countries, mapping, country_code, request) {
                 return None;
             }
@@ -201,7 +203,7 @@ impl FiatClient {
                         country_code: Some(country_code.to_string()),
                         url: None,
                     })
-                    .map_err(|error| ProviderQuoteError::new(Some(provider_name.id().to_string()), error.to_string()))
+                    .map_err(|error| ProviderQuoteError::new(Some(provider_name.as_ref().to_string()), error.to_string()))
             })
         });
 
@@ -296,7 +298,7 @@ fn fiat_mapping(asset: &Asset, quote_type: FiatQuoteType, country_code: &str, fi
         })
         .map(|fiat_asset| {
             (
-                fiat_asset.provider.id().to_string(),
+                fiat_asset.provider.as_ref().to_string(),
                 FiatMapping {
                     asset: asset.clone(),
                     asset_symbol: FiatAssetSymbol {

@@ -73,6 +73,7 @@ let package = Package(
                 .product(name: "StoreTestKit", package: "Store"),
                 "Gemstone",
                 "GemstonePrimitives",
+                "InfoSheet",
                 "Primitives",
                 "Store",
                 "Style",

@@ -34,7 +34,7 @@ pub(super) fn build_mctp_transaction(quote: &Quote, route: &MayanMctpQuote, cont
 
     if route.has_auction == Some(true) {
         add_init_order_move_calls(&mut txb, route, quote, context, input_coin, wh_fee_coin, destination_address)?;
-    } else if route.cheaper_chain.as_deref() == Some(WormholeChain::Sui.name()) {
+    } else if route.cheaper_chain.as_deref() == Some(WormholeChain::Sui.as_ref()) {
         add_bridge_locked_fee_move_calls(&mut txb, route, context, input_coin, destination_address)?;
     } else {
         add_bridge_with_fee_move_calls(&mut txb, route, context, input_coin, wh_fee_coin, destination_address)?;

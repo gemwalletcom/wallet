@@ -241,6 +241,10 @@ buy_providers_title = Providers
 buy_rate = Rate
 # Used in Buy flow for the no results label.
 buy_no_results = No quotes available
+# Used in Buy flow for the no quotes notice description.
+buy_no_quotes_description = No provider has a quote for this amount. Try a different amount or asset.
+# Used in Buy flow for the region unavailable notice description.
+buy_region_unavailable_description = This feature is not available in your region.
 
 # Transfer
 
@@ -421,6 +425,8 @@ errors_invalid_url = Invalid URL
 errors_error_occurred = An error occurred!
 # Used in error cards and validation UI for the invalid network id label.
 errors_invalid_network_id = Invalid Network ID
+# Add node screen error when the node's latest block is old or far behind the Gem Wallet Node, so its balances are not current.
+errors_node_out_of_sync = This node is behind the network and may show wrong data
 # Used in error cards and validation UI for the error label.
 errors_error = Error
 # Used in error cards and validation UI for the cancelled label.
@@ -1109,6 +1115,8 @@ info_perpetual_open_interest_title = Open Interest
 info_perpetual_open_interest_description = Open interest represents the total value of all outstanding perpetual contracts that have not been settled. It provides insight into market activity and liquidity.
 # Used in Info bottom sheets for the no quote description.
 info_no_quote_description = Unable to return a quote for the selected token pair, possibly due to low amount, lack of liquidity, or technical limitations.
+# Used in Info bottom sheets for the fiat no quotes description.
+info_fiat_no_quotes_description = No provider could offer a quote for this asset and amount. Each provider has its own limits by asset, amount, country and payment method. Try a different amount or asset, or check back later.
 # Used in Info bottom sheets for the stake reserved title.
 info_stake_reserved_title = Reserved for Network Fee
 # Used in Info bottom sheets for the stake reserved description.
@@ -1429,6 +1437,10 @@ simulation_warning_externally_owned_spender_description = This approval lets a r
 simulation_warning_nft_collection_approval_title = Full NFT collection access requested
 # Used in simulation UI for the warning unlimited token approval title.
 simulation_warning_unlimited_token_approval_title = Unlimited token approval
+# Title of the red notice on a dapp's transaction that changes who controls the user's account, such as adding a signing key on Sui or assigning a Solana account to a program. The confirm button is disabled.
+simulation_warning_account_control_change_title = Account control change
+# Description under that title.
+simulation_warning_account_control_change_description = This transaction changes who can control your account, so it can't be confirmed.
 
 # Application
 

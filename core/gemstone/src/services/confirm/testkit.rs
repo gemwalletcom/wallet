@@ -1,7 +1,10 @@
 use num_bigint::BigInt;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use gem_bitcoin::models::BitcoinUTXO;
+use gem_client::testkit::MockClient;
+use gem_jsonrpc::testkit::mock_jsonrpc_transport;
 use primitives::{ApplicationMetadata, Asset, AssetId, Chain, PlatformStore, SimulationHeader, SimulationResult, TransactionFee, TransactionLoadMetadata, TransferDataExtra, Wallet, WalletId};
 
 use super::GemConfirmError;
@@ -25,6 +28,8 @@ use crate::services::nft::{GemNftService, testkit::MemoryNftStore};
 use crate::services::node::GemNodeService;
 use crate::services::preferences::{GemPreferencesService, testkit::MemoryPreferencesStore};
 use crate::services::price::{GemPriceService, testkit::MemoryPriceStore};
+use crate::services::scan::GemScanService;
+use crate::services::simulation::GemSimulationService;
 use crate::services::stake::GemStakeService;
 use crate::services::stake::testkit::UnusedStakeStore;
 use crate::services::stream::testkit::SubscriptionTestkit;
@@ -37,7 +42,6 @@ use crate::services::transfer::{GemRecipient, GemTransferData};
 use crate::services::wallet::testkit::{MemoryAddressStore, MemoryKeystorePassword, MemoryWalletStore, TEST_PASSWORD};
 use crate::services::wallet_preferences::{GemWalletPreferencesService, testkit::MemoryWalletPreferencesStore};
 use crate::services::wallet_session::GemWalletSessionService;
-use crate::services::{GemScanService, GemSimulationService};
 use crate::testkit::{EmptyPreferences, TestAlienProvider};
 use primitives::swap::{Permit2ApprovalData, SwapData, SwapQuoteData};
 use primitives::testkit::temp_dir::TempDir;
@@ -100,12 +104,12 @@ impl ConfirmTestkit {
         let selected = Some(selected_wallet.id.clone());
         let wallets = Arc::new(MemoryWalletStore::with_wallets(vec![wallet.clone(), selected_wallet]));
         let session = Arc::new(GemWalletSessionService::mock(wallets, selected));
-        let gateway = Arc::new(GemGateway::new(provider.clone(), Arc::new(GemNodeService::mock()), preferences_store, Arc::new(EmptyPreferences)));
         let api = Arc::new(GemApiClient::new(provider.clone()));
         let device_api = Arc::new(GemDeviceApiClient::mock(provider.clone()));
         let price = Arc::new(GemPriceService::mock(Arc::new(MemoryPriceStore::default())));
         let asset_store = Arc::new(MemoryAssetStore::default());
         *asset_store.assets.lock().unwrap() = Chain::all().into_iter().map(|chain| default_asset_basic(Asset::from_chain(chain))).collect();
+        let gateway = Arc::new(GemGateway::new(provider.clone(), Arc::new(GemNodeService::mock()), preferences_store, Arc::new(EmptyPreferences), asset_store.clone()));
         let assets = Arc::new(GemAssetsService::new(api, gateway.clone(), asset_store.clone(), price.clone(), preferences.clone()));
         let balances = Arc::new(MemoryBalanceStore::with_balances(
             wallet.id.clone(),
@@ -133,12 +137,12 @@ impl ConfirmTestkit {
             primitives::Platform::IOS,
             Arc::new(GemConfigService::new(Arc::new(GemApiClient::new(provider.clone())), preferences.clone(), PlatformStore::Local)),
         ));
-        let nft = Arc::new(GemNftService::new(device_api.clone(), Arc::new(MemoryNftStore::default()), session.clone()));
+        let wallet_preferences = Arc::new(GemWalletPreferencesService::new(Arc::new(MemoryWalletPreferencesStore::default())));
+        let nft = Arc::new(GemNftService::new(device_api.clone(), Arc::new(MemoryNftStore::default()), session.clone(), wallet_preferences.clone()));
         let payment = Arc::new(GemPaymentService::new(provider.clone(), assets.clone(), balance.clone()));
         let transaction_store = Arc::new(MemoryTransactionStateStore::default());
         let status = Arc::new(RecordingTransactionStatus::default());
         let transactions = Arc::new(GemTransactionStateService::new(gateway.clone(), transaction_store.clone(), balance.clone(), stake, nft, payment.clone()));
-        let wallet_preferences = Arc::new(GemWalletPreferencesService::new(Arc::new(MemoryWalletPreferencesStore::default())));
         let confirm = Arc::new(GemConfirmService::new(
             gateway,
             Arc::new(GemSimulationService::new(provider, Arc::new(GemNodeService::mock()))),
@@ -375,6 +379,24 @@ const TEST_BITCOIN_RECIPIENT: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq
 pub const TEST_BITCOIN_FEE: u64 = 423;
 pub const TEST_CARDANO_FEE: u64 = 168_479;
 
+pub fn mock_tempo_node(fee_loads: Arc<AtomicUsize>) -> MockClient {
+    mock_jsonrpc_transport(move |method, params| {
+        Ok(match method {
+            "eth_getTransactionCount" => serde_json::json!("0x1"),
+            "eth_estimateGas" => {
+                fee_loads.fetch_add(1, Ordering::SeqCst);
+                serde_json::json!("0x5208")
+            }
+            "eth_feeHistory" => {
+                let rewards = vec!["0x0"; params[2].as_array().map_or(0, Vec::len)];
+                serde_json::json!({ "oldestBlock": "0x1", "baseFeePerGas": ["0x4a817c800", "0x4a817c800"], "gasUsedRatio": [0.5], "reward": [rewards] })
+            }
+            "eth_call" => serde_json::json!(format!("0x{}", "0".repeat(64))),
+            _ => serde_json::Value::Null,
+        })
+    })
+}
+
 pub fn mock_bitcoin_wallet() -> Wallet {
     Wallet::mock_with_accounts(vec![Account::mock(Chain::Bitcoin, TEST_BITCOIN_SENDER)])
 }
@@ -391,6 +413,7 @@ pub fn broadcast_failed(error: &GemConfirmError) -> bool {
     match error {
         GemConfirmError::Offline | GemConfirmError::Network { .. } | GemConfirmError::Broadcast { .. } | GemConfirmError::PartialBroadcast { .. } => true,
         GemConfirmError::ScanMalicious
+        | GemConfirmError::ScanSuspiciousAsset
         | GemConfirmError::ScanMemoRequired { .. }
         | GemConfirmError::FeeRatesMissing
         | GemConfirmError::Load { .. }

@@ -40,7 +40,7 @@ use crate::keystore::{GemImportType, GemKeystore, GemWalletImport, keystore_id_f
 use crate::models::state::GemListPhase;
 use crate::services::avatar::GemAvatarService;
 use crate::services::empty_state::{GemEmptyStateKind, screen_empty_state};
-use crate::services::error::GemServiceError;
+use crate::services::error::{GemServiceError, required_account};
 use crate::services::explorer::GemExplorerService;
 use crate::services::file::GemFileStore;
 use crate::services::localization::GemLocalizedText;
@@ -150,7 +150,9 @@ impl GemWalletService {
         let import = rules::import_request(request.kind, request.chain, &request.input, request.name_record.as_ref())?;
         let name = rules::import_name(request.name_record.as_ref(), &request.default_name);
         let result = self.store_import(name, import, request.source).await?;
-        self.session.set_current_wallet_id(Some(result.wallet().id))?;
+        if let GemWalletImportResult::New { wallet } = &result {
+            self.session.set_current_wallet_id(Some(wallet.id.clone()))?;
+        }
         Ok(result)
     }
 
@@ -185,9 +187,9 @@ impl GemWalletService {
             rules::SecretExport::Words => Ok(GemWalletSecret::Words {
                 words: self.keystore.export_recovery_phrase(keystore_id, password)?,
             }),
-            rules::SecretExport::PrivateKey(chain) => Ok(GemWalletSecret::PrivateKey {
-                key: self.keystore.export_private_key(keystore_id, chain, password)?,
-                scope: rules::private_key_scope(&wallet, chain),
+            rules::SecretExport::PrivateKey(account) => Ok(GemWalletSecret::PrivateKey {
+                scope: rules::private_key_scope(&wallet, account.chain),
+                key: self.keystore.export_private_key(keystore_id, account, password)?,
             }),
             rules::SecretExport::None => Err(GemServiceError::Core {
                 msg: format!("wallet {} keeps no secret", wallet.id.id()),
@@ -206,9 +208,10 @@ impl GemWalletService {
                 msg: format!("wallet {} has no {chain} private key to export", wallet.id.id()),
             });
         }
+        let account = required_account(&wallet, chain)?;
         let password = decode_password(&self.password.get_password(false)?);
         Ok(GemWalletSecret::PrivateKey {
-            key: self.keystore.export_private_key(keystore_id_for_wallet(wallet.id.id()), chain, password)?,
+            key: self.keystore.export_private_key(keystore_id_for_wallet(wallet.id.id()), account, password)?,
             scope: rules::private_key_scope(&wallet, chain),
         })
     }
@@ -546,7 +549,7 @@ mod tests {
     }
 
     #[test]
-    fn test_import_names_stores_and_activates_the_wallet_in_one_call() {
+    fn test_import_activates_a_new_wallet_but_not_an_existing_one() {
         block_on(async {
             let context = WalletTestkit::new();
             let request = |words: [&str; 12], default_name: &str| GemWalletImportRequest {
@@ -568,6 +571,12 @@ mod tests {
 
             assert!(matches!(second, GemWalletImportResult::New { .. }));
             assert_eq!(context.service.current_wallet_id().unwrap(), Some(second.wallet().id));
+
+            let again = context.service.import_wallet(request(PHRASE, "Wallet #3")).await.unwrap();
+
+            assert!(matches!(again, GemWalletImportResult::Existing { .. }));
+            assert_eq!(again.wallet().id, first.wallet().id);
+            assert_eq!(context.service.current_wallet_id().unwrap(), Some(second.wallet().id), "an existing wallet opens only when the user continues from the sheet");
 
             let error = context.service.import_wallet(request(PHRASE, "   ")).await.unwrap_err();
 

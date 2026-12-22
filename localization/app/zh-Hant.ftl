@@ -131,6 +131,8 @@ buy_title = 購買%@
 buy_providers_title = 服務商
 buy_rate = 匯率
 buy_no_results = 暫無報價
+buy_no_quotes_description = 沒有提供商能為此金額報價。請嘗試其他金額或資產。
+buy_region_unavailable_description = 此功能在目前所在地區無法使用。
 
 # Transfer
 
@@ -227,6 +229,7 @@ errors_invalid_request = 此請求無效，無法完成。
 errors_invalid_url = 無效的網址
 errors_error_occurred = 出錯了！
 errors_invalid_network_id = 無效的網路ID
+errors_node_out_of_sync = 節點落後於網路，可能顯示錯誤的資料
 errors_error = 錯誤
 errors_cancelled = 已取消
 errors_connections_user_cancelled = 使用者已取消
@@ -612,6 +615,7 @@ info_perpetual_liquidation_price_description = 強制平倉價格是市場價格
 info_perpetual_open_interest_title = 未平倉量
 info_perpetual_open_interest_description = 未平倉量是所有尚未結算的永續合約總價值，可反映市場活躍程度和流動性。
 info_no_quote_description = 無法提供所選代幣對的報價，可能是因為金額過低、流動性不足或技術限制。
+info_fiat_no_quotes_description = 沒有提供商能為此資產和金額提供報價。每家提供商都會依資產、金額、國家／地區和付款方式設定各自的限制。請嘗試其他金額或資產，或稍後再回來查看。
 info_stake_reserved_title = 預留網路費用
 info_stake_reserved_description = 錢包中會留有少量資金，用於支付取消質押或領取獎勵等操作的費用。
 info_stake_apr_description = 年利率（APR）是質押加密貨幣的年度報酬率。
@@ -796,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = 此授權允許被授�
 simulation_warning_externally_owned_spender_description = 此授權允許一般錢包位址（EOA）使用您的資產。僅在您信任此位址時確認。
 simulation_warning_nft_collection_approval_title = 要求存取整個 NFT 系列
 simulation_warning_unlimited_token_approval_title = 無限額代幣授權
+simulation_warning_account_control_change_title = 帳戶控制權變更
+simulation_warning_account_control_change_description = 此交易會變更可控制您帳戶的人，因此無法確認。
 
 # Application
 

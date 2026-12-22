@@ -5,7 +5,7 @@ pub(crate) mod testkit;
 use std::sync::Arc;
 
 use crate::services::localization::GemLocalizedText;
-use primitives::{Asset, AssetFiatValue, AssetId, Banner, Currency, DateTime, NFTData, TotalFiatValue, Wallet, WalletId, WalletListItem};
+use primitives::{Asset, AssetFiatValue, AssetId, Banner, Currency, NFTData, TotalFiatValue, Wallet, WalletId, WalletListItem};
 
 use crate::services::asset_discovery::GemAssetDiscoveryService;
 use crate::services::assets::model::{GemRowText, GemValueHeader, GemValueHeaderSubtitleIcon};
@@ -114,20 +114,7 @@ impl GemWalletHomeService {
     }
 
     pub async fn refresh(&self) -> Result<(), GemServiceError> {
-        let wallet_id = self.session.current_wallet_id()?;
-        let assets_timestamp = self.wallet_preferences.get_assets_timestamp(wallet_id.clone());
-        if let Some(wallet) = self.session.get_wallet(wallet_id.clone()).await?
-            && wallet_rules::is_new_wallet(&wallet.source, assets_timestamp > 0)
-        {
-            return self.wallet_preferences.set_assets_timestamp(wallet_id, DateTime::now().timestamp() as u64);
-        }
-        let (balances, discovery) = futures::join!(self.balances.update_enabled_balances(wallet_id.clone()), self.discovery.discover(wallet_id));
-        balances?;
-        discovery
-    }
-
-    pub async fn refresh_nfts(&self) -> Result<(), GemServiceError> {
-        self.discovery.discover_nfts(self.session.current_wallet_id()?).await
+        self.discovery.refresh(self.session.current_wallet_id()?).await
     }
 
     pub async fn set_asset_pinned(&self, asset: Asset, pinned: bool) -> Result<GemToast, GemServiceError> {
@@ -255,16 +242,12 @@ mod tests {
     }
 
     #[test]
-    fn test_refresh_never_waits_on_nfts_and_refresh_nfts_loads_them() {
+    fn test_refresh_never_asks_for_nfts() {
         block_on(async {
             let testkit = WalletHomeTestkit::with_status(503);
 
             assert!(testkit.service.refresh().await.is_err());
             assert!(!testkit.provider.requested_paths().iter().any(|path| path.contains("devices/nft-assets")));
-
-            assert!(testkit.service.refresh_nfts().await.is_err());
-            assert!(testkit.provider.requested_paths().iter().any(|path| path.contains("devices/nft-assets")));
-            assert!(!testkit.wallet_preferences.is_initial_load_completed(testkit.wallet_id.clone(), GemDiscoveryStep::Nfts));
         })
     }
 

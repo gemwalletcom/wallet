@@ -7,10 +7,9 @@ use serde::de::DeserializeOwned;
 
 use super::mapper::map_batch_objects;
 use super::proto::{
-    self as proto, BatchGetObjectsRequest, BatchGetTransactionsRequest, BatchGetTransactionsResponse, ExecuteTransactionRequest, ExecuteTransactionResponse, FieldMask, GetBalanceRequest, GetBalanceResponse, GetCheckpointRequest,
-    GetCheckpointResponse, GetCoinInfoRequest, GetCoinInfoResponse, GetEpochRequest, GetEpochResponse, GetFunctionRequest, GetFunctionResponse, GetObjectRequest, GetObjectResponse, GetServiceInfoRequest, GetServiceInfoResponse,
-    GetTransactionRequest, GetTransactionResponse, ListBalancesRequest, ListBalancesResponse, ListOwnedObjectsRequest, ListOwnedObjectsResponse, SimulateTransactionRequest, SimulateTransactionResponse, Transaction as GrpcTransaction,
-    TransactionChecks, UserSignature as GrpcUserSignature, WithMut,
+    self as proto, BatchGetObjectsRequest, ExecuteTransactionRequest, ExecuteTransactionResponse, FieldMask, GetBalanceRequest, GetBalanceResponse, GetCheckpointRequest, GetCheckpointResponse, GetCoinInfoRequest, GetCoinInfoResponse,
+    GetEpochRequest, GetEpochResponse, GetFunctionRequest, GetFunctionResponse, GetObjectRequest, GetObjectResponse, GetServiceInfoRequest, GetServiceInfoResponse, GetTransactionRequest, GetTransactionResponse, ListBalancesRequest,
+    ListBalancesResponse, ListOwnedObjectsRequest, ListOwnedObjectsResponse, SimulateTransactionRequest, SimulateTransactionResponse, Transaction as GrpcTransaction, TransactionChecks, UserSignature as GrpcUserSignature, WithMut,
 };
 use crate::types::{Address, GasPayment, Transaction, TransactionKind, UserSignature};
 use crate::{SUI_COIN_TYPE, SUI_COIN_TYPE_FULL};
@@ -192,17 +191,9 @@ impl SuiClient {
 
     pub async fn get_checkpoint(&self, checkpoint: u64) -> Result<GetCheckpointResponse, Box<dyn Error + Send + Sync>> {
         let request = GetCheckpointRequest::by_sequence_number(checkpoint).with(|request| {
-            request.read_mask = Some(FieldMask::from_paths(["sequence_number", "digest", "summary", "contents.transactions.transaction"]));
+            request.read_mask = Some(FieldMask::from_paths(TRANSACTION_READ_MASK.iter().map(|path| format!("transactions.{path}"))));
         });
         self.grpc_unary("/sui.rpc.v2.LedgerService/GetCheckpoint", request).await
-    }
-
-    pub(crate) async fn batch_get_transactions(&self, digests: Vec<String>) -> Result<BatchGetTransactionsResponse, Box<dyn Error + Send + Sync>> {
-        let request = BatchGetTransactionsRequest {
-            digests,
-            read_mask: Some(FieldMask::from_paths(TRANSACTION_READ_MASK.iter().copied())),
-        };
-        self.grpc_unary("/sui.rpc.v2.LedgerService/BatchGetTransactions", request).await
     }
 
     pub async fn broadcast(&self, data: String, signature: String) -> Result<ExecuteTransactionResponse, Box<dyn Error + Send + Sync>> {

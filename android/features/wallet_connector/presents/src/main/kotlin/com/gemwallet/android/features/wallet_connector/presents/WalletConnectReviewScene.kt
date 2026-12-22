@@ -75,12 +75,12 @@ internal fun WalletConnectReviewScene(model: WalletConnectReviewModel, buttonSta
             details()
             itemsPositioned(model.warnings) { position, row -> GemListRowView(row = row, listPosition = position) }
             if (model.hasPayload) {
+                val hasDetails = model.secondaryPayloadFields.isNotEmpty()
                 simulationPayloadFieldsContent(
                     fields = model.primaryPayloadFields,
                     onAddressClick = openAddress,
-                    onDetailsClick = model.secondaryPayloadFields
-                        .takeIf { it.isNotEmpty() }
-                        ?.let { { sheetType = WalletConnectReviewSheetType.Details } },
+                    actionTitle = if (hasDetails) R.string.common_details else R.string.sign_message_view_full_message,
+                    onActionClick = { sheetType = if (hasDetails) WalletConnectReviewSheetType.Details else WalletConnectReviewSheetType.FullMessage },
                 )
             } else {
                 textMessageContent(model.message)

@@ -75,6 +75,7 @@ mod tests {
                 stake_type: StakeType::Stake(validator),
             },
             sender_address: TEST_PRIVATE_KEY_SOLANA_ADDRESS.to_string(),
+            sender_public_key: None,
             destination_address: String::new(),
             value: BigUint::from(42u64),
             gas_price: GasPriceType::regular(0),
@@ -82,7 +83,7 @@ mod tests {
             is_max_value: false,
             metadata: TransactionLoadMetadata::mock_solana_transfer(None, None, None, &[]),
         };
-        let fee = TransactionFee::new_from_fee_with_option(BigInt::ZERO, FeeOption::TokenAccountCreation, BigInt::from(1_666_240u64), AssetId::from_chain(Chain::Solana));
+        let fee = TransactionFee::new_from_fee_with_option(BigInt::ZERO, FeeOption::TokenAccountCreation, BigInt::from(844_600u64), AssetId::from_chain(Chain::Solana));
         let input = SignerInput::new(input, fee);
 
         let result = signer.sign_stake(&input, &TEST_PRIVATE_KEY).unwrap();
@@ -104,7 +105,7 @@ mod tests {
                 &sender.as_bytes()[..],
                 &(seed.len() as u64).to_le_bytes()[..],
                 seed.as_bytes(),
-                &1_666_282u64.to_le_bytes()[..],
+                &844_642u64.to_le_bytes()[..],
                 &200u64.to_le_bytes()[..],
                 &Pubkey::from_base58(crate::STAKE_PROGRAM_ID).unwrap().as_bytes()[..],
             ]

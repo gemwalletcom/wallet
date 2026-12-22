@@ -47,7 +47,7 @@ impl ChainName {
             ChainTokenAssets::None => vec![],
             ChainTokenAssets::Thorchain => vec![(*THORCHAIN_TCY).clone()],
             ChainTokenAssets::Ethereum => vec![(*ETHEREUM_USDT).clone(), (*ETHEREUM_USDC).clone(), (*ETHEREUM_DAI).clone(), (*ETHEREUM_WBTC).clone()],
-            ChainTokenAssets::SmartChain => vec![(*SMARTCHAIN_USDT).clone(), (*SMARTCHAIN_USDC).clone()],
+            ChainTokenAssets::SmartChain => vec![(*SMARTCHAIN_USDT).clone(), (*SMARTCHAIN_USDC).clone(), (*SMARTCHAIN_ETH).clone(), (*SMARTCHAIN_BTCB).clone()],
             ChainTokenAssets::Avalanche => vec![(*AVALANCHE_USDT).clone(), (*AVALANCHE_USDC).clone()],
             ChainTokenAssets::Base => vec![(*BASE_USDC).clone()],
             ChainTokenAssets::Tron => vec![(*TRON_USDT).clone()],

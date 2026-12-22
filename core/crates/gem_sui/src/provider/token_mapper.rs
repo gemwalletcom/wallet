@@ -1,8 +1,10 @@
 use crate::models::SuiCoinMetadata;
+use crate::types::TypeTag;
 use primitives::{Asset, AssetId, AssetType, Chain};
+use std::str::FromStr;
 
 pub fn map_is_token_address(token_id: &str) -> bool {
-    token_id.starts_with("0x") && token_id.len() >= 66 && token_id.len() <= 100
+    matches!(TypeTag::from_str(token_id), Ok(TypeTag::Struct(_)))
 }
 
 pub fn map_token_data(chain: Chain, token_id: &str, metadata: SuiCoinMetadata) -> Asset {
@@ -18,6 +20,10 @@ mod tests {
         assert!(map_is_token_address("0x5d4b302506645c37ff133b98c4b50a5ae14841659738d6d733d59d0d217a93bf::coin::COIN"));
         assert!(!map_is_token_address("invalid"));
         assert!(!map_is_token_address("0x123"));
+        assert!(!map_is_token_address("0x5d4b302506645c37ff133b98c4b50a5ae14841659738d6d733d59d0d217a93bf"));
+        assert!(!map_is_token_address("0x5d4b302506645c37ff133b98c4b50a5ae14841659738d6d733d59d0d217a93bf::coin"));
+        assert!(!map_is_token_address("0x5d4b302506645c37ff133b98c4b50a5ae14841659738d6d733d59d0d217a93bf::coin::COIN extra"));
+        assert!(!map_is_token_address("0xzz4b302506645c37ff133b98c4b50a5ae14841659738d6d733d59d0d217a93bf::coin::COIN"));
     }
 
     #[test]

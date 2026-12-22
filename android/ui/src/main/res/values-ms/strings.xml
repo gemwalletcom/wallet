@@ -113,6 +113,8 @@
   <string name="buy_providers_title">Pembekal</string>
   <string name="buy_rate">Kadar</string>
   <string name="buy_no_results">Tiada sebut harga tersedia</string>
+  <string name="buy_no_quotes_description">Tiada pembekal mempunyai sebut harga untuk jumlah ini. Cuba jumlah atau aset lain.</string>
+  <string name="buy_region_unavailable_description">Ciri ini tidak tersedia di rantau anda.</string>
   <string name="transfer_network_fee">Yuran Rangkaian</string>
   <string name="transfer_pay_with">Bayar dengan</string>
   <string name="transfer_payment_title">Pembayaran</string>
@@ -197,6 +199,7 @@
   <string name="errors_invalid_url">URL tidak sah</string>
   <string name="errors_error_occurred">Ralat berlaku!</string>
   <string name="errors_invalid_network_id">ID Rangkaian tidak sah</string>
+  <string name="errors_node_out_of_sync">Nod ketinggalan daripada rangkaian dan mungkin menunjukkan data yang salah</string>
   <string name="errors_error">Ralat</string>
   <string name="errors_cancelled">Dibatalkan</string>
   <string name="errors_connections_user_cancelled">Dibatalkan oleh pengguna</string>
@@ -503,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">Minat Terbuka</string>
   <string name="info_perpetual_open_interest_description">Faedah terbuka mewakili jumlah nilai semua kontrak kekal tertunggak yang belum dijelaskan. Ia memberikan pandangan tentang aktiviti pasaran dan kecairan.</string>
   <string name="info_no_quote_description">Tidak dapat mengembalikan sebut harga untuk pasangan token yang dipilih, mungkin disebabkan oleh jumlah yang rendah, kekurangan kecairan atau pengehadan teknikal.</string>
+  <string name="info_fiat_no_quotes_description">Tiada pembekal dapat memberikan sebut harga untuk aset dan jumlah ini. Setiap pembekal mempunyai had tersendiri mengikut aset, jumlah, negara dan kaedah pembayaran. Cuba jumlah atau aset lain, atau semak semula kemudian.</string>
   <string name="info_stake_reserved_title">Dikhaskan untuk Yuran Rangkaian</string>
   <string name="info_stake_reserved_description">Sejumlah kecil kekal dalam dompet anda untuk menampung yuran bagi operasi seperti menghentikan staking atau menuntut ganjaran.</string>
   <string name="info_stake_apr_description">Kadar Peratusan Tahunan (APR) ialah kadar ganjaran tahunan untuk staking mata wang kripto anda.</string>
@@ -638,6 +642,8 @@
   <string name="simulation_warning_externally_owned_spender_description">Kelulusan ini membenarkan alamat dompet biasa (EOA) menggunakan aset anda. Sahkan hanya jika anda mempercayai alamat ini.</string>
   <string name="simulation_warning_nft_collection_approval_title">Akses koleksi NFT penuh diminta</string>
   <string name="simulation_warning_unlimited_token_approval_title">Kelulusan token tanpa had</string>
+  <string name="simulation_warning_account_control_change_title">Perubahan kawalan akaun</string>
+  <string name="simulation_warning_account_control_change_description">Transaksi ini mengubah siapa yang boleh mengawal akaun anda, jadi ia tidak boleh disahkan.</string>
   <string name="application_name">Gem</string>
   <string name="rootcheck_security_alert">Amaran Keselamatan</string>
   <string name="rootcheck_jailbreak_body">Peranti anda nampaknya telah di-jailbreak. Ini boleh mendedahkan dompet dan dana anda kepada risiko.</string>

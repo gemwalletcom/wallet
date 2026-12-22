@@ -68,6 +68,7 @@ struct ServicesFactory {
             nodes: nodeService,
             preferences: GemstonePreferencesStore(namespace: "gateway"),
             securePreferences: gatewaySecurePreferences,
+            assetStore: gemstoneAssetStore,
         )
         let nameService = Gemstone.GemNameService(api: deviceApiClient, store: gemstoneAddressStore)
         let assetsService = gatewayService.assetsService(api: apiClient, store: gemstoneAssetStore, price: priceService, preferences: preferencesService)
@@ -133,7 +134,7 @@ struct ServicesFactory {
             session: walletSessionService,
             config: configService,
         )
-        let nftService = Gemstone.GemNftService(api: deviceApiClient, store: GemstoneNftStore(store: stores.nftStore), session: walletSessionService)
+        let nftService = Gemstone.GemNftService(api: deviceApiClient, store: GemstoneNftStore(store: stores.nftStore), session: walletSessionService, preferences: walletPreferencesService)
         let transactionStateStore = GemstoneTransactionStateStore(store: stores.transactionStore)
         let transactionStateService = gatewayService.transactionStateService(
             store: transactionStateStore,
@@ -142,7 +143,6 @@ struct ServicesFactory {
             nft: nftService,
             payments: paymentService,
         )
-        transactionStateService.setStatus(status: GemstoneTransactionStatusService(service: transactionStateService))
         let transactionsService = Gemstone.GemTransactionsService(
             api: deviceApiClient,
             assets: assetsService,
@@ -275,7 +275,6 @@ struct ServicesFactory {
             api: deviceApiClient,
             balance: balanceService,
             transactions: transactionsService,
-            nft: nftService,
             session: walletSessionService,
             preferences: walletPreferencesService,
         )
@@ -288,6 +287,8 @@ struct ServicesFactory {
             banners: bannerService,
             assets: assetsService,
             balance: balanceService,
+            discovery: assetDiscoveryService,
+            nft: nftService,
             walletConfiguration: walletConfigurationService,
             wallet: walletService,
             device: deviceService,
@@ -361,6 +362,7 @@ struct ServicesFactory {
         )
 
         let appLifecycleService = AppLifecycleService(
+            appStartService: appStartService,
             walletConnector: walletConnector,
             connectionStatusObserver: connectionStatusObserver,
             deviceService: deviceService,
@@ -437,6 +439,7 @@ struct ServicesFactory {
             amountService: Gemstone.GemAmountService(stake: stakeService, preferences: preferencesService, session: walletSessionService),
             toastPresenter: toastPresenter,
             walletPreferencesService: walletPreferencesService,
+            observableWalletPreferences: ObservableWalletPreferences(walletPreferencesService: walletPreferencesService),
             signMessageService: signMessageService,
             devicePlatform: devicePlatform,
             developerService: Gemstone.GemDeveloperService(
@@ -475,7 +478,6 @@ struct ServicesFactory {
             appUpdateService: appUpdateService,
             rateService: rateService,
             onstartService: onStartService,
-            appStartService: appStartService,
             notificationsService: notificationsService,
             walletConnectorPresenter: walletConnectorPresenter,
             toastPresenter: toastPresenter,

@@ -113,6 +113,8 @@
   <string name="buy_providers_title">প্রদানকারী</string>
   <string name="buy_rate">হার</string>
   <string name="buy_no_results">কোনো উদ্ধৃতি উপলব্ধ নেই</string>
+  <string name="buy_no_quotes_description">এই পরিমাণের জন্য কোনো প্রোভাইডারের কোট নেই। অন্য পরিমাণ বা অ্যাসেট চেষ্টা করুন।</string>
+  <string name="buy_region_unavailable_description">এই বৈশিষ্ট্যটি আপনার অঞ্চলে উপলব্ধ নয়।</string>
   <string name="transfer_network_fee">নেটওয়ার্ক ফি</string>
   <string name="transfer_pay_with">যা দিয়ে পেমেন্ট করবেন</string>
   <string name="transfer_payment_title">পেমেন্ট</string>
@@ -197,6 +199,7 @@
   <string name="errors_invalid_url">অবৈধ URL</string>
   <string name="errors_error_occurred">একটি ত্রুটি ঘটেছে!</string>
   <string name="errors_invalid_network_id">অবৈধ নেটওয়ার্ক আইডি</string>
+  <string name="errors_node_out_of_sync">নোডটি নেটওয়ার্কের চেয়ে পিছিয়ে আছে এবং ভুল তথ্য দেখাতে পারে</string>
   <string name="errors_error">ত্রুটি</string>
   <string name="errors_cancelled">বাতিল করা হয়েছে</string>
   <string name="errors_connections_user_cancelled">ব্যবহারকারী বাতিল করেছেন</string>
@@ -503,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">ওপেন ইন্টারেস্ট</string>
   <string name="info_perpetual_open_interest_description">ওপেন ইন্টারেস্ট হলো এখনও নিষ্পত্তি না হওয়া সমস্ত পারপেচুয়াল চুক্তির মোট মূল্য। এটি বাজারের কার্যকলাপ এবং তারল্য সম্পর্কে ধারণা দেয়।</string>
   <string name="info_no_quote_description">নির্বাচিত টোকেন জোড়ার জন্য একটি উদ্ধৃতি ফেরত দিতে অক্ষম, সম্ভবত কম পরিমাণ, তারল্যের অভাব, অথবা প্রযুক্তিগত সীমাবদ্ধতার কারণে।</string>
+  <string name="info_fiat_no_quotes_description">কোনো প্রোভাইডার এই অ্যাসেট ও পরিমাণের জন্য কোট দিতে পারেনি। প্রতিটি প্রোভাইডারের অ্যাসেট, পরিমাণ, দেশ ও পেমেন্ট পদ্ধতি অনুযায়ী নিজস্ব সীমা থাকে। অন্য পরিমাণ বা অ্যাসেট চেষ্টা করুন, অথবা পরে আবার দেখুন।</string>
   <string name="info_stake_reserved_title">নেটওয়ার্ক ফি এর জন্য সংরক্ষিত</string>
   <string name="info_stake_reserved_description">পুরষ্কার দাবি করা বা আনস্টেক করার মতো ক্রিয়াকলাপের ফি মেটাতে আপনার ওয়ালেটে অল্প পরিমাণ টাকা থেকে যায়।</string>
   <string name="info_stake_apr_description">বার্ষিক শতাংশ হার (এপিআর) হল আপনার ক্রিপ্টোকারেন্সি স্টেক করার জন্য বার্ষিক পুরস্কারের হার।</string>
@@ -638,6 +642,8 @@
   <string name="simulation_warning_externally_owned_spender_description">এই অনুমোদন একটি সাধারণ ওয়ালেট ঠিকানাকে (EOA) আপনার সম্পদ ব্যবহার করতে দেয়। আপনি এই ঠিকানাকে বিশ্বাস করলেই নিশ্চিত করুন।</string>
   <string name="simulation_warning_nft_collection_approval_title">সম্পূর্ণ NFT সংগ্রহের অ্যাক্সেসের অনুরোধ করা হয়েছে</string>
   <string name="simulation_warning_unlimited_token_approval_title">সীমাহীন টোকেন অনুমোদন</string>
+  <string name="simulation_warning_account_control_change_title">অ্যাকাউন্টের নিয়ন্ত্রণ পরিবর্তন</string>
+  <string name="simulation_warning_account_control_change_description">এই লেনদেনটি আপনার অ্যাকাউন্ট কে নিয়ন্ত্রণ করতে পারে তা পরিবর্তন করে, তাই এটি নিশ্চিত করা যাবে না।</string>
   <string name="application_name">Gem</string>
   <string name="rootcheck_security_alert">নিরাপত্তা সতর্কতা</string>
   <string name="rootcheck_jailbreak_body">আপনার ডিভাইস জেলব্রোক করা বলে মনে হচ্ছে। এতে আপনার ওয়ালেট ও তহবিল ঝুঁকিতে পড়তে পারে।</string>

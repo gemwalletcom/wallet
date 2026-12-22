@@ -1,5 +1,3 @@
-use std::str::FromStr;
-
 use strum::IntoEnumIterator;
 
 use number_formatter::{BigNumberFormatter, ValueStyle};
@@ -31,7 +29,7 @@ use crate::services::perpetual::rules as perpetual_rules;
 use crate::services::swap::model::GemSwapRate;
 use crate::services::swap::rules as swap_rules;
 use crate::services::transfer::GemRecipient;
-use swapper::{ProviderType as SwapperProviderType, SwapperProvider};
+use swapper::ProviderType as SwapperProviderType;
 
 fn transaction_filter(transaction_type: &TransactionType) -> GemTransactionFilter {
     match transaction_type {
@@ -206,10 +204,7 @@ pub fn detail_rows(extended: &TransactionExtended, wallet_type: WalletType, part
         resource: resource(transaction),
         rate: swap_rate(extended),
         pnl: details.pnl.map(GemFormattedNumber::signed_usd),
-        price: details
-            .price
-            .zip(extended.asset.chain().perpetual_provider())
-            .map(|(price, provider)| perpetual_rules::display_price(&provider, &extended.asset, price)),
+        price: details.price.map(|price| perpetual_rules::display_price(&extended.asset, price)),
         fee_row: fee_row(&fee, currency),
         fee,
         explorer,
@@ -383,11 +378,8 @@ fn row_subtitle(item: &TransactionListItem) -> GemTransactionRowSubtitle {
         },
         GemTransactionSubtitle::ToResource { resource } => GemTransactionRowSubtitle::ToResource { resource },
         GemTransactionSubtitle::FromResource { resource } => GemTransactionRowSubtitle::FromResource { resource },
-        GemTransactionSubtitle::Price { value } => match item.asset.chain().perpetual_provider() {
-            Some(provider) => GemTransactionRowSubtitle::Price {
-                price: perpetual_rules::display_price(&provider, &item.asset, value),
-            },
-            None => GemTransactionRowSubtitle::None,
+        GemTransactionSubtitle::Price { value } => GemTransactionRowSubtitle::Price {
+            price: perpetual_rules::display_price(&item.asset, value),
         },
     }
 }
@@ -722,11 +714,7 @@ pub fn header_kind(transaction: &Transaction) -> GemTransactionHeaderKind {
 pub fn details(extended: &TransactionExtended, wallet_type: WalletType) -> GemTransactionDetails {
     let transaction = &extended.transaction;
     let swap_metadata = (transaction.transaction_type == TransactionType::Swap).then(|| transaction.swap_metadata()).flatten();
-    let provider = swap_metadata
-        .as_ref()
-        .and_then(|metadata| metadata.provider.as_deref())
-        .and_then(|id| SwapperProvider::from_str(id).ok())
-        .map(SwapperProviderType::new);
+    let provider = swap_metadata.as_ref().and_then(TransactionSwapMetadata::swap_provider).map(SwapperProviderType::new);
     let swap_progress = swap_progress(extended, swap_metadata.as_ref(), provider.as_ref());
     let perpetual = transaction.perpetual_metadata();
     GemTransactionDetails {
@@ -1534,10 +1522,7 @@ mod tests {
         });
         assert_eq!(provider_contract, Some(Some("0xrouter".to_string())), "a router contract is the address the provider row opens");
 
-        let mut open = TransactionExtended {
-            asset: Asset::mock_perpetual(),
-            ..TransactionExtended::mock_transaction(Transaction::mock_with_state(TransactionType::PerpetualOpenPosition, TransactionState::Confirmed, TransactionDirection::Outgoing))
-        };
+        let mut open = TransactionExtended::mock_transaction(Transaction::mock_with_state(TransactionType::PerpetualOpenPosition, TransactionState::Confirmed, TransactionDirection::Outgoing));
         open.transaction.metadata = Some(
             serde_json::to_value(TransactionPerpetualMetadata {
                 pnl: -3.5,

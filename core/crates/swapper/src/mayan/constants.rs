@@ -36,6 +36,7 @@ pub const SDK_VERSION: &str = "15_3_0";
 
 pub const MAYAN_MAX_SLIPPAGE_BPS: u32 = 500;
 pub const HYPERCORE_USDC_SETTLED_DECIMALS: u32 = 6;
+pub const MAYAN_SWAP_AND_FORWARD_GAS_LIMIT: u64 = 1_500_000;
 
 pub const MAYAN_DEPOSIT_CONTRACTS: &[Deployment] = &[
     Deployment::new(Chain::Ethereum, MAYAN_FORWARDER),

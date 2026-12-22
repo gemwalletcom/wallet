@@ -15,15 +15,15 @@ pub trait AssetCatalogCacher: Send + Sync {
 #[async_trait]
 impl AssetCatalogCacher for CacherClient {
     async fn asset_catalog(&self) -> Result<Option<AssetCatalog>, Box<dyn Error + Send + Sync>> {
-        self.get(CacheKey::AssetCatalog(0)).await
+        self.get(CacheKey::AssetCatalog(Duration::ZERO)).await
     }
 
     async fn set_asset_catalog(&self, catalog: &AssetCatalog, ttl: Duration) -> Result<(), Box<dyn Error + Send + Sync>> {
-        self.set(CacheKey::AssetCatalog(ttl.as_secs()), catalog).await
+        self.set(CacheKey::AssetCatalog(ttl), catalog).await
     }
 
     async fn delete_asset_catalog(&self) -> Result<(), Box<dyn Error + Send + Sync>> {
-        self.delete(&[CacheKey::AssetCatalog(0)]).await?;
+        self.delete(&[CacheKey::AssetCatalog(Duration::ZERO)]).await?;
         Ok(())
     }
 }

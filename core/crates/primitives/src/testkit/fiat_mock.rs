@@ -1,6 +1,6 @@
 use crate::currency::Currency;
 use crate::fiat_assets::{FiatAsset, FiatAssetLimits};
-use crate::{Asset, AssetId, Chain, DateTime, FiatAssetSymbol, FiatProvider, FiatProviderName, FiatQuote, FiatQuoteType, FiatQuoteUrlData, FiatTransaction, FiatTransactionStatus, FiatTransactionUpdate, PaymentType};
+use crate::{Asset, AssetId, Chain, DateTime, FiatAssetSymbol, FiatProvider, FiatProviderCountry, FiatProviderName, FiatQuote, FiatQuoteType, FiatQuoteUrlData, FiatTransaction, FiatTransactionStatus, FiatTransactionUpdate, PaymentType};
 use num_bigint::BigUint;
 use std::collections::HashMap;
 
@@ -70,6 +70,7 @@ impl FiatTransactionUpdate {
             transaction_hash: transaction_hash.map(str::to_string),
             fiat_amount: None,
             fiat_currency: Some(Currency::USD.to_string()),
+            error: None,
         }
     }
 }
@@ -120,6 +121,16 @@ impl FiatAssetLimits {
             payment_type: PaymentType::Card,
             min_amount: Some(50.0),
             max_amount: Some(10000.0),
+        }
+    }
+}
+
+impl FiatProviderCountry {
+    pub fn mock(alpha2: &str, is_allowed: bool) -> Self {
+        FiatProviderCountry {
+            provider: FiatProviderName::MoonPay,
+            alpha2: alpha2.to_string(),
+            is_allowed,
         }
     }
 }

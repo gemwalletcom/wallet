@@ -31,9 +31,10 @@ public final class LockWindow {
             (UIScene.didActivateNotification, .active),
         ]
         for (name, phase) in phases {
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] notification in
+                let scene = notification.object as? UIScene
                 MainActor.assumeIsolated {
-                    self?.onScenePhase(phase)
+                    self?.onScenePhase(phase, isMenuBar: scene?.session.role != .windowApplication)
                 }
             }
         }
@@ -58,8 +59,8 @@ public final class LockWindow {
 // MARK: - Private
 
 extension LockWindow {
-    func onScenePhase(_ phase: ScenePhase) {
-        lockModel.onScenePhase(phase)
+    func onScenePhase(_ phase: ScenePhase, isMenuBar: Bool = false) {
+        lockModel.onScenePhase(phase, isMenuBar: isMenuBar)
         toggleLock(show: showLockScreen)
     }
 

@@ -26,8 +26,8 @@ impl GemSwapper {
         supported_chains.contains(&from_chain) && supported_chains.contains(&to_chain)
     }
 
-    pub fn leaves_no_dust(&self, quote: &Quote) -> bool {
-        leaves_no_dust(quote, self.get_swapper_by_provider(&quote.data.provider.id).ok().map(|swapper| swapper.amount_mode(&quote.request)))
+    pub fn leaves_no_dust(&self, provider: &SwapperProvider, request: &QuoteRequest) -> bool {
+        leaves_no_dust(request, self.get_swapper_by_provider(provider).ok().map(|swapper| swapper.amount_mode(request)))
     }
 
     fn get_swapper_by_provider(&self, provider: &SwapperProvider) -> Result<&dyn Swapper, SwapperError> {
@@ -86,7 +86,6 @@ impl GemSwapper {
             Some(Box::new(hyperliquid::HyperCoreSpot::new(rpc_provider.clone()))),
             Some(Box::new(hyperliquid::HyperCoreBridge::new())),
             Some(uniswap::default::boxed_oku(rpc_provider.clone())),
-            Some(uniswap::default::boxed_wagmi(rpc_provider.clone())),
             stonfi::Stonfi::new(rpc_provider.clone()).map(Self::boxed),
             dedust::Dedust::new(rpc_provider.clone()).map(Self::boxed),
             Some(Self::boxed(uniswap::sunswap::SunSwap::new(rpc_provider.clone()))),
@@ -164,11 +163,11 @@ impl GemSwapper {
         for (provider, result) in quote_results {
             match result {
                 Ok(quote) => quotes.push(quote),
-                Err(error) => errors.push(SwapQuoteError::new(Some(provider.id().to_string()), error)),
+                Err(error) => errors.push(SwapQuoteError::new(Some(provider.as_ref().to_string()), error)),
             }
         }
         Ok(SwapQuotes {
-            quotes: rank_quotes(request, quotes, &quote_preferences(), |quote| self.leaves_no_dust(quote)),
+            quotes: rank_quotes(request, quotes, &quote_preferences(), |quote| self.leaves_no_dust(&quote.data.provider.id, &quote.request)),
             errors,
         })
     }
@@ -341,9 +340,13 @@ mod tests {
         let providers: BTreeSet<_> = result.errors.iter().map(|e| e.provider.clone().unwrap()).collect();
         assert_eq!(
             providers,
-            BTreeSet::from([SwapperProvider::UniswapV3.id().to_string(), SwapperProvider::PancakeswapV3.id().to_string(), SwapperProvider::Jupiter.id().to_string(),])
+            BTreeSet::from([
+                SwapperProvider::UniswapV3.as_ref().to_string(),
+                SwapperProvider::PancakeswapV3.as_ref().to_string(),
+                SwapperProvider::Jupiter.as_ref().to_string(),
+            ])
         );
-        let pancake_error = result.errors.iter().find(|e| e.provider.as_deref() == Some(SwapperProvider::PancakeswapV3.id())).unwrap();
+        let pancake_error = result.errors.iter().find(|e| e.provider.as_deref() == Some(SwapperProvider::PancakeswapV3.as_ref())).unwrap();
         assert!(pancake_error.error.to_string().contains("1264000"));
     }
 
@@ -551,7 +554,7 @@ mod swap_integration_tests {
             let started = Instant::now();
             provider.preload_routes(&request.from_asset.asset_id(), &request.to_asset.asset_id()).await;
             let outcome = provider.get_quote(request).await;
-            (provider.provider().id.id().to_string(), started.elapsed().as_millis(), outcome.is_ok())
+            (provider.provider().id.as_ref().to_string(), started.elapsed().as_millis(), outcome.is_ok())
         });
 
         let started = Instant::now();

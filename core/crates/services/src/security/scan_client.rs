@@ -8,11 +8,10 @@ use cacher::{AccessTokenCacherClient, CacherClient, SafeScanTarget};
 use futures::future;
 use gem_reqwest::ReqwestClient;
 use gem_tracing::{error_with_fields, info_with_fields};
-use primitives::{ScanOutcome, ScanProvider, ScanTransaction, ScanTransactionPayload, ScanType};
+use primitives::{Chain, ScanOutcome, ScanProvider, ScanTransaction, ScanTransactionPayload, ScanType};
 use security::providers::goplus::GoPlusProvider;
 use security::transaction_scan::{ProviderCheck, ScanSubject, ScanTargets, TransactionScanInput, TransactionScanResult, evaluate_transaction_scan, plan_transaction_scan, scan_addresses, scan_subjects, token_asset_ids, website_host};
 use security::{ScanProviderConfig, ScanProviderFactory, ScanResult, TransactionScanProviders};
-use serde_json::json;
 use settings::Settings;
 
 use super::repository::{Repository, ScanRecords};
@@ -20,12 +19,12 @@ use super::scan_config::ScanConfig;
 use crate::ConfigCacher;
 
 pub trait ScanMetrics: Send + Sync {
-    fn record_scan(&self, provider: ScanProvider, scan_type: ScanType, outcome: ScanOutcome, latency: Duration);
+    fn record_scan(&self, chain: Chain, provider: ScanProvider, scan_type: ScanType, outcome: ScanOutcome, latency: Duration);
 }
 
-pub fn scan_providers(settings: &Settings, cacher: CacherClient, timeout: Duration) -> Result<TransactionScanProviders, Box<dyn Error + Send + Sync>> {
+pub fn scan_providers(settings: &Settings, cacher: CacherClient, timeout: Duration, expiration_margin: Duration) -> Result<TransactionScanProviders, Box<dyn Error + Send + Sync>> {
     let config = ScanProviderConfig::new(settings, timeout);
-    ScanProviderFactory::new_transaction_providers(&config, Arc::new(AccessTokenCacherClient::new(cacher, GoPlusProvider::<ReqwestClient>::NAME)))
+    ScanProviderFactory::new_transaction_providers(&config, Arc::new(AccessTokenCacherClient::new(cacher, GoPlusProvider::<ReqwestClient>::NAME, expiration_margin)))
 }
 
 pub struct ScanClient {
@@ -55,7 +54,7 @@ impl ScanClient {
         let input = self.get_scan_input(&config, payload, &subjects, safe).await?;
         let plan = plan_transaction_scan(&input, &config.enabled_providers);
         let checks = match &plan.targets {
-            Some(targets) => self.run_checks(&config.enabled_providers, targets).await?,
+            Some(targets) => self.run_checks(input.payload.target.asset_id.chain, &config.enabled_providers, targets).await?,
             None => Vec::new(),
         };
         let result = evaluate_transaction_scan(&input, plan, checks);
@@ -92,7 +91,7 @@ impl ScanClient {
             .filter(|subject| subject.scan_type.is_safe_cacheable())
             .filter_map(|subject| {
                 let ttl = config.safe_cache_ttl(subject.scan_type);
-                (ttl > 0).then(|| SafeScanTarget {
+                (!ttl.is_zero()).then(|| SafeScanTarget {
                     scan_type: subject.scan_type,
                     target: subject.cache_key(),
                     ttl,
@@ -121,7 +120,7 @@ impl ScanClient {
         self.safe_targets.add_safe(&new_safe).await
     }
 
-    async fn run_checks(&self, enabled_providers: &HashSet<ScanProvider>, targets: &ScanTargets) -> Result<Vec<ProviderCheck>, Box<dyn Error + Send + Sync>> {
+    async fn run_checks(&self, chain: Chain, enabled_providers: &HashSet<ScanProvider>, targets: &ScanTargets) -> Result<Vec<ProviderCheck>, Box<dyn Error + Send + Sync>> {
         let providers = self.providers.filter_enabled(enabled_providers);
         let (addresses, poisoning, websites) = future::join3(
             future::join_all(targets.address.iter().flat_map(|target| {
@@ -129,32 +128,32 @@ impl ScanClient {
                     .addresses
                     .iter()
                     .filter(|provider| provider.supports_chain(target.chain))
-                    .map(move |provider| self.run_check(provider.provider(), ScanType::Address, provider.scan_address(target)))
+                    .map(move |provider| self.run_check(chain, provider.provider(), ScanType::Address, provider.scan_address(target)))
             })),
             future::join_all(targets.poisoning.iter().flat_map(|target| {
                 providers
                     .poisoning
                     .iter()
                     .filter(|provider| provider.supports_chain(target.target.chain))
-                    .map(move |provider| self.run_check(provider.provider(), ScanType::AddressPoisoning, provider.scan_address_poisoning(target)))
+                    .map(move |provider| self.run_check(chain, provider.provider(), ScanType::AddressPoisoning, provider.scan_address_poisoning(target)))
             })),
             future::join_all(
                 targets
                     .website
                     .iter()
-                    .flat_map(|target| providers.websites.iter().map(move |provider| self.run_check(provider.provider(), ScanType::Website, provider.scan_website(target)))),
+                    .flat_map(|target| providers.websites.iter().map(move |provider| self.run_check(chain, provider.provider(), ScanType::Website, provider.scan_website(target)))),
             ),
         )
         .await;
         Ok([addresses, poisoning, websites].concat())
     }
 
-    async fn run_check<T>(&self, provider: ScanProvider, scan_type: ScanType, request: impl Future<Output = Result<ScanResult<T>, Box<dyn Error + Send + Sync>>>) -> ProviderCheck {
+    async fn run_check<T>(&self, chain: Chain, provider: ScanProvider, scan_type: ScanType, request: impl Future<Output = Result<ScanResult<T>, Box<dyn Error + Send + Sync>>>) -> ProviderCheck {
         let start = Instant::now();
         let result = request.await;
         let latency = start.elapsed();
         let check = ProviderCheck::new(provider, scan_type, result, latency);
-        self.metrics.record_scan(provider, scan_type, check.outcome, latency);
+        self.metrics.record_scan(chain, provider, scan_type, check.outcome, latency);
         check
     }
 
@@ -169,13 +168,12 @@ impl ScanClient {
                 ScanType::Asset => has_token_assets,
             })
             .collect::<Vec<_>>();
-        let scan_types = format!("|{}|", scan_types.iter().map(AsRef::as_ref).collect::<Vec<_>>().join("|"));
+        let scan_types = pipe_list(&scan_types);
         let providers = ScanProvider::all()
             .into_iter()
             .filter(|provider| result.checks.iter().any(|check| check.provider == *provider) || result.detections.iter().any(|detection| detection.provider == *provider))
             .collect::<Vec<_>>();
-        let scan_providers = providers.iter().map(AsRef::as_ref).collect::<Vec<_>>().join("|");
-        let scan_providers = format!("|{scan_providers}|");
+        let scan_providers = pipe_list(&providers);
         let website_host = website_host(payload);
         let target = if payload.target.address.is_empty() {
             website_host.clone().unwrap_or_default()
@@ -191,11 +189,11 @@ impl ScanClient {
             scan_types = scan_types,
             scan_providers = scan_providers,
             malicious = result.scan.is_malicious == Some(true),
-            target = format!("{target:?}"),
+            target = target,
             origin_asset_id = payload.origin.asset_id,
             target_asset_id = payload.target.asset_id,
-            website_host = json!(website_host),
-            cached_safe = json!(result.safe)
+            website_host = website_host.as_deref().unwrap_or_default(),
+            cached_safe = pipe_list(&result.safe)
         );
         for detection in &result.detections {
             info_with_fields!(
@@ -203,9 +201,9 @@ impl ScanClient {
                 transaction_type = transaction_type,
                 chain = chain,
                 scan_type = detection.scan_type.as_ref(),
-                target = format!("{:?}", detection.target),
+                target = detection.target,
                 provider = detection.provider.as_ref(),
-                reason = format!("{:?}", detection.reason.as_deref().unwrap_or_default()),
+                reason = detection.reason.as_deref().unwrap_or_default(),
                 enforced = detection.is_enforced,
                 cached = detection.is_cached
             );
@@ -216,10 +214,14 @@ impl ScanClient {
                 transaction_type = transaction_type,
                 chain = chain,
                 scan_type = check.scan_type.as_ref(),
-                target = format!("{:?}", result.subject_target(check.scan_type)),
+                target = result.subject_target(check.scan_type),
                 provider = check.provider.as_ref(),
-                error = format!("{:?}", check.error.as_deref().unwrap_or_default())
+                error = check.error.as_deref().unwrap_or_default()
             );
         }
     }
+}
+
+fn pipe_list<T: AsRef<str>>(items: &[T]) -> String {
+    format!("|{}|", items.iter().map(AsRef::as_ref).collect::<Vec<_>>().join("|"))
 }

@@ -7,14 +7,14 @@ use std::time::{Duration, Instant};
 use config::ConfigError;
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue, RETRY_AFTER};
 use reqwest::{Client, Method};
-use tokio::sync::Mutex;
-use tokio::time::{Instant as TokioInstant, sleep};
 use url::Url;
 
 use super::proxy::OutboundProxy;
 use crate::BoxError;
-use crate::config::routes::{EndpointConfig, RateConfig};
+use crate::config::RateConfig;
+use crate::config::routes::EndpointConfig;
 use crate::proxy::{ProxyResponse, transport};
+use crate::throttle::Throttle;
 
 pub(super) struct Endpoint {
     pub(super) name: String,
@@ -25,11 +25,6 @@ pub(super) struct Endpoint {
     proxy_available: Option<Arc<AtomicBool>>,
     headers: HeaderMap,
     throttle: Option<Throttle>,
-}
-
-struct Throttle {
-    interval: Duration,
-    next: Mutex<TokioInstant>,
 }
 
 impl Endpoint {
@@ -88,7 +83,7 @@ impl Endpoint {
             .body(body)
             .build()
             .map_err(|_| "transport")?;
-        let response = transport::send(&self.client, request).await.map_err(|error| error.kind())?;
+        let response = transport::send(&self.client, request).await.map_err(<&'static str>::from)?;
         let retry_after = Self::retry_after(&response.headers);
         Ok((response, retry_after))
     }
@@ -104,27 +99,8 @@ impl Endpoint {
     }
 }
 
-impl Throttle {
-    fn new(rate: RateConfig) -> Self {
-        Self {
-            interval: rate.period / rate.requests.get(),
-            next: Mutex::new(TokioInstant::now()),
-        }
-    }
-
-    async fn wait(&self) -> Duration {
-        let mut next = self.next.lock().await;
-        let wait = next.saturating_duration_since(TokioInstant::now());
-        sleep(wait).await;
-        *next = TokioInstant::now() + self.interval;
-        wait
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use std::num::NonZeroU32;
-
     use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderValue};
 
     use super::*;
@@ -158,16 +134,5 @@ mod tests {
 
         headers.insert(RETRY_AFTER, HeaderValue::from_static("18446744073709551615"));
         assert_eq!(Endpoint::retry_after(&headers), None);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn test_throttle_pacing() {
-        let throttle = Throttle::new(RateConfig {
-            requests: NonZeroU32::new(5).unwrap(),
-            period: Duration::from_secs(1),
-        });
-        assert_eq!(throttle.wait().await, Duration::ZERO);
-        assert_eq!(throttle.wait().await, Duration::from_millis(200));
-        assert_eq!(throttle.wait().await, Duration::from_millis(200));
     }
 }

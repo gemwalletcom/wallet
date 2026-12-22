@@ -131,6 +131,8 @@ buy_title = Koupit %@
 buy_providers_title = Poskytovatelé
 buy_rate = Kurz
 buy_no_results = Nejsou k dispozici žádné nabídky
+buy_no_quotes_description = Žádný poskytovatel nemá nabídku pro tuto částku. Zkuste jinou částku nebo aktivum.
+buy_region_unavailable_description = Tato funkce není ve vašem regionu k dispozici.
 
 # Transfer
 
@@ -227,6 +229,7 @@ errors_invalid_request = Tato žádost je neplatná a nelze ji dokončit.
 errors_invalid_url = Neplatná adresa URL
 errors_error_occurred = Došlo k chybě!
 errors_invalid_network_id = Neplatné ID sítě
+errors_node_out_of_sync = Uzel zaostává za sítí a může zobrazovat nesprávná data
 errors_error = Chyba
 errors_cancelled = Zrušeno
 errors_connections_user_cancelled = Zrušeno uživatelem
@@ -612,6 +615,7 @@ info_perpetual_liquidation_price_description = Likvidační cena je cenová hlad
 info_perpetual_open_interest_title = Otevřený úrok
 info_perpetual_open_interest_description = Otevřený úrok představuje celkovou hodnotu všech nesplacených trvalých smluv, které nebyly vypořádány. Poskytuje pohled na tržní aktivitu a likviditu.
 info_no_quote_description = Nelze vrátit cenovou nabídku pro vybraný pár tokenů, pravděpodobně z důvodu nízkého množství, nedostatku likvidity nebo technických omezení.
+info_fiat_no_quotes_description = Žádný poskytovatel nemohl nabídnout kurz pro toto aktivum a částku. Každý poskytovatel má vlastní limity podle aktiva, částky, země a platební metody. Zkuste jinou částku nebo aktivum, nebo to zkontrolujte později.
 info_stake_reserved_title = Rezervováno pro síťový poplatek
 info_stake_reserved_description = Malá částka vám zůstane v peněžence na pokrytí poplatků za operace, jako je zrušení stakingu nebo nárokování odměn.
 info_stake_apr_description = Roční procentní sazba (RPSN) je roční odměna za staking vaší kryptoměny.
@@ -796,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = To dává utrácejíc�
 simulation_warning_externally_owned_spender_description = Toto schválení umožní běžné adrese peněženky (EOA) používat vaše aktiva. Potvrďte pouze tehdy, pokud této adrese důvěřujete.
 simulation_warning_nft_collection_approval_title = Požadován plný přístup k NFT kolekci
 simulation_warning_unlimited_token_approval_title = Neomezené schvalování tokenů
+simulation_warning_account_control_change_title = Změna kontroly nad účtem
+simulation_warning_account_control_change_description = Tato transakce mění, kdo může ovládat váš účet, proto ji nelze potvrdit.
 
 # Application
 

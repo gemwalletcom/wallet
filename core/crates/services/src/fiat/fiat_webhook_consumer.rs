@@ -11,17 +11,24 @@ use streamer::consumer::MessageConsumer;
 use streamer::{FiatWebhookPayload, NotificationsPayload, StreamProducerQueue, WalletStreamEvent, WalletStreamPayload};
 
 use super::repository::{NotificationContext, Repository};
+use super::{FiatMetrics, FiatTransactionOutcome};
 use crate::notifications::Pusher;
 
 pub struct FiatWebhookConsumer {
     pub(crate) repository: Arc<dyn Repository>,
     pub providers: Vec<Box<dyn FiatProvider + Send + Sync>>,
     pub stream_producer: Arc<dyn StreamProducerQueue>,
+    metrics: Arc<dyn FiatMetrics>,
 }
 
 impl FiatWebhookConsumer {
-    pub(crate) fn new(repository: Arc<dyn Repository>, providers: Vec<Box<dyn FiatProvider + Send + Sync>>, stream_producer: Arc<dyn StreamProducerQueue>) -> Self {
-        Self { repository, providers, stream_producer }
+    pub(crate) fn new(repository: Arc<dyn Repository>, providers: Vec<Box<dyn FiatProvider + Send + Sync>>, stream_producer: Arc<dyn StreamProducerQueue>, metrics: Arc<dyn FiatMetrics>) -> Self {
+        Self {
+            repository,
+            providers,
+            stream_producer,
+            metrics,
+        }
     }
 
     async fn send_fiat_notification(&self, updated: &FiatTransactionRecord) -> Result<(), Box<dyn Error + Send + Sync>> {
@@ -38,7 +45,7 @@ impl FiatWebhookConsumer {
                 let localizer = LanguageLocalizer::new_with_language(device.locale.as_ref());
                 let message = Pusher::fiat_transaction_message(&localizer, &quote_type, provider.name(), &asset, crypto_value).ok()?;
                 let data = PushNotification::new_fiat_transaction(wallet_id.clone(), asset.id.clone());
-                GorushNotification::from_device(device.clone(), message.title, message.message.unwrap_or_default(), data)
+                GorushNotification::from_device(device.clone(), message.title, message.message.unwrap_or_default(), data).map(|push| push.with_chain(asset.chain()))
             })
             .collect();
 
@@ -53,17 +60,17 @@ impl MessageConsumer<FiatWebhookPayload, bool> for FiatWebhookConsumer {
     }
 
     async fn consume(&self, payload: FiatWebhookPayload) -> Result<bool, Box<dyn Error + Send + Sync>> {
-        info_with_fields!("received webhook", provider = payload.provider.id());
+        info_with_fields!("received webhook", provider = payload.provider.as_ref());
 
         let provider = match self.providers.iter().find(|provider| provider.name() == payload.provider) {
             Some(provider) => provider,
             None => {
-                info_with_fields!("ignoring webhook for unsupported provider", provider = payload.provider.id());
+                info_with_fields!("ignoring webhook for unsupported provider", provider = payload.provider.as_ref());
                 return Ok(false);
             }
         };
         let provider_name = provider.name();
-        let provider_id = provider_name.id();
+        let provider_id = provider_name.as_ref();
 
         let transaction_update = match &payload.payload {
             FiatWebhook::OrderId(order_id) => {
@@ -83,6 +90,7 @@ impl MessageConsumer<FiatWebhookPayload, bool> for FiatWebhookConsumer {
             }
         };
 
+        let error = transaction_update.error.clone();
         let (previous, updated) = self.repository.update_fiat_transaction(provider_name, transaction_update).await?;
 
         info_with_fields!(
@@ -91,8 +99,19 @@ impl MessageConsumer<FiatWebhookPayload, bool> for FiatWebhookConsumer {
             provider_transaction_id = updated.provider_transaction_id.as_deref().unwrap_or(""),
             status = format!("{:?}", updated.status),
             quote_id = updated.quote_id.as_str(),
-            transaction_hash = updated.transaction_hash.as_deref().unwrap_or("")
+            transaction_hash = updated.transaction_hash.as_deref().unwrap_or(""),
+            error = error.as_deref().unwrap_or("")
         );
+
+        if updated.status != previous.status {
+            self.metrics.record_transaction(FiatTransactionOutcome {
+                provider: provider_name,
+                transaction_type: updated.transaction_type,
+                chain: updated.asset_id.chain,
+                status: updated.status,
+                error,
+            });
+        }
 
         if updated.status == FiatTransactionStatus::Complete && previous.status != FiatTransactionStatus::Complete {
             if let Some(hash) = &updated.transaction_hash {

@@ -2,6 +2,7 @@ use std::error::Error;
 
 pub type BoxError = Box<dyn Error + Send + Sync>;
 
+mod attempts;
 pub mod cache;
 pub mod config;
 mod failure_reason;
@@ -15,4 +16,5 @@ pub mod response;
 pub mod server;
 #[cfg(test)]
 mod testkit;
+mod throttle;
 pub mod webhook;

@@ -333,8 +333,8 @@ fun mockChartDateValue(
 
 fun mockChartValuePercentage(
     date: SerializedDate = 0L,
-    value: Float = 0f,
-    percentage: Float = 0f,
+    value: Double = 0.0,
+    percentage: Double = 0.0,
 ) = ChartValuePercentage(
     date = date,
     value = value,
@@ -656,7 +656,7 @@ fun mockPerpetualPosition(
     takeProfit: PerpetualTriggerOrder? = null,
     stopLoss: PerpetualTriggerOrder? = null,
     pnl: Double = 0.0,
-    funding: Float? = null,
+    funding: Double? = null,
 ) = PerpetualPosition(
     id = id,
     perpetualId = perpetualId,
@@ -1321,16 +1321,6 @@ fun mockGemConfirmLoad(
     fee = fee,
 )
 
-fun mockGemConfirmLoadOptions(
-    feeSelection: uniffi.gemstone.GemConfirmFeeSelection = mockGemConfirmFeeSelection(),
-    feeAssetId: String? = null,
-    assetId: String? = null,
-) = uniffi.gemstone.GemConfirmLoadOptions(
-    feeSelection = feeSelection,
-    feeAssetId = feeAssetId,
-    assetId = assetId,
-)
-
 fun mockGemConfirmMetadata(
     assetBalance: uniffi.gemstone.GemAssetBalance = mockGemAssetBalance(),
     feeAssetBalance: uniffi.gemstone.GemAssetBalance = mockGemAssetBalance(),
@@ -1591,12 +1581,14 @@ fun mockGemFiatOperation(
     quotes: List<uniffi.gemstone.FiatQuote> = emptyList(),
     selectedProvider: uniffi.gemstone.FiatProviderName? = null,
     phase: uniffi.gemstone.GemFiatQuotePhase = uniffi.gemstone.GemFiatQuotePhase.NoInput,
+    unavailableTopic: uniffi.gemstone.GemInfoTopic? = null,
 ) = uniffi.gemstone.GemFiatOperation(
     quoteType = quoteType,
     amount = amount,
     quotes = quotes,
     selectedProvider = selectedProvider,
     phase = phase,
+    unavailableTopic = unavailableTopic,
 )
 
 fun mockGemFiatQuoteRequest(
@@ -1622,12 +1614,14 @@ fun mockGemFiatSession(
     buy: uniffi.gemstone.GemFiatOperation = mockGemFiatOperation(),
     sell: uniffi.gemstone.GemFiatOperation = mockGemFiatOperation(),
     available: java.math.BigInteger = java.math.BigInteger.ZERO,
+    isSellEnabled: Boolean = false,
     format: uniffi.gemstone.GemNumberFormat = mockGemNumberFormat(),
 ) = uniffi.gemstone.GemFiatSession(
     quoteType = quoteType,
     buy = buy,
     sell = sell,
     available = available,
+    isSellEnabled = isSellEnabled,
     format = format,
 )
 
@@ -2582,16 +2576,16 @@ fun mockSignMessage(
 fun mockSimulationPayloadField(
     kind: uniffi.gemstone.SimulationPayloadFieldKind = uniffi.gemstone.SimulationPayloadFieldKind.CONTRACT,
     label: String? = null,
-    value: String = "",
-    fieldType: uniffi.gemstone.SimulationPayloadFieldType = uniffi.gemstone.SimulationPayloadFieldType.TEXT,
+    value: uniffi.gemstone.SimulationPayloadValue = mockSimulationPayloadValue(),
     display: uniffi.gemstone.SimulationPayloadFieldDisplay = uniffi.gemstone.SimulationPayloadFieldDisplay.PRIMARY,
 ) = uniffi.gemstone.SimulationPayloadField(
     kind = kind,
     label = label,
     value = value,
-    fieldType = fieldType,
     display = display,
 )
+
+fun mockSimulationPayloadValue(): uniffi.gemstone.SimulationPayloadValue = uniffi.gemstone.SimulationPayloadValue.Text("")
 
 fun mockSimulationResult(
     warnings: List<uniffi.gemstone.SimulationWarning> = emptyList(),

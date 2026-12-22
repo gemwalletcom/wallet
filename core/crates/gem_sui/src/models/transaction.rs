@@ -96,19 +96,6 @@ pub struct TransactionBlocks {
 
 #[cfg(feature = "rpc")]
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Checkpoint {
-    pub epoch: String,
-    pub sequence_number: String,
-    pub digest: String,
-    pub network_total_transactions: String,
-    pub previous_digest: String,
-    pub timestamp_ms: String,
-    pub transactions: Vec<String>,
-}
-
-#[cfg(feature = "rpc")]
-#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Digest {
     pub digest: String,
     pub sender: Option<String>,

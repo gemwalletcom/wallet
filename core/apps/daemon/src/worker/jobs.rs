@@ -1,6 +1,6 @@
 use crate::model::WorkerService;
 use config_keys::{ConfigKey, ConfigParamKey};
-use primitives::{Chain, FiatProviderName, FiatRateProvider, ListProviderName, OptionStringExt, PerpetualProvider, PlatformStore, PriceProvider};
+use primitives::OptionStringExt;
 use services::ConfigCacher;
 use std::error::Error;
 use std::time::Duration;
@@ -21,86 +21,6 @@ struct JobSpec {
 impl JobSpec {
     const fn new(worker: WorkerService, interval: JobInterval) -> Self {
         Self { worker, interval }
-    }
-}
-
-pub trait JobLabel {
-    fn job_label(&self) -> String;
-}
-
-impl JobLabel for str {
-    fn job_label(&self) -> String {
-        self.to_string()
-    }
-}
-
-impl JobLabel for String {
-    fn job_label(&self) -> String {
-        self.clone()
-    }
-}
-
-impl<T> JobLabel for &T
-where
-    T: JobLabel + ?Sized,
-{
-    fn job_label(&self) -> String {
-        (*self).job_label()
-    }
-}
-
-impl JobLabel for Chain {
-    fn job_label(&self) -> String {
-        self.as_ref().to_string()
-    }
-}
-
-impl JobLabel for PerpetualProvider {
-    fn job_label(&self) -> String {
-        self.as_ref().to_string()
-    }
-}
-
-impl JobLabel for FiatProviderName {
-    fn job_label(&self) -> String {
-        self.as_ref().to_string()
-    }
-}
-
-impl JobLabel for PlatformStore {
-    fn job_label(&self) -> String {
-        self.as_ref().to_string()
-    }
-}
-
-impl JobLabel for primitives::SwapProvider {
-    fn job_label(&self) -> String {
-        self.as_ref().to_string()
-    }
-}
-
-impl JobLabel for PriceProvider {
-    fn job_label(&self) -> String {
-        self.id().to_string()
-    }
-}
-
-impl JobLabel for FiatRateProvider {
-    fn job_label(&self) -> String {
-        self.as_ref().to_string()
-    }
-}
-
-impl JobLabel for ListProviderName {
-    fn job_label(&self) -> String {
-        self.id().to_string()
-    }
-}
-
-fn compose_job_name(base: &str, label: Option<&str>) -> String {
-    match label.map(str::trim).non_empty() {
-        Some(suffix) => format!("{base}.{suffix}"),
-        None => base.to_string(),
     }
 }
 
@@ -239,10 +159,10 @@ impl JobVariant {
         Self { job, label: None, provider_interval: None }
     }
 
-    pub fn labeled(job: WorkerJob, label: impl JobLabel) -> Self {
+    pub fn labeled(job: WorkerJob, label: impl AsRef<str>) -> Self {
         Self {
             job,
-            label: Some(label.job_label()),
+            label: Some(label.as_ref().to_string()),
             provider_interval: None,
         }
     }
@@ -253,7 +173,10 @@ impl JobVariant {
     }
 
     pub fn name(&self) -> String {
-        job_name(self.job, self.label.as_deref())
+        match self.label.as_deref().map(str::trim).non_empty() {
+            Some(suffix) => format!("{}.{suffix}", self.job.as_ref()),
+            None => self.job.as_ref().to_string(),
+        }
     }
 
     pub fn worker(&self) -> WorkerService {
@@ -274,8 +197,4 @@ impl From<WorkerJob> for JobVariant {
     fn from(job: WorkerJob) -> Self {
         JobVariant::new(job)
     }
-}
-
-pub fn job_name(job: WorkerJob, label: Option<&str>) -> String {
-    compose_job_name(job.as_ref(), label)
 }

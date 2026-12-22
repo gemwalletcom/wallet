@@ -1,7 +1,9 @@
 use primitives::duration::{DAY, HOUR, MINUTE, WEEK};
-use primitives::{Chain, ListProviderName, PriceProvider, ScanProvider, ScanType, SwapProvider};
+use primitives::{Chain, ChartPeriod, ListProviderName, PriceProvider, ScanProvider, ScanType, SwapProvider};
 use std::time::Duration;
 use strum::{AsRefStr, EnumIter, IntoEnumIterator};
+
+use crate::CacheRetentionKey;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, AsRefStr)]
 #[strum(serialize_all = "camelCase")]
@@ -34,6 +36,8 @@ pub enum RateLimitKey {
     RedemptionPerUserLimit,
 
     ChartCandlesPerIpLimit,
+
+    SupportMessagePerDeviceLimit,
 }
 
 impl RateLimitKey {
@@ -54,6 +58,7 @@ impl RateLimitKey {
             Self::ReferralPerUserLimit => RateLimit::new(2, 2, 5, 15),
             Self::RedemptionPerUserLimit => RateLimit::new(1, 1, 1, 3),
             Self::ChartCandlesPerIpLimit => RateLimit::scaled(60),
+            Self::SupportMessagePerDeviceLimit => RateLimit::new(30, 120, 300, 1000),
         }
     }
 }
@@ -131,10 +136,12 @@ pub enum ConfigParamKey {
     PriceProviderPricesDuration(PriceProvider),
     PriceProviderChartsHourlyDuration(PriceProvider),
     PriceProviderCleanOutdatedDuration(PriceProvider),
+    PriceChartsCandlesCacheDuration(ChartPeriod),
     ListProviderUpdateDuration(ListProviderName),
     ScanProviderEnable(ScanProvider),
     ScanTypeEnable(ScanType),
     ScanSafeCacheDuration(ScanType),
+    CacheRetention(CacheRetentionKey),
     RateLimit(RateLimitKey, RateLimitWindow),
 }
 
@@ -152,9 +159,11 @@ impl ConfigParamKey {
         let prices = PriceProvider::all().into_iter().map(Self::PriceProviderPricesDuration);
         let charts_hourly = PriceProvider::all().into_iter().map(Self::PriceProviderChartsHourlyDuration);
         let clean_outdated = PriceProvider::all().into_iter().map(Self::PriceProviderCleanOutdatedDuration);
+        let candles_cache = ChartPeriod::all().into_iter().map(Self::PriceChartsCandlesCacheDuration);
         let scan_providers = ScanProvider::all().into_iter().map(Self::ScanProviderEnable);
         let scan_types = ScanType::all().into_iter().map(Self::ScanTypeEnable);
         let scan_safe_cache = ScanType::all().into_iter().filter(ScanType::is_safe_cacheable).map(Self::ScanSafeCacheDuration);
+        let cache_retention = CacheRetentionKey::iter().map(Self::CacheRetention);
         let lists = ListProviderName::all().into_iter().map(Self::ListProviderUpdateDuration);
         let rate_limits = RateLimitKey::iter().flat_map(|key| RateLimitWindow::ALL.into_iter().map(move |window| Self::RateLimit(key, window)));
         transactions
@@ -169,10 +178,12 @@ impl ConfigParamKey {
             .chain(prices)
             .chain(charts_hourly)
             .chain(clean_outdated)
+            .chain(candles_cache)
             .chain(lists)
             .chain(scan_providers)
             .chain(scan_types)
             .chain(scan_safe_cache)
+            .chain(cache_retention)
             .chain(rate_limits)
             .collect()
     }
@@ -191,10 +202,12 @@ impl ConfigParamKey {
             Self::PriceProviderPricesDuration(provider) => format!("{}.{}", self.as_ref(), provider.as_ref()),
             Self::PriceProviderChartsHourlyDuration(provider) => format!("{}.{}", self.as_ref(), provider.as_ref()),
             Self::PriceProviderCleanOutdatedDuration(provider) => format!("{}.{}", self.as_ref(), provider.as_ref()),
+            Self::PriceChartsCandlesCacheDuration(period) => format!("{}.{}", self.as_ref(), period.as_ref()),
             Self::ListProviderUpdateDuration(provider) => format!("{}.{}", self.as_ref(), provider.as_ref()),
             Self::ScanProviderEnable(provider) => format!("{}.{}", self.as_ref(), provider.as_ref()),
             Self::ScanTypeEnable(scan_type) => format!("{}.{}", self.as_ref(), scan_type.as_ref()),
             Self::ScanSafeCacheDuration(scan_type) => format!("{}.{}", self.as_ref(), scan_type.as_ref()),
+            Self::CacheRetention(key) => format!("{}.{}", self.as_ref(), key.as_ref()),
             Self::RateLimit(key, window) => format!("{}.{}", key.as_ref(), window.as_ref()),
         }
     }
@@ -203,7 +216,30 @@ impl ConfigParamKey {
         match self {
             Self::TransactionsRequestLimit(_) => "100".to_string(),
             Self::TransactionsPendingErrorMaxAge(_) => "3d".to_string(),
-            Self::TransactionsFeeEstimatesUpdateDuration(_) => "1m".to_string(),
+            Self::TransactionsFeeEstimatesUpdateDuration(chain) => match chain {
+                Chain::Ethereum | Chain::Solana => "1m",
+                Chain::SmartChain | Chain::Base | Chain::Arbitrum | Chain::Optimism | Chain::Polygon | Chain::AvalancheC => "5m",
+                Chain::Bitcoin | Chain::BitcoinCash => "15m",
+                Chain::Tron
+                | Chain::Xrp
+                | Chain::Algorand
+                | Chain::Cardano
+                | Chain::Near
+                | Chain::Sui
+                | Chain::Ton
+                | Chain::Polkadot
+                | Chain::Cosmos
+                | Chain::Celestia
+                | Chain::Injective
+                | Chain::Sei
+                | Chain::Noble
+                | Chain::Thorchain
+                | Chain::Mayachain
+                | Chain::HyperCore => "1h",
+                Chain::Zcash => "1d",
+                _ => "30m",
+            }
+            .to_string(),
             Self::TransactionInTransitProviderEnable(_) => "true".to_string(),
             Self::SwapperVaultAddresses(_) => "5m".to_string(),
             Self::PriceProviderAssetsLimit(PriceProvider::TonApi) => "1000".to_string(),
@@ -214,11 +250,18 @@ impl ConfigParamKey {
             Self::PriceProviderPricesDuration(_) => "60s".to_string(),
             Self::PriceProviderChartsHourlyDuration(_) => "7d".to_string(),
             Self::PriceProviderCleanOutdatedDuration(_) => "1d".to_string(),
+            Self::PriceChartsCandlesCacheDuration(period) => match period {
+                ChartPeriod::Hour | ChartPeriod::Day => "5m",
+                ChartPeriod::Week | ChartPeriod::Month => "30m",
+                ChartPeriod::Year | ChartPeriod::All => "6h",
+            }
+            .to_string(),
             Self::ListProviderUpdateDuration(_) => "1d".to_string(),
             Self::ScanProviderEnable(_) => "true".to_string(),
             Self::ScanTypeEnable(_) => "true".to_string(),
             Self::ScanSafeCacheDuration(ScanType::Website) => "6h".to_string(),
             Self::ScanSafeCacheDuration(_) => "1d".to_string(),
+            Self::CacheRetention(key) => key.default_value().to_string(),
             Self::RateLimit(key, window) => key.default_limit().get(*window).to_string(),
         }
     }
@@ -254,6 +297,18 @@ mod tests {
 
         assert_eq!(bitcoin.key(), "transactionsPendingErrorMaxAge.bitcoin");
         assert_eq!(bitcoin.default_value(), "3d");
+    }
+
+    #[test]
+    fn test_transactions_fee_estimates_update_duration() {
+        let bitcoin = ConfigParamKey::TransactionsFeeEstimatesUpdateDuration(Chain::Bitcoin);
+
+        assert_eq!(bitcoin.key(), "transactionsFeeEstimatesUpdateDuration.bitcoin");
+        assert_eq!(bitcoin.default_value(), "15m");
+        assert_eq!(ConfigParamKey::TransactionsFeeEstimatesUpdateDuration(Chain::Ethereum).default_value(), "1m");
+        assert_eq!(ConfigParamKey::TransactionsFeeEstimatesUpdateDuration(Chain::Tron).default_value(), "1h");
+        assert_eq!(ConfigParamKey::TransactionsFeeEstimatesUpdateDuration(Chain::Fantom).default_value(), "30m");
+        assert_eq!(ConfigParamKey::TransactionsFeeEstimatesUpdateDuration(Chain::Zcash).default_value(), "1d");
     }
 
     #[test]

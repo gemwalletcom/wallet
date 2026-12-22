@@ -102,7 +102,7 @@ impl VaultSwap {
             None => SOLANA_NATIVE_SWAP,
             Some(_) => SOLANA_TOKEN_SWAP,
         };
-        let parameters = instruction_arguments::<SolanaSwapParameters>(&instruction.data, name).map_err(|_| SwapperError::InvalidRoute)?;
+        let parameters = instruction_arguments::<SolanaSwapParameters>(&instruction.data, name).ok_or(SwapperError::InvalidRoute)?;
         if let Some(token_id) = &self.token_id {
             let wallet = Pubkey::from_base58(&self.wallet).map_err(|_| SwapperError::InvalidRoute)?;
             let mint = Pubkey::from_base58(token_id).map_err(|_| SwapperError::InvalidRoute)?;

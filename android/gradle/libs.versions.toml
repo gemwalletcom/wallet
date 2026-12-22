@@ -18,8 +18,9 @@ review = "2.0.2"
 room = "2.8.5"
 securityCrypto = "1.1.0"
 google-services = "4.6.0"
-gradle = "9.5.3"
-ksp = "2.3.15"
+agp = "9.5.3"
+gradle = "9.9.4"
+ksp = "2.3.16"
 androidNdk = "28.1.13356709"
 kotlin = "2.4.21"
 hiltAndroid = "2.60.1"
@@ -37,7 +38,7 @@ tink = "1.24.0"
 jna = "5.19.1"
 
 [libraries]
-gradle = { module = "com.android.tools.build:gradle", version.ref = "gradle" }
+agp = { module = "com.android.tools.build:gradle", version.ref = "agp" }
 ktx-core = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashscreen" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinxCoroutinesAndroid" }
@@ -113,6 +114,6 @@ mockk = { module = "io.mockk:mockk", version.ref = "mockkVersion" }
 
 [plugins]
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp"}
-android-library = { id = "com.android.library", version.ref = "gradle" }
+android-library = { id = "com.android.library", version.ref = "agp" }
 google-services = { id = "com.google.gms.google-services", version.ref = "google-services" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

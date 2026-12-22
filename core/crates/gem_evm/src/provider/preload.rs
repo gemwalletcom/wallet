@@ -278,6 +278,7 @@ mod chain_integration_tests {
         let load_input = TransactionLoadInput {
             input_type: preload_input.input_type,
             sender_address: preload_input.sender_address.clone(),
+            sender_public_key: None,
             destination_address: preload_input.destination_address.clone(),
             value: BigUint::from(100000000000000u64),
             gas_price,
@@ -319,6 +320,7 @@ mod chain_integration_tests {
         let load_input = TransactionLoadInput {
             input_type: preload_input.input_type,
             sender_address: preload_input.sender_address.clone(),
+            sender_public_key: None,
             destination_address: preload_input.destination_address.clone(),
             value: BigUint::from(1000000u64),
             gas_price,

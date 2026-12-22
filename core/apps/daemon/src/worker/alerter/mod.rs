@@ -1,7 +1,7 @@
 use std::error::Error;
 
 use job_runner::{JobHandle, ShutdownReceiver};
-use primitives::Chain;
+use services::notifications::StakingRewardsNotifier;
 
 use crate::model::WorkerService;
 use crate::worker::context::WorkerContext;
@@ -11,7 +11,7 @@ pub async fn jobs(context: WorkerContext, shutdown: ShutdownReceiver) -> Result<
     let services = context.services();
     let config = services.config();
     let stream_producer = services.stream_producer("send_price_alerts", shutdown.clone()).await?;
-    let alerter = services.alerter_jobs(stream_producer).await?;
+    let alerter = services.alerter_jobs(stream_producer, context.price_alert_metrics()).await?;
 
     context
         .plan_builder(WorkerService::Alerter, &config, shutdown)
@@ -22,7 +22,7 @@ pub async fn jobs(context: WorkerContext, shutdown: ShutdownReceiver) -> Result<
                 async move { sender.run_observer().await }
             }
         })
-        .jobs(WorkerJob::AlertStakeRewards, Chain::stakeable(), |chain, _| {
+        .jobs(WorkerJob::AlertStakeRewards, StakingRewardsNotifier::chains(), |chain, _| {
             let alerter = alerter.clone();
             move |_| {
                 let notifier = alerter.staking_rewards_notifier();

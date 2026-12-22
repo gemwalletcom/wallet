@@ -7,7 +7,7 @@ pub mod tracker;
 
 use crate::services::error::GemServiceError;
 use crate::services::failures::record;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use primitives::{Chain, DateTime, Transaction, TransactionId, TransactionState, TransactionUpdate, WalletId};
@@ -36,7 +36,6 @@ pub struct GemTransactionStateService {
     nft: Arc<GemNftService>,
     payments: Arc<GemPaymentService>,
     tracking: Tracking,
-    status: OnceLock<Arc<dyn GemTransactionStatusService>>,
 }
 
 #[uniffi::export]
@@ -51,12 +50,7 @@ impl GemTransactionStateService {
             nft,
             payments,
             tracking: Tracking::default(),
-            status: OnceLock::new(),
         }
-    }
-
-    pub fn set_status(&self, status: Arc<dyn GemTransactionStatusService>) {
-        let _ = self.status.set(status);
     }
 
     pub async fn track_pending(&self) -> Result<(), GemServiceError> {
@@ -134,7 +128,7 @@ impl GemTransactionStateService {
             record(&mut failures, GemPostProcessingStep::Earn, self.stake.sync_earn_wallet(wallet_id.clone(), asset_id, transaction.from.clone())).await;
         }
         if processing.sync_nfts {
-            record(&mut failures, GemPostProcessingStep::Nfts, async { self.nft.sync_wallet(wallet_id).await.map(|_| ()) }).await;
+            record(&mut failures, GemPostProcessingStep::Nfts, self.nft.sync_wallet(wallet_id)).await;
         }
         failures
     }

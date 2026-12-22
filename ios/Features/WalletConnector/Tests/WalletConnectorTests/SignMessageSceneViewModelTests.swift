@@ -163,7 +163,7 @@ struct SignMessageSceneViewModelTests {
 
         let viewModel = SignMessageSceneViewModel.mock(request: payload)
 
-        #expect(viewModel.simulationWarnings == [.notice(title: .warning, message: .text(text: "Excessive expiration"), kind: .warning)])
+        #expect(viewModel.simulationWarnings == [.notice(title: .warning, message: .text(text: "Excessive expiration"), kind: .warning, info: nil)])
     }
 
     @Test
@@ -175,7 +175,7 @@ struct SignMessageSceneViewModelTests {
 
         let viewModel = SignMessageSceneViewModel.mock(request: payload)
 
-        #expect(viewModel.simulationWarnings == [.notice(title: .unlimitedApproval, message: .unlimitedApprovalWarning, kind: .warning)])
+        #expect(viewModel.simulationWarnings == [.notice(title: .unlimitedApproval, message: .unlimitedApprovalWarning, kind: .warning, info: nil)])
     }
 
     @Test
@@ -195,17 +195,17 @@ struct SignMessageSceneViewModelTests {
     func permitBatchExternallyOwnedSpenderKeepsWarningAndPayload() {
         let payload = GemWalletConnectMessageRequest.mock(
             simulation: .mock(warnings: [.mock(severity: .warning, warning: .externallyOwnedSpender)], payload: [
-                .mock(kind: .method, value: "Permit Batch", fieldType: .text, display: .primary),
-                .mock(kind: .contract, value: "0x000000000022D473030F116dDEE9F6B43aC78BA3", fieldType: .address, display: .primary),
-                .mock(kind: .spender, value: "0x3333333333333333333333333333333333333333", fieldType: .address, display: .primary),
-                .mock(kind: .value, value: "Unlimited", fieldType: .text, display: .primary),
+                .mock(kind: .method, value: .text("Permit Batch"), display: .primary),
+                .mock(kind: .contract, value: .address("0x000000000022D473030F116dDEE9F6B43aC78BA3"), display: .primary),
+                .mock(kind: .spender, value: .address("0x3333333333333333333333333333333333333333"), display: .primary),
+                .mock(kind: .value, value: .text("Unlimited"), display: .primary),
             ]),
             message: .mock(chain: "ethereum", signType: .eip712, data: permitBatch),
         )
 
         let viewModel = SignMessageSceneViewModel.mock(request: payload)
 
-        #expect(viewModel.simulationWarnings == [.notice(title: .warning, message: .externallyOwnedSpenderWarning, kind: .warning)])
+        #expect(viewModel.simulationWarnings == [.notice(title: .warning, message: .externallyOwnedSpenderWarning, kind: .warning, info: nil)])
         #expect(!viewModel.isButtonDisabled)
         #expect(viewModel.hasPayloadFields)
         #expect(viewModel.primaryPayloadFields.contains { row in
@@ -223,7 +223,7 @@ struct SignMessageSceneViewModelTests {
 
         let viewModel = SignMessageSceneViewModel.mock(request: payload)
 
-        #expect(viewModel.simulationWarnings == [.notice(title: .error, message: .text(text: "Unable to verify spender is a contract"), kind: .error)])
+        #expect(viewModel.simulationWarnings == [.notice(title: .error, message: .text(text: "Unable to verify spender is a contract"), kind: .error, info: nil)])
     }
 
     @Test
@@ -265,10 +265,10 @@ struct SignMessageSceneViewModelTests {
         let asset = Asset.mock(id: .mock(chain: .ethereum, tokenId: "0xdAC17F958D2ee523a2206206994597C13D831ec7"), name: "Tether", symbol: "USDT", decimals: 6, type: .erc20)
         let payload = GemWalletConnectMessageRequest.mock(
             simulation: .mock(payload: [
-                .mock(kind: .method, value: "Permit Batch", fieldType: .text, display: .primary),
-                .mock(kind: .contract, value: "0x000000000022D473030F116dDEE9F6B43aC78BA3", fieldType: .address, display: .primary),
-                .mock(kind: .spender, value: "0x3333333333333333333333333333333333333333", fieldType: .address, display: .primary),
-                .mock(kind: .value, value: "Unlimited", fieldType: .text, display: .primary),
+                .mock(kind: .method, value: .text("Permit Batch"), display: .primary),
+                .mock(kind: .contract, value: .address("0x000000000022D473030F116dDEE9F6B43aC78BA3"), display: .primary),
+                .mock(kind: .spender, value: .address("0x3333333333333333333333333333333333333333"), display: .primary),
+                .mock(kind: .value, value: .text("Unlimited"), display: .primary),
             ], header: SimulationHeader(assetId: asset.id, value: nil, isUnlimited: true)),
             message: .mock(chain: "ethereum", signType: .eip712, data: permitBatch),
             assets: [asset.toGem()],
@@ -286,10 +286,10 @@ struct SignMessageSceneViewModelTests {
     func permitWithoutHeaderKeepsValueField() {
         let payload = GemWalletConnectMessageRequest.mock(
             simulation: .mock(payload: [
-                .mock(kind: .method, value: "Permit Batch", fieldType: .text, display: .primary),
-                .mock(kind: .contract, value: "0x000000000022D473030F116dDEE9F6B43aC78BA3", fieldType: .address, display: .primary),
-                .mock(kind: .spender, value: "0x3333333333333333333333333333333333333333", fieldType: .address, display: .primary),
-                .mock(kind: .value, value: "Unlimited", fieldType: .text, display: .primary),
+                .mock(kind: .method, value: .text("Permit Batch"), display: .primary),
+                .mock(kind: .contract, value: .address("0x000000000022D473030F116dDEE9F6B43aC78BA3"), display: .primary),
+                .mock(kind: .spender, value: .address("0x3333333333333333333333333333333333333333"), display: .primary),
+                .mock(kind: .value, value: .text("Unlimited"), display: .primary),
             ]),
             message: .mock(chain: "ethereum", signType: .eip712, data: permitBatch),
         )

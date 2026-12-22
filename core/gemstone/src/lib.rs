@@ -34,8 +34,6 @@ pub mod transaction_state;
 pub mod transfer_amount;
 pub mod url_action;
 
-use alien::AlienError;
-
 uniffi::setup_scaffolding!("gemstone");
 
 #[derive(Debug, PartialEq, Eq, uniffi::Error)]
@@ -74,32 +72,14 @@ impl From<&str> for GemstoneError {
     }
 }
 
-impl From<number_formatter::NumberFormatterError> for GemstoneError {
-    fn from(error: number_formatter::NumberFormatterError) -> Self {
-        Self::AnyError { msg: error.to_string() }
-    }
-}
-
 impl From<String> for GemstoneError {
     fn from(error: String) -> Self {
         Self::AnyError { msg: error }
     }
 }
 
-impl From<Box<dyn std::error::Error>> for GemstoneError {
-    fn from(error: Box<dyn std::error::Error>) -> Self {
-        Self::AnyError { msg: error.to_string() }
-    }
-}
-
 impl From<::payment::PaymentDecoderError> for GemstoneError {
     fn from(error: ::payment::PaymentDecoderError) -> Self {
-        Self::AnyError { msg: error.to_string() }
-    }
-}
-
-impl From<AlienError> for GemstoneError {
-    fn from(error: AlienError) -> Self {
         Self::AnyError { msg: error.to_string() }
     }
 }
@@ -118,12 +98,6 @@ impl From<gem_keystore::KeystoreError> for GemstoneError {
 
 impl From<gem_derivation::AccountDerivationError> for GemstoneError {
     fn from(error: gem_derivation::AccountDerivationError) -> Self {
-        Self::AnyError { msg: error.to_string() }
-    }
-}
-
-impl From<serde_json::Error> for GemstoneError {
-    fn from(error: serde_json::Error) -> Self {
         Self::AnyError { msg: error.to_string() }
     }
 }

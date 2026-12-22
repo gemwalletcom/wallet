@@ -8,7 +8,7 @@ The home screen and the wallets themselves: what the selected wallet holds and i
 flowchart LR
     A[Wallet opens from what is stored] --> B[Name, total, actions, asset rows, banner]
     B --> C[Prices arrive live]
-    B --> D[Pull to refresh] --> E[Balances, new tokens, transactions and NFTs, all at once]
+    B --> D[Pull to refresh] --> E[Balances and new tokens]
     B --> F[Search] --> G[Assets, perpetuals and NFTs, grouped] --> H[Add a missing asset]
     B --> I[Tap an asset] --> J[Asset screen]
 ```
@@ -16,23 +16,71 @@ flowchart LR
 1. The screen opens instantly with what the app already knows: wallet name, total with its 24h change, the action buttons, the asset rows with balance, price and value, and any banner.
 2. Pinned assets come first, then the rest by value.
 3. Send, Receive and Buy show for every wallet that can sign, and Swap where a swap is possible.
-4. Pull-to-refresh fetches balances, discovers new tokens, and loads new transactions and NFTs, all as separate requests at the same time.
+4. Pull-to-refresh updates the screen in place; [Refresh](#refresh) says what each refresh loads.
 5. One search covers assets, perpetuals and NFTs, grouped, and an asset the wallet does not have can be added from the result.
 
 | When | Expected | Why |
 |---|---|---|
 | Several banners apply | the wallet and asset screens show at most one, the most important; closing it brings up the next | |
 | The wallet's key no longer has full control of a network account | a non-dismissible warning; actions for the affected account are unavailable | the wallet must refuse transactions it cannot authorize |
+| An imported wallet becomes the current wallet | its accounts are checked for full control once; a failed check is retried each time the wallet becomes current, until one succeeds; a created wallet is never checked | a created wallet's key is new, so no one else controls its accounts; the server keeps an account it found controlled by another key for a year, and looks up a fully controlled account again on every check |
 | The wallet is watch-only | a notice instead of buttons, on the wallet and asset screens and in an empty transaction list; a link to receive, buy, sell or swap opens nothing and a payment link says it is not supported; no account-control warning | it holds no key that could lose control |
 | The asset is a native coin | it is titled by its network | |
 | The wallet has no address on a network | none of that network's assets are listed | a network without an address has nothing to send, receive or refresh |
 | The user hides balances | one switch hides them everywhere | |
 | Prices change | they arrive live, with no timer | |
 | The user switches wallet | the screen is rebuilt for the new wallet | |
-| NFTs answer after the rest of a refresh | the loading row and the pull-to-refresh spinner end without them, and Collections appears when they arrive | a slow NFT lookup never holds back balances, tokens or transactions |
+| Search matches an NFT in an unverified collection | it is not listed; it stays under Collections' "Unverified" row | spam never mixes with the wallet's real NFTs |
 | Search finds more assets than its preview shows | the Assets header opens the full list, also when some of the found assets are pinned | pinned rows share the fetched window, so they count toward more |
 
 Asset logos and charts follow the shared [Asset logos](../PRODUCT.md#asset-logos) and [Charts](../PRODUCT.md#charts) sections.
+
+## Refresh
+
+```mermaid
+flowchart TD
+    A[Import] --> F{First load done?}
+    B[App launch] --> F
+    C[Wallet switch] --> F
+    F -- not yet --> G[Transactions and NFTs, once per wallet]
+    A --> R[Balances and new tokens, every time]
+    B --> R
+    C --> R
+    D[Pull to refresh on the wallet screen] --> R
+    H[Collections opens or is pulled] --> N[NFTs]
+    I[An NFT arrives or leaves] --> N
+    J[Activity opens, is pulled or stays open] --> T[Transactions]
+    K[A transaction arrives] --> T
+```
+
+What each moment loads:
+
+| Moment | Balances | New tokens | Transactions | NFTs |
+|---|---|---|---|---|
+| A wallet is imported | yes | yes | yes, the first load | yes, the first load |
+| A wallet is created | no | no | no | no |
+| The app launches | yes | yes | only if the first load is not done | only if the first load is not done |
+| The user switches wallet | yes | yes | only if the first load is not done | only if the first load is not done |
+| The user pulls to refresh the wallet screen | yes | yes | only if the first load is not done | no |
+| The wallet screen opens, or the app returns from the background | no | no | no | no |
+| Activity opens, is pulled or stays open | no | no | yes | no |
+| Collections opens or is pulled | no | no | no | yes |
+| A transaction arrives | the assets it moved | no | yes | only if it moved an NFT |
+| The user's own NFT transfer completes | the assets it moved | no | no | yes |
+
+1. Everything a moment loads starts at the same time as separate requests, without waiting for the wallet screen or the unlock.
+2. A wallet's first load brings in its transactions and NFTs once. After that Activity and Collections load their own, and a change on the network brings in what it touched.
+
+| When | Expected | Why |
+|---|---|---|
+| A wallet has never loaded | a "Loading" row shows until its tokens have loaded | |
+| NFTs answer after the rest of the first load | the loading row and the pull-to-refresh spinner end without them, and the Collections preview appears when they arrive | a slow NFT lookup never holds back balances, tokens or transactions |
+| The first NFT load is done | launching, switching wallet and pulling the wallet screen never load NFTs again | an NFT that arrives or leaves brings the list up to date on its own |
+| The first NFT load fails | it is tried again at the next launch or wallet switch, or when Collections opens | a first load counts only once it succeeds |
+| The first transactions load fails | it is tried again at the next launch, wallet switch or pull, or when Activity opens | a first load counts only once it succeeds |
+| A created wallet is refreshed for the second time | balances and new tokens load as for any wallet; its transactions and NFTs count as already loaded | a wallet created a moment ago has no history |
+| Something changed while the app was closed | the change arrives when the app reconnects, for up to 7 days; after that the Collections preview is current again once Collections opens | |
+| The wallet's networks have no NFTs, such as a Bitcoin wallet | NFTs are never loaded and Collections does not show | |
 
 ## Balances
 
@@ -45,23 +93,27 @@ sequenceDiagram
     par every network at once
         par coin
             App->>Chain: coin balance
+            App-->>Screen: the coin balance updates as soon as it answers
         and staking
             App->>Chain: staking balance
+            App-->>Screen: the staked balance updates as soon as it answers
         and tokens
             App->>Chain: token balances
+            App-->>Screen: the token rows update as soon as they answer
         and earn
             App->>Chain: earn balances
+            App-->>Screen: the earn balance updates as soon as it answers
         end
-        App-->>Screen: that network's rows update as soon as it has answered
     end
 ```
 
 1. A refresh asks every network at the same time; on each network the coin, staking, token and earn balances are separate requests.
-2. Each network updates all its rows at once, as soon as it has answered.
+2. Each balance updates its row as soon as its own request answers, without waiting for the other requests of that network.
 
 | When | Expected | Why |
 |---|---|---|
 | Networks answer at different speeds | the fastest network shows first | the fastest answer is never held back by the slowest |
+| Staking answers after the coin | the coin balance shows first, then the staked balance | a slow request never holds back the others |
 | A row did not change | it is not touched | |
 | One balance request fails | the other balances of that network still update | a failing request holds nothing back |
 | A network or balance fails or does not answer | it keeps its last values on screen; there is no "unknown" state | |

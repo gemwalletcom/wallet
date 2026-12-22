@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
@@ -65,7 +66,6 @@ import uniffi.gemstone.GemConfirmErrorInfo
 import uniffi.gemstone.GemConfirmException
 import uniffi.gemstone.GemConfirmFeeSelection
 import uniffi.gemstone.GemConfirmHeader
-import uniffi.gemstone.GemConfirmLoadOptions
 import uniffi.gemstone.GemConfirmPhase
 import uniffi.gemstone.GemConfirmRowContent
 import uniffi.gemstone.GemConfirmScreen
@@ -94,9 +94,6 @@ class ConfirmTransferViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
 
-    val refreshIntervalMillis = observeRefreshInterval.refreshIntervalMillis(GemRefreshKind.CONFIRM)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
-
     private val reload = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val screen = MutableStateFlow(GemConfirmScreen(phase = GemConfirmPhase.LOADING, hasCriticalWarning = false, failure = null))
 
@@ -106,7 +103,6 @@ class ConfirmTransferViewModel @Inject constructor(
     val isVerificationVisible = MutableStateFlow(false)
     val isVerificationFailed = MutableStateFlow(false)
     val verificationBridge = PaymentVerificationBridge(::onPaymentVerified, ::onPaymentVerificationFailed)
-    private val loadOptions = MutableStateFlow<GemConfirmLoadOptions?>(null)
     private val requestSimulation = MutableStateFlow<SimulationResult?>(null)
     private val requestWallet = MutableStateFlow<Wallet?>(null)
 
@@ -125,7 +121,6 @@ class ConfirmTransferViewModel @Inject constructor(
     private val confirmation = combine(request.filterNotNull(), wallet.filterNotNull()) { request, wallet ->
         confirmService.confirmation(wallet.toGem(), request, requestSimulation.value).also {
             screen.value = it.screen()
-            loadOptions.value = it.loadOptions()
         }
     }
         .flowOn(ioDispatcher)
@@ -133,16 +128,13 @@ class ConfirmTransferViewModel @Inject constructor(
 
     private val load = combine(
         confirmation.filterNotNull(),
-        loadOptions.filterNotNull(),
         reload.onStart { emit(Unit) },
-    ) { session, options, _ ->
-        session to options
-    }
-        .transformLatest { (session, options) ->
+    ) { session, _ -> session }
+        .transformLatest { session ->
             screen.update { it.onLoadStarted() }
             try {
                 emit(session.state())
-                val load = session.load(options)
+                val load = session.load()
                 emit(load)
                 screen.update { it.onLoaded(load) }
             } catch (error: CancellationException) {
@@ -169,6 +161,10 @@ class ConfirmTransferViewModel @Inject constructor(
 
     val payloadChain = transfer.map { it?.inputAsset()?.toPrimitives()?.id?.chain }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val refreshIntervalMillis = payloadChain.filterNotNull()
+        .flatMapLatest { observeRefreshInterval.refreshIntervalMillis(GemRefreshKind.Confirm(it.string)) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
     val title = viewState.map { it?.title }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -206,10 +202,7 @@ class ConfirmTransferViewModel @Inject constructor(
 
     val loadError = combine(sections, confirmation) { sections, confirmation ->
         val error = sections.filterIsInstance<GemConfirmSection.Error>().firstOrNull()?.error ?: return@combine null
-        ConfirmErrorUIModel(
-            text = error.display().text(context),
-            info = confirmation?.errorInfo(error)?.let(::errorSheet),
-        )
+        ConfirmErrorUIModel(text = error.display().text(context), sheet = confirmation?.errorInfo(error))
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val presentedErrorSheet = presentedSheet.map { it?.let(::errorSheet) }
@@ -234,6 +227,10 @@ class ConfirmTransferViewModel @Inject constructor(
             screen.update { it.onLoadStarted() }
             savedStateHandle[RouteArgument.Params.key] = pack
         }
+    }
+
+    fun showErrorSheet(info: GemConfirmErrorInfo) {
+        presentedSheet.value = info
     }
 
     fun dismissErrorSheet() {
@@ -284,14 +281,17 @@ class ConfirmTransferViewModel @Inject constructor(
 
     fun changeFeePriority(priority: FeePriority) = changeFeeSelection(GemConfirmFeeSelection.Priority(priority.toGem()))
 
-    fun changeFeeSelection(selection: GemConfirmFeeSelection) = loadOptions.update { it?.onFeeSelection(selection) }
-
-    fun changePaymentAsset(assetId: AssetId) {
-        val current = transfer.value ?: return
-        loadOptions.update { it?.onPaymentAsset(assetId.toIdentifier(), current) }
+    fun changeFeeSelection(selection: GemConfirmFeeSelection) {
+        if (confirmation.value?.changeFee(selection) == true) load()
     }
 
-    fun changeFeeAsset(assetId: AssetId) = loadOptions.update { it?.onFeeAsset(assetId.toIdentifier(), load.value?.feeAsset?.id) }
+    fun changePaymentAsset(assetId: AssetId) {
+        if (confirmation.value?.changePaymentAsset(assetId.toIdentifier()) == true) load()
+    }
+
+    fun changeFeeAsset(assetId: AssetId) {
+        if (confirmation.value?.changeFeeAsset(assetId.toIdentifier()) == true) load()
+    }
 
     fun load() {
         screen.update { it.onLoadStarted() }

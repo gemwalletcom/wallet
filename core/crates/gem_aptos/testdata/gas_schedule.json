@@ -1,0 +1,9 @@
+{
+  "type": "0x1::gas_schedule::GasScheduleV2",
+  "data": {
+    "entries": [
+      { "key": "txn.storage_fee_per_state_slot", "val": "400000" },
+      { "key": "txn.storage_fee_per_state_byte", "val": "400" }
+    ]
+  }
+}

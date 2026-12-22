@@ -2,10 +2,11 @@ mod admin_device;
 mod device_stream_client;
 mod devices_client;
 pub(crate) mod repository;
+mod services;
 mod wallet_configuration_client;
 mod wallets_client;
 
-pub use admin_device::{AdminDevice, AdminWalletOverview};
+pub use admin_device::{AdminDevice, AdminWalletOverview, AdminWalletRewards};
 pub use device_stream_client::{DeviceStreamClient, PendingStreamEvent};
 pub use devices_client::{DeviceWalletLookup, DevicesClient};
 pub use storage::{DeviceRecord, WalletRecord};

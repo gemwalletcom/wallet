@@ -3,7 +3,7 @@ use primitives::{Address, SignerError};
 use signer::Base32Address;
 use std::fmt;
 
-const ED25519_PUBLIC_KEY_VERSION: u8 = 0x30;
+use crate::constants::ED25519_PUBLIC_KEY_VERSION;
 
 #[derive(Clone)]
 pub struct StellarAddress {
