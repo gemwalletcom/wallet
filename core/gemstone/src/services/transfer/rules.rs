@@ -557,15 +557,11 @@ impl GemPendingTransactionInput {
         let (recipient, value, memo) = match &approval {
             Some(approval) => (approval.spender.clone(), approval.value.clone(), None),
             None => {
-                let recipient = match &transfer.input_type {
-                    TransactionInputType::Swap { swap_data, .. } => swap_data.data.to.clone(),
-                    _ => transfer.recipient.address.clone(),
+                let (recipient, memo) = match &transfer.input_type {
+                    TransactionInputType::Swap { swap_data, .. } => (swap_data.data.to.clone(), swap_data.data.memo.clone().non_empty()),
+                    _ => (transfer.recipient.address.clone(), transfer.recipient.memo.clone().non_empty()),
                 };
                 let value = simulation_header.as_ref().and_then(|header| header.value.clone()).unwrap_or(transfer_value);
-                let memo = match &transfer.input_type {
-                    TransactionInputType::Swap { .. } => None,
-                    _ => transfer.recipient.memo.clone().non_empty(),
-                };
                 (recipient, value, memo)
             }
         };
@@ -641,7 +637,7 @@ mod tests {
         AssetType, Delegation, DelegationBase, DelegationValidator, NFTAsset, PaymentInvoice, PaymentMerchant, PaymentPrice, PerpetualConfirmData, PerpetualDirection, PerpetualModifyConfirmData, PerpetualReduceData, RedelegateData,
         Resource, SwapProvider, TransactionType, TransferDataExtra,
         known_assets::HYPERCORE_PERPETUAL_USDC,
-        swap::{SwapData, SwapQuote, SwapQuoteData},
+        swap::{SwapData, SwapQuote, SwapQuoteData, SwapResultRequest},
     };
 
     #[test]
@@ -1267,6 +1263,27 @@ mod tests {
     }
 
     #[test]
+    fn test_pending_swap_keeps_the_memo_the_signer_sends() {
+        let deposit = "GDJ4JZXZELZD737NVFORH4PSSQDWFDZTKW3AIDKHYQG23ZXBPDGGQBJK";
+        let swap = |memo: Option<&str>| TransactionInputType::Swap {
+            from_asset: Asset::from_chain(Chain::Stellar),
+            to_asset: Asset::from_chain(Chain::Ton),
+            swap_data: SwapData {
+                quote: SwapQuote::mock_with_values(SwapProvider::NearIntents, "520000000", "7824362431"),
+                data: SwapQuoteData::new_transfer(deposit.to_string(), BigUint::from(520_000_000u64), memo.map(str::to_string)),
+            },
+        };
+        let transaction = GemPendingTransactionInput::mock(swap(Some("304041773")), TransactionType::Swap, "hash", 0, 1).pending_transaction().unwrap().unwrap();
+        assert_eq!(transaction.to, deposit);
+        assert_eq!(transaction.memo.as_deref(), Some("304041773"), "the deposit memo is the order id on a shared deposit address");
+        let request = SwapResultRequest::from(&transaction);
+        assert_eq!((request.deposit_address.as_deref(), request.deposit_memo.as_deref()), (Some(deposit), Some("304041773")));
+
+        let blank = GemPendingTransactionInput::mock(swap(Some("")), TransactionType::Swap, "hash", 0, 1).pending_transaction().unwrap().unwrap();
+        assert_eq!(blank.memo, None, "a blank provider memo is absence, not an empty one");
+    }
+
+    #[test]
     fn test_pending_transaction_uses_swap_router_and_hypercore_tracking() {
         let swap = TransactionInputType::Swap {
             from_asset: Asset::from_chain(Chain::Ethereum),
@@ -1284,7 +1301,7 @@ mod tests {
         assert_eq!(transaction.to, "0xrouter");
         assert_eq!(transaction.contract.as_deref(), Some("0xrouter"), "a contract swap keeps the router so the provider row can open it");
         assert_eq!(transaction.value, BigUint::from(99u64));
-        assert_eq!(transaction.memo, None, "a swap carries no memo, which is absence and not an empty one");
+        assert_eq!(transaction.memo, None, "a swap without a provider memo stores none, not an empty one");
         assert_eq!(transaction.direction, TransactionDirection::Outgoing);
         assert!(transaction.metadata.is_some());
 
