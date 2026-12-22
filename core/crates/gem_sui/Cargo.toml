@@ -14,7 +14,7 @@ rpc = [
     "dep:chain_primitives",
     "dep:futures",
 ]
-signer = ["dep:signer"]
+signer = ["dep:signer", "signer/ml_dsa"]
 chain_integration_tests = ["rpc"]
 
 [dependencies]

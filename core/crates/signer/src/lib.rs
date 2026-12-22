@@ -1,5 +1,6 @@
 mod address;
 mod ed25519;
+#[cfg(feature = "ml_dsa")]
 mod ed25519_ml_dsa_65;
 mod error;
 #[cfg(feature = "ml_dsa")]
@@ -17,6 +18,7 @@ use zeroize::Zeroizing;
 
 pub use crate::address::Base32Address;
 pub use crate::ed25519::{ED25519_KEY_TYPE, ED25519_PUBLIC_KEY_LENGTH, ED25519_SIGNATURE_LENGTH, Ed25519KeyPair};
+#[cfg(feature = "ml_dsa")]
 pub use crate::ed25519_ml_dsa_65::Ed25519MlDsa65SigningKey;
 pub use crate::error::InvalidInput;
 #[cfg(feature = "ml_dsa")]
