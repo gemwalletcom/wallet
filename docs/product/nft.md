@@ -20,6 +20,7 @@ flowchart LR
 | An NFT belongs to no collection, on Solana or TON | it is its own collection, named after the NFT, under "Unverified" | a standalone NFT is still the user's, but most of them are airdropped spam |
 | The user opens Receive for an NFT | it asks which network first; each network shows its own logo, never the coin it pays fees in | Arc pays fees in USDC, but the user is choosing a network, as on Import Wallet |
 | The user comes back to Collections from a collection or an NFT | it does not refresh again; a pull still does | an offline user sees one failed-refresh toast, not one per return |
+| The user pulls Collections again within 5 minutes | the same list, unless one of the wallet's NFT transfers was recorded since | NFT lookups are slow and rarely change |
 | A refresh fails | the list stays on screen, an Unverified row alone included, and a toast says so | |
 | A refresh fails and there is nothing to show | the error takes the list's place | |
 | The wallet has no NFTs | "Your NFTs will appear here. Receive your first NFT" | |

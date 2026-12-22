@@ -70,7 +70,7 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
         wallet_configuration: Arc::new(services.wallet_configuration(cacher_client.clone(), &user_agent)),
         scan: Arc::new(services.scan(providers, cacher_client.clone(), metrics.clone())),
         swap: Arc::new(services.swap().await?),
-        nft: Arc::new(services.nft()),
+        nft: Arc::new(services.nft(cacher_client.clone())),
         nft_provider: Arc::new(NFTProviderClient::new(NFTProviderConfig::from_settings(settings))),
         defi: Arc::new(services.defi()),
         defi_provider: Arc::new(DefiProviderClient::new(DefiProviderConfig::from_settings(settings))),

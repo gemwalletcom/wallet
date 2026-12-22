@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::{collections::HashMap, error::Error};
 
-use cacher::CacherClient;
+use cacher::{CacherClient, NftAssetIdsCacher};
 use futures::{StreamExt, TryStreamExt, stream};
 use gem_tracing::info_with_fields;
 use nft::NFTChain;
@@ -26,7 +26,7 @@ const CROSS_CHAIN_SOURCE_TYPES: [TransactionType; 3] = [TransactionType::Transfe
 
 pub struct StoreTransactionsConsumer {
     pub(crate) repository: Arc<dyn Repository>,
-    pub perpetual_addresses: CacherClient,
+    pub cacher: CacherClient,
     pub assets: AssetsClient,
     pub stream_producer: Arc<dyn StreamProducerQueue>,
     pub pusher: Pusher,
@@ -85,7 +85,8 @@ impl StoreTransactionsConsumer {
             .filter(|transaction| should_publish_transaction(&payload.notification_type, inserted_transaction_ids.contains(&transaction.id)))
             .collect::<Vec<_>>();
 
-        self.perpetual_addresses.add_active_addresses(payload.chain, &perpetual_traders(&subscribed_transactions, is_notify_devices)).await?;
+        self.cacher.add_active_addresses(payload.chain, &perpetual_traders(&subscribed_transactions, is_notify_devices)).await?;
+        self.cacher.remove_asset_ids(payload.chain, &nft_owners(&subscribed_transactions)).await?;
 
         let notifications = self.get_notifications(config, &subscriptions, &publishable_transactions, &assets, is_notify_devices, &send_addresses).await?;
         let wallet_events = Self::wallet_events(&subscriptions, &subscribed_transactions, &publishable_transactions);
@@ -383,6 +384,16 @@ fn perpetual_traders(subscribed_transactions: &[(&DeviceSubscription, &Transacti
         .collect()
 }
 
+fn nft_owners(subscribed_transactions: &[(&DeviceSubscription, &Transaction)]) -> Vec<String> {
+    subscribed_transactions
+        .iter()
+        .filter(|(_, transaction)| transaction.transaction_type == TransactionType::TransferNFT)
+        .map(|(subscription, _)| subscription.address.clone())
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect()
+}
+
 fn should_publish_transaction(notification_type: &TransactionNotificationType, is_inserted: bool) -> bool {
     match notification_type {
         TransactionNotificationType::NewTransaction => is_inserted,
@@ -416,7 +427,7 @@ mod tests {
         let metrics = Arc::new(RecordingTransactionStoreMetrics::default());
         let consumer = StoreTransactionsConsumer {
             repository: Arc::new(MemoryTransactionsRepository::new(vec![existing.clone()], vec![])),
-            perpetual_addresses: CacherClient::mock(),
+            cacher: CacherClient::mock(),
             assets: AssetsClient::new(Arc::new(MemoryAssetRepository::new(vec![])), Arc::new(ConfigCacher::new(Arc::new(MemoryConfigRepository::new())))),
             stream_producer: Arc::new(RecordingStreamProducer::new()),
             pusher: Pusher::new(Arc::new(MemoryNotificationsRepository::new(vec![]))),
@@ -882,6 +893,16 @@ mod tests {
 
         assert_eq!(perpetual_traders(&subscribed, true), vec!["0xtrader".to_string()]);
         assert_eq!(perpetual_traders(&subscribed, false), Vec::<String>::new());
+    }
+
+    #[test]
+    fn test_nft_owners() {
+        let owner = DeviceSubscription::mock("0xowner");
+        let sender = DeviceSubscription::mock("0xsender");
+        let nft = Transaction::mock_with_params(AssetId::from_chain(Chain::Ethereum), TransactionType::TransferNFT, BigUint::from(1u32));
+        let transfer = Transaction::mock();
+
+        assert_eq!(nft_owners(&[(&owner, &nft), (&owner, &nft), (&sender, &transfer)]), vec!["0xowner".to_string()]);
     }
 
     #[test]

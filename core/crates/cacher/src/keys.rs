@@ -22,6 +22,7 @@ pub(crate) enum CacheKey<'a> {
 
     FetchAssets(&'a str),
     FetchNftAsset(&'a str),
+    NftAssetIds(&'a str, &'a str),
     Price(&'a str, Duration),
     PriceProviders,
     PriceMetadata(&'a str, Duration),
@@ -77,6 +78,7 @@ impl CacheKey<'_> {
             Self::FetchTransaction(chain, hash) => format!("fetch:transaction:{}:{}", chain, hash),
             Self::FetchAssets(asset_id) => format!("fetch:assets:{}", asset_id),
             Self::FetchNftAsset(asset_id) => format!("fetch:nft_asset:{}", asset_id),
+            Self::NftAssetIds(chain, address) => format!("nft:asset_ids:{}:{}", chain, address),
             Self::Price(asset_id, _) => format!("prices:{}", asset_id),
             Self::PriceProviders => "prices:providers".to_string(),
             Self::PriceMetadata(id, _) => format!("prices:metadata:{}", id),
@@ -114,6 +116,7 @@ impl CacheKey<'_> {
             Self::FetchCoinAddresses(_, _) => CacheRetention::Config(CacheRetentionKey::CoinAddresses),
             Self::FetchTokenAddresses(_, _) | Self::FetchNftAssetsAddresses(_, _) | Self::FetchAddressTransactions(_, _) | Self::FetchTransaction(_, _) | Self::FetchAssets(_) => CacheRetention::Config(CacheRetentionKey::ProcessedPayload),
             Self::FetchNftAsset(_) => CacheRetention::Config(CacheRetentionKey::NftAsset),
+            Self::NftAssetIds(_, _) => CacheRetention::Config(CacheRetentionKey::NftAssetIds),
             Self::PriceProviders => CacheRetention::Config(CacheRetentionKey::PriceProviders),
             Self::FiatRates => CacheRetention::Config(CacheRetentionKey::FiatRates),
             Self::FiatQuote(_, _, _) => CacheRetention::Config(CacheRetentionKey::FiatQuote),

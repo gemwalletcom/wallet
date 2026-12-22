@@ -2,22 +2,33 @@ use std::collections::HashSet;
 use std::error::Error;
 use std::sync::Arc;
 
+use cacher::NftAssetIdsCacher;
+use config_keys::ConfigKey;
 use gem_tracing::warn_with_fields;
 use nft::NFTProviderClient;
 use primitives::nft::NFTAssetData;
-use primitives::{AssetId, ChainAddress, ImageFormatter, NFTAsset, NFTAssetId, NFTCollection, NFTCollectionId, NFTData};
+use primitives::{AssetId, Chain, ChainAddress, ImageFormatter, NFTAsset, NFTAssetId, NFTCollection, NFTCollectionId, NFTData};
 
 use super::repository::Repository;
+use crate::ConfigCacher;
 
 pub struct NFTClient {
     repository: Arc<dyn Repository>,
+    config: Arc<ConfigCacher>,
     provider_client: NFTProviderClient,
+    cacher: Arc<dyn NftAssetIdsCacher>,
     assets_url: String,
 }
 
 impl NFTClient {
-    pub(crate) fn new(repository: Arc<dyn Repository>, provider_client: NFTProviderClient, assets_url: String) -> Self {
-        Self { repository, provider_client, assets_url }
+    pub(crate) fn new(repository: Arc<dyn Repository>, config: Arc<ConfigCacher>, provider_client: NFTProviderClient, cacher: Arc<dyn NftAssetIdsCacher>, assets_url: String) -> Self {
+        Self {
+            repository,
+            config,
+            provider_client,
+            cacher,
+            assets_url,
+        }
     }
 
     pub async fn update_collection(&self, collection_id: NFTCollectionId) -> Result<bool, Box<dyn Error + Send + Sync>> {
@@ -40,7 +51,7 @@ impl NFTClient {
 
         let mut asset_ids: HashSet<NFTAssetId> = HashSet::new();
         for ChainAddress { chain, address } in subscriptions.into_iter().filter(|subscription| subscription.chain.is_nft_supported()) {
-            let ids = match self.provider_client.get_nft_asset_ids(chain, &address).await {
+            let ids = match self.get_asset_ids(chain, &address).await {
                 Ok(ids) => ids,
                 Err(error) => {
                     warn_with_fields!("nft assets fetch failed", error = error.as_ref(), chain = chain.as_ref());
@@ -53,6 +64,12 @@ impl NFTClient {
         let asset_ids: Vec<NFTAssetId> = asset_ids.into_iter().collect();
         self.preload(&asset_ids).await?;
         self.get_nfts(asset_ids).await
+    }
+
+    async fn get_asset_ids(&self, chain: Chain, address: &str) -> Result<Vec<NFTAssetId>, Box<dyn Error + Send + Sync>> {
+        let max_age = self.config.get_duration(ConfigKey::NftAssetIdsCacheDuration).await?;
+        let request = self.provider_client.get_nft_asset_ids(chain, address);
+        self.cacher.get_or_set_asset_ids(chain, address, max_age, Box::pin(request)).await
     }
 
     pub async fn get_nft_asset_data(&self, asset_id: NFTAssetId) -> Result<NFTAssetData, Box<dyn Error + Send + Sync>> {
@@ -145,7 +162,7 @@ impl NFTClient {
 
     pub async fn update_address_assets(&self, chain_address: ChainAddress) -> Result<usize, Box<dyn Error + Send + Sync>> {
         let ChainAddress { chain, address } = chain_address;
-        let asset_ids = self.provider_client.get_nft_asset_ids(chain, &address).await?;
+        let asset_ids = self.get_asset_ids(chain, &address).await?;
         self.preload(&asset_ids).await?;
         let count = asset_ids.len();
         self.repository.set_asset_associations(chain, address, asset_ids).await?;
