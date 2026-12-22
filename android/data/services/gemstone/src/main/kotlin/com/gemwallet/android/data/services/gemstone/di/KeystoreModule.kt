@@ -19,6 +19,7 @@ import uniffi.gemstone.GemDeviceApiClient
 import uniffi.gemstone.GemDeviceKeyService
 import uniffi.gemstone.GemExplorerService
 import uniffi.gemstone.GemFileStore
+import uniffi.gemstone.GemGateway
 import uniffi.gemstone.GemKeystore
 import uniffi.gemstone.GemNameService
 import uniffi.gemstone.GemPaymentService
@@ -96,8 +97,8 @@ object KeystoreModule {
     )
 
     @Provides
-    fun provideGemSignMessageService(names: GemNameService, explorer: GemExplorerService, keystore: GemKeystore, passwordStore: PasswordStore, deviceAuthentication: DeviceAuthentication): GemSignMessageService =
-        GemSignMessageService(names, explorer, keystore, GemstoneKeystorePassword(passwordStore, deviceAuthentication))
+    fun provideGemSignMessageService(names: GemNameService, explorer: GemExplorerService, keystore: GemKeystore, passwordStore: PasswordStore, deviceAuthentication: DeviceAuthentication, gateway: GemGateway): GemSignMessageService =
+        GemSignMessageService(names, explorer, keystore, GemstoneKeystorePassword(passwordStore, deviceAuthentication), gateway)
 
     @Provides
     @Singleton

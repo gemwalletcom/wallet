@@ -75,7 +75,7 @@ pub(crate) fn map_transaction_fee_estimates(rates: Vec<FeeRate>) -> TransactionF
 }
 
 impl SuiClient {
-    async fn get_address_signers_or_sender(&self, sender_address: &str) -> Vec<String> {
+    pub(crate) async fn get_address_signers_or_sender(&self, sender_address: &str) -> Vec<String> {
         self.get_address_signers(sender_address).await.unwrap_or_else(|_| vec![sender_address.to_string()])
     }
 

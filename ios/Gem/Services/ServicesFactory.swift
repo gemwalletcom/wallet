@@ -235,6 +235,7 @@ struct ServicesFactory {
         let signMessageService = storages.keystore.signMessageService(
             names: nameService,
             explorer: explorerService,
+            gateway: gatewayService,
         )
         let toastPresenter = ToastPresenter()
         let walletConnectorPresenter = WalletConnectorPresenter()

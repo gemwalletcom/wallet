@@ -68,6 +68,10 @@ impl GemGateway {
         self.with_provider(chain, |provider| async move { provider.get_public_key(address).await }).await
     }
 
+    pub async fn get_signers(&self, chain: Chain, address: String) -> Result<Vec<String>, GatewayError> {
+        self.with_provider(chain, |provider| async move { provider.get_signers(address).await }).await
+    }
+
     pub async fn get_balance_earn(&self, chain: Chain, address: String, token_ids: Vec<String>) -> Result<Vec<AssetBalance>, GatewayError> {
         self.yielder.get_balance(chain, &address, &token_ids).await.map_err(|error| GatewayError::NetworkError { msg: error.to_string() })
     }

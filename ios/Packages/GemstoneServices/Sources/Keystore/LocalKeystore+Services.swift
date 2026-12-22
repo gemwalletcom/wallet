@@ -52,12 +52,13 @@ public extension LocalKeystore {
         )
     }
 
-    func signMessageService(names: GemNameService, explorer: GemExplorerService) -> GemSignMessageService {
+    func signMessageService(names: GemNameService, explorer: GemExplorerService, gateway: GatewayService) -> GemSignMessageService {
         GemSignMessageService(
             names: names,
             explorer: explorer,
             keystore: gemKeystore,
             password: password,
+            gateway: gateway.gateway,
         )
     }
 

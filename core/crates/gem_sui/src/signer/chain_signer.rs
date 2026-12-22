@@ -1,6 +1,6 @@
 use primitives::{ChainSigner, SignerError, SignerInput, TransactionInputType, TransactionLoadMetadata, decode_hex, stake_type::StakeType};
 
-use super::{keys::SuiSigningKey, signature::sign_personal_message};
+use super::keys::SuiSigningKey;
 
 #[derive(Default)]
 pub struct SuiChainSigner;
@@ -34,10 +34,6 @@ impl ChainSigner for SuiChainSigner {
 
     fn sign_data(&self, input: &SignerInput, private_key: &[u8]) -> Result<String, SignerError> {
         sign_from_metadata(input, private_key)
-    }
-
-    fn sign_message(&self, message: &[u8], private_key: &[u8]) -> Result<String, SignerError> {
-        sign_personal_message(message, private_key)
     }
 }
 
@@ -90,12 +86,5 @@ mod tests {
             SuiChainSigner.sign_transfer(&input, &private_key()).unwrap_err(),
             SignerError::invalid_input("Sui address needs a signer this wallet does not have")
         );
-    }
-
-    #[test]
-    fn test_sign_message_with_recovery_phrase_key() {
-        let message = b"Hello, world!";
-
-        assert_eq!(SuiChainSigner.sign_message(message, &recovery_phrase_signing_key()).unwrap(), SuiChainSigner.sign_message(message, &private_key()).unwrap());
     }
 }

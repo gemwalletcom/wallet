@@ -3,6 +3,7 @@
 import Foundation
 import class Gemstone.GemAvatarService
 import class Gemstone.GemExplorerService
+import class Gemstone.GemGateway
 import class Gemstone.GemNameService
 import class Gemstone.GemPaymentService
 import class Gemstone.GemPreferencesService
@@ -71,6 +72,7 @@ public extension GemSignMessageService {
             explorer: GemExplorerService(preferences: GemPreferencesService(store: GemPreferencesStoreMock())),
             keystore: keystore.gemKeystore,
             password: GemstoneKeystorePassword(password: keystore.keystorePassword),
+            gateway: GemGateway.mock(),
         )
     }
 }

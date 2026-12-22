@@ -34,12 +34,16 @@ pub(super) fn ml_dsa_65_public_key(signature: &str) -> Vec<u8> {
 }
 
 pub(super) fn ml_dsa_65_signs_transfer(signature: &str) -> bool {
+    let (_, digest) = transfer_message_bytes().split_once('_').unwrap();
+    ml_dsa_65_signs(&decode_hex(digest).unwrap(), signature)
+}
+
+pub(super) fn ml_dsa_65_signs(digest: &[u8], signature: &str) -> bool {
     let signature = UserSignature::from_base64(signature).unwrap();
     let (signature, public_key) = signature.as_bytes()[1..].split_at(SIGNATURE_LENGTH);
-    let (_, digest) = transfer_message_bytes().split_once('_').unwrap();
     assert_eq!(public_key.len(), PUBLIC_KEY_LENGTH);
 
-    VerifyingKey::from_bytes(public_key).unwrap().verify(&decode_hex(digest).unwrap(), &[], &Signature::from_bytes(signature).unwrap()).is_ok()
+    VerifyingKey::from_bytes(public_key).unwrap().verify(digest, &[], &Signature::from_bytes(signature).unwrap()).is_ok()
 }
 
 pub(super) fn transfer_input(signers: &[&str]) -> SignerInput {
