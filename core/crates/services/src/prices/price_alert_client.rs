@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::sync::Arc;
 use std::time::Duration;
@@ -7,7 +7,7 @@ use gem_tracing::info_with_fields;
 use localizer::LanguageLocalizer;
 use number_formatter::NumberFormatter;
 use prices::{PriceAlertNotification, PriceAlertRules};
-use primitives::{AssetId, DateTime, PriceAlert, PriceAlertType, PriceAlerts};
+use primitives::{AssetId, Chain, DateTime, PriceAlert, PriceAlertNotificationType, PriceAlertType, PriceAlerts};
 use push_notification::{GorushNotification, PushNotification};
 
 use super::repository::Repository;
@@ -33,6 +33,14 @@ impl PriceAlertClient {
     pub async fn delete_price_alerts(&self, device_id: &str, price_alerts: PriceAlerts) -> Result<usize, Box<dyn Error + Send + Sync>> {
         let ids = price_alerts.iter().map(PriceAlert::id).collect::<HashSet<_>>().into_iter().collect();
         Ok(self.repository.delete_price_alerts(device_id.to_string(), ids).await?)
+    }
+
+    pub async fn get_price_alerts_counts(&self) -> Result<HashMap<(Chain, PriceAlertNotificationType), i64>, Box<dyn Error + Send + Sync>> {
+        let mut counts = HashMap::new();
+        for (asset_id, notification_type, count) in self.repository.get_price_alerts_counts().await? {
+            *counts.entry((asset_id.chain, notification_type)).or_default() += count;
+        }
+        Ok(counts)
     }
 
     pub async fn get_devices_to_alert(&self, rules: PriceAlertRules, primary_price_max_age: Duration) -> Result<Vec<PriceAlertNotification>, Box<dyn Error + Send + Sync>> {

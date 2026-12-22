@@ -10,6 +10,7 @@ use crate::{
         associated_token::is_create_account_data,
         program_ids::{SOLANA_ASSOCIATED_TOKEN_ACCOUNT_PROGRAM_ID, SOLANA_COMPUTE_BUDGET_PROGRAM_ID, SOLANA_MEMO_PROGRAM_ID, SOLANA_SYSTEM_PROGRAM_ID, SOLANA_TOKEN_2022_PROGRAM_ID, SOLANA_TOKEN_PROGRAM_ID, system_program},
         system::{assigned_account_position, is_advance_nonce_account_data},
+        token::CLOSE_ACCOUNT_DISCRIMINANT,
     },
 };
 
@@ -141,6 +142,16 @@ fn token_transfer(transaction: &VersionedTransaction, instruction: &CompiledInst
         recipient: recipient.to_base58(),
         value: u64::from_le_bytes(data[1..9].try_into().ok()?).into(),
     })
+}
+
+pub(crate) fn opens_and_closes(transaction: &VersionedTransaction, token_account: &Pubkey) -> bool {
+    let account_keys = transaction.account_keys();
+    associated_token_owner(transaction, token_account).is_some()
+        && transaction.instructions().iter().any(|instruction| {
+            account_keys.get(instruction.program_id_index as usize).is_some_and(|program| program.to_base58() == SOLANA_TOKEN_PROGRAM_ID)
+                && instruction.data == [CLOSE_ACCOUNT_DISCRIMINANT]
+                && instruction_account(instruction, account_keys, 0) == Some(token_account)
+        })
 }
 
 fn associated_token_owner<'a>(transaction: &'a VersionedTransaction, token_account: &Pubkey) -> Option<&'a Pubkey> {

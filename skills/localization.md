@@ -16,5 +16,5 @@ Use this skill for shared localization flow and generated output locations.
 - iOS localization output lives under `ios/Packages/Localization/`: one `.xcstrings` String Catalog per table (app, InfoPlist) plus the typed accessor `Localized.swift`, all written by the generator
 - Android localization output lives under `android/ui/src/main/res/`
 - Treat generated localization outputs as generated artifacts, not hand-edited source
-- Never resolve merge conflicts in generated localization outputs by hand: rebase, keep your side of the tree, run `just localize`, and commit the regenerated files
+- Never resolve merge conflicts in generated localization outputs by hand: resolve the source conflicts first, then run `just localize` and use the regenerated files
 - Core/backend localization is separate; see [core/skills/localization.md](../core/skills/localization.md)

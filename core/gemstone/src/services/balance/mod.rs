@@ -341,7 +341,12 @@ mod tests {
             let testkit = BalanceTestkit::new(MemoryBalanceStore::with_balances(wallet.id.clone(), vec![GemAssetBalance::zero(ethereum.clone())]));
             testkit.assets.save_assets(vec![default_asset_basic(Asset::from_chain(Chain::Ethereum))]).await.unwrap();
 
-            let token = |available: u32| GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: BigUint::from(available), is_active: true });
+            let token = |available: u32| {
+                GemBalanceUpdate::mock(GemBalanceUpdateType::Token {
+                    available: BigUint::from(available),
+                    is_active: true,
+                })
+            };
             let older = testkit.next_sequence();
             let newer = testkit.next_sequence();
 
@@ -453,7 +458,10 @@ mod tests {
     fn test_a_coin_is_written_while_its_stake_is_still_loading() {
         block_on(async {
             let wallet = Wallet::mock_with_chains(&[Chain::Cosmos]);
-            let provider = Arc::new(TestAlienProvider::with_json_by_path(200, &[("/balances/", r#"{"balances":[{"denom":"uatom","amount":"1000"}],"pagination":{"next_key":null}}"#)]));
+            let provider = Arc::new(TestAlienProvider::with_json_by_path(
+                200,
+                &[("/balances/", r#"{"balances":[{"denom":"uatom","amount":"1000"}],"pagination":{"next_key":null}}"#)],
+            ));
             *provider.held_path.lock().unwrap() = Some("/delegat".to_string());
             let testkit = DiscoveryTestkit::with_provider(provider.clone(), wallet.clone());
             testkit.asset_store.save_assets(vec![default_asset_basic(Asset::from_chain(Chain::Cosmos))]).await.unwrap();
@@ -503,7 +511,10 @@ mod tests {
                 .save_assets(vec![default_asset_basic(Asset::from_chain(Chain::Ethereum)), default_asset_basic(Asset::from_chain(Chain::Cosmos))])
                 .await
                 .unwrap();
-            let update = GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: num_bigint::BigUint::ZERO, is_active: true });
+            let update = GemBalanceUpdate::mock(GemBalanceUpdateType::Token {
+                available: num_bigint::BigUint::ZERO,
+                is_active: true,
+            });
 
             testkit
                 .service

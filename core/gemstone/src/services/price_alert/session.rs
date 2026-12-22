@@ -121,7 +121,7 @@ impl GemPriceAlertSession {
         let price = self.current_price.filter(|price| *price > 0.0);
         GemPriceAlertViewState {
             prompt: self.prompt(),
-            notification_type: self.notification_type.clone(),
+            notification_type: self.notification_type,
             selected_direction: self.selected_direction.clone(),
             direction: self.direction(),
             can_confirm: !self.is_saving && self.direction().is_some(),
@@ -211,7 +211,7 @@ impl GemPriceAlertSession {
     }
 
     fn direction(&self) -> Option<PriceAlertDirection> {
-        rules::alert_direction(self.notification_type.clone(), self.input, self.current_price, self.selected_direction.clone())
+        rules::alert_direction(self.notification_type, self.input, self.current_price, self.selected_direction.clone())
     }
 }
 

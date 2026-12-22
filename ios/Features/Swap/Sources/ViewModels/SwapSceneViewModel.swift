@@ -214,8 +214,8 @@ public final class SwapSceneViewModel {
 extension SwapSceneViewModel {
     func suggestPair() async {
         guard
-            pairSelectorModel.toAssetId == nil,
-            let pair = await service.suggestPair(payAssetId: pairSelectorModel.fromAssetId)?.map()
+            pairSelectorModel.fromAssetId == nil || pairSelectorModel.toAssetId == nil,
+            let pair = await service.suggestPair(payAssetId: pairSelectorModel.fromAssetId, receiveAssetId: pairSelectorModel.toAssetId)?.map()
         else { return }
         pairSelectorModel = pair
     }

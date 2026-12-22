@@ -19,6 +19,7 @@ pub(crate) enum FailureReason {
     ResponseDecode,
     InvalidRpcBatch,
     RequestError,
+    Slow,
 }
 
 impl FailureReason {

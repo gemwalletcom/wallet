@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use async_trait::async_trait;
-use primitives::{Chain, ChainAddress, Device, WalletId, WalletSource, WalletSubscription, WalletSubscriptionChains};
-use storage::{Database, DatabaseError, DeviceRecord, DevicesRepository, FiatRepository, NewWallet, NftRepository, PriceAlertsRepository, RewardsRepository, TransactionsRepository, WalletRecord, WalletsRepository};
+use primitives::{Chain, ChainAddress, Device, WalletSource, WalletSubscription, WalletSubscriptionChains};
+use storage::{Database, DatabaseError, DeviceRecord, DevicesRepository, FiatRepository, NewWallet, NftRepository, PriceAlertsRepository, TransactionsRepository, WalletRecord, WalletsRepository};
 
 use super::DeviceWalletLookup;
 use super::admin_device::AdminWalletOverview;
@@ -21,7 +21,7 @@ pub(crate) trait Repository: Send + Sync {
     async fn get_device_subscriptions(&self, device_id: String) -> Result<Vec<(WalletRecord, ChainAddress)>, DatabaseError>;
     async fn get_wallet_subscriptions(&self, device_row_id: i32, wallet_id: i32) -> Result<Vec<ChainAddress>, DatabaseError>;
     async fn get_device_wallet_subscriptions(&self, device_id: String, wallet_id: String) -> Result<(WalletRecord, Vec<ChainAddress>), DatabaseError>;
-    async fn get_wallet_overviews(&self, device_row_id: i32) -> Result<Vec<AdminWalletOverview>, DatabaseError>;
+    async fn get_wallet_overviews(&self, device_row_id: i32) -> Result<Vec<(WalletRecord, AdminWalletOverview)>, DatabaseError>;
     async fn add_subscriptions(&self, device_row_id: i32, wallet_subscriptions: Vec<WalletSubscription>) -> Result<usize, DatabaseError>;
     async fn delete_subscriptions(&self, device_row_id: i32, subscriptions: Vec<WalletSubscriptionChains>) -> Result<usize, DatabaseError>;
 }
@@ -115,16 +115,14 @@ impl Repository for PostgresRepository {
             .await
     }
 
-    async fn get_wallet_overviews(&self, device_row_id: i32) -> Result<Vec<AdminWalletOverview>, DatabaseError> {
+    async fn get_wallet_overviews(&self, device_row_id: i32) -> Result<Vec<(WalletRecord, AdminWalletOverview)>, DatabaseError> {
         self.database
             .run(move |client| {
                 let rows = client.get_subscriptions(device_row_id)?;
                 rows.into_iter()
                     .fold(BTreeMap::<String, WalletOverviewBuilder>::new(), |mut wallets, (wallet, subscription)| {
                         let entry = wallets.entry(wallet.wallet_id.id()).or_insert_with(|| WalletOverviewBuilder {
-                            wallet_id: wallet.id,
-                            identifier: wallet.wallet_id,
-                            source: wallet.source,
+                            record: wallet,
                             addresses: BTreeSet::new(),
                             chains: BTreeSet::new(),
                             subscription_count: 0,
@@ -138,16 +136,16 @@ impl Repository for PostgresRepository {
                     .map(|wallet| {
                         let chains = wallet.chains.into_iter().collect::<Vec<_>>();
                         let addresses = wallet.addresses.into_iter().collect::<Vec<_>>();
-                        Ok(AdminWalletOverview {
+                        let overview = AdminWalletOverview {
                             transaction_count: client.get_transactions_count_by_addresses(addresses.clone(), chains.iter().map(|chain| chain.as_ref().to_string()).collect())?,
-                            fiat_transaction_count: client.get_fiat_transactions_count_by_device_and_wallet_id(device_row_id, wallet.wallet_id)?,
+                            fiat_transaction_count: client.get_fiat_transactions_count_by_device_and_wallet_id(device_row_id, wallet.record.id)?,
                             nft_count: client.get_nft_assets_count_by_addresses(addresses, chains.clone())?,
                             chains,
-                            id: wallet.identifier,
-                            source: wallet.source,
-                            username: client.get_username_by_wallet_id(wallet.wallet_id)?,
+                            id: wallet.record.wallet_id.clone(),
+                            source: wallet.record.source.clone(),
                             subscription_count: wallet.subscription_count,
-                        })
+                        };
+                        Ok((wallet.record, overview))
                     })
                     .collect()
             })
@@ -205,9 +203,7 @@ impl Repository for PostgresRepository {
 }
 
 struct WalletOverviewBuilder {
-    wallet_id: i32,
-    identifier: WalletId,
-    source: WalletSource,
+    record: WalletRecord,
     addresses: BTreeSet<String>,
     chains: BTreeSet<Chain>,
     subscription_count: usize,

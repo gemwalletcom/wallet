@@ -23,16 +23,8 @@ pub fn portfolio_asset(data: &AssetData) -> PortfolioAsset {
 pub fn converted_portfolio(portfolio: PortfolioAssets, rate: f64) -> GemPortfolioValues {
     GemPortfolioValues {
         values: converted_values(portfolio.values, rate),
-        all_time_high: portfolio.all_time_high.map(|value| converted_percentage(value, rate)),
-        all_time_low: portfolio.all_time_low.map(|value| converted_percentage(value, rate)),
-    }
-}
-
-fn converted_percentage(value: ChartValuePercentage, rate: f64) -> ChartValuePercentage {
-    ChartValuePercentage {
-        date: value.date,
-        value: (value.value as f64 * rate) as f32,
-        percentage: value.percentage,
+        all_time_high: portfolio.all_time_high.map(|value| value.with_rate(rate)),
+        all_time_low: portfolio.all_time_low.map(|value| value.with_rate(rate)),
     }
 }
 
@@ -87,9 +79,9 @@ pub fn statistic_rows(statistics: Vec<PortfolioStatistic>, currency: Currency) -
 fn all_time_row(title: GemListRowTitle, value: ChartValuePercentage, currency: Currency) -> GemListRow {
     GemListRow::AllTime {
         title,
-        value: GemFormattedNumber::currency(value.value as f64, currency, GemCurrencyStyle::Currency),
+        value: GemFormattedNumber::currency(value.value, currency, GemCurrencyStyle::Currency),
         date: value.date,
-        change: GemFormattedNumber::percentage(value.percentage as f64, GemPercentageStyle::Signed),
+        change: GemFormattedNumber::percentage(value.percentage, GemPercentageStyle::Signed),
     }
 }
 

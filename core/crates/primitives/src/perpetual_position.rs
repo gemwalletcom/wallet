@@ -48,5 +48,5 @@ pub struct PerpetualPosition {
     pub take_profit: Option<PerpetualTriggerOrder>,
     pub stop_loss: Option<PerpetualTriggerOrder>,
     pub pnl: f64,
-    pub funding: Option<f32>,
+    pub funding: Option<f64>,
 }

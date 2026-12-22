@@ -224,7 +224,7 @@ class PortfolioViewModelTest {
     @Test
     fun `exposes all time statistics from portfolio`() = runTest(testDispatcher) {
         val values = listOf(1.0, 2.0).mapIndexed { index, value -> ChartDateValue(date = TimeUnit.SECONDS.toMillis(index + 1L), value = value) }
-        val allTimeHigh = ChartValuePercentage(date = 1L, value = 99f, percentage = 5f).toGem()
+        val allTimeHigh = ChartValuePercentage(date = 1L, value = 99.0, percentage = 5.0).toGem()
         stubPortfolio(
             PortfolioType.Wallet,
             ChartPeriod.All,

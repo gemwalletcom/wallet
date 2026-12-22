@@ -62,18 +62,17 @@ impl GemSwapService {
         self.quote_within(request, provider, Duration::from_millis(close_ms)).await
     }
 
-    pub async fn suggest_pair(&self, wallet: Wallet, pay_asset_id: Option<AssetId>) -> Result<Option<GemSwapPairSuggestion>, GemServiceError> {
+    pub async fn suggest_pair(&self, wallet: Wallet, pay_asset_id: Option<AssetId>, receive_asset_id: Option<AssetId>) -> Result<Option<GemSwapPairSuggestion>, GemServiceError> {
         let pay_asset_id = match pay_asset_id {
-            Some(asset_id) => asset_id,
-            None => match self.store.get_asset_ids(wallet.id.clone(), rules::pay_candidate_filters(), rules::CANDIDATES_LIMIT).await?.into_iter().next() {
-                Some(asset_id) => asset_id,
-                None => return Ok(None),
-            },
+            Some(asset_id) => Some(asset_id),
+            None => self.suggest_pay_asset(&wallet, receive_asset_id.as_ref()).await?,
         };
-        Ok(Some(GemSwapPairSuggestion {
-            receive_asset_id: self.suggest_receive_asset(&wallet, &pay_asset_id).await?,
-            pay_asset_id,
-        }))
+        let Some(pay_asset_id) = pay_asset_id else { return Ok(None) };
+        let receive_asset_id = match receive_asset_id {
+            Some(asset_id) => Some(asset_id),
+            None => self.suggest_receive_asset(&wallet, &pay_asset_id).await?,
+        };
+        Ok(Some(GemSwapPairSuggestion { pay_asset_id, receive_asset_id }))
     }
 
     pub async fn build_transfer(&self, wallet: &Wallet, quote: &Quote, assets: (Asset, Asset), data: QuoteDataInput) -> Result<GemTransferData, SwapperError> {
@@ -150,6 +149,14 @@ impl GemSwapService {
         Ok((permit_single, message))
     }
 
+    async fn suggest_pay_asset(&self, wallet: &Wallet, receive_asset_id: Option<&AssetId>) -> Result<Option<AssetId>, GemServiceError> {
+        let Some(receive_asset_id) = receive_asset_id else {
+            return Ok(self.store.get_asset_ids(wallet.id.clone(), rules::pay_candidate_filters(), rules::CANDIDATES_LIMIT).await?.into_iter().next());
+        };
+        let candidates = self.store.get_asset_ids(wallet.id.clone(), GemAssetAction::SwapPay.filters(), rules::CANDIDATES_LIMIT).await?;
+        Ok(rules::spendable_pay_asset(&candidates, receive_asset_id, |asset_id| self.supported_assets(asset_id.clone())))
+    }
+
     async fn suggest_receive_asset(&self, wallet: &Wallet, pay_asset_id: &AssetId) -> Result<Option<AssetId>, GemServiceError> {
         let supported = rules::assets_in_wallet(self.supported_assets(pay_asset_id.clone()), wallet);
         let pairs = self.store.get_swap_pairs(wallet.id.clone()).await?;
@@ -212,7 +219,7 @@ mod tests {
             let store = Arc::new(MemorySwapStore::default());
             let wallet = Wallet::mock_with_chains(&[Chain::Ethereum, Chain::Solana]);
 
-            assert_eq!(GemSwapService::mock(store).suggest_pair(wallet, None).await.unwrap(), None);
+            assert_eq!(GemSwapService::mock(store).suggest_pair(wallet, None, None).await.unwrap(), None);
         });
     }
 
@@ -224,11 +231,26 @@ mod tests {
             let service = GemSwapService::mock(store);
             let wallet = Wallet::mock_with_chains(&[Chain::Ethereum, Chain::Solana]);
 
-            let stored = service.suggest_pair(wallet.clone(), None).await.unwrap().unwrap();
-            let named = service.suggest_pair(wallet, Some(Chain::Ethereum.as_asset_id())).await.unwrap().unwrap();
+            let stored = service.suggest_pair(wallet.clone(), None, None).await.unwrap().unwrap();
+            let named = service.suggest_pair(wallet, Some(Chain::Ethereum.as_asset_id()), None).await.unwrap().unwrap();
 
             assert_eq!(stored.pay_asset_id, Chain::Solana.as_asset_id());
             assert_eq!(named.pay_asset_id, Chain::Ethereum.as_asset_id());
+        });
+    }
+
+    #[test]
+    fn test_a_named_receive_asset_is_kept_and_the_pay_side_is_one_the_wallet_can_spend() {
+        block_on(async {
+            let store = Arc::new(MemorySwapStore::default());
+            let tron = Chain::Tron.as_asset_id();
+            *store.asset_ids.lock().unwrap() = vec![tron.clone(), Chain::Ethereum.as_asset_id()];
+            let wallet = Wallet::mock_with_chains(&[Chain::Ethereum, Chain::Tron]);
+
+            let pair = GemSwapService::mock(store).suggest_pair(wallet, None, Some(tron.clone())).await.unwrap().unwrap();
+
+            assert_eq!(pair.pay_asset_id, Chain::Ethereum.as_asset_id());
+            assert_eq!(pair.receive_asset_id, Some(tron));
         });
     }
 
@@ -239,7 +261,7 @@ mod tests {
             *store.asset_ids.lock().unwrap() = vec![Chain::Solana.as_asset_id()];
             let wallet = Wallet::mock_with_chains(&[Chain::Ethereum, Chain::Solana]);
 
-            let _ = GemSwapService::mock(store.clone()).suggest_pair(wallet, None).await.unwrap();
+            let _ = GemSwapService::mock(store.clone()).suggest_pair(wallet, None, None).await.unwrap();
 
             let limits = store.limits.lock().unwrap().clone();
             assert!(!limits.is_empty(), "a suggestion reads the store");
@@ -257,7 +279,7 @@ mod tests {
             *store.recent_asset_ids.lock().unwrap() = vec![Chain::Bitcoin.as_asset_id()];
 
             let wallet = Wallet::mock_with_chains(&[Chain::Ethereum, Chain::Solana]);
-            let suggestion = GemSwapService::mock(store).suggest_pair(wallet, Some(Chain::Ethereum.as_asset_id())).await.unwrap().unwrap();
+            let suggestion = GemSwapService::mock(store).suggest_pair(wallet, Some(Chain::Ethereum.as_asset_id()), None).await.unwrap().unwrap();
 
             assert_eq!(suggestion.receive_asset_id, Some(Chain::Solana.as_asset_id()));
         });
@@ -270,7 +292,7 @@ mod tests {
             *store.recent_asset_ids.lock().unwrap() = vec![Chain::Ethereum.as_asset_id(), Chain::Bitcoin.as_asset_id(), Chain::Solana.as_asset_id()];
 
             let wallet = Wallet::mock_with_chains(&[Chain::Ethereum, Chain::Solana]);
-            let suggestion = GemSwapService::mock(store).suggest_pair(wallet, Some(Chain::Ethereum.as_asset_id())).await.unwrap().unwrap();
+            let suggestion = GemSwapService::mock(store).suggest_pair(wallet, Some(Chain::Ethereum.as_asset_id()), None).await.unwrap().unwrap();
 
             assert_eq!(
                 suggestion.receive_asset_id,
@@ -293,7 +315,7 @@ mod tests {
             *store.asset_ids.lock().unwrap() = vec![usdt_smartchain];
 
             let wallet = Wallet::mock_with_chains(&[Chain::Bitcoin]);
-            let suggestion = GemSwapService::mock(store).suggest_pair(wallet, Some(Chain::Bitcoin.as_asset_id())).await.unwrap().unwrap();
+            let suggestion = GemSwapService::mock(store).suggest_pair(wallet, Some(Chain::Bitcoin.as_asset_id()), None).await.unwrap().unwrap();
 
             assert_eq!(suggestion.pay_asset_id, Chain::Bitcoin.as_asset_id());
             assert_eq!(suggestion.receive_asset_id, None);
@@ -308,7 +330,7 @@ mod tests {
             let store_ref = store.clone();
 
             let wallet = Wallet::mock_with_chains(&[Chain::Ethereum, Chain::Solana]);
-            let suggestion = GemSwapService::mock(store).suggest_pair(wallet, Some(Chain::Ethereum.as_asset_id())).await.unwrap().unwrap();
+            let suggestion = GemSwapService::mock(store).suggest_pair(wallet, Some(Chain::Ethereum.as_asset_id()), None).await.unwrap().unwrap();
 
             assert_eq!(suggestion.receive_asset_id, Some(Chain::Solana.as_asset_id()));
             let filters = store_ref.asset_requests.lock().unwrap().first().cloned().unwrap();
@@ -327,7 +349,7 @@ mod tests {
             *store.asset_ids.lock().unwrap() = vec![Chain::Ethereum.as_asset_id()];
             let wallet = Wallet::mock_with_chains(&[Chain::Ethereum, Chain::Solana]);
 
-            let _ = GemSwapService::mock(store.clone()).suggest_pair(wallet, None).await.unwrap();
+            let _ = GemSwapService::mock(store.clone()).suggest_pair(wallet, None, None).await.unwrap();
 
             let action = GemAssetAction::SwapReceive;
             let asset_requests = store.asset_requests.lock().unwrap().clone();

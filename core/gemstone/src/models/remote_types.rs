@@ -286,7 +286,6 @@ pub enum FiatProviderName {
     Paybis,
     Flashnet,
     Fonbnk,
-    Topper,
 }
 
 #[uniffi::remote(Enum)]
@@ -1066,8 +1065,8 @@ pub struct ChartDateValue {
 #[uniffi::remote(Record)]
 pub struct ChartValuePercentage {
     pub date: DateTimeUtc,
-    pub value: f32,
-    pub percentage: f32,
+    pub value: f64,
+    pub percentage: f64,
 }
 
 #[uniffi::remote(Record)]
@@ -1462,7 +1461,7 @@ pub struct PerpetualPosition {
     pub take_profit: Option<PerpetualTriggerOrder>,
     pub stop_loss: Option<PerpetualTriggerOrder>,
     pub pnl: f64,
-    pub funding: Option<f32>,
+    pub funding: Option<f64>,
 }
 
 #[uniffi::remote(Record)]

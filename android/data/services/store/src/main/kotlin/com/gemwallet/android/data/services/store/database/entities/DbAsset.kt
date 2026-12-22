@@ -202,12 +202,12 @@ fun AssetMarket.toRecord(assetId: AssetId) = DbAssetMarket(
     circulatingSupply = circulatingSupply,
     totalSupply = totalSupply,
     maxSupply = maxSupply,
-    allTimeHigh = allTimeHighValue?.value?.toDouble(),
+    allTimeHigh = allTimeHighValue?.value,
     allTimeHighDate = allTimeHighValue?.date,
-    allTimeHighChangePercentage = allTimeHighValue?.percentage?.toDouble(),
-    allTimeLow = allTimeLowValue?.value?.toDouble(),
+    allTimeHighChangePercentage = allTimeHighValue?.percentage,
+    allTimeLow = allTimeLowValue?.value,
     allTimeLowDate = allTimeLowValue?.date,
-    allTimeLowChangePercentage = allTimeLowValue?.percentage?.toDouble(),
+    allTimeLowChangePercentage = allTimeLowValue?.percentage,
 )
 
 fun DbAssetMarket.toDTO() = AssetMarket(
@@ -220,16 +220,16 @@ fun DbAssetMarket.toDTO() = AssetMarket(
     maxSupply = maxSupply,
     allTimeHighValue = allTimeHigh?.let {
         ChartValuePercentage(
-            value = it.toFloat(),
+            value = it,
             date = allTimeHighDate ?: 0L,
-            percentage = allTimeHighChangePercentage?.toFloat() ?: 0F,
+            percentage = allTimeHighChangePercentage ?: 0.0,
         )
     },
     allTimeLowValue = allTimeLow?.let {
         ChartValuePercentage(
-            value = it.toFloat(),
+            value = it,
             date = allTimeLowDate ?: 0L,
-            percentage = allTimeLowChangePercentage?.toFloat() ?: 0F,
+            percentage = allTimeLowChangePercentage ?: 0.0,
         )
     },
 )

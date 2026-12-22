@@ -56,7 +56,7 @@ pub use bridgers::BridgersScan;
 mod swaps_xyz;
 pub use swaps_xyz::SwapsXyzScan;
 pub mod hypercore;
-pub use hypercore::{FlowScan, HyperliquidExplorer, HypurrScan};
+pub use hypercore::{Hydromancer, HyperliquidExplorer, HypurrScan};
 pub mod tempo;
 pub use tempo::TempoExplorer;
 pub mod metadata;

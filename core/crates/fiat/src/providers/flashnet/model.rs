@@ -75,6 +75,12 @@ pub struct FlashnetWebhookData {
     pub id: String,
     pub status: Option<String>,
     pub destination: Option<FlashnetDestination>,
+    pub error: Option<FlashnetError>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct FlashnetError {
+    pub code: Option<String>,
 }
 
 impl FlashnetWebhookData {
@@ -85,6 +91,7 @@ impl FlashnetWebhookData {
             id: self.id,
             status,
             destination: self.destination,
+            error_code: self.error.and_then(|error| error.code),
         })
     }
 }
@@ -95,6 +102,7 @@ pub struct FlashnetOrder {
     pub id: String,
     pub status: String,
     pub destination: Option<FlashnetDestination>,
+    pub error_code: Option<String>,
 }
 
 impl FlashnetOrder {

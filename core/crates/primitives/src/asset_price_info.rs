@@ -54,13 +54,13 @@ impl AssetPriceInfo {
             all_time_low_change_percentage: atl_percentage,
             all_time_high_value: self.market.all_time_high.zip(self.market.all_time_high_date).map(|(value, date)| ChartValuePercentage {
                 date,
-                value: (value * rate) as f32,
-                percentage: ath_percentage.unwrap_or_default() as f32,
+                value: value * rate,
+                percentage: ath_percentage.unwrap_or_default(),
             }),
             all_time_low_value: self.market.all_time_low.zip(self.market.all_time_low_date).map(|(value, date)| ChartValuePercentage {
                 date,
-                value: (value * rate) as f32,
-                percentage: atl_percentage.unwrap_or_default() as f32,
+                value: value * rate,
+                percentage: atl_percentage.unwrap_or_default(),
             }),
         }
     }

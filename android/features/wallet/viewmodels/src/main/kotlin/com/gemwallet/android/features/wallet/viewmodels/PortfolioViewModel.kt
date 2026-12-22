@@ -89,7 +89,7 @@ class PortfolioViewModel internal constructor(
         .map { it.showsChartTypePicker }
         .stateIn(viewModelScope, SharingStarted.Eagerly, viewState.value.showsChartTypePicker)
 
-    val refreshIntervalMillis = observeRefreshInterval.refreshIntervalMillis(GemRefreshKind.CHART)
+    val refreshIntervalMillis = observeRefreshInterval.refreshIntervalMillis(GemRefreshKind.Chart)
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
     init {

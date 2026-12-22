@@ -6,7 +6,6 @@ import enum Gemstone.AutocloseValidation
 import enum Gemstone.DelegationState
 import enum Gemstone.FeeOption
 import enum Gemstone.GemAcceptTermsItem
-import enum Gemstone.GemAcquireAssetFlow
 import enum Gemstone.GemAcquireOption
 import enum Gemstone.GemAmountError
 import enum Gemstone.GemAmountSymbol
@@ -106,6 +105,7 @@ public extension FeeOption {
     var title: String {
         switch self {
         case .tokenAccountCreation: Localized.Banner.AccountActivation.title
+        case .reserve: Localized.Asset.Balances.reserved
         }
     }
 }
@@ -1125,17 +1125,8 @@ public extension GemInfoAction {
         switch self {
         case .learnMore: Localized.Common.learnMore
         case let .buy(symbol): Localized.Asset.buyAsset(symbol)
-        case let .acquire(asset, acquire): acquire.flow.actionTitle(symbol: asset.symbol)
+        case let .acquire(asset, _): Localized.Asset.getAsset(asset.symbol)
         case .continue: Localized.Common.continue
-        }
-    }
-}
-
-public extension GemAcquireAssetFlow {
-    func actionTitle(symbol: String) -> String {
-        switch self {
-        case .options: Localized.Asset.getAsset(symbol)
-        case .fiat: Localized.Asset.buyAsset(symbol)
         }
     }
 }

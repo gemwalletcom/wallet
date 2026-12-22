@@ -20,19 +20,13 @@ fn account_objects_to_balances(objects: &AccountObjects, address: &str, chain: C
         .as_ref()
         .unwrap_or(&Vec::new())
         .iter()
-        .filter_map(|obj| {
-            if obj.high_limit.currency.len() <= 3 {
-                return None;
-            }
-            let (issuer, value) = if obj.low_limit.issuer == address {
-                (&obj.high_limit.issuer, obj.balance.value.clone())
-            } else if obj.high_limit.issuer == address {
-                (&obj.low_limit.issuer, -obj.balance.value.clone())
-            } else {
-                return None;
-            };
-
-            Some(AssetBalance::new_with_active(AssetId::from_token(chain, issuer), Balance::coin_balance(value.to_biguint().unwrap_or_default()), true))
+        .filter_map(|object| {
+            let line = object.trust_line(address)?;
+            Some(AssetBalance::new_with_active(
+                AssetId::from_token(chain, line.issuer),
+                Balance::coin_balance(line.balance.to_biguint().unwrap_or_default()),
+                true,
+            ))
         })
         .collect()
 }

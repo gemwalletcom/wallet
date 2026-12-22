@@ -23,7 +23,6 @@ import uniffi.gemstone.GemAssetDiscoveryService
 import uniffi.gemstone.GemBalanceService
 import uniffi.gemstone.GemBannerService
 import uniffi.gemstone.GemDeviceApiClient
-import uniffi.gemstone.GemNftService
 import uniffi.gemstone.GemPreferencesService
 import uniffi.gemstone.GemTransactionsService
 import uniffi.gemstone.GemWalletHomeService
@@ -81,7 +80,6 @@ object AssetModule {
     fun provideGemWalletHomeService(
         balanceService: GemBalanceService,
         discoveryService: GemAssetDiscoveryService,
-        nftService: GemNftService,
         bannerService: GemBannerService,
         walletPreferencesService: GemWalletPreferencesService,
         preferencesService: GemPreferencesService,
@@ -89,7 +87,6 @@ object AssetModule {
     ): GemWalletHomeServiceInterface = GemWalletHomeService(
         balanceService,
         discoveryService,
-        nftService,
         bannerService,
         walletPreferencesService,
         preferencesService,

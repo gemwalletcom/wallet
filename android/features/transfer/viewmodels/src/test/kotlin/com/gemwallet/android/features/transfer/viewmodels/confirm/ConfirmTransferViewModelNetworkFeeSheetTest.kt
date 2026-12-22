@@ -33,7 +33,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import uniffi.gemstone.GemAcquireAsset
-import uniffi.gemstone.GemAcquireAssetFlow
 import uniffi.gemstone.GemConfirmException
 import uniffi.gemstone.GemConfirmLoad
 import uniffi.gemstone.GemConfirmPhase
@@ -136,7 +135,7 @@ class ConfirmTransferViewModelNetworkFeeSheetTest {
         viewModel.showErrorSheet(requireNotNull(error.sheet))
         assertTrue(viewModel.presentedErrorSheet.value?.sheet?.action is GemInfoAction.Acquire)
 
-        val acquire = GemAcquireAsset(GemAcquireAssetFlow.FIAT, emptyList(), 10, GemSwapPairSelection(payAssetId = payAsset.id.toIdentifier(), receiveAssetId = asset.id.toIdentifier()))
+        val acquire = GemAcquireAsset(emptyList(), 10, GemSwapPairSelection(payAssetId = payAsset.id.toIdentifier(), receiveAssetId = asset.id.toIdentifier()))
         viewModel.acquire(asset, acquire)
         assertEquals(AcquireAssetRequest(asset = asset, acquire = acquire), viewModel.acquireRequest.value)
         assertEquals(payAsset.id, viewModel.acquireRequest.value?.swapPayAssetId)

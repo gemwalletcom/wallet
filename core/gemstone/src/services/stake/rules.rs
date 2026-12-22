@@ -7,11 +7,11 @@ use crate::services::collections::{stale, unique};
 use gem_crypto::random;
 use num_bigint::{BigInt, BigUint};
 use primitives::Platform;
+use primitives::chain_config::RewardsClaim;
 use primitives::{
     AddressFormatStyle, AddressFormatter, AddressType, Asset, BlockExplorerLink, Chain, Currency, Delegation, DelegationBase, DelegationState, DelegationValidator, RedelegateData, Resource, StakeChain, StakeType, VerificationStatus,
     WalletType,
 };
-use primitives::chain_config::RewardsClaim;
 use primitives::{AddressName, DateTime, OptionStringExt};
 
 use super::model::{
@@ -1591,11 +1591,7 @@ mod tests {
         };
 
         assert_eq!(actions(Chain::Cosmos, vec![DelegationValidator::mock()], rewarded.clone()), vec![(Stake, "region"), (ClaimRewards, "open")]);
-        assert_eq!(
-            actions(Chain::Cosmos, vec![], rewarded.clone()),
-            vec![(Stake, "disabled"), (ClaimRewards, "open")],
-            "nothing to stake with stays disabled"
-        );
+        assert_eq!(actions(Chain::Cosmos, vec![], rewarded.clone()), vec![(Stake, "disabled"), (ClaimRewards, "open")], "nothing to stake with stays disabled");
         assert_eq!(
             actions(Chain::Tron, vec![DelegationValidator::mock()], frozen),
             vec![(Stake, "region"), (Freeze, "open"), (Unfreeze, "open"), (ClaimRewards, "open")]
@@ -1613,8 +1609,7 @@ mod tests {
         let rewards = BigUint::from(20u32);
         let claimed_validators = |transfer: &GemTransferData| {
             let TransactionInputType::Stake {
-                stake_type: StakeType::Rewards(validators),
-                ..
+                stake_type: StakeType::Rewards(validators), ..
             } = &transfer.input_type
             else {
                 panic!("expected a rewards claim");

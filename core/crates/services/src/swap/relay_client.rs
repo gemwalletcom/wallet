@@ -16,7 +16,11 @@ impl RelayProxyClient {
         }
     }
 
-    pub async fn quote(&self, body: serde_json::Value) -> Result<gem_client::Response, Box<dyn Error + Send + Sync>> {
+    pub async fn quote_v2(&self, body: serde_json::Value) -> Result<gem_client::Response, Box<dyn Error + Send + Sync>> {
         Ok(self.client.post("/quote/v2", &body).await?)
+    }
+
+    pub async fn quote_v3(&self, body: serde_json::Value) -> Result<gem_client::Response, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.post("/quote/v3", &body).await?)
     }
 }

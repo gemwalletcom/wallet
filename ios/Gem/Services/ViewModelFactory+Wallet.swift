@@ -102,7 +102,6 @@ public extension ViewModelFactory {
         GemWalletHomeService(
             balances: balanceService,
             discovery: assetDiscoveryService,
-            nft: nftService,
             banners: bannerService,
             walletPreferences: walletPreferencesService,
             preferences: preferencesService,

@@ -1,15 +1,15 @@
 use std::time::Duration;
 
 use http_server::HttpMetrics;
-use metrics::{Family, Histogram, LabelEncoder, LabelSet, MetricsRegistry, exponential_buckets};
-use primitives::{ScanOutcome, ScanProvider, ScanType};
-use security::TransactionScanProviders;
+use metrics::{Counter, Family, Histogram, LabelEncoder, LabelSet, MetricsRegistry, exponential_buckets};
+use primitives::{Chain, PriceAlert, PriceAlertNotificationType, ScanOutcome, ScanProvider, ScanType};
 use services::security::ScanMetrics;
 
 const METRICS_PREFIX: &str = "api";
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 struct ScanLabels {
+    chain: Chain,
     provider: String,
     kind: &'static str,
     outcome: &'static str,
@@ -17,41 +17,59 @@ struct ScanLabels {
 
 impl LabelSet for ScanLabels {
     fn encode(&self, encoder: &mut LabelEncoder<'_>) {
+        encoder.add("chain", self.chain.as_ref());
         encoder.add("provider", &self.provider);
         encoder.add("kind", self.kind);
         encoder.add("outcome", self.outcome);
     }
 }
 
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
+struct PriceAlertLabels {
+    chain: Chain,
+    notification_type: PriceAlertNotificationType,
+}
+
+impl LabelSet for PriceAlertLabels {
+    fn encode(&self, encoder: &mut LabelEncoder<'_>) {
+        encoder.add("chain", self.chain.as_ref());
+        encoder.add("type", self.notification_type.as_ref());
+    }
+}
+
 pub struct Metrics {
     registry: MetricsRegistry,
     scan_latency: Family<ScanLabels, Histogram>,
+    price_alerts_enabled: Family<PriceAlertLabels, Counter>,
     http: HttpMetrics,
 }
 
 impl Metrics {
-    pub fn new(providers: &TransactionScanProviders) -> Self {
+    pub fn new() -> Self {
         let scan_latency = Family::<ScanLabels, Histogram>::new_with_constructor(|| Histogram::new(exponential_buckets(10.0, 2.0, 12)));
-        for (provider, kind) in providers
-            .addresses
-            .iter()
-            .map(|provider| (provider.provider(), ScanType::Address))
-            .chain(providers.poisoning.iter().map(|provider| (provider.provider(), ScanType::AddressPoisoning)))
-            .chain(providers.websites.iter().map(|provider| (provider.provider(), ScanType::Website)))
-        {
-            for outcome in ScanOutcome::all() {
-                scan_latency.get_or_create(&ScanLabels {
-                    provider: provider.as_ref().to_string(),
-                    kind: kind.into(),
-                    outcome: outcome.into(),
-                });
-            }
-        }
         let mut registry = MetricsRegistry::with_prefix(METRICS_PREFIX);
         registry.register("security_scan_latency_milliseconds", "Security provider request latency", scan_latency.clone());
+        let price_alerts_enabled = Family::<PriceAlertLabels, Counter>::default();
+        registry.register("price_alerts_enabled", "Price alerts users enabled", price_alerts_enabled.clone());
         let http = HttpMetrics::new();
         http.register(&mut registry);
-        Self { registry, scan_latency, http }
+        Self {
+            registry,
+            scan_latency,
+            price_alerts_enabled,
+            http,
+        }
+    }
+
+    pub fn record_price_alerts_enabled(&self, alerts: &[PriceAlert]) {
+        for alert in alerts {
+            self.price_alerts_enabled
+                .get_or_create(&PriceAlertLabels {
+                    chain: alert.asset_id.chain,
+                    notification_type: alert.notification_type(),
+                })
+                .inc();
+        }
     }
 
     pub fn http(&self) -> &HttpMetrics {
@@ -64,9 +82,10 @@ impl Metrics {
 }
 
 impl ScanMetrics for Metrics {
-    fn record_scan(&self, provider: ScanProvider, scan_type: ScanType, outcome: ScanOutcome, latency: Duration) {
+    fn record_scan(&self, chain: Chain, provider: ScanProvider, scan_type: ScanType, outcome: ScanOutcome, latency: Duration) {
         self.scan_latency
             .get_or_create(&ScanLabels {
+                chain,
                 provider: provider.as_ref().to_string(),
                 kind: scan_type.into(),
                 outcome: outcome.into(),
@@ -78,18 +97,15 @@ impl ScanMetrics for Metrics {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use primitives::PriceAlertDirection;
 
     #[test]
     fn test_metrics_provider_outcomes() {
-        let metrics = Metrics::new(&TransactionScanProviders {
-            addresses: vec![],
-            poisoning: vec![],
-            websites: vec![],
-        });
-        metrics.record_scan(ScanProvider::HashDit, ScanType::Address, ScanOutcome::Clean, Duration::from_millis(125));
-        metrics.record_scan(ScanProvider::HashDit, ScanType::Address, ScanOutcome::Malicious, Duration::from_secs(2));
-        metrics.record_scan(ScanProvider::HashDit, ScanType::Website, ScanOutcome::Error, Duration::from_millis(62500));
-        metrics.record_scan(ScanProvider::GoPlus, ScanType::Address, ScanOutcome::Clean, Duration::from_millis(5));
+        let metrics = Metrics::new();
+        metrics.record_scan(Chain::Ethereum, ScanProvider::HashDit, ScanType::Address, ScanOutcome::Clean, Duration::from_millis(125));
+        metrics.record_scan(Chain::Ethereum, ScanProvider::HashDit, ScanType::Address, ScanOutcome::Malicious, Duration::from_secs(2));
+        metrics.record_scan(Chain::Ethereum, ScanProvider::HashDit, ScanType::Website, ScanOutcome::Error, Duration::from_millis(62500));
+        metrics.record_scan(Chain::Ethereum, ScanProvider::GoPlus, ScanType::Address, ScanOutcome::Clean, Duration::from_millis(5));
         let body = metrics.encode();
         let mut samples: Vec<_> = body
             .lines()
@@ -99,15 +115,29 @@ mod tests {
         assert_eq!(
             samples,
             vec![
-                "api_security_scan_latency_milliseconds_count{provider=\"goplus\",kind=\"address\",outcome=\"clean\"} 1",
-                "api_security_scan_latency_milliseconds_count{provider=\"hashdit\",kind=\"address\",outcome=\"clean\"} 1",
-                "api_security_scan_latency_milliseconds_count{provider=\"hashdit\",kind=\"address\",outcome=\"malicious\"} 1",
-                "api_security_scan_latency_milliseconds_count{provider=\"hashdit\",kind=\"website\",outcome=\"error\"} 1",
-                "api_security_scan_latency_milliseconds_sum{provider=\"goplus\",kind=\"address\",outcome=\"clean\"} 5.0",
-                "api_security_scan_latency_milliseconds_sum{provider=\"hashdit\",kind=\"address\",outcome=\"clean\"} 125.0",
-                "api_security_scan_latency_milliseconds_sum{provider=\"hashdit\",kind=\"address\",outcome=\"malicious\"} 2000.0",
-                "api_security_scan_latency_milliseconds_sum{provider=\"hashdit\",kind=\"website\",outcome=\"error\"} 62500.0",
+                "api_security_scan_latency_milliseconds_count{chain=\"ethereum\",provider=\"goplus\",kind=\"address\",outcome=\"clean\"} 1",
+                "api_security_scan_latency_milliseconds_count{chain=\"ethereum\",provider=\"hashdit\",kind=\"address\",outcome=\"clean\"} 1",
+                "api_security_scan_latency_milliseconds_count{chain=\"ethereum\",provider=\"hashdit\",kind=\"address\",outcome=\"malicious\"} 1",
+                "api_security_scan_latency_milliseconds_count{chain=\"ethereum\",provider=\"hashdit\",kind=\"website\",outcome=\"error\"} 1",
+                "api_security_scan_latency_milliseconds_sum{chain=\"ethereum\",provider=\"goplus\",kind=\"address\",outcome=\"clean\"} 5.0",
+                "api_security_scan_latency_milliseconds_sum{chain=\"ethereum\",provider=\"hashdit\",kind=\"address\",outcome=\"clean\"} 125.0",
+                "api_security_scan_latency_milliseconds_sum{chain=\"ethereum\",provider=\"hashdit\",kind=\"address\",outcome=\"malicious\"} 2000.0",
+                "api_security_scan_latency_milliseconds_sum{chain=\"ethereum\",provider=\"hashdit\",kind=\"website\",outcome=\"error\"} 62500.0",
             ]
         );
+    }
+
+    #[test]
+    fn test_metrics_price_alerts_enabled() {
+        let metrics = Metrics::new();
+        let price = PriceAlert {
+            price_direction: Some(PriceAlertDirection::Up),
+            ..PriceAlert::mock(Chain::Bitcoin, Some(1.0))
+        };
+        metrics.record_price_alerts_enabled(&[price.clone(), price, PriceAlert::mock(Chain::Solana, None)]);
+        let body = metrics.encode();
+
+        assert!(body.contains(r#"api_price_alerts_enabled_total{chain="bitcoin",type="price"} 2"#));
+        assert!(body.contains(r#"api_price_alerts_enabled_total{chain="solana",type="auto"} 1"#));
     }
 }

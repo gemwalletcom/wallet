@@ -98,6 +98,7 @@ pub(crate) async fn risk_score_config(config: &ConfigCacher) -> Result<RiskScore
         device_model_ring_threshold: config.get_i64(ConfigKey::ReferralRiskScoreDeviceModelRingThreshold).await?,
         device_model_ring_penalty_per_member: config.get_i64(ConfigKey::ReferralRiskScoreDeviceModelRingPenaltyPerMember).await?,
         lookback: config.get_duration(ConfigKey::ReferralRiskScoreLookback).await?,
+        matching_signals_limit: config.get_i64(ConfigKey::ReferralRiskScoreMatchingSignalsLimit).await?,
         high_risk_platform_stores: config.get_json(ConfigKey::ReferralRiskScoreHighRiskPlatformStores).await?,
         high_risk_platform_store_penalty: config.get_i64(ConfigKey::ReferralRiskScoreHighRiskPlatformStorePenalty).await?,
         high_risk_countries: config.get_json(ConfigKey::ReferralRiskScoreHighRiskCountries).await?,

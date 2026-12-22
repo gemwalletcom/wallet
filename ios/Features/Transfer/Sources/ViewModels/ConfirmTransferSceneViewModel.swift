@@ -2,7 +2,6 @@
 
 import Components
 import Foundation
-import struct Gemstone.GemAcquireAsset
 import protocol Gemstone.GemConfirmationProtocol
 import struct Gemstone.GemConfirmButton
 import enum Gemstone.GemConfirmError
@@ -16,6 +15,7 @@ import enum Gemstone.GemInfoTopic
 import enum Gemstone.GemListRow
 import struct Gemstone.GemNetworkFeeScreen
 import protocol Gemstone.GemPreferencesServiceProtocol
+import enum Gemstone.GemRefreshKind
 import enum Gemstone.GemSubmitResult
 import struct Gemstone.GemTransferData
 import struct Gemstone.SimulationResult
@@ -125,6 +125,8 @@ public final class ConfirmTransferSceneViewModel {
     }
 
     var transfer: GemTransferData { state.transfer }
+
+    var refreshKind: GemRefreshKind { .confirm(chain: transfer.chain.rawValue) }
 
     var confirmButtonModel: ConfirmButtonViewModel {
         ConfirmButtonViewModel(
@@ -239,7 +241,7 @@ extension ConfirmTransferSceneViewModel {
 
     public func onInfoAction(_ action: GemInfoAction) {
         guard case let .acquire(asset, acquire) = action else { return }
-        onSelectGetAsset(asset.toPrimitives(), acquire: acquire)
+        isPresentingSheet = .getAsset(asset.toPrimitives(), acquire: acquire)
     }
 
     public func onSelectPayloadAddress(_ address: String) {
@@ -348,19 +350,6 @@ extension ConfirmTransferSceneViewModel {
 // MARK: - Private
 
 extension ConfirmTransferSceneViewModel {
-    private func onSelectGetAsset(_ asset: Asset, acquire: GemAcquireAsset) {
-        switch acquire.flow {
-        case .options:
-            isPresentingSheet = .getAsset(asset, acquire: acquire)
-        case .fiat:
-            isPresentingSheet = .fiatConnect(
-                assetAddress: AssetAddress(asset: asset, address: senderAddress),
-                wallet: wallet,
-                amount: acquire.buyAmount.map(Int.init),
-            )
-        }
-    }
-
     private func confirm() {
         state.screen = state.screen.onExecuteStarted()
         Task {

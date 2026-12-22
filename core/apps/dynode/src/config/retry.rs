@@ -20,6 +20,7 @@ pub struct ErrorBody<'a> {
 
 impl<'a> From<&'a Value> for ErrorBody<'a> {
     fn from(body: &'a Value) -> Self {
+        let body = body.get("result").filter(|result| result.get("status").and_then(Value::as_str) == Some("error")).unwrap_or(body);
         let error = body.get("error");
         Self {
             message: error
@@ -27,6 +28,17 @@ impl<'a> From<&'a Value> for ErrorBody<'a> {
                 .or_else(|| body.get("message").and_then(Value::as_str)),
             cause: error.and_then(|error| error.pointer("/cause/name")).and_then(Value::as_str),
         }
+    }
+}
+
+impl<'a> ErrorBody<'a> {
+    pub fn calls(body: &'a Value) -> impl Iterator<Item = Self> {
+        match body {
+            Value::Array(calls) => calls.as_slice(),
+            body => slice::from_ref(body),
+        }
+        .iter()
+        .map(Self::from)
     }
 }
 
@@ -78,11 +90,7 @@ impl RetryConfig {
 
     pub fn retries(&self, status: u16, body: &[u8]) -> bool {
         let body = serde_json::from_slice::<Value>(body).unwrap_or_default();
-        let calls = match &body {
-            Value::Array(calls) => calls.as_slice(),
-            body => slice::from_ref(body),
-        };
-        self.matches_error(status, &ErrorBody::default()) || calls.iter().map(ErrorBody::from).any(|error| !self.ignores(status, &error) && self.matches_error(status, &error))
+        self.matches_error(status, &ErrorBody::default()) || ErrorBody::calls(&body).any(|error| !self.ignores(status, &error) && self.matches_error(status, &error))
     }
 
     pub fn ignores(&self, status: u16, error: &ErrorBody) -> bool {
@@ -166,6 +174,19 @@ mod tests {
         assert_eq!(error.message, Some("Server error"));
         assert!(rule.matches(200, &error));
         assert!(!rule.matches(200, &message("Server error")));
+    }
+
+    #[test]
+    fn test_reads_an_error_result() {
+        let rule = ErrorMatcherConfig {
+            message: Some("tooBusy".to_string()),
+            ..ErrorMatcherConfig::default()
+        };
+        let busy = json!({"result": {"error": "tooBusy", "error_code": 9, "error_message": "The server is too busy to help you now.", "status": "error"}});
+        let answer = json!({"result": {"error": "tooBusy", "status": "success"}});
+
+        assert!(rule.matches(200, &ErrorBody::from(&busy)));
+        assert!(!rule.matches(200, &ErrorBody::from(&answer)));
     }
 
     #[test]

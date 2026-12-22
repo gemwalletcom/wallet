@@ -20,6 +20,7 @@ import uniffi.gemstone.AlienProvider
 import uniffi.gemstone.GemAppStartService
 import uniffi.gemstone.GemAppStartServiceInterface
 import uniffi.gemstone.GemAssetDiscoveryService
+import uniffi.gemstone.GemAssetStore
 import uniffi.gemstone.GemAssetsService
 import uniffi.gemstone.GemAuthService
 import uniffi.gemstone.GemBalanceService
@@ -36,6 +37,7 @@ import uniffi.gemstone.GemFiatService
 import uniffi.gemstone.GemFiatStore
 import uniffi.gemstone.GemFileStore
 import uniffi.gemstone.GemGateway
+import uniffi.gemstone.GemNftService
 import uniffi.gemstone.GemNodeService
 import uniffi.gemstone.GemNotificationsService
 import uniffi.gemstone.GemPaymentService
@@ -86,13 +88,14 @@ object GatewayModule {
 
     @Provides
     @Singleton
-    fun provideGateway(alienProvider: AlienProvider, nodes: GemNodeService, securePreferences: GemSecureStore, @ApplicationContext context: Context): GemGateway = GemGateway(
+    fun provideGateway(alienProvider: AlienProvider, nodes: GemNodeService, securePreferences: GemSecureStore, assetStore: GemAssetStore, @ApplicationContext context: Context): GemGateway = GemGateway(
         alienProvider,
         nodes = nodes,
         preferences = GemstonePreferencesStore(
             sharedPreferences = context.getSharedPreferences("gateway_preferences", Context.MODE_PRIVATE),
         ),
         securePreferences = securePreferences,
+        assetStore = assetStore,
     )
 
     @Provides
@@ -133,12 +136,13 @@ object GatewayModule {
         assetsService: GemAssetsService,
         balanceService: GemBalanceService,
         discoveryService: GemAssetDiscoveryService,
+        nftService: GemNftService,
         walletConfigurationService: GemWalletConfigurationService,
         walletService: GemWalletService,
         deviceService: GemDeviceService,
         supportService: GemSupportService,
         nodeService: GemNodeService,
-    ): GemAppStartService = GemAppStartService(configService, bannerService, assetsService, balanceService, discoveryService, walletConfigurationService, walletService, deviceService, supportService, nodeService)
+    ): GemAppStartService = GemAppStartService(configService, bannerService, assetsService, balanceService, discoveryService, nftService, walletConfigurationService, walletService, deviceService, supportService, nodeService)
 
     @Provides
     fun provideGemAppStartServiceInterface(service: GemAppStartService): GemAppStartServiceInterface = service

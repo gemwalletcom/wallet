@@ -39,9 +39,9 @@ public struct PerpetualPosition: Codable, Equatable, Hashable, Sendable {
 	public let takeProfit: PerpetualTriggerOrder?
 	public let stopLoss: PerpetualTriggerOrder?
 	public let pnl: Double
-	public let funding: Float?
+	public let funding: Double?
 
-	public init(id: String, perpetualId: PerpetualId, assetId: AssetId, size: Double, sizeValue: Double, leverage: UInt8, entryPrice: Double, liquidationPrice: Double?, marginType: PerpetualMarginType, direction: PerpetualDirection, marginAmount: Double, takeProfit: PerpetualTriggerOrder?, stopLoss: PerpetualTriggerOrder?, pnl: Double, funding: Float?) {
+	public init(id: String, perpetualId: PerpetualId, assetId: AssetId, size: Double, sizeValue: Double, leverage: UInt8, entryPrice: Double, liquidationPrice: Double?, marginType: PerpetualMarginType, direction: PerpetualDirection, marginAmount: Double, takeProfit: PerpetualTriggerOrder?, stopLoss: PerpetualTriggerOrder?, pnl: Double, funding: Double?) {
 		self.id = id
 		self.perpetualId = perpetualId
 		self.assetId = assetId

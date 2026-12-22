@@ -89,7 +89,7 @@ class AssetViewModel @Inject constructor(
 ) : ViewModel(),
     ToastEmitter by ToastEmitterImpl() {
 
-    val refreshIntervalMillis: StateFlow<Long> = observeRefreshInterval.refreshIntervalMillis(GemRefreshKind.WALLET)
+    val refreshIntervalMillis: StateFlow<Long> = observeRefreshInterval.refreshIntervalMillis(GemRefreshKind.Wallet)
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
     private var syncJob: Job? = null

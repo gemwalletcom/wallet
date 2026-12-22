@@ -1,12 +1,15 @@
 use gem_client::testkit::MockClient;
-use gem_encoding::{borsh::BorshDeserialize, decode_base64, encode_base64};
+use gem_encoding::{borsh::BorshDeserialize, decode_base64, encode_base58, encode_base64};
 use gem_jsonrpc::{client::JsonRpcClient, testkit::mock_jsonrpc_client};
 use gem_solana::{
-    DEFAULT_SWAP_GAS_LIMIT, Instruction, Pubkey, USDC_TOKEN_MINT,
+    DEFAULT_SWAP_GAS_LIMIT, Instruction, Pubkey, USDC_TOKEN_MINT, decode_transaction,
     instructions::program_ids::{sysvar_clock, token_program},
-    models::Clock,
+    models::{BlockTransaction, Clock},
+    provider::transaction_mapper::map_transaction,
+    wrapped_sol::wrapped_sol_mint,
 };
-use primitives::{AssetId, Chain, swap::SOLANA_REFERRAL_ADDRESS};
+use num_bigint::BigUint;
+use primitives::{AssetId, Chain, DateTime, SwapProvider, TransactionState, TransactionSwapMetadata, TransactionType, swap::SOLANA_REFERRAL_ADDRESS};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -66,7 +69,7 @@ pub(crate) async fn assert_swaps_simulate<P: DexProtocol>(protocol: P, swaps: Ve
         println!("to_value={} units={units} gas_limit={gas_limit} route={}", quote.to_value, quote.data.routes[0].route_data);
 
         assert!(quote.to_value > BigUint::ZERO);
-        assert_eq!(simulation.err, None);
+        assert!(simulation.err.is_none());
         assert!(units <= gas_limit, "{units} units exceed the {gas_limit} limit");
     }
     Ok(())
@@ -105,6 +108,67 @@ impl<'a> DexTransaction<'a> {
             compute_unit_limit: DEFAULT_SWAP_GAS_LIMIT,
         }
     }
+}
+
+pub(crate) fn assert_reverted_swap(swap: PoolSwap, instruction: Instruction, provider: SwapProvider) {
+    let transaction = DexTransaction {
+        swap_instructions: vec![instruction],
+        ..DexTransaction::mock(swap.input, swap.output)
+    };
+    let transaction = DexTransaction { swap, ..transaction };
+    let decoded = decode_transaction(&transaction.encode().unwrap()).unwrap();
+    let message = decoded.message();
+    let PoolSwap {
+        authority,
+        input,
+        output,
+        amount,
+        minimum_out,
+        ..
+    } = &transaction.swap;
+    let input_account = input.account(authority).unwrap();
+    let token_balances = message
+        .account_keys
+        .iter()
+        .position(|key| !input.is_native && *key == input_account)
+        .map(|index| json!({ "accountIndex": index, "mint": input.mint.to_base58(), "owner": authority.to_base58(), "uiTokenAmount": { "amount": amount.to_string(), "decimals": input.decimals } }))
+        .into_iter()
+        .collect::<Vec<_>>();
+    let instructions = message
+        .instructions
+        .iter()
+        .map(|instruction| json!({ "programIdIndex": instruction.program_id_index, "accounts": instruction.accounts, "data": encode_base58(&instruction.data) }))
+        .collect::<Vec<_>>();
+    let block_transaction: BlockTransaction = serde_json::from_value(json!({
+        "meta": {
+            "err": { "InstructionError": [0, { "Custom": 1 }] },
+            "fee": 5000,
+            "preBalances": vec![0; message.account_keys.len()],
+            "postBalances": vec![0; message.account_keys.len()],
+            "preTokenBalances": token_balances,
+            "postTokenBalances": token_balances,
+        },
+        "transaction": {
+            "signatures": [authority.to_base58()],
+            "message": { "accountKeys": message.account_keys.iter().map(Pubkey::to_base58).collect::<Vec<_>>(), "instructions": instructions },
+        },
+    }))
+    .unwrap();
+    let asset_id = |token: &SwapToken| {
+        if token.mint == wrapped_sol_mint() {
+            Chain::Solana.as_asset_id()
+        } else {
+            AssetId::from_token(Chain::Solana, &token.mint.to_base58())
+        }
+    };
+
+    let swap = map_transaction(&block_transaction, DateTime::default(), 0).unwrap();
+
+    assert_eq!((swap.transaction_type.clone(), swap.state), (TransactionType::Swap, TransactionState::Reverted));
+    assert_eq!(
+        swap.swap_metadata(),
+        Some(TransactionSwapMetadata::new(asset_id(input), BigUint::from(*amount), asset_id(output), BigUint::from(*minimum_out), provider))
+    );
 }
 
 pub(crate) fn mock_clock() -> Clock {

@@ -60,7 +60,6 @@ fn execution_warning(response: &TonEmulationResponse) -> Option<SimulationWarnin
     response.actions.iter().any(|action| action.success == Some(false)).then(|| SimulationWarning::execution_error("TON action failed"))
 }
 
-
 fn map_swap_balance_changes(signer: &Address, details: &TonEmulationJettonSwap, deltas: &mut HashMap<AssetId, BigInt>) -> Result<(), serde_json::Error> {
     if details.sender != *signer {
         return Ok(());

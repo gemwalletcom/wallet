@@ -4,6 +4,7 @@ pub mod compute_budget;
 pub mod memo;
 pub mod program_ids;
 pub mod stake;
+pub mod swap;
 pub mod system;
 pub mod token;
 pub mod wrapped_sol;

@@ -3,16 +3,18 @@ use std::sync::Arc;
 
 use futures::future;
 use gem_tracing::{error_with_fields, info_with_fields};
-use primitives::{AssetId, asset_score::AssetRank};
+use primitives::{AssetId, ScanOutcome, asset_score::AssetRank};
 use security::{TokenScanProviders, TokenTarget};
 use storage::{AssetFilter, AssetUpdate};
 use streamer::consumer::MessageConsumer;
 
+use crate::assets::AssetMetrics;
 use crate::assets::repository::Repository;
 
 pub struct FetchAssetStatusConsumer {
     pub(crate) repository: Arc<dyn Repository>,
     pub providers: TokenScanProviders,
+    pub metrics: Arc<dyn AssetMetrics>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -28,6 +30,16 @@ impl AssetStatusVerdict {
             is_malicious: results.iter().any(|(_, result)| *result == Some(true)),
             provider_count: results.len(),
             failed_providers: results.iter().filter_map(|(provider, result)| result.is_none().then_some(*provider)).collect(),
+        }
+    }
+
+    fn outcome(&self) -> ScanOutcome {
+        if self.is_malicious {
+            ScanOutcome::Malicious
+        } else if self.failed_providers.is_empty() {
+            ScanOutcome::Clean
+        } else {
+            ScanOutcome::Error
         }
     }
 }
@@ -68,6 +80,7 @@ impl MessageConsumer<AssetId, bool> for FetchAssetStatusConsumer {
             })
             .collect::<Vec<_>>();
         let verdict = AssetStatusVerdict::from_provider_results(&provider_results);
+        self.metrics.record_scan(target.chain, verdict.outcome());
 
         if verdict.is_malicious {
             self.repository
@@ -95,7 +108,7 @@ mod tests {
     use security::{ScanResult, TokenScanProvider};
 
     use super::*;
-    use crate::testkit::MemoryAssetRepository;
+    use crate::testkit::{MemoryAssetRepository, RecordingAssetMetrics};
 
     struct StaticTokenScan(Option<bool>);
 
@@ -120,31 +133,46 @@ mod tests {
         }
     }
 
-    async fn consume(result: Option<bool>) -> (bool, Arc<MemoryAssetRepository>) {
+    async fn consume(result: Option<bool>) -> (bool, Arc<MemoryAssetRepository>, Arc<RecordingAssetMetrics>) {
         let repository = Arc::new(MemoryAssetRepository::new(Vec::<AssetBasic>::new()));
+        let metrics = Arc::new(RecordingAssetMetrics::default());
         let consumer = FetchAssetStatusConsumer {
             repository: repository.clone(),
             providers: vec![Arc::new(StaticTokenScan(result))],
+            metrics: metrics.clone(),
         };
         let is_malicious = consumer.consume(AssetId::from_token(Chain::Ethereum, "0x1")).await.unwrap();
-        (is_malicious, repository)
+        (is_malicious, repository, metrics)
     }
 
     #[tokio::test]
     async fn test_malicious_token_is_disabled_as_fraudulent() {
-        let (is_malicious, repository) = consume(Some(true)).await;
+        let (is_malicious, repository, metrics) = consume(Some(true)).await;
 
         assert!(is_malicious);
         let updates = repository.updates();
         assert_eq!(updates.len(), 1);
         assert_eq!(updates[0].0, vec![AssetFilter::Ids(vec![AssetId::from_token(Chain::Ethereum, "0x1").to_string()])]);
         assert_eq!(updates[0].1, vec![AssetUpdate::Rank(AssetRank::Fraudulent.threshold()), AssetUpdate::IsEnabled(false)]);
+        assert_eq!(metrics.scans(), vec![(Chain::Ethereum, ScanOutcome::Malicious)]);
     }
 
     #[tokio::test]
     async fn test_clean_or_failed_scan_leaves_token() {
-        assert!(consume(Some(false)).await.1.updates().is_empty());
-        assert!(consume(None).await.1.updates().is_empty());
+        let (_, repository, metrics) = consume(Some(false)).await;
+        assert!(repository.updates().is_empty());
+        assert_eq!(metrics.scans(), vec![(Chain::Ethereum, ScanOutcome::Clean)]);
+
+        let (_, repository, metrics) = consume(None).await;
+        assert!(repository.updates().is_empty());
+        assert_eq!(metrics.scans(), vec![(Chain::Ethereum, ScanOutcome::Error)]);
+    }
+
+    #[test]
+    fn test_outcome() {
+        assert_eq!(AssetStatusVerdict::from_provider_results(&[("GoPlus", Some(true)), ("Jupiter", None)]).outcome(), ScanOutcome::Malicious);
+        assert_eq!(AssetStatusVerdict::from_provider_results(&[("GoPlus", Some(false)), ("Jupiter", None)]).outcome(), ScanOutcome::Error);
+        assert_eq!(AssetStatusVerdict::from_provider_results(&[("GoPlus", Some(false)), ("Jupiter", Some(false))]).outcome(), ScanOutcome::Clean);
     }
 
     #[test]

@@ -1,23 +1,14 @@
 use std::error::Error;
 use std::sync::Arc;
-use std::time::Duration;
 
 use cacher::{ChartCandlesCacher, RateLimitCacher};
-use config_keys::{ConfigKey, RateLimitKey};
+use config_keys::{ConfigKey, ConfigParamKey, RateLimitKey};
 use prices::{PriceAssetsProvider, PriceProviders};
 use primitives::{AssetId, ChartCandleStick, ChartCandleStickVecExt, ChartPeriod, ChartValue, PriceData, RequestError, currency::Currency};
 
 use super::repository::{ChartData, Repository};
 
 use crate::ConfigCacher;
-
-fn candles_max_age(period: ChartPeriod) -> Duration {
-    match period {
-        ChartPeriod::Hour | ChartPeriod::Day => Duration::from_secs(5 * 60),
-        ChartPeriod::Week | ChartPeriod::Month => Duration::from_secs(30 * 60),
-        ChartPeriod::Year | ChartPeriod::All => Duration::from_secs(6 * 60 * 60),
-    }
-}
 
 #[derive(Clone)]
 pub struct ChartClient {
@@ -44,11 +35,12 @@ impl ChartClient {
             return Ok(vec![]);
         };
         let price_id = price.id.id();
+        let max_age = self.config.get_param_duration(&ConfigParamKey::PriceChartsCandlesCacheDuration(period)).await?;
         let request = async move {
             self.consume_candles_limit(ip_address).await?;
             provider.get_candles(&price.provider_price_id, period).await
         };
-        let candles = self.cacher.get_or_set_candles(&price_id, period, candles_max_age(period), Box::pin(request)).await?;
+        let candles = self.cacher.get_or_set_candles(&price_id, period, max_age, Box::pin(request)).await?;
         Ok(candles.merged(self.config.get_usize(ConfigKey::PriceChartsMaxCandles).await?))
     }
 
@@ -73,7 +65,7 @@ impl ChartClient {
             .into_iter()
             .map(|(ts, price)| ChartValue {
                 timestamp: ts.timestamp() as i32,
-                value: (price * rate_multiplier) as f32,
+                value: price * rate_multiplier,
             })
             .collect())
     }
@@ -83,6 +75,7 @@ impl ChartClient {
 mod tests {
     use std::collections::HashMap;
     use std::sync::Mutex;
+    use std::time::Duration;
 
     use async_trait::async_trait;
     use config_keys::RateLimitWindow;

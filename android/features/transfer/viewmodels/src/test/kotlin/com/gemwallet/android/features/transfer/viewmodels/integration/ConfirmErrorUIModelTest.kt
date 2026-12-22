@@ -17,7 +17,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import uniffi.gemstone.Currency
 import uniffi.gemstone.GemAcquireAsset
-import uniffi.gemstone.GemAcquireAssetFlow
 import uniffi.gemstone.GemAcquireOption
 import uniffi.gemstone.GemBalanceRequirement
 import uniffi.gemstone.GemConfirmException
@@ -50,7 +49,6 @@ class ConfirmErrorUIModelTest {
         val request = AcquireAssetRequest(
             asset = asset,
             acquire = GemAcquireAsset(
-                flow = GemAcquireAssetFlow.OPTIONS,
                 options = listOf(GemAcquireOption.BUY, GemAcquireOption.SWAP, GemAcquireOption.RECEIVE),
                 buyAmount = 25,
                 swapPair = GemSwapPairSelection(payAssetId = usdt.toIdentifier(), receiveAssetId = asset.id.toIdentifier()),

@@ -1,6 +1,7 @@
 mod address_changes;
 mod addresses;
 mod asset_catalog_client;
+mod asset_metrics;
 mod asset_rank_updater;
 mod assets_client;
 mod assets_has_price_updater;
@@ -23,6 +24,7 @@ mod usage_rank_updater;
 mod validator_scanner;
 
 pub use asset_catalog_client::AssetCatalogClient;
+pub use asset_metrics::AssetMetrics;
 pub use asset_rank_updater::AssetRankUpdater;
 pub use assets_client::AssetsClient;
 pub use assets_has_price_updater::AssetsHasPriceUpdater;
@@ -33,7 +35,7 @@ pub use fetch_asset_status_consumer::FetchAssetStatusConsumer;
 pub use fetch_assets_consumer::FetchAssetsConsumer;
 pub use fetch_coin_addresses_consumer::FetchCoinAddressesConsumer;
 pub use fetch_list_consumer::FetchListConsumer;
-pub use fetch_token_addresses_consumer::FetchTokenAddressesConsumer;
+pub use fetch_token_addresses_consumer::{FetchTokenAddressesConsumer, FetchTokenAddressesConsumerConfig};
 pub use lists::ListsClient;
 pub use perpetual_updater::PerpetualUpdater;
 pub use search_client::SearchClient;

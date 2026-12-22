@@ -250,6 +250,18 @@ pub fn receive_candidate_filters(supported: AssetList) -> Vec<GemAssetFilter> {
     [GemAssetAction::SwapReceive.filters(), vec![GemAssetFilter::from(supported)]].concat()
 }
 
+pub fn spendable_pay_asset(candidates: &[AssetId], receive_asset_id: &AssetId, routes: impl Fn(&AssetId) -> AssetList) -> Option<AssetId> {
+    let pays_its_fee = |asset_id: &AssetId| {
+        let fee_asset_id = asset_id.fee_asset_id();
+        fee_asset_id != *receive_asset_id && (fee_asset_id == *asset_id || candidates.contains(&fee_asset_id))
+    };
+    candidates
+        .iter()
+        .filter(|asset_id| *asset_id != receive_asset_id)
+        .find(|asset_id| pays_its_fee(asset_id) && routes(asset_id).contains(receive_asset_id))
+        .cloned()
+}
+
 pub fn assets_in_wallet(supported: AssetList, wallet: &Wallet) -> AssetList {
     let has_account = |chain: &Chain| wallet.accounts.iter().any(|account| &account.chain == chain);
     AssetList {
@@ -328,6 +340,29 @@ pub fn pair_for_asset(asset_id: AssetId, has_balance: bool) -> GemSwapPairSugges
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn test_a_missing_network_coin_is_paid_for_with_the_most_valuable_asset_that_can_pay_its_own_fee() {
+        use primitives::asset_constants::{ARBITRUM_USDC_ASSET_ID, BASE_USDC_ASSET_ID, TEMPO_PATHUSD_ASSET_ID, TRON_USDT_ASSET_ID};
+
+        let trx = Chain::Tron.as_asset_id();
+        let ethereum = Chain::Ethereum.as_asset_id();
+        let arbitrum = Chain::Arbitrum.as_asset_id();
+        let usdc = ARBITRUM_USDC_ASSET_ID.clone();
+        let pay_for_trx = |candidates: &[AssetId], routes: &[Chain]| spendable_pay_asset(candidates, &trx, |_| AssetList { chains: routes.to_vec(), asset_ids: vec![] });
+
+        for (candidates, expected, reason) in [
+            (vec![ethereum.clone()], Some(ethereum.clone()), "a wallet that holds only a coin pays with it"),
+            (vec![usdc.clone(), arbitrum.clone()], Some(usdc.clone()), "the most valuable comes first, a small coin kept for gas is left alone"),
+            (vec![TRON_USDT_ASSET_ID.clone(), trx.clone(), ethereum.clone()], Some(ethereum.clone()), "a token on TRON needs TRX to move"),
+            (vec![BASE_USDC_ASSET_ID.clone(), usdc.clone(), arbitrum.clone()], Some(usdc.clone()), "a token pays only where the wallet holds its fee asset"),
+            (vec![BASE_USDC_ASSET_ID.clone()], None, "nothing can pay its fee"),
+            (vec![TEMPO_PATHUSD_ASSET_ID.clone()], Some(TEMPO_PATHUSD_ASSET_ID.clone()), "a token that pays its own fee needs no coin"),
+        ] {
+            assert_eq!(pay_for_trx(&candidates, &[Chain::Tron]), expected, "{reason}");
+        }
+        assert_eq!(pay_for_trx(&[ethereum], &[]), None, "no provider swaps it into TRX");
+    }
+
     #[test]
     fn test_a_price_impact_row_tones_by_how_bad_it_is_and_warns_only_when_high() {
         let impact = |percentage: f64, impact_type, is_high| SwapPriceImpact {

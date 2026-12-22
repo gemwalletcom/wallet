@@ -147,7 +147,7 @@ impl Gateway {
                 Ok((mut response, retry_after)) => {
                     let cacheable = cacheable_response(&response);
                     response.headers = transport::filter_headers(&response.headers, &route.forward_headers);
-                    self.metrics.record_upstream_latency(source, group, &route.service, &endpoint.name, response.status, started.elapsed());
+                    self.metrics.record_upstream_latency(source, group, &route.service, &endpoint.name, &path, response.status, started.elapsed());
                     self.metrics.record_request(source, group, &route.service, &endpoint.name, &path, response.status);
                     if route.should_retry(response.status) {
                         self.start_cooldown(route, endpoint_index, &path, Failure { status: response.status, reason: "cooldown" }, retry_after).await;
@@ -165,7 +165,7 @@ impl Gateway {
                 }
                 Err(reason) => {
                     self.metrics.record_request(source, group, &route.service, &endpoint.name, &path, StatusCode::BAD_GATEWAY.as_u16());
-                    self.metrics.record_upstream_latency(source, group, &route.service, &endpoint.name, StatusCode::BAD_GATEWAY.as_u16(), started.elapsed());
+                    self.metrics.record_upstream_latency(source, group, &route.service, &endpoint.name, &path, StatusCode::BAD_GATEWAY.as_u16(), started.elapsed());
                     access.upstream_failed(&endpoint.name, host, reason);
                     self.start_cooldown(
                         route,

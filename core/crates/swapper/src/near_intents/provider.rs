@@ -164,7 +164,10 @@ where
     }
 
     fn get_deadline_by_chain(chain: Chain) -> Duration {
-        if chain == Chain::Bitcoin { BITCOIN_DEADLINE } else { DEFAULT_DEADLINE }
+        match chain {
+            Chain::Bitcoin | Chain::BitcoinCash => BITCOIN_DEADLINE,
+            _ => DEFAULT_DEADLINE,
+        }
     }
 
     fn deposit_recipient(from_asset: &SwapperQuoteAsset, deposit_address: String, deposit_memo: Option<String>) -> Result<(String, Option<String>), SwapperError> {
@@ -361,7 +364,7 @@ mod tests {
 
     #[test]
     fn test_bitcoin_quote_deadline_is_two_hours() {
-        for (from_chain, to_chain) in [(Chain::Bitcoin, Chain::Litecoin), (Chain::Litecoin, Chain::Bitcoin)] {
+        for (from_chain, to_chain) in [(Chain::Bitcoin, Chain::Litecoin), (Chain::Litecoin, Chain::Bitcoin), (Chain::BitcoinCash, Chain::SmartChain)] {
             let mut request = QuoteRequest::mock(from_chain, None);
             request.to_asset = SwapperQuoteAsset::from(AssetId::from_chain(to_chain));
             let earliest_deadline = DateTime::now() + Duration::from_hours(2);

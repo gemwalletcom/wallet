@@ -2,14 +2,13 @@ use std::collections::{HashMap, HashSet};
 
 use num_bigint::BigInt;
 use primitives::{AddressStatus, Asset, AssetId, Chain, SimulationBalanceChange, SimulationHeader, SimulationResult, SimulationWarning};
-use serde_json::Value;
 
 use crate::models::{SimulateTransactionResult, TokenBalance};
 use crate::provider::address_mapper::map_address_status;
 
 pub fn map_simulation_result(account_keys: &[String], signer_addresses: &HashSet<String>, simulation: SimulateTransactionResult) -> SimulationResult {
-    if let Some(err) = simulation.err {
-        return SimulationResult::new(vec![simulation_error_warning(err)], vec![]);
+    if let Some(error) = simulation.err {
+        return SimulationResult::new(vec![SimulationWarning::execution_error(error.to_string())], vec![]);
     }
 
     let balance_changes = map_balance_changes(
@@ -48,14 +47,6 @@ fn outgoing_token_header(balance_changes: &[SimulationBalanceChange]) -> Option<
         value: value.to_biguint(),
         is_unlimited: false,
     })
-}
-
-fn simulation_error_warning(error: Value) -> SimulationWarning {
-    let message = match error {
-        Value::String(message) => message,
-        error => error.to_string(),
-    };
-    SimulationWarning::execution_error(message)
 }
 
 fn map_balance_changes(account_keys: &[String], signer_addresses: &HashSet<String>, pre_balances: &[u64], post_balances: &[u64], pre_token_balances: &[TokenBalance], post_token_balances: &[TokenBalance]) -> Vec<SimulationBalanceChange> {
@@ -290,7 +281,7 @@ mod tests {
             &[],
             &HashSet::new(),
             SimulateTransactionResult {
-                err: Some(serde_json::json!({"InstructionError":[1, "InvalidArgument"]})),
+                err: serde_json::from_value(serde_json::json!({"InstructionError":[1, "InvalidArgument"]})).unwrap(),
                 pre_balances: vec![],
                 post_balances: vec![],
                 pre_token_balances: None,

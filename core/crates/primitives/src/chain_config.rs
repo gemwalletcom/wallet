@@ -205,7 +205,7 @@ static CHAIN_CONFIGS: LazyLock<Vec<ChainConfig>> = LazyLock::new(|| {
             account_activation_fee: Some(SOLANA_MINIMUM_ACCOUNT_BALANCE as i32),
             token_activation_fee: None,
             minimum_account_balance: Some(SOLANA_MINIMUM_ACCOUNT_BALANCE),
-            block_time: 500,
+            block_time: 217,
             rank: 80,
             is_swap_supported: true,
             is_nft_supported: true,

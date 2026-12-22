@@ -1,4 +1,7 @@
-use gem_solana::{AccountMeta, Instruction, Pubkey, anchor, instructions::program_ids::raydium_cpmm_program};
+use gem_solana::{
+    AccountMeta, Instruction, Pubkey, anchor,
+    instructions::{program_ids::raydium_cpmm_program, swap::RAYDIUM_CPMM_SWAP_BASE_INPUT},
+};
 use primitives::decode_hex_literal;
 
 use super::pool::Pool;
@@ -7,7 +10,6 @@ use crate::{
     solana_dex::{DexPool, PoolSwap},
 };
 
-const SWAP_BASE_INPUT: &str = "swap_base_input";
 const AUTHORITY: Pubkey = Pubkey::new(decode_hex_literal("eb00d9f5b292b4214ac7d037b4d6f06450b964600df373052bb5e84f2f8e9a67"));
 
 pub(super) fn swap_base_input_instruction(address: &Pubkey, pool: &Pool, swap: &PoolSwap) -> Result<Instruction, SwapperError> {
@@ -27,7 +29,7 @@ pub(super) fn swap_base_input_instruction(address: &Pubkey, pool: &Pool, swap: &
         AccountMeta::new_readonly(swap.output.mint),
         AccountMeta::new_writable(pool.observation_key),
     ];
-    Ok(anchor::instruction(raydium_cpmm_program(), SWAP_BASE_INPUT, &swap.amounts(), accounts))
+    Ok(anchor::instruction(raydium_cpmm_program(), RAYDIUM_CPMM_SWAP_BASE_INPUT, &swap.amounts(), accounts))
 }
 
 #[cfg(test)]
@@ -35,9 +37,10 @@ mod tests {
     use super::*;
     use crate::{
         raydium_cpmm::testkit::{TEST_JUP_SOL_POOL, mock_pool_snapshot},
-        solana_dex::SwapToken,
+        solana_dex::{SwapToken, testkit::assert_reverted_swap},
     };
     use gem_solana::{anchor::global_discriminator, find_program_address, wrapped_sol::wrapped_sol_mint};
+    use primitives::SwapProvider;
     use primitives::hex;
 
     #[test]
@@ -49,7 +52,7 @@ mod tests {
         assert_eq!(pda(&[b"vault_and_lp_mint_auth_seed"]), AUTHORITY);
         assert_eq!(pda(&[b"pool_vault", address.as_bytes(), pool.token_0_mint.as_bytes()]), pool.token_0_vault);
         assert_eq!(pda(&[b"observation", address.as_bytes()]), pool.observation_key);
-        assert_eq!(global_discriminator(SWAP_BASE_INPUT), decode_hex_literal("8fbe5adac41e33de"));
+        assert_eq!(global_discriminator(RAYDIUM_CPMM_SWAP_BASE_INPUT), decode_hex_literal("8fbe5adac41e33de"));
     }
 
     #[test]
@@ -101,5 +104,6 @@ mod tests {
                 (pool.observation_key, false, true),
             ]
         );
+        assert_reverted_swap(swap, instruction, SwapProvider::RaydiumClmm);
     }
 }

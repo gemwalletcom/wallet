@@ -11,7 +11,7 @@ pub enum RelayTarget {
 impl Target for RelayTarget {
     fn path(&self) -> String {
         match self {
-            Self::Quote => "/quote/v2".to_string(),
+            Self::Quote => "/quote/v3".to_string(),
             Self::Request { term } => format!("/requests/v3?term={term}"),
             Self::Requests { user, origin_chain_id } => format!("/requests/v3?user={user}&originChainId={origin_chain_id}"),
             Self::Chains => "/chains".to_string(),

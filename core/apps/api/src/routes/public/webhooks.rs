@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::body::Bytes;
-use axum::extract::{DefaultBodyLimit, State};
+use axum::extract::State;
 use axum::routing::post;
 use fiat::FiatWebhookRequest;
 use primitives::{TransactionId, WebhookKind};
@@ -16,13 +16,10 @@ use crate::request::{Path, WebhookKindParam};
 use crate::response::ApiResponse;
 use crate::state::AppState;
 
-const MAX_WEBHOOK_BODY_BYTES: usize = 1024 * 1024;
-
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/webhooks/{kind}/{sender}/{secret}", post(create_webhook))
         .route("/webhooks/{kind}/{sender}", post(create_webhook_with_header))
-        .layer(DefaultBodyLimit::max(MAX_WEBHOOK_BODY_BYTES))
 }
 
 async fn authorize_webhook(access: &AccessClient, kind: WebhookKind, sender: &str, secret: &str) -> Result<(), ApiError> {

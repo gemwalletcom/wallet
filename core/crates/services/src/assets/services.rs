@@ -12,8 +12,8 @@ use streamer::StreamProducer;
 
 use super::repository::{PostgresRepository, Repository};
 use super::{
-    AssetClassificationRules, AssetRankUpdater, AssetsClient, AssetsHasPriceUpdater, AssetsImagesUpdater, FetchAssetAssociationsConsumer, FetchAssetStatusConsumer, FetchAssetsConsumer, FetchCoinAddressesConsumer, FetchListConsumer,
-    FetchTokenAddressesConsumer, ListsClient, PerpetualUpdater, SearchClient, StakeApyUpdater, UsageRankUpdater, UsageRankUpdaterConfig, ValidatorScanner,
+    AssetClassificationRules, AssetMetrics, AssetRankUpdater, AssetsClient, AssetsHasPriceUpdater, AssetsImagesUpdater, FetchAssetAssociationsConsumer, FetchAssetStatusConsumer, FetchAssetsConsumer, FetchCoinAddressesConsumer,
+    FetchListConsumer, FetchTokenAddressesConsumer, FetchTokenAddressesConsumerConfig, ListsClient, PerpetualUpdater, SearchClient, StakeApyUpdater, UsageRankUpdater, UsageRankUpdaterConfig, ValidatorScanner,
 };
 use crate::{Services, StaticAssetsClient};
 
@@ -66,7 +66,7 @@ impl Services {
     }
 
     pub async fn search(&self, cacher: CacherClient) -> Result<SearchClient, Box<dyn Error + Send + Sync>> {
-        Ok(SearchClient::new(Arc::new(self.search_index().await?), Arc::new(cacher)))
+        Ok(SearchClient::new(self.config(), Arc::new(self.search_index().await?), Arc::new(cacher)))
     }
 
     pub(crate) fn assets_repository(&self) -> Arc<dyn Repository> {
@@ -80,20 +80,22 @@ impl Services {
         }
     }
 
-    pub async fn fetch_assets_consumer(&self, user_agent: &str, stream_producer: StreamProducer) -> Result<FetchAssetsConsumer, Box<dyn Error + Send + Sync>> {
+    pub async fn fetch_assets_consumer(&self, user_agent: &str, stream_producer: StreamProducer, metrics: Arc<dyn AssetMetrics>) -> Result<FetchAssetsConsumer, Box<dyn Error + Send + Sync>> {
         Ok(FetchAssetsConsumer {
             repository: self.assets_repository(),
             providers: self.chain_providers(user_agent),
             throttle: self.cacher().await?,
             classification_rules: AssetClassificationRules::from_config(&self.config()).await?,
             stream_producer: Arc::new(stream_producer),
+            metrics,
         })
     }
 
-    pub async fn fetch_asset_status_consumer(&self) -> Result<FetchAssetStatusConsumer, Box<dyn Error + Send + Sync>> {
+    pub async fn fetch_asset_status_consumer(&self, metrics: Arc<dyn AssetMetrics>) -> Result<FetchAssetStatusConsumer, Box<dyn Error + Send + Sync>> {
         Ok(FetchAssetStatusConsumer {
             repository: self.assets_repository(),
             providers: self.token_scan_providers().await?,
+            metrics,
         })
     }
 
@@ -101,12 +103,14 @@ impl Services {
         FetchListConsumer { lists_client: self.lists() }
     }
 
-    pub async fn fetch_token_addresses_consumer(&self, chain: Chain, user_agent: &str, stream_producer: StreamProducer) -> Result<FetchTokenAddressesConsumer, Box<dyn Error + Send + Sync>> {
+    pub async fn fetch_token_addresses_consumer(&self, chain: Chain, user_agent: &str, stream_producer: StreamProducer, metrics: Arc<dyn AssetMetrics>) -> Result<FetchTokenAddressesConsumer, Box<dyn Error + Send + Sync>> {
         Ok(FetchTokenAddressesConsumer::new(
             self.chain_providers_for(chain, user_agent),
             self.assets_repository(),
             Arc::new(stream_producer),
             self.cacher().await?,
+            FetchTokenAddressesConsumerConfig::read(&self.config()).await?,
+            metrics,
         ))
     }
 
@@ -121,6 +125,7 @@ impl Services {
             classification_rules: AssetClassificationRules::from_config(&config).await?,
             usage_rank_config: UsageRankUpdaterConfig {
                 batch_size: config.get_usize(ConfigKey::AssetsUsageRankBatchSize).await?,
+                retention: config.get_duration(ConfigKey::AssetsUsageRankRetention).await?,
             },
             static_assets_client: StaticAssetsClient::new(&self.settings.assets.url),
         })

@@ -29,7 +29,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -86,12 +85,6 @@ class WalletViewModel @Inject constructor(
             .stateIn(viewModelScope, SharingStarted.Eagerly, items(homeState.value, walletAssets.value))
     }
 
-    init {
-        viewModelScope.launch(ioDispatcher) {
-            currentWalletId.filterNotNull().collectLatest { refreshNfts() }
-        }
-    }
-
     fun onRefresh() = viewModelScope.launch(ioDispatcher) {
         isRefreshing.value = true
         try {
@@ -102,16 +95,8 @@ class WalletViewModel @Inject constructor(
     }
 
     private suspend fun refresh() {
-        refreshNfts()
         runCatchingCancellable { service.refresh() }
             .onFailure { Log.e(TAG, "assets refresh failed", it) }
-    }
-
-    private fun refreshNfts() {
-        viewModelScope.launch(ioDispatcher) {
-            runCatchingCancellable { service.refreshNfts() }
-                .onFailure { Log.e(TAG, "nfts refresh failed", it) }
-        }
     }
 
     fun hideAsset(assetId: AssetId) = viewModelScope.launch(ioDispatcher) {

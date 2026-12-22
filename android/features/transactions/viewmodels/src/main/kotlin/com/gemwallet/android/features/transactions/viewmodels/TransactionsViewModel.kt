@@ -55,7 +55,7 @@ class TransactionsViewModel @Inject constructor(
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
-    val refreshIntervalMillis: StateFlow<Long> = observeRefreshInterval.refreshIntervalMillis(GemRefreshKind.WALLET)
+    val refreshIntervalMillis: StateFlow<Long> = observeRefreshInterval.refreshIntervalMillis(GemRefreshKind.Wallet)
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
     private val _isRefreshing = MutableStateFlow(false)

@@ -62,11 +62,7 @@ impl PriceAlert {
     }
 
     pub fn notification_type(&self) -> PriceAlertNotificationType {
-        match (self.price_direction.is_some(), self.price.is_some(), self.price_percent_change.is_some()) {
-            (true, true, false) => PriceAlertNotificationType::Price,
-            (true, false, true) => PriceAlertNotificationType::PricePercentChange,
-            _ => PriceAlertNotificationType::Auto,
-        }
+        PriceAlertNotificationType::new(self.price_direction.as_ref(), self.price, self.price_percent_change)
     }
 
     pub fn should_display(&self) -> bool {
@@ -122,13 +118,24 @@ pub enum PriceAlertType {
     PriceMilestone,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Model)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, AsRefStr, PartialEq, Eq, Hash, Model)]
 #[model(swift = "Equatable, Hashable, Sendable")]
 #[serde(rename_all = "camelCase")]
+#[strum(serialize_all = "camelCase")]
 pub enum PriceAlertNotificationType {
     Auto,
     Price,
     PricePercentChange,
+}
+
+impl PriceAlertNotificationType {
+    pub fn new(price_direction: Option<&PriceAlertDirection>, price: Option<f64>, price_percent_change: Option<f64>) -> Self {
+        match (price_direction.is_some(), price.is_some(), price_percent_change.is_some()) {
+            (true, true, false) => Self::Price,
+            (true, false, true) => Self::PricePercentChange,
+            _ => Self::Auto,
+        }
+    }
 }
 
 pub type PriceAlerts = Vec<PriceAlert>;

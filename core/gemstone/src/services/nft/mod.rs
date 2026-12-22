@@ -18,6 +18,7 @@ pub use store::GemNftStore;
 
 use crate::api::{GemApiError, GemDeviceApiClient};
 use crate::services::wallet::rules::show_collections;
+use crate::services::wallet_preferences::{GemDiscoveryStep, GemWalletPreferencesService};
 use crate::services::wallet_session::GemWalletSessionService;
 
 #[derive(uniffi::Object)]
@@ -25,17 +26,18 @@ pub struct GemNftService {
     api: Arc<GemDeviceApiClient>,
     store: Arc<dyn GemNftStore>,
     session: Arc<GemWalletSessionService>,
+    preferences: Arc<GemWalletPreferencesService>,
 }
 
 #[uniffi::export]
 impl GemNftService {
     #[uniffi::constructor]
-    pub fn new(api: Arc<GemDeviceApiClient>, store: Arc<dyn GemNftStore>, session: Arc<GemWalletSessionService>) -> Self {
-        Self { api, store, session }
+    pub fn new(api: Arc<GemDeviceApiClient>, store: Arc<dyn GemNftStore>, session: Arc<GemWalletSessionService>, preferences: Arc<GemWalletPreferencesService>) -> Self {
+        Self { api, store, session, preferences }
     }
 
     pub async fn refresh(&self, has_content: bool) -> GemRefreshResult {
-        GemRefreshResult::new(self.sync().await.map(|_| ()), has_content)
+        GemRefreshResult::new(self.sync().await, has_content)
     }
 
     pub async fn ensure_asset(&self, asset_id: NFTAssetId) -> Result<NFTAssetData, GemServiceError> {
@@ -70,22 +72,28 @@ impl GemNftService {
         Ok(())
     }
 
-    pub async fn sync_wallet(&self, wallet_id: WalletId) -> Result<usize, GemServiceError> {
+    pub async fn ensure_wallet(&self, wallet_id: WalletId) -> Result<(), GemServiceError> {
+        if self.preferences.is_initial_load_completed(wallet_id.clone(), GemDiscoveryStep::Nfts) {
+            return Ok(());
+        }
+        self.sync_wallet(wallet_id).await
+    }
+
+    pub async fn sync_wallet(&self, wallet_id: WalletId) -> Result<(), GemServiceError> {
         let Some(wallet) = self.session.get_wallet(wallet_id.clone()).await? else {
-            return Ok(0);
+            return Ok(());
         };
         if !show_collections(wallet.wallet_type, &wallet.chains()) {
-            return Ok(0);
+            return Ok(());
         }
         let data = self.api.client.get_nft_assets(wallet_id.id()).await.map_err(GemApiError::from)?;
-        let count = data.len();
-        self.store.save_nfts(wallet_id, data).await?;
-        Ok(count)
+        self.store.save_nfts(wallet_id.clone(), data).await?;
+        self.preferences.set_initial_load_completed(wallet_id, GemDiscoveryStep::Nfts)
     }
 }
 
 impl GemNftService {
-    async fn sync(&self) -> Result<usize, GemServiceError> {
+    async fn sync(&self) -> Result<(), GemServiceError> {
         self.sync_wallet(self.session.current_wallet_id()?).await
     }
 }
@@ -145,9 +153,8 @@ mod tests {
         let wallet = Wallet::mock_with_type(WalletType::Single, &[Chain::Bitcoin]);
         let testkit = DiscoveryTestkit::with_provider(Arc::new(TestAlienProvider::with_status(503)), wallet.clone());
 
-        let count = futures::executor::block_on(testkit.nft.sync_wallet(wallet.id)).unwrap();
+        futures::executor::block_on(testkit.nft.sync_wallet(wallet.id)).unwrap();
 
-        assert_eq!(count, 0);
         assert!(!testkit.provider.requested_paths().iter().any(|path| path.contains("devices/nft-assets")));
     }
 }

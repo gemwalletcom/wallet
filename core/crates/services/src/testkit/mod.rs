@@ -1,5 +1,7 @@
 pub mod abuse_detection_config_mock;
+mod asset_metrics;
 mod asset_repository;
+mod chain_provider;
 mod chart_candles_cacher;
 mod check_schedule_cacher;
 mod config_repository;
@@ -17,9 +19,12 @@ pub mod store_transactions_consumer_config_mock;
 mod stream_producer;
 mod subscription_lookup;
 mod support_repository;
+mod transaction_store_metrics;
 mod transactions_repository;
 
+pub(crate) use asset_metrics::RecordingAssetMetrics;
 pub(crate) use asset_repository::{ListAssets, MemoryAssetRepository};
+pub(crate) use chain_provider::StaticChainProvider;
 pub(crate) use chart_candles_cacher::MemoryChartCandlesCacher;
 pub(crate) use check_schedule_cacher::MemoryCheckScheduleCacher;
 pub(crate) use config_repository::MemoryConfigRepository;
@@ -35,4 +40,5 @@ pub(crate) use search_provider::MemorySearchProvider;
 pub(crate) use stream_producer::RecordingStreamProducer;
 pub(crate) use subscription_lookup::MemorySubscriptionRepository;
 pub(crate) use support_repository::MemorySupportRepository;
+pub(crate) use transaction_store_metrics::RecordingTransactionStoreMetrics;
 pub(crate) use transactions_repository::MemoryTransactionsRepository;

@@ -19,7 +19,7 @@ use super::{
     solana, ton,
 };
 use crate::{
-    Contracts, QuoteDataInput, ProviderType, Quote, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData,
+    Contracts, ProviderType, Quote, QuoteDataInput, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData,
     approval::check_token_approval,
     client_factory::create_ton_client,
     config::get_swap_proxy_url,
@@ -511,7 +511,7 @@ mod swap_integration_tests {
             assert!(quote_data.gas_limit.is_some());
             assert_eq!(quote_data.gas_limit, transaction.get_compute_unit_limit().map(|limit| limit.to_string()));
             assert!(quote_data.approval.is_none());
-            assert_eq!(client.simulate_encoded_transaction(&quote_data.data, None).await?.value.err, None);
+            assert!(client.simulate_encoded_transaction(&quote_data.data, None).await?.value.err.is_none());
         }
 
         let reverse_request = QuoteRequest {

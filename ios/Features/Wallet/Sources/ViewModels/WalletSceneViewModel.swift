@@ -133,16 +133,11 @@ public final class WalletSceneViewModel: Sendable, AssetActions {
 
 public extension WalletSceneViewModel {
     internal func load() async {
-        refreshNfts()
         do {
             try await service.refresh()
         } catch {
             debugLog("WalletSceneViewModel refresh error: \(error)")
         }
-    }
-
-    internal func loadOnce() {
-        refreshNfts()
     }
 
     func onSelectWalletBar() {
@@ -212,16 +207,6 @@ public extension WalletSceneViewModel {
 extension WalletSceneViewModel {
     private var perpetualCollateral: GemPerpetualCollateral? {
         perpetualBalanceQuery.value.map { GemPerpetualCollateral(balance: $0.balance.toGem(), price: $0.price) }
-    }
-
-    private func refreshNfts() {
-        Task {
-            do {
-                try await service.refreshNfts()
-            } catch {
-                debugLog("WalletSceneViewModel refresh nfts error: \(error)")
-            }
-        }
     }
 
     func setAssetPinned(_ asset: Asset, pinned: Bool) async throws -> GemToast {

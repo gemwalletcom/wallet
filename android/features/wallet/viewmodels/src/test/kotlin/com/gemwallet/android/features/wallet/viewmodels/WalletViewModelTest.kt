@@ -118,7 +118,7 @@ class WalletViewModelTest {
     }
 
     @Test
-    fun `the loading row ends when core reports the first load and the screen never refreshes`() = runTest(testDispatcher) {
+    fun `the loading row ends when core reports the first load and opening the screen loads nothing`() = runTest(testDispatcher) {
         var loading = true
         every { service.showsInitialLoading() } answers { loading }
         session.value = mockSession(wallet = mockWallet())
@@ -133,7 +133,6 @@ class WalletViewModelTest {
 
         assertFalse(viewModel.isLoadingAssets.value)
         coVerify(exactly = 0) { service.refresh() }
-        coVerify(exactly = 1) { service.refreshNfts() }
     }
 
     @Test
