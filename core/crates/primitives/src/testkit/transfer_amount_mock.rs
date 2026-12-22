@@ -1,6 +1,6 @@
 use num_bigint::BigInt;
 
-use crate::{AssetId, TransactionInputType, TransferAmountInput};
+use crate::{AssetId, TransactionInputType, TransferAmount, TransferAmountInput};
 
 impl TransferAmountInput {
     pub fn mock(input_type: TransactionInputType, value: u64, available_value: u64, fee_asset_balance: u64) -> Self {
@@ -13,6 +13,16 @@ impl TransferAmountInput {
             fee: BigInt::from(5_000u64),
             is_max_amount: false,
             destination_account_exists: None,
+        }
+    }
+}
+
+impl TransferAmount {
+    pub fn mock() -> Self {
+        Self {
+            value: BigInt::from(1),
+            network_fee: BigInt::from(1),
+            is_max_amount: false,
         }
     }
 }

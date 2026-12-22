@@ -406,24 +406,6 @@ public extension Gemstone.GemConfirmButton {
     }
 }
 
-public extension Gemstone.GemConfirmFee {
-    static func mock(
-        value: BigInt = 0,
-        formatted: Gemstone.GemFeeAmount = .mock(),
-        additionalFees: [Gemstone.GemFeeOptionItem] = [],
-        selectedPriority: Gemstone.FeePriority = .normal,
-        amount: Gemstone.GemTransferAmountResult = .mock(),
-    ) -> Gemstone.GemConfirmFee {
-        Gemstone.GemConfirmFee(
-            value: value,
-            formatted: formatted,
-            additionalFees: additionalFees,
-            selectedPriority: selectedPriority,
-            amount: amount,
-        )
-    }
-}
-
 public extension Gemstone.GemConfirmFeeRow {
     static func mock(
         title: Gemstone.GemListRowTitle = .api,
@@ -458,86 +440,10 @@ public extension Gemstone.GemConfirmHeader {
     }
 }
 
-public extension Gemstone.GemConfirmLoad {
-    static func mock(
-        transfer: Gemstone.GemTransferData = .mock(),
-        sender: Gemstone.Account = Primitives.Account.mock().toGem(),
-        feeAsset: Gemstone.Asset = Primitives.Asset.mock().toGem(),
-        metadata: Gemstone.GemConfirmMetadata = .mock(),
-        feeAssets: [Gemstone.GemFeeAsset] = [],
-        simulation: Gemstone.GemConfirmSimulationState = .mock(),
-        addressName: Gemstone.AddressName? = nil,
-        fee: Gemstone.GemConfirmFee? = nil,
-    ) -> Gemstone.GemConfirmLoad {
-        Gemstone.GemConfirmLoad(
-            transfer: transfer,
-            sender: sender,
-            feeAsset: feeAsset,
-            metadata: metadata,
-            feeAssets: feeAssets,
-            simulation: simulation,
-            addressName: addressName,
-            fee: fee,
-        )
-    }
-}
-
-public extension Gemstone.GemConfirmMetadata {
-    static func mock(
-        assetBalance: Gemstone.GemAssetBalance = .mock(),
-        feeAssetBalance: Gemstone.GemAssetBalance = .mock(),
-        prices: [Gemstone.AssetPrice] = [],
-    ) -> Gemstone.GemConfirmMetadata {
-        Gemstone.GemConfirmMetadata(
-            assetBalance: assetBalance,
-            feeAssetBalance: feeAssetBalance,
-            prices: prices,
-        )
-    }
-}
-
-public extension Gemstone.GemConfirmPhase {
-    static func mock() -> Gemstone.GemConfirmPhase {
-        .loading
-    }
-}
-
-public extension Gemstone.GemConfirmSimulation {
-    static func mock(
-        primaryFields: [Gemstone.GemListRow] = [],
-        secondaryFields: [Gemstone.GemListRow] = [],
-        header: Gemstone.GemSimulationValue? = nil,
-        balanceChanges: [Gemstone.GemListRow] = [],
-        hasCriticalWarning: Bool = false,
-    ) -> Gemstone.GemConfirmSimulation {
-        Gemstone.GemConfirmSimulation(
-            primaryFields: primaryFields,
-            secondaryFields: secondaryFields,
-            header: header,
-            balanceChanges: balanceChanges,
-            hasCriticalWarning: hasCriticalWarning,
-        )
-    }
-}
-
-public extension Gemstone.GemConfirmSimulationState {
-    static func mock(
-        chain: String = Primitives.Chain.bitcoin.rawValue,
-        warnings: [Gemstone.GemListRow] = [],
-        simulation: Gemstone.GemConfirmSimulation? = nil,
-    ) -> Gemstone.GemConfirmSimulationState {
-        Gemstone.GemConfirmSimulationState(
-            chain: chain,
-            warnings: warnings,
-            simulation: simulation,
-        )
-    }
-}
-
 public extension Gemstone.GemConfirmSnapshot {
     static func mock(
         revision: UInt64 = 0,
-        phase: Gemstone.GemConfirmPhase = .mock(),
+        isSending: Bool = false,
         transfer: Gemstone.GemTransferData = .mock(),
         action: Gemstone.GemConfirmAction? = nil,
         header: Gemstone.GemConfirmHeader = .mock(),
@@ -546,7 +452,7 @@ public extension Gemstone.GemConfirmSnapshot {
     ) -> Gemstone.GemConfirmSnapshot {
         Gemstone.GemConfirmSnapshot(
             revision: revision,
-            phase: phase,
+            isSending: isSending,
             transfer: transfer,
             action: action,
             header: header,
@@ -771,14 +677,10 @@ public extension Gemstone.GemFeeAmount {
 public extension Gemstone.GemFeeAsset {
     static func mock(
         asset: Gemstone.Asset = Primitives.Asset.mock().toGem(),
-        balance: Gemstone.GemAssetBalance = .mock(),
-        price: Gemstone.AssetPrice? = nil,
         row: Gemstone.GemAssetItemRow = .mock(),
     ) -> Gemstone.GemFeeAsset {
         Gemstone.GemFeeAsset(
             asset: asset,
-            balance: balance,
-            price: price,
             row: row,
         )
     }
@@ -1507,12 +1409,6 @@ public extension Gemstone.GemTransactionStatus {
             showsBadge: showsBadge,
             showsProgress: showsProgress,
         )
-    }
-}
-
-public extension Gemstone.GemTransferAmountResult {
-    static func mock() -> Gemstone.GemTransferAmountResult {
-        .amount(amount: .mock())
     }
 }
 
@@ -2431,20 +2327,6 @@ public extension Gemstone.SwapperSlippage {
 public extension Gemstone.TransactionInputType {
     static func mock() -> Gemstone.TransactionInputType {
         .transfer(asset: Primitives.Asset.mock().toGem())
-    }
-}
-
-public extension Gemstone.TransferAmount {
-    static func mock(
-        value: BigInt = 0,
-        networkFee: BigInt = 0,
-        isMaxAmount: Bool = false,
-    ) -> Gemstone.TransferAmount {
-        Gemstone.TransferAmount(
-            value: value,
-            networkFee: networkFee,
-            isMaxAmount: isMaxAmount,
-        )
     }
 }
 

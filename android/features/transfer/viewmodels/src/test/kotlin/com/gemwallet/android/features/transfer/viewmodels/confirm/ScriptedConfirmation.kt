@@ -2,19 +2,17 @@ package com.gemwallet.android.features.transfer.viewmodels.confirm
 
 import com.gemwallet.android.testkit.mockGemConfirmSnapshot
 import uniffi.gemstone.AssetId
+import uniffi.gemstone.GemConfirmAction
 import uniffi.gemstone.GemConfirmFeeSelection
-import uniffi.gemstone.GemConfirmPhase
 import uniffi.gemstone.GemConfirmSnapshot
 import uniffi.gemstone.GemConfirmation
 import uniffi.gemstone.GemSubmitOutcome
 import uniffi.gemstone.NoHandle
 
-internal class ScriptedConfirmation(
-    var current: GemConfirmSnapshot = mockGemConfirmSnapshot(revision = 1u, phase = GemConfirmPhase.LOADING),
-    var sendStarts: Boolean = true,
+class ScriptedConfirmation(
+    var isSubmitPrepared: Boolean = true,
     var outcome: GemSubmitOutcome = GemSubmitOutcome.Skipped,
-    var onLoad: suspend (revision: ULong) -> Unit = {},
-    private val answer: ScriptedConfirmation.(Call) -> GemConfirmSnapshot? = { null },
+    var answer: suspend (revision: ULong) -> GemConfirmSnapshot = { mockGemConfirmSnapshot(action = GemConfirmAction.EXECUTE) },
 ) : GemConfirmation(NoHandle) {
 
     sealed interface Call {
@@ -26,53 +24,63 @@ internal class ScriptedConfirmation(
         data class Preload(val revision: ULong) : Call
         data class Load(val revision: ULong) : Call
         data class SheetShown(val revision: ULong) : Call
-        data class StartSend(val revision: ULong) : Call
-        data object CancelSend : Call
+        data class PrepareSubmit(val revision: ULong) : Call
+        data object CancelSubmit : Call
         data object Submit : Call
     }
 
     val calls = mutableListOf<Call>()
-
-    inline fun <reified T : Call> count() = calls.count { it is T }
-
-    fun nextRevision() = current.copy(revision = current.revision + 1u, phase = GemConfirmPhase.LOADING, action = null)
+    private var current = mockGemConfirmSnapshot(revision = 1u)
 
     override fun snapshot() = current
 
-    override fun selectFee(selection: GemConfirmFeeSelection) = record(Call.SelectFee(selection))
+    override fun selectFee(selection: GemConfirmFeeSelection) = request(Call.SelectFee(selection))
 
-    override fun selectFeeAsset(assetId: AssetId) = record(Call.SelectFeeAsset(assetId))
+    override fun selectFeeAsset(assetId: AssetId) = request(Call.SelectFeeAsset(assetId))
 
-    override fun selectPaymentAsset(assetId: AssetId) = record(Call.SelectPaymentAsset(assetId))
+    override fun selectPaymentAsset(assetId: AssetId) = request(Call.SelectPaymentAsset(assetId))
 
-    override fun reload() = record(Call.Reload)
+    override fun reload() = request(Call.Reload)
 
-    override fun refresh() = record(Call.Refresh)
+    override fun refresh() = request(Call.Refresh)
 
-    override suspend fun preload(revision: ULong) = record(Call.Preload(revision))
+    override suspend fun preload(revision: ULong) {
+        calls += Call.Preload(revision)
+    }
 
     override suspend fun load(revision: ULong) {
         calls += Call.Load(revision)
-        onLoad(revision)
-        answer(Call.Load(revision))?.let { current = it }
+        current = answer(revision).copy(revision = revision)
     }
 
-    override fun sheetShown(revision: ULong) = record(Call.SheetShown(revision))
-
-    override fun startSend(revision: ULong): Boolean {
-        record(Call.StartSend(revision))
-        return sendStarts
+    override fun sheetShown(revision: ULong) {
+        calls += Call.SheetShown(revision)
+        current = current.copy(viewState = current.viewState.copy(sheet = null))
     }
 
-    override fun cancelSend() = record(Call.CancelSend)
+    override fun prepareSubmit(revision: ULong): Boolean {
+        calls += Call.PrepareSubmit(revision)
+        if (isSubmitPrepared) current = current.copy(isSending = true, action = null)
+        return isSubmitPrepared
+    }
+
+    override fun cancelSubmit() {
+        calls += Call.CancelSubmit
+        finishSend()
+    }
 
     override suspend fun submit(): GemSubmitOutcome {
-        record(Call.Submit)
+        calls += Call.Submit
+        finishSend()
         return outcome
     }
 
-    private fun record(call: Call) {
+    private fun request(call: Call) {
         calls += call
-        answer(call)?.let { current = it }
+        current = current.copy(revision = current.revision + 1u, action = null)
+    }
+
+    private fun finishSend() {
+        current = current.copy(isSending = false, action = GemConfirmAction.EXECUTE)
     }
 }

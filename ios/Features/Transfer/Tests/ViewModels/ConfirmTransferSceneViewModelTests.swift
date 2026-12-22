@@ -1,16 +1,16 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
-import BigInt
 import Components
 import Foundation
 import struct Gemstone.AssetPrice
 import func Gemstone.confirmErrorInfo
 import struct Gemstone.GemBalanceRequirement
 import enum Gemstone.GemConfirmError
-import struct Gemstone.GemConfirmErrorInfo
 import enum Gemstone.GemConfirmRowContent
 import struct Gemstone.GemConfirmSnapshot
 import enum Gemstone.GemListRow
+import enum Gemstone.GemSubmitOutcome
+import struct Gemstone.GemSubmitResult
 import struct Gemstone.PaymentVerification
 import GemstonePrimitives
 import GemstonePrimitivesTestKit
@@ -18,7 +18,6 @@ import GemstoneServices
 import GemstoneServicesTestKit
 import InfoSheet
 import Localization
-import Observation
 import Primitives
 import PrimitivesComponents
 import PrimitivesTestKit
@@ -29,65 +28,72 @@ import Testing
 
 @MainActor
 struct ConfirmTransferSceneViewModelTests {
-    @Test(.timeLimit(.minutes(1)))
-    func selectingAPaymentAssetReloadsWithIt() async {
-        let eth = Asset.mock(id: .mock(chain: .ethereum), name: "Ethereum", symbol: "ETH", decimals: 18)
-        let bnb = Asset.mock(id: .mock(chain: .smartChain), name: "BNB", symbol: "BNB", decimals: 18)
-        let selecting = GemConfirmSnapshot.mock(revision: 1, phase: .loading, transfer: .mock(inputType: .transfer(asset: eth.toGem())))
-        let confirmation = GemConfirmationMock(
-            current: .mock(
-                phase: .ready,
-                transfer: .mock(inputType: .transfer(asset: eth.toGem())),
-                viewState: .mock(sections: [.details(rows: [.paymentAsset(title: .payWith, symbol: "ETH", link: .enabled, assetIds: [eth.id, bnb.id])])]),
-            ),
-            script: [selecting, selecting, .mock(revision: 1, phase: .ready, transfer: .mock(inputType: .transfer(asset: bnb.toGem())))],
-        )
+    @Test
+    func loadPreloadsThenLoadsAndShowsTheAnswer() async {
+        let loaded = GemConfirmSnapshot.mock(revision: 4, action: .execute)
+        let confirmation = GemConfirmationMock(current: .mock(revision: 4), script: [.mock(revision: 4), loaded])
         let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
 
-        model.onSelectPaymentAsset([eth.id, bnb.id])
+        await model.load()
+
+        #expect(confirmation.calls == [.preload(4), .load(4)])
+        #expect(model.snapshot == loaded)
+    }
+
+    @Test
+    func everyCommandShowsItsNewRevision() async {
+        let asset = Asset.mock(id: .mock(chain: .smartChain))
+        let commands: [(GemConfirmationMock.Call, (ConfirmTransferSceneViewModel) async -> Void)] = [
+            (.selectFee(.priority(priority: .fast)), { $0.changeFeeSelection(.priority(priority: .fast)) }),
+            (.selectPaymentAsset(asset.id), { $0.selectPaymentAsset(asset) }),
+            (.refresh, { $0.refresh(.timer) }),
+            (.reload, { $0.refresh(.user) }),
+            (.reload, { await $0.onSelectConfirm() }),
+            (.reload, { $0.onPaymentVerified() }),
+        ]
+
+        for (call, command) in commands {
+            let confirmation = GemConfirmationMock(current: .mock(revision: 1, action: .load), script: [.mock(revision: 2)])
+            let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
+
+            await command(model)
+
+            #expect(confirmation.calls == [call])
+            #expect(model.snapshot == .mock(revision: 2))
+        }
+    }
+
+    @Test
+    func pickingAPaymentAssetClosesThePicker() {
+        let asset = Asset.mock(id: .mock(chain: .smartChain))
+        let model = ConfirmTransferSceneViewModel.mock()
+
+        model.onSelectPaymentAsset([asset.id])
         guard case let .paymentAsset(selection)? = model.isPresentingSheet else {
             Issue.record("Expected the asset picker")
             return
         }
-        #expect(selection == .payment(assetIds: [eth.id, bnb.id]))
+        #expect(selection == .payment(assetIds: [asset.id]))
 
-        model.selectPaymentAsset(bnb)
+        model.selectPaymentAsset(asset)
         #expect(model.isPresentingSheet == nil)
-        #expect(model.snapshot == selecting)
-
-        await model.waitUntil { $0.snapshot.phase == .ready }
-
-        #expect(confirmation.calls == [.selectPaymentAsset(bnb.id), .preload(1), .load(1)])
-        #expect(model.transfer.chain == .smartChain)
     }
 
     @Test
-    func verificationOpensTheForm() {
+    func aVerifiedPaymentClosesItsForm() {
         let model = ConfirmTransferSceneViewModel.mock(confirmation: GemConfirmationMock(current: .mock(
             viewState: .mock(verification: PaymentVerification(url: "https://walletconnect.com/collect")),
         )))
 
         model.onSelectVerification()
-
         guard case let .paymentVerification(url)? = model.isPresentingSheet else {
             Issue.record("Expected the verification sheet")
             return
         }
         #expect(url.absoluteString == "https://walletconnect.com/collect")
-    }
-
-    @Test(.timeLimit(.minutes(1)))
-    func paymentVerifiedClosesTheFormAndReloads() async {
-        let loaded = GemConfirmSnapshot.mock(revision: 2, phase: .ready, action: .execute)
-        let confirmation = GemConfirmationMock(current: .mock(revision: 1, phase: .failed), script: [.mock(revision: 2), .mock(revision: 2), loaded])
-        let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
-        model.isPresentingSheet = .paymentVerification(URL(string: "https://walletconnect.com/collect")!)
 
         model.onPaymentVerified()
         #expect(model.isPresentingSheet == nil)
-
-        await model.waitUntil { $0.snapshot == loaded }
-        #expect(confirmation.calls == [.reload, .preload(2), .load(2)])
     }
 
     @Test
@@ -104,215 +110,133 @@ struct ConfirmTransferSceneViewModelTests {
         #expect(row.address == address)
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func feeChangeReadsTheNewSnapshotAndLoadsIt() async {
-        var changed = GemConfirmSnapshot.mock(revision: 2, phase: .loading)
-        changed.networkFee = .mock(fee: .mock())
-        let loaded = GemConfirmSnapshot.mock(revision: 2, phase: .ready, action: .execute)
-        let confirmation = GemConfirmationMock(current: .mock(revision: 1, phase: .ready, action: .execute), script: [changed, changed, loaded])
-        let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
-
-        model.changeFeeSelection(.priority(priority: .fast))
-
-        #expect(model.snapshot == changed)
-        #expect(model.feeModel.feeListItem.subtitle != nil)
-
-        await model.waitUntil { $0.snapshot == loaded }
-        #expect(confirmation.calls == [.selectFee(.priority(priority: .fast)), .preload(2), .load(2)])
-    }
-
     @Test
-    func refreshAwaitsTheLoadOfTheRevisionItCreated() async {
-        let loaded = GemConfirmSnapshot.mock(revision: 2, phase: .ready, action: .execute)
-        let confirmation = GemConfirmationMock(
-            current: .mock(revision: 1, phase: .ready, action: .execute),
-            script: [.mock(revision: 2), .mock(revision: 2), loaded],
-        )
-        let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
-
-        await model.refresh(.user)
-
-        #expect(confirmation.calls == [.reload, .preload(2), .load(2)])
-        #expect(model.snapshot == loaded)
-    }
-
-    @Test
-    func refreshWithoutANewRevisionLoadsNothing() async {
-        let confirmation = GemConfirmationMock(current: .mock(revision: 1))
-        let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
-
-        await model.refresh(.timer)
-
-        #expect(confirmation.calls == [.refresh])
-    }
-
-    @Test
-    func loadPreloadsThenLoadsAndShowsTheAnswer() async {
-        var loaded = GemConfirmSnapshot.mock(revision: 4, phase: .ready, action: .execute)
-        loaded.networkFee = .mock(fee: .mock())
-        let confirmation = GemConfirmationMock(current: .mock(revision: 4), script: [.mock(revision: 4), loaded])
-        let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
-        #expect(model.feeModel.feeListItem.subtitle == nil)
+    func aRowKeepsItsPlaceWhenItsContentChanges() async {
+        let preloaded = GemConfirmSnapshot.mock(viewState: .mock(sections: [.details(rows: [.recipient(row: .mock(address: "0x1"))])]))
+        let loaded = GemConfirmSnapshot.mock(viewState: .mock(sections: [.details(rows: [.recipient(row: .mock(address: "0x2"))])]))
+        let model = ConfirmTransferSceneViewModel.mock(confirmation: GemConfirmationMock(current: preloaded, script: [preloaded, loaded]))
+        let row = model.sections.first?.values.first
 
         await model.load()
 
-        #expect(confirmation.calls == [.preload(4), .load(4)])
-        #expect(model.snapshot == confirmation.current)
-        #expect(model.snapshot.revision == 4)
-        #expect(model.feeModel.feeListItem.subtitle != nil)
-    }
-
-    @Test(.timeLimit(.minutes(1)))
-    func retryButtonReloads() async {
-        let loaded = GemConfirmSnapshot.mock(revision: 2, phase: .ready, action: .execute)
-        let confirmation = GemConfirmationMock(current: .mock(revision: 1, phase: .failed, action: .load), script: [.mock(revision: 2), .mock(revision: 2), loaded])
-        let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
-
-        model.onSelectConfirm()
-
-        await model.waitUntil { $0.snapshot == loaded }
-        #expect(confirmation.calls == [.reload, .preload(2), .load(2)])
-    }
-
-    @Test
-    func confirmSendsTheShownRevision() async {
-        let confirmation = GemConfirmationMock(
-            current: .mock(revision: 3, phase: .ready, action: .execute),
-            script: [.mock(revision: 3, phase: .sending), .mock(revision: 3, phase: .sent)],
-            outcome: .done(result: .sent(hashes: ["hash"], message: nil)),
-        )
-        let result = await withCheckedContinuation { completed in
-            let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation, onComplete: { completed.resume(returning: $0) })
-            model.onSelectConfirm()
-            #expect(model.isConfirming)
-        }
-
-        #expect(result == .sent(hashes: ["hash"], message: nil))
-        #expect(confirmation.calls == [.startSend(3), .submit])
-    }
-
-    @Test
-    func aTapCoreRefusesDoesNotSubmit() {
-        let confirmation = GemConfirmationMock(current: .mock(revision: 1, phase: .ready, action: .execute), sendStarts: false)
-        let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
-
-        model.onSelectConfirm()
-
-        #expect(confirmation.calls == [.startSend(1)])
-        #expect(!model.isConfirming)
-    }
-
-    @Test
-    func aTapAfterAFeeChangeDoesNotSubmit() {
-        let confirmation = GemConfirmationMock(current: .mock(revision: 1, phase: .ready, action: .execute), script: [.mock(revision: 2, phase: .loading)])
-        let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
-
-        model.changeFeeSelection(.priority(priority: .fast))
-        model.onSelectConfirm()
-
-        #expect(confirmation.calls == [.selectFee(.priority(priority: .fast))])
-        #expect(!model.isConfirming)
-    }
-
-    @Test(.timeLimit(.minutes(1)))
-    func submitErrorShowsTheAlert() async {
-        let confirmation = GemConfirmationMock(
-            current: .mock(phase: .ready, action: .execute),
-            script: [.mock(phase: .sending), .mock(phase: .ready, action: .execute)],
-            outcome: .failed(error: .Load(msg: "panic")),
-        )
-        let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
-
-        model.onSelectConfirm()
-        while model.isPresentingAlertMessage == nil {
-            await withCheckedContinuation { changed in
-                withObservationTracking { _ = model.isPresentingAlertMessage } onChange: { changed.resume() }
-            }
-        }
-
-        #expect(model.snapshot == confirmation.current)
-        #expect(!model.isConfirming)
-    }
-
-    @Test(.timeLimit(.minutes(1)))
-    func cancelledSubmitShowsNoAlert() async {
-        let confirmation = GemConfirmationMock(
-            current: .mock(phase: .ready, action: .execute),
-            script: [.mock(phase: .sending), .mock(phase: .ready, action: .execute)],
-            outcome: .cancelled,
-        )
-        let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
-
-        model.onSelectConfirm()
-        while model.isConfirming {
-            await withCheckedContinuation { changed in
-                withObservationTracking { _ = model.snapshot } onChange: { changed.resume() }
-            }
-        }
-
-        #expect(model.isPresentingAlertMessage == nil)
-        #expect(model.snapshot == confirmation.current)
+        #expect(model.sections.first?.values.first != row)
+        #expect(model.sections.first?.values.first?.id == row?.id)
     }
 
     @Test
     func sectionsMapTheViewState() {
         let network = GemConfirmRowContent.row(row: .network(title: .network, chain: Chain.ethereum.rawValue, name: "Ethereum"))
-        let modify = GemConfirmRowContent.details(details: .perpetualModify(row: .network(title: .network, chain: Chain.hyperCore.rawValue, name: "Hyperliquid")))
+        let modify = GemConfirmRowContent.row(row: .network(title: .network, chain: Chain.hyperCore.rawValue, name: "Hyperliquid"))
         let warnings: [GemListRow] = [.notice(title: .unlimitedApproval, message: .unlimitedApprovalWarning, kind: .warning, info: nil)]
+        let change = GemListRow.assetChange(
+            name: "Tether",
+            icon: .mock(),
+            amount: .mock(value: 1, unit: .currency(code: "USD"), display: .number(precision: .fraction(min: 2, max: 2)), notation: .signed, tone: .plain, rounding: .toNearest),
+        )
         let primary: [GemListRow] = [.field(title: .rowTitle(title: .contract), value: .text(text: "0x1"))]
         let model = ConfirmTransferSceneViewModel.mock(confirmation: GemConfirmationMock(current: .mock(viewState: .mock(sections: [
             .header,
             .details(rows: [network, modify]),
             .warnings(rows: warnings),
             .payload(primary: primary, secondary: []),
+            .balanceChanges(rows: [change]),
             .networkFee,
         ]))))
         let sections = model.sections
 
-        #expect(sections.map(\.id) == ["header", "details", "warnings", "payload", "fee"])
+        #expect(sections.map(\.id) == ["header", "details", "warnings", "payload", "balanceChanges", "fee"])
         #expect(sections[0].values == [.header])
         #expect(sections[1].values == [.row(0, network), .row(1, modify)])
         #expect(sections[2].values == [.warnings(warnings)])
         #expect(sections[3].values == [.payload(primary: primary, secondary: [])])
-        #expect(sections[4].values == [.networkFee])
+        #expect(sections[4].values == [.balanceChange(0, change)])
+        #expect(sections[5].values == [.networkFee])
     }
 
     @Test
-    func scanTransactionMaliciousError() throws {
-        let model = ConfirmTransferSceneViewModel.mock()
-        try model.onSelectListError(errorInfo(.ScanMalicious))
+    func confirmSendsTheShownRevision() async {
+        let result = GemSubmitResult(transactionId: "hash", message: nil)
+        let confirmation = GemConfirmationMock(current: .mock(revision: 3, action: .execute), outcome: .done(result: result))
+        var completed: [GemSubmitResult] = []
+        let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation, onComplete: { completed.append($0) })
 
-        guard case let .info(sheet) = model.isPresentingSheet else {
-            Issue.record("Expected maliciousTransaction sheet")
-            return
-        }
-        #expect(sheet.title == .maliciousTransaction)
+        await model.onSelectConfirm()
+
+        #expect(confirmation.calls == [.prepareSubmit(3), .submit])
+        #expect(completed == [result])
     }
 
     @Test
-    func loadPresentsTheSheetOnceAndASecondLoadLeavesItClosed() async {
-        let confirmation = GemConfirmationMock()
-        confirmation.script = [.mock(), .mock(phase: .failed, viewState: .mock(sheet: confirmation.errorInfo(error: .ScanMalicious))), .mock(phase: .failed)]
+    func aTapCoreRefusesDoesNotSubmit() async {
+        let confirmation = GemConfirmationMock(current: .mock(revision: 1, action: .execute), script: [.mock(revision: 2)], isSubmitPrepared: false)
         let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
 
-        await model.load()
+        await model.onSelectConfirm()
+
+        #expect(confirmation.calls == [.prepareSubmit(1)])
+        #expect(model.snapshot == .mock(revision: 2), "the tap shows what Core answered")
+    }
+
+    @Test
+    func aTapAfterAFeeChangeDoesNotSubmit() async {
+        let confirmation = GemConfirmationMock(current: .mock(revision: 1, action: .execute), script: [.mock(revision: 2)])
+        let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
+
+        model.changeFeeSelection(.priority(priority: .fast))
+        await model.onSelectConfirm()
+
+        #expect(confirmation.calls == [.selectFee(.priority(priority: .fast))])
+    }
+
+    @Test
+    func aFinishedSubmitAlertsOnlyWhenItFailed() async {
+        let outcomes: [(GemSubmitOutcome, Bool)] = [
+            (.failed(error: .Load(msg: "panic")), true),
+            (.partialBroadcast(error: .PartialBroadcast(hashes: ["hash-1"], msg: "second leg failed")), true),
+            (.cancelled, false),
+        ]
+
+        for (outcome, showsAlert) in outcomes {
+            let model = ConfirmTransferSceneViewModel.mock(
+                confirmation: GemConfirmationMock(current: .mock(isSending: true), script: [.mock(action: .execute)], outcome: outcome),
+                onComplete: { _ in Issue.record("only a sent transaction completes the screen") },
+            )
+
+            await model.submit()
+
+            #expect((model.isPresentingAlertMessage != nil) == showsAlert)
+            #expect(model.snapshot == .mock(action: .execute))
+        }
+    }
+
+    @Test
+    func anErrorRowOpensItsSheetOnlyWhenCoreNamesOne() throws {
+        let error = GemConfirmError.ScanMalicious
+        let info = try #require(GemConfirmationMock().errorInfo(error: error))
+        let model = ConfirmTransferSceneViewModel.mock()
+
+        guard case let .error(title, value, action) = model.itemModel(for: .error(error, info)),
+              case let .error(_, _, noAction) = model.itemModel(for: .error(.Offline, nil))
+        else {
+            Issue.record("Expected error rows")
+            return
+        }
+        #expect(title == Localized.Errors.errorOccurred)
+        #expect(value as? GemConfirmError == error)
+        #expect(noAction == nil)
+
+        action?()
         guard case let .info(sheet) = model.isPresentingSheet else {
             Issue.record("Expected maliciousTransaction sheet")
             return
         }
         #expect(sheet.title == .maliciousTransaction)
-
-        model.isPresentingSheet = nil
-        await model.load()
-
-        #expect(model.isPresentingSheet == nil)
-        #expect(confirmation.calls == [.preload(0), .load(0), .sheetShown(0), .preload(0), .load(0)])
     }
 
     @Test
     func aSheetFromALoadReplacesTheOpenSheetOnce() async {
         let confirmation = GemConfirmationMock()
-        confirmation.script = [.mock(), .mock(phase: .failed, viewState: .mock(sheet: confirmation.errorInfo(error: .ScanMalicious))), .mock(phase: .failed)]
+        confirmation.script = [.mock(), .mock(viewState: .mock(sheet: confirmation.errorInfo(error: .ScanMalicious)))]
         let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
         model.isPresentingSheet = .networkFeeSelector
 
@@ -327,128 +251,40 @@ struct ConfirmTransferSceneViewModelTests {
     }
 
     @Test
-    func scanTransactionMemoRequiredError() throws {
-        let model = ConfirmTransferSceneViewModel.mock()
-        try model.onSelectListError(errorInfo(.ScanMemoRequired(symbol: "BTC")))
-
-        guard case let .info(sheet) = model.isPresentingSheet else {
-            Issue.record("Expected memoRequired sheet")
-            return
-        }
-        #expect(sheet.description == .memoRequired(symbol: "BTC"))
-    }
-
-    @Test
-    func insufficientNetworkFeeErrorShowsRequiredAmount() throws {
-        let model = ConfirmTransferSceneViewModel.mock()
-        let required = BigInt(21_000_000_000_000)
-        try model.onSelectListError(errorInfo(.InsufficientNetworkFee(
-            asset: Asset.mock(id: .mock(chain: .ethereum), name: "Ethereum", symbol: "ETH", decimals: 18).toGem(),
-            requirement: GemBalanceRequirement(required: required, available: 0, shortfall: required),
-        )))
-
-        guard case let .info(sheet) = model.isPresentingSheet, case let .insufficientNetworkFeeBalance(required, _, _, shortfall) = sheet.description else {
-            Issue.record("Expected insufficientNetworkFee sheet")
-            return
-        }
-        #expect(required?.amount.value == 0.000021)
-        #expect(shortfall?.value == 0.000021)
-    }
-
-    @Test
-    func insufficientNetworkFeeBuyActionUsesSmallDefaultAmount() throws {
+    func anErrorSheetLeadsToTheAssetItOffers() throws {
         let eth = Asset.mock(id: .mock(chain: .ethereum), name: "Ethereum", symbol: "ETH", decimals: 18)
-        let model = ConfirmTransferSceneViewModel.mock(data: .mock(inputType: .transfer(asset: eth.toGem())))
-        try model.onSelectListError(errorInfo(.InsufficientNetworkFee(asset: eth.toGem(), requirement: nil)))
+        let usdt = Asset.mock(id: .mock(chain: .ethereum, tokenId: "0xdAC17F958D2ee523a2206206994597C13D831ec7"), name: "Tether", symbol: "USDT", decimals: 6, type: .erc20)
+        let trx = Asset.mock(id: .mock(chain: .tron), name: "TRON", symbol: "TRX", decimals: 6)
+        let shortfall = GemBalanceRequirement(required: 2, available: 1, shortfall: 1)
 
-        guard case let .info(sheet) = model.isPresentingSheet, let action = sheet.action else {
-            Issue.record("Expected insufficientNetworkFee sheet")
-            return
+        for (error, asset, amount) in [
+            (GemConfirmError.InsufficientNetworkFee(asset: eth.toGem(), requirement: nil), eth, 10),
+            (.InsufficientBalance(asset: usdt.toGem(), requirement: shortfall), usdt, nil),
+        ] {
+            let confirmation = GemConfirmationMock(current: .mock(transfer: .mock(inputType: .transfer(asset: asset.toGem()))))
+            let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
+
+            try model.onInfoAction(#require(confirmation.errorInfo(error: error)?.infoSheet.action))
+
+            guard case let .fiatConnect(offered, _, buyAmount) = model.isPresentingSheet else {
+                Issue.record("Expected fiatConnect sheet")
+                return
+            }
+            #expect(offered.asset == asset)
+            #expect(buyAmount == amount, "only a fee sheet names the amount to buy")
         }
 
-        model.onInfoAction(action)
+        let confirmation = GemConfirmationMock(current: .mock(transfer: .mock(inputType: .transfer(asset: trx.toGem()))))
+        let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
 
-        guard case let .fiatConnect(_, _, amount) = model.isPresentingSheet else {
-            Issue.record("Expected fiatConnect sheet")
-            return
-        }
-        #expect(amount == 10, "a fee sheet buys the small fee amount Core names, not the default buy amount")
-    }
+        try model.onInfoAction(#require(confirmation.errorInfo(error: .InsufficientBalance(asset: trx.toGem(), requirement: shortfall))?.infoSheet.action))
 
-    @Test
-    func tronInsufficientBalanceActionShowsGetOptions() throws {
-        let model = ConfirmTransferSceneViewModel.mock(data: .mock(inputType: .transfer(asset: Primitives.Asset.mock(
-            id: .mock(chain: .tron, tokenId: "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"),
-            name: "Tether USD",
-            symbol: "USDT",
-            decimals: 6,
-            type: .trc20,
-        ).toGem())))
-        try model.onSelectListError(errorInfo(.InsufficientBalance(
-            asset: Asset.mock(id: .mock(chain: .tron), name: "TRON", symbol: "TRX", decimals: 6).toGem(),
-            requirement: GemBalanceRequirement(required: 36_798_300, available: 36_070_000, shortfall: 728_300),
-        )))
-
-        guard case let .info(sheet) = model.isPresentingSheet, let action = sheet.action else {
-            Issue.record("Expected balanceRequired sheet")
-            return
-        }
-        #expect(sheet.title == .balanceRequired(symbol: "TRX"))
-        #expect(sheet.description.text == Localized.Info.balanceRequiredDescription(
-            "36.7983 TRX".boldMarkdown(),
-            "36.07 TRX".boldMarkdown(),
-            "0.7283 TRX".boldMarkdown(),
-        ))
-
-        model.onInfoAction(action)
-
-        guard case let .getAsset(asset, acquire) = model.isPresentingSheet else {
+        guard case let .getAsset(offered, _) = model.isPresentingSheet else {
             Issue.record("Expected getAsset sheet")
             return
         }
-        #expect(asset.asset.id == Asset.mock(id: .mock(chain: .tron), name: "TRON", symbol: "TRX", decimals: 6).id)
-        #expect(acquire.buyAmount == nil)
-    }
-
-    @Test
-    func tronTokenInsufficientBalancePreservesAsset() throws {
-        let asset = Asset.mock(id: .mock(chain: .tron, tokenId: "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"), name: "Tether USD", symbol: "USDT", decimals: 6, type: .trc20)
-        let model = ConfirmTransferSceneViewModel.mock(data: .mock(inputType: .transfer(asset: asset.toGem())))
-        try model.onSelectListError(errorInfo(.InsufficientBalance(asset: asset.toGem(), requirement: GemBalanceRequirement(required: 2, available: 1, shortfall: 1))))
-
-        guard case let .info(sheet) = model.isPresentingSheet, let action = sheet.action else {
-            Issue.record("Expected balanceRequired sheet")
-            return
-        }
-        model.onInfoAction(action)
-
-        guard case let .getAsset(sheetAsset, acquire) = model.isPresentingSheet else {
-            Issue.record("Expected getAsset sheet")
-            return
-        }
-        #expect(sheetAsset.asset.id == asset.id)
-        #expect(sheetAsset.address == model.assetAcquisitionWallet.accounts.first { $0.chain == .tron }?.address)
-        #expect(acquire.buyAmount == nil)
-    }
-
-    @Test
-    func insufficientBalanceBuyActionUsesErrorAsset() throws {
-        let asset = Asset.mock(id: .mock(chain: .ethereum, tokenId: "0xdAC17F958D2ee523a2206206994597C13D831ec7"), name: "Tether", symbol: "USDT", decimals: 6, type: .erc20)
-        let model = ConfirmTransferSceneViewModel.mock(data: .mock(inputType: .transfer(asset: asset.toGem())))
-        try model.onSelectListError(errorInfo(.InsufficientBalance(asset: asset.toGem(), requirement: GemBalanceRequirement(required: 2, available: 1, shortfall: 1))))
-
-        guard case let .info(sheet) = model.isPresentingSheet, let action = sheet.action else {
-            Issue.record("Expected balanceRequired sheet")
-            return
-        }
-        model.onInfoAction(action)
-
-        guard case let .fiatConnect(assetAddress, _, amount) = model.isPresentingSheet else {
-            Issue.record("Expected fiatConnect sheet")
-            return
-        }
-        #expect(assetAddress.asset.id == asset.id)
-        #expect(amount == nil)
+        #expect(offered.asset == trx)
+        #expect(offered.address == model.assetAcquisitionWallet.accounts.first?.address)
     }
 
     @Test
@@ -475,47 +311,5 @@ struct ConfirmTransferSceneViewModelTests {
             "0 ETH".boldMarkdown(),
             "0.002 ETH".boldMarkdown(),
         ))
-    }
-
-    @Test
-    func tronInsufficientNetworkFeeUsesFeeAsset() throws {
-        let model = ConfirmTransferSceneViewModel.mock(data: .mock(inputType: .transfer(asset: Primitives.Asset.mock(
-            id: .mock(chain: .tron, tokenId: "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"),
-            name: "Tether USD",
-            symbol: "USDT",
-            decimals: 6,
-            type: .trc20,
-        ).toGem())))
-        try model.onSelectListError(errorInfo(.InsufficientNetworkFee(asset: Asset.mock(id: .mock(chain: .tron), name: "TRON", symbol: "TRX", decimals: 6).toGem(), requirement: nil)))
-
-        guard case let .info(sheet) = model.isPresentingSheet, let action = sheet.action, case let .acquire(sheetAsset, _) = action else {
-            Issue.record("Expected insufficientNetworkFee sheet")
-            return
-        }
-        #expect(sheetAsset.id == Asset.mock(id: .mock(chain: .tron), name: "TRON", symbol: "TRX", decimals: 6).id)
-        #expect(action.title == Localized.Asset.getAsset("TRX"))
-
-        model.onInfoAction(action)
-
-        guard case let .getAsset(asset, acquire) = model.isPresentingSheet else {
-            Issue.record("Expected getAsset sheet")
-            return
-        }
-        #expect(asset.asset.id == Asset.mock(id: .mock(chain: .tron), name: "TRON", symbol: "TRX", decimals: 6).id)
-        #expect(acquire.buyAmount != nil)
-    }
-
-    private func errorInfo(_ error: GemConfirmError) throws -> GemConfirmErrorInfo {
-        try #require(GemConfirmationMock().errorInfo(error: error))
-    }
-}
-
-private extension ConfirmTransferSceneViewModel {
-    func waitUntil(_ condition: (ConfirmTransferSceneViewModel) -> Bool) async {
-        while !condition(self) {
-            await withCheckedContinuation { changed in
-                withObservationTracking { _ = snapshot } onChange: { changed.resume() }
-            }
-        }
     }
 }

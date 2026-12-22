@@ -89,34 +89,6 @@ pub enum GemConfirmError {
 }
 
 impl GemConfirmError {
-    pub(crate) fn is_account_missing(&self) -> bool {
-        match self {
-            Self::AccountMissing { .. } => true,
-            Self::ScanMalicious
-            | Self::ScanSuspiciousAsset
-            | Self::ScanMemoRequired { .. }
-            | Self::FeeRatesMissing
-            | Self::Offline
-            | Self::Network { .. }
-            | Self::Load { .. }
-            | Self::Broadcast { .. }
-            | Self::PartialBroadcast { .. }
-            | Self::Record { .. }
-            | Self::BalanceMissing { .. }
-            | Self::InsufficientBalance { .. }
-            | Self::InsufficientNetworkFee { .. }
-            | Self::MinimumAccountBalanceTooLow { .. }
-            | Self::DestinationAccountActivation { .. }
-            | Self::BelowSwapMinimum { .. }
-            | Self::SenderMismatch { .. }
-            | Self::Sign { .. }
-            | Self::InvalidRequest { .. }
-            | Self::ApprovalInvalid { .. }
-            | Self::Payment { .. }
-            | Self::Cancelled => false,
-        }
-    }
-
     pub(crate) fn can_retry(&self) -> bool {
         match self {
             Self::AccountMissing { .. } | Self::ScanMalicious | Self::ScanSuspiciousAsset => false,
@@ -146,7 +118,7 @@ impl GemConfirmError {
     pub(crate) fn submit_outcome(self) -> GemSubmitOutcome {
         match self {
             Self::Cancelled => GemSubmitOutcome::Cancelled,
-            Self::PartialBroadcast { .. } => GemSubmitOutcome::Partial { error: self },
+            Self::PartialBroadcast { .. } => GemSubmitOutcome::PartialBroadcast { error: self },
             Self::ScanMalicious
             | Self::ScanSuspiciousAsset
             | Self::Broadcast { .. }

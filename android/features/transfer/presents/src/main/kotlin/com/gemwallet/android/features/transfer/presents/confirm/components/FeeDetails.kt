@@ -68,7 +68,6 @@ import com.gemwallet.android.ui.theme.paddingDefault
 import com.gemwallet.android.ui.theme.paddingHalfSmall
 import com.gemwallet.android.ui.theme.paddingLarge
 import com.wallet.core.primitives.AssetId
-import com.wallet.core.primitives.FeePriority
 import com.wallet.core.primitives.FeeUnitType
 import uniffi.gemstone.GemAssetItemTrailing
 import uniffi.gemstone.GemConfirmFeeSelection
@@ -82,7 +81,7 @@ import uniffi.gemstone.GemNetworkFeeScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FeeDetails(isVisible: Boolean, screen: GemNetworkFeeScreen?, onSelectPriority: (FeePriority) -> Unit, onSelectCustom: (GemConfirmFeeSelection) -> Unit, onSelectFeeAsset: (AssetId) -> Unit, onCancel: () -> Unit) {
+fun FeeDetails(isVisible: Boolean, screen: GemNetworkFeeScreen?, onSelectFee: (GemConfirmFeeSelection) -> Unit, onSelectFeeAsset: (AssetId) -> Unit, onCancel: () -> Unit) {
     screen ?: return
     val feeAsset = remember(screen.feeAsset) { screen.feeAsset?.toFeeAssetUIModel() }
     val feeAssets = remember(screen.feeAssets) { screen.feeAssets.map { it.toFeeAssetUIModel() } }
@@ -92,11 +91,9 @@ fun FeeDetails(isVisible: Boolean, screen: GemNetworkFeeScreen?, onSelectPriorit
     var custom by remember(page) { mutableStateOf(screen.custom) }
     val estimate = remember(custom) { custom?.viewState() }
     val navigateToDetails: () -> Unit = { page = FeeDetailsPage.Details }
-    val confirmCustomFee: () -> Unit = {
-        estimate?.selection?.let {
-            onSelectCustom(it)
-            onCancel()
-        }
+    val selectFee: (GemConfirmFeeSelection) -> Unit = {
+        onSelectFee(it)
+        onCancel()
     }
     val onBack: (() -> Unit)? = when (page) {
         FeeDetailsPage.Details -> null
@@ -110,7 +107,7 @@ fun FeeDetails(isVisible: Boolean, screen: GemNetworkFeeScreen?, onSelectPriorit
         FeeDetailsPage.FeeAssets,
         -> null
 
-        FeeDetailsPage.CustomFee -> confirmCustomFee
+        FeeDetailsPage.CustomFee -> { { estimate?.selection?.let(selectFee) } }
     }
 
     ModalBottomSheet(
@@ -135,10 +132,7 @@ fun FeeDetails(isVisible: Boolean, screen: GemNetworkFeeScreen?, onSelectPriorit
                 feeRateRows = screen.rates?.rows.orEmpty(),
                 showsOptions = screen.rates?.showsOptions == true,
                 feeAsset = feeAsset,
-                onSelectPriority = {
-                    onSelectPriority(it)
-                    onCancel()
-                },
+                onSelectFee = selectFee,
                 onCustom = { page = FeeDetailsPage.CustomFee },
                 onFeeAssets = { page = FeeDetailsPage.FeeAssets },
             )
@@ -159,7 +153,7 @@ fun FeeDetails(isVisible: Boolean, screen: GemNetworkFeeScreen?, onSelectPriorit
                 selectedAssetId = feeAsset?.asset?.id,
                 onSelect = {
                     onSelectFeeAsset(it)
-                    onCancel()
+                    navigateToDetails()
                 },
             )
         }
@@ -173,7 +167,7 @@ private fun FeeRates(
     feeRateRows: List<GemFeeRateRow>,
     showsOptions: Boolean,
     feeAsset: FeeAssetUIModel?,
-    onSelectPriority: (FeePriority) -> Unit,
+    onSelectFee: (GemConfirmFeeSelection) -> Unit,
     onCustom: () -> Unit,
     onFeeAssets: () -> Unit,
 ) {
@@ -196,7 +190,7 @@ private fun FeeRates(
                     position = position,
                     onClick = {
                         when (val kind = row.kind) {
-                            is GemFeeRateKind.Priority -> onSelectPriority(kind.priority.toPrimitives())
+                            is GemFeeRateKind.Priority -> onSelectFee(GemConfirmFeeSelection.Priority(kind.priority))
                             GemFeeRateKind.Custom -> onCustom()
                         }
                     },

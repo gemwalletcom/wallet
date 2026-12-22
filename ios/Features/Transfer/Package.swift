@@ -29,7 +29,6 @@ let package = Package(
         .package(name: "Store", path: "../../Packages/Store"),
 
         .package(name: "Stake", path: "../Stake"),
-        .package(name: "WalletConnector", path: "../WalletConnector"),
         .package(name: "InfoSheet", path: "../../Packages/InfoSheet"),
         .package(name: "Swap", path: "../Swap"),
 
@@ -50,7 +49,6 @@ let package = Package(
                 .product(name: "GemstoneServices", package: "GemstoneServices"),
                 "Store",
                 "Stake",
-                "WalletConnector",
                 "InfoSheet",
                 "Swap",
             ],
@@ -61,7 +59,6 @@ let package = Package(
             dependencies: [
                 "Transfer",
                 "Primitives",
-                "WalletConnector",
                 .product(name: "PrimitivesTestKit", package: "Primitives"),
                 "Gemstone",
                 .product(name: "GemstonePrimitivesTestKit", package: "GemstonePrimitives"),

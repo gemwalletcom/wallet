@@ -17,9 +17,7 @@ public enum ConfirmTransferSheetType: Identifiable, Sendable {
     case payloadDetails
     case fiatConnect(assetAddress: AssetAddress, wallet: Wallet, amount: Int?)
     case getAsset(AssetAddress, acquire: GemAcquireAsset)
-    case selectedAsset(SelectedAssetInput, wallet: Wallet)
-    case swapDetails
-    case perpetualDetails(PerpetualDetailsViewModel)
+    case details
     case addressDetails(ChainAddress)
 
     public var id: String {
@@ -31,9 +29,7 @@ public enum ConfirmTransferSheetType: Identifiable, Sendable {
         case .payloadDetails: "payload-details"
         case .fiatConnect: "fiat-connect"
         case let .getAsset(assetAddress, _): "get-asset-\(assetAddress.asset.id.identifier)"
-        case let .selectedAsset(input, _): "selected-asset-\(input.id)"
-        case .swapDetails: "swap-details"
-        case let .perpetualDetails(model): "perpetual-details-\(model.id)"
+        case .details: "details"
         case let .addressDetails(chainAddress): "address-details-\(chainAddress.chain.rawValue)-\(chainAddress.address)"
         }
     }

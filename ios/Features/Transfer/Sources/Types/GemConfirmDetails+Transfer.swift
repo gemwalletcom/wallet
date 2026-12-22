@@ -9,7 +9,6 @@ extension GemConfirmDetails {
         switch self {
         case let .swap(details): .swapDetails(details)
         case let .perpetual(details): .perpetualDetails(PerpetualDetailsViewModel(details: details))
-        case let .perpetualModify(row): .perpetualModifyPosition(row)
         }
     }
 }

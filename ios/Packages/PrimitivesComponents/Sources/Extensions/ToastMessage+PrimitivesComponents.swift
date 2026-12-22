@@ -2,8 +2,7 @@
 
 import Components
 import enum Gemstone.GemServiceError
-import enum Gemstone.GemSubmitMessage
-import enum Gemstone.GemSubmitResult
+import struct Gemstone.GemSubmitResult
 import struct Gemstone.GemToast
 import GemstonePrimitives
 import Localization
@@ -16,10 +15,7 @@ public extension ToastMessage {
     }
 
     static func transfer(_ result: GemSubmitResult) -> ToastMessage? {
-        let message: GemSubmitMessage? = switch result {
-        case let .sent(_, message), let .signed(_, message): message
-        }
-        return switch message {
+        switch result.message {
         case let .warning(text): .error(text.text)
         case let .confirmed(text): .success(text.text)
         case nil: nil

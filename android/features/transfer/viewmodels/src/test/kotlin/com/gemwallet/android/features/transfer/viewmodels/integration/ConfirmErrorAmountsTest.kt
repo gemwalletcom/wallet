@@ -2,9 +2,6 @@ package com.gemwallet.android.features.transfer.viewmodels.integration
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gemwallet.android.ext.toGem
-import com.gemwallet.android.ext.toIdentifier
-import com.gemwallet.android.features.transfer.viewmodels.confirm.models.AcquireAssetRequest
-import com.gemwallet.android.features.transfer.viewmodels.confirm.models.GetAssetAction
 import com.gemwallet.android.model.text
 import com.gemwallet.android.testkit.mockAsset
 import com.gemwallet.android.testkit.mockAssetId
@@ -16,20 +13,16 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import uniffi.gemstone.Currency
-import uniffi.gemstone.GemAcquireAsset
-import uniffi.gemstone.GemAcquireAssetFlow
-import uniffi.gemstone.GemAcquireOption
 import uniffi.gemstone.GemBalanceRequirement
 import uniffi.gemstone.GemConfirmException
 import uniffi.gemstone.GemInfoDescription
-import uniffi.gemstone.GemSwapPairSelection
 import uniffi.gemstone.Platform
 import uniffi.gemstone.confirmErrorInfo
 import java.math.BigInteger
 import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
-class ConfirmErrorUIModelTest {
+class ConfirmErrorAmountsTest {
     private val asset = mockAsset(id = mockAssetId(chain = Chain.Ethereum), name = "Ethereum", symbol = "ETH", decimals = 18u)
 
     private val defaultLocale = Locale.getDefault()
@@ -42,25 +35,6 @@ class ConfirmErrorUIModelTest {
     @After
     fun tearDown() {
         Locale.setDefault(defaultLocale)
-    }
-
-    @Test
-    fun eachAcquireOptionOpensItsFlowForTheAsset() {
-        val usdt = mockAssetId(chain = Chain.Ethereum, tokenId = "0xdAC17F958D2ee523a2206206994597C13D831ec7")
-        val request = AcquireAssetRequest(
-            asset = asset,
-            acquire = GemAcquireAsset(
-                flow = GemAcquireAssetFlow.OPTIONS,
-                options = listOf(GemAcquireOption.BUY, GemAcquireOption.SWAP, GemAcquireOption.RECEIVE),
-                buyAmount = 25,
-                swapPair = GemSwapPairSelection(payAssetId = usdt.toIdentifier(), receiveAssetId = asset.id.toIdentifier()),
-            ),
-        )
-
-        assertEquals(
-            listOf(GetAssetAction.Buy(25), GetAssetAction.Swap(usdt), GetAssetAction.Receive),
-            request.acquire.options.map(request::action),
-        )
     }
 
     @Test

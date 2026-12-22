@@ -4,25 +4,19 @@ import Components
 import Foundation
 import struct Gemstone.GemAcquireAsset
 import protocol Gemstone.GemConfirmationProtocol
-import struct Gemstone.GemConfirmButton
 import enum Gemstone.GemConfirmDetails
 import enum Gemstone.GemConfirmError
 import struct Gemstone.GemConfirmErrorInfo
 import enum Gemstone.GemConfirmFeeSelection
-import enum Gemstone.GemConfirmRowContent
-import enum Gemstone.GemConfirmSection
 import struct Gemstone.GemConfirmSnapshot
 import struct Gemstone.GemConfirmViewState
-import struct Gemstone.GemFeeRateRows
 import enum Gemstone.GemInfoAction
 import enum Gemstone.GemInfoTopic
 import enum Gemstone.GemListRow
-import protocol Gemstone.GemPreferencesServiceProtocol
 import enum Gemstone.GemRefreshKind
 import enum Gemstone.GemSubmitOutcome
-import enum Gemstone.GemSubmitResult
+import struct Gemstone.GemSubmitResult
 import struct Gemstone.GemTransferData
-import struct Gemstone.SimulationResult
 import GemstonePrimitives
 import GemstoneServices
 import InfoSheet
@@ -32,7 +26,6 @@ import PrimitivesComponents
 import Store
 import Style
 import SwiftUI
-import WalletConnector
 
 @Observable
 @MainActor
@@ -43,19 +36,16 @@ public final class ConfirmTransferSceneViewModel {
 
     public var isPresentingAlertMessage: AlertMessage?
 
-    private let request: ConfirmTransferRequest
     private let wallet: Wallet
     private let onComplete: ((GemSubmitResult) -> Void)?
 
     private let confirmation: any GemConfirmationProtocol
 
     public init(
-        request: ConfirmTransferRequest,
         wallet: Wallet,
         confirmation: any GemConfirmationProtocol,
         onComplete: ((GemSubmitResult) -> Void)?,
     ) {
-        self.request = request
         self.wallet = wallet
         self.confirmation = confirmation
         self.onComplete = onComplete
@@ -79,13 +69,6 @@ public final class ConfirmTransferSceneViewModel {
         Localized.Common.loading
     }
 
-    var isConfirming: Bool {
-        switch snapshot.phase {
-        case .sending: true
-        case .loading, .ready, .failed, .sent: false
-        }
-    }
-
     var transfer: GemTransferData { snapshot.transfer }
 
     public var details: GemConfirmDetails? {
@@ -101,7 +84,7 @@ public final class ConfirmTransferSceneViewModel {
     var confirmButtonModel: ConfirmButtonViewModel {
         ConfirmButtonViewModel(
             button: viewState.button,
-            onAction: { [weak self] in self?.onSelectConfirm() },
+            onAction: { [weak self] in Task { await self?.onSelectConfirm() } },
         )
     }
 
@@ -216,8 +199,7 @@ extension ConfirmTransferSceneViewModel {
     public func selectPaymentAsset(_ asset: Asset) {
         isPresentingSheet = nil
         confirmation.selectPaymentAsset(assetId: asset.id)
-        sync()
-        Task { await load() }
+        updateSnapshot()
     }
 
     func onSelectVerification() {
@@ -231,9 +213,7 @@ extension ConfirmTransferSceneViewModel {
 
     public func onPaymentVerified() {
         isPresentingSheet = nil
-        confirmation.reload()
-        sync()
-        Task { await load() }
+        reload()
     }
 
     public func onPaymentVerificationFailed() {
@@ -245,25 +225,18 @@ extension ConfirmTransferSceneViewModel {
         isPresentingSheet = .networkFeeSelector
     }
 
-    func onSelectSwapDetails() {
-        isPresentingSheet = .swapDetails
-    }
-
-    func onSelectPerpetualDetails(_ model: PerpetualDetailsViewModel) {
-        isPresentingSheet = .perpetualDetails(model)
+    func onSelectDetails() {
+        isPresentingSheet = .details
     }
 
     func onSelectAddress(_ chainAddress: ChainAddress) {
         isPresentingSheet = .addressDetails(chainAddress)
     }
 
-    func onSelectConfirm() {
+    func onSelectConfirm() async {
         switch snapshot.action {
-        case .load:
-            confirmation.reload()
-            sync()
-            Task { await load() }
-        case .execute: confirm()
+        case .load: reload()
+        case .execute: await confirm()
         case .none: break
         }
     }
@@ -271,41 +244,44 @@ extension ConfirmTransferSceneViewModel {
     func load() async {
         let revision = snapshot.revision
         await confirmation.preload(revision: revision)
-        sync()
+        updateSnapshot()
         guard !Task.isCancelled else { return }
         await confirmation.load(revision: revision)
-        sync()
+        updateSnapshot()
+        presentErrorSheetIfNeeded()
     }
 
-    func refresh(_ source: RefreshSource) async {
-        let revision = snapshot.revision
+    func refresh(_ source: RefreshSource) {
         switch source {
         case .timer: confirmation.refresh()
         case .user: confirmation.reload()
         }
-        sync()
-        guard snapshot.revision != revision else { return }
-        await load()
+        updateSnapshot()
     }
 
     func changeFeeSelection(_ selection: GemConfirmFeeSelection) {
         confirmation.selectFee(selection: selection)
-        sync()
-        Task { await load() }
+        updateSnapshot()
     }
 
     private func selectFeeAsset(_ assetId: AssetId) {
         confirmation.selectFeeAsset(assetId: assetId)
-        sync()
-        Task { await load() }
+        updateSnapshot()
     }
 
-    private func sync() {
+    private func reload() {
+        confirmation.reload()
+        updateSnapshot()
+    }
+
+    private func updateSnapshot() {
         snapshot = confirmation.snapshot()
+    }
+
+    private func presentErrorSheetIfNeeded() {
         guard let sheet = viewState.sheet else { return }
         isPresentingSheet = .info(sheet.infoSheet)
         confirmation.sheetShown(revision: snapshot.revision)
-        snapshot = confirmation.snapshot()
     }
 }
 
@@ -327,24 +303,21 @@ extension ConfirmTransferSceneViewModel {
         }
     }
 
-    private func confirm() {
-        let started = confirmation.startSend(revision: snapshot.revision)
-        sync()
-        guard started else { return }
-        Task { await submit() }
+    private func confirm() async {
+        let isPrepared = confirmation.prepareSubmit(revision: snapshot.revision)
+        updateSnapshot()
+        guard isPrepared else { return }
+        await submit()
     }
 
     func submit() async {
         let outcome = await withBackgroundTask { await confirmation.submit() }
-        sync()
+        updateSnapshot()
         switch outcome {
         case let .done(result):
-            if let transactionId = result.transactionId() {
-                request.delegate?(.success(transactionId))
-            }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             onComplete?(result)
-        case let .partial(error), let .failed(error):
+        case let .partialBroadcast(error), let .failed(error):
             UINotificationFeedbackGenerator().notificationOccurred(.error)
             isPresentingAlertMessage = AlertMessage(title: Localized.Errors.transferError, message: error.display().localizedDescription)
             debugLog("confirm transaction error: \(error)")

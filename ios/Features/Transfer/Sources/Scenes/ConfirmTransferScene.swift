@@ -28,15 +28,15 @@ public struct ConfirmTransferScene: View {
             StateButton(model.confirmButtonModel)
         }
         .frame(maxWidth: .infinity)
-        .task {
+        .task(id: model.snapshot.revision) {
             await model.load()
         }
         .refreshableTimer(every: connectionStatus.refreshInterval(for: model.refreshKind)) { @MainActor source in
-            await model.refresh(source)
+            model.refresh(source)
         }
         .navigationTitle(model.title)
         .navigationBarTitleDisplayMode(.inline)
-        .activityIndicator(isLoading: model.isConfirming, message: model.progressMessage)
+        .activityIndicator(isLoading: model.snapshot.isSending, message: model.progressMessage)
         .alertSheet($model.isPresentingAlertMessage)
     }
 }
@@ -61,15 +61,13 @@ extension ConfirmTransferScene {
         case let .swapDetails(details):
             NavigationCustomLink(
                 with: SwapDetailsListView(details: details),
-                action: model.onSelectSwapDetails,
+                action: model.onSelectDetails,
             )
         case let .perpetualDetails(model):
             NavigationCustomLink(
                 with: ListItemView(model: model.listItemModel),
-                action: { self.model.onSelectPerpetualDetails(model) },
+                action: self.model.onSelectDetails,
             )
-        case let .perpetualModifyPosition(row):
-            GemListRowView(row: row, onInfo: model.onInfo)
         case let .networkFee(model, link):
             linkView(model: model, link: link, action: self.model.onSelectFeePicker)
         case let .verification(model):
@@ -98,8 +96,6 @@ extension ConfirmTransferScene {
                 error: error,
                 infoAction: onInfoAction,
             )
-        case .empty:
-            EmptyView()
         }
     }
 

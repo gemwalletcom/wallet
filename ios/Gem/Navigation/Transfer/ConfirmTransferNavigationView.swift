@@ -37,14 +37,16 @@ struct ConfirmTransferNavigationView: View {
                 case let .paymentVerification(url):
                     PaymentVerificationScene(model: PaymentVerificationSceneViewModel(url: url, onComplete: model.onPaymentVerified, onError: model.onPaymentVerificationFailed))
                 case .payloadDetails:
-                    NavigationStack {
-                        SimulationPayloadDetailsScene(
-                            primaryRows: model.payload?.primary ?? [],
-                            secondaryRows: model.payload?.secondary ?? [],
-                            onSelectAddress: model.onSelectPayloadAddress,
-                        )
+                    if let payload = model.payload {
+                        NavigationStack {
+                            SimulationPayloadDetailsScene(
+                                primaryRows: payload.primary,
+                                secondaryRows: payload.secondary,
+                                onSelectAddress: model.onSelectPayloadAddress,
+                            )
+                        }
+                        .sheetPresentation([.large])
                     }
-                    .sheetPresentation([.large])
                 case let .fiatConnect(assetAddress, wallet, amount):
                     NavigationStack {
                         FiatConnectNavigationView(
@@ -62,27 +64,21 @@ struct ConfirmTransferNavigationView: View {
                         model: model,
                         viewModelFactory: viewModelFactory,
                     )
-                case let .selectedAsset(input, wallet):
-                    SelectedAssetNavigationStack(
-                        input: input,
-                        wallet: wallet,
-                        onComplete: { model.isPresentingSheet = nil },
-                    )
-                case .swapDetails:
+                case .details:
                     switch model.details {
                     case let .swap(details):
                         NavigationStack {
                             SwapDetailsView(details: details)
                         }
                         .sheetPresentation(.forCurrentDeviceSize(expandable: true))
-                    case .perpetual, .perpetualModify, nil:
+                    case let .perpetual(details):
+                        NavigationStack {
+                            PerpetualDetailsView(model: PerpetualDetailsViewModel(details: details))
+                        }
+                        .sheetPresentation(.forCurrentDeviceSize(expandable: true))
+                    case nil:
                         EmptyView()
                     }
-                case let .perpetualDetails(model):
-                    NavigationStack {
-                        PerpetualDetailsView(model: model)
-                    }
-                    .sheetPresentation(.forCurrentDeviceSize(expandable: true))
                 case let .addressDetails(chainAddress):
                     AddressDetailsDestination(chainAddress: chainAddress)
                 }

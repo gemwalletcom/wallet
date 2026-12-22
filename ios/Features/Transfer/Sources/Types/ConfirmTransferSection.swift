@@ -44,8 +44,19 @@ public enum ConfirmTransferItem: Identifiable, Hashable, Sendable {
     case networkFee
     case error(GemConfirmError, GemConfirmErrorInfo?)
 
-    public var id: Self {
-        self
+    public var id: String {
+        switch self {
+        case .header: "header"
+        case .notice: "notice"
+        case .warnings: "warnings"
+        case let .row(index, _): "row-\(index)"
+        case .verification: "verification"
+        case .message: "message"
+        case let .balanceChange(index, _): "balance-change-\(index)"
+        case .payload: "payload"
+        case .networkFee: "network-fee"
+        case .error: "error"
+        }
     }
 }
 
@@ -59,11 +70,9 @@ public enum ConfirmTransferItemModel {
     case swapDetails(GemSwapDetails)
     case networkFee(ListItemModel, link: GemConfirmRowLink)
     case perpetualDetails(PerpetualDetailsViewModel)
-    case perpetualModifyPosition(GemListRow)
     case warnings([GemListRow])
     case payload(primary: [GemListRow], secondary: [GemListRow])
     case error(title: String, error: Error, onInfoAction: VoidAction)
-    case empty
 }
 
 extension ListSection where T == ConfirmTransferItem {

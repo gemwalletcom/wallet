@@ -37,7 +37,9 @@ impl GemTransferData {
     pub fn input_asset(&self) -> Asset {
         self.input_type.input_asset()
     }
+}
 
+impl GemTransferData {
     pub fn title(&self) -> GemConfirmTitle {
         self.input_type.title()
     }
@@ -45,9 +47,7 @@ impl GemTransferData {
     pub fn verification(&self) -> Option<PaymentVerification> {
         self.input_type.get_payment_invoice()?.verification.clone()
     }
-}
 
-impl GemTransferData {
     pub fn fee_asset(&self) -> Asset {
         self.input_type.fee_asset()
     }
@@ -65,14 +65,34 @@ impl TransferInput for TransactionInputType {
     fn transaction_asset(&self) -> Asset {
         match self {
             Self::TransferNft { asset, .. } => Asset::from_chain(asset.chain()),
-            _ => self.get_asset().clone(),
+            Self::Transfer { .. }
+            | Self::Deposit { .. }
+            | Self::Withdrawal { .. }
+            | Self::Swap { .. }
+            | Self::Stake { .. }
+            | Self::TokenApprove { .. }
+            | Self::Generic { .. }
+            | Self::Payment { .. }
+            | Self::Account { .. }
+            | Self::Perpetual { .. }
+            | Self::Earn { .. } => self.get_asset().clone(),
         }
     }
 
     fn balance_asset(&self) -> Asset {
         match self {
             Self::Perpetual { perpetual_type, .. } => perpetual_type.base_asset().clone(),
-            _ => self.transaction_asset(),
+            Self::Transfer { .. }
+            | Self::Deposit { .. }
+            | Self::Withdrawal { .. }
+            | Self::Swap { .. }
+            | Self::Stake { .. }
+            | Self::TokenApprove { .. }
+            | Self::Generic { .. }
+            | Self::Payment { .. }
+            | Self::TransferNft { .. }
+            | Self::Account { .. }
+            | Self::Earn { .. } => self.transaction_asset(),
         }
     }
 
@@ -120,7 +140,16 @@ impl TransferInput for TransactionInputType {
         match self {
             Self::Perpetual { perpetual_type, .. } => perpetual_type.base_asset().clone(),
             Self::Withdrawal { asset } => asset.clone(),
-            _ => asset_rules::fee_asset(self.transaction_asset()),
+            Self::Transfer { .. }
+            | Self::Deposit { .. }
+            | Self::Swap { .. }
+            | Self::Stake { .. }
+            | Self::TokenApprove { .. }
+            | Self::Generic { .. }
+            | Self::Payment { .. }
+            | Self::TransferNft { .. }
+            | Self::Account { .. }
+            | Self::Earn { .. } => asset_rules::fee_asset(self.transaction_asset()),
         }
     }
 
@@ -182,7 +211,16 @@ impl TransferInput for TransactionInputType {
                 output_type: extra.output_type.clone(),
                 output_action: extra.output_action.clone(),
             },
-            _ => GemTransferOutput {
+            Self::Transfer { .. }
+            | Self::Deposit { .. }
+            | Self::Withdrawal { .. }
+            | Self::Swap { .. }
+            | Self::Stake { .. }
+            | Self::TokenApprove { .. }
+            | Self::TransferNft { .. }
+            | Self::Account { .. }
+            | Self::Perpetual { .. }
+            | Self::Earn { .. } => GemTransferOutput {
                 output_type: TransferDataOutputType::EncodedTransaction,
                 output_action: TransferDataOutputAction::Send,
             },
@@ -484,7 +522,17 @@ impl GemTransferData {
     pub(crate) fn fee_available_value(&self, balance: &GemAssetBalance) -> BigInt {
         match &self.input_type {
             TransactionInputType::Withdrawal { .. } => self.available_value(balance),
-            _ => BigInt::from(balance.available.clone()),
+            TransactionInputType::Transfer { .. }
+            | TransactionInputType::Deposit { .. }
+            | TransactionInputType::Swap { .. }
+            | TransactionInputType::Stake { .. }
+            | TransactionInputType::TokenApprove { .. }
+            | TransactionInputType::Generic { .. }
+            | TransactionInputType::Payment { .. }
+            | TransactionInputType::TransferNft { .. }
+            | TransactionInputType::Account { .. }
+            | TransactionInputType::Perpetual { .. }
+            | TransactionInputType::Earn { .. } => BigInt::from(balance.available.clone()),
         }
     }
 

@@ -30,9 +30,13 @@ struct WalletConnectorNavigationStack: View {
                         model: viewModelFactory.confirmTransferScene(
                             wallet: data.payload.wallet,
                             data: data.payload.transferData,
-                            confirmTransferDelegate: data.delegate,
                             simulation: data.payload.simulation,
-                            onComplete: { presenter.complete(type: type) },
+                            onComplete: { result in
+                                if let transactionId = result.transactionId {
+                                    data.delegate(.success(transactionId))
+                                }
+                                presenter.complete(type: type)
+                            },
                         ),
                     )
                 case let .signMessage(data):

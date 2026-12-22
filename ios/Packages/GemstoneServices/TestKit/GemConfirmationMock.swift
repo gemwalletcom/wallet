@@ -7,6 +7,7 @@ public import struct Gemstone.GemConfirmErrorInfo
 public import enum Gemstone.GemConfirmFeeSelection
 public import struct Gemstone.GemConfirmSnapshot
 public import enum Gemstone.GemSubmitOutcome
+public import struct Gemstone.GemSubmitResult
 import func Gemstone.confirmErrorInfo
 import GemstonePrimitives
 import GemstonePrimitivesTestKit
@@ -22,26 +23,26 @@ public final class GemConfirmationMock: GemConfirmationProtocol, @unchecked Send
         case preload(UInt64)
         case load(UInt64)
         case sheetShown(UInt64)
-        case startSend(UInt64)
-        case cancelSend
+        case prepareSubmit(UInt64)
+        case cancelSubmit
         case submit
     }
 
     public var current: GemConfirmSnapshot
     public var script: [GemConfirmSnapshot]
-    public var sendStarts: Bool
+    public var isSubmitPrepared: Bool
     public var outcome: GemSubmitOutcome
     public private(set) var calls: [Call] = []
 
     public init(
         current: GemConfirmSnapshot = .mock(),
         script: [GemConfirmSnapshot] = [],
-        sendStarts: Bool = true,
-        outcome: GemSubmitOutcome = .done(result: .signed(data: [], message: nil)),
+        isSubmitPrepared: Bool = true,
+        outcome: GemSubmitOutcome = .done(result: GemSubmitResult(transactionId: nil, message: nil)),
     ) {
         self.current = current
         self.script = script
-        self.sendStarts = sendStarts
+        self.isSubmitPrepared = isSubmitPrepared
         self.outcome = outcome
     }
 
@@ -91,13 +92,13 @@ public final class GemConfirmationMock: GemConfirmationProtocol, @unchecked Send
         answer(.sheetShown(revision))
     }
 
-    public func startSend(revision: UInt64) -> Bool {
-        answer(.startSend(revision))
-        return sendStarts
+    public func prepareSubmit(revision: UInt64) -> Bool {
+        answer(.prepareSubmit(revision))
+        return isSubmitPrepared
     }
 
-    public func cancelSend() {
-        answer(.cancelSend)
+    public func cancelSubmit() {
+        answer(.cancelSubmit)
     }
 
     public func submit() async -> GemSubmitOutcome {
@@ -107,10 +108,6 @@ public final class GemConfirmationMock: GemConfirmationProtocol, @unchecked Send
 
     private func answer(_ call: Call) {
         calls.append(call)
-        advance()
-    }
-
-    private func advance() {
         guard !script.isEmpty else { return }
         current = script.removeFirst()
     }
