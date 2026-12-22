@@ -33,7 +33,7 @@ use tower_http::normalize_path::NormalizePathLayer;
 use crate::auth::device::DeviceAuthConfig;
 use crate::routes::devices::support::SupportImageUploadConfig;
 use crate::state::{AppState, Clients};
-use crate::stream::{Connections, StreamObserverConfig, StreamPricesConfig, StreamState};
+use crate::stream::{Connections, StreamObserverConfig, StreamPricesConfig, StreamSocketConfig, StreamState};
 
 fn device_auth_config(settings: &Settings) -> Arc<DeviceAuthConfig> {
     Arc::new(DeviceAuthConfig::new(settings.api.auth.tolerance))
@@ -42,6 +42,7 @@ fn device_auth_config(settings: &Settings) -> Arc<DeviceAuthConfig> {
 async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Send + Sync>> {
     let services = Services::new(Arc::new(settings.clone()))?;
     let cacher_client = services.cacher().await?;
+    let config = services.config();
 
     let prices = services.prices(cacher_client.clone());
     let user_agent = settings::service_user_agent("api", None);
@@ -86,7 +87,11 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
         wallets: Arc::new(services.wallets(stream_producer)),
         notifications: Arc::new(services.notifications()),
         support: Arc::new(services.support_api(cacher_client.clone())),
-        support_images: Arc::new(SupportImageUploadConfig::new(&settings.support.types.images)?),
+        support_images: Arc::new(SupportImageUploadConfig::new(
+            &settings.support.types.images,
+            config.get_usize(ConfigKey::SupportImageMinBytes).await?,
+            config.get_usize(ConfigKey::SupportImageMaxBytes).await?,
+        )?),
         near_intents: Arc::new(services.near_intents(cacher_client.clone())),
         swaps_xyz: Arc::new(services.swaps_xyz(cacher_client.clone())),
         relay: Arc::new(services.relay(cacher_client.clone())),
@@ -113,15 +118,24 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
 async fn stream_state(settings: &Settings, shutdown: ShutdownReceiver) -> Result<StreamState, Box<dyn Error + Send + Sync>> {
     let services = Services::new(Arc::new(settings.clone()))?;
     let cacher_client = services.cacher().await?;
+    let config = services.config();
     Ok(StreamState {
+        request_limit: settings.server.request.limit,
         auth_config: device_auth_config(settings),
         devices: Arc::new(services.devices()),
         prices: Arc::new(services.prices(cacher_client.clone())),
         observer: Arc::new(StreamObserverConfig {
             redis_url: settings.redis.url.clone(),
             device_stream: services.device_stream(cacher_client).await?,
+            socket: StreamSocketConfig {
+                max_message_bytes: config.get_usize(ConfigKey::DeviceStreamMaxMessageBytes).await?,
+                max_write_buffer_bytes: config.get_usize(ConfigKey::DeviceStreamMaxWriteBufferBytes).await?,
+                ping_interval: config.get_duration(ConfigKey::DeviceStreamPingInterval).await?,
+                missed_pongs_limit: config.get_usize(ConfigKey::DeviceStreamMissedPongsLimit).await?,
+            },
             prices: StreamPricesConfig {
-                limit: services.config().get_usize(ConfigKey::DeviceStreamPricesLimit).await?,
+                limit: config.get_usize(ConfigKey::DeviceStreamPricesLimit).await?,
+                interval: config.get_duration(ConfigKey::DeviceStreamPricesInterval).await?,
             },
         }),
         shutdown,

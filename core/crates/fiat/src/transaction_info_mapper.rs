@@ -1,7 +1,9 @@
-use primitives::{DAY, DateTime, FiatProviderName, FiatQuoteType, FiatTransaction, FiatTransactionData, FiatTransactionStatus};
+use std::time::Duration;
 
-pub fn fiat_transaction_info(mut transaction: FiatTransaction) -> FiatTransactionData {
-    if transaction.status == FiatTransactionStatus::Pending && transaction.created_at <= DateTime::now() - DAY {
+use primitives::{DateTime, FiatProviderName, FiatQuoteType, FiatTransaction, FiatTransactionData, FiatTransactionStatus};
+
+pub fn fiat_transaction_info(mut transaction: FiatTransaction, pending_timeout: Duration) -> FiatTransactionData {
+    if transaction.status == FiatTransactionStatus::Pending && transaction.created_at <= DateTime::now() - pending_timeout {
         transaction.status = FiatTransactionStatus::Unknown;
     }
 
@@ -33,7 +35,7 @@ fn details_url(provider: &FiatProviderName, transaction_type: &FiatQuoteType, pr
 #[cfg(test)]
 mod tests {
     use super::{details_url, fiat_transaction_info};
-    use primitives::{DateTime, DurationExt, FiatProviderName, FiatQuoteType, FiatTransactionStatus};
+    use primitives::{DAY, DateTime, DurationExt, FiatProviderName, FiatQuoteType, FiatTransactionStatus};
     use std::time::Duration;
 
     #[test]
@@ -63,7 +65,7 @@ mod tests {
             ..primitives::FiatTransaction::mock()
         };
 
-        let rendered = fiat_transaction_info(transaction);
+        let rendered = fiat_transaction_info(transaction, DAY);
 
         assert_eq!(rendered.details_url, Some("https://buy.moonpay.com/v2/transaction-tracker?transactionId=tx_123".to_string()));
     }
@@ -76,7 +78,7 @@ mod tests {
             ..primitives::FiatTransaction::mock()
         };
 
-        let result = fiat_transaction_info(transaction);
+        let result = fiat_transaction_info(transaction, DAY);
         assert_eq!(result.transaction.status, FiatTransactionStatus::Unknown);
         assert_eq!(result.details_url, None);
     }
@@ -89,7 +91,7 @@ mod tests {
             ..primitives::FiatTransaction::mock()
         };
 
-        let result = fiat_transaction_info(transaction);
+        let result = fiat_transaction_info(transaction, DAY);
         assert_eq!(result.transaction.status, FiatTransactionStatus::Pending);
     }
 }

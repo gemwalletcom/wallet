@@ -17,6 +17,7 @@ pub struct ObservedPricesConfig {
     pub max_assets: usize,
     pub min_observers: usize,
     pub primary_price_max_age: Duration,
+    pub batch_size: usize,
 }
 
 pub struct ObservedPricesUpdater {
@@ -57,7 +58,9 @@ impl ObservedPricesUpdater {
             let Some(instance) = self.providers.get(&provider).cloned() else {
                 continue;
             };
-            total += PricesUpdater::new(instance, self.repository.clone(), self.price_client.clone(), self.stream_producer.clone()).update_prices(mappings).await?;
+            total += PricesUpdater::new(instance, self.repository.clone(), self.price_client.clone(), self.stream_producer.clone(), self.config.batch_size)
+                .update_prices(mappings)
+                .await?;
         }
         Ok(total)
     }

@@ -13,7 +13,7 @@ use streamer::{
 };
 
 use crate::consumers::runner::ChainConsumerRunner;
-use crate::consumers::{consumer_config, consumer_user_agent, reader_config, reader_for_queue, run_queue, stream_connection};
+use crate::consumers::{consumer_config, consumer_user_agent, reader_config, reader_for_queue, run_queue, stream_connection, stream_retry};
 use crate::model::{IndexerConsumer, IndexerService};
 
 pub async fn run_consumer_indexer(
@@ -89,7 +89,7 @@ async fn run_fetch_assets(services: Services, shutdown: ShutdownReceiver, report
     let name = queue.to_string();
     let connection = stream_connection(&settings.rabbitmq, name.clone(), &shutdown).await?;
     let reader = StreamReader::from_connection(&connection, reader_config(&settings.rabbitmq, name.clone())).await?;
-    let stream_producer = StreamProducer::from_connection(&connection, settings.rabbitmq.maxbytes, shutdown.clone()).await?;
+    let stream_producer = StreamProducer::from_connection(&connection, stream_retry(&settings.rabbitmq.retry), settings.rabbitmq.maxbytes, shutdown.clone()).await?;
     let consumer = services.fetch_assets_consumer(&consumer_user_agent(&name), stream_producer, metrics).await?;
     run_consumer::<FetchAssetsPayload, _, usize>(&name, reader, queue, None, consumer, consumer_config(&settings.consumer), shutdown, reporter).await
 }

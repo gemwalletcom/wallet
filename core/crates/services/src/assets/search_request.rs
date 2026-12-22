@@ -3,10 +3,6 @@ use std::str::FromStr;
 use primitives::{Chain, asset_score::AssetRank};
 use search_index::SearchQuery;
 
-const MIN_LIST_SEARCH_QUERY_LENGTH: usize = 2;
-const STRICT_RANK_QUERY_LENGTH: usize = 16;
-const STRICT_RANK_THRESHOLD: i32 = 5;
-
 pub struct SearchRequest {
     pub query: String,
     pub chains: Vec<String>,
@@ -40,12 +36,12 @@ impl SearchRequest {
         }
     }
 
-    pub fn rank_threshold(&self) -> i32 {
-        if self.query.len() < STRICT_RANK_QUERY_LENGTH { AssetRank::Trivial.threshold() } else { STRICT_RANK_THRESHOLD }
+    pub fn rank_threshold(&self, strict_query_length: usize, strict_threshold: i32) -> i32 {
+        if self.query.len() < strict_query_length { AssetRank::Trivial.threshold() } else { strict_threshold }
     }
 
-    pub fn should_search_lists(&self) -> bool {
-        !self.has_tag_filter() && self.query.chars().count() >= MIN_LIST_SEARCH_QUERY_LENGTH
+    pub fn should_search_lists(&self, min_query_length: usize) -> bool {
+        !self.has_tag_filter() && self.query.chars().count() >= min_query_length
     }
 
     pub fn has_tag_filter(&self) -> bool {
@@ -60,18 +56,18 @@ mod tests {
 
     #[test]
     fn rank_threshold() {
-        assert_eq!(SearchRequest::new("BTC", None, None, MAX_QUERY_LIMIT, None).rank_threshold(), 15);
-        assert_eq!(SearchRequest::new("USDT", None, None, MAX_QUERY_LIMIT, None).rank_threshold(), 15);
-        assert_eq!(SearchRequest::new("USDT TRC20", None, None, MAX_QUERY_LIMIT, None).rank_threshold(), 15);
-        assert_eq!(SearchRequest::new("ethereum chain", None, None, MAX_QUERY_LIMIT, None).rank_threshold(), 15);
-        assert_eq!(SearchRequest::new("ethereum contract", None, None, MAX_QUERY_LIMIT, None).rank_threshold(), 5);
+        assert_eq!(SearchRequest::new("BTC", None, None, MAX_QUERY_LIMIT, None).rank_threshold(16, 5), 15);
+        assert_eq!(SearchRequest::new("USDT", None, None, MAX_QUERY_LIMIT, None).rank_threshold(16, 5), 15);
+        assert_eq!(SearchRequest::new("USDT TRC20", None, None, MAX_QUERY_LIMIT, None).rank_threshold(16, 5), 15);
+        assert_eq!(SearchRequest::new("ethereum chain", None, None, MAX_QUERY_LIMIT, None).rank_threshold(16, 5), 15);
+        assert_eq!(SearchRequest::new("ethereum contract", None, None, MAX_QUERY_LIMIT, None).rank_threshold(16, 5), 5);
     }
 
     #[test]
     fn should_search_lists() {
-        assert!(!SearchRequest::new("B", None, None, MAX_QUERY_LIMIT, None).should_search_lists());
-        assert!(SearchRequest::new("BT", None, None, MAX_QUERY_LIMIT, None).should_search_lists());
-        assert!(!SearchRequest::new("stocks", None, Some("stocks"), MAX_QUERY_LIMIT, None).should_search_lists());
+        assert!(!SearchRequest::new("B", None, None, MAX_QUERY_LIMIT, None).should_search_lists(2));
+        assert!(SearchRequest::new("BT", None, None, MAX_QUERY_LIMIT, None).should_search_lists(2));
+        assert!(!SearchRequest::new("stocks", None, Some("stocks"), MAX_QUERY_LIMIT, None).should_search_lists(2));
     }
 
     #[test]

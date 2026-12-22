@@ -1,9 +1,10 @@
 use std::error::Error;
 use std::sync::Arc;
+use std::time::Duration;
 
 use num_bigint::BigUint;
 use number_formatter::BigNumberFormatter;
-use primitives::{AssetId, DAY, DateTime, PriceData, Transaction, TransactionId, TransactionType, swap::SwapStatus};
+use primitives::{AssetId, DateTime, PriceData, Transaction, TransactionId, TransactionType, swap::SwapStatus};
 use storage::TransactionSwapRecord;
 use streamer::consumer::MessageConsumer;
 
@@ -39,12 +40,12 @@ impl StoreTransactionsSwapsConsumer {
             return Ok(None);
         };
         let at = transaction.created_at;
-        let fee = self.asset_value(&referral_fee.asset_id, &referral_fee.value, at).await?;
+        let fee = self.asset_value(&referral_fee.asset_id, &referral_fee.value, at, config.primary_price_max_age).await?;
         if !fee.is_enabled {
             return Ok(None);
         }
-        let from = self.asset_value(&metadata.from_asset, &metadata.from_value, at).await?;
-        let to = self.asset_value(&metadata.to_asset, &metadata.to_value, at).await?;
+        let from = self.asset_value(&metadata.from_asset, &metadata.from_value, at, config.primary_price_max_age).await?;
+        let to = self.asset_value(&metadata.to_asset, &metadata.to_value, at, config.primary_price_max_age).await?;
         let to_amount_usd = to.amount_usd.filter(|value| is_output_within_input_value(*value, from.amount_usd, config.max_output_to_input_value));
         let from_amount_usd = from.amount_usd.filter(|value| is_input_within_output_value(*value, to_amount_usd, config.max_input_to_output_value));
         let referral_fee_amount_usd = fee.amount_usd.filter(|value| is_fee_within_swap_value(*value, from_amount_usd.or(to_amount_usd)));
@@ -63,12 +64,14 @@ impl StoreTransactionsSwapsConsumer {
         }))
     }
 
-    async fn asset_value(&self, asset_id: &AssetId, value: &BigUint, at: DateTime) -> Result<AssetValue, Box<dyn Error + Send + Sync>> {
+    async fn asset_value(&self, asset_id: &AssetId, value: &BigUint, at: DateTime, price_max_age: Duration) -> Result<AssetValue, Box<dyn Error + Send + Sync>> {
         let AssetPriceHistory { assets, price_at: price, prices } = self.repository.get_asset_price_history(asset_id.clone(), at).await?;
         let asset = assets.into_iter().next().ok_or_else(|| format!("asset {asset_id} not found"))?;
         let amount = BigNumberFormatter::value_as_f64(value, asset.asset.decimals)?;
         let is_enabled = asset.properties.is_enabled;
-        let amount_usd = price.filter(|(price_at, _)| is_enabled && at - *price_at <= DAY && is_within_supply(amount, &prices)).map(|(_, price)| amount * price);
+        let amount_usd = price
+            .filter(|(price_at, _)| is_enabled && at - *price_at <= price_max_age && is_within_supply(amount, &prices))
+            .map(|(_, price)| amount * price);
         Ok(AssetValue { amount, amount_usd, is_enabled })
     }
 }

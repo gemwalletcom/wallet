@@ -26,21 +26,25 @@ use crate::auth::device::{AuthenticatedDevice, DeviceAuth, DeviceAuthConfig, Dev
 use crate::error::ApiError;
 use crate::routes::{json_error_net, log_failed_requests, not_found};
 
-const STREAM_BODY_LIMIT: usize = 1024 * 1024;
-const MAX_MESSAGE_BYTES: usize = 512 * 1024;
-const MAX_WRITE_BUFFER_BYTES: usize = 1024 * 1024;
-pub const PING_INTERVAL: Duration = Duration::from_secs(30);
-pub const MISSED_PONGS_LIMIT: u32 = 2;
+#[derive(Clone, Copy)]
+pub struct StreamSocketConfig {
+    pub max_message_bytes: usize,
+    pub max_write_buffer_bytes: usize,
+    pub ping_interval: Duration,
+    pub missed_pongs_limit: usize,
+}
 
 pub struct StreamObserverConfig {
     pub redis_url: String,
     pub device_stream: DeviceStreamClient,
+    pub socket: StreamSocketConfig,
     pub prices: StreamPricesConfig,
 }
 
 #[derive(Clone)]
 pub struct StreamState {
     pub auth_config: Arc<DeviceAuthConfig>,
+    pub request_limit: usize,
     pub devices: Arc<DevicesClient>,
     pub prices: Arc<PriceClient>,
     pub observer: Arc<StreamObserverConfig>,
@@ -57,7 +61,7 @@ impl FromRef<StreamState> for Arc<DevicesClient> {
 fn authenticated(state: &StreamState, scheme: DeviceAuthScheme) -> Router<StreamState> {
     let auth = DeviceAuth {
         config: state.auth_config.clone(),
-        limit: STREAM_BODY_LIMIT,
+        limit: state.request_limit,
         scheme,
     };
     Router::new().route("/stream", get(stream)).layer(from_fn_with_state(auth, device_auth))
@@ -86,15 +90,16 @@ async fn stream(device: AuthenticatedDevice, State(state): State<StreamState>, u
     let version = device.version()?;
     let device_id = device.record.device.id;
     let connections = state.connections.clone();
+    let config = state.observer.socket;
     Ok(upgrade
-        .max_message_size(MAX_MESSAGE_BYTES)
-        .max_frame_size(MAX_MESSAGE_BYTES)
-        .max_write_buffer_size(MAX_WRITE_BUFFER_BYTES)
+        .max_message_size(config.max_message_bytes)
+        .max_frame_size(config.max_message_bytes)
+        .max_write_buffer_size(config.max_write_buffer_bytes)
         .on_failed_upgrade(|error: axum::Error| info_with_fields!("websocket upgrade failed", error = error.to_string()))
         .on_upgrade(move |socket: WebSocket| {
             connections.track(async move {
                 let mut observer = observer::StreamObserver::new(device_id, version, state.prices.clone(), state.observer.prices);
-                client::run(&state.observer.redis_url, &state.observer.device_stream, &mut observer, socket, state.shutdown.clone()).await;
+                client::run(&state.observer, &mut observer, socket, state.shutdown.clone()).await;
             })
         }))
 }

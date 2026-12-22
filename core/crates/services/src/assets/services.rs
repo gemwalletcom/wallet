@@ -66,7 +66,7 @@ impl Services {
     }
 
     pub async fn search(&self, cacher: CacherClient) -> Result<SearchClient, Box<dyn Error + Send + Sync>> {
-        Ok(SearchClient::new(Arc::new(self.search_index().await?), Arc::new(cacher)))
+        Ok(SearchClient::new(self.config(), Arc::new(self.search_index().await?), Arc::new(cacher)))
     }
 
     pub(crate) fn assets_repository(&self) -> Arc<dyn Repository> {
@@ -125,6 +125,7 @@ impl Services {
             classification_rules: AssetClassificationRules::from_config(&config).await?,
             usage_rank_config: UsageRankUpdaterConfig {
                 batch_size: config.get_usize(ConfigKey::AssetsUsageRankBatchSize).await?,
+                retention: config.get_duration(ConfigKey::AssetsUsageRankRetention).await?,
             },
             static_assets_client: StaticAssetsClient::new(&self.settings.assets.url),
         })
