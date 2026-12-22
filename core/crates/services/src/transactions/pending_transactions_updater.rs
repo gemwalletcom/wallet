@@ -10,10 +10,11 @@ use chain_providers::{ChainProviders, TransactionIdRequest};
 use config_keys::{ConfigKey, ConfigParamKey};
 use futures::{StreamExt, TryStreamExt, future::try_join_all, stream};
 use gem_tracing::{DurationMs, error_with_fields, info_with_fields};
-use primitives::{Chain, DateTime, JobConfiguration, TransactionId, chain_transaction_timeout};
+use primitives::{Chain, DateTime, JobConfiguration, Transaction, TransactionId, chain_transaction_timeout};
 use storage::{DatabaseError, TransactionFilter};
 
 use super::repository::Repository;
+use super::vault_address::SwapVaultAddressClient;
 use streamer::{StreamProducerQueue, TransactionsPayload};
 
 pub struct PendingTransactionsUpdaterConfig {
@@ -50,6 +51,7 @@ pub struct PendingTransactionsUpdater {
     stream_producer: Arc<dyn StreamProducerQueue>,
     repository: Arc<dyn Repository>,
     config: PendingTransactionsUpdaterConfig,
+    vault_client: SwapVaultAddressClient,
     metrics: Arc<dyn TransactionQueueMetrics>,
     schedule: CheckSchedule,
 }
@@ -61,6 +63,7 @@ impl PendingTransactionsUpdater {
         stream_producer: Arc<dyn StreamProducerQueue>,
         repository: Arc<dyn Repository>,
         config: PendingTransactionsUpdaterConfig,
+        vault_client: SwapVaultAddressClient,
         metrics: Arc<dyn TransactionQueueMetrics>,
         schedule: CheckSchedule,
     ) -> Self {
@@ -70,6 +73,7 @@ impl PendingTransactionsUpdater {
             stream_producer,
             repository,
             config,
+            vault_client,
             metrics,
             schedule,
         }
@@ -122,6 +126,11 @@ impl PendingTransactionsUpdater {
         Ok(0)
     }
 
+    async fn queue_group(&self, transaction: &Transaction) -> Result<TransactionQueueGroup, Box<dyn Error + Send + Sync>> {
+        let deposit_addresses = self.vault_client.get_deposit_address_map(std::slice::from_ref(transaction)).await?;
+        Ok(TransactionQueueGroup::transaction(transaction, &deposit_addresses))
+    }
+
     async fn update_pending_transaction(&self, chain: Chain, identifier: &str, expires_at: f64, now: f64) -> Result<bool, Box<dyn Error + Send + Sync>> {
         let age = pending_transaction_age(chain, expires_at, now);
 
@@ -132,7 +141,7 @@ impl PendingTransactionsUpdater {
 
         let filters = vec![TransactionFilter::Chain(chain.as_ref().to_string()), TransactionFilter::Hash(identifier.to_string())];
         if let Some(transaction) = self.repository.get_transactions(filters, 1).await?.into_iter().next() {
-            let group = TransactionQueueGroup::transaction(&transaction);
+            let group = self.queue_group(&transaction).await?;
             info_with_fields!(
                 "pending complete",
                 chain = chain.as_ref(),
@@ -152,7 +161,7 @@ impl PendingTransactionsUpdater {
         match self.providers.get_transaction_by_hash(TransactionIdRequest::new(chain, identifier.to_string(), None)).await {
             Ok(Some(transaction)) => {
                 let state = transaction.state;
-                let group = TransactionQueueGroup::transaction(&transaction);
+                let group = self.queue_group(&transaction).await?;
                 let message = if state.is_completed() { "pending complete" } else { "pending waiting" };
                 info_with_fields!(
                     message,

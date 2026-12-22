@@ -149,6 +149,7 @@ impl Services {
             stream_producer,
             repository,
             pending_config,
+            SwapVaultAddressClient::new(cacher.clone()),
             metrics,
             CheckSchedule::new(Arc::new(cacher.clone()), TransactionQueue::Pending),
         );

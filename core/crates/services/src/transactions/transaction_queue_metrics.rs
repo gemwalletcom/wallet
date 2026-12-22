@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use primitives::{Chain, SwapProvider, Transaction, TransactionType};
 use strum::{AsRefStr, IntoStaticStr};
+use swapper::cross_chain::{self, DepositAddressMap};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, AsRefStr, IntoStaticStr)]
 #[strum(serialize_all = "snake_case")]
@@ -29,13 +30,12 @@ impl TransactionQueueGroup {
         }
     }
 
-    pub fn transaction(transaction: &Transaction) -> Self {
-        let swap = transaction.swap_metadata();
+    pub fn transaction(transaction: &Transaction, deposit_addresses: &DepositAddressMap) -> Self {
         Self {
             chain: transaction.id.chain,
             transaction_type: Some(transaction.transaction_type.clone()),
-            to_chain: swap.as_ref().map(|metadata| metadata.to_asset.chain),
-            provider: swap.and_then(|metadata| metadata.swap_provider()),
+            to_chain: transaction.swap_metadata().map(|metadata| metadata.to_asset.chain),
+            provider: cross_chain::in_transit_swap_provider(transaction, deposit_addresses).filter(|_| transaction.transaction_type == TransactionType::Swap),
         }
     }
 
@@ -67,11 +67,20 @@ mod tests {
             metadata: serde_json::to_value(metadata).ok(),
             ..Transaction::mock_swap()
         };
+        let refunded = Transaction { metadata: None, ..Transaction::mock_swap() };
         let transfer = Transaction::mock();
+        let deposit_addresses = DepositAddressMap::from([(refunded.id.to_string(), SwapProvider::Thorchain), (transfer.id.to_string(), SwapProvider::Thorchain)]);
 
-        assert_eq!(TransactionQueueGroup::transaction(&swap), TransactionQueueGroup::swap(Chain::Ethereum, Some(Chain::Bitcoin), Some(SwapProvider::Thorchain)));
         assert_eq!(
-            TransactionQueueGroup::transaction(&transfer),
+            TransactionQueueGroup::transaction(&refunded, &deposit_addresses),
+            TransactionQueueGroup::swap(refunded.id.chain, None, Some(SwapProvider::Thorchain))
+        );
+        assert_eq!(
+            TransactionQueueGroup::transaction(&swap, &DepositAddressMap::new()),
+            TransactionQueueGroup::swap(Chain::Ethereum, Some(Chain::Bitcoin), Some(SwapProvider::Thorchain))
+        );
+        assert_eq!(
+            TransactionQueueGroup::transaction(&transfer, &deposit_addresses),
             TransactionQueueGroup {
                 transaction_type: Some(TransactionType::Transfer),
                 ..TransactionQueueGroup::new(transfer.id.chain)
