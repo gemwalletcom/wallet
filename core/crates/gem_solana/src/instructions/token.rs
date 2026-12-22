@@ -7,30 +7,12 @@ const TRANSFER_DISCRIMINANT: u8 = 3;
 const TRANSFER_CHECKED_DISCRIMINANT: u8 = 12;
 pub const CLOSE_ACCOUNT_DISCRIMINANT: u8 = 9;
 pub const SYNC_NATIVE_DISCRIMINANT: u8 = 17;
-const APPROVE_DISCRIMINANT: u8 = 4;
+pub const APPROVE_DISCRIMINANT: u8 = 4;
 pub const SET_AUTHORITY_DISCRIMINANT: u8 = 6;
-const APPROVE_CHECKED_DISCRIMINANT: u8 = 13;
-const BATCH_DISCRIMINANT: u8 = 255;
+pub const APPROVE_CHECKED_DISCRIMINANT: u8 = 13;
 
 pub fn grants_authority_data(data: &[u8]) -> bool {
-    match data.split_first() {
-        Some((&BATCH_DISCRIMINANT, instructions)) => batch_grants_authority(instructions),
-        Some((discriminant, _)) => matches!(*discriminant, APPROVE_DISCRIMINANT | SET_AUTHORITY_DISCRIMINANT | APPROVE_CHECKED_DISCRIMINANT),
-        None => false,
-    }
-}
-
-fn batch_grants_authority(mut instructions: &[u8]) -> bool {
-    while let [_, length, rest @ ..] = instructions {
-        let Some((instruction, next)) = rest.split_at_checked(*length as usize) else {
-            return true;
-        };
-        if grants_authority_data(instruction) {
-            return true;
-        }
-        instructions = next;
-    }
-    !instructions.is_empty()
+    matches!(data.first(), Some(&(APPROVE_DISCRIMINANT | SET_AUTHORITY_DISCRIMINANT | APPROVE_CHECKED_DISCRIMINANT)))
 }
 
 pub fn transfer_checked_amount(data: &[u8]) -> Option<u64> {
@@ -99,11 +81,6 @@ mod tests {
         assert!(grants_authority_data(&[SET_AUTHORITY_DISCRIMINANT, 2, 1]));
         assert!(grants_authority_data(&[APPROVE_CHECKED_DISCRIMINANT, 0]));
         assert!(!grants_authority_data(&[TRANSFER_CHECKED_DISCRIMINANT, 0]), "moving tokens hands nothing over");
-        let batch = |instructions: &[&[u8]]| [&[BATCH_DISCRIMINANT], instructions.concat().as_slice()].concat();
-        let (transfer, approve) = ([3, 2, TRANSFER_DISCRIMINANT, 1], [3, 2, APPROVE_DISCRIMINANT, 1]);
-        assert!(!grants_authority_data(&batch(&[&transfer, &transfer])));
-        assert!(grants_authority_data(&batch(&[&transfer, &approve])));
-        assert!(grants_authority_data(&batch(&[&transfer, &[3, 9, TRANSFER_DISCRIMINANT]])), "a batch that can't be read");
         assert!(!grants_authority_data(&[]));
     }
 

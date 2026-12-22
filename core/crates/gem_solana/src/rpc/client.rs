@@ -1,6 +1,6 @@
 use crate::{
     STAKE_PROGRAM_ID, SYSVAR_CLOCK_ID,
-    jsonrpc::{SolanaAccountEncoding, SolanaDataSlice, SolanaProgramAccountsFilter, SolanaRpc, SolanaRpcConfig, SolanaTokenAccountsFilter},
+    jsonrpc::{SolanaAccountEncoding, SolanaProgramAccountsFilter, SolanaRpc, SolanaRpcConfig, SolanaTokenAccountsFilter},
     models::{
         AccountData, Clock, EpochInfo, InflationRate, ResultTokenInfo, SupplyResult, TokenAccountInfo, ValueResult, VoteAccounts,
         balances::SolanaBalance,
@@ -77,10 +77,6 @@ impl<C: Client + Clone> SolanaClient<C> {
         self.client.request(SolanaRpc::GetMultipleAccounts(addresses)).await
     }
 
-    pub async fn get_multiple_accounts_slice(&self, addresses: Vec<String>, slice: SolanaDataSlice) -> Result<ValueResult<Vec<Option<AccountData>>>, JsonRpcError> {
-        self.client.request(SolanaRpc::GetMultipleAccountsSlice(addresses, slice)).await
-    }
-
     pub async fn get_staking_balance(&self, address: &str) -> Result<Vec<TokenAccountInfo>, JsonRpcError> {
         let filters = vec![SolanaProgramAccountsFilter::Memcmp { offset: 12, bytes: address.to_string() }];
         self.client.request(SolanaRpc::GetProgramAccounts(STAKE_PROGRAM_ID.to_string(), filters)).await
@@ -102,11 +98,11 @@ impl<C: Client + Clone> SolanaClient<C> {
         self.client.request_with_error(SolanaRpc::SendTransaction { data, skip_preflight }).await
     }
 
-    pub async fn simulate_encoded_transaction(&self, encoded_transaction: &str, accounts: Vec<String>) -> Result<ValueResult<SimulateTransactionResult>, JsonRpcError> {
+    pub async fn simulate_encoded_transaction(&self, encoded_transaction: &str, account: Option<&str>) -> Result<ValueResult<SimulateTransactionResult>, JsonRpcError> {
         self.client
             .request(SolanaRpc::SimulateTransaction {
                 data: encoded_transaction.to_string(),
-                accounts,
+                account: account.map(String::from),
             })
             .await
     }

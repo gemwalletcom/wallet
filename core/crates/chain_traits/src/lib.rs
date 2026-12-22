@@ -325,8 +325,4 @@ pub trait ChainSimulation: Send + Sync {
     async fn simulate_transaction(&self, _input: SimulationInput) -> Result<SimulationResult, Box<dyn Error + Send + Sync>> {
         Err("Chain does not support transaction simulation".into())
     }
-
-    fn grants_authority(&self, _encoded_transaction: &str) -> bool {
-        false
-    }
 }

@@ -276,10 +276,6 @@ impl SimulationResult {
         self.warnings.iter().any(|warning| warning.severity == SimulationSeverity::Critical)
     }
 
-    pub fn is_verified(&self) -> bool {
-        self.warnings.iter().all(|warning| warning.warning != SimulationWarningType::ValidationError)
-    }
-
     pub fn asset_ids(&self) -> Vec<AssetId> {
         let mut asset_ids = Vec::new();
         for asset_id in self.balance_changes.iter().map(|change| &change.asset_id).chain(self.header.as_ref().map(|header| &header.asset_id)) {

@@ -2,7 +2,6 @@ pub mod balances;
 pub mod block;
 pub mod blockhash;
 pub mod clock;
-pub mod controlled_account;
 pub mod instruction;
 pub mod jito;
 pub mod mint;
@@ -15,7 +14,6 @@ pub mod transaction;
 
 pub use block::*;
 pub use clock::Clock;
-pub use controlled_account::{ControlledAccount, TokenDelegate};
 pub use instruction::{SolanaAccountMeta, SolanaInstruction};
 pub use mint::{Mint, MintExtension};
 pub use rpc::*;

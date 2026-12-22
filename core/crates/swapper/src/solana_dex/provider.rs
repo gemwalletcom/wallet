@@ -561,12 +561,10 @@ mod tests {
         let token_account = Some(AccountData {
             data: vec![],
             owner: TOKEN_PROGRAM.to_string(),
-            lamports: 0,
         });
         let system_account = Some(AccountData {
             data: vec![],
             owner: SYSTEM_PROGRAM_ID.to_string(),
-            lamports: 0,
         });
         let side = |input_account: Option<AccountData>, output_account: Option<AccountData>| {
             let accounts = Accounts::from([(input.account(&referral).unwrap(), input_account), (output.account(&referral).unwrap(), output_account)]);

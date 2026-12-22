@@ -3,7 +3,7 @@ use std::fmt::{self, Display};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::models::{AccountData, LoadedAddresses, token::TokenBalance};
+use crate::models::{AccountData, token::TokenBalance};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -17,8 +17,6 @@ pub struct SimulateTransactionResult {
     pub post_token_balances: Option<Vec<TokenBalance>>,
     pub units_consumed: Option<u64>,
     pub accounts: Option<Vec<Option<AccountData>>>,
-    pub loaded_addresses: Option<LoadedAddresses>,
-    pub fee: Option<u64>,
 }
 
 #[derive(Debug, Deserialize)]

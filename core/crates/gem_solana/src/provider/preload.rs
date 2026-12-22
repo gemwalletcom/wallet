@@ -181,10 +181,7 @@ mod tests {
 
     #[test]
     fn test_token_account_address_counts_only_accounts_the_token_program_owns() {
-        let account = |owner: &str| AccountData {
-            owner: owner.to_string(),
-            ..AccountData::mock()
-        };
+        let account = |owner: &str| AccountData { data: vec![], owner: owner.to_string() };
         let address = "Ffeie177PRngys3SwNH44AYdT9yExm63GAmTXHdmL1k1".to_string();
 
         assert_eq!(token_account_address(address.clone(), Some(account(TOKEN_PROGRAM)), TOKEN_PROGRAM), Some(address.clone()));

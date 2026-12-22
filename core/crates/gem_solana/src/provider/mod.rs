@@ -4,8 +4,6 @@ pub mod preload;
 pub mod testkit;
 
 #[cfg(feature = "rpc")]
-mod account_control_mapper;
-#[cfg(feature = "rpc")]
 mod address;
 #[cfg(feature = "rpc")]
 mod address_lookup_table;
@@ -13,6 +11,8 @@ mod address_lookup_table;
 mod address_lookup_table_mapper;
 #[cfg(feature = "rpc")]
 pub mod address_mapper;
+#[cfg(feature = "rpc")]
+mod approval_mapper;
 #[cfg(feature = "rpc")]
 mod node_status;
 #[cfg(feature = "rpc")]
