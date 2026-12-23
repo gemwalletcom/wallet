@@ -2,12 +2,8 @@ use std::collections::HashMap;
 
 use num_bigint::{BigInt, BigUint};
 
-use crate::{
-    ethereum_address_checksum,
-    rpc::transaction_payload::Erc20TransferPayload,
-    uniswap::deployment::{UniversalRouterAbi, v3::get_pancakeswap_router_deployment_by_chain},
-};
-use primitives::{AssetId, SwapProvider, Transaction as PrimitivesTransaction, TransactionSwapMetadata, decode_hex};
+use crate::{ethereum_address_checksum, rpc::transaction_payload::Erc20TransferPayload, uniswap::deployment::v3::get_pancakeswap_router_deployment_by_chain};
+use primitives::{AssetId, SwapProvider, Transaction as PrimitivesTransaction, TransactionSwapMetadata, contract_constants::PANCAKESWAP_INFINITY_UNIVERSAL_ROUTER_CONTRACT, decode_hex};
 
 use super::{ParseContext, ParseContextExt, TransactionParser, referral_fee_from_transfers, universal_router::decode_execute_swap};
 
@@ -15,11 +11,7 @@ pub struct PancakeSwapParser;
 
 impl TransactionParser<ParseContext<'_>, PrimitivesTransaction> for PancakeSwapParser {
     fn matches(&self, context: &ParseContext<'_>) -> bool {
-        context
-            .transaction
-            .to
-            .as_ref()
-            .is_some_and(|to| get_pancakeswap_router_deployment_by_chain(context.metadata.chain).is_some_and(|deployment| deployment.universal_router.eq_ignore_ascii_case(to)))
+        context.is_to(PANCAKESWAP_INFINITY_UNIVERSAL_ROUTER_CONTRACT) || get_pancakeswap_router_deployment_by_chain(context.metadata.chain).is_some_and(|deployment| context.is_to(deployment.universal_router))
     }
 
     fn parse(&self, context: &ParseContext<'_>) -> Option<PrimitivesTransaction> {
@@ -34,7 +26,7 @@ impl TransactionParser<ParseContext<'_>, PrimitivesTransaction> for PancakeSwapP
 impl PancakeSwapParser {
     fn try_map_command_swap(context: &ParseContext<'_>) -> Option<TransactionSwapMetadata> {
         let input_bytes = decode_hex(&context.transaction.input).ok()?;
-        decode_execute_swap(context.metadata.chain, UniversalRouterAbi::V2, SwapProvider::PancakeswapV3, &context.transaction.from, &input_bytes, context.metadata.receipt)
+        decode_execute_swap(context.metadata.chain, SwapProvider::PancakeswapV3, &context.transaction.from, &input_bytes, context.metadata.receipt)
     }
 
     fn try_map_transfer_swap(context: &ParseContext<'_>) -> Option<TransactionSwapMetadata> {
@@ -90,6 +82,25 @@ mod tests {
 
     fn map_transaction(chain: &Chain, transaction: &Transaction, receipt: &TransactionReceipt) -> PrimitivesTransaction {
         ProtocolParsers::map_transaction(chain, transaction, receipt, DateTime::from_timestamp(1744602456)).unwrap()
+    }
+
+    #[test]
+    fn test_map_pancakeswap_infinity_swap() {
+        let transaction = load_json_rpc_result::<Transaction>(include_str!("../../../testdata/pancakeswap_infinity_swap_tx.json"));
+        let receipt = load_json_rpc_result::<TransactionReceipt>(include_str!("../../../testdata/pancakeswap_infinity_swap_tx_receipt.json"));
+        let swap_transaction = map_transaction(&Chain::SmartChain, &transaction, &receipt);
+
+        assert_eq!(swap_transaction.transaction_type, TransactionType::Swap);
+        assert_eq!(
+            swap_transaction.swap_metadata().unwrap(),
+            TransactionSwapMetadata::new(
+                AssetId::from_token(Chain::SmartChain, "0x55d398326f99059fF775485246999027B3197955"),
+                BigUint::from(43_491_307_334_181_099_832u128),
+                AssetId::from_token(Chain::SmartChain, "0xC19D38925F9F645337B1D1f37bAf3C0647A48E50"),
+                BigUint::from(4_016_200_009_983_766_941_923u128),
+                SwapProvider::PancakeswapV3,
+            )
+        );
     }
 
     #[test]
