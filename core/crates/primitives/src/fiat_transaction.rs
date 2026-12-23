@@ -62,7 +62,7 @@ pub struct FiatTransactionUpdate {
     pub transaction_hash: Option<String>,
     pub fiat_amount: Option<f64>,
     pub fiat_currency: Option<String>,
-    pub error: Option<String>,
+    pub error: Option<FiatTransactionError>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -107,6 +107,23 @@ pub enum FiatTransactionStatus {
     Pending,
     Failed,
     Unknown,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, AsRefStr)]
+#[serde(rename_all = "camelCase")]
+#[strum(serialize_all = "camelCase")]
+pub enum FiatTransactionError {
+    Expired,
+    Cancelled,
+    PaymentDeclined,
+    InsufficientFunds,
+    LimitExceeded,
+    VerificationFailed,
+    SecurityRejected,
+    Restricted,
+    Refunded,
+    #[serde(untagged)]
+    Other(String),
 }
 
 impl FiatTransactionStatus {
@@ -203,5 +220,14 @@ mod tests {
         assert!(Pending.accepts(Complete));
         assert!(!Pending.accepts(Unknown));
         assert!(Unknown.accepts(Pending));
+    }
+
+    #[test]
+    fn test_fiat_transaction_error() {
+        let error = |json: &str| serde_json::from_str::<FiatTransactionError>(json).unwrap();
+
+        assert_eq!(error(r#""paymentDeclined""#), FiatTransactionError::PaymentDeclined);
+        assert_eq!(error(r#""auto-rejected""#), FiatTransactionError::Other("auto-rejected".to_string()));
+        assert_eq!(FiatTransactionError::Other("auto-rejected".to_string()).as_ref(), "other");
     }
 }

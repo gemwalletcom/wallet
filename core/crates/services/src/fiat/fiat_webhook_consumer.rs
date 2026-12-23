@@ -100,7 +100,7 @@ impl MessageConsumer<FiatWebhookPayload, bool> for FiatWebhookConsumer {
             status = format!("{:?}", updated.status),
             quote_id = updated.quote_id.as_str(),
             transaction_hash = updated.transaction_hash.as_deref().unwrap_or(""),
-            error = error.as_deref().unwrap_or("")
+            error = error.as_ref().map(|error| format!("{error:?}")).unwrap_or_default()
         );
 
         if updated.status != previous.status {
@@ -113,7 +113,7 @@ impl MessageConsumer<FiatWebhookPayload, bool> for FiatWebhookConsumer {
                 provider_transaction_id = updated.provider_transaction_id.as_deref().unwrap_or(""),
                 quote_id = updated.quote_id.as_str(),
                 hash = updated.transaction_hash.as_deref().unwrap_or(""),
-                error = error.as_deref().unwrap_or("")
+                error = error.as_ref().map(AsRef::as_ref).unwrap_or_default()
             );
             self.metrics.record_transaction(FiatTransactionOutcome {
                 provider: provider_name,

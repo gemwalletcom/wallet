@@ -2,10 +2,10 @@ use std::collections::HashMap;
 
 use primitives::currency::Currency;
 use primitives::fiat_assets::FiatAssetLimits;
-use primitives::{AssetId, Chain, FiatAssetSymbol, FiatProviderCountry, FiatQuoteType, FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook, PaymentType};
+use primitives::{AssetId, Chain, FiatAssetSymbol, FiatProviderCountry, FiatQuoteType, FiatTransactionError, FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook, PaymentType};
 
 use crate::error::FiatQuoteError;
-use crate::model::{FiatMapping, FiatProviderAsset, filter_token_id, map_transaction_error};
+use crate::model::{FiatMapping, FiatProviderAsset, filter_token_id};
 
 use super::client::FonbnkClient;
 use super::model::{FonbnkCurrency, FonbnkCurrencyChannel, FonbnkOrder, FonbnkOrderLimits, FonbnkOrderWebhookData, FonbnkPaymentChannel, FonbnkQuote, FonbnkQuoteLeg, FonbnkWebhook};
@@ -192,7 +192,7 @@ fn map_order(order: FonbnkOrder) -> Option<FiatTransactionUpdate> {
         transaction_hash: crypto_leg.transaction_hash(),
         fiat_amount: Some(fiat_amount),
         fiat_currency: Some(fiat_leg.currency_code.clone()),
-        error: map_transaction_error(status, &order.status, None),
+        error: (status == FiatTransactionStatus::Failed).then(|| map_error(&order.status)),
     })
 }
 
@@ -202,6 +202,15 @@ fn map_status(status: &str) -> FiatTransactionStatus {
         "payout_successful" => FiatTransactionStatus::Complete,
         "deposit_invalid" | "deposit_canceled" | "deposit_expired" | "refund_successful" => FiatTransactionStatus::Failed,
         _ => FiatTransactionStatus::Unknown,
+    }
+}
+
+fn map_error(error: &str) -> FiatTransactionError {
+    match error {
+        "deposit_canceled" => FiatTransactionError::Cancelled,
+        "deposit_expired" => FiatTransactionError::Expired,
+        "refund_successful" => FiatTransactionError::Refunded,
+        _ => FiatTransactionError::Other(error.to_string()),
     }
 }
 

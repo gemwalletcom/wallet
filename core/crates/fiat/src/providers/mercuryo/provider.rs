@@ -182,7 +182,7 @@ mod fiat_integration_tests {
 #[cfg(test)]
 mod tests {
     use crate::{FiatProvider, FiatWebhookRequest, providers::mercuryo::client::MercuryoClient};
-    use primitives::{FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook};
+    use primitives::{FiatTransactionError, FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook};
 
     fn assert_transaction(webhook: FiatWebhook, expected: FiatTransactionUpdate) {
         match webhook {
@@ -206,7 +206,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(270.0),
                 fiat_currency: Some("USD".to_string()),
-                error: Some("cancelled".to_string()),
+                error: Some(FiatTransactionError::Cancelled),
             },
         );
     }

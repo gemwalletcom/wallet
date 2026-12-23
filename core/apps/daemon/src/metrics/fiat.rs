@@ -34,7 +34,7 @@ impl FiatMetrics for FiatTransactionMetrics {
             transaction_type: outcome.transaction_type.as_ref().to_string(),
             chain: outcome.chain.as_ref().to_string(),
             status: outcome.status.as_ref().to_string(),
-            error: outcome.error.unwrap_or_default(),
+            error: outcome.error.as_ref().map(AsRef::as_ref).unwrap_or_default().to_string(),
         };
         self.transactions.get_or_create(&labels).inc();
     }
@@ -49,28 +49,28 @@ impl MetricsProvider for FiatTransactionMetrics {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::{Chain, FiatProviderName, FiatQuoteType, FiatTransactionStatus};
+    use primitives::{Chain, FiatProviderName, FiatQuoteType, FiatTransactionError, FiatTransactionStatus};
 
     #[test]
     fn test_register_encodes_fiat_transactions() {
         let metrics = FiatTransactionMetrics::default();
-        let outcome = |status, error: Option<&str>| FiatTransactionOutcome {
+        let outcome = |status, error: Option<FiatTransactionError>| FiatTransactionOutcome {
             provider: FiatProviderName::Paybis,
             transaction_type: FiatQuoteType::Buy,
             chain: Chain::Solana,
             status,
-            error: error.map(str::to_string),
+            error,
         };
 
         metrics.record_transaction(outcome(FiatTransactionStatus::Complete, None));
-        metrics.record_transaction(outcome(FiatTransactionStatus::Failed, Some("antifraud-failed")));
-        metrics.record_transaction(outcome(FiatTransactionStatus::Failed, Some("antifraud-failed")));
+        metrics.record_transaction(outcome(FiatTransactionStatus::Failed, Some(FiatTransactionError::SecurityRejected)));
+        metrics.record_transaction(outcome(FiatTransactionStatus::Failed, Some(FiatTransactionError::SecurityRejected)));
 
         let mut registry = MetricsRegistry::new();
         metrics.register(&mut registry);
         let output = registry.encode();
 
         assert!(output.contains(r#"fiat_transactions_total{provider="paybis",type="buy",chain="solana",status="complete",error=""} 1"#));
-        assert!(output.contains(r#"fiat_transactions_total{provider="paybis",type="buy",chain="solana",status="failed",error="antifraud-failed"} 2"#));
+        assert!(output.contains(r#"fiat_transactions_total{provider="paybis",type="buy",chain="solana",status="failed",error="securityRejected"} 2"#));
     }
 }
