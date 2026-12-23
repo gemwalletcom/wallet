@@ -22,11 +22,11 @@ impl ExploreClient {
         Self { markets, assets, prices }
     }
 
-    pub async fn get_explore(&self, rate: f64) -> Result<ExploreResponse, Box<dyn Error + Send + Sync>> {
+    pub async fn get_explore(&self) -> Result<ExploreResponse, Box<dyn Error + Send + Sync>> {
         let markets = self.markets.markets().await?.ok_or_else(|| CacheError::not_found_resource("Markets"))?;
         let asset_ids = candidate_asset_ids(&markets);
         let (assets, prices) = futures::try_join!(self.assets.get_assets_basic(asset_ids.clone()).err_into(), self.prices.prices(&asset_ids))?;
-        Ok(explore_response(&markets, assets, prices, rate))
+        Ok(explore_response(&markets, assets, prices))
     }
 }
 
@@ -35,7 +35,7 @@ fn candidate_asset_ids(markets: &Markets) -> Vec<AssetId> {
     unique.into_iter().cloned().collect()
 }
 
-fn explore_response(markets: &Markets, assets: Vec<AssetBasic>, prices: Vec<AssetPriceInfo>, rate: f64) -> ExploreResponse {
+fn explore_response(markets: &Markets, assets: Vec<AssetBasic>, prices: Vec<AssetPriceInfo>) -> ExploreResponse {
     let prices: HashMap<AssetId, AssetPriceInfo> = prices.into_iter().map(|price| (price.asset_id.clone(), price)).collect();
     let assets: HashMap<AssetId, AssetBasic> = assets
         .into_iter()
@@ -50,7 +50,7 @@ fn explore_response(markets: &Markets, assets: Vec<AssetBasic>, prices: Vec<Asse
     ];
     let shown: HashSet<AssetId> = lists.iter().flat_map(|(_, _, asset_ids)| asset_ids.clone()).collect();
 
-    let sections = std::iter::once(ExploreSection::Markets(explore_markets(markets, rate)))
+    let sections = std::iter::once(ExploreSection::Markets(explore_markets(markets)))
         .chain(
             lists
                 .into_iter()
@@ -62,15 +62,15 @@ fn explore_response(markets: &Markets, assets: Vec<AssetBasic>, prices: Vec<Asse
     ExploreResponse {
         sections,
         assets: assets.into_values().filter(|asset| shown.contains(&asset.asset.id)).collect(),
-        prices: prices.into_values().filter(|price| shown.contains(&price.asset_id)).map(|price| price.with_rate(rate)).collect(),
+        prices: prices.into_values().filter(|price| shown.contains(&price.asset_id)).collect(),
     }
 }
 
-fn explore_markets(markets: &Markets, rate: f64) -> ExploreMarkets {
+fn explore_markets(markets: &Markets) -> ExploreMarkets {
     ExploreMarkets {
-        market_cap: markets.market_cap * rate,
+        market_cap: markets.market_cap,
         market_cap_change_percentage_24h: markets.market_cap_change_percentage_24h,
-        total_volume_24h: markets.total_volume_24h * rate,
+        total_volume_24h: markets.total_volume_24h,
         total_volume_change_percentage_24h: markets.total_volume_change_percentage_24h,
         fear_greed_index: markets.fear_greed_index,
     }
@@ -134,7 +134,7 @@ mod tests {
         let prices = [Chain::Zcash, Chain::Solana, Chain::Bitcoin, Chain::Tron, Chain::Cosmos].into_iter().map(price).collect();
         let markets = markets(vec![Chain::Tron, Chain::Zcash, Chain::Ethereum, Chain::Solana, Chain::Bitcoin, Chain::Cosmos], vec![Chain::Ethereum, Chain::Zcash]);
 
-        let response = explore_response(&markets, assets, prices, 1.0);
+        let response = explore_response(&markets, assets, prices);
 
         assert_eq!(
             sections_asset_ids(&response),
@@ -145,26 +145,26 @@ mod tests {
     }
 
     #[test]
-    fn test_explore_response_converts_values_to_the_currency() {
-        let response = explore_response(&markets(vec![Chain::Bitcoin], vec![]), vec![Asset::from_chain(Chain::Bitcoin).as_basic_primitive()], vec![price(Chain::Bitcoin)], 2.0);
+    fn test_explore_response_sends_us_dollars() {
+        let response = explore_response(&markets(vec![Chain::Bitcoin], vec![]), vec![Asset::from_chain(Chain::Bitcoin).as_basic_primitive()], vec![price(Chain::Bitcoin)]);
 
         assert_eq!(
             response.sections.first(),
             Some(&ExploreSection::Markets(ExploreMarkets {
-                market_cap: 2000.0,
+                market_cap: 1000.0,
                 market_cap_change_percentage_24h: 1.5,
-                total_volume_24h: 200.0,
+                total_volume_24h: 100.0,
                 total_volume_change_percentage_24h: -3.5,
                 fear_greed_index: 64,
             }))
         );
-        assert_eq!(response.prices[0].price.price, 20.0);
-        assert_eq!(response.prices[0].market.market_cap, Some(200.0));
+        assert_eq!(response.prices[0].price.price, 10.0);
+        assert_eq!(response.prices[0].market.market_cap, Some(100.0));
     }
 
     #[test]
     fn test_explore_response_drops_an_asset_section_with_nothing_to_show() {
-        let response = explore_response(&markets(vec![Chain::Bitcoin], vec![]), vec![], vec![], 1.0);
+        let response = explore_response(&markets(vec![Chain::Bitcoin], vec![]), vec![], vec![]);
 
         assert_eq!(response.sections.len(), 1);
         assert!(response.assets.is_empty());

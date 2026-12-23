@@ -132,7 +132,7 @@ object GatewayModule {
 
     @Provides
     @Singleton
-    fun provideGemExploreService(apiClient: GemstoneDeviceApiClient, searchService: GemSearchService, preferencesService: GemPreferencesService): GemExploreService = GemExploreService(apiClient, searchService, preferencesService)
+    fun provideGemExploreService(apiClient: GemstoneDeviceApiClient, searchService: GemSearchService, priceService: GemPriceService): GemExploreService = GemExploreService(apiClient, searchService, priceService)
 
     @Provides
     fun provideGemExploreServiceInterface(service: GemExploreService): GemExploreServiceInterface = service

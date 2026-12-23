@@ -240,8 +240,8 @@ impl<E: RpcClientError> GemDeviceApiClient<E> {
         self.send(GemDeviceApiTarget::GetPortfolioAssets { period, request }).await
     }
 
-    pub async fn get_explore(&self, currency: String) -> Result<ExploreResponse, ClientError> {
-        self.send(GemDeviceApiTarget::GetExplore { currency }).await
+    pub async fn get_explore(&self) -> Result<ExploreResponse, ClientError> {
+        self.send(GemDeviceApiTarget::GetExplore).await
     }
 
     async fn send<R: DeserializeOwned>(&self, target: GemDeviceApiTarget) -> Result<R, ClientError> {

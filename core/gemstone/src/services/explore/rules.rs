@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use primitives::{AssetBasic, AssetId, AssetPriceInfo, AssetTag, Currency, ExploreAssetList, ExploreAssets, ExploreLayout, ExploreMarkets, ExploreResponse, ExploreSection};
+use primitives::{AssetBasic, AssetId, AssetMarket, AssetPrice, AssetPriceInfo, AssetTag, Currency, ExploreAssetList, ExploreAssets, ExploreLayout, ExploreMarkets, ExploreResponse, ExploreSection, FiatRate};
 
 use super::model::{GemExplore, GemExploreAssetItem, GemExploreLayout, GemExploreList, GemExploreSection, GemExploreStat};
 use crate::formatted_number::GemFormattedNumber;
@@ -10,6 +10,7 @@ use crate::services::assets::icon::asset_icon;
 use crate::services::assets::model::{GemAssetItemRow, GemAssetItemTrailing, GemRowText};
 use crate::services::assets::rules::price_row;
 use crate::services::error::GemServiceError;
+use crate::services::price::rules::market_in_currency;
 use crate::services::search::GemSearchScope;
 
 const FEAR_GREED_MAX: u32 = 100;
@@ -23,14 +24,15 @@ pub(super) fn priced_assets(response: &ExploreResponse) -> Vec<AssetBasic> {
     listed_assets(response).into_values().map(|(asset, info)| AssetBasic { price: Some(info.price), ..asset.clone() }).collect()
 }
 
-pub(super) fn sections(response: &ExploreResponse, currency: &Currency) -> Vec<GemExploreSection> {
+pub(super) fn sections(response: &ExploreResponse, prices: &[AssetPrice], rate: &FiatRate) -> Vec<GemExploreSection> {
     let listed = listed_assets(response);
+    let prices: HashMap<&AssetId, &AssetPrice> = prices.iter().map(|price| (&price.asset_id, price)).collect();
     response
         .sections
         .iter()
         .filter_map(|section| match section {
-            ExploreSection::Markets(markets) => Some(GemExploreSection::Markets { stats: market_stats(markets, currency) }),
-            ExploreSection::Assets(section) => assets_section(section, &listed, currency),
+            ExploreSection::Markets(markets) => Some(GemExploreSection::Markets { stats: market_stats(markets, rate) }),
+            ExploreSection::Assets(section) => assets_section(section, &listed, &prices, rate),
             ExploreSection::Unknown => None,
         })
         .collect()
@@ -41,16 +43,16 @@ fn listed_assets(response: &ExploreResponse) -> HashMap<&AssetId, (&AssetBasic, 
     response.assets.iter().filter_map(|asset| prices.get(&asset.asset.id).map(|info| (&asset.asset.id, (asset, *info)))).collect()
 }
 
-fn assets_section(section: &ExploreAssets, listed: &HashMap<&AssetId, (&AssetBasic, &AssetPriceInfo)>, currency: &Currency) -> Option<GemExploreSection> {
+fn assets_section(section: &ExploreAssets, listed: &HashMap<&AssetId, (&AssetBasic, &AssetPriceInfo)>, prices: &HashMap<&AssetId, &AssetPrice>, rate: &FiatRate) -> Option<GemExploreSection> {
     let list = explore_list(section.list)?;
     let layout = explore_layout(section.layout)?;
     let items: Vec<GemExploreAssetItem> = section
         .asset_ids
         .iter()
-        .filter_map(|asset_id| listed.get(asset_id))
-        .map(|(asset, info)| GemExploreAssetItem {
+        .filter_map(|asset_id| listed.get(asset_id).zip(prices.get(asset_id)))
+        .map(|((asset, info), price)| GemExploreAssetItem {
             asset: asset.asset.clone(),
-            row: asset_row(asset, info, layout, currency),
+            row: asset_row(asset, price, market_in_currency(info.market.clone(), rate.rate), layout, &rate.symbol),
         })
         .collect();
     (!items.is_empty()).then(|| GemExploreSection::Assets {
@@ -85,8 +87,8 @@ fn list_scope(list: GemExploreList) -> GemSearchScope {
     GemSearchScope::List { id: tag.as_ref().to_string() }
 }
 
-fn asset_row(asset: &AssetBasic, info: &AssetPriceInfo, layout: GemExploreLayout, currency: &Currency) -> GemAssetItemRow {
-    let prices = price_row(Some(info.price.price), Some(info.price.price_change_percentage_24h), currency.clone(), GemCurrencyStyle::Short);
+fn asset_row(asset: &AssetBasic, price: &AssetPrice, market: AssetMarket, layout: GemExploreLayout, currency: &Currency) -> GemAssetItemRow {
+    let prices = price_row(Some(price.price), Some(price.price_change_percentage_24h), currency.clone(), GemCurrencyStyle::Short);
     let icon = asset_icon(&asset.asset.id);
     match layout {
         GemExploreLayout::Cards => GemAssetItemRow {
@@ -104,7 +106,7 @@ fn asset_row(asset: &AssetBasic, info: &AssetPriceInfo, layout: GemExploreLayout
             title_extra: None,
             subtitle: prices.price.map(GemRowText::neutral_number),
             subtitle_extra: prices.change.map(GemRowText::number),
-            trailing: match info.market.market_cap {
+            trailing: match market.market_cap {
                 Some(market_cap) => GemAssetItemTrailing::Value {
                     value: GemRowText::number(large_value(market_cap, currency)),
                     extra: None,
@@ -116,10 +118,10 @@ fn asset_row(asset: &AssetBasic, info: &AssetPriceInfo, layout: GemExploreLayout
     }
 }
 
-fn market_stats(markets: &ExploreMarkets, currency: &Currency) -> Vec<GemExploreStat> {
+fn market_stats(markets: &ExploreMarkets, rate: &FiatRate) -> Vec<GemExploreStat> {
     vec![
         GemExploreStat::MarketCap {
-            value: large_value(markets.market_cap, currency),
+            value: large_value(rate.multiplier(markets.market_cap), &rate.symbol),
             change: change(markets.market_cap_change_percentage_24h),
         },
         GemExploreStat::FearGreed {
@@ -127,7 +129,7 @@ fn market_stats(markets: &ExploreMarkets, currency: &Currency) -> Vec<GemExplore
             progress: f64::from(markets.fear_greed_index.min(FEAR_GREED_MAX)) / f64::from(FEAR_GREED_MAX),
         },
         GemExploreStat::Volume {
-            value: large_value(markets.total_volume_24h, currency),
+            value: large_value(rate.multiplier(markets.total_volume_24h), &rate.symbol),
             change: change(markets.total_volume_change_percentage_24h),
         },
     ]
@@ -157,6 +159,19 @@ mod tests {
         serde_json::from_str(EXPLORE).unwrap()
     }
 
+    fn rate(symbol: Currency, rate: f64) -> FiatRate {
+        FiatRate { symbol, rate }
+    }
+
+    fn stored_prices(response: &ExploreResponse) -> Vec<AssetPrice> {
+        response.prices.iter().map(AssetPriceInfo::as_asset_price_primitive).collect()
+    }
+
+    fn usd_sections() -> Vec<GemExploreSection> {
+        let response = response();
+        sections(&response, &stored_prices(&response), &rate(Currency::USD, 1.0))
+    }
+
     fn items(section: &GemExploreSection) -> Vec<(String, Option<GemRowText>, Option<GemRowText>, GemAssetItemTrailing)> {
         match section {
             GemExploreSection::Assets { items, .. } => items
@@ -169,7 +184,7 @@ mod tests {
 
     #[test]
     fn test_sections_skip_what_this_app_does_not_know_or_cannot_price() {
-        let sections = sections(&response(), &Currency::USD);
+        let sections = usd_sections();
 
         let lists: Vec<(GemExploreList, GemExploreLayout, GemSearchScope)> = sections
             .iter()
@@ -198,7 +213,7 @@ mod tests {
 
     #[test]
     fn test_cards_show_the_symbol_and_change_and_rows_the_name_price_and_market_cap() {
-        let sections = sections(&response(), &Currency::USD);
+        let sections = usd_sections();
         let change = GemRowText::number(GemFormattedNumber::percentage(18.42, GemPercentageStyle::Signed));
 
         assert_eq!(
@@ -232,13 +247,13 @@ mod tests {
             fear_greed_index: 64,
         };
 
-        let stats = market_stats(&markets, &Currency::EUR);
+        let stats = market_stats(&markets, &rate(Currency::EUR, 0.5));
 
         assert_eq!(
             stats,
             vec![
                 GemExploreStat::MarketCap {
-                    value: GemFormattedNumber::currency(3_120_000_000_000.0, Currency::EUR, GemCurrencyStyle::Abbreviated),
+                    value: GemFormattedNumber::currency(1_560_000_000_000.0, Currency::EUR, GemCurrencyStyle::Abbreviated),
                     change: GemFormattedNumber {
                         tone: GemValueTone::Positive,
                         ..GemFormattedNumber::percentage(1.24, GemPercentageStyle::Unsigned)
@@ -249,7 +264,7 @@ mod tests {
                     progress: 0.64,
                 },
                 GemExploreStat::Volume {
-                    value: GemFormattedNumber::currency(118_400_000_000.0, Currency::EUR, GemCurrencyStyle::Abbreviated),
+                    value: GemFormattedNumber::currency(59_200_000_000.0, Currency::EUR, GemCurrencyStyle::Abbreviated),
                     change: GemFormattedNumber {
                         tone: GemValueTone::Negative,
                         ..GemFormattedNumber::percentage(3.8, GemPercentageStyle::Unsigned)
@@ -270,7 +285,7 @@ mod tests {
     fn test_a_failed_refresh_keeps_the_sections_on_screen() {
         let shown = GemExplore {
             state: GemLoadState::Data,
-            sections: sections(&response(), &Currency::USD),
+            sections: usd_sections(),
         };
         let error = GemServiceError::Api { msg: "offline".to_string() };
 

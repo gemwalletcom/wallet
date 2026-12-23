@@ -7,22 +7,22 @@ use primitives::Wallet;
 
 use crate::api::{GemApiError, GemDeviceApiClient};
 use crate::services::error::GemServiceError;
-use crate::services::preferences::GemPreferencesService;
-use crate::services::search::GemSearchService;
+use crate::services::price::GemPriceService;
+use crate::services::search::{GemSearchService, rules as search_rules};
 pub use model::{GemExplore, GemExploreAssetItem, GemExploreLayout, GemExploreList, GemExploreSection, GemExploreStat};
 
 #[derive(uniffi::Object)]
 pub struct GemExploreService {
     api: Arc<GemDeviceApiClient>,
     search: Arc<GemSearchService>,
-    preferences: Arc<GemPreferencesService>,
+    price: Arc<GemPriceService>,
 }
 
 #[uniffi::export]
 impl GemExploreService {
     #[uniffi::constructor]
-    pub fn new(api: Arc<GemDeviceApiClient>, search: Arc<GemSearchService>, preferences: Arc<GemPreferencesService>) -> Self {
-        Self { api, search, preferences }
+    pub fn new(api: Arc<GemDeviceApiClient>, search: Arc<GemSearchService>, price: Arc<GemPriceService>) -> Self {
+        Self { api, search, price }
     }
 
     pub async fn refresh(&self, wallet: Wallet, explore: GemExplore) -> GemExplore {
@@ -32,31 +32,32 @@ impl GemExploreService {
 
 impl GemExploreService {
     async fn load_sections(&self, wallet: &Wallet) -> Result<Vec<GemExploreSection>, GemServiceError> {
-        let currency = self.preferences.get_currency();
-        let response = self.api.client.get_explore(currency.as_ref().to_string()).await.map_err(GemApiError::from)?;
-        self.search.add_assets(wallet, &rules::priced_assets(&response)).await?;
-        Ok(rules::sections(&response, &currency))
+        let response = self.api.client.get_explore().await.map_err(GemApiError::from)?;
+        let assets = rules::priced_assets(&response);
+        self.search.add_assets(wallet, &assets).await?;
+        let rate = self.price.required_rate(self.price.currency()).await?;
+        let prices = self.price.prices(search_rules::asset_ids(&assets)).await?;
+        Ok(rules::sections(&response, &prices, &rate))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use futures::executor::block_on;
+    use primitives::{Chain, Currency, FiatRate};
 
     use super::*;
+    use crate::formatted_number::GemFormattedNumber;
     use crate::models::state::GemLoadState;
-    use crate::services::preferences::testkit::MemoryPreferencesStore;
+    use crate::precision::GemCurrencyStyle;
+    use crate::services::assets::model::{GemAssetItemTrailing, GemRowText};
     use crate::services::search::testkit::SearchTestkit;
     use crate::testkit::TestAlienProvider;
 
     const EXPLORE: &str = include_str!("../../../../crates/gem_api/testdata/explore.json");
 
-    fn explore_service(search: GemSearchService, provider: Arc<TestAlienProvider>) -> GemExploreService {
-        GemExploreService::new(
-            Arc::new(GemDeviceApiClient::mock(provider)),
-            Arc::new(search),
-            Arc::new(GemPreferencesService::new(Arc::new(MemoryPreferencesStore::default()))),
-        )
+    fn explore_service(search: GemSearchService, provider: Arc<TestAlienProvider>, price: Arc<GemPriceService>) -> GemExploreService {
+        GemExploreService::new(Arc::new(GemDeviceApiClient::mock(provider)), Arc::new(search), price)
     }
 
     fn loading() -> GemExplore {
@@ -74,20 +75,55 @@ mod tests {
                 provider,
                 wallet,
                 asset_store,
+                price,
                 prices,
                 balances,
                 ..
             } = SearchTestkit::with_bodies(&[("/v1/devices/explore", EXPLORE)]);
-            let service = explore_service(search, provider.clone());
+            let service = explore_service(search, provider.clone(), price);
 
             let explore = service.refresh(wallet.clone(), loading()).await;
 
             assert_eq!(explore.state, GemLoadState::Data);
             assert_eq!(explore.sections.len(), 3);
-            assert_eq!(provider.requested_paths(), vec!["/v1/devices/explore?currency=USD".to_string()]);
+            assert_eq!(provider.requested_paths(), vec!["/v1/devices/explore".to_string()]);
             assert_eq!(asset_store.asset_writes.lock().unwrap().iter().flatten().count(), 2);
             assert_eq!(prices.prices.lock().unwrap().len(), 2);
             assert_eq!(balances.added_balances.lock().unwrap().first().map(|added| added.0.clone()), Some(wallet.id));
+        })
+    }
+
+    #[test]
+    fn test_values_convert_once_with_the_rate_the_app_holds() {
+        block_on(async {
+            let SearchTestkit {
+                service: search,
+                provider,
+                wallet,
+                price,
+                prices,
+                ..
+            } = SearchTestkit::with_bodies(&[("/v1/devices/explore", EXPLORE)]);
+            prices.rates.lock().unwrap().push(FiatRate { symbol: Currency::EUR, rate: 0.5 });
+            price.change_currency(Currency::EUR).await.unwrap();
+            let service = explore_service(search, provider, price);
+
+            let explore = service.refresh(wallet, loading()).await;
+
+            let saved = prices.saved.lock().unwrap().clone();
+            let zcash = saved.iter().flat_map(|(_, updates)| updates).find(|update| update.asset_id == Chain::Zcash.as_asset_id()).cloned().unwrap();
+            assert_eq!((zcash.price_usd, zcash.price), (895.54, 447.77));
+            let Some(GemExploreSection::Assets { items, .. }) = explore.sections.last() else {
+                panic!("the gainers section comes last");
+            };
+            assert_eq!(items[0].row.subtitle, Some(GemRowText::neutral_number(GemFormattedNumber::currency(447.77, Currency::EUR, GemCurrencyStyle::Short))));
+            assert_eq!(
+                items[0].row.trailing,
+                GemAssetItemTrailing::Value {
+                    value: GemRowText::number(GemFormattedNumber::currency(7_300_000_000.0, Currency::EUR, GemCurrencyStyle::Abbreviated)),
+                    extra: None,
+                }
+            );
         })
     }
 
@@ -99,9 +135,10 @@ mod tests {
                 provider,
                 wallet,
                 asset_store,
+                price,
                 ..
             } = SearchTestkit::with_status(503);
-            let service = explore_service(search, provider);
+            let service = explore_service(search, provider, price);
 
             let explore = service.refresh(wallet, loading()).await;
 
