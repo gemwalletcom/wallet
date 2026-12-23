@@ -101,7 +101,8 @@ async fn run_worker_services(settings: settings::Settings, workers: &[WorkerServ
     let job_metrics = Arc::new(metrics::job::JobMetrics::new(service_name));
     let transaction_metrics = Arc::new(metrics::transactions::TransactionMetrics::default());
     let price_alert_metrics = Arc::new(metrics::alerter::AlerterMetrics::default());
-    let composite = Arc::new(metrics::Metrics::new(vec![job_metrics.clone(), transaction_metrics.clone(), price_alert_metrics.clone()]));
+    let perpetual_metrics = Arc::new(metrics::perpetuals::PerpetualPositionMetrics::default());
+    let composite = Arc::new(metrics::Metrics::new(vec![job_metrics.clone(), transaction_metrics.clone(), price_alert_metrics.clone(), perpetual_metrics.clone()]));
     let (health_state, server) = health::spawn_server(composite, bind_address(&settings), serve_config(&settings, shutdown_timeout), shutdown.clone());
 
     let signal_handle = shutdown::spawn_signal_handler(shutdown_sender);
@@ -109,7 +110,7 @@ async fn run_worker_services(settings: settings::Settings, workers: &[WorkerServ
     let worker_jobs: Vec<_> = futures::future::join_all(schedules.into_iter().map(|(svc, schedule)| {
         let reporter = Arc::new(JobReporter::new(job_metrics.clone()));
         let runtime = WorkerRuntime::new(reporter, schedule);
-        let context = WorkerContext::new(services.clone(), runtime, options.job.clone(), transaction_metrics.clone(), price_alert_metrics.clone());
+        let context = WorkerContext::new(services.clone(), runtime, options.job.clone(), transaction_metrics.clone(), price_alert_metrics.clone(), perpetual_metrics.clone());
         let shutdown = shutdown.clone();
         async move {
             match svc.run_jobs(context, shutdown).await {

@@ -5,6 +5,7 @@ pub mod indexer;
 pub mod job;
 pub mod notifications;
 pub mod parser;
+pub mod perpetuals;
 pub mod transactions;
 
 use std::sync::{Arc, Mutex, MutexGuard};

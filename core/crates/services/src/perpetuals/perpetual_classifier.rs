@@ -8,6 +8,8 @@ use futures::{StreamExt, stream};
 use gem_tracing::{error_with_fields, info_with_fields};
 use primitives::{Chain, PerpetualPosition};
 
+use super::PerpetualMetrics;
+
 #[derive(Clone, Copy)]
 pub struct PerpetualPositionClassifierConfig {
     pub trigger_bps: i64,
@@ -27,11 +29,18 @@ pub struct PerpetualPositionClassifier {
     providers: Arc<ChainProviders>,
     addresses: CacherClient,
     config: PerpetualPositionClassifierConfig,
+    metrics: Arc<dyn PerpetualMetrics>,
 }
 
 impl PerpetualPositionClassifier {
-    pub fn new(chain: Chain, providers: Arc<ChainProviders>, addresses: CacherClient, config: PerpetualPositionClassifierConfig) -> Self {
-        Self { chain, providers, addresses, config }
+    pub fn new(chain: Chain, providers: Arc<ChainProviders>, addresses: CacherClient, config: PerpetualPositionClassifierConfig, metrics: Arc<dyn PerpetualMetrics>) -> Self {
+        Self {
+            chain,
+            providers,
+            addresses,
+            config,
+            metrics,
+        }
     }
 
     pub async fn classify(&self) -> Result<usize, Box<dyn Error + Send + Sync>> {
@@ -40,23 +49,30 @@ impl PerpetualPositionClassifier {
 
         let results = stream::iter(addresses.iter().cloned())
             .map(|address| async move {
-                let activity = self.activity(&address).await;
-                (address, activity)
+                let result = self.activity(&address).await;
+                (address, result)
             })
             .buffered(self.config.concurrency)
             .collect::<Vec<_>>()
             .await;
 
+        let is_complete = results.iter().all(|(_, result)| result.is_ok());
         let mut open_addresses = Vec::new();
         let mut dormant_addresses = Vec::new();
         let mut priority_addresses = Vec::new();
-        for (address, activity) in results {
-            match activity {
-                Ok(AddressActivity::Dormant) => dormant_addresses.push(address),
-                Ok(AddressActivity::Open) => open_addresses.push(address),
-                Ok(AddressActivity::Priority) => {
-                    priority_addresses.push(address.clone());
-                    open_addresses.push(address);
+        let mut open_positions = Vec::new();
+        for (address, result) in results {
+            match result {
+                Ok((activity, positions)) => {
+                    open_positions.extend(positions);
+                    match activity {
+                        AddressActivity::Dormant => dormant_addresses.push(address),
+                        AddressActivity::Open => open_addresses.push(address),
+                        AddressActivity::Priority => {
+                            priority_addresses.push(address.clone());
+                            open_addresses.push(address);
+                        }
+                    }
                 }
                 Err(error) => {
                     if current_priority.contains(&address) {
@@ -75,22 +91,26 @@ impl PerpetualPositionClassifier {
             "perpetual_classifier",
             chain = self.chain.as_ref(),
             checked = addresses.len(),
+            positions = open_positions.len(),
             open = open_addresses.len(),
             priority = priority_addresses.len(),
             dormant = dormant_addresses.len()
         );
+        if is_complete {
+            self.metrics.record_positions(self.chain, open_positions);
+        }
 
         Ok(addresses.len())
     }
 
-    async fn activity(&self, address: &str) -> Result<AddressActivity, Box<dyn Error + Send + Sync>> {
+    async fn activity(&self, address: &str) -> Result<(AddressActivity, Vec<PerpetualPosition>), Box<dyn Error + Send + Sync>> {
         let positions = self.providers.get_perpetual_positions_for_classification(self.chain, address.to_string()).await?;
         if let Some(activity) = positions_activity(&positions, self.config) {
-            return Ok(activity);
+            return Ok((activity, positions));
         }
         match self.providers.has_perpetual_open_orders(self.chain, address.to_string()).await? {
-            true => Ok(AddressActivity::Open),
-            false => Ok(AddressActivity::Dormant),
+            true => Ok((AddressActivity::Open, positions)),
+            false => Ok((AddressActivity::Dormant, positions)),
         }
     }
 }
