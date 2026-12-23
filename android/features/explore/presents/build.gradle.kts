@@ -16,4 +16,5 @@ dependencies {
     implementation(project(":features:explore:viewmodels"))
 
     implementation(libs.hilt.lifecycle.viewmodel.compose)
+    implementation(libs.lifecycle.viewmodel.compose)
 }

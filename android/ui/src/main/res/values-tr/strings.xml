@@ -543,6 +543,7 @@
   <string name="markets_daily_volume">24 saatlik Hacim</string>
   <string name="markets_fear_greed">Korku ve Açgözlülük</string>
   <string name="markets_top_gainers">En Çok Yükselenler</string>
+  <string name="markets_top_losers">En Çok Düşenler</string>
   <string name="markets_trending">Trend</string>
   <string name="explore_title">Keşfet</string>
   <string name="search_state_empty_description">Yazımını kontrol edin veya yeni bir arama deneyin.</string>

@@ -26,6 +26,15 @@ struct ExploreSceneViewModelTests {
     }
 
     @Test
+    func selectingAMarketPresentsItsChart() {
+        let model = ExploreSceneViewModel.mock()
+
+        model.onSelectMarket(.volume)
+
+        #expect(model.isPresentingSheet?.id == ExploreSheetType.marketChart(.volume).id)
+    }
+
+    @Test
     func refreshHandsTheShownRecordBack() async {
         let section = trending
         let model = ExploreSceneViewModel.mock(

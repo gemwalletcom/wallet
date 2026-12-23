@@ -5,6 +5,8 @@ use coingecko::{CoinGeckoClient, model::Global};
 use coinmarketcap::{CoinMarketCapClient, FearAndGreed, GlobalMetrics, GlobalMetricsPoint};
 use primitives::{AssetTag, Chain, ChartPeriod, ChartValue, DateTime, MarketDominance, MarketMetric, Markets, MarketsAssets, PriceProvider};
 
+const MARKET_CAP_LIST_LIMIT: usize = 50;
+
 pub struct MarketsUpdater {
     markets_client: MarketsClient,
     coin_gecko_client: CoinGeckoClient,
@@ -60,16 +62,22 @@ impl MarketsUpdater {
     }
 
     async fn update_market_assets(&self) -> Result<MarketsAssets, Box<dyn Error + Send + Sync>> {
-        let (trending, top_gainers_losers) = futures::try_join!(self.coin_gecko_client.get_search_trending(), self.coin_gecko_client.get_top_gainers_losers())?;
+        let (trending, top_gainers_losers, coin_markets) = futures::try_join!(
+            self.coin_gecko_client.get_search_trending(),
+            self.coin_gecko_client.get_top_gainers_losers(),
+            self.coin_gecko_client.get_coin_markets(1, MARKET_CAP_LIST_LIMIT)
+        )?;
 
         let provider = PriceProvider::Coingecko;
         let trending = self.markets_client.get_asset_ids_for_provider_price_ids(provider, trending.get_coins_ids()).await?;
         let gainers = self.markets_client.get_asset_ids_for_provider_price_ids(provider, top_gainers_losers.get_gainers_ids()).await?;
         let losers = self.markets_client.get_asset_ids_for_provider_price_ids(provider, top_gainers_losers.get_losers_ids()).await?;
+        let market_cap = self.markets_client.get_asset_ids_for_provider_price_ids(provider, coin_markets.into_iter().map(|coin| coin.id).collect()).await?;
 
         let _ = self.markets_client.set_asset_ids_for_tag(AssetTag::Trending, trending).await;
         let _ = self.markets_client.set_asset_ids_for_tag(AssetTag::Gainers, gainers).await;
         let _ = self.markets_client.set_asset_ids_for_tag(AssetTag::Losers, losers).await;
+        let _ = self.markets_client.set_asset_ids_for_tag(AssetTag::MarketCap, market_cap).await;
 
         self.markets_client.get_market_assets().await
     }

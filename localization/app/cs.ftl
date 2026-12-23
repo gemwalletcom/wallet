@@ -664,6 +664,7 @@ permissions_image_photo_access_denied_description = Tato aplikace nemá oprávn�
 markets_daily_volume = 24hodinový objem
 markets_fear_greed = Strach a chamtivost
 markets_top_gainers = Největší růst
+markets_top_losers = Největší pokles
 markets_trending = Populární
 
 # Explore

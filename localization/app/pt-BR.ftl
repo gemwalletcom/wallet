@@ -664,6 +664,7 @@ permissions_image_photo_access_denied_description = Este aplicativo não tem per
 markets_daily_volume = Volume 24h
 markets_fear_greed = Medo e ganância
 markets_top_gainers = Maiores altas
+markets_top_losers = Maiores baixas
 markets_trending = Em alta
 
 # Explore

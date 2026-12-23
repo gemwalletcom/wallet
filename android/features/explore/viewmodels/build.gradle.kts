@@ -15,7 +15,6 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     implementation(libs.lifecycle.viewmodel)
-    implementation(libs.lifecycle.viewmodel.savedstate)
 
     testImplementation(testFixtures(project(":gemcore")))
     testImplementation(libs.junit)

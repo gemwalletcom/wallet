@@ -9,11 +9,11 @@ import Style
 import SwiftUI
 
 public struct ExploreScene: View {
-    @State private var model: ExploreSceneViewModel
+    private let model: ExploreSceneViewModel
     private let wallet: Wallet
 
     public init(model: ExploreSceneViewModel, wallet: Wallet) {
-        _model = State(initialValue: model)
+        self.model = model
         self.wallet = wallet
     }
 
@@ -61,7 +61,7 @@ extension ExploreScene {
         case let .markets(stats):
             Section {} header: {
                 ExploreCardsView(items: stats, id: \.metric) { stat in
-                    NavigationLink(value: Scenes.MarketChart(metric: stat.metric.toPrimitives())) {
+                    Button { model.onSelectMarket(stat.metric) } label: {
                         ExploreStatView(stat: stat)
                     }
                     .buttonStyle(.plain)

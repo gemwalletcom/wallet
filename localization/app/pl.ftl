@@ -664,6 +664,7 @@ permissions_image_photo_access_denied_description = Ta aplikacja nie ma uprawnie
 markets_daily_volume = Wolumen 24h
 markets_fear_greed = Strach i chciwość
 markets_top_gainers = Największe wzrosty
+markets_top_losers = Największe spadki
 markets_trending = Popularne
 
 # Explore

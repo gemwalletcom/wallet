@@ -664,6 +664,7 @@ permissions_image_photo_access_denied_description = Walang pahintulot ang app na
 markets_daily_volume = 24h Volume
 markets_fear_greed = Takot at Kasakiman
 markets_top_gainers = Pinakamalaking Pagtaas
+markets_top_losers = Pinakamalaking Pagbaba
 markets_trending = Trending
 
 # Explore

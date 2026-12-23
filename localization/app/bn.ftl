@@ -664,6 +664,7 @@ permissions_image_photo_access_denied_description = এই অ্যাপটি
 markets_daily_volume = ২৪ ঘন্টা ভলিউম
 markets_fear_greed = ভয় ও লোভ
 markets_top_gainers = শীর্ষ লাভকারী
+markets_top_losers = শীর্ষ লোকসানকারী
 markets_trending = ট্রেন্ডিং
 
 # Explore

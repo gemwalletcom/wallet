@@ -543,6 +543,7 @@
   <string name="markets_daily_volume">حجم ۲۴ ساعته</string>
   <string name="markets_fear_greed">ترس و طمع</string>
   <string name="markets_top_gainers">بیشترین رشد</string>
+  <string name="markets_top_losers">بیشترین افت</string>
   <string name="markets_trending">پرطرفدار</string>
   <string name="explore_title">کاوش</string>
   <string name="search_state_empty_description">املای صحیح را بررسی کنید یا جستجوی جدیدی را امتحان کنید.</string>

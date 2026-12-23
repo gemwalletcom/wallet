@@ -2,28 +2,26 @@
 
 import Explore
 import Primitives
-import PrimitivesComponents
 import SwiftUI
 
 struct ExploreNavigationView: View {
-    @Environment(\.navigationState) private var navigationState
+    @Environment(\.viewModelFactory) private var viewModelFactory
 
-    private let model: ExploreSceneViewModel
+    @State private var model: ExploreSceneViewModel
     private let wallet: Wallet
 
     init(model: ExploreSceneViewModel, wallet: Wallet) {
-        self.model = model
+        _model = State(initialValue: model)
         self.wallet = wallet
     }
 
     var body: some View {
-        SearchNavigationView(tab: .explore, wallet: wallet) {
-            ExploreScene(model: model, wallet: wallet)
-        }
-        .toolbar {
-            if !navigationState.isSearching(in: .explore) {
-                ToolbarSearchItem { navigationState.setSearching(true, in: .explore) }
+        ExploreScene(model: model, wallet: wallet)
+            .sheet(item: $model.isPresentingSheet) { sheet in
+                switch sheet {
+                case let .marketChart(metric):
+                    MarketChartScene(model: viewModelFactory.marketChartScene(metric: metric))
+                }
             }
-        }
     }
 }

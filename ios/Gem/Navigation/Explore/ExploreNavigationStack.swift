@@ -16,9 +16,6 @@ struct ExploreNavigationStack: View {
                 model: viewModelFactory.exploreScene(onSelectAsset: navigationRouter.openAsset),
                 wallet: wallet,
             )
-            .navigationDestination(for: Scenes.MarketChart.self) {
-                MarketChartScene(model: viewModelFactory.marketChartScene(metric: $0.metric))
-            }
         }
     }
 }

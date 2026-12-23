@@ -664,6 +664,7 @@ permissions_image_photo_access_denied_description = Programu hii haina ruhusa ya
 markets_daily_volume = Kiasi cha 24h
 markets_fear_greed = Hofu na Tamaa
 markets_top_gainers = Zilizopanda Zaidi
+markets_top_losers = Zilizoshuka Zaidi
 markets_trending = Zinazovuma
 
 # Explore

@@ -1,6 +1,7 @@
 use std::collections::HashMap;
+use std::str::FromStr;
 
-use primitives::{AssetBasic, AssetId, AssetPrice, AssetTag, ExploreAsset, ExploreAssetList, ExploreAssets, ExploreLayout, ExploreMarkets, ExploreResponse, ExploreSection, FiatRate, MarketMetric};
+use primitives::{AssetBasic, AssetId, AssetPrice, AssetTag, ExploreAsset, ExploreAssets, ExploreLayout, ExploreMarkets, ExploreResponse, ExploreSection, FiatRate, MarketMetric};
 
 use super::model::{GemExplore, GemExploreAssetItem, GemExploreLayout, GemExploreList, GemExploreSection, GemExploreStat, GemExploreStatContent};
 use crate::formatted_number::GemFormattedNumber;
@@ -42,7 +43,6 @@ pub(super) fn sections(response: &ExploreResponse, prices: &[AssetPrice], rate: 
 }
 
 fn assets_section(section: &ExploreAssets, prices: &HashMap<&AssetId, &AssetPrice>, rate: &FiatRate) -> Option<GemExploreSection> {
-    let list = explore_list(section.list)?;
     let layout = explore_layout(section.layout)?;
     let items: Vec<GemExploreAssetItem> = section
         .assets
@@ -56,18 +56,21 @@ fn assets_section(section: &ExploreAssets, prices: &HashMap<&AssetId, &AssetPric
         })
         .collect();
     (!items.is_empty()).then(|| GemExploreSection::Assets {
-        list,
+        list: explore_list(section),
         layout,
-        scope: list_scope(list),
+        scope: GemSearchScope::List { id: section.id.clone() },
         items,
     })
 }
 
-fn explore_list(list: ExploreAssetList) -> Option<GemExploreList> {
-    match list {
-        ExploreAssetList::Trending => Some(GemExploreList::Trending),
-        ExploreAssetList::Gainers => Some(GemExploreList::Gainers),
-        ExploreAssetList::Unknown => None,
+fn explore_list(section: &ExploreAssets) -> GemExploreList {
+    match AssetTag::from_str(&section.id) {
+        Ok(AssetTag::Trending) => GemExploreList::Trending,
+        Ok(AssetTag::Gainers) => GemExploreList::Gainers,
+        Ok(AssetTag::Losers) => GemExploreList::Losers,
+        Ok(AssetTag::TrendingFiatPurchase) => GemExploreList::Popular,
+        Ok(AssetTag::MarketCap) => GemExploreList::MarketCap,
+        Ok(AssetTag::New | AssetTag::Stablecoins) | Err(_) => GemExploreList::Named { name: section.name.clone() },
     }
 }
 
@@ -77,14 +80,6 @@ fn explore_layout(layout: ExploreLayout) -> Option<GemExploreLayout> {
         ExploreLayout::Rows => Some(GemExploreLayout::Rows),
         ExploreLayout::Unknown => None,
     }
-}
-
-fn list_scope(list: GemExploreList) -> GemSearchScope {
-    let tag = match list {
-        GemExploreList::Trending => AssetTag::Trending,
-        GemExploreList::Gainers => AssetTag::Gainers,
-    };
-    GemSearchScope::List { id: tag.as_ref().to_string() }
 }
 
 fn asset_row(asset: &ExploreAsset, price: &AssetPrice, layout: GemExploreLayout, rate: &FiatRate) -> GemAssetItemRow {
@@ -192,7 +187,7 @@ mod tests {
         let lists: Vec<(GemExploreList, GemExploreLayout, GemSearchScope)> = sections
             .iter()
             .filter_map(|section| match section {
-                GemExploreSection::Assets { list, layout, scope, .. } => Some((*list, *layout, scope.clone())),
+                GemExploreSection::Assets { list, layout, scope, .. } => Some((list.clone(), *layout, scope.clone())),
                 GemExploreSection::Markets { .. } => None,
             })
             .collect();
@@ -207,6 +202,20 @@ mod tests {
                 (GemExploreList::Gainers, GemExploreLayout::Rows, GemSearchScope::List { id: "gainers".to_string() }),
             ]
         );
+    }
+
+    #[test]
+    fn test_a_list_this_app_has_no_title_for_keeps_the_name_the_server_sent() {
+        let section = |id: &str| ExploreAssets {
+            id: id.to_string(),
+            name: "xStocks".to_string(),
+            layout: ExploreLayout::Cards,
+            assets: vec![],
+        };
+
+        assert_eq!(explore_list(&section("trending_fiat_purchase")), GemExploreList::Popular);
+        assert_eq!(explore_list(&section("market_cap")), GemExploreList::MarketCap);
+        assert_eq!(explore_list(&section("xstocks")), GemExploreList::Named { name: "xStocks".to_string() });
     }
 
     #[test]

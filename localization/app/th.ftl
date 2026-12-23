@@ -664,6 +664,7 @@ permissions_image_photo_access_denied_description = แอพนี้ไม่�
 markets_daily_volume = ปริมาณ 24 ชั่วโมง
 markets_fear_greed = ความกลัวและความโลภ
 markets_top_gainers = ขึ้นมากที่สุด
+markets_top_losers = ลดลงมากที่สุด
 markets_trending = กำลังมาแรง
 
 # Explore

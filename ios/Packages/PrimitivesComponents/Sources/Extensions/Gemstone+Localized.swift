@@ -1847,6 +1847,10 @@ public extension GemExploreList {
         switch self {
         case .trending: Localized.Markets.trending
         case .gainers: Localized.Markets.topGainers
+        case .losers: Localized.Markets.topLosers
+        case .popular: Localized.Assets.popular
+        case .marketCap: Localized.Asset.marketCap
+        case let .named(name): name
         }
     }
 }

@@ -26,12 +26,12 @@ public final class MarketChartSceneViewModel: ChartListViewable {
     public init(
         service: any GemExploreServiceProtocol,
         preferences: ObservablePreferences,
-        metric: Primitives.MarketMetric,
+        metric: Gemstone.MarketMetric,
     ) {
         self.service = service
         self.preferences = preferences
-        self.metric = metric.toGem()
-        let session = service.newChartSession(metric: metric.toGem())
+        self.metric = metric
+        let session = service.newChartSession(metric: metric)
         self.session = session
         chartPhase = service.chartPhase(session: session)
     }

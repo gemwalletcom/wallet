@@ -30,7 +30,8 @@ pub struct ExploreMarkets {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExploreAssets {
-    pub list: ExploreAssetList,
+    pub id: String,
+    pub name: String,
     pub layout: ExploreLayout,
     pub assets: Vec<ExploreAsset>,
 }
@@ -40,15 +41,6 @@ pub struct ExploreAssets {
 pub struct ExploreAsset {
     pub asset: AssetBasic,
     pub market_cap: Option<f64>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum ExploreAssetList {
-    Trending,
-    Gainers,
-    #[serde(other)]
-    Unknown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,9 +59,9 @@ mod tests {
     #[test]
     fn test_a_section_or_value_the_app_does_not_know_decodes_as_unknown() {
         let json = r#"[
-            {"type": "assets", "list": "trending", "layout": "cards", "assets": []},
+            {"type": "assets", "id": "trending", "name": "Trending", "layout": "cards", "assets": []},
             {"type": "news", "items": []},
-            {"type": "assets", "list": "recentlyViewed", "layout": "carousel", "assets": []}
+            {"type": "assets", "id": "xstocks", "name": "xStocks", "layout": "carousel", "assets": []}
         ]"#;
 
         let sections: Vec<ExploreSection> = serde_json::from_str(json).unwrap();
@@ -78,13 +70,15 @@ mod tests {
             sections,
             vec![
                 ExploreSection::Assets(ExploreAssets {
-                    list: ExploreAssetList::Trending,
+                    id: "trending".to_string(),
+                    name: "Trending".to_string(),
                     layout: ExploreLayout::Cards,
                     assets: vec![],
                 }),
                 ExploreSection::Unknown,
                 ExploreSection::Assets(ExploreAssets {
-                    list: ExploreAssetList::Unknown,
+                    id: "xstocks".to_string(),
+                    name: "xStocks".to_string(),
                     layout: ExploreLayout::Unknown,
                     assets: vec![],
                 }),

@@ -664,6 +664,7 @@ permissions_image_photo_access_denied_description = לאפליקציה הזו א
 markets_daily_volume = נפח של 24 שעות
 markets_fear_greed = פחד ותאוות בצע
 markets_top_gainers = העליות הגדולות
+markets_top_losers = הירידות הגדולות
 markets_trending = פופולרי
 
 # Explore

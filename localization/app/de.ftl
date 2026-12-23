@@ -664,6 +664,7 @@ permissions_image_photo_access_denied_description = Diese App hat keine Berechti
 markets_daily_volume = 24-Stunden-Volumen
 markets_fear_greed = Angst und Gier
 markets_top_gainers = Top-Gewinner
+markets_top_losers = Top-Verlierer
 markets_trending = Im Trend
 
 # Explore

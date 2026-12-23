@@ -1268,10 +1268,13 @@ fun MarketMetric.titleRes(): Int = when (this) {
     MarketMetric.VOLUME -> R.string.markets_daily_volume
 }
 
-@StringRes
-fun GemExploreList.titleRes(): Int = when (this) {
-    GemExploreList.TRENDING -> R.string.markets_trending
-    GemExploreList.GAINERS -> R.string.markets_top_gainers
+fun GemExploreList.text(context: Context): String = when (this) {
+    GemExploreList.Trending -> context.getString(R.string.markets_trending)
+    GemExploreList.Gainers -> context.getString(R.string.markets_top_gainers)
+    GemExploreList.Losers -> context.getString(R.string.markets_top_losers)
+    GemExploreList.Popular -> context.getString(R.string.assets_popular)
+    GemExploreList.MarketCap -> context.getString(R.string.asset_market_cap)
+    is GemExploreList.Named -> name
 }
 
 @StringRes

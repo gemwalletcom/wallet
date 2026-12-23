@@ -10,7 +10,8 @@
     },
     {
       "type": "assets",
-      "list": "trending",
+      "id": "trending",
+      "name": "Trending",
       "layout": "cards",
       "assets": [
         {
@@ -88,7 +89,8 @@
     },
     {
       "type": "assets",
-      "list": "gainers",
+      "id": "gainers",
+      "name": "Top Gainers",
       "layout": "rows",
       "assets": [
         {

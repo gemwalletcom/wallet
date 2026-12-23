@@ -47,7 +47,10 @@ impl TagRow {
         Self {
             id,
             name,
-            visibility: TagVisibility::Public,
+            visibility: match primitive {
+                AssetTag::Stablecoins => TagVisibility::Public,
+                AssetTag::Trending | AssetTag::TrendingFiatPurchase | AssetTag::Gainers | AssetTag::Losers | AssetTag::MarketCap | AssetTag::New => TagVisibility::Internal,
+            },
             list_id: None,
         }
     }

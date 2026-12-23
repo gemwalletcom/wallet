@@ -543,6 +543,7 @@
   <string name="markets_daily_volume">24h girma</string>
   <string name="markets_fear_greed">Tsoro da Kwaɗayi</string>
   <string name="markets_top_gainers">Mafi Hauhawa</string>
+  <string name="markets_top_losers">Mafi Faɗuwa</string>
   <string name="markets_trending">Masu Tasowa</string>
   <string name="explore_title">Bincika</string>
   <string name="search_state_empty_description">Duba harafin ko gwada sabon bincike.</string>

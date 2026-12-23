@@ -543,6 +543,7 @@
   <string name="markets_daily_volume">24-uurs volume</string>
   <string name="markets_fear_greed">Angst en hebzucht</string>
   <string name="markets_top_gainers">Grootste stijgers</string>
+  <string name="markets_top_losers">Grootste dalers</string>
   <string name="markets_trending">Trending</string>
   <string name="explore_title">Ontdekken</string>
   <string name="search_state_empty_description">Controleer de spelling of probeer een nieuwe zoekopdracht.</string>

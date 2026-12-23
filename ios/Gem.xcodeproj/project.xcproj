@@ -184,7 +184,6 @@
               ],
             },
             { "path": "NavigationStateManager.swift", "target-membership": [ "Gem/compile-sources" ] },
-            { "path": "SearchNavigationView.swift", "target-membership": [ "Gem/compile-sources" ] },
             { "path": "TabNavigationStack.swift", "target-membership": [ "Gem/compile-sources" ] },
             { "path": "NavigationRouter.swift", "target-membership": [ "Gem/compile-sources" ] },
             { "path": "NavigationSheetType.swift", "target-membership": [ "Gem/compile-sources" ] },

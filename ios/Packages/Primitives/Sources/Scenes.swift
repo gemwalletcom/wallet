@@ -163,14 +163,6 @@ public enum Scenes {
         public init() {}
     }
 
-    public struct MarketChart: Hashable, Codable {
-        public let metric: MarketMetric
-
-        public init(metric: MarketMetric) {
-            self.metric = metric
-        }
-    }
-
     public struct AssetsResults: Hashable, Codable {
         public let searchQuery: String
         public let scope: WalletSearchTag

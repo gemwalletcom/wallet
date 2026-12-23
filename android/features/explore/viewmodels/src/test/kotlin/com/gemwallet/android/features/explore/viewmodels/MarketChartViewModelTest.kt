@@ -18,7 +18,6 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import uniffi.gemstone.GemChartPhase
@@ -55,7 +54,7 @@ class MarketChartViewModelTest {
         }
     }
 
-    private val viewModel by lazy { MarketChartViewModel(service = service, metric = MarketMetric.FEAR_GREED, observeRefreshInterval = mockk(relaxed = true), ioDispatcher = testDispatcher) }
+    private val viewModel by lazy { MarketChartViewModel(metric = MarketMetric.FEAR_GREED, service = service, observeRefreshInterval = mockk(relaxed = true), ioDispatcher = testDispatcher) }
 
     @After
     fun tearDown() {
@@ -79,7 +78,7 @@ class MarketChartViewModelTest {
     }
 
     @Test
-    fun `refresh loads the chart again and then stops refreshing`() = runTest(testDispatcher) {
+    fun `refresh loads the chart again`() = runTest(testDispatcher) {
         viewModel.chartUIState
         advanceUntilIdle()
         viewModel.refresh()
@@ -89,6 +88,5 @@ class MarketChartViewModelTest {
             service.loadChart(MarketMetric.FEAR_GREED, ChartPeriod.Month.toGem(), Currency.USD.toGem())
             service.loadChart(MarketMetric.FEAR_GREED, ChartPeriod.Month.toGem(), Currency.USD.toGem())
         }
-        assertFalse(viewModel.isRefreshing.value)
     }
 }

@@ -7,7 +7,7 @@ use primitives::currency::Currency;
 use primitives::{Asset, AssetId, AssetPriceInfo, ChartPeriod, ChartTimeframe, DateTime, FiatRate, FiatRateProvider, PriceAlert, PriceAlertNotificationType, PriceAlerts, PriceData, PriceProvider, PriceProviderConfig};
 use storage::{
     AssetFilter, AssetUpdate, AssetsLinksRepository, AssetsRepository, AssetsUsageRanksRepository, ChartFilter, ChartPoint, ChartResult, ChartsRepository, Database, DatabaseError, FiatRepository, PriceAlertFilter, PriceAlertUpdate,
-    PriceAlertsRepository, PriceAsset, PriceFilter, PricesProvidersRepository, PricesRepository, TagRepository,
+    PriceAlertsRepository, PriceAsset, PriceFilter, PricesProvidersRepository, PricesRepository, Tag, TagRepository,
 };
 
 pub(crate) struct PortfolioPrice {
@@ -33,6 +33,7 @@ pub(crate) trait Repository: Send + Sync {
     async fn get_price_assets(&self, price_ids: Vec<String>) -> Result<Vec<PriceAsset>, DatabaseError>;
     async fn get_asset_ids(&self, filters: Vec<AssetFilter>) -> Result<Vec<AssetId>, DatabaseError>;
     async fn get_tag_asset_ids(&self, tags: Vec<String>) -> Result<Vec<Vec<AssetId>>, DatabaseError>;
+    async fn get_tag_assets(&self, tag_ids: Vec<String>) -> Result<Vec<(Tag, Vec<AssetId>)>, DatabaseError>;
     async fn set_tag_asset_ids(&self, tag: String, asset_ids: Vec<AssetId>) -> Result<usize, DatabaseError>;
     async fn get_chart_data(&self, asset_id: AssetId, currency: Currency, period: ChartPeriod, price_max_age: Duration) -> Result<ChartData, DatabaseError>;
     async fn add_charts(&self, timeframe: ChartTimeframe, points: Vec<ChartPoint>) -> Result<usize, DatabaseError>;
@@ -108,6 +109,20 @@ impl Repository for PostgresRepository {
 
     async fn get_tag_asset_ids(&self, tags: Vec<String>) -> Result<Vec<Vec<AssetId>>, DatabaseError> {
         self.database.run(move |client| tags.iter().map(|tag| client.get_asset_ids_for_tag(tag)).collect()).await
+    }
+
+    async fn get_tag_assets(&self, tag_ids: Vec<String>) -> Result<Vec<(Tag, Vec<AssetId>)>, DatabaseError> {
+        self.database
+            .run(move |client| {
+                tag_ids
+                    .iter()
+                    .filter_map(|tag_id| client.get_tag(tag_id).transpose())
+                    .collect::<Result<Vec<_>, _>>()?
+                    .into_iter()
+                    .map(|tag| client.get_asset_ids_for_tag(&tag.id).map(|asset_ids| (tag, asset_ids)))
+                    .collect()
+            })
+            .await
     }
 
     async fn set_tag_asset_ids(&self, tag: String, asset_ids: Vec<AssetId>) -> Result<usize, DatabaseError> {

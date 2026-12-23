@@ -543,6 +543,7 @@
   <string name="markets_daily_volume">Volume 24 ore</string>
   <string name="markets_fear_greed">Paura e avidità</string>
   <string name="markets_top_gainers">Maggiori rialzi</string>
+  <string name="markets_top_losers">Maggiori ribassi</string>
   <string name="markets_trending">Di tendenza</string>
   <string name="explore_title">Esplora</string>
   <string name="search_state_empty_description">Controlla l\'ortografia o prova una nuova ricerca.</string>

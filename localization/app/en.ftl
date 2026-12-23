@@ -1201,6 +1201,8 @@ markets_daily_volume = 24h Volume
 markets_fear_greed = Fear and Greed
 # Used in the Explore screen as the header of the list of assets whose price rose the most in 24 hours.
 markets_top_gainers = Top Gainers
+# Used in the Explore screen as the header of the list of assets whose price fell the most in 24 hours.
+markets_top_losers = Top Losers
 # Used in the Explore screen as the header of the list of trending assets.
 markets_trending = Trending
 

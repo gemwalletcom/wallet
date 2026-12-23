@@ -543,6 +543,7 @@
   <string name="markets_daily_volume">Wolumen 24h</string>
   <string name="markets_fear_greed">Strach i chciwość</string>
   <string name="markets_top_gainers">Największe wzrosty</string>
+  <string name="markets_top_losers">Największe spadki</string>
   <string name="markets_trending">Popularne</string>
   <string name="explore_title">Odkrywaj</string>
   <string name="search_state_empty_description">Sprawdź pisownię lub spróbuj wyszukać ponownie.</string>

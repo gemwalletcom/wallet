@@ -664,6 +664,7 @@ permissions_image_photo_access_denied_description = Deze app heeft geen toestemm
 markets_daily_volume = 24-uurs volume
 markets_fear_greed = Angst en hebzucht
 markets_top_gainers = Grootste stijgers
+markets_top_losers = Grootste dalers
 markets_trending = Trending
 
 # Explore

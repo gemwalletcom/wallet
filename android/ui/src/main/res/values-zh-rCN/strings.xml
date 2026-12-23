@@ -543,6 +543,7 @@
   <string name="markets_daily_volume">24小时交易量</string>
   <string name="markets_fear_greed">恐惧与贪婪</string>
   <string name="markets_top_gainers">涨幅榜</string>
+  <string name="markets_top_losers">跌幅榜</string>
   <string name="markets_trending">热门</string>
   <string name="explore_title">探索</string>
   <string name="search_state_empty_description">检查拼写或尝试新的搜索。</string>

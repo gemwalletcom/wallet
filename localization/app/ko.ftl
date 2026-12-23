@@ -664,6 +664,7 @@ permissions_image_photo_access_denied_description = 이 앱은 사진 라이브�
 markets_daily_volume = 24시간 볼륨
 markets_fear_greed = 공포·탐욕
 markets_top_gainers = 상승률 상위
+markets_top_losers = 하락률 상위
 markets_trending = 인기
 
 # Explore

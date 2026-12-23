@@ -2,10 +2,10 @@
 
 import Explore
 import protocol Gemstone.GemExploreServiceProtocol
+import enum Gemstone.MarketMetric
 import GemstonePrimitivesTestKit
 import GemstoneServices
 import GemstoneServicesTestKit
-import Primitives
 
 public extension MarketChartSceneViewModel {
     @MainActor

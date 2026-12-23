@@ -42,7 +42,6 @@ import com.gemwallet.android.ui.navigation.routes.confirmTransfer
 import com.gemwallet.android.ui.navigation.routes.connectionsScreen
 import com.gemwallet.android.ui.navigation.routes.contactsScreen
 import com.gemwallet.android.ui.navigation.routes.fiatScreen
-import com.gemwallet.android.ui.navigation.routes.marketChartScreen
 import com.gemwallet.android.ui.navigation.routes.networkAssetsScreen
 import com.gemwallet.android.ui.navigation.routes.perpetualsScreen
 import com.gemwallet.android.ui.navigation.routes.portfolioScreen
@@ -157,10 +156,6 @@ fun WalletNavGraph(
                 onOpenAddress = navigator::openAddress,
                 routeMessage = navigator::routeMessage,
                 onRouteMessageShown = navigator::clearRouteMessage,
-                onCancel = onCancel,
-            )
-
-            marketChartScreen(
                 onCancel = onCancel,
             )
 

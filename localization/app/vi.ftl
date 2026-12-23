@@ -664,6 +664,7 @@ permissions_image_photo_access_denied_description = Ứng dụng này không có
 markets_daily_volume = Khối lượng 24 giờ
 markets_fear_greed = Sợ hãi và Tham lam
 markets_top_gainers = Tăng mạnh nhất
+markets_top_losers = Giảm mạnh nhất
 markets_trending = Xu hướng
 
 # Explore

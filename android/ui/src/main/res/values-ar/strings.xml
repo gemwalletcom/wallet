@@ -543,6 +543,7 @@
   <string name="markets_daily_volume">حجم 24 ساعة</string>
   <string name="markets_fear_greed">الخوف والجشع</string>
   <string name="markets_top_gainers">الأكثر ارتفاعًا</string>
+  <string name="markets_top_losers">الأكثر انخفاضًا</string>
   <string name="markets_trending">رائج</string>
   <string name="explore_title">استكشاف</string>
   <string name="search_state_empty_description">تحقق من التهجئة أو حاول إجراء بحث جديد.</string>

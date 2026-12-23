@@ -664,6 +664,7 @@ permissions_image_photo_access_denied_description = اس ایپ کو آپ کی �
 markets_daily_volume = 24h والیوم
 markets_fear_greed = خوف اور لالچ
 markets_top_gainers = سب سے زیادہ اضافہ
+markets_top_losers = سب سے زیادہ کمی
 markets_trending = رجحان میں
 
 # Explore

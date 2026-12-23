@@ -794,6 +794,8 @@ public enum Localized {
     public static let fearGreed = Localized.tr("Localizable", "markets.fear_greed", fallback: "Fear and Greed")
     /// Top Gainers
     public static let topGainers = Localized.tr("Localizable", "markets.top_gainers", fallback: "Top Gainers")
+    /// Top Losers
+    public static let topLosers = Localized.tr("Localizable", "markets.top_losers", fallback: "Top Losers")
     /// Trending
     public static let trending = Localized.tr("Localizable", "markets.trending", fallback: "Trending")
   }

@@ -543,6 +543,7 @@
   <string name="markets_daily_volume">Volume 24 jam</string>
   <string name="markets_fear_greed">Takut dan Serakah</string>
   <string name="markets_top_gainers">Kenaikan Teratas</string>
+  <string name="markets_top_losers">Penurunan Teratas</string>
   <string name="markets_trending">Trending</string>
   <string name="explore_title">Jelajahi</string>
   <string name="search_state_empty_description">Periksa ejaan atau coba pencarian baru.</string>

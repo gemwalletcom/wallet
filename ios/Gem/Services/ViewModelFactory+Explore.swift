@@ -1,6 +1,7 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
 import Explore
+import enum Gemstone.MarketMetric
 import Primitives
 
 public extension ViewModelFactory {
@@ -14,7 +15,7 @@ public extension ViewModelFactory {
     }
 
     @MainActor
-    func marketChartScene(metric: MarketMetric) -> MarketChartSceneViewModel {
+    func marketChartScene(metric: Gemstone.MarketMetric) -> MarketChartSceneViewModel {
         MarketChartSceneViewModel(
             service: exploreService,
             preferences: observablePreferences,

@@ -20,7 +20,7 @@ final class NavigationStateManager: Sendable {
     var previousSelectedTab: TabItem = .wallet
 
     @MainActor
-    private var searchingTabs: Set<TabItem> = []
+    var isPresentingWalletSearch = false
 
     @MainActor
     var pendingWalletPath: [any Hashable & Codable] = []
@@ -58,8 +58,8 @@ extension NavigationStateManager {
     }
 
     func backToRoot(tab: TabItem) {
-        if path(for: tab).isEmpty {
-            setSearching(false, in: tab)
+        if wallet.isEmpty {
+            isPresentingWalletSearch = false
         }
         path(for: tab).reset()
     }
@@ -69,7 +69,7 @@ extension NavigationStateManager {
             backToRoot(tab: tabItem)
         }
         selectedTab = .wallet
-        searchingTabs = []
+        isPresentingWalletSearch = false
         wallet.setPath(pendingWalletPath)
         pendingWalletPath = []
     }
@@ -82,18 +82,6 @@ extension NavigationStateManager {
     func open(path: [any Hashable & Codable], in tab: TabItem) {
         self.path(for: tab).setPath(path)
         show(tab: tab)
-    }
-
-    func isSearching(in tab: TabItem) -> Bool {
-        searchingTabs.contains(tab)
-    }
-
-    func setSearching(_ isSearching: Bool, in tab: TabItem) {
-        if isSearching {
-            searchingTabs.insert(tab)
-        } else {
-            searchingTabs.remove(tab)
-        }
     }
 
     private func show(tab: TabItem) {

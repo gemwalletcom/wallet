@@ -664,6 +664,7 @@ permissions_image_photo_access_denied_description = Denne app har ikke tilladels
 markets_daily_volume = 24-timers volumen
 markets_fear_greed = Frygt og grådighed
 markets_top_gainers = Største stigninger
+markets_top_losers = Største fald
 markets_trending = Populære
 
 # Explore

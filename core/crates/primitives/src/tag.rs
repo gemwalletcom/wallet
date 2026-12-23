@@ -9,6 +9,7 @@ pub enum AssetTag {
     TrendingFiatPurchase,
     Gainers,
     Losers,
+    MarketCap,
     New,
     Stablecoins,
 }

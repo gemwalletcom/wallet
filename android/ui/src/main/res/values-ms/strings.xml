@@ -543,6 +543,7 @@
   <string name="markets_daily_volume">Volum 24j</string>
   <string name="markets_fear_greed">Takut dan Tamak</string>
   <string name="markets_top_gainers">Kenaikan Tertinggi</string>
+  <string name="markets_top_losers">Penurunan Tertinggi</string>
   <string name="markets_trending">Sohor Kini</string>
   <string name="explore_title">Teroka</string>
   <string name="search_state_empty_description">Semak ejaan atau cuba carian baharu.</string>

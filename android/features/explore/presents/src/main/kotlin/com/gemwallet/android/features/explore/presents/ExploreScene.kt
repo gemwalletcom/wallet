@@ -16,7 +16,6 @@ import com.gemwallet.android.ext.toPrimitives
 import com.gemwallet.android.features.explore.presents.components.ExploreAssetCards
 import com.gemwallet.android.features.explore.presents.components.ExploreMarkets
 import com.gemwallet.android.ui.R
-import com.gemwallet.android.ui.components.buttons.SearchActionButton
 import com.gemwallet.android.ui.components.empty.EmptyAction
 import com.gemwallet.android.ui.components.empty.EmptyStateView
 import com.gemwallet.android.ui.components.list_item.AssetListItem
@@ -27,7 +26,6 @@ import com.gemwallet.android.ui.components.list_item.property.itemsPositioned
 import com.gemwallet.android.ui.components.screen.PullToRefreshBox
 import com.gemwallet.android.ui.components.screen.Scene
 import com.gemwallet.android.ui.localization.text
-import com.gemwallet.android.ui.localization.titleRes
 import com.gemwallet.android.ui.models.ListPosition
 import com.gemwallet.android.ui.theme.paddingLarge
 import uniffi.gemstone.GemExplore
@@ -43,16 +41,12 @@ import uniffi.gemstone.MarketMetric
 
 @Composable
 internal fun ExploreScene(explore: GemExplore, isRefreshing: Boolean, listState: LazyListState, onAction: (ExploreAction) -> Unit) {
-    val onSearch: () -> Unit = { onAction(ExploreAction.Search) }
     val onRefresh: () -> Unit = { onAction(ExploreAction.Refresh) }
-    val onOpenChart: (MarketMetric) -> Unit = { onAction(ExploreAction.OpenChart(it.toPrimitives())) }
+    val onOpenChart: (MarketMetric) -> Unit = { onAction(ExploreAction.OpenChart(it)) }
     val onOpenList: (GemSearchScope, String) -> Unit = { scope, title -> onAction(ExploreAction.OpenList(scope.toWalletSearchTag(), title)) }
     val onOpenAsset: (GemExploreAssetItem) -> Unit = { onAction(ExploreAction.OpenAsset(it.asset.toPrimitives().id)) }
 
-    Scene(
-        title = stringResource(R.string.explore_title),
-        actions = { SearchActionButton(onClick = onSearch) },
-    ) {
+    Scene(title = stringResource(R.string.explore_title)) {
         PullToRefreshBox(
             modifier = Modifier.fillMaxSize(),
             isRefreshing = isRefreshing,
@@ -98,7 +92,7 @@ private fun LazyListScope.exploreSections(sections: List<GemExploreSection>, onO
 
 @Composable
 private fun ExploreListHeader(list: GemExploreList, scope: GemSearchScope, onOpenList: (GemSearchScope, String) -> Unit) {
-    val title = stringResource(list.titleRes())
+    val title = list.text(LocalContext.current)
     SubheaderItem(title = title, onClick = { onOpenList(scope, title) })
 }
 

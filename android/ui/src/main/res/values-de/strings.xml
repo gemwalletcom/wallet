@@ -543,6 +543,7 @@
   <string name="markets_daily_volume">24-Stunden-Volumen</string>
   <string name="markets_fear_greed">Angst und Gier</string>
   <string name="markets_top_gainers">Top-Gewinner</string>
+  <string name="markets_top_losers">Top-Verlierer</string>
   <string name="markets_trending">Im Trend</string>
   <string name="explore_title">Entdecken</string>
   <string name="search_state_empty_description">Überprüfen Sie die Rechtschreibung oder versuchen Sie eine neue Suche.</string>

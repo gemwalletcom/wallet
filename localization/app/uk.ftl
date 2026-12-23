@@ -664,6 +664,7 @@ permissions_image_photo_access_denied_description = Ця програма не �
 markets_daily_volume = 24-годинний обсяг
 markets_fear_greed = Страх і жадібність
 markets_top_gainers = Лідери зростання
+markets_top_losers = Лідери падіння
 markets_trending = У тренді
 
 # Explore

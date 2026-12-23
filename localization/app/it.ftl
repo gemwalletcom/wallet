@@ -664,6 +664,7 @@ permissions_image_photo_access_denied_description = Questa app non ha l'autorizz
 markets_daily_volume = Volume 24 ore
 markets_fear_greed = Paura e avidità
 markets_top_gainers = Maggiori rialzi
+markets_top_losers = Maggiori ribassi
 markets_trending = Di tendenza
 
 # Explore

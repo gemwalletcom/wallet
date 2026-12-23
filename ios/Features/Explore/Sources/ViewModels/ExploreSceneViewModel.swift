@@ -8,6 +8,7 @@ import enum Gemstone.GemExploreList
 import enum Gemstone.GemExploreSection
 import protocol Gemstone.GemExploreServiceProtocol
 import enum Gemstone.GemSearchScope
+import enum Gemstone.MarketMetric
 import GemstonePrimitives
 import GemstoneServices
 import Localization
@@ -20,6 +21,8 @@ public final class ExploreSceneViewModel {
     private let service: any GemExploreServiceProtocol
     private let preferences: ObservablePreferences
     private let onSelectAssetAction: AssetAction
+
+    public var isPresentingSheet: ExploreSheetType?
 
     private var explore = GemExplore(state: .loading, sections: [])
 
@@ -59,6 +62,10 @@ public final class ExploreSceneViewModel {
 extension ExploreSceneViewModel {
     func refresh(wallet: Wallet) async {
         explore = await service.refresh(wallet: wallet.toGem(), explore: explore)
+    }
+
+    func onSelectMarket(_ metric: Gemstone.MarketMetric) {
+        isPresentingSheet = .marketChart(metric)
     }
 
     func onSelectAsset(_ item: GemExploreAssetItem) {

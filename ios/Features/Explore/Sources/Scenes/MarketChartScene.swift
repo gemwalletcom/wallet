@@ -1,5 +1,6 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
+import Components
 import PrimitivesComponents
 import SwiftUI
 
@@ -11,13 +12,16 @@ public struct MarketChartScene: View {
     }
 
     public var body: some View {
-        ChartListView(model: model) {
-            EmptyView()
+        NavigationStack {
+            ChartListView(model: model) {
+                EmptyView()
+            }
+            .task(id: model.currency) {
+                await model.onChangeCurrency()
+            }
+            .navigationTitle(model.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarDismissItem(type: .close, placement: .cancellationAction)
         }
-        .task(id: model.currency) {
-            await model.onChangeCurrency()
-        }
-        .navigationTitle(model.title)
-        .navigationBarTitleDisplayMode(.inline)
     }
 }

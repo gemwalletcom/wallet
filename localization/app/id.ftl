@@ -664,6 +664,7 @@ permissions_image_photo_access_denied_description = Aplikasi ini tidak memiliki 
 markets_daily_volume = Volume 24 jam
 markets_fear_greed = Takut dan Serakah
 markets_top_gainers = Kenaikan Teratas
+markets_top_losers = Penurunan Teratas
 markets_trending = Trending
 
 # Explore

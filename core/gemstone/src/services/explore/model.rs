@@ -45,10 +45,14 @@ pub enum GemExploreStatContent {
     Gauge { index: GemFormattedNumber, progress: f64 },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum GemExploreList {
     Trending,
     Gainers,
+    Losers,
+    Popular,
+    MarketCap,
+    Named { name: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]

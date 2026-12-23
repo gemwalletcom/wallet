@@ -148,6 +148,10 @@ public extension WalletSceneViewModel {
         isPresentingScanner = true
     }
 
+    func onSelectAddCustomToken() {
+        isPresentingSheet.wrappedValue = .addAsset
+    }
+
     internal func onSelectPortfolio() {
         isPresentingSheet.wrappedValue = .portfolio(.wallet)
     }

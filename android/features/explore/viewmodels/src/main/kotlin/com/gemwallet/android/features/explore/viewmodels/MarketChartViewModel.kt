@@ -1,6 +1,5 @@
 package com.gemwallet.android.features.explore.viewmodels
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gemwallet.android.application.IoDispatcher
@@ -9,6 +8,9 @@ import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.ext.toPrimitives
 import com.gemwallet.android.ui.models.ChartUIState
 import com.wallet.core.primitives.ChartPeriod
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,19 +29,19 @@ import uniffi.gemstone.GemChartSession
 import uniffi.gemstone.GemExploreServiceInterface
 import uniffi.gemstone.GemRefreshKind
 import uniffi.gemstone.MarketMetric
-import javax.inject.Inject
 
-@HiltViewModel
-class MarketChartViewModel internal constructor(private val service: GemExploreServiceInterface, val metric: MarketMetric, observeRefreshInterval: ObserveRefreshInterval, private val ioDispatcher: CoroutineDispatcher) : ViewModel() {
+@HiltViewModel(assistedFactory = MarketChartViewModel.Factory::class)
+class MarketChartViewModel @AssistedInject constructor(
+    @Assisted private val metric: MarketMetric,
+    private val service: GemExploreServiceInterface,
+    observeRefreshInterval: ObserveRefreshInterval,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+) : ViewModel() {
 
     private val session = MutableStateFlow(service.newChartSession(metric))
 
     val refreshIntervalMillis = observeRefreshInterval.refreshIntervalMillis(GemRefreshKind.Chart)
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
-
-    val isRefreshing: StateFlow<Boolean> = session
-        .map { it.isRefreshing }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     val chartUIState: StateFlow<ChartUIState> = session
         .map { it.chartUIState() }
@@ -68,16 +70,8 @@ class MarketChartViewModel internal constructor(private val service: GemExploreS
 
     private fun GemChartSession.chartUIState(): ChartUIState = ChartUIState(period = period.toPrimitives(), periods = periods().map { it.toPrimitives() }, phase = service.chartPhase(this))
 
-    @Inject
-    constructor(
-        service: GemExploreServiceInterface,
-        savedStateHandle: SavedStateHandle,
-        observeRefreshInterval: ObserveRefreshInterval,
-        @IoDispatcher ioDispatcher: CoroutineDispatcher,
-    ) : this(
-        service = service,
-        metric = savedStateHandle.marketMetric().toGem(),
-        observeRefreshInterval = observeRefreshInterval,
-        ioDispatcher = ioDispatcher,
-    )
+    @AssistedFactory
+    interface Factory {
+        fun create(metric: MarketMetric): MarketChartViewModel
+    }
 }
