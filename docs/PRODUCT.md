@@ -85,7 +85,15 @@ Coin and token amounts. An amount is cut, never rounded up, so the wallet never 
 | 0.099999 | `0.09999 ATOM` | cut, not rounded up |
 | 0.00000546 | `0.00000546 ATOM` | |
 
-**Exact:** balance changes and approval amounts on Confirm, so the user sees exactly what they sign.
+**On Confirm:** the amount sent and balance changes.
+
+| Value | Shows as | Rule |
+|---|---|---|
+| 12.345678 | `12.345678 USDC` | up to eight places |
+| 1.234567890123 | `1.23456789 ETH` | cut, not rounded up |
+| 0.000000000123456 | `0.0000000001234 ETH` | a smaller amount keeps its first four digits |
+
+**Exact:** approval amounts on Confirm, so the user sees exactly what they sign.
 
 | Value | Shows as | Rule |
 |---|---|---|
@@ -134,7 +142,7 @@ Coin and token amounts. An amount is cut, never rounded up, so the wallet never 
 
 - **A row is a glance.** List rows (the wallet's assets, asset lists, Activity, delegations) use the list-row formats: cut to fit, dust as `<0.0001`, large values shortened.
 - **A screen about one thing reads in full.** The asset screen, transaction details, delegation details and the amount being typed use the regular formats.
-- **What is signed is exact.** On Confirm, balance changes and approval amounts show every digit; the amount and the Network Fee use the regular formats.
+- **An approval is exact.** On Confirm, approval amounts show every digit; the amount sent and balance changes read up to eight places, and the Network Fee uses the regular format.
 - **Totals count cents.** The wallet total and its gain or loss, Buy and Sell amounts and a perpetual position's margin always show two places.
 - **Market sizes shorten.** Market cap, valuation, volume and open interest read `$1.24M`.
 - **A change carries its sign, a level does not.** Price change, profit and loss and Price Impact show `+` or `-`; APR, Slippage and fees never do.
@@ -151,8 +159,10 @@ Coin and token amounts. An amount is cut, never rounded up, so the wallet never 
 | Transaction details | amount, its value, Network Fee | Amounts, Money | `-0.1992 ATOM` `$1,234.50` `0.000021 ETH` |
 | Amount entry and Swap | available balance, the value of what is typed | Amounts, Money | `5.2 ATOM` `$1,234.50` |
 | Swap details | Rate; Price Impact; Slippage | rate; change; rate | `3,456.79 USDC` `-2.00%` `0.50%` |
-| Confirm | amount and its value, Network Fee | Amounts, Money | `0.1992 ATOM` `$0.0731` |
-| Confirm | balance changes, approval amount | Amounts, exact | `-1,234.567891 ETH` |
+| Confirm | the amount sent and its value | Amounts, on Confirm; Money | `12.345678 USDC` `$12.34` |
+| Confirm | swap amounts, Network Fee | Amounts, Money | `0.1992 ATOM` `$0.0731` |
+| Confirm | balance changes | Amounts, on Confirm | `-0.00222749 BNB` |
+| Confirm | approval amount | Amounts, exact | `1,234.567891 ETH` |
 | Balance or Network Fee required sheet | what is required, what is available, what is missing | Amounts, cut to the missing amount's places when they would read the same | `0.0664881778 ETH` `0.0664880466 ETH` `0.0000001312 ETH` |
 | Stake and Earn | APR | rate | `5.00%` |
 | Buy and Sell | the amount paid or received | Money, totals | `$100.00` |

@@ -45,6 +45,7 @@ import com.gemwallet.android.ui.components.list_item.ListItemDefaults
 import com.gemwallet.android.ui.components.list_item.ListItemImage
 import com.gemwallet.android.ui.components.list_item.ListItemModel
 import com.gemwallet.android.ui.components.list_item.ListItemSupportText
+import com.gemwallet.android.ui.components.list_item.ListItemTagType
 import com.gemwallet.android.ui.components.list_item.ListItemTitleText
 import com.gemwallet.android.ui.components.list_item.SelectionCheckmark
 import com.gemwallet.android.ui.components.list_item.SubheaderItem
@@ -128,7 +129,8 @@ fun FeeDetails(isVisible: Boolean, screen: GemNetworkFeeScreen?, onSelectFee: (G
         when (page) {
             FeeDetailsPage.Details -> FeeRates(
                 feeItems = screen.additionalFees.map { ListItemModel(title = stringResource(it.option.stringRes()), subtitle = it.amount.amount.text(), subtitleExtra = it.amount.fiat?.text()) },
-                feeListItem = screen.fee?.let { ListItemModel(title = stringResource(R.string.transfer_network_fee), subtitle = it.amount.text(), subtitleExtra = it.fiat?.text()) },
+                feeListItem = screen.fee?.let { ListItemModel(title = stringResource(R.string.transfer_network_fee), subtitle = it.amount.text(), subtitleExtra = it.fiat?.text()) }
+                    ?: ListItemModel(title = stringResource(R.string.transfer_network_fee), subtitleTagType = ListItemTagType.Progress).takeIf { screen.isLoading },
                 feeRateRows = screen.rates?.rows.orEmpty(),
                 showsOptions = screen.rates?.showsOptions == true,
                 feeAsset = feeAsset,

@@ -336,6 +336,7 @@ impl ConfirmState {
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemNetworkFeeScreen {
     pub fee: Option<GemFeeAmount>,
+    pub is_loading: bool,
     pub additional_fees: Vec<GemFeeOptionItem>,
     pub rates: Option<GemFeeRateRows>,
     pub fee_asset: Option<GemFeeAsset>,
@@ -347,6 +348,7 @@ impl GemNetworkFeeScreen {
     pub fn fee(fee: GemFeeAmount) -> Self {
         Self {
             fee: Some(fee),
+            is_loading: false,
             additional_fees: vec![],
             rates: None,
             fee_asset: None,

@@ -303,7 +303,7 @@ pub fn balance_change_amount(value: &BigInt, asset: &Asset) -> GemFormattedNumbe
     };
     GemFormattedNumber {
         tone,
-        ..sign.amount(value.magnitude(), asset, ValueStyle::Full)
+        ..sign.amount(value.magnitude(), asset, ValueStyle::Medium)
     }
 }
 
@@ -2007,8 +2007,9 @@ mod tests {
     }
 
     #[test]
-    fn test_a_balance_change_reads_every_digit_signed_and_toned_by_its_direction() {
+    fn test_a_balance_change_reads_like_the_amount_sent_signed_and_toned_by_its_direction() {
         use crate::formatted_number::GemNumberNotation;
+        let ethereum = Asset::from_chain(Chain::Ethereum);
         let solana = Asset::from_chain(Chain::Solana);
         let usdc = Asset {
             decimals: 6,
@@ -2023,6 +2024,13 @@ mod tests {
 
         let received = balance_change_amount(&BigInt::from(750_000), &usdc);
         assert_eq!((received.exact.as_deref(), received.notation, received.tone), (Some("0.75"), GemNumberNotation::Signed, GemValueTone::Positive));
+
+        let long = BigInt::from(1_234_567_890_123_456_789u64);
+        assert_eq!(
+            balance_change_amount(&long, &ethereum).display,
+            GemFormattedNumber::asset_amount(&long, &ethereum, ValueStyle::Medium).display,
+            "eighteen decimals stop where the amount sent does"
+        );
 
         let nothing = balance_change_amount(&BigInt::ZERO, &solana);
         assert_eq!((nothing.notation, nothing.tone), (GemNumberNotation::Plain, GemValueTone::Neutral), "a change of nothing is neither a gain nor a loss");

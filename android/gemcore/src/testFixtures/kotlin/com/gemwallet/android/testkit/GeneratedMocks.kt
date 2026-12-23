@@ -1639,6 +1639,7 @@ fun mockGemLocalizedText(): uniffi.gemstone.GemLocalizedText = uniffi.gemstone.G
 
 fun mockGemNetworkFeeScreen(
     fee: uniffi.gemstone.GemFeeAmount? = null,
+    isLoading: Boolean = false,
     additionalFees: List<uniffi.gemstone.GemFeeOptionItem> = emptyList(),
     rates: uniffi.gemstone.GemFeeRateRows? = null,
     feeAsset: uniffi.gemstone.GemFeeAsset? = null,
@@ -1646,6 +1647,7 @@ fun mockGemNetworkFeeScreen(
     custom: uniffi.gemstone.GemCustomFeeSession? = null,
 ) = uniffi.gemstone.GemNetworkFeeScreen(
     fee = fee,
+    isLoading = isLoading,
     additionalFees = additionalFees,
     rates = rates,
     feeAsset = feeAsset,

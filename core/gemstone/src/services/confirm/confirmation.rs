@@ -116,7 +116,7 @@ impl GemConfirmation {
             action: session.action(),
             header: header::header(&session, self.simulation.as_ref(), self.service.get_currency()),
             view_state: self.view_state(&session),
-            network_fee: session.state.as_ref().map(|state| view_state::network_fee_screen(state, self.service.get_currency(), self.format.clone())),
+            network_fee: view_state::network_fee_screen(&session, self.service.get_currency(), self.format.clone()),
         }
     }
 

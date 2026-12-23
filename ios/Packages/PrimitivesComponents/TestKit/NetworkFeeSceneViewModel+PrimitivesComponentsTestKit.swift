@@ -48,6 +48,7 @@ public extension NetworkFeeSceneViewModel {
         return NetworkFeeSceneViewModel(
             screen: GemNetworkFeeScreen(
                 fee: feeAmount.map(formatted),
+                isLoading: false,
                 additionalFees: additionalFees.map { GemFeeOptionItem(option: $0.0, value: $0.1, amount: formatted($0.1)) },
                 rates: rates,
                 feeAsset: showsFeeAssets ? assets.first(where: { $0.asset.id == feeAsset.id }) : nil,

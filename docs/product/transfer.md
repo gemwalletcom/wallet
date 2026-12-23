@@ -45,7 +45,7 @@ flowchart LR
 | The simulation cannot answer | sending is not blocked | |
 | The simulation finds a risk | the risk shows before the user confirms | |
 | Confirm shows the amount sent | up to eight decimals, cut rather than rounded up, so `12.345678 USDC` reads in full and an ETH amount stops at the eighth; a smaller amount keeps its first four digits | two decimals hid part of a six-decimal stablecoin payment; eighteen ETH decimals would not fit, and what they hide is worth a fraction of a cent |
-| The simulation predicts balance changes | every digit of each amount, never rounded | what the user approves is exactly what moves |
+| The simulation predicts balance changes | each amount reads like the amount sent: up to eight decimals, cut rather than rounded up | eighteen decimals do not fit the row, and a number cut in the middle cannot be read |
 | Confirm is sending | the Network Fee and payment asset rows keep their arrow but do not open until the send ends; the payment asset row also waits while Confirm loads | a new fee or asset would reload Confirm and offer it again while the first transaction is still being sent; the rows keep their look so nothing flickers |
 | A payment link offers several coins and the user picks one on another network | the Network Fee goes back to its default; a coin on the same network keeps the fee the user set | a fee set for Ethereum is many times too high on a cheaper network |
 | The user taps Confirm on a protected wallet | Face ID, Touch ID or the device passcode is asked once, after the tap fixes the shown amount and Network Fee and before any key is read; cancelling leaves Confirm as it was | the user approves exactly what the screen shows, and a refresh can't change it under the prompt |

@@ -28,7 +28,7 @@ public struct NetworkFeeSceneViewModel {
     // MARK: - Network Fee
 
     public var feeListItem: ListItemModel {
-        ListItemModel(title: title, subtitle: value, subtitleExtra: fiatValue, placeholders: [.subtitle])
+        ListItemModel(title: title, subtitle: value, subtitleExtra: fiatValue, placeholders: screen?.isLoading == true ? [.subtitle] : [])
     }
 
     public var title: String { Localized.Transfer.networkFee }

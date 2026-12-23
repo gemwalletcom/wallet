@@ -899,6 +899,7 @@ public extension Gemstone.GemLocalizedText {
 public extension Gemstone.GemNetworkFeeScreen {
     static func mock(
         fee: Gemstone.GemFeeAmount? = nil,
+        isLoading: Bool = false,
         additionalFees: [Gemstone.GemFeeOptionItem] = [],
         rates: Gemstone.GemFeeRateRows? = nil,
         feeAsset: Gemstone.GemFeeAsset? = nil,
@@ -907,6 +908,7 @@ public extension Gemstone.GemNetworkFeeScreen {
     ) -> Gemstone.GemNetworkFeeScreen {
         Gemstone.GemNetworkFeeScreen(
             fee: fee,
+            isLoading: isLoading,
             additionalFees: additionalFees,
             rates: rates,
             feeAsset: feeAsset,

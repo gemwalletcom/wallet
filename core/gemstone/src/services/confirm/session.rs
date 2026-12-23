@@ -8,8 +8,8 @@ use crate::services::wallet::GemKeystoreAuthentication;
 
 use super::error::{GemConfirmError, GemConfirmErrorSheet};
 use super::model::{
-    ConfirmState, ConfirmTransaction, GemConfirmAction, GemConfirmButton, GemConfirmButtonKind, GemConfirmFeeRow, GemConfirmFeeSelection, GemConfirmFeeValue, GemConfirmLoad, GemConfirmLoadOptions, GemConfirmRowLink, GemSubmitOutcome,
-    GemSubmitResult, SendInput,
+    ConfirmState, ConfirmTransaction, GemConfirmAction, GemConfirmButton, GemConfirmButtonKind, GemConfirmFeeRow, GemConfirmFeeSelection, GemConfirmFeeValue, GemConfirmLoad, GemConfirmLoadOptions, GemConfirmRowLink, GemFeeAsset,
+    GemSubmitOutcome, GemSubmitResult, SendInput,
 };
 use super::rules::asset_pick_needs_reload;
 
@@ -64,7 +64,14 @@ impl ConfirmSession {
     }
 
     pub(super) fn fee_asset(&self) -> Asset {
-        self.load().map_or_else(|| self.transfer.fee_asset(), |load| load.fee_asset.clone())
+        let picked = self.picked_fee_asset().map(|fee_asset| &fee_asset.asset);
+        let loaded = self.load().map(|load| &load.fee_asset);
+        picked.or(loaded).cloned().unwrap_or_else(|| self.transfer.fee_asset())
+    }
+
+    pub(super) fn picked_fee_asset(&self) -> Option<&GemFeeAsset> {
+        let picked = self.request.options.fee_asset_id.as_ref()?;
+        self.load()?.fee_assets.iter().find(|fee_asset| fee_asset.asset.id == *picked)
     }
 
     pub(super) fn is_loading(&self) -> bool {
@@ -320,7 +327,7 @@ mod tests {
     use primitives::currency::Currency;
     use primitives::{Asset, Chain, FeePriority, PaymentInvoice, PaymentQuote, PaymentVerification, TransferAmount};
 
-    use super::super::model::{GemConfirmFee, GemConfirmSimulation, GemConfirmSimulationState, GemFeeAsset};
+    use super::super::model::{GemConfirmFee, GemConfirmSimulation, GemConfirmSimulationState};
     use super::*;
     use crate::formatted_number::GemFormattedNumber;
     use crate::services::assets::rules::fee_amount;

@@ -55,36 +55,41 @@ pub(super) fn view_state(
     }
 }
 
-pub(super) fn network_fee_screen(state: &ConfirmState, currency: Currency, format: GemNumberFormat) -> GemNetworkFeeScreen {
-    let load = &state.load;
+pub(super) fn network_fee_screen(session: &ConfirmSession, currency: Currency, format: GemNumberFormat) -> Option<GemNetworkFeeScreen> {
+    let ConfirmState { load, transaction } = session.state.as_ref()?;
+    let pending = session.picked_fee_asset().filter(|picked| picked.asset.id != load.fee_asset.id);
     let screen = GemNetworkFeeScreen {
         fee: None,
+        is_loading: session.is_loading(),
         additional_fees: vec![],
         rates: None,
-        fee_asset: load.shows_fee_assets().then(|| GemFeeAsset {
-            asset: load.fee_asset.clone(),
-            row: load.fee_asset_row(currency.clone()),
+        fee_asset: pending.cloned().or_else(|| {
+            load.shows_fee_assets().then(|| GemFeeAsset {
+                asset: load.fee_asset.clone(),
+                row: load.fee_asset_row(currency.clone()),
+            })
         }),
         fee_assets: load.fee_assets.clone(),
         custom: None,
     };
-    let Some(ConfirmTransaction { data, fee, .. }) = &state.transaction else {
-        return screen;
+    let Some(ConfirmTransaction { data, fee, .. }) = transaction else {
+        return Some(screen);
     };
+    let fee = pending.is_none().then_some(fee);
     let price = load.metadata.fee_price().map(|price| price.price);
     let rates = data.fee_rate_rows(&load.fee_asset, price, currency.clone());
     let custom = rates
         .rows
         .iter()
         .any(|row| row.kind == GemFeeRateKind::Custom)
-        .then(|| GemCustomFeeSession::new(load.fee_asset.clone(), format, rates.clone(), Some(data.fee.fee.clone()), price, currency, Some(&data.fee_selection)));
-    GemNetworkFeeScreen {
-        fee: Some(fee.formatted.clone()),
-        additional_fees: fee.additional_fees.clone(),
+        .then(|| GemCustomFeeSession::new(load.fee_asset.clone(), format, rates.clone(), fee.map(|_| data.fee.fee.clone()), price, currency, Some(&data.fee_selection)));
+    Some(GemNetworkFeeScreen {
+        fee: fee.map(|fee| fee.formatted.clone()),
+        additional_fees: fee.map(|fee| fee.additional_fees.clone()).unwrap_or_default(),
         rates: Some(rates),
         custom,
         ..screen
-    }
+    })
 }
 
 fn session_error_info(session: &ConfirmSession, error: &GemConfirmError, currency: Currency) -> Option<GemConfirmErrorInfo> {
@@ -237,24 +242,26 @@ mod tests {
     fn test_the_network_fee_screen_opens_a_custom_field_only_where_a_custom_row_is_offered() {
         let format = GemNumberFormat { decimal_separator: ".".to_string() };
         let fee = GemConfirmFee::mock();
-        let state = |chain: Chain, fee_selection: GemConfirmFeeSelection| ConfirmState {
-            load: GemConfirmLoad {
-                fee_asset: Asset::from_chain(chain),
-                ..GemConfirmLoad::mock()
-            },
-            transaction: Some(ConfirmTransaction {
-                data: GemConfirmData {
-                    fee_rates: vec![FeeRate::mock(FeePriority::Normal, 10), FeeRate::mock(FeePriority::Fast, 25)],
-                    fee_selection,
-                    ..GemConfirmData::mock(chain, TransactionInputType::Transfer { asset: Asset::from_chain(chain) })
+        let session = |chain: Chain, fee_selection: GemConfirmFeeSelection| {
+            ConfirmSession::mock().loaded(ConfirmState {
+                load: GemConfirmLoad {
+                    fee_asset: Asset::from_chain(chain),
+                    ..GemConfirmLoad::mock()
                 },
-                fee: fee.clone(),
-                ..ConfirmTransaction::mock()
-            }),
+                transaction: Some(ConfirmTransaction {
+                    data: GemConfirmData {
+                        fee_rates: vec![FeeRate::mock(FeePriority::Normal, 10), FeeRate::mock(FeePriority::Fast, 25)],
+                        fee_selection,
+                        ..GemConfirmData::mock(chain, TransactionInputType::Transfer { asset: Asset::from_chain(chain) })
+                    },
+                    fee: fee.clone(),
+                    ..ConfirmTransaction::mock()
+                }),
+            })
         };
 
         let picked = network_fee_screen(
-            &state(
+            &session(
                 Chain::Bitcoin,
                 GemConfirmFeeSelection::Custom {
                     base_fee: None,
@@ -263,14 +270,50 @@ mod tests {
             ),
             Currency::USD,
             format.clone(),
-        );
+        )
+        .unwrap();
         assert_eq!(picked.fee, Some(fee.formatted.clone()));
         assert_eq!(picked.custom.map(|custom| custom.rate.input), Some("2.5".to_string()), "a picked custom rate reopens in the field");
 
-        let preset = network_fee_screen(&state(Chain::Solana, GemConfirmFeeSelection::Priority { priority: FeePriority::Normal }), Currency::USD, format);
+        let preset = network_fee_screen(&session(Chain::Solana, GemConfirmFeeSelection::Priority { priority: FeePriority::Normal }), Currency::USD, format).unwrap();
         assert!(preset.rates.is_some());
         assert!(preset.custom.is_none(), "no custom row, no custom field");
         assert!(preset.fee_asset.is_none(), "one fee asset is nothing to pick");
+    }
+
+    #[test]
+    fn test_a_picked_fee_asset_shows_at_once_and_its_fee_after_the_load() {
+        let (paid, picked) = (Asset::mock_eth(), Asset::mock_ethereum_usdc());
+        let state = |fee_asset: &Asset| ConfirmState {
+            load: GemConfirmLoad {
+                fee_asset: fee_asset.clone(),
+                fee_assets: vec![GemFeeAsset::mock(paid.clone()), GemFeeAsset::mock(picked.clone())],
+                ..GemConfirmLoad::mock()
+            },
+            transaction: Some(ConfirmTransaction {
+                data: GemConfirmData {
+                    fee_rates: vec![FeeRate::mock(FeePriority::Normal, 10)],
+                    ..GemConfirmData::mock(Chain::Ethereum, TransactionInputType::Transfer { asset: paid.clone() })
+                },
+                ..ConfirmTransaction::mock()
+            }),
+        };
+        let screen = |session: &ConfirmSession| network_fee_screen(session, Currency::USD, GemNumberFormat { decimal_separator: ".".to_string() }).unwrap();
+        let shown = |session: &ConfirmSession| {
+            let screen = screen(session);
+            (screen.fee_asset.unwrap().asset, screen.fee.is_some(), screen.is_loading)
+        };
+        let ready = ConfirmSession::mock().loaded(state(&paid));
+        let pending = ready.fee_paid_in(picked.id.clone());
+
+        assert_eq!(shown(&ready), (paid.clone(), true, false));
+        assert_eq!(shown(&ready.refreshed()), (paid.clone(), true, true), "a refresh keeps the fee it shows");
+        assert_eq!(shown(&pending), (picked.clone(), false, true), "the fee of the previous asset is not the fee of the picked one");
+        assert_eq!(pending.fee_asset(), picked);
+        assert_eq!(screen(&pending).rates, screen(&ready).rates, "the fee options stay in the asset they were loaded for");
+        assert_eq!(shown(&pending.fee_paid_in(paid.id.clone())), (paid.clone(), true, true), "back to the asset the fee is known for");
+        assert_eq!(shown(&pending.failed(GemConfirmError::Offline)), (picked.clone(), false, false));
+        assert_eq!(shown(&pending.loaded(state(&picked))), (picked.clone(), true, false));
     }
 
     #[test]
