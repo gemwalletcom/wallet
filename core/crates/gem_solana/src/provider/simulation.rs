@@ -8,15 +8,13 @@ use gem_encoding::decode_base64;
 use primitives::{Asset, OptionStringExt, SimulationBalanceChange, SimulationInput, SimulationResult, SimulationWarning};
 
 use crate::{
-    ASSOCIATED_TOKEN_ACCOUNT_PROGRAM, COMPUTE_BUDGET_PROGRAM_ID, Pubkey, VersionedTransaction, VersionedTransactionExt,
+    Pubkey, VersionedTransaction, VersionedTransactionExt,
     provider::{
         approval_mapper::{UNVERIFIED_APPROVAL, map_token_approvals},
         simulation_mapper::map_simulation_result,
     },
     rpc::SolanaProvider,
 };
-
-const SETUP_PROGRAMS: [&str; 2] = [COMPUTE_BUDGET_PROGRAM_ID, ASSOCIATED_TOKEN_ACCOUNT_PROGRAM];
 
 #[async_trait]
 impl<C: Client + Clone> ChainSimulation for SolanaProvider<C> {
@@ -32,8 +30,6 @@ impl<C: Client + Clone> ChainSimulation for SolanaProvider<C> {
 
         let wallet = signer_address.and_then(|address| Pubkey::from_base58(address).ok());
         let approvals = wallet.map(|wallet| transaction.token_approvals(&wallet)).unwrap_or_default();
-        let instruction_programs = transaction.instructions().iter().filter_map(|instruction| account_keys.get(instruction.program_id_index as usize));
-        let is_only_approval = instruction_programs.filter(|program| !SETUP_PROGRAMS.contains(&program.as_str())).count() == 1;
 
         let simulation = self.simulate_encoded_transaction(&input.encoded_transaction, signer_address).await.map(|simulation| simulation.value);
         let (result, token_balances) = match simulation {
@@ -44,7 +40,7 @@ impl<C: Client + Clone> ChainSimulation for SolanaProvider<C> {
             Err(error) if approvals.is_empty() => return Err(error.into()),
             Ok(_) | Err(_) => (SimulationResult::new(vec![SimulationWarning::validation_error(UNVERIFIED_APPROVAL)], vec![]), vec![]),
         };
-        let mut result = map_token_approvals(result, approvals, &token_balances, is_only_approval);
+        let mut result = map_token_approvals(result, approvals, &token_balances);
 
         let assets = self.get_balance_change_assets(&result.balance_changes).await;
         for (change, (name, symbol)) in result.balance_changes.iter_mut().zip(assets) {
@@ -84,7 +80,7 @@ mod tests {
     use gem_client::testkit::MockClient;
     use gem_encoding::encode_base64;
     use gem_jsonrpc::JsonRpcClient;
-    use primitives::{AssetId, Chain, SimulationHeader, SimulationSeverity, SimulationWarningType};
+    use primitives::{AssetId, Chain, SimulationHeader, SimulationPayloadFieldKind, SimulationSeverity, SimulationWarningType};
 
     fn approve() -> CompiledInstruction {
         CompiledInstruction::mock(2, vec![1, 3, 0], [vec![4], u64::MAX.to_le_bytes().to_vec()].concat())
@@ -121,7 +117,22 @@ mod tests {
             })
         );
         assert_eq!(result.warnings, vec![SimulationWarning::new(SimulationSeverity::Warning, SimulationWarningType::ExternallyOwnedSpender, None)]);
-        assert_eq!(simulate_approvals(simulated, vec![approve(), approve()]).await.header, None);
+    }
+
+    #[tokio::test]
+    async fn test_simulate_transaction_keeps_every_approval_when_tokens_also_leave() {
+        let simulated =
+            r#"{"id":1,"result":{"value":{"err":null,"preTokenBalances":[{"accountIndex":1,"mint":"EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v","owner":"WALLET","uiTokenAmount":{"amount":"5","decimals":6}}],"postTokenBalances":[]}}}"#;
+        let simulated: &'static str = simulated.replace("WALLET", &test_wallet_pubkey().to_base58()).leak();
+
+        let one = simulate_approvals(simulated, vec![approve()]).await;
+        assert!(one.header.unwrap().is_unlimited, "the approval heads the review, not the tokens sent");
+        assert_eq!(one.balance_changes.len(), 1);
+
+        let two = simulate_approvals(simulated, vec![approve(), approve()]).await;
+        assert_eq!(two.header, None, "a header would hide the amounts of the approvals");
+        assert_eq!(two.payload.iter().filter(|field| field.kind == SimulationPayloadFieldKind::Value).count(), 2);
+        assert_eq!(two.balance_changes.len(), 1);
     }
 
     #[tokio::test]

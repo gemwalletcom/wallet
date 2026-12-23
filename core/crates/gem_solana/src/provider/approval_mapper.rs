@@ -7,13 +7,14 @@ use crate::{TokenApproval, models::TokenBalance, types::is_on_curve};
 pub const UNVERIFIED_APPROVAL: &str = "Unable to verify a token approval";
 const UNLIMITED_AMOUNT: u64 = 1 << 63;
 
-pub fn map_token_approvals(result: SimulationResult, approvals: Vec<TokenApproval>, token_balances: &[TokenBalance], is_only_approval: bool) -> SimulationResult {
+pub fn map_token_approvals(result: SimulationResult, approvals: Vec<TokenApproval>, token_balances: &[TokenBalance]) -> SimulationResult {
+    let is_single = approvals.len() == 1;
     approvals.into_iter().fold(result, |result, approval| {
         let Some(review) = review_approval(approval, token_balances) else {
             return result.prepend_warnings(vec![SimulationWarning::validation_error(UNVERIFIED_APPROVAL)]);
         };
         SimulationResult {
-            header: if is_only_approval { review.header } else { result.header },
+            header: review.header.filter(|_| is_single),
             payload: [result.payload, review.payload].concat(),
             ..result
         }
