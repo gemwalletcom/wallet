@@ -298,7 +298,7 @@ mod tests {
     use primitives::{
         AssetId, Chain, DateTime, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType,
         asset_constants::{BASE_USDC_ASSET_ID, ETHEREUM_USDT_ASSET_ID, ETHEREUM_WETH_TOKEN_ID, POLYGON_USDT_TOKEN_ID, UNICHAIN_DAI_TOKEN_ID, UNICHAIN_USDC_TOKEN_ID},
-        contract_constants::{ETHEREUM_UNISWAP_V3_UNIVERSAL_ROUTER_CONTRACT, UNICHAIN_UNISWAP_V3_UNIVERSAL_ROUTER_CONTRACT},
+        contract_constants::{ETHEREUM_UNISWAP_V3_UNIVERSAL_ROUTER_CONTRACT, UNICHAIN_UNISWAP_V4_UNIVERSAL_ROUTER_CONTRACT},
         hex::encode_with_0x,
         testkit::json_rpc::load_json_rpc_result,
     };
@@ -453,7 +453,7 @@ mod tests {
 
         assert_eq!(swap_tx.from, "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7");
         assert_eq!(swap_tx.to, "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7");
-        assert_eq!(swap_tx.contract.unwrap(), UNICHAIN_UNISWAP_V3_UNIVERSAL_ROUTER_CONTRACT);
+        assert_eq!(swap_tx.contract.unwrap(), UNICHAIN_UNISWAP_V4_UNIVERSAL_ROUTER_CONTRACT);
         assert_eq!(swap_tx.transaction_type, TransactionType::Swap);
         assert_eq!(swap_tx.fee_asset_id, AssetId::from_chain(Chain::Unichain));
         assert_eq!(swap_tx.value, BigUint::from(1000000000000000u64));
@@ -487,7 +487,7 @@ mod tests {
 
         assert_eq!(swap_tx.from, "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7");
         assert_eq!(swap_tx.to, "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7");
-        assert_eq!(swap_tx.contract.unwrap(), UNICHAIN_UNISWAP_V3_UNIVERSAL_ROUTER_CONTRACT);
+        assert_eq!(swap_tx.contract.unwrap(), UNICHAIN_UNISWAP_V4_UNIVERSAL_ROUTER_CONTRACT);
         assert_eq!(swap_tx.transaction_type, TransactionType::Swap);
         assert_eq!(swap_tx.fee_asset_id, AssetId::from_chain(Chain::Unichain));
         assert_eq!(swap_tx.value, BigUint::from(0u64));
@@ -828,7 +828,7 @@ mod tests {
             ..TransactionReceipt::mock()
         };
         let token_swap = Transaction {
-            to: Some(UNICHAIN_UNISWAP_V3_UNIVERSAL_ROUTER_CONTRACT.to_string()),
+            to: Some(UNICHAIN_UNISWAP_V4_UNIVERSAL_ROUTER_CONTRACT.to_string()),
             input: encode_with_0x(&encode_commands(
                 &[UniversalRouterCommand::V4_SWAP {
                     actions: vec![
