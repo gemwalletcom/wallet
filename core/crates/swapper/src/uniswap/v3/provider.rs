@@ -11,7 +11,7 @@ use crate::{
         discovery::{PoolDiscovery, candidate_pairs, discover_pools},
         fee_token::is_quote_input_fee_token,
         gas_limit::swap_gas_limit,
-        quote_result::{OutpricedPaths, PathQuote, QuoteResult, best_path_quote, path_outcomes},
+        quote_result::{OutpricedPaths, QuoteEstimate, QuoteResult, best_path_quote, path_outcomes},
         routed_asset::{Funding, Protocol, base_pair, routed_pair, routed_request},
         solidly,
         swap_route::{PoolPath, RouteData, RouterPath, candidate_paths, get_intermediaries},
@@ -166,7 +166,7 @@ impl UniswapV3 {
                 let reserves = self.record_v2_reserves(chain, v2, &reserve_pairs, reserve_results);
                 let v2_outcomes = v2_paths
                     .into_iter()
-                    .filter_map(|path| path_amount_out(v2, &path.pairs, &reserves, amount_in).map(|amount_out| (path, amount_out.map(|amount_out| PathQuote { amount_out, gas_estimate: None }))));
+                    .filter_map(|path| path_amount_out(v2, &path.pairs, &reserves, amount_in).map(|amount_out| (path, amount_out.map(|amount_out| QuoteEstimate { amount_out, gas_estimate: None }))));
                 let round_trips = unchecked
                     .iter()
                     .filter_map(|token| Some((*token, Protocol::V2, RoundTrip::v2(v2, wrapped, *token, reserves.get(&v2.pair_address(&wrapped, token))?)?)))
@@ -200,8 +200,8 @@ impl UniswapV3 {
         (chain, wallet): (Chain, &str),
         suspects: &[Address],
         round_trips: &[(Address, Protocol, RoundTrip)],
-        outcomes: Vec<(PoolPath, Option<PathQuote>)>,
-    ) -> Vec<(PoolPath, Option<PathQuote>)> {
+        outcomes: Vec<(PoolPath, Option<QuoteEstimate>)>,
+    ) -> Vec<(PoolPath, Option<QuoteEstimate>)> {
         let winner = outcomes
             .iter()
             .filter_map(|(path, quote)| Some((path.protocol, quote.as_ref()?.amount_out)))
@@ -439,7 +439,7 @@ mod tests {
             fee_tier: FeeTier::Hundred,
         };
         let quote = QuoteResult {
-            quote: PathQuote {
+            quote: QuoteEstimate {
                 amount_out: U256::from(1_000_000u64),
                 gas_estimate: Some(100_000),
             },
@@ -539,7 +539,7 @@ mod tests {
 
     async fn assert_wrapped_swap(swapper: &UniswapV3, request: &QuoteRequest, path: PoolPath, provider: SwapperProvider) -> Bytes {
         let quote = QuoteResult {
-            quote: PathQuote {
+            quote: QuoteEstimate {
                 amount_out: U256::from(2_000_000u64),
                 gas_estimate: None,
             },

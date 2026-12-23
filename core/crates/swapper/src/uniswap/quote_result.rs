@@ -18,7 +18,7 @@ const EXECUTION_REVERTED: &str = "execution reverted";
 pub type OutpricedPaths = OutpricedCache<PoolPath, (Chain, Address)>;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct PathQuote {
+pub struct QuoteEstimate {
     pub amount_out: U256,
     pub gas_estimate: Option<u64>,
 }
@@ -26,7 +26,7 @@ pub struct PathQuote {
 #[derive(Debug, PartialEq)]
 pub struct QuoteResult {
     pub path: PoolPath,
-    pub quote: PathQuote,
+    pub quote: QuoteEstimate,
 }
 
 impl QuoteResult {
@@ -62,7 +62,7 @@ pub async fn get_best_quote<F>(
     decoder: F,
 ) -> Result<QuoteResult, SwapperError>
 where
-    F: Fn(&JsonRpcResponse<String>) -> Result<PathQuote, SwapperError>,
+    F: Fn(&JsonRpcResponse<String>) -> Result<QuoteEstimate, SwapperError>,
 {
     outpriced
         .quote_live_first((&from, &to), amount_in, paths, |(path, _)| path.clone(), |paths| quote_paths(client, outpriced, (&from, &to), amount_in, paths, &decoder))
@@ -78,14 +78,14 @@ async fn quote_paths<F>(
     decoder: &F,
 ) -> Result<QuoteResult, SwapperError>
 where
-    F: Fn(&JsonRpcResponse<String>) -> Result<PathQuote, SwapperError>,
+    F: Fn(&JsonRpcResponse<String>) -> Result<QuoteEstimate, SwapperError>,
 {
     let (paths, calls): (Vec<_>, Vec<_>) = paths.into_iter().unzip();
     let results: JsonRpcResults<String> = client.requests(calls).await?;
     best_path_quote(outpriced, (from, to), amount_in, path_outcomes(paths, &results.0, decoder))
 }
 
-pub fn best_path_quote(outpriced: &OutpricedPaths, (from, to): (&(Chain, Address), &(Chain, Address)), amount_in: u128, outcomes: Vec<(PoolPath, Option<PathQuote>)>) -> Result<QuoteResult, SwapperError> {
+pub fn best_path_quote(outpriced: &OutpricedPaths, (from, to): (&(Chain, Address), &(Chain, Address)), amount_in: u128, outcomes: Vec<(PoolPath, Option<QuoteEstimate>)>) -> Result<QuoteResult, SwapperError> {
     outpriced.record(from, to, amount_in, outcomes.iter().map(|(path, quote)| (path.clone(), quote.map_or(0, |quote| quote.amount_out.saturating_to()))));
     outcomes
         .into_iter()
@@ -98,9 +98,9 @@ pub(super) fn is_reverted(response: &JsonRpcErrorResponse) -> bool {
     response.error.message.starts_with(EXECUTION_REVERTED)
 }
 
-pub(super) fn path_outcomes<F>(paths: Vec<PoolPath>, results: &[JsonRpcResult<String>], decoder: &F) -> Vec<(PoolPath, Option<PathQuote>)>
+pub(super) fn path_outcomes<F>(paths: Vec<PoolPath>, results: &[JsonRpcResult<String>], decoder: &F) -> Vec<(PoolPath, Option<QuoteEstimate>)>
 where
-    F: Fn(&JsonRpcResponse<String>) -> Result<PathQuote, SwapperError>,
+    F: Fn(&JsonRpcResponse<String>) -> Result<QuoteEstimate, SwapperError>,
 {
     paths
         .into_iter()
@@ -164,7 +164,7 @@ mod tests {
         let outpriced = OutpricedPaths::default();
         let paths = || vec![path_quote(FeeTier::Hundred, 3), path_quote(FeeTier::FiveHundred, 1), path_quote(FeeTier::ThreeThousand, 2)];
         let decoder = |response: &JsonRpcResponse<String>| {
-            Ok(PathQuote {
+            Ok(QuoteEstimate {
                 amount_out: U256::from_str(&response.result).unwrap(),
                 gas_estimate: None,
             })
@@ -190,7 +190,7 @@ mod tests {
         };
         let quote = |fee_token_is_input| {
             let quote = QuoteResult {
-                quote: PathQuote {
+                quote: QuoteEstimate {
                     amount_out: U256::from(2_000_000u64),
                     gas_estimate: None,
                 },

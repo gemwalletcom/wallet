@@ -13,7 +13,7 @@ use crate::{
     uniswap::{
         deadline::get_sig_deadline,
         discovery::{PoolDiscovery, candidate_pairs},
-        quote_result::{OutpricedPaths, PathQuote, QuoteResult, best_path_quote},
+        quote_result::{OutpricedPaths, QuoteEstimate, QuoteResult, best_path_quote},
         routed_asset::{Funding, Protocol, RoutedAsset},
         swap_route::{PoolPath, RouteData, candidate_paths, get_intermediaries},
         v3::path::build_paths_with_routes,
@@ -104,7 +104,7 @@ impl SunSwap {
         let outcomes = paths
             .into_iter()
             .zip(quotes)
-            .filter_map(|(path, quote)| Some((path, quote.ok()?.map(|amount_out| PathQuote { amount_out, gas_estimate: None }))))
+            .filter_map(|(path, quote)| Some((path, quote.ok()?.map(|amount_out| QuoteEstimate { amount_out, gas_estimate: None }))))
             .collect();
         best_path_quote(&self.outpriced_paths, pair, amount_in.saturating_to(), outcomes)
     }
@@ -225,7 +225,7 @@ mod tests {
             fee_tier: FeeTier::FiveHundred,
         };
         let quote = QuoteResult {
-            quote: PathQuote {
+            quote: QuoteEstimate {
                 amount_out: U256::from(1_000_000u64),
                 gas_estimate: None,
             },

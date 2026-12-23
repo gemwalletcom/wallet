@@ -204,7 +204,7 @@ mod tests {
         Permit2ApprovalData,
         alien::mock::ProviderMock,
         testkit::mock_quote,
-        uniswap::quote_result::{PathQuote, QuoteResult},
+        uniswap::quote_result::{QuoteEstimate, QuoteResult},
     };
     use num_bigint::BigUint;
     use primitives::{
@@ -260,7 +260,7 @@ mod tests {
             fee_tier: FeeTier::Hundred,
         };
         let quote = QuoteResult {
-            quote: PathQuote {
+            quote: QuoteEstimate {
                 amount_out: U256::from(1_000_000u64),
                 gas_estimate: Some(100_000),
             },

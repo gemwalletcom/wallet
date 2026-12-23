@@ -6,7 +6,7 @@ use gem_evm::{
 };
 use gem_jsonrpc::types::JsonRpcResponse;
 
-use crate::{SwapperError, uniswap::quote_result::PathQuote};
+use crate::{SwapperError, uniswap::quote_result::QuoteEstimate};
 
 pub fn build_quoter_request(wallet_address: &str, quoter_v2: &str, amount_in: U256, path: &Bytes) -> EthereumRpc {
     let call_data: Vec<u8> = IQuoterV2::quoteExactInputCall { path: path.clone(), amountIn: amount_in }.abi_encode();
@@ -17,11 +17,11 @@ pub fn build_quoter_request(wallet_address: &str, quoter_v2: &str, amount_in: U2
     }
 }
 
-pub fn decode_quoter_response(response: &JsonRpcResponse<String>) -> Result<PathQuote, SwapperError> {
+pub fn decode_quoter_response(response: &JsonRpcResponse<String>) -> Result<QuoteEstimate, SwapperError> {
     let decoded = HexDecode(&response.result).map_err(|_| SwapperError::ComputeQuoteError("Failed to decode quoter response".into()))?;
     let quoter_return = IQuoterV2::quoteExactInputCall::abi_decode_returns(&decoded).map_err(SwapperError::from)?;
 
-    Ok(PathQuote {
+    Ok(QuoteEstimate {
         amount_out: quoter_return.amountOut,
         gas_estimate: Some(quoter_return.gasEstimate.saturating_to()),
     })
@@ -38,7 +38,7 @@ mod tests {
 
         assert_eq!(
             decode_quoter_response(&response).unwrap(),
-            PathQuote {
+            QuoteEstimate {
                 amount_out: U256::from(25710318),
                 gas_estimate: Some(84766)
             }

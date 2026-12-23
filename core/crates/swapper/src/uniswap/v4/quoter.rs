@@ -1,4 +1,4 @@
-use crate::{SwapperError, uniswap::quote_result::PathQuote};
+use crate::{SwapperError, uniswap::quote_result::QuoteEstimate};
 use alloy_primitives::{Address, Bytes, hex::decode as HexDecode};
 use alloy_sol_types::SolCall;
 use gem_evm::{
@@ -26,11 +26,11 @@ pub fn build_quote_exact_request(v4_quoter: &str, params: &IV4Quoter::QuoteExact
     EthereumRpc::call(v4_quoter, call_data)
 }
 
-pub fn decode_quoter_response(response: &JsonRpcResponse<String>) -> Result<PathQuote, SwapperError> {
+pub fn decode_quoter_response(response: &JsonRpcResponse<String>) -> Result<QuoteEstimate, SwapperError> {
     let decoded = HexDecode(&response.result).map_err(SwapperError::compute_quote_error)?;
     let quoter_return = IV4Quoter::quoteExactInputSingleCall::abi_decode_returns(&decoded).map_err(SwapperError::from)?;
 
-    Ok(PathQuote {
+    Ok(QuoteEstimate {
         amount_out: quoter_return.amountOut,
         gas_estimate: Some(quoter_return.gasEstimate.saturating_to()),
     })
@@ -58,7 +58,7 @@ mod tests {
 
         assert_eq!(
             decode_quoter_response(&response).unwrap(),
-            PathQuote {
+            QuoteEstimate {
                 amount_out: U256::from(1518010920u64),
                 gas_estimate: Some(42627)
             }

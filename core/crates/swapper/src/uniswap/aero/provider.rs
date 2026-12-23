@@ -10,7 +10,7 @@ use crate::{
         deadline::get_sig_deadline,
         discovery::{PoolDiscovery, candidate_pairs, discover_pools},
         fee_token::is_quote_input_fee_token,
-        quote_result::{OutpricedPaths, PathQuote, get_best_quote},
+        quote_result::{OutpricedPaths, QuoteEstimate, get_best_quote},
         routed_asset::{Funding, Protocol, base_pair, routed_pair, routed_request},
         swap_route::{PoolPath, RouteData, candidate_paths, get_intermediaries},
     },
@@ -81,12 +81,12 @@ fn quote_request(factory: &Address, token_in: Address, pairs: &[TokenPair], amou
     EthereumRpc::call(METAQUOTER, call.abi_encode())
 }
 
-fn decode_quote_response(response: &JsonRpcResponse<String>) -> Result<PathQuote, SwapperError> {
+fn decode_quote_response(response: &JsonRpcResponse<String>) -> Result<QuoteEstimate, SwapperError> {
     let bytes = decode_hex(&response.result).map_err(SwapperError::compute_quote_error)?;
     let quote = IMetaquoter::quoteExactInputCall::abi_decode_returns(&bytes)?;
     Some(quote.amountOut)
         .filter(|amount_out| !amount_out.is_zero())
-        .map(|amount_out| PathQuote { amount_out, gas_estimate: None })
+        .map(|amount_out| QuoteEstimate { amount_out, gas_estimate: None })
         .ok_or(SwapperError::NoQuoteAvailable)
 }
 
@@ -283,7 +283,7 @@ mod tests {
         let aero = Aero::new(Arc::new(ProviderMock::mock_json_rpc_result(&encode_with_0x(&U256::ZERO.abi_encode()))));
 
         let quote = QuoteResult {
-            quote: PathQuote {
+            quote: QuoteEstimate {
                 amount_out: U256::from(2_380_000_000u64),
                 gas_estimate: None,
             },
@@ -316,7 +316,7 @@ mod tests {
 
         let amount_out = U256::from(420_000_000_000_000_000u64);
         let quote = QuoteResult {
-            quote: PathQuote { amount_out, gas_estimate: None },
+            quote: QuoteEstimate { amount_out, gas_estimate: None },
             path: PoolPath::new(PROTOCOL, vec![usdc_to_weth.clone()]),
         }
         .into_quote(&token, aero.provider().clone(), false, U256::from(1));
@@ -361,7 +361,7 @@ mod tests {
         for refused in [
             elsewhere,
             QuoteResult {
-                quote: PathQuote { amount_out, gas_estimate: None },
+                quote: QuoteEstimate { amount_out, gas_estimate: None },
                 path: PoolPath::new(PROTOCOL, disconnected),
             }
             .into_quote(&token, aero.provider().clone(), false, U256::from(1)),
