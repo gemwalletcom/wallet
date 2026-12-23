@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use config_keys::{ConfigKey, ConfigParamKey};
 use futures::{StreamExt, TryStreamExt, stream};
-use gem_tracing::{DurationMs, error_with_fields, info_with_fields};
+use gem_tracing::{error_with_fields, info_with_fields};
 use primitives::swap::{SwapResult, SwapResultRequest, SwapStatus};
 use primitives::{Chain, DateTime, JobConfiguration, Transaction, TransactionState, TransactionSwapMetadata};
 use storage::{DatabaseError, TransactionFilter};
@@ -103,7 +103,7 @@ impl InTransitUpdater {
         let chain = transaction.id.chain;
         let hash = transaction.id.hash.as_str();
         let age = now - transaction.created_at;
-        let to_chain = transaction.swap_metadata().map(|metadata| metadata.to_asset.chain);
+        let to_chain = cross_chain::to_chain(transaction);
         let to_chain_name = to_chain.as_ref().map(AsRef::as_ref).unwrap_or_default();
 
         let provider_name = provider.as_ref().map(|provider| provider.as_ref().to_string()).unwrap_or_default();
@@ -111,9 +111,25 @@ impl InTransitUpdater {
             Some(provider) => match self.swapper.get_swap_result(provider, &SwapResultRequest::from(transaction)).await {
                 Ok(r) => r,
                 Err(error) => {
-                    error_with_fields!("in_transit error", &error as &dyn Error, chain = chain.as_ref(), to_chain = to_chain_name, hash = hash, provider = provider_name);
+                    error_with_fields!(
+                        "in_transit error",
+                        &error as &dyn Error,
+                        chain = chain.as_ref(),
+                        to_chain = to_chain_name,
+                        hash = hash,
+                        provider = provider_name,
+                        age_secs = age.as_secs()
+                    );
                     if transaction.created_at < cutoff {
-                        info_with_fields!("in_transit expired", chain = chain.as_ref(), to_chain = to_chain_name, hash = hash, provider = provider_name, age = DurationMs(age));
+                        info_with_fields!(
+                            "in_transit expired",
+                            chain = chain.as_ref(),
+                            to_chain = to_chain_name,
+                            hash = hash,
+                            provider = provider_name,
+                            state = TransactionState::Failed.as_ref(),
+                            age_secs = age.as_secs()
+                        );
                         self.schedule.remove(&transaction.id).await?;
                         self.save_and_publish(chain, transaction, TransactionState::Failed, None).await?;
                         return Ok(true);
@@ -128,14 +144,23 @@ impl InTransitUpdater {
                 eta_in_seconds: None,
             },
         };
+        let to_chain = result.metadata.as_ref().map(|metadata| metadata.to_asset.chain).or(to_chain);
+        let to_chain_name = to_chain.as_ref().map(AsRef::as_ref).unwrap_or_default();
         let Some((state, metadata)) = final_swap_state(&result, transaction.created_at, cutoff) else {
-            info_with_fields!("in_transit waiting", chain = chain.as_ref(), to_chain = to_chain_name, hash = hash, provider = provider_name, age = DurationMs(age));
+            info_with_fields!(
+                "in_transit waiting",
+                chain = chain.as_ref(),
+                to_chain = to_chain_name,
+                hash = hash,
+                provider = provider_name,
+                status = result.status.as_ref(),
+                age_secs = age.as_secs(),
+                eta_secs = result.eta_in_seconds.unwrap_or_default()
+            );
             self.schedule.schedule_next(&transaction.id, &config.check_interval, age, now).await?;
             return Ok(false);
         };
 
-        let to_chain = metadata.as_ref().map(|metadata| metadata.to_asset.chain).or(to_chain);
-        let to_chain_name = to_chain.as_ref().map(AsRef::as_ref).unwrap_or_default();
         info_with_fields!(
             "in_transit complete",
             chain = chain.as_ref(),
@@ -143,7 +168,7 @@ impl InTransitUpdater {
             hash = hash,
             provider = provider_name,
             state = state.as_ref(),
-            age = DurationMs(age)
+            age_secs = age.as_secs()
         );
         if transaction.created_at >= cutoff {
             self.metrics.record_completion(TransactionQueue::InTransit, TransactionQueueGroup::swap(chain, to_chain, provider), age);
@@ -223,13 +248,7 @@ fn final_swap_state(result: &SwapResult, created_at: DateTime, cutoff: DateTime)
 fn in_transit_counts(transactions: &[Transaction], vault_addresses: &DepositAddressMap) -> BTreeMap<TransactionQueueGroup, usize> {
     transactions
         .iter()
-        .map(|transaction| {
-            TransactionQueueGroup::swap(
-                transaction.id.chain,
-                transaction.swap_metadata().map(|metadata| metadata.to_asset.chain),
-                cross_chain::in_transit_swap_provider(transaction, vault_addresses),
-            )
-        })
+        .map(|transaction| TransactionQueueGroup::swap(transaction.id.chain, cross_chain::to_chain(transaction), cross_chain::in_transit_swap_provider(transaction, vault_addresses)))
         .fold(BTreeMap::new(), |mut counts, group| {
             *counts.entry(group).or_default() += 1;
             counts

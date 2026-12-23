@@ -10,7 +10,7 @@ use chain_providers::{ChainProviders, TransactionIdRequest};
 use config_keys::{ConfigKey, ConfigParamKey};
 use futures::{StreamExt, TryStreamExt, future::try_join_all, stream};
 use gem_tracing::{DurationMs, error_with_fields, info_with_fields};
-use primitives::{Chain, DateTime, JobConfiguration, Transaction, TransactionId, chain_transaction_timeout};
+use primitives::{Chain, ChainType, DateTime, JobConfiguration, Transaction, TransactionChange, TransactionId, TransactionStateRequest, chain_transaction_timeout};
 use storage::{DatabaseError, TransactionFilter};
 
 use super::repository::Repository;
@@ -131,11 +131,23 @@ impl PendingTransactionsUpdater {
         Ok(TransactionQueueGroup::transaction(transaction, &deposit_addresses))
     }
 
+    async fn confirmation_eta_in_seconds(&self, chain: Chain, hash: &str) -> Option<u32> {
+        if chain.chain_type() != ChainType::Bitcoin {
+            return None;
+        }
+        let request = TransactionStateRequest { id: hash.to_string(), ..Default::default() };
+        let update = self.providers.get_transaction_status(chain, request).await.ok()?;
+        update.changes.into_iter().find_map(|change| match change {
+            TransactionChange::ConfirmationEtaSeconds(seconds) => Some(seconds),
+            _ => None,
+        })
+    }
+
     async fn update_pending_transaction(&self, chain: Chain, identifier: &str, expires_at: f64, now: f64) -> Result<bool, Box<dyn Error + Send + Sync>> {
         let age = pending_transaction_age(chain, expires_at, now);
 
         if pending_transaction_expired(expires_at, now) {
-            info_with_fields!("pending expired", chain = chain.as_ref(), hash = identifier, age = DurationMs(age));
+            info_with_fields!("pending expired", chain = chain.as_ref(), hash = identifier, age_secs = age.as_secs());
             return Ok(true);
         }
 
@@ -151,7 +163,7 @@ impl PendingTransactionsUpdater {
                 transaction_type = transaction.transaction_type.as_ref(),
                 to_chain = group.to_chain.as_ref().map(AsRef::as_ref).unwrap_or_default(),
                 provider = group.provider.as_ref().map(AsRef::as_ref).unwrap_or_default(),
-                age = DurationMs(age)
+                age_secs = age.as_secs()
             );
             self.metrics.record_completion(TransactionQueue::Pending, group, age);
             return Ok(true);
@@ -172,7 +184,7 @@ impl PendingTransactionsUpdater {
                     transaction_type = transaction.transaction_type.as_ref(),
                     to_chain = group.to_chain.as_ref().map(AsRef::as_ref).unwrap_or_default(),
                     provider = group.provider.as_ref().map(AsRef::as_ref).unwrap_or_default(),
-                    age = DurationMs(age),
+                    age_secs = age.as_secs(),
                     duration = DurationMs(start.elapsed())
                 );
                 self.stream_producer.publish_transactions(TransactionsPayload::new_with_notify(chain, vec![], vec![transaction])).await?;
@@ -183,11 +195,19 @@ impl PendingTransactionsUpdater {
                 Ok(false)
             }
             Ok(None) => {
-                info_with_fields!("pending waiting", chain = chain.as_ref(), hash = identifier, age = DurationMs(age), duration = DurationMs(start.elapsed()));
+                let eta_in_seconds = self.confirmation_eta_in_seconds(chain, identifier).await;
+                info_with_fields!(
+                    "pending waiting",
+                    chain = chain.as_ref(),
+                    hash = identifier,
+                    age_secs = age.as_secs(),
+                    eta_secs = eta_in_seconds.unwrap_or_default(),
+                    duration = DurationMs(start.elapsed())
+                );
                 Ok(false)
             }
             Err(error) => {
-                error_with_fields!("pending error", &*error, chain = chain.as_ref(), hash = identifier, age = DurationMs(age), duration = DurationMs(start.elapsed()));
+                error_with_fields!("pending error", &*error, chain = chain.as_ref(), hash = identifier, age_secs = age.as_secs(), duration = DurationMs(start.elapsed()));
                 Ok(pending_transaction_error_expired(age, self.config.error_max_age(chain)))
             }
         }

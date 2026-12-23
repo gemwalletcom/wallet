@@ -34,7 +34,7 @@ impl TransactionQueueGroup {
         Self {
             chain: transaction.id.chain,
             transaction_type: Some(transaction.transaction_type.clone()),
-            to_chain: transaction.swap_metadata().map(|metadata| metadata.to_asset.chain),
+            to_chain: cross_chain::to_chain(transaction),
             provider: cross_chain::in_transit_swap_provider(transaction, deposit_addresses).filter(|_| transaction.transaction_type == TransactionType::Swap),
         }
     }
