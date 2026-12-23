@@ -11,7 +11,7 @@ pub async fn jobs(context: WorkerContext, shutdown: ShutdownReceiver) -> Result<
     let services = context.services();
     let config = services.config();
     let stream_producer = services.stream_producer("send_price_alerts", shutdown.clone()).await?;
-    let alerter = services.alerter_jobs(stream_producer).await?;
+    let alerter = services.alerter_jobs(stream_producer, context.price_alert_metrics()).await?;
 
     context
         .plan_builder(WorkerService::Alerter, &config, shutdown)

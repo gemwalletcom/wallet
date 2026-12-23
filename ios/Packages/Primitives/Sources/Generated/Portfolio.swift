@@ -4,10 +4,10 @@ import Foundation
 
 public struct ChartValuePercentage: Codable, Equatable, Hashable, Sendable {
 	public let date: Date
-	public let value: Float
-	public let percentage: Float
+	public let value: Double
+	public let percentage: Double
 
-	public init(date: Date, value: Float, percentage: Float) {
+	public init(date: Date, value: Double, percentage: Double) {
 		self.date = date
 		self.value = value
 		self.percentage = percentage

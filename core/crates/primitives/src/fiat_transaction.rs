@@ -62,6 +62,7 @@ pub struct FiatTransactionUpdate {
     pub transaction_hash: Option<String>,
     pub fiat_amount: Option<f64>,
     pub fiat_currency: Option<String>,
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

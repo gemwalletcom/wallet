@@ -220,13 +220,13 @@ impl PriceRow {
             all_time_low_change_percentage: atl_percentage,
             all_time_high_value: self.all_time_high_date.map(|d| ChartValuePercentage {
                 date: d.into(),
-                value: self.all_time_high as f32,
-                percentage: ath_percentage.unwrap_or_default() as f32,
+                value: self.all_time_high,
+                percentage: ath_percentage.unwrap_or_default(),
             }),
             all_time_low_value: self.all_time_low_date.map(|d| ChartValuePercentage {
                 date: d.into(),
-                value: self.all_time_low as f32,
-                percentage: atl_percentage.unwrap_or_default() as f32,
+                value: self.all_time_low,
+                percentage: atl_percentage.unwrap_or_default(),
             }),
         }
     }
@@ -314,6 +314,16 @@ mod tests {
         assert_eq!(market.circulating_supply, Some(20.0));
         assert_eq!(market.total_supply, Some(30.0));
         assert_eq!(market.max_supply, Some(40.0));
+    }
+
+    #[test]
+    fn test_market_cache_roundtrip_tiny_all_time_low() {
+        let price = PriceRow::new(PriceProvider::Coingecko, "x".into(), 0.071183, None, 3.31, Some(ts(100)), 1.401298464324817e-45, Some(ts(200)), None, None, ts(1000));
+        let market = price.as_market_primitive();
+
+        let decoded: AssetMarket = serde_json::from_str(&serde_json::to_string(&market).unwrap()).unwrap();
+
+        assert_eq!(decoded, market);
     }
 
     #[test]

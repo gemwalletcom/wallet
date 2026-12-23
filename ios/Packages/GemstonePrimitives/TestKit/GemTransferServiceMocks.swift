@@ -35,10 +35,6 @@ public final class GemFiatQuoteServiceMock: GemFiatQuoteServiceProtocol, @unchec
     public var refreshTransactionsState: GemLoadState = .data
     public private(set) var quoteUrlRequests: [String] = []
 
-    public func unavailableTopic(quoteType _: Gemstone.FiatQuoteType) -> GemInfoTopic? {
-        unavailableTopicValue
-    }
-
     private let quotes: [Gemstone.FiatQuote]
 
     public init(quotes: [Gemstone.FiatQuote] = []) {
@@ -59,7 +55,8 @@ public final class GemFiatQuoteServiceMock: GemFiatQuoteServiceProtocol, @unchec
     public func newSession(quoteType: Gemstone.FiatQuoteType, amount: UInt32?, format: GemNumberFormat) -> GemFiatSession {
         let operation = { (type: Gemstone.FiatQuoteType) -> GemFiatOperation in
             let value = (type == quoteType ? amount : nil) ?? self.defaultAmount(quoteType: type)
-            return GemFiatOperation(quoteType: type, amount: String(value), quotes: [], selectedProvider: nil, phase: .loading(amount: Double(value)))
+            let phase = self.unavailableTopicValue.map { GemFiatQuotePhase.unavailable(topic: $0) } ?? .loading(amount: Double(value))
+            return GemFiatOperation(quoteType: type, amount: String(value), quotes: [], selectedProvider: nil, phase: phase, unavailableTopic: self.unavailableTopicValue)
         }
         return GemFiatSession(quoteType: quoteType, buy: operation(.buy), sell: operation(.sell), available: 0, isSellEnabled: false, format: format)
     }
@@ -225,9 +222,13 @@ private func loadedPhase(state: GemLoadState, hasRows: Bool, kind: GemEmptyState
 }
 
 public final class GemTransactionStateServiceMock: GemTransactionStateServiceProtocol, @unchecked Sendable {
+    public private(set) var trackPendingCalls = 0
+
     public init() {}
 
-    public func trackPending() async throws {}
+    public func trackPending() async throws {
+        trackPendingCalls += 1
+    }
 
     public func track(walletId _: Gemstone.WalletId, transactions _: [Gemstone.Transaction]) async throws {}
 

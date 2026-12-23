@@ -15,6 +15,8 @@ use broadcast::BroadcastLabels;
 use node_check::{NodeCheckLabels, NodeCheckOutcome};
 use traffic::{ClientResponseLabels, CooldownLabels, EndpointLabels, FailoverLabels, ProxyLabels, RequestLabels, TrafficLabels, UpstreamLabels};
 
+const UPSTREAM_LATENCY_BUCKETS: [f64; 9] = [25.0, 50.0, 100.0, 250.0, 500.0, 1_000.0, 2_500.0, 5_000.0, 10_000.0];
+
 #[derive(Debug, Clone)]
 pub struct Metrics {
     registry: Arc<MetricsRegistry>,
@@ -210,7 +212,7 @@ impl Metrics {
         let responses = Family::<ClientResponseLabels, Counter>::default();
         let failovers = Family::<FailoverLabels, Counter>::default();
         let inflight = Family::<TrafficLabels, Gauge>::default();
-        let upstream_latency = Family::<UpstreamLabels, Histogram>::new_with_constructor(|| Histogram::new(exponential_buckets(10.0, 2.0, 10)));
+        let upstream_latency = Family::<UpstreamLabels, Histogram>::new_with_constructor(|| Histogram::new(UPSTREAM_LATENCY_BUCKETS));
         let throttle_wait = Family::<EndpointLabels, Histogram>::new_with_constructor(|| Histogram::new(exponential_buckets(10.0, 2.0, 10)));
         let cooldowns = Family::<CooldownLabels, NodeMonitorGauge>::default();
         let proxy_available = Family::<ProxyLabels, Gauge>::default();

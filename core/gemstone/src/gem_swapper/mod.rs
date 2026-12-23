@@ -41,8 +41,8 @@ impl GemSwapper {
         self.inner.get_provider_quote(provider, request).await
     }
 
-    pub fn leaves_no_dust(&self, quote: &SwapperQuote) -> bool {
-        self.inner.leaves_no_dust(quote)
+    pub fn leaves_no_dust(&self, provider: &SwapperProvider, request: &SwapperQuoteRequest) -> bool {
+        self.inner.leaves_no_dust(provider, request)
     }
 
     pub fn supported_chains_for_from_asset(&self, asset_id: &AssetId) -> SwapperAssetList {

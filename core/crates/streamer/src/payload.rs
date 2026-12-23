@@ -21,7 +21,7 @@ pub struct TransactionsPayload {
 
 impl fmt::Display for TransactionsPayload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "chain={}, blocks={:?}, transactions: {}", self.chain.as_ref(), self.blocks, self.transactions.len())
+        write!(f, "chain={}, blocks={:?}, transactions={}", self.chain.as_ref(), self.blocks, self.transactions.len())
     }
 }
 
@@ -68,7 +68,7 @@ pub struct NotificationsPayload {
 
 impl fmt::Display for NotificationsPayload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "notifications: {}", self.notifications.len())
+        write!(f, "notifications={}", self.notifications.len())
     }
 }
 
@@ -89,7 +89,7 @@ pub struct NotificationsFailedPayload {
 
 impl fmt::Display for NotificationsFailedPayload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "failures: {}", self.failures.len())
+        write!(f, "failures={}", self.failures.len())
     }
 }
 
@@ -106,7 +106,7 @@ pub struct FetchAssetsPayload {
 
 impl fmt::Display for FetchAssetsPayload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "chain={}, token_id={:?}", self.asset_id.chain.as_ref(), self.asset_id.token_id)
+        write!(f, "asset_id={}", self.asset_id)
     }
 }
 
@@ -231,7 +231,7 @@ impl FiatWebhookPayload {
 
 impl fmt::Display for FiatWebhookPayload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "provider: {}", self.provider.as_ref())
+        write!(f, "provider={}", self.provider.as_ref())
     }
 }
 
@@ -248,7 +248,7 @@ impl SupportWebhookPayload {
 
 impl fmt::Display for SupportWebhookPayload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "size: {} bytes", serde_json::to_vec(&self.data).map(|data| data.len()).unwrap_or_default())
+        write!(f, "size={} bytes", serde_json::to_vec(&self.data).map(|data| data.len()).unwrap_or_default())
     }
 }
 
@@ -265,7 +265,7 @@ impl PricesPayload {
 
 impl fmt::Display for PricesPayload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "prices: {}", self.prices.len())
+        write!(f, "prices={}", self.prices.len())
     }
 }
 
@@ -287,6 +287,7 @@ mod tests {
                 data: None,
             },
             device_id: device_id.to_string(),
+            chain: None,
             dry_run: None,
             sound: None,
         }
@@ -339,7 +340,7 @@ impl RewardsNotificationPayload {
 
 impl fmt::Display for RewardsNotificationPayload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "event_id: {}", self.event_id)
+        write!(f, "event_id={}", self.event_id)
     }
 }
 
@@ -356,7 +357,7 @@ impl RewardsRedemptionPayload {
 
 impl fmt::Display for RewardsRedemptionPayload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "redemption_id: {}", self.redemption_id)
+        write!(f, "redemption_id={}", self.redemption_id)
     }
 }
 
@@ -391,8 +392,8 @@ impl InAppNotificationPayload {
 impl fmt::Display for InAppNotificationPayload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.metadata {
-            Some(metadata) => write!(f, "wallet_id: {}, notification_type: {}, metadata: {}", self.wallet_id, self.notification_type.as_ref(), metadata),
-            None => write!(f, "wallet_id: {}, notification_type: {}", self.wallet_id, self.notification_type.as_ref()),
+            Some(metadata) => write!(f, "wallet_id={}, notification_type={}, metadata={}", self.wallet_id, self.notification_type.as_ref(), metadata),
+            None => write!(f, "wallet_id={}, notification_type={}", self.wallet_id, self.notification_type.as_ref()),
         }
     }
 }
@@ -405,7 +406,7 @@ pub struct WalletStreamPayload {
 
 impl fmt::Display for WalletStreamPayload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "wallet_id: {}, {}", self.wallet_id, self.event)
+        write!(f, "wallet_id={}, {}", self.wallet_id, self.event)
     }
 }
 
@@ -430,7 +431,7 @@ impl fmt::Display for WalletStreamEvent {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             WalletStreamEvent::Transactions { transaction_ids, asset_ids } => {
-                write!(f, "transactions: {}, assets: {}", transaction_ids.len(), asset_ids.len())
+                write!(f, "transactions={}, assets={}", transaction_ids.len(), asset_ids.len())
             }
             WalletStreamEvent::FiatTransaction => write!(f, "fiat_transaction"),
             WalletStreamEvent::Nft => write!(f, "nft"),

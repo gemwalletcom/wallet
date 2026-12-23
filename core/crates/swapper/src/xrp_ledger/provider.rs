@@ -15,7 +15,7 @@ use primitives::{
 
 use super::model::{ledger_value, map_swap, path_destination, send_max};
 use crate::{
-    QuoteDataInput, ProviderType, Quote, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData, client_factory::create_xrp_client, fees::fee_side,
+    ProviderType, Quote, QuoteDataInput, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData, client_factory::create_xrp_client, fees::fee_side,
     models::nonzero_swap_value,
 };
 
@@ -83,7 +83,7 @@ where
             return Err(SwapperError::InvalidRoute);
         }
         let trust_line = match quote.request.to_asset.asset_id().token_id {
-            Some(token_id) => !self.client.has_trust_line(&quote.request.wallet_address, &token_id).await.map_err(SwapperError::transaction_error)?,
+            Some(token_id) => !self.client.can_receive_token(&quote.request.wallet_address, &token_id, &swap.amount).await.map_err(SwapperError::transaction_error)?,
             None => false,
         };
         let data = serde_json::to_string(&XrpSwap { trust_line, ..swap })?;
@@ -137,7 +137,7 @@ mod swap_integration_tests {
 mod tests {
     use std::sync::Mutex;
 
-    use gem_xrp::models::XrpPathStep;
+    use gem_xrp::{TRUST_LINE_LIMIT, models::XrpPathStep};
     use primitives::{
         Asset, AssetId, TransactionSwapReferralFee,
         asset_constants::{XRP_RLUSD_TOKEN_ID, XRP_USDC_TOKEN_ID},
@@ -150,6 +150,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_get_quote() {
+        let trust_line_limit = TRUST_LINE_LIMIT.to_string();
         let (xrp, rlusd, usdc) = (Asset::from_chain(Chain::Xrp), Asset::mock_xrp_rlusd(), Asset::mock_xrp_usdc());
         let path = |currency: &str, issuer: Option<&str>| {
             vec![vec![XrpPathStep {
@@ -197,7 +198,7 @@ mod tests {
 
         for (request, path_find, path_request, to_value, swap) in cases {
             let path_requests = Arc::new(Mutex::new(Vec::new()));
-            let provider = XrpLedger::with_client(mock_xrp_client(path_find, true, path_requests.clone()));
+            let provider = XrpLedger::with_client(mock_xrp_client(path_find, Some(trust_line_limit.as_str()), path_requests.clone()));
 
             let quote = provider.get_quote(&request).await.unwrap();
 
@@ -208,20 +209,24 @@ mod tests {
         }
 
         let path_requests = Arc::new(Mutex::new(Vec::new()));
-        let provider = XrpLedger::with_client(mock_xrp_client(include_str!("testdata/usdc_to_xrp_path_find.json"), true, path_requests.clone()));
+        let provider = XrpLedger::with_client(mock_xrp_client(include_str!("testdata/usdc_to_xrp_path_find.json"), Some(trust_line_limit.as_str()), path_requests.clone()));
         assert_eq!(provider.get_quote(&mock_request(&usdc, &rlusd, 1_000_000_000_000_000_000)).await, Err(SwapperError::NotSupportedAsset));
         assert_eq!(*path_requests.lock().unwrap(), Vec::<serde_json::Value>::new());
     }
 
     #[tokio::test]
     async fn test_get_quote_data() {
+        let trust_line_limit = TRUST_LINE_LIMIT.to_string();
         let (xrp, rlusd, usdc) = (Asset::from_chain(Chain::Xrp), Asset::mock_xrp_rlusd(), Asset::mock_xrp_usdc());
-        for (request, path_find, has_rlusd_line, trust_line) in [
-            (mock_request(&xrp, &rlusd, 1_000_000_000), include_str!("testdata/xrp_to_rlusd_path_find.json"), false, true),
-            (mock_request(&xrp, &rlusd, 1_000_000_000), include_str!("testdata/xrp_to_rlusd_path_find.json"), true, false),
-            (mock_request(&usdc, &xrp, 1_000_000_000_000_000_000), include_str!("testdata/usdc_to_xrp_path_find.json"), false, false),
+        for (request, path_find, rlusd_limit, trust_line) in [
+            (mock_request(&xrp, &rlusd, 1_000_000_000), include_str!("testdata/xrp_to_rlusd_path_find.json"), None, true),
+            (mock_request(&xrp, &rlusd, 1_000_000_000), include_str!("testdata/xrp_to_rlusd_path_find.json"), Some(trust_line_limit.as_str()), false),
+            (mock_request(&xrp, &rlusd, 1_000_000_000), include_str!("testdata/xrp_to_rlusd_path_find.json"), Some("0.00069"), true),
+            (mock_request(&xrp, &rlusd, 1_000_000_000), include_str!("testdata/xrp_to_rlusd_path_find.json"), Some("1306.046206636212"), false),
+            (mock_request(&xrp, &rlusd, 1_000_000_000), include_str!("testdata/xrp_to_rlusd_path_find.json"), Some("1306.046206636211"), true),
+            (mock_request(&usdc, &xrp, 1_000_000_000_000_000_000), include_str!("testdata/usdc_to_xrp_path_find.json"), None, false),
         ] {
-            let provider = XrpLedger::with_client(mock_xrp_client(path_find, has_rlusd_line, Arc::default()));
+            let provider = XrpLedger::with_client(mock_xrp_client(path_find, rlusd_limit, Arc::default()));
             let quote = provider.get_quote(&request).await.unwrap();
 
             let data = provider.get_quote_data(&quote, QuoteDataInput::None).await.unwrap();

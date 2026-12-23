@@ -113,6 +113,8 @@
   <string name="buy_providers_title">ผู้ให้บริการ</string>
   <string name="buy_rate">อัตรา</string>
   <string name="buy_no_results">ไม่มีใบเสนอราคา</string>
+  <string name="buy_no_quotes_description">ไม่มีผู้ให้บริการรายใดมีใบเสนอราคาสำหรับจำนวนนี้ ลองใช้จำนวนหรือสินทรัพย์อื่น</string>
+  <string name="buy_region_unavailable_description">ฟีเจอร์นี้ไม่พร้อมให้บริการในภูมิภาคของคุณ</string>
   <string name="transfer_network_fee">ค่าธรรมเนียมเครือข่าย</string>
   <string name="transfer_pay_with">ชำระด้วย</string>
   <string name="transfer_payment_title">การชำระเงิน</string>
@@ -504,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">Open Interest</string>
   <string name="info_perpetual_open_interest_description">ดอกเบี้ยคงเหลือแสดงถึงมูลค่ารวมของสัญญาระยะยาวคงค้างทั้งหมดที่ยังไม่ได้ชำระ ให้ข้อมูลเชิงลึกเกี่ยวกับกิจกรรมทางการตลาดและสภาพคล่อง</string>
   <string name="info_no_quote_description">ไม่สามารถส่งคืนใบเสนอราคาสำหรับคู่โทเค็นที่เลือกได้ อาจเป็นเพราะจำนวนเงินน้อย ขาดสภาพคล่อง หรือข้อจำกัดทางเทคนิค</string>
+  <string name="info_fiat_no_quotes_description">ไม่มีผู้ให้บริการรายใดเสนอราคาสำหรับสินทรัพย์และจำนวนนี้ได้ ผู้ให้บริการแต่ละรายมีขีดจำกัดของตนเองตามสินทรัพย์ จำนวนเงิน ประเทศ และวิธีชำระเงิน ลองใช้จำนวนหรือสินทรัพย์อื่น หรือกลับมาตรวจสอบอีกครั้งในภายหลัง</string>
   <string name="info_stake_reserved_title">สงวนไว้สำหรับค่าธรรมเนียมเครือข่าย</string>
   <string name="info_stake_reserved_description">เงินจำนวนเล็กน้อยจะอยู่ในกระเป๋าเงินของคุณเพื่อชำระค่าธรรมเนียมการดำเนินการ เช่น การเลิกสเตคหรือการรับรางวัล</string>
   <string name="info_stake_apr_description">อัตราเปอร์เซ็นต์ต่อปี (APR) คืออัตราผลตอบแทนรายปีสำหรับการสเตคสกุลเงินดิจิทัลของคุณ</string>
@@ -639,6 +642,8 @@
   <string name="simulation_warning_externally_owned_spender_description">การอนุมัตินี้ทำให้ที่อยู่กระเป๋าเงินทั่วไป (EOA) สามารถใช้สินทรัพย์ของคุณได้ ยืนยันเฉพาะเมื่อคุณเชื่อถือที่อยู่นี้</string>
   <string name="simulation_warning_nft_collection_approval_title">ขอสิทธิ์เข้าถึงคอลเลกชัน NFT ทั้งหมด</string>
   <string name="simulation_warning_unlimited_token_approval_title">อนุมัติโทเค็นได้ไม่จำกัดจำนวน</string>
+  <string name="simulation_warning_account_control_change_title">การเปลี่ยนผู้ควบคุมบัญชี</string>
+  <string name="simulation_warning_account_control_change_description">ธุรกรรมนี้เปลี่ยนผู้ที่สามารถควบคุมบัญชีของคุณ จึงไม่สามารถยืนยันได้</string>
   <string name="application_name">Gem</string>
   <string name="rootcheck_security_alert">คำเตือนด้านความปลอดภัย</string>
   <string name="rootcheck_jailbreak_body">อุปกรณ์ของคุณดูเหมือนจะถูกเจลเบรก ซึ่งอาจทำให้กระเป๋าเงินและเงินของคุณเสี่ยง</string>

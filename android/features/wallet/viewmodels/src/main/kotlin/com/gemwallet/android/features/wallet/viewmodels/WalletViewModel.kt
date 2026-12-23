@@ -8,6 +8,7 @@ import com.gemwallet.android.application.IoDispatcher
 import com.gemwallet.android.application.assets.cases.GetActiveAssetsInfo
 import com.gemwallet.android.application.assets.cases.GetWalletHomeState
 import com.gemwallet.android.application.preferences.cases.ObservablePreferences
+import com.gemwallet.android.application.preferences.cases.ObservableWalletPreferences
 import com.gemwallet.android.application.session.cases.GetSession
 import com.gemwallet.android.domains.asset.aggregates.AssetInfoDataAggregate
 import com.gemwallet.android.domains.asset.assets
@@ -28,7 +29,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -48,6 +48,7 @@ class WalletViewModel @Inject constructor(
     getWalletHomeState: GetWalletHomeState,
     private val getSession: GetSession,
     private val preferences: ObservablePreferences,
+    walletPreferences: ObservableWalletPreferences,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     @param:ApplicationContext private val context: Context,
 ) : ViewModel(),
@@ -58,7 +59,9 @@ class WalletViewModel @Inject constructor(
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val isLoadingAssets = MutableStateFlow(false)
+    val isLoadingAssets = combine(currentWalletId.filterNotNull(), walletPreferences.initialLoadChanges()) { _, _ -> service.showsInitialLoading() }
+        .flowOn(ioDispatcher)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     val isRefreshing = MutableStateFlow(false)
 
@@ -82,12 +85,6 @@ class WalletViewModel @Inject constructor(
             .stateIn(viewModelScope, SharingStarted.Eagerly, items(homeState.value, walletAssets.value))
     }
 
-    init {
-        viewModelScope.launch(ioDispatcher) {
-            currentWalletId.filterNotNull().collectLatest { loadOnce() }
-        }
-    }
-
     fun onRefresh() = viewModelScope.launch(ioDispatcher) {
         isRefreshing.value = true
         try {
@@ -97,19 +94,9 @@ class WalletViewModel @Inject constructor(
         }
     }
 
-    private suspend fun loadOnce() {
-        isLoadingAssets.value = service.showsInitialLoading()
-        refresh()
-    }
-
     private suspend fun refresh() {
-        viewModelScope.launch(ioDispatcher) {
-            runCatchingCancellable { service.refreshNfts() }
-                .onFailure { Log.e(TAG, "nfts refresh failed", it) }
-        }
         runCatchingCancellable { service.refresh() }
             .onFailure { Log.e(TAG, "assets refresh failed", it) }
-        isLoadingAssets.value = service.showsInitialLoading()
     }
 
     fun hideAsset(assetId: AssetId) = viewModelScope.launch(ioDispatcher) {

@@ -31,7 +31,7 @@ public struct ConfirmTransferScene: View {
         .task {
             await model.load()
         }
-        .refreshableTimer(every: connectionStatus.refreshInterval(for: .confirm)) { @MainActor _ in
+        .refreshableTimer(every: connectionStatus.refreshInterval(for: model.refreshKind)) { @MainActor _ in
             guard model.state.screen.refreshes() else { return }
             await model.load()
         }

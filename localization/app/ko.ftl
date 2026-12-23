@@ -131,6 +131,8 @@ buy_title = %@ 구매
 buy_providers_title = 공급자
 buy_rate = 환율
 buy_no_results = 사용 가능한 견적이 없습니다.
+buy_no_quotes_description = 이 금액에 대한 견적을 제공하는 제공업체가 없습니다. 다른 금액이나 자산을 시도해 보세요.
+buy_region_unavailable_description = 이 기능은 회원님의 지역에서 사용할 수 없습니다.
 
 # Transfer
 
@@ -613,6 +615,7 @@ info_perpetual_liquidation_price_description = 청산 가격은 추가 손실을
 info_perpetual_open_interest_title = 미결제약정
 info_perpetual_open_interest_description = 미결제약정은 아직 결제되지 않은 모든 미결제 무기한 계약의 총 가치를 나타냅니다. 이는 시장 활동과 유동성에 대한 통찰력을 제공합니다.
 info_no_quote_description = 선택된 토큰 쌍에 대한 견적을 반환할 수 없습니다. 금액이 부족하거나, 유동성이 부족하거나, 기술적 한계가 있을 수 있습니다.
+info_fiat_no_quotes_description = 이 자산과 금액에 대해 견적을 제공할 수 있는 제공업체가 없었습니다. 제공업체마다 자산, 금액, 국가, 결제 수단에 따라 자체 한도가 있습니다. 다른 금액이나 자산을 시도하거나 나중에 다시 확인해 주세요.
 info_stake_reserved_title = 네트워크 수수료로 예약됨
 info_stake_reserved_description = 스테이킹 해제나 보상 수령 등의 수수료를 충당하기 위해 소액이 지갑에 남아 있습니다.
 info_stake_apr_description = 연이율(APR)은 암호화폐를 스테이킹할 때 매년 지급되는 보상률입니다.
@@ -797,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = 승인을 취소하거
 simulation_warning_externally_owned_spender_description = 이 승인은 일반 지갑 주소(EOA)가 내 자산을 사용할 수 있게 합니다. 이 주소를 신뢰하는 경우에만 확인하세요.
 simulation_warning_nft_collection_approval_title = NFT 컬렉션 전체 접근 권한이 요청되었습니다.
 simulation_warning_unlimited_token_approval_title = 무제한 토큰 승인
+simulation_warning_account_control_change_title = 계정 제어 권한 변경
+simulation_warning_account_control_change_description = 이 거래는 계정을 제어할 수 있는 사람을 변경하므로 확인할 수 없습니다.
 
 # Application
 

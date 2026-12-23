@@ -32,6 +32,7 @@ pub struct TestAlienProvider {
     error: Option<AlienError>,
     jsonrpc: Option<MockClient>,
     pub yields_while_requesting: AtomicBool,
+    pub held_path: Mutex<Option<String>>,
 }
 
 impl TestAlienProvider {
@@ -46,6 +47,7 @@ impl TestAlienProvider {
             error: None,
             jsonrpc: None,
             yields_while_requesting: AtomicBool::new(false),
+            held_path: Mutex::new(None),
         }
     }
 
@@ -113,6 +115,9 @@ impl AlienProvider for TestAlienProvider {
             self.signed_wallet_ids.lock().unwrap().push(signature.wallet_id.unwrap_or_default());
         }
         if self.yields_while_requesting.load(Ordering::SeqCst) {
+            YieldOnce::default().await;
+        }
+        while self.held_path.lock().unwrap().as_deref().is_some_and(|held| path.contains(held)) {
             YieldOnce::default().await;
         }
         if let Some(error) = &self.error {

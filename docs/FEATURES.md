@@ -224,7 +224,7 @@ The table lists backend address-history providers by chain. Chains marked unsupp
 | Sei | [Node](../core/crates/gem_cosmos/src/rpc/client.rs) |
 | Sei EVM | Unsupported |
 | Manta | Unsupported |
-| Blast | [Routescan](../core/crates/gem_evm/src/rpc/etherscan.rs), [Alchemy](../core/crates/gem_evm/src/rpc/alchemy.rs) |
+| Blast | Unsupported |
 | Noble | [Node](../core/crates/gem_cosmos/src/rpc/client.rs) |
 | ZKsync | [ZKsync Explorer](../core/crates/gem_evm/src/rpc/etherscan.rs), [Alchemy](../core/crates/gem_evm/src/rpc/alchemy.rs) |
 | Linea | [Ankr](../core/crates/gem_evm/src/rpc/ankr.rs) |
@@ -238,7 +238,7 @@ The table lists backend address-history providers by chain. Chains marked unsupp
 | Polkadot | [Subscan](../core/crates/gem_polkadot/src/rpc/indexer/mod.rs) |
 | Plasma | Unsupported |
 | Cardano | [Node](../core/crates/gem_cardano/src/rpc/client.rs) |
-| Abstract | [Etherscan](../core/crates/gem_evm/src/rpc/etherscan.rs), [Alchemy](../core/crates/gem_evm/src/rpc/alchemy.rs) |
+| Abstract | Unsupported |
 | Berachain | [Etherscan](../core/crates/gem_evm/src/rpc/etherscan.rs), [Alchemy](../core/crates/gem_evm/src/rpc/alchemy.rs) |
 | Ink | [Blockscout](../core/crates/gem_evm/src/rpc/blockscout.rs), [Alchemy](../core/crates/gem_evm/src/rpc/alchemy.rs) |
 | Unichain | [Etherscan](../core/crates/gem_evm/src/rpc/etherscan.rs), [Blockscout](../core/crates/gem_evm/src/rpc/blockscout.rs), [Alchemy](../core/crates/gem_evm/src/rpc/alchemy.rs) |
@@ -251,7 +251,7 @@ The table lists backend address-history providers by chain. Chains marked unsupp
 | Tempo | Unsupported |
 | Arc | [Blockscout](../core/crates/gem_evm/src/rpc/blockscout.rs), [Alchemy](../core/crates/gem_evm/src/rpc/alchemy.rs) |
 
-<sub>Reviewed 2026-09-17. External method references: [Blockscout PRO chains](https://docs.blockscout.com/devs/pro-api) · [Blockscout transactions](https://docs.blockscout.com/api-reference/get-address-transactions) · [Blockscout token transfers](https://docs.blockscout.com/api-reference/get-address-token-transfers) · [Blockscout token balances](https://docs.blockscout.com/api-reference/get-all-tokens-balances-for-the-address) · [Ankr Advanced API](https://www.ankr.com/docs/advanced-api/overview/) · [Etherscan transactions](https://docs.etherscan.io/api-reference/endpoint/txlist) · [Etherscan token transfers](https://docs.etherscan.io/api-reference/endpoint/tokentx) · [Etherscan chains](https://docs.etherscan.io/supported-chains) · [Routescan API](https://docs.routescan.io/) · [ZKsync Explorer API](https://docs.zksync.io/zksync-era/tooling/block-explorers) · [Alchemy Transfers API](https://www.alchemy.com/docs/reference/transfers-api-quickstart) · [Sui GraphQL](https://docs.sui.io/develop/accessing-data/graphql/graphql-rpc) · [TronGrid account transactions](https://developers.tron.network/reference/get-transaction-info-by-account-address) · [TronGrid TRC-20 transactions](https://developers.tron.network/reference/get-trc20-transaction-info-by-account-address) · [Algorand Indexer](https://dev.algorand.co/reference/rest-api/indexer/).</sub>
+<sub>Reviewed 2026-09-17. External method references: [Blockscout PRO chains](https://docs.blockscout.com/devs/pro-api) · [Blockscout transactions](https://docs.blockscout.com/api-reference/get-address-transactions) · [Blockscout token transfers](https://docs.blockscout.com/api-reference/get-address-token-transfers) · [Blockscout token balances](https://docs.blockscout.com/api-reference/get-all-tokens-balances-for-the-address) · [Ankr Advanced API](https://www.ankr.com/docs/advanced-api/overview/) · [Etherscan transactions](https://docs.etherscan.io/api-reference/endpoint/txlist) · [Etherscan token transfers](https://docs.etherscan.io/api-reference/endpoint/tokentx) · [Etherscan chains](https://docs.etherscan.io/supported-chains) · [ZKsync Explorer API](https://docs.zksync.io/zksync-era/tooling/block-explorers) · [Alchemy Transfers API](https://www.alchemy.com/docs/reference/transfers-api-quickstart) · [Sui GraphQL](https://docs.sui.io/develop/accessing-data/graphql/graphql-rpc) · [TronGrid account transactions](https://developers.tron.network/reference/get-transaction-info-by-account-address) · [TronGrid TRC-20 transactions](https://developers.tron.network/reference/get-trc20-transaction-info-by-account-address) · [Algorand Indexer](https://dev.algorand.co/reference/rest-api/indexer/).</sub>
 
 ## Multi-transfer transactions
 
@@ -383,7 +383,7 @@ CoinGecko and CoinMarketCap provide USD-based rates with a provider assigned per
 
 ## Fiat providers
 
-All providers below are active except Fonbnk and Topper, which stay disabled until the app release that knows them has rolled out. Order lookup and webhooks provide payment-status updates.
+All providers below are active except Fonbnk, which stays disabled until the app release that knows it has rolled out. Order lookup and webhooks provide payment-status updates.
 
 | Provider | Buy quotes | Sell quotes | Asset catalog | Countries | Checkout | Webhooks | Order lookup |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -394,7 +394,6 @@ All providers below are active except Fonbnk and Topper, which stay disabled unt
 | [Paybis](../core/crates/fiat/src/providers/paybis/provider.rs) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | [Cash App / Flashnet](../core/crates/fiat/src/providers/flashnet/provider.rs) | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | [Fonbnk](../core/crates/fiat/src/providers/fonbnk/provider.rs) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| [Topper](../core/crates/fiat/src/providers/topper/provider.rs) | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
 
 Payment methods include cards, Apple Pay, and Google Pay. Flashnet supports Cash App in the US only. Fonbnk supports mobile money and bank transfer in local currency, mostly across Africa. Availability varies by provider and country.
 

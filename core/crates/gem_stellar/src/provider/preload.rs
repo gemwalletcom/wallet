@@ -120,6 +120,7 @@ mod chain_integration_tests {
         let load_input = TransactionLoadInput {
             input_type: TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Stellar) },
             sender_address: TEST_ADDRESS.to_string(),
+            sender_public_key: None,
             destination_address: TEST_ADDRESS.to_string(),
             value: BigUint::from(1000000u64),
             gas_price: primitives::GasPriceType::regular(100),
@@ -152,6 +153,7 @@ mod chain_integration_tests {
         let load_input = TransactionLoadInput {
             input_type: TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Stellar) },
             sender_address: TEST_ADDRESS.to_string(),
+            sender_public_key: None,
             destination_address: TEST_EMPTY_ADDRESS.to_string(),
             value: BigUint::from(15000000u64),
             gas_price: primitives::GasPriceType::regular(100),

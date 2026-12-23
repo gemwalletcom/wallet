@@ -11,7 +11,7 @@ Use when auditing or updating this repository's agent guidance. Investigation is
 
 Follow [Task Workflow](../../../skills/task-workflow.md#6-maintain-agent-guidance) for capturing lessons during ordinary tasks. A sweep promotes confirmed lessons into shared guidance so both agents benefit. Agent memory supplies evidence, not policy; compare it with current source, security requirements, and user instructions before promoting it. Do not copy a stale workaround merely because it was previously accepted.
 
-One canonical statement per rule. Root `AGENTS.md` routes tasks and defines non-negotiables; procedures live in `skills/`, platform rules beside the platform, current contracts in `docs/`, and historical rationale in decision records. Other files link to the rule instead of paraphrasing it.
+One canonical statement per rule. Root `AGENTS.md` routes tasks and defines non-negotiables; procedures live in `skills/`, platform rules beside the platform, current contracts in `docs/`, and historical rationale in [Architecture](../../../docs/ARCHITECTURE.md) §13 and §14. Other files link to the rule instead of paraphrasing it.
 
 ## Budgets and Format
 

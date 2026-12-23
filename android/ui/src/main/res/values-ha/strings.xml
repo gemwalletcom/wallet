@@ -113,6 +113,8 @@
   <string name="buy_providers_title">Masu bayarwa</string>
   <string name="buy_rate">Rate</string>
   <string name="buy_no_results">Babu abin da ake so</string>
+  <string name="buy_no_quotes_description">Babu wani mai bayarwa da ke da farashi don wannan adadin. Gwada wani adadi ko kadara.</string>
+  <string name="buy_region_unavailable_description">Wannan fasalin ba ya samuwa a yankinku.</string>
   <string name="transfer_network_fee">Kudin hanyar sadarwa</string>
   <string name="transfer_pay_with">Biya da</string>
   <string name="transfer_payment_title">Biyan kuɗi</string>
@@ -504,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">Buɗe Sha\'awa</string>
   <string name="info_perpetual_open_interest_description">Buɗaɗɗen sha\'awa tana wakiltar jimillar ƙimar duk wasu fitattun kwangiloli na dindindin waɗanda ba a daidaita su ba. Yana ba da haske game da ayyukan kasuwa da yawan ruwa.</string>
   <string name="info_no_quote_description">Ba za a iya dawo da ƙididdiga don nau\'in alamar da aka zaɓa ba, maiyuwa saboda ƙarancin ƙima, ƙarancin ruwa, ko iyakan fasaha.</string>
+  <string name="info_fiat_no_quotes_description">Babu wani mai bayarwa da ya iya ba da farashi don wannan kadara da adadin. Kowane mai bayarwa yana da iyakokinsa bisa kadara, adadi, ƙasa da hanyar biya. Gwada wani adadi ko kadara, ko sake dubawa daga baya.</string>
   <string name="info_stake_reserved_title">An tanada don Kudin hanyar sadarwa</string>
   <string name="info_stake_reserved_description">Ƙananan kuɗi yana tsayawa a cikin walat ɗin ku don biyan kuɗi don ayyuka kamar cirewa ko neman lada.</string>
   <string name="info_stake_apr_description">Yawan Kashi na shekara-shekara (APR) shine ƙimar lada na shekara don tara kuɗin cryptocurrency.</string>
@@ -639,6 +642,8 @@
   <string name="simulation_warning_externally_owned_spender_description">Wannan amincewar tana ba adireshin walat na yau da kullum (EOA) damar amfani da kadarorinku. Tabbatar kawai idan kun amince da wannan adireshin.</string>
   <string name="simulation_warning_nft_collection_approval_title">An nemi cikakken damar tattara NFT</string>
   <string name="simulation_warning_unlimited_token_approval_title">Amincewa da alamar mara iyaka</string>
+  <string name="simulation_warning_account_control_change_title">Canjin ikon sarrafa asusu</string>
+  <string name="simulation_warning_account_control_change_description">Wannan ma\'amala tana canja wanda zai iya sarrafa asusunku, don haka ba za a iya tabbatar da ita ba.</string>
   <string name="application_name">Gem</string>
   <string name="rootcheck_security_alert">Gargadin Tsaro</string>
   <string name="rootcheck_jailbreak_body">Na\'urarka ta bayyana an yi mata jailbreak. Wannan na iya sa Wallet da kuɗin ku cikin haɗari.</string>

@@ -59,7 +59,7 @@ public extension GemAssetsService {
         let preferences = GemPreferencesStoreMock()
         return GemAssetsService(
             api: GemApiClient(provider: provider),
-            gateway: GemGateway(provider: provider, nodes: .mock(), preferences: preferences, securePreferences: GemSecureStoreMock()),
+            gateway: GemGateway(provider: provider, nodes: .mock(), preferences: preferences, securePreferences: GemSecureStoreMock(), assetStore: store),
             store: store,
             price: GemPriceService(store: GemPriceStoreMock(), preferences: GemPreferencesService(store: preferences)),
             preferences: GemPreferencesService(store: preferences),

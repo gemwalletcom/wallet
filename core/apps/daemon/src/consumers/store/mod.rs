@@ -3,17 +3,18 @@ use std::sync::Arc;
 
 use primitives::TransactionId;
 use services::Services;
+use services::transactions::TransactionStoreMetrics;
 use settings::Settings;
 use streamer::{ConsumerStatusReporter, PricesPayload, QueueName, ShutdownReceiver, TransactionsPayload, WalletStreamPayload};
 
 use crate::consumers::run_queue;
 use crate::consumers::runner::ChainConsumerRunner;
 
-pub async fn run_consumer_store(settings: Settings, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
+pub async fn run_consumer_store(settings: Settings, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>, metrics: Arc<dyn TransactionStoreMetrics>) -> Result<(), Box<dyn Error + Send + Sync>> {
     let services = Services::new(Arc::new(settings))?;
 
     tokio::try_join!(
-        run_store_transactions(services.clone(), shutdown.clone(), reporter.clone()),
+        run_store_transactions(services.clone(), shutdown.clone(), reporter.clone(), metrics),
         run_store_prices(services.clone(), shutdown.clone(), reporter.clone()),
         run_store_pending_transactions(services.clone(), shutdown.clone(), reporter.clone()),
         run_store_transactions_swaps(services.clone(), shutdown.clone(), reporter.clone()),
@@ -24,12 +25,15 @@ pub async fn run_consumer_store(settings: Settings, shutdown: ShutdownReceiver, 
     Ok(())
 }
 
-async fn run_store_transactions(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
+async fn run_store_transactions(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>, metrics: Arc<dyn TransactionStoreMetrics>) -> Result<(), Box<dyn Error + Send + Sync>> {
     ChainConsumerRunner::new(services, QueueName::StoreTransactions, shutdown, reporter)
         .await?
-        .run(|runner, chain| async move {
-            let consumer = runner.services.store_transactions_consumer(runner.stream_producer().await?).await?;
-            runner.consume::<TransactionsPayload, _, usize>(chain, consumer).await
+        .run(move |runner, chain| {
+            let metrics = metrics.clone();
+            async move {
+                let consumer = runner.services.store_transactions_consumer(runner.stream_producer().await?, metrics).await?;
+                runner.consume::<TransactionsPayload, _, usize>(chain, consumer).await
+            }
         })
         .await
 }

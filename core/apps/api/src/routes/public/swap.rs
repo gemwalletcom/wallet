@@ -20,8 +20,12 @@ pub async fn post_near_intents_quote(State(client): State<Arc<NearIntentsProxyCl
     Ok(client.quote(body).await?.into())
 }
 
-pub async fn post_relay_quote(State(client): State<Arc<RelayProxyClient>>, Json(body): Json<serde_json::Value>) -> Result<JsonProxyResponse, ApiError> {
-    Ok(client.quote(body).await?.into())
+pub async fn post_relay_quote_v2(State(client): State<Arc<RelayProxyClient>>, Json(body): Json<serde_json::Value>) -> Result<JsonProxyResponse, ApiError> {
+    Ok(client.quote_v2(body).await?.into())
+}
+
+pub async fn post_relay_quote_v3(State(client): State<Arc<RelayProxyClient>>, Json(body): Json<serde_json::Value>) -> Result<JsonProxyResponse, ApiError> {
+    Ok(client.quote_v3(body).await?.into())
 }
 
 pub async fn post_bridgers_swap(State(client): State<Arc<BridgersProxyClient>>, Json(body): Json<serde_json::Value>) -> Result<JsonProxyResponse, ApiError> {

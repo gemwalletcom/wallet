@@ -1,4 +1,7 @@
-use gem_solana::{AccountMeta, Instruction, Pubkey, anchor, instructions::program_ids::meteora_damm_v2_program};
+use gem_solana::{
+    AccountMeta, Instruction, Pubkey, anchor,
+    instructions::{program_ids::meteora_damm_v2_program, swap::METEORA_DAMM_V2_SWAP},
+};
 use primitives::decode_hex_literal;
 
 use super::pool::Pool;
@@ -7,7 +10,6 @@ use crate::{
     solana_dex::{DexPool, PoolSwap},
 };
 
-const SWAP: &str = "swap";
 const POOL_AUTHORITY: Pubkey = Pubkey::new(decode_hex_literal("f2ccd535aca5f1736ac822dd0773e4d92fbd8a59b29403500295a9011c73a9e5"));
 const EVENT_AUTHORITY: Pubkey = Pubkey::new(decode_hex_literal("2a76e7b344640a1cfc594c8bcad0a091011cac7dd156bf83a833fb2208eb77ad"));
 
@@ -30,7 +32,7 @@ pub(super) fn swap_instruction(address: &Pubkey, pool: &Pool, swap: &PoolSwap) -
         AccountMeta::new_readonly(EVENT_AUTHORITY),
         AccountMeta::new_readonly(meteora_damm_v2_program()),
     ];
-    Ok(anchor::instruction(meteora_damm_v2_program(), SWAP, &swap.amounts(), accounts))
+    Ok(anchor::instruction(meteora_damm_v2_program(), METEORA_DAMM_V2_SWAP, &swap.amounts(), accounts))
 }
 
 #[cfg(test)]
@@ -38,10 +40,10 @@ mod tests {
     use super::*;
     use crate::{
         meteora_damm_v2::testkit::{TEST_BOTH_TOKEN_POOL, mock_pool_snapshot},
-        solana_dex::SwapToken,
+        solana_dex::{SwapToken, testkit::assert_reverted_swap},
     };
     use gem_solana::{find_program_address, instructions::program_ids::token_program, wrapped_sol::wrapped_sol_mint};
-    use primitives::hex;
+    use primitives::{SwapProvider, hex};
 
     #[test]
     fn test_program_addresses() {
@@ -100,5 +102,9 @@ mod tests {
         assert_eq!(instruction.data, hex::decode("f8c69e91e17587c896e2791300000000e618960000000000").unwrap());
         assert_eq!(swapped_user_accounts[2..4], [instruction.accounts[3].clone(), instruction.accounts[2].clone()]);
         assert_eq!(swap_instruction(&address, &pool, &PoolSwap { output: &tos, ..sell }), Err(SwapperError::InvalidRoute));
+
+        let buy_instruction = swap_instruction(&address, &pool, &buy).unwrap();
+        assert_reverted_swap(sell, instruction, SwapProvider::MeteoraDammV2);
+        assert_reverted_swap(buy, buy_instruction, SwapProvider::MeteoraDammV2);
     }
 }

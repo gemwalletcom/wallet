@@ -129,6 +129,8 @@ fn relative_distance(current: f64, target: f64) -> Option<f64> {
 
 #[cfg(test)]
 mod tests {
+    use std::slice;
+
     use super::*;
     use primitives::{PerpetualOrderType, PerpetualTriggerOrder};
 
@@ -141,7 +143,7 @@ mod tests {
         };
 
         assert_eq!(positions_activity(&[], config), None);
-        assert_eq!(positions_activity(&[far.clone()], config), Some(AddressActivity::Open));
+        assert_eq!(positions_activity(slice::from_ref(&far), config), Some(AddressActivity::Open));
         assert_eq!(positions_activity(&[far, PerpetualPosition::mock()], config), Some(AddressActivity::Priority));
     }
 

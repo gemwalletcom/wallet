@@ -2,13 +2,13 @@ use std::time::Duration;
 
 use crate::Chain;
 
-const SWAP_IN_TRANSIT_STEP_FACTOR: f32 = 1.5;
+const SWAP_IN_TRANSIT_STEP_FACTOR: f64 = 1.5;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct JobConfiguration {
     pub initial_interval: Duration,
     pub max_interval: Duration,
-    pub step_factor: f32,
+    pub step_factor: f64,
 }
 
 impl Default for JobConfiguration {
@@ -39,7 +39,7 @@ impl JobConfiguration {
 
     pub fn next_interval(&self, current: Duration) -> Duration {
         let max_interval = self.max_interval.max(self.initial_interval);
-        let next_interval = Duration::from_millis((current.as_millis() as f64 * f64::from(self.step_factor)) as u64);
+        let next_interval = Duration::from_millis((current.as_millis() as f64 * self.step_factor) as u64);
         next_interval.clamp(self.initial_interval, max_interval)
     }
 
@@ -55,7 +55,7 @@ impl JobConfiguration {
 
     pub fn next_check_interval(&self, elapsed: Duration) -> Duration {
         let max_interval = self.max_interval.max(self.initial_interval);
-        let interval = Duration::from_millis((elapsed.as_millis() as f64 * f64::from(self.step_factor - 1.0)) as u64);
+        let interval = Duration::from_millis((elapsed.as_millis() as f64 * (self.step_factor - 1.0)) as u64);
         interval.clamp(self.initial_interval, max_interval)
     }
 

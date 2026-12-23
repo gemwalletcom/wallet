@@ -112,7 +112,7 @@ fn bucketed_chart_rows(price_id: &str, values: &[ChartValue], bucket: Duration) 
         .iter()
         .map(|value| ChartPoint {
             price_id: price_id.to_string(),
-            price: value.value as f64,
+            price: value.value,
             created_at: DateTime::from_timestamp(i64::from(value.timestamp)).truncated(bucket),
         })
         .collect()
@@ -134,7 +134,7 @@ mod tests {
             hourly,
             ChartPoint {
                 price_id: "bitcoin".to_string(),
-                price: 123.45_f32 as f64,
+                price: 123.45,
                 created_at: DateTime::from_timestamp(1_713_772_800),
             }
         );
@@ -142,7 +142,7 @@ mod tests {
             daily,
             ChartPoint {
                 price_id: "bitcoin".to_string(),
-                price: 123.45_f32 as f64,
+                price: 123.45,
                 created_at: DateTime::from_timestamp(1_713_744_000),
             }
         );

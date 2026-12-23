@@ -131,6 +131,8 @@ buy_title = קנה %@
 buy_providers_title = ספקים
 buy_rate = שער
 buy_no_results = אין הצעות מחיר זמינות
+buy_no_quotes_description = לאף ספק אין הצעת מחיר לסכום הזה. נסו סכום או נכס אחר.
+buy_region_unavailable_description = תכונה זו אינה זמינה באזור שלך.
 
 # Transfer
 
@@ -613,6 +615,7 @@ info_perpetual_liquidation_price_description = מחיר הפירוק הוא רמ
 info_perpetual_open_interest_title = עניין פתוח
 info_perpetual_open_interest_description = פוזיציות פתוחות מייצגות את הערך הכולל של כל החוזים התמידיים שטרם הוסדרו. הוא מספק תובנות לגבי פעילות השוק והנזילות.
 info_no_quote_description = לא ניתן להחזיר הצעת מחיר עבור זוג האסימונים שנבחר, כנראה עקב סכום נמוך, חוסר נזילות או מגבלות טכניות.
+info_fiat_no_quotes_description = אף ספק לא הצליח להציע הצעת מחיר עבור הנכס והסכום האלה. לכל ספק יש מגבלות משלו לפי נכס, סכום, מדינה ואמצעי תשלום. נסו סכום או נכס אחר, או בדקו שוב מאוחר יותר.
 info_stake_reserved_title = שמור עבור דמי רשת
 info_stake_reserved_description = סכום קטן נשאר בארנק שלך כדי לכסות עמלות עבור פעולות כמו ביטול הפקדה או תביעת תגמולים.
 info_stake_apr_description = שיעור אחוז שנתי (APR) הוא שיעור התגמול השנתי עבור הפקדת מטבע הקריפטו שלך.
@@ -797,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = זה נותן למוצ
 simulation_warning_externally_owned_spender_description = אישור זה מאפשר לכתובת ארנק רגילה (EOA) להשתמש בנכסים שלך. אשר רק אם אתה סומך על כתובת זו.
 simulation_warning_nft_collection_approval_title = התבקשה גישה מלאה לאוסף NFT
 simulation_warning_unlimited_token_approval_title = אישור אסימונים ללא הגבלה
+simulation_warning_account_control_change_title = שינוי בשליטה בחשבון
+simulation_warning_account_control_change_description = עסקה זו משנה את מי שיכול לשלוט בחשבון שלך, ולכן לא ניתן לאשר אותה.
 
 # Application
 

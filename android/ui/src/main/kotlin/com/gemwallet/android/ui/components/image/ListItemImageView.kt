@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -25,8 +26,6 @@ import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
-import coil3.request.transformations
-import coil3.transform.CircleCropTransformation
 import com.gemwallet.android.ext.toChain
 import com.gemwallet.android.ui.components.list_item.ListItemImage
 import com.gemwallet.android.ui.components.list_item.ListItemImageStyle
@@ -39,8 +38,6 @@ import com.gemwallet.android.ui.theme.space12
 import uniffi.gemstone.GemAssetIcon
 import uniffi.gemstone.GemAssetIconImage
 import java.io.File
-
-private val CircleCrop = CircleCropTransformation()
 
 @Composable
 fun ListItemImageView(image: ListItemImage, modifier: Modifier = Modifier, style: ListItemImageStyle = image.style, size: Dp = style.size) {
@@ -134,7 +131,6 @@ private fun CoilImage(data: Any, size: Dp, placeholderText: String?, modifier: M
             .data(data)
             .diskCachePolicy(policy = CachePolicy.ENABLED)
             .networkCachePolicy(policy = CachePolicy.ENABLED)
-            .transformations(CircleCrop)
             .build()
     }
     AsyncImage(
@@ -142,7 +138,8 @@ private fun CoilImage(data: Any, size: Dp, placeholderText: String?, modifier: M
         placeholder = placeholder,
         error = placeholder,
         contentDescription = null,
-        modifier = modifier.size(size),
+        contentScale = ContentScale.Crop,
+        modifier = modifier.size(size).clip(CircleShape),
     )
 }
 

@@ -1,4 +1,4 @@
-use crate::model::{FiatProviderAsset, filter_token_id};
+use crate::model::{FiatProviderAsset, filter_token_id, map_transaction_error};
 use primitives::asset_constants::{APTOS_USDC_TOKEN_ID, TON_USDT_TOKEN_ID};
 use primitives::currency::Currency;
 use primitives::fiat_assets::FiatAssetLimits;
@@ -65,13 +65,16 @@ pub fn map_order(order: Order) -> Result<FiatTransactionUpdate, Box<dyn std::err
     let transaction_id = order.external_order_id.clone().unwrap_or_else(|| provider_order_id.clone());
     let provider_transaction_id = (transaction_id != provider_order_id).then_some(provider_order_id);
 
+    let status = map_status(&order.status);
+
     Ok(FiatTransactionUpdate {
         transaction_id,
         provider_transaction_id,
-        status: map_status(&order.status),
+        status,
         transaction_hash: order.transaction_hash,
         fiat_amount: Some(order.fiat_amount),
         fiat_currency: Some(order.fiat.to_ascii_uppercase()),
+        error: map_transaction_error(status, &order.status, None),
     })
 }
 
@@ -209,6 +212,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(595.3),
                 fiat_currency: Some("USD".to_string()),
+                error: Some("expired".to_string()),
             }
         );
     }
@@ -235,6 +239,7 @@ mod tests {
                 transaction_hash: Some("tx_hash".to_string()),
                 fiat_amount: Some(100.0),
                 fiat_currency: Some("USD".to_string()),
+                error: None,
             }
         );
     }

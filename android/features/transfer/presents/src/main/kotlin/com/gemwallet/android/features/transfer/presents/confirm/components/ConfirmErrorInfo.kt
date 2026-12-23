@@ -26,16 +26,13 @@ internal fun ConfirmErrorInfo(
     onGetAsset: (GetAssetAction, AssetId) -> Unit,
 ) {
     LaunchedEffect(acquireRequest) {
-        val request = acquireRequest ?: return@LaunchedEffect
-        onDismissBottomSheetInfo()
-        if (!request.offersOptions) {
-            onDismissAcquire()
-            onGetAsset(GetAssetAction.Buy(request.buyAmount), request.asset.id)
+        if (acquireRequest != null) {
+            onDismissBottomSheetInfo()
         }
     }
 
     GetAssetSheet(
-        asset = acquireRequest?.takeIf { it.offersOptions }?.asset,
+        asset = acquireRequest?.asset,
         options = acquireRequest?.acquire?.options.orEmpty(),
         onDismiss = onDismissAcquire,
         onSelect = { option ->

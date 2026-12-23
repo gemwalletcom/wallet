@@ -115,9 +115,6 @@ public struct WalletScene: View {
         .refreshable {
             await model.load()
         }
-        .taskOnce {
-            Task { await model.loadOnce() }
-        }
     }
 }
 

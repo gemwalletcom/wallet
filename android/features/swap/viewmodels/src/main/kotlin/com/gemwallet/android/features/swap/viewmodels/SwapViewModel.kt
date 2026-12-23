@@ -210,11 +210,12 @@ class SwapViewModel @Inject constructor(
     }
 
     private suspend fun suggestPair() {
-        if (savedStateHandle.get<String?>(RouteArgument.ToAssetId.key) != null) {
+        val payAssetId = savedStateHandle.get<String?>(RouteArgument.FromAssetId.key)
+        val receiveAssetId = savedStateHandle.get<String?>(RouteArgument.ToAssetId.key)
+        if (payAssetId != null && receiveAssetId != null) {
             return
         }
-        val payAssetId = savedStateHandle.get<String?>(RouteArgument.FromAssetId.key)
-        val suggestion = service.suggestPair(payAssetId) ?: return
+        val suggestion = service.suggestPair(payAssetId, receiveAssetId) ?: return
         savedStateHandle[RouteArgument.FromAssetId.key] = suggestion.payAssetId
         savedStateHandle[RouteArgument.ToAssetId.key] = suggestion.receiveAssetId
     }

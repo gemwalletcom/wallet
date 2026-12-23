@@ -23,7 +23,7 @@ impl GemWalletConnectService {
 }
 
 fn needs_public_key(account: &Account, chains: &[Chain]) -> bool {
-    requires_public_key(account.chain) && chains.contains(&account.chain) && account.extended_public_key.as_deref().is_none_or(str::is_empty)
+    requires_public_key(account.chain) && chains.contains(&account.chain) && account.public_key().is_none()
 }
 
 #[cfg(test)]

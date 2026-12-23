@@ -28,6 +28,7 @@ pub enum GemInfoTitle {
     PriceImpact,
     Slippage,
     NoQuote,
+    NoFiatQuotes,
     AssetStatus { status: VerificationStatus },
     AccountMinimumBalance,
     MinimumAmount,
@@ -93,6 +94,7 @@ pub enum GemInfoDescription {
     PriceImpact,
     Slippage,
     NoQuote,
+    FiatNoQuotes,
     AssetStatus {
         status: VerificationStatus,
     },

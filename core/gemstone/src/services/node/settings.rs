@@ -86,6 +86,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use crate::alien::{AlienError, AlienProvider, AlienResponse, AlienTarget};
+    use crate::services::assets::testkit::MemoryAssetStore;
     use crate::services::node::testkit::MemoryNodeStore;
     use crate::services::preferences::testkit::MemoryPreferencesStore;
     use crate::testkit::EmptyPreferences;
@@ -140,7 +141,7 @@ mod tests {
     fn check_node(nodes: EvmNodes) -> Result<GemNodeCheck, GemAddNodeError> {
         let preferences = Arc::new(MemoryPreferencesStore::default());
         let node_service = Arc::new(GemNodeService::new(Arc::new(MemoryNodeStore::default()), preferences.clone()));
-        let gateway = Arc::new(GemGateway::new(Arc::new(nodes), node_service.clone(), preferences, Arc::new(EmptyPreferences)));
+        let gateway = Arc::new(GemGateway::new(Arc::new(nodes), node_service.clone(), preferences, Arc::new(EmptyPreferences), Arc::new(MemoryAssetStore::default())));
         let service = GemChainSettingsService::new(node_service, Arc::new(GemExplorerService::mock()), gateway);
         futures::executor::block_on(service.check_node(Chain::Ethereum, ADDED_URL.to_string()))
     }

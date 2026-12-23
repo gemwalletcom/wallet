@@ -95,11 +95,11 @@ Some providers swap whatever arrives at a deposit address, so the network fee si
 
 | When the user swaps 100% of a network's coin and | Expected | Why |
 |---|---|---|
-| the provider swaps whatever arrives: Near Intents except HyperCore, Chainflip from Polkadot, THORChain and Relay from Bitcoin and other non-Ethereum networks | the full balance is quoted and the network fee comes off at signing, so nothing is left behind | a deposit can be any amount |
+| the provider swaps whatever arrives: Near Intents except HyperCore, Chainflip from Polkadot, THORChain and Relay from Bitcoin and other non-Ethereum networks | Swap quotes the full balance; Confirm takes the network fee off what is sent and asks the provider again for that amount, so nothing is left behind and the output and minimum shown are for what arrives | a deposit can be any amount, but THORChain refunds a swap whose output falls under a minimum quoted for more than arrived |
 | what is left after the fee is under that provider's minimum | the minimum is shown, not Insufficient Balance | the provider would reject or refund it |
 | the provider needs the exact amount: Uniswap, Pancake, OKX, Jupiter, Orca, Mayan, Across, Bridgers, Stellar DEX, XRP Ledger DEX | Swap quotes the balance less a fee reserve; Confirm then sends everything but the actual network fee and shows that amount | the fee is known only on the confirmation screen |
 | that provider is on Solana, TON, Tron, Sui, Aptos, Stellar or the XRP Ledger | the reserve stays in the wallet | those networks charge more than the fee shown: rent, forwarding, energy, a trust line's reserve |
-| the provider takes any amount but builds a contract call | it is treated as needing the exact amount | otherwise the fee would not fit |
+| the provider takes any amount but builds a contract call | Confirm asks it again for everything but the network fee, as for a deposit | the call spends exactly the quoted amount, so the fee would not fit otherwise |
 
 ## Gem fee
 
@@ -170,6 +170,7 @@ A stablecoin is one on the official list, USDT, USDC, USDS, USDe, USD1, USDG and
 | A token takes a fee when it moves | it gets no Uniswap or Pancake v2 quote and no Aerodrome classic quote | those quotes assume the pool receives the full amount, so the swap would fail its slippage check |
 | A Solana trade between two tokens routes through SOL on PumpSwap, Meteora or Raydium CPMM and AMM v4 | it goes as two swaps in one transaction, and the Minimum Receive still holds | these pools cannot pass one pool's output into the next |
 | A wallet's first PumpSwap trade | about `0.0007 SOL` of rent on top of the network fee | it creates the wallet's pump.fun volume account |
+| A Solana swap sells, buys or routes through SOL | `0.000754475 SOL` is held while it runs, as the [Network Fee](../PRODUCT.md#network-fee) describes | the swap opens a wrapped SOL account and closes it at the end, which returns its rent |
 | A Solana swap runs out of compute | it fails on chain and the network fee is spent | swaps are sent without the node's own check |
 | A Sui pair has no DeepBook pool, such as DEEP to WAL | DeepBook trades it in two pools through SUI or USDC, whichever pays more | |
 | The amount is below a DeepBook pool's smallest trade, such as 1 SUI to USDC | no DeepBook quote; if no other provider quotes, the minimum to pay shows, Gem's fee included | the pool would hand the coins back unswapped |

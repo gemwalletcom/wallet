@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::{collections::HashMap, error::Error};
 
-use cacher::CacherClient;
+use cacher::{CacherClient, NftAssetIdsCacher};
 use futures::{StreamExt, TryStreamExt, stream};
 use gem_tracing::info_with_fields;
 use nft::NFTChain;
@@ -15,9 +15,9 @@ use swapper::cross_chain::{self, DepositAddressMap, SendAddressMap};
 
 use super::StoreTransactionsConsumerConfig;
 use super::SwapVaultAddressClient;
+use super::TransactionStoreMetrics;
 use super::repository::Repository;
 use crate::assets::AssetsClient;
-use crate::config::ConfigCacher;
 use crate::notifications::Pusher;
 use crate::subscriptions::SubscriptionLookup;
 use push_notification::GorushNotification;
@@ -26,13 +26,14 @@ const CROSS_CHAIN_SOURCE_TYPES: [TransactionType; 3] = [TransactionType::Transfe
 
 pub struct StoreTransactionsConsumer {
     pub(crate) repository: Arc<dyn Repository>,
-    pub perpetual_addresses: CacherClient,
+    pub cacher: CacherClient,
     pub assets: AssetsClient,
     pub stream_producer: Arc<dyn StreamProducerQueue>,
     pub pusher: Pusher,
-    pub config: Arc<ConfigCacher>,
+    pub config: StoreTransactionsConsumerConfig,
     pub vault_client: SwapVaultAddressClient,
     pub(crate) subscription_lookup: Arc<SubscriptionLookup>,
+    pub metrics: Arc<dyn TransactionStoreMetrics>,
 }
 
 impl MessageConsumer<TransactionsPayload, usize> for StoreTransactionsConsumer {
@@ -41,11 +42,10 @@ impl MessageConsumer<TransactionsPayload, usize> for StoreTransactionsConsumer {
     }
 
     async fn consume(&self, payload: TransactionsPayload) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        let config = StoreTransactionsConsumerConfig::read(&self.config).await?;
         let referral_transactions = payload.transactions.iter().filter(|transaction| referral_processing_queue(transaction).is_some()).cloned().collect();
         let notification_type = payload.notification_type.clone();
-        let count = self.store_subscribed_transactions(&config, payload).await?;
-        self.store_referral_transactions(&config, referral_transactions, &notification_type).await?;
+        let count = self.store_subscribed_transactions(&self.config, payload).await?;
+        self.store_referral_transactions(&self.config, referral_transactions, &notification_type).await?;
         Ok(count)
     }
 }
@@ -85,7 +85,8 @@ impl StoreTransactionsConsumer {
             .filter(|transaction| should_publish_transaction(&payload.notification_type, inserted_transaction_ids.contains(&transaction.id)))
             .collect::<Vec<_>>();
 
-        self.perpetual_addresses.add_active_addresses(payload.chain, &perpetual_traders(&subscribed_transactions, is_notify_devices)).await?;
+        self.cacher.add_active_addresses(payload.chain, &perpetual_traders(&subscribed_transactions, is_notify_devices)).await?;
+        self.cacher.remove_asset_ids(payload.chain, &nft_owners(&subscribed_transactions)).await?;
 
         let notifications = self.get_notifications(config, &subscriptions, &publishable_transactions, &assets, is_notify_devices, &send_addresses).await?;
         let wallet_events = Self::wallet_events(&subscriptions, &subscribed_transactions, &publishable_transactions);
@@ -247,7 +248,7 @@ impl StoreTransactionsConsumer {
                     wallet_id,
                     event: WalletStreamEvent::Transactions {
                         transaction_ids: wallet_transactions.keys().cloned().collect(),
-                        asset_ids: wallet_transactions.values().flat_map(|transaction| transaction.asset_ids()).collect::<HashSet<_>>().into_iter().collect(),
+                        asset_ids: wallet_transactions.values().flat_map(|transaction| transaction.associated_asset_ids()).collect::<HashSet<_>>().into_iter().collect(),
                     },
                 });
                 let nfts = wallet_transactions
@@ -331,7 +332,11 @@ impl StoreTransactionsConsumer {
     }
 
     async fn upsert_transactions(&self, transactions: Vec<Transaction>, batch_size: usize) -> Result<HashSet<TransactionId>, Box<dyn Error + Send + Sync>> {
-        Ok(self.repository.set_transactions(transactions, batch_size).await?)
+        let inserted_transaction_ids = self.repository.set_transactions(transactions.clone(), batch_size).await?;
+        for transaction in transactions.iter().filter(|transaction| inserted_transaction_ids.contains(&transaction.id)) {
+            self.metrics.record_stored(transaction);
+        }
+        Ok(inserted_transaction_ids)
     }
 }
 
@@ -379,6 +384,16 @@ fn perpetual_traders(subscribed_transactions: &[(&DeviceSubscription, &Transacti
         .collect()
 }
 
+fn nft_owners(subscribed_transactions: &[(&DeviceSubscription, &Transaction)]) -> Vec<String> {
+    subscribed_transactions
+        .iter()
+        .filter(|(_, transaction)| transaction.transaction_type == TransactionType::TransferNFT)
+        .map(|(subscription, _)| subscription.address.clone())
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect()
+}
+
 fn should_publish_transaction(notification_type: &TransactionNotificationType, is_inserted: bool) -> bool {
     match notification_type {
         TransactionNotificationType::NewTransaction => is_inserted,
@@ -401,6 +416,32 @@ mod tests {
         known_assets::HYPERCORE_PERPETUAL_USDC,
         transaction_metadata_types::TransactionAssetTransfer,
     };
+
+    use crate::ConfigCacher;
+    use crate::testkit::{MemoryAssetRepository, MemoryConfigRepository, MemoryNotificationsRepository, MemorySubscriptionRepository, MemoryTransactionsRepository, RecordingStreamProducer, RecordingTransactionStoreMetrics};
+
+    #[tokio::test]
+    async fn test_upsert_transactions() {
+        let existing = Transaction::mock();
+        let new = Transaction::mock_swap();
+        let metrics = Arc::new(RecordingTransactionStoreMetrics::default());
+        let consumer = StoreTransactionsConsumer {
+            repository: Arc::new(MemoryTransactionsRepository::new(vec![existing.clone()], vec![])),
+            cacher: CacherClient::mock(),
+            assets: AssetsClient::new(Arc::new(MemoryAssetRepository::new(vec![])), Arc::new(ConfigCacher::new(Arc::new(MemoryConfigRepository::new())))),
+            stream_producer: Arc::new(RecordingStreamProducer::new()),
+            pusher: Pusher::new(Arc::new(MemoryNotificationsRepository::new(vec![]))),
+            config: StoreTransactionsConsumerConfig::mock(),
+            vault_client: SwapVaultAddressClient::new(CacherClient::mock()),
+            subscription_lookup: Arc::new(SubscriptionLookup::new(Arc::new(MemorySubscriptionRepository::default()))),
+            metrics: metrics.clone(),
+        };
+
+        let inserted_transaction_ids = consumer.upsert_transactions(vec![existing, new.clone()], 10).await.unwrap();
+
+        assert_eq!(inserted_transaction_ids, HashSet::from([new.id.clone()]));
+        assert_eq!(metrics.stored(), vec![new]);
+    }
 
     #[test]
     fn test_mayan_swift_deposit_enters_cross_chain_processing() {
@@ -852,5 +893,39 @@ mod tests {
 
         assert_eq!(perpetual_traders(&subscribed, true), vec!["0xtrader".to_string()]);
         assert_eq!(perpetual_traders(&subscribed, false), Vec::<String>::new());
+    }
+
+    #[test]
+    fn test_nft_owners() {
+        let owner = DeviceSubscription::mock("0xowner");
+        let sender = DeviceSubscription::mock("0xsender");
+        let nft = Transaction::mock_with_params(AssetId::from_chain(Chain::Ethereum), TransactionType::TransferNFT, BigUint::from(1u32));
+        let transfer = Transaction::mock();
+
+        assert_eq!(nft_owners(&[(&owner, &nft), (&owner, &nft), (&sender, &transfer)]), vec!["0xowner".to_string()]);
+    }
+
+    #[test]
+    fn test_wallet_events() {
+        let native = AssetId::from_chain(Chain::Ethereum);
+        let token = AssetId::from_token(Chain::Ethereum, "0xdAC17F958D2ee523a2206206994597C13D831ec7");
+        let transaction = Transaction {
+            fee_asset_id: native.clone(),
+            ..Transaction::mock_with_params(token.clone(), TransactionType::Transfer, BigUint::from(1u32))
+        };
+        let subscription = DeviceSubscription::mock("0xfrom");
+
+        let events = StoreTransactionsConsumer::wallet_events(std::slice::from_ref(&subscription), &[(&subscription, &transaction)], &[&transaction]);
+
+        let asset_ids = events
+            .iter()
+            .flat_map(|payload| match &payload.event {
+                WalletStreamEvent::Transactions { asset_ids, .. } => asset_ids.clone(),
+                _ => vec![],
+            })
+            .collect::<HashSet<_>>();
+
+        assert_eq!(events.len(), 1);
+        assert_eq!(asset_ids, HashSet::from([token, native]));
     }
 }

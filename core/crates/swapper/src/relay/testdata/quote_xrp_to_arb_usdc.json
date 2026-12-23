@@ -6,129 +6,19 @@
       "action": "Confirm transaction in your wallet",
       "description": "Depositing funds to the relayer to execute the swap for USDC",
       "kind": "transaction",
-      "items": [
-        {
-          "status": "incomplete",
-          "data": {
-            "to": "rJBdWA9p5KwBoqSQTyMdg3UHLsJVzGVu5m",
-            "currency": "xrp",
-            "amount": "10000000",
-            "memo": "0xa1b3ef6f9a2b6d7c3979b4b7b64efd3a6b54a167aa2d0ee0bc1ab9891bc651c9"
-          },
-          "check": {
-            "endpoint": "/intents/status/v3?requestId=0x1794704012423526ff040fee4c6fb835df6878d7e3b6b3b57172d8aa8da242d0",
-            "method": "GET"
-          }
-        }
-      ],
-      "requestId": "0x1794704012423526ff040fee4c6fb835df6878d7e3b6b3b57172d8aa8da242d0",
-      "depositAddress": ""
+      "status": "incomplete",
+      "data": {
+        "to": "rJBdWA9p5KwBoqSQTyMdg3UHLsJVzGVu5m",
+        "currency": "xrp",
+        "amount": "10000000",
+        "memo": "0xa1b3ef6f9a2b6d7c3979b4b7b64efd3a6b54a167aa2d0ee0bc1ab9891bc651c9"
+      },
+      "check": {
+        "endpoint": "/intents/status/v3?requestId=0x1794704012423526ff040fee4c6fb835df6878d7e3b6b3b57172d8aa8da242d0",
+        "method": "GET"
+      }
     }
   ],
-  "fees": {
-    "gas": {
-      "currency": {
-        "chainId": 537724,
-        "address": "xrp",
-        "symbol": "XRP",
-        "name": "XRP",
-        "decimals": 6,
-        "metadata": {
-          "logoURI": "https://assets.relay.link/icons/currencies/xrp.png",
-          "verified": true
-        }
-      },
-      "amount": "0",
-      "amountFormatted": "0.0",
-      "amountUsd": "0",
-      "minimumAmount": "0"
-    },
-    "relayer": {
-      "currency": {
-        "chainId": 537724,
-        "address": "xrp",
-        "symbol": "XRP",
-        "name": "XRP",
-        "decimals": 6,
-        "metadata": {
-          "logoURI": "https://assets.relay.link/icons/currencies/xrp.png",
-          "verified": true
-        }
-      },
-      "amount": "43029",
-      "amountFormatted": "0.043029",
-      "amountUsd": "0.039590",
-      "minimumAmount": "43029"
-    },
-    "relayerGas": {
-      "currency": {
-        "chainId": 537724,
-        "address": "xrp",
-        "symbol": "XRP",
-        "name": "XRP",
-        "decimals": 6,
-        "metadata": {
-          "logoURI": "https://assets.relay.link/icons/currencies/xrp.png",
-          "verified": true
-        }
-      },
-      "amount": "2304",
-      "amountFormatted": "0.002304",
-      "amountUsd": "0.002120",
-      "minimumAmount": "2304"
-    },
-    "relayerService": {
-      "currency": {
-        "chainId": 537724,
-        "address": "xrp",
-        "symbol": "XRP",
-        "name": "XRP",
-        "decimals": 6,
-        "metadata": {
-          "logoURI": "https://assets.relay.link/icons/currencies/xrp.png",
-          "verified": true
-        }
-      },
-      "amount": "40725",
-      "amountFormatted": "0.040725",
-      "amountUsd": "0.037470",
-      "minimumAmount": "40725"
-    },
-    "app": {
-      "currency": {
-        "chainId": 537724,
-        "address": "xrp",
-        "symbol": "XRP",
-        "name": "XRP",
-        "decimals": 6,
-        "metadata": {
-          "logoURI": "https://assets.relay.link/icons/currencies/xrp.png",
-          "verified": true
-        }
-      },
-      "amount": "0",
-      "amountFormatted": "0.0",
-      "amountUsd": "0",
-      "minimumAmount": "0"
-    },
-    "subsidized": {
-      "currency": {
-        "chainId": 537724,
-        "address": "xrp",
-        "symbol": "XRP",
-        "name": "XRP",
-        "decimals": 6,
-        "metadata": {
-          "logoURI": "https://assets.relay.link/icons/currencies/xrp.png",
-          "verified": true
-        }
-      },
-      "amount": "0",
-      "amountFormatted": "0.0",
-      "amountUsd": "0",
-      "minimumAmount": "0"
-    }
-  },
   "details": {
     "operation": "swap",
     "sender": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
@@ -191,23 +81,6 @@
     "swapImpact": {
       "usd": "-0.003168",
       "percent": "-0.03"
-    },
-    "expandedPriceImpact": {
-      "swap": {
-        "usd": "-0.015119"
-      },
-      "execution": {
-        "usd": "-0.02212"
-      },
-      "relay": {
-        "usd": "-0.00552"
-      },
-      "app": {
-        "usd": "0"
-      },
-      "sponsored": {
-        "usd": "0"
-      }
     },
     "rate": "0.9160294999999999",
     "slippageTolerance": {

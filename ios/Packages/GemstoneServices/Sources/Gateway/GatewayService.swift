@@ -12,12 +12,14 @@ public actor GatewayService: Sendable {
         nodes: GemNodeService,
         preferences: any GemPreferencesStore,
         securePreferences: any GemSecureStore,
+        assetStore: any GemAssetStore,
     ) {
         gateway = GemGateway(
             provider: provider,
             nodes: nodes,
             preferences: preferences,
             securePreferences: securePreferences,
+            assetStore: assetStore,
         )
     }
 

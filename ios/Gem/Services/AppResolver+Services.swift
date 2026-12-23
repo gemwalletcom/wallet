@@ -3,7 +3,6 @@
 import AppService
 import ConnectionStatusService
 import Foundation
-import protocol Gemstone.GemAppStartServiceProtocol
 import protocol Gemstone.GemAppUpdateServiceProtocol
 import protocol Gemstone.GemDeviceServiceProtocol
 import protocol Gemstone.GemNotificationsServiceProtocol
@@ -31,7 +30,6 @@ extension AppResolver {
         let appUpdateService: any GemAppUpdateServiceProtocol
         let rateService: RateService
         let onstartService: OnstartService
-        let appStartService: any GemAppStartServiceProtocol
         let notificationsService: any GemNotificationsServiceProtocol
         let walletConnectorPresenter: WalletConnectorPresenter
         let toastPresenter: ToastPresenter

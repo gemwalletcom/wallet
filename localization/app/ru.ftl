@@ -131,6 +131,8 @@ buy_title = Купить %@
 buy_providers_title = Провайдеры
 buy_rate = Курс
 buy_no_results = Нет доступных котировок
+buy_no_quotes_description = Ни один провайдер не дал котировку на эту сумму. Попробуйте другую сумму или актив.
+buy_region_unavailable_description = Эта функция недоступна в вашем регионе.
 
 # Transfer
 
@@ -613,6 +615,7 @@ info_perpetual_liquidation_price_description = Цена ликвидации —
 info_perpetual_open_interest_title = Открытый интерес
 info_perpetual_open_interest_description = Открытый интерес представляет собой общую стоимость всех непогашенных бессрочных контрактов, расчеты по которым еще не произведены. Он дает представление о рыночной активности и ликвидности.
 info_no_quote_description = Невозможно вернуть котировку для выбранной пары токенов, возможно, из-за низкой суммы, отсутствия ликвидности или технических ограничений.
+info_fiat_no_quotes_description = Ни один провайдер не смог предложить котировку для этого актива и суммы. У каждого провайдера свои лимиты по активу, сумме, стране и способу оплаты. Попробуйте другую сумму или актив либо загляните позже.
 info_stake_reserved_title = Зарезервировано для комиссии сети
 info_stake_reserved_description = Небольшая сумма остается в вашем кошельке для покрытия комиссий за такие операции, как отмена стейкинга или получение вознаграждений.
 info_stake_apr_description = Годовая процентная ставка (APR) — это годовая ставка вознаграждения за стейкинг вашей криптовалюты.
@@ -797,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Это даёт пол
 simulation_warning_externally_owned_spender_description = Это разрешение позволяет обычному адресу кошелька (EOA) использовать ваши активы. Подтверждайте только если доверяете этому адресу.
 simulation_warning_nft_collection_approval_title = Запрошен полный доступ к коллекции NFT.
 simulation_warning_unlimited_token_approval_title = Неограниченное одобрение токена
+simulation_warning_account_control_change_title = Смена контроля над аккаунтом
+simulation_warning_account_control_change_description = Эта транзакция меняет того, кто может контролировать ваш аккаунт, поэтому её нельзя подтвердить.
 
 # Application
 

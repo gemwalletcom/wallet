@@ -59,7 +59,8 @@ This is a crypto wallet. Treat security-sensitive changes as high risk by defaul
 - Never log, print, persist, snapshot, or expose secret material unless the feature explicitly requires secure handling and existing patterns already support it
 - Preserve transaction integrity: amounts, addresses, chain IDs, signatures, simulation data, and confirmation flows must stay explicit and verifiable
 - Prefer existing secure-storage and auth layers over inventing new persistence or authentication paths
+- This repository is public, and what is published to it stays readable after it is edited or deleted. Publish only what anyone may read: never secret material, a real user's data, support or internal context, or private infrastructure, in code, fixtures, docs, commits, PRs, comments, issues, images or artifacts
 
 ## Task Completion
 
-Follow [Task Workflow](skills/task-workflow.md#4-verify-the-actual-result) for verification, both cleanup rounds, and handoff; [Quality Checks](skills/quality-checks.md) defines the required commands. Review wallet-critical changes with [Security](skills/security.md#review-checklist).
+Follow [Task Workflow](skills/task-workflow.md#4-verify-the-actual-result) for verification, both cleanup rounds, and handoff; [Quality Checks](skills/quality-checks.md) defines the required commands. Review wallet-critical changes with [Security](skills/security.md#review-checklist). A pull request shows an architecture or data-flow change as a before and after Mermaid diagram in its body.

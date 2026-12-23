@@ -33,8 +33,20 @@ mod tests {
                 ..published.clone()
             }
         ));
-        assert!(needs_sync(&published, &Device { locale: DeviceLocale::DE, ..published.clone() }));
-        assert!(needs_sync(&published, &Device { currency: Currency::EUR, ..published.clone() }));
+        assert!(needs_sync(
+            &published,
+            &Device {
+                locale: DeviceLocale::DE,
+                ..published.clone()
+            }
+        ));
+        assert!(needs_sync(
+            &published,
+            &Device {
+                currency: Currency::EUR,
+                ..published.clone()
+            }
+        ));
         assert!(needs_sync(&published, &Device { is_push_enabled: false, ..published.clone() }));
         assert!(needs_sync(
             &published,
@@ -43,8 +55,20 @@ mod tests {
                 ..published.clone()
             }
         ));
-        assert!(needs_sync(&published, &Device { subscriptions_version: 2, ..published.clone() }));
-        assert!(!needs_sync(&published, &Device { version: "2.0.0".into(), ..published.clone() }));
+        assert!(needs_sync(
+            &published,
+            &Device {
+                subscriptions_version: 2,
+                ..published.clone()
+            }
+        ));
+        assert!(!needs_sync(
+            &published,
+            &Device {
+                version: "2.0.0".into(),
+                ..published.clone()
+            }
+        ));
         assert!(!needs_sync(&published, &Device { model: "Other".into(), ..published.clone() }));
         assert!(!needs_sync(&published, &Device { os: "iOS 18.0".into(), ..published.clone() }));
     }

@@ -12,6 +12,7 @@
           "amount": "2000000000"
         },
         "dex_outgoing_transfer": {
+          "destination": "0:741A744C33B4488AC4428248422BB32761A66E6D9BFAE19BD56BB8E033A65450",
           "amount": "3143543788764"
         }
       }

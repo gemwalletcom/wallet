@@ -1,4 +1,4 @@
-use super::signer_mock::{TEST_EVM_RECIPIENT, TEST_EVM_SENDER, TEST_OSMOSIS_SENDER, TEST_POLKADOT_SENDER, TEST_TRON_SENDER};
+use super::signer_mock::{TEST_ED25519_PUBLIC_KEY, TEST_EVM_RECIPIENT, TEST_EVM_SENDER, TEST_OSMOSIS_SENDER, TEST_POLKADOT_SENDER, TEST_TRON_SENDER};
 use crate::{
     Asset, AssetId, AssetType, Chain, GasPriceType, SignerInput, TransactionFee, TransactionInputType, TransactionLoadInput, TransactionLoadMetadata, TransferDataExtra, TransferDataOutputAction, TransferDataOutputType, UTXO,
     asset_constants::NEAR_USDT_ASSET_ID,
@@ -12,6 +12,7 @@ impl TransactionLoadInput {
         TransactionLoadInput {
             input_type: TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Sui) },
             sender_address: "0x1234567890abcdef1234567890abcdef12345678".to_string(),
+            sender_public_key: None,
             destination_address: "0xabcdef1234567890abcdef1234567890abcdef12".to_string(),
             value: BigUint::from(1000000000u64),
             gas_price: GasPriceType::regular(BigInt::from(1000u64)),
@@ -27,6 +28,7 @@ impl TransactionLoadInput {
                 asset: Asset::mock_with_params(Chain::Aptos, Some(token_id.to_string()), "USD Coin".to_string(), "USDC".to_string(), 6, AssetType::TOKEN),
             },
             sender_address: "0x1".to_string(),
+            sender_public_key: Some(TEST_ED25519_PUBLIC_KEY.to_string()),
             destination_address: "0x2".to_string(),
             value: BigUint::from(1u64),
             gas_price: GasPriceType::regular(BigInt::from(1u64)),
@@ -40,6 +42,7 @@ impl TransactionLoadInput {
         TransactionLoadInput {
             input_type,
             sender_address: "0x1234567890abcdef1234567890abcdef12345678".to_string(),
+            sender_public_key: None,
             destination_address: "0xabcdef1234567890abcdef1234567890abcdef12".to_string(),
             value: BigUint::from(1000000000u64),
             gas_price: GasPriceType::regular(BigInt::from(1000u64)),
@@ -66,6 +69,7 @@ impl TransactionLoadInput {
         TransactionLoadInput {
             input_type,
             sender_address: TEST_EVM_SENDER.to_string(),
+            sender_public_key: None,
             destination_address: TEST_EVM_RECIPIENT.to_string(),
             value: value.parse().unwrap(),
             gas_price: GasPriceType::eip1559(20_000_000_000u64, 1_000_000_000u64),
@@ -90,6 +94,7 @@ impl SignerInput {
             TransactionLoadInput {
                 input_type,
                 sender_address: sender.to_string(),
+                sender_public_key: None,
                 destination_address: destination.to_string(),
                 value: value.parse().unwrap(),
                 gas_price: GasPriceType::regular(0),
@@ -111,6 +116,7 @@ impl SignerInput {
             TransactionLoadInput {
                 input_type,
                 sender_address: TEST_OSMOSIS_SENDER.to_string(),
+                sender_public_key: None,
                 destination_address: destination.to_string(),
                 value: BigUint::from(10u64),
                 gas_price: GasPriceType::regular(fee_amount.clone()),
@@ -127,6 +133,7 @@ impl SignerInput {
             TransactionLoadInput {
                 input_type,
                 sender_address: "UQBY1cVPu4SIr36q0M3HWcqPb_efyVVRBsEzmwN-wKQDR6zg".to_string(),
+                sender_public_key: None,
                 destination_address: "UQBY1cVPu4SIr36q0M3HWcqPb_efyVVRBsEzmwN-wKQDR6zg".to_string(),
                 value: BigUint::from(10000u64),
                 gas_price: GasPriceType::regular(0),
@@ -171,6 +178,7 @@ impl TransactionLoadInput {
         TransactionLoadInput {
             input_type: TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Near) },
             sender_address: sender.into(),
+            sender_public_key: None,
             destination_address: destination.into(),
             value: value.parse().unwrap(),
             gas_price: GasPriceType::regular(0),
@@ -184,6 +192,7 @@ impl TransactionLoadInput {
         TransactionLoadInput {
             input_type: TransactionInputType::Transfer { asset: Asset::mock_sol() },
             sender_address: String::new(),
+            sender_public_key: None,
             destination_address: String::new(),
             value: BigUint::from(0u64),
             gas_price: GasPriceType::regular(0),
@@ -197,6 +206,7 @@ impl TransactionLoadInput {
         TransactionLoadInput {
             input_type: TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Polkadot) },
             sender_address: TEST_POLKADOT_SENDER.to_string(),
+            sender_public_key: None,
             destination_address: TEST_POLKADOT_SENDER.to_string(),
             value: BigUint::from(10000u64),
             gas_price: GasPriceType::regular(10),
@@ -218,6 +228,7 @@ impl TransactionLoadInput {
         TransactionLoadInput {
             input_type: TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Cardano) },
             sender_address: sender.to_string(),
+            sender_public_key: None,
             destination_address: "addr1q92cmkgzv9h4e5q7mnrzsuxtgayvg4qr7y3gyx97ukmz3dfx7r9fu73vqn25377ke6r0xk97zw07dqr9y5myxlgadl2s0dgke5".to_string(),
             value: value.parse().unwrap(),
             gas_price: GasPriceType::regular(0),
@@ -264,6 +275,7 @@ impl TransactionLoadInput {
         TransactionLoadInput {
             input_type,
             sender_address: "test".into(),
+            sender_public_key: None,
             destination_address: "test".into(),
             value: BigUint::from(0u64),
             gas_price: GasPriceType::regular(0),

@@ -210,7 +210,10 @@ mod tests {
         let preferences = Arc::new(GemPreferencesService::new(Arc::new(MemoryPreferencesStore::default())));
         let session = Arc::new(GemWalletSessionService::mock(Arc::new(MemoryWalletStore::with_wallets(vec![Wallet::mock()])), None));
         let offline = GemDeviceService::mock(Arc::new(GemDeviceApiClient::mock(Arc::new(TestAlienProvider::with_status(500)))), session.clone(), preferences.clone());
-        let published = Device { version: "0.9".into(), ..block_on(offline.current_device()).unwrap() };
+        let published = Device {
+            version: "0.9".into(),
+            ..block_on(offline.current_device()).unwrap()
+        };
         let provider = Arc::new(TestAlienProvider::with_json_by_path(200, &[("/v1/devices", &serde_json::to_string(&published).unwrap())]));
         preferences.set_device_registered(true).unwrap();
         preferences.set_pushed_device(&published).unwrap();

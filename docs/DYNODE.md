@@ -11,10 +11,10 @@ cargo run -p dynode
 Configuration lives in [core/apps/dynode](../core/apps/dynode):
 
 - `config.yml`: listener address, port, and metrics prefix/source.
-- `chains.yml`: node inventory, monitoring, request settings, allowlists, and cache rules. Additional `chains*.yml` files load in filename order and override matching chains.
+- `chains.yml`: node inventory, monitoring, request settings, allowlists, cache rules, response fields, and forwarded headers. Additional `chains*.yml` files load in filename order and override matching chains.
 - `routes.yml`: provider services, endpoints, request settings, allowlists, and cache rules.
 
-Supply the family files you need. Chains and provider routes share the cache implementation but have separate `cache.memory.max` budgets. Keep `allowlist` and `cache` rules separate.
+Supply the family files you need. Chains and provider routes share the cache implementation but have separate `cache.memory.max` budgets. Keep `allowlist`, `cache` and `fields` rules separate. A key Dynode does not know under a chain type, or under one of its `chains`, stops it from starting, so a misspelled rule never goes unnoticed (`test_chain_types_reject_unknown_keys`).
 
 ## Routes
 
@@ -101,6 +101,24 @@ Swaps rely on Dynode only for lookups that do not price a quote, what a pool is 
 
 The production rules live in the infra repository's Dynode template.
 
+## Response fields
+
+A chain type's `fields` rules list the fields its successful responses keep. Dynode drops the rest before answering, so a wallet downloads only what Core reads, and node details in those replies, such as versions, host names and database sizes, never leave Dynode. A rule matches a request the way an [allowlist](#allowlist) rule does: a JSON-RPC `call`, or a `path` and `method`, with `params` the request must fit. A request may leave a listed key out, and `params: {}` matches a path sent with no query and no body. The chain type's rules are checked before its `chains.<chain>` rules, the first match applies, and a request no rule matches is answered unchanged.
+
+`keep` lists field paths: `.` steps into an object and `[]` into every item of a list, so `tokens[].name` keeps each token's name. A JSON-RPC rule keeps fields of `result`; `jsonrpc`, `id` and `error` always stay, and each call of a batch follows its own rule; a batch that repeats a call `id` is answered unchanged. Kept values are copied byte for byte, so large numbers and their formatting never change.
+
+A response is answered unchanged when:
+
+- its status is not 2xx, or its body carries an error Dynode recognizes (`error`, `error.message` or `message`), such as a 404 or an `{"error": ...}` body
+- its body is not JSON
+- an object has none of the kept fields, such as an `{"Error": ...}` body, or a value has another shape than the path expects, such as `null` where an object is kept; that value stays whole
+
+A rule must keep every field that any wallet version still calling Dynode decodes: a missing required field fails the whole response, and a missing optional field silently reads as empty. The rules live in the deployment's chains config, not in this repository (`test_proxy_request_keeps_fields_of_successful_responses`).
+
+## Forwarded headers
+
+`headers.forward` lists the request headers Dynode sends on to a node and the response headers it sends back; it drops the rest. A chain type's `headers.forward`, or one under `chains.<chain>`, adds headers for those chains only, so a header that only one network's nodes read never reaches the others (`test_proxy_request_forwards_chain_headers`).
+
 ## Transaction broadcast metrics
 
 `dynode_transaction_broadcasts_total` counts completed recognized broadcast requests once, after Dynode retries. Labels are `chain`, `source`, `group`, `service`, and `outcome` (`success` or `failure`). Success requires a 2xx response with a nonempty transaction identifier decoded by the chain's existing broadcast provider; it measures RPC acceptance, not on-chain confirmation. Failure includes HTTP or proxy errors and rejected, malformed, or unsupported responses without a usable identifier. A failure does not prove the transaction was never submitted.
@@ -129,6 +147,56 @@ Dynode monitoring keeps one active RPC URL per chain and moves traffic between c
 - Switching is atomic: the selected URL is installed only if the active URL has not changed since the monitoring cycle started.
 - Request retries and monitoring are separate. Retries select an upstream for one request; monitoring changes the active URL shared by later requests.
 
+### Request retries
+
+Each request is retried on its own; requests sent alongside it are not resent. Three settings bound how long it waits:
+
+| Setting | What it does |
+| --- | --- |
+| `server.request.timeout` | Caps the whole request, every URL included |
+| `request.timeout` | Gives up on a URL that has not answered, counts a `timeout`, and moves to the next; it cuts off a hung URL, never a slow one |
+| `request.backup` | Sends a read to the next URL as well while the first keeps running ([backup requests](#backup-requests)) |
+
+```mermaid
+flowchart TD
+    Send["Send to the active URL"] --> Result{"Result"}
+    Result -->|"Transport error, or no answer within the chain's request.timeout"| Left{"URLs left within retry.attempts?"}
+    Result -->|Response| Match{"Matches retry.errors?"}
+    Match -->|No| Return["Return it, however slow; counts as a success"]
+    Match -->|Yes| Left
+    Left -->|Yes| Next["Resend it alone to the next URL"] --> Result
+    Left -->|No| Fail["Return the last error"]
+```
+
+### Backup requests
+
+A config's `request.backup` sends each read to the next planned URL as well when the first has not answered within that time, and a chain or override sets its own to change it. The first success is returned: a 2xx answer with no JSON `error` and no gRPC error status. Any other answer from the next URL waits for the first one, and is returned only if that fails too. A request does this at most once, needs `retry` enabled, and the second read is one of its `retry.attempts`. Broadcasts, and batches holding one, are never sent twice; a write the broadcast classifier does not know is treated as a read, which a signed transaction's duplicate check makes harmless.
+
+```yaml
+request:
+  timeout: 15s
+  backup: 2s
+
+chains:
+  - chain: sui
+    request:
+      backup: 1s
+```
+
+```mermaid
+sequenceDiagram
+    participant Dynode
+    participant Active as Active URL
+    participant Next as Next URL
+    Dynode->>Active: Read
+    Note over Dynode: No answer within request.backup
+    Dynode->>Next: Same read, a retry with reason slow
+    Next-->>Dynode: Answer
+    Note over Dynode: Return it, cancel the active read, count it as slow
+```
+
+A read the active URL loses counts toward the [failure trigger](#failure-triggered-checks), whose switch then reads `slow_requests`. A scheduled check judges only the status request, so it can return to a URL that is slow only on reads.
+
 ### Failure-triggered checks
 
 Dynode also starts a monitoring cycle when the active URL reaches either configured threshold:
@@ -138,7 +206,7 @@ Dynode also starts a monitoring cycle when the active URL reaches either configu
 
 The failing requests are the evidence, so that cycle does not re-observe the active URL: it moves to the first other URL whose status is usable, and keeps the active URL only when none is.
 
-Transport errors always count. Responses count when any `retry.errors` rule matches. Each rule has an optional HTTP `status` and an optional `message` substring matched case-insensitively against JSON `error` or `error.message`. When both are configured, both must match; a message-only rule applies at any HTTP status. After status-only rules, a response matching a `retry.ignore` rule never counts: a contract writes its own revert text, so a revert reading "rate limit" is the contract's answer, not the node's. Empty rules and blank message patterns never match. Cache hits and fallback attempts do not count. The window also acts as the cooldown between triggered checks for the active URL.
+Transport errors always count, and so does a read its backup request answered first. Responses count when any `retry.errors` rule matches. Each rule has an optional HTTP `status` and an optional `message` substring matched case-insensitively against JSON `error` or `error.message`, read from `result` when its `status` is `error`, as XRP answers. When both are configured, both must match; a message-only rule applies at any HTTP status. After status-only rules, a response matching a `retry.ignore` rule never counts: a contract writes its own revert text, so a revert reading "rate limit" is the contract's answer, not the node's. Empty rules and blank message patterns never match. Cache hits and fallback attempts do not count. The window also acts as the cooldown between triggered checks for the active URL.
 
 ```yaml
 retry:
@@ -228,11 +296,11 @@ This matters for authenticated endpoints where `/v1/key` and `/v1/key/` can have
 
 Each observed URL publishes its last check success, sync state, latest and current block, check latency, and check timestamp. A cycle counter distinguishes `scheduled` checks from `failure_trigger` checks.
 
-Node-switch metrics use the same stable reasons as request retries: `status=<code>`, `timeout`, `connect_error`, `transport`, `response_body`, `response_decode`, `invalid_rpc_batch`, and the uncategorized fallback `request_error`. A switch made because live requests failed uses `request_failures`. Malformed non-2xx JSON-RPC responses retain their HTTP status in retry metrics; malformed 2xx responses use `response_decode` or `invalid_rpc_batch`. Parsing failures remain retryable, and retry limits and routing are unchanged.
+Node-switch metrics use the same stable reasons as request retries: `status=<code>`, `timeout`, `connect_error`, `transport`, `response_body`, `response_decode`, `invalid_rpc_batch`, and the uncategorized fallback `request_error`. A switch made because live requests failed uses `request_failures`, or `slow_requests` when the request that tripped it was a slow read, which retries record as `slow`. Upstream latency and request counts leave out cancelled slow reads; `slow` failovers count them. Malformed non-2xx JSON-RPC responses retain their HTTP status in retry metrics; malformed 2xx responses use `response_decode` or `invalid_rpc_batch`. Parsing failures remain retryable, and retry limits and routing are unchanged.
 
-`Upstream error` logs include the request ID, chain, remote hostname, HTTP method, RPC methods or HTTP path, stable reason, latency, and a safe error detail. Decode details contain only HTTP status, parser category, line, and column; batch details contain only HTTP status and a bounded validation reason. Transport details identify the transport or response-body stage. Raw exceptions, keyed upstream URLs, and response bodies are excluded. Monitoring error logs retain their bounded type (`upstream`, `request`, or `request_failures`) and provider message; raw provider errors are never Prometheus labels.
+`Upstream error` logs include the request ID, chain, remote hostname, HTTP method, RPC methods or HTTP path, stable reason, latency, and a safe error detail. Decode details contain only HTTP status, parser category, line, and column; batch details contain only HTTP status and a bounded validation reason. Transport details identify the transport or response-body stage. Raw exceptions, keyed upstream URLs, and response bodies are excluded. Monitoring error logs retain their bounded type (`upstream`, `request`, `request_failures` or `slow_requests`) and provider message; raw provider errors are never Prometheus labels.
 
-Each `Retry attempt` log records `original_host` (the first selected upstream), `failed_host` (the preceding failed upstream), `remote_host` (the selected fallback), the attempt number, and the preceding failure reason. Hosts come from the resolved endpoint after method/path overrides and exclude URL credentials, paths, and query strings; `unknown` means URL resolution did not yield a hostname. The fallback-host chart displays the original host and each failed-host → fallback-host transition, grouped by attempt and reason. It measures retry attempts per minute, not unique requests or successful recoveries. Older logs remain visible with missing host context marked `unknown`.
+Each `Retry attempt` log records `original_host` (the first selected upstream), `failed_host` (the preceding failed upstream, or for a backup request the slow one), `remote_host` (the selected fallback), the attempt number, and the preceding failure reason. Hosts come from the resolved endpoint after method/path overrides and exclude URL credentials, paths, and query strings; `unknown` means URL resolution did not yield a hostname. The fallback-host chart displays the original host and each failed-host → fallback-host transition, grouped by attempt and reason. It measures retry attempts per minute, not unique requests or successful recoveries. Older logs remain visible with missing host context marked `unknown`.
 
 ### Code map
 
@@ -242,5 +310,8 @@ Each `Retry attempt` log records `original_host` (the first selected upstream), 
 - [Node observer](../core/apps/dynode/src/monitoring/node_observer.rs): creates one chain-provider observation.
 - [Selection policy](../core/apps/dynode/src/monitoring/selection.rs): applies configured priority and recovery behavior.
 - [Telemetry](../core/apps/dynode/src/monitoring/telemetry.rs): records observations and switch outcomes.
-- [Node service](../core/apps/dynode/src/node_service.rs): routes requests through the active URL and handles per-request retries.
+- [Node service](../core/apps/dynode/src/node_service.rs): routes requests through the active URL and handles per-request retries and backup requests.
+- [Response fields](../core/apps/dynode/src/config/fields.rs): matches `fields` rules and keeps their fields in successful responses.
+- [Attempts](../core/apps/dynode/src/attempts.rs): runs a request's attempts and says when to send its backup request.
+- [Throttle](../core/apps/dynode/src/throttle.rs): paces a route's endpoints to its `rate`.
 - [URL construction](../core/crates/gem_client/src/query.rs): joins base endpoints and request paths.

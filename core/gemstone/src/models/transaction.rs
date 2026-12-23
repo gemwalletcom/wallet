@@ -7,6 +7,7 @@ use std::collections::HashMap;
 #[uniffi::remote(Enum)]
 pub enum FeeOption {
     TokenAccountCreation,
+    Reserve,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -41,7 +42,7 @@ pub fn fee_option_items(options: &HashMap<FeeOption, GemBigInt>, amount: impl Fn
             amount: amount(value),
         })
         .collect::<Vec<_>>();
-    items.sort_by(|left, right| left.option.as_ref().cmp(right.option.as_ref()));
+    items.sort_by(|left, right| (!left.option.adds_to_fee(), left.option.as_ref()).cmp(&(!right.option.adds_to_fee(), right.option.as_ref())));
     items
 }
 

@@ -4,7 +4,7 @@ use super::{
     constants::{FEE_TIERS, REFERRAL_FEE_BPS, SWAP_ENERGY_LIMIT},
 };
 use crate::{
-    QuoteDataInput, ProviderType, Quote, QuoteRequest, RpcClient, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData,
+    ProviderType, Quote, QuoteDataInput, QuoteRequest, RpcClient, SwapAmountMode, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData,
     alien::RpcProvider,
     approval::check_permit2_approvals_trc20,
     client_factory::create_tron_client,

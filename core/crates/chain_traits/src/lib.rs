@@ -15,10 +15,12 @@ use primitives::{
     SimulationResult, Transaction, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput, TransactionStateRequest, TransactionUpdate, UTXO,
 };
 
+mod asset_store;
 pub mod node_check;
 mod transaction_fee;
 pub mod transaction_parser;
 
+pub use asset_store::{AssetStore, InMemoryAssetStore};
 pub use transaction_fee::{TransactionFeeEstimate, TransactionFeeEstimates, TransactionFeeOperation};
 
 #[cfg(any(test, debug_assertions))]

@@ -42,7 +42,7 @@ struct PerpetualPositionRecord: Codable, TableRecord, FetchableRecord, Persistab
     var takeProfit: PerpetualTriggerOrder?
     var stopLoss: PerpetualTriggerOrder?
     var pnl: Double
-    var funding: Float?
+    var funding: Double?
     var updatedAt: Date = .init()
 
     // MARK: - Associations

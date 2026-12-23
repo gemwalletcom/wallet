@@ -3,7 +3,7 @@ pub mod store;
 #[cfg(test)]
 pub(crate) mod testkit;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use primitives::{AssetId, PerpetualAccountMode, WalletId};
 
@@ -24,20 +24,34 @@ enum WalletPreferenceKey {
     NotificationsTimestamp,
     CompleteInitialLoadAssets,
     CompleteInitialLoadTransactions,
+    CompleteInitialLoadNfts,
     CompleteInitialWalletConfiguration,
     PerpetualAccountMode,
+}
+
+#[uniffi::export(rust, foreign)]
+pub trait GemInitialLoadObserver: Send + Sync {
+    fn on_initial_load_changed(&self);
 }
 
 #[derive(uniffi::Object)]
 pub struct GemWalletPreferencesService {
     store: Arc<dyn GemWalletPreferencesStore>,
+    initial_load_observer: Mutex<Option<Arc<dyn GemInitialLoadObserver>>>,
 }
 
 #[uniffi::export]
 impl GemWalletPreferencesService {
     #[uniffi::constructor]
     pub fn new(store: Arc<dyn GemWalletPreferencesStore>) -> Self {
-        Self { store }
+        Self {
+            store,
+            initial_load_observer: Mutex::new(None),
+        }
+    }
+
+    pub fn set_initial_load_observer(&self, observer: Arc<dyn GemInitialLoadObserver>) {
+        *self.initial_load_observer.lock().unwrap() = Some(observer);
     }
 }
 
@@ -65,11 +79,15 @@ impl GemWalletPreferencesService {
     }
 
     pub fn delete_preferences(&self, wallet_id: WalletId) -> Result<(), GemServiceError> {
-        self.store.delete_preferences(wallet_id)
+        self.store.delete_preferences(wallet_id)?;
+        self.notify_initial_load();
+        Ok(())
     }
 
     pub fn set_assets_timestamp(&self, wallet_id: WalletId, timestamp: u64) -> Result<(), GemServiceError> {
-        self.set_value(wallet_id, WalletPreferenceKey::AssetsTimestamp.as_ref().to_string(), timestamp.to_string())
+        self.set_value(wallet_id, WalletPreferenceKey::AssetsTimestamp.as_ref().to_string(), timestamp.to_string())?;
+        self.notify_initial_load();
+        Ok(())
     }
 
     pub fn get_transactions_timestamp(&self, wallet_id: WalletId, asset_id: Option<AssetId>) -> u64 {
@@ -89,7 +107,9 @@ impl GemWalletPreferencesService {
     }
 
     pub fn set_initial_load_completed(&self, wallet_id: WalletId, step: GemDiscoveryStep) -> Result<(), GemServiceError> {
-        self.set_flag(wallet_id, initial_load_key(step))
+        self.set_flag(wallet_id, initial_load_key(step))?;
+        self.notify_initial_load();
+        Ok(())
     }
 
     pub fn is_wallet_configuration_completed(&self, wallet_id: WalletId) -> bool {
@@ -102,14 +122,22 @@ impl GemWalletPreferencesService {
 
     pub fn complete_initial_synchronization(&self, wallet_id: WalletId) -> Result<(), GemServiceError> {
         self.set_flag(wallet_id.clone(), WalletPreferenceKey::CompleteInitialWalletConfiguration)?;
-        for step in [GemDiscoveryStep::Assets, GemDiscoveryStep::Transactions] {
+        for step in [GemDiscoveryStep::Assets, GemDiscoveryStep::Transactions, GemDiscoveryStep::Nfts] {
             self.set_flag(wallet_id.clone(), initial_load_key(step))?;
         }
+        self.notify_initial_load();
         Ok(())
     }
 
     pub fn set_perpetual_account_mode(&self, wallet_id: WalletId, mode: PerpetualAccountMode) -> Result<(), GemServiceError> {
         self.set_value(wallet_id, WalletPreferenceKey::PerpetualAccountMode.as_ref().to_string(), mode.as_ref().to_string())
+    }
+
+    fn notify_initial_load(&self) {
+        let observer = self.initial_load_observer.lock().unwrap().clone();
+        if let Some(observer) = observer {
+            observer.on_initial_load_changed();
+        }
     }
 
     fn get_timestamp(&self, wallet_id: WalletId, key: WalletPreferenceKey) -> u64 {
@@ -147,6 +175,7 @@ fn initial_load_key(step: GemDiscoveryStep) -> WalletPreferenceKey {
     match step {
         GemDiscoveryStep::Assets => WalletPreferenceKey::CompleteInitialLoadAssets,
         GemDiscoveryStep::Transactions => WalletPreferenceKey::CompleteInitialLoadTransactions,
+        GemDiscoveryStep::Nfts => WalletPreferenceKey::CompleteInitialLoadNfts,
     }
 }
 
@@ -155,6 +184,33 @@ mod tests {
     use super::testkit::MemoryWalletPreferencesStore;
     use super::*;
     use primitives::Chain;
+
+    #[derive(Default)]
+    struct CountingObserver(std::sync::atomic::AtomicUsize);
+
+    impl GemInitialLoadObserver for CountingObserver {
+        fn on_initial_load_changed(&self) {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn test_the_observer_hears_every_write_the_initial_loading_row_reads() {
+        let service = GemWalletPreferencesService::new(Arc::new(MemoryWalletPreferencesStore::default()));
+        let observer = Arc::new(CountingObserver::default());
+        service.set_initial_load_observer(observer.clone());
+        let wallet_id = WalletId::Multicoin("0x1".into());
+        let count = || observer.0.load(std::sync::atomic::Ordering::SeqCst);
+
+        service.set_assets_timestamp(wallet_id.clone(), 1).unwrap();
+        service.set_initial_load_completed(wallet_id.clone(), GemDiscoveryStep::Assets).unwrap();
+        service.complete_initial_synchronization(wallet_id.clone()).unwrap();
+        service.delete_preferences(wallet_id.clone()).unwrap();
+        assert_eq!(count(), 4);
+
+        service.set_notifications_timestamp(wallet_id, 1).unwrap();
+        assert_eq!(count(), 4, "a write the loading row never reads stays silent");
+    }
 
     #[test]
     fn test_wallet_preferences_keys_and_clear() {
@@ -173,10 +229,10 @@ mod tests {
         assert_eq!(service.get_transactions_timestamp(wallet.clone(), Some(asset_id)), 42);
         assert_eq!(service.get_transactions_timestamp(wallet.clone(), None), 7);
 
-        let steps = [GemDiscoveryStep::Assets, GemDiscoveryStep::Transactions];
-        assert_eq!(steps.map(|step| service.is_initial_load_completed(wallet.clone(), step)), [false; 2]);
+        let steps = [GemDiscoveryStep::Assets, GemDiscoveryStep::Transactions, GemDiscoveryStep::Nfts];
+        assert_eq!(steps.map(|step| service.is_initial_load_completed(wallet.clone(), step)), [false; 3]);
         service.complete_initial_synchronization(wallet.clone()).unwrap();
-        assert_eq!(steps.map(|step| service.is_initial_load_completed(wallet.clone(), step)), [true; 2]);
+        assert_eq!(steps.map(|step| service.is_initial_load_completed(wallet.clone(), step)), [true; 3]);
         assert!(service.is_wallet_configuration_completed(wallet.clone()));
         assert!(!service.is_wallet_configuration_completed(other.clone()));
 

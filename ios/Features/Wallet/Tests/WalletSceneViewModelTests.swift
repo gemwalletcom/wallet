@@ -1,7 +1,7 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
-import enum Gemstone.GemServiceError
 import GemstonePrimitivesTestKit
+import GemstoneServices
 import GemstoneServicesTestKit
 import Observation
 import Primitives
@@ -34,39 +34,21 @@ struct WalletSceneViewModelTests {
         #expect(model.walletRow.name == "Renamed")
     }
 
-    @Test
-    func aFailedDiscoveryKeepsTheLoadingRowUntilALaterRefreshCompletesIt() async {
+    @Test(.timeLimit(.minutes(1)))
+    func theLoadingRowEndsWhenCoreReportsTheFirstLoad() async {
         let service = GemWalletHomeServiceMock()
         service.showsLoading = true
-        service.refreshError = GemServiceError.Gateway(msg: "offline")
-        let model = WalletSceneViewModel.mock(service: service)
+        let walletPreferences = ObservableWalletPreferences.mock()
+        let model = WalletSceneViewModel.mock(service: service, observableWalletPreferences: walletPreferences)
 
-        await model.loadOnce()
         #expect(model.isLoadingAssets)
 
-        service.refreshError = nil
         service.showsLoading = false
-        await model.load()
-        #expect(model.isLoadingAssets == false)
-    }
-
-    @Test(.timeLimit(.minutes(1)))
-    func theWalletRefreshEndsWhileNftsAreStillLoading() async {
-        let service = GemWalletHomeServiceMock()
-        let (started, startedContinuation) = AsyncStream<Void>.makeStream()
-        let (gate, release) = AsyncStream<Void>.makeStream()
-        service.nftRefresh = {
-            startedContinuation.yield()
-            for await _ in gate {}
+        await withCheckedContinuation { changed in
+            withObservationTracking { _ = model.isLoadingAssets } onChange: { changed.resume() }
+            walletPreferences.reload()
         }
-        let model = WalletSceneViewModel.mock(service: service)
 
-        await model.loadOnce()
         #expect(model.isLoadingAssets == false)
-
-        for await _ in started {
-            break
-        }
-        release.finish()
     }
 }

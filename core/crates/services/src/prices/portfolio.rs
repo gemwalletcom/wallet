@@ -51,32 +51,31 @@ impl PortfolioClient {
     }
 
     fn build_portfolio(assets: Vec<ResolvedAsset>, chart_data: BTreeMap<i64, f64>) -> PortfolioAssets {
-        let values: Vec<ChartValue> = chart_data.into_iter().map(|(ts, value)| ChartValue { timestamp: ts as i32, value: value as f32 }).collect();
+        let values: Vec<ChartValue> = chart_data.into_iter().map(|(ts, value)| ChartValue { timestamp: ts as i32, value }).collect();
 
         let cmp = |a: &&ChartValue, b: &&ChartValue| a.value.partial_cmp(&b.value).unwrap_or(Ordering::Equal);
         let all_time_high = values.iter().max_by(cmp).cloned();
         let all_time_low = values.iter().min_by(cmp).cloned();
 
         let total_value: f64 = assets.iter().map(|r| r.current_value).sum();
-        let total_value_f32 = total_value as f32;
 
         let to_percentage = |cv: &ChartValue| ChartValuePercentage {
             date: DateTime::from_timestamp(cv.timestamp as i64),
             value: cv.value,
-            percentage: PriceChangeCalculator::percentage(cv.value as f64, total_value) as f32,
+            percentage: PriceChangeCalculator::percentage(cv.value, total_value),
         };
 
         let allocation: Vec<PortfolioAllocation> = assets
             .into_iter()
             .map(|r| PortfolioAllocation {
                 asset_id: r.asset.asset_id,
-                value: r.current_value as f32,
-                percentage: if total_value > 0.0 { (r.current_value / total_value) as f32 } else { 0.0 },
+                value: r.current_value,
+                percentage: if total_value > 0.0 { r.current_value / total_value } else { 0.0 },
             })
             .collect();
 
         PortfolioAssets {
-            total_value: total_value_f32,
+            total_value,
             values,
             all_time_high: all_time_high.as_ref().map(to_percentage),
             all_time_low: all_time_low.as_ref().map(to_percentage),
@@ -149,7 +148,11 @@ mod tests {
 
         let portfolio = client.get_portfolio_charts(assets, ChartPeriod::Day).await.unwrap();
 
-        assert_eq!(portfolio.all_time_high.unwrap().percentage, -16.666666, "a $100 portfolio below its $120 high is down, as an asset's all-time high reads");
+        assert_eq!(
+            portfolio.all_time_high.unwrap().percentage,
+            -16.666666666666664,
+            "a $100 portfolio below its $120 high is down, as an asset's all-time high reads"
+        );
         assert_eq!(portfolio.all_time_low.unwrap().percentage, 25.0);
     }
 }

@@ -1,6 +1,8 @@
 mod broadcast_providers;
 mod chain_providers;
 mod provider_config;
+#[cfg(any(test, debug_assertions))]
+pub mod testkit;
 
 use std::{collections::HashMap, sync::Arc};
 

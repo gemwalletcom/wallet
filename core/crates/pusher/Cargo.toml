@@ -12,3 +12,4 @@ push_notification = { path = "../push_notification" }
 
 [dev-dependencies]
 primitives = { path = "../primitives" }
+tokio = { workspace = true, features = ["macros", "rt"] }

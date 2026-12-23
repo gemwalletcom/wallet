@@ -5,6 +5,9 @@ use std::collections::HashMap;
 use crate::{
     constants::{DEFAULT_GAS_LIMIT, DEFAULT_SWAP_GAS_LIMIT, STAKE_ACCOUNT_RENT, STATIC_BASE_FEE},
     models::{TokenAccountInfo, ValueResult, prioritization_fee::SolanaPrioritizationFee},
+    transaction::opens_and_closes,
+    try_decode_transaction,
+    wrapped_sol::wrapped_sol_account,
 };
 
 const PRIORITY_FEE_DIVISOR: i64 = 2;
@@ -18,6 +21,9 @@ pub fn calculate_transaction_fee(input_type: &TransactionInputType, gas_price_ty
     }
     if let TransactionInputType::Stake { stake_type: StakeType::Stake(_), .. } = input_type {
         options.insert(FeeOption::TokenAccountCreation, BigInt::from(STAKE_ACCOUNT_RENT));
+    }
+    if let Some(rent) = wrapped_sol_account_rent(input_type) {
+        options.insert(FeeOption::Reserve, BigInt::from(rent));
     }
     TransactionFee::new_gas_price_type(gas_price_type.clone(), gas_price_type.total_fee(), get_gas_limit(input_type), options, AssetId::from_chain(Chain::Solana))
 }
@@ -38,6 +44,12 @@ pub(crate) fn recipient_token<'a>(input_type: &'a TransactionInputType, token_pr
             }
         }
     }
+}
+
+fn wrapped_sol_account_rent(input_type: &TransactionInputType) -> Option<u64> {
+    let transaction = try_decode_transaction(&input_type.get_swap_data().ok()?.data.data)?;
+    let account = wrapped_sol_account(transaction.account_keys().first()?).ok()?;
+    opens_and_closes(&transaction, &account).then(|| SolanaTokenProgramId::Token.account_rent())
 }
 
 fn get_gas_limit(input_type: &TransactionInputType) -> BigInt {
@@ -117,9 +129,52 @@ pub fn calculate_fee_rates(input_type: &TransactionInputType, prioritization_fee
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        BLOCKHASH_SET_AT_SIGNING, Instruction, Pubkey,
+        associated_token::{create_associated_token_account_idempotent, create_associated_token_account_idempotent_with_address},
+        encode_v0_transaction,
+        instructions::program_ids::token_program,
+        wrapped_sol::{unwrap_instruction, wrap_instructions, wrapped_sol_mint},
+    };
     use primitives::swap::SwapData;
     use primitives::testkit::json_rpc::load_json_rpc_result;
     use primitives::{Asset, AssetId, AssetType, Chain, DelegationValidator, NFTAsset, StakeType, SwapProvider, asset_constants::SOLANA_USDC_ASSET_ID};
+
+    #[test]
+    fn test_wrapped_sol_account_rent() {
+        let owner = Pubkey::from_base58("Hozo7TadHq6PMMiGLGNvgk79Hvj5VTAM7Ny2bamQ2m8q").unwrap();
+        let swap = |instructions: Vec<Instruction>| TransactionInputType::Swap {
+            from_asset: Asset::mock_spl_token(),
+            to_asset: Asset::mock_spl_token_2022(),
+            swap_data: SwapData::mock_with_provider_data(SwapProvider::Jupiter, &encode_v0_transaction(owner, BLOCKHASH_SET_AT_SIGNING, &instructions, &[]).unwrap(), None),
+        };
+        let through_sol = swap(vec![
+            create_associated_token_account_idempotent_with_address(&owner, &wrapped_sol_account(&owner).unwrap(), &owner, &wrapped_sol_mint(), &token_program()),
+            unwrap_instruction(&owner).unwrap(),
+        ]);
+        let deposit = TransactionInputType::Swap {
+            from_asset: Asset::mock_spl_token(),
+            to_asset: Asset::from_chain(Chain::Ethereum),
+            swap_data: SwapData::mock_transfer(SwapProvider::NearIntents, "1", "1", "deposit"),
+        };
+
+        assert_eq!(wrapped_sol_account_rent(&through_sol), Some(754_475));
+        assert_eq!(wrapped_sol_account_rent(&swap([wrap_instructions(&owner, 1_000).unwrap(), vec![unwrap_instruction(&owner).unwrap()]].concat())), Some(754_475));
+        assert_eq!(wrapped_sol_account_rent(&swap(wrap_instructions(&owner, 1_000).unwrap())), None, "an account left open keeps its rent, so it is not held back");
+        assert_eq!(
+            wrapped_sol_account_rent(&swap(vec![unwrap_instruction(&owner).unwrap()])),
+            None,
+            "closing an account the wallet already holds needs nothing held"
+        );
+        assert_eq!(
+            wrapped_sol_account_rent(&swap(vec![create_associated_token_account_idempotent(&owner, &owner, &Pubkey::new([3; 32]), &token_program()).unwrap()])),
+            None
+        );
+        assert_eq!(wrapped_sol_account_rent(&deposit), None);
+
+        let fee = calculate_transaction_fee(&through_sol, &GasPriceType::solana(5_000, 0, 0), Some("token account".to_string()), None);
+        assert_eq!(fee.reserve(), BigInt::from(754_475));
+    }
 
     #[test]
     fn test_map_token_account_address() {

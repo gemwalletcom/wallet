@@ -57,9 +57,8 @@ impl StreamProducer {
         })
     }
 
-    pub async fn from_connection(connection: &StreamConnection, max_queue_bytes: i64, shutdown: ShutdownReceiver) -> Result<Self, Box<dyn Error + Send + Sync>> {
+    pub async fn from_connection(connection: &StreamConnection, retry: Retry, max_queue_bytes: i64, shutdown: ShutdownReceiver) -> Result<Self, Box<dyn Error + Send + Sync>> {
         let channel = Self::configure_channel(connection.create_channel().await?).await?;
-        let retry = Retry::new(Duration::from_secs(1), Duration::from_secs(30));
         Ok(Self {
             url: connection.url().to_string(),
             connection_name: connection.name().to_string(),

@@ -1,5 +1,9 @@
+pub mod alerter;
 pub mod consumer;
+pub mod fiat;
+pub mod indexer;
 pub mod job;
+pub mod notifications;
 pub mod parser;
 pub mod transactions;
 

@@ -9,6 +9,7 @@ use primitives::{Chain, Wallet};
 
 pub use model::{GemAppStartFailure, GemAppStartStep};
 
+use crate::services::asset_discovery::GemAssetDiscoveryService;
 use crate::services::assets::GemAssetsService;
 use crate::services::balance::GemBalanceService;
 use crate::services::banner::GemBannerService;
@@ -16,6 +17,7 @@ use crate::services::config::GemConfigService;
 use crate::services::device::GemDeviceService;
 use crate::services::error::GemServiceError;
 use crate::services::failures::{StepFailure, record};
+use crate::services::nft::GemNftService;
 use crate::services::node::GemNodeService;
 use crate::services::support::GemSupportService;
 use crate::services::wallet::GemWalletService;
@@ -27,6 +29,8 @@ pub struct GemAppStartService {
     banners: Arc<GemBannerService>,
     assets: Arc<GemAssetsService>,
     balance: Arc<GemBalanceService>,
+    discovery: Arc<GemAssetDiscoveryService>,
+    nft: Arc<GemNftService>,
     wallet_configuration: Arc<GemWalletConfigurationService>,
     wallet: Arc<GemWalletService>,
     device: Arc<GemDeviceService>,
@@ -42,6 +46,8 @@ impl GemAppStartService {
         banners: Arc<GemBannerService>,
         assets: Arc<GemAssetsService>,
         balance: Arc<GemBalanceService>,
+        discovery: Arc<GemAssetDiscoveryService>,
+        nft: Arc<GemNftService>,
         wallet_configuration: Arc<GemWalletConfigurationService>,
         wallet: Arc<GemWalletService>,
         device: Arc<GemDeviceService>,
@@ -53,6 +59,8 @@ impl GemAppStartService {
             banners,
             assets,
             balance,
+            discovery,
+            nft,
             wallet_configuration,
             wallet,
             device,
@@ -97,6 +105,14 @@ impl GemAppStartService {
         record(&mut failures, GemAppStartStep::SyncWalletConfiguration, self.wallet_configuration.sync(&wallet)).await;
         failures
     }
+
+    pub async fn refresh_wallet(&self, wallet: Wallet) -> Vec<GemAppStartFailure> {
+        let (assets, nfts) = futures::join!(
+            recorded(GemAppStartStep::RefreshWallet, Box::pin(self.discovery.refresh(wallet.id.clone()))),
+            recorded(GemAppStartStep::RefreshNfts, self.nft.ensure_wallet(wallet.id)),
+        );
+        [assets, nfts].concat()
+    }
 }
 
 impl GemAppStartService {
@@ -133,6 +149,20 @@ mod tests {
     use super::*;
     use crate::services::node::rules::fallback_node;
     use crate::services::support::{GemSupportStore, rules::pending_message};
+
+    #[test]
+    fn test_the_wallet_refresh_loads_nfts_once() {
+        block_on(async {
+            let testkit = AppStartTestkit::new().await;
+
+            for _ in 0..2 {
+                let failures = testkit.service.refresh_wallet(testkit.first.clone()).await;
+                assert!(!failures.iter().any(|failure| failure.step == GemAppStartStep::RefreshNfts), "{failures:?}");
+            }
+
+            assert_eq!(testkit.provider.requested_paths().iter().filter(|path| path.contains("devices/nft-assets")).count(), 1);
+        })
+    }
 
     #[test]
     fn test_a_wallet_whose_keystore_cannot_be_read_does_not_stop_the_others() {

@@ -6,6 +6,7 @@ buildscript {
         "org.jdom:jdom2:2.0.6.1",
         "org.apache.commons:commons-lang3:3.22.0",
         "org.apache.httpcomponents:httpclient:4.5.14",
+        "androidx.navigationevent:navigationevent:1.2.0",
     )
     extra["patchedVersions"] = patchedVersions
     repositories {

@@ -3,13 +3,12 @@ use std::time::Duration;
 use primitives::currency::Currency;
 use primitives::{Asset, Device, FiatRate, Price, PriceAlert, PriceAlertDirection, PriceAlertType, PriceData};
 
-const DEFAULT_RANK: i32 = 1000;
-
 #[derive(Clone, Debug)]
 pub struct PriceAlertRules {
     pub notification_cooldown: Duration,
     pub price_change_threshold: f64,
     pub rank_divisor: f64,
+    pub default_rank: i32,
     pub milestones: Vec<f64>,
 }
 
@@ -71,7 +70,7 @@ impl PriceAlertRules {
     }
 
     fn change_threshold(&self, rank: i32) -> f64 {
-        let rank = if rank > 0 { rank } else { DEFAULT_RANK };
+        let rank = if rank > 0 { rank } else { self.default_rank };
         self.price_change_threshold * (1.0 + (rank as f64).ln() / self.rank_divisor)
     }
 

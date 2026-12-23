@@ -1,9 +1,11 @@
 use std::collections::HashMap;
+use std::time::Duration;
 
 use axum::Router;
 use primitives::Chain;
 use serde_json::json;
 use tokio::net::TcpListener;
+use tokio::time::sleep;
 
 use crate::config::{ChainConfig, Config, RoutesConfig, Url};
 use crate::jsonrpc_types::JsonRpcCall;
@@ -37,15 +39,24 @@ impl Server {
 }
 
 pub async fn spawn_node(tag: &'static str) -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("http://{}", listener.local_addr().unwrap());
-    let router = Router::new().fallback(move |body: String| async move {
+    spawn_slow_node(tag, Duration::ZERO).await
+}
+
+pub async fn spawn_slow_node(tag: &'static str, delay: Duration) -> String {
+    serve(Router::new().fallback(move |body: String| async move {
+        sleep(delay).await;
         let answer = |call: &JsonRpcCall, shape: &str| json!({ "jsonrpc": "2.0", "result": format!("{tag} {} {shape}", call.method), "id": call.id });
         match serde_json::from_str::<Vec<JsonRpcCall>>(&body) {
             Ok(calls) => serde_json::to_string(&calls.iter().map(|call| answer(call, "batch")).collect::<Vec<_>>()).unwrap(),
             Err(_) => answer(&serde_json::from_str(&body).unwrap(), "single").to_string(),
         }
-    });
+    }))
+    .await
+}
+
+pub async fn serve(router: Router) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, router).await });
     url
 }

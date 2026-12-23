@@ -3,24 +3,19 @@
     {
       "id": "deposit",
       "kind": "transaction",
-      "requestId": "0x1788486830d06cdab9b8b037b6e9431888b302209e4894af419ddcc5471a38de",
-      "items": [
-        {
-          "status": "incomplete",
-          "data": {
-            "messages": [
-              {
-                "from": "UQAzoUpalAaXnVm5MoiYWRZguLFzY0KxFjLv3MkRq5BXz3VV",
-                "to": "EQCrdGsDTqA2t6xRR4N6V4J705F7w_VQbUdHnofsh-8lVIPs",
-                "mode": 1,
-                "value": "5000000000",
-                "bounce": false,
-                "body": "te6cckEBAQEASAAAjAAAAAAweGVkMWE4ZWEwZDUxZTU0ZDAyZWJjNzY0MzAyNzgzMjYxYTNkNjU1MmZmYzI4ZTM2Mjk1OTIxYzM0NjVkZTRkMzQx7VsP"
-              }
-            ]
+      "status": "incomplete",
+      "data": {
+        "messages": [
+          {
+            "from": "UQAzoUpalAaXnVm5MoiYWRZguLFzY0KxFjLv3MkRq5BXz3VV",
+            "to": "EQCrdGsDTqA2t6xRR4N6V4J705F7w_VQbUdHnofsh-8lVIPs",
+            "mode": 1,
+            "value": "5000000000",
+            "bounce": false,
+            "body": "te6cckEBAQEASAAAjAAAAAAweGVkMWE4ZWEwZDUxZTU0ZDAyZWJjNzY0MzAyNzgzMjYxYTNkNjU1MmZmYzI4ZTM2Mjk1OTIxYzM0NjVkZTRkMzQx7VsP"
           }
-        }
-      ]
+        ]
+      }
     }
   ],
   "details": {
@@ -59,24 +54,5 @@
       "percent": "-0.17"
     },
     "timeEstimate": 2
-  },
-  "fees": {
-    "gas": {
-      "currency": {
-        "chainId": 224235520,
-        "address": "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c",
-        "symbol": "GRAM",
-        "name": "Gram",
-        "decimals": 9,
-        "metadata": {
-          "logoURI": "https://assets.relay.link/icons/currencies/ton.png",
-          "verified": true
-        }
-      },
-      "amount": "0",
-      "amountFormatted": "0.0",
-      "amountUsd": "0",
-      "minimumAmount": "0"
-    }
   }
 }

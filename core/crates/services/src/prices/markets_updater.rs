@@ -32,11 +32,11 @@ impl MarketsUpdater {
         let assets = self.markets_client.get_market_assets().await?;
 
         let markets = Markets {
-            market_cap: global.total_market_cap.usd as f32,
-            market_cap_change_percentage_24h: global.market_cap_change_percentage_24h_usd as f32,
+            market_cap: global.total_market_cap.usd,
+            market_cap_change_percentage_24h: global.market_cap_change_percentage_24h_usd,
             assets,
             dominance,
-            total_volume_24h: global.total_volume.usd as f32,
+            total_volume_24h: global.total_volume.usd,
         };
 
         self.markets_client.set_markets(markets).await?;
@@ -48,19 +48,19 @@ impl MarketsUpdater {
         vec![
             MarketDominance {
                 asset_id: Chain::Bitcoin.to_string(),
-                dominance: *global.market_cap_percentage.get("btc").unwrap_or(&0.0) as f32,
+                dominance: *global.market_cap_percentage.get("btc").unwrap_or(&0.0),
             },
             MarketDominance {
                 asset_id: Chain::Ethereum.to_string(),
-                dominance: *global.market_cap_percentage.get("eth").unwrap_or(&0.0) as f32,
+                dominance: *global.market_cap_percentage.get("eth").unwrap_or(&0.0),
             },
             MarketDominance {
                 asset_id: Chain::Solana.to_string(),
-                dominance: *global.market_cap_percentage.get("sol").unwrap_or(&0.0) as f32,
+                dominance: *global.market_cap_percentage.get("sol").unwrap_or(&0.0),
             },
             MarketDominance {
                 asset_id: Chain::SmartChain.to_string(),
-                dominance: *global.market_cap_percentage.get("bnb").unwrap_or(&0.0) as f32,
+                dominance: *global.market_cap_percentage.get("bnb").unwrap_or(&0.0),
             },
         ]
     }

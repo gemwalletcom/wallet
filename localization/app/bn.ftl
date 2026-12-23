@@ -131,6 +131,8 @@ buy_title = %@ কিনুন
 buy_providers_title = প্রদানকারী
 buy_rate = হার
 buy_no_results = কোনো উদ্ধৃতি উপলব্ধ নেই
+buy_no_quotes_description = এই পরিমাণের জন্য কোনো প্রোভাইডারের কোট নেই। অন্য পরিমাণ বা অ্যাসেট চেষ্টা করুন।
+buy_region_unavailable_description = এই বৈশিষ্ট্যটি আপনার অঞ্চলে উপলব্ধ নয়।
 
 # Transfer
 
@@ -613,6 +615,7 @@ info_perpetual_liquidation_price_description = লিকুইডেশন প�
 info_perpetual_open_interest_title = ওপেন ইন্টারেস্ট
 info_perpetual_open_interest_description = ওপেন ইন্টারেস্ট হলো এখনও নিষ্পত্তি না হওয়া সমস্ত পারপেচুয়াল চুক্তির মোট মূল্য। এটি বাজারের কার্যকলাপ এবং তারল্য সম্পর্কে ধারণা দেয়।
 info_no_quote_description = নির্বাচিত টোকেন জোড়ার জন্য একটি উদ্ধৃতি ফেরত দিতে অক্ষম, সম্ভবত কম পরিমাণ, তারল্যের অভাব, অথবা প্রযুক্তিগত সীমাবদ্ধতার কারণে।
+info_fiat_no_quotes_description = কোনো প্রোভাইডার এই অ্যাসেট ও পরিমাণের জন্য কোট দিতে পারেনি। প্রতিটি প্রোভাইডারের অ্যাসেট, পরিমাণ, দেশ ও পেমেন্ট পদ্ধতি অনুযায়ী নিজস্ব সীমা থাকে। অন্য পরিমাণ বা অ্যাসেট চেষ্টা করুন, অথবা পরে আবার দেখুন।
 info_stake_reserved_title = নেটওয়ার্ক ফি এর জন্য সংরক্ষিত
 info_stake_reserved_description = পুরষ্কার দাবি করা বা আনস্টেক করার মতো ক্রিয়াকলাপের ফি মেটাতে আপনার ওয়ালেটে অল্প পরিমাণ টাকা থেকে যায়।
 info_stake_apr_description = বার্ষিক শতাংশ হার (এপিআর) হল আপনার ক্রিপ্টোকারেন্সি স্টেক করার জন্য বার্ষিক পুরস্কারের হার।
@@ -797,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = এটি ব্যয
 simulation_warning_externally_owned_spender_description = এই অনুমোদন একটি সাধারণ ওয়ালেট ঠিকানাকে (EOA) আপনার সম্পদ ব্যবহার করতে দেয়। আপনি এই ঠিকানাকে বিশ্বাস করলেই নিশ্চিত করুন।
 simulation_warning_nft_collection_approval_title = সম্পূর্ণ NFT সংগ্রহের অ্যাক্সেসের অনুরোধ করা হয়েছে
 simulation_warning_unlimited_token_approval_title = সীমাহীন টোকেন অনুমোদন
+simulation_warning_account_control_change_title = অ্যাকাউন্টের নিয়ন্ত্রণ পরিবর্তন
+simulation_warning_account_control_change_description = এই লেনদেনটি আপনার অ্যাকাউন্ট কে নিয়ন্ত্রণ করতে পারে তা পরিবর্তন করে, তাই এটি নিশ্চিত করা যাবে না।
 
 # Application
 

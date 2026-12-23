@@ -124,7 +124,7 @@ class SwapViewModelTest {
         }
         every { unavailableTopic() } returns null
         every { slippageBps() } returns null
-        coEvery { suggestPair(any()) } returns null
+        coEvery { suggestPair(any(), any()) } returns null
         every { newSession() } answers { mockGemSwapSession() }
         every { getCurrency() } returns Currency.USD.toGem()
     }
@@ -199,7 +199,7 @@ class SwapViewModelTest {
         createViewModel(savedState)
         advanceUntilIdle()
 
-        coVerify(exactly = 0) { swapQuoteService.suggestPair(any()) }
+        coVerify(exactly = 0) { swapQuoteService.suggestPair(any(), any()) }
         assertEquals(solAsset.id.toIdentifier(), savedState.get<String?>(RouteArgument.FromAssetId.key))
         assertEquals(usdcAsset.id.toIdentifier(), savedState.get<String?>(RouteArgument.ToAssetId.key))
     }
@@ -208,11 +208,28 @@ class SwapViewModelTest {
     fun `init applies the suggested pair when the screen opens empty`() = runTest(testDispatcher) {
         val wallet = mockWallet(accounts = listOf(mockAccount(chain = solAsset.id.chain)))
         every { getSession() } returns MutableStateFlow(mockSession(wallet = wallet))
-        coEvery { swapQuoteService.suggestPair(null) } returns GemSwapPairSuggestion(
+        coEvery { swapQuoteService.suggestPair(null, null) } returns GemSwapPairSuggestion(
             payAssetId = solAsset.id.toIdentifier(),
             receiveAssetId = usdcAsset.id.toIdentifier(),
         )
         val savedState = SavedStateHandle()
+
+        createViewModel(savedState)
+        advanceUntilIdle()
+
+        assertEquals(solAsset.id.toIdentifier(), savedState.get<String?>(RouteArgument.FromAssetId.key))
+        assertEquals(usdcAsset.id.toIdentifier(), savedState.get<String?>(RouteArgument.ToAssetId.key))
+    }
+
+    @Test
+    fun `init asks for a pay asset when only the receive asset is named`() = runTest(testDispatcher) {
+        val wallet = mockWallet(accounts = listOf(mockAccount(chain = solAsset.id.chain)))
+        every { getSession() } returns MutableStateFlow(mockSession(wallet = wallet))
+        coEvery { swapQuoteService.suggestPair(null, usdcAsset.id.toIdentifier()) } returns GemSwapPairSuggestion(
+            payAssetId = solAsset.id.toIdentifier(),
+            receiveAssetId = usdcAsset.id.toIdentifier(),
+        )
+        val savedState = SavedStateHandle(mapOf(RouteArgument.ToAssetId.key to usdcAsset.id.toIdentifier()))
 
         createViewModel(savedState)
         advanceUntilIdle()

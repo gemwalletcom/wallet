@@ -10,8 +10,8 @@ use streamer::{StreamProducer, StreamProducerQueue};
 
 use super::repository::{PostgresRepository, Repository};
 use super::{
-    AssetsProviders, ChartClient, ChartsHistoryConfig, ChartsHistoryUpdater, ChartsUpdater, FetchPricesConsumer, FetchPricesMetadataConsumer, MarketsClient, MarketsUpdater, MissingPricesPublisher, ObservedPricesConfig,
-    ObservedPricesUpdater, PortfolioClient, PriceAlertClient, PriceClient, PricesCleanupUpdater, PricesUpdater, StorePricesConsumer,
+    AssetsProviders, ChartClient, ChartsHistoryConfig, ChartsHistoryUpdater, ChartsUpdater, FetchPricesConsumer, FetchPricesMetadataConsumer, FetchPricesMetadataConsumerConfig, MarketsClient, MarketsUpdater, MissingPricesPublisher,
+    ObservedPricesConfig, ObservedPricesUpdater, PortfolioClient, PriceAlertClient, PriceClient, PricesCleanupUpdater, PricesUpdater, StorePricesConsumer, StorePricesConsumerConfig,
 };
 use crate::{ConfigCacher, Services};
 
@@ -25,6 +25,7 @@ pub struct PriceJobs {
     coingecko: CoinGeckoClient,
     providers: AssetsProviders,
     enabled_providers: Vec<PriceProvider>,
+    update_batch_size: usize,
     assets_producer: Arc<dyn StreamProducerQueue>,
     prices_producer: Arc<dyn StreamProducerQueue>,
 }
@@ -43,11 +44,11 @@ impl PriceJobs {
     }
 
     pub fn assets_updater(&self, kind: PriceProvider) -> PricesUpdater {
-        PricesUpdater::new(self.provider(kind), self.repository.clone(), self.price_client.clone(), self.assets_producer.clone())
+        PricesUpdater::new(self.provider(kind), self.repository.clone(), self.price_client.clone(), self.assets_producer.clone(), self.update_batch_size)
     }
 
     pub fn prices_updater(&self, kind: PriceProvider) -> PricesUpdater {
-        PricesUpdater::new(self.provider(kind), self.repository.clone(), self.price_client.clone(), self.prices_producer.clone())
+        PricesUpdater::new(self.provider(kind), self.repository.clone(), self.price_client.clone(), self.prices_producer.clone(), self.update_batch_size)
     }
 
     pub async fn publish_assets_metadata(&self, kind: PriceProvider) -> Result<usize, Box<dyn Error + Send + Sync>> {
@@ -59,6 +60,7 @@ impl PriceJobs {
             max_assets: self.config.get_usize(ConfigKey::PriceObservedMaxAssets).await?,
             min_observers: self.config.get_usize(ConfigKey::PriceObservedMinObservers).await?,
             primary_price_max_age: self.config.get_duration(ConfigKey::PricePrimaryMaxAge).await?,
+            batch_size: self.update_batch_size,
         };
         ObservedPricesUpdater::new(self.cacher.clone(), self.repository.clone(), self.price_client.clone(), self.providers.clone(), self.prices_producer.clone(), observed_config)
             .update()
@@ -66,7 +68,7 @@ impl PriceJobs {
     }
 
     pub fn missing_prices_publisher(&self) -> MissingPricesPublisher {
-        MissingPricesPublisher::new(self.repository.clone(), self.prices_producer.clone())
+        MissingPricesPublisher::new(self.repository.clone(), self.config.clone(), self.prices_producer.clone())
     }
 
     pub fn cleanup_updater(&self, kind: PriceProvider) -> PricesCleanupUpdater {
@@ -152,13 +154,13 @@ impl Services {
         Ok(FetchPricesMetadataConsumer {
             repository: self.prices_repository(),
             cooldowns: self.cacher().await?,
-            config: self.config(),
             providers: self.price_providers(PriceProvider::all()),
+            config: FetchPricesMetadataConsumerConfig::read(&self.config()).await?,
         })
     }
 
     pub async fn store_prices_consumer(&self) -> Result<StorePricesConsumer, Box<dyn Error + Send + Sync>> {
-        Ok(StorePricesConsumer::new(self.prices(self.cacher().await?), self.config()))
+        Ok(StorePricesConsumer::new(self.prices(self.cacher().await?), StorePricesConsumerConfig::read(&self.config()).await?))
     }
 
     pub async fn price_jobs(&self, assets_producer: StreamProducer, prices_producer: StreamProducer) -> Result<PriceJobs, Box<dyn Error + Send + Sync>> {
@@ -174,6 +176,7 @@ impl Services {
             config: self.config(),
             cacher,
             enabled_providers,
+            update_batch_size: self.config().get_usize(ConfigKey::PriceUpdateBatchSize).await?,
             assets_producer: Arc::new(assets_producer),
             prices_producer: Arc::new(prices_producer),
         })

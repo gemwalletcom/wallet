@@ -113,6 +113,8 @@
   <string name="buy_providers_title">Poskytovatelé</string>
   <string name="buy_rate">Kurz</string>
   <string name="buy_no_results">Nejsou k dispozici žádné nabídky</string>
+  <string name="buy_no_quotes_description">Žádný poskytovatel nemá nabídku pro tuto částku. Zkuste jinou částku nebo aktivum.</string>
+  <string name="buy_region_unavailable_description">Tato funkce není ve vašem regionu k dispozici.</string>
   <string name="transfer_network_fee">Síťový poplatek</string>
   <string name="transfer_pay_with">Zaplatit pomocí</string>
   <string name="transfer_payment_title">Platba</string>
@@ -504,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">Otevřený úrok</string>
   <string name="info_perpetual_open_interest_description">Otevřený úrok představuje celkovou hodnotu všech nesplacených trvalých smluv, které nebyly vypořádány. Poskytuje pohled na tržní aktivitu a likviditu.</string>
   <string name="info_no_quote_description">Nelze vrátit cenovou nabídku pro vybraný pár tokenů, pravděpodobně z důvodu nízkého množství, nedostatku likvidity nebo technických omezení.</string>
+  <string name="info_fiat_no_quotes_description">Žádný poskytovatel nemohl nabídnout kurz pro toto aktivum a částku. Každý poskytovatel má vlastní limity podle aktiva, částky, země a platební metody. Zkuste jinou částku nebo aktivum, nebo to zkontrolujte později.</string>
   <string name="info_stake_reserved_title">Rezervováno pro síťový poplatek</string>
   <string name="info_stake_reserved_description">Malá částka vám zůstane v peněžence na pokrytí poplatků za operace, jako je zrušení stakingu nebo nárokování odměn.</string>
   <string name="info_stake_apr_description">Roční procentní sazba (RPSN) je roční odměna za staking vaší kryptoměny.</string>
@@ -639,6 +642,8 @@
   <string name="simulation_warning_externally_owned_spender_description">Toto schválení umožní běžné adrese peněženky (EOA) používat vaše aktiva. Potvrďte pouze tehdy, pokud této adrese důvěřujete.</string>
   <string name="simulation_warning_nft_collection_approval_title">Požadován plný přístup k NFT kolekci</string>
   <string name="simulation_warning_unlimited_token_approval_title">Neomezené schvalování tokenů</string>
+  <string name="simulation_warning_account_control_change_title">Změna kontroly nad účtem</string>
+  <string name="simulation_warning_account_control_change_description">Tato transakce mění, kdo může ovládat váš účet, proto ji nelze potvrdit.</string>
   <string name="application_name">Gem</string>
   <string name="rootcheck_security_alert">Bezpečnostní varování</string>
   <string name="rootcheck_jailbreak_body">Vaše zařízení je zřejmě jailbreaknuté. To může ohrozit vaši peněženku a prostředky.</string>

@@ -189,7 +189,10 @@ impl Pusher {
 
         let data = PushNotification::new_transaction(subscription.wallet_id.clone(), &transaction, subscription.device.platform, &subscription.device.version);
 
-        Ok(GorushNotification::from_device(subscription.device.clone(), message.title, message.message.unwrap_or_default(), data).into_iter().collect())
+        Ok(GorushNotification::from_device(subscription.device.clone(), message.title, message.message.unwrap_or_default(), data)
+            .map(|push| push.with_chain(chain))
+            .into_iter()
+            .collect())
     }
 }
 

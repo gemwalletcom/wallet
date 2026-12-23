@@ -11,3 +11,9 @@ pub struct Account {
     pub derivation_path: String,
     pub extended_public_key: Option<String>,
 }
+
+impl Account {
+    pub fn public_key(&self) -> Option<&str> {
+        self.extended_public_key.as_deref().filter(|key| !key.is_empty())
+    }
+}

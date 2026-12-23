@@ -1,6 +1,7 @@
-use gem_encoding::borsh::{BorshDeserialize, BorshSerialize, DecodeError, Reader};
+use gem_encoding::borsh::{BorshDeserialize, DecodeError, Reader};
 use gem_solana::{
     DEFAULT_SWAP_GAS_LIMIT, Instruction, Pubkey, SolanaDataSlice, SolanaProgramAccountsFilter,
+    instructions::swap::SwapAmounts,
     models::{Clock, TokenAccount},
 };
 
@@ -111,18 +112,6 @@ impl PoolSwap<'_> {
             amount_in: self.amount,
             minimum_out: self.minimum_out,
         }
-    }
-}
-
-pub(crate) struct SwapAmounts {
-    pub amount_in: u64,
-    pub minimum_out: u64,
-}
-
-impl BorshSerialize for SwapAmounts {
-    fn serialize(&self, writer: &mut Vec<u8>) {
-        self.amount_in.serialize(writer);
-        self.minimum_out.serialize(writer);
     }
 }
 

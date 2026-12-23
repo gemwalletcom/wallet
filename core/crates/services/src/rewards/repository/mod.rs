@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use primitives::rewards::{RedemptionResponse, RedemptionResult, RedemptionStatus, RewardRedemptionOption, RewardRedemptionType, RewardStatus};
-use primitives::{DateTime, NotificationRewardsMetadata, ReferralLeaderboard, RewardEvent, RewardEventType, Rewards, WalletId, WalletSource, WalletType};
+use primitives::{DateTime, NotificationRewardsMetadata, ReferralLeaderboard, RewardEvent, RewardEventType, RewardRedemption, Rewards, WalletId, WalletSource, WalletType};
 use rewards::{
     NewReferralVerification, ReferralError, ReferralUseFacts, ReferralValidationError, ReferredRewards, RewardsRedemptionError, RiskScoreConfig, RiskScoringInput, UsernameRules, UsernameValidationError, available_redemption_options,
     evaluate_risk, new_referral_verification, offers_redemptions, referral_verification_delay, validate_username, validate_username_available, validate_wallet_without_username,
@@ -80,6 +80,7 @@ pub(crate) trait Repository: Send + Sync {
     async fn get_usernames_with_status(&self, status: RewardStatus) -> Result<Vec<String>, DatabaseError>;
     async fn update_rewards_verified_if_eligible(&self, username: String, eligibility: RewardsEligibilityConfig) -> Result<Option<(i32, Vec<i32>)>, DatabaseError>;
     async fn get_redemption(&self, redemption_id: i32) -> Result<RedemptionRecord, DatabaseError>;
+    async fn get_redemptions(&self, wallet_id: i32) -> Result<Vec<RewardRedemption>, DatabaseError>;
     async fn update_redemption_processing(&self, redemption_id: i32) -> Result<RedemptionStart, DatabaseError>;
     async fn update_redemptions(&self, filters: Vec<RedemptionFilter>, updates: Vec<RedemptionUpdate>) -> Result<usize, DatabaseError>;
 }
@@ -228,7 +229,15 @@ impl Repository for PostgresRepository {
                     return Ok(Err(ReferralError::DuplicateAttempt));
                 }
 
-                let existing_signals = client.get_matching_risk_signals(&fingerprint, &signal_input.ip_address, &signal_input.ip_isp, &signal_input.device_model, signal_input.device_id, since)?;
+                let existing_signals = client.get_matching_risk_signals(
+                    &fingerprint,
+                    &signal_input.ip_address,
+                    &signal_input.ip_isp,
+                    &signal_input.device_model,
+                    signal_input.device_id,
+                    since,
+                    config.matching_signals_limit,
+                )?;
                 let device_model_ring_count = client.get_unique_referrers_count_for_device_model_pattern(&signal_input.device_model, signal_input.device_platform, &signal_input.device_locale, since)?;
                 let ip_abuser_count = client.get_disabled_users_count_by_ip(&signal_input.ip_address, since)?;
                 let cross_referrer_fingerprint_count = client.get_unique_referrers_count_for_fingerprint(&fingerprint, since)?;
@@ -396,6 +405,10 @@ impl Repository for PostgresRepository {
 
     async fn get_redemption(&self, redemption_id: i32) -> Result<RedemptionRecord, DatabaseError> {
         self.database.run(move |client| client.get_redemption(redemption_id)).await
+    }
+
+    async fn get_redemptions(&self, wallet_id: i32) -> Result<Vec<RewardRedemption>, DatabaseError> {
+        self.database.run(move |client| client.get_redemptions(wallet_id)).await
     }
 
     async fn update_redemption_processing(&self, redemption_id: i32) -> Result<RedemptionStart, DatabaseError> {

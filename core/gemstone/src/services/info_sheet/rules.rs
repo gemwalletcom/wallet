@@ -36,6 +36,7 @@ pub fn sheet(topic: &GemInfoTopic, platform: Platform) -> GemInfoSheet {
             Some(GemInfoAction::Buy { symbol: asset.symbol.clone() }),
         ),
         GemInfoTopic::NoQuote => info_sheet(GemInfoTitle::NoQuote, GemInfoDescription::NoQuote, GemInfoImage::Logo, learn_more(DocsUrl::NoQuotes)),
+        GemInfoTopic::FiatNoQuotes => info_sheet(GemInfoTitle::NoFiatQuotes, GemInfoDescription::FiatNoQuotes, GemInfoImage::Logo, learn_more(DocsUrl::FiatProviderUnavailable)),
         GemInfoTopic::PriceImpact => info_sheet(GemInfoTitle::PriceImpact, GemInfoDescription::PriceImpact, GemInfoImage::Logo, learn_more(DocsUrl::PriceImpact)),
         GemInfoTopic::Slippage => info_sheet(GemInfoTitle::Slippage, GemInfoDescription::Slippage, GemInfoImage::Logo, learn_more(DocsUrl::Slippage)),
         GemInfoTopic::OpenInterest => info_sheet(GemInfoTitle::OpenInterest, GemInfoDescription::OpenInterest, GemInfoImage::Logo, learn_more(DocsUrl::PerpetualsOpenInterest)),
@@ -142,7 +143,6 @@ mod tests {
     use super::*;
     use crate::models::custom_types::GemBigInt;
     use crate::services::balance::GemBalanceRequirement;
-    use crate::services::confirm::GemAcquireAssetFlow;
     use crate::services::confirm::error::GemConfirmError;
     use crate::services::confirm::rules::error_info;
     use crate::services::transactions::GemTransactionStateTone;
@@ -260,7 +260,7 @@ mod tests {
         });
 
         assert_eq!(sheet.title, GemInfoTitle::BalanceRequired { symbol: ethereum.symbol.clone() });
-        assert!(matches!(sheet.action, Some(GemInfoAction::Acquire { ref asset, ref acquire }) if *asset == ethereum && acquire.flow == GemAcquireAssetFlow::Fiat));
+        assert!(matches!(sheet.action, Some(GemInfoAction::Acquire { ref asset, ref acquire }) if *asset == ethereum && !acquire.options.is_empty()));
     }
 
     #[test]

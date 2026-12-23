@@ -333,8 +333,8 @@ fun mockChartDateValue(
 
 fun mockChartValuePercentage(
     date: SerializedDate = 0L,
-    value: Float = 0f,
-    percentage: Float = 0f,
+    value: Double = 0.0,
+    percentage: Double = 0.0,
 ) = ChartValuePercentage(
     date = date,
     value = value,
@@ -656,7 +656,7 @@ fun mockPerpetualPosition(
     takeProfit: PerpetualTriggerOrder? = null,
     stopLoss: PerpetualTriggerOrder? = null,
     pnl: Double = 0.0,
-    funding: Float? = null,
+    funding: Double? = null,
 ) = PerpetualPosition(
     id = id,
     perpetualId = perpetualId,
@@ -1581,12 +1581,14 @@ fun mockGemFiatOperation(
     quotes: List<uniffi.gemstone.FiatQuote> = emptyList(),
     selectedProvider: uniffi.gemstone.FiatProviderName? = null,
     phase: uniffi.gemstone.GemFiatQuotePhase = uniffi.gemstone.GemFiatQuotePhase.NoInput,
+    unavailableTopic: uniffi.gemstone.GemInfoTopic? = null,
 ) = uniffi.gemstone.GemFiatOperation(
     quoteType = quoteType,
     amount = amount,
     quotes = quotes,
     selectedProvider = selectedProvider,
     phase = phase,
+    unavailableTopic = unavailableTopic,
 )
 
 fun mockGemFiatQuoteRequest(

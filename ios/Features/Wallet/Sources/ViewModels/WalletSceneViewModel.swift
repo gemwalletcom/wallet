@@ -30,6 +30,7 @@ public final class WalletSceneViewModel: Sendable, AssetActions {
     private let service: any GemWalletHomeServiceProtocol
 
     let observablePreferences: ObservablePreferences
+    let observableWalletPreferences: ObservableWalletPreferences
 
     public var wallet: Wallet {
         walletQuery.value
@@ -49,11 +50,15 @@ public final class WalletSceneViewModel: Sendable, AssetActions {
     public var isPresentingUrl: URL?
     public var isPresentingToastMessage: ToastMessage?
 
-    public var isLoadingAssets = false
+    public var isLoadingAssets: Bool {
+        observableWalletPreferences.initialLoad
+        return service.showsInitialLoading()
+    }
 
     public init(
         service: any GemWalletHomeServiceProtocol,
         observablePreferences: ObservablePreferences,
+        observableWalletPreferences: ObservableWalletPreferences,
         wallet: Wallet,
         isPresentingSelectedAssetInput: Binding<SelectedAssetInput?>,
         isPresentingWallets: Binding<Bool>,
@@ -61,6 +66,7 @@ public final class WalletSceneViewModel: Sendable, AssetActions {
     ) {
         self.service = service
         self.observablePreferences = observablePreferences
+        self.observableWalletPreferences = observableWalletPreferences
 
         walletQuery = ObservableQuery(WalletQuery(walletId: wallet.id), initialValue: wallet)
         fiatValuesQuery = ObservableQuery(
@@ -127,11 +133,11 @@ public final class WalletSceneViewModel: Sendable, AssetActions {
 
 public extension WalletSceneViewModel {
     internal func load() async {
-        await updateWallet(wallet: wallet)
-    }
-
-    internal func loadOnce() async {
-        await loadOnce(wallet: wallet)
+        do {
+            try await service.refresh()
+        } catch {
+            debugLog("WalletSceneViewModel refresh error: \(error)")
+        }
     }
 
     func onSelectWalletBar() {
@@ -201,28 +207,6 @@ public extension WalletSceneViewModel {
 extension WalletSceneViewModel {
     private var perpetualCollateral: GemPerpetualCollateral? {
         perpetualBalanceQuery.value.map { GemPerpetualCollateral(balance: $0.balance.toGem(), price: $0.price) }
-    }
-
-    private func loadOnce(wallet: Wallet) async {
-        isLoadingAssets = service.showsInitialLoading()
-        await updateWallet(wallet: wallet)
-    }
-
-    private func updateWallet(wallet: Wallet) async {
-        Task {
-            do {
-                try await service.refreshNfts()
-            } catch {
-                debugLog("WalletSceneViewModel refresh nfts error: \(error)")
-            }
-        }
-        do {
-            try await service.refresh()
-        } catch {
-            debugLog("WalletSceneViewModel refresh error: \(error)")
-        }
-        guard self.wallet.id == wallet.id else { return }
-        isLoadingAssets = service.showsInitialLoading()
     }
 
     func setAssetPinned(_ asset: Asset, pinned: Bool) async throws -> GemToast {
