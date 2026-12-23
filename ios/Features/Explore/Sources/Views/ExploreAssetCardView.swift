@@ -19,16 +19,19 @@ struct ExploreAssetCardView: View {
 
     var body: some View {
         ExploreCardView {
-            AssetImageView(assetImage: AssetImage(icon: row.icon), size: .image.semiMedium)
-            VStack(alignment: .leading, spacing: .extraSmall) {
-                Text(row.title)
-                    .textStyle(TextStyle(font: .body, color: Colors.black, fontWeight: .semibold))
-                if let subtitle = row.subtitle {
-                    Text(subtitle.text.text)
-                        .textStyle(TextStyle(font: .footnote, color: subtitle.tone.color, fontWeight: .semibold))
+            HStack(spacing: .space6) {
+                AssetImageView(assetImage: AssetImage(icon: row.icon), size: .image.semiMedium)
+                VStack(alignment: .leading, spacing: .extraSmall) {
+                    Text(row.title)
+                        .textStyle(TextStyle(font: .body, color: Colors.black, fontWeight: .semibold))
+                    if let subtitle = row.subtitle {
+                        Text(subtitle.text.text)
+                            .textStyle(TextStyle(font: .footnote, color: subtitle.tone.color, fontWeight: .semibold))
+                    }
                 }
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
             }
-            .lineLimit(1)
         }
     }
 }

@@ -64,16 +64,17 @@ extension ExploreScene {
     private func sectionView(_ section: GemExploreSection) -> some View {
         switch section {
         case let .markets(stats):
-            Section {
+            Section {} footer: {
                 ExploreCardsView(items: stats, id: \.title) { stat in
                     statView(stat)
                 }
+                .cleanListRow()
             }
-            .cleanListRow()
         case let .assets(list, layout, scope, items):
-            Section {
-                switch layout {
-                case .cards:
+            let header = HeaderNavigationLinkView(title: list.title, destination: model.listDestination(list: list, scope: scope))
+            switch layout {
+            case .cards:
+                Section {} header: { header } footer: {
                     ExploreCardsView(items: items, id: \.asset.id) { item in
                         Button { model.onSelectAsset(item) } label: {
                             ExploreAssetCardView(row: item.row)
@@ -81,16 +82,16 @@ extension ExploreScene {
                         .buttonStyle(.plain)
                     }
                     .cleanListRow()
-                case .rows:
+                }
+            case .rows:
+                Section {
                     ForEach(items, id: \.asset.id) { item in
                         NavigationCustomLink(with: ListAssetItemView(row: item.row)) {
                             model.onSelectAsset(item)
                         }
                     }
                     .listRowInsets(.assetListRowInsets)
-                }
-            } header: {
-                HeaderNavigationLinkView(title: list.title, destination: model.listDestination(list: list, scope: scope))
+                } header: { header }
             }
         }
     }

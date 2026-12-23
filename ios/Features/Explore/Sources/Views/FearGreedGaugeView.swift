@@ -25,7 +25,7 @@ struct FearGreedGaugeView: View {
                 Path { path in
                     path.addArc(center: center, radius: radius, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
                 }
-                .stroke(gradient, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .stroke(gradient(from: center.x - radius, to: center.x + radius, width: geometry.size.width), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
 
                 Circle()
                     .fill(Colors.whiteSolid)
@@ -46,11 +46,11 @@ struct FearGreedGaugeView: View {
         .accessibilityLabel(index)
     }
 
-    private var gradient: LinearGradient {
+    private func gradient(from start: CGFloat, to end: CGFloat, width: CGFloat) -> LinearGradient {
         LinearGradient(
             colors: [Colors.red, Colors.orange, Color.yellow, Colors.green],
-            startPoint: .leading,
-            endPoint: .trailing,
+            startPoint: UnitPoint(x: start / width, y: 0),
+            endPoint: UnitPoint(x: end / width, y: 0),
         )
     }
 }
