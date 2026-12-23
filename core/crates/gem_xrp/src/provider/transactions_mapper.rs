@@ -20,8 +20,8 @@ struct LedgerEntry<'a> {
 }
 
 impl<'a> LedgerEntry<'a> {
-    fn from_transaction(transaction: &'a XrpTransaction, date: i64) -> Self {
-        Self {
+    fn from_transaction(transaction: &'a XrpTransaction, date: i64) -> Option<Self> {
+        Some(Self {
             hash: &transaction.hash,
             transaction_type: &transaction.transaction_type,
             account: transaction.account.as_deref(),
@@ -31,9 +31,9 @@ impl<'a> LedgerEntry<'a> {
             memos: transaction.memos.as_deref(),
             fee: transaction.fee.as_ref(),
             raw_transactions: transaction.raw_transactions.as_deref(),
-            meta: &transaction.meta,
+            meta: transaction.meta.as_ref()?,
             timestamp: XRP_EPOCH_OFFSET_SECONDS + date,
-        }
+        })
     }
 
     fn from_account(transaction: &'a AccountLedgerTransaction) -> Self {
@@ -86,7 +86,7 @@ pub fn map_transactions_by_address(account_ledger: AccountLedger) -> Vec<Transac
 }
 
 pub fn map_block_transactions(chain: Chain, ledger: Ledger) -> Vec<Transaction> {
-    map_entries(chain, &ledger.transactions.iter().map(|transaction| LedgerEntry::from_transaction(transaction, ledger.close_time)).collect::<Vec<_>>())
+    map_entries(chain, &ledger.transactions.iter().filter_map(|transaction| LedgerEntry::from_transaction(transaction, ledger.close_time)).collect::<Vec<_>>())
 }
 
 pub fn map_account_transactions(chain: Chain, ledger: AccountLedger) -> Vec<Transaction> {
@@ -94,7 +94,7 @@ pub fn map_account_transactions(chain: Chain, ledger: AccountLedger) -> Vec<Tran
 }
 
 pub fn map_direct_transaction(chain: Chain, transaction: XrpTransaction) -> Option<Transaction> {
-    map_transaction_common(chain, &LedgerEntry::from_transaction(&transaction, transaction.date?))
+    map_transaction_common(chain, &LedgerEntry::from_transaction(&transaction, transaction.date?)?)
 }
 
 pub fn batch_ledger(transaction: &XrpTransaction) -> Option<(&str, u64)> {
