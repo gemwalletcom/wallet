@@ -9,7 +9,6 @@ use crate::{
 };
 use alloy_primitives::U256;
 use gem_encoding::{decode_base58, encode_base64};
-use gem_evm::provider::preload_mapper::calculate_gas_limit_with_increase;
 use gem_solana::{Pubkey, VersionedTransaction};
 use num_bigint::BigInt;
 use num_bigint::BigUint;
@@ -18,6 +17,8 @@ use primitives::{
     swap::{ApprovalData, QuoteAsset, SwapQuoteData},
 };
 use std::{str::FromStr, sync::Arc};
+
+const GAS_LIMIT_MULTIPLIER: u32 = 2;
 
 pub(super) async fn build_swap_quote_data(transaction_data: &TransactionData, from_asset: &QuoteAsset, from_value: &str, chain: Chain, owner: &str, rpc_provider: Arc<dyn RpcProvider>) -> Result<SwapQuoteData, SwapperError> {
     match chain.chain_type() {
@@ -52,7 +53,7 @@ pub(super) fn build_solana_quote_data(transaction_data: &TransactionData, owner:
 }
 
 fn buffered_gas_limit(gas: &str) -> Option<String> {
-    gas.parse::<BigInt>().ok().filter(|value| *value > BigInt::from(0)).map(|value| calculate_gas_limit_with_increase(value).to_string())
+    gas.parse::<BigInt>().ok().filter(|value| *value > BigInt::from(0)).map(|value| (value * GAS_LIMIT_MULTIPLIER).to_string())
 }
 
 async fn build_evm_approval(from_asset: &QuoteAsset, transaction_data: &TransactionData, from_value: &str, chain: Chain, owner: &str, rpc_provider: Arc<dyn RpcProvider>) -> Result<Option<ApprovalData>, SwapperError> {
@@ -106,7 +107,7 @@ mod tests {
 
     #[test]
     fn test_buffered_gas_limit() {
-        assert_eq!(buffered_gas_limit("200000").as_deref(), Some("300000"));
+        assert_eq!(buffered_gas_limit("200000").as_deref(), Some("400000"));
         assert_eq!(buffered_gas_limit(""), None);
         assert_eq!(buffered_gas_limit("0"), None);
     }
