@@ -668,7 +668,6 @@ markets_trending = 인기
 
 # Explore
 
-explore_search_placeholder = 토큰 및 시장 검색
 explore_title = 탐색
 
 # Search

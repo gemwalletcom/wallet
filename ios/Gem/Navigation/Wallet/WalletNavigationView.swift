@@ -10,7 +10,6 @@ import Wallet
 struct WalletNavigationView: View {
     @Environment(\.navigationRouter) private var navigationRouter
     @Environment(\.navigationState) private var navigationState
-    @Environment(\.viewModelFactory) private var viewModelFactory
 
     @State private var model: WalletSceneViewModel
 
@@ -19,21 +18,9 @@ struct WalletNavigationView: View {
     }
 
     var body: some View {
-        ZStack {
+        let isSearching = navigationState.isSearching(in: .wallet)
+        return SearchNavigationView(tab: .wallet, wallet: model.wallet) {
             WalletScene(model: model)
-                .opacity(navigationState.isPresentingWalletSearch ? 0 : 1)
-
-            if navigationState.isPresentingWalletSearch {
-                WalletSearchScene(
-                    model: viewModelFactory.walletSearchScene(
-                        wallet: model.wallet,
-                        onDismissSearch: onDismissSearch,
-                        onSelectAssetAction: navigationRouter.openAsset,
-                        onAddToken: model.onSelectAddCustomToken,
-                    ),
-                )
-                .transition(.opacity)
-            }
         }
         .bindQuery(
             model.walletQuery,
@@ -47,7 +34,7 @@ struct WalletNavigationView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                if !navigationState.isPresentingWalletSearch {
+                if !isSearching {
                     WalletBarView(
                         row: model.walletRow,
                         action: model.onSelectWalletBar,
@@ -55,19 +42,14 @@ struct WalletNavigationView: View {
                     .liquidGlass()
                 }
             }
-            if !navigationState.isPresentingWalletSearch {
+            if !isSearching {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button(action: model.onSelectScanner) {
                         model.scannerImage
                     }
                     .accessibilityIdentifier("scan")
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: onSelectSearch) {
-                        model.searchImage
-                    }
-                    .accessibilityIdentifier("search")
-                }
+                ToolbarSearchItem(action: onSelectSearch)
             }
         }
         .scanReceiveSheet(isPresented: $model.isPresentingScanner, action: onScan)
@@ -80,11 +62,7 @@ struct WalletNavigationView: View {
 
 extension WalletNavigationView {
     private func onSelectSearch() {
-        navigationState.isPresentingWalletSearch = true
-    }
-
-    private func onDismissSearch() {
-        navigationState.isPresentingWalletSearch = false
+        navigationState.setSearching(true, in: .wallet)
     }
 
     private func onScan(_ code: String) {

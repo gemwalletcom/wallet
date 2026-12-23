@@ -668,7 +668,6 @@ markets_trending = Populære
 
 # Explore
 
-explore_search_placeholder = Søg efter tokens og markeder
 explore_title = Udforsk
 
 # Search

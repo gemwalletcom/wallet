@@ -544,7 +544,6 @@
   <string name="markets_fear_greed">Paura e avidità</string>
   <string name="markets_top_gainers">Maggiori rialzi</string>
   <string name="markets_trending">Di tendenza</string>
-  <string name="explore_search_placeholder">Cerca token e mercati</string>
   <string name="explore_title">Esplora</string>
   <string name="search_state_empty_description">Controlla l\'ortografia o prova una nuova ricerca.</string>
   <string name="networks_state_empty_search_title">Nessuna rete trovata</string>

@@ -668,7 +668,6 @@ markets_trending = В тренде
 
 # Explore
 
-explore_search_placeholder = Поиск токенов и рынков
 explore_title = Обзор
 
 # Search

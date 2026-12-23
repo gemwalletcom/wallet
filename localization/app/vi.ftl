@@ -668,7 +668,6 @@ markets_trending = Xu hướng
 
 # Explore
 
-explore_search_placeholder = Tìm token và thị trường
 explore_title = Khám phá
 
 # Search

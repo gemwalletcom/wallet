@@ -668,7 +668,6 @@ markets_trending = Trending
 
 # Explore
 
-explore_search_placeholder = Cari token dan pasar
 explore_title = Jelajahi
 
 # Search

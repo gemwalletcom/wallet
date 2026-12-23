@@ -15,7 +15,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gemwallet.android.model.text
 import com.gemwallet.android.ui.components.NumericText
@@ -66,7 +65,7 @@ internal fun FearGreedGauge(index: GemFormattedNumber, progress: Double) {
         }
         NumericText(
             text = index.text(),
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.titleMedium,
             maxLines = 1,
         )
     }

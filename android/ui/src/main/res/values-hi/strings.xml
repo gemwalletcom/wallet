@@ -544,7 +544,6 @@
   <string name="markets_fear_greed">डर और लालच</string>
   <string name="markets_top_gainers">सबसे ज़्यादा बढ़त</string>
   <string name="markets_trending">ट्रेंडिंग</string>
-  <string name="explore_search_placeholder">टोकन और बाज़ार खोजें</string>
   <string name="explore_title">एक्सप्लोर</string>
   <string name="search_state_empty_description">वर्तनी की जाँच करें या नई खोज का प्रयास करें।</string>
   <string name="networks_state_empty_search_title">कोई नेटवर्क नहीं मिला</string>

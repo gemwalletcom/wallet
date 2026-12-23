@@ -544,7 +544,6 @@
   <string name="markets_fear_greed">Страх і жадібність</string>
   <string name="markets_top_gainers">Лідери зростання</string>
   <string name="markets_trending">У тренді</string>
-  <string name="explore_search_placeholder">Пошук токенів і ринків</string>
   <string name="explore_title">Огляд</string>
   <string name="search_state_empty_description">Перевірте орфографію або спробуйте новий пошук.</string>
   <string name="networks_state_empty_search_title">Мереж не знайдено</string>

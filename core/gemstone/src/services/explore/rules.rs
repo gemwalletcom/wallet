@@ -1,16 +1,16 @@
 use std::collections::HashMap;
 
-use primitives::{AssetBasic, AssetId, AssetMarket, AssetPrice, AssetPriceInfo, AssetTag, Currency, ExploreAssetList, ExploreAssets, ExploreLayout, ExploreMarkets, ExploreResponse, ExploreSection, FiatRate};
+use primitives::{AssetBasic, AssetId, AssetPrice, AssetTag, ExploreAsset, ExploreAssetList, ExploreAssets, ExploreLayout, ExploreMarkets, ExploreResponse, ExploreSection, FiatRate, MarketMetric};
 
-use super::model::{GemExplore, GemExploreAssetItem, GemExploreLayout, GemExploreList, GemExploreSection, GemExploreStat};
+use super::model::{GemExplore, GemExploreAssetItem, GemExploreLayout, GemExploreList, GemExploreSection, GemExploreStat, GemExploreStatContent};
 use crate::formatted_number::GemFormattedNumber;
 use crate::percentage::GemPercentageStyle;
 use crate::precision::GemCurrencyStyle;
 use crate::services::assets::icon::asset_icon;
 use crate::services::assets::model::{GemAssetItemRow, GemAssetItemTrailing, GemRowText};
 use crate::services::assets::rules::price_row;
+use crate::services::collections::unique_by;
 use crate::services::error::GemServiceError;
-use crate::services::price::rules::market_in_currency;
 use crate::services::search::GemSearchScope;
 
 const FEAR_GREED_MAX: u32 = 100;
@@ -20,39 +20,39 @@ pub(super) fn refreshed(explore: GemExplore, sections: Result<Vec<GemExploreSect
     GemExplore { state: load.state, sections: load.value }
 }
 
-pub(super) fn priced_assets(response: &ExploreResponse) -> Vec<AssetBasic> {
-    listed_assets(response).into_values().map(|(asset, info)| AssetBasic { price: Some(info.price), ..asset.clone() }).collect()
+pub(super) fn assets(response: &ExploreResponse) -> Vec<AssetBasic> {
+    let assets = response.sections.iter().flat_map(|section| match section {
+        ExploreSection::Assets(section) => section.assets.as_slice(),
+        ExploreSection::Markets(_) | ExploreSection::Unknown => &[],
+    });
+    unique_by(assets.map(|asset| asset.asset.clone()), |asset| asset.asset.id.clone())
 }
 
 pub(super) fn sections(response: &ExploreResponse, prices: &[AssetPrice], rate: &FiatRate) -> Vec<GemExploreSection> {
-    let listed = listed_assets(response);
     let prices: HashMap<&AssetId, &AssetPrice> = prices.iter().map(|price| (&price.asset_id, price)).collect();
     response
         .sections
         .iter()
         .filter_map(|section| match section {
             ExploreSection::Markets(markets) => Some(GemExploreSection::Markets { stats: market_stats(markets, rate) }),
-            ExploreSection::Assets(section) => assets_section(section, &listed, &prices, rate),
+            ExploreSection::Assets(section) => assets_section(section, &prices, rate),
             ExploreSection::Unknown => None,
         })
         .collect()
 }
 
-fn listed_assets(response: &ExploreResponse) -> HashMap<&AssetId, (&AssetBasic, &AssetPriceInfo)> {
-    let prices: HashMap<&AssetId, &AssetPriceInfo> = response.prices.iter().map(|info| (&info.asset_id, info)).collect();
-    response.assets.iter().filter_map(|asset| prices.get(&asset.asset.id).map(|info| (&asset.asset.id, (asset, *info)))).collect()
-}
-
-fn assets_section(section: &ExploreAssets, listed: &HashMap<&AssetId, (&AssetBasic, &AssetPriceInfo)>, prices: &HashMap<&AssetId, &AssetPrice>, rate: &FiatRate) -> Option<GemExploreSection> {
+fn assets_section(section: &ExploreAssets, prices: &HashMap<&AssetId, &AssetPrice>, rate: &FiatRate) -> Option<GemExploreSection> {
     let list = explore_list(section.list)?;
     let layout = explore_layout(section.layout)?;
     let items: Vec<GemExploreAssetItem> = section
-        .asset_ids
+        .assets
         .iter()
-        .filter_map(|asset_id| listed.get(asset_id).zip(prices.get(asset_id)))
-        .map(|((asset, info), price)| GemExploreAssetItem {
-            asset: asset.asset.clone(),
-            row: asset_row(asset, price, market_in_currency(info.market.clone(), rate.rate), layout, &rate.symbol),
+        .filter_map(|asset| {
+            let price = prices.get(&asset.asset.asset.id)?;
+            Some(GemExploreAssetItem {
+                asset: asset.asset.asset.clone(),
+                row: asset_row(asset, price, layout, rate),
+            })
         })
         .collect();
     (!items.is_empty()).then(|| GemExploreSection::Assets {
@@ -87,71 +87,78 @@ fn list_scope(list: GemExploreList) -> GemSearchScope {
     GemSearchScope::List { id: tag.as_ref().to_string() }
 }
 
-fn asset_row(asset: &AssetBasic, price: &AssetPrice, market: AssetMarket, layout: GemExploreLayout, currency: &Currency) -> GemAssetItemRow {
-    let prices = price_row(Some(price.price), Some(price.price_change_percentage_24h), currency.clone(), GemCurrencyStyle::Short);
-    let icon = asset_icon(&asset.asset.id);
+fn asset_row(asset: &ExploreAsset, price: &AssetPrice, layout: GemExploreLayout, rate: &FiatRate) -> GemAssetItemRow {
+    let prices = price_row(Some(price.price), Some(price.price_change_percentage_24h), rate.symbol.clone(), GemCurrencyStyle::Short);
+    let change = prices.change.map(GemRowText::number);
+    let row = GemAssetItemRow {
+        icon: asset_icon(&asset.asset.asset.id),
+        title: asset.asset.asset.symbol.clone(),
+        title_extra: None,
+        subtitle: None,
+        subtitle_extra: None,
+        trailing: GemAssetItemTrailing::None,
+        masks_balance: false,
+    };
     match layout {
-        GemExploreLayout::Cards => GemAssetItemRow {
-            icon,
-            title: asset.asset.symbol.clone(),
-            title_extra: None,
-            subtitle: prices.change.map(GemRowText::number),
-            subtitle_extra: None,
-            trailing: GemAssetItemTrailing::None,
-            masks_balance: false,
-        },
+        GemExploreLayout::Cards => GemAssetItemRow { subtitle: change, ..row },
         GemExploreLayout::Rows => GemAssetItemRow {
-            icon,
-            title: asset.asset.name.clone(),
-            title_extra: None,
+            title: asset.asset.asset.name.clone(),
             subtitle: prices.price.map(GemRowText::neutral_number),
-            subtitle_extra: prices.change.map(GemRowText::number),
-            trailing: match market.market_cap {
+            subtitle_extra: change,
+            trailing: match asset.market_cap {
                 Some(market_cap) => GemAssetItemTrailing::Value {
-                    value: GemRowText::number(large_value(market_cap, currency)),
+                    value: GemRowText::number(large_value(market_cap, rate)),
                     extra: None,
                 },
                 None => GemAssetItemTrailing::None,
             },
-            masks_balance: false,
+            ..row
         },
     }
 }
 
 fn market_stats(markets: &ExploreMarkets, rate: &FiatRate) -> Vec<GemExploreStat> {
     vec![
-        GemExploreStat::MarketCap {
-            value: large_value(rate.multiplier(markets.market_cap), &rate.symbol),
-            change: change(markets.market_cap_change_percentage_24h),
+        GemExploreStat {
+            metric: MarketMetric::MarketCap,
+            content: stat_value(markets.market_cap, markets.market_cap_change_percentage_24h, rate),
         },
-        GemExploreStat::FearGreed {
-            index: GemFormattedNumber::count(u64::from(markets.fear_greed_index)),
-            progress: f64::from(markets.fear_greed_index.min(FEAR_GREED_MAX)) / f64::from(FEAR_GREED_MAX),
+        GemExploreStat {
+            metric: MarketMetric::FearGreed,
+            content: GemExploreStatContent::Gauge {
+                index: GemFormattedNumber::count(u64::from(markets.fear_greed_index)),
+                progress: f64::from(markets.fear_greed_index.min(FEAR_GREED_MAX)) / f64::from(FEAR_GREED_MAX),
+            },
         },
-        GemExploreStat::Volume {
-            value: large_value(rate.multiplier(markets.total_volume_24h), &rate.symbol),
-            change: change(markets.total_volume_change_percentage_24h),
+        GemExploreStat {
+            metric: MarketMetric::Volume,
+            content: stat_value(markets.total_volume_24h, markets.total_volume_change_percentage_24h, rate),
         },
     ]
 }
 
-fn large_value(value: f64, currency: &Currency) -> GemFormattedNumber {
-    GemFormattedNumber::currency(value, currency.clone(), GemCurrencyStyle::Abbreviated)
+fn stat_value(value: f64, change: f64, rate: &FiatRate) -> GemExploreStatContent {
+    GemExploreStatContent::Value {
+        value: large_value(value, rate),
+        change: GemFormattedNumber {
+            tone: GemFormattedNumber::percentage(change, GemPercentageStyle::Signed).tone,
+            ..GemFormattedNumber::percentage(change.abs(), GemPercentageStyle::Unsigned)
+        },
+    }
 }
 
-fn change(value: f64) -> GemFormattedNumber {
-    GemFormattedNumber {
-        tone: GemFormattedNumber::percentage(value, GemPercentageStyle::Signed).tone,
-        ..GemFormattedNumber::percentage(value.abs(), GemPercentageStyle::Unsigned)
-    }
+fn large_value(value: f64, rate: &FiatRate) -> GemFormattedNumber {
+    GemFormattedNumber::currency(rate.multiplier(value), rate.symbol.clone(), GemCurrencyStyle::Abbreviated)
 }
 
 #[cfg(test)]
 mod tests {
     use crate::formatted_number::GemValueTone;
-    use crate::models::state::GemLoadState;
+    use primitives::{Chain, Currency};
 
     use super::*;
+    use crate::models::state::GemLoadState;
+    use crate::services::assets::rules::asset_prices;
 
     const EXPLORE: &str = include_str!("../../../../crates/gem_api/testdata/explore.json");
 
@@ -163,13 +170,9 @@ mod tests {
         FiatRate { symbol, rate }
     }
 
-    fn stored_prices(response: &ExploreResponse) -> Vec<AssetPrice> {
-        response.prices.iter().map(AssetPriceInfo::as_asset_price_primitive).collect()
-    }
-
     fn usd_sections() -> Vec<GemExploreSection> {
         let response = response();
-        sections(&response, &stored_prices(&response), &rate(Currency::USD, 1.0))
+        sections(&response, &asset_prices(&assets(&response)), &rate(Currency::USD, 1.0))
     }
 
     fn items(section: &GemExploreSection) -> Vec<(String, Option<GemRowText>, Option<GemRowText>, GemAssetItemTrailing)> {
@@ -183,7 +186,7 @@ mod tests {
     }
 
     #[test]
-    fn test_sections_skip_what_this_app_does_not_know_or_cannot_price() {
+    fn test_sections_skip_what_this_app_does_not_know() {
         let sections = usd_sections();
 
         let lists: Vec<(GemExploreList, GemExploreLayout, GemSearchScope)> = sections
@@ -204,11 +207,17 @@ mod tests {
                 (GemExploreList::Gainers, GemExploreLayout::Rows, GemSearchScope::List { id: "gainers".to_string() }),
             ]
         );
-        assert_eq!(
-            items(&sections[2]).iter().map(|item| item.0.clone()).collect::<Vec<_>>(),
-            vec!["Zcash".to_string()],
-            "bitcoin has no asset or price, so it is left out"
-        );
+    }
+
+    #[test]
+    fn test_an_asset_without_a_stored_price_is_left_out() {
+        let response = response();
+        let prices: Vec<AssetPrice> = asset_prices(&assets(&response)).into_iter().filter(|price| price.asset_id.chain == Chain::Solana).collect();
+
+        let sections = sections(&response, &prices, &rate(Currency::USD, 1.0));
+
+        assert_eq!(sections.len(), 2, "the gainers list has nothing left to show");
+        assert_eq!(items(&sections[1]).iter().map(|item| item.0.clone()).collect::<Vec<_>>(), vec!["SOL".to_string()]);
     }
 
     #[test]
@@ -238,7 +247,7 @@ mod tests {
     }
 
     #[test]
-    fn test_market_stats_show_the_change_as_a_toned_magnitude() {
+    fn test_market_stats_convert_the_values_and_show_the_signed_change() {
         let markets = ExploreMarkets {
             market_cap: 3_120_000_000_000.0,
             market_cap_change_percentage_24h: 1.24,
@@ -252,22 +261,31 @@ mod tests {
         assert_eq!(
             stats,
             vec![
-                GemExploreStat::MarketCap {
-                    value: GemFormattedNumber::currency(1_560_000_000_000.0, Currency::EUR, GemCurrencyStyle::Abbreviated),
-                    change: GemFormattedNumber {
-                        tone: GemValueTone::Positive,
-                        ..GemFormattedNumber::percentage(1.24, GemPercentageStyle::Unsigned)
+                GemExploreStat {
+                    metric: MarketMetric::MarketCap,
+                    content: GemExploreStatContent::Value {
+                        value: GemFormattedNumber::currency(1_560_000_000_000.0, Currency::EUR, GemCurrencyStyle::Abbreviated),
+                        change: GemFormattedNumber {
+                            tone: GemValueTone::Positive,
+                            ..GemFormattedNumber::percentage(1.24, GemPercentageStyle::Unsigned)
+                        },
                     },
                 },
-                GemExploreStat::FearGreed {
-                    index: GemFormattedNumber::count(64),
-                    progress: 0.64,
+                GemExploreStat {
+                    metric: MarketMetric::FearGreed,
+                    content: GemExploreStatContent::Gauge {
+                        index: GemFormattedNumber::count(64),
+                        progress: 0.64,
+                    },
                 },
-                GemExploreStat::Volume {
-                    value: GemFormattedNumber::currency(59_200_000_000.0, Currency::EUR, GemCurrencyStyle::Abbreviated),
-                    change: GemFormattedNumber {
-                        tone: GemValueTone::Negative,
-                        ..GemFormattedNumber::percentage(3.8, GemPercentageStyle::Unsigned)
+                GemExploreStat {
+                    metric: MarketMetric::Volume,
+                    content: GemExploreStatContent::Value {
+                        value: GemFormattedNumber::currency(59_200_000_000.0, Currency::EUR, GemCurrencyStyle::Abbreviated),
+                        change: GemFormattedNumber {
+                            tone: GemValueTone::Negative,
+                            ..GemFormattedNumber::percentage(3.8, GemPercentageStyle::Unsigned)
+                        },
                     },
                 },
             ]
@@ -275,10 +293,8 @@ mod tests {
     }
 
     #[test]
-    fn test_priced_assets_carry_their_price() {
-        let assets: HashMap<String, Option<f64>> = priced_assets(&response()).iter().map(|asset| (asset.asset.id.to_string(), asset.price.map(|price| price.price))).collect();
-
-        assert_eq!(assets, HashMap::from([("zcash".to_string(), Some(895.54)), ("solana".to_string(), Some(142.1))]));
+    fn test_an_asset_in_two_lists_is_saved_once() {
+        assert_eq!(assets(&response()).iter().map(|asset| asset.asset.id.chain).collect::<Vec<_>>(), vec![Chain::Zcash, Chain::Solana]);
     }
 
     #[test]

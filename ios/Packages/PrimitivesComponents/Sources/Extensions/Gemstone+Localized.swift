@@ -39,7 +39,6 @@ import enum Gemstone.GemEmptyStateAction
 import enum Gemstone.GemEmptyStateText
 import enum Gemstone.GemErrorText
 import enum Gemstone.GemExploreList
-import enum Gemstone.GemExploreStat
 import enum Gemstone.GemFiatAmountError
 import enum Gemstone.GemFiatButtonAction
 import enum Gemstone.GemFiatTransactionBadge
@@ -93,6 +92,7 @@ import enum Gemstone.GemWalletSecretKind
 import enum Gemstone.GemWalletSectionKind
 import enum Gemstone.GemWalletSubtitle
 import enum Gemstone.LinkType
+import enum Gemstone.MarketMetric
 import enum Gemstone.PaymentStatus
 import enum Gemstone.PerpetualDirection
 import class Gemstone.PriceChangeCalculator
@@ -1832,7 +1832,7 @@ public extension GemWalletSectionKind {
     }
 }
 
-public extension GemExploreStat {
+public extension Gemstone.MarketMetric {
     var title: String {
         switch self {
         case .marketCap: Localized.Asset.marketCap

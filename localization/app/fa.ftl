@@ -668,7 +668,6 @@ markets_trending = پرطرفدار
 
 # Explore
 
-explore_search_placeholder = جستجوی توکن‌ها و بازارها
 explore_title = کاوش
 
 # Search

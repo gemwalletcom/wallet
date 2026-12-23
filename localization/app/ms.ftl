@@ -668,7 +668,6 @@ markets_trending = Sohor Kini
 
 # Explore
 
-explore_search_placeholder = Cari token dan pasaran
 explore_title = Teroka
 
 # Search

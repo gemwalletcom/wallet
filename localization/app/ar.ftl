@@ -668,7 +668,6 @@ markets_trending = رائج
 
 # Explore
 
-explore_search_placeholder = ابحث عن الرموز المميزة والأسواق
 explore_title = استكشاف
 
 # Search

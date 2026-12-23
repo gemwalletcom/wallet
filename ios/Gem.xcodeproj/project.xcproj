@@ -135,6 +135,7 @@
               "path": "Explore",
               "children": [
                 { "path": "ExploreNavigationStack.swift", "target-membership": [ "Gem/compile-sources" ] },
+                { "path": "ExploreNavigationView.swift", "target-membership": [ "Gem/compile-sources" ] },
               ],
             }, {
               "kind": "group",
@@ -183,6 +184,8 @@
               ],
             },
             { "path": "NavigationStateManager.swift", "target-membership": [ "Gem/compile-sources" ] },
+            { "path": "SearchNavigationView.swift", "target-membership": [ "Gem/compile-sources" ] },
+            { "path": "TabNavigationStack.swift", "target-membership": [ "Gem/compile-sources" ] },
             { "path": "NavigationRouter.swift", "target-membership": [ "Gem/compile-sources" ] },
             { "path": "NavigationSheetType.swift", "target-membership": [ "Gem/compile-sources" ] },
             { "path": "NavigationPresenter.swift", "target-membership": [ "Gem/compile-sources" ] },

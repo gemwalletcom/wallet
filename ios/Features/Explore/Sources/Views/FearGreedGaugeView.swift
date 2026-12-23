@@ -37,7 +37,7 @@ struct FearGreedGaugeView: View {
                     )
 
                 Text(index)
-                    .textStyle(TextStyle(font: .headline, color: Colors.black, fontWeight: .bold))
+                    .textStyle(.bodySemibold)
                     .position(x: center.x, y: center.y - radius / 3)
             }
         }

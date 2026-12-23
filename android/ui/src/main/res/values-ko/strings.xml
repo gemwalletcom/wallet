@@ -544,7 +544,6 @@
   <string name="markets_fear_greed">공포·탐욕</string>
   <string name="markets_top_gainers">상승률 상위</string>
   <string name="markets_trending">인기</string>
-  <string name="explore_search_placeholder">토큰 및 시장 검색</string>
   <string name="explore_title">탐색</string>
   <string name="search_state_empty_description">철자를 확인하거나 새로 검색해 보세요.</string>
   <string name="networks_state_empty_search_title">네트워크를 찾을 수 없습니다</string>

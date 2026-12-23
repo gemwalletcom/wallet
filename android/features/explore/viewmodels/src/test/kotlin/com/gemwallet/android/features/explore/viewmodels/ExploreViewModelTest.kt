@@ -26,7 +26,9 @@ import uniffi.gemstone.GemExplore
 import uniffi.gemstone.GemExploreSection
 import uniffi.gemstone.GemExploreServiceInterface
 import uniffi.gemstone.GemExploreStat
+import uniffi.gemstone.GemExploreStatContent
 import uniffi.gemstone.GemLoadState
+import uniffi.gemstone.MarketMetric
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExploreViewModelTest {
@@ -45,7 +47,7 @@ class ExploreViewModelTest {
     private val loading = GemExplore(state = GemLoadState.Loading, sections = emptyList())
     private val shown = GemExplore(
         state = GemLoadState.Data,
-        sections = listOf(GemExploreSection.Markets(stats = listOf(GemExploreStat.FearGreed(index = mockGemFormattedNumber(value = 64.0), progress = 0.64)))),
+        sections = listOf(GemExploreSection.Markets(stats = listOf(GemExploreStat(metric = MarketMetric.FEAR_GREED, content = GemExploreStatContent.Gauge(index = mockGemFormattedNumber(value = 64.0), progress = 0.64))))),
     )
     private val refreshed = GemExplore(state = GemLoadState.Data, sections = emptyList())
 

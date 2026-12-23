@@ -1,3 +1,4 @@
+use primitives::DateTime;
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -64,13 +65,35 @@ pub(crate) struct GlobalMetricsResponse {
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct GlobalMetricsData {
-    pub quote: GlobalMetricsQuote,
+    pub quote: GlobalMetricsQuote<GlobalMetrics>,
 }
 
 #[derive(Debug, Deserialize)]
-pub(crate) struct GlobalMetricsQuote {
+pub(crate) struct GlobalMetricsQuote<T> {
     #[serde(rename = "USD")]
-    pub usd: GlobalMetrics,
+    pub usd: T,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct GlobalMetricsHistoryResponse {
+    pub data: GlobalMetricsHistory,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct GlobalMetricsHistory {
+    pub quotes: Vec<GlobalMetricsHistoryQuote>,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct GlobalMetricsHistoryQuote {
+    pub quote: GlobalMetricsQuote<GlobalMetricsPoint>,
+}
+
+#[derive(Debug, Deserialize, Clone, PartialEq)]
+pub struct GlobalMetricsPoint {
+    pub timestamp: DateTime,
+    pub total_market_cap: f64,
+    pub total_volume_24h: f64,
 }
 
 #[derive(Debug, Deserialize, Clone, PartialEq)]
@@ -88,6 +111,18 @@ pub(crate) struct FearAndGreedResponse {
 
 #[derive(Debug, Deserialize, Clone, PartialEq)]
 pub struct FearAndGreed {
+    pub value: u32,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct FearAndGreedHistoryResponse {
+    pub data: Vec<FearAndGreedPoint>,
+}
+
+#[derive(Debug, Deserialize, Clone, PartialEq)]
+pub struct FearAndGreedPoint {
+    #[serde(deserialize_with = "serde_serializers::deserialize_u64_from_str")]
+    pub timestamp: u64,
     pub value: u32,
 }
 

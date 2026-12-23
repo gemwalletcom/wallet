@@ -28,7 +28,7 @@ public final class RecentsSceneViewModel {
     func listItem(for asset: Asset) -> ListItemModel {
         ListItemModel(
             title: asset.name,
-            titleStyle: TextStyle(font: .body, color: .primary, fontWeight: .semibold),
+            titleStyle: .bodySemibold,
             imageStyle: .asset(assetImage: AssetImage(icon: assetText(asset: asset.toGem()).icon)),
         )
     }

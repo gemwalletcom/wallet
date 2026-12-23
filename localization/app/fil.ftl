@@ -668,7 +668,6 @@ markets_trending = Trending
 
 # Explore
 
-explore_search_placeholder = Maghanap ng mga token at pamilihan
 explore_title = Tuklasin
 
 # Search

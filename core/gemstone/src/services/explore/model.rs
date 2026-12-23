@@ -1,4 +1,4 @@
-use primitives::Asset;
+use primitives::{Asset, MarketMetric};
 
 use crate::formatted_number::GemFormattedNumber;
 use crate::models::state::{GemLoad, GemLoadState};
@@ -33,11 +33,16 @@ pub enum GemExploreSection {
     },
 }
 
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct GemExploreStat {
+    pub metric: MarketMetric,
+    pub content: GemExploreStatContent,
+}
+
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
-pub enum GemExploreStat {
-    MarketCap { value: GemFormattedNumber, change: GemFormattedNumber },
-    FearGreed { index: GemFormattedNumber, progress: f64 },
-    Volume { value: GemFormattedNumber, change: GemFormattedNumber },
+pub enum GemExploreStatContent {
+    Value { value: GemFormattedNumber, change: GemFormattedNumber },
+    Gauge { index: GemFormattedNumber, progress: f64 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]

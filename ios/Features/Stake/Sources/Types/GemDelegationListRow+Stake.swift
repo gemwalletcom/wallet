@@ -7,7 +7,7 @@ import Style
 
 extension GemDelegationListRow {
     static var titleStyle: TextStyle {
-        TextStyle(font: .body, color: .primary, fontWeight: .semibold)
+        .bodySemibold
     }
 
     static var fiatStyle: TextStyle {

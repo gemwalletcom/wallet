@@ -668,7 +668,6 @@ markets_trending = ট্রেন্ডিং
 
 # Explore
 
-explore_search_placeholder = টোকেন ও বাজার খুঁজুন
 explore_title = অন্বেষণ
 
 # Search

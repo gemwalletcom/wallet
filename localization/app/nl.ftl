@@ -668,7 +668,6 @@ markets_trending = Trending
 
 # Explore
 
-explore_search_placeholder = Zoek tokens en markten
 explore_title = Ontdekken
 
 # Search

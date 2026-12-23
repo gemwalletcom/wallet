@@ -668,7 +668,6 @@ markets_trending = Tendances
 
 # Explore
 
-explore_search_placeholder = Rechercher des jetons et des marchés
 explore_title = Explorer
 
 # Search

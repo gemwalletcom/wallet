@@ -2,7 +2,7 @@
 
 import Components
 import enum Gemstone.GemExploreSection
-import enum Gemstone.GemExploreStat
+import GemstonePrimitives
 import Primitives
 import PrimitivesComponents
 import Style
@@ -19,11 +19,6 @@ public struct ExploreScene: View {
 
     public var body: some View {
         List {
-            Section {
-                ExploreSearchField(placeholder: model.searchPlaceholder, action: model.onSelectSearch)
-            }
-            .cleanListRow()
-
             switch model.state {
             case .loading:
                 CenterLoadingView()
@@ -40,7 +35,7 @@ public struct ExploreScene: View {
                 }
             }
         }
-        .listSectionSpacing(.compact)
+        .listSectionSpacing(.custom(.small))
         .contentMargins(.top, .scene.top, for: .scrollContent)
         .refreshable { await model.refresh(wallet: wallet) }
         .navigationTitle(model.title)
@@ -64,9 +59,12 @@ extension ExploreScene {
     private func sectionView(_ section: GemExploreSection) -> some View {
         switch section {
         case let .markets(stats):
-            Section {} footer: {
-                ExploreCardsView(items: stats, id: \.title) { stat in
-                    statView(stat)
+            Section {} header: {
+                ExploreCardsView(items: stats, id: \.metric) { stat in
+                    NavigationLink(value: Scenes.MarketChart(metric: stat.metric.toPrimitives())) {
+                        ExploreStatView(stat: stat)
+                    }
+                    .buttonStyle(.plain)
                 }
                 .cleanListRow()
             }
@@ -93,16 +91,6 @@ extension ExploreScene {
                     .listRowInsets(.assetListRowInsets)
                 } header: { header }
             }
-        }
-    }
-
-    @ViewBuilder
-    private func statView(_ stat: GemExploreStat) -> some View {
-        switch stat {
-        case let .marketCap(value, change), let .volume(value, change):
-            ExploreStatView(title: stat.title, value: value, change: change)
-        case let .fearGreed(index, progress):
-            FearGreedView(title: stat.title, index: index, progress: progress)
         }
     }
 }

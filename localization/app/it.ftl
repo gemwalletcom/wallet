@@ -668,7 +668,6 @@ markets_trending = Di tendenza
 
 # Explore
 
-explore_search_placeholder = Cerca token e mercati
 explore_title = Esplora
 
 # Search

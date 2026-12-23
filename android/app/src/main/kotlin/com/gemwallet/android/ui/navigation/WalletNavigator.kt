@@ -61,6 +61,7 @@ import com.gemwallet.android.ui.navigation.routes.FiatRoute
 import com.gemwallet.android.ui.navigation.routes.FiatSelectRoute
 import com.gemwallet.android.ui.navigation.routes.FiatTransactionsRoute
 import com.gemwallet.android.ui.navigation.routes.InAppNotificationsRoute
+import com.gemwallet.android.ui.navigation.routes.MarketChartRoute
 import com.gemwallet.android.ui.navigation.routes.NetworkAssetsRoute
 import com.gemwallet.android.ui.navigation.routes.NotificationsRoute
 import com.gemwallet.android.ui.navigation.routes.PaymentSelectRoute
@@ -102,6 +103,7 @@ import com.wallet.core.primitives.AssetId
 import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.ChainAddress
 import com.wallet.core.primitives.FiatQuoteType
+import com.wallet.core.primitives.MarketMetric
 import com.wallet.core.primitives.NFTAsset
 import com.wallet.core.primitives.NFTAssetId
 import com.wallet.core.primitives.PortfolioType
@@ -264,6 +266,7 @@ class WalletNavigator(
     }
     fun openNetworkAssets(chain: Chain) = push(NetworkAssetsRoute(chain))
     fun openChart(assetId: AssetId) = push(ChartRoute(assetId))
+    fun openMarketChart(metric: MarketMetric) = push(MarketChartRoute(metric))
     fun openPortfolio(type: PortfolioType = PortfolioType.Wallet) = push(PortfolioRoute(type))
     fun openTransaction(transactionId: TransactionId) = session.value?.wallet?.id?.let { push(TransactionRoute(it, transactionId)) }
     fun openAddress(chainAddress: ChainAddress) = push(AddressDetailsRoute(chainAddress))

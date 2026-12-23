@@ -11,9 +11,11 @@ struct ExploreCardView<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: .small) {
+        VStack(alignment: .leading, spacing: .tiny) {
             content
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
         .padding(.space12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Colors.listStyleColor)

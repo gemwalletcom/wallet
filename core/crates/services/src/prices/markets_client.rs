@@ -3,7 +3,7 @@ use std::error::Error;
 use std::sync::Arc;
 
 use cacher::{CacheError, MarketsCacher};
-use primitives::{AssetId, AssetTag, Markets, MarketsAssets, PriceId, PriceProvider};
+use primitives::{AssetId, AssetTag, ChartPeriod, ChartValue, MarketMetric, Markets, MarketsAssets, PriceId, PriceProvider};
 
 use super::repository::Repository;
 
@@ -27,6 +27,17 @@ impl MarketsClient {
 
     pub async fn set_markets(&self, markets: Markets) -> Result<(), Box<dyn Error + Send + Sync>> {
         self.cacher.set_markets(&markets).await
+    }
+
+    pub async fn get_market_chart(&self, metric: MarketMetric, period: ChartPeriod) -> Result<Vec<ChartValue>, Box<dyn Error + Send + Sync>> {
+        match self.cacher.market_chart(metric, period).await? {
+            Some(values) => Ok(values),
+            None => Err(Box::new(CacheError::not_found("MarketChart", metric.as_ref()))),
+        }
+    }
+
+    pub async fn set_market_chart(&self, metric: MarketMetric, period: ChartPeriod, values: Vec<ChartValue>) -> Result<(), Box<dyn Error + Send + Sync>> {
+        self.cacher.set_market_chart(metric, period, &values).await
     }
 
     pub async fn get_asset_ids_for_provider_price_ids(&self, provider: PriceProvider, provider_price_ids: Vec<String>) -> Result<Vec<AssetId>, Box<dyn Error + Send + Sync>> {
@@ -68,6 +79,14 @@ mod tests {
         }
 
         async fn set_markets(&self, _markets: &Markets) -> Result<(), Box<dyn Error + Send + Sync>> {
+            Ok(())
+        }
+
+        async fn market_chart(&self, _metric: MarketMetric, _period: ChartPeriod) -> Result<Option<Vec<ChartValue>>, Box<dyn Error + Send + Sync>> {
+            Ok(None)
+        }
+
+        async fn set_market_chart(&self, _metric: MarketMetric, _period: ChartPeriod, _values: &[ChartValue]) -> Result<(), Box<dyn Error + Send + Sync>> {
             Ok(())
         }
     }

@@ -544,7 +544,6 @@
   <string name="markets_fear_greed">Peur et cupidité</string>
   <string name="markets_top_gainers">Plus fortes hausses</string>
   <string name="markets_trending">Tendances</string>
-  <string name="explore_search_placeholder">Rechercher des jetons et des marchés</string>
   <string name="explore_title">Explorer</string>
   <string name="search_state_empty_description">Vérifiez l\'orthographe ou essayez une nouvelle recherche.</string>
   <string name="networks_state_empty_search_title">Aucun réseau trouvé</string>

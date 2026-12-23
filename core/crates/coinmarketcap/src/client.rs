@@ -1,9 +1,11 @@
 use crate::mapper::map_fiat_rate;
-use crate::model::{FearAndGreed, FearAndGreedResponse, GlobalMetrics, GlobalMetricsResponse, Info, Listing, ListingsResponse, PriceConversionResponse};
+use crate::model::{
+    FearAndGreed, FearAndGreedHistoryResponse, FearAndGreedPoint, FearAndGreedResponse, GlobalMetrics, GlobalMetricsHistoryResponse, GlobalMetricsPoint, GlobalMetricsResponse, Info, Listing, ListingsResponse, PriceConversionResponse,
+};
 use crate::target::CoinMarketCapTarget;
 use gem_client::{Client, ClientExt, RemoteProviderConfig};
 use gem_reqwest::ReqwestClient;
-use primitives::{Currency, FiatRate};
+use primitives::{ChartPeriod, Currency, FiatRate};
 use serde_json::Value;
 use std::{collections::HashMap, error::Error};
 
@@ -64,8 +66,17 @@ impl<C: Client> CoinMarketCapClient<C> {
         Ok(self.client.get::<GlobalMetricsResponse>(CoinMarketCapTarget::GlobalMetrics).headers(self.headers()).await?.data.quote.usd)
     }
 
+    pub async fn get_global_metrics_history(&self, period: ChartPeriod) -> Result<Vec<GlobalMetricsPoint>, Box<dyn Error + Send + Sync>> {
+        let response = self.client.get::<GlobalMetricsHistoryResponse>(CoinMarketCapTarget::GlobalMetricsHistory { period }).headers(self.headers()).await?;
+        Ok(response.data.quotes.into_iter().map(|quote| quote.quote.usd).collect())
+    }
+
     pub async fn get_fear_and_greed(&self) -> Result<FearAndGreed, Box<dyn Error + Send + Sync>> {
         Ok(self.client.get::<FearAndGreedResponse>(CoinMarketCapTarget::FearAndGreed).headers(self.headers()).await?.data)
+    }
+
+    pub async fn get_fear_and_greed_history(&self) -> Result<Vec<FearAndGreedPoint>, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.get::<FearAndGreedHistoryResponse>(CoinMarketCapTarget::FearAndGreedHistory).headers(self.headers()).await?.data)
     }
 
     async fn get_listings(&self, target: CoinMarketCapTarget) -> Result<Vec<Listing>, Box<dyn Error + Send + Sync>> {
@@ -99,6 +110,7 @@ mod tests {
     use super::*;
     use gem_client::ClientError;
     use gem_client::testkit::MockClient;
+    use primitives::DateTime;
     use std::sync::{Arc, Mutex};
 
     #[tokio::test]
@@ -180,6 +192,36 @@ mod tests {
         let client = CoinMarketCapClient::new_with_client(client);
 
         assert_eq!(client.get_fear_and_greed().await.unwrap(), FearAndGreed { value: 64 });
+    }
+
+    #[tokio::test]
+    async fn test_history_reads_each_point_of_the_period() {
+        let client = MockClient::new().with_get(|path| match path {
+            "/v1/global-metrics/quotes/historical?interval=1h&count=168&aux=total_volume_24h" => Ok(include_str!("../testdata/global_metrics_historical.json").as_bytes().to_vec()),
+            "/v3/fear-and-greed/historical?limit=365" => Ok(include_str!("../testdata/fear_and_greed_historical.json").as_bytes().to_vec()),
+            _ => Err(ClientError::Http { status: 404, body: path.as_bytes().to_vec() }),
+        });
+        let client = CoinMarketCapClient::new_with_client(client);
+
+        assert_eq!(
+            client.get_global_metrics_history(ChartPeriod::Week).await.unwrap(),
+            vec![
+                GlobalMetricsPoint {
+                    timestamp: DateTime::from_timestamp(1797969000),
+                    total_market_cap: 1675082887250.36,
+                    total_volume_24h: 52608990673.07,
+                },
+                GlobalMetricsPoint {
+                    timestamp: DateTime::from_timestamp(1797972600),
+                    total_market_cap: 1715225948265.84,
+                    total_volume_24h: 54097817303.39,
+                },
+            ]
+        );
+        assert_eq!(
+            client.get_fear_and_greed_history().await.unwrap(),
+            vec![FearAndGreedPoint { timestamp: 1797897600, value: 9 }, FearAndGreedPoint { timestamp: 1797811200, value: 7 }]
+        );
     }
 
     #[tokio::test]

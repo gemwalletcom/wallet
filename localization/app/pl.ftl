@@ -668,7 +668,6 @@ markets_trending = Popularne
 
 # Explore
 
-explore_search_placeholder = Szukaj tokenów i rynków
 explore_title = Odkrywaj
 
 # Search

@@ -20,7 +20,7 @@ final class NavigationStateManager: Sendable {
     var previousSelectedTab: TabItem = .wallet
 
     @MainActor
-    var isPresentingWalletSearch = false
+    private var searchingTabs: Set<TabItem> = []
 
     @MainActor
     var pendingWalletPath: [any Hashable & Codable] = []
@@ -41,17 +41,27 @@ extension NavigationStateManager {
         previousSelectedTab = selectedTab
     }
 
-    func backToRoot(tab: TabItem) {
-        if wallet.isEmpty {
-            isPresentingWalletSearch = false
+    var assetTab: TabItem {
+        switch selectedTab {
+        case .explore: .explore
+        case .wallet, .activity, .settings: .wallet
         }
+    }
 
+    func path(for tab: TabItem) -> NavigationPathState {
         switch tab {
-        case .wallet: wallet.reset()
-        case .explore: explore.reset()
-        case .activity: activity.reset()
-        case .settings: settings.reset()
+        case .wallet: wallet
+        case .explore: explore
+        case .activity: activity
+        case .settings: settings
         }
+    }
+
+    func backToRoot(tab: TabItem) {
+        if path(for: tab).isEmpty {
+            setSearching(false, in: tab)
+        }
+        path(for: tab).reset()
     }
 
     func reset() {
@@ -59,25 +69,35 @@ extension NavigationStateManager {
             backToRoot(tab: tabItem)
         }
         selectedTab = .wallet
-        isPresentingWalletSearch = false
+        searchingTabs = []
         wallet.setPath(pendingWalletPath)
         pendingWalletPath = []
     }
 
-    func appendWallet(_ scene: any Hashable & Codable) {
-        wallet.append(scene)
-        selectedTab = .wallet
-        previousSelectedTab = .wallet
+    func append(_ scene: any Hashable & Codable, to tab: TabItem) {
+        path(for: tab).append(scene)
+        show(tab: tab)
     }
 
-    func openWallet(path: [any Hashable & Codable]) {
-        wallet.setPath(path)
-        selectedTab = .wallet
-        previousSelectedTab = .wallet
+    func open(path: [any Hashable & Codable], in tab: TabItem) {
+        self.path(for: tab).setPath(path)
+        show(tab: tab)
     }
 
-    func openWalletSearch() {
-        openWallet(path: [])
-        isPresentingWalletSearch = true
+    func isSearching(in tab: TabItem) -> Bool {
+        searchingTabs.contains(tab)
+    }
+
+    func setSearching(_ isSearching: Bool, in tab: TabItem) {
+        if isSearching {
+            searchingTabs.insert(tab)
+        } else {
+            searchingTabs.remove(tab)
+        }
+    }
+
+    private func show(tab: TabItem) {
+        selectedTab = tab
+        previousSelectedTab = tab
     }
 }

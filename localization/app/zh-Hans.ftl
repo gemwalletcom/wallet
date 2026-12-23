@@ -668,7 +668,6 @@ markets_trending = 热门
 
 # Explore
 
-explore_search_placeholder = 搜索代币和市场
 explore_title = 探索
 
 # Search

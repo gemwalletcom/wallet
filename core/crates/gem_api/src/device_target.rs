@@ -2,7 +2,8 @@ use gem_client::{ClientError, build_path_with_query};
 use gem_jsonrpc::HttpMethod;
 use primitives::rewards::RedemptionRequest;
 use primitives::{
-    AuthenticatedRequest, ChainAddress, ChartPeriod, Device, FiatQuoteType, NFTAssetId, PortfolioAssetsRequest, PriceAlert, ReferralCode, ReportNft, ScanTransactionPayload, SupportMessageInput, WalletSubscription, WalletSubscriptionChains,
+    AuthenticatedRequest, ChainAddress, ChartPeriod, Device, FiatQuoteType, MarketMetric, NFTAssetId, PortfolioAssetsRequest, PriceAlert, ReferralCode, ReportNft, ScanTransactionPayload, SupportMessageInput, WalletSubscription,
+    WalletSubscriptionChains,
 };
 use serde::Serialize;
 
@@ -122,6 +123,10 @@ pub enum GemDeviceApiTarget {
     },
 
     GetExplore,
+    GetExploreChart {
+        metric: MarketMetric,
+        period: ChartPeriod,
+    },
 }
 
 impl GemDeviceApiTarget {
@@ -146,7 +151,8 @@ impl GemDeviceApiTarget {
             | Self::GetFiatTransactions { .. }
             | Self::GetNameRecord { .. }
             | Self::GetAddressDetails(_)
-            | Self::GetExplore => HttpMethod::Get,
+            | Self::GetExplore
+            | Self::GetExploreChart { .. } => HttpMethod::Get,
             Self::UpdateDevice(_) => HttpMethod::Put,
             Self::DeleteSubscriptions(_) | Self::DeletePriceAlerts(_) => HttpMethod::Delete,
             Self::AddDevice(_)
@@ -208,6 +214,7 @@ impl GemDeviceApiTarget {
             Self::GetAddressDetails(request) => format!("/v1/devices/addresses/{}/{}", request.chain.as_ref(), request.address),
             Self::GetPortfolioAssets { period, .. } => format!("/v1/devices/portfolio/assets?period={}", period.as_ref()),
             Self::GetExplore => "/v1/devices/explore".to_string(),
+            Self::GetExploreChart { metric, period } => format!("/v1/devices/explore/charts/{}?period={}", metric.as_ref(), period.as_ref()),
         }
     }
 

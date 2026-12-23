@@ -544,7 +544,6 @@
   <string name="markets_fear_greed">Takut dan Serakah</string>
   <string name="markets_top_gainers">Kenaikan Teratas</string>
   <string name="markets_trending">Trending</string>
-  <string name="explore_search_placeholder">Cari token dan pasar</string>
   <string name="explore_title">Jelajahi</string>
   <string name="search_state_empty_description">Periksa ejaan atau coba pencarian baru.</string>
   <string name="networks_state_empty_search_title">Tidak ada jaringan yang ditemukan</string>

@@ -668,7 +668,6 @@ markets_trending = În tendințe
 
 # Explore
 
-explore_search_placeholder = Caută tokenuri și piețe
 explore_title = Explorează
 
 # Search

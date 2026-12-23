@@ -668,7 +668,6 @@ markets_trending = ट्रेंडिंग
 
 # Explore
 
-explore_search_placeholder = टोकन और बाज़ार खोजें
 explore_title = एक्सप्लोर
 
 # Search

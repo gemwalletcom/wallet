@@ -668,7 +668,6 @@ markets_trending = Populární
 
 # Explore
 
-explore_search_placeholder = Hledat tokeny a trhy
 explore_title = Prozkoumat
 
 # Search

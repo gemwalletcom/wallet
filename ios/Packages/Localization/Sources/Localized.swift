@@ -544,8 +544,6 @@ public enum Localized {
     }
   }
   public enum Explore {
-    /// Search tokens and markets
-    public static let searchPlaceholder = Localized.tr("Localizable", "explore.search_placeholder", fallback: "Search tokens and markets")
     /// Explore
     public static let title = Localized.tr("Localizable", "explore.title", fallback: "Explore")
   }

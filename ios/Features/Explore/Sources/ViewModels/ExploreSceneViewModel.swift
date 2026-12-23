@@ -19,7 +19,6 @@ import PrimitivesComponents
 public final class ExploreSceneViewModel {
     private let service: any GemExploreServiceProtocol
     private let preferences: ObservablePreferences
-    private let onSelectSearchAction: VoidAction
     private let onSelectAssetAction: AssetAction
 
     private var explore = GemExplore(state: .loading, sections: [])
@@ -27,21 +26,15 @@ public final class ExploreSceneViewModel {
     public init(
         service: any GemExploreServiceProtocol,
         preferences: ObservablePreferences,
-        onSelectSearch: VoidAction,
         onSelectAsset: AssetAction,
     ) {
         self.service = service
         self.preferences = preferences
-        onSelectSearchAction = onSelectSearch
         onSelectAssetAction = onSelectAsset
     }
 
     var title: String {
         Localized.Explore.title
-    }
-
-    var searchPlaceholder: String {
-        Localized.Explore.searchPlaceholder
     }
 
     var currency: Currency {
@@ -66,10 +59,6 @@ public final class ExploreSceneViewModel {
 extension ExploreSceneViewModel {
     func refresh(wallet: Wallet) async {
         explore = await service.refresh(wallet: wallet.toGem(), explore: explore)
-    }
-
-    func onSelectSearch() {
-        onSelectSearchAction?()
     }
 
     func onSelectAsset(_ item: GemExploreAssetItem) {

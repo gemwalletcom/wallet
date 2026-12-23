@@ -2,8 +2,8 @@ use std::{error::Error, vec};
 
 use crate::prices::MarketsClient;
 use coingecko::{CoinGeckoClient, model::Global};
-use coinmarketcap::{CoinMarketCapClient, FearAndGreed, GlobalMetrics};
-use primitives::{AssetTag, Chain, MarketDominance, Markets, MarketsAssets, PriceProvider};
+use coinmarketcap::{CoinMarketCapClient, FearAndGreed, GlobalMetrics, GlobalMetricsPoint};
+use primitives::{AssetTag, Chain, ChartPeriod, ChartValue, DateTime, MarketDominance, MarketMetric, Markets, MarketsAssets, PriceProvider};
 
 pub struct MarketsUpdater {
     markets_client: MarketsClient,
@@ -34,9 +34,29 @@ impl MarketsUpdater {
             fear_greed_index: fear_and_greed.value,
         };
 
-        self.markets_client.set_markets(markets).await?;
+        self.markets_client.set_markets(markets.clone()).await?;
+        self.update_market_charts(&markets).await
+    }
 
-        Ok(1)
+    async fn update_market_charts(&self, markets: &Markets) -> Result<usize, Box<dyn Error + Send + Sync>> {
+        let mut histories: Vec<(MarketMetric, ChartPeriod, Vec<ChartValue>)> = Vec::new();
+        for period in MarketMetric::MarketCap.chart_periods() {
+            let history = self.coin_market_cap_client.get_global_metrics_history(period).await?;
+            let values = |value: fn(&GlobalMetricsPoint) -> f64| history.iter().map(|point| chart_value(point.timestamp, value(point))).collect();
+            histories.push((MarketMetric::MarketCap, period, values(|point| point.total_market_cap)));
+            histories.push((MarketMetric::Volume, period, values(|point| point.total_volume_24h)));
+        }
+
+        let fear_and_greed = self.coin_market_cap_client.get_fear_and_greed_history().await?;
+        let fear_and_greed: Vec<ChartValue> = fear_and_greed.iter().map(|point| chart_value(DateTime::from_timestamp(point.timestamp as i64), f64::from(point.value))).collect();
+        histories.extend(MarketMetric::FearGreed.chart_periods().into_iter().map(|period| (MarketMetric::FearGreed, period, fear_and_greed.clone())));
+
+        let count = histories.len();
+        let now = DateTime::now();
+        for (metric, period, history) in histories {
+            self.markets_client.set_market_chart(metric, period, market_chart(history, metric, period, markets, now)).await?;
+        }
+        Ok(count)
     }
 
     async fn update_market_assets(&self) -> Result<MarketsAssets, Box<dyn Error + Send + Sync>> {
@@ -77,5 +97,52 @@ impl MarketsUpdater {
                 dominance: *global.market_cap_percentage.get("bnb").unwrap_or(&0.0),
             },
         ]
+    }
+}
+
+fn chart_value(date: DateTime, value: f64) -> ChartValue {
+    ChartValue { timestamp: date.timestamp() as i32, value }
+}
+
+fn market_chart(history: Vec<ChartValue>, metric: MarketMetric, period: ChartPeriod, markets: &Markets, now: DateTime) -> Vec<ChartValue> {
+    let start = now.timestamp() - period.minutes() as i64 * 60;
+    let current = match metric {
+        MarketMetric::MarketCap => markets.market_cap,
+        MarketMetric::Volume => markets.total_volume_24h,
+        MarketMetric::FearGreed => f64::from(markets.fear_greed_index),
+    };
+    let mut values: Vec<ChartValue> = history.into_iter().filter(|value| i64::from(value.timestamp) >= start).collect();
+    values.push(chart_value(now, current));
+    values.sort_by_key(|value| value.timestamp);
+    values
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_market_chart_keeps_its_period_and_ends_on_the_figure_the_card_shows() {
+        let markets = Markets {
+            market_cap: 3000.0,
+            market_cap_change_percentage_24h: 0.0,
+            assets: MarketsAssets {
+                trending: vec![],
+                gainers: vec![],
+                losers: vec![],
+            },
+            dominance: vec![],
+            total_volume_24h: 200.0,
+            total_volume_change_percentage_24h: 0.0,
+            fear_greed_index: 64,
+        };
+        let day = |day: i64| DateTime::from_timestamp(day * 86_400);
+        let newest_first = vec![chart_value(day(39), 9.0), chart_value(day(20), 7.0), chart_value(day(1), 5.0)];
+        let chart = |metric, period| market_chart(newest_first.clone(), metric, period, &markets, day(40));
+
+        assert_eq!(chart(MarketMetric::FearGreed, ChartPeriod::Week), vec![chart_value(day(39), 9.0), chart_value(day(40), 64.0)]);
+        assert_eq!(chart(MarketMetric::FearGreed, ChartPeriod::Month), vec![chart_value(day(20), 7.0), chart_value(day(39), 9.0), chart_value(day(40), 64.0)]);
+        assert_eq!(chart(MarketMetric::MarketCap, ChartPeriod::Year).last(), Some(&chart_value(day(40), 3000.0)));
+        assert_eq!(chart(MarketMetric::Volume, ChartPeriod::Year).last(), Some(&chart_value(day(40), 200.0)));
     }
 }

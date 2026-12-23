@@ -672,6 +672,26 @@ public extension Primitives.LatencyType {
     }
 }
 
+public extension Gemstone.MarketMetric {
+    func toPrimitives() -> Primitives.MarketMetric {
+        switch self {
+        case .marketCap: .marketCap
+        case .volume: .volume
+        case .fearGreed: .fearGreed
+        }
+    }
+}
+
+public extension Primitives.MarketMetric {
+    func toGem() -> Gemstone.MarketMetric {
+        switch self {
+        case .marketCap: .marketCap
+        case .volume: .volume
+        case .fearGreed: .fearGreed
+        }
+    }
+}
+
 public extension Gemstone.NftAttributeType {
     func toPrimitives() -> Primitives.NFTAttributeType {
         switch self {

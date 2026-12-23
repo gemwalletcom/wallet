@@ -43,7 +43,7 @@ public struct AssetChipView: View {
                 size: .list.image,
             )
             Text(model.asset.symbol)
-                .textStyle(TextStyle(font: .body, color: .primary, fontWeight: .semibold))
+                .textStyle(.bodySemibold)
         }
         .padding(.small)
         .background(Colors.listStyleColor, in: RoundedRectangle(cornerRadius: .list.image / 2 + .small))

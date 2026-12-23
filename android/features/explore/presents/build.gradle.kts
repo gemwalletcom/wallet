@@ -16,7 +16,4 @@ dependencies {
     implementation(project(":features:explore:viewmodels"))
 
     implementation(libs.hilt.lifecycle.viewmodel.compose)
-
-    debugImplementation(libs.androidx.ui.tooling)
-    implementation(libs.androidx.ui.tooling.preview)
 }

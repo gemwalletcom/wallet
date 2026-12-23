@@ -544,7 +544,6 @@
   <string name="markets_fear_greed">Medo e ganância</string>
   <string name="markets_top_gainers">Maiores altas</string>
   <string name="markets_trending">Em alta</string>
-  <string name="explore_search_placeholder">Buscar tokens e mercados</string>
   <string name="explore_title">Explorar</string>
   <string name="search_state_empty_description">Verifique a ortografia ou tente uma nova pesquisa.</string>
   <string name="networks_state_empty_search_title">Nenhuma rede encontrada</string>

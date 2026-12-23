@@ -668,7 +668,6 @@ markets_trending = Masu Tasowa
 
 # Explore
 
-explore_search_placeholder = Nemo Alamar Token da kasuwanni
 explore_title = Bincika
 
 # Search

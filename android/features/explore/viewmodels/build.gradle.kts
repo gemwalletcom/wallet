@@ -8,12 +8,14 @@ android {
 }
 
 dependencies {
-    api(project(":gemcore"))
+    api(project(":ui-models"))
+    implementation(project(":gemcore"))
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
     implementation(libs.lifecycle.viewmodel)
+    implementation(libs.lifecycle.viewmodel.savedstate)
 
     testImplementation(testFixtures(project(":gemcore")))
     testImplementation(libs.junit)

@@ -668,7 +668,6 @@ markets_trending = פופולרי
 
 # Explore
 
-explore_search_placeholder = חיפוש אסימונים ושווקים
 explore_title = גילוי
 
 # Search

@@ -1206,8 +1206,6 @@ markets_trending = Trending
 
 # Explore
 
-# Placeholder of the search field at the top of the Explore screen.
-explore_search_placeholder = Search tokens and markets
 # Used as the Explore tab title and the Explore screen title.
 explore_title = Explore
 

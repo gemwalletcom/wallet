@@ -668,7 +668,6 @@ markets_trending = Zinazovuma
 
 # Explore
 
-explore_search_placeholder = Tafuta tokeni na masoko
 explore_title = Gundua
 
 # Search

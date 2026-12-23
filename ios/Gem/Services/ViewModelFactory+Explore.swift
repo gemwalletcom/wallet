@@ -5,15 +5,20 @@ import Primitives
 
 public extension ViewModelFactory {
     @MainActor
-    func exploreScene(
-        onSelectSearch: VoidAction,
-        onSelectAsset: AssetAction,
-    ) -> ExploreSceneViewModel {
+    func exploreScene(onSelectAsset: AssetAction) -> ExploreSceneViewModel {
         ExploreSceneViewModel(
             service: exploreService,
             preferences: observablePreferences,
-            onSelectSearch: onSelectSearch,
             onSelectAsset: onSelectAsset,
+        )
+    }
+
+    @MainActor
+    func marketChartScene(metric: MarketMetric) -> MarketChartSceneViewModel {
+        MarketChartSceneViewModel(
+            service: exploreService,
+            preferences: observablePreferences,
+            metric: metric,
         )
     }
 }

@@ -101,10 +101,6 @@ public final class WalletSceneViewModel: Sendable, AssetActions {
         Localized.Nft.collections
     }
 
-    public var searchImage: Image {
-        Images.System.search
-    }
-
     public var scannerImage: Image {
         Images.System.qrCodeViewfinder
     }
@@ -150,10 +146,6 @@ public extension WalletSceneViewModel {
 
     func onSelectScanner() {
         isPresentingScanner = true
-    }
-
-    func onSelectAddCustomToken() {
-        isPresentingSheet.wrappedValue = .addAsset
     }
 
     internal func onSelectPortfolio() {

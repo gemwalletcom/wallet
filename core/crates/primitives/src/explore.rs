@@ -1,13 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{AssetBasic, AssetId, AssetPriceInfo};
+use crate::AssetBasic;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExploreResponse {
     pub sections: Vec<ExploreSection>,
-    pub assets: Vec<AssetBasic>,
-    pub prices: Vec<AssetPriceInfo>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -34,7 +32,14 @@ pub struct ExploreMarkets {
 pub struct ExploreAssets {
     pub list: ExploreAssetList,
     pub layout: ExploreLayout,
-    pub asset_ids: Vec<AssetId>,
+    pub assets: Vec<ExploreAsset>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExploreAsset {
+    pub asset: AssetBasic,
+    pub market_cap: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,9 +67,9 @@ mod tests {
     #[test]
     fn test_a_section_or_value_the_app_does_not_know_decodes_as_unknown() {
         let json = r#"[
-            {"type": "assets", "list": "trending", "layout": "cards", "assetIds": ["bitcoin"]},
+            {"type": "assets", "list": "trending", "layout": "cards", "assets": []},
             {"type": "news", "items": []},
-            {"type": "assets", "list": "recentlyViewed", "layout": "carousel", "assetIds": []}
+            {"type": "assets", "list": "recentlyViewed", "layout": "carousel", "assets": []}
         ]"#;
 
         let sections: Vec<ExploreSection> = serde_json::from_str(json).unwrap();
@@ -75,13 +80,13 @@ mod tests {
                 ExploreSection::Assets(ExploreAssets {
                     list: ExploreAssetList::Trending,
                     layout: ExploreLayout::Cards,
-                    asset_ids: vec![AssetId::from_chain(crate::Chain::Bitcoin)],
+                    assets: vec![],
                 }),
                 ExploreSection::Unknown,
                 ExploreSection::Assets(ExploreAssets {
                     list: ExploreAssetList::Unknown,
                     layout: ExploreLayout::Unknown,
-                    asset_ids: vec![],
+                    assets: vec![],
                 }),
             ]
         );

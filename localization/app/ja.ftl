@@ -668,7 +668,6 @@ markets_trending = トレンド
 
 # Explore
 
-explore_search_placeholder = トークンと市場を検索
 explore_title = 探索
 
 # Search

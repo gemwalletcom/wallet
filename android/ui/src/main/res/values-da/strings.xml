@@ -544,7 +544,6 @@
   <string name="markets_fear_greed">Frygt og grådighed</string>
   <string name="markets_top_gainers">Største stigninger</string>
   <string name="markets_trending">Populære</string>
-  <string name="explore_search_placeholder">Søg efter tokens og markeder</string>
   <string name="explore_title">Udforsk</string>
   <string name="search_state_empty_description">Tjek stavningen eller prøv en ny søgning.</string>
   <string name="networks_state_empty_search_title">Ingen netværk fundet</string>

@@ -544,7 +544,6 @@
   <string name="markets_fear_greed">恐怖と強欲</string>
   <string name="markets_top_gainers">値上がり上位</string>
   <string name="markets_trending">トレンド</string>
-  <string name="explore_search_placeholder">トークンと市場を検索</string>
   <string name="explore_title">探索</string>
   <string name="search_state_empty_description">スペルを確認するか、新しい検索を試してください。</string>
   <string name="networks_state_empty_search_title">ネットワークが見つかりません</string>

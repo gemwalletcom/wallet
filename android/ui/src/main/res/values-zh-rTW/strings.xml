@@ -544,7 +544,6 @@
   <string name="markets_fear_greed">恐懼與貪婪</string>
   <string name="markets_top_gainers">漲幅榜</string>
   <string name="markets_trending">熱門</string>
-  <string name="explore_search_placeholder">搜尋代幣和市場</string>
   <string name="explore_title">探索</string>
   <string name="search_state_empty_description">請檢查拼字或嘗試新的搜尋。</string>
   <string name="networks_state_empty_search_title">未找到任何網路</string>

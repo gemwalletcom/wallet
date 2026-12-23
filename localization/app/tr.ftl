@@ -668,7 +668,6 @@ markets_trending = Trend
 
 # Explore
 
-explore_search_placeholder = Jeton ve piyasa ara
 explore_title = Keşfet
 
 # Search

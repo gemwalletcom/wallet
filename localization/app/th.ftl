@@ -668,7 +668,6 @@ markets_trending = กำลังมาแรง
 
 # Explore
 
-explore_search_placeholder = ค้นหาโทเค็นและตลาด
 explore_title = สำรวจ
 
 # Search

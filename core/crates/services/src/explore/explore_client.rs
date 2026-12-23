@@ -1,68 +1,62 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::error::Error;
-use std::sync::Arc;
 
-use cacher::{CacheError, MarketsCacher, PriceCacher};
-use futures::TryFutureExt;
-use primitives::{AssetBasic, AssetId, AssetPriceInfo, ExploreAssetList, ExploreAssets, ExploreLayout, ExploreMarkets, ExploreResponse, ExploreSection, Markets};
+use primitives::{AssetBasic, AssetId, AssetPriceInfo, ChartPeriod, ChartValue, ExploreAsset, ExploreAssetList, ExploreAssets, ExploreLayout, ExploreMarkets, ExploreResponse, ExploreSection, MarketMetric, Markets};
 
-use crate::assets::repository::Repository;
+use crate::assets::AssetsClient;
+use crate::prices::{MarketsClient, PriceClient};
 
-const TRENDING_LIMIT: usize = 3;
-const GAINERS_LIMIT: usize = 5;
+const LIST_LIMIT: usize = 3;
+const USD_RATE: f64 = 1.0;
 
 pub struct ExploreClient {
-    markets: Arc<dyn MarketsCacher>,
-    assets: Arc<dyn Repository>,
-    prices: Arc<dyn PriceCacher>,
+    markets: MarketsClient,
+    assets: AssetsClient,
+    prices: PriceClient,
 }
 
 impl ExploreClient {
-    pub(crate) fn new(markets: Arc<dyn MarketsCacher>, assets: Arc<dyn Repository>, prices: Arc<dyn PriceCacher>) -> Self {
+    pub(crate) fn new(markets: MarketsClient, assets: AssetsClient, prices: PriceClient) -> Self {
         Self { markets, assets, prices }
     }
 
     pub async fn get_explore(&self) -> Result<ExploreResponse, Box<dyn Error + Send + Sync>> {
-        let markets = self.markets.markets().await?.ok_or_else(|| CacheError::not_found_resource("Markets"))?;
-        let asset_ids = candidate_asset_ids(&markets);
-        let (assets, prices) = futures::try_join!(self.assets.get_assets_basic(asset_ids.clone()).err_into(), self.prices.prices(&asset_ids))?;
+        let markets = self.markets.get_markets().await?;
+        let asset_ids = [markets.assets.trending.as_slice(), &markets.assets.gainers].concat();
+        let (assets, prices) = futures::try_join!(self.assets.get_assets(asset_ids.clone(), USD_RATE), self.prices.get_cache_prices(asset_ids))?;
         Ok(explore_response(&markets, assets, prices))
+    }
+
+    pub async fn get_chart(&self, metric: MarketMetric, period: ChartPeriod) -> Result<Vec<ChartValue>, Box<dyn Error + Send + Sync>> {
+        self.markets.get_market_chart(metric, period).await
     }
 }
 
-fn candidate_asset_ids(markets: &Markets) -> Vec<AssetId> {
-    let unique: HashSet<&AssetId> = markets.assets.trending.iter().chain(&markets.assets.gainers).collect();
-    unique.into_iter().cloned().collect()
-}
-
 fn explore_response(markets: &Markets, assets: Vec<AssetBasic>, prices: Vec<AssetPriceInfo>) -> ExploreResponse {
-    let prices: HashMap<AssetId, AssetPriceInfo> = prices.into_iter().map(|price| (price.asset_id.clone(), price)).collect();
-    let assets: HashMap<AssetId, AssetBasic> = assets
+    let market_caps: HashMap<AssetId, f64> = prices.into_iter().filter_map(|price| Some((price.asset_id, price.market.market_cap?))).collect();
+    let assets: HashMap<AssetId, ExploreAsset> = assets
         .into_iter()
-        .filter(|asset| asset.properties.is_enabled && prices.contains_key(&asset.asset.id))
-        .map(|asset| (asset.asset.id.clone(), asset))
+        .filter(|asset| asset.properties.is_enabled && asset.price.is_some())
+        .map(|asset| {
+            let asset_id = asset.asset.id.clone();
+            let market_cap = market_caps.get(&asset_id).copied();
+            (asset_id, ExploreAsset { asset, market_cap })
+        })
         .collect();
-    let listed = |asset_ids: &[AssetId], limit: usize| -> Vec<AssetId> { asset_ids.iter().filter(|asset_id| assets.contains_key(*asset_id)).take(limit).cloned().collect() };
-
-    let lists = [
-        (ExploreAssetList::Trending, ExploreLayout::Cards, listed(&markets.assets.trending, TRENDING_LIMIT)),
-        (ExploreAssetList::Gainers, ExploreLayout::Rows, listed(&markets.assets.gainers, GAINERS_LIMIT)),
-    ];
-    let shown: HashSet<AssetId> = lists.iter().flat_map(|(_, _, asset_ids)| asset_ids.clone()).collect();
-
-    let sections = std::iter::once(ExploreSection::Markets(explore_markets(markets)))
-        .chain(
-            lists
-                .into_iter()
-                .filter(|(_, _, asset_ids)| !asset_ids.is_empty())
-                .map(|(list, layout, asset_ids)| ExploreSection::Assets(ExploreAssets { list, layout, asset_ids })),
-        )
-        .collect();
+    let assets_section = |list, layout, asset_ids: &[AssetId]| {
+        let assets: Vec<ExploreAsset> = asset_ids.iter().filter_map(|asset_id| assets.get(asset_id).cloned()).take(LIST_LIMIT).collect();
+        (!assets.is_empty()).then_some(ExploreSection::Assets(ExploreAssets { list, layout, assets }))
+    };
 
     ExploreResponse {
-        sections,
-        assets: assets.into_values().filter(|asset| shown.contains(&asset.asset.id)).collect(),
-        prices: prices.into_values().filter(|price| shown.contains(&price.asset_id)).collect(),
+        sections: [
+            Some(ExploreSection::Markets(explore_markets(markets))),
+            assets_section(ExploreAssetList::Trending, ExploreLayout::Cards, &markets.assets.trending),
+            assets_section(ExploreAssetList::Gainers, ExploreLayout::Rows, &markets.assets.gainers),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
     }
 }
 
@@ -78,7 +72,7 @@ fn explore_markets(markets: &Markets) -> ExploreMarkets {
 
 #[cfg(test)]
 mod tests {
-    use primitives::{Asset, AssetMarket, Chain, DateTime, MarketsAssets, Price, PriceProvider};
+    use primitives::{Asset, AssetMarket, AssetProperties, Chain, DateTime, MarketsAssets, Price, PriceProvider};
 
     use super::*;
 
@@ -98,75 +92,77 @@ mod tests {
         }
     }
 
-    fn price(chain: Chain) -> AssetPriceInfo {
-        AssetPriceInfo {
-            asset_id: AssetId::from_chain(chain),
-            price: Price::new(10.0, 2.0, DateTime::default(), PriceProvider::Coingecko),
-            market: AssetMarket::mock(),
+    fn price() -> Price {
+        Price::new(10.0, 2.0, DateTime::default(), PriceProvider::Coingecko)
+    }
+
+    fn priced_asset(chain: Chain) -> AssetBasic {
+        AssetBasic {
+            price: Some(price()),
+            ..Asset::from_chain(chain).as_basic_primitive()
         }
     }
 
-    fn sections_asset_ids(response: &ExploreResponse) -> Vec<(ExploreAssetList, Vec<Chain>)> {
+    fn listed_chains(response: &ExploreResponse) -> Vec<(ExploreAssetList, Vec<Chain>)> {
         response
             .sections
             .iter()
             .filter_map(|section| match section {
-                ExploreSection::Assets(assets) => Some((assets.list, assets.asset_ids.iter().map(|asset_id| asset_id.chain).collect())),
+                ExploreSection::Assets(assets) => Some((assets.list, assets.assets.iter().map(|asset| asset.asset.asset.id.chain).collect())),
                 ExploreSection::Markets(_) | ExploreSection::Unknown => None,
             })
             .collect()
     }
 
     #[test]
-    fn test_explore_response_lists_priced_enabled_assets_in_market_order() {
+    fn test_explore_response_lists_the_first_three_priced_enabled_assets_in_market_order() {
         let disabled = AssetBasic {
-            properties: primitives::AssetProperties {
+            properties: AssetProperties {
                 is_enabled: false,
-                ..primitives::AssetProperties::default(AssetId::from_chain(Chain::Tron))
+                ..AssetProperties::default(AssetId::from_chain(Chain::Tron))
             },
-            ..Asset::from_chain(Chain::Tron).as_basic_primitive()
+            ..priced_asset(Chain::Tron)
         };
-        let assets = [Chain::Zcash, Chain::Solana, Chain::Bitcoin, Chain::Ethereum, Chain::Cosmos]
-            .into_iter()
-            .map(|chain| Asset::from_chain(chain).as_basic_primitive())
-            .chain([disabled])
-            .collect();
-        let prices = [Chain::Zcash, Chain::Solana, Chain::Bitcoin, Chain::Tron, Chain::Cosmos].into_iter().map(price).collect();
-        let markets = markets(vec![Chain::Tron, Chain::Zcash, Chain::Ethereum, Chain::Solana, Chain::Bitcoin, Chain::Cosmos], vec![Chain::Ethereum, Chain::Zcash]);
+        let unpriced = Asset::from_chain(Chain::Ethereum).as_basic_primitive();
+        let assets = [Chain::Zcash, Chain::Solana, Chain::Bitcoin, Chain::Cosmos].into_iter().map(priced_asset).chain([disabled, unpriced]).collect();
+        let listed = vec![Chain::Tron, Chain::Zcash, Chain::Ethereum, Chain::Solana, Chain::Bitcoin, Chain::Cosmos];
 
-        let response = explore_response(&markets, assets, prices);
+        let response = explore_response(&markets(listed.clone(), listed), assets, vec![]);
 
-        assert_eq!(
-            sections_asset_ids(&response),
-            vec![(ExploreAssetList::Trending, vec![Chain::Zcash, Chain::Solana, Chain::Bitcoin]), (ExploreAssetList::Gainers, vec![Chain::Zcash])],
-        );
-        assert_eq!(response.assets.len(), 3);
-        assert_eq!(response.prices.len(), 3);
+        let shown = vec![Chain::Zcash, Chain::Solana, Chain::Bitcoin];
+        assert_eq!(listed_chains(&response), vec![(ExploreAssetList::Trending, shown.clone()), (ExploreAssetList::Gainers, shown)]);
     }
 
     #[test]
-    fn test_explore_response_sends_us_dollars() {
-        let response = explore_response(&markets(vec![Chain::Bitcoin], vec![]), vec![Asset::from_chain(Chain::Bitcoin).as_basic_primitive()], vec![price(Chain::Bitcoin)]);
+    fn test_explore_response_carries_the_market_figures_and_each_market_cap() {
+        let bitcoin = priced_asset(Chain::Bitcoin);
+        let market = AssetMarket::mock();
+        let market_cap = market.market_cap;
+        let prices = vec![AssetPriceInfo {
+            asset_id: bitcoin.asset.id.clone(),
+            price: price(),
+            market,
+        }];
+
+        let response = explore_response(&markets(vec![Chain::Bitcoin], vec![]), vec![bitcoin.clone()], prices);
 
         assert_eq!(
-            response.sections.first(),
-            Some(&ExploreSection::Markets(ExploreMarkets {
-                market_cap: 1000.0,
-                market_cap_change_percentage_24h: 1.5,
-                total_volume_24h: 100.0,
-                total_volume_change_percentage_24h: -3.5,
-                fear_greed_index: 64,
-            }))
+            response.sections,
+            vec![
+                ExploreSection::Markets(ExploreMarkets {
+                    market_cap: 1000.0,
+                    market_cap_change_percentage_24h: 1.5,
+                    total_volume_24h: 100.0,
+                    total_volume_change_percentage_24h: -3.5,
+                    fear_greed_index: 64,
+                }),
+                ExploreSection::Assets(ExploreAssets {
+                    list: ExploreAssetList::Trending,
+                    layout: ExploreLayout::Cards,
+                    assets: vec![ExploreAsset { asset: bitcoin, market_cap }],
+                }),
+            ],
+            "a list with nothing to show is left out"
         );
-        assert_eq!(response.prices[0].price.price, 10.0);
-        assert_eq!(response.prices[0].market.market_cap, Some(100.0));
-    }
-
-    #[test]
-    fn test_explore_response_drops_an_asset_section_with_nothing_to_show() {
-        let response = explore_response(&markets(vec![Chain::Bitcoin], vec![]), vec![], vec![]);
-
-        assert_eq!(response.sections.len(), 1);
-        assert!(response.assets.is_empty());
     }
 }

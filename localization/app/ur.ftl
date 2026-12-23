@@ -668,7 +668,6 @@ markets_trending = رجحان میں
 
 # Explore
 
-explore_search_placeholder = ٹوکنز اور منڈیاں تلاش کریں
 explore_title = دریافت کریں
 
 # Search

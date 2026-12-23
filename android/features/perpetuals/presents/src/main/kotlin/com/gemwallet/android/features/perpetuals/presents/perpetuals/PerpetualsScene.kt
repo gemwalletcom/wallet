@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +21,7 @@ import com.gemwallet.android.features.perpetuals.viewmodels.models.PerpetualPosi
 import com.gemwallet.android.model.text
 import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.SearchBar
+import com.gemwallet.android.ui.components.buttons.SearchActionButton
 import com.gemwallet.android.ui.components.clickable
 import com.gemwallet.android.ui.components.empty.EmptyContentView
 import com.gemwallet.android.ui.components.list_head.AssetHeadActions
@@ -35,7 +34,6 @@ import com.gemwallet.android.ui.components.list_item.property.DataBadgeChevron
 import com.gemwallet.android.ui.components.list_item.property.itemsPositioned
 import com.gemwallet.android.ui.components.screen.PullToRefreshBox
 import com.gemwallet.android.ui.components.screen.Scene
-import com.gemwallet.android.ui.icons.AppIcons
 import com.gemwallet.android.ui.localization.stringRes
 import com.gemwallet.android.ui.theme.Spacer16
 import com.gemwallet.android.ui.theme.WalletTheme
@@ -95,9 +93,7 @@ internal fun PerpetualsScene(
         },
         actions = {
             if (!isSearching) {
-                IconButton(onClick = { onAction(PerpetualsAction.SetSearching(true)) }) {
-                    Icon(imageVector = AppIcons.Search, contentDescription = stringResource(android.R.string.search_go))
-                }
+                SearchActionButton(onClick = { onAction(PerpetualsAction.SetSearching(true)) })
             }
         },
     ) {

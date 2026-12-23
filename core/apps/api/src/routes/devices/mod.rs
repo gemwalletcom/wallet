@@ -48,6 +48,7 @@ fn device_router(state: &AppState, limit: usize, scheme: DeviceAuthScheme) -> Ro
         .route("/auth/nonce", get(auth::get_nonce))
         .route("/assets", get(assets::get_assets))
         .route("/explore", get(explore::get_explore))
+        .route("/explore/charts/{metric}", get(explore::get_explore_chart))
         .route("/transactions", get(transactions::get_transactions))
         .route("/transactions/{id}", get(transactions::get_transaction_by_wallet))
         .route("/transactions/scan", post(scan::scan_transaction))

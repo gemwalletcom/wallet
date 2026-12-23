@@ -16,7 +16,6 @@ public extension ExploreSceneViewModel {
         ExploreSceneViewModel(
             service: service,
             preferences: .mock(),
-            onSelectSearch: .none,
             onSelectAsset: .none,
         )
     }
