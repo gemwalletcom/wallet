@@ -218,7 +218,9 @@ where
     }
 
     async fn get_swap_result(&self, request: &SwapResultRequest) -> Result<SwapResult, SwapperError> {
-        let response = self.client.get_transaction_status(request.transaction_hash.trim_prefix("0x")).await?;
+        let Some(response) = self.client.get_transaction_status(request.transaction_hash.trim_prefix("0x")).await? else {
+            return Ok(SwapResult::awaiting_deposit());
+        };
         Ok(swap_mapper::map_swap_result(&response))
     }
 }
@@ -254,6 +256,23 @@ mod tests {
 
         assert_eq!(thorchain.map_quote_error(SwapperError::InputAmountError { min_amount: None }, 18), SwapperError::InputAmountError { min_amount: None });
         assert_eq!(thorchain.map_quote_error(SwapperError::NotSupportedAsset, 18), SwapperError::NotSupportedAsset);
+    }
+
+    #[tokio::test]
+    async fn test_get_swap_result_errors() {
+        for (message, expected) in [
+            ("fail to parse tx id: txid error: must be 64 characters (got 87): invalid request", Ok(SwapResult::awaiting_deposit())),
+            ("internal error", Err(SwapperError::ComputeQuoteError("internal error".to_string()))),
+        ] {
+            let thorchain = ThorChain::mock(MockClient::new().with_get(move |_| {
+                Err(gem_client::ClientError::Http {
+                    status: 400,
+                    body: format!(r#"{{"code":3,"message":"{message}","details":[]}}"#).into_bytes(),
+                })
+            }));
+
+            assert_eq!(thorchain.get_swap_result(&SwapResultRequest::new(Chain::Solana, "hash")).await, expected);
+        }
     }
 
     #[tokio::test]

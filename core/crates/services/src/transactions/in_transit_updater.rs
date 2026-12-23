@@ -105,10 +105,13 @@ impl InTransitUpdater {
         let age = now - transaction.created_at;
         let to_chain = cross_chain::to_chain(transaction);
         let to_chain_name = to_chain.as_ref().map(AsRef::as_ref).unwrap_or_default();
+        let request = SwapResultRequest::from(transaction);
+        let deposit_address = request.deposit_address.as_deref().unwrap_or_default();
+        let deposit_memo = request.deposit_memo.as_deref().unwrap_or_default();
 
         let provider_name = provider.as_ref().map(|provider| provider.as_ref().to_string()).unwrap_or_default();
         let result = match provider {
-            Some(provider) => match self.swapper.get_swap_result(provider, &SwapResultRequest::from(transaction)).await {
+            Some(provider) => match self.swapper.get_swap_result(provider, &request).await {
                 Ok(r) => r,
                 Err(error) => {
                     error_with_fields!(
@@ -117,6 +120,8 @@ impl InTransitUpdater {
                         chain = chain.as_ref(),
                         to_chain = to_chain_name,
                         hash = hash,
+                        deposit_address = deposit_address,
+                        deposit_memo = deposit_memo,
                         provider = provider_name,
                         age_secs = age.as_secs()
                     );
@@ -126,6 +131,8 @@ impl InTransitUpdater {
                             chain = chain.as_ref(),
                             to_chain = to_chain_name,
                             hash = hash,
+                            deposit_address = deposit_address,
+                            deposit_memo = deposit_memo,
                             provider = provider_name,
                             state = TransactionState::Failed.as_ref(),
                             age_secs = age.as_secs()
@@ -152,6 +159,8 @@ impl InTransitUpdater {
                 chain = chain.as_ref(),
                 to_chain = to_chain_name,
                 hash = hash,
+                deposit_address = deposit_address,
+                deposit_memo = deposit_memo,
                 provider = provider_name,
                 status = result.status.as_ref(),
                 age_secs = age.as_secs(),
@@ -166,12 +175,14 @@ impl InTransitUpdater {
             chain = chain.as_ref(),
             to_chain = to_chain_name,
             hash = hash,
+            deposit_address = deposit_address,
+            deposit_memo = deposit_memo,
             provider = provider_name,
             state = state.as_ref(),
             age_secs = age.as_secs()
         );
         if transaction.created_at >= cutoff {
-            self.metrics.record_completion(TransactionQueue::InTransit, TransactionQueueGroup::swap(chain, to_chain, provider), age);
+            self.metrics.record_completion(TransactionQueue::InTransit, TransactionQueueGroup::swap(chain, to_chain, provider), state, age);
         }
 
         self.schedule.remove(&transaction.id).await?;

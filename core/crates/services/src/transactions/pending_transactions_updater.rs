@@ -165,7 +165,7 @@ impl PendingTransactionsUpdater {
                 provider = group.provider.as_ref().map(AsRef::as_ref).unwrap_or_default(),
                 age_secs = age.as_secs()
             );
-            self.metrics.record_completion(TransactionQueue::Pending, group, age);
+            self.metrics.record_completion(TransactionQueue::Pending, group, transaction.state, age);
             return Ok(true);
         }
 
@@ -189,7 +189,7 @@ impl PendingTransactionsUpdater {
                 );
                 self.stream_producer.publish_transactions(TransactionsPayload::new_with_notify(chain, vec![], vec![transaction])).await?;
                 if state.is_completed() {
-                    self.metrics.record_completion(TransactionQueue::Pending, group, age);
+                    self.metrics.record_completion(TransactionQueue::Pending, group, state, age);
                     return Ok(true);
                 }
                 Ok(false)

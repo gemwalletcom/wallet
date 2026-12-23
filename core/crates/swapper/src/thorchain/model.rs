@@ -324,9 +324,14 @@ impl ErrorResponse {
     const MIN_AMOUNT_PREFIX: &str = "recommended_min_amount_in: ";
     const DUST_THRESHOLD_MSG: &str = "amount less than dust threshold";
     const MIN_SWAP_AMOUNT_MSG: &str = "amount less than min swap amount";
+    const TRANSACTION_NOT_FOUND_MSG: &str = "fail to parse tx id";
 
     pub fn is_input_amount_error(&self) -> bool {
         self.message.contains(Self::DUST_THRESHOLD_MSG) || self.message.contains(Self::MIN_SWAP_AMOUNT_MSG)
+    }
+
+    pub fn is_transaction_not_found(&self) -> bool {
+        self.message.contains(Self::TRANSACTION_NOT_FOUND_MSG)
     }
 
     pub fn parse_min_amount(&self) -> Option<String> {
@@ -339,7 +344,10 @@ impl ErrorResponse {
 
 impl ProviderErrorResponse for ErrorResponse {
     fn into_swapper_error(self) -> Option<SwapperError> {
-        self.is_input_amount_error().then(|| SwapperError::InputAmountError { min_amount: self.parse_min_amount() })
+        if self.is_input_amount_error() {
+            return Some(SwapperError::InputAmountError { min_amount: self.parse_min_amount() });
+        }
+        Some(SwapperError::ComputeQuoteError(self.message))
     }
 }
 
@@ -350,13 +358,18 @@ mod tests {
     use primitives::asset_constants::{ETHEREUM_USDT_ASSET_ID, ETHEREUM_USDT_TOKEN_ID, THORCHAIN_TCY_ASSET_ID, TRON_USDT_ASSET_ID, TRON_USDT_TOKEN_ID};
 
     #[test]
-    fn test_input_amount_error() {
-        let error = ClientError::Http {
-            status: 400,
-            body: br#"{"code":3,"message":"amount less than min swap amount, recommended_min_amount_in: 100000","details":[]}"#.to_vec(),
+    fn test_into_swapper_error() {
+        for (message, expected) in [
+            ("amount less than min swap amount, recommended_min_amount_in: 100000", SwapperError::InputAmountError { min_amount: Some("100000".to_string()) }),
+            ("trading is halted", SwapperError::ComputeQuoteError("trading is halted".to_string())),
+        ] {
+            let error = ClientError::Http {
+                status: 400,
+                body: format!(r#"{{"code":3,"message":"{message}","details":[]}}"#).into_bytes(),
+            }
+            .decode_body::<ErrorResponse>();
+            assert_eq!(SwapperError::from(error), expected);
         }
-        .decode_body::<ErrorResponse>();
-        assert_eq!(SwapperError::from(error), SwapperError::InputAmountError { min_amount: Some("100000".to_string()) });
     }
 
     #[test]

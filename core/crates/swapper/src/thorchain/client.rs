@@ -3,7 +3,7 @@ use super::{
     target::ThorChainTarget,
 };
 use crate::SwapperError;
-use gem_client::{Client, ClientExt};
+use gem_client::{Client, ClientError, ClientExt};
 use std::fmt::Debug;
 
 #[derive(Clone, Debug)]
@@ -34,7 +34,11 @@ where
         self.client.get(ThorChainTarget::AsgardVaults).await.map_err(SwapperError::from)
     }
 
-    pub async fn get_transaction_status(&self, hash: &str) -> Result<TransactionStatus, SwapperError> {
-        self.client.get(ThorChainTarget::TransactionStatus(hash.to_string())).await.map_err(SwapperError::from)
+    pub async fn get_transaction_status(&self, hash: &str) -> Result<Option<TransactionStatus>, SwapperError> {
+        match self.client.get_or_error::<_, ErrorResponse>(ThorChainTarget::TransactionStatus(hash.to_string())).await {
+            Ok(response) => Ok(Some(response)),
+            Err(ClientError::Http { body: Some(error), .. }) if error.is_transaction_not_found() => Ok(None),
+            Err(error) => Err(error.into()),
+        }
     }
 }
