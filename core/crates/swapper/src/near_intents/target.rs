@@ -1,16 +1,18 @@
 use gem_client::{Target, build_path_with_query};
 
-use super::model::ExplorerTransactionsQuery;
+use super::model::{ExplorerTransactionsQuery, StatusQuery};
 
 #[derive(Clone, Debug)]
 pub enum NearIntentsTarget {
     Quote,
+    Status { query: StatusQuery },
 }
 
 impl Target for NearIntentsTarget {
     fn path(&self) -> String {
         match self {
             Self::Quote => "/v0/quote".to_string(),
+            Self::Status { query } => build_path_with_query("/v0/status", query),
         }
     }
 }

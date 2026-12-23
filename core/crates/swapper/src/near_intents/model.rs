@@ -120,15 +120,19 @@ pub struct Quote {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExplorerTransaction {
-    pub deposit_address: String,
-    #[serde(default)]
-    pub deposit_memo: Option<String>,
+    pub origin_chain_tx_hashes: Vec<String>,
+    #[serde(flatten)]
+    pub swap: SwapTransaction,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SwapTransaction {
     pub status: String,
     pub origin_asset: String,
     pub destination_asset: String,
     pub amount_in: String,
     pub amount_out: String,
-    pub origin_chain_tx_hashes: Vec<String>,
     #[serde(default)]
     pub destination_chain_tx_hashes: Vec<String>,
     #[serde(default)]
@@ -139,8 +143,73 @@ pub struct ExplorerTransaction {
 #[serde(rename_all = "camelCase")]
 pub struct ExplorerTransactionsQuery {
     pub search: String,
-    pub deposit_memo: Option<String>,
     pub number_of_transactions: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StatusQuery {
+    pub deposit_address: String,
+    pub deposit_memo: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StatusResponse {
+    status: String,
+    swap_details: StatusSwapDetails,
+    quote_response: StatusQuoteResponse,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StatusSwapDetails {
+    amount_in: Option<String>,
+    amount_out: Option<String>,
+    destination_chain_tx_hashes: Vec<StatusTransaction>,
+}
+
+#[derive(Debug, Deserialize)]
+struct StatusTransaction {
+    hash: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StatusQuoteResponse {
+    quote_request: StatusQuoteRequest,
+    quote: StatusQuote,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StatusQuoteRequest {
+    origin_asset: String,
+    destination_asset: String,
+    #[serde(default)]
+    app_fees: Vec<AppFee>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StatusQuote {
+    amount_in: String,
+    amount_out: String,
+}
+
+impl From<StatusResponse> for SwapTransaction {
+    fn from(response: StatusResponse) -> Self {
+        let StatusQuoteResponse { quote_request, quote } = response.quote_response;
+        Self {
+            status: response.status,
+            origin_asset: quote_request.origin_asset,
+            destination_asset: quote_request.destination_asset,
+            amount_in: response.swap_details.amount_in.unwrap_or(quote.amount_in),
+            amount_out: response.swap_details.amount_out.unwrap_or(quote.amount_out),
+            destination_chain_tx_hashes: response.swap_details.destination_chain_tx_hashes.into_iter().map(|transaction| transaction.hash).collect(),
+            app_fees: quote_request.app_fees,
+        }
+    }
 }
 
 #[cfg(test)]

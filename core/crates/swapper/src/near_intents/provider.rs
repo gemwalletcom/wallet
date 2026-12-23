@@ -1,7 +1,7 @@
 use super::{
     AppFee, DepositMode, NearIntentsClient, NearIntentsExplorer, QuoteRequest as NearQuoteRequest, QuoteResponse, QuoteResponseError, QuoteResponseResult, SwapType, auto_quote_time_chains, chain, deposit_memo_chains,
     get_asset_id_from_near_asset, get_near_asset_id,
-    model::{DEFAULT_WAIT_TIME_MS, DEPOSIT_TYPE_ORIGIN, ExplorerTransaction, RECIPIENT_TYPE_DESTINATION},
+    model::{DEFAULT_WAIT_TIME_MS, DEPOSIT_TYPE_ORIGIN, RECIPIENT_TYPE_DESTINATION, SwapTransaction},
     supported_assets,
 };
 use crate::{
@@ -126,7 +126,7 @@ where
         }
     }
 
-    fn swap_result(transaction: &ExplorerTransaction) -> SwapResult {
+    fn swap_result(transaction: &SwapTransaction) -> SwapResult {
         let status = match Self::map_transaction_status(&transaction.status) {
             SwapStatus::Completed if transaction.destination_chain_tx_hashes.is_empty() => SwapStatus::Pending,
             status => status,
@@ -135,7 +135,7 @@ where
         SwapResult { status, metadata, eta_in_seconds: None }
     }
 
-    fn build_swap_metadata(transaction: &ExplorerTransaction, status: &SwapStatus) -> Option<TransactionSwapMetadata> {
+    fn build_swap_metadata(transaction: &SwapTransaction, status: &SwapStatus) -> Option<TransactionSwapMetadata> {
         let from_asset = get_asset_id_from_near_asset(&transaction.origin_asset)?;
         let from_value = BigUint::from_str(&transaction.amount_in).ok().filter(|value| !value.is_zero())?;
         let to_asset = get_asset_id_from_near_asset(&transaction.destination_asset)?;
@@ -144,7 +144,7 @@ where
         Some(TransactionSwapMetadata::new(from_asset, from_value, to_asset, to_value, SwapperProvider::NearIntents).with_referral_fee(referral_fee))
     }
 
-    fn referral_fee(transaction: &ExplorerTransaction, from_asset: &AssetId, from_value: &BigUint) -> Option<TransactionSwapReferralFee> {
+    fn referral_fee(transaction: &SwapTransaction, from_asset: &AssetId, from_value: &BigUint) -> Option<TransactionSwapReferralFee> {
         let app_fee = transaction.app_fees.iter().find(|app_fee| app_fee.recipient.eq_ignore_ascii_case(NEAR_REFERRAL_ADDRESS) && app_fee.fee > 0)?;
         Some(TransactionSwapReferralFee {
             asset_id: from_asset.clone(),
@@ -297,10 +297,13 @@ where
     }
 
     async fn get_swap_result(&self, request: &SwapResultRequest) -> Result<SwapResult, SwapperError> {
-        let transaction = match (self.explorer.search_transaction(&request.transaction_hash).await?, &request.deposit_address) {
-            (Some(transaction), _) => Some(transaction),
-            (None, Some(deposit_address)) => self.explorer.search_deposit(deposit_address, request.deposit_memo.as_deref()).await?,
-            (None, None) => None,
+        let deposit = match &request.deposit_address {
+            Some(deposit_address) => self.client.get_status(deposit_address, request.deposit_memo.as_deref()).await?,
+            None => None,
+        };
+        let transaction = match deposit {
+            Some(transaction) => Some(transaction),
+            None => self.explorer.search_transaction(&request.transaction_hash).await?,
         };
         let Some(transaction) = transaction else {
             return Ok(SwapResult::awaiting_deposit());
@@ -320,7 +323,14 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{SwapperError, SwapperQuoteAsset, alien::mock::ProviderMock, near_intents::testkit::mock_hypercore_quote_request};
+    use crate::{
+        SwapperError, SwapperQuoteAsset,
+        alien::mock::ProviderMock,
+        near_intents::{
+            model::{ExplorerTransaction, StatusResponse},
+            testkit::mock_hypercore_quote_request,
+        },
+    };
     use primitives::{
         AssetId, Chain,
         asset_constants::{POLYGON_USDC_ASSET_ID, TON_USDT_ASSET_ID},
@@ -329,7 +339,26 @@ mod tests {
 
     fn status(json: &str) -> SwapResult {
         let transactions: Vec<ExplorerTransaction> = serde_json::from_str(json).unwrap();
-        NearIntents::<RpcClient>::swap_result(&transactions[0])
+        NearIntents::<RpcClient>::swap_result(&transactions[0].swap)
+    }
+
+    fn deposit_status(json: &str) -> SwapResult {
+        let response: StatusResponse = serde_json::from_str(json).unwrap();
+        NearIntents::<RpcClient>::swap_result(&response.into())
+    }
+
+    #[test]
+    fn swap_result_from_deposit_status() {
+        let completed = status(include_str!("testdata/tx_status_polygon_usdc_to_litecoin.json"));
+        assert_eq!(deposit_status(include_str!("testdata/status_polygon_usdc_to_litecoin.json")), completed);
+        assert_eq!(
+            deposit_status(include_str!("testdata/status_ton_to_smartchain_refunded.json")),
+            status(include_str!("testdata/tx_status_ton_to_smartchain_refunded.json"))
+        );
+
+        let awaiting_deposit = deposit_status(include_str!("testdata/status_polygon_usdc_to_litecoin_pending_deposit.json"));
+        assert_eq!(awaiting_deposit.status, SwapStatus::AwaitingDeposit);
+        assert_eq!(awaiting_deposit.metadata.unwrap().to_asset, AssetId::from_chain(Chain::Litecoin));
     }
 
     #[test]
@@ -402,9 +431,9 @@ mod tests {
     #[test]
     fn swap_result_success_waits_for_the_payout_transaction() {
         let transactions: Vec<ExplorerTransaction> = serde_json::from_str(include_str!("testdata/tx_status_avax_to_smartchain.json")).unwrap();
-        let undelivered = ExplorerTransaction {
+        let undelivered = SwapTransaction {
             destination_chain_tx_hashes: vec![],
-            ..transactions.into_iter().next().unwrap()
+            ..transactions.into_iter().next().unwrap().swap
         };
 
         assert_eq!(

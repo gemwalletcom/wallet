@@ -2,7 +2,7 @@ use crate::{SwapperError, config::get_swap_proxy_url};
 use gem_client::{Client, ClientExt};
 use std::{collections::HashMap, fmt::Debug};
 
-use super::model::{ExplorerTransaction, ExplorerTransactionsQuery, QuoteRequest, QuoteResponseResult};
+use super::model::{ExplorerTransaction, ExplorerTransactionsQuery, QuoteRequest, QuoteResponseResult, StatusQuery, StatusResponse, SwapTransaction};
 use super::target::{NearIntentsExplorerTarget, NearIntentsTarget};
 
 const TRANSACTIONS_SEARCH_LIMIT: usize = 10;
@@ -39,6 +39,18 @@ where
     pub async fn get_quote(&self, request: &QuoteRequest) -> Result<QuoteResponseResult, SwapperError> {
         self.client.post(NearIntentsTarget::Quote, request).headers(self.build_headers()).await.map_err(SwapperError::from)
     }
+
+    pub async fn get_status(&self, deposit_address: &str, deposit_memo: Option<&str>) -> Result<Option<SwapTransaction>, SwapperError> {
+        let query = StatusQuery {
+            deposit_address: deposit_address.to_string(),
+            deposit_memo: deposit_memo.map(str::to_string),
+        };
+        match self.client.get::<StatusResponse>(NearIntentsTarget::Status { query }).headers(self.build_headers()).await {
+            Ok(response) => Ok(Some(response.into())),
+            Err(error) if error.status() == Some(404) => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -51,35 +63,22 @@ impl<C: Client + Send + Sync + Debug> NearIntentsExplorer<C> {
         Self { client }
     }
 
-    pub async fn search_transaction(&self, hash: &str) -> Result<Option<ExplorerTransaction>, SwapperError> {
-        Ok(self.search(hash, None).await?.into_iter().find(|transaction| transaction.origin_chain_tx_hashes.iter().any(|h| h.eq_ignore_ascii_case(hash))))
-    }
-
-    pub async fn search_deposit(&self, deposit_address: &str, deposit_memo: Option<&str>) -> Result<Option<ExplorerTransaction>, SwapperError> {
-        Ok(self
-            .search(deposit_address, deposit_memo)
-            .await?
+    pub async fn search_transaction(&self, hash: &str) -> Result<Option<SwapTransaction>, SwapperError> {
+        let query = ExplorerTransactionsQuery {
+            search: hash.to_string(),
+            number_of_transactions: TRANSACTIONS_SEARCH_LIMIT,
+        };
+        let transactions: Vec<ExplorerTransaction> = self.client.get(NearIntentsExplorerTarget::Transactions { query }).await?;
+        Ok(transactions
             .into_iter()
-            .find(|transaction| transaction.deposit_address.eq_ignore_ascii_case(deposit_address) && transaction.deposit_memo.as_deref() == deposit_memo))
-    }
-
-    async fn search(&self, query: &str, deposit_memo: Option<&str>) -> Result<Vec<ExplorerTransaction>, SwapperError> {
-        self.client
-            .get(NearIntentsExplorerTarget::Transactions {
-                query: ExplorerTransactionsQuery {
-                    search: query.to_string(),
-                    deposit_memo: deposit_memo.map(str::to_string),
-                    number_of_transactions: TRANSACTIONS_SEARCH_LIMIT,
-                },
-            })
-            .await
-            .map_err(SwapperError::from)
+            .find(|transaction| transaction.origin_chain_tx_hashes.iter().any(|h| h.eq_ignore_ascii_case(hash)))
+            .map(|transaction| transaction.swap))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use gem_client::testkit::MockClient;
+    use gem_client::{ClientError, testkit::MockClient};
 
     use super::*;
 
@@ -90,18 +89,19 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_search_deposit() {
-        let explorer = explorer();
+    async fn test_get_status() {
+        let client = NearIntentsClient::new(
+            MockClient::new().with_get(|path| match path {
+                "/v0/status?depositAddress=known&depositMemo=253683605" => Ok(include_bytes!("testdata/status_polygon_usdc_to_litecoin.json").to_vec()),
+                "/v0/status?depositAddress=unknown" => Err(ClientError::Http { status: 404, body: vec![] }),
+                _ => Err(ClientError::Http { status: 500, body: vec![] }),
+            }),
+            None,
+        );
 
-        assert_eq!(explorer.search_deposit(&DEPOSIT_ADDRESS.to_lowercase(), None).await.unwrap().unwrap().deposit_address, DEPOSIT_ADDRESS);
-        assert!(explorer.search_deposit(DEPOSIT_ADDRESS, Some("memo")).await.unwrap().is_none());
-        assert!(explorer.search_deposit("0x0000000000000000000000000000000000000000", None).await.unwrap().is_none());
-
-        let memo_explorer = NearIntentsExplorer::new(MockClient::new().with_get(|path| {
-            assert_eq!(path, "/api/v0/transactions?search=GDJ4JZXZELZD737NVFORH4PSSQDWFDZTKW3AIDKHYQG23ZXBPDGGQBJK&depositMemo=253683605&numberOfTransactions=10");
-            Ok(b"[]".to_vec())
-        }));
-        assert!(memo_explorer.search_deposit("GDJ4JZXZELZD737NVFORH4PSSQDWFDZTKW3AIDKHYQG23ZXBPDGGQBJK", Some("253683605")).await.unwrap().is_none());
+        assert_eq!(client.get_status("known", Some("253683605")).await.unwrap().unwrap().status, "SUCCESS");
+        assert!(client.get_status("unknown", None).await.unwrap().is_none());
+        assert!(client.get_status("failing", None).await.is_err());
     }
 
     #[tokio::test]
