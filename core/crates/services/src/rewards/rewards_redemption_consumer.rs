@@ -95,14 +95,28 @@ impl<S: RedemptionService> MessageConsumer<RewardsRedemptionPayload, RedemptionS
                     self.stream_producer.publish_in_app_notifications(vec![notification]).await?;
                 }
 
-                info_with_fields!("redemption completed", id = payload.redemption_id, asset = asset_id_str.as_deref().unwrap_or("none"), value = value, tx_id = transaction_id);
+                info_with_fields!(
+                    "redemption completed",
+                    id = payload.redemption_id,
+                    username = redemption.username,
+                    asset = asset_id_str.as_deref().unwrap_or("none"),
+                    value = value,
+                    tx_id = transaction_id
+                );
                 Ok(RedemptionStatus::Completed)
             }
             Err(error) => {
                 let error_msg = error.to_string();
                 let updates = vec![RedemptionUpdate::Status(RedemptionStatus::Failed), RedemptionUpdate::Error(error_msg.clone())];
                 self.repository.update_redemptions(vec![RedemptionFilter::Ids(vec![redemption_id])], updates).await?;
-                info_with_fields!("redemption failed", id = payload.redemption_id, asset = asset_id_str.as_deref().unwrap_or("none"), value = value, error = error_msg);
+                info_with_fields!(
+                    "redemption failed",
+                    id = payload.redemption_id,
+                    username = redemption.username,
+                    asset = asset_id_str.as_deref().unwrap_or("none"),
+                    value = value,
+                    error = error_msg
+                );
                 Ok(RedemptionStatus::Failed)
             }
         }
