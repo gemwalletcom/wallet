@@ -26,16 +26,16 @@ pub fn map_swap_result(result: &MayanTransactionResult, output_decimals: Option<
 
 impl MayanTransactionResult {
     fn swap_metadata(&self, output_decimals: Option<u32>) -> Option<TransactionSwapMetadata> {
-        if self.client_status != MayanClientStatus::Completed {
-            return None;
-        }
-
         let from_chain = self.from_token_chain.parse::<u16>().ok().and_then(wormhole_chain::chain_from_id)?;
         let to_chain = self.to_token_chain.parse::<u16>().ok().and_then(wormhole_chain::chain_from_id)?;
         let from_asset = asset_id_for_token(from_chain, &self.from_token_address)?;
         let from_value = amount_value(self.from_amount.as_deref(), self.from_amount64.as_deref(), asset_decimals(&from_asset))?;
         let to_asset = asset_id_for_token(to_chain, &self.to_token_address)?;
-        let to_value = amount_value(self.to_amount.as_deref(), self.to_amount64.as_deref(), asset_decimals(&to_asset)).or_else(|| amount_value(self.to_amount.as_deref(), None, output_decimals))?;
+        let (to_amount, to_amount64) = match self.client_status {
+            MayanClientStatus::Completed => (self.to_amount.as_deref(), self.to_amount64.as_deref()),
+            _ => (self.min_amount_out.as_deref(), None),
+        };
+        let to_value = amount_value(to_amount, to_amount64, asset_decimals(&to_asset)).or_else(|| amount_value(to_amount, None, output_decimals))?;
 
         let referral_fee = self.referral_fee(&from_asset, &from_value, &to_asset, &to_value);
         Some(TransactionSwapMetadata::new(from_asset, from_value, to_asset, to_value, SwapperProvider::Mayan).with_referral_fee(referral_fee))
@@ -227,7 +227,13 @@ mod tests {
         assert_eq!(map_swap_result(&result(include_str!("test/mctp_pending.json")), None), SwapResult::pending());
 
         let refunded = map_swap_result(&result(include_str!("test/swift_refunded.json")), None);
-        assert_eq!(refunded, SwapResult::from(SwapStatus::Refunded));
+        assert_eq!(refunded.status, SwapStatus::Refunded);
+        let metadata = refunded.metadata.unwrap();
+        assert_eq!(
+            (metadata.to_asset, metadata.to_value),
+            (Chain::Solana.as_asset_id(), BigUint::from(501_325_950u64)),
+            "a refund keeps the asset it was meant to reach"
+        );
 
         let invalid = MayanTransactionResult {
             from_amount: None,

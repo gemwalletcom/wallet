@@ -148,7 +148,7 @@ impl Swapper for Bridgers {
         let records = self.client.get_records(&RecordsRequest::new(request.from_address.clone().ok_or(SwapperError::InvalidRoute)?)).await?;
         let record = records.list.iter().find(|record| record.hash.eq_ignore_ascii_case(&request.transaction_hash));
         Ok(SwapResult {
-            status: record.map_or(SwapStatus::Pending, |record| record.status.swap_status()),
+            status: record.map_or(SwapStatus::AwaitingDeposit, |record| record.status.swap_status()),
             metadata: record.and_then(Record::swap_metadata),
             eta_in_seconds: None,
         })

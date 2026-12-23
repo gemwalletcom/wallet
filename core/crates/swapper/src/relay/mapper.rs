@@ -110,9 +110,9 @@ fn map_referral_fee(app_fees: Option<&RelayRequestAppFees>) -> Option<Transactio
 
 pub fn map_swap_result(request: &RelayRequest) -> SwapResult {
     let metadata = request.data.as_ref().and_then(|data| {
-        let actual = data.route.as_ref()?.actual.as_ref()?;
-        let currency_in = actual.currency_in()?;
-        let currency_out = actual.currency_out()?;
+        let route = data.route.as_ref()?;
+        let currency_in = route.currency_in()?;
+        let currency_out = route.currency_out()?;
         let from_chain = RelayChain::from_chain_id(currency_in.currency.chain_id)?.to_chain();
         let to_chain = RelayChain::from_chain_id(currency_out.currency.chain_id)?.to_chain();
         Some(
@@ -380,6 +380,16 @@ mod tests {
         assert_eq!(metadata.from_value, BigUint::from(1366348234320898u64));
         assert_eq!(metadata.to_asset, AssetId::from_token(Chain::Base, "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452"));
         assert_eq!(metadata.to_value, BigUint::from(1101293561931134u64));
+
+        let refunded_response: RelayRequestsResponse = serde_json::from_str(include_str!("testdata/request_base_to_solana_refunded.json")).unwrap();
+        let result = map_swap_result(refunded_response.requests.first().unwrap());
+
+        assert_eq!(result.status, SwapStatus::Refunded);
+        assert_eq!(
+            result.metadata.unwrap().to_asset,
+            AssetId::from_token(Chain::Solana, "dZRyAE8tBAdeNujJHnT2s64Q95A38o36jLpxfCCpump"),
+            "a refund keeps the asset it was meant to reach"
+        );
 
         let ton_response: RelayRequestsResponse = serde_json::from_str(include_str!("testdata/request_ton_to_robinhood.json")).unwrap();
         let result = map_swap_result(ton_response.requests.first().unwrap());

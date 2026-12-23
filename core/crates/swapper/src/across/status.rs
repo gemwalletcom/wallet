@@ -16,14 +16,13 @@ use crate::{
     client_factory::{create_eth_client, create_tron_client},
 };
 
-const ACROSS_FILL_STATUS_UNFILLED: u8 = 0;
 const ACROSS_FILL_STATUS_FILLED: u8 = 2;
 
 pub(super) async fn get_swap_result(rpc_provider: Arc<dyn RpcProvider>, chain: Chain, transaction_hash: &str) -> Result<SwapResult, SwapperError> {
     let deposit = match source_deposit(rpc_provider.clone(), chain, transaction_hash).await? {
         SourceDeposit::Deposit(deposit) => deposit,
         SourceDeposit::Pending => {
-            return Ok(SwapResult::pending());
+            return Ok(SwapResult::awaiting_deposit());
         }
         SourceDeposit::Failed => {
             return Ok(SwapResult::from(SwapStatus::Failed));
@@ -31,20 +30,17 @@ pub(super) async fn get_swap_result(rpc_provider: Arc<dyn RpcProvider>, chain: C
     };
 
     let fill_status = fill_status(rpc_provider, &deposit).await?;
-    Ok(match deposit_swap_status(fill_status, deposit.relay_data.fill_deadline, DateTime::now()) {
-        SwapStatus::Completed => SwapResult {
-            status: SwapStatus::Completed,
-            metadata: deposit.swap_metadata(supported_asset_for_token),
-            eta_in_seconds: None,
-        },
-        status => SwapResult::from(status),
+    Ok(SwapResult {
+        status: deposit_swap_status(fill_status, deposit.relay_data.fill_deadline, DateTime::now()),
+        metadata: deposit.swap_metadata(supported_asset_for_token),
+        eta_in_seconds: None,
     })
 }
 
 fn deposit_swap_status(fill_status: u8, fill_deadline: u32, now: DateTime) -> SwapStatus {
     match fill_status {
         ACROSS_FILL_STATUS_FILLED => SwapStatus::Completed,
-        ACROSS_FILL_STATUS_UNFILLED if now.timestamp() > i64::from(fill_deadline) => SwapStatus::Refunded,
+        _ if now.timestamp() > i64::from(fill_deadline) => SwapStatus::Refunded,
         _ => SwapStatus::Pending,
     }
 }
@@ -129,13 +125,14 @@ mod tests {
         let before = DateTime::from_timestamp(i64::from(fill_deadline) - 60);
         let after = DateTime::from_timestamp(i64::from(fill_deadline) + 60);
 
-        assert_eq!(deposit_swap_status(ACROSS_FILL_STATUS_UNFILLED, fill_deadline, before), SwapStatus::Pending, "a relayer can still fill it");
-        assert_eq!(
-            deposit_swap_status(ACROSS_FILL_STATUS_UNFILLED, fill_deadline, after),
-            SwapStatus::Refunded,
-            "no relayer can fill it, so Across refunds the depositor"
-        );
-        assert_eq!(deposit_swap_status(1, fill_deadline, after), SwapStatus::Pending, "a requested slow fill still completes");
+        for unfilled in [0, 1] {
+            assert_eq!(deposit_swap_status(unfilled, fill_deadline, before), SwapStatus::Pending, "it can still be filled");
+            assert_eq!(
+                deposit_swap_status(unfilled, fill_deadline, after),
+                SwapStatus::Refunded,
+                "Across rejects every fill, a slow one too, and refunds the depositor"
+            );
+        }
         assert_eq!(deposit_swap_status(ACROSS_FILL_STATUS_FILLED, fill_deadline, after), SwapStatus::Completed);
     }
 }

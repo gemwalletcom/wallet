@@ -167,7 +167,9 @@ impl TransactionStatus {
         let swap_done = self.stages.swap_status.as_ref().is_some_and(|s| !s.pending);
         let outbound_done = self.stages.outbound_signed.as_ref().is_none_or(|s| s.completed);
 
-        if !(swap_done && has_output && outbound_done) {
+        if self.tx.is_none() {
+            SwapStatus::AwaitingDeposit
+        } else if !(swap_done && has_output && outbound_done) {
             SwapStatus::Pending
         } else if self.is_refunded() {
             SwapStatus::Refunded
@@ -557,7 +559,7 @@ mod tests {
         let json = r#"{"stages":{"inbound_observed":{"started":false,"final_count":0,"completed":false}}}"#;
         let status: TransactionStatus = serde_json::from_str(json).unwrap();
 
-        assert_eq!(status.swap_status(), SwapStatus::Pending);
+        assert_eq!(status.swap_status(), SwapStatus::AwaitingDeposit);
         assert!(status.tx.is_none());
         assert!(status.out_txs.is_none());
     }

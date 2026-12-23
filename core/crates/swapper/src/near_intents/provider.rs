@@ -120,7 +120,8 @@ where
             "SWAP_COMPLETED" | "SWAP_COMPLETED_TX" | "SUCCESS" => SwapStatus::Completed,
             "REFUNDED" | "SWAP_REFUNDED" => SwapStatus::Refunded,
             "SWAP_FAILED" | "FAILED" | "SWAP_LIQUIDITY_TIMEOUT" | "SWAP_RISK_FAILED" => SwapStatus::Failed,
-            "KNOWN_DEPOSIT_TX" | "PENDING_DEPOSIT" | "INCOMPLETE_DEPOSIT" | "PROCESSING" => SwapStatus::Pending,
+            "PENDING_DEPOSIT" => SwapStatus::AwaitingDeposit,
+            "KNOWN_DEPOSIT_TX" | "INCOMPLETE_DEPOSIT" | "PROCESSING" => SwapStatus::Pending,
             _ => SwapStatus::Pending,
         }
     }
@@ -302,7 +303,7 @@ where
             (None, None) => None,
         };
         let Some(transaction) = transaction else {
-            return Ok(SwapResult::pending());
+            return Ok(SwapResult::awaiting_deposit());
         };
 
         Ok(Self::swap_result(&transaction))
@@ -454,7 +455,7 @@ mod tests {
     fn swap_result_pending_deposit_without_amounts() {
         let result = status(include_str!("testdata/tx_status_solana_to_arbitrum_pending_deposit.json"));
 
-        assert_eq!(result, SwapResult::pending());
+        assert_eq!(result, SwapResult::awaiting_deposit());
     }
 
     #[test]
@@ -500,7 +501,7 @@ mod tests {
         assert_eq!(map("SWAP_LIQUIDITY_TIMEOUT"), SwapStatus::Failed);
         assert_eq!(map("SWAP_RISK_FAILED"), SwapStatus::Failed);
 
-        assert_eq!(map("PENDING_DEPOSIT"), SwapStatus::Pending);
+        assert_eq!(map("PENDING_DEPOSIT"), SwapStatus::AwaitingDeposit);
         assert_eq!(map("PROCESSING"), SwapStatus::Pending);
         assert_eq!(map("KNOWN_DEPOSIT_TX"), SwapStatus::Pending);
         assert_eq!(map("INCOMPLETE_DEPOSIT"), SwapStatus::Pending);

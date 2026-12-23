@@ -14,6 +14,10 @@ impl SwapResult {
     pub fn pending() -> Self {
         Self::from(SwapStatus::Pending)
     }
+
+    pub fn awaiting_deposit() -> Self {
+        Self::from(SwapStatus::AwaitingDeposit)
+    }
 }
 
 impl From<SwapStatus> for SwapResult {

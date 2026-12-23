@@ -93,7 +93,7 @@ impl BrokerSwapStatus {
     pub fn swap_result(&self, assets: &AssetsResponse) -> SwapResult {
         let status = self.swap_status();
         match status {
-            SwapStatus::Pending => {
+            SwapStatus::AwaitingDeposit | SwapStatus::Pending => {
                 let eta_in_seconds = self.estimated_duration_seconds.filter(|seconds| seconds.is_finite() && *seconds > 0.0).and_then(|seconds| seconds.ceil().to_u32());
                 return SwapResult { status, metadata: None, eta_in_seconds };
             }

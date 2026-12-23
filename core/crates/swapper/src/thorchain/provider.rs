@@ -218,8 +218,7 @@ where
     }
 
     async fn get_swap_result(&self, request: &SwapResultRequest) -> Result<SwapResult, SwapperError> {
-        let hash = request.transaction_hash.trim_prefix("0x").to_uppercase();
-        let response = self.client.get_transaction_status(&hash).await?;
+        let response = self.client.get_transaction_status(request.transaction_hash.trim_prefix("0x")).await?;
         Ok(swap_mapper::map_swap_result(&response))
     }
 }
@@ -255,6 +254,18 @@ mod tests {
 
         assert_eq!(thorchain.map_quote_error(SwapperError::InputAmountError { min_amount: None }, 18), SwapperError::InputAmountError { min_amount: None });
         assert_eq!(thorchain.map_quote_error(SwapperError::NotSupportedAsset, 18), SwapperError::NotSupportedAsset);
+    }
+
+    #[tokio::test]
+    async fn test_get_swap_result_keeps_hash_case() {
+        for (hash, path) in [("5eHorJQafz", "/thorchain/tx/status/5eHorJQafz"), ("0xab", "/thorchain/tx/status/ab")] {
+            let thorchain = ThorChain::mock(MockClient::new().with_get(move |requested| {
+                assert_eq!(requested, path);
+                Ok(br#"{"stages":{}}"#.to_vec())
+            }));
+
+            assert_eq!(thorchain.get_swap_result(&SwapResultRequest::new(Chain::Solana, hash)).await.unwrap(), SwapResult::awaiting_deposit());
+        }
     }
 
     #[test]

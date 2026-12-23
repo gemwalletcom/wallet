@@ -201,7 +201,7 @@ where
             self.client.get_status(&request.transaction_hash, chain.id).await?
         };
         let Some(response) = response else {
-            return Ok(SwapResult::pending());
+            return Ok(SwapResult::awaiting_deposit());
         };
         let metadata = response.action_response.zip(response.dst_tx.and_then(|transaction| transaction.payment_token)).and_then(|(status, amount_out)| {
             let referral_fee = status.application_fee.filter(|_| response.org.as_ref().and_then(|org| org.app_id.as_deref()) == Some(APP_ID)).and_then(|fee| {
@@ -283,7 +283,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_missing_unregistered_status_is_pending() {
+    async fn test_missing_unregistered_status_awaits_the_deposit() {
         for error in [
             ClientError::Http { status: 404, body: vec![] },
             ClientError::Response {
@@ -295,7 +295,7 @@ mod tests {
             let upstream = MockClient::new().with_get(move |_| Err(error.clone()));
             let provider = SwapsXyz::with_client(SwapsXyzClient::new(upstream, MockClient::new()), TonClient::new(MockClient::new()));
             let result = provider.get_swap_result(&SwapResultRequest::new(Chain::Algorand, "source-hash")).await.unwrap();
-            assert_eq!(result.status, SwapStatus::Pending);
+            assert_eq!(result.status, SwapStatus::AwaitingDeposit);
         }
     }
 
@@ -415,6 +415,6 @@ mod tests {
         let ton_client = MockClient::new().with_get(|_| Ok(br#"{"traces":[]}"#.to_vec()));
         let provider = SwapsXyz::with_client(SwapsXyzClient::new(MockClient::new(), MockClient::new()), TonClient::new(ton_client));
         let result = provider.get_swap_result(&SwapResultRequest::new(Chain::Ton, "source-hash")).await.unwrap();
-        assert_eq!(result, SwapResult::pending());
+        assert_eq!(result, SwapResult::awaiting_deposit());
     }
 }

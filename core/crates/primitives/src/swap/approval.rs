@@ -124,6 +124,7 @@ pub struct SwapProviderData {
 #[serde(rename_all = "camelCase")]
 #[strum(serialize_all = "camelCase")]
 pub enum SwapStatus {
+    AwaitingDeposit,
     Pending,
     Completed,
     Failed,
@@ -136,14 +137,14 @@ impl SwapStatus {
             SwapStatus::Completed => Some(TransactionState::Confirmed),
             SwapStatus::Failed => Some(TransactionState::Failed),
             SwapStatus::Refunded => Some(TransactionState::Refunded),
-            SwapStatus::Pending => None,
+            SwapStatus::AwaitingDeposit | SwapStatus::Pending => None,
         }
     }
 
     pub fn charges_referral_fee(&self) -> bool {
         match self {
             SwapStatus::Completed => true,
-            SwapStatus::Pending | SwapStatus::Failed | SwapStatus::Refunded => false,
+            SwapStatus::AwaitingDeposit | SwapStatus::Pending | SwapStatus::Failed | SwapStatus::Refunded => false,
         }
     }
 }
