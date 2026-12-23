@@ -11,7 +11,7 @@ use crate::{
         discovery::{PoolDiscovery, candidate_pairs, discover_pools},
         fee_token::is_quote_input_fee_token,
         gas_limit::swap_gas_limit,
-        quote_result::{OutpricedPaths, QuoteResult, best_path_quote, path_outcomes},
+        quote_result::{OutpricedPaths, PathQuote, QuoteResult, best_path_quote, path_outcomes},
         routed_asset::{Funding, Protocol, base_pair, routed_pair, routed_request},
         solidly,
         swap_route::{PoolPath, RouteData, RouterPath, candidate_paths, get_intermediaries},
@@ -43,8 +43,6 @@ use super::{
 
 const PROTOCOL: Protocol = Protocol::V3;
 const TAX_CHECKED_PROTOCOLS: [Protocol; 2] = [Protocol::V2, Protocol::Solidly];
-
-type PathOutcome = (PoolPath, Option<U256>);
 
 pub struct UniswapV3 {
     provider: Box<dyn UniversalRouterProvider>,
@@ -166,7 +164,9 @@ impl UniswapV3 {
         let (outcomes, v2_round_trips) = match &deployment.v2_deployment {
             Some(v2) => {
                 let reserves = self.record_v2_reserves(chain, v2, &reserve_pairs, reserve_results);
-                let v2_outcomes = v2_paths.into_iter().filter_map(|path| path_amount_out(v2, &path.pairs, &reserves, amount_in).map(|amount_out| (path, amount_out)));
+                let v2_outcomes = v2_paths
+                    .into_iter()
+                    .filter_map(|path| path_amount_out(v2, &path.pairs, &reserves, amount_in).map(|amount_out| (path, amount_out.map(|amount_out| PathQuote { amount_out, gas_estimate: None }))));
                 let round_trips = unchecked
                     .iter()
                     .filter_map(|token| Some((*token, Protocol::V2, RoundTrip::v2(v2, wrapped, *token, reserves.get(&v2.pair_address(&wrapped, token))?)?)))
@@ -200,11 +200,11 @@ impl UniswapV3 {
         (chain, wallet): (Chain, &str),
         suspects: &[Address],
         round_trips: &[(Address, Protocol, RoundTrip)],
-        outcomes: Vec<PathOutcome>,
-    ) -> Vec<PathOutcome> {
+        outcomes: Vec<(PoolPath, Option<PathQuote>)>,
+    ) -> Vec<(PoolPath, Option<PathQuote>)> {
         let winner = outcomes
             .iter()
-            .filter_map(|(path, amount_out)| Some((path.protocol, (*amount_out)?)))
+            .filter_map(|(path, quote)| Some((path.protocol, quote.as_ref()?.amount_out)))
             .max_by_key(|(_, amount_out)| *amount_out)
             .map(|(protocol, _)| protocol)
             .filter(|protocol| TAX_CHECKED_PROTOCOLS.contains(protocol));
@@ -324,7 +324,7 @@ impl Swapper for UniswapV3 {
             }
             Funding::Value | Funding::RouterBalance => (None, None),
         };
-        let gas_limit = (approval.is_some() || permit2.is_some()).then(|| swap_gas_limit(from_chain).to_string());
+        let gas_limit = (approval.is_some() || permit2.is_some()).then(|| swap_gas_limit(from_chain, route_data.gas_estimate).to_string());
 
         let sig_deadline = get_sig_deadline();
 
@@ -439,7 +439,10 @@ mod tests {
             fee_tier: FeeTier::Hundred,
         };
         let quote = QuoteResult {
-            amount_out: U256::from(1_000_000u64),
+            quote: PathQuote {
+                amount_out: U256::from(1_000_000u64),
+                gas_estimate: Some(100_000),
+            },
             path: PoolPath::new(Protocol::V3, vec![pair]),
         }
         .into_quote(&request, swapper.provider().clone(), true, U256::from(1));
@@ -457,6 +460,7 @@ mod tests {
                 permit2_nonce: 0,
             })
         );
+        assert_eq!(data.gas_limit, Some("650000".to_string()));
     }
 
     #[tokio::test]
@@ -534,7 +538,14 @@ mod tests {
     }
 
     async fn assert_wrapped_swap(swapper: &UniswapV3, request: &QuoteRequest, path: PoolPath, provider: SwapperProvider) -> Bytes {
-        let quote = QuoteResult { amount_out: U256::from(2_000_000u64), path }.into_quote(request, swapper.provider().clone(), true, U256::from(1));
+        let quote = QuoteResult {
+            quote: PathQuote {
+                amount_out: U256::from(2_000_000u64),
+                gas_estimate: None,
+            },
+            path,
+        }
+        .into_quote(request, swapper.provider().clone(), true, U256::from(1));
         let quote_data = swapper.get_quote_data(&quote, QuoteDataInput::None).await.unwrap();
         let execute = IUniversalRouter::executeCall::abi_decode(&decode_hex(&quote_data.data).unwrap()).unwrap();
         let transaction: Transaction = serde_json::from_value(json!({

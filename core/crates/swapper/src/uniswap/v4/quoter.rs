@@ -1,5 +1,5 @@
-use crate::SwapperError;
-use alloy_primitives::{Address, Bytes, U256, hex::decode as HexDecode};
+use crate::{SwapperError, uniswap::quote_result::PathQuote};
+use alloy_primitives::{Address, Bytes, hex::decode as HexDecode};
 use alloy_sol_types::SolCall;
 use gem_evm::{
     jsonrpc::EthereumRpc,
@@ -26,11 +26,14 @@ pub fn build_quote_exact_request(v4_quoter: &str, params: &IV4Quoter::QuoteExact
     EthereumRpc::call(v4_quoter, call_data)
 }
 
-pub fn decode_quoter_response(response: &JsonRpcResponse<String>) -> Result<U256, SwapperError> {
+pub fn decode_quoter_response(response: &JsonRpcResponse<String>) -> Result<PathQuote, SwapperError> {
     let decoded = HexDecode(&response.result).map_err(SwapperError::compute_quote_error)?;
     let quoter_return = IV4Quoter::quoteExactInputSingleCall::abi_decode_returns(&decoded).map_err(SwapperError::from)?;
 
-    Ok(quoter_return.amountOut)
+    Ok(PathQuote {
+        amount_out: quoter_return.amountOut,
+        gas_estimate: Some(quoter_return.gasEstimate.saturating_to()),
+    })
 }
 
 #[cfg(test)]
@@ -38,7 +41,7 @@ mod tests {
     use super::*;
     use crate::uniswap::routed_asset::{Protocol, base_pair};
     use crate::uniswap::v4::path::{build_pool_keys, build_quote_exact_params};
-    use alloy_primitives::{address, hex::encode_prefixed as HexEncode};
+    use alloy_primitives::{U256, address, hex::encode_prefixed as HexEncode};
     use alloy_sol_types::SolValue;
     use gem_evm::uniswap::FeeTier;
     use gem_hash::keccak::keccak256;
@@ -47,6 +50,20 @@ mod tests {
         asset_constants::UNICHAIN_USDC_TOKEN_ID,
         contract_constants::{OPTIMISM_UNISWAP_V4_QUOTER_CONTRACT, UNICHAIN_UNISWAP_V4_QUOTER_CONTRACT},
     };
+
+    #[test]
+    fn test_decode_quoter_response() {
+        let result = "0x000000000000000000000000000000000000000000000000000000005a7b0228000000000000000000000000000000000000000000000000000000000000a683";
+        let response = JsonRpcResponse { id: Some(1), result: result.to_string() };
+
+        assert_eq!(
+            decode_quoter_response(&response).unwrap(),
+            PathQuote {
+                amount_out: U256::from(1518010920u64),
+                gas_estimate: Some(42627)
+            }
+        );
+    }
 
     #[test]
     fn test_build_quote_exact_single_request() {

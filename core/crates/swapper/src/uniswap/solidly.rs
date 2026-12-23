@@ -13,7 +13,7 @@ use gem_evm::{
 use gem_jsonrpc::types::{JsonRpcResponse, JsonRpcResult};
 use primitives::decode_hex;
 
-use super::v2::pair::PairReserves;
+use super::{quote_result::PathQuote, v2::pair::PairReserves};
 use crate::{Route, SwapperError};
 
 pub const POOL_TYPES: [FeeTier; 2] = [SolidlyRoute::STABLE, SolidlyRoute::VOLATILE];
@@ -42,10 +42,15 @@ pub fn quote_request(solidly: &SolidlyDeployment, pairs: &[TokenPair], amount_in
     EthereumRpc::call(&solidly.router.to_checksum(None), ISolidlyRouter::getAmountsOutCall { amountIn: amount_in, routes }.abi_encode())
 }
 
-pub fn decode_quote_response(response: &JsonRpcResponse<String>) -> Result<U256, SwapperError> {
+pub fn decode_quote_response(response: &JsonRpcResponse<String>) -> Result<PathQuote, SwapperError> {
     let bytes = decode_hex(&response.result).map_err(SwapperError::compute_quote_error)?;
     let amounts = ISolidlyRouter::getAmountsOutCall::abi_decode_returns(&bytes)?;
-    amounts.last().copied().filter(|amount_out| !amount_out.is_zero()).ok_or(SwapperError::NoQuoteAvailable)
+    amounts
+        .last()
+        .copied()
+        .filter(|amount_out| !amount_out.is_zero())
+        .map(|amount_out| PathQuote { amount_out, gas_estimate: None })
+        .ok_or(SwapperError::NoQuoteAvailable)
 }
 
 pub fn volatile_pool_requests(solidly: &SolidlyDeployment, token_a: &Address, token_b: &Address) -> [EthereumRpc; 2] {
