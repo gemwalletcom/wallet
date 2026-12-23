@@ -13,6 +13,7 @@ use crate::{
         deadline::get_sig_deadline,
         discovery::{PoolDiscovery, candidate_pairs, discover_v4_pools},
         fee_token::is_quote_input_fee_token,
+        gas_limit::swap_gas_limit,
         quote_result::{OutpricedPaths, get_best_quote},
         routed_asset::{Funding, Protocol, RoutedAsset, base_pair, routed_pair, routed_request},
         swap_route::{PoolPath, RouteData, get_intermediaries},
@@ -28,7 +29,6 @@ use gem_hash::keccak::keccak256;
 use primitives::{AssetId, Chain, EVMChain, known_assets::STABLECOIN_ASSET_IDS};
 
 use super::{
-    DEFAULT_SWAP_GAS_LIMIT, TEMPO_SWAP_GAS_LIMIT,
     commands::build_commands,
     path::{build_pool_key, build_pool_keys, build_quote_exact_params},
     quoter::{build_quote_exact_request, build_quote_exact_single_request},
@@ -179,11 +179,7 @@ impl Swapper for UniswapV4 {
             }
             Funding::Value | Funding::RouterBalance => (None, None),
         };
-        let swap_gas_limit = match from_asset.chain {
-            Chain::Tempo => TEMPO_SWAP_GAS_LIMIT,
-            _ => DEFAULT_SWAP_GAS_LIMIT,
-        };
-        let gas_limit = (approval.is_some() || permit2.is_some()).then(|| swap_gas_limit.to_string());
+        let gas_limit = (approval.is_some() || permit2.is_some()).then(|| swap_gas_limit(from_asset.chain).to_string());
 
         let sig_deadline = get_sig_deadline();
         let base_pair = base_pair(evm_chain, PROTOCOL);

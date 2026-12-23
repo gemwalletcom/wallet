@@ -10,6 +10,7 @@ use crate::{
         deadline::get_sig_deadline,
         discovery::{PoolDiscovery, candidate_pairs, discover_pools},
         fee_token::is_quote_input_fee_token,
+        gas_limit::swap_gas_limit,
         quote_result::{OutpricedPaths, QuoteResult, best_path_quote, path_outcomes},
         routed_asset::{Funding, Protocol, base_pair, routed_pair, routed_request},
         solidly,
@@ -23,7 +24,6 @@ use crate::{
 use alloy_primitives::{Address, U256, hex::encode_prefixed as HexEncode};
 use async_trait::async_trait;
 use gem_evm::{
-    constants::DEFAULT_SWAP_GAS_LIMIT,
     jsonrpc::EthereumRpc,
     uniswap::{
         command::{Permit2Permit, encode_commands},
@@ -324,7 +324,7 @@ impl Swapper for UniswapV3 {
             }
             Funding::Value | Funding::RouterBalance => (None, None),
         };
-        let gas_limit = (approval.is_some() || permit2.is_some()).then(|| DEFAULT_SWAP_GAS_LIMIT.to_string());
+        let gas_limit = (approval.is_some() || permit2.is_some()).then(|| swap_gas_limit(from_chain).to_string());
 
         let sig_deadline = get_sig_deadline();
 
