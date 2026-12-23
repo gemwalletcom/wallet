@@ -10,7 +10,7 @@ use crate::model::{FiatProviderAsset, filter_token_id, map_transaction_error};
 
 use super::{
     client::FlashnetClient,
-    model::{FlashnetOnrampRequest, FlashnetOnrampResponse, FlashnetOrder, FlashnetRoute, FlashnetWebhookPayload},
+    model::{FlashnetOnrampAmount, FlashnetOnrampRequest, FlashnetOnrampResponse, FlashnetOrder, FlashnetRoute, FlashnetWebhookPayload},
 };
 
 fn map_chain(chain: &str) -> Option<Chain> {
@@ -82,8 +82,15 @@ pub fn map_onramp_request(data: &FiatQuoteUrlData, destination_chain: String, af
         destination_chain,
         destination_asset: data.asset_symbol.symbol.clone(),
         recipient_address: data.wallet_address.clone(),
-        amount: data.quote.value.to_string(),
-        amount_mode: "exact_out".to_string(),
+        amount: match data.quote.asset.chain() {
+            Chain::Bitcoin => FlashnetOnrampAmount::Payment {
+                amount_fiat_usd: format!("{:.2}", data.quote.fiat_amount),
+            },
+            _ => FlashnetOnrampAmount::Destination {
+                amount: data.quote.value.to_string(),
+                amount_mode: "exact_out".to_string(),
+            },
+        },
         affiliate_id,
     }
 }
@@ -154,6 +161,10 @@ mod tests {
 
     #[test]
     fn map_onramp_request_orders_quoted_amount() {
+        let destination = |amount: &str| FlashnetOnrampAmount::Destination {
+            amount: amount.to_string(),
+            amount_mode: "exact_out".to_string(),
+        };
         let amount = |crypto_amount: &str| {
             let quote = FiatQuote {
                 asset: Asset::from_chain(Chain::Polygon),
@@ -164,9 +175,23 @@ mod tests {
             map_onramp_request(&FiatQuoteUrlData::mock(quote), "polygon".to_string(), "affiliate".to_string()).amount
         };
 
-        assert_eq!(amount("400"), "400000000000000000000");
-        assert_eq!(amount("100"), "100000000000000000000");
-        assert_eq!(amount("18"), "18000000000000000000");
+        assert_eq!(amount("400"), destination("400000000000000000000"));
+        assert_eq!(amount("100"), destination("100000000000000000000"));
+        assert_eq!(amount("18"), destination("18000000000000000000"));
+    }
+
+    #[test]
+    fn map_onramp_request_orders_bitcoin_by_payment() {
+        let quote = FiatQuote {
+            asset: Asset::from_chain(Chain::Bitcoin),
+            fiat_amount: 50.0,
+            ..FiatQuote::mock(FiatProviderName::Flashnet)
+        };
+        let request = serde_json::to_value(map_onramp_request(&FiatQuoteUrlData::mock(quote), "bitcoin".to_string(), "affiliate".to_string())).unwrap();
+
+        assert_eq!(request["amountFiatUsd"], "50.00");
+        assert_eq!(request.get("amount"), None);
+        assert_eq!(request.get("amountMode"), None);
     }
 
     #[test]
