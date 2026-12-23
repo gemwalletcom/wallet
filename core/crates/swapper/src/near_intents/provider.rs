@@ -24,7 +24,7 @@ use std::time::Duration;
 use std::{fmt::Debug, sync::Arc};
 
 const DEFAULT_DEADLINE: Duration = HOUR;
-const BITCOIN_DEADLINE: Duration = HOUR.saturating_mul(2);
+const SLOW_DEPOSIT_DEADLINE: Duration = HOUR.saturating_mul(2);
 const APP_FEE_SPLIT: u32 = 2;
 
 pub const TREASURY_ADDRESSES: [(Chain, &str); 17] = [
@@ -165,7 +165,7 @@ where
 
     fn get_deadline_by_chain(chain: Chain) -> Duration {
         match chain {
-            Chain::Bitcoin | Chain::BitcoinCash => BITCOIN_DEADLINE,
+            Chain::Bitcoin | Chain::BitcoinCash | Chain::Ton => SLOW_DEPOSIT_DEADLINE,
             _ => DEFAULT_DEADLINE,
         }
     }
@@ -363,8 +363,8 @@ mod tests {
     }
 
     #[test]
-    fn test_bitcoin_quote_deadline_is_two_hours() {
-        for (from_chain, to_chain) in [(Chain::Bitcoin, Chain::Litecoin), (Chain::Litecoin, Chain::Bitcoin), (Chain::BitcoinCash, Chain::SmartChain)] {
+    fn test_slow_deposit_quote_deadline_is_two_hours() {
+        for (from_chain, to_chain) in [(Chain::Bitcoin, Chain::Litecoin), (Chain::Litecoin, Chain::Bitcoin), (Chain::BitcoinCash, Chain::SmartChain), (Chain::Ton, Chain::SmartChain)] {
             let mut request = QuoteRequest::mock(from_chain, None);
             request.to_asset = SwapperQuoteAsset::from(AssetId::from_chain(to_chain));
             let earliest_deadline = DateTime::now() + Duration::from_hours(2);
