@@ -16,14 +16,14 @@ use gem_evm::address::ethereum_address_checksum;
 use num_bigint::BigUint;
 use num_traits::Zero;
 use primitives::{
-    AssetId, Chain, DateTime, HOUR, MINUTE, OptionStringExt, TransactionSwapMetadata, TransactionSwapReferralFee,
+    AssetId, Chain, DateTime, HOUR, OptionStringExt, TransactionSwapMetadata, TransactionSwapReferralFee,
     swap::{NEAR_REFERRAL_ADDRESS, SwapStatus},
 };
 use std::str::FromStr;
 use std::time::Duration;
 use std::{fmt::Debug, sync::Arc};
 
-const DEFAULT_DEADLINE: Duration = MINUTE.saturating_mul(30);
+const DEFAULT_DEADLINE: Duration = HOUR;
 const BITCOIN_DEADLINE: Duration = HOUR.saturating_mul(2);
 const APP_FEE_SPLIT: u32 = 2;
 
