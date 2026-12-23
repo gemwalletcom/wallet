@@ -3,7 +3,7 @@ use strum::{AsRefStr, EnumString};
 
 use primitives::{AssetId, Platform, Transaction, Version, WalletId};
 
-#[derive(Debug, Serialize, Deserialize, Clone, AsRefStr, EnumString)]
+#[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Hash, AsRefStr, EnumString)]
 #[serde(rename_all = "camelCase")]
 #[strum(serialize_all = "camelCase")]
 pub enum PushNotificationTypes {
@@ -30,6 +30,13 @@ impl PushNotification {
     pub fn new_buy_asset(asset_id: AssetId) -> Self {
         Self {
             notification_type: PushNotificationTypes::BuyAsset,
+            data: serde_json::to_value(PushNotificationAsset { asset_id }).ok(),
+        }
+    }
+
+    pub fn new_price_alert(asset_id: AssetId) -> Self {
+        Self {
+            notification_type: PushNotificationTypes::PriceAlert,
             data: serde_json::to_value(PushNotificationAsset { asset_id }).ok(),
         }
     }

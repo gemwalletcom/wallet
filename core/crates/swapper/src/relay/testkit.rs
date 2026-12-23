@@ -1,6 +1,6 @@
 use num_bigint::BigInt;
 
-use super::model::{CurrencyAmount, EvmStepData, QuoteDetails, RelayChainInfo, RelayQuoteResponse, RelayRequest, RelayStatus, Step, StepData, StepItem};
+use super::model::{CurrencyAmount, EvmStepData, QuoteDetails, RelayChainInfo, RelayQuoteResponse, RelayRequest, RelayStatus, Step, StepData};
 
 impl RelayQuoteResponse {
     pub fn mock_with_steps(steps: Vec<Step>) -> Self {
@@ -53,15 +53,13 @@ impl Step {
         Self {
             id: id.to_string(),
             kind: "transaction".to_string(),
+            data: Some(StepData::Evm(EvmStepData {
+                to: to.to_string(),
+                data: Some(data.to_string()),
+                value: value.to_string(),
+                gas: gas.map(BigInt::from),
+            })),
             deposit_address: None,
-            items: Some(vec![StepItem {
-                data: Some(StepData::Evm(EvmStepData {
-                    to: to.to_string(),
-                    data: Some(data.to_string()),
-                    value: value.to_string(),
-                    gas: gas.map(BigInt::from),
-                })),
-            }]),
         }
     }
 
@@ -69,7 +67,7 @@ impl Step {
         Self {
             id: id.to_string(),
             kind: kind.to_string(),
-            items: None,
+            data: None,
             deposit_address: None,
         }
     }

@@ -1,10 +1,12 @@
 use std::time::Duration;
 
-use super::constants::{JSON_CONTENT_TYPE, JSON_HEADER};
+use super::constants::{GRPC_STATUS, JSON_CONTENT_TYPE, JSON_HEADER};
 use crate::cache::CacheStatus;
+use crate::config::{ErrorBody, ResponseFields};
 use bytes::Bytes;
 use gem_tracing::{error_fields_impl, info_with_fields_impl, warn_fields_impl};
 use reqwest::header::{CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
+use serde_json::Value;
 
 const X_REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
 const X_UPSTREAM_LATENCY: HeaderName = HeaderName::from_static("x-upstream-latency");
@@ -53,6 +55,18 @@ impl ProxyResponse {
 
     pub(crate) fn into_cached(self) -> Self {
         Self { cache_status: CacheStatus::Hit, ..self }
+    }
+
+    pub(crate) fn is_success(&self) -> bool {
+        let body = serde_json::from_slice::<Value>(&self.body).unwrap_or_default();
+        (200..300).contains(&self.status) && self.headers.get(GRPC_STATUS).is_none_or(|status| status == "0") && ErrorBody::calls(&body).all(|error| error.message.is_none())
+    }
+
+    pub(crate) fn keep_fields(self, fields: &ResponseFields) -> Self {
+        match self.is_success().then(|| fields.project(&self.body)).flatten() {
+            Some(body) => Self { body: Bytes::from(body), ..self },
+            None => self,
+        }
     }
 
     pub(crate) fn is_from_cache(&self) -> bool {

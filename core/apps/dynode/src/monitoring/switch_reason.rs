@@ -10,15 +10,21 @@ pub(super) enum NodeMonitorError {
     Upstream(FailureReason),
     Request,
     RequestFailures,
+    SlowRequests,
 }
 
 impl NodeMonitorError {
     pub(super) fn from_error(error: &(dyn Error + Send + Sync + 'static)) -> Self {
         match FailureReason::from_error(error) {
-            reason @ (FailureReason::Status(_) | FailureReason::Timeout | FailureReason::ConnectError | FailureReason::Transport | FailureReason::ResponseBody | FailureReason::ResponseDecode | FailureReason::InvalidRpcBatch) => {
-                Self::Upstream(reason)
-            }
             FailureReason::RequestError => Self::Request,
+            reason => Self::Upstream(reason),
+        }
+    }
+
+    pub(super) fn from_request_failure(reason: FailureReason) -> Self {
+        match reason {
+            FailureReason::Slow => Self::SlowRequests,
+            _ => Self::RequestFailures,
         }
     }
 }
@@ -28,7 +34,7 @@ impl fmt::Display for NodeMonitorError {
         match self {
             Self::Upstream(reason) => reason.fmt(formatter),
             Self::Request => FailureReason::RequestError.fmt(formatter),
-            Self::RequestFailures => formatter.write_str(self.as_ref()),
+            Self::RequestFailures | Self::SlowRequests => formatter.write_str(self.as_ref()),
         }
     }
 }
@@ -59,6 +65,7 @@ mod tests {
             (NodeMonitorError::Upstream(FailureReason::ConnectError), "connect_error"),
             (NodeMonitorError::Request, "request_error"),
             (NodeMonitorError::RequestFailures, "request_failures"),
+            (NodeMonitorError::SlowRequests, "slow_requests"),
         ];
 
         for (error, expected) in cases {

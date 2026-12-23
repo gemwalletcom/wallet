@@ -2,21 +2,22 @@ use std::error::Error;
 use std::sync::Arc;
 
 use services::Services;
+use services::notifications::PushMetrics;
 use settings::Settings;
 use streamer::{ConsumerStatusReporter, InAppNotificationPayload, NotificationsFailedPayload, NotificationsPayload, QueueName, ShutdownReceiver};
 
 use crate::consumers::run_queue;
 
-pub async fn run(settings: Settings, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
+pub async fn run(settings: Settings, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>, metrics: Arc<dyn PushMetrics>) -> Result<(), Box<dyn Error + Send + Sync>> {
     let services = Services::new(Arc::new(settings))?;
 
     futures::future::try_join_all(vec![
-        tokio::spawn(run_notification_consumer(services.clone(), QueueName::NotificationsPriceAlerts, shutdown.clone(), reporter.clone())),
-        tokio::spawn(run_notification_consumer(services.clone(), QueueName::NotificationsTransactions, shutdown.clone(), reporter.clone())),
-        tokio::spawn(run_notification_consumer(services.clone(), QueueName::NotificationsObservers, shutdown.clone(), reporter.clone())),
-        tokio::spawn(run_notification_consumer(services.clone(), QueueName::NotificationsSupport, shutdown.clone(), reporter.clone())),
-        tokio::spawn(run_notification_consumer(services.clone(), QueueName::NotificationsRewards, shutdown.clone(), reporter.clone())),
-        tokio::spawn(run_notification_consumer(services.clone(), QueueName::NotificationsFiatPurchase, shutdown.clone(), reporter.clone())),
+        tokio::spawn(run_notification_consumer(services.clone(), QueueName::NotificationsPriceAlerts, shutdown.clone(), reporter.clone(), metrics.clone())),
+        tokio::spawn(run_notification_consumer(services.clone(), QueueName::NotificationsTransactions, shutdown.clone(), reporter.clone(), metrics.clone())),
+        tokio::spawn(run_notification_consumer(services.clone(), QueueName::NotificationsObservers, shutdown.clone(), reporter.clone(), metrics.clone())),
+        tokio::spawn(run_notification_consumer(services.clone(), QueueName::NotificationsSupport, shutdown.clone(), reporter.clone(), metrics.clone())),
+        tokio::spawn(run_notification_consumer(services.clone(), QueueName::NotificationsRewards, shutdown.clone(), reporter.clone(), metrics.clone())),
+        tokio::spawn(run_notification_consumer(services.clone(), QueueName::NotificationsFiatPurchase, shutdown.clone(), reporter.clone(), metrics.clone())),
         tokio::spawn(run_notifications_failed_consumer(services.clone(), QueueName::NotificationsFailed, shutdown.clone(), reporter.clone())),
         tokio::spawn(run_in_app_notifications_consumer(services.clone(), shutdown.clone(), reporter.clone())),
     ])
@@ -25,8 +26,8 @@ pub async fn run(settings: Settings, shutdown: ShutdownReceiver, reporter: Arc<d
     Ok(())
 }
 
-async fn run_notification_consumer(services: Services, queue: QueueName, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
-    let consumer = services.notifications_consumer(&queue.to_string(), shutdown.clone()).await?;
+async fn run_notification_consumer(services: Services, queue: QueueName, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>, metrics: Arc<dyn PushMetrics>) -> Result<(), Box<dyn Error + Send + Sync>> {
+    let consumer = services.notifications_consumer(&queue.to_string(), shutdown.clone(), metrics).await?;
     run_queue::<NotificationsPayload, _, usize>(&services, queue, consumer, shutdown, reporter).await
 }
 

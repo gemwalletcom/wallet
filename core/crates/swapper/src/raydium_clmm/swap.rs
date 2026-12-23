@@ -1,7 +1,10 @@
 use gem_encoding::borsh::BorshSerialize;
 use gem_solana::{
     AccountMeta, Instruction, Pubkey, anchor,
-    instructions::program_ids::{memo_program, raydium_clmm_program, token_2022_program, token_program},
+    instructions::{
+        program_ids::{memo_program, raydium_clmm_program, token_2022_program, token_program},
+        swap::{RAYDIUM_CLMM_SWAP_ROUTER_BASE_IN, RAYDIUM_CLMM_SWAP_V2},
+    },
 };
 
 use super::{
@@ -12,9 +15,6 @@ use crate::{
     SwapperError,
     solana_dex::{DexPool, PoolSwap, SwapToken},
 };
-
-const SWAP_V2: &str = "swap_v2";
-const SWAP_ROUTER_BASE_IN: &str = "swap_router_base_in";
 
 struct SwapV2Args {
     amount: u64,
@@ -59,7 +59,7 @@ pub(super) fn swap_v2_instruction(address: &Pubkey, pool: &PoolState, swap: &Poo
     .into_iter()
     .chain(swap_tick_arrays(address, pool, zero_for_one)?)
     .collect();
-    Ok(anchor::instruction(raydium_clmm_program(), SWAP_V2, &args, accounts))
+    Ok(anchor::instruction(raydium_clmm_program(), RAYDIUM_CLMM_SWAP_V2, &args, accounts))
 }
 
 pub(super) fn swap_router_base_in_instruction(first: &(Pubkey, PoolState), second: &(Pubkey, PoolState), swap: &PoolSwap, intermediate: &SwapToken) -> Result<Instruction, SwapperError> {
@@ -78,7 +78,7 @@ pub(super) fn swap_router_base_in_instruction(first: &(Pubkey, PoolState), secon
     .into_iter()
     .chain(hops.into_iter().flatten())
     .collect();
-    Ok(anchor::instruction(raydium_clmm_program(), SWAP_ROUTER_BASE_IN, &swap.amounts(), accounts))
+    Ok(anchor::instruction(raydium_clmm_program(), RAYDIUM_CLMM_SWAP_ROUTER_BASE_IN, &swap.amounts(), accounts))
 }
 
 fn router_hop_accounts(address: &Pubkey, pool: &PoolState, authority: Pubkey, input: &SwapToken, output: &SwapToken) -> Result<Vec<AccountMeta>, SwapperError> {
@@ -110,9 +110,12 @@ fn swap_tick_arrays(address: &Pubkey, pool: &PoolState, zero_for_one: bool) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::raydium_clmm::testkit::{TEST_EXTENSION_POOL, TEST_LIMIT_ORDER_POOL, mock_pool_snapshot};
-    use crate::solana_dex::SwapAmounts;
-    use primitives::hex;
+    use crate::{
+        raydium_clmm::testkit::{TEST_EXTENSION_POOL, TEST_LIMIT_ORDER_POOL, mock_pool_snapshot},
+        solana_dex::testkit::assert_reverted_swap,
+    };
+    use gem_solana::instructions::swap::SwapAmounts;
+    use primitives::{SwapProvider, hex};
 
     #[test]
     fn test_instruction_data() {
@@ -128,10 +131,10 @@ mod tests {
         };
 
         assert_eq!(
-            anchor::instruction_data(SWAP_V2, &swap_v2),
+            anchor::instruction_data(RAYDIUM_CLMM_SWAP_V2, &swap_v2),
             hex::decode("2b04ed0b1ac91e62e03fee0500000000009ce4a6000000000000000000000000000000000000000001").unwrap()
         );
-        assert_eq!(anchor::instruction_data(SWAP_ROUTER_BASE_IN, &router), hex::decode("457d73daf5baf2c4e03fee0500000000009ce4a600000000").unwrap());
+        assert_eq!(anchor::instruction_data(RAYDIUM_CLMM_SWAP_ROUTER_BASE_IN, &router), hex::decode("457d73daf5baf2c4e03fee0500000000009ce4a600000000").unwrap());
     }
 
     #[test]
@@ -183,6 +186,7 @@ mod tests {
             .concat()
         );
         assert_eq!(swap_v2_instruction(&address, &pool, &PoolSwap { output: &input, ..swap }), Err(SwapperError::InvalidRoute));
+        assert_reverted_swap(swap, instruction, SwapProvider::RaydiumClmm);
     }
 
     #[test]
@@ -243,5 +247,6 @@ mod tests {
                 AccountMeta::new_writable(second_pool.1.observation_key),
             ]
         });
+        assert_reverted_swap(swap, instruction, SwapProvider::RaydiumClmm);
     }
 }

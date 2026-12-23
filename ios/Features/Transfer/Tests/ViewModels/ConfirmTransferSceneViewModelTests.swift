@@ -543,7 +543,7 @@ struct ConfirmTransferSceneViewModelTests {
     }
 
     @Test
-    func insufficientNetworkFeeBuyActionUsesSmallDefaultAmount() {
+    func insufficientNetworkFeeActionOffersEveryWayToGetTheCoin() {
         let model = ConfirmTransferSceneViewModel.mock()
         model.onSelectListError(error: .InsufficientNetworkFee(asset: Asset.mock(id: .mock(chain: .ethereum), name: "Ethereum", symbol: "ETH", decimals: 18).toGem(), requirement: nil))
 
@@ -554,11 +554,13 @@ struct ConfirmTransferSceneViewModelTests {
 
         model.onInfoAction(action)
 
-        guard case let .fiatConnect(_, _, amount) = model.isPresentingSheet else {
-            Issue.record("Expected fiatConnect sheet")
+        guard case let .getAsset(_, acquire) = model.isPresentingSheet else {
+            Issue.record("Expected getAsset sheet")
             return
         }
-        #expect(amount == 10, "a fee sheet buys the small fee amount Core names, not the default buy amount")
+        #expect(acquire.options == [.buy, .swap, .receive])
+        #expect(acquire.buyAmount == 10, "a fee sheet buys the small fee amount Core names, not the default buy amount")
+        #expect(acquire.swapPair.payAssetId == nil, "the swap picks a pay asset that can cover its own fee")
     }
 
     @Test
@@ -618,7 +620,7 @@ struct ConfirmTransferSceneViewModelTests {
     }
 
     @Test
-    func insufficientBalanceBuyActionUsesErrorAsset() {
+    func insufficientBalanceActionUsesErrorAsset() {
         let asset = Asset.mock(id: .mock(chain: .ethereum, tokenId: "0xdAC17F958D2ee523a2206206994597C13D831ec7"), name: "Tether", symbol: "USDT", decimals: 6, type: .erc20)
         let model = ConfirmTransferSceneViewModel.mock(data: .mock(inputType: .transfer(asset: asset.toGem())))
         model.onSelectListError(error: .InsufficientBalance(asset: asset.toGem(), requirement: GemBalanceRequirement(required: 2, available: 1, shortfall: 1)))
@@ -629,12 +631,12 @@ struct ConfirmTransferSceneViewModelTests {
         }
         model.onInfoAction(action)
 
-        guard case let .fiatConnect(assetAddress, _, amount) = model.isPresentingSheet else {
-            Issue.record("Expected fiatConnect sheet")
+        guard case let .getAsset(sheetAsset, acquire) = model.isPresentingSheet else {
+            Issue.record("Expected getAsset sheet")
             return
         }
-        #expect(assetAddress.asset.id == asset.id)
-        #expect(amount == nil)
+        #expect(sheetAsset.id == asset.id)
+        #expect(acquire.buyAmount == nil)
     }
 
     @Test

@@ -1,0 +1,73 @@
+name: iOS Reproducible Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Tag or commit to build
+        required: true
+      xcode:
+        description: Xcode version the release was built with (DTXcodeBuild in its Info.plist)
+        required: true
+        type: choice
+        options:
+          - "27.3"
+          - "27.2"
+        default: "27.2"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.ref }}-${{ inputs.xcode }}
+
+env:
+  BUILD_REF: ${{ inputs.ref }}
+  XCODE_VERSION: ${{ inputs.xcode }}
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          submodules: true
+
+      - name: Install just
+        uses: ./.github/actions/setup-rust-ci
+        with:
+          restore-cache: "false"
+          sccache: "false"
+
+      - name: Select Xcode
+        run: sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app"
+
+      - name: Build
+        run: ios/reproducible/build.sh "$BUILD_REF"
+
+      - name: Package the unsigned app
+        run: |
+          mkdir -p package/Payload
+          cp -R ios/build/reproducible/Gem.app package/Payload/
+          (cd package && zip -qr ../Gem-unsigned.ipa Payload)
+          {
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Commit | \`$(git rev-parse "$BUILD_REF^{commit}")\` |"
+            echo "| Xcode | $(xcodebuild -version | tr '\n' ' ') |"
+            echo "| Rust | $(rustc -V) |"
+            echo "| macOS | $(sw_vers -productVersion) ($(sw_vers -buildVersion)) |"
+            echo "| \`Gem\` SHA-256 | \`$(shasum -a 256 ios/build/reproducible/Gem.app/Gem | cut -d ' ' -f 1)\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the unsigned app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Gem-unsigned
+          path: Gem-unsigned.ipa
+          if-no-files-found: error

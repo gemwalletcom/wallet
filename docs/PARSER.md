@@ -48,8 +48,30 @@ gantt
 
 The default finds the block at 34 s after 17 checks. With the 10 s minimum it takes 4 checks and finds the block at 40 s.
 
+## Batches
+
+The parser fetches the blocks of a batch at once and publishes the batch when every block is back, so the slowest block sets the batch's time. A batch of 3 where one block hangs on its first node:
+
+```mermaid
+gantt
+    dateFormat ss
+    axisFormat %S s
+    section Block 101
+    First node : 00, 01
+    section Block 102
+    First node : 00, 01
+    section Block 103
+    No answer until request.timeout : crit, 00, 15
+    Next node : 15, 16
+    section Batch
+    Published : milestone, 16, 0s
+```
+
+A chain keeps up only while `parallel_blocks` divided by the batch's time stays above its block rate.
+
 ## Failures
 
+- Dynode retries a failed block request on its next node before the parser sees it, so a failure here means every attempt failed. A slow block that answers is not a failure; it is sent to the next node only when the chain sets `request.backup` ([Dynode backup requests](DYNODE.md#backup-requests)).
 - A block the node reports but doesn't serve yet is retried after the shortest wait, and logged as info.
 - Any other failure is retried after the full wait for the next block, and logged as an error. Blocks of the batch that already succeeded are kept, so the retry fetches only the failed ones.
 - A queued block whose fetch fails goes back on the queue until it succeeds.

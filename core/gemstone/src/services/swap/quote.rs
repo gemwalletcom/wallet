@@ -103,9 +103,9 @@ impl GemSwapQuoteService {
         self.swap.quote(&request, provider).await
     }
 
-    pub async fn suggest_pair(&self, pay_asset_id: Option<AssetId>) -> Option<GemSwapPairSuggestion> {
+    pub async fn suggest_pair(&self, pay_asset_id: Option<AssetId>, receive_asset_id: Option<AssetId>) -> Option<GemSwapPairSuggestion> {
         let Ok(wallet) = self.session.require_current_wallet().await else { return None };
-        self.swap.suggest_pair(wallet, pay_asset_id).await.ok().flatten()
+        self.swap.suggest_pair(wallet, pay_asset_id, receive_asset_id).await.ok().flatten()
     }
 
     pub async fn transfer_data(&self, quote: Quote) -> Result<GemTransferData, SwapperError> {

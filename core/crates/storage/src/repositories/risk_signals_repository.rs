@@ -32,7 +32,7 @@ pub struct AbuseFacts {
 pub trait RiskSignalsRepository {
     fn add_risk_signal(&mut self, signal: NewRiskSignal) -> Result<i32, DatabaseError>;
     fn get_fingerprint_exists_for_referrer(&mut self, fingerprint: &str, referrer_username: &str, since: DateTime) -> Result<bool, DatabaseError>;
-    fn get_matching_risk_signals(&mut self, fingerprint: &str, ip_address: &str, ip_isp: &str, device_model: &str, device_id: i32, since: DateTime) -> Result<Vec<RiskSignal>, DatabaseError>;
+    fn get_matching_risk_signals(&mut self, fingerprint: &str, ip_address: &str, ip_isp: &str, device_model: &str, device_id: i32, since: DateTime, limit: i64) -> Result<Vec<RiskSignal>, DatabaseError>;
     fn get_referrer_usernames_with_referrals(&mut self, since: DateTime, min_referrals: i64) -> Result<Vec<String>, DatabaseError>;
     fn get_unique_referrers_count_for_fingerprint(&mut self, fingerprint: &str, since: DateTime) -> Result<i64, DatabaseError>;
     fn get_unique_referrers_count_for_device_model_pattern(&mut self, device_model: &str, device_platform: PrimitivePlatform, device_locale: &str, since: DateTime) -> Result<i64, DatabaseError>;
@@ -104,7 +104,7 @@ impl RiskSignalsRepository for DatabaseClient {
         .get_result(&mut self.connection)?)
     }
 
-    fn get_matching_risk_signals(&mut self, fingerprint: &str, ip_address: &str, ip_isp: &str, device_model: &str, device_id: i32, since: DateTime) -> Result<Vec<RiskSignal>, DatabaseError> {
+    fn get_matching_risk_signals(&mut self, fingerprint: &str, ip_address: &str, ip_isp: &str, device_model: &str, device_id: i32, since: DateTime, limit: i64) -> Result<Vec<RiskSignal>, DatabaseError> {
         use crate::schema::rewards_risk_signals::dsl;
 
         let rows = dsl::rewards_risk_signals
@@ -117,7 +117,7 @@ impl RiskSignalsRepository for DatabaseClient {
                     .or(dsl::device_id.eq(device_id)),
             )
             .order(dsl::created_at.desc())
-            .limit(100)
+            .limit(limit)
             .select(RiskSignalRow::as_select())
             .load(&mut self.connection)?;
         Ok(rows

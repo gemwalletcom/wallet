@@ -1,5 +1,5 @@
 [workspace.package]
-version = "2.114.108"
+version = "2.114.115"
 edition = "2024"
 license = "MIT"
 
@@ -76,7 +76,7 @@ members = [
 bcs = { version = "0.2.2" }
 bech32 = { version = "0.11.1" }
 bytes = { version = "1.12.2" }
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 
 # Async runtime
@@ -118,6 +118,7 @@ curve25519-dalek = { version = "5.1.0" }
 ed25519-dalek = { version = "3.0.0", default-features = false }
 getrandom = { version = "0.4.3" }
 hmac = { version = "0.13.0" }
+mysten-mldsa-native-rs = { version = "0.2.2" }
 secp256k1 = { version = "0.29.1", features = ["recovery", "global-context"] }
 scrypt = { version = "0.12.0" }
 sha2 = { version = "0.11.3" }

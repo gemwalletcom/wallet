@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use crate::model::FiatProviderAsset;
+use crate::model::{FiatProviderAsset, map_transaction_error};
 use crate::provider::DEFAULT_PAYMENT_METHODS;
 use primitives::asset_constants::{
     ARBITRUM_ARB_ASSET_ID, BASE_USDC_ASSET_ID, ETHEREUM_AAVE_ASSET_ID, ETHEREUM_DAI_ASSET_ID, ETHEREUM_LINK_ASSET_ID, ETHEREUM_UNI_ASSET_ID, ETHEREUM_USDC_ASSET_ID, ETHEREUM_USDT_ASSET_ID, OPTIMISM_OP_ASSET_ID, POLYGON_USDC_ASSET_ID,
@@ -118,7 +118,7 @@ pub fn map_status(status: &str) -> FiatTransactionStatus {
     match status {
         "started" | "pending" | "confirming" | "payment-authorized" | "paid" => FiatTransactionStatus::Pending,
         "completed" | "success" => FiatTransactionStatus::Complete,
-        "failed" | "cancelled" | "canceled" | "rejected" => FiatTransactionStatus::Failed,
+        "failed" | "cancelled" | "canceled" | "rejected" | "payment-error" => FiatTransactionStatus::Failed,
         _ => FiatTransactionStatus::Unknown,
     }
 }
@@ -136,14 +136,17 @@ pub fn map_webhook(data: serde_json::Value) -> Result<FiatWebhook, serde_json::E
 pub fn map_webhook_data(webhook_data: PaybisWebhookData) -> FiatWebhook {
     let transaction_id = webhook_data.partner_transaction_id.clone().unwrap_or_else(|| webhook_data.quote.quote_id.clone());
     let (fiat_amount, fiat_currency) = fiat_side(&webhook_data).map(|amount| (amount.amount.parse().ok(), Some(amount.currency.to_ascii_uppercase()))).unwrap_or((None, None));
+    let status = map_status(&webhook_data.transaction.status);
+    let provider_error = webhook_data.payment.and_then(|payment| payment.error_code).or(webhook_data.transaction.reject_reason);
 
     FiatWebhook::Transaction(FiatTransactionUpdate {
         transaction_id,
-        provider_transaction_id: Some(webhook_data.transaction.invoice.clone()),
-        status: map_status(&webhook_data.transaction.status),
-        transaction_hash: webhook_data.payout.as_ref().and_then(|p| p.transaction_hash.clone()),
+        provider_transaction_id: Some(webhook_data.transaction.invoice),
+        status,
+        transaction_hash: webhook_data.payout.and_then(|p| p.transaction_hash),
         fiat_amount,
         fiat_currency,
+        error: map_transaction_error(status, &webhook_data.transaction.status, provider_error),
     })
 }
 
@@ -305,12 +308,13 @@ mod tests {
         assert_eq!(
             transaction,
             FiatTransactionUpdate {
-                transaction_id: "a4a211ad-3bcf-47d9-b4ae-073e841e3e7a".to_string(),
-                provider_transaction_id: Some("PB21095868675TX1".to_string()),
+                transaction_id: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx".to_string(),
+                provider_transaction_id: Some("PBXXXXXXXXXXTXX".to_string()),
                 status: FiatTransactionStatus::Pending,
                 transaction_hash: None,
                 fiat_amount: Some(50.0),
                 fiat_currency: Some("USD".to_string()),
+                error: None,
             }
         );
     }
@@ -327,12 +331,13 @@ mod tests {
         assert_eq!(
             transaction,
             FiatTransactionUpdate {
-                transaction_id: "59b799d4-dc8c-458d-b9c7-292726ab6255".to_string(),
-                provider_transaction_id: Some("PB25095868675TX8".to_string()),
+                transaction_id: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx".to_string(),
+                provider_transaction_id: Some("PBXXXXXXXXXXTXX".to_string()),
                 status: FiatTransactionStatus::Pending,
                 transaction_hash: None,
                 fiat_amount: Some(50.0),
                 fiat_currency: Some("USD".to_string()),
+                error: None,
             }
         );
     }
@@ -346,6 +351,7 @@ mod tests {
                 invoice: "invoice_123".to_string(),
                 status: "completed".to_string(),
                 flow: "sellCrypto".to_string(),
+                reject_reason: None,
             },
             amount_from: PaybisAmount {
                 amount: "0.5".to_string(),
@@ -356,6 +362,7 @@ mod tests {
                 currency: "EUR".to_string(),
             },
             payout: None,
+            payment: None,
         });
 
         let FiatWebhook::Transaction(transaction) = result else {
@@ -371,6 +378,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(1234.56),
                 fiat_currency: Some("EUR".to_string()),
+                error: None,
             }
         );
     }
@@ -393,8 +401,25 @@ mod tests {
                 transaction_hash: Some("paybis_test_tx_hash".to_string()),
                 fiat_amount: Some(50.0),
                 fiat_currency: Some("USD".to_string()),
+                error: None,
             }
         );
+    }
+
+    #[test]
+    fn test_map_webhook_failed_error() {
+        let webhook = |json: &str| map_webhook(serde_json::from_str(json).unwrap()).unwrap();
+        let expected = |error: &str| {
+            FiatWebhook::Transaction(FiatTransactionUpdate {
+                provider_transaction_id: Some("PBXXXXXXXXXXTXX".to_string()),
+                fiat_amount: Some(50.0),
+                error: Some(error.to_string()),
+                ..FiatTransactionUpdate::mock("xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx", FiatTransactionStatus::Failed, None)
+            })
+        };
+
+        assert_eq!(webhook(include_str!("../../../testdata/paybis/webhook_transaction_rejected.json")), expected("antifraud-failed"));
+        assert_eq!(webhook(include_str!("../../../testdata/paybis/webhook_transaction_payment_error.json")), expected("3DS_FAILED"));
     }
 
     #[test]

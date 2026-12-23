@@ -128,7 +128,7 @@ impl GemTransactionStateService {
             record(&mut failures, GemPostProcessingStep::Earn, self.stake.sync_earn_wallet(wallet_id.clone(), asset_id, transaction.from.clone())).await;
         }
         if processing.sync_nfts {
-            record(&mut failures, GemPostProcessingStep::Nfts, async { self.nft.sync_wallet(wallet_id).await.map(|_| ()) }).await;
+            record(&mut failures, GemPostProcessingStep::Nfts, self.nft.sync_wallet(wallet_id)).await;
         }
         failures
     }

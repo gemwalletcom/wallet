@@ -1,7 +1,10 @@
 use gem_encoding::borsh::BorshSerialize;
 use gem_solana::{
     AccountMeta, Instruction, Pubkey, anchor,
-    instructions::program_ids::{memo_program, orca_whirlpool_program},
+    instructions::{
+        program_ids::{memo_program, orca_whirlpool_program},
+        swap::{ORCA_SWAP_V2, ORCA_TWO_HOP_SWAP_V2},
+    },
 };
 use std::iter::repeat;
 
@@ -11,8 +14,6 @@ use crate::{
     solana_dex::{DexPool, PoolSwap, SwapToken},
 };
 
-const SWAP_V2: &str = "swap_v2";
-const TWO_HOP_SWAP_V2: &str = "two_hop_swap_v2";
 const SUPPLEMENTAL_TICK_ARRAYS: u8 = 6;
 const SWAP_TICK_ARRAYS: usize = 3;
 
@@ -107,7 +108,7 @@ pub(super) fn swap_v2_instruction(address: &Pubkey, whirlpool: &Whirlpool, swap:
     .chain([AccountMeta::new_writable(Whirlpool::oracle_address(address)?)])
     .chain(supplemental.into_iter().map(AccountMeta::new_writable))
     .collect();
-    Ok(anchor::instruction(orca_whirlpool_program(), SWAP_V2, &args, accounts))
+    Ok(anchor::instruction(orca_whirlpool_program(), ORCA_SWAP_V2, &args, accounts))
 }
 
 pub(super) fn two_hop_swap_v2_instruction(first: &(Pubkey, Whirlpool), second: &(Pubkey, Whirlpool), swap: &PoolSwap, intermediate: &SwapToken) -> Result<Instruction, SwapperError> {
@@ -152,7 +153,7 @@ pub(super) fn two_hop_swap_v2_instruction(first: &(Pubkey, Whirlpool), second: &
         AccountMeta::new_readonly(memo_program()),
     ])
     .collect();
-    Ok(anchor::instruction(orca_whirlpool_program(), TWO_HOP_SWAP_V2, &args, accounts))
+    Ok(anchor::instruction(orca_whirlpool_program(), ORCA_TWO_HOP_SWAP_V2, &args, accounts))
 }
 
 fn swap_tick_arrays(address: &Pubkey, whirlpool: &Whirlpool, a_to_b: bool) -> Result<Vec<AccountMeta>, SwapperError> {
@@ -164,9 +165,12 @@ fn swap_tick_arrays(address: &Pubkey, whirlpool: &Whirlpool, a_to_b: bool) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::orca::testkit::{TEST_WHIRLPOOL, mock_aqua_whirlpool};
+    use crate::{
+        orca::testkit::{TEST_WHIRLPOOL, mock_aqua_whirlpool},
+        solana_dex::testkit::assert_reverted_swap,
+    };
     use gem_solana::instructions::program_ids::token_program;
-    use primitives::hex;
+    use primitives::{SwapProvider, hex};
 
     #[test]
     fn test_swap_v2_data() {
@@ -183,7 +187,7 @@ mod tests {
         };
 
         assert_eq!(
-            anchor::instruction_data(SWAP_V2, &args),
+            anchor::instruction_data(ORCA_SWAP_V2, &args),
             hex::decode("2b04ed0b1ac91e621038120000000000abcf96000000000000000000000000000000000000000000010001010000000602").unwrap()
         );
     }
@@ -236,6 +240,7 @@ mod tests {
             .concat()
         );
         assert_eq!(swap_v2_instruction(&address, &whirlpool, &PoolSwap { output: &input, ..swap }), Err(SwapperError::InvalidRoute));
+        assert_reverted_swap(swap, instruction, SwapProvider::Orca);
     }
 
     #[test]
@@ -252,7 +257,7 @@ mod tests {
         };
 
         assert_eq!(
-            anchor::instruction_data(TWO_HOP_SWAP_V2, &args),
+            anchor::instruction_data(ORCA_TWO_HOP_SWAP_V2, &args),
             hex::decode("ba8fd11dfe02c27540420f0000000000a0bb0d0000000000010000000000000000000000000000000000000000000000000000000000000000000000").unwrap()
         );
     }
@@ -323,5 +328,6 @@ mod tests {
             .concat()
         );
         assert_eq!(two_hop_swap_v2_instruction(&first, &second, &swap, &input), Err(SwapperError::InvalidRoute));
+        assert_reverted_swap(swap, instruction, SwapProvider::Orca);
     }
 }

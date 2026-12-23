@@ -4,13 +4,13 @@ use std::sync::Arc;
 use cacher::CacherClient;
 use chain_providers::ChainProviders;
 use config_keys::ConfigKey;
-use pusher::{PushProvider, PusherClient};
+use pusher::{PushProvider, PusherClient, PusherConfig};
 use settings::service_user_agent;
 use streamer::{ShutdownReceiver, StreamProducer, StreamProducerQueue};
 
 use super::repository::{PostgresRepository, Repository};
-use super::{InAppNotificationsConsumer, NotificationsClient, NotificationsConsumer, NotificationsFailedConsumer, StakeRewardsConfig, StakingRewardsNotifier};
-use crate::prices::{PriceAlertClient, PriceAlertSender};
+use super::{InAppNotificationsConsumer, NotificationsClient, NotificationsConsumer, NotificationsFailedConsumer, PushMetrics, StakeRewardsConfig, StakingRewardsNotifier};
+use crate::prices::{PriceAlertClient, PriceAlertMetrics, PriceAlertSender};
 use crate::subscriptions::SubscriptionLookup;
 use crate::{ConfigCacher, Services};
 
@@ -24,11 +24,12 @@ pub struct AlerterJobs {
     stake_rewards_config: StakeRewardsConfig,
     stream_producer: Arc<dyn StreamProducerQueue>,
     subscription_lookup: Arc<SubscriptionLookup>,
+    price_alert_metrics: Arc<dyn PriceAlertMetrics>,
 }
 
 impl AlerterJobs {
     pub fn price_alert_sender(&self) -> PriceAlertSender {
-        PriceAlertSender::new(self.config.clone(), self.price_alert_client.clone(), self.stream_producer.clone())
+        PriceAlertSender::new(self.config.clone(), self.price_alert_client.clone(), self.stream_producer.clone(), self.price_alert_metrics.clone())
     }
 
     pub fn staking_rewards_notifier(&self) -> StakingRewardsNotifier {
@@ -45,7 +46,11 @@ impl AlerterJobs {
 
 impl Services {
     pub fn pusher(&self) -> Arc<dyn PushProvider> {
-        Arc::new(PusherClient::new(self.settings.pusher.url.clone(), self.settings.pusher.ios.topic.clone()))
+        Arc::new(PusherClient::new(PusherConfig {
+            url: self.settings.pusher.url.clone(),
+            topic: self.settings.pusher.ios.topic.clone(),
+            enabled: self.settings.pusher.enabled,
+        }))
     }
 
     pub fn notifications(&self) -> NotificationsClient {
@@ -56,8 +61,8 @@ impl Services {
         Arc::new(PostgresRepository::new(self.database()))
     }
 
-    pub async fn notifications_consumer(&self, name: &str, shutdown: ShutdownReceiver) -> Result<NotificationsConsumer, Box<dyn Error + Send + Sync>> {
-        Ok(NotificationsConsumer::new(self.pusher(), Arc::new(self.stream_producer(name, shutdown).await?)))
+    pub async fn notifications_consumer(&self, name: &str, shutdown: ShutdownReceiver, metrics: Arc<dyn PushMetrics>) -> Result<NotificationsConsumer, Box<dyn Error + Send + Sync>> {
+        Ok(NotificationsConsumer::new(self.pusher(), Arc::new(self.stream_producer(name, shutdown).await?), metrics))
     }
 
     pub fn notifications_failed_consumer(&self) -> NotificationsFailedConsumer {
@@ -68,7 +73,7 @@ impl Services {
         Ok(InAppNotificationsConsumer::new(self.notifications_repository(), Arc::new(self.stream_producer(name, shutdown).await?)))
     }
 
-    pub async fn alerter_jobs(&self, stream_producer: StreamProducer) -> Result<AlerterJobs, Box<dyn Error + Send + Sync>> {
+    pub async fn alerter_jobs(&self, stream_producer: StreamProducer, price_alert_metrics: Arc<dyn PriceAlertMetrics>) -> Result<AlerterJobs, Box<dyn Error + Send + Sync>> {
         let config = self.config();
         Ok(AlerterJobs {
             repository: self.notifications_repository(),
@@ -84,6 +89,7 @@ impl Services {
             config,
             stream_producer: Arc::new(stream_producer),
             subscription_lookup: self.subscription_lookup(),
+            price_alert_metrics,
         })
     }
 }

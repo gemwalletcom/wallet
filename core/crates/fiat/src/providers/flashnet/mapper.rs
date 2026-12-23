@@ -6,7 +6,7 @@ use primitives::currency::Currency;
 use primitives::fiat_assets::FiatAssetLimits;
 use primitives::{Asset, Chain, FiatQuoteUrlData, FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook, PaymentType};
 
-use crate::model::{FiatProviderAsset, filter_token_id};
+use crate::model::{FiatProviderAsset, filter_token_id, map_transaction_error};
 
 use super::{
     client::FlashnetClient,
@@ -106,13 +106,16 @@ pub fn map_webhook(payload: FlashnetWebhookPayload) -> Result<FiatWebhook, io::E
 }
 
 pub fn map_order(order: FlashnetOrder) -> FiatTransactionUpdate {
+    let status = map_status(&order.status);
+
     FiatTransactionUpdate {
         transaction_id: order.id.clone(),
         provider_transaction_id: None,
-        status: map_status(&order.status),
+        status,
         transaction_hash: order.destination_tx_hash().map(str::to_string),
         fiat_amount: None,
         fiat_currency: Some(Currency::USD.to_string()),
+        error: map_transaction_error(status, &order.status, order.error_code),
     }
 }
 
@@ -214,6 +217,19 @@ mod tests {
     }
 
     #[test]
+    fn map_webhook_maps_failed_order_error() {
+        let payload = serde_json::from_str::<FlashnetWebhookPayload>(include_str!("../../../testdata/flashnet/webhook_failed.json")).unwrap();
+
+        assert_eq!(
+            map_webhook(payload).unwrap(),
+            FiatWebhook::Transaction(FiatTransactionUpdate {
+                error: Some("slippage_exceeded".to_string()),
+                ..FiatTransactionUpdate::mock("ord_test_failed", FiatTransactionStatus::Failed, None)
+            })
+        );
+    }
+
+    #[test]
     fn map_order_reads_destination_hash_and_never_fiat_amount() {
         let order = |json: &str| serde_json::from_str::<FlashnetOrder>(json).unwrap();
 
@@ -224,9 +240,9 @@ mod tests {
         assert_eq!(
             map_order(order(include_str!("../../../testdata/flashnet/order_completed_eth.json"))),
             FiatTransactionUpdate::mock(
-                "ord_019de25e-59d8-7ca6-b5e1-39651db9717f",
+                "ord_test_completed_eth",
                 FiatTransactionStatus::Complete,
-                Some("0xf3fa9ca081e1f97022352c80345b46ae5934b0fae68c76ab5ccc70773ef1443e")
+                Some("0x1111111111111111111111111111111111111111111111111111111111111111")
             )
         );
         assert_eq!(

@@ -12,6 +12,7 @@ public extension GatewayService {
             nodes: .mock(),
             preferences: GemPreferencesStoreMock(),
             securePreferences: GemSecureStoreMock(),
+            assetStore: GemAssetStoreMock(),
         )
     }
 }

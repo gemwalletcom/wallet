@@ -49,6 +49,7 @@ mod tests {
         let input = TransactionLoadInput {
             input_type: TransactionInputType::Transfer { asset: Asset::mock_sol() },
             sender_address: TEST_PRIVATE_KEY_SOLANA_ADDRESS.to_string(),
+            sender_public_key: None,
             destination_address: TEST_RECIPIENT.to_string(),
             value: BigUint::from(42u64),
             gas_price: GasPriceType::solana(5_000u64, 0u64, 2u64),

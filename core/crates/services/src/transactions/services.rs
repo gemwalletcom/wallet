@@ -10,9 +10,9 @@ use swapper::swapper::GemSwapper;
 
 use super::repository::{PostgresRepository, Repository};
 use super::{
-    AddressDetailsClient, AddressNamesClient, CheckSchedule, FetchAddressTransactionsConsumer, FetchBlocksConsumer, FetchTransactionConsumer, InTransitUpdater, ParserStateService, PendingTransactionsUpdater,
-    PendingTransactionsUpdaterConfig, StorePendingTransactionsConsumer, StoreTransactionsConsumer, StoreTransactionsPerpetualsConsumer, StoreTransactionsSwapsConsumer, SwapVaultAddressClient, TransactionQueue, TransactionQueueMetrics,
-    TransactionsClient, VaultAddressesUpdater, WalletStreamConsumer,
+    AddressDetailsClient, AddressNamesClient, CheckSchedule, FetchAddressTransactionsConsumer, FetchAddressTransactionsConsumerConfig, FetchBlocksConsumer, FetchTransactionConsumer, InTransitUpdater, ParserStateService,
+    PendingTransactionsUpdater, PendingTransactionsUpdaterConfig, StorePendingTransactionsConsumer, StoreTransactionsConsumer, StoreTransactionsConsumerConfig, StoreTransactionsPerpetualsConsumer, StoreTransactionsSwapsConsumer,
+    SwapVaultAddressClient, TransactionQueue, TransactionQueueMetrics, TransactionStoreMetrics, TransactionsClient, VaultAddressesUpdater, WalletStreamConsumer,
 };
 use crate::Services;
 use crate::notifications::Pusher;
@@ -77,7 +77,7 @@ impl Services {
             self.chain_providers_for(chain, user_agent),
             Arc::new(stream_producer),
             self.cacher().await?,
-            self.config(),
+            FetchAddressTransactionsConsumerConfig::read(&self.config(), chain).await?,
         ))
     }
 
@@ -91,17 +91,18 @@ impl Services {
         ))
     }
 
-    pub async fn store_transactions_consumer(&self, stream_producer: StreamProducer) -> Result<StoreTransactionsConsumer, Box<dyn Error + Send + Sync>> {
+    pub async fn store_transactions_consumer(&self, stream_producer: StreamProducer, metrics: Arc<dyn TransactionStoreMetrics>) -> Result<StoreTransactionsConsumer, Box<dyn Error + Send + Sync>> {
         let cacher = self.cacher().await?;
         Ok(StoreTransactionsConsumer {
             repository: self.transactions_repository(),
-            perpetual_addresses: cacher.clone(),
+            cacher: cacher.clone(),
             assets: self.assets(),
             stream_producer: Arc::new(stream_producer),
             pusher: Pusher::new(self.notifications_repository()),
-            config: self.config(),
+            config: StoreTransactionsConsumerConfig::read(&self.config()).await?,
             vault_client: SwapVaultAddressClient::new(cacher),
             subscription_lookup: self.subscription_lookup(),
+            metrics,
         })
     }
 
@@ -148,6 +149,7 @@ impl Services {
             stream_producer,
             repository,
             pending_config,
+            SwapVaultAddressClient::new(cacher.clone()),
             metrics,
             CheckSchedule::new(Arc::new(cacher.clone()), TransactionQueue::Pending),
         );

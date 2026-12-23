@@ -5,13 +5,13 @@ use primitives::{
     swap::{SwapQuoteDataType, XRP_REFERRAL_ADDRESS, XRP_REFERRAL_FEE_ASSET_IDS},
 };
 
+use crate::TRUST_LINE_LIMIT;
 use crate::address::XrpAddress;
 use crate::models::XrpSwap;
 use crate::signer::amount::XrpAmount;
 use crate::signer::transaction::{XrpExchange, XrpOperation, XrpPaymentMemo, XrpTransaction, XrpTransactionParams};
 
 const LEDGER_SEQUENCE_OFFSET: u64 = 24;
-const TRUST_LINE_LIMIT: &str = "690000000000";
 
 #[derive(Default)]
 pub struct XrpChainSigner;
@@ -97,15 +97,18 @@ fn params(input: &SignerInput, private_key: &[u8]) -> Result<XrpTransactionParam
 fn asset_amount(asset: &Asset, value: &str) -> Result<XrpAmount, SignerError> {
     match asset.id.token_subtype() {
         AssetSubtype::NATIVE => XrpAmount::native(value),
-        AssetSubtype::TOKEN => {
-            let value = BigNumberFormatter::value(value, asset.decimals).map_err(SignerError::from_display)?;
-            XrpAmount::issued(&value, &asset.symbol, asset.id.get_token_id()?)
-        }
+        AssetSubtype::TOKEN => issued_amount(asset, value),
     }
 }
 
+fn issued_amount(asset: &Asset, value: &str) -> Result<XrpAmount, SignerError> {
+    let value = BigNumberFormatter::value(value, asset.decimals).map_err(SignerError::from_display)?;
+    XrpAmount::issued(&value, &asset.symbol, asset.id.get_token_id()?)
+}
+
 fn trust_line_limit_amount(asset: &Asset) -> Result<XrpAmount, SignerError> {
-    XrpAmount::issued(TRUST_LINE_LIMIT, &asset.symbol, asset.id.get_token_id()?)
+    let value = BigNumberFormatter::value_from_amount_biguint(TRUST_LINE_LIMIT, asset.decimals).map_err(SignerError::from_display)?;
+    issued_amount(asset, &value.to_string())
 }
 
 fn payment_memo(memo: Option<&str>) -> Result<XrpPaymentMemo, SignerError> {
@@ -256,19 +259,15 @@ mod tests {
 
     #[test]
     fn test_trust_line_limit_is_not_scaled_by_token_decimals() {
-        let input = SignerInput::mock_with_input_type(
-            TransactionInputType::Account {
-                asset: Asset::mock_xrp_rlusd(),
-                account_type: AccountDataType::Activate,
-            },
-            "rDgEGKXWkHHr1HYq2ETnNAs9MdV4R8Gyt",
-            "",
-            "0",
-            TransactionLoadMetadata::None,
-        );
-        let amount = trust_line_limit_amount(input.input_type.get_asset()).unwrap();
+        for decimals in [15, 6, 0] {
+            let asset = Asset { decimals, ..Asset::mock_xrp_rlusd() };
 
-        assert_eq!(amount, XrpAmount::issued(TRUST_LINE_LIMIT, "RLUSD", "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De").unwrap());
+            assert_eq!(
+                trust_line_limit_amount(&asset).unwrap(),
+                XrpAmount::issued("690000000000", "RLUSD", "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De").unwrap(),
+                "decimals {decimals}"
+            );
+        }
     }
 
     const XRP_TO_RLUSD_SIGNED_BATCH: &str = "12004722000100002405955dc7201b066e31e06840000000000000647321039c77e9329017ced5f8673ebafcd29687a1fff181140c030062fa77865688fc5d7446304402205d98c172b917d7927a2cc6eb8a1f1f4d14d1bd55d6638fe0c0043cd9b1935db2022074b49f494d43f7dc29ceb6d735f55fbbdc441c26478d9b2f7e5c29f2a7ce418681140265c09d122fab2a261a80ee59f1f4cd8fba8cf8f01ee02212001422400000002405955dc863d758838370f34000524c555344000000000000000000000000000000e5e961c6a025c9404aa7b662dd1df975be75d13e684000000000000000730081140265c09d122fab2a261a80ee59f1f4cd8fba8cf8e1e02212000022400200002405955dc961d544a3d79434f0b4524c555344000000000000000000000000000000e5e961c6a025c9404aa7b662dd1df975be75d13e68400000000000000069400000003b4e7ec06ad54497f6b40135f9524c555344000000000000000000000000000000e5e961c6a025c9404aa7b662dd1df975be75d13e730081140265c09d122fab2a261a80ee59f1f4cd8fba8cf883140265c09d122fab2a261a80ee59f1f4cd8fba8cf8011230524c555344000000000000000000000000000000e5e961c6a025c9404aa7b662dd1df975be75d13e00e1e02212000022400000002405955dca6140000000004c4b40684000000000000000730081140265c09d122fab2a261a80ee59f1f4cd8fba8cf8831453f7c208ea96c0b2a16c05e342fb992b521ba110e1f1";

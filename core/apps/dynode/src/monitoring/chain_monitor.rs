@@ -5,12 +5,13 @@ use tokio::time::{Instant, sleep};
 
 use super::evaluator::NodeHealthEvaluator;
 use super::request_failure::RequestFailureSignal;
+use crate::failure_reason::FailureReason;
 
 #[derive(Clone, Copy, AsRefStr)]
 #[strum(serialize_all = "snake_case")]
 pub(super) enum MonitorCycleSource {
     Scheduled,
-    FailureTrigger,
+    FailureTrigger(FailureReason),
 }
 
 pub(super) struct ChainMonitor {
@@ -37,12 +38,12 @@ impl ChainMonitor {
                     self.check(MonitorCycleSource::Scheduled).await;
                     scheduled_check.as_mut().reset(Instant::now() + self.interval);
                 }
-                url = self.signal.wait() => {
+                (url, reason) = self.signal.wait() => {
                     if !self.evaluator.is_current(&url).await {
                         continue;
                     }
 
-                    self.check(MonitorCycleSource::FailureTrigger).await;
+                    self.check(MonitorCycleSource::FailureTrigger(reason)).await;
                     scheduled_check.as_mut().reset(Instant::now() + self.interval);
                 }
             }

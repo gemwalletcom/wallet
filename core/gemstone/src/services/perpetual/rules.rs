@@ -430,7 +430,6 @@ pub fn balance_update(balance: &PerpetualBalance) -> Result<GemBalanceUpdate, Nu
             reserved: value(balance.reserved)?,
             withdrawable: value(balance.withdrawable)?,
         },
-        is_active: true,
     })
 }
 
@@ -865,7 +864,7 @@ fn position_details(asset: &Asset, position: &PerpetualPosition) -> Vec<GemPerpe
         )
     });
     let funding = match position.funding {
-        Some(funding) => amount(GemListRowTitle::FundingPayments, GemFormattedNumber::signed_usd(funding as f64), Some(GemInfoTopic::FundingPayments)),
+        Some(funding) => amount(GemListRowTitle::FundingPayments, GemFormattedNumber::signed_usd(funding), Some(GemInfoTopic::FundingPayments)),
         None => label(
             GemListRowTitle::FundingPayments,
             GemLocalizedText::Text { text: EMPTY_VALUE.to_string() },
@@ -2009,7 +2008,6 @@ mod tests {
         })
         .unwrap();
         assert_eq!(update.asset_id, HYPERCORE_PERPETUAL_USDC.id);
-        assert!(update.is_active);
         match update.update_type {
             GemBalanceUpdateType::Perpetual { available, reserved, withdrawable } => {
                 assert_eq!(available, BigUint::from(1_234_500_000u64));

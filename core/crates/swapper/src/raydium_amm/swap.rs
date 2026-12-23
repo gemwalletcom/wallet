@@ -1,7 +1,10 @@
 use gem_encoding::borsh::BorshSerialize;
 use gem_solana::{
     AccountMeta, Instruction, Pubkey,
-    instructions::program_ids::{raydium_amm_program, token_program},
+    instructions::{
+        program_ids::{raydium_amm_program, token_program},
+        swap::RAYDIUM_AMM_SWAP_BASE_IN_V2,
+    },
 };
 use primitives::decode_hex_literal;
 
@@ -11,7 +14,6 @@ use crate::{
     solana_dex::{DexPool, PoolSwap},
 };
 
-const SWAP_BASE_IN_V2: u8 = 16;
 const AUTHORITY: Pubkey = Pubkey::new(decode_hex_literal("4157b0580f31c5fce44a62582dbcf9d78ee75943a084a393b350368d22899308"));
 
 pub(super) fn swap_base_in_v2_instruction(address: &Pubkey, pool: &Pool, swap: &PoolSwap) -> Result<Instruction, SwapperError> {
@@ -29,7 +31,7 @@ pub(super) fn swap_base_in_v2_instruction(address: &Pubkey, pool: &Pool, swap: &
     Ok(Instruction {
         program_id: raydium_amm_program(),
         accounts,
-        data: [vec![SWAP_BASE_IN_V2], swap.amounts().to_vec()].concat(),
+        data: [vec![RAYDIUM_AMM_SWAP_BASE_IN_V2], swap.amounts().to_vec()].concat(),
     })
 }
 
@@ -41,9 +43,10 @@ mod tests {
             pool::AUTHORITY_NONCE,
             testkit::{TEST_SOL_USDC_POOL, mock_pool_snapshot},
         },
-        solana_dex::SwapToken,
+        solana_dex::{SwapToken, testkit::assert_reverted_swap},
     };
     use gem_solana::{find_program_address, wrapped_sol::wrapped_sol_mint};
+    use primitives::SwapProvider;
 
     #[test]
     fn test_authority() {
@@ -89,5 +92,6 @@ mod tests {
             ]
         );
         assert_eq!(swap_base_in_v2_instruction(&address, &pool, &PoolSwap { output: &usdc, ..swap }).err(), Some(SwapperError::InvalidRoute));
+        assert_reverted_swap(swap, instruction, SwapProvider::RaydiumClmm);
     }
 }

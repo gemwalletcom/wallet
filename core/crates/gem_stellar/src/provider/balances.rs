@@ -3,10 +3,23 @@ use chain_traits::ChainBalances;
 use std::error::Error;
 
 use gem_client::Client;
+use num_bigint::BigUint;
 use primitives::{AssetBalance, Chain};
 
 use super::balances_mapper::{map_all_balances, map_native_balance, map_token_balances};
-use crate::{models::AccountResult, rpc::client::StellarClient};
+use crate::{
+    models::{AccountResult, account::Account},
+    rpc::client::StellarClient,
+};
+
+impl<C: Client> StellarClient<C> {
+    pub async fn can_receive_token(&self, address: &str, token_id: &str, value: &BigUint) -> Result<bool, Box<dyn Error + Send + Sync>> {
+        match self.get_account::<Account>(address.to_string()).await? {
+            AccountResult::Found(account) => Ok(account.token_balance(token_id).map(|balance| balance.can_receive(value)).transpose()?.unwrap_or(false)),
+            AccountResult::NotFound => Ok(false),
+        }
+    }
+}
 
 #[async_trait]
 impl<C: Client> ChainBalances for StellarClient<C> {

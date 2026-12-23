@@ -113,6 +113,8 @@
   <string name="buy_providers_title">Udbydere</string>
   <string name="buy_rate">Kurs</string>
   <string name="buy_no_results">Ingen tilbud tilgængelige</string>
+  <string name="buy_no_quotes_description">Ingen udbyder har et tilbud på dette beløb. Prøv et andet beløb eller aktiv.</string>
+  <string name="buy_region_unavailable_description">Denne funktion er ikke tilgængelig i din region.</string>
   <string name="transfer_network_fee">Netværksgebyr</string>
   <string name="transfer_pay_with">Betal med</string>
   <string name="transfer_payment_title">Betaling</string>
@@ -504,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">Åben interesse</string>
   <string name="info_perpetual_open_interest_description">Åben rente repræsenterer den samlede værdi af alle udestående evige kontrakter, der ikke er blevet afviklet. Det giver indsigt i markedsaktivitet og likviditet.</string>
   <string name="info_no_quote_description">Kan ikke returnere en pris for det valgte tokenpar, muligvis på grund af lavt beløb, manglende likviditet eller tekniske begrænsninger.</string>
+  <string name="info_fiat_no_quotes_description">Ingen udbyder kunne give et tilbud på dette aktiv og beløb. Hver udbyder har sine egne grænser efter aktiv, beløb, land og betalingsmetode. Prøv et andet beløb eller aktiv, eller tjek igen senere.</string>
   <string name="info_stake_reserved_title">Reserveret til netværksgebyr</string>
   <string name="info_stake_reserved_description">Et lille beløb forbliver i din pung til at dække gebyrer for operationer som at fjerne indsatser eller gøre krav på belønninger.</string>
   <string name="info_stake_apr_description">Årlig procentsats (ÅOP) er den årlige belønningssats for at satse din kryptovaluta.</string>
@@ -639,6 +642,8 @@
   <string name="simulation_warning_externally_owned_spender_description">Denne godkendelse lader en almindelig walletadresse (EOA) bruge dine aktiver. Bekræft kun, hvis du har tillid til denne adresse.</string>
   <string name="simulation_warning_nft_collection_approval_title">Fuld adgang til NFT-samling anmodes</string>
   <string name="simulation_warning_unlimited_token_approval_title">Ubegrænset tokengodkendelse</string>
+  <string name="simulation_warning_account_control_change_title">Ændring af kontrol over konto</string>
+  <string name="simulation_warning_account_control_change_description">Denne transaktion ændrer, hvem der kan kontrollere din konto, så den kan ikke bekræftes.</string>
   <string name="application_name">Gem</string>
   <string name="rootcheck_security_alert">Sikkerhedsadvarsel</string>
   <string name="rootcheck_jailbreak_body">Din enhed ser ud til at være jailbroken. Det kan bringe din tegnebog og dine midler i fare.</string>

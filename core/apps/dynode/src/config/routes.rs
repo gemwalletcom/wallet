@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::num::NonZeroU32;
 use std::time::Duration;
 
 use serde::de::Error as _;
@@ -7,7 +6,7 @@ use serde::{Deserialize, Deserializer};
 use serde_serializers::duration;
 
 use super::path::PathAllowlist;
-use super::{CacheRule, HeadersConfig};
+use super::{CacheRule, HeadersConfig, RateConfig};
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct RetryOverride {
@@ -58,13 +57,6 @@ fn deserialize_groups<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<
         return Err(D::Error::custom("route must configure at least one group"));
     }
     Ok(groups)
-}
-
-#[derive(Clone, Copy, Debug, Deserialize)]
-pub struct RateConfig {
-    pub requests: NonZeroU32,
-    #[serde(deserialize_with = "duration::deserialize")]
-    pub period: Duration,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]

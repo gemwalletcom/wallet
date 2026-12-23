@@ -15,6 +15,7 @@ pub struct PaybisWebhookData {
     pub amount_from: PaybisAmount,
     pub amount_to: PaybisAmount,
     pub payout: Option<PaybisPayout>,
+    pub payment: Option<PaybisPayment>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -23,10 +24,18 @@ pub struct PaybisPayout {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PaybisPayment {
+    pub error_code: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PaybisTransaction {
     pub invoice: String,
     pub status: String,
     pub flow: String,
+    pub reject_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

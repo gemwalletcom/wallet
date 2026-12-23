@@ -2,7 +2,8 @@ use std::time::Duration;
 
 use crate::{Chain, ChainType, DurationExt, WEEK};
 
-const MIN_TRANSACTION_TIMEOUT: Duration = Duration::from_mins(15);
+const MIN_TRANSACTION_EXPIRY: Duration = Duration::from_mins(15);
+const MIN_TRANSACTION_TIMEOUT: Duration = Duration::from_mins(1);
 const NONCE_HOLD_BLOCKS: u32 = 5;
 const MIN_NONCE_HOLD: Duration = Duration::from_mins(1);
 
@@ -10,12 +11,12 @@ fn block_time(chain: Chain) -> Duration {
     Duration::from_millis(u64::from(chain.block_time()))
 }
 
-pub fn chain_transaction_timeout(chain: Chain) -> Duration {
+pub fn chain_transaction_expiry(chain: Chain) -> Duration {
     let block_time = block_time(chain);
     match chain.chain_type() {
         ChainType::Bitcoin => Duration::days(14),
         ChainType::Solana => block_time * 150,
-        ChainType::Ethereum => (block_time * 120).max(MIN_TRANSACTION_TIMEOUT),
+        ChainType::Ethereum => (block_time * 120).max(MIN_TRANSACTION_EXPIRY),
         ChainType::Cosmos
         | ChainType::Ton
         | ChainType::Tron
@@ -27,8 +28,12 @@ pub fn chain_transaction_timeout(chain: Chain) -> Duration {
         | ChainType::Algorand
         | ChainType::Polkadot
         | ChainType::Cardano
-        | ChainType::HyperCore => (block_time * 600).max(MIN_TRANSACTION_TIMEOUT),
+        | ChainType::HyperCore => (block_time * 600).max(MIN_TRANSACTION_EXPIRY),
     }
+}
+
+pub fn chain_transaction_timeout(chain: Chain) -> Duration {
+    chain_transaction_expiry(chain).max(MIN_TRANSACTION_TIMEOUT)
 }
 
 pub fn chain_nonce_hold(chain: Chain) -> Duration {
@@ -44,12 +49,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn test_chain_transaction_expiry() {
+        assert_eq!(chain_transaction_expiry(Chain::Bitcoin), Duration::days(14));
+        assert_eq!(chain_transaction_expiry(Chain::Solana), block_time(Chain::Solana) * 150);
+        assert_eq!(chain_transaction_expiry(Chain::Ethereum), block_time(Chain::Ethereum) * 120);
+        assert_eq!(chain_transaction_expiry(Chain::Cosmos), block_time(Chain::Cosmos) * 600);
+        assert_eq!(chain_transaction_expiry(Chain::Ton), MIN_TRANSACTION_EXPIRY, "600 fast blocks are too short a wait for a send");
+    }
+
+    #[test]
     fn test_chain_transaction_timeout() {
-        assert_eq!(chain_transaction_timeout(Chain::Bitcoin), Duration::days(14));
-        assert_eq!(chain_transaction_timeout(Chain::Solana), block_time(Chain::Solana) * 150);
-        assert_eq!(chain_transaction_timeout(Chain::Ethereum), block_time(Chain::Ethereum) * 120);
-        assert_eq!(chain_transaction_timeout(Chain::Cosmos), block_time(Chain::Cosmos) * 600);
-        assert_eq!(chain_transaction_timeout(Chain::Ton), MIN_TRANSACTION_TIMEOUT, "600 fast blocks are too short a wait for a send");
+        assert_eq!(chain_transaction_timeout(Chain::Solana), MIN_TRANSACTION_TIMEOUT, "a send that expires sooner is still checked for a minute");
+        assert_eq!(chain_transaction_timeout(Chain::Ethereum), chain_transaction_expiry(Chain::Ethereum));
     }
 
     #[test]

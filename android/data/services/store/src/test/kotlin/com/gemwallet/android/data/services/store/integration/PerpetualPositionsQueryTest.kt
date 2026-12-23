@@ -52,7 +52,7 @@ class PerpetualPositionsQueryTest {
             marginAmount = 40.123456789,
             takeProfit = PerpetualTriggerOrder(price = 120000.0, order_type = PerpetualOrderType.Market, order_id = "tp-1"),
             pnl = -12.345678,
-            funding = 0.5f,
+            funding = 0.5,
         ).copy(size = 2.0),
     )
     private val ethereumShort = PerpetualPositionData(

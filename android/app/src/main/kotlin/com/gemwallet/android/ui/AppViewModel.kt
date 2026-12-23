@@ -14,7 +14,6 @@ import com.gemwallet.android.application.update.cases.SkipAppUpdate
 import com.gemwallet.android.application.update.cases.SyncAppUpdate
 import com.gemwallet.android.data.services.gemstone.config.UserConfig
 import com.gemwallet.android.ext.runCatchingCancellable
-import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.model.Session
 import com.gemwallet.android.ui.navigation.OnboardingRoute
 import com.gemwallet.android.ui.navigation.WalletRootRoute
@@ -26,14 +25,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChangedBy
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import uniffi.gemstone.GemAppStartServiceInterface
 import uniffi.gemstone.GemAppUpdateDestination
 import uniffi.gemstone.GemAppUpdateOffer
 import uniffi.gemstone.GemWalletSessionServiceInterface
@@ -49,7 +45,6 @@ class AppViewModel @Inject constructor(
     private val syncAppUpdate: SyncAppUpdate,
     private val skipAppUpdate: SkipAppUpdate,
     private val pendingNavigationCoordinator: PendingNavigationCoordinator,
-    private val appStartService: GemAppStartServiceInterface,
     private val walletSessionService: GemWalletSessionServiceInterface,
     getWalletHomeState: GetWalletHomeState,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
@@ -95,16 +90,6 @@ class AppViewModel @Inject constructor(
             getSession().collectLatest {
                 onSession(it ?: return@collectLatest)
             }
-        }
-        viewModelScope.launch(ioDispatcher) {
-            getSession()
-                .filterNotNull()
-                .distinctUntilChangedBy { it.wallet.id }
-                .collectLatest { session ->
-                    appStartService.setupWallet(session.wallet.toGem()).forEach { failure ->
-                        Log.e(TAG, "${failure.step} failed: ${failure.message}")
-                    }
-                }
         }
     }
 

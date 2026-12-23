@@ -37,6 +37,9 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import uniffi.gemstone.GemLocalizedText
+import uniffi.gemstone.GemToast
+import uniffi.gemstone.GemToastIcon
 import uniffi.gemstone.GemWalletHomeServiceInterface
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -102,6 +105,7 @@ class NetworkAssetsViewModelTest {
 
     @Test
     fun `pinning reads the pinned group of the current snapshot`() = runTest(testDispatcher) {
+        coEvery { service.setAssetPinned(any(), any()) } answers { GemToast(GemLocalizedText.Pinned(firstArg<uniffi.gemstone.Asset>().name, secondArg()), if (secondArg()) GemToastIcon.PIN else GemToastIcon.UNPIN) }
         val viewModel = createViewModel()
         viewModel.pinned.first { it.isNotEmpty() }
 
@@ -149,7 +153,10 @@ class NetworkAssetsViewModelTest {
         },
         service = service,
         ioDispatcher = testDispatcher,
-        context = mockk<Context> { every { getString(any()) } returns "Assets" },
+        context = mockk<Context> {
+            every { getString(any()) } returns "Assets"
+            every { getString(any(), *anyVararg()) } returns "Assets"
+        },
         savedStateHandle = SavedStateHandle(mapOf(RouteArgument.Chain.key to Chain.Ethereum.string)),
     )
 

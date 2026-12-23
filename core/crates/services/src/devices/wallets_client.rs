@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use config_keys::ConfigKey;
 use primitives::{AddressChains, Chain, RequestError, WalletId, WalletSource, WalletSubscription, WalletSubscriptionChains};
+use storage::WalletRecord;
 use streamer::{ChainAddressPayload, StreamProducerQueue};
 
 use super::admin_device::AdminWalletOverview;
@@ -56,7 +57,7 @@ impl WalletsClient {
         Ok(subscriptions.into_values().map(|(wallet_id, source, addresses)| wallet_subscription(wallet_id, source, addresses)).collect())
     }
 
-    pub async fn get_wallet_overviews(&self, device_row_id: i32) -> Result<Vec<AdminWalletOverview>, Box<dyn Error + Send + Sync>> {
+    pub async fn get_wallet_overviews(&self, device_row_id: i32) -> Result<Vec<(WalletRecord, AdminWalletOverview)>, Box<dyn Error + Send + Sync>> {
         Ok(self.repository.get_wallet_overviews(device_row_id).await?)
     }
 

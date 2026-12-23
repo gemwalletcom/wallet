@@ -65,7 +65,7 @@ impl NodeHealthEvaluator {
     async fn observe_nodes(&self, current: &Url, source: MonitorCycleSource) -> Vec<NodeStatusObservation> {
         let current_observation = match source {
             MonitorCycleSource::Scheduled => self.observe_node(current, current.clone()).await,
-            MonitorCycleSource::FailureTrigger => NodeStatusObservation::request_failures(current.clone()),
+            MonitorCycleSource::FailureTrigger(reason) => NodeStatusObservation::request_failures(current.clone(), reason),
         };
         let Some(current_index) = self.chain_config.urls.iter().position(|url| url == current) else {
             return vec![current_observation];

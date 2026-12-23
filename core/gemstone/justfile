@@ -66,8 +66,3 @@ bindgen-kotlin:
         rm -rf "${ANDROID_MODULE_FOLDER}/uniffi"
         cp -R "${GEN_KOTLIN_FOLDER}/uniffi" "${ANDROID_MODULE_FOLDER}/uniffi"
     fi
-
-build-android: bindgen-kotlin
-    #!/usr/bin/env bash
-    rm -rf ~/.m2/repository/com/gemwallet/gemstone/gemstone
-    cd android && touch local.properties && ./gradlew publishDebugPublicationToMavenLocal

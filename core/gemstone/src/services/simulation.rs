@@ -65,7 +65,7 @@ impl GemSimulationService {
     }
 
     pub async fn simulate_send_transaction(&self, chain: Chain, transaction_type: WalletConnectTransactionType, data: String, signer_address: &str) -> Result<SimulationResult, GemstoneError> {
-        let validation_warnings = simulation::send_transaction_validation_warnings(&transaction_type, &data);
+        let validation_warnings = simulation::send_transaction_validation_warnings(&transaction_type, &data, signer_address);
 
         let session_input = || SimulationInput {
             encoded_transaction: data.clone(),
@@ -323,6 +323,7 @@ enum WarningKind {
     NftCollectionApproval,
     ExternallyOwnedSpender,
     SuspiciousSpender,
+    AccountControlChange,
     ValidationError,
 }
 
@@ -333,6 +334,7 @@ impl WarningKind {
             Self::NftCollectionApproval => GemListRowTitle::NftCollectionApproval,
             Self::ExternallyOwnedSpender => GemListRowTitle::Warning,
             Self::SuspiciousSpender => suspicious_address_title(notice_kind(severity)),
+            Self::AccountControlChange => GemListRowTitle::AccountControlChange,
             Self::ValidationError => match severity {
                 SimulationSeverity::Critical => GemListRowTitle::Error,
                 SimulationSeverity::Low | SimulationSeverity::Warning => GemListRowTitle::Warning,
@@ -345,6 +347,7 @@ impl WarningKind {
             Self::UnlimitedApproval => Some(GemLocalizedText::UnlimitedApprovalWarning),
             Self::ExternallyOwnedSpender => Some(GemLocalizedText::ExternallyOwnedSpenderWarning),
             Self::SuspiciousSpender => Some(GemLocalizedText::SuspiciousAddressDescription),
+            Self::AccountControlChange => Some(GemLocalizedText::AccountControlChangeDescription),
             Self::NftCollectionApproval => None,
             Self::ValidationError => match severity {
                 SimulationSeverity::Critical => Some(GemLocalizedText::ErrorOccurred),
@@ -371,6 +374,7 @@ pub fn warning_rows(warnings: &[SimulationWarning]) -> Vec<GemListRow> {
                 SimulationWarningType::NftCollectionApproval(_) => Some(WarningKind::NftCollectionApproval),
                 SimulationWarningType::ExternallyOwnedSpender => Some(WarningKind::ExternallyOwnedSpender),
                 SimulationWarningType::SuspiciousSpender => Some(WarningKind::SuspiciousSpender),
+                SimulationWarningType::AccountControlChange => Some(WarningKind::AccountControlChange),
                 SimulationWarningType::ValidationError => Some(WarningKind::ValidationError),
             }?;
             Some(GemListRow::Notice {
@@ -425,6 +429,7 @@ mod tests {
             SimulationWarning::mock(SimulationWarningType::NftCollectionApproval(AssetId::from_chain(Chain::Ethereum))),
             SimulationWarning::mock(SimulationWarningType::ExternallyOwnedSpender),
             SimulationWarning::new(SimulationSeverity::Critical, SimulationWarningType::SuspiciousSpender, None),
+            SimulationWarning::account_control_change(),
             SimulationWarning::validation_error("Chain ID mismatch"),
         ]);
         let notice = |title: GemListRowTitle, message: Option<GemLocalizedText>| GemListRow::Notice {
@@ -446,6 +451,12 @@ mod tests {
                 GemListRow::Notice {
                     title: GemListRowTitle::SuspiciousAddress,
                     message: Some(GemLocalizedText::SuspiciousAddressDescription),
+                    kind: GemNoticeKind::Error,
+                    info: None,
+                },
+                GemListRow::Notice {
+                    title: GemListRowTitle::AccountControlChange,
+                    message: Some(GemLocalizedText::AccountControlChangeDescription),
                     kind: GemNoticeKind::Error,
                     info: None,
                 },

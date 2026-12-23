@@ -110,7 +110,7 @@ impl GemAssetsService {
         let preferences = Arc::new(MemoryPreferencesStore::default());
         Self::new(
             Arc::new(GemApiClient::new(provider.clone())),
-            Arc::new(GemGateway::new(provider, Arc::new(GemNodeService::mock()), preferences.clone(), Arc::new(EmptyPreferences))),
+            Arc::new(GemGateway::new(provider, Arc::new(GemNodeService::mock()), preferences.clone(), Arc::new(EmptyPreferences), store.clone())),
             store,
             Arc::new(GemPriceService::mock(price_store)),
             Arc::new(GemPreferencesService::new(preferences)),

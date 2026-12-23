@@ -51,7 +51,6 @@ pub(crate) trait Repository: Send + Sync {
     async fn set_transactions(&self, transactions: Vec<Transaction>, batch_size: usize) -> Result<HashSet<TransactionId>, DatabaseError>;
     async fn get_transactions(&self, filters: Vec<TransactionFilter>, limit: i64) -> Result<Vec<Transaction>, DatabaseError>;
     async fn update_transactions(&self, filters: Vec<TransactionFilter>, updates: Vec<TransactionUpdate>) -> Result<usize, DatabaseError>;
-    async fn get_transaction_exists(&self, id: TransactionId) -> Result<bool, DatabaseError>;
     async fn set_transaction_swap(&self, id: TransactionId, record: TransactionSwapRecord) -> Result<usize, DatabaseError>;
     async fn set_transaction_perpetual(&self, id: TransactionId, record: TransactionPerpetualRecord) -> Result<usize, DatabaseError>;
 }
@@ -196,10 +195,6 @@ impl Repository for PostgresRepository {
 
     async fn update_transactions(&self, filters: Vec<TransactionFilter>, updates: Vec<TransactionUpdate>) -> Result<usize, DatabaseError> {
         self.database.run(move |client| client.update_transactions(filters, updates)).await
-    }
-
-    async fn get_transaction_exists(&self, id: TransactionId) -> Result<bool, DatabaseError> {
-        self.database.run(move |client| client.get_transaction_exists(&id)).await
     }
 
     async fn set_transaction_swap(&self, id: TransactionId, record: TransactionSwapRecord) -> Result<usize, DatabaseError> {

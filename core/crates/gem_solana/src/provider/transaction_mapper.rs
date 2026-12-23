@@ -4,33 +4,19 @@ use gem_encoding::decode_base58;
 use num_bigint::{BigUint, Sign};
 
 use crate::{
-    ASSOCIATED_TOKEN_ACCOUNT_PROGRAM, COMPUTE_BUDGET_PROGRAM_ID, JUPITER_PROGRAM_ID, MEMO_PROGRAM_ID, METAPLEX_CORE_PROGRAM, METAPLEX_PROGRAM, METEORA_DAMM_V2_PROGRAM_ID, METEORA_DLMM_PROGRAM_ID, OKX_DEX_V2_PROGRAM_ID,
-    ORCA_WHIRLPOOL_PROGRAM_ID, PUMP_AMM_PROGRAM_ID, RAYDIUM_AMM_PROGRAM_ID, RAYDIUM_CLMM_PROGRAM_ID, RAYDIUM_CPMM_PROGRAM_ID, STAKE_PROGRAM_ID, SYSTEM_PROGRAM_ID, SYSTEM_PROGRAMS, TOKEN_PROGRAM, TOKEN_PROGRAM_2022, WSOL_TOKEN_ADDRESS,
+    ASSOCIATED_TOKEN_ACCOUNT_PROGRAM, COMPUTE_BUDGET_PROGRAM_ID, MEMO_PROGRAM_ID, METAPLEX_CORE_PROGRAM, METAPLEX_PROGRAM, STAKE_PROGRAM_ID, SYSTEM_PROGRAM_ID, SYSTEM_PROGRAMS, TOKEN_PROGRAM, TOKEN_PROGRAM_2022,
     constants::STAKE_ACCOUNT_SPACE,
     instructions::{stake, system},
-    models::{BlockTransaction, BlockTransactions, Instruction, SingleTransaction, TokenBalance, TokenBalanceChange, TransactionSignature},
+    models::{BlockTransaction, BlockTransactions, Instruction, SingleTransaction, TokenBalanceChange, TransactionSignature},
 };
 use primitives::solana_rent::rent_exempt_minimum_at_slot;
 use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
-use primitives::{
-    AssetId, Chain, DateTime, NFTAssetId, OptionStringExt, SwapProvider, Transaction, TransactionNFTTransferMetadata, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType, swap::SOLANA_REFERRAL_ADDRESS,
-};
+use primitives::{AssetId, Chain, DateTime, NFTAssetId, OptionStringExt, SwapProvider, Transaction, TransactionNFTTransferMetadata, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType, swap::SOLANA_REFERRAL_ADDRESS};
 
-use super::parsers::ProtocolParsers;
+use super::parsers::{ProtocolParsers, SWAP_PROGRAMS, mint_asset_id, swap_transaction};
 use chain_traits::{TransactionIdRequest, TransactionsResult};
 
 const CHAIN: Chain = Chain::Solana;
-const SWAP_PROGRAMS: &[(SwapProvider, &str)] = &[
-    (SwapProvider::Jupiter, JUPITER_PROGRAM_ID),
-    (SwapProvider::Okx, OKX_DEX_V2_PROGRAM_ID),
-    (SwapProvider::Orca, ORCA_WHIRLPOOL_PROGRAM_ID),
-    (SwapProvider::RaydiumClmm, RAYDIUM_CLMM_PROGRAM_ID),
-    (SwapProvider::RaydiumClmm, RAYDIUM_CPMM_PROGRAM_ID),
-    (SwapProvider::RaydiumClmm, RAYDIUM_AMM_PROGRAM_ID),
-    (SwapProvider::PumpSwap, PUMP_AMM_PROGRAM_ID),
-    (SwapProvider::MeteoraDammV2, METEORA_DAMM_V2_PROGRAM_ID),
-    (SwapProvider::MeteoraDammV2, METEORA_DLMM_PROGRAM_ID),
-];
 const MPL_CORE_TRANSFER_V1: u8 = 14;
 const MPL_TOKEN_METADATA_TRANSFER_V1: u8 = 49;
 const MPL_TOKEN_METADATA_MINT_ACCOUNT_INDEX: usize = 4;
@@ -116,31 +102,12 @@ fn map_token_transfer_instruction(transaction: &BlockTransaction, instruction: &
         SPL_TRANSFER_CHECKED => 2,
         _ => return None,
     };
-    let source = token_account_balance(transaction, instruction, 0)?;
+    let source = transaction.instruction_token_balance(instruction, 0)?;
     Some(TransactionAssetTransfer {
         asset_id: AssetId::from_token(CHAIN, &source.mint),
         from: source.owner.clone(),
-        to: token_account_owner(transaction, instruction, destination_position)?,
+        to: transaction.instruction_token_account(instruction, destination_position)?.owner.to_string(),
         value: BigUint::from(u64::from_le_bytes(*amount.first_chunk::<8>()?)),
-    })
-}
-
-fn token_account_balance<'a>(transaction: &'a BlockTransaction, instruction: &Instruction, position: usize) -> Option<&'a TokenBalance> {
-    let account_index = i64::from(*instruction.accounts.get(position)?);
-    let meta = &transaction.meta;
-    meta.pre_token_balances.iter().chain(&meta.post_token_balances).find(|balance| balance.account_index == account_index)
-}
-
-fn token_account_owner(transaction: &BlockTransaction, instruction: &Instruction, position: usize) -> Option<String> {
-    if let Some(balance) = token_account_balance(transaction, instruction, position) {
-        return Some(balance.owner.clone());
-    }
-    let account = transaction.instruction_account(instruction, position)?;
-    transaction.transaction.message.instructions.iter().find_map(|create| {
-        if transaction.instruction_program(create) != Some(ASSOCIATED_TOKEN_ACCOUNT_PROGRAM) || transaction.instruction_account(create, 1) != Some(account) {
-            return None;
-        }
-        transaction.instruction_account(create, 2).cloned()
     })
 }
 
@@ -337,10 +304,7 @@ fn map_referral_fee(transaction: &BlockTransaction, owner: &str) -> Option<Trans
     let token_changes = transaction.meta.get_token_balance_changes_by_owner(SOLANA_REFERRAL_ADDRESS);
     let native_change = transaction.get_balance_changes_by_owner(SOLANA_REFERRAL_ADDRESS);
     token_changes.into_iter().chain([native_change]).find(|change| change.amount.sign() == Sign::Plus).map(|change| TransactionSwapReferralFee {
-        asset_id: match change.asset_id.token_id.as_deref() {
-            Some(WSOL_TOKEN_ADDRESS) => CHAIN.as_asset_id(),
-            _ => change.asset_id,
-        },
+        asset_id: change.asset_id.token_id.as_deref().map(mint_asset_id).unwrap_or(change.asset_id),
         value: change.amount.magnitude().clone(),
     })
 }
@@ -370,7 +334,7 @@ pub fn map_transaction(transaction: &BlockTransaction, created_at: DateTime, slo
     let account_keys = &transaction.transaction.message.account_keys;
     let hash = transaction.transaction.signatures.first()?.clone();
     let fee = transaction.meta.fee;
-    let state = if transaction.meta.has_error() { TransactionState::Reverted } else { TransactionState::Confirmed };
+    let state = transaction.state();
     let fee_asset_id = chain.as_asset_id();
     let memo = map_memo(transaction);
 
@@ -446,22 +410,7 @@ pub fn map_transaction(transaction: &BlockTransaction, created_at: DateTime, slo
     if let Some((provider, program_id)) = get_swap_provider(account_keys)
         && let Some(swap) = map_swap_metadata(transaction, &sender, provider)
     {
-        let transaction = Transaction::new(
-            hash,
-            swap.from_asset.clone(),
-            sender.clone(),
-            sender,
-            Some(program_id.to_string()),
-            TransactionType::Swap,
-            state,
-            BigUint::from(fee),
-            chain.as_asset_id(),
-            swap.from_value.clone(),
-            memo,
-            serde_json::to_value(swap).ok(),
-            created_at,
-        );
-        return Some(transaction);
+        return swap_transaction(transaction, program_id, swap, memo, created_at);
     }
 
     let contract = transaction
@@ -496,9 +445,9 @@ mod tests {
     use super::*;
     use crate::instructions::token::SET_AUTHORITY_DISCRIMINANT;
     use crate::provider::testkit::TEST_TRANSACTION_ID;
-    use crate::{PYUSD_TOKEN_MINT, RELAY_DEPOSITORY_PROGRAM_ID, USDC_TOKEN_MINT, USDT_TOKEN_MINT};
+    use crate::{OKX_DEX_V2_PROGRAM_ID, PYUSD_TOKEN_MINT, RELAY_DEPOSITORY_PROGRAM_ID, USDC_TOKEN_MINT, USDT_TOKEN_MINT};
     use gem_encoding::encode_base58;
-    use primitives::{JsonRpcResult, TransactionDirection, asset_constants::SOLANA_USDC_ASSET_ID, testkit::json::load_json_rpc_result, testkit::signer_mock::TEST_SOLANA_SENDER};
+    use primitives::{JsonRpcResult, TransactionDirection, TransactionState, asset_constants::SOLANA_USDC_ASSET_ID, testkit::json::load_json_rpc_result, testkit::signer_mock::TEST_SOLANA_SENDER};
 
     const SPL_NFT_MINT: &str = "4umMdShNxbdnoV2EZjUp6h5GYYneZFLH9otBEU2K3ZYP";
     const PNFT_MINT: &str = "HP82kPNXnQcozjDrV4dLYfV6wwABQDMVPJXezDbZXHEy";

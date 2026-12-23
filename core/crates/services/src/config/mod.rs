@@ -1,12 +1,14 @@
 pub(crate) mod repository;
 
 use std::collections::HashMap;
+use std::error::Error;
 use std::hash::Hash;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
-use config_keys::{ConfigKey, ConfigParamKey, RateLimit, RateLimitKey, RateLimitWindow};
+use cacher::CacheRetentionConfig;
+use config_keys::{CacheRetentionKey, ConfigKey, ConfigParamKey, RateLimit, RateLimitKey, RateLimitWindow};
 use primitives::DateTime;
 use serde::de::DeserializeOwned;
 use storage::DatabaseError;
@@ -171,6 +173,13 @@ impl Repository for ConfigCacher {
 
     async fn set_config_value(&self, key: ConfigKey, value: String) -> Result<usize, DatabaseError> {
         self.set(key, &value).await
+    }
+}
+
+#[async_trait]
+impl CacheRetentionConfig for ConfigCacher {
+    async fn cache_retention(&self, key: CacheRetentionKey) -> Result<Duration, Box<dyn Error + Send + Sync>> {
+        Ok(self.get_param_duration(&ConfigParamKey::CacheRetention(key)).await?)
     }
 }
 

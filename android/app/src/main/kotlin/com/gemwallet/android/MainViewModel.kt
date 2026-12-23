@@ -102,7 +102,6 @@ class MainViewModel @Inject constructor(
                 .filter { it }
                 .collect { toastPresenter.emitToast(ToastMessage(context.getString(R.string.common_loading), R.drawable.ic_refresh)) }
         }
-        viewModelScope.launch(ioDispatcher) { appStartService.run().forEach(::logAppStartFailure) }
         viewModelScope.launch(ioDispatcher) {
             isUnlocked.first { it }
             if (securityPreferences.authRequired() && !passwordProtection.authenticationRequired()) {

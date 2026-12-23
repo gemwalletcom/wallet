@@ -68,6 +68,7 @@ public extension ViewModelFactory {
         WalletSceneViewModel(
             service: walletHomeService(),
             observablePreferences: observablePreferences,
+            observableWalletPreferences: observableWalletPreferences,
             wallet: wallet,
             isPresentingSelectedAssetInput: isPresentingSelectedAssetInput,
             isPresentingWallets: isPresentingWallets,
@@ -101,7 +102,6 @@ public extension ViewModelFactory {
         GemWalletHomeService(
             balances: balanceService,
             discovery: assetDiscoveryService,
-            nft: nftService,
             banners: bannerService,
             walletPreferences: walletPreferencesService,
             preferences: preferencesService,

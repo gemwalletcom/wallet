@@ -11,6 +11,8 @@ on:
       - ".gitmodules"
       - ".github/actions/**"
       - ".github/workflows/android-ci.yml"
+      - "!**/*.md"
+      - "!android/fastlane/metadata/**"
   pull_request:
     branches: ["main"]
     paths:
@@ -21,6 +23,8 @@ on:
       - ".gitmodules"
       - ".github/actions/**"
       - ".github/workflows/android-ci.yml"
+      - "!**/*.md"
+      - "!android/fastlane/metadata/**"
 
 permissions:
   contents: read

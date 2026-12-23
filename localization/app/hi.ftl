@@ -131,6 +131,8 @@ buy_title = %@ खरीदें
 buy_providers_title = प्रदाता
 buy_rate = दर
 buy_no_results = कोई उद्धरण उपलब्ध नहीं है
+buy_no_quotes_description = इस राशि के लिए किसी भी प्रोवाइडर के पास कोट नहीं है। कोई दूसरी राशि या एसेट आज़माएँ।
+buy_region_unavailable_description = यह सुविधा आपके क्षेत्र में उपलब्ध नहीं है।
 
 # Transfer
 
@@ -613,6 +615,7 @@ info_perpetual_liquidation_price_description = परिसमापन मू�
 info_perpetual_open_interest_title = ओपन इंटरेस्ट
 info_perpetual_open_interest_description = ओपन इंटरेस्ट उन सभी बकाया स्थायी अनुबंधों के कुल मूल्य का प्रतिनिधित्व करता है जिनका निपटान नहीं किया गया है। यह बाज़ार गतिविधि और तरलता के बारे में जानकारी प्रदान करता है।
 info_no_quote_description = चयनित टोकन जोड़ी के लिए कोटेशन लौटाने में असमर्थ, संभवतः कम राशि, तरलता की कमी, या तकनीकी सीमाओं के कारण।
+info_fiat_no_quotes_description = कोई भी प्रोवाइडर इस एसेट और राशि के लिए कोट नहीं दे सका। हर प्रोवाइडर की एसेट, राशि, देश और भुगतान विधि के अनुसार अपनी सीमाएँ होती हैं। कोई दूसरी राशि या एसेट आज़माएँ, या बाद में फिर से देखें।
 info_stake_reserved_title = नेटवर्क शुल्क के लिए आरक्षित
 info_stake_reserved_description = आपके वॉलेट में एक छोटी राशि रहती है, जो अनस्टेकिंग या पुरस्कार का दावा करने जैसे कार्यों के लिए शुल्क को कवर करती है।
 info_stake_apr_description = वार्षिक प्रतिशत दर (एपीआर) आपकी क्रिप्टोकरेंसी को स्टेक करने पर मिलने वाली वार्षिक पुरस्कार दर है।
@@ -797,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = इससे खर्
 simulation_warning_externally_owned_spender_description = यह स्वीकृति एक सामान्य वॉलेट पते (EOA) को आपकी संपत्तियों का उपयोग करने देती है। केवल तभी पुष्टि करें जब आप इस पते पर भरोसा करते हों।
 simulation_warning_nft_collection_approval_title = संपूर्ण एनएफटी संग्रह तक पहुंच का अनुरोध किया गया है
 simulation_warning_unlimited_token_approval_title = असीमित टोकन अनुमोदन
+simulation_warning_account_control_change_title = खाते के नियंत्रण में बदलाव
+simulation_warning_account_control_change_description = यह लेनदेन बदल देता है कि आपके खाते को कौन नियंत्रित कर सकता है, इसलिए इसकी पुष्टि नहीं की जा सकती।
 
 # Application
 

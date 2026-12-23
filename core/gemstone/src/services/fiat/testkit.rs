@@ -25,7 +25,7 @@ use crate::testkit::{EmptyPreferences, TestAlienProvider};
 
 impl GemFiatSession {
     pub fn mock(quote_type: FiatQuoteType, amount: Option<u32>) -> Self {
-        Self::new(quote_type, amount, GemNumberFormat { decimal_separator: ".".to_string() })
+        Self::new(quote_type, amount, GemNumberFormat { decimal_separator: ".".to_string() }, |_| None)
     }
 }
 
@@ -69,11 +69,11 @@ impl FiatQuoteTestkit {
         let wallets = Arc::new(MemoryWalletStore::with_wallets(vec![wallet.clone()]));
         let session = Arc::new(GemWalletSessionService::mock(wallets, Some(wallet.id)));
         let provider = Arc::new(TestAlienProvider::with_json(200, r#"{"redirectUrl":"https://provider.example/checkout"}"#));
-        let gateway = Arc::new(GemGateway::new(provider.clone(), Arc::new(GemNodeService::mock()), preferences_store, Arc::new(EmptyPreferences)));
         let asset_store = Arc::new(MemoryAssetStore {
             assets: Mutex::new(vec![AssetBasic::new(asset.clone(), AssetProperties::default(asset.id.clone()), AssetScore::default())]),
             ..Default::default()
         });
+        let gateway = Arc::new(GemGateway::new(provider.clone(), Arc::new(GemNodeService::mock()), preferences_store, Arc::new(EmptyPreferences), asset_store.clone()));
         let assets = Arc::new(GemAssetsService::new(
             Arc::new(GemApiClient::new(provider.clone())),
             gateway.clone(),

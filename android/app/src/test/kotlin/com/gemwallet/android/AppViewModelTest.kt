@@ -38,7 +38,6 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import uniffi.gemstone.GemAppStartServiceInterface
 import uniffi.gemstone.GemAppUpdateAction
 import uniffi.gemstone.GemAppUpdateDestination
 import uniffi.gemstone.GemAppUpdateOffer
@@ -94,7 +93,6 @@ class AppViewModelTest {
             sync,
             skip,
             mockk(relaxed = true),
-            mockk<GemAppStartServiceInterface>(relaxed = true),
             walletSession,
             walletHomeState,
             dispatcher,

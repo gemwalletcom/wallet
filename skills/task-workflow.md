@@ -7,7 +7,7 @@ Do not hard-wrap prose in docs, skills, commit messages, or PR bodies. Keep one 
 ## 1. Establish the Task Contract
 
 - Classify the request: investigate, review, implement, or publish. Investigation and review are read-only unless fixes are requested. Publication follows [Commits and Pull Requests](commits-and-pull-requests.md#publication-boundaries); authorization already given in the session remains valid.
-- Confirm repository, checkout, branch, and `git status --short`. Preserve unrelated changes; avoid stashing the user's tree. If unavoidable, label the stash and verify it before restoring.
+- Confirm the repository, workspace, revision and working-copy status. Preserve unrelated changes in place.
 - Fetch remote state only when needed. Record the exact base/head for a review; compare PRs against their own bases, using `git range-diff` when they differ. Inventory review threads separately.
 - Load applicable platform guides and the relevant topic sections once. Use the [architecture index](../docs/ARCHITECTURE.md#find-the-relevant-contract-and-example) instead of reading every design document. State assumptions affecting scope, security, or compatibility.
 - Before changing behavior, read the area's [Product](../docs/PRODUCT.md) page. Raise any necessary change to a stated rule with the user as a product decision before editing. Record durable user-facing rules there in the same change, not release-specific additions, minimum app versions or implementation details.
@@ -41,10 +41,10 @@ Do not hard-wrap prose in docs, skills, commit messages, or PR bodies. Keep one 
 - Inspect final diff and status. Report changes, exact commands/results, proof, missing proof and why, skipped or blocked checks, and risks. For wallet-critical flows, surface skipped records, swallowed errors, and untested branches.
 - Leave changes uncommitted and external systems unchanged unless the user authorized those actions.
 - Local checks are the gate, not CI. Push only after every applicable local check passes, then start the next task while CI runs. Name the checks only CI can run in the handoff, and treat a CI failure as a finding for the next commit.
-- A PR body fills in [the PR template](../.github/pull_request_template.md), whoever or whatever opens it: `gh pr create --body` does not read that file, so read it first. Title and body follow [Commits](commits-and-pull-requests.md#commits). Keep its table for every change someone can see and its screenshots for every screen change.
+- A PR body fills in [the PR template](../.github/pull_request_template.md), as [Commits](commits-and-pull-requests.md#commits) says.
 
 ## 6. Maintain Agent Guidance
 
 - At handoff, evaluate corrections and costly discoveries. Fix demonstrably wrong guidance during implementation or authorized guidance work; investigations and reviews stay read-only. Otherwise propose the lesson's home. Memory aids retrieval, not policy.
-- Keep procedures in `skills/`, platform rules beside the platform, current contracts in `docs/`, and rationale in decision records. Never retain temporary paths, credentials, transient status, or unverified workarounds.
+- Keep procedures in `skills/`, platform rules beside the platform, current contracts in `docs/`, and rationale in [Architecture](../docs/ARCHITECTURE.md) (§13 for shapes tried and reverted, §14 for repo-wide choices). Never retain temporary paths, credentials, transient status, or unverified workarounds.
 - Use [Guidance Refresh](../.agents/skills/guidance-refresh/SKILL.md) for periodic history sweeps. Verify guidance changes with the documentation checks in [Quality Checks](quality-checks.md).

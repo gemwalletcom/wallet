@@ -10,6 +10,7 @@ mod worker;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 
+use crate::metrics::indexer::IndexerMetrics;
 use crate::model::{ConsumerOptions, ConsumerService, DaemonService, WorkerOptions, WorkerService};
 use crate::reporters::consumer::ConsumerReporter;
 use crate::reporters::job::JobReporter;
@@ -19,6 +20,8 @@ use crate::worker::runtime::WorkerRuntime;
 use gem_tracing::{error_with_fields, info_with_fields};
 use job_runner::JobHandle;
 use services::Services;
+use services::fiat::FiatMetrics;
+use services::notifications::PushMetrics;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 use streamer::{Backoff, ConsumerStatusReporter};
@@ -97,7 +100,8 @@ async fn run_worker_services(settings: settings::Settings, workers: &[WorkerServ
     let service_name = workers.first().map(AsRef::as_ref).unwrap_or("worker");
     let job_metrics = Arc::new(metrics::job::JobMetrics::new(service_name));
     let transaction_metrics = Arc::new(metrics::transactions::TransactionMetrics::default());
-    let composite = Arc::new(metrics::Metrics::new(vec![job_metrics.clone(), transaction_metrics.clone()]));
+    let price_alert_metrics = Arc::new(metrics::alerter::AlerterMetrics::default());
+    let composite = Arc::new(metrics::Metrics::new(vec![job_metrics.clone(), transaction_metrics.clone(), price_alert_metrics.clone()]));
     let (health_state, server) = health::spawn_server(composite, bind_address(&settings), serve_config(&settings, shutdown_timeout), shutdown.clone());
 
     let signal_handle = shutdown::spawn_signal_handler(shutdown_sender);
@@ -105,7 +109,7 @@ async fn run_worker_services(settings: settings::Settings, workers: &[WorkerServ
     let worker_jobs: Vec<_> = futures::future::join_all(schedules.into_iter().map(|(svc, schedule)| {
         let reporter = Arc::new(JobReporter::new(job_metrics.clone()));
         let runtime = WorkerRuntime::new(reporter, schedule);
-        let context = WorkerContext::new(services.clone(), runtime, options.job.clone(), transaction_metrics.clone());
+        let context = WorkerContext::new(services.clone(), runtime, options.job.clone(), transaction_metrics.clone(), price_alert_metrics.clone());
         let shutdown = shutdown.clone();
         async move {
             match svc.run_jobs(context, shutdown).await {
@@ -184,7 +188,15 @@ async fn run_consumer_services(settings: settings::Settings, services: &[Consume
     let signal_handle = shutdown::spawn_signal_handler(shutdown_sender);
 
     let consumer_metrics = Arc::new(metrics::consumer::ConsumerMetrics::new());
-    let composite = Arc::new(metrics::Metrics::new(vec![consumer_metrics.clone()]));
+    let notification_metrics = Arc::new(metrics::notifications::NotificationMetrics::default());
+    let indexer_metrics = Arc::new(IndexerMetrics::default());
+    let fiat_metrics = Arc::new(metrics::fiat::FiatTransactionMetrics::default());
+    let composite = Arc::new(metrics::Metrics::new(vec![consumer_metrics.clone(), notification_metrics.clone(), indexer_metrics.clone(), fiat_metrics.clone()]));
+    let service_metrics = ConsumerServiceMetrics {
+        notifications: notification_metrics,
+        indexer: indexer_metrics,
+        fiat: fiat_metrics,
+    };
     let (health_state, server) = health::spawn_server(composite, bind_address(&settings), serve_config(&settings, settings.consumer.shutdown.timeout), shutdown.clone());
     let reporter: Arc<dyn ConsumerStatusReporter> = Arc::new(ConsumerReporter::new(consumer_metrics));
     let failures = Arc::new(Mutex::new(Vec::new()));
@@ -198,6 +210,7 @@ async fn run_consumer_services(settings: settings::Settings, services: &[Consume
             let svc_name = svc.name();
             let settings = settings.clone();
             let reporter = reporter.clone();
+            let service_metrics = service_metrics.clone();
             let shutdown = shutdown.clone();
             let failures = failures.clone();
             let options = options.clone();
@@ -209,7 +222,7 @@ async fn run_consumer_services(settings: settings::Settings, services: &[Consume
                         break;
                     }
                     let started = Instant::now();
-                    match run_consumer((*settings.as_ref()).clone(), svc, shutdown.clone(), reporter.clone(), options.clone()).await {
+                    match run_consumer((*settings.as_ref()).clone(), svc, shutdown.clone(), reporter.clone(), service_metrics.clone(), options.clone()).await {
                         Ok(_) => {
                             info_with_fields!("consumer stopped", consumer = svc_name, status = "ok");
                             break;
@@ -248,13 +261,27 @@ async fn run_consumer_services(settings: settings::Settings, services: &[Consume
     }
 }
 
-async fn run_consumer(settings: settings::Settings, service: ConsumerService, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>, options: ConsumerOptions) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+#[derive(Clone)]
+struct ConsumerServiceMetrics {
+    notifications: Arc<dyn PushMetrics>,
+    indexer: Arc<IndexerMetrics>,
+    fiat: Arc<dyn FiatMetrics>,
+}
+
+async fn run_consumer(
+    settings: settings::Settings,
+    service: ConsumerService,
+    shutdown: ShutdownReceiver,
+    reporter: Arc<dyn ConsumerStatusReporter>,
+    metrics: ConsumerServiceMetrics,
+    options: ConsumerOptions,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     match service {
-        ConsumerService::Store => consumers::run_consumer_store(settings, shutdown, reporter).await,
-        ConsumerService::Indexer(indexer) => consumers::run_consumer_indexer(settings, indexer, shutdown, reporter, options.indexer).await,
-        ConsumerService::Notifications => consumers::notifications::run(settings, shutdown, reporter).await,
+        ConsumerService::Store => consumers::run_consumer_store(settings, shutdown, reporter, metrics.indexer).await,
+        ConsumerService::Indexer(indexer) => consumers::run_consumer_indexer(settings, indexer, shutdown, reporter, metrics.indexer, options.indexer).await,
+        ConsumerService::Notifications => consumers::notifications::run(settings, shutdown, reporter, metrics.notifications).await,
         ConsumerService::Rewards => consumers::run_consumer_rewards(settings, shutdown, reporter).await,
         ConsumerService::Support => consumers::run_consumer_support(settings, shutdown, reporter).await,
-        ConsumerService::Fiat => consumers::run_consumer_fiat(settings, shutdown, reporter).await,
+        ConsumerService::Fiat => consumers::run_consumer_fiat(settings, shutdown, reporter, metrics.fiat).await,
     }
 }

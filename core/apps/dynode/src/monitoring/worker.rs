@@ -7,6 +7,7 @@ use super::chain_monitor::ChainMonitor;
 use super::evaluator::NodeHealthEvaluator;
 use super::request_failure::RequestFailureSignal;
 use crate::config::{ChainConfig, MonitoringConfig, Url};
+use crate::failure_reason::FailureReason;
 use crate::metrics::Metrics;
 
 pub(crate) struct NodeMonitor {
@@ -47,9 +48,9 @@ impl NodeMonitor {
         }
     }
 
-    pub(crate) fn report(&self, chain: Chain, url: &Url, failed: bool) {
+    pub(crate) fn report(&self, chain: Chain, url: &Url, failure: Option<FailureReason>) {
         if let Some(signal) = self.signals.get(&chain) {
-            signal.report(url, failed);
+            signal.report(url, failure);
         }
     }
 }

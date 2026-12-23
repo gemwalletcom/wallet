@@ -1,21 +1,65 @@
 {
-  "actions": [],
+  "actions": [
+    {
+      "success": true,
+      "type": "call_contract",
+      "details": {
+        "opcode": "0xffffffff",
+        "source": "0:80CC8A16118E6212DCD690DF8AB91DD6415E04182DA4D3FD9FDD7692E0F3127E",
+        "destination": "0:DD05C90DD291FA044F00C944F9E67A5E951C1AEE59294E6E2721604532C6310C",
+        "value": "819903932",
+        "extra_currencies": {}
+      }
+    },
+    {
+      "success": false,
+      "type": "call_contract",
+      "details": {
+        "opcode": "0x0f8a7ea5",
+        "source": "0:DD05C90DD291FA044F00C944F9E67A5E951C1AEE59294E6E2721604532C6310C",
+        "destination": "0:80CC8A16118E6212DCD690DF8AB91DD6415E04182DA4D3FD9FDD7692E0F3127E",
+        "value": "820100000",
+        "extra_currencies": {}
+      }
+    }
+  ],
   "transactions": {
-    "root": {
-      "account": "0:33A14A5A9406979D59B9328898591660B8B1736342B11632EFDCC911AB9057CF",
+    "DNt05TpHh36vlARInt8qHQ3jSOHBmHaVu6e2josVfc4=": {
+      "account": "0:DD05C90DD291FA044F00C944F9E67A5E951C1AEE59294E6E2721604532C6310C",
       "description": {
-        "aborted": true,
+        "aborted": false,
         "compute_ph": {
-          "success": false,
-          "exit_code": 32
+          "success": true,
+          "exit_code": 0
         },
-        "action": null
+        "action": {
+          "success": true
+        }
       },
       "account_state_before": {
-        "balance": "1000000000"
+        "balance": "1220110537"
       },
       "account_state_after": {
-        "balance": "1000000000"
+        "balance": "399144764"
+      }
+    },
+    "QCBlHqE/UonUTE+1yUmax14x77Th2Gl/yv5r+G9M4dw=": {
+      "account": "0:DD05C90DD291FA044F00C944F9E67A5E951C1AEE59294E6E2721604532C6310C",
+      "description": {
+        "aborted": false,
+        "compute_ph": {
+          "success": true,
+          "exit_code": 0
+        },
+        "action": {
+          "success": true
+        }
+      },
+      "account_state_before": {
+        "balance": "399144764"
+      },
+      "account_state_after": {
+        "balance": "1218996828"
       }
     }
   }

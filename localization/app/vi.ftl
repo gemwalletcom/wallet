@@ -131,6 +131,8 @@ buy_title = Mua %@
 buy_providers_title = Nhà cung cấp
 buy_rate = Tỷ lệ
 buy_no_results = Không có báo giá nào
+buy_no_quotes_description = Không có nhà cung cấp nào có báo giá cho số tiền này. Hãy thử số tiền hoặc tài sản khác.
+buy_region_unavailable_description = Tính năng này không khả dụng ở khu vực của bạn.
 
 # Transfer
 
@@ -613,6 +615,7 @@ info_perpetual_liquidation_price_description = Giá thanh lý là mức giá mà
 info_perpetual_open_interest_title = Vị thế mở
 info_perpetual_open_interest_description = Lãi suất mở thể hiện tổng giá trị của tất cả các hợp đồng vĩnh viễn chưa thanh toán chưa được thanh toán. Nó cung cấp cái nhìn sâu sắc về hoạt động thị trường và tính thanh khoản.
 info_no_quote_description = Không thể trả về báo giá cho cặp mã thông báo đã chọn, có thể do số lượng thấp, thiếu thanh khoản hoặc hạn chế về mặt kỹ thuật.
+info_fiat_no_quotes_description = Không có nhà cung cấp nào đưa ra được báo giá cho tài sản và số tiền này. Mỗi nhà cung cấp có giới hạn riêng theo tài sản, số tiền, quốc gia và phương thức thanh toán. Hãy thử số tiền hoặc tài sản khác, hoặc quay lại sau.
 info_stake_reserved_title = Dành riêng cho Phí mạng
 info_stake_reserved_description = Một số tiền nhỏ sẽ được giữ lại trong ví của bạn để trang trải phí cho các hoạt động như hủy đặt cọc hoặc nhận phần thưởng.
 info_stake_apr_description = Tỷ lệ phần trăm hàng năm (APR) là tỷ lệ phần thưởng hàng năm cho việc đặt cọc tiền điện tử của bạn.
@@ -797,6 +800,8 @@ simulation_warning_unlimited_token_approval_description = Điều này cho phép
 simulation_warning_externally_owned_spender_description = Phê duyệt này cho phép một địa chỉ ví thông thường (EOA) sử dụng tài sản của bạn. Chỉ xác nhận nếu bạn tin tưởng địa chỉ này.
 simulation_warning_nft_collection_approval_title = Yêu cầu quyền truy cập đầy đủ vào bộ sưu tập NFT
 simulation_warning_unlimited_token_approval_title = Phê duyệt mã thông báo không giới hạn
+simulation_warning_account_control_change_title = Thay đổi quyền kiểm soát tài khoản
+simulation_warning_account_control_change_description = Giao dịch này thay đổi người có thể kiểm soát tài khoản của bạn nên không thể xác nhận.
 
 # Application
 

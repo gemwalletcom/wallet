@@ -113,6 +113,8 @@
   <string name="buy_providers_title">ספקים</string>
   <string name="buy_rate">שער</string>
   <string name="buy_no_results">אין הצעות מחיר זמינות</string>
+  <string name="buy_no_quotes_description">לאף ספק אין הצעת מחיר לסכום הזה. נסו סכום או נכס אחר.</string>
+  <string name="buy_region_unavailable_description">תכונה זו אינה זמינה באזור שלך.</string>
   <string name="transfer_network_fee">עמלת רשת</string>
   <string name="transfer_pay_with">תשלום באמצעות</string>
   <string name="transfer_payment_title">תשלום</string>
@@ -504,6 +506,7 @@
   <string name="info_perpetual_open_interest_title">עניין פתוח</string>
   <string name="info_perpetual_open_interest_description">פוזיציות פתוחות מייצגות את הערך הכולל של כל החוזים התמידיים שטרם הוסדרו. הוא מספק תובנות לגבי פעילות השוק והנזילות.</string>
   <string name="info_no_quote_description">לא ניתן להחזיר הצעת מחיר עבור זוג האסימונים שנבחר, כנראה עקב סכום נמוך, חוסר נזילות או מגבלות טכניות.</string>
+  <string name="info_fiat_no_quotes_description">אף ספק לא הצליח להציע הצעת מחיר עבור הנכס והסכום האלה. לכל ספק יש מגבלות משלו לפי נכס, סכום, מדינה ואמצעי תשלום. נסו סכום או נכס אחר, או בדקו שוב מאוחר יותר.</string>
   <string name="info_stake_reserved_title">שמור עבור דמי רשת</string>
   <string name="info_stake_reserved_description">סכום קטן נשאר בארנק שלך כדי לכסות עמלות עבור פעולות כמו ביטול הפקדה או תביעת תגמולים.</string>
   <string name="info_stake_apr_description">שיעור אחוז שנתי (APR) הוא שיעור התגמול השנתי עבור הפקדת מטבע הקריפטו שלך.</string>
@@ -639,6 +642,8 @@
   <string name="simulation_warning_externally_owned_spender_description">אישור זה מאפשר לכתובת ארנק רגילה (EOA) להשתמש בנכסים שלך. אשר רק אם אתה סומך על כתובת זו.</string>
   <string name="simulation_warning_nft_collection_approval_title">התבקשה גישה מלאה לאוסף NFT</string>
   <string name="simulation_warning_unlimited_token_approval_title">אישור אסימונים ללא הגבלה</string>
+  <string name="simulation_warning_account_control_change_title">שינוי בשליטה בחשבון</string>
+  <string name="simulation_warning_account_control_change_description">עסקה זו משנה את מי שיכול לשלוט בחשבון שלך, ולכן לא ניתן לאשר אותה.</string>
   <string name="application_name">Gem</string>
   <string name="rootcheck_security_alert">אזהרת אבטחה</string>
   <string name="rootcheck_jailbreak_body">נראה שהמכשיר שלך עבר ג\'יילברייק. הדבר עלול לסכן את הארנק והכספים שלך.</string>

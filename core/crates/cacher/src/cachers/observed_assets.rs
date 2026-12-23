@@ -1,12 +1,13 @@
 use std::collections::HashMap;
 use std::error::Error;
+use std::time::Duration;
 
 use crate::{CacheKey, CacherClient};
 
 impl CacherClient {
     pub async fn observed_assets(&self, min_observers: usize, limit: usize) -> Result<Vec<String>, Box<dyn Error + Send + Sync>> {
-        let subscribers = self.channel_subscribers(&CacheKey::Price("*").key()).await?;
-        Ok(most_observed(subscribers, &CacheKey::Price("").key(), min_observers, limit))
+        let subscribers = self.channel_subscribers(&CacheKey::Price("*", Duration::ZERO).key()).await?;
+        Ok(most_observed(subscribers, &CacheKey::Price("", Duration::ZERO).key(), min_observers, limit))
     }
 }
 
@@ -22,9 +23,11 @@ fn most_observed(subscribers: HashMap<String, usize>, prefix: &str, min_observer
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::*;
+    use crate::testkit::DefaultCacheRetentionConfig;
 
     #[test]
     fn test_most_observed_takes_the_most_watched_first() {
@@ -44,7 +47,7 @@ mod tests {
     #[ignore = "requires REDIS_URL pointing at a disposable Redis instance"]
     async fn test_observed_assets_counts_live_subscribers() {
         let redis_url = std::env::var("REDIS_URL").unwrap();
-        let client = CacherClient::new(&redis_url).await.unwrap();
+        let client = CacherClient::new(&redis_url, Arc::new(DefaultCacheRetentionConfig)).await.unwrap();
         let tag = format!("observed-test-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos());
         let watched = [(format!("{tag}-a"), 3), (format!("{tag}-b"), 2), (format!("{tag}-c"), 1)];
 
@@ -54,7 +57,7 @@ mod tests {
                 let (sender, receiver) = tokio::sync::mpsc::unbounded_channel();
                 let config = redis::AsyncConnectionConfig::new().set_push_sender(sender);
                 let mut connection = redis::Client::open(redis_url.as_str()).unwrap().get_multiplexed_async_connection_with_config(&config).await.unwrap();
-                connection.subscribe(CacheKey::Price(asset_id).key()).await.unwrap();
+                connection.subscribe(CacheKey::Price(asset_id, Duration::ZERO).key()).await.unwrap();
                 subscribers.push((connection, receiver));
             }
         }

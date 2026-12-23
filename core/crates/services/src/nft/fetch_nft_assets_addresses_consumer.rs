@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::error::Error;
 
 use cacher::{CacherClient, ThrottledTask};
@@ -22,8 +21,6 @@ impl MessageConsumer<ChainAddressPayload, usize> for FetchNftAssetsAddressesCons
     }
 
     async fn consume(&self, payload: ChainAddressPayload) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        let map = HashMap::from([(payload.value.chain, payload.value.address.clone())]);
-        let assets = self.nft_client.update_assets_for_addresses(map).await?;
-        Ok(assets.len())
+        self.nft_client.update_address_assets(payload.value).await
     }
 }

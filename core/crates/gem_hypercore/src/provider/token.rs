@@ -3,7 +3,7 @@ use chain_traits::ChainToken;
 use std::error::Error;
 
 use gem_client::Client;
-use primitives::{Asset, AssetId, AssetType};
+use primitives::{Asset, AssetId};
 
 use crate::models::token::is_spot_token_id;
 use crate::rpc::client::HyperCoreClient;
@@ -14,16 +14,7 @@ impl<C: Client> ChainToken for HyperCoreClient<C> {
         let symbol = AssetId::decode_token_id(&token_id).into_iter().next().unwrap_or_default();
         let spot_meta = self.get_spot_meta().await?;
         let token = spot_meta.tokens.iter().find(|t| t.name == symbol).ok_or_else(|| format!("Token not found with symbol: {}", symbol))?;
-
-        let asset_id = token.asset_id(self.chain);
-
-        Ok(Asset {
-            id: asset_id,
-            name: token.name.clone(),
-            symbol: token.name.clone(),
-            decimals: token.wei_decimals,
-            asset_type: AssetType::TOKEN,
-        })
+        Ok(token.asset(self.chain))
     }
 
     fn get_is_token_address(&self, token_id: &str) -> bool {
@@ -35,6 +26,7 @@ impl<C: Client> ChainToken for HyperCoreClient<C> {
 mod chain_integration_tests {
     use super::*;
     use crate::provider::testkit::{USDC_TOKEN_ID, create_hypercore_test_client};
+    use primitives::AssetType;
 
     #[tokio::test]
     async fn test_get_token_data_usdc() {

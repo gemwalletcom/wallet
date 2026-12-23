@@ -124,6 +124,7 @@ impl Repository for MemoryAssetRepository {
     }
 
     async fn add_assets(&self, assets: Vec<AssetBasic>) -> Result<usize, DatabaseError> {
+        let assets = assets.into_iter().filter(|asset| self.find(&asset.asset.id).is_err()).collect::<Vec<_>>();
         let count = assets.len();
         self.added.lock().unwrap().extend(assets);
         Ok(count)
@@ -150,8 +151,12 @@ impl Repository for MemoryAssetRepository {
         Ok(())
     }
 
-    async fn update_token_addresses(&self, _chain_address: ChainAddress, _balances: Vec<AssetBalance>) -> Result<TokenAddressesUpdate, DatabaseError> {
-        Ok(TokenAddressesUpdate { added: 0, unknown_asset_ids: vec![] })
+    async fn update_token_addresses(&self, _chain_address: ChainAddress, balances: Vec<AssetBalance>) -> Result<TokenAddressesUpdate, DatabaseError> {
+        let (known_asset_ids, unknown_asset_ids): (Vec<_>, Vec<_>) = balances.into_iter().map(|balance| balance.asset_id).partition(|asset_id| self.find(asset_id).is_ok());
+        Ok(TokenAddressesUpdate {
+            added: known_asset_ids.len(),
+            unknown_asset_ids,
+        })
     }
 
     async fn update_image_flags(&self, _chain: Chain, _asset_ids: HashSet<AssetId>) -> Result<(usize, usize), DatabaseError> {

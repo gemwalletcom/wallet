@@ -16,15 +16,15 @@ use gem_evm::address::ethereum_address_checksum;
 use num_bigint::BigUint;
 use num_traits::Zero;
 use primitives::{
-    AssetId, Chain, DateTime, HOUR, MINUTE, OptionStringExt, TransactionSwapMetadata, TransactionSwapReferralFee,
+    AssetId, Chain, DateTime, HOUR, OptionStringExt, TransactionSwapMetadata, TransactionSwapReferralFee,
     swap::{NEAR_REFERRAL_ADDRESS, SwapStatus},
 };
 use std::str::FromStr;
 use std::time::Duration;
 use std::{fmt::Debug, sync::Arc};
 
-const DEFAULT_DEADLINE: Duration = MINUTE.saturating_mul(30);
-const BITCOIN_DEADLINE: Duration = HOUR.saturating_mul(2);
+const DEFAULT_DEADLINE: Duration = HOUR;
+const SLOW_DEPOSIT_DEADLINE: Duration = HOUR.saturating_mul(2);
 const APP_FEE_SPLIT: u32 = 2;
 
 pub const TREASURY_ADDRESSES: [(Chain, &str); 17] = [
@@ -164,7 +164,10 @@ where
     }
 
     fn get_deadline_by_chain(chain: Chain) -> Duration {
-        if chain == Chain::Bitcoin { BITCOIN_DEADLINE } else { DEFAULT_DEADLINE }
+        match chain {
+            Chain::Bitcoin | Chain::BitcoinCash | Chain::Ton => SLOW_DEPOSIT_DEADLINE,
+            _ => DEFAULT_DEADLINE,
+        }
     }
 
     fn deposit_recipient(from_asset: &SwapperQuoteAsset, deposit_address: String, deposit_memo: Option<String>) -> Result<(String, Option<String>), SwapperError> {
@@ -360,8 +363,8 @@ mod tests {
     }
 
     #[test]
-    fn test_bitcoin_quote_deadline_is_two_hours() {
-        for (from_chain, to_chain) in [(Chain::Bitcoin, Chain::Litecoin), (Chain::Litecoin, Chain::Bitcoin)] {
+    fn test_slow_deposit_quote_deadline_is_two_hours() {
+        for (from_chain, to_chain) in [(Chain::Bitcoin, Chain::Litecoin), (Chain::Litecoin, Chain::Bitcoin), (Chain::BitcoinCash, Chain::SmartChain), (Chain::Ton, Chain::SmartChain)] {
             let mut request = QuoteRequest::mock(from_chain, None);
             request.to_asset = SwapperQuoteAsset::from(AssetId::from_chain(to_chain));
             let earliest_deadline = DateTime::now() + Duration::from_hours(2);

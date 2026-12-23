@@ -87,6 +87,7 @@ mod tests {
                     transaction_hash: Some("solana_test_signature_completed".to_string()),
                     fiat_amount: None,
                     fiat_currency: Some("USD".to_string()),
+                    error: None,
                 }
             ),
             webhook => panic!("unexpected webhook: {webhook:?}"),

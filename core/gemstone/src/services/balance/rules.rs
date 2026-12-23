@@ -117,16 +117,10 @@ pub fn balance_requests(accounts: &[Account], asset_ids: &[AssetId]) -> Vec<Bala
         .collect()
 }
 
-pub fn published_balances<E>(results: Vec<Result<Vec<(BalanceKind, AssetBalance)>, E>>) -> (Vec<(BalanceKind, AssetBalance)>, Option<E>) {
-    let mut balances = Vec::new();
-    let mut failure = None;
-    for result in results {
-        match result {
-            Ok(chain) => balances.extend(chain),
-            Err(error) => failure = failure.or(Some(error)),
-        }
-    }
-    (balances, failure)
+pub fn request_kinds(request: &BalanceRequest) -> Vec<BalanceKind> {
+    let coin = request.coin.then_some([BalanceKind::Coin, BalanceKind::Stake]);
+    let token = (!request.token_ids.is_empty()).then_some([BalanceKind::Token, BalanceKind::Earn]);
+    coin.into_iter().chain(token).flatten().collect()
 }
 
 pub fn balance_updates(balances: Vec<(BalanceKind, AssetBalance)>) -> Vec<GemBalanceUpdate> {
@@ -137,25 +131,24 @@ pub fn balance_updates(balances: Vec<(BalanceKind, AssetBalance)>) -> Vec<GemBal
                 BalanceKind::Coin => GemBalanceUpdateType::Coin {
                     available: balance.balance.available,
                     frozen: balance.balance.frozen,
+                    locked: balance.balance.locked,
                     reserved: balance.balance.reserved,
                     pending_unconfirmed: balance.balance.pending_unconfirmed,
+                    is_active: balance.is_active,
                 },
-                BalanceKind::Token => GemBalanceUpdateType::Token { available: balance.balance.available },
+                BalanceKind::Token => GemBalanceUpdateType::Token {
+                    available: balance.balance.available,
+                    is_active: balance.is_active,
+                },
                 BalanceKind::Stake => GemBalanceUpdateType::Stake {
                     staked: balance.balance.staked,
                     pending: balance.balance.pending,
                     rewards: balance.balance.rewards,
-                    locked: balance.balance.locked,
-                    frozen: balance.balance.frozen,
                     metadata: balance.balance.metadata,
                 },
                 BalanceKind::Earn => GemBalanceUpdateType::Earn { balance: balance.balance.earn },
             };
-            GemBalanceUpdate {
-                asset_id: balance.asset_id,
-                update_type,
-                is_active: balance.is_active,
-            }
+            GemBalanceUpdate { asset_id: balance.asset_id, update_type }
         })
         .collect()
 }
@@ -278,28 +271,49 @@ mod tests {
         let stored = GemAssetBalance::mock_with_available(10);
 
         assert!(
-            changed_balances(vec![stored.clone()], vec![GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: BigUint::from(10u32) })]).is_empty(),
+            changed_balances(
+                vec![stored.clone()],
+                vec![GemBalanceUpdate::mock(GemBalanceUpdateType::Token {
+                    available: BigUint::from(10u32),
+                    is_active: true
+                })]
+            )
+            .is_empty(),
             "same value and state is not a change"
         );
         assert_eq!(
-            changed_balances(vec![stored.clone()], vec![GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: BigUint::from(11u32) })]).len(),
+            changed_balances(
+                vec![stored.clone()],
+                vec![GemBalanceUpdate::mock(GemBalanceUpdateType::Token {
+                    available: BigUint::from(11u32),
+                    is_active: true
+                })]
+            )
+            .len(),
             1,
             "a new value is"
         );
         assert_eq!(
             changed_balances(
                 vec![stored.clone()],
-                vec![GemBalanceUpdate {
+                vec![GemBalanceUpdate::mock(GemBalanceUpdateType::Token {
+                    available: BigUint::from(10u32),
                     is_active: false,
-                    ..GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: BigUint::from(10u32) })
-                }]
+                })]
             )
             .len(),
             1,
             "so is an activation change alone"
         );
         assert_eq!(
-            changed_balances(vec![], vec![GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: BigUint::from(10u32) })]).len(),
+            changed_balances(
+                vec![],
+                vec![GemBalanceUpdate::mock(GemBalanceUpdateType::Token {
+                    available: BigUint::from(10u32),
+                    is_active: true
+                })]
+            )
+            .len(),
             1,
             "a balance with no stored row is always written"
         );
@@ -308,8 +322,6 @@ mod tests {
             staked: BigUint::ZERO,
             pending: BigUint::ZERO,
             rewards: BigUint::ZERO,
-            locked: BigUint::ZERO,
-            frozen: BigUint::ZERO,
             metadata: None,
         });
         assert!(
@@ -317,7 +329,16 @@ mod tests {
             "a stake update leaves the coin's available alone and compares its own fields"
         );
 
-        let folded = changed_balances(vec![stored], vec![GemBalanceUpdate::mock(GemBalanceUpdateType::Token { available: BigUint::from(11u32) }), stake]);
+        let folded = changed_balances(
+            vec![stored],
+            vec![
+                GemBalanceUpdate::mock(GemBalanceUpdateType::Token {
+                    available: BigUint::from(11u32),
+                    is_active: true,
+                }),
+                stake,
+            ],
+        );
         assert_eq!(folded.len(), 1, "two updates for one asset fold into one row");
         assert_eq!(folded[0].available, BigUint::from(11u32));
     }
@@ -403,26 +424,19 @@ mod tests {
     }
 
     #[test]
-    fn test_a_component_that_fails_never_holds_back_the_components_that_answered() {
-        let ethereum = AssetId::from_chain(Chain::Ethereum);
+    fn test_request_kinds_ask_for_stake_with_the_coin_and_earn_with_the_tokens() {
+        let request = |coin, token_ids: Vec<AssetId>| BalanceRequest {
+            chain: Chain::Ethereum,
+            address: String::new(),
+            coin,
+            token_ids,
+        };
         let token = AssetId::from_token(Chain::Ethereum, "0x1234");
-        let (balances, failure) = published_balances(vec![
-            kind_balances(BalanceKind::Coin, Ok(vec![AssetBalance::new(ethereum.clone(), BigUint::from(1u32))])),
-            kind_balances(BalanceKind::Stake, Err("staking is offline")),
-            kind_balances(BalanceKind::Token, Ok(vec![AssetBalance::new(token.clone(), BigUint::from(1u32))])),
-            kind_balances(BalanceKind::Earn, Err("earn is offline")),
-        ]);
 
-        assert_eq!(
-            balances,
-            vec![(BalanceKind::Coin, AssetBalance::new(ethereum, BigUint::from(1u32))), (BalanceKind::Token, AssetBalance::new(token, BigUint::from(1u32)))],
-            "the coin and token balances of a network are published when its staking request fails"
-        );
-        assert_eq!(failure, Some("staking is offline"), "the caller hears about the first failure in request order");
-
-        let (balances, failure) = published_balances::<&str>(vec![Ok(vec![(BalanceKind::Coin, AssetBalance::new(AssetId::from_chain(Chain::Bitcoin), BigUint::from(1u32)))])]);
-        assert_eq!(balances.len(), 1);
-        assert_eq!(failure, None);
+        assert_eq!(request_kinds(&request(true, vec![])), vec![BalanceKind::Coin, BalanceKind::Stake]);
+        assert_eq!(request_kinds(&request(false, vec![token.clone()])), vec![BalanceKind::Token, BalanceKind::Earn]);
+        assert_eq!(request_kinds(&request(true, vec![token])), vec![BalanceKind::Coin, BalanceKind::Stake, BalanceKind::Token, BalanceKind::Earn]);
+        assert!(request_kinds(&request(false, vec![])).is_empty());
     }
 
     #[test]

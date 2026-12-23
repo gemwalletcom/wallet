@@ -71,7 +71,7 @@ fn device_router(state: &AppState, limit: usize, scheme: DeviceAuthScheme) -> Ro
         .route("/portfolio/assets", post(portfolio::get_portfolio_assets))
         .route("/support/messages", get(support::get_messages).post(support::post_message));
     let images = Router::new().route("/support/messages/images", post(support::post_image));
-    authenticated(routes, state, limit, scheme).merge(authenticated(images, state, support::MAX_SUPPORT_IMAGE_BYTES, scheme))
+    authenticated(routes, state, limit, scheme).merge(authenticated(images, state, state.0.support_images.max_bytes, scheme))
 }
 
 // legacy: remove with /v2 and /v3
@@ -112,5 +112,5 @@ pub fn v2_router(state: &AppState, limit: usize) -> Router<AppState> {
         .route("/support/action", post(support::post_action));
     let images = Router::new().route("/support/messages/images", post(support::post_image));
     let scheme = DeviceAuthScheme::Gem(SignedPath::PathOnly);
-    authenticated(routes, state, limit, scheme).merge(authenticated(images, state, support::MAX_SUPPORT_IMAGE_BYTES, scheme))
+    authenticated(routes, state, limit, scheme).merge(authenticated(images, state, state.0.support_images.max_bytes, scheme))
 }

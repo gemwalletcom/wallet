@@ -9,6 +9,7 @@ use crate::{
         simulation::SimulateTransactionResult,
         transaction::{BlockTransactions, TransactionSignature},
     },
+    rpc::SolanaRpcError,
 };
 #[cfg(feature = "rpc")]
 use gem_client::Client;
@@ -93,12 +94,17 @@ impl<C: Client + Clone> SolanaClient<C> {
         self.client.request(SolanaRpc::GetSupply).await
     }
 
-    pub async fn broadcast_transaction(&self, data: String, skip_preflight: Option<bool>) -> Result<String, JsonRpcError> {
-        self.client.request(SolanaRpc::SendTransaction { data, skip_preflight }).await
+    pub async fn broadcast_transaction(&self, data: String, skip_preflight: Option<bool>) -> Result<String, SolanaRpcError> {
+        self.client.request_with_error(SolanaRpc::SendTransaction { data, skip_preflight }).await
     }
 
-    pub async fn simulate_encoded_transaction(&self, encoded_transaction: &str) -> Result<ValueResult<SimulateTransactionResult>, JsonRpcError> {
-        self.client.request(SolanaRpc::SimulateTransaction(encoded_transaction.to_string())).await
+    pub async fn simulate_encoded_transaction(&self, encoded_transaction: &str, account: Option<&str>) -> Result<ValueResult<SimulateTransactionResult>, JsonRpcError> {
+        self.client
+            .request(SolanaRpc::SimulateTransaction {
+                data: encoded_transaction.to_string(),
+                account: account.map(String::from),
+            })
+            .await
     }
 
     pub async fn get_recent_prioritization_fees(&self) -> Result<Vec<SolanaPrioritizationFee>, JsonRpcError> {

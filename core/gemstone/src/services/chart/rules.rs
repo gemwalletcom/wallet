@@ -43,7 +43,7 @@ pub fn converted_values(prices: Vec<ChartValue>, rate: f64) -> Vec<ChartDateValu
         .into_iter()
         .map(|price| ChartDateValue {
             date: DateTime::from_timestamp(price.timestamp as i64),
-            value: price.value as f64 * rate,
+            value: price.value * rate,
         })
         .collect();
     values.sort_by_key(|value| value.date);
@@ -201,9 +201,9 @@ fn supply_section(market: &AssetMarket, symbol: &str) -> Vec<GemListRow> {
 fn all_time_section(market: &AssetMarket, currency: Currency) -> Vec<GemListRow> {
     let row = |title: GemListRowTitle, value: &ChartValuePercentage| GemListRow::AllTime {
         title,
-        value: GemFormattedNumber::currency(value.value as f64, currency.clone(), GemCurrencyStyle::Currency),
+        value: GemFormattedNumber::currency(value.value, currency.clone(), GemCurrencyStyle::Currency),
         date: value.date,
-        change: GemFormattedNumber::percentage(value.percentage as f64, GemPercentageStyle::Signed),
+        change: GemFormattedNumber::percentage(value.percentage, GemPercentageStyle::Signed),
     };
     available_rows([
         market.all_time_high_value.as_ref().map(|value| row(GemListRowTitle::AllTimeHigh, value)),
@@ -630,9 +630,9 @@ mod tests {
     fn all_time(title: GemListRowTitle, value: ChartValuePercentage) -> GemListRow {
         GemListRow::AllTime {
             title,
-            value: GemFormattedNumber::currency(value.value as f64, Currency::USD, GemCurrencyStyle::Currency),
+            value: GemFormattedNumber::currency(value.value, Currency::USD, GemCurrencyStyle::Currency),
             date: value.date,
-            change: GemFormattedNumber::percentage(value.percentage as f64, GemPercentageStyle::Signed),
+            change: GemFormattedNumber::percentage(value.percentage, GemPercentageStyle::Signed),
         }
     }
 

@@ -1,4 +1,5 @@
 use bytes::Bytes;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use chain_providers::BroadcastProviders;
@@ -44,6 +45,7 @@ impl ProxyRequestService {
             RequestCache::default(),
             gem_reqwest::reqwest_client(),
             headers_config,
+            HashMap::new(),
             DynodeBroadcastWebhookClient::disabled(),
             Arc::new(BroadcastProviders::from_chains([Chain::Ethereum])),
             RetryConfig::default(),

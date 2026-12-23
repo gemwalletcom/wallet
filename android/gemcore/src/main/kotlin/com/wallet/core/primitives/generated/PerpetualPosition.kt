@@ -44,6 +44,6 @@ data class PerpetualPosition (
 	val takeProfit: PerpetualTriggerOrder? = null,
 	val stopLoss: PerpetualTriggerOrder? = null,
 	val pnl: Double,
-	val funding: Float? = null
+	val funding: Double? = null
 )
 

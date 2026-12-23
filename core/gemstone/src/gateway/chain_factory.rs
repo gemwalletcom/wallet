@@ -26,9 +26,10 @@ use gem_xrp::rpc::XrpClient;
 use gem_zcash::ZcashProvider;
 use primitives::{BitcoinChain, Chain, ChainType, EVMChain, chain_cosmos::CosmosChain};
 
-use super::{GatewayError, PreferencesWrapper, SecureStoreWrapper};
+use super::{AssetStoreWrapper, GatewayError, PreferencesWrapper, SecureStoreWrapper};
 use crate::alien::{AlienProvider, AlienProviderWrapper, new_alien_client};
 use crate::network::JsonRpcClient;
+use crate::services::assets::GemAssetStore;
 use crate::services::node::GemNodeService;
 use crate::services::preferences::{GemPreferencesStore, GemSecureStore};
 
@@ -37,15 +38,17 @@ pub struct ChainClientFactory {
     nodes: Arc<GemNodeService>,
     preferences: Arc<dyn GemPreferencesStore>,
     secure_preferences: Arc<dyn GemSecureStore>,
+    asset_store: Arc<dyn GemAssetStore>,
 }
 
 impl ChainClientFactory {
-    pub fn new(alien: Arc<dyn AlienProvider>, nodes: Arc<GemNodeService>, preferences: Arc<dyn GemPreferencesStore>, secure_preferences: Arc<dyn GemSecureStore>) -> Self {
+    pub fn new(alien: Arc<dyn AlienProvider>, nodes: Arc<GemNodeService>, preferences: Arc<dyn GemPreferencesStore>, secure_preferences: Arc<dyn GemSecureStore>, asset_store: Arc<dyn GemAssetStore>) -> Self {
         Self {
             alien,
             nodes,
             preferences,
             secure_preferences,
+            asset_store,
         }
     }
 
@@ -59,7 +62,8 @@ impl ChainClientFactory {
             ChainType::HyperCore => {
                 let preferences = Arc::new(PreferencesWrapper { preferences: self.preferences.clone() });
                 let secure_preferences = Arc::new(SecureStoreWrapper { store: self.secure_preferences.clone() });
-                Ok(Arc::new(HyperCoreClient::new_with_preferences(alien_client, preferences, secure_preferences)))
+                let asset_store = Arc::new(AssetStoreWrapper { store: self.asset_store.clone() });
+                Ok(Arc::new(HyperCoreClient::new_with_stores(alien_client, preferences, secure_preferences, asset_store)))
             }
             ChainType::Bitcoin => Ok(Arc::from(ZcashProvider::new_or_else(BitcoinClient::new(alien_client, BitcoinChain::from_chain(chain).unwrap()), |client| Box::new(client)))),
             ChainType::Cardano => Ok(Arc::new(CardanoClient::new(alien_client))),
@@ -123,6 +127,7 @@ impl ChainClientFactory {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::assets::testkit::MemoryAssetStore;
     use crate::testkit::{EmptyPreferences, TestAlienProvider};
     use futures::executor::block_on;
 
@@ -133,7 +138,7 @@ mod tests {
             let nodes = Arc::new(GemNodeService::mock());
             nodes.select_node(Chain::Arc, selected_url.to_string()).await.unwrap();
             let alien = Arc::new(TestAlienProvider::with_status(404));
-            let factory = ChainClientFactory::new(alien.clone(), nodes, Arc::new(EmptyPreferences), Arc::new(EmptyPreferences));
+            let factory = ChainClientFactory::new(alien.clone(), nodes, Arc::new(EmptyPreferences), Arc::new(EmptyPreferences), Arc::new(MemoryAssetStore::default()));
 
             let _ = factory.create(Chain::Arc).unwrap().get_block_latest_number().await;
 
@@ -143,7 +148,13 @@ mod tests {
 
     #[test]
     fn test_get_is_token_address_matches_chain_config() {
-        let factory = ChainClientFactory::new(Arc::new(TestAlienProvider::with_status(404)), Arc::new(GemNodeService::mock()), Arc::new(EmptyPreferences), Arc::new(EmptyPreferences));
+        let factory = ChainClientFactory::new(
+            Arc::new(TestAlienProvider::with_status(404)),
+            Arc::new(GemNodeService::mock()),
+            Arc::new(EmptyPreferences),
+            Arc::new(EmptyPreferences),
+            Arc::new(MemoryAssetStore::default()),
+        );
         for chain in Chain::all() {
             let client = factory.create(chain).unwrap();
             let is_token_supported = chain.default_asset_type().is_some();

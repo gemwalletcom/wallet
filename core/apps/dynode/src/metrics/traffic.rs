@@ -83,6 +83,7 @@ impl LabelSet for TrafficLabels {
 pub(super) struct UpstreamLabels {
     traffic: TrafficLabels,
     endpoint: String,
+    method: String,
     status: u16,
 }
 
@@ -90,6 +91,7 @@ impl LabelSet for UpstreamLabels {
     fn encode(&self, encoder: &mut LabelEncoder<'_>) {
         self.traffic.encode(encoder);
         encoder.add("endpoint", &self.endpoint);
+        encoder.add("method", &self.method);
         encoder.add("status", &self.status);
     }
 }
@@ -170,9 +172,9 @@ impl Metrics {
         self.record_response(&self.source, chain_group(chain), chain.as_ref(), path, status, cache);
     }
 
-    pub(crate) fn record_node_upstream(&self, chain: Chain, endpoint: &str, path: &str, status: u16, latency: Duration) {
+    pub(crate) fn record_node_upstream(&self, chain: Chain, endpoint: &str, path: &str, method: &str, status: u16, latency: Duration) {
         self.record_request(&self.source, chain_group(chain), chain.as_ref(), endpoint, path, status);
-        self.record_upstream_latency(&self.source, chain_group(chain), chain.as_ref(), endpoint, status, latency);
+        self.record_upstream_latency(&self.source, chain_group(chain), chain.as_ref(), endpoint, method, status, latency);
     }
 
     pub(crate) fn record_node_failover(&self, chain: Chain, endpoint: &str, path: &str, reason: &str) {
@@ -219,11 +221,12 @@ impl Metrics {
         Inflight { gauge }
     }
 
-    pub(crate) fn record_upstream_latency(&self, source: &str, group: &str, service: &str, endpoint: &str, status: u16, latency: Duration) {
+    pub(crate) fn record_upstream_latency(&self, source: &str, group: &str, service: &str, endpoint: &str, method: &str, status: u16, latency: Duration) {
         self.upstream_latency
             .get_or_create(&UpstreamLabels {
                 traffic: TrafficLabels::new(source, group, service),
                 endpoint: endpoint.to_string(),
+                method: method.to_string(),
                 status,
             })
             .observe(latency.as_secs_f64() * 1000.0);
@@ -279,7 +282,7 @@ mod tests {
             ..MetricsConfig::mock()
         });
         metrics.add_proxy_request("ethereum", &["eth_chainId".into(), "eth_blockNumber".into()]);
-        metrics.record_node_upstream(Chain::Ethereum, "rpc.example.com", "/?apikey=secret", 200, Duration::from_millis(50));
+        metrics.record_node_upstream(Chain::Ethereum, "rpc.example.com", "/?apikey=secret", "eth_blockNumber,eth_chainId", 200, Duration::from_millis(50));
         metrics.add_proxy_upstream_response("ethereum", "eth_chainId", "rpc.example.com", 200, 50);
         metrics.add_proxy_upstream_response("ethereum", "eth_blockNumber", "rpc.example.com", 200, 50);
         metrics.record_node_response(Chain::Ethereum, "/?apikey=secret", 200, CacheStatus::Miss);
@@ -305,7 +308,7 @@ mod tests {
         );
         assert_eq!(
             metric_lines(&encoded, "dynode_upstream_latency_milliseconds_count{"),
-            vec!["dynode_upstream_latency_milliseconds_count{source=\"api\",group=\"evm\",service=\"ethereum\",endpoint=\"rpc.example.com\",status=\"200\"} 1",]
+            vec!["dynode_upstream_latency_milliseconds_count{source=\"api\",group=\"evm\",service=\"ethereum\",endpoint=\"rpc.example.com\",method=\"eth_blockNumber,eth_chainId\",status=\"200\"} 1",]
         );
         assert_eq!(encoded.lines().filter(|line| line.starts_with("# TYPE dynode_requests ")).count(), 1);
         assert_eq!(encoded.lines().filter(|line| line.starts_with("# EOF")).count(), 1);
@@ -338,7 +341,7 @@ mod tests {
     fn test_endpoint_state_and_inflight_drop() {
         let metrics = Metrics::mock();
         let inflight = metrics.track_inflight("worker", "prices", "jupiter");
-        metrics.record_upstream_latency("worker", "prices", "jupiter", "key_1", 200, Duration::from_millis(125));
+        metrics.record_upstream_latency("worker", "prices", "jupiter", "key_1", "/price/v3", 200, Duration::from_millis(125));
         metrics.record_throttle_wait("worker", "prices", "jupiter", "key_1", Duration::from_millis(175));
         metrics.set_cooldown("prices", "jupiter", "key_1", "/tokens/v2/tag?apikey=secret", Duration::from_secs(60));
         metrics.set_proxy_available("proxy_1", false);
@@ -348,7 +351,7 @@ mod tests {
         assert_eq!(metric_lines(&encoded, "dynode_inflight{"), vec!["dynode_inflight{source=\"worker\",group=\"prices\",service=\"jupiter\"} 1"]);
         assert_eq!(
             metric_lines(&encoded, "dynode_upstream_latency_milliseconds_sum{"),
-            vec!["dynode_upstream_latency_milliseconds_sum{source=\"worker\",group=\"prices\",service=\"jupiter\",endpoint=\"key_1\",status=\"200\"} 125.0",]
+            vec!["dynode_upstream_latency_milliseconds_sum{source=\"worker\",group=\"prices\",service=\"jupiter\",endpoint=\"key_1\",method=\"/price/v3\",status=\"200\"} 125.0",]
         );
         assert_eq!(
             metric_lines(&encoded, "dynode_throttle_wait_milliseconds_sum{"),

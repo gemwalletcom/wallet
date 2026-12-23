@@ -38,7 +38,6 @@ impl GemBalanceUpdate {
         Self {
             asset_id: AssetId::from_chain(Chain::Ethereum),
             update_type,
-            is_active: true,
         }
     }
 }
@@ -160,10 +159,10 @@ impl BalanceTestkit {
         let provider = Arc::new(TestAlienProvider::with_status(503));
         let preferences_store = Arc::new(MemoryPreferencesStore::default());
         let preferences = Arc::new(GemPreferencesService::new(preferences_store.clone()));
-        let gateway = Arc::new(GemGateway::new(provider.clone(), Arc::new(GemNodeService::mock()), preferences_store, Arc::new(EmptyPreferences)));
+        let assets = Arc::new(MemoryAssetStore::default());
+        let gateway = Arc::new(GemGateway::new(provider.clone(), Arc::new(GemNodeService::mock()), preferences_store, Arc::new(EmptyPreferences), assets.clone()));
         let wallets = Arc::new(MemoryWalletStore::default());
         let session = Arc::new(GemWalletSessionService::mock(wallets, None));
-        let assets = Arc::new(MemoryAssetStore::default());
         let assets_service = Arc::new(GemAssetsService::new(
             Arc::new(GemApiClient::new(provider)),
             gateway.clone(),

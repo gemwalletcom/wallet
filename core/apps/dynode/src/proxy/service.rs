@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Instant;
@@ -33,28 +33,43 @@ pub struct ProxyRequestService {
     pub(super) cache: RequestCache,
     client: Client,
     forward_headers: HashSet<HeaderName>,
+    chain_headers: HashMap<Chain, HashSet<HeaderName>>,
     pub(super) broadcast_webhook: DynodeBroadcastWebhookClient,
     pub(super) broadcast_providers: Arc<BroadcastProviders>,
     pub(super) retry_config: RetryConfig,
 }
 
 impl ProxyRequestService {
-    pub fn new(metrics: Metrics, cache: RequestCache, client: Client, headers_config: HeadersConfig, broadcast_webhook: DynodeBroadcastWebhookClient, broadcast_providers: Arc<BroadcastProviders>, retry_config: RetryConfig) -> Self {
-        let forward_headers = headers_config.forward.iter().filter_map(|name| HeaderName::from_str(name).ok()).filter(|name| *name != CONTENT_LENGTH).collect();
+    pub fn new(
+        metrics: Metrics,
+        cache: RequestCache,
+        client: Client,
+        headers: HeadersConfig,
+        chain_headers: HashMap<Chain, HeadersConfig>,
+        broadcast_webhook: DynodeBroadcastWebhookClient,
+        broadcast_providers: Arc<BroadcastProviders>,
+        retry_config: RetryConfig,
+    ) -> Self {
+        let names = |headers: &HeadersConfig| headers.forward.iter().filter_map(|name| HeaderName::from_str(name).ok()).filter(|name| *name != CONTENT_LENGTH).collect();
 
         Self {
             metrics,
             cache,
             client,
-            forward_headers,
+            forward_headers: names(&headers),
+            chain_headers: chain_headers.iter().map(|(chain, headers)| (*chain, names(headers))).collect(),
             broadcast_webhook,
             broadcast_providers,
             retry_config,
         }
     }
 
-    fn build_headers(&self, original: &HeaderMap) -> HeaderMap {
-        let mut headers = transport::filter_headers(original, &self.forward_headers);
+    fn filter_headers(&self, chain: Chain, headers: &HeaderMap) -> HeaderMap {
+        transport::filter_headers(headers, self.chain_headers.get(&chain).unwrap_or(&self.forward_headers))
+    }
+
+    fn build_headers(&self, chain: Chain, original: &HeaderMap) -> HeaderMap {
+        let mut headers = self.filter_headers(chain, original);
 
         if original.get(CONTENT_TYPE).and_then(|value| value.to_str().ok()).is_some_and(|value| value.starts_with(GRPC_CONTENT_TYPE)) {
             headers.insert(GRPC_ACCEPT_ENCODING, HeaderValue::from_static("identity"));
@@ -64,13 +79,14 @@ impl ProxyRequestService {
     }
 
     pub async fn forward_request(&self, request: &ProxyRequest, url: &RequestUrl, route: &str, broadcast_upstream: &mut Option<BroadcastUpstream>) -> Result<ProxyResponse, BoxError> {
+        let started = Instant::now();
         let chain = request.chain;
         let request_type = request.request_type();
 
         if request.is_broadcast(&self.broadcast_providers) {
             *broadcast_upstream = url.broadcast_upstream();
         }
-        let headers = self.build_headers(&request.headers);
+        let headers = self.build_headers(chain, &request.headers);
 
         let methods_for_metrics = match request_type {
             RequestType::JsonRpc(rpc_request) => rpc_request.get_methods_for_metrics(),
@@ -79,7 +95,7 @@ impl ProxyRequestService {
         self.metrics.add_proxy_request(request.chain.as_ref(), &methods_for_metrics);
 
         if let RequestType::JsonRpc(rpc_request) = request_type {
-            return self.forward_jsonrpc(rpc_request, request, url, &headers).await;
+            return self.forward_jsonrpc(rpc_request, request, url, &headers, started).await;
         }
 
         let cache_ttl = self.cache.should_cache_request(&chain, request_type);
@@ -90,21 +106,22 @@ impl ProxyRequestService {
             return Ok(response);
         }
 
-        let response = self.send_upstream(request, url, request.body.clone(), headers, route).await?;
+        let response = self.send_upstream(request, url, request.body.clone(), headers, route, started).await?;
         let status = response.status;
         let response_headers = response.headers;
         let body = response.body;
 
         let response_latency = request.elapsed();
-        let headers = transport::filter_headers(&response_headers, &self.forward_headers);
+        let headers = self.filter_headers(chain, &response_headers);
 
         let remote_host = url.url.host_str().unwrap_or_default();
         for method in &methods_for_metrics {
-            self.metrics.add_proxy_upstream_response(request.chain.as_ref(), method, remote_host, status, request.elapsed().as_millis());
+            self.metrics.add_proxy_upstream_response(request.chain.as_ref(), method, remote_host, status, started.elapsed().as_millis());
         }
 
         self.broadcast_webhook.notify_broadcast(request, url, status, &body, &self.broadcast_providers);
 
+        let rpc_method = request_type.rpc_method(route);
         log_with_fields!(
             response_log(status),
             "Proxy response",
@@ -112,10 +129,10 @@ impl ProxyRequestService {
             chain = request.chain.as_ref(),
             remote_host = remote_host,
             method = request.method.as_str(),
-            uri = request.path.as_str(),
-            rpc_method = route,
+            uri = request.path_with_query.as_str(),
+            rpc_method = rpc_method.as_str(),
             status = status,
-            duration = DurationMs(request.elapsed()),
+            duration = DurationMs(started.elapsed()),
         );
 
         if let (Some(ttl), Some(key)) = (cache_ttl, cache_key)
@@ -141,16 +158,16 @@ impl ProxyRequestService {
         Ok(ProxyResponse::new(status, headers, body).with_proxy_headers(request.id.as_str(), response_latency, CacheStatus::Miss))
     }
 
-    pub(super) async fn send_upstream(&self, request: &ProxyRequest, url: &RequestUrl, body: Bytes, headers: HeaderMap, route: &str) -> Result<ProxyResponse, BoxError> {
+    pub(super) async fn send_upstream(&self, request: &ProxyRequest, url: &RequestUrl, body: Bytes, headers: HeaderMap, route: &str, started: Instant) -> Result<ProxyResponse, BoxError> {
         let upstream_request = url.build_request(&request.method, body, headers);
-        let attempt_start = Instant::now();
         let result = transport::send(&self.client, upstream_request).await;
         self.metrics.record_node_upstream(
             request.chain,
             url.url.host_str().unwrap_or_default(),
             route,
+            &request.request_type().rpc_method(route),
             result.as_ref().map_or(StatusCode::BAD_GATEWAY.as_u16(), |response| response.status),
-            attempt_start.elapsed(),
+            started.elapsed(),
         );
         Ok(result?)
     }
@@ -235,7 +252,7 @@ mod tests {
         original.insert(header::USER_AGENT, header::HeaderValue::from_static("TestAgent/1.0"));
         original.insert("x-drop", header::HeaderValue::from_static("dropped"));
 
-        let headers = service.build_headers(&original);
+        let headers = service.build_headers(Chain::Ethereum, &original);
 
         assert_eq!(headers.get(header::CONTENT_TYPE).unwrap(), JSON_CONTENT_TYPE);
         assert_eq!(headers.get(header::USER_AGENT).unwrap(), "TestAgent/1.0");
@@ -253,7 +270,7 @@ mod tests {
         original.insert(header::CONTENT_LENGTH, header::HeaderValue::from_static("120"));
         original.insert(header::USER_AGENT, header::HeaderValue::from_static("TestAgent/1.0"));
 
-        let headers = service.build_headers(&original);
+        let headers = service.build_headers(Chain::Ethereum, &original);
 
         assert_eq!(headers.get(header::CONTENT_TYPE).unwrap(), JSON_CONTENT_TYPE);
         assert!(headers.get(header::CONTENT_LENGTH).is_none());
@@ -270,7 +287,7 @@ mod tests {
         original.insert(header::CONTENT_TYPE, header::HeaderValue::from_static("application/grpc+proto"));
         original.insert(GRPC_ACCEPT_ENCODING, header::HeaderValue::from_static("gzip"));
 
-        let headers = service.build_headers(&original);
+        let headers = service.build_headers(Chain::Ethereum, &original);
 
         assert_eq!(headers.get(GRPC_ACCEPT_ENCODING).unwrap(), "identity");
     }
