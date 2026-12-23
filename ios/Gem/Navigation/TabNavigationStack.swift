@@ -148,7 +148,7 @@ extension TabNavigationStack {
     private func onHeaderAction(_ action: GemTransactionHeaderAction) {
         Task {
             do {
-                try await navigationRouter.openTransactionAction(action, collectiblePath: navigationState.path(for: tab))
+                try await navigationRouter.openTransactionAction(action)
             } catch {
                 isPresentingToastMessage = .error(Localized.Errors.errorOccurred)
             }

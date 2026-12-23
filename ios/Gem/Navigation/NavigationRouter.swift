@@ -183,14 +183,14 @@ extension NavigationRouter {
         selectTab(target.tab())
     }
 
-    func openTransactionAction(_ action: GemTransactionHeaderAction, collectiblePath: NavigationPathState) async throws {
+    func openTransactionAction(_ action: GemTransactionHeaderAction) async throws {
         switch action {
         case let .asset(assetId), let .perpetual(assetId):
             try await appendAsset(target: navigationService.openAsset(assetId: assetId))
         case let .swap(fromAssetId, toAssetId):
             try await open(target: navigationService.openSwap(fromAssetId: fromAssetId, toAssetId: toAssetId))
         case let .nft(assetId):
-            try collectiblePath.append(Scenes.Collectible.assetId(NFTAssetId.from(id: assetId)))
+            try navigationState.append(Scenes.Collectible.assetId(NFTAssetId.from(id: assetId)), to: navigationState.assetTab)
         }
     }
 

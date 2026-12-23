@@ -43,8 +43,8 @@ extension NavigationStateManager {
 
     var assetTab: TabItem {
         switch selectedTab {
-        case .explore: .explore
-        case .wallet, .activity, .settings: .wallet
+        case .wallet, .explore, .activity: selectedTab
+        case .settings: .wallet
         }
     }
 
