@@ -203,7 +203,16 @@ impl FiatClient {
                         country_code: Some(country_code.to_string()),
                         url: None,
                     })
-                    .map_err(|error| ProviderQuoteError::new(Some(provider_name.as_ref().to_string()), error.to_string()))
+                    .map_err(|error| {
+                        info_with_fields!(
+                            "fiat quote failed",
+                            provider = provider_name.as_ref(),
+                            transaction_type = request.quote_type.as_ref(),
+                            chain = asset.id.chain.as_ref(),
+                            error = error.to_string()
+                        );
+                        ProviderQuoteError::new(Some(provider_name.as_ref().to_string()), error.to_string())
+                    })
             })
         });
 
@@ -238,7 +247,14 @@ impl FiatClient {
         };
 
         let url = provider.get_quote_url(data.clone()).await.map_err(|error| {
-            info_with_fields!("fiat quote url failed", provider = data.quote.provider.id.as_ref(), quote_id = quote_id, error = error.to_string());
+            info_with_fields!(
+                "fiat quote url failed",
+                provider = data.quote.provider.id.as_ref(),
+                transaction_type = data.quote.quote_type.as_ref(),
+                chain = data.quote.asset.id.chain.as_ref(),
+                quote_id = quote_id,
+                error = error.to_string()
+            );
             FiatServiceError::provider(error)
         })?;
         let pending_transaction = FiatTransaction::new_pending(&data, url.provider_transaction_id.clone());

@@ -27,7 +27,23 @@ impl PriceAlertClient {
     }
 
     pub async fn add_price_alerts(&self, device_id: &str, price_alerts: PriceAlerts) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        Ok(self.repository.add_price_alerts(device_id.to_string(), price_alerts).await?)
+        let added = self.repository.add_price_alerts(device_id.to_string(), price_alerts.clone()).await?;
+        let formatter = NumberFormatter::new();
+        for alert in &price_alerts {
+            let target = match alert.price_percent_change {
+                Some(percent) => Some(formatter.percent(percent)),
+                None => alert.price.and_then(|price| formatter.currency(price, alert.currency.as_ref())),
+            };
+            let alert_type = alert.notification_type();
+            info_with_fields!(
+                "price alert enabled",
+                chain = alert.asset_id.chain.as_ref(),
+                asset_id = alert.asset_id.to_string(),
+                alert_type = alert_type.as_ref(),
+                target = target.unwrap_or_default()
+            );
+        }
+        Ok(added)
     }
 
     pub async fn delete_price_alerts(&self, device_id: &str, price_alerts: PriceAlerts) -> Result<usize, Box<dyn Error + Send + Sync>> {
@@ -63,17 +79,31 @@ impl PriceAlertClient {
             let localizer = LanguageLocalizer::new_with_language(alert.device.locale.as_ref());
             let asset_name = alert.asset.full_name();
 
+            let target_price = alert.target.and_then(|value| formatter.currency(value, alert.currency.as_ref()));
+
             let message = match alert.alert_type {
                 PriceAlertType::PriceUp | PriceAlertType::PriceDown | PriceAlertType::PriceMilestone => {
-                    let Some(target_price) = alert.target.and_then(|value| formatter.currency(value, alert.currency.as_ref())) else {
+                    let Some(target_price) = &target_price else {
                         continue;
                     };
-                    localizer.price_alert_target(&asset_name, &target_price, &current_price, &change)
+                    localizer.price_alert_target(&asset_name, target_price, &current_price, &change)
                 }
                 PriceAlertType::PriceChangesUp | PriceAlertType::PricePercentChangeUp => localizer.price_alert_up(&asset_name, &current_price, &change),
                 PriceAlertType::PriceChangesDown | PriceAlertType::PricePercentChangeDown => localizer.price_alert_down(&asset_name, &current_price, &change),
                 PriceAlertType::AllTimeHigh => localizer.price_alert_all_time_high(&alert.asset.name, &current_price),
             };
+
+            let alert_type = alert.price_alert.notification_type();
+            info_with_fields!(
+                "price alert sent",
+                chain = alert.asset.id.chain.as_ref(),
+                asset_id = alert.asset.id.to_string(),
+                alert_type = alert_type.as_ref(),
+                trigger = alert.alert_type.as_ref(),
+                target = target_price.unwrap_or_default(),
+                price = current_price,
+                change = change
+            );
 
             let data = PushNotification::new_price_alert(alert.asset.id.clone());
 

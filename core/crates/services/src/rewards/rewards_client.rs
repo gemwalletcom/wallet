@@ -187,12 +187,12 @@ impl RewardsClient {
     }
 
     async fn validate_and_score_referral_inner(&self, device: &DeviceRecord, wallet_id: i32, referrer_username: &str, ip_address: &str, user_agent: &str) -> Result<ReferralProcessResult, ReferralError> {
-        self.consume_referral_limits(referral_limits(&device.id.to_string(), ip_address)).await?;
-
         let referrer_info = self.repository.get_referrer_info(referrer_username.to_string()).await.map_err(ReferralError::internal)?;
         if !referrer_info.status.is_verified() {
             return Err(ReferralValidationError::RewardsNotEnabled(referrer_username.to_string()).into());
         }
+
+        self.consume_referral_limits(referral_limits(&device.id.to_string(), ip_address)).await?;
 
         let multiplier = referrer_multiplier(&self.config, &referrer_info.status).await.map_err(ReferralError::internal)?;
         let current = DateTime::now();

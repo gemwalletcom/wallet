@@ -4,13 +4,13 @@ use std::io;
 use number_formatter::{BigNumberFormatter, NumberFormatterError};
 use primitives::currency::Currency;
 use primitives::fiat_assets::FiatAssetLimits;
-use primitives::{Asset, Chain, FiatQuoteUrlData, FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook, PaymentType};
+use primitives::{Asset, Chain, FiatQuoteUrlData, FiatTransactionError, FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook, PaymentType};
 
-use crate::model::{FiatProviderAsset, filter_token_id, map_transaction_error};
+use crate::model::{FiatProviderAsset, filter_token_id};
 
 use super::{
     client::FlashnetClient,
-    model::{FlashnetOnrampRequest, FlashnetOnrampResponse, FlashnetOrder, FlashnetRoute, FlashnetWebhookPayload},
+    model::{FlashnetOnrampAmount, FlashnetOnrampRequest, FlashnetOnrampResponse, FlashnetOrder, FlashnetRoute, FlashnetWebhookPayload},
 };
 
 fn map_chain(chain: &str) -> Option<Chain> {
@@ -82,8 +82,15 @@ pub fn map_onramp_request(data: &FiatQuoteUrlData, destination_chain: String, af
         destination_chain,
         destination_asset: data.asset_symbol.symbol.clone(),
         recipient_address: data.wallet_address.clone(),
-        amount: data.quote.value.to_string(),
-        amount_mode: "exact_out".to_string(),
+        amount: match data.quote.asset.chain() {
+            Chain::Bitcoin => FlashnetOnrampAmount::Payment {
+                amount_fiat_usd: format!("{:.2}", data.quote.fiat_amount),
+            },
+            _ => FlashnetOnrampAmount::Destination {
+                amount: data.quote.value.to_string(),
+                amount_mode: "exact_out".to_string(),
+            },
+        },
         affiliate_id,
     }
 }
@@ -115,7 +122,7 @@ pub fn map_order(order: FlashnetOrder) -> FiatTransactionUpdate {
         transaction_hash: order.destination_tx_hash().map(str::to_string),
         fiat_amount: None,
         fiat_currency: Some(Currency::USD.to_string()),
-        error: map_transaction_error(status, &order.status, order.error_code),
+        error: (status == FiatTransactionStatus::Failed).then(|| map_error(order.error_code.as_deref().unwrap_or(&order.status))),
     }
 }
 
@@ -125,6 +132,13 @@ fn map_status(status: &str) -> FiatTransactionStatus {
         "completed" => FiatTransactionStatus::Complete,
         "failed" | "refunded" => FiatTransactionStatus::Failed,
         _ => FiatTransactionStatus::Unknown,
+    }
+}
+
+fn map_error(error: &str) -> FiatTransactionError {
+    match error {
+        "refunded" => FiatTransactionError::Refunded,
+        _ => FiatTransactionError::Other(error.to_string()),
     }
 }
 
@@ -154,6 +168,10 @@ mod tests {
 
     #[test]
     fn map_onramp_request_orders_quoted_amount() {
+        let destination = |amount: &str| FlashnetOnrampAmount::Destination {
+            amount: amount.to_string(),
+            amount_mode: "exact_out".to_string(),
+        };
         let amount = |crypto_amount: &str| {
             let quote = FiatQuote {
                 asset: Asset::from_chain(Chain::Polygon),
@@ -164,9 +182,23 @@ mod tests {
             map_onramp_request(&FiatQuoteUrlData::mock(quote), "polygon".to_string(), "affiliate".to_string()).amount
         };
 
-        assert_eq!(amount("400"), "400000000000000000000");
-        assert_eq!(amount("100"), "100000000000000000000");
-        assert_eq!(amount("18"), "18000000000000000000");
+        assert_eq!(amount("400"), destination("400000000000000000000"));
+        assert_eq!(amount("100"), destination("100000000000000000000"));
+        assert_eq!(amount("18"), destination("18000000000000000000"));
+    }
+
+    #[test]
+    fn map_onramp_request_orders_bitcoin_by_payment() {
+        let quote = FiatQuote {
+            asset: Asset::from_chain(Chain::Bitcoin),
+            fiat_amount: 50.0,
+            ..FiatQuote::mock(FiatProviderName::Flashnet)
+        };
+        let request = serde_json::to_value(map_onramp_request(&FiatQuoteUrlData::mock(quote), "bitcoin".to_string(), "affiliate".to_string())).unwrap();
+
+        assert_eq!(request["amountFiatUsd"], "50.00");
+        assert_eq!(request.get("amount"), None);
+        assert_eq!(request.get("amountMode"), None);
     }
 
     #[test]
@@ -223,7 +255,7 @@ mod tests {
         assert_eq!(
             map_webhook(payload).unwrap(),
             FiatWebhook::Transaction(FiatTransactionUpdate {
-                error: Some("slippage_exceeded".to_string()),
+                error: Some(FiatTransactionError::Other("slippage_exceeded".to_string())),
                 ..FiatTransactionUpdate::mock("ord_test_failed", FiatTransactionStatus::Failed, None)
             })
         );
@@ -239,11 +271,7 @@ mod tests {
         );
         assert_eq!(
             map_order(order(include_str!("../../../testdata/flashnet/order_completed_eth.json"))),
-            FiatTransactionUpdate::mock(
-                "ord_test_completed_eth",
-                FiatTransactionStatus::Complete,
-                Some("0x1111111111111111111111111111111111111111111111111111111111111111")
-            )
+            FiatTransactionUpdate::mock("ord_test_completed_eth", FiatTransactionStatus::Complete, Some("0x1111111111111111111111111111111111111111111111111111111111111111"))
         );
         assert_eq!(
             map_order(FlashnetOrder::mock_webhook(include_str!("../../../testdata/flashnet/webhook_completed.json"))),

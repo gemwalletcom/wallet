@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use crate::model::{FiatProviderAsset, map_transaction_error};
+use crate::model::FiatProviderAsset;
 use crate::provider::DEFAULT_PAYMENT_METHODS;
 use primitives::asset_constants::{
     ARBITRUM_ARB_ASSET_ID, BASE_USDC_ASSET_ID, ETHEREUM_AAVE_ASSET_ID, ETHEREUM_DAI_ASSET_ID, ETHEREUM_LINK_ASSET_ID, ETHEREUM_UNI_ASSET_ID, ETHEREUM_USDC_ASSET_ID, ETHEREUM_USDT_ASSET_ID, OPTIMISM_OP_ASSET_ID, POLYGON_USDC_ASSET_ID,
@@ -8,7 +8,7 @@ use primitives::asset_constants::{
 };
 use primitives::currency::Currency;
 use primitives::fiat_assets::FiatAssetLimits;
-use primitives::{AssetId, Chain, FiatProviderName, FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook};
+use primitives::{AssetId, Chain, FiatProviderName, FiatTransactionError, FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook};
 
 use super::models::{Currency as PaybisCurrency, PaybisAmount, PaybisWebhook, PaybisWebhookData};
 
@@ -123,6 +123,31 @@ pub fn map_status(status: &str) -> FiatTransactionStatus {
     }
 }
 
+fn map_error(error: &str) -> FiatTransactionError {
+    match error {
+        "cancelled" | "canceled" => FiatTransactionError::Cancelled,
+        "auto-rejected" | "payment-not-attempted" => FiatTransactionError::Expired,
+        "payment-error" => FiatTransactionError::PaymentDeclined,
+        "insufficient-funds" => FiatTransactionError::InsufficientFunds,
+        "kyc-failed" | "account-verification-failed" => FiatTransactionError::VerificationFailed,
+        "antifraud-failed" | "security-concerns" | "banned-user" => FiatTransactionError::SecurityRejected,
+        "asset-region-restriction" | "legal-complience-reject" | "finprom-regime" | "user-age-restriction" => FiatTransactionError::Restricted,
+        _ => FiatTransactionError::Other(error.to_string()),
+    }
+}
+
+fn map_payment_error(error: &str) -> FiatTransactionError {
+    match error {
+        "INSUFFICIENT_FUNDS" => FiatTransactionError::InsufficientFunds,
+        "LIMIT_EXCEEDED" | "EXCEEDS_WITHDRAWAL_LIMIT" => FiatTransactionError::LimitExceeded,
+        "TIMEOUT" | "TRANSACTION_EXPIRED" => FiatTransactionError::Expired,
+        "CANCELLED" => FiatTransactionError::Cancelled,
+        "SUSPECTED_FRAUD" | "SECURITY_REASONS" | "DECLINED_SECURITY_REASONS" | "SECURITY_VIOLATION" | "AML_FAILED" => FiatTransactionError::SecurityRejected,
+        "RESTRICTED_REGION" | "NOT_PERMITTED_BY_LAW" => FiatTransactionError::Restricted,
+        _ => FiatTransactionError::PaymentDeclined,
+    }
+}
+
 pub fn map_webhook(data: serde_json::Value) -> Result<FiatWebhook, serde_json::Error> {
     let webhook = serde_json::from_value::<PaybisWebhook<serde_json::Value>>(data)?;
     if webhook.event != "TRANSACTION_STATUS_CHANGED" {
@@ -137,7 +162,10 @@ pub fn map_webhook_data(webhook_data: PaybisWebhookData) -> FiatWebhook {
     let transaction_id = webhook_data.partner_transaction_id.clone().unwrap_or_else(|| webhook_data.quote.quote_id.clone());
     let (fiat_amount, fiat_currency) = fiat_side(&webhook_data).map(|amount| (amount.amount.parse().ok(), Some(amount.currency.to_ascii_uppercase()))).unwrap_or((None, None));
     let status = map_status(&webhook_data.transaction.status);
-    let provider_error = webhook_data.payment.and_then(|payment| payment.error_code).or(webhook_data.transaction.reject_reason);
+    let error = match webhook_data.payment.and_then(|payment| payment.error_code) {
+        Some(code) => map_payment_error(&code),
+        None => map_error(webhook_data.transaction.reject_reason.as_deref().unwrap_or(&webhook_data.transaction.status)),
+    };
 
     FiatWebhook::Transaction(FiatTransactionUpdate {
         transaction_id,
@@ -146,7 +174,7 @@ pub fn map_webhook_data(webhook_data: PaybisWebhookData) -> FiatWebhook {
         transaction_hash: webhook_data.payout.and_then(|p| p.transaction_hash),
         fiat_amount,
         fiat_currency,
-        error: map_transaction_error(status, &webhook_data.transaction.status, provider_error),
+        error: (status == FiatTransactionStatus::Failed).then_some(error),
     })
 }
 
@@ -208,7 +236,7 @@ mod tests {
     use primitives::asset_constants::{
         ARBITRUM_ARB_ASSET_ID, BASE_USDC_ASSET_ID, ETHEREUM_USDC_ASSET_ID, ETHEREUM_USDT_ASSET_ID, OPTIMISM_OP_ASSET_ID, POLYGON_USDC_ASSET_ID, POLYGON_USDT_ASSET_ID, SOLANA_USDC_ASSET_ID, SOLANA_USDT_ASSET_ID, TRON_USDT_ASSET_ID,
     };
-    use primitives::{Chain, FiatTransactionStatus, FiatTransactionUpdate};
+    use primitives::{Chain, FiatTransactionError, FiatTransactionStatus, FiatTransactionUpdate};
 
     #[test]
     fn test_map_asset_id() {
@@ -409,17 +437,17 @@ mod tests {
     #[test]
     fn test_map_webhook_failed_error() {
         let webhook = |json: &str| map_webhook(serde_json::from_str(json).unwrap()).unwrap();
-        let expected = |error: &str| {
+        let expected = |error: FiatTransactionError| {
             FiatWebhook::Transaction(FiatTransactionUpdate {
                 provider_transaction_id: Some("PBXXXXXXXXXXTXX".to_string()),
                 fiat_amount: Some(50.0),
-                error: Some(error.to_string()),
+                error: Some(error),
                 ..FiatTransactionUpdate::mock("xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx", FiatTransactionStatus::Failed, None)
             })
         };
 
-        assert_eq!(webhook(include_str!("../../../testdata/paybis/webhook_transaction_rejected.json")), expected("antifraud-failed"));
-        assert_eq!(webhook(include_str!("../../../testdata/paybis/webhook_transaction_payment_error.json")), expected("3DS_FAILED"));
+        assert_eq!(webhook(include_str!("../../../testdata/paybis/webhook_transaction_rejected.json")), expected(FiatTransactionError::SecurityRejected));
+        assert_eq!(webhook(include_str!("../../../testdata/paybis/webhook_transaction_payment_error.json")), expected(FiatTransactionError::PaymentDeclined));
     }
 
     #[test]

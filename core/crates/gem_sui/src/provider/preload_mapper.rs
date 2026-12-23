@@ -1,12 +1,13 @@
 use primitives::hex;
 use std::{collections::HashMap, error::Error};
 
-use num_bigint::{BigInt, BigUint};
+use num_bigint::BigInt;
 use num_traits::ToPrimitive;
 use primitives::swap::SwapQuoteDataType;
 use primitives::{AssetId, Chain, FeePriority, FeeRate, GasPriceType, StakeType, TransactionFee, TransactionInputType, TransactionLoadInput};
 
 use crate::{
+    constants::{COIN_OBJECT_STORAGE_COST, TRANSFER_GAS_UNITS},
     encode_split_and_stake, encode_token_transfer, encode_transfer, encode_unstake,
     gas_budget::GAS_BUDGET_MULTIPLIER,
     models::{Coin, Gas, GasEstimate, Object, OwnedCoins, StakeInput, SuiObject, SuiTransaction, TokenTransferInput, TransferInput, TxOutput, UnstakeInput},
@@ -171,7 +172,7 @@ pub(crate) fn map_transaction_plan(input: TransactionLoadInput, sui_coins: Owned
                     sender,
                     recipient: swap_data.data.to,
                     amount: amount()?,
-                    send_max: deposit_spends_whole_balance(is_max_value, &value, &sui_coins),
+                    send_max: is_max_value && !leaves_gas_to_split(sui_coins.total().saturating_sub(amount()?), gas.price),
                     coins: sui_coins,
                     gas,
                 },
@@ -187,8 +188,8 @@ pub(crate) fn map_transaction_plan(input: TransactionLoadInput, sui_coins: Owned
     }
 }
 
-fn deposit_spends_whole_balance(is_max_value: bool, value: &BigUint, sui_coins: &OwnedCoins<Coin>) -> bool {
-    is_max_value && *value >= BigUint::from(sui_coins.total())
+fn leaves_gas_to_split(gas_room: u64, gas_price: u64) -> bool {
+    gas_room >= gas_price * TRANSFER_GAS_UNITS + 2 * COIN_OBJECT_STORAGE_COST
 }
 
 fn map_asset_transfer(input: TransferInput, is_token: bool, token_coins: Option<OwnedCoins<Coin>>) -> Result<SuiTransactionPlan, Box<dyn Error + Send + Sync>> {
@@ -296,7 +297,8 @@ mod tests {
         assert_eq!(room(TransactionInputType::Transfer { asset: sui.clone() }, true), 6_000_000_000);
         assert_eq!(room(TransactionInputType::Transfer { asset: usdc.clone() }, false), 6_000_000_000);
         assert_eq!(room(deposit(sui.clone()), false), 1_000_000);
-        assert_eq!(room(deposit(sui.clone()), true), 1_000_000);
+        assert_eq!(room(deposit(sui.clone()), true), 6_000_000_000, "a Max deposit lowered by its own fee still sends the whole coin");
+        assert_eq!(room_for(deposit(sui.clone()), 5_950_000_000, true), 50_000_000, "an exact amount keeps its reserve");
         assert_eq!(room_for(deposit(sui.clone()), 6_000_000_000, true), 6_000_000_000);
         assert_eq!(room(deposit(usdc), false), 6_000_000_000);
         assert_eq!(
