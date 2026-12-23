@@ -1,7 +1,7 @@
-use super::models::{Assets, PaybisQuote, PaybisResponse, QuoteRequest, Request, RequestResponse, SellAssets};
+use super::models::{Assets, PaybisError, PaybisQuote, PaybisResponse, QuoteRequest, Request, RequestResponse, SellAssets};
 use super::target::PaybisTarget;
 use crate::rsa_signature::generate_rsa_pss_signature;
-use gem_client::ClientExt;
+use gem_client::{ClientError, ClientExt};
 use gem_reqwest::ReqwestClient;
 use primitives::FiatProviderName;
 use serde::Serialize;
@@ -27,7 +27,14 @@ impl PaybisClient {
 
     async fn signed_post<B: Serialize + Send + Sync, T: serde::de::DeserializeOwned + Send>(&self, target: PaybisTarget, body: &B) -> Result<T, Box<dyn std::error::Error + Send + Sync>> {
         let signature = generate_rsa_pss_signature(&self.private_key, &serde_json::to_string(body)?)?;
-        self.client.post::<_, PaybisResponse<T>>(target, body).headers(HashMap::from([("X-Request-Signature".to_string(), signature)])).await?.into()
+        match self.client.post::<_, PaybisResponse<T>>(target, body).headers(HashMap::from([("X-Request-Signature".to_string(), signature)])).await {
+            Ok(response) => response.into(),
+            Err(ClientError::Http { status, body }) => match serde_json::from_slice::<PaybisError>(&body) {
+                Ok(error) => Err(ClientError::Response { status, message: error.to_string(), body }.into()),
+                Err(_) => Err(ClientError::Http { status, body }.into()),
+            },
+            Err(error) => Err(error.into()),
+        }
     }
 
     pub async fn get_buy_quote(&self, crypto_currency: String, fiat_currency: String, fiat_amount: f64) -> Result<PaybisQuote, Box<dyn std::error::Error + Send + Sync>> {

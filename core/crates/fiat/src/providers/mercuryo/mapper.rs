@@ -1,11 +1,8 @@
 use std::collections::HashMap;
 
 use super::models::{Asset, CurrencyLimits, WebhookData};
-use crate::{
-    model::{FiatProviderAsset, map_transaction_error},
-    providers::mercuryo::models::FiatPaymentMethod,
-};
-use primitives::{AssetId, Chain, FiatProviderName, FiatTransactionStatus, FiatTransactionUpdate};
+use crate::{model::FiatProviderAsset, providers::mercuryo::models::FiatPaymentMethod};
+use primitives::{AssetId, Chain, FiatProviderName, FiatTransactionError, FiatTransactionStatus, FiatTransactionUpdate};
 use primitives::{PaymentType, currency::Currency, fiat_assets::FiatAssetLimits};
 use serde_json::Value;
 
@@ -113,7 +110,7 @@ pub fn map_order_from_webhook(webhook: WebhookData) -> FiatTransactionUpdate {
         transaction_hash: transaction.and_then(|transaction| transaction.id),
         fiat_amount: Some(fiat_amount),
         fiat_currency: Some(fiat_currency.to_ascii_uppercase()),
-        error: map_transaction_error(transaction_status, &status, None),
+        error: (transaction_status == FiatTransactionStatus::Failed).then(|| map_error(&status)),
     }
 }
 
@@ -127,6 +124,14 @@ fn map_status(transaction_type: &str, status: &str) -> FiatTransactionStatus {
         (_, "cancelled" | "order_failed" | "descriptor_failed" | "failed") => FiatTransactionStatus::Failed,
         ("withdraw", "completed") | ("sell", "succeeded") => FiatTransactionStatus::Complete,
         _ => FiatTransactionStatus::Unknown,
+    }
+}
+
+fn map_error(error: &str) -> FiatTransactionError {
+    match error {
+        "cancelled" => FiatTransactionError::Cancelled,
+        "descriptor_failed" => FiatTransactionError::VerificationFailed,
+        _ => FiatTransactionError::Other(error.to_string()),
     }
 }
 
@@ -227,7 +232,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(270.0),
                 fiat_currency: Some("USD".to_string()),
-                error: Some("cancelled".to_string()),
+                error: Some(FiatTransactionError::Cancelled),
             }
         );
 
@@ -279,7 +284,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(1500.0),
                 fiat_currency: Some("USD".to_string()),
-                error: Some("failed".to_string()),
+                error: Some(FiatTransactionError::Other("failed".to_string())),
             }
         );
 
