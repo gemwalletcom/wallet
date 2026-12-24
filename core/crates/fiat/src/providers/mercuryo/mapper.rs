@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use super::models::{Asset, CurrencyLimits, WebhookData};
+use super::models::{Asset, CurrencyLimits, SellLimits, WebhookData};
 use crate::{model::FiatProviderAsset, providers::mercuryo::models::FiatPaymentMethod};
 use primitives::{AssetId, Chain, FiatProviderName, FiatTransactionError, FiatTransactionStatus, FiatTransactionUpdate};
 use primitives::{PaymentType, currency::Currency, fiat_assets::FiatAssetLimits};
@@ -166,15 +166,27 @@ pub fn map_asset_with_limits(asset: Asset, buy_limits: Vec<FiatAssetLimits>, sel
     }
 }
 
-pub fn map_asset_limits(currency_limits: Option<&CurrencyLimits>, currency: Currency, fiat_payment_methods: &HashMap<String, FiatPaymentMethod>) -> Vec<FiatAssetLimits> {
+pub fn map_buy_limits(currency_limits: Option<&CurrencyLimits>, currency: Currency, fiat_payment_methods: &HashMap<String, FiatPaymentMethod>) -> Vec<FiatAssetLimits> {
     match currency_limits {
-        Some(limits) => vec![FiatAssetLimits {
-            currency,
-            payment_type: PaymentType::Card,
-            min_amount: Some(limits.min),
-            max_amount: Some(limits.max),
-        }],
+        Some(limits) => vec![map_card_limits(limits, currency)],
         None => map_limits(fiat_payment_methods),
+    }
+}
+
+pub fn map_sell_limits(sell_limits: &[SellLimits], asset: &Asset, currency: &Currency) -> Vec<FiatAssetLimits> {
+    sell_limits
+        .iter()
+        .filter(|limits| limits.crypto == asset.currency && limits.network == asset.network && limits.fiat == currency.as_ref())
+        .map(|limits| map_card_limits(&limits.fiat_limits, currency.clone()))
+        .collect()
+}
+
+fn map_card_limits(limits: &CurrencyLimits, currency: Currency) -> FiatAssetLimits {
+    FiatAssetLimits {
+        currency,
+        payment_type: PaymentType::Card,
+        min_amount: Some(limits.min),
+        max_amount: Some(limits.max),
     }
 }
 
@@ -189,7 +201,7 @@ mod tests {
     fn test_map_catalog_assets() {
         let assets: Vec<Asset> = serde_json::from_str(include_str!("../../../testdata/mercuryo/assets_robinhood.json")).unwrap();
         let currencies: Response<Currencies> = serde_json::from_str(include_str!("../../../testdata/mercuryo/assets.json")).unwrap();
-        let limits = map_asset_limits(None, Currency::USD, &currencies.data.fiat_payment_methods);
+        let limits = map_buy_limits(None, Currency::USD, &currencies.data.fiat_payment_methods);
         let expected = [("ETH", AssetId::from_chain(Chain::Robinhood)), ("USDG", ROBINHOOD_USDG_ASSET_ID.clone())];
         assert_eq!(assets.len(), expected.len());
         assert!(!limits.is_empty());
@@ -206,13 +218,39 @@ mod tests {
     }
 
     #[test]
-    fn test_map_asset_limits() {
-        let response: Response<HashMap<String, CurrencyLimits>> = serde_json::from_str(include_str!("../../../testdata/mercuryo/currency_limits_sell.json")).unwrap();
+    fn test_map_buy_limits() {
+        let response: Response<HashMap<String, CurrencyLimits>> = serde_json::from_str(include_str!("../../../testdata/mercuryo/currency_limits_buy.json")).unwrap();
 
-        let limits = map_asset_limits(response.data.get(Currency::USD.as_ref()), Currency::USD, &HashMap::new());
+        let limits = map_buy_limits(response.data.get(Currency::USD.as_ref()), Currency::USD, &HashMap::new());
 
         let limits: Vec<_> = limits.into_iter().map(|x| (x.currency, x.payment_type, x.min_amount, x.max_amount)).collect();
-        assert_eq!(limits, vec![(Currency::USD, PaymentType::Card, Some(27.98), Some(11191.7))]);
+        assert_eq!(limits, vec![(Currency::USD, PaymentType::Card, Some(21.38), Some(16032.34))]);
+    }
+
+    #[test]
+    fn test_map_sell_limits() {
+        let assets: Vec<Asset> = serde_json::from_str(include_str!("../../../testdata/mercuryo/assets_robinhood.json")).unwrap();
+        let robinhood = assets.into_iter().find(|asset| asset.currency == "ETH").unwrap();
+        let ethereum = Asset {
+            network: "ETHEREUM".to_string(),
+            ..robinhood.clone()
+        };
+        let unlisted = Asset {
+            network: "UNLISTED".to_string(),
+            ..robinhood.clone()
+        };
+        let sell_limits: Response<Vec<SellLimits>> = serde_json::from_str(include_str!("../../../testdata/mercuryo/limits_sell.json")).unwrap();
+
+        for (asset, expected) in [
+            (robinhood, vec![(Currency::USD, PaymentType::Card, Some(16.04), Some(10688.23))]),
+            (ethereum, vec![(Currency::USD, PaymentType::Card, Some(26.73), Some(10688.23))]),
+            (unlisted, vec![]),
+        ] {
+            let limits = map_sell_limits(&sell_limits.data, &asset, &Currency::USD);
+
+            let limits: Vec<_> = limits.into_iter().map(|x| (x.currency, x.payment_type, x.min_amount, x.max_amount)).collect();
+            assert_eq!(limits, expected, "{}", asset.network);
+        }
     }
 
     #[test]
@@ -341,7 +379,7 @@ mod tests {
     #[test]
     fn test_map_asset_availability() {
         let currencies = serde_json::from_str::<Response<Currencies>>(include_str!("../../../testdata/mercuryo/assets.json")).unwrap().data;
-        let limits = map_asset_limits(None, Currency::USD, &currencies.fiat_payment_methods);
+        let limits = map_buy_limits(None, Currency::USD, &currencies.fiat_payment_methods);
         assert!(!limits.is_empty());
 
         for (buy, sell) in [(false, false), (false, true), (true, false), (true, true)] {
