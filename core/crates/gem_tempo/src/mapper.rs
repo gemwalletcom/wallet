@@ -20,6 +20,10 @@ pub(crate) fn map_transaction(transaction: Transaction, receipt: &TransactionRec
     })
 }
 
+pub(crate) fn map_transactions(transactions: Vec<(Transaction, TransactionReceipt)>) -> Result<Vec<Transaction>, Box<dyn Error + Send + Sync>> {
+    transactions.into_iter().map(|(transaction, receipt)| map_transaction(transaction, &receipt)).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

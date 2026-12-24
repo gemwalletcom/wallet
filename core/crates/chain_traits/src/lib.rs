@@ -168,7 +168,11 @@ pub trait ChainTransaction: Send + Sync {
     }
 }
 
-pub type BlockTransactionsResult = (u64, Result<Vec<Transaction>, Box<dyn Error + Sync + Send>>);
+pub type BlockTransactionsResult<T = Transaction> = (u64, Result<Vec<T>, Box<dyn Error + Sync + Send>>);
+
+pub fn collect_block_transactions(results: Vec<BlockTransactionsResult>) -> Result<Vec<Transaction>, Box<dyn Error + Sync + Send>> {
+    Ok(results.into_iter().map(|(_, result)| result).collect::<Result<Vec<_>, _>>()?.concat())
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BlockNotAvailable(pub u64);
