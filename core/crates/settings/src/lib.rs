@@ -360,6 +360,7 @@ pub struct Daemon {
     pub service: String,
     pub bind: String,
     pub shutdown: Timeout,
+    pub signer: SecretKeySettings,
 }
 
 #[derive(Debug, Deserialize, Clone)]

@@ -1235,8 +1235,10 @@ dependencies = [
  "chain_traits",
  "config_keys",
  "futures",
+ "gem_auth",
  "gem_tracing",
  "http",
+ "http-body-util",
  "http_server",
  "job_runner",
  "metrics",
@@ -1246,11 +1248,13 @@ dependencies = [
  "primitives",
  "push_notification",
  "serde",
+ "serde_json",
  "services",
  "settings",
  "streamer",
  "strum",
  "tokio",
+ "tower",
 ]
 
 [[package]]

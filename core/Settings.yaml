@@ -39,6 +39,9 @@ daemon:
   bind: "127.0.0.1:8000"
   shutdown:
     timeout: 15s
+  signer:
+    key:
+      secret: ""
 consumer:
   error:
     timeout: 0s
