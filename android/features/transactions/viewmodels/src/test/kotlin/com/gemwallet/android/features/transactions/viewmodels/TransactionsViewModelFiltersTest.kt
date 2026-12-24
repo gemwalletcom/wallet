@@ -75,8 +75,7 @@ class TransactionsViewModelFiltersTest {
         val model = viewModel(session)
         model.filter.first { it.chains.isNotEmpty() }
 
-        model.setChainsFilter(listOf(Chain.Ethereum))
-        model.setTypesFilter(listOf(GemTransactionFilter.SWAPS))
+        model.setFilter(model.filter.value.onChains(listOf(Chain.Ethereum.string)).onTypes(listOf(GemTransactionFilter.SWAPS)))
         assertTrue(model.filterView.first { it.isFiltered }.isFiltered)
 
         session.value = mockSession(wallet = second)
@@ -91,7 +90,7 @@ class TransactionsViewModelFiltersTest {
         val model = viewModel(MutableStateFlow(mockSession(wallet = first)))
         model.filter.first { it.chains.isNotEmpty() }
 
-        model.setChainsFilter(listOf(Chain.Ethereum))
+        model.setFilter(model.filter.value.onChains(listOf(Chain.Ethereum.string)))
         advanceUntilIdle()
 
         assertEquals(listOf(Chain.Ethereum), requested.last().chains)
@@ -108,7 +107,7 @@ class TransactionsViewModelFiltersTest {
         assertEquals(page * 2, limits.last())
         val before = requested.size
 
-        model.setChainsFilter(listOf(Chain.Ethereum))
+        model.setFilter(model.filter.value.onChains(listOf(Chain.Ethereum.string)))
         advanceUntilIdle()
 
         assertEquals(listOf(listOf(Chain.Ethereum) to page), requested.drop(before).map { it.chains }.zip(limits.drop(before)))

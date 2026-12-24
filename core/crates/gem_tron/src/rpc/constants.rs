@@ -6,7 +6,6 @@ pub const DECIMALS_SELECTOR: &str = "decimals()";
 pub const DEFAULT_OWNER_ADDRESS: &str = TRON_BLACK_HOLE_ADDRESS;
 pub const GENESIS_BLOCK_NUMBER: u64 = 0;
 pub const MULTICALL3_CONTRACT: &str = "TEazPvZwDjDtFeJupyo7QunvnrnUjPH8ED";
-pub const MULTICALL3_CALLS_LIMIT: usize = 100;
 
 pub const DEFAULT_BANDWIDTH_BYTES: u64 = 300;
 

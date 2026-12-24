@@ -1,9 +1,8 @@
-use crate::model::map_transaction_error;
 use crate::provider::DEFAULT_PAYMENT_METHODS;
 use crate::providers::moonpay::models::{Asset, FiatCurrencyType, Transaction, WebhookEvent, WebhookPayload};
 use primitives::currency::Currency;
 use primitives::fiat_assets::FiatAssetLimits;
-use primitives::{Chain, FiatQuoteType, FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook};
+use primitives::{Chain, FiatFailureReason, FiatQuoteType, FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook};
 
 #[cfg(test)]
 use primitives::PaymentType;
@@ -113,7 +112,7 @@ pub fn map_order(payload: Transaction) -> FiatTransactionUpdate {
         transaction_hash: payload.crypto_transaction_id,
         fiat_amount: Some(fiat_amount),
         fiat_currency,
-        error: map_transaction_error(status, &payload.status, payload.failure_reason),
+        reason: (status == FiatTransactionStatus::Failed).then(|| map_failure_reason(payload.failure_reason.as_deref().unwrap_or(&payload.status))),
     }
 }
 
@@ -127,12 +126,29 @@ fn map_status(status: &str) -> FiatTransactionStatus {
     }
 }
 
+fn map_failure_reason(reason: &str) -> FiatFailureReason {
+    match reason {
+        "cancelled" | "cancelled_by_customer" => FiatFailureReason::Cancelled,
+        "timeout_deposit" | "timeout_bank_transfer" | "timeout_3d_secure" | "timeout_card_verification" | "timeout_kyc_verification" | "interac_transaction_timeout" => FiatFailureReason::Expired,
+        "payment_authorization_declined" | "payment_authorization_error" | "card_not_supported" | "instant_ach_failure" | "paypal_payment_failed" | "venmo_payment_failed" | "revolut_payment_declined" | "revolut_payment_failed" => {
+            FiatFailureReason::PaymentDeclined
+        }
+        "cash_app_insufficient_funds" => FiatFailureReason::InsufficientFunds,
+        "daily_purchase_limit_exceeded" | "cash_app_limit_reached" => FiatFailureReason::LimitExceeded,
+        "rejected_kyc" | "interac_personal_info_mismatch" => FiatFailureReason::VerificationFailed,
+        "rejected_card" | "rejected_other" => FiatFailureReason::SecurityRejected,
+        "rejected_travel_rule" => FiatFailureReason::Restricted,
+        "refund" => FiatFailureReason::Refunded,
+        _ => FiatFailureReason::Other(reason.to_string()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::providers::moonpay::client::MoonPayClient;
     use primitives::asset_constants::{HYPERCORE_SPOT_USDC_ASSET_ID, HYPEREVM_USDC_ASSET_ID, PLASMA_USDT_ASSET_ID, ROBINHOOD_USDG_ASSET_ID, STELLAR_USDC_ASSET_ID, TEMPO_BRIDGED_USDC_ASSET_ID, TEMPO_PATHUSD_ASSET_ID, TEMPO_USDT0_ASSET_ID};
-    use primitives::{AssetId, FiatTransactionStatus, FiatTransactionUpdate};
+    use primitives::{AssetId, FiatFailureReason, FiatTransactionStatus, FiatTransactionUpdate};
 
     #[test]
     fn test_map_catalog_assets() {
@@ -176,7 +192,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(20.0),
                 fiat_currency: Some("USD".to_string()),
-                error: Some("failed".to_string()),
+                reason: Some(FiatFailureReason::Other("failed".to_string())),
             })
         );
         assert_eq!(
@@ -188,7 +204,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(3123.07),
                 fiat_currency: Some("USD".to_string()),
-                error: None,
+                reason: None,
             })
         );
         assert_eq!(
@@ -200,7 +216,7 @@ mod tests {
                 transaction_hash: Some("0xabc123456789".to_string()),
                 fiat_amount: Some(3123.07),
                 fiat_currency: Some("USD".to_string()),
-                error: None,
+                reason: None,
             })
         );
         assert_eq!(
@@ -224,7 +240,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(8419.77),
                 fiat_currency: Some("USD".to_string()),
-                error: Some("timeout_deposit".to_string()),
+                reason: Some(FiatFailureReason::Expired),
             }
         );
     }
@@ -269,7 +285,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(72.0),
                 fiat_currency: Some("EUR".to_string()),
-                error: None,
+                reason: None,
             }
         );
     }

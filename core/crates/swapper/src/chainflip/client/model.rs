@@ -8,7 +8,11 @@ use primitives::swap::SwapStatus;
 use primitives::{AssetId, Chain, TransactionSwapMetadata, TransactionSwapReferralFee, known_assets::*, swap::CHAINFLIP_REFERRAL_ADDRESS};
 use serde::{Deserialize, Serialize};
 
-use crate::chainflip::{broker::ChainflipAsset, chain::ChainflipChain};
+use crate::chainflip::{
+    broker::ChainflipAsset,
+    chain::ChainflipChain,
+    swap_status::{Failure, RefundEgress, map_failure_reason, map_swap_status},
+};
 use crate::{SwapResult, SwapperChainAsset, SwapperError, SwapperProvider};
 
 const BROKER_FEE_TYPE: &str = "BROKER";
@@ -23,7 +27,7 @@ pub struct SwapTxResponse {
     pub dest_chain: String,
     pub deposit: Option<SwapDeposit>,
     swap_egress: Option<SwapEgress>,
-    pub refund_egress: Option<serde_json::Value>,
+    refund_egress: Option<RefundEgress>,
     estimated_durations_seconds: Option<EstimatedDurations>,
     #[serde(default)]
     brokers: Vec<SwapBroker>,
@@ -33,12 +37,11 @@ pub struct SwapTxResponse {
 
 impl SwapTxResponse {
     pub fn swap_status(&self) -> SwapStatus {
-        match self.state.as_str() {
-            "COMPLETED" if self.refund_egress.is_some() && self.swap_egress.is_none() => SwapStatus::Refunded,
-            "COMPLETED" => SwapStatus::Completed,
-            "FAILED" => SwapStatus::Failed,
-            _ => SwapStatus::Pending,
-        }
+        map_swap_status(&self.state, self.swap_egress.is_some(), self.refund_egress.as_ref(), self.deposit_failure())
+    }
+
+    fn deposit_failure(&self) -> Option<&Failure> {
+        self.deposit.as_ref()?.failure.as_ref()
     }
 
     fn referral_fee(&self) -> Option<TransactionSwapReferralFee> {
@@ -109,6 +112,7 @@ struct EstimatedDurations {
 pub struct SwapDeposit {
     #[serde(deserialize_with = "deserialize_biguint_from_str")]
     pub amount: BigUint,
+    failure: Option<Failure>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -195,13 +199,18 @@ pub fn map_swap_result(response: &SwapTxResponse) -> SwapResult {
         None
     };
 
-    SwapResult { status, metadata, eta_in_seconds }
+    SwapResult {
+        status,
+        metadata,
+        eta_in_seconds,
+        reason: map_failure_reason(response.refund_egress.as_ref(), response.deposit_failure()),
+    }
 }
 
 #[cfg(test)]
 pub mod test {
     use super::*;
-    use primitives::{AssetId, asset_constants::ETHEREUM_USDC_ASSET_ID};
+    use primitives::{AssetId, asset_constants::ETHEREUM_USDC_ASSET_ID, swap::SwapFailureReason};
 
     fn swap_response(json: &str) -> SwapTxResponse {
         serde_json::from_str(json).unwrap()
@@ -212,7 +221,6 @@ pub mod test {
         assert_eq!(
             map_swap_result(&swap_response(include_str!("./test/swap_eth_to_btc.json"))),
             SwapResult {
-                status: SwapStatus::Completed,
                 metadata: Some(TransactionSwapMetadata::new(
                     AssetId::from_chain(Chain::Ethereum),
                     BigUint::from(3190309612162680465u64),
@@ -220,7 +228,7 @@ pub mod test {
                     BigUint::from(9294445u64),
                     SwapperProvider::Chainflip
                 )),
-                eta_in_seconds: None,
+                ..SwapResult::from(SwapStatus::Completed)
             }
         );
     }
@@ -228,7 +236,7 @@ pub mod test {
     #[test]
     fn test_a_partly_filled_vault_swap_with_a_refund_is_completed() {
         let partial = SwapTxResponse {
-            refund_egress: Some(serde_json::json!({ "amount": "1000" })),
+            refund_egress: swap_response(include_str!("./test/swap_btc_to_usdt_refunded.json")).refund_egress,
             ..swap_response(include_str!("./test/swap_eth_to_btc.json"))
         };
         let result = map_swap_result(&partial);
@@ -259,7 +267,6 @@ pub mod test {
         assert_eq!(
             map_swap_result(&swap_response(include_str!("./test/swap_usdc_to_sol.json"))),
             SwapResult {
-                status: SwapStatus::Completed,
                 metadata: Some(TransactionSwapMetadata::new(
                     ETHEREUM_USDC_ASSET_ID.clone(),
                     BigUint::from(39991656u64),
@@ -267,7 +274,7 @@ pub mod test {
                     BigUint::from(505634558u64),
                     SwapperProvider::Chainflip
                 )),
-                eta_in_seconds: None,
+                ..SwapResult::from(SwapStatus::Completed)
             }
         );
     }
@@ -277,7 +284,6 @@ pub mod test {
         assert_eq!(
             map_swap_result(&swap_response(include_str!("./test/swap_sol_to_btc.json"))),
             SwapResult {
-                status: SwapStatus::Completed,
                 metadata: Some(TransactionSwapMetadata::new(
                     AssetId::from_chain(Chain::Solana),
                     BigUint::from(150000000u64),
@@ -285,7 +291,7 @@ pub mod test {
                     BigUint::from(17057u64),
                     SwapperProvider::Chainflip
                 )),
-                eta_in_seconds: None,
+                ..SwapResult::from(SwapStatus::Completed)
             }
         );
     }
@@ -348,6 +354,13 @@ pub mod test {
     #[test]
     fn test_map_swap_result_without_metadata() {
         assert_eq!(map_swap_result(&swap_response(include_str!("./test/swap_btc_to_usdt_refunded.json"))), SwapResult::from(SwapStatus::Refunded));
+        assert_eq!(
+            map_swap_result(&swap_response(include_str!("./test/swap_usdt_to_btc_rejected_refunded.json"))),
+            SwapResult {
+                reason: Some(SwapFailureReason::Rejected),
+                ..SwapResult::from(SwapStatus::Refunded)
+            }
+        );
 
         let failed = SwapTxResponse {
             state: "FAILED".to_string(),

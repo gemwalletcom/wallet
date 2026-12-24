@@ -45,6 +45,10 @@ pub fn in_transit_swap_provider(transaction: &Transaction, deposit_addresses: &D
         .or_else(|| deposit_address_provider(transaction, deposit_addresses))
 }
 
+pub fn to_chain(transaction: &Transaction) -> Option<Chain> {
+    transaction.swap_metadata().map(|metadata| metadata.to_asset.chain).or_else(|| ThorchainMemo::parse(&thorchain_memo(transaction)?)?.to_chain())
+}
+
 fn deposit_address_provider(transaction: &Transaction, deposit_addresses: &DepositAddressMap) -> Option<SwapperProvider> {
     deposit_keys(transaction)
         .iter()
@@ -209,6 +213,21 @@ mod tests {
         let deposit_addresses = DepositAddressMap::from([(vault.clone(), SwapperProvider::NearIntents)]);
         let transaction = Transaction { to: vault, ..Transaction::mock() };
         assert_eq!(swap_provider_with_vault_addresses(&transaction, &deposit_addresses), Some(SwapperProvider::NearIntents));
+    }
+
+    #[test]
+    fn test_to_chain() {
+        for (memo, chain) in [
+            ("=:s:0x3cE7821E02cd9816D382CC92f263d69137c123A2:12051572/1/0:g1:50", Some(Chain::SmartChain)),
+            ("=:ETH.USDT:0x858734a6353C9921a78fB3c937c8E20Ba6f36902", Some(Chain::Ethereum)),
+            ("304041773", None),
+        ] {
+            let transaction = Transaction {
+                memo: Some(memo.to_string()),
+                ..Transaction::mock()
+            };
+            assert_eq!(to_chain(&transaction), chain, "{memo}");
+        }
     }
 
     #[test]

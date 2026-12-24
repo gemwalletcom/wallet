@@ -49,11 +49,11 @@ import kotlinx.coroutines.withContext
 import uniffi.gemstone.GemAcquireAsset
 import uniffi.gemstone.GemConfirmAction
 import uniffi.gemstone.GemConfirmErrorInfo
-import uniffi.gemstone.GemConfirmFeeSelection
 import uniffi.gemstone.GemConfirmSnapshot
 import uniffi.gemstone.GemConfirmTransferServiceInterface
 import uniffi.gemstone.GemConfirmation
 import uniffi.gemstone.GemInfoAction
+import uniffi.gemstone.GemNetworkFeeChange
 import uniffi.gemstone.GemRefreshKind
 import uniffi.gemstone.GemSubmitOutcome
 import uniffi.gemstone.GemTransferData
@@ -202,11 +202,9 @@ class ConfirmTransferViewModel @Inject constructor(
     private val executeError = MutableStateFlow<String?>(null)
     val executeErrorText: StateFlow<String?> = executeError.asStateFlow()
 
-    fun changeFeeSelection(selection: GemConfirmFeeSelection) = command { selectFee(selection) }
+    fun changeFee(change: GemNetworkFeeChange) = command { changeFee(change) }
 
     fun changePaymentAsset(assetId: AssetId) = command { selectPaymentAsset(assetId.toIdentifier()) }
-
-    fun changeFeeAsset(assetId: AssetId) = command { selectFeeAsset(assetId.toIdentifier()) }
 
     fun refresh() = command { refresh() }
 

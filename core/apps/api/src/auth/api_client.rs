@@ -16,7 +16,7 @@ pub struct DeviceTransactionsRead;
 pub struct FiatQuotesRead;
 pub struct FiatTransactionsRead;
 
-fn bearer_secret(parts: &Parts) -> Result<&str, ApiError> {
+pub fn bearer_secret(parts: &Parts) -> Result<&str, ApiError> {
     let value = parts
         .headers
         .get(AUTHORIZATION_HEADER)
@@ -37,22 +37,6 @@ where
         return Err(ApiError::unauthorized(format!("Invalid API client for scope {}", scope.as_ref())));
     }
     Ok(())
-}
-
-macro_rules! permission {
-    ($guard:ident, $scope:expr) => {
-        impl<S> FromRequestParts<S> for $guard
-        where
-            S: Send + Sync,
-            Arc<AccessClient>: FromRef<S>,
-        {
-            type Rejection = ApiError;
-
-            async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-                authorize(parts, state, $scope).await.map(|_| $guard)
-            }
-        }
-    };
 }
 
 permission!(AdminWrite, ApiClientScope::AdminWrite);

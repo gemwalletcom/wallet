@@ -2,7 +2,7 @@ use crate::OptionStringExt;
 use crate::contract_call_data::ContractCallData;
 use crate::earn_type::EarnType;
 use crate::stake_type::StakeType;
-use crate::swap::{ApprovalData, SwapData};
+use crate::swap::{ApprovalData, SwapData, SwapQuoteData, SwapQuoteDataType};
 use crate::transaction_fee::TransactionFee;
 use crate::transaction_load_metadata::TransactionLoadMetadata;
 use crate::{ApplicationMetadata, Asset, AssetId, GasPriceType, PaymentInvoice, PerpetualType, SignerError, TransactionType, TransferDataExtra, nft::NFTAsset, perpetual::AccountDataType};
@@ -118,6 +118,23 @@ impl TransactionInputType {
         }
     }
 
+    pub(crate) fn swap_deposit(&self) -> Option<(&Asset, &SwapQuoteData)> {
+        match self {
+            TransactionInputType::Swap { from_asset, swap_data, .. } => match swap_data.data.data_type {
+                SwapQuoteDataType::Transfer => Some((from_asset, &swap_data.data)),
+                SwapQuoteDataType::Contract => None,
+            },
+            _ => None,
+        }
+    }
+
+    pub fn swap_deposit_as_transfer(self) -> Self {
+        match self.swap_deposit() {
+            Some((asset, _)) => TransactionInputType::Transfer { asset: asset.clone() },
+            None => self,
+        }
+    }
+
     pub fn get_recipient_asset(&self) -> &Asset {
         match self {
             TransactionInputType::Transfer { asset } | TransactionInputType::Withdrawal { asset } => asset,
@@ -189,6 +206,19 @@ impl TransactionLoadInput {
 }
 
 impl TransactionLoadInput {
+    pub fn swap_deposit_as_transfer(self) -> Self {
+        let Some((asset, deposit)) = self.input_type.swap_deposit() else {
+            return self;
+        };
+        Self {
+            input_type: TransactionInputType::Transfer { asset: asset.clone() },
+            destination_address: deposit.to.clone(),
+            value: deposit.value.clone().min(self.value),
+            memo: deposit.memo.clone(),
+            ..self
+        }
+    }
+
     pub fn get_data_extra(&self) -> Result<&TransferDataExtra, &'static str> {
         self.input_type.get_generic_data()
     }
@@ -216,6 +246,13 @@ impl SignerInput {
     pub fn new(input: TransactionLoadInput, fee: TransactionFee) -> Self {
         Self { input, fee }
     }
+
+    pub fn swap_deposit_as_transfer(self) -> Self {
+        Self {
+            input: self.input.swap_deposit_as_transfer(),
+            ..self
+        }
+    }
 }
 
 impl Deref for SignerInput {
@@ -235,7 +272,7 @@ pub struct TransactionLoadData {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Asset, DelegationValidator, PerpetualConfirmData, PerpetualDirection, Resource};
+    use crate::{Asset, DelegationValidator, PerpetualConfirmData, PerpetualDirection, Resource, SwapProvider, TransactionPreloadInput};
 
     #[test]
     fn transaction_types() {
@@ -298,6 +335,46 @@ mod tests {
 
         assert_eq!(TransactionInputType::Transfer { asset: Asset::mock() }.get_stake_type().unwrap_err(), "expected stake transaction");
         assert_eq!(TransactionInputType::Transfer { asset: Asset::mock() }.get_perpetual_type().unwrap_err(), "expected perpetual transaction");
+    }
+
+    #[test]
+    fn test_a_swap_deposit_is_sent_as_a_plain_transfer() {
+        let load = |swap_data: SwapData, value: u32| TransactionLoadInput {
+            destination_address: "wallet".to_string(),
+            value: value.into(),
+            is_max_value: true,
+            ..TransactionLoadInput::mock_with_input_type(TransactionInputType::Swap {
+                from_asset: Asset::mock_sol(),
+                to_asset: Asset::mock_btc(),
+                swap_data,
+            })
+        };
+        let deposit = SwapData {
+            data: SwapQuoteData::new_transfer("deposit".to_string(), 500u32.into(), Some("memo".to_string())),
+            ..SwapData::mock()
+        };
+
+        for (value, sent) in [(500, 500), (490, 490), (999, 500)] {
+            let transfer = load(deposit.clone(), value).swap_deposit_as_transfer();
+            assert_eq!((transfer.input_type.transaction_type(), transfer.input_type.get_asset()), (TransactionType::Transfer, &Asset::mock_sol()));
+            assert_eq!((transfer.destination_address.as_str(), transfer.memo.as_deref(), transfer.is_max_value), ("deposit", Some("memo"), true));
+            assert_eq!(transfer.value, BigUint::from(sent as u32), "{value}: never more than the provider quoted or the wallet can send");
+        }
+
+        let preload = |swap_data: SwapData| {
+            TransactionPreloadInput {
+                input_type: load(swap_data, 500).input_type,
+                sender_address: "sender".to_string(),
+                destination_address: "wallet".to_string(),
+                references: vec![],
+            }
+            .swap_deposit_as_transfer()
+        };
+        assert_eq!(preload(deposit).destination_address, "deposit");
+
+        let contract = SwapData::mock_with_provider(SwapProvider::Jupiter);
+        assert!(load(contract.clone(), 500).swap_deposit_as_transfer().input_type.get_swap_data().is_ok(), "a contract call stays a swap");
+        assert_eq!(preload(contract).destination_address, "wallet");
     }
 
     #[test]

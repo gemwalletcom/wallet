@@ -146,6 +146,7 @@ pub(crate) trait DexPool {
 
 pub(crate) trait NativeTwoHop<Pool> {
     fn liquidity(&self, pool: &Pool) -> u128;
+    fn two_hop_quote_accounts(&self, address: &Pubkey, pool: &Pool, input_mint: &Pubkey) -> Result<Vec<QuoteAccount>, SwapperError>;
     fn two_hop_swap_instruction(&self, first: &(Pubkey, Pool), second: &(Pubkey, Pool), swap: &PoolSwap, intermediate: &SwapToken) -> Result<Instruction, SwapperError>;
 }
 

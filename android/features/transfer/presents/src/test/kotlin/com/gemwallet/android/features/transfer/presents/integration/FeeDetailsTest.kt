@@ -8,13 +8,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gemwallet.android.ext.toGem
-import com.gemwallet.android.ext.toPrimitives
 import com.gemwallet.android.features.transfer.presents.confirm.components.FeeDetails
 import com.gemwallet.android.model.text
 import com.gemwallet.android.testkit.mockAsset
@@ -27,16 +27,20 @@ import com.gemwallet.android.testkit.mockGemFeeRateRows
 import com.gemwallet.android.testkit.mockGemFormattedNumber
 import com.gemwallet.android.testkit.mockGemNetworkFeeScreen
 import com.gemwallet.android.ui.R
+import com.gemwallet.android.ui.localization.text
 import com.gemwallet.android.ui.theme.WalletTheme
 import com.wallet.core.primitives.AssetId
 import com.wallet.core.primitives.Chain
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import uniffi.gemstone.FeePriority
+import uniffi.gemstone.GemConfirmFeeSelection
 import uniffi.gemstone.GemFeeRateKind
 import uniffi.gemstone.GemListRowTitle
+import uniffi.gemstone.GemNetworkFeeChange
 import uniffi.gemstone.GemNumberUnit
 import java.math.BigInteger
 
@@ -52,6 +56,7 @@ class FeeDetailsTest {
         ),
     )
     private var screen by mutableStateOf(mockGemNetworkFeeScreen(rates = custom.rows, custom = custom))
+    private var saved: GemNetworkFeeChange? = null
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test
@@ -88,37 +93,52 @@ class FeeDetailsTest {
     }
 
     @Test
-    fun pickingAFeeAssetReturnsToTheNetworkFee() {
+    fun aSpeedIsSavedOnlyWhenTheSheetIsConfirmed() {
+        val fast = GemFeeRateKind.Priority(FeePriority.FAST)
+        screen = mockGemNetworkFeeScreen(
+            rates = mockGemFeeRateRows(
+                rows = listOf(
+                    mockGemFeeRateRow(kind = GemFeeRateKind.Priority(FeePriority.NORMAL), title = GemListRowTitle.NORMAL_FEE, isSelected = true),
+                    mockGemFeeRateRow(kind = fast, title = GemListRowTitle.FAST_FEE),
+                ),
+                showsOptions = true,
+            ),
+        )
+        showFeeDetails()
+
+        composeRule.onNodeWithText(GemListRowTitle.FAST_FEE.text(context)).performClick()
+        assertNull(saved)
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.common_done)).performClick()
+        assertEquals(GemNetworkFeeChange(selection = GemConfirmFeeSelection.Priority(FeePriority.FAST)), saved)
+    }
+
+    @Test
+    fun aPickedFeeAssetShowsOnTheNetworkFeeAndIsSavedWithTheCheckmark() {
         val picked = mockGemFeeAsset(asset = mockAsset(id = AssetId(Chain.Tempo, "usdt0")).toGem(), row = mockGemAssetItemRow(title = "USDT0"))
         val feeAsset = mockGemFeeAsset(asset = mockAsset(id = AssetId(Chain.Tempo, "pathusd")).toGem(), row = mockGemAssetItemRow(title = "PathUSD"))
         screen = mockGemNetworkFeeScreen(feeAsset = feeAsset, feeAssets = listOf(feeAsset, picked))
-        var isCancelled = false
+        showFeeDetails()
 
-        showFeeDetails(
-            onSelectFeeAsset = {
-                assertEquals(picked.asset.toPrimitives().id, it)
-                screen = screen.copy(feeAsset = picked)
-            },
-            onCancel = { isCancelled = true },
-        )
         composeRule.onNodeWithText("PathUSD").performClick()
         composeRule.onNodeWithText("USDT0").performClick()
-
         composeRule.onNodeWithText(context.getString(R.string.transfer_network_fee)).assertIsDisplayed()
         composeRule.onNodeWithText("USDT0").assertIsDisplayed()
         composeRule.onNodeWithText("PathUSD").assertDoesNotExist()
-        assertFalse(isCancelled)
+        assertNull(saved)
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.common_done)).performClick()
+        assertEquals(GemNetworkFeeChange(feeAssetId = picked.asset.id), saved)
     }
 
-    private fun showFeeDetails(onSelectFeeAsset: (AssetId) -> Unit = {}, onCancel: () -> Unit = {}) {
+    private fun showFeeDetails() {
         composeRule.setContent {
             WalletTheme {
                 FeeDetails(
                     isVisible = true,
                     screen = screen,
-                    onSelectFee = {},
-                    onSelectFeeAsset = onSelectFeeAsset,
-                    onCancel = onCancel,
+                    onConfirm = { saved = it },
+                    onCancel = {},
                 )
             }
         }

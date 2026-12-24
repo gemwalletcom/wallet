@@ -1,10 +1,16 @@
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use primitives::WalletId;
 
-use super::GemWalletPreferencesStore;
+use super::{GemWalletPreferencesService, GemWalletPreferencesStore};
 use crate::services::error::GemServiceError;
+
+impl GemWalletPreferencesService {
+    pub fn mock() -> Self {
+        Self::new(Arc::new(MemoryWalletPreferencesStore::default()))
+    }
+}
 
 #[derive(Default)]
 pub struct MemoryWalletPreferencesStore {

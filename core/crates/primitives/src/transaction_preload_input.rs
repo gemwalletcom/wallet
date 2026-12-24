@@ -9,6 +9,17 @@ pub struct TransactionPreloadInput {
 }
 
 impl TransactionPreloadInput {
+    pub fn swap_deposit_as_transfer(self) -> Self {
+        let Some((asset, deposit)) = self.input_type.swap_deposit() else {
+            return self;
+        };
+        Self {
+            input_type: TransactionInputType::Transfer { asset: asset.clone() },
+            destination_address: deposit.to.clone(),
+            ..self
+        }
+    }
+
     pub fn get_website(&self) -> Option<String> {
         match &self.input_type {
             TransactionInputType::Generic { metadata: app_metadata, .. } => Some(app_metadata.url.clone()),

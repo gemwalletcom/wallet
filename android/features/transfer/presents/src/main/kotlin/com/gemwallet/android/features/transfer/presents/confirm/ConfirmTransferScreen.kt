@@ -293,8 +293,7 @@ fun ConfirmTransferScreen(
         FeeDetails(
             isVisible = showSelectTxSpeed,
             screen = snapshot?.networkFee,
-            onSelectFee = viewModel::changeFeeSelection,
-            onSelectFeeAsset = viewModel::changeFeeAsset,
+            onConfirm = viewModel::changeFee,
             onCancel = { showSelectTxSpeed = false },
         )
 

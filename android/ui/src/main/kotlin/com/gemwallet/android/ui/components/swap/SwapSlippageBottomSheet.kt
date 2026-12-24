@@ -42,12 +42,14 @@ import uniffi.gemstone.GemSlippageViewState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SwapSlippageBottomSheet(state: GemSlippageViewState?, onAuto: (Boolean) -> Unit, onInput: (String) -> Unit, onDismiss: () -> Unit) {
+fun SwapSlippageBottomSheet(state: GemSlippageViewState?, onAuto: (Boolean) -> Unit, onInput: (String) -> Unit, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(
         isVisible = state != null,
         onDismissRequest = onDismiss,
         expansion = SheetExpansion.Full,
         title = stringResource(R.string.swap_slippage),
+        onConfirm = onConfirm,
+        isConfirmEnabled = state?.allowsConfirm == true,
     ) {
         state ?: return@ModalBottomSheet
         val context = LocalContext.current

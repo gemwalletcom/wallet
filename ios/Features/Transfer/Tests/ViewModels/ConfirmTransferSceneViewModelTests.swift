@@ -9,6 +9,7 @@ import enum Gemstone.GemConfirmError
 import enum Gemstone.GemConfirmRowContent
 import struct Gemstone.GemConfirmSnapshot
 import enum Gemstone.GemListRow
+import struct Gemstone.GemNetworkFeeChange
 import enum Gemstone.GemSubmitOutcome
 import struct Gemstone.GemSubmitResult
 import struct Gemstone.PaymentVerification
@@ -43,8 +44,9 @@ struct ConfirmTransferSceneViewModelTests {
     @Test
     func everyCommandShowsItsNewRevision() async {
         let asset = Asset.mock(id: .mock(chain: .smartChain))
+        let fastFee = GemNetworkFeeChange(selection: .priority(priority: .fast))
         let commands: [(GemConfirmationMock.Call, (ConfirmTransferSceneViewModel) async -> Void)] = [
-            (.selectFee(.priority(priority: .fast)), { $0.changeFeeSelection(.priority(priority: .fast)) }),
+            (.changeFee(fastFee), { $0.changeFee(fastFee) }),
             (.selectPaymentAsset(asset.id), { $0.selectPaymentAsset(asset) }),
             (.refresh, { $0.refresh(.timer) }),
             (.reload, { $0.refresh(.user) }),
@@ -192,13 +194,14 @@ struct ConfirmTransferSceneViewModelTests {
 
     @Test
     func aTapAfterAFeeChangeDoesNotSubmit() async {
+        let fastFee = GemNetworkFeeChange(selection: .priority(priority: .fast))
         let confirmation = GemConfirmationMock(current: .mock(revision: 1, action: .execute), script: [.mock(revision: 2)])
         let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
 
-        model.changeFeeSelection(.priority(priority: .fast))
+        model.changeFee(fastFee)
         await model.onSelectConfirm(revision: 1)
 
-        #expect(confirmation.calls == [.selectFee(.priority(priority: .fast))])
+        #expect(confirmation.calls == [.changeFee(fastFee)])
     }
 
     @Test

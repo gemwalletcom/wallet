@@ -1748,7 +1748,6 @@ pub struct SwapQuote {
     pub slippage_bps: u32,
     pub slippage_mode: primitives::SlippageMode,
     pub eta_in_seconds: Option<u32>,
-    pub use_max_amount: Option<bool>,
 }
 
 #[uniffi::remote(Record)]

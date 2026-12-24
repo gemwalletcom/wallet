@@ -78,8 +78,8 @@ public struct PerpetualScene: View {
         .sheet(item: $model.isPresentingLeverage) {
             SelectableListNavigationStack(
                 model: SelectableListViewModel(leverage: $0),
-                onFinishSelection: model.onFinishLeverage,
-                listContent: { ListItemView(title: $0.displayText) },
+                onConfirm: model.onFinishLeverage,
+                listContent: { option, _ in ListItemView(title: option.displayText) },
             )
         }
         .alert(

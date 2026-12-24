@@ -20,7 +20,7 @@ impl<C: Client + Clone> ChainBlockTransactions for XrpClient<C> {
 #[async_trait]
 impl<C: Client + Clone> ChainTransaction for XrpClient<C> {
     async fn get_transaction_by_hash(&self, request: TransactionIdRequest) -> Result<Option<Transaction>, Box<dyn Error + Sync + Send>> {
-        let Some(transaction) = self.get_transaction::<XrpTransaction>(&request.hash).await? else {
+        let Some(transaction) = self.get_transaction::<XrpTransaction>(&request.hash).await?.filter(|transaction| transaction.validated) else {
             return Ok(None);
         };
         let Some((account, ledger_index)) = batch_ledger(&transaction) else {
@@ -85,6 +85,16 @@ mod tests {
 
         assert_eq!(swap(by_hash.into_iter().collect()), Some(BATCH_SWAP_HASH.to_string()));
         assert_eq!(swap(by_address), Some(BATCH_SWAP_HASH.to_string()));
+    }
+
+    #[tokio::test]
+    async fn test_get_transaction_by_hash_before_validation() {
+        let client = XrpClient::new(mock_jsonrpc_client(|_, _| {
+            Ok(serde_json::from_str::<Value>(include_str!("../testdata/transaction_status_pending.json")).unwrap()["result"].clone())
+        }));
+        let request = TransactionIdRequest::new(Chain::Xrp, "474F58E6C78F1DE8542036AB3C16E2B5A4089241DEE3E58142154DC3CA0E8271".to_string(), None);
+
+        assert_eq!(client.get_transaction_by_hash(request).await.unwrap(), None);
     }
 }
 

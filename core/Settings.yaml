@@ -115,6 +115,7 @@ fiat:
       key:
         secret: ""
 swap:
+  url: "https://api.gemwallet.com/proxy/swap"
   nearintents:
     url: "https://1click.chaindefuser.com"
   okx:

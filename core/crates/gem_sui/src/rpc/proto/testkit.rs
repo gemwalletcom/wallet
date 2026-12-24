@@ -1,8 +1,8 @@
 use num_bigint::BigInt;
 
 use crate::rpc::proto::service::{StakingPool, SystemState, Validator, ValidatorSet};
-use crate::rpc::proto::transactions::{CommandOutput, CommandResult, ExecutionError, ExecutionStatus};
-use crate::rpc::proto::{BalanceChange, Bcs, Epoch, ExecutedTransaction, SimulateTransactionResponse, TransactionEffects};
+use crate::rpc::proto::transactions::{CommandOutput, CommandResult, Event, ExecutionError, ExecutionStatus};
+use crate::rpc::proto::{BalanceChange, Bcs, Epoch, ExecutedTransaction, SimulateTransactionResponse, TransactionEffects, TransactionEvents};
 
 pub(crate) const TEST_VALIDATOR_ADDRESS: &str = "validator";
 const TEST_POOL_ID: &str = "pool";
@@ -26,6 +26,17 @@ impl TransactionEffects {
                 error: error.map(|description| ExecutionError { description: Some(description.to_string()) }),
             }),
             ..Default::default()
+        }
+    }
+}
+
+impl TransactionEvents {
+    pub fn mock(event_type: &str) -> Self {
+        Self {
+            events: vec![Event {
+                event_type: Some(event_type.to_string()),
+                ..Default::default()
+            }],
         }
     }
 }

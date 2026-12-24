@@ -10,7 +10,7 @@ use primitives::{ApplicationMetadata, Asset, AssetId, Chain, PlatformStore, Simu
 use super::GemConfirmError;
 use super::{
     ConfirmSession, ConfirmState, ConfirmTransaction, GemConfirmData, GemConfirmFee, GemConfirmFeeSelection, GemConfirmInput, GemConfirmLoad, GemConfirmMetadata, GemConfirmService, GemConfirmSimulation, GemConfirmSimulationState,
-    GemConfirmTransferService, GemConfirmation, GemFeeAsset, GemSubmitResult, SendInput,
+    GemConfirmTransferService, GemConfirmation, GemFeeAsset, GemNetworkFeeChange, GemSubmitResult, SendInput,
 };
 use crate::api::{GemApiClient, GemDeviceApiClient, GemStaticApiClient};
 use crate::gateway::GemGateway;
@@ -423,11 +423,11 @@ impl ConfirmSession {
     }
 
     pub fn fee(&self, priority: FeePriority) -> Self {
-        self.with(|session| session.on_fee_selection(GemConfirmFeeSelection::Priority { priority }))
+        self.with(|session| session.on_fee_change(GemNetworkFeeChange::selection(GemConfirmFeeSelection::Priority { priority })))
     }
 
     pub fn fee_paid_in(&self, asset_id: AssetId) -> Self {
-        self.with(|session| session.on_fee_asset(asset_id))
+        self.with(|session| session.on_fee_change(GemNetworkFeeChange::fee_asset(&asset_id)))
     }
 
     pub fn paid_with(&self, asset_id: AssetId) -> Self {
@@ -639,6 +639,22 @@ impl SendInput {
 
 pub fn gwei(value: u64) -> BigInt {
     BigInt::from(value) * 1_000_000_000
+}
+
+impl GemNetworkFeeChange {
+    pub fn selection(selection: GemConfirmFeeSelection) -> Self {
+        Self {
+            selection: Some(selection),
+            fee_asset_id: None,
+        }
+    }
+
+    pub fn fee_asset(asset_id: &AssetId) -> Self {
+        Self {
+            selection: None,
+            fee_asset_id: Some(asset_id.clone()),
+        }
+    }
 }
 
 impl GemFeeAsset {

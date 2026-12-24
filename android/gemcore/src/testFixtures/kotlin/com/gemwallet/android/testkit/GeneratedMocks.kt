@@ -2601,7 +2601,6 @@ fun mockSwapQuote(
     slippageBps: UInt = 0u,
     slippageMode: uniffi.gemstone.SwapperSlippageMode = uniffi.gemstone.SwapperSlippageMode.AUTO,
     etaInSeconds: UInt? = null,
-    useMaxAmount: Boolean? = null,
 ) = uniffi.gemstone.SwapQuote(
     fromAddress = fromAddress,
     fromValue = fromValue,
@@ -2612,7 +2611,6 @@ fun mockSwapQuote(
     slippageBps = slippageBps,
     slippageMode = slippageMode,
     etaInSeconds = etaInSeconds,
-    useMaxAmount = useMaxAmount,
 )
 
 fun mockSwapQuoteData(

@@ -27,6 +27,19 @@ A visible hitch, a flash of empty content, a row that blinks or jumps, two parts
 
 **Feature symbol.** A screen or sheet that introduces one feature or asks for one decision shows one large symbol from the platform's own set, in the brand blue with no background, above a bold title and a short description, at the size of an info sheet. Every such screen uses this one look so the user recognizes it; a new one copies it rather than drawing an icon.
 
+### Sheets
+
+Every sheet has the same buttons in the same places, so the user always knows whether a change was kept.
+
+| When | Expected | Why |
+|---|---|---|
+| A sheet opens | Close on the left, which closes it and saves nothing | looking never changes anything |
+| The sheet holds something the user can change | Done on the right as well, which saves the change and closes the sheet; it is off until the change can be saved | nothing is saved by leaving |
+| The user picks from a list opened inside a sheet, such as Providers on a swap's Details | the list is a page with a back arrow; the pick shows on the page before and is saved with Done | |
+| The user swipes a sheet down, taps outside it, or goes back on Android's first page | the same as Close | |
+| A tap opens something or picks what the screen underneath asks for, such as Select Asset | only Close; the tap is the choice | there is no change to save |
+| The sheet leads to a signature or runs a task, such as Auto Close on an open position or Add Node | Close, and a named button at the bottom instead of Done | the button says what happens next |
+
 ## Numbers
 
 Both apps write every number the same way. The examples are in US English and US dollars; separators and where the currency symbol goes follow the user's locale, and in a right-to-left language a sign stays in front of its number, so `-3 ADA` never reads `ADA 3-`.
@@ -193,6 +206,7 @@ Confirm and Transaction details show the Network Fee the same way.
 | There is not enough of the coin that pays the fee, or of the asset sent, on any network | the explanation offers Buy, Swap and Receive for that asset; Swap opens with that asset to receive and pays with the most valuable held asset, in the wallet's order, that can cover its own network fee: it pays its fee itself or the wallet holds its fee asset, which is never the coin being bought; nothing found leaves the pay side to the user | a token on the same network needs that coin to move, so swapping it for the coin led back to the same explanation; ranking by value leaves a small coin kept only for gas below the assets the user holds as money |
 | The user taps Network Fee on Confirm | the fee in its coin above its value, and faster, slower or custom fees where the network allows | |
 | Confirm fails to load after an earlier load found fee options | the row reads `-` until a fee loads and still opens those options, showing the last fee that loaded; picking another fee loads again | the fee the user picked can be what made the load fail, and Try Again would only repeat it |
+| The user picks another fee, or another asset to pay it | the sheet shows the pick, and Done loads Confirm with it; another asset's fee shows once Confirm loads | a fee worked out in the asset before would be wrong |
 | Confirm refreshes while the user types a custom fee | the typed value stays until they confirm it or leave the custom fee screen | a refresh never takes back what the user typed |
 | The fee rows are built on an EVM network | what the network is expected to charge: its current base fee plus a tip; the transaction is signed to allow up to double that base fee, and the balance must cover that room | the base fee can rise by up to 12.5% per block and Confirm refreshes once a minute, so without room a transaction that misses the next block gets stuck; the user pays only the actual base fee, so the room is never charged |
 | The user sends the most of the network's own coin on an EVM network | the transaction is signed with no room above the base fee, except 5% on Arbitrum and Robinhood | room above the base fee would stay behind in the wallet |

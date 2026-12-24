@@ -101,11 +101,11 @@ private struct GetAssetNavigationStack: View {
                     selectedAction = $0
                 },
             )
-            .toolbarDismissItem(type: .close, placement: .topBarLeading)
+            .toolbarDismissItem()
             .sheet(item: $selectedAction) { action in
                 NavigationStack(path: $actionNavigationPath) {
                     destination(for: action)
-                        .toolbarDismissItem(type: .close, placement: .topBarLeading)
+                        .toolbarDismissItem()
                         .navigationBarTitleDisplayMode(.inline)
                         .navigationDestination(keyedBy: ConfirmTransferInput.self) { input in
                             ConfirmTransferDestination(wallet: model.assetAcquisitionWallet, data: input.data, onComplete: { model.isPresentingSheet = nil })

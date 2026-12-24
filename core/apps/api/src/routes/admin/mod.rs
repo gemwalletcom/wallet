@@ -7,6 +7,7 @@ mod lists;
 mod nft;
 mod prices;
 mod transactions;
+pub mod webhooks;
 
 use axum::Router;
 use axum::routing::{get, post, put};

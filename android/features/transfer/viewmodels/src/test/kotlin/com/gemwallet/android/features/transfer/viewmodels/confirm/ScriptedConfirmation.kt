@@ -3,9 +3,9 @@ package com.gemwallet.android.features.transfer.viewmodels.confirm
 import com.gemwallet.android.testkit.mockGemConfirmSnapshot
 import uniffi.gemstone.AssetId
 import uniffi.gemstone.GemConfirmAction
-import uniffi.gemstone.GemConfirmFeeSelection
 import uniffi.gemstone.GemConfirmSnapshot
 import uniffi.gemstone.GemConfirmation
+import uniffi.gemstone.GemNetworkFeeChange
 import uniffi.gemstone.GemSubmitOutcome
 import uniffi.gemstone.NoHandle
 
@@ -16,8 +16,7 @@ class ScriptedConfirmation(
 ) : GemConfirmation(NoHandle) {
 
     sealed interface Call {
-        data class SelectFee(val selection: GemConfirmFeeSelection) : Call
-        data class SelectFeeAsset(val assetId: AssetId) : Call
+        data class ChangeFee(val change: GemNetworkFeeChange) : Call
         data class SelectPaymentAsset(val assetId: AssetId) : Call
         data object Reload : Call
         data object Refresh : Call
@@ -34,9 +33,7 @@ class ScriptedConfirmation(
 
     override fun snapshot() = current
 
-    override fun selectFee(selection: GemConfirmFeeSelection) = request(Call.SelectFee(selection))
-
-    override fun selectFeeAsset(assetId: AssetId) = request(Call.SelectFeeAsset(assetId))
+    override fun changeFee(change: GemNetworkFeeChange) = request(Call.ChangeFee(change))
 
     override fun selectPaymentAsset(assetId: AssetId) = request(Call.SelectPaymentAsset(assetId))
 

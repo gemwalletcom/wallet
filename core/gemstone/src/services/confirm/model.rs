@@ -66,11 +66,18 @@ impl GemConfirmLoadOptions {
         }
     }
 
-    pub(super) fn on_fee_selection(&self, selection: GemConfirmFeeSelection) -> GemConfirmLoadOptions {
-        Self { fee_selection: selection, ..self.clone() }
+    pub(super) fn on_fee_change(&self, change: GemNetworkFeeChange, loaded_fee_asset: Option<AssetId>) -> GemConfirmLoadOptions {
+        let options = match change.selection {
+            Some(fee_selection) => Self { fee_selection, ..self.clone() },
+            None => self.clone(),
+        };
+        match change.fee_asset_id {
+            Some(picked) => options.on_fee_asset(picked, loaded_fee_asset),
+            None => options,
+        }
     }
 
-    pub(super) fn on_fee_asset(&self, picked: AssetId, loaded_fee_asset: Option<AssetId>) -> GemConfirmLoadOptions {
+    fn on_fee_asset(&self, picked: AssetId, loaded_fee_asset: Option<AssetId>) -> GemConfirmLoadOptions {
         let current = self.fee_asset_id.clone().or(loaded_fee_asset);
         if current.as_ref() == Some(&picked) {
             return self.clone();
@@ -344,7 +351,71 @@ pub struct GemNetworkFeeScreen {
     pub custom: Option<GemCustomFeeSession>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, uniffi::Record)]
+pub struct GemNetworkFeeChange {
+    #[uniffi(default = None)]
+    pub selection: Option<GemConfirmFeeSelection>,
+    #[uniffi(default = None)]
+    pub fee_asset_id: Option<AssetId>,
+}
+
+#[uniffi::export]
 impl GemNetworkFeeScreen {
+    pub fn with_change(&self, change: GemNetworkFeeChange) -> Self {
+        let screen = match &change.selection {
+            Some(selection) => self.with_selection(selection),
+            None => self.clone(),
+        };
+        match change.fee_asset_id {
+            Some(asset_id) => screen.with_fee_asset(&asset_id),
+            None => screen,
+        }
+    }
+}
+
+impl GemNetworkFeeScreen {
+    fn with_selection(&self, selection: &GemConfirmFeeSelection) -> Self {
+        let picked = match selection {
+            GemConfirmFeeSelection::Priority { priority } => GemFeeRateKind::Priority { priority: *priority },
+            GemConfirmFeeSelection::Custom { .. } => GemFeeRateKind::Custom,
+        };
+        let Some(rates) = &self.rates else {
+            return self.clone();
+        };
+        let amount = rates.rows.iter().find(|row| row.kind == picked).and_then(|row| row.amount.clone());
+        let rows = rates
+            .rows
+            .iter()
+            .map(|row| GemFeeRateRow {
+                is_selected: row.kind == picked,
+                ..row.clone()
+            })
+            .collect();
+        Self {
+            fee: amount.or_else(|| self.fee.clone()),
+            rates: Some(GemFeeRateRows { rows, ..rates.clone() }),
+            ..self.clone()
+        }
+    }
+
+    pub(super) fn with_fee_asset(&self, asset_id: &AssetId) -> Self {
+        if self.fee_asset.as_ref().is_some_and(|current| current.asset.id == *asset_id) {
+            return self.clone();
+        }
+        let Some(picked) = self.fee_assets.iter().find(|fee_asset| fee_asset.asset.id == *asset_id) else {
+            return self.clone();
+        };
+        Self {
+            fee: None,
+            is_loading: self.is_loading,
+            additional_fees: vec![],
+            rates: None,
+            fee_asset: Some(picked.clone()),
+            fee_assets: self.fee_assets.clone(),
+            custom: None,
+        }
+    }
+
     pub fn fee(fee: GemFeeAmount) -> Self {
         Self {
             fee: Some(fee),
@@ -728,7 +799,13 @@ mod tests {
             base_fee: Some(30_000_000_000u64.into()),
             rate: Some(2_000_000_000u64.into()),
         };
-        let chosen = initial.on_fee_selection(custom.clone()).on_fee_asset(usdc.clone(), None);
+        let chosen = initial.on_fee_change(
+            GemNetworkFeeChange {
+                selection: Some(custom.clone()),
+                fee_asset_id: Some(usdc.clone()),
+            },
+            None,
+        );
 
         let same_network = chosen.on_payment_asset(usdc.clone(), &transfer);
         assert_eq!(same_network.fee_selection, custom);

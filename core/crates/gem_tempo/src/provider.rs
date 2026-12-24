@@ -10,8 +10,8 @@ use gem_evm::constants::TOKEN_TRANSFER_GAS_LIMIT;
 use gem_evm::provider::transaction_state_mapper::map_transaction_status_with_fee;
 use gem_evm::rpc::{EthereumClient, EthereumProvider};
 use primitives::{
-    Asset, AssetBalance, BroadcastOptions, Chain, FeeRate, NodeSyncStatus, SimulationInput, SimulationResult, Transaction, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput,
-    TransactionState, TransactionStateRequest, TransactionUpdate, asset_constants::TEMPO_PATHUSD_ASSET_ID, fee::FeePriority,
+    AddressStatus, Asset, AssetBalance, BroadcastOptions, Chain, FeeRate, NodeSyncStatus, SimulationInput, SimulationResult, Transaction, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata,
+    TransactionPreloadInput, TransactionState, TransactionStateRequest, TransactionUpdate, asset_constants::TEMPO_PATHUSD_ASSET_ID, fee::FeePriority,
 };
 
 use crate::{fee::scale_fee_to_token_units, fee_calculator::TempoFeeCalculator, mapper};
@@ -154,7 +154,14 @@ impl<C: Client + Clone> ChainSimulation for TempoProvider<C> {
 impl<C: Client + Clone> ChainStaking for TempoProvider<C> {}
 impl<C: Client + Clone> ChainPerpetual for TempoProvider<C> {}
 impl<C: Client + Clone> ChainAccount for TempoProvider<C> {}
-impl<C: Client + Clone> ChainAddressStatus for TempoProvider<C> {}
+
+#[async_trait]
+impl<C: Client + Clone> ChainAddressStatus for TempoProvider<C> {
+    async fn get_address_status(&self, address: String) -> Result<Vec<AddressStatus>, Box<dyn Error + Sync + Send>> {
+        self.provider.get_address_status(address).await
+    }
+}
+
 #[async_trait]
 impl<C: Client + Clone> ChainTraits for TempoProvider<C> {
     async fn get_transaction_fee_estimates(&self) -> Result<TransactionFeeEstimates, Box<dyn Error + Sync + Send>> {

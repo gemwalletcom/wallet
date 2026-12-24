@@ -10,7 +10,7 @@ use crate::{
         associated_token::is_create_account_data,
         program_ids::{SOLANA_ASSOCIATED_TOKEN_ACCOUNT_PROGRAM_ID, SOLANA_COMPUTE_BUDGET_PROGRAM_ID, SOLANA_MEMO_PROGRAM_ID, SOLANA_SYSTEM_PROGRAM_ID, SOLANA_TOKEN_2022_PROGRAM_ID, SOLANA_TOKEN_PROGRAM_ID, system_program},
         system::{assigned_account_position, is_advance_nonce_account_data},
-        token::CLOSE_ACCOUNT_DISCRIMINANT,
+        token::{APPROVE_CHECKED_DISCRIMINANT, APPROVE_DISCRIMINANT, CLOSE_ACCOUNT_DISCRIMINANT},
     },
 };
 
@@ -34,6 +34,16 @@ pub trait VersionedTransactionExt {
     fn uses_durable_nonce(&self) -> bool;
 
     fn assigns_account(&self, account: &Pubkey) -> bool;
+
+    fn token_approvals(&self, owner: &Pubkey) -> Vec<TokenApproval>;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TokenApproval {
+    pub token_account_index: u8,
+    pub mint: Option<Pubkey>,
+    pub spender: Option<Pubkey>,
+    pub amount: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,6 +96,10 @@ impl VersionedTransactionExt for VersionedTransaction {
         self.instructions().iter().any(|instruction| {
             account_keys.get(instruction.program_id_index as usize) == Some(&system_program()) && assigned_account_position(&instruction.data).and_then(|position| instruction_account(instruction, account_keys, position)) == Some(account)
         })
+    }
+
+    fn token_approvals(&self, owner: &Pubkey) -> Vec<TokenApproval> {
+        self.instructions().iter().filter_map(|instruction| token_approval(instruction, self.account_keys(), owner)).collect()
     }
 }
 
@@ -141,6 +155,27 @@ fn token_transfer(transaction: &VersionedTransaction, instruction: &CompiledInst
         asset_id: AssetId::from_token(Chain::Solana, &mint.to_base58()),
         recipient: recipient.to_base58(),
         value: u64::from_le_bytes(data[1..9].try_into().ok()?).into(),
+    })
+}
+
+fn token_approval(instruction: &CompiledInstruction, account_keys: &[Pubkey], owner: &Pubkey) -> Option<TokenApproval> {
+    let program = account_keys.get(instruction.program_id_index as usize)?.to_base58();
+    if ![SOLANA_TOKEN_PROGRAM_ID, SOLANA_TOKEN_2022_PROGRAM_ID].contains(&program.as_str()) {
+        return None;
+    }
+    let (discriminant, amount) = instruction.data.split_first()?;
+    let account = |position: usize| instruction_account(instruction, account_keys, position).copied();
+    let (mint, spender, approver) = match *discriminant {
+        APPROVE_DISCRIMINANT => (None, account(1), account(2)),
+        APPROVE_CHECKED_DISCRIMINANT => (account(1), account(2), account(3)),
+        _ => return None,
+    };
+    let amount = u64::from_le_bytes(*amount.first_chunk::<8>()?);
+    (approver.as_ref() == Some(owner) && amount > 0).then_some(TokenApproval {
+        token_account_index: *instruction.accounts.first()?,
+        mint,
+        spender,
+        amount,
     })
 }
 
@@ -268,6 +303,7 @@ pub fn decode_instructions<D: InstructionDataDecoder>(instructions: Vec<SolanaIn
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::instructions::program_ids::token_program;
     use crate::testkit::{mock_transaction, mock_transaction_with_accounts};
     #[cfg(feature = "signer")]
     use crate::{signer::testkit::SINGLE_SIG_TX, testkit::mock_legacy_transaction};
@@ -330,6 +366,21 @@ mod tests {
         assert!(!assigns_wallet(0, &[wallet, new_account]), "the wallet only pays for the new account");
         assert!(!assigns_wallet(2, &[wallet, new_account]), "a transfer assigns nothing");
         assert!(!assigns_wallet(1, &[]), "an instruction without its account assigns nothing");
+    }
+
+    #[test]
+    fn test_token_approvals() {
+        let [wallet, token_account, mint, spender] = [1, 2, 3, 4].map(|byte| Pubkey::new([byte; 32]));
+        let approvals = |discriminant: u8, accounts: Vec<u8>| {
+            let instruction = CompiledInstruction::mock(4, accounts, vec![discriminant, 100, 0, 0, 0, 0, 0, 0, 0]);
+            let transaction = mock_transaction_with_accounts(vec![wallet, token_account, mint, spender, token_program()], vec![instruction]);
+            transaction.token_approvals(&wallet).into_iter().map(|approval| (approval.mint, approval.spender, approval.amount)).collect::<Vec<_>>()
+        };
+
+        assert_eq!(approvals(4, vec![1, 3, 0]), vec![(None, Some(spender), 100)]);
+        assert_eq!(approvals(13, vec![1, 2, 3, 0]), vec![(Some(mint), Some(spender), 100)]);
+        assert_eq!(approvals(4, vec![1, 3, 2]), vec![], "another account approves");
+        assert_eq!(approvals(3, vec![1, 3, 0]), vec![], "a transfer");
     }
 
     #[test]

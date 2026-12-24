@@ -138,12 +138,6 @@ impl<C: Client + Clone> EthereumClient<C> {
         self.client.request(EthereumRpc::FeeHistory { blocks, reward_percentiles }).await
     }
 
-    pub async fn batch_token_balance_calls(&self, address: &str, contracts: &[String]) -> Result<Vec<String>, Box<dyn std::error::Error + Sync + Send>> {
-        let data = hex::decode(format!("0x70a08231000000000000000000000000{:0>40}", address.trim_prefix("0x")))?;
-        let requests: Vec<EthereumRpc> = contracts.iter().map(|contract| EthereumRpc::call(contract, data.clone())).collect();
-        Ok(self.client.requests(requests).await?.take_all()?)
-    }
-
     pub async fn estimate_gas(&self, from: Option<&str>, to: &str, value: Option<&str>, data: Option<&str>) -> Result<String, JsonRpcError> {
         let mut params_obj = json!({
             "to": to

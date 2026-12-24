@@ -4,8 +4,8 @@ public import typealias Gemstone.AssetId
 public import protocol Gemstone.GemConfirmationProtocol
 public import enum Gemstone.GemConfirmError
 public import struct Gemstone.GemConfirmErrorInfo
-public import enum Gemstone.GemConfirmFeeSelection
 public import struct Gemstone.GemConfirmSnapshot
+public import struct Gemstone.GemNetworkFeeChange
 public import enum Gemstone.GemSubmitOutcome
 public import struct Gemstone.GemSubmitResult
 import func Gemstone.confirmErrorInfo
@@ -15,8 +15,7 @@ import Primitives
 
 public final class GemConfirmationMock: GemConfirmationProtocol, @unchecked Sendable {
     public enum Call: Equatable {
-        case selectFee(GemConfirmFeeSelection)
-        case selectFeeAsset(AssetId)
+        case changeFee(GemNetworkFeeChange)
         case selectPaymentAsset(AssetId)
         case reload
         case refresh
@@ -68,12 +67,8 @@ public final class GemConfirmationMock: GemConfirmationProtocol, @unchecked Send
         answer(.refresh)
     }
 
-    public func selectFee(selection: GemConfirmFeeSelection) {
-        answer(.selectFee(selection))
-    }
-
-    public func selectFeeAsset(assetId: AssetId) {
-        answer(.selectFeeAsset(assetId))
+    public func changeFee(change: GemNetworkFeeChange) {
+        answer(.changeFee(change))
     }
 
     public func selectPaymentAsset(assetId: AssetId) {

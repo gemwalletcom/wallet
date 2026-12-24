@@ -15,10 +15,10 @@ struct GemstoneKeystorePasswordTests {
         #expect(try keystorePassword.authentication() == .biometrics)
     }
 
-    @Test
-    func cancelledAuthenticationIsReportedAsCancelled() {
+    @Test(arguments: [errSecUserCanceled, errSecAuthFailed])
+    func unfinishedAuthenticationIsReportedAsCancelled(status: OSStatus) {
         let password = MockKeystorePassword()
-        password.getAuthenticationError = NSError(domain: NSOSStatusErrorDomain, code: Int(errSecUserCanceled))
+        password.getAuthenticationError = NSError(domain: NSOSStatusErrorDomain, code: Int(status))
         let keystorePassword = GemstoneKeystorePassword(password: password)
 
         #expect(throws: GemServiceError.Cancelled) { try keystorePassword.getPassword(createIfMissing: true) }

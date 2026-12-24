@@ -108,7 +108,7 @@ fn upsert_transaction(connection: &mut PgConnection, transaction: &Transaction) 
             transactions_dsl::to_address.eq(&new_transaction.to_address),
             transactions_dsl::value.eq(&new_transaction.value),
             transactions_dsl::kind.eq(&new_transaction.kind),
-            transactions_dsl::state.eq(&new_transaction.state),
+            transactions_dsl::state.eq(TransactionState::from(existing.state.merged_with(transaction.state))),
             transactions_dsl::fee.eq(&new_transaction.fee),
             transactions_dsl::fee_asset_id.eq(&new_transaction.fee_asset_id),
             transactions_dsl::memo.eq(&new_transaction.memo),
@@ -394,7 +394,7 @@ mod database_integration_tests {
     use std::collections::HashSet;
 
     use num_bigint::BigUint;
-    use primitives::{Asset, Chain, DateTime, Transaction, TransactionDirection, TransactionId, TransactionType};
+    use primitives::{Asset, Chain, DateTime, Transaction, TransactionDirection, TransactionId, TransactionState, TransactionType};
     use std::time::Duration;
 
     use super::TransactionFilter;
@@ -588,6 +588,34 @@ mod database_integration_tests {
 
         assert_eq!(stored[0].asset_id, Asset::mock_spl_token().id);
         assert_eq!(stored[0].value, BigUint::from(13_002_173_634u64));
+    }
+
+    #[tokio::test]
+    async fn test_upsert_transaction_keeps_a_completed_swap() {
+        let database = Database::mock();
+        let in_transit = Transaction {
+            id: TransactionId::new(Chain::Ethereum, "0xcompletedswaptest".to_string()),
+            transaction_type: TransactionType::Swap,
+            state: TransactionState::InTransit,
+            ..Transaction::mock()
+        };
+        let completed = Transaction {
+            state: TransactionState::Confirmed,
+            ..in_transit.clone()
+        };
+        let stored = database
+            .run(move |client| -> Result<_, DatabaseError> {
+                client.add_chains(vec![Chain::Ethereum])?;
+                client.add_assets(vec![Asset::from_chain(Chain::Ethereum).as_basic_primitive()])?;
+                client.set_transactions(vec![in_transit.clone()])?;
+                client.set_transactions(vec![completed])?;
+                client.set_transactions(vec![in_transit])?;
+                client.get_transactions_by_hash("0xcompletedswaptest")
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(stored[0].state, TransactionState::Confirmed);
     }
 }
 

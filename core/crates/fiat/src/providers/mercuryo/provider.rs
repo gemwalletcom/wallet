@@ -4,32 +4,31 @@ use crate::{
     error::FiatQuoteError,
     model::{FiatMapping, FiatProviderAsset},
     provider::generate_quote_id,
-    providers::mercuryo::mapper::{map_asset_limits, map_asset_with_limits},
+    providers::mercuryo::mapper::{map_asset_with_limits, map_buy_limits, map_sell_limits},
 };
 use async_trait::async_trait;
 use futures::future;
 use primitives::currency::Currency;
-use primitives::fiat_assets::FiatAssetLimits;
 use primitives::{FiatProviderCountry, FiatProviderName, FiatQuoteResponse, FiatQuoteType, FiatQuoteUrl, FiatQuoteUrlData, FiatWebhook};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::error::Error;
 
 use super::{
     client::MercuryoClient,
     mapper::{map_order_from_webhook, map_webhook_data},
-    models::FiatPaymentMethod,
+    models::{Asset, CurrencyLimits},
     widget::MercuryoWidget,
 };
 
 impl MercuryoClient {
-    async fn get_asset_limits(&self, symbol: &str, currency: &Currency, quote_type: FiatQuoteType, is_enabled: bool, fiat_payment_methods: &HashMap<String, FiatPaymentMethod>) -> Vec<FiatAssetLimits> {
-        if !is_enabled {
-            return vec![];
-        }
-        match self.get_currency_limits(symbol.to_string(), currency.as_ref().to_string(), quote_type).await {
-            Ok(response) => map_asset_limits(response.data.get(currency.as_ref()), currency.clone(), fiat_payment_methods),
-            Err(_) => map_asset_limits(None, currency.clone(), fiat_payment_methods),
-        }
+    async fn get_buy_limits_by_symbol(&self, assets: &[Asset], currency: &Currency) -> HashMap<String, CurrencyLimits> {
+        let symbols: HashSet<String> = assets.iter().filter(|asset| asset.widget_onramp_enabled).map(|asset| asset.currency.clone()).collect();
+        let limits = future::join_all(symbols.into_iter().map(|symbol| async move {
+            let limits = self.get_buy_limits(symbol.clone(), currency.as_ref().to_string()).await.ok()?.remove(currency.as_ref())?;
+            Some((symbol, limits))
+        }))
+        .await;
+        limits.into_iter().flatten().collect()
     }
 }
 
@@ -40,21 +39,19 @@ impl FiatProvider for MercuryoClient {
     }
 
     async fn get_assets(&self) -> Result<Vec<FiatProviderAsset>, Box<dyn std::error::Error + Send + Sync>> {
-        let currencies = self.get_currencies().await?;
+        let (currencies, sell_limits) = future::try_join(self.get_currencies(), self.get_sell_limits()).await?;
         let currency = &Currency::USD;
-        let fiat_payment_methods = &currencies.fiat_payment_methods;
+        let assets = currencies.config.crypto_currencies;
+        let buy_limits = self.get_buy_limits_by_symbol(&assets, currency).await;
 
-        let assets = future::join_all(currencies.config.crypto_currencies.into_iter().map(|asset| async move {
-            let (buy_limits, sell_limits) = future::join(
-                self.get_asset_limits(&asset.currency, currency, FiatQuoteType::Buy, asset.widget_onramp_enabled, fiat_payment_methods),
-                self.get_asset_limits(&asset.currency, currency, FiatQuoteType::Sell, asset.widget_offramp_enabled, fiat_payment_methods),
-            )
-            .await;
-            map_asset_with_limits(asset, buy_limits, sell_limits)
-        }))
-        .await;
-
-        Ok(assets)
+        Ok(assets
+            .into_iter()
+            .map(|asset| {
+                let buy_limits = map_buy_limits(buy_limits.get(&asset.currency), currency.clone(), &currencies.fiat_payment_methods);
+                let sell_limits = map_sell_limits(&sell_limits, &asset, currency);
+                map_asset_with_limits(asset, buy_limits, sell_limits)
+            })
+            .collect())
     }
 
     async fn get_countries(&self) -> Result<Vec<FiatProviderCountry>, Box<dyn std::error::Error + Send + Sync>> {
@@ -182,7 +179,7 @@ mod fiat_integration_tests {
 #[cfg(test)]
 mod tests {
     use crate::{FiatProvider, FiatWebhookRequest, providers::mercuryo::client::MercuryoClient};
-    use primitives::{FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook};
+    use primitives::{FiatFailureReason, FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook};
 
     fn assert_transaction(webhook: FiatWebhook, expected: FiatTransactionUpdate) {
         match webhook {
@@ -206,7 +203,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(270.0),
                 fiat_currency: Some("USD".to_string()),
-                error: Some("cancelled".to_string()),
+                reason: Some(FiatFailureReason::Cancelled),
             },
         );
     }

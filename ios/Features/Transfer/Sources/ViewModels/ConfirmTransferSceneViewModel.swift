@@ -7,12 +7,12 @@ import protocol Gemstone.GemConfirmationProtocol
 import enum Gemstone.GemConfirmDetails
 import enum Gemstone.GemConfirmError
 import struct Gemstone.GemConfirmErrorInfo
-import enum Gemstone.GemConfirmFeeSelection
 import struct Gemstone.GemConfirmSnapshot
 import struct Gemstone.GemConfirmViewState
 import enum Gemstone.GemInfoAction
 import enum Gemstone.GemInfoTopic
 import enum Gemstone.GemListRow
+import struct Gemstone.GemNetworkFeeChange
 import enum Gemstone.GemRefreshKind
 import enum Gemstone.GemSubmitOutcome
 import struct Gemstone.GemSubmitResult
@@ -92,8 +92,7 @@ public final class ConfirmTransferSceneViewModel {
     public var feeModel: NetworkFeeSceneViewModel {
         NetworkFeeSceneViewModel(
             screen: snapshot.networkFee,
-            onSelect: { [weak self] in self?.changeFeeSelection($0) },
-            onSelectFeeAsset: { [weak self] in self?.selectFeeAsset($0) },
+            onConfirm: { [weak self] in self?.changeFee($0) },
         )
     }
 }
@@ -260,13 +259,8 @@ extension ConfirmTransferSceneViewModel {
         updateSnapshot()
     }
 
-    func changeFeeSelection(_ selection: GemConfirmFeeSelection) {
-        confirmation.selectFee(selection: selection)
-        updateSnapshot()
-    }
-
-    private func selectFeeAsset(_ assetId: AssetId) {
-        confirmation.selectFeeAsset(assetId: assetId)
+    func changeFee(_ change: GemNetworkFeeChange) {
+        confirmation.changeFee(change: change)
         updateSnapshot()
     }
 

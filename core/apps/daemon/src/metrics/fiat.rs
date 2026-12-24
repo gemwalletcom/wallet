@@ -9,7 +9,7 @@ struct TransactionLabels {
     transaction_type: String,
     chain: String,
     status: String,
-    error: String,
+    reason: String,
 }
 
 impl LabelSet for TransactionLabels {
@@ -18,7 +18,7 @@ impl LabelSet for TransactionLabels {
         encoder.add("type", &self.transaction_type);
         encoder.add("chain", &self.chain);
         encoder.add("status", &self.status);
-        encoder.add("error", &self.error);
+        encoder.add("reason", &self.reason);
     }
 }
 
@@ -34,7 +34,7 @@ impl FiatMetrics for FiatTransactionMetrics {
             transaction_type: outcome.transaction_type.as_ref().to_string(),
             chain: outcome.chain.as_ref().to_string(),
             status: outcome.status.as_ref().to_string(),
-            error: outcome.error.unwrap_or_default(),
+            reason: outcome.reason.as_ref().map(AsRef::as_ref).unwrap_or_default().to_string(),
         };
         self.transactions.get_or_create(&labels).inc();
     }
@@ -42,35 +42,35 @@ impl FiatMetrics for FiatTransactionMetrics {
 
 impl MetricsProvider for FiatTransactionMetrics {
     fn register(&self, registry: &mut MetricsRegistry) {
-        registry.register("fiat_transactions", "Fiat orders that reached a new status, by provider and error", self.transactions.clone());
+        registry.register("fiat_transactions", "Fiat orders that reached a new status, by provider and reason", self.transactions.clone());
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::{Chain, FiatProviderName, FiatQuoteType, FiatTransactionStatus};
+    use primitives::{Chain, FiatFailureReason, FiatProviderName, FiatQuoteType, FiatTransactionStatus};
 
     #[test]
     fn test_register_encodes_fiat_transactions() {
         let metrics = FiatTransactionMetrics::default();
-        let outcome = |status, error: Option<&str>| FiatTransactionOutcome {
+        let outcome = |status, reason: Option<FiatFailureReason>| FiatTransactionOutcome {
             provider: FiatProviderName::Paybis,
             transaction_type: FiatQuoteType::Buy,
             chain: Chain::Solana,
             status,
-            error: error.map(str::to_string),
+            reason,
         };
 
         metrics.record_transaction(outcome(FiatTransactionStatus::Complete, None));
-        metrics.record_transaction(outcome(FiatTransactionStatus::Failed, Some("antifraud-failed")));
-        metrics.record_transaction(outcome(FiatTransactionStatus::Failed, Some("antifraud-failed")));
+        metrics.record_transaction(outcome(FiatTransactionStatus::Failed, Some(FiatFailureReason::SecurityRejected)));
+        metrics.record_transaction(outcome(FiatTransactionStatus::Failed, Some(FiatFailureReason::SecurityRejected)));
 
         let mut registry = MetricsRegistry::new();
         metrics.register(&mut registry);
         let output = registry.encode();
 
-        assert!(output.contains(r#"fiat_transactions_total{provider="paybis",type="buy",chain="solana",status="complete",error=""} 1"#));
-        assert!(output.contains(r#"fiat_transactions_total{provider="paybis",type="buy",chain="solana",status="failed",error="antifraud-failed"} 2"#));
+        assert!(output.contains(r#"fiat_transactions_total{provider="paybis",type="buy",chain="solana",status="complete",reason=""} 1"#));
+        assert!(output.contains(r#"fiat_transactions_total{provider="paybis",type="buy",chain="solana",status="failed",reason="securityRejected"} 2"#));
     }
 }

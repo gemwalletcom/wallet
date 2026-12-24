@@ -40,6 +40,7 @@ import uniffi.gemstone.GemConfirmException
 import uniffi.gemstone.GemConfirmFeeSelection
 import uniffi.gemstone.GemInfoAction
 import uniffi.gemstone.GemLocalizedText
+import uniffi.gemstone.GemNetworkFeeChange
 import uniffi.gemstone.GemPerpetualConfirmedAction
 import uniffi.gemstone.GemSubmitMessage
 import uniffi.gemstone.GemSubmitOutcome
@@ -55,7 +56,7 @@ class ConfirmTransferViewModelTest {
     private val wallet = mockWallet()
     private val asset = mockAsset(id = mockAssetId(chain = Chain.Ethereum), name = "Ethereum", symbol = "ETH", decimals = 18u)
     private val usdt = mockAssetId(chain = Chain.Ethereum, tokenId = "0xdAC17F958D2ee523a2206206994597C13D831ec7")
-    private val fastFee = GemConfirmFeeSelection.Priority(FeePriority.FAST)
+    private val fastFee = GemNetworkFeeChange(selection = GemConfirmFeeSelection.Priority(FeePriority.FAST))
 
     @get:Rule
     val confirm = ConfirmTransferRule(dispatcher, wallet)
@@ -99,7 +100,7 @@ class ConfirmTransferViewModelTest {
     fun initForTheSameTransferKeepsTheScreenAsItIs() = runTest(dispatcher) {
         val transfer = mockGemTransferData()
         val viewModel = confirm.viewModel(transfer)
-        viewModel.changeFeeSelection(fastFee)
+        viewModel.changeFee(fastFee)
         advanceUntilIdle()
         val calls = confirm.confirmation.calls.toList()
 
@@ -116,8 +117,7 @@ class ConfirmTransferViewModelTest {
         confirm.confirmation.answer = { awaitCancellation() }
         val viewModel = confirm.viewModel()
         val commands = listOf<Pair<Call, () -> Unit>>(
-            Call.SelectFee(fastFee) to { viewModel.changeFeeSelection(fastFee) },
-            Call.SelectFeeAsset(usdt.toIdentifier()) to { viewModel.changeFeeAsset(usdt) },
+            Call.ChangeFee(fastFee) to { viewModel.changeFee(fastFee) },
             Call.SelectPaymentAsset(usdt.toIdentifier()) to { viewModel.changePaymentAsset(usdt) },
             Call.Refresh to { viewModel.refresh() },
             Call.Reload to { viewModel.reload() },
@@ -205,7 +205,7 @@ class ConfirmTransferViewModelTest {
         val viewModel = confirm.viewModel()
         confirm.confirmation.answer = { awaitCancellation() }
 
-        viewModel.changeFeeSelection(fastFee)
+        viewModel.changeFee(fastFee)
         viewModel.confirm(1u) { _, _ -> fail("the picked fee is not loaded yet") }
 
         assertEquals(0, confirm.confirmation.calls.count { it is Call.PrepareSubmit })

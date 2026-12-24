@@ -6,4 +6,5 @@ public enum SelectionType {
     case multiSelection
     case navigationLink
     case checkmark
+    case badge
 }

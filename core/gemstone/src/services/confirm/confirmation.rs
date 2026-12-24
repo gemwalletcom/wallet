@@ -4,8 +4,8 @@ use std::time::Instant;
 use primitives::{AssetId, SimulationResult, Wallet};
 
 use super::{
-    ConfirmRequest, ConfirmSession, ConfirmState, ConfirmSwapQuote, ConfirmTransaction, GemConfirmError, GemConfirmFeeLoad, GemConfirmFeeSelection, GemConfirmInput, GemConfirmLoad, GemConfirmLoadOptions, GemConfirmSnapshot,
-    GemConfirmTransferService, GemConfirmViewState, GemSubmitOutcome,
+    ConfirmRequest, ConfirmSession, ConfirmState, ConfirmSwapQuote, ConfirmTransaction, GemConfirmError, GemConfirmFeeLoad, GemConfirmInput, GemConfirmLoad, GemConfirmLoadOptions, GemConfirmSnapshot, GemConfirmTransferService,
+    GemConfirmViewState, GemNetworkFeeChange, GemSubmitOutcome,
 };
 use super::{header, view_state};
 use crate::services::amount::model::GemNumberFormat;
@@ -128,12 +128,8 @@ impl GemConfirmation {
         self.session().on_refresh();
     }
 
-    pub fn select_fee(&self, selection: GemConfirmFeeSelection) {
-        self.session().on_fee_selection(selection);
-    }
-
-    pub fn select_fee_asset(&self, asset_id: AssetId) {
-        self.session().on_fee_asset(asset_id);
+    pub fn change_fee(&self, change: GemNetworkFeeChange) {
+        self.session().on_fee_change(change);
     }
 
     pub fn select_payment_asset(&self, asset_id: AssetId) {
@@ -214,7 +210,7 @@ mod tests {
     };
 
     use super::super::error::{GemConfirmErrorDisplay, GemConfirmErrorSheet};
-    use super::super::model::{GemApprovalValue, GemConfirmAction, GemConfirmDetails, GemConfirmFeeValue, GemConfirmRowContent, GemConfirmRowLink, GemConfirmSection, GemFeeRateKind, GemSimulationValue};
+    use super::super::model::{GemApprovalValue, GemConfirmAction, GemConfirmDetails, GemConfirmFeeSelection, GemConfirmFeeValue, GemConfirmRowContent, GemConfirmRowLink, GemConfirmSection, GemFeeRateKind, GemSimulationValue};
     use super::super::session::ConfirmPhase;
     use super::super::testkit::{ConfirmTestkit, TEST_TRON_RECIPIENT, mock_bitcoin_transfer, mock_tempo_transfer, mock_tron_dapp_transfer, mock_tron_transfer, mock_tron_wallet, mock_unlimited_approval_simulation};
     use super::*;
@@ -416,7 +412,7 @@ mod tests {
             load(&confirmation).await;
             let shown = confirmation.snapshot().revision;
 
-            confirmation.select_fee(GemConfirmFeeSelection::Custom { base_fee: None, rate: Some(170.into()) });
+            confirmation.change_fee(GemNetworkFeeChange::selection(GemConfirmFeeSelection::Custom { base_fee: None, rate: Some(170.into()) }));
             let failed = load(&confirmation).await;
             let GemConfirmSnapshot {
                 revision, action, view_state, network_fee, ..
@@ -430,7 +426,7 @@ mod tests {
             assert!(!confirmation.prepare_submit(shown), "what was shown before the failed change is not signed");
             assert!(!confirmation.prepare_submit(revision));
 
-            confirmation.select_fee(normal);
+            confirmation.change_fee(GemNetworkFeeChange::selection(normal));
             assert_eq!(load(&confirmation).await.action(), Some(GemConfirmAction::Execute));
         });
     }
@@ -571,7 +567,7 @@ mod tests {
             load(&confirmation).await;
             let shown = confirmation.snapshot().revision;
 
-            confirmation.select_fee(GemConfirmFeeSelection::Priority { priority: FeePriority::Fast });
+            confirmation.change_fee(GemNetworkFeeChange::selection(GemConfirmFeeSelection::Priority { priority: FeePriority::Fast }));
             let changed = confirmation.snapshot().revision;
 
             assert_ne!(changed, shown);
@@ -634,7 +630,7 @@ mod tests {
             let confirmation = testkit.confirmation(mock_bitcoin_transfer(10_000.into()), None);
             let older = confirmation.snapshot().revision;
 
-            confirmation.select_fee(GemConfirmFeeSelection::Priority { priority: FeePriority::Fast });
+            confirmation.change_fee(GemNetworkFeeChange::selection(GemConfirmFeeSelection::Priority { priority: FeePriority::Fast }));
             confirmation.preload(older).await;
             confirmation.load(older).await;
 

@@ -8,7 +8,7 @@ use gem_solana::{
 };
 
 use super::{
-    pool::{PoolState, SwapTickArrays},
+    pool::{PoolState, SWAP_TICK_ARRAYS, SwapTickArrays, TWO_HOP_TICK_ARRAYS},
     tick_array::TickArray,
 };
 use crate::{
@@ -57,7 +57,7 @@ pub(super) fn swap_v2_instruction(address: &Pubkey, pool: &PoolState, swap: &Poo
         AccountMeta::new_readonly(swap.output.mint),
     ]
     .into_iter()
-    .chain(swap_tick_arrays(address, pool, zero_for_one)?)
+    .chain(swap_tick_arrays(address, pool, zero_for_one, SWAP_TICK_ARRAYS)?)
     .collect();
     Ok(anchor::instruction(raydium_clmm_program(), RAYDIUM_CLMM_SWAP_V2, &args, accounts))
 }
@@ -94,17 +94,18 @@ fn router_hop_accounts(address: &Pubkey, pool: &PoolState, authority: Pubkey, in
         AccountMeta::new_writable(pool.observation_key),
     ]
     .into_iter()
-    .chain(swap_tick_arrays(address, pool, zero_for_one)?)
+    .chain(swap_tick_arrays(address, pool, zero_for_one, TWO_HOP_TICK_ARRAYS)?)
     .collect())
 }
 
-fn swap_tick_arrays(address: &Pubkey, pool: &PoolState, zero_for_one: bool) -> Result<Vec<AccountMeta>, SwapperError> {
-    let tick_arrays = pool.swap_tick_arrays(zero_for_one)?;
-    let bitmap_extension = match tick_arrays {
-        SwapTickArrays::Initialized(_) => vec![],
-        SwapTickArrays::Consecutive(_) => vec![AccountMeta::new_writable(PoolState::bitmap_extension_address(address)?)],
+fn swap_tick_arrays(address: &Pubkey, pool: &PoolState, zero_for_one: bool, count: usize) -> Result<Vec<AccountMeta>, SwapperError> {
+    let tick_arrays = pool.swap_tick_arrays(zero_for_one, count)?;
+    let (bitmap_extension, previous) = match tick_arrays {
+        SwapTickArrays::Initialized(_) => (None, pool.previous_tick_array(zero_for_one)),
+        SwapTickArrays::Consecutive(_) => (Some(PoolState::bitmap_extension_address(address)?), None),
     };
-    Ok(bitmap_extension.into_iter().chain(TickArray::addresses(address, tick_arrays.starts())?.into_iter().map(AccountMeta::new_writable)).collect())
+    let starts = previous.into_iter().chain(tick_arrays.starts().iter().copied()).collect::<Vec<_>>();
+    Ok(bitmap_extension.into_iter().chain(TickArray::addresses(address, &starts)?).map(AccountMeta::new_writable).collect())
 }
 
 #[cfg(test)]
@@ -158,7 +159,7 @@ mod tests {
             minimum_out: 90,
         };
         let instruction = swap_v2_instruction(&address, &pool, &swap).unwrap();
-        let tick_arrays = TickArray::addresses(&address, pool.swap_tick_arrays(false).unwrap().starts()).unwrap();
+        let tick_arrays = TickArray::addresses(&address, pool.swap_tick_arrays(false, SWAP_TICK_ARRAYS).unwrap().starts()).unwrap();
 
         assert_eq!(instruction.program_id, raydium_clmm_program());
         assert_eq!(instruction.data, hex::decode("2b04ed0b1ac91e6264000000000000005a000000000000000000000000000000000000000000000001").unwrap());
@@ -248,5 +249,15 @@ mod tests {
             ]
         });
         assert_reverted_swap(swap, instruction, SwapProvider::RaydiumClmm);
+    }
+
+    #[test]
+    fn test_swap_tick_arrays() {
+        let snapshot = mock_pool_snapshot(TEST_LIMIT_ORDER_POOL);
+        let accounts = |starts: &[i32]| TickArray::addresses(&snapshot.address, starts).unwrap().into_iter().map(AccountMeta::new_writable).collect::<Vec<_>>();
+
+        assert_eq!(swap_tick_arrays(&snapshot.address, &snapshot.pool, true, SWAP_TICK_ARRAYS).unwrap(), accounts(&[60, 0, -60, -120]));
+        assert_eq!(swap_tick_arrays(&snapshot.address, &snapshot.pool, true, TWO_HOP_TICK_ARRAYS).unwrap(), accounts(&[60, 0, -60]));
+        assert_eq!(swap_tick_arrays(&snapshot.address, &snapshot.pool, false, TWO_HOP_TICK_ARRAYS).unwrap(), accounts(&[-60, 0, 60]));
     }
 }

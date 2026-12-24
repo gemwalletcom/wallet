@@ -17,6 +17,7 @@ use crate::services::config::GemConfigService;
 use crate::services::error::GemServiceError;
 use crate::services::node::GemNodeService;
 use crate::services::stream::testkit::{MemoryStreamConnection, SubscriptionTestkit};
+use crate::services::wallet_preferences::GemWalletPreferencesService;
 use crate::testkit::TestAlienProvider;
 use primitives::Wallet;
 
@@ -51,11 +52,15 @@ impl GemSwapStore for MemorySwapStore {
 
 impl GemSwapService {
     pub fn mock_with_swappers(swappers: Vec<Box<dyn swapper::Swapper>>) -> Self {
-        Self::new(Arc::new(GemSwapper::mock(swappers)), Arc::new(MemorySwapStore::default()))
+        Self::new(Arc::new(GemSwapper::mock(swappers)), Arc::new(MemorySwapStore::default()), Arc::new(GemWalletPreferencesService::mock()))
     }
 
     pub fn mock(store: Arc<MemorySwapStore>) -> Self {
-        Self::new(Arc::new(GemSwapper::new(Arc::new(TestAlienProvider::with_status(200)), Arc::new(GemNodeService::mock()))), store)
+        Self::new(
+            Arc::new(GemSwapper::new(Arc::new(TestAlienProvider::with_status(200)), Arc::new(GemNodeService::mock()))),
+            store,
+            Arc::new(GemWalletPreferencesService::mock()),
+        )
     }
 }
 

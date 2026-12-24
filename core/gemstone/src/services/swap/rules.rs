@@ -187,7 +187,6 @@ pub fn swap_quote(quote: &Quote) -> SwapQuote {
         slippage_bps: quote.data.slippage_bps,
         slippage_mode: quote.request.options.slippage.mode,
         eta_in_seconds: quote.eta_in_seconds,
-        use_max_amount: Some(quote.request.options.use_max_amount),
     }
 }
 
@@ -592,7 +591,6 @@ mod tests {
         assert_eq!(swap_data.quote.min_from_value, Some(BigUint::from(90u64)));
         assert_eq!(swap_data.quote.provider_data.provider, swapper::SwapperProvider::Jupiter);
         assert_eq!((swap_data.quote.slippage_bps, swap_data.quote.slippage_mode), (50, SwapperSlippageMode::Exact));
-        assert_eq!(swap_data.quote.use_max_amount, Some(true));
 
         let ethereum_only = Wallet::mock_with_chains(&[Chain::Ethereum]);
         assert_eq!(swap_transfer(&ethereum_only, &quote, data, assets).unwrap_err(), SwapperError::NotSupportedChain);

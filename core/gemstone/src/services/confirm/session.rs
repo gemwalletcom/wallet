@@ -8,7 +8,7 @@ use crate::services::wallet::GemKeystoreAuthentication;
 
 use super::error::{GemConfirmError, GemConfirmErrorSheet};
 use super::model::{
-    ConfirmState, ConfirmTransaction, GemConfirmAction, GemConfirmButton, GemConfirmButtonKind, GemConfirmFeeRow, GemConfirmFeeSelection, GemConfirmFeeValue, GemConfirmLoad, GemConfirmLoadOptions, GemConfirmRowLink, GemFeeAsset,
+    ConfirmState, ConfirmTransaction, GemConfirmAction, GemConfirmButton, GemConfirmButtonKind, GemConfirmFeeRow, GemConfirmFeeValue, GemConfirmLoad, GemConfirmLoadOptions, GemConfirmRowLink, GemFeeAsset, GemNetworkFeeChange,
     GemSubmitOutcome, GemSubmitResult, SendInput,
 };
 use super::rules::asset_pick_needs_reload;
@@ -222,13 +222,9 @@ impl ConfirmSession {
         }
     }
 
-    pub(super) fn on_fee_selection(&mut self, selection: GemConfirmFeeSelection) {
-        self.change_options(self.request.options.on_fee_selection(selection));
-    }
-
-    pub(super) fn on_fee_asset(&mut self, asset_id: AssetId) {
+    pub(super) fn on_fee_change(&mut self, change: GemNetworkFeeChange) {
         let loaded = self.load().map(|load| load.fee_asset.id.clone());
-        self.change_options(self.request.options.on_fee_asset(asset_id, loaded));
+        self.change_options(self.request.options.on_fee_change(change, loaded));
     }
 
     pub(super) fn on_payment_asset(&mut self, asset_id: AssetId) {
@@ -460,7 +456,8 @@ mod tests {
 
         assert_eq!(ready.refreshed().request.id, ready.request.id + 1, "a refresh with the same options is still a new request");
         assert_eq!(ready.reloaded().reloaded().request.id, ready.request.id + 2);
-        assert_eq!(ready.fee(FeePriority::Normal).request, ready.request, "the fee already loaded is not a change");
+        assert_eq!(ready.with(|session| session.on_fee_change(GemNetworkFeeChange::default())).request, ready.request, "saving without a pick is not a change");
+        assert_eq!(ready.fee(FeePriority::Normal).request, ready.request, "nor is the fee already loaded");
         assert_eq!(ready.fee_paid_in(ready.fee_asset().id).request, ready.request, "nor is the asset that already pays it");
 
         let fast = ready.fee(FeePriority::Fast);

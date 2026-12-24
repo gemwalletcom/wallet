@@ -491,6 +491,7 @@ pub struct RewardsWallet {
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct Swap {
+    pub url: String,
     pub nearintents: URL,
     pub okx: Okx,
     pub swapsxyz: URL,

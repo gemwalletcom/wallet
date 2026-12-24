@@ -13,7 +13,7 @@ public struct AddressDetailsNavigationStack: View {
     public var body: some View {
         NavigationStack {
             AddressDetailsScene(model: model)
-                .toolbarDismissItem(type: .close, placement: .topBarLeading)
+                .toolbarDismissItem()
         }
         .sheetPresentation([.large])
     }

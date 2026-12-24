@@ -1,8 +1,6 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
-enum TransactionsFilterSheetType: Identifiable {
+enum TransactionsFilterPage {
     case chains
     case types
-
-    var id: Self { self }
 }

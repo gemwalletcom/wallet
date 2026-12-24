@@ -2173,7 +2173,6 @@ public extension Gemstone.SwapQuote {
         slippageBps: UInt32 = 0,
         slippageMode: Gemstone.SwapperSlippageMode = .auto,
         etaInSeconds: UInt32? = nil,
-        useMaxAmount: Bool? = nil,
     ) -> Gemstone.SwapQuote {
         Gemstone.SwapQuote(
             fromAddress: fromAddress,
@@ -2185,7 +2184,6 @@ public extension Gemstone.SwapQuote {
             slippageBps: slippageBps,
             slippageMode: slippageMode,
             etaInSeconds: etaInSeconds,
-            useMaxAmount: useMaxAmount,
         )
     }
 }
