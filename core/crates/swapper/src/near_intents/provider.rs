@@ -4,7 +4,7 @@ use super::{
     supported_assets,
 };
 use crate::{
-    ProviderType, Quote, QuoteDataInput, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteAsset, SwapperQuoteData, amount_to_value,
+    ProviderType, Quote, QuoteDataInput, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteAsset, SwapperQuoteData,
     cross_chain::VaultAddresses,
     fees::default_referral_fees,
     fees::{DEFAULT_REFERRER, bps_of, value_before_bps},
@@ -181,8 +181,8 @@ where
         }
     }
 
-    async fn fetch_quote(&self, request: &NearQuoteRequest, from_decimals: u32) -> Result<QuoteResponse, SwapperError> {
-        let response = self.client.get_quote(request).await.map_err(|error| map_quote_error(error, request, from_decimals))?;
+    async fn fetch_quote(&self, request: &NearQuoteRequest) -> Result<QuoteResponse, SwapperError> {
+        let response = self.client.get_quote(request).await.map_err(|error| map_quote_error(error, request))?;
         validate_minimum_output(&response.quote.amount_out, &response.quote.min_amount_out)?;
         Ok(response)
     }
@@ -195,9 +195,9 @@ fn validate_minimum_output(amount_out: &BigUint, min_amount_out: &BigUint) -> Re
     }
 }
 
-fn map_quote_error(error: SwapperError, request: &NearQuoteRequest, decimals: u32) -> SwapperError {
+fn map_quote_error(error: SwapperError, request: &NearQuoteRequest) -> SwapperError {
     error.map_min_amount(|min_amount| {
-        let minimum = amount_to_value(min_amount, decimals)?.parse::<BigUint>().ok()?;
+        let minimum = min_amount.parse::<BigUint>().ok()?;
         Some(
             match request.swap_type {
                 SwapType::ExactInput => minimum,
@@ -227,7 +227,7 @@ where
 
     async fn get_quote(&self, request: &QuoteRequest) -> Result<Quote, SwapperError> {
         let quote_request = Self::build_quote_request(request, true)?;
-        let response = self.fetch_quote(&quote_request, request.from_asset.decimals).await?;
+        let response = self.fetch_quote(&quote_request).await?;
 
         let eta = response.quote.time_estimate;
         let min_amount_in = BigUint::from_str(&response.quote.min_amount_in.to_string()).map_err(SwapperError::compute_quote_error)?;
@@ -250,7 +250,7 @@ where
         let request_deposit_mode = quote_request.deposit_mode.clone();
         quote_request.dry = false;
 
-        let near_quote = self.fetch_quote(&quote_request, quote.request.from_asset.decimals).await?.quote;
+        let near_quote = self.fetch_quote(&quote_request).await?.quote;
 
         let deposit_address = near_quote.deposit_address.ok_or_else(|| SwapperError::ComputeQuoteError("Missing depositAddress in Near Intents response".into()))?;
         let deposit_mode = near_quote
@@ -315,7 +315,6 @@ mod tests {
         AssetId, Chain,
         asset_constants::{ETHEREUM_USDC_ASSET_ID, POLYGON_USDC_ASSET_ID, TON_USDT_ASSET_ID},
     };
-    use serde_json::json;
 
     fn status(json: &str) -> SwapResult {
         let transactions: Vec<ExplorerTransaction> = serde_json::from_str(json).unwrap();
@@ -519,29 +518,30 @@ mod tests {
 
     #[tokio::test]
     async fn test_get_quote_reads_the_minimum_of_a_refused_quote() {
-        let refusing = |message: &str| {
-            let body = json!({ "message": message }).to_string().into_bytes();
-            let client = MockClient::new().with_post(move |_, _| Err(ClientError::Http { status: 400, body: body.clone() }));
+        let refusing = |body: &'static str| {
+            let client = MockClient::new().with_post(move |_, _| Err(ClientError::Http { status: 400, body: body.into() }));
             NearIntents::with_clients(NearIntentsClient::new(client.clone(), None), NearIntentsExplorer::new(client))
         };
+        let quote_error = |message: &str| SwapperError::ComputeQuoteError(format!("Near Intents quote error: {message}"));
+        let bridge_minimum = include_str!("testdata/quote_error_bridge_minimum.json");
         let request = mock_hypercore_quote_request();
 
-        for (message, expected) in [
-            ("Temporary swap limits: minimum swap amount is $100", SwapperError::InputAmountError { min_amount: None }),
-            ("Amount is too low for bridge, try at least 8516130", SwapperError::InputAmountError { min_amount: Some("8516130".into()) }),
-            ("Amount is too low for bridge, try at least 8,516,130.", SwapperError::InputAmountError { min_amount: Some("8516130".into()) }),
-            ("Minimum swap amount is $100", SwapperError::InputAmountError { min_amount: None }),
-            ("Amount is Too Low for bridge. Try at least 8516130", SwapperError::InputAmountError { min_amount: Some("8516130".into()) }),
-            ("Amount is too low for bridge", SwapperError::InputAmountError { min_amount: None }),
-            ("No liquidity available", SwapperError::ComputeQuoteError("Near Intents quote error: No liquidity available".into())),
+        for (body, expected) in [
+            (bridge_minimum, SwapperError::InputAmountError { min_amount: Some("300001".into()) }),
+            (include_str!("testdata/quote_error_swap_limit.json"), SwapperError::InputAmountError { min_amount: None }),
+            (include_str!("testdata/quote_error_no_liquidity.json"), quote_error("No liquidity available")),
+            (include_str!("testdata/quote_error_pair_not_available.json"), quote_error("Quoting for this pair is not available")),
+            (include_str!("testdata/quote_error_invalid_request.json"), quote_error("slippageTolerance must not be greater than 10000")),
+            (r#"{"message":"Amount is too low for bridge, try at least $5"}"#, SwapperError::InputAmountError { min_amount: None }),
+            ("Bad Gateway", SwapperError::ComputeQuoteError("HTTP error: status 400".into())),
         ] {
-            assert_eq!(refusing(message).get_quote(&request).await, Err(expected));
+            assert_eq!(refusing(body).get_quote(&request).await, Err(expected));
         }
 
         let mut flexible = mock_quote(SwapperQuoteAsset::from(ETHEREUM_USDC_ASSET_ID.clone()), SwapperQuoteAsset::from(AssetId::from_chain(Chain::Near)));
         flexible.options.slippage.bps = 100;
         assert_eq!(
-            refusing("Amount is too low for bridge, try at least 300001").get_quote(&flexible).await,
+            refusing(bridge_minimum).get_quote(&flexible).await,
             Err(SwapperError::InputAmountError { min_amount: Some("303032".into()) }),
             "a flexible input is measured after its 1% slippage"
         );

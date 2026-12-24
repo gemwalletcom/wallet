@@ -81,24 +81,19 @@ pub struct QuoteResponseError {
 }
 
 impl QuoteResponseError {
-    const TOO_LOW: &str = "too low";
-    const MIN_AMOUNT_PREFIX: &str = "try at least ";
-    const MIN_SWAP_AMOUNT: &str = "minimum swap amount";
+    const BRIDGE_MINIMUM: &str = "Amount is too low for bridge";
+    const BRIDGE_MINIMUM_VALUE: &str = "try at least ";
+    const SWAP_LIMIT: &str = "minimum swap amount";
 
-    fn parse_min_amount(message: &str) -> Option<String> {
-        let start = message.find(Self::MIN_AMOUNT_PREFIX)? + Self::MIN_AMOUNT_PREFIX.len();
-        let amount: String = message[start..].chars().take_while(|c| c.is_ascii_digit() || matches!(c, '.' | ',')).collect();
-        Some(amount.trim_end_matches(['.', ',']).to_string())
+    fn min_amount(&self) -> Option<String> {
+        self.message.split_once(Self::BRIDGE_MINIMUM_VALUE).map(|(_, minimum)| minimum.to_string())
     }
 }
 
 impl ProviderErrorResponse for QuoteResponseError {
     fn into_swapper_error(self) -> Option<SwapperError> {
-        let message = self.message.to_ascii_lowercase();
-        if message.contains(Self::TOO_LOW) || message.contains(Self::MIN_SWAP_AMOUNT) {
-            return Some(SwapperError::InputAmountError {
-                min_amount: Self::parse_min_amount(&message),
-            });
+        if [Self::BRIDGE_MINIMUM, Self::SWAP_LIMIT].iter().any(|minimum| self.message.contains(minimum)) {
+            return Some(SwapperError::InputAmountError { min_amount: self.min_amount() });
         }
         Some(SwapperError::ComputeQuoteError(format!("Near Intents quote error: {}", self.message)))
     }
