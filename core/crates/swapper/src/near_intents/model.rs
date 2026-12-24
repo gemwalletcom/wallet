@@ -1,3 +1,4 @@
+use crate::{SwapperError, error::ProviderErrorResponse};
 use num_bigint::BigUint;
 use serde::{Deserialize, Serialize};
 use serde_serializers::deserialize_biguint_from_str;
@@ -79,11 +80,28 @@ pub struct QuoteResponseError {
     pub message: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(untagged)]
-pub enum QuoteResponseResult {
-    Ok(Box<QuoteResponse>),
-    Err(QuoteResponseError),
+impl QuoteResponseError {
+    const TOO_LOW: &str = "too low";
+    const MIN_AMOUNT_PREFIX: &str = "try at least ";
+    const MIN_SWAP_AMOUNT: &str = "minimum swap amount";
+
+    fn parse_min_amount(message: &str) -> Option<String> {
+        let start = message.find(Self::MIN_AMOUNT_PREFIX)? + Self::MIN_AMOUNT_PREFIX.len();
+        let amount: String = message[start..].chars().take_while(|c| c.is_ascii_digit() || matches!(c, '.' | ',')).collect();
+        Some(amount.trim_end_matches(['.', ',']).to_string())
+    }
+}
+
+impl ProviderErrorResponse for QuoteResponseError {
+    fn into_swapper_error(self) -> Option<SwapperError> {
+        let message = self.message.to_ascii_lowercase();
+        if message.contains(Self::TOO_LOW) || message.contains(Self::MIN_SWAP_AMOUNT) {
+            return Some(SwapperError::InputAmountError {
+                min_amount: Self::parse_min_amount(&message),
+            });
+        }
+        Some(SwapperError::ComputeQuoteError(format!("Near Intents quote error: {}", self.message)))
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
