@@ -95,9 +95,8 @@ mod tests {
             let metrics = Arc::new(RecordingAssetMetrics::default());
             let consumer = FetchTokenAddressesConsumer::new(
                 ChainProviders::mock(StaticChainProvider {
-                    chain: Chain::Ethereum,
-                    tokens: vec![],
                     balances: balances.clone(),
+                    ..StaticChainProvider::mock()
                 }),
                 Arc::new(MemoryAssetRepository::new(vec![known.as_basic_primitive()])),
                 producer.clone(),
