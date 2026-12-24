@@ -419,7 +419,7 @@ impl ConfigKey {
             Self::DeviceStreamMaxWriteBufferBytes => "1048576",
             Self::DeviceSubscriptionsLimit => "8000",
             Self::VersionTimerUpdateStoreVersions => "1h",
-            Self::TransactionTimerCleanup => "1d",
+            Self::TransactionTimerCleanup => "1h",
             Self::TransactionTimerInTransitUpdate => "60s",
             Self::TransactionInTransitTimeout => "7d",
             Self::TransactionInTransitQueryLimit => "100",
