@@ -1,0 +1,6 @@
+{
+  "message": "Temporary swap limits: minimum swap amount is $100",
+  "correlationId": "5f926796-223b-49b8-8bf8-073a430bce06",
+  "timestamp": "2026-12-24T16:55:31.313Z",
+  "path": "/v0/quote"
+}
