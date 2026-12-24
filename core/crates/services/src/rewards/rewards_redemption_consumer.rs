@@ -35,7 +35,7 @@ impl<S: RedemptionService> RewardsRedemptionConsumer<S> {
         }
     }
 
-    async fn redeem_with_retry(&self, request: RedemptionRequest) -> Result<String, Box<dyn Error + Send + Sync>> {
+    async fn redeem_with_retry(&self, request: RedemptionRequest) -> Result<TransactionId, Box<dyn Error + Send + Sync>> {
         let mut attempt = 0;
         loop {
             match self.redemption_service.process_redemption(request.clone()).await {
@@ -76,19 +76,18 @@ impl<S: RedemptionService> MessageConsumer<RewardsRedemptionPayload, RedemptionS
 
         match self.redeem_with_retry(request).await {
             Ok(transaction_id) => {
-                let updates = vec![RedemptionUpdate::TransactionId(transaction_id.clone()), RedemptionUpdate::Status(RedemptionStatus::Completed)];
+                let updates = vec![RedemptionUpdate::TransactionId(transaction_id.hash.clone()), RedemptionUpdate::Status(RedemptionStatus::Completed)];
                 self.repository.update_redemptions(vec![RedemptionFilter::Ids(vec![redemption_id])], updates).await?;
 
                 if let Some(id) = &asset_id {
-                    let pending_tx_id = TransactionId::new(id.chain, transaction_id.clone());
-                    if let Err(error) = self.stream_producer.publish_pending_transaction(pending_tx_id.clone()).await {
-                        info_with_fields!("failed to publish redemption transaction to pending", transaction_id = pending_tx_id.to_string(), error = error.to_string());
+                    if let Err(error) = self.stream_producer.publish_pending_transaction(transaction_id.clone()).await {
+                        info_with_fields!("failed to publish redemption transaction to pending", transaction_id = transaction_id.to_string(), error = error.to_string());
                     } else {
-                        info_with_fields!("published redemption transaction to pending", transaction_id = pending_tx_id.to_string());
+                        info_with_fields!("published redemption transaction to pending", transaction_id = transaction_id.to_string());
                     }
 
                     let metadata = NotificationRewardsRedeemMetadata {
-                        transaction_id: transaction_id.clone(),
+                        transaction_id: transaction_id.hash.clone(),
                         points,
                         value: value.clone(),
                     };
@@ -102,8 +101,8 @@ impl<S: RedemptionService> MessageConsumer<RewardsRedemptionPayload, RedemptionS
                     username = redemption.username,
                     asset = asset_id_str.as_deref().unwrap_or("none"),
                     value = value,
-                    tx_id = transaction_id,
-                    explorer = asset_id.and_then(|id| get_transaction_url(id.chain, None, transaction_id.as_str())).unwrap_or_default()
+                    tx_id = transaction_id.hash,
+                    explorer = get_transaction_url(transaction_id.chain, None, transaction_id.hash.as_str()).unwrap_or_default()
                 );
                 Ok(RedemptionStatus::Completed)
             }

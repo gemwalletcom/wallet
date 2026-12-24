@@ -6,7 +6,7 @@ use gem_evm::rpc::EthereumProvider;
 use gem_evm::signer::create_transfer_tx;
 use gem_reqwest::ReqwestClient;
 use num_traits::ToPrimitive;
-use primitives::{ChainType, EVMChain, FeePriority, FeeRate, TransactionInputType, TransactionLoadInput, TransactionPreloadInput};
+use primitives::{ChainType, EVMChain, FeePriority, FeeRate, TransactionId, TransactionInputType, TransactionLoadInput, TransactionPreloadInput};
 use std::collections::HashMap;
 use std::error::Error;
 use std::sync::Arc;
@@ -92,9 +92,11 @@ impl EvmTransferProvider {
 
         let signed_tx = tx.sign(&private_key)?;
         let signed_tx_hex = format!("0x{}", hex::encode(&signed_tx));
-        let transaction_id = client.broadcast_transaction(&signed_tx_hex).await?;
+        let hash = client.broadcast_transaction(&signed_tx_hex).await?;
 
-        Ok(RedemptionResult { transaction_id })
+        Ok(RedemptionResult {
+            transaction_id: TransactionId::new(chain, hash),
+        })
     }
 }
 

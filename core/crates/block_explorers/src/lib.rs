@@ -43,8 +43,8 @@ pub trait BlockExplorer: Send + Sync {
         self.get_tx_url(&input.hash)
     }
 
-    fn has_transaction(&self, _transaction_id: &str) -> bool {
-        true
+    fn has_transaction(&self, transaction_id: &str) -> bool {
+        !transaction_id.is_empty()
     }
 }
 
@@ -212,6 +212,7 @@ mod tests {
         };
 
         assert_eq!(get_transaction_url(Chain::Ethereum, None, "0xhash"), Some("https://etherscan.io/tx/0xhash".to_string()));
+        assert_eq!(get_transaction_url(Chain::Ethereum, None, ""), None);
         assert_eq!(get_transaction_url(Chain::Ethereum, Some(SwapProvider::UniswapV4), "0xhash"), Some("https://etherscan.io/tx/0xhash".to_string()));
         assert_eq!(get_transaction_url(Chain::Ethereum, Some(SwapProvider::Thorchain), "0xhash"), Some("https://runescan.io/tx/hash".to_string()));
         assert_eq!(
