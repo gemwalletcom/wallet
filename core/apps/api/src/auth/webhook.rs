@@ -1,22 +1,49 @@
 use std::collections::HashMap;
 
 use axum::extract::{FromRequestParts, OriginalUri};
-use gem_auth::{AUTHORIZATION_HEADER, BEARER_PREFIX};
-use http::StatusCode;
 use http::request::Parts;
-use primitives::OptionStringExt;
+use primitives::WebhookKind;
+use serde::Deserialize;
+use services::access::AccessClient;
 
+use crate::auth::api_client::bearer_secret;
 use crate::error::ApiError;
+use crate::request::Path;
 
-pub struct WebhookSecret(pub String);
+#[derive(Deserialize)]
+struct WebhookPath {
+    sender: String,
+    secret: Option<String>,
+}
 
-impl<S: Send + Sync> FromRequestParts<S> for WebhookSecret {
+pub struct WebhookSender {
+    pub name: String,
+    secret: String,
+}
+
+impl WebhookSender {
+    pub async fn authorize(&self, access: &AccessClient, kind: WebhookKind) -> Result<(), ApiError> {
+        let allowed = access
+            .is_webhook_sender_allowed(&self.secret, kind, &self.name)
+            .await
+            .map_err(|error| ApiError::internal(format!("Failed to load webhook endpoint: {error}")))?;
+        if !allowed {
+            return Err(ApiError::not_found("Webhook endpoint not found"));
+        }
+        Ok(())
+    }
+}
+
+impl<S: Send + Sync> FromRequestParts<S> for WebhookSender {
     type Rejection = ApiError;
 
-    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
-        let unauthorized = || ApiError::from_status(StatusCode::UNAUTHORIZED);
-        let value = parts.headers.get(AUTHORIZATION_HEADER).and_then(|value| value.to_str().ok()).ok_or_else(unauthorized)?;
-        value.strip_prefix(BEARER_PREFIX).non_empty().map(|secret| Self(secret.to_string())).ok_or_else(unauthorized)
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let Path(WebhookPath { sender, secret }) = Path::from_request_parts(parts, state).await?;
+        let secret = match secret {
+            Some(secret) => secret,
+            None => bearer_secret(parts)?.to_string(),
+        };
+        Ok(Self { name: sender, secret })
     }
 }
 
@@ -44,11 +71,30 @@ mod tests {
     use axum::Router;
     use axum::body::Body;
     use axum::routing::post;
-    use http::Request;
+    use http::header::AUTHORIZATION;
+    use http::{Request, StatusCode};
     use http_body_util::BodyExt;
     use tower::ServiceExt;
 
-    use super::WebhookRequest;
+    use super::{WebhookRequest, WebhookSender};
+
+    #[tokio::test]
+    async fn test_webhook_sender() {
+        let handler = post(|sender: WebhookSender| async move { format!("{} {}", sender.name, sender.secret) });
+        let router = Router::new().route("/webhooks/fiat/{sender}/{secret}", handler.clone()).route("/webhooks/fiat/{sender}", handler);
+        let request = |path: &str, authorization: &str| Request::post(path).header(AUTHORIZATION, authorization).body(Body::empty()).unwrap();
+
+        for (path, authorization, status, body) in [
+            ("/webhooks/fiat/banxa/path", "Bearer header", StatusCode::OK, "banxa path"),
+            ("/webhooks/fiat/banxa", "Bearer header", StatusCode::OK, "banxa header"),
+            ("/webhooks/fiat/banxa", "Basic header", StatusCode::UNAUTHORIZED, r#"{"error":{"message":"Invalid authorization format"}}"#),
+        ] {
+            let response = router.clone().oneshot(request(path, authorization)).await.unwrap();
+
+            assert_eq!(response.status(), status);
+            assert_eq!(response.into_body().collect().await.unwrap().to_bytes(), body);
+        }
+    }
 
     #[tokio::test]
     async fn test_webhook_request() {
