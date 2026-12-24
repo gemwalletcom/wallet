@@ -1,5 +1,5 @@
 use super::{
-    model::{AsgardVault, ErrorResponse, InboundAddress, QuoteSwapRequest, QuoteSwapResponse, TransactionStatus},
+    model::{Actions, AsgardVault, ErrorResponse, InboundAddress, QuoteSwapRequest, QuoteSwapResponse, TransactionStatus},
     target::ThorChainTarget,
 };
 use crate::SwapperError;
@@ -40,5 +40,9 @@ where
             Err(ClientError::Http { body: Some(error), .. }) if error.is_transaction_not_found() => Ok(None),
             Err(error) => Err(error.into()),
         }
+    }
+
+    pub async fn get_actions(&self, hash: &str) -> Result<Actions, SwapperError> {
+        self.client.get(ThorChainTarget::Actions(hash.to_string())).await.map_err(SwapperError::from)
     }
 }

@@ -1,13 +1,13 @@
 use num_bigint::BigUint;
 use primitives::{
     AssetId, Chain, TransactionSwapMetadata, TransactionSwapReferralFee,
-    swap::{SwapStatus, THORCHAIN_REFERRAL_ADDRESS},
+    swap::{SwapFailureReason, SwapStatus, THORCHAIN_REFERRAL_ADDRESS},
 };
 
 use super::chain::ChainName;
 use super::constants::RUNE_ASSET;
 use super::memo::ThorchainMemo;
-use super::model::{TransactionCoin, TransactionStatus};
+use super::model::{Actions, TransactionCoin, TransactionStatus};
 use crate::{SwapResult, SwapperProvider, fees::bps_of};
 
 pub fn map_swap_result(response: &TransactionStatus) -> SwapResult {
@@ -15,11 +15,21 @@ pub fn map_swap_result(response: &TransactionStatus) -> SwapResult {
     let eta_in_seconds = response.eta_in_seconds();
 
     let Some(ref transaction) = response.tx else {
-        return SwapResult { status, metadata: None, eta_in_seconds };
+        return SwapResult {
+            status,
+            metadata: None,
+            eta_in_seconds,
+            reason: None,
+        };
     };
 
     if ChainName::from_symbol(&transaction.chain).is_none() {
-        return SwapResult { status, metadata: None, eta_in_seconds };
+        return SwapResult {
+            status,
+            metadata: None,
+            eta_in_seconds,
+            reason: None,
+        };
     }
 
     let from_coin = transaction.coins.first();
@@ -38,7 +48,21 @@ pub fn map_swap_result(response: &TransactionStatus) -> SwapResult {
         _ => None,
     };
 
-    SwapResult { status, metadata, eta_in_seconds }
+    SwapResult {
+        status,
+        metadata,
+        eta_in_seconds,
+        reason: None,
+    }
+}
+
+pub fn map_failure_reason(actions: &Actions) -> Option<SwapFailureReason> {
+    let reason = actions.actions.iter().find_map(|action| Some(&action.metadata.refund.as_ref()?.reason))?;
+    Some(match reason.as_str() {
+        "trading halted" => SwapFailureReason::TradingHalted,
+        reason if reason.starts_with("emit asset") => SwapFailureReason::Slippage,
+        _ => SwapFailureReason::Other(reason.clone()),
+    })
 }
 
 fn map_referral_fee(response: &TransactionStatus, memo: &str, from_asset: &AssetId, from_value: &BigUint) -> Option<TransactionSwapReferralFee> {
@@ -95,6 +119,7 @@ mod tests {
                     ))
                 ),
                 eta_in_seconds: None,
+                reason: None,
             }
         );
     }
@@ -121,6 +146,7 @@ mod tests {
                     }))
                 ),
                 eta_in_seconds: None,
+                reason: None,
             }
         );
     }
@@ -135,6 +161,7 @@ mod tests {
                 status: SwapStatus::Pending,
                 metadata: None,
                 eta_in_seconds: Some(600),
+                reason: None,
             }
         );
     }
@@ -161,6 +188,7 @@ mod tests {
                     }))
                 ),
                 eta_in_seconds: Some(183),
+                reason: None,
             }
         );
     }
@@ -187,6 +215,7 @@ mod tests {
                     }))
                 ),
                 eta_in_seconds: None,
+                reason: None,
             }
         );
     }
@@ -213,6 +242,7 @@ mod tests {
                     }))
                 ),
                 eta_in_seconds: None,
+                reason: None,
             }
         );
     }
@@ -239,6 +269,7 @@ mod tests {
                     }))
                 ),
                 eta_in_seconds: None,
+                reason: None,
             }
         );
     }
@@ -259,6 +290,7 @@ mod tests {
                     SwapProvider::Thorchain
                 )),
                 eta_in_seconds: None,
+                reason: None,
             }
         );
     }

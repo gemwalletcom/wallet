@@ -4,7 +4,10 @@ use alloy_primitives::U256;
 use async_trait::async_trait;
 use gem_bitcoin::address::zcash_transparent_address;
 use gem_client::Client;
-use primitives::{AssetId, Chain, ChainType, MINUTE, swap::ApprovalData};
+use primitives::{
+    AssetId, Chain, ChainType, MINUTE,
+    swap::{ApprovalData, SwapStatus},
+};
 
 use num_bigint::{BigInt, BigUint};
 
@@ -19,6 +22,7 @@ use crate::{
     Contracts, Deployment, ProviderType, Quote, QuoteDataInput, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteData,
     approval::check_approval_erc20,
     client_factory::create_rpc_client,
+    config::get_swap_proxy_url,
     cross_chain::VaultAddresses,
     fees::{default_referral_fees, subtract_bps},
     route_cache::Cache,
@@ -35,6 +39,7 @@ where
     provider: ProviderType,
     rpc_provider: Arc<dyn RpcProvider>,
     client: ThorChainSwapClient<C>,
+    midgard_client: ThorChainSwapClient<C>,
     inbound_address_cache: Cache<(), Vec<InboundAddress>>,
 }
 
@@ -42,11 +47,12 @@ impl<C> ThorChain<C>
 where
     C: Client + Clone + Send + Sync + Debug + 'static,
 {
-    pub fn with_client(swap_client: ThorChainSwapClient<C>, rpc_provider: Arc<dyn RpcProvider>) -> Self {
+    pub fn with_clients(client: ThorChainSwapClient<C>, midgard_client: ThorChainSwapClient<C>, rpc_provider: Arc<dyn RpcProvider>) -> Self {
         Self {
             provider: ProviderType::new(SwapperProvider::Thorchain),
             rpc_provider,
-            client: swap_client,
+            client,
+            midgard_client,
             inbound_address_cache: Cache::new(INBOUND_ADDRESS_CACHE_TTL),
         }
     }
@@ -67,8 +73,9 @@ where
 
 impl ThorChain<RpcClient> {
     pub fn new(rpc_provider: Arc<dyn RpcProvider>) -> Option<Self> {
-        let swap_client = ThorChainSwapClient::new(create_rpc_client(rpc_provider.clone(), Chain::Thorchain).ok()?);
-        Some(Self::with_client(swap_client, rpc_provider))
+        let client = ThorChainSwapClient::new(create_rpc_client(rpc_provider.clone(), Chain::Thorchain).ok()?);
+        let midgard_client = ThorChainSwapClient::new(RpcClient::new(get_swap_proxy_url("thorchain/midgard"), rpc_provider.clone()));
+        Some(Self::with_clients(client, midgard_client, rpc_provider))
     }
 }
 
@@ -218,10 +225,16 @@ where
     }
 
     async fn get_swap_result(&self, request: &SwapResultRequest) -> Result<SwapResult, SwapperError> {
-        let Some(response) = self.client.get_transaction_status(request.transaction_hash.trim_prefix("0x")).await? else {
+        let hash = request.transaction_hash.trim_prefix("0x");
+        let Some(response) = self.client.get_transaction_status(hash).await? else {
             return Ok(SwapResult::awaiting_deposit());
         };
-        Ok(swap_mapper::map_swap_result(&response))
+        let result = swap_mapper::map_swap_result(&response);
+        if result.status != SwapStatus::Refunded {
+            return Ok(result);
+        }
+        let reason = self.midgard_client.get_actions(hash).await.ok().and_then(|actions| swap_mapper::map_failure_reason(&actions));
+        Ok(SwapResult { reason, ..result })
     }
 }
 
@@ -233,6 +246,7 @@ fn min_value(dust_threshold: &BigInt) -> BigInt {
 mod tests {
     use num_bigint::BigUint;
     use primitives::Chain;
+    use primitives::swap::SwapFailureReason;
     use primitives::testkit::zcash_mock::{TEST_ZCASH_TEX_ADDRESS, TEST_ZCASH_TRANSPARENT_ADDRESS};
     use std::sync::{
         Arc,
@@ -284,6 +298,28 @@ mod tests {
             }));
 
             assert_eq!(thorchain.get_swap_result(&SwapResultRequest::new(Chain::Solana, hash)).await.unwrap(), SwapResult::awaiting_deposit());
+        }
+    }
+
+    #[tokio::test]
+    async fn test_get_swap_result_refund_reason() {
+        for (actions, reason) in [
+            (Ok(include_bytes!("testdata/actions_refund_price_limit.json").to_vec()), Some(SwapFailureReason::Slippage)),
+            (Ok(br#"{"actions":[{"metadata":{"refund":{"reason":"trading halted"}}}]}"#.to_vec()), Some(SwapFailureReason::TradingHalted)),
+            (Err(gem_client::ClientError::Timeout), None),
+        ] {
+            let thorchain = ThorChain::mock(MockClient::new().with_get(move |path| match path {
+                "/v2/actions?txid=hash" => actions.clone(),
+                _ => Ok(include_bytes!("testdata/tx_status_btc_to_eth_usdc_refund.json").to_vec()),
+            }));
+
+            assert_eq!(
+                thorchain.get_swap_result(&SwapResultRequest::new(Chain::Bitcoin, "hash")).await.unwrap(),
+                SwapResult {
+                    reason,
+                    ..SwapResult::from(SwapStatus::Refunded)
+                }
+            );
         }
     }
 

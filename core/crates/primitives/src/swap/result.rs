@@ -1,6 +1,7 @@
 use super::SwapStatus;
 use crate::{Chain, Transaction, TransactionSwapMetadata};
 use serde::{Deserialize, Serialize};
+use strum::Display;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -8,6 +9,23 @@ pub struct SwapResult {
     pub status: SwapStatus,
     pub metadata: Option<TransactionSwapMetadata>,
     pub eta_in_seconds: Option<u32>,
+    pub reason: Option<SwapFailureReason>,
+}
+
+#[derive(Debug, Clone, PartialEq, Display, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[strum(serialize_all = "camelCase")]
+pub enum SwapFailureReason {
+    BelowMinimum,
+    ExecutionFailed,
+    Expired,
+    NoLiquidity,
+    Rejected,
+    Slippage,
+    TradingHalted,
+    #[serde(untagged)]
+    #[strum(default)]
+    Other(String),
 }
 
 impl SwapResult {
@@ -26,6 +44,7 @@ impl From<SwapStatus> for SwapResult {
             status,
             metadata: None,
             eta_in_seconds: None,
+            reason: None,
         }
     }
 }

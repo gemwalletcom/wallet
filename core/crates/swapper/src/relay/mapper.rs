@@ -5,7 +5,7 @@ use num_bigint::BigUint;
 use num_traits::Zero;
 use primitives::{
     TransactionSwapMetadata, TransactionSwapReferralFee,
-    swap::{ApprovalData, EVM_REFERRAL_ADDRESS},
+    swap::{ApprovalData, EVM_REFERRAL_ADDRESS, SwapFailureReason},
 };
 
 use super::{
@@ -108,6 +108,18 @@ fn map_referral_fee(app_fees: Option<&RelayRequestAppFees>) -> Option<Transactio
     })
 }
 
+fn map_failure_reason(reason: &str) -> SwapFailureReason {
+    match reason {
+        "SLIPPAGE" | "TOO_LITTLE_RECEIVED" | "SWAP_IMPACT_TOO_HIGH" => SwapFailureReason::Slippage,
+        "NO_QUOTES" | "NO_INTERNAL_SWAP_ROUTES_FOUND" | "INSUFFICIENT_POOL_LIQUIDITY" | "SOLVER_CAPACITY_EXCEEDED" | "SOLVER_BALANCE_TOO_LOW" => SwapFailureReason::NoLiquidity,
+        "DEPOSITED_AMOUNT_TOO_LOW_TO_FILL" | "NEGATIVE_NEW_AMOUNT_AFTER_FEES" | "AMOUNT_TOO_LOW_TO_REFUND" => SwapFailureReason::BelowMinimum,
+        "TTL_EXPIRED" | "ORDER_EXPIRED" | "PROTOCOL_DEADLINE_EXPIRED" | "SIGNATURE_EXPIRED" | "DEPOSIT_CONFIRMATION_TIMEOUT" => SwapFailureReason::Expired,
+        "BLOCKED_WALLET" => SwapFailureReason::Rejected,
+        "EXECUTION_REVERTED" | "TRANSACTION_REVERTED" | "TRANSACTION_TOO_LARGE" | "TRANSACTION_SUBMISSION_FAILED" | "TRANSACTION_NOT_INCLUDED" | "GENERATE_SWAP_FAILED" | "MISSING_REVERT_DATA" => SwapFailureReason::ExecutionFailed,
+        _ => SwapFailureReason::Other(reason.to_string()),
+    }
+}
+
 pub fn map_swap_result(request: &RelayRequest) -> SwapResult {
     let metadata = request.data.as_ref().and_then(|data| {
         let route = data.route.as_ref()?;
@@ -131,6 +143,7 @@ pub fn map_swap_result(request: &RelayRequest) -> SwapResult {
         status: request.swap_status(),
         metadata,
         eta_in_seconds: None,
+        reason: request.data.as_ref().and_then(|data| data.refund_fail_reason.as_deref().or(data.fail_reason.as_deref())).map(map_failure_reason),
     }
 }
 
@@ -312,6 +325,7 @@ mod tests {
                     SwapperProvider::Relay
                 )),
                 eta_in_seconds: None,
+                reason: None,
             }
         );
         let response: RelayRequestsResponse = serde_json::from_str(include_str!("testdata/request_base_usdc_to_btc.json")).unwrap();
@@ -327,6 +341,7 @@ mod tests {
                     SwapperProvider::Relay
                 )),
                 eta_in_seconds: None,
+                reason: None,
             }
         );
     }

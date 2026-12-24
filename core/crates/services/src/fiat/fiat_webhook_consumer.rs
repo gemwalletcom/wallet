@@ -90,7 +90,8 @@ impl MessageConsumer<FiatWebhookPayload, bool> for FiatWebhookConsumer {
             }
         };
 
-        let error = transaction_update.error.clone();
+        let reason = transaction_update.reason.clone();
+        let reason_name = reason.as_ref().map(ToString::to_string).unwrap_or_default();
         let (previous, updated) = self.repository.update_fiat_transaction(provider_name, transaction_update).await?;
 
         info_with_fields!(
@@ -100,7 +101,7 @@ impl MessageConsumer<FiatWebhookPayload, bool> for FiatWebhookConsumer {
             status = format!("{:?}", updated.status),
             quote_id = updated.quote_id.as_str(),
             transaction_hash = updated.transaction_hash.as_deref().unwrap_or(""),
-            error = error.as_ref().map(|error| format!("{error:?}")).unwrap_or_default()
+            reason = reason_name
         );
 
         if updated.status != previous.status {
@@ -113,14 +114,14 @@ impl MessageConsumer<FiatWebhookPayload, bool> for FiatWebhookConsumer {
                 provider_transaction_id = updated.provider_transaction_id.as_deref().unwrap_or(""),
                 quote_id = updated.quote_id.as_str(),
                 hash = updated.transaction_hash.as_deref().unwrap_or(""),
-                error = error.as_ref().map(AsRef::as_ref).unwrap_or_default()
+                reason = reason_name
             );
             self.metrics.record_transaction(FiatTransactionOutcome {
                 provider: provider_name,
                 transaction_type: updated.transaction_type,
                 chain: updated.asset_id.chain,
                 status: updated.status,
-                error,
+                reason,
             });
         }
 

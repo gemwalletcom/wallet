@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use super::models::{Asset, CurrencyLimits, SellLimits, WebhookData};
 use crate::{model::FiatProviderAsset, providers::mercuryo::models::FiatPaymentMethod};
-use primitives::{AssetId, Chain, FiatProviderName, FiatTransactionError, FiatTransactionStatus, FiatTransactionUpdate};
+use primitives::{AssetId, Chain, FiatFailureReason, FiatProviderName, FiatTransactionStatus, FiatTransactionUpdate};
 use primitives::{PaymentType, currency::Currency, fiat_assets::FiatAssetLimits};
 use serde_json::Value;
 
@@ -110,7 +110,7 @@ pub fn map_order_from_webhook(webhook: WebhookData) -> FiatTransactionUpdate {
         transaction_hash: transaction.and_then(|transaction| transaction.id),
         fiat_amount: Some(fiat_amount),
         fiat_currency: Some(fiat_currency.to_ascii_uppercase()),
-        error: (transaction_status == FiatTransactionStatus::Failed).then(|| map_error(&status)),
+        reason: (transaction_status == FiatTransactionStatus::Failed).then(|| map_failure_reason(&status)),
     }
 }
 
@@ -127,11 +127,11 @@ fn map_status(transaction_type: &str, status: &str) -> FiatTransactionStatus {
     }
 }
 
-fn map_error(error: &str) -> FiatTransactionError {
-    match error {
-        "cancelled" => FiatTransactionError::Cancelled,
-        "descriptor_failed" => FiatTransactionError::VerificationFailed,
-        _ => FiatTransactionError::Other(error.to_string()),
+fn map_failure_reason(reason: &str) -> FiatFailureReason {
+    match reason {
+        "cancelled" => FiatFailureReason::Cancelled,
+        "descriptor_failed" => FiatFailureReason::VerificationFailed,
+        _ => FiatFailureReason::Other(reason.to_string()),
     }
 }
 
@@ -261,7 +261,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(270.0),
                 fiat_currency: Some("USD".to_string()),
-                error: Some(FiatTransactionError::Cancelled),
+                reason: Some(FiatFailureReason::Cancelled),
             }
         );
 
@@ -274,7 +274,7 @@ mod tests {
                 transaction_hash: Some("SELL_DEPOSIT_TX_HASH_123".to_string()),
                 fiat_amount: Some(250.5),
                 fiat_currency: Some("GBP".to_string()),
-                error: None,
+                reason: None,
             }
         );
 
@@ -287,7 +287,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(1500.0),
                 fiat_currency: Some("USD".to_string()),
-                error: None,
+                reason: None,
             }
         );
 
@@ -300,7 +300,7 @@ mod tests {
                 transaction_hash: Some("WITHDRAW_TX_HASH_123".to_string()),
                 fiat_amount: Some(1192.13),
                 fiat_currency: Some("EUR".to_string()),
-                error: None,
+                reason: None,
             }
         );
 
@@ -313,7 +313,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(1500.0),
                 fiat_currency: Some("USD".to_string()),
-                error: Some(FiatTransactionError::Other("failed".to_string())),
+                reason: Some(FiatFailureReason::Other("failed".to_string())),
             }
         );
 

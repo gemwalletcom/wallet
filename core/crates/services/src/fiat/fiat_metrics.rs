@@ -1,4 +1,4 @@
-use primitives::{Chain, FiatProviderName, FiatQuoteType, FiatTransactionError, FiatTransactionStatus};
+use primitives::{Chain, FiatFailureReason, FiatProviderName, FiatQuoteType, FiatTransactionStatus};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FiatTransactionOutcome {
@@ -6,7 +6,7 @@ pub struct FiatTransactionOutcome {
     pub transaction_type: FiatQuoteType,
     pub chain: Chain,
     pub status: FiatTransactionStatus,
-    pub error: Option<FiatTransactionError>,
+    pub reason: Option<FiatFailureReason>,
 }
 
 pub trait FiatMetrics: Send + Sync {

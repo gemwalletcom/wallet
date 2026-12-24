@@ -140,6 +140,7 @@ pub struct SwapTransaction {
     pub destination_chain_tx_hashes: Vec<String>,
     #[serde(default)]
     pub app_fees: Vec<AppFee>,
+    pub refund_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -170,6 +171,7 @@ struct StatusSwapDetails {
     amount_in: Option<String>,
     amount_out: Option<String>,
     destination_chain_tx_hashes: Vec<StatusTransaction>,
+    refund_reason: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -211,6 +213,7 @@ impl From<StatusResponse> for SwapTransaction {
             amount_out: response.swap_details.amount_out.unwrap_or(quote.amount_out),
             destination_chain_tx_hashes: response.swap_details.destination_chain_tx_hashes.into_iter().map(|transaction| transaction.hash).collect(),
             app_fees: quote_request.app_fees,
+            refund_reason: response.swap_details.refund_reason,
         }
     }
 }

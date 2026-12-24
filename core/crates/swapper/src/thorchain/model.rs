@@ -152,6 +152,26 @@ struct OutboundDelayStage {
     remaining_delay_seconds: Option<u32>,
 }
 
+#[derive(Debug, Clone, Deserialize)]
+pub struct Actions {
+    pub actions: Vec<Action>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Action {
+    pub metadata: ActionMetadata,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ActionMetadata {
+    pub refund: Option<ActionRefund>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ActionRefund {
+    pub reason: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TransactionStatusOutTx {
     pub id: String,

@@ -1,0 +1,56 @@
+{
+  "actions": [
+    {
+      "date": "1798121554287871363",
+      "height": "29237312",
+      "in": [
+        {
+          "address": "DPgAtQxeTuyWUTvVH6g55pLLsCN5zoYMT2",
+          "coins": [
+            {
+              "amount": "24864053441",
+              "asset": "DOGE.DOGE"
+            }
+          ],
+          "txID": "DD36419EF7CCD2DEAD60B5450D0B9D4EF2816609E69ACC5DD76BD5AD91540AFD"
+        }
+      ],
+      "metadata": {
+        "refund": {
+          "affiliateAddress": "g1",
+          "affiliateFee": "50",
+          "memo": "=:b:bc1qaypfsec2xmk0utx2u45x9fg785tayhhm2aydu4:24479/1/0:g1:50",
+          "networkFees": [
+            {
+              "amount": "497728116",
+              "asset": "DOGE.DOGE"
+            }
+          ],
+          "reason": "emit asset 24393 less than price limit 24479",
+          "txType": "swap"
+        }
+      },
+      "out": [
+        {
+          "address": "DPgAtQxeTuyWUTvVH6g55pLLsCN5zoYMT2",
+          "coins": [
+            {
+              "amount": "24366325325",
+              "asset": "DOGE.DOGE"
+            }
+          ],
+          "height": "29237323",
+          "txID": "7C948DE364ECC4AB3200298E8BB317A51BCFD894FF2411D4589CF6BB88DC9C37"
+        }
+      ],
+      "pools": [],
+      "status": "success",
+      "type": "refund"
+    }
+  ],
+  "count": "1",
+  "meta": {
+    "nextPageToken": "292373129000000121",
+    "prevPageToken": "292373129000000121"
+  }
+}

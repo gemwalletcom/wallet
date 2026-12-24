@@ -59,6 +59,7 @@ mod tests {
                 status: SwapStatus::Completed,
                 metadata: Some(metadata.clone()),
                 eta_in_seconds: None,
+                reason: None,
             },
         );
         assert_eq!(completed.transaction_type, TransactionType::Swap);
@@ -71,6 +72,7 @@ mod tests {
                 status: SwapStatus::Pending,
                 metadata: None,
                 eta_in_seconds: None,
+                reason: None,
             },
         );
         assert_eq!(pending.transaction_type, TransactionType::Transfer);
@@ -83,6 +85,7 @@ mod tests {
                 status: SwapStatus::Refunded,
                 metadata: None,
                 eta_in_seconds: None,
+                reason: None,
             },
         );
         assert_eq!(refunded.state, TransactionState::Refunded);
@@ -94,6 +97,7 @@ mod tests {
                 status: SwapStatus::Completed,
                 metadata: None,
                 eta_in_seconds: None,
+                reason: None,
             },
         );
         assert_eq!(completed_without_metadata.transaction_type, TransactionType::Transfer);
@@ -105,6 +109,7 @@ mod tests {
                 status: SwapStatus::Failed,
                 metadata: None,
                 eta_in_seconds: None,
+                reason: None,
             },
         );
         assert_eq!(failed_without_metadata.transaction_type, TransactionType::Swap);

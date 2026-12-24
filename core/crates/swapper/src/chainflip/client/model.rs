@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::chainflip::{
     broker::ChainflipAsset,
     chain::ChainflipChain,
-    swap_status::{Failure, RefundEgress, map_swap_status},
+    swap_status::{Failure, RefundEgress, map_failure_reason, map_swap_status},
 };
 use crate::{SwapResult, SwapperChainAsset, SwapperError, SwapperProvider};
 
@@ -37,7 +37,11 @@ pub struct SwapTxResponse {
 
 impl SwapTxResponse {
     pub fn swap_status(&self) -> SwapStatus {
-        map_swap_status(&self.state, self.swap_egress.is_some(), self.refund_egress.as_ref(), self.deposit.as_ref().and_then(|deposit| deposit.failure.as_ref()))
+        map_swap_status(&self.state, self.swap_egress.is_some(), self.refund_egress.as_ref(), self.deposit_failure())
+    }
+
+    fn deposit_failure(&self) -> Option<&Failure> {
+        self.deposit.as_ref()?.failure.as_ref()
     }
 
     fn referral_fee(&self) -> Option<TransactionSwapReferralFee> {
@@ -195,13 +199,18 @@ pub fn map_swap_result(response: &SwapTxResponse) -> SwapResult {
         None
     };
 
-    SwapResult { status, metadata, eta_in_seconds }
+    SwapResult {
+        status,
+        metadata,
+        eta_in_seconds,
+        reason: map_failure_reason(response.refund_egress.as_ref(), response.deposit_failure()),
+    }
 }
 
 #[cfg(test)]
 pub mod test {
     use super::*;
-    use primitives::{AssetId, asset_constants::ETHEREUM_USDC_ASSET_ID};
+    use primitives::{AssetId, asset_constants::ETHEREUM_USDC_ASSET_ID, swap::SwapFailureReason};
 
     fn swap_response(json: &str) -> SwapTxResponse {
         serde_json::from_str(json).unwrap()
@@ -221,6 +230,7 @@ pub mod test {
                     SwapperProvider::Chainflip
                 )),
                 eta_in_seconds: None,
+                reason: None,
             }
         );
     }
@@ -268,6 +278,7 @@ pub mod test {
                     SwapperProvider::Chainflip
                 )),
                 eta_in_seconds: None,
+                reason: None,
             }
         );
     }
@@ -286,6 +297,7 @@ pub mod test {
                     SwapperProvider::Chainflip
                 )),
                 eta_in_seconds: None,
+                reason: None,
             }
         );
     }
@@ -348,7 +360,13 @@ pub mod test {
     #[test]
     fn test_map_swap_result_without_metadata() {
         assert_eq!(map_swap_result(&swap_response(include_str!("./test/swap_btc_to_usdt_refunded.json"))), SwapResult::from(SwapStatus::Refunded));
-        assert_eq!(map_swap_result(&swap_response(include_str!("./test/swap_usdt_to_btc_rejected_refunded.json"))), SwapResult::from(SwapStatus::Refunded));
+        assert_eq!(
+            map_swap_result(&swap_response(include_str!("./test/swap_usdt_to_btc_rejected_refunded.json"))),
+            SwapResult {
+                reason: Some(SwapFailureReason::Rejected),
+                ..SwapResult::from(SwapStatus::Refunded)
+            }
+        );
 
         let failed = SwapTxResponse {
             state: "FAILED".to_string(),

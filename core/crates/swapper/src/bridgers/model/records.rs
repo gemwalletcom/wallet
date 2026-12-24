@@ -1,7 +1,10 @@
 use std::str::FromStr;
 
 use num_bigint::BigUint;
-use primitives::{AssetId, TransactionSwapMetadata, TransactionSwapReferralFee, swap::SwapStatus};
+use primitives::{
+    AssetId, TransactionSwapMetadata, TransactionSwapReferralFee,
+    swap::{SwapFailureReason, SwapStatus},
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -41,9 +44,14 @@ pub struct Record {
     pub from_amount: String,
     pub to_amount: String,
     pub source: Option<String>,
+    pub refund_reason: Option<String>,
 }
 
 impl Record {
+    pub fn failure_reason(&self) -> Option<SwapFailureReason> {
+        self.refund_reason.clone().filter(|reason| !reason.is_empty()).map(SwapFailureReason::Other)
+    }
+
     pub fn swap_metadata(&self) -> Option<TransactionSwapMetadata> {
         let from_asset = get_asset_id(&self.from_chain, &self.from_token_address)?;
         let from_value = BigUint::from_str(&self.from_amount).ok()?;

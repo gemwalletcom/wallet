@@ -244,11 +244,13 @@ mod tests {
             status: SwapStatus::Completed,
             metadata: Some(metadata.clone()),
             eta_in_seconds: Some(120),
+            reason: None,
         });
         let pending = in_transit_swap_update(SwapResult {
             status: SwapStatus::Pending,
             metadata: None,
             eta_in_seconds: Some(120),
+            reason: None,
         });
         let missing = in_transit_swap_update(SwapResult::pending());
         assert_eq!(completed.state, TransactionState::Confirmed);

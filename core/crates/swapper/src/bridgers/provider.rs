@@ -154,6 +154,7 @@ impl Swapper for Bridgers {
             status: record.map_or(SwapStatus::AwaitingDeposit, |record| record.status.swap_status()),
             metadata: record.and_then(Record::swap_metadata),
             eta_in_seconds: None,
+            reason: record.and_then(Record::failure_reason),
         })
     }
 
@@ -262,6 +263,7 @@ mod swap_integration_tests {
                     }))
                 ),
                 eta_in_seconds: None,
+                reason: None,
             }
         );
 

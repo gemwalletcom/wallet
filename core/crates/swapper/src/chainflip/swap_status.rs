@@ -1,4 +1,4 @@
-use primitives::swap::SwapStatus;
+use primitives::swap::{SwapFailureReason, SwapStatus};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -26,8 +26,12 @@ pub struct Failure {
 }
 
 impl Failure {
-    fn is_rejected_by_broker(&self) -> bool {
-        self.reason.name == "TransactionRejectedByBroker"
+    fn failure_reason(&self) -> SwapFailureReason {
+        match self.reason.name.as_str() {
+            "BelowMinimumDeposit" => SwapFailureReason::BelowMinimum,
+            "TransactionRejectedByBroker" => SwapFailureReason::Rejected,
+            name => SwapFailureReason::Other(name.to_string()),
+        }
     }
 }
 
@@ -44,11 +48,15 @@ pub(super) fn map_swap_status(state: &str, has_swap_egress: bool, refund: Option
         "failed" if has_swap_egress => SwapStatus::Failed,
         "failed" => match (refund, deposit_failure) {
             (Some(refund), _) => refund.swap_status(),
-            (None, Some(failure)) if failure.is_rejected_by_broker() => SwapStatus::Pending,
+            (None, Some(failure)) if failure.failure_reason() == SwapFailureReason::Rejected => SwapStatus::Pending,
             (None, _) => SwapStatus::Failed,
         },
         _ => SwapStatus::Pending,
     }
+}
+
+pub(super) fn map_failure_reason(refund: Option<&RefundEgress>, deposit_failure: Option<&Failure>) -> Option<SwapFailureReason> {
+    deposit_failure.or_else(|| refund?.failure.as_ref()).map(Failure::failure_reason)
 }
 
 #[cfg(test)]

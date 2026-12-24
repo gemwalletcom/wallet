@@ -6,7 +6,7 @@ use std::time::Duration;
 use config_keys::{ConfigKey, ConfigParamKey};
 use futures::{StreamExt, TryStreamExt, stream};
 use gem_tracing::{error_with_fields, info_with_fields};
-use primitives::swap::{SwapResult, SwapResultRequest, SwapStatus};
+use primitives::swap::{SwapResult, SwapResultRequest};
 use primitives::{Chain, DateTime, JobConfiguration, Transaction, TransactionState, TransactionSwapMetadata};
 use storage::{DatabaseError, TransactionFilter};
 
@@ -145,11 +145,7 @@ impl InTransitUpdater {
                     return Ok(false);
                 }
             },
-            None => SwapResult {
-                status: SwapStatus::Pending,
-                metadata: None,
-                eta_in_seconds: None,
-            },
+            None => SwapResult::pending(),
         };
         let to_chain = result.metadata.as_ref().map(|metadata| metadata.to_asset.chain).or(to_chain);
         let to_chain_name = to_chain.as_ref().map(AsRef::as_ref).unwrap_or_default();
@@ -179,6 +175,7 @@ impl InTransitUpdater {
             deposit_memo = deposit_memo,
             provider = provider_name,
             state = state.as_ref(),
+            reason = result.reason.as_ref().map(ToString::to_string).unwrap_or_default(),
             age_secs = age.as_secs()
         );
         if transaction.created_at >= cutoff {
@@ -272,7 +269,7 @@ mod tests {
     use crate::testkit::{MemoryCheckScheduleCacher, MemoryConfigRepository, MemoryTransactionsRepository};
     use cacher::CheckScheduleCacher;
     use num_bigint::BigUint;
-    use primitives::{HOUR, MINUTE, SwapProvider, TransactionId};
+    use primitives::{HOUR, MINUTE, SwapProvider, TransactionId, swap::SwapStatus};
 
     impl DepositAddressLookup for DepositAddressMap {
         async fn get_deposit_address_map(&self, _transactions: &[Transaction]) -> Result<DepositAddressMap, Box<dyn Error + Send + Sync>> {

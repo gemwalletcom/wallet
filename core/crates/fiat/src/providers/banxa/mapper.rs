@@ -2,7 +2,7 @@ use crate::model::{FiatProviderAsset, filter_token_id};
 use primitives::asset_constants::{APTOS_USDC_TOKEN_ID, TON_USDT_TOKEN_ID};
 use primitives::currency::Currency;
 use primitives::fiat_assets::FiatAssetLimits;
-use primitives::{Chain, FiatProviderName, FiatTransactionError, FiatTransactionStatus, FiatTransactionUpdate, PaymentType};
+use primitives::{Chain, FiatFailureReason, FiatProviderName, FiatTransactionStatus, FiatTransactionUpdate, PaymentType};
 use serde_json::Value;
 
 use super::models::{Asset, FiatCurrency, Order};
@@ -74,7 +74,7 @@ pub fn map_order(order: Order) -> Result<FiatTransactionUpdate, Box<dyn std::err
         transaction_hash: order.transaction_hash,
         fiat_amount: Some(order.fiat_amount),
         fiat_currency: Some(order.fiat.to_ascii_uppercase()),
-        error: (status == FiatTransactionStatus::Failed).then(|| map_error(&order.status)),
+        reason: (status == FiatTransactionStatus::Failed).then(|| map_failure_reason(&order.status)),
     })
 }
 
@@ -91,13 +91,13 @@ fn map_status(status: &str) -> FiatTransactionStatus {
     }
 }
 
-fn map_error(error: &str) -> FiatTransactionError {
-    match error {
-        "cancelled" => FiatTransactionError::Cancelled,
-        "declined" => FiatTransactionError::PaymentDeclined,
-        "expired" => FiatTransactionError::Expired,
-        "refunded" => FiatTransactionError::Refunded,
-        _ => FiatTransactionError::Other(error.to_string()),
+fn map_failure_reason(reason: &str) -> FiatFailureReason {
+    match reason {
+        "cancelled" => FiatFailureReason::Cancelled,
+        "declined" => FiatFailureReason::PaymentDeclined,
+        "expired" => FiatFailureReason::Expired,
+        "refunded" => FiatFailureReason::Refunded,
+        _ => FiatFailureReason::Other(reason.to_string()),
     }
 }
 
@@ -173,7 +173,7 @@ mod tests {
     use crate::providers::banxa::models::{Asset, FiatCurrency, Order};
     use primitives::asset_constants::{APTOS_USDC_ASSET_ID, TON_USDT_ASSET_ID};
     use primitives::currency::Currency;
-    use primitives::{AssetId, Chain, FiatTransactionError, FiatTransactionStatus, FiatTransactionUpdate, PaymentType};
+    use primitives::{AssetId, Chain, FiatFailureReason, FiatTransactionStatus, FiatTransactionUpdate, PaymentType};
 
     use super::{map_asset_with_limits, map_limits, map_order};
 
@@ -222,7 +222,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(595.3),
                 fiat_currency: Some("USD".to_string()),
-                error: Some(FiatTransactionError::Expired),
+                reason: Some(FiatFailureReason::Expired),
             }
         );
     }
@@ -249,7 +249,7 @@ mod tests {
                 transaction_hash: Some("tx_hash".to_string()),
                 fiat_amount: Some(100.0),
                 fiat_currency: Some("USD".to_string()),
-                error: None,
+                reason: None,
             }
         );
     }

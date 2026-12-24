@@ -15,7 +15,7 @@ use num_bigint::BigUint;
 use num_traits::Zero;
 use primitives::{
     AssetId, Chain, DateTime, HOUR, OptionStringExt, TransactionSwapMetadata, TransactionSwapReferralFee,
-    swap::{NEAR_REFERRAL_ADDRESS, SwapStatus},
+    swap::{NEAR_REFERRAL_ADDRESS, SwapFailureReason, SwapStatus},
 };
 use std::str::FromStr;
 use std::time::Duration;
@@ -128,13 +128,29 @@ where
         }
     }
 
+    fn map_failure_reason(reason: &str) -> SwapFailureReason {
+        match reason {
+            "AMOUNT_LESS_THAN_MIN_AMOUNT_OUT" => SwapFailureReason::Slippage,
+            "AMOUNT_LESS_THAN_MIN_WITHDRAWABLE" => SwapFailureReason::BelowMinimum,
+            "INTENT_SUBMIT_FAILED" => SwapFailureReason::ExecutionFailed,
+            "NO_LIQUIDITY" => SwapFailureReason::NoLiquidity,
+            "QUOTE_EXPIRED" => SwapFailureReason::Expired,
+            _ => SwapFailureReason::Other(reason.to_string()),
+        }
+    }
+
     fn swap_result(transaction: &SwapTransaction) -> SwapResult {
         let status = match Self::map_transaction_status(&transaction.status) {
             SwapStatus::Completed if transaction.destination_chain_tx_hashes.is_empty() => SwapStatus::Pending,
             status => status,
         };
         let metadata = Self::build_swap_metadata(transaction, &status);
-        SwapResult { status, metadata, eta_in_seconds: None }
+        SwapResult {
+            status,
+            metadata,
+            eta_in_seconds: None,
+            reason: transaction.refund_reason.as_deref().map(Self::map_failure_reason),
+        }
     }
 
     fn build_swap_metadata(transaction: &SwapTransaction, status: &SwapStatus) -> Option<TransactionSwapMetadata> {
@@ -402,6 +418,7 @@ mod tests {
                     SwapperProvider::NearIntents
                 )),
                 eta_in_seconds: None,
+                reason: None,
             }
         );
     }
@@ -454,6 +471,7 @@ mod tests {
                     SwapperProvider::NearIntents
                 )),
                 eta_in_seconds: None,
+                reason: None,
             }
         );
     }
@@ -481,6 +499,7 @@ mod tests {
                     SwapperProvider::NearIntents
                 )),
                 eta_in_seconds: None,
+                reason: None,
             }
         );
     }
@@ -490,6 +509,7 @@ mod tests {
         let result = status(include_str!("testdata/tx_status_tron_to_litecoin_refunded_app_fee.json"));
 
         assert_eq!(result.status, SwapStatus::Refunded);
+        assert_eq!(result.reason, Some(SwapFailureReason::NoLiquidity));
         assert_eq!(result.metadata.unwrap().referral_fee, None);
     }
 
@@ -723,6 +743,7 @@ mod swap_integration_tests {
                     SwapperProvider::NearIntents,
                 )),
                 eta_in_seconds: None,
+                reason: None,
             }
         );
 

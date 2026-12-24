@@ -225,6 +225,7 @@ where
             status: Self::map_status(&response.status),
             metadata,
             eta_in_seconds: None,
+            reason: None,
         })
     }
 }
@@ -375,6 +376,7 @@ mod tests {
                         SwapperProvider::SwapsXyz
                     )),
                     eta_in_seconds: None,
+                    reason: None,
                 }
             );
         }
