@@ -529,6 +529,10 @@ struct Migrations {
             try db.execute(sql: "UPDATE \(TransactionRecord.databaseTableName) SET \(TransactionRecord.Columns.fee.name) = '0' WHERE \(TransactionRecord.Columns.fee.name) LIKE '-%'")
         }
 
+        migrator.registerMigration("Remove abstract") { db in
+            try db.removeDeprecatedChains(["abstract"])
+        }
+
         try migrator.migrate(writer)
     }
 }

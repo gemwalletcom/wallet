@@ -1,9 +1,11 @@
 package com.gemwallet.android.data.services.store.integration
 
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gemwallet.android.data.services.store.database.di.Migration_104_105
+import com.gemwallet.android.data.services.store.database.di.Migration_106_107
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -11,8 +13,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class Migration_104_105Test {
-    private val testDb = "migration-104-105-test"
+class DeprecatedChainsMigrationTest {
+    private val testDb = "deprecated-chains-migration-test"
 
     @get:Rule
     val helper = gemDatabaseMigrationTestHelper()
@@ -23,40 +25,45 @@ class Migration_104_105Test {
     }
 
     @Test
-    fun removedChainsLeaveOnlyKeyWalletAccounts() {
-        helper.createDatabase(testDb, 104).use { database ->
+    fun blastLeavesOnlyKeyWalletAccounts() = assertLeavesOnlyKeyWalletAccounts("blast", Migration_104_105)
+
+    @Test
+    fun abstractLeavesOnlyKeyWalletAccounts() = assertLeavesOnlyKeyWalletAccounts("abstract", Migration_106_107)
+
+    private fun assertLeavesOnlyKeyWalletAccounts(removedChain: String, migration: Migration) {
+        helper.createDatabase(testDb, migration.startVersion).use { database ->
             database.insertWallet("multicoin", "Multicoin")
-            database.insertWallet("view_blast_0xview", "View")
-            database.insertWallet("privateKey_blast_0xkey", "PrivateKey")
+            database.insertWallet("view_${removedChain}_0xview", "View")
+            database.insertWallet("privateKey_${removedChain}_0xkey", "PrivateKey")
             listOf(
                 "ethereum" to "ethereum",
-                "blast" to "blast",
-                "blast_0xtoken" to "blast",
+                removedChain to removedChain,
+                "${removedChain}_0xtoken" to removedChain,
                 "sei" to "sei",
                 "seievm" to "seievm",
                 "seievm_0xtoken" to "seievm",
             ).forEach { (assetId, chain) -> database.insertAsset(assetId, chain) }
             listOf(
                 "multicoin" to "ethereum",
-                "multicoin" to "blast",
+                "multicoin" to removedChain,
                 "multicoin" to "sei",
                 "multicoin" to "seievm",
-                "view_blast_0xview" to "blast",
-                "privateKey_blast_0xkey" to "blast",
+                "view_${removedChain}_0xview" to removedChain,
+                "privateKey_${removedChain}_0xkey" to removedChain,
             ).forEach { (walletId, chain) -> database.insertAccount(walletId, chain) }
-            listOf("blast", "blast_0xtoken", "sei", "seievm", "seievm_0xtoken").forEach { database.insertPrice(it) }
-            listOf("blast_0xtoken", "sei", "seievm_0xtoken").forEach { database.insertTransaction(it) }
-            listOf("blast_0xtoken", "seievm_0xtoken").forEach { database.insertBalance(it) }
+            listOf(removedChain, "${removedChain}_0xtoken", "sei", "seievm", "seievm_0xtoken").forEach { database.insertPrice(it) }
+            listOf("${removedChain}_0xtoken", "sei", "seievm_0xtoken").forEach { database.insertTransaction(it) }
+            listOf("${removedChain}_0xtoken", "seievm_0xtoken").forEach { database.insertBalance(it) }
         }
 
-        helper.runMigrationsAndValidate(testDb, 105, true, Migration_104_105).use { database ->
-            assertEquals(listOf(listOf("multicoin"), listOf("privateKey_blast_0xkey")), database.rows("SELECT id FROM wallets ORDER BY id"))
+        helper.runMigrationsAndValidate(testDb, migration.endVersion, true, migration).use { database ->
+            assertEquals(listOf(listOf("multicoin"), listOf("privateKey_${removedChain}_0xkey")), database.rows("SELECT id FROM wallets ORDER BY id"))
             assertEquals(
-                listOf(listOf("multicoin", "ethereum"), listOf("multicoin", "sei"), listOf("multicoin", "seievm"), listOf("privateKey_blast_0xkey", "blast")),
+                listOf(listOf("multicoin", "ethereum"), listOf("multicoin", "sei"), listOf("multicoin", "seievm"), listOf("privateKey_${removedChain}_0xkey", removedChain)),
                 database.rows("SELECT wallet_id, chain FROM accounts ORDER BY wallet_id, chain"),
             )
             assertEquals(
-                listOf(listOf("blast"), listOf("ethereum"), listOf("sei"), listOf("seievm"), listOf("seievm_0xtoken")),
+                listOf(listOf(removedChain), listOf("ethereum"), listOf("sei"), listOf("seievm"), listOf("seievm_0xtoken")),
                 database.rows("SELECT id FROM asset ORDER BY id"),
             )
             assertEquals(listOf(listOf("sei"), listOf("seievm"), listOf("seievm_0xtoken")), database.rows("SELECT asset_id FROM prices ORDER BY asset_id"))

@@ -226,8 +226,8 @@ struct MigrationsTests {
         #expect(accounts.map(\.extendedPublicKey) == ["xpub", nil])
     }
 
-    @Test
-    func deprecatedChainsLeaveOnlyKeyWalletAccounts() throws {
+    @Test(arguments: [("blast", "Remove sei and blast"), ("abstract", "Remove abstract")])
+    func deprecatedChainsLeaveOnlyKeyWalletAccounts(chain: String, migration: String) throws {
         let dbQueue = try DatabaseQueue()
         var migrations = Migrations()
         try migrations.run(dbQueue)
@@ -235,18 +235,18 @@ struct MigrationsTests {
         try dbQueue.write { db in
             try db.execute(sql: """
             INSERT INTO \(WalletRecord.databaseTableName) (id, name, type) VALUES
-                ('multicoin_0x1', 'Main', 'multicoin'), ('view_blast_0xview', 'View', 'view'), ('privateKey_blast_0xkey', 'Key', 'privateKey');
+                ('multicoin_0x1', 'Main', 'multicoin'), ('view_\(chain)_0xview', 'View', 'view'), ('privateKey_\(chain)_0xkey', 'Key', 'privateKey');
             INSERT INTO \(AssetRecord.databaseTableName) (id, chain, name, symbol, decimals, type) VALUES
-                ('ethereum', 'ethereum', 'Asset', 'AST', 18, 'NATIVE'), ('blast', 'blast', 'Asset', 'AST', 18, 'NATIVE'),
-                ('blast_0xtoken', 'blast', 'Asset', 'AST', 18, 'ERC20'), ('sei', 'sei', 'Asset', 'AST', 6, 'NATIVE'),
+                ('ethereum', 'ethereum', 'Asset', 'AST', 18, 'NATIVE'), ('\(chain)', '\(chain)', 'Asset', 'AST', 18, 'NATIVE'),
+                ('\(chain)_0xtoken', '\(chain)', 'Asset', 'AST', 18, 'ERC20'), ('sei', 'sei', 'Asset', 'AST', 6, 'NATIVE'),
                 ('seievm', 'seievm', 'Asset', 'AST', 18, 'NATIVE'), ('seievm_0xtoken', 'seievm', 'Asset', 'AST', 18, 'ERC20');
             INSERT INTO \(AccountRecord.databaseTableName) (walletId, chain, address, derivationPath) VALUES
-                ('multicoin_0x1', 'ethereum', '0x1', ''), ('multicoin_0x1', 'blast', '0x1', ''), ('multicoin_0x1', 'sei', 'sei1', ''),
-                ('multicoin_0x1', 'seievm', '0x1', ''), ('view_blast_0xview', 'blast', '0xview', ''), ('privateKey_blast_0xkey', 'blast', '0xkey', '');
-            INSERT INTO \(PriceRecord.databaseTableName) (assetId) VALUES ('blast'), ('blast_0xtoken'), ('sei'), ('seievm'), ('seievm_0xtoken');
-            INSERT INTO \(BalanceRecord.databaseTableName) (assetId, walletId) VALUES ('blast_0xtoken', 'multicoin_0x1'), ('seievm_0xtoken', 'multicoin_0x1');
+                ('multicoin_0x1', 'ethereum', '0x1', ''), ('multicoin_0x1', '\(chain)', '0x1', ''), ('multicoin_0x1', 'sei', 'sei1', ''),
+                ('multicoin_0x1', 'seievm', '0x1', ''), ('view_\(chain)_0xview', '\(chain)', '0xview', ''), ('privateKey_\(chain)_0xkey', '\(chain)', '0xkey', '');
+            INSERT INTO \(PriceRecord.databaseTableName) (assetId) VALUES ('\(chain)'), ('\(chain)_0xtoken'), ('sei'), ('seievm'), ('seievm_0xtoken');
+            INSERT INTO \(BalanceRecord.databaseTableName) (assetId, walletId) VALUES ('\(chain)_0xtoken', 'multicoin_0x1'), ('seievm_0xtoken', 'multicoin_0x1');
             """)
-            try db.execute(sql: "DELETE FROM grdb_migrations WHERE identifier = ?", arguments: ["Remove sei and blast"])
+            try db.execute(sql: "DELETE FROM grdb_migrations WHERE identifier = ?", arguments: [migration])
         }
 
         var upgrade = Migrations()
@@ -254,12 +254,12 @@ struct MigrationsTests {
         try upgrade.runChanges(dbQueue)
 
         let rows = { (sql: String) in try dbQueue.read { try String.fetchAll($0, sql: sql) } }
-        #expect(try rows("SELECT id FROM \(WalletRecord.databaseTableName) ORDER BY id") == ["multicoin_0x1", "privateKey_blast_0xkey"])
+        #expect(try rows("SELECT id FROM \(WalletRecord.databaseTableName) ORDER BY id") == ["multicoin_0x1", "privateKey_\(chain)_0xkey"])
         #expect(
             try rows("SELECT walletId || ':' || chain FROM \(AccountRecord.databaseTableName) ORDER BY walletId, chain")
-                == ["multicoin_0x1:ethereum", "multicoin_0x1:sei", "multicoin_0x1:seievm", "privateKey_blast_0xkey:blast"],
+                == ["multicoin_0x1:ethereum", "multicoin_0x1:sei", "multicoin_0x1:seievm", "privateKey_\(chain)_0xkey:\(chain)"],
         )
-        #expect(try rows("SELECT id FROM \(AssetRecord.databaseTableName) ORDER BY id") == ["blast", "ethereum", "sei", "seievm", "seievm_0xtoken"])
+        #expect(try rows("SELECT id FROM \(AssetRecord.databaseTableName) ORDER BY id") == [chain, "ethereum", "sei", "seievm", "seievm_0xtoken"])
         #expect(try rows("SELECT assetId FROM \(PriceRecord.databaseTableName) ORDER BY assetId") == ["sei", "seievm", "seievm_0xtoken"])
         #expect(try rows("SELECT assetId FROM \(BalanceRecord.databaseTableName)") == ["seievm_0xtoken"])
         #expect(try rows("SELECT \"table\" FROM pragma_foreign_key_check").isEmpty)
