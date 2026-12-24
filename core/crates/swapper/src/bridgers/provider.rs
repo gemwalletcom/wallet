@@ -118,8 +118,11 @@ impl Swapper for Bridgers {
         supported_assets()
     }
 
-    fn amount_mode(&self, _request: &QuoteRequest) -> SwapAmountMode {
-        SwapAmountMode::Fixed
+    fn amount_mode(&self, request: &QuoteRequest) -> SwapAmountMode {
+        match request.from_asset.chain().chain_type() {
+            ChainType::Xrp => SwapAmountMode::Flexible,
+            _ => SwapAmountMode::Fixed,
+        }
     }
 
     fn contracts(&self, from_asset: &AssetId) -> Contracts {
@@ -184,6 +187,15 @@ mod tests {
     use super::*;
     use crate::alien::mock::ProviderMock;
     use primitives::asset_constants::TON_USDT_ASSET_ID;
+
+    #[test]
+    fn test_only_an_xrp_deposit_takes_any_amount() {
+        let provider = Bridgers::new(Arc::new(ProviderMock::new(String::new())));
+
+        assert_eq!(provider.amount_mode(&QuoteRequest::mock(Chain::Xrp, None)), SwapAmountMode::Flexible);
+        assert_eq!(provider.amount_mode(&QuoteRequest::mock(Chain::SmartChain, None)), SwapAmountMode::Fixed);
+        assert_eq!(provider.amount_mode(&QuoteRequest::mock(Chain::Ton, None)), SwapAmountMode::Fixed);
+    }
 
     #[test]
     fn test_contracts() {

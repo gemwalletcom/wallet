@@ -1,4 +1,3 @@
-use crate::SwapAmountMode;
 use num_bigint::BigUint;
 use serde::{Deserialize, Serialize};
 use serde_serializers::deserialize_biguint_from_str;
@@ -41,15 +40,6 @@ pub struct QuoteRequest {
 pub enum SwapType {
     ExactInput,
     FlexInput,
-}
-
-impl SwapType {
-    pub fn amount_mode(&self) -> SwapAmountMode {
-        match self {
-            Self::ExactInput => SwapAmountMode::Fixed,
-            Self::FlexInput => SwapAmountMode::Flexible,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]

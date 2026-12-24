@@ -242,8 +242,8 @@ where
         self.supported_assets.clone()
     }
 
-    fn amount_mode(&self, request: &QuoteRequest) -> SwapAmountMode {
-        chain::swap_type(request.from_asset.chain()).amount_mode()
+    fn amount_mode(&self, _request: &QuoteRequest) -> SwapAmountMode {
+        SwapAmountMode::Flexible
     }
 
     async fn get_quote(&self, request: &QuoteRequest) -> Result<Quote, SwapperError> {
