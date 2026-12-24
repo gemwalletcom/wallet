@@ -5,7 +5,7 @@ pub(crate) mod testkit;
 
 use std::sync::{Arc, Mutex};
 
-use primitives::{AccountStatuses, AddressStatus, AssetId, Chain, PerpetualAccountMode, WalletId, unix_seconds};
+use primitives::{AccountStatuses, AddressStatus, AssetId, Chain, PerpetualAccountMode, WalletId};
 
 use strum::AsRefStr;
 
@@ -25,7 +25,7 @@ enum WalletPreferenceKey {
     CompleteInitialLoadAssets,
     CompleteInitialLoadTransactions,
     CompleteInitialLoadNfts,
-    WalletConfigurationTimestamp,
+    CompleteInitialWalletConfiguration,
     AccountStatuses,
     PerpetualAccountMode,
 }
@@ -113,12 +113,12 @@ impl GemWalletPreferencesService {
         Ok(())
     }
 
-    pub fn get_wallet_configuration_timestamp(&self, wallet_id: WalletId) -> u64 {
-        self.get_timestamp(wallet_id, WalletPreferenceKey::WalletConfigurationTimestamp)
+    pub fn is_wallet_configuration_completed(&self, wallet_id: WalletId) -> bool {
+        self.get_flag(wallet_id, WalletPreferenceKey::CompleteInitialWalletConfiguration)
     }
 
-    pub fn set_wallet_configuration_timestamp(&self, wallet_id: WalletId, timestamp: u64) -> Result<(), GemServiceError> {
-        self.set_value(wallet_id, WalletPreferenceKey::WalletConfigurationTimestamp.as_ref().to_string(), timestamp.to_string())
+    pub fn set_wallet_configuration_completed(&self, wallet_id: WalletId) -> Result<(), GemServiceError> {
+        self.set_flag(wallet_id, WalletPreferenceKey::CompleteInitialWalletConfiguration)
     }
 
     pub fn get_account_statuses(&self, wallet_id: WalletId) -> Vec<AccountStatuses> {
@@ -138,7 +138,7 @@ impl GemWalletPreferencesService {
     }
 
     pub fn complete_initial_synchronization(&self, wallet_id: WalletId) -> Result<(), GemServiceError> {
-        self.set_wallet_configuration_timestamp(wallet_id.clone(), unix_seconds().map_err(GemServiceError::core)?)?;
+        self.set_flag(wallet_id.clone(), WalletPreferenceKey::CompleteInitialWalletConfiguration)?;
         for step in [GemDiscoveryStep::Assets, GemDiscoveryStep::Transactions, GemDiscoveryStep::Nfts] {
             self.set_flag(wallet_id.clone(), initial_load_key(step))?;
         }
@@ -250,8 +250,8 @@ mod tests {
         assert_eq!(steps.map(|step| service.is_initial_load_completed(wallet.clone(), step)), [false; 3]);
         service.complete_initial_synchronization(wallet.clone()).unwrap();
         assert_eq!(steps.map(|step| service.is_initial_load_completed(wallet.clone(), step)), [true; 3]);
-        assert!(service.get_wallet_configuration_timestamp(wallet.clone()) > 0);
-        assert_eq!(service.get_wallet_configuration_timestamp(other.clone()), 0);
+        assert!(service.is_wallet_configuration_completed(wallet.clone()));
+        assert!(!service.is_wallet_configuration_completed(other.clone()));
 
         service.set_account_statuses(wallet.clone(), &[AccountStatuses::mock(Chain::Polygon, vec![AddressStatus::SmartAccount7702])]).unwrap();
         assert!(service.has_account_status(wallet.clone(), Chain::Polygon, AddressStatus::SmartAccount7702));
@@ -264,7 +264,7 @@ mod tests {
 
         service.delete_preferences(wallet.clone()).unwrap();
         assert_eq!(service.get_transactions_timestamp(wallet.clone(), None), 0);
-        assert_eq!(service.get_wallet_configuration_timestamp(wallet.clone()), 0);
+        assert!(!service.is_wallet_configuration_completed(wallet.clone()));
         assert_eq!(service.get_account_statuses(wallet), vec![]);
     }
 }

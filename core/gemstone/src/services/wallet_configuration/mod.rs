@@ -3,7 +3,7 @@ pub mod rules;
 pub(crate) mod testkit;
 
 use crate::services::error::GemServiceError;
-use primitives::{SECONDS_PER_DAY, Wallet, unix_seconds};
+use primitives::Wallet;
 use std::sync::Arc;
 
 use crate::api::{GemApiError, GemDeviceApiClient};
@@ -28,7 +28,7 @@ impl GemWalletConfigurationService {
 
 impl GemWalletConfigurationService {
     pub async fn sync(&self, wallet: &Wallet) -> Result<(), GemServiceError> {
-        if unix_seconds().map_err(GemServiceError::core)?.saturating_sub(self.preferences.get_wallet_configuration_timestamp(wallet.id.clone())) < SECONDS_PER_DAY {
+        if self.preferences.is_wallet_configuration_completed(wallet.id.clone()) {
             return Ok(());
         }
         self.refresh(wallet).await
@@ -51,7 +51,7 @@ impl GemWalletConfigurationService {
         }
         let saved = self.preferences.get_account_statuses(wallet_id.clone());
         self.preferences.set_account_statuses(wallet_id.clone(), &rules::merged_account_statuses(saved, accounts))?;
-        self.preferences.set_wallet_configuration_timestamp(wallet_id, unix_seconds().map_err(GemServiceError::core)?)
+        self.preferences.set_wallet_configuration_completed(wallet_id)
     }
 }
 
@@ -83,7 +83,7 @@ mod tests {
     }
 
     #[test]
-    fn test_refresh_checks_a_recently_checked_wallet() {
+    fn test_refresh_checks_any_completed_wallet_configuration() {
         block_on(async {
             let wallet = Wallet {
                 wallet_type: WalletType::View,
@@ -92,29 +92,10 @@ mod tests {
             let result = WalletConfigurationResult::mock(wallet.id.clone());
             let provider = Arc::new(TestAlienProvider::with_json_by_path(200, &[("wallet-configuration", &serde_json::to_string(&result).unwrap())]));
             let service = GemWalletConfigurationService::mock(provider.clone());
-            service.preferences.set_wallet_configuration_timestamp(wallet.id.clone(), unix_seconds().unwrap()).unwrap();
+            service.preferences.set_wallet_configuration_completed(wallet.id.clone()).unwrap();
 
             service.refresh(&wallet).await.unwrap();
 
-            assert_eq!(provider.requested_paths(), vec!["/v1/devices/wallet-configuration"]);
-        })
-    }
-
-    #[test]
-    fn test_sync_asks_again_after_a_day() {
-        block_on(async {
-            let wallet = Wallet::mock();
-            let result = WalletConfigurationResult::mock(wallet.id.clone());
-            let provider = Arc::new(TestAlienProvider::with_json_by_path(200, &[("wallet-configuration", &serde_json::to_string(&result).unwrap())]));
-            let service = GemWalletConfigurationService::mock(provider.clone());
-
-            service.preferences.set_wallet_configuration_timestamp(wallet.id.clone(), unix_seconds().unwrap() - SECONDS_PER_DAY + 60).unwrap();
-            service.sync(&wallet).await.unwrap();
-            assert!(provider.requested_paths().is_empty());
-
-            service.preferences.set_wallet_configuration_timestamp(wallet.id.clone(), unix_seconds().unwrap() - SECONDS_PER_DAY).unwrap();
-            service.sync(&wallet).await.unwrap();
-            service.sync(&wallet).await.unwrap();
             assert_eq!(provider.requested_paths(), vec!["/v1/devices/wallet-configuration"]);
         })
     }
