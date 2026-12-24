@@ -26,13 +26,9 @@ pub(crate) fn build_amount_coin(txb: &mut TransactionBuilder, coin_type: &str, a
         return build_withdrawn_coin(txb, coin_type, amount);
     }
 
-    if coins.is_empty() {
-        return Err(SuiError::invalid_input("no coin sources for Sui amount"));
-    }
-
     let coin_total: u64 = coins.iter().map(|c| c.balance).fold(0, u64::saturating_add);
     let mut coin_args: Vec<Argument> = coins.iter().map(|c| txb.object(c.to_input())).collect();
-    let primary = coin_args.remove(0);
+    let primary = coin_args.try_remove(0).ok_or_else(|| SuiError::invalid_input("no coin sources for Sui amount"))?;
     if !coin_args.is_empty() {
         txb.merge_coins(primary, coin_args);
     }

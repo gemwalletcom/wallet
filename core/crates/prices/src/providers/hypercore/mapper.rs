@@ -47,7 +47,11 @@ fn map_price(mapping: AssetPriceMapping, price: f64, price_change_percentage_24h
 }
 
 fn price_change_24h(price: f64, prev_day_price: f64) -> Option<f64> {
-    (prev_day_price > 0.0).then(|| (price - prev_day_price) / prev_day_price * 100.0)
+    if prev_day_price > 0.0 {
+        Some((price - prev_day_price) / prev_day_price * 100.0)
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]

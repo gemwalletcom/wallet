@@ -1,3 +1,5 @@
+use std::{error::Error, str::FromStr};
+
 use alloy_primitives::aliases::{I24, U24};
 
 pub mod actions;
@@ -43,17 +45,16 @@ impl FeeTier {
     }
 }
 
-impl TryFrom<&str> for FeeTier {
-    type Error = Box<dyn std::error::Error + Send + Sync>;
+impl FromStr for FeeTier {
+    type Err = Box<dyn Error + Send + Sync>;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
-        let u32_value = value.parse::<u32>()?;
-        Self::try_from(u32_value)
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::try_from(value.parse::<u32>()?)
     }
 }
 
 impl TryFrom<u32> for FeeTier {
-    type Error = Box<dyn std::error::Error + Send + Sync>;
+    type Error = Box<dyn Error + Send + Sync>;
 
     fn try_from(value: u32) -> Result<Self, Self::Error> {
         match value {

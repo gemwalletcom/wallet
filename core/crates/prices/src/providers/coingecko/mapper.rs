@@ -88,8 +88,15 @@ pub fn coin_market_to_asset_market(market: &CoinMarket) -> AssetMarket {
     let price = market.current_price.unwrap_or_default();
     let ath = market.ath.unwrap_or_default();
     let atl = market.atl.unwrap_or_default();
-    let ath_percentage = (ath != 0.0).then(|| (price - ath) / ath * 100.0);
-    let atl_percentage = (atl != 0.0).then(|| (price - atl) / atl * 100.0);
+    let change_percentage = |reference: f64| {
+        if reference == 0.0 {
+            None
+        } else {
+            Some((price - reference) / reference * 100.0)
+        }
+    };
+    let ath_percentage = change_percentage(ath);
+    let atl_percentage = change_percentage(atl);
 
     AssetMarket {
         market_cap: market.market_cap,
