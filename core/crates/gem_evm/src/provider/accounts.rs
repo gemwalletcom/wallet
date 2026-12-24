@@ -1,5 +1,5 @@
 #[cfg(feature = "rpc")]
-use chain_traits::{ChainAccount, ChainAddressStatus, ChainPerpetual, ChainProvider};
+use chain_traits::{ChainAccount, ChainPerpetual, ChainProvider};
 use gem_client::Client;
 use primitives::Chain;
 
@@ -17,6 +17,3 @@ impl<C: Client + Clone> ChainAccount for EthereumProvider<C> {}
 
 #[cfg(feature = "rpc")]
 impl<C: Client + Clone> ChainPerpetual for EthereumProvider<C> {}
-
-#[cfg(feature = "rpc")]
-impl<C: Client + Clone> ChainAddressStatus for EthereumProvider<C> {}

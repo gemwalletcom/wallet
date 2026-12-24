@@ -125,6 +125,10 @@ impl Swapper for UniswapV4 {
         SwapAmountMode::Fixed
     }
 
+    fn signs_permit2(&self, request: &QuoteRequest) -> bool {
+        Self::routed_request(request).is_ok_and(|(_, input, ..)| input.funding == Funding::Token)
+    }
+
     async fn preload_routes(&self, from_asset: &AssetId, to_asset: &AssetId) {
         let Ok((_, input, output)) = routed_pair(from_asset, to_asset, PROTOCOL) else {
             return;

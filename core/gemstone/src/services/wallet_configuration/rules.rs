@@ -1,51 +1,48 @@
-use primitives::{AssetId, BannerEvent, WalletConfiguration, WalletId};
+use primitives::{AccountStatuses, AddressStatus, AssetId, BannerEvent, WalletId};
+use strum::IntoEnumIterator;
 
 use crate::services::banner::GemBannerKey;
 
-pub fn externally_controlled_banners(wallet_id: &WalletId, configuration: &WalletConfiguration) -> Vec<GemBannerKey> {
-    configuration
-        .externally_controlled_accounts
-        .iter()
-        .map(|account| GemBannerKey {
-            wallet_id: Some(wallet_id.clone()),
-            asset_id: Some(AssetId::from_chain(account.chain)),
-            event: BannerEvent::AccountBlockedMultiSignature,
+pub fn status_banners(wallet_id: &WalletId, account: &AccountStatuses) -> Vec<(GemBannerKey, bool)> {
+    AddressStatus::iter()
+        .filter_map(|status| {
+            let key = GemBannerKey {
+                wallet_id: Some(wallet_id.clone()),
+                asset_id: Some(AssetId::from_chain(account.chain)),
+                event: banner_event(status)?,
+            };
+            Some((key, account.statuses.contains(&status)))
         })
         .collect()
+}
+
+fn banner_event(status: AddressStatus) -> Option<BannerEvent> {
+    match status {
+        AddressStatus::ExternallyControlled => Some(BannerEvent::AccountBlockedMultiSignature),
+        AddressStatus::SmartAccount7702 => None,
+    }
+}
+
+pub fn merged_account_statuses(saved: Vec<AccountStatuses>, checked: Vec<AccountStatuses>) -> Vec<AccountStatuses> {
+    let unchecked = saved.into_iter().filter(|account| !checked.iter().any(|other| other.chain == account.chain)).collect::<Vec<_>>();
+    let mut accounts = checked.into_iter().filter(|account| !account.statuses.is_empty()).chain(unchecked).collect::<Vec<_>>();
+    accounts.sort_by_key(|account| account.chain);
+    accounts
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::{Chain, ChainAddress};
+    use primitives::Chain;
 
     #[test]
-    fn test_externally_controlled_banners_one_per_account() {
-        let wallet_id = WalletId::Multicoin("0x1".into());
-        let configuration = WalletConfiguration {
-            multi_signature_accounts: vec![],
-            externally_controlled_accounts: vec![ChainAddress::new(Chain::Tron, "t1".into()), ChainAddress::new(Chain::Solana, "s1".into())],
-        };
-        let empty = WalletConfiguration {
-            multi_signature_accounts: vec![],
-            externally_controlled_accounts: vec![],
-        };
+    fn test_merged_account_statuses() {
+        let polygon = AccountStatuses::mock(Chain::Polygon, vec![AddressStatus::SmartAccount7702]);
+        let tron = AccountStatuses::mock(Chain::Tron, vec![AddressStatus::ExternallyControlled]);
+        let clean = AccountStatuses::mock(Chain::Polygon, vec![]);
 
-        assert_eq!(
-            externally_controlled_banners(&wallet_id, &configuration),
-            vec![
-                GemBannerKey {
-                    wallet_id: Some(wallet_id.clone()),
-                    asset_id: Some(AssetId::from_chain(Chain::Tron)),
-                    event: BannerEvent::AccountBlockedMultiSignature,
-                },
-                GemBannerKey {
-                    wallet_id: Some(wallet_id.clone()),
-                    asset_id: Some(AssetId::from_chain(Chain::Solana)),
-                    event: BannerEvent::AccountBlockedMultiSignature,
-                },
-            ]
-        );
-        assert!(externally_controlled_banners(&wallet_id, &empty).is_empty());
+        assert_eq!(merged_account_statuses(vec![polygon.clone()], vec![]), vec![polygon.clone()]);
+        assert_eq!(merged_account_statuses(vec![polygon.clone(), tron.clone()], vec![clean]), vec![tron]);
+        assert_eq!(merged_account_statuses(vec![], vec![polygon.clone()]), vec![polygon]);
     }
 }

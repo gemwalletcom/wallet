@@ -161,6 +161,9 @@ A stablecoin is one on the official list, USDT, USDC, USDS, USDe, USD1, USDG and
 | The chosen provider no longer answers | the error row with Retry; the provider is never switched behind the user | |
 | The swap needs a spending approval | the approval is signed together with the swap, with one fee for both | |
 | The provider needs a Permit2 signature | it is signed at Confirm under the same authentication | nothing is signed before the confirmation screen |
+| A smart account sells a token | providers that need a Permit2 signature are left out | Permit2 asks the smart account's own code to accept the signature, and many refuse it, so the swap would fail and cost its fee |
+| A smart account sells a token that only those providers serve | No quote available | |
+| A smart account sells the network's coin | every provider is asked | no Permit2 signature is needed |
 | The user taps Confirm | the trade the screen loaded is signed with one authentication | the amounts signed are the amounts shown |
 | Confirm opens | no Provider row; Swap Details, opened from Details, names the provider | the screen keeps to what is signed: wallet, network, amounts and fee |
 
