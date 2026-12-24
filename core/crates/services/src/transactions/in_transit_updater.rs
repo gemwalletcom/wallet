@@ -3,6 +3,7 @@ use std::error::Error;
 use std::sync::Arc;
 use std::time::Duration;
 
+use block_explorers::{ExplorerInput, get_transaction_url};
 use config_keys::{ConfigKey, ConfigParamKey};
 use futures::{StreamExt, TryStreamExt, stream};
 use gem_tracing::{error_with_fields, info_with_fields};
@@ -106,8 +107,16 @@ impl InTransitUpdater {
         let to_chain = cross_chain::to_chain(transaction);
         let to_chain_name = to_chain.as_ref().map(AsRef::as_ref).unwrap_or_default();
         let request = SwapResultRequest::from(transaction);
-        let deposit_address = request.deposit_address.as_deref().unwrap_or_default();
-        let deposit_memo = request.deposit_memo.as_deref().unwrap_or_default();
+        let explorer = get_transaction_url(
+            chain,
+            provider,
+            ExplorerInput {
+                hash: request.transaction_hash.clone(),
+                recipient: request.deposit_address.clone(),
+                memo: request.deposit_memo.clone(),
+            },
+        )
+        .unwrap_or_default();
 
         let provider_name = provider.as_ref().map(|provider| provider.as_ref().to_string()).unwrap_or_default();
         let result = match provider {
@@ -120,8 +129,7 @@ impl InTransitUpdater {
                         chain = chain.as_ref(),
                         to_chain = to_chain_name,
                         hash = hash,
-                        deposit_address = deposit_address,
-                        deposit_memo = deposit_memo,
+                        explorer = explorer,
                         provider = provider_name,
                         age_secs = age.as_secs()
                     );
@@ -131,8 +139,7 @@ impl InTransitUpdater {
                             chain = chain.as_ref(),
                             to_chain = to_chain_name,
                             hash = hash,
-                            deposit_address = deposit_address,
-                            deposit_memo = deposit_memo,
+                            explorer = explorer,
                             provider = provider_name,
                             state = TransactionState::Failed.as_ref(),
                             age_secs = age.as_secs()
@@ -159,8 +166,7 @@ impl InTransitUpdater {
                 chain = chain.as_ref(),
                 to_chain = to_chain_name,
                 hash = hash,
-                deposit_address = deposit_address,
-                deposit_memo = deposit_memo,
+                explorer = explorer,
                 provider = provider_name,
                 status = result.status.as_ref(),
                 age_secs = age.as_secs(),
@@ -175,8 +181,7 @@ impl InTransitUpdater {
             chain = chain.as_ref(),
             to_chain = to_chain_name,
             hash = hash,
-            deposit_address = deposit_address,
-            deposit_memo = deposit_memo,
+            explorer = explorer,
             provider = provider_name,
             state = state.as_ref(),
             age_secs = age.as_secs()

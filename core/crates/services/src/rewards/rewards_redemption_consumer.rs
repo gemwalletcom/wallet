@@ -1,3 +1,4 @@
+use block_explorers::get_transaction_url;
 use gem_tracing::info_with_fields;
 use primitives::rewards::RedemptionStatus;
 use primitives::{NotificationRewardsRedeemMetadata, NotificationType, TransactionId};
@@ -101,7 +102,8 @@ impl<S: RedemptionService> MessageConsumer<RewardsRedemptionPayload, RedemptionS
                     username = redemption.username,
                     asset = asset_id_str.as_deref().unwrap_or("none"),
                     value = value,
-                    tx_id = transaction_id
+                    tx_id = transaction_id,
+                    explorer = asset_id.and_then(|id| get_transaction_url(id.chain, None, transaction_id.as_str())).unwrap_or_default()
                 );
                 Ok(RedemptionStatus::Completed)
             }

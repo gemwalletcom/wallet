@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::{collections::HashMap, error::Error};
 
+use block_explorers::{ExplorerInput, get_transaction_url};
 use cacher::{CacherClient, NftAssetIdsCacher};
 use futures::{StreamExt, TryStreamExt, stream};
 use gem_tracing::info_with_fields;
@@ -346,11 +347,23 @@ impl StoreTransactionsConsumer {
 fn log_stored(transaction: &Transaction) {
     let chain = transaction.id.chain;
     let hash = transaction.id.hash.as_str();
+    let provider = transaction.swap_metadata().and_then(|metadata| metadata.swap_provider());
+    let explorer = get_transaction_url(
+        chain,
+        provider,
+        ExplorerInput {
+            hash: hash.to_string(),
+            recipient: transaction.recipient_address(),
+            memo: transaction.memo.clone(),
+        },
+    )
+    .unwrap_or_default();
     let age = DateTime::now() - transaction.created_at;
     info_with_fields!(
         "transaction stored",
         chain = chain.as_ref(),
         hash = hash,
+        explorer = explorer,
         state = transaction.state.as_ref(),
         transaction_type = transaction.transaction_type.as_ref(),
         age_secs = age.as_secs()
@@ -363,6 +376,7 @@ fn log_stored(transaction: &Transaction) {
         "perpetual stored",
         chain = chain.as_ref(),
         hash = hash,
+        explorer = explorer,
         transaction_type = transaction.transaction_type.as_ref(),
         market = transaction.asset_id.token_components().and_then(|(_, market, _)| market).unwrap_or_default(),
         direction = metadata.direction.as_ref(),
