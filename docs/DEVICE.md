@@ -43,7 +43,7 @@ The backend checks the body hash on every signed request, including requests wit
 
 Both schemes live in the shared `gem_auth` crate, used by the client and the backend; the device key never crosses the FFI boundary ([Keystore v4](KEYSTORE_V4.md)). Backend side: [device authentication](../core/apps/api/src/auth/device/middleware.rs), [HTTP message signature](../core/crates/gem_auth/src/http_signature.rs), [`Gem` header](../core/crates/gem_auth/src/device_signature.rs), [request guards](../core/apps/api/src/auth/device/guards/mod.rs).
 
-A monitor that cannot sign for itself asks `daemon device_signer`, which signs with the test device key in `DAEMON_SIGNER_KEY_SECRET`. `POST /sign?method=&path=&wallet_id=`, with the request's body, returns the `headers` to send and, for `/v2` and `/v3`, the `authorization` value. It signs whatever it is asked, so only the monitor may reach it.
+A monitor that cannot sign for itself asks `daemon device_signer`, which signs with the test device key in `DAEMON_SIGNER_KEY_SECRET`. `POST /sign?method=&path=&wallet_id=`, with the request's body, returns the signed headers to send, for `/v1/devices/*` only. It signs whatever it is asked, so only the monitor may reach it.
 
 ## Device key storage
 
@@ -110,7 +110,7 @@ Server events, defined by `StreamEvent`:
 | `transactions` | wallet, transaction ids and affected asset ids (no separate balance event follows) |
 | `priceAlerts` | affected asset ids |
 | `nft`, `perpetual`, `fiatTransaction` | affected wallet id |
-| `walletConfiguration` | wallet id whose configuration must be refreshed |
+| `walletConfiguration` | wallet id whose configuration must be refreshed, sent when a check finds that an account's status changed |
 | `inAppNotification` | wallet id and notification |
 | `support` | support-stream event |
 
