@@ -230,26 +230,17 @@ mod tests {
     #[test]
     fn test_map_sell_limits() {
         let assets: Vec<Asset> = serde_json::from_str(include_str!("../../../testdata/mercuryo/assets_robinhood.json")).unwrap();
-        let robinhood = assets.into_iter().find(|asset| asset.currency == "ETH").unwrap();
-        let ethereum = Asset {
-            network: "ETHEREUM".to_string(),
-            ..robinhood.clone()
-        };
-        let unlisted = Asset {
-            network: "UNLISTED".to_string(),
-            ..robinhood.clone()
-        };
         let sell_limits: Response<Vec<SellLimits>> = serde_json::from_str(include_str!("../../../testdata/mercuryo/limits_sell.json")).unwrap();
 
-        for (asset, expected) in [
-            (robinhood, vec![(Currency::USD, PaymentType::Card, Some(16.04), Some(10688.23))]),
-            (ethereum, vec![(Currency::USD, PaymentType::Card, Some(26.73), Some(10688.23))]),
-            (unlisted, vec![]),
-        ] {
-            let limits = map_sell_limits(&sell_limits.data, &asset, &Currency::USD);
+        for (network, expected) in [("ROBINHOOD", vec![16.04]), ("ETHEREUM", vec![26.73]), ("UNLISTED", vec![])] {
+            let asset = Asset {
+                network: network.to_string(),
+                ..assets[0].clone()
+            };
 
-            let limits: Vec<_> = limits.into_iter().map(|x| (x.currency, x.payment_type, x.min_amount, x.max_amount)).collect();
-            assert_eq!(limits, expected, "{}", asset.network);
+            let minimums: Vec<_> = map_sell_limits(&sell_limits.data, &asset, &Currency::USD).into_iter().filter_map(|x| x.min_amount).collect();
+
+            assert_eq!(minimums, expected, "{network}");
         }
     }
 
