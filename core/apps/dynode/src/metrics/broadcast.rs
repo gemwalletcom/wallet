@@ -1,3 +1,4 @@
+use block_explorers::get_transaction_url;
 use chain_providers::BroadcastProviders;
 use gem_tracing::info_with_fields;
 use metrics::{LabelEncoder, LabelSet};
@@ -54,6 +55,7 @@ impl Metrics {
                     chain = request.chain.as_ref(),
                     remote_host = remote_host,
                     transaction_id = transaction_id.as_str(),
+                    explorer = get_transaction_url(request.chain, None, transaction_id.as_str()).unwrap_or_default(),
                 );
                 "success"
             }

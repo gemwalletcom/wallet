@@ -872,7 +872,7 @@ class SwapViewModelTest {
                 inputType = TransactionInputType.Swap(
                     fromAsset = solAsset.toGem(),
                     toAsset = usdcAsset.toGem(),
-                    swapData = mockSwapData(quote = mockSwapQuote(fromValue = quote.fromValue, toValue = quote.toValue, useMaxAmount = quote.request.options.useMaxAmount)),
+                    swapData = mockSwapData(quote = mockSwapQuote(fromValue = quote.fromValue, toValue = quote.toValue)),
                 ),
                 recipient = mockGemRecipient(address = solInfo.account.address),
                 value = quote.fromValue,

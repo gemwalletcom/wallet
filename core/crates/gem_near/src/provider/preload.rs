@@ -34,13 +34,12 @@ impl<C: Client + Clone> ChainTransactionLoad for NearProvider<C> {
     }
 
     async fn get_transaction_load(&self, input: TransactionLoadInput) -> Result<TransactionLoadData, Box<dyn Error + Sync + Send>> {
-        let destination_address = input.input_type.swap_to_address().unwrap_or(&input.destination_address);
         let (protocol_config, token_account_creation_deposit) = try_join!(
             self.get_protocol_config().err_into(),
-            self.token_account_creation_deposit(input.input_type.get_asset().id.token_id.as_deref(), destination_address)
+            self.token_account_creation_deposit(input.input_type.get_asset().id.token_id.as_deref(), &input.destination_address)
         )?;
         Ok(TransactionLoadData {
-            fee: map_transaction_fee(&input, destination_address, &protocol_config, token_account_creation_deposit),
+            fee: map_transaction_fee(&input, &protocol_config, token_account_creation_deposit),
             metadata: input.metadata,
         })
     }
@@ -70,23 +69,19 @@ mod chain_integration_tests {
     use super::*;
     use crate::provider::testkit::{TEST_ADDRESS, create_near_test_client};
     use num_bigint::BigUint;
-    use primitives::{Asset, AssetType, Chain, FeeOption, GasPriceType, SwapProvider, TransactionInputType, asset_constants::NEAR_USDT_ASSET_ID, swap::SwapData};
+    use primitives::{Asset, AssetType, FeeOption, GasPriceType, TransactionInputType, asset_constants::NEAR_USDT_ASSET_ID};
 
     #[tokio::test]
-    async fn test_near_token_swap_load_includes_registration() -> Result<(), Box<dyn Error + Send + Sync>> {
+    async fn test_near_token_transfer_load_includes_registration() -> Result<(), Box<dyn Error + Send + Sync>> {
         let client = create_near_test_client();
-        let deposit_address = "gemwallet-near-token-registration-test-20260812.near";
-        let from_asset = Asset::new(NEAR_USDT_ASSET_ID.clone(), "Tether".to_string(), "USDT".to_string(), 6, AssetType::TOKEN);
-        let input_type = TransactionInputType::Swap {
-            from_asset,
-            to_asset: Asset::from_chain(Chain::Near),
-            swap_data: SwapData::mock_transfer(SwapProvider::NearIntents, "1000000", "1", deposit_address),
-        };
+        let destination_address = "gemwallet-near-token-registration-test-20260812.near";
+        let asset = Asset::new(NEAR_USDT_ASSET_ID.clone(), "Tether".to_string(), "USDT".to_string(), 6, AssetType::TOKEN);
+        let input_type = TransactionInputType::Transfer { asset };
         let metadata = client
             .get_transaction_preload(TransactionPreloadInput {
                 input_type: input_type.clone(),
                 sender_address: TEST_ADDRESS.to_string(),
-                destination_address: TEST_ADDRESS.to_string(),
+                destination_address: destination_address.to_string(),
                 references: vec![],
             })
             .await?;
@@ -95,7 +90,7 @@ mod chain_integration_tests {
                 input_type,
                 sender_address: TEST_ADDRESS.to_string(),
                 sender_public_key: None,
-                destination_address: TEST_ADDRESS.to_string(),
+                destination_address: destination_address.to_string(),
                 value: BigUint::from(1000000u64),
                 gas_price: GasPriceType::regular(100_000_000u64),
                 memo: None,

@@ -120,7 +120,6 @@ impl SwapQuote {
             slippage_bps: 50,
             slippage_mode: SlippageMode::Exact,
             eta_in_seconds: Some(30),
-            use_max_amount: None,
         }
     }
 
@@ -143,7 +142,6 @@ impl SwapQuote {
             slippage_bps: 50,
             slippage_mode: SlippageMode::Exact,
             eta_in_seconds: Some(30),
-            use_max_amount: None,
         }
     }
 }

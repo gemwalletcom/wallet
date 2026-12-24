@@ -2,11 +2,7 @@ use std::collections::HashMap;
 use std::error::Error;
 
 use num_bigint::BigInt;
-use primitives::{
-    AssetId, GasPriceType, StakeType, TransactionFee, TransactionInputType,
-    chain_cosmos::CosmosChain,
-    swap::{SwapData, SwapQuoteDataType},
-};
+use primitives::{AssetId, GasPriceType, StakeType, TransactionFee, TransactionInputType, chain_cosmos::CosmosChain, swap::SwapData};
 
 use crate::constants::TRANSFER_GAS_LIMIT;
 
@@ -43,17 +39,12 @@ fn get_gas_limit(input_type: &TransactionInputType) -> Result<u64, Box<dyn Error
 }
 
 fn get_swap_gas_limit(swap_data: &SwapData) -> Result<u64, Box<dyn Error + Send + Sync>> {
-    match swap_data.data.data_type {
-        SwapQuoteDataType::Transfer => Ok(TRANSFER_GAS_LIMIT),
-        SwapQuoteDataType::Contract => {
-            let provider_gas_limit = swap_data.data.gas_limit.as_deref().and_then(|gas_limit| gas_limit.parse::<u64>().ok()).filter(|gas_limit| *gas_limit > 0);
-            match provider_gas_limit {
-                Some(gas_limit) => Ok(gas_limit.checked_mul(PROVIDER_GAS_LIMIT_BUFFER_NUMERATOR).ok_or("gas limit overflow")? / PROVIDER_GAS_LIMIT_BUFFER_DENOMINATOR),
-                None => {
-                    let messages: Vec<serde_json::Value> = serde_json::from_str(&swap_data.data.data)?;
-                    Ok(CONTRACT_SWAP_MESSAGE_GAS_LIMIT * u64::try_from(messages.len())?)
-                }
-            }
+    let provider_gas_limit = swap_data.data.gas_limit.as_deref().and_then(|gas_limit| gas_limit.parse::<u64>().ok()).filter(|gas_limit| *gas_limit > 0);
+    match provider_gas_limit {
+        Some(gas_limit) => Ok(gas_limit.checked_mul(PROVIDER_GAS_LIMIT_BUFFER_NUMERATOR).ok_or("gas limit overflow")? / PROVIDER_GAS_LIMIT_BUFFER_DENOMINATOR),
+        None => {
+            let messages: Vec<serde_json::Value> = serde_json::from_str(&swap_data.data.data)?;
+            Ok(CONTRACT_SWAP_MESSAGE_GAS_LIMIT * u64::try_from(messages.len())?)
         }
     }
 }
@@ -80,7 +71,7 @@ pub fn calculate_transaction_fee(input_type: &TransactionInputType, chain: Cosmo
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::{Asset, Chain, DelegationValidator, Resource, SwapProvider, swap::SwapQuoteData};
+    use primitives::{Asset, Chain, DelegationValidator, Resource, SwapProvider};
 
     #[test]
     fn test_calculate_transaction_fee() {
@@ -92,25 +83,6 @@ mod tests {
 
         assert_eq!(
             transaction_fee(CosmosChain::Cosmos, TransactionInputType::Transfer { asset: atom.clone() }, 1_000),
-            (BigInt::from(200_000), BigInt::from(1_000))
-        );
-        assert_eq!(
-            transaction_fee(
-                CosmosChain::Cosmos,
-                TransactionInputType::Swap {
-                    from_asset: atom.clone(),
-                    to_asset: atom.clone(),
-                    swap_data: SwapData {
-                        data: SwapQuoteData {
-                            data_type: SwapQuoteDataType::Transfer,
-                            gas_limit: None,
-                            ..SwapQuoteData::mock()
-                        },
-                        ..SwapData::mock_with_provider(SwapProvider::SwapsXyz)
-                    },
-                },
-                1_000,
-            ),
             (BigInt::from(200_000), BigInt::from(1_000))
         );
         assert_eq!(

@@ -22,15 +22,6 @@ pub enum SwapQuoteDataType {
     Transfer,
 }
 
-impl SwapQuoteDataType {
-    pub fn has_fixed_value(&self) -> bool {
-        match self {
-            Self::Contract => true,
-            Self::Transfer => false,
-        }
-    }
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct SwapQuoteData {
@@ -111,7 +102,6 @@ pub struct SwapQuote {
     pub slippage_bps: u32,
     pub slippage_mode: SlippageMode,
     pub eta_in_seconds: Option<u32>,
-    pub use_max_amount: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -165,7 +155,6 @@ mod tests {
             slippage_bps: 50,
             slippage_mode: SlippageMode::Exact,
             eta_in_seconds: None,
-            use_max_amount: None,
         };
         let json = serde_json::to_value(&quote).unwrap();
 

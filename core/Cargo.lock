@@ -1476,6 +1476,7 @@ name = "dynode"
 version = "2.114.115"
 dependencies = [
  "axum",
+ "block_explorers",
  "bytes",
  "chain_providers",
  "config",
@@ -4591,6 +4592,7 @@ name = "services"
 version = "2.114.115"
 dependencies = [
  "async-trait",
+ "block_explorers",
  "cacher",
  "chain_primitives",
  "chain_providers",

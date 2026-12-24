@@ -82,16 +82,26 @@ pub fn map_onramp_request(data: &FiatQuoteUrlData, destination_chain: String, af
         destination_chain,
         destination_asset: data.asset_symbol.symbol.clone(),
         recipient_address: data.wallet_address.clone(),
-        amount: match data.quote.asset.chain() {
-            Chain::Bitcoin => FlashnetOnrampAmount::Payment {
-                amount_fiat_usd: format!("{:.2}", data.quote.fiat_amount),
-            },
-            _ => FlashnetOnrampAmount::Destination {
+        amount: if is_exact_out_supported(data.quote.asset.chain(), &data.asset_symbol.symbol) {
+            FlashnetOnrampAmount::Destination {
                 amount: data.quote.value.to_string(),
                 amount_mode: "exact_out".to_string(),
-            },
+            }
+        } else {
+            FlashnetOnrampAmount::Payment {
+                amount_fiat_usd: format!("{:.2}", data.quote.fiat_amount),
+            }
         },
         affiliate_id,
+    }
+}
+
+fn is_exact_out_supported(chain: Chain, symbol: &str) -> bool {
+    match chain {
+        Chain::Bitcoin => false,
+        Chain::Solana => symbol == "USDC",
+        Chain::Tron => symbol == "USDT",
+        _ => true,
     }
 }
 
@@ -185,6 +195,16 @@ mod tests {
         assert_eq!(amount("400"), destination("400000000000000000000"));
         assert_eq!(amount("100"), destination("100000000000000000000"));
         assert_eq!(amount("18"), destination("18000000000000000000"));
+    }
+
+    #[test]
+    fn is_exact_out_supported_matches_flashnet_routes() {
+        for (chain, symbol) in [(Chain::Ethereum, "ETH"), (Chain::Polygon, "POL"), (Chain::Solana, "USDC"), (Chain::Tron, "USDT")] {
+            assert!(is_exact_out_supported(chain, symbol), "{chain} {symbol}");
+        }
+        for (chain, symbol) in [(Chain::Bitcoin, "BTC"), (Chain::Solana, "SOL"), (Chain::Solana, "USDT"), (Chain::Tron, "TRX")] {
+            assert!(!is_exact_out_supported(chain, symbol), "{chain} {symbol}");
+        }
     }
 
     #[test]
