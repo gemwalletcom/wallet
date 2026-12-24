@@ -177,7 +177,9 @@ fun ConfirmTransferScreen(
                 state = button.state.buttonState(),
                 icon = button.icon.icon(),
                 onClick = {
-                    viewModel.confirm { onCancel, onSuccess -> context.requestAuth(AuthRequest.Confirmation, onCancel, onSuccess) }
+                    snapshot?.let {
+                        viewModel.confirm(it.revision) { onCancel, onSuccess -> context.requestAuth(AuthRequest.Confirmation, onCancel, onSuccess) }
+                    }
                 },
             )
         },

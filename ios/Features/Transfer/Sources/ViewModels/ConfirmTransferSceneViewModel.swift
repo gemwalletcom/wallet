@@ -82,9 +82,10 @@ public final class ConfirmTransferSceneViewModel {
     var refreshKind: GemRefreshKind { .confirm(chain: transfer.chain.rawValue) }
 
     var confirmButtonModel: ConfirmButtonViewModel {
-        ConfirmButtonViewModel(
+        let revision = snapshot.revision
+        return ConfirmButtonViewModel(
             button: viewState.button,
-            onAction: { [weak self] in Task { await self?.onSelectConfirm() } },
+            onAction: { [weak self] in Task { await self?.onSelectConfirm(revision: revision) } },
         )
     }
 
@@ -233,10 +234,10 @@ extension ConfirmTransferSceneViewModel {
         isPresentingSheet = .addressDetails(chainAddress)
     }
 
-    func onSelectConfirm() async {
+    func onSelectConfirm(revision: UInt64) async {
         switch snapshot.action {
         case .load: reload()
-        case .execute: await confirm()
+        case .execute: await confirm(revision: revision)
         case .none: break
         }
     }
@@ -293,8 +294,8 @@ extension ConfirmTransferSceneViewModel {
         isPresentingSheet = .getAsset(AssetAddress(asset: asset, address: account.address), acquire: acquire)
     }
 
-    private func confirm() async {
-        let isPrepared = confirmation.prepareSubmit(revision: snapshot.revision)
+    private func confirm(revision: UInt64) async {
+        let isPrepared = confirmation.prepareSubmit(revision: revision)
         updateSnapshot()
         guard isPrepared else { return }
         await submit()

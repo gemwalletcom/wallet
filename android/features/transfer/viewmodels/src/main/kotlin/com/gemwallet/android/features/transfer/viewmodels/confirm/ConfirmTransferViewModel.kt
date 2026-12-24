@@ -218,13 +218,13 @@ class ConfirmTransferViewModel @Inject constructor(
         confirmation.updateSnapshot()
     }
 
-    fun confirm(requestAuth: (onCancel: () -> Unit, onSuccess: () -> Unit) -> Unit) {
+    fun confirm(revision: ULong, requestAuth: (onCancel: () -> Unit, onSuccess: () -> Unit) -> Unit) {
         val confirmation = confirmation.value ?: return
         val snapshot = _snapshot.value ?: return
         when (snapshot.action) {
             GemConfirmAction.EXECUTE -> {
                 executeError.value = null
-                val isPrepared = confirmation.prepareSubmit(snapshot.revision)
+                val isPrepared = confirmation.prepareSubmit(revision)
                 confirmation.updateSnapshot()
                 if (!isPrepared) return
                 requestAuth(

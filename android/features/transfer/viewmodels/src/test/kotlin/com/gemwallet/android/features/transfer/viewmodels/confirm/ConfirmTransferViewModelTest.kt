@@ -140,7 +140,7 @@ class ConfirmTransferViewModelTest {
         confirm.confirmation.answer = { revision -> if (revision == 1uL) mockGemConfirmSnapshot(action = GemConfirmAction.LOAD) else awaitCancellation() }
         val viewModel = confirm.viewModel()
 
-        repeat(2) { viewModel.confirm { _, _ -> fail("a retry asks for no authentication") } }
+        repeat(2) { viewModel.confirm(1u) { _, _ -> fail("a retry asks for no authentication") } }
         advanceUntilIdle()
 
         assertEquals(1, confirm.confirmation.calls.count { it == Call.Reload })
@@ -206,9 +206,22 @@ class ConfirmTransferViewModelTest {
         confirm.confirmation.answer = { awaitCancellation() }
 
         viewModel.changeFeeSelection(fastFee)
-        viewModel.confirm { _, _ -> fail("the picked fee is not loaded yet") }
+        viewModel.confirm(1u) { _, _ -> fail("the picked fee is not loaded yet") }
 
         assertEquals(0, confirm.confirmation.calls.count { it is Call.PrepareSubmit })
+    }
+
+    @Test
+    fun aTapSendsTheRevisionItsButtonWasDrawnWith() = runTest(dispatcher) {
+        val viewModel = confirm.viewModel()
+        confirm.confirmation.isSubmitPrepared = false
+
+        viewModel.refresh()
+        advanceUntilIdle()
+        viewModel.confirm(1u) { _, _ -> fail("the drawn revision is no longer current") }
+
+        assertEquals(2uL, viewModel.snapshot.value?.revision)
+        assertEquals(Call.PrepareSubmit(1u), confirm.confirmation.calls.last())
     }
 
     @Test
@@ -216,7 +229,7 @@ class ConfirmTransferViewModelTest {
         confirm.confirmation.isSubmitPrepared = false
         val viewModel = confirm.viewModel()
 
-        viewModel.confirm { _, _ -> fail("a refused tap asks for no authentication") }
+        viewModel.confirm(1u) { _, _ -> fail("a refused tap asks for no authentication") }
 
         assertEquals(Call.PrepareSubmit(1u), confirm.confirmation.calls.last())
     }
@@ -225,7 +238,7 @@ class ConfirmTransferViewModelTest {
     fun aCancelledAuthenticationCancelsTheSend() = runTest(dispatcher) {
         val viewModel = confirm.viewModel()
 
-        viewModel.confirm { onCancel, _ ->
+        viewModel.confirm(1u) { onCancel, _ ->
             assertEquals(true, viewModel.snapshot.value?.isSending)
             onCancel()
         }
@@ -244,7 +257,7 @@ class ConfirmTransferViewModelTest {
 
         failures.forEach { outcome ->
             confirm.confirmation.outcome = outcome
-            viewModel.confirm { _, onSuccess -> onSuccess() }
+            viewModel.confirm(1u) { _, onSuccess -> onSuccess() }
             advanceUntilIdle()
 
             assertEquals(listOf(Call.PrepareSubmit(1u), Call.Submit), confirm.confirmation.calls.takeLast(2))
@@ -260,7 +273,7 @@ class ConfirmTransferViewModelTest {
         confirm.confirmation.outcome = GemSubmitOutcome.Cancelled
         val viewModel = confirm.viewModel()
 
-        viewModel.confirm { _, onSuccess -> onSuccess() }
+        viewModel.confirm(1u) { _, onSuccess -> onSuccess() }
         advanceUntilIdle()
 
         assertNull(viewModel.executeErrorText.value)
@@ -277,7 +290,7 @@ class ConfirmTransferViewModelTest {
         )
         val viewModel = confirm.viewModel()
 
-        viewModel.confirm { _, onSuccess -> onSuccess() }
+        viewModel.confirm(1u) { _, onSuccess -> onSuccess() }
         advanceUntilIdle()
 
         assertEquals("0xhash", viewModel.sentTransactionHash.value)

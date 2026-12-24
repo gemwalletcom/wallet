@@ -48,7 +48,7 @@ struct ConfirmTransferSceneViewModelTests {
             (.selectPaymentAsset(asset.id), { $0.selectPaymentAsset(asset) }),
             (.refresh, { $0.refresh(.timer) }),
             (.reload, { $0.refresh(.user) }),
-            (.reload, { await $0.onSelectConfirm() }),
+            (.reload, { await $0.onSelectConfirm(revision: 0) }),
             (.reload, { $0.onPaymentVerified() }),
         ]
 
@@ -160,10 +160,23 @@ struct ConfirmTransferSceneViewModelTests {
         var completed: [GemSubmitResult] = []
         let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation, onComplete: { completed.append($0) })
 
-        await model.onSelectConfirm()
+        await model.onSelectConfirm(revision: 3)
 
         #expect(confirmation.calls == [.prepareSubmit(3), .submit])
         #expect(completed == [result])
+    }
+
+    @Test
+    func aTapSendsTheRevisionItsButtonWasDrawnWith() async {
+        let confirmation = GemConfirmationMock(current: .mock(revision: 1, action: .execute), script: [.mock(revision: 2, action: .execute)], isSubmitPrepared: false)
+        let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
+        let drawn = model.snapshot.revision
+
+        model.refresh(.timer)
+        await model.onSelectConfirm(revision: drawn)
+
+        #expect(model.snapshot.revision == 2)
+        #expect(confirmation.calls == [.refresh, .prepareSubmit(1)])
     }
 
     @Test
@@ -171,7 +184,7 @@ struct ConfirmTransferSceneViewModelTests {
         let confirmation = GemConfirmationMock(current: .mock(revision: 1, action: .execute), script: [.mock(revision: 2)], isSubmitPrepared: false)
         let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
 
-        await model.onSelectConfirm()
+        await model.onSelectConfirm(revision: 1)
 
         #expect(confirmation.calls == [.prepareSubmit(1)])
         #expect(model.snapshot == .mock(revision: 2), "the tap shows what Core answered")
@@ -183,7 +196,7 @@ struct ConfirmTransferSceneViewModelTests {
         let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
 
         model.changeFeeSelection(.priority(priority: .fast))
-        await model.onSelectConfirm()
+        await model.onSelectConfirm(revision: 1)
 
         #expect(confirmation.calls == [.selectFee(.priority(priority: .fast))])
     }
