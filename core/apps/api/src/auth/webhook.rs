@@ -1,6 +1,7 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
-use axum::extract::{FromRequestParts, OriginalUri};
+use axum::extract::{FromRef, FromRequestParts, OriginalUri};
 use http::request::Parts;
 use primitives::WebhookKind;
 use serde::Deserialize;
@@ -10,42 +11,44 @@ use crate::auth::api_client::bearer_secret;
 use crate::error::ApiError;
 use crate::request::Path;
 
+pub struct FiatWebhook;
+pub struct SupportWebhook;
+pub struct TransactionWebhook;
+
 #[derive(Deserialize)]
-struct WebhookPath {
-    sender: String,
+pub struct WebhookPath {
+    pub sender: String,
     secret: Option<String>,
 }
 
-pub struct WebhookSender {
-    pub name: String,
-    secret: String,
-}
-
-impl WebhookSender {
-    pub async fn authorize(&self, access: &AccessClient, kind: WebhookKind) -> Result<(), ApiError> {
-        let allowed = access
-            .is_webhook_sender_allowed(&self.secret, kind, &self.name)
-            .await
-            .map_err(|error| ApiError::internal(format!("Failed to load webhook endpoint: {error}")))?;
-        if !allowed {
-            return Err(ApiError::not_found("Webhook endpoint not found"));
+impl WebhookPath {
+    fn secret<'a>(&'a self, parts: &'a Parts) -> Result<&'a str, ApiError> {
+        match &self.secret {
+            Some(secret) => Ok(secret),
+            None => bearer_secret(parts),
         }
-        Ok(())
     }
 }
 
-impl<S: Send + Sync> FromRequestParts<S> for WebhookSender {
-    type Rejection = ApiError;
-
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        let Path(WebhookPath { sender, secret }) = Path::from_request_parts(parts, state).await?;
-        let secret = match secret {
-            Some(secret) => secret,
-            None => bearer_secret(parts)?.to_string(),
-        };
-        Ok(Self { name: sender, secret })
+async fn authorize<S>(parts: &mut Parts, state: &S, kind: WebhookKind) -> Result<(), ApiError>
+where
+    S: Send + Sync,
+    Arc<AccessClient>: FromRef<S>,
+{
+    let Path(path): Path<WebhookPath> = Path::from_request_parts(parts, state).await?;
+    let allowed = Arc::<AccessClient>::from_ref(state)
+        .is_webhook_sender_allowed(path.secret(parts)?, kind, &path.sender)
+        .await
+        .map_err(|error| ApiError::internal(format!("Failed to load webhook endpoint: {error}")))?;
+    if !allowed {
+        return Err(ApiError::not_found("Webhook endpoint not found"));
     }
+    Ok(())
 }
+
+permission!(FiatWebhook, WebhookKind::Fiat);
+permission!(SupportWebhook, WebhookKind::Support);
+permission!(TransactionWebhook, WebhookKind::Transactions);
 
 pub struct WebhookRequest {
     pub headers: HashMap<String, String>,
@@ -76,24 +79,19 @@ mod tests {
     use http_body_util::BodyExt;
     use tower::ServiceExt;
 
-    use super::{WebhookRequest, WebhookSender};
+    use super::{WebhookPath, WebhookRequest};
 
-    #[tokio::test]
-    async fn test_webhook_sender() {
-        let handler = post(|sender: WebhookSender| async move { format!("{} {}", sender.name, sender.secret) });
-        let router = Router::new().route("/webhooks/fiat/{sender}/{secret}", handler.clone()).route("/webhooks/fiat/{sender}", handler);
-        let request = |path: &str, authorization: &str| Request::post(path).header(AUTHORIZATION, authorization).body(Body::empty()).unwrap();
+    #[test]
+    fn test_webhook_path_secret() {
+        let path = |secret: Option<&str>| WebhookPath {
+            sender: "banxa".to_string(),
+            secret: secret.map(str::to_string),
+        };
+        let parts = |authorization: &str| Request::builder().header(AUTHORIZATION, authorization).body(()).unwrap().into_parts().0;
 
-        for (path, authorization, status, body) in [
-            ("/webhooks/fiat/banxa/path", "Bearer header", StatusCode::OK, "banxa path"),
-            ("/webhooks/fiat/banxa", "Bearer header", StatusCode::OK, "banxa header"),
-            ("/webhooks/fiat/banxa", "Basic header", StatusCode::UNAUTHORIZED, r#"{"error":{"message":"Invalid authorization format"}}"#),
-        ] {
-            let response = router.clone().oneshot(request(path, authorization)).await.unwrap();
-
-            assert_eq!(response.status(), status);
-            assert_eq!(response.into_body().collect().await.unwrap().to_bytes(), body);
-        }
+        assert_eq!(path(Some("path")).secret(&parts("Bearer header")).unwrap(), "path");
+        assert_eq!(path(None).secret(&parts("Bearer header")).unwrap(), "header");
+        assert_eq!(path(None).secret(&parts("Basic header")).unwrap_err().status, StatusCode::UNAUTHORIZED);
     }
 
     #[tokio::test]
