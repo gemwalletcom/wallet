@@ -22,7 +22,7 @@ struct ExploreStatView: View {
             case let .value(value, change):
                 valueView(value: value, change: change)
             case let .gauge(index, progress):
-                FearGreedGaugeView(index: index.text(), progress: progress)
+                FearGreedGaugeView(index: index.text(), tone: index.tone, progress: progress)
             }
         }
     }

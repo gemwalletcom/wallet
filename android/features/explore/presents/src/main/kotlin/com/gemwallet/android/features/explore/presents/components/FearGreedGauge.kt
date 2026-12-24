@@ -11,33 +11,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.dp
 import com.gemwallet.android.model.text
 import com.gemwallet.android.ui.components.NumericText
+import com.gemwallet.android.ui.style.color
 import com.gemwallet.android.ui.theme.alpha20
-import com.gemwallet.android.ui.theme.pendingColor
+import com.gemwallet.android.ui.theme.space6
 import uniffi.gemstone.GemFormattedNumber
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.min
-import kotlin.math.sin
 
 private const val GAUGE_ASPECT_RATIO = 2f
 private const val GAUGE_START_ANGLE = 180f
 private const val GAUGE_SWEEP_ANGLE = 180f
-private val gaugeStrokeWidth = 6.dp
-private val gaugeKnobRadius = 6.dp
-private val gaugeKnobBorder = 1.dp
-private val gaugeYellow = Color(0xFFFFCC00)
-private val gaugeKnobBorderColor = Color.Black.copy(alpha = alpha20)
+private val gaugeStrokeWidth = space6
 
 @Composable
 internal fun FearGreedGauge(index: GemFormattedNumber, progress: Double) {
-    val colors = listOf(MaterialTheme.colorScheme.error, pendingColor, gaugeYellow, MaterialTheme.colorScheme.tertiary)
+    val trackColor = MaterialTheme.colorScheme.secondary.copy(alpha = alpha20)
+    val color = index.tone.color()
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -45,23 +39,8 @@ internal fun FearGreedGauge(index: GemFormattedNumber, progress: Double) {
         contentAlignment = Alignment.BottomCenter,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val knobRadius = gaugeKnobRadius.toPx()
-            val inset = maxOf(gaugeStrokeWidth.toPx() / 2, knobRadius)
-            val radius = min(size.width / 2 - inset, size.height - 2 * inset)
-            val center = Offset(size.width / 2, size.height - inset)
-            drawArc(
-                brush = Brush.horizontalGradient(colors = colors, startX = center.x - radius, endX = center.x + radius),
-                startAngle = GAUGE_START_ANGLE,
-                sweepAngle = GAUGE_SWEEP_ANGLE,
-                useCenter = false,
-                topLeft = Offset(center.x - radius, center.y - radius),
-                size = Size(radius * 2, radius * 2),
-                style = Stroke(width = gaugeStrokeWidth.toPx(), cap = StrokeCap.Round),
-            )
-            val angle = PI * (1 + progress)
-            val knob = Offset(center.x + radius * cos(angle).toFloat(), center.y + radius * sin(angle).toFloat())
-            drawCircle(color = Color.White, radius = knobRadius, center = knob)
-            drawCircle(color = gaugeKnobBorderColor, radius = knobRadius, center = knob, style = Stroke(width = gaugeKnobBorder.toPx()))
+            drawGaugeArc(color = trackColor, progress = 1f)
+            drawGaugeArc(color = color, progress = progress.toFloat())
         }
         NumericText(
             text = index.text(),
@@ -69,4 +48,19 @@ internal fun FearGreedGauge(index: GemFormattedNumber, progress: Double) {
             maxLines = 1,
         )
     }
+}
+
+private fun DrawScope.drawGaugeArc(color: Color, progress: Float) {
+    val strokeWidth = gaugeStrokeWidth.toPx()
+    val radius = min(size.width / 2 - strokeWidth / 2, size.height - strokeWidth)
+    val center = Offset(size.width / 2, size.height - strokeWidth / 2)
+    drawArc(
+        color = color,
+        startAngle = GAUGE_START_ANGLE,
+        sweepAngle = GAUGE_SWEEP_ANGLE * progress,
+        useCenter = false,
+        topLeft = Offset(center.x - radius, center.y - radius),
+        size = Size(radius * 2, radius * 2),
+        style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+    )
 }

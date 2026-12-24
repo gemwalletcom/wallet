@@ -4,7 +4,7 @@ use std::str::FromStr;
 use primitives::{AssetBasic, AssetId, AssetPrice, AssetTag, ExploreAsset, ExploreAssets, ExploreLayout, ExploreMarkets, ExploreResponse, ExploreSection, FiatRate, MarketMetric};
 
 use super::model::{GemExplore, GemExploreAssetItem, GemExploreLayout, GemExploreList, GemExploreSection, GemExploreStat, GemExploreStatContent};
-use crate::formatted_number::GemFormattedNumber;
+use crate::formatted_number::{GemFormattedNumber, GemValueTone};
 use crate::percentage::GemPercentageStyle;
 use crate::precision::GemCurrencyStyle;
 use crate::services::assets::icon::asset_icon;
@@ -15,6 +15,8 @@ use crate::services::error::GemServiceError;
 use crate::services::search::GemSearchScope;
 
 const FEAR_GREED_MAX: u32 = 100;
+const FEAR_GREED_NEUTRAL: u32 = 40;
+const FEAR_GREED_GREED: u32 = 60;
 
 pub(super) fn refreshed(explore: GemExplore, sections: Result<Vec<GemExploreSection>, GemServiceError>) -> GemExplore {
     let load = explore.load().data(sections);
@@ -121,7 +123,10 @@ fn market_stats(markets: &ExploreMarkets, rate: &FiatRate) -> Vec<GemExploreStat
         GemExploreStat {
             metric: MarketMetric::FearGreed,
             content: GemExploreStatContent::Gauge {
-                index: GemFormattedNumber::count(u64::from(markets.fear_greed_index)),
+                index: GemFormattedNumber {
+                    tone: fear_greed_tone(markets.fear_greed_index),
+                    ..GemFormattedNumber::count(u64::from(markets.fear_greed_index))
+                },
                 progress: f64::from(markets.fear_greed_index.min(FEAR_GREED_MAX)) / f64::from(FEAR_GREED_MAX),
             },
         },
@@ -130,6 +135,14 @@ fn market_stats(markets: &ExploreMarkets, rate: &FiatRate) -> Vec<GemExploreStat
             content: stat_value(markets.total_volume_24h, markets.total_volume_change_percentage_24h, rate),
         },
     ]
+}
+
+fn fear_greed_tone(index: u32) -> GemValueTone {
+    match index {
+        ..FEAR_GREED_NEUTRAL => GemValueTone::Negative,
+        FEAR_GREED_NEUTRAL..FEAR_GREED_GREED => GemValueTone::Warning,
+        FEAR_GREED_GREED.. => GemValueTone::Positive,
+    }
 }
 
 fn stat_value(value: f64, change: f64, rate: &FiatRate) -> GemExploreStatContent {
@@ -148,7 +161,6 @@ fn large_value(value: f64, rate: &FiatRate) -> GemFormattedNumber {
 
 #[cfg(test)]
 mod tests {
-    use crate::formatted_number::GemValueTone;
     use primitives::{Chain, Currency};
 
     use super::*;
@@ -256,6 +268,13 @@ mod tests {
     }
 
     #[test]
+    fn test_fear_greed_tone_follows_the_published_bands() {
+        assert_eq!([0, 39].map(fear_greed_tone), [GemValueTone::Negative; 2]);
+        assert_eq!([40, 59].map(fear_greed_tone), [GemValueTone::Warning; 2]);
+        assert_eq!([60, 100].map(fear_greed_tone), [GemValueTone::Positive; 2]);
+    }
+
+    #[test]
     fn test_market_stats_convert_the_values_and_show_the_signed_change() {
         let markets = ExploreMarkets {
             market_cap: 3_120_000_000_000.0,
@@ -283,7 +302,10 @@ mod tests {
                 GemExploreStat {
                     metric: MarketMetric::FearGreed,
                     content: GemExploreStatContent::Gauge {
-                        index: GemFormattedNumber::count(64),
+                        index: GemFormattedNumber {
+                            tone: GemValueTone::Positive,
+                            ..GemFormattedNumber::count(64)
+                        },
                         progress: 0.64,
                     },
                 },
