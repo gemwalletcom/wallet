@@ -1,7 +1,10 @@
-use primitives::{Transaction, TransactionState, TransactionSwapMetadata, TransactionType, swap::SwapResult};
+use primitives::{
+    Transaction, TransactionState, TransactionSwapMetadata, TransactionType,
+    swap::{SwapFailureReason, SwapResult},
+};
 use storage::TransactionUpdate;
 
-pub fn swap_result_metadata(transaction: &Transaction, metadata: Option<TransactionSwapMetadata>, preserve_referral_fee: bool) -> Option<serde_json::Value> {
+pub fn swap_result_metadata(transaction: &Transaction, metadata: Option<TransactionSwapMetadata>, reason: Option<SwapFailureReason>, preserve_referral_fee: bool) -> Option<serde_json::Value> {
     let existing_metadata = transaction.swap_metadata();
     let referral_fee = preserve_referral_fee.then(|| existing_metadata.clone().and_then(|metadata| metadata.referral_fee)).flatten();
     metadata
@@ -11,14 +14,14 @@ pub fn swap_result_metadata(transaction: &Transaction, metadata: Option<Transact
             (true, true) => metadata,
             (true, false) => metadata.with_referral_fee(referral_fee),
         })
-        .and_then(|metadata| serde_json::to_value(metadata).ok())
+        .and_then(|metadata| serde_json::to_value(TransactionSwapMetadata { reason, ..metadata }).ok())
 }
 
 pub fn transaction_with_swap_result(transaction: Transaction, result: SwapResult) -> Transaction {
     let Some(state) = result.status.transaction_state() else {
         return transaction;
     };
-    let metadata = swap_result_metadata(&transaction, result.metadata, result.status.charges_referral_fee());
+    let metadata = swap_result_metadata(&transaction, result.metadata, result.reason, result.status.charges_referral_fee());
     transaction_with_swap_state(transaction, state, metadata)
 }
 
@@ -62,16 +65,29 @@ mod tests {
         );
         assert_eq!(completed.transaction_type, TransactionType::Swap);
         assert_eq!(completed.state, TransactionState::Confirmed);
-        assert_eq!(completed.swap_metadata(), Some(metadata));
+        assert_eq!(completed.swap_metadata(), Some(metadata.clone()));
 
         let pending = transaction_with_swap_result(Transaction::mock(), SwapResult::from(SwapStatus::Pending));
         assert_eq!(pending.transaction_type, TransactionType::Transfer);
         assert_eq!(pending.state, TransactionState::Confirmed);
         assert_eq!(pending.metadata, None);
 
-        let refunded = transaction_with_swap_result(completed, SwapResult::from(SwapStatus::Refunded));
+        let refunded = transaction_with_swap_result(
+            completed,
+            SwapResult {
+                reason: Some(SwapFailureReason::Slippage),
+                ..SwapResult::from(SwapStatus::Refunded)
+            },
+        );
         assert_eq!(refunded.state, TransactionState::Refunded);
-        assert_eq!(refunded.swap_metadata().and_then(|metadata| metadata.referral_fee), None);
+        assert_eq!(
+            refunded.swap_metadata(),
+            Some(TransactionSwapMetadata {
+                referral_fee: None,
+                reason: Some(SwapFailureReason::Slippage),
+                ..metadata
+            })
+        );
 
         let completed_without_metadata = transaction_with_swap_result(Transaction::mock(), SwapResult::from(SwapStatus::Completed));
         assert_eq!(completed_without_metadata.transaction_type, TransactionType::Transfer);

@@ -120,6 +120,7 @@ mod tests {
                     asset_id: AssetId::from_chain(Chain::Stable),
                     value: BigUint::from(75_000_000_000_000_000u64),
                 }),
+                reason: None,
             })
         );
         assert_eq!(
