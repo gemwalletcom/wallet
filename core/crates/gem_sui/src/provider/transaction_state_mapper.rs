@@ -14,7 +14,7 @@ pub fn map_transaction_status(transaction: Digest) -> TransactionUpdate {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{Effect, GasObject, GasUsed, Owner, Status};
+    use crate::models::{Effect, GasUsed, Status};
     use num_bigint::BigUint;
     use primitives::DateTime;
 
@@ -31,7 +31,6 @@ mod tests {
                     non_refundable_storage_fee: BigUint::from(0u32),
                 },
                 status: Status { status: STATUS_SUCCESS.to_string() },
-                gas_object: GasObject { owner: Owner::String("0x123".to_string()) },
             },
             move_call_packages: Vec::new(),
             balance_changes: None,
