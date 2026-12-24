@@ -36,6 +36,16 @@ runs:
         version: "v0.19.0"
 
     - name: Install just
-      uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
-      with:
-        just-version: "1.50.0"
+      shell: bash
+      env:
+        JUST_VERSION: "1.50.0"
+        JUST_TARGET: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin' || 'x86_64-unknown-linux-musl' }}
+        JUST_SHA256: ${{ runner.os == 'macOS' && '891262207663bff1aa422dbe799a76deae4064eaa445f14eb28aef7a388222cd' || '27e011cd6328fadd632e59233d2cf5f18460b8a8c4269acd324c1a8669f34db0' }}
+      run: |
+        archive="$RUNNER_TEMP/just.tar.gz"
+        curl -fsSL -o "$archive" "https://github.com/casey/just/releases/download/${JUST_VERSION}/just-${JUST_VERSION}-${JUST_TARGET}.tar.gz"
+        echo "${JUST_SHA256}  ${archive}" | shasum -a 256 -c -
+        mkdir -p "$RUNNER_TEMP/just"
+        tar -xzf "$archive" -C "$RUNNER_TEMP/just" just
+        rm "$archive"
+        echo "$RUNNER_TEMP/just" >> "$GITHUB_PATH"
