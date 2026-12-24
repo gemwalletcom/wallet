@@ -6,12 +6,10 @@ use cacher::AddressStatusCacher;
 use chain_providers::ChainProviders;
 use futures::future::{join_all, try_join_all};
 use gem_tracing::error_with_fields;
-use primitives::{AccountStatuses, AddressStatus, Chain, ChainAddress, EVMChain};
+use primitives::{AccountStatuses, AddressStatus, ChainAddress};
 use streamer::{StreamProducerQueue, WalletStreamEvent, WalletStreamPayload};
 
 use crate::subscriptions::SubscriptionLookup;
-
-const ACCOUNT_CONTROL_CHAINS: [Chain; 7] = [Chain::Tron, Chain::Solana, Chain::Xrp, Chain::Stellar, Chain::Algorand, Chain::Aptos, Chain::Near];
 
 pub(crate) struct AddressStatusClient {
     providers: ChainProviders,
@@ -37,8 +35,7 @@ impl AddressStatusClient {
     }
 
     pub(crate) async fn get_statuses(&self, addresses: Vec<ChainAddress>) -> Vec<AccountStatuses> {
-        let addresses = addresses.into_iter().filter(|address| has_address_status(address.chain));
-        let checks = join_all(addresses.map(|address| self.check(address))).await.into_iter().flatten().collect::<Vec<_>>();
+        let checks = join_all(addresses.into_iter().map(|address| self.check(address))).await.into_iter().flatten().collect::<Vec<_>>();
         if let Err(error) = self.publish_changes(&checks).await {
             error_with_fields!("address status event failed", &*error);
         }
@@ -90,13 +87,9 @@ impl AddressStatusClient {
     }
 }
 
-fn has_address_status(chain: Chain) -> bool {
-    ACCOUNT_CONTROL_CHAINS.contains(&chain) || EVMChain::from_chain(chain).is_some()
-}
-
 #[cfg(test)]
 mod tests {
-    use primitives::DeviceSubscription;
+    use primitives::{Chain, DeviceSubscription};
     use serde_json::json;
     use streamer::QueueName;
 
