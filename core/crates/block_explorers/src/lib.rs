@@ -42,20 +42,10 @@ pub trait BlockExplorer: Send + Sync {
     fn get_swap_tx_url(&self, input: &ExplorerInput) -> String {
         self.get_tx_url(&input.hash)
     }
-
-    fn has_transaction(&self, transaction_id: &str) -> bool {
-        !transaction_id.is_empty()
-    }
 }
 
 pub fn get_transaction_explorer(chain: Chain, provider: Option<SwapProvider>, name: &str) -> Box<dyn BlockExplorer> {
     provider.and_then(|provider| swap_explorer(provider, chain)).unwrap_or_else(|| get_block_explorer(chain, name))
-}
-
-pub fn get_transaction_url(chain: Chain, provider: Option<SwapProvider>, input: impl Into<ExplorerInput>) -> Option<String> {
-    let explorer = get_transaction_explorer(chain, provider, "");
-    let input = input.into();
-    explorer.has_transaction(&input.hash).then(|| explorer.get_swap_tx_url(&input))
 }
 
 pub fn get_block_explorer(chain: Chain, name: &str) -> Box<dyn BlockExplorer> {
@@ -200,28 +190,6 @@ mod tests {
         assert_eq!(get_block_explorer(Chain::Noble, "").name(), "Mintscan");
         assert_eq!(get_block_explorer(Chain::Tron, "").name(), "TRONSCAN");
         assert_eq!(get_block_explorer(Chain::Thorchain, "").name(), "RuneScan");
-    }
-
-    #[test]
-    fn test_get_transaction_url() {
-        let near_intents = Some(SwapProvider::NearIntents);
-        let deposit = ExplorerInput {
-            hash: "hash".to_string(),
-            recipient: Some("deposit".to_string()),
-            memo: Some("123".to_string()),
-        };
-
-        assert_eq!(get_transaction_url(Chain::Ethereum, None, "0xhash"), Some("https://etherscan.io/tx/0xhash".to_string()));
-        assert_eq!(get_transaction_url(Chain::Ethereum, None, ""), None);
-        assert_eq!(get_transaction_url(Chain::Ethereum, Some(SwapProvider::UniswapV4), "0xhash"), Some("https://etherscan.io/tx/0xhash".to_string()));
-        assert_eq!(get_transaction_url(Chain::Ethereum, Some(SwapProvider::Thorchain), "0xhash"), Some("https://runescan.io/tx/hash".to_string()));
-        assert_eq!(
-            get_transaction_url(Chain::Stellar, near_intents, deposit),
-            Some("https://explorer.near-intents.org/transactions/deposit?depositMemo=123".to_string())
-        );
-        assert_eq!(get_transaction_url(Chain::HyperCore, None, "0xhash:327271591086"), Some("https://hypurrscan.io/tx/0xhash".to_string()));
-        assert_eq!(get_transaction_url(Chain::HyperCore, None, "signedOrder:0xsigner:1790829872053:327271591086"), None);
-        assert_eq!(get_transaction_url(Chain::HyperCore, None, "action:cWithdraw:100:1790829872053"), None);
     }
 
     #[test]

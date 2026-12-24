@@ -5,7 +5,6 @@ use std::time::{Duration, Instant};
 
 use crate::ConfigCacher;
 use crate::transactions::{CheckSchedule, TransactionQueue, TransactionQueueGroup, TransactionQueueMetrics};
-use block_explorers::get_transaction_url;
 use cacher::CacherClient;
 use chain_providers::{ChainProviders, TransactionIdRequest};
 use config_keys::{ConfigKey, ConfigParamKey};
@@ -146,10 +145,9 @@ impl PendingTransactionsUpdater {
 
     async fn update_pending_transaction(&self, chain: Chain, identifier: &str, expires_at: f64, now: f64) -> Result<bool, Box<dyn Error + Send + Sync>> {
         let age = pending_transaction_age(chain, expires_at, now);
-        let explorer = get_transaction_url(chain, None, identifier).unwrap_or_default();
 
         if pending_transaction_expired(expires_at, now) {
-            info_with_fields!("pending expired", chain = chain.as_ref(), hash = identifier, explorer = explorer, age_secs = age.as_secs());
+            info_with_fields!("pending expired", chain = chain.as_ref(), hash = identifier, age_secs = age.as_secs());
             return Ok(true);
         }
 
@@ -160,7 +158,6 @@ impl PendingTransactionsUpdater {
                 "pending complete",
                 chain = chain.as_ref(),
                 hash = identifier,
-                explorer = explorer,
                 source = "parser",
                 state = transaction.state.as_ref(),
                 transaction_type = transaction.transaction_type.as_ref(),
@@ -182,7 +179,6 @@ impl PendingTransactionsUpdater {
                     message,
                     chain = chain.as_ref(),
                     hash = identifier,
-                    explorer = explorer,
                     source = "node",
                     state = state.as_ref(),
                     transaction_type = transaction.transaction_type.as_ref(),
@@ -204,7 +200,6 @@ impl PendingTransactionsUpdater {
                     "pending waiting",
                     chain = chain.as_ref(),
                     hash = identifier,
-                    explorer = explorer,
                     age_secs = age.as_secs(),
                     eta_secs = eta_in_seconds.unwrap_or_default(),
                     duration = DurationMs(start.elapsed())
@@ -212,15 +207,7 @@ impl PendingTransactionsUpdater {
                 Ok(false)
             }
             Err(error) => {
-                error_with_fields!(
-                    "pending error",
-                    &*error,
-                    chain = chain.as_ref(),
-                    hash = identifier,
-                    explorer = explorer,
-                    age_secs = age.as_secs(),
-                    duration = DurationMs(start.elapsed())
-                );
+                error_with_fields!("pending error", &*error, chain = chain.as_ref(), hash = identifier, age_secs = age.as_secs(), duration = DurationMs(start.elapsed()));
                 Ok(pending_transaction_error_expired(age, self.config.error_max_age(chain)))
             }
         }

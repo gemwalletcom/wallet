@@ -45,10 +45,6 @@ impl BlockExplorer for HyperCoreExplorer {
         self.explorer.get_tx_url(hash)
     }
 
-    fn has_transaction(&self, transaction_id: &str) -> bool {
-        transaction_id.starts_with("0x")
-    }
-
     fn get_address_url(&self, address: &str) -> String {
         self.explorer.get_address_url(address)
     }
