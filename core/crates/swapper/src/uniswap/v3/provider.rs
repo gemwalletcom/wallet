@@ -10,7 +10,8 @@ use crate::{
         deadline::get_sig_deadline,
         discovery::{PoolDiscovery, candidate_pairs, discover_pools},
         fee_token::is_quote_input_fee_token,
-        quote_result::{OutpricedPaths, QuoteResult, best_path_quote, path_outcomes},
+        gas_limit::swap_gas_limit,
+        quote_result::{OutpricedPaths, QuoteEstimate, QuoteResult, best_path_quote, path_outcomes},
         routed_asset::{Funding, Protocol, base_pair, routed_pair, routed_request},
         solidly,
         swap_route::{PoolPath, RouteData, RouterPath, candidate_paths, get_intermediaries},
@@ -23,7 +24,6 @@ use crate::{
 use alloy_primitives::{Address, U256, hex::encode_prefixed as HexEncode};
 use async_trait::async_trait;
 use gem_evm::{
-    constants::DEFAULT_SWAP_GAS_LIMIT,
     jsonrpc::EthereumRpc,
     uniswap::{
         command::{Permit2Permit, encode_commands},
@@ -43,8 +43,6 @@ use super::{
 
 const PROTOCOL: Protocol = Protocol::V3;
 const TAX_CHECKED_PROTOCOLS: [Protocol; 2] = [Protocol::V2, Protocol::Solidly];
-
-type PathOutcome = (PoolPath, Option<U256>);
 
 pub struct UniswapV3 {
     provider: Box<dyn UniversalRouterProvider>,
@@ -166,7 +164,9 @@ impl UniswapV3 {
         let (outcomes, v2_round_trips) = match &deployment.v2_deployment {
             Some(v2) => {
                 let reserves = self.record_v2_reserves(chain, v2, &reserve_pairs, reserve_results);
-                let v2_outcomes = v2_paths.into_iter().filter_map(|path| path_amount_out(v2, &path.pairs, &reserves, amount_in).map(|amount_out| (path, amount_out)));
+                let v2_outcomes = v2_paths
+                    .into_iter()
+                    .filter_map(|path| path_amount_out(v2, &path.pairs, &reserves, amount_in).map(|amount_out| (path, amount_out.map(|amount_out| QuoteEstimate { amount_out, gas_estimate: None }))));
                 let round_trips = unchecked
                     .iter()
                     .filter_map(|token| Some((*token, Protocol::V2, RoundTrip::v2(v2, wrapped, *token, reserves.get(&v2.pair_address(&wrapped, token))?)?)))
@@ -200,11 +200,11 @@ impl UniswapV3 {
         (chain, wallet): (Chain, &str),
         suspects: &[Address],
         round_trips: &[(Address, Protocol, RoundTrip)],
-        outcomes: Vec<PathOutcome>,
-    ) -> Vec<PathOutcome> {
+        outcomes: Vec<(PoolPath, Option<QuoteEstimate>)>,
+    ) -> Vec<(PoolPath, Option<QuoteEstimate>)> {
         let winner = outcomes
             .iter()
-            .filter_map(|(path, amount_out)| Some((path.protocol, (*amount_out)?)))
+            .filter_map(|(path, quote)| Some((path.protocol, quote.as_ref()?.amount_out)))
             .max_by_key(|(_, amount_out)| *amount_out)
             .map(|(protocol, _)| protocol)
             .filter(|protocol| TAX_CHECKED_PROTOCOLS.contains(protocol));
@@ -254,6 +254,10 @@ impl Swapper for UniswapV3 {
 
     fn amount_mode(&self, _request: &QuoteRequest) -> SwapAmountMode {
         SwapAmountMode::Fixed
+    }
+
+    fn signs_permit2(&self, request: &QuoteRequest) -> bool {
+        routed_request(request, PROTOCOL).is_ok_and(|(_, input, ..)| input.funding == Funding::Token)
     }
 
     async fn preload_routes(&self, from_asset: &AssetId, to_asset: &AssetId) {
@@ -324,7 +328,7 @@ impl Swapper for UniswapV3 {
             }
             Funding::Value | Funding::RouterBalance => (None, None),
         };
-        let gas_limit = (approval.is_some() || permit2.is_some()).then(|| DEFAULT_SWAP_GAS_LIMIT.to_string());
+        let gas_limit = (approval.is_some() || permit2.is_some()).then(|| swap_gas_limit(from_chain, route_data.gas_estimate).to_string());
 
         let sig_deadline = get_sig_deadline();
 
@@ -429,6 +433,16 @@ mod tests {
         );
     }
 
+    #[test]
+    fn test_signs_permit2_only_when_a_token_is_sold() {
+        let swapper = uniswap::universal_router::new_uniswap_v3(Arc::new(ProviderMock::mock_json_rpc_result("0x")));
+        let token = AssetId::from_token(Chain::Ethereum, ETHEREUM_USDC_TOKEN_ID);
+        let native = AssetId::from_chain(Chain::Ethereum);
+
+        assert!(swapper.signs_permit2(&mock_quote(token.clone().into(), native.clone().into())));
+        assert!(!swapper.signs_permit2(&mock_quote(native.into(), token.into())));
+    }
+
     #[tokio::test]
     async fn test_get_quote_data_token_approvals() {
         let swapper = uniswap::universal_router::new_uniswap_v3(Arc::new(ProviderMock::mock_json_rpc_result(&encode_with_0x(&[0u8; 96]))));
@@ -439,7 +453,10 @@ mod tests {
             fee_tier: FeeTier::Hundred,
         };
         let quote = QuoteResult {
-            amount_out: U256::from(1_000_000u64),
+            quote: QuoteEstimate {
+                amount_out: U256::from(1_000_000u64),
+                gas_estimate: Some(100_000),
+            },
             path: PoolPath::new(Protocol::V3, vec![pair]),
         }
         .into_quote(&request, swapper.provider().clone(), true, U256::from(1));
@@ -457,6 +474,7 @@ mod tests {
                 permit2_nonce: 0,
             })
         );
+        assert_eq!(data.gas_limit, Some("650000".to_string()));
     }
 
     #[tokio::test]
@@ -534,7 +552,14 @@ mod tests {
     }
 
     async fn assert_wrapped_swap(swapper: &UniswapV3, request: &QuoteRequest, path: PoolPath, provider: SwapperProvider) -> Bytes {
-        let quote = QuoteResult { amount_out: U256::from(2_000_000u64), path }.into_quote(request, swapper.provider().clone(), true, U256::from(1));
+        let quote = QuoteResult {
+            quote: QuoteEstimate {
+                amount_out: U256::from(2_000_000u64),
+                gas_estimate: None,
+            },
+            path,
+        }
+        .into_quote(request, swapper.provider().clone(), true, U256::from(1));
         let quote_data = swapper.get_quote_data(&quote, QuoteDataInput::None).await.unwrap();
         let execute = IUniversalRouter::executeCall::abi_decode(&decode_hex(&quote_data.data).unwrap()).unwrap();
         let transaction: Transaction = serde_json::from_value(json!({

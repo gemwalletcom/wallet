@@ -91,7 +91,7 @@ impl CacheKey<'_> {
             Self::RateLimit(key, scope, window) => format!("rate_limit:{}:{}:{}", key.as_ref(), window.as_ref(), scope),
             Self::AuthNonce(device_id, nonce) => format!("auth:nonce:{}:{}", device_id, nonce),
             Self::AccessToken(provider, _) => format!("access_token:{}", provider),
-            Self::AddressStatus(chain, address) => format!("address:status:{}:{}", chain, address),
+            Self::AddressStatus(chain, address) => format!("address:statuses:{}:{}", chain, address),
             Self::JobStatus(name) => format!("jobs:status:{}", name),
             Self::Markets => "markets:markets".to_string(),
             Self::MarketChart(metric, period) => format!("markets:chart:{}:{}", metric, period),

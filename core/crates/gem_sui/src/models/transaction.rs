@@ -12,8 +12,6 @@ use date_time::deserialize_datetime_from_millis;
 use primitives::DateTime;
 
 #[cfg(feature = "rpc")]
-use super::account::GasObject;
-#[cfg(feature = "rpc")]
 use super::coin::BalanceChange;
 
 pub const STATUS_SUCCESS: &str = "success";
@@ -115,8 +113,6 @@ pub struct Effect {
     #[serde(rename = "gasUsed")]
     pub gas_used: GasUsed,
     pub status: Status,
-    #[serde(rename = "gasObject")]
-    pub gas_object: GasObject,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

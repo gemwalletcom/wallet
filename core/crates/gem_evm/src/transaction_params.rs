@@ -1,8 +1,8 @@
 use std::error::Error;
 
 use num_bigint::BigInt;
-use primitives::swap::{ApprovalData, SwapQuoteData, SwapQuoteDataType};
-use primitives::{Asset, AssetSubtype, ContractCallData, NFTType, TransactionInputType, TransactionLoadInput, TransferDataExtra, decode_hex};
+use primitives::swap::{ApprovalData, SwapQuoteData};
+use primitives::{AssetSubtype, ContractCallData, NFTType, TransactionInputType, TransactionLoadInput, TransferDataExtra, decode_hex};
 
 use crate::encode::{encode_erc20_approve_max_value, encode_erc20_transfer, encode_erc721_transfer, encode_erc1155_transfer};
 
@@ -47,7 +47,7 @@ impl TransactionCalls {
 
 pub fn transaction_calls(input: &TransactionLoadInput) -> Result<TransactionCalls, Box<dyn Error + Send + Sync>> {
     match &input.input_type {
-        TransactionInputType::Swap { from_asset, swap_data, .. } => with_approval(swap_data.data.approval.as_ref(), swap_data.data.gas_limit.as_deref(), swap_call(input, from_asset, &swap_data.data)?),
+        TransactionInputType::Swap { swap_data, .. } => with_approval(swap_data.data.approval.as_ref(), swap_data.data.gas_limit.as_deref(), swap_call(&swap_data.data)?),
         TransactionInputType::Earn { data, .. } => with_approval(data.approval.as_ref(), data.gas_limit.as_deref(), earn_call(data)?),
         _ => Ok(TransactionCalls::Call(transaction_call(input)?)),
     }
@@ -94,20 +94,8 @@ fn with_approval(approval: Option<&ApprovalData>, call_gas_limit: Option<&str>, 
     })
 }
 
-fn swap_call(input: &TransactionLoadInput, from_asset: &Asset, swap_data: &SwapQuoteData) -> Result<TransactionParams, Box<dyn Error + Send + Sync>> {
-    match swap_data.data_type {
-        SwapQuoteDataType::Contract => Ok(TransactionParams::new(swap_data.to.clone(), decode_hex(&swap_data.data)?, BigInt::from(swap_data.value.clone()))),
-        SwapQuoteDataType::Transfer => match from_asset.id.token_subtype() {
-            AssetSubtype::NATIVE => {
-                let value = if input.is_max_value { BigInt::ZERO } else { BigInt::from(swap_data.value.clone()) };
-                Ok(TransactionParams::new(swap_data.to.clone(), decode_hex(&swap_data.data)?, value))
-            }
-            AssetSubtype::TOKEN => {
-                let to = from_asset.token_id().ok_or("Missing token ID")?;
-                Ok(TransactionParams::new(to, encode_erc20_transfer(&swap_data.to, &input.value_as_bigint())?, BigInt::ZERO))
-            }
-        },
-    }
+fn swap_call(swap_data: &SwapQuoteData) -> Result<TransactionParams, Box<dyn Error + Send + Sync>> {
+    Ok(TransactionParams::new(swap_data.to.clone(), decode_hex(&swap_data.data)?, BigInt::from(swap_data.value.clone())))
 }
 
 fn earn_call(data: &ContractCallData) -> Result<TransactionParams, Box<dyn Error + Send + Sync>> {
@@ -117,7 +105,7 @@ fn earn_call(data: &ContractCallData) -> Result<TransactionParams, Box<dyn Error
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::testkit::signer_mock::TEST_EVM_RECIPIENT;
+    use primitives::{Asset, testkit::signer_mock::TEST_EVM_RECIPIENT};
 
     #[test]
     fn test_transaction_calls() {

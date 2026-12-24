@@ -3,7 +3,7 @@ use primitives::DateTime;
 
 use crate::SUI_COIN_TYPE;
 #[cfg(feature = "rpc")]
-use crate::models::{BalanceChange, Digest, Effect, Event, GasObject, GasUsed, Owner, OwnerObject, STATUS_SUCCESS, Status};
+use crate::models::{BalanceChange, Digest, Effect, Event, GasUsed, Owner, STATUS_SUCCESS, Status};
 use crate::models::{Coin, Object, OwnedCoins, SuiSystemState};
 #[cfg(feature = "rpc")]
 use num_bigint::{BigInt, BigUint};
@@ -42,7 +42,7 @@ impl OwnedCoins<Coin> {
 #[cfg(feature = "rpc")]
 impl Owner {
     pub fn mock(address: &str) -> Self {
-        Owner::OwnerObject(OwnerObject { address_owner: Some(address.to_string()) })
+        Self { address_owner: Some(address.to_string()) }
     }
 }
 
@@ -82,7 +82,6 @@ impl Digest {
                     non_refundable_storage_fee: BigUint::from(0u32),
                 },
                 status: Status { status: STATUS_SUCCESS.to_string() },
-                gas_object: GasObject { owner: Owner::mock(TEST_OWNER_ADDRESS) },
             },
             move_call_packages: Vec::new(),
             balance_changes: Some(balance_changes),

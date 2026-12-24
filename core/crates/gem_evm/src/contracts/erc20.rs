@@ -1,6 +1,10 @@
 use alloy_primitives::{U256, hex};
 use alloy_sol_types::SolValue;
 use alloy_sol_types::sol;
+use primitives::{AssetBalance, AssetId, Chain};
+
+use crate::multicall3::{IMulticall3, decode_call3_return};
+use crate::u256::u256_to_biguint;
 
 sol! {
     interface IERC20 {
@@ -45,9 +49,53 @@ pub fn decode_token_metadata(name_hex: &str, symbol_hex: &str, decimals_hex: &st
     Ok((name, symbol, decimals))
 }
 
+pub fn map_token_balances(token_ids: Vec<String>, results: Vec<IMulticall3::Result>, chain: Chain) -> Result<Vec<AssetBalance>, Box<dyn std::error::Error + Send + Sync>> {
+    if token_ids.len() != results.len() {
+        return Err(format!("{chain} multicall returned {} results for {} tokens", results.len(), token_ids.len()).into());
+    }
+    let (balances, failures): (Vec<_>, Vec<_>) = token_ids
+        .into_iter()
+        .zip(results)
+        .map(|(token_id, result)| {
+            let balance = decode_call3_return::<IERC20::balanceOfCall>(&result)?;
+            Ok(AssetBalance::new(AssetId::from(chain, Some(token_id)), u256_to_biguint(&balance)))
+        })
+        .partition(Result::is_ok);
+    match failures.into_iter().next() {
+        Some(Err(error)) if balances.is_empty() => Err(error),
+        _ => balances.into_iter().collect(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testkit::{TOKEN_DAI_ADDRESS, TOKEN_USDC_ADDRESS};
+    use num_bigint::BigUint;
+
+    #[test]
+    fn test_map_token_balances() {
+        let token_ids = vec![TOKEN_USDC_ADDRESS.to_string(), TOKEN_DAI_ADDRESS.to_string()];
+        let balance = |token_id: &str, value: u64| AssetBalance::new(AssetId::from(Chain::Ethereum, Some(token_id.to_string())), BigUint::from(value));
+        let usdc = IMulticall3::Result::mock(U256::from(123_456).abi_encode());
+        let dai_with_trailing_words = IMulticall3::Result::mock([U256::from(25_143_945).abi_encode(), vec![0; 64]].concat());
+        let missing_contract = IMulticall3::Result::mock(vec![]);
+        let reverted = IMulticall3::Result {
+            success: false,
+            returnData: Default::default(),
+        };
+
+        assert_eq!(
+            map_token_balances(token_ids.clone(), vec![usdc.clone(), dai_with_trailing_words], Chain::Ethereum).unwrap(),
+            vec![balance(TOKEN_USDC_ADDRESS, 123_456), balance(TOKEN_DAI_ADDRESS, 25_143_945)]
+        );
+        for failed in [missing_contract.clone(), reverted.clone()] {
+            assert_eq!(map_token_balances(token_ids.clone(), vec![failed, usdc.clone()], Chain::Ethereum).unwrap(), vec![balance(TOKEN_DAI_ADDRESS, 123_456)]);
+        }
+        assert!(map_token_balances(token_ids.clone(), vec![missing_contract, reverted], Chain::Ethereum).is_err());
+        assert!(map_token_balances(token_ids, vec![usdc], Chain::Ethereum).is_err());
+        assert_eq!(map_token_balances(vec![], vec![], Chain::Ethereum).unwrap(), vec![]);
+    }
 
     #[test]
     fn test_decode_abi_string() {

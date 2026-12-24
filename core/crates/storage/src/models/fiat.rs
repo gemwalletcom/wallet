@@ -373,7 +373,7 @@ mod tests {
             transaction_hash: Some("0xabc".to_string()),
             fiat_amount: Some(100.0),
             fiat_currency: Some("EUR".to_string()),
-            error: None,
+            reason: None,
         };
 
         let row = UpdateFiatTransactionRow::from_primitive(&update, None);

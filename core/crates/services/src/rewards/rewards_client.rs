@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use cacher::{GLOBAL_RATE_LIMIT_SCOPE, RateLimitCacher};
 use config_keys::{ConfigKey, RateLimitKey, RateLimitWindow};
-use gem_tracing::error_with_fields;
+use gem_tracing::{error_with_fields, info_with_fields};
 use localizer::LanguageLocalizer;
 use primitives::rewards::{RewardRedemptionOption, RewardStatus};
 use primitives::{DateTime, Platform, ReferralLeaderboard, RewardEvent, RewardRedemption, Rewards};
@@ -89,10 +89,11 @@ impl RewardsClient {
         Ok(self.repository.get_redemption_option(code.to_string()).await?)
     }
 
-    pub async fn create_username(&self, address: &str, code: &str, device_id: i32, ip_address: &str, locale: &str) -> Result<Rewards, RewardsServiceError> {
+    pub async fn create_username(&self, device: &DeviceRecord, address: &str, code: &str, ip_address: &str) -> Result<Rewards, RewardsServiceError> {
+        let locale = device.device.locale.as_ref();
         let wallet = self.multicoin_wallet(address).await?;
 
-        self.consume_username_creation_limits(username_creation_limits(&device_id.to_string(), ip_address))
+        self.consume_username_creation_limits(username_creation_limits(&device.id.to_string(), ip_address))
             .await
             .map_err(|error| self.map_username_error(error, locale))?;
 
@@ -105,10 +106,11 @@ impl RewardsClient {
         let rules = username_rules(&self.config).await?;
         let event_id = self
             .repository
-            .add_username(wallet.id, device_id, code.to_string(), rules)
+            .add_username(wallet.id, device.id, code.to_string(), rules)
             .await
             .map_err(|error| self.map_username_error(UsernameError::internal(error), locale))?
             .map_err(|error| RewardsError::Username(UsernameError::Validation(error).localize(locale)))?;
+        info_with_fields!("username created", username = code, platform = device.device.platform.as_ref());
         let rewards = self.repository.get_rewards(wallet.id, rules).await.map_err(|error| self.map_username_error(UsernameError::internal(error), locale))?;
         self.publish_events(vec![event_id]).await?;
         Ok(rewards)
@@ -127,10 +129,25 @@ impl RewardsClient {
     }
 
     pub async fn use_referral_code(&self, device: &DeviceRecord, address: &str, code: &str, ip_address: &str, user_agent: &str) -> Result<Vec<RewardEvent>, RewardsServiceError> {
-        let locale = device.device.locale.as_ref();
-        let wallet = self.multicoin_wallet(address).await?;
+        let platform = device.device.platform.as_ref();
+        match self.apply_referral_code(device, address, code, ip_address, user_agent).await? {
+            Ok(events) => {
+                info_with_fields!("referral accepted", username = code, platform = platform);
+                Ok(events)
+            }
+            Err(error) => {
+                let username = match error {
+                    ReferralError::Validation(ReferralValidationError::CodeDoesNotExist) => "",
+                    _ => code,
+                };
+                info_with_fields!("referral refused", username = username, platform = platform, reason = error);
+                Err(RewardsServiceError::referral(error, device.device.locale.as_ref()))
+            }
+        }
+    }
 
-        let wallet_id = wallet.id;
+    async fn apply_referral_code(&self, device: &DeviceRecord, address: &str, code: &str, ip_address: &str, user_agent: &str) -> Result<Result<Vec<RewardEvent>, ReferralError>, RewardsServiceError> {
+        let wallet_id = self.multicoin_wallet(address).await?.id;
         let device_id = device.id;
         let verification_config = ReferralVerificationConfig::from_config(&self.config).await?;
         let request = ReferralCodeRequest {
@@ -139,37 +156,25 @@ impl RewardsClient {
             device_id,
             device_created_at: device.created_at,
         };
-        let referral = self.repository.get_referral_code_use(request).await?.map_err(|error| RewardsServiceError::referral(error, locale))?;
-
-        let referrer_username = match referral {
-            ReferralCodeUse::Apply { referrer_username, referrer_status } => {
-                return self
-                    .repository
-                    .set_referral(referrer_username, referrer_status, wallet_id, device_id, None, verification_config)
-                    .await?
-                    .map_err(|error| RewardsServiceError::referral(error, locale));
+        let referrer_username = match self.repository.get_referral_code_use(request).await? {
+            Ok(ReferralCodeUse::Apply { referrer_username, referrer_status }) => {
+                return Ok(self.repository.set_referral(referrer_username, referrer_status, wallet_id, device_id, None, verification_config).await?);
             }
-            ReferralCodeUse::NeedsScoring(referrer_username) => referrer_username,
+            Ok(ReferralCodeUse::NeedsScoring(referrer_username)) => referrer_username,
+            Err(error) => return Ok(Err(error)),
         };
 
         match self.validate_and_score_referral(device, wallet_id, &referrer_username, ip_address, user_agent).await {
-            ReferralProcessResult::Success { risk_signal_id, referrer_status } => {
-                let events = self
-                    .repository
-                    .set_referral(referrer_username, referrer_status, wallet_id, device_id, Some(risk_signal_id), verification_config)
-                    .await?
-                    .map_err(|error| RewardsServiceError::referral(error, locale))?;
-                Ok(events)
-            }
+            ReferralProcessResult::Success { risk_signal_id, referrer_status } => Ok(self.repository.set_referral(referrer_username, referrer_status, wallet_id, device_id, Some(risk_signal_id), verification_config).await?),
             ReferralProcessResult::Failed(error) => {
                 let reason = error.to_string();
                 let _ = self.repository.add_referral_attempt(referrer_username, wallet_id, device_id, None, reason).await;
-                Err(RewardsServiceError::referral(error, locale))
+                Ok(Err(error))
             }
             ReferralProcessResult::RiskScoreExceeded(risk_signal_id, error) => {
                 let reason = error.to_string();
                 let _ = self.repository.add_referral_attempt(referrer_username, wallet_id, device_id, Some(risk_signal_id), reason).await;
-                Err(RewardsServiceError::referral(error, locale))
+                Ok(Err(error))
             }
         }
     }
@@ -182,12 +187,12 @@ impl RewardsClient {
     }
 
     async fn validate_and_score_referral_inner(&self, device: &DeviceRecord, wallet_id: i32, referrer_username: &str, ip_address: &str, user_agent: &str) -> Result<ReferralProcessResult, ReferralError> {
-        self.consume_referral_limits(referral_limits(&device.id.to_string(), ip_address)).await?;
-
         let referrer_info = self.repository.get_referrer_info(referrer_username.to_string()).await.map_err(ReferralError::internal)?;
         if !referrer_info.status.is_verified() {
             return Err(ReferralValidationError::RewardsNotEnabled(referrer_username.to_string()).into());
         }
+
+        self.consume_referral_limits(referral_limits(&device.id.to_string(), ip_address)).await?;
 
         let multiplier = referrer_multiplier(&self.config, &referrer_info.status).await.map_err(ReferralError::internal)?;
         let current = DateTime::now();

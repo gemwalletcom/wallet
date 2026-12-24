@@ -3,7 +3,7 @@ pub(crate) mod testkit;
 
 use std::sync::Arc;
 
-use block_explorers::{BlockExplorer, ExplorerInput, get_block_explorer, get_block_explorers, swap_explorer};
+use block_explorers::{BlockExplorer, ExplorerInput, get_block_explorer, get_block_explorers, get_transaction_explorer};
 use primitives::{AssetId, BlockExplorerLink, Chain, SwapProvider};
 
 use crate::services::error::GemServiceError;
@@ -46,13 +46,8 @@ impl GemExplorerService {
     }
 
     pub fn get_transaction_link(&self, chain: Chain, hash: String, provider: Option<SwapProvider>, recipient: Option<String>, memo: Option<String>) -> BlockExplorerLink {
-        match provider.and_then(|provider| swap_explorer(provider, chain)) {
-            Some(explorer) => link(explorer.as_ref(), explorer.get_swap_tx_url(&ExplorerInput { hash, recipient, memo })),
-            None => {
-                let explorer = self.explorer(chain);
-                link(explorer.as_ref(), explorer.get_tx_url(&hash))
-            }
-        }
+        let explorer = get_transaction_explorer(chain, provider, &self.selected_explorer(chain));
+        link(explorer.as_ref(), explorer.get_swap_tx_url(&ExplorerInput { hash, recipient, memo }))
     }
 
     pub fn get_nft_url(&self, chain: Chain, contract_address: String, token_id: String) -> Option<BlockExplorerLink> {
@@ -66,7 +61,11 @@ impl GemExplorerService {
     }
 
     fn explorer(&self, chain: Chain) -> Box<dyn BlockExplorer> {
-        get_block_explorer(chain, &self.preferences.get_explorer_name(chain).unwrap_or_default())
+        get_block_explorer(chain, &self.selected_explorer(chain))
+    }
+
+    fn selected_explorer(&self, chain: Chain) -> String {
+        self.preferences.get_explorer_name(chain).unwrap_or_default()
     }
 }
 

@@ -230,6 +230,7 @@ struct ServicesFactory {
                 transactionStore: stores.transactionStore,
                 recentActivityStore: stores.recentActivityStore,
             ),
+            walletPreferences: walletPreferencesService,
         )
 
         let signMessageService = storages.keystore.signMessageService(

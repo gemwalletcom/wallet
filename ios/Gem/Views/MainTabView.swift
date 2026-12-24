@@ -109,7 +109,7 @@ extension MainTabView {
         case .support:
             NavigationStack {
                 SupportChatScene(model: viewModelFactory.supportChatScene())
-                    .toolbarDismissItem(type: .close, placement: .topBarLeading)
+                    .toolbarDismissItem()
             }
             .environment(\.openURL, OpenURLAction { url in
                 guard navigationRouter.openInApp(url: url) else { return .systemAction }

@@ -16,7 +16,7 @@ pub struct DeviceTransactionsRead;
 pub struct FiatQuotesRead;
 pub struct FiatTransactionsRead;
 
-fn bearer_secret(parts: &Parts) -> Result<&str, ApiError> {
+pub fn bearer_secret(parts: &Parts) -> Result<&str, ApiError> {
     let value = parts
         .headers
         .get(AUTHORIZATION_HEADER)

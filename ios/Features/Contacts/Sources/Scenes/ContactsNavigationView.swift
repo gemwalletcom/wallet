@@ -28,7 +28,7 @@ public struct ContactsNavigationView: View {
             .sheet(isPresented: $model.isPresentingAddContact) {
                 NavigationStack {
                     contactEditor(for: model.addContactMode)
-                        .toolbarDismissItem(type: .close, placement: .cancellationAction)
+                        .toolbarDismissItem()
                 }
             }
             .navigationDestination(keyedBy: Scenes.Contact.self) {

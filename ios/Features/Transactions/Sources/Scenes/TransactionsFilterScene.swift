@@ -16,14 +16,15 @@ public struct TransactionsFilterScene: View {
     }
 
     public var body: some View {
+        let state = model.draftState
         List {
             SelectFilterView(
-                typeModel: model.chainsTypeModel,
+                typeModel: ChainsFilterTypeViewModel(summary: state.chainsSummary),
                 action: model.onSelectChainsFilter,
             )
             .accessibilityIdentifier("filter_networks")
             SelectFilterView(
-                typeModel: model.typesTypeModel,
+                typeModel: TransactionsFilterTypeViewModel(summary: state.typesSummary),
                 action: model.onSelectTypesFilter,
             )
         }
@@ -32,40 +33,27 @@ public struct TransactionsFilterScene: View {
         .navigationTitle(model.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if model.isAnyFilterSpecified {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(model.clear, action: onSelectClear)
-                        .bold()
-                }
+            ToolbarDismissItem()
+            if state.isFiltered {
+                ToolbarClearItem(title: model.clear, action: model.onClearDraft)
             }
-            ToolbarItem(placement: .primaryAction) {
-                Button(model.done, action: onSelectDone)
-                    .bold()
-            }
+            ToolbarConfirmItem(action: onConfirm)
         }
-        .sheet(item: $model.isPresentingSheet) { sheet in
-            switch sheet {
+        .navigationDestination(item: $model.isPresentingPage) { page in
+            switch page {
             case .chains:
-                SelectableSheet(
+                SelectableListFilterView(
                     model: model.networksModel,
-                    onFinishSelection: {
-                        if model.onFinishChainsSelection($0) {
-                            dismiss()
-                        }
-                    },
+                    clearTitle: model.clear,
+                    onChange: model.onSelectChains,
                     listContent: { ChainView(model: chainRow(chain: $0.rawValue)).accessibilityIdentifier($0.rawValue) },
                 )
             case .types:
-                SelectableSheet(
+                SelectableListFilterView(
                     model: model.typesModel,
-                    onFinishSelection: {
-                        if model.onFinishTypesSelection($0) {
-                            dismiss()
-                        }
-                    },
-                    listContent: {
-                        ListItemView(model: $0.listItem)
-                    },
+                    clearTitle: model.clear,
+                    onChange: model.onSelectTypes,
+                    listContent: { ListItemView(model: $0.listItem) },
                 )
             }
         }
@@ -75,11 +63,8 @@ public struct TransactionsFilterScene: View {
 // MARK: - Actions
 
 extension TransactionsFilterScene {
-    private func onSelectClear() {
-        model.onClear()
-    }
-
-    private func onSelectDone() {
+    private func onConfirm() {
+        model.onConfirm()
         dismiss()
     }
 }

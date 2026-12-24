@@ -4,7 +4,6 @@ import Components
 import Foundation
 import Onboarding
 import Primitives
-import Style
 import SwiftUI
 import Wallet
 
@@ -39,13 +38,7 @@ struct WalletsNavigationStack: View {
             .sheet(isPresented: $isPresentingImportWalletSheet) {
                 ImportWalletNavigationStack(model: viewModelFactory.importWalletScene(onComplete: onImportComplete))
             }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("", systemImage: SystemImage.xmark) {
-                        dismiss()
-                    }
-                }
-            }
+            .toolbarDismissItem()
             .navigationBarTitleDisplayMode(.inline)
         }
     }

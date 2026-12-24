@@ -148,7 +148,7 @@ where
             RelayChain::Bitcoin | RelayChain::Evm(_) | RelayChain::Tron | RelayChain::Solana | RelayChain::Xrp => {
                 let response = self.client.get_request(&request.transaction_hash).await?;
                 let Some(relay_request) = response.requests.first() else {
-                    return Ok(SwapResult::pending());
+                    return Ok(SwapResult::awaiting_deposit());
                 };
                 Ok(mapper::map_swap_result(relay_request))
             }
@@ -171,11 +171,11 @@ where
     async fn get_ton_swap_result(&self, transaction_hash: &str) -> Result<SwapResult, SwapperError> {
         let client = create_ton_client(self.rpc_provider.clone())?;
         let Some(deposit) = ton::find_deposit(&client, transaction_hash).await? else {
-            return Ok(SwapResult::pending());
+            return Ok(SwapResult::awaiting_deposit());
         };
         let response = self.client.get_requests(&deposit.sender, TON_CHAIN_ID).await?;
         let request = response.requests.iter().find(|request| request.has_input_transaction(&deposit.transaction_hashes));
-        Ok(request.map(mapper::map_swap_result).unwrap_or_else(SwapResult::pending))
+        Ok(request.map(mapper::map_swap_result).unwrap_or_else(SwapResult::awaiting_deposit))
     }
 
     async fn check_approval(&self, quote: &Quote, quote_response: &RelayQuoteResponse, from_asset_id: &AssetId) -> Result<Option<ApprovalData>, SwapperError> {
@@ -240,9 +240,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_swap_status_missing_request_is_pending() {
+    async fn test_swap_status_missing_request_awaits_the_deposit() {
         for (response, expected) in [
-            (r#"{"requests":[]}"#, Ok(SwapResult::pending())),
+            (r#"{"requests":[]}"#, Ok(SwapResult::awaiting_deposit())),
             (r#"{"requests":[{"status":"pending","data":null}]}"#, Ok(SwapResult::pending())),
             (
                 r#"{"requests":[{"status":"success","data":{"appId":null}}]}"#,
@@ -256,7 +256,7 @@ mod tests {
                 provider: ProviderType::new(SwapperProvider::Relay),
                 rpc_provider: Arc::new(ProviderMock::new(String::new())),
                 client: RelayClient::new(MockClient::new().with_get(move |path| {
-                    assert_eq!(path, "/requests/v3?term=hash");
+                    assert_eq!(path, "/requests/v3?term=hash&includePendingRequests=true");
                     Ok(response.as_bytes().to_vec())
                 })),
             };

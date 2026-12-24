@@ -20,7 +20,7 @@ pub(crate) use bcs::Bcs;
 pub(crate) use checkpoints::{GetCheckpointRequest, GetCheckpointResponse};
 pub(crate) use field::FieldMask;
 pub(crate) use move_package::{FunctionDescriptor, GetFunctionRequest, GetFunctionResponse, OpenSignature, open_signature};
-pub(crate) use objects::{BatchGetObjectsRequest, BatchGetObjectsResponse, GetObjectRequest, GetObjectResponse, GetObjectResult, ListOwnedObjectsRequest, ListOwnedObjectsResponse, Object, Owner, OwnerKind};
+pub(crate) use objects::{BatchGetObjectsRequest, BatchGetObjectsResponse, GetObjectRequest, GetObjectResponse, GetObjectResult, ListOwnedObjectsRequest, ListOwnedObjectsResponse, Object, OwnerKind};
 pub(crate) use service::{Epoch, GetEpochRequest, GetEpochResponse, GetServiceInfoRequest, GetServiceInfoResponse};
 pub(crate) use status::Status;
 pub(crate) use timestamp::Timestamp;

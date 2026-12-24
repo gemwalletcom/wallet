@@ -23,7 +23,7 @@ const WEBHOOK_SECRET_SEGMENT: usize = 5;
 
 pub fn router(state: AppState, request: &ServerRequest, http_metrics: &HttpMetrics) -> Router {
     let routes = Router::new()
-        .nest("/v1", public::router())
+        .nest("/v1", public::router().merge(admin::webhooks::router()))
         .nest("/v1/devices", devices::v1_router(&state, request.limit))
         .nest("/v2/devices", devices::v2_router(&state, request.limit)) // legacy: remove with /v2 and /v3
         .nest("/v3/devices", devices::v3_router(&state, request.limit)); // legacy: remove with /v2 and /v3
@@ -31,7 +31,8 @@ pub fn router(state: AppState, request: &ServerRequest, http_metrics: &HttpMetri
 }
 
 pub fn admin_router(state: AppState, request: &ServerRequest, http_metrics: &HttpMetrics) -> Router {
-    serve_routes(Router::new().nest("/v1/admin", admin::router()), state, request, http_metrics)
+    let routes = Router::new().nest("/v1", admin::webhooks::router()).nest("/v1/admin", admin::router());
+    serve_routes(routes, state, request, http_metrics)
 }
 
 fn serve_routes(routes: Router<AppState>, state: AppState, request: &ServerRequest, http_metrics: &HttpMetrics) -> Router {

@@ -1,0 +1,7 @@
+{
+  "message": "slippageTolerance must not be greater than 10000",
+  "error": "Bad Request",
+  "statusCode": 400,
+  "timestamp": "2026-12-24T16:55:36.418Z",
+  "path": "/v0/quote"
+}

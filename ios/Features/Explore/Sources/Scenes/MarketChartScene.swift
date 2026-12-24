@@ -21,7 +21,7 @@ public struct MarketChartScene: View {
             }
             .navigationTitle(model.title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarDismissItem(type: .close, placement: .cancellationAction)
+            .toolbarDismissItem()
         }
     }
 }

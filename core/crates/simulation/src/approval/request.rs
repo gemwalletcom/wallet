@@ -96,7 +96,7 @@ impl ApprovalRequest {
                 contract_address,
                 spender_address: approval.spender,
                 token_address: Some(approval.token),
-                approval_value: Some(ApprovalValue::from_value(approval.value)),
+                approval_value: Some(if approval.is_unlimited { ApprovalValue::Unlimited } else { ApprovalValue::from_value(approval.value) }),
                 display_expiration: expiration,
                 warning_expiration: expiration,
                 method: ApprovalMethod::Approve,

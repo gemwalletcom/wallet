@@ -16,7 +16,6 @@ impl Plan {
     pub(crate) fn fee(input: &SignerInput) -> Result<u64, SignerError> {
         let request = match &input.input_type {
             TransactionInputType::Transfer { .. } | TransactionInputType::Withdrawal { .. } => SpendRequest::transfer(BitcoinChain::Zcash, input)?,
-            TransactionInputType::Swap { .. } => SpendRequest::swap(BitcoinChain::Zcash, input)?,
             _ => return SignerError::invalid_input_err("unsupported Zcash transaction type"),
         };
         UtxoPlanner::fee(request, &Zip317Fee)

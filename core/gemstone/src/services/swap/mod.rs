@@ -16,7 +16,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use primitives::swap::Permit2ApprovalData;
-use primitives::{Asset, Wallet};
+use primitives::{AddressStatus, Asset, Wallet};
 use swapper::permit2_data::{Permit2Data, PermitSingle, permit2_data_to_eip712_json};
 use swapper::{AssetList, Quote, QuoteDataInput, QuoteRequest, SwapperError, SwapperProvider};
 
@@ -27,6 +27,7 @@ use crate::services::assets::GemAssetAction;
 use crate::services::clock::sleep;
 use crate::services::error::GemServiceError;
 use crate::services::transfer::GemTransferData;
+use crate::services::wallet_preferences::GemWalletPreferencesService;
 use gem_wallet_connect::SignDigestType;
 pub use model::{GemAssetRate, GemSwapButtonAction, GemSwapButtonInput, GemSwapPair, GemSwapPairSuggestion, GemSwapQuoteSummary, GemSwapRequote, swap_quote_summary};
 use primitives::AssetId;
@@ -38,23 +39,31 @@ pub use store::GemSwapStore;
 pub struct GemSwapService {
     swapper: Arc<GemSwapper>,
     store: Arc<dyn GemSwapStore>,
+    wallet_preferences: Arc<GemWalletPreferencesService>,
 }
 
 #[uniffi::export]
 impl GemSwapService {
     #[uniffi::constructor]
-    pub fn new(swapper: Arc<GemSwapper>, store: Arc<dyn GemSwapStore>) -> Self {
-        Self { swapper, store }
+    pub fn new(swapper: Arc<GemSwapper>, store: Arc<dyn GemSwapStore>, wallet_preferences: Arc<GemWalletPreferencesService>) -> Self {
+        Self { swapper, store, wallet_preferences }
     }
 }
 
 impl GemSwapService {
     pub fn quote_providers(&self, wallet: &Wallet, from_asset: &Asset, to_asset: &Asset, input: &GemSwapQuoteInput) -> Result<GemSwapQuoteProviders, SwapperError> {
         let request = rules::quote_request(wallet, from_asset, to_asset, input.request.value.clone(), input.use_max_amount, input.request.slippage_bps)?;
-        Ok(GemSwapQuoteProviders {
-            providers: self.swapper.get_providers(&request)?,
-            request,
-        })
+        let is_smart_account = self.wallet_preferences.has_account_status(wallet.id.clone(), from_asset.chain(), AddressStatus::SmartAccount7702);
+        let providers = self
+            .swapper
+            .get_providers(&request)?
+            .into_iter()
+            .filter(|provider| !is_smart_account || !self.swapper.signs_permit2(provider, &request))
+            .collect::<Vec<_>>();
+        if providers.is_empty() {
+            return Err(SwapperError::NoQuoteAvailable);
+        }
+        Ok(GemSwapQuoteProviders { providers, request })
     }
 
     pub async fn quote(&self, request: &QuoteRequest, provider: SwapperProvider) -> GemSwapProviderAnswer {
@@ -181,7 +190,33 @@ mod tests {
     use super::*;
     use crate::services::assets::GemAssetFilter;
     use futures::executor::block_on;
+    use primitives::AccountStatuses;
     use swapper::testkit::{MockSwapper, mock_quote};
+
+    #[test]
+    fn test_a_smart_account_is_not_offered_a_permit2_provider() {
+        let mock = |provider| MockSwapper::new(provider, |request| Ok(Quote::mock_with_request(request)));
+        let permit2 = || Box::new(mock(SwapperProvider::UniswapV3).with_pending_permit(Permit2ApprovalData::mock()));
+        let wallet = Wallet::mock_with_chains(&[Chain::Ethereum]);
+        let (from_asset, to_asset) = (Asset::mock_ethereum_usdc(), Asset::from_chain(Chain::Ethereum));
+        let input = GemSwapQuoteInput {
+            use_max_amount: false,
+            request: GemSwapRequest::mock(),
+        };
+        let providers = |service: &GemSwapService| service.quote_providers(&wallet, &from_asset, &to_asset, &input).map(|quotes| quotes.providers);
+        let service = GemSwapService::mock_with_swappers(vec![permit2(), Box::new(mock(SwapperProvider::Okx))]);
+        let permit2_only = GemSwapService::mock_with_swappers(vec![permit2()]);
+
+        assert_eq!(providers(&service).unwrap(), vec![SwapperProvider::UniswapV3, SwapperProvider::Okx]);
+
+        for service in [&service, &permit2_only] {
+            let accounts = [AccountStatuses::mock(Chain::Ethereum, vec![AddressStatus::SmartAccount7702])];
+            service.wallet_preferences.set_account_statuses(wallet.id.clone(), &accounts).unwrap();
+        }
+
+        assert_eq!(providers(&service).unwrap(), vec![SwapperProvider::Okx]);
+        assert_eq!(providers(&permit2_only), Err(SwapperError::NoQuoteAvailable));
+    }
 
     #[test]
     fn test_a_provider_silent_past_the_timeout_or_failing_hard_is_left_out() {

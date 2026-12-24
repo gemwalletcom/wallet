@@ -493,7 +493,7 @@ mod database_integration_tests {
             transaction_hash: None,
             fiat_amount: None,
             fiat_currency: None,
-            error: None,
+            reason: None,
         }
     }
 
@@ -544,7 +544,7 @@ mod database_integration_tests {
             transaction_hash: Some("0xhash".to_string()),
             fiat_amount: Some(150.0),
             fiat_currency: Some("EUR".to_string()),
-            error: None,
+            reason: None,
             ..status_update(FiatTransactionStatus::Complete)
         };
 
@@ -552,7 +552,7 @@ mod database_integration_tests {
             transaction_hash: Some("0xlate".to_string()),
             fiat_amount: Some(90.0),
             fiat_currency: Some("USD".to_string()),
-            error: None,
+            reason: None,
             ..status_update(FiatTransactionStatus::Pending)
         };
 

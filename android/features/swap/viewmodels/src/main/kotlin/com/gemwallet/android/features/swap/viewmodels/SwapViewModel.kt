@@ -100,6 +100,7 @@ class SwapViewModel @Inject constructor(
     private var confirmTransfer: GemSwapTransferPhase? = null
 
     private val session = MutableStateFlow(service.newSession())
+    private val draftProvider = MutableStateFlow<SwapProvider?>(null)
 
     val payValue: TextFieldState = TextFieldState()
 
@@ -181,6 +182,12 @@ class SwapViewModel @Inject constructor(
         .flowOn(ioDispatcher)
         .stateIn(viewModelScope, SharingStarted.Eagerly, session.value.viewState(null, null, currency))
 
+    val detailsState: StateFlow<GemSwapViewState> = combine(session, draftProvider, payAsset, receiveAsset) { quoteSession, provider, pay, receive ->
+        (provider?.let(quoteSession::onProviderSelected) ?: quoteSession).viewState(pay?.toGem(), receive?.toGem(), currency)
+    }
+        .flowOn(ioDispatcher)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, viewState.value)
+
     init {
         viewModelScope.launch {
             selectedSlippageBps.value = service.slippageBps()
@@ -244,8 +251,17 @@ class SwapViewModel @Inject constructor(
         payValue.clearText()
     }
 
-    fun setProvider(provider: SwapProvider) {
-        session.update { it.onProviderSelected(provider) }
+    fun selectProvider(provider: SwapProvider) {
+        draftProvider.value = provider
+    }
+
+    fun confirmDetails() {
+        draftProvider.value?.let { provider -> session.update { it.onProviderSelected(provider) } }
+        closeDetails()
+    }
+
+    fun closeDetails() {
+        draftProvider.value = null
     }
 
     fun openSlippage() {
@@ -262,12 +278,14 @@ class SwapViewModel @Inject constructor(
         slippageSession.update { it?.onInput(text) }
     }
 
+    fun confirmSlippage() {
+        val state = slippageSession.value?.viewState()?.takeIf { it.allowsConfirm } ?: return
+        closeSlippage()
+        setSlippage((state.selection as? GemSlippageSelection.Manual)?.bps)
+    }
+
     fun closeSlippage() {
-        val state = slippageSession.value?.viewState() ?: return
         slippageSession.value = null
-        if (state.allowsConfirm) {
-            setSlippage((state.selection as? GemSlippageSelection.Manual)?.bps)
-        }
     }
 
     private fun setSlippage(slippageBps: UInt?) {

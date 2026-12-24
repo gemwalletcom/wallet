@@ -106,7 +106,8 @@ pub enum PriceAlertDirection {
     Down,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, AsRefStr, PartialEq)]
+#[strum(serialize_all = "camelCase")]
 pub enum PriceAlertType {
     PriceChangesUp,
     PriceChangesDown,

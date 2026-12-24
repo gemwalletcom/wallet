@@ -11,7 +11,7 @@ use number_formatter::BigNumberFormatter;
 use primitives::{
     Asset, AssetId, AssetSubtype, Chain, FeePriority, FeeRate, GasPriceType, OptionStringExt, TransactionFee, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput, TronStakeData,
     decode_hex,
-    swap::{SwapData, SwapQuoteData, SwapQuoteDataType},
+    swap::{SwapData, SwapQuoteData},
 };
 
 use crate::{
@@ -71,7 +71,7 @@ impl<C: Client> ChainTransactionLoad for TronProvider<C> {
                 let call = TronTriggerSmartContract::token_approval(TronAddress::parse(&input.sender_address)?, approval)?;
                 self.estimate_smart_contract_fee(call.trigger_smart_contract_data(None), &fee_context, None).await?
             }
-            TransactionInputType::Swap { from_asset, swap_data, .. } => self.estimate_swap_fee(&input, from_asset, swap_data, &fee_context, memo_data_bytes).await?,
+            TransactionInputType::Swap { from_asset, swap_data, .. } => self.estimate_swap_fee(&input.sender_address, from_asset, swap_data, &fee_context, memo_data_bytes).await?,
             _ => native_transfer_fee(&fee_context, memo_data_bytes)?,
         };
 
@@ -84,14 +84,9 @@ impl<C: Client> ChainTransactionLoad for TronProvider<C> {
 }
 
 fn memo_data_bytes(input: &TransactionLoadInput) -> Result<Option<u64>, Box<dyn Error + Send + Sync>> {
-    let swap_memo = input
-        .input_type
-        .get_swap_data()
-        .ok()
-        .and_then(|swap_data| swap_data.data.memo.as_deref().non_empty().map(|memo| (&swap_data.data.data_type, memo)));
+    let swap_memo = input.input_type.get_swap_data().ok().and_then(|swap_data| swap_data.data.memo.as_deref().non_empty());
     let bytes = match swap_memo {
-        Some((SwapQuoteDataType::Contract, memo)) => Some(decode_hex(memo).map_err(|_| "invalid Tron swap memo")?.len()),
-        Some((SwapQuoteDataType::Transfer, memo)) => Some(memo.len()),
+        Some(memo) => Some(decode_hex(memo).map_err(|_| "invalid Tron swap memo")?.len()),
         None => input.get_memo().map(str::len),
     };
     Ok(bytes.map(|bytes| bytes as u64))
@@ -105,17 +100,10 @@ fn needs_approval_energy_estimate(data: &SwapQuoteData) -> Option<u64> {
 }
 
 impl<C: Client> TronClient<C> {
-    async fn estimate_swap_fee(&self, input: &TransactionLoadInput, from_asset: &Asset, swap_data: &SwapData, fee_context: &FeeEstimateContext<'_>, memo_data_bytes: Option<u64>) -> Result<TransactionFee, Box<dyn Error + Send + Sync>> {
-        match &swap_data.data.data_type {
-            SwapQuoteDataType::Contract => self.estimate_contract_swap_fee(&input.sender_address, from_asset, swap_data, fee_context, memo_data_bytes).await,
-            SwapQuoteDataType::Transfer => self.estimate_transfer_swap_fee(input, from_asset, swap_data, fee_context, memo_data_bytes).await,
-        }
-    }
-
-    async fn estimate_contract_swap_fee(&self, sender_address: &str, from_asset: &Asset, swap_data: &SwapData, fee_context: &FeeEstimateContext<'_>, memo_data_bytes: Option<u64>) -> Result<TransactionFee, Box<dyn Error + Send + Sync>> {
+    async fn estimate_swap_fee(&self, sender_address: &str, from_asset: &Asset, swap_data: &SwapData, fee_context: &FeeEstimateContext<'_>, memo_data_bytes: Option<u64>) -> Result<TransactionFee, Box<dyn Error + Send + Sync>> {
         let owner = TronAddress::parse(sender_address)?;
         let swap_contract = TronContract::contract_swap(owner, from_asset, &swap_data.data)?;
-        let swap_fee = self.estimate_contract_swap_call_fee(&swap_contract, swap_data, fee_context, memo_data_bytes);
+        let swap_fee = self.estimate_swap_call_fee(&swap_contract, swap_data, fee_context, memo_data_bytes);
         if let Some(approval) = &swap_data.data.approval {
             let approval_call = TronTriggerSmartContract::token_approval(owner, approval)?;
             let approval_fee = self.estimate_smart_contract_fee(approval_call.trigger_smart_contract_data(None), fee_context, None);
@@ -133,7 +121,7 @@ impl<C: Client> TronClient<C> {
         swap_fee.await
     }
 
-    async fn estimate_contract_swap_call_fee(&self, swap_contract: &TronContract, swap_data: &SwapData, fee_context: &FeeEstimateContext<'_>, memo_data_bytes: Option<u64>) -> Result<TransactionFee, Box<dyn Error + Send + Sync>> {
+    async fn estimate_swap_call_fee(&self, swap_contract: &TronContract, swap_data: &SwapData, fee_context: &FeeEstimateContext<'_>, memo_data_bytes: Option<u64>) -> Result<TransactionFee, Box<dyn Error + Send + Sync>> {
         let TronContract::TriggerSmart(call) = swap_contract else {
             return native_transfer_fee(fee_context, memo_data_bytes);
         };
@@ -142,23 +130,6 @@ impl<C: Client> TronClient<C> {
             return contract_fee_from_energy(fee_context.chain_parameters, fee_context.account_usage, (caller_energy, estimated_energy), call.data.len() as u64, memo_data_bytes);
         }
         self.estimate_smart_contract_fee(call.trigger_smart_contract_data(None), fee_context, memo_data_bytes).await
-    }
-
-    async fn estimate_transfer_swap_fee(
-        &self,
-        input: &TransactionLoadInput,
-        from_asset: &Asset,
-        swap_data: &SwapData,
-        fee_context: &FeeEstimateContext<'_>,
-        memo_data_bytes: Option<u64>,
-    ) -> Result<TransactionFee, Box<dyn Error + Send + Sync>> {
-        match &from_asset.id.token_id {
-            None => native_transfer_fee(fee_context, memo_data_bytes),
-            Some(token_id) => {
-                let call = TronTriggerSmartContract::token_transfer(TronAddress::parse(&input.sender_address)?, token_id, &swap_data.data.to, &input.value)?;
-                self.estimate_token_transfer_fee(&call, fee_context, memo_data_bytes).await
-            }
-        }
     }
 
     async fn estimate_token_transfer_fee(&self, call: &TronTriggerSmartContract, fee_context: &FeeEstimateContext<'_>, memo_data_bytes: Option<u64>) -> Result<TransactionFee, Box<dyn Error + Send + Sync>> {
@@ -295,7 +266,7 @@ mod tests {
             TransactionInputType::mock_generic(Asset::from_chain(Chain::Tron), wallet_connect(TransferDataOutputAction::Send)),
             TransactionInputType::mock_generic(Asset::from_chain(Chain::Tron), wallet_connect(TransferDataOutputAction::Sign)),
         ] {
-            fees.push(provider.get_transaction_load(TransactionLoadInput::mock_tron(input_type, 1000)).await.unwrap().fee.fee);
+            fees.push(provider.get_transaction_load(TransactionLoadInput::mock_tron(input_type, 1000).swap_deposit_as_transfer()).await.unwrap().fee.fee);
         }
 
         let wallet_connect_request = || TriggerSmartContractRequest {
@@ -347,13 +318,6 @@ mod tests {
 
         assert_eq!(memo_data_bytes(&transfer).unwrap(), None);
         assert_eq!(memo_data_bytes(&with_memo).unwrap(), Some(4));
-
-        let transfer_swap = SwapQuoteData::new_transfer(ROUTER.to_string(), BigUint::from(1000u32), Some(SWAP_MEMO.to_string()));
-        assert_eq!(
-            memo_data_bytes(&TransactionLoadInput::mock_tron(TransactionInputType::mock_swap(tron.clone(), transfer_swap), 1000)).unwrap(),
-            Some(64),
-            "a transfer swap signs its memo as text"
-        );
 
         for (swap_memo, bytes) in [(Some("0x010203"), Some(3)), (Some(""), Some(4)), (None, Some(4))] {
             let input_type = TransactionInputType::mock_swap(tron.clone(), SwapQuoteData::mock_contract_call(ROUTER, "1000", "", swap_memo));

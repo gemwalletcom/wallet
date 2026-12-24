@@ -4,7 +4,7 @@ use num_bigint::BigInt;
 use serde_json::Value;
 
 use super::json::decode_json_value;
-use super::{Bcs, FieldMask, Owner, Timestamp, Transaction, UserSignature};
+use super::{Bcs, FieldMask, Timestamp, Transaction, UserSignature};
 use gem_encoding::protobuf::{proto_decode, proto_encode};
 
 #[derive(Clone, Debug, Default)]
@@ -146,13 +146,11 @@ impl ExecutedTransaction {
 pub struct TransactionEffects {
     pub status: Option<ExecutionStatus>,
     pub gas_used: Option<GasCostSummary>,
-    pub gas_object: Option<ChangedObject>,
 }
 
 proto_decode!(TransactionEffects {
     4 => status: optional_message,
     6 => gas_used: optional_message,
-    8 => gas_object: optional_message,
 });
 
 impl TransactionEffects {
@@ -198,17 +196,6 @@ proto_decode!(GasCostSummary {
     2 => storage_cost: optional_varint_u64,
     3 => storage_rebate: optional_varint_u64,
     4 => non_refundable_storage_fee: optional_varint_u64,
-});
-
-#[derive(Clone, Debug, Default)]
-pub struct ChangedObject {
-    pub input_owner: Option<Owner>,
-    pub output_owner: Option<Owner>,
-}
-
-proto_decode!(ChangedObject {
-    5 => input_owner: optional_message,
-    9 => output_owner: optional_message,
 });
 
 #[derive(Clone, Debug, Default)]

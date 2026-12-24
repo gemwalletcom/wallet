@@ -5,7 +5,7 @@ use serde_json::Value;
 use serde_serializers::deserialize_bigint_from_str;
 
 use crate::models::transaction::{STATUS_FAILURE, STATUS_SUCCESS};
-use crate::models::{BalanceChange, Digest, Effect, Event, GasObject, GasUsed, Owner, OwnerObject, Status};
+use crate::models::{BalanceChange, Digest, Effect, Event, GasUsed, Owner, Status};
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct GraphqlTransaction {
@@ -34,18 +34,7 @@ enum GraphqlExecutionStatus {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct GraphqlGasEffects {
-    gas_object: Option<GraphqlGasObject>,
     gas_summary: GraphqlGasSummary,
-}
-
-#[derive(Debug, Deserialize)]
-struct GraphqlGasObject {
-    owner: GraphqlOwner,
-}
-
-#[derive(Debug, Deserialize)]
-struct GraphqlOwner {
-    address: GraphqlAddress,
 }
 
 #[derive(Debug, Deserialize)]
@@ -144,16 +133,6 @@ pub(crate) fn map_graphql_transaction(transaction: GraphqlTransaction) -> Digest
                 non_refundable_storage_fee: BigUint::from(gas_summary.non_refundable_storage_fee),
             },
             status: Status { status: status.to_string() },
-            gas_object: GasObject {
-                owner: Owner::OwnerObject(OwnerObject {
-                    address_owner: transaction
-                        .effects
-                        .gas_effects
-                        .gas_object
-                        .map(|gas_object| gas_object.owner.address.address)
-                        .or(transaction.sender.as_ref().map(|sender| sender.address.clone())),
-                }),
-            },
         },
         sender: transaction.sender.map(|sender| sender.address),
         move_call_packages: Vec::new(),
@@ -164,5 +143,5 @@ pub(crate) fn map_graphql_transaction(transaction: GraphqlTransaction) -> Digest
 }
 
 fn address_owner(address: String) -> Owner {
-    Owner::OwnerObject(OwnerObject { address_owner: Some(address) })
+    Owner { address_owner: Some(address) }
 }

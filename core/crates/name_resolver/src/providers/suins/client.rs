@@ -22,7 +22,7 @@ impl SuinsClient {
         let request = LookupNameRequest { name: Some(name.to_string()) };
         match self.transport.unary(&self.url, LOOKUP_NAME_PATH, encode_grpc_message(&request)).await {
             Ok(response) => Ok(Some(decode_grpc_message(&response)?)),
-            Err(error) if error.downcast_ref::<GrpcStatusError>().is_some_and(GrpcStatusError::is_not_found) => Ok(None),
+            Err(error) if GrpcStatusError::is_not_found(&*error) => Ok(None),
             Err(error) => Err(error),
         }
     }

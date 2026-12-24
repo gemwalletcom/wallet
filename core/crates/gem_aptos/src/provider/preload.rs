@@ -9,7 +9,7 @@ use signer::ED25519_PUBLIC_KEY_LENGTH;
 
 use super::preload_mapper::{map_account_creation_fee, map_simulated_transaction, map_transaction_fee, map_transaction_preload};
 use crate::models::{GasEstimate, SimulationSignature, TransactionPayload, TransactionSignature};
-use crate::provider::payload_builder::{build_delegation_pool_payload_data, build_swap_transaction_payload};
+use crate::provider::payload_builder::build_delegation_pool_payload_data;
 use crate::rpc::client::AptosClient;
 use crate::signer::{build_delegation_pool_transaction_payload, build_token_transfer_transaction_payload, build_transfer_transaction_payload};
 use crate::{DEFAULT_MAX_GAS_AMOUNT, DEFAULT_SWAP_MAX_GAS_AMOUNT, GAS_LIMIT_MULTIPLIER, SIMULATION_TRANSFER_AMOUNT};
@@ -65,10 +65,10 @@ impl<C: Client> AptosClient<C> {
 
                 self.simulate_gas(input, payload.into()).await
             }
-            TransactionInputType::Swap { from_asset: asset, swap_data, .. } => match &swap_data.data.gas_limit {
+            TransactionInputType::Swap { swap_data, .. } => match &swap_data.data.gas_limit {
                 Some(gas_limit) => Ok(GasEstimate::UpperBound(gas_limit.parse::<u64>().map_err(|_| "Invalid Aptos gas limit")?)),
                 None => {
-                    let payload = build_swap_transaction_payload(&asset.id.token_id, &swap_data.data)?;
+                    let payload = serde_json::from_str(&swap_data.data.data)?;
                     Ok(self.simulate_gas(input, payload).await.unwrap_or(GasEstimate::UpperBound(DEFAULT_SWAP_MAX_GAS_AMOUNT)))
                 }
             },

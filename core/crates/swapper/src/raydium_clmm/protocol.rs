@@ -2,7 +2,7 @@ use gem_solana::{Instruction, Pubkey, anchor::AnchorAccount, instructions::progr
 
 use super::{
     dynamic_fee::DynamicFee,
-    pool::{AmmConfig, PoolState},
+    pool::{AmmConfig, PoolState, SWAP_TICK_ARRAYS, TWO_HOP_TICK_ARRAYS},
     swap::{swap_router_base_in_instruction, swap_v2_instruction},
     tick_array::{TickArray, swap_ticks},
 };
@@ -42,8 +42,7 @@ impl DexProtocol for RaydiumClmm {
     }
 
     fn quote_accounts(&self, address: &Pubkey, pool: &PoolState, input_mint: &Pubkey) -> Result<Vec<QuoteAccount>, SwapperError> {
-        let tick_arrays = TickArray::addresses(address, pool.swap_tick_arrays(pool.is_a_to_b(input_mint)?)?.starts())?;
-        Ok([vec![pool.amm_config], tick_arrays].concat().into_iter().map(|address| QuoteAccount::Owned { address, owner: Self::PROGRAM_ID }).collect())
+        quote_accounts(address, pool, input_mint, SWAP_TICK_ARRAYS)
     }
 
     fn quote(&self, address: &Pubkey, pool: &PoolState, input_mint: &Pubkey, amount_in: u64, accounts: &[Option<Vec<u8>>], clock: &Clock) -> Result<u64, SwapperError> {
@@ -72,9 +71,19 @@ impl NativeTwoHop<PoolState> for RaydiumClmm {
         pool.liquidity
     }
 
+    fn two_hop_quote_accounts(&self, address: &Pubkey, pool: &PoolState, input_mint: &Pubkey) -> Result<Vec<QuoteAccount>, SwapperError> {
+        quote_accounts(address, pool, input_mint, TWO_HOP_TICK_ARRAYS)
+    }
+
     fn two_hop_swap_instruction(&self, first: &(Pubkey, PoolState), second: &(Pubkey, PoolState), swap: &PoolSwap, intermediate: &SwapToken) -> Result<Instruction, SwapperError> {
         swap_router_base_in_instruction(first, second, swap, intermediate)
     }
+}
+
+fn quote_accounts(address: &Pubkey, pool: &PoolState, input_mint: &Pubkey, tick_arrays: usize) -> Result<Vec<QuoteAccount>, SwapperError> {
+    let tick_arrays = TickArray::addresses(address, pool.swap_tick_arrays(pool.is_a_to_b(input_mint)?, tick_arrays)?.starts())?;
+    let owner = RaydiumClmm::PROGRAM_ID;
+    Ok([vec![pool.amm_config], tick_arrays].concat().into_iter().map(|address| QuoteAccount::Owned { address, owner }).collect())
 }
 
 #[cfg(all(test, feature = "swap_integration_tests"))]

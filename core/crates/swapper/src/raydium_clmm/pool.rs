@@ -7,7 +7,8 @@ use crate::{SwapperError, clmm::ClmmSwap, solana_dex::DexPool};
 const AMM_CONFIG_INDEXES: [u16; 8] = [4, 1, 19, 10, 5, 3, 8, 15];
 pub(super) const TICK_ARRAY_SIZE: i32 = 60;
 const TICK_ARRAY_BITMAP_SIZE: i32 = 512;
-const SWAP_TICK_ARRAYS: usize = 3;
+pub(super) const SWAP_TICK_ARRAYS: usize = 3;
+pub(super) const TWO_HOP_TICK_ARRAYS: usize = 2;
 const SWAP_DISABLED: u8 = 1 << 4;
 const DYNAMIC_FEE_INFO_LEN: usize = 80;
 
@@ -169,24 +170,41 @@ impl PoolState {
         TICK_ARRAY_SIZE * i32::from(self.tick_spacing)
     }
 
-    pub(super) fn swap_tick_arrays(&self, zero_for_one: bool) -> Result<SwapTickArrays, SwapperError> {
+    pub(super) fn swap_tick_arrays(&self, zero_for_one: bool, count: usize) -> Result<SwapTickArrays, SwapperError> {
         let ticks_in_array = self.ticks_in_array();
         let current_array = self.tick_current.div_euclid(ticks_in_array);
         let current = current_array + TICK_ARRAY_BITMAP_SIZE;
         if !(0..2 * TICK_ARRAY_BITMAP_SIZE).contains(&current) {
             let direction = if zero_for_one { -1 } else { 1 };
-            return Ok(SwapTickArrays::Consecutive((0..SWAP_TICK_ARRAYS as i32).map(|offset| (current_array + offset * direction) * ticks_in_array).collect()));
+            return Ok(SwapTickArrays::Consecutive((0..).take(count).map(|offset| (current_array + offset * direction) * ticks_in_array).collect()));
         }
-        let initialized = |position: &i32| self.is_tick_array_initialized(*position);
-        let positions = if zero_for_one {
-            (0..=current).rev().filter(initialized).take(SWAP_TICK_ARRAYS).collect::<Vec<_>>()
+        let starts = if zero_for_one {
+            self.initialized_tick_arrays((0..=current).rev(), count)
         } else {
-            (current..2 * TICK_ARRAY_BITMAP_SIZE).filter(initialized).take(SWAP_TICK_ARRAYS).collect()
+            self.initialized_tick_arrays(current..2 * TICK_ARRAY_BITMAP_SIZE, count)
         };
-        if positions.is_empty() {
+        if starts.is_empty() {
             return Err(SwapperError::NoQuoteAvailable);
         }
-        Ok(SwapTickArrays::Initialized(positions.into_iter().map(|position| (position - TICK_ARRAY_BITMAP_SIZE) * ticks_in_array).collect()))
+        Ok(SwapTickArrays::Initialized(starts))
+    }
+
+    pub(super) fn previous_tick_array(&self, zero_for_one: bool) -> Option<i32> {
+        let current = self.tick_current.div_euclid(self.ticks_in_array()) + TICK_ARRAY_BITMAP_SIZE;
+        let starts = if zero_for_one {
+            self.initialized_tick_arrays(current + 1..2 * TICK_ARRAY_BITMAP_SIZE, 1)
+        } else {
+            self.initialized_tick_arrays((0..current).rev(), 1)
+        };
+        starts.first().copied()
+    }
+
+    fn initialized_tick_arrays(&self, positions: impl Iterator<Item = i32>, count: usize) -> Vec<i32> {
+        positions
+            .filter(|position| self.is_tick_array_initialized(*position))
+            .take(count)
+            .map(|position| (position - TICK_ARRAY_BITMAP_SIZE) * self.ticks_in_array())
+            .collect()
     }
 
     pub fn bitmap_extension_address(address: &Pubkey) -> Result<Pubkey, SwapperError> {
@@ -223,9 +241,33 @@ mod tests {
         let ticks_in_array = extension.ticks_in_array();
         let current = extension.tick_current.div_euclid(ticks_in_array) * ticks_in_array;
 
-        assert_eq!(limit_orders.swap_tick_arrays(true).unwrap(), SwapTickArrays::Initialized(vec![0, -60, -120]));
-        assert_eq!(extension.swap_tick_arrays(false).unwrap(), SwapTickArrays::Consecutive(vec![current, current + ticks_in_array, current + 2 * ticks_in_array]));
-        assert_eq!(extension.swap_tick_arrays(true).unwrap(), SwapTickArrays::Consecutive(vec![current, current - ticks_in_array, current - 2 * ticks_in_array]));
+        assert_eq!(limit_orders.swap_tick_arrays(true, 3).unwrap(), SwapTickArrays::Initialized(vec![0, -60, -120]));
+        assert_eq!(limit_orders.swap_tick_arrays(true, 2).unwrap(), SwapTickArrays::Initialized(vec![0, -60]));
+        assert_eq!(
+            extension.swap_tick_arrays(false, 3).unwrap(),
+            SwapTickArrays::Consecutive(vec![current, current + ticks_in_array, current + 2 * ticks_in_array])
+        );
+        assert_eq!(extension.swap_tick_arrays(true, 3).unwrap(), SwapTickArrays::Consecutive(vec![current, current - ticks_in_array, current - 2 * ticks_in_array]));
+    }
+
+    #[test]
+    fn test_previous_tick_array() {
+        let pool = mock_pool_snapshot(TEST_LIMIT_ORDER_POOL).pool;
+        let sparse = |tick_current: i32| PoolState {
+            tick_current,
+            tick_array_bitmap: std::array::from_fn(|index| if index == 0 { 0b11011 } else { 0 }),
+            ..pool.clone()
+        };
+        let start = |position: i32| (position - TICK_ARRAY_BITMAP_SIZE) * pool.ticks_in_array();
+        let in_empty_array = sparse(start(2));
+        let in_array_below = sparse(start(2) - 1);
+
+        assert_eq!(in_empty_array.swap_tick_arrays(false, 3).unwrap(), SwapTickArrays::Initialized(vec![start(3), start(4)]));
+        assert_eq!(in_empty_array.previous_tick_array(false), Some(start(1)));
+        assert_eq!(in_array_below.swap_tick_arrays(false, 3).unwrap().starts()[0], start(1));
+        assert_eq!(in_empty_array.previous_tick_array(true), Some(start(3)));
+        assert_eq!(sparse(start(0)).previous_tick_array(false), None);
+        assert_eq!(sparse(start(4)).previous_tick_array(true), None);
     }
 
     #[test]

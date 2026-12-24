@@ -27,7 +27,19 @@ impl PriceAlertClient {
     }
 
     pub async fn add_price_alerts(&self, device_id: &str, price_alerts: PriceAlerts) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        Ok(self.repository.add_price_alerts(device_id.to_string(), price_alerts).await?)
+        let added = self.repository.add_price_alerts(device_id.to_string(), price_alerts.clone()).await?;
+        for alert in &price_alerts {
+            let alert_type = alert.notification_type();
+            info_with_fields!(
+                "price alert enabled",
+                chain = alert.asset_id.chain.as_ref(),
+                asset_id = alert.asset_id.to_string(),
+                alert_type = alert_type.as_ref(),
+                currency = alert.currency.as_ref(),
+                target = alert.price_percent_change.or(alert.price).unwrap_or_default()
+            );
+        }
+        Ok(added)
     }
 
     pub async fn delete_price_alerts(&self, device_id: &str, price_alerts: PriceAlerts) -> Result<usize, Box<dyn Error + Send + Sync>> {
@@ -74,6 +86,19 @@ impl PriceAlertClient {
                 PriceAlertType::PriceChangesDown | PriceAlertType::PricePercentChangeDown => localizer.price_alert_down(&asset_name, &current_price, &change),
                 PriceAlertType::AllTimeHigh => localizer.price_alert_all_time_high(&alert.asset.name, &current_price),
             };
+
+            let alert_type = alert.price_alert.notification_type();
+            info_with_fields!(
+                "price alert sent",
+                chain = alert.asset.id.chain.as_ref(),
+                asset_id = alert.asset.id.to_string(),
+                alert_type = alert_type.as_ref(),
+                trigger = alert.alert_type.as_ref(),
+                currency = alert.currency.as_ref(),
+                target = alert.target.unwrap_or_default(),
+                price = alert.price.price,
+                change = alert.price.price_change_percentage_24h
+            );
 
             let data = PushNotification::new_price_alert(alert.asset.id.clone());
 
