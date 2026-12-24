@@ -172,7 +172,7 @@ impl Chain {
     }
 
     pub fn deprecated() -> Vec<Self> {
-        vec![Self::Blast]
+        vec![Self::Blast, Self::Abstract]
     }
 
     pub fn is_deprecated(&self) -> bool {
@@ -227,6 +227,7 @@ mod tests {
     fn test_deprecated_chains_leave_all() {
         assert!(Chain::deprecated().iter().all(|chain| !Chain::all().contains(chain)));
         assert_eq!("blast".parse::<Chain>().unwrap(), Chain::Blast);
+        assert_eq!("abstract".parse::<Chain>().unwrap(), Chain::Abstract);
         assert!(Chain::all().contains(&Chain::SeiEvm));
     }
 

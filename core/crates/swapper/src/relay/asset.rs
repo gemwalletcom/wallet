@@ -73,7 +73,6 @@ pub static SUPPORTED_CHAINS: LazyLock<Vec<SwapperChainAsset>> = LazyLock::new(||
         SwapperChainAsset::Assets(Chain::Berachain, vec![]),
         SwapperChainAsset::Assets(Chain::Manta, vec![]),
         SwapperChainAsset::Assets(Chain::Sonic, vec![SONIC_USDC_ASSET_ID.clone()]),
-        SwapperChainAsset::Assets(Chain::Abstract, vec![]),
         SwapperChainAsset::Assets(Chain::Celo, vec![CELO_USDT_ASSET_ID.clone(), CELO_USDC_ASSET_ID.clone()]),
         SwapperChainAsset::Assets(Chain::Stable, vec![]),
         SwapperChainAsset::Assets(Chain::Robinhood, vec![ROBINHOOD_USDG_ASSET_ID.clone()]),
