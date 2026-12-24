@@ -14,8 +14,20 @@ appId: ${APP_ID}
 - waitForAnimationToEnd
 - tapOn:
     id: "bitcoin"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: "BackButton"
+- waitForAnimationToEnd
 - tapOn:
-    id: "main_action"
+    id: "confirm_action"
 - extendedWaitUntil:
     notVisible:
       id: "transaction"

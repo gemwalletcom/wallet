@@ -131,7 +131,8 @@ A stablecoin is one on the official list, USDT, USDC, USDS, USDe, USD1, USDG and
 | A refresh while Details is open | Details shows its loading indicator until the new quote, or the error if the refresh fails | it matches You Receive |
 | The amount, an asset or the slippage changes | You Receive clears | |
 | An answer arrives for an amount or pair the user has already changed | it is thrown away | |
-| The user picks another provider | the choice survives refreshes, and a better quote does not replace it | the user's choice wins |
+| The user picks another provider in Details | Details shows its quote, and Done swaps with it; Close keeps the provider before | [Sheets](../PRODUCT.md#sheets) work the same everywhere |
+| The user has picked a provider | the choice survives refreshes, and a better quote does not replace it | the user's choice wins |
 | The user picked a provider and changes the amount, and other providers answer first | You Receive keeps its spinner until the picked provider answers; if it has no quote, the best one shows | Swap never offers another provider's quote in place of the picked one |
 | Preparing the chosen quote fails after Swap is tapped | an error alert with the provider's message; the quote, Details and Swap stay, so tapping Swap prepares it again, and the next refresh replaces the quote | the quote itself succeeded; Try Again is only for a failed quote, and a failure caused by the quote's age does not repeat |
 
@@ -145,7 +146,7 @@ A stablecoin is one on the official list, USDT, USDC, USDS, USDe, USD1, USDG and
 | The High Price Impact confirmation is open when the quote refreshes | Confirm trades only the quote the warning named; if another quote took its place, nothing is traded and the new quote shows | the user never trades a quote they were not warned about |
 | A chosen Slippage is `3%` or more | a warning | |
 | Slippage is Auto, including Solana's `3%` | no warning | |
-| The user changes Slippage | the choice is kept for later swaps | |
+| The user changes Slippage and taps Done | the choice is kept for later swaps; Close drops it | |
 | Slippage is Auto and the provider is OKX or Chainflip | Minimum Receive uses the most OKX may take, and the slippage Chainflip recommends | the minimum shown is one the trade keeps |
 | The user picks a Slippage and the provider is Chainflip | the swap uses that slippage, not Chainflip's recommendation | the chosen limit is the one enforced |
 | A THORChain swap's price moves past the Slippage | the part that would pay less than Minimum Receive is refunded and the rest is delivered; if the first part misses, all of it is refunded | THORChain splits a swap into parts and checks each one against Minimum Receive |

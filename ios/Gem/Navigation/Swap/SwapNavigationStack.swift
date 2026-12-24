@@ -29,7 +29,7 @@ struct SwapNavigationStack: View {
                     onSwap: { navigationPath.append(ConfirmTransferInput(data: $0)) },
                 ),
             )
-            .toolbarDismissItem(type: .close, placement: .topBarLeading)
+            .toolbarDismissItem()
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(keyedBy: ConfirmTransferInput.self) { input in
                 ConfirmTransferDestination(wallet: wallet, data: input.data, onComplete: onComplete)

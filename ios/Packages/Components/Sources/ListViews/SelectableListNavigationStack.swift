@@ -7,68 +7,42 @@ public protocol SelectableListNavigationAdoptable {
     var title: String { get }
 }
 
-public struct SelectableListNavigationStack<ViewModel: SelectableListAdoptable & SelectableListNavigationAdoptable, Content: View, TrailingRows: View>: View {
-    public typealias ListContent = (ViewModel.Item) -> Content
-    public typealias FinishSelection = ([ViewModel.Item]) -> Void
+public struct SelectableListNavigationStack<ViewModel: SelectableListAdoptable & SelectableListNavigationAdoptable, Content: View>: View {
+    public typealias ListContent = (_ item: ViewModel.Item, _ isSelected: Bool) -> Content
+    public typealias Confirm = ([ViewModel.Item]) -> Void
 
-    @Environment(\.dismiss) private var dismiss
+    @State private var model: ViewModel
 
-    @State private var ownModel: ViewModel
-    private let liveModel: Binding<ViewModel>?
-
-    private let onFinishSelection: FinishSelection?
+    private let onConfirm: Confirm
     private let listContent: ListContent
-    private let trailingRows: () -> TrailingRows
 
     public init(
-        model: Binding<ViewModel>,
-        onFinishSelection: FinishSelection?,
+        model: ViewModel,
+        onConfirm: @escaping Confirm,
         listContent: @escaping ListContent,
-        @ViewBuilder trailingRows: @escaping () -> TrailingRows,
     ) {
-        _ownModel = State(initialValue: model.wrappedValue)
-        liveModel = model
-        self.onFinishSelection = onFinishSelection
+        _model = State(initialValue: model)
+        self.onConfirm = onConfirm
         self.listContent = listContent
-        self.trailingRows = trailingRows
-    }
-
-    private var model: Binding<ViewModel> {
-        liveModel ?? $ownModel
     }
 
     public var body: some View {
         NavigationStack {
             SelectableListView(
-                model: model,
-                onFinishSelection: onFinishSelection,
-                listContent: listContent,
-                trailingRows: trailingRows,
+                model: $model,
+                listContent: { listContent($0, model.selectedItems.contains($0)) },
             )
             .padding(.bottom, .scene.bottom)
             .contentMargins([.top], .medium, for: .scrollContent)
-            .navigationTitle(model.wrappedValue.title)
+            .navigationTitle(model.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("", systemImage: SystemImage.xmark, action: { dismiss() })
+                ToolbarDismissItem()
+                ToolbarConfirmItem(isEnabled: !model.selectedItems.isEmpty) {
+                    onConfirm(Array(model.selectedItems))
                 }
             }
         }
         .sheetPresentation(.forCurrentDeviceSize(expandable: true))
-    }
-}
-
-public extension SelectableListNavigationStack where TrailingRows == EmptyView {
-    init(
-        model: ViewModel,
-        onFinishSelection: FinishSelection?,
-        listContent: @escaping ListContent,
-    ) {
-        _ownModel = State(initialValue: model)
-        liveModel = nil
-        self.onFinishSelection = onFinishSelection
-        self.listContent = listContent
-        trailingRows = { EmptyView() }
     }
 }

@@ -11,7 +11,6 @@ import com.gemwallet.android.ext.toPrimitives
 import com.gemwallet.android.ext.transactions
 import com.gemwallet.android.ui.components.list_item.DaySectionedList
 import com.gemwallet.android.ui.components.list_item.sectionedByDay
-import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.WalletId
 import com.wallet.core.primitives.WalletType
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,7 +35,6 @@ import uniffi.gemstone.GemListPhase
 import uniffi.gemstone.GemListWindow
 import uniffi.gemstone.GemLoadState
 import uniffi.gemstone.GemRefreshKind
-import uniffi.gemstone.GemTransactionFilter
 import uniffi.gemstone.GemTransactionRow
 import uniffi.gemstone.GemTransactionsFilterSession
 import uniffi.gemstone.GemTransactionsFilterView
@@ -145,24 +143,14 @@ class TransactionsViewModel @Inject constructor(
 
     private fun phase(state: GemLoadState, rows: DaySectionedList<GemTransactionRow>?, view: GemTransactionsFilterView): GemListPhase? = rows?.let { listPhase(state, it.items.isNotEmpty(), view.emptyState) }
 
-    fun setChainsFilter(chains: List<Chain>) {
-        updateFilter { it.onChains(chains.map { chain -> chain.string }) }
+    fun setFilter(filter: GemTransactionsFilterSession) {
+        list.update { current -> if (filter == current.session) current else ActivityList(filter) }
     }
 
-    fun setTypesFilter(types: List<GemTransactionFilter>) {
-        updateFilter { it.onTypes(types) }
-    }
-
-    fun clearFilters() {
-        updateFilter { it.onClear() }
-    }
+    fun clearFilters() = setFilter(filter.value.onClear())
 
     fun onEndReached() {
         list.update { it.copy(window = it.window.onEndReached(transactions.value?.items.orEmpty().size)) }
-    }
-
-    private fun updateFilter(change: (GemTransactionsFilterSession) -> GemTransactionsFilterSession) {
-        list.update { current -> change(current.session).takeIf { it != current.session }?.let(::ActivityList) ?: current }
     }
 }
 

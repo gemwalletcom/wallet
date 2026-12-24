@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import uniffi.gemstone.GemConfirmation
+import uniffi.gemstone.GemNetworkFeeChange
 import uniffi.gemstone.GemRecipient
 import uniffi.gemstone.TransactionInputType
 import java.math.BigInteger
@@ -46,8 +47,8 @@ class ConfirmTransferViewModelFeeAssetTest {
         val viewModel = viewModel()
         advanceUntilIdle()
 
-        every { confirmation.changeFeeAsset(usdt.id.toIdentifier()) } returns true
-        viewModel.changeFeeAsset(usdt.id)
+        every { confirmation.changeFee(GemNetworkFeeChange(feeAssetId = usdt.id.toIdentifier())) } returns true
+        viewModel.changeFee(GemNetworkFeeChange(feeAssetId = usdt.id.toIdentifier()))
         advanceUntilIdle()
 
         coVerify(exactly = 2) { confirmation.load() }
@@ -58,8 +59,8 @@ class ConfirmTransferViewModelFeeAssetTest {
         val viewModel = viewModel()
         advanceUntilIdle()
 
-        every { confirmation.changeFeeAsset(ethereum.id.toIdentifier()) } returns false
-        viewModel.changeFeeAsset(ethereum.id)
+        every { confirmation.changeFee(GemNetworkFeeChange(feeAssetId = ethereum.id.toIdentifier())) } returns false
+        viewModel.changeFee(GemNetworkFeeChange(feeAssetId = ethereum.id.toIdentifier()))
         advanceUntilIdle()
 
         coVerify(exactly = 1) { confirmation.load() }

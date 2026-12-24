@@ -18,17 +18,19 @@ import Store
 @MainActor
 public final class TransactionsFilterSceneViewModel {
     private var session: GemTransactionsFilterSession
+    private var draft: GemTransactionsFilterSession
     private var window: GemListWindow = .transactions
     public private(set) var viewState: GemTransactionsFilterView
 
     public let query: ObservableQuery<MappedQuery<TransactionsQuery, [ListSection<GemTransactionRow>]>>
 
-    var isPresentingSheet: TransactionsFilterSheetType?
+    var isPresentingPage: TransactionsFilterPage?
 
     public init(wallet: Wallet, chains: [Chain], type: TransactionsQueryType) {
         let session = newTransactionsFilterSession(chains: chains.map(\.rawValue), walletType: wallet.type.toGem())
         let viewState = session.viewState()
         self.session = session
+        draft = session
         self.viewState = viewState
 
         let request = TransactionsQuery(
@@ -40,14 +42,25 @@ public final class TransactionsFilterSceneViewModel {
         query = ObservableQuery(MappedQuery(request, transform: transactionListSections), initialValue: [])
     }
 
-    public func onFinishChainsSelection(_ value: SelectionResult<Chain>) -> Bool {
-        update(session.onChains(chains: value.items.map(\.rawValue)))
-        return value.isConfirmed
+    func onOpen() {
+        draft = session
+        isPresentingPage = nil
     }
 
-    public func onFinishTypesSelection(_ value: SelectionResult<GemTransactionFilter>) -> Bool {
-        update(session.onTypes(types: value.items))
-        return value.isConfirmed
+    func onSelectChains(_ chains: [Chain]) {
+        draft = draft.onChains(chains: chains.map(\.rawValue))
+    }
+
+    func onSelectTypes(_ types: [GemTransactionFilter]) {
+        draft = draft.onTypes(types: types)
+    }
+
+    func onClearDraft() {
+        draft = draft.onClear()
+    }
+
+    func onConfirm() {
+        update(draft)
     }
 
     public func onClear() {
@@ -63,39 +76,31 @@ public final class TransactionsFilterSceneViewModel {
         viewState.isFiltered
     }
 
-    public var title: String {
+    var draftState: GemTransactionsFilterView {
+        draft.viewState()
+    }
+
+    var title: String {
         Localized.Filter.title
     }
 
-    public var clear: String {
+    var clear: String {
         Localized.Filter.clear
     }
 
-    public var done: String {
-        Localized.Common.done
-    }
-
-    public var chainsTypeModel: ChainsFilterTypeViewModel {
-        ChainsFilterTypeViewModel(summary: viewState.chainsSummary)
-    }
-
-    public var typesTypeModel: TransactionsFilterTypeViewModel {
-        TransactionsFilterTypeViewModel(summary: viewState.typesSummary)
-    }
-
-    public var networksModel: SelectableListViewModel<Chain> {
+    var networksModel: SelectableListViewModel<Chain> {
         SelectableListViewModel(
-            networks: .data(.plain(session.chains.map { Chain(core: $0) })),
-            selectedItems: session.selectedChains.map { Chain(core: $0) },
+            networks: .data(.plain(draft.chains.map { Chain(core: $0) })),
+            selectedItems: draft.selectedChains.map { Chain(core: $0) },
             selectionType: .multiSelection,
         )
     }
 
-    public var typesModel: SelectableListViewModel<GemTransactionFilter> {
+    var typesModel: SelectableListViewModel<GemTransactionFilter> {
         SelectableListViewModel(
             title: Localized.Filter.types,
             state: .data(.plain(viewState.types)),
-            selectedItems: session.selectedTypes,
+            selectedItems: draft.selectedTypes,
             selectionType: .multiSelection,
         )
     }
@@ -105,11 +110,11 @@ public final class TransactionsFilterSceneViewModel {
 
 extension TransactionsFilterSceneViewModel {
     func onSelectChainsFilter() {
-        isPresentingSheet = .chains
+        isPresentingPage = .chains
     }
 
     func onSelectTypesFilter() {
-        isPresentingSheet = .types
+        isPresentingPage = .types
     }
 }
 

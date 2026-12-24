@@ -9,14 +9,14 @@ public struct InputAccessoryView<Item: SuggestionViewable>: View {
     private let suggestions: [Item]
     private let onSelect: (Item) -> Void
     private let onDone: () -> Void
-    private let button: StateButton
+    private let button: StateButton?
 
     public init(
         isEditing: Bool,
         suggestions: [Item],
         onSelect: @escaping (Item) -> Void,
         onDone: @escaping () -> Void,
-        button: StateButton,
+        button: StateButton?,
     ) {
         self.isEditing = isEditing
         self.suggestions = suggestions
@@ -33,7 +33,7 @@ public struct InputAccessoryView<Item: SuggestionViewable>: View {
                 onDone: onDone,
             )
             .padding(.small)
-        } else {
+        } else if let button {
             button
                 .frame(maxWidth: Spacing.scene.button.maxWidth)
                 .padding(.bottom, Spacing.scene.bottom)

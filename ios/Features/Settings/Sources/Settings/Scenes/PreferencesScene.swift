@@ -32,25 +32,29 @@ public struct PreferencesScene: View {
                 WheelPickerSheet(
                     title: model.leverageTitle,
                     options: model.leverageOptions,
-                    selection: $model.perpetualLeverage,
+                    selection: model.perpetualLeverage,
+                    onConfirm: { model.perpetualLeverage = $0 },
                 )
             case .marginType:
                 WheelPickerSheet(
                     title: model.marginTypeTitle,
                     options: model.marginTypeOptions,
-                    selection: $model.perpetualMarginType,
+                    selection: model.perpetualMarginType,
+                    onConfirm: { model.perpetualMarginType = $0 },
                 )
             case .takeProfit:
                 WheelPickerSheet(
                     title: model.takeProfitTitle,
                     options: model.takeProfitOptions,
-                    selection: $model.perpetualTakeProfit,
+                    selection: model.perpetualTakeProfit,
+                    onConfirm: { model.perpetualTakeProfit = $0 },
                 )
             case .stopLoss:
                 WheelPickerSheet(
                     title: model.stopLossTitle,
                     options: model.stopLossOptions,
-                    selection: $model.perpetualStopLoss,
+                    selection: model.perpetualStopLoss,
+                    onConfirm: { model.perpetualStopLoss = $0 },
                 )
             }
         }

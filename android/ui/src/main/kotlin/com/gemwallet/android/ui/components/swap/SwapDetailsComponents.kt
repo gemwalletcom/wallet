@@ -97,9 +97,11 @@ fun SwapDetailsBottomSheet(
     pendingProviders: List<GemProviderLoadingRow> = emptyList(),
     isProviderSelectable: Boolean = false,
     onProviderSelect: ((SwapProvider) -> Unit)? = null,
+    onConfirm: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val (page, onPage) = rememberSaveable(isVisible) { mutableStateOf(SwapDetailsPage.Details) }
+    val allowsSelection = isProviderSelectable && onProviderSelect != null
     val onSelect: (GemProviderKind) -> Unit = { kind ->
         if (kind is GemProviderKind.Swap) onProviderSelect?.invoke(kind.provider)
         onPage(SwapDetailsPage.Details)
@@ -111,6 +113,7 @@ fun SwapDetailsBottomSheet(
         expansion = expansion,
         title = { stringResource(if (details == null || page == SwapDetailsPage.Providers) R.string.buy_providers_title else R.string.common_details) },
         onBack = { onPage(SwapDetailsPage.Details) }.takeIf { page == SwapDetailsPage.Providers },
+        onConfirm = onConfirm.takeIf { allowsSelection && page == SwapDetailsPage.Details },
     ) { (quotesState, details) ->
         when (quotesState) {
             GemSwapQuotesState.Loading -> Box(modifier = Modifier.fillMaxWidth()) {
@@ -135,7 +138,7 @@ fun SwapDetailsBottomSheet(
             } else {
                 SwapDetailsList(
                     details = details,
-                    onProviders = { onPage(SwapDetailsPage.Providers) }.takeIf { isProviderSelectable && onProviderSelect != null },
+                    onProviders = { onPage(SwapDetailsPage.Providers) }.takeIf { allowsSelection },
                 )
             }
         }

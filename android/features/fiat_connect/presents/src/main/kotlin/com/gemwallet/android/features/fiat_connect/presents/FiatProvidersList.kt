@@ -14,7 +14,7 @@ fun FiatProvidersList(isShow: MutableState<Boolean>, providers: List<GemProvider
     val openedProviders = remember(isShow.value) { providers.takeIf { isShow.value } }
     ProvidersBottomSheet(
         providers = openedProviders,
-        onSelect = { kind ->
+        onConfirm = { kind ->
             if (kind is GemProviderKind.Fiat) {
                 onProviderSelect(kind.provider.toPrimitives())
                 isShow.value = false

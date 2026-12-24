@@ -48,7 +48,7 @@ struct AddNodeScene: View {
         .frame(maxWidth: .infinity)
         .navigationTitle(model.title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarDismissItem(type: .close, placement: .topBarLeading)
+        .toolbarDismissItem()
         .sheet(isPresented: $model.isPresentingScanner) {
             QRScannerNavigationStack(scanType: .url, action: onHandleScan(_:))
         }

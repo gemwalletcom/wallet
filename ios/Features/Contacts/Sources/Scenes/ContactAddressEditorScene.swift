@@ -31,11 +31,7 @@ struct ContactAddressEditorScene: View {
             }
         }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button("", systemImage: SystemImage.checkmark, action: onComplete)
-                    .disabled(model.buttonState == .disabled)
-                    .accessibilityIdentifier("save_address")
-            }
+            ToolbarConfirmItem(isEnabled: model.buttonState != .disabled, identifier: "save_address", action: onComplete)
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
