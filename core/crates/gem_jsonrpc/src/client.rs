@@ -2,7 +2,6 @@ use crate::types::{ERROR_CLIENT_ERROR, ERROR_INTERNAL_ERROR, JsonRpcError, JsonR
 use gem_client::{Client, ClientError, ClientExt};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use std::iter::repeat_with;
 use std::time::SystemTime;
 
 #[derive(Clone, Debug)]
@@ -78,14 +77,6 @@ impl<C: Client + Clone> JsonRpcClient<C> {
         }
 
         Ok(JsonRpcResults(results))
-    }
-
-    pub async fn request_each<U: DeserializeOwned + Send, T: ToJsonRpcRequest>(&self, requests: Vec<T>) -> Vec<Result<U, JsonRpcError>> {
-        let count = requests.len();
-        match self.requests(requests).await {
-            Ok(results) => results.into_iter().map(JsonRpcResult::take).collect(),
-            Err(error) => repeat_with(|| Err(error.clone())).take(count).collect(),
-        }
     }
 
     async fn send_request<T, E>(&self, request: &JsonRpcRequest) -> Result<JsonRpcResult<T, E>, E>
@@ -179,24 +170,6 @@ mod tests {
                 }
             }
         }
-    }
-
-    #[tokio::test]
-    async fn test_request_each() {
-        let client = JsonRpcClient::new(MockClient::new().with_post(|_, body| {
-            let requests: Vec<Value> = serde_json::from_slice(body).unwrap();
-            if requests.len() > 2 {
-                return Err(ClientError::Timeout);
-            }
-            Ok(br#"[{"id":2,"error":{"code":-32000,"message":"Unavailable"}},{"id":1,"result":"a"}]"#.to_vec())
-        }));
-        let messages = |results: Vec<Result<String, JsonRpcError>>| results.into_iter().map(|result| result.map_err(|error| error.message)).collect::<Vec<_>>();
-
-        let answered = client.request_each(vec![Method("a"), Method("b")]).await;
-        assert_eq!(messages(answered), vec![Ok("a".to_string()), Err("Unavailable".to_string())]);
-
-        let failed = client.request_each(vec![Method("a"), Method("b"), Method("c")]).await;
-        assert_eq!(messages(failed), vec![Err("Timeout error".to_string()); 3]);
     }
 
     #[test]

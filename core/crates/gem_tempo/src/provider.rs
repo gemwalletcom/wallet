@@ -2,8 +2,8 @@ use std::error::Error;
 
 use async_trait::async_trait;
 use chain_traits::{
-    BlockTransactionsResult, ChainAccount, ChainAddressStatus, ChainBalances, ChainBlockTransactions, ChainPerpetual, ChainProvider, ChainSimulation, ChainStaking, ChainState, ChainToken, ChainTraits, ChainTransaction,
-    ChainTransactionBroadcast, ChainTransactionLoad, ChainTransactionState, ChainTransactions, TransactionFeeEstimate, TransactionFeeEstimates, TransactionIdRequest, TransactionsRequest, TransactionsResult, collect_block_transactions,
+    ChainAccount, ChainAddressStatus, ChainBalances, ChainBlockTransactions, ChainPerpetual, ChainProvider, ChainSimulation, ChainStaking, ChainState, ChainToken, ChainTraits, ChainTransaction, ChainTransactionBroadcast,
+    ChainTransactionLoad, ChainTransactionState, ChainTransactions, TransactionFeeEstimate, TransactionFeeEstimates, TransactionIdRequest, TransactionsRequest, TransactionsResult,
 };
 use gem_client::Client;
 use gem_evm::constants::TOKEN_TRANSFER_GAS_LIMIT;
@@ -101,16 +101,12 @@ impl<C: Client + Clone> ChainTransactions for TempoProvider<C> {
 
 #[async_trait]
 impl<C: Client + Clone> ChainBlockTransactions for TempoProvider<C> {
-    async fn get_transactions_by_block(&self, block: u64) -> Result<Vec<Transaction>, Box<dyn Error + Sync + Send>> {
-        collect_block_transactions(self.get_transactions_in_blocks(vec![block]).await)
-    }
-
-    async fn get_transactions_in_blocks(&self, blocks: Vec<u64>) -> Vec<BlockTransactionsResult> {
+    async fn get_transactions_by_block(&self, block_number: u64) -> Result<Vec<Transaction>, Box<dyn Error + Sync + Send>> {
         self.provider
-            .get_transactions_in_blocks_with_receipts(blocks)
-            .await
+            .get_transactions_by_block_with_receipts(block_number)
+            .await?
             .into_iter()
-            .map(|(block, result)| (block, result.and_then(mapper::map_transactions)))
+            .map(|(transaction, receipt)| mapper::map_transaction(transaction, &receipt))
             .collect()
     }
 }

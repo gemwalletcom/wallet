@@ -11,7 +11,7 @@ The parser follows each chain's new blocks and publishes their transactions to t
 | `await_blocks` | Stays this many blocks behind the tip. |
 | `parallel_blocks` | Blocks fetched together in one batch. Speeds up catch-up without adding requests. |
 | `queue_behind_blocks` | More than this many blocks behind, blocks go to the queue instead of being parsed inline. |
-| `timeout_between_blocks` | Pause in milliseconds after each batch, for nodes that rate-limit. On a chain with fast blocks, more of them share the next batch. |
+| `timeout_between_blocks` | Pause in milliseconds after each batch, for nodes that rate-limit. |
 | `timeout_latest_block` | Shortest gap in milliseconds between checks for a new block. 0 lets `block_time` decide. |
 
 ## Checking for a new block
@@ -50,17 +50,7 @@ The default finds the block at 34 s after 17 checks. With the 10 s minimum it ta
 
 ## Batches
 
-The parser fetches the blocks of a batch at once and publishes the batch when every block is back. How many requests that takes depends on the chain:
-
-| Chain | Requests per batch |
-| --- | --- |
-| EVM | One for the blocks, one for the receipts of those with transactions |
-| Aptos | The first and last block, then the transactions between them in pages |
-| Others | One or more per block |
-
-`parallel_blocks` stays within what the chain's nodes accept in one request.
-
-Where each block is its own request, the slowest one sets the batch's time. A batch of 3 where one block hangs on its first node:
+The parser fetches the blocks of a batch at once and publishes the batch when every block is back, so the slowest block sets the batch's time. A batch of 3 where one block hangs on its first node:
 
 ```mermaid
 gantt
