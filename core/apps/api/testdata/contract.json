@@ -736,7 +736,7 @@
     "content_type": "application/json",
     "body": {
       "error": {
-        "message": "Webhook endpoint not found"
+        "message": "404 Not Found"
       }
     }
   },
