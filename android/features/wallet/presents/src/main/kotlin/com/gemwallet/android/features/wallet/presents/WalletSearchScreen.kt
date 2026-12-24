@@ -1,6 +1,5 @@
 package com.gemwallet.android.features.wallet.presents
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -8,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gemwallet.android.ext.toPrimitives
@@ -21,14 +19,10 @@ import com.gemwallet.android.features.wallet.viewmodels.WalletSearchViewModel
 import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.SearchBar
 import com.gemwallet.android.ui.components.list_item.AssetContextActions
-import com.gemwallet.android.ui.components.list_item.ListItem
-import com.gemwallet.android.ui.components.list_item.ListItemDefaults
-import com.gemwallet.android.ui.components.list_item.ListItemImage
-import com.gemwallet.android.ui.components.list_item.ListItemModel
 import com.gemwallet.android.ui.components.list_item.NftListItem
+import com.gemwallet.android.ui.components.list_item.SearchListItem
 import com.gemwallet.android.ui.components.list_item.SubheaderItem
 import com.gemwallet.android.ui.components.list_item.listItem
-import com.gemwallet.android.ui.components.list_item.property.DataBadgeChevron
 import com.gemwallet.android.ui.components.list_item.property.itemsPositioned
 import com.gemwallet.android.ui.components.screen.ToastEffect
 import com.gemwallet.android.ui.models.ListPosition
@@ -36,7 +30,6 @@ import com.gemwallet.android.ui.models.NftItemTarget
 import com.gemwallet.android.ui.models.target
 import com.gemwallet.android.ui.theme.space0
 import com.wallet.core.primitives.PerpetualId
-import uniffi.gemstone.GemSearchListRow
 
 @Composable
 fun WalletSearchScreen(onAction: (WalletSearchAction) -> Unit, viewModel: WalletSearchViewModel = hiltViewModel(), recentsViewModel: RecentsViewModel = hiltViewModel()) {
@@ -214,15 +207,4 @@ fun WalletSearchScreen(onAction: (WalletSearchAction) -> Unit, viewModel: Wallet
     )
 
     RecentsScreen(viewModel = recentsViewModel, onSelect = { handleAction(WalletSearchAction.OpenRecent(it)) })
-}
-
-@Composable
-private fun SearchListItem(row: GemSearchListRow, listPosition: ListPosition, onClick: () -> Unit) {
-    ListItem(
-        model = ListItemModel(title = row.list.name, subtitle = row.subtitle, image = ListItemImage.Url(row.imageUrl, placeholder = row.list.name)),
-        listPosition = listPosition,
-        modifier = Modifier.clickable(onClick = onClick).testTag(row.list.id),
-        minHeight = ListItemDefaults.plainMinHeight,
-        accessory = { DataBadgeChevron() },
-    )
 }

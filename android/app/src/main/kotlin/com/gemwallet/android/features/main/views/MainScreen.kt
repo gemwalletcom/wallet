@@ -238,6 +238,7 @@ fun MainScreen(navigator: WalletNavigator, currentTab: MutableState<String>, onW
                                 onAction = { action ->
                                     when (action) {
                                         is ExploreAction.OpenList -> navigator.openAssetsResultsList(action.scope, action.title)
+                                        is ExploreAction.OpenLists -> navigator.openAssetLists(action.lists)
                                         is ExploreAction.OpenAsset -> navigator.openAsset(action.assetId)
                                     }
                                 },

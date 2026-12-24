@@ -2,6 +2,7 @@
 
 import Components
 import Foundation
+import struct Gemstone.AssetList
 import struct Gemstone.GemExplore
 import struct Gemstone.GemExploreAssetItem
 import enum Gemstone.GemExploreList
@@ -40,6 +41,10 @@ public final class ExploreSceneViewModel {
         Localized.Explore.title
     }
 
+    var listsTitle: String {
+        Localized.Common.lists
+    }
+
     var currency: Currency {
         preferences.currency
     }
@@ -54,6 +59,10 @@ public final class ExploreSceneViewModel {
             scope: WalletSearchTag(scope),
             title: list.title,
         )
+    }
+
+    func listsDestination(lists: [Gemstone.AssetList]) -> Scenes.AssetLists {
+        Scenes.AssetLists(lists: lists.map { $0.toPrimitives() })
     }
 }
 

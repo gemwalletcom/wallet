@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use cacher::PriceCacher;
 use config_keys::ConfigKey;
-use primitives::{AssetBasic, AssetId, AssetList, NFTCollection, PerpetualSearchData, SearchResponse};
+use primitives::{AssetBasic, AssetId, AssetList, MAX_QUERY_LIMIT, NFTCollection, PerpetualSearchData, SearchResponse};
 use search_index::SearchProvider;
 
 use super::search_request::SearchRequest;
@@ -54,6 +54,10 @@ impl SearchClient {
             .collect())
     }
 
+    pub async fn get_asset_lists(&self) -> Result<Vec<AssetList>, Box<dyn Error + Send + Sync>> {
+        self.get_asset_lists_search(&SearchRequest::new("", None, None, MAX_QUERY_LIMIT, None)).await
+    }
+
     async fn get_asset_lists_search(&self, request: &SearchRequest) -> Result<Vec<AssetList>, Box<dyn Error + Send + Sync>> {
         self.search.search_asset_lists(&request.search_query()).await
     }
@@ -69,7 +73,7 @@ impl SearchClient {
 
 #[cfg(test)]
 mod tests {
-    use primitives::{Asset, AssetMarket, AssetPriceInfo, Chain, DateTime, MAX_QUERY_LIMIT, Price, PriceProvider};
+    use primitives::{Asset, AssetMarket, AssetPriceInfo, Chain, DateTime, Price, PriceProvider};
 
     use super::*;
     use crate::testkit::{MemoryConfigRepository, MemoryPriceCacher, MemorySearchProvider};

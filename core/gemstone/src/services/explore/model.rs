@@ -1,8 +1,8 @@
-use primitives::{Asset, MarketMetric};
+use primitives::{Asset, AssetList, MarketMetric};
 
 use crate::formatted_number::GemFormattedNumber;
 use crate::models::state::{GemLoad, GemLoadState};
-use crate::services::assets::model::GemAssetItemRow;
+use crate::services::assets::model::{GemAssetItemRow, GemSearchListRow};
 use crate::services::search::GemSearchScope;
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -30,6 +30,11 @@ pub enum GemExploreSection {
         layout: GemExploreLayout,
         scope: GemSearchScope,
         items: Vec<GemExploreAssetItem>,
+    },
+    Lists {
+        lists: Vec<AssetList>,
+        rows: Vec<GemSearchListRow>,
+        has_more: bool,
     },
 }
 

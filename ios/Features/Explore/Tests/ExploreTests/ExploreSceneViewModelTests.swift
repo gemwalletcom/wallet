@@ -35,6 +35,16 @@ struct ExploreSceneViewModelTests {
     }
 
     @Test
+    func theListsTitleOpensEveryList() {
+        let lists = [AssetList(id: "xstocks", name: "xStocks", count: 452), AssetList(id: "bstocks", name: "bStocks", count: 62)]
+
+        let destination = ExploreSceneViewModel.mock().listsDestination(lists: lists.map { $0.toGem() })
+
+        #expect(destination.lists == lists)
+        #expect(AssetListsSceneViewModel(destination: destination).rows.map(\.subtitle) == ["452", "62"])
+    }
+
+    @Test
     func refreshHandsTheShownRecordBack() async {
         let section = trending
         let model = ExploreSceneViewModel.mock(

@@ -2,6 +2,7 @@
 
 import Assets
 import Components
+import Explore
 import enum Gemstone.GemTransactionHeaderAction
 import GemstonePrimitives
 import Localization
@@ -116,6 +117,9 @@ struct TabNavigationStack<Root: View>: View {
                             onSelectAsset: navigationRouter.openAsset,
                         ),
                     )
+                }
+                .navigationDestination(keyedBy: Scenes.AssetLists.self, in: wallet.id) {
+                    AssetListsScene(model: AssetListsSceneViewModel(destination: $0))
                 }
                 .navigationDestination(keyedBy: Scenes.Perpetual.self, in: wallet.id) {
                     PerpetualNavigationView(

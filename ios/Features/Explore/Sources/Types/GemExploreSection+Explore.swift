@@ -7,12 +7,14 @@ extension GemExploreSection {
     enum SectionId: Hashable {
         case markets
         case assets(GemExploreList)
+        case lists
     }
 
     var sectionId: SectionId {
         switch self {
         case .markets: .markets
         case let .assets(list, _, _, _): .assets(list)
+        case .lists: .lists
         }
     }
 }

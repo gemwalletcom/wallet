@@ -80,7 +80,7 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
         nodes_status: Arc::new(services.nodes_status()),
         swapper: Arc::new(GemSwapper::new(native_provider.clone())),
         markets: Arc::new(services.markets(cacher_client.clone())),
-        explore: Arc::new(services.explore(cacher_client.clone())),
+        explore: Arc::new(services.explore(cacher_client.clone()).await?),
         webhooks: Arc::new(services.webhooks(stream_producer.clone())),
         indexer: Arc::new(services.indexer(cacher_client.clone(), stream_producer.clone())),
         rewards: Arc::new(services.rewards(cacher_client.clone(), stream_producer.clone(), ip_security)),

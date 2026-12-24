@@ -1,6 +1,5 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
-import struct Gemstone.GemSearchListRow
 import GemstonePrimitives
 import GemstonePrimitivesTestKit
 import GemstoneServicesTestKit
@@ -59,14 +58,6 @@ struct WalletSearchSceneViewModelTests {
         model.searchQuery.value = .mock(assets: [ethereum, bitcoin])
 
         #expect(model.assets([bitcoin.asset.id, ethereum.asset.id]).map(\.asset.id) == [bitcoin.asset.id, ethereum.asset.id])
-    }
-
-    @Test
-    func aListRowOpensItsResults() {
-        let model = WalletSearchSceneViewModel.mock()
-        let row = GemSearchListRow(list: AssetList(id: "stocks", name: "Stocks", count: 2).toGem(), subtitle: "2", imageUrl: "")
-
-        #expect(model.listDestination(for: row) == Scenes.AssetsResults(searchQuery: "", scope: .list("stocks"), title: "Stocks"))
     }
 
     @Test

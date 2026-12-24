@@ -91,6 +91,17 @@ extension ExploreScene {
                     .listRowInsets(.assetListRowInsets)
                 } header: { header }
             }
+        case let .lists(lists, rows, hasMore):
+            Section {
+                SearchListItemsView(rows: rows)
+                    .listRowInsets(.assetListRowInsets)
+            } header: {
+                if hasMore {
+                    HeaderNavigationLinkView(title: model.listsTitle, destination: model.listsDestination(lists: lists))
+                } else {
+                    SectionHeaderView(title: model.listsTitle)
+                }
+            }
         }
     }
 }

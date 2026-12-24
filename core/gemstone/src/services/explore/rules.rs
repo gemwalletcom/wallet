@@ -1,20 +1,21 @@
 use std::collections::HashMap;
 use std::str::FromStr;
 
-use primitives::{AssetBasic, AssetId, AssetPrice, AssetTag, ExploreAsset, ExploreAssets, ExploreLayout, ExploreMarkets, ExploreResponse, ExploreSection, FiatRate, MarketMetric};
+use primitives::{AssetBasic, AssetId, AssetPrice, AssetTag, ExploreAsset, ExploreAssets, ExploreLayout, ExploreLists, ExploreMarkets, ExploreResponse, ExploreSection, FiatRate, MarketMetric};
 
 use super::model::{GemExplore, GemExploreAssetItem, GemExploreLayout, GemExploreList, GemExploreSection, GemExploreStat, GemExploreStatContent};
 use crate::formatted_number::GemFormattedNumber;
 use crate::percentage::GemPercentageStyle;
 use crate::precision::GemCurrencyStyle;
 use crate::services::assets::icon::asset_icon;
-use crate::services::assets::model::{GemAssetItemRow, GemAssetItemTrailing, GemRowText};
+use crate::services::assets::model::{GemAssetItemRow, GemAssetItemTrailing, GemRowText, search_list_rows};
 use crate::services::assets::rules::price_row;
 use crate::services::collections::unique_by;
 use crate::services::error::GemServiceError;
 use crate::services::search::GemSearchScope;
 
 const FEAR_GREED_MAX: u32 = 100;
+const LISTS_PREVIEW_LIMIT: usize = 3;
 
 pub(super) fn refreshed(explore: GemExplore, sections: Result<Vec<GemExploreSection>, GemServiceError>) -> GemExplore {
     let load = explore.load().data(sections);
@@ -24,7 +25,7 @@ pub(super) fn refreshed(explore: GemExplore, sections: Result<Vec<GemExploreSect
 pub(super) fn assets(response: &ExploreResponse) -> Vec<AssetBasic> {
     let assets = response.sections.iter().flat_map(|section| match section {
         ExploreSection::Assets(section) => section.assets.as_slice(),
-        ExploreSection::Markets(_) | ExploreSection::Unknown => &[],
+        ExploreSection::Markets(_) | ExploreSection::Lists(_) | ExploreSection::Unknown => &[],
     });
     unique_by(assets.map(|asset| asset.asset.clone()), |asset| asset.asset.id.clone())
 }
@@ -37,6 +38,7 @@ pub(super) fn sections(response: &ExploreResponse, prices: &[AssetPrice], rate: 
         .filter_map(|section| match section {
             ExploreSection::Markets(markets) => Some(GemExploreSection::Markets { stats: market_stats(markets, rate) }),
             ExploreSection::Assets(section) => assets_section(section, &prices, rate),
+            ExploreSection::Lists(section) => lists_section(section),
             ExploreSection::Unknown => None,
         })
         .collect()
@@ -60,6 +62,15 @@ fn assets_section(section: &ExploreAssets, prices: &HashMap<&AssetId, &AssetPric
         layout,
         scope: GemSearchScope::List { id: section.id.clone() },
         items,
+    })
+}
+
+fn lists_section(section: &ExploreLists) -> Option<GemExploreSection> {
+    let lists = section.lists.clone();
+    (!lists.is_empty()).then(|| GemExploreSection::Lists {
+        rows: search_list_rows(lists.iter().take(LISTS_PREVIEW_LIMIT).cloned().collect()),
+        has_more: lists.len() > LISTS_PREVIEW_LIMIT,
+        lists,
     })
 }
 
@@ -149,7 +160,7 @@ fn large_value(value: f64, rate: &FiatRate) -> GemFormattedNumber {
 #[cfg(test)]
 mod tests {
     use crate::formatted_number::GemValueTone;
-    use primitives::{Chain, Currency};
+    use primitives::{AssetList, Chain, Currency};
 
     use super::*;
     use crate::models::state::GemLoadState;
@@ -176,7 +187,7 @@ mod tests {
                 .iter()
                 .map(|item| (item.row.title.clone(), item.row.subtitle.clone(), item.row.subtitle_extra.clone(), item.row.trailing.clone()))
                 .collect(),
-            GemExploreSection::Markets { .. } => vec![],
+            GemExploreSection::Markets { .. } | GemExploreSection::Lists { .. } => vec![],
         }
     }
 
@@ -188,7 +199,7 @@ mod tests {
             .iter()
             .filter_map(|section| match section {
                 GemExploreSection::Assets { list, layout, scope, .. } => Some((list.clone(), *layout, scope.clone())),
-                GemExploreSection::Markets { .. } => None,
+                GemExploreSection::Markets { .. } | GemExploreSection::Lists { .. } => None,
             })
             .collect();
 
@@ -216,6 +227,24 @@ mod tests {
         assert_eq!(explore_list(&section("trending_fiat_purchase")), GemExploreList::Popular);
         assert_eq!(explore_list(&section("market_cap")), GemExploreList::MarketCap);
         assert_eq!(explore_list(&section("xstocks")), GemExploreList::Named { name: "xStocks".to_string() });
+    }
+
+    #[test]
+    fn test_a_lists_section_shows_the_first_three_and_keeps_the_rest_for_the_full_page() {
+        let section = |count: u32| {
+            lists_section(&ExploreLists {
+                lists: (0..count).map(AssetList::mock).collect(),
+            })
+        };
+        let shown = |section: Option<GemExploreSection>| match section {
+            Some(GemExploreSection::Lists { lists, rows, has_more }) => Some((lists.len(), rows.into_iter().map(|row| row.subtitle).collect::<Vec<_>>(), has_more)),
+            Some(GemExploreSection::Markets { .. } | GemExploreSection::Assets { .. }) | None => None,
+        };
+        let first = ["0", "1", "2"].map(str::to_string).to_vec();
+
+        assert_eq!(shown(section(0)), None);
+        assert_eq!(shown(section(3)), Some((3, first.clone(), false)));
+        assert_eq!(shown(section(4)), Some((4, first, true)));
     }
 
     #[test]

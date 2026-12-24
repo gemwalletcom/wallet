@@ -4,7 +4,6 @@ import Assets
 import Components
 import Foundation
 import protocol Gemstone.GemAssetSelectionServiceProtocol
-import struct Gemstone.GemSearchListRow
 import struct Gemstone.GemWalletSearchInput
 import struct Gemstone.GemWalletSearchView
 import GemstonePrimitives
@@ -114,14 +113,6 @@ public final class WalletSearchSceneViewModel: Sendable, SearchResultActions {
         Scenes.AssetsResults(
             searchQuery: searchQuery.request.searchBy,
             scope: searchQuery.request.scope,
-        )
-    }
-
-    func listDestination(for row: GemSearchListRow) -> Scenes.AssetsResults {
-        Scenes.AssetsResults(
-            searchQuery: .empty,
-            scope: .list(row.list.id),
-            title: row.list.name,
         )
     }
 }

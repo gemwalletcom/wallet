@@ -1,15 +1,25 @@
+use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::error::Error;
 
-use primitives::{AssetBasic, AssetId, AssetPriceInfo, AssetTag, ChartPeriod, ChartValue, ExploreAsset, ExploreAssets, ExploreLayout, ExploreMarkets, ExploreResponse, ExploreSection, MarketMetric, Markets};
+use primitives::{AssetBasic, AssetId, AssetList, AssetPriceInfo, AssetTag, ChartPeriod, ChartValue, ExploreAsset, ExploreAssets, ExploreLayout, ExploreLists, ExploreMarkets, ExploreResponse, ExploreSection, MarketMetric, Markets};
 
-use crate::assets::AssetsClient;
+use crate::assets::{AssetsClient, SearchClient};
 use crate::prices::{MarketsClient, PriceClient};
 
 const LIST_LIMIT: usize = 3;
 const LIST_CANDIDATES: usize = 30;
-const XSTOCKS_LIST: &str = "xstocks";
 const USD_RATE: f64 = 1.0;
+
+enum SectionSource {
+    List { tag_id: String, layout: ExploreLayout },
+    Lists,
+}
+
+enum SectionContent {
+    List(ExploreList),
+    Lists(Vec<AssetList>),
+}
 
 struct ExploreList {
     id: String,
@@ -22,31 +32,51 @@ pub struct ExploreClient {
     markets: MarketsClient,
     assets: AssetsClient,
     prices: PriceClient,
+    search: SearchClient,
 }
 
 impl ExploreClient {
-    pub(crate) fn new(markets: MarketsClient, assets: AssetsClient, prices: PriceClient) -> Self {
-        Self { markets, assets, prices }
+    pub(crate) fn new(markets: MarketsClient, assets: AssetsClient, prices: PriceClient, search: SearchClient) -> Self {
+        Self { markets, assets, prices, search }
     }
 
     pub async fn get_explore(&self) -> Result<ExploreResponse, Box<dyn Error + Send + Sync>> {
-        let tag_ids = explore_lists().into_iter().map(|(tag_id, _)| tag_id).collect();
-        let (markets, tags) = futures::try_join!(self.markets.get_markets(), self.markets.get_tag_assets(tag_ids))?;
-        let lists: Vec<ExploreList> = explore_lists()
-            .into_iter()
-            .filter_map(|(tag_id, layout)| {
-                let (tag, asset_ids) = tags.iter().find(|(tag, _)| tag.id == tag_id)?;
-                Some(ExploreList {
-                    id: tag_id,
-                    name: tag.name.clone(),
-                    layout,
-                    asset_ids: asset_ids.iter().take(LIST_CANDIDATES).cloned().collect(),
-                })
+        let sources = section_sources();
+        let tag_ids = sources
+            .iter()
+            .filter_map(|source| match source {
+                SectionSource::List { tag_id, .. } => Some(tag_id.clone()),
+                SectionSource::Lists => None,
             })
             .collect();
-        let asset_ids: Vec<AssetId> = lists.iter().flat_map(|list| list.asset_ids.clone()).collect::<HashSet<_>>().into_iter().collect();
+        let (markets, tags, asset_lists) = futures::try_join!(self.markets.get_markets(), self.markets.get_tag_assets(tag_ids), self.search.get_asset_lists())?;
+        let contents: Vec<SectionContent> = sources
+            .into_iter()
+            .filter_map(|source| match source {
+                SectionSource::List { tag_id, layout } => {
+                    let (tag, asset_ids) = tags.iter().find(|(tag, _)| tag.id == tag_id)?;
+                    Some(SectionContent::List(ExploreList {
+                        id: tag_id,
+                        name: tag.name.clone(),
+                        layout,
+                        asset_ids: asset_ids.iter().take(LIST_CANDIDATES).cloned().collect(),
+                    }))
+                }
+                SectionSource::Lists => Some(SectionContent::Lists(asset_lists.clone())),
+            })
+            .collect();
+        let asset_ids: Vec<AssetId> = contents
+            .iter()
+            .flat_map(|content| match content {
+                SectionContent::List(list) => list.asset_ids.as_slice(),
+                SectionContent::Lists(_) => &[],
+            })
+            .cloned()
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect();
         let (assets, prices) = futures::try_join!(self.assets.get_assets(asset_ids.clone(), USD_RATE), self.prices.get_cache_prices(asset_ids))?;
-        Ok(explore_response(&markets, lists, assets, prices))
+        Ok(explore_response(&markets, contents, assets, prices))
     }
 
     pub async fn get_chart(&self, metric: MarketMetric, period: ChartPeriod) -> Result<Vec<ChartValue>, Box<dyn Error + Send + Sync>> {
@@ -54,19 +84,19 @@ impl ExploreClient {
     }
 }
 
-fn explore_lists() -> [(String, ExploreLayout); 6] {
-    [
-        (AssetTag::Trending.as_ref(), ExploreLayout::Cards),
-        (AssetTag::Gainers.as_ref(), ExploreLayout::Rows),
-        (AssetTag::Losers.as_ref(), ExploreLayout::Rows),
-        (AssetTag::TrendingFiatPurchase.as_ref(), ExploreLayout::Rows),
-        (XSTOCKS_LIST, ExploreLayout::Rows),
-        (AssetTag::MarketCap.as_ref(), ExploreLayout::Rows),
+fn section_sources() -> Vec<SectionSource> {
+    let list = |tag: AssetTag, layout: ExploreLayout| SectionSource::List { tag_id: tag.as_ref().to_string(), layout };
+    vec![
+        list(AssetTag::Trending, ExploreLayout::Cards),
+        list(AssetTag::Gainers, ExploreLayout::Rows),
+        list(AssetTag::Losers, ExploreLayout::Rows),
+        list(AssetTag::TrendingFiatPurchase, ExploreLayout::Rows),
+        SectionSource::Lists,
+        list(AssetTag::MarketCap, ExploreLayout::Rows),
     ]
-    .map(|(tag_id, layout)| (tag_id.to_string(), layout))
 }
 
-fn explore_response(markets: &Markets, lists: Vec<ExploreList>, assets: Vec<AssetBasic>, prices: Vec<AssetPriceInfo>) -> ExploreResponse {
+fn explore_response(markets: &Markets, contents: Vec<SectionContent>, assets: Vec<AssetBasic>, prices: Vec<AssetPriceInfo>) -> ExploreResponse {
     let market_caps: HashMap<AssetId, f64> = prices.into_iter().filter_map(|price| Some((price.asset_id, price.market.market_cap?))).collect();
     let assets: HashMap<AssetId, ExploreAsset> = assets
         .into_iter()
@@ -77,26 +107,36 @@ fn explore_response(markets: &Markets, lists: Vec<ExploreList>, assets: Vec<Asse
             (asset_id, ExploreAsset { asset, market_cap })
         })
         .collect();
-    let list_sections = lists.into_iter().filter_map(|list| {
-        let mut symbols = HashSet::new();
-        let assets: Vec<ExploreAsset> = list
-            .asset_ids
-            .iter()
-            .filter_map(|asset_id| assets.get(asset_id).cloned())
-            .filter(|asset| symbols.insert(asset.asset.asset.symbol.clone()))
-            .take(LIST_LIMIT)
-            .collect();
-        (!assets.is_empty()).then_some(ExploreSection::Assets(ExploreAssets {
-            id: list.id,
-            name: list.name,
-            layout: list.layout,
-            assets,
-        }))
+    let sections = contents.into_iter().filter_map(|content| match content {
+        SectionContent::List(list) => assets_section(list, &assets),
+        SectionContent::Lists(lists) => lists_section(lists),
     });
 
     ExploreResponse {
-        sections: std::iter::once(ExploreSection::Markets(explore_markets(markets))).chain(list_sections).collect(),
+        sections: std::iter::once(ExploreSection::Markets(explore_markets(markets))).chain(sections).collect(),
     }
+}
+
+fn assets_section(list: ExploreList, assets: &HashMap<AssetId, ExploreAsset>) -> Option<ExploreSection> {
+    let mut symbols = HashSet::new();
+    let assets: Vec<ExploreAsset> = list
+        .asset_ids
+        .iter()
+        .filter_map(|asset_id| assets.get(asset_id).cloned())
+        .filter(|asset| symbols.insert(asset.asset.asset.symbol.clone()))
+        .take(LIST_LIMIT)
+        .collect();
+    (!assets.is_empty()).then_some(ExploreSection::Assets(ExploreAssets {
+        id: list.id,
+        name: list.name,
+        layout: list.layout,
+        assets,
+    }))
+}
+
+fn lists_section(mut lists: Vec<AssetList>) -> Option<ExploreSection> {
+    lists.sort_by_key(|list| Reverse(list.count));
+    (!lists.is_empty()).then_some(ExploreSection::Lists(ExploreLists { lists }))
 }
 
 fn explore_markets(markets: &Markets) -> ExploreMarkets {
@@ -131,13 +171,13 @@ mod tests {
         }
     }
 
-    fn list(id: &str, chains: Vec<Chain>) -> ExploreList {
-        ExploreList {
+    fn list(id: &str, chains: Vec<Chain>) -> SectionContent {
+        SectionContent::List(ExploreList {
             id: id.to_string(),
             name: id.to_uppercase(),
             layout: ExploreLayout::Cards,
             asset_ids: chains.into_iter().map(AssetId::from_chain).collect(),
-        }
+        })
     }
 
     fn price() -> Price {
@@ -157,7 +197,7 @@ mod tests {
             .iter()
             .filter_map(|section| match section {
                 ExploreSection::Assets(assets) => Some((assets.id.clone(), assets.assets.iter().map(|asset| asset.asset.asset.id.chain).collect())),
-                ExploreSection::Markets(_) | ExploreSection::Unknown => None,
+                ExploreSection::Markets(_) | ExploreSection::Lists(_) | ExploreSection::Unknown => None,
             })
             .collect()
     }
@@ -222,5 +262,21 @@ mod tests {
             ],
             "a list with nothing to show is left out"
         );
+    }
+
+    #[test]
+    fn test_explore_response_shows_the_lists_largest_first_beside_a_single_list() {
+        let contents = vec![SectionContent::Lists(vec![AssetList::mock(62), AssetList::mock(452)]), list("xstocks", vec![Chain::Solana]), SectionContent::Lists(vec![])];
+
+        let response = explore_response(&markets(), contents, vec![priced_asset(Chain::Solana)], vec![]);
+
+        assert_eq!(response.sections.len(), 3, "a lists section with no lists is left out");
+        assert_eq!(
+            response.sections[1],
+            ExploreSection::Lists(ExploreLists {
+                lists: vec![AssetList::mock(452), AssetList::mock(62)]
+            })
+        );
+        assert_eq!(listed_chains(&response), vec![("xstocks".to_string(), vec![Chain::Solana])]);
     }
 }

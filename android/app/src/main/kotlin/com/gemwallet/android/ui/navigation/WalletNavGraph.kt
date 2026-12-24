@@ -35,6 +35,7 @@ import com.gemwallet.android.ui.models.actions.ConfirmTransactionAction
 import com.gemwallet.android.ui.navigation.routes.addAssetScreen
 import com.gemwallet.android.ui.navigation.routes.addressDetailsScreen
 import com.gemwallet.android.ui.navigation.routes.amount
+import com.gemwallet.android.ui.navigation.routes.assetListsScreen
 import com.gemwallet.android.ui.navigation.routes.assetScreen
 import com.gemwallet.android.ui.navigation.routes.chartScreen
 import com.gemwallet.android.ui.navigation.routes.collectionsScreen
@@ -122,6 +123,11 @@ fun WalletNavGraph(
                         else -> Unit
                     }
                 },
+            )
+
+            assetListsScreen(
+                onOpenList = navigator::openAssetsResultsList,
+                onCancel = onCancel,
             )
 
             assetScreen(
