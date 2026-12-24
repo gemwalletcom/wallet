@@ -6,8 +6,7 @@ use super::{
 use crate::{
     ProviderType, Quote, QuoteDataInput, QuoteRequest, RpcClient, RpcProvider, SwapAmountMode, SwapResult, SwapResultRequest, Swapper, SwapperChainAsset, SwapperError, SwapperProvider, SwapperQuoteAsset, SwapperQuoteData,
     cross_chain::VaultAddresses,
-    fees::default_referral_fees,
-    fees::{DEFAULT_REFERRER, bps_of, value_before_bps},
+    fees::{DEFAULT_REFERRER, bps_of, default_referral_fees, value_before_bps},
     near_intents::client::{base_url, explorer_url},
 };
 use async_trait::async_trait;
@@ -181,7 +180,7 @@ where
         }
     }
 
-    async fn fetch_quote(&self, request: &NearQuoteRequest) -> Result<QuoteResponse, SwapperError> {
+    async fn request_quote(&self, request: &NearQuoteRequest) -> Result<QuoteResponse, SwapperError> {
         let response = self.client.get_quote(request).await.map_err(|error| map_quote_error(error, request))?;
         validate_minimum_output(&response.quote.amount_out, &response.quote.min_amount_out)?;
         Ok(response)
@@ -227,7 +226,7 @@ where
 
     async fn get_quote(&self, request: &QuoteRequest) -> Result<Quote, SwapperError> {
         let quote_request = Self::build_quote_request(request, true)?;
-        let response = self.fetch_quote(&quote_request).await?;
+        let response = self.request_quote(&quote_request).await?;
 
         let eta = response.quote.time_estimate;
         let min_amount_in = BigUint::from_str(&response.quote.min_amount_in.to_string()).map_err(SwapperError::compute_quote_error)?;
@@ -250,7 +249,7 @@ where
         let request_deposit_mode = quote_request.deposit_mode.clone();
         quote_request.dry = false;
 
-        let near_quote = self.fetch_quote(&quote_request).await?.quote;
+        let near_quote = self.request_quote(&quote_request).await?.quote;
 
         let deposit_address = near_quote.deposit_address.ok_or_else(|| SwapperError::ComputeQuoteError("Missing depositAddress in Near Intents response".into()))?;
         let deposit_mode = near_quote
