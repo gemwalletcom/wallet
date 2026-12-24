@@ -79,8 +79,8 @@ fn setup_instructions(instructions: Vec<SolanaInstruction>, payer: &Pubkey) -> R
     instructions
         .into_iter()
         .map(|instruction| {
-            override_setup_payer(instruction, payer)
-                .and_then(|instruction| decode_instruction::<Base64InstructionData>(instruction).map_err(solana_error))
+            decode_instruction::<Base64InstructionData>(override_setup_payer(instruction, payer))
+                .map_err(solana_error)
                 .and_then(wrap_instruction_in_cpi_proxy)
         })
         .collect()
@@ -140,20 +140,13 @@ fn wrap_native_sol_instructions(owner: &Pubkey, amount: u64) -> Result<Vec<Instr
     wrapped_sol::wrap_instructions(owner, amount).map_err(solana_error)?.into_iter().map(wrap_instruction_in_cpi_proxy).collect()
 }
 
-fn override_setup_payer(mut instruction: SolanaInstruction, payer: &Pubkey) -> Result<SolanaInstruction, SwapperError> {
-    if instruction.accounts.is_empty() {
-        return Ok(instruction);
+fn override_setup_payer(mut instruction: SolanaInstruction, payer: &Pubkey) -> SolanaInstruction {
+    if instruction.program_id == ASSOCIATED_TOKEN_ACCOUNT_PROGRAM
+        && let Some(account) = instruction.accounts.first_mut()
+    {
+        account.pubkey = payer.to_string();
     }
-    let data = decode_base64(&instruction.data).map_err(solana_error)?;
-    let should_override = match instruction.program_id.as_str() {
-        SYSTEM_PROGRAM_ID => data.starts_with(&[0, 0, 0, 0]),
-        ASSOCIATED_TOKEN_ACCOUNT_PROGRAM => data.is_empty() || data.as_slice() == [1],
-        _ => false,
-    };
-    if should_override {
-        instruction.accounts[0].pubkey = payer.to_string();
-    }
-    Ok(instruction)
+    instruction
 }
 
 pub(in crate::mayan::tx_builder) fn wrap_instruction_in_cpi_proxy(instruction: Instruction) -> Result<Instruction, SwapperError> {
@@ -302,6 +295,19 @@ mod tests {
                 "{reason}"
             );
         }
+    }
+
+    #[test]
+    fn test_setup_instructions_payer() {
+        let user = Pubkey::from_base58(TEST_SOLANA_SENDER).unwrap();
+        let relayer = Pubkey::from_base58(TEST_PRIVATE_KEY_SOLANA_ADDRESS).unwrap();
+        let open = wrapped_sol::wrap_instructions(&user, 1).unwrap().remove(0);
+        let payer = |instruction: Instruction| setup_instructions(vec![mock_solana_instruction(instruction)], &relayer).unwrap()[0].accounts[1].pubkey;
+
+        for data in [vec![], vec![0], vec![1]] {
+            assert_eq!(payer(Instruction { data: data.clone(), ..open.clone() }), relayer, "the relayer pays for an account opened with {data:?}");
+        }
+        assert_eq!(payer(system::transfer(&user, &relayer, 1)), user, "the user sends their own coins");
     }
 
     #[test]
