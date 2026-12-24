@@ -2339,6 +2339,7 @@ dependencies = [
  "settings",
  "sign_in",
  "signer",
+ "simulation",
  "strum",
  "tokio",
  "url",
