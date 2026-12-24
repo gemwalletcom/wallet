@@ -11,7 +11,7 @@ runs:
         MAESTRO_SHA256: "54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7"
       run: |
         zip="$RUNNER_TEMP/maestro.zip"
-        curl -fsSL -o "$zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip"
+        curl -fsSL --retry 3 -o "$zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip"
         echo "${MAESTRO_SHA256}  ${zip}" | shasum -a 256 -c -
         unzip -q "$zip" -d "$RUNNER_TEMP"
         rm "$zip"
