@@ -10,7 +10,7 @@ public extension GemSearchListRow {
         ListItemModel(
             title: list.name,
             subtitle: subtitle,
-            imageStyle: .settings(assetImage: AssetImage(type: .text(list.name), imageURL: URL(string: imageUrl))),
+            imageStyle: .asset(assetImage: AssetImage(type: .text(list.name), imageURL: URL(string: imageUrl))),
         )
     }
 
