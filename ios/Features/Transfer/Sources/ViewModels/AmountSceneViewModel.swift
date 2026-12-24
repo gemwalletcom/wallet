@@ -251,7 +251,7 @@ extension AmountSceneViewModel {
         )
     }
 
-    public func onChangeLeverage(_: GemPickerOption, _ leverage: GemPickerOption) {
+    public func onChangeLeverage(_ leverage: GemPickerOption) {
         perpetual?.onChangeLeverage(leverage.value)
         refreshEntry()
     }

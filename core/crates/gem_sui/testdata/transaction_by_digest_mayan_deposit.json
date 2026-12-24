@@ -9,13 +9,6 @@
                 "status": "SUCCESS",
                 "timestamp": "2026-08-02T03:39:57.688Z",
                 "gasEffects": {
-                    "gasObject": {
-                        "owner": {
-                            "address": {
-                                "address": "0xb717804fc29ce825257117e507806d272dfdfc2da0f1eb5445de529e19f34b61"
-                            }
-                        }
-                    },
                     "gasSummary": {
                         "computationCost": 273000,
                         "storageCost": 56855600,

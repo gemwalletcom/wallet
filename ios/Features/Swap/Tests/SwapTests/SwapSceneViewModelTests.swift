@@ -243,7 +243,7 @@ struct SwapSceneViewModelTests {
     }
 
     @Test
-    func providerSelectionAppliesWithoutRefetch() async {
+    func providerSelectionAppliesOnConfirmWithoutRefetch() async {
         let service = GemSwapQuoteServiceMock(
             quotes: [
                 .mock(toValue: 260_000_000_000, data: .mock(provider: .mock(id: .uniswapV3))),
@@ -255,9 +255,20 @@ struct SwapSceneViewModelTests {
 
         #expect(model.viewState.quote?.data.provider.id == .uniswapV3)
 
-        model.onFinishSwapProviderSelection(.thorchain)
+        model.onSelectSwapDetails()
+        model.onSelectProvider(.thorchain)
+
+        #expect(model.detailsState.quote?.data.provider.id == .thorchain)
+        #expect(model.viewState.quote?.data.provider.id == .uniswapV3)
+
+        model.onSelectSwapDetails()
+        #expect(model.detailsState.quote?.data.provider.id == .uniswapV3)
+
+        model.onSelectProvider(.thorchain)
+        model.onConfirmSwapDetails()
 
         #expect(model.viewState.quote?.data.provider.id == .thorchain)
+        #expect(model.isPresentingInfoSheet == nil)
     }
 
     @Test

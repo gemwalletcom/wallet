@@ -130,6 +130,10 @@ impl Swapper for SunSwap {
         SwapAmountMode::Fixed
     }
 
+    fn signs_permit2(&self, request: &QuoteRequest) -> bool {
+        Self::routed_request(request).is_ok_and(|(input, ..)| input.funding == Funding::Token)
+    }
+
     async fn preload_routes(&self, from_asset: &AssetId, to_asset: &AssetId) {
         let (Ok((input, output)), Ok(client)) = (Self::routed_pair(from_asset, to_asset), create_tron_client(self.rpc_provider.clone())) else {
             return;

@@ -1,9 +1,9 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
 import Assets
+import Components
 import Localization
 import Primitives
-import Style
 import SwiftUI
 
 struct AddAssetNavigationStack: View {
@@ -19,13 +19,7 @@ struct AddAssetNavigationStack: View {
             )
             .navigationTitle(Localized.Settings.Networks.title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("", systemImage: SystemImage.xmark) {
-                        dismiss()
-                    }
-                }
-            }
+            .toolbarDismissItem()
         }
     }
 }

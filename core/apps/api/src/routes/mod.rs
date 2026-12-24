@@ -11,7 +11,7 @@ use axum::{Router, body::Body};
 use gem_auth::{DeviceSignature, parse_device_auth};
 use gem_tracing::{error_fields, info_with_fields};
 use http::header::{AUTHORIZATION, CONTENT_TYPE, USER_AGENT};
-use http::{HeaderMap, Method, StatusCode};
+use http::{HeaderMap, StatusCode};
 use http_server::{ErrorBody, HttpMetrics, catch_panic_layer, status_message, timeout_layer, with_security_headers};
 use settings::ServerRequest;
 
@@ -23,7 +23,7 @@ const WEBHOOK_SECRET_SEGMENT: usize = 5;
 
 pub fn router(state: AppState, request: &ServerRequest, http_metrics: &HttpMetrics) -> Router {
     let routes = Router::new()
-        .nest("/v1", public::router())
+        .nest("/v1", public::router().merge(admin::webhooks::router()))
         .nest("/v1/devices", devices::v1_router(&state, request.limit))
         .nest("/v2/devices", devices::v2_router(&state, request.limit)) // legacy: remove with /v2 and /v3
         .nest("/v3/devices", devices::v3_router(&state, request.limit)); // legacy: remove with /v2 and /v3
@@ -31,7 +31,8 @@ pub fn router(state: AppState, request: &ServerRequest, http_metrics: &HttpMetri
 }
 
 pub fn admin_router(state: AppState, request: &ServerRequest, http_metrics: &HttpMetrics) -> Router {
-    serve_routes(Router::new().nest("/v1/admin", admin::router()), state, request, http_metrics)
+    let routes = Router::new().nest("/v1", admin::webhooks::router()).nest("/v1/admin", admin::router());
+    serve_routes(routes, state, request, http_metrics)
 }
 
 fn serve_routes(routes: Router<AppState>, state: AppState, request: &ServerRequest, http_metrics: &HttpMetrics) -> Router {
@@ -80,7 +81,7 @@ pub async fn log_failed_requests(request: Request<Body>, next: Next) -> Response
     if error.is_none() && !status.is_server_error() {
         return response;
     }
-    let uri = redacted_uri(&method, uri.path(), uri.query());
+    let uri = redacted_uri(uri.path(), uri.query());
     let user_agent = user_agent.as_ref().and_then(|value| value.to_str().ok()).unwrap_or("unknown");
     let device = device_fields(&headers);
     match error {
@@ -110,8 +111,8 @@ fn device_fields(headers: &HeaderMap) -> String {
     }
 }
 
-fn redacted_uri(method: &Method, path: &str, query: Option<&str>) -> String {
-    let path = if method == Method::POST && path.starts_with(WEBHOOK_PATH_PREFIX) && path.trim_end_matches('/').matches('/').count() >= WEBHOOK_SECRET_SEGMENT {
+fn redacted_uri(path: &str, query: Option<&str>) -> String {
+    let path = if path.starts_with(WEBHOOK_PATH_PREFIX) && path.trim_end_matches('/').matches('/').count() >= WEBHOOK_SECRET_SEGMENT {
         let mut segments: Vec<&str> = path.split('/').collect();
         if let Some(secret) = segments.get_mut(WEBHOOK_SECRET_SEGMENT) {
             *secret = "[redacted]";
@@ -131,15 +132,15 @@ mod tests {
     use super::{device_fields, redacted_uri};
     use gem_auth::{build_device_auth_header, device_public_key, sign_device_request};
     use http::header::AUTHORIZATION;
-    use http::{HeaderMap, HeaderName, HeaderValue, Method};
+    use http::{HeaderMap, HeaderName, HeaderValue};
     use primitives::hex;
     use primitives::testkit::signer_mock::TEST_PRIVATE_KEY;
 
     #[test]
     fn test_redacted_uri() {
-        assert_eq!(redacted_uri(&Method::POST, "/v1/webhooks/fiat/moonpay/s3cret", None), "/v1/webhooks/fiat/moonpay/[redacted]");
-        assert_eq!(redacted_uri(&Method::POST, "/v1/webhooks/fiat/moonpay", Some("a=1")), "/v1/webhooks/fiat/moonpay?a=1");
-        assert_eq!(redacted_uri(&Method::GET, "/v1/assets/ethereum", Some("currency=USD")), "/v1/assets/ethereum?currency=USD");
+        assert_eq!(redacted_uri("/v1/webhooks/fiat/moonpay/s3cret", None), "/v1/webhooks/fiat/moonpay/[redacted]");
+        assert_eq!(redacted_uri("/v1/webhooks/fiat/moonpay", Some("a=1")), "/v1/webhooks/fiat/moonpay?a=1");
+        assert_eq!(redacted_uri("/v1/assets/ethereum", Some("currency=USD")), "/v1/assets/ethereum?currency=USD");
     }
 
     #[test]

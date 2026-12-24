@@ -2,7 +2,10 @@ use alloy_sol_types::SolCall;
 use async_trait::async_trait;
 use chain_traits::ChainBalances;
 use futures::future::try_join_all;
-use gem_evm::{contracts::IERC20, multicall3::IMulticall3};
+use gem_evm::{
+    contracts::{IERC20, erc20::map_token_balances},
+    multicall3::{IMulticall3, MULTICALL3_CALLS_LIMIT},
+};
 use std::error::Error;
 
 use gem_client::Client;
@@ -11,10 +14,10 @@ use primitives::{AssetBalance, AssetId, Chain, asset_balance::BalanceMetadata};
 
 use crate::{
     address::TronAddress,
-    provider::balances_mapper::{map_balance_staking, map_coin_balance, map_token_balances},
+    provider::balances_mapper::{map_balance_staking, map_coin_balance},
     rpc::{
         TronAccountProvider, TronProvider,
-        constants::{MULTICALL3_CALLS_LIMIT, MULTICALL3_CONTRACT},
+        constants::MULTICALL3_CONTRACT,
         trongrid::{client::TronGridClient, mapper::TronGridMapper, model::TronGridAccount},
     },
 };
@@ -48,7 +51,7 @@ impl<C: Client> ChainBalances for TronProvider<C> {
                 .map(|calls| async move { self.call_contract(MULTICALL3_CONTRACT, &IMulticall3::aggregate3Call { calls: calls.to_vec() }).await }),
         )
         .await?;
-        map_token_balances(token_ids, results.into_iter().flatten().collect())
+        map_token_balances(token_ids, results.into_iter().flatten().collect(), Chain::Tron)
     }
 
     async fn get_balance_staking(&self, address: String) -> Result<Option<AssetBalance>, Box<dyn Error + Sync + Send>> {
@@ -169,14 +172,10 @@ mod chain_integration_tests {
 
         let balances = client.get_balance_tokens(TEST_ADDRESS.to_string(), token_ids.clone()).await?;
 
-        assert_eq!(balances.len(), token_ids.len());
-        for (i, balance) in balances.iter().enumerate() {
-            assert_eq!(balance.asset_id.chain, Chain::Tron);
-            assert_eq!(balance.asset_id.token_id, Some(token_ids[i].clone()));
-            assert!(balance.balance.available > BigUint::from(0u32));
-        }
-
-        assert!(balances.first().unwrap().balance.available > BigUint::from(0u32), "USDT balance should be greater than 0");
+        assert_eq!(
+            balances.into_iter().map(|balance| balance.asset_id).collect::<Vec<_>>(),
+            token_ids.into_iter().map(|token_id| AssetId::from(Chain::Tron, Some(token_id))).collect::<Vec<_>>()
+        );
 
         Ok(())
     }

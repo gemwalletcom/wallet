@@ -1,5 +1,6 @@
 {
   "digest": "8pitjmPe1AHhx84EccZsVLWeEZTUbATi4hAm6q4y222j",
+  "sender": "0x47799e9c71aec00c8c926baee84595b13fd4e38de1bea57f119ff363cb0ea14a",
   "effects": {
     "messageVersion": "v1",
     "status": {
@@ -191,16 +192,6 @@
         }
       }
     ],
-    "gasObject": {
-      "owner": {
-        "AddressOwner": "0x47799e9c71aec00c8c926baee84595b13fd4e38de1bea57f119ff363cb0ea14a"
-      },
-      "reference": {
-        "objectId": "0xc79be297a469fd605fa6b27ad9b7def8b06195d8d011f8aeabcf205f51eff7fa",
-        "version": 1021769091,
-        "digest": "4W1AzJR7ZvNooYVmdtRVGpt3hBxEDyrtviQ6HTBoKRW7"
-      }
-    },
     "eventsDigest": "7j62PGJ1eQRScK7Ygzf6X9zU8BpVJx75QFxk3CxsJJQy",
     "dependencies": [
       "2ZJkGRyYU9r2iSbAGdtGCSkdtVKYFjC4UYx4xSMZqTpc",

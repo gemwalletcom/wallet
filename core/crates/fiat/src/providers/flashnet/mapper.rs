@@ -4,7 +4,7 @@ use std::io;
 use number_formatter::{BigNumberFormatter, NumberFormatterError};
 use primitives::currency::Currency;
 use primitives::fiat_assets::FiatAssetLimits;
-use primitives::{Asset, Chain, FiatQuoteUrlData, FiatTransactionError, FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook, PaymentType};
+use primitives::{Asset, Chain, FiatFailureReason, FiatQuoteUrlData, FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook, PaymentType};
 
 use crate::model::{FiatProviderAsset, filter_token_id};
 
@@ -132,7 +132,7 @@ pub fn map_order(order: FlashnetOrder) -> FiatTransactionUpdate {
         transaction_hash: order.destination_tx_hash().map(str::to_string),
         fiat_amount: None,
         fiat_currency: Some(Currency::USD.to_string()),
-        error: (status == FiatTransactionStatus::Failed).then(|| map_error(order.error_code.as_deref().unwrap_or(&order.status))),
+        reason: (status == FiatTransactionStatus::Failed).then(|| map_failure_reason(order.error_code.as_deref().unwrap_or(&order.status))),
     }
 }
 
@@ -145,10 +145,10 @@ fn map_status(status: &str) -> FiatTransactionStatus {
     }
 }
 
-fn map_error(error: &str) -> FiatTransactionError {
-    match error {
-        "refunded" => FiatTransactionError::Refunded,
-        _ => FiatTransactionError::Other(error.to_string()),
+fn map_failure_reason(reason: &str) -> FiatFailureReason {
+    match reason {
+        "refunded" => FiatFailureReason::Refunded,
+        _ => FiatFailureReason::Other(reason.to_string()),
     }
 }
 
@@ -275,7 +275,7 @@ mod tests {
         assert_eq!(
             map_webhook(payload).unwrap(),
             FiatWebhook::Transaction(FiatTransactionUpdate {
-                error: Some(FiatTransactionError::Other("slippage_exceeded".to_string())),
+                reason: Some(FiatFailureReason::Other("slippage_exceeded".to_string())),
                 ..FiatTransactionUpdate::mock("ord_test_failed", FiatTransactionStatus::Failed, None)
             })
         );

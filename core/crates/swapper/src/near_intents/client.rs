@@ -1,8 +1,8 @@
 use crate::{SwapperError, config::get_swap_proxy_url};
-use gem_client::{Client, ClientExt};
+use gem_client::{Client, ClientError, ClientExt};
 use std::{collections::HashMap, fmt::Debug};
 
-use super::model::{ExplorerTransaction, ExplorerTransactionsQuery, QuoteRequest, QuoteResponseResult, StatusQuery, StatusResponse, SwapTransaction};
+use super::model::{ExplorerTransaction, ExplorerTransactionsQuery, QuoteRequest, QuoteResponse, QuoteResponseError, StatusQuery, StatusResponse, SwapTransaction};
 use super::target::{NearIntentsExplorerTarget, NearIntentsTarget};
 
 const TRANSACTIONS_SEARCH_LIMIT: usize = 10;
@@ -36,8 +36,9 @@ where
         self.api_token.as_ref().map(|token| HashMap::from([(String::from("Authorization"), format!("Bearer {token}"))])).unwrap_or_default()
     }
 
-    pub async fn get_quote(&self, request: &QuoteRequest) -> Result<QuoteResponseResult, SwapperError> {
-        self.client.post(NearIntentsTarget::Quote, request).headers(self.build_headers()).await.map_err(SwapperError::from)
+    pub async fn get_quote(&self, request: &QuoteRequest) -> Result<QuoteResponse, SwapperError> {
+        let response = self.client.post(NearIntentsTarget::Quote, request).headers(self.build_headers()).await;
+        response.map_err(ClientError::decode_body::<QuoteResponseError>).map_err(SwapperError::from)
     }
 
     pub async fn get_status(&self, deposit_address: &str, deposit_memo: Option<&str>) -> Result<Option<SwapTransaction>, SwapperError> {
@@ -78,7 +79,7 @@ impl<C: Client + Send + Sync + Debug> NearIntentsExplorer<C> {
 
 #[cfg(test)]
 mod tests {
-    use gem_client::{ClientError, testkit::MockClient};
+    use gem_client::testkit::MockClient;
 
     use super::*;
 

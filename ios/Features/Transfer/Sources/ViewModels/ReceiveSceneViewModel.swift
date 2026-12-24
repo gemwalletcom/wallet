@@ -111,6 +111,8 @@ public final class ReceiveSceneViewModel: Sendable {
         SelectableListViewModel(
             title: Localized.Settings.Networks.title,
             state: .data(.plain(networks.networks.map(\.assetId))),
+            selectedItems: [asset.id],
+            selectionType: .checkmark,
         )
     }
 

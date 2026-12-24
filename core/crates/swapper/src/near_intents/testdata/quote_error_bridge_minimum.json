@@ -1,0 +1,6 @@
+{
+  "message": "Amount is too low for bridge, try at least 300001",
+  "correlationId": "98619a6f-d8bc-43dc-aa9c-450271c9e6d0",
+  "timestamp": "2026-12-24T16:55:32.279Z",
+  "path": "/v0/quote"
+}

@@ -19,13 +19,14 @@ public struct AssetsFilterScene: View {
     }
 
     public var body: some View {
+        let state = model.filterDraftView
         List {
             SelectFilterView(
-                typeModel: model.chainsTypeModel,
+                typeModel: ChainsFilterTypeViewModel(summary: state.chainsSummary),
                 action: onSelectChainsFilter,
             )
 
-            if model.filterView.showsBalanceToggle {
+            if state.showsBalanceToggle {
                 ListItemToggleView(
                     isOn: $model.hasBalance,
                     title: Localized.Filter.hasBalance,
@@ -38,18 +39,17 @@ public struct AssetsFilterScene: View {
         .navigationTitle(Localized.Filter.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if model.filterView.isFiltered {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(Localized.Filter.clear, action: model.onClearFilters)
-                        .bold()
-                }
+            ToolbarDismissItem()
+            if state.isFiltered {
+                ToolbarClearItem(title: Localized.Filter.clear, action: model.onClearFilter)
             }
+            ToolbarConfirmItem(action: onConfirm)
         }
-        .toolbarDismissItem(type: .done, placement: .primaryAction)
-        .sheet(isPresented: $isPresentingChains) {
-            SelectableSheet(
+        .navigationDestination(isPresented: $isPresentingChains) {
+            SelectableListFilterView(
                 model: model.networksModel,
-                onFinishSelection: onFinishSelection(value:),
+                clearTitle: Localized.Filter.clear,
+                onChange: model.onSelectChains,
                 listContent: { ChainView(model: chainRow(chain: $0.rawValue)) },
             )
         }
@@ -59,13 +59,12 @@ public struct AssetsFilterScene: View {
 // MARK: - Actions
 
 extension AssetsFilterScene {
-    private func onFinishSelection(value: SelectionResult<Chain>) {
-        if model.onFinishChainsSelection(value) {
-            dismiss()
-        }
+    private func onConfirm() {
+        model.onConfirmFilter()
+        dismiss()
     }
 
     private func onSelectChainsFilter() {
-        isPresentingChains.toggle()
+        isPresentingChains = true
     }
 }

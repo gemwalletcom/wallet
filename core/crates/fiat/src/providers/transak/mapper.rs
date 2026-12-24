@@ -4,7 +4,7 @@ use primitives::FiatQuoteUrlData;
 use primitives::PaymentType;
 use primitives::currency::Currency;
 use primitives::fiat_assets::FiatAssetLimits;
-use primitives::{AssetId, Chain, FiatProviderName, FiatQuoteType, FiatTransactionError, FiatTransactionStatus, FiatTransactionUpdate};
+use primitives::{AssetId, Chain, FiatFailureReason, FiatProviderName, FiatQuoteType, FiatTransactionStatus, FiatTransactionUpdate};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
@@ -69,12 +69,12 @@ fn map_status(status: &str) -> FiatTransactionStatus {
     }
 }
 
-fn map_error(error: &str) -> FiatTransactionError {
-    match error {
-        "CANCELLED" => FiatTransactionError::Cancelled,
-        "EXPIRED" => FiatTransactionError::Expired,
-        "REFUNDED" => FiatTransactionError::Refunded,
-        _ => FiatTransactionError::Other(error.to_string()),
+fn map_failure_reason(reason: &str) -> FiatFailureReason {
+    match reason {
+        "CANCELLED" => FiatFailureReason::Cancelled,
+        "EXPIRED" => FiatFailureReason::Expired,
+        "REFUNDED" => FiatFailureReason::Refunded,
+        _ => FiatFailureReason::Other(reason.to_string()),
     }
 }
 
@@ -91,7 +91,7 @@ pub fn map_order_from_response(payload: TransakOrderResponse) -> FiatTransaction
         transaction_hash: payload.transaction_hash,
         fiat_amount: Some(payload.fiat_amount),
         fiat_currency: Some(payload.fiat_currency.to_ascii_uppercase()),
-        error: (status == FiatTransactionStatus::Failed).then(|| map_error(&payload.status)),
+        reason: (status == FiatTransactionStatus::Failed).then(|| map_failure_reason(&payload.status)),
     }
 }
 
@@ -211,7 +211,7 @@ mod tests {
     use crate::providers::transak::models::{AssetNetwork, Data, FiatCurrency, Response, TransakOrderResponse};
     use num_bigint::BigUint;
     use primitives::asset_constants::APTOS_USDT_ASSET_ID;
-    use primitives::{Asset as PrimitiveAsset, AssetId, Chain, FiatAssetSymbol, FiatProvider, FiatQuote, FiatTransactionError, FiatTransactionStatus, FiatTransactionUpdate, PaymentType};
+    use primitives::{Asset as PrimitiveAsset, AssetId, Chain, FiatAssetSymbol, FiatFailureReason, FiatProvider, FiatQuote, FiatTransactionStatus, FiatTransactionUpdate, PaymentType};
 
     #[test]
     fn test_map_asset() {
@@ -245,7 +245,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(108.0),
                 fiat_currency: Some("USD".to_string()),
-                error: Some(FiatTransactionError::Other("FAILED".to_string())),
+                reason: Some(FiatFailureReason::Other("FAILED".to_string())),
             }
         );
     }
@@ -265,7 +265,7 @@ mod tests {
                 transaction_hash: Some("0x123".to_string()),
                 fiat_amount: Some(42.0),
                 fiat_currency: Some("USD".to_string()),
-                error: None,
+                reason: None,
             }
         );
     }

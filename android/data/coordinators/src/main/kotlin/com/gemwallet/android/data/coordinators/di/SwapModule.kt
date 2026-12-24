@@ -19,6 +19,7 @@ import uniffi.gemstone.GemSwapQuoteServiceInterface
 import uniffi.gemstone.GemSwapService
 import uniffi.gemstone.GemSwapServiceInterface
 import uniffi.gemstone.GemSwapper
+import uniffi.gemstone.GemWalletPreferencesService
 import uniffi.gemstone.GemWalletSessionService
 import javax.inject.Singleton
 
@@ -32,7 +33,8 @@ object SwapModule {
 
     @Singleton
     @Provides
-    fun provideGemSwapService(swapper: GemSwapper, assetsDao: AssetsDao, transactionsDao: TransactionsDao): GemSwapService = GemSwapService(swapper, GemstoneSwapStore(assetsDao, transactionsDao))
+    fun provideGemSwapService(swapper: GemSwapper, assetsDao: AssetsDao, transactionsDao: TransactionsDao, walletPreferencesService: GemWalletPreferencesService): GemSwapService =
+        GemSwapService(swapper, GemstoneSwapStore(assetsDao, transactionsDao), walletPreferencesService)
 
     @Provides
     fun provideGemSwapServiceInterface(service: GemSwapService): GemSwapServiceInterface = service

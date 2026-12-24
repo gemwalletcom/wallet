@@ -23,7 +23,7 @@ struct ExportWalletNavigationStack: View {
                     onNext: onNext,
                 ),
             )
-            .toolbarDismissItem(type: .close, placement: .topBarLeading)
+            .toolbarDismissItem()
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(keyedBy: GemWalletSecret.self) {
                 ShowSecretDataScene(secret: $0)

@@ -68,6 +68,7 @@ pub struct RelayRequestData {
     #[serde(default)]
     pub in_txs: Vec<RelayRequestTransaction>,
     pub app_fees: Option<RelayRequestAppFees>,
+    pub fail_reason: Option<String>,
     pub refund_fail_reason: Option<String>,
 }
 

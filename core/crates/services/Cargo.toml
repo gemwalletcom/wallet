@@ -7,7 +7,6 @@ version = { workspace = true }
 gem_crypto = { path = "../gem_crypto", features = ["random"] }
 gem_uuid = { path = "../gem_uuid" }
 async-trait = { workspace = true }
-block_explorers = { path = "../block_explorers" }
 cacher = { path = "../cacher" }
 chain_primitives = { path = "../chain_primitives" }
 chain_providers = { path = "../chain_providers" }

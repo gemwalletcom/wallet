@@ -295,9 +295,7 @@ fun ConfirmTransferScreen(
         FeeDetails(
             isVisible = showSelectTxSpeed,
             screen = feeScreen,
-            onSelectPriority = viewModel::changeFeePriority,
-            onSelectCustom = viewModel::changeFeeSelection,
-            onSelectFeeAsset = viewModel::changeFeeAsset,
+            onConfirm = viewModel::changeFee,
             onCancel = { showSelectTxSpeed = false },
         )
 

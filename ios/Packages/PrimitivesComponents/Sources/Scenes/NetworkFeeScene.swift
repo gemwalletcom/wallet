@@ -1,6 +1,7 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
 import Components
+import struct Gemstone.GemNetworkFeeChange
 import Localization
 import Primitives
 import Style
@@ -9,8 +10,9 @@ import SwiftUI
 struct NetworkFeeScene: View {
     @Environment(\.dismiss) private var dismiss
 
-    private var model: NetworkFeeSceneViewModel
+    private let model: NetworkFeeSceneViewModel
 
+    @State private var change = GemNetworkFeeChange()
     @State private var isPresentingCustomFee = false
     @State private var isPresentingFeeAssetSelection = false
 
@@ -19,6 +21,7 @@ struct NetworkFeeScene: View {
     }
 
     var body: some View {
+        let model = model.with(change: change)
         List {
             if model.showFeeAssets, let selectedFeeAsset = model.selectedFeeAssetItem {
                 Section {
@@ -35,20 +38,16 @@ struct NetworkFeeScene: View {
             if model.showFeeRates {
                 Section {
                     ForEach(model.feeRateRows, id: \.title) { row in
-                        NavigationCustomLink(
-                            with: FeeRow(
-                                emoji: row.emoji,
-                                isSelected: row.isSelected,
-                                model: model.rowItem(for: row),
-                            ),
-                        ) {
-                            switch row.kind {
-                            case let .priority(priority):
-                                model.select(.priority(priority: priority))
-                                dismiss()
-                            case .custom:
-                                isPresentingCustomFee = true
-                            }
+                        let feeRow = FeeRow(
+                            emoji: row.emoji,
+                            isSelected: row.isSelected,
+                            model: model.rowItem(for: row),
+                        )
+                        switch row.kind {
+                        case let .priority(priority):
+                            Button(action: { change.selection = .priority(priority: priority) }, label: { feeRow })
+                        case .custom:
+                            NavigationCustomLink(with: feeRow) { isPresentingCustomFee = true }
                         }
                     }
                 } footer: {
@@ -59,9 +58,7 @@ struct NetworkFeeScene: View {
                 }
             }
 
-            if model.feeItems.isEmpty {
-                ListItemView(model: model.feeListItem)
-            } else {
+            if change.feeAssetId == nil || model.value != nil {
                 Section {
                     ForEach(model.feeItems, id: \.title) {
                         ListItemView(model: $0)
@@ -73,7 +70,15 @@ struct NetworkFeeScene: View {
         .contentMargins(.top, .scene.top, for: .scrollContent)
         .navigationTitle(model.title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarDismissItem(type: .close, placement: .topBarLeading)
+        .toolbar {
+            ToolbarDismissItem()
+            if model.showConfirm {
+                ToolbarConfirmItem {
+                    model.confirm(change)
+                    dismiss()
+                }
+            }
+        }
         .navigationDestination(isPresented: $isPresentingCustomFee) {
             if let customFeeModel = model.customFeeModel() {
                 NetworkFeeCustomScene(
@@ -86,9 +91,7 @@ struct NetworkFeeScene: View {
             SelectableListView(
                 model: .constant(model.feeAssetsViewModel),
                 onFinishSelection: {
-                    if let item = $0.first {
-                        model.selectFeeAsset(item)
-                    }
+                    change.feeAssetId = $0.first?.id
                     isPresentingFeeAssetSelection = false
                 },
                 listContent: { ListItemView(model: $0.listItem) },

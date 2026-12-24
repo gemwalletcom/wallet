@@ -30,7 +30,7 @@ pub enum CacheRetentionKey {
 impl CacheRetentionKey {
     pub fn default_value(self) -> &'static str {
         match self {
-            Self::AddressStatus => "365d",
+            Self::AddressStatus => "1d",
             Self::AuthNonce => "5m",
             Self::ChartCandles => "1d",
             Self::ChartsHistory => "3650d",

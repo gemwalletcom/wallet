@@ -3,11 +3,10 @@ use std::error::Error;
 use std::sync::Arc;
 use std::time::Duration;
 
-use block_explorers::{ExplorerInput, get_transaction_url};
 use config_keys::{ConfigKey, ConfigParamKey};
 use futures::{StreamExt, TryStreamExt, stream};
 use gem_tracing::{error_with_fields, info_with_fields};
-use primitives::swap::{SwapResult, SwapResultRequest, SwapStatus};
+use primitives::swap::{SwapResult, SwapResultRequest};
 use primitives::{Chain, DateTime, JobConfiguration, Transaction, TransactionState, TransactionSwapMetadata};
 use storage::{DatabaseError, TransactionFilter};
 
@@ -107,16 +106,8 @@ impl InTransitUpdater {
         let to_chain = cross_chain::to_chain(transaction);
         let to_chain_name = to_chain.as_ref().map(AsRef::as_ref).unwrap_or_default();
         let request = SwapResultRequest::from(transaction);
-        let explorer = get_transaction_url(
-            chain,
-            provider,
-            ExplorerInput {
-                hash: request.transaction_hash.clone(),
-                recipient: request.deposit_address.clone(),
-                memo: request.deposit_memo.clone(),
-            },
-        )
-        .unwrap_or_default();
+        let deposit_address = request.deposit_address.as_deref().unwrap_or_default();
+        let deposit_memo = request.deposit_memo.as_deref().unwrap_or_default();
 
         let provider_name = provider.as_ref().map(|provider| provider.as_ref().to_string()).unwrap_or_default();
         let result = match provider {
@@ -129,7 +120,8 @@ impl InTransitUpdater {
                         chain = chain.as_ref(),
                         to_chain = to_chain_name,
                         hash = hash,
-                        explorer = explorer,
+                        deposit_address = deposit_address,
+                        deposit_memo = deposit_memo,
                         provider = provider_name,
                         age_secs = age.as_secs()
                     );
@@ -139,7 +131,8 @@ impl InTransitUpdater {
                             chain = chain.as_ref(),
                             to_chain = to_chain_name,
                             hash = hash,
-                            explorer = explorer,
+                            deposit_address = deposit_address,
+                            deposit_memo = deposit_memo,
                             provider = provider_name,
                             state = TransactionState::Failed.as_ref(),
                             age_secs = age.as_secs()
@@ -152,11 +145,7 @@ impl InTransitUpdater {
                     return Ok(false);
                 }
             },
-            None => SwapResult {
-                status: SwapStatus::Pending,
-                metadata: None,
-                eta_in_seconds: None,
-            },
+            None => SwapResult::pending(),
         };
         let to_chain = result.metadata.as_ref().map(|metadata| metadata.to_asset.chain).or(to_chain);
         let to_chain_name = to_chain.as_ref().map(AsRef::as_ref).unwrap_or_default();
@@ -166,7 +155,8 @@ impl InTransitUpdater {
                 chain = chain.as_ref(),
                 to_chain = to_chain_name,
                 hash = hash,
-                explorer = explorer,
+                deposit_address = deposit_address,
+                deposit_memo = deposit_memo,
                 provider = provider_name,
                 status = result.status.as_ref(),
                 age_secs = age.as_secs(),
@@ -181,9 +171,11 @@ impl InTransitUpdater {
             chain = chain.as_ref(),
             to_chain = to_chain_name,
             hash = hash,
-            explorer = explorer,
+            deposit_address = deposit_address,
+            deposit_memo = deposit_memo,
             provider = provider_name,
             state = state.as_ref(),
+            reason = result.reason.as_ref().map(ToString::to_string).unwrap_or_default(),
             age_secs = age.as_secs()
         );
         if transaction.created_at >= cutoff {
@@ -191,7 +183,7 @@ impl InTransitUpdater {
         }
 
         self.schedule.remove(&transaction.id).await?;
-        let metadata = swap_result_metadata(transaction, metadata, state.swap_status().charges_referral_fee());
+        let metadata = swap_result_metadata(transaction, metadata, result.reason, state.swap_status().charges_referral_fee());
         self.save_and_publish(chain, transaction, state, metadata).await?;
         Ok(true)
     }
@@ -277,7 +269,7 @@ mod tests {
     use crate::testkit::{MemoryCheckScheduleCacher, MemoryConfigRepository, MemoryTransactionsRepository};
     use cacher::CheckScheduleCacher;
     use num_bigint::BigUint;
-    use primitives::{HOUR, MINUTE, SwapProvider, TransactionId};
+    use primitives::{HOUR, MINUTE, SwapProvider, TransactionId, swap::SwapStatus};
 
     impl DepositAddressLookup for DepositAddressMap {
         async fn get_deposit_address_map(&self, _transactions: &[Transaction]) -> Result<DepositAddressMap, Box<dyn Error + Send + Sync>> {

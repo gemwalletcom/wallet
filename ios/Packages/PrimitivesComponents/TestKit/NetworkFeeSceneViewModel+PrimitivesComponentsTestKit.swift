@@ -4,7 +4,6 @@ import BigInt
 import func Gemstone.assetListRow
 import func Gemstone.feeAmount
 import enum Gemstone.FeeOption
-import enum Gemstone.GemConfirmFeeSelection
 import struct Gemstone.GemCustomFeeField
 import struct Gemstone.GemCustomFeeSession
 import struct Gemstone.GemFeeAmount
@@ -12,6 +11,7 @@ import struct Gemstone.GemFeeAsset
 import struct Gemstone.GemFeeOptionItem
 import struct Gemstone.GemFeeRateRow
 import struct Gemstone.GemFeeRateRows
+import struct Gemstone.GemNetworkFeeChange
 import struct Gemstone.GemNetworkFeeScreen
 import enum Gemstone.GemSelectAssetType
 import GemstonePrimitives
@@ -29,8 +29,7 @@ public extension NetworkFeeSceneViewModel {
         additionalFees: [(FeeOption, BigInt)] = [],
         feeAssets: [FeeAssetItem] = [],
         showsFeeAssets: Bool = false,
-        onSelect: (@MainActor (GemConfirmFeeSelection) -> Void)? = nil,
-        onSelectFeeAsset: (@MainActor (AssetId) -> Void)? = nil,
+        onConfirm: (@MainActor (GemNetworkFeeChange) -> Void)? = nil,
     ) -> NetworkFeeSceneViewModel {
         let formatted = { (value: BigInt) -> GemFeeAmount in
             Gemstone.feeAmount(asset: feeAsset.toGem(), value: value, price: feeAssetPrice?.price, currency: Currency.usd.toGem())
@@ -65,8 +64,7 @@ public extension NetworkFeeSceneViewModel {
                     )
                 },
             ),
-            onSelect: onSelect,
-            onSelectFeeAsset: onSelectFeeAsset,
+            onConfirm: onConfirm,
         )
     }
 }

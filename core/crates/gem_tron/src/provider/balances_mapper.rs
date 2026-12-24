@@ -1,10 +1,5 @@
 use std::error::Error;
 
-use gem_evm::{
-    contracts::IERC20,
-    multicall3::{IMulticall3, decode_call3_return},
-    u256::u256_to_biguint,
-};
 use num_bigint::BigUint;
 use primitives::{
     AssetBalance, AssetId, Chain, Resource,
@@ -32,20 +27,6 @@ fn frozen_resources(account: &TronAccount) -> (BigUint, BigUint) {
         None => (bandwidth, energy),
     });
     (BigUint::from(bandwidth), BigUint::from(energy))
-}
-
-pub fn map_token_balances(token_ids: Vec<String>, results: Vec<IMulticall3::Result>) -> Result<Vec<AssetBalance>, Box<dyn Error + Sync + Send>> {
-    if token_ids.len() != results.len() {
-        return Err(format!("Tron multicall returned {} results for {} tokens", results.len(), token_ids.len()).into());
-    }
-    Ok(token_ids
-        .into_iter()
-        .zip(results)
-        .filter_map(|(token_id, result)| {
-            let balance = decode_call3_return::<IERC20::balanceOfCall>(&result).ok()?;
-            Some(AssetBalance::new(AssetId::from(Chain::Tron, Some(token_id)), u256_to_biguint(&balance)))
-        })
-        .collect())
 }
 
 pub fn map_metadata_from_usage(usage: &TronAccountUsage, votes: u32) -> BalanceMetadata {
@@ -98,12 +79,8 @@ fn new_stake_balance(frozen: BigUint, locked: BigUint, staked: BigUint, pending:
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{TriggerConstantContractResponse, TronAccount, TronFrozen, TronReward, TronUnfrozen, TronVote};
-    use alloy_sol_types::SolCall;
-    use primitives::{
-        AssetId, Chain,
-        asset_constants::{TRON_USDT_ASSET_ID, TRON_USDT_TOKEN_ID},
-    };
+    use crate::models::{TronAccount, TronFrozen, TronReward, TronUnfrozen, TronVote};
+    use primitives::{AssetId, Chain};
     use serde_json;
 
     #[test]
@@ -113,16 +90,6 @@ mod tests {
 
         assert_eq!(balance.asset_id, AssetId::from_chain(Chain::Tron));
         assert_eq!(balance.balance.available, BigUint::from(2928601454_u64));
-    }
-
-    #[test]
-    fn test_map_token_balances_skips_failed_calls() {
-        let response: TriggerConstantContractResponse = serde_json::from_str(include_str!("../../testdata/trigger_constant_contract_multicall_balances.json")).unwrap();
-        let results = IMulticall3::aggregate3Call::abi_decode_returns(&primitives::decode_hex(response.get_constant_result().unwrap()).unwrap()).unwrap();
-        let token_ids = vec![TRON_USDT_TOKEN_ID.to_string(), "TKzxdSv2FZKQrEqkKVgp5DcwEXBEKMg2Ax".to_string(), "TWd4WrZ9wn84f5x1hZhL4DHvk738ns5jwb".to_string()];
-
-        assert_eq!(map_token_balances(token_ids, results.clone()).unwrap(), vec![AssetBalance::new(TRON_USDT_ASSET_ID.clone(), BigUint::from(310269833002037_u64))]);
-        assert!(map_token_balances(vec![TRON_USDT_TOKEN_ID.to_string()], results).is_err());
     }
 
     #[test]

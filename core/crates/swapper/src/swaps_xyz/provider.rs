@@ -222,9 +222,8 @@ where
             )
         });
         Ok(SwapResult {
-            status: Self::map_status(&response.status),
             metadata,
-            eta_in_seconds: None,
+            ..SwapResult::from(Self::map_status(&response.status))
         })
     }
 }
@@ -366,7 +365,6 @@ mod tests {
             assert_eq!(
                 result,
                 SwapResult {
-                    status: SwapStatus::Completed,
                     metadata: Some(TransactionSwapMetadata::new(
                         Chain::Xrp.as_asset_id(),
                         BigUint::from(1_000_000_u64),
@@ -374,7 +372,7 @@ mod tests {
                         BigUint::from(70_001_865_u64),
                         SwapperProvider::SwapsXyz
                     )),
-                    eta_in_seconds: None,
+                    ..SwapResult::from(SwapStatus::Completed)
                 }
             );
         }

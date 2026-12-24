@@ -61,6 +61,7 @@ import uniffi.gemstone.GemAssetFilter
 import uniffi.gemstone.GemAssetSearchStep
 import uniffi.gemstone.GemAssetSectionKind
 import uniffi.gemstone.GemAssetSelectionServiceInterface
+import uniffi.gemstone.GemAssetsFilterSession
 import uniffi.gemstone.GemAssetsFilterView
 import uniffi.gemstone.GemCopy
 import uniffi.gemstone.GemEmptyState
@@ -104,6 +105,7 @@ open class BaseSelectAssetViewModel(
 
     val queryState = TextFieldState()
     private val filterSession = MutableStateFlow(flow.filterSession(chains.map { it.string }))
+    val filter: StateFlow<GemAssetsFilterSession> = filterSession.asStateFlow()
     val filterView: StateFlow<GemAssetsFilterView> = filterSession
         .map { it.viewState() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, filterSession.value.viewState())
@@ -246,16 +248,8 @@ open class BaseSelectAssetViewModel(
             .onFailure { emitToast(ToastMessage(it.errorText().text(context), R.drawable.ic_error)) }
     }
 
-    fun onChainFilter(chain: Chain) {
-        filterSession.update { it.onChainToggled(chain.string) }
-    }
-
-    fun onBalanceFilter(onlyWithBalance: Boolean) {
-        filterSession.update { it.onBalance(onlyWithBalance) }
-    }
-
-    fun onClearFilters() {
-        filterSession.update { it.onClear() }
+    fun setFilter(filter: GemAssetsFilterSession) {
+        filterSession.value = filter
     }
 
     init {

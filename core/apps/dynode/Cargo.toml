@@ -24,7 +24,6 @@ axum = { workspace = true }
 http = { workspace = true }
 http-body-util = { workspace = true }
 http_server = { path = "../../crates/http_server" }
-block_explorers = { path = "../../crates/block_explorers" }
 primitives = { path = "../../crates/primitives" }
 gem_tracing = { path = "../../crates/gem_tracing" }
 gem_client = { path = "../../crates/gem_client" }

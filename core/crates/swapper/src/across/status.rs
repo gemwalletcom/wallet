@@ -7,7 +7,10 @@ use gem_evm::across::{
     deployment::AcrossDeployment,
     deposit::{Deposit, RelayData, parse_deposit},
 };
-use primitives::{Chain, DateTime, swap::SwapStatus};
+use primitives::{
+    Chain, DateTime,
+    swap::{SwapFailureReason, SwapStatus},
+};
 
 use super::asset::supported_asset_for_token;
 use crate::{
@@ -30,10 +33,11 @@ pub(super) async fn get_swap_result(rpc_provider: Arc<dyn RpcProvider>, chain: C
     };
 
     let fill_status = fill_status(rpc_provider, &deposit).await?;
+    let status = deposit_swap_status(fill_status, deposit.relay_data.fill_deadline, DateTime::now());
     Ok(SwapResult {
-        status: deposit_swap_status(fill_status, deposit.relay_data.fill_deadline, DateTime::now()),
         metadata: deposit.swap_metadata(supported_asset_for_token),
-        eta_in_seconds: None,
+        reason: (status == SwapStatus::Refunded).then_some(SwapFailureReason::Expired),
+        ..SwapResult::from(status)
     })
 }
 

@@ -256,6 +256,10 @@ impl Swapper for UniswapV3 {
         SwapAmountMode::Fixed
     }
 
+    fn signs_permit2(&self, request: &QuoteRequest) -> bool {
+        routed_request(request, PROTOCOL).is_ok_and(|(_, input, ..)| input.funding == Funding::Token)
+    }
+
     async fn preload_routes(&self, from_asset: &AssetId, to_asset: &AssetId) {
         let Ok((_, input, output)) = routed_pair(from_asset, to_asset, PROTOCOL) else {
             return;
@@ -427,6 +431,16 @@ mod tests {
                 payer_is_user: false,
             }
         );
+    }
+
+    #[test]
+    fn test_signs_permit2_only_when_a_token_is_sold() {
+        let swapper = uniswap::universal_router::new_uniswap_v3(Arc::new(ProviderMock::mock_json_rpc_result("0x")));
+        let token = AssetId::from_token(Chain::Ethereum, ETHEREUM_USDC_TOKEN_ID);
+        let native = AssetId::from_chain(Chain::Ethereum);
+
+        assert!(swapper.signs_permit2(&mock_quote(token.clone().into(), native.clone().into())));
+        assert!(!swapper.signs_permit2(&mock_quote(native.into(), token.into())));
     }
 
     #[tokio::test]

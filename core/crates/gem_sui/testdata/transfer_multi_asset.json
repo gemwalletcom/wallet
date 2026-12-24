@@ -1,5 +1,6 @@
 {
   "digest": "GnE4tZeTmkmoB5Z3oLMbdgYdmfGrBH4ikzux5PYGTX87",
+  "sender": "0x05457174b18017337c9c5d02f2b344fb00bc6e2ef76a6307c490185f2483e462",
   "effects": {
     "status": {
       "status": "success"
@@ -9,11 +10,6 @@
       "storageCost": "7235200",
       "storageRebate": "3581424",
       "nonRefundableStorageFee": "36176"
-    },
-    "gasObject": {
-      "owner": {
-        "AddressOwner": "0x05457174b18017337c9c5d02f2b344fb00bc6e2ef76a6307c490185f2483e462"
-      }
     }
   },
   "balanceChanges": [

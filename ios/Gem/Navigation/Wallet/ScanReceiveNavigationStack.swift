@@ -1,6 +1,7 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
 import Assets
+import Components
 import Primitives
 import PrimitivesComponents
 import QRScanner
@@ -26,10 +27,7 @@ struct ScanReceiveNavigationStack: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarDismissItem(
-                    type: .close,
-                    placement: .topBarLeading,
-                )
+                ToolbarDismissItem()
                 if model.showsSelector {
                     ToolbarItem(placement: .principal) {
                         Picker("", selection: $model.mode) {

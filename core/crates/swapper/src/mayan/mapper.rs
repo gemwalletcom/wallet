@@ -18,9 +18,8 @@ use super::{
 
 pub fn map_swap_result(result: &MayanTransactionResult, output_decimals: Option<u32>) -> SwapResult {
     SwapResult {
-        status: result.client_status.swap_status(),
         metadata: result.swap_metadata(output_decimals),
-        eta_in_seconds: None,
+        ..SwapResult::from(result.client_status.swap_status())
     }
 }
 
@@ -172,9 +171,8 @@ mod tests {
             assert_eq!(
                 map_swap_result(&result(json), None),
                 SwapResult {
-                    status: SwapStatus::Completed,
                     metadata: Some(TransactionSwapMetadata::new(from_asset, from_value.parse().unwrap(), to_asset, to_value.parse().unwrap(), SwapperProvider::Mayan).with_referral_fee(referral_fee)),
-                    eta_in_seconds: None,
+                    ..SwapResult::from(SwapStatus::Completed)
                 }
             );
         }

@@ -1,3 +1,4 @@
+use crate::{SwapperError, error::ProviderErrorResponse};
 use num_bigint::BigUint;
 use serde::{Deserialize, Serialize};
 use serde_serializers::deserialize_biguint_from_str;
@@ -79,11 +80,23 @@ pub struct QuoteResponseError {
     pub message: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(untagged)]
-pub enum QuoteResponseResult {
-    Ok(Box<QuoteResponse>),
-    Err(QuoteResponseError),
+impl QuoteResponseError {
+    const BRIDGE_MINIMUM: &str = "Amount is too low for bridge";
+    const BRIDGE_MINIMUM_VALUE: &str = "try at least ";
+    const SWAP_LIMIT: &str = "minimum swap amount";
+
+    fn min_amount(&self) -> Option<String> {
+        self.message.split_once(Self::BRIDGE_MINIMUM_VALUE).map(|(_, minimum)| minimum.to_string())
+    }
+}
+
+impl ProviderErrorResponse for QuoteResponseError {
+    fn into_swapper_error(self) -> Option<SwapperError> {
+        if [Self::BRIDGE_MINIMUM, Self::SWAP_LIMIT].iter().any(|minimum| self.message.contains(minimum)) {
+            return Some(SwapperError::InputAmountError { min_amount: self.min_amount() });
+        }
+        Some(SwapperError::ComputeQuoteError(format!("Near Intents quote error: {}", self.message)))
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -127,6 +140,7 @@ pub struct SwapTransaction {
     pub destination_chain_tx_hashes: Vec<String>,
     #[serde(default)]
     pub app_fees: Vec<AppFee>,
+    pub refund_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -157,6 +171,7 @@ struct StatusSwapDetails {
     amount_in: Option<String>,
     amount_out: Option<String>,
     destination_chain_tx_hashes: Vec<StatusTransaction>,
+    refund_reason: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -198,6 +213,7 @@ impl From<StatusResponse> for SwapTransaction {
             amount_out: response.swap_details.amount_out.unwrap_or(quote.amount_out),
             destination_chain_tx_hashes: response.swap_details.destination_chain_tx_hashes.into_iter().map(|transaction| transaction.hash).collect(),
             app_fees: quote_request.app_fees,
+            refund_reason: response.swap_details.refund_reason,
         }
     }
 }

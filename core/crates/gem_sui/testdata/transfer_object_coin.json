@@ -10,11 +10,6 @@
     },
     "status": {
       "status": "success"
-    },
-    "gasObject": {
-      "owner": {
-        "AddressOwner": "0x204034556683bfd223c62edd67fec690b1fdf385ae00cad12aed50b4663614c2"
-      }
     }
   },
   "move_call_packages": [

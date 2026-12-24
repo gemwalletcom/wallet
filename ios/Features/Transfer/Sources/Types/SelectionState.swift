@@ -5,7 +5,7 @@ import Foundation
 @Observable
 public final class SelectionState<T> {
     public let options: [T]
-    public var selected: T
+    public let selected: T
     public let isEnabled: Bool
     public let title: String
 

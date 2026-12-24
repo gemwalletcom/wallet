@@ -21,7 +21,6 @@ import com.gemwallet.android.ext.toPrimitives
 import com.gemwallet.android.features.transfer.viewmodels.amount.providers.AmountPerpetualProvider
 import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.PercentSuggestionsBar
-import com.gemwallet.android.ui.components.buttons.MainActionButton
 import com.gemwallet.android.ui.components.isKeyboardVisible
 import com.gemwallet.android.ui.components.list_item.AssetListItem
 import com.gemwallet.android.ui.components.list_item.GemListRowView
@@ -29,7 +28,6 @@ import com.gemwallet.android.ui.components.perpetual.AutocloseInputSection
 import com.gemwallet.android.ui.components.screen.ModalBottomSheet
 import com.gemwallet.android.ui.components.screen.SheetExpansion
 import com.gemwallet.android.ui.models.ListPosition
-import com.gemwallet.android.ui.models.buttonState
 import com.gemwallet.android.ui.theme.Spacer16
 import com.gemwallet.android.ui.theme.sceneContentPadding
 import com.wallet.core.primitives.TpslType
@@ -51,6 +49,12 @@ internal fun AmountAutocloseSheet(isVisible: Boolean, provider: AmountPerpetualP
         onDismissRequest = onDismiss,
         expansion = SheetExpansion.Full,
         title = stringResource(R.string.perpetual_auto_close),
+        onConfirm = {
+            if (provider.onAutocloseSubmitted()) {
+                onDismiss()
+            }
+        },
+        isConfirmEnabled = viewState.confirmEnabled,
     ) {
         val isPercentBarVisible = WindowInsets.isKeyboardVisible && activeField != null && activeField.text.isEmpty()
         Column(
@@ -94,21 +98,11 @@ internal fun AmountAutocloseSheet(isVisible: Boolean, provider: AmountPerpetualP
                     },
                 )
             }
-            Box(modifier = Modifier.padding(horizontal = sceneContentPadding())) {
-                if (isPercentBarVisible) {
+            if (isPercentBarVisible) {
+                Box(modifier = Modifier.padding(horizontal = sceneContentPadding())) {
                     PercentSuggestionsBar(
                         suggestions = activeField.suggestions,
                         onPercentSelected = { percent -> provider.onAutoclosePercentSelected(activeField.tpslType.toPrimitives(), percent) },
-                    )
-                } else {
-                    MainActionButton(
-                        title = stringResource(R.string.common_done),
-                        state = buttonState(enabled = viewState.confirmEnabled),
-                        onClick = {
-                            if (provider.onAutocloseSubmitted()) {
-                                onDismiss()
-                            }
-                        },
                     )
                 }
             }
