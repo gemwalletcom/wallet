@@ -1,16 +1,11 @@
-use std::collections::HashSet;
-
 use primitives::{AssetId, BannerEvent, WalletConfiguration, WalletId};
 
 use crate::services::banner::GemBannerKey;
 
 pub fn externally_controlled_banners(wallet_id: &WalletId, configuration: &WalletConfiguration) -> Vec<GemBannerKey> {
-    let mut seen = HashSet::new();
     configuration
-        .multi_signature_accounts
+        .externally_controlled_accounts
         .iter()
-        .chain(&configuration.externally_controlled_accounts)
-        .filter(|account| seen.insert(*account))
         .map(|account| GemBannerKey {
             wallet_id: Some(wallet_id.clone()),
             asset_id: Some(AssetId::from_chain(account.chain)),
@@ -25,26 +20,19 @@ mod tests {
     use primitives::{Chain, ChainAddress};
 
     #[test]
-    fn test_externally_controlled_banners_one_per_account_from_either_field() {
+    fn test_externally_controlled_banners_one_per_account() {
         let wallet_id = WalletId::Multicoin("0x1".into());
-        let accounts = vec![ChainAddress::new(Chain::Tron, "t1".into()), ChainAddress::new(Chain::Solana, "s1".into())];
-        let current_api = WalletConfiguration {
-            multi_signature_accounts: accounts.clone(),
-            externally_controlled_accounts: accounts.clone(),
-        };
-        let previous_api = WalletConfiguration {
-            multi_signature_accounts: accounts,
-            externally_controlled_accounts: vec![],
+        let configuration = WalletConfiguration {
+            multi_signature_accounts: vec![],
+            externally_controlled_accounts: vec![ChainAddress::new(Chain::Tron, "t1".into()), ChainAddress::new(Chain::Solana, "s1".into())],
         };
         let empty = WalletConfiguration {
             multi_signature_accounts: vec![],
             externally_controlled_accounts: vec![],
         };
 
-        let banners = externally_controlled_banners(&wallet_id, &current_api);
-
         assert_eq!(
-            banners,
+            externally_controlled_banners(&wallet_id, &configuration),
             vec![
                 GemBannerKey {
                     wallet_id: Some(wallet_id.clone()),
@@ -58,7 +46,6 @@ mod tests {
                 },
             ]
         );
-        assert_eq!(externally_controlled_banners(&wallet_id, &previous_api), banners);
         assert!(externally_controlled_banners(&wallet_id, &empty).is_empty());
     }
 }
