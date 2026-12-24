@@ -221,7 +221,6 @@ pub mod test {
         assert_eq!(
             map_swap_result(&swap_response(include_str!("./test/swap_eth_to_btc.json"))),
             SwapResult {
-                status: SwapStatus::Completed,
                 metadata: Some(TransactionSwapMetadata::new(
                     AssetId::from_chain(Chain::Ethereum),
                     BigUint::from(3190309612162680465u64),
@@ -229,8 +228,7 @@ pub mod test {
                     BigUint::from(9294445u64),
                     SwapperProvider::Chainflip
                 )),
-                eta_in_seconds: None,
-                reason: None,
+                ..SwapResult::from(SwapStatus::Completed)
             }
         );
     }
@@ -269,7 +267,6 @@ pub mod test {
         assert_eq!(
             map_swap_result(&swap_response(include_str!("./test/swap_usdc_to_sol.json"))),
             SwapResult {
-                status: SwapStatus::Completed,
                 metadata: Some(TransactionSwapMetadata::new(
                     ETHEREUM_USDC_ASSET_ID.clone(),
                     BigUint::from(39991656u64),
@@ -277,8 +274,7 @@ pub mod test {
                     BigUint::from(505634558u64),
                     SwapperProvider::Chainflip
                 )),
-                eta_in_seconds: None,
-                reason: None,
+                ..SwapResult::from(SwapStatus::Completed)
             }
         );
     }
@@ -288,7 +284,6 @@ pub mod test {
         assert_eq!(
             map_swap_result(&swap_response(include_str!("./test/swap_sol_to_btc.json"))),
             SwapResult {
-                status: SwapStatus::Completed,
                 metadata: Some(TransactionSwapMetadata::new(
                     AssetId::from_chain(Chain::Solana),
                     BigUint::from(150000000u64),
@@ -296,8 +291,7 @@ pub mod test {
                     BigUint::from(17057u64),
                     SwapperProvider::Chainflip
                 )),
-                eta_in_seconds: None,
-                reason: None,
+                ..SwapResult::from(SwapStatus::Completed)
             }
         );
     }

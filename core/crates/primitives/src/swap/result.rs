@@ -22,7 +22,6 @@ pub enum SwapFailureReason {
     NoLiquidity,
     Rejected,
     Slippage,
-    TradingHalted,
     #[serde(untagged)]
     #[strum(default)]
     Other(String),

@@ -17,6 +17,6 @@ impl THORChainAsset {
 
 impl ThorChain<MockClient> {
     pub fn mock(client: MockClient) -> Self {
-        Self::with_clients(ThorChainSwapClient::new(client.clone()), ThorChainSwapClient::new(client), Arc::new(ProviderMock::new(String::new())))
+        Self::with_client(ThorChainSwapClient::new(client), Arc::new(ProviderMock::new(String::new())))
     }
 }

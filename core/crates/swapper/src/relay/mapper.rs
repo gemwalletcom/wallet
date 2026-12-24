@@ -140,10 +140,9 @@ pub fn map_swap_result(request: &RelayRequest) -> SwapResult {
     });
 
     SwapResult {
-        status: request.swap_status(),
         metadata,
-        eta_in_seconds: None,
         reason: request.data.as_ref().and_then(|data| data.refund_fail_reason.as_deref().or(data.fail_reason.as_deref())).map(map_failure_reason),
+        ..SwapResult::from(request.swap_status())
     }
 }
 
@@ -316,7 +315,6 @@ mod tests {
         assert_eq!(
             map_swap_result(&response.requests[0]),
             SwapResult {
-                status: SwapStatus::Completed,
                 metadata: Some(TransactionSwapMetadata::new(
                     AssetId::from_chain(Chain::Bitcoin),
                     BigUint::from(75_357u64),
@@ -324,15 +322,13 @@ mod tests {
                     BigUint::from(22_836_941_417_936_141u64),
                     SwapperProvider::Relay
                 )),
-                eta_in_seconds: None,
-                reason: None,
+                ..SwapResult::from(SwapStatus::Completed)
             }
         );
         let response: RelayRequestsResponse = serde_json::from_str(include_str!("testdata/request_base_usdc_to_btc.json")).unwrap();
         assert_eq!(
             map_swap_result(&response.requests[0]),
             SwapResult {
-                status: SwapStatus::Completed,
                 metadata: Some(TransactionSwapMetadata::new(
                     BASE_USDC_ASSET_ID.clone(),
                     BigUint::from(109_077_539u64),
@@ -340,8 +336,7 @@ mod tests {
                     BigUint::from(137_291u64),
                     SwapperProvider::Relay
                 )),
-                eta_in_seconds: None,
-                reason: None,
+                ..SwapResult::from(SwapStatus::Completed)
             }
         );
     }

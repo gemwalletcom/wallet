@@ -56,62 +56,28 @@ mod tests {
         let completed = transaction_with_swap_result(
             Transaction::mock(),
             SwapResult {
-                status: SwapStatus::Completed,
                 metadata: Some(metadata.clone()),
-                eta_in_seconds: None,
-                reason: None,
+                ..SwapResult::from(SwapStatus::Completed)
             },
         );
         assert_eq!(completed.transaction_type, TransactionType::Swap);
         assert_eq!(completed.state, TransactionState::Confirmed);
         assert_eq!(completed.swap_metadata(), Some(metadata));
 
-        let pending = transaction_with_swap_result(
-            Transaction::mock(),
-            SwapResult {
-                status: SwapStatus::Pending,
-                metadata: None,
-                eta_in_seconds: None,
-                reason: None,
-            },
-        );
+        let pending = transaction_with_swap_result(Transaction::mock(), SwapResult::from(SwapStatus::Pending));
         assert_eq!(pending.transaction_type, TransactionType::Transfer);
         assert_eq!(pending.state, TransactionState::Confirmed);
         assert_eq!(pending.metadata, None);
 
-        let refunded = transaction_with_swap_result(
-            completed,
-            SwapResult {
-                status: SwapStatus::Refunded,
-                metadata: None,
-                eta_in_seconds: None,
-                reason: None,
-            },
-        );
+        let refunded = transaction_with_swap_result(completed, SwapResult::from(SwapStatus::Refunded));
         assert_eq!(refunded.state, TransactionState::Refunded);
         assert_eq!(refunded.swap_metadata().and_then(|metadata| metadata.referral_fee), None);
 
-        let completed_without_metadata = transaction_with_swap_result(
-            Transaction::mock(),
-            SwapResult {
-                status: SwapStatus::Completed,
-                metadata: None,
-                eta_in_seconds: None,
-                reason: None,
-            },
-        );
+        let completed_without_metadata = transaction_with_swap_result(Transaction::mock(), SwapResult::from(SwapStatus::Completed));
         assert_eq!(completed_without_metadata.transaction_type, TransactionType::Transfer);
         assert_eq!(completed_without_metadata.state, TransactionState::Confirmed);
 
-        let failed_without_metadata = transaction_with_swap_result(
-            Transaction::mock(),
-            SwapResult {
-                status: SwapStatus::Failed,
-                metadata: None,
-                eta_in_seconds: None,
-                reason: None,
-            },
-        );
+        let failed_without_metadata = transaction_with_swap_result(Transaction::mock(), SwapResult::from(SwapStatus::Failed));
         assert_eq!(failed_without_metadata.transaction_type, TransactionType::Swap);
         assert_eq!(failed_without_metadata.state, TransactionState::Failed);
     }

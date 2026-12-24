@@ -106,12 +106,7 @@ impl BrokerSwapStatus {
         match status {
             SwapStatus::AwaitingDeposit | SwapStatus::Pending => {
                 let eta_in_seconds = self.estimated_duration_seconds.filter(|seconds| seconds.is_finite() && *seconds > 0.0).and_then(|seconds| seconds.ceil().to_u32());
-                return SwapResult {
-                    status,
-                    metadata: None,
-                    eta_in_seconds,
-                    reason: None,
-                };
+                return SwapResult { eta_in_seconds, ..SwapResult::from(status) };
             }
             SwapStatus::Failed | SwapStatus::Refunded => {
                 return SwapResult {
@@ -130,12 +125,7 @@ impl BrokerSwapStatus {
             Some(TransactionSwapMetadata::new(from_asset, from_value, to_asset, to_value, SwapperProvider::Chainflip).with_referral_fee(self.referral_fee(assets)))
         })();
 
-        SwapResult {
-            status,
-            metadata,
-            eta_in_seconds: None,
-            reason: None,
-        }
+        SwapResult { metadata, ..SwapResult::from(status) }
     }
 }
 
@@ -177,10 +167,8 @@ mod tests {
         assert_eq!(
             pending.swap_result(&AssetsResponse::mock()),
             SwapResult {
-                status: SwapStatus::Pending,
-                metadata: None,
                 eta_in_seconds: Some(103),
-                reason: None,
+                ..SwapResult::from(SwapStatus::Pending)
             }
         );
 

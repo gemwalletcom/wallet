@@ -146,10 +146,9 @@ where
         };
         let metadata = Self::build_swap_metadata(transaction, &status);
         SwapResult {
-            status,
             metadata,
-            eta_in_seconds: None,
             reason: transaction.refund_reason.as_deref().map(Self::map_failure_reason),
+            ..SwapResult::from(status)
         }
     }
 
@@ -409,7 +408,6 @@ mod tests {
         assert_eq!(
             result,
             SwapResult {
-                status: SwapStatus::Completed,
                 metadata: Some(TransactionSwapMetadata::new(
                     AssetId::from_chain(Chain::AvalancheC),
                     BigUint::from(28000000000000000u64),
@@ -417,8 +415,7 @@ mod tests {
                     BigUint::from(399605209991817u64),
                     SwapperProvider::NearIntents
                 )),
-                eta_in_seconds: None,
-                reason: None,
+                ..SwapResult::from(SwapStatus::Completed)
             }
         );
     }
@@ -462,7 +459,6 @@ mod tests {
         assert_eq!(
             result,
             SwapResult {
-                status: SwapStatus::Pending,
                 metadata: Some(TransactionSwapMetadata::new(
                     AssetId::from_chain(Chain::Solana),
                     BigUint::from(646605458u64),
@@ -470,8 +466,7 @@ mod tests {
                     BigUint::from(69086u64),
                     SwapperProvider::NearIntents
                 )),
-                eta_in_seconds: None,
-                reason: None,
+                ..SwapResult::from(SwapStatus::Pending)
             }
         );
     }
@@ -490,7 +485,6 @@ mod tests {
         assert_eq!(
             result,
             SwapResult {
-                status: SwapStatus::Refunded,
                 metadata: Some(TransactionSwapMetadata::new(
                     TON_USDT_ASSET_ID.clone(),
                     BigUint::from(6321766u64),
@@ -498,8 +492,7 @@ mod tests {
                     BigUint::from(9690124016594003u64),
                     SwapperProvider::NearIntents
                 )),
-                eta_in_seconds: None,
-                reason: None,
+                ..SwapResult::from(SwapStatus::Refunded)
             }
         );
     }
@@ -734,7 +727,6 @@ mod swap_integration_tests {
         assert_eq!(
             swap_result,
             SwapResult {
-                status: SwapStatus::Completed,
                 metadata: Some(TransactionSwapMetadata::new(
                     AssetId::from_chain(Chain::Bitcoin),
                     BigUint::from(51_420_000u64),
@@ -742,8 +734,7 @@ mod swap_integration_tests {
                     BigUint::from(15_522_052_189_488_992_033u128),
                     SwapperProvider::NearIntents,
                 )),
-                eta_in_seconds: None,
-                reason: None,
+                ..SwapResult::from(SwapStatus::Completed)
             }
         );
 
