@@ -58,9 +58,9 @@ fn explore_lists() -> [(String, ExploreLayout); 6] {
     [
         (AssetTag::Trending.as_ref(), ExploreLayout::Cards),
         (AssetTag::Gainers.as_ref(), ExploreLayout::Rows),
-        (AssetTag::TrendingFiatPurchase.as_ref(), ExploreLayout::Cards),
         (AssetTag::Losers.as_ref(), ExploreLayout::Rows),
-        (XSTOCKS_LIST, ExploreLayout::Cards),
+        (AssetTag::TrendingFiatPurchase.as_ref(), ExploreLayout::Rows),
+        (XSTOCKS_LIST, ExploreLayout::Rows),
         (AssetTag::MarketCap.as_ref(), ExploreLayout::Rows),
     ]
     .map(|(tag_id, layout)| (tag_id.to_string(), layout))

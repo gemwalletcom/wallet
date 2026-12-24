@@ -1,6 +1,6 @@
 # Explore
 
-A tab for discovering the market: overall market figures, then short lists of assets: Trending, Top Gainers, Popular, Top Losers, xStocks and Market Cap.
+A tab for discovering the market: overall market figures, then short lists of assets: Trending, Top Gainers, Top Losers, Popular, xStocks and Market Cap.
 
 ```mermaid
 flowchart LR
@@ -11,7 +11,7 @@ flowchart LR
 
 1. The tab bar shows Wallet, Explore, Activity and Settings; Explore shows the sections the server sends, in its order.
 2. The market section shows Market Cap and 24h Volume, each with its 24-hour change, and the Fear and Greed index on a gauge.
-3. Six lists follow. Trending, Popular and xStocks show each asset as a card with its symbol and 24-hour change; Top Gainers, Top Losers and Market Cap show each as an asset row with its name, price, 24-hour change and market cap.
+3. Six lists follow. Trending comes first and shows each asset as a card with its symbol and 24-hour change; Top Gainers, Top Losers, Popular, xStocks and Market Cap show each as an asset row with its name, price, 24-hour change and market cap.
 4. Popular holds the assets Gem users bought most in the last 30 days, xStocks the tokenized stocks, and Market Cap the largest assets first.
 5. Each list shows its first three assets, and an asset available on several networks appears once.
 6. Tapping a market card opens its chart in a full-screen modal over Explore, one month at first. Market Cap and 24h Volume offer a day, a week, a month and a year; Fear and Greed, which is published once a day, offers a week, a month and a year.
@@ -46,4 +46,4 @@ None recorded.
 ## Rules
 
 - A market figure is one metric: its card, chart, title and value format all follow from it, so a new metric ships as one more entry.
-- The server decides which sections Explore shows and in what order, per device; the app only draws the kinds it knows. A list is a tag, so any tag can become a section. A new kind ships to the apps first and is sent only once the release that draws it has rolled out.
+- The server decides which sections Explore shows and in what order, per device; the app only draws the kinds it knows. A list is a tag, so any tag can become a section. Trending is the only list drawn as cards, right under the market cards; every other list uses rows, so the screen never switches back and forth. A new kind ships to the apps first and is sent only once the release that draws it has rolled out.
