@@ -33,7 +33,6 @@ flowchart LR
 | A change falls | 24h Volume `▼ 3.80%` in red, a card `-2.32%` in red | |
 | The user opens a market chart | it ends on the figure its card shows, with the change over the chosen period; Fear and Greed shows its index without a change | the card and the chart come from the same update |
 | A market chart cannot load | it shows that there is no data, or the offline error | the shared [charts](../PRODUCT.md#charts) rule |
-| The Fear and Greed index changes | the gauge fills up to the index in one color: red below 40 (fear), orange from 40 to 59 (neutral), green from 60 (greed) | the bands CoinMarketCap publishes with the index |
 | A value is large | Market Cap `$3.12T`, Volume `$118.4B`, a row's market cap `$14.6B` | the shared [large values](../PRODUCT.md#numbers) rule |
 | The user changes currency | the sections refresh in place with every value in the new currency | the server sends US dollars and the app converts with the rate it already holds, so an asset shows the same price here as on its own screen |
 | The user switches wallet | the sections stay on screen and refresh in place | the sections are the same for every wallet; the refresh only saves the listed assets to the new wallet so they open there |
