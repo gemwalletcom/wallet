@@ -85,6 +85,7 @@ import enum Gemstone.GemTransactionsFilterSummary
 import enum Gemstone.GemTransactionStateTone
 import enum Gemstone.GemTransactionTitle
 import enum Gemstone.GemTriggerOrder
+import enum Gemstone.GemValueTone
 import enum Gemstone.GemWalletConnectFailure
 import enum Gemstone.GemWalletImportKind
 import enum Gemstone.GemWalletSecret
@@ -1838,6 +1839,16 @@ public extension Gemstone.MarketMetric {
         case .marketCap: Localized.Asset.marketCap
         case .fearGreed: Localized.Markets.fearGreed
         case .volume: Localized.Markets.dailyVolume
+        }
+    }
+}
+
+public extension GemValueTone {
+    var directionTitle: String? {
+        switch self {
+        case .positive: Localized.PriceAlerts.Direction.increasesBy
+        case .negative: Localized.PriceAlerts.Direction.decreasesBy
+        case .plain, .neutral, .warning: nil
         }
     }
 }

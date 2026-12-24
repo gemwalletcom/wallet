@@ -113,6 +113,7 @@ import uniffi.gemstone.GemTransactionStateTone
 import uniffi.gemstone.GemTransactionTitle
 import uniffi.gemstone.GemTransactionsFilterSummary
 import uniffi.gemstone.GemTriggerOrder
+import uniffi.gemstone.GemValueTone
 import uniffi.gemstone.GemWalletConnectFailure
 import uniffi.gemstone.GemWalletImportKind
 import uniffi.gemstone.GemWalletSecretKind
@@ -1266,6 +1267,13 @@ fun MarketMetric.titleRes(): Int = when (this) {
     MarketMetric.MARKET_CAP -> R.string.asset_market_cap
     MarketMetric.FEAR_GREED -> R.string.markets_fear_greed
     MarketMetric.VOLUME -> R.string.markets_daily_volume
+}
+
+@StringRes
+fun GemValueTone.directionTitleRes(): Int? = when (this) {
+    GemValueTone.POSITIVE -> R.string.price_alerts_direction_increases_by
+    GemValueTone.NEGATIVE -> R.string.price_alerts_direction_decreases_by
+    GemValueTone.PLAIN, GemValueTone.NEUTRAL, GemValueTone.WARNING -> null
 }
 
 fun GemExploreList.text(context: Context): String = when (this) {

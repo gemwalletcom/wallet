@@ -18,6 +18,8 @@ object AppIcons {
     val ArrowCircleDown: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_arrow_circle_down)
     val ArrowCircleUp: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_arrow_circle_up)
     val ArrowDownward: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_arrow_downward)
+    val ArrowTriangleDown: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_arrow_triangle_down)
+    val ArrowTriangleUp: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_arrow_triangle_up)
     val ArrowUpward: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_arrow_upward)
     val Article: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_article)
     val Camera: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_camera)

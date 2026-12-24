@@ -1,16 +1,22 @@
 package com.gemwallet.android.features.explore.presents.components
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import com.gemwallet.android.model.text
 import com.gemwallet.android.ui.components.NumericText
+import com.gemwallet.android.ui.localization.directionTitleRes
 import com.gemwallet.android.ui.localization.titleRes
 import com.gemwallet.android.ui.style.color
-import com.gemwallet.android.ui.style.directionGlyph
+import com.gemwallet.android.ui.style.directionIcon
+import com.gemwallet.android.ui.theme.paddingHalfSmall
 import uniffi.gemstone.GemExploreStat
 import uniffi.gemstone.GemExploreStatContent
 import uniffi.gemstone.GemFormattedNumber
@@ -33,7 +39,19 @@ internal fun ExploreMarkets(stats: List<GemExploreStat>, onClick: (MarketMetric)
 private fun StatValue(value: GemFormattedNumber, change: GemFormattedNumber) {
     Column {
         CardText(text = value.text(), style = MaterialTheme.typography.titleMedium, color = value.tone.color())
-        CardText(text = listOfNotNull(change.tone.directionGlyph(), change.text()).joinToString(" "), style = MaterialTheme.typography.bodyMedium, color = change.tone.color())
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(paddingHalfSmall),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            change.tone.directionIcon()?.let { icon ->
+                Icon(
+                    imageVector = icon,
+                    contentDescription = change.tone.directionTitleRes()?.let { stringResource(it) },
+                    tint = change.tone.color(),
+                )
+            }
+            CardText(text = change.text(), style = MaterialTheme.typography.bodyMedium, color = change.tone.color())
+        }
     }
 }
 

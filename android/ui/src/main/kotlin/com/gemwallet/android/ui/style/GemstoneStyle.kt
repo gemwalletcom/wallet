@@ -223,9 +223,10 @@ fun GemValueTone.color(): Color = when (this) {
     GemValueTone.NEGATIVE -> MaterialTheme.colorScheme.error
 }
 
-fun GemValueTone.directionGlyph(): String? = when (this) {
-    GemValueTone.POSITIVE -> "▲"
-    GemValueTone.NEGATIVE -> "▼"
+@Composable
+fun GemValueTone.directionIcon(): ImageVector? = when (this) {
+    GemValueTone.POSITIVE -> AppIcons.ArrowTriangleUp
+    GemValueTone.NEGATIVE -> AppIcons.ArrowTriangleDown
     GemValueTone.PLAIN, GemValueTone.NEUTRAL, GemValueTone.WARNING -> null
 }
 

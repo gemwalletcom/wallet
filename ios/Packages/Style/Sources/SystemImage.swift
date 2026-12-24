@@ -11,6 +11,8 @@ public enum SystemImage {
     public static let copy = "doc.on.doc"
     public static let arrowSwap = "arrow.up.arrow.down"
     public static let arrowUp = "arrow.up"
+    public static let arrowTriangleUp = "arrowtriangle.up.fill"
+    public static let arrowTriangleDown = "arrowtriangle.down.fill"
     public static let paperplane = "paperplane"
     public static let bubbleLeftAndBubbleRight = "bubble.left.and.bubble.right"
     public static let chevronDown = "chevron.down"

@@ -31,8 +31,16 @@ struct ExploreStatView: View {
         VStack(alignment: .leading, spacing: .tiny) {
             Text(value.text())
                 .textStyle(.bodySemibold)
-            Text([change.tone.directionGlyph, change.text()].compactMap(\.self).joined(separator: " "))
-                .textStyle(TextStyle(font: .footnote, color: change.tone.color))
+            HStack(spacing: .tiny) {
+                if let image = change.tone.directionImage, let title = change.tone.directionTitle {
+                    image
+                        .font(.caption)
+                        .foregroundStyle(change.tone.color)
+                        .accessibilityLabel(title)
+                }
+                Text(change.text())
+                    .textStyle(TextStyle(font: .footnote, color: change.tone.color))
+            }
         }
     }
 }
