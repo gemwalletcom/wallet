@@ -42,7 +42,7 @@ impl CheckReporter for CheckerReporter {
             urgency = check.urgency.as_ref(),
             state = state.as_ref(),
             attempts = run.attempts.len(),
-            values = run.values().map(|(name, value)| format!("{name}={value}")).collect::<Vec<_>>().join(", "),
+            values = run.values().map(|(name, value)| format!("{name} {value}")).collect::<Vec<_>>().join(", "),
             duration = DurationMs(run.latency()),
         );
     }
