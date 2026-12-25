@@ -75,9 +75,11 @@ impl Check {
 
     pub fn mock_with_steps(steps: &[Value]) -> Self {
         Self {
+            category: "Services".to_string(),
             group: "Example".to_string(),
             name: "Order".to_string(),
             urgency: Urgency::High,
+            details: "GET https://example.com".to_string(),
             interval: Duration::from_secs(60),
             recheck: Duration::from_secs(10),
             retry: Retry {
@@ -97,6 +99,7 @@ impl CheckRun {
                 steps: vec![StepRun {
                     name: "Quote".to_string(),
                     latency: Duration::from_millis(400),
+                    values: reason.is_none().then(|| ("amount".to_string(), 0.5)).into_iter().collect(),
                     failure: reason.map(|reason| Failure::new(reason, "failed")),
                 }],
             })

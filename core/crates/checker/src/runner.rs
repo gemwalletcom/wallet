@@ -11,6 +11,7 @@ use tokio::time::{Instant, sleep, timeout_at};
 use crate::check::{Attempt, Check, CheckRun, CheckState, Failure, FailureReason, StepRun};
 use crate::client::CheckClient;
 use crate::loader::{CheckerConfig, LogConfig};
+use crate::record::{History, Values};
 use crate::step::Step;
 use crate::variables::Variables;
 
@@ -48,49 +49,47 @@ impl Checker {
     }
 
     async fn repeat(self: Arc<Self>, check: Check, mut shutdown: ShutdownReceiver) {
+        let mut history = History::default();
         loop {
             let run = tokio::select! {
-                run = self.run_check(&check) => run,
+                run = self.run_check(&check, &mut history) => run,
                 _ = shutdown.changed() => return,
             };
             self.reporter.report(&check, &run);
-            let interval = match run.state() {
-                CheckState::Passed | CheckState::Retried | CheckState::Warning => check.interval,
-                CheckState::Failed => check.recheck,
-            };
-            if sleep_or_shutdown(interval, &shutdown).await {
+            if sleep_or_shutdown(check.interval_after(run.state()), &shutdown).await {
                 return;
             }
         }
     }
 
-    async fn run_check(&self, check: &Check) -> CheckRun {
+    async fn run_check(&self, check: &Check, history: &mut History) -> CheckRun {
         let mut run = CheckRun {
-            attempts: vec![self.run_attempt(check).await],
+            attempts: vec![self.run_attempt(check, history).await],
         };
         while run.state() == CheckState::Failed && run.attempts.len() < check.retry.attempts.get() {
             sleep(check.retry.delay).await;
-            run.attempts.push(self.run_attempt(check).await);
+            run.attempts.push(self.run_attempt(check, history).await);
         }
         run
     }
 
-    async fn run_attempt(&self, check: &Check) -> Attempt {
+    async fn run_attempt(&self, check: &Check, history: &mut History) -> Attempt {
         let _permit = self.limit.acquire().await;
         let mut saved = Variables::new();
         let mut steps = Vec::new();
         for step in &check.steps {
             let started = Instant::now();
-            let failure = self.run_step(step, &mut saved, started).await.err().map(|failure| Failure {
-                is_warning: step.warning.contains(&failure.reason),
-                message: self.shorten(&failure.message),
-                response: self.shorten(&failure.response),
-                ..failure
-            });
-            let is_failed = failure.is_some();
+            let result = self.run_step(step, &mut saved, history, started).await;
+            let latency = started.elapsed();
+            let is_failed = result.is_err();
+            let (values, failure) = match result {
+                Ok(values) => (values, None),
+                Err(failure) => (Values::new(), Some(self.report_failure(step, failure))),
+            };
             steps.push(StepRun {
                 name: step.name.clone(),
-                latency: started.elapsed(),
+                latency,
+                values,
                 failure,
             });
             if is_failed {
@@ -100,20 +99,30 @@ impl Checker {
         Attempt { steps }
     }
 
+    fn report_failure(&self, step: &Step, failure: Failure) -> Failure {
+        Failure {
+            is_warning: step.warning.contains(&failure.reason),
+            message: self.shorten(&failure.message),
+            response: self.shorten(&failure.response),
+            ..failure
+        }
+    }
+
     fn shorten(&self, text: &str) -> String {
         text.chars().take(self.log.length).collect()
     }
 
-    async fn run_step(&self, step: &Step, saved: &mut Variables, started: Instant) -> Result<(), Failure> {
+    async fn run_step(&self, step: &Step, saved: &mut Variables, history: &mut History, started: Instant) -> Result<Values, Failure> {
         let request = step.request(saved, &self.private_key).map_err(|error| Failure::new(FailureReason::Request, error.to_string()))?;
         let mut responses = self.client.send(request);
         let mut failure = None;
         loop {
             match timeout_at(started + step.timeout, responses.next()).await {
                 Ok(Some(response)) => match step.accept(&response?, started.elapsed()) {
-                    Ok(values) => {
-                        saved.extend(values);
-                        return Ok(());
+                    Ok(accepted) => {
+                        history.check(&step.record, &accepted.values)?;
+                        saved.extend(accepted.saved);
+                        return Ok(accepted.values);
                     }
                     Err(rejected) => failure = Some(rejected),
                 },
@@ -144,7 +153,7 @@ mod tests {
             json!({ "method": "POST", "url": "https://example.com/quotes/${id}?fee=1", "body": { "quote": "${quote}" }, "sign": { "wallet": "wallet_1" } }),
         ]);
 
-        let run = Checker::mock(client.clone()).run_check(&check).await;
+        let run = Checker::mock(client.clone()).run_check(&check, &mut History::default()).await;
         let requests = client.requests.lock().unwrap();
         let request = &requests[1];
         let signature = DeviceSignature::from_fields(|name| request.headers().get(name)?.to_str().ok()).unwrap();
@@ -158,9 +167,9 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn test_run_check_retries() {
-        for (second, state) in [(200, CheckState::Retried), (503, CheckState::Failed)] {
+        for (second, state) in [(200, CheckState::Passed), (503, CheckState::Failed)] {
             let client = Arc::new(MockCheckClient::new([vec![Err(ClientError::Network("refused".into()))], vec![Ok(mock_response(second, &json!("busy")))]]));
-            let run = Checker::mock(client).run_check(&Check::mock()).await;
+            let run = Checker::mock(client).run_check(&Check::mock(), &mut History::default()).await;
 
             assert_eq!(run.state(), state);
             assert_eq!(run.attempts.len(), 2);
@@ -176,7 +185,7 @@ mod tests {
         ];
         for (status, state, attempts) in [(200, CheckState::Warning, 1), (503, CheckState::Failed, 2)] {
             let client = Arc::new(MockCheckClient::new(vec![vec![Ok(mock_response(status, &json!({ "paused": true })))]; 2]));
-            let run = Checker::mock(client.clone()).run_check(&Check::mock_with_steps(&steps)).await;
+            let run = Checker::mock(client.clone()).run_check(&Check::mock_with_steps(&steps), &mut History::default()).await;
 
             assert_eq!((run.state(), run.attempts.len()), (state, attempts));
             assert!(client.requests.lock().unwrap().iter().all(|request| request.url().path() == "/status"));
@@ -186,7 +195,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn test_run_check_shortens_a_long_response() {
         let client = Arc::new(MockCheckClient::new(vec![vec![Ok(mock_response(503, &json!("busy".repeat(100))))]; 2]));
-        let run = Checker::mock(client).run_check(&Check::mock()).await;
+        let run = Checker::mock(client).run_check(&Check::mock(), &mut History::default()).await;
 
         assert_eq!(run.attempts[0].failure().unwrap().1.response.len(), 100);
     }
@@ -197,11 +206,11 @@ mod tests {
         let step = json!({ "url": "wss://example.com/stream", "timeout": "5s", "expect": { "body": { "/event": "prices" } } });
 
         let client = MockCheckClient::new([messages.iter().map(|message| Ok(mock_response(None, message))).collect()]);
-        let run = Checker::mock(Arc::new(client)).run_check(&Check::mock_with_steps(std::slice::from_ref(&step))).await;
+        let run = Checker::mock(Arc::new(client)).run_check(&Check::mock_with_steps(std::slice::from_ref(&step)), &mut History::default()).await;
         assert_eq!(run.state(), CheckState::Passed);
 
         let client = MockCheckClient::new([vec![], vec![Ok(mock_response(None, &messages[0]))]]);
-        let run = Checker::mock(Arc::new(client)).run_check(&Check::mock_with_steps(&[step])).await;
+        let run = Checker::mock(Arc::new(client)).run_check(&Check::mock_with_steps(&[step]), &mut History::default()).await;
         let failures = run.attempts.iter().filter_map(|attempt| attempt.failure()).map(|(_, failure)| (failure.reason, failure.message.as_str())).collect::<Vec<_>>();
 
         assert_eq!(run.state(), CheckState::Failed);

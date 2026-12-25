@@ -1,3 +1,4 @@
+category: Services
 group: Example
 
 defaults:
@@ -16,6 +17,8 @@ checks:
     expect:
       body:
         /result: present
+    record:
+      block: { path: /result, must: { increase: 10m } }
     each:
       - { name: Ethereum, chain: ethereum }
       - { name: Base, chain: base }

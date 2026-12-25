@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::error::Error;
+use std::fmt::{self, Display, Formatter};
 use std::time::Duration;
 
 use gem_auth::sign_device_request;
@@ -15,6 +16,7 @@ use serde_serializers::duration;
 use crate::check::{Failure, FailureReason};
 use crate::client::is_websocket;
 use crate::expectation::{Expectations, find};
+use crate::record::{Record, Values};
 use crate::variables::{Variables, expand, expand_text};
 
 #[derive(Debug, Deserialize)]
@@ -37,6 +39,14 @@ pub(crate) struct Step {
     pub(crate) warning: Vec<FailureReason>,
     #[serde(default)]
     pub(crate) save: BTreeMap<String, String>,
+    #[serde(default)]
+    pub(crate) record: BTreeMap<String, Record>,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct Accepted {
+    pub(crate) saved: Variables,
+    pub(crate) values: Values,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -52,6 +62,26 @@ fn default_timeout() -> Duration {
 
 fn deserialize_method<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Method, D::Error> {
     String::deserialize(deserializer)?.parse().map_err(DeserializeError::custom)
+}
+
+impl Display for Step {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        if !self.name.is_empty() {
+            write!(f, "{}: ", self.name)?;
+        }
+        write!(f, "{} {}", self.method, self.url)?;
+        if let Some(body) = &self.body {
+            write!(f, "\n{body}")?;
+        }
+        write!(f, "\nExpects {}", self.expect)?;
+        for (name, record) in &self.record {
+            write!(f, "\nRecords {name} from {record}")?;
+        }
+        if !self.warning.is_empty() {
+            write!(f, "\nWarns on {}", self.warning.iter().map(FailureReason::as_ref).collect::<Vec<_>>().join(", "))?;
+        }
+        Ok(())
+    }
 }
 
 impl Step {
@@ -87,11 +117,20 @@ impl Step {
         Ok(request)
     }
 
-    pub(crate) fn accept(&self, response: &Response, latency: Duration) -> Result<Variables, Failure> {
+    pub(crate) fn accept(&self, response: &Response, latency: Duration) -> Result<Accepted, Failure> {
         let body = serde_json::from_slice(&response.data).unwrap_or_default();
-        self.expect
-            .check(response.status, &body, latency)
-            .and_then(|()| self.save.iter().map(|(name, path)| Ok((name.clone(), find(&body, path)?.clone()))).collect())
-            .map_err(|failure| failure.with_response(&response.data))
+        self.read(response.status, &body, latency).map_err(|failure| failure.with_response(&response.data))
+    }
+
+    fn read(&self, status: Option<u16>, body: &Value, latency: Duration) -> Result<Accepted, Failure> {
+        self.expect.check(status, body, latency)?;
+        let mut accepted = Accepted::default();
+        for (name, path) in &self.save {
+            accepted.saved.insert(name.clone(), find(body, path)?.clone());
+        }
+        for (name, record) in &self.record {
+            accepted.values.insert(name.clone(), record.read(body)?);
+        }
+        Ok(accepted)
     }
 }

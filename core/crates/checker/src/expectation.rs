@@ -84,19 +84,44 @@ pub(crate) fn find<'a>(body: &'a Value, path: &str) -> Result<&'a Value, Failure
     body.pointer(path).filter(|value| !value.is_null()).ok_or_else(|| Failure::new(FailureReason::Body, format!("{} is missing", label(path))))
 }
 
+pub(crate) fn find_number(body: &Value, path: &str) -> Result<f64, Failure> {
+    let value = find(body, path)?;
+    number(value).ok_or_else(|| Failure::new(FailureReason::Body, format!("{} is {value}, expected a number", label(path))))
+}
+
 fn label(path: &str) -> &str {
     if path.is_empty() { "body" } else { path }
 }
 
 impl Rule {
     fn problem(&self, value: &Value) -> Option<String> {
-        let is_not = |expected: &str| format!("is {value}, expected {expected}");
+        let is_expected = match self {
+            Self::Present => !is_empty(value),
+            Self::Range(range) => range.contains(value),
+            Self::Includes(Includes { includes }) => return includes.iter().find(|item| !includes_item(value, item)).map(|item| format!("does not include {item}")),
+            Self::Equals(expected) => value == expected,
+        };
+        (!is_expected).then(|| format!("is {value}, expected {self}"))
+    }
+}
+
+impl Display for Rule {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Present => is_empty(value).then(|| is_not("a value")),
-            Self::Range(range) => (!range.contains(value)).then(|| is_not(&range.to_string())),
-            Self::Includes(Includes { includes }) => includes.iter().find(|item| !includes_item(value, item)).map(|item| format!("does not include {item}")),
-            Self::Equals(expected) => (value != expected).then(|| is_not(&expected.to_string())),
+            Self::Present => f.write_str("a value"),
+            Self::Range(range) => range.fmt(f),
+            Self::Includes(Includes { includes }) => write!(f, "with {}", includes.iter().map(Value::to_string).collect::<Vec<_>>().join(" and ")),
+            Self::Equals(expected) => expected.fmt(f),
         }
+    }
+}
+
+impl Display for Expectations {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        let status = (self.status != [200] || self.body.is_empty()).then(|| format!("status {:?}", self.status));
+        let body = self.body.iter().map(|(path, rule)| format!("{} {rule}", label(path)));
+        let latency = self.latency.map(|limit| format!("latency at most {limit:?}"));
+        f.write_str(&status.into_iter().chain(body).chain(latency).collect::<Vec<_>>().join(", "))
     }
 }
 
@@ -137,7 +162,10 @@ impl Display for Range {
 fn number(value: &Value) -> Option<f64> {
     match value {
         Value::Number(number) => number.as_f64(),
-        Value::String(text) => text.parse().ok(),
+        Value::String(text) => match text.strip_prefix("0x") {
+            Some(digits) => u64::from_str_radix(digits, 16).ok().map(|number| number as f64),
+            None => text.parse().ok(),
+        },
         _ => None,
     }
 }

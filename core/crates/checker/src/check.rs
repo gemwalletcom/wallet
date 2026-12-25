@@ -6,17 +6,29 @@ use serde::Deserialize;
 use serde_serializers::duration;
 use strum::{AsRefStr, EnumIter};
 
+use crate::record::Values;
 use crate::step::Step;
 
 #[derive(Debug)]
 pub struct Check {
+    pub category: String,
     pub group: String,
     pub name: String,
     pub urgency: Urgency,
+    pub details: String,
     pub(crate) interval: Duration,
     pub(crate) recheck: Duration,
     pub(crate) retry: Retry,
     pub(crate) steps: Vec<Step>,
+}
+
+impl Check {
+    pub fn interval_after(&self, state: CheckState) -> Duration {
+        match state {
+            CheckState::Passed | CheckState::Warning => self.interval,
+            CheckState::Failed => self.recheck,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -40,7 +52,6 @@ pub enum Urgency {
 #[strum(serialize_all = "snake_case")]
 pub enum CheckState {
     Passed,
-    Retried,
     Warning,
     Failed,
 }
@@ -55,13 +66,16 @@ impl CheckRun {
         match self.attempts.last().and_then(Attempt::failure) {
             Some((_, failure)) if failure.is_warning => CheckState::Warning,
             Some(_) => CheckState::Failed,
-            None if self.attempts.len() > 1 => CheckState::Retried,
             None => CheckState::Passed,
         }
     }
 
     pub fn latency(&self) -> Duration {
         self.attempts.last().map(|attempt| attempt.steps.iter().map(|step| step.latency).sum()).unwrap_or_default()
+    }
+
+    pub fn values(&self) -> impl Iterator<Item = (&String, &f64)> {
+        self.attempts.last().into_iter().flat_map(|attempt| &attempt.steps).flat_map(|step| &step.values)
     }
 }
 
@@ -80,6 +94,7 @@ impl Attempt {
 pub struct StepRun {
     pub name: String,
     pub latency: Duration,
+    pub values: Values,
     pub failure: Option<Failure>,
 }
 
@@ -93,6 +108,7 @@ pub enum FailureReason {
     Status,
     Body,
     Latency,
+    Stale,
 }
 
 #[derive(Clone, Debug, PartialEq)]

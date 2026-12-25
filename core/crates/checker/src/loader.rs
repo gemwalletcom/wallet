@@ -19,6 +19,7 @@ type Fields = Map<String, Value>;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct GroupConfig {
+    category: String,
     group: String,
     #[serde(default)]
     defaults: Fields,
@@ -83,7 +84,7 @@ fn load_file(path: &Path, env: impl Fn(&str) -> Option<String>) -> Result<Checke
         checks.extend(group_checks(group, &config.defaults, &env)?);
     }
     let mut names = HashSet::new();
-    match checks.iter().find(|check| !names.insert((&check.group, &check.name))) {
+    match checks.iter().find(|check| !names.insert((&check.category, &check.group, &check.name))) {
         Some(check) => Err(ConfigError::Message(format!("{}: two checks are named {}", check.group, check.name))),
         None => Ok(CheckerConfig {
             concurrency: config.concurrency.get(),
@@ -107,7 +108,7 @@ fn check_files(directory: &Path) -> Result<Vec<PathBuf>, ConfigError> {
 }
 
 fn group_checks(config: GroupConfig, base: &Fields, env: &impl Fn(&str) -> Option<String>) -> Result<Vec<Check>, ConfigError> {
-    let GroupConfig { group, defaults, checks } = config;
+    let GroupConfig { category, group, defaults, checks } = config;
     let defaults = merge(base.clone(), defaults);
     let mut result = Vec::new();
     for fields in checks {
@@ -119,8 +120,12 @@ fn group_checks(config: GroupConfig, base: &Fields, env: &impl Fn(&str) -> Optio
         for variables in variants {
             let get = |name: &str| variables.get(name).cloned().or_else(|| env(name).map(Value::String));
             let name = expand_text(&check.name, &get)?;
+            let label = format!("{group}, {name}");
+            let shown = steps(&check, &label, &|name| variables.get(name).cloned().or_else(|| Some(placeholder(name))))?;
             result.push(Check {
-                steps: steps(&check, &format!("{group}, {name}"), &get)?,
+                steps: steps(&check, &label, &get)?,
+                details: shown.iter().map(Step::to_string).collect::<Vec<_>>().join("\n\n"),
+                category: category.clone(),
                 group: group.clone(),
                 name,
                 urgency: check.urgency,
@@ -140,14 +145,23 @@ fn steps(check: &CheckConfig, label: &str, get: &dyn Fn(&str) -> Option<Value>) 
         check.steps.iter().map(|step| merge(check.request.clone(), step.clone())).collect()
     };
     let mut saved = HashSet::new();
+    let mut recorded = HashSet::new();
     let mut steps = Vec::new();
     for request in requests {
-        let request = expand(Value::Object(request), &|name| get(name).or_else(|| saved.contains(name).then(|| Value::String(format!("${{{name}}}"))))).map_err(|error| ConfigError::Message(format!("{label}: {error}")))?;
+        let mut request = expand(Value::Object(request), &|name| get(name).or_else(|| saved.contains(name).then(|| placeholder(name)))).map_err(|error| ConfigError::Message(format!("{label}: {error}")))?;
+        request.sort_all_objects();
         let step: Step = parse(request, label)?;
+        if let Some(name) = step.record.keys().find(|name| !recorded.insert((*name).clone())) {
+            return Err(ConfigError::Message(format!("{label}: two values are named {name}")));
+        }
         saved.extend(step.save.keys().cloned());
         steps.push(step);
     }
     Ok(steps)
+}
+
+fn placeholder(name: &str) -> Value {
+    Value::String(format!("${{{name}}}"))
 }
 
 fn parse<T: DeserializeOwned>(value: impl Into<Value>, label: &str) -> Result<T, ConfigError> {
@@ -178,17 +192,27 @@ mod tests {
         let checks = config
             .checks
             .iter()
-            .map(|check| (check.name.as_str(), check.urgency, check.interval.as_secs(), check.recheck.as_secs(), check.steps.len()))
+            .map(|check| {
+                (
+                    check.category.as_str(),
+                    check.group.as_str(),
+                    check.name.as_str(),
+                    check.urgency,
+                    check.interval.as_secs(),
+                    check.recheck.as_secs(),
+                    check.steps.len(),
+                )
+            })
             .collect::<Vec<_>>();
 
         assert_eq!((config.concurrency, config.log.length), (8, 100));
         assert_eq!(
             checks,
             [
-                ("Ethereum block", Urgency::High, 300, 60, 1),
-                ("Base block", Urgency::High, 300, 60, 1),
-                ("Order", Urgency::Critical, 3600, 600, 3),
-                ("Prices", Urgency::Low, 300, 60, 1),
+                ("Services", "Example", "Ethereum block", Urgency::High, 300, 60, 1),
+                ("Services", "Example", "Base block", Urgency::High, 300, 60, 1),
+                ("Services", "Example", "Order", Urgency::Critical, 3600, 600, 3),
+                ("Services", "Example", "Prices", Urgency::Low, 300, 60, 1),
             ]
         );
 
@@ -201,6 +225,16 @@ mod tests {
         assert_eq!(request.url().as_str(), "https://example.com/quotes/q1/accept");
         assert_eq!(request.headers()["authorization"], "Bearer secret");
 
+        assert_eq!(
+            config.checks[2].details,
+            [
+                "Status: GET https://example.com/status\nExpects /markets with {\"name\":\"ethereum\",\"paused\":false}, latency at most 5s\nWarns on body",
+                "Quote: GET https://example.com/quotes?amount=100\nExpects /errors [], /quotes a value, /quotes/0/fee at most 5, latency at most 5s",
+                "Accept: POST https://example.com/quotes/${id}/accept\n{\"quote\":\"${quote}\"}\nExpects status [200, 201], latency at most 5s",
+            ]
+            .join("\n\n")
+        );
+
         assert_eq!(load_file(&path, |_| None).unwrap_err().to_string(), "Example, Order: missing variable: API_TOKEN");
     }
 
@@ -209,13 +243,18 @@ mod tests {
         for (fields, error) in [
             (
                 json!({ "timout": "5s" }),
-                "Example, Order: unknown field `timout`, expected one of `name`, `method`, `url`, `headers`, `body`, `sign`, `timeout`, `expect`, `warning`, `save`",
+                "Example, Order: unknown field `timout`, expected one of `name`, `method`, `url`, `headers`, `body`, `sign`, `timeout`, `expect`, `warning`, `save`, `record`",
             ),
             (json!({ "expect": { "body": { "/fee": { "maximum": 5 } } } }), "Example, Order: unknown field `maximum`, expected `min` or `max`"),
+            (
+                json!({ "record": { "rate": { "path": "/rate" } }, "steps": [{ "name": "Quote" }, { "name": "Accept" }] }),
+                "Example, Order: two values are named rate",
+            ),
             (json!({ "headers": { "X-Quote": "${quote}" } }), "Example, Order: missing variable: quote"),
         ] {
             let check = json!({ "name": "Order", "urgency": "high", "interval": "1m", "retry": { "attempts": 1, "delay": "1s" }, "url": "https://example.com" });
             let config = GroupConfig {
+                category: "Services".to_string(),
                 group: "Example".to_string(),
                 defaults: check.as_object().unwrap().clone(),
                 checks: vec![fields.as_object().unwrap().clone()],

@@ -59,6 +59,18 @@ impl GaugeValue for i64 {
     }
 }
 
+impl GaugeValue for f64 {
+    type Atomic = AtomicU64;
+
+    fn store(atomic: &AtomicU64, value: f64) {
+        atomic.store(value.to_bits(), Ordering::Relaxed);
+    }
+
+    fn load(atomic: &AtomicU64) -> f64 {
+        f64::from_bits(atomic.load(Ordering::Relaxed))
+    }
+}
+
 impl GaugeValue for u64 {
     type Atomic = AtomicU64;
 
