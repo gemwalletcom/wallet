@@ -27,7 +27,7 @@ pub use self::repositories::{
     devices_repository::{DeviceFilter, DeviceRecord, DeviceUpdate, DevicesRepository},
     features_repository::FeaturesRepository,
     fee_estimates_repository::FeeEstimatesRepository,
-    fiat_repository::{FiatAssetFilter, FiatRepository, FiatTransactionRecord},
+    fiat_repository::{FiatAssetFilter, FiatRepository, FiatTransactionOwner, FiatTransactionRecord},
     migrations_repository::MigrationsRepository,
     nft_repository::{NftCollectionFilter, NftRepository},
     notifications_repository::{NewNotification, NotificationsRepository},

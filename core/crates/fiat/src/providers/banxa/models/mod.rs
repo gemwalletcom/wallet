@@ -11,7 +11,7 @@ pub use asset::*;
 pub use country::*;
 pub use create_order::*;
 pub use fiat_currencies::*;
-pub use order::Order;
+pub use order::*;
 pub use query::*;
 pub use quote::*;
 pub use webhook::*;

@@ -10,6 +10,11 @@ use serde::{Deserialize, Serialize};
 use serde_serializers::{bigint_from_hex_str, deserialize_biguint_from_hex_str, deserialize_biguint_from_option_hex_str, deserialize_u64_from_str, deserialize_u64_from_str_or_int};
 use std::{borrow::Cow, collections::HashMap, str::FromStr};
 
+use crate::constants::TRANSFER_GAS_LIMIT;
+
+const STATUS_SUCCESS: &str = "0x1";
+const STATUS_REVERTED: &str = "0x0";
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Block {
@@ -61,7 +66,8 @@ pub struct TransactionReceipt {
     #[serde(default, deserialize_with = "deserialize_biguint_from_option_hex_str")]
     pub l1_fee: Option<BigUint>,
     pub logs: Vec<Log>,
-    pub status: String,
+    #[serde(default)]
+    pub status: Option<String>,
     pub block_hash: String,
     #[serde(default, deserialize_with = "deserialize_u64_from_str")]
     pub block_number: u64,
@@ -76,6 +82,18 @@ impl TransactionReceipt {
         };
         Cow::Owned(Self {
             logs: self.logs.iter().filter(|log| !log.address.eq_ignore_ascii_case(system_address)).cloned().collect(),
+            ..self.clone()
+        })
+    }
+
+    pub fn with_status(&self, transaction: &Transaction) -> Cow<'_, Self> {
+        if self.status.is_some() {
+            return Cow::Borrowed(self);
+        }
+        let ran_out_of_gas = transaction.gas > TRANSFER_GAS_LIMIT && self.gas_used == BigUint::from(transaction.gas) && self.logs.is_empty();
+        let status = if ran_out_of_gas { STATUS_REVERTED } else { STATUS_SUCCESS };
+        Cow::Owned(Self {
+            status: Some(status.to_string()),
             ..self.clone()
         })
     }
@@ -105,9 +123,9 @@ impl TransactionReceipt {
             return TransactionState::Pending;
         }
 
-        match self.status.as_str() {
-            "0x1" => TransactionState::Confirmed,
-            "0x0" => TransactionState::Reverted,
+        match self.status.as_deref() {
+            Some(STATUS_SUCCESS) => TransactionState::Confirmed,
+            Some(STATUS_REVERTED) => TransactionState::Reverted,
             _ => TransactionState::Pending,
         }
     }
