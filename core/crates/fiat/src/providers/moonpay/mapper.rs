@@ -118,7 +118,7 @@ pub fn map_order(payload: Transaction) -> FiatTransactionUpdate {
 
 fn map_status(status: &str) -> FiatTransactionStatus {
     match status {
-        "pending" | "waitingForDeposit" => FiatTransactionStatus::Pending,
+        "pending" | "waitingForDeposit" | "requoteRequired" => FiatTransactionStatus::Pending,
         "failed" => FiatTransactionStatus::Failed,
         "completed" => FiatTransactionStatus::Complete,
         _ if status.starts_with("waiting") => FiatTransactionStatus::Pending,
@@ -223,6 +223,16 @@ mod tests {
             map_webhook(serde_json::from_str(include_str!("../../../testdata/moonpay/webhook_transaction_abandoned.json")).unwrap()).unwrap(),
             FiatWebhook::None
         );
+    }
+
+    #[test]
+    fn test_map_status() {
+        for status in ["pending", "waitingPayment", "waitingAuthorization", "waitingForDeposit", "requoteRequired"] {
+            assert_eq!(map_status(status), FiatTransactionStatus::Pending, "{status}");
+        }
+        assert_eq!(map_status("failed"), FiatTransactionStatus::Failed);
+        assert_eq!(map_status("completed"), FiatTransactionStatus::Complete);
+        assert_eq!(map_status("unexpected"), FiatTransactionStatus::Unknown);
     }
 
     #[test]
