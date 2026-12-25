@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use primitives::{FiatProviderCountry, FiatProviderName, FiatQuoteResponse, FiatQuoteType, FiatQuoteUrl, FiatQuoteUrlData, FiatTransactionUpdate, FiatWebhook};
+use primitives::{FiatOrder, FiatProviderCountry, FiatProviderName, FiatQuoteResponse, FiatQuoteType, FiatQuoteUrl, FiatQuoteUrlData, FiatWebhook};
 
 use crate::FiatQuoteRequest;
 use crate::{
@@ -39,7 +39,7 @@ impl FiatProvider for BanxaClient {
             .collect())
     }
 
-    async fn get_order_status(&self, order_id: &str) -> Result<FiatTransactionUpdate, Box<dyn std::error::Error + Send + Sync>> {
+    async fn get_order(&self, order_id: &str) -> Result<FiatOrder, Box<dyn std::error::Error + Send + Sync>> {
         let order = self.get_order(order_id).await?;
         map_order(order)
     }

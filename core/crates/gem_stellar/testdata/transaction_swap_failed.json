@@ -1,0 +1,43 @@
+{
+  "_embedded": {
+    "records": [
+      {
+        "id": "284162458007097346",
+        "transaction_successful": false,
+        "source_account": "GAQPBXHNDAZ65FQSMRKDBRSLEQXVL57EQ7HRNYUNC54FMXNQV555EQP5",
+        "type": "path_payment_strict_send",
+        "created_at": "2026-12-24T08:14:23Z",
+        "transaction_hash": "6b0c54fefe1d362b599c9d8467c0377cf72fd74c291a5c9b37806f1cae227536",
+        "asset_type": "credit_alphanum4",
+        "asset_code": "USDC",
+        "asset_issuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+        "from": "GAQPBXHNDAZ65FQSMRKDBRSLEQXVL57EQ7HRNYUNC54FMXNQV555EQP5",
+        "to": "GAQPBXHNDAZ65FQSMRKDBRSLEQXVL57EQ7HRNYUNC54FMXNQV555EQP5",
+        "amount": "0.0000000",
+        "source_amount": "0.1990000",
+        "destination_min": "0.0229595",
+        "source_asset_type": "native",
+        "transaction": {
+          "memo": null,
+          "fee_charged": "300"
+        }
+      },
+      {
+        "id": "284162458007097347",
+        "transaction_successful": false,
+        "source_account": "GAQPBXHNDAZ65FQSMRKDBRSLEQXVL57EQ7HRNYUNC54FMXNQV555EQP5",
+        "type": "payment",
+        "created_at": "2026-12-24T08:14:23Z",
+        "transaction_hash": "6b0c54fefe1d362b599c9d8467c0377cf72fd74c291a5c9b37806f1cae227536",
+        "asset_type": "native",
+        "from": "GAQPBXHNDAZ65FQSMRKDBRSLEQXVL57EQ7HRNYUNC54FMXNQV555EQP5",
+        "to": "GBSDHULBPEYIHHSWWLE54DJOGBYQRECYW3FO4FCKE76ECFC7HSJUF3I6",
+        "amount": "0.0010000",
+        "transaction": {
+          "memo": null,
+          "fee_charged": "300"
+        }
+      }
+    ]
+  }
+}

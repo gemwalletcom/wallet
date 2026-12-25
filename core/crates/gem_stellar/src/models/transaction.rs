@@ -58,6 +58,9 @@ pub struct Payment {
     #[serde(default)]
     #[cfg_attr(feature = "rpc", serde(deserialize_with = "deserialize_option_stellar_amount"))]
     pub source_amount: Option<BigUint>,
+    #[serde(default)]
+    #[cfg_attr(feature = "rpc", serde(deserialize_with = "deserialize_option_stellar_amount"))]
+    pub destination_min: Option<BigUint>,
 
     pub created_at: DateTime,
 

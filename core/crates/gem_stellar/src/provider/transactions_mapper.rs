@@ -57,7 +57,8 @@ fn map_swap(chain: Chain, swap: &Payment, fee: Option<&Payment>) -> Option<Trans
     });
     let fee_in = |asset_id: &AssetId| referral_fee.as_ref().filter(|fee| fee.asset_id == *asset_id).map_or(BigUint::ZERO, |fee| fee.value.clone());
     let from_value = swap.source_amount.clone()? + fee_in(&from_asset);
-    let (received, to_fee) = (swap.amount.clone()?, fee_in(&to_asset));
+    let received = if swap.transaction_successful { &swap.amount } else { &swap.destination_min };
+    let (received, to_fee) = (received.clone()?, fee_in(&to_asset));
     let to_value = (to_fee <= received).then(|| received - to_fee)?;
     let metadata = TransactionSwapMetadata::new(from_asset.clone(), from_value.clone(), to_asset, to_value, SwapProvider::StellarDex).with_referral_fee(referral_fee);
     let address = swap.from.clone()?;
@@ -324,6 +325,26 @@ mod tests {
             map_transaction_by_hash(Chain::Stellar, records(), "b652bc89d2c3b29573a512d76088d8fc3108298947451197af019709185f2ef2").unwrap().transaction_type,
             TransactionType::Swap
         );
+    }
+
+    #[test]
+    fn test_map_transactions_failed_swap_records_the_least_it_would_have_accepted() {
+        let records = serde_json::from_str::<Embedded<Payment>>(include_str!("../../testdata/transaction_swap_failed.json")).unwrap()._embedded.records;
+        let [swap, xlm_fee] = records.try_into().unwrap();
+        let usdc_fee = Payment {
+            asset_type: swap.asset_type.clone(),
+            asset_code: swap.asset_code.clone(),
+            asset_issuer: swap.asset_issuer.clone(),
+            ..xlm_fee.clone()
+        };
+
+        for (fee, from_value, to_value) in [(xlm_fee, 2_000_000u32, 229_595u32), (usdc_fee, 1_990_000, 219_595)] {
+            let transactions = map_transactions(Chain::Stellar, vec![swap.clone(), fee]);
+            let metadata = transactions[0].swap_metadata().unwrap();
+
+            assert_eq!((transactions.len(), &transactions[0].state), (1, &TransactionState::Failed));
+            assert_eq!((metadata.from_value, metadata.to_value), (BigUint::from(from_value), BigUint::from(to_value)));
+        }
     }
 
     #[test]

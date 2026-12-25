@@ -10,7 +10,7 @@ use crate::services::wallet_session::rules::can_choose_wallet;
 use primitives::{Account, Asset, Chain, SimulationResult, VerificationStatus, Wallet, WalletConnection, WalletConnectionSession, WalletConnectionSessionProposal, WalletConnectionVerificationStatus, WalletId};
 
 use crate::message::sign_type::SignMessage;
-use gem_wallet_connect::WalletConnectResponseType;
+pub use gem_wallet_connect::WalletConnectResponseType;
 use wallet_connect_protocol::sign::Reason;
 use wallet_connect_protocol::sign::namespaces::NamespaceError;
 
