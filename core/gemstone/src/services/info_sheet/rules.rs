@@ -115,6 +115,14 @@ pub fn confirm_error_sheet(info: &GemConfirmErrorInfo, platform: Platform) -> Ge
             },
             Some(GemInfoAction::LearnMore { url: DocsUrl::Dust.url_for(platform) }),
         ),
+        GemConfirmErrorSheet::ExternallyControlledAccount { chain } => info_sheet(
+            GemInfoTitle::Warning,
+            description,
+            chain_logo(*chain),
+            Some(GemInfoAction::LearnMore {
+                url: DocsUrl::ExternallyControlledAccount.url_for(platform),
+            }),
+        ),
         GemConfirmErrorSheet::Malicious => sheet(&GemInfoTopic::MaliciousTransaction, platform),
         GemConfirmErrorSheet::SuspiciousAsset => sheet(&GemInfoTopic::AssetStatus { status: VerificationStatus::Suspicious }, platform),
         GemConfirmErrorSheet::MemoRequired { .. } => info_sheet(GemInfoTitle::Warning, description, GemInfoImage::Logo, None),
@@ -292,6 +300,20 @@ mod tests {
 
         assert_eq!(swap.image, GemInfoImage::SwapProvider { provider: SwapProvider::NearIntents });
         assert_eq!(dust.action, Some(GemInfoAction::LearnMore { url: DocsUrl::Dust.url_for(Platform::IOS) }));
+    }
+
+    #[test]
+    fn test_an_externally_controlled_account_names_its_network_and_links_its_docs() {
+        let sheet = confirm_sheet(GemConfirmError::ExternallyControlledAccount { chain: Chain::Tron });
+
+        assert_eq!(sheet.title, GemInfoTitle::Warning);
+        assert_eq!(sheet.description, GemInfoDescription::ExternallyControlledAccount { network: network_name(Chain::Tron) });
+        assert_eq!(
+            sheet.action,
+            Some(GemInfoAction::LearnMore {
+                url: DocsUrl::ExternallyControlledAccount.url_for(Platform::IOS)
+            })
+        );
     }
 
     #[test]

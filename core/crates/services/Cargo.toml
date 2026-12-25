@@ -44,7 +44,8 @@ streamer = { path = "../streamer" }
 strum = { workspace = true }
 support = { path = "../support" }
 swapper = { path = "../swapper" }
-tokio = { workspace = true, features = ["sync"] }
+tokio = { workspace = true, features = ["sync", "time"] }
 
 [dev-dependencies]
 gem_solana = { path = "../gem_solana", features = ["rpc"] }
+tokio = { workspace = true, features = ["test-util"] }

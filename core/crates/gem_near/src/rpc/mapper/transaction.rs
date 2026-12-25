@@ -7,7 +7,7 @@ use primitives::{Chain, DateTime, Transaction, TransactionState, TransactionType
 use crate::constants::FUNGIBLE_TOKEN_TRANSFER_METHODS;
 use crate::models::{BroadcastResult, BroadcastTransaction, ExecutionStatus, Outcome, TransactionAction};
 
-use super::fungible_token::map_fungible_token_transfers;
+use super::fungible_token::{map_fungible_token_transfers, map_requested_fungible_token_transfers};
 
 pub(in crate::rpc) fn is_transfer(action: &TransactionAction) -> bool {
     match action {
@@ -42,7 +42,8 @@ pub(in crate::rpc) fn map_transaction_result(result: BroadcastResult, block_heig
 }
 
 pub(in crate::rpc) fn map_transaction(transaction: BroadcastTransaction, receipts: Vec<Outcome>, block_height: u64, created_at: DateTime, state: TransactionState, fee: BigUint) -> Result<Transaction, Box<dyn Error + Send + Sync>> {
-    let asset_transfers = map_fungible_token_transfers(&receipts)?;
+    let requested_transfers = if state.is_failed() { map_requested_fungible_token_transfers(&transaction) } else { vec![] };
+    let asset_transfers = if requested_transfers.is_empty() { map_fungible_token_transfers(&receipts)? } else { requested_transfers };
     let (transfer, transaction_type, metadata) = if let Some((transfer, metadata)) = TransactionAssetTransfersMetadata::first_with_metadata(asset_transfers) {
         (transfer, TransactionType::Transfer, metadata)
     } else {
@@ -112,6 +113,7 @@ pub(in crate::rpc) fn map_transaction(transaction: BroadcastTransaction, receipt
 
 #[cfg(test)]
 mod tests {
+    use primitives::asset_constants::NEAR_USDT_ASSET_ID;
     use primitives::testkit::json::load_json_rpc_result;
     use serde_json::{Value, json};
 
@@ -124,20 +126,20 @@ mod tests {
     #[test]
     fn test_is_transfer() {
         assert!(is_transfer(&action(json!({"Transfer": {"deposit": "1"}}))));
-        assert!(is_transfer(&action(json!({"FunctionCall": {"method_name": "ft_transfer", "deposit": "1"}}))));
-        assert!(is_transfer(&action(json!({"FunctionCall": {"method_name": "ft_transfer_call", "deposit": "1"}}))));
+        assert!(is_transfer(&action(json!({"FunctionCall": {"method_name": "ft_transfer", "args": "", "deposit": "1"}}))));
+        assert!(is_transfer(&action(json!({"FunctionCall": {"method_name": "ft_transfer_call", "args": "", "deposit": "1"}}))));
         assert!(is_transfer(&action(json!({
             "Delegate": {
                 "delegate_action": {
                     "sender_id": "sender.near",
                     "receiver_id": "usdt.tether-token.near",
-                    "actions": [{"FunctionCall": {"method_name": "ft_transfer", "deposit": "1"}}]
+                    "actions": [{"FunctionCall": {"method_name": "ft_transfer", "args": "", "deposit": "1"}}]
                 },
                 "signature": "ed25519:signature"
             }
         }))));
-        assert!(!is_transfer(&action(json!({"FunctionCall": {"method_name": "ft_deposit", "deposit": "0"}}))));
-        assert!(!is_transfer(&action(json!({"FunctionCall": {"method_name": "execute_intents", "deposit": "0"}}))));
+        assert!(!is_transfer(&action(json!({"FunctionCall": {"method_name": "ft_deposit", "args": "", "deposit": "0"}}))));
+        assert!(!is_transfer(&action(json!({"FunctionCall": {"method_name": "execute_intents", "args": "", "deposit": "0"}}))));
         assert!(!is_transfer(&action(json!("CreateAccount"))));
     }
 
@@ -174,5 +176,44 @@ mod tests {
                 ..confirmed
             }
         );
+    }
+
+    fn map_rpc_transaction(result: BroadcastResult) -> Transaction {
+        map_transaction_result(result, 230287282, DateTime::from_timestamp(1798004918)).unwrap()
+    }
+
+    #[test]
+    fn test_map_failed_token_transfer() {
+        for (response, from, to, value) in [
+            (
+                include_str!("../../../testdata/rpc_failed_token_transfer.json"),
+                "annen.near",
+                "4d6f04ee61654949dd12af9f909f347da4423b94d356c632cd3db2a5b5a0b3b9",
+                5_035_070u64,
+            ),
+            (include_str!("../../../testdata/rpc_failed_token_transfer_call.json"), "collector1.near", "v2.ref-finance.near", 250_319_542),
+        ] {
+            let transaction = map_rpc_transaction(load_json_rpc_result(response));
+
+            assert_eq!(transaction.state, TransactionState::Failed);
+            assert_eq!(transaction.transaction_type, TransactionType::Transfer);
+            assert_eq!(transaction.asset_id, NEAR_USDT_ASSET_ID.clone());
+            assert_eq!((transaction.from.as_str(), transaction.to.as_str()), (from, to));
+            assert_eq!(transaction.value, BigUint::from(value));
+            assert_eq!(transaction.metadata, None);
+        }
+    }
+
+    #[test]
+    fn test_map_failed_token_transfer_with_unreadable_request() {
+        for args in ["not base64", "eyJyZWNlaXZlcl9pZCI6InYyLnJlZi1maW5hbmNlLm5lYXIiLCJhbW91bnQiOiIzNDAyODIzNjY5MjA5Mzg0NjM0NjMzNzQ2MDc0MzE3NjgyMTE0NTYifQ=="] {
+            let mut result = load_json_rpc_result::<BroadcastResult>(include_str!("../../../testdata/rpc_failed_token_transfer_call.json"));
+            result.transaction.actions = vec![action(json!({"FunctionCall": {"method_name": "ft_transfer", "args": args, "deposit": "1"}}))];
+
+            let transaction = map_rpc_transaction(result);
+
+            assert_eq!(transaction.transaction_type, TransactionType::SmartContractCall);
+            assert_eq!(transaction.asset_id, Chain::Near.as_asset_id());
+        }
     }
 }

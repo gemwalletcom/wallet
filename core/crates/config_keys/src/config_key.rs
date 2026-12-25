@@ -160,6 +160,7 @@ pub enum ConfigKey {
     FiatTrendingLookback,
     FiatTrendingLimit,
     FiatTransactionPendingTimeout,
+    FiatQuoteTimeout,
 
     NftAssetIdsCacheDuration,
 
@@ -387,6 +388,7 @@ impl ConfigKey {
             Self::FiatTrendingLookback => "30d",
             Self::FiatTrendingLimit => "30",
             Self::FiatTransactionPendingTimeout => "1d",
+            Self::FiatQuoteTimeout => "3s",
             Self::NftAssetIdsCacheDuration => "5m",
             Self::AccessTokenExpirationMargin => "60s",
             Self::SupportImageMinBytes => "512",

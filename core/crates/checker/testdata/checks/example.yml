@@ -1,0 +1,72 @@
+category: Services
+group: Example
+
+defaults:
+  interval: 5m
+  expect:
+    latency: 5s
+
+checks:
+  - name: ${name} block
+    method: POST
+    url: https://example.com/${chain}
+    body:
+      jsonrpc: "2.0"
+      id: 1
+      method: eth_blockNumber
+    expect:
+      body:
+        /result: present
+    record:
+      block: { path: /result, must: { increase: 10m } }
+    each:
+      - { name: Ethereum, chain: ethereum }
+      - { name: Base, chain: base }
+
+  - name: Order
+    urgency: critical
+    interval: 1h
+    recheck: 10m
+    headers:
+      Authorization: Bearer ${API_TOKEN}
+    sign:
+      wallet: wallet_1
+    steps:
+      - name: Status
+        url: https://example.com/status
+        expect:
+          body:
+            /markets: { includes: [{ name: ethereum, paused: false }] }
+        warning: [body]
+      - name: Quote
+        url: https://example.com/quotes?amount=100
+        expect:
+          body:
+            /quotes: present
+            /errors: []
+            /quotes/0/fee: { max: 5 }
+        save:
+          id: /quotes/0/id
+          quote: /quotes/0
+      - name: Accept
+        method: POST
+        url: https://example.com/quotes/${id}/accept
+        body:
+          quote: ${quote}
+        expect:
+          status: [200, 201]
+
+  - name: Prices
+    urgency: low
+    url: wss://example.com/stream
+    body:
+      type: subscribePrices
+      data:
+        assets: [ethereum]
+    expect:
+      body:
+        /event: prices
+
+  - name: Refunds
+    enabled: false
+    url: https://example.com/refunds

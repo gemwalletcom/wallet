@@ -104,6 +104,7 @@ flowchart TD
 | When | Expected | Why |
 |---|---|---|
 | An order placed in Gem fills | the wallet is watched from that fill on | Gem sees its own orders as they are sent |
+| An order fills in parts | one push and one row in Activity, with the size filled so far | it is one order, however many trades fill it |
 | A wallet that already traded on Hyperliquid is imported | the wallet is not watched until its next order in Gem, or until Hyperliquid reports new volume for a wallet Gem referred | past trades do not show that a wallet is trading now |
 | A wallet Gem referred to Hyperliquid trades on Hyperliquid's own site | the wallet is watched within an hour | Hyperliquid reports a referred wallet's trading volume, and Gem checks it hourly |
 | A position comes close to its liquidation, take profit or stop loss price | the position is checked more often than the others | a push that arrives late is worth little |

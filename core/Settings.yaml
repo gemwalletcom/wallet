@@ -55,7 +55,7 @@ consumer:
     timeout: 15s
 
 fiat:
-  timeout: 3s
+  timeout: 10s
   moonpay:
     url: "https://api.moonpay.com"
     key:

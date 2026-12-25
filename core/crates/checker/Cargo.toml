@@ -1,0 +1,26 @@
+[package]
+name = "checker"
+version = { workspace = true }
+edition = { workspace = true }
+
+[dependencies]
+config = { workspace = true }
+futures = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+strum = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time"] }
+tokio-tungstenite = { workspace = true }
+
+gem_auth = { path = "../gem_auth" }
+gem_client = { path = "../gem_client" }
+gem_reqwest = { path = "../gem_reqwest" }
+gem_tracing = { path = "../gem_tracing" }
+job_runner = { path = "../job_runner" }
+primitives = { path = "../primitives" }
+serde_serializers = { path = "../serde_serializers" }
+settings = { path = "../settings" }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

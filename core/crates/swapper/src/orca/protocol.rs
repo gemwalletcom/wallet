@@ -141,7 +141,7 @@ mod tests {
         testkit::mock_quote,
     };
     use gem_encoding::{decode_base64, encode_base64};
-    use gem_solana::{USDC_TOKEN_MINT, USDT_TOKEN_MINT, instructions::program_ids::token_program};
+    use gem_solana::{USDC_TOKEN_MINT, USDT_TOKEN_MINT, WSOL_TOKEN_ADDRESS, instructions::program_ids::token_program};
     use num_bigint::BigUint;
     use primitives::{AssetType, swap::SOLANA_REFERRAL_ADDRESS, testkit::signer_mock::TEST_SOLANA_SENDER};
     use std::sync::{
@@ -195,6 +195,23 @@ mod tests {
         };
         assert_eq!(orca.get_quote_data(&tampered, QuoteDataInput::None).await, Err(SwapperError::InvalidRoute));
         assert_eq!(requests.load(Ordering::SeqCst), 5);
+    }
+
+    #[tokio::test]
+    async fn test_wrapped_sol_is_not_routed_back_to_sol() {
+        let requests = Arc::new(AtomicUsize::new(0));
+        let orca = SolanaDex::with_client(Orca, mock_rpc_client(mock_snapshot_rpc_accounts(), requests.clone()));
+        let (sol, wrapped_sol) = (mock_solana_asset(None, 9), mock_solana_asset(Some(WSOL_TOKEN_ADDRESS), 9));
+
+        for (from_asset, to_asset) in [(&wrapped_sol, &sol), (&sol, &wrapped_sol)] {
+            let request = QuoteRequest {
+                from_asset: from_asset.clone(),
+                to_asset: to_asset.clone(),
+                ..sol_to_usdc_request(100_000_000)
+            };
+            assert_eq!(orca.get_quote(&request).await, Err(SwapperError::NoQuoteAvailable));
+        }
+        assert_eq!(requests.load(Ordering::SeqCst), 0);
     }
 
     #[tokio::test]
