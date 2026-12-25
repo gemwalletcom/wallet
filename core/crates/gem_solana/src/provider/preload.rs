@@ -4,7 +4,7 @@ use futures::TryFutureExt;
 use std::error::Error;
 
 use crate::constants::{DEFAULT_GAS_LIMIT, DEFAULT_SWAP_GAS_LIMIT};
-use crate::provider::preload_mapper::{calculate_fee_rates, calculate_transaction_fee, map_token_account_address, recipient_token};
+use crate::provider::preload_mapper::{calculate_fee_rates, calculate_transaction_fee, map_token_account_address, swap_token_accounts};
 use gem_client::Client;
 use primitives::{FeeRate, SolanaNftStandard, SolanaTokenProgramId, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput};
 
@@ -41,38 +41,42 @@ impl<C: Client + Clone> ChainTransactionLoad for SolanaProvider<C> {
         } = input;
 
         let sender_lookup = sender_address.as_str();
-        let recipient_lookup = recipient_owner(&input_type, sender_lookup, &destination_address);
 
-        let (sender_mint, token_program, nft) = match &input_type {
+        let (mint, token_program, nft) = match &input_type {
             TransactionInputType::TransferNft { nft_asset, .. } => {
                 let SolanaNftPreload { token_program, standard } = self.detect_solana_nft(&nft_asset.token_id).await?;
                 (token_program.is_some().then_some(nft_asset.token_id.as_str()), token_program, Some(standard))
             }
+            TransactionInputType::Swap { .. } => (None, None, None),
             _ => {
                 let source = input_type.get_asset();
                 (source.id.token_id.as_deref(), SolanaTokenProgramId::from_asset_type(&source.asset_type), None)
             }
         };
-        let recipient_mint = recipient_token(&input_type, token_program.as_ref()).map(|(mint, _)| mint);
 
         let sender_token_future = async {
-            match sender_mint {
+            match mint {
                 Some(mint) => self.get_token_accounts_by_mint(sender_lookup, mint).await.map(map_token_account_address),
                 None => Ok(None),
             }
         };
         let recipient_token_future = async {
-            match (&input_type, recipient_mint, &token_program) {
-                (TransactionInputType::Swap { .. }, Some(mint), _) => Ok(map_token_account_address(self.get_token_accounts_by_mint(recipient_lookup, mint).await?)),
-                (_, Some(mint), None) => Ok(map_token_account_address(self.get_token_accounts_by_mint(recipient_lookup, mint).await?)),
-                (_, Some(mint), Some(token_program)) => {
-                    let token_program = token_program.program_id().to_base58();
-                    let address = get_token_account(recipient_lookup, mint, &token_program)?;
-                    let account = self.get_account_info_base64(&address).await?.value;
-                    Ok(token_account_address(address, account, &token_program))
-                }
-                (_, None, _) => Ok(None),
+            let Some((mint, token_program)) = mint.zip(token_program.as_ref()) else {
+                return Ok(None);
+            };
+            let token_program = token_program.program_id().to_base58();
+            let address = get_token_account(&destination_address, mint, &token_program)?;
+            let account = self.get_account_info_base64(&address).await?.value;
+            Ok(token_account_address(address, account, &token_program))
+        };
+
+        let missing_token_accounts_future = async {
+            let addresses = swap_token_accounts(&input_type);
+            if addresses.is_empty() {
+                return Ok(vec![]);
             }
+            let accounts = self.get_multiple_accounts(addresses.clone()).await?.value;
+            Ok(missing_token_accounts(addresses, accounts))
         };
 
         let destination_balance_future = async {
@@ -82,15 +86,16 @@ impl<C: Client + Clone> ChainTransactionLoad for SolanaProvider<C> {
             }
         };
 
-        let (block_hash, sender_token_address, recipient_token_address, destination_balance) = futures::try_join!(
+        let (block_hash, sender_token_address, recipient_token_address, missing_token_accounts, destination_balance) = futures::try_join!(
             self.get_latest_blockhash().err_into::<Box<dyn Error + Sync + Send>>(),
             sender_token_future.err_into(),
             recipient_token_future,
+            missing_token_accounts_future,
             destination_balance_future.err_into()
         )?;
 
         if let TransactionInputType::TransferNft { .. } = input_type
-            && sender_mint.is_some()
+            && mint.is_some()
             && sender_token_address.is_none()
         {
             return Err("sender does not own Solana NFT token account".into());
@@ -104,11 +109,19 @@ impl<C: Client + Clone> ChainTransactionLoad for SolanaProvider<C> {
             block_hash: block_hash.value.blockhash,
             references,
             is_destination_address_exist: destination_balance.map(|balance| balance.value > 0),
+            missing_token_accounts,
         })
     }
 
     async fn get_transaction_load(&self, input: TransactionLoadInput) -> Result<TransactionLoadData, Box<dyn Error + Sync + Send>> {
-        let fee = calculate_transaction_fee(&input.input_type, &input.gas_price, input.metadata.get_recipient_token_address()?, input.metadata.get_solana_token_program_id()?.as_ref());
+        let metadata = &input.metadata;
+        let fee = calculate_transaction_fee(
+            &input.input_type,
+            &input.gas_price,
+            metadata.get_recipient_token_address()?,
+            metadata.get_solana_token_program_id()?.as_ref(),
+            metadata.get_solana_missing_token_accounts()?,
+        );
         Ok(TransactionLoadData { fee, metadata: input.metadata })
     }
 
@@ -118,11 +131,13 @@ impl<C: Client + Clone> ChainTransactionLoad for SolanaProvider<C> {
     }
 }
 
-fn recipient_owner<'a>(input_type: &TransactionInputType, sender_address: &'a str, destination_address: &'a str) -> &'a str {
-    match input_type {
-        TransactionInputType::Swap { .. } => sender_address,
-        _ => destination_address,
-    }
+fn missing_token_accounts(addresses: Vec<String>, accounts: Vec<Option<AccountData>>) -> Vec<String> {
+    addresses
+        .into_iter()
+        .zip(accounts)
+        .filter(|(_, account)| account.as_ref().is_none_or(|account| get_token_program_id_by_address(&account.owner).is_none()))
+        .map(|(address, _)| address)
+        .collect()
 }
 
 fn token_account_address(address: String, account: Option<AccountData>, token_program: &str) -> Option<String> {
@@ -160,18 +175,16 @@ impl<C: Client + Clone> SolanaClient<C> {
 mod tests {
     use super::*;
     use crate::{SYSTEM_PROGRAM_ID, TOKEN_PROGRAM, TOKEN_PROGRAM_2022};
-    use primitives::{Asset, SwapProvider, swap::SwapData};
 
     #[test]
-    fn test_recipient_owner() {
-        let swap = TransactionInputType::Swap {
-            from_asset: Asset::mock_spl_token(),
-            to_asset: Asset::mock_btc(),
-            swap_data: SwapData::mock_with_provider(SwapProvider::Jupiter),
-        };
+    fn test_missing_token_accounts() {
+        let addresses = ["token", "token_2022", "funded", "absent"].map(String::from).to_vec();
+        let account = |owner: &str| Some(AccountData { data: vec![], owner: owner.to_string() });
 
-        assert_eq!(recipient_owner(&swap, "sender", "destination"), "sender");
-        assert_eq!(recipient_owner(&TransactionInputType::Transfer { asset: Asset::mock_spl_token() }, "sender", "destination"), "destination");
+        assert_eq!(
+            missing_token_accounts(addresses, vec![account(TOKEN_PROGRAM), account(TOKEN_PROGRAM_2022), account(SYSTEM_PROGRAM_ID), None]),
+            vec!["funded", "absent"]
+        );
     }
 
     #[test]
@@ -189,7 +202,13 @@ mod tests {
 #[cfg(all(test, feature = "chain_integration_tests"))]
 mod chain_integration_tests {
     use super::*;
-    use crate::provider::testkit::{TEST_EMPTY_ADDRESS, create_solana_test_client};
+    use crate::{
+        BLOCKHASH_SET_AT_SIGNING, Pubkey, USDC_TOKEN_MINT,
+        associated_token::create_associated_token_account_idempotent,
+        encode_v0_transaction,
+        instructions::program_ids::token_program,
+        provider::testkit::{TEST_EMPTY_ADDRESS, create_solana_test_client},
+    };
     use primitives::swap::SwapData;
     use primitives::testkit::signer_mock::TEST_SOLANA_SENDER;
     use primitives::{Asset, SwapProvider};
@@ -264,14 +283,17 @@ mod chain_integration_tests {
     }
 
     #[tokio::test]
-    async fn test_get_solana_transaction_preload_swap_spl_to_erc20() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    async fn test_get_solana_transaction_preload_swap_missing_token_accounts() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let client = create_solana_test_client();
-        let swap_data = SwapData::mock_with_provider(SwapProvider::Jupiter);
+        let owner = Pubkey::from_base58(TEST_SOLANA_SENDER)?;
+        let unused_mint = Pubkey::new([3; 32]);
+        let instructions = [Pubkey::from_base58(USDC_TOKEN_MINT)?, unused_mint].map(|mint| create_associated_token_account_idempotent(&owner, &owner, &mint, &token_program()).unwrap());
+        let transaction = encode_v0_transaction(owner, BLOCKHASH_SET_AT_SIGNING, &instructions, &[])?;
         let input = TransactionPreloadInput {
             input_type: TransactionInputType::Swap {
                 from_asset: Asset::mock_spl_token(),
-                to_asset: Asset::mock_ethereum_usdc(),
-                swap_data,
+                to_asset: Asset::mock_spl_token(),
+                swap_data: SwapData::mock_with_provider_data(SwapProvider::Jupiter, &transaction, None),
             },
             sender_address: TEST_SOLANA_SENDER.to_string(),
             destination_address: TEST_SOLANA_SENDER.to_string(),
@@ -280,43 +302,7 @@ mod chain_integration_tests {
 
         let result = client.get_transaction_preload(input).await?;
 
-        assert!(result.get_block_hash()?.len() == 44);
-        assert!(result.get_recipient_token_address()?.is_none());
-        assert_eq!(result.get_recipient_token_address()?, None);
-        assert_eq!(result.get_sender_token_address()?, Some("HEeranxp3y7kVQKVSLdZW1rUmnbs7bAtUTMu8o88Jash".to_string()));
-
-        if let TransactionLoadMetadata::Solana { token_program, .. } = &result {
-            assert_eq!(token_program.as_ref(), Some(&SolanaTokenProgramId::Token));
-        } else {
-            panic!("expected solana metadata");
-        }
-
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn test_get_solana_transaction_preload_swap_spl_to_spl_with_empty_destination() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        let client = create_solana_test_client();
-        let swap_data = SwapData::mock_with_provider(SwapProvider::Jupiter);
-        let input = TransactionPreloadInput {
-            input_type: TransactionInputType::Swap {
-                from_asset: Asset::mock_spl_token(),
-                to_asset: Asset::mock_spl_token(),
-                swap_data,
-            },
-            sender_address: TEST_SOLANA_SENDER.to_string(),
-            destination_address: TEST_EMPTY_ADDRESS.to_string(),
-            references: vec![],
-        };
-
-        let result = client.get_transaction_preload(input).await?;
-
-        assert!(result.get_block_hash()?.len() == 44);
-        let sender_token_address = result.get_sender_token_address()?;
-        let recipient_token_address = result.get_recipient_token_address()?;
-
-        assert_eq!(sender_token_address, Some("HEeranxp3y7kVQKVSLdZW1rUmnbs7bAtUTMu8o88Jash".to_string()));
-        assert_eq!(recipient_token_address, sender_token_address);
+        assert_eq!(result.get_solana_missing_token_accounts()?, [instructions[1].accounts[1].pubkey.to_base58()]);
 
         Ok(())
     }
