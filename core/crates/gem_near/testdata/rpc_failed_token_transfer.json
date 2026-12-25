@@ -1,0 +1,71 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "final_execution_status": "FINAL",
+    "status": {
+      "Failure": {
+        "ActionError": {
+          "index": 1,
+          "kind": {
+            "FunctionCallError": {
+              "ExecutionError": "Smart contract panicked: The account annen.near is not registered"
+            }
+          }
+        }
+      }
+    },
+    "transaction": {
+      "hash": "B7hGX8giSAefLFsPBisRd2pJExC1Sm51wbfs5YhmTBHu",
+      "signer_id": "annen.near",
+      "receiver_id": "usdt.tether-token.near",
+      "actions": [
+        {
+          "FunctionCall": {
+            "method_name": "storage_deposit",
+            "args": "eyJhY2NvdW50X2lkIjoiNGQ2ZjA0ZWU2MTY1NDk0OWRkMTJhZjlmOTA5ZjM0N2RhNDQyM2I5NGQzNTZjNjMyY2QzZGIyYTViNWEwYjNiOSJ9",
+            "deposit": "1250000000000000000000"
+          }
+        },
+        {
+          "FunctionCall": {
+            "method_name": "ft_transfer",
+            "args": "eyJyZWNlaXZlcl9pZCI6IjRkNmYwNGVlNjE2NTQ5NDlkZDEyYWY5ZjkwOWYzNDdkYTQ0MjNiOTRkMzU2YzYzMmNkM2RiMmE1YjVhMGIzYjkiLCJhbW91bnQiOiI1MDM1MDcwIn0=",
+            "deposit": "1"
+          }
+        }
+      ]
+    },
+    "transaction_outcome": {
+      "outcome": {
+        "executor_id": "annen.near",
+        "logs": [],
+        "status": {
+          "SuccessReceiptId": "GcuDDeM3NBMuJkN5XtvkscupLu3Bem3RpAvBYJT8qaog"
+        },
+        "tokens_burnt": "51797771272000000000"
+      }
+    },
+    "receipts_outcome": [
+      {
+        "outcome": {
+          "executor_id": "usdt.tether-token.near",
+          "logs": [],
+          "status": {
+            "Failure": {
+              "ActionError": {
+                "index": 1,
+                "kind": {
+                  "FunctionCallError": {
+                    "ExecutionError": "Smart contract panicked: The account annen.near is not registered"
+                  }
+                }
+              }
+            }
+          },
+          "tokens_burnt": "306601455053900000000"
+        }
+      }
+    ]
+  }
+}

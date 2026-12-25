@@ -78,6 +78,7 @@
           {
             "FunctionCall": {
               "method_name": "deposit",
+              "args": "e30=",
               "deposit": "500000000000000000000000"
             }
           }

@@ -141,12 +141,12 @@ mod tests {
                         {
                             "hash": "DXUp65qSLjpbMrMVubtH1YY13fDHLA5av7q7skJ8kx5E",
                             "signer_id": "e589457354361489a89039b8be6737cbc2db4d13919b6ccf23889a60f3b0d8f3",
-                            "actions": [{"FunctionCall": {"method_name": "ft_transfer", "deposit": "1"}}]
+                            "actions": [{"FunctionCall": {"method_name": "ft_transfer", "args": "", "deposit": "1"}}]
                         },
                         {
                             "hash": "4mGUYn3ccbKuQ6wP2Jp9qCs43GFnBxgnpERVjYxCZYzu",
                             "signer_id": "relayer.near",
-                            "actions": [{"FunctionCall": {"method_name": "execute_intents", "deposit": "0"}}]
+                            "actions": [{"FunctionCall": {"method_name": "execute_intents", "args": "", "deposit": "0"}}]
                         },
                         {
                             "transaction_id": "2sKDyxXYaKo4xc98LsxfQLgxPZ6nkRdEhYFyQySqXNVi",
