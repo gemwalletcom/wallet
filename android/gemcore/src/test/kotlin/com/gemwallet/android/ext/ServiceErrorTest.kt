@@ -9,8 +9,8 @@ class ServiceErrorTest {
     @Test
     fun coreServiceErrorsReadAsTheirMessageAndStorageAsUnknown() {
         assertEquals(
-            GemErrorText.Message("Rewards are not enabled for this user"),
-            GemServiceException.Api("Rewards are not enabled for this user").errorText(),
+            GemErrorText.Message("This referral code isn’t enabled yet. Please try again later."),
+            GemServiceException.Api("This referral code isn’t enabled yet. Please try again later.").errorText(),
         )
         assertEquals(GemErrorText.Unknown, GemServiceException.Store("disk full").errorText())
     }

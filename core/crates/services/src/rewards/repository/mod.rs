@@ -6,8 +6,8 @@ use async_trait::async_trait;
 use primitives::rewards::{RedemptionResponse, RedemptionResult, RedemptionStatus, RewardRedemptionOption, RewardRedemptionType, RewardStatus};
 use primitives::{DateTime, NotificationRewardsMetadata, ReferralLeaderboard, RewardEvent, RewardEventType, RewardRedemption, Rewards, WalletId, WalletSource, WalletType};
 use rewards::{
-    NewReferralVerification, ReferralError, ReferralUseFacts, ReferralValidationError, ReferredRewards, RewardsRedemptionError, RiskScoreConfig, RiskScoringInput, UsernameRules, UsernameValidationError, available_redemption_options,
-    evaluate_risk, new_referral_verification, offers_redemptions, referral_verification_delay, validate_username, validate_username_available, validate_wallet_without_username,
+    NewReferralVerification, ReferralError, ReferralUseFacts, ReferredRewards, RewardsRedemptionError, RiskScoreConfig, RiskScoringInput, UsernameRules, UsernameValidationError, available_redemption_options, evaluate_risk,
+    new_referral_verification, offers_redemptions, referral_verification_delay, validate_username, validate_username_available, validate_wallet_without_username,
 };
 use storage::{
     Database, DatabaseError, NewWallet, RedemptionFilter, RedemptionRecord, RedemptionUpdate, ReferrerInfo, RewardsEligibilityConfig, RewardsFilter, RewardsRedemptionsRepository, RewardsRepository, RiskSignalsRepository, WalletRecord,
@@ -163,7 +163,7 @@ impl Repository for PostgresRepository {
                     device_created_at,
                 } = request;
                 let Some(referrer_username) = client.get_referral_code(&code)? else {
-                    return Ok(Err(ReferralValidationError::CodeDoesNotExist.into()));
+                    return Ok(Err(ReferralError::CodeDoesNotExist));
                 };
                 let referrer_info = client.get_referrer_info(&referrer_username)?;
                 let facts = match client.get_referral_use_facts(wallet_id, device_id) {
@@ -172,7 +172,7 @@ impl Repository for PostgresRepository {
                 };
                 if facts.is_pending_referral(&referrer_username) {
                     if !referrer_info.status.is_verified() && referrer_info.status != RewardStatus::Attribution {
-                        return Ok(Err(ReferralValidationError::RewardsNotEnabled(referrer_username).into()));
+                        return Ok(Err(ReferralError::RewardsNotEnabled));
                     }
                     return Ok(Ok(ReferralCodeUse::Apply {
                         referrer_username,
@@ -181,7 +181,7 @@ impl Repository for PostgresRepository {
                 }
                 if referrer_info.status == RewardStatus::Attribution {
                     if let Err(error) = facts.validate_use(&referrer_username, referrer_info.wallet_id, device_created_at, None, DateTime::now()) {
-                        return Ok(Err(error.into()));
+                        return Ok(Err(error));
                     }
                     return Ok(Ok(ReferralCodeUse::Apply {
                         referrer_username,
@@ -209,9 +209,7 @@ impl Repository for PostgresRepository {
                     return Ok(Err(ReferralError::ReferrerLimitReached));
                 }
                 let facts = mapper::referral_use_facts(client.get_referral_use_facts(check.wallet_id, check.device_id)?);
-                Ok(facts
-                    .validate_use(&check.referrer_username, check.referrer_wallet_id, check.device_created_at, Some(check.eligibility), DateTime::now())
-                    .map_err(ReferralError::from))
+                Ok(facts.validate_use(&check.referrer_username, check.referrer_wallet_id, check.device_created_at, Some(check.eligibility), DateTime::now()))
             })
             .await
     }
@@ -220,7 +218,7 @@ impl Repository for PostgresRepository {
         self.database
             .run(move |client| {
                 if client.get_disabled_users_count_by_device(input.device_id, since)? > 0 {
-                    return Ok(Err(ReferralError::LimitReached));
+                    return Ok(Err(ReferralError::DeviceDisabled));
                 }
 
                 let signal_input = input.to_signal_input();
@@ -257,13 +255,7 @@ impl Repository for PostgresRepository {
                 let risk_signal_id = client.add_risk_signal(risk_result.signal)?;
 
                 if !risk_result.score.is_allowed {
-                    return Ok(Ok(RiskAssessment::Exceeded {
-                        risk_signal_id,
-                        error: ReferralError::RiskScoreExceeded {
-                            score: risk_result.score.score,
-                            max_allowed: config.max_allowed_score,
-                        },
-                    }));
+                    return Ok(Ok(RiskAssessment::Exceeded { risk_signal_id }));
                 }
                 Ok(Ok(RiskAssessment::Allowed { risk_signal_id }))
             })
@@ -296,7 +288,7 @@ impl Repository for PostgresRepository {
                 if let Some(record) = client.get_referral_by_referred_username(&referred_username)? {
                     let referral_id = record.id;
                     if let Err(error) = mapper::referral(record).validate_confirmation(&referrer_username, device_id) {
-                        return Ok(Err(error.into()));
+                        return Ok(Err(error));
                     }
                     if !can_verify {
                         return Ok(Ok(vec![]));

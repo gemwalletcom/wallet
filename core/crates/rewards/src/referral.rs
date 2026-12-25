@@ -3,7 +3,7 @@ use std::time::Duration;
 use primitives::rewards::RewardStatus;
 use primitives::{DateTime, DurationExt};
 
-use crate::error::{ReferralConfirmationError, ReferralValidationError};
+use crate::error::ReferralError;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Referral {
@@ -18,15 +18,15 @@ impl Referral {
         !self.is_verified && self.referrer_username == referrer_username && self.referred_username == referred_username
     }
 
-    pub fn validate_confirmation(&self, referrer_username: &str, device_id: i32) -> Result<(), ReferralConfirmationError> {
+    pub fn validate_confirmation(&self, referrer_username: &str, device_id: i32) -> Result<(), ReferralError> {
         if self.is_verified {
-            return Err(ReferralConfirmationError::AlreadyVerified);
+            return Err(ReferralError::AlreadyVerified);
         }
         if self.referrer_username != referrer_username {
-            return Err(ReferralConfirmationError::CodeMismatch);
+            return Err(ReferralError::CodeMismatch);
         }
         if self.referred_device_id != device_id {
-            return Err(ReferralConfirmationError::DeviceMismatch);
+            return Err(ReferralError::DeviceMismatch);
         }
         Ok(())
     }
@@ -61,17 +61,17 @@ impl ReferralUseFacts {
             + eligibility
     }
 
-    pub fn validate_use(&self, referrer_username: &str, referrer_wallet_id: i32, device_created_at: DateTime, eligibility: Option<Duration>, now: DateTime) -> Result<(), ReferralValidationError> {
+    pub fn validate_use(&self, referrer_username: &str, referrer_wallet_id: i32, device_created_at: DateTime, eligibility: Option<Duration>, now: DateTime) -> Result<(), ReferralError> {
         if let Some(eligibility) = eligibility.filter(|eligibility| now >= self.eligibility_ends_at(device_created_at, *eligibility)) {
-            return Err(ReferralValidationError::EligibilityExpired(eligibility.as_days_ceil()));
+            return Err(ReferralError::EligibilityExpired(eligibility.as_days_ceil()));
         }
 
         if self.device_wallets.iter().any(|wallet| wallet.wallet_id == referrer_wallet_id) {
-            return Err(ReferralValidationError::CannotReferSelf);
+            return Err(ReferralError::CannotReferSelf);
         }
 
         if self.device_referral.as_ref().is_some_and(|referral| !referral.is_pending_confirmation(referrer_username, &self.referred_username)) {
-            return Err(ReferralValidationError::DeviceAlreadyUsed);
+            return Err(ReferralError::DeviceAlreadyUsed);
         }
 
         Ok(())
@@ -164,7 +164,7 @@ mod tests {
         let facts = ReferralUseFacts::mock();
 
         assert_eq!(facts.validate_use("alice", 1, recent, Some(Duration::days(30)), now), Ok(()));
-        assert_eq!(facts.validate_use("alice", 1, old, Some(Duration::days(30)), now), Err(ReferralValidationError::EligibilityExpired(30)));
+        assert_eq!(facts.validate_use("alice", 1, old, Some(Duration::days(30)), now), Err(ReferralError::EligibilityExpired(30)));
         assert_eq!(facts.validate_use("alice", 1, old, None, now), Ok(()));
         assert_eq!(
             ReferralUseFacts {
@@ -172,7 +172,7 @@ mod tests {
                 ..facts.clone()
             }
             .validate_use("alice", 1, recent, Some(Duration::days(30)), now),
-            Err(ReferralValidationError::EligibilityExpired(30))
+            Err(ReferralError::EligibilityExpired(30))
         );
 
         let device_wallets = vec![
@@ -186,8 +186,8 @@ mod tests {
             },
         ];
         let shared_device = ReferralUseFacts { device_wallets, ..facts.clone() };
-        assert_eq!(shared_device.validate_use("alice", 1, recent, Some(Duration::days(30)), now), Err(ReferralValidationError::EligibilityExpired(30)));
-        assert_eq!(shared_device.validate_use("alice", 1, recent, None, now), Err(ReferralValidationError::CannotReferSelf));
+        assert_eq!(shared_device.validate_use("alice", 1, recent, Some(Duration::days(30)), now), Err(ReferralError::EligibilityExpired(30)));
+        assert_eq!(shared_device.validate_use("alice", 1, recent, None, now), Err(ReferralError::CannotReferSelf));
         assert_eq!(shared_device.validate_use("alice", 3, recent, None, now), Ok(()));
 
         let used_device = ReferralUseFacts {
@@ -195,14 +195,14 @@ mod tests {
             ..facts
         };
         assert_eq!(used_device.validate_use("alice", 1, recent, Some(Duration::days(30)), now), Ok(()));
-        assert_eq!(used_device.validate_use("charlie", 1, recent, Some(Duration::days(30)), now), Err(ReferralValidationError::DeviceAlreadyUsed));
+        assert_eq!(used_device.validate_use("charlie", 1, recent, Some(Duration::days(30)), now), Err(ReferralError::DeviceAlreadyUsed));
         assert_eq!(
             ReferralUseFacts {
                 device_referral: Some(Referral { is_verified: true, ..Referral::mock() }),
                 ..used_device
             }
             .validate_use("alice", 1, recent, Some(Duration::days(30)), now),
-            Err(ReferralValidationError::DeviceAlreadyUsed)
+            Err(ReferralError::DeviceAlreadyUsed)
         );
     }
 
@@ -229,9 +229,9 @@ mod tests {
         let referral = Referral::mock();
 
         assert_eq!(referral.validate_confirmation("alice", 10), Ok(()));
-        assert_eq!(referral.validate_confirmation("charlie", 10), Err(ReferralConfirmationError::CodeMismatch));
-        assert_eq!(referral.validate_confirmation("alice", 11), Err(ReferralConfirmationError::DeviceMismatch));
-        assert_eq!(Referral { is_verified: true, ..referral }.validate_confirmation("charlie", 11), Err(ReferralConfirmationError::AlreadyVerified));
+        assert_eq!(referral.validate_confirmation("charlie", 10), Err(ReferralError::CodeMismatch));
+        assert_eq!(referral.validate_confirmation("alice", 11), Err(ReferralError::DeviceMismatch));
+        assert_eq!(Referral { is_verified: true, ..referral }.validate_confirmation("charlie", 11), Err(ReferralError::AlreadyVerified));
     }
 
     #[test]

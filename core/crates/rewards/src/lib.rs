@@ -15,7 +15,7 @@ mod transfer_redemption_service;
 mod username;
 
 pub use abuseipdb::AbuseIPDBClient;
-pub use error::{ReferralConfirmationError, ReferralError, ReferralValidationError, RewardsError, RewardsRedemptionError, UsernameError, UsernameValidationError};
+pub use error::{ReferralError, RewardsError, RewardsRedemptionError, UsernameError, UsernameValidationError};
 pub use ip_check_provider::IpCheckProvider;
 pub use ipapi::IpApiClient;
 pub use localize::Localize;
