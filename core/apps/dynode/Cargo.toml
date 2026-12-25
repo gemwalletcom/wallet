@@ -37,6 +37,7 @@ gem_solana = { path = "../../crates/gem_solana" }
 metrics = { path = "../../crates/metrics" }
 chain_providers = { path = "../../crates/chain_providers" }
 serde_serializers = { path = "../../crates/serde_serializers" }
+settings = { path = "../../crates/settings" }
 
 url = { workspace = true }
 

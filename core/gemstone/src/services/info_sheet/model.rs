@@ -130,6 +130,9 @@ pub enum GemInfoDescription {
     DustThreshold {
         network: String,
     },
+    ExternallyControlledAccount {
+        network: String,
+    },
     FullyDilutedValuation,
     CirculatingSupply,
     TotalSupply,

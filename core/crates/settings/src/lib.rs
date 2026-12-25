@@ -6,6 +6,10 @@ use serde::Deserialize;
 use serde_serializers::duration;
 use url::{ParseError, Url};
 
+mod variables;
+
+pub use variables::expand_variables;
+
 #[derive(Debug, Deserialize, Clone)]
 pub struct Settings {
     pub dynode: URL,
@@ -360,6 +364,7 @@ pub struct Daemon {
     pub service: String,
     pub bind: String,
     pub shutdown: Timeout,
+    pub signer: SecretKeySettings,
 }
 
 #[derive(Debug, Deserialize, Clone)]

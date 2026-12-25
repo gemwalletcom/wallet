@@ -303,7 +303,7 @@ mod tests {
         assert_eq!(unxswap_by_order_id_metadata.to_value, BigUint::from(9105467203253212u64));
 
         let mut reverted_receipt = load_json_rpc_result::<TransactionReceipt>(include_str!("../../../testdata/okx_base_swap_tx_receipt.json"));
-        reverted_receipt.status = "0x0".to_string();
+        reverted_receipt.status = Some("0x0".to_string());
         let reverted_tx = map_transaction(&Chain::Base, &receipt_tx, &reverted_receipt);
         assert_eq!(reverted_tx.transaction_type, primitives::TransactionType::Swap);
         assert_eq!(reverted_tx.state, TransactionState::Reverted);
@@ -363,7 +363,7 @@ mod tests {
         let usdc = Address::from_str(ETHEREUM_USDC_TOKEN_ID).unwrap();
         let native = Address::from_str(EVM_NATIVE_TOKEN_ADDRESS).unwrap();
         let reverted = TransactionReceipt {
-            status: "0x0".to_string(),
+            status: Some("0x0".to_string()),
             ..TransactionReceipt::mock()
         };
         let token_to_native = BaseRequest {

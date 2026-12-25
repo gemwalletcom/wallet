@@ -8,15 +8,16 @@ import com.gemwallet.android.data.services.store.queries.PerpetualWalletBalance
 import com.gemwallet.android.data.services.store.queries.PerpetualWalletBalanceQuery
 import com.gemwallet.android.data.services.store.queries.PerpetualsQuery
 import com.gemwallet.android.data.services.store.queries.RecentActivityQuery
+import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.ext.toIdentifier
 import com.gemwallet.android.testkit.MainDispatcherRule
 import com.gemwallet.android.testkit.mockAsset
 import com.gemwallet.android.testkit.mockAssetId
+import com.gemwallet.android.testkit.mockGemValueHeader
 import com.gemwallet.android.testkit.mockPerpetual
 import com.gemwallet.android.testkit.mockPerpetualData
 import com.gemwallet.android.testkit.mockPerpetualPositionData
 import com.gemwallet.android.testkit.mockSession
-import com.gemwallet.android.testkit.mockWallet
 import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.PerpetualBalance
 import com.wallet.core.primitives.PerpetualData
@@ -25,7 +26,6 @@ import com.wallet.core.primitives.PerpetualMetadata
 import com.wallet.core.primitives.PerpetualPositionData
 import com.wallet.core.primitives.PerpetualProvider
 import com.wallet.core.primitives.WalletId
-import com.wallet.core.primitives.WalletType
 import io.mockk.coEvery
 import io.mockk.coVerifyOrder
 import io.mockk.every
@@ -45,13 +45,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
-import uniffi.gemstone.GemHeaderActions
-import uniffi.gemstone.GemHeaderButtonKind
 import uniffi.gemstone.GemInfoTopic
 import uniffi.gemstone.GemMarketsRefreshTrigger
 import uniffi.gemstone.GemPerpetualServiceInterface
 import uniffi.gemstone.GemPerpetualSubscription
-import uniffi.gemstone.GemValueHeader
 import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -72,7 +69,7 @@ class PerpetualsViewModelTest {
     @Test
     fun `pull to refresh asks core for a user requested markets sync`() = runTest(dispatcher) {
         val trigger = CompletableDeferred<GemMarketsRefreshTrigger>()
-        val service = mockk<GemPerpetualServiceInterface>()
+        val service = mockk<GemPerpetualServiceInterface>(relaxed = true)
         coEvery { service.refresh(any()) } answers {
             trigger.complete(firstArg())
             emptyList()
@@ -86,7 +83,7 @@ class PerpetualsViewModelTest {
     @Test
     fun `opening the screen asks core for a scheduled refresh, not positions alone`() = runTest(dispatcher) {
         val trigger = CompletableDeferred<GemMarketsRefreshTrigger>()
-        val service = mockk<GemPerpetualServiceInterface>()
+        val service = mockk<GemPerpetualServiceInterface>(relaxed = true)
         coEvery { service.refresh(any()) } answers {
             trigger.complete(firstArg())
             emptyList()
@@ -139,7 +136,6 @@ class PerpetualsViewModelTest {
         service: GemPerpetualServiceInterface,
         positions: List<PerpetualPositionData> = emptyList(),
         balance: PerpetualBalance? = null,
-        walletType: WalletType = WalletType.Multicoin,
         perpetuals: Flow<List<PerpetualData>> = flowOf(emptyList()),
         perpetualObserver: PerpetualObserver = mockk(),
     ): PerpetualsViewModel {
@@ -157,7 +153,7 @@ class PerpetualsViewModelTest {
             every { this@mockk(any(), any(), any(), any()) } returns flowOf(emptyList())
         }
         val getSession = mockk<GetSession>()
-        every { getSession() } returns MutableStateFlow(mockSession(wallet = mockWallet(type = walletType)))
+        every { getSession() } returns MutableStateFlow(mockSession())
 
         return PerpetualsViewModel(
             perpetualsQuery = perpetualsQuery,
@@ -207,15 +203,15 @@ class PerpetualsViewModelTest {
 
     @Test
     fun `the header comes from core for the session wallet and the stored balance`() = runTest(dispatcher) {
-        val leveraged = PerpetualBalance(available = 50.0, reserved = 50.0, withdrawable = 0.0)
+        val balance = PerpetualBalance(available = 50.0, reserved = 50.0, withdrawable = 0.0)
+        val header = mockGemValueHeader()
+        val service = mockk<GemPerpetualServiceInterface>(relaxed = true) {
+            every { balanceHeader(mockSession().wallet.toGem(), balance.toGem()) } returns header
+        }
 
-        val funded = viewModel(mockk(relaxed = true), balance = leveraged)
-        val watching = viewModel(mockk(relaxed = true), balance = leveraged, walletType = WalletType.View)
+        val subject = viewModel(service, balance = balance)
         advanceUntilIdle()
 
-        assertEquals(false, requireNotNull(funded.balanceHeader.value).withdrawEnabled())
-        assertEquals(GemHeaderActions.WatchOnly, watching.balanceHeader.value?.actions)
+        assertEquals(header, subject.balanceHeader.value)
     }
-
-    private fun GemValueHeader.withdrawEnabled(): Boolean? = (actions as? GemHeaderActions.Buttons)?.buttons?.first { it.kind == GemHeaderButtonKind.WITHDRAW }?.isEnabled
 }

@@ -592,6 +592,7 @@ pub fn broadcast_failed(error: &GemConfirmError) -> bool {
         | GemConfirmError::Load { .. }
         | GemConfirmError::Record { .. }
         | GemConfirmError::AccountMissing { .. }
+        | GemConfirmError::ExternallyControlledAccount { .. }
         | GemConfirmError::BalanceMissing { .. }
         | GemConfirmError::InsufficientBalance { .. }
         | GemConfirmError::InsufficientNetworkFee { .. }

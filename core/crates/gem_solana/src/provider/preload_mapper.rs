@@ -3,27 +3,24 @@ use primitives::{AssetId, AssetSubtype, Chain, FeeOption, FeePriority, FeeRate, 
 use std::collections::HashMap;
 
 use crate::{
+    VersionedTransaction,
     constants::{DEFAULT_GAS_LIMIT, DEFAULT_SWAP_GAS_LIMIT, STAKE_ACCOUNT_RENT, STATIC_BASE_FEE},
     models::{TokenAccountInfo, ValueResult, prioritization_fee::SolanaPrioritizationFee},
-    transaction::opens_and_closes,
+    transaction::{OpenedTokenAccount, opened_token_accounts, transferred_lamports},
     try_decode_transaction,
-    wrapped_sol::wrapped_sol_account,
 };
 
 const PRIORITY_FEE_DIVISOR: i64 = 2;
 
-pub fn calculate_transaction_fee(input_type: &TransactionInputType, gas_price_type: &GasPriceType, recipient_token_address: Option<String>, token_program: Option<&SolanaTokenProgramId>) -> TransactionFee {
-    let mut options = HashMap::new();
+pub fn calculate_transaction_fee(input_type: &TransactionInputType, gas_price_type: &GasPriceType, recipient_token_address: Option<String>, token_program: Option<&SolanaTokenProgramId>, missing_token_accounts: &[String]) -> TransactionFee {
+    let mut options = swap_costs(input_type, missing_token_accounts);
     if recipient_token_address.is_none()
-        && let Some((_, program)) = recipient_token(input_type, token_program)
+        && let Some(program) = token_program
     {
         options.insert(FeeOption::TokenAccountCreation, BigInt::from(program.account_rent()));
     }
     if let TransactionInputType::Stake { stake_type: StakeType::Stake(_), .. } = input_type {
         options.insert(FeeOption::TokenAccountCreation, BigInt::from(STAKE_ACCOUNT_RENT));
-    }
-    if let Some(rent) = wrapped_sol_account_rent(input_type) {
-        options.insert(FeeOption::Reserve, BigInt::from(rent));
     }
     TransactionFee::new_gas_price_type(gas_price_type.clone(), gas_price_type.total_fee(), get_gas_limit(input_type), options, AssetId::from_chain(Chain::Solana))
 }
@@ -32,23 +29,41 @@ pub(crate) fn map_token_account_address(accounts: ValueResult<Vec<TokenAccountIn
     accounts.value.into_iter().next().map(|account| account.pubkey)
 }
 
-pub(crate) fn recipient_token<'a>(input_type: &'a TransactionInputType, token_program: Option<&SolanaTokenProgramId>) -> Option<(&'a str, SolanaTokenProgramId)> {
+pub(crate) fn swap_token_accounts(input_type: &TransactionInputType) -> Vec<String> {
+    decode_swap_transaction(input_type)
+        .map(|transaction| opened_token_accounts(&transaction).into_iter().map(|account| account.address.to_base58()).collect())
+        .unwrap_or_default()
+}
+
+fn swap_costs(input_type: &TransactionInputType, missing_token_accounts: &[String]) -> HashMap<FeeOption, BigInt> {
+    let Some(transaction) = decode_swap_transaction(input_type) else {
+        return HashMap::new();
+    };
+    let (closed, left_open): (Vec<_>, Vec<_>) = opened_token_accounts(&transaction)
+        .into_iter()
+        .filter(|account| missing_token_accounts.contains(&account.address.to_base58()))
+        .partition(|account| account.is_closed);
+    let sent_on_top = (transferred_lamports(&transaction) - sold_lamports(input_type)).max(BigInt::ZERO);
+
+    [(FeeOption::TokenAccountCreation, total_rent(&left_open)), (FeeOption::Reserve, total_rent(&closed) + sent_on_top)]
+        .into_iter()
+        .filter(|(_, value)| *value > BigInt::ZERO)
+        .collect()
+}
+
+fn total_rent(accounts: &[OpenedTokenAccount]) -> BigInt {
+    accounts.iter().map(|account| BigInt::from(account.rent)).sum()
+}
+
+fn sold_lamports(input_type: &TransactionInputType) -> BigInt {
     match input_type {
-        TransactionInputType::TransferNft { nft_asset, .. } => token_program.map(|program| (nft_asset.token_id.as_str(), program.clone())),
-        _ => {
-            let recipient = input_type.get_recipient_asset();
-            match recipient.chain() {
-                Chain::Solana => recipient.id.token_id.as_deref().zip(SolanaTokenProgramId::from_asset_type(&recipient.asset_type)),
-                _ => None,
-            }
-        }
+        TransactionInputType::Swap { from_asset, swap_data, .. } if from_asset.id.is_native() => BigInt::from(swap_data.quote.from_value.clone()),
+        _ => BigInt::ZERO,
     }
 }
 
-fn wrapped_sol_account_rent(input_type: &TransactionInputType) -> Option<u64> {
-    let transaction = try_decode_transaction(&input_type.get_swap_data().ok()?.data.data)?;
-    let account = wrapped_sol_account(transaction.account_keys().first()?).ok()?;
-    opens_and_closes(&transaction, &account).then(|| SolanaTokenProgramId::Token.account_rent())
+fn decode_swap_transaction(input_type: &TransactionInputType) -> Option<VersionedTransaction> {
+    try_decode_transaction(&input_type.get_swap_data().ok()?.data.data)
 }
 
 fn get_gas_limit(input_type: &TransactionInputType) -> BigInt {
@@ -130,43 +145,57 @@ mod tests {
     use super::*;
     use crate::{
         BLOCKHASH_SET_AT_SIGNING, Instruction, Pubkey,
-        associated_token::{create_associated_token_account_idempotent, create_associated_token_account_idempotent_with_address},
+        associated_token::create_associated_token_account_idempotent,
         encode_v0_transaction,
-        instructions::program_ids::token_program,
-        wrapped_sol::{unwrap_instruction, wrap_instructions, wrapped_sol_mint},
+        instructions::{
+            program_ids::{token_2022_program, token_program},
+            system::transfer,
+        },
+        wrapped_sol::{unwrap_instruction, wrap_instructions},
     };
     use primitives::swap::SwapData;
     use primitives::testkit::json_rpc::load_json_rpc_result;
     use primitives::{Asset, AssetId, AssetType, Chain, DelegationValidator, NFTAsset, StakeType, SwapProvider, asset_constants::SOLANA_USDC_ASSET_ID};
 
     #[test]
-    fn test_wrapped_sol_account_rent() {
+    fn test_calculate_transaction_fee_swap_accounts() {
         let owner = Pubkey::from_base58("Hozo7TadHq6PMMiGLGNvgk79Hvj5VTAM7Ny2bamQ2m8q").unwrap();
-        let swap = |instructions: Vec<Instruction>| TransactionInputType::Swap {
-            from_asset: Asset::mock_spl_token(),
+        let sold = 1_000_000_000;
+        let wrap = wrap_instructions(&owner, sold).unwrap();
+        let unwrap = unwrap_instruction(&owner).unwrap();
+        let open = |mint: u8, program: Pubkey| create_associated_token_account_idempotent(&owner, &owner, &Pubkey::new([mint; 32]), &program).unwrap();
+        let send = |lamports: u64| transfer(&owner, &Pubkey::new([7; 32]), lamports);
+        let swap = |from_asset: Asset, instructions: &[Instruction]| TransactionInputType::Swap {
+            from_asset,
             to_asset: Asset::mock_spl_token_2022(),
-            swap_data: SwapData::mock_with_provider_data(SwapProvider::Jupiter, &encode_v0_transaction(owner, BLOCKHASH_SET_AT_SIGNING, &instructions, &[]).unwrap(), None),
+            swap_data: SwapData::mock_with_provider_data(SwapProvider::Jupiter, &encode_v0_transaction(owner, BLOCKHASH_SET_AT_SIGNING, instructions, &[]).unwrap(), None),
         };
-        let through_sol = swap(vec![
-            create_associated_token_account_idempotent_with_address(&owner, &wrapped_sol_account(&owner).unwrap(), &owner, &wrapped_sol_mint(), &token_program()),
-            unwrap_instruction(&owner).unwrap(),
-        ]);
+        let costs = |input: &TransactionInputType, missing: &[String]| {
+            let fee = calculate_transaction_fee(input, &GasPriceType::solana(0, 0, 0), None, None, missing);
+            (fee.fee.clone(), fee.reserve())
+        };
+        let amounts = |fee: u64, reserve: u64| (BigInt::from(fee), BigInt::from(reserve));
 
-        assert_eq!(wrapped_sol_account_rent(&through_sol), Some(754_475));
-        assert_eq!(wrapped_sol_account_rent(&swap([wrap_instructions(&owner, 1_000).unwrap(), vec![unwrap_instruction(&owner).unwrap()]].concat())), Some(754_475));
-        assert_eq!(wrapped_sol_account_rent(&swap(wrap_instructions(&owner, 1_000).unwrap())), None, "an account left open keeps its rent, so it is not held back");
-        assert_eq!(
-            wrapped_sol_account_rent(&swap(vec![unwrap_instruction(&owner).unwrap()])),
-            None,
-            "closing an account the wallet already holds needs nothing held"
-        );
-        assert_eq!(
-            wrapped_sol_account_rent(&swap(vec![create_associated_token_account_idempotent(&owner, &owner, &Pubkey::new([3; 32]), &token_program()).unwrap()])),
-            None
-        );
+        let through_tokens = swap(Asset::mock_spl_token(), &[open(3, token_program()), open(4, token_2022_program())]);
+        let accounts = swap_token_accounts(&through_tokens);
+        assert_eq!(costs(&through_tokens, &accounts), amounts(754_475 + 831_725, 0));
+        assert_eq!(costs(&through_tokens, &accounts[1..]), amounts(831_725, 0), "an account that exists costs nothing");
 
-        let fee = calculate_transaction_fee(&through_sol, &GasPriceType::solana(5_000, 0, 0), Some("token account".to_string()), None);
-        assert_eq!(fee.reserve(), BigInt::from(754_475));
+        for (from_asset, instructions, expected, reason) in [
+            (Asset::mock_sol(), [wrap.clone(), vec![unwrap.clone()]].concat(), amounts(0, 754_475), "the amount sold is not held on top"),
+            (Asset::mock_sol(), wrap.clone(), amounts(754_475, 0), "an account left open keeps its rent"),
+            (Asset::mock_sol(), vec![send(sold + 1_855_569)], amounts(0, 1_855_569), "a temporary account takes more than the amount sold"),
+            (Asset::mock_spl_token(), vec![send(1_855_569)], amounts(0, 1_855_569), "a temporary account is funded when a token is sold"),
+            (
+                Asset::mock_spl_token(),
+                vec![wrap[0].clone(), unwrap, send(50_000_000)],
+                amounts(0, 754_475),
+                "a transfer after the close is paid from what it returned",
+            ),
+        ] {
+            let input = swap(from_asset, &instructions);
+            assert_eq!(costs(&input, &swap_token_accounts(&input)), expected, "{reason}");
+        }
     }
 
     #[test]
@@ -190,7 +219,7 @@ mod tests {
             },
         };
 
-        let fee = calculate_transaction_fee(&input_type, &gas_price_type, None, None);
+        let fee = calculate_transaction_fee(&input_type, &gas_price_type, None, None, &[]);
 
         assert_eq!(fee.fee, BigInt::from(20_000u64));
         assert_eq!(fee.gas_price_type.gas_price(), BigInt::from(5000u64));
@@ -208,7 +237,7 @@ mod tests {
             swap_data: SwapData::mock_with_provider_data(SwapProvider::Jupiter, "0x", None),
         };
 
-        let fee = calculate_transaction_fee(&input_type, &gas_price_type, Some("recipient_token_address".to_string()), None);
+        let fee = calculate_transaction_fee(&input_type, &gas_price_type, Some("recipient_token_address".to_string()), None, &[]);
 
         assert_eq!(fee.fee, BigInt::from(35_000u64));
         assert_eq!(fee.gas_limit, BigInt::from(DEFAULT_SWAP_GAS_LIMIT));
@@ -223,23 +252,9 @@ mod tests {
             swap_data: SwapData::mock_with_provider_data(SwapProvider::Okx, "0x", Some("550000")),
         };
 
-        let fee = calculate_transaction_fee(&input_type, &gas_price_type, Some("recipient_token_address".to_string()), None);
+        let fee = calculate_transaction_fee(&input_type, &gas_price_type, Some("recipient_token_address".to_string()), None, &[]);
 
         assert_eq!(fee.gas_limit, BigInt::from(550_000u64));
-    }
-
-    #[test]
-    fn test_calculate_transaction_fee_cross_chain_swap_without_token_creation() {
-        let gas_price_type = GasPriceType::eip1559(BigInt::from(5000u64), BigInt::from(15000u64));
-        let input_type = TransactionInputType::Swap {
-            from_asset: Asset::mock_spl_token(),
-            to_asset: Asset::mock_ethereum_usdc(),
-            swap_data: SwapData::mock_with_provider(SwapProvider::Jupiter),
-        };
-
-        let fee = calculate_transaction_fee(&input_type, &gas_price_type, None, None);
-
-        assert!(!fee.options.contains_key(&FeeOption::TokenAccountCreation));
     }
 
     #[test]
@@ -386,7 +401,7 @@ mod tests {
         };
         let input_type = TransactionInputType::Transfer { asset };
 
-        let fee = calculate_transaction_fee(&input_type, &gas_price_type, Some("recipient_token_address".to_string()), None);
+        let fee = calculate_transaction_fee(&input_type, &gas_price_type, Some("recipient_token_address".to_string()), Some(&SolanaTokenProgramId::Token), &[]);
 
         assert_eq!(fee.fee, BigInt::from(20_000u64));
         assert!(fee.options.is_empty());
@@ -400,9 +415,9 @@ mod tests {
             nft_asset: NFTAsset::mock_solana("mint", "collection"),
         };
 
-        let spl = calculate_transaction_fee(&input_type, &gas_price_type, None, Some(&SolanaTokenProgramId::Token));
-        let existing = calculate_transaction_fee(&input_type, &gas_price_type, Some("recipient_token_address".to_string()), Some(&SolanaTokenProgramId::Token));
-        let core = calculate_transaction_fee(&input_type, &gas_price_type, None, None);
+        let spl = calculate_transaction_fee(&input_type, &gas_price_type, None, Some(&SolanaTokenProgramId::Token), &[]);
+        let existing = calculate_transaction_fee(&input_type, &gas_price_type, Some("recipient_token_address".to_string()), Some(&SolanaTokenProgramId::Token), &[]);
+        let core = calculate_transaction_fee(&input_type, &gas_price_type, None, None, &[]);
 
         assert_eq!(spl.options[&FeeOption::TokenAccountCreation], BigInt::from(754_475u64));
         assert!(existing.options.is_empty());
@@ -421,7 +436,7 @@ mod tests {
         };
         let input_type = TransactionInputType::Transfer { asset };
 
-        let fee = calculate_transaction_fee(&input_type, &gas_price_type, None, None);
+        let fee = calculate_transaction_fee(&input_type, &gas_price_type, None, Some(&SolanaTokenProgramId::Token), &[]);
 
         assert_eq!(fee.fee, BigInt::from(774_475u64));
         assert_eq!(fee.options.len(), 1);
@@ -432,23 +447,11 @@ mod tests {
     #[test]
     fn test_calculate_transaction_fee_token_2022_recipient_new() {
         let gas_price_type = GasPriceType::solana(5000u64, 21000u64, 100u64);
-        let rent = |input_type: &TransactionInputType, token_program| calculate_transaction_fee(input_type, &gas_price_type, None, token_program).options.get(&FeeOption::TokenAccountCreation).cloned();
+        let rent = |input_type: &TransactionInputType, token_program| calculate_transaction_fee(input_type, &gas_price_type, None, token_program, &[]).options.get(&FeeOption::TokenAccountCreation).cloned();
 
         let transfer = TransactionInputType::Transfer { asset: Asset::mock_spl_token_2022() };
-        let swap_into_token_2022 = TransactionInputType::Swap {
-            from_asset: Asset::mock_spl_token(),
-            to_asset: Asset::mock_spl_token_2022(),
-            swap_data: SwapData::mock_with_provider(SwapProvider::Jupiter),
-        };
-        let swap_into_token = TransactionInputType::Swap {
-            from_asset: Asset::mock_spl_token_2022(),
-            to_asset: Asset::mock_spl_token(),
-            swap_data: SwapData::mock_with_provider(SwapProvider::Jupiter),
-        };
 
         assert_eq!(rent(&transfer, Some(&SolanaTokenProgramId::Token2022)), Some(BigInt::from(831_725u64)));
-        assert_eq!(rent(&swap_into_token_2022, Some(&SolanaTokenProgramId::Token)), Some(BigInt::from(831_725u64)));
-        assert_eq!(rent(&swap_into_token, Some(&SolanaTokenProgramId::Token2022)), Some(BigInt::from(754_475u64)));
     }
 
     #[test]
@@ -460,7 +463,7 @@ mod tests {
             stake_type: StakeType::Stake(validator),
         };
 
-        let fee = calculate_transaction_fee(&input_type, &gas_price_type, None, None);
+        let fee = calculate_transaction_fee(&input_type, &gas_price_type, None, None, &[]);
 
         assert_eq!(fee.fee, BigInt::from(852_100u64));
         assert_eq!(fee.options, HashMap::from([(FeeOption::TokenAccountCreation, BigInt::from(844_600u64))]));

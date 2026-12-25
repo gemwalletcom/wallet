@@ -29,7 +29,7 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import uniffi.gemstone.GemWalletServiceInterface
-import uniffi.gemstone.InternalException
+import uniffi.InternalException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModelStartupErrorTest {

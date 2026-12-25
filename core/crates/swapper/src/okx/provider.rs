@@ -71,7 +71,7 @@ where
         let response: OkxApiResponse<QuoteData> = self.client.post(PROXY_QUOTE_PATH, &params).await.map_err(SwapperError::from)?;
         let route = response.first_data("Failed to fetch OKX quote")?;
         let to_value = BigUint::from_str(&route.to_token_amount).map_err(SwapperError::compute_quote_error)?;
-        if to_value == BigUint::ZERO {
+        if to_value == BigUint::ZERO || route.from_token.is_honey_pot {
             return Err(SwapperError::NoQuoteAvailable);
         }
         Quote::from_route(request, &self.provider, to_value, max_slippage_bps(request), &route, None)
@@ -165,6 +165,17 @@ mod tests {
         assert_eq!(quote.data.provider.id, SwapperProvider::Okx);
         let route_data: QuoteData = serde_json::from_str(&quote.data.routes[0].route_data).unwrap();
         assert_eq!(route_data.to_token_amount, "14930750");
+    }
+
+    #[tokio::test]
+    async fn test_get_quote_refuses_a_token_that_cannot_be_sold() {
+        let mut response: serde_json::Value = serde_json::from_str(include_str!("testdata/quote_sol_to_usdc.json")).unwrap();
+        response["data"][0]["fromToken"]["isHoneyPot"] = true.into();
+        let client = MockClient::new().with_post(move |_, _| Ok(response.to_string().into_bytes()));
+
+        let result = OkxProvider::mock(client, "{}").get_quote(&mock_solana_request()).await;
+
+        assert_eq!(result.unwrap_err(), SwapperError::NoQuoteAvailable);
     }
 
     #[tokio::test]

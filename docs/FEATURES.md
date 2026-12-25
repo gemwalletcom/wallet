@@ -253,6 +253,31 @@ The table lists backend address-history providers by chain. Chains marked unsupp
 
 <sub>Reviewed 2026-09-17. External method references: [Blockscout PRO chains](https://docs.blockscout.com/devs/pro-api) · [Blockscout transactions](https://docs.blockscout.com/api-reference/get-address-transactions) · [Blockscout token transfers](https://docs.blockscout.com/api-reference/get-address-token-transfers) · [Blockscout token balances](https://docs.blockscout.com/api-reference/get-all-tokens-balances-for-the-address) · [Ankr Advanced API](https://www.ankr.com/docs/advanced-api/overview/) · [Etherscan transactions](https://docs.etherscan.io/api-reference/endpoint/txlist) · [Etherscan token transfers](https://docs.etherscan.io/api-reference/endpoint/tokentx) · [Etherscan chains](https://docs.etherscan.io/supported-chains) · [ZKsync Explorer API](https://docs.zksync.io/zksync-era/tooling/block-explorers) · [Alchemy Transfers API](https://www.alchemy.com/docs/reference/transfers-api-quickstart) · [Sui GraphQL](https://docs.sui.io/develop/accessing-data/graphql/graphql-rpc) · [TronGrid account transactions](https://developers.tron.network/reference/get-transaction-info-by-account-address) · [TronGrid TRC-20 transactions](https://developers.tron.network/reference/get-trc20-transaction-info-by-account-address) · [Algorand Indexer](https://dev.algorand.co/reference/rest-api/indexer/).</sub>
 
+## Transaction history
+
+What Core records from each chain's history, by transaction type, and what a failed transaction becomes. A failed transaction that keeps the request is recorded with the type, asset, amount and recipient the wallet sent, and only the sender lists it; a failed swap shows the least it would have accepted. Rows marked PR describe the open pull request named under the table.
+
+| Chains | Transfer | Swap | Stake | Approval | NFT | Failed | Core mapping |
+| --- | :---: | :---: | :---: | :---: | :---: | --- | --- |
+| Bitcoin, Bitcoin Cash, Litecoin, Dogecoin, Dash, Zcash | ✅ | ❌ | ➖ | ➖ | ➖ | Never in a block | [Bitcoin](../core/crates/gem_bitcoin/src/provider/transactions_mapper.rs) |
+| Cardano | ✅ | ➖ | ➖ | ➖ | ➖ | Never in a block | [Cardano](../core/crates/gem_cardano/src/provider/transactions_mapper.rs) |
+| EVM chains | ✅ | ✅ | ❌ | ✅ | ✅ | Keeps the request; NFT transfers, Earn, BNB Chain and Monad staking, Aerodrome, Mayan and CoW swaps become a contract call | [EVM](../core/crates/gem_evm/src/rpc/mapper.rs) |
+| Ethereum | ✅ | ✅ | ✅ | ✅ | ✅ | Keeps the request, Everstake stake and unstake included | [EVM](../core/crates/gem_evm/src/rpc/mapper.rs) |
+| Solana | ✅ | ✅ | ✅ | ❌ | ✅ | Keeps the request (PR); exact-out and CPI-only swaps become a contract call | [Solana](../core/crates/gem_solana/src/provider/transaction_mapper.rs) |
+| Tron | ✅ | ❌ | ✅ | ✅ | ➖ | Keeps the request; swaps become a contract call | [Tron](../core/crates/gem_tron/src/provider/transactions_mapper.rs) |
+| TON | ✅ | ✅ | ➖ | ➖ | ✅ | Keeps the request (PR); NFT transfers dropped, multi-hop swaps become a contract call | [TON](../core/crates/gem_ton/src/provider/transactions_mapper.rs) |
+| Stellar | ✅ | ✅ | ➖ | ➖ | ➖ | Keeps the request | [Stellar](../core/crates/gem_stellar/src/provider/transactions_mapper.rs) |
+| XRP Ledger | ✅ | ✅ | ➖ | ➖ | ➖ | Keeps the request | [XRP](../core/crates/gem_xrp/src/provider/transactions_mapper.rs) |
+| NEAR | ✅ | ❌ | ➖ | ➖ | ➖ | Keeps the request | [NEAR](../core/crates/gem_near/src/rpc/mapper/fungible_token.rs) |
+| Polkadot | ✅ | ❌ | ➖ | ➖ | ➖ | Keeps the request; `transferAll` dropped | [Polkadot](../core/crates/gem_polkadot/src/provider/transactions_mapper.rs) |
+| Aptos | ✅ | ✅ | ✅ | ➖ | ➖ | Dropped | [Aptos](../core/crates/gem_aptos/src/provider/transactions_mapper.rs) |
+| Sui | ✅ | ✅ | ✅ | ➖ | ➖ | Dropped | [Sui](../core/crates/gem_sui/src/provider/transactions_mapper.rs) |
+| Cosmos chains | ✅ | ❌ | ✅ | ➖ | ➖ | Dropped | [Cosmos](../core/crates/gem_cosmos/src/provider/transactions_mapper.rs) |
+| Algorand | ✅ | ➖ | ➖ | ➖ | ➖ | Never in a block | [Algorand](../core/crates/gem_algorand/src/provider/transactions_mapper.rs) |
+| HyperCore | ❌ | ✅ | ❌ | ➖ | ➖ | Never in a block: only fills are indexed | [HyperCore](../core/crates/gem_hypercore/src/provider/transactions_mapper.rs) |
+
+<sub>Reviewed 2026-12-26. ❌ = the wallet supports the action on this chain, but history records it as a contract call or not at all. PR: Solana is [#2251](https://github.com/gemwalletcom/wallet/pull/2251), TON is [#2254](https://github.com/gemwalletcom/wallet/pull/2254); on main a failed Solana stake keeps zero value and a failed TON jetton transfer or swap is dropped.</sub>
+
 ## Multi-transfer transactions
 
 One transaction can pay several recipients. Core keeps one record per hash with every transfer in `TransactionAssetTransfersMetadata`, each wallet sees only its own transfer, and storage keeps only the transfers to or from subscribed addresses. UTXO chains list their recipients as outputs instead. The exchange column lists the exchanges whose withdrawals were seen using that shape.

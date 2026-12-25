@@ -12,4 +12,13 @@ pub struct Order {
     pub fiat_amount: f64,
     pub transaction_hash: Option<String>,
     pub order_type: String,
+    pub crypto: Option<OrderCrypto>,
+    pub crypto_amount: Option<String>,
+    pub wallet_address: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Clone)]
+pub struct OrderCrypto {
+    pub id: String,
+    pub blockchain: String,
 }

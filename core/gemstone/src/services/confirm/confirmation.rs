@@ -41,6 +41,7 @@ impl GemConfirmation {
     }
 
     async fn load_screen(&self, transfer: GemTransferData, held: GemConfirmLoad, swap_quote: Option<ConfirmSwapQuote>, request: &ConfirmRequest) -> Result<(ConfirmRequest, Box<ConfirmState>), GemConfirmError> {
+        self.service.confirm().validate_account_control(&self.wallet.id, &transfer.input_type)?;
         if transfer.verification().is_some() {
             return Ok((request.clone(), Box::new(ConfirmState::preloaded(held))));
         }
@@ -203,9 +204,9 @@ mod tests {
     use num_bigint::BigInt;
     use primitives::currency::Currency;
     use primitives::known_assets::{TEMPO_PATHUSD, TEMPO_USDT0};
-    use primitives::testkit::signer_mock::TEST_EVM_RECIPIENT;
+    use primitives::testkit::signer_mock::{TEST_EVM_RECIPIENT, TEST_EVM_SENDER};
     use primitives::{
-        Account, AddressName, AddressType, Asset, AssetId, Chain, FeePriority, PaymentInvoice, PaymentQuote, SimulationBalanceChange, SimulationResult, SimulationWarning, SwapData, TransactionInputType, TransferDataExtra,
+        Account, AccountStatuses, AddressName, AddressStatus, AddressType, Asset, AssetId, Chain, FeePriority, NFTAsset, PaymentInvoice, PaymentQuote, SimulationBalanceChange, SimulationResult, SimulationWarning, SwapData, TransactionInputType, TransferDataExtra,
         VerificationStatus, Wallet, WalletId,
     };
 
@@ -320,6 +321,45 @@ mod tests {
         assert_eq!(malicious.sections.last(), Some(&GemConfirmSection::NetworkFee), "the suspicious-address notice replaces the error row");
         assert_eq!(malicious.sheet.map(|info| info.sheet), Some(GemConfirmErrorSheet::Malicious));
         assert_eq!(failed(GemConfirmError::Offline).sheet, None, "an error without a sheet stays in its row");
+    }
+
+    #[test]
+    fn test_an_externally_controlled_account_opens_its_warning_and_closes_confirm() {
+        block_on(async {
+            let wallet = Wallet::mock_with_accounts(vec![mock_tron_wallet().accounts[0].clone(), Account::mock(Chain::Ethereum, TEST_EVM_SENDER)]);
+            let testkit = ConfirmTestkit::new(wallet.clone());
+            let statuses = [
+                AccountStatuses::mock(Chain::Tron, vec![AddressStatus::ExternallyControlled]),
+                AccountStatuses::mock(Chain::Ethereum, vec![AddressStatus::SmartAccount7702]),
+            ];
+            testkit.wallet_preferences.set_account_statuses(wallet.id, &statuses).unwrap();
+            let (tron, ethereum) = (Asset::from_chain(Chain::Tron), Asset::from_chain(Chain::Ethereum));
+            let confirmation = |input_type| testkit.confirmation(GemTransferData::mock(input_type), None);
+            let swap = |from_asset: &Asset, to_asset: &Asset| TransactionInputType::Swap {
+                from_asset: from_asset.clone(),
+                to_asset: to_asset.clone(),
+                swap_data: SwapData::mock(),
+            };
+            let warning = GemConfirmErrorSheet::ExternallyControlledAccount { chain: Chain::Tron };
+
+            for input_type in [
+                TransactionInputType::Transfer { asset: tron.clone() },
+                TransactionInputType::TransferNft {
+                    asset: tron.clone(),
+                    nft_asset: NFTAsset::mock(),
+                },
+                swap(&tron, &ethereum),
+                swap(&ethereum, &tron),
+            ] {
+                let confirmation = confirmation(input_type.clone());
+                load(&confirmation).await;
+                let view_state = confirmation.snapshot().view_state;
+                assert_eq!(view_state.button.state, GemButtonState::Disabled, "{input_type:?}");
+                assert_eq!(view_state.sheet.map(|info| info.sheet), Some(warning.clone()), "{input_type:?}");
+            }
+            let smart_account = load(&confirmation(TransactionInputType::Transfer { asset: ethereum })).await;
+            assert_ne!(smart_account.sheet(), Some(warning), "a smart account still signs");
+        });
     }
 
     #[test]

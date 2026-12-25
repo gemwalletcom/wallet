@@ -39,6 +39,7 @@ pub(crate) enum CacheKey<'a> {
     AccessToken(&'a str, Duration),
 
     AddressStatus(&'a str, &'a str),
+    LastAddressStatus(&'a str, &'a str),
 
     JobStatus(&'a str),
 
@@ -91,6 +92,7 @@ impl CacheKey<'_> {
             Self::AuthNonce(device_id, nonce) => format!("auth:nonce:{}:{}", device_id, nonce),
             Self::AccessToken(provider, _) => format!("access_token:{}", provider),
             Self::AddressStatus(chain, address) => format!("address:statuses:{}:{}", chain, address),
+            Self::LastAddressStatus(chain, address) => format!("address:last_statuses:{}:{}", chain, address),
             Self::JobStatus(name) => format!("jobs:status:{}", name),
             Self::Markets => "markets:markets".to_string(),
             Self::SwapDepositIds(provider) => format!("swap:deposit_ids:{}", provider),
@@ -122,6 +124,7 @@ impl CacheKey<'_> {
             Self::FiatQuote(_, _, _) => CacheRetention::Config(CacheRetentionKey::FiatQuote),
             Self::AuthNonce(_, _) => CacheRetention::Config(CacheRetentionKey::AuthNonce),
             Self::AddressStatus(_, _) => CacheRetention::Config(CacheRetentionKey::AddressStatus),
+            Self::LastAddressStatus(_, _) => CacheRetention::Config(CacheRetentionKey::LastAddressStatus),
             Self::JobStatus(_) => CacheRetention::Config(CacheRetentionKey::JobStatus),
             Self::Markets => CacheRetention::Config(CacheRetentionKey::Markets),
             Self::SwapDepositIds(_) => CacheRetention::Config(CacheRetentionKey::SwapDepositIds),

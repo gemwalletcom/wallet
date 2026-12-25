@@ -15,7 +15,9 @@ use primitives::{
 };
 use primitives::{AssetType, FeeRate, PaymentVerification, PerpetualType, SignerInput, SimulationBalanceChange, TransactionFee, TransactionLoadInput, TransactionLoadMetadata, TransferAmountError};
 
-use super::error::{GemConfirmError, GemConfirmErrorInfo, GemConfirmErrorSheet, balance_required_description, minimum_account_balance_description, network_fee_description, swap_minimum_description};
+use super::error::{
+    GemConfirmError, GemConfirmErrorInfo, GemConfirmErrorSheet, balance_required_description, externally_controlled_account_description, minimum_account_balance_description, network_fee_description, swap_minimum_description,
+};
 use super::model::{
     GemAcquireAsset, GemAcquireOption, GemApprovalValue, GemConfirmData, GemConfirmFee, GemConfirmFeeLoad, GemConfirmFeeSelection, GemConfirmInput, GemConfirmMetadata, GemFeeAsset, GemFeeRateKind, GemFeeRateRow, GemFeeRateRows,
     GemSubmitMessage, SendInput,
@@ -388,6 +390,7 @@ pub fn error_info(error: &GemConfirmError, prices: &[AssetPrice], currency: Curr
                 network: ChainAsset::from_chain(*chain).network_name,
             },
         ),
+        GemConfirmError::ExternallyControlledAccount { chain } => (None, String::new(), externally_controlled_account_description(*chain)),
         GemConfirmError::ScanMalicious => (None, String::new(), GemInfoDescription::MaliciousTransaction),
         GemConfirmError::ScanSuspiciousAsset => (None, String::new(), GemInfoDescription::AssetStatus { status: VerificationStatus::Suspicious }),
         GemConfirmError::ScanMemoRequired { symbol } => (None, symbol.clone(), GemInfoDescription::MemoRequired { symbol: symbol.clone() }),

@@ -1,13 +1,13 @@
 package com.gemwallet.android.features.transfer.viewmodels.confirm
 
 import com.gemwallet.android.testkit.mockGemConfirmSnapshot
+import uniffi.NoHandle
 import uniffi.gemstone.AssetId
 import uniffi.gemstone.GemConfirmAction
 import uniffi.gemstone.GemConfirmSnapshot
 import uniffi.gemstone.GemConfirmation
 import uniffi.gemstone.GemNetworkFeeChange
 import uniffi.gemstone.GemSubmitOutcome
-import uniffi.gemstone.NoHandle
 
 class ScriptedConfirmation(
     var isSubmitPrepared: Boolean = true,

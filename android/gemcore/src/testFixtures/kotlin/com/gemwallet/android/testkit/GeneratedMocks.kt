@@ -1741,6 +1741,7 @@ fun mockGemPerpetualAmountSession(
 
 fun mockGemPerpetualDetails(
     title: String = "",
+    allowsActions: Boolean = false,
     sections: List<uniffi.gemstone.GemPerpetualSection> = emptyList(),
     modifyButtons: List<uniffi.gemstone.GemPerpetualButtonRow> = emptyList(),
     position: uniffi.gemstone.PerpetualPosition? = null,
@@ -1748,6 +1749,7 @@ fun mockGemPerpetualDetails(
     associatedAssets: List<uniffi.gemstone.GemPerpetualAssociatedAssetRow> = emptyList(),
 ) = uniffi.gemstone.GemPerpetualDetails(
     title = title,
+    allowsActions = allowsActions,
     sections = sections,
     modifyButtons = modifyButtons,
     position = position,

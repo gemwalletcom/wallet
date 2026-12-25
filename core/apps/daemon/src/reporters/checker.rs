@@ -1,0 +1,49 @@
+use std::sync::Arc;
+
+use checker::{Check, CheckReporter, CheckRun};
+use gem_tracing::{DurationMs, info_with_fields, warn_with_fields};
+
+use crate::metrics::checker::CheckerMetrics;
+
+pub struct CheckerReporter {
+    metrics: Arc<CheckerMetrics>,
+}
+
+impl CheckerReporter {
+    pub fn new(metrics: Arc<CheckerMetrics>) -> Self {
+        Self { metrics }
+    }
+}
+
+impl CheckReporter for CheckerReporter {
+    fn report(&self, check: &Check, run: &CheckRun) {
+        self.metrics.record(check, run);
+        let state = run.state();
+        for (step, failure) in run.attempts.iter().filter_map(|attempt| attempt.failure()) {
+            warn_with_fields!(
+                "check attempt failed",
+                category = check.category,
+                group = check.group,
+                check = check.name,
+                urgency = check.urgency.as_ref(),
+                step = step.name,
+                state = state.as_ref(),
+                reason = failure.reason.as_ref(),
+                duration = DurationMs(step.latency),
+                error = failure.message,
+                response = failure.response,
+            );
+        }
+        info_with_fields!(
+            "check completed",
+            category = check.category,
+            group = check.group,
+            check = check.name,
+            urgency = check.urgency.as_ref(),
+            state = state.as_ref(),
+            attempts = run.attempts.len(),
+            values = run.values().map(|(name, value)| format!("{name} {value}")).collect::<Vec<_>>().join(", "),
+            duration = DurationMs(run.latency()),
+        );
+    }
+}

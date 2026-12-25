@@ -23,4 +23,4 @@ Read `core/AGENTS.md` when the task touches `core/`, generated models, JNI bindi
 
 ## Task Completion
 
-Follow [Task Workflow](../skills/task-workflow.md#4-verify-the-actual-result) and the Android rows in [Quality Checks](../skills/quality-checks.md). For UI changes, smoke the changed flow on an emulator or device when reachable. Test fixture conventions live in [Testing](skills/testing.md#shared-testkit).
+Follow [Task Workflow](../skills/task-workflow.md#4-verify-the-actual-result) and the Android rows in [Quality Checks](../skills/quality-checks.md). Verify UI and behavioral flow changes end to end on an emulator or device, following [Proof of Done](../skills/quality-checks.md#proof-of-done). Test fixture conventions live in [Testing](skills/testing.md#shared-testkit).

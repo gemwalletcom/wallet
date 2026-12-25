@@ -156,7 +156,7 @@ mod tests {
 
     #[test]
     fn test_detect_broadcast_jsonrpc_single() {
-        let request = ProxyRequest::mock(Chain::Ethereum, Method::POST, "/rpc", br#"{"jsonrpc":"2.0","method":"eth_sendRawTransaction","params":["0xdeadbeef"],"id":1}"#);
+        let request = ProxyRequest::mock(Chain::Ethereum, Method::POST, "/", br#"{"jsonrpc":"2.0","method":"eth_sendRawTransaction","params":["0xdeadbeef"],"id":1}"#);
 
         assert!(request.is_broadcast(&BroadcastProviders::from_chains([Chain::Ethereum, Chain::Tron])));
     }
@@ -166,7 +166,7 @@ mod tests {
         let request = ProxyRequest::mock(
             Chain::Ethereum,
             Method::POST,
-            "/rpc",
+            "/",
             br#"[{"jsonrpc":"2.0","method":"eth_sendRawTransaction","params":["0x1"],"id":1},{"jsonrpc":"2.0","method":"eth_sendRawTransaction","params":["0x2"],"id":2}]"#,
         );
 
@@ -176,11 +176,11 @@ mod tests {
     #[test]
     fn test_read_excludes_batches_holding_a_broadcast() {
         let providers = BroadcastProviders::from_chains([Chain::Ethereum]);
-        let read = ProxyRequest::mock(Chain::Ethereum, Method::POST, "/rpc", br#"[{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}]"#);
+        let read = ProxyRequest::mock(Chain::Ethereum, Method::POST, "/", br#"[{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}]"#);
         let write = ProxyRequest::mock(
             Chain::Ethereum,
             Method::POST,
-            "/rpc",
+            "/",
             br#"[{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1},{"jsonrpc":"2.0","method":"eth_sendRawTransaction","params":["0x1"],"id":2}]"#,
         );
 

@@ -587,6 +587,10 @@ mod tests {
             Transaction::mock(),
             Transaction::mock_with_params(Asset::mock_eth().id, TransactionType::TokenApproval, BigUint::from(1u32)),
             Transaction::mock_with_params(Asset::mock_eth().id, TransactionType::Swap, BigUint::from(1u32)),
+            Transaction {
+                state: TransactionState::Reverted,
+                ..Transaction::mock_with_params(Asset::mock_eth().id, TransactionType::TransferNFT, BigUint::from(1u32))
+            },
         ];
 
         let subscribed = StoreTransactionsConsumer::subscribed_transactions(&config, &subscriptions, &transactions, &assets);
@@ -597,6 +601,7 @@ mod tests {
                 ("0xfrom", TransactionType::Transfer),
                 ("0xfrom", TransactionType::TokenApproval),
                 ("0xfrom", TransactionType::Swap),
+                ("0xfrom", TransactionType::TransferNFT),
                 ("0xto", TransactionType::Transfer),
                 ("0xto", TransactionType::Swap),
             ]

@@ -72,7 +72,7 @@ impl Services {
     pub async fn fiat_webhook_consumer(&self, name: &str, shutdown: ShutdownReceiver, metrics: Arc<dyn FiatMetrics>) -> Result<FiatWebhookConsumer, Box<dyn Error + Send + Sync>> {
         let stream_producer = self.stream_producer(&format!("{name}_producer"), shutdown).await?;
         let providers = self.fiat_providers(self.fiat_access_token_cacher().await?);
-        Ok(FiatWebhookConsumer::new(self.fiat_repository(), providers, Arc::new(stream_producer), metrics))
+        Ok(FiatWebhookConsumer::new(self.fiat_repository(), providers, Arc::new(stream_producer), metrics, self.settings.fiat.timeout))
     }
 
     pub async fn fiat_jobs(&self) -> Result<FiatJobs, Box<dyn Error + Send + Sync>> {

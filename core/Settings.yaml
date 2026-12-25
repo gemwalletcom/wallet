@@ -39,6 +39,9 @@ daemon:
   bind: "127.0.0.1:8000"
   shutdown:
     timeout: 15s
+  signer:
+    key:
+      secret: ""
 consumer:
   error:
     timeout: 0s
@@ -52,7 +55,7 @@ consumer:
     timeout: 15s
 
 fiat:
-  timeout: 3s
+  timeout: 10s
   moonpay:
     url: "https://api.moonpay.com"
     key:

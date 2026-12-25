@@ -41,7 +41,7 @@ impl MercuryoWidget {
     }
 }
 
-#[cfg(all(test, feature = "fiat_integration_tests"))]
+#[cfg(test)]
 use crate::model::FiatMapping;
 #[cfg(all(test, feature = "fiat_integration_tests"))]
 use crate::providers::{banxa::client::BanxaClient, fonbnk::client::FonbnkClient, mercuryo::client::MercuryoClient, moonpay::client::MoonPayClient, paybis::client::PaybisClient, transak::client::TransakClient};
@@ -143,7 +143,7 @@ pub fn create_mercuryo_test_client() -> MercuryoClient {
     )
 }
 
-#[cfg(all(test, feature = "fiat_integration_tests"))]
+#[cfg(test)]
 impl FiatMapping {
     pub fn mock() -> Self {
         FiatMapping {

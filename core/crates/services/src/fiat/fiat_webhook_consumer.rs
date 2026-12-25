@@ -1,16 +1,18 @@
 use std::error::Error;
 use std::sync::Arc;
+use std::time::Duration;
 
 use fiat::FiatProvider;
 use gem_tracing::{error_with_fields, info_with_fields};
 use localizer::LanguageLocalizer;
-use primitives::{FiatTransactionStatus, FiatWebhook, TransactionId};
+use number_formatter::BigNumberFormatter;
+use primitives::{DateTime, FiatOrder, FiatProviderName, FiatPurchase, FiatQuoteType, FiatTransaction, FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook, TransactionId};
 use push_notification::{GorushNotification, PushNotification};
 use storage::FiatTransactionRecord;
 use streamer::consumer::MessageConsumer;
 use streamer::{FiatWebhookPayload, NotificationsPayload, StreamProducerQueue, WalletStreamEvent, WalletStreamPayload};
 
-use super::repository::{NotificationContext, Repository};
+use super::repository::{NotificationContext, PurchaseContext, Repository};
 use super::{FiatMetrics, FiatTransactionOutcome};
 use crate::notifications::Pusher;
 
@@ -19,16 +21,42 @@ pub struct FiatWebhookConsumer {
     pub providers: Vec<Box<dyn FiatProvider + Send + Sync>>,
     pub stream_producer: Arc<dyn StreamProducerQueue>,
     metrics: Arc<dyn FiatMetrics>,
+    order_timeout: Duration,
 }
 
 impl FiatWebhookConsumer {
-    pub(crate) fn new(repository: Arc<dyn Repository>, providers: Vec<Box<dyn FiatProvider + Send + Sync>>, stream_producer: Arc<dyn StreamProducerQueue>, metrics: Arc<dyn FiatMetrics>) -> Self {
+    pub(crate) fn new(repository: Arc<dyn Repository>, providers: Vec<Box<dyn FiatProvider + Send + Sync>>, stream_producer: Arc<dyn StreamProducerQueue>, metrics: Arc<dyn FiatMetrics>, order_timeout: Duration) -> Self {
         Self {
             repository,
             providers,
             stream_producer,
             metrics,
+            order_timeout,
         }
+    }
+
+    async fn add_purchase(&self, provider: FiatProviderName, update: &FiatTransactionUpdate, purchase: FiatPurchase) -> Result<(), Box<dyn Error + Send + Sync>> {
+        let PurchaseContext { asset, owner } = self.repository.get_purchase_context(provider, &purchase.asset_code, &purchase.wallet_address).await?;
+        let provider_transaction_id = update.provider_transaction_id.as_ref().unwrap_or(&update.transaction_id);
+        let now = DateTime::now();
+        let transaction = FiatTransaction {
+            id: update.transaction_id.clone(),
+            value: BigNumberFormatter::value_from_amount_biguint(&purchase.crypto_amount, asset.decimals)?,
+            asset_id: asset.id,
+            transaction_type: FiatQuoteType::Buy,
+            provider,
+            provider_transaction_id: Some(provider_transaction_id.clone()),
+            status: FiatTransactionStatus::Pending,
+            country: owner.country,
+            fiat_amount: purchase.fiat_amount,
+            fiat_currency: purchase.fiat_currency,
+            transaction_hash: None,
+            created_at: now,
+            updated_at: now,
+        };
+        self.repository.add_fiat_transaction(transaction, owner.device_id, owner.wallet_id, owner.address_id).await?;
+        info_with_fields!("added fiat purchase", provider = provider.as_ref(), provider_transaction_id = provider_transaction_id.as_str());
+        Ok(())
     }
 
     async fn send_fiat_notification(&self, updated: &FiatTransactionRecord) -> Result<(), Box<dyn Error + Send + Sync>> {
@@ -72,27 +100,36 @@ impl MessageConsumer<FiatWebhookPayload, bool> for FiatWebhookConsumer {
         let provider_name = provider.name();
         let provider_id = provider_name.as_ref();
 
-        let transaction_update = match &payload.payload {
+        let FiatOrder { update, purchase } = match &payload.payload {
             FiatWebhook::OrderId(order_id) => {
                 info_with_fields!("fetching order status", provider = provider_id, provider_transaction_id = order_id);
-                match provider.get_order_status(order_id).await {
-                    Ok(transaction) => transaction,
+                match provider.get_order(order_id).await {
+                    Ok(order) => order,
                     Err(error) => {
-                        error_with_fields!("get_order_status", &*error, provider = provider_id, provider_transaction_id = order_id);
+                        error_with_fields!("get_order", &*error, provider = provider_id, provider_transaction_id = order_id);
                         return Err(error);
                     }
                 }
             }
-            FiatWebhook::Transaction(transaction) => transaction.clone(),
+            FiatWebhook::Transaction(transaction) => FiatOrder { update: transaction.clone(), purchase: None },
             FiatWebhook::None => {
                 info_with_fields!("ignoring webhook", provider = provider_id);
                 return Ok(true);
             }
         };
 
-        let reason = transaction_update.reason.clone();
+        let reason = update.reason.clone();
         let reason_name = reason.as_ref().map(ToString::to_string).unwrap_or_default();
-        let (previous, updated) = self.repository.update_fiat_transaction(provider_name, transaction_update).await?;
+        let (previous, updated) = match (self.repository.update_fiat_transaction(provider_name, update.clone()).await, purchase) {
+            (Err(error), purchase) if error.is_not_found() => {
+                match purchase {
+                    Some(purchase) => self.add_purchase(provider_name, &update, purchase).await?,
+                    None => tokio::time::sleep(self.order_timeout).await,
+                }
+                self.repository.update_fiat_transaction(provider_name, update).await?
+            }
+            (result, _) => result?,
+        };
 
         info_with_fields!(
             "processed webhook",
@@ -146,5 +183,43 @@ impl MessageConsumer<FiatWebhookPayload, bool> for FiatWebhookConsumer {
             .await;
 
         Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use fiat::providers::flashnet::client::FlashnetClient;
+    use gem_reqwest::ReqwestClient;
+
+    use super::*;
+    use crate::testkit::{MemoryFiatRepository, RecordingFiatMetrics, RecordingStreamProducer};
+
+    const ORDER_TIMEOUT: Duration = Duration::from_secs(10);
+
+    #[tokio::test(start_paused = true)]
+    async fn test_consume_waits_for_the_order() {
+        let repository = Arc::new(MemoryFiatRepository::default());
+        let metrics = Arc::new(RecordingFiatMetrics::default());
+        let client = ReqwestClient::new(String::new(), gem_reqwest::reqwest_client());
+        let provider = FlashnetClient::new(client, String::new(), String::new(), String::new());
+        let consumer = FiatWebhookConsumer::new(repository.clone(), vec![Box::new(provider)], Arc::new(RecordingStreamProducer::new()), metrics.clone(), ORDER_TIMEOUT);
+        let update = FiatTransactionUpdate::mock("order", FiatTransactionStatus::Failed, None);
+        let payload = FiatWebhookPayload::new(FiatProviderName::Flashnet, serde_json::Value::Null, FiatWebhook::Transaction(update));
+
+        assert!(consumer.consume(payload.clone()).await.is_err());
+
+        let add_order = async {
+            tokio::time::sleep(ORDER_TIMEOUT / 2).await;
+            let order = FiatTransaction {
+                provider: FiatProviderName::Flashnet,
+                provider_transaction_id: Some("order".to_string()),
+                ..FiatTransaction::mock()
+            };
+            repository.add_fiat_transaction(order, 1, 2, 3).await.unwrap();
+        };
+        let (result, _) = tokio::join!(consumer.consume(payload), add_order);
+
+        assert!(result.unwrap());
+        assert_eq!(metrics.statuses(), vec![FiatTransactionStatus::Failed]);
     }
 }
