@@ -17,7 +17,7 @@ use crate::response::ApiResponse;
 use crate::state::AppState;
 
 pub fn public_router(state: &AppState) -> Router<AppState> {
-    router(state, WebhookKind::Fiat, post(create_fiat_webhook)).merge(router(state, WebhookKind::Support, post(create_support_webhook)))
+    router(state, WebhookKind::Fiat, post(create_fiat_webhook))
 }
 
 pub fn admin_router(state: &AppState) -> Router<AppState> {
