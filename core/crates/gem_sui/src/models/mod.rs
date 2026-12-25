@@ -1,4 +1,5 @@
 pub mod account;
+pub mod address_aliases;
 pub mod coin;
 pub mod core;
 pub mod inspect;
@@ -8,6 +9,7 @@ pub mod staking;
 pub mod testkit;
 pub mod transaction;
 
+pub use address_aliases::AddressAliases;
 pub use coin::*;
 pub use core::*;
 pub use inspect::{InspectCommandResult, InspectEffects, InspectGasUsed, InspectResult, InspectReturnValue};

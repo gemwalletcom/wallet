@@ -2435,6 +2435,7 @@ dependencies = [
  "gem_jsonrpc",
  "gem_reqwest",
  "gem_sui",
+ "mysten-mldsa-native-rs",
  "num-bigint",
  "num-traits",
  "primitives",

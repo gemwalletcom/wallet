@@ -4,8 +4,9 @@ use primitives::Chain;
 use serde::Deserialize;
 
 mod derivation;
+mod slip10;
 
-pub(super) use primitives::testkit::ABANDON_PHRASE as PHRASE;
+pub(super) use primitives::testkit::{ABANDON_PHRASE as PHRASE, TEST_24_WORD_PHRASE};
 pub(super) const TEST_PHRASE: &str = "seminar cruel gown pause law tortoise step stairs size amused pond weapon";
 
 #[derive(Deserialize)]

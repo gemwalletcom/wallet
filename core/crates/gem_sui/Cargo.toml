@@ -14,7 +14,7 @@ rpc = [
     "dep:chain_primitives",
     "dep:futures",
 ]
-signer = ["dep:signer"]
+signer = ["dep:signer", "signer/ml_dsa"]
 chain_integration_tests = ["rpc"]
 
 [dependencies]
@@ -46,3 +46,4 @@ tokio = { workspace = true, features = ["macros", "rt"] }
 gem_client = { path = "../gem_client" }
 chain_traits = { path = "../chain_traits" }
 settings = { path = "../settings" }
+mysten-mldsa-native-rs = { workspace = true }
