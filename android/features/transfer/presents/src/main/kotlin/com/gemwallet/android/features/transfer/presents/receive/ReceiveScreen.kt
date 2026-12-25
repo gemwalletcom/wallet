@@ -94,12 +94,12 @@ fun ReceiveScreen(assetId: AssetId, closeIcon: Boolean = false, onCancel: () -> 
         LaunchedEffect(info.asset.id) {
             viewModel.setVisible()
         }
-        val assetState = remember(info.asset.id) { viewModel.assetState(info.asset) }
+        val assetState = viewModel.assetState(info.asset)
         ReceiveScene(
             closeIcon = closeIcon,
             assetInfo = info,
             header = assetState.asset,
-            warning = remember(assetState) { viewModel.warningText(assetState) },
+            warning = viewModel.warningText(assetState),
             shareText = viewModel.shareAddress(),
             copyText = viewModel.copyAddress(),
             chainRow = networks.networks.firstOrNull { it.assetId == info.asset.id.toIdentifier() }?.row ?: chainRow(info.asset.id.chain.string),
