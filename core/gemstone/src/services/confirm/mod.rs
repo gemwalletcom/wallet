@@ -43,7 +43,7 @@ pub use error::confirm_error_info;
 use num_bigint::BigInt;
 use primitives::TransactionInputType;
 use primitives::currency::Currency;
-use primitives::{Account, Asset, AssetBasic, AssetId, Chain, EVMChain, PerpetualAccountMode, SignerError, SignerInput, SimulationResult, Transaction, TransactionFee, TransactionLoadData, TransactionPreloadInput, WalletId};
+use primitives::{Account, AddressStatus, Asset, AssetBasic, AssetId, Chain, EVMChain, PerpetualAccountMode, SignerError, SignerInput, SimulationResult, Transaction, TransactionFee, TransactionLoadData, TransactionPreloadInput, WalletId};
 
 #[derive(uniffi::Object)]
 pub struct GemConfirmService {
@@ -87,6 +87,13 @@ impl GemConfirmService {
 }
 
 impl GemConfirmService {
+    fn validate_account_control(&self, wallet_id: &WalletId, input_type: &TransactionInputType) -> Result<(), GemConfirmError> {
+        std::iter::once(input_type.get_asset().chain())
+            .chain(input_type.asset_ids().into_iter().map(|asset_id| asset_id.chain))
+            .find(|chain| self.wallet_preferences.has_account_status(wallet_id.clone(), *chain, AddressStatus::ExternallyControlled))
+            .map_or(Ok(()), |chain| Err(GemConfirmError::ExternallyControlledAccount { chain }))
+    }
+
     pub async fn metadata(&self, wallet_id: WalletId, asset_id: AssetId, fee_asset_id: AssetId, extra_asset_ids: Vec<AssetId>) -> Result<GemConfirmMetadata, GemConfirmError> {
         let asset_ids = rules::metadata_asset_ids(&asset_id, &fee_asset_id, extra_asset_ids);
         let (balances, prices) = futures::join!(self.balance.balances(wallet_id, asset_ids.clone()), self.price.prices(asset_ids));

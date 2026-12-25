@@ -73,7 +73,7 @@ impl ReqwestClient {
         headers.into_iter().fold(request, |request, (key, value)| request.header(&key, &value))
     }
 
-    fn map_reqwest_error(e: reqwest::Error) -> ClientError {
+    pub fn map_reqwest_error(e: reqwest::Error) -> ClientError {
         if e.is_timeout() {
             return ClientError::Timeout;
         }
