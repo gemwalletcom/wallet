@@ -233,11 +233,7 @@ mod tests {
             (ReferralError::InvalidCode, "invalidCode", localizer.rewards_error_referral_code_not_exist()),
             (ReferralError::RewardsNotEnabled, "rewardsNotEnabled", localizer.rewards_error_referral_rewards_not_enabled()),
             (ReferralError::EligibilityExpired(7), "eligibilityExpired", localizer.rewards_error_referral_eligibility_expired(7)),
-            (
-                ReferralError::LimitReached(RateLimitKey::ReferralPerDeviceLimit),
-                "referralPerDeviceLimit",
-                "Too many referral code attempts. Please try again later.".to_string(),
-            ),
+            (ReferralError::LimitReached(RateLimitKey::ReferralPerDeviceLimit), "referralPerDeviceLimit", localizer.rewards_error_referral_limit_reached()),
             (ReferralError::RiskScoreExceeded, "riskScoreExceeded", localizer.rewards_error_referral_not_eligible()),
         ] {
             assert_eq!((error.to_string().as_str(), error.localize("en")), (reason, text));

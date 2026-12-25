@@ -47,23 +47,18 @@ mod tests {
     use primitives::{AssetId, Chain};
     use std::sync::Arc;
 
-    const REWARDS_DISABLED: &str = include_str!("../../../crates/gem_api/testdata/error_rewards_disabled.json");
+    const ASSET_NOT_FOUND: &str = r#"{"error":{"message":"Asset not found"}}"#;
 
     #[test]
     fn test_an_api_error_reads_as_its_message() {
         let error = GemApiError::from(ClientError::Response {
             status: 400,
-            message: "This referral code isn’t enabled yet. Please try again later.".to_string(),
-            body: REWARDS_DISABLED.as_bytes().to_vec(),
+            message: "Asset not found".to_string(),
+            body: ASSET_NOT_FOUND.as_bytes().to_vec(),
         });
 
-        assert_eq!(error.to_string(), "This referral code isn’t enabled yet. Please try again later.");
-        assert_eq!(
-            GemServiceError::from(error),
-            GemServiceError::Api {
-                msg: "This referral code isn’t enabled yet. Please try again later.".to_string()
-            }
-        );
+        assert_eq!(error.to_string(), "Asset not found");
+        assert_eq!(GemServiceError::from(error), GemServiceError::Api { msg: "Asset not found".to_string() });
     }
 
     #[test]
@@ -92,7 +87,7 @@ mod tests {
 
     #[test]
     fn test_a_request_answered_with_an_error_body_surfaces_the_message() {
-        let client = GemApiClient::new(Arc::new(TestAlienProvider::with_json(404, r#"{"error":{"message":"Asset not found"}}"#)));
+        let client = GemApiClient::new(Arc::new(TestAlienProvider::with_json(404, ASSET_NOT_FOUND)));
 
         let error = GemApiError::from(block_on(client.client.get_asset(AssetId::from_chain(Chain::Bitcoin))).unwrap_err());
 
@@ -101,10 +96,10 @@ mod tests {
 
     #[test]
     fn test_an_error_body_answered_with_ok_status_surfaces_the_message() {
-        let client = GemApiClient::new(Arc::new(TestAlienProvider::with_json(200, REWARDS_DISABLED)));
+        let client = GemApiClient::new(Arc::new(TestAlienProvider::with_json(200, ASSET_NOT_FOUND)));
 
         let error = GemApiError::from(block_on(client.client.get_asset(AssetId::from_chain(Chain::Bitcoin))).unwrap_err());
 
-        assert_eq!(error.to_string(), "This referral code isn’t enabled yet. Please try again later.");
+        assert_eq!(error.to_string(), "Asset not found");
     }
 }

@@ -8,10 +8,7 @@ import uniffi.gemstone.GemServiceException
 class ServiceErrorTest {
     @Test
     fun coreServiceErrorsReadAsTheirMessageAndStorageAsUnknown() {
-        assertEquals(
-            GemErrorText.Message("This referral code isn’t enabled yet. Please try again later."),
-            GemServiceException.Api("This referral code isn’t enabled yet. Please try again later.").errorText(),
-        )
+        assertEquals(GemErrorText.Message("Asset not found"), GemServiceException.Api("Asset not found").errorText())
         assertEquals(GemErrorText.Unknown, GemServiceException.Store("disk full").errorText())
     }
 }
