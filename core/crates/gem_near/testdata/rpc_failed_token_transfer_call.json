@@ -1,0 +1,84 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "final_execution_status": "FINAL",
+    "status": {
+      "Failure": {
+        "ActionError": {
+          "index": 0,
+          "kind": {
+            "FunctionCallError": {
+              "ExecutionError": "Smart contract panicked: The account doesn't have enough balance"
+            }
+          }
+        }
+      }
+    },
+    "transaction": {
+      "hash": "DeCyq2EcuaDkwhLu7wubgewgAx3f1Vqs673JnewBZ7yj",
+      "signer_id": "collector1.near",
+      "receiver_id": "usdt.tether-token.near",
+      "actions": [
+        {
+          "FunctionCall": {
+            "method_name": "ft_transfer_call",
+            "args": "eyJyZWNlaXZlcl9pZCI6InYyLnJlZi1maW5hbmNlLm5lYXIiLCJhbW91bnQiOiIyNTAzMTk1NDIiLCJtc2ciOiJ7XCJhY3Rpb25zXCI6W3tcInBvb2xfaWRcIjo2NDE2LFwidG9rZW5faW5cIjpcInVzZHQudGV0aGVyLXRva2VuLm5lYXJcIixcImFtb3VudF9pblwiOlwiMjUwMzE5NTQyXCIsXCJ0b2tlbl9vdXRcIjpcIjE3MjA4NjI4Zjg0ZjVkNmFkMzNmMGRhM2JiYmViMjdmZmNiMzk4ZWFjNTAxYTMxYmQ2YWQyMDExZTM2MTMzYTFcIixcIm1pbl9hbW91bnRfb3V0XCI6XCIyMzc1OTE0NTRcIn1dLFwic2tpcF9kZWdlbl9wcmljZV9zeW5jXCI6dHJ1ZX0ifQ==",
+            "deposit": "1"
+          }
+        }
+      ]
+    },
+    "transaction_outcome": {
+      "outcome": {
+        "executor_id": "collector1.near",
+        "logs": [],
+        "status": {
+          "SuccessReceiptId": "HAKPjpGLtt5UATaSMb3pAPokYNLtm58zpnHphHEqsN5h"
+        },
+        "tokens_burnt": "32389049338000000000"
+      }
+    },
+    "receipts_outcome": [
+      {
+        "outcome": {
+          "executor_id": "usdt.tether-token.near",
+          "logs": [],
+          "status": {
+            "Failure": {
+              "ActionError": {
+                "index": 0,
+                "kind": {
+                  "FunctionCallError": {
+                    "ExecutionError": "Smart contract panicked: The account doesn't have enough balance"
+                  }
+                }
+              }
+            }
+          },
+          "tokens_burnt": "149224935778600000000"
+        }
+      },
+      {
+        "outcome": {
+          "executor_id": "collector1.near",
+          "logs": [],
+          "status": {
+            "SuccessValue": ""
+          },
+          "tokens_burnt": "0"
+        }
+      },
+      {
+        "outcome": {
+          "executor_id": "collector1.near",
+          "logs": [],
+          "status": {
+            "SuccessValue": ""
+          },
+          "tokens_burnt": "0"
+        }
+      }
+    ]
+  }
+}
