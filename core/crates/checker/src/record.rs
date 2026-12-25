@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt::{self, Display, Formatter};
 use std::time::Duration;
 
+use gem_tracing::human_duration;
 use serde::Deserialize;
 use serde_json::Value;
 use serde_serializers::duration;
@@ -42,8 +43,8 @@ impl Display for Record {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.write_str(&self.path)?;
         match self.must {
-            Some(Movement::Increase(limit)) => write!(f, ", which must increase in {limit:?}"),
-            Some(Movement::Change(limit)) => write!(f, ", which must change in {limit:?}"),
+            Some(Movement::Increase(limit)) => write!(f, ", which must increase in {}", human_duration(limit)),
+            Some(Movement::Change(limit)) => write!(f, ", which must change in {}", human_duration(limit)),
             None => Ok(()),
         }
     }
@@ -74,7 +75,7 @@ impl History {
                 *last = reading;
             }
             if reading.at - last.at > limit {
-                return Err(Failure::new(FailureReason::Stale, format!("{name} is {value}, expected {expected} from {} in {limit:?}", last.value)));
+                return Err(Failure::new(FailureReason::Stale, format!("{name} is {value}, expected {expected} from {} in {}", last.value, human_duration(limit))));
             }
         }
         Ok(())
@@ -112,7 +113,7 @@ mod tests {
         advance(Duration::from_secs(300)).await;
         assert_eq!(read(&mut history, record.clone(), json!("0x63")), Ok(()));
         advance(Duration::from_secs(60)).await;
-        assert_eq!(read(&mut history, record.clone(), json!("0x63")), Err("block is 99, expected an increase from 100 in 300s".to_string()));
+        assert_eq!(read(&mut history, record.clone(), json!("0x63")), Err("block is 99, expected an increase from 100 in 5m".to_string()));
         assert_eq!(read(&mut history, record, json!("0x65")), Ok(()));
     }
 
@@ -123,7 +124,7 @@ mod tests {
 
         assert_eq!(read(&mut history, record.clone(), json!(100)), Ok(()));
         advance(Duration::from_secs(301)).await;
-        assert_eq!(read(&mut history, record.clone(), json!(100)), Err("block is 100, expected a change from 100 in 300s".to_string()));
+        assert_eq!(read(&mut history, record.clone(), json!(100)), Err("block is 100, expected a change from 100 in 5m".to_string()));
         assert_eq!(read(&mut history, record, json!(99)), Ok(()));
     }
 }

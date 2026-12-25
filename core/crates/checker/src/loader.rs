@@ -2,9 +2,10 @@ use std::collections::HashSet;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use std::{env, fs, io, mem};
+use std::{env, fs, io, iter, mem};
 
 use config::{Config, ConfigError, File};
+use gem_tracing::human_duration;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -124,7 +125,7 @@ fn group_checks(config: GroupConfig, base: &Fields, env: &impl Fn(&str) -> Optio
             let shown = steps(&check, &label, &|name| variables.get(name).cloned().or_else(|| Some(placeholder(name))))?;
             result.push(Check {
                 steps: steps(&check, &label, &get)?,
-                details: shown.iter().map(Step::to_string).collect::<Vec<_>>().join("\n\n"),
+                details: iter::once(format!("Every {}", human_duration(check.interval))).chain(shown.iter().map(Step::to_string)).collect::<Vec<_>>().join("\n\n"),
                 category: category.clone(),
                 group: group.clone(),
                 name,
@@ -228,6 +229,7 @@ mod tests {
         assert_eq!(
             config.checks[2].details,
             [
+                "Every 1h",
                 "Status: GET https://example.com/status\nExpects /markets with {\"name\":\"ethereum\",\"paused\":false}, latency at most 5s\nWarns on body",
                 "Quote: GET https://example.com/quotes?amount=100\nExpects /errors [], /quotes a value, /quotes/0/fee at most 5, latency at most 5s",
                 "Accept: POST https://example.com/quotes/${id}/accept\n{\n  \"quote\": \"${quote}\"\n}\nExpects status [200, 201], latency at most 5s",

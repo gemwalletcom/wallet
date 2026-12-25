@@ -115,17 +115,21 @@ impl Gateway {
         })?;
         route.prioritize_endpoints(&mut candidates).map_err(|error| ErrorBody::new(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
 
-        let mut last_response = None;
+        let mut last_response: Option<(ProxyResponse, usize)> = None;
         let mut last_error = None;
-        let mut pending_failover: Option<(usize, u16, String)> = None;
+        let mut pending_failover: Option<(usize, String)> = None;
         for endpoint_index in candidates {
             let endpoint = &route.endpoints[endpoint_index];
             if !self.endpoint_available(route, endpoint, &path).await {
                 continue;
             }
-            if let Some((failed_index, status, reason)) = pending_failover.take() {
+            if let Some((failed_index, reason)) = pending_failover.take() {
                 let failed = &route.endpoints[failed_index];
-                access.failover(&failed.name, &failed.host, status);
+                if let Some((response, index)) = &last_response
+                    && *index == failed_index
+                {
+                    access.failover(&failed.name, &failed.host, response.status);
+                }
                 self.metrics.record_failover(source, group, &route.service, &failed.name, &path, &reason);
             }
             let host = &endpoint.host;
@@ -152,9 +156,8 @@ impl Gateway {
                     self.metrics.record_request(source, group, &route.service, &endpoint.name, &path, response.status);
                     if route.should_retry(response.status) {
                         self.start_cooldown(route, endpoint_index, &path, Failure { status: response.status, reason: "cooldown" }, retry_after).await;
-                        let status = response.status;
+                        pending_failover = Some((endpoint_index, response.status.to_string()));
                         last_response = Some((response, endpoint_index));
-                        pending_failover = Some((endpoint_index, status, status.to_string()));
                         continue;
                     }
                     access.response(&endpoint.name, host, response.status);
@@ -180,7 +183,7 @@ impl Gateway {
                         None,
                     )
                     .await;
-                    pending_failover = Some((endpoint_index, StatusCode::BAD_GATEWAY.as_u16(), reason.to_string()));
+                    pending_failover = Some((endpoint_index, reason.to_string()));
                     last_error = Some(error.to_string());
                 }
             }

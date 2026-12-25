@@ -101,7 +101,6 @@ impl LabelSet for ValueLabels {
 
 pub struct CheckerMetrics {
     details: Family<DetailsLabels, Gauge>,
-    interval: Family<CheckLabels, Gauge<u64>>,
     values: Family<ValueLabels, Gauge<f64>>,
     state: Family<StateLabels, Gauge>,
     runs: Family<StateLabels, Counter>,
@@ -113,7 +112,6 @@ impl CheckerMetrics {
     pub fn new() -> Self {
         Self {
             details: Family::default(),
-            interval: Family::default(),
             values: Family::default(),
             state: Family::default(),
             runs: Family::default(),
@@ -136,7 +134,6 @@ impl CheckerMetrics {
                 details: check.details.clone(),
             })
             .set(1);
-        self.interval.get_or_create(&labels.check).set(check.interval_after(labels.state).as_secs());
         for (name, value) in run.values() {
             self.values
                 .get_or_create(&ValueLabels {
@@ -162,8 +159,7 @@ impl CheckerMetrics {
 
 impl MetricsProvider for CheckerMetrics {
     fn register(&self, registry: &mut MetricsRegistry) {
-        registry.register("check_details", "What a check requests, expects and records", self.details.clone());
-        registry.register("check_interval_seconds", "Time between runs of a check in the state its last run ended in", self.interval.clone());
+        registry.register("check_details", "How often a check runs and what it requests, expects and records", self.details.clone());
         registry.register("check_value", "Value a check last recorded from a response", self.values.clone());
         registry.register("check_state", "Whether the last run of a check ended in a state", self.state.clone());
         registry.register("check_runs", "Check runs by final state", self.runs.clone());
@@ -188,7 +184,6 @@ mod tests {
 
         for line in [
             r#"check_details{category="Services",group="Example",check="Order",urgency="high",details="GET https://example.com"} 1"#,
-            r#"check_interval_seconds{category="Services",group="Example",check="Order",urgency="high"} 10"#,
             r#"check_value{category="Services",group="Example",check="Order",urgency="high",name="amount"} 0.5"#,
             r#"check_state{category="Services",group="Example",check="Order",urgency="high",state="passed"} 0"#,
             r#"check_state{category="Services",group="Example",check="Order",urgency="high",state="failed"} 1"#,

@@ -23,7 +23,7 @@ pub struct Check {
 }
 
 impl Check {
-    pub fn interval_after(&self, state: CheckState) -> Duration {
+    pub(crate) fn interval_after(&self, state: CheckState) -> Duration {
         match state {
             CheckState::Passed | CheckState::Warning => self.interval,
             CheckState::Failed => self.recheck,
