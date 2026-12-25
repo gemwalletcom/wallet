@@ -149,10 +149,11 @@ impl GemKeystore {
         self.inner.verify(&keystore_id, &password).is_ok()
     }
     pub fn sign(&self, keystore_id: String, account: &Account, input: SignerInput, password: Vec<u8>) -> Result<Vec<GemSignedTransaction>, GemstoneError> {
-        ChainTransactionSigner::new(account.chain).sign_input(input, self.transaction_signing_key(&keystore_id, account, password)?)
+        ChainTransactionSigner::new(account.chain).sign_input(input, self.signing_key(&keystore_id, account, password)?)
     }
     pub fn sign_auth(&self, keystore_id: String, account: &Account, hash: [u8; 32], password: Vec<u8>) -> Result<String, GemstoneError> {
-        crate::auth::sign_auth_message_hash(hash, self.signing_key(&keystore_id, account, password)?)
+        let password = Zeroizing::new(password);
+        crate::auth::sign_auth_message_hash(hash, self.load_private_key(&keystore_id, account, &password)?)
     }
 }
 
@@ -176,11 +177,6 @@ impl GemKeystore {
     }
 
     pub(crate) fn signing_key(&self, keystore_id: &str, account: &Account, password: Vec<u8>) -> Result<Zeroizing<Vec<u8>>, GemstoneError> {
-        let password = Zeroizing::new(password);
-        self.load_private_key(keystore_id, account, &password)
-    }
-
-    fn transaction_signing_key(&self, keystore_id: &str, account: &Account, password: Vec<u8>) -> Result<Zeroizing<Vec<u8>>, GemstoneError> {
         let password = Zeroizing::new(password);
         self.load_key(keystore_id, &password, |phrase| {
             let private_key = derive_private_key_from_mnemonic(phrase, account.chain)?;

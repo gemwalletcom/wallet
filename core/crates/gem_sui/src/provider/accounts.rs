@@ -30,7 +30,12 @@ impl ChainProvider for SuiProvider {
 }
 
 #[cfg(feature = "rpc")]
-impl ChainAccount for SuiProvider {}
+#[async_trait]
+impl ChainAccount for SuiProvider {
+    async fn get_signers(&self, address: String) -> Result<Vec<String>, Box<dyn Error + Sync + Send>> {
+        Ok(self.get_address_signers_or_sender(&address).await)
+    }
+}
 
 #[cfg(feature = "rpc")]
 impl ChainPerpetual for SuiProvider {}

@@ -53,13 +53,23 @@ final class GemPriceStoreMock: GemPriceStore, @unchecked Sendable {
     func saveMarket(assetId _: Gemstone.AssetId, market _: Gemstone.AssetMarket) async throws {}
 }
 
+public extension GemGateway {
+    static func mock(
+        provider: any AlienProvider = StubAlienProvider(),
+        preferences: any GemPreferencesStore = GemPreferencesStoreMock(),
+        assetStore: any GemAssetStore = GemAssetStoreMock(),
+    ) -> GemGateway {
+        GemGateway(provider: provider, nodes: .mock(), preferences: preferences, securePreferences: GemSecureStoreMock(), assetStore: assetStore)
+    }
+}
+
 public extension GemAssetsService {
     static func mock(store: any GemAssetStore = GemAssetStoreMock()) -> GemAssetsService {
         let provider = StubAlienProvider()
         let preferences = GemPreferencesStoreMock()
         return GemAssetsService(
             api: GemApiClient(provider: provider),
-            gateway: GemGateway(provider: provider, nodes: .mock(), preferences: preferences, securePreferences: GemSecureStoreMock(), assetStore: store),
+            gateway: .mock(provider: provider, preferences: preferences, assetStore: store),
             store: store,
             price: GemPriceService(store: GemPriceStoreMock(), preferences: GemPreferencesService(store: preferences)),
             preferences: GemPreferencesService(store: preferences),

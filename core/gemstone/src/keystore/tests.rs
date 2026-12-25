@@ -69,8 +69,8 @@ fn test_gem_keystore_sign_with_keystore_matches_raw_key() {
         sign_type: SignDigestType::Eip191,
         data: b"hello world".to_vec(),
     });
-    let expected = signer.sign(Zeroizing::new(raw_key)).unwrap();
-    let actual = signer.sign_with_keystore(keystore, stored.keystore_id, &account, b"password".to_vec()).unwrap();
+    let expected = signer.sign(Zeroizing::new(raw_key), &[]).unwrap();
+    let actual = signer.sign_with_keystore(keystore, stored.keystore_id, &account, &[], b"password".to_vec()).unwrap();
     assert_eq!(actual, expected);
 }
 
@@ -227,7 +227,7 @@ fn test_gem_keystore_near_export_round_trip() {
 }
 
 #[test]
-fn test_gem_keystore_signs_a_sui_transfer_with_the_key_the_address_accepts() {
+fn test_gem_keystore_signs_for_sui_with_the_key_the_address_accepts() {
     const ED25519_ADDRESS: &str = "0xf4249184879f728bbef51b9830e98994097fc3fbfbe371e043d22a2de80bdac9";
     const ML_DSA_65_ADDRESS: &str = "0x752d37fe9398982b16785b078b30e321057addef43ce025f9c0d6b6de8196be7";
     let message_bytes = include_str!("../../../crates/gem_sui/testdata/transfer_message_bytes.txt").trim();
@@ -270,10 +270,25 @@ fn test_gem_keystore_signs_a_sui_transfer_with_the_key_the_address_accepts() {
     let ed25519 = sign(&stored.keystore_id, &[ED25519_ADDRESS]).unwrap();
     assert_eq!(gem_encoding::decode_base64(ed25519[0].data.split_once('_').unwrap().1).unwrap().len(), 97);
 
+    let message = MessageSigner::new(SignMessage {
+        chain: Chain::Sui,
+        sign_type: SignDigestType::SuiPersonal,
+        data: b"Hello, world!".to_vec(),
+    });
+    let sign_message = |keystore_id: &str, signer: &str| message.sign_with_keystore(keystore.clone(), keystore_id.to_string(), &sui_account, &[signer.to_string()], b"password".to_vec());
+    let upgraded_message = gem_encoding::decode_base64(&sign_message(&stored.keystore_id, ML_DSA_65_ADDRESS).unwrap()).unwrap();
+    let ed25519_message = sign_message(&stored.keystore_id, ED25519_ADDRESS).unwrap();
+
+    assert_eq!(upgraded_message[0], 7);
+    assert_eq!(upgraded_message[ML_DSA_65_PUBLIC_KEY_OFFSET..], sdk_signature[ML_DSA_65_PUBLIC_KEY_OFFSET..]);
+    assert_eq!(gem_encoding::decode_base64(&ed25519_message).unwrap().len(), 97);
+
     let exported = keystore.export_private_key(stored.keystore_id, sui_account.clone(), b"password".to_vec()).unwrap();
     let imported = keystore.create_store(GemImportType::PrivateKey { value: exported, chain: Chain::Sui }, b"password".to_vec()).unwrap();
 
     assert_eq!(imported.accounts[0].address, ED25519_ADDRESS);
     assert_eq!(sign(&imported.keystore_id, &[ED25519_ADDRESS]).unwrap()[0].data, ed25519[0].data);
+    assert_eq!(sign_message(&imported.keystore_id, ED25519_ADDRESS).unwrap(), ed25519_message);
+    assert!(sign_message(&imported.keystore_id, ML_DSA_65_ADDRESS).is_err());
     assert!(sign(&imported.keystore_id, &[ML_DSA_65_ADDRESS]).unwrap_err().to_string().contains("Sui address needs a signer this wallet does not have"));
 }

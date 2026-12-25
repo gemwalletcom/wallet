@@ -242,6 +242,9 @@ pub trait ChainAccount: Send + Sync {
     async fn get_public_key(&self, _address: String) -> Result<Option<String>, Box<dyn Error + Sync + Send>> {
         Ok(None)
     }
+    async fn get_signers(&self, address: String) -> Result<Vec<String>, Box<dyn Error + Sync + Send>> {
+        Ok(vec![address])
+    }
 }
 
 #[async_trait]

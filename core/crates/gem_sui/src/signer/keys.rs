@@ -38,7 +38,7 @@ impl<'a> SuiSigningKey<'a> {
         Ed25519MlDsa65SigningKey::new(signing_key).map(Self)
     }
 
-    pub(super) fn ed25519(&self) -> Result<SuiKeyPair, SignerError> {
+    fn ed25519(&self) -> Result<SuiKeyPair, SignerError> {
         self.0.ed25519().map(SuiKeyPair::Ed25519)
     }
 

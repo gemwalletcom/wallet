@@ -3,6 +3,7 @@ use std::sync::Arc;
 use primitives::{Account, ApplicationMetadata, Asset, Chain, OptionStringExt, Wallet, WalletConnectionSessionProposal, WalletConnectionVerificationStatus, WalletId};
 
 use crate::application;
+use crate::gateway::GemGateway;
 use crate::keystore::{GemKeystore, decode_password, keystore_id_for_wallet};
 use crate::message::sign_type::SignMessage;
 use crate::message::signer::MessageSigner;
@@ -50,19 +51,27 @@ pub struct GemSignMessageService {
     explorer: Arc<GemExplorerService>,
     keystore: Arc<GemKeystore>,
     password: Arc<dyn GemKeystorePassword>,
+    gateway: Arc<GemGateway>,
 }
 
 #[uniffi::export]
 impl GemSignMessageService {
     #[uniffi::constructor]
-    pub fn new(names: Arc<GemNameService>, explorer: Arc<GemExplorerService>, keystore: Arc<GemKeystore>, password: Arc<dyn GemKeystorePassword>) -> Self {
-        Self { names, explorer, keystore, password }
+    pub fn new(names: Arc<GemNameService>, explorer: Arc<GemExplorerService>, keystore: Arc<GemKeystore>, password: Arc<dyn GemKeystorePassword>, gateway: Arc<GemGateway>) -> Self {
+        Self {
+            names,
+            explorer,
+            keystore,
+            password,
+            gateway,
+        }
     }
 
     pub async fn sign(&self, wallet: Wallet, message: SignMessage) -> Result<String, GemServiceError> {
         let account = required_account(&wallet, message.chain)?;
+        let signers = self.gateway.get_signers(account.chain, account.address.clone()).await?;
         let password = decode_password(&self.password.get_password(false)?);
-        Ok(MessageSigner::new(message).sign_with_keystore(self.keystore.clone(), keystore_id_for_wallet(wallet.id.id()), &account, password)?)
+        Ok(MessageSigner::new(message).sign_with_keystore(self.keystore.clone(), keystore_id_for_wallet(wallet.id.id()), &account, &signers, password)?)
     }
 
     pub fn preview(&self, request: GemWalletConnectMessageRequest) -> GemSignMessagePreview {

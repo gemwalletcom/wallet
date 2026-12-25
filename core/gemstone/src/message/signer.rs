@@ -77,9 +77,9 @@ impl MessageSigner {
 }
 
 impl MessageSigner {
-    pub fn sign_with_keystore(&self, keystore: Arc<GemKeystore>, keystore_id: String, account: &Account, password: Vec<u8>) -> Result<String, GemstoneError> {
-        let private_key = keystore.signing_key(&keystore_id, account, password)?;
-        self.sign(private_key)
+    pub fn sign_with_keystore(&self, keystore: Arc<GemKeystore>, keystore_id: String, account: &Account, signers: &[String], password: Vec<u8>) -> Result<String, GemstoneError> {
+        let signing_key = keystore.signing_key(&keystore_id, account, password)?;
+        self.sign(signing_key, signers)
     }
 
     pub fn plain_preview(&self) -> String {
@@ -99,12 +99,9 @@ impl MessageSigner {
 }
 
 impl MessageSigner {
-    pub fn sign(&self, private_key: Zeroizing<Vec<u8>>) -> Result<String, GemstoneError> {
+    pub fn sign(&self, private_key: Zeroizing<Vec<u8>>, signers: &[String]) -> Result<String, GemstoneError> {
         match &self.message.sign_type {
-            SignDigestType::SuiPersonal => {
-                let hash = self.hash()?;
-                sui_signer::sign_digest(&hash, &private_key).map_err(GemstoneError::from)
-            }
+            SignDigestType::SuiPersonal => sui_signer::sign_personal_message(&self.message.data, &private_key, signers).map_err(GemstoneError::from),
             SignDigestType::TonPersonal => {
                 let result = TonSigner::new(&private_key)?.sign_personal(&self.message.data, self.timestamp)?;
                 self.get_ton_result(&result)
@@ -200,7 +197,7 @@ mod tests {
             sign_type: SignDigestType::Eip712,
             data: json.as_bytes().to_vec(),
         })
-        .sign(Zeroizing::new(TEST_PRIVATE_KEY.to_vec()))
+        .sign(Zeroizing::new(TEST_PRIVATE_KEY.to_vec()), &[])
         .unwrap();
         assert_eq!(via_chain_signer, via_message_signer);
     }
@@ -307,7 +304,7 @@ Issued At: 2026-03-09T15:48:34.458Z"#;
         assert_eq!(decoder.plain_preview(), message);
         assert_eq!(decoder.hash().unwrap(), message.as_bytes());
         assert_eq!(decoder.review(vec![], explorer_link).title, GemLocalizedText::SignInWith { chain: Chain::Solana });
-        assert_eq!(decoder.sign(Zeroizing::new(TEST_PRIVATE_KEY.to_vec())).unwrap(), encode_base58(key_pair.sign(message.as_bytes())),);
+        assert_eq!(decoder.sign(Zeroizing::new(TEST_PRIVATE_KEY.to_vec()), &[]).unwrap(), encode_base58(key_pair.sign(message.as_bytes())),);
     }
 
     #[test]
@@ -332,7 +329,7 @@ Issued At: 2026-03-09T15:48:34.458Z"#;
             data: b"hello".to_vec(),
         });
 
-        assert_eq!(decoder.sign(Zeroizing::new(TEST_PRIVATE_KEY.to_vec())).unwrap_err().to_string(), "Base58 sign message is not supported for ethereum");
+        assert_eq!(decoder.sign(Zeroizing::new(TEST_PRIVATE_KEY.to_vec()), &[]).unwrap_err().to_string(), "Base58 sign message is not supported for ethereum");
     }
 
     #[test]
@@ -573,7 +570,7 @@ Issued At: 2026-03-09T15:48:34.458Z"#;
         });
 
         let previewed = signer.hash().unwrap();
-        let response: serde_json::Value = serde_json::from_str(&signer.sign(Zeroizing::new(TEST_PRIVATE_KEY.to_vec())).unwrap()).unwrap();
+        let response: serde_json::Value = serde_json::from_str(&signer.sign(Zeroizing::new(TEST_PRIVATE_KEY.to_vec()), &[]).unwrap()).unwrap();
         let signed_timestamp = response["timestamp"].as_u64().unwrap();
 
         let re_hashed = TonSignMessageData::from_bytes(&data).unwrap().hash(signed_timestamp).unwrap();
@@ -590,7 +587,7 @@ Issued At: 2026-03-09T15:48:34.458Z"#;
             data: ton_data.to_bytes(),
         });
 
-        let response: serde_json::Value = serde_json::from_str(&signer.sign(Zeroizing::new(TEST_PRIVATE_KEY.to_vec())).unwrap()).unwrap();
+        let response: serde_json::Value = serde_json::from_str(&signer.sign(Zeroizing::new(TEST_PRIVATE_KEY.to_vec()), &[]).unwrap()).unwrap();
 
         assert_eq!(response["address"], address);
         assert_eq!(response["domain"], "demo.ton-connect.io");
