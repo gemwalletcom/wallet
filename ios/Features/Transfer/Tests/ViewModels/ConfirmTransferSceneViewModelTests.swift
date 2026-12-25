@@ -166,6 +166,7 @@ struct ConfirmTransferSceneViewModelTests {
 
         #expect(confirmation.calls == [.prepareSubmit(3), .submit])
         #expect(completed == [result])
+        #expect(model.isCompleted)
     }
 
     @Test
@@ -221,6 +222,7 @@ struct ConfirmTransferSceneViewModelTests {
             await model.submit()
 
             #expect((model.isPresentingAlertMessage != nil) == showsAlert)
+            #expect(!model.isCompleted)
             #expect(model.snapshot == .mock(action: .execute))
         }
     }

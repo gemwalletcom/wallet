@@ -46,14 +46,14 @@ public extension ViewModelFactory {
         wallet: Wallet,
         data: GemTransferData,
         simulation: SimulationResult? = nil,
-        onComplete: @escaping (GemSubmitResult) -> Void,
+        onComplete: ((GemSubmitResult) -> Void)? = nil,
     ) -> ConfirmTransferSceneViewModel {
         ConfirmTransferSceneViewModel(
             wallet: wallet,
             confirmation: confirmTransferService.confirmation(wallet: wallet.toGem(), transfer: data, simulation: simulation, format: NumberInput.format()),
             onComplete: { [toastPresenter] result in
                 Task { toastPresenter.present(.transfer(result)) }
-                onComplete(result)
+                onComplete?(result)
             },
         )
     }

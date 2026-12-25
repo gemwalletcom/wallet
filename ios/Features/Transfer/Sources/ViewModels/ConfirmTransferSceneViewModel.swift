@@ -31,6 +31,7 @@ import SwiftUI
 @MainActor
 public final class ConfirmTransferSceneViewModel {
     private(set) var snapshot: GemConfirmSnapshot
+    public private(set) var isCompleted = false
 
     public var isPresentingSheet: ConfirmTransferSheetType?
 
@@ -302,6 +303,7 @@ extension ConfirmTransferSceneViewModel {
         case let .done(result):
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             onComplete?(result)
+            isCompleted = true
         case let .partialBroadcast(error), let .failed(error):
             UINotificationFeedbackGenerator().notificationOccurred(.error)
             isPresentingAlertMessage = AlertMessage(title: Localized.Errors.transferError, message: error.display().localizedDescription)

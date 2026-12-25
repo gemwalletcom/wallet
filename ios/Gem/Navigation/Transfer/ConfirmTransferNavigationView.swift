@@ -17,9 +17,11 @@ struct ConfirmTransferNavigationView: View {
     @Environment(\.viewModelFactory) private var viewModelFactory
 
     @State var model: ConfirmTransferSceneViewModel
+    let onDismiss: VoidAction
 
     var body: some View {
         ConfirmTransferScene(model: model)
+            .onChange(of: model.isCompleted) { onDismiss?() }
             .sheet(item: $model.isPresentingSheet) {
                 switch $0 {
                 case let .info(sheet):

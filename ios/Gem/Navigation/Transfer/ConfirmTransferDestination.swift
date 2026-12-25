@@ -16,8 +16,8 @@ struct ConfirmTransferDestination: View {
             model: viewModelFactory.confirmTransferScene(
                 wallet: wallet,
                 data: data,
-                onComplete: { _ in onComplete?() },
             ),
+            onDismiss: onComplete,
         )
     }
 }

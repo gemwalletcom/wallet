@@ -35,9 +35,9 @@ struct WalletConnectorNavigationStack: View {
                                 if let transactionId = result.transactionId {
                                     data.delegate(.success(transactionId))
                                 }
-                                presenter.complete(type: type)
                             },
                         ),
+                        onDismiss: { presenter.complete(type: type) },
                     )
                 case let .signMessage(data):
                     SignMessageNavigationView(
