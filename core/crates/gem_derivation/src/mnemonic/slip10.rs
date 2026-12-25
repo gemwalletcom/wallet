@@ -4,47 +4,55 @@ use zeroize::Zeroizing;
 
 use crate::AccountDerivationError;
 
-use super::crypto::{CHAIN_CODE_LEN, DerivedChild, PRIVATE_KEY_LEN, split_left_key, split_right_chain_code};
+use super::crypto::{DerivedChild, split_left_key, split_right_chain_code};
 use super::path::{HARDENED_OFFSET, parse_derivation_path};
 
-const ED25519_DOMAIN: &[u8] = b"ed25519 seed";
-const ML_DSA_65_DOMAIN: &[u8] = b"ML-DSA-65 seed";
-
-pub(super) fn derive_ed25519_private_key(seed: &MnemonicSeed, path: &str) -> Result<Zeroizing<Vec<u8>>, AccountDerivationError> {
-    derive_node_secret(ED25519_DOMAIN, seed, path)
+#[derive(Clone, Copy)]
+pub(super) enum Slip10Domain {
+    Ed25519,
+    MlDsa65,
 }
 
-pub(super) fn derive_ml_dsa_65_seed(seed: &MnemonicSeed, path: &str) -> Result<Zeroizing<Vec<u8>>, AccountDerivationError> {
-    derive_node_secret(ML_DSA_65_DOMAIN, seed, path)
+impl Slip10Domain {
+    fn master_key(self) -> &'static [u8] {
+        match self {
+            Self::Ed25519 => b"ed25519 seed",
+            Self::MlDsa65 => b"ML-DSA-65 seed",
+        }
+    }
 }
 
-fn derive_node_secret(domain: &[u8], seed: &MnemonicSeed, path: &str) -> Result<Zeroizing<Vec<u8>>, AccountDerivationError> {
+pub(super) fn derive_private_key(domain: Slip10Domain, seed: &MnemonicSeed, path: &str) -> Result<Zeroizing<Vec<u8>>, AccountDerivationError> {
+    let child = derive_hardened_child(domain, seed, path)?;
+    Ok(Zeroizing::new(child.private_key.to_vec()))
+}
+
+pub(super) fn derive_hardened_child(domain: Slip10Domain, seed: &[u8], path: &str) -> Result<DerivedChild, AccountDerivationError> {
     let components = parse_derivation_path(path).ok_or_else(|| AccountDerivationError::invalid_input(format!("invalid derivation path: {path}")))?;
-    let output = hmac_sha512(domain, seed);
-    let mut private_key = Zeroizing::new(split_left_key(&output));
-    let mut chain_code = Zeroizing::new(split_right_chain_code(&output));
+    let mut node = split_node(&hmac_sha512(domain.master_key(), seed));
 
     for component in components {
         if !component.hardened {
             return Err(AccountDerivationError::unsupported("SLIP-10 mnemonic derivation only supports hardened path components"));
         }
-        let child = derive_child(&private_key, &chain_code, component.index)?;
-        private_key.copy_from_slice(child.private_key.as_slice());
-        chain_code.copy_from_slice(child.chain_code.as_slice());
+        node = derive_child(&node, component.index);
     }
 
-    Ok(Zeroizing::new(private_key.to_vec()))
+    Ok(node)
 }
 
-fn derive_child(private_key: &[u8; PRIVATE_KEY_LEN], chain_code: &[u8; CHAIN_CODE_LEN], index: u32) -> Result<DerivedChild, AccountDerivationError> {
+fn derive_child(parent: &DerivedChild, index: u32) -> DerivedChild {
     let mut data = Zeroizing::new(Vec::with_capacity(37));
     data.push(0);
-    data.extend_from_slice(private_key);
+    data.extend_from_slice(parent.private_key.as_slice());
     data.extend_from_slice(&(index | HARDENED_OFFSET).to_be_bytes());
 
-    let output = hmac_sha512(chain_code, data.as_slice());
-    Ok(DerivedChild {
-        private_key: Zeroizing::new(split_left_key(&output)),
-        chain_code: Zeroizing::new(split_right_chain_code(&output)),
-    })
+    split_node(&hmac_sha512(parent.chain_code.as_slice(), data.as_slice()))
+}
+
+fn split_node(output: &[u8; 64]) -> DerivedChild {
+    DerivedChild {
+        private_key: Zeroizing::new(split_left_key(output)),
+        chain_code: Zeroizing::new(split_right_chain_code(output)),
+    }
 }
