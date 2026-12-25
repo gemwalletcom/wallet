@@ -21,7 +21,7 @@ pub fn public_router(state: &AppState) -> Router<AppState> {
 }
 
 pub fn admin_router(state: &AppState) -> Router<AppState> {
-    router(state, WebhookKind::Transactions, post(create_transaction_webhook))
+    router(state, WebhookKind::Transactions, post(create_transaction_webhook)).merge(router(state, WebhookKind::Support, post(create_support_webhook)))
 }
 
 fn router(state: &AppState, kind: WebhookKind, handler: MethodRouter<AppState>) -> Router<AppState> {
