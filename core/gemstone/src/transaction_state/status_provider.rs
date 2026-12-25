@@ -1,4 +1,6 @@
-use primitives::{Chain, DateTime, Transaction, TransactionChange, TransactionMetadata, TransactionState, TransactionStateRequest, TransactionType, TransactionUpdate, chain_transaction_timeout, swap_transaction_timeout};
+use primitives::{
+    Chain, DateTime, Transaction, TransactionChange, TransactionDirection, TransactionMetadata, TransactionState, TransactionStateRequest, TransactionType, TransactionUpdate, chain_transaction_timeout, swap_transaction_timeout,
+};
 use std::sync::Arc;
 use std::time::Duration;
 use swapper::{SwapResult, SwapResultRequest, SwapperProvider, swapper::GemSwapper};
@@ -43,7 +45,7 @@ impl StatusProvider {
         let chain = transaction.asset_id.chain;
         let request = TransactionStateRequest {
             id: transaction.id.hash.clone(),
-            sender_address: transaction.from.clone(),
+            sender_address: status_address(transaction),
             created_at: transaction.created_at,
             block_number: transaction.block_number.as_deref().and_then(|number| number.parse().ok()).unwrap_or_default(),
         };
@@ -137,6 +139,13 @@ fn transaction_timeout(chain: Chain, destination_chain: Option<Chain>, state: Tr
     }
 }
 
+fn status_address(transaction: &Transaction) -> String {
+    match (transaction.asset_id.chain, &transaction.direction) {
+        (Chain::Lightning, TransactionDirection::Incoming) => transaction.to.clone(),
+        _ => transaction.from.clone(),
+    }
+}
+
 fn get_transaction_update(chain: Chain, destination_chain: Option<Chain>, created_at: DateTime, result: Result<TransactionUpdate, TransactionStatusError>) -> Result<TransactionUpdate, TransactionStatusError> {
     let elapsed = created_at.elapsed();
     let pending_expired = elapsed > chain_transaction_timeout(chain);
@@ -161,8 +170,20 @@ fn get_transaction_update(chain: Chain, destination_chain: Option<Chain>, create
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gem_spark::provider::transactions_mapper::map_payment;
+    use gem_spark::{LightningPayment, LightningPaymentDirection, LightningPaymentStatus};
     use num_bigint::BigUint;
     use primitives::{DurationExt, SwapProvider, TransactionSwapMetadata, swap::SwapStatus};
+
+    #[test]
+    fn test_status_address() {
+        for direction in [LightningPaymentDirection::Incoming, LightningPaymentDirection::Outgoing] {
+            let payment = LightningPayment::mock(direction, LightningPaymentStatus::Pending);
+            assert_eq!(status_address(&map_payment("spark1address", &payment)), "spark1address");
+        }
+        let received = Transaction::mock_with_state(TransactionType::Transfer, TransactionState::Pending, TransactionDirection::Incoming);
+        assert_eq!(status_address(&received), received.from);
+    }
 
     #[test]
     fn test_get_transaction_update() {

@@ -43,6 +43,7 @@ import uniffi.gemstone.GemDeviceService
 import uniffi.gemstone.GemExplorerService
 import uniffi.gemstone.GemFiatService
 import uniffi.gemstone.GemGateway
+import uniffi.gemstone.GemLightningService
 import uniffi.gemstone.GemNavigationService
 import uniffi.gemstone.GemNavigationServiceInterface
 import uniffi.gemstone.GemNftService
@@ -188,6 +189,7 @@ object AssetsModule {
         streamSubscriptionService: GemStreamSubscriptionService,
         deeplinkService: GemDeeplinkService,
         walletSessionService: GemWalletSessionService,
+        lightningService: GemLightningService,
     ): GemAssetDetailsService = GemAssetDetailsService(
         assetsService,
         balanceService,
@@ -199,6 +201,7 @@ object AssetsModule {
         streamSubscriptionService,
         deeplinkService,
         walletSessionService,
+        lightningService,
     )
 
     @Provides

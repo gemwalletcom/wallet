@@ -114,6 +114,9 @@ extension RootSceneViewModel {
         Task {
             await appLifecycleService.onScenePhase(newPhase)
         }
+        if newPhase == .active {
+            openLightning()
+        }
     }
 
     func onPerpetualEnabledChanged(_: Bool, _ isEnabled: Bool) {
@@ -134,6 +137,7 @@ extension RootSceneViewModel {
             navigationRouter.resetNavigation()
         }
         Task { await appLifecycleService.updateWallet() }
+        openLightning()
     }
 
     func openUrl(_ url: URL) async {
@@ -162,6 +166,13 @@ extension RootSceneViewModel {
 // MARK: - Private
 
 extension RootSceneViewModel {
+    private func openLightning() {
+        Task {
+            await lockWindow.lockModel.waitUntilUnlocked()
+            await appLifecycleService.openLightning()
+        }
+    }
+
     private func setupWallets() async {
         await lockWindow.lockModel.waitUntilUnlocked()
         await onstartService.setupWallets()

@@ -130,7 +130,13 @@ pub(crate) fn screen_empty_state(kind: GemEmptyStateKind, is_view_only: bool, of
             image: GemEmptyStateImage::Contacts,
             actions: vec![],
         },
-        Asset => watch_only(AssetTitle, AssetDescription, GemEmptyStateImage::Activity),
+        Asset => {
+            let state = watch_only(AssetTitle, AssetDescription, GemEmptyStateImage::Activity);
+            GemEmptyState {
+                description: state.description.filter(|_| is_view_only || offers(Buy) || offers(Swap)),
+                ..state
+            }
+        }
         Activity => watch_only(ActivityTitle, ActivityDescription, GemEmptyStateImage::Activity),
         Stake => GemEmptyState {
             title: StakeTitle,
@@ -238,7 +244,11 @@ mod tests {
     #[test]
     fn test_only_the_actions_the_screen_offers_are_returned() {
         assert_eq!(screen_empty_state(GemEmptyStateKind::Asset, false, &[GemEmptyStateAction::Swap]).actions, vec![GemEmptyStateAction::Swap]);
-        assert!(screen_empty_state(GemEmptyStateKind::Asset, false, &[]).actions.is_empty());
+        assert_eq!(screen_empty_state(GemEmptyStateKind::Asset, false, &[GemEmptyStateAction::Swap]).description, Some(GemEmptyStateText::AssetDescription));
+        let receive_only = screen_empty_state(GemEmptyStateKind::Asset, false, &[]);
+        assert!(receive_only.actions.is_empty());
+        assert!(receive_only.description.is_none(), "an asset with no Buy or Swap does not suggest them");
+        assert_eq!(screen_empty_state(GemEmptyStateKind::Asset, true, &[]).description, Some(GemEmptyStateText::WatchWalletDescription));
         assert!(screen_empty_state(GemEmptyStateKind::Nfts, false, &[]).description.is_none(), "an nft list without a receive action says only that it is empty");
         assert_eq!(screen_empty_state(GemEmptyStateKind::Nfts, false, &[GemEmptyStateAction::Receive]).description, Some(GemEmptyStateText::NftsDescription));
     }

@@ -45,12 +45,16 @@ pub fn menu_rows(input: &GemAssetMenuInput) -> Vec<GemAssetMenuRow> {
         Some(GemAssetMenuAction::Pin { is_pinned: input.is_pinned }),
         input.offers_hide.then_some(GemAssetMenuAction::Hide),
         (input.offers_add_to_wallet && !input.is_balance_enabled).then_some(GemAssetMenuAction::AddToWallet),
-        (!input.address.is_empty()).then(|| GemAssetMenuAction::CopyAddress { address: input.address.clone() }),
+        (!input.address.is_empty() && receives_to_address(input.chain)).then(|| GemAssetMenuAction::CopyAddress { address: input.address.clone() }),
     ]
     .into_iter()
     .flatten()
     .map(|action| GemAssetMenuRow { icon: menu_icon(&action), action })
     .collect()
+}
+
+fn receives_to_address(chain: Chain) -> bool {
+    chain != Chain::Lightning
 }
 
 fn menu_icon(action: &GemAssetMenuAction) -> GemAssetMenuIcon {
@@ -299,8 +303,8 @@ pub fn asset_list_row(data: &AssetData, currency: &Currency, scope: GemAssetBala
                 extra: fiat_amount_of(asset, &value, price, currency.clone(), GemCurrencyStyle::Short).map(GemRowText::neutral_number),
             },
             GemAssetTrailingStyle::Toggle => GemAssetItemTrailing::Toggle { is_on: data.metadata.is_balance_enabled },
-            GemAssetTrailingStyle::Copy => GemAssetItemTrailing::Copy,
-            GemAssetTrailingStyle::None => GemAssetItemTrailing::None,
+            GemAssetTrailingStyle::Copy if receives_to_address(asset.chain()) => GemAssetItemTrailing::Copy,
+            GemAssetTrailingStyle::Copy | GemAssetTrailingStyle::None => GemAssetItemTrailing::None,
         },
         masks_balance: style.trailing == GemAssetTrailingStyle::Balance,
         ..row
@@ -670,6 +674,11 @@ pub struct DetailsSectionsInput<'a> {
     pub price_alerts: Option<&'a [PriceAlert]>,
     pub fee_balance_metadata: Option<BalanceMetadata>,
     pub banner_events: &'a [BannerEvent],
+    pub related_asset: Option<Asset>,
+}
+
+pub fn related_asset(asset_id: &AssetId, wallet: &Wallet) -> Option<Asset> {
+    (*asset_id == AssetId::from_chain(Chain::Bitcoin) && wallet.account(Chain::Lightning).is_some()).then(|| Asset::from_chain(Chain::Lightning))
 }
 
 pub fn details_sections(input: DetailsSectionsInput) -> Vec<GemAssetDetailSection> {
@@ -684,12 +693,23 @@ pub fn details_sections(input: DetailsSectionsInput) -> Vec<GemAssetDetailSectio
         price_alerts,
         fee_balance_metadata,
         banner_events,
+        related_asset,
     } = input;
     let chain = asset.chain();
     let allows_actions = allows_actions(banner_events);
     let displayed_alerts = price_alerts.map(|alerts| displayed_price_alert_ids(alerts.to_vec()).len()).unwrap_or_default();
     let quoted = price_row(price, price_change_percentage_24h, currency, GemCurrencyStyle::Currency);
     let row = |row: GemListRow, action: Option<GemRowAction>| GemAssetDetailRow::Row { row, action };
+    let network = |asset: &Asset, action: GemRowAction| {
+        row(
+            GemListRow::Network {
+                title: GemListRowTitle::Network,
+                chain: asset.chain(),
+                name: asset_text(asset).network_full_name,
+            },
+            Some(action),
+        )
+    };
     let link = |title: GemListRowTitle, value: Option<String>, icon: GemListRowIcon, action: GemRowAction| GemAssetDetailRow::Row {
         row: GemListRow::Link { title, value, icon, action: action.clone() },
         action: Some(action),
@@ -722,14 +742,8 @@ pub fn details_sections(input: DetailsSectionsInput) -> Vec<GemAssetDetailSectio
                     Some(GemRowAction::Price),
                 )),
                 (has_price(price) && displayed_alerts > 0).then(|| link(GemListRowTitle::PriceAlerts, Some(displayed_alerts.to_string()), GemListRowIcon::None, GemRowAction::PriceAlerts)),
-                Some(row(
-                    GemListRow::Network {
-                        title: GemListRowTitle::Network,
-                        chain,
-                        name: asset_text(asset).network_full_name,
-                    },
-                    Some(GemRowAction::Network),
-                )),
+                Some(network(asset, GemRowAction::Network)),
+                related_asset.map(|related| network(&related, GemRowAction::Asset { asset: related.clone() })),
             ]
             .into_iter()
             .flatten()
@@ -935,6 +949,26 @@ mod tests {
     }
 
     #[test]
+    fn test_lightning_never_offers_its_address_to_copy() {
+        let data = AssetData::mock(Asset::from_chain(Chain::Lightning), Balance::coin_balance(0u32.into()));
+        let style = GemAssetRowStyle {
+            trailing: GemAssetTrailingStyle::Copy,
+            ..wallet_asset_row_style()
+        };
+        let menu = menu_rows(&GemAssetMenuInput {
+            chain: Chain::Lightning,
+            is_pinned: false,
+            is_balance_enabled: true,
+            address: "spark1address".to_string(),
+            offers_hide: false,
+            offers_add_to_wallet: false,
+        });
+
+        assert_eq!(asset_list_row(&data, &Currency::USD, GemAssetBalanceScope::Total, style).trailing, GemAssetItemTrailing::None);
+        assert_eq!(menu.into_iter().map(|row| row.action).collect::<Vec<_>>(), vec![GemAssetMenuAction::Pin { is_pinned: false }]);
+    }
+
+    #[test]
     fn test_a_row_titled_by_its_network_reads_the_network_not_the_coin() {
         let style = |title| GemAssetRowStyle {
             title,
@@ -1005,6 +1039,7 @@ mod tests {
     #[test]
     fn test_asset_menu_offers_pin_always_and_the_rest_only_when_they_apply() {
         let input = GemAssetMenuInput {
+            chain: Chain::Ethereum,
             is_pinned: false,
             is_balance_enabled: false,
             address: "0xabc".to_string(),
@@ -1042,6 +1077,7 @@ mod tests {
     #[test]
     fn test_each_menu_row_shows_the_icon_for_what_it_does() {
         let input = GemAssetMenuInput {
+            chain: Chain::Ethereum,
             is_pinned: true,
             is_balance_enabled: false,
             address: "0xabc".to_string(),
@@ -1538,6 +1574,16 @@ mod tests {
     }
 
     #[test]
+    fn test_bitcoin_links_to_lightning_only_with_a_lightning_account() {
+        let bitcoin = AssetId::from_chain(Chain::Bitcoin);
+        let lightning = Wallet::mock_with_chains(&[Chain::Bitcoin, Chain::Lightning]);
+
+        assert_eq!(related_asset(&bitcoin, &lightning), Some(Asset::from_chain(Chain::Lightning)));
+        assert_eq!(related_asset(&bitcoin, &Wallet::mock_with_chains(&[Chain::Bitcoin])), None);
+        assert_eq!(related_asset(&AssetId::from_chain(Chain::Ethereum), &lightning), None);
+    }
+
+    #[test]
     fn test_network_destination_opens_the_native_asset_or_the_chain_list() {
         let ethereum = Chain::Ethereum;
         assert_eq!(network_destination(&Asset::mock_ethereum_usdc().id), Some(GemAssetNetworkDestination::Asset { asset: Asset::from_chain(ethereum) }));
@@ -1741,6 +1787,7 @@ mod tests {
             price_alerts,
             fee_balance_metadata: None,
             banner_events: &[],
+            related_asset: None,
         })
     }
 
@@ -1952,6 +1999,7 @@ mod tests {
                 price_alerts: Some(&[]),
                 fee_balance_metadata,
                 banner_events: &[],
+                related_asset: None,
             });
             section(&sections, GemListSectionTitle::Resources)
         };
@@ -2069,6 +2117,7 @@ mod tests {
                 price_alerts: Some(&[]),
                 fee_balance_metadata: None,
                 banner_events,
+                related_asset: None,
             })
             .into_iter()
             .flat_map(|section| section.rows)

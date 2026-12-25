@@ -8,6 +8,7 @@ import com.gemwallet.android.application.session.cases.GetSession
 import com.gemwallet.android.data.coordinators.wallet_connect.WalletConnectCoordinator
 import com.gemwallet.android.data.services.gemstone.connection.ConnectionStatusObserver
 import com.gemwallet.android.data.services.gemstone.device.DeviceObserverService
+import com.gemwallet.android.data.services.gemstone.lightning.LightningSessionObserver
 import com.gemwallet.android.data.services.gemstone.perpetual.HyperliquidObserverService
 import com.gemwallet.android.data.services.gemstone.stream.StreamObserverService
 import com.gemwallet.android.data.services.gemstone.transactions.TransactionStatusService
@@ -35,6 +36,7 @@ class AppLifecycleCoordinator @Inject constructor(
     private val connectionStatusObserver: ConnectionStatusObserver,
     private val transactionStatusService: TransactionStatusService,
     private val walletConnectCoordinator: WalletConnectCoordinator,
+    private val lightningSessionObserver: LightningSessionObserver,
     private val deviceKeyService: GemDeviceKeyServiceInterface,
     private val appStartService: GemAppStartServiceInterface,
     private val getSession: GetSession,
@@ -54,6 +56,7 @@ class AppLifecycleCoordinator @Inject constructor(
         connectionStatusObserver.start()
         transactionStatusService.start()
         walletConnectCoordinator.start()
+        if (launchJob != null) lightningSessionObserver.openLightning()
         launch()
     }
 
@@ -81,6 +84,7 @@ class AppLifecycleCoordinator @Inject constructor(
                 .distinctUntilChangedBy { it?.wallet?.id }
                 .filterNotNull()
                 .collectLatest {
+                    lightningSessionObserver.openLightning()
                     val wallet = it.wallet.toGem()
                     appStartService.setupWallet(wallet).forEach(::logFailure)
                     appStartService.refreshWallet(wallet).forEach(::logFailure)

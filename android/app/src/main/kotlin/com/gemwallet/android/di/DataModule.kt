@@ -19,6 +19,7 @@ import uniffi.gemstone.GemConfirmTransferService
 import uniffi.gemstone.GemConfirmTransferServiceInterface
 import uniffi.gemstone.GemExplorerService
 import uniffi.gemstone.GemGateway
+import uniffi.gemstone.GemLightningService
 import uniffi.gemstone.GemNodeService
 import uniffi.gemstone.GemPerpetualService
 import uniffi.gemstone.GemPreferencesService
@@ -59,20 +60,20 @@ object DataModule {
     @Provides
     fun provideGemAssetSelectionService(
         searchService: GemSearchService,
-        balanceService: GemBalanceService,
         recentActivity: GemRecentActivityService,
         preferencesService: GemPreferencesService,
         perpetualService: GemPerpetualService,
         walletSessionService: GemWalletSessionService,
         swapService: GemSwapService,
+        lightningService: GemLightningService,
     ): GemAssetSelectionServiceInterface = GemAssetSelectionService(
         searchService,
-        balanceService,
         recentActivity,
         preferencesService,
         perpetualService,
         walletSessionService,
         swapService,
+        lightningService,
     )
 
     @Provides

@@ -17,6 +17,7 @@ pub fn chain_transaction_expiry(chain: Chain) -> Duration {
         ChainType::Bitcoin => Duration::days(14),
         ChainType::Solana => block_time * 150,
         ChainType::Ethereum => (block_time * 120).max(MIN_TRANSACTION_EXPIRY),
+        ChainType::Lightning => Duration::days(16),
         ChainType::Cosmos
         | ChainType::Ton
         | ChainType::Tron

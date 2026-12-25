@@ -4,6 +4,7 @@ use links::Deeplink;
 use primitives::{Asset, AssetData, AssetId, BannerEvent, OptionStringExt};
 
 use crate::deeplink::GemDeeplinkService;
+use crate::lightning::GemLightningService;
 use crate::models::custom_types::GemBigUint;
 use crate::models::state::GemLoadState;
 use crate::services::balance::rules::balance_amount;
@@ -66,6 +67,7 @@ pub struct GemAssetDetailsService {
     stream: Arc<GemStreamSubscriptionService>,
     deeplinks: Arc<GemDeeplinkService>,
     session: Arc<GemWalletSessionService>,
+    lightning: Arc<GemLightningService>,
 }
 
 #[uniffi::export]
@@ -82,6 +84,7 @@ impl GemAssetDetailsService {
         stream: Arc<GemStreamSubscriptionService>,
         deeplinks: Arc<GemDeeplinkService>,
         session: Arc<GemWalletSessionService>,
+        lightning: Arc<GemLightningService>,
     ) -> Self {
         Self {
             assets,
@@ -94,6 +97,7 @@ impl GemAssetDetailsService {
             stream,
             deeplinks,
             session,
+            lightning,
         }
     }
 
@@ -127,12 +131,12 @@ impl GemAssetDetailsService {
     }
 
     pub async fn set_asset_pinned(&self, asset: Asset, pinned: bool) -> Result<GemToast, GemServiceError> {
-        self.balances.set_asset_pinned(self.session.current_wallet_id()?, asset.id, pinned).await?;
+        self.lightning.set_asset_pinned(self.session.current_wallet_id()?, asset.id, pinned).await?;
         Ok(GemToast::pinned(asset.name, pinned))
     }
 
     pub async fn set_assets_enabled(&self, asset_ids: Vec<AssetId>, enabled: bool) -> Result<(), GemServiceError> {
-        self.balances.set_assets_enabled(self.session.current_wallet_id()?, asset_ids, enabled).await
+        self.lightning.set_assets_enabled(self.session.current_wallet_id()?, asset_ids, enabled).await
     }
 
     pub async fn close_banner(&self, key: GemBannerKey) -> Result<(), GemServiceError> {
@@ -161,6 +165,7 @@ impl GemAssetDetailsService {
         let price_change_percentage_24h = price.as_ref().map(|price| price.price_change_percentage_24h);
         let price = price.map(|price| price.price);
         let wallet_type = wallet.wallet_type;
+        let related_asset = rules::related_asset(&asset.id, &wallet);
         let visible_banners = self.banners.visible_banners(&GemBannerContext::asset(Some(wallet), asset.clone(), &metadata, &balance), banners);
         let banner_events: Vec<BannerEvent> = visible_banners.iter().map(|row| row.banner.event).collect();
         let chain = asset.chain();
@@ -191,6 +196,7 @@ impl GemAssetDetailsService {
                 price_alerts: price_alerts.as_deref(),
                 fee_balance_metadata,
                 banner_events: &banner_events,
+                related_asset,
             }),
             options: rules::asset_options(owner_address.map(|address| self.explorer.get_address_url(chain, address)), self.explorer.get_token_url(&asset.id)),
             network_destination: rules::network_destination(&asset.id),

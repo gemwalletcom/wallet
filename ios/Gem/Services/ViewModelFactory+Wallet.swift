@@ -37,6 +37,7 @@ public extension ViewModelFactory {
                 stream: streamSubscriptionService,
                 deeplinks: deeplinkService,
                 session: walletSessionService,
+                lightning: lightningService,
             ),
             preferences: observablePreferences,
             input: AssetSceneInput(wallet: wallet, asset: asset),
@@ -112,12 +113,12 @@ public extension ViewModelFactory {
     private func assetSelectionService() -> GemAssetSelectionService {
         GemAssetSelectionService(
             search: searchService,
-            balances: balanceService,
             recentActivity: recentAssetsService,
             preferences: preferencesService,
             perpetuals: perpetualService,
             session: walletSessionService,
             swap: swapService,
+            lightning: lightningService,
         )
     }
 

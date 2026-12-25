@@ -704,6 +704,7 @@ pub enum GemAssetMenuAction {
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct GemAssetMenuInput {
+    pub chain: Chain,
     pub is_pinned: bool,
     pub is_balance_enabled: bool,
     pub address: String,

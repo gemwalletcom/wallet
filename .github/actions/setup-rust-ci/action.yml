@@ -1,5 +1,5 @@
 name: Setup Rust CI
-description: Restore Rust cache, configure sccache, and install just.
+description: Restore Rust cache, configure sccache, and install just and protoc.
 
 inputs:
   restore-cache:
@@ -41,3 +41,13 @@ runs:
         name: just
         url: https://github.com/casey/just/releases/download/1.60.0/just-1.60.0-${{ runner.os == 'macOS' && 'aarch64-apple-darwin' || 'x86_64-unknown-linux-musl' }}.tar.gz
         sha256: ${{ runner.os == 'macOS' && 'e106705404a9d8a6309378437503bc32d5e81c60afb194996ea8079f0936debd' || 'c8f0c3c43a4ad4061857a491dce23427f2828f24cff2ebb6dd8d8024ba79a131' }}
+
+    - name: Install protoc
+      shell: bash
+      run: |
+        if [ "$RUNNER_OS" = "macOS" ]; then
+          brew install protobuf
+        else
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler
+        fi
