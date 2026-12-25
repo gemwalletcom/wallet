@@ -454,6 +454,8 @@ fun GemInfoDescription.string(context: Context): String = when (this) {
 
     is GemInfoDescription.DustThreshold -> context.getString(R.string.errors_dust_threshold, network.bold())
 
+    is GemInfoDescription.ExternallyControlledAccount -> context.getString(R.string.warnings_externally_controlled_account, network.bold())
+
     GemInfoDescription.FullyDilutedValuation -> context.getString(R.string.info_fully_diluted_valuation_description)
 
     GemInfoDescription.CirculatingSupply -> context.getString(R.string.info_circulating_supply_description)

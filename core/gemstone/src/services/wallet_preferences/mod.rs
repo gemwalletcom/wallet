@@ -25,7 +25,6 @@ enum WalletPreferenceKey {
     CompleteInitialLoadAssets,
     CompleteInitialLoadTransactions,
     CompleteInitialLoadNfts,
-    CompleteInitialWalletConfiguration,
     AccountStatuses,
     PerpetualAccountMode,
 }
@@ -114,11 +113,7 @@ impl GemWalletPreferencesService {
     }
 
     pub fn is_wallet_configuration_completed(&self, wallet_id: WalletId) -> bool {
-        self.get_flag(wallet_id, WalletPreferenceKey::CompleteInitialWalletConfiguration)
-    }
-
-    pub fn set_wallet_configuration_completed(&self, wallet_id: WalletId) -> Result<(), GemServiceError> {
-        self.set_flag(wallet_id, WalletPreferenceKey::CompleteInitialWalletConfiguration)
+        self.store.get(wallet_id, WalletPreferenceKey::AccountStatuses.as_ref().to_string()).is_some()
     }
 
     pub fn get_account_statuses(&self, wallet_id: WalletId) -> Vec<AccountStatuses> {
@@ -138,7 +133,6 @@ impl GemWalletPreferencesService {
     }
 
     pub fn complete_initial_synchronization(&self, wallet_id: WalletId) -> Result<(), GemServiceError> {
-        self.set_flag(wallet_id.clone(), WalletPreferenceKey::CompleteInitialWalletConfiguration)?;
         for step in [GemDiscoveryStep::Assets, GemDiscoveryStep::Transactions, GemDiscoveryStep::Nfts] {
             self.set_flag(wallet_id.clone(), initial_load_key(step))?;
         }
@@ -250,7 +244,9 @@ mod tests {
         assert_eq!(steps.map(|step| service.is_initial_load_completed(wallet.clone(), step)), [false; 3]);
         service.complete_initial_synchronization(wallet.clone()).unwrap();
         assert_eq!(steps.map(|step| service.is_initial_load_completed(wallet.clone(), step)), [true; 3]);
-        assert!(service.is_wallet_configuration_completed(wallet.clone()));
+
+        service.set_account_statuses(wallet.clone(), &[]).unwrap();
+        assert!(service.is_wallet_configuration_completed(wallet.clone()), "a check that found nothing is still a check");
         assert!(!service.is_wallet_configuration_completed(other.clone()));
 
         service.set_account_statuses(wallet.clone(), &[AccountStatuses::mock(Chain::Polygon, vec![AddressStatus::SmartAccount7702])]).unwrap();
