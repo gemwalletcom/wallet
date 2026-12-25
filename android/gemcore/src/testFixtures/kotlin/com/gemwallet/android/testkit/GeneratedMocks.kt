@@ -1692,9 +1692,11 @@ fun mockGemLeverageSelection(
 fun mockGemLightningReceive(
     qr: String = "",
     copy: uniffi.gemstone.GemCopy = mockGemCopy(),
+    expiresAt: Long = 0L,
 ) = uniffi.gemstone.GemLightningReceive(
     qr = qr,
     copy = copy,
+    expiresAt = expiresAt,
 )
 
 fun mockGemLocalizedText(): uniffi.gemstone.GemLocalizedText = uniffi.gemstone.GemLocalizedText.WalletDefaultName(index = 0)

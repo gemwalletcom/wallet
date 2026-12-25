@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use gem_spark::{LIGHTNING_SCHEME, LightningWallet, PartnerHeaders, decode_invoice};
 use primitives::time::unix_timestamp;
-use primitives::{AddressFormatStyle, AssetId, Chain, WalletId};
+use primitives::{AddressFormatStyle, AssetId, Chain, DateTime, WalletId};
 
 use super::model::{GemLightningReceive, GemLightningReceiveState};
 use super::runtime::run;
@@ -80,14 +80,7 @@ impl GemLightningService {
         let (invoice, enabled) = futures::join!(run(async move { wallet.create_invoice().await }), self.balances.enable_assets(wallet_id, vec![AssetId::from_chain(Chain::Lightning)]));
         enabled?;
         let invoice = invoice?;
-        Ok(GemLightningReceive {
-            qr: format!("{LIGHTNING_SCHEME}{invoice}").to_uppercase(),
-            copy: GemCopy {
-                kind: GemCopyKind::Plain,
-                display: format_address(&invoice, Some(Chain::Lightning), AddressFormatStyle::Short),
-                value: invoice,
-            },
-        })
+        lightning_receive(invoice)
     }
 
     pub async fn receive_state(&self, wallet_id: WalletId, invoice: String) -> Result<GemLightningReceiveState, GemServiceError> {
@@ -154,6 +147,18 @@ impl GemLightningService {
     }
 }
 
+fn lightning_receive(invoice: String) -> Result<GemLightningReceive, GemServiceError> {
+    Ok(GemLightningReceive {
+        qr: format!("{LIGHTNING_SCHEME}{invoice}").to_uppercase(),
+        expires_at: DateTime::from_timestamp(decode_invoice(&invoice)?.expires_at as i64),
+        copy: GemCopy {
+            kind: GemCopyKind::Plain,
+            display: format_address(&invoice, Some(Chain::Lightning), AddressFormatStyle::Short),
+            value: invoice,
+        },
+    })
+}
+
 fn receive_state(received: bool, expires_at: u64, now: u64) -> GemLightningReceiveState {
     match received {
         true => GemLightningReceiveState::Received,
@@ -217,6 +222,17 @@ mod tests {
                 (vec![AssetId::from_chain(Chain::Lightning)], pinned_configuration(true)),
             ]
         );
+    }
+
+    #[test]
+    fn test_lightning_receive_carries_the_invoice_and_its_expiry() {
+        let invoice = include_str!("../../../crates/gem_spark/testdata/invoice_amountless.txt").trim();
+        let receive = lightning_receive(invoice.to_string()).unwrap();
+
+        assert_eq!(receive.copy.value, invoice);
+        assert_eq!(receive.qr, format!("LIGHTNING:{}", invoice.to_uppercase()));
+        assert_eq!(receive.expires_at.timestamp() as u64, decode_invoice(invoice).unwrap().expires_at);
+        assert!(lightning_receive("lnbc1invalid".to_string()).is_err());
     }
 
     #[test]

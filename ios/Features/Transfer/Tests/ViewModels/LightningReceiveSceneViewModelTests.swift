@@ -1,8 +1,12 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
 import Components
+import Foundation
+import struct Gemstone.GemLightningReceive
 import enum Gemstone.GemServiceError
+import GemstonePrimitivesTestKit
 import GemstoneServicesTestKit
+import PrimitivesComponents
 import Testing
 @testable import Transfer
 import TransferTestKit
@@ -40,5 +44,13 @@ struct LightningReceiveSceneViewModelTests {
         service.receiveState = .received
         await model.onRefresh()
         #expect(completed != nil)
+    }
+
+    @Test
+    func theInvoiceShowsTheDayItExpires() {
+        let expiresAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let text = LightningReceiveSceneViewModel.mock().expirationText(.mock(expiresAt: expiresAt))
+
+        #expect(text == "Expiration: \(TransactionDateFormatter(date: expiresAt).section)")
     }
 }

@@ -968,10 +968,12 @@ public extension Gemstone.GemLightningReceive {
     static func mock(
         qr: String = "",
         copy: Gemstone.GemCopy = .mock(),
+        expiresAt: Date = Date(timeIntervalSince1970: 0),
     ) -> Gemstone.GemLightningReceive {
         Gemstone.GemLightningReceive(
             qr: qr,
             copy: copy,
+            expiresAt: expiresAt,
         )
     }
 }

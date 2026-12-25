@@ -3,6 +3,7 @@
 import Components
 import Foundation
 import protocol Gemstone.GemLightningServiceProtocol
+import struct Gemstone.GemLightningReceive
 import enum Gemstone.GemServiceError
 import Localization
 import Primitives
@@ -47,6 +48,9 @@ public final class LightningReceiveSceneViewModel: Sendable {
         Localized.Common.tryAgain
     }
 
+    func expirationText(_ receive: GemLightningReceive) -> String {
+        "\(Localized.Common.expiration): \(TransactionDateFormatter(date: receive.expiresAt).section)"
+    }
 }
 
 // MARK: - Business Logic

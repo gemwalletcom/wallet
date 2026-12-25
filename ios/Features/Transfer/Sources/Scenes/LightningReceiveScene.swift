@@ -62,8 +62,13 @@ public struct LightningReceiveScene: View {
         VStack(spacing: .large) {
             GeometryReader { geometry in
                 ScrollView {
-                    ReceiveQRCodeCard(image: model.renderedImage, text: receive.copy.display, size: ReceiveQRCodeCard.largeSize, action: model.onCopy)
-                        .frame(maxWidth: .infinity, minHeight: geometry.size.height)
+                    VStack(spacing: .medium) {
+                        ReceiveQRCodeCard(image: model.renderedImage, text: receive.copy.display, size: ReceiveQRCodeCard.largeSize, action: model.onCopy)
+                        Text(model.expirationText(receive))
+                            .textStyle(.calloutSecondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: geometry.size.height)
                 }
                 .scrollBounceBehavior(.basedOnSize)
             }
