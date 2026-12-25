@@ -24,6 +24,7 @@ members = [
     "crates/block_explorers",
     "crates/config_keys",
     "crates/node_probes",
+    "crates/checker",
     "crates/push_notification",
     "crates/payment",
     "crates/links",

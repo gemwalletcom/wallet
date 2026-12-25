@@ -914,6 +914,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "checker"
+version = "2.114.117"
+dependencies = [
+ "config",
+ "futures",
+ "gem_auth",
+ "gem_client",
+ "gem_reqwest",
+ "gem_tracing",
+ "job_runner",
+ "primitives",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "serde_serializers",
+ "settings",
+ "strum",
+ "tokio",
+ "tokio-tungstenite",
+]
+
+[[package]]
 name = "cipher"
 version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1278,6 +1300,7 @@ dependencies = [
  "axum",
  "chain_providers",
  "chain_traits",
+ "checker",
  "config_keys",
  "futures",
  "gem_auth",
@@ -1552,6 +1575,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_serializers",
+ "settings",
  "strum",
  "tokio",
  "tower",

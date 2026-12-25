@@ -1,4 +1,5 @@
 pub mod alerter;
+pub mod checker;
 pub mod consumer;
 pub mod fiat;
 pub mod indexer;

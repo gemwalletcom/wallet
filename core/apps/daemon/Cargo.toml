@@ -13,6 +13,7 @@ async-trait = { workspace = true }
 serde = { workspace = true }
 
 metrics = { path = "../../crates/metrics" }
+checker = { path = "../../crates/checker" }
 nft = { path = "../../crates/nft" }
 http_server = { path = "../../crates/http_server" }
 gem_auth = { path = "../../crates/gem_auth" }

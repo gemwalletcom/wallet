@@ -5,6 +5,7 @@ use std::{env, fs};
 use config::{Config as FileConfig, ConfigError, Environment, File};
 use primitives::Chain;
 use reqwest::header::{HeaderName, HeaderValue};
+use settings::expand_variables;
 use url::Url;
 
 use super::{ChainConfig, Config, HeadersConfig};
@@ -55,8 +56,8 @@ fn prepare(config: &mut Config, chains: &mut HashMap<Chain, ChainConfig>, mut ge
             return Err(ConfigError::Message("monitoring interval must be greater than zero".into()));
         }
         if let Some(webhook) = &mut config.webhook {
-            webhook.url = expand_value(&webhook.url, &mut get)?;
-            webhook.token = expand_value(&webhook.token, &mut get)?;
+            webhook.url = expand_variables(&webhook.url, &mut get)?;
+            webhook.token = expand_variables(&webhook.token, &mut get)?;
             if webhook.enabled {
                 validate_url(&webhook.url)?;
             }
@@ -67,8 +68,8 @@ fn prepare(config: &mut Config, chains: &mut HashMap<Chain, ChainConfig>, mut ge
             return Err(ConfigError::Message("routes have no request.backup".into()));
         }
         for proxy in config.proxies.iter_mut().flat_map(|proxies| proxies.values_mut()) {
-            proxy.url = expand_value(&proxy.url, &mut get)?;
-            proxy.health.url = expand_value(&proxy.health.url, &mut get)?;
+            proxy.url = expand_variables(&proxy.url, &mut get)?;
+            proxy.health.url = expand_variables(&proxy.health.url, &mut get)?;
             validate_url(&proxy.health.url)?;
             if proxy.health.interval.is_zero() {
                 return Err(ConfigError::Message("proxy health interval must be greater than zero".into()));
@@ -85,11 +86,11 @@ fn prepare(config: &mut Config, chains: &mut HashMap<Chain, ChainConfig>, mut ge
                 return Err(ConfigError::Message("rate period per request must be greater than zero".into()));
             }
             for endpoint in &mut route.endpoints {
-                endpoint.url = expand_value(&endpoint.url, &mut get)?;
+                endpoint.url = expand_variables(&endpoint.url, &mut get)?;
                 validate_url(&endpoint.url)?;
                 expand_headers(&mut endpoint.headers, &mut get)?;
                 for value in endpoint.query.iter_mut().flat_map(|query| query.values_mut()) {
-                    *value = expand_value(value, &mut get)?;
+                    *value = expand_variables(value, &mut get)?;
                 }
             }
         }
@@ -101,12 +102,12 @@ fn prepare(config: &mut Config, chains: &mut HashMap<Chain, ChainConfig>, mut ge
             return Err(ConfigError::Message(format!("chain {} must configure at least one URL", chain.chain)));
         }
         for url in &mut chain.urls {
-            url.url = expand_value(&url.url, &mut get)?;
+            url.url = expand_variables(&url.url, &mut get)?;
             validate_url(&url.url)?;
             expand_headers(&mut url.headers, &mut get)?;
         }
         for configuration in chain.overrides.iter_mut().flatten() {
-            configuration.url = expand_value(&configuration.url, &mut get)?;
+            configuration.url = expand_variables(&configuration.url, &mut get)?;
             validate_url(&configuration.url)?;
             expand_headers(&mut configuration.headers, &mut get)?;
         }
@@ -132,24 +133,10 @@ fn validate_forward_headers(headers: &HeadersConfig) -> Result<(), ConfigError> 
 fn expand_headers(headers: &mut Option<HashMap<String, String>>, get: &mut impl FnMut(&str) -> Option<String>) -> Result<(), ConfigError> {
     for (name, value) in headers.iter_mut().flat_map(|headers| headers.iter_mut()) {
         HeaderName::from_bytes(name.as_bytes()).map_err(|_| ConfigError::Message("invalid endpoint header name".into()))?;
-        *value = expand_value(value, &mut *get)?;
+        *value = expand_variables(value, &mut *get)?;
         HeaderValue::from_str(value).map_err(|_| ConfigError::Message("invalid endpoint header value".into()))?;
     }
     Ok(())
-}
-
-fn expand_value(value: &str, mut get: impl FnMut(&str) -> Option<String>) -> Result<String, ConfigError> {
-    let mut expanded = value.to_string();
-    let mut offset = 0;
-    while let Some(start) = expanded[offset..].find("${").map(|start| offset + start) {
-        let name_start = start + 2;
-        let end = expanded[name_start..].find('}').map(|end| name_start + end).ok_or_else(|| ConfigError::Message("unterminated environment variable".into()))?;
-        let name = &expanded[name_start..end];
-        let replacement = get(name).ok_or_else(|| ConfigError::Message(format!("missing environment variable: {name}")))?;
-        expanded.replace_range(start..=end, &replacement);
-        offset = start + replacement.len();
-    }
-    Ok(expanded)
 }
 
 fn find_chain_files(base_dir: &Path) -> Result<Vec<PathBuf>, ConfigError> {
@@ -174,14 +161,6 @@ mod tests {
     use super::*;
     use crate::config::routes::{ProxyConfig, ProxyHealthConfig};
     use crate::config::{Override, UpstreamRequestConfig, Url};
-
-    #[test]
-    fn test_expand_value_preserves_literal_environment_contents() {
-        assert_eq!(expand_value("Bearer ${TOKEN}", |_| Some("secret${LITERAL}".to_string())).unwrap(), "Bearer secret${LITERAL}");
-        assert_eq!(expand_value("${FIRST}/${SECOND}", |name| Some(name.to_lowercase())).unwrap(), "first/second");
-        assert_eq!(expand_value("${MISSING}", |_| None).unwrap_err().to_string(), "missing environment variable: MISSING");
-        assert_eq!(expand_value("${MISSING", |_| None).unwrap_err().to_string(), "unterminated environment variable");
-    }
 
     #[test]
     fn test_prepare_expands_credentials_for_both_route_types() {
