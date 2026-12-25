@@ -37,6 +37,7 @@ Markets come from two sets on Hyperliquid:
 | When | Expected | Why |
 |---|---|---|
 | The wallet is not Multi-Coin or has no Hyperliquid account, or the user has not switched Perpetuals on | Perpetuals are not offered, and a Perpetuals link leaves the app where it is | a link opens only what the wallet screen shows |
+| The Hyperliquid account is blocked by multisig | Deposit, Withdraw, Long, Short, Modify and Close are disabled and the Auto Close row opens nothing; these screens show no warning | this wallet cannot sign for the account, so every order would fail; the wallet and HyperCore asset screens already show the warning |
 | The user switches Perpetuals off | the markets, positions and every wallet's perpetual recents are removed | search must not offer a market the app no longer has |
 | The user switches Perpetuals on | the markets load before the Hyperliquid socket subscribes; if they cannot load, the next launch or return to the foreground tries again | a position is stored against its market, so the first account snapshot needs the markets |
 | The app launches, returns to the foreground or switches wallet | cached positions show at once, then Hyperliquid's live account replaces them; nothing else delays the live connection | the user sees positions without waiting; stored markets refresh when Perpetuals opens |
