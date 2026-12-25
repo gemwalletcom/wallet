@@ -3,9 +3,12 @@ use num_traits::Num;
 use primitives::hex;
 
 use crate::{
+    abi::SolInterfaceBounded,
     address::{ethereum_address_checksum, ethereum_address_from_topic},
     constants::TRANSFER_GAS_LIMIT,
+    contracts::erc20::IERC20::IERC20Calls,
     rpc::model::{Log, Transaction, TransactionReceipt},
+    u256::u256_to_biguint,
 };
 
 pub(crate) const INPUT_0X: &str = "0x";
@@ -80,6 +83,10 @@ impl TransactionPayload {
         let has_recipient = transaction.to.is_some();
         let has_call_data = Self::has_call_data(transaction);
 
+        if has_call_data && transaction_receipt.get_state().is_failed() {
+            return Self::from_call_data(&transaction.input, from, to);
+        }
+
         match transaction.input.as_str() {
             input if has_recipient && input == INPUT_0X && (transaction_receipt.logs.is_empty() || transaction_receipt.gas_used == BigUint::from(TRANSFER_GAS_LIMIT)) && (transaction.value > BigUint::from(0u8) || from == to) => {
                 Self::NativeTransfer
@@ -104,6 +111,24 @@ impl TransactionPayload {
                 None if has_call_data => Self::SmartContractCall,
                 None => Self::Unknown,
             },
+        }
+    }
+
+    fn from_call_data(input: &str, from: &str, contract: &str) -> Self {
+        let input = hex::decode_hex(input).unwrap_or_default();
+        match IERC20Calls::abi_decode_bounded(&input) {
+            Ok(IERC20Calls::transfer(call)) => Self::Erc20Transfer(Erc20TransferPayload {
+                from: from.to_string(),
+                to: call.to.to_string(),
+                contract_address: contract.to_string(),
+                value: u256_to_biguint(&call.value),
+            }),
+            Ok(IERC20Calls::approve(call)) => Self::Erc20Approve(Erc20ApprovalPayload {
+                spender: call.spender.to_string(),
+                contract_address: contract.to_string(),
+                value: u256_to_biguint(&call.value),
+            }),
+            _ => Self::SmartContractCall,
         }
     }
 
