@@ -47,11 +47,11 @@ A migration runs on the SQLite of the oldest supported Android version, which is
 
 ### Unit Tests Fail Loading Gemstone
 
-Host unit tests load the Rust `gemstone` library through JNA from `core/target/debug` (configured in the root `build.gradle.kts`). Running `./gradlew :<module>:testDebugUnitTest` for a module that reaches gemstone before that library exists fails with JNA link or class errors unrelated to your change. Build it first, or use `just test`, which does so:
+Host unit tests load the Rust `gemstone` library through JNI from `core/target/debug` (`java.library.path`, configured in the root `build.gradle.kts`). Running `./gradlew :<module>:testDebugUnitTest` for a module that reaches gemstone before that library exists fails with `UnsatisfiedLinkError` or class errors unrelated to your change. Build it first, or use `just test`, which does so:
 ```bash
 cd ../core && cargo build --package gemstone
 ```
-JNA reports a library that exists but cannot be loaded as `NoClassDefFoundError` in every affected test, which reads as a code failure. `[profile.dev] debug` in `core/Cargo.toml` is `line-tables-only` for that reason: with no debug info at all the linker emits a `libgemstone.dylib` whose LINKEDIT string pool is 4-byte aligned, and dyld on macOS 27 refuses to load it.
+A library that exists but cannot be loaded fails the first test that reaches it with `UnsatisfiedLinkError` and every later one with `NoClassDefFoundError`, which reads as a code failure. A JVM binds a native library to one class loader, so `AndroidJUnit4` tests run through `GemstoneRobolectricTestRunner` (set in the root `build.gradle.kts`), which keeps `uniffi.*` out of the Robolectric sandbox loaders; "already loaded in another classloader" means a test bypassed it. `[profile.dev] debug` in `core/Cargo.toml` is `line-tables-only` for that reason: with no debug info at all the linker emits a `libgemstone.dylib` whose LINKEDIT string pool is 4-byte aligned, and dyld on macOS 27 refuses to load it.
 
 If a test still fails on a clean tree with the library present, treat it as environmental: report it with the command and judge only the classes you touched.
 

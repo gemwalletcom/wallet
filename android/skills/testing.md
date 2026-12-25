@@ -4,7 +4,7 @@
 
 - Run tests through Gradle or the Android `justfile`
 - Default commands:
-  - `just test` — unit tests for every module (`testGoogleDebugUnitTest` for `:app` plus `testDebugUnitTest` for library modules) with `--continue`, so every failing module is reported; Gradle builds and fingerprints the host Gemstone library for JNA, including when running a single module
+  - `just test` — unit tests for every module (`testGoogleDebugUnitTest` for `:app` plus `testDebugUnitTest` for library modules) with `--continue`, so every failing module is reported; Gradle builds and fingerprints the host Gemstone library the JNI bindings load, including when running a single module
   - `just test-integration` — every module's tests in `integration` packages, on Robolectric (no emulator); `just test` skips them
   - `./gradlew :app:connectedGoogleDebugAndroidTest` — the app's device-only tests (requires emulator)
   - `./gradlew :app:testGoogleDebugUnitTest` — app module only
