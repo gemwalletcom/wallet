@@ -1,6 +1,7 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
 import Components
+import struct Gemstone.GemSwapViewState
 import InfoSheet
 import Primitives
 import Swap
@@ -30,13 +31,15 @@ struct SwapNavigationView: View {
                         ),
                     )
                 case .swapDetails:
+                    let state = model.detailsState
                     NavigationStack {
                         SwapDetailsView(
-                            details: model.swapDetails,
-                            providers: model.providers,
-                            pendingProviders: model.pendingProviders,
-                            allowSelectProvider: model.allowsProviderSelection,
-                            onSelectProvider: model.onFinishSwapProviderSelection,
+                            details: state.details,
+                            providers: model.providersState(state),
+                            pendingProviders: state.pendingProviders,
+                            allowSelectProvider: state.allowsProviderSelection,
+                            onSelectProvider: model.onSelectProvider,
+                            onConfirm: model.onConfirmSwapDetails,
                         )
                     }
                     .sheetPresentation(.forCurrentDeviceSize(expandable: true))

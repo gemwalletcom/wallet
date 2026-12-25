@@ -83,7 +83,7 @@ private fun PerpetualSections(leverage: GemAmountLeverage?, autoclose: GemListRo
             leverages = it.selection.options,
             selected = it.selection.selected,
             onDismiss = { showLeverageSelect = false },
-            onSelect = onSelectLeverage,
+            onConfirm = onSelectLeverage,
         )
     }
     autoclose?.listItemModel(context)?.let { model ->

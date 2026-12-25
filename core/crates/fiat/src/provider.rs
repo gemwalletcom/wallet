@@ -2,7 +2,7 @@ use crate::FiatQuoteRequest;
 use crate::model::{FiatMapping, FiatProviderAsset};
 use crate::webhook::FiatWebhookRequest;
 use async_trait::async_trait;
-use primitives::{FiatProviderCountry, FiatProviderName, FiatQuoteResponse, FiatQuoteUrl, FiatQuoteUrlData, FiatTransactionUpdate, FiatWebhook, PaymentType};
+use primitives::{FiatOrder, FiatProviderCountry, FiatProviderName, FiatQuoteResponse, FiatQuoteUrl, FiatQuoteUrlData, FiatWebhook, PaymentType};
 
 pub const DEFAULT_PAYMENT_METHODS: [PaymentType; 3] = [PaymentType::Card, PaymentType::ApplePay, PaymentType::GooglePay];
 
@@ -16,8 +16,8 @@ pub trait FiatProvider: Send + Sync {
 
     async fn get_assets(&self) -> Result<Vec<FiatProviderAsset>, Box<dyn std::error::Error + Send + Sync>>;
     async fn get_countries(&self) -> Result<Vec<FiatProviderCountry>, Box<dyn std::error::Error + Send + Sync>>;
-    async fn get_order_status(&self, _order_id: &str) -> Result<FiatTransactionUpdate, Box<dyn std::error::Error + Send + Sync>> {
-        Err(format!("provider {} does not support order status fetch", self.name().as_ref()).into())
+    async fn get_order(&self, _order_id: &str) -> Result<FiatOrder, Box<dyn std::error::Error + Send + Sync>> {
+        Err(format!("provider {} does not support order fetch", self.name().as_ref()).into())
     }
 
     async fn parse_webhook(&self, request: FiatWebhookRequest) -> Result<FiatWebhook, Box<dyn std::error::Error + Send + Sync>>;

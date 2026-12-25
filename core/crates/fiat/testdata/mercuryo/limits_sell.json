@@ -1,0 +1,40 @@
+{
+    "data": [
+        {
+            "network": "ETHEREUM",
+            "crypto": "ETH",
+            "fiat": "EUR",
+            "fiat_limits": {
+                "min": "25.00",
+                "max": "10000.00"
+            }
+        },
+        {
+            "network": "ROBINHOOD",
+            "crypto": "ETH",
+            "fiat": "EUR",
+            "fiat_limits": {
+                "min": "15.00",
+                "max": "10000.00"
+            }
+        },
+        {
+            "network": "ETHEREUM",
+            "crypto": "ETH",
+            "fiat": "USD",
+            "fiat_limits": {
+                "min": "26.73",
+                "max": "10688.23"
+            }
+        },
+        {
+            "network": "ROBINHOOD",
+            "crypto": "ETH",
+            "fiat": "USD",
+            "fiat_limits": {
+                "min": "16.04",
+                "max": "10688.23"
+            }
+        }
+    ]
+}

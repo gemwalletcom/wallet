@@ -162,6 +162,15 @@
       }
     }
   },
+  "admin_fiat_webhook": {
+    "status": 404,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "404 Not Found"
+      }
+    }
+  },
   "admin_on_public_api": {
     "status": 404,
     "content_type": "application/json",
@@ -172,6 +181,24 @@
     }
   },
   "admin_swap_quote_no_auth": {
+    "status": 401,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "Missing Authorization header"
+      }
+    }
+  },
+  "admin_transaction_webhook_bad_secret": {
+    "status": 404,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "Webhook endpoint not found"
+      }
+    }
+  },
+  "admin_transaction_webhook_no_auth": {
     "status": 401,
     "content_type": "application/json",
     "body": {
@@ -563,6 +590,15 @@
       }
     }
   },
+  "v1_dropped_swaps_xyz_action": {
+    "status": 404,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "404 Not Found"
+      }
+    }
+  },
   "v1_fee_estimates": {
     "status": 200,
     "content_type": "application/json",
@@ -678,15 +714,6 @@
       ]
     }
   },
-  "v1_swaps_xyz_action": {
-    "status": 422,
-    "content_type": "application/json",
-    "body": {
-      "error": {
-        "message": "Failed to deserialize the JSON body into the target type: missing field `actionType` at line 1 column 2"
-      }
-    }
-  },
   "v1_transactions": {
     "status": 200,
     "content_type": "application/json",
@@ -704,12 +731,21 @@
       }
     }
   },
-  "v1_webhook_bad_kind": {
-    "status": 422,
+  "v1_transaction_webhook": {
+    "status": 404,
     "content_type": "application/json",
     "body": {
       "error": {
-        "message": "Invalid webhook kind: other"
+        "message": "404 Not Found"
+      }
+    }
+  },
+  "v1_webhook_bad_kind": {
+    "status": 404,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "404 Not Found"
       }
     }
   },
@@ -718,7 +754,7 @@
     "content_type": "application/json",
     "body": {
       "error": {
-        "message": "401 Unauthorized"
+        "message": "Invalid authorization format"
       }
     }
   },
@@ -727,7 +763,7 @@
     "content_type": "application/json",
     "body": {
       "error": {
-        "message": "401 Unauthorized"
+        "message": "Missing Authorization header"
       }
     }
   },

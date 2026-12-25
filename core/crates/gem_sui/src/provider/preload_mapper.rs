@@ -1,9 +1,8 @@
 use primitives::hex;
 use std::{collections::HashMap, error::Error};
 
-use num_bigint::{BigInt, BigUint};
+use num_bigint::BigInt;
 use num_traits::ToPrimitive;
-use primitives::swap::SwapQuoteDataType;
 use primitives::{AssetId, Chain, FeePriority, FeeRate, GasPriceType, StakeType, TransactionFee, TransactionInputType, TransactionLoadInput};
 
 use crate::{
@@ -57,10 +56,7 @@ pub(crate) fn map_transaction_fee(fee: u64, gas_budget: u64, gas_price: &GasPric
 
 pub(crate) fn map_prebuilt_transaction(input_type: &TransactionInputType) -> Result<Option<TxOutput>, Box<dyn Error + Send + Sync>> {
     match input_type {
-        TransactionInputType::Swap { swap_data, .. } => match swap_data.data.data_type {
-            SwapQuoteDataType::Contract => Ok(Some(validate_and_hash(&swap_data.data.data)?)),
-            SwapQuoteDataType::Transfer => Ok(None),
-        },
+        TransactionInputType::Swap { swap_data, .. } => Ok(Some(validate_and_hash(&swap_data.data.data)?)),
         TransactionInputType::Generic { extra, .. } | TransactionInputType::Payment { extra, .. } => {
             let raw_data = extra.data.as_deref().ok_or("Missing transaction data for Sui generic input")?;
             let encoded = std::str::from_utf8(raw_data).map_err(|_| "Invalid UTF-8 data for Sui generic input")?;
@@ -165,30 +161,11 @@ pub(crate) fn map_transaction_plan(input: TransactionLoadInput, sui_coins: Owned
             }
             StakeType::Redelegate(_) | StakeType::Rewards(_) | StakeType::Withdraw(_) | StakeType::Freeze(_) | StakeType::Unfreeze(_) => Err("Unsupported stake type for Sui".into()),
         },
-        TransactionInputType::Swap { from_asset, swap_data, .. } => match swap_data.data.data_type {
-            SwapQuoteDataType::Transfer => map_asset_transfer(
-                TransferInput {
-                    sender,
-                    recipient: swap_data.data.to,
-                    amount: amount()?,
-                    send_max: deposit_spends_whole_balance(is_max_value, &value, &sui_coins),
-                    coins: sui_coins,
-                    gas,
-                },
-                from_asset.id.token_id.is_some(),
-                token_coins,
-            ),
-            SwapQuoteDataType::Contract => Err("Sui contract swap is prebuilt".into()),
-        },
-        TransactionInputType::Generic { .. } | TransactionInputType::Payment { .. } => Err("Sui dapp request is prebuilt".into()),
+        TransactionInputType::Swap { .. } | TransactionInputType::Generic { .. } | TransactionInputType::Payment { .. } => Err("Sui transaction is prebuilt".into()),
         TransactionInputType::TokenApprove { .. } | TransactionInputType::TransferNft { .. } | TransactionInputType::Account { .. } | TransactionInputType::Perpetual { .. } | TransactionInputType::Earn { .. } => {
             Err("Unsupported transaction type for Sui".into())
         }
     }
-}
-
-fn deposit_spends_whole_balance(is_max_value: bool, value: &BigUint, sui_coins: &OwnedCoins<Coin>) -> bool {
-    is_max_value && *value >= BigUint::from(sui_coins.total())
 }
 
 fn map_asset_transfer(input: TransferInput, is_token: bool, token_coins: Option<OwnedCoins<Coin>>) -> Result<SuiTransactionPlan, Box<dyn Error + Send + Sync>> {
@@ -210,13 +187,8 @@ fn map_asset_transfer(input: TransferInput, is_token: bool, token_coins: Option<
 mod tests {
     use super::*;
     use crate::models::{GasUsed, SuiEffects, SuiStatus};
-    use crate::provider::testkit::TEST_ADDRESS_EMPTY;
     use num_bigint::BigUint;
-    use primitives::{
-        Asset, AssetType, Chain, Delegation, StakeType, SwapProvider, TransactionInputType, TransactionLoadInput,
-        asset_constants::SUI_USDC_ASSET_ID,
-        swap::{SwapData, SwapQuoteData},
-    };
+    use primitives::{Asset, AssetType, Chain, Delegation, StakeType, SwapProvider, TransactionInputType, TransactionLoadInput, asset_constants::SUI_USDC_ASSET_ID, swap::SwapData};
 
     fn map_transaction_data(input: TransactionLoadInput, sui_coins: OwnedCoins<Coin>, token_coins: Option<OwnedCoins<Coin>>, objects: Vec<SuiObject>, gas_budget: u64) -> Result<String, Box<dyn Error + Send + Sync>> {
         let output = match map_prebuilt_transaction(&input.input_type)? {
@@ -276,29 +248,19 @@ mod tests {
         let sui = Asset::from_chain(Chain::Sui);
         let usdc = Asset::new(SUI_USDC_ASSET_ID.clone(), "USDC".into(), "USDC".into(), 6, AssetType::TOKEN);
         let token_coins = OwnedCoins::new(usdc.id.token_id.clone().unwrap(), vec![], 20_000_000);
-        let deposit = |from_asset: Asset| TransactionInputType::Swap {
-            from_asset,
-            to_asset: Asset::from_chain(Chain::Ton),
-            swap_data: SwapData::mock_transfer(SwapProvider::NearIntents, "2000000000", "1", TEST_ADDRESS_EMPTY),
-        };
-        let room_for = |input_type: TransactionInputType, value: u64, is_max_value: bool| {
+        let room = |input_type: TransactionInputType, is_max_value: bool| {
             let input = TransactionLoadInput {
                 input_type,
-                value: BigUint::from(value),
+                value: BigUint::from(5_999_000_000_u64),
                 is_max_value,
                 ..TransactionLoadInput::mock()
             };
             map_transaction_plan(input, coins.clone(), Some(token_coins.clone()), vec![]).unwrap().gas_room(coins.total())
         };
-        let room = |input_type: TransactionInputType, is_max_value: bool| room_for(input_type, 5_999_000_000, is_max_value);
 
         assert_eq!(room(TransactionInputType::Transfer { asset: sui.clone() }, false), 1_000_000);
         assert_eq!(room(TransactionInputType::Transfer { asset: sui.clone() }, true), 6_000_000_000);
-        assert_eq!(room(TransactionInputType::Transfer { asset: usdc.clone() }, false), 6_000_000_000);
-        assert_eq!(room(deposit(sui.clone()), false), 1_000_000);
-        assert_eq!(room(deposit(sui.clone()), true), 1_000_000);
-        assert_eq!(room_for(deposit(sui.clone()), 6_000_000_000, true), 6_000_000_000);
-        assert_eq!(room(deposit(usdc), false), 6_000_000_000);
+        assert_eq!(room(TransactionInputType::Transfer { asset: usdc }, false), 6_000_000_000);
         assert_eq!(
             room(
                 TransactionInputType::Stake {
@@ -326,75 +288,7 @@ mod tests {
         };
         assert!(map_prebuilt_transaction(&contract_swap).unwrap().is_some());
         assert!(map_prebuilt_transaction(&dapp_request).unwrap().is_some());
-        assert!(map_prebuilt_transaction(&deposit(sui.clone())).unwrap().is_none());
         assert!(map_prebuilt_transaction(&TransactionInputType::Transfer { asset: sui }).unwrap().is_none());
-    }
-
-    #[test]
-    fn test_swap_transfer_uses_confirmed_amount_and_deposit_recipient() {
-        let input = TransactionLoadInput {
-            input_type: TransactionInputType::Swap {
-                from_asset: Asset::from_chain(Chain::Sui),
-                to_asset: Asset::from_chain(Chain::Ton),
-                swap_data: SwapData {
-                    data: SwapQuoteData::new_transfer(TEST_ADDRESS_EMPTY.to_string(), BigUint::from(5_000_000_000_u64), None),
-                    ..SwapData::mock_transfer(SwapProvider::SwapsXyz, "2000000000", "1", TEST_ADDRESS_EMPTY)
-                },
-            },
-            value: BigUint::from(2_000_000_000_u64),
-            is_max_value: true,
-            ..TransactionLoadInput::mock()
-        };
-        let normal_transfer = TransactionLoadInput {
-            destination_address: TEST_ADDRESS_EMPTY.to_string(),
-            value: BigUint::from(2_000_000_000_u64),
-            ..TransactionLoadInput::mock()
-        };
-        let whole_balance = |input: TransactionLoadInput| TransactionLoadInput {
-            value: BigUint::from(5_000_000_000_u64),
-            ..input
-        };
-        let max_transfer = TransactionLoadInput {
-            is_max_value: true,
-            ..normal_transfer.clone()
-        };
-        assert_eq!(
-            map_transaction_data(input.clone(), OwnedCoins::mock_sui(), None, vec![], 1_000_000).unwrap(),
-            map_transaction_data(normal_transfer, OwnedCoins::mock_sui(), None, vec![], 1_000_000).unwrap()
-        );
-        assert_eq!(
-            map_transaction_data(whole_balance(input), OwnedCoins::mock_sui(), None, vec![], 1_000_000).unwrap(),
-            map_transaction_data(whole_balance(max_transfer), OwnedCoins::mock_sui(), None, vec![], 1_000_000).unwrap()
-        );
-    }
-
-    #[test]
-    fn test_token_swap_transfer_uses_confirmed_amount_and_deposit_recipient() {
-        let asset = Asset::new(SUI_USDC_ASSET_ID.clone(), "USDC".into(), "USDC".into(), 6, AssetType::TOKEN);
-        let input = TransactionLoadInput {
-            input_type: TransactionInputType::Swap {
-                from_asset: asset.clone(),
-                to_asset: Asset::from_chain(Chain::Ton),
-                swap_data: SwapData {
-                    data: SwapQuoteData::new_transfer(TEST_ADDRESS_EMPTY.to_string(), BigUint::from(15_000_000_u64), None),
-                    ..SwapData::mock_transfer(SwapProvider::NearIntents, "10000000", "1", TEST_ADDRESS_EMPTY)
-                },
-            },
-            value: BigUint::from(10_000_000_u64),
-            is_max_value: true,
-            ..TransactionLoadInput::mock()
-        };
-        let normal_transfer = TransactionLoadInput {
-            input_type: TransactionInputType::Transfer { asset: asset.clone() },
-            destination_address: TEST_ADDRESS_EMPTY.to_string(),
-            value: BigUint::from(10_000_000_u64),
-            ..TransactionLoadInput::mock()
-        };
-        let token_coins = OwnedCoins::new(asset.id.token_id.unwrap(), vec![], 20_000_000);
-        assert_eq!(
-            map_transaction_data(input, OwnedCoins::mock_sui(), Some(token_coins.clone()), vec![], 1_000_000).unwrap(),
-            map_transaction_data(normal_transfer, OwnedCoins::mock_sui(), Some(token_coins), vec![], 1_000_000).unwrap()
-        );
     }
 
     #[test]

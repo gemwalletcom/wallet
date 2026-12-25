@@ -1,5 +1,6 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
+import Components
 import enum Gemstone.GemSecretExport
 import protocol Gemstone.GemWalletServiceProtocol
 import Primitives
@@ -22,7 +23,7 @@ struct PrivateKeyExportNavigationStack: View {
                     onNext: onContinue,
                 ),
             )
-            .toolbarDismissItem(type: .close, placement: .topBarLeading)
+            .toolbarDismissItem()
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: PrivateKeyExportDestination.self) {
                 switch $0 {

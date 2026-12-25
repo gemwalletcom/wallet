@@ -45,6 +45,13 @@ public final class AutocloseSceneViewModel {
         Localized.Perpetual.autoClose
     }
 
+    var opensConfirmation: Bool {
+        switch type {
+        case .modify: true
+        case .open: false
+        }
+    }
+
     var viewState: GemAutocloseViewState {
         session.viewState()
     }

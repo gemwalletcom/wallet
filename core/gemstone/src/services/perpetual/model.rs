@@ -3,7 +3,7 @@ use crate::formatted_number::{GemFormattedNumber, GemValueTone};
 use crate::models::custom_types::GemBigInt;
 use crate::models::list::{GemGroup, GemListRow};
 use crate::models::state::GemListPhase;
-use crate::services::assets::model::{GemAssetItemRow, GemAssetItemTrailing, GemAssetRowStyle, GemAssetSubtitleStyle, GemAssetTitleStyle, GemAssetTrailingStyle, GemPriceRow, GemRowText, GemValueHeader};
+use crate::services::assets::model::{GemAssetItemRow, GemAssetItemTrailing, GemAssetRowStyle, GemAssetSubtitleStyle, GemAssetTitleStyle, GemAssetTrailingStyle, GemPriceRow, GemRowText};
 use crate::services::assets::rules::asset_row;
 use crate::services::chart::candlestick_header;
 use crate::services::chart::model::{GemChartDateStyle, GemChartHeader, GemChartSelection};
@@ -12,7 +12,7 @@ use crate::services::failures::StepFailure;
 use crate::services::localization::GemLocalizedText;
 use primitives::chart::{ChartCandleStick, ChartCandleUpdate};
 use primitives::perpetual::{PerpetualBalance, PerpetualData, PerpetualPositionData};
-use primitives::{Asset, AssetId, Currency, DateTime, PerpetualDirection, PerpetualId, PerpetualMarginType, PerpetualPosition, PerpetualProvider, PerpetualType, WalletType};
+use primitives::{Asset, AssetId, Currency, DateTime, PerpetualDirection, PerpetualId, PerpetualMarginType, PerpetualPosition, PerpetualProvider, PerpetualType};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -390,6 +390,7 @@ pub struct GemPerpetualButtonRow {
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemPerpetualDetails {
     pub title: String,
+    pub allows_actions: bool,
     pub sections: Vec<GemPerpetualSection>,
     pub modify_buttons: Vec<GemPerpetualButtonRow>,
     pub position: Option<PerpetualPosition>,
@@ -596,9 +597,4 @@ pub fn perpetual_preview(position_ids: Vec<String>, balance: Option<PerpetualBal
 pub enum GemPerpetualPreview {
     Trade { balance: GemFormattedNumber },
     Positions,
-}
-
-#[uniffi::export]
-pub fn perpetual_balance_header(balance: Option<PerpetualBalance>, wallet_type: WalletType) -> GemValueHeader {
-    rules::balance_header(balance, wallet_type)
 }

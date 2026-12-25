@@ -26,7 +26,6 @@ use services::Services;
 use settings::Settings;
 use strum::IntoEnumIterator;
 use swapper::okx::{OkxClientConfig, OkxProviderProxy};
-use swapper::swapper::GemSwapper;
 use tower::Layer;
 use tower_http::normalize_path::NormalizePathLayer;
 
@@ -67,7 +66,7 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
         transactions: Arc::new(services.transactions()),
         address_names: Arc::new(services.address_names()),
         address_details: Arc::new(services.address_details(&user_agent)),
-        wallet_configuration: Arc::new(services.wallet_configuration(cacher_client.clone(), &user_agent)),
+        wallet_configuration: Arc::new(services.wallet_configuration(cacher_client.clone(), stream_producer.clone(), &user_agent)),
         scan: Arc::new(services.scan(providers, cacher_client.clone(), metrics.clone())),
         swap: Arc::new(services.swap().await?),
         nft: Arc::new(services.nft(cacher_client.clone())),
@@ -78,7 +77,7 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
         chain: Arc::new(services.chain(&user_agent)),
         fee_estimates: Arc::new(services.fee_estimates(assets.clone(), prices.clone(), cacher_client.clone(), &user_agent)),
         nodes_status: Arc::new(services.nodes_status()),
-        swapper: Arc::new(GemSwapper::new(native_provider.clone())),
+        swapper: services.swapper(),
         markets: Arc::new(services.markets(cacher_client.clone())),
         webhooks: Arc::new(services.webhooks(stream_producer.clone())),
         indexer: Arc::new(services.indexer(cacher_client.clone(), stream_producer.clone())),

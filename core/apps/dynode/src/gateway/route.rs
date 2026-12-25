@@ -130,12 +130,11 @@ pub(super) fn match_route<'a>(routes: &'a HashMap<String, Route>, method: &Metho
     if source.is_empty() {
         return Err(MatchError::NotFound);
     }
-    let (name, remainder) = split_segment(path);
-    let (route, group, remainder) = match routes.get(name) {
-        Some(route) => (route, route.group.as_str(), remainder),
+    let (route, group, remainder) = match find_route(routes, path) {
+        Some((route, remainder)) => (route, route.group.as_str(), remainder),
         None => {
-            let (service, remainder) = split_segment(remainder.strip_prefix('/').ok_or(MatchError::NotFound)?);
-            let route = routes.get(service).ok_or(MatchError::NotFound)?;
+            let (name, path) = path.split_once('/').ok_or(MatchError::NotFound)?;
+            let (route, remainder) = find_route(routes, path).ok_or(MatchError::NotFound)?;
             let group = route.groups.iter().find(|group| *group == name).ok_or(MatchError::NotFound)?;
             (route, group.as_str(), remainder)
         }
@@ -146,8 +145,11 @@ pub(super) fn match_route<'a>(routes: &'a HashMap<String, Route>, method: &Metho
     Ok(RouteMatch { source, group, route, remainder, query })
 }
 
-fn split_segment(path: &str) -> (&str, &str) {
-    path.split_at(path.find('/').unwrap_or(path.len()))
+fn find_route<'a>(routes: &'a HashMap<String, Route>, path: &'a str) -> Option<(&'a Route, &'a str)> {
+    path.match_indices('/').map(|(index, _)| index).chain([path.len()]).find_map(|index| {
+        let (name, remainder) = path.split_at(index);
+        Some((routes.get(name)?, remainder))
+    })
 }
 
 fn is_canonical(path: &str) -> bool {
@@ -208,18 +210,32 @@ mod tests {
 
     #[test]
     fn test_match_route_groups() {
-        let routes = HashMap::from([("alchemy".to_string(), Route::mock_groups(&["indexer", "nft"], "alchemy")), ("tonapi".to_string(), Route::mock("prices", "tonapi"))]);
+        let routes = HashMap::from([
+            ("alchemy".to_string(), Route::mock_groups(&["indexer", "nft"], "alchemy")),
+            ("near-intents/1click".to_string(), Route::mock("swap", "near-intents/1click")),
+            ("tonapi".to_string(), Route::mock("prices", "tonapi")),
+        ]);
         for (uri, group, service, path) in [
             ("/api/alchemy/v2", "indexer", "alchemy", "/v2"),
             ("/api/indexer/alchemy/v2", "indexer", "alchemy", "/v2"),
             ("/api/nft/alchemy/nft/v3/getNFTsForOwner?owner=0xabc", "nft", "alchemy", "/nft/v3/getNFTsForOwner"),
             ("/api/nft/alchemy", "nft", "alchemy", ""),
             ("/api/prices/tonapi/v2", "prices", "tonapi", "/v2"),
+            ("/api/near-intents/1click/v0/status", "swap", "near-intents/1click", "/v0/status"),
+            ("/api/swap/near-intents/1click/v0/status", "swap", "near-intents/1click", "/v0/status"),
         ] {
             let matched = match_route(&routes, &Method::GET, uri, b"").unwrap();
             assert_eq!((matched.group, matched.route.service.as_str(), matched.redacted_path().as_str()), (group, service, path), "{uri}");
         }
-        for uri in ["/api/swap/alchemy/v2", "/api/nft/tonapi/v2", "/api/nft", "/api/nft/", "/api/nft/nft/alchemy/v2"] {
+        for uri in [
+            "/api/swap/alchemy/v2",
+            "/api/nft/tonapi/v2",
+            "/api/nft",
+            "/api/nft/",
+            "/api/nft/nft/alchemy/v2",
+            "/api/swap/near-intents/v0/status",
+            "/api/near-intents/1click-other",
+        ] {
             assert_eq!(match_route(&routes, &Method::GET, uri, b"").err(), Some(MatchError::NotFound), "{uri}");
         }
     }

@@ -41,6 +41,10 @@ impl GemSwapper {
         self.inner.get_provider_quote(provider, request).await
     }
 
+    pub fn signs_permit2(&self, provider: &SwapperProvider, request: &SwapperQuoteRequest) -> bool {
+        self.inner.signs_permit2(provider, request)
+    }
+
     pub fn leaves_no_dust(&self, provider: &SwapperProvider, request: &SwapperQuoteRequest) -> bool {
         self.inner.leaves_no_dust(provider, request)
     }

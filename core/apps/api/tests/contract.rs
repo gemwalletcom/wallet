@@ -379,10 +379,13 @@ fn public_cases() -> Vec<Case> {
         Case::new("v1_nft_asset_preview_bad", Method::GET, "/v1/nft/assets/not-an-id/preview"),
         Case::new("v1_nft_collection_preview", Method::GET, "/v1/nft/collections/ethereum_0x0000000000000000000000000000000000000001/preview").volatile(),
         Case::new("v1_dropped_near_intents_quote", Method::POST, "/v1/swaps/near_intents/quote").json(json!({})),
-        Case::new("v1_swaps_xyz_action", Method::POST, "/v1/swaps/swaps_xyz/action").json(json!({})),
+        Case::new("v1_dropped_swaps_xyz_action", Method::POST, "/v1/swaps/swaps_xyz/action").json(json!({})),
         Case::new("v1_okx_quote", Method::POST, "/v1/swaps/providers/okx/v6/quote").json(json!({})),
         Case::new("v1_webhook_path_secret_unknown", Method::POST, "/v1/webhooks/fiat/unknown/secret").json(json!({})),
         Case::new("v1_webhook_bad_kind", Method::POST, "/v1/webhooks/other/sender/secret").json(json!({})),
+        Case::new("v1_transaction_webhook", Method::POST, "/v1/webhooks/transactions/dynode")
+            .json(json!(TRANSACTION_ID))
+            .auth(Auth::Bearer("secret".to_string())),
         Case::new("v1_webhook_header_missing", Method::POST, "/v1/webhooks/fiat/unknown").json(json!({})),
         Case::new("v1_webhook_header_basic", Method::POST, "/v1/webhooks/fiat/unknown").json(json!({})).auth(Auth::Header("Basic abc".to_string())),
         Case::new("v1_webhook_header_unknown", Method::POST, "/v1/webhooks/fiat/unknown").json(json!({})).auth(Auth::Bearer("secret".to_string())),
@@ -559,6 +562,11 @@ fn admin_cases(harness: &Harness) -> Vec<Case> {
         Case::new("admin_swap_quote_no_auth", Method::GET, "/v1/admin/chain/swaps/quote"),
         Case::new("admin_fiat_quotes_no_auth", Method::GET, "/v1/admin/fiat/quotes/buy?asset_id=ethereum&amount=100"),
         Case::new("admin_transactions_hash_no_auth", Method::GET, "/v1/admin/transactions/0x01"),
+        Case::new("admin_transaction_webhook_no_auth", Method::POST, "/v1/webhooks/transactions/dynode").json(json!(TRANSACTION_ID)),
+        Case::new("admin_transaction_webhook_bad_secret", Method::POST, "/v1/webhooks/transactions/dynode")
+            .json(json!(TRANSACTION_ID))
+            .auth(Auth::Bearer("secret".to_string())),
+        Case::new("admin_fiat_webhook", Method::POST, "/v1/webhooks/fiat/unknown").json(json!({})).auth(Auth::Bearer("secret".to_string())),
     ];
     if let Some(secret) = &harness.admin_secret {
         let bearer = Auth::Bearer(secret.clone());

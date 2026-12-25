@@ -18,7 +18,7 @@ public struct CreateWalletNavigationStack: View {
     public var body: some View {
         NavigationStack(path: $navigationPath) {
             rootScene
-                .toolbarDismissItem(type: .close, placement: .topBarLeading)
+                .toolbarDismissItem()
                 .navigationBarTitleDisplayMode(.inline)
                 .navigationDestination(keyedBy: Scenes.VerifyPhrase.self) { _ in
                     VerifyPhraseScene(

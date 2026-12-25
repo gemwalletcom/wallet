@@ -15,12 +15,11 @@ pub(crate) fn supports_destination(to_chain: Chain) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::SwapAmountMode;
 
     #[test]
     fn test_swap_type() {
-        assert_eq!(swap_type(Chain::HyperCore).amount_mode(), SwapAmountMode::Fixed);
-        assert_eq!(swap_type(Chain::Ethereum).amount_mode(), SwapAmountMode::Flexible);
+        assert_eq!(swap_type(Chain::HyperCore), SwapType::ExactInput);
+        assert_eq!(swap_type(Chain::Ethereum), SwapType::FlexInput);
     }
 
     #[test]

@@ -46,6 +46,10 @@ impl Swapper for ProviderGroup {
         self.members_for(request.from_asset.asset_id().chain).next().map_or(SwapAmountMode::Fixed, |(_, member)| member.amount_mode(request))
     }
 
+    fn signs_permit2(&self, request: &QuoteRequest) -> bool {
+        self.members_for(request.from_asset.asset_id().chain).any(|(_, member)| member.signs_permit2(request))
+    }
+
     async fn preload_routes(&self, from_asset: &AssetId, to_asset: &AssetId) {
         join_all(self.members_for(from_asset.chain).map(|(_, member)| member.preload_routes(from_asset, to_asset))).await;
     }

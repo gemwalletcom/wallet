@@ -1,14 +1,12 @@
 use std::error::Error;
 
 use gem_client::Client;
-use gem_evm::{eip712::EIP712Message, ethereum_address_checksum_or_original, rpc::EthereumClient};
+use gem_evm::{eip712::EIP712Message, ethereum_address_checksum_or_original, provider::address_mapper::is_delegated_account, rpc::EthereumClient};
 use primitives::hex;
 use primitives::{Chain, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadValue, SimulationResult};
 
 use super::decode::{decode_eip712_approval, decode_evm_approval};
 use crate::approval::ApprovalRequest;
-
-const EIP7702_DELEGATION_PREFIX: [u8; 3] = [0xef, 0x01, 0x00];
 
 pub struct SimulationClient<'a, C: Client + Clone> {
     ethereum_client: &'a EthereumClient<C>,
@@ -48,7 +46,7 @@ impl<'a, C: Client + Clone> SimulationClient<'a, C> {
     async fn spender_is_externally_owned(&self, spender_address: &str) -> Result<bool, Box<dyn Error + Send + Sync>> {
         let code = self.ethereum_client.get_code(spender_address).await?;
         let bytecode = hex::decode_hex(&code)?;
-        Ok(bytecode.is_empty() || bytecode.iter().all(|byte| *byte == 0) || bytecode.starts_with(&EIP7702_DELEGATION_PREFIX))
+        Ok(bytecode.is_empty() || bytecode.iter().all(|byte| *byte == 0) || is_delegated_account(&bytecode))
     }
 }
 

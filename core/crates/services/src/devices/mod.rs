@@ -1,3 +1,4 @@
+mod address_status_client;
 mod admin_device;
 mod device_stream_client;
 mod devices_client;
@@ -6,6 +7,7 @@ mod services;
 mod wallet_configuration_client;
 mod wallets_client;
 
+pub(crate) use address_status_client::AddressStatusClient;
 pub use admin_device::{AdminDevice, AdminWalletOverview, AdminWalletRewards};
 pub use device_stream_client::{DeviceStreamClient, PendingStreamEvent};
 pub use devices_client::{DeviceWalletLookup, DevicesClient};

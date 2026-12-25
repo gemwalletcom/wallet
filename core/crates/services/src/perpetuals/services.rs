@@ -9,7 +9,7 @@ use settings::service_user_agent;
 use streamer::{StreamProducer, StreamProducerQueue};
 
 use super::repository::{PostgresRepository, Repository};
-use super::{PerpetualAddressRefresher, PerpetualPositionClassifier, PerpetualPositionClassifierConfig, PerpetualPositionObserver};
+use super::{PerpetualAddressRefresher, PerpetualMetrics, PerpetualPositionClassifier, PerpetualPositionClassifierConfig, PerpetualPositionObserver};
 use crate::subscriptions::SubscriptionLookup;
 use crate::{ConfigCacher, Services};
 
@@ -20,13 +20,14 @@ pub struct PerpetualJobs {
     config: Arc<ConfigCacher>,
     providers: Arc<ChainProviders>,
     classifier_config: PerpetualPositionClassifierConfig,
+    metrics: Arc<dyn PerpetualMetrics>,
     stream_producer: Arc<dyn StreamProducerQueue>,
     subscription_lookup: Arc<SubscriptionLookup>,
 }
 
 impl PerpetualJobs {
     pub fn classifier(&self, chain: Chain) -> PerpetualPositionClassifier {
-        PerpetualPositionClassifier::new(chain, self.providers.clone(), self.addresses.clone(), self.classifier_config)
+        PerpetualPositionClassifier::new(chain, self.providers.clone(), self.addresses.clone(), self.classifier_config, self.metrics.clone())
     }
 
     pub fn observer(&self, chain: Chain) -> PerpetualPositionObserver {
@@ -39,7 +40,7 @@ impl PerpetualJobs {
 }
 
 impl Services {
-    pub async fn perpetual_jobs(&self, stream_producer: StreamProducer) -> Result<PerpetualJobs, Box<dyn Error + Send + Sync>> {
+    pub async fn perpetual_jobs(&self, stream_producer: StreamProducer, metrics: Arc<dyn PerpetualMetrics>) -> Result<PerpetualJobs, Box<dyn Error + Send + Sync>> {
         let config = self.config();
         Ok(PerpetualJobs {
             repository: Arc::new(PostgresRepository::new(self.database())),
@@ -51,6 +52,7 @@ impl Services {
                 concurrency: config.get_usize(ConfigKey::PerpetualClassifierConcurrency).await?,
             },
             config,
+            metrics,
             stream_producer: Arc::new(stream_producer),
             subscription_lookup: self.subscription_lookup(),
         })

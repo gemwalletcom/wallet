@@ -57,17 +57,24 @@ public struct AutocloseScene: View {
                 suggestions: model.percentSuggestions(viewState),
                 onSelect: { model.onSelectPercent($0.value) },
                 onDone: { focusedField = nil },
-                button: StateButton(
-                    text: Localized.Transfer.confirm,
-                    state: model.confirmButtonState(viewState),
-                    action: onSelectConfirm,
-                ),
+                button: model.opensConfirmation
+                    ? StateButton(
+                        text: Localized.Transfer.confirm,
+                        state: model.confirmButtonState(viewState),
+                        action: onSelectConfirm,
+                    )
+                    : nil,
             )
         }
         .navigationTitle(model.title)
         .alertSheet($model.isPresentingAlertMessage)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarDismissItem(type: .close, placement: .topBarLeading) }
+        .toolbar {
+            ToolbarDismissItem()
+            if !model.opensConfirmation {
+                ToolbarConfirmItem(isEnabled: viewState.confirmEnabled, action: onSelectConfirm)
+            }
+        }
         .onChange(of: focusedField, model.onChangeFocusField)
     }
 

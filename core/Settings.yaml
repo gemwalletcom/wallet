@@ -39,6 +39,9 @@ daemon:
   bind: "127.0.0.1:8000"
   shutdown:
     timeout: 15s
+  signer:
+    key:
+      secret: ""
 consumer:
   error:
     timeout: 0s
@@ -115,6 +118,7 @@ fiat:
       key:
         secret: ""
 swap:
+  url: "https://api.gemwallet.com/proxy/swap"
   nearintents:
     url: "https://1click.chaindefuser.com"
   okx:

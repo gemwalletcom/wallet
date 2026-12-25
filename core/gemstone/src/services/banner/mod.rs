@@ -47,6 +47,13 @@ impl GemBannerService {
         self.store.set_state(key, state).await
     }
 
+    pub async fn cancel_stored(&self, key: GemBannerKey) -> Result<(), GemServiceError> {
+        match self.store.get_state(key.clone()).await? {
+            Some(_) => self.close(key).await,
+            None => Ok(()),
+        }
+    }
+
     pub fn visible_banners(&self, context: &GemBannerContext, stored: Vec<Banner>) -> Vec<GemBannerRow> {
         context.visible_banners(stored)
     }

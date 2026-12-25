@@ -3,8 +3,7 @@ use chain_traits::ChainTransactionLoad;
 use gem_client::Client;
 use num_bigint::{BigInt, BigUint};
 use primitives::{
-    Asset, AssetId, AssetSubtype, Chain, FeeOption, FeePriority, FeeRate, GasPriceType, TransactionFee, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput,
-    swap::{SwapData, SwapQuoteDataType},
+    Asset, AssetId, AssetSubtype, Chain, FeeOption, FeePriority, FeeRate, GasPriceType, TransactionFee, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput, swap::SwapData,
 };
 use std::collections::HashMap;
 use std::error::Error;
@@ -30,13 +29,10 @@ pub fn calculate_transaction_fee(input: &TransactionLoadInput, recipient_token_a
             options.insert(FeeOption::TokenAccountCreation, BigInt::from(NFT_TRANSFER_ATTACHMENT));
             base_fee.clone()
         }
-        TransactionInputType::Swap { from_asset, swap_data, .. } => match &swap_data.data.data_type {
-            SwapQuoteDataType::Contract => {
-                options.insert(FeeOption::TokenAccountCreation, BigInt::from(swap_attachment(from_asset, swap_data)?));
-                base_fee
-            }
-            SwapQuoteDataType::Transfer => transfer_fee(from_asset.id.token_subtype(), input.memo.as_deref(), recipient_token_address.as_deref(), &base_fee, &mut options),
-        },
+        TransactionInputType::Swap { from_asset, swap_data, .. } => {
+            options.insert(FeeOption::TokenAccountCreation, BigInt::from(swap_attachment(from_asset, swap_data)?));
+            base_fee
+        }
         TransactionInputType::TokenApprove { .. } => base_fee.clone(),
         TransactionInputType::Generic { .. } | TransactionInputType::Payment { .. } => base_fee.clone(),
         TransactionInputType::Perpetual { .. } => base_fee.clone(),
@@ -124,10 +120,7 @@ impl<C: Client> TonClient<C> {
 
 fn get_recipient_jetton_wallet(input: &TransactionPreloadInput) -> Option<&str> {
     match &input.input_type {
-        TransactionInputType::Swap { swap_data, .. } => match &swap_data.data.data_type {
-            SwapQuoteDataType::Transfer => Some(&swap_data.data.to),
-            SwapQuoteDataType::Contract => None,
-        },
+        TransactionInputType::Swap { .. } => None,
         _ => Some(&input.destination_address),
     }
 }
@@ -262,36 +255,6 @@ mod tests {
     }
 
     #[test]
-    fn test_swap_transfer_native_fee_uses_transfer_fee() {
-        let swap_data = SwapData::mock_transfer(SwapProvider::NearIntents, "400000000", "1000000", "ton_deposit_address");
-        let input = TransactionLoadInput::mock_with_input_type(TransactionInputType::Swap {
-            from_asset: Asset::from_chain(Chain::Ton),
-            to_asset: Asset::from_chain(Chain::Near),
-            swap_data,
-        });
-
-        let fee = calculate_transaction_fee(&input, None).unwrap();
-
-        assert_eq!(fee.fee, BigInt::from(TON_BASE_FEE));
-        assert_eq!(fee.options.len(), 0);
-    }
-
-    #[test]
-    fn test_swap_transfer_jetton_fee_uses_token_transfer_fee() {
-        let swap_data = SwapData::mock_transfer(SwapProvider::NearIntents, "2000000", "400000000", "ton_deposit_address");
-        let input = TransactionLoadInput::mock_with_input_type(TransactionInputType::Swap {
-            from_asset: Asset::mock_ton_usdt(),
-            to_asset: Asset::from_chain(Chain::Near),
-            swap_data,
-        });
-
-        let fee = calculate_transaction_fee(&input, None).unwrap();
-
-        assert_eq!(fee.fee, BigInt::from(TON_BASE_FEE + JETTON_ACCOUNT_CREATION));
-        assert_eq!(fee.options.get(&FeeOption::TokenAccountCreation), Some(&BigInt::from(JETTON_ACCOUNT_CREATION)));
-    }
-
-    #[test]
     fn test_get_recipient_jetton_wallet() {
         let transfer = TransactionPreloadInput {
             input_type: TransactionInputType::Transfer { asset: Asset::mock_ton_usdt() },
@@ -300,19 +263,6 @@ mod tests {
             references: vec![],
         };
         assert_eq!(get_recipient_jetton_wallet(&transfer), Some("recipient"));
-
-        let swap_data = SwapData::mock_transfer(SwapProvider::NearIntents, "2000000", "400000000", "ton_deposit_address");
-        let transfer_swap = TransactionPreloadInput {
-            input_type: TransactionInputType::Swap {
-                from_asset: Asset::mock_ton_usdt(),
-                to_asset: Asset::from_chain(Chain::Ethereum),
-                swap_data,
-            },
-            sender_address: "sender".to_string(),
-            destination_address: "0xrecipient".to_string(),
-            references: vec![],
-        };
-        assert_eq!(get_recipient_jetton_wallet(&transfer_swap), Some("ton_deposit_address"));
 
         let contract_swap = TransactionPreloadInput {
             input_type: TransactionInputType::Swap {

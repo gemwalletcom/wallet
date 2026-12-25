@@ -16,20 +16,25 @@ use primitives::Chain;
 const EXECUTION_REVERTED: &str = "execution reverted";
 
 pub type OutpricedPaths = OutpricedCache<PoolPath, (Chain, Address)>;
-pub type PathQuote = (PoolPath, EthereumRpc);
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct QuoteEstimate {
+    pub amount_out: U256,
+    pub gas_estimate: Option<u64>,
+}
 
 #[derive(Debug, PartialEq)]
 pub struct QuoteResult {
-    pub amount_out: U256,
     pub path: PoolPath,
+    pub quote: QuoteEstimate,
 }
 
 impl QuoteResult {
     pub fn into_quote(self, request: &QuoteRequest, provider: ProviderType, fee_token_is_input: bool, output_scale: U256) -> Quote {
         let to_value = if fee_token_is_input {
-            self.amount_out
+            self.quote.amount_out
         } else {
-            subtract_bps(&self.amount_out, on_chain_referral_fees(request).evm.bps)
+            subtract_bps(&self.quote.amount_out, on_chain_referral_fees(request).evm.bps)
         };
         let min_amount_out = subtract_bps(&to_value, request.options.slippage.bps);
         Quote {
@@ -38,7 +43,7 @@ impl QuoteResult {
             to_value: u256_to_biguint(&(to_value * output_scale)),
             data: ProviderData {
                 provider,
-                routes: build_swap_route(request.from_asset.chain(), &self.path, &min_amount_out),
+                routes: build_swap_route(request.from_asset.chain(), &self.path, &min_amount_out, self.quote.gas_estimate),
                 slippage_bps: request.options.slippage.bps,
             },
             request: request.clone(),
@@ -47,30 +52,45 @@ impl QuoteResult {
     }
 }
 
-pub async fn get_best_quote<F>(client: &JsonRpcClient<RpcClient>, outpriced: &OutpricedPaths, from: (Chain, Address), to: (Chain, Address), amount_in: u128, paths: Vec<PathQuote>, decoder: F) -> Result<QuoteResult, SwapperError>
+pub async fn get_best_quote<F>(
+    client: &JsonRpcClient<RpcClient>,
+    outpriced: &OutpricedPaths,
+    from: (Chain, Address),
+    to: (Chain, Address),
+    amount_in: u128,
+    paths: Vec<(PoolPath, EthereumRpc)>,
+    decoder: F,
+) -> Result<QuoteResult, SwapperError>
 where
-    F: Fn(&JsonRpcResponse<String>) -> Result<U256, SwapperError>,
+    F: Fn(&JsonRpcResponse<String>) -> Result<QuoteEstimate, SwapperError>,
 {
     outpriced
         .quote_live_first((&from, &to), amount_in, paths, |(path, _)| path.clone(), |paths| quote_paths(client, outpriced, (&from, &to), amount_in, paths, &decoder))
         .await
 }
 
-async fn quote_paths<F>(client: &JsonRpcClient<RpcClient>, outpriced: &OutpricedPaths, (from, to): (&(Chain, Address), &(Chain, Address)), amount_in: u128, paths: Vec<PathQuote>, decoder: &F) -> Result<QuoteResult, SwapperError>
+async fn quote_paths<F>(
+    client: &JsonRpcClient<RpcClient>,
+    outpriced: &OutpricedPaths,
+    (from, to): (&(Chain, Address), &(Chain, Address)),
+    amount_in: u128,
+    paths: Vec<(PoolPath, EthereumRpc)>,
+    decoder: &F,
+) -> Result<QuoteResult, SwapperError>
 where
-    F: Fn(&JsonRpcResponse<String>) -> Result<U256, SwapperError>,
+    F: Fn(&JsonRpcResponse<String>) -> Result<QuoteEstimate, SwapperError>,
 {
     let (paths, calls): (Vec<_>, Vec<_>) = paths.into_iter().unzip();
     let results: JsonRpcResults<String> = client.requests(calls).await?;
     best_path_quote(outpriced, (from, to), amount_in, path_outcomes(paths, &results.0, decoder))
 }
 
-pub fn best_path_quote(outpriced: &OutpricedPaths, (from, to): (&(Chain, Address), &(Chain, Address)), amount_in: u128, outcomes: Vec<(PoolPath, Option<U256>)>) -> Result<QuoteResult, SwapperError> {
-    outpriced.record(from, to, amount_in, outcomes.iter().map(|(path, amount_out)| (path.clone(), amount_out.map_or(0, |amount_out| amount_out.saturating_to()))));
+pub fn best_path_quote(outpriced: &OutpricedPaths, (from, to): (&(Chain, Address), &(Chain, Address)), amount_in: u128, outcomes: Vec<(PoolPath, Option<QuoteEstimate>)>) -> Result<QuoteResult, SwapperError> {
+    outpriced.record(from, to, amount_in, outcomes.iter().map(|(path, quote)| (path.clone(), quote.map_or(0, |quote| quote.amount_out.saturating_to()))));
     outcomes
         .into_iter()
-        .filter_map(|(path, amount_out)| Some(QuoteResult { amount_out: amount_out?, path }))
-        .max_by_key(|quote| quote.amount_out)
+        .filter_map(|(path, quote)| Some(QuoteResult { path, quote: quote? }))
+        .max_by_key(|result| result.quote.amount_out)
         .ok_or(SwapperError::NoQuoteAvailable)
 }
 
@@ -78,9 +98,9 @@ pub(super) fn is_reverted(response: &JsonRpcErrorResponse) -> bool {
     response.error.message.starts_with(EXECUTION_REVERTED)
 }
 
-pub(super) fn path_outcomes<F>(paths: Vec<PoolPath>, results: &[JsonRpcResult<String>], decoder: &F) -> Vec<(PoolPath, Option<U256>)>
+pub(super) fn path_outcomes<F>(paths: Vec<PoolPath>, results: &[JsonRpcResult<String>], decoder: &F) -> Vec<(PoolPath, Option<QuoteEstimate>)>
 where
-    F: Fn(&JsonRpcResponse<String>) -> Result<U256, SwapperError>,
+    F: Fn(&JsonRpcResponse<String>) -> Result<QuoteEstimate, SwapperError>,
 {
     paths
         .into_iter()
@@ -128,7 +148,7 @@ mod tests {
         take(&mut *posts.lock().unwrap()).iter().sum()
     }
 
-    fn path_quote(fee_tier: FeeTier, data: u8) -> PathQuote {
+    fn path_quote(fee_tier: FeeTier, data: u8) -> (PoolPath, EthereumRpc) {
         let pairs = vec![TokenPair {
             token_in: TOKEN_IN,
             token_out: TOKEN_OUT,
@@ -143,11 +163,16 @@ mod tests {
         let (client, posts) = mock_quoter();
         let outpriced = OutpricedPaths::default();
         let paths = || vec![path_quote(FeeTier::Hundred, 3), path_quote(FeeTier::FiveHundred, 1), path_quote(FeeTier::ThreeThousand, 2)];
-        let decoder = |response: &JsonRpcResponse<String>| Ok(U256::from_str(&response.result).unwrap());
+        let decoder = |response: &JsonRpcResponse<String>| {
+            Ok(QuoteEstimate {
+                amount_out: U256::from_str(&response.result).unwrap(),
+                gas_estimate: None,
+            })
+        };
         let quote = |amount_in| get_best_quote(&client, &outpriced, (Chain::Ethereum, TOKEN_IN), (Chain::Ethereum, TOKEN_OUT), amount_in, paths(), decoder);
 
         let best = quote(100).await.unwrap();
-        assert_eq!((best.amount_out, best.path.pairs[0].fee_tier), (U256::from(1000), FeeTier::FiveHundred));
+        assert_eq!((best.quote.amount_out, best.path.pairs[0].fee_tier), (U256::from(1000), FeeTier::FiveHundred));
         assert_eq!(sent_calls(&posts), 3);
 
         assert_eq!(quote(100).await.unwrap(), best);
@@ -165,7 +190,10 @@ mod tests {
         };
         let quote = |fee_token_is_input| {
             let quote = QuoteResult {
-                amount_out: U256::from(2_000_000u64),
+                quote: QuoteEstimate {
+                    amount_out: U256::from(2_000_000u64),
+                    gas_estimate: None,
+                },
                 path: path_quote(FeeTier::FiveHundred, 1).0,
             }
             .into_quote(&request, ProviderType::new(SwapperProvider::UniswapV3), fee_token_is_input, U256::from(1));

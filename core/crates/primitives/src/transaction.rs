@@ -376,6 +376,14 @@ impl Transaction {
     }
 
     pub fn assets_addresses(&self) -> Vec<AssetAddress> {
+        if self.state.is_failed() {
+            let senders = self.addresses().into_iter().filter(|address| self.is_sent(address.clone())).collect::<Vec<_>>();
+            return self
+                .asset_ids()
+                .into_iter()
+                .flat_map(|asset_id| senders.iter().map(move |sender| AssetAddress::new(asset_id.clone(), sender.clone(), None)))
+                .collect();
+        }
         if let Some(metadata) = self.asset_transfers_metadata() {
             return metadata
                 .asset_transfers
@@ -572,6 +580,37 @@ mod tests {
             let addresses: HashSet<String> = transaction.assets_addresses().into_iter().map(|address| address.address).collect();
 
             assert_eq!(addresses, HashSet::from(["0xowner".to_string(), "0xcounterparty".to_string()]));
+        }
+    }
+
+    #[test]
+    fn test_failed_transaction_is_listed_only_by_the_sender() {
+        let transfer = |asset_id: AssetId, to: &str| TransactionAssetTransfer {
+            asset_id,
+            from: "0xfrom".to_string(),
+            to: to.to_string(),
+            value: BigUint::from(1u32),
+        };
+        let batch = Transaction::mock_with_asset_transfers(vec![transfer(Asset::mock_eth().id, "0xfirst"), transfer(Asset::mock_ethereum_usdc().id, "0xsecond")]);
+
+        let utxo = Transaction::mock_utxo(
+            vec![TransactionUtxoInput::new("0xfrom".to_string(), BigUint::from(2u32))],
+            vec![TransactionUtxoInput::new("0xto".to_string(), BigUint::from(1u32))],
+        );
+
+        let swap = Transaction {
+            from: "0xfrom".to_string(),
+            ..Transaction::mock_swap()
+        };
+
+        for transaction in [Transaction::mock(), swap, batch, utxo] {
+            for state in [TransactionState::Failed, TransactionState::Reverted] {
+                let failed = Transaction { state, ..transaction.clone() };
+                let listed = failed.assets_addresses().into_iter().map(|address| (address.asset_id, address.address)).collect::<HashSet<_>>();
+
+                assert_eq!(listed, transaction.asset_ids().into_iter().map(|asset_id| (asset_id, "0xfrom".to_string())).collect());
+                assert_eq!(failed.addresses(), transaction.addresses());
+            }
         }
     }
 

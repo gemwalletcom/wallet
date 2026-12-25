@@ -1,6 +1,5 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
-import Components
 import struct Gemstone.GemListWindow
 import GemstonePrimitives
 import Primitives
@@ -14,15 +13,31 @@ import TransactionsTestKit
 @MainActor
 struct TransactionsFilterSceneViewModelTests {
     @Test
-    func aChainSelectionReachesTheRequest() {
+    func aChainSelectionReachesTheRequestOnConfirm() {
         let model = TransactionsFilterSceneViewModel.mock()
 
-        let confirmed = model.onFinishChainsSelection(SelectionResult(items: [.bitcoin], isConfirmed: true))
+        model.onSelectChains([.bitcoin])
 
-        #expect(confirmed)
         #expect(model.networksModel.selectedItems == [.bitcoin])
+        #expect(model.draftState.isFiltered)
+        #expect(model.isAnyFilterSpecified == false)
+
+        model.onConfirm()
+
         #expect(model.query.request.base.filter?.chains == [.bitcoin])
         #expect(model.isAnyFilterSpecified)
+    }
+
+    @Test
+    func openingAgainDropsAnUnsavedSelection() {
+        let model = TransactionsFilterSceneViewModel.mock()
+
+        model.onSelectChains([.bitcoin])
+        model.onOpen()
+        model.onConfirm()
+
+        #expect(model.networksModel.selectedItems.isEmpty)
+        #expect(model.isAnyFilterSpecified == false)
     }
 
     @Test
@@ -33,21 +48,11 @@ struct TransactionsFilterSceneViewModelTests {
         model.onEndReached()
         #expect(model.query.request.base != firstPage())
 
-        _ = model.onFinishChainsSelection(SelectionResult(items: [.bitcoin], isConfirmed: true))
+        model.onSelectChains([.bitcoin])
+        model.onConfirm()
 
         #expect(model.query.request.base == firstPage())
         #expect(model.query.request.base.filter?.chains == [.bitcoin])
-    }
-
-    @Test
-    func doneAppliesTheSelectionWithoutConfirming() {
-        let model = TransactionsFilterSceneViewModel.mock()
-
-        let confirmed = model.onFinishChainsSelection(SelectionResult(items: [.ethereum], isConfirmed: false))
-
-        #expect(confirmed == false)
-        #expect(model.networksModel.selectedItems == [.ethereum])
-        #expect(model.query.request.base.filter?.chains == [.ethereum])
     }
 
     @Test
@@ -55,26 +60,29 @@ struct TransactionsFilterSceneViewModelTests {
         let model = TransactionsFilterSceneViewModel.mock()
         let unfiltered = model.query.request.base.filter?.transactionTypes
 
-        _ = model.onFinishTypesSelection(SelectionResult(items: [.transfers], isConfirmed: true))
+        model.onSelectTypes([.transfers])
+        model.onConfirm()
 
         #expect(model.typesModel.selectedItems == [.transfers])
         #expect(model.query.request.base.filter?.transactionTypes == [.transfer, .transferNFT])
         #expect(model.isAnyFilterSpecified)
 
-        model.onClear()
+        model.onClearDraft()
+        #expect(model.isAnyFilterSpecified)
 
+        model.onConfirm()
         #expect(model.query.request.base.filter?.transactionTypes == unfiltered)
         #expect(model.isAnyFilterSpecified == false)
     }
 
     @Test
-    func eachFilterSheetOpensOnItsOwn() {
+    func eachFilterOpensOnItsOwnPage() {
         let model = TransactionsFilterSceneViewModel.mock()
 
         model.onSelectChainsFilter()
-        #expect(model.isPresentingSheet == .chains)
+        #expect(model.isPresentingPage == .chains)
 
         model.onSelectTypesFilter()
-        #expect(model.isPresentingSheet == .types)
+        #expect(model.isPresentingPage == .types)
     }
 }

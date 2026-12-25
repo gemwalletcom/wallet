@@ -29,7 +29,7 @@ public struct PortfolioScene: View {
             .task(id: model.selectedType) { await model.loadIfNeeded() }
             .navigationTitle(model.navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarDismissItem(type: .close, placement: .cancellationAction)
+            .toolbarDismissItem()
             .toolbar {
                 if model.showSegmentedControl {
                     ToolbarItem(placement: .principal) {

@@ -5,12 +5,24 @@ use chain_traits::{
     ChainAccount, ChainAddressStatus, ChainBalances, ChainBlockTransactions, ChainPerpetual, ChainProvider, ChainSimulation, ChainStaking, ChainState, ChainToken, ChainTraits, ChainTransaction, ChainTransactionBroadcast,
     ChainTransactionLoad, ChainTransactionState, ChainTransactions, TransactionsRequest, TransactionsResult,
 };
-use primitives::{Asset, AssetBalance, Chain};
+use primitives::{AddressStatus, Asset, AssetBalance, Chain};
 
 pub(crate) struct StaticChainProvider {
     pub(crate) chain: Chain,
     pub(crate) tokens: Vec<Asset>,
     pub(crate) balances: Vec<AssetBalance>,
+    pub(crate) statuses: Vec<AddressStatus>,
+}
+
+impl StaticChainProvider {
+    pub(crate) fn mock() -> Self {
+        Self {
+            chain: Chain::Ethereum,
+            tokens: vec![],
+            balances: vec![],
+            statuses: vec![],
+        }
+    }
 }
 
 impl ChainProvider for StaticChainProvider {
@@ -80,7 +92,11 @@ impl ChainPerpetual for StaticChainProvider {}
 impl ChainTransactionLoad for StaticChainProvider {}
 
 #[async_trait]
-impl ChainAddressStatus for StaticChainProvider {}
+impl ChainAddressStatus for StaticChainProvider {
+    async fn get_address_status(&self, _address: String) -> Result<Vec<AddressStatus>, Box<dyn Error + Sync + Send>> {
+        Ok(self.statuses.clone())
+    }
+}
 
 #[async_trait]
 impl ChainSimulation for StaticChainProvider {}

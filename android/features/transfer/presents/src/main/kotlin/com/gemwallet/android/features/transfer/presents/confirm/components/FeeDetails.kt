@@ -65,9 +65,8 @@ import com.gemwallet.android.ui.theme.listItemIconSize
 import com.gemwallet.android.ui.theme.paddingDefault
 import com.gemwallet.android.ui.theme.paddingHalfSmall
 import com.gemwallet.android.ui.theme.paddingLarge
-import com.wallet.core.primitives.AssetId
-import com.wallet.core.primitives.FeePriority
 import com.wallet.core.primitives.FeeUnitType
+import uniffi.gemstone.FeePriority
 import uniffi.gemstone.GemAssetItemTrailing
 import uniffi.gemstone.GemConfirmFeeSelection
 import uniffi.gemstone.GemCustomFeeEstimate
@@ -77,12 +76,15 @@ import uniffi.gemstone.GemCustomFeeSession
 import uniffi.gemstone.GemFeeAsset
 import uniffi.gemstone.GemFeeRateKind
 import uniffi.gemstone.GemFeeRateRow
+import uniffi.gemstone.GemNetworkFeeChange
 import uniffi.gemstone.GemNetworkFeeScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FeeDetails(isVisible: Boolean, screen: GemNetworkFeeScreen?, onSelectPriority: (FeePriority) -> Unit, onSelectCustom: (GemConfirmFeeSelection) -> Unit, onSelectFeeAsset: (AssetId) -> Unit, onCancel: () -> Unit) {
+fun FeeDetails(isVisible: Boolean, screen: GemNetworkFeeScreen?, onConfirm: (GemNetworkFeeChange) -> Unit, onCancel: () -> Unit) {
     screen ?: return
+    var change by remember(isVisible) { mutableStateOf(GemNetworkFeeChange()) }
+    val screen = remember(screen, change) { screen.withChange(change) }
 
     // The custom fee being typed lives in composition, so the sheet reopens on Details rather than on an emptied custom page.
     var page by remember(isVisible) { mutableStateOf(FeeDetailsPage.Details) }
@@ -91,7 +93,7 @@ fun FeeDetails(isVisible: Boolean, screen: GemNetworkFeeScreen?, onSelectPriorit
     val navigateToDetails: () -> Unit = { page = FeeDetailsPage.Details }
     val confirmCustomFee: () -> Unit = {
         estimate?.selection?.let {
-            onSelectCustom(it)
+            onConfirm(GemNetworkFeeChange(selection = it))
             onCancel()
         }
     }
@@ -102,11 +104,13 @@ fun FeeDetails(isVisible: Boolean, screen: GemNetworkFeeScreen?, onSelectPriorit
         FeeDetailsPage.FeeAssets,
         -> navigateToDetails
     }
-    val onConfirm: (() -> Unit)? = when (page) {
-        FeeDetailsPage.Details,
-        FeeDetailsPage.FeeAssets,
-        -> null
-
+    val confirmChange: () -> Unit = {
+        onConfirm(change)
+        onCancel()
+    }
+    val confirmPage: (() -> Unit)? = when (page) {
+        FeeDetailsPage.Details -> confirmChange.takeIf { screen.feeAsset != null || screen.rates?.showsOptions == true }
+        FeeDetailsPage.FeeAssets -> null
         FeeDetailsPage.CustomFee -> confirmCustomFee
     }
 
@@ -122,7 +126,7 @@ fun FeeDetails(isVisible: Boolean, screen: GemNetworkFeeScreen?, onSelectPriorit
             },
         ),
         onBack = onBack,
-        onConfirm = onConfirm,
+        onConfirm = confirmPage,
         isConfirmEnabled = page != FeeDetailsPage.CustomFee || estimate?.selection != null,
     ) {
         when (page) {
@@ -132,10 +136,7 @@ fun FeeDetails(isVisible: Boolean, screen: GemNetworkFeeScreen?, onSelectPriorit
                 feeRateRows = screen.rates?.rows.orEmpty(),
                 showsOptions = screen.rates?.showsOptions == true,
                 feeAsset = screen.feeAsset,
-                onSelectPriority = {
-                    onSelectPriority(it)
-                    onCancel()
-                },
+                onSelectPriority = { change = change.copy(selection = GemConfirmFeeSelection.Priority(it)) },
                 onCustom = { page = FeeDetailsPage.CustomFee },
                 onFeeAssets = { page = FeeDetailsPage.FeeAssets },
             )
@@ -155,8 +156,8 @@ fun FeeDetails(isVisible: Boolean, screen: GemNetworkFeeScreen?, onSelectPriorit
                 assets = screen.feeAssets,
                 selectedAssetId = screen.feeAsset?.asset?.id,
                 onSelect = {
-                    onSelectFeeAsset(it)
-                    onCancel()
+                    change = change.copy(feeAssetId = it)
+                    navigateToDetails()
                 },
             )
         }
@@ -181,6 +182,7 @@ private fun FeeRates(
                 FeeAssetRow(
                     feeAsset = feeAsset,
                     isSelected = false,
+                    isShowChevron = true,
                     listPosition = ListPosition.Single,
                     onClick = onFeeAssets,
                 )
@@ -193,7 +195,7 @@ private fun FeeRates(
                     position = position,
                     onClick = {
                         when (val kind = row.kind) {
-                            is GemFeeRateKind.Priority -> onSelectPriority(kind.priority.toPrimitives())
+                            is GemFeeRateKind.Priority -> onSelectPriority(kind.priority)
                             GemFeeRateKind.Custom -> onCustom()
                         }
                     },
@@ -218,21 +220,22 @@ private fun FeeRates(
 }
 
 @Composable
-private fun FeeAssets(assets: List<GemFeeAsset>, selectedAssetId: String?, onSelect: (AssetId) -> Unit) {
+private fun FeeAssets(assets: List<GemFeeAsset>, selectedAssetId: String?, onSelect: (String) -> Unit) {
     LazyColumn {
         itemsIndexed(assets) { index, feeAsset ->
             FeeAssetRow(
                 feeAsset = feeAsset,
                 isSelected = feeAsset.asset.id == selectedAssetId,
+                isShowChevron = false,
                 listPosition = ListPosition.getPosition(index, assets.size),
-                onClick = { onSelect(AssetId(feeAsset.asset.id)) },
+                onClick = { onSelect(feeAsset.asset.id) },
             )
         }
     }
 }
 
 @Composable
-private fun FeeAssetRow(feeAsset: GemFeeAsset, isSelected: Boolean, listPosition: ListPosition, onClick: () -> Unit) {
+private fun FeeAssetRow(feeAsset: GemFeeAsset, isSelected: Boolean, isShowChevron: Boolean, listPosition: ListPosition, onClick: () -> Unit) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         listPosition = listPosition,
@@ -249,7 +252,7 @@ private fun FeeAssetRow(feeAsset: GemFeeAsset, isSelected: Boolean, listPosition
         },
         title = { ListItemTitleText(feeAsset.row.title, { Badge(text = feeAsset.row.titleExtra) }) },
         trailing = {
-            DataBadgeChevron {
+            DataBadgeChevron(isShowChevron = isShowChevron) {
                 (feeAsset.row.trailing as? GemAssetItemTrailing.Value)?.let { getBalanceInfo(it.value, it.extra).invoke() }
             }
         },
@@ -316,7 +319,7 @@ private fun FeeRow(row: GemFeeRateRow, position: ListPosition, onClick: () -> Un
             ListItemTitleText(row.title.text(context))
         },
         trailing = {
-            DataBadgeChevron(isShowChevron = true) {
+            DataBadgeChevron(isShowChevron = row.kind == GemFeeRateKind.Custom) {
                 Column(horizontalAlignment = Alignment.End) {
                     row.value?.let { ListItemTitleText(it.string(context)) }
                     row.amount?.fiat?.let { ListItemSupportText(it.text()) }

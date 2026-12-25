@@ -1,8 +1,8 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
 import Components
-import enum Gemstone.GemConfirmFeeSelection
 import struct Gemstone.GemFeeRateRow
+import struct Gemstone.GemNetworkFeeChange
 import struct Gemstone.GemNetworkFeeScreen
 import GemstonePrimitives
 import Localization
@@ -12,17 +12,18 @@ import SwiftUI
 
 public struct NetworkFeeSceneViewModel {
     private let screen: GemNetworkFeeScreen?
-    private let onSelect: (@MainActor (GemConfirmFeeSelection) -> Void)?
-    private let onSelectFeeAsset: (@MainActor (AssetId) -> Void)?
+    private let onConfirm: (@MainActor (GemNetworkFeeChange) -> Void)?
 
     public init(
         screen: GemNetworkFeeScreen?,
-        onSelect: (@MainActor (GemConfirmFeeSelection) -> Void)? = nil,
-        onSelectFeeAsset: (@MainActor (AssetId) -> Void)? = nil,
+        onConfirm: (@MainActor (GemNetworkFeeChange) -> Void)? = nil,
     ) {
         self.screen = screen
-        self.onSelect = onSelect
-        self.onSelectFeeAsset = onSelectFeeAsset
+        self.onConfirm = onConfirm
+    }
+
+    func with(change: GemNetworkFeeChange) -> NetworkFeeSceneViewModel {
+        NetworkFeeSceneViewModel(screen: screen?.withChange(change: change), onConfirm: onConfirm)
     }
 
     // MARK: - Network Fee
@@ -44,7 +45,11 @@ public struct NetworkFeeSceneViewModel {
     }
 
     var showFeeAssets: Bool {
-        onSelectFeeAsset != nil && screen?.feeAsset != nil
+        onConfirm != nil && screen?.feeAsset != nil
+    }
+
+    var showConfirm: Bool {
+        onConfirm != nil && (showFeeRates || showFeeAssets)
     }
 
     var selectedFeeAssetItem: FeeAssetItem? {
@@ -55,6 +60,7 @@ public struct NetworkFeeSceneViewModel {
         SelectableListViewModel(
             title: Localized.Assets.selectAsset,
             state: .data(.plain((screen?.feeAssets ?? []).map { $0.feeAssetItem.selected($0.asset.id == screen?.feeAsset?.asset.id) })),
+            selectionType: .badge,
         )
     }
 
@@ -79,17 +85,12 @@ public struct NetworkFeeSceneViewModel {
     @MainActor
     func customFeeModel() -> NetworkFeeCustomViewModel? {
         screen?.custom.map { session in
-            NetworkFeeCustomViewModel(session: session, onSelect: { onSelect?($0) })
+            NetworkFeeCustomViewModel(session: session, onSelect: { confirm(GemNetworkFeeChange(selection: $0)) })
         }
     }
 
     @MainActor
-    public func select(_ selection: GemConfirmFeeSelection) {
-        onSelect?(selection)
-    }
-
-    @MainActor
-    func selectFeeAsset(_ item: FeeAssetItem) {
-        onSelectFeeAsset?(item.id)
+    func confirm(_ change: GemNetworkFeeChange) {
+        onConfirm?(change)
     }
 }

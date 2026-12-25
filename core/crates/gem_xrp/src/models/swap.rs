@@ -1,5 +1,5 @@
 use num_bigint::BigUint;
-use primitives::{AssetId, TransactionInputType, TransactionSwapReferralFee, swap::SwapQuoteDataType};
+use primitives::{AssetId, TransactionInputType, TransactionSwapReferralFee};
 use serde::{Deserialize, Serialize};
 use serde_serializers::{deserialize_biguint_from_str, serialize_biguint};
 
@@ -34,10 +34,7 @@ impl XrpSwap {
         let Ok(swap_data) = input_type.get_swap_data() else {
             return Ok(None);
         };
-        match swap_data.data.data_type {
-            SwapQuoteDataType::Contract => serde_json::from_str(&swap_data.data.data).map(Some),
-            SwapQuoteDataType::Transfer => Ok(None),
-        }
+        serde_json::from_str(&swap_data.data.data).map(Some)
     }
 
     pub fn is_batch_input(input_type: &TransactionInputType) -> Result<bool, serde_json::Error> {

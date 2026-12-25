@@ -168,13 +168,13 @@ impl GemGateway {
         self.with_provider(chain, |provider| async move { provider.transaction_broadcast(data, options).await }).await
     }
     pub async fn get_fee_rates(&self, chain: Chain, input: TransactionInputType) -> Result<Vec<FeeRate>, GatewayError> {
-        self.with_provider(chain, |provider| async move { provider.get_transaction_fee_rates(input).await }).await
+        self.with_provider(chain, |provider| async move { provider.get_transaction_fee_rates(input.swap_deposit_as_transfer()).await }).await
     }
     pub async fn get_transaction_preload(&self, chain: Chain, input: TransactionPreloadInput) -> Result<TransactionLoadMetadata, GatewayError> {
-        self.with_provider(chain, |provider| async move { provider.get_transaction_preload(input).await }).await
+        self.with_provider(chain, |provider| async move { provider.get_transaction_preload(input.swap_deposit_as_transfer()).await }).await
     }
     pub async fn get_transaction_load(&self, chain: Chain, input: TransactionLoadInput) -> Result<TransactionLoadData, GatewayError> {
-        self.with_provider(chain, |chain_provider| async move { chain_provider.get_transaction_load(input).await }).await
+        self.with_provider(chain, |chain_provider| async move { chain_provider.get_transaction_load(input.swap_deposit_as_transfer()).await }).await
     }
     pub async fn get_token_data(&self, chain: Chain, token_id: String) -> Result<Asset, GatewayError> {
         self.with_provider(chain, |provider| async move { provider.get_token_data(token_id).await }).await

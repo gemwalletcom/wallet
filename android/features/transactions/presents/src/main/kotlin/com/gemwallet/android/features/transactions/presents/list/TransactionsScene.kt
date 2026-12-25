@@ -117,10 +117,10 @@ internal fun TransactionsScene(
     TransactionsFilter(
         isVisible = showFilters,
         filter = filter,
-        view = filterView,
+        onConfirm = {
+            onAction(TransactionsAction.Filter(it))
+            showFilters = false
+        },
         onDismissRequest = { showFilters = false },
-        onSelectChainsFilter = { onAction(TransactionsAction.SelectChainsFilter(it)) },
-        onSelectTypesFilter = { onAction(TransactionsAction.SelectTypesFilter(it)) },
-        onClear = { onAction(TransactionsAction.ClearFilters) },
     )
 }

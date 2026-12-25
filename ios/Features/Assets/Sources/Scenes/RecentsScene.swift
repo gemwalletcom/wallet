@@ -53,12 +53,9 @@ struct RecentsScene: View {
             .navigationTitle(model.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbarContent {
-                ToolbarDismissItem(type: .close, placement: .topBarLeading)
+                ToolbarDismissItem()
                 if state.sections.showsClear {
-                    ToolbarItemView(placement: .topBarTrailing) {
-                        Button(model.clearTitle, action: model.onSelectClear)
-                            .bold()
-                    }
+                    ToolbarClearItem(title: model.clearTitle, action: model.onSelectClear)
                 }
             }
         }

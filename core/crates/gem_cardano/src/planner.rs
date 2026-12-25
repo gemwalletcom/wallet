@@ -23,9 +23,7 @@ pub(crate) struct TransactionPlan {
 pub(crate) fn plan_transfer(input: &TransactionLoadInput) -> Result<TransactionPlan, SignerError> {
     match &input.input_type {
         TransactionInputType::Transfer { asset } | TransactionInputType::Withdrawal { asset } if asset.id.chain == Chain::Cardano && asset.id.is_native() => {}
-        TransactionInputType::Swap { from_asset: asset, .. } if asset.id.chain == Chain::Cardano && asset.id.is_native() => {}
         TransactionInputType::Transfer { .. } | TransactionInputType::Withdrawal { .. } => return SignerError::invalid_input_err("unsupported Cardano token transfer"),
-        TransactionInputType::Swap { .. } => return SignerError::invalid_input_err("unsupported Cardano token swap"),
         _ => return SignerError::invalid_input_err("unsupported Cardano transaction type"),
     }
 
@@ -68,7 +66,7 @@ pub(crate) fn transfer_fee(input: &TransactionLoadInput) -> Result<u64, SignerEr
 }
 
 pub(crate) fn transaction_from_plan(input: &TransactionLoadInput, plan: &TransactionPlan) -> Result<Transaction, SignerError> {
-    let destination = ShelleyAddress::parse(transaction_destination_address(input))?;
+    let destination = ShelleyAddress::parse(&input.destination_address)?;
     let expiration_block_number = input.metadata.get_block_number()? + CARDANO_EXPIRATION_BLOCK_OFFSET;
     let mut outputs = vec![TransactionOutput {
         address: destination.as_bytes().to_vec(),
@@ -88,19 +86,8 @@ pub(crate) fn transaction_from_plan(input: &TransactionLoadInput, plan: &Transac
         outputs,
         fee: plan.fee,
         expiration_block_number,
-        memo: transaction_memo(input),
+        memo: input.get_memo().map(str::to_string),
     })
-}
-
-fn transaction_destination_address(input: &TransactionLoadInput) -> &str {
-    match &input.input_type {
-        TransactionInputType::Swap { swap_data, .. } => &swap_data.data.to,
-        _ => &input.destination_address,
-    }
-}
-
-fn transaction_memo(input: &TransactionLoadInput) -> Option<String> {
-    input.get_memo().map(ToOwned::to_owned).or_else(|| input.input_type.get_swap_data().ok().and_then(|swap_data| swap_data.data.memo.clone()))
 }
 
 fn utxos_from_metadata(metadata: &TransactionLoadMetadata, sender_address: &str) -> Result<Vec<UTXO>, SignerError> {
@@ -191,7 +178,7 @@ fn sum_amounts(utxos: &[UTXO]) -> Result<u64, SignerError> {
 #[cfg(test)]
 mod tests {
     use num_bigint::{BigInt, BigUint};
-    use primitives::{Asset, AssetType, Chain, SwapProvider, TransactionInputType, TransactionLoadMetadata, TransferAmountError, TransferAmountInput, swap::SwapData};
+    use primitives::{Asset, AssetType, Chain, TransactionInputType, TransactionLoadMetadata, TransferAmountError, TransferAmountInput};
 
     use super::*;
 
@@ -304,16 +291,11 @@ mod tests {
     }
 
     #[test]
-    fn test_plan_transfer_accepts_native_swap() {
-        let mut input = TransactionLoadInput::mock_cardano(OWN_ADDRESS_1, "2000000");
-        let mut swap_data = SwapData::mock_transfer(SwapProvider::Mayachain, "2000000", "1000000000000000", TO_ADDRESS);
-        swap_data.data.memo = Some("=:e:0x1234567890abcdef:0/1/0:g1:50".to_string());
-        input.input_type = TransactionInputType::Swap {
-            from_asset: Asset::from_chain(Chain::Cardano),
-            to_asset: Asset::from_chain(Chain::Ethereum),
-            swap_data,
+    fn test_plan_transfer_pays_for_its_memo() {
+        let input = TransactionLoadInput {
+            memo: Some("=:e:0x1234567890abcdef:0/1/0:g1:50".to_string()),
+            ..TransactionLoadInput::mock_cardano(OWN_ADDRESS_1, "2000000")
         };
-        input.destination_address = "0x1234567890abcdef".to_string();
 
         let plan = plan_transfer(&input).unwrap();
         let transaction = transaction_from_plan(&input, &plan).unwrap();
@@ -347,14 +329,6 @@ mod tests {
             asset: Asset::mock_with_params(Chain::Cardano, Some("policy.asset".to_string()), "Cardano Token".to_string(), "TOKEN".to_string(), 0, AssetType::TOKEN),
         };
         assert_eq!(plan_transfer(&input).err().unwrap().to_string(), "Invalid input: unsupported Cardano token transfer");
-
-        input = TransactionLoadInput::mock_cardano(OWN_ADDRESS_1, "1");
-        input.input_type = TransactionInputType::Swap {
-            from_asset: Asset::mock_with_params(Chain::Cardano, Some("policy.asset".to_string()), "Cardano Token".to_string(), "TOKEN".to_string(), 0, AssetType::TOKEN),
-            to_asset: Asset::from_chain(Chain::Ethereum),
-            swap_data: SwapData::mock_transfer(SwapProvider::Mayachain, "1", "1", TO_ADDRESS),
-        };
-        assert_eq!(plan_transfer(&input).err().unwrap().to_string(), "Invalid input: unsupported Cardano token swap");
 
         input = TransactionLoadInput::mock_cardano(OWN_ADDRESS_1, "1");
         input.metadata = TransactionLoadMetadata::Cardano {

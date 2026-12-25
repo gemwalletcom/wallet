@@ -113,7 +113,8 @@ fun ReceiveScreen(assetId: AssetId, closeIcon: Boolean = false, onCancel: () -> 
         ReceiveNetworkSelector(
             isVisible = isShowingNetworkSelector,
             networks = networks.networks,
-            onSelect = viewModel::selectAsset,
+            selectedAssetId = info.asset.id,
+            onConfirm = viewModel::selectAsset,
             onDismiss = { isShowingNetworkSelector = false },
         )
     } else {

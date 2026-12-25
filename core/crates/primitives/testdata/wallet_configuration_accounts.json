@@ -1,0 +1,27 @@
+{
+  "accounts": [
+    {
+      "chain": "polygon",
+      "address": "address",
+      "statuses": [
+        "smartAccount7702",
+        "futureStatus",
+        {
+          "futureStatusWithDetails": {
+            "value": "1"
+          }
+        }
+      ]
+    },
+    {
+      "chain": "tron",
+      "address": "address",
+      "statuses": []
+    },
+    {
+      "chain": "futurechain",
+      "address": "address",
+      "statuses": []
+    }
+  ]
+}

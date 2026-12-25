@@ -24,6 +24,8 @@ import com.gemwallet.android.testkit.mockPrice
 import com.gemwallet.android.testkit.mockSession
 import com.gemwallet.android.testkit.mockSwapData
 import com.gemwallet.android.testkit.mockSwapQuote
+import com.gemwallet.android.testkit.mockSwapperProviderData
+import com.gemwallet.android.testkit.mockSwapperProviderType
 import com.gemwallet.android.testkit.mockSwapperQuote
 import com.gemwallet.android.testkit.mockSwapperQuoteAsset
 import com.gemwallet.android.testkit.mockSwapperQuoteRequest
@@ -239,14 +241,33 @@ class SwapViewModelTest {
     }
 
     @Test
-    fun `a typed slippage is saved when the sheet closes`() = runTest(testDispatcher) {
+    fun `a picked provider quotes the swap only once the details are confirmed`() = runTest(testDispatcher) {
+        val viewModel = createViewModel(swapSavedState())
+        advanceUntilIdle()
+        answerQuote(viewModel, listOf(swapperQuote(), swapperQuote(toValue = BigInteger("2400000"), provider = SwapProvider.JUPITER)))
+        awaitCondition { viewModel.viewState.value.quote != null }
+
+        viewModel.selectProvider(SwapProvider.JUPITER)
+        awaitCondition { viewModel.detailsState.value.quote?.data?.provider?.id == SwapProvider.JUPITER }
+        assertEquals(SwapProvider.UNISWAP_V3, viewModel.shownQuote().data.provider.id)
+
+        viewModel.closeDetails()
+        awaitCondition { viewModel.detailsState.value.quote?.data?.provider?.id == SwapProvider.UNISWAP_V3 }
+
+        viewModel.selectProvider(SwapProvider.JUPITER)
+        viewModel.confirmDetails()
+        awaitCondition { viewModel.viewState.value.quote?.data?.provider?.id == SwapProvider.JUPITER }
+    }
+
+    @Test
+    fun `a typed slippage is saved when the sheet is confirmed`() = runTest(testDispatcher) {
         val viewModel = createViewModel(swapSavedState())
         advanceUntilIdle()
 
         viewModel.openSlippage()
         viewModel.onSlippageAuto(false)
         viewModel.onSlippageInput("2")
-        viewModel.closeSlippage()
+        viewModel.confirmSlippage()
         advanceUntilIdle()
 
         coVerify { swapQuoteService.setSlippageBps(200u) }
@@ -262,11 +283,27 @@ class SwapViewModelTest {
         viewModel.openSlippage()
         viewModel.onSlippageAuto(false)
         viewModel.onSlippageInput("25")
+        viewModel.confirmSlippage()
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { swapQuoteService.setSlippageBps(any()) }
+        assertNull(viewModel.selectedSlippage.value)
+    }
+
+    @Test
+    fun `closing the slippage sheet drops what was typed`() = runTest(testDispatcher) {
+        val viewModel = createViewModel(swapSavedState())
+        advanceUntilIdle()
+
+        viewModel.openSlippage()
+        viewModel.onSlippageAuto(false)
+        viewModel.onSlippageInput("2")
         viewModel.closeSlippage()
         advanceUntilIdle()
 
         coVerify(exactly = 0) { swapQuoteService.setSlippageBps(any()) }
         assertNull(viewModel.selectedSlippage.value)
+        assertNull(viewModel.slippage.value)
     }
 
     @Test
@@ -833,16 +870,17 @@ class SwapViewModelTest {
         assertEquals("0.000000001", viewModel.payValue.text.toString())
     }
 
-    private fun answerQuote(viewModel: SwapViewModel) {
+    private fun answerQuote(viewModel: SwapViewModel, quotes: List<SwapperQuote> = listOf(swapperQuote())) {
         viewModel.setRefreshEnabled(true)
         requestQuote(viewModel, "1")
-        quoteAnswers.trySend(Result.success(listOf(swapperQuote())))
+        quoteAnswers.trySend(Result.success(quotes))
         testDispatcher.scheduler.runCurrent()
     }
 
-    private fun swapperQuote(toValue: BigInteger = BigInteger("2500000")) = mockSwapperQuote(
+    private fun swapperQuote(toValue: BigInteger = BigInteger("2500000"), provider: SwapProvider = SwapProvider.UNISWAP_V3) = mockSwapperQuote(
         fromValue = BigInteger("1000000000"),
         toValue = toValue,
+        data = mockSwapperProviderData(provider = mockSwapperProviderType(id = provider)),
         request = mockSwapperQuoteRequest(toAsset = mockSwapperQuoteAsset(decimals = 6u)),
     )
 
@@ -872,7 +910,7 @@ class SwapViewModelTest {
                 inputType = TransactionInputType.Swap(
                     fromAsset = solAsset.toGem(),
                     toAsset = usdcAsset.toGem(),
-                    swapData = mockSwapData(quote = mockSwapQuote(fromValue = quote.fromValue, toValue = quote.toValue, useMaxAmount = quote.request.options.useMaxAmount)),
+                    swapData = mockSwapData(quote = mockSwapQuote(fromValue = quote.fromValue, toValue = quote.toValue)),
                 ),
                 recipient = mockGemRecipient(address = solInfo.account.address),
                 value = quote.fromValue,

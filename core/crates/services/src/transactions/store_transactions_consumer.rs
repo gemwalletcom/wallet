@@ -7,7 +7,9 @@ use cacher::{CacherClient, NftAssetIdsCacher};
 use futures::{StreamExt, TryStreamExt, stream};
 use gem_tracing::info_with_fields;
 use nft::NFTChain;
-use primitives::{AssetAddress, AssetIdVecExt, AssetPriceMetadata, Chain, DeviceSubscription, NFTAssetId, Transaction, TransactionId, TransactionState, TransactionType};
+use number_formatter::BigNumberFormatter;
+use primitives::known_assets::HYPERCORE_PERPETUAL_USDC;
+use primitives::{AssetAddress, AssetIdVecExt, AssetPriceMetadata, Chain, DateTime, DeviceSubscription, NFTAssetId, Transaction, TransactionId, TransactionState, TransactionType};
 use storage::AssetFilter;
 use streamer::{AssetId, NotificationsPayload, QueueName, StreamProducerQueue, TransactionNotificationType, TransactionsPayload, WalletStreamEvent, WalletStreamPayload, consumer::MessageConsumer};
 use swapper::SwapperProvider;
@@ -335,9 +337,41 @@ impl StoreTransactionsConsumer {
         let inserted_transaction_ids = self.repository.set_transactions(transactions.clone(), batch_size).await?;
         for transaction in transactions.iter().filter(|transaction| inserted_transaction_ids.contains(&transaction.id)) {
             self.metrics.record_stored(transaction);
+            log_stored(transaction);
         }
         Ok(inserted_transaction_ids)
     }
+}
+
+fn log_stored(transaction: &Transaction) {
+    let chain = transaction.id.chain;
+    let hash = transaction.id.hash.as_str();
+    let age = DateTime::now() - transaction.created_at;
+    info_with_fields!(
+        "transaction stored",
+        chain = chain.as_ref(),
+        hash = hash,
+        state = transaction.state.as_ref(),
+        transaction_type = transaction.transaction_type.as_ref(),
+        age_secs = age.as_secs()
+    );
+    let Some(metadata) = transaction.perpetual_metadata() else {
+        return;
+    };
+    let decimals = HYPERCORE_PERPETUAL_USDC.decimals;
+    info_with_fields!(
+        "perpetual stored",
+        chain = chain.as_ref(),
+        hash = hash,
+        transaction_type = transaction.transaction_type.as_ref(),
+        market = transaction.asset_id.token_components().and_then(|(_, market, _)| market).unwrap_or_default(),
+        direction = metadata.direction.as_ref(),
+        size_usd = BigNumberFormatter::value_as_f64(&transaction.value, decimals).unwrap_or_default(),
+        pnl_usd = metadata.pnl,
+        referral_fee_usd = metadata.referral_fee.and_then(|fee| BigNumberFormatter::value_as_f64(&fee.value, decimals).ok()).unwrap_or_default(),
+        is_liquidation = metadata.is_liquidation.unwrap_or_default(),
+        age_secs = age.as_secs()
+    );
 }
 
 fn in_transit_deposit_ids(transactions: &[Transaction], deposit_addresses: &DepositAddressMap) -> BTreeMap<SwapperProvider, Vec<String>> {
@@ -553,6 +587,10 @@ mod tests {
             Transaction::mock(),
             Transaction::mock_with_params(Asset::mock_eth().id, TransactionType::TokenApproval, BigUint::from(1u32)),
             Transaction::mock_with_params(Asset::mock_eth().id, TransactionType::Swap, BigUint::from(1u32)),
+            Transaction {
+                state: TransactionState::Reverted,
+                ..Transaction::mock_with_params(Asset::mock_eth().id, TransactionType::TransferNFT, BigUint::from(1u32))
+            },
         ];
 
         let subscribed = StoreTransactionsConsumer::subscribed_transactions(&config, &subscriptions, &transactions, &assets);
@@ -563,6 +601,7 @@ mod tests {
                 ("0xfrom", TransactionType::Transfer),
                 ("0xfrom", TransactionType::TokenApproval),
                 ("0xfrom", TransactionType::Swap),
+                ("0xfrom", TransactionType::TransferNFT),
                 ("0xto", TransactionType::Transfer),
                 ("0xto", TransactionType::Swap),
             ]
