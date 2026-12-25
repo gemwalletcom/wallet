@@ -14,6 +14,7 @@
         {
           "FunctionCall": {
             "method_name": "ft_transfer",
+            "args": "eyJyZWNlaXZlcl9pZCI6ImJiOTBmN2NkM2Y2MTE0NjZkNGU4YWFlZTU1NTQxZDVkYTY4ODFlMDFhNDE1NWJjYTQ5MDQxYzFkNjkyYjRmZjgiLCJhbW91bnQiOiI5OTUwMDAyNiJ9",
             "deposit": "1"
           }
         }

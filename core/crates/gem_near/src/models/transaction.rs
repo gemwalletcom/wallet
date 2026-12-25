@@ -77,6 +77,7 @@ pub struct TransferAction {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FunctionCallAction {
     pub method_name: String,
+    pub args: String,
     pub deposit: String,
 }
 

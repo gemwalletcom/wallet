@@ -1,6 +1,8 @@
 [bindings.kotlin]
 cdylib_name = "gemstone"
 generate_immutable_records = true
+# java.lang.ref.Cleaner needs Android 13, and the app supports Android 9.
+java_8_compatible = true
 
 [bindings.swift]
 ffi_module_name = "GemstoneFFI"
