@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use primitives::{Asset, AssetId, Chain, ChartPeriod, Perpetual, PerpetualPosition};
+use primitives::{Asset, AssetId, Chain, ChartPeriod, Perpetual, PerpetualPosition, WalletId};
 
 use super::candles::{GemCandleRequest, GemCandleResult};
 use super::model::{GemPerpetualDetails, GemPerpetualPositionKind, GemPerpetualRefreshFailure, GemPerpetualRefreshStep};
@@ -43,8 +43,8 @@ impl GemPerpetualDetailsService {
         self.perpetuals.unavailable_topic()
     }
 
-    pub fn details(&self, perpetual: Perpetual, asset: Asset, positions: Vec<PerpetualPosition>, associated_assets: Vec<Asset>) -> GemPerpetualDetails {
-        rules::details(&perpetual, &asset, positions, associated_assets)
+    pub fn details(&self, wallet_id: WalletId, perpetual: Perpetual, asset: Asset, positions: Vec<PerpetualPosition>, associated_assets: Vec<Asset>) -> GemPerpetualDetails {
+        rules::details(&perpetual, &asset, positions, associated_assets, self.perpetuals.allows_actions(wallet_id))
     }
 
     pub fn position_request(&self, perpetual: Perpetual, asset: Asset, position: Option<PerpetualPosition>, kind: GemPerpetualPositionKind, format: GemNumberFormat) -> Result<GemAmountRequest, GemServiceError> {
@@ -127,10 +127,38 @@ impl GemPerpetualDetailsService {
 mod tests {
     use futures::executor::block_on;
     use gem_hypercore::models::metadata::perpetual_asset_id;
-    use primitives::Chain;
+    use primitives::perpetual::PerpetualBalance;
+    use primitives::{AccountStatuses, AddressStatus, Chain, Wallet};
 
     use super::super::testkit::PerpetualTestkit;
     use super::*;
+    use crate::services::assets::model::GemHeaderActions;
+
+    #[test]
+    fn test_an_account_its_own_key_cannot_sign_for_allows_no_actions() {
+        for (chain, status, allows_actions) in [
+            (Chain::HyperCore, AddressStatus::ExternallyControlled, false),
+            (Chain::HyperCore, AddressStatus::SmartAccount7702, true),
+            (Chain::Tron, AddressStatus::ExternallyControlled, true),
+        ] {
+            let testkit = PerpetualTestkit::new();
+            let wallet = Wallet::mock();
+            testkit.wallet_preferences.set_account_statuses(wallet.id.clone(), &[AccountStatuses::mock(chain, vec![status])]).unwrap();
+            let service = testkit.details_service().service;
+
+            let balance = PerpetualBalance {
+                available: 50.0,
+                reserved: 0.0,
+                withdrawable: 50.0,
+            };
+            let Some(GemHeaderActions::Buttons { buttons }) = service.perpetuals.balance_header(wallet.clone(), Some(balance)).actions else {
+                panic!("a wallet that signs shows the buttons")
+            };
+
+            assert_eq!(buttons.iter().map(|button| button.is_enabled).collect::<Vec<_>>(), vec![allows_actions; 2], "{chain:?} {status:?}");
+            assert_eq!(service.details(wallet.id, Perpetual::mock(), Asset::mock(), vec![], vec![]).allows_actions, allows_actions, "{chain:?} {status:?}");
+        }
+    }
 
     #[test]
     fn test_every_refresh_asks_for_the_transactions_of_the_asset_it_names() {

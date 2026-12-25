@@ -21,6 +21,8 @@ import com.gemwallet.android.ui.components.swap.SwapDetailsBottomSheet
 import com.gemwallet.android.ui.theme.WalletTheme
 import com.wallet.core.primitives.Currency
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,6 +73,7 @@ class SwapDetailsBottomSheetTest {
     @Test
     fun detailsShowTheChosenProviderAndPickingAnotherKeepsDetailsOpen() {
         var selected: SwapProvider? = null
+        var isConfirmed = false
         val providers = listOf(
             mockGemProviderRow(kind = GemProviderKind.Swap(SwapProvider.UNISWAP_V3), name = "Uniswap", isSelected = true),
             mockGemProviderRow(kind = GemProviderKind.Swap(SwapProvider.JUPITER), name = "Jupiter"),
@@ -84,17 +87,23 @@ class SwapDetailsBottomSheetTest {
                     providers = providers,
                     isProviderSelectable = true,
                     onProviderSelect = { selected = it },
+                    onConfirm = { isConfirmed = true },
                 )
             }
         }
         composeRule.onNodeWithText("Jupiter").assertDoesNotExist()
 
         composeRule.onNodeWithText("Uniswap").performClick()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.common_done)).assertDoesNotExist()
         composeRule.onNodeWithText("Jupiter").performClick()
 
         assertEquals(SwapProvider.JUPITER, selected)
+        assertFalse(isConfirmed)
         composeRule.onNodeWithText("Jupiter").assertDoesNotExist()
         composeRule.onNodeWithText(context.getString(R.string.common_details)).assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.common_done)).performClick()
+        assertTrue(isConfirmed)
     }
 
     @Test

@@ -20,6 +20,7 @@ public struct SwapDetailsView: View {
     private let pendingProviders: [GemProviderLoadingRow]
     private let allowSelectProvider: Bool
     private let onSelectProvider: ((SwapProvider) -> Void)?
+    private let onConfirm: (() -> Void)?
 
     @State private var isPresentingProviderSelection = false
     @State private var infoSheet: GemInfoSheet?
@@ -30,12 +31,14 @@ public struct SwapDetailsView: View {
         pendingProviders: [GemProviderLoadingRow] = [],
         allowSelectProvider: Bool = false,
         onSelectProvider: ((SwapProvider) -> Void)? = nil,
+        onConfirm: (() -> Void)? = nil,
     ) {
         self.details = details
         self.providers = providers
         self.pendingProviders = pendingProviders
         self.allowSelectProvider = allowSelectProvider
         self.onSelectProvider = onSelectProvider
+        self.onConfirm = onConfirm
     }
 
     public var body: some View {
@@ -52,7 +55,12 @@ public struct SwapDetailsView: View {
             case .noData: List { ListItemErrorView(errorTitle: nil, error: AnyError(Localized.Errors.errorOccurred)) }
             }
         }
-        .toolbarDismissItem(type: .close, placement: .topBarLeading)
+        .toolbar {
+            ToolbarDismissItem()
+            if allowSelectProvider, let onConfirm {
+                ToolbarConfirmItem(action: onConfirm)
+            }
+        }
         .navigationTitle(details == nil ? Localized.Buy.Providers.title : Localized.Common.details)
         .navigationBarTitleDisplayMode(.inline)
         .listSectionSpacing(.compact)

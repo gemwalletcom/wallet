@@ -17,7 +17,7 @@ public struct PaymentVerificationScene: View {
             WebView(url: model.url, messageHandler: model.messageHandler)
                 .navigationTitle(model.title)
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbarDismissItem(type: .close, placement: .topBarLeading)
+                .toolbarDismissItem()
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("", systemImage: SystemImage.info, action: model.onSelectInfo)

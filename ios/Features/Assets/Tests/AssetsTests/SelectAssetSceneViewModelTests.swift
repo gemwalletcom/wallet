@@ -18,8 +18,10 @@ struct SelectAssetSceneViewModelTests {
 
         #expect(model.recentModel.query.request.filters == [.enabled, .hasBalance, .chains([Chain.bitcoin.rawValue])])
 
-        _ = model.onFinishChainsSelection(SelectionResult(items: [.ethereum], isConfirmed: false))
+        model.onSelectChains([.ethereum])
+        #expect(model.recentModel.query.request.filters == [.enabled, .hasBalance, .chains([Chain.bitcoin.rawValue])])
 
+        model.onConfirmFilter()
         #expect(model.recentModel.query.request.filters == [.enabled, .hasBalance, .chains([Chain.ethereum.rawValue])])
     }
 

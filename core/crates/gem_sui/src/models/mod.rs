@@ -18,7 +18,7 @@ pub use staking::*;
 pub use transaction::*;
 
 #[cfg(feature = "rpc")]
-pub use account::{GasObject, Owner, OwnerObject};
+pub use account::Owner;
 #[cfg(feature = "rpc")]
 pub use coin::{Balance, BalanceChange};
 #[cfg(feature = "rpc")]

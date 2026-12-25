@@ -37,12 +37,7 @@ struct AmountNavigationStack: View {
                     },
                 ),
             )
-            .toolbar {
-                ToolbarDismissItem(
-                    type: .close,
-                    placement: .topBarLeading,
-                )
-            }
+            .toolbarDismissItem()
             .navigationDestination(keyedBy: ConfirmTransferInput.self) {
                 ConfirmTransferDestination(wallet: wallet, data: $0.data, onComplete: onComplete)
             }

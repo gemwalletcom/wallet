@@ -25,7 +25,7 @@ public extension SelectableListAdoptable {
     var shouldResetOnToggle: Bool {
         switch selectionType {
         case .multiSelection: false
-        case .navigationLink, .checkmark: true
+        case .navigationLink, .checkmark, .badge: true
         }
     }
 
@@ -67,7 +67,7 @@ public extension SelectableListAdoptable {
 
         return switch selectionType {
         case .multiSelection: nil
-        case .navigationLink, .checkmark: Array(selectedItems)
+        case .navigationLink, .checkmark, .badge: Array(selectedItems)
         }
     }
 }

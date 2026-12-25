@@ -5,11 +5,11 @@ use primitives::DateTime;
 
 use super::proto::{
     self, BatchGetObjectsResponse, Command, ExecutedTransaction, FunctionDescriptor, GetBalanceResponse, GetCheckpointResponse, GetCoinInfoResponse, GetEpochResponse, GetFunctionResponse, GetObjectResponse, GetTransactionResponse,
-    OwnerKind, SimulateTransactionResponse, Timestamp,
+    SimulateTransactionResponse, Timestamp,
 };
 use crate::models::AddressAliases;
 use crate::models::transaction::{STATUS_FAILURE, STATUS_SUCCESS, SuiStatus, SuiTransaction};
-use crate::models::{Balance, BalanceChange, Coin, Digest, Effect, Event, GasObject, GasUsed, InspectCommandResult, InspectEffects, InspectGasUsed, InspectResult, Object, Owner, OwnerObject, Status, SuiCoinMetadata, SuiEffects, SuiObject};
+use crate::models::{Balance, BalanceChange, Coin, Digest, Effect, Event, GasUsed, InspectCommandResult, InspectEffects, InspectGasUsed, InspectResult, Object, Owner, Status, SuiCoinMetadata, SuiEffects, SuiObject};
 use crate::types::{Address, Digest as SuiDigest};
 
 const GRPC_STATUS_NOT_FOUND: i32 = 5;
@@ -167,16 +167,9 @@ fn map_move_call_packages(transaction: Option<&proto::Transaction>) -> Vec<Strin
 }
 
 fn map_effect(effects: Option<&proto::TransactionEffects>) -> Effect {
-    let gas_object_owner = effects
-        .and_then(|effects| effects.gas_object.as_ref())
-        .and_then(|object| object.output_owner.as_ref().or(object.input_owner.as_ref()))
-        .map(map_owner)
-        .unwrap_or_else(|| Owner::String(String::new()));
-
     Effect {
         gas_used: map_gas_used(effects.and_then(|effects| effects.gas_used.as_ref())),
         status: Status { status: map_status(effects) },
-        gas_object: GasObject { owner: gas_object_owner },
     }
 }
 
@@ -205,7 +198,7 @@ fn map_gas_used(gas: Option<&proto::GasCostSummary>) -> GasUsed {
 
 fn map_balance_change(change: proto::BalanceChange) -> Result<BalanceChange, Box<dyn Error + Send + Sync>> {
     Ok(BalanceChange {
-        owner: Owner::OwnerObject(OwnerObject { address_owner: change.address }),
+        owner: Owner { address_owner: change.address },
         coin_type: change.coin_type.ok_or("missing Sui balance change coin type")?,
         amount: change.amount.ok_or("missing Sui balance change amount")?,
     })
@@ -221,13 +214,6 @@ fn map_events(events: proto::TransactionEvents) -> Vec<Event> {
             package_id: event.package_id.unwrap_or_default(),
         })
         .collect()
-}
-
-fn map_owner(owner: &proto::Owner) -> Owner {
-    match owner.kind() {
-        OwnerKind::Address => Owner::OwnerObject(OwnerObject { address_owner: owner.address.clone() }),
-        _ => Owner::String(owner.address.clone().unwrap_or_default()),
-    }
 }
 
 pub fn map_inspect_result(response: SimulateTransactionResponse) -> InspectResult {
@@ -269,7 +255,9 @@ fn required<T>(value: Option<T>, message: &'static str) -> Result<T, Box<dyn Err
 mod tests {
     use super::*;
     use crate::SUI_COIN_TYPE;
-    use primitives::hex;
+    use crate::models::testkit::TEST_OWNER_ADDRESS;
+    use crate::provider::transactions_mapper::map_transaction;
+    use primitives::{AssetId, Chain, SwapProvider, TransactionSwapMetadata, TransactionType, asset_constants::SUI_USDC_TOKEN_ID, hex};
 
     #[test]
     fn test_map_coins() {
@@ -332,6 +320,42 @@ mod tests {
                 total_balance: BigInt::from(0),
                 address_balance: 0,
             }
+        );
+    }
+
+    #[test]
+    fn test_map_executed_transaction() {
+        let transaction = ExecutedTransaction {
+            digest: Some("test".to_string()),
+            transaction: Some(proto::Transaction {
+                sender: Some(TEST_OWNER_ADDRESS.to_string()),
+                ..Default::default()
+            }),
+            effects: Some(proto::TransactionEffects::mock(true, None)),
+            events: Some(proto::TransactionEvents::mock("0xcc::pool::SwapEvent")),
+            balance_changes: vec![
+                proto::BalanceChange::mock(TEST_OWNER_ADDRESS, SUI_COIN_TYPE, -1000),
+                proto::BalanceChange::mock(TEST_OWNER_ADDRESS, SUI_USDC_TOKEN_ID, 200),
+                proto::BalanceChange::mock("sponsor", SUI_COIN_TYPE, -50),
+            ],
+            ..Default::default()
+        };
+
+        let transaction = map_transaction(map_executed_transaction(transaction).unwrap()).unwrap();
+
+        assert_eq!(
+            (transaction.transaction_type.clone(), transaction.from.as_str(), transaction.to.as_str()),
+            (TransactionType::Swap, TEST_OWNER_ADDRESS, TEST_OWNER_ADDRESS)
+        );
+        assert_eq!(
+            transaction.swap_metadata().unwrap(),
+            TransactionSwapMetadata::new(
+                Chain::Sui.as_asset_id(),
+                BigUint::from(1000u32),
+                AssetId::from_token(Chain::Sui, SUI_USDC_TOKEN_ID),
+                BigUint::from(200u32),
+                SwapProvider::CetusClmm
+            )
         );
     }
 }

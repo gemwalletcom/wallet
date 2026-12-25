@@ -14,6 +14,7 @@ pub use account::{AddressLookupTableAccount, MessageAddressTableLookup};
 pub use instruction::{AccountMeta, CompiledInstruction, Instruction};
 pub use message::{Message, MessageHeader, TransactionConfig, VersionedMessageV0, VersionedMessageV1};
 pub use pda::find_program_address;
+pub(crate) use pda::is_on_curve;
 pub use pubkey::Pubkey;
 pub use signature::SignatureBytes;
 pub use transaction::VersionedTransaction;

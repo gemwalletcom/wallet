@@ -18,6 +18,7 @@ pub struct RouteData {
     pub protocol: Protocol,
     pub fee_tier: String,
     pub min_amount_out: String,
+    pub gas_estimate: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -120,7 +121,7 @@ pub fn candidate_paths(token_in: &Address, token_out: &Address, fee_tiers: &[Fee
     direct_paths.chain(two_hop_pairs(token_in, token_out, &get_intermediaries(token_in, token_out, base_pair), fee_tiers)).collect()
 }
 
-pub fn build_swap_route(chain: Chain, path: &PoolPath, min_amount_out: &U256) -> Vec<Route> {
+pub fn build_swap_route(chain: Chain, path: &PoolPath, min_amount_out: &U256, gas_estimate: Option<u64>) -> Vec<Route> {
     path.pairs
         .iter()
         .map(|pair| {
@@ -128,6 +129,7 @@ pub fn build_swap_route(chain: Chain, path: &PoolPath, min_amount_out: &U256) ->
                 protocol: path.protocol,
                 fee_tier: (pair.fee_tier as u32).to_string(),
                 min_amount_out: min_amount_out.to_string(),
+                gas_estimate,
             };
             Route {
                 input: AssetId::from(chain, Some(eth_address::token_id(chain, &pair.token_in))),
@@ -164,7 +166,7 @@ mod tests {
         let (token_in, intermediary, token_out) = (Address::repeat_byte(1), Address::repeat_byte(2), Address::repeat_byte(3));
         let pairs = two_hop_pairs(&token_in, &token_out, &[intermediary], &[FeeTier::FiveHundred, FeeTier::ThreeThousand]);
         let mixed = TokenPair::new_two_hop(&token_in, &intermediary, &token_out, [FeeTier::ThreeThousand, FeeTier::FiveHundred]);
-        let routes = build_swap_route(Chain::Ethereum, &PoolPath::new(Protocol::V3, mixed.clone()), &U256::from(99));
+        let routes = build_swap_route(Chain::Ethereum, &PoolPath::new(Protocol::V3, mixed.clone()), &U256::from(99), None);
 
         assert_eq!(pairs.len(), 4);
         assert!(pairs.contains(&mixed));

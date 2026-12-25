@@ -33,7 +33,6 @@ const RECEIVERS: &[Deployment] = &[
     Deployment::new(Chain::World, "0xa06e1351E2fD2D45b5D35633ca7eCF328684a109"),
     Deployment::new(Chain::Stable, "0xAc4615ffeC9dbf5EFE28DB0f98F0011E6df0DaBd"),
     Deployment::new(Chain::Hyperliquid, "0xd71e5C1D217D12855B37fe60299273aaD91d6Cec"),
-    Deployment::new(Chain::Abstract, "0x634E831cE6D460c2CD5067Af98D6452Eb280E374"),
     Deployment::new(Chain::Mantle, "0xf366DA269047a06a7275a933c6D653409Bd6dE5e"),
     Deployment::new(Chain::Base, "0xa5F565650890fBA1824Ee0F21EbBbF660a179934"),
     Deployment::new(Chain::Plasma, "0xf17902d51FdfF7Bf50AacC78d6bB399BaF88b479"),

@@ -6,7 +6,6 @@ use async_trait::async_trait;
 use chain_traits::{ChainTransactionLoad, TransactionFeeEstimate, TransactionFeeEstimates};
 use gem_encoding::decode_base64;
 use num_bigint::BigInt;
-use primitives::swap::SwapQuoteDataType;
 use primitives::{AssetId, Chain, FeeRate, StakeType, TransactionFee, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput, TransferDataExtra};
 
 use crate::{
@@ -201,11 +200,7 @@ impl SuiClient {
                 }
                 StakeType::Redelegate(_) | StakeType::Rewards(_) | StakeType::Withdraw(_) | StakeType::Freeze(_) | StakeType::Unfreeze(_) => Err("Unsupported stake type for Sui".into()),
             },
-            TransactionInputType::Swap { from_asset, swap_data, .. } => match swap_data.data.data_type {
-                SwapQuoteDataType::Transfer => self.get_transfer_coins(address, from_asset.id.token_id.as_deref()).await,
-                SwapQuoteDataType::Contract => Ok((OwnedCoins::default(), None, Vec::new())),
-            },
-            TransactionInputType::Generic { .. } | TransactionInputType::Payment { .. } => Ok((OwnedCoins::default(), None, Vec::new())),
+            TransactionInputType::Swap { .. } | TransactionInputType::Generic { .. } | TransactionInputType::Payment { .. } => Ok((OwnedCoins::default(), None, Vec::new())),
             TransactionInputType::Deposit { .. }
             | TransactionInputType::TokenApprove { .. }
             | TransactionInputType::TransferNft { .. }

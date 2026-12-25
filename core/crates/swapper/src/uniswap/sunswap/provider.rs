@@ -13,7 +13,7 @@ use crate::{
     uniswap::{
         deadline::get_sig_deadline,
         discovery::{PoolDiscovery, candidate_pairs},
-        quote_result::{OutpricedPaths, QuoteResult, best_path_quote},
+        quote_result::{OutpricedPaths, QuoteEstimate, QuoteResult, best_path_quote},
         routed_asset::{Funding, Protocol, RoutedAsset},
         swap_route::{PoolPath, RouteData, candidate_paths, get_intermediaries},
         v3::path::build_paths_with_routes,
@@ -101,7 +101,11 @@ impl SunSwap {
 
     async fn quote_paths(&self, client: &TronClient<RpcClient>, pair: (&Pair, &Pair), amount_in: U256, paths: Vec<PoolPath>) -> Result<QuoteResult, SwapperError> {
         let quotes = join_all(paths.iter().map(|path| client::quote_exact_input(client, build_pairs(&path.pairs), amount_in))).await;
-        let outcomes = paths.into_iter().zip(quotes).filter_map(|(path, quote)| Some((path, quote.ok()?))).collect();
+        let outcomes = paths
+            .into_iter()
+            .zip(quotes)
+            .filter_map(|(path, quote)| Some((path, quote.ok()?.map(|amount_out| QuoteEstimate { amount_out, gas_estimate: None }))))
+            .collect();
         best_path_quote(&self.outpriced_paths, pair, amount_in.saturating_to(), outcomes)
     }
 }
@@ -124,6 +128,10 @@ impl Swapper for SunSwap {
 
     fn amount_mode(&self, _request: &QuoteRequest) -> SwapAmountMode {
         SwapAmountMode::Fixed
+    }
+
+    fn signs_permit2(&self, request: &QuoteRequest) -> bool {
+        Self::routed_request(request).is_ok_and(|(input, ..)| input.funding == Funding::Token)
     }
 
     async fn preload_routes(&self, from_asset: &AssetId, to_asset: &AssetId) {
@@ -221,7 +229,10 @@ mod tests {
             fee_tier: FeeTier::FiveHundred,
         };
         let quote = QuoteResult {
-            amount_out: U256::from(1_000_000u64),
+            quote: QuoteEstimate {
+                amount_out: U256::from(1_000_000u64),
+                gas_estimate: None,
+            },
             path: PoolPath::new(Protocol::V3, vec![pair]),
         }
         .into_quote(&request, provider.provider().clone(), true, U256::from(1));

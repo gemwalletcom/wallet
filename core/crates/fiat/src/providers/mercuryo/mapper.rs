@@ -1,11 +1,8 @@
 use std::collections::HashMap;
 
-use super::models::{Asset, CurrencyLimits, WebhookData};
-use crate::{
-    model::{FiatProviderAsset, map_transaction_error},
-    providers::mercuryo::models::FiatPaymentMethod,
-};
-use primitives::{AssetId, Chain, FiatProviderName, FiatTransactionStatus, FiatTransactionUpdate};
+use super::models::{Asset, CurrencyLimits, SellLimits, WebhookData};
+use crate::{model::FiatProviderAsset, providers::mercuryo::models::FiatPaymentMethod};
+use primitives::{AssetId, Chain, FiatFailureReason, FiatProviderName, FiatTransactionStatus, FiatTransactionUpdate};
 use primitives::{PaymentType, currency::Currency, fiat_assets::FiatAssetLimits};
 use serde_json::Value;
 
@@ -111,9 +108,9 @@ pub fn map_order_from_webhook(webhook: WebhookData) -> FiatTransactionUpdate {
         provider_transaction_id: None,
         status: transaction_status,
         transaction_hash: transaction.and_then(|transaction| transaction.id),
-        fiat_amount: Some(fiat_amount),
-        fiat_currency: Some(fiat_currency.to_ascii_uppercase()),
-        error: map_transaction_error(transaction_status, &status, None),
+        fiat_amount,
+        fiat_currency: fiat_currency.map(|currency| currency.to_ascii_uppercase()),
+        reason: (transaction_status == FiatTransactionStatus::Failed).then(|| map_failure_reason(&status)),
     }
 }
 
@@ -123,10 +120,19 @@ pub fn map_webhook_data(data: Value) -> Result<WebhookData, serde_json::Error> {
 
 fn map_status(transaction_type: &str, status: &str) -> FiatTransactionStatus {
     match (transaction_type, status) {
-        (_, "new" | "pending" | "order_scheduled") | ("buy", "paid") | ("deposit", "completed") => FiatTransactionStatus::Pending,
-        (_, "cancelled" | "order_failed" | "descriptor_failed" | "failed") => FiatTransactionStatus::Failed,
         ("withdraw", "completed") | ("sell", "succeeded") => FiatTransactionStatus::Complete,
+        (_, "new" | "pending" | "order_scheduled" | "failed_exchange" | "payment_initiated" | "payment_received" | "refund_in_progress" | "paid" | "completed") => FiatTransactionStatus::Pending,
+        (_, "cancelled" | "order_failed" | "descriptor_failed" | "failed" | "failed_payout" | "refunded") => FiatTransactionStatus::Failed,
         _ => FiatTransactionStatus::Unknown,
+    }
+}
+
+fn map_failure_reason(reason: &str) -> FiatFailureReason {
+    match reason {
+        "cancelled" => FiatFailureReason::Cancelled,
+        "descriptor_failed" => FiatFailureReason::VerificationFailed,
+        "refunded" => FiatFailureReason::Refunded,
+        _ => FiatFailureReason::Other(reason.to_string()),
     }
 }
 
@@ -161,15 +167,27 @@ pub fn map_asset_with_limits(asset: Asset, buy_limits: Vec<FiatAssetLimits>, sel
     }
 }
 
-pub fn map_asset_limits(currency_limits: Option<&CurrencyLimits>, currency: Currency, fiat_payment_methods: &HashMap<String, FiatPaymentMethod>) -> Vec<FiatAssetLimits> {
+pub fn map_buy_limits(currency_limits: Option<&CurrencyLimits>, currency: Currency, fiat_payment_methods: &HashMap<String, FiatPaymentMethod>) -> Vec<FiatAssetLimits> {
     match currency_limits {
-        Some(limits) => vec![FiatAssetLimits {
-            currency,
-            payment_type: PaymentType::Card,
-            min_amount: Some(limits.min),
-            max_amount: Some(limits.max),
-        }],
+        Some(limits) => vec![map_card_limits(limits, currency)],
         None => map_limits(fiat_payment_methods),
+    }
+}
+
+pub fn map_sell_limits(sell_limits: &[SellLimits], asset: &Asset, currency: &Currency) -> Vec<FiatAssetLimits> {
+    sell_limits
+        .iter()
+        .filter(|limits| limits.crypto == asset.currency && limits.network == asset.network && limits.fiat == currency.as_ref())
+        .map(|limits| map_card_limits(&limits.fiat_limits, currency.clone()))
+        .collect()
+}
+
+fn map_card_limits(limits: &CurrencyLimits, currency: Currency) -> FiatAssetLimits {
+    FiatAssetLimits {
+        currency,
+        payment_type: PaymentType::Card,
+        min_amount: Some(limits.min),
+        max_amount: Some(limits.max),
     }
 }
 
@@ -184,7 +202,7 @@ mod tests {
     fn test_map_catalog_assets() {
         let assets: Vec<Asset> = serde_json::from_str(include_str!("../../../testdata/mercuryo/assets_robinhood.json")).unwrap();
         let currencies: Response<Currencies> = serde_json::from_str(include_str!("../../../testdata/mercuryo/assets.json")).unwrap();
-        let limits = map_asset_limits(None, Currency::USD, &currencies.data.fiat_payment_methods);
+        let limits = map_buy_limits(None, Currency::USD, &currencies.data.fiat_payment_methods);
         let expected = [("ETH", AssetId::from_chain(Chain::Robinhood)), ("USDG", ROBINHOOD_USDG_ASSET_ID.clone())];
         assert_eq!(assets.len(), expected.len());
         assert!(!limits.is_empty());
@@ -201,13 +219,30 @@ mod tests {
     }
 
     #[test]
-    fn test_map_asset_limits() {
-        let response: Response<HashMap<String, CurrencyLimits>> = serde_json::from_str(include_str!("../../../testdata/mercuryo/currency_limits_sell.json")).unwrap();
+    fn test_map_buy_limits() {
+        let response: Response<HashMap<String, CurrencyLimits>> = serde_json::from_str(include_str!("../../../testdata/mercuryo/currency_limits_buy.json")).unwrap();
 
-        let limits = map_asset_limits(response.data.get(Currency::USD.as_ref()), Currency::USD, &HashMap::new());
+        let limits = map_buy_limits(response.data.get(Currency::USD.as_ref()), Currency::USD, &HashMap::new());
 
         let limits: Vec<_> = limits.into_iter().map(|x| (x.currency, x.payment_type, x.min_amount, x.max_amount)).collect();
-        assert_eq!(limits, vec![(Currency::USD, PaymentType::Card, Some(27.98), Some(11191.7))]);
+        assert_eq!(limits, vec![(Currency::USD, PaymentType::Card, Some(21.38), Some(16032.34))]);
+    }
+
+    #[test]
+    fn test_map_sell_limits() {
+        let assets: Vec<Asset> = serde_json::from_str(include_str!("../../../testdata/mercuryo/assets_robinhood.json")).unwrap();
+        let sell_limits: Response<Vec<SellLimits>> = serde_json::from_str(include_str!("../../../testdata/mercuryo/limits_sell.json")).unwrap();
+
+        for (network, expected) in [("ROBINHOOD", vec![16.04]), ("ETHEREUM", vec![26.73]), ("UNLISTED", vec![])] {
+            let asset = Asset {
+                network: network.to_string(),
+                ..assets[0].clone()
+            };
+
+            let minimums: Vec<_> = map_sell_limits(&sell_limits.data, &asset, &Currency::USD).into_iter().filter_map(|x| x.min_amount).collect();
+
+            assert_eq!(minimums, expected, "{network}");
+        }
     }
 
     #[test]
@@ -215,6 +250,7 @@ mod tests {
         let buy: Webhook = serde_json::from_str(include_str!("../../../testdata/mercuryo/webhook_buy_complete.json"))?;
         let mobile_pay: Webhook = serde_json::from_str(include_str!("../../../testdata/mercuryo/webhook_mobile_pay_complete.json"))?;
         let sell: Webhook = serde_json::from_str(include_str!("../../../testdata/mercuryo/webhook_sell_complete.json"))?;
+        let deposit: Webhook = serde_json::from_str(include_str!("../../../testdata/mercuryo/webhook_deposit_complete.json"))?;
         let withdraw: Webhook = serde_json::from_str(include_str!("../../../testdata/mercuryo/webhook_withdraw_same_order_complete.json"))?;
         let withdraw_failed: Webhook = serde_json::from_str(include_str!("../../../testdata/mercuryo/webhook_withdraw_failed.json"))?;
 
@@ -227,7 +263,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(270.0),
                 fiat_currency: Some("USD".to_string()),
-                error: Some("cancelled".to_string()),
+                reason: Some(FiatFailureReason::Cancelled),
             }
         );
 
@@ -240,7 +276,20 @@ mod tests {
                 transaction_hash: Some("SELL_DEPOSIT_TX_HASH_123".to_string()),
                 fiat_amount: Some(250.5),
                 fiat_currency: Some("GBP".to_string()),
-                error: None,
+                reason: None,
+            }
+        );
+
+        assert_eq!(
+            map_order_from_webhook(deposit.data),
+            FiatTransactionUpdate {
+                transaction_id: "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff".to_string(),
+                provider_transaction_id: None,
+                status: FiatTransactionStatus::Pending,
+                transaction_hash: Some("SELL_DEPOSIT_TX_HASH_123".to_string()),
+                fiat_amount: None,
+                fiat_currency: None,
+                reason: None,
             }
         );
 
@@ -253,7 +302,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(1500.0),
                 fiat_currency: Some("USD".to_string()),
-                error: None,
+                reason: None,
             }
         );
 
@@ -266,7 +315,7 @@ mod tests {
                 transaction_hash: Some("WITHDRAW_TX_HASH_123".to_string()),
                 fiat_amount: Some(1192.13),
                 fiat_currency: Some("EUR".to_string()),
-                error: None,
+                reason: None,
             }
         );
 
@@ -279,7 +328,7 @@ mod tests {
                 transaction_hash: None,
                 fiat_amount: Some(1500.0),
                 fiat_currency: Some("USD".to_string()),
-                error: Some("failed".to_string()),
+                reason: Some(FiatFailureReason::Other("failed".to_string())),
             }
         );
 
@@ -289,21 +338,31 @@ mod tests {
     #[test]
     fn test_map_status() {
         for (transaction_type, statuses) in [
-            ("buy", ["new", "pending", "order_scheduled", "paid"].as_slice()),
+            ("buy", ["new", "pending", "order_scheduled", "failed_exchange", "payment_initiated", "payment_received", "paid", "completed"].as_slice()),
+            ("buy_acquirer", &["refund_in_progress", "payment_received"]),
             ("withdraw", &["new", "pending", "order_scheduled"]),
             ("deposit", &["new", "pending", "completed"]),
-            ("sell", &["new", "pending"]),
+            ("sell", &["new", "pending", "completed"]),
         ] {
             for status in statuses {
                 assert_eq!(map_status(transaction_type, status), FiatTransactionStatus::Pending, "{transaction_type} {status}");
             }
         }
-        for (transaction_type, status) in [("buy", "cancelled"), ("buy", "order_failed"), ("buy", "descriptor_failed"), ("withdraw", "failed"), ("deposit", "failed"), ("sell", "failed")] {
+        for (transaction_type, status) in [
+            ("buy", "cancelled"),
+            ("buy", "order_failed"),
+            ("buy", "descriptor_failed"),
+            ("buy_acquirer", "refunded"),
+            ("withdraw", "failed"),
+            ("deposit", "failed"),
+            ("sell", "failed"),
+            ("sell", "failed_payout"),
+        ] {
             assert_eq!(map_status(transaction_type, status), FiatTransactionStatus::Failed, "{transaction_type} {status}");
         }
         assert_eq!(map_status("withdraw", "completed"), FiatTransactionStatus::Complete);
         assert_eq!(map_status("sell", "succeeded"), FiatTransactionStatus::Complete);
-        assert_eq!(map_status("buy", "completed"), FiatTransactionStatus::Unknown);
+        assert_eq!(map_status("sell", "unexpected"), FiatTransactionStatus::Unknown);
     }
 
     #[test]
@@ -312,7 +371,7 @@ mod tests {
 
         assert_eq!(payload.id, "buy_provider_tx_123456789");
         assert_eq!(payload.status, "cancelled");
-        assert_eq!(payload.fiat_currency, "USD");
+        assert_eq!(payload.fiat_currency.as_deref(), Some("USD"));
         Ok(())
     }
 
@@ -336,7 +395,7 @@ mod tests {
     #[test]
     fn test_map_asset_availability() {
         let currencies = serde_json::from_str::<Response<Currencies>>(include_str!("../../../testdata/mercuryo/assets.json")).unwrap().data;
-        let limits = map_asset_limits(None, Currency::USD, &currencies.fiat_payment_methods);
+        let limits = map_buy_limits(None, Currency::USD, &currencies.fiat_payment_methods);
         assert!(!limits.is_empty());
 
         for (buy, sell) in [(false, false), (false, true), (true, false), (true, true)] {

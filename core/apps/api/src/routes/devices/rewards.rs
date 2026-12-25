@@ -19,10 +19,7 @@ pub async fn get_redemption_option(_device: AuthenticatedDevice, Path(code): Pat
 }
 
 pub async fn create_referral(device: AuthenticatedDevice, ClientIp(ip): ClientIp, State(client): State<Arc<RewardsClient>>, request: WalletSigned<ReferralCode>) -> Result<ApiResponse<Rewards>, ApiError> {
-    Ok(client
-        .create_username(&request.address, &request.data.code, device.record.id, &ip.to_string(), device.record.device.locale.as_ref())
-        .await?
-        .into())
+    Ok(client.create_username(&device.record, &request.address, &request.data.code, &ip.to_string()).await?.into())
 }
 
 pub async fn use_referral_code(device: AuthenticatedDevice, ClientIp(ip): ClientIp, user_agent: UserAgent, State(client): State<Arc<RewardsClient>>, request: WalletSigned<ReferralCode>) -> Result<ApiResponse<bool>, ApiError> {

@@ -139,7 +139,6 @@ private extension SwapperQuote {
             slippageBps: data.slippageBps,
             slippageMode: request.options.slippage.mode,
             etaInSeconds: etaInSeconds,
-            useMaxAmount: request.options.useMaxAmount,
         )
     }
 }

@@ -1,5 +1,5 @@
 use num_bigint::BigUint;
-use primitives::Asset;
+use primitives::{Asset, TransactionId};
 use std::error::Error;
 
 #[derive(Clone)]
@@ -15,7 +15,7 @@ pub struct RedemptionRequest {
 }
 
 pub struct RedemptionResult {
-    pub transaction_id: String,
+    pub transaction_id: TransactionId,
 }
 
 pub trait RedemptionService: Send + Sync {

@@ -1,9 +1,9 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
+import Components
 import Foundation
 import struct Gemstone.GemTransferData
 import Primitives
-import Style
 import SwiftUI
 
 struct ConfirmTransferNavigationStack: View {
@@ -29,11 +29,7 @@ struct ConfirmTransferNavigationStack: View {
                 onComplete: onComplete,
             )
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("", systemImage: SystemImage.xmark) {
-                        onComplete?()
-                    }
-                }
+                ToolbarDismissItem { onComplete?() }
             }
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled(true)

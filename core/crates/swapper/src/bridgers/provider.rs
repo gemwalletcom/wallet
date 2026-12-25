@@ -118,8 +118,11 @@ impl Swapper for Bridgers {
         supported_assets()
     }
 
-    fn amount_mode(&self, _request: &QuoteRequest) -> SwapAmountMode {
-        SwapAmountMode::Fixed
+    fn amount_mode(&self, request: &QuoteRequest) -> SwapAmountMode {
+        match request.from_asset.chain().chain_type() {
+            ChainType::Xrp => SwapAmountMode::Flexible,
+            _ => SwapAmountMode::Fixed,
+        }
     }
 
     fn contracts(&self, from_asset: &AssetId) -> Contracts {
@@ -148,9 +151,9 @@ impl Swapper for Bridgers {
         let records = self.client.get_records(&RecordsRequest::new(request.from_address.clone().ok_or(SwapperError::InvalidRoute)?)).await?;
         let record = records.list.iter().find(|record| record.hash.eq_ignore_ascii_case(&request.transaction_hash));
         Ok(SwapResult {
-            status: record.map_or(SwapStatus::Pending, |record| record.status.swap_status()),
             metadata: record.and_then(Record::swap_metadata),
-            eta_in_seconds: None,
+            reason: record.and_then(Record::failure_reason),
+            ..SwapResult::from(record.map_or(SwapStatus::AwaitingDeposit, |record| record.status.swap_status()))
         })
     }
 
@@ -184,6 +187,15 @@ mod tests {
     use super::*;
     use crate::alien::mock::ProviderMock;
     use primitives::asset_constants::TON_USDT_ASSET_ID;
+
+    #[test]
+    fn test_only_an_xrp_deposit_takes_any_amount() {
+        let provider = Bridgers::new(Arc::new(ProviderMock::new(String::new())));
+
+        assert_eq!(provider.amount_mode(&QuoteRequest::mock(Chain::Xrp, None)), SwapAmountMode::Flexible);
+        assert_eq!(provider.amount_mode(&QuoteRequest::mock(Chain::SmartChain, None)), SwapAmountMode::Fixed);
+        assert_eq!(provider.amount_mode(&QuoteRequest::mock(Chain::Ton, None)), SwapAmountMode::Fixed);
+    }
 
     #[test]
     fn test_contracts() {
@@ -235,7 +247,6 @@ mod swap_integration_tests {
         assert_eq!(
             result,
             SwapResult {
-                status: SwapStatus::Completed,
                 metadata: Some(
                     TransactionSwapMetadata::new(
                         AssetId::from_chain(Chain::Stable),
@@ -249,7 +260,7 @@ mod swap_integration_tests {
                         value: BigUint::from(75_000_000_000_000_000u64),
                     }))
                 ),
-                eta_in_seconds: None,
+                ..SwapResult::from(SwapStatus::Completed)
             }
         );
 

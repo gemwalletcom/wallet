@@ -1,0 +1,14 @@
+{
+    "data": {
+        "id": "deposit_provider_tx_123456789",
+        "merchant_transaction_id": "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff",
+        "type": "deposit",
+        "status": "completed",
+        "amount": "250.00",
+        "currency": "USDT",
+        "network": "TRON",
+        "tx": {
+            "id": "SELL_DEPOSIT_TX_HASH_123"
+        }
+    }
+}

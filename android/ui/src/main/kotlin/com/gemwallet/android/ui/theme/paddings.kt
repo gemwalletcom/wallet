@@ -76,8 +76,6 @@ fun sceneContentPaddingValues(horizontalOnly: Boolean = false): PaddingValues {
 
 fun Modifier.smallPadding(): Modifier = padding(paddingHalfSmall)
 
-fun Modifier.normalPadding(): Modifier = padding(paddingSmall)
-
 fun Modifier.middlePadding(): Modifier = padding(paddingMiddle)
 
 fun Modifier.defaultPadding(): Modifier = padding(paddingDefault)

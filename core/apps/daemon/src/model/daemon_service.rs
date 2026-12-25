@@ -16,12 +16,13 @@ pub enum DaemonService {
     Parser(Option<Chain>),
     #[strum(serialize = "consumer")]
     Consumer(ConsumerOptions),
+    DeviceSigner,
 }
 
 impl DaemonService {
     pub fn name(&self) -> String {
         match self {
-            DaemonService::Setup | DaemonService::SetupDev => self.as_ref().to_owned(),
+            DaemonService::Setup | DaemonService::SetupDev | DaemonService::DeviceSigner => self.as_ref().to_owned(),
             DaemonService::Worker(opts) => match (opts.service, opts.job.as_deref()) {
                 (Some(service), Some(job)) => format!("worker {} {}", service.as_ref(), job),
                 (Some(service), None) => format!("worker {}", service.as_ref()),
@@ -46,6 +47,7 @@ impl FromStr for DaemonService {
         match name {
             name if name == DaemonService::Setup.as_ref() => Ok(DaemonService::Setup),
             name if name == DaemonService::SetupDev.as_ref() => Ok(DaemonService::SetupDev),
+            name if name == DaemonService::DeviceSigner.as_ref() => Ok(DaemonService::DeviceSigner),
             "worker" => {
                 let service = parts.get(1).map(|s| WorkerService::from_str(s).map_err(|_| format!("Invalid worker: {s}"))).transpose()?;
                 let job = parts.get(2).map(|s| (*s).to_owned());

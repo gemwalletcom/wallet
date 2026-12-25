@@ -1,0 +1,19 @@
+{
+  "state": "FAILED",
+  "srcAsset": "USDT",
+  "srcChain": "Tron",
+  "destAsset": "BTC",
+  "destChain": "Bitcoin",
+  "deposit": {
+    "amount": "100000000",
+    "failure": {
+      "reason": {
+        "name": "TransactionRejectedByBroker"
+      }
+    }
+  },
+  "refundEgress": {
+    "amount": "100000000",
+    "witnessedAt": 1790000000000
+  }
+}

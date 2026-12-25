@@ -65,7 +65,7 @@ fun SelectAssetScreen(
     val searchEmptyState by viewModel.searchEmptyState.collectAsStateWithLifecycle()
     val isChainFilterAvailable by viewModel.isChainFilterAvailable.collectAsStateWithLifecycle()
     val availableChains by viewModel.availableChains.collectAsStateWithLifecycle()
-    val filter by viewModel.filterView.collectAsStateWithLifecycle()
+    val filter by viewModel.filter.collectAsStateWithLifecycle()
 
     val selectAsset: ((Asset) -> Unit)? = onSelect?.let { select ->
         { asset ->
@@ -90,9 +90,7 @@ fun SelectAssetScreen(
         showFilter = showFilter ?: isChainFilterAvailable,
         onAction = { action ->
             when (action) {
-                is SelectAssetAction.ChainFilter -> viewModel.onChainFilter(action.chain)
-                is SelectAssetAction.BalanceFilter -> viewModel.onBalanceFilter(action.onlyWithBalance)
-                SelectAssetAction.ClearFilters -> viewModel.onClearFilters()
+                is SelectAssetAction.Filter -> viewModel.setFilter(action.filter)
                 is SelectAssetAction.Select -> selectAsset?.invoke(action.asset)
                 is SelectAssetAction.SelectRecent -> onSelectRecent?.invoke(action.asset.id)
                 SelectAssetAction.OpenRecentsSheet -> recentsViewModel.show(filters = viewModel.assetFilters(), types = viewModel.recentTypes)

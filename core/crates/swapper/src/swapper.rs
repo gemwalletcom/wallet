@@ -30,6 +30,10 @@ impl GemSwapper {
         leaves_no_dust(request, self.get_swapper_by_provider(provider).ok().map(|swapper| swapper.amount_mode(request)))
     }
 
+    pub fn signs_permit2(&self, provider: &SwapperProvider, request: &QuoteRequest) -> bool {
+        self.get_swapper_by_provider(provider).is_ok_and(|swapper| swapper.signs_permit2(request))
+    }
+
     fn get_swapper_by_provider(&self, provider: &SwapperProvider) -> Result<&dyn Swapper, SwapperError> {
         self.swappers.iter().find(|x| x.provider().id == *provider).map(|v| &**v).ok_or(SwapperError::NoAvailableProvider)
     }

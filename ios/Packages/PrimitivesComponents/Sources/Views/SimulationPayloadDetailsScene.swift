@@ -7,8 +7,6 @@ import Style
 import SwiftUI
 
 public struct SimulationPayloadDetailsScene: View {
-    @Environment(\.dismiss) private var dismiss
-
     private let primaryRows: [GemListRow]
     private let secondaryRows: [GemListRow]
     private let onSelectAddress: (String) -> Void
@@ -53,11 +51,7 @@ public struct SimulationPayloadDetailsScene: View {
                 }
             }
         }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("", systemImage: SystemImage.checkmark, action: { dismiss() })
-            }
-        }
+        .toolbarDismissItem()
         .navigationTitle(Localized.Common.details)
         .navigationBarTitleDisplayMode(.inline)
         .listStyle(.insetGrouped)

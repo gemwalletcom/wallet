@@ -252,7 +252,17 @@ impl<P: DexProtocol, C: Client + Clone + Send + Sync + 'static> SolanaDex<P, C> 
     }
 
     fn route_quote_accounts(&self, route: &[(DexHop, P::Pool)]) -> Option<Vec<Vec<QuoteAccount>>> {
-        route.iter().map(|(hop, pool)| self.protocol.quote_accounts(&hop.pool, pool, &hop.input_mint).ok()).collect()
+        let native_two_hop = self.protocol.native_two_hop().filter(|_| route.len() > 1);
+        route
+            .iter()
+            .map(|(hop, pool)| {
+                match native_two_hop {
+                    Some(two_hop) => two_hop.two_hop_quote_accounts(&hop.pool, pool, &hop.input_mint),
+                    None => self.protocol.quote_accounts(&hop.pool, pool, &hop.input_mint),
+                }
+                .ok()
+            })
+            .collect()
     }
 
     fn predicted_quote_accounts(&self, routes: &[PoolRoute<P::Pool>]) -> Vec<Pubkey> {

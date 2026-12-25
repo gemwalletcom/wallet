@@ -6,7 +6,6 @@ import func Gemstone.amountForPercent
 import class Gemstone.Config
 import func Gemstone.formattedPercentage
 import enum Gemstone.GemInfoTopic
-import struct Gemstone.GemProviderLoadingRow
 import struct Gemstone.GemProviderRow
 import enum Gemstone.GemSelectAssetType
 import enum Gemstone.GemSlippageSelection
@@ -43,6 +42,7 @@ public final class SwapSceneViewModel {
     public let wallet: Wallet
 
     public var session: GemSwapSession
+    private var draftProvider: SwapProvider?
     @ObservationIgnored private var viewStateCache: (session: GemSwapSession, pay: AssetData?, receive: AssetData?, state: GemSwapViewState)?
     var quoteDataErrorAlert: AlertMessage?
     public var isPresentingInfoSheet: SwapSheetType?
@@ -67,9 +67,23 @@ public final class SwapSceneViewModel {
         if let cache = viewStateCache, cache.session == session, cache.pay == pay, cache.receive == receive {
             return cache.state
         }
-        let state = session.viewState(pay: pay?.toGem(), receive: receive?.toGem(), currency: service.getCurrency())
+        let state = viewState(of: session)
         viewStateCache = (session, pay, receive, state)
         return state
+    }
+
+    public var detailsState: GemSwapViewState {
+        guard let draftProvider else { return viewState }
+        return viewState(of: session.onProviderSelected(provider: draftProvider))
+    }
+
+    public func providersState(_ state: GemSwapViewState) -> StateViewType<[GemProviderRow]> {
+        switch state.quotesState {
+        case .loading: .loading
+        case let .failed(error): .error(error)
+        case .quotes: .data(state.providers)
+        case .empty: .noData
+        }
     }
 
     var amountInputModel = InputValidationViewModel()
@@ -117,16 +131,8 @@ public final class SwapSceneViewModel {
         Localized.Swap.PriceImpactWarning.title
     }
 
-    public var swapDetails: GemSwapDetails? {
+    var swapDetails: GemSwapDetails? {
         viewState.details
-    }
-
-    public var providers: StateViewType<[GemProviderRow]> {
-        providersState(viewState)
-    }
-
-    public var pendingProviders: [GemProviderLoadingRow] {
-        viewState.pendingProviders
     }
 
     var showsSwapDetails: Bool {
@@ -135,10 +141,6 @@ public final class SwapSceneViewModel {
 
     var firstQuoteWait: GemSwapFirstQuoteWait? {
         viewState.firstQuoteWait
-    }
-
-    public var allowsProviderSelection: Bool {
-        viewState.allowsProviderSelection
     }
 
     var showsSlippageIndicator: Bool {
@@ -295,11 +297,19 @@ extension SwapSceneViewModel {
     }
 
     func onSelectSwapDetails() {
+        draftProvider = nil
         isPresentingInfoSheet = .swapDetails
     }
 
-    public func onFinishSwapProviderSelection(_ provider: SwapProvider) {
-        session = session.onProviderSelected(provider: provider)
+    public func onSelectProvider(_ provider: SwapProvider) {
+        draftProvider = provider
+    }
+
+    public func onConfirmSwapDetails() {
+        if let draftProvider {
+            session = session.onProviderSelected(provider: draftProvider)
+        }
+        isPresentingInfoSheet = nil
     }
 
     func onSelectSlippage(_ slippage: GemSlippageSelection) {
@@ -329,13 +339,8 @@ extension SwapSceneViewModel {
 // MARK: - Private
 
 extension SwapSceneViewModel {
-    private func providersState(_ state: GemSwapViewState) -> StateViewType<[GemProviderRow]> {
-        switch state.quotesState {
-        case .loading: .loading
-        case let .failed(error): .error(error)
-        case .quotes: .data(state.providers)
-        case .empty: .noData
-        }
+    private func viewState(of session: GemSwapSession) -> GemSwapViewState {
+        session.viewState(pay: fromAsset?.toGem(), receive: toAsset?.toGem(), currency: service.getCurrency())
     }
 
     private func updateSessionInput(amount: String? = nil) {

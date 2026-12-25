@@ -115,15 +115,15 @@ class BaseSelectAssetViewModelTest {
     }
 
     @Test
-    fun `the chain filter narrows the list and toggling it back restores it`() = runTest(dispatcher) {
+    fun `the chain filter narrows the list and removing it restores it`() = runTest(dispatcher) {
         val model = viewModel(listOf(mockAssetData(asset = ethereum), mockAssetData(asset = bitcoin)))
 
         assertEquals(2, model.unpinned.first { it.size == 2 }.size)
 
-        model.onChainFilter(Chain.Ethereum)
+        model.setFilter(model.filter.value.onChains(listOf(Chain.Ethereum.string)))
         assertEquals(listOf("Ethereum"), model.unpinned.first { it.size == 1 }.map { it.asset.name })
 
-        model.onChainFilter(Chain.Ethereum)
+        model.setFilter(model.filter.value.onChains(emptyList()))
         assertEquals(2, model.unpinned.first { it.size == 2 }.size)
     }
 
@@ -140,10 +140,10 @@ class BaseSelectAssetViewModelTest {
         val model = viewModel(listOf(mockAssetData(asset = ethereum), mockAssetData(asset = bitcoin)), chains = listOf(Chain.Bitcoin))
         assertEquals(listOf("Bitcoin"), model.unpinned.first { it.size == 1 }.map { it.asset.name })
 
-        model.onBalanceFilter(true)
+        model.setFilter(model.filter.value.onBalance(true))
         assertTrue(model.filterView.first { it.hasBalance }.isFiltered)
 
-        model.onClearFilters()
+        model.setFilter(model.filter.value.onClear())
         assertEquals(emptyList<String>(), model.filterView.first { !it.isFiltered }.selectedChains)
         assertEquals(2, model.unpinned.first { it.size == 2 }.size)
     }

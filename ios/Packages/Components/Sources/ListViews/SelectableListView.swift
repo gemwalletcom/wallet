@@ -88,6 +88,8 @@ public struct SelectableListView<ViewModel: SelectableListAdoptable, Content: Vi
                     listContent(item)
                 },
             )
+        case .badge:
+            Button(action: { onSelect(item: item) }, label: { listContent(item) })
         case .navigationLink:
             NavigationCustomLink(with: listContent(item)) {
                 onSelect(item: item)

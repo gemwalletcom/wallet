@@ -251,6 +251,10 @@ impl Swapper for MockSwapper {
         self.supported_assets.clone()
     }
 
+    fn signs_permit2(&self, _request: &QuoteRequest) -> bool {
+        self.pending_permit.is_some()
+    }
+
     fn amount_mode(&self, _request: &QuoteRequest) -> SwapAmountMode {
         self.amount_mode
     }

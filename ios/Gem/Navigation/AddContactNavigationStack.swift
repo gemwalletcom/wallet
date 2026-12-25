@@ -1,5 +1,6 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
+import Components
 import Contacts
 import GemstoneServices
 import PrimitivesComponents
@@ -20,7 +21,7 @@ struct AddContactNavigationStack: View {
                     ContactsNavigationView(model: viewModelFactory.contactsScene(mode: .addAddress(recipient, chain: chain)))
                 }
             }
-            .toolbarDismissItem(type: .close, placement: .cancellationAction)
+            .toolbarDismissItem()
         }
     }
 }

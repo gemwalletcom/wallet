@@ -1,8 +1,8 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
+import Components
 import GemstoneServices
 import Primitives
-import Style
 import SwiftUI
 import Transfer
 import WalletConnector
@@ -64,11 +64,7 @@ struct WalletConnectorNavigationStack: View {
             .interactiveDismissDisabled(true)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("", systemImage: SystemImage.xmark) {
-                        presenter.cancelSheet(type: type)
-                    }
-                }
+                ToolbarDismissItem { presenter.cancelSheet(type: type) }
             }
         }
     }

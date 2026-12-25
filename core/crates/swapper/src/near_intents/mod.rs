@@ -6,7 +6,7 @@ mod model;
 mod provider;
 mod target;
 
-pub use model::{QuoteResponse, QuoteResponseError, QuoteResponseResult};
+pub use model::{QuoteResponse, QuoteResponseError};
 pub use provider::{NearIntents, TREASURY_ADDRESSES};
 
 #[cfg(test)]
