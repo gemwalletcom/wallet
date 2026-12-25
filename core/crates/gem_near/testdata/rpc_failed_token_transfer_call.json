@@ -58,26 +58,6 @@
           },
           "tokens_burnt": "149224935778600000000"
         }
-      },
-      {
-        "outcome": {
-          "executor_id": "collector1.near",
-          "logs": [],
-          "status": {
-            "SuccessValue": ""
-          },
-          "tokens_burnt": "0"
-        }
-      },
-      {
-        "outcome": {
-          "executor_id": "collector1.near",
-          "logs": [],
-          "status": {
-            "SuccessValue": ""
-          },
-          "tokens_burnt": "0"
-        }
       }
     ]
   }
