@@ -1,4 +1,7 @@
 pub mod accounts;
+#[cfg(feature = "rpc")]
+pub mod address;
+pub mod address_mapper;
 pub mod balances;
 pub mod balances_mapper;
 mod node_status;

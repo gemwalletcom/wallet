@@ -38,7 +38,7 @@ impl std::fmt::Display for SwapperError {
                 }
             }
             Self::InvalidRoute => write!(f, "Invalid route or route data"),
-            Self::ComputeQuoteError(msg) => write!(f, "Compute quote error: {}", msg),
+            Self::ComputeQuoteError(msg) => write!(f, "{msg}"),
             Self::TransactionError(msg) => write!(f, "Transaction error: {}", msg),
             Self::NoQuoteAvailable => write!(f, "No quote available"),
             Self::Offline => write!(f, "Network offline"),

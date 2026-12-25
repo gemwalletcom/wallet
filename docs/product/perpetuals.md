@@ -37,6 +37,7 @@ Markets come from two sets on Hyperliquid:
 | When | Expected | Why |
 |---|---|---|
 | The wallet is not Multi-Coin or has no Hyperliquid account, or the user has not switched Perpetuals on | Perpetuals are not offered, and a Perpetuals link leaves the app where it is | a link opens only what the wallet screen shows |
+| The Hyperliquid account is blocked by multisig | Deposit, Withdraw, Long, Short, Modify and Close are disabled and the Auto Close row opens nothing; these screens show no warning | this wallet cannot sign for the account, so every order would fail; the wallet and HyperCore asset screens already show the warning |
 | The user switches Perpetuals off | the markets, positions and every wallet's perpetual recents are removed | search must not offer a market the app no longer has |
 | The user switches Perpetuals on | the markets load before the Hyperliquid socket subscribes; if they cannot load, the next launch or return to the foreground tries again | a position is stored against its market, so the first account snapshot needs the markets |
 | The app launches, returns to the foreground or switches wallet | cached positions show at once, then Hyperliquid's live account replaces them; nothing else delays the live connection | the user sees positions without waiting; stored markets refresh when Perpetuals opens |
@@ -60,10 +61,10 @@ Markets come from two sets on Hyperliquid:
 | Long or Short opens | the leverage starts at the default from Settings | |
 | A position is opened | it uses the Default Margin from Settings, Isolated unless the user picks Cross; a market Hyperliquid marks isolated only, as most xyz markets are, opens isolated either way; a position that is already open keeps its margin type when it is increased, reduced, closed or given a new leverage | isolated loses only the margin the user set, while on a unified account a cross position is backed by all the user's USDC on Hyperliquid |
 | The user changes the leverage | an untouched default take profit or stop loss is refreshed; an edited price is kept | |
-| The user picks Leverage under Modify | a list from `1x` to the market's cap with the position's leverage checked, also one set outside the app such as `7x`; another leverage goes to Confirm, which shows it, and the checked one only closes the list | Hyperliquid sets leverage for the whole position, so it changes on its own rather than while increasing |
+| The user picks Leverage under Modify | a list from `1x` to the market's cap with the position's leverage checked, also one set outside the app such as `7x`; Done with another leverage goes to Confirm, which shows it, and with the same one only closes the list | Hyperliquid sets leverage for the whole position, so it changes on its own rather than while increasing |
 | The user reopens Auto Close before confirming | the prices already set, with their expected PnL | |
 | The user edits Auto Close on an open position | Confirm turns on as soon as the take profit or stop loss changes; what is wrong shows after tapping it | |
-| The user sets Auto Close while opening a position | Confirm turns on only when the take profit or stop loss changes and the change can be placed; clearing both, defaults included, opens the position without Auto Close | the defaults are only a suggestion, so the user can always remove them |
+| The user sets Auto Close while opening a position | Done turns on only when the take profit or stop loss changes and the change can be placed; clearing both, defaults included, opens the position without Auto Close | the defaults are only a suggestion, so the user can always remove them |
 | An order is placed | it is priced `2%` against the trader | it must fill while the price moves |
 | An opened position appears in Activity | its size (margin × leverage) while it fills, then the filled size in dollars | the row must read the same before and after Hyperliquid reports it; the filled size can differ by cents because size is rounded to the market's step and the fill price moves |
 | The user taps Close on a position | straight to confirmation, with the expected PnL | |

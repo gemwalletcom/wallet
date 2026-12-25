@@ -1,5 +1,4 @@
 use gem_client::{Target, build_path_with_query};
-use primitives::FiatQuoteType;
 
 use super::models::{QuoteQuery, QuoteSellQuery};
 
@@ -9,7 +8,8 @@ pub enum MercuryoTarget {
     Convert { query: QuoteSellQuery },
     Currencies,
     CardCountries,
-    CurrencyLimits { from: String, to: String, widget_id: String, quote_type: FiatQuoteType },
+    BuyLimits { from: String, to: String, widget_id: String },
+    SellLimits,
 }
 
 impl Target for MercuryoTarget {
@@ -19,10 +19,8 @@ impl Target for MercuryoTarget {
             Self::Convert { query } => build_path_with_query("/v1.6/public/convert", query),
             Self::Currencies => "/v1.6/lib/currencies".to_string(),
             Self::CardCountries => "/v1.6/public/card-countries?type=alpha2".to_string(),
-            Self::CurrencyLimits { from, to, widget_id, quote_type } => build_path_with_query(
-                "/v1.6/public/currency-limits",
-                &[("from", from.as_str()), ("to", to.as_str()), ("widget_id", widget_id.as_str()), ("type", quote_type.as_ref())],
-            ),
+            Self::BuyLimits { from, to, widget_id } => build_path_with_query("/v1.6/public/currency-limits", &[("from", from.as_str()), ("to", to.as_str()), ("widget_id", widget_id.as_str()), ("type", "buy")]),
+            Self::SellLimits => "/v1.6/lib/limits/sell".to_string(),
         }
     }
 }
@@ -33,13 +31,12 @@ mod tests {
 
     #[test]
     fn test_path() {
-        let target = MercuryoTarget::CurrencyLimits {
+        let target = MercuryoTarget::BuyLimits {
             from: "BTC".to_string(),
             to: "USD".to_string(),
             widget_id: "widget".to_string(),
-            quote_type: FiatQuoteType::Sell,
         };
 
-        assert_eq!(target.path(), "/v1.6/public/currency-limits?from=BTC&to=USD&widget_id=widget&type=sell");
+        assert_eq!(target.path(), "/v1.6/public/currency-limits?from=BTC&to=USD&widget_id=widget&type=buy");
     }
 }

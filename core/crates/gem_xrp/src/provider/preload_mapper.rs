@@ -42,7 +42,6 @@ pub fn map_transaction_preload(account_result: AccountInfoResult, destination: O
 mod tests {
     use super::*;
     use crate::constants::ACCOUNT_FLAG_REQUIRE_DEST_TAG;
-    use num_bigint::BigUint;
     use primitives::{
         Asset, TransactionInputType,
         swap::{SwapData, SwapQuoteData},
@@ -58,7 +57,6 @@ mod tests {
             (batch(XrpSwap { trust_line: true, ..XrpSwap::mock() }), 100),
             (batch(XrpSwap::mock()), 80),
             (batch(XrpSwap { fee: None, ..XrpSwap::mock() }), 20),
-            (SwapQuoteData::new_transfer("rM27yzkCw6WA3T4g1sPaeC1kpxHUhuxRWn".to_string(), BigUint::from(10u64), None), 20),
         ] {
             let input = TransactionLoadInput {
                 gas_price: GasPriceType::regular(BigInt::from(20)),

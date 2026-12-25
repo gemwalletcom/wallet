@@ -35,11 +35,7 @@ public struct ContactEditorScene: View {
         .navigationBarTitleDisplayMode(.inline)
         .alertSheet($model.isPresentingAlertMessage)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button("", systemImage: SystemImage.checkmark, action: onSave)
-                    .disabled(model.buttonState == .disabled)
-                    .accessibilityIdentifier("save_contact")
-            }
+            ToolbarConfirmItem(isEnabled: model.buttonState != .disabled, identifier: "save_contact", action: onSave)
         }
         .onChange(of: model.nameInputModel.text) { _, name in
             model.onChangeName(name)
@@ -52,19 +48,16 @@ public struct ContactEditorScene: View {
         .navigationDestination(keyedBy: Scenes.ContactAddress.self) {
             contactAddressScene(mode: .edit($0.address))
         }
-        .sheet(item: $model.isPresentingSheet) { sheet in
+        .navigationDestination(isPresented: $model.isPresentingAvatar) {
+            EmojiSelectorView(emojis: model.emojiList, onSelect: model.onSelectAvatar)
+                .navigationTitle(Localized.Common.emoji)
+                .navigationBarTitleDisplayMode(.inline)
+                .background(Colors.grayBackground)
+        }
+        .sheet(isPresented: $model.isPresentingAddAddress) {
             NavigationStack {
-                switch sheet {
-                case let .address(mode):
-                    contactAddressScene(mode: mode)
-                        .toolbarDismissItem(type: .close, placement: .cancellationAction)
-                case .avatar:
-                    EmojiSelectorView(emojis: model.emojiList, onSelect: model.onSelectAvatar)
-                        .navigationTitle(Localized.Common.emoji)
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbarDismissItem(type: .close, placement: .cancellationAction)
-                        .background(Colors.grayBackground)
-                }
+                contactAddressScene(mode: .add)
+                    .toolbarDismissItem()
             }
         }
     }
@@ -138,12 +131,12 @@ extension ContactEditorScene {
 extension ContactEditorScene {
     private func onAddAddress() {
         focusedField = .none
-        model.isPresentingSheet = .address(.add)
+        model.isPresentingAddAddress = true
     }
 
     private func onSelectAvatar() {
         focusedField = .none
-        model.isPresentingSheet = .avatar
+        model.isPresentingAvatar = true
     }
 
     private func onSave() {

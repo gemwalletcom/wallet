@@ -66,7 +66,7 @@ impl TickArray {
 }
 
 pub(super) fn swap_ticks(address: &Pubkey, pool: &PoolState, zero_for_one: bool, accounts: &[Option<Vec<u8>>]) -> Result<Vec<PoolTick>, SwapperError> {
-    let tick_arrays = pool.swap_tick_arrays(zero_for_one)?;
+    let tick_arrays = pool.swap_tick_arrays(zero_for_one, accounts.len())?;
     if tick_arrays.starts().len() != accounts.len() {
         return Err(SwapperError::compute_quote_error("Unexpected tick arrays"));
     }

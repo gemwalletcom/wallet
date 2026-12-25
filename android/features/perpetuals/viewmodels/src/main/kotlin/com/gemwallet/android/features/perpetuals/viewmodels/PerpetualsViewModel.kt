@@ -56,7 +56,6 @@ import uniffi.gemstone.GemPerpetualServiceInterface
 import uniffi.gemstone.GemPerpetualSubscription
 import uniffi.gemstone.GemRefreshKind
 import uniffi.gemstone.GemValueHeader
-import uniffi.gemstone.perpetualBalanceHeader
 import uniffi.gemstone.perpetualMarketQuery
 import uniffi.gemstone.perpetualMarketSections
 import uniffi.gemstone.perpetualPositionRows
@@ -125,15 +124,16 @@ class PerpetualsViewModel @Inject constructor(
     val positionRows: StateFlow<List<PerpetualPositionRowUIModel>> = positions
         .map { items -> items.zip(perpetualPositionRows(items.map { it.toGem() })) { data, row -> PerpetualPositionRowUIModel(data.asset, row.row) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val balanceHeader: StateFlow<GemValueHeader?> = combine(
-        getSession()
-            .filterNotNull()
-            .distinctUntilChangedBy { it.wallet.id }
-            .flatMapLatest { perpetualWalletBalanceQuery(it.wallet.id, HypercoreUSDC.id) }
-            .map { it?.balance }
-            .distinctUntilChanged(),
-        getSession().filterNotNull().map { it.wallet.type }.distinctUntilChanged(),
-    ) { balance, walletType -> perpetualBalanceHeader(balance?.toGem(), walletType.toGem()) }
+    val balanceHeader: StateFlow<GemValueHeader?> = getSession()
+        .filterNotNull()
+        .map { it.wallet }
+        .distinctUntilChangedBy { it.id }
+        .flatMapLatest { wallet ->
+            perpetualWalletBalanceQuery(wallet.id, HypercoreUSDC.id)
+                .map { it?.balance }
+                .distinctUntilChanged()
+                .map { service.balanceHeader(wallet.toGem(), it?.toGem()) }
+        }
         .flowOn(ioDispatcher)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val recent: StateFlow<List<Asset>> = getSession()

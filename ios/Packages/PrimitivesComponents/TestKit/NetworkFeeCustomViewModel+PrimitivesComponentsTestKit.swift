@@ -25,7 +25,7 @@ public extension NetworkFeeCustomViewModel {
             feeAsset: feeAsset,
             feeRates: .mock(showsOptions: true, unitType: unitType.toGem(), unitDecimals: UInt32(decimals), selected: selected, normal: normal, baseFee: networkBaseFee),
             feeAmount: loadedFee,
-            onSelect: onSelect,
+            onConfirm: { $0.selection.map(onSelect) },
         ).customFeeModel()!
     }
 }

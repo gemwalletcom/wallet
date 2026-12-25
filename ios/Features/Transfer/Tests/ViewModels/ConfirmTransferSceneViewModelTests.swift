@@ -13,6 +13,7 @@ import struct Gemstone.GemConfirmFailure
 import struct Gemstone.GemConfirmFee
 import enum Gemstone.GemFeeRateKind
 import enum Gemstone.GemListRow
+import struct Gemstone.GemNetworkFeeChange
 import struct Gemstone.GemTransferData
 import struct Gemstone.PaymentInvoice
 import struct Gemstone.PaymentVerification
@@ -264,7 +265,7 @@ struct ConfirmTransferSceneViewModelTests {
         let model = ConfirmTransferSceneViewModel.mock(confirmation: confirmation)
         let expected = { confirmation.viewState(screen: model.state.screen) }
 
-        model.changeFeeSelection(.priority(priority: .fast))
+        model.changeFee(GemNetworkFeeChange(selection: .priority(priority: .fast)))
         #expect(model.viewState == expected())
 
         await model.load()
@@ -288,7 +289,7 @@ struct ConfirmTransferSceneViewModelTests {
         await model.load()
         #expect(model.feeModel.feeRateRows.map(\.kind) == kinds)
 
-        model.changeFeeSelection(.priority(priority: .fast))
+        model.changeFee(GemNetworkFeeChange(selection: .priority(priority: .fast)))
         await model.load()
 
         #expect(model.simulationWarnings.isEmpty)

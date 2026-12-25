@@ -102,15 +102,23 @@ fun SwapScreen(
         title = stringResource(R.string.errors_error_occurred),
     )
 
+    val detailsState by viewModel.detailsState.collectAsStateWithLifecycle()
     SwapDetailsBottomSheet(
         isVisible = isShowDetails,
-        details = viewState.details,
-        quotesState = viewState.quotesState,
-        providers = viewState.providers,
-        pendingProviders = viewState.pendingProviders,
-        isProviderSelectable = viewState.allowsProviderSelection,
-        onDismiss = { isShowDetails = false },
-        onProviderSelect = if (!viewState.isTransferLoading) viewModel::setProvider else null,
+        details = detailsState.details,
+        quotesState = detailsState.quotesState,
+        providers = detailsState.providers,
+        pendingProviders = detailsState.pendingProviders,
+        isProviderSelectable = detailsState.allowsProviderSelection,
+        onDismiss = {
+            isShowDetails = false
+            viewModel.closeDetails()
+        },
+        onProviderSelect = if (!detailsState.isTransferLoading) viewModel::selectProvider else null,
+        onConfirm = {
+            isShowDetails = false
+            viewModel.confirmDetails()
+        },
     )
 
     val slippage by viewModel.slippage.collectAsStateWithLifecycle()
@@ -118,6 +126,7 @@ fun SwapScreen(
         state = slippage,
         onAuto = viewModel::onSlippageAuto,
         onInput = viewModel::onSlippageInput,
+        onConfirm = viewModel::confirmSlippage,
         onDismiss = viewModel::closeSlippage,
     )
 }

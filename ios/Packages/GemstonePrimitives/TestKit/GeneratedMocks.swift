@@ -1129,6 +1129,7 @@ public extension Gemstone.GemPerpetualAmountSession {
 public extension Gemstone.GemPerpetualDetails {
     static func mock(
         title: String = "",
+        allowsActions: Bool = false,
         sections: [Gemstone.GemPerpetualSection] = [],
         modifyButtons: [Gemstone.GemPerpetualButtonRow] = [],
         position: Gemstone.PerpetualPosition? = nil,
@@ -1137,6 +1138,7 @@ public extension Gemstone.GemPerpetualDetails {
     ) -> Gemstone.GemPerpetualDetails {
         Gemstone.GemPerpetualDetails(
             title: title,
+            allowsActions: allowsActions,
             sections: sections,
             modifyButtons: modifyButtons,
             position: position,
@@ -2263,7 +2265,6 @@ public extension Gemstone.SwapQuote {
         slippageBps: UInt32 = 0,
         slippageMode: Gemstone.SwapperSlippageMode = .auto,
         etaInSeconds: UInt32? = nil,
-        useMaxAmount: Bool? = nil,
     ) -> Gemstone.SwapQuote {
         Gemstone.SwapQuote(
             fromAddress: fromAddress,
@@ -2275,7 +2276,6 @@ public extension Gemstone.SwapQuote {
             slippageBps: slippageBps,
             slippageMode: slippageMode,
             etaInSeconds: etaInSeconds,
-            useMaxAmount: useMaxAmount,
         )
     }
 }

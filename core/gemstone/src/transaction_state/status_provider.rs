@@ -262,14 +262,13 @@ mod tests {
     fn test_in_transit_swap_update() {
         let metadata = TransactionSwapMetadata::new(Chain::Ton.as_asset_id(), BigUint::from(1000000u64), Chain::Solana.as_asset_id(), BigUint::from(966847u64), SwapProvider::NearIntents);
         let completed = in_transit_swap_update(SwapResult {
-            status: SwapStatus::Completed,
             metadata: Some(metadata.clone()),
             eta_in_seconds: Some(120),
+            ..SwapResult::from(SwapStatus::Completed)
         });
         let pending = in_transit_swap_update(SwapResult {
-            status: SwapStatus::Pending,
-            metadata: None,
             eta_in_seconds: Some(120),
+            ..SwapResult::from(SwapStatus::Pending)
         });
         let missing = in_transit_swap_update(SwapResult::pending());
         assert_eq!(completed.state, TransactionState::Confirmed);

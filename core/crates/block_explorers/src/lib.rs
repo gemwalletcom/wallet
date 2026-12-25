@@ -44,6 +44,10 @@ pub trait BlockExplorer: Send + Sync {
     }
 }
 
+pub fn get_transaction_explorer(chain: Chain, provider: Option<SwapProvider>, name: &str) -> Box<dyn BlockExplorer> {
+    provider.and_then(|provider| swap_explorer(provider, chain)).unwrap_or_else(|| get_block_explorer(chain, name))
+}
+
 pub fn get_block_explorer(chain: Chain, name: &str) -> Box<dyn BlockExplorer> {
     let mut explorers = get_block_explorers(chain);
     let index = explorers.iter().position(|explorer| explorer.name() == name).unwrap_or_default();
@@ -116,7 +120,7 @@ pub fn get_block_explorers(chain: Chain) -> Vec<Box<dyn BlockExplorer>> {
     }
 }
 
-pub fn swap_explorer(provider: SwapProvider, chain: Chain) -> Option<Box<dyn BlockExplorer>> {
+fn swap_explorer(provider: SwapProvider, chain: Chain) -> Option<Box<dyn BlockExplorer>> {
     match provider {
         SwapProvider::Mayan => Some(MayanScan::boxed()),
         SwapProvider::Thorchain => Some(RuneScan::boxed()),

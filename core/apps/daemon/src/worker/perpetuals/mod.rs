@@ -13,7 +13,7 @@ pub async fn jobs(context: WorkerContext, shutdown: ShutdownReceiver) -> Result<
     let services = context.services();
     let config = services.config();
     let stream_producer = services.stream_producer("perpetuals_worker", shutdown.clone()).await?;
-    let perpetuals = services.perpetual_jobs(stream_producer).await?;
+    let perpetuals = services.perpetual_jobs(stream_producer, context.perpetual_metrics()).await?;
     let refresher = Arc::new(perpetuals.address_refresher());
 
     context

@@ -201,7 +201,9 @@ where
     }
 
     async fn get_swap_result(&self, request: &SwapResultRequest) -> Result<SwapResult, SwapperError> {
-        let result = self.explorer_client.get_transaction_status(&request.transaction_hash).await?;
+        let Some(result) = self.explorer_client.get_transaction_status(&request.transaction_hash).await? else {
+            return Ok(SwapResult::awaiting_deposit());
+        };
         let output_decimals = self.output_token_decimals(&result).await;
         Ok(map_swap_result(&result, output_decimals))
     }

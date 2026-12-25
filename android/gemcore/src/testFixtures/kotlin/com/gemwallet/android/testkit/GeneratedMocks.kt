@@ -1801,6 +1801,7 @@ fun mockGemPerpetualAmountSession(
 
 fun mockGemPerpetualDetails(
     title: String = "",
+    allowsActions: Boolean = false,
     sections: List<uniffi.gemstone.GemPerpetualSection> = emptyList(),
     modifyButtons: List<uniffi.gemstone.GemPerpetualButtonRow> = emptyList(),
     position: uniffi.gemstone.PerpetualPosition? = null,
@@ -1808,6 +1809,7 @@ fun mockGemPerpetualDetails(
     associatedAssets: List<uniffi.gemstone.GemPerpetualAssociatedAssetRow> = emptyList(),
 ) = uniffi.gemstone.GemPerpetualDetails(
     title = title,
+    allowsActions = allowsActions,
     sections = sections,
     modifyButtons = modifyButtons,
     position = position,
@@ -2663,7 +2665,6 @@ fun mockSwapQuote(
     slippageBps: UInt = 0u,
     slippageMode: uniffi.gemstone.SwapperSlippageMode = uniffi.gemstone.SwapperSlippageMode.AUTO,
     etaInSeconds: UInt? = null,
-    useMaxAmount: Boolean? = null,
 ) = uniffi.gemstone.SwapQuote(
     fromAddress = fromAddress,
     fromValue = fromValue,
@@ -2674,7 +2675,6 @@ fun mockSwapQuote(
     slippageBps = slippageBps,
     slippageMode = slippageMode,
     etaInSeconds = etaInSeconds,
-    useMaxAmount = useMaxAmount,
 )
 
 fun mockSwapQuoteData(

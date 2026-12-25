@@ -1,5 +1,6 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
+import Components
 import Foundation
 import PrimitivesComponents
 import SwiftUI
@@ -14,7 +15,7 @@ public struct SetPriceAlertNavigationStack: View {
     public var body: some View {
         NavigationStack {
             SetPriceAlertScene(model: model)
-                .toolbarDismissItem(type: .close, placement: .topBarLeading)
+                .toolbarDismissItem()
         }
     }
 }

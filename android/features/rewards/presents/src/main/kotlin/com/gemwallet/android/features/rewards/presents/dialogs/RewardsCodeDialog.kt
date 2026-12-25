@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,14 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import com.gemwallet.android.model.AuthRequest
-import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.GemTextField
-import com.gemwallet.android.ui.components.filters.FormDialog
-import com.gemwallet.android.ui.components.progress.CircularProgressIndicator16
+import com.gemwallet.android.ui.components.screen.ModalBottomSheet
 import com.gemwallet.android.ui.requestAuth
 import com.gemwallet.android.ui.theme.Spacer16
 import com.gemwallet.android.ui.theme.Spacer8
@@ -41,24 +37,13 @@ internal fun RewardsCodeDialog(isVisible: Boolean, title: String, label: String,
         if (input.isEmpty() || isLoading) return@done
         context.requestAuth(AuthRequest.Default) { onDone(input) }
     }
-    val done: @Composable () -> Unit = {
-        TextButton(
-            onClick = doneAction,
-            enabled = input.isNotEmpty() && !isLoading,
-        ) {
-            if (isLoading) {
-                CircularProgressIndicator16()
-            } else {
-                Text(stringResource(R.string.common_done))
-            }
-        }
-    }
-
-    FormDialog(
+    ModalBottomSheet(
         isVisible = isVisible,
+        onDismissRequest = onDismiss,
         title = title,
-        onDismiss = onDismiss,
-        doneAction = done,
+        onConfirm = doneAction,
+        isConfirmEnabled = input.isNotEmpty(),
+        isConfirmLoading = isLoading,
     ) {
         LaunchedEffect(Unit) {
             focusRequester.requestFocus()

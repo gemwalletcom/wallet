@@ -58,6 +58,11 @@ pub trait FeeAmount: BasisPointConvert + Mul<Output = Self> + Div<Output = Self>
 
 impl<T: BasisPointConvert + Mul<Output = T> + Div<Output = T> + Rem<Output = T> + Add<Output = T> + Sub<Output = T> + PartialOrd> FeeAmount for T {}
 
+pub fn value_before_bps<T: FeeAmount>(kept_value: T, bps: u32) -> T {
+    let kept = HUNDRED_PERCENT_IN_BPS - bps;
+    (kept_value * T::from_u32(HUNDRED_PERCENT_IN_BPS) + T::from_u32(kept - 1)) / T::from_u32(kept)
+}
+
 pub fn fee_side(fee_assets: &[AssetId], from_asset: &AssetId, to_asset: &AssetId) -> Option<FeeSide> {
     FeeSide::from_available(fee_assets.contains(from_asset), fee_assets.contains(to_asset) && takes_output_fee(to_asset))
 }
@@ -101,10 +106,7 @@ impl ReferralFee {
 
     pub fn value_for_swap<T: FeeAmount>(&self, side: FeeSide, swap_value: T) -> T {
         match side {
-            FeeSide::Input => {
-                let kept = HUNDRED_PERCENT_IN_BPS - self.bps;
-                (swap_value * T::from_u32(HUNDRED_PERCENT_IN_BPS) + T::from_u32(kept - 1)) / T::from_u32(kept)
-            }
+            FeeSide::Input => value_before_bps(swap_value, self.bps),
             FeeSide::Output => swap_value,
         }
     }

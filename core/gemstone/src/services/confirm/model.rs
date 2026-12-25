@@ -66,11 +66,18 @@ impl GemConfirmLoadOptions {
         }
     }
 
-    pub(super) fn on_fee_selection(&self, selection: GemConfirmFeeSelection) -> GemConfirmLoadOptions {
-        Self { fee_selection: selection, ..self.clone() }
+    pub(super) fn on_fee_change(&self, change: GemNetworkFeeChange, loaded_fee_asset: Option<AssetId>) -> GemConfirmLoadOptions {
+        let options = match change.selection {
+            Some(fee_selection) => Self { fee_selection, ..self.clone() },
+            None => self.clone(),
+        };
+        match change.fee_asset_id {
+            Some(picked) => options.on_fee_asset(picked, loaded_fee_asset),
+            None => options,
+        }
     }
 
-    pub(super) fn on_fee_asset(&self, picked: AssetId, loaded_fee_asset: Option<AssetId>) -> GemConfirmLoadOptions {
+    fn on_fee_asset(&self, picked: AssetId, loaded_fee_asset: Option<AssetId>) -> GemConfirmLoadOptions {
         let current = self.fee_asset_id.clone().or(loaded_fee_asset);
         if current.is_some_and(|current| !super::rules::asset_pick_needs_reload(&current, &picked, None)) {
             return self.clone();
@@ -349,7 +356,63 @@ pub struct GemNetworkFeeScreen {
     pub custom: Option<GemCustomFeeSession>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, uniffi::Record)]
+pub struct GemNetworkFeeChange {
+    #[uniffi(default = None)]
+    pub selection: Option<GemConfirmFeeSelection>,
+    #[uniffi(default = None)]
+    pub fee_asset_id: Option<AssetId>,
+}
+
+#[uniffi::export]
 impl GemNetworkFeeScreen {
+    pub fn with_change(&self, change: GemNetworkFeeChange) -> Self {
+        let screen = match &change.selection {
+            Some(selection) => self.with_selection(selection),
+            None => self.clone(),
+        };
+        match change.fee_asset_id {
+            Some(asset_id) => screen.with_fee_asset(&asset_id),
+            None => screen,
+        }
+    }
+}
+
+impl GemNetworkFeeScreen {
+    fn with_selection(&self, selection: &GemConfirmFeeSelection) -> Self {
+        let picked = match selection {
+            GemConfirmFeeSelection::Priority { priority } => GemFeeRateKind::Priority { priority: *priority },
+            GemConfirmFeeSelection::Custom { .. } => GemFeeRateKind::Custom,
+        };
+        let Some(rates) = &self.rates else {
+            return self.clone();
+        };
+        let amount = rates.rows.iter().find(|row| row.kind == picked).and_then(|row| row.amount.clone());
+        let rows = rates.rows.iter().map(|row| GemFeeRateRow { is_selected: row.kind == picked, ..row.clone() }).collect();
+        Self {
+            fee: amount.or_else(|| self.fee.clone()),
+            rates: Some(GemFeeRateRows { rows, ..rates.clone() }),
+            ..self.clone()
+        }
+    }
+
+    fn with_fee_asset(&self, asset_id: &AssetId) -> Self {
+        if self.fee_asset.as_ref().is_some_and(|current| current.asset.id == *asset_id) {
+            return self.clone();
+        }
+        let Some(picked) = self.fee_assets.iter().find(|fee_asset| fee_asset.asset.id == *asset_id) else {
+            return self.clone();
+        };
+        Self {
+            fee: None,
+            additional_fees: vec![],
+            rates: None,
+            fee_asset: Some(picked.clone()),
+            fee_assets: self.fee_assets.clone(),
+            custom: None,
+        }
+    }
+
     pub fn fee(fee: GemFeeAmount) -> Self {
         Self {
             fee: Some(fee),
@@ -681,6 +744,44 @@ mod tests {
         assert!(preset.rates.is_some());
         assert!(preset.custom.is_none(), "no custom row, no custom field");
         assert!(preset.fee_asset.is_none(), "one fee asset is nothing to pick");
+    }
+
+    #[test]
+    fn test_a_fee_change_shows_on_the_screen_before_it_is_saved() {
+        let priority = |priority| GemNetworkFeeChange::selection(GemConfirmFeeSelection::Priority { priority });
+        let confirm_data = GemConfirmData::mock(primitives::Chain::Tempo, primitives::TransactionInputType::Transfer { asset: TEMPO_USDT0.clone() });
+        let screen = ConfirmState {
+            load: GemConfirmLoad {
+                fee_asset: TEMPO_USDT0.clone(),
+                fee_assets: vec![GemFeeAsset::mock(TEMPO_USDT0.clone()), GemFeeAsset::mock(TEMPO_PATHUSD.clone())],
+                fee: Some(GemConfirmFee::mock(GemTransferAmountResult::mock())),
+                ..GemConfirmLoad::mock()
+            },
+            confirm_data: Some(GemConfirmData {
+                fee_rates: vec![FeeRate::mock(FeePriority::Normal, 10), FeeRate::mock(FeePriority::Fast, 25)],
+                fee: TransactionFee {
+                    fee: num_bigint::BigInt::from(1_000_000),
+                    ..confirm_data.fee.clone()
+                },
+                ..confirm_data
+            }),
+            swap: None,
+        }
+        .network_fee_screen(Currency::USD, GemNumberFormat { decimal_separator: ".".to_string() });
+        let selected = |screen: &GemNetworkFeeScreen| screen.rates.iter().flat_map(|rates| &rates.rows).filter(|row| row.is_selected).map(|row| row.kind).collect::<Vec<_>>();
+
+        assert_eq!(screen.with_change(GemNetworkFeeChange::default()), screen);
+
+        let fast = screen.with_change(priority(FeePriority::Fast));
+        assert_eq!(selected(&fast), vec![GemFeeRateKind::Priority { priority: FeePriority::Fast }]);
+        assert_eq!(fast.fee, fast.rates.as_ref().and_then(|rates| rates.rows[1].amount.clone()), "the fee row follows the picked speed");
+        assert_ne!(fast.fee, fast.with_change(priority(FeePriority::Normal)).fee);
+
+        let pathusd = screen.with_change(GemNetworkFeeChange::fee_asset(&TEMPO_PATHUSD.id));
+        assert_eq!(pathusd.fee_asset.as_ref().map(|fee_asset| &fee_asset.asset.id), Some(&TEMPO_PATHUSD.id));
+        assert_eq!((pathusd.fee, pathusd.rates, pathusd.custom), (None, None, None), "amounts priced in the old fee token are not shown for the new one");
+        assert_eq!(screen.with_change(GemNetworkFeeChange::fee_asset(&TEMPO_USDT0.id)), screen, "the fee token already shown changes nothing");
+        assert_eq!(screen.with_change(GemNetworkFeeChange::fee_asset(&TEMPO_BRIDGED_USDC.id)), screen, "a token that is not offered cannot be picked");
     }
 
     #[test]

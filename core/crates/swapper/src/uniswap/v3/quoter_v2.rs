@@ -6,7 +6,7 @@ use gem_evm::{
 };
 use gem_jsonrpc::types::JsonRpcResponse;
 
-use crate::SwapperError;
+use crate::{SwapperError, uniswap::quote_result::QuoteEstimate};
 
 pub fn build_quoter_request(wallet_address: &str, quoter_v2: &str, amount_in: U256, path: &Bytes) -> EthereumRpc {
     let call_data: Vec<u8> = IQuoterV2::quoteExactInputCall { path: path.clone(), amountIn: amount_in }.abi_encode();
@@ -17,26 +17,31 @@ pub fn build_quoter_request(wallet_address: &str, quoter_v2: &str, amount_in: U2
     }
 }
 
-pub fn decode_quoter_response(response: &JsonRpcResponse<String>) -> Result<U256, SwapperError> {
+pub fn decode_quoter_response(response: &JsonRpcResponse<String>) -> Result<QuoteEstimate, SwapperError> {
     let decoded = HexDecode(&response.result).map_err(|_| SwapperError::ComputeQuoteError("Failed to decode quoter response".into()))?;
     let quoter_return = IQuoterV2::quoteExactInputCall::abi_decode_returns(&decoded).map_err(SwapperError::from)?;
 
-    Ok(quoter_return.amountOut)
+    Ok(QuoteEstimate {
+        amount_out: quoter_return.amountOut,
+        gas_estimate: Some(quoter_return.gasEstimate.saturating_to()),
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use alloy_primitives::hex::decode as HexDecode;
-    use gem_evm::uniswap::contracts::v3::IQuoterV2;
 
     #[test]
-    fn test_decode_quoter_v2_response() {
+    fn test_decode_quoter_response() {
         let result = "0x0000000000000000000000000000000000000000000000000000000001884eee000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000c00000000000000000000000000000000000000000000000000000000000014b1e00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000004d04db53840b0aec247bb9bd3ffc00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001";
-        let decoded = HexDecode(result).unwrap();
-        let quote = IQuoterV2::quoteExactInputCall::abi_decode_returns(&decoded).unwrap();
+        let response = JsonRpcResponse { id: Some(1), result: result.to_string() };
 
-        assert_eq!(quote.amountOut, U256::from(25710318));
-        assert_eq!(quote.gasEstimate, U256::from(84766));
+        assert_eq!(
+            decode_quoter_response(&response).unwrap(),
+            QuoteEstimate {
+                amount_out: U256::from(25710318),
+                gas_estimate: Some(84766)
+            }
+        );
     }
 }

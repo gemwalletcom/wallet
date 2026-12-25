@@ -21,7 +21,7 @@ use crate::{
             IUniversalRouter,
             v4::{IPoolManager, PoolKey},
         },
-        deployment::{UniversalRouterAbi, get_provider_by_chain_contract, v3, v4},
+        deployment::get_provider_by_chain_contract,
         path::decode_path,
     },
 };
@@ -34,26 +34,6 @@ use super::{ParseContext, ParseContextExt, TransactionParser, referral_fee_from_
 
 pub struct UniversalRouterParser;
 
-#[derive(Clone, Copy)]
-struct RouterAbi {
-    router: Option<Address>,
-    v3: UniversalRouterAbi,
-    v4: Option<UniversalRouterAbi>,
-}
-
-impl RouterAbi {
-    fn from_chain_contract(chain: &Chain, contract: &str) -> Self {
-        let v3_abi = v3::get_universal_router_abi_by_chain_contract(chain, contract);
-        let v4_abi = v4::get_universal_router_abi_by_chain_contract(chain, contract);
-
-        Self {
-            router: Address::from_str(contract).ok(),
-            v3: v3_abi.or(v4_abi).unwrap_or(UniversalRouterAbi::V2),
-            v4: v4_abi,
-        }
-    }
-}
-
 impl TransactionParser<ParseContext<'_>, PrimitivesTransaction> for UniversalRouterParser {
     fn matches(&self, context: &ParseContext<'_>) -> bool {
         context.transaction.to.as_ref().is_some_and(|to| get_provider_by_chain_contract(context.metadata.chain, to).is_some())
@@ -64,30 +44,19 @@ impl TransactionParser<ParseContext<'_>, PrimitivesTransaction> for UniversalRou
         let provider = get_provider_by_chain_contract(context.metadata.chain, to)?;
         let input_bytes = decode_hex(&context.transaction.input).ok()?;
         let execute_call = IUniversalRouter::executeCall::abi_decode_bounded(&input_bytes).ok()?;
-        let router_abi = RouterAbi::from_chain_contract(context.metadata.chain, to);
-        let metadata = decode_execute_swap_call(context.metadata.chain, router_abi, provider, &context.transaction.from, &execute_call, context.metadata.receipt)?;
+        let router = Address::from_str(to).ok();
+        let metadata = decode_execute_swap_call(context.metadata.chain, router, provider, &context.transaction.from, &execute_call, context.metadata.receipt)?;
 
         context.make_swap_transaction(&context.transaction.from, &context.transaction.from, &metadata)
     }
 }
 
-pub(crate) fn decode_execute_swap(chain: &Chain, universal_router_abi: UniversalRouterAbi, provider: SwapProvider, from: &str, input_bytes: &[u8], receipt: &TransactionReceipt) -> Option<TransactionSwapMetadata> {
+pub(crate) fn decode_execute_swap(chain: &Chain, provider: SwapProvider, from: &str, input_bytes: &[u8], receipt: &TransactionReceipt) -> Option<TransactionSwapMetadata> {
     let execute_call = IUniversalRouter::executeCall::abi_decode_bounded(input_bytes).ok()?;
-    decode_execute_swap_call(
-        chain,
-        RouterAbi {
-            router: None,
-            v3: universal_router_abi,
-            v4: None,
-        },
-        provider,
-        from,
-        &execute_call,
-        receipt,
-    )
+    decode_execute_swap_call(chain, None, provider, from, &execute_call, receipt)
 }
 
-fn decode_execute_swap_call(chain: &Chain, router_abi: RouterAbi, provider: SwapProvider, from: &str, execute_call: &IUniversalRouter::executeCall, receipt: &TransactionReceipt) -> Option<TransactionSwapMetadata> {
+fn decode_execute_swap_call(chain: &Chain, router: Option<Address>, provider: SwapProvider, from: &str, execute_call: &IUniversalRouter::executeCall, receipt: &TransactionReceipt) -> Option<TransactionSwapMetadata> {
     let commands = &execute_call.commands;
     let inputs = &execute_call.inputs;
     let mut swap_input: Option<(AssetId, U256, Address)> = None;
@@ -135,10 +104,10 @@ fn decode_execute_swap_call(chain: &Chain, router_abi: RouterAbi, provider: Swap
 
     for (command, input) in commands.iter().zip(inputs.iter()) {
         let swap_exact_in = match *command {
-            V3_SWAP_EXACT_IN_COMMAND => Some(decode_v3_swap_exact_in(input, router_abi.v3)?),
+            V3_SWAP_EXACT_IN_COMMAND => Some(decode_v3_swap_exact_in(input)?),
             V2_SWAP_EXACT_IN_COMMAND => Some(match provider {
                 SwapProvider::Aerodrome => decode_solidly_swap_exact_in(input)?,
-                _ => decode_v2_swap_exact_in(input, router_abi.v3)?,
+                _ => decode_v2_swap_exact_in(input)?,
             }),
             _ => None,
         };
@@ -173,10 +142,10 @@ fn decode_execute_swap_call(chain: &Chain, router_abi: RouterAbi, provider: Swap
             swap_output = Some((leg_to_asset, leg_to_value));
         }
         if command == &V4_SWAP_COMMAND
-            && let Some(universal_router_abi) = router_abi.v4
-            && let Ok(actions) = decode_action_data(input, universal_router_abi)
+            && provider == SwapProvider::UniswapV3
+            && let Ok(actions) = decode_action_data(input)
         {
-            let native_gross = router_abi.router.and_then(|router| native_v4_value_from_receipt(router, from, &actions, receipt));
+            let native_gross = router.and_then(|router| native_v4_value_from_receipt(router, from, &actions, receipt));
             let native_output = match native_referral_bips {
                 Some(bips) => native_gross.map(|gross| {
                     let fee = gross * bips / U256::from(HUNDRED_PERCENT_IN_BPS);
@@ -234,14 +203,14 @@ fn decode_execute_swap_call(chain: &Chain, router_abi: RouterAbi, provider: Swap
     Some(TransactionSwapMetadata::new(from_asset, from_value, to_asset, to_value, swap_provider).with_referral_fee(referral_fee))
 }
 
-fn decode_v3_swap_exact_in(input: &[u8], universal_router_abi: UniversalRouterAbi) -> Option<(U256, U256, Address, Address)> {
-    let swap_exact_in = V3SwapExactIn::abi_decode_for(input, universal_router_abi).ok()?;
+fn decode_v3_swap_exact_in(input: &[u8]) -> Option<(U256, U256, Address, Address)> {
+    let swap_exact_in = V3SwapExactIn::abi_decode(input).ok()?;
     let token_pair = decode_path(&swap_exact_in.path)?;
     Some((swap_exact_in.amount_in, swap_exact_in.amount_out_min, token_pair.token_in, token_pair.token_out))
 }
 
-fn decode_v2_swap_exact_in(input: &[u8], universal_router_abi: UniversalRouterAbi) -> Option<(U256, U256, Address, Address)> {
-    let swap_exact_in = V2SwapExactIn::abi_decode_for(input, universal_router_abi).ok()?;
+fn decode_v2_swap_exact_in(input: &[u8]) -> Option<(U256, U256, Address, Address)> {
+    let swap_exact_in = V2SwapExactIn::abi_decode(input).ok()?;
     Some((swap_exact_in.amount_in, swap_exact_in.amount_out_min, *swap_exact_in.path.first()?, *swap_exact_in.path.last()?))
 }
 
@@ -318,7 +287,6 @@ mod tests {
         actions::V4Action,
         command::{UniversalRouterCommand, encode_commands},
         contracts::v4::{IV4Router, PathKey},
-        deployment::UniversalRouterAbi,
         path::{TokenPair, build_pairs},
     };
     use alloy_primitives::{
@@ -382,6 +350,25 @@ mod tests {
     }
 
     #[test]
+    fn test_map_uniswap_app_router_swap() {
+        let transaction = load_json_rpc_result::<Transaction>(include_str!("../../../testdata/uniswap_app_router_eth_token_tx.json"));
+        let receipt = load_json_rpc_result::<TransactionReceipt>(include_str!("../../../testdata/uniswap_app_router_eth_token_tx_receipt.json"));
+        let swap_transaction = map_swap(&Chain::Unichain, &transaction, &receipt);
+
+        assert_eq!(swap_transaction.transaction_type, TransactionType::Swap);
+        assert_eq!(
+            swap_transaction.swap_metadata().unwrap(),
+            TransactionSwapMetadata::new(
+                AssetId::from_chain(Chain::Unichain),
+                BigUint::from(1_000_000_000_000u64),
+                AssetId::from_token(Chain::Unichain, "0x078D782b760474a361dDA0AF3839290b0EF57AD6"),
+                BigUint::from(1524u64),
+                SwapProvider::UniswapV4,
+            )
+        );
+    }
+
+    #[test]
     fn test_map_v4_native_swap_rejects_unverified_events() {
         let transaction = load_json_rpc_result::<Transaction>(include_str!("../../../testdata/v4_cake_bnb_transaction.json"));
         let receipt = load_json_rpc_result::<TransactionReceipt>(include_str!("../../../testdata/v4_cake_bnb_transaction_receipt.json"));
@@ -412,7 +399,7 @@ mod tests {
         let receipt = load_json_rpc_result::<TransactionReceipt>(include_str!("../../../testdata/v4_cake_bnb_transaction_receipt.json"));
         let execute = IUniversalRouter::executeCall::abi_decode(&decode_hex(&transaction.input).unwrap()).unwrap();
         let router = Address::from_str(transaction.to.as_ref().unwrap()).unwrap();
-        let mut actions = decode_action_data(&execute.inputs[0], UniversalRouterAbi::V2_1).unwrap();
+        let mut actions = decode_action_data(&execute.inputs[0]).unwrap();
         for recipient in [Address::from_str(&transaction.from).unwrap(), Address::from_str(MSG_SENDER).unwrap()] {
             actions[2] = V4Action::TAKE {
                 currency: Address::ZERO,
@@ -582,7 +569,7 @@ mod tests {
                 payer_is_user: false,
             }),
         ];
-        let metadata = decode_execute_swap(&Chain::Ethereum, UniversalRouterAbi::V2, SwapProvider::UniswapV3, wallet, &encode_commands(&commands, U256::ZERO), &TransactionReceipt::mock()).unwrap();
+        let metadata = decode_execute_swap(&Chain::Ethereum, SwapProvider::UniswapV3, wallet, &encode_commands(&commands, U256::ZERO), &TransactionReceipt::mock()).unwrap();
 
         assert_eq!(
             metadata,
@@ -822,7 +809,7 @@ mod tests {
         });
 
         let encoded_actions = crate::uniswap::actions::encode_actions(&[action]);
-        let decoded_actions = crate::uniswap::actions::decode_action_data(&encoded_actions, UniversalRouterAbi::V2);
+        let decoded_actions = crate::uniswap::actions::decode_action_data(&encoded_actions);
         assert!(decoded_actions.is_ok());
 
         let actions = decoded_actions.unwrap();

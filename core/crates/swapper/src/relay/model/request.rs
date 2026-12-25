@@ -23,7 +23,8 @@ pub enum RelayStatus {
 impl RelayStatus {
     pub fn into_swap_status(self) -> SwapStatus {
         match self {
-            RelayStatus::Pending | RelayStatus::Waiting | RelayStatus::Depositing | RelayStatus::Submitted | RelayStatus::Unknown => SwapStatus::Pending,
+            RelayStatus::Waiting => SwapStatus::AwaitingDeposit,
+            RelayStatus::Pending | RelayStatus::Depositing | RelayStatus::Submitted | RelayStatus::Unknown => SwapStatus::Pending,
             RelayStatus::Success | RelayStatus::Completed => SwapStatus::Completed,
             RelayStatus::Failed | RelayStatus::Failure => SwapStatus::Failed,
             RelayStatus::Refund | RelayStatus::Refunded => SwapStatus::Refunded,
@@ -67,6 +68,7 @@ pub struct RelayRequestData {
     #[serde(default)]
     pub in_txs: Vec<RelayRequestTransaction>,
     pub app_fees: Option<RelayRequestAppFees>,
+    pub fail_reason: Option<String>,
     pub refund_fail_reason: Option<String>,
 }
 
@@ -95,24 +97,26 @@ pub struct RelayRequestTransaction {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RelayRoute {
-    pub actual: Option<RelayRouteActual>,
+    pub quoted: Option<RelayRouteSides>,
+    pub actual: Option<RelayRouteSides>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct RelayRouteActual {
+pub struct RelayRouteSides {
     pub origin: Option<RelayRouteSide>,
     pub destination: Option<RelayRouteSide>,
 }
 
-impl RelayRouteActual {
+impl RelayRoute {
     pub fn currency_in(&self) -> Option<&RelayCurrencyDetail> {
-        self.origin.as_ref()?.input_currency.as_ref()
+        self.actual.as_ref()?.origin.as_ref()?.input_currency.as_ref()
     }
 
     pub fn currency_out(&self) -> Option<&RelayCurrencyDetail> {
-        let origin_output = self.origin.as_ref().and_then(|origin| origin.output_currency.as_ref());
-        self.destination.as_ref().and_then(|destination| destination.output_currency.as_ref()).or(origin_output)
+        let actual = self.actual.as_ref()?;
+        let quoted_destination = self.quoted.as_ref().and_then(|quoted| quoted.destination.as_ref());
+        actual.destination.as_ref().or(quoted_destination).or(actual.origin.as_ref())?.output_currency.as_ref()
     }
 }
 

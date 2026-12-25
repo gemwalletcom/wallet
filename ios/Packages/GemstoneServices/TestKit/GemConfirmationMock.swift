@@ -6,7 +6,6 @@ public import typealias Gemstone.Chain
 public import protocol Gemstone.GemConfirmationProtocol
 public import enum Gemstone.GemConfirmError
 public import struct Gemstone.GemConfirmErrorInfo
-public import enum Gemstone.GemConfirmFeeSelection
 public import struct Gemstone.GemConfirmHeader
 public import struct Gemstone.GemConfirmLoad
 public import enum Gemstone.GemConfirmRowContent
@@ -16,6 +15,7 @@ public import struct Gemstone.GemConfirmViewState
 public import struct Gemstone.GemFeeRateRows
 public import enum Gemstone.GemKeystoreAuthentication
 public import enum Gemstone.GemListRow
+public import struct Gemstone.GemNetworkFeeChange
 public import struct Gemstone.GemNetworkFeeScreen
 public import struct Gemstone.GemNumberFormat
 public import enum Gemstone.GemSubmitResult
@@ -74,11 +74,7 @@ public final class GemConfirmationMock: GemConfirmationProtocol, @unchecked Send
         .mock()
     }
 
-    public func changeFee(selection _: GemConfirmFeeSelection) -> Bool {
-        true
-    }
-
-    public func changeFeeAsset(assetId _: AssetId) -> Bool {
+    public func changeFee(change _: GemNetworkFeeChange) -> Bool {
         true
     }
 

@@ -17,7 +17,7 @@ use gem_ton::signer::TonChainSigner;
 use gem_tron::signer::TronChainSigner;
 use gem_xrp::signer::XrpChainSigner;
 use gem_zcash::ZcashChainSigner;
-use primitives::swap::{ApprovalData, SwapData, SwapQuoteDataType};
+use primitives::swap::ApprovalData;
 use primitives::{Asset, BitcoinChain, Chain, ChainSigner, ChainType, SignerError, SignerInput, TransactionInputType, TransactionLoadInput, TransactionType, TransferDataOutputType};
 use zeroize::Zeroizing;
 
@@ -57,11 +57,11 @@ impl ChainTransactionSigner {
     }
 
     pub fn sign_input(&self, input: SignerInput, private_key: Zeroizing<Vec<u8>>) -> Result<Vec<GemSignedTransaction>, GemstoneError> {
-        self.route(&input, private_key.as_slice())
+        let transaction_type = input.input_type.transaction_type();
+        self.route(&input.swap_deposit_as_transfer(), transaction_type, private_key.as_slice())
     }
 
-    fn route(&self, input: &SignerInput, private_key: &[u8]) -> Result<Vec<GemSignedTransaction>, GemstoneError> {
-        let transaction_type = input.input_type.transaction_type();
+    fn route(&self, input: &SignerInput, transaction_type: TransactionType, private_key: &[u8]) -> Result<Vec<GemSignedTransaction>, GemstoneError> {
         match &input.input.input_type {
             TransactionInputType::Withdrawal { .. } => self.one(input, private_key, transaction_type, "withdrawal", |signer, i, key| signer.sign_withdrawal(i, key)),
             TransactionInputType::Deposit { .. } => self.one(input, private_key, transaction_type, "deposit", |signer, i, key| signer.sign_deposit(i, key)),
@@ -91,10 +91,7 @@ impl ChainTransactionSigner {
             TransactionInputType::Stake { .. } => self.many(input, private_key, "stake", |signer, i, key| signer.sign_stake(i, key)),
             TransactionInputType::Perpetual { .. } => self.many(input, private_key, "perpetual", |signer, i, key| signer.sign_perpetual(i, key)),
             TransactionInputType::Earn { .. } => self.many(input, private_key, "earn", |signer, i, key| signer.sign_earn(i, key)),
-            TransactionInputType::Swap { from_asset, swap_data, .. } => match swap_data.data.data_type {
-                SwapQuoteDataType::Contract => self.many(input, private_key, "swap", |signer, i, key| signer.sign_swap(i, key)),
-                SwapQuoteDataType::Transfer => self.sign_swap_transfer(input, private_key, from_asset, swap_data),
-            },
+            TransactionInputType::Swap { .. } => self.many(input, private_key, "swap", |signer, i, key| signer.sign_swap(i, key)),
         }
     }
 
@@ -110,21 +107,6 @@ impl ChainTransactionSigner {
             fee: input.fee.clone(),
         };
         self.one(&approve, private_key, TransactionType::TokenApproval, "token approval", |signer, i, key| signer.sign_token_approval(i, key))
-    }
-
-    fn sign_swap_transfer(&self, input: &SignerInput, private_key: &[u8], from_asset: &Asset, swap_data: &SwapData) -> Result<Vec<GemSignedTransaction>, GemstoneError> {
-        let is_token = from_asset.id.is_token();
-        let value = if input.input.is_max_value && !is_token { input.input.value.clone() } else { swap_data.quote.from_value.clone() };
-        let mut rewritten = input.clone();
-        rewritten.input.input_type = TransactionInputType::Transfer { asset: from_asset.clone() };
-        rewritten.input.destination_address = swap_data.data.to.clone();
-        rewritten.input.value = value;
-        rewritten.input.memo = swap_data.data.memo.clone();
-        if is_token {
-            self.one(&rewritten, private_key, TransactionType::Swap, "token transfer", |signer, i, key| signer.sign_token_transfer(i, key))
-        } else {
-            self.one(&rewritten, private_key, TransactionType::Swap, "transfer", |signer, i, key| signer.sign_transfer(i, key))
-        }
     }
 
     fn one<F>(&self, input: &SignerInput, private_key: &[u8], transaction_type: TransactionType, action: &'static str, method: F) -> Result<Vec<GemSignedTransaction>, GemstoneError>
@@ -208,6 +190,7 @@ mod tests {
     use primitives::contract_constants::HYPERLIQUID_ARBITRUM_DEPOSIT_ADDRESS;
     use primitives::hex;
     use primitives::known_assets::HYPERCORE_SPOT_USDC;
+    use primitives::swap::SwapData;
     use primitives::testkit::signer_mock::{TEST_EVM_RECIPIENT, TEST_PRIVATE_KEY, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS};
     use primitives::{
         ApplicationMetadata, DelegationValidator, StakeType, SwapProvider, TransactionFee, TransactionLoadInput, TransactionLoadMetadata, TransferDataExtra, TransferDataOutputType, contract_call_data::ContractCallData, nft::NFTAsset,
@@ -382,8 +365,6 @@ mod tests {
             "the swap after an approval is signed with the next nonce"
         );
 
-        // Transfer swap -> rewritten as a native transfer to swap_data.data.to with quote.from_value
-        // (NOT the input value), so it matches a hand-built transfer of that amount to that address.
         let transfer_swap = SignerInput::mock_evm(
             TransactionInputType::Swap {
                 from_asset: Asset::mock(),
@@ -396,7 +377,6 @@ mod tests {
         let expected_transfer = SignerInput::mock_evm(TransactionInputType::Transfer { asset: Asset::mock() }, "500", 21000);
         assert_eq!(sign_one(transfer_swap), signed(vec![EvmChainSigner.sign_transfer(&expected_transfer, &key).unwrap()], TransactionType::Swap, Some(0)));
 
-        // Token transfer swap uses quote.from_value and routes to sign_token_transfer.
         let token_swap = SignerInput::mock_evm(
             TransactionInputType::Swap {
                 from_asset: Asset::mock_erc20(),
@@ -409,18 +389,17 @@ mod tests {
         let expected_token = SignerInput::mock_evm(TransactionInputType::Transfer { asset: Asset::mock_erc20() }, "500", 65000);
         assert_eq!(sign_one(token_swap), signed(vec![EvmChainSigner.sign_token_transfer(&expected_token, &key).unwrap()], TransactionType::Swap, Some(0)));
 
-        // Max-amount native transfer swap keeps the (fee-adjusted) input value instead of quote.from_value.
         let mut max_swap = SignerInput::mock_evm(
             TransactionInputType::Swap {
                 from_asset: Asset::mock(),
                 to_asset: Asset::mock(),
                 swap_data: SwapData::mock_transfer(SwapProvider::UniswapV3, "500", "400", TEST_EVM_RECIPIENT),
             },
-            "777",
+            "490",
             21000,
         );
         max_swap.input.is_max_value = true;
-        let expected_max = SignerInput::mock_evm(TransactionInputType::Transfer { asset: Asset::mock() }, "777", 21000);
+        let expected_max = SignerInput::mock_evm(TransactionInputType::Transfer { asset: Asset::mock() }, "490", 21000);
         assert_eq!(sign_one(max_swap), signed(vec![EvmChainSigner.sign_transfer(&expected_max, &key).unwrap()], TransactionType::Swap, Some(0)));
     }
 

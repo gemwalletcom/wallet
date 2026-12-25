@@ -31,7 +31,6 @@ import com.gemwallet.android.ui.models.navigation.RouteArgument
 import com.gemwallet.android.ui.style.iconRes
 import com.wallet.core.primitives.Asset
 import com.wallet.core.primitives.AssetId
-import com.wallet.core.primitives.FeePriority
 import com.wallet.core.primitives.Wallet
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -64,7 +63,6 @@ import uniffi.gemstone.GemConfirmButton
 import uniffi.gemstone.GemConfirmButtonKind
 import uniffi.gemstone.GemConfirmErrorInfo
 import uniffi.gemstone.GemConfirmException
-import uniffi.gemstone.GemConfirmFeeSelection
 import uniffi.gemstone.GemConfirmHeader
 import uniffi.gemstone.GemConfirmPhase
 import uniffi.gemstone.GemConfirmRowContent
@@ -74,6 +72,7 @@ import uniffi.gemstone.GemConfirmTransferServiceInterface
 import uniffi.gemstone.GemInfoAction
 import uniffi.gemstone.GemKeystoreAuthentication
 import uniffi.gemstone.GemListRow
+import uniffi.gemstone.GemNetworkFeeChange
 import uniffi.gemstone.GemNetworkFeeScreen
 import uniffi.gemstone.GemRefreshKind
 import uniffi.gemstone.GemSubmitResult
@@ -279,18 +278,12 @@ class ConfirmTransferViewModel @Inject constructor(
         confirmation?.header(screen)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    fun changeFeePriority(priority: FeePriority) = changeFeeSelection(GemConfirmFeeSelection.Priority(priority.toGem()))
-
-    fun changeFeeSelection(selection: GemConfirmFeeSelection) {
-        if (confirmation.value?.changeFee(selection) == true) load()
+    fun changeFee(change: GemNetworkFeeChange) {
+        if (confirmation.value?.changeFee(change) == true) load()
     }
 
     fun changePaymentAsset(assetId: AssetId) {
         if (confirmation.value?.changePaymentAsset(assetId.toIdentifier()) == true) load()
-    }
-
-    fun changeFeeAsset(assetId: AssetId) {
-        if (confirmation.value?.changeFeeAsset(assetId.toIdentifier()) == true) load()
     }
 
     fun load() {

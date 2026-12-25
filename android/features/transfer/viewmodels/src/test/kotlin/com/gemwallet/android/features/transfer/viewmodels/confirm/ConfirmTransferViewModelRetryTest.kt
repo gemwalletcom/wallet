@@ -19,7 +19,6 @@ import com.gemwallet.android.testkit.mockPerpetualConfirmData
 import com.gemwallet.android.ui.R
 import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.Currency
-import com.wallet.core.primitives.FeePriority
 import com.wallet.core.primitives.PerpetualDirection
 import com.wallet.core.primitives.PerpetualMarginType
 import io.mockk.coEvery
@@ -40,12 +39,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
+import uniffi.gemstone.FeePriority
 import uniffi.gemstone.GemConfirmAction
 import uniffi.gemstone.GemConfirmException
 import uniffi.gemstone.GemConfirmFeeSelection
 import uniffi.gemstone.GemConfirmPhase
 import uniffi.gemstone.GemConfirmation
 import uniffi.gemstone.GemLocalizedText
+import uniffi.gemstone.GemNetworkFeeChange
 import uniffi.gemstone.GemPerpetualConfirmedAction
 import uniffi.gemstone.GemRecipient
 import uniffi.gemstone.GemSubmitMessage
@@ -62,6 +63,7 @@ import java.math.BigInteger
 class ConfirmTransferViewModelRetryTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
+    private val fastFee = GemNetworkFeeChange(selection = GemConfirmFeeSelection.Priority(FeePriority.FAST))
     private val asset = mockHyperCoreBtc()
     private val account = mockAccount(chain = Chain.HyperCore)
     private val confirmation = mockk<GemConfirmation> {
@@ -101,12 +103,12 @@ class ConfirmTransferViewModelRetryTest {
         coVerify(exactly = 2) { confirmation.load() }
         assertEquals(GemConfirmPhase.READY, viewModel.screen.value.phase)
 
-        viewModel.changeFeePriority(FeePriority.Fast)
+        viewModel.changeFee(fastFee)
         advanceUntilIdle()
         viewModel.load()
         advanceUntilIdle()
         coVerify(exactly = 4) { confirmation.load() }
-        verify(exactly = 1) { confirmation.changeFee(GemConfirmFeeSelection.Priority(FeePriority.Fast.toGem())) }
+        verify(exactly = 1) { confirmation.changeFee(fastFee) }
     }
 
     @Test
@@ -200,7 +202,7 @@ class ConfirmTransferViewModelRetryTest {
                     fee = mockGemConfirmFee(
                         value = BigInteger.ONE,
                         formatted = feeAmount(mockAsset(id = mockAssetId(chain = Chain.Ethereum), name = "Ethereum", symbol = "ETH", decimals = 18u).toGem(), BigInteger.ONE, null, Currency.USD.toGem()),
-                        selectedPriority = FeePriority.Normal.toGem(),
+                        selectedPriority = FeePriority.NORMAL,
                         amount = GemTransferAmountResult.Amount(TransferAmount(value = BigInteger.ONE, networkFee = BigInteger.ONE, isMaxAmount = false)),
                     ),
                 )

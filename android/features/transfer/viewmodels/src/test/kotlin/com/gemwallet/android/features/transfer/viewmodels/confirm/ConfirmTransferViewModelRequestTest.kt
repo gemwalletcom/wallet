@@ -17,7 +17,6 @@ import com.gemwallet.android.testkit.mockGemTransferData
 import com.gemwallet.android.testkit.mockWallet
 import com.gemwallet.android.ui.models.navigation.RouteArgument
 import com.wallet.core.primitives.Chain
-import com.wallet.core.primitives.FeePriority
 import com.wallet.core.primitives.WalletId
 import io.mockk.coEvery
 import io.mockk.every
@@ -32,10 +31,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
+import uniffi.gemstone.FeePriority
 import uniffi.gemstone.GemButtonState
 import uniffi.gemstone.GemConfirmFeeSelection
 import uniffi.gemstone.GemConfirmPhase
 import uniffi.gemstone.GemConfirmation
+import uniffi.gemstone.GemNetworkFeeChange
 import uniffi.gemstone.GemRecipient
 import uniffi.gemstone.TransactionInputType
 import java.math.BigInteger
@@ -44,6 +45,7 @@ import java.math.BigInteger
 class ConfirmTransferViewModelRequestTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
+    private val fastFee = GemNetworkFeeChange(selection = GemConfirmFeeSelection.Priority(FeePriority.FAST))
     private val asset = mockAsset(id = mockAssetId(chain = Chain.Ethereum), name = "Ethereum", symbol = "ETH", decimals = 18u)
     private val account = mockAccount(chain = Chain.Ethereum)
     private val confirmation = mockk<GemConfirmation>(relaxed = true).stubViewState()
@@ -107,14 +109,14 @@ class ConfirmTransferViewModelRequestTest {
         val viewModel = viewModel(SavedStateHandle())
         viewModel.init(transfer)
         advanceUntilIdle()
-        viewModel.changeFeePriority(FeePriority.Fast)
+        viewModel.changeFee(fastFee)
         advanceUntilIdle()
 
         viewModel.init(transfer)
         advanceUntilIdle()
 
         verify(exactly = 1) { confirm.confirmService.confirmation(any(), transfer, any()) }
-        verify(exactly = 1) { confirmation.changeFee(GemConfirmFeeSelection.Priority(FeePriority.Fast.toGem())) }
+        verify(exactly = 1) { confirmation.changeFee(fastFee) }
     }
 
     @Test

@@ -1,4 +1,4 @@
-use crate::SwapAmountMode;
+use crate::{SwapperError, error::ProviderErrorResponse};
 use num_bigint::BigUint;
 use serde::{Deserialize, Serialize};
 use serde_serializers::deserialize_biguint_from_str;
@@ -43,15 +43,6 @@ pub enum SwapType {
     FlexInput,
 }
 
-impl SwapType {
-    pub fn amount_mode(&self) -> SwapAmountMode {
-        match self {
-            Self::ExactInput => SwapAmountMode::Fixed,
-            Self::FlexInput => SwapAmountMode::Flexible,
-        }
-    }
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum DepositMode {
@@ -89,11 +80,23 @@ pub struct QuoteResponseError {
     pub message: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(untagged)]
-pub enum QuoteResponseResult {
-    Ok(Box<QuoteResponse>),
-    Err(QuoteResponseError),
+impl QuoteResponseError {
+    const BRIDGE_MINIMUM: &str = "Amount is too low for bridge";
+    const BRIDGE_MINIMUM_VALUE: &str = "try at least ";
+    const SWAP_LIMIT: &str = "minimum swap amount";
+
+    fn min_amount(&self) -> Option<String> {
+        self.message.split_once(Self::BRIDGE_MINIMUM_VALUE).map(|(_, minimum)| minimum.to_string())
+    }
+}
+
+impl ProviderErrorResponse for QuoteResponseError {
+    fn into_swapper_error(self) -> Option<SwapperError> {
+        if [Self::BRIDGE_MINIMUM, Self::SWAP_LIMIT].iter().any(|minimum| self.message.contains(minimum)) {
+            return Some(SwapperError::InputAmountError { min_amount: self.min_amount() });
+        }
+        Some(SwapperError::ComputeQuoteError(format!("Near Intents quote error: {}", self.message)))
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -120,27 +123,99 @@ pub struct Quote {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExplorerTransaction {
-    pub deposit_address: String,
-    #[serde(default)]
-    pub deposit_memo: Option<String>,
+    pub origin_chain_tx_hashes: Vec<String>,
+    #[serde(flatten)]
+    pub swap: SwapTransaction,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SwapTransaction {
     pub status: String,
     pub origin_asset: String,
     pub destination_asset: String,
     pub amount_in: String,
     pub amount_out: String,
-    pub origin_chain_tx_hashes: Vec<String>,
     #[serde(default)]
     pub destination_chain_tx_hashes: Vec<String>,
     #[serde(default)]
     pub app_fees: Vec<AppFee>,
+    pub refund_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExplorerTransactionsQuery {
     pub search: String,
-    pub deposit_memo: Option<String>,
     pub number_of_transactions: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StatusQuery {
+    pub deposit_address: String,
+    pub deposit_memo: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StatusResponse {
+    status: String,
+    swap_details: StatusSwapDetails,
+    quote_response: StatusQuoteResponse,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StatusSwapDetails {
+    amount_in: Option<String>,
+    amount_out: Option<String>,
+    destination_chain_tx_hashes: Vec<StatusTransaction>,
+    refund_reason: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct StatusTransaction {
+    hash: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StatusQuoteResponse {
+    quote_request: StatusQuoteRequest,
+    quote: StatusQuote,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StatusQuoteRequest {
+    origin_asset: String,
+    destination_asset: String,
+    #[serde(default)]
+    app_fees: Vec<AppFee>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StatusQuote {
+    amount_in: String,
+    amount_out: String,
+}
+
+impl From<StatusResponse> for SwapTransaction {
+    fn from(response: StatusResponse) -> Self {
+        let StatusQuoteResponse { quote_request, quote } = response.quote_response;
+        Self {
+            status: response.status,
+            origin_asset: quote_request.origin_asset,
+            destination_asset: quote_request.destination_asset,
+            amount_in: response.swap_details.amount_in.unwrap_or(quote.amount_in),
+            amount_out: response.swap_details.amount_out.unwrap_or(quote.amount_out),
+            destination_chain_tx_hashes: response.swap_details.destination_chain_tx_hashes.into_iter().map(|transaction| transaction.hash).collect(),
+            app_fees: quote_request.app_fees,
+            refund_reason: response.swap_details.refund_reason,
+        }
+    }
 }
 
 #[cfg(test)]

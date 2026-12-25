@@ -13,6 +13,7 @@ use crate::{
         deadline::get_sig_deadline,
         discovery::{PoolDiscovery, candidate_pairs, discover_v4_pools},
         fee_token::is_quote_input_fee_token,
+        gas_limit::swap_gas_limit,
         quote_result::{OutpricedPaths, get_best_quote},
         routed_asset::{Funding, Protocol, RoutedAsset, base_pair, routed_pair, routed_request},
         swap_route::{PoolPath, RouteData, get_intermediaries},
@@ -28,7 +29,6 @@ use gem_hash::keccak::keccak256;
 use primitives::{AssetId, Chain, EVMChain, known_assets::STABLECOIN_ASSET_IDS};
 
 use super::{
-    DEFAULT_SWAP_GAS_LIMIT, TEMPO_SWAP_GAS_LIMIT,
     commands::build_commands,
     path::{build_pool_key, build_pool_keys, build_quote_exact_params},
     quoter::{build_quote_exact_request, build_quote_exact_single_request},
@@ -125,6 +125,10 @@ impl Swapper for UniswapV4 {
         SwapAmountMode::Fixed
     }
 
+    fn signs_permit2(&self, request: &QuoteRequest) -> bool {
+        Self::routed_request(request).is_ok_and(|(_, input, ..)| input.funding == Funding::Token)
+    }
+
     async fn preload_routes(&self, from_asset: &AssetId, to_asset: &AssetId) {
         let Ok((_, input, output)) = routed_pair(from_asset, to_asset, PROTOCOL) else {
             return;
@@ -179,11 +183,7 @@ impl Swapper for UniswapV4 {
             }
             Funding::Value | Funding::RouterBalance => (None, None),
         };
-        let swap_gas_limit = match from_asset.chain {
-            Chain::Tempo => TEMPO_SWAP_GAS_LIMIT,
-            _ => DEFAULT_SWAP_GAS_LIMIT,
-        };
-        let gas_limit = (approval.is_some() || permit2.is_some()).then(|| swap_gas_limit.to_string());
+        let gas_limit = (approval.is_some() || permit2.is_some()).then(|| swap_gas_limit(from_asset.chain, route_data.gas_estimate).to_string());
 
         let sig_deadline = get_sig_deadline();
         let base_pair = base_pair(evm_chain, PROTOCOL);
@@ -204,7 +204,12 @@ impl Swapper for UniswapV4 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Permit2ApprovalData, alien::mock::ProviderMock, testkit::mock_quote, uniswap::quote_result::QuoteResult};
+    use crate::{
+        Permit2ApprovalData,
+        alien::mock::ProviderMock,
+        testkit::mock_quote,
+        uniswap::quote_result::{QuoteEstimate, QuoteResult},
+    };
     use num_bigint::BigUint;
     use primitives::{
         asset_constants::{ETHEREUM_USDC_TOKEN_ID, ETHEREUM_USDS_TOKEN_ID, ETHEREUM_USDT_TOKEN_ID, ETHEREUM_WETH_TOKEN_ID, TEMPO_BRIDGED_USDC_ASSET_ID},
@@ -259,7 +264,10 @@ mod tests {
             fee_tier: FeeTier::Hundred,
         };
         let quote = QuoteResult {
-            amount_out: U256::from(1_000_000u64),
+            quote: QuoteEstimate {
+                amount_out: U256::from(1_000_000u64),
+                gas_estimate: Some(100_000),
+            },
             path: PoolPath::new(PROTOCOL, vec![pair]),
         }
         .into_quote(&request, swapper.provider().clone(), true, U256::from(1));
@@ -277,6 +285,7 @@ mod tests {
                 permit2_nonce: 0,
             })
         );
+        assert_eq!(data.gas_limit, Some("650000".to_string()));
     }
 
     #[test]

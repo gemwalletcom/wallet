@@ -9,7 +9,7 @@ use primitives::{ApplicationMetadata, Asset, AssetId, Chain, PlatformStore, Simu
 
 use super::GemConfirmError;
 use super::{
-    GemConfirmData, GemConfirmFee, GemConfirmFeeSelection, GemConfirmInput, GemConfirmLoad, GemConfirmMetadata, GemConfirmService, GemConfirmSimulationState, GemConfirmTransferService, GemFeeAsset, GemTransferAmountResult, SendInput,
+    GemConfirmData, GemConfirmFee, GemConfirmFeeSelection, GemConfirmInput, GemConfirmLoad, GemConfirmMetadata, GemConfirmService, GemConfirmSimulationState, GemConfirmTransferService, GemFeeAsset, GemNetworkFeeChange, GemTransferAmountResult, SendInput,
 };
 use crate::api::{GemApiClient, GemDeviceApiClient, GemStaticApiClient};
 use crate::gateway::GemGateway;
@@ -466,6 +466,19 @@ impl SendInput {
 
 pub fn gwei(value: u64) -> BigInt {
     BigInt::from(value) * 1_000_000_000
+}
+
+impl GemNetworkFeeChange {
+    pub fn selection(selection: GemConfirmFeeSelection) -> Self {
+        Self { selection: Some(selection), fee_asset_id: None }
+    }
+
+    pub fn fee_asset(asset_id: &AssetId) -> Self {
+        Self {
+            selection: None,
+            fee_asset_id: Some(asset_id.clone()),
+        }
+    }
 }
 
 impl GemFeeAsset {

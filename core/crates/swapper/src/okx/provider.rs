@@ -241,7 +241,7 @@ mod tests {
         assert_eq!(approval.token, ETHEREUM_USDC_TOKEN_ID);
         assert_eq!(approval.spender, EVM_TOKEN_APPROVE);
         assert_eq!(approval.value, BigUint::from(1000000u64));
-        assert_eq!(quote_data.gas_limit.as_deref(), Some("300000"));
+        assert_eq!(quote_data.gas_limit.as_deref(), Some("400000"));
     }
 }
 

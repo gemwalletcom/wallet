@@ -7,7 +7,6 @@ import Style
 import SwiftUI
 
 public struct InfoSheetScene: View {
-    @Environment(\.dismiss) private var dismiss
     @State private var isPresentedUrl: URL? = nil
 
     private let model: InfoSheetModel
@@ -28,17 +27,7 @@ public struct InfoSheetScene: View {
                     maxHeight: .infinity,
                 )
                 .padding(.horizontal, .medium)
-                .toolbar(content: {
-                    Button("", systemImage: SystemImage.xmark) {
-                        dismiss()
-                    }
-                    .liquidGlass { view in
-                        view
-                            .buttonStyle(.bordered)
-                            .buttonBorderShape(.circle)
-                            .padding(.top, .medium)
-                    }
-                })
+                .toolbarDismissItem()
                 .if(model.shouldShowButton) {
                     $0.safeAreaView {
                         actionButtons

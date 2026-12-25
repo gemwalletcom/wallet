@@ -95,9 +95,9 @@ Some providers swap whatever arrives at a deposit address, so the network fee si
 
 | When the user swaps 100% of a network's coin and | Expected | Why |
 |---|---|---|
-| the provider swaps whatever arrives: Near Intents except HyperCore, Chainflip from Polkadot, THORChain and Relay from Bitcoin and other non-Ethereum networks | Swap quotes the full balance; Confirm takes the network fee off what is sent and asks the provider again for that amount, so nothing is left behind and the output and minimum shown are for what arrives | a deposit can be any amount, but THORChain refunds a swap whose output falls under a minimum quoted for more than arrived |
+| the provider swaps whatever arrives: Near Intents, swaps.xyz, Chainflip from Polkadot, THORChain from non-Ethereum networks, Relay from Bitcoin and the XRP Ledger, Bridgers from the XRP Ledger | Swap quotes the full balance; Confirm takes the network fee off what is sent and asks the provider again for that amount, so nothing is left behind and the output and minimum shown are for what arrives. The fee and the transfer are the same as for a Max send | a deposit can be any amount, but THORChain refunds a swap whose output falls under a minimum quoted for more than arrived |
 | what is left after the fee is under that provider's minimum | the minimum is shown, not Insufficient Balance | the provider would reject or refund it |
-| the provider needs the exact amount: Uniswap, Pancake, OKX, Jupiter, Orca, Mayan, Across, Bridgers, Stellar DEX, XRP Ledger DEX | Swap quotes the balance less a fee reserve; Confirm then sends everything but the actual network fee and shows that amount | the fee is known only on the confirmation screen |
+| the provider needs the exact amount: Uniswap, Pancake, OKX, Jupiter, Orca, Mayan, Across, Bridgers from other networks, Stellar DEX, XRP Ledger DEX | Swap quotes the balance less a fee reserve; Confirm then sends everything but the actual network fee and shows that amount | the fee is known only on the confirmation screen |
 | that provider is on Solana, TON, Tron, Sui, Aptos, Stellar or the XRP Ledger | the reserve stays in the wallet | those networks charge more than the fee shown: rent, forwarding, energy, a trust line's reserve |
 | the provider takes any amount but builds a contract call | Confirm asks it again for everything but the network fee, as for a deposit | the call spends exactly the quoted amount, so the fee would not fit otherwise |
 
@@ -131,7 +131,8 @@ A stablecoin is one on the official list, USDT, USDC, USDS, USDe, USD1, USDG and
 | A refresh while Details is open | Details shows its loading indicator until the new quote, or the error if the refresh fails | it matches You Receive |
 | The amount, an asset or the slippage changes | You Receive clears | |
 | An answer arrives for an amount or pair the user has already changed | it is thrown away | |
-| The user picks another provider | the choice survives refreshes, and a better quote does not replace it | the user's choice wins |
+| The user picks another provider in Details | Details shows its quote, and Done swaps with it; Close keeps the provider before | [Sheets](../PRODUCT.md#sheets) work the same everywhere |
+| The user has picked a provider | the choice survives refreshes, and a better quote does not replace it | the user's choice wins |
 | The user picked a provider and changes the amount, and other providers answer first | You Receive keeps its spinner until the picked provider answers; if it has no quote, the best one shows | Swap never offers another provider's quote in place of the picked one |
 | Preparing the chosen quote fails after Swap is tapped | an error alert with the provider's message; the quote, Details and Swap stay, so tapping Swap prepares it again, and the next refresh replaces the quote | the quote itself succeeded; Try Again is only for a failed quote, and a failure caused by the quote's age does not repeat |
 
@@ -145,7 +146,7 @@ A stablecoin is one on the official list, USDT, USDC, USDS, USDe, USD1, USDG and
 | The High Price Impact confirmation is open when the quote refreshes | Confirm trades only the quote the warning named; if another quote took its place, nothing is traded and the new quote shows | the user never trades a quote they were not warned about |
 | A chosen Slippage is `3%` or more | a warning | |
 | Slippage is Auto, including Solana's `3%` | no warning | |
-| The user changes Slippage | the choice is kept for later swaps | |
+| The user changes Slippage and taps Done | the choice is kept for later swaps; Close drops it | |
 | Slippage is Auto and the provider is OKX or Chainflip | Minimum Receive uses the most OKX may take, and the slippage Chainflip recommends | the minimum shown is one the trade keeps |
 | The user picks a Slippage and the provider is Chainflip | the swap uses that slippage, not Chainflip's recommendation | the chosen limit is the one enforced |
 | A THORChain swap's price moves past the Slippage | the part that would pay less than Minimum Receive is refunded and the rest is delivered; if the first part misses, all of it is refunded | THORChain splits a swap into parts and checks each one against Minimum Receive |
@@ -160,6 +161,9 @@ A stablecoin is one on the official list, USDT, USDC, USDS, USDe, USD1, USDG and
 | The chosen provider no longer answers | the error row with Retry; the provider is never switched behind the user | |
 | The swap needs a spending approval | the approval is signed together with the swap, with one fee for both | |
 | The provider needs a Permit2 signature | it is signed at Confirm under the same authentication | nothing is signed before the confirmation screen |
+| A smart account sells a token | providers that need a Permit2 signature are left out | Permit2 asks the smart account's own code to accept the signature, and many refuse it, so the swap would fail and cost its fee |
+| A smart account sells a token that only those providers serve | No quote available | |
+| A smart account sells the network's coin | every provider is asked | no Permit2 signature is needed |
 | The user taps Confirm | the trade the screen loaded is signed with one authentication | the amounts signed are the amounts shown |
 | Confirm opens | no Provider row; Swap Details, opened from Details, names the provider | the screen keeps to what is signed: wallet, network, amounts and fee |
 
@@ -170,10 +174,13 @@ A stablecoin is one on the official list, USDT, USDC, USDS, USDe, USD1, USDG and
 | A token takes a fee when it moves | it gets no Uniswap or Pancake v2 quote and no Aerodrome classic quote | those quotes assume the pool receives the full amount, so the swap would fail its slippage check |
 | A Solana trade between two tokens routes through SOL on PumpSwap, Meteora or Raydium CPMM and AMM v4 | it goes as two swaps in one transaction, and the Minimum Receive still holds | these pools cannot pass one pool's output into the next |
 | A wallet's first PumpSwap trade | about `0.0007 SOL` of rent on top of the network fee | it creates the wallet's pump.fun volume account |
-| A Solana swap sells, buys or routes through SOL | `0.000754475 SOL` is held while it runs, as the [Network Fee](../PRODUCT.md#network-fee) describes | the swap opens a wrapped SOL account and closes it at the end, which returns its rent |
+| A Solana swap opens token accounts that stay in the wallet, for the token received or for tokens on its route | the rent of each one the network does not have yet is in the Network Fee: `0.000754475 SOL`, or up to `0.000831725 SOL` for Token-2022 | the network charges it once, when the account opens |
+| A Solana swap moves SOL through an account it closes at the end | that account's rent, and any SOL the swap sends on top of the amount sold, is held while it runs, as the [Network Fee](../PRODUCT.md#network-fee) describes | closing the account returns it, but the swap fails when the wallet does not have it at the start |
 | A Solana swap runs out of compute | it fails on chain and the network fee is spent | swaps are sent without the node's own check |
 | A Sui pair has no DeepBook pool, such as DEEP to WAL | DeepBook trades it in two pools through SUI or USDC, whichever pays more | |
 | The amount is below a DeepBook pool's smallest trade, such as 1 SUI to USDC | no DeepBook quote; if no other provider quotes, the minimum to pay shows, Gem's fee included | the pool would hand the coins back unswapped |
+| Near Intents refuses an amount under a minimum it names in dollars, such as `$100` for swaps from Tron | if no other provider quotes, Amount too small | the limit is temporary and named only in dollars |
+| Near Intents refuses an amount under a minimum it names in the coin | the minimum shows raised by the swap's slippage, except from HyperCore | Near Intents measures the amount left after slippage, so the named minimum itself would be refused again |
 | DeepBook would leave more than `1%` of the amount unfilled | no DeepBook quote | the book trades whole lots |
 | A Sui swap pays SUI, as the amount on Cetus, DeepBook or Mayan or as Mayan's Wormhole fee, and some SUI sits in coins and some in the address balance | the swap draws on both | the balance shows both, so a swap must be able to spend both |
 | A DeDust swap on TON | Gem's `0.5%` fee goes as a second message in the same transaction; if DeDust rejects the swap on slippage, the amount comes back but the fee stays paid | DeDust has no fee field, and TON runs the messages independently |
@@ -195,6 +202,7 @@ A stablecoin is one on the official list, USDT, USDC, USDS, USDe, USD1, USDG and
 | A THORChain swap is in progress | its time left adds the confirmations still to come, the swap, the payout delay and the payout itself | THORChain holds a large payout for a while before it sends it |
 | THORChain has not sent a payout on time | the time left counts to THORChain's next try from another vault, then to the payout | THORChain tries a payout no one sent again from another vault about every `30 minutes`, every `90 minutes` for a token on an EVM network |
 | THORChain refunds a swap | it stays in progress, its time left counting to the refund, and shows Refunded only once THORChain has sent the funds back | Refunded tells the user the funds are back in the wallet |
+| Chainflip rejects a deposit | it stays in progress until the refund is confirmed on its network, then shows Refunded; it shows Failed when the refund itself fails | Chainflip calls the swap failed at once, up to an hour before it sends the funds back |
 | Near Intents with HyperCore | HyperCore spot USDC can be paid but not received | the provider pays HyperCore USDC into perps, apart from the wallet's spot balance |
 | A Hyperliquid spot swap | the Network Fee is in the token received: HYPE, UBTC, UETH or USOL when buying, USDC with Gem's fee when selling; no balance is needed for it | Hyperliquid takes the fee out of what the order receives, and Gem's fee only on sells |
 | A Hyperliquid spot swap in History | it shows Confirmed once the order fills, without the In Progress steps of a cross-chain swap | the order completes in its own action |

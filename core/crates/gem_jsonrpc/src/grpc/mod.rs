@@ -18,8 +18,8 @@ pub struct GrpcStatusError {
 }
 
 impl GrpcStatusError {
-    pub fn is_not_found(&self) -> bool {
-        self.code == STATUS_NOT_FOUND
+    pub fn is_not_found(error: &(dyn Error + Send + Sync + 'static)) -> bool {
+        error.downcast_ref::<Self>().is_some_and(|status| status.code == STATUS_NOT_FOUND)
     }
 }
 

@@ -202,8 +202,10 @@ pub struct Transaction {
     pub memos: Option<Vec<TransactionMemo>>,
     #[serde(rename = "RawTransactions")]
     pub raw_transactions: Option<Vec<RawTransactionEntry>>,
+    #[serde(default)]
+    pub validated: bool,
     #[serde(rename = "metaData", alias = "meta")]
-    pub meta: TransactionMeta,
+    pub meta: Option<TransactionMeta>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

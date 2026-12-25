@@ -30,10 +30,7 @@ struct SelectAssetNavigationStack: View {
             )
             .onChange(of: model.route, onChangeRoute)
             .toolbar {
-                ToolbarDismissItem(
-                    type: .close,
-                    placement: .topBarLeading,
-                )
+                ToolbarDismissItem()
                 if model.showFilter {
                     ToolbarItem(placement: .navigationBarTrailing) {
                         FilterButton(
@@ -126,7 +123,8 @@ struct SelectAssetNavigationStack: View {
 
 extension SelectAssetNavigationStack {
     private func onSelectFilter() {
-        isPresentingFilteringView.toggle()
+        model.onOpenFilter()
+        isPresentingFilteringView = true
     }
 
     private func onChangeRoute(_: SelectAssetRoute?, new: SelectAssetRoute?) {

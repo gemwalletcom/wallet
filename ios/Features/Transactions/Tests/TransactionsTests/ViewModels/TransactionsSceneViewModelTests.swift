@@ -60,7 +60,8 @@ struct TransactionsSceneViewModelTests {
         let model = TransactionsSceneViewModel.mock(service: service)
         let unfiltered = model.phase
 
-        _ = model.filterModel.onFinishChainsSelection(SelectionResult(items: [.bitcoin], isConfirmed: true))
+        model.filterModel.onSelectChains([.bitcoin])
+        model.filterModel.onConfirm()
 
         #expect(model.phase != unfiltered)
         #expect(model.phase == .empty(state: model.filterModel.viewState.emptyState))
