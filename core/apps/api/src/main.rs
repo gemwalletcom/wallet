@@ -66,7 +66,7 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
         transactions: Arc::new(services.transactions()),
         address_names: Arc::new(services.address_names()),
         address_details: Arc::new(services.address_details(&user_agent)),
-        wallet_configuration: Arc::new(services.wallet_configuration(cacher_client.clone(), &user_agent)),
+        wallet_configuration: Arc::new(services.wallet_configuration(cacher_client.clone(), stream_producer.clone(), &user_agent)),
         scan: Arc::new(services.scan(providers, cacher_client.clone(), metrics.clone())),
         swap: Arc::new(services.swap().await?),
         nft: Arc::new(services.nft(cacher_client.clone())),

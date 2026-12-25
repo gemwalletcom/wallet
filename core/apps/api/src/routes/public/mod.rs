@@ -6,7 +6,6 @@ mod markets;
 mod nft;
 mod prices;
 mod swap;
-mod webhooks;
 
 use axum::Router;
 use axum::routing::{get, post};
@@ -43,5 +42,4 @@ pub fn router() -> Router<AppState> {
         .route("/chain/fee-estimates", get(fee::get_fee_estimates))
         .route("/chain/fee-estimates/{chain}", get(fee::get_chain_fee_estimates))
         .route("/chain/fee-estimates/{chain}/charts", get(fee::get_chain_fee_estimates_charts))
-        .merge(webhooks::router())
 }

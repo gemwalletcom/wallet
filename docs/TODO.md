@@ -17,11 +17,7 @@ Use [Task Workflow](../skills/task-workflow.md) for execution and [Quality Check
 
 ## Ready next
 
-These need no further answer; work them in this order, one family per change.
-
-- **X528** **M** **The server asks for a check when an account changes.** The apps check account statuses when a wallet is imported and again on `WalletStreamEvent::WalletConfiguration`, but nothing publishes that event, so a later EIP-7702 delegation or multisig change goes unnoticed. The parser publishes it when it sees the change, at most once a day per wallet, and clears the cached statuses. For EIP-7702 it recovers the wallet from each signed authorization, because someone else may send the transaction.
-
-Waiting on the owner: VM79, VM296 (review first), VM181, VM183, D175 (on hold), X171, CLN455, and everything under [Needs review](#needs-review). Waiting on a date or a release: X168, X170, X172, X173, X174, X176, X527.
+Nothing is ready without an answer. Waiting on the owner: VM79, VM296 (review first), VM181, VM183, D175 (on hold), X171, CLN455, and everything under [Needs review](#needs-review). Waiting on a date or a release: X168, X170, X172, X173, X174, X176, X527.
 
 ## Screen coverage and existing infrastructure
 

@@ -57,9 +57,8 @@ mod tests {
             let consumer = FetchAssetsConsumer {
                 repository: Arc::new(MemoryAssetRepository::new(candidates)),
                 providers: ChainProviders::mock(StaticChainProvider {
-                    chain: Chain::Ethereum,
                     tokens: vec![asset.clone()],
-                    balances: vec![],
+                    ..StaticChainProvider::mock()
                 }),
                 throttle: CacherClient::mock(),
                 classification_rules: AssetClassificationRules::mock_with_spam_marker("www."),
