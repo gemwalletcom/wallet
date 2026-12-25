@@ -13,7 +13,8 @@ use super::proxy::OutboundProxy;
 use crate::BoxError;
 use crate::config::RateConfig;
 use crate::config::routes::EndpointConfig;
-use crate::proxy::{ProxyResponse, transport};
+use crate::proxy::ProxyResponse;
+use crate::proxy::transport::{self, TransportError};
 use crate::throttle::Throttle;
 
 pub(super) struct Endpoint {
@@ -75,15 +76,15 @@ impl Endpoint {
         headers
     }
 
-    pub(super) async fn send(&self, method: &Method, url: Url, inbound_headers: &HeaderMap, forward_headers: &HashSet<HeaderName>, body: Bytes) -> Result<(ProxyResponse, Option<Duration>), &'static str> {
+    pub(super) async fn send(&self, method: &Method, url: Url, inbound_headers: &HeaderMap, forward_headers: &HashSet<HeaderName>, body: Bytes) -> Result<(ProxyResponse, Option<Duration>), TransportError> {
         let request = self
             .client
             .request(method.clone(), url)
             .headers(self.request_headers(inbound_headers, forward_headers))
             .body(body)
             .build()
-            .map_err(|_| "transport")?;
-        let response = transport::send(&self.client, request).await.map_err(<&'static str>::from)?;
+            .map_err(TransportError::Transport)?;
+        let response = transport::send(&self.client, request).await?;
         let retry_after = Self::retry_after(&response.headers);
         Ok((response, retry_after))
     }

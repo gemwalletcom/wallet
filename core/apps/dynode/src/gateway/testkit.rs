@@ -36,19 +36,19 @@ impl Endpoint {
 
 impl Gateway {
     pub(super) fn mock() -> Self {
+        Self::mock_with_endpoints(
+            ["key_1", "key_2"]
+                .map(|name| EndpointConfig {
+                    name: name.to_string(),
+                    ..EndpointConfig::mock()
+                })
+                .into(),
+        )
+    }
+
+    pub(super) fn mock_with_endpoints(endpoints: Vec<EndpointConfig>) -> Self {
         let config = RoutesConfig {
-            routes: HashMap::from([(
-                "indexer_blockscout".to_string(),
-                RouteConfig {
-                    endpoints: ["key_1", "key_2"]
-                        .map(|name| EndpointConfig {
-                            name: name.to_string(),
-                            ..EndpointConfig::mock()
-                        })
-                        .into(),
-                    ..RouteConfig::mock()
-                },
-            )]),
+            routes: HashMap::from([("indexer_blockscout".to_string(), RouteConfig { endpoints, ..RouteConfig::mock() })]),
             ..RoutesConfig::mock()
         };
         Self::new(config, Metrics::mock(), RequestCache::default()).unwrap()

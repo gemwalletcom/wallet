@@ -116,6 +116,7 @@ impl Gateway {
         route.prioritize_endpoints(&mut candidates).map_err(|error| ErrorBody::new(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
 
         let mut last_response = None;
+        let mut last_error = None;
         let mut pending_failover: Option<(usize, u16, String)> = None;
         for endpoint_index in candidates {
             let endpoint = &route.endpoints[endpoint_index];
@@ -163,10 +164,11 @@ impl Gateway {
                     }
                     return Ok(response);
                 }
-                Err(reason) => {
+                Err(error) => {
+                    let reason = <&'static str>::from(&error);
                     self.metrics.record_request(source, group, &route.service, &endpoint.name, &path, StatusCode::BAD_GATEWAY.as_u16());
                     self.metrics.record_upstream_latency(source, group, &route.service, &endpoint.name, &path, StatusCode::BAD_GATEWAY.as_u16(), started.elapsed());
-                    access.upstream_failed(&endpoint.name, host, reason);
+                    access.upstream_failed(&endpoint.name, host, &error);
                     self.start_cooldown(
                         route,
                         endpoint_index,
@@ -179,6 +181,7 @@ impl Gateway {
                     )
                     .await;
                     pending_failover = Some((endpoint_index, StatusCode::BAD_GATEWAY.as_u16(), reason.to_string()));
+                    last_error = Some(error.to_string());
                 }
             }
         }
@@ -193,9 +196,10 @@ impl Gateway {
             status: StatusCode::SERVICE_UNAVAILABLE.as_u16(),
             reason: "upstream",
         });
-        access.unavailable(failure.status, failure.reason);
+        let error = last_error.unwrap_or_else(|| failure.reason.to_string());
+        access.unavailable(failure.status, &error);
         self.metrics.record_response(source, group, &route.service, &path, failure.status, CacheStatus::Miss);
-        Err(ErrorBody::new(upstream_status(failure.status), "all upstream requests failed"))
+        Err(ErrorBody::new(upstream_status(failure.status), format!("all upstream requests failed: {error}")))
     }
 
     async fn available_endpoints(&self, route: &Route, path: &str) -> Result<Vec<usize>, Failure> {
@@ -291,6 +295,7 @@ mod tests {
     use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderName};
 
     use super::*;
+    use crate::config::routes::EndpointConfig;
 
     #[test]
     fn test_cacheable_response_honors_upstream_directives() {
@@ -331,6 +336,20 @@ mod tests {
             let config = FileConfig::builder().add_source(File::from_str(&input, FileFormat::Yaml)).build().unwrap().try_deserialize::<RoutesConfig>().unwrap();
             assert!(Gateway::new(config, Metrics::mock(), RequestCache::default()).is_err());
         }
+    }
+
+    #[tokio::test]
+    async fn test_forward_returns_why_the_last_endpoint_failed() {
+        let gateway = Gateway::mock_with_endpoints(vec![EndpointConfig {
+            url: "http://127.0.0.1:1".to_string(),
+            ..EndpointConfig::mock()
+        }]);
+
+        let error = gateway.forward(Method::GET, "/public/indexer_blockscout/secret-key?apikey=secret", &HeaderMap::new(), Bytes::new()).await.unwrap_err();
+
+        assert_eq!(error.status, StatusCode::SERVICE_UNAVAILABLE);
+        assert!(error.message.starts_with("all upstream requests failed: transport cause="), "{}", error.message);
+        assert!(!error.message.contains("secret"));
     }
 
     #[tokio::test]

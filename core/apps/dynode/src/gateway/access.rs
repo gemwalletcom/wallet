@@ -5,6 +5,7 @@ use http::StatusCode;
 use reqwest::Method;
 
 use super::route::Route;
+use crate::proxy::transport::TransportError;
 use crate::proxy::{generate_request_id, response_log};
 
 pub(super) struct AccessLog<'a> {
@@ -76,7 +77,7 @@ impl<'a> AccessLog<'a> {
         );
     }
 
-    pub(super) fn upstream_failed(&self, endpoint: &str, host: &str, reason: &str) {
+    pub(super) fn upstream_failed(&self, endpoint: &str, host: &str, error: &TransportError) {
         info_with_fields!(
             "Upstream error",
             id = self.id,
@@ -88,7 +89,7 @@ impl<'a> AccessLog<'a> {
             method = self.method.as_str(),
             uri = self.uri,
             status = StatusCode::BAD_GATEWAY.as_u16(),
-            error = reason,
+            error = error,
             duration = DurationMs(self.start.elapsed()),
         );
     }
