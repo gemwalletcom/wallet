@@ -147,6 +147,16 @@ fn map_token_transfers(transaction: &BlockTransaction) -> Option<Vec<Transaction
         .collect()
 }
 
+fn requested_account_lamports(transaction: &BlockTransaction, account: u8) -> Option<u64> {
+    transaction
+        .transaction
+        .message
+        .instructions
+        .iter()
+        .filter(|instruction| transaction.instruction_program(instruction) == Some(SYSTEM_PROGRAM_ID) && instruction.accounts.get(system::CREATED_ACCOUNT_POSITION) == Some(&account))
+        .find_map(|instruction| system::created_account_lamports(&decode_base58(&instruction.data).ok()?))
+}
+
 fn map_stake_action(transaction: &BlockTransaction, slot: u64) -> Option<StakeAction> {
     let mut actions = Vec::new();
     for instruction in &transaction.transaction.message.instructions {
@@ -154,28 +164,30 @@ fn map_stake_action(transaction: &BlockTransaction, slot: u64) -> Option<StakeAc
             COMPUTE_BUDGET_PROGRAM_ID | MEMO_PROGRAM_ID | SYSTEM_PROGRAM_ID => {}
             STAKE_PROGRAM_ID => {
                 let data = decode_base58(&instruction.data).ok()?;
-                let stake_account = usize::from(*instruction.accounts.first()?);
-                let pre_balance = *transaction.meta.pre_balances.get(stake_account)?;
-                let post_balance = *transaction.meta.post_balances.get(stake_account)?;
+                let stake_account = *instruction.accounts.first()?;
+                let balance = *transaction.meta.post_balances.get(usize::from(stake_account))?;
                 let action = match *data.first_chunk::<4>()? {
                     stake::INITIALIZE_DISCRIMINANT => continue,
-                    stake::DELEGATE_STAKE_DISCRIMINANT => StakeAction {
-                        transaction_type: TransactionType::StakeDelegate,
-                        from: transaction.instruction_signer(instruction, 5)?.clone(),
-                        to: transaction.instruction_account(instruction, 1)?.clone(),
-                        value: BigUint::from(post_balance.saturating_sub(rent_exempt_minimum_at_slot(STAKE_ACCOUNT_SPACE, slot))),
-                    },
+                    stake::DELEGATE_STAKE_DISCRIMINANT => {
+                        let requested = if transaction.meta.has_error() { requested_account_lamports(transaction, stake_account) } else { None };
+                        StakeAction {
+                            transaction_type: TransactionType::StakeDelegate,
+                            from: transaction.instruction_signer(instruction, 5)?.clone(),
+                            to: transaction.instruction_account(instruction, 1)?.clone(),
+                            value: BigUint::from(requested.unwrap_or(balance).saturating_sub(rent_exempt_minimum_at_slot(STAKE_ACCOUNT_SPACE, slot))),
+                        }
+                    }
                     stake::DEACTIVATE_DISCRIMINANT => StakeAction {
                         transaction_type: TransactionType::StakeUndelegate,
                         from: transaction.instruction_signer(instruction, 2)?.clone(),
                         to: transaction.instruction_account(instruction, 0)?.clone(),
-                        value: BigUint::from(post_balance),
+                        value: BigUint::from(balance),
                     },
                     stake::WITHDRAW_DISCRIMINANT => StakeAction {
                         transaction_type: TransactionType::StakeWithdraw,
                         from: transaction.instruction_signer(instruction, 4)?.clone(),
                         to: transaction.instruction_account(instruction, 0)?.clone(),
-                        value: BigUint::from(pre_balance.saturating_sub(post_balance)),
+                        value: BigUint::from(stake::withdraw_lamports(&data)?),
                     },
                     _ => return None,
                 };
@@ -444,7 +456,7 @@ mod tests {
 
     use super::*;
     use crate::instructions::token::SET_AUTHORITY_DISCRIMINANT;
-    use crate::provider::testkit::TEST_TRANSACTION_ID;
+    use crate::provider::testkit::{TEST_TRANSACTION_ID, map_reverted_transaction};
     use crate::{OKX_DEX_V2_PROGRAM_ID, PYUSD_TOKEN_MINT, RELAY_DEPOSITORY_PROGRAM_ID, USDC_TOKEN_MINT, USDT_TOKEN_MINT};
     use gem_encoding::encode_base58;
     use primitives::{JsonRpcResult, TransactionDirection, TransactionState, asset_constants::SOLANA_USDC_ASSET_ID, testkit::json::load_json_rpc_result, testkit::signer_mock::TEST_SOLANA_SENDER};
@@ -1240,6 +1252,35 @@ mod tests {
         );
 
         assert_eq!(transaction, expected);
+    }
+
+    #[test]
+    fn test_transaction_stake_reverted() {
+        let transaction = map_single_transaction(load_json_rpc_result(include_str!("../../testdata/stake_delegate_reverted.json"))).unwrap();
+        let expected = Transaction::new(
+            "gAL491uFTQwMHNFBAqf6crVWrEEz6gcUWDvqdjTaumUhictKRX1k6cTa6uVZFyp2A6EePbsmhLFQmyNabY7xqkz".to_string(),
+            Chain::Solana.as_asset_id(),
+            "BzfFwTAndJcgSVc3myofhx1A7ccCRTVCHEcWvp1rQM57".to_string(),
+            "J2nUHEAgZFRyuJbFjdqPrAa9gyWDuc7hErtDQHPhsYRp".to_string(),
+            None,
+            TransactionType::StakeDelegate,
+            TransactionState::Reverted,
+            BigUint::from(70_000u64),
+            Chain::Solana.as_asset_id(),
+            BigUint::from(101_452_724u64),
+            None,
+            None,
+            DateTime::from_timestamp(1731958210),
+        );
+        assert_eq!(transaction, expected);
+
+        for (payload, transaction_type, value) in [
+            (include_str!("../../testdata/stake_delegate.json"), TransactionType::StakeDelegate, 97_717_120u64),
+            (include_str!("../../testdata/stake_withdraw.json"), TransactionType::StakeWithdraw, 10_487_253),
+        ] {
+            let transaction = map_reverted_transaction(load_json_rpc_result(payload)).unwrap();
+            assert_eq!((transaction.transaction_type, transaction.state, transaction.value), (transaction_type, TransactionState::Reverted, BigUint::from(value)));
+        }
     }
 
     #[test]

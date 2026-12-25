@@ -31,9 +31,11 @@ flowchart LR
 | A swap, a stake or any other transaction that is not a transfer carries a memo, such as a THORChain swap instruction | its details show no memo | the memo there is the provider's or the network's instruction, not a note the user wrote or needs |
 | A swap paid Gem's fee from the amount paid, such as `0.01 ETH` with a `0.00005 ETH` fee | it shows `0.01 ETH` paid, on every network and provider | it matches the amount the user swapped |
 | A Uniswap, Pancake, OKX, Across, Jupiter, Orca, Raydium, PumpSwap or Meteora swap fails on the network, such as when the price moves past the slippage limit | a Failed swap of its two assets, not a contract call; the received side shows the least the swap would have accepted | nothing moved, so the swap request is all the network keeps |
+| A Mayan or Relay swap from Solana fails on the network | a Failed swap with the asset and the amount the user meant to pay, not a contract call; the received side is not shown | nothing moved, and the request on Solana does not hold a received amount the wallet can show |
 | A token transfer or approval fails on an EVM network or Tron, such as when the token balance is already spent | a Failed or Reverted transaction of the same type, asset, amount and recipient as a successful one, not a contract call | nothing moved, so the request is all the network keeps |
 | Any transaction fails on the network | only the wallet that sent it lists it | nothing reached the recipient |
 | An Ethereum stake or unstake fails on the network | a Failed Stake or Unstake of the amount sent, not a contract call | the user sent a staking action, and that is what they look for |
+| A Solana stake or withdrawal fails on the network | a Failed Stake or Withdraw of the amount requested, not zero | nothing moved, so the request is all the network keeps |
 | The user taps a swap's header or Swap Again | Swap opens only where the asset screen offers it: nothing in a watch-only wallet or for an asset that cannot be swapped | the details follow the same rule as a link |
 | The user taps a perpetual's header | the market opens only where the wallet screen shows Perpetuals | |
 | The wallet switches while details are open, such as a push for another wallet | the details stay on the wallet they were opened for | an open details screen never blanks or swaps |
