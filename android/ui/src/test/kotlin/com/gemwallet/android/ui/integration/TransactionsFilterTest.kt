@@ -7,10 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -34,43 +31,55 @@ class TransactionsFilterTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private var session by mutableStateOf(newTransactionsFilterSession(emptyList(), WalletType.Multicoin.toGem()))
-    private val appliedTypes = mutableListOf<List<GemTransactionFilter>>()
+    private var isVisible by mutableStateOf(true)
 
     @Test
-    fun typesSheetOpensWithNothingPickedAfterFiltersAreCleared() {
+    fun picksApplyTogetherWhenTheSheetIsConfirmed() {
         showFilter()
         pickType(R.string.wallet_swap)
-        session = session.onClear()
-
         pickType(R.string.wallet_stake)
+        assertEquals(emptyList<GemTransactionFilter>(), session.selectedTypes)
 
-        assertEquals(listOf(GemTransactionFilter.STAKE), appliedTypes.last())
+        confirm()
+
+        assertEquals(listOf(GemTransactionFilter.SWAPS, GemTransactionFilter.STAKE), session.selectedTypes)
     }
 
     @Test
-    fun typesSheetDropsPicksDismissedWithoutDone() {
+    fun closingTheSheetDropsItsPicks() {
         showFilter()
-        openTypes()
-        composeRule.onNodeWithText(context.getString(R.string.wallet_swap)).performClick()
-        composeRule.onAllNodesWithContentDescription(context.getString(R.string.common_close)).onLast().performClick()
+        pickType(R.string.wallet_swap)
+        composeRule.onNodeWithContentDescription(context.getString(R.string.common_close)).performClick()
+        composeRule.waitForIdle()
 
-        openTypes()
-        composeRule.onNodeWithText(context.getString(R.string.common_done)).performClick()
+        isVisible = true
+        confirm()
 
-        assertEquals(emptyList<GemTransactionFilter>(), appliedTypes.last())
+        assertEquals(emptyList<GemTransactionFilter>(), session.selectedTypes)
     }
 
     @Test
-    fun typesSheetKeepsUnappliedPicksAcrossRecreation() {
+    fun clearingIsSavedOnlyWhenTheSheetIsConfirmed() {
+        session = session.onTypes(listOf(GemTransactionFilter.SWAPS))
+        showFilter()
+        composeRule.onNodeWithText(context.getString(R.string.filter_clear)).performClick()
+        assertEquals(listOf(GemTransactionFilter.SWAPS), session.selectedTypes)
+
+        confirm()
+
+        assertEquals(emptyList<GemTransactionFilter>(), session.selectedTypes)
+    }
+
+    @Test
+    fun unsavedPicksSurviveRecreation() {
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent { FilterContent() }
-        openTypes()
-        composeRule.onNodeWithText(context.getString(R.string.wallet_swap)).performClick()
+        pickType(R.string.wallet_swap)
 
         restoration.emulateSavedInstanceStateRestore()
-        composeRule.onNodeWithText(context.getString(R.string.common_done)).performClick()
+        confirm()
 
-        assertEquals(listOf(GemTransactionFilter.SWAPS), appliedTypes.last())
+        assertEquals(listOf(GemTransactionFilter.SWAPS), session.selectedTypes)
     }
 
     private fun showFilter() {
@@ -81,27 +90,25 @@ class TransactionsFilterTest {
     private fun FilterContent() {
         WalletTheme {
             TransactionsFilter(
-                isVisible = true,
+                isVisible = isVisible,
                 filter = session,
-                view = session.viewState(),
-                onDismissRequest = {},
-                onSelectChainsFilter = {},
-                onSelectTypesFilter = {
-                    appliedTypes.add(it)
-                    session = session.onTypes(it)
+                onConfirm = {
+                    session = it
+                    isVisible = false
                 },
-                onClear = { session = session.onClear() },
+                onDismissRequest = { isVisible = false },
             )
         }
     }
 
-    private fun openTypes() {
-        composeRule.onAllNodesWithText(context.getString(R.string.filter_types)).onFirst().performClick()
+    private fun pickType(label: Int) {
+        composeRule.onNodeWithText(context.getString(R.string.filter_types)).performClick()
+        composeRule.onNodeWithText(context.getString(label)).performClick()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.common_back)).performClick()
     }
 
-    private fun pickType(label: Int) {
-        openTypes()
-        composeRule.onNodeWithText(context.getString(label)).performClick()
-        composeRule.onNodeWithText(context.getString(R.string.common_done)).performClick()
+    private fun confirm() {
+        composeRule.onNodeWithContentDescription(context.getString(R.string.common_done)).performClick()
+        composeRule.waitForIdle()
     }
 }

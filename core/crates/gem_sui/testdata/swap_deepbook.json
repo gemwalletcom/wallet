@@ -1,5 +1,6 @@
 {
   "digest": "9AWeiFTdgmJc4m53mJ35bEDez1xsEx3girZTCtvukH8d",
+  "sender": "0xa9b3043c6514271654ca52730ea83b6e08b538f747bab1eae093b57b13ef4f9d",
   "effects": {
     "gasUsed": {
       "computationCost": "161000",
@@ -9,11 +10,6 @@
     },
     "status": {
       "status": "success"
-    },
-    "gasObject": {
-      "owner": {
-        "AddressOwner": "0xa9b3043c6514271654ca52730ea83b6e08b538f747bab1eae093b57b13ef4f9d"
-      }
     }
   },
   "move_call_packages": [

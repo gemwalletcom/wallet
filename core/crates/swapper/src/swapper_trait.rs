@@ -15,6 +15,9 @@ pub trait Swapper: Send + Sync + Debug {
     fn provider(&self) -> &ProviderType;
     fn supported_assets(&self) -> Vec<SwapperChainAsset>;
     fn amount_mode(&self, request: &QuoteRequest) -> SwapAmountMode;
+    fn signs_permit2(&self, _request: &QuoteRequest) -> bool {
+        false
+    }
     fn native_attachment(&self) -> Option<BigUint> {
         None
     }

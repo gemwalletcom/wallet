@@ -139,7 +139,7 @@ pub fn get_nodes_for_chain(chain: Chain) -> Vec<Node> {
         Chain::Polkadot => vec![],
         Chain::Plasma => vec![Node::new("https://rpc.plasma.to", NodePriority::High)],
         Chain::Cardano => vec![],
-        Chain::Abstract => vec![Node::new("https://api.mainnet.abs.xyz", NodePriority::High)],
+        Chain::Abstract => vec![],
         Chain::Berachain => vec![Node::new("https://rpc.berachain.com", NodePriority::High)],
         Chain::Ink => vec![Node::new("https://rpc-qnd.inkonchain.com", NodePriority::High), Node::new("https://rpc-gel.inkonchain.com", NodePriority::High)],
         Chain::Unichain => vec![Node::new("https://mainnet.unichain.org", NodePriority::High), Node::new("https://unichain-rpc.publicnode.com", NodePriority::High)],

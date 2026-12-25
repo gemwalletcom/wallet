@@ -37,12 +37,9 @@ struct NetworkFeeCustomScene: View {
         .navigationTitle(model.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("", systemImage: SystemImage.checkmark) {
-                    model.confirm()
-                    onConfirm()
-                }
-                .disabled(model.isConfirmEnabled == false)
+            ToolbarConfirmItem(isEnabled: model.isConfirmEnabled) {
+                model.confirm()
+                onConfirm()
             }
         }
         .onAppear {

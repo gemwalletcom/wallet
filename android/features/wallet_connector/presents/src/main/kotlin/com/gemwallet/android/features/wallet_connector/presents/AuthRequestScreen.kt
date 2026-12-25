@@ -13,6 +13,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gemwallet.android.features.wallet_connector.viewmodels.AuthRequestUIState
 import com.gemwallet.android.features.wallet_connector.viewmodels.AuthRequestViewModel
 import com.gemwallet.android.ui.R
+import com.gemwallet.android.ui.components.SelectWalletSheet
 import com.gemwallet.android.ui.components.list_item.gemGroupRows
 import com.gemwallet.android.ui.components.screen.FatalStateScene
 import com.gemwallet.android.ui.components.screen.LoadingScene
@@ -79,7 +80,7 @@ private fun AuthRequestContent(state: AuthRequestUIState.Content, buttonState: B
         isVisible = isShowSelectWallets,
         walletSections = state.availableWalletSections,
         selectedWalletId = state.selectedWallet.id,
-        onWalletSelected = onWalletSelected,
-        onDismissRequest = { isShowSelectWallets = false },
+        onConfirm = onWalletSelected,
+        onDismiss = { isShowSelectWallets = false },
     )
 }

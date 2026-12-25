@@ -70,8 +70,8 @@ impl RelayChain {
 
     pub fn amount_mode(&self) -> SwapAmountMode {
         match self {
-            Self::Bitcoin => SwapAmountMode::Flexible,
-            Self::Evm(_) | Self::Tron | Self::Solana | Self::Ton | Self::Xrp => SwapAmountMode::Fixed,
+            Self::Bitcoin | Self::Xrp => SwapAmountMode::Flexible,
+            Self::Evm(_) | Self::Tron | Self::Solana | Self::Ton => SwapAmountMode::Fixed,
         }
     }
 
@@ -127,6 +127,7 @@ mod tests {
         assert!(RelayChain::Bitcoin.uses_deposit_address());
         assert!(!RelayChain::Tron.uses_deposit_address());
         assert_eq!(RelayChain::Bitcoin.amount_mode(), SwapAmountMode::Flexible);
+        assert_eq!(RelayChain::Xrp.amount_mode(), SwapAmountMode::Flexible);
         assert_eq!(RelayChain::Evm(EVMChain::Ethereum).amount_mode(), SwapAmountMode::Fixed);
         assert_eq!(RelayChain::from_chain(&Chain::Litecoin), None);
         assert!(RelayChain::from_chain(&Chain::Cosmos).is_none());

@@ -64,6 +64,12 @@ impl UserRole {
     }
 }
 
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MultiSigSigners {
+    pub authorized_users: Vec<String>,
+}
+
 pub(crate) struct AgentApproval {
     pub(crate) approval_required: bool,
     pub(crate) name: String,

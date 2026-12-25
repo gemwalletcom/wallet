@@ -68,12 +68,10 @@ struct SwapSlippageScene: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("", systemImage: SystemImage.checkmark) {
-                        model.confirm()
-                        dismiss()
-                    }
-                    .disabled(model.viewState.allowsConfirm == false)
+                ToolbarDismissItem()
+                ToolbarConfirmItem(isEnabled: model.viewState.allowsConfirm) {
+                    model.confirm()
+                    dismiss()
                 }
             }
             .onChange(of: model.isAuto) { _, isAuto in

@@ -28,9 +28,7 @@ pub fn map_transaction(transaction: Digest) -> Option<Transaction> {
     let fee = get_fee(effects.gas_used.clone());
     let created_at = transaction.timestamp;
     let state = if effects.status.status == STATUS_SUCCESS { TransactionState::Confirmed } else { TransactionState::Failed };
-    let owner = effects.gas_object.owner.get_address_owner();
-
-    let (asset_id, from, to, transaction_type, value, metadata) = map_transaction_type(&transaction.events, &transaction.move_call_packages, &balance_changes, &owner, transaction.sender.as_deref(), &fee)?;
+    let (asset_id, from, to, transaction_type, value, metadata) = map_transaction_type(&transaction.events, &transaction.move_call_packages, &balance_changes, transaction.sender.as_deref(), &fee)?;
     let contract = match transaction_type {
         TransactionType::Swap => called_contract(&transaction.events, &transaction.move_call_packages),
         _ => None,
@@ -39,14 +37,7 @@ pub fn map_transaction(transaction: Digest) -> Option<Transaction> {
     Some(Transaction::new(hash, asset_id, from, to, contract, transaction_type, state, fee, chain.as_asset_id(), value, None, metadata, created_at))
 }
 
-fn map_transaction_type(
-    events: &[Event],
-    move_call_packages: &[String],
-    balance_changes: &[BalanceChange],
-    owner: &Option<String>,
-    sender: Option<&str>,
-    fee: &BigUint,
-) -> Option<(AssetId, String, String, TransactionType, BigUint, Option<serde_json::Value>)> {
+fn map_transaction_type(events: &[Event], move_call_packages: &[String], balance_changes: &[BalanceChange], sender: Option<&str>, fee: &BigUint) -> Option<(AssetId, String, String, TransactionType, BigUint, Option<serde_json::Value>)> {
     let chain = CHAIN;
 
     if events.is_empty() && balance_changes.len() >= 2 {
@@ -61,12 +52,12 @@ fn map_transaction_type(
     }
 
     if let Some(provider) = swap_provider(events)
-        && let Some(owner) = owner.clone()
-        && let Some(swap) = map_owner_swap(balance_changes, &owner, fee, provider)
+        && let Some(sender) = sender
+        && let Some(swap) = map_owner_swap(balance_changes, sender, fee, provider)
     {
-        let swap = swap.with_referral_fee(map_referral_fee(balance_changes, &owner));
+        let swap = swap.with_referral_fee(map_referral_fee(balance_changes, sender));
         let asset_id = swap.from_asset.clone();
-        return Some((asset_id, owner.clone(), owner, TransactionType::Swap, swap.from_value.clone(), serde_json::to_value(&swap).ok()));
+        return Some((asset_id, sender.to_string(), sender.to_string(), TransactionType::Swap, swap.from_value.clone(), serde_json::to_value(&swap).ok()));
     }
 
     if let Some(event) = single_event(events, SUI_UNSTAKE_EVENT) {
@@ -78,12 +69,12 @@ fn map_transaction_type(
     if !events.is_empty() {
         let method_name = events.first()?.event_type.rsplit("::").nth(1)?.to_string();
         let metadata = TransactionSmartContractMetadata { method_name };
-        let owner = owner.clone()?;
+        let sender = sender?.to_string();
         let contract = called_contract(events, move_call_packages);
         return Some((
             chain.as_asset_id(),
-            owner.clone(),
-            contract.unwrap_or(owner),
+            sender.clone(),
+            contract.unwrap_or(sender),
             TransactionType::SmartContractCall,
             BigUint::from(0u32),
             serde_json::to_value(metadata).ok(),

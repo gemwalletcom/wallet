@@ -3,6 +3,10 @@ package com.gemwallet.android.ui.components
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.list_item.ProviderLoadingRowView
@@ -14,13 +18,16 @@ import uniffi.gemstone.GemProviderLoadingRow
 import uniffi.gemstone.GemProviderRow
 
 @Composable
-fun ProvidersBottomSheet(providers: List<GemProviderRow>?, onSelect: (GemProviderKind) -> Unit, onDismiss: () -> Unit, pendingProviders: List<GemProviderLoadingRow> = emptyList()) {
+fun ProvidersBottomSheet(providers: List<GemProviderRow>?, onConfirm: (GemProviderKind) -> Unit, onDismiss: () -> Unit) {
+    var selected by remember(providers) { mutableStateOf(providers?.firstOrNull { it.isSelected }?.kind) }
     ModalBottomSheet(
-        item = providers,
+        item = providers?.map { it.copy(isSelected = it.kind == selected) },
         onDismissRequest = onDismiss,
         title = { stringResource(R.string.buy_providers_title) },
+        onConfirm = { selected?.let(onConfirm) },
+        isConfirmEnabled = selected != null,
     ) { providers ->
-        ProvidersList(providers = providers, pendingProviders = pendingProviders, onSelect = onSelect)
+        ProvidersList(providers = providers, pendingProviders = emptyList(), onSelect = { selected = it })
     }
 }
 

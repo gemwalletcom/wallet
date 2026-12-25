@@ -1,4 +1,4 @@
-use crate::{AssetId, AssetType, Chain, EarnType, StakeType, SwapProvider, SwapQuoteDataType, TransactionInputType};
+use crate::{AssetId, AssetType, Chain, EarnType, StakeType, SwapProvider, TransactionInputType};
 use num_bigint::BigInt;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -100,9 +100,9 @@ impl TransactionInputType {
         }
     }
 
-    pub fn returns_asset(&self, asset_id: &AssetId) -> bool {
+    fn returns_asset(&self, asset_id: &AssetId) -> bool {
         match self {
-            Self::Swap { to_asset, swap_data, .. } => swap_data.data.data_type == SwapQuoteDataType::Contract && &to_asset.id == asset_id,
+            Self::Swap { to_asset, .. } => &to_asset.id == asset_id,
             Self::Stake { asset, stake_type } => match stake_type {
                 StakeType::Withdraw(_) | StakeType::Rewards(_) => &asset.id == asset_id,
                 StakeType::Stake(_) | StakeType::Unstake(_) | StakeType::Redelegate(_) | StakeType::Freeze(_) | StakeType::Unfreeze(_) => false,
@@ -140,13 +140,13 @@ impl TransactionInputType {
 
 impl TransferAmountInput {
     pub fn calculate(&self) -> Result<TransferAmount, TransferAmountError> {
-        let asset = self.input_type.get_asset();
-        let spends_balance = self.input_type.spends_balance();
-        let should_deduct_fee = spends_balance && !self.input_type.spends_frozen_balance() && asset.id == self.fee_asset;
+        let input_type = self.input_type.clone().swap_deposit_as_transfer();
+        let asset = input_type.get_asset();
+        let spends_balance = input_type.spends_balance();
+        let should_deduct_fee = spends_balance && !input_type.spends_frozen_balance() && asset.id == self.fee_asset;
+        let is_contract_swap = input_type.get_swap_data().is_ok();
 
-        let has_fixed_value = self.input_type.get_swap_data().is_ok_and(|swap_data| swap_data.data.data_type.has_fixed_value());
-
-        let value = match self.is_max_amount && should_deduct_fee && !has_fixed_value {
+        let value = match self.is_max_amount && should_deduct_fee && !is_contract_swap {
             true => self.value.clone().min(&self.available_value - &self.fee - &self.reserve),
             false => self.value.clone(),
         };
@@ -155,7 +155,7 @@ impl TransferAmountInput {
             (true, false) => value.clone(),
             (true, true) => &value + &self.fee,
         };
-        let should_skip_fee_check = match (asset.chain(), &self.input_type) {
+        let should_skip_fee_check = match (asset.chain(), &input_type) {
             (Chain::HyperCore, TransactionInputType::Swap { .. }) => true,
             (Chain::HyperCore, _) => !spends_balance,
             _ => false,
@@ -187,7 +187,7 @@ impl TransferAmountInput {
         }
 
         let remaining_fee_asset_balance = &self.fee_asset_balance - &self.fee;
-        let fee_asset_minimum = match self.input_type.returns_asset(&self.fee_asset) {
+        let fee_asset_minimum = match input_type.returns_asset(&self.fee_asset) {
             true => BigInt::ZERO,
             false => chain_minimum,
         }
@@ -199,7 +199,7 @@ impl TransferAmountInput {
         if let Some(minimum) = asset.chain().account_activation_fee().map(BigInt::from)
             && self.destination_account_exists == Some(false)
             && asset.asset_type == AssetType::NATIVE
-            && matches!(self.input_type, TransactionInputType::Transfer { .. } | TransactionInputType::Payment { .. })
+            && matches!(input_type, TransactionInputType::Transfer { .. } | TransactionInputType::Payment { .. })
             && value < minimum
         {
             return Err(TransferAmountError::destination_account_activation(&asset.id, minimum, value));
@@ -314,18 +314,17 @@ mod tests {
             earn_type,
             data: ContractCallData::mock(),
         };
-        let swap_into_sol = |swap_data| TransactionInputType::Swap {
+        let swap_into_sol = TransactionInputType::Swap {
             from_asset: Asset::mock_spl_token(),
             to_asset: sol.clone(),
-            swap_data,
+            swap_data: SwapData::mock(),
         };
 
-        assert!(swap_into_sol(SwapData::mock()).returns_asset(&sol.id));
+        assert!(swap_into_sol.returns_asset(&sol.id));
         assert!(stake(StakeType::Withdraw(Delegation::mock())).returns_asset(&sol.id));
         assert!(stake(StakeType::Rewards(vec![])).returns_asset(&sol.id));
         assert!(earn(EarnType::Withdraw(Delegation::mock())).returns_asset(&sol.id));
 
-        assert!(!swap_into_sol(SwapData::mock_transfer(SwapProvider::NearIntents, "1", "1", "deposit")).returns_asset(&sol.id), "a deposit swap pays out later");
         assert!(!stake(StakeType::Unstake(Delegation::mock())).returns_asset(&sol.id), "unstaked funds arrive after unbonding");
         assert!(!earn(EarnType::Deposit(DelegationValidator::mock())).returns_asset(&sol.id));
         assert!(!TransactionInputType::Transfer { asset: sol.clone() }.returns_asset(&sol.id));
@@ -824,6 +823,36 @@ mod tests {
         let mut ethereum = TransferAmountInput::mock(TransactionInputType::Transfer { asset: Asset::mock() }, 1, 100_000, 100_000);
         ethereum.destination_account_exists = Some(false);
         assert!(ethereum.calculate().is_ok());
+    }
+
+    #[test]
+    fn test_calculate_a_swap_deposit_follows_the_rules_of_a_send() {
+        let calculate = |input_type: TransactionInputType, fee_asset: &Asset, value: u64, fee_asset_balance: u64| {
+            TransferAmountInput {
+                fee_asset: fee_asset.id.clone(),
+                destination_account_exists: Some(false),
+                ..TransferAmountInput::mock(input_type, value, 5_000_000, fee_asset_balance)
+            }
+            .calculate()
+        };
+        let (sol, xrp, token) = (Asset::mock_sol(), Asset::from_chain(Chain::Xrp), Asset::mock_spl_token());
+
+        for (asset, to_asset, fee_asset, value, fee_asset_balance, is_allowed, rule) in [
+            (&xrp, &sol, &xrp, 500_000, 5_000_000, false, "a new account needs its minimum"),
+            (&xrp, &sol, &xrp, 1_000_000, 5_000_000, true, "the minimum opens the account"),
+            (&*HYPERCORE_HYPE, &sol, &*HYPERCORE_SPOT_USDC, 1_000_000, 0, false, "the fee is not taken out of what the swap pays"),
+            (&token, &sol, &sol, 1_000_000, SOLANA_MINIMUM_ACCOUNT_BALANCE, false, "the coin arrives later, so the fee payer keeps its minimum"),
+        ] {
+            let deposit = TransactionInputType::Swap {
+                from_asset: asset.clone(),
+                to_asset: to_asset.clone(),
+                swap_data: SwapData::mock_transfer(SwapProvider::NearIntents, &value.to_string(), "1", "deposit"),
+            };
+            let send = calculate(TransactionInputType::Transfer { asset: asset.clone() }, fee_asset, value, fee_asset_balance);
+
+            assert_eq!(send.is_ok(), is_allowed, "{rule}");
+            assert_eq!(calculate(deposit, fee_asset, value, fee_asset_balance), send, "{rule}");
+        }
     }
 
     #[test]

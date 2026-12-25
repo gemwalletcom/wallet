@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import com.gemwallet.android.ext.HypercoreUSDC
 import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.ext.toPrimitives
 import com.gemwallet.android.features.assets.presents.select.recentAssets
@@ -45,16 +46,17 @@ import com.wallet.core.primitives.AssetId
 import com.wallet.core.primitives.AssetType
 import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.PerpetualId
-import com.wallet.core.primitives.WalletType
 import uniffi.gemstone.GemAssetSectionKind
+import uniffi.gemstone.GemHeaderActions
+import uniffi.gemstone.GemHeaderButton
 import uniffi.gemstone.GemHeaderButtonAction
+import uniffi.gemstone.GemHeaderButtonKind
 import uniffi.gemstone.GemListPhase
+import uniffi.gemstone.GemLocalizedText
 import uniffi.gemstone.GemPerpetualMarketItem
 import uniffi.gemstone.GemPerpetualMarketSection
 import uniffi.gemstone.GemPerpetualMarketView
 import uniffi.gemstone.GemValueHeader
-import uniffi.gemstone.PerpetualBalance
-import uniffi.gemstone.perpetualBalanceHeader
 
 @Composable
 internal fun PerpetualsScene(
@@ -205,9 +207,17 @@ fun PreviewPerpetualsScene() {
             query = androidx.compose.foundation.text.input.TextFieldState(),
             marketView = GemPerpetualMarketView(sections = emptyList(), phase = GemListPhase.Rows),
             isSearching = false,
-            balanceHeader = perpetualBalanceHeader(
-                PerpetualBalance(available = 45_000.0, reserved = 92_000.0, withdrawable = 42_000.0),
-                WalletType.Multicoin.toGem(),
+            balanceHeader = GemValueHeader(
+                icon = null,
+                title = GemLocalizedText.Text("$137,000.00"),
+                subtitle = null,
+                subtitleIcon = null,
+                actions = GemHeaderActions.Buttons(
+                    listOf(
+                        GemHeaderButton(GemHeaderButtonKind.WITHDRAW, GemHeaderButtonAction.Withdraw(HypercoreUSDC.toGem()), isEnabled = true),
+                        GemHeaderButton(GemHeaderButtonKind.DEPOSIT, GemHeaderButtonAction.Deposit, isEnabled = true),
+                    ),
+                ),
             ),
             positions = emptyList(),
             unpinnedPerpetuals = listOf(

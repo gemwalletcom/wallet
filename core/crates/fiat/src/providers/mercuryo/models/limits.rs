@@ -8,3 +8,11 @@ pub struct CurrencyLimits {
     #[serde(deserialize_with = "deserialize_f64_from_str")]
     pub min: f64,
 }
+
+#[derive(Debug, Deserialize)]
+pub struct SellLimits {
+    pub crypto: String,
+    pub network: String,
+    pub fiat: String,
+    pub fiat_limits: CurrencyLimits,
+}

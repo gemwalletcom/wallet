@@ -52,6 +52,7 @@ public final class SelectAssetSceneViewModel {
     public var route: SelectAssetRoute?
 
     private var filterSession: GemAssetsFilterSession
+    private var filterDraft: GemAssetsFilterSession
     public private(set) var filterView: GemAssetsFilterView
     public var onSelectAssetAction: AssetAction
 
@@ -78,6 +79,7 @@ public final class SelectAssetSceneViewModel {
         let filterSession = flow.filterSession(chains: chains.map(\.rawValue))
         let filterView = filterSession.viewState()
         self.filterSession = filterSession
+        filterDraft = filterSession
         self.filterView = filterView
         let filters = filterView.filters.map { $0.map() }
 
@@ -127,19 +129,19 @@ public final class SelectAssetSceneViewModel {
         walletFlow.showsChainFilter
     }
 
-    var hasBalance: Bool {
-        get { filterView.hasBalance }
-        set { updateFilter(filterSession.onBalance(hasBalance: newValue)) }
+    var filterDraftView: GemAssetsFilterView {
+        filterDraft.viewState()
     }
 
-    var chainsTypeModel: ChainsFilterTypeViewModel {
-        ChainsFilterTypeViewModel(summary: filterView.chainsSummary)
+    var hasBalance: Bool {
+        get { filterDraftView.hasBalance }
+        set { filterDraft = filterDraft.onBalance(hasBalance: newValue) }
     }
 
     var networksModel: SelectableListViewModel<Chain> {
         SelectableListViewModel(
             networks: .data(.plain(walletFlow.chains.map { Chain(core: $0) })),
-            selectedItems: filterView.selectedChains.map { Chain(core: $0) },
+            selectedItems: filterDraftView.selectedChains.map { Chain(core: $0) },
             selectionType: .multiSelection,
         )
     }
@@ -248,13 +250,20 @@ extension SelectAssetSceneViewModel {
         isPresentingAddToken.toggle()
     }
 
-    func onFinishChainsSelection(_ value: SelectionResult<Chain>) -> Bool {
-        updateFilter(filterSession.onChains(chains: value.items.map(\.rawValue)))
-        return value.isConfirmed
+    public func onOpenFilter() {
+        filterDraft = filterSession
     }
 
-    func onClearFilters() {
-        updateFilter(filterSession.onClear())
+    func onSelectChains(_ chains: [Chain]) {
+        filterDraft = filterDraft.onChains(chains: chains.map(\.rawValue))
+    }
+
+    func onClearFilter() {
+        filterDraft = filterDraft.onClear()
+    }
+
+    func onConfirmFilter() {
+        updateFilter(filterDraft)
     }
 }
 

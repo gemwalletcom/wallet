@@ -1,12 +1,12 @@
 use crate::models::swap::StellarSwapData;
 use crate::models::{AccountEmpty, AccountResult};
 use num_bigint::BigInt;
-use primitives::{AssetId, Chain, FeeOption, TransactionFee, TransactionInputType, TransactionLoadData, TransactionLoadInput, swap::SwapQuoteDataType};
+use primitives::{AssetId, Chain, FeeOption, TransactionFee, TransactionInputType, TransactionLoadData, TransactionLoadInput};
 use std::error::Error;
 
 pub fn map_transaction_load(input: TransactionLoadInput) -> Result<TransactionLoadData, Box<dyn Error + Send + Sync>> {
     let fee = match &input.input_type {
-        TransactionInputType::Swap { swap_data, .. } if swap_data.data.data_type == SwapQuoteDataType::Contract => {
+        TransactionInputType::Swap { swap_data, .. } => {
             let swap: StellarSwapData = serde_json::from_str(&swap_data.data.data)?;
             TransactionFee::calculate(swap.operation_count(), &input.gas_price, AssetId::from_chain(Chain::Stellar))
         }

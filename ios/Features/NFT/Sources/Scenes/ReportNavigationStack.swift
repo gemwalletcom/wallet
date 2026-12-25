@@ -14,7 +14,7 @@ struct ReportNavigationStack: View {
     var body: some View {
         NavigationStack {
             ReportSelectReasonScene(model: model)
-                .toolbarDismissItem(type: .close, placement: .topBarLeading)
+                .toolbarDismissItem()
                 .activityIndicator(isLoading: model.state.isLoading, message: model.progressMessage)
         }
         .sheetPresentation(.forCurrentDeviceSize())

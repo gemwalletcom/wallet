@@ -50,7 +50,7 @@ fn validate_seeds(seeds: &[&[u8]], reserve_bump: bool) -> Result<()> {
     Ok(())
 }
 
-fn is_on_curve(bytes: &[u8; 32]) -> bool {
+pub(crate) fn is_on_curve(bytes: &[u8; 32]) -> bool {
     CompressedEdwardsY(*bytes).decompress().is_some()
 }
 

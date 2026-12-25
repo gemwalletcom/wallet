@@ -1,6 +1,7 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
 import Assets
+import Components
 import Foundation
 import PrimitivesComponents
 import SwiftUI
@@ -17,9 +18,7 @@ struct AddAssetPriceAlertsNavigationStack: View {
             SelectAssetScene(
                 model: selectAssetModel,
             )
-            .toolbar {
-                ToolbarDismissItem(type: .close, placement: .topBarLeading)
-            }
+            .toolbarDismissItem()
             .navigationBarTitleDisplayMode(.inline)
         }
     }

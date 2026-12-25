@@ -1,12 +1,11 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
+import Components
 import Localization
 import Primitives
 import SwiftUI
 
 public struct QRScannerNavigationStack: View {
-    @Environment(\.dismiss) private var dismiss
-
     private let scanType: QRScanType
 
     let action: (String) -> Void
@@ -21,13 +20,7 @@ public struct QRScannerNavigationStack: View {
             QRScannerScene(model: QRScannerSceneViewModel(scanType: scanType, action: action))
                 .navigationTitle(Localized.Wallet.scan)
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(Localized.Common.cancel) {
-                            dismiss()
-                        }
-                    }
-                }
+                .toolbarDismissItem()
         }
     }
 }

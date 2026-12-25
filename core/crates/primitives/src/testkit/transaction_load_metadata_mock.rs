@@ -103,6 +103,7 @@ impl TransactionLoadMetadata {
             block_hash: block_hash.to_string(),
             references: vec![],
             is_destination_address_exist: None,
+            missing_token_accounts: vec![],
         }
     }
 
@@ -115,6 +116,7 @@ impl TransactionLoadMetadata {
             block_hash: "11111111111111111111111111111111".to_string(),
             references: references.iter().map(ToString::to_string).collect(),
             is_destination_address_exist: None,
+            missing_token_accounts: vec![],
         }
     }
 
@@ -127,6 +129,7 @@ impl TransactionLoadMetadata {
             block_hash: "11111111111111111111111111111111".to_string(),
             references: vec![],
             is_destination_address_exist: None,
+            missing_token_accounts: vec![],
         }
     }
 
@@ -139,6 +142,7 @@ impl TransactionLoadMetadata {
             block_hash: "11111111111111111111111111111111".to_string(),
             references: vec![],
             is_destination_address_exist: None,
+            missing_token_accounts: vec![],
         }
     }
 }

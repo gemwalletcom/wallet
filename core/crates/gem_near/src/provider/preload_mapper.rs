@@ -16,7 +16,7 @@ pub fn map_transaction_preload(access_key: &AccountAccessKey, block: &Block) -> 
     }
 }
 
-pub(super) fn map_transaction_fee(input: &TransactionLoadInput, destination_address: &str, config: &ProtocolConfig, token_account_creation_deposit: Option<BigInt>) -> TransactionFee {
+pub(super) fn map_transaction_fee(input: &TransactionLoadInput, config: &ProtocolConfig, token_account_creation_deposit: Option<BigInt>) -> TransactionFee {
     let costs = &config.runtime_config.transaction_costs;
     let action_costs = &costs.action_creation_config;
 
@@ -29,11 +29,11 @@ pub(super) fn map_transaction_fee(input: &TransactionLoadInput, destination_addr
         let options = token_account_creation_deposit.map(|value| HashMap::from([(FeeOption::TokenAccountCreation, value)])).unwrap_or_default();
         (send_gas, execution_gas, options)
     } else {
-        let sender_is_receiver = input.sender_address == destination_address;
+        let sender_is_receiver = input.sender_address == input.destination_address;
         let mut send_gas = BigInt::from(costs.action_receipt_creation_config.send_gas(sender_is_receiver)) + BigInt::from(action_costs.transfer_cost.send_gas(sender_is_receiver));
         let mut execution_gas = BigInt::from(costs.action_receipt_creation_config.execution) + BigInt::from(action_costs.transfer_cost.execution);
 
-        if is_implicit_address(destination_address) {
+        if is_implicit_address(&input.destination_address) {
             send_gas += BigInt::from(action_costs.create_account_cost.send_gas(sender_is_receiver));
             send_gas += BigInt::from(action_costs.add_key_cost.full_access_cost.send_gas(sender_is_receiver));
             execution_gas += BigInt::from(action_costs.create_account_cost.execution);
@@ -55,7 +55,7 @@ pub(super) fn map_transaction_fee(input: &TransactionLoadInput, destination_addr
 mod tests {
     use super::*;
     use crate::models::{AccountAccessKey, AccountAccessKeyPermission, Block, BlockHeader};
-    use primitives::{Asset, Chain, DateTime, GasPriceType, SwapProvider, TransactionInputType, swap::SwapData};
+    use primitives::{Asset, Chain, DateTime, GasPriceType, TransactionInputType};
 
     #[test]
     fn test_map_transaction_preload() {
@@ -90,34 +90,23 @@ mod tests {
         let mut input = TransactionLoadInput::mock_near("sender.near", "051d30e6c78c4cf858389d62af5f703275450d318b85ff52a4ac963948cfdf95", "1", 1, "244ZQ9cgj3CQ6bWBdytfrJMuMQ1jdXLFGnr4HhvtCTnM");
         input.gas_price = GasPriceType::regular(BigInt::from(100000000u64));
 
-        let implicit_fee = map_transaction_fee(&input, &input.destination_address, &config, None);
+        let implicit_fee = map_transaction_fee(&input, &config, None);
         assert_eq!(implicit_fee.fee, BigInt::from(7607442456250000000000u128));
-
-        input.input_type = TransactionInputType::Swap {
-            from_asset: Asset::from_chain(Chain::Near),
-            to_asset: Asset::from_chain(Chain::Near),
-            swap_data: SwapData::mock_transfer(SwapProvider::NearIntents, "1", "1", "051d30e6c78c4cf858389d62af5f703275450d318b85ff52a4ac963948cfdf95"),
-        };
-        input.destination_address = input.sender_address.clone();
-        let swap_destination = input.input_type.swap_to_address().unwrap();
-        let swap_fee = map_transaction_fee(&input, swap_destination, &config, None);
-        assert_eq!(swap_fee.fee, implicit_fee.fee);
-        assert_eq!(swap_fee.gas_limit, implicit_fee.gas_limit);
 
         input.input_type = TransactionInputType::Transfer { asset: Asset::from_chain(Chain::Near) };
         input.destination_address = "receiver.near".to_string();
-        let named_fee = map_transaction_fee(&input, &input.destination_address, &config, None);
+        let named_fee = map_transaction_fee(&input, &config, None);
         assert_eq!(named_fee.fee, BigInt::from(245500818750000000000u128));
 
         input.input_type = primitives::TransactionInputType::Transfer {
             asset: primitives::Asset::new(primitives::AssetId::from_token(primitives::Chain::Near, "token.near"), "Token".to_string(), "TKN".to_string(), 6, primitives::AssetType::TOKEN),
         };
-        let token_fee = map_transaction_fee(&input, &input.destination_address, &config, None);
+        let token_fee = map_transaction_fee(&input, &config, None);
         assert_eq!(token_fee.gas_limit, BigInt::from(31_196_119_000_000u64));
         assert_eq!(token_fee.fee, BigInt::from(30_918_865_450_000_000_000_000u128));
 
         let token_account_creation = BigInt::from(1_250_000_000_000_000_000_000u128);
-        let token_fee = map_transaction_fee(&input, &input.destination_address, &config, Some(token_account_creation.clone()));
+        let token_fee = map_transaction_fee(&input, &config, Some(token_account_creation.clone()));
         assert_eq!(token_fee.gas_limit, BigInt::from(62_176_119_000_000u64));
         assert_eq!(token_fee.options.get(&FeeOption::TokenAccountCreation), Some(&token_account_creation));
         assert_eq!(token_fee.fee, BigInt::from(62_968_865_450_000_000_000_000u128));

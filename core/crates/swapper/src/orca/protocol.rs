@@ -76,6 +76,10 @@ impl NativeTwoHop<Whirlpool> for Orca {
         pool.liquidity
     }
 
+    fn two_hop_quote_accounts(&self, address: &Pubkey, pool: &Whirlpool, input_mint: &Pubkey) -> Result<Vec<QuoteAccount>, SwapperError> {
+        self.quote_accounts(address, pool, input_mint)
+    }
+
     fn two_hop_swap_instruction(&self, first: &(Pubkey, Whirlpool), second: &(Pubkey, Whirlpool), swap: &PoolSwap, intermediate: &SwapToken) -> Result<Instruction, SwapperError> {
         two_hop_swap_v2_instruction(first, second, swap, intermediate)
     }

@@ -1,7 +1,7 @@
 use gem_client::Target;
 use serde::Serialize;
 
-const TRANSACTION_FIELDS: &str = "digest sender { address } effects { status timestamp gasEffects { gasObject { owner { ... on AddressOwner { address { address } } } } gasSummary { computationCost storageCost storageRebate nonRefundableStorageFee } } balanceChanges(first: 50) { nodes { owner { address } coinType { repr } amount } } events(first: 50) { nodes { contents { type { repr } json } transactionModule { package { address } } } } }";
+const TRANSACTION_FIELDS: &str = "digest sender { address } effects { status timestamp gasEffects { gasSummary { computationCost storageCost storageRebate nonRefundableStorageFee } } balanceChanges(first: 50) { nodes { owner { address } coinType { repr } amount } } events(first: 50) { nodes { contents { type { repr } json } transactionModule { package { address } } } } }";
 
 #[derive(Clone, Debug)]
 pub enum SuiIndexerTarget {

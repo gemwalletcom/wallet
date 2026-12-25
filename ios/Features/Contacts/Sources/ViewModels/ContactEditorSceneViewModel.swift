@@ -34,7 +34,8 @@ public final class ContactEditorSceneViewModel {
 
     private(set) var session: GemContactSession
     var nameInputModel: InputValidationViewModel
-    var isPresentingSheet: ContactEditorSheetType?
+    var isPresentingAvatar = false
+    var isPresentingAddAddress = false
     var isPresentingAlertMessage: AlertMessage?
 
     let emojiList: [EmojiValue] = GemConstants.walletAvatarEmojis.map { EmojiValue(emoji: $0, color: Colors.grayVeryLight) }
@@ -131,7 +132,7 @@ public final class ContactEditorSceneViewModel {
 
     func onSelectAvatar(_ value: EmojiValue) {
         onChangeAvatar(.emoji(emoji: value.emoji))
-        isPresentingSheet = nil
+        isPresentingAvatar = false
     }
 
     private func onChangeAvatar(_ avatar: GemContactAvatarChoice) {
@@ -164,7 +165,7 @@ public final class ContactEditorSceneViewModel {
 
     func onAddressComplete(_ input: GemContactAddressInput) {
         session = session.onAddressSaved(input: input)
-        isPresentingSheet = nil
+        isPresentingAddAddress = false
     }
 
     func deleteAddress(at offsets: IndexSet) {

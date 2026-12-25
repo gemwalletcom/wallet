@@ -13,7 +13,6 @@ import protocol Gemstone.GemPerpetualServiceProtocol
 import protocol Gemstone.GemRecentActivityServiceProtocol
 import enum Gemstone.GemSelectAssetType
 import struct Gemstone.GemValueHeader
-import func Gemstone.perpetualBalanceHeader
 import GemstonePrimitives
 import GemstoneServices
 import InfoSheet
@@ -46,7 +45,7 @@ public final class PerpetualsSceneViewModel {
     }
 
     var balanceHeader: GemValueHeader {
-        perpetualBalanceHeader(balance: walletBalanceQuery.value?.balance.toGem(), walletType: wallet.type.toGem())
+        service.balanceHeader(wallet: wallet.toGem(), balance: walletBalanceQuery.value?.balance.toGem())
     }
 
     var isPresentingInfoSheet: InfoSheetModel?

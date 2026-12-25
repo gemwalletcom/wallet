@@ -1,8 +1,7 @@
 package com.gemwallet.android.features.transactions.presents.list
 
-import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.TransactionId
-import uniffi.gemstone.GemTransactionFilter
+import uniffi.gemstone.GemTransactionsFilterSession
 
 internal sealed interface TransactionsAction {
     data object Refresh : TransactionsAction
@@ -11,6 +10,5 @@ internal sealed interface TransactionsAction {
     data object Buy : TransactionsAction
     data object Receive : TransactionsAction
     data class OpenTransaction(val transactionId: TransactionId) : TransactionsAction
-    data class SelectChainsFilter(val chains: List<Chain>) : TransactionsAction
-    data class SelectTypesFilter(val types: List<GemTransactionFilter>) : TransactionsAction
+    data class Filter(val filter: GemTransactionsFilterSession) : TransactionsAction
 }

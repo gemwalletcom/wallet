@@ -1,4 +1,5 @@
 pub mod abuse_detection_config_mock;
+mod address_status_cacher;
 mod asset_metrics;
 mod asset_repository;
 mod chain_provider;
@@ -22,6 +23,7 @@ mod support_repository;
 mod transaction_store_metrics;
 mod transactions_repository;
 
+pub(crate) use address_status_cacher::MemoryAddressStatusCacher;
 pub(crate) use asset_metrics::RecordingAssetMetrics;
 pub(crate) use asset_repository::{ListAssets, MemoryAssetRepository};
 pub(crate) use chain_provider::StaticChainProvider;

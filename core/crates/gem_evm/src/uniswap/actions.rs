@@ -56,7 +56,14 @@ pub fn encode_action_data(action: &V4Action) -> Vec<u8> {
     }
 }
 
-pub fn decode_action_data(data: &[u8], universal_router_abi: UniversalRouterAbi) -> Result<Vec<V4Action>, alloy_sol_types::Error> {
+fn swap_params_abi(action_data: &[u8], word: usize, v2_offset: u64) -> UniversalRouterAbi {
+    match action_data.as_chunks::<32>().0.get(word).copied().map(U256::from_be_bytes) {
+        Some(offset) if offset == U256::from(v2_offset) => UniversalRouterAbi::V2,
+        _ => UniversalRouterAbi::V2_1,
+    }
+}
+
+pub fn decode_action_data(data: &[u8]) -> Result<Vec<V4Action>, alloy_sol_types::Error> {
     let (action_opcodes_bytes, action_data_bytes) = <(Bytes, Vec<Bytes>) as SolValueBounded>::abi_decode_sequence_bounded(data)?;
 
     let action_opcodes: Vec<u8> = action_opcodes_bytes.to_vec();
@@ -72,19 +79,19 @@ pub fn decode_action_data(data: &[u8], universal_router_abi: UniversalRouterAbi)
         let action_data = &action_data_list[i];
         let action_data_slice = action_data.as_slice();
         let action = match *opcode {
-            SWAP_EXACT_IN_SINGLE_ACTION => match universal_router_abi {
+            SWAP_EXACT_IN_SINGLE_ACTION => match swap_params_abi(action_data_slice, 9, 0x120) {
                 UniversalRouterAbi::V2 => V4Action::SWAP_EXACT_IN_SINGLE(<IV4Router::ExactInputSingleParams as SolValueBounded>::abi_decode_bounded(action_data_slice)?),
                 UniversalRouterAbi::V2_1 => V4Action::SWAP_EXACT_IN_SINGLE_V2_1(<IV4Router::ExactInputSingleParamsV2_1 as SolValueBounded>::abi_decode_bounded(action_data_slice)?),
             },
-            SWAP_EXACT_IN_ACTION => match universal_router_abi {
+            SWAP_EXACT_IN_ACTION => match swap_params_abi(action_data_slice, 2, 0x80) {
                 UniversalRouterAbi::V2 => V4Action::SWAP_EXACT_IN(<IV4Router::ExactInputParams as SolValueBounded>::abi_decode_bounded(action_data_slice)?),
                 UniversalRouterAbi::V2_1 => V4Action::SWAP_EXACT_IN_V2_1(<IV4Router::ExactInputParamsV2_1 as SolValueBounded>::abi_decode_bounded(action_data_slice)?),
             },
-            SWAP_EXACT_OUT_SINGLE_ACTION => match universal_router_abi {
+            SWAP_EXACT_OUT_SINGLE_ACTION => match swap_params_abi(action_data_slice, 9, 0x120) {
                 UniversalRouterAbi::V2 => V4Action::SWAP_EXACT_OUT_SINGLE(<IV4Router::ExactOutputSingleParams as SolValueBounded>::abi_decode_bounded(action_data_slice)?),
                 UniversalRouterAbi::V2_1 => V4Action::SWAP_EXACT_OUT_SINGLE_V2_1(<IV4Router::ExactOutputSingleParamsV2_1 as SolValueBounded>::abi_decode_bounded(action_data_slice)?),
             },
-            SWAP_EXACT_OUT_ACTION => match universal_router_abi {
+            SWAP_EXACT_OUT_ACTION => match swap_params_abi(action_data_slice, 2, 0x80) {
                 UniversalRouterAbi::V2 => V4Action::SWAP_EXACT_OUT(<IV4Router::ExactOutputParams as SolValueBounded>::abi_decode_bounded(action_data_slice)?),
                 UniversalRouterAbi::V2_1 => V4Action::SWAP_EXACT_OUT_V2_1(<IV4Router::ExactOutputParamsV2_1 as SolValueBounded>::abi_decode_bounded(action_data_slice)?),
             },
@@ -195,7 +202,7 @@ mod tests {
         assert_eq!(params.len(), expected.len() / 2);
         assert_eq!(HexEncode(&params), expected);
 
-        let decoded_actions = decode_action_data(&params, UniversalRouterAbi::V2).unwrap();
+        let decoded_actions = decode_action_data(&params).unwrap();
 
         assert_eq!(actions, decoded_actions, "Decoded actions do not match original actions");
     }
@@ -238,7 +245,7 @@ mod tests {
         assert_eq!(HexEncode(&encoded_data), expected);
 
         let encoded_actions = encode_actions(&[action]);
-        let decoded_actions = decode_action_data(&encoded_actions, UniversalRouterAbi::V2_1).unwrap();
+        let decoded_actions = decode_action_data(&encoded_actions).unwrap();
         assert!(matches!(decoded_actions.first(), Some(V4Action::SWAP_EXACT_IN_V2_1(_))));
     }
 
@@ -249,6 +256,6 @@ mod tests {
         action.resize(320, 0);
         let data = [word(0x40), word(0x80), word(2), [vec![TAKE_ALL_ACTION; 2], vec![0; 30]].concat(), word(2), word(0x40), word(0x40), word(action.len()), action].concat();
 
-        assert_eq!(decode_action_data(&data, UniversalRouterAbi::V2), Err(alloy_sol_types::Error::MemoryLimitExceeded(data.len())));
+        assert_eq!(decode_action_data(&data), Err(alloy_sol_types::Error::MemoryLimitExceeded(data.len())));
     }
 }

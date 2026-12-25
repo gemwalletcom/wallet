@@ -71,9 +71,8 @@ pub(crate) fn verify_ton_messages(messages: &str, contracts: &[&str]) -> Result<
 
 pub(crate) fn verify_solana_programs(transaction: &str, contracts: &[&str]) -> Result<(), SwapperError> {
     let transaction = decode_transaction(transaction).map_err(SwapperError::transaction_error)?;
-    let keys = transaction.account_keys();
     for instruction in transaction.instructions() {
-        let program = keys.get(instruction.program_id_index as usize).map(Pubkey::to_base58).ok_or(SwapperError::InvalidRoute)?;
+        let program = transaction.instruction_program(instruction).map(Pubkey::to_base58).ok_or(SwapperError::InvalidRoute)?;
         let is_standard = SOLANA_PROGRAMS.contains(&program.as_str());
         if (!is_standard && !Deployment::contains(Chain::Solana, contracts, &program)) || (is_standard && instructions::grants_authority(&program, &instruction.data)) {
             return Err(SwapperError::InvalidRoute);

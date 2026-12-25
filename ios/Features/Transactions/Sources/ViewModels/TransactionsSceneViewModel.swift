@@ -70,6 +70,7 @@ public final class TransactionsSceneViewModel {
 
 public extension TransactionsSceneViewModel {
     func onSelectFilterButton() {
+        filterModel.onOpen()
         isPresentingSheet = .filter
     }
 

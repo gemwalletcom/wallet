@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.gemwallet.android.features.wallet_connector.viewmodels.ConnectionProposalUIState
 import com.gemwallet.android.ui.R
+import com.gemwallet.android.ui.components.SelectWalletSheet
 import com.gemwallet.android.ui.components.buttons.MainActionButton
 import com.gemwallet.android.ui.components.list_head.CenteredListHead
 import com.gemwallet.android.ui.components.list_head.CenteredListHeadSubtitleLayout
@@ -89,7 +90,7 @@ internal fun ConnectionProposalScene(
         isVisible = isShowSelectWallets,
         walletSections = availableWalletSections,
         selectedWalletId = selectedWallet?.id,
-        onWalletSelected = { onAction(ConnectionProposalAction.SelectWallet(it)) },
-        onDismissRequest = { isShowSelectWallets = false },
+        onConfirm = { onAction(ConnectionProposalAction.SelectWallet(it)) },
+        onDismiss = { isShowSelectWallets = false },
     )
 }

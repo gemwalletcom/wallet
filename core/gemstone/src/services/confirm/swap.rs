@@ -288,7 +288,7 @@ mod tests {
                 assert_eq!(builds.len(), 1);
             }
 
-            let exact = max_swap_load(&Asset::from_chain(Chain::Sui), SwapData::mock_transfer(SwapProvider::SwapsXyz, "1000", "1", "vault"), 1_000);
+            let exact = max_swap_load(&Asset::from_chain(Chain::Sui), SwapData::mock_with_provider(SwapProvider::CetusClmm), 1_000);
             let (kept, _, builds) = fitted_max_swap(exact, SwapAmountMode::Fixed, quoted, Instant::now()).await;
             assert_eq!(kept.confirm_data.input.transfer.value, 1_000.into(), "an exact-amount provider keeps the reserve its network needs");
             assert!(builds.is_empty());

@@ -1,4 +1,5 @@
 mod consumers;
+mod device_signer;
 mod health;
 mod metrics;
 mod model;
@@ -32,7 +33,7 @@ pub async fn main() {
     let service_arg = args.iter().skip(1).map(String::as_str).collect::<Vec<_>>().join(" ");
 
     let service = DaemonService::from_str(&service_arg).unwrap_or_else(|error| {
-        panic!("{error}\nUsage examples:\n daemon parser\n daemon parser ethereum\n daemon worker alerter\n daemon worker prices jupiter\n daemon consumer indexer transactions fetch_transactions");
+        panic!("{error}\nUsage examples:\n daemon parser\n daemon parser ethereum\n daemon worker alerter\n daemon worker prices jupiter\n daemon consumer indexer transactions fetch_transactions\n daemon device_signer");
     });
 
     let settings = settings::Settings::new().unwrap().with_postgres_application_name(&service.name().replace(' ', "_")).unwrap();
@@ -67,7 +68,18 @@ pub async fn main() {
             };
             run_consumer_services(settings, &services, opts).await.expect("Consumer failed");
         }
+        DaemonService::DeviceSigner => run_device_signer(settings).await.expect("Device signer failed"),
     }
+}
+
+async fn run_device_signer(settings: settings::Settings) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let signer = device_signer::router(&settings.daemon.signer.key.secret)?;
+    let health_state = Arc::new(health::HealthState::new());
+    let router = health::router(health_state.clone(), Arc::new(metrics::Metrics::new(vec![]))).merge(signer);
+    let (shutdown_sender, shutdown) = shutdown::channel();
+    shutdown::spawn_signal_handler(shutdown_sender);
+    health_state.set_ready();
+    http_server::serve(router, bind_address(&settings), serve_config(&settings, settings.daemon.shutdown.timeout), shutdown).await
 }
 
 fn serve_config(settings: &settings::Settings, grace: std::time::Duration) -> http_server::ServeConfig {
@@ -101,7 +113,8 @@ async fn run_worker_services(settings: settings::Settings, workers: &[WorkerServ
     let job_metrics = Arc::new(metrics::job::JobMetrics::new(service_name));
     let transaction_metrics = Arc::new(metrics::transactions::TransactionMetrics::default());
     let price_alert_metrics = Arc::new(metrics::alerter::AlerterMetrics::default());
-    let composite = Arc::new(metrics::Metrics::new(vec![job_metrics.clone(), transaction_metrics.clone(), price_alert_metrics.clone()]));
+    let perpetual_metrics = Arc::new(metrics::perpetuals::PerpetualPositionMetrics::default());
+    let composite = Arc::new(metrics::Metrics::new(vec![job_metrics.clone(), transaction_metrics.clone(), price_alert_metrics.clone(), perpetual_metrics.clone()]));
     let (health_state, server) = health::spawn_server(composite, bind_address(&settings), serve_config(&settings, shutdown_timeout), shutdown.clone());
 
     let signal_handle = shutdown::spawn_signal_handler(shutdown_sender);
@@ -109,7 +122,7 @@ async fn run_worker_services(settings: settings::Settings, workers: &[WorkerServ
     let worker_jobs: Vec<_> = futures::future::join_all(schedules.into_iter().map(|(svc, schedule)| {
         let reporter = Arc::new(JobReporter::new(job_metrics.clone()));
         let runtime = WorkerRuntime::new(reporter, schedule);
-        let context = WorkerContext::new(services.clone(), runtime, options.job.clone(), transaction_metrics.clone(), price_alert_metrics.clone());
+        let context = WorkerContext::new(services.clone(), runtime, options.job.clone(), transaction_metrics.clone(), price_alert_metrics.clone(), perpetual_metrics.clone());
         let shutdown = shutdown.clone();
         async move {
             match svc.run_jobs(context, shutdown).await {

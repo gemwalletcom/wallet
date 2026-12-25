@@ -8,7 +8,7 @@ use crate::private_key::{default_derivation_path, derive_account_from_private_ke
 use super::{
     bip32, bitcoin, cardano,
     scheme::{DerivationScheme, derivation_scheme},
-    slip10,
+    slip10::{self, Slip10Domain},
 };
 
 const SUI_ML_DSA_65_DERIVATION_PATH: &str = "m/94'/784'/0'/0'/0'";
@@ -63,7 +63,7 @@ pub fn derive_ml_dsa_65_seed_from_mnemonic(phrase: &str, chain: Chain) -> Result
         | ChainType::HyperCore => return Ok(None),
     };
     let seed = Mnemonic::seed(phrase)?;
-    Ok(Some(slip10::derive_ml_dsa_65_seed(&seed, path)?))
+    Ok(Some(slip10::derive_private_key(Slip10Domain::MlDsa65, &seed, path)?))
 }
 
 fn unique_chains(chains: Vec<Chain>) -> Vec<Chain> {
@@ -83,7 +83,7 @@ fn derive_private_key_by_chain(seed: &MnemonicSeed, entropy: &[u8], chain: Chain
             let extended_public_key = BitcoinChain::from_chain(chain).map(|bitcoin_chain| bitcoin::derive_extended_public_key(seed, bitcoin_chain)).transpose()?;
             (private_key, extended_public_key)
         }
-        DerivationScheme::Slip10 => (slip10::derive_ed25519_private_key(seed, default_derivation_path(chain))?, None),
+        DerivationScheme::Slip10 => (slip10::derive_private_key(Slip10Domain::Ed25519, seed, default_derivation_path(chain))?, None),
         DerivationScheme::Cardano => (cardano::derive_private_key(entropy)?, None),
     };
     Ok(DerivedPrivateKey { private_key, extended_public_key })

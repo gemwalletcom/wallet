@@ -21,7 +21,6 @@ const TRANSACTION_READ_MASK: &[&str] = &[
     "transaction.sender",
     "effects.gas_used",
     "effects.status",
-    "effects.gas_object",
     "events.events.package_id",
     "events.events.event_type",
     "events.events.json",

@@ -1,0 +1,20 @@
+{
+  "id": 1,
+  "status": {
+    "state": "failed",
+    "sourceAsset": "dot.hub",
+    "destinationAsset": "eth.eth",
+    "deposit": {
+      "amountNative": "50000000000",
+      "failure": {
+        "reason": {
+          "code": "TransactionRejectedByBroker"
+        }
+      }
+    },
+    "refundEgress": {
+      "amountNative": "50000000000",
+      "witnessedAt": 1790000000000
+    }
+  }
+}

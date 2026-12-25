@@ -6,9 +6,16 @@ pub struct FlashnetOnrampRequest {
     pub destination_chain: String,
     pub destination_asset: String,
     pub recipient_address: String,
-    pub amount: String,
-    pub amount_mode: String,
+    #[serde(flatten)]
+    pub amount: FlashnetOnrampAmount,
     pub affiliate_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(untagged, rename_all_fields = "camelCase")]
+pub enum FlashnetOnrampAmount {
+    Destination { amount: String, amount_mode: String },
+    Payment { amount_fiat_usd: String },
 }
 
 #[derive(Debug, Clone, Deserialize)]

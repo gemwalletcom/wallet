@@ -193,10 +193,7 @@ fun WalletSearchScreen(onAction: (WalletSearchAction) -> Unit, viewModel: Wallet
 
                 is SelectAssetAction.SelectRecent -> handleAction(WalletSearchAction.OpenRecent(action.asset))
 
-                is SelectAssetAction.ChainFilter,
-                is SelectAssetAction.BalanceFilter,
-                SelectAssetAction.ClearFilters,
-                -> Unit
+                is SelectAssetAction.Filter -> Unit
             }
         },
         recentsSheetEnabled = true,

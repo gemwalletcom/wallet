@@ -103,8 +103,8 @@ public struct ReceiveScene: View {
             case .networkSelector:
                 SelectableListNavigationStack(
                     model: model.networkSelectorModel,
-                    onFinishSelection: model.onFinishNetworkSelection,
-                    listContent: { ChainView(model: model.chainModel(for: $0)) },
+                    onConfirm: model.onFinishNetworkSelection,
+                    listContent: { assetId, _ in ChainView(model: model.chainModel(for: assetId)) },
                 )
                 .presentationDetents([.large])
             case .copy:

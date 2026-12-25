@@ -467,10 +467,10 @@ where
     async fn get_swap_result(&self, request: &SwapResultRequest) -> Result<SwapResult, SwapperError> {
         if !is_vault_swap(request.chain)? {
             let (assets, response) = futures::try_join!(self.get_assets(), self.broker_client.get_status_by_transaction_hash(&request.transaction_hash))?;
-            return Ok(response.map_or_else(SwapResult::pending, |response| response.status.swap_result(&assets)));
+            return Ok(response.map_or_else(SwapResult::awaiting_deposit, |response| response.status.swap_result(&assets)));
         }
         let response = self.chainflip_client.get_tx_status(&request.transaction_hash).await?;
-        Ok(response.as_ref().map_or_else(SwapResult::pending, map_swap_result))
+        Ok(response.as_ref().map_or_else(SwapResult::awaiting_deposit, map_swap_result))
     }
 }
 
@@ -622,7 +622,7 @@ mod tests {
         assert_eq!(result.status, SwapStatus::Completed);
         assert_eq!(result.metadata.unwrap().from_asset, AssetId::from_chain(Chain::Polkadot));
 
-        assert_eq!(provider.get_swap_result(&SwapResultRequest::new(Chain::Polkadot, "0xunknown")).await.unwrap(), SwapResult::pending());
+        assert_eq!(provider.get_swap_result(&SwapResultRequest::new(Chain::Polkadot, "0xunknown")).await.unwrap(), SwapResult::awaiting_deposit());
     }
 
     #[tokio::test]
@@ -633,7 +633,7 @@ mod tests {
         });
         let provider = ChainflipProvider::with_clients(ChainflipClient::new(client), BrokerClient::new(MockClient::new(), MockClient::new()), Arc::new(ProviderMock::new(String::new())));
 
-        assert_eq!(provider.get_swap_result(&SwapResultRequest::new(Chain::Tron, "0xunknown")).await.unwrap(), SwapResult::pending());
+        assert_eq!(provider.get_swap_result(&SwapResultRequest::new(Chain::Tron, "0xunknown")).await.unwrap(), SwapResult::awaiting_deposit());
     }
 
     #[test]

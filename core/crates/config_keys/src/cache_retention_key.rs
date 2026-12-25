@@ -13,6 +13,7 @@ pub enum CacheRetentionKey {
     InactiveDevice,
     IpCheck,
     JobStatus,
+    LastAddressStatus,
     Markets,
     NftAsset,
     NftAssetIds,
@@ -30,7 +31,7 @@ pub enum CacheRetentionKey {
 impl CacheRetentionKey {
     pub fn default_value(self) -> &'static str {
         match self {
-            Self::AddressStatus => "365d",
+            Self::AddressStatus => "1d",
             Self::AuthNonce => "5m",
             Self::ChartCandles => "1d",
             Self::ChartsHistory => "3650d",
@@ -40,6 +41,7 @@ impl CacheRetentionKey {
             Self::InactiveDevice => "30d",
             Self::IpCheck => "1d",
             Self::JobStatus => "7d",
+            Self::LastAddressStatus => "365d",
             Self::Markets => "1d",
             Self::NftAsset => "1h",
             Self::NftAssetIds => "1d",

@@ -5,6 +5,7 @@ import Foundation
 import struct Gemstone.GemFeeRateRow
 import struct Gemstone.GemFormattedNumber
 import enum Gemstone.GemLocalizedText
+import struct Gemstone.GemNetworkFeeChange
 import GemstonePrimitives
 import GemstonePrimitivesTestKit
 import Localization
@@ -53,30 +54,32 @@ struct NetworkFeeSceneViewModelTests {
     func showFeeAssetsOnlyWhenAlternativeAssetIsSelectable() {
         let pathUSD = FeeAssetItem.mock(asset: .mock(id: .mock(chain: .tempo, tokenId: "0x20C0000000000000000000000000000000000000"), name: "pathUSD", symbol: "pathUSD", decimals: 6, type: .tip20))
         let usdc = FeeAssetItem.mock(asset: .mock(id: .mock(chain: .tempo, tokenId: "0x20C000000000000000000000b9537d11c60E8b50"), name: "Bridged USDC", symbol: "USDC.e", decimals: 6, type: .tip20))
-        let onSelect: @MainActor (AssetId) -> Void = { _ in }
-        let selectable = NetworkFeeSceneViewModel.mock(feeAsset: pathUSD.asset, feeAssets: [pathUSD, usdc], showsFeeAssets: true, onSelectFeeAsset: onSelect)
+        let selectable = NetworkFeeSceneViewModel.mock(feeAsset: pathUSD.asset, feeAssets: [pathUSD, usdc], showsFeeAssets: true, onConfirm: { _ in })
 
-        #expect(NetworkFeeSceneViewModel.mock(feeAsset: pathUSD.asset, feeAssets: [pathUSD], onSelectFeeAsset: onSelect).showFeeAssets == false)
+        #expect(NetworkFeeSceneViewModel.mock(feeAsset: pathUSD.asset, feeAssets: [pathUSD], onConfirm: { _ in }).showFeeAssets == false)
         #expect(NetworkFeeSceneViewModel.mock(feeAsset: pathUSD.asset, feeAssets: [pathUSD, usdc], showsFeeAssets: true).showFeeAssets == false)
         #expect(selectable.showFeeAssets)
     }
 
     @Test
-    func selectFeeAssetForwardsAssetIdToOwner() async {
-        let pathUSD = FeeAssetItem.mock(asset: .mock(id: .mock(chain: .tempo, tokenId: "0x20C0000000000000000000000000000000000000"), name: "pathUSD", symbol: "pathUSD", decimals: 6, type: .tip20))
-        let usdc = FeeAssetItem.mock(asset: .mock(id: .mock(chain: .tempo, tokenId: "0x20C000000000000000000000b9537d11c60E8b50"), name: "Bridged USDC", symbol: "USDC.e", decimals: 6, type: .tip20))
+    func aPickShowsOnTheSheetBeforeItIsConfirmed() {
+        let model = NetworkFeeSceneViewModel.mock(
+            feeRates: .mock(
+                rows: [.mock(kind: .priority(priority: .normal), fee: 1000, isSelected: true), .mock(kind: .priority(priority: .fast), fee: 2000)],
+                showsOptions: true,
+                unitType: .gwei,
+                unitDecimals: 9,
+                selected: .regular(gasPrice: 1),
+                normal: .regular(gasPrice: 1),
+            ),
+            feeAmount: 1000,
+            onConfirm: { _ in },
+        )
+        let picked = model.with(change: GemNetworkFeeChange(selection: .priority(priority: .fast)))
 
-        await confirmation { selected in
-            let model = NetworkFeeSceneViewModel.mock(
-                feeAsset: pathUSD.asset,
-                feeAssets: [pathUSD, usdc],
-                onSelectFeeAsset: {
-                    #expect($0 == usdc.asset.id)
-                    selected()
-                },
-            )
-            model.selectFeeAsset(usdc)
-        }
+        #expect(model.feeRateRows.map(\.isSelected) == [true, false])
+        #expect(picked.feeRateRows.map(\.isSelected) == [false, true])
+        #expect(picked.value != model.value)
     }
 
     @Test
@@ -138,17 +141,6 @@ struct NetworkFeeSceneViewModelTests {
     }
 
     @Test
-    func selectForwardsSelectionToOwner() async {
-        await confirmation { selected in
-            NetworkFeeSceneViewModel.mock(feeAsset: .mock(id: .mock(chain: .solana), name: "Solana", symbol: "SOL", decimals: 9), onSelect: {
-                #expect($0 == .priority(priority: .fast))
-                selected()
-            })
-            .select(.priority(priority: .fast))
-        }
-    }
-
-    @Test
     func customFeeConfirmForwardsSelectionToOwner() async {
         await confirmation { selected in
             let custom = NetworkFeeSceneViewModel.mock(
@@ -162,8 +154,8 @@ struct NetworkFeeSceneViewModelTests {
                     normal: .regular(gasPrice: 20),
                 ),
                 feeAmount: 1000,
-                onSelect: {
-                    #expect($0 == .custom(baseFee: nil, rate: 40))
+                onConfirm: {
+                    #expect($0 == GemNetworkFeeChange(selection: .custom(baseFee: nil, rate: 40)))
                     selected()
                 },
             ).customFeeModel()!
