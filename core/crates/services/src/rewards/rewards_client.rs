@@ -9,7 +9,7 @@ use primitives::rewards::{RewardRedemptionOption, RewardStatus};
 use primitives::{DateTime, Platform, ReferralLeaderboard, RewardEvent, RewardRedemption, Rewards};
 use pusher::PushProvider;
 use rewards::Localize;
-use rewards::{ReferralError, RewardsError, RiskScoringInput, UsernameError, validate_username};
+use rewards::{ReferralError, ReferralValidationError, RewardsError, RiskScoringInput, UsernameError};
 use storage::{DatabaseError, DeviceRecord, WalletRecord};
 use streamer::{RewardsNotificationPayload, StreamProducerQueue};
 
@@ -23,7 +23,7 @@ use crate::ConfigCacher;
 enum ReferralProcessResult {
     Success { risk_signal_id: i32, referrer_status: RewardStatus },
     Failed(ReferralError),
-    RiskScoreExceeded(i32),
+    RiskScoreExceeded(i32, ReferralError),
 }
 
 pub struct RewardsClient {
@@ -136,11 +136,11 @@ impl RewardsClient {
                 Ok(events)
             }
             Err(error) => {
-                match &error {
-                    ReferralError::Internal(_) => error_with_fields!("referral failed", &error, username = code, platform = platform),
-                    ReferralError::InvalidCode => info_with_fields!("referral refused", username = "", platform = platform, reason = error),
-                    _ => info_with_fields!("referral refused", username = code, platform = platform, reason = error),
-                }
+                let username = match error {
+                    ReferralError::Validation(ReferralValidationError::CodeDoesNotExist) => "",
+                    _ => code,
+                };
+                info_with_fields!("referral refused", username = username, platform = platform, reason = error);
                 Err(RewardsServiceError::referral(error, device.device.locale.as_ref()))
             }
         }
@@ -161,17 +161,22 @@ impl RewardsClient {
                 return Ok(self.repository.set_referral(referrer_username, referrer_status, wallet_id, device_id, None, verification_config).await?);
             }
             Ok(ReferralCodeUse::NeedsScoring(referrer_username)) => referrer_username,
-            Err(ReferralError::CodeDoesNotExist) if validate_username(code, &username_rules(&self.config).await?).is_err() => return Ok(Err(ReferralError::InvalidCode)),
             Err(error) => return Ok(Err(error)),
         };
 
-        let (risk_signal_id, error) = match self.validate_and_score_referral(device, wallet_id, &referrer_username, ip_address, user_agent).await {
-            ReferralProcessResult::Success { risk_signal_id, referrer_status } => return Ok(self.repository.set_referral(referrer_username, referrer_status, wallet_id, device_id, Some(risk_signal_id), verification_config).await?),
-            ReferralProcessResult::Failed(error) => (None, error),
-            ReferralProcessResult::RiskScoreExceeded(risk_signal_id) => (Some(risk_signal_id), ReferralError::RiskScoreExceeded),
-        };
-        let _ = self.repository.add_referral_attempt(referrer_username, wallet_id, device_id, risk_signal_id, error.to_string()).await;
-        Ok(Err(error))
+        match self.validate_and_score_referral(device, wallet_id, &referrer_username, ip_address, user_agent).await {
+            ReferralProcessResult::Success { risk_signal_id, referrer_status } => Ok(self.repository.set_referral(referrer_username, referrer_status, wallet_id, device_id, Some(risk_signal_id), verification_config).await?),
+            ReferralProcessResult::Failed(error) => {
+                let reason = error.to_string();
+                let _ = self.repository.add_referral_attempt(referrer_username, wallet_id, device_id, None, reason).await;
+                Ok(Err(error))
+            }
+            ReferralProcessResult::RiskScoreExceeded(risk_signal_id, error) => {
+                let reason = error.to_string();
+                let _ = self.repository.add_referral_attempt(referrer_username, wallet_id, device_id, Some(risk_signal_id), reason).await;
+                Ok(Err(error))
+            }
+        }
     }
 
     async fn validate_and_score_referral(&self, device: &DeviceRecord, wallet_id: i32, referrer_username: &str, ip_address: &str, user_agent: &str) -> ReferralProcessResult {
@@ -184,7 +189,7 @@ impl RewardsClient {
     async fn validate_and_score_referral_inner(&self, device: &DeviceRecord, wallet_id: i32, referrer_username: &str, ip_address: &str, user_agent: &str) -> Result<ReferralProcessResult, ReferralError> {
         let referrer_info = self.repository.get_referrer_info(referrer_username.to_string()).await.map_err(ReferralError::internal)?;
         if !referrer_info.status.is_verified() {
-            return Err(ReferralError::RewardsNotEnabled);
+            return Err(ReferralValidationError::RewardsNotEnabled(referrer_username.to_string()).into());
         }
 
         self.consume_referral_limits(referral_limits(&device.id.to_string(), ip_address)).await?;
@@ -210,18 +215,18 @@ impl RewardsClient {
         if device.device.platform == Platform::Android {
             match self.pusher.is_device_token_valid(&device.device.token, device.device.platform.as_i32()).await {
                 Ok(true) => {}
-                Ok(false) => return Err(ReferralError::InvalidDeviceToken),
-                Err(error) => return Err(ReferralError::internal(error)),
+                Ok(false) => return Err(ReferralError::InvalidDeviceToken("token_not_registered".to_string())),
+                Err(error) => return Err(ReferralError::InvalidDeviceToken(error.to_string())),
             }
         }
 
         let ip_result = self.ip_security_client.check_ip(ip_address).await?;
         let security_config = ReferralSecurityConfig::from_config(&self.config).await.map_err(ReferralError::internal)?;
         if !security_config.tor_allowed && ip_result.is_tor {
-            return Err(ReferralError::TorNotAllowed);
+            return Err(ReferralError::IpTorNotAllowed);
         }
         if security_config.ineligible_countries.contains(&ip_result.country_code) {
-            return Err(ReferralError::CountryIneligible(ip_result.country_code));
+            return Err(ReferralError::IpCountryIneligible(ip_result.country_code));
         }
         self.consume_referral_limits([(RateLimitKey::ReferralPerCountryLimit, ip_result.country_code.as_str())]).await?;
 
@@ -247,13 +252,13 @@ impl RewardsClient {
 
         Ok(match assessment {
             RiskAssessment::Allowed { risk_signal_id } => ReferralProcessResult::Success { risk_signal_id, referrer_status },
-            RiskAssessment::Exceeded { risk_signal_id } => ReferralProcessResult::RiskScoreExceeded(risk_signal_id),
+            RiskAssessment::Exceeded { risk_signal_id, error } => ReferralProcessResult::RiskScoreExceeded(risk_signal_id, error),
         })
     }
 
     async fn consume_referral_limits<'a>(&self, limits: impl IntoIterator<Item = (RateLimitKey, &'a str)>) -> Result<(), ReferralError> {
         match first_limit_reached(&self.config, self.rate_limiter.as_ref(), limits).await? {
-            Some(key) => Err(ReferralError::LimitReached(key)),
+            Some(_) => Err(ReferralError::LimitReached),
             None => Ok(()),
         }
     }

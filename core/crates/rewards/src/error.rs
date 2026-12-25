@@ -26,6 +26,41 @@ impl fmt::Display for RewardsError {
 impl Error for RewardsError {}
 
 #[derive(Debug, Clone, PartialEq)]
+pub enum ReferralValidationError {
+    CodeDoesNotExist,
+    DeviceAlreadyUsed,
+    CannotReferSelf,
+    EligibilityExpired(i64),
+    RewardsNotEnabled(String),
+}
+
+impl fmt::Display for ReferralValidationError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::CodeDoesNotExist => write!(f, "Referral code does not exist"),
+            Self::DeviceAlreadyUsed => write!(f, "This device has already been used to apply a referral code"),
+            Self::CannotReferSelf => write!(f, "Cannot use your own referral code"),
+            Self::EligibilityExpired(days) => write!(f, "eligibility_expired: {} days", days),
+            Self::RewardsNotEnabled(user) => write!(f, "Rewards are not enabled for {}", user),
+        }
+    }
+}
+
+impl Error for ReferralValidationError {}
+
+#[derive(Debug, Clone, PartialEq, Display)]
+pub enum ReferralConfirmationError {
+    #[strum(to_string = "Referral already verified")]
+    AlreadyVerified,
+    #[strum(to_string = "Referral code does not match pending referral")]
+    CodeMismatch,
+    #[strum(to_string = "Must verify from same device")]
+    DeviceMismatch,
+}
+
+impl Error for ReferralConfirmationError {}
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum UsernameValidationError {
     TooShort(usize),
     TooLong(usize),
@@ -48,27 +83,26 @@ impl fmt::Display for UsernameValidationError {
 
 impl Error for UsernameValidationError {}
 
-#[derive(Debug, Clone, PartialEq, Display)]
-#[strum(serialize_all = "camelCase")]
+#[derive(Debug, Display)]
+#[strum(serialize_all = "snake_case")]
 pub enum ReferralError {
-    InvalidCode,
-    CodeDoesNotExist,
-    RewardsNotEnabled,
-    ReferrerLimitReached,
-    CannotReferSelf,
-    AlreadyVerified,
-    DeviceAlreadyUsed,
-    EligibilityExpired(i64),
     #[strum(transparent)]
-    LimitReached(RateLimitKey),
-    CountryIneligible(String),
-    CodeMismatch,
-    DeviceMismatch,
-    DeviceDisabled,
-    InvalidDeviceToken,
-    TorNotAllowed,
+    Validation(ReferralValidationError),
+    #[strum(transparent)]
+    Confirmation(ReferralConfirmationError),
+    ReferrerLimitReached,
+    #[strum(to_string = "risk_score: {score} (max allowed: {max_allowed})")]
+    RiskScoreExceeded {
+        score: i64,
+        max_allowed: i64,
+    },
     DuplicateAttempt,
-    RiskScoreExceeded,
+    IpTorNotAllowed,
+    #[strum(to_string = "ip_country_ineligible: {0}")]
+    IpCountryIneligible(String),
+    LimitReached,
+    #[strum(to_string = "invalid_device_token: {0}")]
+    InvalidDeviceToken(String),
     #[strum(transparent)]
     Internal(String),
 }
@@ -79,17 +113,30 @@ impl Localize for ReferralError {
     fn localize(&self, locale: &str) -> String {
         let localizer = LanguageLocalizer::new_with_language(locale);
         match self {
-            Self::InvalidCode | Self::CodeDoesNotExist => localizer.rewards_error_referral_code_not_exist(),
-            Self::RewardsNotEnabled => localizer.rewards_error_referral_rewards_not_enabled(),
+            Self::Validation(ReferralValidationError::CodeDoesNotExist) => localizer.rewards_error_referral_code_not_exist(),
+            Self::Validation(ReferralValidationError::DeviceAlreadyUsed) => localizer.rewards_error_referral_device_already_used(),
+            Self::Validation(ReferralValidationError::CannotReferSelf) => localizer.rewards_error_referral_cannot_refer_self(),
+            Self::Validation(ReferralValidationError::EligibilityExpired(days)) => localizer.rewards_error_referral_eligibility_expired(*days),
+            Self::Validation(ReferralValidationError::RewardsNotEnabled(_)) => localizer.rewards_error_referral_rewards_not_enabled(),
+            Self::Confirmation(ReferralConfirmationError::AlreadyVerified) => localizer.rewards_error_referral_device_already_used(),
+            Self::Confirmation(ReferralConfirmationError::CodeMismatch | ReferralConfirmationError::DeviceMismatch) => localizer.rewards_error_referral_limit_reached(),
             Self::ReferrerLimitReached => localizer.rewards_error_referral_referrer_limit_reached(),
-            Self::CannotReferSelf => localizer.rewards_error_referral_cannot_refer_self(),
-            Self::AlreadyVerified | Self::DeviceAlreadyUsed => localizer.rewards_error_referral_device_already_used(),
-            Self::EligibilityExpired(days) => localizer.rewards_error_referral_eligibility_expired(*days),
-            Self::LimitReached(_) => localizer.rewards_error_referral_limit_reached(),
-            Self::CountryIneligible(country) => localizer.rewards_error_referral_country_ineligible(country),
-            Self::CodeMismatch | Self::DeviceMismatch | Self::DeviceDisabled | Self::InvalidDeviceToken | Self::TorNotAllowed | Self::DuplicateAttempt | Self::RiskScoreExceeded => localizer.rewards_error_referral_not_eligible(),
+            Self::IpCountryIneligible(country) => localizer.rewards_error_referral_country_ineligible(country),
+            Self::RiskScoreExceeded { .. } | Self::DuplicateAttempt | Self::IpTorNotAllowed | Self::LimitReached | Self::InvalidDeviceToken(_) => localizer.rewards_error_referral_limit_reached(),
             Self::Internal(_) => localizer.errors_generic(),
         }
+    }
+}
+
+impl From<ReferralConfirmationError> for ReferralError {
+    fn from(error: ReferralConfirmationError) -> Self {
+        ReferralError::Confirmation(error)
+    }
+}
+
+impl From<ReferralValidationError> for ReferralError {
+    fn from(error: ReferralValidationError) -> Self {
+        ReferralError::Validation(error)
     }
 }
 
@@ -226,17 +273,10 @@ mod tests {
     }
 
     #[test]
-    fn test_referral_errors_log_a_code_and_show_a_text() {
+    fn test_confirmation_errors_localize_to_referral_text() {
         let localizer = LanguageLocalizer::new_with_language("en");
 
-        for (error, reason, text) in [
-            (ReferralError::InvalidCode, "invalidCode", localizer.rewards_error_referral_code_not_exist()),
-            (ReferralError::RewardsNotEnabled, "rewardsNotEnabled", localizer.rewards_error_referral_rewards_not_enabled()),
-            (ReferralError::EligibilityExpired(7), "eligibilityExpired", localizer.rewards_error_referral_eligibility_expired(7)),
-            (ReferralError::LimitReached(RateLimitKey::ReferralPerDeviceLimit), "referralPerDeviceLimit", localizer.rewards_error_referral_limit_reached()),
-            (ReferralError::RiskScoreExceeded, "riskScoreExceeded", localizer.rewards_error_referral_not_eligible()),
-        ] {
-            assert_eq!((error.to_string().as_str(), error.localize("en")), (reason, text));
-        }
+        assert_eq!(ReferralError::from(ReferralConfirmationError::AlreadyVerified).localize("en"), localizer.rewards_error_referral_device_already_used());
+        assert_eq!(ReferralError::from(ReferralConfirmationError::DeviceMismatch).localize("en"), localizer.rewards_error_referral_limit_reached());
     }
 }

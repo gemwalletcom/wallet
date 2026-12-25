@@ -1,7 +1,7 @@
 use primitives::duration::{DAY, HOUR, MINUTE, WEEK};
 use primitives::{Chain, ChartPeriod, ListProviderName, PriceProvider, ScanProvider, ScanType, SwapProvider};
 use std::time::Duration;
-use strum::{AsRefStr, Display, EnumIter, IntoEnumIterator};
+use strum::{AsRefStr, EnumIter, IntoEnumIterator};
 
 use crate::CacheRetentionKey;
 
@@ -14,7 +14,7 @@ pub enum RateLimitWindow {
     Week,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, AsRefStr, Display, EnumIter)]
+#[derive(Debug, Clone, Copy, AsRefStr, EnumIter)]
 #[strum(serialize_all = "camelCase")]
 pub enum RateLimitKey {
     FiatQuoteRequestPerDeviceLimit,

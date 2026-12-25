@@ -179,7 +179,6 @@ messages! {
     rewards_error_referral_cannot_refer_self();
     rewards_error_referral_rewards_not_enabled();
     rewards_error_referral_limit_reached();
-    rewards_error_referral_not_eligible();
     rewards_error_referral_referrer_limit_reached();
     rewards_error_referral_eligibility_expired(value: i64);
     rewards_error_referral_country_ineligible(value: &str);

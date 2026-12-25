@@ -8,7 +8,10 @@ import uniffi.gemstone.GemServiceException
 class ServiceErrorTest {
     @Test
     fun coreServiceErrorsReadAsTheirMessageAndStorageAsUnknown() {
-        assertEquals(GemErrorText.Message("Asset not found"), GemServiceException.Api("Asset not found").errorText())
+        assertEquals(
+            GemErrorText.Message("Rewards are not enabled for this user"),
+            GemServiceException.Api("Rewards are not enabled for this user").errorText(),
+        )
         assertEquals(GemErrorText.Unknown, GemServiceException.Store("disk full").errorText())
     }
 }
