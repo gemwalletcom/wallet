@@ -1,0 +1,167 @@
+{
+  "traces": [
+    {
+      "is_incomplete": false,
+      "actions": [
+        {
+          "success": false,
+          "type": "jetton_swap",
+          "details": {
+            "dex": "dedust",
+            "sender": "0:D3535EE455CC6F5B1CFAF9970FC9A2C99F36678404FCBFAEB7337D43BA5794F2",
+            "asset_in": null,
+            "asset_out": "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE",
+            "dex_incoming_transfer": {
+              "amount": "33604310982"
+            },
+            "dex_outgoing_transfer": {
+              "amount": "33604310982"
+            }
+          }
+        },
+        {
+          "success": true,
+          "type": "ton_transfer",
+          "details": {
+            "source": "0:D3535EE455CC6F5B1CFAF9970FC9A2C99F36678404FCBFAEB7337D43BA5794F2",
+            "destination": "0:F124A6AB3D2A746C2B5AF43160A7CD4CA6DE61A466EE55C4B1C1F7B36B40629F",
+            "value": "168865885",
+            "comment": null,
+            "encrypted": false
+          }
+        }
+      ],
+      "transactions_order": [
+        "fAW9AHvb4/tMKXVllx0VrveEHwHv35vgDlOLnXcmu7M=",
+        "ci9gpU7tgZVSXmzyKu3Rlj6plqdY/QbNXVjEdag2S48=",
+        "P5RgNyJDlXvbEleUnPBFsWOT6jD/xOtcW7bl9HZUvTM=",
+        "Rb2RWh2Hlt6XxLhls7/gFWEQCvhx2Jox0zK/78At4lg=",
+        "caGjEf4I4jwOwB8g3zjpuDbXOiWd2mDPWNJDy5CPD0U=",
+        "Kdzeh6JoTs1BDfzbPaIJLXiaE+CZQG9N0UGDCtzm1gg="
+      ],
+      "transactions": {
+        "fAW9AHvb4/tMKXVllx0VrveEHwHv35vgDlOLnXcmu7M=": {
+          "hash": "fAW9AHvb4/tMKXVllx0VrveEHwHv35vgDlOLnXcmu7M=",
+          "now": 1795199906,
+          "total_fees": "606428",
+          "description": {
+            "aborted": false,
+            "compute_ph": {
+              "success": true,
+              "exit_code": 0
+            },
+            "action": {
+              "success": true
+            }
+          },
+          "in_msg": {
+            "source": null,
+            "destination": "0:D3535EE455CC6F5B1CFAF9970FC9A2C99F36678404FCBFAEB7337D43BA5794F2",
+            "value": null,
+            "opcode": "0x2da88e6f",
+            "message_content": null
+          },
+          "out_msgs": [
+            {
+              "source": "0:D3535EE455CC6F5B1CFAF9970FC9A2C99F36678404FCBFAEB7337D43BA5794F2",
+              "destination": "0:DAE153A74D894BBC32748198CD626E4F5DF4A69AD2FA56CE80FC2644B5708D20",
+              "value": "33854310982",
+              "opcode": "0xea06185d",
+              "message_content": {
+                "hash": "oYoVv9YyKLpsmtjHPMkjhg2DszAcw4InqO8uJRMMCic=",
+                "decoded": {
+                  "@type": "dedust_swap",
+                  "query_id": "0",
+                  "amount": {
+                    "@type": "nanocoins",
+                    "amount": {
+                      "@type": "var_uint",
+                      "value": "33604310982"
+                    }
+                  },
+                  "@0": {
+                    "@type": "step",
+                    "pool_addr": {
+                      "@type": "addr_std",
+                      "workchain_id": "0",
+                      "address": "3E5FFCA8DDFCF36C36C9FF46F31562AAB51B9914845AD6C26CBDE649D58A5588"
+                    },
+                    "params": {
+                      "@type": "step_params",
+                      "kind": false,
+                      "limit": {
+                        "@type": "nanocoins",
+                        "amount": {
+                          "@type": "var_uint",
+                          "value": "33582184"
+                        }
+                      },
+                      "next": {
+                        "@type": "nothing_from_maybe"
+                      }
+                    }
+                  },
+                  "swap_params": {
+                    "@type": "swap_params"
+                  }
+                }
+              }
+            },
+            {
+              "source": "0:D3535EE455CC6F5B1CFAF9970FC9A2C99F36678404FCBFAEB7337D43BA5794F2",
+              "destination": "0:F124A6AB3D2A746C2B5AF43160A7CD4CA6DE61A466EE55C4B1C1F7B36B40629F",
+              "value": "168865885",
+              "opcode": null,
+              "message_content": {
+                "hash": "lqKW0iTyhcZ77pPDD4owkVfw2qNdxbh+QQt4YwoJz8c=",
+                "decoded": {
+                  "@type": "empty_cell"
+                }
+              }
+            }
+          ]
+        },
+        "ci9gpU7tgZVSXmzyKu3Rlj6plqdY/QbNXVjEdag2S48=": {
+          "hash": "ci9gpU7tgZVSXmzyKu3Rlj6plqdY/QbNXVjEdag2S48=",
+          "now": 1795199906,
+          "total_fees": "483779",
+          "out_msgs": []
+        },
+        "P5RgNyJDlXvbEleUnPBFsWOT6jD/xOtcW7bl9HZUvTM=": {
+          "hash": "P5RgNyJDlXvbEleUnPBFsWOT6jD/xOtcW7bl9HZUvTM=",
+          "now": 1795199906,
+          "total_fees": "4",
+          "out_msgs": []
+        },
+        "Rb2RWh2Hlt6XxLhls7/gFWEQCvhx2Jox0zK/78At4lg=": {
+          "hash": "Rb2RWh2Hlt6XxLhls7/gFWEQCvhx2Jox0zK/78At4lg=",
+          "now": 1795199906,
+          "total_fees": "1038312",
+          "out_msgs": []
+        },
+        "caGjEf4I4jwOwB8g3zjpuDbXOiWd2mDPWNJDy5CPD0U=": {
+          "hash": "caGjEf4I4jwOwB8g3zjpuDbXOiWd2mDPWNJDy5CPD0U=",
+          "now": 1795199906,
+          "total_fees": "571155",
+          "out_msgs": []
+        },
+        "Kdzeh6JoTs1BDfzbPaIJLXiaE+CZQG9N0UGDCtzm1gg=": {
+          "hash": "Kdzeh6JoTs1BDfzbPaIJLXiaE+CZQG9N0UGDCtzm1gg=",
+          "now": 1795199906,
+          "total_fees": "66068",
+          "out_msgs": []
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "0:3E5FFCA8DDFCF36C36C9FF46F31562AAB51B9914845AD6C26CBDE649D58A5588": {
+      "token_info": [
+        {
+          "valid": true,
+          "type": "jetton_masters"
+        }
+      ]
+    }
+  }
+}

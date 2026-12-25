@@ -1,0 +1,177 @@
+{
+  "traces": [
+    {
+      "is_incomplete": false,
+      "actions": [
+        {
+          "success": false,
+          "type": "jetton_swap",
+          "details": {
+            "dex": "stonfi_v2",
+            "sender": "0:B4B971CDA4149080C2AA3EC9F18999BF0E12A2E845A2B498D52AC03EBDFBC92E",
+            "asset_in": null,
+            "asset_out": "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE",
+            "dex_incoming_transfer": {
+              "amount": "761432436852"
+            },
+            "dex_outgoing_transfer": {
+              "amount": "761432436852"
+            }
+          }
+        }
+      ],
+      "transactions_order": [
+        "YFRr/5mN/vWVXHYeyu82Dyni09YHgsfQx7iM5oFA8z0=",
+        "uWu6jGWb10rfS6O5e3cf24NU/amPFKr4gCXME0KH1NA=",
+        "0JwKAyD4Lqr5895up+QRJL+XKRBhUyJ1nad2CBDhRlU=",
+        "m0JJOcKgkP/THyjupOAxCh2FTcAaF/MQDQQ3R3x3mYA=",
+        "JSY1xtkwC70PD3DnKj3tqSkmtBX9f7n6Lm1VRgo/MYQ=",
+        "INR/k3HQDmwsPRVSstk5gMOJR4hjciqM/uEYvAUjBIc=",
+        "2ffeTzPXGr4QlxGxLa/Rl8s3bjsP6QTzlg0ZUDpFNnE="
+      ],
+      "transactions": {
+        "YFRr/5mN/vWVXHYeyu82Dyni09YHgsfQx7iM5oFA8z0=": {
+          "hash": "YFRr/5mN/vWVXHYeyu82Dyni09YHgsfQx7iM5oFA8z0=",
+          "now": 1798154848,
+          "total_fees": "1813912",
+          "description": {
+            "aborted": false,
+            "compute_ph": {
+              "success": true,
+              "exit_code": 0
+            },
+            "action": {
+              "success": true
+            }
+          },
+          "in_msg": {
+            "source": null,
+            "destination": "0:B4B971CDA4149080C2AA3EC9F18999BF0E12A2E845A2B498D52AC03EBDFBC92E",
+            "value": null,
+            "opcode": "0x19d9d316",
+            "message_content": null
+          },
+          "out_msgs": [
+            {
+              "source": "0:B4B971CDA4149080C2AA3EC9F18999BF0E12A2E845A2B498D52AC03EBDFBC92E",
+              "destination": "0:9220C181A6CFEACD11B7B8F62138DF1BB9CC82B6ED2661D2F5FAEE204B3EFB20",
+              "value": "761742436898",
+              "opcode": "0x01f3835d",
+              "message_content": {
+                "hash": "ejO/iqA9XEMw4FDmp44IncS7NeEINjk5lqatzBV7Row=",
+                "decoded": {
+                  "@type": "pton_ton_transfer",
+                  "query_id": "5182",
+                  "ton_amount": {
+                    "@type": "nanocoins",
+                    "amount": {
+                      "@type": "var_uint",
+                      "value": "761432436852"
+                    }
+                  },
+                  "forward_payload": {
+                    "@type": "second_from_either",
+                    "value": {
+                      "@type": "stonfi_swap_v2_forward_payload",
+                      "token_wallet1": {
+                        "@type": "addr_std",
+                        "workchain_id": "0",
+                        "address": "922D627D7D8EDBD00E4E23BDB0C54A76EE5E1F46573A1AF4417857FA3E23E91F"
+                      },
+                      "tx_deadline": "1798154853",
+                      "@0": {
+                        "@type": "cross_swap_body",
+                        "min_out": {
+                          "@type": "var_uint",
+                          "value": "562021911"
+                        },
+                        "receiver": {
+                          "@type": "addr_std",
+                          "workchain_id": "0",
+                          "address": "B4B971CDA4149080C2AA3EC9F18999BF0E12A2E845A2B498D52AC03EBDFBC92E"
+                        },
+                        "fwd_gas": {
+                          "@type": "nanocoins",
+                          "amount": {
+                            "@type": "var_uint",
+                            "value": "0"
+                          }
+                        },
+                        "custom_payload": {
+                          "@type": "nothing_from_maybe"
+                        },
+                        "refund_fwd_gas": {
+                          "@type": "nanocoins",
+                          "amount": {
+                            "@type": "var_uint",
+                            "value": "0"
+                          }
+                        },
+                        "refund_payload": {
+                          "@type": "nothing_from_maybe"
+                        },
+                        "ref_fee": "0",
+                        "ref_address": {
+                          "@type": "addr_none"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "uWu6jGWb10rfS6O5e3cf24NU/amPFKr4gCXME0KH1NA=": {
+          "hash": "uWu6jGWb10rfS6O5e3cf24NU/amPFKr4gCXME0KH1NA=",
+          "now": 1798154848,
+          "total_fees": "575777",
+          "out_msgs": []
+        },
+        "0JwKAyD4Lqr5895up+QRJL+XKRBhUyJ1nad2CBDhRlU=": {
+          "hash": "0JwKAyD4Lqr5895up+QRJL+XKRBhUyJ1nad2CBDhRlU=",
+          "now": 1798154848,
+          "total_fees": "1312110",
+          "out_msgs": []
+        },
+        "m0JJOcKgkP/THyjupOAxCh2FTcAaF/MQDQQ3R3x3mYA=": {
+          "hash": "m0JJOcKgkP/THyjupOAxCh2FTcAaF/MQDQQ3R3x3mYA=",
+          "now": 1798154848,
+          "total_fees": "995823",
+          "out_msgs": []
+        },
+        "JSY1xtkwC70PD3DnKj3tqSkmtBX9f7n6Lm1VRgo/MYQ=": {
+          "hash": "JSY1xtkwC70PD3DnKj3tqSkmtBX9f7n6Lm1VRgo/MYQ=",
+          "now": 1798154848,
+          "total_fees": "934089",
+          "out_msgs": []
+        },
+        "INR/k3HQDmwsPRVSstk5gMOJR4hjciqM/uEYvAUjBIc=": {
+          "hash": "INR/k3HQDmwsPRVSstk5gMOJR4hjciqM/uEYvAUjBIc=",
+          "now": 1798154848,
+          "total_fees": "501978",
+          "out_msgs": []
+        },
+        "2ffeTzPXGr4QlxGxLa/Rl8s3bjsP6QTzlg0ZUDpFNnE=": {
+          "hash": "2ffeTzPXGr4QlxGxLa/Rl8s3bjsP6QTzlg0ZUDpFNnE=",
+          "now": 1798154848,
+          "total_fees": "32734",
+          "out_msgs": []
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "0:9220C181A6CFEACD11B7B8F62138DF1BB9CC82B6ED2661D2F5FAEE204B3EFB20": {
+      "token_info": [
+        {
+          "valid": true,
+          "type": "jetton_wallets",
+          "extra": {
+            "jetton": "0:671963027F7F85659AB55B821671688601CDCF1EE674FC7FBBB1A776A18D34A3"
+          }
+        }
+      ]
+    }
+  }
+}
