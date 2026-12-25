@@ -17,7 +17,7 @@ public final class GemstoneKeystorePassword: GemKeystorePassword, Sendable {
     public func getPassword(createIfMissing: Bool) throws -> String {
         do {
             return try password.getPassword(createIfMissing: createIfMissing)
-        } catch where error.isAuthenticationCancelled {
+        } catch where error.isAuthenticationCancelled || error.isAuthenticationFailed {
             throw GemServiceError.Cancelled
         }
     }

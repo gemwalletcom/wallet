@@ -31,16 +31,15 @@ struct AmountNavigationView: View {
                             model: viewModelFactory.fiatScene(assetAddress: assetAddress, wallet: wallet),
                         )
                         .navigationBarTitleDisplayMode(.inline)
-                        .toolbar { ToolbarDismissItem(type: .close, placement: .topBarLeading) }
+                        .toolbarDismissItem()
                     }
                 case let .leverageSelector(selection):
-                    @Bindable var leverageSelection = selection
                     WheelPickerSheet(
-                        title: leverageSelection.title,
-                        options: leverageSelection.options,
-                        selection: $leverageSelection.selected,
+                        title: selection.title,
+                        options: selection.options,
+                        selection: selection.selected,
+                        onConfirm: model.onChangeLeverage,
                     )
-                    .onChange(of: leverageSelection.selected, model.onChangeLeverage)
                 case let .autoclose(session, row):
                     AutocloseSheet(
                         session: session,

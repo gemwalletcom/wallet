@@ -2,7 +2,7 @@ use crate::{Asset, AssetId, DateTime, FiatProviderName, FiatQuoteUrlData};
 use model_derive::Model;
 use num_bigint::BigUint;
 use serde::{Deserialize, Serialize};
-use strum::{AsRefStr, EnumString};
+use strum::{AsRefStr, Display, EnumString};
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, Model)]
 #[model(swift = "Equatable, Sendable, Hashable")]
@@ -62,7 +62,22 @@ pub struct FiatTransactionUpdate {
     pub transaction_hash: Option<String>,
     pub fiat_amount: Option<f64>,
     pub fiat_currency: Option<String>,
-    pub error: Option<String>,
+    pub reason: Option<FiatFailureReason>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct FiatPurchase {
+    pub asset_code: String,
+    pub wallet_address: String,
+    pub fiat_amount: f64,
+    pub fiat_currency: String,
+    pub crypto_amount: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct FiatOrder {
+    pub update: FiatTransactionUpdate,
+    pub purchase: Option<FiatPurchase>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -107,6 +122,24 @@ pub enum FiatTransactionStatus {
     Pending,
     Failed,
     Unknown,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, AsRefStr, Display)]
+#[serde(rename_all = "camelCase")]
+#[strum(serialize_all = "camelCase")]
+pub enum FiatFailureReason {
+    Expired,
+    Cancelled,
+    PaymentDeclined,
+    InsufficientFunds,
+    LimitExceeded,
+    VerificationFailed,
+    SecurityRejected,
+    Restricted,
+    Refunded,
+    #[serde(untagged)]
+    #[strum(default)]
+    Other(String),
 }
 
 impl FiatTransactionStatus {
@@ -203,5 +236,15 @@ mod tests {
         assert!(Pending.accepts(Complete));
         assert!(!Pending.accepts(Unknown));
         assert!(Unknown.accepts(Pending));
+    }
+
+    #[test]
+    fn test_fiat_failure_reason() {
+        let reason = |json: &str| serde_json::from_str::<FiatFailureReason>(json).unwrap();
+
+        assert_eq!(reason(r#""paymentDeclined""#), FiatFailureReason::PaymentDeclined);
+        assert_eq!(reason(r#""auto-rejected""#), FiatFailureReason::Other("auto-rejected".to_string()));
+        assert_eq!(FiatFailureReason::Other("auto-rejected".to_string()).as_ref(), "other");
+        assert_eq!(FiatFailureReason::Other("auto-rejected".to_string()).to_string(), "auto-rejected");
     }
 }

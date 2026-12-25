@@ -1,10 +1,10 @@
 # AGENTS.md
 
-Guidance for Coding Agents (Claude Code, Codex, etc.) collaborating in this monorepo. This file is the routing layer plus the non-negotiable rules. Everything else lives in a skill, a platform guide, or a design doc; load only what the task needs.
+Guidance for Coding Agents (Claude Code, Codex, Gemini, etc.) collaborating in this monorepo. This file is the routing layer plus non-negotiable rules; everything else lives in a skill, platform guide, or design doc—load only what the task needs.
 
 ## Using the Guidance
 
-The user's task defines scope and authorization. Shared rules apply to both agents; platform guides specialize them, not silently contradict them. Current subsystem contracts govern design; nearby code provides examples, not permission to copy a known violation. Agent memory and external skills are advisory and must be checked against these sources. When guidance disagrees, resolve it from the current contract and source, fix the stale rule, and ask only if a product or security decision remains unresolved.
+The user's task defines scope and authorization. Shared rules apply to every agent; platform guides specialize them without contradicting them. Current subsystem contracts govern design; nearby code provides examples, not permission to copy a violation. Agent memory and external skills are advisory and must be checked against these sources. When guidance disagrees, resolve it from the current contract and source, fix the stale rule, and ask only when a product or security decision remains unresolved.
 
 ## Skills
 
@@ -33,7 +33,7 @@ Read the relevant platform guide(s) before editing code in that area:
 - [Android](android/AGENTS.md) — Kotlin, Compose, Hilt, Gradle workflow
 - [Core](core/AGENTS.md) — Rust crates, UniFFI, generated models, clippy, defensive programming
 
-If a task spans platforms, read every affected guide. Generation and parity requirements live in [Cross-Platform Awareness](skills/cross-platform-awareness.md); verification commands live in [Quality Checks](skills/quality-checks.md).
+Read every affected guide when a task spans platforms. Generation and parity requirements live in [Cross-Platform Awareness](skills/cross-platform-awareness.md); verification commands live in [Quality Checks](skills/quality-checks.md).
 
 ## Design Docs
 
@@ -44,6 +44,7 @@ Cross-platform subsystem references live in [docs/](docs). Read the relevant one
 - [Open work](docs/TODO.md) — Every open item, ordered, with the exemplar to copy for each; delete an item's line in the commit that lands it
 - [Performance](docs/PERFORMANCE.md) — responsiveness principles, budgets, and testing for wallet, asset, transaction, confirmation, and swap screens on both apps
 - [Deep links](docs/DEEPLINKS.md) — deep link URL contract, support-chat links, and the web association requirements
+- [App lock and authentication](docs/AUTH.md) — every prompt result on iOS and Android
 - [Device](docs/DEVICE.md) — device authentication, registration and subscription sync, and the WebSocket stream
 - [WalletConnect Pay](docs/WALLETCONNECT_PAY.md) — payment links: gateway protocol, actions, identity verification, on-chain settlement, activity record and tracking
 - [Dynode](docs/DYNODE.md) — local proxy usage and configuration
@@ -63,4 +64,4 @@ This is a crypto wallet. Treat security-sensitive changes as high risk by defaul
 
 ## Task Completion
 
-Follow [Task Workflow](skills/task-workflow.md#4-verify-the-actual-result) for verification, both cleanup rounds, and handoff; [Quality Checks](skills/quality-checks.md) defines the required commands. Review wallet-critical changes with [Security](skills/security.md#review-checklist). A pull request shows an architecture or data-flow change as a before and after Mermaid diagram in its body.
+Follow [Task Workflow](skills/task-workflow.md#4-verify-the-actual-result) for end-to-end verification, both cleanup rounds, and handoff; [Quality Checks](skills/quality-checks.md) defines required commands and [Proof of Done](skills/quality-checks.md#proof-of-done). Review wallet-critical changes with [Security](skills/security.md#review-checklist). A pull request shows an architecture or data-flow change as before and after Mermaid diagrams in its body.

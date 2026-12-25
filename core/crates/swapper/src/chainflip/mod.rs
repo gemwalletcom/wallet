@@ -9,6 +9,7 @@ pub mod price;
 pub mod provider;
 mod refund;
 pub mod seed;
+mod swap_status;
 #[cfg(any(test, debug_assertions))]
 pub mod testkit;
 pub mod tx_builder;

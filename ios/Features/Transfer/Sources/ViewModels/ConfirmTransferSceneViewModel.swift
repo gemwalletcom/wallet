@@ -5,7 +5,6 @@ import Foundation
 import protocol Gemstone.GemConfirmationProtocol
 import struct Gemstone.GemConfirmButton
 import enum Gemstone.GemConfirmError
-import enum Gemstone.GemConfirmFeeSelection
 import enum Gemstone.GemConfirmRowContent
 import enum Gemstone.GemConfirmSection
 import struct Gemstone.GemConfirmViewState
@@ -13,6 +12,7 @@ import struct Gemstone.GemFeeRateRows
 import enum Gemstone.GemInfoAction
 import enum Gemstone.GemInfoTopic
 import enum Gemstone.GemListRow
+import struct Gemstone.GemNetworkFeeChange
 import struct Gemstone.GemNetworkFeeScreen
 import protocol Gemstone.GemPreferencesServiceProtocol
 import enum Gemstone.GemRefreshKind
@@ -149,8 +149,7 @@ public final class ConfirmTransferSceneViewModel {
     public var feeModel: NetworkFeeSceneViewModel {
         NetworkFeeSceneViewModel(
             screen: feeScreen,
-            onSelect: { [weak self] in self?.changeFeeSelection($0) },
-            onSelectFeeAsset: { [weak self] in self?.selectFeeAsset($0) },
+            onConfirm: { [weak self] in self?.changeFee($0) },
         )
     }
 }
@@ -334,14 +333,8 @@ extension ConfirmTransferSceneViewModel {
         isPresentingSheet = .info(sheet.infoSheet)
     }
 
-    func changeFeeSelection(_ selection: GemConfirmFeeSelection) {
-        if confirmation.changeFee(selection: selection) {
-            Task { await load() }
-        }
-    }
-
-    private func selectFeeAsset(_ assetId: AssetId) {
-        if confirmation.changeFeeAsset(assetId: assetId) {
+    func changeFee(_ change: GemNetworkFeeChange) {
+        if confirmation.changeFee(change: change) {
             Task { await load() }
         }
     }

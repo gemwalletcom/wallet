@@ -1,9 +1,11 @@
 #[cfg(feature = "rpc")]
 use async_trait::async_trait;
 #[cfg(feature = "rpc")]
-use chain_traits::{ChainBlockTransactions, ChainTransaction, ChainTransactions, TransactionIdRequest, TransactionsRequest, TransactionsResult};
+use chain_traits::{BlockNotAvailable, ChainBlockTransactions, ChainTransaction, ChainTransactions, TransactionIdRequest, TransactionsRequest, TransactionsResult};
 #[cfg(feature = "rpc")]
 use gem_client::Client;
+#[cfg(feature = "rpc")]
+use gem_jsonrpc::grpc::GrpcStatusError;
 use primitives::Transaction;
 
 use crate::models::TransactionBlocks;
@@ -16,7 +18,11 @@ use crate::rpc::{SuiIndexer, SuiProvider};
 #[async_trait]
 impl ChainBlockTransactions for SuiProvider {
     async fn get_transactions_by_block(&self, block: u64) -> Result<Vec<Transaction>, Box<dyn std::error::Error + Sync + Send>> {
-        let data = map_checkpoint_transactions(self.get_checkpoint(block).await?)?;
+        let checkpoint = match self.get_checkpoint(block).await {
+            Err(error) if GrpcStatusError::is_not_found(&*error) => return Err(BlockNotAvailable(block).into()),
+            result => result?,
+        };
+        let data = map_checkpoint_transactions(checkpoint)?;
         Ok(map_transaction_blocks(TransactionBlocks { data }))
     }
 }
@@ -46,6 +52,37 @@ impl<C: Client> ChainTransactions for SuiIndexer<C> {
     async fn get_transactions_by_address(&self, request: TransactionsRequest) -> Result<TransactionsResult, Box<dyn std::error::Error + Sync + Send>> {
         let transactions = self.list_transactions_by_address(&request.address, request.limit).await?;
         Ok(TransactionsResult::Transactions(transactions.into_iter().map(map_graphql_transaction).filter_map(map_transaction).collect()))
+    }
+}
+
+#[cfg(all(test, feature = "rpc"))]
+mod tests {
+    use std::error::Error;
+    use std::sync::Arc;
+
+    use async_trait::async_trait;
+    use chain_traits::{BlockNotAvailable, ChainBlockTransactions};
+    use gem_jsonrpc::grpc::{GrpcTransport, validate_grpc_status};
+
+    use crate::rpc::{SuiClient, SuiProvider};
+
+    #[derive(Debug)]
+    struct NotFoundTransport;
+
+    #[async_trait]
+    impl GrpcTransport for NotFoundTransport {
+        async fn unary(&self, _endpoint: &str, _path: &str, _body: Vec<u8>) -> Result<Vec<u8>, Box<dyn Error + Send + Sync>> {
+            validate_grpc_status(Some("5"), Some("Checkpoint 359530218 not found")).map(|_| Vec::new())
+        }
+    }
+
+    #[tokio::test]
+    async fn test_get_transactions_by_block_not_found() {
+        let provider = SuiProvider::new_rpc_only(SuiClient::new_with_transport("https://example.com", Arc::new(NotFoundTransport)));
+
+        let error = provider.get_transactions_by_block(359530218).await.unwrap_err();
+
+        assert_eq!(error.downcast_ref::<BlockNotAvailable>(), Some(&BlockNotAvailable(359530218)));
     }
 }
 

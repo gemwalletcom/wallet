@@ -36,6 +36,8 @@ runs:
         version: "v0.19.0"
 
     - name: Install just
-      uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+      uses: ./.github/actions/install-release
       with:
-        just-version: "1.50.0"
+        name: just
+        url: https://github.com/casey/just/releases/download/1.60.0/just-1.60.0-${{ runner.os == 'macOS' && 'aarch64-apple-darwin' || 'x86_64-unknown-linux-musl' }}.tar.gz
+        sha256: ${{ runner.os == 'macOS' && 'e106705404a9d8a6309378437503bc32d5e81c60afb194996ea8079f0936debd' || 'c8f0c3c43a4ad4061857a491dce23427f2828f24cff2ebb6dd8d8024ba79a131' }}

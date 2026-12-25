@@ -34,6 +34,10 @@ impl RecordingStreamProducer {
         self.published.lock().unwrap().clone()
     }
 
+    pub(crate) fn events(&self, queue: QueueName) -> Vec<Value> {
+        self.published().into_iter().filter(|(name, _)| *name == queue).flat_map(|(_, payload)| payload.as_array().unwrap().clone()).collect()
+    }
+
     fn record<T: Serialize>(&self, queue: QueueName, payload: &T) -> Result<bool, Box<dyn Error + Send + Sync>> {
         if let Some(message) = &self.failure {
             return Err(message.clone().into());

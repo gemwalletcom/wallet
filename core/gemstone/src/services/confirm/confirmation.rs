@@ -8,8 +8,8 @@ use super::error::GemConfirmErrorInfo;
 use super::header::{self, GemConfirmHeader};
 use super::rules::{asset_pick_needs_reload, preload_simulation};
 use super::{
-    ConfirmState, ConfirmSwapQuote, GemConfirmDetails, GemConfirmError, GemConfirmFeeLoad, GemConfirmFeeRow, GemConfirmFeeSelection, GemConfirmInput, GemConfirmLoad, GemConfirmLoadOptions, GemConfirmRowContent, GemConfirmRowLink,
-    GemConfirmScreen, GemConfirmStage, GemConfirmTransferService, GemConfirmViewState, GemNetworkFeeScreen, GemSubmitResult, GemTransferAmountResult, SendInput,
+    ConfirmState, ConfirmSwapQuote, GemConfirmDetails, GemConfirmError, GemConfirmFeeLoad, GemConfirmFeeRow, GemConfirmInput, GemConfirmLoad, GemConfirmLoadOptions, GemConfirmRowContent, GemConfirmRowLink,
+    GemConfirmScreen, GemConfirmStage, GemConfirmTransferService, GemConfirmViewState, GemNetworkFeeChange, GemNetworkFeeScreen, GemSubmitResult, GemTransferAmountResult, SendInput,
 };
 use crate::models::list::GemListRow;
 use crate::payment::GemPaymentLoad;
@@ -163,13 +163,9 @@ impl GemConfirmation {
         GemConfirmScreen::initial(self.simulation.as_ref())
     }
 
-    pub fn change_fee(&self, selection: GemConfirmFeeSelection) -> bool {
-        self.update_options(|options| options.on_fee_selection(selection))
-    }
-
-    pub fn change_fee_asset(&self, asset_id: AssetId) -> bool {
+    pub fn change_fee(&self, change: GemNetworkFeeChange) -> bool {
         let loaded = self.stored().as_ref().map(|state| state.load.fee_asset.id.clone());
-        self.update_options(|options| options.on_fee_asset(asset_id, loaded))
+        self.update_options(|options| options.on_fee_change(change, loaded))
     }
 
     pub fn change_payment_asset(&self, asset_id: AssetId) -> bool {
@@ -339,7 +335,9 @@ mod tests {
     use crate::services::balance::GemAssetBalance;
     use crate::services::balance::GemBalanceRequirement;
     use crate::services::confirm::model::{GemApprovalValue, GemSimulationValue};
-    use crate::services::confirm::{ConfirmState, GemConfirmDetails, GemConfirmError, GemConfirmFeeSelection, GemConfirmLoad, GemConfirmRowContent, GemConfirmScreen, GemConfirmSection, GemConfirmViewState};
+    use crate::services::confirm::{
+        ConfirmState, GemConfirmDetails, GemConfirmError, GemConfirmFeeSelection, GemConfirmLoad, GemConfirmRowContent, GemConfirmScreen, GemConfirmSection, GemConfirmViewState, GemNetworkFeeChange,
+    };
     use crate::services::localization::GemLocalizedText;
     use crate::services::simulation::warning_rows;
     use crate::services::swap::model::swap_quote_details;
@@ -489,9 +487,10 @@ mod tests {
             let (_testkit, confirmation) = tempo_confirmation(pathusd, Arc::new(AtomicUsize::new(0)));
 
             assert_eq!(confirmation.load().await.unwrap().fee_asset, *TEMPO_PATHUSD);
-            assert!(!confirmation.change_fee_asset(TEMPO_PATHUSD.id.clone()), "the fee token already loaded is not a change");
-            assert!(confirmation.change_fee_asset(TEMPO_USDT0.id.clone()));
-            assert!(!confirmation.change_fee_asset(TEMPO_USDT0.id.clone()), "picking it again before the reload is not a change");
+            assert!(!confirmation.change_fee(GemNetworkFeeChange::default()), "saving without a pick is not a change");
+            assert!(!confirmation.change_fee(GemNetworkFeeChange::fee_asset(&TEMPO_PATHUSD.id)), "the fee token already loaded is not a change");
+            assert!(confirmation.change_fee(GemNetworkFeeChange::fee_asset(&TEMPO_USDT0.id)));
+            assert!(!confirmation.change_fee(GemNetworkFeeChange::fee_asset(&TEMPO_USDT0.id)), "picking it again before the reload is not a change");
         });
     }
 
@@ -509,10 +508,10 @@ mod tests {
             };
 
             confirmation.load().await.unwrap();
-            assert!(confirmation.change_fee(GemConfirmFeeSelection::Custom {
+            assert!(confirmation.change_fee(GemNetworkFeeChange::selection(GemConfirmFeeSelection::Custom {
                 base_fee: None,
                 rate: Some(BigInt::from(170)),
-            }));
+            })));
             let error = confirmation.load().await.unwrap_err();
             assert_eq!(error.display(), GemConfirmErrorDisplay::DustThreshold { chain: Chain::Bitcoin });
             let state = confirmation.view_state(confirmation.screen().on_load_failed(error));
@@ -521,7 +520,7 @@ mod tests {
             assert_eq!(state.fee_row.link, GemConfirmRowLink::Enabled, "the fee that failed is the one the user has to change");
             assert!(confirmation.network_fee_screen(GemNumberFormat { decimal_separator: ".".to_string() }).and_then(|screen| screen.rates).is_some());
 
-            assert!(confirmation.change_fee(normal));
+            assert!(confirmation.change_fee(GemNetworkFeeChange::selection(normal)));
             let load = confirmation.load().await.unwrap();
             assert_eq!(confirmation.screen().on_loaded(load).action(), Some(GemConfirmAction::Execute));
         });

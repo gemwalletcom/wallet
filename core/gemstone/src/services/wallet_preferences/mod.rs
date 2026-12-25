@@ -5,7 +5,7 @@ pub(crate) mod testkit;
 
 use std::sync::{Arc, Mutex};
 
-use primitives::{AssetId, PerpetualAccountMode, WalletId};
+use primitives::{AccountStatuses, AddressStatus, AssetId, Chain, PerpetualAccountMode, WalletId};
 
 use strum::AsRefStr;
 
@@ -26,6 +26,7 @@ enum WalletPreferenceKey {
     CompleteInitialLoadTransactions,
     CompleteInitialLoadNfts,
     CompleteInitialWalletConfiguration,
+    AccountStatuses,
     PerpetualAccountMode,
 }
 
@@ -118,6 +119,22 @@ impl GemWalletPreferencesService {
 
     pub fn set_wallet_configuration_completed(&self, wallet_id: WalletId) -> Result<(), GemServiceError> {
         self.set_flag(wallet_id, WalletPreferenceKey::CompleteInitialWalletConfiguration)
+    }
+
+    pub fn get_account_statuses(&self, wallet_id: WalletId) -> Vec<AccountStatuses> {
+        self.store
+            .get(wallet_id, WalletPreferenceKey::AccountStatuses.as_ref().to_string())
+            .and_then(|value| serde_json::from_str(&value).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn set_account_statuses(&self, wallet_id: WalletId, accounts: &[AccountStatuses]) -> Result<(), GemServiceError> {
+        let value = serde_json::to_string(accounts).map_err(|error| GemServiceError::InvalidInput { msg: error.to_string() })?;
+        self.set_value(wallet_id, WalletPreferenceKey::AccountStatuses.as_ref().to_string(), value)
+    }
+
+    pub fn has_account_status(&self, wallet_id: WalletId, chain: Chain, status: AddressStatus) -> bool {
+        self.get_account_statuses(wallet_id).iter().any(|account| account.chain == chain && account.statuses.contains(&status))
     }
 
     pub fn complete_initial_synchronization(&self, wallet_id: WalletId) -> Result<(), GemServiceError> {
@@ -236,12 +253,18 @@ mod tests {
         assert!(service.is_wallet_configuration_completed(wallet.clone()));
         assert!(!service.is_wallet_configuration_completed(other.clone()));
 
+        service.set_account_statuses(wallet.clone(), &[AccountStatuses::mock(Chain::Polygon, vec![AddressStatus::SmartAccount7702])]).unwrap();
+        assert!(service.has_account_status(wallet.clone(), Chain::Polygon, AddressStatus::SmartAccount7702));
+        assert!(!service.has_account_status(wallet.clone(), Chain::Polygon, AddressStatus::ExternallyControlled));
+        assert!(!service.has_account_status(wallet.clone(), Chain::Ethereum, AddressStatus::SmartAccount7702));
+
         service.set_perpetual_account_mode(wallet.clone(), PerpetualAccountMode::Unified).unwrap();
         assert_eq!(service.get_perpetual_account_mode(wallet.clone()), PerpetualAccountMode::Unified);
         assert_eq!(service.get_perpetual_account_mode(other), PerpetualAccountMode::Standard);
 
         service.delete_preferences(wallet.clone()).unwrap();
         assert_eq!(service.get_transactions_timestamp(wallet.clone(), None), 0);
-        assert!(!service.is_wallet_configuration_completed(wallet));
+        assert!(!service.is_wallet_configuration_completed(wallet.clone()));
+        assert_eq!(service.get_account_statuses(wallet), vec![]);
     }
 }

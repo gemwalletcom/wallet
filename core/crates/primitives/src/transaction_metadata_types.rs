@@ -3,7 +3,7 @@ use num_bigint::BigUint;
 use serde::{Deserialize, Serialize};
 use serde_serializers::{deserialize_biguint_from_str, serialize_biguint};
 
-use crate::{AssetId, NFTAssetId, PaymentLink, PaymentMerchant, PerpetualDirection, PerpetualProvider, SwapProvider, TransferDataOutputAction, stake_type::Resource};
+use crate::{AssetId, NFTAssetId, PaymentLink, PaymentMerchant, PerpetualDirection, PerpetualProvider, SwapProvider, TransferDataOutputAction, stake_type::Resource, swap::SwapFailureReason};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -38,6 +38,9 @@ pub struct TransactionSwapMetadata {
     pub provider: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub referral_fee: Option<TransactionSwapReferralFee>,
+    #[model(skip)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<SwapFailureReason>,
 }
 
 impl TransactionSwapMetadata {
@@ -61,6 +64,7 @@ impl TransactionSwapMetadata {
             to_value,
             provider,
             referral_fee: None,
+            reason: None,
         }
     }
 }

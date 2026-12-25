@@ -11,7 +11,7 @@ import GemstonePrimitives
 import Localization
 import Primitives
 
-public struct SelectableListViewModel<Item: Hashable & Identifiable & Sendable>: SelectableSheetViewable, SelectableListNavigationAdoptable {
+public struct SelectableListViewModel<Item: Hashable & Identifiable & Sendable>: SelectableListAdoptable, SelectableListNavigationAdoptable {
     public let title: String
     public let state: StateViewType<SelectableListType<Item>>
     public var selectedItems: Set<Item>
@@ -44,6 +44,8 @@ public extension SelectableListViewModel where Item == GemProviderRow {
         self.init(
             title: Localized.Buy.Providers.title,
             state: state,
+            selectedItems: state.value?.items.filter(\.isSelected) ?? [],
+            selectionType: .badge,
             emptyStateTitle: Localized.Common.notAvailable,
             errorTitle: Localized.Errors.errorOccurred,
         )

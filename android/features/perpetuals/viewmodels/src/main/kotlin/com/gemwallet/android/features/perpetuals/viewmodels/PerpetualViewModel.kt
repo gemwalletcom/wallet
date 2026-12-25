@@ -100,19 +100,17 @@ class PerpetualViewModel @Inject constructor(
         .flowOn(ioDispatcher)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val position = combine(
-        perpetual.map { it?.perpetual?.id }.distinctUntilChanged(),
-        getSession().filterNotNull().map { it.wallet.id }.distinctUntilChanged(),
-        ::Pair,
-    )
+    private val walletId = getSession().filterNotNull().map { it.wallet.id }.distinctUntilChanged()
+
+    val position = combine(perpetual.map { it?.perpetual?.id }.distinctUntilChanged(), walletId, ::Pair)
         .flatMapLatest { (perpetualId, walletId) ->
             perpetualId?.let { perpetualPositionsQuery(walletId, it).map { data -> data?.position } } ?: flowOf(null)
         }
         .flowOn(ioDispatcher)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val details: StateFlow<GemPerpetualDetails?> = combine(perpetual, position, perpetualQuery.associatedAssets(assetId)) { perpetual, position, associatedAssets ->
-        perpetual?.let { service.details(it.perpetual.toGem(), it.asset.toGem(), listOfNotNull(position?.toGem()), associatedAssets.map { asset -> asset.toGem() }) }
+    val details: StateFlow<GemPerpetualDetails?> = combine(walletId, perpetual, position, perpetualQuery.associatedAssets(assetId)) { walletId, perpetual, position, associatedAssets ->
+        perpetual?.let { service.details(walletId.id, it.perpetual.toGem(), it.asset.toGem(), listOfNotNull(position?.toGem()), associatedAssets.map { asset -> asset.toGem() }) }
     }
         .flowOn(ioDispatcher)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)

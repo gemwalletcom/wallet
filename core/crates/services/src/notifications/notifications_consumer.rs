@@ -31,6 +31,7 @@ impl MessageConsumer<NotificationsPayload, usize> for NotificationsConsumer {
                 "send push notification",
                 device_id = notification.device_id.as_str(),
                 notification_type = notification.data.notification_type.as_ref(),
+                chain = notification.chain.as_ref().map_or("", AsRef::as_ref),
                 title = notification.title.as_str(),
                 message = notification.message.as_str()
             );

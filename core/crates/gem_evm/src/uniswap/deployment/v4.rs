@@ -1,7 +1,7 @@
 use super::{UniversalRouterAbi, get_uniswap_permit2_by_chain};
 use primitives::{
     Chain,
-    contract_constants::{OPTIMISM_UNISWAP_V4_QUOTER_CONTRACT, UNICHAIN_UNISWAP_V4_QUOTER_CONTRACT, UNICHAIN_UNISWAP_V4_UNIVERSAL_ROUTER_CONTRACT},
+    contract_constants::{OPTIMISM_UNISWAP_V4_QUOTER_CONTRACT, UNICHAIN_UNISWAP_V4_QUOTER_CONTRACT},
 };
 
 pub struct V4Deployment {
@@ -133,42 +133,6 @@ pub fn get_uniswap_deployment_by_chain(chain: &Chain) -> Option<V4Deployment> {
     }
 }
 
-pub fn get_universal_router_abi_by_chain_contract(chain: &Chain, contract: &str) -> Option<UniversalRouterAbi> {
-    if let Some(deployment) = get_uniswap_deployment_by_chain(chain)
-        && deployment.universal_router.eq_ignore_ascii_case(contract)
-    {
-        return Some(deployment.universal_router_abi);
-    }
-
-    legacy_uniswap_router_abi_by_chain_contract(chain, contract)
-}
-
-pub fn is_uniswap_router_contract_by_chain(chain: &Chain, contract: &str) -> bool {
-    get_universal_router_abi_by_chain_contract(chain, contract).is_some()
-}
-
-fn legacy_uniswap_router_abi_by_chain_contract(chain: &Chain, contract: &str) -> Option<UniversalRouterAbi> {
-    let legacy_router = match chain {
-        Chain::Ethereum => "0x66a9893cC07D91D95644AEDD05D03f95e1dBA8Af",
-        Chain::Optimism => "0x851116D9223fabED8E56C0E6b8Ad0c31d98B3507",
-        Chain::Arbitrum => "0xA51afAFe0263b40EdaEf0Df8781eA9aa03E381a3",
-        Chain::Polygon => "0x1095692A6237d83C6a72F3F5eFEdb9A670C49223",
-        Chain::AvalancheC => "0x94b75331AE8d42C1b61065089B7d48FE14aA73b7",
-        Chain::Base => "0x6fF5693b99212Da76ad316178A184AB56D299b43",
-        Chain::SmartChain => "0x1906c1d672b88cD1B9aC7593301cA990F94Eae07",
-        Chain::Linea => "0x661E93cca42AfacB172121EF892830cA3b70F08d",
-        Chain::World => "0x8ac7bEE993bb44dAb564Ea4bc9EA67Bf9Eb5e743",
-        Chain::Unichain => UNICHAIN_UNISWAP_V4_UNIVERSAL_ROUTER_CONTRACT,
-        Chain::Celo => "0xcb695bc5D3Aa22cAD1E6DF07801b061a05A0233A",
-        Chain::Monad => "0x0D97Dc33264bfC1c226207428A79b26757fb9dc3",
-        Chain::Ink => "0x112908daC86e20e7241B0927479Ea3Bf935d1fa0",
-        Chain::XLayer => "0x5507749F2c558Bb3E162c6e90c314c092E7372Ff",
-        _ => return None,
-    };
-
-    legacy_router.eq_ignore_ascii_case(contract).then_some(UniversalRouterAbi::V2)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -223,6 +187,5 @@ mod tests {
 
         assert_eq!(ink.universal_router, "0x28bD21bB4Ea4fDa370D8d7544992038375D8d456");
         assert_eq!(ink.universal_router_abi, UniversalRouterAbi::V2_1);
-        assert_eq!(get_universal_router_abi_by_chain_contract(&Chain::Ink, "0x112908daC86e20e7241B0927479Ea3Bf935d1fa0"), Some(UniversalRouterAbi::V2));
     }
 }

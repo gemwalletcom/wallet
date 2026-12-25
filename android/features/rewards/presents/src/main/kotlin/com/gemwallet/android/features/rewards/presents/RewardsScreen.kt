@@ -1,9 +1,5 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package com.gemwallet.android.features.rewards.presents
 
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,13 +15,13 @@ import com.gemwallet.android.features.rewards.viewmodels.RewardsViewModel
 import com.gemwallet.android.model.AuthRequest
 import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.InfoBottomSheet
+import com.gemwallet.android.ui.components.SelectWalletSheet
 import com.gemwallet.android.ui.components.dialog.ErrorDialog
 import com.gemwallet.android.ui.components.infoSheet
-import com.gemwallet.android.ui.components.list_item.walletSections
-import com.gemwallet.android.ui.components.screen.ModalBottomSheet
 import com.gemwallet.android.ui.components.screen.ToastEffect
 import com.gemwallet.android.ui.requestAuth
 import com.gemwallet.android.ui.shareText
+import com.wallet.core.primitives.WalletId
 
 @Composable
 fun RewardsScreen(onClose: () -> Unit, viewModel: RewardsViewModel = hiltViewModel()) {
@@ -103,19 +99,13 @@ fun RewardsScreen(onClose: () -> Unit, viewModel: RewardsViewModel = hiltViewMod
         },
     )
 
-    ModalBottomSheet(
+    SelectWalletSheet(
         isVisible = isShowSelectWallets,
-        onDismissRequest = { isShowSelectWallets = false },
-        title = stringResource(R.string.wallets_title),
-    ) {
-        val onSelectWallet: (String) -> Unit = { id ->
-            viewModel.setWallet(walletId = id)
-            isShowSelectWallets = false
-        }
-        LazyColumn {
-            walletSections(wallet?.sections.orEmpty(), wallet?.row?.id, onSelectWallet)
-        }
-    }
+        walletSections = wallet?.sections.orEmpty(),
+        selectedWalletId = wallet?.row?.id?.let(::WalletId),
+        onConfirm = { viewModel.setWallet(it.id) },
+        onDismiss = { isShowSelectWallets = false },
+    )
 
     ErrorDialog(
         message = error,

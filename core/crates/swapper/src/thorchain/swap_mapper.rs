@@ -15,11 +15,11 @@ pub fn map_swap_result(response: &TransactionStatus) -> SwapResult {
     let eta_in_seconds = response.eta_in_seconds();
 
     let Some(ref transaction) = response.tx else {
-        return SwapResult { status, metadata: None, eta_in_seconds };
+        return SwapResult { eta_in_seconds, ..SwapResult::from(status) };
     };
 
     if ChainName::from_symbol(&transaction.chain).is_none() {
-        return SwapResult { status, metadata: None, eta_in_seconds };
+        return SwapResult { eta_in_seconds, ..SwapResult::from(status) };
     }
 
     let from_coin = transaction.coins.first();
@@ -38,7 +38,11 @@ pub fn map_swap_result(response: &TransactionStatus) -> SwapResult {
         _ => None,
     };
 
-    SwapResult { status, metadata, eta_in_seconds }
+    SwapResult {
+        metadata,
+        eta_in_seconds,
+        ..SwapResult::from(status)
+    }
 }
 
 fn map_referral_fee(response: &TransactionStatus, memo: &str, from_asset: &AssetId, from_value: &BigUint) -> Option<TransactionSwapReferralFee> {
@@ -85,7 +89,6 @@ mod tests {
         assert_eq!(
             map_swap_result(&response),
             SwapResult {
-                status: SwapStatus::Completed,
                 metadata: Some(
                     TransactionSwapMetadata::new(Chain::Litecoin.as_asset_id(), BigUint::from(160661010u64), TRON_USDT_ASSET_ID.clone(), BigUint::from(79158429u64), SwapProvider::Thorchain).with_referral_fee(Some(
                         TransactionSwapReferralFee {
@@ -94,7 +97,7 @@ mod tests {
                         }
                     ))
                 ),
-                eta_in_seconds: None,
+                ..SwapResult::from(SwapStatus::Completed)
             }
         );
     }
@@ -106,7 +109,6 @@ mod tests {
         assert_eq!(
             map_swap_result(&response),
             SwapResult {
-                status: SwapStatus::Completed,
                 metadata: Some(
                     TransactionSwapMetadata::new(
                         Chain::Litecoin.as_asset_id(),
@@ -120,7 +122,7 @@ mod tests {
                         value: BigUint::from(3352043u64)
                     }))
                 ),
-                eta_in_seconds: None,
+                ..SwapResult::from(SwapStatus::Completed)
             }
         );
     }
@@ -132,9 +134,8 @@ mod tests {
         assert_eq!(
             map_swap_result(&response),
             SwapResult {
-                status: SwapStatus::Pending,
-                metadata: None,
                 eta_in_seconds: Some(600),
+                ..SwapResult::from(SwapStatus::Pending)
             }
         );
     }
@@ -146,7 +147,6 @@ mod tests {
         assert_eq!(
             map_swap_result(&response),
             SwapResult {
-                status: SwapStatus::Pending,
                 metadata: Some(
                     TransactionSwapMetadata::new(
                         Chain::SmartChain.as_asset_id(),
@@ -161,6 +161,7 @@ mod tests {
                     }))
                 ),
                 eta_in_seconds: Some(183),
+                ..SwapResult::from(SwapStatus::Pending)
             }
         );
     }
@@ -172,7 +173,6 @@ mod tests {
         assert_eq!(
             map_swap_result(&response),
             SwapResult {
-                status: SwapStatus::Completed,
                 metadata: Some(
                     TransactionSwapMetadata::new(
                         Chain::SmartChain.as_asset_id(),
@@ -186,7 +186,7 @@ mod tests {
                         value: BigUint::from(15742200u64)
                     }))
                 ),
-                eta_in_seconds: None,
+                ..SwapResult::from(SwapStatus::Completed)
             }
         );
     }
@@ -198,7 +198,6 @@ mod tests {
         assert_eq!(
             map_swap_result(&response),
             SwapResult {
-                status: SwapStatus::Completed,
                 metadata: Some(
                     TransactionSwapMetadata::new(
                         Chain::SmartChain.as_asset_id(),
@@ -212,7 +211,7 @@ mod tests {
                         value: BigUint::from(15555500u64)
                     }))
                 ),
-                eta_in_seconds: None,
+                ..SwapResult::from(SwapStatus::Completed)
             }
         );
     }
@@ -224,7 +223,6 @@ mod tests {
         assert_eq!(
             map_swap_result(&response),
             SwapResult {
-                status: SwapStatus::Completed,
                 metadata: Some(
                     TransactionSwapMetadata::new(
                         ETHEREUM_USDT_ASSET_ID.clone(),
@@ -238,7 +236,7 @@ mod tests {
                         value: BigUint::from(41830000u64),
                     }))
                 ),
-                eta_in_seconds: None,
+                ..SwapResult::from(SwapStatus::Completed)
             }
         );
     }
@@ -250,7 +248,6 @@ mod tests {
         assert_eq!(
             map_swap_result(&response),
             SwapResult {
-                status: SwapStatus::Completed,
                 metadata: Some(TransactionSwapMetadata::new(
                     THORCHAIN_TCY_ASSET_ID.clone(),
                     BigUint::from(11921829956942u64),
@@ -258,7 +255,7 @@ mod tests {
                     BigUint::from(3809626562u64),
                     SwapProvider::Thorchain
                 )),
-                eta_in_seconds: None,
+                ..SwapResult::from(SwapStatus::Completed)
             }
         );
     }

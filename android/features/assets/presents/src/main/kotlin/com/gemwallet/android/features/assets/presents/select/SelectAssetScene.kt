@@ -69,7 +69,7 @@ import com.wallet.core.primitives.AssetId
 import com.wallet.core.primitives.Chain
 import kotlinx.coroutines.flow.drop
 import uniffi.gemstone.GemAssetSectionKind
-import uniffi.gemstone.GemAssetsFilterView
+import uniffi.gemstone.GemAssetsFilterSession
 import uniffi.gemstone.GemEmptyState
 import uniffi.gemstone.GemEmptyStateAction
 import uniffi.gemstone.GemEmptyStateKind
@@ -89,7 +89,7 @@ fun SelectAssetScene(
     query: TextFieldState,
     empty: GemEmptyState = emptyState(GemEmptyStateKind.SEARCH_ASSETS),
     availableChains: List<Chain> = emptyList(),
-    filter: GemAssetsFilterView? = null,
+    filter: GemAssetsFilterSession? = null,
     searchable: Boolean = true,
     onAction: (SelectAssetAction) -> Unit,
     closeIcon: Boolean = false,
@@ -141,7 +141,7 @@ fun SelectAssetScene(
     query: TextFieldState,
     empty: GemEmptyState = emptyState(GemEmptyStateKind.SEARCH_ASSETS),
     availableChains: List<Chain> = emptyList(),
-    filter: GemAssetsFilterView? = null,
+    filter: GemAssetsFilterSession? = null,
     showFilter: Boolean = true,
     searchable: Boolean = true,
     onAction: (SelectAssetAction) -> Unit,
@@ -201,7 +201,7 @@ fun SelectAssetScene(
                 IconButton(onClick = { showSelectNetworks = !showSelectNetworks }) {
                     Icon(
                         imageVector = AppIcons.FilterAlt,
-                        tint = if (filter.isFiltered) {
+                        tint = if (remember(filter) { filter.viewState().isFiltered }) {
                             MaterialTheme.colorScheme.primary
                         } else {
                             LocalContentColor.current
@@ -266,10 +266,11 @@ fun SelectAssetScene(
             isVisible = showSelectNetworks,
             availableChains = availableChains,
             filter = filter,
+            onConfirm = {
+                onAction(SelectAssetAction.Filter(it))
+                showSelectNetworks = false
+            },
             onDismissRequest = { showSelectNetworks = false },
-            onChainFilter = { onAction(SelectAssetAction.ChainFilter(it)) },
-            onBalanceFilter = { onAction(SelectAssetAction.BalanceFilter(it)) },
-            onClearFilters = { onAction(SelectAssetAction.ClearFilters) },
         )
     }
 }

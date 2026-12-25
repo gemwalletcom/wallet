@@ -39,18 +39,8 @@ public struct TextInputScene<ViewModel: TextInputViewModelProtocol>: View {
             .navigationTitle(model.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("", systemImage: SystemImage.xmark, action: onCancel)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if model.isLoading {
-                        ProgressView()
-                    } else {
-                        Button(Localized.Common.done, action: onSubmit)
-                            .bold()
-                            .disabled(model.isActionDisabled)
-                    }
-                }
+                ToolbarDismissItem()
+                ToolbarConfirmItem(isEnabled: !model.isActionDisabled, isLoading: model.isLoading, action: onSubmit)
             }
             .onAppear {
                 isFocused = true
@@ -79,10 +69,6 @@ public struct TextInputScene<ViewModel: TextInputViewModelProtocol>: View {
 // MARK: - Actions
 
 extension TextInputScene {
-    private func onCancel() {
-        dismiss()
-    }
-
     private func onSubmit() {
         guard !model.isLoading, !model.isActionDisabled else { return }
         Task {

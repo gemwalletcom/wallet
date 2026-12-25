@@ -74,13 +74,13 @@ public struct RewardsScene: View {
                 if let walletSelectorModel = model.walletSelectorModel {
                     SelectableListNavigationStack(
                         model: walletSelectorModel,
-                        onFinishSelection: { rows in
+                        onConfirm: { rows in
                             if let row = rows.first {
                                 model.selectWallet(id: row.id)
                             }
                             model.isPresentingSheet = nil
                         },
-                        listContent: { wallet in
+                        listContent: { wallet, _ in
                             ListItemView(model: wallet.nameListItem)
                         },
                     )

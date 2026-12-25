@@ -17,7 +17,7 @@ public struct PerpetualDetailsView: View {
                 GemListRowView(row: row)
             }
         }
-        .toolbarDismissItem(type: .close, placement: .topBarLeading)
+        .toolbarDismissItem()
         .navigationTitle(model.title)
         .navigationBarTitleDisplayMode(.inline)
         .listSectionSpacing(.compact)

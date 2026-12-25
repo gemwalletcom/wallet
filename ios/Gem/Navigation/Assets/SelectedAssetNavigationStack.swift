@@ -94,7 +94,7 @@ struct SelectedAssetNavigationStack: View {
                     )
                 }
             }
-            .toolbarDismissItem(type: .close, placement: .topBarLeading)
+            .toolbarDismissItem()
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(keyedBy: ConfirmTransferInput.self) { confirm in
                 ConfirmTransferDestination(wallet: wallet, data: confirm.data, onComplete: onComplete)

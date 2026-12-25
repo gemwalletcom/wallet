@@ -3,10 +3,7 @@ use super::{
     v2::{SolidlyDeployment, V2Deployment},
 };
 use alloy_primitives::address;
-use primitives::{
-    Chain,
-    contract_constants::{BASE_UNISWAP_V3_UNIVERSAL_ROUTER_CONTRACT, ETHEREUM_UNISWAP_V3_UNIVERSAL_ROUTER_CONTRACT, OPTIMISM_UNISWAP_V3_UNIVERSAL_ROUTER_CONTRACT, UNICHAIN_UNISWAP_V3_UNIVERSAL_ROUTER_CONTRACT, UNISWAP_PERMIT2_CONTRACT},
-};
+use primitives::{Chain, contract_constants::UNISWAP_PERMIT2_CONTRACT};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PoolLookup {
@@ -184,37 +181,6 @@ pub fn get_uniswap_router_deployment_by_chain(chain: &Chain) -> Option<V3Deploym
             "0x4fcA4a51Ab4F23A7447b3284fBd7D73289A89Fb1",
         )),
         _ => None,
-    }
-}
-
-pub fn is_uniswap_router_contract_by_chain(chain: &Chain, contract: &str) -> bool {
-    get_universal_router_abi_by_chain_contract(chain, contract).is_some()
-}
-
-pub fn get_universal_router_abi_by_chain_contract(chain: &Chain, contract: &str) -> Option<UniversalRouterAbi> {
-    if let Some(deployment) = get_uniswap_router_deployment_by_chain(chain)
-        && deployment.universal_router.eq_ignore_ascii_case(contract)
-    {
-        return Some(deployment.universal_router_abi);
-    }
-
-    legacy_uniswap_router_contracts_by_chain(chain).iter().any(|router| router.eq_ignore_ascii_case(contract)).then_some(UniversalRouterAbi::V2)
-}
-
-fn legacy_uniswap_router_contracts_by_chain(chain: &Chain) -> &'static [&'static str] {
-    match chain {
-        Chain::Ethereum => &[ETHEREUM_UNISWAP_V3_UNIVERSAL_ROUTER_CONTRACT],
-        Chain::Base => &[BASE_UNISWAP_V3_UNIVERSAL_ROUTER_CONTRACT],
-        Chain::Optimism => &[OPTIMISM_UNISWAP_V3_UNIVERSAL_ROUTER_CONTRACT],
-        Chain::Arbitrum => &["0x5E325eDA8064b456f4781070C0738d849c824258"],
-        Chain::Polygon => &["0xec7BE89e9d109e7e3Fec59c222CF297125FEFda2"],
-        Chain::AvalancheC | Chain::SmartChain => &["0x4Dae2f939ACf50408e13d58534Ff8c2776d45265"],
-        Chain::Celo => &["0x643770E279d5D0733F21d6DC03A8efbABf3255B4"],
-        Chain::World => &["0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D"],
-        Chain::Unichain => &[UNICHAIN_UNISWAP_V3_UNIVERSAL_ROUTER_CONTRACT],
-        Chain::Monad => &["0x0D97Dc33264bfC1c226207428A79b26757fb9dc3"],
-        Chain::XLayer => &["0xDa00aE15d3A71466517129255255db7c0c0956d3"],
-        _ => &[],
     }
 }
 
@@ -410,14 +376,5 @@ mod tests {
         assert_eq!(deployment.permit2, "0x31c2F6fcFf4F8759b3Bd5Bf0e1084A055615c768");
         assert_eq!(deployment.universal_router, "0xE28c0e44F4016b073db20cF28971CAc6ce3664D3");
         assert_eq!(deployment.universal_router_abi, UniversalRouterAbi::V2);
-    }
-
-    #[test]
-    fn test_universal_router_abi_recognition() {
-        assert_eq!(get_universal_router_abi_by_chain_contract(&Chain::Ethereum, "0x4C82D1fBFe28C977cBB58D8C7FF8FCF9F70a2cCA"), Some(UniversalRouterAbi::V2_1));
-        assert_eq!(get_universal_router_abi_by_chain_contract(&Chain::Ethereum, ETHEREUM_UNISWAP_V3_UNIVERSAL_ROUTER_CONTRACT), Some(UniversalRouterAbi::V2));
-        assert!(is_uniswap_router_contract_by_chain(&Chain::Ethereum, ETHEREUM_UNISWAP_V3_UNIVERSAL_ROUTER_CONTRACT));
-        assert!(is_uniswap_router_contract_by_chain(&Chain::Ethereum, &ETHEREUM_UNISWAP_V3_UNIVERSAL_ROUTER_CONTRACT.to_lowercase()));
-        assert_eq!(get_universal_router_abi_by_chain_contract(&Chain::Ethereum, "0x0000000000000000000000000000000000000000"), None);
     }
 }

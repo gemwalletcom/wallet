@@ -1,10 +1,10 @@
 use gem_client::{ClientError, ClientExt};
 use gem_reqwest::ReqwestClient;
-use primitives::{FiatProviderName, FiatQuoteType};
+use primitives::FiatProviderName;
 use std::collections::HashMap;
 
 use super::mapper::map_sell_quote;
-use super::models::{Currencies, CurrencyLimits, MercuryoResponse, Quote, QuoteQuery, QuoteSellQuery, Response};
+use super::models::{Currencies, CurrencyLimits, MercuryoResponse, Quote, QuoteQuery, QuoteSellQuery, Response, SellLimits};
 use super::target::MercuryoTarget;
 
 pub struct MercuryoClient {
@@ -64,13 +64,12 @@ impl MercuryoClient {
         self.client.get(MercuryoTarget::CardCountries).await
     }
 
-    pub async fn get_currency_limits(&self, from: String, to: String, quote_type: FiatQuoteType) -> Result<Response<HashMap<String, CurrencyLimits>>, ClientError> {
-        let target = MercuryoTarget::CurrencyLimits {
-            from,
-            to,
-            widget_id: self.widget_id.clone(),
-            quote_type,
-        };
-        self.client.get(target).await
+    pub async fn get_buy_limits(&self, from: String, to: String) -> Result<HashMap<String, CurrencyLimits>, ClientError> {
+        let target = MercuryoTarget::BuyLimits { from, to, widget_id: self.widget_id.clone() };
+        Ok(self.client.get::<Response<HashMap<String, CurrencyLimits>>>(target).await?.data)
+    }
+
+    pub async fn get_sell_limits(&self) -> Result<Vec<SellLimits>, ClientError> {
+        Ok(self.client.get::<Response<Vec<SellLimits>>>(MercuryoTarget::SellLimits).await?.data)
     }
 }

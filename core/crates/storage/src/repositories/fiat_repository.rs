@@ -5,7 +5,7 @@ use diesel::upsert::excluded;
 use primitives::currency::Currency;
 use std::collections::HashSet;
 
-use primitives::{AssetId, DateTime, FiatAsset, FiatProvider, FiatProviderCountry, FiatProviderName, FiatQuoteType, FiatRate, FiatRateProvider, FiatTransaction, FiatTransactionStatus, FiatTransactionUpdate};
+use primitives::{Asset, AssetId, DateTime, FiatAsset, FiatProvider, FiatProviderCountry, FiatProviderName, FiatQuoteType, FiatRate, FiatRateProvider, FiatTransaction, FiatTransactionStatus, FiatTransactionUpdate};
 
 use crate::models::*;
 use crate::schema::fiat_providers;
@@ -53,6 +53,14 @@ impl FiatTransactionRecord {
     }
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct FiatTransactionOwner {
+    pub device_id: i32,
+    pub wallet_id: i32,
+    pub address_id: i32,
+    pub country: Option<String>,
+}
+
 pub trait FiatRepository {
     fn add_fiat_assets(&mut self, values: Vec<FiatAsset>) -> Result<usize, DatabaseError>;
     fn set_fiat_assets(&mut self, provider: FiatProviderName, values: Vec<FiatAsset>) -> Result<usize, DatabaseError>;
@@ -67,6 +75,7 @@ pub trait FiatRepository {
     fn get_fiat_asset_ids_by_filter(&mut self, filters: Vec<FiatAssetFilter>) -> Result<Vec<AssetId>, DatabaseError>;
     fn get_fiat_assets_popular(&mut self, from: DateTime, limit: i64) -> Result<Vec<AssetId>, DatabaseError>;
     fn get_fiat_assets_for_asset_id(&mut self, asset_id: &AssetId) -> Result<Vec<FiatAsset>, DatabaseError>;
+    fn get_asset_by_fiat_code(&mut self, provider: FiatProviderName, code: &str) -> Result<Asset, DatabaseError>;
     fn set_fiat_rates(&mut self, provider: FiatRateProvider, rates: Vec<FiatRate>) -> Result<usize, DatabaseError>;
     fn set_fiat_rates_enabled(&mut self, currencies: Vec<Currency>, enabled: bool) -> Result<usize, DatabaseError>;
     fn get_fiat_rates(&mut self) -> Result<Vec<FiatRate>, DatabaseError>;
@@ -75,6 +84,7 @@ pub trait FiatRepository {
     fn update_fiat_provider_payment_methods(&mut self, provider_id: FiatProviderName, values: serde_json::Value) -> Result<usize, DatabaseError>;
     fn update_fiat_transaction(&mut self, provider: FiatProviderName, update: FiatTransactionUpdate) -> Result<(FiatTransactionRecord, FiatTransactionRecord), DatabaseError>;
     fn add_fiat_transaction(&mut self, transaction: FiatTransaction, device_id: i32, wallet_id: i32, address_id: i32) -> Result<usize, DatabaseError>;
+    fn get_fiat_transaction_owner(&mut self, provider: FiatProviderName, address: &str) -> Result<FiatTransactionOwner, DatabaseError>;
 }
 
 fn add_fiat_assets(client: &mut DatabaseClient, values: Vec<FiatAssetRow>) -> Result<usize, diesel::result::Error> {
@@ -339,6 +349,19 @@ impl FiatRepository for DatabaseClient {
         Ok(get_fiat_assets_for_asset_id(self, &asset_id.to_string())?.iter().map(FiatAssetRow::as_primitive).collect())
     }
 
+    fn get_asset_by_fiat_code(&mut self, provider: FiatProviderName, code: &str) -> Result<Asset, DatabaseError> {
+        use crate::schema::{assets, fiat_assets};
+
+        let asset = fiat_assets::table
+            .inner_join(assets::table)
+            .filter(fiat_assets::provider.eq(FiatProviderNameRow::from(provider)))
+            .filter(fiat_assets::code.eq(code))
+            .select(AssetRow::as_select())
+            .first(&mut self.connection)
+            .or_not_found(code.to_string())?;
+        Ok(asset.as_primitive())
+    }
+
     fn set_fiat_rates(&mut self, provider: FiatRateProvider, rates: Vec<FiatRate>) -> Result<usize, DatabaseError> {
         Ok(set_fiat_rates(self, rates.into_iter().map(|rate| FiatRateRow::from_primitive(rate, provider)).collect())?)
     }
@@ -373,7 +396,7 @@ impl FiatRepository for DatabaseClient {
     }
 
     fn update_fiat_transaction(&mut self, provider: FiatProviderName, update: FiatTransactionUpdate) -> Result<(FiatTransactionRecord, FiatTransactionRecord), DatabaseError> {
-        let (previous, updated) = update_fiat_transaction(self, &FiatProviderNameRow::from(provider), &update)?;
+        let (previous, updated) = update_fiat_transaction(self, &FiatProviderNameRow::from(provider), &update).or_not_found_for::<FiatTransactionRow>(update.transaction_id.clone())?;
         Ok((FiatTransactionRecord::from_row(previous), FiatTransactionRecord::from_row(updated)))
     }
 
@@ -382,6 +405,25 @@ impl FiatRepository for DatabaseClient {
 
         let transaction = NewFiatTransactionRow::new(transaction, device_id_value, wallet_id_value, address_id_value);
         Ok(diesel::insert_into(fiat_transactions).values(&transaction).on_conflict_do_nothing().execute(&mut self.connection)?)
+    }
+
+    fn get_fiat_transaction_owner(&mut self, provider: FiatProviderName, address: &str) -> Result<FiatTransactionOwner, DatabaseError> {
+        use crate::schema::{fiat_transactions, wallets_addresses};
+
+        let row = fiat_transactions::table
+            .inner_join(wallets_addresses::table)
+            .filter(fiat_transactions::provider_id.eq(FiatProviderNameRow::from(provider)))
+            .filter(wallets_addresses::address.eq(address))
+            .order(fiat_transactions::created_at.desc())
+            .select(FiatTransactionRow::as_select())
+            .first(&mut self.connection)
+            .or_not_found_internal(address.to_string())?;
+        Ok(FiatTransactionOwner {
+            device_id: row.device_id,
+            wallet_id: row.wallet_id,
+            address_id: row.address_id,
+            country: row.country,
+        })
     }
 }
 
@@ -415,7 +457,7 @@ fn update_fiat_transaction(client: &mut DatabaseClient, provider: &FiatProviderN
 mod database_integration_tests {
     use primitives::{Asset, AssetId, Chain, Currency, Device, FiatAsset, FiatProviderCountry, FiatProviderName, FiatRate, FiatRateProvider, FiatTransaction, FiatTransactionStatus, FiatTransactionUpdate};
 
-    use crate::{AssetsRepository, ChainsRepository, Database, DatabaseError, DevicesRepository, FiatRepository, NewWallet, WalletsRepository};
+    use crate::{AssetsRepository, ChainsRepository, Database, DatabaseError, DevicesRepository, FiatRepository, FiatTransactionOwner, NewWallet, WalletsRepository};
 
     const PROVIDER: FiatProviderName = FiatProviderName::MoonPay;
 
@@ -467,6 +509,33 @@ mod database_integration_tests {
     }
 
     #[tokio::test]
+    async fn test_get_asset_by_fiat_code() {
+        let database = Database::mock();
+        let (asset, unsupported, other_provider) = database
+            .run(|client| -> Result<_, DatabaseError> {
+                client.add_chains(vec![Chain::Ethereum])?;
+                client.add_assets(vec![Asset::from_chain(Chain::Ethereum).as_basic_primitive()])?;
+                client.add_fiat_providers(vec![PROVIDER, FiatProviderName::Banxa])?;
+                let unsupported = FiatAsset {
+                    asset_id: None,
+                    ..fiat_asset("test_unsupported")
+                };
+                client.set_fiat_assets(PROVIDER, vec![fiat_asset("test_eth"), unsupported])?;
+                Ok((
+                    client.get_asset_by_fiat_code(PROVIDER, "test_eth")?,
+                    client.get_asset_by_fiat_code(PROVIDER, "test_unsupported"),
+                    client.get_asset_by_fiat_code(FiatProviderName::Banxa, "test_eth"),
+                ))
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(asset.id, AssetId::from_chain(Chain::Ethereum));
+        assert!(unsupported.unwrap_err().is_not_found());
+        assert!(other_provider.unwrap_err().is_not_found());
+    }
+
+    #[tokio::test]
     async fn test_sync_fiat_providers_countries_disallows_missing_countries() {
         let database = Database::mock();
         let (fr, de) = database
@@ -493,7 +562,7 @@ mod database_integration_tests {
             transaction_hash: None,
             fiat_amount: None,
             fiat_currency: None,
-            error: None,
+            reason: None,
         }
     }
 
@@ -528,6 +597,49 @@ mod database_integration_tests {
     }
 
     #[tokio::test]
+    async fn test_get_fiat_transaction_owner() {
+        let database = Database::mock();
+        let (owner, expected, other_provider, other_address, missing_update) = database
+            .run(|client| -> Result<_, DatabaseError> {
+                client.add_chains(vec![Chain::Ethereum])?;
+                client.add_assets(vec![Asset::from_chain(Chain::Ethereum).as_basic_primitive()])?;
+                client.add_fiat_providers(vec![PROVIDER])?;
+                client.set_fiat_rates(FiatRateProvider::Coingecko, vec![FiatRate { symbol: Currency::USD, rate: 1.0 }])?;
+                client.add_device(Device {
+                    id: "fiat-owner-device".to_string(),
+                    ..Device::mock()
+                })?;
+                let device_id = client.get_device_record("fiat-owner-device")?.id;
+                let wallet_id = client.get_or_create_wallet(NewWallet::mock("0xowner"))?.id;
+                let address_id = client.add_wallet_addresses(vec!["0xowner".to_string()])?["0xowner"];
+                let transaction = FiatTransaction {
+                    asset_id: AssetId::from_chain(Chain::Ethereum),
+                    ..FiatTransaction::mock()
+                };
+                client.add_fiat_transaction(transaction, device_id, wallet_id, address_id)?;
+                Ok((
+                    client.get_fiat_transaction_owner(PROVIDER, "0xowner")?,
+                    FiatTransactionOwner {
+                        device_id,
+                        wallet_id,
+                        address_id,
+                        country: Some("US".to_string()),
+                    },
+                    client.get_fiat_transaction_owner(FiatProviderName::Banxa, "0xowner"),
+                    client.get_fiat_transaction_owner(PROVIDER, "0xstranger"),
+                    client.update_fiat_transaction(PROVIDER, FiatTransactionUpdate::mock("missing", FiatTransactionStatus::Complete, None)),
+                ))
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(owner, expected);
+        assert!(other_provider.unwrap_err().is_not_found());
+        assert!(other_address.unwrap_err().is_not_found());
+        assert!(missing_update.unwrap_err().is_not_found());
+    }
+
+    #[tokio::test]
     async fn test_update_fiat_transaction_keeps_completed_status() {
         use FiatTransactionStatus::*;
 
@@ -544,7 +656,7 @@ mod database_integration_tests {
             transaction_hash: Some("0xhash".to_string()),
             fiat_amount: Some(150.0),
             fiat_currency: Some("EUR".to_string()),
-            error: None,
+            reason: None,
             ..status_update(FiatTransactionStatus::Complete)
         };
 
@@ -552,7 +664,7 @@ mod database_integration_tests {
             transaction_hash: Some("0xlate".to_string()),
             fiat_amount: Some(90.0),
             fiat_currency: Some("USD".to_string()),
-            error: None,
+            reason: None,
             ..status_update(FiatTransactionStatus::Pending)
         };
 

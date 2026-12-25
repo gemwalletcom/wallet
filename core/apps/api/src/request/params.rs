@@ -3,7 +3,7 @@ use std::str::FromStr;
 
 pub(crate) use primitives::MAX_QUERY_LIMIT;
 use primitives::currency::Currency;
-use primitives::{AssetId, Chain, ChartPeriod, DateTime, FiatProviderName, FiatQuoteType, NFTAssetId, NFTCollectionId, PlatformStore, SwapProvider, TransactionId, WebhookKind};
+use primitives::{AssetId, Chain, ChartPeriod, DateTime, FiatProviderName, FiatQuoteType, NFTAssetId, NFTCollectionId, PlatformStore, SwapProvider, TransactionId};
 use serde::de::{self, Deserialize, Deserializer};
 
 const MAX_ADDRESS_LENGTH: usize = 256;
@@ -62,7 +62,6 @@ string_param!(ChartPeriodParam, ChartPeriod, "period", |value| ChartPeriod::from
 string_param!(SwapProviderParam, SwapProvider, "provider", |value| SwapProvider::from_str(value).ok());
 string_param!(FiatProviderIdParam, FiatProviderName, "provider", |value| FiatProviderName::from_str(value).ok());
 string_param!(SearchQueryParam, String, "query length", |value| (value.len() <= MAX_SEARCH_QUERY_LENGTH).then(|| value.to_string()));
-string_param!(WebhookKindParam, WebhookKind, "webhook kind", |value| WebhookKind::from_str(value).ok());
 string_param!(CurrencyParam, Currency, "currency", |value| Currency::from_str(value).ok());
 string_param!(PlatformStoreParam, PlatformStore, "platform store", |value| PlatformStore::from_str(value).ok());
 

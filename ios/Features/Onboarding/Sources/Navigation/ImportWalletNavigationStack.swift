@@ -17,7 +17,7 @@ public struct ImportWalletNavigationStack: View {
     public var body: some View {
         NavigationStack(path: $navigationPath) {
             rootScene
-                .toolbarDismissItem(type: .close, placement: .topBarLeading)
+                .toolbarDismissItem()
                 .navigationBarTitleDisplayMode(.inline)
                 .navigationDestination(keyedBy: ImportWalletType.self) { type in
                     ImportWalletScene(model: model.importWalletModel(type: type, onComplete: onImportComplete))

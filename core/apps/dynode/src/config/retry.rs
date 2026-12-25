@@ -90,7 +90,11 @@ impl RetryConfig {
 
     pub fn retries(&self, status: u16, body: &[u8]) -> bool {
         let body = serde_json::from_slice::<Value>(body).unwrap_or_default();
-        self.matches_error(status, &ErrorBody::default()) || ErrorBody::calls(&body).any(|error| !self.ignores(status, &error) && self.matches_error(status, &error))
+        let text = ErrorBody {
+            message: body.as_str(),
+            ..ErrorBody::default()
+        };
+        self.matches_error(status, &text) || ErrorBody::calls(&body).any(|error| !self.ignores(status, &error) && self.matches_error(status, &error))
     }
 
     pub fn ignores(&self, status: u16, error: &ErrorBody) -> bool {
@@ -259,6 +263,22 @@ mod tests {
             (400, br#"{"code":3,"message":"trading is halted, can't process swap: invalid request","details":[]}"#.as_slice(), false),
         ] {
             assert_eq!(config.retries(status, body), retry, "{}", String::from_utf8_lossy(body));
+        }
+    }
+
+    #[test]
+    fn test_retries_plain_text_errors() {
+        let config = RetryConfig::mock_with_errors(vec![ErrorMatcherConfig {
+            message: Some("Backend error".to_string()),
+            ..ErrorMatcherConfig::default()
+        }]);
+
+        for (body, retry) in [
+            (br#""Backend error, StatusCode: 500, retried 0""#.as_slice(), true),
+            (br#""0x397dbb446510f4df0d1b5e415b7ce""#.as_slice(), false),
+            (br#"{"number":"24827084","logs":["Backend error"]}"#.as_slice(), false),
+        ] {
+            assert_eq!(config.retries(200, body), retry, "{}", String::from_utf8_lossy(body));
         }
     }
 

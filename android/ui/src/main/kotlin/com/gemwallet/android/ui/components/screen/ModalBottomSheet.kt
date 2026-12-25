@@ -74,6 +74,8 @@ fun <T : Any> ModalBottomSheet(
     shape: Shape = RoundedCornerShape(topStart = SheetSizing.cornerSize, topEnd = SheetSizing.cornerSize),
     title: (@Composable (T) -> String)? = null,
     onBack: (() -> Unit)? = null,
+    onConfirm: (() -> Unit)? = null,
+    isConfirmEnabled: Boolean = true,
     dragHandle: (@Composable () -> Unit)? = { SheetDragHandle() },
     content: @Composable ColumnScope.(T) -> Unit,
 ) {
@@ -90,6 +92,8 @@ fun <T : Any> ModalBottomSheet(
         shape = shape,
         title = title?.invoke(presentedItem),
         onBack = onBack,
+        onConfirm = onConfirm,
+        isConfirmEnabled = isConfirmEnabled,
         dragHandle = dragHandle,
     ) {
         content(presentedItem)
@@ -109,6 +113,7 @@ fun ModalBottomSheet(
     onBack: (() -> Unit)? = null,
     onConfirm: (() -> Unit)? = null,
     isConfirmEnabled: Boolean = true,
+    isConfirmLoading: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
     dragHandle: (@Composable () -> Unit)? = { SheetDragHandle() },
     content: @Composable ColumnScope.() -> Unit,
@@ -161,7 +166,7 @@ fun ModalBottomSheet(
                 else -> sheetWindowInsets(WindowInsets())
             }
         },
-        content = { SheetContent(sheetState, onDismissRequest, title, onBack, onConfirm, isConfirmEnabled, actions, content) },
+        content = { SheetContent(sheetState, onDismissRequest, title, onBack, onConfirm, isConfirmEnabled, isConfirmLoading, actions, content) },
     )
 }
 
@@ -180,6 +185,7 @@ private fun ColumnScope.SheetContent(
     onBack: (() -> Unit)?,
     onConfirm: (() -> Unit)?,
     isConfirmEnabled: Boolean,
+    isConfirmLoading: Boolean,
     actions: @Composable RowScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -192,7 +198,7 @@ private fun ColumnScope.SheetContent(
     }
     BackHandler(enabled = onBack != null) { onBack?.invoke() }
     if (title != null) {
-        DialogBar(onDismissRequest = onDismissRequest, title = title, onBack = onBack, onConfirm = onConfirm, isConfirmEnabled = isConfirmEnabled, actions = actions)
+        DialogBar(onDismissRequest = onDismissRequest, title = title, onBack = onBack, onConfirm = onConfirm, isConfirmEnabled = isConfirmEnabled, isConfirmLoading = isConfirmLoading, actions = actions)
     }
     content()
 }

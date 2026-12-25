@@ -1,3 +1,7 @@
+use primitives::Chain;
+
+use super::chain::ChainName;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ThorchainMemo {
     pub tx_type: String,
@@ -25,6 +29,10 @@ impl ThorchainMemo {
             affiliate: parts.get(4).filter(|affiliate| !affiliate.is_empty()).map(ToString::to_string),
             affiliate_bps: parts.get(5).and_then(|bps| bps.parse().ok()),
         })
+    }
+
+    pub fn to_chain(&self) -> Option<Chain> {
+        ChainName::from_symbol(self.asset.split('.').next()?).map(|name| name.chain())
     }
 
     pub fn is_swap(memo: &str) -> bool {

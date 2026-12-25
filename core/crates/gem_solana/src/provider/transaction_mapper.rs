@@ -497,6 +497,7 @@ mod tests {
                     asset_id: AssetId::from_chain(Chain::Solana),
                     value: BigUint::from(47_196u32),
                 }),
+                reason: None,
             })
         );
     }
@@ -518,6 +519,7 @@ mod tests {
                     asset_id: AssetId::from_chain(Chain::Solana),
                     value: BigUint::from(47_893u32),
                 }),
+                reason: None,
             })
         );
     }
@@ -539,6 +541,7 @@ mod tests {
                     asset_id: AssetId::from_chain(Chain::Solana),
                     value: BigUint::from(50_000u32),
                 }),
+                reason: None,
             })
         );
     }

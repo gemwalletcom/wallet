@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use primitives::{Chain, SwapProvider, Transaction, TransactionType};
+use primitives::{Chain, SwapProvider, Transaction, TransactionState, TransactionType};
 use strum::{AsRefStr, IntoStaticStr};
 use swapper::cross_chain::{self, DepositAddressMap};
 
@@ -34,7 +34,7 @@ impl TransactionQueueGroup {
         Self {
             chain: transaction.id.chain,
             transaction_type: Some(transaction.transaction_type.clone()),
-            to_chain: transaction.swap_metadata().map(|metadata| metadata.to_asset.chain),
+            to_chain: cross_chain::to_chain(transaction),
             provider: cross_chain::in_transit_swap_provider(transaction, deposit_addresses).filter(|_| transaction.transaction_type == TransactionType::Swap),
         }
     }
@@ -51,7 +51,7 @@ impl TransactionQueueGroup {
 
 pub trait TransactionQueueMetrics: Send + Sync {
     fn record_queue(&self, queue: TransactionQueue, counts: BTreeMap<TransactionQueueGroup, usize>);
-    fn record_completion(&self, queue: TransactionQueue, group: TransactionQueueGroup, elapsed: Duration);
+    fn record_completion(&self, queue: TransactionQueue, group: TransactionQueueGroup, state: TransactionState, elapsed: Duration);
 }
 
 #[cfg(test)]

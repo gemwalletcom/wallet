@@ -15,7 +15,7 @@ use crate::models::{
     position::AssetPositions,
     referral::Referral,
     spot::{OrderbookResponse, SpotMeta, SpotMetaAndAssetContexts},
-    user::{AgentSession, DelegatorHistoryUpdate, LedgerUpdate, UserAbstractionMode, UserFee, UserRole},
+    user::{AgentSession, DelegatorHistoryUpdate, LedgerUpdate, MultiSigSigners, UserAbstractionMode, UserFee, UserRole},
 };
 use async_trait::async_trait;
 use chain_traits::{
@@ -156,6 +156,10 @@ impl<C: Client> HyperCoreClient<C> {
 
     pub async fn get_user_role(&self, user: &str) -> Result<UserRole, Box<dyn Error + Send + Sync>> {
         self.info(InfoRequest::UserRole { user: user.to_string() }).await
+    }
+
+    pub async fn get_multi_sig_signers(&self, user: &str) -> Result<Option<MultiSigSigners>, Box<dyn Error + Send + Sync>> {
+        self.info(InfoRequest::UserToMultiSigSigners { user: user.to_string() }).await
     }
 
     pub async fn get_user_fees(&self, user: &str) -> Result<UserFee, Box<dyn Error + Send + Sync>> {

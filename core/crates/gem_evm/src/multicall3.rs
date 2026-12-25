@@ -1,6 +1,8 @@
 use alloy_sol_types::{SolCall, sol};
 use primitives::EVMChain;
 
+pub const MULTICALL3_CALLS_LIMIT: usize = 100;
+
 sol! {
     #[derive(Debug)]
     interface IMulticall3 {
