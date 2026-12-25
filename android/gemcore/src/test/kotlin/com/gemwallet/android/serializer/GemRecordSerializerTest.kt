@@ -55,6 +55,7 @@ class GemRecordSerializerTest {
 
         assertEquals(payment, unpackRoutePayload<GemPaymentRecipient>(pack(record)))
         assertNull(unpackRoutePayload<GemPaymentRecipient>(pack(record + 0)))
+        assertNull(unpackRoutePayload<GemAmountRequest>(pack(record)))
         assertNull(unpackRoutePayload<GemPaymentRecipient>("invalid"))
     }
 }

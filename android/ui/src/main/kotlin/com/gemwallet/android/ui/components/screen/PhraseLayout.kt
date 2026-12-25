@@ -14,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -32,12 +31,11 @@ import uniffi.gemstone.secretPhraseRows
 
 @Composable
 fun PhraseLayout(words: List<String>, modifier: Modifier = Modifier, highlightIndex: Int? = null) {
-    val rows = remember(words.size) { secretPhraseRows(words.size) }
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        for (row in rows) {
+        for (row in secretPhraseRows(words.size)) {
             when (row) {
                 is GemSecretPhraseRow.Pair -> Row(
                     modifier = Modifier.fillMaxWidth(),
