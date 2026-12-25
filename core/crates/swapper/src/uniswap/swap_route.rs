@@ -154,7 +154,7 @@ impl TryFrom<&Route> for TokenPair {
 
 pub fn route_fee_tier(route: &Route) -> Result<FeeTier, crate::SwapperError> {
     let route_data: RouteData = serde_json::from_str(&route.route_data).map_err(|_| crate::SwapperError::InvalidRoute)?;
-    FeeTier::try_from(route_data.fee_tier.as_str()).map_err(|_| crate::SwapperError::ComputeQuoteError("invalid fee tier".into()))
+    route_data.fee_tier.parse().map_err(|_| crate::SwapperError::ComputeQuoteError("invalid fee tier".into()))
 }
 
 #[cfg(test)]
