@@ -230,7 +230,7 @@ mod tests {
             [
                 "Status: GET https://example.com/status\nExpects /markets with {\"name\":\"ethereum\",\"paused\":false}, latency at most 5s\nWarns on body",
                 "Quote: GET https://example.com/quotes?amount=100\nExpects /errors [], /quotes a value, /quotes/0/fee at most 5, latency at most 5s",
-                "Accept: POST https://example.com/quotes/${id}/accept\n{\"quote\":\"${quote}\"}\nExpects status [200, 201], latency at most 5s",
+                "Accept: POST https://example.com/quotes/${id}/accept\n{\n  \"quote\": \"${quote}\"\n}\nExpects status [200, 201], latency at most 5s",
             ]
             .join("\n\n")
         );

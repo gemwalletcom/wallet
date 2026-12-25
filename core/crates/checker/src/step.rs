@@ -71,7 +71,7 @@ impl Display for Step {
         }
         write!(f, "{} {}", self.method, self.url)?;
         if let Some(body) = &self.body {
-            write!(f, "\n{body}")?;
+            write!(f, "\n{body:#}")?;
         }
         write!(f, "\nExpects {}", self.expect)?;
         for (name, record) in &self.record {
