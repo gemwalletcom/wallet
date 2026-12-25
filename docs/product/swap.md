@@ -64,6 +64,7 @@ Every provider that serves the pair is asked at once. You Receive shows the best
 | A provider is still silent when the round closes | it is left out | the round always closes |
 | No provider gave a quote by the close | No quote available with Try Again | |
 | Both sides are the same coin, such as SOL and wrapped SOL | No quote available; no route goes out to another token and back | the user would pay two swap fees to get the same coin back, and Solana refuses the route |
+| OKX says the token to pay with can't be sold | OKX gives no quote | the token's own code keeps nearly all of what is sold, so the swap would fail |
 | Providers is opened while the round is open | a row for each provider that answered and a loading row for each one still quoting | |
 
 ## Choosing a quote
