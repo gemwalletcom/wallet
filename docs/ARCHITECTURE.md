@@ -674,7 +674,7 @@ if let secretKind = model.details.secretKind, let showSecret = model.details.sho
 
 ### A screen derives its record once and passes it down
 
-A Core record is derived by crossing the FFI, so *where* a screen derives it decides how many times it crosses. The rule is one derivation per render, passed down:
+Derive a shared screen record once per render and pass it down. Each derivation copies the inputs and result across FFI, even when the native call itself is cheap. A small pure projection used in one place can run inline. Here several views share the same details.
 
 ```swift
 public var body: some View {
@@ -689,7 +689,7 @@ public var body: some View {
 
 A view model getter that derives the record itself — `var title: String { details.title }`, `var showsBanners: Bool { details.state.showsBanners }` — looks free and is not: every getter the body reads crosses again, a dozen crossings per pass on a screen like this one. Helpers that would derive the record again take the already-derived value instead. A getter that only reads a field from an existing record does not cross FFI; retain it when it provides a useful native model interface. Deriving inside an action (`onTogglePriceAlert`) is fine — that is one crossing per tap, not per frame.
 
-Android gets this for free by collecting, not by reading: the record is derived once per emission in the view model's flow and the composable reads the collected value.
+On Android, derive a shared record once per emission in the view model’s flow and collect it in Compose. A small pure lookup such as the network name for one chain can run directly in composition.
 
 ```kotlin
 val uiModel = combine(chainAssetInfo, session, banners, priceAlerts, ::uiModel)
@@ -1032,7 +1032,7 @@ A record crosses by copy. Count calls and copied payloads, and measure the Rust 
 
 **Feature views do not call Core directly.** A body or composable can run repeatedly, so the model owns derivation and the view consumes the prepared result — [derived once and passed down](#a-screen-derives-its-record-once-and-passes-it-down). Do not introduce `remember` around a feature-level Core call as a substitute for the model boundary.
 
-**One call per list, not one per row.** A rule that takes the whole list — `matching_assets(assets, query)` — costs one crossing; the same rule as `matches(asset, query)` costs one per item and copies each item twice. `transaction_rows(transactions)` builds a page of rows in one crossing, where `transaction_row(transaction)` per item would send a whole `TransactionExtended` in and a row back for each one — a page of 500 would be 1000 record copies. Prefer `rows(items) -> Vec<Row>` for anything that can be long.
+**Batch list projections.** Pass a bounded page to `transaction_rows(transactions)` in one call. Batching saves repeated calls, but every transaction and resulting row still crosses the boundary. When most rows stay the same, measure rebuilding the page against sending only changed items. Keep reuse keyed by all inputs that affect the row.
 
 **Reuse list rows until their source changes.** Use the existing observed-query/flow projection rather than rebuilding a page for every row render. A separate cache is warranted only when measured and keyed by all inputs; observation-owned values are often sufficient.
 
@@ -1068,7 +1068,7 @@ fun format(date: LocalDate, locale: Locale): String = when (boundaries.label(dat
 
 Core owns the calendar-day boundary calculation and label policy. Each section label call copies those small values; native grouping still uses the device timezone. If profiling identifies section-label crossings as significant, batch them in the existing projection rather than adding a cache or duplicating policy speculatively.
 
-**Measure crossings on both platforms.** iOS uses the C bridge and Android uses JNA; their overhead differs, so batch bounded list projections and measure on Android as well as iOS. Native locale separators and timezone grouping remain platform formatting. The day-label policy above stays in Core; do not duplicate it merely because its implementation is short.
+**Measure crossings on both platforms.** iOS uses the C bridge and Android uses JNI; their overhead differs, so batch bounded list projections and measure on Android as well as iOS. Native locale separators and timezone grouping remain platform formatting. The day-label policy above stays in Core; do not duplicate it merely because its implementation is short.
 
 **Derive the view state; do not store it.** Android composes it declaratively — `combine(session, isUrlLoading, assetPrice) { session.viewState(...) }` — and iOS's equivalent is a computed property, because the inputs a screen does not own arrive from a database observation it cannot hook. Storing the result and updating it by hand goes stale the moment one of those inputs changes without a call site remembering. Derive on read, and keep the crossings down by deriving [once per render and passing it down](#a-screen-derives-its-record-once-and-passes-it-down):
 

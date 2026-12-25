@@ -70,7 +70,7 @@ just test-integration                                  # tests in integration pa
 ./gradlew :app:connectedGoogleDebugAndroidTest          # the app's device-only tests on a running emulator
 ```
 
-`just test` runs every module's unit tests with `--continue`, so one run reports every failing module. It skips tests in `integration` packages, which `just test-integration` runs. Every Gradle JVM test task depends on `:gemstone:buildGemstoneHost` and fingerprints the host library loaded through JNA, including module-scoped tests. Cargo checks its own incremental state on each invocation; the host library is a Gradle test input, so native-only changes invalidate previous test results. Unchanged native output keeps bindings and tests reusable. Android JNI packaging likewise lets Cargo check its own toolchain and compiler flags rather than duplicating its fingerprint rules in Gradle.
+`just test` runs every module's unit tests with `--continue`, so one run reports every failing module. It skips tests in `integration` packages, which `just test-integration` runs. Every Gradle JVM test task depends on `:gemstone:buildGemstoneHost` and fingerprints the host library the JNI bindings load, including module-scoped tests. Cargo checks its own incremental state on each invocation; the host library is a Gradle test input, so native-only changes invalidate previous test results. Unchanged native output keeps bindings and tests reusable. Android JNI packaging likewise lets Cargo check its own toolchain and compiler flags rather than duplicating its fingerprint rules in Gradle.
 
 ## Core Changes
 

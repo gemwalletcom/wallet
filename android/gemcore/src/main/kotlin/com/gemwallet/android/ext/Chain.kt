@@ -1,27 +1,17 @@
 package com.gemwallet.android.ext
 
-import com.gemwallet.android.domains.asset.assetConfig
-import com.gemwallet.android.domains.gemConfig
 import com.wallet.core.primitives.Asset
 import com.wallet.core.primitives.Chain
-import com.wallet.core.primitives.ChainAsset
+import uniffi.gemstone.ChainAsset
 import uniffi.gemstone.ChainConfig
+import uniffi.gemstone.Config
+import uniffi.gemstone.GemAssetConfigService
 
-private val chainAssetCache: Map<Chain, ChainAsset> by lazy {
-    Chain.entries.associateWith { chain ->
-        assetConfig.chainAsset(chain.string).toPrimitives()
-    }
-}
+private fun Chain.chainAsset(): ChainAsset = GemAssetConfigService().use { it.chainAsset(string) }
 
-private fun Chain.chainAsset(): ChainAsset = chainAssetCache[this] ?: throw IllegalArgumentException("Unsupported chain: $string")
+fun Chain.chainConfig(): ChainConfig = Config().use { it.getChainConfig(string) }
 
-private val chainConfigCache: Map<Chain, ChainConfig> by lazy {
-    Chain.entries.associateWith { gemConfig.getChainConfig(it.string) }
-}
-
-fun Chain.chainConfig(): ChainConfig = chainConfigCache.getValue(this)
-
-fun Chain.asset(): Asset = chainAsset().asset
+fun Chain.asset(): Asset = chainAsset().asset.toPrimitives()
 
 fun Chain.networkName(): String = chainAsset().networkName
 
