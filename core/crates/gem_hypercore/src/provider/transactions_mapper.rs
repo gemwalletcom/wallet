@@ -16,7 +16,7 @@ use crate::models::token::SpotToken;
 use crate::models::transaction_id::{HyperCoreSignedOrderId, HyperCoreTransactionId};
 use crate::perpetual_formatter::usdc_value;
 use crate::provider::fee_calculator::builder_fee_rate;
-use crate::provider::transaction_state_mapper::{order_action_fill, prepare_perpetual_fill};
+use crate::provider::transaction_state_mapper::{order_action_fill, order_transaction_id, prepare_perpetual_fill};
 
 const BUILDER_FEE_RATE_TOLERANCE: f64 = 0.01;
 const PREVIOUS_BUILDER_FEE_BPS: [u32; 2] = [43, 50];
@@ -74,7 +74,7 @@ fn map_perpetual_fill_group(address: &str, fills: Vec<UserFill>, last_fill: &Use
 
     build_fill_transaction(
         address,
-        last_fill,
+        &fills,
         perpetual_asset_id(&last_fill.coin),
         transaction_type,
         usdc_value(fee),
@@ -108,7 +108,7 @@ fn map_spot_fill_group(address: &str, fills: Vec<UserFill>, last_fill: &UserFill
     let referral_fee = map_referral_fee(&fills, quote_token, quote_amount);
     let metadata = serde_json::to_value(TransactionSwapMetadata::new(from_asset.clone(), from_value.clone(), to_asset, to_value, SwapProvider::Hyperliquid).with_referral_fee(referral_fee)).ok()?;
 
-    build_fill_transaction(address, last_fill, from_asset, TransactionType::Swap, fee, fee_asset_id, from_value, metadata)
+    build_fill_transaction(address, &fills, from_asset, TransactionType::Swap, fee, fee_asset_id, from_value, metadata)
 }
 
 fn map_referral_fee(fills: &[UserFill], quote_token: &SpotToken, quote_amount: f64) -> Option<TransactionSwapReferralFee> {
@@ -146,16 +146,13 @@ fn amount_to_value(amount: f64, decimals: u32) -> Option<BigUint> {
     BigNumberFormatter::value_from_amount_biguint(format!("{:.precision$}", amount.max(0.0)), decimals).ok()
 }
 
-fn build_fill_transaction(address: &str, last_fill: &UserFill, asset_id: AssetId, transaction_type: TransactionType, fee: BigUint, fee_asset_id: AssetId, value: BigUint, metadata: serde_json::Value) -> Option<Transaction> {
-    if last_fill.hash.is_empty() {
-        return None;
-    }
-
-    let created_at = DateTime::from_timestamp_millis(last_fill.time as i64);
+fn build_fill_transaction(address: &str, fills: &[UserFill], asset_id: AssetId, transaction_type: TransactionType, fee: BigUint, fee_asset_id: AssetId, value: BigUint, metadata: serde_json::Value) -> Option<Transaction> {
+    let transaction_id = order_transaction_id(fills)?;
+    let created_at = DateTime::from_timestamp_millis(fills.iter().map(|fill| fill.time).max()? as i64);
     let address = address.to_string();
 
     Some(Transaction::new(
-        last_fill.transaction_id(),
+        transaction_id,
         asset_id,
         address.clone(),
         address,
