@@ -63,7 +63,7 @@ impl TransactionReceipt {
             effective_gas_price: BigUint::from(20_000_000_000u64),
             l1_fee: None,
             logs: vec![],
-            status: "0x1".to_string(),
+            status: Some("0x1".to_string()),
             block_hash: "0x1111111111111111111111111111111111111111111111111111111111111111".to_string(),
             block_number: 1000,
             fee_token: None,

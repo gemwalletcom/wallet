@@ -824,7 +824,7 @@ mod tests {
     fn test_map_reverted_v4_swap() {
         let (usdc, dai) = (Address::from_str(UNICHAIN_USDC_TOKEN_ID).unwrap(), Address::from_str(UNICHAIN_DAI_TOKEN_ID).unwrap());
         let reverted = TransactionReceipt {
-            status: "0x0".to_string(),
+            status: Some("0x0".to_string()),
             ..TransactionReceipt::mock()
         };
         let token_swap = Transaction {

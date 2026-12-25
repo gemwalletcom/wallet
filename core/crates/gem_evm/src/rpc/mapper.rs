@@ -43,6 +43,7 @@ impl EthereumMapper {
         };
         let transaction = transaction.as_ref();
         let transaction_receipt = transaction_receipt.strip_system_logs(chain);
+        let transaction_receipt = transaction_receipt.with_status(transaction);
         let transaction_receipt = transaction_receipt.as_ref();
         let state = transaction_receipt.get_state();
         let hash = transaction.hash.clone();
@@ -255,7 +256,7 @@ mod tests {
             let transaction = load_json_rpc_result::<Transaction>(transaction);
             let receipt = load_json_rpc_result::<TransactionReceipt>(receipt);
             let reverted_receipt = TransactionReceipt {
-                status: "0x0".to_string(),
+                status: Some("0x0".to_string()),
                 logs: vec![],
                 ..receipt.clone()
             };
@@ -268,6 +269,32 @@ mod tests {
                     ..map(&receipt)
                 }
             );
+        }
+    }
+
+    #[test]
+    fn test_receipt_without_status_fails_when_it_spent_all_gas_without_logs() {
+        let transaction = load_json_rpc_result::<Transaction>(include_str!("../../testdata/transfer_erc20.json"));
+        let receipt = load_json_rpc_result::<TransactionReceipt>(&include_str!("../../testdata/transfer_erc20_receipt.json").replace("\"status\"", "\"root\""));
+        let out_of_gas = TransactionReceipt {
+            gas_used: transaction.gas.into(),
+            logs: vec![],
+            ..receipt.clone()
+        };
+        let native_transfer = Transaction {
+            to: transaction.to.clone(),
+            value: BigUint::from(1u8),
+            ..Transaction::mock()
+        };
+        let native_receipt = TransactionReceipt { status: None, ..TransactionReceipt::mock() };
+
+        for (transaction, receipt, expected) in [
+            (&transaction, &receipt, TransactionState::Confirmed),
+            (&transaction, &out_of_gas, TransactionState::Reverted),
+            (&native_transfer, &native_receipt, TransactionState::Confirmed),
+        ] {
+            let mapped = EthereumMapper::map_transaction(Chain::Ethereum, transaction, receipt, &BigUint::from(1735671600u64)).unwrap();
+            assert_eq!(mapped.state, expected);
         }
     }
 
@@ -578,7 +605,7 @@ mod tests {
                 data: "0x".to_string(),
                 transaction_hash: Some(transaction.hash.clone()),
             }],
-            status: "0x1".to_string(),
+            status: Some("0x1".to_string()),
             block_hash: "0x270bff304e402943393102149e5034d2a4771ecb7a217b3cb526ebf44bdfa0fa".to_string(),
             block_number: 87_308_906,
             fee_token: None,
