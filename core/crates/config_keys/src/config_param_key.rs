@@ -1,5 +1,5 @@
 use primitives::duration::{DAY, HOUR, MINUTE, WEEK};
-use primitives::{Chain, ChartPeriod, ListProviderName, PriceProvider, ScanProvider, ScanType, SwapProvider};
+use primitives::{Chain, ChartPeriod, ListProviderName, Platform, PriceProvider, ScanProvider, ScanType, SwapProvider};
 use std::time::Duration;
 use strum::{AsRefStr, EnumIter, IntoEnumIterator};
 
@@ -138,6 +138,7 @@ pub enum ConfigParamKey {
     PriceProviderCleanOutdatedDuration(PriceProvider),
     PriceChartsCandlesCacheDuration(ChartPeriod),
     ListProviderUpdateDuration(ListProviderName),
+    PushPlatformEnable(Platform),
     ScanProviderEnable(ScanProvider),
     ScanTypeEnable(ScanType),
     ScanSafeCacheDuration(ScanType),
@@ -160,6 +161,7 @@ impl ConfigParamKey {
         let charts_hourly = PriceProvider::all().into_iter().map(Self::PriceProviderChartsHourlyDuration);
         let clean_outdated = PriceProvider::all().into_iter().map(Self::PriceProviderCleanOutdatedDuration);
         let candles_cache = ChartPeriod::all().into_iter().map(Self::PriceChartsCandlesCacheDuration);
+        let push_platforms = Platform::all().into_iter().map(Self::PushPlatformEnable);
         let scan_providers = ScanProvider::all().into_iter().map(Self::ScanProviderEnable);
         let scan_types = ScanType::all().into_iter().map(Self::ScanTypeEnable);
         let scan_safe_cache = ScanType::all().into_iter().filter(ScanType::is_safe_cacheable).map(Self::ScanSafeCacheDuration);
@@ -180,6 +182,7 @@ impl ConfigParamKey {
             .chain(clean_outdated)
             .chain(candles_cache)
             .chain(lists)
+            .chain(push_platforms)
             .chain(scan_providers)
             .chain(scan_types)
             .chain(scan_safe_cache)
@@ -204,6 +207,7 @@ impl ConfigParamKey {
             Self::PriceProviderCleanOutdatedDuration(provider) => format!("{}.{}", self.as_ref(), provider.as_ref()),
             Self::PriceChartsCandlesCacheDuration(period) => format!("{}.{}", self.as_ref(), period.as_ref()),
             Self::ListProviderUpdateDuration(provider) => format!("{}.{}", self.as_ref(), provider.as_ref()),
+            Self::PushPlatformEnable(platform) => format!("{}.{}", self.as_ref(), platform.as_ref()),
             Self::ScanProviderEnable(provider) => format!("{}.{}", self.as_ref(), provider.as_ref()),
             Self::ScanTypeEnable(scan_type) => format!("{}.{}", self.as_ref(), scan_type.as_ref()),
             Self::ScanSafeCacheDuration(scan_type) => format!("{}.{}", self.as_ref(), scan_type.as_ref()),
@@ -257,6 +261,7 @@ impl ConfigParamKey {
             }
             .to_string(),
             Self::ListProviderUpdateDuration(_) => "1d".to_string(),
+            Self::PushPlatformEnable(_) => "true".to_string(),
             Self::ScanProviderEnable(_) => "true".to_string(),
             Self::ScanTypeEnable(_) => "true".to_string(),
             Self::ScanSafeCacheDuration(ScanType::Website) => "6h".to_string(),
@@ -317,6 +322,16 @@ mod tests {
 
         assert_eq!(key.key(), "scanTypeEnable.address_poisoning");
         assert_eq!(key.default_value(), "true");
+    }
+
+    #[test]
+    fn test_push_platform_enable() {
+        let key = ConfigParamKey::PushPlatformEnable(Platform::IOS);
+
+        assert_eq!(key.key(), "pushPlatformEnable.ios");
+        assert_eq!(key.default_value(), "true");
+        assert_eq!(ConfigParamKey::PushPlatformEnable(Platform::Android).key(), "pushPlatformEnable.android");
+        assert_eq!(ConfigParamKey::all().iter().filter(|key| matches!(key, ConfigParamKey::PushPlatformEnable(_))).count(), Platform::all().len());
     }
 
     #[test]

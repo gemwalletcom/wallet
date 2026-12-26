@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use cacher::CacheRetentionConfig;
 use config_keys::{CacheRetentionKey, ConfigKey, ConfigParamKey, RateLimit, RateLimitKey, RateLimitWindow};
-use primitives::DateTime;
+use primitives::{DateTime, Platform};
+use pusher::PushPlatformConfig;
 use serde::de::DeserializeOwned;
 use storage::DatabaseError;
 
@@ -180,6 +181,13 @@ impl Repository for ConfigCacher {
 impl CacheRetentionConfig for ConfigCacher {
     async fn cache_retention(&self, key: CacheRetentionKey) -> Result<Duration, Box<dyn Error + Send + Sync>> {
         Ok(self.get_param_duration(&ConfigParamKey::CacheRetention(key)).await?)
+    }
+}
+
+#[async_trait]
+impl PushPlatformConfig for ConfigCacher {
+    async fn is_platform_enabled(&self, platform: Platform) -> Result<bool, Box<dyn Error + Send + Sync>> {
+        Ok(self.get_param_bool(&ConfigParamKey::PushPlatformEnable(platform)).await?)
     }
 }
 

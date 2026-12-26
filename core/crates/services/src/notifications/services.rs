@@ -46,11 +46,12 @@ impl AlerterJobs {
 
 impl Services {
     pub fn pusher(&self) -> Arc<dyn PushProvider> {
-        Arc::new(PusherClient::new(PusherConfig {
+        let config = PusherConfig {
             url: self.settings.pusher.url.clone(),
             topic: self.settings.pusher.ios.topic.clone(),
             enabled: self.settings.pusher.enabled,
-        }))
+        };
+        Arc::new(PusherClient::new(config, self.config()))
     }
 
     pub fn notifications(&self) -> NotificationsClient {

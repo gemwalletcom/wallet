@@ -1,6 +1,6 @@
 use model_derive::Model;
 use serde::{Deserialize, Serialize};
-use strum::{AsRefStr, EnumIter, EnumString};
+use strum::{AsRefStr, EnumIter, EnumString, IntoEnumIterator};
 
 #[derive(Copy, Clone, Debug, Serialize, Deserialize, AsRefStr, EnumString, EnumIter, PartialEq, Eq, Hash, Model)]
 #[model(swift = "Equatable, CaseIterable, Sendable")]
@@ -12,6 +12,10 @@ pub enum Platform {
 }
 
 impl Platform {
+    pub fn all() -> Vec<Self> {
+        Self::iter().collect()
+    }
+
     pub fn as_i32(&self) -> i32 {
         match self {
             Platform::IOS => 1,

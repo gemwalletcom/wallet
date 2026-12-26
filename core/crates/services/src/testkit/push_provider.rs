@@ -1,7 +1,7 @@
+use std::error::Error;
 use std::sync::Mutex;
 
 use async_trait::async_trait;
-use gem_client::ClientError;
 use push_notification::{GorushNotification, PushErrorLog};
 use pusher::{PushProvider, PushResult, Response};
 
@@ -35,9 +35,9 @@ impl RecordingPushProvider {
 
 #[async_trait]
 impl PushProvider for RecordingPushProvider {
-    async fn push_notifications(&self, notifications: Vec<GorushNotification>) -> Result<PushResult, ClientError> {
+    async fn push_notifications(&self, notifications: Vec<GorushNotification>) -> Result<PushResult, Box<dyn Error + Send + Sync>> {
         if let Some(message) = &self.failure {
-            return Err(ClientError::Network(message.clone()));
+            return Err(message.clone().into());
         }
         self.pushed.lock().unwrap().extend(notifications.clone());
         Ok(PushResult {
@@ -50,9 +50,9 @@ impl PushProvider for RecordingPushProvider {
         })
     }
 
-    async fn is_device_token_valid(&self, _token: &str, _platform: i32) -> Result<bool, ClientError> {
+    async fn is_device_token_valid(&self, _token: &str, _platform: i32) -> Result<bool, Box<dyn Error + Send + Sync>> {
         if let Some(message) = &self.failure {
-            return Err(ClientError::Network(message.clone()));
+            return Err(message.clone().into());
         }
         Ok(!self.logs.iter().any(PushErrorLog::is_device_invalid))
     }
