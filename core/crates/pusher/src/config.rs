@@ -12,5 +12,4 @@ pub trait PushPlatformConfig: Send + Sync {
 pub struct PusherConfig {
     pub url: String,
     pub topic: String,
-    pub enabled: bool,
 }

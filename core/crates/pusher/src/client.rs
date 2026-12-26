@@ -16,7 +16,6 @@ use crate::target::PusherTarget;
 pub struct PusherClient {
     client: ReqwestClient,
     topic: String,
-    enabled: bool,
     platforms: Arc<dyn PushPlatformConfig>,
 }
 
@@ -25,7 +24,6 @@ impl PusherClient {
         Self {
             client: ReqwestClient::new(config.url, gem_reqwest::reqwest_client()),
             topic: config.topic,
-            enabled: config.enabled,
             platforms,
         }
     }
@@ -33,7 +31,7 @@ impl PusherClient {
     async fn enabled_platforms(&self) -> Result<Vec<i32>, Box<dyn Error + Send + Sync>> {
         let mut enabled = Vec::new();
         for platform in Platform::all() {
-            if self.enabled && self.platforms.is_platform_enabled(platform).await? {
+            if self.platforms.is_platform_enabled(platform).await? {
                 enabled.push(platform.as_i32());
             }
         }
@@ -98,11 +96,10 @@ mod tests {
         }
     }
 
-    fn client(enabled: bool, platforms: Vec<Platform>) -> PusherClient {
+    fn client(platforms: Vec<Platform>) -> PusherClient {
         let config = PusherConfig {
             url: "http://localhost:1".to_string(),
             topic: "com.gemwallet.ios".to_string(),
-            enabled,
         };
         PusherClient::new(config, Arc::new(EnabledPlatforms(platforms)))
     }
@@ -113,23 +110,15 @@ mod tests {
 
     #[test]
     fn test_get_topic() {
-        let client = client(true, Platform::all());
+        let client = client(Platform::all());
 
         assert_eq!(client.get_topic(1), Some("com.gemwallet.ios".to_string()));
         assert_eq!(client.get_topic(2), None);
     }
 
     #[tokio::test]
-    async fn test_push_notifications_disabled() {
-        let result = client(false, Platform::all()).push_notifications(vec![notification(Platform::IOS)]).await.unwrap();
-
-        assert_eq!(result.response.counts, 0);
-        assert!(result.notifications.is_empty());
-    }
-
-    #[tokio::test]
     async fn test_push_notifications_disabled_platform() {
-        let client = client(true, vec![Platform::Android]);
+        let client = client(vec![Platform::Android]);
         let result = client.push_notifications(vec![notification(Platform::IOS)]).await.unwrap();
 
         assert_eq!(result.response.counts, 0);

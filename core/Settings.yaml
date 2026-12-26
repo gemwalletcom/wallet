@@ -336,7 +336,6 @@ chains:
     url: https://rpc.mainnet.arc.io
 
 pusher:
-  enabled: true
   url: "http://localhost:8088"
   ios:
     topic: ""
