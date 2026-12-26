@@ -232,7 +232,7 @@ mod tests {
         let path = directory.path().join("history.json");
         let step = json!({ "url": "https://example.com/block", "record": { "block": { "path": "/block", "must": { "increase": "5m" } } } });
         let at = SystemTime::now() - Duration::from_secs(60);
-        let histories = Histories::from([("Services / Example / Order".to_string(), History::mock("block", 100.0, at))]);
+        let histories = Histories::from([("Example / Order".to_string(), History::mock("block", 100.0, at))]);
         history::save(&path, &histories).unwrap();
 
         let config = CheckerConfig {

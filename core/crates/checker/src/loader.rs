@@ -20,7 +20,6 @@ type Fields = Map<String, Value>;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct GroupConfig {
-    category: String,
     group: String,
     #[serde(default)]
     defaults: Fields,
@@ -95,7 +94,7 @@ fn load_file(path: &Path, env: impl Fn(&str) -> Option<String>) -> Result<Checke
         checks.extend(group_checks(group, &config.defaults, &env)?);
     }
     let mut names = HashSet::new();
-    match checks.iter().find(|check| !names.insert((&check.category, &check.group, &check.name))) {
+    match checks.iter().find(|check| !names.insert((&check.group, &check.name))) {
         Some(check) => Err(ConfigError::Message(format!("{}: two checks are named {}", check.group, check.name))),
         None => Ok(CheckerConfig {
             concurrency: config.concurrency.get(),
@@ -120,7 +119,7 @@ fn check_files(directory: &Path) -> Result<Vec<PathBuf>, ConfigError> {
 }
 
 fn group_checks(config: GroupConfig, base: &Fields, env: &impl Fn(&str) -> Option<String>) -> Result<Vec<Check>, ConfigError> {
-    let GroupConfig { category, group, defaults, checks } = config;
+    let GroupConfig { group, defaults, checks } = config;
     let defaults = merge(base.clone(), defaults);
     let mut result = Vec::new();
     for fields in checks {
@@ -137,7 +136,6 @@ fn group_checks(config: GroupConfig, base: &Fields, env: &impl Fn(&str) -> Optio
             result.push(Check {
                 steps: steps(&check, &label, &get)?,
                 details: iter::once(format!("Every {}", human_duration(check.interval))).chain(shown.iter().map(Step::to_string)).collect::<Vec<_>>().join("\n\n"),
-                category: category.clone(),
                 group: group.clone(),
                 name,
                 urgency: check.urgency,
@@ -205,27 +203,17 @@ mod tests {
         let checks = config
             .checks
             .iter()
-            .map(|check| {
-                (
-                    check.category.as_str(),
-                    check.group.as_str(),
-                    check.name.as_str(),
-                    check.urgency,
-                    check.interval.as_secs(),
-                    check.recheck.as_secs(),
-                    check.steps.len(),
-                )
-            })
+            .map(|check| (check.group.as_str(), check.name.as_str(), check.urgency, check.interval.as_secs(), check.recheck.as_secs(), check.steps.len()))
             .collect::<Vec<_>>();
 
         assert_eq!((config.concurrency, config.log.length), (8, 100));
         assert_eq!(
             checks,
             [
-                ("Services", "Example", "Ethereum block", Urgency::High, 300, 60, 1),
-                ("Services", "Example", "Base block", Urgency::High, 300, 60, 1),
-                ("Services", "Example", "Order", Urgency::Critical, 3600, 600, 3),
-                ("Services", "Example", "Prices", Urgency::Low, 300, 60, 1),
+                ("Example", "Ethereum block", Urgency::High, 300, 60, 1),
+                ("Example", "Base block", Urgency::High, 300, 60, 1),
+                ("Example", "Order", Urgency::Critical, 3600, 600, 3),
+                ("Example", "Prices", Urgency::Low, 300, 60, 1),
             ]
         );
 
@@ -271,7 +259,6 @@ mod tests {
         ] {
             let check = json!({ "name": "Order", "urgency": "high", "interval": "1m", "retry": { "attempts": 1, "delay": "1s" }, "url": "https://example.com" });
             let config = GroupConfig {
-                category: "Services".to_string(),
                 group: "Example".to_string(),
                 defaults: check.as_object().unwrap().clone(),
                 checks: vec![fields.as_object().unwrap().clone()],

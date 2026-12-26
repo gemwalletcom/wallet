@@ -10,7 +10,6 @@ const DURATION_BUCKETS: [f64; 12] = [0.1, 0.25, 0.5, 1.0, 2.0, 3.0, 5.0, 7.0, 10
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 struct CheckLabels {
-    category: String,
     group: String,
     check: String,
     urgency: Urgency,
@@ -20,7 +19,6 @@ struct CheckLabels {
 impl CheckLabels {
     fn new(check: &Check) -> Self {
         Self {
-            category: check.category.clone(),
             group: check.group.clone(),
             check: check.name.clone(),
             urgency: check.urgency,
@@ -31,7 +29,6 @@ impl CheckLabels {
 
 impl LabelSet for CheckLabels {
     fn encode(&self, encoder: &mut LabelEncoder<'_>) {
-        encoder.add("category", &self.category);
         encoder.add("group", &self.group);
         encoder.add("check", &self.check);
         encoder.add("urgency", self.urgency.as_ref());
@@ -190,15 +187,15 @@ mod tests {
         let output = registry.encode();
 
         for line in [
-            r#"check_details{category="Services",group="Example",check="Order",urgency="high",chain="ethereum",details="GET https://example.com"} 1"#,
-            r#"check_value{category="Services",group="Example",check="Order",urgency="high",chain="ethereum",name="amount"} 0.5"#,
-            r#"check_state{category="Services",group="Example",check="Order",urgency="high",chain="ethereum",state="passed"} 0"#,
-            r#"check_state{category="Services",group="Example",check="Order",urgency="high",chain="ethereum",state="failed"} 1"#,
-            r#"check_runs_total{category="Services",group="Example",check="Order",urgency="high",chain="ethereum",state="passed"} 1"#,
-            r#"check_runs_total{category="Services",group="Example",check="Order",urgency="high",chain="ethereum",state="failed"} 1"#,
-            r#"check_errors_total{category="Services",group="Example",check="Order",urgency="high",chain="ethereum",state="passed",step="Quote",reason="timeout"} 1"#,
-            r#"check_errors_total{category="Services",group="Example",check="Order",urgency="high",chain="ethereum",state="failed",step="Quote",reason="status"} 2"#,
-            r#"check_duration_seconds_count{category="Services",group="Example",check="Order",urgency="high",chain="ethereum",state="failed",step="Quote"} 2"#,
+            r#"check_details{group="Example",check="Order",urgency="high",chain="ethereum",details="GET https://example.com"} 1"#,
+            r#"check_value{group="Example",check="Order",urgency="high",chain="ethereum",name="amount"} 0.5"#,
+            r#"check_state{group="Example",check="Order",urgency="high",chain="ethereum",state="passed"} 0"#,
+            r#"check_state{group="Example",check="Order",urgency="high",chain="ethereum",state="failed"} 1"#,
+            r#"check_runs_total{group="Example",check="Order",urgency="high",chain="ethereum",state="passed"} 1"#,
+            r#"check_runs_total{group="Example",check="Order",urgency="high",chain="ethereum",state="failed"} 1"#,
+            r#"check_errors_total{group="Example",check="Order",urgency="high",chain="ethereum",state="passed",step="Quote",reason="timeout"} 1"#,
+            r#"check_errors_total{group="Example",check="Order",urgency="high",chain="ethereum",state="failed",step="Quote",reason="status"} 2"#,
+            r#"check_duration_seconds_count{group="Example",check="Order",urgency="high",chain="ethereum",state="failed",step="Quote"} 2"#,
         ] {
             assert!(output.contains(line), "{line}");
         }

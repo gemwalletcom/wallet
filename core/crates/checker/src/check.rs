@@ -12,7 +12,6 @@ use crate::step::Step;
 
 #[derive(Debug)]
 pub struct Check {
-    pub category: String,
     pub group: String,
     pub name: String,
     pub urgency: Urgency,
@@ -26,7 +25,7 @@ pub struct Check {
 
 impl Check {
     pub(crate) fn id(&self) -> String {
-        format!("{} / {} / {}", self.category, self.group, self.name)
+        format!("{} / {}", self.group, self.name)
     }
 
     pub(crate) fn interval_after(&self, state: CheckState) -> Duration {

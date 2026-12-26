@@ -23,7 +23,6 @@ impl CheckReporter for CheckerReporter {
         for (step, failure) in run.attempts.iter().filter_map(|attempt| attempt.failure()) {
             warn_with_fields!(
                 "check attempt failed",
-                category = check.category,
                 group = check.group,
                 check = check.name,
                 urgency = check.urgency.as_ref(),
@@ -37,7 +36,6 @@ impl CheckReporter for CheckerReporter {
         }
         info_with_fields!(
             "check completed",
-            category = check.category,
             group = check.group,
             check = check.name,
             urgency = check.urgency.as_ref(),

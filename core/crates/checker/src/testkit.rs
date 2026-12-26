@@ -75,7 +75,6 @@ impl Check {
 
     pub fn mock_with_steps(steps: &[Value]) -> Self {
         Self {
-            category: "Services".to_string(),
             group: "Example".to_string(),
             name: "Order".to_string(),
             urgency: Urgency::High,
