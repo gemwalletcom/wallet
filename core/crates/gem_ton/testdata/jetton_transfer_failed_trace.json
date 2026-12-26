@@ -1,0 +1,123 @@
+{
+  "traces": [
+    {
+      "is_incomplete": false,
+      "actions": [
+        {
+          "success": false,
+          "type": "call_contract",
+          "details": {
+            "opcode": "0x0f8a7ea5",
+            "source": "0:56E50628894138610CD38E59AEA77E24B56D6E4C489BA82BE778BDFCB59302B4",
+            "destination": "0:2DAD1C67A5041541AD1F57266FEC43C16F6E8B83D56277334A8EC17A285F18F9",
+            "value": "150000000"
+          }
+        },
+        {
+          "success": true,
+          "type": "call_contract",
+          "details": {
+            "opcode": "0xffffffff",
+            "source": "0:2DAD1C67A5041541AD1F57266FEC43C16F6E8B83D56277334A8EC17A285F18F9",
+            "destination": "0:56E50628894138610CD38E59AEA77E24B56D6E4C489BA82BE778BDFCB59302B4",
+            "value": "149866665"
+          }
+        }
+      ],
+      "transactions_order": [
+        "so9/PErWpbWY3mN6KnxzwQXYjsc16v9EbUik4SQ+KQQ=",
+        "qVyJWXw1ltxTaCrjdiBuugcOAt2RiqJFupO2aZrUuc0=",
+        "LFR+A4v9KU99bs/oQjaNRMJBsNuvJk+6KCyjwAzN6X4="
+      ],
+      "transactions": {
+        "so9/PErWpbWY3mN6KnxzwQXYjsc16v9EbUik4SQ+KQQ=": {
+          "hash": "so9/PErWpbWY3mN6KnxzwQXYjsc16v9EbUik4SQ+KQQ=",
+          "now": 1798162266,
+          "total_fees": "750826",
+          "description": {
+            "aborted": false,
+            "compute_ph": {
+              "success": true,
+              "exit_code": 0
+            },
+            "action": {
+              "success": true
+            }
+          },
+          "in_msg": {
+            "source": null,
+            "destination": "0:56E50628894138610CD38E59AEA77E24B56D6E4C489BA82BE778BDFCB59302B4",
+            "value": null,
+            "opcode": "0x7369676e",
+            "message_content": null
+          },
+          "out_msgs": [
+            {
+              "source": "0:56E50628894138610CD38E59AEA77E24B56D6E4C489BA82BE778BDFCB59302B4",
+              "destination": "0:2DAD1C67A5041541AD1F57266FEC43C16F6E8B83D56277334A8EC17A285F18F9",
+              "value": "150000000",
+              "opcode": "0x0f8a7ea5",
+              "message_content": {
+                "hash": "SQlwzgfNZqRNfUupgoDWRaaSTdkbeBydvikJlZ10A3w=",
+                "decoded": {
+                  "@type": "jetton_transfer",
+                  "query_id": "4368542084300332474",
+                  "amount": {
+                    "@type": "var_uint",
+                    "value": "7650000"
+                  },
+                  "destination": {
+                    "@type": "addr_std",
+                    "workchain_id": "0",
+                    "address": "4BA816EAC55EC009C9F48F38A41149F2FB314827592B3AEE03960120ADC1CD38"
+                  },
+                  "response_destination": {
+                    "@type": "addr_std",
+                    "workchain_id": "0",
+                    "address": "56E50628894138610CD38E59AEA77E24B56D6E4C489BA82BE778BDFCB59302B4"
+                  },
+                  "custom_payload": {
+                    "@type": "nothing_from_maybe"
+                  },
+                  "forward_ton_amount": {
+                    "@type": "var_uint",
+                    "value": "100000000"
+                  },
+                  "forward_payload": {
+                    "@type": "second_from_either",
+                    "value": "te6ccgEBAwEAxwABgJXy5o8jz2CEx9qFQpM4aWjtxWPKF8WH9JBshRirbZjLVS0ugAYljJUl6opeiGCXdq0zKWmR3H/lqKm7/Y430AwBAbFrLcrYgA3M81lUCCsUYMzv/7e15ceA5y61eeTnJcSrBiVc1HL/8AIUkQ/hZn+al2jT+QwSaxOC+swcbsr+1ZjXqlCEofCg6QC+vCANycOA8oC3hURDduhAUAIATAAAAAA1MDAgVGVsZWdyYW0gU3RhcnMgCgpSZWYjUnc3eXplemJE"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "qVyJWXw1ltxTaCrjdiBuugcOAt2RiqJFupO2aZrUuc0=": {
+          "hash": "qVyJWXw1ltxTaCrjdiBuugcOAt2RiqJFupO2aZrUuc0=",
+          "now": 1798162266,
+          "total_fees": "88898",
+          "out_msgs": []
+        },
+        "LFR+A4v9KU99bs/oQjaNRMJBsNuvJk+6KCyjwAzN6X4=": {
+          "hash": "LFR+A4v9KU99bs/oQjaNRMJBsNuvJk+6KCyjwAzN6X4=",
+          "now": 1798162266,
+          "total_fees": "51868",
+          "out_msgs": []
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "0:2DAD1C67A5041541AD1F57266FEC43C16F6E8B83D56277334A8EC17A285F18F9": {
+      "token_info": [
+        {
+          "valid": true,
+          "type": "jetton_wallets",
+          "extra": {
+            "jetton": "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE"
+          }
+        }
+      ]
+    }
+  }
+}

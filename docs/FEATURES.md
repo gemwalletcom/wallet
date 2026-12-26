@@ -265,7 +265,7 @@ What Core records from each chain's history, by transaction type, and what a fai
 | Ethereum | ✅ | ✅ | ✅ | ✅ | ✅ | Keeps the request, Everstake stake and unstake included | [EVM](../core/crates/gem_evm/src/rpc/mapper.rs) |
 | Solana | ✅ | ✅ | ✅ | ❌ | ✅ | Keeps the request (PR); exact-out and CPI-only swaps become a contract call | [Solana](../core/crates/gem_solana/src/provider/transaction_mapper.rs) |
 | Tron | ✅ | ❌ | ✅ | ✅ | ➖ | Keeps the request; swaps become a contract call | [Tron](../core/crates/gem_tron/src/provider/transactions_mapper.rs) |
-| TON | ✅ | ✅ | ➖ | ➖ | ✅ | Keeps the request (PR); NFT transfers dropped, multi-hop swaps become a contract call | [TON](../core/crates/gem_ton/src/provider/transactions_mapper.rs) |
+| TON | ✅ | ✅ | ➖ | ➖ | ✅ | Keeps the request; NFT transfers dropped, multi-hop swaps and transfers of an unidentified token become a contract call | [TON](../core/crates/gem_ton/src/provider/transactions_mapper.rs) |
 | Stellar | ✅ | ✅ | ➖ | ➖ | ➖ | Keeps the request | [Stellar](../core/crates/gem_stellar/src/provider/transactions_mapper.rs) |
 | XRP Ledger | ✅ | ✅ | ➖ | ➖ | ➖ | Keeps the request | [XRP](../core/crates/gem_xrp/src/provider/transactions_mapper.rs) |
 | NEAR | ✅ | ❌ | ➖ | ➖ | ➖ | Keeps the request | [NEAR](../core/crates/gem_near/src/rpc/mapper/fungible_token.rs) |
@@ -276,7 +276,7 @@ What Core records from each chain's history, by transaction type, and what a fai
 | Algorand | ✅ | ➖ | ➖ | ➖ | ➖ | Never in a block | [Algorand](../core/crates/gem_algorand/src/provider/transactions_mapper.rs) |
 | HyperCore | ❌ | ✅ | ❌ | ➖ | ➖ | Never in a block: only fills are indexed | [HyperCore](../core/crates/gem_hypercore/src/provider/transactions_mapper.rs) |
 
-<sub>Reviewed 2026-12-26. ❌ = the wallet supports the action on this chain, but history records it as a contract call or not at all. PR: Solana is [#2251](https://github.com/gemwalletcom/wallet/pull/2251), TON is [#2254](https://github.com/gemwalletcom/wallet/pull/2254); on main a failed Solana stake keeps zero value and a failed TON jetton transfer or swap is dropped.</sub>
+<sub>Reviewed 2026-12-26. ❌ = the wallet supports the action on this chain, but history records it as a contract call or not at all. PR: Solana is [#2251](https://github.com/gemwalletcom/wallet/pull/2251); on main a failed Solana stake keeps zero value.</sub>
 
 ## Multi-transfer transactions
 

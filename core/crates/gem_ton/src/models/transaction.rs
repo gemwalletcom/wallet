@@ -3,8 +3,8 @@ use std::collections::HashMap;
 use date_time::deserialize_datetime_from_seconds;
 use num_bigint::BigUint;
 use primitives::{DateTime, SwapProvider, TransactionState};
-use serde::{Deserialize, Serialize};
-use serde_json::value::RawValue;
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_json::{Value, value::RawValue};
 use serde_serializers::{deserialize_biguint_from_str, deserialize_option_biguint_from_str};
 
 use crate::address::Address;
@@ -24,6 +24,7 @@ pub struct MessageTransactions {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TraceResponse {
     pub traces: Vec<Trace>,
+    pub metadata: Option<Value>,
 }
 
 impl TraceResponse {
@@ -119,6 +120,7 @@ pub const TRACE_ACTION_NFT_TRANSFER: &str = "nft_transfer";
 pub const TRACE_ACTION_TON_TRANSFER: &str = "ton_transfer";
 pub const STONFI_PAY_VAULT_V2: &str = "stonfi_pay_vault_v2";
 const TRACE_DEX_STONFI: &str = "stonfi";
+pub const TOKEN_TYPE_JETTON_WALLET: &str = "jetton_wallets";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TraceAction {
@@ -222,8 +224,12 @@ struct TextComment {
 }
 
 impl MessageContent {
+    pub(crate) fn decode<T: DeserializeOwned>(&self) -> Option<T> {
+        serde_json::from_str(self.decoded.as_ref()?.get()).ok()
+    }
+
     pub fn text_comment(&self) -> Option<String> {
-        let decoded: TextComment = serde_json::from_str(self.decoded.as_ref()?.get()).ok()?;
+        let decoded: TextComment = self.decode()?;
         (decoded.body_type == "text_comment").then_some(decoded.comment)
     }
 }
