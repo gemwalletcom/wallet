@@ -3,6 +3,7 @@ use std::fmt::{self, Display, Formatter};
 use std::time::Duration;
 
 use gem_tracing::human_duration;
+use number_formatter::{ValueFormatter, ValueStyle};
 use serde::Deserialize;
 use serde_json::Value;
 use serde_serializers::duration;
@@ -67,15 +68,16 @@ impl History {
             let Some(movement) = records.get(name).and_then(|record| record.must) else { continue };
             let reading = Reading { value: *value, at: Instant::now() };
             let last = self.readings.entry(name.clone()).or_insert(reading);
-            let (is_moved, limit, expected) = match movement {
-                Movement::Increase(limit) => (reading.value > last.value, limit, "an increase"),
-                Movement::Change(limit) => (reading.value != last.value, limit, "a change"),
+            let (is_moved, limit, verb) = match movement {
+                Movement::Increase(limit) => (reading.value > last.value, limit, "increase"),
+                Movement::Change(limit) => (reading.value != last.value, limit, "change"),
             };
             if is_moved {
                 *last = reading;
             }
             if reading.at - last.at > limit {
-                return Err(Failure::new(FailureReason::Stale, format!("{name} is {value}, expected {expected} from {} in {}", last.value, human_duration(limit))));
+                let last = ValueFormatter::format_f64(ValueStyle::Full, last.value);
+                return Err(Failure::new(FailureReason::Stale, format!("{name} did not {verb} from {last} in {}", human_duration(limit))));
             }
         }
         Ok(())
@@ -109,12 +111,12 @@ mod tests {
         let mut history = History::default();
         let record = json!({ "path": "/result", "must": { "increase": "5m" } });
 
-        assert_eq!(read(&mut history, record.clone(), json!("0x64")), Ok(()));
+        assert_eq!(read(&mut history, record.clone(), json!("0x9ebaaa")), Ok(()));
         advance(Duration::from_secs(300)).await;
-        assert_eq!(read(&mut history, record.clone(), json!("0x63")), Ok(()));
+        assert_eq!(read(&mut history, record.clone(), json!("0x9ebaa9")), Ok(()));
         advance(Duration::from_secs(60)).await;
-        assert_eq!(read(&mut history, record.clone(), json!("0x63")), Err("block is 99, expected an increase from 100 in 5m".to_string()));
-        assert_eq!(read(&mut history, record, json!("0x65")), Ok(()));
+        assert_eq!(read(&mut history, record.clone(), json!("0x9ebaa9")), Err("block did not increase from 10,402,474 in 5m".to_string()));
+        assert_eq!(read(&mut history, record, json!("0x9ebaab")), Ok(()));
     }
 
     #[tokio::test(start_paused = true)]
@@ -124,7 +126,7 @@ mod tests {
 
         assert_eq!(read(&mut history, record.clone(), json!(100)), Ok(()));
         advance(Duration::from_secs(301)).await;
-        assert_eq!(read(&mut history, record.clone(), json!(100)), Err("block is 100, expected a change from 100 in 5m".to_string()));
+        assert_eq!(read(&mut history, record.clone(), json!(100)), Err("block did not change from 100 in 5m".to_string()));
         assert_eq!(read(&mut history, record, json!(99)), Ok(()));
     }
 }
