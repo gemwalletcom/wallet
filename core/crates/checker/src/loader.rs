@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -39,6 +39,8 @@ struct CheckConfig {
     recheck: Option<Duration>,
     retry: Retry,
     #[serde(default)]
+    labels: BTreeMap<String, String>,
+    #[serde(default)]
     each: Vec<Variables>,
     #[serde(default)]
     steps: Vec<Fields>,
@@ -54,6 +56,7 @@ fn default_enabled() -> bool {
 pub struct CheckerConfig {
     pub(crate) concurrency: usize,
     pub(crate) log: LogConfig,
+    pub(crate) history: HistoryConfig,
     pub checks: Vec<Check>,
 }
 
@@ -63,11 +66,18 @@ pub(crate) struct LogConfig {
     pub(crate) length: usize,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct HistoryConfig {
+    pub(crate) path: PathBuf,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FileConfig {
     concurrency: NonZeroUsize,
     log: LogConfig,
+    history: HistoryConfig,
     #[serde(default)]
     defaults: Fields,
 }
@@ -90,6 +100,7 @@ fn load_file(path: &Path, env: impl Fn(&str) -> Option<String>) -> Result<Checke
         None => Ok(CheckerConfig {
             concurrency: config.concurrency.get(),
             log: config.log,
+            history: config.history,
             checks,
         }),
     }
@@ -130,6 +141,7 @@ fn group_checks(config: GroupConfig, base: &Fields, env: &impl Fn(&str) -> Optio
                 group: group.clone(),
                 name,
                 urgency: check.urgency,
+                labels: check.labels.iter().map(|(label, value)| Ok((label.clone(), expand_text(value, &get)?))).collect::<Result<_, ConfigError>>()?,
                 interval: check.interval,
                 recheck: check.recheck.unwrap_or(check.interval),
                 retry: check.retry,
@@ -216,6 +228,9 @@ mod tests {
                 ("Services", "Example", "Prices", Urgency::Low, 300, 60, 1),
             ]
         );
+
+        assert_eq!(config.checks[1].labels, BTreeMap::from([("chain".to_string(), "base".to_string())]));
+        assert_eq!(config.checks[2].labels, BTreeMap::new());
 
         let request = config.checks[1].steps[0].request(&Variables::new(), &[]).unwrap();
         assert_eq!(request.url().as_str(), "https://example.com/base");

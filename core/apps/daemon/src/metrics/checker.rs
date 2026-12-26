@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use checker::{Check, CheckRun, CheckState, FailureReason, StepRun, Urgency};
 use metrics::{Counter, Family, Gauge, Histogram, LabelEncoder, LabelSet, MetricsRegistry};
 use strum::IntoEnumIterator;
@@ -12,6 +14,7 @@ struct CheckLabels {
     group: String,
     check: String,
     urgency: Urgency,
+    labels: BTreeMap<String, String>,
 }
 
 impl CheckLabels {
@@ -21,6 +24,7 @@ impl CheckLabels {
             group: check.group.clone(),
             check: check.name.clone(),
             urgency: check.urgency,
+            labels: check.labels.clone(),
         }
     }
 }
@@ -31,6 +35,9 @@ impl LabelSet for CheckLabels {
         encoder.add("group", &self.group);
         encoder.add("check", &self.check);
         encoder.add("urgency", self.urgency.as_ref());
+        for (name, value) in &self.labels {
+            encoder.add(name, value);
+        }
     }
 }
 
@@ -183,15 +190,15 @@ mod tests {
         let output = registry.encode();
 
         for line in [
-            r#"check_details{category="Services",group="Example",check="Order",urgency="high",details="GET https://example.com"} 1"#,
-            r#"check_value{category="Services",group="Example",check="Order",urgency="high",name="amount"} 0.5"#,
-            r#"check_state{category="Services",group="Example",check="Order",urgency="high",state="passed"} 0"#,
-            r#"check_state{category="Services",group="Example",check="Order",urgency="high",state="failed"} 1"#,
-            r#"check_runs_total{category="Services",group="Example",check="Order",urgency="high",state="passed"} 1"#,
-            r#"check_runs_total{category="Services",group="Example",check="Order",urgency="high",state="failed"} 1"#,
-            r#"check_errors_total{category="Services",group="Example",check="Order",urgency="high",state="passed",step="Quote",reason="timeout"} 1"#,
-            r#"check_errors_total{category="Services",group="Example",check="Order",urgency="high",state="failed",step="Quote",reason="status"} 2"#,
-            r#"check_duration_seconds_count{category="Services",group="Example",check="Order",urgency="high",state="failed",step="Quote"} 2"#,
+            r#"check_details{category="Services",group="Example",check="Order",urgency="high",chain="ethereum",details="GET https://example.com"} 1"#,
+            r#"check_value{category="Services",group="Example",check="Order",urgency="high",chain="ethereum",name="amount"} 0.5"#,
+            r#"check_state{category="Services",group="Example",check="Order",urgency="high",chain="ethereum",state="passed"} 0"#,
+            r#"check_state{category="Services",group="Example",check="Order",urgency="high",chain="ethereum",state="failed"} 1"#,
+            r#"check_runs_total{category="Services",group="Example",check="Order",urgency="high",chain="ethereum",state="passed"} 1"#,
+            r#"check_runs_total{category="Services",group="Example",check="Order",urgency="high",chain="ethereum",state="failed"} 1"#,
+            r#"check_errors_total{category="Services",group="Example",check="Order",urgency="high",chain="ethereum",state="passed",step="Quote",reason="timeout"} 1"#,
+            r#"check_errors_total{category="Services",group="Example",check="Order",urgency="high",chain="ethereum",state="failed",step="Quote",reason="status"} 2"#,
+            r#"check_duration_seconds_count{category="Services",group="Example",check="Order",urgency="high",chain="ethereum",state="failed",step="Quote"} 2"#,
         ] {
             assert!(output.contains(line), "{line}");
         }

@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
 use std::time::Duration;
 
@@ -15,6 +16,7 @@ pub struct Check {
     pub group: String,
     pub name: String,
     pub urgency: Urgency,
+    pub labels: BTreeMap<String, String>,
     pub details: String,
     pub(crate) interval: Duration,
     pub(crate) recheck: Duration,
@@ -23,6 +25,10 @@ pub struct Check {
 }
 
 impl Check {
+    pub(crate) fn id(&self) -> String {
+        format!("{} / {} / {}", self.category, self.group, self.name)
+    }
+
     pub(crate) fn interval_after(&self, state: CheckState) -> Duration {
         match state {
             CheckState::Passed | CheckState::Warning => self.interval,

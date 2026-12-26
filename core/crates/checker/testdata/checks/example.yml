@@ -19,6 +19,8 @@ checks:
         /result: present
     record:
       block: { path: /result, must: { increase: 10m } }
+    labels:
+      chain: ${chain}
     each:
       - { name: Ethereum, chain: ethereum }
       - { name: Base, chain: base }
