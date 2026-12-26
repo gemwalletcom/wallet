@@ -3,6 +3,7 @@ use std::error::Error;
 use std::sync::Arc;
 
 use gem_tracing::{info_with_fields, warn_with_fields};
+use primitives::Platform;
 use pusher::PushProvider;
 use streamer::{NotificationsFailedPayload, NotificationsPayload, StreamProducerQueue, consumer::MessageConsumer};
 
@@ -38,6 +39,8 @@ impl MessageConsumer<NotificationsPayload, usize> for NotificationsConsumer {
                 "send push notification",
                 notification_type = notification.data.notification_type.as_ref(),
                 chain = notification.chain.as_ref().map_or("", AsRef::as_ref),
+                platform = Platform::from_i32(notification.platform).map_or("", Into::into),
+                hash = notification.data.transaction_id().map(|id| id.hash).unwrap_or_default(),
                 title = notification.title.as_str(),
                 message = notification.message.as_str()
             );
@@ -50,6 +53,8 @@ impl MessageConsumer<NotificationsPayload, usize> for NotificationsConsumer {
                 "push error",
                 notification_type = failure.notification.data.notification_type.as_ref(),
                 chain = failure.notification.chain.as_ref().map_or("", AsRef::as_ref),
+                platform = Platform::from_i32(failure.notification.platform).map_or("", Into::into),
+                hash = failure.notification.data.transaction_id().map(|id| id.hash).unwrap_or_default(),
                 error = failure.error.error.as_str()
             );
         }

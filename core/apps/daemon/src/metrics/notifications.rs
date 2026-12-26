@@ -2,7 +2,6 @@ use metrics::{Counter, Family, LabelEncoder, LabelSet, MetricsRegistry};
 use primitives::{Chain, Platform};
 use push_notification::{GorushNotification, PushNotificationTypes};
 use services::notifications::{PushMetrics, PushStatus};
-use strum::IntoEnumIterator;
 
 use super::MetricsProvider;
 
@@ -34,7 +33,7 @@ impl PushMetrics for NotificationMetrics {
         let labels = PushLabels {
             notification_type: notification.data.notification_type,
             chain: notification.chain,
-            platform: Platform::iter().find(|platform| platform.as_i32() == notification.platform),
+            platform: Platform::from_i32(notification.platform),
             status,
         };
         self.pushes.get_or_create(&labels).inc();

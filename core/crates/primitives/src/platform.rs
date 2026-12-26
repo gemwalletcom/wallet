@@ -1,8 +1,8 @@
 use model_derive::Model;
 use serde::{Deserialize, Serialize};
-use strum::{AsRefStr, EnumIter, EnumString, IntoEnumIterator};
+use strum::{AsRefStr, EnumIter, EnumString, IntoEnumIterator, IntoStaticStr};
 
-#[derive(Copy, Clone, Debug, Serialize, Deserialize, AsRefStr, EnumString, EnumIter, PartialEq, Eq, Hash, Model)]
+#[derive(Copy, Clone, Debug, Serialize, Deserialize, AsRefStr, EnumString, EnumIter, IntoStaticStr, PartialEq, Eq, Hash, Model)]
 #[model(swift = "Equatable, CaseIterable, Sendable")]
 #[serde(rename_all = "lowercase")]
 #[strum(serialize_all = "lowercase")]
@@ -21,5 +21,9 @@ impl Platform {
             Platform::IOS => 1,
             Platform::Android => 2,
         }
+    }
+
+    pub fn from_i32(value: i32) -> Option<Self> {
+        Self::iter().find(|platform| platform.as_i32() == value)
     }
 }
