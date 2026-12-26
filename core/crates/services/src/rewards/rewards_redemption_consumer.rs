@@ -66,6 +66,7 @@ impl<S: RedemptionService> MessageConsumer<RewardsRedemptionPayload, RedemptionS
 
         let asset_id = option.asset.as_ref().map(|a| a.id.clone());
         let asset_id_str = asset_id.as_ref().map(ToString::to_string);
+        let chain = asset_id.as_ref().map(|id| id.chain.as_ref()).unwrap_or_default();
         let value = option.value.clone();
         let points = option.points;
 
@@ -98,6 +99,7 @@ impl<S: RedemptionService> MessageConsumer<RewardsRedemptionPayload, RedemptionS
                     "redemption completed",
                     id = payload.redemption_id,
                     username = redemption.username,
+                    chain = chain,
                     asset = asset_id_str.as_deref().unwrap_or("none"),
                     value = value,
                     tx_id = transaction_id.hash
@@ -112,6 +114,7 @@ impl<S: RedemptionService> MessageConsumer<RewardsRedemptionPayload, RedemptionS
                     "redemption failed",
                     id = payload.redemption_id,
                     username = redemption.username,
+                    chain = chain,
                     asset = asset_id_str.as_deref().unwrap_or("none"),
                     value = value,
                     error = error_msg
