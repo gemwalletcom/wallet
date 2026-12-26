@@ -49,7 +49,7 @@ impl PushProvider for PusherClient {
                     logs: vec![],
                     success: "ok".to_string(),
                 },
-                notifications,
+                notifications: vec![],
             });
         }
 
@@ -95,6 +95,6 @@ mod tests {
         let result = client.push_notifications(vec![notification]).await.unwrap();
 
         assert_eq!(result.response.counts, 0);
-        assert!(result.failures().is_empty());
+        assert!(result.notifications.is_empty());
     }
 }

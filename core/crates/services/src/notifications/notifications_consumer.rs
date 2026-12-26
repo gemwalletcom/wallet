@@ -26,17 +26,6 @@ impl MessageConsumer<NotificationsPayload, usize> for NotificationsConsumer {
     }
 
     async fn consume(&self, payload: NotificationsPayload) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        for notification in &payload.notifications {
-            info_with_fields!(
-                "send push notification",
-                device_id = notification.device_id.as_str(),
-                notification_type = notification.data.notification_type.as_ref(),
-                chain = notification.chain.as_ref().map_or("", AsRef::as_ref),
-                title = notification.title.as_str(),
-                message = notification.message.as_str()
-            );
-        }
-
         let result = self.pusher.push_notifications(payload.notifications).await?;
         let counts = result.response.counts as usize;
 
@@ -45,6 +34,13 @@ impl MessageConsumer<NotificationsPayload, usize> for NotificationsConsumer {
         let failures = result.failures();
         let reasons: HashMap<&str, PushErrorReason> = failures.iter().map(|failure| (failure.error.token.as_str(), PushErrorReason::from(&failure.error))).collect();
         for notification in &result.notifications {
+            info_with_fields!(
+                "send push notification",
+                notification_type = notification.data.notification_type.as_ref(),
+                chain = notification.chain.as_ref().map_or("", AsRef::as_ref),
+                title = notification.title.as_str(),
+                message = notification.message.as_str()
+            );
             let status = notification.tokens.iter().find_map(|token| reasons.get(token.as_str())).map_or(PushStatus::Success, |reason| PushStatus::Error(*reason));
             self.metrics.record_push(notification, status);
         }
@@ -52,7 +48,6 @@ impl MessageConsumer<NotificationsPayload, usize> for NotificationsConsumer {
         for failure in &failures {
             warn_with_fields!(
                 "push error",
-                device_id = failure.notification.device_id.as_str(),
                 notification_type = failure.notification.data.notification_type.as_ref(),
                 chain = failure.notification.chain.as_ref().map_or("", AsRef::as_ref),
                 error = failure.error.error.as_str()
