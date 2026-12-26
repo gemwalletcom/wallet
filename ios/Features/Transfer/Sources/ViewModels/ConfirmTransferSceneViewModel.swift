@@ -2,23 +2,21 @@
 
 import Components
 import Foundation
+import struct Gemstone.GemAcquireAsset
 import protocol Gemstone.GemConfirmationProtocol
-import struct Gemstone.GemConfirmButton
+import enum Gemstone.GemConfirmDetails
 import enum Gemstone.GemConfirmError
-import enum Gemstone.GemConfirmRowContent
-import enum Gemstone.GemConfirmSection
+import struct Gemstone.GemConfirmErrorInfo
+import struct Gemstone.GemConfirmSnapshot
 import struct Gemstone.GemConfirmViewState
-import struct Gemstone.GemFeeRateRows
 import enum Gemstone.GemInfoAction
 import enum Gemstone.GemInfoTopic
 import enum Gemstone.GemListRow
 import struct Gemstone.GemNetworkFeeChange
-import struct Gemstone.GemNetworkFeeScreen
-import protocol Gemstone.GemPreferencesServiceProtocol
 import enum Gemstone.GemRefreshKind
-import enum Gemstone.GemSubmitResult
+import enum Gemstone.GemSubmitOutcome
+import struct Gemstone.GemSubmitResult
 import struct Gemstone.GemTransferData
-import struct Gemstone.SimulationResult
 import GemstonePrimitives
 import GemstoneServices
 import InfoSheet
@@ -28,46 +26,36 @@ import PrimitivesComponents
 import Store
 import Style
 import SwiftUI
-import WalletConnector
 
 @Observable
 @MainActor
 public final class ConfirmTransferSceneViewModel {
-    var state: ConfirmTransferState {
-        didSet { onStateChange(state: state) }
-    }
-
-    private(set) var viewState: GemConfirmViewState
-    private(set) var feeScreen: GemNetworkFeeScreen?
+    private(set) var snapshot: GemConfirmSnapshot
+    public private(set) var isCompleted = false
 
     public var isPresentingSheet: ConfirmTransferSheetType?
 
     public var isPresentingAlertMessage: AlertMessage?
 
-    private let request: ConfirmTransferRequest
     private let wallet: Wallet
     private let onComplete: ((GemSubmitResult) -> Void)?
 
     private let confirmation: any GemConfirmationProtocol
 
     public init(
-        request: ConfirmTransferRequest,
         wallet: Wallet,
         confirmation: any GemConfirmationProtocol,
         onComplete: ((GemSubmitResult) -> Void)?,
     ) {
-        self.request = request
         self.wallet = wallet
         self.confirmation = confirmation
         self.onComplete = onComplete
 
-        let state = ConfirmTransferState(
-            transfer: request.data,
-            screen: confirmation.screen(),
-        )
-        self.state = state
-        viewState = confirmation.viewState(screen: state.screen)
-        feeScreen = confirmation.networkFeeScreen(format: NumberInput.format())
+        snapshot = confirmation.snapshot()
+    }
+
+    var viewState: GemConfirmViewState {
+        snapshot.viewState
     }
 
     var payloadDetailsListItem: ListItemModel {
@@ -82,73 +70,31 @@ public final class ConfirmTransferSceneViewModel {
         Localized.Common.loading
     }
 
-    var isConfirming: Bool {
-        state.screen.phase == .confirming
+    var transfer: GemTransferData { snapshot.transfer }
+
+    public var isSending: Bool { snapshot.isSending }
+
+    public var details: GemConfirmDetails? {
+        viewState.sections.lazy.compactMap(\.details).first
     }
 
-    var simulationWarnings: [GemListRow] {
-        viewState.sections.lazy.compactMap { section -> [GemListRow]? in
-            guard case let .warnings(rows) = section else { return nil }
-            return rows
-        }.first ?? []
+    public var payload: (primary: [GemListRow], secondary: [GemListRow])? {
+        viewState.sections.lazy.compactMap(\.payload).first
     }
-
-    public var primaryPayloadFields: [GemListRow] { payload.primary }
-    public var secondaryPayloadFields: [GemListRow] { payload.secondary }
-
-    private var payload: (primary: [GemListRow], secondary: [GemListRow]) {
-        viewState.sections.lazy.compactMap { section -> ([GemListRow], [GemListRow])? in
-            guard case let .payload(primary, secondary) = section else { return nil }
-            return (primary, secondary)
-        }.first ?? ([], [])
-    }
-
-    private var rowContents: [GemConfirmRowContent] {
-        viewState.sections.lazy.compactMap { section -> [GemConfirmRowContent]? in
-            guard case let .details(rows) = section else { return nil }
-            return rows
-        }.first ?? []
-    }
-
-    private var notice: GemListRow? {
-        viewState.sections.lazy.compactMap { section -> GemListRow? in
-            guard case let .notice(row) = section else { return nil }
-            return row
-        }.first
-    }
-
-    private var loadError: GemConfirmError? {
-        viewState.sections.lazy.compactMap { section -> GemConfirmError? in
-            guard case let .error(error) = section else { return nil }
-            return error
-        }.first
-    }
-
-    var transfer: GemTransferData { state.transfer }
 
     var refreshKind: GemRefreshKind { .confirm(chain: transfer.chain.rawValue) }
 
     var confirmButtonModel: ConfirmButtonViewModel {
-        ConfirmButtonViewModel(
+        let revision = snapshot.revision
+        return ConfirmButtonViewModel(
             button: viewState.button,
-            onAction: { [weak self] in self?.onSelectConfirm() },
+            onAction: { [weak self] in Task { await self?.onSelectConfirm(revision: revision) } },
         )
-    }
-
-    public var detailsItemModel: ConfirmTransferItemModel {
-        viewState.details?.itemModel ?? .empty
-    }
-
-    var balanceChangeRows: [GemListRow] {
-        viewState.sections.lazy.compactMap { section -> [GemListRow]? in
-            guard case let .balanceChanges(rows) = section else { return nil }
-            return rows
-        }.first ?? []
     }
 
     public var feeModel: NetworkFeeSceneViewModel {
         NetworkFeeSceneViewModel(
-            screen: feeScreen,
+            screen: snapshot.networkFee,
             onConfirm: { [weak self] in self?.changeFee($0) },
         )
     }
@@ -161,15 +107,15 @@ extension ConfirmTransferSceneViewModel {
         viewState.sections.map { section in
             switch section {
             case .header: ListSection(type: .header, [.header])
-            case .notice: ListSection(type: .notice, [.notice])
-            case let .details(rows): ListSection(type: .details, rows.indices.map { rows[$0].item(at: $0) })
+            case let .notice(row): ListSection(type: .notice, [.notice(row)])
+            case let .details(rows): ListSection(type: .details, rows.enumerated().map { .row($0.offset, $0.element) })
             case let .message(text): ListSection(type: .message, title: Localized.SignMessage.message, [.message(text)])
-            case .warnings: ListSection(type: .warnings, [.warnings])
-            case .payload: ListSection(type: .payload, [.payload])
-            case let .balanceChanges(rows): ListSection(type: .balanceChanges, rows.indices.map(ConfirmTransferItem.balanceChange))
+            case let .warnings(rows): ListSection(type: .warnings, [.warnings(rows)])
+            case let .payload(primary, secondary): ListSection(type: .payload, [.payload(primary: primary, secondary: secondary)])
+            case let .balanceChanges(rows): ListSection(type: .balanceChanges, rows.enumerated().map { .balanceChange($0.offset, $0.element) })
             case .networkFee: ListSection(type: .fee, [.networkFee])
             case .verification: ListSection(type: .fee, [.verification])
-            case .error: ListSection(type: .error, [.error])
+            case let .error(error, info): ListSection(type: .error, [.error(error, info)])
             }
         }
     }
@@ -177,30 +123,28 @@ extension ConfirmTransferSceneViewModel {
     public func itemModel(for item: ConfirmTransferItem) -> ConfirmTransferItemModel {
         switch item {
         case .header:
-            .header(confirmation.header(screen: state.screen))
-        case .notice:
-            notice.map(ConfirmTransferItemModel.row) ?? .empty
-        case .warnings:
-            .warnings(simulationWarnings)
-        case let .row(index):
-            rowContents[index].itemModel
+            .header(snapshot.header)
+        case let .notice(row):
+            .row(row)
+        case let .warnings(rows):
+            .warnings(rows)
+        case let .row(_, content):
+            content.itemModel
         case .verification:
             verificationItem
-        case .details:
-            detailsItemModel
         case let .message(text):
             .message(text)
-        case .payload:
-            .payload(primaryPayloadFields)
-        case let .balanceChange(index):
-            .row(balanceChangeRows[index])
+        case let .payload(primary, secondary):
+            .payload(primary: primary, secondary: secondary)
+        case let .balanceChange(_, row):
+            .row(row)
         case .networkFee:
             ConfirmNetworkFeeViewModel(
                 feeRow: viewState.feeRow,
                 onInfo: { [weak self] in self?.onInfo($0) },
             ).itemModel
-        case .error:
-            errorItem(loadError)
+        case let .error(error, info):
+            errorItem(error, info: info)
         }
     }
 
@@ -216,12 +160,11 @@ extension ConfirmTransferSceneViewModel {
         )
     }
 
-    private func errorItem(_ error: GemConfirmError?) -> ConfirmTransferItemModel {
-        guard let error else { return .empty }
-        return .error(
+    private func errorItem(_ error: GemConfirmError, info: GemConfirmErrorInfo?) -> ConfirmTransferItemModel {
+        .error(
             title: Localized.Errors.errorOccurred,
             error: error,
-            onInfoAction: confirmation.errorInfo(error: error).map { _ in { [weak self] in self?.onSelectListError(error: error) } },
+            onInfoAction: info.map { info in { [weak self] in self?.onSelectListError(info) } },
         )
     }
 }
@@ -229,8 +172,7 @@ extension ConfirmTransferSceneViewModel {
 // MARK: - Business Logic
 
 extension ConfirmTransferSceneViewModel {
-    func onSelectListError(error: GemConfirmError) {
-        guard let info = confirmation.errorInfo(error: error) else { return }
+    func onSelectListError(_ info: GemConfirmErrorInfo) {
         isPresentingSheet = .info(info.infoSheet)
     }
 
@@ -239,32 +181,28 @@ extension ConfirmTransferSceneViewModel {
     }
 
     public func onInfoAction(_ action: GemInfoAction) {
-        guard case let .acquire(asset, acquire) = action else { return }
-        isPresentingSheet = .getAsset(asset.toPrimitives(), acquire: acquire)
+        switch action {
+        case let .acquire(asset, acquire): onSelectGetAsset(asset.toPrimitives(), acquire: acquire)
+        case .learnMore, .buy, .continue: break
+        }
     }
 
     public func onSelectPayloadAddress(_ address: String) {
-        onSelectAddress(ChainAddress(chain: request.data.chain, address: address))
+        onSelectAddress(ChainAddress(chain: transfer.chain, address: address))
     }
 
     func onSelectPayloadDetails() {
         isPresentingSheet = .payloadDetails
     }
 
-    func onSelectPaymentAsset() {
-        let assetIds = rowContents.lazy.compactMap { content -> [AssetId]? in
-            guard case let .paymentAsset(_, _, _, assetIds) = content else { return nil }
-            return assetIds
-        }.first
-        guard let assetIds else { return }
+    func onSelectPaymentAsset(_ assetIds: [AssetId]) {
         isPresentingSheet = .paymentAsset(.payment(assetIds: assetIds))
     }
 
     public func selectPaymentAsset(_ asset: Asset) {
         isPresentingSheet = nil
-        if confirmation.changePaymentAsset(assetId: asset.id) {
-            Task { await load() }
-        }
+        confirmation.selectPaymentAsset(assetId: asset.id)
+        updateSnapshot()
     }
 
     func onSelectVerification() {
@@ -278,7 +216,7 @@ extension ConfirmTransferSceneViewModel {
 
     public func onPaymentVerified() {
         isPresentingSheet = nil
-        Task { await load() }
+        reload()
     }
 
     public func onPaymentVerificationFailed() {
@@ -290,105 +228,94 @@ extension ConfirmTransferSceneViewModel {
         isPresentingSheet = .networkFeeSelector
     }
 
-    func onSelectSwapDetails() {
-        isPresentingSheet = .swapDetails
-    }
-
-    func onSelectPerpetualDetails(_ model: PerpetualDetailsViewModel) {
-        isPresentingSheet = .perpetualDetails(model)
+    func onSelectDetails() {
+        isPresentingSheet = .details
     }
 
     func onSelectAddress(_ chainAddress: ChainAddress) {
         isPresentingSheet = .addressDetails(chainAddress)
     }
 
-    func onSelectConfirm() {
-        switch state.screen.action() {
-        case .load: Task { await load() }
-        case .execute: confirm()
+    func onSelectConfirm(revision: UInt64) async {
+        switch snapshot.action {
+        case .load: reload()
+        case .execute: await confirm(revision: revision)
         case .none: break
         }
     }
 
     func load() async {
-        state.screen = state.screen.onLoadStarted()
-        do {
-            state = try await ConfirmTransferState(confirmation.state(), screen: state.screen)
-            let load = try await confirmation.load()
-            state = ConfirmTransferState(load, screen: state.screen.onLoaded(load: load))
-        } catch GemConfirmError.Cancelled {
-            return
-        } catch {
-            guard !Task.isCancelled else { return }
-            state.transfer = confirmation.transfer()
-            state.screen = state.screen.onLoadFailed(error: error.toConfirmError())
-            debugLog("confirm load error: \(error)")
-        }
+        let revision = snapshot.revision
+        await confirmation.preload(revision: revision)
+        updateSnapshot()
+        guard !Task.isCancelled else { return }
+        await confirmation.load(revision: revision)
+        updateSnapshot()
+        presentErrorSheetIfNeeded()
     }
 
-    private func onStateChange(state: ConfirmTransferState) {
-        viewState = confirmation.viewState(screen: state.screen)
-        feeScreen = confirmation.networkFeeScreen(format: NumberInput.format())
-        guard let sheet = viewState.sheet else { return }
-        isPresentingSheet = .info(sheet.infoSheet)
+    func refresh(_ source: RefreshSource) {
+        switch source {
+        case .timer: confirmation.refresh()
+        case .user: confirmation.reload()
+        }
+        updateSnapshot()
     }
 
     func changeFee(_ change: GemNetworkFeeChange) {
-        if confirmation.changeFee(change: change) {
-            Task { await load() }
-        }
+        confirmation.changeFee(change: change)
+        updateSnapshot()
+    }
+
+    private func reload() {
+        confirmation.reload()
+        updateSnapshot()
+    }
+
+    private func updateSnapshot() {
+        snapshot = confirmation.snapshot()
+    }
+
+    private func presentErrorSheetIfNeeded() {
+        guard let sheet = viewState.sheet else { return }
+        isPresentingSheet = .info(sheet.infoSheet)
+        confirmation.sheetShown(revision: snapshot.revision)
     }
 }
 
 // MARK: - Private
 
 extension ConfirmTransferSceneViewModel {
-    private func confirm() {
-        state.screen = state.screen.onExecuteStarted()
-        Task {
-            do {
-                let result = try await submit(request: request)
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
-                onComplete?(result)
-            } catch GemConfirmError.Cancelled {
-                state.screen = state.screen.onExecuteCancelled()
-            } catch {
-                UINotificationFeedbackGenerator().notificationOccurred(.error)
-                let error = error.toConfirmError()
-                state.screen = state.screen.onExecuteFailed(error: error)
-                isPresentingAlertMessage = AlertMessage(title: Localized.Errors.transferError, message: error.display().localizedDescription)
-                debugLog("confirm transaction error: \(error)")
-            }
+    private func onSelectGetAsset(_ asset: Asset, acquire: GemAcquireAsset) {
+        guard let account = try? wallet.account(for: asset.chain) else { return }
+        isPresentingSheet = .getAsset(AssetAddress(asset: asset, address: account.address), acquire: acquire)
+    }
+
+    private func confirm(revision: UInt64) async {
+        let isPrepared = confirmation.prepareSubmit(revision: revision)
+        updateSnapshot()
+        guard isPrepared else { return }
+        await submit()
+    }
+
+    func submit() async {
+        let outcome = await withBackgroundTask { await confirmation.submit() }
+        updateSnapshot()
+        switch outcome {
+        case let .done(result):
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            onComplete?(result)
+            isCompleted = true
+        case let .partialBroadcast(error), let .failed(error):
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            isPresentingAlertMessage = AlertMessage(title: Localized.Errors.transferError, message: error.display().localizedDescription)
+            debugLog("confirm transaction error: \(error)")
+        case .cancelled, .skipped:
+            break
         }
-    }
-
-    private var senderAddress: String {
-        state.load?.sender.address ?? ""
-    }
-
-    public func assetAddress(_ asset: Asset) -> AssetAddress {
-        AssetAddress(asset: asset, address: senderAddress)
     }
 
     public var assetAcquisitionWallet: Wallet {
         wallet
-    }
-}
-
-// MARK: - Confirm
-
-extension ConfirmTransferSceneViewModel {
-    func submit(request: ConfirmTransferRequest) async throws -> GemSubmitResult {
-        let result = try await withBackgroundTask { try await confirmation.submit() }
-        if let transactionId = result.transactionId() {
-            request.delegate?(.success(transactionId))
-        }
-        return result
-    }
-}
-
-private extension Error {
-    func toConfirmError() -> GemConfirmError {
-        self as? GemConfirmError ?? .Load(msg: localizedDescription)
     }
 }

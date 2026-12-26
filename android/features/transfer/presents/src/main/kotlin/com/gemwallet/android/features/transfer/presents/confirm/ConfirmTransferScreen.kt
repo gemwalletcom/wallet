@@ -29,7 +29,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gemwallet.android.domains.confirm.ConfirmTransferInput
 import com.gemwallet.android.ext.toAssetId
 import com.gemwallet.android.ext.toChain
-import com.gemwallet.android.features.transfer.presents.confirm.components.ConfirmErrorInfo
+import com.gemwallet.android.features.transfer.presents.confirm.components.ConfirmErrorItem
+import com.gemwallet.android.features.transfer.presents.confirm.components.ConfirmErrorSheets
 import com.gemwallet.android.features.transfer.presents.confirm.components.FeeDetails
 import com.gemwallet.android.features.transfer.presents.confirm.components.confirmBalanceChangesContent
 import com.gemwallet.android.features.transfer.viewmodels.confirm.ConfirmTransferViewModel
@@ -54,6 +55,7 @@ import com.gemwallet.android.ui.components.list_item.property.itemsPositioned
 import com.gemwallet.android.ui.components.perpetual.PerpetualDetailsBottomSheet
 import com.gemwallet.android.ui.components.perpetual.PerpetualDetailsSummaryItem
 import com.gemwallet.android.ui.components.screen.ModalBottomSheet
+import com.gemwallet.android.ui.components.screen.PullToRefreshBox
 import com.gemwallet.android.ui.components.screen.Scene
 import com.gemwallet.android.ui.components.screen.SheetExpansion
 import com.gemwallet.android.ui.components.simulation.simulationPayloadDetailsContent
@@ -62,21 +64,27 @@ import com.gemwallet.android.ui.components.swap.SwapDetailsBottomSheet
 import com.gemwallet.android.ui.components.swap.SwapDetailsSummaryItem
 import com.gemwallet.android.ui.components.textMessageContent
 import com.gemwallet.android.ui.icons.AppIcons
+import com.gemwallet.android.ui.localization.label
 import com.gemwallet.android.ui.localization.string
 import com.gemwallet.android.ui.localization.text
 import com.gemwallet.android.ui.models.ListPosition
 import com.gemwallet.android.ui.models.actions.CancelAction
 import com.gemwallet.android.ui.models.actions.FinishConfirmAction
+import com.gemwallet.android.ui.models.buttonState
 import com.gemwallet.android.ui.requestAuth
 import com.gemwallet.android.ui.style.icon
 import com.gemwallet.android.ui.theme.paddingDefault
 import com.wallet.core.primitives.AssetId
 import com.wallet.core.primitives.ChainAddress
+import uniffi.gemstone.GemButtonState
+import uniffi.gemstone.GemConfirmButton
+import uniffi.gemstone.GemConfirmButtonKind
 import uniffi.gemstone.GemConfirmDetails
 import uniffi.gemstone.GemConfirmRowContent
 import uniffi.gemstone.GemConfirmRowLink
 import uniffi.gemstone.GemConfirmSection
 import uniffi.gemstone.GemInfoTopic
+import uniffi.gemstone.GemKeystoreAuthentication
 import uniffi.gemstone.SimulationResult
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -96,35 +104,27 @@ fun ConfirmTransferScreen(
 ) {
     val refreshIntervalMillis by viewModel.refreshIntervalMillis.collectAsStateWithLifecycle()
     RefreshOnTimer(refreshIntervalMillis) {
-        if (viewModel.screen.value.refreshes()) viewModel.load()
+        viewModel.refresh()
     }
 
     val context = LocalContext.current
-    val transactionRows by viewModel.transactionRows.collectAsStateWithLifecycle()
-    val balanceChangeRows by viewModel.balanceChangeRows.collectAsStateWithLifecycle()
-    val loadError by viewModel.loadError.collectAsStateWithLifecycle()
-    val sections by viewModel.sections.collectAsStateWithLifecycle()
+    val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
+    val viewState = snapshot?.viewState
+    val sections = viewState?.sections.orEmpty()
+    val button = viewState?.button ?: loadingButton
     val payloadChain by viewModel.payloadChain.collectAsStateWithLifecycle()
     val acquireRequest by viewModel.acquireRequest.collectAsStateWithLifecycle()
-    val feeRow by viewModel.feeRow.collectAsStateWithLifecycle()
     val executeErrorText by viewModel.executeErrorText.collectAsStateWithLifecycle()
     val isVerificationFailed by viewModel.isVerificationFailed.collectAsStateWithLifecycle()
-    val buttonLabel by viewModel.buttonLabel.collectAsStateWithLifecycle()
-    val buttonState by viewModel.buttonState.collectAsStateWithLifecycle()
-    val button by viewModel.button.collectAsStateWithLifecycle()
-    val header by viewModel.header.collectAsStateWithLifecycle()
-    val feeScreen by viewModel.feeScreen.collectAsStateWithLifecycle()
-    val detailElements by viewModel.detailElements.collectAsStateWithLifecycle()
-    val title by viewModel.title.collectAsStateWithLifecycle()
     val isExternalRequest by viewModel.isExternalRequest.collectAsStateWithLifecycle()
-    val verification by viewModel.verification.collectAsStateWithLifecycle()
     val isVerificationVisible by viewModel.isVerificationVisible.collectAsStateWithLifecycle()
 
+    val payload = sections.filterIsInstance<GemConfirmSection.Payload>().firstOrNull()
+    val details = sections.filterIsInstance<GemConfirmSection.Details>().flatMap { it.rows }.filterIsInstance<GemConfirmRowContent.Details>().firstOrNull()?.details
     var showSelectTxSpeed by rememberSaveable { mutableStateOf(false) }
     var showSimulationDetails by rememberSaveable { mutableStateOf(false) }
     var isVerificationInfoVisible by rememberSaveable { mutableStateOf(false) }
-    var selectedDetailIndex by rememberSaveable(input) { mutableStateOf<Int?>(null) }
-    val payload = sections.filterIsInstance<GemConfirmSection.Payload>().firstOrNull()
+    var showDetails by rememberSaveable(input) { mutableStateOf(false) }
     val openPayloadAddress = payloadChain?.let { chain ->
         { address: String ->
             showSimulationDetails = false
@@ -168,155 +168,153 @@ fun ConfirmTransferScreen(
     }
 
     Scene(
-        title = title?.string().orEmpty(),
+        title = viewState?.title?.string().orEmpty(),
         closeIcon = isExternalRequest,
         onClose = { cancelAction() },
         mainAction = {
             MainActionButton(
-                title = buttonLabel,
-                state = buttonState,
+                title = button.kind.label(context),
+                state = button.state.buttonState(),
                 icon = button.icon.icon(),
                 onClick = {
-                    viewModel.confirm { onCancel, onSuccess -> context.requestAuth(AuthRequest.Confirmation, onCancel, onSuccess) }
+                    snapshot?.let {
+                        viewModel.confirm(it.revision) { onCancel, onSuccess -> context.requestAuth(AuthRequest.Confirmation, onCancel, onSuccess) }
+                    }
                 },
             )
         },
     ) { paddingValues ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = paddingValues.calculateBottomPadding() + paddingDefault),
-        ) {
-            sections.forEach { section ->
-                when (section) {
-                    GemConfirmSection.Header -> {
-                        item {
-                            header?.let { header ->
-                                Box(
-                                    modifier = if (header.isReserved) {
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .alpha(0f)
-                                            .clearAndSetSemantics { }
-                                    } else {
-                                        Modifier
-                                    },
-                                ) {
-                                    TransactionListHead(header.header)
+        PullToRefreshBox(isRefreshing = false, onRefresh = viewModel::reload) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = paddingValues.calculateBottomPadding() + paddingDefault),
+            ) {
+                sections.forEach { section ->
+                    when (section) {
+                        GemConfirmSection.Header -> {
+                            item {
+                                snapshot?.header?.let { header ->
+                                    Box(
+                                        modifier = if (header.isReserved) {
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .alpha(0f)
+                                                .clearAndSetSemantics { }
+                                        } else {
+                                            Modifier
+                                        },
+                                    ) {
+                                        TransactionListHead(header.header)
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    is GemConfirmSection.Notice -> item { GemListRowView(row = section.row, listPosition = ListPosition.Single) }
+                        is GemConfirmSection.Notice -> item { GemListRowView(row = section.row, listPosition = ListPosition.Single) }
 
-                    is GemConfirmSection.Details -> {
-                        val sectionSize = transactionRows.size + detailElements.size
-                        itemsIndexed(transactionRows) { index, row ->
-                            val listPosition = ListPosition.getPosition(index, sectionSize)
-                            when (row) {
-                                is GemConfirmRowContent.Row -> GemListRowView(row = row.row, listPosition = listPosition)
+                        is GemConfirmSection.Details -> {
+                            itemsIndexed(section.rows) { index, row ->
+                                val listPosition = ListPosition.getPosition(index, section.rows.size)
+                                when (row) {
+                                    is GemConfirmRowContent.Row -> GemListRowView(row = row.row, listPosition = listPosition)
 
-                                is GemConfirmRowContent.Recipient -> AddressPropertyItem(
-                                    row = row.row,
-                                    listPosition = listPosition,
-                                    onClick = { onOpenAddress(ChainAddress(row.row.chain.toChain(), row.row.address)) },
-                                )
+                                    is GemConfirmRowContent.Recipient -> AddressPropertyItem(
+                                        row = row.row,
+                                        listPosition = listPosition,
+                                        onClick = { onOpenAddress(ChainAddress(row.row.chain.toChain(), row.row.address)) },
+                                    )
 
-                                is GemConfirmRowContent.PaymentAsset -> ConfirmLinkItem(
-                                    model = ListItemModel(title = row.title.text(context), subtitle = row.symbol),
-                                    listPosition = listPosition,
-                                    link = row.link,
-                                    onClick = { onSelectPaymentAsset(row.assetIds.mapNotNull { it.toAssetId() }) },
-                                )
+                                    is GemConfirmRowContent.PaymentAsset -> ConfirmLinkItem(
+                                        model = ListItemModel(title = row.title.text(context), subtitle = row.symbol),
+                                        listPosition = listPosition,
+                                        link = row.link,
+                                        onClick = { onSelectPaymentAsset(row.assetIds.mapNotNull { it.toAssetId() }) },
+                                    )
 
-                                GemConfirmRowContent.Details -> Unit
+                                    is GemConfirmRowContent.Details -> ConfirmDetailsRow(
+                                        item = row.details,
+                                        listPosition = listPosition,
+                                        onClick = { showDetails = true },
+                                    )
+                                }
                             }
                         }
-                        itemsIndexed(detailElements) { index, item ->
-                            val listPosition = ListPosition.getPosition(transactionRows.size + index, sectionSize)
-                            ConfirmDetailsRow(
-                                item = item,
-                                listPosition = listPosition,
-                                onClick = { selectedDetailIndex = index },
-                            )
-                        }
-                    }
 
-                    is GemConfirmSection.Message -> textMessageContent(section.text)
+                        is GemConfirmSection.Message -> textMessageContent(section.text)
 
-                    is GemConfirmSection.Warnings -> itemsPositioned(section.rows) { position, row -> GemListRowView(row = row, listPosition = position) }
+                        is GemConfirmSection.Warnings -> itemsPositioned(section.rows) { position, row -> GemListRowView(row = row, listPosition = position) }
 
-                    is GemConfirmSection.Payload -> simulationPayloadFieldsContent(
-                        fields = section.primary,
-                        onAddressClick = openPayloadAddress,
-                        onActionClick = section.secondary
-                            .takeIf { it.isNotEmpty() }
-                            ?.let { { showSimulationDetails = true } },
-                    )
-
-                    is GemConfirmSection.BalanceChanges -> confirmBalanceChangesContent(balanceChangeRows)
-
-                    GemConfirmSection.NetworkFee -> item {
-                        feeRow?.let { row ->
-                            ConfirmLinkItem(
-                                model = row.listItem(context),
-                                listPosition = ListPosition.Single,
-                                link = row.link,
-                                onClick = { showSelectTxSpeed = true },
-                            )
-                        }
-                    }
-
-                    GemConfirmSection.Verification -> item {
-                        ConfirmLinkItem(
-                            model = verificationListItem(context),
-                            listPosition = ListPosition.Single,
-                            link = GemConfirmRowLink.ENABLED,
-                            onClick = viewModel::showVerification,
+                        is GemConfirmSection.Payload -> simulationPayloadFieldsContent(
+                            fields = section.primary,
+                            onAddressClick = openPayloadAddress,
+                            onActionClick = section.secondary
+                                .takeIf { it.isNotEmpty() }
+                                ?.let { { showSimulationDetails = true } },
                         )
-                    }
 
-                    is GemConfirmSection.Error -> Unit
+                        is GemConfirmSection.BalanceChanges -> confirmBalanceChangesContent(section.rows)
+
+                        GemConfirmSection.NetworkFee -> item {
+                            viewState?.feeRow?.let { row ->
+                                ConfirmLinkItem(
+                                    model = row.listItem(context),
+                                    listPosition = ListPosition.Single,
+                                    link = row.link,
+                                    onClick = { showSelectTxSpeed = true },
+                                )
+                            }
+                        }
+
+                        GemConfirmSection.Verification -> item {
+                            ConfirmLinkItem(
+                                model = verificationListItem(context),
+                                listPosition = ListPosition.Single,
+                                link = GemConfirmRowLink.ENABLED,
+                                onClick = viewModel::showVerification,
+                            )
+                        }
+
+                        is GemConfirmSection.Error -> item {
+                            ConfirmErrorItem(text = section.error.display().text(context), info = section.info, onSelectError = viewModel::showErrorSheet)
+                        }
+                    }
                 }
-            }
-            item {
-                ConfirmErrorInfo(
-                    error = loadError,
-                    onSelectError = viewModel::showErrorSheet,
-                    acquireRequest = acquireRequest,
-                    presentedSheet = presentedErrorSheet,
-                    onDismissBottomSheetInfo = viewModel::dismissErrorSheet,
-                    onDismissAcquire = viewModel::dismissAcquire,
-                    onGetAsset = onGetAsset,
-                )
             }
         }
 
+        ConfirmErrorSheets(
+            acquireRequest = acquireRequest,
+            presentedSheet = presentedErrorSheet,
+            onDismissBottomSheetInfo = viewModel::dismissErrorSheet,
+            onDismissAcquire = viewModel::dismissAcquire,
+            onGetAsset = onGetAsset,
+        )
+
         FeeDetails(
             isVisible = showSelectTxSpeed,
-            screen = feeScreen,
+            screen = snapshot?.networkFee,
             onConfirm = viewModel::changeFee,
             onCancel = { showSelectTxSpeed = false },
         )
 
         ModalBottomSheet(
-            isVisible = showSimulationDetails,
+            item = payload?.takeIf { showSimulationDetails },
             onDismissRequest = { showSimulationDetails = false },
             expansion = SheetExpansion.Full,
-            title = stringResource(R.string.common_details),
-        ) {
+            title = { stringResource(R.string.common_details) },
+        ) { payload ->
             LazyColumn {
                 simulationPayloadDetailsContent(
-                    primaryFields = payload?.primary.orEmpty(),
-                    secondaryFields = payload?.secondary.orEmpty(),
+                    primaryFields = payload.primary,
+                    secondaryFields = payload.secondary,
                     onAddressClick = openPayloadAddress,
                 )
             }
         }
 
         ConfirmDetailsSheet(
-            item = selectedDetailIndex?.let(detailElements::getOrNull),
-            onDismiss = { selectedDetailIndex = null },
+            item = details?.takeIf { showDetails },
+            onDismiss = { showDetails = false },
         )
 
         ModalBottomSheet(
@@ -330,7 +328,7 @@ fun ConfirmTransferScreen(
                 }
             },
         ) {
-            verification?.let {
+            viewState?.verification?.let {
                 WebView(
                     url = it.url,
                     bridge = viewModel.verificationBridge,
@@ -392,21 +390,21 @@ private fun ConfirmDetailsRow(item: GemConfirmDetails, listPosition: ListPositio
             onClick = onClick,
             listPosition = listPosition,
         )
-
-        is GemConfirmDetails.PerpetualModify -> GemListRowView(row = item.row, listPosition = listPosition)
     }
 }
 
 @Composable
 private fun ConfirmDetailsSheet(item: GemConfirmDetails?, onDismiss: () -> Unit) {
-    SwapDetailsBottomSheet(
-        isVisible = item is GemConfirmDetails.Swap,
-        details = (item as? GemConfirmDetails.Swap)?.details,
-        onDismiss = onDismiss,
-    )
-    PerpetualDetailsBottomSheet(
-        isVisible = item is GemConfirmDetails.Perpetual,
-        details = (item as? GemConfirmDetails.Perpetual)?.details,
-        onDismiss = onDismiss,
-    )
+    val swap = when (item) {
+        is GemConfirmDetails.Swap -> item.details
+        is GemConfirmDetails.Perpetual, null -> null
+    }
+    val perpetual = when (item) {
+        is GemConfirmDetails.Perpetual -> item.details
+        is GemConfirmDetails.Swap, null -> null
+    }
+    SwapDetailsBottomSheet(isVisible = swap != null, details = swap, onDismiss = onDismiss)
+    PerpetualDetailsBottomSheet(isVisible = perpetual != null, details = perpetual, onDismiss = onDismiss)
 }
+
+private val loadingButton = GemConfirmButton(GemConfirmButtonKind.CONFIRM, GemButtonState.LOADING, GemKeystoreAuthentication.NONE)

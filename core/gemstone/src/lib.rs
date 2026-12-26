@@ -31,7 +31,6 @@ pub mod support;
 #[cfg(test)]
 pub(crate) mod testkit;
 pub mod transaction_state;
-pub mod transfer_amount;
 pub mod url_action;
 
 uniffi::setup_scaffolding!("gemstone");

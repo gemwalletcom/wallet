@@ -5,11 +5,12 @@ pub(crate) mod error;
 pub(crate) mod header;
 mod model;
 pub(crate) mod rules;
-pub(crate) mod screen;
+pub(crate) mod session;
 mod swap;
 #[cfg(test)]
 pub(crate) mod testkit;
 mod transfer;
+mod view_state;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,6 +19,7 @@ pub use confirmation::GemConfirmation;
 pub use error::GemConfirmError;
 pub use header::GemConfirmHeader;
 pub use model::*;
+pub use session::{ConfirmPhase, ConfirmRequest, ConfirmSession};
 pub use swap::ConfirmSwapQuote;
 pub use transfer::GemConfirmTransferService;
 
@@ -152,17 +154,16 @@ impl GemConfirmService {
 
         let fee_asset_id = fee.fee_asset.clone();
         let (confirm_metadata, fee_asset) = futures::join!(self.input_metadata(wallet_id.clone(), &transfer.input_type, fee_asset_id.clone()), self.fee_asset(fee_asset_id));
-        let confirm_data = GemConfirmData {
+        let data = GemConfirmData {
             input: input.clone(),
             fee,
-            selected_priority: selected.priority,
             fee_selection: options.fee_selection.applied(&selected),
             fee_rates,
             base_fee,
             metadata: load.metadata,
             simulation,
         };
-        Ok(confirm_data.fee_load(confirm_metadata?, fee_asset?, currency))
+        Ok(data.fee_load(confirm_metadata?, fee_asset?, currency))
     }
 }
 
@@ -311,14 +312,14 @@ mod tests {
 
     use futures::executor::block_on;
     use primitives::{
-        Account, Asset, AssetId, Chain, FeePriority, PerpetualAccountMode, PerpetualConfirmData, PerpetualDirection, PerpetualType, TransactionInputType, TransactionLoadMetadata, TransactionType, UnifiedAccountSwitch, Wallet,
+        Account, Asset, AssetId, Chain, PerpetualAccountMode, PerpetualConfirmData, PerpetualDirection, PerpetualType, TransactionInputType, TransactionLoadMetadata, TransactionType, UnifiedAccountSwitch, Wallet,
         asset_constants::HYPERCORE_SPOT_USDC_ASSET_ID, known_assets::HYPERCORE_PERPETUAL_USDC, swap::SwapData,
     };
 
     use num_bigint::BigInt;
 
     use super::testkit::ConfirmTestkit;
-    use super::{GemConfirmError, GemConfirmFeeLoad, GemConfirmFeeSelection, GemConfirmLoadOptions, SendInput};
+    use super::{GemConfirmError, GemConfirmFeeLoad, GemConfirmLoadOptions, SendInput};
     use crate::models::transaction::GemSignedTransaction;
     use crate::services::balance::GemAssetBalance;
     use crate::services::transfer::{GemRecipient, GemTransferData};
@@ -328,7 +329,7 @@ mod tests {
         block_on(async {
             let wallet = Wallet::mock_with_accounts(vec![Account::mock(Chain::HyperCore, "0xsender")]);
             let provider = Arc::new(TestAlienProvider::with_json(200, scan));
-            let testkit = ConfirmTestkit::with_provider(wallet.clone(), wallet.clone(), provider.clone());
+            let testkit = ConfirmTestkit::with_provider(wallet.clone(), provider.clone());
             let transfer = GemTransferData {
                 recipient: GemRecipient::address("0xrecipient".into()),
                 value: 0.into(),
@@ -342,11 +343,7 @@ mod tests {
                 })
             };
             let input = testkit.service.confirm_input(wallet.clone(), transfer).unwrap();
-            let options = GemConfirmLoadOptions {
-                fee_selection: GemConfirmFeeSelection::Priority { priority: FeePriority::Normal },
-                fee_asset_id: None,
-                asset_id: None,
-            };
+            let options = GemConfirmLoadOptions::initial(&input.transfer);
 
             let result = testkit.confirm.load(&wallet.id, &input, &options, primitives::currency::Currency::USD).await;
             (result, provider.requested_paths())
@@ -381,7 +378,7 @@ mod tests {
             let mut input = SendInput::mock(Chain::Solana, TransactionInputType::Transfer { asset: Asset::mock_sol() });
             input.value = BigInt::from(10);
             let signed = vec![GemSignedTransaction::mock(TransactionType::Transfer)];
-            let testkit = ConfirmTestkit::new(input.wallet.clone(), input.wallet.clone());
+            let testkit = ConfirmTestkit::new(input.wallet.clone());
             *testkit.transaction_store.add_failures.lock().unwrap() = failures;
 
             testkit.confirm.store_pending(&input, &["hash".to_string()], &signed).await;
@@ -410,7 +407,7 @@ mod tests {
         block_on(async {
             let mut input = SendInput::mock(Chain::HyperCore, TransactionInputType::Transfer { asset: Asset::from_chain(Chain::HyperCore) });
             input.confirm.metadata = TransactionLoadMetadata::mock_hyperliquid(Some(UnifiedAccountSwitch::Agent));
-            let testkit = ConfirmTestkit::with_provider(input.wallet.clone(), input.wallet.clone(), provider.clone());
+            let testkit = ConfirmTestkit::with_provider(input.wallet.clone(), provider.clone());
             let signed = transactions
                 .iter()
                 .map(|data| GemSignedTransaction {
@@ -452,7 +449,7 @@ mod tests {
         block_on(async {
             let wallet = Wallet::mock_with_accounts(vec![Account::mock(Chain::HyperCore, "0xsender")]);
             let collateral = HYPERCORE_PERPETUAL_USDC.clone();
-            let testkit = ConfirmTestkit::new(wallet.clone(), wallet.clone());
+            let testkit = ConfirmTestkit::new(wallet.clone());
             testkit.balances.balances.lock().unwrap().insert(
                 wallet.id.clone(),
                 vec![GemAssetBalance {

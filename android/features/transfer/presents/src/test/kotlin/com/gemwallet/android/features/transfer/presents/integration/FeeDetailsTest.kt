@@ -14,10 +14,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.features.transfer.presents.confirm.components.FeeDetails
 import com.gemwallet.android.model.text
+import com.gemwallet.android.testkit.mockAsset
+import com.gemwallet.android.testkit.mockGemAssetItemRow
 import com.gemwallet.android.testkit.mockGemCustomFeeSession
 import com.gemwallet.android.testkit.mockGemFeeAmount
+import com.gemwallet.android.testkit.mockGemFeeAsset
 import com.gemwallet.android.testkit.mockGemFeeRateRow
 import com.gemwallet.android.testkit.mockGemFeeRateRows
 import com.gemwallet.android.testkit.mockGemFormattedNumber
@@ -25,6 +29,8 @@ import com.gemwallet.android.testkit.mockGemNetworkFeeScreen
 import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.localization.text
 import com.gemwallet.android.ui.theme.WalletTheme
+import com.wallet.core.primitives.AssetId
+import com.wallet.core.primitives.Chain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -105,6 +111,24 @@ class FeeDetailsTest {
 
         composeRule.onNodeWithContentDescription(context.getString(R.string.common_done)).performClick()
         assertEquals(GemNetworkFeeChange(selection = GemConfirmFeeSelection.Priority(FeePriority.FAST)), saved)
+    }
+
+    @Test
+    fun aPickedFeeAssetShowsOnTheNetworkFeeAndIsSavedWithTheCheckmark() {
+        val picked = mockGemFeeAsset(asset = mockAsset(id = AssetId(Chain.Tempo, "usdt0")).toGem(), row = mockGemAssetItemRow(title = "USDT0"))
+        val feeAsset = mockGemFeeAsset(asset = mockAsset(id = AssetId(Chain.Tempo, "pathusd")).toGem(), row = mockGemAssetItemRow(title = "PathUSD"))
+        screen = mockGemNetworkFeeScreen(feeAsset = feeAsset, feeAssets = listOf(feeAsset, picked))
+        showFeeDetails()
+
+        composeRule.onNodeWithText("PathUSD").performClick()
+        composeRule.onNodeWithText("USDT0").performClick()
+        composeRule.onNodeWithText(context.getString(R.string.transfer_network_fee)).assertIsDisplayed()
+        composeRule.onNodeWithText("USDT0").assertIsDisplayed()
+        composeRule.onNodeWithText("PathUSD").assertDoesNotExist()
+        assertNull(saved)
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.common_done)).performClick()
+        assertEquals(GemNetworkFeeChange(feeAssetId = picked.asset.id), saved)
     }
 
     private fun showFeeDetails() {

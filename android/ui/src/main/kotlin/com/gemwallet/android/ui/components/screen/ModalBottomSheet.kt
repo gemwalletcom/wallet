@@ -44,6 +44,7 @@ import com.gemwallet.android.ui.theme.alpha20
 import com.gemwallet.android.ui.theme.alpha40
 import com.gemwallet.android.ui.theme.paddingSmall
 import com.gemwallet.android.ui.theme.space4
+import kotlinx.coroutines.isActive
 
 enum class SheetExpansion {
     Partial,
@@ -140,8 +141,11 @@ fun ModalBottomSheet(
         if (isVisible) {
             sheetState.show()
         } else {
-            sheetState.hide()
-            isPresented = false
+            try {
+                sheetState.hide()
+            } finally {
+                if (isActive) isPresented = false
+            }
         }
     }
     LaunchedEffect(ownsKeyboard) {

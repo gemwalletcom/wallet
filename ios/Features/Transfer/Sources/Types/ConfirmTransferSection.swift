@@ -3,7 +3,10 @@
 import Components
 import Foundation
 import struct Gemstone.GemAddressRow
+import enum Gemstone.GemConfirmError
+import struct Gemstone.GemConfirmErrorInfo
 import struct Gemstone.GemConfirmHeader
+import enum Gemstone.GemConfirmRowContent
 import enum Gemstone.GemConfirmRowLink
 import enum Gemstone.GemListRow
 import struct Gemstone.GemSwapDetails
@@ -31,19 +34,29 @@ enum ConfirmTransferSectionType: String, Identifiable, Equatable {
 
 public enum ConfirmTransferItem: Identifiable, Hashable, Sendable {
     case header
-    case notice
-    case warnings
-    case row(Int)
+    case notice(GemListRow)
+    case warnings([GemListRow])
+    case row(Int, GemConfirmRowContent)
     case verification
-    case details
     case message(String)
-    case balanceChange(Int)
-    case payload
+    case balanceChange(Int, GemListRow)
+    case payload(primary: [GemListRow], secondary: [GemListRow])
     case networkFee
-    case error
+    case error(GemConfirmError, GemConfirmErrorInfo?)
 
-    public var id: Self {
-        self
+    public var id: String {
+        switch self {
+        case .header: "header"
+        case .notice: "notice"
+        case .warnings: "warnings"
+        case let .row(index, _): "row-\(index)"
+        case .verification: "verification"
+        case .message: "message"
+        case let .balanceChange(index, _): "balance-change-\(index)"
+        case .payload: "payload"
+        case .networkFee: "network-fee"
+        case .error: "error"
+        }
     }
 }
 
@@ -51,17 +64,15 @@ public enum ConfirmTransferItemModel {
     case header(GemConfirmHeader)
     case row(GemListRow)
     case recipient(GemAddressRow)
-    case paymentAsset(ListItemModel, link: GemConfirmRowLink)
+    case paymentAsset(ListItemModel, link: GemConfirmRowLink, assetIds: [AssetId])
     case message(String)
     case verification(ListItemModel)
     case swapDetails(GemSwapDetails)
     case networkFee(ListItemModel, link: GemConfirmRowLink)
     case perpetualDetails(PerpetualDetailsViewModel)
-    case perpetualModifyPosition(GemListRow)
     case warnings([GemListRow])
-    case payload([GemListRow])
+    case payload(primary: [GemListRow], secondary: [GemListRow])
     case error(title: String, error: Error, onInfoAction: VoidAction)
-    case empty
 }
 
 extension ListSection where T == ConfirmTransferItem {

@@ -1,3 +1,4 @@
+use super::model::GemSubmitOutcome;
 use super::rules::ConfirmInput;
 use crate::GemstoneError;
 use crate::formatted_number::GemFormattedNumber;
@@ -91,35 +92,6 @@ pub enum GemConfirmError {
 }
 
 impl GemConfirmError {
-    pub(crate) fn is_account_missing(&self) -> bool {
-        match self {
-            Self::AccountMissing { .. } => true,
-            Self::ScanMalicious
-            | Self::ScanSuspiciousAsset
-            | Self::ScanMemoRequired { .. }
-            | Self::FeeRatesMissing
-            | Self::Offline
-            | Self::Network { .. }
-            | Self::Load { .. }
-            | Self::Broadcast { .. }
-            | Self::PartialBroadcast { .. }
-            | Self::Record { .. }
-            | Self::ExternallyControlledAccount { .. }
-            | Self::BalanceMissing { .. }
-            | Self::InsufficientBalance { .. }
-            | Self::InsufficientNetworkFee { .. }
-            | Self::MinimumAccountBalanceTooLow { .. }
-            | Self::DestinationAccountActivation { .. }
-            | Self::BelowSwapMinimum { .. }
-            | Self::SenderMismatch { .. }
-            | Self::Sign { .. }
-            | Self::InvalidRequest { .. }
-            | Self::ApprovalInvalid { .. }
-            | Self::Payment { .. }
-            | Self::Cancelled => false,
-        }
-    }
-
     pub(crate) fn can_retry(&self) -> bool {
         match self {
             Self::AccountMissing { .. } | Self::ExternallyControlledAccount { .. } | Self::ScanMalicious | Self::ScanSuspiciousAsset => false,
@@ -146,9 +118,10 @@ impl GemConfirmError {
         }
     }
 
-    pub(crate) fn has_sent_transactions(&self) -> bool {
+    pub(crate) fn submit_outcome(self) -> GemSubmitOutcome {
         match self {
-            Self::PartialBroadcast { .. } => true,
+            Self::Cancelled => GemSubmitOutcome::Cancelled,
+            Self::PartialBroadcast { .. } => GemSubmitOutcome::PartialBroadcast { error: self },
             Self::ScanMalicious
             | Self::ScanSuspiciousAsset
             | Self::Broadcast { .. }
@@ -170,8 +143,7 @@ impl GemConfirmError {
             | Self::Sign { .. }
             | Self::InvalidRequest { .. }
             | Self::ApprovalInvalid { .. }
-            | Self::Payment { .. }
-            | Self::Cancelled => false,
+            | Self::Payment { .. } => GemSubmitOutcome::Failed { error: self },
         }
     }
 

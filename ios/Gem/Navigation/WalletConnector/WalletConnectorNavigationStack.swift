@@ -13,6 +13,8 @@ struct WalletConnectorNavigationStack: View {
     private let type: WalletConnectorSheetType
     private let presenter: WalletConnectorPresenter
 
+    @State private var isSending = false
+
     init(
         type: WalletConnectorSheetType,
         presenter: WalletConnectorPresenter,
@@ -30,10 +32,15 @@ struct WalletConnectorNavigationStack: View {
                         model: viewModelFactory.confirmTransferScene(
                             wallet: data.payload.wallet,
                             data: data.payload.transferData,
-                            confirmTransferDelegate: data.delegate,
                             simulation: data.payload.simulation,
-                            onComplete: { presenter.complete(type: type) },
+                            onComplete: { result in
+                                if let transactionId = result.transactionId {
+                                    data.delegate(.success(transactionId))
+                                }
+                            },
                         ),
+                        onDismiss: { presenter.complete(type: type) },
+                        onSendingChange: { isSending = $0 },
                     )
                 case let .signMessage(data):
                     SignMessageNavigationView(
@@ -64,7 +71,7 @@ struct WalletConnectorNavigationStack: View {
             .interactiveDismissDisabled(true)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarDismissItem { presenter.cancelSheet(type: type) }
+                ToolbarDismissItem(isEnabled: !isSending) { presenter.cancelSheet(type: type) }
             }
         }
     }

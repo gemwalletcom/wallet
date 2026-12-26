@@ -6,10 +6,6 @@ import com.wallet.core.primitives.Asset
 import com.wallet.core.primitives.AssetId
 import uniffi.gemstone.GemAcquireAsset
 import uniffi.gemstone.GemAcquireOption
-import uniffi.gemstone.GemConfirmErrorInfo
-
-@Immutable
-data class ConfirmErrorUIModel(val text: String, val sheet: GemConfirmErrorInfo?)
 
 @Immutable
 data class AcquireAssetRequest(val asset: Asset, val acquire: GemAcquireAsset) {
