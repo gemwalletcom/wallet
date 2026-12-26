@@ -11,7 +11,7 @@ use crate::models::custom_types::GemBigInt;
 use crate::models::transaction::GemSignedTransaction;
 use crate::payment::GemPaymentService;
 use crate::services::confirm::rules::{insufficient_funds, is_broadcast, submit_message};
-use crate::services::confirm::{GemConfirmError, GemConfirmInput, GemConfirmLoad, GemConfirmService, GemConfirmSimulation, GemConfirmSimulationState, GemConfirmation, GemSubmitResult, SendInput};
+use crate::services::confirm::{GemConfirmError, GemConfirmInput, GemConfirmLoad, GemConfirmService, GemConfirmSimulation, GemConfirmSimulationState, GemConfirmation, GemFeeAsset, GemSubmitResult, SendInput};
 use payment::PaymentError;
 
 use crate::services::error_text::{GemErrorText, payment_error_text};
@@ -147,7 +147,7 @@ impl GemConfirmTransferService {
         let chain = input_type.transaction_asset().chain();
         let (metadata, fee_assets, address_name, simulation) = futures::join!(
             self.confirm.input_metadata(wallet_id.clone(), &input_type, input_type.fee_asset().id),
-            self.confirm.fee_assets(wallet_id, chain, self.get_currency()),
+            self.fee_assets(&wallet_id, transfer),
             self.names.address_name(chain, transfer.recipient.address.clone()),
             self.simulation_seed(&input_type, simulation),
         );
@@ -158,6 +158,10 @@ impl GemConfirmTransferService {
             simulation: simulation?,
             address_name: address_name.unwrap_or_default(),
         })
+    }
+
+    pub(super) async fn fee_assets(&self, wallet_id: &WalletId, transfer: &GemTransferData) -> Result<Vec<GemFeeAsset>, GemConfirmError> {
+        self.confirm.fee_assets(wallet_id.clone(), transfer.input_type.transaction_asset().chain(), self.get_currency()).await
     }
 
     pub(super) async fn simulation_state(&self, input_type: TransactionInputType, simulation: SimulationResult) -> Result<GemConfirmSimulationState, GemConfirmError> {

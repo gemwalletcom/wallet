@@ -54,9 +54,9 @@ impl GemConfirmation {
                 None => None,
             }
         };
-        let (fee, requested) = futures::join!(Box::pin(self.load_fee(&input, &request.options)), Box::pin(requested));
-        let fee = fee?;
-        let options = request.options.with_held_fee_asset(&fee.fee_asset.id, &held.fee_assets);
+        let (fee, fee_assets, requested) = futures::join!(Box::pin(self.load_fee(&input, &request.options)), Box::pin(self.service.fee_assets(&self.wallet.id, &input.transfer)), Box::pin(requested));
+        let (fee, fee_assets) = (fee?, fee_assets?);
+        let options = request.options.with_held_fee_asset(&fee.fee_asset.id, &fee_assets);
         let fee = match options == request.options {
             true => fee,
             false => Box::pin(self.load_fee(&input, &options)).await?,
@@ -74,8 +74,9 @@ impl GemConfirmation {
             load: GemConfirmLoad {
                 fee_asset: fee.fee_asset,
                 metadata: fee.metadata,
+                fee_assets,
                 simulation: simulation.unwrap_or(held.simulation),
-                ..held
+                address_name: held.address_name,
             },
             transaction: Some(ConfirmTransaction {
                 data: fee.data,
@@ -409,6 +410,25 @@ mod tests {
     }
 
     #[test]
+    fn test_a_reload_offers_a_fee_asset_received_while_confirm_is_open() {
+        block_on(async {
+            let testkit = ConfirmTestkit::with_tempo_node(Arc::new(AtomicUsize::new(0)));
+            testkit.set_available(&TEMPO_USDT0.id, 0);
+            let confirmation = testkit.confirmation(mock_tempo_transfer(), None);
+
+            assert_eq!(load(&confirmation).await.action(), None);
+            assert_eq!(confirmation.snapshot().network_fee.unwrap().fee_assets, vec![]);
+
+            testkit.set_available(&TEMPO_USDT0.id, 5_000_000);
+            confirmation.reload();
+            let loaded = load(&confirmation).await;
+
+            assert_eq!(loaded.action(), Some(GemConfirmAction::Execute));
+            assert_eq!(loaded.fee_asset(), TEMPO_USDT0.clone());
+        });
+    }
+
+    #[test]
     fn test_a_load_refreshes_the_fee_and_balances_and_keeps_the_rest_of_the_preload() {
         block_on(async {
             let warned = |message: &str| SimulationResult {
@@ -424,7 +444,7 @@ mod tests {
                 held.address_name = Some(name.clone());
                 held.simulation.warnings = warning_rows(&warned("preload").warnings);
                 confirmation.session().state = Some(ConfirmState::preloaded(held.clone()));
-                testkit.balances.balances.lock().unwrap().values_mut().flatten().for_each(|balance| balance.available = 7_000_000u32.into());
+                testkit.set_available(&TEMPO_USDT0.id, 7_000_000);
 
                 let ConfirmState { load, transaction } = load(&confirmation).await.state.unwrap();
 
@@ -432,7 +452,7 @@ mod tests {
                 assert_eq!(held.metadata.asset_balance.available, 5_000_000u32.into());
                 assert_eq!(load.metadata.asset_balance.available, 7_000_000u32.into(), "the load reads the balance again");
                 assert_eq!(load.fee_asset, TEMPO_USDT0.clone(), "the fee names the asset that pays it");
-                assert_eq!(load.fee_assets, held.fee_assets, "the selectable fee assets come from the preload");
+                assert_eq!(load.fee_assets.first().map(|fee_asset| &fee_asset.row), Some(&load.fee_asset_row(Currency::USD)), "the picker shows the balance the load read");
                 assert_eq!(load.address_name, Some(name.clone()), "the recipient's name comes from the preload");
                 assert_eq!(load.simulation.warnings, warning_rows(&warned(shown).warnings), "only a new simulation replaces the held one");
             }

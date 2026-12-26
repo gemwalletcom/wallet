@@ -140,6 +140,17 @@ impl ConfirmTestkit {
         testkit
     }
 
+    pub fn set_available(&self, asset_id: &AssetId, available: u32) {
+        self.balances
+            .balances
+            .lock()
+            .unwrap()
+            .values_mut()
+            .flatten()
+            .filter(|balance| balance.asset_id == *asset_id)
+            .for_each(|balance| balance.available = available.into());
+    }
+
     pub fn confirmation(&self, transfer: GemTransferData, simulation: Option<SimulationResult>) -> Arc<GemConfirmation> {
         let format = GemNumberFormat { decimal_separator: ".".to_string() };
         self.service.clone().confirmation(self.wallet.clone(), transfer, simulation, format)
