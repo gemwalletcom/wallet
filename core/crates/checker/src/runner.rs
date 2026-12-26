@@ -79,18 +79,21 @@ impl Checker {
         let mut steps = Vec::new();
         for step in &check.steps {
             let started = Instant::now();
-            let result = self.run_step(step, &mut saved, history, started).await;
+            let result = self.run_step(step, &mut saved, started).await;
             let latency = started.elapsed();
-            let is_failed = result.is_err();
             let (values, failure) = match result {
-                Ok(values) => (values, None),
-                Err(failure) => (Values::new(), Some(self.report_failure(step, failure))),
+                Ok(values) => {
+                    let failure = history.check(&step.record, &values).err();
+                    (values, failure)
+                }
+                Err(failure) => (Values::new(), Some(failure)),
             };
+            let is_failed = failure.is_some();
             steps.push(StepRun {
                 name: step.name.clone(),
                 latency,
                 values,
-                failure,
+                failure: failure.map(|failure| self.report_failure(step, failure)),
             });
             if is_failed {
                 break;
@@ -112,7 +115,7 @@ impl Checker {
         text.chars().take(self.log.length).collect()
     }
 
-    async fn run_step(&self, step: &Step, saved: &mut Variables, history: &mut History, started: Instant) -> Result<Values, Failure> {
+    async fn run_step(&self, step: &Step, saved: &mut Variables, started: Instant) -> Result<Values, Failure> {
         let request = step.request(saved, &self.private_key).map_err(|error| Failure::new(FailureReason::Request, error.to_string()))?;
         let mut responses = self.client.send(request);
         let mut failure = None;
@@ -120,7 +123,6 @@ impl Checker {
             match timeout_at(started + step.timeout, responses.next()).await {
                 Ok(Some(response)) => match step.accept(&response?, started.elapsed()) {
                     Ok(accepted) => {
-                        history.check(&step.record, &accepted.values)?;
                         saved.extend(accepted.saved);
                         return Ok(accepted.values);
                     }
@@ -135,9 +137,12 @@ impl Checker {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use gem_auth::DeviceSignature;
     use gem_client::ClientError;
     use serde_json::{Value, json};
+    use tokio::time::advance;
 
     use super::*;
     use crate::testkit::{MockCheckClient, mock_response};
@@ -190,6 +195,20 @@ mod tests {
             assert_eq!((run.state(), run.attempts.len()), (state, attempts));
             assert!(client.requests.lock().unwrap().iter().all(|request| request.url().path() == "/status"));
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn test_run_check_keeps_the_value_of_a_stale_run() {
+        let check = Check::mock_with_steps(&[json!({ "url": "https://example.com/block", "record": { "block": { "path": "/block", "must": { "increase": "5m" } } } })]);
+        let checker = Checker::mock(Arc::new(MockCheckClient::new([100, 99, 99].map(|block| vec![Ok(mock_response(200, &json!({ "block": block })))]))));
+        let mut history = History::default();
+
+        assert_eq!(checker.run_check(&check, &mut history).await.state(), CheckState::Passed);
+        advance(Duration::from_secs(301)).await;
+        let run = checker.run_check(&check, &mut history).await;
+
+        assert_eq!(run.attempts[1].failure().unwrap().1.reason, FailureReason::Stale);
+        assert_eq!(run.values().collect::<Vec<_>>(), [(&"block".to_string(), &99.0)]);
     }
 
     #[tokio::test(start_paused = true)]
