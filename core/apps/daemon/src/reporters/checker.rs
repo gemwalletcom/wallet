@@ -34,6 +34,7 @@ impl CheckReporter for CheckerReporter {
                 response = failure.response,
             );
         }
+        let (error, response) = run.failure().map(|(_, failure)| (failure.message.as_str(), failure.response.as_str())).unwrap_or_default();
         info_with_fields!(
             "check completed",
             group = check.group,
@@ -43,6 +44,8 @@ impl CheckReporter for CheckerReporter {
             attempts = run.attempts.len(),
             values = run.values().map(|(name, value)| format!("{name} {}", ValueFormatter::format_f64(ValueStyle::Full, *value))).collect::<Vec<_>>().join(", "),
             duration = DurationMs(run.latency()),
+            error = error,
+            response = response,
         );
     }
 }

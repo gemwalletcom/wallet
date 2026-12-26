@@ -68,11 +68,15 @@ pub struct CheckRun {
 
 impl CheckRun {
     pub fn state(&self) -> CheckState {
-        match self.attempts.last().and_then(Attempt::failure) {
+        match self.failure() {
             Some((_, failure)) if failure.is_warning => CheckState::Warning,
             Some(_) => CheckState::Failed,
             None => CheckState::Passed,
         }
+    }
+
+    pub fn failure(&self) -> Option<(&StepRun, &Failure)> {
+        self.attempts.last().and_then(Attempt::failure)
     }
 
     pub fn latency(&self) -> Duration {
