@@ -60,6 +60,7 @@ import uniffi.gemstone.GemEarnSection
 import uniffi.gemstone.GemEmptyStateAction
 import uniffi.gemstone.GemEmptyStateText
 import uniffi.gemstone.GemErrorText
+import uniffi.gemstone.GemExploreList
 import uniffi.gemstone.GemFiatAmountError
 import uniffi.gemstone.GemFiatButtonAction
 import uniffi.gemstone.GemFiatTransactionBadge
@@ -110,11 +111,13 @@ import uniffi.gemstone.GemTransactionStateTone
 import uniffi.gemstone.GemTransactionTitle
 import uniffi.gemstone.GemTransactionsFilterSummary
 import uniffi.gemstone.GemTriggerOrder
+import uniffi.gemstone.GemValueTone
 import uniffi.gemstone.GemWalletConnectFailure
 import uniffi.gemstone.GemWalletImportKind
 import uniffi.gemstone.GemWalletSecretKind
 import uniffi.gemstone.GemWalletSubtitle
 import uniffi.gemstone.LinkType
+import uniffi.gemstone.MarketMetric
 import uniffi.gemstone.PaymentStatus
 import uniffi.gemstone.PerpetualMarginType
 import uniffi.gemstone.PortfolioChartType
@@ -209,7 +212,9 @@ fun GemLocalizedText.string(context: Context): String = when (this) {
     is GemLocalizedText.AddressType -> context.getString(addressType.stringRes())
 
     GemLocalizedText.InvalidTokenId -> context.getString(R.string.errors_token_invalid_id)
+
     GemLocalizedText.FiatNoQuotes -> context.getString(R.string.buy_no_quotes_description)
+
     GemLocalizedText.FiatRegionUnavailable -> context.getString(R.string.buy_region_unavailable_description)
 
     is GemLocalizedText.TriggerOrder -> "${context.getString(order.stringRes())}: ${price?.text() ?: EMPTY_VALUE}"
@@ -408,6 +413,7 @@ fun GemInfoDescription.string(context: Context): String = when (this) {
     GemInfoDescription.Slippage -> context.getString(R.string.info_slippage_description)
 
     GemInfoDescription.NoQuote -> context.getString(R.string.info_no_quote_description)
+
     GemInfoDescription.FiatNoQuotes -> context.getString(R.string.info_fiat_no_quotes_description)
 
     is GemInfoDescription.AssetStatus -> when (status) {
@@ -1257,6 +1263,29 @@ fun GemAssetSectionKind.titleRes(): Int? = when (this) {
 }
 
 @StringRes
+fun MarketMetric.titleRes(): Int = when (this) {
+    MarketMetric.MARKET_CAP -> R.string.asset_market_cap
+    MarketMetric.FEAR_GREED -> R.string.markets_fear_greed
+    MarketMetric.VOLUME -> R.string.markets_daily_volume
+}
+
+@StringRes
+fun GemValueTone.directionTitleRes(): Int? = when (this) {
+    GemValueTone.POSITIVE -> R.string.price_alerts_direction_increases_by
+    GemValueTone.NEGATIVE -> R.string.price_alerts_direction_decreases_by
+    GemValueTone.PLAIN, GemValueTone.NEUTRAL, GemValueTone.WARNING -> null
+}
+
+fun GemExploreList.text(context: Context): String = when (this) {
+    GemExploreList.Trending -> context.getString(R.string.markets_trending)
+    GemExploreList.Gainers -> context.getString(R.string.markets_top_gainers)
+    GemExploreList.Losers -> context.getString(R.string.markets_top_losers)
+    GemExploreList.Popular -> context.getString(R.string.assets_popular)
+    GemExploreList.MarketCap -> context.getString(R.string.asset_market_cap)
+    is GemExploreList.Named -> name
+}
+
+@StringRes
 fun GemListSectionTitle.titleRes(): Int? = when (this) {
     GemListSectionTitle.NONE -> null
     GemListSectionTitle.BALANCES -> R.string.asset_balances
@@ -1451,7 +1480,6 @@ fun GemConfirmButtonKind.label(context: Context): String = when (this) {
     GemConfirmButtonKind.RETRY -> context.getString(R.string.common_try_again)
     GemConfirmButtonKind.ACCOUNT_MISSING -> context.getString(R.string.errors_wallet_account_missing)
 }
-
 
 private fun String.bold(): String = "**$this**"
 

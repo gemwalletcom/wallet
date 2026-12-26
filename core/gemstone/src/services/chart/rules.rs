@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::ops::{Range, RangeInclusive};
 use std::time::Duration;
 
-use primitives::{Asset, AssetLink, AssetMarket, AssetPrice, BlockExplorerLink, ChartCandleStick, ChartDateValue, ChartPeriod, ChartValue, ChartValuePercentage, Currency, DateTime, PriceAlert, PriceChangeCalculator};
+use primitives::{Asset, AssetLink, AssetMarket, AssetPrice, BlockExplorerLink, ChartCandleStick, ChartDateValue, ChartPeriod, ChartValue, ChartValuePercentage, Currency, DateTime, MarketMetric, PriceAlert, PriceChangeCalculator};
 
 use super::model::{GemChartBounds, GemChartData, GemChartDateStyle, GemChartHeader, GemChartValueType};
 use super::points::reduced_points;
@@ -219,7 +219,22 @@ fn available_rows<const N: usize>(rows: [Option<GemListRow>; N]) -> Vec<GemListR
     rows.into_iter().flatten().collect()
 }
 
-fn chart_bounds(values: &[ChartDateValue], currency: Currency) -> GemChartBounds {
+pub fn metric_value_type(metric: MarketMetric) -> GemChartValueType {
+    match metric {
+        MarketMetric::MarketCap | MarketMetric::Volume => GemChartValueType::MarketValue,
+        MarketMetric::FearGreed => GemChartValueType::Index,
+    }
+}
+
+fn chart_number(value: f64, value_type: GemChartValueType, currency: &Currency) -> GemFormattedNumber {
+    match value_type {
+        GemChartValueType::Price | GemChartValueType::PriceChange => GemFormattedNumber::currency(value, currency.clone(), GemCurrencyStyle::Currency),
+        GemChartValueType::MarketValue => GemFormattedNumber::currency(value, currency.clone(), GemCurrencyStyle::Abbreviated),
+        GemChartValueType::Index => GemFormattedNumber::count(value as u64),
+    }
+}
+
+fn chart_bounds(values: &[ChartDateValue], value_type: GemChartValueType, currency: &Currency) -> GemChartBounds {
     let extreme = |better: fn(f64, f64) -> bool| {
         values
             .iter()
@@ -242,8 +257,8 @@ fn chart_bounds(values: &[ChartDateValue], currency: Currency) -> GemChartBounds
         upper_index,
         y_min: lower - padding,
         y_max: upper + padding,
-        low: GemFormattedNumber::currency(lower, currency.clone(), GemCurrencyStyle::Currency),
-        high: GemFormattedNumber::currency(upper, currency, GemCurrencyStyle::Currency),
+        low: chart_number(lower, value_type, currency),
+        high: chart_number(upper, value_type, currency),
     }
 }
 
@@ -265,7 +280,7 @@ pub fn zoomed_chart(data: GemChartData, zoom: GemChartZoom) -> GemChartData {
     let (start, end) = zoom.window(data.start, data.end).into_inner();
     let window = start..=(end + fraction_of(end - start, RIGHT_PADDING));
     let visible = &data.values[visible_range(&data.values, &window)];
-    let visible_bounds = chart_bounds(visible, data.currency.clone());
+    let visible_bounds = chart_bounds(visible, data.value_type, &data.currency);
     let points = reduced_points(&data.values, render_points(zoom));
     let points_range = visible_range(&points, &window);
     let values: Vec<ChartDateValue> = points[points_range.start.saturating_sub(1)..(points_range.end + 1).min(points.len())]
@@ -279,7 +294,7 @@ pub fn zoomed_chart(data: GemChartData, zoom: GemChartZoom) -> GemChartData {
         range if range.is_empty() => 0..values.len(),
         range => range,
     };
-    let bounds = chart_bounds(&values[values_range.clone()], data.currency.clone());
+    let bounds = chart_bounds(&values[values_range.clone()], data.value_type, &data.currency);
     GemChartData {
         bounds: GemChartBounds {
             lower_index: bounds.lower_index + values_range.start,
@@ -313,7 +328,7 @@ fn chart_data(values: Vec<ChartDateValue>, value_type: GemChartValueType, base: 
         value_type,
         base,
         shows_secondary_value,
-        bounds: chart_bounds(&values, currency.clone()),
+        bounds: chart_bounds(&values, value_type, &currency),
         currency,
         start: values.first()?.date,
         end: values.last()?.date,
@@ -324,11 +339,11 @@ fn chart_data(values: Vec<ChartDateValue>, value_type: GemChartValueType, base: 
     })
 }
 
-pub fn price_chart_data(chart: GemChart, period: ChartPeriod, currency: Currency) -> Option<GemChartData> {
+pub fn value_chart_data(chart: GemChart, value_type: GemChartValueType, period: ChartPeriod, currency: Currency) -> Option<GemChartData> {
     let base = chart.base_value;
     let current = chart.current;
     let values: Vec<ChartDateValue> = chart.values.into_iter().chain(current.as_ref().map(|current| ChartDateValue { date: current.date, value: current.value })).collect();
-    let data = chart_data(values, GemChartValueType::Price, base, false, period, currency)?;
+    let data = chart_data(values, value_type, base, false, period, currency)?;
     let header = match &current {
         Some(current) => header(&data, current.value, Some(current.change_percentage)),
         None => header(&data, data.values.last()?.value, None),
@@ -350,23 +365,24 @@ pub fn header(data: &GemChartData, value: f64, change_percentage: Option<f64>) -
 pub fn series_header(value_type: GemChartValueType, base: f64, shows_secondary_value: bool, currency: &Currency, value: f64, change_percentage: Option<f64>) -> GemChartHeader {
     let change_percentage = change_percentage.unwrap_or_else(|| PriceChangeCalculator::percentage(base, value));
     let (display_value, secondary_value) = match value_type {
-        GemChartValueType::Price => (value, None),
+        GemChartValueType::Price | GemChartValueType::MarketValue | GemChartValueType::Index => (value, None),
         GemChartValueType::PriceChange => (value - base, shows_secondary_value.then_some(value)),
     };
     let shows_change = display_value != 0.0
         && match value_type {
-            GemChartValueType::Price => true,
+            GemChartValueType::Price | GemChartValueType::MarketValue => true,
+            GemChartValueType::Index => false,
             GemChartValueType::PriceChange => secondary_value.is_some() && change_percentage != 0.0,
         };
-    let price = |value: f64| GemFormattedNumber::currency(value, currency.clone(), GemCurrencyStyle::Currency);
+    let number = |value: f64| chart_number(value, value_type, currency);
     GemChartHeader {
         value: match value_type {
-            GemChartValueType::Price => price(display_value),
+            GemChartValueType::Price | GemChartValueType::MarketValue | GemChartValueType::Index => number(display_value),
             GemChartValueType::PriceChange => GemFormattedNumber::signed_currency(display_value, currency.clone(), GemCurrencyStyle::Currency),
         },
-        secondary_value: secondary_value.map(price),
+        secondary_value: secondary_value.map(number),
         change: shows_change.then(|| match value_type {
-            GemChartValueType::Price => GemFormattedNumber::percentage(change_percentage, GemPercentageStyle::Signed),
+            GemChartValueType::Price | GemChartValueType::MarketValue | GemChartValueType::Index => GemFormattedNumber::percentage(change_percentage, GemPercentageStyle::Signed),
             GemChartValueType::PriceChange => GemFormattedNumber::percentage(change_percentage, GemPercentageStyle::Unsigned).in_parentheses().toned(),
         }),
     }
@@ -418,12 +434,15 @@ mod tests {
     #[test]
     fn test_zoomed_chart() {
         let at = DateTime::from_timestamp_millis;
-        let data = price_chart_data(GemChart::mock(ChartDateValue::mock_series(600)), ChartPeriod::Day, Currency::USD).unwrap();
+        let data = value_chart_data(GemChart::mock(ChartDateValue::mock_series(600)), GemChartValueType::Price, ChartPeriod::Day, Currency::USD).unwrap();
         let whole = zoomed_chart(data.clone(), GemChartZoom::default());
         let zoomed = zoomed_chart(data, GemChartZoom { scale: 3.0, offset: 0.25 });
         let last = zoomed.values.len() - 1;
         let gapped: Vec<ChartDateValue> = (0..300).map(|second| ChartDateValue::mock(second, 100.0)).chain((0..300).map(|second| ChartDateValue::mock(100_000 + second, 200.0))).collect();
-        let gap = zoomed_chart(price_chart_data(GemChart::mock(gapped), ChartPeriod::Day, Currency::USD).unwrap(), GemChartZoom { scale: 40.0, offset: 0.5 });
+        let gap = zoomed_chart(
+            value_chart_data(GemChart::mock(gapped), GemChartValueType::Price, ChartPeriod::Day, Currency::USD).unwrap(),
+            GemChartZoom { scale: 40.0, offset: 0.5 },
+        );
 
         assert_eq!((whole.start, whole.end), (at(0), at(610_980)), "the whole period plus room after the newest point");
         assert_eq!((zoomed.start, zoomed.end), (at(249_584), at(453_243)));
@@ -450,8 +469,8 @@ mod tests {
 
     #[test]
     fn test_price_chart_data_needs_two_points() {
-        assert_eq!(price_chart_data(GemChart::mock(vec![ChartDateValue::mock(1, 100.0)]), ChartPeriod::Day, Currency::USD), None);
-        assert_eq!(price_chart_data(GemChart::mock(vec![]), ChartPeriod::Day, Currency::USD), None);
+        assert_eq!(value_chart_data(GemChart::mock(vec![ChartDateValue::mock(1, 100.0)]), GemChartValueType::Price, ChartPeriod::Day, Currency::USD), None);
+        assert_eq!(value_chart_data(GemChart::mock(vec![]), GemChartValueType::Price, ChartPeriod::Day, Currency::USD), None);
     }
 
     #[test]
@@ -459,7 +478,7 @@ mod tests {
         for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
             let values = vec![ChartDateValue::mock(1, 100.0), ChartDateValue::mock(2, value)];
 
-            assert_eq!(price_chart_data(GemChart::mock(values.clone()), ChartPeriod::Day, Currency::USD), None);
+            assert_eq!(value_chart_data(GemChart::mock(values.clone()), GemChartValueType::Price, ChartPeriod::Day, Currency::USD), None);
             assert_eq!(change_chart_data(values, true, ChartPeriod::Day, Currency::USD), None);
         }
     }
@@ -475,7 +494,7 @@ mod tests {
             current: Some(current),
             ..GemChart::mock(vec![ChartDateValue::mock(1_000, 100.0)])
         };
-        let data = price_chart_data(chart, ChartPeriod::Day, Currency::USD).expect("data");
+        let data = value_chart_data(chart, GemChartValueType::Price, ChartPeriod::Day, Currency::USD).expect("data");
 
         assert_eq!(data.value_type, GemChartValueType::Price);
         assert_eq!(data.base, 100.0);
@@ -492,7 +511,7 @@ mod tests {
 
     #[test]
     fn test_price_chart_data_header_falls_back_to_the_last_point() {
-        let data = price_chart_data(GemChart::mock(vec![ChartDateValue::mock(1, 100.0), ChartDateValue::mock(2, 150.0)]), ChartPeriod::Day, Currency::USD).expect("data");
+        let data = value_chart_data(GemChart::mock(vec![ChartDateValue::mock(1, 100.0), ChartDateValue::mock(2, 150.0)]), GemChartValueType::Price, ChartPeriod::Day, Currency::USD).expect("data");
 
         assert_eq!(
             data.header,
@@ -545,7 +564,7 @@ mod tests {
 
     #[test]
     fn test_a_price_headline_is_plain_and_a_change_headline_carries_its_direction() {
-        let price = price_chart_data(GemChart::mock(vec![ChartDateValue::mock(1, 100.0), ChartDateValue::mock(2, 90.0)]), ChartPeriod::Day, Currency::USD).expect("data");
+        let price = value_chart_data(GemChart::mock(vec![ChartDateValue::mock(1, 100.0), ChartDateValue::mock(2, 90.0)]), GemChartValueType::Price, ChartPeriod::Day, Currency::USD).expect("data");
         let price_header = price.header.expect("header");
         assert_eq!(price_header.value.tone, GemValueTone::Plain);
         assert_eq!(price_header.change.expect("change").tone, GemValueTone::Negative);
@@ -608,18 +627,18 @@ mod tests {
     fn test_chart_bounds_pad_the_range_and_point_at_the_first_extremes() {
         let points = |values: &[f64]| values.iter().map(|value| ChartDateValue { date: DateTime::now(), value: *value }).collect::<Vec<_>>();
 
-        let bounds = chart_bounds(&points(&[100.0, 150.0, 80.0, 120.0, 80.0]), Currency::USD);
+        let bounds = chart_bounds(&points(&[100.0, 150.0, 80.0, 120.0, 80.0]), GemChartValueType::Price, &Currency::USD);
         assert_eq!((bounds.lower_index, bounds.upper_index), (2, 1));
         assert_eq!((bounds.low.value, bounds.high.value), (80.0, 150.0), "the labels name the extremes, not the padded range");
         assert!((bounds.y_min - 76.5).abs() < 1e-9 && (bounds.y_max - 153.5).abs() < 1e-9);
 
-        let flat = chart_bounds(&points(&[5.0, 5.0]), Currency::USD);
+        let flat = chart_bounds(&points(&[5.0, 5.0]), GemChartValueType::Price, &Currency::USD);
         assert!((flat.y_min - 4.95).abs() < 1e-9 && (flat.y_max - 5.05).abs() < 1e-9, "a flat line pads by one percent");
 
-        let zero = chart_bounds(&points(&[0.0, 0.0]), Currency::USD);
+        let zero = chart_bounds(&points(&[0.0, 0.0]), GemChartValueType::Price, &Currency::USD);
         assert!((zero.y_min + 0.01).abs() < 1e-9 && (zero.y_max - 0.01).abs() < 1e-9, "a flat line at zero keeps a minimum range");
 
-        let negative = chart_bounds(&points(&[-2.0, -2.0]), Currency::USD);
+        let negative = chart_bounds(&points(&[-2.0, -2.0]), GemChartValueType::Price, &Currency::USD);
         assert!((negative.y_min + 2.01).abs() < 1e-9 && (negative.y_max + 1.99).abs() < 1e-9);
     }
 
@@ -808,5 +827,34 @@ mod tests {
         assert_eq!(candle_price_decimals(0.0001234), 8);
         assert_eq!(candle_price_decimals(0.000000000001), 12);
         assert_eq!(candle_price_decimals(0.0), 2);
+    }
+
+    #[test]
+    fn test_a_market_value_is_abbreviated_and_an_index_is_a_plain_number_without_a_change() {
+        let data = |values: [f64; 2], value_type| {
+            let values = vec![ChartDateValue::mock(1, values[0]), ChartDateValue::mock(2, values[1])];
+            value_chart_data(GemChart::mock(values), value_type, ChartPeriod::Month, Currency::USD).unwrap()
+        };
+        let market = data([2_000_000_000_000.0, 3_000_000_000_000.0], metric_value_type(MarketMetric::MarketCap));
+        let index = data([32.0, 64.0], metric_value_type(MarketMetric::FearGreed));
+
+        assert_eq!(
+            market.header,
+            Some(GemChartHeader {
+                value: usd(3_000_000_000_000.0),
+                secondary_value: None,
+                change: Some(GemFormattedNumber::percentage(50.0, GemPercentageStyle::Signed)),
+            })
+        );
+        assert_eq!((market.bounds.low, market.bounds.high), (usd(2_000_000_000_000.0), usd(3_000_000_000_000.0)));
+        assert_eq!(
+            index.header,
+            Some(GemChartHeader {
+                value: GemFormattedNumber::count(64),
+                secondary_value: None,
+                change: None,
+            })
+        );
+        assert_eq!((index.bounds.low, index.bounds.high), (GemFormattedNumber::count(32), GemFormattedNumber::count(64)));
     }
 }

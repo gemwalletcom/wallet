@@ -662,6 +662,14 @@ permissions_image_photo_access_denied_description = इस ऐप को आप�
 # Markets
 
 markets_daily_volume = 24 घंटे की मात्रा
+markets_fear_greed = डर और लालच
+markets_top_gainers = सबसे ज़्यादा बढ़त
+markets_top_losers = सबसे ज़्यादा गिरावट
+markets_trending = ट्रेंडिंग
+
+# Explore
+
+explore_title = एक्सप्लोर
 
 # Search
 

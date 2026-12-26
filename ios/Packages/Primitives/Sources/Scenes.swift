@@ -175,6 +175,14 @@ public enum Scenes {
         }
     }
 
+    public struct AssetLists: Hashable, Codable {
+        public let lists: [AssetList]
+
+        public init(lists: [AssetList]) {
+            self.lists = lists
+        }
+    }
+
     public struct Rewards: Hashable, Codable {
         public let code: String?
 

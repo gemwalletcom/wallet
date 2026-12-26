@@ -223,6 +223,13 @@ fun GemValueTone.color(): Color = when (this) {
     GemValueTone.NEGATIVE -> MaterialTheme.colorScheme.error
 }
 
+@Composable
+fun GemValueTone.directionIcon(): ImageVector? = when (this) {
+    GemValueTone.POSITIVE -> AppIcons.ArrowTriangleUp
+    GemValueTone.NEGATIVE -> AppIcons.ArrowTriangleDown
+    GemValueTone.PLAIN, GemValueTone.NEUTRAL, GemValueTone.WARNING -> null
+}
+
 fun PerpetualDirection.textStyle(): ListItemTextStyle = when (this) {
     PerpetualDirection.Short -> ListItemTextStyle.Negative
     PerpetualDirection.Long -> ListItemTextStyle.Positive

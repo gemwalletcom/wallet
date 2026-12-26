@@ -44,6 +44,7 @@ pub(crate) enum CacheKey<'a> {
     JobStatus(&'a str),
 
     Markets,
+    MarketChart(&'a str, &'a str),
 
     SwapDepositIds(&'a str),
     SwapSendAddresses(&'a str),
@@ -95,6 +96,7 @@ impl CacheKey<'_> {
             Self::LastAddressStatus(chain, address) => format!("address:last_statuses:{}:{}", chain, address),
             Self::JobStatus(name) => format!("jobs:status:{}", name),
             Self::Markets => "markets:markets".to_string(),
+            Self::MarketChart(metric, period) => format!("markets:chart:{}:{}", metric, period),
             Self::SwapDepositIds(provider) => format!("swap:deposit_ids:{}", provider),
             Self::SwapSendAddresses(provider) => format!("swap:send_addresses:{}", provider),
             Self::ChartsHistory(provider) => format!("charts:history:{}", provider),
@@ -126,7 +128,7 @@ impl CacheKey<'_> {
             Self::AddressStatus(_, _) => CacheRetention::Config(CacheRetentionKey::AddressStatus),
             Self::LastAddressStatus(_, _) => CacheRetention::Config(CacheRetentionKey::LastAddressStatus),
             Self::JobStatus(_) => CacheRetention::Config(CacheRetentionKey::JobStatus),
-            Self::Markets => CacheRetention::Config(CacheRetentionKey::Markets),
+            Self::Markets | Self::MarketChart(_, _) => CacheRetention::Config(CacheRetentionKey::Markets),
             Self::SwapDepositIds(_) => CacheRetention::Config(CacheRetentionKey::SwapDepositIds),
             Self::SwapSendAddresses(_) => CacheRetention::Config(CacheRetentionKey::SwapSendAddresses),
             Self::ChartsHistory(_) => CacheRetention::Config(CacheRetentionKey::ChartsHistory),

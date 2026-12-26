@@ -78,12 +78,15 @@ impl GemSearchService {
         Ok(assets)
     }
 
-    async fn save_assets(&self, wallet: &Wallet, assets: &[AssetBasic], key: &str) -> Result<(), GemServiceError> {
-        let asset_ids = rules::asset_ids(assets);
+    pub(crate) async fn add_assets(&self, wallet: &Wallet, assets: &[AssetBasic]) -> Result<(), GemServiceError> {
         self.assets.save_assets(assets.to_vec()).await?;
         self.price.update_prices(assets_rules::asset_prices(assets)).await?;
-        self.balance.add_missing_balances(wallet.id.clone(), asset_ids.clone()).await?;
-        self.store.set_assets(key.to_string(), asset_ids).await
+        self.balance.add_missing_balances(wallet.id.clone(), rules::asset_ids(assets)).await
+    }
+
+    async fn save_assets(&self, wallet: &Wallet, assets: &[AssetBasic], key: &str) -> Result<(), GemServiceError> {
+        self.add_assets(wallet, assets).await?;
+        self.store.set_assets(key.to_string(), rules::asset_ids(assets)).await
     }
 
     async fn save_perpetuals(&self, perpetuals: &[PerpetualSearchData], key: &str) -> Result<(), GemServiceError> {

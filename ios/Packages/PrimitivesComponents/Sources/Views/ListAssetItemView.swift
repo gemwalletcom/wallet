@@ -32,7 +32,7 @@ public struct ListAssetItemView: View {
     public var body: some View {
         ListItemFlexibleView(
             left: { AssetImageView(assetImage: AssetImage(icon: row.icon)) },
-            primary: { primaryContent },
+            primary: { AssetItemTextView(row: row) },
             secondary: { secondaryContent },
         )
         .onChange(of: toggleValue) { _, newValue in
@@ -44,35 +44,6 @@ public struct ListAssetItemView: View {
 // MARK: - Components
 
 extension ListAssetItemView {
-    private var primaryContent: some View {
-        VStack(alignment: .leading, spacing: .tiny) {
-            HStack(spacing: .tiny) {
-                Text(row.title)
-                    .textStyle(TextStyle(font: .body, color: .primary, fontWeight: .semibold))
-                    .lineLimit(1)
-                if let titleExtra = row.titleExtra {
-                    Text(titleExtra)
-                        .textStyle(.calloutSecondary)
-                }
-            }
-            subtitleView
-        }
-    }
-
-    @ViewBuilder
-    private var subtitleView: some View {
-        let texts = [row.subtitle, row.subtitleExtra].compactMap(\.self)
-        if texts.isNotEmpty {
-            HStack(spacing: .extraSmall) {
-                ForEach(Array(texts.enumerated()), id: \.offset) { _, text in
-                    Text(text.text.text)
-                        .textStyle(TextStyle(font: .footnote, color: text.tone.color))
-                }
-            }
-            .numericTransition(for: texts.map(\.text.text))
-        }
-    }
-
     @ViewBuilder
     private var secondaryContent: some View {
         switch row.trailing {

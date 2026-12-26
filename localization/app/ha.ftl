@@ -662,6 +662,14 @@ permissions_image_photo_access_denied_description = Wannan app ɗin bashi da izi
 # Markets
 
 markets_daily_volume = 24h girma
+markets_fear_greed = Tsoro da Kwaɗayi
+markets_top_gainers = Mafi Hauhawa
+markets_top_losers = Mafi Faɗuwa
+markets_trending = Masu Tasowa
+
+# Explore
+
+explore_title = Bincika
 
 # Search
 

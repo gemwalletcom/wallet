@@ -1,7 +1,7 @@
-use primitives::{Asset, AssetLink, AssetMarket, AssetPrice, ChartCandleStick, ChartPeriod, Currency, Price, PriceAlert};
+use primitives::{Asset, AssetLink, AssetMarket, AssetPrice, ChartCandleStick, ChartPeriod, Currency, MarketMetric, Price, PriceAlert};
 
 use super::GemChart;
-use super::model::{GemChartData, GemChartStyle};
+use super::model::{GemChartData, GemChartStyle, GemChartValueType};
 use super::rules;
 use super::zoom::GemChartZoom;
 use crate::models::list::GemGroup;
@@ -71,6 +71,7 @@ pub enum GemChartRate {
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemChartSession {
+    pub metric: Option<MarketMetric>,
     pub period: ChartPeriod,
     pub currency: Currency,
     pub rate: GemChartRate,
@@ -89,6 +90,7 @@ pub struct GemChartSession {
 impl GemChartSession {
     pub fn new(period: ChartPeriod, currency: Currency) -> Self {
         Self {
+            metric: None,
             period,
             currency,
             rate: GemChartRate::Pending,
@@ -109,6 +111,10 @@ impl GemChartSession {
         Self { style, ..self }
     }
 
+    pub fn with_metric(self, metric: MarketMetric) -> Self {
+        Self { metric: Some(metric), ..self }
+    }
+
     pub fn rate(&self) -> Option<f64> {
         match self.rate {
             GemChartRate::Known { rate } => Some(rate),
@@ -124,7 +130,7 @@ impl GemChartSession {
             return self.candles_phase(price, utc_offset_seconds);
         }
         match (&self.chart, &self.error) {
-            (Some(chart), _) => match rules::price_chart_data(rules::chart_with_price(chart.clone(), price, self.period), self.period, self.currency.clone()) {
+            (Some(chart), _) => match rules::value_chart_data(rules::chart_with_price(chart.clone(), price, self.period), self.value_type(), self.period, self.currency.clone()) {
                 Some(data) => GemChartPhase::Data { data: rules::zoomed_chart(data, self.zoom) },
                 None => GemChartPhase::NoData,
             },
@@ -151,6 +157,10 @@ impl GemChartSession {
             ..self.clone()
         }
         .with_candle_period()
+    }
+
+    fn value_type(&self) -> GemChartValueType {
+        self.metric.map_or(GemChartValueType::Price, rules::metric_value_type)
     }
 
     fn shows_candles(&self) -> bool {
@@ -228,6 +238,9 @@ impl GemChartSession {
 #[uniffi::export]
 impl GemChartSession {
     pub fn periods(&self) -> Vec<ChartPeriod> {
+        if let Some(metric) = self.metric {
+            return metric.chart_periods();
+        }
         rules::CHART_PERIODS.into_iter().filter(|period| !self.shows_candles() || rules::has_candle_period(*period)).collect()
     }
 
@@ -236,6 +249,7 @@ impl GemChartSession {
             return self.clone();
         }
         Self {
+            metric: self.metric,
             rate: self.rate.clone(),
             style: self.style,
             has_candles: self.has_candles,
@@ -248,6 +262,7 @@ impl GemChartSession {
             return self.clone();
         }
         Self {
+            metric: self.metric,
             style: self.style,
             has_candles: self.has_candles,
             ..Self::new(self.period, currency)
@@ -259,7 +274,7 @@ impl GemChartSession {
     }
 
     pub fn request(&self) -> Option<GemChartRequest> {
-        if self.rate == GemChartRate::Pending {
+        if self.metric.is_none() && self.rate == GemChartRate::Pending {
             return Some(GemChartRequest::Rate { currency: self.currency.clone() });
         }
         if self.is_loading || self.is_refreshing {
@@ -767,5 +782,22 @@ mod tests {
 
         assert_eq!(shown.on_zoom(100.0, 1.0).zoom.scale, 5.0);
         assert_eq!(shown.on_zoom(100.0, 1.0).on_select_style(GemChartStyle::Line).zoom, GemChartZoom::default());
+    }
+
+    #[test]
+    fn test_a_market_chart_offers_its_metric_periods_and_keeps_the_metric() {
+        let session = GemChartSession::new(ChartPeriod::Month, Currency::USD).with_metric(MarketMetric::FearGreed);
+        let changed = session.on_select_period(ChartPeriod::Year).on_currency(Currency::EUR);
+
+        assert_eq!(session.periods(), vec![ChartPeriod::Week, ChartPeriod::Month, ChartPeriod::Year]);
+        assert_eq!(changed.metric, Some(MarketMetric::FearGreed));
+        assert_eq!(
+            changed.request(),
+            Some(GemChartRequest::Chart {
+                period: ChartPeriod::Year,
+                currency: Currency::EUR
+            }),
+            "its chart carries its own rate, so there is no rate to ask for first"
+        );
     }
 }

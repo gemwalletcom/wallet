@@ -8,6 +8,8 @@ final class NavigationStateManager: Sendable {
     @MainActor
     var wallet = NavigationPathState()
     @MainActor
+    var explore = NavigationPathState()
+    @MainActor
     var activity = NavigationPathState()
     @MainActor
     var settings = NavigationPathState()
@@ -39,16 +41,27 @@ extension NavigationStateManager {
         previousSelectedTab = selectedTab
     }
 
+    var assetTab: TabItem {
+        switch selectedTab {
+        case .wallet, .explore, .activity: selectedTab
+        case .settings: .wallet
+        }
+    }
+
+    func path(for tab: TabItem) -> NavigationPathState {
+        switch tab {
+        case .wallet: wallet
+        case .explore: explore
+        case .activity: activity
+        case .settings: settings
+        }
+    }
+
     func backToRoot(tab: TabItem) {
         if wallet.isEmpty {
             isPresentingWalletSearch = false
         }
-
-        switch tab {
-        case .wallet: wallet.reset()
-        case .activity: activity.reset()
-        case .settings: settings.reset()
-        }
+        path(for: tab).reset()
     }
 
     func reset() {
@@ -61,15 +74,18 @@ extension NavigationStateManager {
         pendingWalletPath = []
     }
 
-    func appendWallet(_ scene: any Hashable & Codable) {
-        wallet.append(scene)
-        selectedTab = .wallet
-        previousSelectedTab = .wallet
+    func append(_ scene: any Hashable & Codable, to tab: TabItem) {
+        path(for: tab).append(scene)
+        show(tab: tab)
     }
 
-    func openWallet(path: [any Hashable & Codable]) {
-        wallet.setPath(path)
-        selectedTab = .wallet
-        previousSelectedTab = .wallet
+    func open(path: [any Hashable & Codable], in tab: TabItem) {
+        self.path(for: tab).setPath(path)
+        show(tab: tab)
+    }
+
+    private func show(tab: TabItem) {
+        selectedTab = tab
+        previousSelectedTab = tab
     }
 }

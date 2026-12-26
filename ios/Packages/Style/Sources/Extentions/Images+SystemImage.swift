@@ -11,6 +11,8 @@ public extension Images {
         public static let paste = Image(systemName: SystemImage.paste)
         public static let copy = Image(systemName: SystemImage.copy)
         public static let arrowSwap = Image(systemName: SystemImage.arrowSwap)
+        public static let arrowTriangleUp = Image(systemName: SystemImage.arrowTriangleUp)
+        public static let arrowTriangleDown = Image(systemName: SystemImage.arrowTriangleDown)
         public static let paperplane = Image(systemName: SystemImage.paperplane)
         public static let chevronDown = Image(systemName: SystemImage.chevronDown)
         public static let chevronRight = Image(systemName: SystemImage.chevronRight)

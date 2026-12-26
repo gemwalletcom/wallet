@@ -6,6 +6,8 @@ use primitives::{ChartDateValue, Currency, DateTime};
 pub enum GemChartValueType {
     Price,
     PriceChange,
+    MarketValue,
+    Index,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]

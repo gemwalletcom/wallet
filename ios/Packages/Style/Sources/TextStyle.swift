@@ -37,6 +37,7 @@ public extension TextStyle {
     static let headline = TextStyle(font: .headline, color: Colors.black)
     static let subHeadline = TextStyle(font: .subheadline, color: Colors.secondaryText)
     static let body = TextStyle(font: .body, color: Colors.black)
+    static let bodySemibold = TextStyle(font: .body, color: .primary, fontWeight: .semibold)
     static let bodySecondary = TextStyle(font: .body, color: Colors.secondaryText)
     static let callout = TextStyle(font: .callout, color: Colors.black)
     static let calloutSecondary = TextStyle(font: .callout, color: Colors.secondaryText)

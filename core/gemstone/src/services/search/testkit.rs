@@ -42,6 +42,7 @@ pub struct SearchTestkit {
     pub provider: Arc<TestAlienProvider>,
     pub wallet: Wallet,
     pub asset_store: Arc<MemoryAssetStore>,
+    pub price: Arc<GemPriceService>,
     pub prices: Arc<MemoryPriceStore>,
     pub balances: Arc<MemoryBalanceStore>,
     pub perpetual_store: Arc<MemoryPerpetualStore>,
@@ -60,12 +61,13 @@ impl SearchTestkit {
     fn with_provider(provider: TestAlienProvider) -> Self {
         let perpetuals = PerpetualTestkit::with_provider(provider);
         let prices = Arc::new(MemoryPriceStore::default());
+        let price = Arc::new(GemPriceService::mock(prices.clone()));
         let store = Arc::new(MemorySearchStore::default());
         let service = GemSearchService::new(
             Arc::new(GemApiClient::new(perpetuals.provider.clone())),
             Arc::new(GemAssetsService::mock_with_price_store(perpetuals.provider.clone(), perpetuals.asset_store.clone(), prices.clone())),
             perpetuals.balance.clone(),
-            Arc::new(GemPriceService::mock(prices.clone())),
+            price.clone(),
             Arc::new(perpetuals.service),
             store.clone(),
         );
@@ -74,6 +76,7 @@ impl SearchTestkit {
             provider: perpetuals.provider,
             wallet: Wallet::mock(),
             asset_store: perpetuals.asset_store,
+            price,
             prices,
             balances: perpetuals.balances,
             perpetual_store: perpetuals.store,

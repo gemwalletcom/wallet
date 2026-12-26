@@ -62,12 +62,7 @@ struct WalletNavigationView: View {
                     }
                     .accessibilityIdentifier("scan")
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: onSelectSearch) {
-                        model.searchImage
-                    }
-                    .accessibilityIdentifier("search")
-                }
+                ToolbarSearchItem(action: onSelectSearch)
             }
         }
         .scanReceiveSheet(isPresented: $model.isPresentingScanner, action: onScan)

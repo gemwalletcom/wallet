@@ -228,6 +228,7 @@ dependencies {
     implementation(project(":features:wallet:viewmodels"))
     implementation(project(":features:perpetuals:presents"))
     implementation(project(":features:rewards:presents"))
+    implementation(project(":features:explore:presents"))
 
     implementation(libs.ktx.core)
     implementation(libs.androidx.core.splashscreen)

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +46,6 @@ import uniffi.gemstone.GemAssetItemRow
 import uniffi.gemstone.GemAssetItemTrailing
 import uniffi.gemstone.GemFormattedNumber
 import uniffi.gemstone.GemRowText
-import uniffi.gemstone.GemValueTone
 
 @Composable
 private fun assetListItemContentPadding(): Dp = adaptivePadding(default = paddingMiddle, compact = space6)
@@ -62,7 +62,6 @@ fun AssetListItem(asset: AssetInfoDataAggregate, listPosition: ListPosition, mod
 
 @Composable
 fun AssetListItem(row: GemAssetItemRow, listPosition: ListPosition, modifier: Modifier = Modifier, hideBalance: Boolean = false, onAction: ((AssetItemAction) -> Unit)? = null, accessory: (@Composable () -> Unit)? = null) {
-    val context = LocalContext.current
     val hidden = hideBalance && row.masksBalance
     val trailing: (@Composable () -> Unit)? = when (val value = row.trailing) {
         is GemAssetItemTrailing.Value -> getBalanceInfo(value.value, value.extra, hidden)
@@ -93,8 +92,8 @@ fun AssetListItem(row: GemAssetItemRow, listPosition: ListPosition, modifier: Mo
         contentPadding = assetListItemContentPadding(),
         titleSubtitleSpacing = space0,
         leading = @Composable { AssetIcon(row.icon) },
-        title = @Composable { ListItemTitleText(row.title, { Badge(text = row.titleExtra) }) },
-        subtitle = row.subtitle?.let { subtitle -> { AssetItemSupport(subtitle.string(context), subtitle.tone, row.subtitleExtra?.let { it.string(context) to it.tone }) } },
+        title = @Composable { AssetItemTitle(row) },
+        subtitle = row.subtitle?.let { { AssetItemSubtitle(row) } },
         trailing = if (trailing == null && accessory == null) {
             null
         } else {
@@ -107,24 +106,33 @@ fun AssetListItem(row: GemAssetItemRow, listPosition: ListPosition, modifier: Mo
 }
 
 @Composable
-private fun AssetItemSupport(text: String, tone: GemValueTone, extra: Pair<String, GemValueTone>?) {
+fun AssetItemTitle(row: GemAssetItemRow, autoSize: TextAutoSize? = null) {
+    ListItemTitleText(text = row.title, titleBadge = { Badge(text = row.titleExtra) }, autoSize = autoSize)
+}
+
+@Composable
+fun AssetItemSubtitle(row: GemAssetItemRow, autoSize: TextAutoSize? = null) {
+    val context = LocalContext.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(paddingHalfSmall),
     ) {
-        NumericText(
-            modifier = Modifier.weight(1f, false),
-            text = text,
-            maxLines = 1,
-            overflow = TextOverflow.MiddleEllipsis,
-            color = tone.color(),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        extra?.let { (extraText, extraTone) ->
+        row.subtitle?.let { subtitle ->
             NumericText(
-                text = extraText,
+                modifier = Modifier.weight(1f, false),
+                text = subtitle.string(context),
                 maxLines = 1,
-                color = extraTone.color(),
+                overflow = TextOverflow.MiddleEllipsis,
+                color = subtitle.tone.color(),
+                style = MaterialTheme.typography.bodyMedium,
+                autoSize = autoSize,
+            )
+        }
+        row.subtitleExtra?.let { extra ->
+            NumericText(
+                text = extra.string(context),
+                maxLines = 1,
+                color = extra.tone.color(),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }

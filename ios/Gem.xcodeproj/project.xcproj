@@ -63,6 +63,7 @@
         { "path": "QRScanner" },
         { "path": "Settings" },
         { "path": "Perpetuals" },
+        { "path": "Explore" },
       ],
     }, {
       "kind": "group",
@@ -131,6 +132,13 @@
               ],
             }, {
               "kind": "group",
+              "path": "Explore",
+              "children": [
+                { "path": "ExploreNavigationStack.swift", "target-membership": [ "Gem/compile-sources" ] },
+                { "path": "ExploreNavigationView.swift", "target-membership": [ "Gem/compile-sources" ] },
+              ],
+            }, {
+              "kind": "group",
               "path": "Wallets",
               "children": [
                 { "path": "WalletsNavigationStack.swift", "target-membership": [ "Gem/compile-sources" ] },
@@ -176,6 +184,7 @@
               ],
             },
             { "path": "NavigationStateManager.swift", "target-membership": [ "Gem/compile-sources" ] },
+            { "path": "TabNavigationStack.swift", "target-membership": [ "Gem/compile-sources" ] },
             { "path": "NavigationRouter.swift", "target-membership": [ "Gem/compile-sources" ] },
             { "path": "NavigationSheetType.swift", "target-membership": [ "Gem/compile-sources" ] },
             { "path": "NavigationPresenter.swift", "target-membership": [ "Gem/compile-sources" ] },
@@ -212,6 +221,7 @@
             { "path": "ViewModelFactory+Perpetuals.swift", "target-membership": [ "Gem/compile-sources" ] },
             { "path": "ViewModelFactory+Collectibles.swift", "target-membership": [ "Gem/compile-sources" ] },
             { "path": "ViewModelFactory+Activity.swift", "target-membership": [ "Gem/compile-sources" ] },
+            { "path": "ViewModelFactory+Explore.swift", "target-membership": [ "Gem/compile-sources" ] },
           ],
         }, {
           "kind": "group",
@@ -312,6 +322,9 @@
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "product-name": "Contacts",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "Explore",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "product-name": "FiatConnect",

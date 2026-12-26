@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use prices::{AssetPriceMapping, PriceAlertNotification, PriceAlertRules, PriceProviderAssetMetadata};
 use primitives::currency::Currency;
 use primitives::{AssetId, AssetPriceInfo, ChartPeriod, ChartTimeframe, DateTime, FiatRate, FiatRateProvider, PriceAlert, PriceAlertNotificationType, PriceAlerts, PriceData, PriceId, PriceProvider, PriceProviderConfig};
-use storage::{AssetFilter, ChartPoint, ChartResult, DatabaseError, PriceAsset, PriceFilter};
+use storage::{AssetFilter, ChartPoint, ChartResult, DatabaseError, PriceAsset, PriceFilter, Tag};
 
 use crate::prices::repository::{ChartData, PortfolioPrice, Repository};
 
@@ -112,6 +112,10 @@ impl Repository for MemoryPricesRepository {
 
     async fn get_tag_asset_ids(&self, tags: Vec<String>) -> Result<Vec<Vec<AssetId>>, DatabaseError> {
         Ok(tags.iter().map(|_| vec![]).collect())
+    }
+
+    async fn get_tag_assets(&self, _tag_ids: Vec<String>) -> Result<Vec<(Tag, Vec<AssetId>)>, DatabaseError> {
+        Ok(vec![])
     }
 
     async fn set_tag_asset_ids(&self, _tag: String, asset_ids: Vec<AssetId>) -> Result<usize, DatabaseError> {

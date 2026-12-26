@@ -77,7 +77,7 @@ private extension BannerView {
             VStack(spacing: .small) {
                 if let title = content.title?.text {
                     Text(title)
-                        .textStyle(TextStyle(font: .body, color: .primary, fontWeight: .semibold))
+                        .textStyle(.bodySemibold)
                 }
 
                 if let subtitle = content.description?.text {

@@ -47,6 +47,12 @@ struct MainTabView: View {
                 }
                 .tag(TabItem.wallet)
 
+            ExploreNavigationStack(wallet: wallet)
+                .tabItem {
+                    tabItem(Localized.Explore.title, Images.Tabs.explore, id: "exploreTab")
+                }
+                .tag(TabItem.explore)
+
             ActivityNavigationStack(wallet: wallet)
                 .tabItem {
                     tabItem(Localized.Activity.title, Images.Tabs.activity, id: "activitiesTab")

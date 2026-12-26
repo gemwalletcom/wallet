@@ -486,6 +486,18 @@ fun com.wallet.core.primitives.LatencyType.toGem(): uniffi.gemstone.LatencyType 
     com.wallet.core.primitives.LatencyType.Slow -> uniffi.gemstone.LatencyType.SLOW
 }
 
+fun uniffi.gemstone.MarketMetric.toPrimitives(): com.wallet.core.primitives.MarketMetric = when (this) {
+    uniffi.gemstone.MarketMetric.MARKET_CAP -> com.wallet.core.primitives.MarketMetric.MarketCap
+    uniffi.gemstone.MarketMetric.VOLUME -> com.wallet.core.primitives.MarketMetric.Volume
+    uniffi.gemstone.MarketMetric.FEAR_GREED -> com.wallet.core.primitives.MarketMetric.FearGreed
+}
+
+fun com.wallet.core.primitives.MarketMetric.toGem(): uniffi.gemstone.MarketMetric = when (this) {
+    com.wallet.core.primitives.MarketMetric.MarketCap -> uniffi.gemstone.MarketMetric.MARKET_CAP
+    com.wallet.core.primitives.MarketMetric.Volume -> uniffi.gemstone.MarketMetric.VOLUME
+    com.wallet.core.primitives.MarketMetric.FearGreed -> uniffi.gemstone.MarketMetric.FEAR_GREED
+}
+
 fun uniffi.gemstone.NftAttributeType.toPrimitives(): com.wallet.core.primitives.NFTAttributeType = when (this) {
     uniffi.gemstone.NftAttributeType.STRING -> com.wallet.core.primitives.NFTAttributeType.String
     uniffi.gemstone.NftAttributeType.TIMESTAMP -> com.wallet.core.primitives.NFTAttributeType.Timestamp

@@ -36,6 +36,7 @@ import com.gemwallet.android.ui.navigation.routes.AddContactRoute
 import com.gemwallet.android.ui.navigation.routes.AddToContactRoute
 import com.gemwallet.android.ui.navigation.routes.AddressDetailsRoute
 import com.gemwallet.android.ui.navigation.routes.AmountRoute
+import com.gemwallet.android.ui.navigation.routes.AssetListsRoute
 import com.gemwallet.android.ui.navigation.routes.AssetPriceAlertsRoute
 import com.gemwallet.android.ui.navigation.routes.AssetRoute
 import com.gemwallet.android.ui.navigation.routes.AssetsResultsRoute
@@ -99,6 +100,7 @@ import com.gemwallet.android.ui.navigation.routes.WalletRoute
 import com.gemwallet.android.ui.navigation.routes.WalletSearchRoute
 import com.gemwallet.android.ui.navigation.routes.WalletsRoute
 import com.wallet.core.primitives.AssetId
+import com.wallet.core.primitives.AssetList
 import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.ChainAddress
 import com.wallet.core.primitives.FiatQuoteType
@@ -235,7 +237,8 @@ class WalletNavigator(
     fun openAssetsManage(chain: Chain? = null) = push(AssetsManageRoute(chain))
     fun openAssetsSearch() = push(WalletSearchRoute)
     fun openAssetsResults(query: String) = push(AssetsResultsRoute(query, WalletSearchTag.All))
-    fun openAssetsResultsList(listId: String, title: String) = push(AssetsResultsRoute(query = "", scope = WalletSearchTag.List(listId), title = title))
+    fun openAssetsResultsList(scope: WalletSearchTag, title: String) = push(AssetsResultsRoute(query = "", scope = scope, title = title))
+    fun openAssetLists(lists: List<AssetList>) = push(AssetListsRoute(lists))
     fun openCreateWalletSecurityReminder() = push(CreateWalletSecurityReminderRoute)
     fun openCreateWallet() = push(CreateWalletRoute)
     fun openImportWallet() = push(ImportWalletTypeRoute)

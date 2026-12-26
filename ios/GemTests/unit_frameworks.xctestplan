@@ -163,6 +163,13 @@
     },
     {
       "target": {
+        "containerPath": "container:Features/Explore",
+        "identifier": "ExploreTests",
+        "name": "ExploreTests"
+      }
+    },
+    {
+      "target": {
         "containerPath": "container:Features/Settings",
         "identifier": "SettingsTests",
         "name": "SettingsTests"

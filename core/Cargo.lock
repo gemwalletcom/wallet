@@ -1037,6 +1037,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
+ "serde_serializers",
  "tokio",
 ]
 
@@ -4672,6 +4673,7 @@ dependencies = [
  "chain_providers",
  "chain_traits",
  "coingecko",
+ "coinmarketcap",
  "config_keys",
  "defi",
  "fiat",
