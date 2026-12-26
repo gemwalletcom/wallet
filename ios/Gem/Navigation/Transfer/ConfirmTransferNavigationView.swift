@@ -18,10 +18,12 @@ struct ConfirmTransferNavigationView: View {
 
     @State var model: ConfirmTransferSceneViewModel
     let onDismiss: VoidAction
+    var onSendingChange: ((Bool) -> Void)?
 
     var body: some View {
         ConfirmTransferScene(model: model)
             .onChange(of: model.isCompleted) { onDismiss?() }
+            .onChange(of: model.isSending) { onSendingChange?($1) }
             .sheet(item: $model.isPresentingSheet) {
                 switch $0 {
                 case let .info(sheet):

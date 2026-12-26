@@ -13,6 +13,8 @@ struct WalletConnectorNavigationStack: View {
     private let type: WalletConnectorSheetType
     private let presenter: WalletConnectorPresenter
 
+    @State private var isSending = false
+
     init(
         type: WalletConnectorSheetType,
         presenter: WalletConnectorPresenter,
@@ -38,6 +40,7 @@ struct WalletConnectorNavigationStack: View {
                             },
                         ),
                         onDismiss: { presenter.complete(type: type) },
+                        onSendingChange: { isSending = $0 },
                     )
                 case let .signMessage(data):
                     SignMessageNavigationView(
@@ -68,7 +71,7 @@ struct WalletConnectorNavigationStack: View {
             .interactiveDismissDisabled(true)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarDismissItem { presenter.cancelSheet(type: type) }
+                ToolbarDismissItem(isEnabled: !isSending) { presenter.cancelSheet(type: type) }
             }
         }
     }

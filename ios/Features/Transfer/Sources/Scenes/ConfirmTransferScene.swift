@@ -36,7 +36,7 @@ public struct ConfirmTransferScene: View {
         }
         .navigationTitle(model.title)
         .navigationBarTitleDisplayMode(.inline)
-        .activityIndicator(isLoading: model.snapshot.isSending, message: model.progressMessage)
+        .activityIndicator(isLoading: model.isSending, message: model.progressMessage)
         .alertSheet($model.isPresentingAlertMessage)
     }
 }

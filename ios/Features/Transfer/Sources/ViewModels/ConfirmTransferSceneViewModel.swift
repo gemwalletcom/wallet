@@ -72,6 +72,8 @@ public final class ConfirmTransferSceneViewModel {
 
     var transfer: GemTransferData { snapshot.transfer }
 
+    public var isSending: Bool { snapshot.isSending }
+
     public var details: GemConfirmDetails? {
         viewState.sections.lazy.compactMap(\.details).first
     }
