@@ -10,6 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gemwallet.android.application.wallet_connect.ActiveWalletConnectRequest
 import com.gemwallet.android.application.wallet_connect.WalletConnectUserRequest
 import com.gemwallet.android.features.transfer.presents.confirm.ConfirmTransferScreen
+import com.gemwallet.android.features.transfer.viewmodels.confirm.ConfirmTransferViewModel
 import com.gemwallet.android.features.transfer.viewmodels.confirm.models.GetAssetAction
 import com.gemwallet.android.features.wallet_connector.presents.AuthRequestScreen
 import com.gemwallet.android.features.wallet_connector.presents.ConnectionProposalScreen
@@ -84,15 +85,18 @@ private fun SessionRequestContent(
             onError = onError,
         )
 
-        is WalletConnectorRequestUIState.Transaction -> ConfirmTransferScreen(
-            input = state.input,
-            simulationResult = state.simulation,
-            finishAction = FinishConfirmAction(viewModel::onResult),
-            onGetAsset = onGetAsset,
-            onOpenAddress = onOpenAddress,
-            cancelAction = CancelAction(viewModel::onReject),
-            handleSystemBack = true,
-            viewModel = hiltViewModel(key = state.reviewId),
-        )
+        is WalletConnectorRequestUIState.Transaction -> {
+            val confirmViewModel: ConfirmTransferViewModel = hiltViewModel(key = state.reviewId)
+            ConfirmTransferScreen(
+                input = state.input,
+                simulationResult = state.simulation,
+                finishAction = FinishConfirmAction(viewModel::onResult),
+                onGetAsset = onGetAsset,
+                onOpenAddress = onOpenAddress,
+                cancelAction = CancelAction { confirmViewModel.onReject(viewModel::onReject) },
+                handleSystemBack = true,
+                viewModel = confirmViewModel,
+            )
+        }
     }
 }

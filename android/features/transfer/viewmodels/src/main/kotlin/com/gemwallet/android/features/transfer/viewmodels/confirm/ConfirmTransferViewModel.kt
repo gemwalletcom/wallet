@@ -240,6 +240,13 @@ class ConfirmTransferViewModel @Inject constructor(
         }
     }
 
+    fun onReject(reject: () -> Unit) {
+        if (_snapshot.value?.isSending == true || _sentTransactionHash.value != null) {
+            return
+        }
+        reject()
+    }
+
     fun dismissExecuteError() {
         executeError.value = null
     }

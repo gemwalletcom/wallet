@@ -299,6 +299,36 @@ class ConfirmTransferViewModelTest {
     }
 
     @Test
+    fun aRequestIsNotRejectedWhileItsTransactionIsSending() = runTest(dispatcher) {
+        val broadcast = CompletableDeferred<GemSubmitOutcome>()
+        confirm.confirmation.send = { broadcast.await() }
+        val viewModel = confirm.viewModel()
+        viewModel.confirm(1u) { _, onSuccess -> onSuccess() }
+        advanceUntilIdle()
+
+        viewModel.onReject { fail("a payment that is sending is not refused") }
+
+        broadcast.complete(GemSubmitOutcome.Done(GemSubmitResult(transactionId = "0xhash", message = null)))
+        advanceUntilIdle()
+
+        viewModel.onReject { fail("a sent payment is not refused before its dapp is answered") }
+    }
+
+    @Test
+    fun aRequestIsRejectedBeforeItsTransactionIsSentAndAfterItFails() = runTest(dispatcher) {
+        confirm.confirmation.send = { GemSubmitOutcome.Failed(GemConfirmException.Broadcast("rejected")) }
+        val viewModel = confirm.viewModel()
+        var rejections = 0
+
+        viewModel.onReject { rejections++ }
+        viewModel.confirm(1u) { _, onSuccess -> onSuccess() }
+        advanceUntilIdle()
+        viewModel.onReject { rejections++ }
+
+        assertEquals(2, rejections)
+    }
+
+    @Test
     fun aCancelledSignerShowsNoError() = runTest(dispatcher) {
         confirm.confirmation.send = { GemSubmitOutcome.Cancelled }
         val viewModel = confirm.viewModel()
