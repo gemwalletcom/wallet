@@ -18,6 +18,27 @@ flowchart LR
 5. The user confirms with the device's authentication; the transaction is sent and the app returns to where Send started.
 6. The transaction appears at once as Pending in Activity and on the asset, and its balance updates when the network confirms it.
 
+Confirm is always in one of these states, for a send and for everything else confirmed on this screen:
+
+```mermaid
+stateDiagram-v2
+    state "Load failed" as Failed
+    state "Ready to confirm" as Ready
+    state "Prompt open" as Prompt
+    [*] --> Loading: Confirm opens
+    Loading --> Ready: loaded
+    Loading --> Failed: could not load
+    Failed --> Loading: Try Again or pulled down
+    Ready --> Loading: refreshed, or a new fee or asset
+    Ready --> Prompt: Confirm tapped on a protected wallet
+    Ready --> Sending: Confirm tapped on any other wallet
+    Prompt --> Sending: owner confirmed
+    Prompt --> Ready: cancelled or phone locked
+    Sending --> Ready: send failed
+    Sending --> Sent: accepted, even in part
+    Sent --> [*]
+```
+
 | When | Expected | Why |
 |---|---|---|
 | A typed name is registered for the network | it resolves to that address while typing | |
