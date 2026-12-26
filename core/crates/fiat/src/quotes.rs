@@ -104,6 +104,7 @@ fn quote_value(asset: &Asset, crypto_amount: f64) -> Result<BigUint, Box<dyn Err
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
+    use std::net::TcpListener;
 
     use gem_reqwest::ReqwestClient;
     use primitives::{Chain, FiatAssetSymbol, FiatProviderName, fiat_assets::FiatAssetLimits};
@@ -155,7 +156,8 @@ mod tests {
     #[tokio::test]
     async fn test_get_provider_quote_timeout() {
         let mapping = FiatMapping::mock();
-        let client = ReqwestClient::new("http://localhost".to_string(), gem_reqwest::reqwest_client());
+        let silent_server = TcpListener::bind("127.0.0.1:0").unwrap();
+        let client = ReqwestClient::new(format!("http://{}", silent_server.local_addr().unwrap()), gem_reqwest::reqwest_client());
         let provider = FlashnetClient::new(client, String::new(), String::new(), String::new());
         let error = get_provider_quote(&provider, &FiatQuoteRequest::mock(), &mapping.asset, &mapping, &[], Duration::ZERO).await.unwrap_err();
 
