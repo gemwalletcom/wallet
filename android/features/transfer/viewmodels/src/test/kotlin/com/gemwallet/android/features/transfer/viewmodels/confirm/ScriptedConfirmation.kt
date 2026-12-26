@@ -11,7 +11,7 @@ import uniffi.gemstone.GemSubmitOutcome
 
 class ScriptedConfirmation(
     var isSubmitPrepared: Boolean = true,
-    var outcome: GemSubmitOutcome = GemSubmitOutcome.Skipped,
+    var send: suspend () -> GemSubmitOutcome = { GemSubmitOutcome.Skipped },
     var answer: suspend (revision: ULong) -> GemConfirmSnapshot = { mockGemConfirmSnapshot(action = GemConfirmAction.EXECUTE) },
 ) : GemConfirmation(NoHandle) {
 
@@ -63,12 +63,18 @@ class ScriptedConfirmation(
 
     override fun cancelSubmit() {
         calls += Call.CancelSubmit
-        finishSend()
+        finishSend(GemConfirmAction.EXECUTE)
     }
 
     override suspend fun submit(): GemSubmitOutcome {
         calls += Call.Submit
-        finishSend()
+        val outcome = send()
+        finishSend(
+            action = when (outcome) {
+                is GemSubmitOutcome.Done, is GemSubmitOutcome.PartialBroadcast -> null
+                is GemSubmitOutcome.Failed, GemSubmitOutcome.Cancelled, GemSubmitOutcome.Skipped -> GemConfirmAction.EXECUTE
+            },
+        )
         return outcome
     }
 
@@ -77,7 +83,7 @@ class ScriptedConfirmation(
         current = current.copy(revision = current.revision + 1u, action = null)
     }
 
-    private fun finishSend() {
-        current = current.copy(isSending = false, action = GemConfirmAction.EXECUTE)
+    private fun finishSend(action: GemConfirmAction?) {
+        current = current.copy(isSending = false, action = action)
     }
 }

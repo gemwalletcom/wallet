@@ -207,15 +207,15 @@ struct ConfirmTransferSceneViewModelTests {
 
     @Test
     func aFinishedSubmitAlertsOnlyWhenItFailed() async {
-        let outcomes: [(GemSubmitOutcome, Bool)] = [
-            (.failed(error: .Load(msg: "panic")), true),
-            (.partialBroadcast(error: .PartialBroadcast(hashes: ["hash-1"], msg: "second leg failed")), true),
-            (.cancelled, false),
+        let outcomes: [(GemSubmitOutcome, GemConfirmSnapshot, Bool)] = [
+            (.failed(error: .Load(msg: "panic")), .mock(action: .execute), true),
+            (.partialBroadcast(error: .PartialBroadcast(hashes: ["hash-1"], msg: "second leg failed")), .mock(), true),
+            (.cancelled, .mock(action: .execute), false),
         ]
 
-        for (outcome, showsAlert) in outcomes {
+        for (outcome, snapshot, showsAlert) in outcomes {
             let model = ConfirmTransferSceneViewModel.mock(
-                confirmation: GemConfirmationMock(current: .mock(isSending: true), script: [.mock(action: .execute)], outcome: outcome),
+                confirmation: GemConfirmationMock(current: .mock(isSending: true), script: [snapshot], outcome: outcome),
                 onComplete: { _ in Issue.record("only a sent transaction completes the screen") },
             )
 
@@ -223,7 +223,7 @@ struct ConfirmTransferSceneViewModelTests {
 
             #expect((model.isPresentingAlertMessage != nil) == showsAlert)
             #expect(!model.isCompleted)
-            #expect(model.snapshot == .mock(action: .execute))
+            #expect(model.snapshot == snapshot)
         }
     }
 

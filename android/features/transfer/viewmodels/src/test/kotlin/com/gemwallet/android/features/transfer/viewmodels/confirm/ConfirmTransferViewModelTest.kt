@@ -1,6 +1,7 @@
 package com.gemwallet.android.features.transfer.viewmodels.confirm
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import com.gemwallet.android.domains.confirm.pack
 import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.ext.toIdentifier
@@ -20,8 +21,10 @@ import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.Currency
 import com.wallet.core.primitives.WalletId
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -249,14 +252,10 @@ class ConfirmTransferViewModelTest {
 
     @Test
     fun aFailedSendShowsItsErrorAndSendsAgainWithoutReloading() = runTest(dispatcher) {
-        val failures = listOf(
-            GemSubmitOutcome.Failed(GemConfirmException.Broadcast("rejected")),
-            GemSubmitOutcome.PartialBroadcast(GemConfirmException.PartialBroadcast(listOf("0xhash"), "rejected")),
-        )
+        confirm.confirmation.send = { GemSubmitOutcome.Failed(GemConfirmException.Broadcast("rejected")) }
         val viewModel = confirm.viewModel()
 
-        failures.forEach { outcome ->
-            confirm.confirmation.outcome = outcome
+        repeat(2) {
             viewModel.confirm(1u) { _, onSuccess -> onSuccess() }
             advanceUntilIdle()
 
@@ -266,11 +265,42 @@ class ConfirmTransferViewModelTest {
             assertNull(viewModel.sentTransactionHash.value)
             viewModel.dismissExecuteError()
         }
+
+        assertEquals(2, confirm.confirmation.calls.count { it == Call.Submit })
+    }
+
+    @Test
+    fun aPartlySentTransactionShowsItsErrorAndIsNotSentAgain() = runTest(dispatcher) {
+        confirm.confirmation.send = { GemSubmitOutcome.PartialBroadcast(GemConfirmException.PartialBroadcast(listOf("0xhash"), "rejected")) }
+        val viewModel = confirm.viewModel()
+
+        viewModel.confirm(1u) { _, onSuccess -> onSuccess() }
+        advanceUntilIdle()
+        assertNotNull(viewModel.executeErrorText.value)
+        assertNull(viewModel.sentTransactionHash.value)
+
+        viewModel.confirm(1u) { _, _ -> fail("the first transaction is already on the network") }
+
+        assertEquals(1, confirm.confirmation.calls.count { it == Call.Submit })
+    }
+
+    @Test
+    fun aStartedSendFinishesAfterTheUserLeaves() = runTest(dispatcher) {
+        val broadcast = CompletableDeferred<GemSubmitOutcome>()
+        confirm.confirmation.send = { broadcast.await() }
+        val viewModel = confirm.viewModel()
+        viewModel.confirm(1u) { _, onSuccess -> onSuccess() }
+
+        viewModel.viewModelScope.cancel()
+        broadcast.complete(GemSubmitOutcome.Done(GemSubmitResult(transactionId = "0xhash", message = null)))
+        advanceUntilIdle()
+
+        assertEquals("0xhash", viewModel.sentTransactionHash.value)
     }
 
     @Test
     fun aCancelledSignerShowsNoError() = runTest(dispatcher) {
-        confirm.confirmation.outcome = GemSubmitOutcome.Cancelled
+        confirm.confirmation.send = { GemSubmitOutcome.Cancelled }
         val viewModel = confirm.viewModel()
 
         viewModel.confirm(1u) { _, onSuccess -> onSuccess() }
@@ -282,12 +312,11 @@ class ConfirmTransferViewModelTest {
 
     @Test
     fun aConfirmedOrderShowsItsToastOnWhicheverScreenTheUserLandsOn() = runTest(dispatcher) {
-        confirm.confirmation.outcome = GemSubmitOutcome.Done(
-            GemSubmitResult(
-                transactionId = "0xhash",
-                message = GemSubmitMessage.Confirmed(GemLocalizedText.PerpetualConfirmed(GemPerpetualConfirmedAction.Open(PerpetualDirection.LONG))),
-            ),
+        val result = GemSubmitResult(
+            transactionId = "0xhash",
+            message = GemSubmitMessage.Confirmed(GemLocalizedText.PerpetualConfirmed(GemPerpetualConfirmedAction.Open(PerpetualDirection.LONG))),
         )
+        confirm.confirmation.send = { GemSubmitOutcome.Done(result) }
         val viewModel = confirm.viewModel()
 
         viewModel.confirm(1u) { _, onSuccess -> onSuccess() }
