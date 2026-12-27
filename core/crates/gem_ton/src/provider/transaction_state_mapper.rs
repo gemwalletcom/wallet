@@ -95,6 +95,7 @@ mod tests {
             vec![TraceAction {
                 success: Some(true),
                 action_type: None,
+                transactions: vec![],
                 details: None,
             }],
         );

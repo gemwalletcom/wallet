@@ -17,7 +17,14 @@
             "dex_outgoing_transfer": {
               "amount": "33604310982"
             }
-          }
+          },
+          "transactions": [
+            "fAW9AHvb4/tMKXVllx0VrveEHwHv35vgDlOLnXcmu7M=",
+            "Rb2RWh2Hlt6XxLhls7/gFWEQCvhx2Jox0zK/78At4lg=",
+            "Kdzeh6JoTs1BDfzbPaIJLXiaE+CZQG9N0UGDCtzm1gg=",
+            "caGjEf4I4jwOwB8g3zjpuDbXOiWd2mDPWNJDy5CPD0U=",
+            "ci9gpU7tgZVSXmzyKu3Rlj6plqdY/QbNXVjEdag2S48="
+          ]
         },
         {
           "success": true,
@@ -28,7 +35,11 @@
             "value": "168865885",
             "comment": null,
             "encrypted": false
-          }
+          },
+          "transactions": [
+            "P5RgNyJDlXvbEleUnPBFsWOT6jD/xOtcW7bl9HZUvTM=",
+            "fAW9AHvb4/tMKXVllx0VrveEHwHv35vgDlOLnXcmu7M="
+          ]
         }
       ],
       "transactions_order": [
@@ -68,43 +79,7 @@
               "value": "33854310982",
               "opcode": "0xea06185d",
               "message_content": {
-                "hash": "oYoVv9YyKLpsmtjHPMkjhg2DszAcw4InqO8uJRMMCic=",
-                "decoded": {
-                  "@type": "dedust_swap",
-                  "query_id": "0",
-                  "amount": {
-                    "@type": "nanocoins",
-                    "amount": {
-                      "@type": "var_uint",
-                      "value": "33604310982"
-                    }
-                  },
-                  "@0": {
-                    "@type": "step",
-                    "pool_addr": {
-                      "@type": "addr_std",
-                      "workchain_id": "0",
-                      "address": "3E5FFCA8DDFCF36C36C9FF46F31562AAB51B9914845AD6C26CBDE649D58A5588"
-                    },
-                    "params": {
-                      "@type": "step_params",
-                      "kind": false,
-                      "limit": {
-                        "@type": "nanocoins",
-                        "amount": {
-                          "@type": "var_uint",
-                          "value": "33582184"
-                        }
-                      },
-                      "next": {
-                        "@type": "nothing_from_maybe"
-                      }
-                    }
-                  },
-                  "swap_params": {
-                    "@type": "swap_params"
-                  }
-                }
+                "hash": "oYoVv9YyKLpsmtjHPMkjhg2DszAcw4InqO8uJRMMCic="
               }
             },
             {

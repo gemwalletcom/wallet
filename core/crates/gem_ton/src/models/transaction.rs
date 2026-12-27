@@ -127,6 +127,8 @@ pub struct TraceAction {
     pub success: Option<bool>,
     #[serde(rename = "type")]
     pub action_type: Option<String>,
+    #[serde(default)]
+    pub transactions: Vec<String>,
     pub details: Option<serde_json::Value>,
 }
 
@@ -138,6 +140,8 @@ pub struct JettonSwapDetails {
     pub asset_out: Option<String>,
     pub dex_incoming_transfer: SwapTransfer,
     pub dex_outgoing_transfer: SwapTransfer,
+    #[serde(default, deserialize_with = "deserialize_option_biguint_from_str")]
+    pub min_out_amount: Option<BigUint>,
 }
 
 impl JettonSwapDetails {

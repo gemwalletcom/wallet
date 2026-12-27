@@ -1,6 +1,6 @@
 use crate::address::{Address, hex_to_base64_address};
 use crate::constants::FAILED_OPERATION_OPCODES;
-use crate::models::transaction_request::{MessageBody, SwapRequest};
+use crate::models::transaction_request::{ForwardPayload, MessageBody};
 use crate::models::{
     BroadcastTransaction, JettonSwapDetails, JettonTransferDetails, NftTransferDetails, OutMessage, STONFI_PAY_VAULT_V2, StonfiPayVault, TOKEN_TYPE_JETTON_WALLET, TRACE_ACTION_JETTON_SWAP, TRACE_ACTION_JETTON_TRANSFER,
     TRACE_ACTION_NFT_TRANSFER, TRACE_ACTION_TON_TRANSFER, TonTransferDetails, Trace, TraceAction, TraceResponse, TransactionDescription, TransactionMessage,
@@ -218,56 +218,55 @@ fn nft_transfer_details(actions: &[TraceAction]) -> Option<TransferDetails> {
 
 fn jetton_swap_details(trace: &Trace, root: &TransactionMessage) -> Option<TransferDetails> {
     let swap: JettonSwapDetails = action_details(find_action(&trace.actions, TRACE_ACTION_JETTON_SWAP)?)?;
-    let metadata = TransactionSwapMetadata::from_provider_id(
-        ton_asset_id(swap.asset_in.as_deref())?,
-        swap.dex_incoming_transfer.amount.clone(),
-        ton_asset_id(swap.asset_out.as_deref())?,
-        swap.dex_outgoing_transfer.amount.clone(),
-        swap.provider(),
-    );
+    let metadata = swap_metadata(&swap, Some(&swap.dex_outgoing_transfer.amount))?;
     TransferDetails::swap(trace, parse_address(&swap.sender)?, called_contract(root), metadata)
 }
 
 fn failed_swap_details(trace: &Trace, root: &TransactionMessage, metadata: Option<&Value>) -> Option<TransferDetails> {
     let account = &root.in_msg.as_ref()?.destination;
-    let actions = trace
+    let swaps = trace
         .actions
         .iter()
         .filter(|action| action.action_type.as_deref() == Some(TRACE_ACTION_JETTON_SWAP) && action.success == Some(false))
-        .filter_map(action_details::<JettonSwapDetails>)
-        .filter(|swap| &swap.sender == account)
+        .filter_map(|action| Some((action, action_details::<JettonSwapDetails>(action)?)))
+        .filter(|(_, swap)| &swap.sender == account)
         .collect::<Vec<_>>();
-    let requests = root.out_msgs.iter().filter_map(|message| Some((message, message_body(message)?.swap_request()?))).collect::<Vec<_>>();
-
-    match requests.as_slice() {
-        [] if actions.is_empty() => None,
-        [] => failed_call_details(called_message(root)?, metadata),
-        [(message, request)] => requested_swap_metadata(request, &actions)
-            .and_then(|swap| TransferDetails::swap(trace, parse_address(account)?, hex_to_base64_address(message.destination.as_deref()?), swap))
-            .or_else(|| failed_call_details(message, metadata)),
-        [(message, _), ..] => failed_call_details(message, metadata),
-    }
-}
-
-fn requested_swap_metadata(request: &SwapRequest, actions: &[JettonSwapDetails]) -> Option<TransactionSwapMetadata> {
-    let swap = actions.first()?;
-    let is_same_pair = actions.iter().all(|action| (&action.asset_in, &action.asset_out) == (&swap.asset_in, &swap.asset_out));
-    let (from_asset, to_asset) = (ton_asset_id(swap.asset_in.as_deref())?, ton_asset_id(swap.asset_out.as_deref())?);
-    if request.is_multi_hop || !is_same_pair || from_asset == to_asset {
+    if swaps.is_empty() {
         return None;
     }
-    Some(TransactionSwapMetadata::from_provider_id(from_asset, request.value.clone(), to_asset, request.min_out.clone(), swap.provider()))
+    let requested = swaps.iter().filter(|(action, _)| action.transactions.contains(&root.hash)).collect::<Vec<_>>();
+
+    match requested.as_slice() {
+        [(_, swap)] => swap_metadata(swap, swap.min_out_amount.as_ref()).filter(|metadata| metadata.from_asset != metadata.to_asset),
+        _ => None,
+    }
+    .and_then(|metadata| TransferDetails::swap(trace, parse_address(account)?, called_contract(root), metadata))
+    .or_else(|| failed_call_details(called_messages(root).next()?, metadata))
+}
+
+fn swap_metadata(swap: &JettonSwapDetails, to_value: Option<&BigUint>) -> Option<TransactionSwapMetadata> {
+    Some(TransactionSwapMetadata::from_provider_id(
+        ton_asset_id(swap.asset_in.as_deref())?,
+        swap.dex_incoming_transfer.amount.clone(),
+        ton_asset_id(swap.asset_out.as_deref())?,
+        to_value?.clone(),
+        swap.provider(),
+    ))
 }
 
 fn failed_jetton_transfer_details(root: &TransactionMessage, metadata: Option<&Value>) -> Option<TransferDetails> {
-    let message = called_message(root)?;
-    let MessageBody::JettonTransfer { forward_payload, .. } = message_body(message)? else {
+    let [message] = called_messages(root).collect::<Vec<_>>()[..] else {
         return None;
     };
-    match requested_jetton_transfer(message, metadata) {
-        Some(transfer) => Some(TransferDetails::transfer(transfer, forward_payload.comment(), None)),
-        None => failed_call_details(message, metadata),
-    }
+    let MessageBody::JettonTransfer { forward_payload, .. } = message_body(message)?;
+    let memo = match forward_payload.decode() {
+        Some(ForwardPayload::ContractCall) => return failed_call_details(message, metadata),
+        Some(ForwardPayload::TextComment { text }) => Some(text).non_empty(),
+        Some(ForwardPayload::EmptyCell) | None => None,
+    };
+    requested_jetton_transfer(message, metadata)
+        .map(|transfer| TransferDetails::transfer(transfer, memo, None))
+        .or_else(|| failed_call_details(message, metadata))
 }
 
 fn failed_call_details(message: &OutMessage, metadata: Option<&Value>) -> Option<TransferDetails> {
@@ -287,9 +286,7 @@ fn failed_call_details(message: &OutMessage, metadata: Option<&Value>) -> Option
 }
 
 fn requested_jetton_transfer(message: &OutMessage, metadata: Option<&Value>) -> Option<TransactionAssetTransfer> {
-    let MessageBody::JettonTransfer { amount, destination, .. } = message_body(message)? else {
-        return None;
-    };
+    let MessageBody::JettonTransfer { amount, destination, .. } = message_body(message)?;
     let wallet = &metadata?[message.destination.as_deref()?];
     let token = wallet["token_info"].as_array()?.iter().find(|token| token["valid"] == true && token["type"] == TOKEN_TYPE_JETTON_WALLET)?;
     Some(TransactionAssetTransfer {
@@ -304,11 +301,8 @@ fn message_body(message: &OutMessage) -> Option<MessageBody> {
     message.message_content.as_ref()?.decode()
 }
 
-fn called_message(root: &TransactionMessage) -> Option<&OutMessage> {
-    match root.out_msgs.iter().filter(|message| message.destination.is_some()).collect::<Vec<_>>().as_slice() {
-        [message] => Some(message),
-        _ => None,
-    }
+fn called_messages(root: &TransactionMessage) -> impl Iterator<Item = &OutMessage> {
+    root.out_msgs.iter().filter(|message| message.destination.is_some())
 }
 
 fn called_contract(root: &TransactionMessage) -> Option<String> {
@@ -545,6 +539,7 @@ mod tests {
         let fee = TraceAction {
             success: Some(true),
             action_type: Some(TRACE_ACTION_TON_TRANSFER.to_string()),
+            transactions: vec![],
             details: Some(json!({"source": swap.root_transaction().unwrap().out_msgs[0].source, "destination": base64_to_hex_address(TON_REFERRAL_ADDRESS).unwrap(), "value": "17456959"})),
         };
         let usdt = AssetId::from_token(Chain::Ton, "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs");
@@ -768,6 +763,7 @@ mod tests {
         TraceAction {
             success: Some(true),
             action_type: Some(action_type.to_string()),
+            transactions: vec![],
             details: Some(details),
         }
     }
@@ -883,6 +879,7 @@ mod tests {
             vec![TraceAction {
                 success: Some(true),
                 action_type: Some(TRACE_ACTION_NFT_TRANSFER.to_string()),
+                transactions: vec![],
                 details: Some(json!({
                     "nft_collection": base64_to_hex_address(&nft_asset_id.contract_address).unwrap(),
                     "nft_item": base64_to_hex_address(&nft_asset_id.token_id).unwrap(),
@@ -990,6 +987,7 @@ mod tests {
         assert_eq!(transactions.len(), 0);
     }
 
+    const USDT: &str = "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs";
     const FAILED_STONFI_SWAP: &str = include_str!("../../testdata/jetton_swap_stonfi_v2_failed_trace.json");
     const FAILED_DEDUST_SWAP: &str = include_str!("../../testdata/jetton_swap_dedust_referral_fee_failed_trace.json");
     const FAILED_JETTON_TRANSFER: &str = include_str!("../../testdata/jetton_transfer_failed_trace.json");
@@ -1017,23 +1015,40 @@ mod tests {
     #[test]
     fn test_map_trace_transactions_failed_swap() {
         let ton = Chain::Ton.as_asset_id();
-        let usdt = AssetId::from_token(Chain::Ton, "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs");
+        let token = |address| AssetId::from_token(Chain::Ton, address);
         let fee = TransactionSwapReferralFee {
             asset_id: ton.clone(),
             value: BigUint::from(168_865_885u64),
         };
+        let dedust_swap = edited(FAILED_DEDUST_SWAP, |_, actions| actions[0]["details"]["min_out_amount"] = json!("33582184"));
+        let repeated_swap = edited(FAILED_STONFI_SWAP, |_, actions| {
+            let mut repeated = actions[0].clone();
+            repeated["transactions"] = json!([]);
+            actions.as_array_mut().unwrap().push(repeated);
+        });
+        let stonfi_swap = TransactionSwapMetadata::new(
+            ton.clone(),
+            BigUint::from(811_699_071u64),
+            token("EQAmWEVr6CDqlGmZ6FTaU-xn8urxkTwrKAcvxUt-Gbr5yEDj"),
+            BigUint::from(1_362_115_585_241u64),
+            SwapProvider::StonfiV2,
+        );
         for (response, metadata) in [
+            (FAILED_STONFI_SWAP, stonfi_swap.clone()),
+            (repeated_swap.as_str(), stonfi_swap),
             (
-                FAILED_STONFI_SWAP,
-                TransactionSwapMetadata::new(ton.clone(), BigUint::from(761_432_436_852u64), usdt.clone(), BigUint::from(562_021_911u64), SwapProvider::StonfiV2),
+                include_str!("../../testdata/jetton_swap_stonfi_v2_multi_hop_failed_trace.json"),
+                TransactionSwapMetadata::new(
+                    ton.clone(),
+                    BigUint::from(11_237_444_405u64),
+                    token("EQC_IYJzHIrGub6-LWmZY2Uu0wz2tpAXijsN1EQZKHlLXFZO"),
+                    BigUint::from(56_964_901_041_508u64),
+                    SwapProvider::StonfiV2,
+                ),
             ),
             (
-                include_str!("../../testdata/jetton_swap_stonfi_v1_failed_trace.json"),
-                TransactionSwapMetadata::new(usdt.clone(), BigUint::from(1_202_369_930u64), ton.clone(), BigUint::from(1_625_816_224_295u64), SwapProvider::StonfiV2),
-            ),
-            (
-                FAILED_DEDUST_SWAP,
-                TransactionSwapMetadata::new(ton.clone(), BigUint::from(33_773_176_867u64), usdt.clone(), BigUint::from(33_582_184u64), SwapProvider::Dedust).with_referral_fee(Some(fee)),
+                dedust_swap.as_str(),
+                TransactionSwapMetadata::new(ton.clone(), BigUint::from(33_773_176_867u64), token(USDT), BigUint::from(33_582_184u64), SwapProvider::Dedust).with_referral_fee(Some(fee)),
             ),
         ] {
             let transaction = map_failed(response);
@@ -1044,40 +1059,19 @@ mod tests {
     }
 
     #[test]
-    fn test_map_trace_transactions_failed_swap_without_proven_assets() {
-        let pton_wallet = parse_address("0:9220C181A6CFEACD11B7B8F62138DF1BB9CC82B6ED2661D2F5FAEE204B3EFB20").unwrap();
+    fn test_map_trace_transactions_failed_swap_without_proven_request() {
+        let pton_wallet = parse_address("0:11675845E2FF7910BB07EE908F30DEFDFD47AA28E3A03A3B7CC6B916F4784833").unwrap();
         let dedust_vault = parse_address("0:DAE153A74D894BBC32748198CD626E4F5DF4A69AD2FA56CE80FC2644B5708D20").unwrap();
         let ton_call = |value: u64, to| (TransactionType::SmartContractCall, Chain::Ton.as_asset_id(), BigUint::from(value), to);
-        let stonfi_call = ton_call(761_742_436_898, pton_wallet.as_str());
-        let dedust_call = ton_call(33_854_310_982, dedust_vault.as_str());
-        let multi_hop = include_str!("../../testdata/jetton_swap_stonfi_v2_multi_hop_failed_trace.json");
-        let multi_hop_call = (
-            TransactionType::SmartContractCall,
-            AssetId::from_token(Chain::Ton, "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs"),
-            BigUint::from(21_628_991u64),
-            "UQCiypoBWNIEPlarBp04UePyEj5zH0ZDHxuRNqJ1WQx3FHv7",
-        );
+        let stonfi_call = ton_call(1_211_699_084, pton_wallet.as_str());
         for (response, expected) in [
-            (multi_hop.to_string(), multi_hop_call),
-            (
-                edited(FAILED_DEDUST_SWAP, |messages, _| messages[0]["message_content"]["decoded"]["@0"]["params"]["next"]["@type"] = json!("something_from_maybe")),
-                dedust_call.clone(),
-            ),
-            (edited(FAILED_DEDUST_SWAP, |messages, _| messages[1] = messages[0].clone()), dedust_call),
-            (edited(FAILED_STONFI_SWAP, |messages, _| messages[0]["message_content"] = Value::Null), stonfi_call.clone()),
-            (edited(FAILED_STONFI_SWAP, |_, actions| actions[0]["type"] = json!("call_contract")), stonfi_call.clone()),
+            (FAILED_DEDUST_SWAP.to_string(), ton_call(33_854_310_982, dedust_vault.as_str())),
+            (edited(FAILED_STONFI_SWAP, |_, actions| actions[0]["transactions"] = json!([])), stonfi_call.clone()),
+            (edited(FAILED_STONFI_SWAP, |_, actions| actions[0]["details"]["asset_out"] = Value::Null), stonfi_call.clone()),
             (
                 edited(FAILED_STONFI_SWAP, |_, actions| {
-                    let details = &mut actions[0]["details"];
-                    details["asset_out"] = details["asset_in"].clone();
-                }),
-                stonfi_call.clone(),
-            ),
-            (
-                edited(FAILED_STONFI_SWAP, |_, actions| {
-                    let mut action = actions[0].clone();
-                    action["details"]["asset_out"] = action["details"]["sender"].clone();
-                    actions.as_array_mut().unwrap().push(action);
+                    let second = actions[0].clone();
+                    actions.as_array_mut().unwrap().push(second);
                 }),
                 stonfi_call,
             ),
@@ -1095,18 +1089,22 @@ mod tests {
         let with_comment = map_failed(&edited(FAILED_JETTON_TRANSFER, |messages, _| {
             messages[0]["message_content"]["decoded"]["forward_payload"]["value"] = json!({"@type": "text_comment", "text": "100277144"});
         }));
+        let contract_payload = map_failed(&edited(FAILED_JETTON_TRANSFER, |messages, _| {
+            messages[0]["message_content"]["decoded"]["forward_payload"]["value"] = json!({"@type": "dedust_swap"});
+        }));
         let unknown_wallet = map_failed(&FAILED_JETTON_TRANSFER.replace(r#""valid": true"#, r#""valid": false"#));
 
         assert_eq!(
             requested(&transaction),
             (
                 TransactionType::Transfer,
-                AssetId::from_token(Chain::Ton, "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs"),
+                AssetId::from_token(Chain::Ton, USDT),
                 BigUint::from(7_650_000u64),
                 "UQBLqBbqxV7ACcn0jzikEUny-zFIJ1krOu4DlgEgrcHNOE5b",
             )
         );
         assert_eq!((transaction.memo, with_comment.memo.as_deref()), (None, Some("100277144")));
+        assert_eq!((contract_payload.transaction_type, contract_payload.asset_id), (TransactionType::SmartContractCall, transaction.asset_id));
         assert_eq!((unknown_wallet.transaction_type, unknown_wallet.asset_id), (TransactionType::SmartContractCall, Chain::Ton.as_asset_id()));
     }
 }

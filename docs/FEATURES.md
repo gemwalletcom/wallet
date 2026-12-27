@@ -265,7 +265,7 @@ What Core records from each chain's history, by transaction type, and what a fai
 | Ethereum | ✅ | ✅ | ✅ | ✅ | ✅ | Keeps the request, Everstake stake and unstake included | [EVM](../core/crates/gem_evm/src/rpc/mapper.rs) |
 | Solana | ✅ | ✅ | ✅ | ❌ | ✅ | Keeps the request (PR); exact-out and CPI-only swaps become a contract call | [Solana](../core/crates/gem_solana/src/provider/transaction_mapper.rs) |
 | Tron | ✅ | ❌ | ✅ | ✅ | ➖ | Keeps the request; swaps become a contract call | [Tron](../core/crates/gem_tron/src/provider/transactions_mapper.rs) |
-| TON | ✅ | ✅ | ➖ | ➖ | ✅ | Keeps the request; NFT transfers dropped, multi-hop swaps and transfers of an unidentified token become a contract call | [TON](../core/crates/gem_ton/src/provider/transactions_mapper.rs) |
+| TON | ✅ | ✅ | ➖ | ➖ | ✅ | Keeps the request; NFT transfers dropped, swaps without a known minimum and transfers of an unidentified token become a contract call | [TON](../core/crates/gem_ton/src/provider/transactions_mapper.rs) |
 | Stellar | ✅ | ✅ | ➖ | ➖ | ➖ | Keeps the request | [Stellar](../core/crates/gem_stellar/src/provider/transactions_mapper.rs) |
 | XRP Ledger | ✅ | ✅ | ➖ | ➖ | ➖ | Keeps the request | [XRP](../core/crates/gem_xrp/src/provider/transactions_mapper.rs) |
 | NEAR | ✅ | ❌ | ➖ | ➖ | ➖ | Keeps the request | [NEAR](../core/crates/gem_near/src/rpc/mapper/fungible_token.rs) |
