@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use primitives::{Asset, AssetBalanceChange, AssetId, ChainAddress, ChartPeriod, PriceData};
-use storage::{AssetsRepository, BalancesChangesRepository, ChartResult, ChartsRepository, Database, DatabaseError, PricesRepository, WalletsRepository};
+use primitives::{Asset, AssetBalanceChange, AssetId, ChainAddress, ChartPeriod, PriceData, Transaction};
+use storage::{AssetsRepository, BalancesChangesRepository, ChartResult, ChartsRepository, Database, DatabaseError, PricesRepository, TransactionsRepository, WalletsRepository};
 
 pub(crate) struct PortfolioPrice {
     pub(crate) asset: Asset,
@@ -15,6 +15,7 @@ pub(crate) struct PortfolioPrice {
 pub(crate) trait Repository: Send + Sync {
     async fn get_portfolio_prices(&self, asset_ids: Vec<AssetId>, period: ChartPeriod, price_max_age: Duration) -> Result<Vec<Option<PortfolioPrice>>, DatabaseError>;
     async fn get_addresses(&self, device_id: i32, wallet_id: i32) -> Result<Vec<ChainAddress>, DatabaseError>;
+    async fn get_transactions(&self, address: String) -> Result<Vec<Transaction>, DatabaseError>;
     async fn get_balance_changes(&self, addresses: Vec<String>) -> Result<Vec<AssetBalanceChange>, DatabaseError>;
     async fn set_balance_changes(&self, address: String, changes: Vec<AssetBalanceChange>, batch_size: usize) -> Result<usize, DatabaseError>;
 }
@@ -61,6 +62,10 @@ impl Repository for PostgresRepository {
 
     async fn get_addresses(&self, device_id: i32, wallet_id: i32) -> Result<Vec<ChainAddress>, DatabaseError> {
         self.database.run(move |client| client.get_subscriptions_by_wallet_id(device_id, wallet_id)).await
+    }
+
+    async fn get_transactions(&self, address: String) -> Result<Vec<Transaction>, DatabaseError> {
+        self.database.run(move |client| client.get_transactions_by_address(&address)).await
     }
 
     async fn get_balance_changes(&self, addresses: Vec<String>) -> Result<Vec<AssetBalanceChange>, DatabaseError> {

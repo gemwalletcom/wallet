@@ -11,6 +11,7 @@ For new chain proposals, see [New Blockchain Requirements](BLOCKCHAIN_REQUIREMEN
 | [Buy and Sell](features/fiat_connect.md) | fiat providers and exchange rates |
 | [WalletConnect](features/wallet_connector.md) | supported methods per chain family |
 | [Transactions](features/transactions.md) | history providers, what history records and transactions paying several recipients |
+| [Portfolio](features/portfolio.md) | where each chain's balance history comes from, and which chains come next |
 | [NFT](features/nft.md) | NFT providers and the chains each serves |
 
 Review cadence: weekly, and immediately when a referenced Core mapping changes.

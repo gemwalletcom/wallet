@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use strum::{AsRefStr, Display, EnumIter, EnumString, IntoEnumIterator};
 
 use crate::chain_config::{ChainConfig, NO_NATIVE_ASSET_RANK, StakeChainConfig, get_chain_config};
-use crate::{AssetId, AssetType, ChainType, FeeUnitType, PerpetualProvider};
+use crate::{AssetId, AssetType, BalanceHistorySource, ChainType, FeeUnitType, PerpetualProvider};
 
 #[derive(Copy, Clone, Serialize, Deserialize, EnumIter, AsRefStr, Display, EnumString, PartialEq, Ord, PartialOrd, Eq, Hash, Model)]
 #[model(swift = "Equatable, CaseIterable, Sendable, Hashable")]
@@ -151,8 +151,8 @@ impl Chain {
         self.stake_config().is_some()
     }
 
-    pub fn is_balance_history_supported(&self) -> bool {
-        self.chain_type() == ChainType::Bitcoin
+    pub fn balance_history_source(&self) -> Option<BalanceHistorySource> {
+        (self.chain_type() == ChainType::Bitcoin).then_some(BalanceHistorySource::Endpoint)
     }
 
     pub fn is_nft_supported(&self) -> bool {

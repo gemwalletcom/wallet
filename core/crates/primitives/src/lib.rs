@@ -118,6 +118,7 @@ pub use self::defi::{DefiPosition, DefiPositionAsset, DefiPositionMetadata, Defi
 pub mod pagination;
 pub use self::pagination::{MAX_QUERY_LIMIT, TRANSACTIONS_LIMIT, transactions_page_limit};
 pub mod transaction;
+mod transaction_balance_change;
 pub use self::transaction::{Transaction, TransactionsResponse};
 pub mod transaction_type;
 pub use self::transaction_type::TransactionType;
@@ -248,6 +249,8 @@ pub mod stream;
 pub use self::stream::{StreamBalanceUpdate, StreamEvent, StreamMessage, StreamMessagePrices, StreamTransactionsUpdate, StreamWalletUpdate, device_stream_channel};
 pub mod support;
 pub use self::support::{SupportAction, SupportAgent, SupportContact, SupportMessage, SupportMessageImage, SupportMessageInput, SupportMessageSender, SupportMessageStatus, SupportNode, SupportStreamEvent, SupportTyping, SupportTypingStatus};
+pub mod balance_history_source;
+pub use self::balance_history_source::BalanceHistorySource;
 pub mod asset_balance;
 pub use self::asset_balance::{AddressBalances, AssetBalance, AssetBalanceChange, Balance, BalanceMetadata};
 pub mod asset_data;

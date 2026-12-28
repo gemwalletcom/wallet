@@ -21,7 +21,7 @@ How to add a chain to Core without spreading it through shared code. A chain own
 4. **Equality gates**: every `chain_type() == ChainType::Ethereum` (or family) gate now includes the chain. Audit each one it newly satisfies, especially swap provider capability checks and asset lists, and confirm they still exclude it where the provider has no deployment.
 5. **Generated models**: run `just generate`. `Chain` is a generated model enum; bindings and models ship in the same change or the apps crash on an unknown value.
 6. **Apps**: iOS needs the chain image in `Packages/Style/Sources/Images.swift` and the exhaustive switch in `PrimitivesComponents/Sources/Types/ChainImage.swift`; Android resolves chain assets from the generated enum. Search both apps for exhaustive `switch`/`when` over `Chain` before declaring parity. Validation, derivation, and signing already flow through gemstone.
-7. **Docs**: add the chain to the tables of [docs/FEATURES.md](../../docs/FEATURES.md) and of its [Transactions](../../docs/features/transactions.md) and [Swap](../../docs/features/swap.md) pages in the same change.
+7. **Docs**: add the chain to the tables of [docs/FEATURES.md](../../docs/FEATURES.md) and of its [Transactions](../../docs/features/transactions.md), [Swap](../../docs/features/swap.md) and [Portfolio](../../docs/features/portfolio.md) pages in the same change.
 8. **Outside this repository**: chain and token logos in the assets repository, backend redeploy for search, prices, and fiat lists, and the dynode allowlist. List these in the handoff; a chain that builds locally is not live until they land.
 
 ## Verification

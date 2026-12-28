@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use futures::future;
 use nft::NFTChain;
-use primitives::{AssetId, Chain, PriceId, TransactionIdRequest};
+use primitives::{AssetId, BalanceHistorySource, Chain, PriceId, TransactionIdRequest};
 use services::Services;
 use services::assets::AssetMetrics;
 use settings::Settings;
@@ -149,7 +149,7 @@ async fn run_fetch_coin_associations(services: Services, shutdown: ShutdownRecei
 }
 
 async fn run_fetch_balance_changes(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
-    let chains = Chain::all().into_iter().filter(Chain::is_balance_history_supported).collect();
+    let chains = Chain::all().into_iter().filter(|chain| chain.balance_history_source() == Some(BalanceHistorySource::Endpoint)).collect();
     ChainConsumerRunner::new(services, QueueName::FetchBalanceChanges, shutdown, reporter)
         .await?
         .run_for_chains(chains, |runner, chain| async move {
