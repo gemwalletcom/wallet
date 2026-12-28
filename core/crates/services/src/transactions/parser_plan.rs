@@ -22,6 +22,10 @@ pub struct BlockPlan {
     pub kind: BlockPlanKind,
 }
 
+pub fn latest_block_for_state(state: &ParserState, node_block: u64) -> i64 {
+    cmp::max(node_block as i64, state.current_block)
+}
+
 pub fn min_interval_for_state(state: &ParserState, min_check: Duration) -> Duration {
     cmp::max(Duration::from_millis(state.timeout_latest_block as u64), min_check)
 }
@@ -69,12 +73,20 @@ pub fn plan_next_block(state: &ParserState, current_block: i64, latest_block: i6
 
 #[cfg(test)]
 mod tests {
-    use super::{BlockPlan, BlockPlanKind, BlockRange, min_interval_for_state, plan_next_block, should_reload_catchup, timeout_for_state};
+    use super::{BlockPlan, BlockPlanKind, BlockRange, latest_block_for_state, min_interval_for_state, plan_next_block, should_reload_catchup, timeout_for_state};
     use std::time::Duration;
     use storage::ParserState;
 
     const MIN: Duration = Duration::from_secs(1);
     const MAX: Duration = Duration::from_secs(8);
+
+    #[test]
+    fn test_latest_block_for_state_never_below_current_block() {
+        let state = ParserState { current_block: 100, ..ParserState::mock() };
+        for (node_block, latest_block) in [(0, 100), (99, 100), (100, 100), (105, 105)] {
+            assert_eq!(latest_block_for_state(&state, node_block), latest_block);
+        }
+    }
 
     #[test]
     fn test_timeout_for_state_no_block_time() {
