@@ -128,9 +128,9 @@ impl<C: Client + Clone> EVMIndexer<C> {
             EVMChain::Gnosis => vec![ProviderKind::Ankr("gnosis"), ProviderKind::Blockscout],
             EVMChain::Linea => vec![ProviderKind::Ankr("linea")],
             EVMChain::XLayer => vec![ProviderKind::Ankr("xlayer")],
-            EVMChain::Celo | EVMChain::World | EVMChain::Unichain => vec![ProviderKind::Etherscan, ProviderKind::Blockscout, ProviderKind::Alchemy],
+            EVMChain::Celo | EVMChain::World | EVMChain::Unichain | EVMChain::Berachain => vec![ProviderKind::Etherscan, ProviderKind::Blockscout, ProviderKind::Alchemy],
             EVMChain::Ink | EVMChain::Robinhood | EVMChain::Arc => vec![ProviderKind::Blockscout, ProviderKind::Alchemy],
-            EVMChain::Berachain | EVMChain::Hyperliquid | EVMChain::Monad => vec![ProviderKind::Etherscan, ProviderKind::Alchemy],
+            EVMChain::Hyperliquid | EVMChain::Monad => vec![ProviderKind::Etherscan, ProviderKind::Alchemy],
             EVMChain::ZkSync => vec![ProviderKind::ZkSync, ProviderKind::Alchemy],
             EVMChain::Abstract | EVMChain::Blast | EVMChain::OpBNB | EVMChain::Manta | EVMChain::Mantle | EVMChain::Sonic | EVMChain::SeiEvm | EVMChain::Plasma | EVMChain::Stable | EVMChain::Tempo => {
                 return None;
@@ -298,6 +298,41 @@ mod tests {
                 TransactionIdRequest::new(Chain::Celo, "0xshared".to_string(), Some(8)),
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn test_etherscan_falls_back_to_blockscout_before_alchemy() {
+        let token = "0xdAC17F958D2ee523a2206206994597C13D831ec7";
+        let etherscan_client = MockClient::new().with_get(|_| Err(ClientError::Http { status: 503, body: Vec::new() }));
+        let blockscout_client = MockClient::new().with_get(|path| {
+            let response = match path {
+                "/80094/api/v2/addresses/0x123/transactions?sort=block_number&order=desc&items_count=3" => blockscout::testkit::TRANSACTIONS.to_string(),
+                "/80094/api/v2/addresses/0x123/token-transfers?items_count=3" => blockscout::testkit::TOKEN_TRANSFERS.to_string(),
+                "/80094/api/v2/addresses/0x123/token-balances" => blockscout::testkit::TOKEN_BALANCES.replace("0xtoken", token),
+                _ => panic!("unexpected path: {path}"),
+            };
+            Ok(response.into_bytes())
+        });
+        let alchemy_client = MockClient::new().with_post(|_, _| panic!("unexpected Alchemy request"));
+        let unused_client = MockClient::new();
+        let etherscan = EtherscanClients::new(etherscan_client, None, unused_client.clone());
+        let indexer = Arc::new(EVMIndexer::for_chain(alchemy_client, unused_client, blockscout_client, "key".to_string(), etherscan, EVMChain::Berachain).unwrap());
+
+        let transactions = EVMTransactionsByAddressProvider::new(indexer.clone())
+            .get_transactions_by_address(TransactionsRequest::new("0x123".to_string(), 3))
+            .await
+            .unwrap();
+        let balances = EVMAssetBalanceProvider::new(indexer).get_asset_balances("0x123".to_string()).await.unwrap();
+
+        assert_eq!(
+            transactions.transaction_requests().unwrap(),
+            vec![
+                TransactionIdRequest::new(Chain::Berachain, "0xtoken".to_string(), Some(11)),
+                TransactionIdRequest::new(Chain::Berachain, "0xnormal".to_string(), Some(10)),
+                TransactionIdRequest::new(Chain::Berachain, "0xshared".to_string(), Some(8)),
+            ]
+        );
+        assert_eq!(balances, vec![AssetBalance::new_balance(AssetId::from_token(Chain::Berachain, token), Balance::coin_balance(BigUint::from(42u8)))]);
     }
 
     #[tokio::test]
