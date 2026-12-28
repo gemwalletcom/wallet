@@ -67,7 +67,7 @@ mod tests {
     use std::collections::HashMap;
 
     use gem_jwt::{VerifyingKey, decode};
-    use primitives::{FiatAssetSymbol, FiatProviderName, FiatQuote};
+    use primitives::{DeviceLocale, FiatAssetSymbol, FiatProviderName, FiatQuote};
 
     use super::*;
 
@@ -86,7 +86,7 @@ mod tests {
             wallet_address: "0x41018795fA95783117242244303fd7e26e964eE8".to_string(),
             ip_address: "192.0.2.1".to_string(),
             country_code: "NG".to_string(),
-            locale: "en".to_string(),
+            locale: DeviceLocale::EN,
         }
     }
 

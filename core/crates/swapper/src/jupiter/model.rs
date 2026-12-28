@@ -15,6 +15,7 @@ pub(super) struct BuildRequest {
     pub platform_fee_bps: u32,
     pub fee_account: String,
     pub max_accounts: u8,
+    pub transaction_version: u8,
 }
 
 #[derive(Debug, Deserialize)]

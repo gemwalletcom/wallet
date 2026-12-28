@@ -13,8 +13,7 @@ use crate::check::{Attempt, Check, CheckRun, CheckState, Failure, FailureReason,
 use crate::client::CheckClient;
 use crate::history::{self, Histories, History};
 use crate::loader::{CheckerConfig, LogConfig};
-use crate::record::Values;
-use crate::step::Step;
+use crate::step::{Accepted, Step};
 use crate::variables::Variables;
 
 pub trait CheckReporter: Send + Sync {
@@ -94,32 +93,33 @@ impl Checker {
         let mut steps = Vec::new();
         for step in &check.steps {
             let started = Instant::now();
-            let result = self.run_step(step, &mut saved, started).await;
+            let result = self.run_step(step, &saved, started).await;
             let latency = started.elapsed();
-            let (values, failure) = match result {
-                Ok(values) => {
-                    let failure = history.check(&step.record, &values, SystemTime::now()).err();
-                    (values, failure)
+            let (accepted, failure) = match result {
+                Ok(accepted) => {
+                    let failure = history.check(&step.record, &accepted.values, SystemTime::now()).err();
+                    (accepted, failure)
                 }
-                Err(failure) => (Values::new(), Some(failure)),
+                Err(failure) => (Accepted::default(), Some(failure)),
             };
-            let is_failed = failure.is_some();
+            let is_last = failure.is_some() || accepted.answer.is_some();
+            saved.extend(accepted.saved);
             steps.push(StepRun {
                 name: step.name.clone(),
                 latency,
-                values,
-                failure: failure.map(|failure| self.report_failure(step, failure)),
+                answer: accepted.answer,
+                values: accepted.values,
+                failure: failure.map(|failure| self.report_failure(failure)),
             });
-            if is_failed {
+            if is_last {
                 break;
             }
         }
         Attempt { steps }
     }
 
-    fn report_failure(&self, step: &Step, failure: Failure) -> Failure {
+    fn report_failure(&self, failure: Failure) -> Failure {
         Failure {
-            is_warning: step.warning.contains(&failure.reason),
             message: self.shorten(&failure.message),
             response: self.shorten(&failure.response),
             ..failure
@@ -130,17 +130,14 @@ impl Checker {
         text.chars().take(self.log.length).collect()
     }
 
-    async fn run_step(&self, step: &Step, saved: &mut Variables, started: Instant) -> Result<Values, Failure> {
+    async fn run_step(&self, step: &Step, saved: &Variables, started: Instant) -> Result<Accepted, Failure> {
         let request = step.request(saved, &self.private_key).map_err(|error| Failure::new(FailureReason::Request, error.to_string()))?;
         let mut responses = self.client.send(request);
         let mut failure = None;
         loop {
             match timeout_at(started + step.timeout, responses.next()).await {
                 Ok(Some(response)) => match step.accept(&response?, started.elapsed()) {
-                    Ok(accepted) => {
-                        saved.extend(accepted.saved);
-                        return Ok(accepted.values);
-                    }
+                    Ok(accepted) => return Ok(accepted),
                     Err(rejected) => failure = Some(rejected),
                 },
                 Ok(None) => return Err(failure.unwrap_or_else(|| Failure::new(FailureReason::Connection, "closed without a response"))),
@@ -200,17 +197,17 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn test_run_check_stops_on_a_warning() {
+    async fn test_run_check_passes_on_an_accepted_answer() {
         let steps = [
-            json!({ "url": "https://example.com/status", "expect": { "body": { "/paused": false } }, "warning": ["body"] }),
-            json!({ "url": "https://example.com/quotes" }),
+            json!({ "url": "https://example.com/quotes", "save": { "id": "/id" }, "accept": { "closed": { "status": [400], "body": { "/message": { "includes": "closed" } } } } }),
+            json!({ "url": "https://example.com/quotes/${id}" }),
         ];
-        for (status, state, attempts) in [(200, CheckState::Warning, 1), (503, CheckState::Failed, 2)] {
-            let client = Arc::new(MockCheckClient::new(vec![vec![Ok(mock_response(status, &json!({ "paused": true })))]; 2]));
+        for (message, state, answer) in [("market is closed today", CheckState::Passed, Some("closed")), ("busy", CheckState::Failed, None)] {
+            let client = Arc::new(MockCheckClient::new(vec![vec![Ok(mock_response(400, &json!({ "message": message })))]; 2]));
             let run = Checker::mock(client.clone()).run_check(&Check::mock_with_steps(&steps), &mut History::default()).await;
 
-            assert_eq!((run.state(), run.attempts.len()), (state, attempts));
-            assert!(client.requests.lock().unwrap().iter().all(|request| request.url().path() == "/status"));
+            assert_eq!((run.state(), run.answer()), (state, answer));
+            assert!(client.requests.lock().unwrap().iter().all(|request| request.url().path() == "/quotes"));
         }
     }
 

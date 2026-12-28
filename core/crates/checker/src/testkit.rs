@@ -99,6 +99,7 @@ impl CheckRun {
                 steps: vec![StepRun {
                     name: "Quote".to_string(),
                     latency: Duration::from_millis(400),
+                    answer: None,
                     values: reason.is_none().then(|| ("amount".to_string(), 0.5)).into_iter().collect(),
                     failure: reason.map(|reason| Failure::new(reason, "failed")),
                 }],

@@ -1,6 +1,6 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
-use primitives::{DateTime, Device, OptionStringExt, SupportAgent, SupportMessage, SupportMessageImage, SupportMessageSender, SupportMessageStatus, SupportTyping, SupportTypingStatus};
+use primitives::{Chain, DateTime, Device, OptionStringExt, SupportAgent, SupportContact, SupportMessage, SupportMessageImage, SupportMessageSender, SupportMessageStatus, SupportNode, SupportTyping, SupportTypingStatus};
 use serde::{Deserialize, Serialize};
 
 use super::constants::{CHATWOOT_CONTENT_TYPE_TEXT, CHATWOOT_DELIVERY_STATUS_DELIVERED, CHATWOOT_DELIVERY_STATUS_READ, CHATWOOT_DELIVERY_STATUS_SENT, CHATWOOT_FILE_TYPE_IMAGE};
@@ -269,18 +269,32 @@ pub(crate) struct ChatwootContactUpdate {
 }
 
 impl ChatwootContactUpdate {
-    pub(crate) fn new(device: &Device, identifier_hash: String) -> Self {
+    pub(crate) fn new(device: &Device, identifier_hash: String, country: Option<String>, contact: Option<SupportContact>) -> Self {
         Self {
             identifier: device.id.clone(),
             identifier_hash,
-            custom_attributes: HashMap::from([
+            custom_attributes: [
                 ("device_id".to_string(), device.id.clone()),
                 ("app".to_string(), format!("Version {}, {}, {}", device.version, device.os, device.platform_store.name())),
                 ("device".to_string(), device.model.clone()),
                 ("locale".to_string(), format!("{}, {}", device.locale.as_ref(), device.currency)),
-            ]),
+            ]
+            .into_iter()
+            .chain(country.map(|country| ("country".to_string(), country)))
+            .chain(contact.into_iter().flat_map(|contact| {
+                [
+                    ("timezone".to_string(), contact.timezone),
+                    ("current_wallet_id".to_string(), contact.current_wallet_id.map(|wallet_id| wallet_id.id()).unwrap_or_default()),
+                    ("nodes".to_string(), nodes_text(&contact.nodes)),
+                ]
+            }))
+            .collect(),
         }
     }
+}
+
+fn nodes_text(nodes: &BTreeMap<Chain, SupportNode>) -> String {
+    nodes.iter().map(|(chain, node)| format!("{}: {}", chain.as_ref(), node.as_ref())).collect::<Vec<_>>().join(", ")
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -358,7 +372,7 @@ fn support_delivery_status(status: Option<&str>) -> SupportMessageStatus {
 mod tests {
     use super::*;
     use primitives::currency::Currency;
-    use primitives::{Device, DeviceLocale, PlatformStore, SupportAgent, SupportMessageSender, SupportMessageStatus};
+    use primitives::{Device, DeviceLocale, PlatformStore, SupportAgent, SupportMessageSender, SupportMessageStatus, WalletId};
 
     #[test]
     fn test_chatwoot_contact_update_attributes() {
@@ -372,7 +386,7 @@ mod tests {
             ..Device::mock()
         };
 
-        let update = ChatwootContactUpdate::new(&device, "test-identifier-hash".to_string());
+        let update = ChatwootContactUpdate::new(&device, "test-identifier-hash".to_string(), None, None);
 
         assert_eq!(update.identifier, "test-device-id");
         assert_eq!(serde_json::to_value(&update).unwrap()["identifier_hash"], "test-identifier-hash");
@@ -381,6 +395,28 @@ mod tests {
         assert_eq!(update.custom_attributes.get("device").map(String::as_str), Some("Xiaomi Redmi Note 8 Pro"));
         assert_eq!(update.custom_attributes.get("locale").map(String::as_str), Some("fa, USD"));
         assert_eq!(update.custom_attributes.len(), 4);
+    }
+
+    #[test]
+    fn test_chatwoot_contact_update_country_timezone_wallet_and_nodes() {
+        let attributes = |country: Option<String>, contact| ChatwootContactUpdate::new(&Device::mock(), String::new(), country, Some(contact)).custom_attributes;
+
+        let changed = attributes(
+            Some("DE".to_string()),
+            SupportContact {
+                timezone: "Europe/Berlin".to_string(),
+                current_wallet_id: Some(WalletId::Multicoin("0x1".to_string())),
+                nodes: BTreeMap::from([(Chain::Tron, SupportNode::Public), (Chain::Ethereum, SupportNode::Custom), (Chain::Solana, SupportNode::GemEu)]),
+            },
+        );
+        assert_eq!(changed["country"], "DE");
+        assert_eq!(changed["timezone"], "Europe/Berlin");
+        assert_eq!(changed["current_wallet_id"], "multicoin_0x1");
+        assert_eq!(changed["nodes"], "ethereum: custom, solana: gem_eu, tron: public");
+
+        let default = attributes(None, SupportContact { timezone: "Europe/Berlin".to_string(), current_wallet_id: None, nodes: BTreeMap::new() });
+        assert_eq!(default["nodes"], "", "an empty value clears what the contact kept");
+        assert!(!default.contains_key("country"));
     }
 
     #[test]

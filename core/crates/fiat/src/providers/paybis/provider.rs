@@ -9,7 +9,7 @@ use std::error::Error;
 use super::models::country::country_status;
 use super::{
     client::PaybisClient,
-    mapper::{map_assets, map_webhook},
+    mapper::{map_assets, map_locale, map_webhook},
 };
 use crate::FiatQuoteRequest;
 use primitives::{FiatProviderCountry, FiatProviderName, FiatQuoteResponse, FiatQuoteUrl, FiatQuoteUrlData, FiatWebhook};
@@ -70,7 +70,7 @@ impl FiatProvider for PaybisClient {
             primitives::FiatQuoteType::Sell => false,
         };
         let redirect_url = self
-            .get_redirect_url(&data.wallet_address, &data.quote.fiat_currency, &data.asset_symbol.symbol, &data.quote.id, is_buy, &data.ip_address, &data.locale)
+            .get_redirect_url(&data.wallet_address, &data.quote.fiat_currency, &data.asset_symbol.symbol, &data.quote.id, is_buy, &data.ip_address, map_locale(&data.locale))
             .await?;
 
         Ok(FiatQuoteUrl { redirect_url, provider_transaction_id: None })

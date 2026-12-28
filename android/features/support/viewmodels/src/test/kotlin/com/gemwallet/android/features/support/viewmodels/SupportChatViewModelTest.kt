@@ -28,6 +28,7 @@ import uniffi.gemstone.GemPushResult
 import uniffi.gemstone.GemPushState
 import uniffi.gemstone.GemServiceException
 import uniffi.gemstone.GemSupportServiceInterface
+import java.time.ZoneId
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SupportChatViewModelTest {
@@ -62,6 +63,7 @@ class SupportChatViewModelTest {
         advanceUntilIdle()
 
         assertEquals("offline", ((viewModel.phase.value as GemListPhase.Error).error as GemServiceException.Gateway).msg)
+        coVerify(exactly = 1) { supportService.updateContact(ZoneId.systemDefault().id) }
     }
 
     @Test

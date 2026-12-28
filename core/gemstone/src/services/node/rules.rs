@@ -6,6 +6,7 @@ use crate::services::service_status::GemLatencyStatus;
 use primitives::Chain;
 use primitives::Latency;
 use primitives::NodeSyncStatus;
+use primitives::SupportNode;
 use primitives::node::{Node, NodeState};
 use primitives::node_config::{self, NodePriority, NodeRegion};
 use primitives::node_status::NodeStatus;
@@ -56,6 +57,16 @@ pub fn node_selections(nodes: Vec<Node>, selected_url: &str) -> Vec<GemNodeSelec
             url: node.url,
         })
         .collect()
+}
+
+pub fn support_node(chain: Chain, url: &str) -> Option<SupportNode> {
+    match node_region(url) {
+        Some(NodeRegion::Us) => None,
+        Some(NodeRegion::Eu) => Some(SupportNode::GemEu),
+        Some(NodeRegion::Asia) => Some(SupportNode::GemAsia),
+        None if is_default_node(url, &default_nodes(chain)) => Some(SupportNode::Public),
+        None => Some(SupportNode::Custom),
+    }
 }
 
 fn node_region(url: &str) -> Option<NodeRegion> {

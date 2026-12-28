@@ -9,8 +9,8 @@ use primitives::name::NameRecord;
 use primitives::rewards::{RedemptionRequest, RedemptionResult};
 use primitives::{
     AddressDetails, AddressName, AuthNonce, AuthenticatedRequest, ChainAddress, ChartPeriod, ChartValue, Device, ExploreResponse, FiatQuoteType, FiatQuoteUrl, FiatQuotes, FiatTransactionData, InAppNotification, MarketMetric, NFTAssetData,
-    NFTAssetId, NFTData, PortfolioAssets, PortfolioAssetsRequest, PriceAlert, ReferralCode, ReportNft, Rewards, ScanTransaction, ScanTransactionPayload, SupportMessage, SupportMessageInput, Transaction, TransactionsResponse,
-    WalletConfigurationResult, WalletSubscription, WalletSubscriptionChains, transactions_page_limit,
+    NFTAssetId, NFTData, PortfolioAssets, PortfolioAssetsRequest, PriceAlert, ReferralCode, ReportNft, Rewards, ScanTransaction, ScanTransactionPayload, SupportContact, SupportMessage, SupportMessageInput, Transaction,
+    TransactionsResponse, WalletConfigurationResult, WalletSubscription, WalletSubscriptionChains, transactions_page_limit,
 };
 use serde::de::DeserializeOwned;
 use zeroize::Zeroizing;
@@ -175,6 +175,10 @@ impl<E: RpcClientError> GemDeviceApiClient<E> {
 
     pub async fn send_support_message(&self, input: SupportMessageInput) -> Result<SupportMessage, ClientError> {
         self.send(GemDeviceApiTarget::SendSupportMessage(input)).await
+    }
+
+    pub async fn update_support_contact(&self, contact: SupportContact) -> Result<bool, ClientError> {
+        self.send(GemDeviceApiTarget::UpdateSupportContact(contact)).await
     }
 
     pub async fn send_support_image(&self, image: Vec<u8>, file_name: String, mime_type: String) -> Result<SupportMessage, ClientError> {

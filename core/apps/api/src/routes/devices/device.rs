@@ -8,6 +8,7 @@ use services::support::SupportApiClient;
 
 use crate::auth::device::{AuthenticatedDevice, DeviceJson, VerifiedDeviceId};
 use crate::error::ApiError;
+use crate::request::ClientCountry;
 use crate::response::ApiResponse;
 
 pub async fn register(device_id: VerifiedDeviceId, State(client): State<Arc<DevicesClient>>, device: DeviceJson<Device>) -> Result<ApiResponse<Device>, ApiError> {
@@ -26,12 +27,12 @@ pub async fn is_registered(device_id: VerifiedDeviceId, State(client): State<Arc
     Ok(client.is_device_registered(&device_id.0).await?.into())
 }
 
-pub async fn update(device: AuthenticatedDevice, State(client): State<Arc<DevicesClient>>, State(support): State<Arc<SupportApiClient>>, input: DeviceJson<Device>) -> Result<ApiResponse<Device>, ApiError> {
+pub async fn update(device: AuthenticatedDevice, ClientCountry(country): ClientCountry, State(client): State<Arc<DevicesClient>>, State(support): State<Arc<SupportApiClient>>, input: DeviceJson<Device>) -> Result<ApiResponse<Device>, ApiError> {
     let input = input.into_inner();
     if input.id != device.record.device.id {
         return Err(ApiError::bad_request("Device id mismatch"));
     }
-    if let Err(error) = support.update_contact(device.record.id, &input).await {
+    if let Err(error) = support.update_contact(device.record.id, &input, country, None).await {
         error_with_fields!("support contact update failed", &*error, device_id = device.record.id);
     }
     Ok(client.update_device(input).await?.into())

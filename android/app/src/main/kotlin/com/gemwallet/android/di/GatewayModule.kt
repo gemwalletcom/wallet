@@ -158,8 +158,8 @@ object GatewayModule {
 
     @Provides
     @Singleton
-    fun provideGemSupportService(apiClient: GemstoneDeviceApiClient, store: GemSupportStore, fileStore: GemFileStore, alienProvider: AlienProvider, notificationsService: GemNotificationsService): GemSupportService =
-        GemSupportService(apiClient, store, fileStore, alienProvider, notificationsService)
+    fun provideGemSupportService(apiClient: GemstoneDeviceApiClient, store: GemSupportStore, fileStore: GemFileStore, alienProvider: AlienProvider, notificationsService: GemNotificationsService, nodeService: GemNodeService, session: GemWalletSessionService): GemSupportService =
+        GemSupportService(apiClient, store, fileStore, alienProvider, notificationsService, nodeService, session)
 
     @Provides
     @Singleton

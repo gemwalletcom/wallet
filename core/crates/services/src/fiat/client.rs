@@ -12,7 +12,8 @@ use fiat::{FiatDeviceContext, FiatProvider, FiatWebhookRequest, IpAddressProvide
 use futures::future::join_all;
 use gem_tracing::{error_with_fields, info_with_fields};
 use primitives::{
-    Asset, AssetId, Chain, FiatAsset, FiatAssetSymbol, FiatAssets, FiatQuote, FiatQuoteError as ProviderQuoteError, FiatQuoteType, FiatQuoteUrl, FiatQuoteUrlData, FiatQuotes, FiatTransaction, FiatTransactionData, FiatWebhook, RequestError,
+    Asset, AssetId, Chain, DeviceLocale, FiatAsset, FiatAssetSymbol, FiatAssets, FiatQuote, FiatQuoteError as ProviderQuoteError, FiatQuoteType, FiatQuoteUrl, FiatQuoteUrlData, FiatQuotes, FiatTransaction, FiatTransactionData, FiatWebhook,
+    RequestError,
 };
 use storage::{DatabaseError, WalletAddress};
 use streamer::{FiatWebhookPayload, StreamProducerQueue};
@@ -146,7 +147,7 @@ impl FiatClient {
         })
     }
 
-    pub async fn get_quote_url(&self, quote_id: &str, context: &FiatDeviceContext, locale: &str) -> Result<FiatQuoteUrl, FiatServiceError> {
+    pub async fn get_quote_url(&self, quote_id: &str, context: &FiatDeviceContext, locale: DeviceLocale) -> Result<FiatQuoteUrl, FiatServiceError> {
         context.validate_wallet()?;
         self.consume_limits(context, RateLimitKey::FiatQuoteUrlRequestPerDeviceLimit, RateLimitKey::FiatQuoteUrlRequestPerIpLimit).await?;
         let cached_quote = self.cached_quote(context, quote_id).await?;
@@ -230,7 +231,7 @@ impl FiatClient {
         Ok((quotes, errors))
     }
 
-    async fn create_quote_url(&self, quote_id: &str, context: &FiatDeviceContext, locale: &str, cached_quote: CachedFiatQuote) -> Result<FiatQuoteUrl, FiatServiceError> {
+    async fn create_quote_url(&self, quote_id: &str, context: &FiatDeviceContext, locale: DeviceLocale, cached_quote: CachedFiatQuote) -> Result<FiatQuoteUrl, FiatServiceError> {
         let CachedFiatQuote { quote, asset_symbol, country_code, .. } = cached_quote;
         let provider = self.provider(quote.provider.id.as_ref())?;
         let wallet_address = self.subscription_address(context, quote.asset.chain()).await?;
@@ -244,7 +245,7 @@ impl FiatClient {
             wallet_address: wallet_address.address,
             ip_address: context.ip_address.clone(),
             country_code,
-            locale: locale.to_string(),
+            locale,
         };
 
         let url = provider.get_quote_url(data.clone()).await.map_err(|error| {
