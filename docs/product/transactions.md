@@ -28,6 +28,8 @@ flowchart LR
 | A transaction is sent | a Pending row at once, tracked until the network settles it, whatever screen the user is on | |
 | The network settles it | Successful, or Failed or Reverted | amounts and status come from the network, never from the app's guess |
 | A swap | listed under both the asset paid and the asset received | the user looks for it under either |
+| A refunded swap | keeps the pair the user asked for and shows what came back below it, in the asset and on the network it came back in; it is also listed under that asset, which turns on and refreshes its balance | the refund can arrive in another asset, and funds the wallet does not show look lost |
+| A refund whose asset or amount is unknown | shows Refunded without an amount | a guessed amount is worse than none |
 | A swap, a stake or any other transaction that is not a transfer carries a memo, such as a THORChain swap instruction | its details show no memo | the memo there is the provider's or the network's instruction, not a note the user wrote or needs |
 | A swap paid Gem's fee from the amount paid, such as `0.01 ETH` with a `0.00005 ETH` fee | it shows `0.01 ETH` paid, on every network and provider | it matches the amount the user swapped |
 | Any transaction fails on the network | a Failed transaction of the same type, asset, amount and recipient as its request, listed only by the wallet that sent it; a failed swap shows the least it would have accepted; which networks keep which types is declared in [Transaction history](../FEATURES.md#transaction-history) | nothing moved, so the request is all the network keeps, and nothing reached the recipient |
@@ -70,6 +72,7 @@ A settled transaction pushes to every device subscribed to the wallet. A failed 
 | NFT, sent | 🖼️ Sent NFT: #1234…<br>To 7YjV…RACA | ❌ Transfer: Failed<br>To 7YjV…RACA |
 | NFT, received | 🖼️ Received NFT: #1234…<br>From 7YjV…RACA | no push |
 | Swap | 🔄 Swap from USDC to SOL<br>1 USDC > 0.0084 SOL | ❌ Swap: Failed |
+| Swap, refunded | ↩️ Swap: Refunded<br>1.12 USDC; no second line when the returned amount is unknown | |
 | Token approval | ✅ Token Approval USDC<br>To Uniswap | ❌ Token Approval: Failed |
 | Stake | 🔒 Stake 10 SOL<br>To Everstake | ❌ Stake: Failed |
 | Unstake | 🔒 Unstake 10 SOL<br>From Everstake | ❌ Unstake: Failed |

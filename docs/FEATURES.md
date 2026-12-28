@@ -408,7 +408,7 @@ What each cross-chain provider sends back when a swap does not go through, and w
 
 | Provider | What comes back | Refunded shows when | Swap pair | Refund asset | Refund amount | Refund transaction | Own transfer hidden | Core mapping |
 | --- | --- | --- | :---: | :---: | :---: | :---: | :---: | --- |
-| Relay | The asset paid or the one Relay had already swapped it into, usually USDC, on the source network | Relay reports the refund | ✅ | 🏗️ | 🏗️ | 🏗️ | ✅ | [Relay](../core/crates/swapper/src/relay/mapper.rs) |
+| Relay | The asset paid or the one Relay had already swapped it into, usually USDC, on the source network | Relay reports the refund | ✅ | ✅ | ✅ | ✅ | ✅ | [Relay](../core/crates/swapper/src/relay/mapper.rs) |
 | NEAR Intents | The asset paid, on the source network; rarely a part beside the payout | NEAR Intents reports the refund | ✅ | 🏗️ | 🏗️ | 🏗️ | ✅ | [NEAR Intents](../core/crates/swapper/src/near_intents/provider.rs) |
 | THORChain | The asset paid less the network fee, on the source network; whole, or a part beside the payout | THORChain has sent the funds back | 🏗️ minimum | 🏗️ | 🏗️ | 🏗️ | ✅ | [THORChain](../core/crates/swapper/src/thorchain/swap_mapper.rs) |
 | Chainflip | The asset paid less fees, on the source network; whole, or a part beside the payout | Chainflip reports the refund | 🏗️ minimum | 🏗️ | 🏗️ | 🏗️ | 🏗️ | [vault](../core/crates/swapper/src/chainflip/client/model.rs) · [broker](../core/crates/swapper/src/chainflip/broker/status.rs) |

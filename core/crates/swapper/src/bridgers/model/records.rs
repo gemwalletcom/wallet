@@ -121,6 +121,7 @@ mod tests {
                     value: BigUint::from(75_000_000_000_000_000u64),
                 }),
                 reason: None,
+                refund: None,
             })
         );
         assert_eq!(

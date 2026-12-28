@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.gemwallet.android.ui.components.InfoSheetEntity
 import com.gemwallet.android.ui.components.LocalNumericTransition
 import com.gemwallet.android.ui.components.NumericText
+import com.gemwallet.android.ui.components.image.AssetIcon
 import com.gemwallet.android.ui.components.image.ListItemImageView
 import com.gemwallet.android.ui.components.list_item.property.PropertyDataText
 import com.gemwallet.android.ui.components.list_item.property.PropertyItem
@@ -109,10 +110,8 @@ enum class ListItemTagType {
 sealed interface ListItemImage {
     val style: ListItemImageStyle
 
-    data class Asset(val icon: GemAssetIcon) : ListItemImage {
+    data class Asset(val icon: GemAssetIcon, override val style: ListItemImageStyle = ListItemImageStyle.Avatar) : ListItemImage {
         constructor(chain: String) : this(GemAssetIcon(image = GemAssetIconImage.Local(chain), badge = null, placeholder = null))
-
-        override val style: ListItemImageStyle = ListItemImageStyle.Avatar
     }
 
     data class Url(val url: String, val placeholder: String? = null) : ListItemImage {
@@ -174,7 +173,7 @@ fun ListItem(model: ListItemModel, listPosition: ListPosition, modifier: Modifie
         modifier = modifier,
         listPosition = listPosition,
         minHeight = minHeight,
-        leading = model.image?.let { image -> { ListItemImageView(image = image) } },
+        leading = model.image?.let { image -> { ListItemLeadingImage(image) } },
         title = {
             ListItemTitleText(
                 text = model.title,
@@ -216,6 +215,14 @@ fun ListItem(model: ListItemModel, listPosition: ListPosition, modifier: Modifie
             }
         },
     )
+}
+
+@Composable
+private fun ListItemLeadingImage(image: ListItemImage) {
+    when (image) {
+        is ListItemImage.Asset -> AssetIcon(image.icon, size = image.style.size)
+        else -> ListItemImageView(image = image)
+    }
 }
 
 @Composable

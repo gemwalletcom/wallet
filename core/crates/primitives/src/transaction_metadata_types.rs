@@ -41,6 +41,9 @@ pub struct TransactionSwapMetadata {
     #[model(skip)]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<SwapFailureReason>,
+    #[model(skip)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refund: Option<TransactionSwapRefund>,
 }
 
 impl TransactionSwapMetadata {
@@ -56,6 +59,10 @@ impl TransactionSwapMetadata {
         Self { referral_fee, ..self }
     }
 
+    pub fn with_refund(self, refund: Option<TransactionSwapRefund>) -> Self {
+        Self { refund, ..self }
+    }
+
     pub fn from_provider_id(from_asset: AssetId, from_value: BigUint, to_asset: AssetId, to_value: BigUint, provider: Option<String>) -> Self {
         Self {
             from_asset,
@@ -65,8 +72,19 @@ impl TransactionSwapMetadata {
             provider,
             referral_fee: None,
             reason: None,
+            refund: None,
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TransactionSwapRefund {
+    pub asset_id: AssetId,
+    #[serde(serialize_with = "serialize_biguint", deserialize_with = "deserialize_biguint_from_str")]
+    pub value: BigUint,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transaction_hash: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Model)]

@@ -204,7 +204,7 @@ internal fun GemListRow.uiModel(context: Context): GemListRowUIModel = when (thi
     is GemListRow.Icon -> GemListRowUIModel.Icon(icon = icon, imageUrl = imageUrl)
 
     is GemListRow.AssetChange -> GemListRowUIModel.Item(
-        ListItemModel(title = name, subtitle = amount.text(), subtitleStyle = amount.tone.textStyle(), image = ListItemImage.Asset(icon)),
+        ListItemModel(title = name, subtitle = amount.text(), subtitleStyle = amount.tone.textStyle(), image = ListItemImage.Asset(icon, ListItemImageStyle.Glyph)),
     )
 
     is GemListRow.Avatar -> GemListRowUIModel.Avatar(image = avatar.listItemImage())

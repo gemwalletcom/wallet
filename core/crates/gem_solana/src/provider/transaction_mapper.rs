@@ -498,6 +498,7 @@ mod tests {
                     value: BigUint::from(47_196u32),
                 }),
                 reason: None,
+                refund: None,
             })
         );
     }
@@ -520,6 +521,7 @@ mod tests {
                     value: BigUint::from(47_893u32),
                 }),
                 reason: None,
+                refund: None,
             })
         );
     }
@@ -542,6 +544,7 @@ mod tests {
                     value: BigUint::from(50_000u32),
                 }),
                 reason: None,
+                refund: None,
             })
         );
     }

@@ -1,4 +1,6 @@
-use primitives::{Chain, DateTime, Transaction, TransactionChange, TransactionMetadata, TransactionState, TransactionStateRequest, TransactionType, TransactionUpdate, chain_transaction_timeout, swap_transaction_timeout};
+use primitives::{
+    Chain, DateTime, Transaction, TransactionChange, TransactionMetadata, TransactionState, TransactionStateRequest, TransactionSwapMetadata, TransactionType, TransactionUpdate, chain_transaction_timeout, swap_transaction_timeout,
+};
 use std::sync::Arc;
 use std::time::Duration;
 use swapper::{SwapResult, SwapResultRequest, SwapperProvider, swapper::GemSwapper};
@@ -12,8 +14,8 @@ pub struct SwapStateRequest {
     pub transaction: TransactionStateRequest,
     pub state: TransactionState,
     pub swap_provider: SwapperProvider,
-    pub destination_chain: Chain,
     pub swap_result: SwapResultRequest,
+    pub metadata: TransactionSwapMetadata,
 }
 
 pub struct StatusProvider {
@@ -34,7 +36,7 @@ impl StatusProvider {
 
     async fn get_swap_status(&self, chain: Chain, request: SwapStateRequest) -> Result<TransactionUpdate, TransactionStatusError> {
         let created_at = request.transaction.created_at;
-        let destination_chain = request.destination_chain;
+        let destination_chain = request.metadata.to_asset.chain;
         let result = self.swap_transaction_status(chain, request).await;
         get_transaction_update(chain, Some(destination_chain), created_at, result)
     }
@@ -54,13 +56,13 @@ impl StatusProvider {
         }
 
         let update = match route {
-            Some((swap_provider, destination_chain)) => {
+            Some((swap_provider, metadata)) => {
                 let request = SwapStateRequest {
                     transaction: request,
                     state: transaction.state,
                     swap_provider,
-                    destination_chain,
                     swap_result: SwapResultRequest::from(transaction),
+                    metadata,
                 };
                 self.get_swap_status(chain, request).await?
             }
@@ -86,7 +88,7 @@ impl StatusProvider {
                 let source_chain_update = self.chain_status(chain, request.transaction).await?;
                 Ok(pending_cross_chain_swap_update(source_chain_update))
             }
-            TransactionState::InTransit => self.swap_provider_status(request.swap_provider, &request.swap_result).await,
+            TransactionState::InTransit => self.swap_provider_status(request).await,
             state @ (TransactionState::Confirmed | TransactionState::Failed | TransactionState::Reverted | TransactionState::Refunded) => Ok(TransactionUpdate::new_state(state)),
         }
     }
@@ -96,18 +98,26 @@ impl StatusProvider {
         provider.get_transaction_status(request).await.map_err(|error| TransactionStatusError::from(map_network_error(error)))
     }
 
-    async fn swap_provider_status(&self, provider: SwapperProvider, request: &SwapResultRequest) -> Result<TransactionUpdate, TransactionStatusError> {
-        let result = self.swapper.get_swap_result(provider, request).await.map_err(|error| TransactionStatusError::NetworkError(error.to_string()))?;
-        Ok(in_transit_swap_update(result))
+    async fn swap_provider_status(&self, request: SwapStateRequest) -> Result<TransactionUpdate, TransactionStatusError> {
+        let result = self
+            .swapper
+            .get_swap_result(request.swap_provider, &request.swap_result)
+            .await
+            .map_err(|error| TransactionStatusError::NetworkError(error.to_string()))?;
+        Ok(in_transit_swap_update(result, request.metadata))
     }
 }
 
-fn in_transit_swap_update(result: SwapResult) -> TransactionUpdate {
+fn in_transit_swap_update(result: SwapResult, stored: TransactionSwapMetadata) -> TransactionUpdate {
     let state = result.status.transaction_state().unwrap_or(TransactionState::InTransit);
     let eta_in_seconds = if state.is_completed() { 0 } else { result.eta_in_seconds.unwrap_or_default() };
-    let changes = result
-        .metadata
-        .map(|metadata| TransactionChange::Metadata(TransactionMetadata::Swap(metadata)))
+    let metadata = if state.is_completed() && result.metadata.is_some() {
+        result.merged_metadata(state, Some(stored))
+    } else {
+        result.metadata
+    };
+    let changes = metadata
+        .map(|metadata| TransactionChange::Metadata(TransactionMetadata::Swap(Box::new(metadata))))
         .into_iter()
         .chain([TransactionChange::ConfirmationEtaSeconds(eta_in_seconds)])
         .collect();
@@ -162,7 +172,7 @@ fn get_transaction_update(chain: Chain, destination_chain: Option<Chain>, create
 mod tests {
     use super::*;
     use num_bigint::BigUint;
-    use primitives::{DurationExt, SwapProvider, TransactionSwapMetadata, swap::SwapStatus};
+    use primitives::{DurationExt, swap::SwapStatus};
 
     #[test]
     fn test_get_transaction_update() {
@@ -239,37 +249,38 @@ mod tests {
 
     #[test]
     fn test_in_transit_swap_update() {
-        let metadata = TransactionSwapMetadata::new(Chain::Ton.as_asset_id(), BigUint::from(1000000u64), Chain::Solana.as_asset_id(), BigUint::from(966847u64), SwapProvider::NearIntents);
-        let completed = in_transit_swap_update(SwapResult {
-            metadata: Some(metadata.clone()),
-            eta_in_seconds: Some(120),
-            ..SwapResult::from(SwapStatus::Completed)
-        });
-        let pending = in_transit_swap_update(SwapResult {
-            eta_in_seconds: Some(120),
-            ..SwapResult::from(SwapStatus::Pending)
-        });
-        let missing = in_transit_swap_update(SwapResult::pending());
-        assert_eq!(completed.state, TransactionState::Confirmed);
-        assert!(completed.changes.contains(&TransactionChange::Metadata(TransactionMetadata::Swap(metadata))));
-        assert_eq!(pending.state, TransactionState::InTransit);
-        assert_eq!(pending.changes, vec![TransactionChange::ConfirmationEtaSeconds(120)]);
-        assert_eq!(missing.changes, vec![TransactionChange::ConfirmationEtaSeconds(0)]);
-        assert_eq!(completed.changes.last(), Some(&TransactionChange::ConfirmationEtaSeconds(0)));
+        let stored = TransactionSwapMetadata::mock();
+        let reported = TransactionSwapMetadata {
+            to_value: BigUint::from(966847u64),
+            ..stored.clone()
+        };
+        for (status, metadata, eta_in_seconds, state, saved, eta) in [
+            (SwapStatus::Completed, Some(reported.clone()), Some(120), TransactionState::Confirmed, Some(reported), 0),
+            (SwapStatus::Refunded, None, Some(120), TransactionState::Refunded, None, 0),
+            (SwapStatus::Pending, None, Some(120), TransactionState::InTransit, None, 120),
+            (SwapStatus::Pending, None, None, TransactionState::InTransit, None, 0),
+        ] {
+            let result = SwapResult {
+                metadata,
+                eta_in_seconds,
+                ..SwapResult::from(status)
+            };
+            let saved = saved.map(|metadata| TransactionChange::Metadata(TransactionMetadata::Swap(Box::new(metadata))));
+            let changes = saved.into_iter().chain([TransactionChange::ConfirmationEtaSeconds(eta)]).collect();
+            assert_eq!(in_transit_swap_update(result, stored.clone()), TransactionUpdate::new(state, changes));
+        }
     }
 }
 
-fn swap_route(transaction: &Transaction) -> Option<(SwapperProvider, Chain)> {
+fn swap_route(transaction: &Transaction) -> Option<(SwapperProvider, TransactionSwapMetadata)> {
     let metadata = transaction.swap_metadata()?;
-    let provider = metadata.swap_provider()?;
-    Some((provider, metadata.to_asset.chain))
+    Some((metadata.swap_provider()?, metadata))
 }
 
 #[cfg(test)]
 mod swap_route_tests {
     use super::swap_route;
-    use num_bigint::BigUint;
-    use primitives::{AssetId, Chain, SwapProvider, Transaction, TransactionSwapMetadata};
+    use primitives::{SwapProvider, Transaction, TransactionSwapMetadata};
     use serde_json::json;
 
     #[test]
@@ -290,11 +301,6 @@ mod swap_route_tests {
             .is_none()
         );
 
-        let metadata = TransactionSwapMetadata::new(AssetId::from_chain(Chain::Ethereum), BigUint::from(1u64), AssetId::from_chain(Chain::Solana), BigUint::from(2u64), SwapProvider::Thorchain);
-        let route = swap_route(&Transaction {
-            metadata: Some(serde_json::to_value(metadata).unwrap()),
-            ..Transaction::mock()
-        });
-        assert_eq!(route, Some((SwapProvider::Thorchain, Chain::Solana)));
+        assert_eq!(swap_route(&Transaction::mock_swap()), Some((SwapProvider::Thorchain, TransactionSwapMetadata::mock())));
     }
 }

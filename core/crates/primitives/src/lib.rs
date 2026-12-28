@@ -171,7 +171,7 @@ pub mod hex;
 pub use self::hex::{HexError, decode_hex, decode_hex_array, decode_hex_literal};
 pub mod transaction_metadata_types;
 pub use self::transaction_metadata_types::{
-    TransactionNFTTransferMetadata, TransactionPaymentMetadata, TransactionPerpetualMetadata, TransactionResourceTypeMetadata, TransactionSmartContractMetadata, TransactionSwapMetadata, TransactionSwapReferralFee,
+    TransactionNFTTransferMetadata, TransactionPaymentMetadata, TransactionPerpetualMetadata, TransactionResourceTypeMetadata, TransactionSmartContractMetadata, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionSwapRefund,
     TransactionWalletConnectMetadata,
 };
 pub mod wallet_connect_namespace;

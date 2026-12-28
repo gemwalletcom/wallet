@@ -69,6 +69,13 @@ internal fun TransactionScene(title: String, sections: List<GemGroup>, headerAct
 
                         is GemTransactionDetailRow.SwapProgress -> TransactionSwapProgressItem(row.progress)
 
+                        is GemTransactionDetailRow.Refund -> GemListRowView(
+                            row = row.refund.row,
+                            listPosition = position,
+                            modifier = Modifier.clickable { onAction(TransactionAction.OpenAsset(AssetId(row.refund.assetId))) },
+                            accessory = { DataBadgeChevron() },
+                        )
+
                         is GemTransactionDetailRow.Row -> GemListRowView(
                             row = row.row,
                             listPosition = position,

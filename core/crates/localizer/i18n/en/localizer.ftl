@@ -84,3 +84,4 @@ notification_action_freeze = Freeze
 notification_action_unfreeze = Unfreeze
 notification_action_smart_contract = Smart Contract
 notification_transaction_failed_title = ❌ {$action}: Failed
+notification_transaction_refunded_title = ↩️ {$action}: Refunded

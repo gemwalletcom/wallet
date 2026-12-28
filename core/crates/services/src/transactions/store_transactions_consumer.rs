@@ -146,7 +146,7 @@ impl StoreTransactionsConsumer {
     }
 
     async fn get_existing_assets_and_queue_missing(&self, config: &StoreTransactionsConsumerConfig, transactions: &[Transaction]) -> Result<HashMap<AssetId, AssetPriceMetadata>, Box<dyn Error + Send + Sync>> {
-        let asset_ids: Vec<AssetId> = transactions.iter().flat_map(Transaction::asset_ids).collect::<HashSet<_>>().into_iter().collect();
+        let asset_ids: Vec<AssetId> = transactions.iter().flat_map(Transaction::asset_ids_with_refund).collect::<HashSet<_>>().into_iter().collect();
         let nft_asset_ids: Vec<NFTAssetId> = transactions.iter().filter_map(Transaction::nft_asset_id).collect::<HashSet<_>>().into_iter().collect();
 
         let ((existing_assets, missing_assets), missing_nft_assets) = tokio::try_join!(
@@ -191,13 +191,13 @@ impl StoreTransactionsConsumer {
     fn assets_addresses(subscribed_transactions: &[(&DeviceSubscription, &Transaction)], assets: &HashMap<AssetId, AssetPriceMetadata>) -> Vec<AssetAddress> {
         subscribed_transactions
             .iter()
-            .filter(|(_, transaction)| Self::should_store_asset_addresses(transaction))
             .flat_map(|(subscription, transaction)| {
-                transaction
-                    .assets_addresses_with_fee()
-                    .into_iter()
-                    .filter(|address| address.address == subscription.address)
-                    .filter(|address| assets.contains_key(&address.asset_id))
+                let assets_addresses = if Self::should_store_asset_addresses(transaction) {
+                    transaction.assets_addresses_with_fee()
+                } else {
+                    transaction.refund_asset_address().into_iter().collect()
+                };
+                assets_addresses.into_iter().filter(|address| address.address == subscription.address).filter(|address| assets.contains_key(&address.asset_id))
             })
             .collect::<HashSet<_>>()
             .into_iter()
@@ -220,7 +220,7 @@ impl StoreTransactionsConsumer {
                     .iter()
                     .filter(|transaction| transaction.addresses().contains(&subscription.address) && config.should_notify_transaction(transaction, &subscription.address, is_notify_devices, send_addresses))
                     .map(|transaction| {
-                        let assets = transaction.asset_ids().iter().filter_map(|id| assets.get(id)).map(|asset_price| asset_price.asset.asset.clone()).collect();
+                        let assets = transaction.asset_ids_with_refund().iter().filter_map(|id| assets.get(id)).map(|asset_price| asset_price.asset.asset.clone()).collect();
                         (subscription.clone(), (*transaction).clone(), assets)
                     })
                     .collect::<Vec<_>>()
@@ -577,6 +577,22 @@ mod tests {
             subscribed.iter().map(|(_, transaction)| transaction.asset_id.clone()).collect::<Vec<_>>(),
             vec![AssetId::from_chain(Chain::Ethereum), HYPERCORE_PERPETUAL_USDC.id.clone()]
         );
+    }
+
+    #[test]
+    fn test_refunded_swap_assets() {
+        let usdc = Asset::mock_ethereum_usdc();
+        let swap = Transaction::mock_refunded_swap(usdc.id.clone());
+        let subscriptions = [DeviceSubscription::mock(&swap.from)];
+        let transactions = [swap.clone()];
+        let mut assets = HashMap::from([Asset::mock_eth(), Asset::mock_btc()].map(|asset| (asset.id.clone(), AssetPriceMetadata::mock_with_asset(asset))));
+
+        let subscribed = StoreTransactionsConsumer::subscribed_transactions(&StoreTransactionsConsumerConfig::mock(), &subscriptions, &transactions, &assets);
+        assert_eq!(subscribed.len(), 1, "a refund in an unknown asset keeps the swap");
+        assert_eq!(StoreTransactionsConsumer::assets_addresses(&subscribed, &assets), vec![]);
+
+        assets.insert(usdc.id.clone(), AssetPriceMetadata::mock_with_asset(usdc.clone()));
+        assert_eq!(StoreTransactionsConsumer::assets_addresses(&subscribed, &assets), vec![AssetAddress::new(usdc.id, swap.from, None)]);
     }
 
     #[test]

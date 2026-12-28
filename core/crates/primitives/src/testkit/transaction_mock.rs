@@ -1,5 +1,8 @@
 use crate::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
-use crate::{AssetId, Chain, DateTime, PerpetualDirection, SwapProvider, Transaction, TransactionDirection, TransactionId, TransactionPerpetualMetadata, TransactionState, TransactionSwapMetadata, TransactionType, TransactionUtxoInput};
+use crate::{
+    AssetId, Chain, DateTime, PerpetualDirection, SwapProvider, Transaction, TransactionDirection, TransactionId, TransactionPerpetualMetadata, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionSwapRefund,
+    TransactionType, TransactionUtxoInput,
+};
 use num_bigint::BigUint;
 
 impl Transaction {
@@ -100,6 +103,15 @@ impl Transaction {
         )
     }
 
+    pub fn mock_refunded_swap(refund_asset_id: AssetId) -> Self {
+        let metadata = TransactionSwapMetadata::mock().with_refund(Some(TransactionSwapRefund::mock(refund_asset_id)));
+        Self {
+            state: TransactionState::Refunded,
+            metadata: Some(serde_json::to_value(metadata).unwrap()),
+            ..Self::mock_swap()
+        }
+    }
+
     pub fn mock_utxo(utxo_inputs: Vec<TransactionUtxoInput>, utxo_outputs: Vec<TransactionUtxoInput>) -> Self {
         Transaction::new_with_utxo(
             "btc_tx_hash".to_string(),
@@ -127,6 +139,25 @@ impl TransactionSwapMetadata {
             BigUint::from(10_000_000_000_000_000_000u128),
             SwapProvider::Thorchain,
         )
+    }
+}
+
+impl TransactionSwapReferralFee {
+    pub fn mock() -> Self {
+        Self {
+            asset_id: AssetId::from_chain(Chain::Ethereum),
+            value: BigUint::from(5u32),
+        }
+    }
+}
+
+impl TransactionSwapRefund {
+    pub fn mock(asset_id: AssetId) -> Self {
+        Self {
+            asset_id,
+            value: BigUint::from(1121786u32),
+            transaction_hash: None,
+        }
     }
 }
 

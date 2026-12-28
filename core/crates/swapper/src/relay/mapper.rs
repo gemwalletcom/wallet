@@ -4,15 +4,15 @@ use gem_ton::models::TonConnectMessage;
 use num_bigint::BigUint;
 use num_traits::Zero;
 use primitives::{
-    TransactionSwapMetadata, TransactionSwapReferralFee,
-    swap::{ApprovalData, EVM_REFERRAL_ADDRESS, SwapFailureReason},
+    TransactionSwapMetadata, TransactionSwapReferralFee, TransactionSwapRefund,
+    swap::{ApprovalData, EVM_REFERRAL_ADDRESS, SwapFailureReason, SwapStatus},
 };
 
 use super::{
     asset::map_currency_to_asset_id,
     chain::RelayChain,
     contracts,
-    model::{RelayQuoteResponse, RelayRequest, RelayRequestAppFees},
+    model::{RelayQuoteResponse, RelayRequest, RelayRequestAppFees, RelayRequestData},
 };
 use crate::{
     Deployment, SwapResult, SwapperError, SwapperProvider, SwapperQuoteData,
@@ -108,6 +108,16 @@ fn map_referral_fee(app_fees: Option<&RelayRequestAppFees>) -> Option<Transactio
     })
 }
 
+fn map_refund(data: &RelayRequestData) -> Option<TransactionSwapRefund> {
+    let refund = data.refund_currency_data.as_ref()?;
+    let chain = RelayChain::from_chain_id(refund.currency.chain_id)?.to_chain();
+    Some(TransactionSwapRefund {
+        asset_id: map_currency_to_asset_id(chain, &refund.currency.address),
+        value: BigUint::from_str(refund.amount.as_deref()?).ok()?,
+        transaction_hash: data.out_txs.first().and_then(|transaction| transaction.tx_hash.clone()),
+    })
+}
+
 fn map_failure_reason(reason: &str) -> SwapFailureReason {
     match reason {
         "SLIPPAGE" | "TOO_LITTLE_RECEIVED" | "SWAP_IMPACT_TOO_HIGH" => SwapFailureReason::Slippage,
@@ -121,6 +131,7 @@ fn map_failure_reason(reason: &str) -> SwapFailureReason {
 }
 
 pub fn map_swap_result(request: &RelayRequest) -> SwapResult {
+    let status = request.swap_status();
     let metadata = request.data.as_ref().and_then(|data| {
         let route = data.route.as_ref()?;
         let currency_in = route.currency_in()?;
@@ -135,14 +146,15 @@ pub fn map_swap_result(request: &RelayRequest) -> SwapResult {
                 BigUint::from_str(currency_out.amount.as_deref()?).ok()?,
                 SwapperProvider::Relay,
             )
-            .with_referral_fee(map_referral_fee(data.app_fees.as_ref())),
+            .with_referral_fee(map_referral_fee(data.app_fees.as_ref()))
+            .with_refund(map_refund(data).filter(|_| status == SwapStatus::Refunded)),
         )
     });
 
     SwapResult {
         metadata,
         reason: request.data.as_ref().and_then(|data| data.refund_fail_reason.as_deref().or(data.fail_reason.as_deref())).map(map_failure_reason),
-        ..SwapResult::from(request.swap_status())
+        ..SwapResult::from(status)
     }
 }
 
@@ -154,7 +166,6 @@ mod tests {
         AssetId, Chain,
         asset_constants::{BASE_USDC_ASSET_ID, ETHEREUM_USDC_ASSET_ID},
         chain_evm::EVMChain,
-        swap::SwapStatus,
     };
 
     #[test]
@@ -392,14 +403,27 @@ mod tests {
         assert_eq!(metadata.to_value, BigUint::from(1101293561931134u64));
 
         let refunded_response: RelayRequestsResponse = serde_json::from_str(include_str!("testdata/request_base_to_solana_refunded.json")).unwrap();
-        let result = map_swap_result(refunded_response.requests.first().unwrap());
+        let refunded = refunded_response.requests.into_iter().next().unwrap();
+        let result = map_swap_result(&refunded);
 
         assert_eq!(result.status, SwapStatus::Refunded);
+        let metadata = result.metadata.unwrap();
         assert_eq!(
-            result.metadata.unwrap().to_asset,
+            metadata.to_asset,
             AssetId::from_token(Chain::Solana, "dZRyAE8tBAdeNujJHnT2s64Q95A38o36jLpxfCCpump"),
             "a refund keeps the asset it was meant to reach"
         );
+        assert_eq!(
+            metadata.refund,
+            Some(TransactionSwapRefund {
+                asset_id: BASE_USDC_ASSET_ID.clone(),
+                value: BigUint::from(1121786u32),
+                transaction_hash: Some("0x1111111111111111111111111111111111111111111111111111111111111111".to_string()),
+            })
+        );
+
+        let failed = RelayRequest { status: RelayStatus::Failure, ..refunded };
+        assert_eq!(map_swap_result(&failed).metadata.unwrap().refund, None, "nothing came back until Relay reports the refund");
 
         let ton_response: RelayRequestsResponse = serde_json::from_str(include_str!("testdata/request_ton_to_robinhood.json")).unwrap();
         let result = map_swap_result(ton_response.requests.first().unwrap());

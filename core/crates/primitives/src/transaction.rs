@@ -371,8 +371,21 @@ impl Transaction {
         asset_ids.into_iter().collect::<HashSet<_>>().into_iter().collect()
     }
 
+    pub fn refund_asset_id(&self) -> Option<AssetId> {
+        self.swap_metadata()?.refund.map(|refund| refund.asset_id)
+    }
+
+    pub fn refund_asset_address(&self) -> Option<AssetAddress> {
+        let asset_id = self.refund_asset_id().filter(|asset_id| asset_id.chain == self.asset_id.chain)?;
+        Some(AssetAddress::new(asset_id, self.sender_address()?, None))
+    }
+
+    pub fn asset_ids_with_refund(&self) -> Vec<AssetId> {
+        self.asset_ids().into_iter().chain(self.refund_asset_id()).collect::<HashSet<_>>().into_iter().collect()
+    }
+
     pub fn associated_asset_ids(&self) -> Vec<AssetId> {
-        self.asset_ids().into_iter().chain([self.asset_id.clone(), self.fee_asset_id.clone()]).collect::<HashSet<_>>().into_iter().collect()
+        self.asset_ids_with_refund().into_iter().chain([self.asset_id.clone(), self.fee_asset_id.clone()]).collect::<HashSet<_>>().into_iter().collect()
     }
 
     pub fn assets_addresses(&self) -> Vec<AssetAddress> {
@@ -415,7 +428,12 @@ impl Transaction {
             TransactionType::Swap => self
                 .swap_metadata()
                 .map(|metadata| vec![AssetAddress::new(metadata.from_asset, self.from.clone(), None), AssetAddress::new(metadata.to_asset, self.to.clone(), None)])
-                .unwrap_or_default(),
+                .unwrap_or_default()
+                .into_iter()
+                .chain(self.refund_asset_address())
+                .collect::<HashSet<_>>()
+                .into_iter()
+                .collect(),
         }
     }
 
@@ -492,6 +510,22 @@ mod tests {
         };
 
         assert_eq!(transaction.asset_ids(), vec![transaction.asset_id]);
+    }
+
+    #[test]
+    fn test_refund_asset() {
+        let usdc = Asset::mock_ethereum_usdc().id;
+        let transaction = Transaction::mock_refunded_swap(usdc.clone());
+
+        assert!(!transaction.asset_ids().contains(&usdc));
+        assert!(transaction.asset_ids_with_refund().contains(&usdc));
+        assert!(transaction.assets_addresses().contains(&AssetAddress::new(usdc.clone(), transaction.from.clone(), None)));
+        assert_eq!(transaction.refund_asset_address(), Some(AssetAddress::new(usdc, transaction.from.clone(), None)));
+        assert_eq!(
+            Transaction::mock_refunded_swap(AssetId::from_chain(Chain::Solana)).refund_asset_address(),
+            None,
+            "a refund on another network goes to an address the source transaction does not know"
+        );
     }
 
     #[test]

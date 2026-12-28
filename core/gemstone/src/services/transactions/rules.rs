@@ -9,8 +9,8 @@ use primitives::{
 
 use super::model::{
     GemAmountSign, GemHeaderAmount, GemSwapAgain, GemSwapProgress, GemSwapProgressRow, GemSwapProgressStep, GemTransactionAmount, GemTransactionBadge, GemTransactionDetailItem, GemTransactionDetailRow, GemTransactionDetailRows,
-    GemTransactionDetails, GemTransactionFeeRow, GemTransactionFilter, GemTransactionHeader, GemTransactionHeaderAction, GemTransactionHeaderKind, GemTransactionParticipantRole, GemTransactionRow, GemTransactionRowSubtitle,
-    GemTransactionRowValue, GemTransactionStateTone, GemTransactionStatus, GemTransactionSubtitle, GemTransactionTitle, GemTransactionValue,
+    GemTransactionDetails, GemTransactionFeeRow, GemTransactionFilter, GemTransactionHeader, GemTransactionHeaderAction, GemTransactionHeaderKind, GemTransactionParticipantRole, GemTransactionRefund, GemTransactionRow,
+    GemTransactionRowSubtitle, GemTransactionRowValue, GemTransactionStateTone, GemTransactionStatus, GemTransactionSubtitle, GemTransactionTitle, GemTransactionValue,
 };
 use crate::address_formatter::format_address;
 use crate::config::image::GemImage;
@@ -24,6 +24,7 @@ use crate::services::assets::icon::asset_icon;
 use crate::services::assets::icon::{GemAssetIcon, GemAssetIconImage};
 use crate::services::assets::rules::{fee_amount, fiat_amount_of};
 use crate::services::collections::unique;
+use crate::services::confirm::rules::asset_change_row;
 use crate::services::localization::GemLocalizedText;
 use crate::services::perpetual::rules as perpetual_rules;
 use crate::services::swap::model::GemSwapRate;
@@ -195,6 +196,7 @@ pub fn detail_rows(extended: &TransactionExtended, wallet_type: WalletType, part
         header: header(extended, &currency),
         header_action: header_action(transaction),
         swap_progress: details.swap_progress,
+        refund: refund(extended),
         swap_again: details.swap_again,
         estimated_confirmation_seconds: details.estimated_confirmation_seconds,
         participant,
@@ -311,6 +313,7 @@ pub fn detail_sections(rows: &GemTransactionDetailRows) -> Vec<GemGroup> {
     [
         ("header", vec![detail_item("header", Header { header: rows.header.clone() })]),
         ("swap_progress", rows.swap_progress.clone().map(|progress| detail_item("swap_progress", SwapProgress { progress })).into_iter().collect()),
+        ("refund", rows.refund.clone().map(|refund| detail_item("refund", Refund { refund })).into_iter().collect()),
         (
             "swap_again",
             rows.swap_again.clone().map(|swap| detail_item("swap_again", SwapAgain { title: GemLocalizedText::SwapAgain, swap })).into_iter().collect(),
@@ -502,6 +505,15 @@ fn swap_rate(extended: &TransactionExtended) -> Option<GemSwapRate> {
 enum SwapLeg {
     From,
     To,
+}
+
+fn refund(extended: &TransactionExtended) -> Option<GemTransactionRefund> {
+    let refund = extended.transaction.swap_metadata()?.refund?;
+    let asset = extended.assets.iter().chain([&extended.asset]).find(|asset| asset.id == refund.asset_id)?;
+    Some(GemTransactionRefund {
+        row: asset_change_row(&refund.value.into(), asset),
+        asset_id: refund.asset_id,
+    })
 }
 
 fn swap_leg_value(transaction: &Transaction, asset: &Asset, assets: &[Asset], leg: SwapLeg) -> Option<(Asset, GemBigUint)> {
@@ -1559,6 +1571,32 @@ mod tests {
             },
             "the status reads the state in its tone and explains it"
         );
+    }
+
+    #[test]
+    fn test_detail_sections_show_what_a_refund_returned() {
+        let usdc = Asset::mock_ethereum_usdc();
+        let rows = |assets: Vec<Asset>| {
+            let refunded = TransactionExtended {
+                assets,
+                ..TransactionExtended::mock_transaction(Transaction::mock_refunded_swap(usdc.id.clone()))
+            };
+            detail_rows(&refunded, WalletType::Multicoin, None, BlockExplorerLink::mock_with_address("tx"), Currency::USD)
+        };
+
+        let shown = rows(vec![Asset::mock_eth(), Asset::mock_btc(), usdc.clone()]);
+        assert!(matches!(shown.header, GemTransactionHeader::Swap { .. }), "the header stays the swap the user asked for");
+        assert_eq!(detail_sections(&shown)[2].id.as_deref(), Some("refund"), "what came back follows the swap steps");
+        let Some(GemTransactionRefund {
+            asset_id,
+            row: GemListRow::AssetChange { amount, .. },
+        }) = shown.refund
+        else {
+            panic!("missing refund row");
+        };
+        assert_eq!((asset_id, amount.value, amount.tone), (usdc.id.clone(), 1.121786, GemValueTone::Positive));
+
+        assert_eq!(rows(vec![Asset::mock_eth(), Asset::mock_btc()]).refund, None, "a returned asset the wallet does not know yet has no row");
     }
 
     #[test]

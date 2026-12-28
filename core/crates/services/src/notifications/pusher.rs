@@ -4,7 +4,8 @@ use std::sync::Arc;
 use localizer::{LanguageLocalizer, TransactionAction};
 use number_formatter::{ValueFormatter, ValueStyle};
 use primitives::{
-    AddressFormatStyle, AddressFormatter, Asset, AssetVecExt, Chain, DeviceSubscription, FiatQuoteType, Transaction, TransactionNFTTransferMetadata, TransactionPerpetualMetadata, TransactionSwapMetadata, TransactionType, VerificationStatus,
+    AddressFormatStyle, AddressFormatter, Asset, AssetVecExt, Chain, DeviceSubscription, FiatQuoteType, Transaction, TransactionNFTTransferMetadata, TransactionPerpetualMetadata, TransactionState, TransactionSwapMetadata, TransactionType,
+    VerificationStatus,
 };
 use push_notification::{GorushNotification, PushNotification};
 use storage::DatabaseError;
@@ -71,6 +72,18 @@ impl Pusher {
         })
     }
 
+    fn refunded_message(localizer: &LanguageLocalizer, transaction: &Transaction, assets: &[Asset]) -> Result<Message, Box<dyn Error + Send + Sync>> {
+        let refund = transaction.swap_metadata().and_then(|metadata| metadata.refund);
+        let message = refund
+            .and_then(|refund| assets.iter().find(|asset| asset.id == refund.asset_id).map(|asset| (refund, asset)))
+            .map(|(refund, asset)| ValueFormatter::format_with_symbol(ValueStyle::Auto, &refund.value, asset.decimals, &asset.symbol))
+            .transpose()?;
+        Ok(Message {
+            title: localizer.notification_swap_refunded_title(),
+            message,
+        })
+    }
+
     pub fn message(localizer: LanguageLocalizer, transaction: &Transaction, address: &str, assets: &Vec<Asset>, to_address: &str, from_address: &str) -> Result<Option<Message>, Box<dyn Error + Send + Sync>> {
         if transaction.state.is_failed()
             && let Some(message) = Self::failed_message(&localizer, transaction, to_address)
@@ -127,6 +140,7 @@ impl Pusher {
                 title: localizer.notification_withdraw_title(&amount),
                 message: Some(localizer.notification_received_description(to_address)),
             }),
+            TransactionType::Swap if transaction.state == TransactionState::Refunded => Self::refunded_message(&localizer, transaction, assets),
             TransactionType::Swap => {
                 let Some(metadata) = transaction.metadata.clone() else {
                     return Ok(None);
@@ -200,7 +214,7 @@ impl Pusher {
 mod tests {
     use super::*;
     use crate::testkit::MemoryNotificationsRepository;
-    use primitives::{ScanAddress, TransactionDirection, TransactionState};
+    use primitives::{ScanAddress, TransactionDirection};
 
     #[test]
     fn test_message_failed() {
@@ -221,6 +235,19 @@ mod tests {
         assert_eq!((transfer.title.as_str(), transfer.message.as_deref()), ("❌ \u{2068}Transfer\u{2069}: Failed", Some("To \u{2068}0xto\u{2069}")));
     }
 
+    #[test]
+    fn test_message_refunded() {
+        let usdc = Asset::mock_ethereum_usdc();
+        let refunded_swap = Transaction::mock_refunded_swap(usdc.id.clone());
+        let message = |assets: Vec<Asset>| Pusher::message(LanguageLocalizer::new(), &refunded_swap, "0xfrom", &assets, "0xto", "0xfrom").unwrap().unwrap();
+
+        let known = message(vec![Asset::mock_eth(), usdc]);
+        assert_eq!((known.title.as_str(), known.message.as_deref()), ("↩️ \u{2068}Swap\u{2069}: Refunded", Some("1.12 USDC")));
+
+        let unknown = message(vec![Asset::mock_eth()]);
+        assert_eq!((unknown.title.as_str(), unknown.message), ("↩️ \u{2068}Swap\u{2069}: Refunded", None));
+    }
+
     #[tokio::test]
     async fn test_get_messages() {
         let pusher = Pusher::new(Arc::new(MemoryNotificationsRepository::default()));
@@ -237,7 +264,7 @@ mod tests {
             vec!["💸 Sent: \u{2068}0.000000000001 ETH\u{2069}".to_string()]
         );
         assert_eq!(titles(pusher.get_messages(&subscription, swap, assets.clone()).await.unwrap()), Vec::<String>::new());
-        assert_eq!(titles(pusher.get_messages(&subscription, refunded_swap, assets.clone()).await.unwrap()), Vec::<String>::new());
+        assert_eq!(titles(pusher.get_messages(&subscription, refunded_swap, assets.clone()).await.unwrap()), vec!["↩️ \u{2068}Swap\u{2069}: Refunded".to_string()]);
         assert_eq!(titles(pusher.get_messages(&subscription, asset_activation, assets.clone()).await.unwrap()), Vec::<String>::new());
         assert_eq!(titles(pusher.get_messages(&subscription, modify_position, assets).await.unwrap()), Vec::<String>::new());
     }

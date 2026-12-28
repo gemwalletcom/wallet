@@ -1,5 +1,5 @@
 use super::SwapStatus;
-use crate::{Chain, Transaction, TransactionSwapMetadata};
+use crate::{Chain, Transaction, TransactionState, TransactionSwapMetadata};
 use serde::{Deserialize, Serialize};
 use strum::Display;
 
@@ -34,6 +34,16 @@ impl SwapResult {
 
     pub fn awaiting_deposit() -> Self {
         Self::from(SwapStatus::AwaitingDeposit)
+    }
+
+    pub fn merged_metadata(self, state: TransactionState, stored: Option<TransactionSwapMetadata>) -> Option<TransactionSwapMetadata> {
+        let stored_referral_fee = stored.as_ref().and_then(|metadata| metadata.referral_fee.clone());
+        let metadata = self.metadata.or(stored)?;
+        Some(TransactionSwapMetadata {
+            referral_fee: metadata.referral_fee.or(stored_referral_fee).filter(|_| state.swap_status().charges_referral_fee()),
+            reason: self.reason,
+            ..metadata
+        })
     }
 }
 
@@ -84,8 +94,26 @@ impl From<&Transaction> for SwapResultRequest {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::TransactionUtxoInput;
+    use crate::{AssetId, TransactionSwapReferralFee, TransactionSwapRefund, TransactionUtxoInput};
     use num_bigint::BigUint;
+
+    #[test]
+    fn test_merged_metadata() {
+        let pair = TransactionSwapMetadata::mock();
+        let charged = pair.clone().with_referral_fee(Some(TransactionSwapReferralFee::mock()));
+        let refunded = pair.clone().with_refund(Some(TransactionSwapRefund::mock(AssetId::from_chain(Chain::Ethereum))));
+        let merged = |state: TransactionState, metadata: Option<TransactionSwapMetadata>| {
+            SwapResult {
+                metadata,
+                ..SwapResult::from(state.swap_status())
+            }
+            .merged_metadata(state, Some(charged.clone()))
+        };
+
+        assert_eq!(merged(TransactionState::Confirmed, Some(pair.clone())), Some(charged.clone()), "a completed swap keeps the stored fee");
+        assert_eq!(merged(TransactionState::Refunded, Some(refunded.clone())), Some(refunded), "a refund charges no fee");
+        assert_eq!(merged(TransactionState::Refunded, None), Some(pair), "a result without a pair keeps the stored one");
+    }
 
     #[test]
     fn test_swap_result_request_from_transaction() {

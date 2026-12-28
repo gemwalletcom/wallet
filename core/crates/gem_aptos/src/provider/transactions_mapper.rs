@@ -648,6 +648,7 @@ mod tests {
                     value: BigUint::from(500_000u64),
                 }),
                 reason: None,
+                refund: None,
             }
         );
     }

@@ -102,6 +102,11 @@ impl GemTransactionStateService {
             Some(link) => self.payments.transaction_update(transaction.hash(), &link).await.map_err(|error| error.to_string()),
             None => self.gateway.get_transaction_update(transaction.clone()).await.map_err(|error| error.to_string()),
         };
+        let transaction = match &update {
+            Ok(update) => rules::updated_transaction(transaction, &update.changes).map_err(GemServiceError::core)?,
+            Err(_) => transaction,
+        };
+        let _ = self.balance.enable_assets(wallet_id.clone(), rules::refund_assets_to_enable(&transaction)).await;
         let previous_state = transaction.state;
         let result = merge_update(self.store.as_ref(), wallet_id.clone(), transaction.clone(), update, DateTime::now()).await?;
         let Some(mut result) = result else {
@@ -155,7 +160,11 @@ async fn merge_update(store: &dyn GemTransactionStateStore, wallet_id: WalletId,
         state if rules::has_timed_out(&transaction, state, now) => TransactionState::Failed,
         state => state,
     };
-    let fields = rules::state_update(next_state, &update.changes, &transaction).map_err(GemServiceError::core)?;
+    let mut fields = rules::state_update(next_state, &update.changes, &transaction).map_err(GemServiceError::core)?;
+    if current_state.is_completed() && !update.state.is_completed() {
+        fields.metadata = None;
+        fields.asset_ids = None;
+    }
     if next_state == current_state && !fields.has_field_changes() {
         return Ok(Some(GemTransactionStateResult {
             transaction_id,
@@ -184,12 +193,33 @@ impl GemTransactionUpdater for GemTransactionStateService {
 mod tests {
     use super::testkit::MemoryTransactionStateStore;
     use super::*;
+    use crate::services::confirm::testkit::ConfirmTestkit;
+    use crate::testkit::TestAlienProvider;
     use num_bigint::BigUint;
-    use primitives::{AssetId, Chain, DurationExt, TransactionChange, TransactionMetadata, TransactionSwapMetadata, TransactionType};
+    use primitives::{AssetId, Chain, DurationExt, TransactionChange, TransactionMetadata, TransactionSwapMetadata, TransactionType, Wallet, asset_constants::BASE_USDC_ASSET_ID};
     use std::time::Duration;
 
     fn merge_polled_update(store: &MemoryTransactionStateStore, transaction: Transaction, update: Result<TransactionUpdate, String>, now: DateTime) -> Result<Option<GemTransactionStateResult>, GemServiceError> {
         futures::executor::block_on(merge_update(store, WalletId::mock(), transaction, update, now))
+    }
+
+    #[test]
+    fn test_a_refund_is_saved_when_its_asset_cannot_be_enabled() {
+        let request = include_str!("../../../../crates/swapper/src/relay/testdata/request_base_to_solana_refunded.json");
+        let testkit = ConfirmTestkit::with_provider(Wallet::mock(), TestAlienProvider::with_json_by_path(200, &[("/v3?term=", request), ("/assets", "unavailable")]));
+        let swap = TransactionSwapMetadata::from_provider_id(AssetId::from_chain(Chain::Base), 1u32.into(), AssetId::from_chain(Chain::Solana), 1u32.into(), Some("relay".to_string()));
+        let transaction = Transaction {
+            state: TransactionState::InTransit,
+            metadata: serde_json::to_value(swap).ok(),
+            ..Transaction::mock_swap()
+        };
+        testkit.transaction_store.states.lock().unwrap().push((transaction.id.clone(), TransactionState::InTransit));
+
+        let result = futures::executor::block_on(testkit.transactions.update(testkit.wallet.id.clone(), transaction)).unwrap().unwrap();
+
+        assert_eq!(result.state, TransactionState::Refunded);
+        let updates = testkit.transaction_store.updates.lock().unwrap();
+        assert!(updates[0].1.asset_ids.as_ref().unwrap().contains(&BASE_USDC_ASSET_ID));
     }
 
     #[test]
@@ -202,10 +232,10 @@ mod tests {
             Transaction { created_at: now, ..Transaction::mock_swap() },
             Ok(TransactionUpdate::new(
                 TransactionState::InTransit,
-                vec![TransactionChange::Metadata(TransactionMetadata::Swap(TransactionSwapMetadata {
+                vec![TransactionChange::Metadata(TransactionMetadata::Swap(Box::new(TransactionSwapMetadata {
                     to_value: BigUint::parse_bytes(b"9900000000000000000", 10).unwrap(),
                     ..TransactionSwapMetadata::mock()
-                }))],
+                })))],
             )),
             now,
         )
@@ -323,6 +353,23 @@ mod tests {
         assert_eq!(with_fee.state, TransactionState::Confirmed);
         let (_, saved) = store.updates.lock().unwrap()[0].clone();
         assert_eq!(saved.state, TransactionState::Confirmed, "late fields land on the stored state, not the snapshot's");
+    }
+
+    #[test]
+    fn test_a_late_pending_answer_keeps_the_saved_refund() {
+        let now = DateTime::now();
+        let store = MemoryTransactionStateStore::with(vec![(TransactionId::mock("hash"), TransactionState::Refunded)]);
+        let polled = Transaction {
+            state: TransactionState::InTransit,
+            created_at: now,
+            ..Transaction::mock_swap()
+        };
+        let changes = vec![TransactionChange::Metadata(TransactionMetadata::Swap(Box::new(TransactionSwapMetadata::mock())))];
+
+        let result = merge_polled_update(&store, polled, Ok(TransactionUpdate::new(TransactionState::InTransit, changes)), now).unwrap().unwrap();
+
+        assert_eq!(result.state, TransactionState::Refunded);
+        assert!(store.updates.lock().unwrap().is_empty());
     }
 
     #[test]
