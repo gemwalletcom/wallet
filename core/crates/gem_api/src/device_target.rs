@@ -116,7 +116,8 @@ pub enum GemDeviceApiTarget {
     GetAddressNames(Vec<ChainAddress>),
     GetAddressDetails(ChainAddress),
 
-    GetPortfolioAssets {
+    GetPortfolio {
+        wallet_id: String,
         period: ChartPeriod,
         request: PortfolioAssetsRequest,
     },
@@ -159,7 +160,7 @@ impl GemDeviceApiTarget {
             | Self::RedeemRewards { .. }
             | Self::MarkNotificationsRead { .. }
             | Self::GetAddressNames(_)
-            | Self::GetPortfolioAssets { .. } => HttpMethod::Post,
+            | Self::GetPortfolio { .. } => HttpMethod::Post,
         }
     }
 
@@ -203,7 +204,7 @@ impl GemDeviceApiTarget {
             Self::GetNameRecord { name, chain } => format!("/v1/devices/names/{name}?chain={chain}"),
             Self::GetAddressNames(_) => "/v1/devices/address-names".to_string(),
             Self::GetAddressDetails(request) => format!("/v1/devices/addresses/{}/{}", request.chain.as_ref(), request.address),
-            Self::GetPortfolioAssets { period, .. } => format!("/v1/devices/portfolio/assets?period={}", period.as_ref()),
+            Self::GetPortfolio { period, .. } => format!("/v1/devices/portfolio?period={}", period.as_ref()),
         }
     }
 
@@ -222,7 +223,8 @@ impl GemDeviceApiTarget {
             | Self::RedeemRewards { wallet_id, .. }
             | Self::GetFiatQuotes { wallet_id, .. }
             | Self::GetFiatQuoteUrl { wallet_id, .. }
-            | Self::GetFiatTransactions { wallet_id } => Some(wallet_id),
+            | Self::GetFiatTransactions { wallet_id }
+            | Self::GetPortfolio { wallet_id, .. } => Some(wallet_id),
             _ => None,
         }
     }
@@ -243,7 +245,7 @@ impl GemDeviceApiTarget {
             Self::CreateReferral { request, .. } | Self::UseReferralCode { request, .. } => json(request),
             Self::RedeemRewards { request, .. } => json(request),
             Self::GetAddressNames(requests) => json(requests),
-            Self::GetPortfolioAssets { request, .. } => json(request),
+            Self::GetPortfolio { request, .. } => json(request),
             _ => Ok(None),
         }
     }

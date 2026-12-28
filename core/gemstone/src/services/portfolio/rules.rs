@@ -23,6 +23,7 @@ pub fn portfolio_asset(data: &AssetData) -> PortfolioAsset {
 pub fn converted_portfolio(portfolio: PortfolioAssets, rate: f64) -> GemPortfolioValues {
     GemPortfolioValues {
         values: converted_values(portfolio.values, rate),
+        pnl_values: converted_values(portfolio.pnl_values, rate),
         all_time_high: portfolio.all_time_high.map(|value| value.with_rate(rate)),
         all_time_low: portfolio.all_time_low.map(|value| value.with_rate(rate)),
     }
@@ -39,6 +40,13 @@ pub fn wallet_periods() -> Vec<ChartPeriod> {
     vec![ChartPeriod::Day, ChartPeriod::Week, ChartPeriod::Month, ChartPeriod::Year, ChartPeriod::All]
 }
 
+pub fn default_chart_type(portfolio_type: PortfolioType) -> PortfolioChartType {
+    match portfolio_type {
+        PortfolioType::Wallet => PortfolioChartType::Value,
+        PortfolioType::Perpetuals => PortfolioChartType::Pnl,
+    }
+}
+
 pub fn portfolio_currency(portfolio_type: PortfolioType, currency: Currency) -> Currency {
     match portfolio_type {
         PortfolioType::Perpetuals => Currency::USD,
@@ -47,9 +55,8 @@ pub fn portfolio_currency(portfolio_type: PortfolioType, currency: Currency) -> 
 }
 
 pub fn portfolio_chart_data(data: PortfolioData, portfolio_type: PortfolioType, chart_type: PortfolioChartType, period: ChartPeriod, currency: Currency) -> Option<GemChartData> {
-    let chart = data.charts.iter().find(|chart| chart.chart_type == chart_type).or_else(|| data.charts.first())?;
-    let shows_value = portfolio_type == PortfolioType::Wallet || chart_type == PortfolioChartType::Value;
-    change_chart_data(chart.values.clone(), shows_value, period, portfolio_currency(portfolio_type, currency))
+    let chart = data.charts.into_iter().find(|chart| chart.chart_type == chart_type)?;
+    change_chart_data(chart.values, chart_type == PortfolioChartType::Value, period, portfolio_currency(portfolio_type, currency))
 }
 
 pub fn statistic_rows(statistics: Vec<PortfolioStatistic>, currency: Currency) -> Vec<GemListRow> {
@@ -99,10 +106,16 @@ pub fn wallet_portfolio_data(values: GemPortfolioValues) -> PortfolioData {
     .collect();
 
     PortfolioData {
-        charts: vec![PortfolioChartData {
-            chart_type: PortfolioChartType::Value,
-            values: values.values,
-        }],
+        charts: vec![
+            PortfolioChartData {
+                chart_type: PortfolioChartType::Value,
+                values: values.values,
+            },
+            PortfolioChartData {
+                chart_type: PortfolioChartType::Pnl,
+                values: values.pnl_values,
+            },
+        ],
         statistics,
         available_periods: wallet_periods(),
     }
@@ -268,6 +281,8 @@ mod tests {
         let portfolio = PortfolioAssets {
             total_value: 10.0,
             values: vec![ChartValue { timestamp: 2, value: 2.0 }, ChartValue { timestamp: 1, value: 1.0 }],
+            total_pnl: 1.0,
+            pnl_values: vec![ChartValue { timestamp: 1, value: 0.0 }, ChartValue { timestamp: 2, value: 1.0 }],
             all_time_high: Some(ChartValuePercentage {
                 value: 4.0,
                 percentage: 10.0,
@@ -278,6 +293,7 @@ mod tests {
         };
         let converted = converted_portfolio(portfolio, 2.0);
         assert_eq!(converted.values.iter().map(|value| value.value).collect::<Vec<_>>(), vec![2.0, 4.0]);
+        assert_eq!(converted.pnl_values.iter().map(|value| value.value).collect::<Vec<_>>(), vec![0.0, 2.0]);
         let high = converted.all_time_high.unwrap();
         assert_eq!(high.value, 8.0);
         assert_eq!(high.percentage, 10.0);

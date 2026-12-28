@@ -83,7 +83,6 @@ pub struct GemPortfolioViewState {
     pub currency: Currency,
     pub phase: GemPortfolioPhase,
     pub statistics: Vec<GemListRow>,
-    pub shows_chart_type_picker: bool,
     pub is_refreshing: bool,
 }
 
@@ -108,6 +107,7 @@ impl GemPortfolioSession {
         }
         Self {
             portfolio_type,
+            chart_type: rules::default_chart_type(portfolio_type),
             zoom: GemChartZoom::default(),
             ..self.clone()
         }
@@ -202,7 +202,6 @@ impl GemPortfolioSession {
             periods: load.periods.clone(),
             statistics: rules::statistic_rows(load.data.as_ref().map(|data| data.statistics.clone()).unwrap_or_default(), currency.clone()),
             phase: self.phase(load),
-            shows_chart_type_picker: self.portfolio_type == PortfolioType::Perpetuals,
             is_refreshing: self.is_refreshing,
             currency,
         }
@@ -275,7 +274,7 @@ impl GemPortfolioSession {
 
 #[uniffi::export]
 pub fn portfolio_session(portfolio_type: PortfolioType) -> GemPortfolioSession {
-    GemPortfolioSession::new(None, Currency::USD, portfolio_type, ChartPeriod::All, PortfolioChartType::Pnl)
+    GemPortfolioSession::new(None, Currency::USD, portfolio_type, ChartPeriod::All, rules::default_chart_type(portfolio_type))
 }
 
 #[cfg(test)]
@@ -376,7 +375,18 @@ mod tests {
         assert_eq!(session.on_zoom(4.0, 1.0).zoom, GemChartZoom::default(), "nothing loaded, nothing to zoom");
         assert_eq!(zoomed.on_refresh().on_result(loaded(zoomed.request(), portfolio)).zoom, zoomed.zoom, "a refresh keeps the zoom");
         assert_eq!(zoomed.on_select_type(zoomed.portfolio_type).zoom, zoomed.zoom, "re-selecting the shown type keeps the zoom");
-        assert_eq!(zoomed.on_select_chart_type(PortfolioChartType::Value).zoom, GemChartZoom::default(), "another chart starts unzoomed");
+        assert_eq!(zoomed.on_select_chart_type(PortfolioChartType::Pnl).zoom, GemChartZoom::default(), "another chart starts unzoomed");
+    }
+
+    #[test]
+    fn test_each_type_opens_on_its_own_chart() {
+        let wallet = session();
+        let perpetuals = wallet.on_select_type(PortfolioType::Perpetuals);
+
+        assert_eq!(wallet.chart_type, PortfolioChartType::Value);
+        assert_eq!(perpetuals.chart_type, PortfolioChartType::Pnl);
+        assert_eq!(perpetuals.on_select_type(PortfolioType::Wallet).chart_type, PortfolioChartType::Value);
+        assert_eq!(wallet.on_select_chart_type(PortfolioChartType::Pnl).on_select_period(ChartPeriod::Week).chart_type, PortfolioChartType::Pnl, "a period change keeps the chosen chart");
     }
 
     #[test]
@@ -417,7 +427,6 @@ mod tests {
         assert!(perpetuals.needs_load(), "the perpetual portfolio has not shown yet");
         assert!(!perpetuals.on_select_type(PortfolioType::Wallet).needs_load(), "switching back shows what is already there");
         assert_eq!(perpetuals.view_state().currency, Currency::USD);
-        assert!(perpetuals.view_state().shows_chart_type_picker);
     }
 
     #[test]

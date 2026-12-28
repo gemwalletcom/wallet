@@ -392,6 +392,7 @@ A haptic is the short vibration that confirms what the user's finger just did, o
 
 - [Onboarding](product/onboarding.md) — create a wallet, import a wallet, and what happens right after
 - [Wallet](product/wallet.md) — the wallet screen, balances, search, and the wallets list: switching, pinning, rename, avatar, secrets, delete
+- [Portfolio](product/portfolio.md) — what the wallet was worth over time, and where its balance history comes from
 - [Assets](product/assets.md) — the asset screen with its price chart and market data, manage tokens, recent assets
 - [Transfer](product/transfer.md) — send, recipient, amount, confirm, and scanned payment codes and links
 - [Transactions](product/transactions.md) — activity, filters, transaction details, pending tracking
@@ -410,7 +411,7 @@ A haptic is the short vibration that confirms what the user's finger just did, o
 
 ## Writing a page
 
-One page per area, named after the area's feature module on both apps (`product/<android_module>.md`, [Cross-Platform Awareness rule 7](../skills/cross-platform-awareness.md)). Use the product's own names from the app strings. No internals, no code, no test names. A page has, in order:
+One page per area, named after the area's feature module on both apps (`product/<android_module>.md`, [Cross-Platform Awareness rule 7](../skills/cross-platform-awareness.md)); only the Portfolio has its own page while its screen stays in the wallet module. Use the product's own names from the app strings. No internals, no code, no test names. A page has, in order:
 
 1. One sentence on what the area is for, and at most two diagrams of the main flow with one-line labels.
 2. **Steps:** the success path as numbered user stories, one line each.

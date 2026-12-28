@@ -23,7 +23,13 @@ pub struct PortfolioClient {
 struct AssetValues {
     asset_id: AssetId,
     current_value: f64,
-    values: Vec<(DateTime, f64)>,
+    values: Vec<AssetValue>,
+}
+
+struct AssetValue {
+    date: DateTime,
+    value: f64,
+    gain: f64,
 }
 
 impl PortfolioClient {
@@ -86,13 +92,20 @@ fn asset_values(asset: PortfolioAsset, price: PortfolioPrice, changes: Vec<Asset
     let mut balance = asset.value;
     let mut changes = changes.into_iter().rev().peekable();
     let mut next_date = None;
+    let mut next_price = price.price;
     let mut values = Vec::with_capacity(price.charts.len());
     for (date, chart_price) in price.charts.into_iter().rev() {
         while let Some(change) = next_date.and_then(|next_date| changes.next_if(|change| change.created_at >= next_date)) {
             balance = (BigInt::from(balance) - change.value).to_biguint().unwrap_or_default();
         }
-        values.push((date, amount(&balance)? * chart_price));
+        let amount = amount(&balance)?;
+        values.push(AssetValue {
+            date,
+            value: amount * chart_price,
+            gain: amount * (next_price - chart_price),
+        });
         next_date = Some(date);
+        next_price = chart_price;
     }
     Some(AssetValues {
         asset_id: asset.asset_id,
@@ -102,15 +115,23 @@ fn asset_values(asset: PortfolioAsset, price: PortfolioPrice, changes: Vec<Asset
 }
 
 fn portfolio_assets(assets: Vec<AssetValues>) -> PortfolioAssets {
-    let mut totals = BTreeMap::<DateTime, f64>::new();
-    for (date, value) in assets.iter().flat_map(|asset| &asset.values) {
-        *totals.entry(*date).or_default() += value;
+    let mut totals = BTreeMap::<DateTime, (f64, f64)>::new();
+    for asset in assets.iter().flat_map(|asset| &asset.values) {
+        let (value, gain) = totals.entry(asset.date).or_default();
+        *value += asset.value;
+        *gain += asset.gain;
     }
-    let values: Vec<ChartValue> = totals
+    let mut total_pnl = 0.0;
+    let (values, pnl_values): (Vec<ChartValue>, Vec<ChartValue>) = totals
         .into_iter()
-        .skip_while(|(_, value)| *value == 0.0)
-        .map(|(date, value)| ChartValue { timestamp: date.timestamp() as i32, value })
-        .collect();
+        .skip_while(|(_, (value, _))| *value == 0.0)
+        .map(|(date, (value, gain))| {
+            let timestamp = date.timestamp() as i32;
+            let pnl = total_pnl;
+            total_pnl += gain;
+            (ChartValue { timestamp, value }, ChartValue { timestamp, value: pnl })
+        })
+        .unzip();
 
     let total_value: f64 = assets.iter().map(|asset| asset.current_value).sum();
     let cmp = |a: &&ChartValue, b: &&ChartValue| a.value.partial_cmp(&b.value).unwrap_or(Ordering::Equal);
@@ -125,6 +146,8 @@ fn portfolio_assets(assets: Vec<AssetValues>) -> PortfolioAssets {
         all_time_high: values.iter().max_by(cmp).map(percentage),
         all_time_low: values.iter().min_by(cmp).map(percentage),
         values,
+        total_pnl,
+        pnl_values,
         allocation: assets
             .into_iter()
             .filter(|asset| asset.current_value > 0.0)
@@ -232,7 +255,7 @@ mod tests {
             let changes = changes.into_iter().map(|(value, timestamp)| AssetBalanceChange::mock(asset_id.clone(), value, timestamp)).collect();
             let asset = PortfolioAsset { asset_id, value: BigUint::from(value) };
             let values = asset_values(asset, price([(100, 10.0), (200, 20.0), (300, 30.0), (400, 40.0)]), changes).unwrap();
-            (values.current_value, values.values.into_iter().rev().map(|(_, value)| value).collect::<Vec<_>>())
+            (values.current_value, values.values.into_iter().rev().map(|value| value.value).collect::<Vec<_>>())
         };
 
         assert_eq!(values(200_000_000, vec![]), (200.0, vec![20.0, 40.0, 60.0, 80.0]), "without changes the balance is constant");
@@ -264,5 +287,41 @@ mod tests {
 
         assert_eq!(portfolio.values, vec![ChartValue { timestamp: 200, value: 80.0 }, ChartValue { timestamp: 300, value: 90.0 }]);
         assert_eq!(portfolio.all_time_low.unwrap().value, 80.0);
+        assert_eq!(portfolio.pnl_values, vec![ChartValue { timestamp: 200, value: 0.0 }, ChartValue { timestamp: 300, value: 10.0 }]);
+        assert_eq!(portfolio.total_pnl, 20.0);
+    }
+
+    #[tokio::test]
+    async fn test_portfolio_pnl_counts_price_moves_and_not_funds_that_move() {
+        let price = |asset: Asset, price: f64, charts: [f64; 4]| {
+            Some(PortfolioPrice {
+                asset,
+                price,
+                charts: [100, 200, 300, 400].into_iter().zip(charts).map(|(timestamp, price)| (DateTime::from_timestamp(timestamp), price)).collect(),
+            })
+        };
+        let pnl = async |balances: [u64; 2], changes: Vec<AssetBalanceChange>| {
+            let prices = vec![price(Asset::mock_btc(), 50.0, [10.0, 20.0, 30.0, 40.0]), price(Asset::mock_ethereum_usdc(), 1.0, [1.0; 4])];
+            let client = PortfolioClient::mock(MemoryPortfolioRepository::default().with_prices(prices));
+            let assets = [Asset::mock_btc(), Asset::mock_ethereum_usdc()]
+                .into_iter()
+                .zip(balances)
+                .map(|(asset, value)| PortfolioAsset { asset_id: asset.id, value: value.into() })
+                .collect();
+            let portfolio = client.get_portfolio(assets, changes, ChartPeriod::All).await.unwrap();
+            (portfolio.total_pnl, portfolio.pnl_values.into_iter().map(|value| value.value).collect::<Vec<_>>())
+        };
+        let bitcoin = |value: i64, timestamp: i64| AssetBalanceChange::mock(Asset::mock_btc().id, value, timestamp);
+        let usdc = |value: i64, timestamp: i64| AssetBalanceChange::mock(Asset::mock_ethereum_usdc().id, value, timestamp);
+
+        assert_eq!(pnl([100_000_000, 0], vec![]).await, (40.0, vec![0.0, 10.0, 20.0, 30.0]), "a held asset gains what its price gained");
+        assert_eq!(pnl([200_000_000, 0], vec![bitcoin(100_000_000, 250)]).await, (70.0, vec![0.0, 10.0, 30.0, 50.0]), "a deposit is not a gain, only what it earns after");
+        assert_eq!(pnl([0, 0], vec![bitcoin(-100_000_000, 250)]).await, (10.0, vec![0.0, 10.0, 10.0, 10.0]), "a withdrawal is not a loss and keeps what was earned");
+        assert_eq!(
+            pnl([0, 30_000_000], vec![bitcoin(-100_000_000, 250), usdc(30_000_000, 250)]).await,
+            (10.0, vec![0.0, 10.0, 10.0, 10.0]),
+            "a swap to a stablecoin keeps the gain"
+        );
+        assert_eq!(pnl([0, 30_000_000], vec![]).await, (0.0, vec![0.0; 4]), "a stablecoin earns nothing");
     }
 }

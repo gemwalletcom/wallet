@@ -1114,6 +1114,8 @@
     "body": {
       "totalValue": "number",
       "values": [],
+      "totalPnl": "number",
+      "pnlValues": [],
       "allTimeHigh": null,
       "allTimeLow": null,
       "allocation": []
