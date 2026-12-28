@@ -4,7 +4,7 @@ use chain_traits::{ChainTraits, TransactionFeeEstimates, TransactionIdRequest, T
 use futures::{StreamExt, stream};
 use gem_tracing::warn_with_fields;
 use primitives::perpetual::PerpetualAddress;
-use primitives::{AddressStatus, Asset, AssetBalance, Chain, DelegationBase, PerpetualData, PerpetualPosition, StakeValidator, Transaction, TransactionStateRequest, TransactionUpdate};
+use primitives::{AddressStatus, Asset, AssetBalance, AssetBalanceChange, Chain, DelegationBase, PerpetualData, PerpetualPosition, StakeValidator, Transaction, TransactionStateRequest, TransactionUpdate};
 use settings::Settings;
 
 use crate::ProviderFactory;
@@ -44,6 +44,10 @@ impl ChainProviders {
 
     pub async fn get_balance_assets(&self, chain: Chain, address: String) -> Result<Option<Vec<AssetBalance>>, Box<dyn Error + Send + Sync>> {
         self.get_provider(chain)?.get_balance_assets(address).await
+    }
+
+    pub async fn get_balance_changes(&self, chain: Chain, address: String) -> Result<Vec<AssetBalanceChange>, Box<dyn Error + Send + Sync>> {
+        self.get_provider(chain)?.get_balance_changes(address).await
     }
 
     pub async fn get_balance_staking(&self, chain: Chain, address: String) -> Result<Option<AssetBalance>, Box<dyn Error + Send + Sync>> {

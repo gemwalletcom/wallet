@@ -1,0 +1,253 @@
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, HashMap};
+use std::error::Error;
+use std::sync::Arc;
+
+use cacher::{CacherClient, ThrottledTask};
+use config_keys::ConfigKey;
+use num_bigint::{BigInt, BigUint};
+use number_formatter::BigNumberFormatter;
+use primitives::{AssetBalanceChange, AssetId, ChartPeriod, ChartValue, ChartValuePercentage, DateTime, PortfolioAllocation, PortfolioAsset, PortfolioAssets, PriceChangeCalculator, RequestError};
+use streamer::StreamProducerQueue;
+
+use super::repository::{PortfolioPrice, Repository};
+use crate::ConfigCacher;
+
+pub struct PortfolioClient {
+    repository: Arc<dyn Repository>,
+    config: Arc<ConfigCacher>,
+    throttle: CacherClient,
+    stream_producer: Arc<dyn StreamProducerQueue>,
+}
+
+struct AssetValues {
+    asset_id: AssetId,
+    current_value: f64,
+    values: Vec<(DateTime, f64)>,
+}
+
+impl PortfolioClient {
+    pub(crate) fn new(repository: Arc<dyn Repository>, config: Arc<ConfigCacher>, throttle: CacherClient, stream_producer: Arc<dyn StreamProducerQueue>) -> Self {
+        Self {
+            repository,
+            config,
+            throttle,
+            stream_producer,
+        }
+    }
+
+    pub async fn get_wallet_portfolio(&self, device_id: i32, wallet_id: i32, assets: Vec<PortfolioAsset>, period: ChartPeriod) -> Result<PortfolioAssets, Box<dyn Error + Send + Sync>> {
+        let addresses = self
+            .repository
+            .get_addresses(device_id, wallet_id)
+            .await?
+            .into_iter()
+            .map(|chain_address| (chain_address.address.clone(), chain_address))
+            .collect::<HashMap<_, _>>();
+        let changes = self.repository.get_balance_changes(addresses.keys().cloned().collect()).await?;
+        if self.throttle.try_start(ThrottledTask::FetchBalanceChanges { wallet_id }).await? {
+            self.stream_producer.publish_fetch_balance_changes(addresses.into_values().collect()).await?;
+        }
+        self.get_portfolio(assets, changes, period).await
+    }
+
+    pub async fn get_portfolio_assets(&self, assets: Vec<PortfolioAsset>, period: ChartPeriod) -> Result<PortfolioAssets, Box<dyn Error + Send + Sync>> {
+        self.get_portfolio(assets, vec![], period).await
+    }
+
+    async fn get_portfolio(&self, assets: Vec<PortfolioAsset>, changes: Vec<AssetBalanceChange>, period: ChartPeriod) -> Result<PortfolioAssets, Box<dyn Error + Send + Sync>> {
+        if assets.len() > self.config.get_usize(ConfigKey::PricePortfolioAssetsLimit).await? {
+            return Err(RequestError::LimitReached.into());
+        }
+        let primary_price_max_age = self.config.get_duration(ConfigKey::PricePrimaryMaxAge).await?;
+        let asset_ids = assets.iter().map(|asset| asset.asset_id.clone()).collect();
+        let prices = self.repository.get_portfolio_prices(asset_ids, period, primary_price_max_age).await?;
+        let mut asset_changes = HashMap::<_, Vec<_>>::new();
+        for change in changes {
+            asset_changes.entry(change.asset_id.clone()).or_default().push(change);
+        }
+        let assets = assets
+            .into_iter()
+            .zip(prices)
+            .filter_map(|(asset, price)| {
+                let changes = asset_changes.remove(&asset.asset_id).unwrap_or_default();
+                asset_values(asset, price?, changes)
+            })
+            .collect();
+        Ok(portfolio_assets(assets))
+    }
+}
+
+fn asset_values(asset: PortfolioAsset, price: PortfolioPrice, changes: Vec<AssetBalanceChange>) -> Option<AssetValues> {
+    let amount = |balance: &BigUint| BigNumberFormatter::value_as_f64(balance, price.asset.decimals).ok();
+    let current_value = amount(&asset.value)? * price.price;
+    let mut balance = asset.value;
+    let mut changes = changes.into_iter().rev().peekable();
+    let mut next_date = None;
+    let mut values = Vec::with_capacity(price.charts.len());
+    for (date, chart_price) in price.charts.into_iter().rev() {
+        while let Some(change) = next_date.and_then(|next_date| changes.next_if(|change| change.created_at >= next_date)) {
+            balance = (BigInt::from(balance) - change.value).to_biguint().unwrap_or_default();
+        }
+        values.push((date, amount(&balance)? * chart_price));
+        next_date = Some(date);
+    }
+    Some(AssetValues {
+        asset_id: asset.asset_id,
+        current_value,
+        values,
+    })
+}
+
+fn portfolio_assets(assets: Vec<AssetValues>) -> PortfolioAssets {
+    let mut totals = BTreeMap::<DateTime, f64>::new();
+    for (date, value) in assets.iter().flat_map(|asset| &asset.values) {
+        *totals.entry(*date).or_default() += value;
+    }
+    let values: Vec<ChartValue> = totals
+        .into_iter()
+        .skip_while(|(_, value)| *value == 0.0)
+        .map(|(date, value)| ChartValue { timestamp: date.timestamp() as i32, value })
+        .collect();
+
+    let total_value: f64 = assets.iter().map(|asset| asset.current_value).sum();
+    let cmp = |a: &&ChartValue, b: &&ChartValue| a.value.partial_cmp(&b.value).unwrap_or(Ordering::Equal);
+    let percentage = |value: &ChartValue| ChartValuePercentage {
+        date: DateTime::from_timestamp(value.timestamp as i64),
+        value: value.value,
+        percentage: PriceChangeCalculator::percentage(value.value, total_value),
+    };
+
+    PortfolioAssets {
+        total_value,
+        all_time_high: values.iter().max_by(cmp).map(percentage),
+        all_time_low: values.iter().min_by(cmp).map(percentage),
+        values,
+        allocation: assets
+            .into_iter()
+            .filter(|asset| asset.current_value > 0.0)
+            .map(|asset| PortfolioAllocation {
+                asset_id: asset.asset_id,
+                value: asset.current_value,
+                percentage: asset.current_value / total_value,
+            })
+            .collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use primitives::{Asset, Chain};
+
+    use super::*;
+    use crate::testkit::{MemoryConfigRepository, MemoryPortfolioRepository, RecordingStreamProducer};
+
+    impl PortfolioClient {
+        fn mock(repository: MemoryPortfolioRepository) -> Self {
+            Self::new(
+                Arc::new(repository),
+                Arc::new(ConfigCacher::new(Arc::new(MemoryConfigRepository::new()))),
+                CacherClient::mock(),
+                Arc::new(RecordingStreamProducer::new()),
+            )
+        }
+    }
+
+    #[tokio::test]
+    async fn test_portfolio_skips_unpriced_assets() {
+        let at = DateTime::from_timestamp(1_700_000_000);
+        let bitcoin = PortfolioPrice {
+            asset: Asset::mock_btc(),
+            price: 100.0,
+            charts: vec![(at, 90.0)],
+        };
+        let client = PortfolioClient::mock(MemoryPortfolioRepository::default().with_prices(vec![Some(bitcoin), None]));
+        let assets = vec![
+            PortfolioAsset {
+                asset_id: AssetId::from_chain(Chain::Bitcoin),
+                value: BigUint::from(200_000_000u64),
+            },
+            PortfolioAsset {
+                asset_id: AssetId::from_chain(Chain::Ethereum),
+                value: BigUint::from(1u64),
+            },
+        ];
+
+        let portfolio = client.get_portfolio_assets(assets, ChartPeriod::Day).await.unwrap();
+
+        assert_eq!(portfolio.total_value, 200.0);
+        assert_eq!(portfolio.values, vec![ChartValue { timestamp: 1_700_000_000, value: 180.0 }]);
+        assert_eq!(portfolio.allocation.len(), 1);
+        assert_eq!(portfolio.allocation[0].asset_id, AssetId::from_chain(Chain::Bitcoin));
+        assert_eq!(portfolio.allocation[0].percentage, 1.0);
+    }
+
+    #[tokio::test]
+    async fn test_portfolio_all_time_percentages_measure_the_current_value_from_the_extreme() {
+        let bitcoin = PortfolioPrice {
+            asset: Asset::mock_btc(),
+            price: 100.0,
+            charts: vec![(DateTime::from_timestamp(1_700_000_000), 120.0), (DateTime::from_timestamp(1_700_003_600), 80.0)],
+        };
+        let client = PortfolioClient::mock(MemoryPortfolioRepository::default().with_prices(vec![Some(bitcoin)]));
+        let assets = vec![PortfolioAsset {
+            asset_id: AssetId::from_chain(Chain::Bitcoin),
+            value: BigUint::from(100_000_000u64),
+        }];
+
+        let portfolio = client.get_portfolio_assets(assets, ChartPeriod::Day).await.unwrap();
+
+        assert_eq!(
+            portfolio.all_time_high.unwrap().percentage,
+            -16.666666666666664,
+            "a $100 portfolio below its $120 high is down, as an asset's all-time high reads"
+        );
+        assert_eq!(portfolio.all_time_low.unwrap().percentage, 25.0);
+    }
+
+    #[test]
+    fn test_asset_values_use_the_balance_of_each_point() {
+        let price = |charts: [(i64, f64); 4]| PortfolioPrice {
+            asset: Asset::mock_btc(),
+            price: 100.0,
+            charts: charts.into_iter().map(|(timestamp, price)| (DateTime::from_timestamp(timestamp), price)).collect(),
+        };
+        let values = |value: u64, changes: Vec<(i64, i64)>| {
+            let asset_id = Chain::Bitcoin.as_asset_id();
+            let changes = changes.into_iter().map(|(value, timestamp)| AssetBalanceChange::mock(asset_id.clone(), value, timestamp)).collect();
+            let asset = PortfolioAsset { asset_id, value: BigUint::from(value) };
+            let values = asset_values(asset, price([(100, 10.0), (200, 20.0), (300, 30.0), (400, 40.0)]), changes).unwrap();
+            (values.current_value, values.values.into_iter().rev().map(|(_, value)| value).collect::<Vec<_>>())
+        };
+
+        assert_eq!(values(200_000_000, vec![]), (200.0, vec![20.0, 40.0, 60.0, 80.0]), "without changes the balance is constant");
+        assert_eq!(values(200_000_000, vec![(300_000_000, 250), (-100_000_000, 350)]), (200.0, vec![0.0, 60.0, 60.0, 80.0]), "a point holds the balance at its end");
+        assert_eq!(values(0, vec![(300_000_000, 150), (-300_000_000, 400)]), (0.0, vec![30.0, 60.0, 90.0, 0.0]), "a sold asset keeps its past");
+        assert_eq!(
+            values(100_000_000, vec![(-200_000_000, 250), (500_000_000, 350)]),
+            (100.0, vec![20.0, 0.0, 30.0, 40.0]),
+            "a missing change never makes a balance negative"
+        );
+    }
+
+    #[tokio::test]
+    async fn test_portfolio_starts_at_the_first_balance() {
+        let bitcoin = PortfolioPrice {
+            asset: Asset::mock_btc(),
+            price: 100.0,
+            charts: vec![(DateTime::from_timestamp(100), 50.0), (DateTime::from_timestamp(200), 80.0), (DateTime::from_timestamp(300), 90.0)],
+        };
+        let client = PortfolioClient::mock(MemoryPortfolioRepository::default().with_prices(vec![Some(bitcoin)]));
+        let asset_id = Chain::Bitcoin.as_asset_id();
+        let changes = vec![AssetBalanceChange::mock(asset_id.clone(), 100_000_000, 250)];
+        let assets = vec![PortfolioAsset {
+            asset_id,
+            value: BigUint::from(100_000_000u64),
+        }];
+
+        let portfolio = client.get_portfolio(assets, changes, ChartPeriod::All).await.unwrap();
+
+        assert_eq!(portfolio.values, vec![ChartValue { timestamp: 200, value: 80.0 }, ChartValue { timestamp: 300, value: 90.0 }]);
+        assert_eq!(portfolio.all_time_low.unwrap().value, 80.0);
+    }
+}

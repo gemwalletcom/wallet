@@ -16,6 +16,7 @@ pub(crate) enum CacheKey<'a> {
     DeviceStreamEvents(&'a str, Duration),
 
     FetchCoinAddresses(&'a str, &'a str),
+    FetchBalanceChanges(i32),
     FetchTokenAddresses(&'a str, &'a str),
     FetchNftAssetsAddresses(&'a str, &'a str),
     FetchAddressTransactions(&'a str, &'a str),
@@ -73,6 +74,7 @@ impl CacheKey<'_> {
             Self::InactiveDeviceObserver(device_id) => format!("device:inactive_observer:{}", device_id),
             Self::DeviceStreamEvents(device_id, _) => format!("stream:device:events:{}", device_id),
             Self::FetchCoinAddresses(chain, address) => format!("fetch:coin_addresses:{}:{}", chain, address),
+            Self::FetchBalanceChanges(wallet_id) => format!("fetch:balance_changes:{}", wallet_id),
             Self::FetchTokenAddresses(chain, address) => format!("fetch:token_addresses:{}:{}", chain, address),
             Self::FetchNftAssetsAddresses(chain, address) => format!("fetch:nft_assets_addresses:{}:{}", chain, address),
             Self::FetchAddressTransactions(chain, address) => format!("fetch:address_transactions:{}:{}", chain, address),
@@ -116,6 +118,7 @@ impl CacheKey<'_> {
             Self::ReferralIpCheck(_) | Self::FiatIpCheck(_) => CacheRetention::Config(CacheRetentionKey::IpCheck),
             Self::InactiveDeviceObserver(_) => CacheRetention::Config(CacheRetentionKey::InactiveDevice),
             Self::FetchCoinAddresses(_, _) => CacheRetention::Config(CacheRetentionKey::CoinAddresses),
+            Self::FetchBalanceChanges(_) => CacheRetention::Config(CacheRetentionKey::BalanceChanges),
             Self::FetchTokenAddresses(_, _) | Self::FetchNftAssetsAddresses(_, _) | Self::FetchAddressTransactions(_, _) | Self::FetchTransaction(_, _) | Self::FetchAssets(_) => CacheRetention::Config(CacheRetentionKey::ProcessedPayload),
             Self::FetchNftAsset(_) => CacheRetention::Config(CacheRetentionKey::NftAsset),
             Self::NftAssetIds(_, _) => CacheRetention::Config(CacheRetentionKey::NftAssetIds),

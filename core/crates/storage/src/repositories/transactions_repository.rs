@@ -60,6 +60,7 @@ fn transactions_with_addresses(rows: Vec<TransactionRow>, addresses: &[String]) 
 pub trait TransactionsRepository {
     fn get_transaction_by_id(&mut self, id: &TransactionId, wallet_addresses: Vec<String>) -> Result<Transaction, DatabaseError>;
     fn get_transactions_by_hash(&mut self, hash: &str) -> Result<Vec<Transaction>, DatabaseError>;
+    fn get_transactions_by_address(&mut self, address: &str) -> Result<Vec<Transaction>, DatabaseError>;
     fn set_transactions(&mut self, transactions: Vec<Transaction>) -> Result<HashSet<TransactionId>, DatabaseError>;
     fn get_transactions_by_device_id(
         &mut self,
@@ -203,6 +204,17 @@ impl TransactionsRepository for DatabaseClient {
             .order(dsl::created_at.desc())
             .select(TransactionRow::as_select())
             .load(&mut self.connection)?;
+        transactions_with_addresses(rows, &[])
+    }
+
+    fn get_transactions_by_address(&mut self, address: &str) -> Result<Vec<Transaction>, DatabaseError> {
+        use crate::schema::transactions::dsl;
+
+        let address_transaction_ids = transactions_addresses::table
+            .inner_join(wallets_addresses::table)
+            .filter(wallets_addresses::address.eq(address))
+            .select(transactions_addresses::transaction_id);
+        let rows = dsl::transactions.filter(dsl::id.eq_any(address_transaction_ids)).select(TransactionRow::as_select()).load(&mut self.connection)?;
         transactions_with_addresses(rows, &[])
     }
 

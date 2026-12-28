@@ -4,6 +4,7 @@ pub mod account_mock;
 pub mod address_details_mock;
 pub mod address_name_mock;
 pub mod application_metadata_mock;
+pub mod asset_balance_change_mock;
 pub mod asset_data_mock;
 pub mod asset_details_mock;
 pub mod asset_fiat_value_mock;

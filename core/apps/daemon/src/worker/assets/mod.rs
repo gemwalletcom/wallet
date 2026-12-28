@@ -13,6 +13,7 @@ pub async fn jobs(context: WorkerContext, shutdown: ShutdownReceiver) -> Result<
     let services = context.services();
     let config = services.config();
     let assets = services.assets_jobs().await?;
+    let balance_changes = services.balance_changes_publisher(services.stream_producer("balance_changes", shutdown.clone()).await?);
 
     context
         .plan_builder(WorkerService::Assets, &config, shutdown)
@@ -91,6 +92,10 @@ pub async fn jobs(context: WorkerContext, shutdown: ShutdownReceiver) -> Result<
                     async move { scanner.update_validators_from_static_assets_for_chain(chain).await }
                 }
             }
+        })
+        .job(WorkerJob::PublishBalanceChanges, move |_| {
+            let publisher = balance_changes.clone();
+            async move { publisher.publish().await }
         })
         .finish()
         .await

@@ -261,6 +261,17 @@ diesel::table! {
 }
 
 diesel::table! {
+    balances_changes (address_id, asset_id, created_at) {
+        address_id -> Int4,
+        #[max_length = 128]
+        asset_id -> Varchar,
+        #[max_length = 256]
+        value -> Varchar,
+        created_at -> Timestamp,
+    }
+}
+
+diesel::table! {
     chains (id) {
         #[max_length = 32]
         id -> Varchar,
@@ -1138,6 +1149,8 @@ diesel::joinable!(assets_links -> assets (asset_id));
 diesel::joinable!(assets_tags -> assets (asset_id));
 diesel::joinable!(assets_tags -> tags (tag_id));
 diesel::joinable!(assets_usage_ranks -> assets (asset_id));
+diesel::joinable!(balances_changes -> assets (asset_id));
+diesel::joinable!(balances_changes -> wallets_addresses (address_id));
 diesel::joinable!(charts -> prices (price_id));
 diesel::joinable!(charts_daily -> prices (price_id));
 diesel::joinable!(charts_hourly -> prices (price_id));
@@ -1217,6 +1230,7 @@ diesel::allow_tables_to_appear_in_same_query!(
     assets_links,
     assets_tags,
     assets_usage_ranks,
+    balances_changes,
     chains,
     charts,
     charts_daily,

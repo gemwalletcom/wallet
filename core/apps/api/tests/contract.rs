@@ -548,6 +548,11 @@ fn v1_cases(harness: &Harness) -> Vec<Case> {
             .json(json!([subscription(&wallet)])),
         Case::new("v1_transactions", Method::GET, "/v1/devices/transactions?asset_id=ethereum&limit=5").wallet(),
         Case::new("v1_transactions_query_tampered", Method::GET, "/v1/devices/transactions?asset_id=ethereum&limit=5").auth(Auth::Signature(query_signed_for_other_asset)),
+        Case::new("v1_portfolio", Method::POST, "/v1/devices/portfolio?period=day")
+            .wallet()
+            .json(json!({"assets": [{"assetId": "bitcoin", "value": "100000000"}]}))
+            .volatile(),
+        Case::new("v1_portfolio_no_wallet", Method::POST, "/v1/devices/portfolio?period=day").device().json(json!({"assets": []})),
     ]
 }
 
