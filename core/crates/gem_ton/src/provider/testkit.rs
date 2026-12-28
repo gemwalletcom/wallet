@@ -39,6 +39,7 @@ impl TraceResponse {
                 transactions_order: vec![transaction.hash.clone()],
                 transactions: HashMap::from([(transaction.hash.clone(), transaction)]),
             }],
+            metadata: None,
         }
     }
 
@@ -49,7 +50,10 @@ impl TraceResponse {
     pub fn mock_block_trace(index: usize) -> Self {
         let traces = Self::mock_block_traces();
 
-        TraceResponse { traces: vec![traces.traces[index].clone()] }
+        TraceResponse {
+            traces: vec![traces.traces[index].clone()],
+            ..traces
+        }
     }
 
     pub fn mock_jetton_swap() -> Self {

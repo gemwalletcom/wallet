@@ -47,6 +47,6 @@ mod tests {
         let response: RelayRequestsResponse = serde_json::from_str(include_str!("testdata/request_ton_to_robinhood.json")).unwrap();
         assert!(response.requests[0].has_input_transaction(&deposit.transaction_hashes));
 
-        assert!(map_deposit(&TraceResponse { traces: vec![] }).is_none());
+        assert!(map_deposit(&TraceResponse { traces: vec![], metadata: None }).is_none());
     }
 }

@@ -18,7 +18,7 @@ impl<C: Client> TonClient<C> {
 impl<C: Client> ChainBlockTransactions for TonClient<C> {
     async fn get_transactions_by_block(&self, block: u64) -> Result<Vec<Transaction>, Box<dyn Error + Sync + Send>> {
         let traces = self.get_traces_by_masterchain_block(block).await?;
-        Ok(map_trace_transactions(traces.traces))
+        Ok(map_trace_transactions(traces))
     }
 }
 
@@ -27,7 +27,7 @@ impl<C: Client> ChainTransaction for TonClient<C> {
     async fn get_transaction_by_hash(&self, request: TransactionIdRequest) -> Result<Option<Transaction>, Box<dyn Error + Sync + Send>> {
         let hash = request.hash;
         let traces = self.get_traces_by_hash(hash).await?;
-        Ok(map_trace_transactions(traces.traces).into_iter().next())
+        Ok(map_trace_transactions(traces).into_iter().next())
     }
 }
 
@@ -36,7 +36,7 @@ impl<C: Client> ChainTransactions for TonClient<C> {
     async fn get_transactions_by_address(&self, request: TransactionsRequest) -> Result<TransactionsResult, Box<dyn Error + Sync + Send>> {
         let TransactionsRequest { address, limit, .. } = request;
         let traces = self.get_traces_by_address(address, limit).await?;
-        Ok(TransactionsResult::Transactions(map_trace_transactions(traces.traces)))
+        Ok(TransactionsResult::Transactions(map_trace_transactions(traces)))
     }
 }
 

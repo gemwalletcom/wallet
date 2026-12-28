@@ -9,6 +9,8 @@ pub mod rpc;
 #[cfg(feature = "rpc")]
 pub(crate) mod simulation;
 pub mod transaction;
+#[cfg(feature = "rpc")]
+pub(crate) mod transaction_request;
 #[cfg(any(feature = "rpc", feature = "signer"))]
 pub(crate) mod wallet_connect;
 
