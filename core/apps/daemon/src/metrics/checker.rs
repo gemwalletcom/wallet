@@ -155,7 +155,7 @@ impl CheckerMetrics {
     fn record_step(&self, run: &StateLabels, step: &StepRun) {
         let labels = StepLabels { run: run.clone(), step: step.name.clone() };
         self.duration.get_or_create(&labels).observe(step.latency.as_secs_f64());
-        if let Some(failure) = &step.failure {
+        if let Some(failure) = step.failure.as_ref().filter(|failure| !failure.is_halted) {
             self.errors.get_or_create(&ErrorLabels { step: labels, reason: failure.reason }).inc();
         }
     }

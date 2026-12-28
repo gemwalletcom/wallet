@@ -30,7 +30,7 @@ impl Check {
 
     pub(crate) fn interval_after(&self, state: CheckState) -> Duration {
         match state {
-            CheckState::Passed | CheckState::Warning => self.interval,
+            CheckState::Passed | CheckState::Halted => self.interval,
             CheckState::Failed => self.recheck,
         }
     }
@@ -57,7 +57,7 @@ pub enum Urgency {
 #[strum(serialize_all = "snake_case")]
 pub enum CheckState {
     Passed,
-    Warning,
+    Halted,
     Failed,
 }
 
@@ -69,7 +69,7 @@ pub struct CheckRun {
 impl CheckRun {
     pub fn state(&self) -> CheckState {
         match self.failure() {
-            Some((_, failure)) if failure.is_warning => CheckState::Warning,
+            Some((_, failure)) if failure.is_halted => CheckState::Halted,
             Some(_) => CheckState::Failed,
             None => CheckState::Passed,
         }
@@ -125,7 +125,7 @@ pub struct Failure {
     pub reason: FailureReason,
     pub message: String,
     pub response: String,
-    pub(crate) is_warning: bool,
+    pub is_halted: bool,
 }
 
 impl Failure {
@@ -134,7 +134,7 @@ impl Failure {
             reason,
             message: message.into(),
             response: String::new(),
-            is_warning: false,
+            is_halted: false,
         }
     }
 

@@ -20,7 +20,7 @@ impl CheckReporter for CheckerReporter {
     fn report(&self, check: &Check, run: &CheckRun) {
         self.metrics.record(check, run);
         let state = run.state();
-        for (step, failure) in run.attempts.iter().filter_map(|attempt| attempt.failure()) {
+        for (step, failure) in run.attempts.iter().filter_map(|attempt| attempt.failure()).filter(|(_, failure)| !failure.is_halted) {
             warn_with_fields!(
                 "check attempt failed",
                 group = check.group,

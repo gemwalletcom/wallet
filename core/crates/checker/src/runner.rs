@@ -119,7 +119,7 @@ impl Checker {
 
     fn report_failure(&self, step: &Step, failure: Failure) -> Failure {
         Failure {
-            is_warning: step.warning.contains(&failure.reason),
+            is_halted: step.halted.contains(&failure.reason),
             message: self.shorten(&failure.message),
             response: self.shorten(&failure.response),
             ..failure
@@ -200,12 +200,12 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn test_run_check_stops_on_a_warning() {
+    async fn test_run_check_stops_when_a_provider_halted() {
         let steps = [
-            json!({ "url": "https://example.com/status", "expect": { "body": { "/paused": false } }, "warning": ["body"] }),
+            json!({ "url": "https://example.com/status", "expect": { "body": { "/paused": false } }, "halted": ["body"] }),
             json!({ "url": "https://example.com/quotes" }),
         ];
-        for (status, state, attempts) in [(200, CheckState::Warning, 1), (503, CheckState::Failed, 2)] {
+        for (status, state, attempts) in [(200, CheckState::Halted, 1), (503, CheckState::Failed, 2)] {
             let client = Arc::new(MockCheckClient::new(vec![vec![Ok(mock_response(status, &json!({ "paused": true })))]; 2]));
             let run = Checker::mock(client.clone()).run_check(&Check::mock_with_steps(&steps), &mut History::default()).await;
 

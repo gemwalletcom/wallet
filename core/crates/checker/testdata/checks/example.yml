@@ -38,7 +38,7 @@ checks:
         expect:
           body:
             /markets: { includes: [{ name: ethereum, paused: false }] }
-        warning: [body]
+        halted: [body]
       - name: Quote
         url: https://example.com/quotes?amount=100
         expect:

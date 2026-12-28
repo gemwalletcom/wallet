@@ -36,7 +36,7 @@ pub(crate) struct Step {
     #[serde(default)]
     expect: Expectations,
     #[serde(default)]
-    pub(crate) warning: Vec<FailureReason>,
+    pub(crate) halted: Vec<FailureReason>,
     #[serde(default)]
     pub(crate) save: BTreeMap<String, String>,
     #[serde(default)]
@@ -77,8 +77,8 @@ impl Display for Step {
         for (name, record) in &self.record {
             write!(f, "\nRecords {name} from {record}")?;
         }
-        if !self.warning.is_empty() {
-            write!(f, "\nWarns on {}", self.warning.iter().map(FailureReason::as_ref).collect::<Vec<_>>().join(", "))?;
+        if !self.halted.is_empty() {
+            write!(f, "\nHalted on {}", self.halted.iter().map(FailureReason::as_ref).collect::<Vec<_>>().join(", "))?;
         }
         Ok(())
     }
