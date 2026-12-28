@@ -37,6 +37,7 @@ The Perpetuals view of the Portfolio follows [Perpetuals](perpetuals.md), and bo
 | The wallet held nothing yet at the start of the period | the chart starts at the first balance | a flat zero line hides the real movement |
 | The user adds or takes out funds | the value moves with them, PnL does not | Value is what the wallet was worth, PnL is what the prices earned it |
 | The price of a held asset moves | PnL moves by the balance held then × the price change; it starts at zero with the period | |
+| Nothing moves over the period, as with only stablecoins or no perpetual trades | the chart is a flat line and the change is zero, for wallets and Perpetuals | zero is a real result; Not Available means the data is missing |
 | The user swaps one asset for another | PnL keeps what the sold asset earned and goes on with the received one; the swap's price difference and the network fees are not part of PnL | |
 | The Portfolio opens, or the user switches between Portfolio and Perpetuals | the wallet opens on Value, Perpetuals on PnL | |
 | Funds are staked or unstaked | only the network fee changes the balance | staked funds still belong to the wallet |

@@ -306,9 +306,6 @@ fn chart_data(values: Vec<ChartDateValue>, value_type: GemChartValueType, base: 
     if values.len() < MIN_CHART_POINTS || values.iter().any(|value| !value.value.is_finite()) {
         return None;
     }
-    if matches!(value_type, GemChartValueType::PriceChange) && values.windows(2).all(|pair| pair[0].value == pair[1].value) {
-        return None;
-    }
     Some(GemChartData {
         value_type,
         base,
@@ -505,11 +502,21 @@ mod tests {
     }
 
     #[test]
-    fn test_change_chart_data_needs_a_series_that_moves() {
-        assert_eq!(
-            change_chart_data(vec![ChartDateValue::mock(1, 5.0), ChartDateValue::mock(2, 5.0), ChartDateValue::mock(3, 5.0)], true, ChartPeriod::Day, Currency::USD),
-            None
-        );
+    fn test_change_chart_data_draws_a_series_that_never_moves() {
+        let flat = |value: f64| change_chart_data(vec![ChartDateValue::mock(1, value), ChartDateValue::mock(2, value)], true, ChartPeriod::Day, Currency::USD).expect("data");
+
+        for value in [-5.0, 0.0, 5.0] {
+            let data = flat(value);
+            assert!(data.bounds.y_min < value && value < data.bounds.y_max);
+            assert_eq!(
+                data.header,
+                Some(GemChartHeader {
+                    value: GemFormattedNumber::signed_currency(0.0, Currency::USD, GemCurrencyStyle::Currency),
+                    secondary_value: Some(GemFormattedNumber::currency(value, Currency::USD, GemCurrencyStyle::Currency)),
+                    change: None,
+                })
+            );
+        }
         assert_eq!(change_chart_data(vec![ChartDateValue::mock(1, 5.0)], true, ChartPeriod::Day, Currency::USD), None);
     }
 
