@@ -5,16 +5,12 @@ use primitives::Chain;
 use streamer::StreamProducer;
 
 use super::repository::{PostgresRepository, Repository};
-use super::{BalanceChangesPublisher, FetchBalanceChangesConsumer, PortfolioClient};
+use super::{FetchBalanceChangesConsumer, PortfolioClient};
 use crate::Services;
 
 impl Services {
     pub fn portfolio(&self, throttle: CacherClient, stream_producer: StreamProducer) -> PortfolioClient {
         PortfolioClient::new(self.portfolio_repository(), self.config(), throttle, Arc::new(stream_producer))
-    }
-
-    pub fn balance_changes_publisher(&self, stream_producer: StreamProducer) -> BalanceChangesPublisher {
-        BalanceChangesPublisher::new(self.portfolio_repository(), self.config(), Arc::new(stream_producer))
     }
 
     pub fn fetch_balance_changes_consumer(&self, chain: Chain, user_agent: &str) -> FetchBalanceChangesConsumer {

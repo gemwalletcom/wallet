@@ -9,7 +9,7 @@ use gem_tracing::info_with_fields;
 use nft::NFTChain;
 use number_formatter::BigNumberFormatter;
 use primitives::known_assets::HYPERCORE_PERPETUAL_USDC;
-use primitives::{AssetAddress, AssetIdVecExt, AssetPriceMetadata, Chain, ChainAddress, DateTime, DeviceSubscription, NFTAssetId, Transaction, TransactionId, TransactionState, TransactionType};
+use primitives::{AssetAddress, AssetIdVecExt, AssetPriceMetadata, Chain, DateTime, DeviceSubscription, NFTAssetId, Transaction, TransactionId, TransactionState, TransactionType};
 use storage::AssetFilter;
 use streamer::{AssetId, NotificationsPayload, QueueName, StreamProducerQueue, TransactionNotificationType, TransactionsPayload, WalletStreamEvent, WalletStreamPayload, consumer::MessageConsumer};
 use swapper::SwapperProvider;
@@ -79,7 +79,6 @@ impl StoreTransactionsConsumer {
             return Ok(0);
         }
         let assets_addresses = Self::assets_addresses(&subscribed_transactions, &assets);
-        let chain_addresses = subscribed_transactions.iter().map(|(subscription, _)| ChainAddress::new(payload.chain, subscription.address.clone())).collect::<HashSet<_>>();
 
         let transaction_count = transactions_map.len();
         let inserted_transaction_ids = self.upsert_transactions(transactions_map.values().cloned().collect(), config.batch_size).await?;
@@ -99,7 +98,6 @@ impl StoreTransactionsConsumer {
         }
         self.stream_producer.publish_notifications_transactions(notifications).await?;
         self.stream_producer.publish_wallet_stream_events(wallet_events).await?;
-        self.stream_producer.publish_fetch_balance_changes(chain_addresses.into_iter().collect()).await?;
 
         Ok(transaction_count)
     }

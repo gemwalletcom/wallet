@@ -18,7 +18,6 @@ pub(crate) trait Repository: Send + Sync {
     async fn get_transactions(&self, address: String) -> Result<Vec<Transaction>, DatabaseError>;
     async fn get_balance_changes(&self, addresses: Vec<String>) -> Result<Vec<AssetBalanceChange>, DatabaseError>;
     async fn set_balance_changes(&self, address: String, changes: Vec<AssetBalanceChange>, batch_size: usize) -> Result<usize, DatabaseError>;
-    async fn get_outdated_balance_changes_addresses(&self, limit: usize) -> Result<Vec<ChainAddress>, DatabaseError>;
 }
 
 pub(crate) struct PostgresRepository {
@@ -75,9 +74,5 @@ impl Repository for PostgresRepository {
 
     async fn set_balance_changes(&self, address: String, changes: Vec<AssetBalanceChange>, batch_size: usize) -> Result<usize, DatabaseError> {
         self.database.transaction(move |client| client.set_balance_changes(&address, changes, batch_size)).await
-    }
-
-    async fn get_outdated_balance_changes_addresses(&self, limit: usize) -> Result<Vec<ChainAddress>, DatabaseError> {
-        self.database.run(move |client| client.get_outdated_balance_changes_addresses(limit)).await
     }
 }

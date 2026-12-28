@@ -51,8 +51,4 @@ impl Repository for MemoryPortfolioRepository {
         *self.changes.lock().unwrap() = changes;
         Ok(count)
     }
-
-    async fn get_outdated_balance_changes_addresses(&self, _limit: usize) -> Result<Vec<ChainAddress>, DatabaseError> {
-        Ok(vec![])
-    }
 }
