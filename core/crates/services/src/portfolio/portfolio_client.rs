@@ -7,7 +7,7 @@ use cacher::{CacherClient, ThrottledTask};
 use config_keys::ConfigKey;
 use num_bigint::{BigInt, BigUint};
 use number_formatter::BigNumberFormatter;
-use primitives::{AssetBalanceChange, AssetId, ChartPeriod, ChartValue, ChartValuePercentage, DateTime, PortfolioAllocation, PortfolioAsset, PortfolioAssets, PriceChangeCalculator, RequestError};
+use primitives::{AssetBalanceChange, AssetId, ChainAddress, ChartPeriod, ChartValue, ChartValuePercentage, DateTime, PortfolioAllocation, PortfolioAsset, PortfolioAssets, PriceChangeCalculator, RequestError};
 use streamer::StreamProducerQueue;
 
 use super::repository::{PortfolioPrice, Repository};
@@ -37,13 +37,7 @@ impl PortfolioClient {
     }
 
     pub async fn get_wallet_portfolio(&self, device_id: i32, wallet_id: i32, assets: Vec<PortfolioAsset>, period: ChartPeriod) -> Result<PortfolioAssets, Box<dyn Error + Send + Sync>> {
-        let addresses = self
-            .repository
-            .get_addresses(device_id, wallet_id)
-            .await?
-            .into_iter()
-            .map(|chain_address| (chain_address.address.clone(), chain_address))
-            .collect::<HashMap<_, _>>();
+        let addresses = chain_addresses(self.repository.get_addresses(device_id, wallet_id).await?);
         let changes = self.repository.get_balance_changes(addresses.keys().cloned().collect()).await?;
         if self.throttle.try_start(ThrottledTask::FetchBalanceChanges { wallet_id }).await? {
             self.stream_producer.publish_fetch_balance_changes(addresses.into_values().collect()).await?;
@@ -76,6 +70,14 @@ impl PortfolioClient {
             .collect();
         Ok(portfolio_assets(assets))
     }
+}
+
+fn chain_addresses(addresses: Vec<ChainAddress>) -> HashMap<String, ChainAddress> {
+    addresses
+        .into_iter()
+        .filter(|chain_address| !chain_address.chain.is_deprecated())
+        .map(|chain_address| (chain_address.address.clone(), chain_address))
+        .collect()
 }
 
 fn asset_values(asset: PortfolioAsset, price: PortfolioPrice, changes: Vec<AssetBalanceChange>) -> Option<AssetValues> {
@@ -203,6 +205,19 @@ mod tests {
             "a $100 portfolio below its $120 high is down, as an asset's all-time high reads"
         );
         assert_eq!(portfolio.all_time_low.unwrap().percentage, 25.0);
+    }
+
+    #[test]
+    fn test_chain_addresses_skip_deprecated_chains() {
+        let addresses = |chains: Vec<Chain>| {
+            let addresses = chains.into_iter().map(|chain| ChainAddress::new(chain, "0xUser".to_string())).collect();
+            chain_addresses(addresses).into_values().collect::<Vec<_>>()
+        };
+        let expected = vec![ChainAddress::new(Chain::Ethereum, "0xUser".to_string())];
+
+        assert_eq!(addresses(vec![Chain::Ethereum, Chain::Abstract]), expected);
+        assert_eq!(addresses(vec![Chain::Blast, Chain::Ethereum]), expected);
+        assert_eq!(addresses(Chain::deprecated()), vec![]);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 use diesel::dsl::{exists, not};
 use diesel::prelude::*;
-use primitives::{AssetBalanceChange, ChainAddress, TransactionState as PrimitiveTransactionState};
+use primitives::{AssetBalanceChange, Chain, ChainAddress, TransactionState as PrimitiveTransactionState};
 
 use super::wallets_repository::wallet_addresses;
 use crate::diff;
@@ -44,11 +44,13 @@ impl BalancesChangesRepository for DatabaseClient {
 
     fn get_outdated_balance_changes_addresses(&mut self, limit: usize) -> Result<Vec<ChainAddress>, DatabaseError> {
         let pending = PrimitiveTransactionState::pending().into_iter().map(TransactionState::from).collect::<Vec<_>>();
+        let deprecated = Chain::deprecated().into_iter().map(ChainRow::from).collect::<Vec<_>>();
         let addresses = transactions_addresses::table
             .inner_join(transactions::table)
             .inner_join(wallets_addresses::table)
             .inner_join(assets::table)
             .filter(transactions::state.ne_all(pending))
+            .filter(transactions::chain.ne_all(deprecated))
             .filter(assets::chain.eq(transactions::chain))
             .filter(exists(
                 wallets_subscriptions::table
@@ -105,24 +107,26 @@ mod database_integration_tests {
     async fn test_get_outdated_balance_changes_addresses() {
         let asset = Asset::mock_btc();
         let address = "bc1qbalancechanges".to_string();
-        let transaction = Transaction {
+        let deprecated_asset = Asset::from_chain(Chain::Abstract);
+        let transaction = |asset: &Asset| Transaction {
             to: address.clone(),
             created_at: DateTime::from_timestamp(1_700_086_400),
             ..Transaction::mock_with_params(asset.id.clone(), TransactionType::Transfer, 100u64.into())
         };
+        let transactions = vec![transaction(&asset), transaction(&deprecated_asset)];
         let updates = vec![vec![], vec![AssetBalanceChange::mock(asset.id.clone(), 100, 1_700_000_000)], vec![AssetBalanceChange::mock(asset.id.clone(), 0, 1_700_086_400)]];
         let expected = vec![ChainAddress::new(Chain::Bitcoin, address.clone())];
 
         let addresses = Database::mock()
             .run(move |client| -> Result<_, DatabaseError> {
                 client.set_fiat_rates(FiatRateProvider::Coingecko, vec![FiatRate { symbol: Currency::USD, rate: 1.0 }])?;
-                client.add_chains(vec![Chain::Bitcoin])?;
-                client.set_assets(vec![asset])?;
+                client.add_chains(vec![Chain::Bitcoin, Chain::Abstract])?;
+                client.set_assets(vec![asset, deprecated_asset])?;
                 client.add_device(Device::mock())?;
                 let device = client.get_device_record(&Device::mock().id)?;
                 let wallet = client.get_or_create_wallet(NewWallet::mock("balance-changes"))?;
-                client.add_subscriptions(device.id, vec![(wallet.id, Chain::Bitcoin, address.clone())])?;
-                client.set_transactions(vec![transaction])?;
+                client.add_subscriptions(device.id, vec![(wallet.id, Chain::Bitcoin, address.clone()), (wallet.id, Chain::Abstract, address.clone())])?;
+                client.set_transactions(transactions)?;
                 updates
                     .into_iter()
                     .map(|changes| {
