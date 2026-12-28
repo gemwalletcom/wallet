@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use strum::{AsRefStr, EnumString};
 
-use primitives::{AssetId, Platform, Transaction, Version, WalletId};
+use primitives::{AssetId, Platform, Transaction, TransactionId, Version, WalletId};
 
 #[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Hash, AsRefStr, EnumString)]
 #[serde(rename_all = "camelCase")]
@@ -66,6 +66,10 @@ impl PushNotification {
             notification_type: PushNotificationTypes::Stake,
             data: serde_json::to_value(PushNotificationWalletAsset { wallet_id, asset_id }).ok(),
         }
+    }
+
+    pub fn transaction_id(&self) -> Option<TransactionId> {
+        PushNotificationTransaction::deserialize(self.data.as_ref()?).ok()?.transaction_id.parse().ok()
     }
 }
 
@@ -146,6 +150,16 @@ mod tests {
         assert_eq!(payload(Platform::IOS, "unknown").transaction, Some(transaction.clone()), "an unreadable version keeps the payload old apps need");
         assert_eq!(payload(Platform::IOS, "2.114.74").transaction_id, transaction.id.to_string());
         assert_eq!(payload(Platform::IOS, "2.114.74").asset_id, transaction.asset_id);
+    }
+
+    #[test]
+    fn test_transaction_id() {
+        let transaction = Transaction::mock();
+        let push = PushNotification::new_transaction(WalletId::Multicoin("0x1".to_string()), &transaction, Platform::IOS, "2.114.74");
+
+        assert_eq!(push.transaction_id(), Some(transaction.id));
+        assert_eq!(PushNotification::new_price_alert(transaction.asset_id).transaction_id(), None);
+        assert_eq!(PushNotification::mock().transaction_id(), None);
     }
 
     #[test]

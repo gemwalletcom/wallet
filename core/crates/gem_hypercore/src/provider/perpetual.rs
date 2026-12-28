@@ -1,7 +1,7 @@
 use std::{error::Error, future::Future};
 
 use async_trait::async_trait;
-use chain_traits::{ChainAddressStatus, ChainPerpetual};
+use chain_traits::ChainPerpetual;
 use futures::{
     future::{join_all, try_join_all},
     try_join,
@@ -135,9 +135,6 @@ impl<C: Client> ChainPerpetual for HyperCoreClient<C> {
         Ok(map_perpetual_addresses(referral))
     }
 }
-
-#[async_trait]
-impl<C: Client> ChainAddressStatus for HyperCoreClient<C> {}
 
 #[cfg(test)]
 mod tests {

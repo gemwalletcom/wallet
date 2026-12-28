@@ -1,24 +1,22 @@
 # Task Workflow
 
-Use for every task. Follow the requested scope, ground changes in existing code, and verify the result.
-
-Do not hard-wrap prose in docs, skills, commit messages, or PR bodies. Keep one paragraph per block and one list item per line; leave code, tables, and headings as they are.
+Use for every task. Follow the requested scope, ground changes in existing code, and verify the result. Do not hard-wrap prose in docs, skills, commit messages, or PR bodies: keep one paragraph per block and one list item per line, leaving code, tables, and headings intact.
 
 ## 1. Establish the Task Contract
 
-- Classify the request: investigate, review, implement, or publish. Investigation and review are read-only unless fixes are requested. Publication follows [Commits and Pull Requests](commits-and-pull-requests.md#publication-boundaries); authorization already given in the session remains valid.
-- Confirm the repository, workspace, revision and working-copy status. Preserve unrelated changes in place.
-- Fetch remote state only when needed. Record the exact base/head for a review; compare PRs against their own bases, using `git range-diff` when they differ. Inventory review threads separately.
-- Load applicable platform guides and the relevant topic sections once. Use the [architecture index](../docs/ARCHITECTURE.md#find-the-relevant-contract-and-example) instead of reading every design document. State assumptions affecting scope, security, or compatibility.
-- Before changing behavior, read the area's [Product](../docs/PRODUCT.md) page. Raise any necessary change to a stated rule with the user as a product decision before editing. Record durable user-facing rules there in the same change, not release-specific additions, minimum app versions or implementation details.
+- Classify the request: investigate, review, implement, or publish. Investigation and review stay read-only unless fixes are requested. Publication follows [Commits and Pull Requests](commits-and-pull-requests.md#publication-boundaries); prior session authorization stays valid.
+- Confirm repository, workspace, revision, and working-copy status. Preserve unrelated changes.
+- Fetch remote state only when needed. Record exact base/head for reviews; compare PRs against their own bases (`git range-diff` when bases differ) and inventory review threads separately.
+- Load applicable platform guides and topic sections once via the [architecture index](../docs/ARCHITECTURE.md#find-the-relevant-contract-and-example). State assumptions affecting scope, security, or compatibility.
+- Before changing behavior, read the area's [Product](../docs/PRODUCT.md) page and raise any rule change with the user first. Record durable user-facing rules there in the same change, omitting release notes, minimum versions, or implementation details.
 
 ## 2. Ground the Change Before Editing
 
-- Read the entry point, owner, immediate callers, analogue, and relevant tests/testkit. Check the analogue against current contracts before reusing it.
-- For behavior changes, state the intended change, owner, reference, and checks in a brief progress update; no approval or design document needed.
-- Trace the involved layers from input through the domain rule to its consumer. Declarations, generated models, and registrations alone do not prove behavior.
-- Before adding a type, helper, service, module, or dependency, identify why the existing owner cannot handle the requirement. Apply [Engineering Principles](engineering-principles.md#abstractions-must-earn-their-place).
-- For large refactors or audits, identify the architectural starting point and affected surfaces, then freeze the review range. Keep observed behavior, proposals, and upstream compatibility claims distinct.
+- Read the entry point, owner, callers, analogue, and tests/testkit; check analogues against current contracts before reuse.
+- For behavior changes, post a brief progress update naming the intended change, owner, reference, and checks.
+- Trace input through the domain rule to its consumer; declarations, generated models, and registrations alone do not prove behavior.
+- Justify any new type, helper, service, module, or dependency against the existing owner per [Engineering Principles](engineering-principles.md#abstractions-must-earn-their-place).
+- For large refactors or audits, freeze the starting point, affected surfaces, and review range. Keep observed behavior, proposals, and upstream compatibility claims distinct.
 
 ## 3. Run a Tight Implementation Loop
 
@@ -31,9 +29,9 @@ Do not hard-wrap prose in docs, skills, commit messages, or PR bodies. Keep one 
 
 ## 4. Verify the Actual Result
 
-- Run applicable [Quality Checks](quality-checks.md), including the [Security checklist](security.md#review-checklist) for wallet-critical changes. Execution and reporting requirements live there.
-- After switching branches with changed generated contracts, check stale ignored artifacts before diagnosing app code. Regenerate only the affected outputs and repeat the focused check.
-- Passing checks are not done: prove the result for each change kind with [Proof of Done](quality-checks.md#proof-of-done).
+- Run applicable [Quality Checks](quality-checks.md), including the [Security checklist](security.md#review-checklist) for wallet-critical changes.
+- After switching branches with changed generated contracts, check stale ignored artifacts before diagnosing app code; regenerate affected outputs and repeat the focused check.
+- Passing checks are not done: prove the result for each change kind with [Proof of Done](quality-checks.md#proof-of-done), which also covers missing setup.
 
 ## 5. Hand Off a Reproducible State
 

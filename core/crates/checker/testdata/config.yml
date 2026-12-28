@@ -1,0 +1,14 @@
+concurrency: 8
+
+log:
+  length: 100
+
+history:
+  path: history.json
+
+defaults:
+  urgency: high
+  recheck: 1m
+  retry:
+    attempts: 3
+    delay: 5s

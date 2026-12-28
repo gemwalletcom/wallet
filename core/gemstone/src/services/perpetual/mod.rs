@@ -21,13 +21,14 @@ use gem_hypercore::provider::perpetual_mapper::total_dexes_balance;
 use gem_hypercore::provider::websocket_mapper::{diff_clearinghouse_positions, diff_open_orders_positions, parse_websocket_data};
 use primitives::perpetual::{PerpetualAccountPositions, PerpetualBalance, PerpetualData};
 use primitives::portfolio::PerpetualPortfolio;
-use primitives::{Asset, AssetId, Chain, ChartCandleStick, ChartPeriod, DateTime, Feature, PerpetualAccountMode, PerpetualId, PerpetualPosition, PerpetualProvider, RecentActivityType, Wallet, WalletId};
+use primitives::{AddressStatus, Asset, AssetId, Chain, ChartCandleStick, ChartPeriod, DateTime, Feature, PerpetualAccountMode, PerpetualId, PerpetualPosition, PerpetualProvider, RecentActivityType, Wallet, WalletId};
 
 use crate::config::perpetual_config::PRICES_UPDATE_INTERVAL_SECONDS;
 use crate::gateway::GemGateway;
 use crate::models::custom_types::GemBigUint;
 use crate::models::list::GemInfoTopic;
 use crate::perpetual::GemPerpetual;
+use crate::services::assets::model::GemValueHeader;
 use crate::services::assets::{GemAssetAction, GemAssetsService};
 use crate::services::balance::GemBalanceService;
 use crate::services::clock::is_outdated;
@@ -111,6 +112,10 @@ impl GemPerpetualService {
         self.config.unavailable_topic(Feature::Perpetuals)
     }
 
+    pub fn balance_header(&self, wallet: Wallet, balance: Option<PerpetualBalance>) -> GemValueHeader {
+        rules::balance_header(balance, wallet.wallet_type, self.allows_actions(wallet.id))
+    }
+
     pub async fn add_recent(&self, action: GemAssetAction, asset: Asset) -> Result<(), GemServiceError> {
         self.recent_activity.add_recent(action, asset).await
     }
@@ -160,6 +165,10 @@ impl GemPerpetualService {
 }
 
 impl GemPerpetualService {
+    fn allows_actions(&self, wallet_id: WalletId) -> bool {
+        !self.wallet_preferences.has_account_status(wallet_id, Chain::HyperCore, AddressStatus::ExternallyControlled)
+    }
+
     fn should_connect_perpetuals(&self, wallet: Option<Wallet>) -> bool {
         wallet.is_some_and(|wallet| self.preferences.show_perpetuals(wallet.wallet_type, wallet.chains()))
     }

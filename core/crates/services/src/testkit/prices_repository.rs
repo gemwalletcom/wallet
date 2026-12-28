@@ -8,7 +8,7 @@ use primitives::currency::Currency;
 use primitives::{AssetId, AssetPriceInfo, ChartPeriod, ChartTimeframe, DateTime, FiatRate, FiatRateProvider, PriceAlert, PriceAlertNotificationType, PriceAlerts, PriceData, PriceId, PriceProvider, PriceProviderConfig};
 use storage::{AssetFilter, ChartPoint, ChartResult, DatabaseError, PriceAsset, PriceFilter, Tag};
 
-use crate::prices::repository::{ChartData, PortfolioPrice, Repository};
+use crate::prices::repository::{ChartData, Repository};
 
 #[derive(Default)]
 pub(crate) struct MemoryPricesRepository {
@@ -16,7 +16,6 @@ pub(crate) struct MemoryPricesRepository {
     charts: Vec<ChartResult>,
     prices: Vec<PriceData>,
     price_assets: Vec<PriceAsset>,
-    portfolio: Mutex<Vec<Option<PortfolioPrice>>>,
     saved: Mutex<Vec<(Vec<PriceData>, Vec<PriceAsset>)>>,
     providers: Vec<PriceProviderConfig>,
     provider_reads: Mutex<usize>,
@@ -63,10 +62,6 @@ impl MemoryPricesRepository {
 
     pub(crate) fn with_price_assets(self, price_assets: Vec<PriceAsset>) -> Self {
         Self { price_assets, ..self }
-    }
-
-    pub(crate) fn with_portfolio(self, portfolio: Vec<Option<PortfolioPrice>>) -> Self {
-        Self { portfolio: Mutex::new(portfolio), ..self }
     }
 
     fn rate(&self, currency: &Currency) -> Result<FiatRate, DatabaseError> {
@@ -195,10 +190,6 @@ impl Repository for MemoryPricesRepository {
 
     async fn update_assets_metadata(&self, _metadata: Vec<PriceProviderAssetMetadata>) -> Result<(), DatabaseError> {
         Ok(())
-    }
-
-    async fn get_portfolio_prices(&self, _asset_ids: Vec<AssetId>, _period: ChartPeriod, _price_max_age: Duration) -> Result<Vec<Option<PortfolioPrice>>, DatabaseError> {
-        Ok(std::mem::take(&mut *self.portfolio.lock().unwrap()))
     }
 
     async fn get_device_price_alerts(&self, _device_id: String, _asset_id: Option<AssetId>) -> Result<Vec<PriceAlert>, DatabaseError> {

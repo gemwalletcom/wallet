@@ -65,6 +65,21 @@ pub struct FiatTransactionUpdate {
     pub reason: Option<FiatFailureReason>,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct FiatPurchase {
+    pub asset_code: String,
+    pub wallet_address: String,
+    pub fiat_amount: f64,
+    pub fiat_currency: String,
+    pub crypto_amount: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct FiatOrder {
+    pub update: FiatTransactionUpdate,
+    pub purchase: Option<FiatPurchase>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[allow(clippy::large_enum_variant)]
 pub enum FiatWebhook {

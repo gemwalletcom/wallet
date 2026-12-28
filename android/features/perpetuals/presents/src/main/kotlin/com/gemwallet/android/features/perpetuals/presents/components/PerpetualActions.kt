@@ -21,7 +21,7 @@ import uniffi.gemstone.GemPerpetualButtonRow
 import uniffi.gemstone.GemValueTone
 
 @Composable
-internal fun PerpetualActions(buttons: List<GemPerpetualButtonRow>, onSelect: (GemPerpetualButton) -> Unit) {
+internal fun PerpetualActions(buttons: List<GemPerpetualButtonRow>, enabled: Boolean, onSelect: (GemPerpetualButton) -> Unit) {
     Row(
         modifier = Modifier.listItem().padding(paddingDefault),
         horizontalArrangement = Arrangement.spacedBy(paddingDefault),
@@ -29,6 +29,7 @@ internal fun PerpetualActions(buttons: List<GemPerpetualButtonRow>, onSelect: (G
         buttons.forEach { button ->
             Button(
                 onClick = { onSelect(button.button) },
+                enabled = enabled,
                 colors = ButtonDefaults.buttonColors().copy(containerColor = button.tone.buttonColor()),
                 modifier = Modifier.weight(1f).testTag("${button.button.name.lowercase()}_button"),
             ) {
@@ -47,6 +48,7 @@ private fun PerpetualActionsPreview() {
                 GemPerpetualButtonRow(GemPerpetualButton.LONG, GemValueTone.POSITIVE),
                 GemPerpetualButtonRow(GemPerpetualButton.SHORT, GemValueTone.NEGATIVE),
             ),
+            enabled = true,
             onSelect = {},
         )
     }

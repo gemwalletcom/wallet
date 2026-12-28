@@ -188,7 +188,7 @@ mod tests {
             ..Transaction::mock()
         };
         let reverted = TransactionReceipt {
-            status: "0x0".to_string(),
+            status: Some("0x0".to_string()),
             ..TransactionReceipt::mock()
         };
         let parsed = ProtocolParsers::map_transaction(&Chain::Polygon, &transaction, &reverted, DateTime::default()).unwrap();

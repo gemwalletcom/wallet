@@ -6,7 +6,7 @@ use crate::ConfigCacher;
 use cacher::CacherClient;
 use chain_providers::ChainProviders;
 use chain_traits::TransactionsRequest;
-use config_keys::ConfigParamKey;
+use config_keys::{ConfigKey, ConfigParamKey};
 use gem_tracing::{error_with_fields, info_with_fields};
 use primitives::{Chain, DateTime};
 use streamer::TransactionsPayload;
@@ -64,7 +64,10 @@ impl PerpetualPositionObserver {
 
     async fn observe_address(&self, address: &str) -> Result<usize, Box<dyn Error + Send + Sync>> {
         let now = DateTime::now().timestamp() as u64;
-        let from_timestamp = self.addresses.checkpoint(self.chain, address).await?.unwrap_or(now);
+        let from_timestamp = match self.addresses.checkpoint(self.chain, address).await? {
+            Some(checkpoint) => checkpoint,
+            None => now - self.config.get_duration(ConfigKey::PerpetualObserverInterval).await?.as_secs(),
+        };
         let limit = self.config.get_param_usize(&ConfigParamKey::TransactionsRequestLimit(self.chain)).await?;
 
         let request = TransactionsRequest::new(address.to_string(), limit).with_from_timestamp(Some(from_timestamp));

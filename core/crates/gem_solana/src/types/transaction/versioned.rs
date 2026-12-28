@@ -47,6 +47,14 @@ impl VersionedTransaction {
         &self.message().instructions
     }
 
+    pub fn instruction_program(&self, instruction: &CompiledInstruction) -> Option<&Pubkey> {
+        self.account_keys().get(usize::from(instruction.program_id_index))
+    }
+
+    pub fn instruction_account(&self, instruction: &CompiledInstruction, position: usize) -> Option<&Pubkey> {
+        self.account_keys().get(usize::from(*instruction.accounts.get(position)?))
+    }
+
     pub fn signatures(&self) -> &[SignatureBytes] {
         match self {
             Self::Legacy { signatures, .. } => signatures,

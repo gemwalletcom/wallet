@@ -456,14 +456,14 @@ pub fn deposit_target(assets: Vec<Asset>, funded: &[AssetId]) -> GemPerpetualDep
     }
 }
 
-pub fn balance_header(balance: Option<PerpetualBalance>, wallet_type: WalletType) -> GemValueHeader {
+pub fn balance_header(balance: Option<PerpetualBalance>, wallet_type: WalletType, allows_actions: bool) -> GemValueHeader {
     let (available, withdrawable) = balance.as_ref().map_or((0.0, 0.0), |balance| (balance.available, balance.withdrawable));
     let actions = match wallet_type {
         WalletType::View => GemHeaderActions::WatchOnly,
         WalletType::Multicoin | WalletType::Single | WalletType::PrivateKey => GemHeaderActions::Buttons {
             buttons: vec![
-                GemHeaderButton::new(GemHeaderButtonAction::Withdraw { asset: HYPERCORE_PERPETUAL_USDC.clone() }, withdrawable > 0.0),
-                GemHeaderButton::new(GemHeaderButtonAction::Deposit, true),
+                GemHeaderButton::new(GemHeaderButtonAction::Withdraw { asset: HYPERCORE_PERPETUAL_USDC.clone() }, allows_actions && withdrawable > 0.0),
+                GemHeaderButton::new(GemHeaderButtonAction::Deposit, allows_actions),
             ],
         },
     };
@@ -823,11 +823,12 @@ fn position_line(perpetual: &Perpetual, asset: &Asset, position: &PerpetualPosit
     }
 }
 
-pub fn details(perpetual: &Perpetual, asset: &Asset, positions: Vec<PerpetualPosition>, associated_assets: Vec<Asset>) -> GemPerpetualDetails {
+pub fn details(perpetual: &Perpetual, asset: &Asset, positions: Vec<PerpetualPosition>, associated_assets: Vec<Asset>, allows_actions: bool) -> GemPerpetualDetails {
     let position = positions.into_iter().next();
     let market = market_row(perpetual, asset);
     GemPerpetualDetails {
         title: market.title.clone(),
+        allows_actions,
         sections: [
             position.as_ref().map(|position| GemPerpetualSection::Position { rows: position_details(asset, position) }),
             Some(GemPerpetualSection::Info {
@@ -998,7 +999,7 @@ mod tests {
 
     #[test]
     fn test_the_balance_header_names_the_asset_each_button_moves() {
-        let Some(GemHeaderActions::Buttons { buttons }) = balance_header(None, WalletType::Multicoin).actions else {
+        let Some(GemHeaderActions::Buttons { buttons }) = balance_header(None, WalletType::Multicoin, true).actions else {
             panic!("a funded wallet shows the buttons")
         };
 
@@ -1056,9 +1057,10 @@ mod tests {
         let modify_buttons = button_rows(&[GemPerpetualButton::Increase, GemPerpetualButton::Reduce, GemPerpetualButton::Leverage]);
 
         assert_eq!(
-            details(&perpetual, &asset, vec![], vec![Asset::mock()]),
+            details(&perpetual, &asset, vec![], vec![Asset::mock()], true),
             GemPerpetualDetails {
                 title: market_row(&perpetual, &asset).title,
+                allows_actions: true,
                 sections: vec![GemPerpetualSection::Info {
                     buttons: button_rows(&[GemPerpetualButton::Long, GemPerpetualButton::Short]),
                     rows: info_rows(market_row(&perpetual, &asset)),
@@ -1070,9 +1072,10 @@ mod tests {
             }
         );
         assert_eq!(
-            details(&perpetual, &asset, vec![position.clone()], vec![]),
+            details(&perpetual, &asset, vec![position.clone()], vec![], true),
             GemPerpetualDetails {
                 title: market_row(&perpetual, &asset).title,
+                allows_actions: true,
                 sections: vec![
                     GemPerpetualSection::Position { rows: position_details(&asset, &position) },
                     GemPerpetualSection::Info {
@@ -1088,7 +1091,7 @@ mod tests {
         );
         let delisted = Perpetual { is_enabled: false, ..Perpetual::mock() };
         assert_eq!(
-            details(&delisted, &asset, vec![], vec![]).sections,
+            details(&delisted, &asset, vec![], vec![], true).sections,
             vec![GemPerpetualSection::Info {
                 buttons: vec![],
                 rows: info_rows(market_row(&delisted, &asset)),
@@ -1096,7 +1099,7 @@ mod tests {
             "a delisted market cannot be traded"
         );
         assert_eq!(
-            details(&delisted, &asset, vec![PerpetualPosition::mock()], vec![]).modify_buttons,
+            details(&delisted, &asset, vec![PerpetualPosition::mock()], vec![], true).modify_buttons,
             button_rows(&[GemPerpetualButton::Reduce]),
             "a position on a delisted market can only be reduced"
         );
@@ -2373,6 +2376,7 @@ mod tests {
                 withdrawable: 50.0,
             }),
             WalletType::Multicoin,
+            true,
         );
 
         let enabled = |header: GemValueHeader| match header.actions {
@@ -2383,13 +2387,13 @@ mod tests {
         assert_eq!(header.subtitle, Some(GemRowText::neutral(GemLocalizedText::AvailableBalance { amount: GemFormattedNumber::usd(50.0) })));
         assert_eq!(enabled(header), vec![(GemHeaderButtonKind::Withdraw, true), (GemHeaderButtonKind::Deposit, true)]);
 
-        let empty = balance_header(None, WalletType::Multicoin);
+        let empty = balance_header(None, WalletType::Multicoin, true);
         assert_eq!(empty.title, GemLocalizedText::Number { number: GemFormattedNumber::usd(0.0) });
         assert_eq!(enabled(empty), vec![(GemHeaderButtonKind::Withdraw, false), (GemHeaderButtonKind::Deposit, true)], "an empty balance has nothing to withdraw");
-        assert_eq!(balance_header(None, WalletType::View).actions, Some(GemHeaderActions::WatchOnly));
+        assert_eq!(balance_header(None, WalletType::View, true).actions, Some(GemHeaderActions::WatchOnly));
 
         let withdraw = |balance: PerpetualBalance| {
-            enabled(balance_header(Some(balance), WalletType::Multicoin))
+            enabled(balance_header(Some(balance), WalletType::Multicoin, true))
                 .into_iter()
                 .find(|(kind, _)| *kind == GemHeaderButtonKind::Withdraw)
                 .map(|(_, is_enabled)| is_enabled)

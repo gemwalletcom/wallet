@@ -66,7 +66,6 @@ class AddAssetViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val chainPicker = wallet.map { wallet -> wallet?.let { service.chainPicker(it.toGem()) } }
-        .flowOn(ioDispatcher)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val availableChains = chainPicker.map { picker -> picker?.chains?.map { chain -> chain.requireChain() } }

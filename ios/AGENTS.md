@@ -27,4 +27,4 @@ For package changes, use `just ios test-package <Package>` from the repo root (f
 
 ## Task Completion
 
-Follow [Task Workflow](../skills/task-workflow.md#4-verify-the-actual-result) and the iOS rows in [Quality Checks](../skills/quality-checks.md). For UI changes, exercise the changed flow on a simulator or device when reachable.
+Follow [Task Workflow](../skills/task-workflow.md#4-verify-the-actual-result) and the iOS rows in [Quality Checks](../skills/quality-checks.md). Verify UI and behavioral flow changes end to end on a simulator or device, following [Proof of Done](../skills/quality-checks.md#proof-of-done).

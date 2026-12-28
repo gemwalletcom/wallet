@@ -80,10 +80,6 @@ public final class PortfolioSceneViewModel: ChartListViewable {
     var statisticsTitle: String {
         Localized.Common.info
     }
-
-    var showChartTypePicker: Bool {
-        state.showsChartTypePicker
-    }
 }
 
 // MARK: - Business Logic

@@ -332,7 +332,7 @@ class PerpetualViewModelTest {
         val service: GemPerpetualDetailsServiceInterface = mockk(relaxed = true) {
             every { chartPeriod() } returns uniffi.gemstone.ChartPeriod.DAY
             every { unavailableTopic() } returns null
-            every { details(any(), any(), any(), any()) } returns mockGemPerpetualDetails(position = position)
+            every { details(any(), any(), any(), any(), any()) } returns mockGemPerpetualDetails(position = position)
             every { leverageSelection(any(), position) } returns selection
             every { leverageTransfer(any(), any(), position, 10u) } returns transfer
         }
@@ -356,7 +356,7 @@ class PerpetualViewModelTest {
         val transfer = mockGemTransferData()
         val service: GemPerpetualDetailsServiceInterface = mockk(relaxed = true) {
             every { chartPeriod() } returns uniffi.gemstone.ChartPeriod.DAY
-            every { details(any(), any(), any(), any()) } returns mockGemPerpetualDetails(position = position)
+            every { details(any(), any(), any(), any(), any()) } returns mockGemPerpetualDetails(position = position)
             every { closeTransfer(any(), any(), position) } returns transfer
         }
         val model = viewModel(service = service, data = perpetualData())

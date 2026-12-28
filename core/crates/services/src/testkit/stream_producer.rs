@@ -2,7 +2,7 @@ use std::error::Error;
 use std::sync::Mutex;
 
 use async_trait::async_trait;
-use primitives::{AssetId, Chain, NFTAssetId, PriceId, TransactionId, TransactionIdRequest};
+use primitives::{AssetId, Chain, ChainAddress, NFTAssetId, PriceId, TransactionId, TransactionIdRequest};
 use serde::Serialize;
 use serde_json::Value;
 use streamer::{
@@ -32,6 +32,10 @@ impl RecordingStreamProducer {
 
     pub(crate) fn published(&self) -> Vec<(QueueName, Value)> {
         self.published.lock().unwrap().clone()
+    }
+
+    pub(crate) fn events(&self, queue: QueueName) -> Vec<Value> {
+        self.published().into_iter().filter(|(name, _)| *name == queue).flat_map(|(_, payload)| payload.as_array().unwrap().clone()).collect()
     }
 
     fn record<T: Serialize>(&self, queue: QueueName, payload: &T) -> Result<bool, Box<dyn Error + Send + Sync>> {
@@ -137,6 +141,10 @@ impl StreamProducerQueue for RecordingStreamProducer {
             self.record(queue, &payload)?;
         }
         Ok(true)
+    }
+
+    async fn publish_fetch_balance_changes(&self, addresses: Vec<ChainAddress>) -> Result<bool, Box<dyn Error + Send + Sync>> {
+        self.record(QueueName::FetchBalanceChanges, &addresses)
     }
 
     async fn publish_in_app_notifications(&self, payload: Vec<InAppNotificationPayload>) -> Result<bool, Box<dyn Error + Send + Sync>> {

@@ -24,7 +24,7 @@ flowchart LR
 |---|---|---|
 | The asset screen opens | chart, history and market data load at the same time; the header is usable while they arrive | |
 | The asset still needs activation, or its account is blocked by multisig | the header actions are disabled, the empty history offers no Buy or Swap, and the Stake balance row opens nothing | the asset cannot receive yet, or this wallet cannot sign for the account; a purchase, swap or stake would fail |
-| The account can be used with the wallet's own key again | the multisig warning goes away and the actions return at the next check | the app checks a wallet's accounts when it is imported, then only when the server asks |
+| The account can be used with the wallet's own key again | the multisig warning goes away and the actions return at the next check | the app checks a wallet's accounts when it is imported, then only when the server asks, which it does when a check on any device finds a change |
 | The account is a smart account (EIP-7702) | no warning, and Send, Receive, Buy, Swap and Stake stay available | the wallet's own key still signs for it |
 | An XRP, Stellar or Algorand account has no available balance | a non-dismissible activation banner, until the account is funded | the account cannot send or hold anything until the network's minimum arrives |
 | Receive opens for an asset that was never refreshed, or not in the last hour | the asset is refreshed, so the network selector lists every network the wallet holds it on | the networks are known only once the asset has been fetched |

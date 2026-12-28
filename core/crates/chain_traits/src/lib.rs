@@ -11,8 +11,8 @@ use primitives::chart::ChartCandleStick;
 use primitives::perpetual::{PerpetualAccountMode, PerpetualAccountPositions, PerpetualAddress, PerpetualData};
 use primitives::portfolio::PerpetualPortfolio;
 use primitives::{
-    AddressStatus, Asset, AssetBalance, AssetId, BroadcastOptions, Chain, ChainRequest, ChainRequestType, ChartPeriod, DelegationBase, DelegationValidator, FeeRate, NodeStatus, NodeSyncStatus, PerpetualPosition, SimulationInput,
-    SimulationResult, Transaction, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput, TransactionStateRequest, TransactionUpdate, UTXO,
+    AddressStatus, Asset, AssetBalance, AssetBalanceChange, AssetId, BroadcastOptions, Chain, ChainRequest, ChainRequestType, ChartPeriod, DelegationBase, DelegationValidator, FeeRate, NodeStatus, NodeSyncStatus, PerpetualPosition,
+    SimulationInput, SimulationResult, Transaction, TransactionInputType, TransactionLoadData, TransactionLoadInput, TransactionLoadMetadata, TransactionPreloadInput, TransactionStateRequest, TransactionUpdate, UTXO,
 };
 
 mod asset_store;
@@ -124,6 +124,9 @@ pub trait ChainBalances: Send + Sync {
     }
     async fn get_balance_assets(&self, _address: String) -> Result<Option<Vec<AssetBalance>>, Box<dyn Error + Send + Sync>> {
         Ok(None)
+    }
+    async fn get_balance_changes(&self, _address: String) -> Result<Vec<AssetBalanceChange>, Box<dyn Error + Send + Sync>> {
+        Err("Chain does not support balance changes".into())
     }
 }
 

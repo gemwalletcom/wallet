@@ -176,6 +176,7 @@ impl FiatClient {
             fiat_assets,
             providers: db_providers,
         } = self.repository.get_quote_context(asset.id.clone(), country_code).await?;
+        let quote_timeout = self.config.get_duration(ConfigKey::FiatQuoteTimeout).await?;
         let fiat_mapping_map = fiat_mapping(asset, request.quote_type, country_code, fiat_assets);
         if !is_country_allowed(&providers_countries, country_code, request.provider_id.as_deref()) {
             return Err(FiatQuoteError::RegionUnavailable.into());
@@ -195,7 +196,7 @@ impl FiatClient {
             }
             let mapping = mapping?;
             Some(async move {
-                get_provider_quote(provider.as_ref(), request, asset, mapping, &db_provider.payment_methods)
+                get_provider_quote(provider.as_ref(), request, asset, mapping, &db_provider.payment_methods, quote_timeout)
                     .await
                     .map(|quote| CachedFiatQuote {
                         quote,

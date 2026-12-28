@@ -52,6 +52,7 @@ pub async fn run_consumer_indexer(
                     FetchPricesMetadata => run_fetch_prices_metadata(services, shutdown, reporter).await,
                     FetchTokenAssociations => run_fetch_token_associations(services, shutdown, reporter, metrics).await,
                     FetchCoinAssociations => run_fetch_coin_associations(services, shutdown, reporter).await,
+                    FetchBalanceChanges => run_fetch_balance_changes(services, shutdown, reporter).await,
                     FetchNftAssociations => run_fetch_nft_associations(services, shutdown, reporter).await,
                     FetchNftAssets => run_fetch_nft_assets(services, shutdown, reporter).await,
                     FetchAddressTransactions => run_fetch_transaction_associations(services, shutdown, reporter).await,
@@ -143,6 +144,16 @@ async fn run_fetch_coin_associations(services: Services, shutdown: ShutdownRecei
         .run(|runner, chain| async move {
             let consumer = runner.services.fetch_coin_addresses_consumer(chain, &consumer_user_agent(&runner.name(chain))).await?;
             runner.consume::<ChainAddressPayload, _, String>(chain, consumer).await
+        })
+        .await
+}
+
+async fn run_fetch_balance_changes(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
+    ChainConsumerRunner::new(services, QueueName::FetchBalanceChanges, shutdown, reporter)
+        .await?
+        .run(|runner, chain| async move {
+            let consumer = runner.services.fetch_balance_changes_consumer(chain, &consumer_user_agent(&runner.name(chain)));
+            runner.consume::<ChainAddressPayload, _, usize>(chain, consumer).await
         })
         .await
 }

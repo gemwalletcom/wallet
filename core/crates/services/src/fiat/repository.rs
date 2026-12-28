@@ -1,11 +1,16 @@
 use async_trait::async_trait;
 use primitives::{Asset, AssetId, Chain, DateTime, Device, FiatAsset, FiatProvider, FiatProviderCountry, FiatProviderName, FiatTransaction, FiatTransactionUpdate, WalletId};
-use storage::{AssetFilter, AssetUpdate, AssetsRepository, Database, DatabaseError, DevicesRepository, FiatAssetFilter, FiatRepository, FiatTransactionRecord, TagRepository, WalletAddress, WalletsRepository};
+use storage::{AssetFilter, AssetUpdate, AssetsRepository, Database, DatabaseError, DevicesRepository, FiatAssetFilter, FiatRepository, FiatTransactionOwner, FiatTransactionRecord, TagRepository, WalletAddress, WalletsRepository};
 
 pub(crate) struct QuoteContext {
     pub(crate) countries: Vec<FiatProviderCountry>,
     pub(crate) fiat_assets: Vec<FiatAsset>,
     pub(crate) providers: Vec<FiatProvider>,
+}
+
+pub(crate) struct PurchaseContext {
+    pub(crate) asset: Asset,
+    pub(crate) owner: FiatTransactionOwner,
 }
 
 pub(crate) struct NotificationContext {
@@ -22,6 +27,7 @@ pub(crate) trait Repository: Send + Sync {
     async fn get_quote_context(&self, asset_id: AssetId, country_code: &str) -> Result<QuoteContext, DatabaseError>;
     async fn get_fiat_providers(&self) -> Result<Vec<FiatProvider>, DatabaseError>;
     async fn add_fiat_transaction(&self, transaction: FiatTransaction, device_id: i32, wallet_id: i32, address_id: i32) -> Result<usize, DatabaseError>;
+    async fn get_purchase_context(&self, provider: FiatProviderName, asset_code: &str, wallet_address: &str) -> Result<PurchaseContext, DatabaseError>;
     async fn get_subscription_address(&self, device_id: i32, wallet_id: i32, chain: Chain) -> Result<WalletAddress, DatabaseError>;
     async fn get_asset_ids(&self, filters: Vec<AssetFilter>) -> Result<Vec<AssetId>, DatabaseError>;
     async fn get_fiat_asset_ids(&self, filters: Vec<FiatAssetFilter>) -> Result<Vec<AssetId>, DatabaseError>;
@@ -82,6 +88,19 @@ impl Repository for PostgresRepository {
 
     async fn add_fiat_transaction(&self, transaction: FiatTransaction, device_id: i32, wallet_id: i32, address_id: i32) -> Result<usize, DatabaseError> {
         self.database.run(move |client| client.add_fiat_transaction(transaction, device_id, wallet_id, address_id)).await
+    }
+
+    async fn get_purchase_context(&self, provider: FiatProviderName, asset_code: &str, wallet_address: &str) -> Result<PurchaseContext, DatabaseError> {
+        let asset_code = asset_code.to_string();
+        let wallet_address = wallet_address.to_string();
+        self.database
+            .run(move |client| {
+                Ok(PurchaseContext {
+                    asset: client.get_asset_by_fiat_code(provider, &asset_code)?,
+                    owner: client.get_fiat_transaction_owner(provider, &wallet_address)?,
+                })
+            })
+            .await
     }
 
     async fn get_subscription_address(&self, device_id: i32, wallet_id: i32, chain: Chain) -> Result<WalletAddress, DatabaseError> {

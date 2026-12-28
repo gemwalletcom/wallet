@@ -40,6 +40,7 @@ impl<T> OkxApiResponse<T> {
 #[serde(rename_all = "camelCase")]
 pub(super) struct TokenInfo {
     pub token_contract_address: String,
+    pub is_honey_pot: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -1,4 +1,5 @@
 mod consumers;
+mod device_signer;
 mod health;
 mod metrics;
 mod model;
@@ -10,13 +11,16 @@ mod worker;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 
+use crate::metrics::checker::CheckerMetrics;
 use crate::metrics::indexer::IndexerMetrics;
 use crate::model::{ConsumerOptions, ConsumerService, DaemonService, WorkerOptions, WorkerService};
+use crate::reporters::checker::CheckerReporter;
 use crate::reporters::consumer::ConsumerReporter;
 use crate::reporters::job::JobReporter;
 use crate::shutdown::ShutdownReceiver;
 use crate::worker::context::WorkerContext;
 use crate::worker::runtime::WorkerRuntime;
+use checker::{Checker, HttpCheckClient, load_config};
 use gem_tracing::{error_with_fields, info_with_fields};
 use job_runner::JobHandle;
 use services::Services;
@@ -32,7 +36,7 @@ pub async fn main() {
     let service_arg = args.iter().skip(1).map(String::as_str).collect::<Vec<_>>().join(" ");
 
     let service = DaemonService::from_str(&service_arg).unwrap_or_else(|error| {
-        panic!("{error}\nUsage examples:\n daemon parser\n daemon parser ethereum\n daemon worker alerter\n daemon worker prices jupiter\n daemon consumer indexer transactions fetch_transactions");
+        panic!("{error}\nUsage examples:\n daemon parser\n daemon parser ethereum\n daemon worker alerter\n daemon worker prices jupiter\n daemon consumer indexer transactions fetch_transactions\n daemon device_signer\n daemon checker");
     });
 
     let settings = settings::Settings::new().unwrap().with_postgres_application_name(&service.name().replace(' ', "_")).unwrap();
@@ -67,7 +71,33 @@ pub async fn main() {
             };
             run_consumer_services(settings, &services, opts).await.expect("Consumer failed");
         }
+        DaemonService::DeviceSigner => run_device_signer(settings).await.expect("Device signer failed"),
+        DaemonService::Checker => run_checker(settings).await.expect("Checker failed"),
     }
+}
+
+async fn run_device_signer(settings: settings::Settings) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let signer = device_signer::router(&settings.daemon.signer.key.secret)?;
+    let health_state = Arc::new(health::HealthState::new());
+    let router = health::router(health_state.clone(), Arc::new(metrics::Metrics::new(vec![]))).merge(signer);
+    let (shutdown_sender, shutdown) = shutdown::channel();
+    shutdown::spawn_signal_handler(shutdown_sender);
+    health_state.set_ready();
+    http_server::serve(router, bind_address(&settings), serve_config(&settings, settings.daemon.shutdown.timeout), shutdown).await
+}
+
+async fn run_checker(settings: settings::Settings) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let config = load_config()?;
+    let metrics = Arc::new(CheckerMetrics::new());
+    let (shutdown_sender, shutdown) = shutdown::channel();
+    let (health_state, server) = health::spawn_server(metrics.clone(), bind_address(&settings), serve_config(&settings, settings.daemon.shutdown.timeout), shutdown.clone());
+    shutdown::spawn_signal_handler(shutdown_sender);
+    health_state.set_ready();
+    info_with_fields!("checker start", checks = config.checks.len());
+    let reporter = Arc::new(CheckerReporter::new(metrics));
+    Checker::run(config, &settings.daemon.signer.key.secret, Arc::new(HttpCheckClient::new()?), reporter, shutdown).await?;
+    server.await?;
+    Ok(())
 }
 
 fn serve_config(settings: &settings::Settings, grace: std::time::Duration) -> http_server::ServeConfig {

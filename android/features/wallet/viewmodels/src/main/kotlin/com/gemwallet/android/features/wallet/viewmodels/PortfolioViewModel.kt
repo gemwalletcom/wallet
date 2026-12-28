@@ -85,10 +85,6 @@ class PortfolioViewModel internal constructor(
         .map { wallet -> wallet?.let { service.showPerpetuals(it.type.toGem(), it.chainIds) } ?: false }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    val showChartTypePicker: StateFlow<Boolean> = viewState
-        .map { it.showsChartTypePicker }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, viewState.value.showsChartTypePicker)
-
     val refreshIntervalMillis = observeRefreshInterval.refreshIntervalMillis(GemRefreshKind.Chart)
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 

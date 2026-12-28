@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
 import com.gemwallet.android.features.transfer.viewmodels.confirm.models.AcquireAssetRequest
-import com.gemwallet.android.features.transfer.viewmodels.confirm.models.ConfirmErrorUIModel
 import com.gemwallet.android.features.transfer.viewmodels.confirm.models.GetAssetAction
 import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.InfoBottomSheet
@@ -16,15 +15,7 @@ import com.wallet.core.primitives.AssetId
 import uniffi.gemstone.GemConfirmErrorInfo
 
 @Composable
-internal fun ConfirmErrorInfo(
-    error: ConfirmErrorUIModel?,
-    onSelectError: (GemConfirmErrorInfo) -> Unit,
-    acquireRequest: AcquireAssetRequest?,
-    presentedSheet: InfoSheetEntity?,
-    onDismissBottomSheetInfo: () -> Unit,
-    onDismissAcquire: () -> Unit,
-    onGetAsset: (GetAssetAction, AssetId) -> Unit,
-) {
+internal fun ConfirmErrorSheets(acquireRequest: AcquireAssetRequest?, presentedSheet: InfoSheetEntity?, onDismissBottomSheetInfo: () -> Unit, onDismissAcquire: () -> Unit, onGetAsset: (GetAssetAction, AssetId) -> Unit) {
     LaunchedEffect(acquireRequest) {
         if (acquireRequest != null) {
             onDismissBottomSheetInfo()
@@ -42,14 +33,15 @@ internal fun ConfirmErrorInfo(
     )
 
     InfoBottomSheet(item = presentedSheet, onClose = onDismissBottomSheetInfo)
+}
 
-    error ?: return
-
+@Composable
+internal fun ConfirmErrorItem(text: String, info: GemConfirmErrorInfo?, onSelectError: (GemConfirmErrorInfo) -> Unit) {
     WarningItem(
         title = stringResource(R.string.errors_error_occurred),
-        message = error.text,
+        message = text,
         color = MaterialTheme.colorScheme.error,
         position = ListPosition.Single,
-        onClick = error.sheet?.let { sheet -> { onSelectError(sheet) } },
+        onClick = info?.let { { onSelectError(it) } },
     )
 }

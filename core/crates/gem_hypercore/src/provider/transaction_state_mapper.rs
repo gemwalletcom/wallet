@@ -74,8 +74,7 @@ pub fn map_transaction_state_order(fills: Vec<UserFill>, oid: u64, request_id: S
         FillDirection::Other(_) => return TransactionUpdate::new_state(TransactionState::Pending),
     }
 
-    let transaction_id = last_fill.transaction_id();
-    if !last_fill.hash.is_empty() && transaction_id != request_id {
+    if let Some(transaction_id) = order_transaction_id(matching_fills.iter().copied()).filter(|id| *id != request_id) {
         update.changes.push(TransactionChange::HashChange { old: request_id, new: transaction_id });
     }
 
@@ -87,8 +86,10 @@ pub fn map_transaction_state_order_action(fills: Vec<UserFill>, nonce: u64, requ
         return TransactionUpdate::new_state(TransactionState::Pending);
     };
 
-    let transaction_id = fill.transaction_id();
     let matching_fills: Vec<_> = fills.iter().filter(|item| item.oid == fill.oid).collect();
+    let Some(transaction_id) = order_transaction_id(matching_fills.iter().copied()) else {
+        return TransactionUpdate::new_state(TransactionState::Pending);
+    };
     let mut update = TransactionUpdate::new(TransactionState::Confirmed, vec![TransactionChange::HashChange { old: request_id, new: transaction_id }]);
 
     if let Some(last_fill) = matching_fills.iter().max_by_key(|fill| fill.time)
@@ -107,6 +108,11 @@ pub fn map_transaction_state_hash(fills: Vec<UserFill>, hash: &str, request_id: 
     let oid = fill.oid;
 
     map_transaction_state_order(fills, oid, request_id)
+}
+
+pub(crate) fn order_transaction_id<'a>(fills: impl IntoIterator<Item = &'a UserFill>) -> Option<String> {
+    let first_fill = fills.into_iter().min_by_key(|fill| (fill.time, fill.tid))?;
+    (!first_fill.hash.is_empty()).then(|| first_fill.transaction_id())
 }
 
 pub(crate) fn order_action_fill(fills: &[UserFill], nonce: u64) -> Option<&UserFill> {
@@ -244,6 +250,33 @@ mod tests {
         let (old, new) = hash_change.unwrap();
         assert_eq!(old, &request_id);
         assert_eq!(new, "0x9b4d63110c57f2e19cc7042ce90e300202f500f6a75b11b33f160e63cb5bcccc:187530505765");
+    }
+
+    #[test]
+    fn test_order_transaction_id_is_the_first_fill() {
+        let fills: Vec<UserFill> = serde_json::from_str(include_str!("../../testdata/user_fills_multiple.json")).unwrap();
+        let first = UserFill { hash: "0x1".to_string(), ..fills[0].clone() };
+        let later = UserFill {
+            hash: "0x2".to_string(),
+            time: first.time + 3_000,
+            ..first.clone()
+        };
+        let empty = UserFill { hash: String::new(), ..first.clone() };
+
+        assert_eq!(order_transaction_id([&later, &first]), Some("0x1:187530505765".to_string()));
+        assert_eq!(order_transaction_id([&empty, &later]), None);
+        assert_eq!(order_transaction_id([]), None);
+
+        let changes = [
+            map_transaction_state_order(vec![first.clone(), later.clone()], first.oid, "order".to_string()).changes,
+            map_transaction_state_order_action(vec![first.clone(), later.clone()], first.time, "order".to_string()).changes,
+        ];
+        for changes in changes {
+            assert!(changes.contains(&TransactionChange::HashChange {
+                old: "order".to_string(),
+                new: "0x1:187530505765".to_string(),
+            }));
+        }
     }
 
     #[test]

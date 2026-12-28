@@ -103,6 +103,8 @@ impl ChartValuePercentage {
 pub struct PortfolioAssets {
     pub total_value: f64,
     pub values: Vec<ChartValue>,
+    pub total_pnl: f64,
+    pub pnl_values: Vec<ChartValue>,
     pub all_time_high: Option<ChartValuePercentage>,
     pub all_time_low: Option<ChartValuePercentage>,
     pub allocation: Vec<PortfolioAllocation>,

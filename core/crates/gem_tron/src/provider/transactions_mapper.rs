@@ -1,12 +1,16 @@
 use alloy_primitives::{Address, U256};
 use chain_primitives::{BalanceDiff, SwapMapper};
-use gem_evm::contracts::{IOkxDexRouter, ISunSwapReferralVault, OkxCommission};
+use gem_evm::{
+    abi::SolCallBounded,
+    contracts::{IERC20, IOkxDexRouter, ISunSwapReferralVault, OkxCommission},
+    u256::u256_to_biguint,
+};
 use num_bigint::BigUint;
 use primitives::{
     Address as _, AssetId, DateTime, SwapProvider, Transaction, TransactionResourceTypeMetadata, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType,
     chain::Chain,
     contract_constants::{EVM_NATIVE_TOKEN_ADDRESS, TRON_SUNSWAP_REFERRAL_VAULT_CONTRACT, TRON_SUNSWAP_UNIVERSAL_ROUTER_CONTRACT},
-    hex::decode_hex_utf8,
+    hex::{self, decode_hex_utf8},
     stake_type::Resource,
     swap::TRON_REFERRAL_ADDRESS,
 };
@@ -203,14 +207,19 @@ impl TransactionContext {
     }
 
     fn map_token_transfer(&self, contract_value: &ContractParameterValue, logs: &[TronLog]) -> Option<Transaction> {
-        if logs.len() != 1 {
-            return None;
-        }
-
-        let (_, from, to, value) = decode_token_transfer(logs.first()?)?;
         let asset_id = AssetId::from_token(self.chain, contract_value.contract_address.as_ref()?);
+        let (from, to, value) = if self.state.is_failed() {
+            let call = IERC20::transferCall::abi_decode_bounded(&hex::decode(contract_value.data.as_deref()?).ok()?).ok()?;
+            (self.from.clone(), TronAddress::from(call.to), u256_to_biguint(&call.value))
+        } else {
+            let [log] = logs else {
+                return None;
+            };
+            let (_, from, to, value) = decode_token_transfer(log)?;
+            (from.encode(), to, value)
+        };
 
-        Some(self.build_transaction(asset_id, from.encode(), to.encode(), TransactionType::Transfer, value, None))
+        Some(self.build_transaction(asset_id, from, to.encode(), TransactionType::Transfer, value, None))
     }
 
     fn map_contract_call(&self, contract_value: &ContractParameterValue) -> Option<Transaction> {
@@ -497,6 +506,29 @@ mod tests {
         assert_eq!(transaction.value, BigUint::from(25000000u64));
         assert_eq!(transaction.fee, BigUint::from(1000u64));
         assert_eq!(transaction.fee_asset_id, Chain::Tron.as_asset_id());
+    }
+
+    #[test]
+    fn test_map_transaction_failed_token_transfer() {
+        let transaction: TronTransaction = serde_json::from_str(include_str!("../../testdata/transaction_token_transfer_failed.json")).unwrap();
+        let receipt: TransactionReceiptData = serde_json::from_str(include_str!("../../testdata/transaction_token_transfer_failed_receipt.json")).unwrap();
+
+        let transaction = map_transaction(Chain::Tron, transaction, receipt).unwrap();
+
+        assert_eq!(transaction.hash(), "3f8095409e9ea15da3202eb92cb8e6fc523f35e23df652ca2139337f1fff4ab1");
+        assert_eq!(transaction.state, TransactionState::Failed);
+        assert_eq!(transaction.asset_id, AssetId::from_token(Chain::Tron, TRON_USDT_TOKEN_ID));
+        assert_eq!(transaction.transaction_type, TransactionType::Transfer);
+        assert_eq!(transaction.from, "TUEZSdKsoDHQMeZwihtdoBiN46zxhGWYdH");
+        assert_eq!(transaction.to, "TK4RfsFkEGmYB8obTLBZpiSY8G2ZnoxtUt");
+        assert_eq!(transaction.value, BigUint::from(25000000u64));
+
+        let mut prefixed_recipient: TronTransaction = serde_json::from_str(include_str!("../../testdata/transaction_token_transfer.json")).unwrap();
+        prefixed_recipient.ret[0].contract_ret = "OUT_OF_ENERGY".to_string();
+        let transaction = map_transaction(Chain::Tron, prefixed_recipient, TransactionReceiptData::mock_with_result("OUT_OF_ENERGY")).unwrap();
+
+        assert_eq!(transaction.transaction_type, TransactionType::Transfer);
+        assert_eq!(transaction.to, TronAddress::from_hex("416e2cf2878020b966786f01ab45ea1fcef6880092").unwrap().encode());
     }
 
     #[test]

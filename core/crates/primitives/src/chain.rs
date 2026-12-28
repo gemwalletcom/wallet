@@ -151,6 +151,10 @@ impl Chain {
         self.stake_config().is_some()
     }
 
+    pub fn is_balance_history_supported(&self) -> bool {
+        self.chain_type() == ChainType::Bitcoin
+    }
+
     pub fn is_nft_supported(&self) -> bool {
         self.config().is_nft_supported
     }

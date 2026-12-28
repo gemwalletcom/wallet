@@ -138,6 +138,8 @@ pub enum ConfigKey {
     PriceMissingPublishLimit,
     PriceUpdateBatchSize,
 
+    BalanceChangesBatchSize,
+
     AssetsSpamMarkers,
     AssetsFraudulentAssets,
     AssetsFetchAddressMaxCount,
@@ -160,6 +162,7 @@ pub enum ConfigKey {
     FiatTrendingLookback,
     FiatTrendingLimit,
     FiatTransactionPendingTimeout,
+    FiatQuoteTimeout,
 
     NftAssetIdsCacheDuration,
 
@@ -366,6 +369,7 @@ impl ConfigKey {
             Self::PriceMissingPublishInterval => "1h",
             Self::PriceMissingPublishLimit => "1",
             Self::PriceUpdateBatchSize => "1000",
+            Self::BalanceChangesBatchSize => "1000",
             Self::AssetsSpamMarkers => r#"["www.", "t.me/", "gg/"]"#,
             Self::AssetsFraudulentAssets => r#"[{"name":"Tether","symbols":["USDT"]},{"name":"Tether USD","symbols":["USDT","$USD₮"]},{"name":"USD Coin","symbols":["USDC"]}]"#,
             Self::AssetsFetchAddressMaxCount => "100",
@@ -387,6 +391,7 @@ impl ConfigKey {
             Self::FiatTrendingLookback => "30d",
             Self::FiatTrendingLimit => "30",
             Self::FiatTransactionPendingTimeout => "1d",
+            Self::FiatQuoteTimeout => "3s",
             Self::NftAssetIdsCacheDuration => "5m",
             Self::AccessTokenExpirationMargin => "60s",
             Self::SupportImageMinBytes => "512",

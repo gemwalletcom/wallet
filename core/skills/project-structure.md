@@ -48,6 +48,7 @@ Individual `gem_*` crates for each blockchain with unified RPC client patterns:
 - `gem_client/`: Client trait abstraction; implementations: `ReqwestClient` in `gem_reqwest` (backend) and `AlienProvider` (mobile)
 - `gem_reqwest/`: reqwest-backed `ReqwestClient`, `ReqwestGrpcTransport` and `NativeProvider` for server apps, tools and live tests; crates on the app path never depend on it
 - `http_server/`: the hyper accept loop with graceful drain, shutdown signal, JSON error bodies, panic and timeout layers, security headers and per-route HTTP metrics shared by `api`, `daemon` and `dynode`
+- `checker/`: configured HTTP and WebSocket checks with steps, retries and warnings, run by `daemon checker`
 - `gem_jsonrpc/`: Internal JSON-RPC client library (replaces external alloy dependencies)
 - `gem_hash/`: Hashing utilities for blockchain operations
 - `gem_fluent/`: Reader for the Fluent subset our `.ftl` files use, shared by `localizer` and the app string generator

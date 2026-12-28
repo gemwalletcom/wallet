@@ -1,5 +1,5 @@
 use crate::{
-    AddressName, AssetAddress, NFTAssetId, TransactionId, TransactionNFTTransferMetadata, TransactionPaymentMetadata, TransactionPerpetualMetadata, TransactionSwapMetadata,
+    AddressName, AssetAddress, AssetBalanceChange, NFTAssetId, TransactionId, TransactionNFTTransferMetadata, TransactionPaymentMetadata, TransactionPerpetualMetadata, TransactionSwapMetadata,
     asset_id::AssetId,
     transaction_direction::TransactionDirection,
     transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata},
@@ -10,7 +10,7 @@ use crate::{
 
 use crate::DateTime;
 use model_derive::Model;
-use num_bigint::BigUint;
+use num_bigint::{BigInt, BigUint};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, vec};
 
@@ -375,7 +375,85 @@ impl Transaction {
         self.asset_ids().into_iter().chain([self.asset_id.clone(), self.fee_asset_id.clone()]).collect::<HashSet<_>>().into_iter().collect()
     }
 
+    pub fn balance_changes(&self, address: &str) -> Vec<AssetBalanceChange> {
+        if !self.state.is_completed() {
+            return vec![];
+        }
+        let unchanged = self
+            .assets_addresses()
+            .into_iter()
+            .filter(|asset_address| asset_address.address == address)
+            .map(|asset_address| (asset_address.asset_id, BigInt::ZERO));
+        let moved = self.balance_transfers().into_iter().flat_map(|transfer| {
+            let value = BigInt::from(transfer.value);
+            let sent = (transfer.from == address).then(|| (transfer.asset_id.clone(), -value.clone()));
+            let received = (transfer.to == address).then_some((transfer.asset_id, value));
+            sent.into_iter().chain(received)
+        });
+        AssetBalanceChange::combine(unchanged.chain(moved).map(|(asset_id, value)| AssetBalanceChange {
+            asset_id,
+            value,
+            created_at: self.created_at,
+        }))
+    }
+
+    fn balance_transfers(&self) -> Vec<TransactionAssetTransfer> {
+        let transfer = |asset_id: &AssetId, from: &str, to: &str, value: &BigUint| TransactionAssetTransfer {
+            asset_id: asset_id.clone(),
+            from: from.to_string(),
+            to: to.to_string(),
+            value: value.clone(),
+        };
+        if self.asset_id.chain.is_utxo() {
+            let inputs = self.utxo_inputs.iter().flatten().map(|input| transfer(&self.asset_id, &input.address, "", &input.value));
+            let outputs = self.utxo_outputs.iter().flatten().map(|output| transfer(&self.asset_id, "", &output.address, &output.value));
+            return inputs.chain(outputs).collect();
+        }
+        let fee = transfer(&self.fee_asset_id, &self.from, "", &self.fee);
+        if self.state != TransactionState::Confirmed {
+            return vec![fee];
+        }
+        let mut transfers = match self.transaction_type {
+            TransactionType::Transfer | TransactionType::SmartContractCall => {
+                let transfers = self.asset_transfers_metadata().map(|metadata| metadata.asset_transfers).unwrap_or_default();
+                match transfers.iter().any(|transfer| transfer.asset_id == self.asset_id) {
+                    true => transfers,
+                    false => [transfers, vec![transfer(&self.asset_id, &self.from, &self.to, &self.value)]].concat(),
+                }
+            }
+            TransactionType::Swap => self
+                .swap_metadata()
+                .map(|metadata| vec![transfer(&metadata.from_asset, &self.from, "", &metadata.from_value), transfer(&metadata.to_asset, "", &self.from, &metadata.to_value)])
+                .unwrap_or_default(),
+            TransactionType::TransferNFT
+            | TransactionType::TokenApproval
+            | TransactionType::StakeDelegate
+            | TransactionType::StakeUndelegate
+            | TransactionType::StakeRewards
+            | TransactionType::StakeRedelegate
+            | TransactionType::StakeWithdraw
+            | TransactionType::StakeFreeze
+            | TransactionType::StakeUnfreeze
+            | TransactionType::AssetActivation
+            | TransactionType::PerpetualOpenPosition
+            | TransactionType::PerpetualClosePosition
+            | TransactionType::PerpetualModifyPosition
+            | TransactionType::EarnDeposit
+            | TransactionType::EarnWithdraw => vec![],
+        };
+        transfers.push(fee);
+        transfers
+    }
+
     pub fn assets_addresses(&self) -> Vec<AssetAddress> {
+        if self.state.is_failed() {
+            let senders = self.addresses().into_iter().filter(|address| self.is_sent(address.clone())).collect::<Vec<_>>();
+            return self
+                .asset_ids()
+                .into_iter()
+                .flat_map(|asset_id| senders.iter().map(move |sender| AssetAddress::new(asset_id.clone(), sender.clone(), None)))
+                .collect();
+        }
         if let Some(metadata) = self.asset_transfers_metadata() {
             return metadata
                 .asset_transfers
@@ -436,6 +514,8 @@ impl Transaction {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashMap;
+
     use crate::{Asset, Chain, SwapProvider, TransactionUtxoInput, transaction_metadata_types::TransactionAssetTransfer};
 
     #[test]
@@ -572,6 +652,37 @@ mod tests {
             let addresses: HashSet<String> = transaction.assets_addresses().into_iter().map(|address| address.address).collect();
 
             assert_eq!(addresses, HashSet::from(["0xowner".to_string(), "0xcounterparty".to_string()]));
+        }
+    }
+
+    #[test]
+    fn test_failed_transaction_is_listed_only_by_the_sender() {
+        let transfer = |asset_id: AssetId, to: &str| TransactionAssetTransfer {
+            asset_id,
+            from: "0xfrom".to_string(),
+            to: to.to_string(),
+            value: BigUint::from(1u32),
+        };
+        let batch = Transaction::mock_with_asset_transfers(vec![transfer(Asset::mock_eth().id, "0xfirst"), transfer(Asset::mock_ethereum_usdc().id, "0xsecond")]);
+
+        let utxo = Transaction::mock_utxo(
+            vec![TransactionUtxoInput::new("0xfrom".to_string(), BigUint::from(2u32))],
+            vec![TransactionUtxoInput::new("0xto".to_string(), BigUint::from(1u32))],
+        );
+
+        let swap = Transaction {
+            from: "0xfrom".to_string(),
+            ..Transaction::mock_swap()
+        };
+
+        for transaction in [Transaction::mock(), swap, batch, utxo] {
+            for state in [TransactionState::Failed, TransactionState::Reverted] {
+                let failed = Transaction { state, ..transaction.clone() };
+                let listed = failed.assets_addresses().into_iter().map(|address| (address.asset_id, address.address)).collect::<HashSet<_>>();
+
+                assert_eq!(listed, transaction.asset_ids().into_iter().map(|asset_id| (asset_id, "0xfrom".to_string())).collect());
+                assert_eq!(failed.addresses(), transaction.addresses());
+            }
         }
     }
 
@@ -808,5 +919,67 @@ mod tests {
         assert_eq!(json["fee"], serde_json::json!("21000"));
         assert_eq!(json["value"], serde_json::json!("1000000000000000000"));
         assert_eq!(serde_json::from_value::<Transaction>(json).unwrap().value, transaction.value);
+    }
+
+    #[test]
+    fn test_balance_changes() {
+        let (wallet, other) = ("wallet", "other");
+        let coin = AssetId::from_chain(Chain::Ethereum);
+        let usdc = AssetId::from_token(Chain::Ethereum, "usdc");
+        let bitcoin = AssetId::from_chain(Chain::Bitcoin);
+        let transaction = |asset_id: &AssetId, transaction_type: TransactionType, from: &str, to: &str| Transaction {
+            from: from.to_string(),
+            to: to.to_string(),
+            fee: BigUint::from(2u8),
+            fee_asset_id: coin.clone(),
+            ..Transaction::mock_with_params(asset_id.clone(), transaction_type, BigUint::from(100u8))
+        };
+        let changes = |transaction: Transaction| {
+            let changes = transaction.balance_changes(wallet);
+            assert!(changes.iter().all(|change| change.created_at == transaction.created_at));
+            changes.into_iter().map(|change| (change.asset_id, change.value)).collect::<HashMap<_, _>>()
+        };
+        let expected = |changes: &[(&AssetId, i32)]| changes.iter().map(|(asset_id, value)| ((*asset_id).clone(), BigInt::from(*value))).collect::<HashMap<_, _>>();
+        let sent = transaction(&usdc, TransactionType::Transfer, wallet, other);
+
+        assert_eq!(changes(sent.clone()), expected(&[(&usdc, -100), (&coin, -2)]));
+        assert_eq!(changes(transaction(&usdc, TransactionType::Transfer, other, wallet)), expected(&[(&usdc, 100)]));
+        assert_eq!(changes(transaction(&coin, TransactionType::Transfer, wallet, wallet)), expected(&[(&coin, -2)]));
+        assert_eq!(changes(transaction(&coin, TransactionType::StakeDelegate, wallet, other)), expected(&[(&coin, -2)]), "staked funds still belong to the wallet");
+        assert_eq!(changes(transaction(&usdc, TransactionType::TokenApproval, wallet, other)), expected(&[(&usdc, 0), (&coin, -2)]), "an approval moves nothing");
+
+        let with_state = |state| Transaction { state, ..sent.clone() };
+        assert_eq!(changes(with_state(TransactionState::Pending)), expected(&[]));
+        assert_eq!(changes(with_state(TransactionState::Reverted)), expected(&[(&usdc, 0), (&coin, -2)]), "a reverted transaction costs its fee");
+        assert_eq!(changes(with_state(TransactionState::Refunded)), expected(&[(&usdc, 0), (&coin, -2)]));
+
+        let swap = TransactionSwapMetadata::new(usdc.clone(), BigUint::from(100u8), bitcoin.clone(), BigUint::from(7u8), SwapProvider::Thorchain);
+        let swap = Transaction {
+            metadata: serde_json::to_value(swap).ok(),
+            ..transaction(&usdc, TransactionType::Swap, wallet, "vault")
+        };
+        assert_eq!(changes(swap), expected(&[(&usdc, -100), (&bitcoin, 7), (&coin, -2)]), "the sender receives what a cross-chain swap pays out");
+
+        let received = TransactionAssetTransfer {
+            asset_id: usdc.clone(),
+            from: other.to_string(),
+            to: wallet.to_string(),
+            value: BigUint::from(30u8),
+        };
+        let call = Transaction {
+            metadata: Transaction::mock_with_asset_transfers(vec![received]).metadata,
+            ..transaction(&coin, TransactionType::SmartContractCall, wallet, other)
+        };
+        assert_eq!(changes(call), expected(&[(&usdc, 30), (&coin, -102)]), "a contract call moves its tokens and its coin");
+    }
+
+    #[test]
+    fn test_balance_changes_of_utxo_transaction() {
+        let output = |address: &str, value: u32| TransactionUtxoInput::new(address.to_string(), BigUint::from(value));
+        let transaction = Transaction::mock_utxo(vec![output("wallet", 60), output("wallet", 50)], vec![output("other", 70), output("wallet", 38)]);
+
+        let values = |address: &str| transaction.balance_changes(address).into_iter().map(|change| change.value).collect::<Vec<_>>();
+        assert_eq!(values("wallet"), vec![BigInt::from(-72)], "the inputs minus the change include the fee");
+        assert_eq!(values("other"), vec![BigInt::from(70)]);
     }
 }

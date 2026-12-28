@@ -52,7 +52,7 @@ impl IndexerService {
                 IndexerConsumer::FetchPricesMetadata,
             ],
             Self::Nfts => &[IndexerConsumer::FetchNftAssociations, IndexerConsumer::FetchNftAssets],
-            Self::Balances => &[IndexerConsumer::FetchTokenAssociations, IndexerConsumer::FetchCoinAssociations],
+            Self::Balances => &[IndexerConsumer::FetchTokenAssociations, IndexerConsumer::FetchCoinAssociations, IndexerConsumer::FetchBalanceChanges],
             Self::Blocks => &[IndexerConsumer::FetchBlocks],
             Self::Transactions => &[IndexerConsumer::FetchAddressTransactions, IndexerConsumer::FetchTransactions],
         }
@@ -72,6 +72,7 @@ pub enum IndexerConsumer {
     FetchBlocks,
     FetchTokenAssociations,
     FetchCoinAssociations,
+    FetchBalanceChanges,
     FetchNftAssociations,
     FetchNftAssets,
     FetchAddressTransactions,

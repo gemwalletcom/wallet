@@ -14,6 +14,7 @@ mod job_schedule;
 pub mod nft;
 pub mod notifications;
 pub mod perpetuals;
+pub mod portfolio;
 pub mod prices;
 pub mod rewards;
 pub mod search;

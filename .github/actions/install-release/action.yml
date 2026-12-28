@@ -1,0 +1,39 @@
+name: Install Release
+description: Download a pinned release archive, verify its SHA-256, and add its programs to the path.
+
+inputs:
+  name:
+    description: Name of the tool.
+    required: true
+  url:
+    description: Address of the .zip or .tar.gz release archive.
+    required: true
+  sha256:
+    description: SHA-256 of the archive.
+    required: true
+  bin:
+    description: Folder inside the archive that holds the programs.
+    required: false
+    default: "."
+
+runs:
+  using: composite
+  steps:
+    - name: Install release
+      shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+        URL: ${{ inputs.url }}
+        SHA256: ${{ inputs.sha256 }}
+        BIN: ${{ inputs.bin }}
+      run: |
+        archive="$RUNNER_TEMP/$NAME.archive"
+        curl -fsSL --retry 3 -o "$archive" "$URL"
+        echo "$SHA256  $archive" | shasum -a 256 -c -
+        mkdir -p "$RUNNER_TEMP/$NAME"
+        case "$URL" in
+          *.zip) unzip -q "$archive" -d "$RUNNER_TEMP/$NAME" ;;
+          *) tar -xzf "$archive" -C "$RUNNER_TEMP/$NAME" ;;
+        esac
+        rm "$archive"
+        echo "$RUNNER_TEMP/$NAME/$BIN" >> "$GITHUB_PATH"

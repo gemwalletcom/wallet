@@ -13,7 +13,7 @@ use streamer::{StreamProducer, StreamProducerQueue};
 use super::repository::{PostgresRepository, Repository};
 use super::{
     AssetsProviders, ChartClient, ChartsHistoryConfig, ChartsHistoryUpdater, ChartsUpdater, FetchPricesConsumer, FetchPricesMetadataConsumer, FetchPricesMetadataConsumerConfig, MarketsClient, MarketsUpdater, MissingPricesPublisher,
-    ObservedPricesConfig, ObservedPricesUpdater, PortfolioClient, PriceAlertClient, PriceClient, PricesCleanupUpdater, PricesUpdater, StorePricesConsumer, StorePricesConsumerConfig,
+    ObservedPricesConfig, ObservedPricesUpdater, PriceAlertClient, PriceClient, PricesCleanupUpdater, PricesUpdater, StorePricesConsumer, StorePricesConsumerConfig,
 };
 use crate::{ConfigCacher, Services};
 
@@ -136,10 +136,6 @@ impl Services {
 
     pub fn price_alerts(&self) -> PriceAlertClient {
         PriceAlertClient::new(self.prices_repository())
-    }
-
-    pub fn portfolio(&self) -> PortfolioClient {
-        PortfolioClient::new(self.prices_repository(), self.config())
     }
 
     pub(crate) fn prices_repository(&self) -> Arc<dyn Repository> {

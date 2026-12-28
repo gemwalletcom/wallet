@@ -92,7 +92,7 @@ pub use self::fiat_quote::{FiatAssetSymbol, FiatQuote, FiatQuoteError, FiatQuote
 pub mod fiat_transaction;
 pub use self::fiat_assets::FiatAsset;
 pub use self::fiat_assets::FiatAssets;
-pub use self::fiat_transaction::{FiatFailureReason, FiatQuoteType, FiatTransaction, FiatTransactionAssetData, FiatTransactionData, FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook};
+pub use self::fiat_transaction::{FiatFailureReason, FiatOrder, FiatPurchase, FiatQuoteType, FiatTransaction, FiatTransactionAssetData, FiatTransactionData, FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook};
 pub mod fiat_provider;
 pub use self::fiat_provider::{FiatProvider, FiatProviderCountry, FiatProviderName};
 pub mod fiat_rate;
@@ -251,7 +251,7 @@ pub use self::stream::{StreamBalanceUpdate, StreamEvent, StreamMessage, StreamMe
 pub mod support;
 pub use self::support::{SupportAction, SupportAgent, SupportMessage, SupportMessageImage, SupportMessageInput, SupportMessageSender, SupportMessageStatus, SupportStreamEvent, SupportTyping, SupportTypingStatus};
 pub mod asset_balance;
-pub use self::asset_balance::{AddressBalances, AssetBalance, Balance, BalanceMetadata};
+pub use self::asset_balance::{AddressBalances, AssetBalance, AssetBalanceChange, Balance, BalanceMetadata};
 pub mod asset_data;
 pub use self::asset_data::{AssetData, ChainAssetData, RecentAsset};
 pub mod chain_address;

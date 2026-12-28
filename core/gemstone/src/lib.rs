@@ -31,7 +31,6 @@ pub mod support;
 #[cfg(test)]
 pub(crate) mod testkit;
 pub mod transaction_state;
-pub mod transfer_amount;
 pub mod url_action;
 
 uniffi::setup_scaffolding!("gemstone");
@@ -106,4 +105,13 @@ impl From<std::string::FromUtf8Error> for GemstoneError {
     fn from(error: std::string::FromUtf8Error) -> Self {
         Self::AnyError { msg: error.to_string() }
     }
+}
+
+#[cfg(feature = "kotlin-jni")]
+extern crate self as gemstone;
+
+#[cfg(feature = "kotlin-jni")]
+#[allow(unsafe_op_in_unsafe_fn, clippy::all)]
+mod kotlin_jni_scaffolding {
+    include!(concat!(env!("OUT_DIR"), "/uniffi_bindgen_kotlin_jni.uniffi.rs"));
 }

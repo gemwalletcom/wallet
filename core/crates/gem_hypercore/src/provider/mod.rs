@@ -2,6 +2,8 @@ use async_trait::async_trait;
 use chain_traits::ChainAccount;
 use gem_client::Client;
 
+pub mod address;
+pub mod address_mapper;
 pub mod balances;
 pub mod balances_mapper;
 pub mod fee_calculator;

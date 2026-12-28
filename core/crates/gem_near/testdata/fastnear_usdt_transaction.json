@@ -53,12 +53,14 @@
           {
             "FunctionCall": {
               "method_name": "storage_deposit",
+              "args": "eyJhY2NvdW50X2lkIjoiYmI5MGY3Y2QzZjYxMTQ2NmQ0ZThhYWVlNTU1NDFkNWRhNjg4MWUwMWE0MTU1YmNhNDkwNDFjMWQ2OTJiNGZmOCIsInJlZ2lzdHJhdGlvbl9vbmx5Ijp0cnVlfQ==",
               "deposit": "1250000000000000000000"
             }
           },
           {
             "FunctionCall": {
               "method_name": "ft_transfer",
+              "args": "eyJyZWNlaXZlcl9pZCI6ImJiOTBmN2NkM2Y2MTE0NjZkNGU4YWFlZTU1NTQxZDVkYTY4ODFlMDFhNDE1NWJjYTQ5MDQxYzFkNjkyYjRmZjgiLCJhbW91bnQiOiI5OTUwMDAyNiJ9",
               "deposit": "1"
             }
           }

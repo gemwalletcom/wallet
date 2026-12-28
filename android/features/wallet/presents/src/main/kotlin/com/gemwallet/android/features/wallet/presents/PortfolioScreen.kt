@@ -51,7 +51,6 @@ fun PortfolioScreen(onCancel: () -> Unit, viewModel: PortfolioViewModel = hiltVi
     val showSegmentedControl by viewModel.showSegmentedControl.collectAsStateWithLifecycle()
     val selectedChartType by viewModel.selectedChartType.collectAsStateWithLifecycle()
     val state by viewModel.chartUIState.collectAsStateWithLifecycle()
-    val showChartTypePicker by viewModel.showChartTypePicker.collectAsStateWithLifecycle()
 
     Scene(
         titleContent = {
@@ -62,11 +61,7 @@ fun PortfolioScreen(onCancel: () -> Unit, viewModel: PortfolioViewModel = hiltVi
             }
         },
         onClose = onCancel,
-        actions = {
-            if (showChartTypePicker) {
-                ChartTypeSelector(selected = selectedChartType, onSelect = viewModel::setChartType)
-            }
-        },
+        actions = { ChartTypeSelector(selected = selectedChartType, onSelect = viewModel::setChartType) },
     ) {
         PullToRefreshBox(
             isRefreshing = isRefreshing,

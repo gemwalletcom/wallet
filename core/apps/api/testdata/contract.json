@@ -490,6 +490,25 @@
       }
     }
   },
+  "v1_chain_fee_estimates": {
+    "status": 200,
+    "content_type": "application/json",
+    "body": "<volatile>"
+  },
+  "v1_chain_fee_estimates_bad": {
+    "status": 422,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "Invalid chain: mars"
+      }
+    }
+  },
+  "v1_chain_fee_estimates_charts": {
+    "status": 200,
+    "content_type": "application/json",
+    "body": "<volatile>"
+  },
   "v1_charts": {
     "status": 404,
     "content_type": "application/json",
@@ -525,25 +544,6 @@
         "message": "store: Invalid platform store: invalid"
       }
     }
-  },
-  "v1_chain_fee_estimates": {
-    "status": 200,
-    "content_type": "application/json",
-    "body": "<volatile>"
-  },
-  "v1_chain_fee_estimates_bad": {
-    "status": 422,
-    "content_type": "application/json",
-    "body": {
-      "error": {
-        "message": "Invalid chain: mars"
-      }
-    }
-  },
-  "v1_chain_fee_estimates_charts": {
-    "status": 200,
-    "content_type": "application/json",
-    "body": "<volatile>"
   },
   "v1_device": {
     "status": 200,
@@ -668,6 +668,20 @@
       }
     }
   },
+  "v1_portfolio": {
+    "status": 200,
+    "content_type": "application/json",
+    "body": "<volatile>"
+  },
+  "v1_portfolio_no_wallet": {
+    "status": 401,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "Missing wallet ID"
+      }
+    }
+  },
   "v1_price": {
     "status": 404,
     "content_type": "application/json",
@@ -714,6 +728,15 @@
       ]
     }
   },
+  "v1_transaction_webhook": {
+    "status": 404,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "404 Not Found"
+      }
+    }
+  },
   "v1_transactions": {
     "status": 200,
     "content_type": "application/json",
@@ -728,15 +751,6 @@
     "body": {
       "error": {
         "message": "Invalid signature"
-      }
-    }
-  },
-  "v1_transaction_webhook": {
-    "status": 404,
-    "content_type": "application/json",
-    "body": {
-      "error": {
-        "message": "Webhook endpoint not found"
       }
     }
   },
@@ -1100,6 +1114,8 @@
     "body": {
       "totalValue": "number",
       "values": [],
+      "totalPnl": "number",
+      "pnlValues": [],
       "allTimeHigh": null,
       "allTimeLow": null,
       "allocation": []

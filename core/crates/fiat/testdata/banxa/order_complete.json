@@ -1,0 +1,15 @@
+{
+    "id": "banxa_order_123",
+    "externalOrderId": null,
+    "status": "complete",
+    "fiat": "usd",
+    "fiatAmount": "100.5",
+    "transactionHash": "0xhash",
+    "orderType": "BUY",
+    "crypto": {
+        "id": "USDT",
+        "blockchain": "ETH"
+    },
+    "cryptoAmount": "99.25",
+    "walletAddress": "0x5615deb798bb3e4dfa0139dfa1b3d433cc23b72f"
+}

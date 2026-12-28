@@ -10,12 +10,6 @@ use storage::{
     PriceAlertsRepository, PriceAsset, PriceFilter, PricesProvidersRepository, PricesRepository, Tag, TagRepository,
 };
 
-pub(crate) struct PortfolioPrice {
-    pub(crate) asset: Asset,
-    pub(crate) price: f64,
-    pub(crate) charts: Vec<ChartResult>,
-}
-
 pub(crate) struct ChartData {
     pub(crate) base_rate: FiatRate,
     pub(crate) rate: FiatRate,
@@ -50,7 +44,6 @@ pub(crate) trait Repository: Send + Sync {
     async fn get_usage_ranks_and_priced_assets(&self) -> Result<(Vec<(AssetId, i32)>, HashSet<AssetId>), DatabaseError>;
     async fn get_price_providers(&self) -> Result<Vec<PriceProviderConfig>, DatabaseError>;
     async fn update_assets_metadata(&self, metadata: Vec<PriceProviderAssetMetadata>) -> Result<(), DatabaseError>;
-    async fn get_portfolio_prices(&self, asset_ids: Vec<AssetId>, period: ChartPeriod, price_max_age: Duration) -> Result<Vec<Option<PortfolioPrice>>, DatabaseError>;
     async fn get_device_price_alerts(&self, device_id: String, asset_id: Option<AssetId>) -> Result<Vec<PriceAlert>, DatabaseError>;
     async fn add_price_alerts(&self, device_id: String, price_alerts: PriceAlerts) -> Result<usize, DatabaseError>;
     async fn delete_price_alerts(&self, device_id: String, ids: Vec<String>) -> Result<usize, DatabaseError>;
@@ -254,34 +247,6 @@ impl Repository for PostgresRepository {
                     client.add_assets_links(&asset.asset_id, asset.links)?;
                 }
                 Ok(())
-            })
-            .await
-    }
-
-    async fn get_portfolio_prices(&self, asset_ids: Vec<AssetId>, period: ChartPeriod, price_max_age: Duration) -> Result<Vec<Option<PortfolioPrice>>, DatabaseError> {
-        self.database
-            .run(move |client| {
-                let assets: HashMap<AssetId, Asset> = client.get_assets(asset_ids.clone())?.into_iter().map(|asset| (asset.id.clone(), asset)).collect();
-                let prices: HashMap<AssetId, PriceData> = client.get_primary_prices(&asset_ids, price_max_age)?.into_iter().collect();
-                let charts: HashMap<String, Vec<ChartResult>> = prices
-                    .values()
-                    .map(|price| price.id.id())
-                    .collect::<HashSet<_>>()
-                    .into_iter()
-                    .map(|price_id| {
-                        let charts = client.get_charts(&price_id, &period).unwrap_or_default();
-                        (price_id, charts)
-                    })
-                    .collect();
-                Ok(asset_ids
-                    .iter()
-                    .map(|asset_id| {
-                        let asset = assets.get(asset_id)?.clone();
-                        let price = prices.get(asset_id)?;
-                        let charts = charts.get(&price.id.id()).cloned().unwrap_or_default();
-                        Some(PortfolioPrice { asset, price: price.price, charts })
-                    })
-                    .collect())
             })
             .await
     }

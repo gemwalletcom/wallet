@@ -1,3 +1,4 @@
+use super::model::GemSubmitOutcome;
 use super::rules::ConfirmInput;
 use crate::GemstoneError;
 use crate::formatted_number::GemFormattedNumber;
@@ -39,6 +40,9 @@ pub enum GemConfirmError {
         msg: String,
     },
     AccountMissing {
+        chain: Chain,
+    },
+    ExternallyControlledAccount {
         chain: Chain,
     },
     BalanceMissing {
@@ -88,37 +92,9 @@ pub enum GemConfirmError {
 }
 
 impl GemConfirmError {
-    pub(crate) fn is_account_missing(&self) -> bool {
-        match self {
-            Self::AccountMissing { .. } => true,
-            Self::ScanMalicious
-            | Self::ScanSuspiciousAsset
-            | Self::ScanMemoRequired { .. }
-            | Self::FeeRatesMissing
-            | Self::Offline
-            | Self::Network { .. }
-            | Self::Load { .. }
-            | Self::Broadcast { .. }
-            | Self::PartialBroadcast { .. }
-            | Self::Record { .. }
-            | Self::BalanceMissing { .. }
-            | Self::InsufficientBalance { .. }
-            | Self::InsufficientNetworkFee { .. }
-            | Self::MinimumAccountBalanceTooLow { .. }
-            | Self::DestinationAccountActivation { .. }
-            | Self::BelowSwapMinimum { .. }
-            | Self::SenderMismatch { .. }
-            | Self::Sign { .. }
-            | Self::InvalidRequest { .. }
-            | Self::ApprovalInvalid { .. }
-            | Self::Payment { .. }
-            | Self::Cancelled => false,
-        }
-    }
-
     pub(crate) fn can_retry(&self) -> bool {
         match self {
-            Self::AccountMissing { .. } | Self::ScanMalicious | Self::ScanSuspiciousAsset => false,
+            Self::AccountMissing { .. } | Self::ExternallyControlledAccount { .. } | Self::ScanMalicious | Self::ScanSuspiciousAsset => false,
             Self::ScanMemoRequired { .. }
             | Self::FeeRatesMissing
             | Self::Offline
@@ -142,9 +118,10 @@ impl GemConfirmError {
         }
     }
 
-    pub(crate) fn has_sent_transactions(&self) -> bool {
+    pub(crate) fn submit_outcome(self) -> GemSubmitOutcome {
         match self {
-            Self::PartialBroadcast { .. } => true,
+            Self::Cancelled => GemSubmitOutcome::Cancelled,
+            Self::PartialBroadcast { .. } => GemSubmitOutcome::PartialBroadcast { error: self },
             Self::ScanMalicious
             | Self::ScanSuspiciousAsset
             | Self::Broadcast { .. }
@@ -155,6 +132,7 @@ impl GemConfirmError {
             | Self::Load { .. }
             | Self::Record { .. }
             | Self::AccountMissing { .. }
+            | Self::ExternallyControlledAccount { .. }
             | Self::BalanceMissing { .. }
             | Self::InsufficientBalance { .. }
             | Self::InsufficientNetworkFee { .. }
@@ -165,8 +143,7 @@ impl GemConfirmError {
             | Self::Sign { .. }
             | Self::InvalidRequest { .. }
             | Self::ApprovalInvalid { .. }
-            | Self::Payment { .. }
-            | Self::Cancelled => false,
+            | Self::Payment { .. } => GemSubmitOutcome::Failed { error: self },
         }
     }
 
@@ -185,6 +162,7 @@ impl GemConfirmError {
             | Self::PartialBroadcast { .. }
             | Self::Record { .. }
             | Self::AccountMissing { .. }
+            | Self::ExternallyControlledAccount { .. }
             | Self::BalanceMissing { .. }
             | Self::DestinationAccountActivation { .. }
             | Self::BelowSwapMinimum { .. }
@@ -215,6 +193,7 @@ impl GemConfirmError {
             | Self::PartialBroadcast { .. }
             | Self::Record { .. }
             | Self::AccountMissing { .. }
+            | Self::ExternallyControlledAccount { .. }
             | Self::BalanceMissing { .. }
             | Self::InsufficientBalance { .. }
             | Self::InsufficientNetworkFee { .. }
@@ -292,6 +271,7 @@ pub enum GemConfirmErrorSheet {
     MinimumAccountBalance,
     SwapMinimum { provider: SwapProvider, provider_name: String },
     DustThreshold { chain: Chain },
+    ExternallyControlledAccount { chain: Chain },
     Malicious,
     SuspiciousAsset,
     MemoRequired { symbol: String },
@@ -324,6 +304,7 @@ impl GemConfirmError {
             Self::FeeRatesMissing => GemConfirmErrorDisplay::FeeRatesMissing,
             Self::Cancelled => GemConfirmErrorDisplay::Cancelled,
             Self::AccountMissing { .. } => GemConfirmErrorDisplay::AccountMissing,
+            Self::ExternallyControlledAccount { chain } => described(externally_controlled_account_description(*chain)),
             Self::SenderMismatch { .. } => GemConfirmErrorDisplay::Unknown,
             Self::InsufficientBalance { asset, requirement } => described(balance_required_description(asset, requirement)),
             Self::InsufficientNetworkFee { asset, requirement } => described(network_fee_description(asset, requirement.as_ref(), no_fiat)),
@@ -350,6 +331,7 @@ impl GemConfirmError {
 impl GemConfirmError {
     pub(crate) fn sheet(&self) -> Option<GemConfirmErrorSheet> {
         match self {
+            Self::ExternallyControlledAccount { chain } => Some(GemConfirmErrorSheet::ExternallyControlledAccount { chain: *chain }),
             Self::ScanMalicious => Some(GemConfirmErrorSheet::Malicious),
             Self::ScanSuspiciousAsset => Some(GemConfirmErrorSheet::SuspiciousAsset),
             Self::ScanMemoRequired { symbol } => Some(GemConfirmErrorSheet::MemoRequired { symbol: symbol.clone() }),
@@ -381,6 +363,12 @@ impl GemConfirmError {
             | Self::InvalidRequest { .. }
             | Self::ApprovalInvalid { .. } => None,
         }
+    }
+}
+
+pub(super) fn externally_controlled_account_description(chain: Chain) -> GemInfoDescription {
+    GemInfoDescription::ExternallyControlledAccount {
+        network: ChainAsset::from_chain(chain).network_name,
     }
 }
 
@@ -439,6 +427,7 @@ impl std::fmt::Display for GemConfirmError {
             Self::FeeRatesMissing => write!(f, "fee rates not found"),
             Self::Offline => write!(f, "network offline"),
             Self::AccountMissing { chain } => write!(f, "wallet has no {chain} account"),
+            Self::ExternallyControlledAccount { chain } => write!(f, "{chain} account is controlled by another key"),
             Self::BalanceMissing { asset_id } => write!(f, "no stored balance for {asset_id}"),
             Self::InsufficientBalance { asset, .. } => write!(f, "not enough {} balance", asset.symbol),
             Self::InsufficientNetworkFee { asset, .. } => write!(f, "not enough {} to pay the network fee", asset.symbol),

@@ -108,8 +108,8 @@ pub fn map_order_from_webhook(webhook: WebhookData) -> FiatTransactionUpdate {
         provider_transaction_id: None,
         status: transaction_status,
         transaction_hash: transaction.and_then(|transaction| transaction.id),
-        fiat_amount: Some(fiat_amount),
-        fiat_currency: Some(fiat_currency.to_ascii_uppercase()),
+        fiat_amount,
+        fiat_currency: fiat_currency.map(|currency| currency.to_ascii_uppercase()),
         reason: (transaction_status == FiatTransactionStatus::Failed).then(|| map_failure_reason(&status)),
     }
 }
@@ -120,9 +120,9 @@ pub fn map_webhook_data(data: Value) -> Result<WebhookData, serde_json::Error> {
 
 fn map_status(transaction_type: &str, status: &str) -> FiatTransactionStatus {
     match (transaction_type, status) {
-        (_, "new" | "pending" | "order_scheduled") | ("buy", "paid") | ("deposit", "completed") => FiatTransactionStatus::Pending,
-        (_, "cancelled" | "order_failed" | "descriptor_failed" | "failed") => FiatTransactionStatus::Failed,
         ("withdraw", "completed") | ("sell", "succeeded") => FiatTransactionStatus::Complete,
+        (_, "new" | "pending" | "order_scheduled" | "failed_exchange" | "payment_initiated" | "payment_received" | "refund_in_progress" | "paid" | "completed") => FiatTransactionStatus::Pending,
+        (_, "cancelled" | "order_failed" | "descriptor_failed" | "failed" | "failed_payout" | "refunded") => FiatTransactionStatus::Failed,
         _ => FiatTransactionStatus::Unknown,
     }
 }
@@ -131,6 +131,7 @@ fn map_failure_reason(reason: &str) -> FiatFailureReason {
     match reason {
         "cancelled" => FiatFailureReason::Cancelled,
         "descriptor_failed" => FiatFailureReason::VerificationFailed,
+        "refunded" => FiatFailureReason::Refunded,
         _ => FiatFailureReason::Other(reason.to_string()),
     }
 }
@@ -249,6 +250,7 @@ mod tests {
         let buy: Webhook = serde_json::from_str(include_str!("../../../testdata/mercuryo/webhook_buy_complete.json"))?;
         let mobile_pay: Webhook = serde_json::from_str(include_str!("../../../testdata/mercuryo/webhook_mobile_pay_complete.json"))?;
         let sell: Webhook = serde_json::from_str(include_str!("../../../testdata/mercuryo/webhook_sell_complete.json"))?;
+        let deposit: Webhook = serde_json::from_str(include_str!("../../../testdata/mercuryo/webhook_deposit_complete.json"))?;
         let withdraw: Webhook = serde_json::from_str(include_str!("../../../testdata/mercuryo/webhook_withdraw_same_order_complete.json"))?;
         let withdraw_failed: Webhook = serde_json::from_str(include_str!("../../../testdata/mercuryo/webhook_withdraw_failed.json"))?;
 
@@ -274,6 +276,19 @@ mod tests {
                 transaction_hash: Some("SELL_DEPOSIT_TX_HASH_123".to_string()),
                 fiat_amount: Some(250.5),
                 fiat_currency: Some("GBP".to_string()),
+                reason: None,
+            }
+        );
+
+        assert_eq!(
+            map_order_from_webhook(deposit.data),
+            FiatTransactionUpdate {
+                transaction_id: "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff".to_string(),
+                provider_transaction_id: None,
+                status: FiatTransactionStatus::Pending,
+                transaction_hash: Some("SELL_DEPOSIT_TX_HASH_123".to_string()),
+                fiat_amount: None,
+                fiat_currency: None,
                 reason: None,
             }
         );
@@ -323,21 +338,31 @@ mod tests {
     #[test]
     fn test_map_status() {
         for (transaction_type, statuses) in [
-            ("buy", ["new", "pending", "order_scheduled", "paid"].as_slice()),
+            ("buy", ["new", "pending", "order_scheduled", "failed_exchange", "payment_initiated", "payment_received", "paid", "completed"].as_slice()),
+            ("buy_acquirer", &["refund_in_progress", "payment_received"]),
             ("withdraw", &["new", "pending", "order_scheduled"]),
             ("deposit", &["new", "pending", "completed"]),
-            ("sell", &["new", "pending"]),
+            ("sell", &["new", "pending", "completed"]),
         ] {
             for status in statuses {
                 assert_eq!(map_status(transaction_type, status), FiatTransactionStatus::Pending, "{transaction_type} {status}");
             }
         }
-        for (transaction_type, status) in [("buy", "cancelled"), ("buy", "order_failed"), ("buy", "descriptor_failed"), ("withdraw", "failed"), ("deposit", "failed"), ("sell", "failed")] {
+        for (transaction_type, status) in [
+            ("buy", "cancelled"),
+            ("buy", "order_failed"),
+            ("buy", "descriptor_failed"),
+            ("buy_acquirer", "refunded"),
+            ("withdraw", "failed"),
+            ("deposit", "failed"),
+            ("sell", "failed"),
+            ("sell", "failed_payout"),
+        ] {
             assert_eq!(map_status(transaction_type, status), FiatTransactionStatus::Failed, "{transaction_type} {status}");
         }
         assert_eq!(map_status("withdraw", "completed"), FiatTransactionStatus::Complete);
         assert_eq!(map_status("sell", "succeeded"), FiatTransactionStatus::Complete);
-        assert_eq!(map_status("buy", "completed"), FiatTransactionStatus::Unknown);
+        assert_eq!(map_status("sell", "unexpected"), FiatTransactionStatus::Unknown);
     }
 
     #[test]
@@ -346,7 +371,7 @@ mod tests {
 
         assert_eq!(payload.id, "buy_provider_tx_123456789");
         assert_eq!(payload.status, "cancelled");
-        assert_eq!(payload.fiat_currency, "USD");
+        assert_eq!(payload.fiat_currency.as_deref(), Some("USD"));
         Ok(())
     }
 

@@ -7,10 +7,10 @@ import Style
 import SwiftUI
 
 public struct PortfolioScene: View {
-    @Bindable private var model: PortfolioSceneViewModel
+    @State private var model: PortfolioSceneViewModel
 
     public init(model: PortfolioSceneViewModel) {
-        self.model = model
+        _model = State(initialValue: model)
     }
 
     public var body: some View {
@@ -42,18 +42,16 @@ public struct PortfolioScene: View {
                         .fixedSize()
                     }
                 }
-                if model.showChartTypePicker {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Menu {
-                            Picker("", selection: $model.selectedChartType) {
-                                ForEach(PortfolioChartType.allCases) { type in
-                                    Text(type.title).tag(type)
-                                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Picker("", selection: $model.selectedChartType) {
+                            ForEach(PortfolioChartType.allCases) { type in
+                                Text(type.title).tag(type)
                             }
-                        } label: {
-                            Text(model.selectedChartType.title)
-                                .fontWeight(.semibold)
                         }
+                    } label: {
+                        Text(model.selectedChartType.title)
+                            .fontWeight(.semibold)
                     }
                 }
             }

@@ -5,6 +5,7 @@ use strum::{AsRefStr, EnumIter};
 pub enum CacheRetentionKey {
     AddressStatus,
     AuthNonce,
+    BalanceChanges,
     ChartCandles,
     ChartsHistory,
     CoinAddresses,
@@ -13,6 +14,7 @@ pub enum CacheRetentionKey {
     InactiveDevice,
     IpCheck,
     JobStatus,
+    LastAddressStatus,
     Markets,
     NftAsset,
     NftAssetIds,
@@ -32,6 +34,7 @@ impl CacheRetentionKey {
         match self {
             Self::AddressStatus => "1d",
             Self::AuthNonce => "5m",
+            Self::BalanceChanges => "1h",
             Self::ChartCandles => "1d",
             Self::ChartsHistory => "3650d",
             Self::CoinAddresses => "7d",
@@ -40,6 +43,7 @@ impl CacheRetentionKey {
             Self::InactiveDevice => "30d",
             Self::IpCheck => "1d",
             Self::JobStatus => "7d",
+            Self::LastAddressStatus => "365d",
             Self::Markets => "1d",
             Self::NftAsset => "1h",
             Self::NftAssetIds => "1d",

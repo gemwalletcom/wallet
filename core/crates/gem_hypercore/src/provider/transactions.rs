@@ -37,8 +37,10 @@ impl<C: Client> ChainBlockTransactions for HyperCoreClient<C> {}
 #[async_trait]
 impl<C: Client> ChainTransactions for HyperCoreClient<C> {
     async fn get_transactions_by_address(&self, request: TransactionsRequest) -> Result<TransactionsResult, Box<dyn Error + Sync + Send>> {
-        let start_time = request.from_timestamp.map(|ts| ts as i64 * 1000).unwrap_or(0);
-        let fills = get_user_fills_since(self, &request.address, start_time).await?;
+        let fills = match request.from_timestamp {
+            Some(from_timestamp) => get_order_fills_since(self, &request.address, (from_timestamp * 1000).saturating_sub(ACTION_HISTORY_QUERY_LOOKBACK_MS) as i64).await?,
+            None => get_user_fills_since(self, &request.address, 0).await?,
+        };
         let spot_meta = load_spot_meta_if_needed(self, &fills).await?;
         let transactions = map_user_fills(&request.address, fills, spot_meta.as_ref());
 
@@ -51,6 +53,16 @@ impl<C: Client> ChainTransactions for HyperCoreClient<C> {
 }
 
 const USER_FILLS_PAGE_SIZE: usize = 2000;
+const ORDER_FILLS_LOOKBACK_MS: i64 = 24 * 60 * 60 * 1_000;
+
+async fn get_order_fills_since<C: Client>(client: &HyperCoreClient<C>, address: &str, start_time: i64) -> Result<Vec<UserFill>, Box<dyn Error + Sync + Send>> {
+    let order_ids = get_user_fills_since(client, address, start_time).await?.into_iter().map(|fill| fill.oid).collect::<HashSet<_>>();
+    if order_ids.is_empty() {
+        return Ok(vec![]);
+    }
+    let fills = get_user_fills_since(client, address, start_time - ORDER_FILLS_LOOKBACK_MS).await?;
+    Ok(fills.into_iter().filter(|fill| order_ids.contains(&fill.oid)).collect())
+}
 
 async fn get_user_fills_since<C: Client>(client: &HyperCoreClient<C>, address: &str, start_time: i64) -> Result<Vec<UserFill>, Box<dyn Error + Sync + Send>> {
     let mut fills: Vec<UserFill> = Vec::new();
@@ -102,6 +114,38 @@ mod tests {
 
         assert_eq!(fills.len(), 2499);
         assert_eq!(fills.last().unwrap().tid, 2499);
+    }
+
+    #[tokio::test]
+    async fn test_get_transactions_by_address_keeps_one_transaction_per_order() {
+        let part = |tid: u64, time: u64| json!({"coin": "HYPE", "hash": format!("0x{tid}"), "oid": 9, "tid": tid, "sz": "1", "closedPnl": "0", "fee": "0", "px": "10", "dir": "Open Long", "time": time});
+        let order = [(1, 100_010_000), (2, 100_013_000), (3, 100_600_000)];
+
+        for (now, from_timestamp, value) in [(100_011_000, 100_000, 10_000_000u64), (100_020_000, 100_011, 20_000_000), (100_700_000, 100_590, 30_000_000)] {
+            let client = HyperCoreClient::mock_with_client(MockClient::new().with_post(move |_, body| {
+                let start_time = serde_json::from_slice::<Value>(body).unwrap()["startTime"].as_i64().unwrap();
+                let fills = order.iter().filter(|(_, time)| (start_time..=now).contains(&(*time as i64))).map(|(tid, time)| part(*tid, *time)).collect::<Vec<_>>();
+                Ok(serde_json::to_vec(&fills).unwrap())
+            }));
+            let request = TransactionsRequest::new("0xuser".to_string(), 10).with_from_timestamp(Some(from_timestamp));
+
+            let TransactionsResult::Transactions(transactions) = client.get_transactions_by_address(request).await.unwrap() else {
+                panic!("expected transactions");
+            };
+
+            assert_eq!(transactions.iter().map(|transaction| (transaction.hash(), transaction.value.clone())).collect::<Vec<_>>(), vec![("0x1:9", value.into())]);
+        }
+    }
+
+    #[tokio::test]
+    async fn test_get_transactions_by_address_sees_a_fill_indexed_late() {
+        let client = HyperCoreClient::mock_with_client(MockClient::new().with_post(|_, body| {
+            let start_time = serde_json::from_slice::<Value>(body).unwrap()["startTime"].as_u64().unwrap();
+            Ok(serde_json::to_vec(&if start_time <= 100_008_000 { vec![fill(7, 100_008_000)] } else { vec![] }).unwrap())
+        }));
+        let request = TransactionsRequest::new("0xuser".to_string(), 10).with_from_timestamp(Some(100_010));
+
+        assert!(matches!(client.get_transactions_by_address(request).await.unwrap(), TransactionsResult::Transactions(transactions) if transactions.len() == 1));
     }
 
     fn signed_order_client(role: Value) -> HyperCoreClient<MockClient> {

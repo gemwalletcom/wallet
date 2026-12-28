@@ -5,12 +5,26 @@ use chain_traits::{
     ChainAccount, ChainAddressStatus, ChainBalances, ChainBlockTransactions, ChainPerpetual, ChainProvider, ChainSimulation, ChainStaking, ChainState, ChainToken, ChainTraits, ChainTransaction, ChainTransactionBroadcast,
     ChainTransactionLoad, ChainTransactionState, ChainTransactions, TransactionsRequest, TransactionsResult,
 };
-use primitives::{Asset, AssetBalance, Chain};
+use primitives::{AddressStatus, Asset, AssetBalance, AssetBalanceChange, Chain};
 
 pub(crate) struct StaticChainProvider {
     pub(crate) chain: Chain,
     pub(crate) tokens: Vec<Asset>,
     pub(crate) balances: Vec<AssetBalance>,
+    pub(crate) balance_changes: Vec<AssetBalanceChange>,
+    pub(crate) statuses: Vec<AddressStatus>,
+}
+
+impl StaticChainProvider {
+    pub(crate) fn mock() -> Self {
+        Self {
+            chain: Chain::Ethereum,
+            tokens: vec![],
+            balances: vec![],
+            balance_changes: vec![],
+            statuses: vec![],
+        }
+    }
 }
 
 impl ChainProvider for StaticChainProvider {
@@ -23,6 +37,10 @@ impl ChainProvider for StaticChainProvider {
 impl ChainBalances for StaticChainProvider {
     async fn get_balance_assets(&self, _address: String) -> Result<Option<Vec<AssetBalance>>, Box<dyn Error + Send + Sync>> {
         Ok(Some(self.balances.clone()))
+    }
+
+    async fn get_balance_changes(&self, _address: String) -> Result<Vec<AssetBalanceChange>, Box<dyn Error + Send + Sync>> {
+        Ok(self.balance_changes.clone())
     }
 }
 
@@ -80,7 +98,11 @@ impl ChainPerpetual for StaticChainProvider {}
 impl ChainTransactionLoad for StaticChainProvider {}
 
 #[async_trait]
-impl ChainAddressStatus for StaticChainProvider {}
+impl ChainAddressStatus for StaticChainProvider {
+    async fn get_address_status(&self, _address: String) -> Result<Vec<AddressStatus>, Box<dyn Error + Sync + Send>> {
+        Ok(self.statuses.clone())
+    }
+}
 
 #[async_trait]
 impl ChainSimulation for StaticChainProvider {}

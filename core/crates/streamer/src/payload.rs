@@ -106,7 +106,7 @@ pub struct FetchAssetsPayload {
 
 impl fmt::Display for FetchAssetsPayload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "asset_id={}", self.asset_id)
+        write!(f, "chain={}, asset_id={}", self.asset_id.chain.as_ref(), self.asset_id)
     }
 }
 
@@ -189,7 +189,7 @@ impl FetchNFTAssetPayload {
 
 impl fmt::Display for FetchNFTAssetPayload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "asset_id={}", self.asset_id)
+        write!(f, "chain={}, asset_id={}", self.asset_id.chain.as_ref(), self.asset_id)
     }
 }
 

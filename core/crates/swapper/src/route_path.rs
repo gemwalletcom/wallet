@@ -8,6 +8,9 @@ pub(crate) enum RoutePath<T> {
 
 impl<T: Clone> RoutePath<T> {
     pub fn all(from: &T, to: &T, intermediaries: impl IntoIterator<Item = T>, matches: impl Fn(&T, &T) -> bool) -> Vec<Self> {
+        if matches(from, to) {
+            return vec![];
+        }
         once(Self::Direct)
             .chain(intermediaries.into_iter().filter(|intermediary| !matches(intermediary, from) && !matches(intermediary, to)).map(Self::Intermediary))
             .collect()
@@ -34,6 +37,7 @@ mod tests {
         let paths = |from: &'static str, to: &'static str| RoutePath::all(&from, &to, ["sol", "usdc"], |a, b| a == b);
 
         assert_eq!(paths("sol", "usdc"), vec![RoutePath::Direct]);
+        assert_eq!(paths("sol", "sol"), vec![], "no route leads a token back to itself");
         assert_eq!(paths("bonk", "sol"), vec![RoutePath::Direct, RoutePath::Intermediary("usdc")]);
         assert_eq!(paths("bonk", "jup"), vec![RoutePath::Direct, RoutePath::Intermediary("sol"), RoutePath::Intermediary("usdc")]);
     }

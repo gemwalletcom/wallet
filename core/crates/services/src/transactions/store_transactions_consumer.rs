@@ -277,8 +277,9 @@ impl StoreTransactionsConsumer {
     fn unique_subscriptions_per_device(subscriptions: Vec<DeviceSubscription>) -> Vec<DeviceSubscription> {
         subscriptions
             .into_iter()
+            .filter(|sub| sub.device.can_receive_push_notification())
             .fold(HashMap::<(String, String), DeviceSubscription>::new(), |mut best, sub| {
-                let key = (sub.device.id.clone(), sub.address.clone());
+                let key = (sub.device.token.clone(), sub.address.clone());
                 best.entry(key)
                     .and_modify(|existing| {
                         if sub.wallet_id.wallet_type().rank() < existing.wallet_id.wallet_type().rank() {
@@ -587,6 +588,10 @@ mod tests {
             Transaction::mock(),
             Transaction::mock_with_params(Asset::mock_eth().id, TransactionType::TokenApproval, BigUint::from(1u32)),
             Transaction::mock_with_params(Asset::mock_eth().id, TransactionType::Swap, BigUint::from(1u32)),
+            Transaction {
+                state: TransactionState::Reverted,
+                ..Transaction::mock_with_params(Asset::mock_eth().id, TransactionType::TransferNFT, BigUint::from(1u32))
+            },
         ];
 
         let subscribed = StoreTransactionsConsumer::subscribed_transactions(&config, &subscriptions, &transactions, &assets);
@@ -597,6 +602,7 @@ mod tests {
                 ("0xfrom", TransactionType::Transfer),
                 ("0xfrom", TransactionType::TokenApproval),
                 ("0xfrom", TransactionType::Swap),
+                ("0xfrom", TransactionType::TransferNFT),
                 ("0xto", TransactionType::Transfer),
                 ("0xto", TransactionType::Swap),
             ]
@@ -908,13 +914,29 @@ mod tests {
         let other_device = DeviceSubscription {
             device: Device {
                 id: "device-2".to_string(),
+                token: "token-2".to_string(),
                 ..Device::mock()
             },
             wallet_id: WalletId::View(Chain::Ethereum, "0xABC".to_string()),
             ..DeviceSubscription::mock("0xABC")
         };
-        let result = StoreTransactionsConsumer::unique_subscriptions_per_device(vec![multicoin, other_device]);
+        let result = StoreTransactionsConsumer::unique_subscriptions_per_device(vec![multicoin.clone(), other_device]);
         assert_eq!(result.len(), 2);
+
+        let same_phone = |is_push_enabled| DeviceSubscription {
+            device: Device {
+                id: "device-2".to_string(),
+                is_push_enabled,
+                ..Device::mock()
+            },
+            ..multicoin.clone()
+        };
+        let result = StoreTransactionsConsumer::unique_subscriptions_per_device(vec![view.clone(), same_phone(true)]);
+        assert_eq!(result.len(), 1);
+
+        let result = StoreTransactionsConsumer::unique_subscriptions_per_device(vec![same_phone(false), view.clone()]);
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0].wallet_id, view.wallet_id);
     }
 
     #[test]

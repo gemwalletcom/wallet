@@ -7,7 +7,6 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import uniffi.gemstone.Config
 import uniffi.gemstone.GemNodeService
 import uniffi.gemstone.GemNodeServiceInterface
 import javax.inject.Singleton
@@ -15,10 +14,6 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 @Module
 object NodesModule {
-
-    @Provides
-    @Singleton
-    fun provideGemstoneConfig(): Config = Config()
 
     @Provides
     @Singleton

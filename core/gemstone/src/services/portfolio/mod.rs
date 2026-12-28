@@ -58,17 +58,13 @@ impl GemPortfolioService {
     }
 
     async fn sync_wallet_values(&self, wallet_id: WalletId, period: ChartPeriod, currency: Currency) -> Result<GemPortfolioValues, GemServiceError> {
-        let portfolio = self.get_wallet_assets(wallet_id, period).await?;
+        let portfolio = self.get_wallet_portfolio(wallet_id, period).await?;
         let rate = self.price.required_rate(currency).await?;
         Ok(rules::converted_portfolio(portfolio, rate.rate))
     }
 
-    async fn get_assets(&self, period: ChartPeriod, request: PortfolioAssetsRequest) -> Result<PortfolioAssets, GemApiError> {
-        Ok(self.api.client.get_portfolio_assets(period, request).await?)
-    }
-
-    async fn get_wallet_assets(&self, wallet_id: WalletId, period: ChartPeriod) -> Result<PortfolioAssets, GemServiceError> {
-        let assets = self.store.get_portfolio_assets(wallet_id).await?.iter().map(rules::portfolio_asset).collect();
-        Ok(self.get_assets(period, PortfolioAssetsRequest { assets }).await?)
+    async fn get_wallet_portfolio(&self, wallet_id: WalletId, period: ChartPeriod) -> Result<PortfolioAssets, GemServiceError> {
+        let assets = self.store.get_portfolio_assets(wallet_id.clone()).await?.iter().map(rules::portfolio_asset).collect();
+        Ok(self.api.client.get_portfolio(wallet_id.id(), period, PortfolioAssetsRequest { assets }).await.map_err(GemApiError::from)?)
     }
 }

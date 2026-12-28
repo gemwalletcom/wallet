@@ -13,8 +13,10 @@ async-trait = { workspace = true }
 serde = { workspace = true }
 
 metrics = { path = "../../crates/metrics" }
+checker = { path = "../../crates/checker" }
 nft = { path = "../../crates/nft" }
 http_server = { path = "../../crates/http_server" }
+gem_auth = { path = "../../crates/gem_auth" }
 gem_tracing = { path = "../../crates/gem_tracing" }
 settings = { path = "../../crates/settings" }
 prices = { path = "../../crates/prices" }
@@ -22,10 +24,14 @@ config_keys = { path = "../../crates/config_keys" }
 primitives = { path = "../../crates/primitives" }
 push_notification = { path = "../../crates/push_notification" }
 job_runner = { path = "../../crates/job_runner" }
+number_formatter = { path = "../../crates/number_formatter" }
 services = { path = "../../crates/services" }
 streamer = { path = "../../crates/streamer" }
 chain_providers = { path = "../../crates/chain_providers" }
 chain_traits = { path = "../../crates/chain_traits" }
 
 [dev-dependencies]
+http-body-util = { workspace = true }
+serde_json = { workspace = true }
+tower = { workspace = true }
 num-bigint = { workspace = true }

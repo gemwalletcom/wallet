@@ -219,7 +219,7 @@ mod tests {
     fn test_scales_transaction_status_fee_to_tip20_units() {
         let receipt = TransactionReceipt {
             gas_used: BigUint::from(471_789u64),
-            effective_gas_price: BigUint::from(1_260_212_000u64),
+            effective_gas_price: Some(BigUint::from(1_260_212_000u64)),
             block_number: 291,
             ..TransactionReceipt::mock()
         };

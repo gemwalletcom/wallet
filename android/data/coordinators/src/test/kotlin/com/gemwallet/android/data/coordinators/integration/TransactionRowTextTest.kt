@@ -13,60 +13,16 @@ import com.wallet.core.primitives.TransactionDirection
 import com.wallet.core.primitives.TransactionListItem
 import com.wallet.core.primitives.TransactionSwapMetadata
 import com.wallet.core.primitives.TransactionType
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import uniffi.gemstone.GemTransactionRow
 import uniffi.gemstone.GemTransactionRowSubtitle
 import uniffi.gemstone.transactionRows
-import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.Paths
 
 @RunWith(AndroidJUnit4::class)
 class TransactionRowTextTest {
-    private val gemstoneLibraryOverrideProperty = "uniffi.component.gemstone.libraryOverride"
-
-    companion object {
-        private fun gemstoneLibraryPath(): Path? {
-            val libraryName = System.mapLibraryName("gemstone")
-            var directory: Path? = Paths.get("").toAbsolutePath()
-
-            while (directory != null) {
-                val candidate = directory.resolve("core/target/debug/$libraryName").normalize()
-                if (Files.exists(candidate)) {
-                    return candidate
-                }
-                directory = directory.parent
-            }
-
-            return null
-        }
-    }
-
-    private fun assumeHostGemstoneRuntime() {
-        val libraryPath = gemstoneLibraryPath()
-        val isAvailable = try {
-            Class.forName("com.sun.jna.Native", true, javaClass.classLoader)
-            true
-        } catch (_: Throwable) {
-            false
-        }
-        assumeTrue("Host Gemstone runtime unavailable for JVM tests", libraryPath != null && isAvailable)
-        System.setProperty(
-            gemstoneLibraryOverrideProperty,
-            libraryPath.toString(),
-        )
-    }
-
-    @After
-    fun clearGemstoneLibraryOverride() {
-        System.clearProperty(gemstoneLibraryOverrideProperty)
-    }
-
     private val btcAsset = mockAsset(name = "Bitcoin", symbol = "BTC", decimals = 8u)
 
     private val ethAsset = mockAsset(id = mockAssetId(chain = Chain.Ethereum), name = "Ethereum", symbol = "ETH", decimals = 18u)
@@ -75,7 +31,6 @@ class TransactionRowTextTest {
 
     @Test
     fun testAddress_transferSelfTransfer() {
-        assumeHostGemstoneRuntime()
         val transaction = mockTransaction(
             type = TransactionType.Transfer,
             direction = TransactionDirection.SelfTransfer,
