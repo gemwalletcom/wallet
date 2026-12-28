@@ -68,6 +68,8 @@ impl AppStartTestkit {
                     provider.clone(),
                     Arc::new(crate::services::banner::testkit::MemoryNotificationPermissions::default()),
                 )),
+                nodes.clone(),
+                discovery.session.clone(),
             )),
             nodes.clone(),
         );

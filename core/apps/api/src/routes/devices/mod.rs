@@ -17,7 +17,7 @@ mod wallet_configuration;
 
 use axum::Router;
 use axum::middleware::from_fn_with_state;
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 
 use crate::auth::device::{DeviceAuth, DeviceAuthScheme, SignedPath, device_auth};
 use crate::state::AppState;
@@ -70,7 +70,8 @@ fn device_router(state: &AppState, limit: usize, scheme: DeviceAuthScheme) -> Ro
         .route("/fiat/quotes/{quote_id}/url", get(fiat::get_fiat_quote_url))
         .route("/portfolio", post(portfolio::get_wallet_portfolio))
         .route("/portfolio/assets", post(portfolio::get_portfolio_assets))
-        .route("/support/messages", get(support::get_messages).post(support::post_message));
+        .route("/support/messages", get(support::get_messages).post(support::post_message))
+        .route("/support/contact", put(support::put_contact));
     let images = Router::new().route("/support/messages/images", post(support::post_image));
     authenticated(routes, state, limit, scheme).merge(authenticated(images, state, state.0.support_images.max_bytes, scheme))
 }

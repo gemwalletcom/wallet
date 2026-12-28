@@ -2,7 +2,7 @@ use gem_client::{ClientError, build_path_with_query};
 use gem_jsonrpc::HttpMethod;
 use primitives::rewards::RedemptionRequest;
 use primitives::{
-    AuthenticatedRequest, ChainAddress, ChartPeriod, Device, FiatQuoteType, NFTAssetId, PortfolioAssetsRequest, PriceAlert, ReferralCode, ReportNft, ScanTransactionPayload, SupportMessageInput, WalletSubscription, WalletSubscriptionChains,
+    AuthenticatedRequest, ChainAddress, ChartPeriod, Device, FiatQuoteType, NFTAssetId, PortfolioAssetsRequest, PriceAlert, ReferralCode, ReportNft, ScanTransactionPayload, SupportContact, SupportMessageInput, WalletSubscription, WalletSubscriptionChains,
 };
 use serde::Serialize;
 
@@ -65,6 +65,7 @@ pub enum GemDeviceApiTarget {
         from_timestamp: u64,
     },
     SendSupportMessage(SupportMessageInput),
+    UpdateSupportContact(SupportContact),
     SendSupportImage {
         image: Vec<u8>,
         file_name: String,
@@ -145,7 +146,7 @@ impl GemDeviceApiTarget {
             | Self::GetFiatTransactions { .. }
             | Self::GetNameRecord { .. }
             | Self::GetAddressDetails(_) => HttpMethod::Get,
-            Self::UpdateDevice(_) => HttpMethod::Put,
+            Self::UpdateDevice(_) | Self::UpdateSupportContact(_) => HttpMethod::Put,
             Self::DeleteSubscriptions(_) | Self::DeletePriceAlerts(_) => HttpMethod::Delete,
             Self::AddDevice(_)
             | Self::AddSubscriptions(_)
@@ -191,6 +192,7 @@ impl GemDeviceApiTarget {
             Self::ReportNft(_) => "/v1/devices/nft-assets/report".to_string(),
             Self::GetSupportMessages { from_timestamp } => format!("/v1/devices/support/messages?from_timestamp={from_timestamp}"),
             Self::SendSupportMessage(_) => "/v1/devices/support/messages".to_string(),
+            Self::UpdateSupportContact(_) => "/v1/devices/support/contact".to_string(),
             Self::SendSupportImage { file_name, .. } => format!("/v1/devices/support/messages/images?file_name={}", gem_encoding::percent_encode(file_name)),
             Self::GetRewards { .. } => "/v1/devices/rewards".to_string(),
             Self::CreateReferral { .. } => "/v1/devices/rewards/referrals".to_string(),
@@ -238,6 +240,7 @@ impl GemDeviceApiTarget {
             Self::ScanTransaction(payload) => json(payload),
             Self::ReportNft(report) => json(report),
             Self::SendSupportMessage(input) => json(input),
+            Self::UpdateSupportContact(contact) => json(contact),
             Self::SendSupportImage { image, mime_type, .. } => Ok(Some(GemDeviceApiBody::Raw {
                 data: image.clone(),
                 content_type: mime_type.clone(),
