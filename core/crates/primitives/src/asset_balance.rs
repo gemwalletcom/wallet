@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::error::Error;
 
 use crate::{AssetId, DateTime};
@@ -183,20 +182,6 @@ pub struct AssetBalanceChange {
     pub asset_id: AssetId,
     pub value: BigInt,
     pub created_at: DateTime,
-}
-
-impl AssetBalanceChange {
-    pub fn combine(changes: impl IntoIterator<Item = Self>) -> Vec<Self> {
-        changes
-            .into_iter()
-            .fold(HashMap::<_, BigInt>::new(), |mut values, change| {
-                *values.entry((change.asset_id, change.created_at)).or_default() += change.value;
-                values
-            })
-            .into_iter()
-            .map(|((asset_id, created_at), value)| Self { asset_id, value, created_at })
-            .collect()
-    }
 }
 
 #[cfg(test)]

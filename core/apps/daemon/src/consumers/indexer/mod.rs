@@ -149,9 +149,10 @@ async fn run_fetch_coin_associations(services: Services, shutdown: ShutdownRecei
 }
 
 async fn run_fetch_balance_changes(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
+    let chains = Chain::all().into_iter().filter(Chain::is_balance_history_supported).collect();
     ChainConsumerRunner::new(services, QueueName::FetchBalanceChanges, shutdown, reporter)
         .await?
-        .run(|runner, chain| async move {
+        .run_for_chains(chains, |runner, chain| async move {
             let consumer = runner.services.fetch_balance_changes_consumer(chain, &consumer_user_agent(&runner.name(chain)));
             runner.consume::<ChainAddressPayload, _, usize>(chain, consumer).await
         })

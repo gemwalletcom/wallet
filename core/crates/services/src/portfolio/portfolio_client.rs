@@ -7,7 +7,7 @@ use cacher::{CacherClient, ThrottledTask};
 use config_keys::ConfigKey;
 use num_bigint::{BigInt, BigUint};
 use number_formatter::BigNumberFormatter;
-use primitives::{AssetBalanceChange, AssetId, ChainAddress, ChartPeriod, ChartValue, ChartValuePercentage, DateTime, PortfolioAllocation, PortfolioAsset, PortfolioAssets, PriceChangeCalculator, RequestError};
+use primitives::{AssetBalanceChange, AssetId, ChartPeriod, ChartValue, ChartValuePercentage, DateTime, PortfolioAllocation, PortfolioAsset, PortfolioAssets, PriceChangeCalculator, RequestError};
 use streamer::StreamProducerQueue;
 
 use super::repository::{PortfolioPrice, Repository};
@@ -43,16 +43,26 @@ impl PortfolioClient {
     }
 
     pub async fn get_wallet_portfolio(&self, device_id: i32, wallet_id: i32, assets: Vec<PortfolioAsset>, period: ChartPeriod) -> Result<PortfolioAssets, Box<dyn Error + Send + Sync>> {
-        let addresses = chain_addresses(self.repository.get_addresses(device_id, wallet_id).await?);
-        let changes = self.repository.get_balance_changes(addresses.keys().cloned().collect()).await?;
+        let addresses = self.repository.get_addresses(device_id, wallet_id).await?;
+        let addresses = addresses.into_iter().filter(|address| address.chain.is_balance_history_supported()).collect::<Vec<_>>();
+        let assets = assets.into_iter().filter(|asset| asset.asset_id.chain.is_balance_history_supported()).collect();
+        let changes = self.repository.get_balance_changes(addresses.iter().map(|address| address.address.clone()).collect()).await?;
         if self.throttle.try_start(ThrottledTask::FetchBalanceChanges { wallet_id }).await? {
-            self.stream_producer.publish_fetch_balance_changes(addresses.into_values().collect()).await?;
+            self.stream_producer.publish_fetch_balance_changes(addresses).await?;
         }
         self.get_portfolio(assets, changes, period).await
     }
 
     pub async fn get_portfolio_assets(&self, assets: Vec<PortfolioAsset>, period: ChartPeriod) -> Result<PortfolioAssets, Box<dyn Error + Send + Sync>> {
-        self.get_portfolio(assets, vec![], period).await
+        let held_since_the_start = assets
+            .iter()
+            .map(|asset| AssetBalanceChange {
+                asset_id: asset.asset_id.clone(),
+                value: asset.value.clone().into(),
+                created_at: DateTime::from_timestamp(0),
+            })
+            .collect();
+        self.get_portfolio(assets, held_since_the_start, period).await
     }
 
     async fn get_portfolio(&self, assets: Vec<PortfolioAsset>, changes: Vec<AssetBalanceChange>, period: ChartPeriod) -> Result<PortfolioAssets, Box<dyn Error + Send + Sync>> {
@@ -78,25 +88,21 @@ impl PortfolioClient {
     }
 }
 
-fn chain_addresses(addresses: Vec<ChainAddress>) -> HashMap<String, ChainAddress> {
-    addresses
-        .into_iter()
-        .filter(|chain_address| !chain_address.chain.is_deprecated())
-        .map(|chain_address| (chain_address.address.clone(), chain_address))
-        .collect()
-}
-
 fn asset_values(asset: PortfolioAsset, price: PortfolioPrice, changes: Vec<AssetBalanceChange>) -> Option<AssetValues> {
     let amount = |balance: &BigUint| BigNumberFormatter::value_as_f64(balance, price.asset.decimals).ok();
     let current_value = amount(&asset.value)? * price.price;
     let mut balance = asset.value;
+    let mut recorded = changes.iter().map(|change| &change.value).sum::<BigInt>();
     let mut changes = changes.into_iter().rev().peekable();
     let mut next_date = None;
     let mut next_price = price.price;
     let mut values = Vec::with_capacity(price.charts.len());
     for (date, chart_price) in price.charts.into_iter().rev() {
-        while let Some(change) = next_date.and_then(|next_date| changes.next_if(|change| change.created_at >= next_date)) {
-            balance = (BigInt::from(balance) - change.value).to_biguint().unwrap_or_default();
+        if let Some(next_date) = next_date {
+            while let Some(change) = changes.next_if(|change| change.created_at >= next_date) {
+                recorded -= change.value;
+            }
+            balance = recorded.to_biguint().unwrap_or_default();
         }
         let amount = amount(&balance)?;
         values.push(AssetValue {
@@ -231,19 +237,6 @@ mod tests {
     }
 
     #[test]
-    fn test_chain_addresses_skip_deprecated_chains() {
-        let addresses = |chains: Vec<Chain>| {
-            let addresses = chains.into_iter().map(|chain| ChainAddress::new(chain, "0xUser".to_string())).collect();
-            chain_addresses(addresses).into_values().collect::<Vec<_>>()
-        };
-        let expected = vec![ChainAddress::new(Chain::Ethereum, "0xUser".to_string())];
-
-        assert_eq!(addresses(vec![Chain::Ethereum, Chain::Abstract]), expected);
-        assert_eq!(addresses(vec![Chain::Blast, Chain::Ethereum]), expected);
-        assert_eq!(addresses(Chain::deprecated()), vec![]);
-    }
-
-    #[test]
     fn test_asset_values_use_the_balance_of_each_point() {
         let price = |charts: [(i64, f64); 4]| PortfolioPrice {
             asset: Asset::mock_btc(),
@@ -258,12 +251,17 @@ mod tests {
             (values.current_value, values.values.into_iter().rev().map(|value| value.value).collect::<Vec<_>>())
         };
 
-        assert_eq!(values(200_000_000, vec![]), (200.0, vec![20.0, 40.0, 60.0, 80.0]), "without changes the balance is constant");
+        assert_eq!(values(200_000_000, vec![]), (200.0, vec![0.0, 0.0, 0.0, 80.0]), "without recorded changes only the balance now is known");
+        assert_eq!(
+            values(300_000_000, vec![(100_000_000, 50)]),
+            (300.0, vec![10.0, 20.0, 30.0, 120.0]),
+            "a deposit not recorded yet counts from now, not from the start"
+        );
         assert_eq!(values(200_000_000, vec![(300_000_000, 250), (-100_000_000, 350)]), (200.0, vec![0.0, 60.0, 60.0, 80.0]), "a point holds the balance at its end");
         assert_eq!(values(0, vec![(300_000_000, 150), (-300_000_000, 400)]), (0.0, vec![30.0, 60.0, 90.0, 0.0]), "a sold asset keeps its past");
         assert_eq!(
             values(100_000_000, vec![(-200_000_000, 250), (500_000_000, 350)]),
-            (100.0, vec![20.0, 0.0, 30.0, 40.0]),
+            (100.0, vec![0.0, 0.0, 90.0, 40.0]),
             "a missing change never makes a balance negative"
         );
     }
@@ -314,14 +312,22 @@ mod tests {
         let bitcoin = |value: i64, timestamp: i64| AssetBalanceChange::mock(Asset::mock_btc().id, value, timestamp);
         let usdc = |value: i64, timestamp: i64| AssetBalanceChange::mock(Asset::mock_ethereum_usdc().id, value, timestamp);
 
-        assert_eq!(pnl([100_000_000, 0], vec![]).await, (40.0, vec![0.0, 10.0, 20.0, 30.0]), "a held asset gains what its price gained");
-        assert_eq!(pnl([200_000_000, 0], vec![bitcoin(100_000_000, 250)]).await, (70.0, vec![0.0, 10.0, 30.0, 50.0]), "a deposit is not a gain, only what it earns after");
-        assert_eq!(pnl([0, 0], vec![bitcoin(-100_000_000, 250)]).await, (10.0, vec![0.0, 10.0, 10.0, 10.0]), "a withdrawal is not a loss and keeps what was earned");
+        assert_eq!(pnl([100_000_000, 0], vec![bitcoin(100_000_000, 50)]).await, (40.0, vec![0.0, 10.0, 20.0, 30.0]), "a held asset gains what its price gained");
         assert_eq!(
-            pnl([0, 30_000_000], vec![bitcoin(-100_000_000, 250), usdc(30_000_000, 250)]).await,
+            pnl([200_000_000, 0], vec![bitcoin(100_000_000, 50), bitcoin(100_000_000, 250)]).await,
+            (70.0, vec![0.0, 10.0, 30.0, 50.0]),
+            "a deposit is not a gain, only what it earns after"
+        );
+        assert_eq!(
+            pnl([0, 0], vec![bitcoin(100_000_000, 50), bitcoin(-100_000_000, 250)]).await,
+            (10.0, vec![0.0, 10.0, 10.0, 10.0]),
+            "a withdrawal is not a loss and keeps what was earned"
+        );
+        assert_eq!(
+            pnl([0, 30_000_000], vec![bitcoin(100_000_000, 50), bitcoin(-100_000_000, 250), usdc(30_000_000, 250)]).await,
             (10.0, vec![0.0, 10.0, 10.0, 10.0]),
             "a swap to a stablecoin keeps the gain"
         );
-        assert_eq!(pnl([0, 30_000_000], vec![]).await, (0.0, vec![0.0; 4]), "a stablecoin earns nothing");
+        assert_eq!(pnl([0, 30_000_000], vec![usdc(30_000_000, 50)]).await, (0.0, vec![0.0; 4]), "a stablecoin earns nothing");
     }
 }
