@@ -402,6 +402,26 @@ On-chain swaps use normal transaction tracking; cross-chain providers may also t
 
 <sub>Reviewed 2026-09-02. Source: [active swap providers](../core/crates/swapper/src/swapper.rs). Panora, Maya, Squid and Wagmi are inactive.</sub>
 
+### Swap refunds
+
+What each cross-chain provider sends back when a swap does not go through, and what Core records of it. A refund belongs to its swap, so the transfer that brings it is hidden rather than listed as a second transaction. ✅ = recorded, 🏗️ = the provider reports it but Core does not record it yet, ❌ = the provider does not report it. `minimum` = the provider keeps only the least the swap would accept, not the quoted amount.
+
+| Provider | What comes back | Refunded shows when | Swap pair | Refund asset | Refund amount | Refund transaction | Own transfer hidden | Core mapping |
+| --- | --- | --- | :---: | :---: | :---: | :---: | :---: | --- |
+| Relay | The asset paid or the one Relay had already swapped it into, usually USDC, on the source network | Relay reports the refund | ✅ | 🏗️ | 🏗️ | 🏗️ | ✅ | [Relay](../core/crates/swapper/src/relay/mapper.rs) |
+| NEAR Intents | The asset paid, on the source network; rarely a part beside the payout | NEAR Intents reports the refund | ✅ | 🏗️ | 🏗️ | 🏗️ | ✅ | [NEAR Intents](../core/crates/swapper/src/near_intents/provider.rs) |
+| THORChain | The asset paid less the network fee, on the source network; whole, or a part beside the payout | THORChain has sent the funds back | 🏗️ minimum | 🏗️ | 🏗️ | 🏗️ | ✅ | [THORChain](../core/crates/swapper/src/thorchain/swap_mapper.rs) |
+| Chainflip | The asset paid less fees, on the source network; whole, or a part beside the payout | Chainflip reports the refund | 🏗️ minimum | 🏗️ | 🏗️ | 🏗️ | 🏗️ | [vault](../core/crates/swapper/src/chainflip/client/model.rs) · [broker](../core/crates/swapper/src/chainflip/broker/status.rs) |
+| Mayan Swift | The asset paid or the one the order held, on the source network | Mayan reports the refund or cancels the order; a canceled order carries no refund (🏗️) | ✅ minimum | 🏗️ | 🏗️ | 🏗️ | ✅ | [Mayan](../core/crates/swapper/src/mayan/mapper.rs) |
+| Mayan MCTP | USDC on the destination network | Mayan reports the refund | ✅ minimum | 🏗️ | 🏗️; Fast MCTP reports less than arrives | 🏗️ | ✅ | [Mayan](../core/crates/swapper/src/mayan/mapper.rs) |
+| Across | The asset paid, on the source network; ETH comes back as WETH | The fill deadline passes, about an hour before the funds arrive (🏗️) | ✅ | 🏗️ | 🏗️ | 🏗️ | ✅ | [Across](../core/crates/swapper/src/across/status.rs) |
+| Bridgers | The asset paid, on the source network | Bridgers reports the refund | ✅ | 🏗️ | 🏗️ | 🏗️ | ✅ | [Bridgers](../core/crates/swapper/src/bridgers/model/records.rs) |
+| Swaps.xyz | Not reported; funds return on the source network | Swaps.xyz reports the refund | 🏗️ | ❌ | ❌ | 🏗️ | 🏗️ | [Swaps.xyz](../core/crates/swapper/src/swaps_xyz/provider.rs) |
+| Squid | Not reported | Squid reports the refund | ❌ | ❌ | ❌ | ❌ | ⚪ | [Squid](../core/crates/swapper/src/squid/provider.rs) |
+| Hyperliquid | ➖ | Never: the bridge is assumed complete | ➖ | ➖ | ➖ | ➖ | ➖ | [Hyperliquid](../core/crates/swapper/src/hyperliquid/provider/bridge.rs) |
+
+<sub>Reviewed 2026-12-28 against live refunds of Relay, NEAR Intents, THORChain, Chainflip, Mayan and Across. Bridgers was read from a test response and Swaps.xyz from its documentation; no live refund of either was found. A swap that pays out a part and refunds the rest usually shows as completed, without the refund. Hidden transfers follow each provider's list of sending addresses and were confirmed on the network for Relay only. Squid takes no new swaps, only earlier ones are tracked. Mayan's pair is missing when its answer has no minimum or Core does not know the token's decimals.</sub>
+
 ## Fiat exchange rates
 
 CoinGecko and CoinMarketCap provide USD-based rates with a provider assigned per currency. BYN, KZT, UZS, EGP, KES, COP, MAD, GHS, and PEN require app 2.114.32+ and remain disabled pending rollout.
