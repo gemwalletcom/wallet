@@ -1,0 +1,56 @@
+{
+  "id": "2f1a0b8e-6a57-4f0e-9a0c-0d8b6a4f3c11",
+  "currencyCodeFrom": "USD",
+  "currencyCodeTo": "ETH",
+  "paymentMethods": [
+    {
+      "id": "gem-wallet-trustly",
+      "amountFrom": {
+        "amount": "25.00",
+        "currencyCode": "USD"
+      },
+      "amountTo": {
+        "amount": "0.0080",
+        "currencyCode": "ETH"
+      }
+    },
+    {
+      "id": "gem-wallet-credit-card",
+      "amountFrom": {
+        "amount": "25.00",
+        "currencyCode": "USD"
+      },
+      "amountTo": {
+        "amount": "0.0075",
+        "currencyCode": "ETH"
+      }
+    },
+    {
+      "id": "gem-wallet-swift-bank-transfer",
+      "amountFrom": {
+        "amount": "25.00",
+        "currencyCode": "USD"
+      },
+      "amountTo": {
+        "amount": "0.0078",
+        "currencyCode": "ETH"
+      }
+    }
+  ],
+  "paymentMethodErrors": [
+    {
+      "paymentMethod": "gem-wallet-trustly",
+      "error": {
+        "message": "You have to buy or sell at least 50 USD per order",
+        "code": "d20d4269-5e95-4234-9e4b-64e3279017b6"
+      }
+    },
+    {
+      "paymentMethod": "gem-wallet-swift-bank-transfer",
+      "error": {
+        "message": "You have to buy or sell at least 1000 USD per order",
+        "code": "d20d4269-5e95-4234-9e4b-64e3279017b6"
+      }
+    }
+  ]
+}

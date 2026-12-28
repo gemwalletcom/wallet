@@ -105,6 +105,13 @@ fn is_exact_out_supported(chain: Chain, symbol: &str) -> bool {
     }
 }
 
+pub fn min_crypto_amount(chain: Chain, symbol: &str) -> Option<f64> {
+    match (chain, symbol) {
+        (Chain::Tron, "USDT") => Some(5.0),
+        _ => None,
+    }
+}
+
 pub fn map_crypto_amount(estimated_out: &str, decimals: u32) -> Result<f64, NumberFormatterError> {
     BigNumberFormatter::value_as_f64(estimated_out, decimals)
 }
@@ -195,6 +202,13 @@ mod tests {
         assert_eq!(amount("400"), destination("400000000000000000000"));
         assert_eq!(amount("100"), destination("100000000000000000000"));
         assert_eq!(amount("18"), destination("18000000000000000000"));
+    }
+
+    #[test]
+    fn test_min_crypto_amount() {
+        assert_eq!(min_crypto_amount(Chain::Tron, "USDT"), Some(5.0));
+        assert_eq!(min_crypto_amount(Chain::Tron, "TRX"), None);
+        assert_eq!(min_crypto_amount(Chain::Ethereum, "USDT"), None);
     }
 
     #[test]
