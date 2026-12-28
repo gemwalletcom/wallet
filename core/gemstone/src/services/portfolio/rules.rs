@@ -3,14 +3,18 @@ use primitives::{
     PortfolioStatistic, PortfolioType,
 };
 
-use super::model::GemPortfolioValues;
+use number_formatter::CryptoFiatConverter;
+
+use super::model::{GemPortfolioAsset, GemPortfolioValues};
 use crate::formatted_number::{GemFormattedNumber, GemValueTone};
 use crate::models::list::{GemListRow, GemListRowTitle};
 use crate::percentage::GemPercentageStyle;
 use crate::precision::GemCurrencyStyle;
+use crate::services::assets::model::{GemAssetItemRow, GemAssetItemTrailing, GemRowText};
+use crate::services::assets::rules::{asset_row, balance_text, wallet_asset_row_style};
 use crate::services::balance::model::GemAssetBalance;
 use crate::services::chart::GemChartData;
-use crate::services::chart::rules::{change_chart_data, converted_values};
+use crate::services::chart::rules::{change_chart_data, converted_values, has_chart};
 use crate::services::localization::GemLocalizedText;
 
 pub fn portfolio_asset(data: &AssetData) -> PortfolioAsset {
@@ -18,6 +22,34 @@ pub fn portfolio_asset(data: &AssetData) -> PortfolioAsset {
         asset_id: data.asset.id.clone(),
         value: GemAssetBalance::from(data).total(),
     }
+}
+
+pub fn portfolio_asset_rows(assets: &[AssetData], currency: &Currency) -> Vec<GemPortfolioAsset> {
+    let mut values = assets
+        .iter()
+        .filter_map(|data| {
+            let amount = GemAssetBalance::from(data).total();
+            let value = CryptoFiatConverter::to_fiat_as_f64(&amount, data.asset.decimals, data.price.as_ref()?.price).ok()?;
+            (value.is_finite() && value > 0.0).then_some((data, amount, value))
+        })
+        .collect::<Vec<_>>();
+    values.sort_by(|(_, _, a), (_, _, b)| b.total_cmp(a));
+    let total = values.iter().map(|(_, _, value)| value).sum::<f64>();
+    values
+        .into_iter()
+        .map(|(data, amount, value)| GemPortfolioAsset {
+            asset_id: data.asset.id.clone(),
+            row: GemAssetItemRow {
+                subtitle: Some(GemRowText::neutral(balance_text(&amount, &data.asset).text)),
+                trailing: GemAssetItemTrailing::Value {
+                    value: GemRowText::number(GemFormattedNumber::currency(value, currency.clone(), GemCurrencyStyle::Short)),
+                    extra: Some(GemRowText::neutral_number(GemFormattedNumber::percentage(value / total * 100.0, GemPercentageStyle::Unsigned))),
+                },
+                ..asset_row(&data.asset, wallet_asset_row_style())
+            },
+            is_selected: false,
+        })
+        .collect()
 }
 
 pub fn converted_portfolio(portfolio: PortfolioAssets, rate: f64) -> GemPortfolioValues {
@@ -103,6 +135,7 @@ pub fn wallet_portfolio_data(values: GemPortfolioValues) -> PortfolioData {
     ]
     .into_iter()
     .flatten()
+    .filter(|_| has_chart(&values.values))
     .collect();
 
     PortfolioData {
@@ -180,7 +213,8 @@ fn timeframe_data(portfolio: &PerpetualPortfolio, period: ChartPeriod) -> Option
 
 #[cfg(test)]
 mod tests {
-    use primitives::{Asset, Balance, ChartDateValue, ChartValue, DateTime, PerpetualAccountSummary};
+    use num_bigint::BigUint;
+    use primitives::{Asset, Balance, Chain, ChartDateValue, ChartValue, DateTime, PerpetualAccountSummary, Price, PriceProvider};
 
     use super::*;
 
@@ -241,6 +275,46 @@ mod tests {
     }
 
     #[test]
+    fn test_portfolio_asset_rows_split_the_value_by_asset() {
+        let data = |asset: Asset, amount: u64, price: Option<f64>| AssetData {
+            price: price.map(|price| Price::new(price, 0.0, DateTime::now(), PriceProvider::Coingecko)),
+            ..AssetData::mock(asset, Balance::coin_balance(BigUint::from(amount)))
+        };
+        let assets = [
+            data(Asset::mock_btc(), 100_000_000, Some(25.0)),
+            data(Asset::mock_eth(), 1_000_000_000_000_000_000, Some(75.0)),
+            data(Asset::mock_ethereum_usdc(), 0, Some(1.0)),
+            data(Asset::from_chain(Chain::Solana), 1_000_000_000, None),
+        ];
+
+        let rows = portfolio_asset_rows(&assets, &Currency::EUR);
+
+        assert_eq!(
+            rows.iter().map(|asset| asset.asset_id.chain).collect::<Vec<_>>(),
+            vec![Chain::Ethereum, Chain::Bitcoin],
+            "the largest comes first, without empty or unpriced assets"
+        );
+        let shares = rows
+            .iter()
+            .map(|asset| match &asset.row.trailing {
+                GemAssetItemTrailing::Value {
+                    value: GemRowText {
+                        text: GemLocalizedText::Number { number: value },
+                        ..
+                    },
+                    extra: Some(GemRowText {
+                        text: GemLocalizedText::Number { number: share },
+                        ..
+                    }),
+                } => (value.value, share.value),
+                trailing => panic!("{trailing:?}"),
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(shares, vec![(75.0, 75.0), (25.0, 25.0)]);
+        assert_eq!(portfolio_asset_rows(&[], &Currency::EUR), vec![]);
+    }
+
+    #[test]
     fn test_portfolio_chart_data_picks_the_chart_the_screen_asked_for() {
         let data = PortfolioData {
             charts: vec![
@@ -298,6 +372,23 @@ mod tests {
         assert_eq!(high.value, 8.0);
         assert_eq!(high.percentage, 10.0);
         assert!(converted.all_time_low.is_none());
+    }
+
+    #[test]
+    fn test_wallet_portfolio_data_has_statistics_only_with_a_chart() {
+        let statistics = |values: Vec<ChartDateValue>| {
+            wallet_portfolio_data(GemPortfolioValues {
+                values,
+                pnl_values: vec![],
+                all_time_high: Some(ChartValuePercentage::mock()),
+                all_time_low: Some(ChartValuePercentage::mock()),
+            })
+            .statistics
+            .len()
+        };
+
+        assert_eq!(statistics(vec![ChartDateValue::mock(0, 1.0), ChartDateValue::mock(1, 2.0)]), 2);
+        assert_eq!(statistics(vec![ChartDateValue::mock(0, 1.0)]), 0);
     }
 
     #[test]

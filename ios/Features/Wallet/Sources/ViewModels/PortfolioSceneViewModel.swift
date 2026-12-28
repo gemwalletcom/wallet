@@ -3,6 +3,7 @@
 import Foundation
 import enum Gemstone.GemChartPhase
 import enum Gemstone.GemListRow
+import struct Gemstone.GemPortfolioAsset
 import protocol Gemstone.GemPortfolioServiceProtocol
 import struct Gemstone.GemPortfolioSession
 import struct Gemstone.GemPortfolioViewState
@@ -80,6 +81,18 @@ public final class PortfolioSceneViewModel: ChartListViewable {
     var statisticsTitle: String {
         Localized.Common.info
     }
+
+    var assets: [GemPortfolioAsset] {
+        state.assets
+    }
+
+    var assetsTitle: String {
+        Localized.Assets.title
+    }
+
+    var selectedAsset: GemPortfolioAsset? {
+        assets.first(where: \.isSelected)
+    }
 }
 
 // MARK: - Business Logic
@@ -103,6 +116,12 @@ extension PortfolioSceneViewModel {
 }
 
 // MARK: - Actions
+
+extension PortfolioSceneViewModel {
+    func onSelectAsset(_ asset: GemPortfolioAsset) {
+        update(session.onSelectAsset(assetId: asset.assetId))
+    }
+}
 
 public extension PortfolioSceneViewModel {
     func onZoom(_ magnification: Double, anchor: Double) {

@@ -14,16 +14,19 @@ public enum ListAssetItemAction {
 
 public struct ListAssetItemView: View {
     private let row: GemAssetItemRow
+    private let isSelected: Bool
     private let isPrivacyEnabled: Binding<Bool>
     private let action: ((ListAssetItemAction) -> Void)?
     @State private var toggleValue: Bool
 
     public init(
         row: GemAssetItemRow,
+        isSelected: Bool = false,
         isPrivacyEnabled: Binding<Bool> = .constant(false),
         action: ((ListAssetItemAction) -> Void)? = nil,
     ) {
         self.row = row
+        self.isSelected = isSelected
         self.isPrivacyEnabled = row.masksBalance ? isPrivacyEnabled : .constant(false)
         self.action = action
         _toggleValue = State(wrappedValue: row.isToggleOn)
@@ -31,7 +34,7 @@ public struct ListAssetItemView: View {
 
     public var body: some View {
         ListItemFlexibleView(
-            left: { AssetImageView(assetImage: AssetImage(icon: row.icon)) },
+            left: { AssetImageView(assetImage: assetImage) },
             primary: { primaryContent },
             secondary: { secondaryContent },
         )
@@ -44,6 +47,11 @@ public struct ListAssetItemView: View {
 // MARK: - Components
 
 extension ListAssetItemView {
+    private var assetImage: AssetImage {
+        let image = AssetImage(icon: row.icon)
+        return isSelected ? image.with(chainPlaceholder: Images.Wallets.selected) : image
+    }
+
     private var primaryContent: some View {
         VStack(alignment: .leading, spacing: .tiny) {
             HStack(spacing: .tiny) {

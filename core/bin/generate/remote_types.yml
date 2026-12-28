@@ -322,6 +322,7 @@ mocks:
   - GemPerpetualPositionAction
   - GemPerpetualTransferData
   - GemPickerOption
+  - GemPortfolioAsset
   - GemPrecision
   - GemProviderKind
   - GemProviderRow

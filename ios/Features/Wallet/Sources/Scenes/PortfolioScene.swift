@@ -25,8 +25,21 @@ public struct PortfolioScene: View {
                         Text(model.statisticsTitle)
                     }
                 }
+                if model.assets.isNotEmpty {
+                    Section {
+                        ForEach(model.assets, id: \.assetId) { asset in
+                            Button(action: { model.onSelectAsset(asset) }) {
+                                ListAssetItemView(row: asset.row, isSelected: asset.isSelected)
+                            }
+                            .tint(Colors.black)
+                        }
+                    } header: {
+                        Text(model.assetsTitle)
+                    }
+                }
             }
             .task(id: model.selectedType) { await model.loadIfNeeded() }
+            .task(id: model.selectedAsset?.assetId) { await model.loadIfNeeded() }
             .navigationTitle(model.navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbarDismissItem()

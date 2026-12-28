@@ -302,8 +302,12 @@ fn render_points(zoom: GemChartZoom) -> usize {
     RENDER_POINTS << zoom.scale.log2().floor() as usize
 }
 
+pub fn has_chart(values: &[ChartDateValue]) -> bool {
+    values.len() >= MIN_CHART_POINTS && values.iter().all(|value| value.value.is_finite())
+}
+
 fn chart_data(values: Vec<ChartDateValue>, value_type: GemChartValueType, base: f64, shows_secondary_value: bool, period: ChartPeriod, currency: Currency) -> Option<GemChartData> {
-    if values.len() < MIN_CHART_POINTS || values.iter().any(|value| !value.value.is_finite()) {
+    if !has_chart(&values) {
         return None;
     }
     Some(GemChartData {

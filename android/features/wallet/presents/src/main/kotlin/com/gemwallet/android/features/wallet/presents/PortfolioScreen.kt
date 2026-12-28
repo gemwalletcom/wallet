@@ -1,5 +1,6 @@
 package com.gemwallet.android.features.wallet.presents
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +29,7 @@ import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.RefreshOnTimer
 import com.gemwallet.android.ui.components.TabsBar
 import com.gemwallet.android.ui.components.chart.ChartSection
+import com.gemwallet.android.ui.components.list_item.AssetListItem
 import com.gemwallet.android.ui.components.list_item.GemListRowView
 import com.gemwallet.android.ui.components.list_item.SubheaderItem
 import com.gemwallet.android.ui.components.list_item.property.itemsPositioned
@@ -46,6 +48,7 @@ fun PortfolioScreen(onCancel: () -> Unit, viewModel: PortfolioViewModel = hiltVi
     RefreshOnTimer(refreshIntervalMillis, viewModel::refresh)
 
     val statistics by viewModel.statistics.collectAsStateWithLifecycle()
+    val assets by viewModel.assets.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val selectedType by viewModel.selectedType.collectAsStateWithLifecycle()
     val showSegmentedControl by viewModel.showSegmentedControl.collectAsStateWithLifecycle()
@@ -74,6 +77,17 @@ fun PortfolioScreen(onCancel: () -> Unit, viewModel: PortfolioViewModel = hiltVi
                     if (statistics.isNotEmpty()) {
                         item { SubheaderItem(R.string.common_info) }
                         itemsPositioned(statistics) { position, row -> GemListRowView(row = row, listPosition = position) }
+                    }
+                }
+                if (assets.isNotEmpty()) {
+                    item { SubheaderItem(R.string.assets_title) }
+                    itemsPositioned(assets) { position, asset ->
+                        AssetListItem(
+                            row = asset.row,
+                            listPosition = position,
+                            modifier = Modifier.clickable { viewModel.onSelectAsset(asset) },
+                            isSelected = asset.isSelected,
+                        )
                     }
                 }
             }
