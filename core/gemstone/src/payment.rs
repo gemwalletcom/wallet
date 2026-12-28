@@ -124,8 +124,7 @@ impl GemPaymentService {
     }
 
     async fn prepare_link(&self, link: PaymentLink, wallet: Wallet) -> Result<GemPaymentTarget, PaymentError> {
-        let addresses = wallet.accounts.iter().map(|account| ChainAddress::new(account.chain, account.address.clone())).collect();
-        Ok(match self.load(link, addresses).await? {
+        Ok(match self.load(link, wallet_addresses(&wallet)).await? {
             GemPaymentLoad::Sign { transfer } => {
                 self.balance.add_missing_balances(wallet.id, vec![transfer.input_type.balance_asset().id]).await?;
                 GemPaymentTarget::Confirm { transfer }
@@ -134,8 +133,14 @@ impl GemPaymentService {
         })
     }
 
-    pub(crate) async fn select_asset(&self, link: &PaymentLink, addresses: Vec<ChainAddress>, asset_id: AssetId) -> Result<GemPaymentLoad, PaymentError> {
-        self.payment_load(self.payments.select_asset(link, &addresses, asset_id).await?).await
+    pub(crate) async fn select_asset(&self, link: &PaymentLink, wallet: &Wallet, asset_id: AssetId) -> Result<GemTransferData, PaymentError> {
+        match self.payment_load(self.payments.select_asset(link, &wallet_addresses(wallet), asset_id).await?).await? {
+            GemPaymentLoad::Sign { transfer } => Ok(transfer),
+            GemPaymentLoad::Verify { invoice, asset_id, url } => {
+                let asset = self.assets.ensure_token_asset(asset_id).await?;
+                quote_transfer_data(invoice, asset, PaymentVerification { url })
+            }
+        }
     }
 
     pub(crate) async fn transaction_update(&self, hash: &str, link: &PaymentLink) -> Result<TransactionUpdate, PaymentError> {
@@ -153,11 +158,6 @@ impl GemPaymentService {
         self.payments.confirm(&invoice.link, &quote.id, action_results).await
     }
 
-    pub(crate) async fn quote_transfer_data(&self, invoice: PaymentInvoice, asset_id: AssetId, verification: PaymentVerification) -> Result<GemTransferData, PaymentError> {
-        let asset = self.assets.ensure_token_asset(asset_id).await?;
-        quote_transfer_data(invoice, asset, verification)
-    }
-
     async fn payment_load(&self, load: PaymentLoad) -> Result<GemPaymentLoad, PaymentError> {
         match load {
             PaymentLoad::Sign { transaction } => {
@@ -169,6 +169,10 @@ impl GemPaymentService {
             PaymentLoad::Verify { invoice, asset_id, url } => Ok(GemPaymentLoad::Verify { invoice, asset_id, url }),
         }
     }
+}
+
+fn wallet_addresses(wallet: &Wallet) -> Vec<ChainAddress> {
+    wallet.accounts.iter().map(|account| ChainAddress::new(account.chain, account.address.clone())).collect()
 }
 
 fn quote_transfer_data(invoice: PaymentInvoice, asset: Asset, verification: PaymentVerification) -> Result<GemTransferData, PaymentError> {

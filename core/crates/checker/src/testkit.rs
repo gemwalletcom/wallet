@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -75,10 +75,10 @@ impl Check {
 
     pub fn mock_with_steps(steps: &[Value]) -> Self {
         Self {
-            category: "Services".to_string(),
             group: "Example".to_string(),
             name: "Order".to_string(),
             urgency: Urgency::High,
+            labels: BTreeMap::from([("chain".to_string(), "ethereum".to_string())]),
             details: "GET https://example.com".to_string(),
             interval: Duration::from_secs(60),
             recheck: Duration::from_secs(10),

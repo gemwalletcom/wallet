@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use num_bigint::BigInt;
-use primitives::{RecentActivityType, TransactionFee, TransactionInputType, TransactionLoadMetadata, TransactionType, WalletId};
+use primitives::{Asset, PaymentInvoice, RecentActivityType, TransactionFee, TransactionInputType, TransactionLoadMetadata, TransactionType, TransferDataExtra, WalletId};
 
 use super::{GemPendingTransactionInput, GemRecentActivity, GemRecentActivityScope, GemRecentActivityService, GemRecentActivityStore, GemRecipient, GemTransferData};
 use crate::services::error::GemServiceError;
@@ -22,6 +22,14 @@ impl GemTransferData {
             value: BigInt::from(10),
             use_max_amount: false,
         }
+    }
+
+    pub fn mock_payment(asset: Asset, invoice: PaymentInvoice) -> Self {
+        Self::mock(TransactionInputType::Payment {
+            asset,
+            invoice,
+            extra: TransferDataExtra::mock(),
+        })
     }
 }
 

@@ -53,9 +53,11 @@ impl QuoteData {
         Self {
             from_token: TokenInfo {
                 token_contract_address: from_token.to_string(),
+                is_honey_pot: false,
             },
             to_token: TokenInfo {
                 token_contract_address: to_token.to_string(),
+                is_honey_pot: false,
             },
             to_token_amount: "200".to_string(),
         }

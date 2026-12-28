@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use futures::StreamExt;
 use gem_tracing::error_with_fields;
@@ -10,8 +11,9 @@ use tokio::time::{Instant, sleep, timeout_at};
 
 use crate::check::{Attempt, Check, CheckRun, CheckState, Failure, FailureReason, StepRun};
 use crate::client::CheckClient;
+use crate::history::{self, Histories, History};
 use crate::loader::{CheckerConfig, LogConfig};
-use crate::record::{History, Values};
+use crate::record::Values;
 use crate::step::Step;
 use crate::variables::Variables;
 
@@ -36,30 +38,43 @@ impl Checker {
             limit: Semaphore::new(config.concurrency),
             log: config.log,
         });
+        let path = &config.history.path;
+        let mut loaded = history::load(path).unwrap_or_else(|error| {
+            error_with_fields!("history not loaded", &error);
+            Histories::new()
+        });
         let mut checks = JoinSet::new();
         for check in config.checks {
-            checks.spawn(checker.clone().repeat(check, shutdown.clone()));
+            let history = loaded.remove(&check.id()).unwrap_or_default();
+            checks.spawn(checker.clone().repeat(check, history, shutdown.clone()));
         }
+        let mut histories = Histories::new();
         while let Some(result) = checks.join_next().await {
-            if let Err(error) = result {
-                error_with_fields!("check stopped", &error);
+            match result {
+                Ok((id, history)) => {
+                    histories.insert(id, history);
+                }
+                Err(error) => error_with_fields!("check stopped", &error),
             }
+        }
+        if let Err(error) = history::save(path, &histories) {
+            error_with_fields!("history not saved", &error);
         }
         Ok(())
     }
 
-    async fn repeat(self: Arc<Self>, check: Check, mut shutdown: ShutdownReceiver) {
-        let mut history = History::default();
+    async fn repeat(self: Arc<Self>, check: Check, mut history: History, mut shutdown: ShutdownReceiver) -> (String, History) {
         loop {
             let run = tokio::select! {
                 run = self.run_check(&check, &mut history) => run,
-                _ = shutdown.changed() => return,
+                _ = shutdown.changed() => break,
             };
             self.reporter.report(&check, &run);
             if sleep_or_shutdown(check.interval_after(run.state()), &shutdown).await {
-                return;
+                break;
             }
         }
+        (check.id(), history)
     }
 
     async fn run_check(&self, check: &Check, history: &mut History) -> CheckRun {
@@ -79,18 +94,21 @@ impl Checker {
         let mut steps = Vec::new();
         for step in &check.steps {
             let started = Instant::now();
-            let result = self.run_step(step, &mut saved, history, started).await;
+            let result = self.run_step(step, &mut saved, started).await;
             let latency = started.elapsed();
-            let is_failed = result.is_err();
             let (values, failure) = match result {
-                Ok(values) => (values, None),
-                Err(failure) => (Values::new(), Some(self.report_failure(step, failure))),
+                Ok(values) => {
+                    let failure = history.check(&step.record, &values, SystemTime::now()).err();
+                    (values, failure)
+                }
+                Err(failure) => (Values::new(), Some(failure)),
             };
+            let is_failed = failure.is_some();
             steps.push(StepRun {
                 name: step.name.clone(),
                 latency,
                 values,
-                failure,
+                failure: failure.map(|failure| self.report_failure(step, failure)),
             });
             if is_failed {
                 break;
@@ -112,7 +130,7 @@ impl Checker {
         text.chars().take(self.log.length).collect()
     }
 
-    async fn run_step(&self, step: &Step, saved: &mut Variables, history: &mut History, started: Instant) -> Result<Values, Failure> {
+    async fn run_step(&self, step: &Step, saved: &mut Variables, started: Instant) -> Result<Values, Failure> {
         let request = step.request(saved, &self.private_key).map_err(|error| Failure::new(FailureReason::Request, error.to_string()))?;
         let mut responses = self.client.send(request);
         let mut failure = None;
@@ -120,7 +138,6 @@ impl Checker {
             match timeout_at(started + step.timeout, responses.next()).await {
                 Ok(Some(response)) => match step.accept(&response?, started.elapsed()) {
                     Ok(accepted) => {
-                        history.check(&step.record, &accepted.values)?;
                         saved.extend(accepted.saved);
                         return Ok(accepted.values);
                     }
@@ -135,12 +152,17 @@ impl Checker {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use gem_auth::DeviceSignature;
     use gem_client::ClientError;
+    use primitives::testkit::temp_dir::TempDir;
     use serde_json::{Value, json};
+    use tokio::sync::watch;
 
     use super::*;
-    use crate::testkit::{MockCheckClient, mock_response};
+    use crate::loader::HistoryConfig;
+    use crate::testkit::{MockCheckClient, MockCheckReporter, mock_response};
 
     #[tokio::test]
     async fn test_run_check_passes_saved_values_to_the_next_step() {
@@ -190,6 +212,45 @@ mod tests {
             assert_eq!((run.state(), run.attempts.len()), (state, attempts));
             assert!(client.requests.lock().unwrap().iter().all(|request| request.url().path() == "/status"));
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn test_run_check_keeps_the_value_of_a_stale_run() {
+        let check = Check::mock_with_steps(&[json!({ "url": "https://example.com/block", "record": { "block": { "path": "/block", "must": { "increase": "5m" } } } })]);
+        let client = MockCheckClient::new(vec![vec![Ok(mock_response(200, &json!({ "block": 99 })))]; 2]);
+        let mut history = History::mock("block", 100.0, SystemTime::now() - Duration::from_secs(301));
+
+        let run = Checker::mock(Arc::new(client)).run_check(&check, &mut history).await;
+
+        assert_eq!(run.attempts[1].failure().unwrap().1.reason, FailureReason::Stale);
+        assert_eq!(run.values().collect::<Vec<_>>(), [(&"block".to_string(), &99.0)]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn test_run_remembers_values_for_the_next_start() {
+        let directory = TempDir::new().unwrap();
+        let path = directory.path().join("history.json");
+        let step = json!({ "url": "https://example.com/block", "record": { "block": { "path": "/block", "must": { "increase": "5m" } } } });
+        let at = SystemTime::now() - Duration::from_secs(60);
+        let histories = Histories::from([("Example / Order".to_string(), History::mock("block", 100.0, at))]);
+        history::save(&path, &histories).unwrap();
+
+        let config = CheckerConfig {
+            concurrency: 1,
+            log: LogConfig { length: 100 },
+            history: HistoryConfig { path: path.clone() },
+            checks: vec![Check::mock_with_steps(&[step])],
+        };
+        let client = Arc::new(MockCheckClient::new([vec![Ok(mock_response(200, &json!({ "block": 100 })))]]));
+        let (stop, shutdown) = watch::channel(false);
+        let (result, _) = tokio::join!(Checker::run(config, "01", client.clone(), Arc::new(MockCheckReporter), shutdown), async {
+            sleep(Duration::from_secs(1)).await;
+            stop.send(true).unwrap();
+        });
+
+        result.unwrap();
+        assert_eq!(client.requests.lock().unwrap().len(), 1);
+        assert_eq!(history::load(&path).unwrap(), histories);
     }
 
     #[tokio::test(start_paused = true)]

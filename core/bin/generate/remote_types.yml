@@ -273,15 +273,12 @@ mocks:
   - GemChart
   - GemChartBounds
   - GemChartData
-  - GemConfirmFee
+  - GemConfirmButton
   - GemConfirmFeeRow
   - GemConfirmFeeSelection
   - GemConfirmHeader
-  - GemConfirmLoad
-  - GemConfirmMetadata
-  - GemConfirmScreen
-  - GemConfirmSimulation
-  - GemConfirmSimulationState
+  - GemConfirmSnapshot
+  - GemConfirmViewState
   - GemConnectionRow
   - GemContactAddressSession
   - GemContactScannedAddress
@@ -344,7 +341,6 @@ mocks:
   - GemTransactionFeeRow
   - GemTransactionHeader
   - GemTransactionStatus
-  - GemTransferAmountResult
   - GemTransferData
   - GemValidatorRow
   - GemValueHeader
@@ -423,7 +419,6 @@ mocks:
   - TransactionListItem
   - TransactionsFilter
   - TransactionSwapMetadata
-  - TransferAmount
   - TransferDataExtra
   - Wallet
   - WalletListItem

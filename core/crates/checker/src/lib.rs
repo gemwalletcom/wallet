@@ -1,6 +1,7 @@
 mod check;
 mod client;
 mod expectation;
+mod history;
 mod loader;
 mod record;
 mod runner;

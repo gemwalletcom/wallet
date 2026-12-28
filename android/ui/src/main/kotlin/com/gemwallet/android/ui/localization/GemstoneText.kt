@@ -7,7 +7,6 @@ import androidx.compose.ui.res.stringResource
 import com.gemwallet.android.domains.duration.formatDuration
 import com.gemwallet.android.ext.asset
 import com.gemwallet.android.ext.boldMarkdown
-import com.gemwallet.android.ext.errorTextOrNull
 import com.gemwallet.android.ext.networkName
 import com.gemwallet.android.ext.requireChain
 import com.gemwallet.android.ext.toPrimitives
@@ -52,7 +51,6 @@ import uniffi.gemstone.GemCollectibleAction
 import uniffi.gemstone.GemConfirmButtonKind
 import uniffi.gemstone.GemConfirmDestination
 import uniffi.gemstone.GemConfirmErrorDisplay
-import uniffi.gemstone.GemConfirmException
 import uniffi.gemstone.GemConfirmTitle
 import uniffi.gemstone.GemConnectionPermission
 import uniffi.gemstone.GemCustomFeeCheck
@@ -1496,10 +1494,6 @@ fun FeeUnitType.suffix(assetSymbol: String): String = when (this) {
     FeeUnitType.Gwei -> stringResource(R.string.fee_rate_gwei)
     FeeUnitType.Native -> assetSymbol
 }
-
-fun Throwable.broadcastLabel(context: Context): String = (this as? GemConfirmException)?.display()?.text(context)
-    ?: errorTextOrNull()?.text(context)
-    ?: "${context.getString(R.string.errors_transfer_error)}: ${message ?: toString()}"
 
 @StringRes
 fun GemSecurityReminderItem.subtitleRes(): Int = when (this) {

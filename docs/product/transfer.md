@@ -18,6 +18,27 @@ flowchart LR
 5. The user confirms with the device's authentication; the transaction is sent and the app returns to where Send started.
 6. The transaction appears at once as Pending in Activity and on the asset, and its balance updates when the network confirms it.
 
+Confirm is always in one of these states, for a send and for everything else confirmed on this screen:
+
+```mermaid
+stateDiagram-v2
+    state "Load failed" as Failed
+    state "Ready to confirm" as Ready
+    state "Prompt open" as Prompt
+    [*] --> Loading: Confirm opens
+    Loading --> Ready: loaded
+    Loading --> Failed: could not load
+    Failed --> Loading: Try Again or pulled down
+    Ready --> Loading: refreshed, or a new fee or asset
+    Ready --> Prompt: Confirm tapped on a protected wallet
+    Ready --> Sending: Confirm tapped on any other wallet
+    Prompt --> Sending: owner confirmed
+    Prompt --> Ready: cancelled or phone locked
+    Sending --> Ready: send failed
+    Sending --> Sent: accepted, even in part
+    Sent --> [*]
+```
+
 | When | Expected | Why |
 |---|---|---|
 | A typed name is registered for the network | it resolves to that address while typing | |
@@ -40,13 +61,17 @@ flowchart LR
 | An Aptos address sends for the first time, so the network has no account for it yet, as after an exchange withdrawal | the send signs the higher gas limit the network asks of a first transaction, but the Network Fee shown and charged is the gas the transaction uses, so Max leaves nothing behind; when the balance can't cover that gas limit, the Network Fee shows all of it and the send stops at Insufficient Balance | the network refuses a first transaction whose gas limit can't pay for creating the account, and charges only the gas used |
 | A Bitcoin-family amount, or what Max would send, is under the dust limit | the dust explanation | the network rejects such a small output |
 | Confirm stays open | it loads again every `1 minute`, or when the loaded transaction expires if that comes sooner: about every `30 seconds` on Solana | the network rejects an expired transaction |
+| The user pulls Confirm down | it loads again at once, even when the minute is not up, the last load failed, or a payment waits for verification | the timer leaves a failed load and a waiting verification alone, but a pull is the user asking for a new answer, such as after verifying elsewhere |
 | Confirm loads with a problem the user can act on: not enough balance or network fee, dust, a required memo, a risky transaction | its explanation opens by itself, once per problem; a refresh leaves it as the user left it, and Retry or a different problem opens it again | the user sees what to do before looking for it |
 | Any other load error | it stays in the error row | |
 | The simulation cannot answer | sending is not blocked | |
 | The simulation finds a risk | the risk shows before the user confirms | |
 | Confirm shows the amount sent | up to eight decimals, cut rather than rounded up, so `12.345678 USDC` reads in full and an ETH amount stops at the eighth; a smaller amount keeps its first four digits | two decimals hid part of a six-decimal stablecoin payment; eighteen ETH decimals would not fit, and what they hide is worth a fraction of a cent |
-| The simulation predicts balance changes | every digit of each amount, never rounded | what the user approves is exactly what moves |
+| The simulation predicts balance changes | each amount reads like the amount sent: up to eight decimals, cut rather than rounded up | eighteen decimals do not fit the row, and a number cut in the middle cannot be read |
 | Confirm is sending | the Network Fee and payment asset rows keep their arrow but do not open until the send ends; the payment asset row also waits while Confirm loads | a new fee or asset would reload Confirm and offer it again while the first transaction is still being sent; the rows keep their look so nothing flickers |
+| A payment link offers several coins and the user picks one on another network | the Network Fee goes back to its default; a coin on the same network keeps the fee the user set | a fee set for Ethereum is many times too high on a cheaper network |
+| The user taps Confirm on a protected wallet | Face ID, Touch ID or the device passcode is asked once, after the tap fixes the shown amount and Network Fee and before any key is read | the user approves exactly what the screen shows, and a refresh can't change it under the prompt |
+| The user leaves Confirm while it is sending | a dapp's request can't be closed until the send ends; any other send still runs to its end: an accepted transaction is recorded in activity, and a payment that only needs a signature is reported to the merchant; the screen the user went to stays open | stopping halfway could leave a transaction on the network with no activity row, and the user would send it again |
 | The user cancels Face ID, Touch ID or the passcode after Confirm, or the phone locks while it is asked | Confirm stays open with no error, and a tap asks again | nothing was signed, and the system already shows a failed attempt |
 | Sending fails after Confirm | an error alert; the fee and amounts stay and the button stays Confirm, so a tap sends again | Try Again is only for a failed load |
 | A send of several transactions fails after the network accepted one of them | an error alert; Confirm stays disabled, the Network Fee and payment asset rows stay closed, and the accepted transactions show in activity | sending again would repeat the accepted ones; a new Confirm sends only what is still missing |

@@ -6,11 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.gemwallet.android.application.session.cases.GetSession
 import com.gemwallet.android.domains.confirm.pack
 import com.gemwallet.android.testkit.MainDispatcherRule
+import com.gemwallet.android.testkit.mockGemTransferData
 import com.gemwallet.android.testkit.mockSession
-import com.gemwallet.android.testkit.mockWallet
 import com.gemwallet.android.ui.models.ToastPresenter
 import com.gemwallet.android.ui.models.navigation.RouteArgument
-import com.wallet.core.primitives.Account
+import com.wallet.core.primitives.Wallet
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.cancelAndJoin
@@ -19,20 +19,23 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.runner.Description
-import uniffi.gemstone.GemConfirmTransferService
+import uniffi.gemstone.GemConfirmTransferServiceInterface
 import uniffi.gemstone.GemTransferData
 
-class ConfirmTransferRule(dispatcher: TestDispatcher, private val account: Account) : MainDispatcherRule(dispatcher) {
+class ConfirmTransferRule(dispatcher: TestDispatcher, private val wallet: Wallet) : MainDispatcherRule(dispatcher) {
 
-    val confirmService = mockk<GemConfirmTransferService>(relaxed = true)
+    val confirmation = ScriptedConfirmation()
+    val confirmService = mockk<GemConfirmTransferServiceInterface> {
+        every { confirmation(any(), any(), any(), any()) } returns confirmation
+    }
     val toastPresenter = ToastPresenter()
     private var model: ConfirmTransferViewModel? = null
 
-    fun viewModel(transfer: GemTransferData) = viewModel(SavedStateHandle(mapOf(RouteArgument.Params.key to requireNotNull(transfer.pack()))))
+    fun viewModel(transfer: GemTransferData = mockGemTransferData()) = viewModel(SavedStateHandle(mapOf(RouteArgument.Params.key to requireNotNull(transfer.pack()))))
 
     fun viewModel(handle: SavedStateHandle) = ConfirmTransferViewModel(
         getSession = mockk<GetSession> {
-            every { this@mockk() } returns MutableStateFlow(mockSession(wallet = mockWallet(accounts = listOf(account))))
+            every { this@mockk() } returns MutableStateFlow(mockSession(wallet = wallet))
         },
         confirmService = confirmService,
         savedStateHandle = handle,
@@ -43,7 +46,10 @@ class ConfirmTransferRule(dispatcher: TestDispatcher, private val account: Accou
             every { getString(any()) } answers { "${firstArg<Int>()}" }
             every { getString(any(), *anyVararg()) } answers { "${firstArg<Int>()}" }
         },
-    ).also { model = it }
+    ).also {
+        model = it
+        dispatcher.scheduler.advanceUntilIdle()
+    }
 
     override fun finished(description: Description) {
         runTest(dispatcher) { model?.viewModelScope?.coroutineContext?.job?.cancelAndJoin() }

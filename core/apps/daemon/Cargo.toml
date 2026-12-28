@@ -24,6 +24,7 @@ config_keys = { path = "../../crates/config_keys" }
 primitives = { path = "../../crates/primitives" }
 push_notification = { path = "../../crates/push_notification" }
 job_runner = { path = "../../crates/job_runner" }
+number_formatter = { path = "../../crates/number_formatter" }
 services = { path = "../../crates/services" }
 streamer = { path = "../../crates/streamer" }
 chain_providers = { path = "../../crates/chain_providers" }

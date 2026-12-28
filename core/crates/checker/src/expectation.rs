@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt::{self, Display, Formatter};
 use std::time::Duration;
 
+use primitives::hex::parse_u64_from_hex_or_decimal;
 use serde::de::Error;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -70,7 +71,7 @@ impl Expectations {
         for (path, rule) in &self.body {
             let value = find(body, path)?;
             if let Some(problem) = rule.problem(value) {
-                return Err(Failure::new(FailureReason::Body, format!("{} {problem}", label(path))));
+                return Err(mismatch(path, problem));
             }
         }
         match self.latency {
@@ -81,12 +82,16 @@ impl Expectations {
 }
 
 pub(crate) fn find<'a>(body: &'a Value, path: &str) -> Result<&'a Value, Failure> {
-    body.pointer(path).filter(|value| !value.is_null()).ok_or_else(|| Failure::new(FailureReason::Body, format!("{} is missing", label(path))))
+    body.pointer(path).filter(|value| !value.is_null()).ok_or_else(|| mismatch(path, "is missing"))
 }
 
 pub(crate) fn find_number(body: &Value, path: &str) -> Result<f64, Failure> {
     let value = find(body, path)?;
-    number(value).ok_or_else(|| Failure::new(FailureReason::Body, format!("{} is {value}, expected a number", label(path))))
+    number(value).ok_or_else(|| mismatch(path, format!("is {value}, expected a number")))
+}
+
+fn mismatch(path: &str, problem: impl Display) -> Failure {
+    Failure::new(FailureReason::Body, format!("{} {problem}", label(path)))
 }
 
 fn label(path: &str) -> &str {
@@ -162,10 +167,7 @@ impl Display for Range {
 fn number(value: &Value) -> Option<f64> {
     match value {
         Value::Number(number) => number.as_f64(),
-        Value::String(text) => match text.strip_prefix("0x") {
-            Some(digits) => u64::from_str_radix(digits, 16).ok().map(|number| number as f64),
-            None => text.parse().ok(),
-        },
+        Value::String(text) => text.parse().ok().or_else(|| parse_u64_from_hex_or_decimal(text).ok().map(|number| number as f64)),
         _ => None,
     }
 }

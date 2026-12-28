@@ -18,6 +18,7 @@ gem_client = { path = "../gem_client" }
 gem_reqwest = { path = "../gem_reqwest" }
 gem_tracing = { path = "../gem_tracing" }
 job_runner = { path = "../job_runner" }
+number_formatter = { path = "../number_formatter" }
 primitives = { path = "../primitives" }
 serde_serializers = { path = "../serde_serializers" }
 settings = { path = "../settings" }

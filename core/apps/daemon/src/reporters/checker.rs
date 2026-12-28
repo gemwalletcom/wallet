@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use checker::{Check, CheckReporter, CheckRun};
 use gem_tracing::{DurationMs, info_with_fields, warn_with_fields};
+use number_formatter::{ValueFormatter, ValueStyle};
 
 use crate::metrics::checker::CheckerMetrics;
 
@@ -22,7 +23,6 @@ impl CheckReporter for CheckerReporter {
         for (step, failure) in run.attempts.iter().filter_map(|attempt| attempt.failure()) {
             warn_with_fields!(
                 "check attempt failed",
-                category = check.category,
                 group = check.group,
                 check = check.name,
                 urgency = check.urgency.as_ref(),
@@ -34,16 +34,18 @@ impl CheckReporter for CheckerReporter {
                 response = failure.response,
             );
         }
+        let (error, response) = run.failure().map(|(_, failure)| (failure.message.as_str(), failure.response.as_str())).unwrap_or_default();
         info_with_fields!(
             "check completed",
-            category = check.category,
             group = check.group,
             check = check.name,
             urgency = check.urgency.as_ref(),
             state = state.as_ref(),
             attempts = run.attempts.len(),
-            values = run.values().map(|(name, value)| format!("{name}={value}")).collect::<Vec<_>>().join(", "),
+            values = run.values().map(|(name, value)| format!("{name} {}", ValueFormatter::format_f64(ValueStyle::Full, *value))).collect::<Vec<_>>().join(", "),
             duration = DurationMs(run.latency()),
+            error = error,
+            response = response,
         );
     }
 }

@@ -45,6 +45,23 @@ impl TransactionInputType {
         }
     }
 
+    pub fn get_payment_invoice(&self) -> Option<&PaymentInvoice> {
+        match self {
+            TransactionInputType::Payment { invoice, .. } => Some(invoice),
+            TransactionInputType::Transfer { .. }
+            | TransactionInputType::Deposit { .. }
+            | TransactionInputType::Withdrawal { .. }
+            | TransactionInputType::Swap { .. }
+            | TransactionInputType::Stake { .. }
+            | TransactionInputType::TokenApprove { .. }
+            | TransactionInputType::Generic { .. }
+            | TransactionInputType::TransferNft { .. }
+            | TransactionInputType::Account { .. }
+            | TransactionInputType::Perpetual { .. }
+            | TransactionInputType::Earn { .. } => None,
+        }
+    }
+
     pub fn get_swap_data(&self) -> Result<&SwapData, &'static str> {
         match self {
             TransactionInputType::Swap { swap_data, .. } => Ok(swap_data),
