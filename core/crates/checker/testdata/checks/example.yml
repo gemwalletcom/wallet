@@ -37,8 +37,9 @@ checks:
         url: https://example.com/status
         expect:
           body:
-            /markets: { includes: [{ name: ethereum, paused: false }] }
-        halted: [body]
+            /status: open
+        accept:
+          closed: { status: [503], body: { /message: { includes: closed } } }
       - name: Quote
         url: https://example.com/quotes?amount=100
         expect:

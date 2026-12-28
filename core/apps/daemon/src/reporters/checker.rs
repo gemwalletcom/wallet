@@ -20,7 +20,7 @@ impl CheckReporter for CheckerReporter {
     fn report(&self, check: &Check, run: &CheckRun) {
         self.metrics.record(check, run);
         let state = run.state();
-        for (step, failure) in run.attempts.iter().filter_map(|attempt| attempt.failure()).filter(|(_, failure)| !failure.is_halted) {
+        for (step, failure) in run.attempts.iter().filter_map(|attempt| attempt.failure()) {
             warn_with_fields!(
                 "check attempt failed",
                 group = check.group,
@@ -42,7 +42,13 @@ impl CheckReporter for CheckerReporter {
             urgency = check.urgency.as_ref(),
             state = state.as_ref(),
             attempts = run.attempts.len(),
-            values = run.values().map(|(name, value)| format!("{name} {}", ValueFormatter::format_f64(ValueStyle::Full, *value))).collect::<Vec<_>>().join(", "),
+            values = run
+                .answer()
+                .map(str::to_string)
+                .into_iter()
+                .chain(run.values().map(|(name, value)| format!("{name} {}", ValueFormatter::format_f64(ValueStyle::Full, *value))))
+                .collect::<Vec<_>>()
+                .join(", "),
             duration = DurationMs(run.latency()),
             error = error,
             response = response,

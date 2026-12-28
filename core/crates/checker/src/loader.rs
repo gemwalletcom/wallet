@@ -233,7 +233,7 @@ mod tests {
             config.checks[2].details,
             [
                 "Every 1h",
-                "Status: GET https://example.com/status\nExpects /markets with {\"name\":\"ethereum\",\"paused\":false}, latency at most 5s\nHalted on body",
+                "Status: GET https://example.com/status\nExpects /status \"open\", latency at most 5s\nAccepts closed with status [503], /message text with \"closed\"",
                 "Quote: GET https://example.com/quotes?amount=100\nExpects /errors [], /quotes a value, /quotes/0/fee at most 5, latency at most 5s",
                 "Accept: POST https://example.com/quotes/${id}/accept\n{\n  \"quote\": \"${quote}\"\n}\nExpects status [200, 201], latency at most 5s",
             ]
@@ -248,7 +248,7 @@ mod tests {
         for (fields, error) in [
             (
                 json!({ "timout": "5s" }),
-                "Example, Order: unknown field `timout`, expected one of `name`, `method`, `url`, `headers`, `body`, `sign`, `timeout`, `expect`, `halted`, `save`, `record`",
+                "Example, Order: unknown field `timout`, expected one of `name`, `method`, `url`, `headers`, `body`, `sign`, `timeout`, `expect`, `accept`, `save`, `record`",
             ),
             (json!({ "expect": { "body": { "/fee": { "maximum": 5 } } } }), "Example, Order: unknown field `maximum`, expected `min` or `max`"),
             (

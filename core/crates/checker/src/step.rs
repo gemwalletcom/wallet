@@ -13,7 +13,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 use serde_serializers::duration;
 
-use crate::check::{Failure, FailureReason};
+use crate::check::Failure;
 use crate::client::is_websocket;
 use crate::expectation::{Expectations, find};
 use crate::record::{Record, Values};
@@ -36,7 +36,7 @@ pub(crate) struct Step {
     #[serde(default)]
     expect: Expectations,
     #[serde(default)]
-    pub(crate) halted: Vec<FailureReason>,
+    accept: BTreeMap<String, Expectations>,
     #[serde(default)]
     pub(crate) save: BTreeMap<String, String>,
     #[serde(default)]
@@ -45,6 +45,7 @@ pub(crate) struct Step {
 
 #[derive(Debug, Default)]
 pub(crate) struct Accepted {
+    pub(crate) answer: Option<String>,
     pub(crate) saved: Variables,
     pub(crate) values: Values,
 }
@@ -74,11 +75,11 @@ impl Display for Step {
             write!(f, "\n{body:#}")?;
         }
         write!(f, "\nExpects {}", self.expect)?;
+        for (answer, expect) in &self.accept {
+            write!(f, "\nAccepts {answer} with {expect}")?;
+        }
         for (name, record) in &self.record {
             write!(f, "\nRecords {name} from {record}")?;
-        }
-        if !self.halted.is_empty() {
-            write!(f, "\nHalted on {}", self.halted.iter().map(FailureReason::as_ref).collect::<Vec<_>>().join(", "))?;
         }
         Ok(())
     }
@@ -123,8 +124,12 @@ impl Step {
     }
 
     fn read(&self, status: Option<u16>, body: &Value, latency: Duration) -> Result<Accepted, Failure> {
-        self.expect.check(status, body, latency)?;
         let mut accepted = Accepted::default();
+        if let Some((answer, _)) = self.accept.iter().find(|(_, expect)| expect.check(status, body, latency).is_ok()) {
+            accepted.answer = Some(answer.clone());
+            return Ok(accepted);
+        }
+        self.expect.check(status, body, latency)?;
         for (name, path) in &self.save {
             accepted.saved.insert(name.clone(), find(body, path)?.clone());
         }
