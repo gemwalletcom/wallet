@@ -63,29 +63,30 @@ impl ChainProviders {
         let limit = request.limit;
         let transactions = match self.get_transactions_by_address_result(chain, request).await? {
             TransactionsResult::Transactions(transactions) => transactions,
-            TransactionsResult::TransactionRequests(transaction_requests) => {
-                let provider = self.get_provider(chain)?;
-                stream::iter(transaction_requests.into_iter().take(limit))
-                    .map(|request| async move {
-                        match provider.get_transaction_by_hash(request.clone()).await {
-                            Ok(Some(transaction)) => Some(transaction),
-                            Ok(None) => {
-                                warn_with_fields!("transaction not found", chain = request.chain, hash = &request.hash);
-                                None
-                            }
-                            Err(error) => {
-                                warn_with_fields!("failed to fetch transaction", chain = request.chain, hash = &request.hash, error = &error);
-                                None
-                            }
-                        }
-                    })
-                    .buffer_unordered(5)
-                    .filter_map(|transaction| async move { transaction })
-                    .collect()
-                    .await
-            }
+            TransactionsResult::TransactionRequests(requests) => self.get_transactions_by_hash(requests.into_iter().take(limit).collect()).await,
         };
         Ok(sort_transactions_by_date(transactions))
+    }
+
+    pub async fn get_transactions_by_hash(&self, requests: Vec<TransactionIdRequest>) -> Vec<Transaction> {
+        stream::iter(requests)
+            .map(|request| async move {
+                match self.get_transaction_by_hash(request.clone()).await {
+                    Ok(Some(transaction)) => Some(transaction),
+                    Ok(None) => {
+                        warn_with_fields!("transaction not found", chain = request.chain, hash = &request.hash);
+                        None
+                    }
+                    Err(error) => {
+                        warn_with_fields!("failed to fetch transaction", chain = request.chain, hash = &request.hash, error = &error);
+                        None
+                    }
+                }
+            })
+            .buffer_unordered(5)
+            .filter_map(|transaction| async move { transaction })
+            .collect()
+            .await
     }
 
     pub async fn get_transactions_by_address_result(&self, chain: Chain, request: TransactionsRequest) -> Result<TransactionsResult, Box<dyn Error + Send + Sync>> {

@@ -3,13 +3,13 @@ use std::sync::Arc;
 
 use futures::future;
 use nft::NFTChain;
-use primitives::{AssetId, BalanceHistorySource, Chain, PriceId, TransactionIdRequest};
+use primitives::{AssetId, BalanceHistorySource, Chain, PriceId};
 use services::Services;
 use services::assets::AssetMetrics;
 use settings::Settings;
 use streamer::{
-    ChainAddressPayload, ConsumerConfig, ConsumerStatusReporter, FetchAssetAssociationsPayload, FetchAssetsPayload, FetchBlocksPayload, FetchListPayload, FetchNFTAssetPayload, FetchPricesPayload, QueueName, ShutdownReceiver,
-    StreamProducer, StreamReader, run_consumer,
+    ChainAddressPayload, ConsumerConfig, ConsumerStatusReporter, FetchAssetAssociationsPayload, FetchAssetsPayload, FetchBlocksPayload, FetchListPayload, FetchNFTAssetPayload, FetchPricesPayload, FetchTransactionsPayload, QueueName,
+    ShutdownReceiver, StreamProducer, StreamReader, run_consumer,
 };
 
 use crate::consumers::runner::ChainConsumerRunner;
@@ -190,7 +190,7 @@ async fn run_fetch_transactions(services: Services, shutdown: ShutdownReceiver, 
         .await?
         .run(|runner, chain| async move {
             let consumer = runner.services.fetch_transaction_consumer(chain, &consumer_user_agent(&runner.name(chain)), runner.stream_producer().await?).await?;
-            runner.consume::<TransactionIdRequest, _, usize>(chain, consumer).await
+            runner.consume::<FetchTransactionsPayload, _, usize>(chain, consumer).await
         })
         .await
 }

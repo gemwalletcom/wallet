@@ -5,7 +5,7 @@ use chain_traits::{
     ChainAccount, ChainAddressStatus, ChainBalances, ChainBlockTransactions, ChainPerpetual, ChainProvider, ChainSimulation, ChainStaking, ChainState, ChainToken, ChainTraits, ChainTransaction, ChainTransactionBroadcast,
     ChainTransactionLoad, ChainTransactionState, ChainTransactions, TransactionsRequest, TransactionsResult,
 };
-use primitives::{AddressStatus, Asset, AssetBalance, AssetBalanceChange, Chain};
+use primitives::{AddressStatus, Asset, AssetBalance, AssetBalanceChange, Chain, Transaction, TransactionIdRequest};
 
 pub(crate) struct StaticChainProvider {
     pub(crate) chain: Chain,
@@ -13,6 +13,7 @@ pub(crate) struct StaticChainProvider {
     pub(crate) balances: Vec<AssetBalance>,
     pub(crate) balance_changes: Vec<AssetBalanceChange>,
     pub(crate) statuses: Vec<AddressStatus>,
+    pub(crate) transactions: Vec<Transaction>,
 }
 
 impl StaticChainProvider {
@@ -23,6 +24,7 @@ impl StaticChainProvider {
             balances: vec![],
             balance_changes: vec![],
             statuses: vec![],
+            transactions: vec![],
         }
     }
 }
@@ -58,7 +60,7 @@ impl ChainToken for StaticChainProvider {
 #[async_trait]
 impl ChainTransactions for StaticChainProvider {
     async fn get_transactions_by_address(&self, _request: TransactionsRequest) -> Result<TransactionsResult, Box<dyn Error + Sync + Send>> {
-        Ok(TransactionsResult::Transactions(vec![]))
+        Ok(TransactionsResult::TransactionRequests(self.transactions.iter().map(|transaction| transaction.id.clone().into()).collect()))
     }
 }
 
@@ -80,7 +82,11 @@ impl ChainStaking for StaticChainProvider {}
 impl ChainTransactionBroadcast for StaticChainProvider {}
 
 #[async_trait]
-impl ChainTransaction for StaticChainProvider {}
+impl ChainTransaction for StaticChainProvider {
+    async fn get_transaction_by_hash(&self, request: TransactionIdRequest) -> Result<Option<Transaction>, Box<dyn Error + Sync + Send>> {
+        Ok(self.transactions.iter().find(|transaction| transaction.id.hash == request.hash).cloned())
+    }
+}
 
 #[async_trait]
 impl ChainBlockTransactions for StaticChainProvider {}
