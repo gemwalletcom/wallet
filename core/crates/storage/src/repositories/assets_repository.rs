@@ -10,7 +10,7 @@ use crate::repositories::assets_links_repository::asset_links;
 use crate::repositories::perpetuals_repository::{associated_asset_id, perpetuals_for_asset};
 use crate::repositories::prices_repository::primary_price_rows;
 use crate::repositories::tag_repository::asset_tag_ids;
-use crate::repositories::{Condition, QueryFilter, matching};
+use crate::repositories::{Condition, QueryFilter, in_key_order, matching};
 use crate::sql_types::DateTimeRow;
 use crate::{DatabaseClient, DatabaseError, DieselResultExt};
 
@@ -111,13 +111,15 @@ fn asset_associations(client: &mut DatabaseClient, requested_asset_id: &str) -> 
 }
 
 impl AssetsRepository for DatabaseClient {
-    fn add_assets(&mut self, mut values: Vec<AssetBasic>) -> Result<usize, DatabaseError> {
+    fn add_assets(&mut self, values: Vec<AssetBasic>) -> Result<usize, DatabaseError> {
         use crate::schema::assets::dsl::*;
         if values.is_empty() {
             return Ok(0);
         }
-        values.sort_by(|a, b| a.asset.id.cmp(&b.asset.id));
-        let rows = values.into_iter().map(|x| NewAssetRow::from_primitive(x.asset, x.score, x.properties)).collect::<Vec<_>>();
+        let rows = in_key_order(values, |value| value.asset.id.clone())
+            .into_iter()
+            .map(|x| NewAssetRow::from_primitive(x.asset, x.score, x.properties))
+            .collect::<Vec<_>>();
         Ok(diesel::insert_into(assets).values(rows).on_conflict_do_nothing().execute(&mut self.connection)?)
     }
 
@@ -125,27 +127,31 @@ impl AssetsRepository for DatabaseClient {
         use crate::schema::assets::dsl::*;
         Ok(updates.into_iter().try_fold(0, |total, update| {
             let target = assets.filter(matching(filters.clone()));
+            macro_rules! set_changed {
+                ($column:ident, $value:expr) => {
+                    diesel::update(target.filter($column.is_distinct_from($value))).set($column.eq($value)).execute(&mut self.connection)?
+                };
+            }
             let updated = match update {
-                AssetUpdate::IsEnabled(value) => diesel::update(target.filter(is_enabled.ne(value))).set(is_enabled.eq(value)).execute(&mut self.connection)?,
-                AssetUpdate::IsSwappable(value) => diesel::update(target.filter(is_swappable.ne(value))).set(is_swappable.eq(value)).execute(&mut self.connection)?,
-                AssetUpdate::IsBuyable(value) => diesel::update(target.filter(is_buyable.ne(value))).set(is_buyable.eq(value)).execute(&mut self.connection)?,
-                AssetUpdate::IsSellable(value) => diesel::update(target.filter(is_sellable.ne(value))).set(is_sellable.eq(value)).execute(&mut self.connection)?,
-                AssetUpdate::IsStakeable(value) => diesel::update(target.filter(is_stakeable.ne(value))).set(is_stakeable.eq(value)).execute(&mut self.connection)?,
-                AssetUpdate::Rank(value) => diesel::update(target.filter(rank.ne(value))).set(rank.eq(value)).execute(&mut self.connection)?,
-                AssetUpdate::StakingApr(value) => diesel::update(target.filter(staking_apr.is_distinct_from(value))).set(staking_apr.eq(value)).execute(&mut self.connection)?,
-                AssetUpdate::HasImage(value) => diesel::update(target.filter(has_image.ne(value))).set(has_image.eq(value)).execute(&mut self.connection)?,
-                AssetUpdate::HasCandles(value) => diesel::update(target.filter(has_candles.ne(value))).set(has_candles.eq(value)).execute(&mut self.connection)?,
-                AssetUpdate::HasPrice(value) => diesel::update(target.filter(has_price.ne(value))).set(has_price.eq(value)).execute(&mut self.connection)?,
+                AssetUpdate::IsEnabled(value) => set_changed!(is_enabled, value),
+                AssetUpdate::IsSwappable(value) => set_changed!(is_swappable, value),
+                AssetUpdate::IsBuyable(value) => set_changed!(is_buyable, value),
+                AssetUpdate::IsSellable(value) => set_changed!(is_sellable, value),
+                AssetUpdate::IsStakeable(value) => set_changed!(is_stakeable, value),
+                AssetUpdate::Rank(value) => set_changed!(rank, value),
+                AssetUpdate::StakingApr(value) => set_changed!(staking_apr, value),
+                AssetUpdate::HasImage(value) => set_changed!(has_image, value),
+                AssetUpdate::HasCandles(value) => set_changed!(has_candles, value),
+                AssetUpdate::HasPrice(value) => set_changed!(has_price, value),
             };
             Ok::<_, diesel::result::Error>(total + updated)
         })?)
     }
 
-    fn set_assets(&mut self, mut values: Vec<Asset>) -> Result<usize, DatabaseError> {
+    fn set_assets(&mut self, values: Vec<Asset>) -> Result<usize, DatabaseError> {
         use crate::schema::assets::dsl::*;
         use diesel::query_dsl::methods::FilterDsl;
-        values.sort_by(|a, b| a.id.cmp(&b.id));
-        let rows = values.into_iter().map(NewAssetRow::from_primitive_default).collect::<Vec<_>>();
+        let rows = in_key_order(values, |value| value.id.clone()).into_iter().map(NewAssetRow::from_primitive_default).collect::<Vec<_>>();
         let insert = diesel::insert_into(assets).values(rows).on_conflict(id).do_update().set(rank.eq(excluded(rank)));
         Ok(insert.filter(rank.ne(excluded(rank))).execute(&mut self.connection)?)
     }

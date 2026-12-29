@@ -4,6 +4,7 @@ use diesel::upsert::excluded;
 use primitives::{AssetAddress as PrimitiveAssetAddress, AssetId, ChainAddress, DateTime};
 
 use crate::models::{AssetAddressRow, AssetAddressRowsExt};
+use crate::repositories::in_key_order;
 use crate::sql_types::DateTimeRow;
 use crate::{DatabaseClient, DatabaseError};
 
@@ -14,16 +15,19 @@ pub trait AssetsAddressesRepository {
     fn delete_assets_addresses(&mut self, values: Vec<PrimitiveAssetAddress>) -> Result<usize, DatabaseError>;
 }
 
+fn asset_address_rows(values: Vec<PrimitiveAssetAddress>) -> Vec<AssetAddressRow> {
+    in_key_order(values, |value| (value.asset_id.clone(), value.address.clone())).into_iter().map(AssetAddressRow::from_primitive).collect()
+}
+
 impl AssetsAddressesRepository for DatabaseClient {
-    fn add_assets_addresses(&mut self, mut values: Vec<PrimitiveAssetAddress>) -> Result<usize, DatabaseError> {
+    fn add_assets_addresses(&mut self, values: Vec<PrimitiveAssetAddress>) -> Result<usize, DatabaseError> {
         use crate::schema::assets_addresses::dsl::*;
         use diesel::query_dsl::methods::FilterDsl;
 
         if values.is_empty() {
             return Ok(0);
         }
-        values.sort_by(|a, b| (&a.asset_id, &a.address).cmp(&(&b.asset_id, &b.address)));
-        let rows = values.into_iter().map(AssetAddressRow::from_primitive).collect::<Vec<_>>();
+        let rows = asset_address_rows(values);
         let insert = diesel::insert_into(assets_addresses).values(&rows).on_conflict((asset_id, address)).do_update().set(value.eq(excluded(value)));
 
         Ok(insert.filter(excluded(value).is_not_null().and(value.is_distinct_from(excluded(value)))).execute(&mut self.connection)?)
@@ -62,14 +66,13 @@ impl AssetsAddressesRepository for DatabaseClient {
             .collect()
     }
 
-    fn delete_assets_addresses(&mut self, mut values: Vec<PrimitiveAssetAddress>) -> Result<usize, DatabaseError> {
+    fn delete_assets_addresses(&mut self, values: Vec<PrimitiveAssetAddress>) -> Result<usize, DatabaseError> {
         use crate::schema::assets_addresses::dsl::*;
 
         if values.is_empty() {
             return Ok(0);
         }
-        values.sort_by(|a, b| (&a.asset_id, &a.address).cmp(&(&b.asset_id, &b.address)));
-        let rows = values.into_iter().map(AssetAddressRow::from_primitive).collect::<Vec<_>>();
+        let rows = asset_address_rows(values);
 
         Ok(self.connection.transaction::<_, diesel::result::Error, _>(|connection| {
             let mut deleted = 0;

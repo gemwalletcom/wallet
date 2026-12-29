@@ -4,6 +4,7 @@ use diesel::prelude::*;
 use primitives::{Chain, ScanAddress};
 
 use crate::models::{NewScanAddressRow, ScanAddressRow};
+use crate::repositories::in_key_order;
 use crate::sql_types::ChainRow;
 use crate::{DatabaseClient, DatabaseError};
 
@@ -41,9 +42,8 @@ impl ScanAddressesRepository for DatabaseClient {
         Ok(scan_address_rows(self, addresses)?.iter().map(ScanAddressRow::as_scan_address).collect())
     }
 
-    fn add_scan_addresses(&mut self, mut values: Vec<ScanAddress>) -> Result<usize, DatabaseError> {
-        values.sort_by(|a, b| (&a.chain, &a.address).cmp(&(&b.chain, &b.address)));
-        let new_addresses = values.into_iter().map(NewScanAddressRow::from_primitive).collect::<Vec<_>>();
+    fn add_scan_addresses(&mut self, values: Vec<ScanAddress>) -> Result<usize, DatabaseError> {
+        let new_addresses = in_key_order(values, |value| (value.chain, value.address.clone())).into_iter().map(NewScanAddressRow::from_primitive).collect::<Vec<_>>();
         use crate::schema::scan_addresses::dsl::*;
         Ok(diesel::insert_into(scan_addresses).values(new_addresses).on_conflict_do_nothing().execute(&mut self.connection)?)
     }

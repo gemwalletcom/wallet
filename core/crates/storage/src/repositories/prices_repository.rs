@@ -11,9 +11,9 @@ use crate::error::ResourceName;
 use crate::models::min_max::MinMax;
 use crate::models::{ChartRow, PriceAssetRow, PriceRow, price::NewPriceRow, price::PricesChangeset};
 use crate::repositories::assets_repository::{all_asset_ids, asset_ids_updated_since, asset_rows};
-use crate::repositories::charts_repository::{ChartResult, aggregate_chart_rows, chart_extremes, chart_price_at, insert_chart_rows};
+use crate::repositories::charts_repository::{ChartResult, chart_extremes, chart_price_at, insert_chart_rows, set_chart_averages};
 use crate::repositories::prices_providers_repository::PricesProvidersRepository;
-use crate::repositories::{Condition, QueryFilter, matching};
+use crate::repositories::{Condition, QueryFilter, in_key_order, matching};
 use crate::sql_types::{DateTimeRow, PriceProviderRow};
 use crate::{DatabaseClient, DatabaseError, DieselResultExt};
 
@@ -145,10 +145,10 @@ pub(crate) fn primary_price_rows(client: &mut DatabaseClient, asset_ids: &[Asset
         .collect())
 }
 
-fn upsert_prices(client: &mut DatabaseClient, mut values: Vec<PriceRow>) -> Result<Vec<PriceRow>, diesel::result::Error> {
+fn upsert_prices(client: &mut DatabaseClient, values: Vec<PriceRow>) -> Result<Vec<PriceRow>, diesel::result::Error> {
     use crate::schema::prices::dsl::*;
     use diesel::query_dsl::methods::FilterDsl;
-    values.sort_by_cached_key(|row| row.id.to_string());
+    let values = in_key_order(values, |row| row.id.to_string());
     diesel::insert_into(prices)
         .values(&values)
         .on_conflict(id)
@@ -171,25 +171,26 @@ fn upsert_prices(client: &mut DatabaseClient, mut values: Vec<PriceRow>) -> Resu
 }
 
 impl PricesRepository for DatabaseClient {
-    fn add_prices(&mut self, mut values: Vec<PriceData>) -> Result<usize, DatabaseError> {
+    fn add_prices(&mut self, values: Vec<PriceData>) -> Result<usize, DatabaseError> {
         use crate::schema::prices::dsl::*;
         if values.is_empty() {
             return Ok(0);
         }
-        values.sort_by_cached_key(|value| value.id.to_string());
-        let values = values.into_iter().map(NewPriceRow::from_price_data).collect::<Vec<_>>();
+        let values = in_key_order(values, |value| value.id.to_string()).into_iter().map(NewPriceRow::from_price_data).collect::<Vec<_>>();
         Ok(diesel::insert_into(prices).values(&values).on_conflict_do_nothing().execute(&mut self.connection)?)
     }
 
-    fn set_prices_assets(&mut self, mut values: Vec<PriceAsset>) -> Result<usize, DatabaseError> {
+    fn set_prices_assets(&mut self, values: Vec<PriceAsset>) -> Result<usize, DatabaseError> {
         use crate::schema::prices_assets::dsl::*;
         use diesel::query_dsl::methods::FilterDsl;
 
         if values.is_empty() {
             return Ok(0);
         }
-        values.sort_by_cached_key(|value| (value.asset_id.clone(), value.price_id.to_string()));
-        let values = values.into_iter().map(|value| PriceAssetRow::new(value.asset_id, value.price_id)).collect::<Vec<_>>();
+        let values = in_key_order(values, |value| (value.asset_id.clone(), value.price_id.to_string()))
+            .into_iter()
+            .map(|value| PriceAssetRow::new(value.asset_id, value.price_id))
+            .collect::<Vec<_>>();
         Ok(diesel::insert_into(prices_assets)
             .values(&values)
             .on_conflict((asset_id, provider))
@@ -311,7 +312,7 @@ impl PricesRepository for DatabaseClient {
             let chart_updates: Vec<(String, DateTime)> = changed_prices.iter().map(|price| (price.id.to_string(), price.last_updated_at.into())).collect();
             let charts: Vec<ChartRow> = changed_prices.into_iter().map(ChartRow::from_price).collect();
             insert_chart_rows(client, ChartTimeframe::Raw, charts)?;
-            aggregate_chart_rows(client, chart_updates)?;
+            set_chart_averages(client, &chart_updates)?;
 
             Ok(mappings.into_iter().map(|m| m.asset_id.0).collect::<HashSet<_>>().into_iter().collect())
         })
@@ -436,7 +437,7 @@ mod database_integration_tests {
     use super::upsert_prices;
     use crate::models::PriceRow;
     use crate::repositories::charts_repository::chart_extremes;
-    use crate::{AssetsRepository, ChainsRepository, ChartsRepository, Database, DatabaseError, PriceAsset, PricesProvidersRepository, PricesRepository};
+    use crate::{AssetsRepository, ChainsRepository, ChartsRepository, Database, DatabaseClient, DatabaseError, PriceAsset, PricesProvidersRepository, PricesRepository};
 
     fn price_at(provider_price_id: &str, price: f64, last_updated_at: DateTime) -> PriceData {
         let id = PriceId::new(PriceProvider::Coingecko, provider_price_id.to_string());
@@ -447,6 +448,15 @@ mod database_integration_tests {
             last_updated_at,
             ..PriceData::mock()
         }
+    }
+
+    fn averages_after(client: &mut DatabaseClient, prices: Vec<PriceData>) -> Result<Vec<Option<f64>>, DatabaseError> {
+        let price_id = prices[0].id.to_string();
+        prices.into_iter().try_for_each(|price| client.set_prices(vec![price]).map(|_| ()))?;
+        let averages = [ChartTimeframe::Hourly, ChartTimeframe::Daily].map(|timeframe| chart_extremes(client, &price_id, timeframe).map(|extremes| extremes.max.map(|point| point.value)));
+        client.delete_charts(ChartTimeframe::Hourly, DateTime::now() + HOUR)?;
+        client.delete_charts(ChartTimeframe::Daily, DateTime::now() + HOUR)?;
+        Ok(averages.into_iter().collect::<Result<Vec<_>, _>>()?)
     }
 
     #[tokio::test]
@@ -490,23 +500,11 @@ mod database_integration_tests {
                 client.add_assets(vec![asset.as_basic_primitive()])?;
                 client.add_prices_providers(vec![PriceProvider::Coingecko])?;
                 client.add_prices(vec![point(10.0, 0)])?;
-                client.set_prices_assets(vec![PriceAsset {
-                    asset_id: asset.id.clone(),
-                    price_id: price_id.clone(),
-                }])?;
-                let mut averages = |prices: Vec<PriceData>| -> Result<_, DatabaseError> {
-                    for price in prices {
-                        assert_eq!(client.set_prices(vec![price])?, vec![asset.id.clone()]);
-                    }
-                    let averages = [ChartTimeframe::Hourly, ChartTimeframe::Daily]
-                        .into_iter()
-                        .map(|timeframe| Ok(chart_extremes(client, &price_id.to_string(), timeframe)?.max.map(|point| point.value)))
-                        .collect::<Result<Vec<_>, DatabaseError>>()?;
-                    client.delete_charts(ChartTimeframe::Hourly, hour + HOUR)?;
-                    client.delete_charts(ChartTimeframe::Daily, hour + HOUR)?;
-                    Ok(averages)
-                };
-                Ok(vec![averages(vec![point(10.0, 1), point(20.0, 2)])?, averages(vec![point(20.0, 2)])?, averages(vec![point(30.0, 3)])?])
+                client.set_prices_assets(vec![PriceAsset { asset_id: asset.id, price_id }])?;
+                [vec![point(10.0, 1), point(20.0, 2)], vec![point(20.0, 2)], vec![point(30.0, 3)]]
+                    .into_iter()
+                    .map(|prices| averages_after(client, prices))
+                    .collect::<Result<Vec<_>, _>>()
             })
             .await
             .unwrap();

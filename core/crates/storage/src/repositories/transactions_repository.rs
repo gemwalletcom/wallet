@@ -7,7 +7,7 @@ use primitives::{AssetId, ChainAddress, DateTime, Transaction, TransactionId, Tr
 
 use crate::models::*;
 use crate::repositories::wallets_repository::wallet_addresses;
-use crate::repositories::{Condition, QueryFilter, matching};
+use crate::repositories::{Condition, QueryFilter, in_key_order, matching};
 use crate::schema::{transactions::dsl as transactions_dsl, transactions_addresses, wallets_addresses};
 use crate::sql_types::{AssetId as AssetIdRow, ChainRow, DateTimeRow, TransactionState, TransactionType};
 use crate::{DatabaseClient, DatabaseError, DieselResultExt};
@@ -222,8 +222,8 @@ impl TransactionsRepository for DatabaseClient {
         transactions_with_addresses(rows, &[])
     }
 
-    fn set_transactions(&mut self, mut transactions: Vec<Transaction>) -> Result<HashSet<TransactionId>, DatabaseError> {
-        transactions.sort_by_cached_key(|transaction| transaction.id.to_string());
+    fn set_transactions(&mut self, transactions: Vec<Transaction>) -> Result<HashSet<TransactionId>, DatabaseError> {
+        let transactions = in_key_order(transactions, |transaction| transaction.id.to_string());
         let addresses = transactions
             .iter()
             .flat_map(Transaction::assets_addresses)

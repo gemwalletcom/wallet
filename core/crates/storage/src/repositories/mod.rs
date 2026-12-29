@@ -34,10 +34,16 @@ pub mod transactions_repository;
 pub mod transactions_swaps_repository;
 pub mod wallets_repository;
 
+use std::collections::BTreeMap;
+
 use diesel::dsl::sql;
 use diesel::pg::Pg;
 use diesel::sql_types::Bool;
 use diesel::{BoolExpressionMethods, BoxableExpression};
+
+pub(crate) fn in_key_order<T, K: Ord>(values: Vec<T>, key: impl Fn(&T) -> K) -> Vec<T> {
+    values.into_iter().enumerate().map(|(index, value)| ((key(&value), index), value)).collect::<BTreeMap<_, _>>().into_values().collect()
+}
 
 pub(crate) type Condition<T> = Box<dyn BoxableExpression<T, Pg, SqlType = Bool>>;
 

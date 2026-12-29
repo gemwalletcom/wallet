@@ -50,7 +50,7 @@ Storage repositories and service ports name every method with one of five verbs:
 Many processes write the same tables at once, so a write of several rows follows three rules:
 
 - **One writer.** One method writes a row. A row calculated from others, such as an hourly chart average, is written in the transaction that writes its source and never again by a job.
-- **One order.** Sort the rows by their unique key before the insert, upsert or loop. Two writers that lock the same rows in different orders deadlock, and Postgres cancels one of them. A `HashMap` or `HashSet` has no order: sort what comes out of it.
+- **One order.** Put the rows through `in_key_order` before the insert, upsert or loop. Two writers that lock the same rows in different orders deadlock, and Postgres cancels one of them.
 - **Only changes.** A write that often repeats what is stored skips those rows itself, with `.filter(column.ne(excluded(column)))`, or `is_distinct_from` for a nullable column. A row with a version, such as `last_updated_at`, compares only that. Take the changed rows from `.returning(…)` for the next step. Callers do not read first to check: the row can change in between.
 
 [`prices_repository`](../crates/storage/src/repositories/prices_repository.rs) is the example.

@@ -4,6 +4,7 @@ use diesel::prelude::*;
 use primitives::{Chain, ChainAddress, DateTime, Device, DeviceSubscription, WalletId, WalletSource, WalletType};
 
 use crate::models::{DeviceRow, NewWalletAddressRow, NewWalletRow, NewWalletSubscriptionRow, SubscriptionAddressExcludeRow, WalletAddressRow, WalletRow, WalletSubscriptionRow};
+use crate::repositories::in_key_order;
 use crate::schema::{devices, subscriptions_addresses_exclude, wallets, wallets_addresses, wallets_subscriptions};
 use crate::sql_types::{ChainRow, DateTimeRow};
 use crate::{DatabaseClient, DatabaseError, DieselResultExt};
@@ -209,11 +210,11 @@ impl WalletsRepository for DatabaseClient {
         Ok(device_rows_by_wallet_id(self, wallet_id)?.iter().map(DeviceRow::as_primitive).collect())
     }
 
-    fn add_wallet_addresses(&mut self, mut addresses: Vec<String>) -> Result<HashMap<String, i32>, DatabaseError> {
+    fn add_wallet_addresses(&mut self, addresses: Vec<String>) -> Result<HashMap<String, i32>, DatabaseError> {
         if addresses.is_empty() {
             return Ok(HashMap::new());
         }
-        addresses.sort();
+        let addresses = in_key_order(addresses, String::clone);
         let rows = addresses.iter().map(|address| NewWalletAddressRow { address: address.clone() }).collect::<Vec<_>>();
         diesel::insert_into(wallets_addresses::table).values(&rows).on_conflict(wallets_addresses::address).do_nothing().execute(&mut self.connection)?;
         Ok(wallet_addresses(self, addresses)?.into_iter().map(|row| (row.address, row.id)).collect())
