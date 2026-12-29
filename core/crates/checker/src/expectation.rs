@@ -42,7 +42,7 @@ enum Rule {
 #[derive(Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct Includes {
-    includes: Vec<Value>,
+    includes: String,
 }
 
 #[derive(Debug, Default, Deserialize, PartialEq)]
@@ -103,7 +103,7 @@ impl Rule {
         let is_expected = match self {
             Self::Present => !is_empty(value),
             Self::Range(range) => range.contains(value),
-            Self::Includes(Includes { includes }) => return includes.iter().find(|item| !includes_item(value, item)).map(|item| format!("does not include {item}")),
+            Self::Includes(Includes { includes }) => value.as_str().is_some_and(|text| text.contains(includes)),
             Self::Equals(expected) => value == expected,
         };
         (!is_expected).then(|| format!("is {value}, expected {self}"))
@@ -115,7 +115,7 @@ impl Display for Rule {
         match self {
             Self::Present => f.write_str("a value"),
             Self::Range(range) => range.fmt(f),
-            Self::Includes(Includes { includes }) => write!(f, "with {}", includes.iter().map(Value::to_string).collect::<Vec<_>>().join(" and ")),
+            Self::Includes(Includes { includes }) => write!(f, "text with {includes:?}"),
             Self::Equals(expected) => expected.fmt(f),
         }
     }
@@ -136,15 +136,6 @@ fn is_empty(value: &Value) -> bool {
         Value::Array(items) => items.is_empty(),
         _ => false,
     }
-}
-
-fn includes_item(list: &Value, item: &Value) -> bool {
-    list.as_array().is_some_and(|values| {
-        values.iter().any(|value| match item {
-            Value::Object(fields) => fields.iter().all(|(name, field)| value.get(name) == Some(field)),
-            item => value == item,
-        })
-    })
 }
 
 impl Range {
@@ -183,10 +174,10 @@ mod tests {
         let expectations: Expectations = serde_json::from_value(json!({
             "status": [200, 201],
             "latency": "5s",
-            "body": { "/result": "present", "/errors": [], "/age": { "max": 300 }, "/items/0/id": 7, "/chains": { "includes": [{ "halted": false, "name": "eth" }] } },
+            "body": { "/result": "present", "/errors": [], "/age": { "max": 300 }, "/items/0/id": 7, "/state": { "includes": "open" } },
         }))
         .unwrap();
-        let body = json!({ "result": "0x1", "errors": [], "age": "12.5", "items": [{ "id": 7 }], "chains": [{ "name": "btc", "halted": true }, { "name": "eth", "halted": false, "fee": 2 }] });
+        let body = json!({ "result": "0x1", "errors": [], "age": "12.5", "items": [{ "id": 7 }], "state": "is open" });
         let latency = Duration::from_secs(1);
 
         assert_eq!(expectations.check(Some(201), &body, latency), Ok(()));
@@ -201,13 +192,7 @@ mod tests {
             (200, latency, json!({ "age": 301 }), FailureReason::Body, "/age is 301, expected at most 300"),
             (200, latency, json!({ "age": "old" }), FailureReason::Body, r#"/age is "old", expected at most 300"#),
             (200, latency, json!({ "items": [] }), FailureReason::Body, "/items/0/id is missing"),
-            (
-                200,
-                latency,
-                json!({ "chains": [{ "name": "eth", "halted": true }] }),
-                FailureReason::Body,
-                r#"/chains does not include {"halted":false,"name":"eth"}"#,
-            ),
+            (200, latency, json!({ "state": "closed" }), FailureReason::Body, r#"/state is "closed", expected text with "open""#),
         ] {
             let mut body = body.clone();
             body.as_object_mut().unwrap().extend(change.as_object().unwrap().clone());

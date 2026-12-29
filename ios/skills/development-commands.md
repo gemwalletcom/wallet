@@ -85,5 +85,6 @@ just spm-resolve-all
 ## Command Rules
 
 - Use `just` commands for builds and tests, not `xcrun swift test` or ad hoc `xcodebuild` invocations
+- Every build and test recipe fails on a warning in the app or a package; `Submodules/` is third-party code and only reports. Fix it at its source; never silence it. A file that is not recompiled does not repeat its warning, so a second run passing proves nothing
 - Build logs live under `build/DerivedData`
 - `just install` installs `swiftformat` and `xcbeautify`

@@ -54,6 +54,7 @@ struct SupportChatSceneViewModelTests {
         await model.load()
 
         #expect(service.refreshedMessageIds == [["a", "b"]])
+        #expect(service.contactTimezones == [TimeZone.current.identifier])
     }
 
     @Test

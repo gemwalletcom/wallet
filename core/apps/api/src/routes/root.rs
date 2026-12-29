@@ -36,6 +36,6 @@ async fn get_health() -> StatusCode {
     StatusCode::OK
 }
 
-async fn get_metrics(State(metrics): State<Arc<Metrics>>) -> Response {
+pub async fn get_metrics(State(metrics): State<Arc<Metrics>>) -> Response {
     ([(CONTENT_TYPE, "text/plain; charset=utf-8")], metrics.encode()).into_response()
 }

@@ -2,12 +2,12 @@ use std::error::Error;
 use std::sync::Mutex;
 
 use async_trait::async_trait;
-use primitives::{AssetId, Chain, NFTAssetId, PriceId, TransactionId, TransactionIdRequest};
+use primitives::{AssetId, Chain, ChainAddress, NFTAssetId, PriceId, TransactionId};
 use serde::Serialize;
 use serde_json::Value;
 use streamer::{
-    ChainAddressPayload, ExchangeName, FetchAssetAssociationsPayload, FetchListPayload, FetchPricesPayload, FiatWebhookPayload, InAppNotificationPayload, NotificationsFailedPayload, NotificationsPayload, PricesPayload, QueueName,
-    RewardsNotificationPayload, RewardsRedemptionPayload, StreamProducerQueue, SupportWebhookPayload, TransactionsPayload, WalletStreamPayload,
+    ChainAddressPayload, ExchangeName, FetchAssetAssociationsPayload, FetchListPayload, FetchPricesPayload, FetchTransactionsPayload, FiatWebhookPayload, InAppNotificationPayload, NotificationsFailedPayload, NotificationsPayload,
+    PricesPayload, QueueName, RewardsNotificationPayload, RewardsRedemptionPayload, StreamProducerQueue, SupportWebhookPayload, TransactionsPayload, WalletStreamPayload,
 };
 
 pub(crate) struct RecordingStreamProducer {
@@ -81,9 +81,8 @@ impl StreamProducerQueue for RecordingStreamProducer {
         self.record(QueueName::FetchPrices, &asset_ids)
     }
 
-    async fn publish_fetch_transactions(&self, transactions: Vec<TransactionIdRequest>) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        self.record(QueueName::FetchTransactions, &transactions)?;
-        Ok(transactions.len())
+    async fn publish_fetch_transactions(&self, _chain: Chain, payload: FetchTransactionsPayload) -> Result<bool, Box<dyn Error + Send + Sync>> {
+        self.record(QueueName::FetchTransactions, &payload)
     }
 
     async fn publish_transactions(&self, payload: TransactionsPayload) -> Result<usize, Box<dyn Error + Send + Sync>> {
@@ -141,6 +140,10 @@ impl StreamProducerQueue for RecordingStreamProducer {
             self.record(queue, &payload)?;
         }
         Ok(true)
+    }
+
+    async fn publish_fetch_balance_changes(&self, addresses: Vec<ChainAddress>) -> Result<bool, Box<dyn Error + Send + Sync>> {
+        self.record(QueueName::FetchBalanceChanges, &addresses)
     }
 
     async fn publish_in_app_notifications(&self, payload: Vec<InAppNotificationPayload>) -> Result<bool, Box<dyn Error + Send + Sync>> {

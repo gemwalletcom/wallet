@@ -172,6 +172,7 @@ public final class GemStreamServiceMock: GemStreamServiceProtocol, @unchecked Se
 
 public final class GemPortfolioServiceMock: GemPortfolioServiceProtocol, @unchecked Sendable {
     public var dataForType: (Gemstone.PortfolioType) -> Gemstone.PortfolioData
+    public var assets: [GemPortfolioAsset] = []
     public var error: GemServiceError?
     public var perpetualsShown = false
 
@@ -235,19 +236,12 @@ public final class GemPortfolioServiceMock: GemPortfolioServiceProtocol, @unchec
         perpetualsShown
     }
 
-    public func portfolioData(wallet _: Gemstone.Wallet, portfolioType: Gemstone.PortfolioType, period _: Gemstone.ChartPeriod) async throws -> Gemstone.PortfolioData {
-        if let error {
-            throw error
-        }
-        return dataForType(portfolioType)
-    }
-
     public func refresh(wallet _: Gemstone.Wallet, request: GemPortfolioRequest) async -> GemPortfolioResult {
         requests.append(request)
         if let error {
-            return GemPortfolioResult(request: request, state: .error(error: error), data: nil)
+            return GemPortfolioResult(request: request, state: .error(error: error), data: nil, assets: assets)
         }
-        return GemPortfolioResult(request: request, state: .data, data: dataForType(request.portfolioType))
+        return GemPortfolioResult(request: request, state: .data, data: dataForType(request.portfolioType), assets: assets)
     }
 }
 

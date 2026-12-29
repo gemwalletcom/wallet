@@ -4,8 +4,9 @@ use primitives::FiatProviderName;
 use std::collections::HashMap;
 
 use super::mapper::map_sell_quote;
-use super::models::{Currencies, CurrencyLimits, MercuryoResponse, Quote, QuoteQuery, QuoteSellQuery, Response, SellLimits};
+use super::models::{Currencies, CurrencyLimits, MercuryoResponse, Quote, QuoteData, QuoteQuery, QuoteSellQuery, Response, SellLimits};
 use super::target::MercuryoTarget;
+use crate::error::FiatQuoteError;
 
 pub struct MercuryoClient {
     client: ReqwestClient,
@@ -34,7 +35,7 @@ impl MercuryoClient {
             network: network.clone(),
             widget_id: self.widget_id.clone(),
         };
-        self.client.get::<MercuryoResponse<Quote>>(MercuryoTarget::BuyRate { query }).await?.into()
+        self.get_quote(MercuryoTarget::BuyRate { query }).await
     }
 
     pub async fn get_quote_sell(&self, fiat_currency: String, symbol: String, fiat_amount: f64, network: String) -> Result<Quote, Box<dyn std::error::Error + Send + Sync>> {
@@ -53,7 +54,15 @@ impl MercuryoClient {
             network,
             widget_id: self.widget_id.clone(),
         };
-        self.client.get::<MercuryoResponse<Quote>>(MercuryoTarget::Convert { query }).await?.into()
+        self.get_quote(MercuryoTarget::Convert { query }).await
+    }
+
+    async fn get_quote(&self, target: MercuryoTarget) -> Result<Quote, Box<dyn std::error::Error + Send + Sync>> {
+        let data: Result<QuoteData, _> = self.client.get::<MercuryoResponse<QuoteData>>(target).await?.into();
+        match data? {
+            QuoteData::Quote(quote) => Ok(quote),
+            QuoteData::Empty { currency, fiat_currency } => Err(FiatQuoteError::UnsupportedState(format!("No {fiat_currency} price for {currency}")).into()),
+        }
     }
 
     pub async fn get_currencies(&self) -> Result<Currencies, ClientError> {

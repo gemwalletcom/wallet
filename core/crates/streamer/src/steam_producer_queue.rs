@@ -1,10 +1,11 @@
 use std::error::Error;
 
-use primitives::{AssetId, Chain, NFTAssetId, PriceId, TransactionId, TransactionIdRequest};
+use primitives::{AssetId, Chain, ChainAddress, NFTAssetId, PriceId, TransactionId};
 
 use crate::{
-    ChainAddressPayload, ExchangeName, FetchAssetAssociationsPayload, FetchAssetsPayload, FetchBlocksPayload, FetchListPayload, FetchNFTAssetPayload, FetchPricesPayload, FiatWebhookPayload, InAppNotificationPayload,
-    NotificationsFailedPayload, NotificationsPayload, PricesPayload, QueueName, RewardsNotificationPayload, RewardsRedemptionPayload, StreamProducer, SupportWebhookPayload, TransactionsPayload, WalletStreamPayload,
+    ChainAddressPayload, ExchangeName, FetchAssetAssociationsPayload, FetchAssetsPayload, FetchBlocksPayload, FetchListPayload, FetchNFTAssetPayload, FetchPricesPayload, FetchTransactionsPayload, FiatWebhookPayload,
+    InAppNotificationPayload, NotificationsFailedPayload, NotificationsPayload, PricesPayload, QueueName, RewardsNotificationPayload, RewardsRedemptionPayload, StreamProducer, SupportWebhookPayload, TransactionsPayload,
+    WalletStreamPayload,
 };
 
 #[async_trait::async_trait]
@@ -17,7 +18,7 @@ pub trait StreamProducerQueue: Send + Sync {
     async fn publish_fetch_prices(&self, payload: FetchPricesPayload) -> Result<bool, Box<dyn Error + Send + Sync>>;
     async fn publish_fetch_list(&self, payload: FetchListPayload) -> Result<bool, Box<dyn Error + Send + Sync>>;
     async fn publish_fetch_prices_assets(&self, asset_ids: Vec<AssetId>) -> Result<bool, Box<dyn Error + Send + Sync>>;
-    async fn publish_fetch_transactions(&self, transactions: Vec<TransactionIdRequest>) -> Result<usize, Box<dyn Error + Send + Sync>>;
+    async fn publish_fetch_transactions(&self, chain: Chain, payload: FetchTransactionsPayload) -> Result<bool, Box<dyn Error + Send + Sync>>;
     async fn publish_transactions(&self, payload: TransactionsPayload) -> Result<usize, Box<dyn Error + Send + Sync>>;
     async fn publish_notifications_transactions(&self, payload: Vec<NotificationsPayload>) -> Result<bool, Box<dyn Error + Send + Sync>>;
     async fn publish_notifications_price_alerts(&self, payload: NotificationsPayload) -> Result<bool, Box<dyn Error + Send + Sync>>;
@@ -31,6 +32,7 @@ pub trait StreamProducerQueue: Send + Sync {
     async fn publish_prices(&self, payload: PricesPayload) -> Result<bool, Box<dyn Error + Send + Sync>>;
     async fn publish_blocks(&self, chain: Chain, blocks: &[u64]) -> Result<(), Box<dyn Error + Send + Sync>>;
     async fn publish_new_addresses(&self, payload: Vec<ChainAddressPayload>) -> Result<bool, Box<dyn Error + Send + Sync>>;
+    async fn publish_fetch_balance_changes(&self, addresses: Vec<ChainAddress>) -> Result<bool, Box<dyn Error + Send + Sync>>;
     async fn publish_in_app_notifications(&self, payload: Vec<InAppNotificationPayload>) -> Result<bool, Box<dyn Error + Send + Sync>>;
     async fn publish_wallet_stream_events(&self, payload: Vec<WalletStreamPayload>) -> Result<bool, Box<dyn Error + Send + Sync>>;
     async fn publish_support_webhook(&self, payload: SupportWebhookPayload) -> Result<bool, Box<dyn Error + Send + Sync>>;
@@ -85,12 +87,8 @@ impl StreamProducerQueue for StreamProducer {
         Ok(true)
     }
 
-    async fn publish_fetch_transactions(&self, transactions: Vec<TransactionIdRequest>) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        let count = transactions.len();
-        for transaction in transactions {
-            self.publish_with_routing_key(QueueName::FetchTransactions, transaction.chain.as_ref(), &transaction).await?;
-        }
-        Ok(count)
+    async fn publish_fetch_transactions(&self, chain: Chain, payload: FetchTransactionsPayload) -> Result<bool, Box<dyn Error + Send + Sync>> {
+        self.publish_with_routing_key(QueueName::FetchTransactions, chain.as_ref(), &payload).await
     }
 
     async fn publish_transactions(&self, payload: TransactionsPayload) -> Result<usize, Box<dyn Error + Send + Sync>> {
@@ -181,6 +179,14 @@ impl StreamProducerQueue for StreamProducer {
     async fn publish_new_addresses(&self, payload: Vec<ChainAddressPayload>) -> Result<bool, Box<dyn Error + Send + Sync>> {
         for item in &payload {
             self.publish_to_exchange_with_routing_key(ExchangeName::NewAddresses, item.value.chain.as_ref(), item).await?;
+        }
+        Ok(true)
+    }
+
+    async fn publish_fetch_balance_changes(&self, addresses: Vec<ChainAddress>) -> Result<bool, Box<dyn Error + Send + Sync>> {
+        for address in addresses {
+            let payload = ChainAddressPayload::from(address);
+            self.publish_with_routing_key(QueueName::FetchBalanceChanges, payload.value.chain.as_ref(), &payload).await?;
         }
         Ok(true)
     }

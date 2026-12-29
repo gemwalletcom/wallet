@@ -1,0 +1,27 @@
+{
+  "jsonrpc": "2.0",
+  "result": {
+    "blockHash": "0xf6699302d947b7981436e4501228b3688cde4ad4911fcea00753df4d49a00233",
+    "blockNumber": "0x2faf0af",
+    "from": "0x0c9083f0093b5f1210cb4d9275969d883c40c1f8",
+    "gas": "0xcf08",
+    "gasPrice": "0xf4240",
+    "hash": "0x67560f6e24390062bcb5d07cfc53b26a4d73faa7f7832804a6d404e39a81c28c",
+    "index": "0x2faf0ae",
+    "input": "0x",
+    "l1BlockNumber": "0xf70891",
+    "l1Timestamp": "0x639afd57",
+    "l1TxOrigin": null,
+    "nonce": "0x2",
+    "queueIndex": null,
+    "queueOrigin": "sequencer",
+    "r": "0xa2b30d416853447a4d5b9a69960f145f3412a5a47fae25fa8457aed6270d8149",
+    "rawTransaction": "0xf86902830f424082cf08941cd91754e162a315ed74ea8934c9bb5f372d7a2c87275b5c720e6ecc8038a0a2b30d416853447a4d5b9a69960f145f3412a5a47fae25fa8457aed6270d8149a07919ff700df5833f26bc5e54402029d82314cc9d79c3fb1445f63b300b112292",
+    "s": "0x7919ff700df5833f26bc5e54402029d82314cc9d79c3fb1445f63b300b112292",
+    "to": "0x1cd91754e162a315ed74ea8934c9bb5f372d7a2c",
+    "transactionIndex": "0x0",
+    "v": "0x38",
+    "value": "0x275b5c720e6ecc"
+  },
+  "id": 1
+}

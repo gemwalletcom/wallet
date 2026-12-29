@@ -4,16 +4,17 @@ use axum::extract::ws::{CloseFrame, Message, WebSocket, close_code};
 use futures::StreamExt;
 use gem_tracing::{error_fields, info_with_fields};
 use http_server::ShutdownReceiver;
-use primitives::{StreamEvent, WebSocketPricePayload};
-use redis::PushKind;
+use redis::aio::MultiplexedConnection;
+use redis::{PushInfo, PushKind};
 use services::devices::DeviceStreamClient;
+use tokio::sync::mpsc::UnboundedReceiver;
 use tokio_tungstenite::tungstenite::Error as WsError;
 
 use super::StreamObserverConfig;
 use super::observer::StreamObserver;
 use super::redis::connect;
 
-pub async fn run(config: &StreamObserverConfig, observer: &mut StreamObserver, mut socket: WebSocket, mut shutdown: ShutdownReceiver) {
+pub async fn run(config: &StreamObserverConfig, observer: &mut StreamObserver, mut socket: WebSocket, shutdown: ShutdownReceiver) {
     let Ok((mut redis_connection, mut rx)) = connect(&config.redis_url).await else {
         error_fields!("websocket failed to setup redis connection");
         return;
@@ -24,7 +25,16 @@ pub async fn run(config: &StreamObserverConfig, observer: &mut StreamObserver, m
         error_fields!("websocket failed to subscribe device channel", message = format!("{error:?}"));
         return;
     }
-    if let Err(error) = flush_device_stream_events(observer, &config.device_stream, &mut socket).await {
+    stream_events(config, observer, &mut socket, &mut redis_connection, &mut rx, shutdown).await;
+    let unsent_events = observer.take_events();
+    if let Err(error) = config.device_stream.add_events(observer.device_id(), &unsent_events).await {
+        error_fields!("websocket failed to keep unsent events", message = format!("{error:?}"));
+    }
+    info_with_fields!("websocket device stream disconnected", status = "ok");
+}
+
+async fn stream_events(config: &StreamObserverConfig, observer: &mut StreamObserver, socket: &mut WebSocket, redis_connection: &mut MultiplexedConnection, rx: &mut UnboundedReceiver<PushInfo>, mut shutdown: ShutdownReceiver) {
+    if let Err(error) = flush_device_stream_events(observer, &config.device_stream, socket).await {
         error_fields!("websocket failed to flush device stream events", message = format!("{error:?}"));
         return;
     }
@@ -49,21 +59,10 @@ pub async fn run(config: &StreamObserverConfig, observer: &mut StreamObserver, m
                     break;
                 }
             }
-            _ = observer.next_price_interval() => {
-                let prices = observer.take_prices();
-                if prices.is_empty() {
-                    continue;
-                }
-
-                let payload = WebSocketPricePayload { prices, rates: vec![] };
-                match observer.send_event(&mut socket, StreamEvent::Prices(payload)).await {
-                    Ok(_) => {
-                        info_with_fields!("websocket tick notified prices", status = "ok");
-                    }
-                    Err(error) => {
-                        error_fields!("websocket send error on tick", message = format!("{error:?}"));
-                        break;
-                    }
+            event = observer.next_event() => {
+                if let Err(error) = observer.send_event(socket, event).await {
+                    error_fields!("websocket send event error", message = format!("{error:?}"));
+                    break;
                 }
             }
             message = rx.recv() => {
@@ -77,7 +76,7 @@ pub async fn run(config: &StreamObserverConfig, observer: &mut StreamObserver, m
                 }
                 match observer.receive_redis_message(&message) {
                     Ok(Some(event)) => {
-                        if let Err(error) = observer.send_event(&mut socket, event).await {
+                        if let Err(error) = observer.send_event(socket, event).await {
                             error_fields!("websocket send event error", message = format!("{error:?}"));
                             break;
                         }
@@ -94,7 +93,7 @@ pub async fn run(config: &StreamObserverConfig, observer: &mut StreamObserver, m
                         if matches!(message, Message::Pong(_)) {
                             unanswered_pings = 0;
                         }
-                        if let Err(error) = observer.respond_to_ws_message(message, &mut redis_connection, &mut socket).await {
+                        if let Err(error) = observer.respond_to_ws_message(message, redis_connection, socket).await {
                             error_fields!("websocket message handler error", message = format!("{error:?}"));
                             break;
                         }
@@ -112,7 +111,6 @@ pub async fn run(config: &StreamObserverConfig, observer: &mut StreamObserver, m
             }
         }
     }
-    info_with_fields!("websocket device stream disconnected", status = "ok");
 }
 
 fn is_disconnect_error(error: &axum::Error) -> bool {
@@ -126,10 +124,13 @@ fn is_disconnect_error(error: &axum::Error) -> bool {
     false
 }
 
-async fn flush_device_stream_events(observer: &StreamObserver, device_stream: &DeviceStreamClient, socket: &mut WebSocket) -> Result<(), Box<dyn Error + Send + Sync>> {
+async fn flush_device_stream_events(observer: &mut StreamObserver, device_stream: &DeviceStreamClient, socket: &mut WebSocket) -> Result<(), Box<dyn Error + Send + Sync>> {
     let pending_events = device_stream.take_pending_events(observer.device_id()).await?;
     for (index, pending_event) in pending_events.iter().enumerate() {
-        if let Err(error) = observer.send_event(socket, pending_event.event.clone()).await {
+        let Some(event) = observer.receive_event(pending_event.event.clone()) else {
+            continue;
+        };
+        if let Err(error) = observer.send_event(socket, event).await {
             device_stream.restore_events(observer.device_id(), &pending_events[index..]).await?;
             return Err(error);
         }

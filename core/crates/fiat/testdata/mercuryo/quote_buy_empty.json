@@ -1,0 +1,16 @@
+{
+  "status": 200,
+  "data": {
+    "currency": "ETH",
+    "fiat_currency": "USD",
+    "total": {
+      "ETH": "0",
+      "USD": "0"
+    },
+    "subtotal": {
+      "ETH": "0",
+      "USD": "0"
+    },
+    "kyc_limit_exceeded": false
+  }
+}

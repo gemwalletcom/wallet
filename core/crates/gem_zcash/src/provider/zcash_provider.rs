@@ -5,7 +5,7 @@ use chain_traits::node_check::NodeCheckRecorder;
 use chain_traits::{ChainAccount, ChainAddressStatus, ChainBalances, ChainPerpetual, ChainProvider, ChainSimulation, ChainStaking, ChainState, ChainToken, ChainTraits, ChainTransactionBroadcast, ChainTransactionState};
 use gem_bitcoin::BitcoinClient;
 use gem_client::Client;
-use primitives::{AssetBalance, BroadcastOptions, Chain, NodeSyncStatus, TransactionStateRequest, TransactionUpdate};
+use primitives::{AssetBalance, AssetBalanceChange, BroadcastOptions, Chain, NodeSyncStatus, TransactionStateRequest, TransactionUpdate};
 
 pub struct ZcashProvider<C: Client> {
     pub(super) client: BitcoinClient<C>,
@@ -31,6 +31,10 @@ impl<C: Client> ChainProvider for ZcashProvider<C> {
 impl<C: Client> ChainBalances for ZcashProvider<C> {
     async fn get_balance_coin(&self, address: String) -> Result<AssetBalance, Box<dyn Error + Sync + Send>> {
         self.client.get_balance_coin(address).await
+    }
+
+    async fn get_balance_changes(&self, address: String) -> Result<Vec<AssetBalanceChange>, Box<dyn Error + Send + Sync>> {
+        self.client.get_balance_changes(address).await
     }
 }
 

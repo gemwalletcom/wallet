@@ -1,0 +1,23 @@
+[
+  {
+    "time": 1689571020,
+    "txs": 1,
+    "received": "890600",
+    "sent": "0",
+    "sentToSelf": "0"
+  },
+  {
+    "time": 1690318926,
+    "txs": 1,
+    "received": "688344",
+    "sent": "890600",
+    "sentToSelf": "688344"
+  },
+  {
+    "time": 1690342810,
+    "txs": 1,
+    "received": "0",
+    "sent": "688344",
+    "sentToSelf": "0"
+  }
+]

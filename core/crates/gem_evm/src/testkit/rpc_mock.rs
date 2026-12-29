@@ -39,6 +39,7 @@ impl Transaction {
             hash: TEST_TRANSACTION_ID.to_string(),
             from: "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7".to_string(),
             gas: 21_000,
+            gas_price: None,
             input: "0x".to_string(),
             to: None,
             value: BigUint::from(0u8),
@@ -60,7 +61,7 @@ impl TransactionReceipt {
     pub fn mock() -> Self {
         Self {
             gas_used: BigUint::from(21_000u32),
-            effective_gas_price: BigUint::from(20_000_000_000u64),
+            effective_gas_price: Some(BigUint::from(20_000_000_000u64)),
             l1_fee: None,
             logs: vec![],
             status: Some("0x1".to_string()),
