@@ -14,7 +14,13 @@ impl CacherClient {
         self.take_sorted_set(events_key(device_id, retention)).await
     }
 
-    pub async fn add_events(&self, device_id: &str, retention: Duration, events: &[(String, f64)]) -> Result<(), Box<dyn Error + Send + Sync>> {
+    pub async fn add_events(&self, device_id: &str, retention: Duration, events: &[StreamEvent]) -> Result<(), Box<dyn Error + Send + Sync>> {
+        let expires_at = unix_timestamp().saturating_add(retention.as_secs()) as f64;
+        let entries = events.iter().map(|event| Ok((serde_json::to_string(event)?, expires_at))).collect::<Result<Vec<_>, serde_json::Error>>()?;
+        self.restore_events(device_id, retention, &entries).await
+    }
+
+    pub async fn restore_events(&self, device_id: &str, retention: Duration, events: &[(String, f64)]) -> Result<(), Box<dyn Error + Send + Sync>> {
         if events.is_empty() {
             return Ok(());
         }

@@ -3,13 +3,13 @@ use std::sync::Arc;
 
 use futures::future;
 use nft::NFTChain;
-use primitives::{AssetId, Chain, PriceId, TransactionIdRequest};
+use primitives::{AssetId, BalanceHistorySource, Chain, PriceId};
 use services::Services;
 use services::assets::AssetMetrics;
 use settings::Settings;
 use streamer::{
-    ChainAddressPayload, ConsumerConfig, ConsumerStatusReporter, FetchAssetAssociationsPayload, FetchAssetsPayload, FetchBlocksPayload, FetchListPayload, FetchNFTAssetPayload, FetchPricesPayload, QueueName, ShutdownReceiver,
-    StreamProducer, StreamReader, run_consumer,
+    ChainAddressPayload, ConsumerConfig, ConsumerStatusReporter, FetchAssetAssociationsPayload, FetchAssetsPayload, FetchBlocksPayload, FetchListPayload, FetchNFTAssetPayload, FetchPricesPayload, FetchTransactionsPayload, QueueName,
+    ShutdownReceiver, StreamProducer, StreamReader, run_consumer,
 };
 
 use crate::consumers::runner::ChainConsumerRunner;
@@ -52,6 +52,7 @@ pub async fn run_consumer_indexer(
                     FetchPricesMetadata => run_fetch_prices_metadata(services, shutdown, reporter).await,
                     FetchTokenAssociations => run_fetch_token_associations(services, shutdown, reporter, metrics).await,
                     FetchCoinAssociations => run_fetch_coin_associations(services, shutdown, reporter).await,
+                    FetchBalanceChanges => run_fetch_balance_changes(services, shutdown, reporter).await,
                     FetchNftAssociations => run_fetch_nft_associations(services, shutdown, reporter).await,
                     FetchNftAssets => run_fetch_nft_assets(services, shutdown, reporter).await,
                     FetchAddressTransactions => run_fetch_transaction_associations(services, shutdown, reporter).await,
@@ -147,6 +148,17 @@ async fn run_fetch_coin_associations(services: Services, shutdown: ShutdownRecei
         .await
 }
 
+async fn run_fetch_balance_changes(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
+    let chains = Chain::all().into_iter().filter(|chain| chain.balance_history_source() == Some(BalanceHistorySource::Endpoint)).collect();
+    ChainConsumerRunner::new(services, QueueName::FetchBalanceChanges, shutdown, reporter)
+        .await?
+        .run_for_chains(chains, |runner, chain| async move {
+            let consumer = runner.services.fetch_balance_changes_consumer(chain, &consumer_user_agent(&runner.name(chain)));
+            runner.consume::<ChainAddressPayload, _, usize>(chain, consumer).await
+        })
+        .await
+}
+
 async fn run_fetch_nft_associations(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
     let chains: Vec<Chain> = NFTChain::all().into_iter().map(Into::into).collect();
     ChainConsumerRunner::new(services, QueueName::FetchNftAssociations, shutdown, reporter)
@@ -178,7 +190,7 @@ async fn run_fetch_transactions(services: Services, shutdown: ShutdownReceiver, 
         .await?
         .run(|runner, chain| async move {
             let consumer = runner.services.fetch_transaction_consumer(chain, &consumer_user_agent(&runner.name(chain)), runner.stream_producer().await?).await?;
-            runner.consume::<TransactionIdRequest, _, usize>(chain, consumer).await
+            runner.consume::<FetchTransactionsPayload, _, usize>(chain, consumer).await
         })
         .await
 }

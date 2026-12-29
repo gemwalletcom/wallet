@@ -1,6 +1,8 @@
 use crate::currency::Currency;
 use crate::fiat_assets::{FiatAsset, FiatAssetLimits};
-use crate::{Asset, AssetId, Chain, DateTime, FiatAssetSymbol, FiatProvider, FiatProviderCountry, FiatProviderName, FiatQuote, FiatQuoteType, FiatQuoteUrlData, FiatTransaction, FiatTransactionStatus, FiatTransactionUpdate, PaymentType};
+use crate::{
+    Asset, AssetId, Chain, DateTime, DeviceLocale, FiatAssetSymbol, FiatProvider, FiatProviderCountry, FiatProviderName, FiatQuote, FiatQuoteType, FiatQuoteUrlData, FiatTransaction, FiatTransactionStatus, FiatTransactionUpdate, PaymentType,
+};
 use num_bigint::BigUint;
 use std::collections::HashMap;
 
@@ -56,7 +58,7 @@ impl FiatQuoteUrlData {
             wallet_address: "0x123".to_string(),
             ip_address: "127.0.0.1".to_string(),
             country_code: "US".to_string(),
-            locale: "en".to_string(),
+            locale: DeviceLocale::EN,
         }
     }
 }

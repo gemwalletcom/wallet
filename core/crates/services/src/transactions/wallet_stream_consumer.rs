@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cacher::CacherClient;
-use primitives::{StreamEvent, StreamTransactionsUpdate, StreamWalletUpdate, WalletId, unix_timestamp};
+use primitives::{StreamEvent, StreamTransactionsUpdate, StreamWalletUpdate, WalletId};
 
 use super::repository::Repository;
 use streamer::{WalletStreamEvent, WalletStreamPayload, consumer::MessageConsumer};
@@ -20,6 +20,7 @@ fn stream_events(wallet_id: WalletId, event: WalletStreamEvent) -> Vec<StreamEve
             wallet_id,
             transactions: transaction_ids,
             asset_ids,
+            details: None,
         })],
         WalletStreamEvent::FiatTransaction => vec![StreamEvent::FiatTransaction(StreamWalletUpdate { wallet_id })],
         WalletStreamEvent::Nft => vec![StreamEvent::Nft(StreamWalletUpdate { wallet_id })],
@@ -37,14 +38,13 @@ impl MessageConsumer<WalletStreamPayload, usize> for WalletStreamConsumer {
         let wallet_row_id = payload.wallet_id;
         let (wallet, devices) = self.repository.get_wallet_with_devices(wallet_row_id).await?;
         let events = stream_events(wallet.wallet_id, payload.event);
-        let expires_at = unix_timestamp().saturating_add(self.retention.as_secs()) as f64;
 
         for device in &devices {
             let mut missed_events = Vec::new();
             for event in &events {
                 let subscribers = self.device_stream.publish_event(&device.id, event).await?;
                 if subscribers == 0 {
-                    missed_events.push((serde_json::to_string(event)?, expires_at));
+                    missed_events.push(event.clone());
                 }
             }
             self.device_stream.add_events(&device.id, self.retention, &missed_events).await?;

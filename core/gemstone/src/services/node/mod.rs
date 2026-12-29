@@ -8,10 +8,11 @@ pub(crate) mod testkit;
 
 use crate::services::error::GemServiceError;
 use crate::services::preferences::GemPreferencesStore;
+use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
-use primitives::Chain;
+use primitives::{Chain, SupportNode};
 use primitives::node::{Node, NodeState};
 
 pub use model::{GemAddNodeError, GemExplorerRow, GemNodeCheck, GemNodeRow, GemNodeRowTitle, GemNodeSelection, GemNodeStatusState, GemNodeSubtitle};
@@ -88,6 +89,10 @@ impl GemNodeService {
 impl GemNodeService {
     pub(crate) fn node_url(&self, chain: Chain) -> String {
         self.selected_url(chain).unwrap_or_else(|| rules::fallback_node(chain).url)
+    }
+
+    pub(crate) fn support_nodes(&self) -> BTreeMap<Chain, SupportNode> {
+        Chain::all().into_iter().filter_map(|chain| Some((chain, rules::support_node(chain, &self.node_url(chain))?))).collect()
     }
 
     fn selected_url(&self, chain: Chain) -> Option<String> {
@@ -194,6 +199,29 @@ mod tests {
             assert!(!service.get_nodes(Chain::Ethereum).await.unwrap().iter().any(|node| node.url == "https://custom.example"));
             assert!(service.get_nodes(Chain::Ethereum).await.unwrap().iter().any(|node| node.url == default_url));
         });
+    }
+
+    #[test]
+    fn test_support_nodes_name_the_kind_of_each_node_that_is_not_the_default() {
+        let preferences = Arc::new(MemoryPreferencesStore::default());
+        let service = GemNodeService::new(Arc::new(MemoryNodeStore::default()), preferences.clone());
+        assert_eq!(service.support_nodes(), BTreeMap::new());
+
+        preferences.set(node_key(Chain::Bitcoin), NodeRegion::Us.url(Chain::Bitcoin)).unwrap();
+        preferences.set(node_key(Chain::Solana), NodeRegion::Eu.url(Chain::Solana)).unwrap();
+        preferences.set(node_key(Chain::Sui), NodeRegion::Asia.url(Chain::Sui)).unwrap();
+        preferences.set(node_key(Chain::Ton), "https://toncenter.com".to_string()).unwrap();
+        preferences.set(node_key(Chain::Ethereum), "https://custom.example/secret-key".to_string()).unwrap();
+
+        assert_eq!(
+            service.support_nodes(),
+            BTreeMap::from([
+                (Chain::Solana, SupportNode::GemEu),
+                (Chain::Sui, SupportNode::GemAsia),
+                (Chain::Ton, SupportNode::Public),
+                (Chain::Ethereum, SupportNode::Custom),
+            ])
+        );
     }
 
     #[test]

@@ -52,6 +52,7 @@ public final class SupportChatSceneViewModel {
 
     func load() async {
         loadState = await service.refresh(messages: query.value.map { $0.toGem() })
+        await service.updateContact(timezone: TimeZone.current.identifier)
     }
 
     func enableNotificationsForSupport() async {

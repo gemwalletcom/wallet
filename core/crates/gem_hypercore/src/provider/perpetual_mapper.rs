@@ -224,7 +224,11 @@ fn map_account_summary(positions: &[AssetPositions], balance: &PerpetualBalance)
     let account_value = balance.available + balance.reserved;
     let total_ntl_pos: f64 = positions.iter().map(|p| p.margin_summary.total_ntl_pos).sum();
     let total_margin_used: f64 = positions.iter().map(|p| p.margin_summary.total_margin_used).sum();
-    let unrealized_pnl: f64 = positions.iter().flat_map(|p| &p.asset_positions).map(|p| p.position.unrealized_pnl.parse().unwrap_or(0.0)).sum();
+    let unrealized_pnl: f64 = positions
+        .iter()
+        .flat_map(|p| &p.asset_positions)
+        .map(|p| p.position.unrealized_pnl.parse().unwrap_or(0.0))
+        .fold(0.0, |total: f64, pnl: f64| total + pnl);
 
     let account_leverage = if account_value > 0.0 { total_ntl_pos / account_value } else { 0.0 };
     let margin_usage = if account_value > 0.0 { total_margin_used / account_value } else { 0.0 };
@@ -877,7 +881,7 @@ mod tests {
         assert_eq!(summary.account_value, 20000.0, "the main dex and a HIP-3 dex add up");
         assert_eq!(summary.account_leverage, 0.5);
         assert_eq!(summary.margin_usage, 0.2);
-        assert_eq!(summary.unrealized_pnl, 0.0);
+        assert_eq!(summary.unrealized_pnl.to_string(), "0", "no open position is zero, not minus zero");
 
         let isolated: AssetPositions = serde_json::from_str(include_str!("../../testdata/perpetual_positions_response_clearinghouse_state_isolated.json")).unwrap();
         let with_positions = [AssetPositions::mock(), isolated];

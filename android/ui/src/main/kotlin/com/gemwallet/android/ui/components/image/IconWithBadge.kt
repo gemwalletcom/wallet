@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.ui.components.list_item.ListItemImage
+import com.gemwallet.android.ui.components.list_item.SelectionCheckmark
 import com.gemwallet.android.ui.style.badgeImage
 import com.gemwallet.android.ui.theme.listItemIconSize
 import com.gemwallet.android.ui.theme.space2
@@ -28,13 +29,13 @@ fun AssetIcon(asset: Asset, size: Dp = listItemIconSize, badgeBackgroundColor: C
 }
 
 @Composable
-fun AssetIcon(icon: GemAssetIcon, size: Dp = listItemIconSize, badgeBackgroundColor: Color? = null) {
-    IconWithBadge(
-        image = ListItemImage.Asset(icon),
-        badgeImage = icon.badgeImage(),
-        size = size,
-        badgeBackgroundColor = badgeBackgroundColor,
-    )
+fun AssetIcon(icon: GemAssetIcon, size: Dp = listItemIconSize, badgeBackgroundColor: Color? = null, isSelected: Boolean = false) {
+    val image = ListItemImage.Asset(icon)
+    if (isSelected) {
+        IconWithBadge(image = image, size = size, badgeBackgroundColor = badgeBackgroundColor, badge = { SelectionCheckmark() })
+    } else {
+        IconWithBadge(image = image, badgeImage = icon.badgeImage(), size = size, badgeBackgroundColor = badgeBackgroundColor)
+    }
 }
 
 @Composable

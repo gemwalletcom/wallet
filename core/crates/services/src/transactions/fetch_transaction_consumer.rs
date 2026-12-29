@@ -2,10 +2,9 @@ use std::error::Error;
 use std::sync::Arc;
 
 use super::repository::Repository;
-use cacher::{CacherClient, ThrottledTask};
 use chain_providers::ChainProviders;
 use primitives::{Transaction, TransactionId, TransactionIdRequest};
-use streamer::{StreamProducerQueue, TransactionsPayload, consumer::MessageConsumer};
+use streamer::{FetchTransactionsPayload, StreamProducerQueue, TransactionsPayload, consumer::MessageConsumer};
 use swapper::{SwapResultRequest, swapper::GemSwapper};
 
 use crate::transactions::transaction_with_swap_result;
@@ -14,19 +13,29 @@ pub struct FetchTransactionConsumer {
     pub providers: ChainProviders,
     pub swapper: Arc<GemSwapper>,
     pub producer: Arc<dyn StreamProducerQueue>,
-    pub throttle: CacherClient,
     pub(crate) repository: Arc<dyn Repository>,
 }
 
 impl FetchTransactionConsumer {
-    pub(crate) fn new(providers: ChainProviders, swapper: Arc<GemSwapper>, producer: Arc<dyn StreamProducerQueue>, throttle: CacherClient, repository: Arc<dyn Repository>) -> Self {
-        Self {
-            providers,
-            swapper,
-            producer,
-            throttle,
-            repository,
-        }
+    pub(crate) fn new(providers: ChainProviders, swapper: Arc<GemSwapper>, producer: Arc<dyn StreamProducerQueue>, repository: Arc<dyn Repository>) -> Self {
+        Self { providers, swapper, producer, repository }
+    }
+
+    async fn fetch_transaction(&self, request: TransactionIdRequest) -> Result<Option<Transaction>, Box<dyn Error + Send + Sync>> {
+        let swap_provider = request.swap_provider;
+        let id = TransactionId::new(request.chain, request.hash.clone());
+        let transaction = match self.providers.get_transaction_by_hash(request).await? {
+            Some(transaction) => transaction,
+            None => match self.stored_transaction(id).await? {
+                Some(transaction) => transaction,
+                None => return Ok(None),
+            },
+        };
+        let Some(provider) = swap_provider else {
+            return Ok(Some(transaction));
+        };
+        let result = self.swapper.get_swap_result(provider, &SwapResultRequest::from(&transaction)).await?;
+        Ok(Some(transaction_with_swap_result(transaction, result)))
     }
 
     async fn stored_transaction(&self, id: TransactionId) -> Result<Option<Transaction>, Box<dyn Error + Send + Sync>> {
@@ -35,33 +44,19 @@ impl FetchTransactionConsumer {
     }
 }
 
-impl MessageConsumer<TransactionIdRequest, usize> for FetchTransactionConsumer {
-    async fn should_consume(&self, payload: &TransactionIdRequest) -> Result<bool, Box<dyn Error + Send + Sync>> {
-        self.throttle
-            .try_start(ThrottledTask::FetchTransaction {
-                chain: payload.chain.as_ref(),
-                hash: &payload.hash,
-            })
-            .await
+impl MessageConsumer<FetchTransactionsPayload, usize> for FetchTransactionConsumer {
+    async fn should_consume(&self, _payload: &FetchTransactionsPayload) -> Result<bool, Box<dyn Error + Send + Sync>> {
+        Ok(true)
     }
 
-    async fn consume(&self, payload: TransactionIdRequest) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        let (chain, swap_provider) = (payload.chain, payload.swap_provider);
-        let id = TransactionId::new(chain, payload.hash.clone());
-        let transaction = match self.providers.get_transaction_by_hash(payload).await? {
-            Some(transaction) => transaction,
-            None => match self.stored_transaction(id).await? {
-                Some(transaction) => transaction,
-                None => return Ok(0),
-            },
+    async fn consume(&self, payload: FetchTransactionsPayload) -> Result<usize, Box<dyn Error + Send + Sync>> {
+        let transactions = match payload {
+            FetchTransactionsPayload::Transaction(request) => self.fetch_transaction(request).await?.into_iter().collect(),
+            FetchTransactionsPayload::Transactions(requests) => self.providers.get_transactions_by_hash(requests).await,
         };
-        let transaction = match swap_provider {
-            Some(provider) => {
-                let result = self.swapper.get_swap_result(provider, &SwapResultRequest::from(&transaction)).await?;
-                transaction_with_swap_result(transaction, result)
-            }
-            None => transaction,
+        let Some(chain) = transactions.first().map(|transaction| transaction.id.chain) else {
+            return Ok(0);
         };
-        self.producer.publish_transactions(TransactionsPayload::new(chain, vec![transaction])).await
+        self.producer.publish_transactions(TransactionsPayload::new(chain, transactions)).await
     }
 }

@@ -35,12 +35,13 @@ impl PriceHandler {
         }
     }
 
-    pub async fn next_interval(&mut self) {
-        self.interval.tick().await;
-    }
-
-    pub fn take_prices(&mut self) -> Vec<AssetPrice> {
-        self.prices_to_publish.drain().map(|(_, v)| v).collect()
+    pub async fn next_prices(&mut self) -> Vec<AssetPrice> {
+        loop {
+            self.interval.tick().await;
+            if !self.prices_to_publish.is_empty() {
+                return self.prices_to_publish.drain().map(|(_, price)| price).collect();
+            }
+        }
     }
 
     fn get_channel_ids(&self) -> Vec<String> {

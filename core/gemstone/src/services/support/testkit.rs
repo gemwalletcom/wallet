@@ -70,6 +70,8 @@ impl super::GemSupportService {
                 provider,
                 Arc::new(crate::services::banner::testkit::MemoryNotificationPermissions::default()),
             )),
+            Arc::new(crate::services::node::GemNodeService::mock()),
+            Arc::new(crate::services::wallet_session::GemWalletSessionService::mock(Arc::new(crate::services::wallet::testkit::MemoryWalletStore::default()), None)),
         )
     }
 }

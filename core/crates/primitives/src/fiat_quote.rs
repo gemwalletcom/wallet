@@ -1,4 +1,4 @@
-use crate::{Asset, FiatQuoteType, PaymentType, fiat_provider::FiatProvider};
+use crate::{Asset, DeviceLocale, FiatQuoteType, PaymentType, fiat_provider::FiatProvider};
 use num_bigint::BigUint;
 use serde::{Deserialize, Serialize};
 
@@ -98,5 +98,5 @@ pub struct FiatQuoteUrlData {
     pub wallet_address: String,
     pub ip_address: String,
     pub country_code: String,
-    pub locale: String,
+    pub locale: DeviceLocale,
 }

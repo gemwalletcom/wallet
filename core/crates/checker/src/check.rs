@@ -30,7 +30,7 @@ impl Check {
 
     pub(crate) fn interval_after(&self, state: CheckState) -> Duration {
         match state {
-            CheckState::Passed | CheckState::Warning => self.interval,
+            CheckState::Passed => self.interval,
             CheckState::Failed => self.recheck,
         }
     }
@@ -57,7 +57,6 @@ pub enum Urgency {
 #[strum(serialize_all = "snake_case")]
 pub enum CheckState {
     Passed,
-    Warning,
     Failed,
 }
 
@@ -69,7 +68,6 @@ pub struct CheckRun {
 impl CheckRun {
     pub fn state(&self) -> CheckState {
         match self.failure() {
-            Some((_, failure)) if failure.is_warning => CheckState::Warning,
             Some(_) => CheckState::Failed,
             None => CheckState::Passed,
         }
@@ -85,6 +83,10 @@ impl CheckRun {
 
     pub fn values(&self) -> impl Iterator<Item = (&String, &f64)> {
         self.attempts.last().into_iter().flat_map(|attempt| &attempt.steps).flat_map(|step| &step.values)
+    }
+
+    pub fn answer(&self) -> Option<&str> {
+        self.attempts.last()?.steps.last()?.answer.as_deref()
     }
 }
 
@@ -103,6 +105,7 @@ impl Attempt {
 pub struct StepRun {
     pub name: String,
     pub latency: Duration,
+    pub answer: Option<String>,
     pub values: Values,
     pub failure: Option<Failure>,
 }
@@ -125,7 +128,6 @@ pub struct Failure {
     pub reason: FailureReason,
     pub message: String,
     pub response: String,
-    pub(crate) is_warning: bool,
 }
 
 impl Failure {
@@ -134,7 +136,6 @@ impl Failure {
             reason,
             message: message.into(),
             response: String::new(),
-            is_warning: false,
         }
     }
 

@@ -21,6 +21,7 @@ pub use self::repositories::{
     assets_links_repository::AssetsLinksRepository,
     assets_repository::{AssetFilter, AssetUpdate, AssetsRepository},
     assets_usage_ranks_repository::AssetsUsageRanksRepository,
+    balances_changes_repository::BalancesChangesRepository,
     chains_repository::ChainsRepository,
     charts_repository::{ChartFilter, ChartPoint, ChartResult, ChartsRepository},
     config_repository::ConfigRepository,

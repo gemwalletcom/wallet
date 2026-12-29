@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use cacher::{CacherClient, ThrottledTask};
 use primitives::{AssetId, ChainAddress, NFTAssetId, TransactionIdRequest};
-use streamer::{ChainAddressPayload, FetchAssetAssociationsPayload, FetchListPayload, FetchPricesPayload, StreamProducerQueue};
+use streamer::{ChainAddressPayload, FetchAssetAssociationsPayload, FetchListPayload, FetchPricesPayload, FetchTransactionsPayload, StreamProducerQueue};
 
 use crate::assets::repository::Repository;
 
@@ -62,13 +62,7 @@ impl IndexerClient {
     }
 
     pub async fn refresh_transaction(&self, request: TransactionIdRequest) -> Result<(), Box<dyn Error + Send + Sync>> {
-        self.throttle
-            .reset(&[ThrottledTask::FetchTransaction {
-                chain: request.chain.as_ref(),
-                hash: &request.hash,
-            }])
-            .await?;
-        self.stream_producer.publish_fetch_transactions(vec![request]).await?;
+        self.stream_producer.publish_fetch_transactions(request.chain, FetchTransactionsPayload::Transaction(request)).await?;
         Ok(())
     }
 }

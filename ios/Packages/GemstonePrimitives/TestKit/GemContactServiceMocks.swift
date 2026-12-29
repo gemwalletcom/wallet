@@ -80,6 +80,7 @@ public final class GemSupportServiceMock: GemSupportServiceProtocol, @unchecked 
     public var imageFileError: Error?
 
     public private(set) var refreshedMessageIds: [[String]] = []
+    public private(set) var contactTimezones: [String] = []
     public private(set) var sentTexts: [String] = []
     public private(set) var retriedMessageIds: [String] = []
     public private(set) var requestedImageUrls: [String] = []
@@ -117,6 +118,10 @@ public final class GemSupportServiceMock: GemSupportServiceProtocol, @unchecked 
         if let sendError {
             throw sendError
         }
+    }
+
+    public func updateContact(timezone: String) async {
+        contactTimezones.append(timezone)
     }
 
     public func sendText(content: String) async throws {

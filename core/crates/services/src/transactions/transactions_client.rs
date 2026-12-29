@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::sync::Arc;
 
-use primitives::{AssetId, DateTime, Transaction, TransactionId, TransactionsResponse};
+use primitives::{AssetId, DateTime, Transaction, TransactionId, TransactionsResponse, WalletId};
 
 use super::repository::{Repository, WalletTransactionsQuery};
 
@@ -34,6 +34,10 @@ impl TransactionsClient {
             offset,
         };
         Ok(self.repository.get_wallet_transactions(query).await?)
+    }
+
+    pub async fn get_transactions_by_ids(&self, device_row_id: i32, wallet_id: &WalletId, ids: Vec<TransactionId>) -> Result<TransactionsResponse, Box<dyn Error + Send + Sync>> {
+        Ok(self.repository.get_wallet_transactions_by_ids(device_row_id, wallet_id.clone(), ids).await?)
     }
 
     pub async fn get_transactions_by_device_id(&self, device_id: &str) -> Result<TransactionsResponse, Box<dyn Error + Send + Sync>> {
