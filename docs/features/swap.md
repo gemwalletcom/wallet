@@ -60,7 +60,7 @@ On-chain providers swap a fixed amount at the exact slippage; only OKX DEX takes
 
 | Provider | Amount | Slippage | Status tracking | Vault discovery | Refund returns | Refund recorded |
 | --- | --- | --- | :---: | :---: | --- | --- |
-| [NEAR Intents](../../core/crates/swapper/src/near_intents/provider.rs) | Flexible | Exact | ✅ | ✅ | Asset paid; rarely a part, beside the payout | 🏗️ |
+| [NEAR Intents](../../core/crates/swapper/src/near_intents/provider.rs) | Flexible | Exact | ✅ | ✅ | Asset paid less the network fee; rarely a part, beside the payout | ✅ (refunds on Bitcoin, Solana, BNB Chain, Polygon, Avalanche C-Chain, TON and Stellar also show as a separate transfer) |
 | [Relay](../../core/crates/swapper/src/relay/provider.rs) | Flexible from Bitcoin; fixed otherwise | Auto | ✅ | ✅ | Asset paid, or the one Relay already swapped it into, usually USDC | ✅ |
 | [Across](../../core/crates/swapper/src/across/provider.rs) | Fixed | Exact | ✅ | ✅ | Asset paid; ETH as WETH | 🏗️ (shows Refunded about an hour before the funds arrive) |
 | [THORChain](../../core/crates/swapper/src/thorchain/provider.rs) | Fixed from EVM; flexible otherwise | Exact | ✅ | ✅ | Asset paid less the network fee; whole, or a part beside the payout | ✅ (a whole refund only when the swap set a minimum) |
