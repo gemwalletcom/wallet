@@ -232,10 +232,10 @@ mod tests {
             Transaction { created_at: now, ..Transaction::mock_swap() },
             Ok(TransactionUpdate::new(
                 TransactionState::InTransit,
-                vec![TransactionChange::Metadata(TransactionMetadata::Swap(TransactionSwapMetadata {
+                vec![TransactionChange::Metadata(TransactionMetadata::Swap(Box::new(TransactionSwapMetadata {
                     to: TransactionAssetValue::new(AssetId::from_chain(Chain::Bitcoin), BigUint::parse_bytes(b"9900000000000000000", 10).unwrap()),
                     ..TransactionSwapMetadata::mock()
-                }))],
+                })))],
             )),
             now,
         )
@@ -364,7 +364,7 @@ mod tests {
             created_at: now,
             ..Transaction::mock_swap()
         };
-        let changes = vec![TransactionChange::Metadata(TransactionMetadata::Swap(TransactionSwapMetadata::mock()))];
+        let changes = vec![TransactionChange::Metadata(TransactionMetadata::Swap(Box::new(TransactionSwapMetadata::mock())))];
 
         let result = merge_polled_update(&store, polled, Ok(TransactionUpdate::new(TransactionState::InTransit, changes)), now).unwrap().unwrap();
 

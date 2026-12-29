@@ -117,7 +117,7 @@ fn in_transit_swap_update(result: SwapResult, stored: TransactionSwapMetadata) -
         result.metadata
     };
     let changes = metadata
-        .map(|metadata| TransactionChange::Metadata(TransactionMetadata::Swap(metadata)))
+        .map(|metadata| TransactionChange::Metadata(TransactionMetadata::Swap(Box::new(metadata))))
         .into_iter()
         .chain([TransactionChange::ConfirmationEtaSeconds(eta_in_seconds)])
         .collect();
@@ -265,7 +265,7 @@ mod tests {
                 eta_in_seconds,
                 ..SwapResult::from(status)
             };
-            let saved = saved.map(|metadata| TransactionChange::Metadata(TransactionMetadata::Swap(metadata)));
+            let saved = saved.map(|metadata| TransactionChange::Metadata(TransactionMetadata::Swap(Box::new(metadata))));
             let changes = saved.into_iter().chain([TransactionChange::ConfirmationEtaSeconds(eta)]).collect();
             assert_eq!(in_transit_swap_update(result, stored.clone()), TransactionUpdate::new(state, changes));
         }
