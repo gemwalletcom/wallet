@@ -1,4 +1,5 @@
 use std::error::Error;
+use std::io::ErrorKind;
 
 use axum::extract::ws::{CloseFrame, Message, WebSocket, close_code};
 use futures::StreamExt;
@@ -35,7 +36,7 @@ pub async fn run(config: &StreamObserverConfig, observer: &mut StreamObserver, m
 
 async fn stream_events(config: &StreamObserverConfig, observer: &mut StreamObserver, socket: &mut WebSocket, redis_connection: &mut MultiplexedConnection, rx: &mut UnboundedReceiver<PushInfo>, mut shutdown: ShutdownReceiver) {
     if let Err(error) = flush_device_stream_events(observer, &config.device_stream, socket).await {
-        error_fields!("websocket failed to flush device stream events", message = format!("{error:?}"));
+        log_stream_error("websocket failed to flush device stream events", error.as_ref());
         return;
     }
 
@@ -61,7 +62,7 @@ async fn stream_events(config: &StreamObserverConfig, observer: &mut StreamObser
             }
             event = observer.next_event() => {
                 if let Err(error) = observer.send_event(socket, event).await {
-                    error_fields!("websocket send event error", message = format!("{error:?}"));
+                    log_stream_error("websocket send event error", error.as_ref());
                     break;
                 }
             }
@@ -77,7 +78,7 @@ async fn stream_events(config: &StreamObserverConfig, observer: &mut StreamObser
                 match observer.receive_redis_message(&message) {
                     Ok(Some(event)) => {
                         if let Err(error) = observer.send_event(socket, event).await {
-                            error_fields!("websocket send event error", message = format!("{error:?}"));
+                            log_stream_error("websocket send event error", error.as_ref());
                             break;
                         }
                     }
@@ -94,14 +95,12 @@ async fn stream_events(config: &StreamObserverConfig, observer: &mut StreamObser
                             unanswered_pings = 0;
                         }
                         if let Err(error) = observer.respond_to_ws_message(message, redis_connection, socket).await {
-                            error_fields!("websocket message handler error", message = format!("{error:?}"));
+                            log_stream_error("websocket message handler error", error.as_ref());
                             break;
                         }
                     }
                     Some(Err(error)) => {
-                        if !is_disconnect_error(&error) {
-                            error_fields!("websocket stream error", message = format!("{error:?}"));
-                        }
+                        log_stream_error("websocket stream error", &error);
                         break;
                     }
                     None => {
@@ -113,11 +112,21 @@ async fn stream_events(config: &StreamObserverConfig, observer: &mut StreamObser
     }
 }
 
-fn is_disconnect_error(error: &axum::Error) -> bool {
-    let mut source: Option<&(dyn Error + 'static)> = Some(error);
+fn log_stream_error(message: &str, error: &(dyn Error + 'static)) {
+    if !is_disconnect_error(error) {
+        error_fields!(message, message = format!("{error:?}"));
+    }
+}
+
+fn is_disconnect_error(error: &(dyn Error + 'static)) -> bool {
+    let mut source = Some(error);
     while let Some(current) = source {
         if let Some(error) = current.downcast_ref::<WsError>() {
-            return matches!(error, WsError::Protocol(_) | WsError::ConnectionClosed | WsError::AlreadyClosed);
+            return match error {
+                WsError::Protocol(_) | WsError::ConnectionClosed | WsError::AlreadyClosed => true,
+                WsError::Io(error) => [ErrorKind::BrokenPipe, ErrorKind::ConnectionReset].contains(&error.kind()),
+                _ => false,
+            };
         }
         source = current.source();
     }
@@ -140,7 +149,7 @@ async fn flush_device_stream_events(observer: &mut StreamObserver, device_stream
 
 #[cfg(test)]
 mod tests {
-    use std::io::Error as IoError;
+    use std::io::{Error as IoError, ErrorKind};
 
     use axum::extract::ws::WebSocketUpgrade;
     use axum::{Error as AxumError, Router, routing::get};
@@ -175,12 +184,19 @@ mod tests {
 
     #[test]
     fn test_is_disconnect_error() {
-        for error in [WsError::ConnectionClosed, WsError::AlreadyClosed, WsError::Protocol(ProtocolError::ResetWithoutClosingHandshake)] {
+        for error in [
+            WsError::ConnectionClosed,
+            WsError::AlreadyClosed,
+            WsError::Protocol(ProtocolError::ResetWithoutClosingHandshake),
+            WsError::Io(ErrorKind::BrokenPipe.into()),
+            WsError::Io(ErrorKind::ConnectionReset.into()),
+        ] {
             assert!(is_disconnect_error(&AxumError::new(error)));
         }
 
         assert!(is_disconnect_error(&AxumError::new(AxumError::new(WsError::ConnectionClosed))));
         assert!(!is_disconnect_error(&AxumError::new(WsError::Io(IoError::other("read failed")))));
         assert!(!is_disconnect_error(&AxumError::new(IoError::other("unrelated failure"))));
+        assert!(!is_disconnect_error(&IoError::from(ErrorKind::ConnectionReset)));
     }
 }
