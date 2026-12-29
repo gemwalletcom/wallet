@@ -1,8 +1,9 @@
 {
   "status": "SUCCESS",
   "swapDetails": {
-    "amountIn": "70000000",
+    "depositedAmount": "70000000",
     "amountOut": "101438912",
+    "refundedAmount": "0",
     "originChainTxHashes": [
       {
         "hash": "0x6a083d43a80f236ba5952dfdccaf99e3935a1dadef7d9f55e64857cccd2ac408",

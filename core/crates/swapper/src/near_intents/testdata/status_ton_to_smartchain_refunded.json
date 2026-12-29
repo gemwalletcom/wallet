@@ -1,8 +1,10 @@
 {
   "status": "REFUNDED",
   "swapDetails": {
-    "amountIn": null,
+    "depositedAmount": "6321766",
     "amountOut": null,
+    "refundedAmount": "6212779",
+    "refundReason": "NO_LIQUIDITY",
     "originChainTxHashes": [
       {
         "hash": "145c3d667b373efdb3023476dd1f2199096ce65878723a04929964dc2304d09a",
