@@ -506,13 +506,6 @@ pub struct Okx {
 #[cfg(any(test, debug_assertions))]
 pub mod testkit;
 
-pub fn service_user_agent(service: &str, sub_service: Option<&str>) -> String {
-    match sub_service {
-        Some(sub) => format!("{}_{}", service, sub),
-        None => service.to_string(),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

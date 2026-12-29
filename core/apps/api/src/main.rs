@@ -44,7 +44,7 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
     let config = services.config();
 
     let prices = services.prices(cacher_client.clone());
-    let user_agent = settings::service_user_agent("api", None);
+    let user_agent = gem_reqwest::service_user_agent(gem_reqwest::Service::Api, None);
     let endpoints = ProviderFactory::get_chain_endpoints(settings);
     let native_provider = Arc::new(NativeProvider::new_with_endpoints(endpoints));
     let stream_producer = services.stream_producer("api", services::no_shutdown()).await?;
@@ -76,7 +76,7 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
         price_alerts: Arc::new(services.price_alerts()),
         chain: Arc::new(services.chain(&user_agent)),
         fee_estimates: Arc::new(services.fee_estimates(assets.clone(), prices.clone(), cacher_client.clone(), &user_agent)),
-        nodes_status: Arc::new(services.nodes_status()),
+        nodes_status: Arc::new(services.nodes_status(&user_agent)?),
         swapper: services.swapper(),
         markets: Arc::new(services.markets(cacher_client.clone())),
         webhooks: Arc::new(services.webhooks(stream_producer.clone())),

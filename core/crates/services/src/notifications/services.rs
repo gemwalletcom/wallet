@@ -4,8 +4,8 @@ use std::sync::Arc;
 use cacher::CacherClient;
 use chain_providers::ChainProviders;
 use config_keys::ConfigKey;
+use gem_reqwest::{Service, service_user_agent};
 use pusher::{PushProvider, PusherClient, PusherConfig};
-use settings::service_user_agent;
 use streamer::{ShutdownReceiver, StreamProducer, StreamProducerQueue};
 
 use super::repository::{PostgresRepository, Repository};
@@ -79,7 +79,7 @@ impl Services {
             repository: self.notifications_repository(),
             throttle: self.cacher().await?,
             price_alert_client: self.price_alerts(),
-            chain_providers: Arc::new(self.chain_providers(&service_user_agent("daemon", Some("stake_rewards")))),
+            chain_providers: Arc::new(self.chain_providers(&service_user_agent(Service::Daemon, Some("stake_rewards")))),
             stake_rewards_config: StakeRewardsConfig {
                 threshold: config.get_f64(ConfigKey::AlerterStakeRewardsThreshold).await?,
                 lookback: config.get_duration(ConfigKey::AlerterStakeRewardsLookback).await?,

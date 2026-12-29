@@ -4,15 +4,13 @@ use std::future::ready;
 use futures::stream::{self, BoxStream};
 use futures::{SinkExt, Stream, StreamExt, TryFutureExt, TryStreamExt};
 use gem_client::{ClientError, Response};
-use gem_reqwest::{ReqwestClient, builder};
+use gem_reqwest::{ReqwestClient, Service, builder, service_user_agent};
 use reqwest::header::{CONNECTION, HeaderValue, SEC_WEBSOCKET_KEY, SEC_WEBSOCKET_VERSION, UPGRADE};
 use reqwest::{Client, Error, Request, RequestBuilder, StatusCode, Url};
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::handshake::client::generate_key;
 use tokio_tungstenite::tungstenite::protocol::Role;
 use tokio_tungstenite::tungstenite::{Error as SocketError, Message};
-
-const USER_AGENT: &str = concat!("Gem/Checker/", env!("CARGO_PKG_VERSION"));
 
 pub trait CheckClient: Send + Sync {
     fn send(&self, request: Request) -> BoxStream<'_, Result<Response, ClientError>>;
@@ -25,9 +23,10 @@ pub struct HttpCheckClient {
 
 impl HttpCheckClient {
     pub fn new() -> Result<Self, Error> {
+        let user_agent = service_user_agent(Service::Checker, None);
         Ok(Self {
-            http: builder().user_agent(USER_AGENT).build()?,
-            websocket: builder().user_agent(USER_AGENT).http1_only().build()?,
+            http: builder().user_agent(&user_agent).build()?,
+            websocket: builder().user_agent(&user_agent).http1_only().build()?,
         })
     }
 

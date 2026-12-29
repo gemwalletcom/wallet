@@ -1,9 +1,9 @@
 use std::error::Error;
 use std::sync::Arc;
 
+use gem_reqwest::{Service, service_user_agent};
 use job_runner::{JobHandle, ShutdownReceiver};
 use primitives::Chain;
-use settings::service_user_agent;
 
 use crate::model::WorkerService;
 use crate::worker::context::WorkerContext;
@@ -27,7 +27,7 @@ pub async fn jobs(context: WorkerContext, shutdown: ShutdownReceiver) -> Result<
             let services = services.clone();
             let assets = assets.clone();
             move |chain, _| {
-                let providers = Arc::new(services.chain_providers_for(chain, &service_user_agent("daemon", Some("perpetual_updater"))));
+                let providers = Arc::new(services.chain_providers_for(chain, &service_user_agent(Service::Daemon, Some("perpetual_updater"))));
                 let assets = assets.clone();
                 move |_| {
                     let updater = assets.perpetual_updater(providers.clone());
@@ -60,7 +60,7 @@ pub async fn jobs(context: WorkerContext, shutdown: ShutdownReceiver) -> Result<
             let services = services.clone();
             let assets = assets.clone();
             move |chain, _| {
-                let providers = Arc::new(services.chain_providers_for(chain, &service_user_agent("daemon", Some("staking_apy"))));
+                let providers = Arc::new(services.chain_providers_for(chain, &service_user_agent(Service::Daemon, Some("staking_apy"))));
                 let assets = assets.clone();
                 move |_| {
                     let updater = assets.stake_apy_updater(providers.clone());
@@ -72,7 +72,7 @@ pub async fn jobs(context: WorkerContext, shutdown: ShutdownReceiver) -> Result<
             let services = services.clone();
             let assets = assets.clone();
             move |chain, _| {
-                let providers = Arc::new(services.chain_providers_for(chain, &service_user_agent("daemon", Some("scan_validators"))));
+                let providers = Arc::new(services.chain_providers_for(chain, &service_user_agent(Service::Daemon, Some("scan_validators"))));
                 let assets = assets.clone();
                 move |_| {
                     let scanner = assets.validator_scanner(providers.clone());
@@ -84,7 +84,7 @@ pub async fn jobs(context: WorkerContext, shutdown: ShutdownReceiver) -> Result<
             let services = services.clone();
             let assets = assets.clone();
             move |chain, _| {
-                let providers = Arc::new(services.chain_providers_for(chain, &service_user_agent("daemon", Some("scan_static_assets"))));
+                let providers = Arc::new(services.chain_providers_for(chain, &service_user_agent(Service::Daemon, Some("scan_static_assets"))));
                 let assets = assets.clone();
                 move |_| {
                     let scanner = assets.validator_scanner(providers.clone());
