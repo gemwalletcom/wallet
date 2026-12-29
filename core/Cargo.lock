@@ -2061,6 +2061,7 @@ dependencies = [
 name = "gem_client"
 version = "2.114.117"
 dependencies = [
+ "gem_uuid",
  "primitives",
  "serde",
  "serde_json",

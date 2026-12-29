@@ -1,9 +1,4 @@
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
-
 pub const MULTIPART_FORM_DATA: &str = "multipart/form-data";
-
-static BOUNDARY_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 pub struct MultipartForm {
     boundary: String,
@@ -18,10 +13,8 @@ impl Default for MultipartForm {
 
 impl MultipartForm {
     pub fn new() -> Self {
-        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|duration| duration.as_nanos()).unwrap_or_default();
-        let counter = BOUNDARY_COUNTER.fetch_add(1, Ordering::Relaxed);
         Self {
-            boundary: format!("gem-{nanos:x}-{counter:x}"),
+            boundary: format!("gem-{}", gem_uuid::v4()),
             body: Vec::new(),
         }
     }
@@ -34,6 +27,7 @@ impl MultipartForm {
     }
 
     pub fn file(mut self, name: &str, file_name: &str, content_type: &str, data: &[u8]) -> Self {
+        let file_name = file_name.replace('"', "%22").replace('\r', "%0D").replace('\n', "%0A");
         self.part_header(&format!("form-data; name=\"{name}\"; filename=\"{file_name}\""), Some(content_type));
         self.body.extend_from_slice(data);
         self.body.extend_from_slice(b"\r\n");
@@ -73,6 +67,18 @@ mod tests {
             format!(
                 "--{boundary}\r\nContent-Disposition: form-data; name=\"message[timestamp]\"\r\n\r\nnow\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"message[attachments][]\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\npng\r\n--{boundary}--\r\n"
             )
+        );
+    }
+
+    #[test]
+    fn test_file_name_stays_in_its_header() {
+        let form = MultipartForm::new().file("image", "a\"b\r\nX-Injected: 1.png", "image/png", b"png");
+        let boundary = form.boundary.clone();
+        let body = String::from_utf8(form.into_body()).unwrap();
+
+        assert_eq!(
+            body,
+            format!("--{boundary}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"a%22b%0D%0AX-Injected: 1.png\"\r\nContent-Type: image/png\r\n\r\npng\r\n--{boundary}--\r\n")
         );
     }
 }
