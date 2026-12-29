@@ -79,7 +79,6 @@ pub(crate) fn aggregate_chart_rows(client: &mut DatabaseClient, values: Vec<(Str
 pub trait ChartsRepository {
     fn add_charts(&mut self, timeframe: ChartTimeframe, values: Vec<ChartPoint>) -> Result<usize, DatabaseError>;
     fn get_charts(&mut self, price_id: &str, period: &ChartPeriod) -> Result<Vec<ChartResult>, DatabaseError>;
-    fn update_chart_aggregates(&mut self, timeframe: ChartTimeframe) -> Result<usize, DatabaseError>;
     fn delete_charts(&mut self, timeframe: ChartTimeframe, before: DateTime) -> Result<usize, DatabaseError>;
     fn get_charts_by_filter(&mut self, filters: Vec<ChartFilter>) -> Result<Vec<(String, f64)>, DatabaseError>;
 }
@@ -120,15 +119,6 @@ impl ChartsRepository for DatabaseClient {
         .into_iter()
         .map(chart_result)
         .collect())
-    }
-
-    fn update_chart_aggregates(&mut self, timeframe: ChartTimeframe) -> Result<usize, DatabaseError> {
-        let query = match timeframe {
-            ChartTimeframe::Raw => return Ok(0),
-            ChartTimeframe::Hourly => "SELECT aggregate_hourly_charts();",
-            ChartTimeframe::Daily => "SELECT aggregate_daily_charts();",
-        };
-        Ok(diesel::sql_query(query).execute(&mut self.connection)?)
     }
 
     fn delete_charts(&mut self, timeframe: ChartTimeframe, before: DateTime) -> Result<usize, DatabaseError> {

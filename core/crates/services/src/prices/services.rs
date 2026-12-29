@@ -83,10 +83,6 @@ impl PriceJobs {
         MarketsUpdater::new(self.markets_client.clone(), self.coingecko.clone())
     }
 
-    pub async fn aggregate_charts(&self, timeframe: ChartTimeframe) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        ChartsUpdater::new(self.price_client.clone()).aggregate_charts(timeframe).await
-    }
-
     pub async fn delete_expired_charts(&self, timeframe: ChartTimeframe) -> Result<usize, Box<dyn Error + Send + Sync>> {
         let retention = self.config.get_duration(charts_retention_key(timeframe)).await?;
         let before = DateTime::now() - retention;

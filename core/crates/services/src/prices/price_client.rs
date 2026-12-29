@@ -127,10 +127,6 @@ impl PriceClient {
         Ok(AssetPrices { currency, prices })
     }
 
-    pub async fn aggregate_charts(&self, timeframe: ChartTimeframe) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        Ok(self.repository.update_chart_aggregates(timeframe).await?)
-    }
-
     pub async fn delete_charts(&self, timeframe: ChartTimeframe, before: DateTime) -> Result<usize, Box<dyn Error + Send + Sync>> {
         Ok(self.repository.delete_charts(timeframe, before).await?)
     }
