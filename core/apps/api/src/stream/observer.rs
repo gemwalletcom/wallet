@@ -74,7 +74,9 @@ impl StreamObserver {
     }
 
     async fn respond_to_message_payload(&mut self, data: &[u8], redis_connection: &mut MultiplexedConnection, socket: &mut WebSocket) -> Result<(), Box<dyn Error + Send + Sync>> {
-        let message = match serde_json::from_slice::<StreamMessage>(data) {
+        let message = serde_json::from_slice::<StreamMessage>(data);
+        self.metrics.record_stream_message(message.as_ref().ok());
+        let message = match message {
             Ok(message) => message,
             Err(error) => {
                 info_with_fields!("websocket rejected unreadable message", device_id = self.device_id.as_str(), error = error.to_string());

@@ -34,8 +34,9 @@ pub struct StreamMessagePrices {
     pub assets: Vec<AssetId>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, IntoStaticStr)]
 #[serde(tag = "type", content = "data", rename_all = "camelCase")]
+#[strum(serialize_all = "camelCase")]
 pub enum StreamMessage {
     GetPrices(StreamMessagePrices),
     SubscribePrices(StreamMessagePrices),

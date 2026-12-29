@@ -2,10 +2,11 @@ use std::time::Duration;
 
 use http_server::HttpMetrics;
 use metrics::{Counter, Family, Histogram, LabelEncoder, LabelSet, MetricsRegistry, exponential_buckets};
-use primitives::{Chain, PriceAlert, PriceAlertNotificationType, ScanOutcome, ScanProvider, ScanType, StreamEvent};
+use primitives::{Chain, PriceAlert, PriceAlertNotificationType, ScanOutcome, ScanProvider, ScanType, StreamEvent, StreamMessage};
 use services::security::ScanMetrics;
 
 const METRICS_PREFIX: &str = "api";
+const UNREADABLE_STREAM_MESSAGE: &str = "unreadable";
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 struct ScanLabels {
@@ -53,6 +54,7 @@ pub struct Metrics {
     scan_latency: Family<ScanLabels, Histogram>,
     price_alerts_enabled: Family<PriceAlertLabels, Counter>,
     stream_events: Family<StreamEventLabels, Counter>,
+    stream_messages: Family<StreamEventLabels, Counter>,
     http: HttpMetrics,
 }
 
@@ -65,6 +67,8 @@ impl Metrics {
         registry.register("price_alerts_enabled", "Price alerts users enabled", price_alerts_enabled.clone());
         let stream_events = Family::<StreamEventLabels, Counter>::default();
         registry.register("stream_events", "Events sent to apps over the device stream", stream_events.clone());
+        let stream_messages = Family::<StreamEventLabels, Counter>::default();
+        registry.register("stream_messages", "Messages received from apps over the device stream", stream_messages.clone());
         let http = HttpMetrics::new();
         http.register(&mut registry);
         Self {
@@ -72,6 +76,7 @@ impl Metrics {
             scan_latency,
             price_alerts_enabled,
             stream_events,
+            stream_messages,
             http,
         }
     }
@@ -89,6 +94,11 @@ impl Metrics {
 
     pub fn record_stream_event(&self, event: &StreamEvent) {
         self.stream_events.get_or_create(&StreamEventLabels { event: event.into() }).inc();
+    }
+
+    pub fn record_stream_message(&self, message: Option<&StreamMessage>) {
+        let event = message.map_or(UNREADABLE_STREAM_MESSAGE, Into::into);
+        self.stream_messages.get_or_create(&StreamEventLabels { event }).inc();
     }
 
     pub fn http(&self) -> &HttpMetrics {
@@ -117,7 +127,7 @@ impl ScanMetrics for Metrics {
 mod tests {
     use super::*;
     use primitives::response::ErrorDetail;
-    use primitives::{PriceAlertDirection, StreamWalletUpdate, WalletId};
+    use primitives::{PriceAlertDirection, StreamMessagePrices, StreamWalletUpdate, WalletId};
 
     #[test]
     fn test_metrics_provider_outcomes() {
@@ -171,9 +181,13 @@ mod tests {
         metrics.record_stream_event(&wallet_configuration);
         metrics.record_stream_event(&wallet_configuration);
         metrics.record_stream_event(&error);
+        metrics.record_stream_message(Some(&StreamMessage::SubscribePrices(StreamMessagePrices { assets: vec![] })));
+        metrics.record_stream_message(None);
         let body = metrics.encode();
 
         assert!(body.contains(r#"api_stream_events_total{event="walletConfiguration"} 2"#));
         assert!(body.contains(r#"api_stream_events_total{event="error"} 1"#));
+        assert!(body.contains(r#"api_stream_messages_total{event="subscribePrices"} 1"#));
+        assert!(body.contains(r#"api_stream_messages_total{event="unreadable"} 1"#));
     }
 }
