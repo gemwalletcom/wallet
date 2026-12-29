@@ -47,6 +47,38 @@ flowchart LR
 
 The fee follows the shared [Network Fee](../PRODUCT.md#network-fee) section.
 
+## Transactions from before an import
+
+An imported wallet already has a past on its networks. Activity opens with what Gem's server knows and fills in while the server looks up the rest.
+
+```mermaid
+sequenceDiagram
+    participant App
+    participant Gem as Gem's server
+    participant Network as Each network
+    App->>Gem: Wallet imported
+    App->>Gem: Load transactions
+    Gem-->>App: The transactions it already has
+    Gem->>Network: Look up each address
+    Network-->>Gem: Past transactions
+    Gem-->>App: New transactions found
+    App->>Gem: Load transactions
+    App->>Network: Refresh the balances they moved
+```
+
+1. The user imports a wallet, and Activity shows the transactions Gem's server already has.
+2. Gem's server looks up the past transactions of every address in the wallet, on all its networks at the same time.
+3. Activity fills in as they are found, without the user refreshing: the first ones at once, the rest in groups.
+
+| When | Expected | Why |
+|---|---|---|
+| Past transactions are found | they are listed under their own dates, with no push | they are not news |
+| Many are found one after another | they arrive in groups, not one by one | each arrival refreshes the list and the balances |
+| Another wallet in the app has the same address | they appear in both wallets | it is the same account on the network |
+| The address has a long past | only its newest transactions are looked up, up to a limit for each network | |
+| The network offers no lookup by address, such as opBNB or Mantle | Activity starts with the transactions made after the import | |
+| The wallet was created in the app | nothing is looked up | a created wallet has no history |
+
 ## Transactions with several transfers
 
 One transaction can move funds to several addresses, such as an exchange payout or a batch send.
