@@ -1,7 +1,7 @@
 use gem_encoding::decode_base58;
 use num_bigint::{BigInt, Sign};
 use primitives::decode_hex_literal;
-use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
+use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata, TransactionAssetValue};
 use primitives::{AssetId, Chain, Transaction, TransactionState, TransactionType};
 
 use crate::{
@@ -65,7 +65,7 @@ fn settle_payout(context: &ParseContext<'_>) -> Option<Transaction> {
 
     Some(Transaction::new(
         transaction.transaction.signatures.first()?.clone(),
-        transfer.asset_id,
+        transfer.asset.asset_id,
         transfer.from,
         transfer.to,
         None,
@@ -73,7 +73,7 @@ fn settle_payout(context: &ParseContext<'_>) -> Option<Transaction> {
         TransactionState::Confirmed,
         transaction.fee(),
         Chain::Solana.as_asset_id(),
-        transfer.value,
+        transfer.asset.value,
         context.metadata.memo.map(str::to_owned),
         metadata,
         context.created_at,
@@ -107,10 +107,9 @@ fn settle_transfer(transaction: &BlockTransaction, index: usize, settle: &Instru
     };
 
     (credit == BigInt::from(value)).then(|| TransactionAssetTransfer {
-        asset_id,
+        asset: TransactionAssetValue::new(asset_id, value.into()),
         from: payer.clone(),
         to: recipient.clone(),
-        value: value.into(),
     })
 }
 
@@ -193,14 +192,13 @@ mod tests {
         let (token_settle, _) = decode_transaction(include_str!("../../../testdata/mayan_swift_settle_token.json"));
         let parse = |transaction: &BlockTransaction| ProtocolParsers::map_transaction(transaction, created_at, None);
         let payout = TransactionAssetTransfer {
-            asset_id: Chain::Solana.as_asset_id(),
+            asset: TransactionAssetValue::new(Chain::Solana.as_asset_id(), BigUint::from(179_035_091u64)),
             from: "D8cJRpXaCWVK8c3doDq7Ymoz2XE4WyhFhbgNytWwqptA".to_string(),
             to: "9hL4w5EbRWmQyKSnuJtSfSHfY4v9WdoydGYX52T5MjDF".to_string(),
-            value: BigUint::from(179_035_091u64),
         };
         let native = Transaction::new(
             "sEuNxMUZDyhAqSXms9RbHMkcHVYUFj6ETi5FPMuDmiAEXXaPvvBUUkuvKiSV3AkSTfwMu5xM4uz6CwFiexeTpqB".to_string(),
-            payout.asset_id.clone(),
+            payout.asset.asset_id.clone(),
             payout.from.clone(),
             payout.to.clone(),
             None,
@@ -208,7 +206,7 @@ mod tests {
             TransactionState::Confirmed,
             BigUint::from(5_000u64),
             Chain::Solana.as_asset_id(),
-            payout.value.clone(),
+            payout.asset.value.clone(),
             None,
             None,
             created_at,
@@ -228,8 +226,8 @@ mod tests {
         batched.transaction.message.instructions.push(second_settle);
         batched.meta.inner_instructions.as_mut().unwrap().push(InnerInstructions { index: 2, instructions: vec![tip] });
         let second_payout = TransactionAssetTransfer {
+            asset: TransactionAssetValue::new(payout.asset.asset_id.clone(), BigUint::from(50_000u64)),
             to: "DttWaMuVvTiduZRnguLF7jNxTgiMBZ1hyAumKUiL2KRL".to_string(),
-            value: BigUint::from(50_000u64),
             ..payout.clone()
         };
         let asset_transfers = TransactionAssetTransfersMetadata {

@@ -488,8 +488,8 @@ fn header_action(transaction: &Transaction) -> Option<GemTransactionHeaderAction
         | TransactionType::StakeUnfreeze => Some(GemTransactionHeaderAction::Asset { asset_id: transaction.asset_id.clone() }),
         TransactionType::TransferNFT => transaction.nft_asset_id().map(|asset_id| GemTransactionHeaderAction::Nft { asset_id }),
         TransactionType::Swap => transaction.swap_metadata().map(|metadata| GemTransactionHeaderAction::Swap {
-            from_asset_id: metadata.from_asset,
-            to_asset_id: metadata.to_asset,
+            from_asset_id: metadata.from.asset_id,
+            to_asset_id: metadata.to.asset_id,
         }),
         TransactionType::PerpetualOpenPosition | TransactionType::PerpetualClosePosition | TransactionType::PerpetualModifyPosition => Some(GemTransactionHeaderAction::Perpetual { asset_id: transaction.asset_id.clone() }),
         TransactionType::SmartContractCall | TransactionType::AssetActivation | TransactionType::EarnDeposit | TransactionType::EarnWithdraw => None,
@@ -519,8 +519,8 @@ fn refund(extended: &TransactionExtended) -> Option<GemTransactionRefund> {
 fn swap_leg_value(transaction: &Transaction, asset: &Asset, assets: &[Asset], leg: SwapLeg) -> Option<(Asset, GemBigUint)> {
     let metadata = transaction.swap_metadata()?;
     let (asset_id, value) = match leg {
-        SwapLeg::From => (metadata.from_asset, metadata.from_value),
-        SwapLeg::To => (metadata.to_asset, metadata.to_value),
+        SwapLeg::From => (metadata.from.asset_id, metadata.from.value),
+        SwapLeg::To => (metadata.to.asset_id, metadata.to.value),
     };
     let asset = assets.iter().chain([asset]).find(|asset| asset.id == asset_id)?.clone();
     Some((asset, value))
@@ -745,15 +745,15 @@ fn swap_again(transaction: &Transaction, metadata: Option<&TransactionSwapMetada
         return None;
     }
     Some(GemSwapAgain {
-        from_asset_id: metadata.from_asset.clone(),
-        to_asset_id: metadata.to_asset.clone(),
+        from_asset_id: metadata.from.asset_id.clone(),
+        to_asset_id: metadata.to.asset_id.clone(),
     })
 }
 
 fn swap_progress(extended: &TransactionExtended, metadata: Option<&TransactionSwapMetadata>, provider: Option<&SwapperProviderType>) -> Option<GemSwapProgress> {
     let metadata = metadata?;
     let provider = provider.filter(|provider| provider.id.is_cross_chain())?;
-    let from_asset = extended.assets.iter().chain([&extended.asset]).find(|asset| asset.id == metadata.from_asset)?;
+    let from_asset = extended.assets.iter().chain([&extended.asset]).find(|asset| asset.id == metadata.from.asset_id)?;
     let (transfer, swap) = match extended.transaction.state {
         TransactionState::Pending => (GemSwapProgressStep::Pending, GemSwapProgressStep::Waiting),
         TransactionState::InTransit => (GemSwapProgressStep::Completed, GemSwapProgressStep::Pending),
@@ -766,7 +766,7 @@ fn swap_progress(extended: &TransactionExtended, metadata: Option<&TransactionSw
         transfer: GemSwapProgressRow::new(
             GemListRowTitle::Transfer,
             GemLocalizedText::AmountOnNetwork {
-                amount: GemFormattedNumber::asset_amount(&metadata.from_value.clone().into(), from_asset, ValueStyle::Auto),
+                amount: GemFormattedNumber::asset_amount(&metadata.from.value.clone().into(), from_asset, ValueStyle::Auto),
                 network: ChainAsset::from_chain(from_asset.chain()).network_name,
             },
             transfer,
@@ -904,7 +904,7 @@ mod tests {
 
     use super::super::model::GemSwapProgressMarker;
     use super::*;
-    use primitives::{Chain, DateTime, Resource, TransactionPerpetualMetadata};
+    use primitives::{Chain, DateTime, Resource, TransactionAssetValue, TransactionPerpetualMetadata};
 
     fn signing_details(extended: &TransactionExtended) -> GemTransactionDetails {
         details(extended, WalletType::Multicoin)
@@ -1047,11 +1047,9 @@ mod tests {
         swap.metadata = None;
         assert_eq!(header_kind(&swap), GemTransactionHeaderKind::Amount { shows_fiat: true });
         swap.metadata = Some(
-            serde_json::to_value(primitives::TransactionSwapMetadata {
-                from_value: 1u32.into(),
-                to_value: 1u32.into(),
+            serde_json::to_value(TransactionSwapMetadata {
                 provider: None,
-                ..primitives::TransactionSwapMetadata::mock()
+                ..TransactionSwapMetadata::mock()
             })
             .unwrap(),
         );
@@ -1604,8 +1602,7 @@ mod tests {
         let mut zero = Transaction::mock_swap_with_provider(TransactionState::Confirmed, None);
         zero.metadata = Some(
             serde_json::to_value(TransactionSwapMetadata {
-                from_value: 0u32.into(),
-                to_value: 1u32.into(),
+                from: TransactionAssetValue::new(AssetId::from_chain(Chain::Ethereum), 0u32.into()),
                 provider: None,
                 ..TransactionSwapMetadata::mock()
             })

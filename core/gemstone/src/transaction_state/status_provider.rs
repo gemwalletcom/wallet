@@ -36,7 +36,7 @@ impl StatusProvider {
 
     async fn get_swap_status(&self, chain: Chain, request: SwapStateRequest) -> Result<TransactionUpdate, TransactionStatusError> {
         let created_at = request.transaction.created_at;
-        let destination_chain = request.metadata.to_asset.chain;
+        let destination_chain = request.metadata.to.asset_id.chain;
         let result = self.swap_transaction_status(chain, request).await;
         get_transaction_update(chain, Some(destination_chain), created_at, result)
     }
@@ -117,7 +117,7 @@ fn in_transit_swap_update(result: SwapResult, stored: TransactionSwapMetadata) -
         result.metadata
     };
     let changes = metadata
-        .map(|metadata| TransactionChange::Metadata(TransactionMetadata::Swap(Box::new(metadata))))
+        .map(|metadata| TransactionChange::Metadata(TransactionMetadata::Swap(metadata)))
         .into_iter()
         .chain([TransactionChange::ConfirmationEtaSeconds(eta_in_seconds)])
         .collect();
@@ -172,7 +172,7 @@ fn get_transaction_update(chain: Chain, destination_chain: Option<Chain>, create
 mod tests {
     use super::*;
     use num_bigint::BigUint;
-    use primitives::{DurationExt, swap::SwapStatus};
+    use primitives::{DurationExt, TransactionAssetValue, swap::SwapStatus};
 
     #[test]
     fn test_get_transaction_update() {
@@ -251,7 +251,7 @@ mod tests {
     fn test_in_transit_swap_update() {
         let stored = TransactionSwapMetadata::mock();
         let reported = TransactionSwapMetadata {
-            to_value: BigUint::from(966847u64),
+            to: TransactionAssetValue::new(stored.to.asset_id.clone(), BigUint::from(966847u64)),
             ..stored.clone()
         };
         for (status, metadata, eta_in_seconds, state, saved, eta) in [
@@ -265,7 +265,7 @@ mod tests {
                 eta_in_seconds,
                 ..SwapResult::from(status)
             };
-            let saved = saved.map(|metadata| TransactionChange::Metadata(TransactionMetadata::Swap(Box::new(metadata))));
+            let saved = saved.map(|metadata| TransactionChange::Metadata(TransactionMetadata::Swap(metadata)));
             let changes = saved.into_iter().chain([TransactionChange::ConfirmationEtaSeconds(eta)]).collect();
             assert_eq!(in_transit_swap_update(result, stored.clone()), TransactionUpdate::new(state, changes));
         }

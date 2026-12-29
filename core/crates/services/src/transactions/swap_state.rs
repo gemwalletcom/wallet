@@ -37,13 +37,13 @@ pub fn swap_state_updates(transaction: &Transaction, swap_metadata: Option<&serd
 mod tests {
     use super::*;
     use primitives::{
-        AssetId, Chain, SwapProvider, TransactionSwapMetadata, TransactionSwapReferralFee,
+        AssetId, Chain, SwapProvider, TransactionAssetValue, TransactionSwapMetadata,
         swap::{SwapFailureReason, SwapStatus},
     };
 
     #[test]
     fn test_transaction_with_swap_result() {
-        let metadata = TransactionSwapMetadata::new(AssetId::from_chain(Chain::Solana), 1000u32.into(), AssetId::from_chain(Chain::Ethereum), 20u32.into(), SwapProvider::Mayan).with_referral_fee(Some(TransactionSwapReferralFee {
+        let metadata = TransactionSwapMetadata::new(AssetId::from_chain(Chain::Solana), 1000u32.into(), AssetId::from_chain(Chain::Ethereum), 20u32.into(), SwapProvider::Mayan).with_referral_fee(Some(TransactionAssetValue {
             asset_id: AssetId::from_chain(Chain::Solana),
             value: 5u32.into(),
         }));

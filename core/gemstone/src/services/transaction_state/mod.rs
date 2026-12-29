@@ -196,7 +196,7 @@ mod tests {
     use crate::services::confirm::testkit::ConfirmTestkit;
     use crate::testkit::TestAlienProvider;
     use num_bigint::BigUint;
-    use primitives::{AssetId, Chain, DurationExt, TransactionChange, TransactionMetadata, TransactionSwapMetadata, TransactionType, Wallet, asset_constants::BASE_USDC_ASSET_ID};
+    use primitives::{AssetId, Chain, DurationExt, TransactionAssetValue, TransactionChange, TransactionMetadata, TransactionSwapMetadata, TransactionType, Wallet, asset_constants::BASE_USDC_ASSET_ID};
     use std::time::Duration;
 
     fn merge_polled_update(store: &MemoryTransactionStateStore, transaction: Transaction, update: Result<TransactionUpdate, String>, now: DateTime) -> Result<Option<GemTransactionStateResult>, GemServiceError> {
@@ -232,10 +232,10 @@ mod tests {
             Transaction { created_at: now, ..Transaction::mock_swap() },
             Ok(TransactionUpdate::new(
                 TransactionState::InTransit,
-                vec![TransactionChange::Metadata(TransactionMetadata::Swap(Box::new(TransactionSwapMetadata {
-                    to_value: BigUint::parse_bytes(b"9900000000000000000", 10).unwrap(),
+                vec![TransactionChange::Metadata(TransactionMetadata::Swap(TransactionSwapMetadata {
+                    to: TransactionAssetValue::new(AssetId::from_chain(Chain::Bitcoin), BigUint::parse_bytes(b"9900000000000000000", 10).unwrap()),
                     ..TransactionSwapMetadata::mock()
-                })))],
+                }))],
             )),
             now,
         )
@@ -364,7 +364,7 @@ mod tests {
             created_at: now,
             ..Transaction::mock_swap()
         };
-        let changes = vec![TransactionChange::Metadata(TransactionMetadata::Swap(Box::new(TransactionSwapMetadata::mock())))];
+        let changes = vec![TransactionChange::Metadata(TransactionMetadata::Swap(TransactionSwapMetadata::mock()))];
 
         let result = merge_polled_update(&store, polled, Ok(TransactionUpdate::new(TransactionState::InTransit, changes)), now).unwrap().unwrap();
 
@@ -456,7 +456,7 @@ mod tests {
         let same_chain = Transaction {
             created_at: now - Duration::from_hours(2),
             metadata: serde_json::to_value(TransactionSwapMetadata {
-                to_asset: AssetId::from_chain(Chain::Ethereum),
+                to: TransactionAssetValue::mock(AssetId::from_chain(Chain::Ethereum)),
                 ..TransactionSwapMetadata::mock()
             })
             .ok(),

@@ -1,6 +1,6 @@
 use std::error::Error;
 
-use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
+use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata, TransactionAssetValue};
 use primitives::{DateTime, Transaction, TransactionState, TransactionType, chain::Chain};
 
 use crate::constants::{TRANSACTION_TYPE_TRANSFER_ALL, TRANSACTION_TYPE_TRANSFER_ALLOW_DEATH, TRANSACTION_TYPE_TRANSFER_KEEP_ALIVE};
@@ -34,10 +34,9 @@ pub fn map_transaction(chain: Chain, transaction: Extrinsic, created_at: DateTim
         .filter(|(method, _, _)| [TRANSACTION_TYPE_TRANSFER_ALLOW_DEATH, TRANSACTION_TYPE_TRANSFER_KEEP_ALIVE, TRANSACTION_TYPE_TRANSFER_ALL].contains(method))
         .filter_map(|(_, transfer, events)| {
             Some(TransactionAssetTransfer {
-                asset_id: chain.as_asset_id(),
+                asset: TransactionAssetValue::new(chain.as_asset_id(), transfer.amount(&from, events)?),
                 from: from.clone(),
                 to: transfer.dest.id.clone(),
-                value: transfer.amount(&from, events)?,
             })
         })
         .collect::<Vec<_>>();
@@ -54,7 +53,7 @@ pub fn map_transaction(chain: Chain, transaction: Extrinsic, created_at: DateTim
         state,
         transaction.info.partial_fee.unwrap_or_default(),
         chain.as_asset_id(),
-        transfer.value,
+        transfer.asset.value,
         None,
         metadata,
         created_at,
@@ -80,10 +79,9 @@ fn map_transfer_group(transfers: &[SubscanTransfer]) -> Result<Transaction, Box<
     let asset_transfers = transfers
         .iter()
         .map(|transfer| TransactionAssetTransfer {
-            asset_id: Chain::Polkadot.as_asset_id(),
+            asset: TransactionAssetValue::new(Chain::Polkadot.as_asset_id(), transfer.amount.clone()),
             from: transfer.from.clone(),
             to: transfer.to.clone(),
-            value: transfer.amount.clone(),
         })
         .collect();
     let (transfer, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(asset_transfers).ok_or("empty Subscan transfer group")?;
@@ -91,7 +89,7 @@ fn map_transfer_group(transfers: &[SubscanTransfer]) -> Result<Transaction, Box<
     let state = if subscan_transfer.success { TransactionState::Confirmed } else { TransactionState::Failed };
     Ok(Transaction::new(
         subscan_transfer.hash.clone(),
-        transfer.asset_id,
+        transfer.asset.asset_id,
         transfer.from,
         transfer.to,
         None,
@@ -99,7 +97,7 @@ fn map_transfer_group(transfers: &[SubscanTransfer]) -> Result<Transaction, Box<
         state,
         subscan_transfer.fee.clone(),
         Chain::Polkadot.as_asset_id(),
-        transfer.value,
+        transfer.asset.value,
         None,
         metadata,
         DateTime::from_timestamp(subscan_transfer.block_timestamp),
@@ -193,10 +191,9 @@ mod tests {
             ("16aV4vpCyu2jER4b9LnBtYMqocv9UGpmE5y4yyvVsWs4g3yo", 630_219_983_900),
         ];
         let asset_transfers = recipients.map(|(to, value)| TransactionAssetTransfer {
-            asset_id: Chain::Polkadot.as_asset_id(),
+            asset: TransactionAssetValue::new(Chain::Polkadot.as_asset_id(), BigUint::from(value)),
             from: sender.to_string(),
             to: to.to_string(),
-            value: BigUint::from(value),
         });
 
         let transactions = map_transactions(Chain::Polkadot, block);

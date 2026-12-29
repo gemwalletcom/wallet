@@ -74,7 +74,7 @@ mod filter_summary_tests {
 
 #[uniffi::export]
 pub fn transaction_asset_ids(transaction: Transaction) -> Vec<AssetId> {
-    transaction.asset_ids_with_refund()
+    transaction.asset_ids()
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]

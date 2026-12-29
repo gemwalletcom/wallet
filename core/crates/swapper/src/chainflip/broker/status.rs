@@ -1,7 +1,7 @@
 use num_bigint::BigUint;
 use num_traits::ToPrimitive;
 use primitives::swap::{CHAINFLIP_REFERRAL_ADDRESS, SwapStatus};
-use primitives::{AssetId, TransactionSwapMetadata, TransactionSwapReferralFee};
+use primitives::{AssetId, TransactionAssetValue, TransactionSwapMetadata};
 use serde::{Deserialize, Serialize};
 use serde_serializers::deserialize_biguint_from_str;
 
@@ -90,12 +90,12 @@ impl BrokerSwapStatus {
         self.deposit.as_ref()?.failure.as_ref()
     }
 
-    fn referral_fee(&self, assets: &AssetsResponse) -> Option<TransactionSwapReferralFee> {
+    fn referral_fee(&self, assets: &AssetsResponse) -> Option<TransactionAssetValue> {
         let channel = self.deposit_channel.as_ref()?;
         let referral = channel.affiliate_brokers.iter().find(|broker| broker.account == CHAINFLIP_REFERRAL_ADDRESS && broker.commission_bps > 0)?;
         let total_bps = channel.broker_commission_bps + channel.affiliate_brokers.iter().map(|broker| broker.commission_bps).sum::<u32>();
         let fee = self.fees.iter().find(|fee| fee.fee_type == BROKER_FEE_TYPE)?;
-        Some(TransactionSwapReferralFee {
+        Some(TransactionAssetValue {
             asset_id: asset_id(assets, &fee.asset)?,
             value: &fee.amount_native * referral.commission_bps / total_bps,
         })
@@ -152,10 +152,10 @@ mod tests {
 
         assert_eq!(result.status, SwapStatus::Completed);
         let metadata = result.metadata.unwrap();
-        assert_eq!(metadata.from_asset, AssetId::from_chain(Chain::Polkadot));
-        assert_eq!(metadata.from_value, BigUint::from(100_000_000_000u64));
-        assert_eq!(metadata.to_asset, AssetId::from_chain(Chain::Solana));
-        assert_eq!(metadata.to_value, BigUint::from(102_923_756u64));
+        assert_eq!(metadata.from.asset_id, AssetId::from_chain(Chain::Polkadot));
+        assert_eq!(metadata.from.value, BigUint::from(100_000_000_000u64));
+        assert_eq!(metadata.to.asset_id, AssetId::from_chain(Chain::Solana));
+        assert_eq!(metadata.to.value, BigUint::from(102_923_756u64));
         let referral_fee = metadata.referral_fee.unwrap();
         assert_eq!(referral_fee.asset_id, primitives::known_assets::ETHEREUM_USDC.id.clone());
         assert_eq!(referral_fee.value, BigUint::from(47_576u32));

@@ -94,14 +94,14 @@ impl From<&Transaction> for SwapResultRequest {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{AssetId, TransactionSwapReferralFee, TransactionSwapRefund, TransactionUtxoInput};
+    use crate::{AssetId, TransactionAssetValue, TransactionUtxoInput};
     use num_bigint::BigUint;
 
     #[test]
     fn test_merged_metadata() {
         let pair = TransactionSwapMetadata::mock();
-        let charged = pair.clone().with_referral_fee(Some(TransactionSwapReferralFee::mock()));
-        let refunded = pair.clone().with_refund(Some(TransactionSwapRefund::mock(AssetId::from_chain(Chain::Ethereum))));
+        let charged = pair.clone().with_referral_fee(Some(TransactionAssetValue::mock(AssetId::from_chain(Chain::Ethereum))));
+        let refunded = pair.clone().with_refund(Some(TransactionAssetValue::mock(AssetId::from_chain(Chain::Ethereum))));
         let merged = |state: TransactionState, metadata: Option<TransactionSwapMetadata>| {
             SwapResult {
                 metadata,

@@ -11,7 +11,7 @@ use primitives::{
     AssetId, DateTime, NFTAssetId, OptionStringExt, Transaction as PrimitivesTransaction, TransactionType,
     chain::Chain,
     hex::decode_hex_utf8,
-    transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata, TransactionNFTTransferMetadata},
+    transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata, TransactionAssetValue, TransactionNFTTransferMetadata},
 };
 
 pub struct EthereumMapper;
@@ -171,10 +171,9 @@ impl EthereumMapper {
         let asset_transfers = TransactionAssetTransfer::combine(erc20_transfers.into_iter().map(|transfer| {
             let (asset_id, value) = AssetId::from_token(chain, &transfer.contract_address).mirror_to_native(transfer.value);
             TransactionAssetTransfer {
-                asset_id,
+                asset: TransactionAssetValue::new(asset_id, value),
                 from: transfer.from,
                 to: transfer.to,
-                value,
             }
         }));
         serde_json::to_value(TransactionAssetTransfersMetadata { asset_transfers }).ok()
@@ -423,7 +422,7 @@ mod tests {
         assert_eq!(mapped.transaction_type, TransactionType::SmartContractCall);
         let metadata = mapped.asset_transfers_metadata().unwrap();
         assert_eq!(metadata.asset_transfers.len(), 2);
-        assert!(metadata.asset_transfers.iter().all(|transfer| transfer.asset_id == ARBITRUM_USDC_ASSET_ID.clone()));
+        assert!(metadata.asset_transfers.iter().all(|transfer| transfer.asset.asset_id == ARBITRUM_USDC_ASSET_ID.clone()));
 
         let first = mapped.finalize(vec!["0x6b3edb41b7a42d420a720d7a29a27a160af0c64d".to_string()]);
         assert_eq!(first.transaction_type, TransactionType::Transfer);
@@ -448,14 +447,14 @@ mod tests {
         let mixed_assets = EthereumMapper::map_transaction(Chain::Arbitrum, &transaction, &mixed_assets_receipt, &BigUint::from(1_786_655_440u64)).unwrap();
         let metadata = mixed_assets.asset_transfers_metadata().unwrap();
         assert_eq!(metadata.asset_transfers.len(), 2);
-        assert_ne!(metadata.asset_transfers[0].asset_id, metadata.asset_transfers[1].asset_id);
+        assert_ne!(metadata.asset_transfers[0].asset.asset_id, metadata.asset_transfers[1].asset.asset_id);
 
         let mut repeated_destination_receipt = receipt;
         repeated_destination_receipt.logs[2].topics[2] = repeated_destination_receipt.logs[0].topics[2].clone();
         let merged = EthereumMapper::map_transaction(Chain::Arbitrum, &transaction, &repeated_destination_receipt, &BigUint::from(1_786_655_440u64)).unwrap();
         let metadata = merged.asset_transfers_metadata().unwrap();
         assert_eq!(metadata.asset_transfers.len(), 1);
-        assert_eq!(metadata.asset_transfers[0].value, BigUint::from(172_257_000u64));
+        assert_eq!(metadata.asset_transfers[0].asset.value, BigUint::from(172_257_000u64));
     }
 
     #[test]

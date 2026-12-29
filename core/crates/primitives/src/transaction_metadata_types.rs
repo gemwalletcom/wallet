@@ -3,6 +3,7 @@ use num_bigint::BigUint;
 use serde::{Deserialize, Serialize};
 use serde_serializers::{deserialize_biguint_from_str, serialize_biguint};
 
+use crate::transaction_swap_metadata_json::TransactionSwapMetadataJson;
 use crate::{AssetId, NFTAssetId, PaymentLink, PaymentMerchant, PerpetualDirection, PerpetualProvider, SwapProvider, TransferDataOutputAction, stake_type::Resource, swap::SwapFailureReason};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -22,28 +23,37 @@ pub struct TransactionPerpetualMetadata {
     pub is_liquidation: Option<bool>,
     pub provider: Option<PerpetualProvider>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub referral_fee: Option<TransactionSwapReferralFee>,
+    pub referral_fee: Option<TransactionAssetValue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+#[model(swift = "Equatable, Hashable, Sendable")]
+#[serde(rename_all = "camelCase")]
+pub struct TransactionAssetValue {
+    pub asset_id: AssetId,
+    #[serde(serialize_with = "serialize_biguint", deserialize_with = "deserialize_biguint_from_str")]
+    pub value: BigUint,
+}
+
+impl TransactionAssetValue {
+    pub fn new(asset_id: AssetId, value: BigUint) -> Self {
+        Self { asset_id, value }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Model)]
 #[model(swift = "Equatable, Hashable, Sendable")]
 #[serde(rename_all = "camelCase")]
+#[serde(try_from = "TransactionSwapMetadataJson", into = "TransactionSwapMetadataJson")]
 pub struct TransactionSwapMetadata {
-    pub from_asset: AssetId,
-    #[serde(serialize_with = "serialize_biguint", deserialize_with = "deserialize_biguint_from_str")]
-    pub from_value: BigUint,
-    pub to_asset: AssetId,
-    #[serde(serialize_with = "serialize_biguint", deserialize_with = "deserialize_biguint_from_str")]
-    pub to_value: BigUint,
+    pub from: TransactionAssetValue,
+    pub to: TransactionAssetValue,
     pub provider: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub referral_fee: Option<TransactionSwapReferralFee>,
+    pub referral_fee: Option<TransactionAssetValue>,
     #[model(skip)]
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<SwapFailureReason>,
     #[model(skip)]
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub refund: Option<TransactionSwapRefund>,
+    pub refund: Option<TransactionAssetValue>,
 }
 
 impl TransactionSwapMetadata {
@@ -55,45 +65,24 @@ impl TransactionSwapMetadata {
         self.provider.as_deref()?.parse().ok()
     }
 
-    pub fn with_referral_fee(self, referral_fee: Option<TransactionSwapReferralFee>) -> Self {
+    pub fn with_referral_fee(self, referral_fee: Option<TransactionAssetValue>) -> Self {
         Self { referral_fee, ..self }
     }
 
-    pub fn with_refund(self, refund: Option<TransactionSwapRefund>) -> Self {
+    pub fn with_refund(self, refund: Option<TransactionAssetValue>) -> Self {
         Self { refund, ..self }
     }
 
     pub fn from_provider_id(from_asset: AssetId, from_value: BigUint, to_asset: AssetId, to_value: BigUint, provider: Option<String>) -> Self {
         Self {
-            from_asset,
-            from_value,
-            to_asset,
-            to_value,
+            from: TransactionAssetValue::new(from_asset, from_value),
+            to: TransactionAssetValue::new(to_asset, to_value),
             provider,
             referral_fee: None,
             reason: None,
             refund: None,
         }
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TransactionSwapRefund {
-    pub asset_id: AssetId,
-    #[serde(serialize_with = "serialize_biguint", deserialize_with = "deserialize_biguint_from_str")]
-    pub value: BigUint,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub transaction_hash: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Model)]
-#[model(swift = "Equatable, Hashable, Sendable")]
-#[serde(rename_all = "camelCase")]
-pub struct TransactionSwapReferralFee {
-    pub asset_id: AssetId,
-    #[serde(serialize_with = "serialize_biguint", deserialize_with = "deserialize_biguint_from_str")]
-    pub value: BigUint,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -135,11 +124,10 @@ pub struct TransactionSmartContractMetadata {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct TransactionAssetTransfer {
-    pub asset_id: AssetId,
+    #[serde(flatten)]
+    pub asset: TransactionAssetValue,
     pub from: String,
     pub to: String,
-    #[serde(deserialize_with = "deserialize_biguint_from_str", serialize_with = "serialize_biguint")]
-    pub value: BigUint,
 }
 
 impl TransactionAssetTransfer {
@@ -147,9 +135,9 @@ impl TransactionAssetTransfer {
         transfers.into_iter().fold(Vec::new(), |mut asset_transfers: Vec<Self>, transfer| {
             match asset_transfers
                 .iter_mut()
-                .find(|existing| existing.asset_id == transfer.asset_id && existing.from == transfer.from && existing.to == transfer.to)
+                .find(|existing| existing.asset.asset_id == transfer.asset.asset_id && existing.from == transfer.from && existing.to == transfer.to)
             {
-                Some(existing) => existing.value += transfer.value,
+                Some(existing) => existing.asset.value += transfer.asset.value,
                 None => asset_transfers.push(transfer),
             }
             asset_transfers

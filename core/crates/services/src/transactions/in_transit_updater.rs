@@ -147,7 +147,7 @@ impl InTransitUpdater {
             },
             None => SwapResult::pending(),
         };
-        let to_chain = result.metadata.as_ref().map(|metadata| metadata.to_asset.chain).or(to_chain);
+        let to_chain = result.metadata.as_ref().map(|metadata| metadata.to.asset_id.chain).or(to_chain);
         let to_chain_name = to_chain.as_ref().map(AsRef::as_ref).unwrap_or_default();
         let Some(state) = final_swap_state(&result, transaction.created_at, cutoff) else {
             info_with_fields!(

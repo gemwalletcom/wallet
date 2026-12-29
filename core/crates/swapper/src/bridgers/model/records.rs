@@ -2,7 +2,7 @@ use std::str::FromStr;
 
 use num_bigint::BigUint;
 use primitives::{
-    AssetId, TransactionSwapMetadata, TransactionSwapReferralFee,
+    AssetId, TransactionAssetValue, TransactionSwapMetadata,
     swap::{SwapFailureReason, SwapStatus},
 };
 use serde::{Deserialize, Serialize};
@@ -61,9 +61,9 @@ impl Record {
         Some(TransactionSwapMetadata::new(from_asset, from_value, to_asset, to_value, SwapperProvider::Bridgers).with_referral_fee(referral_fee))
     }
 
-    fn referral_fee(&self, from_asset: &AssetId, from_value: &BigUint) -> Option<TransactionSwapReferralFee> {
+    fn referral_fee(&self, from_asset: &AssetId, from_value: &BigUint) -> Option<TransactionAssetValue> {
         let is_charged = self.status == RecordStatus::ReceiveComplete && self.source.as_deref() == Some(DEFAULT_REFERRER);
-        is_charged.then(|| TransactionSwapReferralFee {
+        is_charged.then(|| TransactionAssetValue {
             asset_id: from_asset.clone(),
             value: bps_of(from_value, DEFAULT_SWAP_FEE_BPS),
         })
@@ -111,15 +111,10 @@ mod tests {
         assert_eq!(
             stable_to_bsc.swap_metadata(),
             Some(TransactionSwapMetadata {
-                from_asset: AssetId::from_chain(Chain::Stable),
-                from_value: BigUint::from(15_000_000_000_000_000_000u128),
-                to_asset: AssetId::from_chain(Chain::SmartChain),
-                to_value: BigUint::from(20_397_000_000_000_000u64),
+                from: TransactionAssetValue::new(AssetId::from_chain(Chain::Stable), BigUint::from(15_000_000_000_000_000_000u128)),
+                to: TransactionAssetValue::new(AssetId::from_chain(Chain::SmartChain), BigUint::from(20_397_000_000_000_000u64)),
                 provider: Some("bridgers".to_string()),
-                referral_fee: Some(TransactionSwapReferralFee {
-                    asset_id: AssetId::from_chain(Chain::Stable),
-                    value: BigUint::from(75_000_000_000_000_000u64),
-                }),
+                referral_fee: Some(TransactionAssetValue::new(AssetId::from_chain(Chain::Stable), BigUint::from(75_000_000_000_000_000u64))),
                 reason: None,
                 refund: None,
             })
@@ -144,7 +139,7 @@ mod tests {
                     BigUint::from(15_890_336_000u64),
                     SwapperProvider::Bridgers,
                 )
-                .with_referral_fee(Some(TransactionSwapReferralFee {
+                .with_referral_fee(Some(TransactionAssetValue {
                     asset_id: AssetId::from_chain(Chain::SmartChain),
                     value: BigUint::from(150_000_000_000_000u64),
                 }))

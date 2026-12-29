@@ -1,7 +1,7 @@
 use std::error::Error;
 
 use num_bigint::BigUint;
-use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
+use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata, TransactionAssetValue};
 use primitives::{Chain, DateTime, Transaction, TransactionState, TransactionType};
 
 use crate::constants::FUNGIBLE_TOKEN_TRANSFER_METHODS;
@@ -83,10 +83,9 @@ pub(in crate::rpc) fn map_transaction(transaction: BroadcastTransaction, receipt
         };
         (
             TransactionAssetTransfer {
-                asset_id: Chain::Near.as_asset_id(),
+                asset: TransactionAssetValue::new(Chain::Near.as_asset_id(), value),
                 from: from.to_string(),
                 to: to.to_string(),
-                value,
             },
             transaction_type,
             None,
@@ -94,7 +93,7 @@ pub(in crate::rpc) fn map_transaction(transaction: BroadcastTransaction, receipt
     };
     let mut mapped = Transaction::new(
         transaction.hash,
-        transfer.asset_id,
+        transfer.asset.asset_id,
         transfer.from,
         transfer.to,
         None,
@@ -102,7 +101,7 @@ pub(in crate::rpc) fn map_transaction(transaction: BroadcastTransaction, receipt
         state,
         fee,
         Chain::Near.as_asset_id(),
-        transfer.value,
+        transfer.asset.value,
         None,
         metadata,
         created_at,

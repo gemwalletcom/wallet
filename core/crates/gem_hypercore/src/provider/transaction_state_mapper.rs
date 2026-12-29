@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use number_formatter::BigNumberFormatter;
 use primitives::{
-    PerpetualDirection, PerpetualProvider, TransactionChange, TransactionMetadata, TransactionPerpetualMetadata, TransactionState, TransactionSwapReferralFee, TransactionType, TransactionUpdate,
+    PerpetualDirection, PerpetualProvider, TransactionAssetValue, TransactionChange, TransactionMetadata, TransactionPerpetualMetadata, TransactionState, TransactionType, TransactionUpdate,
     asset_constants::HYPERCORE_PERPETUAL_USDC_ASSET_ID, known_assets::HYPERCORE_HYPE,
 };
 
@@ -35,7 +35,7 @@ pub fn prepare_perpetual_fill(matching_fills: &[&UserFill], last_fill: &UserFill
     let pnl: f64 = matching_fills.iter().map(|fill| fill.closed_pnl).sum();
     let is_liquidation = matching_fills.iter().any(|fill| fill.liquidation.is_some());
     let notional = matching_fills.iter().try_fold(0.0, |sum, fill| Some(sum + fill.px * fill.sz.parse::<f64>().ok()?))?;
-    let referral_fee = builder_fee_amount(matching_fills.iter().copied(), notional).map(|fee| TransactionSwapReferralFee {
+    let referral_fee = builder_fee_amount(matching_fills.iter().copied(), notional).map(|fee| TransactionAssetValue {
         asset_id: HYPERCORE_PERPETUAL_USDC_ASSET_ID.clone(),
         value: usdc_value(fee),
     });
@@ -538,7 +538,7 @@ mod tests {
         assert_eq!(metadata.is_liquidation, Some(false));
         assert_eq!(
             metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: HYPERCORE_PERPETUAL_USDC_ASSET_ID.clone(),
                 value: BigUint::from(225_266u64),
             })

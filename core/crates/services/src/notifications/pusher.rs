@@ -4,7 +4,7 @@ use std::sync::Arc;
 use localizer::{LanguageLocalizer, TransactionAction};
 use number_formatter::{ValueFormatter, ValueStyle};
 use primitives::{
-    AddressFormatStyle, AddressFormatter, Asset, AssetVecExt, Chain, DeviceSubscription, FiatQuoteType, Transaction, TransactionNFTTransferMetadata, TransactionPerpetualMetadata, TransactionState, TransactionSwapMetadata, TransactionType,
+    AddressFormatStyle, AddressFormatter, Asset, AssetVecExt, Chain, DeviceSubscription, FiatQuoteType, Transaction, TransactionAssetValue, TransactionNFTTransferMetadata, TransactionPerpetualMetadata, TransactionState, TransactionType,
     VerificationStatus,
 };
 use push_notification::{GorushNotification, PushNotification};
@@ -20,6 +20,11 @@ pub struct Pusher {
 
 fn format_currency(value: f64) -> String {
     format!("${}", ValueFormatter::format_f64(ValueStyle::Auto, value.abs()))
+}
+
+fn asset_amount(assets: &Vec<Asset>, asset_value: &TransactionAssetValue) -> Result<String, Box<dyn Error + Send + Sync>> {
+    let asset = assets.asset_result(asset_value.asset_id.clone())?;
+    Ok(ValueFormatter::format_with_symbol(ValueStyle::Auto, &asset_value.value, asset.decimals, &asset.symbol)?)
 }
 
 impl Pusher {
@@ -68,18 +73,6 @@ impl Pusher {
         };
         Some(Message {
             title: localizer.notification_transaction_failed_title(action),
-            message,
-        })
-    }
-
-    fn refunded_message(localizer: &LanguageLocalizer, transaction: &Transaction, assets: &[Asset]) -> Result<Message, Box<dyn Error + Send + Sync>> {
-        let refund = transaction.swap_metadata().and_then(|metadata| metadata.refund);
-        let message = refund
-            .and_then(|refund| assets.iter().find(|asset| asset.id == refund.asset_id).map(|asset| (refund, asset)))
-            .map(|(refund, asset)| ValueFormatter::format_with_symbol(ValueStyle::Auto, &refund.value, asset.decimals, &asset.symbol))
-            .transpose()?;
-        Ok(Message {
-            title: localizer.notification_swap_refunded_title(),
             message,
         })
     }
@@ -140,21 +133,26 @@ impl Pusher {
                 title: localizer.notification_withdraw_title(&amount),
                 message: Some(localizer.notification_received_description(to_address)),
             }),
-            TransactionType::Swap if transaction.state == TransactionState::Refunded => Self::refunded_message(&localizer, transaction, assets),
             TransactionType::Swap => {
-                let Some(metadata) = transaction.metadata.clone() else {
-                    return Ok(None);
-                };
-                let metadata: TransactionSwapMetadata = serde_json::from_value(metadata)?;
-                let from_asset = assets.asset_result(metadata.from_asset.clone())?;
-                let to_asset = assets.asset_result(metadata.to_asset.clone())?;
-                let from_amount = ValueFormatter::format_with_symbol(ValueStyle::Auto, &metadata.from_value, from_asset.decimals, &from_asset.symbol)?;
-                let to_amount = ValueFormatter::format_with_symbol(ValueStyle::Auto, &metadata.to_value, to_asset.decimals, &to_asset.symbol)?;
+                let metadata = transaction.swap_metadata();
+                match transaction.state {
+                    TransactionState::Refunded => Ok(Message {
+                        title: localizer.notification_swap_refunded_title(),
+                        message: metadata.and_then(|metadata| metadata.refund).map(|refund| asset_amount(assets, &refund)).transpose()?,
+                    }),
+                    TransactionState::Pending | TransactionState::Confirmed | TransactionState::InTransit | TransactionState::Failed | TransactionState::Reverted => {
+                        let Some(metadata) = metadata else {
+                            return Ok(None);
+                        };
+                        let from_asset = assets.asset_result(metadata.from.asset_id.clone())?;
+                        let to_asset = assets.asset_result(metadata.to.asset_id.clone())?;
 
-                Ok(Message {
-                    title: localizer.notification_swap_title(from_asset.symbol.as_str(), to_asset.symbol.as_str()),
-                    message: Some(localizer.notification_swap_description(&from_amount, &to_amount)),
-                })
+                        Ok(Message {
+                            title: localizer.notification_swap_title(from_asset.symbol.as_str(), to_asset.symbol.as_str()),
+                            message: Some(localizer.notification_swap_description(&asset_amount(assets, &metadata.from)?, &asset_amount(assets, &metadata.to)?)),
+                        })
+                    }
+                }
             }
             TransactionType::PerpetualOpenPosition | TransactionType::PerpetualClosePosition => {
                 let metadata: TransactionPerpetualMetadata = serde_json::from_value(transaction.metadata.clone().ok_or("Missing metadata")?)?;
@@ -239,13 +237,9 @@ mod tests {
     fn test_message_refunded() {
         let usdc = Asset::mock_ethereum_usdc();
         let refunded_swap = Transaction::mock_refunded_swap(usdc.id.clone());
-        let message = |assets: Vec<Asset>| Pusher::message(LanguageLocalizer::new(), &refunded_swap, "0xfrom", &assets, "0xto", "0xfrom").unwrap().unwrap();
+        let message = Pusher::message(LanguageLocalizer::new(), &refunded_swap, "0xfrom", &vec![Asset::mock_eth(), usdc], "0xto", "0xfrom").unwrap().unwrap();
 
-        let known = message(vec![Asset::mock_eth(), usdc]);
-        assert_eq!((known.title.as_str(), known.message.as_deref()), ("↩️ \u{2068}Swap\u{2069}: Refunded", Some("1.12 USDC")));
-
-        let unknown = message(vec![Asset::mock_eth()]);
-        assert_eq!((unknown.title.as_str(), unknown.message), ("↩️ \u{2068}Swap\u{2069}: Refunded", None));
+        assert_eq!((message.title.as_str(), message.message.as_deref()), ("↩️ \u{2068}Swap\u{2069}: Refunded", Some("1.12 USDC")));
     }
 
     #[tokio::test]

@@ -34,13 +34,13 @@ public struct TransactionStore: Sendable {
         }
     }
 
-    public func getSwapHistory(walletId: WalletId) throws -> [TransactionSwapMetadata] {
+    public func getTransactions(walletId: WalletId, type: TransactionType) throws -> [Transaction] {
         try db.read { db in
             try TransactionRecord
                 .filter(TransactionRecord.Columns.walletId == walletId.id)
-                .filter(TransactionRecord.Columns.type == TransactionType.swap.rawValue)
+                .filter(TransactionRecord.Columns.type == type.rawValue)
                 .fetchAll(db)
-                .compactMap { $0.metadata?.decode(TransactionSwapMetadata.self) }
+                .map { $0.mapToTransaction() }
         }
     }
 

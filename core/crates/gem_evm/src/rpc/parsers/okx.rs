@@ -13,7 +13,7 @@ use crate::{
     rpc::model::Log,
     u256::u256_to_biguint,
 };
-use primitives::{AssetId, SwapProvider, Transaction as PrimitivesTransaction, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, contract_constants::EVM_NATIVE_TOKEN_ADDRESS, decode_hex, swap::EVM_REFERRAL_ADDRESS};
+use primitives::{AssetId, SwapProvider, Transaction as PrimitivesTransaction, TransactionAssetValue, TransactionState, TransactionSwapMetadata, contract_constants::EVM_NATIVE_TOKEN_ADDRESS, decode_hex, swap::EVM_REFERRAL_ADDRESS};
 
 use super::{ParseContext, ParseContextExt, TransactionParser, referral_fee_for_token, referral_fee_from_transfers, transfer_swap};
 
@@ -115,7 +115,7 @@ impl OkxParser {
             .sum()
     }
 
-    fn referral_fee_from_commissions(context: &ParseContext<'_>) -> Option<TransactionSwapReferralFee> {
+    fn referral_fee_from_commissions(context: &ParseContext<'_>) -> Option<TransactionAssetValue> {
         let referral = Address::from_str(EVM_REFERRAL_ADDRESS).ok()?;
         context.metadata.receipt.logs.iter().find_map(|log| {
             let commission = log
@@ -168,29 +168,29 @@ mod tests {
         assert_eq!(swap_tx.state, TransactionState::Confirmed);
         assert_eq!(swap_metadata.provider, Some(SwapProvider::Okx.as_ref().to_string()));
         assert_eq!(
-            swap_metadata.from_asset,
+            swap_metadata.from.asset_id,
             AssetId {
                 chain: Chain::Base,
                 token_id: Some(BASE_USDC_TOKEN_ID.to_string()),
             }
         );
         assert_eq!(
-            swap_metadata.to_asset,
+            swap_metadata.to.asset_id,
             AssetId {
                 chain: Chain::Base,
                 token_id: Some("0x0000000f2eB9f69274678c76222B35eEc7588a65".to_string()),
             }
         );
-        assert_eq!(swap_metadata.from_value, BigUint::from(995000u64));
-        assert_eq!(swap_metadata.to_value, BigUint::from(928345u64));
+        assert_eq!(swap_metadata.from.value, BigUint::from(995000u64));
+        assert_eq!(swap_metadata.to.value, BigUint::from(928345u64));
 
         let commission_receipt = load_json_rpc_result::<TransactionReceipt>(include_str!("../../../testdata/okx_base_swap_commission_tx_receipt.json"));
         let commission_metadata = map_transaction(&Chain::Base, &receipt_tx, &commission_receipt).swap_metadata().unwrap();
-        assert_eq!(commission_metadata.from_value, BigUint::from(1_000_000u64));
-        assert_eq!(commission_metadata.to_value, BigUint::from(928345u64));
+        assert_eq!(commission_metadata.from.value, BigUint::from(1_000_000u64));
+        assert_eq!(commission_metadata.to.value, BigUint::from(928345u64));
         assert_eq!(
             commission_metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: AssetId::from_token(Chain::Base, BASE_USDC_TOKEN_ID),
                 value: BigUint::from(5000u64)
             })
@@ -220,21 +220,21 @@ mod tests {
         assert_eq!(transfer_swap_tx.transaction_type, primitives::TransactionType::Swap);
         assert_eq!(transfer_metadata.provider, Some(SwapProvider::Okx.as_ref().to_string()));
         assert_eq!(
-            transfer_metadata.from_asset,
+            transfer_metadata.from.asset_id,
             AssetId {
                 chain: Chain::Base,
                 token_id: Some(BASE_USDC_TOKEN_ID.to_string()),
             }
         );
         assert_eq!(
-            transfer_metadata.to_asset,
+            transfer_metadata.to.asset_id,
             AssetId {
                 chain: Chain::Base,
                 token_id: Some("0x0000000f2eB9f69274678c76222B35eEc7588a65".to_string()),
             }
         );
-        assert_eq!(transfer_metadata.from_value, BigUint::from(995000u64));
-        assert_eq!(transfer_metadata.to_value, BigUint::from(928345u64));
+        assert_eq!(transfer_metadata.from.value, BigUint::from(995000u64));
+        assert_eq!(transfer_metadata.to.value, BigUint::from(928345u64));
 
         let uniswap_v3_swap_to_tx = Transaction {
             from: "0xAdaf6f9B702718E3CEC12F944be7dF8b34E59E2f".to_string(),
@@ -262,12 +262,12 @@ mod tests {
         assert_eq!(uniswap_v3_swap_to.transaction_type, primitives::TransactionType::Swap);
         assert_eq!(uniswap_v3_swap_to_metadata.provider, Some(SwapProvider::Okx.as_ref().to_string()));
         assert_eq!(
-            uniswap_v3_swap_to_metadata.from_asset,
+            uniswap_v3_swap_to_metadata.from.asset_id,
             AssetId::from_token(Chain::Ethereum, &ethereum_address_checksum("0x52498f8d9791736f1d6398fe95ba3bd868114d10").unwrap())
         );
-        assert_eq!(uniswap_v3_swap_to_metadata.to_asset, AssetId { chain: Chain::Ethereum, token_id: None });
-        assert_eq!(uniswap_v3_swap_to_metadata.from_value, BigUint::parse_bytes(b"20000000000000000000000", 10).unwrap());
-        assert_eq!(uniswap_v3_swap_to_metadata.to_value, BigUint::from(15649254694065405u64));
+        assert_eq!(uniswap_v3_swap_to_metadata.to.asset_id, AssetId { chain: Chain::Ethereum, token_id: None });
+        assert_eq!(uniswap_v3_swap_to_metadata.from.value, BigUint::parse_bytes(b"20000000000000000000000", 10).unwrap());
+        assert_eq!(uniswap_v3_swap_to_metadata.to.value, BigUint::from(15649254694065405u64));
 
         let unxswap_by_order_id_tx = Transaction {
             from: "0xAdaf6f9B702718E3CEC12F944be7dF8b34E59E2f".to_string(),
@@ -295,12 +295,12 @@ mod tests {
         assert_eq!(unxswap_by_order_id.transaction_type, primitives::TransactionType::Swap);
         assert_eq!(unxswap_by_order_id_metadata.provider, Some(SwapProvider::Okx.as_ref().to_string()));
         assert_eq!(
-            unxswap_by_order_id_metadata.from_asset,
+            unxswap_by_order_id_metadata.from.asset_id,
             AssetId::from_token(Chain::Ethereum, &ethereum_address_checksum("0x249e38ea4102d0cf8264d3701f1a0e39c4f2dc3b").unwrap())
         );
-        assert_eq!(unxswap_by_order_id_metadata.to_asset, AssetId { chain: Chain::Ethereum, token_id: None });
-        assert_eq!(unxswap_by_order_id_metadata.from_value, BigUint::parse_bytes(b"547031207820868594841299458", 10).unwrap());
-        assert_eq!(unxswap_by_order_id_metadata.to_value, BigUint::from(9105467203253212u64));
+        assert_eq!(unxswap_by_order_id_metadata.to.asset_id, AssetId { chain: Chain::Ethereum, token_id: None });
+        assert_eq!(unxswap_by_order_id_metadata.from.value, BigUint::parse_bytes(b"547031207820868594841299458", 10).unwrap());
+        assert_eq!(unxswap_by_order_id_metadata.to.value, BigUint::from(9105467203253212u64));
 
         let mut reverted_receipt = load_json_rpc_result::<TransactionReceipt>(include_str!("../../../testdata/okx_base_swap_tx_receipt.json"));
         reverted_receipt.status = Some("0x0".to_string());
@@ -350,7 +350,7 @@ mod tests {
                     BigUint::from(993_000_000_000_000u64),
                     SwapProvider::Okx
                 )
-                .with_referral_fee(Some(TransactionSwapReferralFee {
+                .with_referral_fee(Some(TransactionAssetValue {
                     asset_id: AssetId::from_chain(Chain::Base),
                     value: BigUint::from(7_000_000_000_000u64)
                 }))

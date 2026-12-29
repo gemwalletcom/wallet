@@ -28,7 +28,7 @@ pub fn map_destination_exists(destination: Option<AccountResult<AccountEmpty>>) 
 mod tests {
     use super::*;
     use num_bigint::BigUint;
-    use primitives::{Asset, Chain, GasPriceType, SwapProvider, TransactionInputType, TransactionLoadMetadata, TransactionSwapReferralFee, swap::SwapData};
+    use primitives::{Asset, Chain, GasPriceType, SwapProvider, TransactionAssetValue, TransactionInputType, TransactionLoadMetadata, swap::SwapData};
 
     #[test]
     fn test_map_destination_exists() {
@@ -81,7 +81,7 @@ mod tests {
             destination_min: 1,
             path: vec![],
             change_trust,
-            fee: Some(TransactionSwapReferralFee {
+            fee: Some(TransactionAssetValue {
                 asset_id: AssetId::from_chain(Chain::Stellar),
                 value: BigUint::from(1u32),
             }),

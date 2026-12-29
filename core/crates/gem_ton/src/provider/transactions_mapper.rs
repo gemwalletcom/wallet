@@ -9,7 +9,7 @@ use gem_encoding::decode_base64;
 use num_bigint::BigUint;
 use primitives::hex;
 use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
-use primitives::{AssetId, NFTAssetId, OptionStringExt, Transaction, TransactionNFTTransferMetadata, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType, chain::Chain, swap::TON_REFERRAL_ADDRESS};
+use primitives::{AssetId, NFTAssetId, OptionStringExt, Transaction, TransactionAssetValue, TransactionNFTTransferMetadata, TransactionState, TransactionSwapMetadata, TransactionType, chain::Chain, swap::TON_REFERRAL_ADDRESS};
 use serde::de::DeserializeOwned;
 use std::error::Error;
 
@@ -59,10 +59,10 @@ struct TransferDetails {
 impl TransferDetails {
     fn transfer(transfer: TransactionAssetTransfer, memo: Option<String>, metadata: Option<serde_json::Value>) -> Self {
         Self {
-            asset_id: transfer.asset_id,
+            asset_id: transfer.asset.asset_id,
             from: transfer.from,
             to: transfer.to,
-            value: transfer.value,
+            value: transfer.asset.value,
             transaction_type: TransactionType::Transfer,
             memo,
             metadata,
@@ -132,19 +132,17 @@ fn action_details<T: DeserializeOwned>(action: &TraceAction) -> Option<T> {
 
 fn jetton_asset_transfer(details: &JettonTransferDetails) -> Option<TransactionAssetTransfer> {
     Some(TransactionAssetTransfer {
-        asset_id: AssetId::from_token(Chain::Ton, &hex_to_base64_address(&details.asset)?),
+        asset: TransactionAssetValue::new(AssetId::from_token(Chain::Ton, &hex_to_base64_address(&details.asset)?), details.amount.clone()),
         from: parse_address(&details.sender)?,
         to: parse_address(&details.receiver)?,
-        value: details.amount.clone(),
     })
 }
 
 fn ton_asset_transfer(details: &TonTransferDetails) -> Option<TransactionAssetTransfer> {
     Some(TransactionAssetTransfer {
-        asset_id: Chain::Ton.as_asset_id(),
+        asset: TransactionAssetValue::new(Chain::Ton.as_asset_id(), details.value.clone()),
         from: parse_address(&details.source)?,
         to: parse_address(&details.destination)?,
-        value: details.value.clone(),
     })
 }
 
@@ -154,7 +152,7 @@ fn batch_transfer_details(actions: &[TraceAction]) -> Option<TransferDetails> {
         .chain(successful_actions(actions, TRACE_ACTION_TON_TRANSFER).map(|action| ton_asset_transfer(&action_details(action)?)))
         .collect::<Option<Vec<_>>>()?;
     let first = asset_transfers.first()?;
-    let is_batch = asset_transfers.len() > 1 && asset_transfers.iter().all(|transfer| transfer.asset_id == first.asset_id && transfer.from == first.from);
+    let is_batch = asset_transfers.len() > 1 && asset_transfers.iter().all(|transfer| transfer.asset.asset_id == first.asset.asset_id && transfer.from == first.from);
     if !is_batch {
         return None;
     }
@@ -197,8 +195,8 @@ fn nft_transfer_details(actions: &[TraceAction]) -> Option<TransferDetails> {
 
 fn jetton_swap_details(trace: &Trace, root: &TransactionMessage) -> Option<TransferDetails> {
     let (sender, metadata) = jetton_swap_metadata(trace)?;
-    let asset_id = metadata.from_asset.clone();
-    let value = metadata.from_value.clone();
+    let asset_id = metadata.from.asset_id.clone();
+    let value = metadata.from.value.clone();
     let metadata_value = serde_json::to_value(metadata).ok()?;
 
     Some(TransferDetails {
@@ -234,26 +232,26 @@ fn jetton_swap_metadata(trace: &Trace) -> Option<(String, TransactionSwapMetadat
     Some((sender, metadata))
 }
 
-fn map_referral_fee(trace: &Trace, sender: &str, to_asset: &AssetId) -> Option<TransactionSwapReferralFee> {
+fn map_referral_fee(trace: &Trace, sender: &str, to_asset: &AssetId) -> Option<TransactionAssetValue> {
     if sender == TON_REFERRAL_ADDRESS {
         return None;
     }
     trace.actions.iter().find_map(referral_fee_transfer).or_else(|| stonfi_vault_referral_fee(trace, to_asset))
 }
 
-fn stonfi_vault_referral_fee(trace: &Trace, asset_id: &AssetId) -> Option<TransactionSwapReferralFee> {
+fn stonfi_vault_referral_fee(trace: &Trace, asset_id: &AssetId) -> Option<TransactionAssetValue> {
     trace.transactions.values().find_map(|transaction| {
         let decoded = transaction.in_msg.as_ref()?.message_content.as_ref()?.decoded.as_ref()?;
         let vault: StonfiPayVault = serde_json::from_str(decoded.get()).ok()?;
         let is_referral = vault.body_type == STONFI_PAY_VAULT_V2 && parse_address(&vault.owner.raw()).as_deref() == Some(TON_REFERRAL_ADDRESS);
-        is_referral.then(|| TransactionSwapReferralFee {
+        is_referral.then(|| TransactionAssetValue {
             asset_id: asset_id.clone(),
             value: vault.amount(),
         })
     })
 }
 
-fn referral_fee_transfer(action: &TraceAction) -> Option<TransactionSwapReferralFee> {
+fn referral_fee_transfer(action: &TraceAction) -> Option<TransactionAssetValue> {
     let (receiver, asset_id, value) = match action.action_type.as_deref()? {
         TRACE_ACTION_JETTON_TRANSFER => {
             let transfer: JettonTransferDetails = action_details(action)?;
@@ -266,7 +264,7 @@ fn referral_fee_transfer(action: &TraceAction) -> Option<TransactionSwapReferral
         _ => return None,
     };
     match parse_address(&receiver).as_deref() {
-        Some(TON_REFERRAL_ADDRESS) => Some(TransactionSwapReferralFee { asset_id, value }),
+        Some(TON_REFERRAL_ADDRESS) => Some(TransactionAssetValue { asset_id, value }),
         _ => None,
     }
 }
@@ -404,7 +402,7 @@ mod tests {
         assert_eq!(transaction.value, BigUint::from(2263786603u64));
         assert_eq!(
             transaction.swap_metadata().unwrap(),
-            TransactionSwapMetadata::from_provider_id(dust, BigUint::from(2263786603u64), Chain::Ton.as_asset_id(), BigUint::from(726191509u64), Some("stonfi_v2".to_string())).with_referral_fee(Some(TransactionSwapReferralFee {
+            TransactionSwapMetadata::from_provider_id(dust, BigUint::from(2263786603u64), Chain::Ton.as_asset_id(), BigUint::from(726191509u64), Some("stonfi_v2".to_string())).with_referral_fee(Some(TransactionAssetValue {
                 asset_id: Chain::Ton.as_asset_id(),
                 value: BigUint::from(727647u64),
             }))
@@ -447,7 +445,7 @@ mod tests {
         assert_eq!(transactions[0].transaction_type, TransactionType::Swap);
         assert_eq!(
             metadata,
-            TransactionSwapMetadata::from_provider_id(usdt, BigUint::from(1_000_000u64), Chain::Ton.as_asset_id(), BigUint::from(735_561_230u64), Some("stonfi_v2".to_string())).with_referral_fee(Some(TransactionSwapReferralFee {
+            TransactionSwapMetadata::from_provider_id(usdt, BigUint::from(1_000_000u64), Chain::Ton.as_asset_id(), BigUint::from(735_561_230u64), Some("stonfi_v2".to_string())).with_referral_fee(Some(TransactionAssetValue {
                 asset_id: Chain::Ton.as_asset_id(),
                 value: BigUint::from(3_697_403u64),
             }))
@@ -478,7 +476,7 @@ mod tests {
         );
         assert_eq!(
             with_fee[0].swap_metadata().unwrap().referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: Chain::Ton.as_asset_id(),
                 value: BigUint::from(17456959u64),
             })
@@ -490,11 +488,11 @@ mod tests {
         let traces: TraceResponse = serde_json::from_str(include_str!("../../testdata/jetton_swap_dedust_referral_fee_trace.json")).unwrap();
         let metadata = map_trace_transactions(traces.traces)[0].swap_metadata().unwrap();
 
-        assert_eq!(metadata.from_asset, Chain::Ton.as_asset_id());
-        assert_eq!(metadata.from_value, BigUint::from(1_000_000_000u64));
+        assert_eq!(metadata.from.asset_id, Chain::Ton.as_asset_id());
+        assert_eq!(metadata.from.value, BigUint::from(1_000_000_000u64));
         assert_eq!(
             metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: Chain::Ton.as_asset_id(),
                 value: BigUint::from(5_000_000u64),
             })
@@ -625,11 +623,11 @@ mod tests {
         assert_eq!(transaction.from, transaction.to);
 
         let swap = transaction.swap_metadata().unwrap();
-        assert_eq!(swap.from_asset, AssetId::from_chain(Chain::Ton));
-        assert_eq!(swap.from_value, BigUint::from(1000000000u64));
-        assert_eq!(swap.to_asset.chain, Chain::Ton);
-        assert!(swap.to_asset.token_id.is_some());
-        assert_eq!(swap.to_value, BigUint::from(2436222u64));
+        assert_eq!(swap.from.asset_id, AssetId::from_chain(Chain::Ton));
+        assert_eq!(swap.from.value, BigUint::from(1000000000u64));
+        assert_eq!(swap.to.asset_id.chain, Chain::Ton);
+        assert!(swap.to.asset_id.token_id.is_some());
+        assert_eq!(swap.to.value, BigUint::from(2436222u64));
         assert_eq!(swap.provider.as_deref(), Some("stonfi_v2"));
     }
 
@@ -650,10 +648,10 @@ mod tests {
         assert_eq!(transaction.value, BigUint::from(1000000u64));
 
         let swap = transaction.swap_metadata().unwrap();
-        assert_eq!(swap.from_asset, AssetId::from_token(Chain::Ton, "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs"));
-        assert_eq!(swap.from_value, BigUint::from(1000000u64));
-        assert_eq!(swap.to_asset, AssetId::from_chain(Chain::Ton));
-        assert_eq!(swap.to_value, BigUint::from(476299454u64));
+        assert_eq!(swap.from.asset_id, AssetId::from_token(Chain::Ton, "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs"));
+        assert_eq!(swap.from.value, BigUint::from(1000000u64));
+        assert_eq!(swap.to.asset_id, AssetId::from_chain(Chain::Ton));
+        assert_eq!(swap.to.value, BigUint::from(476299454u64));
         assert_eq!(swap.provider.as_deref(), Some("stonfi_v2"));
     }
 
@@ -702,7 +700,7 @@ mod tests {
         assert_eq!((transaction.from.as_str(), transaction.value.clone()), (sender.as_str(), BigUint::from(10_928_304u64)));
         assert_eq!(transfers.len(), 12);
         assert!(transfers.iter().all(|transfer| transfer.from == sender));
-        assert_eq!(transfers.iter().map(|transfer| &transfer.value).sum::<BigUint>(), BigUint::from(169_260_498u64));
+        assert_eq!(transfers.iter().map(|transfer| &transfer.asset.value).sum::<BigUint>(), BigUint::from(169_260_498u64));
 
         let recipient = transaction.finalize(vec![last_recipient]);
         assert_eq!((recipient.value, recipient.direction), (BigUint::from(34_747_799u64), primitives::TransactionDirection::Incoming));
@@ -726,7 +724,7 @@ mod tests {
         let transfers = transaction.asset_transfers_metadata().unwrap().asset_transfers;
 
         assert_eq!(
-            transfers.iter().map(|transfer| (transfer.to.as_str(), transfer.value.clone())).collect::<Vec<_>>(),
+            transfers.iter().map(|transfer| (transfer.to.as_str(), transfer.asset.value.clone())).collect::<Vec<_>>(),
             [("UQDSkZZueXRl0lUk4hagLa8KrJzZbmtTE_RPZwTDSIw32WNH", 120_000u64), (second_recipient.as_str(), 80_000)].map(|(to, value)| (to, BigUint::from(value)))
         );
     }

@@ -1,7 +1,7 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use diesel::prelude::*;
-use primitives::{AssetId as PrimitiveAssetId, Transaction};
+use primitives::Transaction;
 
 use crate::sql_types::{AssetId, ChainRow};
 
@@ -15,11 +15,10 @@ pub(crate) struct NewTransactionAddressesRow {
 }
 
 impl NewTransactionAddressesRow {
-    pub fn from_transaction(transaction_id: i64, transaction: &Transaction, address_ids: &HashMap<String, i32>, known_asset_ids: &HashSet<PrimitiveAssetId>) -> Vec<NewTransactionAddressesRow> {
+    pub fn from_transaction(transaction_id: i64, transaction: &Transaction, address_ids: &HashMap<String, i32>) -> Vec<NewTransactionAddressesRow> {
         transaction
             .assets_addresses()
             .into_iter()
-            .filter(|asset_address| known_asset_ids.contains(&asset_address.asset_id))
             .filter_map(|asset_address| {
                 address_ids.get(&asset_address.address).map(|&address_id| Self {
                     address_id,

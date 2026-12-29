@@ -10,7 +10,7 @@ use crate::repositories::wallets_repository::wallet_addresses;
 use crate::repositories::{Condition, QueryFilter, matching};
 use crate::schema::{transactions::dsl as transactions_dsl, transactions_addresses, wallets_addresses};
 use crate::sql_types::{AssetId as AssetIdRow, ChainRow, DateTimeRow, TransactionState, TransactionType};
-use crate::{AssetFilter, AssetsRepository, DatabaseClient, DatabaseError, DieselResultExt};
+use crate::{DatabaseClient, DatabaseError, DieselResultExt};
 
 diesel::define_sql_function!(fn random() -> Double);
 
@@ -207,20 +207,21 @@ impl TransactionsRepository for DatabaseClient {
     }
 
     fn set_transactions(&mut self, transactions: Vec<Transaction>) -> Result<HashSet<TransactionId>, DatabaseError> {
-        let (addresses, asset_ids): (HashSet<_>, HashSet<_>) = transactions
+        let addresses = transactions
             .iter()
             .flat_map(Transaction::assets_addresses)
-            .map(|asset_address| (asset_address.address, asset_address.asset_id.to_string()))
-            .unzip();
-        let address_ids: HashMap<String, i32> = wallet_addresses(self, addresses.into_iter().collect())?.into_iter().map(|row| (row.address, row.id)).collect();
-        let known_asset_ids = self.get_asset_ids_by_filter(vec![AssetFilter::Ids(asset_ids.into_iter().collect())])?.into_iter().collect();
+            .map(|asset_address| asset_address.address)
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect();
+        let address_ids: HashMap<String, i32> = wallet_addresses(self, addresses)?.into_iter().map(|row| (row.address, row.id)).collect();
         Ok(self.connection.transaction::<_, diesel::result::Error, _>(|conn| {
             transactions
                 .into_iter()
                 .map(|transaction| {
                     let (stored, is_inserted) = upsert_transaction(conn, &transaction)?;
 
-                    let wallet_address_rows = NewTransactionAddressesRow::from_transaction(stored.id, &transaction, &address_ids, &known_asset_ids);
+                    let wallet_address_rows = NewTransactionAddressesRow::from_transaction(stored.id, &transaction, &address_ids);
                     if !wallet_address_rows.is_empty() {
                         use crate::schema::transactions_addresses::dsl as addr_dsl;
                         diesel::insert_into(addr_dsl::transactions_addresses)
@@ -618,16 +619,14 @@ mod database_integration_tests {
     }
 
     #[tokio::test]
-    async fn test_a_refund_lists_the_swap_once_the_returned_asset_is_known() {
+    async fn test_a_refunded_swap_is_listed_under_the_returned_asset() {
         let usdc = Asset::mock_ethereum_usdc();
         let swap = Transaction::mock_refunded_swap(usdc.id.clone());
         let listed = Database::mock()
             .run(move |client| -> Result<_, DatabaseError> {
                 client.add_chains(vec![Chain::Ethereum, Chain::Bitcoin])?;
-                client.add_assets(vec![Asset::mock_eth().as_basic_primitive(), Asset::mock_btc().as_basic_primitive()])?;
+                client.add_assets([Asset::mock_eth(), Asset::mock_btc(), usdc.clone()].map(|asset| asset.as_basic_primitive()).to_vec())?;
                 client.add_wallet_addresses(vec![swap.from.clone()])?;
-                client.set_transactions(vec![swap.clone()])?;
-                client.add_assets(vec![usdc.as_basic_primitive()])?;
                 client.set_transactions(vec![swap.clone()])?;
                 client.get_transactions_by_device_id("", vec![swap.from], vec![Chain::Ethereum.to_string()], Some(usdc.id), None, 10, 0)
             })

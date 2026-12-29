@@ -2,7 +2,7 @@
 
 import Foundation
 
-public struct TransactionSwapReferralFee: Codable, Equatable, Hashable, Sendable {
+public struct TransactionAssetValue: Codable, Equatable, Hashable, Sendable {
 	public let assetId: AssetId
 	public let value: String
 
@@ -13,18 +13,14 @@ public struct TransactionSwapReferralFee: Codable, Equatable, Hashable, Sendable
 }
 
 public struct TransactionSwapMetadata: Codable, Equatable, Hashable, Sendable {
-	public let fromAsset: AssetId
-	public let fromValue: String
-	public let toAsset: AssetId
-	public let toValue: String
+	public let from: TransactionAssetValue
+	public let to: TransactionAssetValue
 	public let provider: String?
-	public let referralFee: TransactionSwapReferralFee?
+	public let referralFee: TransactionAssetValue?
 
-	public init(fromAsset: AssetId, fromValue: String, toAsset: AssetId, toValue: String, provider: String?, referralFee: TransactionSwapReferralFee?) {
-		self.fromAsset = fromAsset
-		self.fromValue = fromValue
-		self.toAsset = toAsset
-		self.toValue = toValue
+	public init(from: TransactionAssetValue, to: TransactionAssetValue, provider: String?, referralFee: TransactionAssetValue?) {
+		self.from = from
+		self.to = to
 		self.provider = provider
 		self.referralFee = referralFee
 	}

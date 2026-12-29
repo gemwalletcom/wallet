@@ -58,7 +58,7 @@ impl MessageConsumer<TransactionId, usize> for StoreTransactionsPerpetualsConsum
 #[cfg(test)]
 mod tests {
     use num_bigint::BigUint;
-    use primitives::{Asset, PerpetualProvider, TransactionPerpetualMetadata, TransactionSwapReferralFee, TransactionType};
+    use primitives::{Asset, PerpetualProvider, TransactionAssetValue, TransactionPerpetualMetadata, TransactionType};
 
     use super::*;
     use crate::testkit::MemoryTransactionsRepository;
@@ -71,7 +71,7 @@ mod tests {
         let metadata = TransactionPerpetualMetadata {
             pnl: 12.5,
             provider: Some(PerpetualProvider::Hypercore),
-            referral_fee: Some(TransactionSwapReferralFee {
+            referral_fee: Some(TransactionAssetValue {
                 asset_id: usdc().id,
                 value: BigUint::from(2_000_000u64),
             }),

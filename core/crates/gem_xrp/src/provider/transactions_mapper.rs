@@ -1,7 +1,7 @@
 use crate::models::rpc::{AccountLedger, AccountLedgerTransaction, Amount, Ledger, RawTransactionEntry, Transaction as XrpTransaction, TransactionBroadcast, TransactionMemo, TransactionMeta, memos_hash};
 use crate::{RESULT_SUCCESS, TRANSACTION_TYPE_BATCH, TRANSACTION_TYPE_PAYMENT, XRP_EPOCH_OFFSET_SECONDS};
 use num_bigint::{BigInt, BigUint};
-use primitives::{AssetId, DateTime, SwapProvider, Transaction, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType, chain::Chain, swap::XRP_REFERRAL_ADDRESS};
+use primitives::{AssetId, DateTime, SwapProvider, Transaction, TransactionAssetValue, TransactionState, TransactionSwapMetadata, TransactionType, chain::Chain, swap::XRP_REFERRAL_ADDRESS};
 use std::collections::HashSet;
 use std::error::Error;
 
@@ -131,7 +131,7 @@ fn map_batch_swap(chain: Chain, batch: &LedgerEntry, entries: &[LedgerEntry]) ->
     };
     let swap = payments().find(|part| part.destination.as_deref() == Some(account) && part.send_max.is_some())?;
     let referral_fee = payments().find(|part| part.destination.as_deref() == Some(XRP_REFERRAL_ADDRESS)).and_then(|part| part.amount.as_ref()).and_then(|amount| {
-        Some(TransactionSwapReferralFee {
+        Some(TransactionAssetValue {
             asset_id: AssetId::from(chain, amount.token_id()),
             value: amount.value()?,
         })
@@ -226,7 +226,7 @@ mod tests {
             transactions: other_platform.transactions.iter().filter(|transaction| transaction.meta.parent_batch_id.is_none()).cloned().collect(),
         };
         let xyz = AssetId::from_token(Chain::Xrp, "rU5nUwkBUPx3MFPQSHmMnr9S9yg4g8cKLc");
-        let swap = |state: TransactionState, from_value: u64, to_value: u128, referral_fee: Option<TransactionSwapReferralFee>| {
+        let swap = |state: TransactionState, from_value: u64, to_value: u128, referral_fee: Option<TransactionAssetValue>| {
             let metadata = TransactionSwapMetadata::new(Chain::Xrp.as_asset_id(), BigUint::from(from_value), xyz.clone(), BigUint::from(to_value), SwapProvider::XrpLedger).with_referral_fee(referral_fee);
             Transaction::new(
                 BATCH_SWAP_HASH.to_string(),
@@ -245,7 +245,7 @@ mod tests {
             )
         };
         let rows = |transactions: &[Transaction]| transactions.iter().map(|transaction| (transaction.hash().to_string(), transaction.transaction_type.clone())).collect::<Vec<_>>();
-        let gem_fee = TransactionSwapReferralFee {
+        let gem_fee = TransactionAssetValue {
             asset_id: Chain::Xrp.as_asset_id(),
             value: BigUint::from(50_000u32),
         };

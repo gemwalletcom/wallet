@@ -4,7 +4,7 @@ use gem_ton::models::TonConnectMessage;
 use num_bigint::BigUint;
 use num_traits::Zero;
 use primitives::{
-    TransactionSwapMetadata, TransactionSwapReferralFee, TransactionSwapRefund,
+    TransactionAssetValue, TransactionSwapMetadata,
     swap::{ApprovalData, EVM_REFERRAL_ADDRESS, SwapFailureReason, SwapStatus},
 };
 
@@ -89,7 +89,7 @@ pub fn map_ton_quote_data(quote_response: &RelayQuoteResponse) -> Result<Swapper
     TonConnectMessage::swap_quote_data(&messages).map_err(|_| SwapperError::InvalidRoute)
 }
 
-fn map_referral_fee(app_fees: Option<&RelayRequestAppFees>) -> Option<TransactionSwapReferralFee> {
+fn map_referral_fee(app_fees: Option<&RelayRequestAppFees>) -> Option<TransactionAssetValue> {
     let app_fees = app_fees?;
     let currency = app_fees.currency.as_ref()?;
     let value: BigUint = app_fees
@@ -102,20 +102,16 @@ fn map_referral_fee(app_fees: Option<&RelayRequestAppFees>) -> Option<Transactio
         return None;
     }
     let chain = RelayChain::from_chain_id(currency.chain_id)?.to_chain();
-    Some(TransactionSwapReferralFee {
+    Some(TransactionAssetValue {
         asset_id: map_currency_to_asset_id(chain, &currency.address),
         value,
     })
 }
 
-fn map_refund(data: &RelayRequestData) -> Option<TransactionSwapRefund> {
+fn map_refund(data: &RelayRequestData) -> Option<TransactionAssetValue> {
     let refund = data.refund_currency_data.as_ref()?;
     let chain = RelayChain::from_chain_id(refund.currency.chain_id)?.to_chain();
-    Some(TransactionSwapRefund {
-        asset_id: map_currency_to_asset_id(chain, &refund.currency.address),
-        value: BigUint::from_str(refund.amount.as_deref()?).ok()?,
-        transaction_hash: data.out_txs.first().and_then(|transaction| transaction.tx_hash.clone()),
-    })
+    Some(TransactionAssetValue::new(map_currency_to_asset_id(chain, &refund.currency.address), BigUint::from_str(refund.amount.as_deref()?).ok()?))
 }
 
 fn map_failure_reason(reason: &str) -> SwapFailureReason {
@@ -357,11 +353,11 @@ mod tests {
         let response: RelayRequestsResponse = serde_json::from_str(include_str!("testdata/request_eth_usdc_referral_fee.json")).unwrap();
         let metadata = map_swap_result(response.requests.first().unwrap()).metadata.unwrap();
 
-        assert_eq!(metadata.from_asset, ETHEREUM_USDC_ASSET_ID.clone());
-        assert_eq!(metadata.from_value, BigUint::from(350000000u64));
+        assert_eq!(metadata.from.asset_id, ETHEREUM_USDC_ASSET_ID.clone());
+        assert_eq!(metadata.from.value, BigUint::from(350000000u64));
         assert_eq!(
             metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: ETHEREUM_USDC_ASSET_ID.clone(),
                 value: BigUint::from(1750000u64),
             })
@@ -380,10 +376,10 @@ mod tests {
 
         assert_eq!(result.status, SwapStatus::Completed);
         let metadata = result.metadata.unwrap();
-        assert_eq!(metadata.from_asset, AssetId::from_chain(Chain::Arbitrum));
-        assert_eq!(metadata.from_value, BigUint::from(60000000000000u64));
-        assert_eq!(metadata.to_asset, AssetId::from_chain(Chain::Base));
-        assert_eq!(metadata.to_value, BigUint::from(49426938842266u64));
+        assert_eq!(metadata.from.asset_id, AssetId::from_chain(Chain::Arbitrum));
+        assert_eq!(metadata.from.value, BigUint::from(60000000000000u64));
+        assert_eq!(metadata.to.asset_id, AssetId::from_chain(Chain::Base));
+        assert_eq!(metadata.to.value, BigUint::from(49426938842266u64));
         assert_eq!(metadata.provider, Some(SwapperProvider::Relay.as_ref().to_string()));
 
         let without_app_fee_recipient: RelayRequestsResponse = serde_json::from_str(include_str!("testdata/request_arb_usdc_without_app_fee_recipient.json")).unwrap();
@@ -397,10 +393,10 @@ mod tests {
 
         assert_eq!(result.status, SwapStatus::Completed);
         let metadata = result.metadata.unwrap();
-        assert_eq!(metadata.from_asset, AssetId::from_chain(Chain::Base));
-        assert_eq!(metadata.from_value, BigUint::from(1366348234320898u64));
-        assert_eq!(metadata.to_asset, AssetId::from_token(Chain::Base, "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452"));
-        assert_eq!(metadata.to_value, BigUint::from(1101293561931134u64));
+        assert_eq!(metadata.from.asset_id, AssetId::from_chain(Chain::Base));
+        assert_eq!(metadata.from.value, BigUint::from(1366348234320898u64));
+        assert_eq!(metadata.to.asset_id, AssetId::from_token(Chain::Base, "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452"));
+        assert_eq!(metadata.to.value, BigUint::from(1101293561931134u64));
 
         let refunded_response: RelayRequestsResponse = serde_json::from_str(include_str!("testdata/request_base_to_solana_refunded.json")).unwrap();
         let refunded = refunded_response.requests.into_iter().next().unwrap();
@@ -409,18 +405,11 @@ mod tests {
         assert_eq!(result.status, SwapStatus::Refunded);
         let metadata = result.metadata.unwrap();
         assert_eq!(
-            metadata.to_asset,
+            metadata.to.asset_id,
             AssetId::from_token(Chain::Solana, "dZRyAE8tBAdeNujJHnT2s64Q95A38o36jLpxfCCpump"),
             "a refund keeps the asset it was meant to reach"
         );
-        assert_eq!(
-            metadata.refund,
-            Some(TransactionSwapRefund {
-                asset_id: BASE_USDC_ASSET_ID.clone(),
-                value: BigUint::from(1121786u32),
-                transaction_hash: Some("0x1111111111111111111111111111111111111111111111111111111111111111".to_string()),
-            })
-        );
+        assert_eq!(metadata.refund, Some(TransactionAssetValue::new(BASE_USDC_ASSET_ID.clone(), BigUint::from(1121786u32))));
 
         let failed = RelayRequest { status: RelayStatus::Failure, ..refunded };
         assert_eq!(map_swap_result(&failed).metadata.unwrap().refund, None, "nothing came back until Relay reports the refund");
@@ -430,10 +419,10 @@ mod tests {
 
         assert_eq!(result.status, SwapStatus::Completed);
         let metadata = result.metadata.unwrap();
-        assert_eq!(metadata.from_asset, AssetId::from_chain(Chain::Ton));
-        assert_eq!(metadata.from_value, BigUint::from(2172206291u64));
-        assert_eq!(metadata.to_asset, AssetId::from_token(Chain::Robinhood, "0x3B542B9B72441e4BA0E70885f983075C51ea5c16"));
-        assert_eq!(metadata.to_value, BigUint::parse_bytes(b"201884432306130998993971", 10).unwrap());
+        assert_eq!(metadata.from.asset_id, AssetId::from_chain(Chain::Ton));
+        assert_eq!(metadata.from.value, BigUint::from(2172206291u64));
+        assert_eq!(metadata.to.asset_id, AssetId::from_token(Chain::Robinhood, "0x3B542B9B72441e4BA0E70885f983075C51ea5c16"));
+        assert_eq!(metadata.to.value, BigUint::parse_bytes(b"201884432306130998993971", 10).unwrap());
 
         let pending = map_swap_result(&RelayRequest::mock_with_status(RelayStatus::Pending));
         assert_eq!(pending.status, SwapStatus::Pending);

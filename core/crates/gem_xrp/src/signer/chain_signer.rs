@@ -1,7 +1,7 @@
 use num_traits::ToPrimitive;
 use number_formatter::BigNumberFormatter;
 use primitives::{
-    Asset, AssetSubtype, ChainSigner, SignerError, SignerInput, TransactionSwapReferralFee,
+    Asset, AssetSubtype, ChainSigner, SignerError, SignerInput, TransactionAssetValue,
     swap::{SwapQuoteDataType, XRP_REFERRAL_ADDRESS, XRP_REFERRAL_FEE_ASSET_IDS},
 };
 
@@ -68,7 +68,7 @@ fn sign_swap_batch(input: &SignerInput, private_key: &[u8], swap: &XrpSwap) -> R
     transaction.sign(private_key)
 }
 
-fn referral_payment(fee: &TransactionSwapReferralFee, swapped: [&Asset; 2]) -> Result<XrpOperation, SignerError> {
+fn referral_payment(fee: &TransactionAssetValue, swapped: [&Asset; 2]) -> Result<XrpOperation, SignerError> {
     let asset = swapped
         .into_iter()
         .find(|asset| asset.id == fee.asset_id && XRP_REFERRAL_FEE_ASSET_IDS.contains(&asset.id))
@@ -288,14 +288,14 @@ mod tests {
                 currency: Some("XRP".to_string()),
                 issuer: None,
             }]],
-            fee: Some(TransactionSwapReferralFee {
+            fee: Some(TransactionAssetValue {
                 asset_id: XRP_RLUSD_ASSET_ID.clone(),
                 value: BigUint::from(5_000_000_000_000_000u64),
             }),
             trust_line: false,
         };
         let usdc_fee = XrpSwap {
-            fee: Some(TransactionSwapReferralFee {
+            fee: Some(TransactionAssetValue {
                 asset_id: XRP_USDC_ASSET_ID.clone(),
                 value: BigUint::from(5_000_000_000_000_000u64),
             }),

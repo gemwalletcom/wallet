@@ -2,7 +2,7 @@ use std::error::Error;
 
 use gem_encoding::decode_base64;
 use num_bigint::BigUint;
-use primitives::transaction_metadata_types::TransactionAssetTransfer;
+use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetValue};
 use primitives::{AssetId, Chain};
 use serde::Deserialize;
 use serde_json::Value;
@@ -39,10 +39,9 @@ pub(super) fn map_requested_fungible_token_transfers(transaction: &BroadcastTran
     TransactionAssetTransfer::combine(transaction.actions.iter().filter_map(|action| {
         let call = parse_fungible_token_transfer_call(action)?;
         Some(TransactionAssetTransfer {
-            asset_id: AssetId::from_token(Chain::Near, &transaction.receiver_id),
+            asset: TransactionAssetValue::new(AssetId::from_token(Chain::Near, &transaction.receiver_id), call.amount.parse::<u128>().ok()?.into()),
             from: transaction.signer_id.clone(),
             to: call.receiver_id,
-            value: call.amount.parse::<u128>().ok()?.into(),
         })
     }))
 }
@@ -70,10 +69,9 @@ pub(super) fn map_fungible_token_transfers(receipts: &[Outcome]) -> Result<Vec<T
             }
             let asset_id = AssetId::from_token(Chain::Near, contract);
             asset_transfers.extend(transfers.into_iter().map(|transfer| TransactionAssetTransfer {
-                asset_id: asset_id.clone(),
+                asset: TransactionAssetValue::new(asset_id.clone(), transfer.amount),
                 from: transfer.old_owner_id,
                 to: transfer.new_owner_id,
-                value: transfer.amount,
             }));
         }
     }
@@ -118,6 +116,6 @@ mod tests {
         let transfers = map_fungible_token_transfers(&[receipt]).unwrap();
 
         assert_eq!(transfers.len(), 1);
-        assert_eq!(transfers[0].value, BigUint::from(5u32));
+        assert_eq!(transfers[0].asset.value, BigUint::from(5u32));
     }
 }

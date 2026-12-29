@@ -5,7 +5,7 @@ use crate::payment::payment_record_hash;
 use crate::services::collections::unique;
 
 pub fn destination_chain(transaction: &Transaction, state: TransactionState) -> Option<Chain> {
-    (state == TransactionState::InTransit).then(|| transaction.swap_metadata().map(|metadata| metadata.to_asset.chain)).flatten()
+    (state == TransactionState::InTransit).then(|| transaction.swap_metadata().map(|metadata| metadata.to.asset_id.chain)).flatten()
 }
 
 pub fn poll_configuration(transaction: &Transaction) -> JobConfiguration {
@@ -74,7 +74,7 @@ pub fn state_update(state: TransactionState, changes: &[TransactionChange], tran
         }
     }
     if update.metadata.is_some() {
-        update.asset_ids = Some(updated_transaction(transaction.clone(), changes)?.asset_ids_with_refund());
+        update.asset_ids = Some(updated_transaction(transaction.clone(), changes)?.asset_ids());
     }
     Ok(update)
 }
@@ -127,7 +127,7 @@ fn enableable_assets(asset_ids: impl Iterator<Item = AssetId>) -> Vec<AssetId> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::{PaymentMerchant, SwapProvider, TransactionId, TransactionPaymentMetadata, TransactionSwapMetadata, TransactionSwapRefund};
+    use primitives::{PaymentMerchant, SwapProvider, TransactionAssetValue, TransactionId, TransactionPaymentMetadata, TransactionSwapMetadata};
     use std::time::Duration;
 
     #[test]
@@ -217,7 +217,7 @@ mod tests {
         transaction.asset_id = AssetId::from_chain(Chain::Ethereum);
         let swap = TransactionSwapMetadata::new(AssetId::from_chain(Chain::Ethereum), 100u32.into(), AssetId::from_chain(Chain::Solana), 200u32.into(), SwapProvider::NearIntents);
 
-        let update = state_update(TransactionState::Confirmed, &[TransactionChange::Metadata(TransactionMetadata::Swap(Box::new(swap)))], &transaction).unwrap();
+        let update = state_update(TransactionState::Confirmed, &[TransactionChange::Metadata(TransactionMetadata::Swap(swap))], &transaction).unwrap();
 
         let mut asset_ids = update.asset_ids.expect("the swap moved two assets");
         asset_ids.sort_by_key(ToString::to_string);
@@ -232,11 +232,7 @@ mod tests {
     #[test]
     fn test_a_refund_moves_the_transaction_to_the_returned_asset() {
         let refund_asset_id = AssetId::from_token(Chain::Ethereum, "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48");
-        let refund = |asset_id: AssetId| {
-            vec![TransactionChange::Metadata(TransactionMetadata::Swap(Box::new(
-                TransactionSwapMetadata::mock().with_refund(Some(TransactionSwapRefund::mock(asset_id))),
-            )))]
-        };
+        let refund = |asset_id: AssetId| vec![TransactionChange::Metadata(TransactionMetadata::Swap(TransactionSwapMetadata::mock().with_refund(Some(TransactionAssetValue::mock(asset_id)))))];
         let transaction = Transaction {
             state: TransactionState::InTransit,
             ..Transaction::mock_swap()

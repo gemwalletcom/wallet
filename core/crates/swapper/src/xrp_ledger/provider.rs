@@ -139,7 +139,7 @@ mod tests {
 
     use gem_xrp::{TRUST_LINE_LIMIT, models::XrpPathStep};
     use primitives::{
-        Asset, AssetId, TransactionSwapReferralFee,
+        Asset, AssetId, TransactionAssetValue,
         asset_constants::{XRP_RLUSD_TOKEN_ID, XRP_USDC_TOKEN_ID},
         swap::SwapQuoteDataType,
     };
@@ -170,7 +170,7 @@ mod tests {
                     amount: BigUint::from(1_306_046_206_636_212_000u64),
                     deliver_min: BigUint::from(1_292_985_744_569_849_000u64),
                     paths: path("524C555344000000000000000000000000000000", Some(XRP_RLUSD_TOKEN_ID)),
-                    fee: Some(TransactionSwapReferralFee {
+                    fee: Some(TransactionAssetValue {
                         asset_id: AssetId::from_chain(Chain::Xrp),
                         value: BigUint::from(5_000_000u64),
                     }),
@@ -187,7 +187,7 @@ mod tests {
                     amount: BigUint::from(760_418_190u64),
                     deliver_min: BigUint::from(752_852_029u64),
                     paths: path("XRP", None),
-                    fee: Some(TransactionSwapReferralFee {
+                    fee: Some(TransactionAssetValue {
                         asset_id: AssetId::from_chain(Chain::Xrp),
                         value: BigUint::from(3_802_090u64),
                     }),

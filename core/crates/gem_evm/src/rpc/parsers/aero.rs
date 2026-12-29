@@ -26,7 +26,7 @@ mod tests {
     use crate::uniswap::deployment::aero::METAROUTER;
     use num_bigint::BigUint;
     use primitives::{
-        AssetId, Chain, DateTime, SwapProvider, TransactionSwapMetadata, TransactionSwapReferralFee,
+        AssetId, Chain, DateTime, SwapProvider, TransactionAssetValue, TransactionSwapMetadata,
         asset_constants::{ARC_EURC_TOKEN_ID, ARC_USDC_TOKEN_ID, BASE_USDC_ASSET_ID},
         swap::EVM_REFERRAL_ADDRESS,
         testkit::json_rpc::load_json_rpc_result,
@@ -93,7 +93,7 @@ mod tests {
                     BigUint::from(11_000_000_000_000_000_000u128),
                     SwapProvider::Aero
                 )
-                .with_referral_fee(Some(TransactionSwapReferralFee {
+                .with_referral_fee(Some(TransactionAssetValue {
                     asset_id: AssetId::from_chain(Chain::Arc),
                     value: BigUint::from(55_000_000_000_000_000u64)
                 }))
