@@ -178,7 +178,7 @@ impl Balance {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct AssetBalanceChange {
     pub asset_id: AssetId,
     pub value: BigInt,

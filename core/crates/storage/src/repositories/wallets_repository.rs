@@ -209,10 +209,11 @@ impl WalletsRepository for DatabaseClient {
         Ok(device_rows_by_wallet_id(self, wallet_id)?.iter().map(DeviceRow::as_primitive).collect())
     }
 
-    fn add_wallet_addresses(&mut self, addresses: Vec<String>) -> Result<HashMap<String, i32>, DatabaseError> {
+    fn add_wallet_addresses(&mut self, mut addresses: Vec<String>) -> Result<HashMap<String, i32>, DatabaseError> {
         if addresses.is_empty() {
             return Ok(HashMap::new());
         }
+        addresses.sort();
         let rows = addresses.iter().map(|address| NewWalletAddressRow { address: address.clone() }).collect::<Vec<_>>();
         diesel::insert_into(wallets_addresses::table).values(&rows).on_conflict(wallets_addresses::address).do_nothing().execute(&mut self.connection)?;
         Ok(wallet_addresses(self, addresses)?.into_iter().map(|row| (row.address, row.id)).collect())

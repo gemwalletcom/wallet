@@ -222,7 +222,8 @@ impl TransactionsRepository for DatabaseClient {
         transactions_with_addresses(rows, &[])
     }
 
-    fn set_transactions(&mut self, transactions: Vec<Transaction>) -> Result<HashSet<TransactionId>, DatabaseError> {
+    fn set_transactions(&mut self, mut transactions: Vec<Transaction>) -> Result<HashSet<TransactionId>, DatabaseError> {
+        transactions.sort_by_cached_key(|transaction| transaction.id.to_string());
         let addresses = transactions
             .iter()
             .flat_map(Transaction::assets_addresses)

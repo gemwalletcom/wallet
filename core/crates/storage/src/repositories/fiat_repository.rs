@@ -115,11 +115,13 @@ fn add_fiat_providers(client: &mut DatabaseClient, values: Vec<FiatProviderRow>)
 
 fn add_fiat_providers_countries(client: &mut DatabaseClient, values: Vec<FiatProviderCountryRow>) -> Result<usize, diesel::result::Error> {
     use crate::schema::fiat_providers_countries::dsl::*;
+    use diesel::query_dsl::methods::FilterDsl;
     diesel::insert_into(fiat_providers_countries)
         .values(values)
         .on_conflict(id)
         .do_update()
         .set((country.eq(excluded(country)), is_allowed.eq(excluded(is_allowed))))
+        .filter(country.ne(excluded(country)).or(is_allowed.ne(excluded(is_allowed))))
         .execute(&mut client.connection)
 }
 

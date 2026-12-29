@@ -33,11 +33,6 @@ pub enum AssetFilter {
     Ids(Vec<String>),
     ExcludeIds(Vec<String>),
     IsEnabled(bool),
-    IsBuyable(bool),
-    IsSellable(bool),
-    IsStakeable(bool),
-    HasImage(bool),
-    HasCandles(bool),
     HasPrice(bool),
     Chain(String),
     RankLte(i32),
@@ -51,11 +46,6 @@ impl QueryFilter<crate::schema::assets::table> for AssetFilter {
             AssetFilter::Ids(values) => Box::new(id.eq_any(values)),
             AssetFilter::ExcludeIds(values) => Box::new(id.ne_all(values)),
             AssetFilter::IsEnabled(value) => Box::new(is_enabled.eq(value)),
-            AssetFilter::IsBuyable(value) => Box::new(is_buyable.eq(value)),
-            AssetFilter::IsSellable(value) => Box::new(is_sellable.eq(value)),
-            AssetFilter::IsStakeable(value) => Box::new(is_stakeable.eq(value)),
-            AssetFilter::HasImage(value) => Box::new(has_image.eq(value)),
-            AssetFilter::HasCandles(value) => Box::new(has_candles.eq(value)),
             AssetFilter::HasPrice(value) => Box::new(has_price.eq(value)),
             AssetFilter::Chain(value) => Box::new(chain.eq(value)),
             AssetFilter::RankLte(value) => Box::new(rank.le(value)),
@@ -121,11 +111,12 @@ fn asset_associations(client: &mut DatabaseClient, requested_asset_id: &str) -> 
 }
 
 impl AssetsRepository for DatabaseClient {
-    fn add_assets(&mut self, values: Vec<AssetBasic>) -> Result<usize, DatabaseError> {
+    fn add_assets(&mut self, mut values: Vec<AssetBasic>) -> Result<usize, DatabaseError> {
         use crate::schema::assets::dsl::*;
         if values.is_empty() {
             return Ok(0);
         }
+        values.sort_by(|a, b| a.asset.id.cmp(&b.asset.id));
         let rows = values.into_iter().map(|x| NewAssetRow::from_primitive(x.asset, x.score, x.properties)).collect::<Vec<_>>();
         Ok(diesel::insert_into(assets).values(rows).on_conflict_do_nothing().execute(&mut self.connection)?)
     }
@@ -135,25 +126,28 @@ impl AssetsRepository for DatabaseClient {
         Ok(updates.into_iter().try_fold(0, |total, update| {
             let target = assets.filter(matching(filters.clone()));
             let updated = match update {
-                AssetUpdate::IsEnabled(value) => diesel::update(target).set(is_enabled.eq(value)).execute(&mut self.connection)?,
-                AssetUpdate::IsSwappable(value) => diesel::update(target).set(is_swappable.eq(value)).execute(&mut self.connection)?,
-                AssetUpdate::IsBuyable(value) => diesel::update(target).set(is_buyable.eq(value)).execute(&mut self.connection)?,
-                AssetUpdate::IsSellable(value) => diesel::update(target).set(is_sellable.eq(value)).execute(&mut self.connection)?,
-                AssetUpdate::IsStakeable(value) => diesel::update(target).set(is_stakeable.eq(value)).execute(&mut self.connection)?,
-                AssetUpdate::Rank(value) => diesel::update(target).set(rank.eq(value)).execute(&mut self.connection)?,
-                AssetUpdate::StakingApr(value) => diesel::update(target).set(staking_apr.eq(value)).execute(&mut self.connection)?,
-                AssetUpdate::HasImage(value) => diesel::update(target).set(has_image.eq(value)).execute(&mut self.connection)?,
-                AssetUpdate::HasCandles(value) => diesel::update(target).set(has_candles.eq(value)).execute(&mut self.connection)?,
-                AssetUpdate::HasPrice(value) => diesel::update(target).set(has_price.eq(value)).execute(&mut self.connection)?,
+                AssetUpdate::IsEnabled(value) => diesel::update(target.filter(is_enabled.ne(value))).set(is_enabled.eq(value)).execute(&mut self.connection)?,
+                AssetUpdate::IsSwappable(value) => diesel::update(target.filter(is_swappable.ne(value))).set(is_swappable.eq(value)).execute(&mut self.connection)?,
+                AssetUpdate::IsBuyable(value) => diesel::update(target.filter(is_buyable.ne(value))).set(is_buyable.eq(value)).execute(&mut self.connection)?,
+                AssetUpdate::IsSellable(value) => diesel::update(target.filter(is_sellable.ne(value))).set(is_sellable.eq(value)).execute(&mut self.connection)?,
+                AssetUpdate::IsStakeable(value) => diesel::update(target.filter(is_stakeable.ne(value))).set(is_stakeable.eq(value)).execute(&mut self.connection)?,
+                AssetUpdate::Rank(value) => diesel::update(target.filter(rank.ne(value))).set(rank.eq(value)).execute(&mut self.connection)?,
+                AssetUpdate::StakingApr(value) => diesel::update(target.filter(staking_apr.is_distinct_from(value))).set(staking_apr.eq(value)).execute(&mut self.connection)?,
+                AssetUpdate::HasImage(value) => diesel::update(target.filter(has_image.ne(value))).set(has_image.eq(value)).execute(&mut self.connection)?,
+                AssetUpdate::HasCandles(value) => diesel::update(target.filter(has_candles.ne(value))).set(has_candles.eq(value)).execute(&mut self.connection)?,
+                AssetUpdate::HasPrice(value) => diesel::update(target.filter(has_price.ne(value))).set(has_price.eq(value)).execute(&mut self.connection)?,
             };
             Ok::<_, diesel::result::Error>(total + updated)
         })?)
     }
 
-    fn set_assets(&mut self, values: Vec<Asset>) -> Result<usize, DatabaseError> {
+    fn set_assets(&mut self, mut values: Vec<Asset>) -> Result<usize, DatabaseError> {
         use crate::schema::assets::dsl::*;
+        use diesel::query_dsl::methods::FilterDsl;
+        values.sort_by(|a, b| a.id.cmp(&b.id));
         let rows = values.into_iter().map(NewAssetRow::from_primitive_default).collect::<Vec<_>>();
-        Ok(diesel::insert_into(assets).values(rows).on_conflict(id).do_update().set((rank.eq(excluded(rank)),)).execute(&mut self.connection)?)
+        let insert = diesel::insert_into(assets).values(rows).on_conflict(id).do_update().set(rank.eq(excluded(rank)));
+        Ok(insert.filter(rank.ne(excluded(rank))).execute(&mut self.connection)?)
     }
 
     fn get_assets_by_filter(&mut self, filters: Vec<AssetFilter>) -> Result<Vec<AssetBasic>, DatabaseError> {
@@ -287,5 +281,35 @@ impl AssetsRepository for DatabaseClient {
         }
 
         Ok(AssetCatalog::new(on_ramp, off_ramp, swap))
+    }
+}
+
+#[cfg(all(test, feature = "database_integration_tests"))]
+mod database_integration_tests {
+    use primitives::{Asset, Chain};
+
+    use crate::{AssetFilter, AssetUpdate, AssetsRepository, ChainsRepository, Database, DatabaseError};
+
+    #[tokio::test]
+    async fn test_update_assets() {
+        let asset = Asset::from_chain(Chain::Ethereum);
+        let updates = vec![
+            vec![AssetUpdate::IsBuyable(true), AssetUpdate::StakingApr(Some(3.5))],
+            vec![AssetUpdate::IsBuyable(true), AssetUpdate::StakingApr(Some(3.5))],
+            vec![AssetUpdate::IsBuyable(false), AssetUpdate::StakingApr(None)],
+        ];
+
+        let changed = Database::mock()
+            .run(move |client| -> Result<_, DatabaseError> {
+                let filters = vec![AssetFilter::Ids(vec![asset.id.to_string()])];
+                client.add_chains(vec![Chain::Ethereum])?;
+                client.set_assets(vec![asset])?;
+                client.update_assets(filters.clone(), vec![AssetUpdate::IsBuyable(false), AssetUpdate::StakingApr(None)])?;
+                updates.into_iter().map(|updates| client.update_assets(filters.clone(), updates)).collect::<Result<Vec<_>, _>>()
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(changed, vec![2, 0, 2], "an asset that already holds the value is not written");
     }
 }

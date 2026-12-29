@@ -193,8 +193,9 @@ impl NftRepository for DatabaseClient {
         Ok(rows.into_iter().map(|row| row.0).collect())
     }
 
-    fn add_nft_collections(&mut self, collections: Vec<NFTCollection>) -> Result<usize, DatabaseError> {
+    fn add_nft_collections(&mut self, mut collections: Vec<NFTCollection>) -> Result<usize, DatabaseError> {
         use crate::schema::nft_collections::dsl::*;
+        collections.sort_by_cached_key(|collection| collection.id.to_string());
         let rows: Vec<NewNftCollectionRow> = collections.iter().cloned().map(NewNftCollectionRow::from_primitive).collect();
         let inserted = diesel::insert_into(nft_collections).values(rows).on_conflict_do_nothing().execute(&mut self.connection)?;
         let pks = nft_collection_pks(self, collections.iter().map(|collection| collection.id.to_string()).collect())?;
@@ -227,8 +228,9 @@ impl NftRepository for DatabaseClient {
         Ok(())
     }
 
-    fn add_nft_assets(&mut self, assets: Vec<NFTAsset>) -> Result<usize, DatabaseError> {
+    fn add_nft_assets(&mut self, mut assets: Vec<NFTAsset>) -> Result<usize, DatabaseError> {
         use crate::schema::nft_assets::dsl::*;
+        assets.sort_by_cached_key(|asset| asset.id.to_string());
         let collection_pks = nft_collection_pks(self, assets.iter().map(|asset| asset.collection_id.to_string()).collect())?;
         let rows: Vec<NewNftAssetRow> = assets
             .into_iter()
