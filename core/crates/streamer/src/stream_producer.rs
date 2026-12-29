@@ -18,12 +18,11 @@ pub struct StreamProducerConfig {
     url: String,
     retry: Retry,
     maxbytes: i64,
-    maxmessagebytes: usize,
 }
 
 impl StreamProducerConfig {
-    pub fn new(url: String, retry: Retry, maxbytes: i64, maxmessagebytes: usize) -> Self {
-        Self { url, retry, maxbytes, maxmessagebytes }
+    pub fn new(url: String, retry: Retry, maxbytes: i64) -> Self {
+        Self { url, retry, maxbytes }
     }
 }
 
@@ -39,7 +38,6 @@ pub struct StreamProducer {
     connection_name: String,
     retry: Retry,
     max_queue_bytes: i64,
-    pub(crate) max_message_bytes: usize,
     shutdown: ShutdownReceiver,
     channel: Arc<Mutex<Channel>>,
 }
@@ -54,20 +52,18 @@ impl StreamProducer {
             connection_name: connection_name.to_string(),
             retry: config.retry.clone(),
             max_queue_bytes: config.maxbytes,
-            max_message_bytes: config.maxmessagebytes,
             shutdown,
             channel: Arc::new(Mutex::new(channel)),
         })
     }
 
-    pub async fn from_connection(connection: &StreamConnection, retry: Retry, max_queue_bytes: i64, max_message_bytes: usize, shutdown: ShutdownReceiver) -> Result<Self, Box<dyn Error + Send + Sync>> {
+    pub async fn from_connection(connection: &StreamConnection, retry: Retry, max_queue_bytes: i64, shutdown: ShutdownReceiver) -> Result<Self, Box<dyn Error + Send + Sync>> {
         let channel = Self::configure_channel(connection.create_channel().await?).await?;
         Ok(Self {
             url: connection.url().to_string(),
             connection_name: connection.name().to_string(),
             retry,
             max_queue_bytes,
-            max_message_bytes,
             shutdown,
             channel: Arc::new(Mutex::new(channel)),
         })

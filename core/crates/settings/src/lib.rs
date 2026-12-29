@@ -117,7 +117,6 @@ pub struct RabbitMQ {
     pub url: String,
     pub prefetch: u16,
     pub maxbytes: i64,
-    pub maxmessagebytes: usize,
     pub retry: Retry,
 }
 

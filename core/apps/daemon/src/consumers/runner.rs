@@ -46,8 +46,7 @@ impl ChainConsumerRunner {
     }
 
     pub async fn stream_producer(&self) -> Result<StreamProducer, Box<dyn Error + Send + Sync>> {
-        let rabbitmq = &self.settings.rabbitmq;
-        StreamProducer::from_connection(&self.connection, stream_retry(&rabbitmq.retry), rabbitmq.maxbytes, rabbitmq.maxmessagebytes, self.shutdown.clone()).await
+        StreamProducer::from_connection(&self.connection, stream_retry(&self.settings.rabbitmq.retry), self.settings.rabbitmq.maxbytes, self.shutdown.clone()).await
     }
 
     pub fn name(&self, chain: Chain) -> String {
