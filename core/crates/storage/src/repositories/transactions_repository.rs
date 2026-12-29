@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use diesel::dsl::{count, exists};
+use diesel::dsl::{EqAny, Filter, InnerJoin, Select, count, exists};
 use diesel::pg::PgConnection;
 use diesel::prelude::*;
 use primitives::{AssetId, ChainAddress, DateTime, Transaction, TransactionId, TransactionState as PrimitiveTransactionState, TransactionType as PrimitiveTransactionType};
@@ -66,16 +66,7 @@ pub trait TransactionsRepository {
     fn get_transactions_by_hash(&mut self, hash: &str) -> Result<Vec<Transaction>, DatabaseError>;
     fn get_transactions_by_address(&mut self, address: &str) -> Result<Vec<Transaction>, DatabaseError>;
     fn set_transactions(&mut self, transactions: Vec<Transaction>) -> Result<HashSet<TransactionId>, DatabaseError>;
-    fn get_transactions_by_device_id(
-        &mut self,
-        _device_id: &str,
-        addresses: Vec<String>,
-        chains: Vec<String>,
-        asset_id: Option<AssetId>,
-        from_datetime: Option<DateTime>,
-        limit: usize,
-        offset: usize,
-    ) -> Result<Vec<Transaction>, DatabaseError>;
+    fn get_transactions_by_addresses(&mut self, addresses: Vec<String>, chains: Vec<String>, asset_id: Option<AssetId>, from_datetime: Option<DateTime>, limit: usize, offset: usize) -> Result<Vec<Transaction>, DatabaseError>;
     fn get_transactions_count_by_addresses(&mut self, addresses: Vec<String>, chains: Vec<String>) -> Result<i64, DatabaseError>;
     fn get_transactions_addresses(&mut self, min_count: i64, limit: i64, since: DateTime) -> Result<Vec<ChainAddress>, DatabaseError>;
     fn delete_transactions_addresses(&mut self, chain_addresses: Vec<ChainAddress>) -> Result<Vec<i64>, DatabaseError>;
@@ -126,77 +117,40 @@ fn upsert_transaction(connection: &mut PgConnection, transaction: &Transaction) 
         .map(|transaction| (transaction, false))
 }
 
-fn get_transaction_by_id(client: &mut DatabaseClient, chain: &str, hash: &str) -> Result<TransactionRow, diesel::result::Error> {
-    use crate::schema::transactions::dsl;
-    dsl::transactions.filter(dsl::chain.eq(chain)).filter(dsl::hash.eq(hash)).select(TransactionRow::as_select()).first(&mut client.connection)
-}
+type TransactionIdsSubquery = Select<Filter<InnerJoin<transactions_addresses::table, wallets_addresses::table>, EqAny<wallets_addresses::address, Vec<String>>>, transactions_addresses::transaction_id>;
 
-fn get_transactions_by_device_id(
-    client: &mut DatabaseClient,
-    _device_id: &str,
-    addresses: Vec<String>,
-    chains: Vec<String>,
-    filter_asset_id: Option<String>,
-    from_datetime: Option<DateTime>,
-    limit: usize,
-    offset: usize,
-) -> Result<Vec<TransactionRow>, diesel::result::Error> {
-    use crate::schema::transactions::dsl::*;
-
-    let wallet_transaction_ids = transactions_addresses::table
+fn transaction_ids_by_addresses(addresses: Vec<String>) -> TransactionIdsSubquery {
+    transactions_addresses::table
         .inner_join(wallets_addresses::table)
         .filter(wallets_addresses::address.eq_any(addresses))
         .select(transactions_addresses::transaction_id)
-        .into_boxed();
-    let wallet_transaction_ids = match filter_asset_id {
-        Some(filter_asset) => wallet_transaction_ids.filter(transactions_addresses::asset_id.eq(filter_asset)),
-        None => wallet_transaction_ids,
-    };
-    let query = transactions.into_boxed().filter(id.eq_any(wallet_transaction_ids)).filter(chain.eq_any(chains)).filter(state.ne(TransactionState::InTransit));
-    let query = match from_datetime {
-        Some(datetime) => query.filter(created_at.gt(DateTimeRow::from(datetime)).or(updated_at.gt(DateTimeRow::from(datetime)))),
-        None => query,
-    };
-
-    query
-        .order((created_at.desc(), id.desc()))
-        .limit(limit as i64)
-        .offset(offset as i64)
-        .select(TransactionRow::as_select())
-        .load(&mut client.connection)
 }
 
-fn get_asset_usage_counts(client: &mut DatabaseClient, since: DateTime) -> Result<Vec<(AssetIdRow, i64)>, diesel::result::Error> {
-    use crate::schema::assets_addresses::dsl::*;
+pub(crate) fn confirmed_transactions_count_since(client: &mut DatabaseClient, wallet_id: i32, since: DateTime) -> Result<i64, diesel::result::Error> {
+    use crate::schema::transactions::dsl;
+    use crate::schema::wallets_subscriptions;
 
-    assets_addresses
-        .filter(updated_at.ge(DateTimeRow::from(since)))
-        .group_by(asset_id)
-        .select((asset_id, count(asset_id)))
-        .load::<(AssetIdRow, i64)>(&mut client.connection)
-}
-
-pub(crate) fn transactions_by_wallet_since(client: &mut DatabaseClient, wallet_id: i32, since: DateTime, filters: Vec<TransactionFilter>) -> Result<Vec<TransactionRow>, diesel::result::Error> {
-    use crate::schema::transactions::dsl as tx_dsl;
-    use crate::schema::transactions_addresses::dsl as addr_dsl;
-    use crate::schema::wallets_subscriptions::dsl as wallet_sub_dsl;
-
-    let wallet_transaction_ids = addr_dsl::transactions_addresses
-        .inner_join(wallet_sub_dsl::wallets_subscriptions.on(addr_dsl::address_id.eq(wallet_sub_dsl::address_id)))
-        .filter(wallet_sub_dsl::wallet_id.eq(wallet_id))
-        .select(addr_dsl::transaction_id);
-
-    tx_dsl::transactions
-        .filter(matching(filters))
-        .filter(tx_dsl::created_at.ge(DateTimeRow::from(since)))
-        .filter(tx_dsl::id.eq_any(wallet_transaction_ids))
-        .select(TransactionRow::as_select())
-        .load(&mut client.connection)
+    let wallet_transaction_ids = transactions_addresses::table
+        .inner_join(wallets_subscriptions::table.on(transactions_addresses::address_id.eq(wallets_subscriptions::address_id)))
+        .filter(wallets_subscriptions::wallet_id.eq(wallet_id))
+        .select(transactions_addresses::transaction_id);
+    dsl::transactions
+        .filter(matching(vec![TransactionFilter::States(vec![PrimitiveTransactionState::Confirmed])]))
+        .filter(dsl::created_at.ge(DateTimeRow::from(since)))
+        .filter(dsl::id.eq_any(wallet_transaction_ids))
+        .count()
+        .get_result(&mut client.connection)
 }
 
 impl TransactionsRepository for DatabaseClient {
     fn get_transaction_by_id(&mut self, id: &TransactionId, wallet_addresses: Vec<String>) -> Result<Transaction, DatabaseError> {
-        let row = get_transaction_by_id(self, id.chain.as_ref(), &id.hash).or_not_found(id.to_string())?;
+        use crate::schema::transactions::dsl;
+        let row = dsl::transactions
+            .filter(dsl::chain.eq(id.chain.as_ref()))
+            .filter(dsl::hash.eq(&id.hash))
+            .select(TransactionRow::as_select())
+            .first(&mut self.connection)
+            .or_not_found(id.to_string())?;
         Ok(row.as_primitive(wallet_addresses)?)
     }
 
@@ -214,11 +168,10 @@ impl TransactionsRepository for DatabaseClient {
     fn get_transactions_by_address(&mut self, address: &str) -> Result<Vec<Transaction>, DatabaseError> {
         use crate::schema::transactions::dsl;
 
-        let address_transaction_ids = transactions_addresses::table
-            .inner_join(wallets_addresses::table)
-            .filter(wallets_addresses::address.eq(address))
-            .select(transactions_addresses::transaction_id);
-        let rows = dsl::transactions.filter(dsl::id.eq_any(address_transaction_ids)).select(TransactionRow::as_select()).load(&mut self.connection)?;
+        let rows = dsl::transactions
+            .filter(dsl::id.eq_any(transaction_ids_by_addresses(vec![address.to_string()])))
+            .select(TransactionRow::as_select())
+            .load(&mut self.connection)?;
         transactions_with_addresses(rows, &[])
     }
 
@@ -255,17 +208,29 @@ impl TransactionsRepository for DatabaseClient {
         })?)
     }
 
-    fn get_transactions_by_device_id(
-        &mut self,
-        _device_id: &str,
-        addresses: Vec<String>,
-        chains: Vec<String>,
-        asset_id: Option<AssetId>,
-        from_datetime: Option<DateTime>,
-        limit: usize,
-        offset: usize,
-    ) -> Result<Vec<Transaction>, DatabaseError> {
-        let rows = get_transactions_by_device_id(self, _device_id, addresses.clone(), chains, asset_id.map(|id| id.to_string()), from_datetime, limit, offset)?;
+    fn get_transactions_by_addresses(&mut self, addresses: Vec<String>, chains: Vec<String>, asset_id: Option<AssetId>, from_datetime: Option<DateTime>, limit: usize, offset: usize) -> Result<Vec<Transaction>, DatabaseError> {
+        use crate::schema::transactions::dsl;
+
+        let transaction_ids = transaction_ids_by_addresses(addresses.clone()).into_boxed();
+        let transaction_ids = match asset_id {
+            Some(asset_id) => transaction_ids.filter(transactions_addresses::asset_id.eq(asset_id.to_string())),
+            None => transaction_ids,
+        };
+        let transactions = dsl::transactions
+            .into_boxed()
+            .filter(dsl::id.eq_any(transaction_ids))
+            .filter(dsl::chain.eq_any(chains))
+            .filter(dsl::state.ne(TransactionState::InTransit));
+        let transactions = match from_datetime {
+            Some(datetime) => transactions.filter(dsl::created_at.gt(DateTimeRow::from(datetime)).or(dsl::updated_at.gt(DateTimeRow::from(datetime)))),
+            None => transactions,
+        };
+        let rows = transactions
+            .order((dsl::created_at.desc(), dsl::id.desc()))
+            .limit(limit as i64)
+            .offset(offset as i64)
+            .select(TransactionRow::as_select())
+            .load(&mut self.connection)?;
         transactions_with_addresses(rows, &addresses)
     }
 
@@ -276,12 +241,8 @@ impl TransactionsRepository for DatabaseClient {
             return Ok(0);
         }
 
-        let wallet_transaction_ids = transactions_addresses::table
-            .inner_join(wallets_addresses::table)
-            .filter(wallets_addresses::address.eq_any(addresses))
-            .select(transactions_addresses::transaction_id);
         Ok(transactions
-            .filter(id.eq_any(wallet_transaction_ids))
+            .filter(id.eq_any(transaction_ids_by_addresses(addresses)))
             .filter(chain.eq_any(chains))
             .filter(state.ne(TransactionState::InTransit))
             .select(count(id))
@@ -360,7 +321,14 @@ impl TransactionsRepository for DatabaseClient {
     }
 
     fn get_asset_usage_counts(&mut self, since: DateTime) -> Result<Vec<(AssetId, i64)>, DatabaseError> {
-        Ok(get_asset_usage_counts(self, since)?.into_iter().map(|(asset_id, count)| (asset_id.into(), count)).collect())
+        use crate::schema::assets_addresses::dsl;
+
+        let counts = dsl::assets_addresses
+            .filter(dsl::updated_at.ge(DateTimeRow::from(since)))
+            .group_by(dsl::asset_id)
+            .select((dsl::asset_id, count(dsl::asset_id)))
+            .load::<(AssetIdRow, i64)>(&mut self.connection)?;
+        Ok(counts.into_iter().map(|(asset_id, count)| (asset_id.into(), count)).collect())
     }
 
     fn get_transactions_by_filter(&mut self, filters: Vec<TransactionFilter>, limit: i64) -> Result<Vec<Transaction>, DatabaseError> {
@@ -520,7 +488,7 @@ mod database_integration_tests {
     }
 
     #[tokio::test]
-    async fn test_get_transactions_by_device_id_returns_transaction_once_for_multiple_wallet_addresses() {
+    async fn test_get_transactions_by_addresses_returns_transaction_once_for_multiple_wallet_addresses() {
         let database = Database::mock();
         let transaction = Transaction {
             id: TransactionId::new(Chain::Ethereum, "0xdevicehistorytest".to_string()),
@@ -532,7 +500,7 @@ mod database_integration_tests {
                 client.add_assets(vec![Asset::from_chain(Chain::Ethereum).as_basic_primitive()])?;
                 client.add_wallet_addresses(vec!["0xfrom".to_string(), "0xto".to_string()])?;
                 client.set_transactions(vec![transaction])?;
-                client.get_transactions_by_device_id("", vec!["0xfrom".to_string(), "0xto".to_string()], vec![Chain::Ethereum.to_string()], None, None, 10, 0)
+                client.get_transactions_by_addresses(vec!["0xfrom".to_string(), "0xto".to_string()], vec![Chain::Ethereum.to_string()], None, None, 10, 0)
             })
             .await
             .unwrap();
@@ -674,7 +642,7 @@ mod database_integration_tests {
                 client.add_assets([Asset::mock_btc(), Asset::mock_eth(), usdc.clone()].map(|asset| asset.as_basic_primitive()).to_vec())?;
                 client.add_wallet_addresses(vec![swap.from.clone()])?;
                 client.set_transactions(vec![swap.clone()])?;
-                client.get_transactions_by_device_id("", vec![swap.from], vec![Chain::Ethereum.to_string()], Some(usdc.id), None, 10, 0)
+                client.get_transactions_by_addresses(vec![swap.from], vec![Chain::Ethereum.to_string()], Some(usdc.id), None, 10, 0)
             })
             .await
             .unwrap();

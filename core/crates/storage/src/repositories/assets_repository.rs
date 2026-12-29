@@ -14,6 +14,8 @@ use crate::repositories::{Condition, QueryFilter, in_key_order, matching};
 use crate::sql_types::DateTimeRow;
 use crate::{DatabaseClient, DatabaseError, DieselResultExt};
 
+const SWAP_RANK: i32 = 21;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum AssetUpdate {
     IsEnabled(bool),
@@ -37,6 +39,7 @@ pub enum AssetFilter {
     Chain(String),
     RankLte(i32),
     RankGt(i32),
+    UpdatedSince(DateTime),
 }
 
 impl QueryFilter<crate::schema::assets::table> for AssetFilter {
@@ -50,6 +53,7 @@ impl QueryFilter<crate::schema::assets::table> for AssetFilter {
             AssetFilter::Chain(value) => Box::new(chain.eq(value)),
             AssetFilter::RankLte(value) => Box::new(rank.le(value)),
             AssetFilter::RankGt(value) => Box::new(rank.gt(value)),
+            AssetFilter::UpdatedSince(value) => Box::new(updated_at.gt(DateTimeRow::from(value))),
         }
     }
 }
@@ -79,31 +83,19 @@ pub(crate) fn asset_rows(client: &mut DatabaseClient, asset_ids: Vec<String>) ->
     assets.filter(id.eq_any(asset_ids)).select(AssetRow::as_select()).load(&mut client.connection)
 }
 
-pub(crate) fn all_asset_ids(client: &mut DatabaseClient) -> Result<Vec<String>, diesel::result::Error> {
+pub(crate) fn asset_ids(client: &mut DatabaseClient, filters: Vec<AssetFilter>) -> Result<Vec<String>, diesel::result::Error> {
     use crate::schema::assets::dsl::*;
-    assets.select(id).load(&mut client.connection)
-}
-
-pub(crate) fn asset_ids_updated_since(client: &mut DatabaseClient, since: DateTime) -> Result<Vec<String>, diesel::result::Error> {
-    use crate::schema::assets::dsl::*;
-    assets.filter(updated_at.gt(DateTimeRow::from(since))).select(id).load(&mut client.connection)
+    assets.filter(matching(filters)).select(id).load(&mut client.connection)
 }
 
 fn asset_associations(client: &mut DatabaseClient, requested_asset_id: &str) -> Result<Vec<AssetAssociationRow>, diesel::result::Error> {
     use crate::schema::{assets, assets_associations};
 
-    let Some(requested_id) = assets_associations::table
-        .filter(assets_associations::asset_id.eq(requested_asset_id))
-        .select(assets_associations::id)
-        .first::<String>(&mut client.connection)
-        .optional()?
-    else {
-        return Ok(vec![]);
-    };
-
+    let requested = diesel::alias!(assets_associations as requested);
+    let association_ids = requested.filter(requested.field(assets_associations::asset_id).eq(requested_asset_id)).select(requested.field(assets_associations::id));
     assets_associations::table
         .inner_join(assets::table.on(assets::id.eq(assets_associations::asset_id)))
-        .filter(assets_associations::id.eq(requested_id))
+        .filter(assets_associations::id.eq_any(association_ids))
         .filter(assets_associations::asset_id.ne(requested_asset_id))
         .order((assets::rank.desc(), assets_associations::asset_id.asc()))
         .select(AssetAssociationRow::as_select())
@@ -167,9 +159,7 @@ impl AssetsRepository for DatabaseClient {
     }
 
     fn get_asset_ids_by_filter(&mut self, filters: Vec<AssetFilter>) -> Result<Vec<AssetId>, DatabaseError> {
-        use crate::schema::assets::dsl::*;
-        let ids: Vec<String> = assets.filter(matching(filters)).select(id).load(&mut self.connection)?;
-        Ok(ids.into_iter().filter_map(|value| AssetId::new(&value)).collect())
+        Ok(asset_ids(self, filters)?.into_iter().filter_map(|value| AssetId::new(&value)).collect())
     }
 
     fn get_asset(&mut self, asset_id: &AssetId) -> Result<Asset, DatabaseError> {
@@ -266,35 +256,23 @@ impl AssetsRepository for DatabaseClient {
     fn get_asset_catalog(&mut self) -> Result<AssetCatalog, DatabaseError> {
         use crate::schema::assets::dsl::*;
         let rows = assets
-            .filter(is_enabled.and(is_buyable.or(is_sellable)).or(is_swappable.and(rank.gt(21))))
-            .select((id, is_enabled, is_buyable, is_sellable, is_swappable, rank))
+            .filter(is_enabled.and(is_buyable.or(is_sellable)).or(is_swappable.and(rank.gt(SWAP_RANK))))
+            .select((id, is_enabled.and(is_buyable), is_enabled.and(is_sellable), is_swappable.and(rank.gt(SWAP_RANK))))
             .order((rank.desc(), id.asc()))
-            .load::<(String, bool, bool, bool, bool, i32)>(&mut self.connection)?;
-        let mut on_ramp = Vec::new();
-        let mut off_ramp = Vec::new();
-        let mut swap = Vec::new();
+            .load::<(String, bool, bool, bool)>(&mut self.connection)?;
+        let ids = |is_listed: fn(&(String, bool, bool, bool)) -> bool| rows.iter().filter(|row| is_listed(row)).map(|row| row.0.clone()).collect();
 
-        for (asset_id, enabled, buyable, sellable, swappable, asset_rank) in rows {
-            if enabled && buyable {
-                on_ramp.push(asset_id.clone());
-            }
-            if enabled && sellable {
-                off_ramp.push(asset_id.clone());
-            }
-            if swappable && asset_rank > 21 {
-                swap.push(asset_id);
-            }
-        }
-
-        Ok(AssetCatalog::new(on_ramp, off_ramp, swap))
+        Ok(AssetCatalog::new(ids(|row| row.1), ids(|row| row.2), ids(|row| row.3)))
     }
 }
 
 #[cfg(all(test, feature = "database_integration_tests"))]
 mod database_integration_tests {
-    use primitives::{Asset, Chain};
+    use std::collections::HashSet;
 
-    use crate::{AssetFilter, AssetUpdate, AssetsRepository, ChainsRepository, Database, DatabaseError};
+    use primitives::{Asset, AssetAssociation, AssetAssociationType, Chain, DAY, DateTime, HOUR, PriceData, PriceProvider};
+
+    use crate::{AssetFilter, AssetUpdate, AssetWithMarket, AssetsRepository, AssetsWithPricesFilter, ChainsRepository, Database, DatabaseClient, DatabaseError, PriceAsset, PricesProvidersRepository, PricesRepository};
 
     #[tokio::test]
     async fn test_update_assets() {
@@ -317,5 +295,94 @@ mod database_integration_tests {
             .unwrap();
 
         assert_eq!(changed, vec![2, 0, 2], "an asset that already holds the value is not written");
+    }
+
+    #[tokio::test]
+    async fn test_get_asset_catalog() {
+        let update = |client: &mut DatabaseClient, chain: Chain, updates: Vec<AssetUpdate>| client.update_assets(vec![AssetFilter::Ids(vec![chain.as_asset_id().to_string()])], updates);
+        let catalog = Database::mock()
+            .run(move |client| {
+                let chains = vec![Chain::Ethereum, Chain::Solana, Chain::Bitcoin];
+                client.add_chains(chains.clone())?;
+                client.set_assets(chains.into_iter().map(Asset::from_chain).collect())?;
+                client.update_assets(vec![], vec![AssetUpdate::IsEnabled(false), AssetUpdate::IsSwappable(false)])?;
+                update(
+                    client,
+                    Chain::Ethereum,
+                    vec![
+                        AssetUpdate::IsEnabled(true),
+                        AssetUpdate::IsBuyable(true),
+                        AssetUpdate::IsSellable(false),
+                        AssetUpdate::IsSwappable(true),
+                        AssetUpdate::Rank(21),
+                    ],
+                )?;
+                update(
+                    client,
+                    Chain::Solana,
+                    vec![AssetUpdate::IsEnabled(true), AssetUpdate::IsBuyable(true), AssetUpdate::IsSellable(true), AssetUpdate::IsSwappable(true), AssetUpdate::Rank(22)],
+                )?;
+                update(client, Chain::Bitcoin, vec![AssetUpdate::IsBuyable(true), AssetUpdate::IsSellable(true), AssetUpdate::IsSwappable(true), AssetUpdate::Rank(90)])?;
+                client.get_asset_catalog()
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(catalog.fiat_on_ramp_assets.asset_ids, ["solana", "ethereum"]);
+        assert_eq!(catalog.fiat_off_ramp_assets.asset_ids, ["solana"]);
+        assert_eq!(catalog.swap_assets.asset_ids, ["bitcoin", "solana"]);
+    }
+
+    #[tokio::test]
+    async fn test_get_asset_full_associations() {
+        let association = |chain: Chain| AssetAssociation {
+            asset_id: chain.as_asset_id(),
+            association_type: AssetAssociationType::Official,
+        };
+        let (associated, alone) = Database::mock()
+            .run(move |client| -> Result<_, DatabaseError> {
+                let chains = vec![Chain::Ethereum, Chain::Solana, Chain::Bitcoin, Chain::Tron];
+                client.add_chains(chains.clone())?;
+                client.set_assets(chains.into_iter().map(Asset::from_chain).collect())?;
+                client.set_asset_associations("same", vec![association(Chain::Ethereum), association(Chain::Solana), association(Chain::Bitcoin)])?;
+                Ok((client.get_asset_full(&Chain::Ethereum.as_asset_id(), DAY)?, client.get_asset_full(&Chain::Tron.as_asset_id(), DAY)?))
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(
+            associated.associations.into_iter().map(|value| value.asset_id).collect::<HashSet<_>>(),
+            HashSet::from([Chain::Solana.as_asset_id(), Chain::Bitcoin.as_asset_id()])
+        );
+        assert!(alone.associations.is_empty());
+    }
+
+    #[tokio::test]
+    async fn test_get_assets_markets_updated_since() {
+        let now = DateTime::now();
+        let markets = Database::mock()
+            .run(move |client| -> Result<_, DatabaseError> {
+                let chains = vec![Chain::Ethereum, Chain::Solana];
+                client.add_chains(chains.clone())?;
+                client.set_assets(chains.into_iter().map(Asset::from_chain).collect())?;
+                client.add_prices_providers(vec![PriceProvider::Coingecko])?;
+                let price = PriceData { last_updated_at: now, ..PriceData::mock() };
+                let price_id = price.id.clone();
+                client.add_prices(vec![price])?;
+                client.set_prices_assets(vec![PriceAsset {
+                    asset_id: Chain::Ethereum.as_asset_id(),
+                    price_id,
+                }])?;
+                [vec![AssetsWithPricesFilter::UpdatedSince(now + HOUR)], vec![AssetsWithPricesFilter::UpdatedSince(now - HOUR)]]
+                    .into_iter()
+                    .map(|filters| client.get_assets_markets(filters, DAY))
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .await
+            .unwrap();
+
+        let has_market = |markets: &[AssetWithMarket]| markets.iter().map(|value| (value.asset.asset.id.clone(), value.market.is_some())).collect::<HashSet<_>>();
+        assert!(markets[0].is_empty());
+        assert_eq!(has_market(&markets[1]), HashSet::from([(Chain::Ethereum.as_asset_id(), true), (Chain::Solana.as_asset_id(), false)]));
     }
 }

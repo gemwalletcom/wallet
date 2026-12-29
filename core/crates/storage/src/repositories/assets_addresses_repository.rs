@@ -38,20 +38,18 @@ impl AssetsAddressesRepository for DatabaseClient {
         let addresses = values.iter().map(|x| x.address.clone()).collect::<Vec<String>>();
         use crate::schema::{assets, assets_addresses::dsl as a};
 
-        let mut query = a::assets_addresses
+        let query = a::assets_addresses
             .filter(a::chain.eq_any(chains))
             .filter(a::address.eq_any(addresses))
             .filter(a::value.is_null().or(a::value.ne("0")))
             .filter(diesel::dsl::exists(assets::table.filter(assets::id.eq(a::asset_id)).filter(assets::has_price.eq(true))))
             .select(AssetAddressRow::as_select())
             .into_boxed();
-
-        if let Some(datetime) = from_datetime {
-            query = query.filter(a::created_at.gt(DateTimeRow::from(datetime)));
-        }
-
-        let rows: Vec<AssetAddressRow> = query.load(&mut self.connection)?;
-        Ok(rows.asset_ids())
+        let query = match from_datetime {
+            Some(datetime) => query.filter(a::created_at.gt(DateTimeRow::from(datetime))),
+            None => query,
+        };
+        Ok(query.load(&mut self.connection)?.asset_ids())
     }
 
     fn get_asset_addresses(&mut self, chain_address: ChainAddress) -> Result<Vec<PrimitiveAssetAddress>, DatabaseError> {
@@ -75,13 +73,10 @@ impl AssetsAddressesRepository for DatabaseClient {
         let rows = asset_address_rows(values);
 
         Ok(self.connection.transaction::<_, diesel::result::Error, _>(|connection| {
-            let mut deleted = 0;
-
-            for row in rows {
-                deleted += diesel::delete(assets_addresses.filter(chain.eq(&row.chain)).filter(asset_id.eq(&row.asset_id)).filter(address.eq(&row.address))).execute(connection)?;
-            }
-
-            Ok(deleted)
+            rows.iter().try_fold(0, |deleted, row| {
+                let target = assets_addresses.filter(chain.eq(&row.chain)).filter(asset_id.eq(&row.asset_id)).filter(address.eq(&row.address));
+                Ok(deleted + diesel::delete(target).execute(connection)?)
+            })
         })?)
     }
 }

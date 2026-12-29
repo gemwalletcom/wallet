@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::slice;
 use std::time::Duration;
 
 use diesel::prelude::*;
@@ -9,11 +10,11 @@ use primitives::{AssetBasic, AssetId, AssetMarket, AssetPriceInfo, ChartTimefram
 
 use crate::error::ResourceName;
 use crate::models::min_max::MinMax;
-use crate::models::{ChartRow, PriceAssetRow, PriceRow, price::NewPriceRow, price::PricesChangeset};
-use crate::repositories::assets_repository::{all_asset_ids, asset_ids_updated_since, asset_rows};
+use crate::models::{AssetRow, ChartRow, PriceAssetRow, PriceRow, price::NewPriceRow, price::PricesChangeset};
+use crate::repositories::assets_repository::{AssetFilter, asset_ids, asset_rows};
 use crate::repositories::charts_repository::{ChartResult, chart_extremes, chart_price_at, insert_chart_rows, set_chart_averages};
 use crate::repositories::prices_providers_repository::PricesProvidersRepository;
-use crate::repositories::{Condition, QueryFilter, in_key_order, matching};
+use crate::repositories::{Condition, QueryFilter, grouped, in_key_order, matching};
 use crate::sql_types::{DateTimeRow, PriceProviderRow};
 use crate::{DatabaseClient, DatabaseError, DieselResultExt};
 
@@ -131,10 +132,7 @@ pub(crate) fn primary_price_rows(client: &mut DatabaseClient, asset_ids: &[Asset
     }
     let providers = client.get_prices_providers()?;
     let string_ids: Vec<String> = asset_ids.iter().map(ToString::to_string).collect();
-    let mut rows_by_asset: HashMap<AssetId, Vec<PriceRow>> = prices_for_asset_ids(client, &string_ids)?.into_iter().fold(HashMap::new(), |mut acc, (id, row)| {
-        acc.entry(id).or_default().push(row);
-        acc
-    });
+    let mut rows_by_asset = grouped(prices_for_asset_ids(client, &string_ids)?);
     Ok(asset_ids
         .iter()
         .filter_map(|asset_id| {
@@ -217,13 +215,11 @@ impl PricesRepository for DatabaseClient {
     }
 
     fn get_primary_price_key(&mut self, asset_id: &AssetId, max_age: Duration) -> Result<PriceId, DatabaseError> {
-        let providers = self.get_prices_providers()?;
-        let rows = prices_for_asset_ids(self, &[asset_id.to_string()])?.into_iter().map(|(_, row)| row).collect::<Vec<_>>();
-        Ok(primary_price(&providers, &rows, max_age, PriceRow::as_primitive)
-            .ok_or_else(|| DatabaseError::not_found(PriceRow::RESOURCE_NAME, asset_id.to_string()))?
-            .id
-            .0
-            .clone())
+        primary_price_rows(self, slice::from_ref(asset_id), max_age)?
+            .into_iter()
+            .next()
+            .map(|(_, row)| row.id.0)
+            .ok_or_else(|| DatabaseError::not_found(PriceRow::RESOURCE_NAME, asset_id.to_string()))
     }
 
     fn get_primary_prices(&mut self, asset_ids: &[AssetId], max_age: Duration) -> Result<Vec<(AssetId, PriceData)>, DatabaseError> {
@@ -319,42 +315,18 @@ impl PricesRepository for DatabaseClient {
     }
 
     fn get_assets_markets(&mut self, filters: Vec<AssetsWithPricesFilter>, max_age: Duration) -> Result<Vec<AssetWithMarket>, DatabaseError> {
-        let mut since = None;
-        for filter in filters {
-            match filter {
-                AssetsWithPricesFilter::UpdatedSince(value) => since = Some(value),
-            }
-        }
-
-        let asset_ids = match since {
-            Some(value) => {
-                let mut asset_ids = asset_ids_updated_since(self, value)?;
-                asset_ids.extend(price_asset_ids_updated_since(self, value)?);
-                asset_ids.sort();
-                asset_ids.dedup();
-                asset_ids
-            }
-            None => all_asset_ids(self)?,
+        let since = filters.into_iter().map(|AssetsWithPricesFilter::UpdatedSince(value)| value).next_back();
+        let ids = match since {
+            Some(since) => [asset_ids(self, vec![AssetFilter::UpdatedSince(since)])?, price_asset_ids_updated_since(self, since)?].concat(),
+            None => asset_ids(self, vec![])?,
         };
-
-        if asset_ids.is_empty() {
-            return Ok(vec![]);
-        }
-
-        let providers = self.get_prices_providers()?;
-        let assets = asset_rows(self, asset_ids)?;
-        let mut prices_by_asset: HashMap<AssetId, Vec<PriceRow>> = prices_for_asset_ids(self, &assets.iter().map(|a| a.id.clone()).collect::<Vec<_>>())?
-            .into_iter()
-            .fold(HashMap::new(), |mut acc, (asset_id, row)| {
-                acc.entry(asset_id).or_default().push(row);
-                acc
-            });
+        let assets = asset_rows(self, ids)?;
+        let prices = primary_price_rows(self, &assets.iter().map(AssetRow::as_asset_id).collect::<Vec<_>>(), max_age)?.into_iter().collect::<HashMap<_, _>>();
 
         Ok(assets
             .into_iter()
             .map(|asset| {
-                let rows = prices_by_asset.remove(&asset.as_asset_id()).unwrap_or_default();
-                let market = primary_price(&providers, &rows, max_age, PriceRow::as_primitive).map(PriceRow::as_market_primitive);
+                let market = prices.get(&asset.as_asset_id()).map(PriceRow::as_market_primitive);
                 AssetWithMarket { asset: asset.as_basic_primitive(), market }
             })
             .collect())

@@ -11,7 +11,6 @@ use storage::{
 };
 
 pub(crate) struct WalletTransactionsQuery {
-    pub(crate) device_id: String,
     pub(crate) device_row_id: i32,
     pub(crate) wallet_id: i32,
     pub(crate) asset_id: Option<AssetId>,
@@ -76,7 +75,7 @@ impl Repository for PostgresRepository {
                 let subscriptions = client.get_subscriptions_by_wallet_id(query.device_row_id, query.wallet_id)?;
                 let addresses = subscriptions.iter().map(|subscription| subscription.address.clone()).collect::<Vec<_>>();
                 let chains = subscriptions.iter().map(|subscription| subscription.chain.as_ref().to_string()).collect::<Vec<_>>();
-                let transactions = client.get_transactions_by_device_id(&query.device_id, addresses.clone(), chains, query.asset_id, query.since, query.limit, query.offset)?;
+                let transactions = client.get_transactions_by_addresses(addresses.clone(), chains, query.asset_id, query.since, query.limit, query.offset)?;
                 transactions_response(client, transactions, addresses)
             })
             .await
@@ -92,7 +91,7 @@ impl Repository for PostgresRepository {
                 if addresses.is_empty() || chains.is_empty() {
                     return Ok(TransactionsResponse::new(Vec::new(), Vec::new()));
                 }
-                let transactions = client.get_transactions_by_device_id(&device_id, addresses.clone(), chains, None, None, MAX_QUERY_LIMIT, 0)?;
+                let transactions = client.get_transactions_by_addresses(addresses.clone(), chains, None, None, MAX_QUERY_LIMIT, 0)?;
                 transactions_response(client, transactions, addresses)
             })
             .await

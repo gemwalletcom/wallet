@@ -11,7 +11,6 @@ use crate::sql_types::{AssetId, DateTimeRow, IpUsageType, Platform, PlatformStor
 #[diesel(table_name = crate::schema::rewards)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
 pub(crate) struct RewardsRow {
-    pub username: String,
     pub status: RewardStatus,
     pub points: i32,
     pub referrer_username: Option<String>,
@@ -202,6 +201,7 @@ pub(crate) struct RiskSignalRow {
     pub device_model: String,
     pub ip_address: String,
     pub ip_isp: String,
+    pub risk_score: i32,
     pub created_at: DateTimeRow,
 }
 

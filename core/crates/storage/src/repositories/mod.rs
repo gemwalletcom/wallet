@@ -34,7 +34,8 @@ pub mod transactions_repository;
 pub mod transactions_swaps_repository;
 pub mod wallets_repository;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::hash::Hash;
 
 use diesel::dsl::sql;
 use diesel::pg::Pg;
@@ -43,6 +44,13 @@ use diesel::{BoolExpressionMethods, BoxableExpression};
 
 pub(crate) fn in_key_order<T, K: Ord>(values: Vec<T>, key: impl Fn(&T) -> K) -> Vec<T> {
     values.into_iter().enumerate().map(|(index, value)| ((key(&value), index), value)).collect::<BTreeMap<_, _>>().into_values().collect()
+}
+
+pub(crate) fn grouped<K: Eq + Hash, V>(values: impl IntoIterator<Item = (K, V)>) -> HashMap<K, Vec<V>> {
+    values.into_iter().fold(HashMap::new(), |mut groups, (key, value)| {
+        groups.entry(key).or_default().push(value);
+        groups
+    })
 }
 
 pub(crate) type Condition<T> = Box<dyn BoxableExpression<T, Pg, SqlType = Bool>>;

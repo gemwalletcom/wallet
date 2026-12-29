@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use diesel::OptionalExtension;
+use diesel::dsl::exists;
 use diesel::prelude::*;
 
 use crate::models::api_client::{NewApiClientRow, NewApiClientScopeRow};
@@ -21,20 +21,8 @@ impl ApiClientsRepository for DatabaseClient {
         }
 
         let names = values.iter().map(|value| value.client_name.clone()).collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>();
-
-        let existing_names = api_clients::table
-            .filter(api_clients::name.eq_any(names.clone()))
-            .select(api_clients::name)
-            .load::<String>(&mut self.connection)?
-            .into_iter()
-            .collect::<BTreeSet<_>>();
-
-        let client_rows = names.iter().filter(|name| !existing_names.contains(*name)).cloned().map(|name| NewApiClientRow { name }).collect::<Vec<_>>();
-
-        if !client_rows.is_empty() {
-            diesel::insert_into(api_clients::table).values(client_rows).on_conflict(api_clients::name).do_nothing().execute(&mut self.connection)?;
-        }
-
+        let rows = names.iter().map(|name| NewApiClientRow { name: name.clone() }).collect::<Vec<_>>();
+        diesel::insert_into(api_clients::table).values(rows).on_conflict(api_clients::name).do_nothing().execute(&mut self.connection)?;
         let clients = api_clients::table.filter(api_clients::name.eq_any(names)).select(ApiClientRow::as_select()).load(&mut self.connection)?;
 
         let scopes = values
@@ -60,15 +48,45 @@ impl ApiClientsRepository for DatabaseClient {
     }
 
     fn get_api_client_enabled(&mut self, secret_value: &str, scope_value: ApiClientScope, resource_value: ApiClientResource) -> Result<bool, DatabaseError> {
-        Ok(api_clients::table
+        let grants = api_clients::table
             .inner_join(api_client_scopes::table)
             .filter(api_clients::secret.eq(secret_value))
             .filter(api_clients::enabled.eq(true))
             .filter(api_client_scopes::scope.eq(scope_value))
-            .filter(api_client_scopes::resource.eq(resource_value.as_str()))
-            .select(ApiClientRow::as_select())
-            .first(&mut self.connection)
-            .optional()?
-            .is_some())
+            .filter(api_client_scopes::resource.eq(resource_value.as_str()));
+        Ok(diesel::select(exists(grants)).get_result(&mut self.connection)?)
+    }
+}
+
+#[cfg(all(test, feature = "database_integration_tests"))]
+mod database_integration_tests {
+    use crate::{ApiClientGrant, ApiClientResource, ApiClientScope, ApiClientsRepository, Database, DatabaseError};
+
+    #[tokio::test]
+    async fn test_add_api_client_grants() {
+        let grant = |client_name: &str, scope| ApiClientGrant {
+            client_name: client_name.to_string(),
+            scope,
+            resource: ApiClientResource::Global,
+        };
+        let grants = vec![grant("test-first", ApiClientScope::ChainRead), grant("test-first", ApiClientScope::AdminWrite), grant("test-second", ApiClientScope::ChainRead)];
+        let extended = [grants.clone(), vec![grant("test-second", ApiClientScope::AdminWrite), grant("test-third", ApiClientScope::ChainRead)]].concat();
+
+        let (added, enabled) = Database::mock()
+            .run(move |client| -> Result<_, DatabaseError> {
+                let added = [client.add_api_client_grants(grants)?, client.add_api_client_grants(extended)?, client.add_api_client_grants(vec![])?];
+                client.set_api_client_secret("test-third", "secret")?;
+                let enabled = [
+                    client.get_api_client_enabled("secret", ApiClientScope::ChainRead, ApiClientResource::Global)?,
+                    client.get_api_client_enabled("secret", ApiClientScope::AdminWrite, ApiClientResource::Global)?,
+                    client.get_api_client_enabled("unknown", ApiClientScope::ChainRead, ApiClientResource::Global)?,
+                ];
+                Ok((added, enabled))
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(added, [3, 2, 0]);
+        assert_eq!(enabled, [true, false, false]);
     }
 }

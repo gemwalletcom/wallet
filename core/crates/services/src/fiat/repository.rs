@@ -1,6 +1,9 @@
 use async_trait::async_trait;
 use primitives::{Asset, AssetId, Chain, DateTime, Device, FiatAsset, FiatProvider, FiatProviderCountry, FiatProviderName, FiatTransaction, FiatTransactionUpdate, WalletId};
-use storage::{AssetFilter, AssetUpdate, AssetsRepository, Database, DatabaseError, DevicesRepository, FiatAssetFilter, FiatRepository, FiatTransactionOwner, FiatTransactionRecord, TagRepository, WalletAddress, WalletsRepository};
+use storage::{
+    AssetFilter, AssetUpdate, AssetsRepository, Database, DatabaseError, DevicesRepository, FiatAssetFilter, FiatRepository, FiatTransactionFilter, FiatTransactionOwner, FiatTransactionRecord, TagRepository, WalletAddress,
+    WalletsRepository,
+};
 
 pub(crate) struct QuoteContext {
     pub(crate) countries: Vec<FiatProviderCountry>,
@@ -53,14 +56,16 @@ impl PostgresRepository {
 #[async_trait]
 impl Repository for PostgresRepository {
     async fn get_wallet_fiat_transactions(&self, device_row_id: i32, wallet_id: i32) -> Result<Vec<FiatTransaction>, DatabaseError> {
-        self.database.run(move |client| client.get_fiat_transactions_by_device_and_wallet_id(device_row_id, wallet_id)).await
+        self.database
+            .run(move |client| client.get_fiat_transactions_by_filter(vec![FiatTransactionFilter::DeviceId(device_row_id), FiatTransactionFilter::WalletId(wallet_id)]))
+            .await
     }
 
     async fn get_device_fiat_transactions(&self, device_id: String) -> Result<Vec<FiatTransaction>, DatabaseError> {
         self.database
             .run(move |client| {
                 let device_row_id = client.get_device_record(&device_id)?.id;
-                client.get_fiat_transactions_by_device_id(device_row_id)
+                client.get_fiat_transactions_by_filter(vec![FiatTransactionFilter::DeviceId(device_row_id)])
             })
             .await
     }

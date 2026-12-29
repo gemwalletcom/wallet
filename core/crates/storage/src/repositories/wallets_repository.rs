@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
+use diesel::dsl::{max, min};
 use diesel::prelude::*;
 use primitives::{Chain, ChainAddress, DateTime, Device, DeviceSubscription, WalletId, WalletSource, WalletType};
 
@@ -82,57 +83,37 @@ pub(crate) fn wallet_row_by_id(client: &mut DatabaseClient, id: i32) -> Result<W
     wallets::table.filter(wallets::id.eq(id)).select(WalletRow::as_select()).first(&mut client.connection).or_not_found_internal(id.to_string())
 }
 
-pub(crate) fn device_rows_by_wallet_id(client: &mut DatabaseClient, wallet_id: i32) -> Result<Vec<DeviceRow>, diesel::result::Error> {
-    wallets_subscriptions::table
-        .inner_join(devices::table)
-        .filter(wallets_subscriptions::wallet_id.eq(wallet_id))
-        .select(DeviceRow::as_select())
-        .distinct()
-        .load(&mut client.connection)
-}
-
 pub(crate) fn delete_subscriptions_for_device_ids(client: &mut DatabaseClient, device_ids: Vec<i32>) -> Result<usize, diesel::result::Error> {
     diesel::delete(wallets_subscriptions::table).filter(wallets_subscriptions::device_id.eq_any(device_ids)).execute(&mut client.connection)
 }
 
-pub(crate) fn device_addresses(client: &mut DatabaseClient, device_id: i32, chain: ChainRow) -> Result<Vec<String>, diesel::result::Error> {
-    wallets_subscriptions::table
+pub(crate) fn first_subscription_dates(client: &mut DatabaseClient, wallet_ids: Vec<i32>) -> Result<HashMap<i32, DateTime>, diesel::result::Error> {
+    let rows = wallets_subscriptions::table
+        .filter(wallets_subscriptions::wallet_id.eq_any(wallet_ids))
+        .group_by(wallets_subscriptions::wallet_id)
+        .select((wallets_subscriptions::wallet_id, min(wallets_subscriptions::created_at).assume_not_null()))
+        .load::<(i32, DateTimeRow)>(&mut client.connection)?;
+    Ok(rows.into_iter().map(|(wallet_id, created_at)| (wallet_id, created_at.into())).collect())
+}
+
+pub(crate) fn last_activity_date(client: &mut DatabaseClient, wallet_id: i32) -> Result<Option<DateTime>, diesel::result::Error> {
+    let updated_at = wallets_subscriptions::table
+        .inner_join(devices::table)
+        .filter(wallets_subscriptions::wallet_id.eq(wallet_id))
+        .select(max(devices::updated_at))
+        .first::<Option<DateTimeRow>>(&mut client.connection)?;
+    Ok(updated_at.map(Into::into))
+}
+
+pub(crate) fn device_multicoin_wallet_ids(client: &mut DatabaseClient, device_id: i32, chain: Chain) -> Result<Vec<i32>, diesel::result::Error> {
+    let addresses = wallets_subscriptions::table
         .inner_join(wallets_addresses::table)
         .filter(wallets_subscriptions::device_id.eq(device_id))
-        .filter(wallets_subscriptions::chain.eq(chain))
+        .filter(wallets_subscriptions::chain.eq(ChainRow::from(chain)))
         .select(wallets_addresses::address)
-        .load(&mut client.connection)
-}
-
-pub(crate) fn first_subscription_date_by_wallet_id(client: &mut DatabaseClient, wallet_id: i32) -> Result<Option<DateTime>, diesel::result::Error> {
-    wallets_subscriptions::table
-        .filter(wallets_subscriptions::wallet_id.eq(wallet_id))
-        .select(wallets_subscriptions::created_at)
-        .order(wallets_subscriptions::created_at.asc())
-        .first::<DateTimeRow>(&mut client.connection)
-        .optional()
-        .map(|date| date.map(Into::into))
-}
-
-pub(crate) fn device_multicoin_wallet_ids(client: &mut DatabaseClient, device_id: i32, chain: Chain) -> Result<Vec<i32>, DatabaseError> {
-    let mut wallet_ids = Vec::new();
-    for address in device_addresses(client, device_id, ChainRow::from(chain))? {
-        match wallet_row(client, &WalletId::Multicoin(address).id()) {
-            Ok(wallet) => wallet_ids.push(wallet.id),
-            Err(diesel::result::Error::NotFound) => {}
-            Err(error) => return Err(error.into()),
-        }
-    }
-    Ok(wallet_ids)
-}
-
-fn delete_address_subscriptions(client: &mut DatabaseClient, device_id: i32, wallet_id: i32, chain: ChainRow, address_ids: Vec<i32>) -> Result<usize, diesel::result::Error> {
-    diesel::delete(wallets_subscriptions::table)
-        .filter(wallets_subscriptions::device_id.eq(device_id))
-        .filter(wallets_subscriptions::wallet_id.eq(wallet_id))
-        .filter(wallets_subscriptions::chain.eq(chain))
-        .filter(wallets_subscriptions::address_id.eq_any(address_ids))
-        .execute(&mut client.connection)
+        .load::<String>(&mut client.connection)?;
+    let identifiers = addresses.into_iter().map(|address| WalletId::Multicoin(address).id()).collect::<Vec<_>>();
+    wallets::table.filter(wallets::identifier.eq_any(identifiers)).select(wallets::id).load(&mut client.connection)
 }
 
 impl WalletsRepository for DatabaseClient {
@@ -207,7 +188,13 @@ impl WalletsRepository for DatabaseClient {
     }
 
     fn get_devices_by_wallet_id(&mut self, wallet_id: i32) -> Result<Vec<Device>, DatabaseError> {
-        Ok(device_rows_by_wallet_id(self, wallet_id)?.iter().map(DeviceRow::as_primitive).collect())
+        let rows = wallets_subscriptions::table
+            .inner_join(devices::table)
+            .filter(wallets_subscriptions::wallet_id.eq(wallet_id))
+            .select(DeviceRow::as_select())
+            .distinct()
+            .load(&mut self.connection)?;
+        Ok(rows.iter().map(DeviceRow::as_primitive).collect())
     }
 
     fn add_wallet_addresses(&mut self, addresses: Vec<String>) -> Result<HashMap<String, i32>, DatabaseError> {
@@ -225,10 +212,8 @@ impl WalletsRepository for DatabaseClient {
             return Ok(0);
         }
 
-        let all_addresses: Vec<String> = subscriptions.iter().map(|(_, _, address)| address.clone()).collect::<HashSet<_>>().into_iter().collect();
-
-        let address_map = self.add_wallet_addresses(all_addresses)?;
-
+        let addresses = subscriptions.iter().map(|(_, _, address)| address.clone()).collect::<HashSet<_>>().into_iter().collect();
+        let address_map = self.add_wallet_addresses(addresses)?;
         let rows: Vec<NewWalletSubscriptionRow> = subscriptions
             .into_iter()
             .map(|(wallet_id, chain, address)| NewWalletSubscriptionRow {
@@ -251,28 +236,16 @@ impl WalletsRepository for DatabaseClient {
             return Ok(0);
         }
 
-        let all_addresses: Vec<String> = subscriptions.iter().map(|(_, _, address)| address.clone()).collect::<HashSet<_>>().into_iter().collect();
-
-        let address_rows = wallet_addresses(self, all_addresses)?;
-        let address_map: HashMap<String, i32> = address_rows.into_iter().map(|row| (row.address, row.id)).collect();
-
-        let mut grouped: HashMap<(i32, Chain), Vec<i32>> = HashMap::new();
-        for (wallet_id, chain, address) in subscriptions {
-            if let Some(&address_id) = address_map.get(&address) {
-                grouped.entry((wallet_id, chain)).or_default().push(address_id);
-            }
-        }
-
-        if grouped.is_empty() {
-            return Ok(0);
-        }
-
-        let mut count = 0;
-        for ((wallet_id, chain), address_ids) in grouped {
-            count += delete_address_subscriptions(self, device_id, wallet_id, ChainRow::from(chain), address_ids)?;
-        }
-
-        Ok(count)
+        let removed = subscriptions.into_iter().collect::<HashSet<_>>();
+        let ids = wallets_subscriptions::table
+            .inner_join(wallets_addresses::table)
+            .filter(wallets_subscriptions::device_id.eq(device_id))
+            .select((wallets_subscriptions::id, wallets_subscriptions::wallet_id, wallets_subscriptions::chain, wallets_addresses::address))
+            .load::<(i32, i32, ChainRow, String)>(&mut self.connection)?
+            .into_iter()
+            .filter_map(|(id, wallet_id, chain, address)| removed.contains(&(wallet_id, chain.0, address)).then_some(id))
+            .collect::<Vec<_>>();
+        Ok(diesel::delete(wallets_subscriptions::table.filter(wallets_subscriptions::id.eq_any(ids))).execute(&mut self.connection)?)
     }
 
     fn delete_wallet_chains(&mut self, device_id: i32, wallet_id: i32, chains: Vec<Chain>) -> Result<usize, DatabaseError> {
@@ -320,5 +293,49 @@ impl WalletsRepository for DatabaseClient {
             })
             .collect();
         Ok(diesel::insert_into(subscriptions_addresses_exclude::table).values(rows).on_conflict_do_nothing().execute(&mut self.connection)?)
+    }
+}
+
+#[cfg(all(test, feature = "database_integration_tests"))]
+mod database_integration_tests {
+    use std::collections::HashSet;
+
+    use primitives::{Chain, ChainAddress};
+
+    use crate::testkit::rewards_user_mock::RewardsUser;
+    use crate::{ChainsRepository, Database, DatabaseError, NewWallet, WalletsRepository};
+
+    #[tokio::test]
+    async fn test_delete_subscriptions() {
+        Database::mock()
+            .run(|client| {
+                client.add_chains(vec![Chain::Bitcoin])?;
+                let RewardsUser { device_id, wallet_id, .. } = RewardsUser::mock(client, "first")?;
+                let second_wallet_id = client.get_or_create_wallet(NewWallet::mock("second"))?.id;
+                let subscriptions = vec![
+                    (wallet_id, Chain::Bitcoin, "shared".to_string()),
+                    (wallet_id, Chain::Ethereum, "shared".to_string()),
+                    (second_wallet_id, Chain::Ethereum, "shared".to_string()),
+                    (second_wallet_id, Chain::Ethereum, "second".to_string()),
+                ];
+                assert_eq!(client.add_subscriptions(device_id, subscriptions.clone())?, 4);
+                assert_eq!(client.add_subscriptions(device_id, subscriptions)?, 0);
+
+                let removed = vec![
+                    (wallet_id, Chain::Ethereum, "shared".to_string()),
+                    (second_wallet_id, Chain::Ethereum, "second".to_string()),
+                    (second_wallet_id, Chain::Bitcoin, "shared".to_string()),
+                    (second_wallet_id, Chain::Ethereum, "unknown".to_string()),
+                ];
+                assert_eq!(client.delete_subscriptions(device_id, removed)?, 2);
+                assert_eq!(client.get_subscriptions_by_wallet_id(device_id, second_wallet_id)?, [ChainAddress::new(Chain::Ethereum, "shared".to_string())]);
+                assert_eq!(
+                    client.get_subscriptions_by_wallet_id(device_id, wallet_id)?.into_iter().collect::<HashSet<_>>(),
+                    HashSet::from([ChainAddress::new(Chain::Ethereum, "first".to_string()), ChainAddress::new(Chain::Bitcoin, "shared".to_string())])
+                );
+                Ok::<_, DatabaseError>(())
+            })
+            .await
+            .unwrap();
     }
 }
