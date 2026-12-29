@@ -1,0 +1,104 @@
+{
+  "tx": {
+    "id": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "chain": "ETH",
+    "from_address": "0x2222222222222222222222222222222222222222",
+    "to_address": "eth-vault",
+    "coins": [
+      {
+        "asset": "ETH.ETH",
+        "amount": "299921203"
+      }
+    ],
+    "gas": [
+      {
+        "asset": "ETH.ETH",
+        "amount": "301"
+      }
+    ],
+    "memo": "=:z:t1Ku2KLyndDPsR32jwnrTMd3yvi9tfFP8ML:641421512/0/50:sto:0"
+  },
+  "planned_out_txs": [
+    {
+      "chain": "ZEC",
+      "to_address": "t1Ku2KLyndDPsR32jwnrTMd3yvi9tfFP8ML",
+      "coin": {
+        "asset": "ZEC.ZEC",
+        "amount": "295236302"
+      },
+      "refund": false
+    },
+    {
+      "chain": "ETH",
+      "to_address": "0x2222222222222222222222222222222222222222",
+      "coin": {
+        "asset": "ETH.ETH",
+        "amount": "161939951"
+      },
+      "refund": true
+    }
+  ],
+  "out_txs": [
+    {
+      "id": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "chain": "ZEC",
+      "from_address": "zec-vault",
+      "to_address": "t1Ku2KLyndDPsR32jwnrTMd3yvi9tfFP8ML",
+      "coins": [
+        {
+          "asset": "ZEC.ZEC",
+          "amount": "295236302"
+        }
+      ],
+      "gas": [
+        {
+          "asset": "ZEC.ZEC",
+          "amount": "25000"
+        }
+      ],
+      "memo": "OUT:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "id": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "chain": "ETH",
+      "from_address": "eth-vault",
+      "to_address": "0x2222222222222222222222222222222222222222",
+      "coins": [
+        {
+          "asset": "ETH.ETH",
+          "amount": "161939951"
+        }
+      ],
+      "gas": [
+        {
+          "asset": "ETH.ETH",
+          "amount": "8549"
+        }
+      ],
+      "memo": "REFUND:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+  ],
+  "stages": {
+    "inbound_observed": {
+      "pre_confirmation_count": 93,
+      "final_count": 93,
+      "completed": true
+    },
+    "inbound_confirmation_counted": {
+      "remaining_confirmation_seconds": 0,
+      "completed": true
+    },
+    "inbound_finalised": {
+      "completed": true
+    },
+    "swap_status": {
+      "pending": false
+    },
+    "swap_finalised": {
+      "completed": true
+    },
+    "outbound_signed": {
+      "completed": true
+    }
+  }
+}

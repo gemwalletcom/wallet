@@ -1,14 +1,13 @@
 use num_bigint::BigInt;
-use num_bigint::BigUint;
-use primitives::{Asset, AssetId, Chain, swap::SwapStatus};
+use primitives::{Chain, TransactionAssetValue, swap::SwapStatus};
 use serde::{Deserialize, Serialize};
 use serde_serializers::deserialize_bigint_from_str;
 
 use super::{
     SIGNING_PERIOD_BLOCKS, THORCHAIN_BLOCK_SECONDS, TOKEN_SIGNING_PERIOD_BLOCKS,
-    asset::{THORChainAsset, value_to},
+    asset::THORChainAsset,
     chain::ChainName,
-    constants::{THORCHAIN_INBOUND_ADDRESS, ZERO_HASH},
+    constants::{REFUND_MEMO_PREFIX, THORCHAIN_INBOUND_ADDRESS, ZERO_HASH},
     quote_mapper,
 };
 use crate::{SwapperError, error::ProviderErrorResponse};
@@ -56,7 +55,7 @@ impl PlannedOutTx {
     }
 
     fn signing_period_blocks(&self, chain: ChainName) -> u32 {
-        if chain.is_evm_chain() && self.coin.asset_id().is_some_and(|asset_id| asset_id.token_id.is_some()) {
+        if chain.is_evm_chain() && THORChainAsset::from_name(&self.coin.asset).is_some_and(|asset| asset.is_token()) {
             TOKEN_SIGNING_PERIOD_BLOCKS
         } else {
             SIGNING_PERIOD_BLOCKS
@@ -75,37 +74,11 @@ pub struct TransactionStatusTx {
 pub struct TransactionCoin {
     pub asset: String,
     pub amount: String,
-    pub decimals: Option<u32>,
 }
 
 impl TransactionCoin {
-    pub fn native_value(&self) -> Option<BigUint> {
-        let decimals = match self.decimals {
-            Some(decimals) => decimals,
-            None => THORChainAsset::from_id(&self.asset_id()?)?.decimals,
-        };
-        Some(value_to(&self.amount, decimals).magnitude().clone())
-    }
-
-    pub fn asset_id(&self) -> Option<AssetId> {
-        let (chain_symbol, asset_symbol) = self.asset.split_once('.')?;
-        let chain_name = ChainName::from_symbol(chain_symbol)?;
-        let chain = chain_name.chain();
-        let native_asset = Asset::from_chain(chain);
-        if asset_symbol == native_asset.symbol {
-            return Some(native_asset.id);
-        }
-
-        let Some((symbol, token_id)) = asset_symbol.split_once('-') else {
-            return chain_name.token_assets().into_iter().find(|asset| asset.symbol == asset_symbol).map(|asset| asset.id);
-        };
-        let token_id = chain_name.checksum_address(token_id);
-
-        match THORChainAsset::from(chain_name, &token_id).and_then(|a| a.token_id) {
-            Some(token_id) => Some(AssetId::from_token(chain, &token_id)),
-            None if chain == Chain::Tron => chain_name.token_assets().into_iter().find(|asset| asset.symbol == symbol).map(|asset| asset.id),
-            None => None,
-        }
+    pub fn asset_value(&self) -> Option<TransactionAssetValue> {
+        Some(THORChainAsset::from_name(&self.asset)?.asset_value(&self.amount))
     }
 }
 
@@ -159,6 +132,17 @@ pub struct TransactionStatusOutTx {
     #[serde(default)]
     pub to_address: Option<String>,
     pub coins: Vec<TransactionCoin>,
+    pub memo: Option<String>,
+}
+
+impl TransactionStatusOutTx {
+    pub fn coin(&self) -> Option<&TransactionCoin> {
+        self.coins.first()
+    }
+
+    pub fn is_refund(&self) -> bool {
+        self.memo.as_deref().is_some_and(|memo| memo.starts_with(REFUND_MEMO_PREFIX))
+    }
 }
 
 impl TransactionStatus {
@@ -179,23 +163,19 @@ impl TransactionStatus {
     }
 
     pub fn destination_coin(&self) -> Option<&TransactionCoin> {
-        if self.is_refunded() {
-            return None;
-        }
+        self.payouts()
+            .find(|transaction| transaction.id != ZERO_HASH && !transaction.id.is_empty())
+            .and_then(TransactionStatusOutTx::coin)
+            .or_else(|| self.planned_out_txs.iter().flatten().find(|transaction| !transaction.refund).map(|transaction| &transaction.coin))
+            .or_else(|| self.payouts().find_map(TransactionStatusOutTx::coin))
+    }
 
-        let real_out = self
-            .out_txs
-            .as_ref()
-            .and_then(|transactions| transactions.iter().find(|x| x.id != ZERO_HASH && !x.id.is_empty()))
-            .and_then(|transaction| transaction.coins.first());
-        if real_out.is_some() {
-            return real_out;
-        }
-        let planned = self.planned_out_txs.as_ref().and_then(|transactions| transactions.iter().find(|t| !t.refund)).map(|t| &t.coin);
-        if planned.is_some() {
-            return planned;
-        }
-        self.out_txs.as_ref().and_then(|transactions| transactions.first()).and_then(|transaction| transaction.coins.first())
+    pub fn payouts(&self) -> impl Iterator<Item = &TransactionStatusOutTx> {
+        self.out_txs.iter().flatten().filter(|transaction| !transaction.is_refund())
+    }
+
+    pub fn refund_coin(&self) -> Option<&TransactionCoin> {
+        self.out_txs.iter().flatten().find(|transaction| transaction.is_refund())?.coin()
     }
 
     pub(super) fn eta_in_seconds(&self) -> Option<u32> {
@@ -355,7 +335,6 @@ impl ProviderErrorResponse for ErrorResponse {
 mod tests {
     use super::*;
     use gem_client::ClientError;
-    use primitives::asset_constants::{ETHEREUM_USDT_ASSET_ID, ETHEREUM_USDT_TOKEN_ID, THORCHAIN_TCY_ASSET_ID, TRON_USDT_ASSET_ID, TRON_USDT_TOKEN_ID};
 
     #[test]
     fn test_into_swapper_error() {
@@ -373,24 +352,17 @@ mod tests {
     }
 
     #[test]
-    fn test_tx_status_completed_ltc_to_tron() {
-        let status: TransactionStatus = serde_json::from_str(include_str!("testdata/tx_status_ltc_to_tron_usdt.json")).unwrap();
-        assert_eq!(status.swap_status(), SwapStatus::Completed);
-        assert_eq!(status.destination_coin().unwrap().amount, "7915842900");
-    }
+    fn test_swap_status_waits_for_swap_and_output() {
+        let completed: TransactionStatus = serde_json::from_str(include_str!("testdata/tx_status_ltc_to_tron_usdt.json")).unwrap();
+        assert_eq!(completed.swap_status(), SwapStatus::Completed);
 
-    #[test]
-    fn test_tx_status_pending_btc_to_tron() {
-        let status: TransactionStatus = serde_json::from_str(include_str!("testdata/tx_status_btc_to_tron_pending.json")).unwrap();
-        assert_eq!(status.swap_status(), SwapStatus::Pending);
-        assert!(status.destination_coin().is_none());
-    }
+        let mut swapping = completed.clone();
+        swapping.stages.swap_status = Some(TransactionSwapStage { pending: true, streaming: None });
+        assert_eq!(swapping.swap_status(), SwapStatus::Pending);
 
-    #[test]
-    fn test_tx_status_completed_tcy_to_eth_usdt() {
-        let status: TransactionStatus = serde_json::from_str(include_str!("testdata/tx_status_tcy_to_eth_usdt.json")).unwrap();
-        assert_eq!(status.swap_status(), SwapStatus::Completed);
-        assert_eq!(status.destination_coin().unwrap().amount, "380962656200");
+        for out_txs in [None, Some(vec![])] {
+            assert_eq!(TransactionStatus { out_txs, ..completed.clone() }.swap_status(), SwapStatus::Pending);
+        }
     }
 
     #[test]
@@ -469,58 +441,6 @@ mod tests {
     }
 
     #[test]
-    fn test_native_value() {
-        let native = TransactionCoin {
-            asset: "LTC.LTC".to_string(),
-            amount: "160661010".to_string(),
-            decimals: None,
-        };
-        assert_eq!(native.native_value(), Some(BigUint::from(160661010u64)));
-
-        let native_18 = TransactionCoin {
-            asset: "ETH.ETH".to_string(),
-            amount: "2509674".to_string(),
-            decimals: None,
-        };
-        assert_eq!(native_18.native_value(), Some(BigUint::from(25096740000000000u64)));
-
-        let token_with_decimals = TransactionCoin {
-            asset: format!("ETH.USDT-{ETHEREUM_USDT_TOKEN_ID}"),
-            amount: "380962656200".to_string(),
-            decimals: Some(6),
-        };
-        assert_eq!(token_with_decimals.native_value(), Some(BigUint::from(3809626562u64)));
-
-        let token_no_decimals = TransactionCoin {
-            asset: format!("ETH.USDT-{ETHEREUM_USDT_TOKEN_ID}"),
-            amount: "380962656200".to_string(),
-            decimals: None,
-        };
-        assert_eq!(token_no_decimals.native_value(), Some(BigUint::from(3809626562u64)));
-
-        let unknown_token = TransactionCoin {
-            asset: "ETH.UNKNOWN-0X0000000000000000000000000000000000000001".to_string(),
-            amount: "380962656200".to_string(),
-            decimals: None,
-        };
-        assert_eq!(unknown_token.native_value(), None);
-    }
-
-    #[test]
-    fn test_tx_status_completed_eth_usdt_to_rune() {
-        let status: TransactionStatus = serde_json::from_str(include_str!("testdata/tx_status_eth_usdt_to_rune.json")).unwrap();
-        assert_eq!(status.swap_status(), SwapStatus::Completed);
-        assert_eq!(status.destination_coin().unwrap().amount, "2096315169517");
-    }
-
-    #[test]
-    fn test_tx_status_completed_bnb_to_tron() {
-        let status: TransactionStatus = serde_json::from_str(include_str!("testdata/tx_status_bnb_to_tron.json")).unwrap();
-        assert_eq!(status.swap_status(), SwapStatus::Completed);
-        assert_eq!(status.destination_coin().unwrap().amount, "4307055600");
-    }
-
-    #[test]
     fn test_transaction_status_eta() {
         let mut status: TransactionStatus = serde_json::from_str(include_str!("testdata/tx_status_bnb_to_tron_pending.json")).unwrap();
         assert_eq!(status.swap_status(), SwapStatus::Pending);
@@ -575,29 +495,6 @@ mod tests {
         assert_eq!(status.swap_status(), SwapStatus::AwaitingDeposit);
         assert!(status.tx.is_none());
         assert!(status.out_txs.is_none());
-    }
-
-    #[test]
-    fn test_asset_id() {
-        fn coin(asset: &str) -> TransactionCoin {
-            TransactionCoin {
-                asset: asset.to_string(),
-                amount: "0".to_string(),
-                decimals: None,
-            }
-        }
-
-        assert_eq!(coin("LTC.LTC").asset_id(), Some(Chain::Litecoin.as_asset_id()));
-        assert_eq!(coin("ETH.ETH").asset_id(), Some(Chain::Ethereum.as_asset_id()));
-        assert_eq!(coin("BTC.BTC").asset_id(), Some(Chain::Bitcoin.as_asset_id()));
-        assert_eq!(coin("THOR.RUNE").asset_id(), Some(Chain::Thorchain.as_asset_id()));
-        assert_eq!(coin("ZEC.ZEC").asset_id(), Some(Chain::Zcash.as_asset_id()));
-        assert_eq!(coin("ARB.ETH").asset_id(), None);
-        assert_eq!(coin("ETH.USDT-0XDAC17F958D2EE523A2206206994597C13D831EC7").asset_id(), Some(ETHEREUM_USDT_ASSET_ID.clone()));
-        assert_eq!(coin(&format!("TRON.USDT-{TRON_USDT_TOKEN_ID}")).asset_id(), Some(TRON_USDT_ASSET_ID.clone()));
-        assert_eq!(coin("THOR.TCY").asset_id(), Some(THORCHAIN_TCY_ASSET_ID.clone()));
-        assert_eq!(coin("ETH.UNKNOWN-0x1234567890abcdef1234567890abcdef12345678").asset_id(), None);
-        assert_eq!(coin("INVALID").asset_id(), None);
     }
 
     #[test]

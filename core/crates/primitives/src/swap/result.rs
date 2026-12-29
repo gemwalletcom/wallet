@@ -38,9 +38,14 @@ impl SwapResult {
 
     pub fn merged_metadata(self, state: TransactionState, stored: Option<TransactionSwapMetadata>) -> Option<TransactionSwapMetadata> {
         let stored_referral_fee = stored.as_ref().and_then(|metadata| metadata.referral_fee.clone());
-        let metadata = self.metadata.or(stored)?;
+        let refund = self.metadata.as_ref().and_then(|metadata| metadata.refund.clone());
+        let metadata = match state.swap_status() {
+            SwapStatus::Completed => self.metadata.or(stored),
+            SwapStatus::AwaitingDeposit | SwapStatus::Pending | SwapStatus::Failed | SwapStatus::Refunded => stored.or(self.metadata),
+        }?;
         Some(TransactionSwapMetadata {
             referral_fee: metadata.referral_fee.or(stored_referral_fee).filter(|_| state.swap_status().charges_referral_fee()),
+            refund: refund.or(metadata.refund),
             reason: self.reason,
             ..metadata
         })
@@ -111,7 +116,26 @@ mod tests {
         };
 
         assert_eq!(merged(TransactionState::Confirmed, Some(pair.clone())), Some(charged.clone()), "a completed swap keeps the stored fee");
-        assert_eq!(merged(TransactionState::Refunded, Some(refunded.clone())), Some(refunded), "a refund charges no fee");
+        assert_eq!(merged(TransactionState::Refunded, Some(refunded.clone())), Some(refunded.clone()), "a refund charges no fee");
+
+        let minimum = TransactionSwapMetadata {
+            to: TransactionAssetValue::mock(AssetId::from_chain(Chain::Bitcoin)),
+            ..refunded.clone()
+        };
+        for state in [TransactionState::Refunded, TransactionState::Failed] {
+            assert_eq!(merged(state, Some(minimum.clone())), Some(refunded.clone()), "a swap that did not go through keeps the quoted pair");
+        }
+        assert_eq!(merged(TransactionState::Confirmed, Some(minimum.clone())).unwrap().to, minimum.to, "a completed swap takes the paid amount");
+        assert_eq!(
+            SwapResult {
+                metadata: Some(minimum.clone()),
+                ..SwapResult::from(SwapStatus::Refunded)
+            }
+            .merged_metadata(TransactionState::Refunded, None),
+            Some(minimum),
+            "a refund without a stored pair keeps the provider's"
+        );
+
         assert_eq!(merged(TransactionState::Refunded, None), Some(pair), "a result without a pair keeps the stored one");
     }
 
