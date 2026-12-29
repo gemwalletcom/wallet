@@ -1,5 +1,6 @@
 use num_bigint::{BigInt, BigUint, Sign};
-use number_formatter::f64_parts;
+use num_traits::Zero;
+use number_formatter::{BigNumberFormatter, Decimal, f64_parts};
 
 const PRICE_FRACTION_BITS: i32 = 128;
 
@@ -18,6 +19,13 @@ pub fn price_to_hex_price(price: f64, quote_asset_decimals: u32, base_asset_deci
     let sign = if price.is_sign_negative() { Sign::Minus } else { Sign::Plus };
     let hex_price = BigInt::from_biguint(sign, numerator / denominator).to_str_radix(16);
     Ok(format!("0x{}{}", if hex_price.len().is_multiple_of(2) { "" } else { "0" }, hex_price))
+}
+
+pub fn minimum_output(value: &BigUint, min_price: &str, from_decimals: u32, to_decimals: u32) -> Option<BigUint> {
+    let amount = BigNumberFormatter::decimal_value(value, from_decimals).ok()?;
+    let price = min_price.parse::<Decimal>().ok()?;
+    let output = BigNumberFormatter::value_from_amount_biguint(amount * price, to_decimals).ok()?;
+    (!output.is_zero()).then_some(output)
 }
 
 #[cfg(test)]
@@ -41,5 +49,15 @@ mod tests {
         assert_eq!(price_to_hex_price(0.0, 6, 18).unwrap(), "0x00");
         assert_eq!(price_to_hex_price(f64::NAN, 6, 18), Err("Input price (NaN) is NaN or Infinity.".to_string()));
         assert_eq!(price_to_hex_price(f64::INFINITY, 6, 18), Err("Input price (inf) is NaN or Infinity.".to_string()));
+    }
+
+    #[test]
+    fn test_minimum_output() {
+        let value = BigUint::from(710_000u32);
+
+        assert_eq!(minimum_output(&value, "48625.395352112678892809", 8, 6), Some(BigUint::from(345_240_307u32)));
+        for unknown in ["0", "0.0000000001", "NaN"] {
+            assert_eq!(minimum_output(&value, unknown, 8, 6), None, "{unknown}");
+        }
     }
 }

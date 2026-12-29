@@ -1,0 +1,20 @@
+{
+  "state": "FAILED",
+  "srcAsset": "USDT",
+  "srcChain": "Bsc",
+  "destAsset": "BTC",
+  "destChain": "Bitcoin",
+  "deposit": {
+    "amount": "565000000000000000000000"
+  },
+  "swapEgress": {
+    "amount": "909789057"
+  },
+  "refundEgress": {
+    "amount": "49560897184145547280285",
+    "witnessedAt": 1790000000000
+  },
+  "fillOrKillParams": {
+    "minPrice": "0.0000174096"
+  }
+}
