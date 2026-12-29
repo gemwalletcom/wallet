@@ -145,11 +145,10 @@ pub(crate) fn primary_price_rows(client: &mut DatabaseClient, asset_ids: &[Asset
         .collect())
 }
 
-fn upsert_prices(client: &mut DatabaseClient, values: Vec<PriceRow>) -> Result<usize, diesel::result::Error> {
+fn upsert_prices(client: &mut DatabaseClient, mut values: Vec<PriceRow>) -> Result<Vec<PriceRow>, diesel::result::Error> {
     use crate::schema::prices::dsl::*;
-    if values.is_empty() {
-        return Ok(0);
-    }
+    use diesel::query_dsl::methods::FilterDsl;
+    values.sort_by_cached_key(|row| row.id.to_string());
     diesel::insert_into(prices)
         .values(&values)
         .on_conflict(id)
@@ -166,26 +165,30 @@ fn upsert_prices(client: &mut DatabaseClient, values: Vec<PriceRow>) -> Result<u
             max_supply.eq(excluded(max_supply)),
             last_updated_at.eq(excluded(last_updated_at)),
         ))
-        .execute(&mut client.connection)
+        .filter(last_updated_at.ne(excluded(last_updated_at)))
+        .returning(PriceRow::as_returning())
+        .get_results(&mut client.connection)
 }
 
 impl PricesRepository for DatabaseClient {
-    fn add_prices(&mut self, values: Vec<PriceData>) -> Result<usize, DatabaseError> {
+    fn add_prices(&mut self, mut values: Vec<PriceData>) -> Result<usize, DatabaseError> {
         use crate::schema::prices::dsl::*;
         if values.is_empty() {
             return Ok(0);
         }
+        values.sort_by_cached_key(|value| value.id.to_string());
         let values = values.into_iter().map(NewPriceRow::from_price_data).collect::<Vec<_>>();
         Ok(diesel::insert_into(prices).values(&values).on_conflict_do_nothing().execute(&mut self.connection)?)
     }
 
-    fn set_prices_assets(&mut self, values: Vec<PriceAsset>) -> Result<usize, DatabaseError> {
+    fn set_prices_assets(&mut self, mut values: Vec<PriceAsset>) -> Result<usize, DatabaseError> {
         use crate::schema::prices_assets::dsl::*;
         use diesel::query_dsl::methods::FilterDsl;
 
         if values.is_empty() {
             return Ok(0);
         }
+        values.sort_by_cached_key(|value| (value.asset_id.clone(), value.price_id.to_string()));
         let values = values.into_iter().map(|value| PriceAssetRow::new(value.asset_id, value.price_id)).collect::<Vec<_>>();
         Ok(diesel::insert_into(prices_assets)
             .values(&values)
@@ -290,12 +293,10 @@ impl PricesRepository for DatabaseClient {
             if to_store.is_empty() {
                 return Ok(vec![]);
             }
-            let ids: Vec<String> = to_store.iter().map(|p| p.id.to_string()).collect();
             let incoming_by_id: HashMap<String, PriceRow> = to_store.iter().cloned().map(|p| (p.id.to_string(), p)).collect();
-            upsert_prices(client, to_store)?;
+            let changed_prices = upsert_prices(client, to_store)?;
 
-            let current_prices = prices_by_filter(client, vec![PriceFilter::Ids(ids)])?;
-            let extreme_updates: Vec<(String, Vec<PriceUpdate>)> = current_prices
+            let extreme_updates: Vec<(String, Vec<PriceUpdate>)> = changed_prices
                 .iter()
                 .filter_map(|price| {
                     let id = price.id.to_string();
@@ -307,8 +308,8 @@ impl PricesRepository for DatabaseClient {
                 client.update_prices(vec![PriceFilter::Ids(vec![id])], updates)?;
             }
 
-            let chart_updates: Vec<(String, DateTime)> = current_prices.iter().map(|price| (price.id.to_string(), price.last_updated_at.into())).collect();
-            let charts: Vec<ChartRow> = current_prices.iter().cloned().map(ChartRow::from_price).collect();
+            let chart_updates: Vec<(String, DateTime)> = changed_prices.iter().map(|price| (price.id.to_string(), price.last_updated_at.into())).collect();
+            let charts: Vec<ChartRow> = changed_prices.into_iter().map(ChartRow::from_price).collect();
             insert_chart_rows(client, ChartTimeframe::Raw, charts)?;
             aggregate_chart_rows(client, chart_updates)?;
 
@@ -428,9 +429,94 @@ mod tests {
 
 #[cfg(all(test, feature = "database_integration_tests"))]
 mod database_integration_tests {
-    use primitives::{Asset, AssetId, AssetType, Chain, DateTime, PriceData, PriceId, PriceProvider};
+    use std::time::Duration;
 
-    use crate::{AssetsRepository, ChainsRepository, Database, DatabaseError, PriceAsset, PricesProvidersRepository, PricesRepository};
+    use primitives::{Asset, AssetId, AssetType, Chain, ChartTimeframe, DateTime, HOUR, PriceData, PriceId, PriceProvider};
+
+    use super::upsert_prices;
+    use crate::models::PriceRow;
+    use crate::repositories::charts_repository::chart_extremes;
+    use crate::{AssetsRepository, ChainsRepository, ChartsRepository, Database, DatabaseError, PriceAsset, PricesProvidersRepository, PricesRepository};
+
+    fn price_at(provider_price_id: &str, price: f64, last_updated_at: DateTime) -> PriceData {
+        let id = PriceId::new(PriceProvider::Coingecko, provider_price_id.to_string());
+        PriceData {
+            id: id.clone(),
+            provider_price_id: id.provider_price_id,
+            price,
+            last_updated_at,
+            ..PriceData::mock()
+        }
+    }
+
+    #[tokio::test]
+    async fn test_upsert_prices() {
+        let updated_at = DateTime::now();
+        let rows = |ids: &[&str], updated_at: DateTime| ids.iter().map(|id| PriceRow::from_price_data(price_at(id, 1.0, updated_at))).collect::<Vec<_>>();
+        let batches = [
+            rows(&["order-c", "order-a", "order-b"], updated_at),
+            rows(&["order-c", "order-a", "order-b"], updated_at),
+            [rows(&["order-c"], updated_at + HOUR), rows(&["order-b"], updated_at), rows(&["order-a"], updated_at + HOUR)].concat(),
+        ];
+
+        let written = Database::mock()
+            .run(move |client| -> Result<_, DatabaseError> {
+                client.add_prices_providers(vec![PriceProvider::Coingecko])?;
+                batches
+                    .into_iter()
+                    .map(|batch| Ok(upsert_prices(client, batch)?.into_iter().map(|row| row.id.provider_price_id.clone()).collect::<Vec<_>>()))
+                    .collect::<Result<Vec<_>, DatabaseError>>()
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(
+            written,
+            vec![vec!["order-a", "order-b", "order-c"], vec![], vec!["order-a", "order-c"]],
+            "rows are written in id order and only when the provider has a newer price"
+        );
+    }
+
+    #[tokio::test]
+    async fn test_set_prices() {
+        let asset = Asset::from_chain(Chain::Ethereum);
+        let hour = DateTime::now().truncated(HOUR);
+        let point = move |price: f64, minute: u64| price_at("chart-test", price, hour + Duration::from_mins(minute));
+        let price_id = point(10.0, 1).id;
+
+        let averages = Database::mock()
+            .run(move |client| -> Result<_, DatabaseError> {
+                client.add_chains(vec![Chain::Ethereum])?;
+                client.add_assets(vec![asset.as_basic_primitive()])?;
+                client.add_prices_providers(vec![PriceProvider::Coingecko])?;
+                client.add_prices(vec![point(10.0, 0)])?;
+                client.set_prices_assets(vec![PriceAsset {
+                    asset_id: asset.id.clone(),
+                    price_id: price_id.clone(),
+                }])?;
+                let mut averages = |prices: Vec<PriceData>| -> Result<_, DatabaseError> {
+                    for price in prices {
+                        assert_eq!(client.set_prices(vec![price])?, vec![asset.id.clone()]);
+                    }
+                    let averages = [ChartTimeframe::Hourly, ChartTimeframe::Daily]
+                        .into_iter()
+                        .map(|timeframe| Ok(chart_extremes(client, &price_id.to_string(), timeframe)?.max.map(|point| point.value)))
+                        .collect::<Result<Vec<_>, DatabaseError>>()?;
+                    client.delete_charts(ChartTimeframe::Hourly, hour + HOUR)?;
+                    client.delete_charts(ChartTimeframe::Daily, hour + HOUR)?;
+                    Ok(averages)
+                };
+                Ok(vec![averages(vec![point(10.0, 1), point(20.0, 2)])?, averages(vec![point(20.0, 2)])?, averages(vec![point(30.0, 3)])?])
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(
+            averages,
+            vec![vec![Some(15.0), Some(15.0)], vec![None, None], vec![Some(20.0), Some(20.0)]],
+            "a new price recalculates its hour and day, a repeated one writes nothing"
+        );
+    }
 
     #[tokio::test]
     async fn test_get_price_infos() {

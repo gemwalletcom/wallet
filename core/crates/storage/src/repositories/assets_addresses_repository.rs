@@ -15,13 +15,14 @@ pub trait AssetsAddressesRepository {
 }
 
 impl AssetsAddressesRepository for DatabaseClient {
-    fn add_assets_addresses(&mut self, values: Vec<PrimitiveAssetAddress>) -> Result<usize, DatabaseError> {
+    fn add_assets_addresses(&mut self, mut values: Vec<PrimitiveAssetAddress>) -> Result<usize, DatabaseError> {
         use crate::schema::assets_addresses::dsl::*;
         use diesel::query_dsl::methods::FilterDsl;
 
         if values.is_empty() {
             return Ok(0);
         }
+        values.sort_by(|a, b| (&a.asset_id, &a.address).cmp(&(&b.asset_id, &b.address)));
         let rows = values.into_iter().map(AssetAddressRow::from_primitive).collect::<Vec<_>>();
         let insert = diesel::insert_into(assets_addresses).values(&rows).on_conflict((asset_id, address)).do_update().set(value.eq(excluded(value)));
 
@@ -61,12 +62,13 @@ impl AssetsAddressesRepository for DatabaseClient {
             .collect()
     }
 
-    fn delete_assets_addresses(&mut self, values: Vec<PrimitiveAssetAddress>) -> Result<usize, DatabaseError> {
+    fn delete_assets_addresses(&mut self, mut values: Vec<PrimitiveAssetAddress>) -> Result<usize, DatabaseError> {
         use crate::schema::assets_addresses::dsl::*;
 
         if values.is_empty() {
             return Ok(0);
         }
+        values.sort_by(|a, b| (&a.asset_id, &a.address).cmp(&(&b.asset_id, &b.address)));
         let rows = values.into_iter().map(AssetAddressRow::from_primitive).collect::<Vec<_>>();
 
         Ok(self.connection.transaction::<_, diesel::result::Error, _>(|connection| {

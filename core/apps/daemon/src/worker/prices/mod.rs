@@ -31,10 +31,8 @@ pub async fn jobs(context: WorkerContext, shutdown: ShutdownReceiver) -> Result<
 
 fn add_platform_jobs<'a>(builder: JobPlanBuilder<'a>, prices: &PriceJobs) -> JobPlanBuilder<'a> {
     builder
-        .job(WorkerJob::AggregateHourlyCharts, charts_job(prices, ChartsAction::Aggregate(ChartTimeframe::Hourly)))
-        .job(WorkerJob::AggregateDailyCharts, charts_job(prices, ChartsAction::Aggregate(ChartTimeframe::Daily)))
-        .job(WorkerJob::CleanupChartsRaw, charts_job(prices, ChartsAction::Delete(ChartTimeframe::Raw)))
-        .job(WorkerJob::CleanupChartsHourly, charts_job(prices, ChartsAction::Delete(ChartTimeframe::Hourly)))
+        .job(WorkerJob::CleanupChartsRaw, cleanup_charts_job(prices, ChartTimeframe::Raw))
+        .job(WorkerJob::CleanupChartsHourly, cleanup_charts_job(prices, ChartTimeframe::Hourly))
         .job(WorkerJob::UpdateObservedPrices, {
             let prices = prices.clone();
             move |_| {
@@ -168,21 +166,10 @@ where
     }
 }
 
-#[derive(Clone, Copy)]
-enum ChartsAction {
-    Aggregate(ChartTimeframe),
-    Delete(ChartTimeframe),
-}
-
-fn charts_job(prices: &PriceJobs, action: ChartsAction) -> impl Fn(JobContext) -> JobFuture + Clone + Send + Sync + 'static {
+fn cleanup_charts_job(prices: &PriceJobs, timeframe: ChartTimeframe) -> impl Fn(JobContext) -> JobFuture + Clone + Send + Sync + 'static {
     let prices = prices.clone();
     move |_| {
         let prices = prices.clone();
-        Box::pin(async move {
-            match action {
-                ChartsAction::Aggregate(timeframe) => prices.aggregate_charts(timeframe).await,
-                ChartsAction::Delete(timeframe) => prices.delete_expired_charts(timeframe).await,
-            }
-        })
+        Box::pin(async move { prices.delete_expired_charts(timeframe).await })
     }
 }

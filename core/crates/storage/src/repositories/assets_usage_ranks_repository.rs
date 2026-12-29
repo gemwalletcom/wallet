@@ -15,6 +15,7 @@ pub trait AssetsUsageRanksRepository {
 impl AssetsUsageRanksRepository for DatabaseClient {
     fn set_usage_ranks(&mut self, values: &[(AssetId, i32)]) -> Result<usize, DatabaseError> {
         use crate::schema::assets_usage_ranks::dsl::*;
+        use diesel::query_dsl::methods::FilterDsl;
         if values.is_empty() {
             return Ok(0);
         }
@@ -30,6 +31,7 @@ impl AssetsUsageRanksRepository for DatabaseClient {
             .on_conflict(asset_id)
             .do_update()
             .set(usage_rank.eq(excluded(usage_rank)))
+            .filter(usage_rank.ne(excluded(usage_rank)))
             .execute(&mut self.connection)?)
     }
 

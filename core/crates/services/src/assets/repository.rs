@@ -157,8 +157,8 @@ impl Repository for PostgresRepository {
         self.database
             .run(move |client| {
                 let ids: Vec<String> = asset_ids.iter().map(ToString::to_string).collect();
-                let added = client.update_assets(vec![AssetFilter::Ids(ids.clone()), AssetFilter::HasImage(false)], vec![AssetUpdate::HasImage(true)])?;
-                let flagged = vec![AssetFilter::Chain(chain.as_ref().to_string()), AssetFilter::IsEnabled(true), AssetFilter::HasImage(true), AssetFilter::ExcludeIds(ids)];
+                let added = client.update_assets(vec![AssetFilter::Ids(ids.clone())], vec![AssetUpdate::HasImage(true)])?;
+                let flagged = vec![AssetFilter::Chain(chain.as_ref().to_string()), AssetFilter::IsEnabled(true), AssetFilter::ExcludeIds(ids)];
                 let removed = client.update_assets(flagged, vec![AssetUpdate::HasImage(false)])?;
                 Ok((added, removed))
             })
@@ -169,8 +169,8 @@ impl Repository for PostgresRepository {
         self.database
             .run(|client| {
                 let ids: Vec<String> = client.get_prices_asset_ids()?.iter().map(ToString::to_string).collect();
-                let added = client.update_assets(vec![AssetFilter::Ids(ids.clone()), AssetFilter::HasPrice(false)], vec![AssetUpdate::HasPrice(true)])?;
-                let removed = client.update_assets(vec![AssetFilter::IsEnabled(true), AssetFilter::HasPrice(true), AssetFilter::ExcludeIds(ids)], vec![AssetUpdate::HasPrice(false)])?;
+                let added = client.update_assets(vec![AssetFilter::Ids(ids.clone())], vec![AssetUpdate::HasPrice(true)])?;
+                let removed = client.update_assets(vec![AssetFilter::IsEnabled(true), AssetFilter::ExcludeIds(ids)], vec![AssetUpdate::HasPrice(false)])?;
                 let candle_ids = PriceProvider::all()
                     .into_iter()
                     .filter(PriceProvider::has_candles)
@@ -180,8 +180,8 @@ impl Repository for PostgresRepository {
                     .flatten()
                     .map(|price_asset| price_asset.asset_id.to_string())
                     .collect::<Vec<_>>();
-                let candles_added = client.update_assets(vec![AssetFilter::Ids(candle_ids.clone()), AssetFilter::HasCandles(false)], vec![AssetUpdate::HasCandles(true)])?;
-                let candles_removed = client.update_assets(vec![AssetFilter::HasCandles(true), AssetFilter::ExcludeIds(candle_ids)], vec![AssetUpdate::HasCandles(false)])?;
+                let candles_added = client.update_assets(vec![AssetFilter::Ids(candle_ids.clone())], vec![AssetUpdate::HasCandles(true)])?;
+                let candles_removed = client.update_assets(vec![AssetFilter::ExcludeIds(candle_ids)], vec![AssetUpdate::HasCandles(false)])?;
                 Ok((added + candles_added, removed + candles_removed))
             })
             .await

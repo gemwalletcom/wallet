@@ -25,7 +25,7 @@ CREATE INDEX IF NOT EXISTS idx_charts_hourly_created_at ON charts_hourly (create
 CREATE INDEX IF NOT EXISTS idx_charts_daily_created_at ON charts_daily (created_at);
 
 -- functions
-CREATE FUNCTION aggregate_hourly_charts(_price_ids VARCHAR[] DEFAULT NULL, _created_at TIMESTAMP DEFAULT NULL) RETURNS VOID AS $$
+CREATE FUNCTION aggregate_hourly_charts(_price_ids VARCHAR[], _created_at TIMESTAMP) RETURNS VOID AS $$
 BEGIN
     INSERT INTO charts_hourly (price_id, created_at, price)
     SELECT
@@ -33,16 +33,16 @@ BEGIN
         DATE_TRUNC('hour', charts.created_at),
         AVG(charts.price)
     FROM charts
-    WHERE charts.created_at >= COALESCE(DATE_TRUNC('hour', _created_at), DATE_TRUNC('hour', NOW()) - INTERVAL '1 hour')
-      AND charts.created_at < COALESCE(DATE_TRUNC('hour', _created_at) + INTERVAL '1 hour', DATE_TRUNC('hour', NOW()) + INTERVAL '1 hour')
-      AND (_price_ids IS NULL OR charts.price_id = ANY(_price_ids))
+    WHERE charts.price_id = ANY(_price_ids)
+      AND charts.created_at >= DATE_TRUNC('hour', _created_at)
+      AND charts.created_at < DATE_TRUNC('hour', _created_at) + INTERVAL '1 hour'
     GROUP BY charts.price_id, DATE_TRUNC('hour', charts.created_at)
     ON CONFLICT (price_id, created_at) DO UPDATE SET price = EXCLUDED.price
     WHERE charts_hourly.price <> EXCLUDED.price;
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE FUNCTION aggregate_daily_charts(_price_ids VARCHAR[] DEFAULT NULL, _created_at TIMESTAMP DEFAULT NULL) RETURNS VOID AS $$
+CREATE FUNCTION aggregate_daily_charts(_price_ids VARCHAR[], _created_at TIMESTAMP) RETURNS VOID AS $$
 BEGIN
     INSERT INTO charts_daily (price_id, created_at, price)
     SELECT
@@ -50,9 +50,9 @@ BEGIN
         DATE_TRUNC('day', charts_hourly.created_at),
         AVG(charts_hourly.price)
     FROM charts_hourly
-    WHERE charts_hourly.created_at >= COALESCE(DATE_TRUNC('day', _created_at), DATE_TRUNC('day', NOW()) - INTERVAL '1 day')
-      AND charts_hourly.created_at < COALESCE(DATE_TRUNC('day', _created_at) + INTERVAL '1 day', DATE_TRUNC('day', NOW()) + INTERVAL '1 day')
-      AND (_price_ids IS NULL OR charts_hourly.price_id = ANY(_price_ids))
+    WHERE charts_hourly.price_id = ANY(_price_ids)
+      AND charts_hourly.created_at >= DATE_TRUNC('day', _created_at)
+      AND charts_hourly.created_at < DATE_TRUNC('day', _created_at) + INTERVAL '1 day'
     GROUP BY charts_hourly.price_id, DATE_TRUNC('day', charts_hourly.created_at)
     ON CONFLICT (price_id, created_at) DO UPDATE SET price = EXCLUDED.price
     WHERE charts_daily.price <> EXCLUDED.price;

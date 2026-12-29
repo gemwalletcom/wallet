@@ -21,10 +21,6 @@ impl ChartsUpdater {
         Self { prices_client }
     }
 
-    pub async fn aggregate_charts(&self, timeframe: ChartTimeframe) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        self.prices_client.aggregate_charts(timeframe).await
-    }
-
     pub async fn delete_charts(&self, timeframe: ChartTimeframe, before: DateTime) -> Result<usize, Box<dyn Error + Send + Sync>> {
         self.prices_client.delete_charts(timeframe, before).await
     }

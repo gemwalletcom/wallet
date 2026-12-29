@@ -27,11 +27,12 @@ impl ScanDetectionsRepository for DatabaseClient {
             .collect())
     }
 
-    fn add_scan_detections(&mut self, values: Vec<ScanVerdict>) -> Result<usize, DatabaseError> {
+    fn add_scan_detections(&mut self, mut values: Vec<ScanVerdict>) -> Result<usize, DatabaseError> {
         use crate::schema::scan_detections::dsl::*;
         if values.is_empty() {
             return Ok(0);
         }
+        values.sort_by(|a, b| (&a.scan_type, &a.chain, &a.target).cmp(&(&b.scan_type, &b.chain, &b.target)));
         Ok(diesel::insert_into(scan_detections)
             .values(values.into_iter().map(NewScanDetectionRow::from_primitive).collect::<Vec<_>>())
             .on_conflict((scan_type, chain, target))

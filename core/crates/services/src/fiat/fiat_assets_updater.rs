@@ -18,13 +18,6 @@ enum FiatAssetDirection {
 }
 
 impl FiatAssetDirection {
-    fn asset_filter(&self, value: bool) -> AssetFilter {
-        match self {
-            Self::Buy => AssetFilter::IsBuyable(value),
-            Self::Sell => AssetFilter::IsSellable(value),
-        }
-    }
-
     fn asset_update(&self, value: bool) -> AssetUpdate {
         match self {
             Self::Buy => AssetUpdate::IsBuyable(value),
@@ -60,11 +53,8 @@ impl FiatAssetsUpdater {
 
     async fn update_asset_flags(&self, direction: FiatAssetDirection) -> Result<usize, Box<dyn std::error::Error + Send + Sync>> {
         let ids = self.repository.get_fiat_asset_ids(Self::fiat_asset_filters(direction)).await?.ids();
-        let added = self.repository.update_assets(vec![AssetFilter::Ids(ids.clone()), direction.asset_filter(false)], vec![direction.asset_update(true)]).await?;
-        let removed = self
-            .repository
-            .update_assets(vec![AssetFilter::IsEnabled(true), direction.asset_filter(true), AssetFilter::ExcludeIds(ids)], vec![direction.asset_update(false)])
-            .await?;
+        let added = self.repository.update_assets(vec![AssetFilter::Ids(ids.clone())], vec![direction.asset_update(true)]).await?;
+        let removed = self.repository.update_assets(vec![AssetFilter::IsEnabled(true), AssetFilter::ExcludeIds(ids)], vec![direction.asset_update(false)]).await?;
         let updated = added + removed;
         self.invalidate_catalog(updated).await;
         Ok(updated)
