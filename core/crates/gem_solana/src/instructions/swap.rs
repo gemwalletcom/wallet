@@ -14,6 +14,11 @@ pub const PUMP_AMM_SELL_V2: &str = "sell_v2";
 pub const PUMP_AMM_BUY_EXACT_QUOTE_IN_V2: &str = "buy_exact_quote_in_v2";
 pub const METEORA_DAMM_V2_SWAP: &str = "swap";
 pub const METEORA_DLMM_SWAP2: &str = "swap2";
+pub const MAYAN_SWIFT_INIT_ORDER: &str = "init_order";
+pub const MAYAN_MCTP_INIT_BRIDGE_LEDGER: &str = "init_bridge_ledger_gasless";
+pub const MAYAN_MCTP_INIT_ORDER_LEDGER: &str = "init_order_ledger_gasless";
+pub const MAYAN_FAST_MCTP_INIT_BRIDGE_LEDGER: &str = "init_bridge_ledger";
+pub const MAYAN_FAST_MCTP_INIT_ORDER_LEDGER: &str = "init_order_ledger";
 
 pub struct SwapAmounts {
     pub amount_in: u64,

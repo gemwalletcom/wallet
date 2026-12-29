@@ -2,7 +2,16 @@ use std::{fmt::Debug, sync::Arc};
 
 use gem_client::Client;
 use gem_crypto::random;
-use gem_solana::{AccountMeta, Instruction, Pubkey, SolanaAddress, anchor::global_discriminator, associated_token::get_associated_token_address_with_program_id, find_program_address, instructions::program_ids};
+use gem_solana::{
+    AccountMeta, Instruction, Pubkey, SolanaAddress,
+    anchor::global_discriminator,
+    associated_token::get_associated_token_address_with_program_id,
+    find_program_address,
+    instructions::{
+        program_ids,
+        swap::{MAYAN_FAST_MCTP_INIT_BRIDGE_LEDGER, MAYAN_FAST_MCTP_INIT_ORDER_LEDGER},
+    },
+};
 
 use super::{circle_max_fee64, fast_mctp_input_contract, fast_mctp_min_finality, referrer_bytes, token_out};
 use crate::{
@@ -179,7 +188,7 @@ fn create_fast_mctp_bridge_ledger_instruction(route: &MayanFastMctpQuote, contex
 fn create_fast_mctp_order_ledger_instruction(route: &MayanFastMctpQuote, context: &FastMctpBuildContext, amount_in_min64: u64) -> Result<Instruction, SwapperError> {
     let fast_mctp_program = SolanaAddress::parse(MAYAN_FAST_MCTP_PROGRAM_ID).map_err(solana_error)?.into();
     let mut data = Vec::new();
-    data.extend_from_slice(&global_discriminator("init_order_ledger"));
+    data.extend_from_slice(&global_discriminator(MAYAN_FAST_MCTP_INIT_ORDER_LEDGER));
     data.extend_from_slice(&destination_address(route, context)?);
     data.extend_from_slice(&amount_in_min64.to_le_bytes());
     data.extend_from_slice(&gas_drop_amount(&route.gas_drop, &route.to_chain, &QuoteType::FastMctp, false)?.to_le_bytes());
@@ -213,7 +222,7 @@ fn create_fast_mctp_order_ledger_instruction(route: &MayanFastMctpQuote, context
 
 fn bridge_ledger_data(route: &MayanFastMctpQuote, context: &FastMctpBuildContext, amount_in_min64: u64) -> Result<Vec<u8>, SwapperError> {
     let mut data = Vec::new();
-    data.extend_from_slice(&global_discriminator("init_bridge_ledger"));
+    data.extend_from_slice(&global_discriminator(MAYAN_FAST_MCTP_INIT_BRIDGE_LEDGER));
     data.extend_from_slice(&destination_address(route, context)?);
     data.extend_from_slice(&amount_in_min64.to_le_bytes());
     data.extend_from_slice(&gas_drop_amount(&route.gas_drop, &route.to_chain, &QuoteType::FastMctp, false)?.to_le_bytes());
@@ -255,7 +264,7 @@ mod tests {
         assert_eq!(instruction.accounts.len(), 7);
         assert_eq!(instruction.accounts[4].pubkey.to_string(), MAYAN_FAST_MCTP_PROGRAM_ID);
         assert_eq!(instruction.accounts[5].pubkey.to_string(), SOLANA_USDC_TOKEN_ID);
-        assert_eq!(&instruction.data[..8], global_discriminator("init_bridge_ledger").as_slice());
+        assert_eq!(&instruction.data[..8], global_discriminator(MAYAN_FAST_MCTP_INIT_BRIDGE_LEDGER).as_slice());
         assert_eq!(u32::from_le_bytes(instruction.data[72..76].try_into().unwrap()), 6);
         assert_eq!(instruction.data[123], FAST_MCTP_MODE_BRIDGE);
     }
@@ -272,7 +281,7 @@ mod tests {
 
         assert_eq!(instruction.program_id.to_string(), MAYAN_FAST_MCTP_PROGRAM_ID);
         assert_eq!(instruction.accounts.len(), 6);
-        assert_eq!(&instruction.data[..8], global_discriminator("init_order_ledger").as_slice());
+        assert_eq!(&instruction.data[..8], global_discriminator(MAYAN_FAST_MCTP_INIT_ORDER_LEDGER).as_slice());
         assert_eq!(u32::from_le_bytes(instruction.data[80..84].try_into().unwrap()), 6);
         assert_eq!(instruction.data[86], FAST_MCTP_MODE_ORDER);
     }
