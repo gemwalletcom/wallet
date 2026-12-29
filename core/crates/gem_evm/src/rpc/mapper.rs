@@ -229,6 +229,32 @@ mod tests {
     }
 
     #[test]
+    fn test_erc20_transfer_event_of_another_wallet_or_contract() {
+        let (token, other_token) = ("0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", "0xdAC17F958D2ee523a2206206994597C13D831ec7");
+        let sender = "0x1111111111111111111111111111111111111111";
+        let wallet = "0x2222222222222222222222222222222222222222";
+        let recipient = "0x3333333333333333333333333333333333333333";
+        let transaction = Transaction {
+            from: sender.to_string(),
+            ..Transaction::mock_erc20_transfer(token)
+        };
+        let map = |logs: Vec<Log>| EthereumMapper::map_transaction(Chain::Ethereum, &transaction, &TransactionReceipt { logs, ..TransactionReceipt::mock() }, &BigUint::from(1_796_080_451u64)).unwrap();
+
+        let fake = map(vec![Log::mock_erc20_transfer(token, wallet, recipient, 1_000)]);
+        assert_eq!((fake.transaction_type.clone(), fake.from.as_str(), fake.to.as_str()), (TransactionType::SmartContractCall, sender, token));
+
+        let sent = map(vec![
+            Log::mock_erc20_transfer(other_token, wallet, recipient, 1_000),
+            Log::mock_erc20_transfer(token, sender, recipient, 2_000),
+            Log::mock_erc20_transfer(token, sender, wallet, 20),
+        ]);
+        assert_eq!(
+            (sent.transaction_type, sent.asset_id, sent.from.as_str(), sent.to.as_str(), sent.value),
+            (TransactionType::Transfer, ETHEREUM_USDC_ASSET_ID.clone(), sender, recipient, BigUint::from(2_000u32))
+        );
+    }
+
+    #[test]
     fn test_reverted_erc20_transfer() {
         let transfer = load_json_rpc_result::<Transaction>(include_str!("../../testdata/transfer_erc20_reverted.json"));
         let receipt = load_json_rpc_result::<TransactionReceipt>(include_str!("../../testdata/transfer_erc20_reverted_receipt.json"));
