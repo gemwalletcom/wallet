@@ -1,7 +1,7 @@
 use std::str::FromStr;
 
 use num_bigint::{BigInt, BigUint};
-use primitives::{Asset, AssetId, BITCOINCASH_PREFIX, Chain};
+use primitives::{Asset, AssetId, BITCOINCASH_PREFIX, Chain, TransactionAssetValue};
 
 use super::chain::ChainName;
 
@@ -57,6 +57,27 @@ impl THORChainAsset {
 
     pub fn from_asset_id(asset_id: &str) -> Option<THORChainAsset> {
         THORChainAsset::from_id(&AssetId::new(asset_id)?)
+    }
+
+    pub fn from_name(name: &str) -> Option<THORChainAsset> {
+        let Some((chain_symbol, asset_symbol)) = name.split_once('.') else {
+            return THORChainAsset::from_id(&ChainName::from_symbol(name)?.chain().as_asset_id());
+        };
+        let chain = ChainName::from_symbol(chain_symbol)?;
+        let (symbol, token_id) = asset_symbol.split_once('-').map_or((asset_symbol, None), |(symbol, token_id)| (symbol, Some(token_id)));
+        let asset = [Asset::from_chain(chain.chain())]
+            .into_iter()
+            .chain(chain.token_assets())
+            .find(|asset| asset.symbol == symbol && token_id.is_none_or(|token_id| asset.id.token_id.as_ref().is_some_and(|id| id.eq_ignore_ascii_case(token_id))))?;
+        THORChainAsset::from_id(&asset.id)
+    }
+
+    pub fn asset_value(&self, amount: &str) -> TransactionAssetValue {
+        let asset_id = AssetId {
+            chain: self.chain.chain(),
+            token_id: self.token_id.clone(),
+        };
+        TransactionAssetValue::new(asset_id, value_to(amount, self.decimals).magnitude().clone())
     }
 
     pub fn from(chain: ChainName, token_id: &str) -> Option<THORChainAsset> {
@@ -132,6 +153,28 @@ mod tests {
 
         let zcash = THORChainAsset::from_asset_id(Chain::Zcash.as_ref()).unwrap();
         assert_eq!(zcash.quote_asset_name(), "ZEC.ZEC");
+    }
+
+    #[test]
+    fn test_from_name() {
+        let asset_id = |name: &str| THORChainAsset::from_name(name).map(|asset| asset.asset_value("0").asset_id);
+
+        for chain in ChainName::supported() {
+            let native = chain.chain().as_asset_id();
+            assert_eq!(asset_id(&THORChainAsset::from_id(&native).unwrap().quote_asset_name()), Some(native.clone()));
+            assert_eq!(asset_id(chain.short_name()), Some(native));
+
+            for token in chain.token_assets() {
+                let name = THORChainAsset::from_id(&token.id).unwrap().quote_asset_name();
+                let token_id = token.id.token_id.clone().unwrap();
+                assert_eq!(asset_id(&name), Some(token.id.clone()));
+                assert_eq!(asset_id(&format!("{name}-{}", token_id.to_uppercase())), Some(token.id));
+            }
+        }
+
+        for name in ["ETH-ETH", "ARB.ETH", "INVALID", "ETH.USDT-0x1234567890abcdef1234567890abcdef12345678"] {
+            assert_eq!(asset_id(name), None, "{name}");
+        }
     }
 
     #[test]

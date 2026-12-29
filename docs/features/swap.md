@@ -63,7 +63,7 @@ On-chain providers swap a fixed amount at the exact slippage; only OKX DEX takes
 | [NEAR Intents](../../core/crates/swapper/src/near_intents/provider.rs) | Flexible | Exact | ✅ | ✅ | Asset paid; rarely a part, beside the payout | 🏗️ |
 | [Relay](../../core/crates/swapper/src/relay/provider.rs) | Flexible from Bitcoin; fixed otherwise | Auto | ✅ | ✅ | Asset paid, or the one Relay already swapped it into, usually USDC | ✅ |
 | [Across](../../core/crates/swapper/src/across/provider.rs) | Fixed | Exact | ✅ | ✅ | Asset paid; ETH as WETH | 🏗️ (shows Refunded about an hour before the funds arrive) |
-| [THORChain](../../core/crates/swapper/src/thorchain/provider.rs) | Fixed from EVM; flexible otherwise | Exact | ✅ | ✅ | Asset paid less the network fee; whole, or a part beside the payout | 🏗️ (swap pair missing too) |
+| [THORChain](../../core/crates/swapper/src/thorchain/provider.rs) | Fixed from EVM; flexible otherwise | Exact | ✅ | ✅ | Asset paid less the network fee; whole, or a part beside the payout | ✅ (a whole refund only when the swap set a minimum) |
 | [Mayan](../../core/crates/swapper/src/mayan/provider.rs) | Fixed | Auto | ✅ | ✅ | Swift: asset paid, or the one the order held; MCTP: USDC on the destination network | 🏗️ (Fast MCTP reports less than arrives; a canceled Swift order reports no refund) |
 | [Chainflip](../../core/crates/swapper/src/chainflip/provider.rs) | Fixed | Exact | ✅ | ✅ | Asset paid less fees; whole, or a part beside the payout | 🏗️ (swap pair missing too; refund shows as a separate transfer) |
 | [Swaps.xyz](../../core/crates/swapper/src/swaps_xyz/provider.rs) | Fixed | Exact | ✅ | ✅ (quoted address) | Not reported | 🏗️ (only the transaction is reported; swap pair missing too; refund shows as a separate transfer) |
@@ -74,7 +74,7 @@ On-chain providers swap a fixed amount at the exact slippage; only OKX DEX takes
 
 On-chain swaps use normal transaction tracking; cross-chain providers may also track route completion.
 
-Refund recorded means Core keeps the asset and amount that came back. Unless its row says otherwise, a refund returns on the source network and its transfer is hidden, because it belongs to the swap. A swap that pays out a part and refunds the rest usually shows as completed, without the refund.
+Refund recorded means Core keeps the asset and amount that came back. Unless its row says otherwise, a refund returns on the source network and its transfer is hidden, because it belongs to the swap. A swap that pays out a part and refunds the rest usually shows as completed, with the refund only where it is recorded. A swap that is refunded or fails keeps the quoted pair; the pair the provider reports, for THORChain with the minimum in place of the quote, is used only when the wallet stored none.
 
 `Omnichain` providers may be eligible for selected same-chain routes as well as cross-chain routes. Chainflip allows same-chain swaps on Tron (USDT ↔ TRX), subject to broker liquidity. `Bridge` and `Cross-chain` providers require different source and destination chains.
 

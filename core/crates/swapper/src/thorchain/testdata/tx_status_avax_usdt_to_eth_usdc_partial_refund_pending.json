@@ -1,0 +1,66 @@
+{
+  "tx": {
+    "id": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "chain": "AVAX",
+    "from_address": "0x2222222222222222222222222222222222222222",
+    "to_address": "avax-vault",
+    "coins": [
+      {
+        "asset": "AVAX.USDT-0X9702230A8EA53601F5CD2DC00FDBC13D4DF4A8C7",
+        "amount": "50000000000",
+        "decimals": 6
+      }
+    ],
+    "gas": [
+      {
+        "asset": "AVAX.AVAX",
+        "amount": "141762"
+      }
+    ],
+    "memo": "=<:ETH.USDC-0XA0B86991C6218B36C1D19D4A2E9EB0CE3606EB48:0x2222222222222222222222222222222222222222:50510000000/600/0"
+  },
+  "planned_out_txs": [
+    {
+      "chain": "ETH",
+      "to_address": "0x2222222222222222222222222222222222222222",
+      "coin": {
+        "asset": "ETH.USDC-0XA0B86991C6218B36C1D19D4A2E9EB0CE3606EB48",
+        "amount": "5590992400"
+      },
+      "refund": false
+    },
+    {
+      "chain": "AVAX",
+      "to_address": "0x2222222222222222222222222222222222222222",
+      "coin": {
+        "asset": "AVAX.USDT-0X9702230A8EA53601F5CD2DC00FDBC13D4DF4A8C7",
+        "amount": "44419476900"
+      },
+      "refund": true
+    }
+  ],
+  "stages": {
+    "inbound_observed": {
+      "final_count": 93,
+      "completed": true
+    },
+    "inbound_confirmation_counted": {
+      "remaining_confirmation_seconds": 0,
+      "completed": true
+    },
+    "inbound_finalised": {
+      "completed": true
+    },
+    "swap_status": {
+      "pending": false
+    },
+    "swap_finalised": {
+      "completed": true
+    },
+    "outbound_signed": {
+      "scheduled_outbound_height": 29292659,
+      "blocks_since_scheduled": 71,
+      "completed": false
+    }
+  }
+}
