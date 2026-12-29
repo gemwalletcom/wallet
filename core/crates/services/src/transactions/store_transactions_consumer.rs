@@ -134,7 +134,7 @@ impl StoreTransactionsConsumer {
         let subscription_addresses = subscriptions.iter().map(|subscription| subscription.address.clone()).collect::<Vec<_>>();
         transactions
             .into_iter()
-            .filter(|transaction| subscription_addresses.contains(&transaction.from) || config.is_transaction_within_asset_transfer_limit(transaction))
+            .filter(|transaction| config.should_store_transaction(transaction, &subscription_addresses))
             .filter(|transaction| {
                 transaction
                     .addresses()

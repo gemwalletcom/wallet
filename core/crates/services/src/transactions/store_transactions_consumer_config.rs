@@ -79,6 +79,10 @@ impl StoreTransactionsConsumerConfig {
         false
     }
 
+    pub fn should_store_transaction(&self, transaction: &Transaction, subscription_addresses: &[String]) -> bool {
+        subscription_addresses.contains(&transaction.from) || self.is_transaction_within_asset_transfer_limit(transaction)
+    }
+
     pub fn is_transaction_within_asset_transfer_limit(&self, transaction: &Transaction) -> bool {
         transaction.asset_transfers_metadata().is_none_or(|metadata| metadata.asset_transfers.len() <= self.max_asset_transfer_count)
     }

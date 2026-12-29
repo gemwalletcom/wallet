@@ -87,6 +87,8 @@ impl Services {
             self.swapper(),
             Arc::new(stream_producer),
             self.transactions_repository(),
+            self.subscription_lookup(),
+            StoreTransactionsConsumerConfig::read(&self.config()).await?,
         ))
     }
 
