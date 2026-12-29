@@ -41,6 +41,7 @@ pub mod scan_mock;
 pub mod search_mock;
 pub mod signer_mock;
 pub mod simulation_mock;
+pub mod stream_mock;
 pub mod subscription_mock;
 pub mod support_mock;
 pub mod swap_mock;

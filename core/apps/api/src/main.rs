@@ -32,7 +32,7 @@ use tower_http::normalize_path::NormalizePathLayer;
 use crate::auth::device::DeviceAuthConfig;
 use crate::routes::devices::support::SupportImageUploadConfig;
 use crate::state::{AppState, Clients};
-use crate::stream::{Connections, StreamObserverConfig, StreamPricesConfig, StreamSocketConfig, StreamState};
+use crate::stream::{Connections, StreamObserverConfig, StreamPricesConfig, StreamSocketConfig, StreamState, StreamTransactionsConfig};
 
 fn device_auth_config(settings: &Settings) -> Arc<DeviceAuthConfig> {
     Arc::new(DeviceAuthConfig::new(settings.api.auth.tolerance))
@@ -123,6 +123,7 @@ async fn stream_state(settings: &Settings, shutdown: ShutdownReceiver) -> Result
         auth_config: device_auth_config(settings),
         devices: Arc::new(services.devices()),
         prices: Arc::new(services.prices(cacher_client.clone())),
+        transactions: Arc::new(services.transactions()),
         observer: Arc::new(StreamObserverConfig {
             redis_url: settings.redis.url.clone(),
             device_stream: services.device_stream(cacher_client).await?,
@@ -136,9 +137,14 @@ async fn stream_state(settings: &Settings, shutdown: ShutdownReceiver) -> Result
                 limit: config.get_usize(ConfigKey::DeviceStreamPricesLimit).await?,
                 interval: config.get_duration(ConfigKey::DeviceStreamPricesInterval).await?,
             },
+            transactions: StreamTransactionsConfig {
+                limit: config.get_usize(ConfigKey::DeviceStreamTransactionsLimit).await?,
+                interval: config.get_duration(ConfigKey::DeviceStreamTransactionsInterval).await?,
+            },
         }),
         shutdown,
         connections: Connections::default(),
+        metrics: Arc::new(metrics::Metrics::new()),
     })
 }
 

@@ -5,6 +5,7 @@ remote:
   - TransactionListItem
   - TransactionDirection
   - Transaction
+  - TransactionsResponse
   - PriceProvider
   - Price
   - Account

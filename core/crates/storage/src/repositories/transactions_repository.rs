@@ -19,6 +19,7 @@ pub enum TransactionFilter {
     States(Vec<PrimitiveTransactionState>),
     Chain(String),
     Hash(String),
+    Ids(Vec<TransactionId>),
     After(DateTime, TransactionId),
 }
 
@@ -29,6 +30,9 @@ impl QueryFilter<crate::schema::transactions::table> for TransactionFilter {
             TransactionFilter::States(states) => Box::new(dsl::state.eq_any(transaction_states(states))),
             TransactionFilter::Chain(value) => Box::new(dsl::chain.eq(value)),
             TransactionFilter::Hash(value) => Box::new(dsl::hash.eq(value)),
+            TransactionFilter::Ids(ids) => ids.into_iter().fold(Box::new(dsl::hash.eq_any(Vec::<String>::new())), |filter: Condition<crate::schema::transactions::table>, id| {
+                Box::new(filter.or(dsl::chain.eq(id.chain.as_ref().to_string()).and(dsl::hash.eq(id.hash))))
+            }),
             TransactionFilter::After(created_at, id) => Box::new(
                 dsl::created_at.gt(DateTimeRow::from(created_at)).or(dsl::created_at
                     .eq(DateTimeRow::from(created_at))
@@ -454,6 +458,35 @@ mod database_integration_tests {
         assert!(third.is_empty());
         assert_eq!(newer.len(), 1);
         assert_eq!(newer[0].id.chain, Chain::Ethereum);
+    }
+
+    #[tokio::test]
+    async fn test_ids_filter_matches_the_hash_on_its_own_chain() {
+        let database = Database::mock();
+        let transactions = [(Chain::Ethereum, "0xidsfilterone"), (Chain::Arbitrum, "0xidsfilterone"), (Chain::Arbitrum, "0xidsfiltertwo")].map(|(chain, hash)| Transaction {
+            id: TransactionId::new(chain, hash.to_string()),
+            asset_id: chain.as_asset_id(),
+            fee_asset_id: chain.as_asset_id(),
+            ..Transaction::mock()
+        });
+        let ids = HashSet::from([transactions[0].id.clone(), transactions[2].id.clone()]);
+        let requested = ids.iter().cloned().collect();
+        let (found, none) = database
+            .run(move |client| -> Result<_, DatabaseError> {
+                let chains = vec![Chain::Arbitrum, Chain::Ethereum];
+                client.add_chains(chains.clone())?;
+                client.add_assets(chains.into_iter().map(|chain| Asset::from_chain(chain).as_basic_primitive()).collect())?;
+                client.set_transactions(transactions.to_vec())?;
+                Ok((
+                    client.get_transactions_by_filter(vec![TransactionFilter::Ids(requested)], 10)?,
+                    client.get_transactions_by_filter(vec![TransactionFilter::Ids(vec![])], 10)?,
+                ))
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(found.into_iter().map(|transaction| transaction.id).collect::<HashSet<_>>(), ids);
+        assert!(none.is_empty());
     }
 
     #[tokio::test]

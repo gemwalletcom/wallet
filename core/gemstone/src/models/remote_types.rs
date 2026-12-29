@@ -16,9 +16,9 @@ pub use primitives::{
     RewardRedemptionOption, RewardRedemptionType, RewardStatus, Rewards, SimulationBalanceChange, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadValue,
     SimulationResult, SimulationSeverity, SimulationWarning, SimulationWarningApproval, SimulationWarningType, StakeProviderType, StakeType, SupportAgent, SupportMessage, SupportMessageImage, SupportMessageSender, SupportMessageStatus,
     SupportTyping, SupportTypingStatus, SwapData, SwapPriceImpact, SwapPriceImpactType, SwapProvider, SwapProviderData, SwapQuote, SwapQuoteData, SwapQuoteDataType, TPSLOrderData, TotalFiatValue, TpslType, Transaction,
-    TransactionDirection, TransactionExtended, TransactionInputType, TransactionListItem, TransactionState, TransactionType, TransactionUtxoInput, TransactionsFilter, TransferDataExtra, TransferDataOutputAction, TransferDataOutputType,
-    VerificationStatus, Wallet, WalletAddressItem, WalletConnection, WalletConnectionSession, WalletConnectionSessionProposal, WalletConnectionState, WalletConnectionVerificationStatus, WalletListItem, WalletSource, WalletType,
-    YieldProvider,
+    TransactionDirection, TransactionExtended, TransactionInputType, TransactionListItem, TransactionState, TransactionType, TransactionUtxoInput, TransactionsFilter, TransactionsResponse, TransferDataExtra, TransferDataOutputAction,
+    TransferDataOutputType, VerificationStatus, Wallet, WalletAddressItem, WalletConnection, WalletConnectionSession, WalletConnectionSessionProposal, WalletConnectionState, WalletConnectionVerificationStatus, WalletListItem, WalletSource,
+    WalletType, YieldProvider,
 };
 use std::str::FromStr;
 
@@ -1835,6 +1835,12 @@ pub struct TransactionsFilter {
     pub states: Vec<TransactionState>,
     pub asset_rank_greater_than: Option<i32>,
     pub created_from: Option<DateTimeUtc>,
+}
+
+#[uniffi::remote(Record)]
+pub struct TransactionsResponse {
+    pub transactions: Vec<Transaction>,
+    pub address_names: Vec<AddressName>,
 }
 
 #[uniffi::remote(Record)]

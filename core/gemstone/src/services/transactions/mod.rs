@@ -8,7 +8,7 @@ use crate::services::error::GemServiceError;
 use crate::services::transaction_state::GemTransactionStateStore;
 use std::sync::Arc;
 
-use primitives::{AssetId, Chain, DateTime, Transaction, TransactionId, Wallet, WalletId};
+use primitives::{AssetId, Chain, DateTime, Transaction, TransactionId, TransactionsResponse, Wallet, WalletId};
 
 pub use details::GemTransactionDetailsService;
 pub use model::{
@@ -98,10 +98,14 @@ impl GemTransactionsService {
         let timestamp = DateTime::now().timestamp() as u64;
         let response = self.api.client.get_transactions(wallet_id.id(), asset_id.as_ref().map(ToString::to_string), from_timestamp).await.map_err(GemApiError::from)?;
 
-        self.save_api_transactions(wallet_id.clone(), response.transactions).await?;
-        self.names.save_names(response.address_names).await?;
+        self.save_response(wallet_id.clone(), response).await?;
         self.wallet_preferences.set_transactions_timestamp(wallet_id, asset_id, timestamp)?;
         Ok(())
+    }
+
+    pub async fn save_response(&self, wallet_id: WalletId, response: TransactionsResponse) -> Result<(), GemServiceError> {
+        self.save_api_transactions(wallet_id, response.transactions).await?;
+        self.names.save_names(response.address_names).await
     }
 
     async fn wallet_transaction(&self, wallet_id: WalletId, transaction_id: TransactionId) -> Result<Transaction, GemServiceError> {
@@ -168,6 +172,17 @@ mod tests {
         assert_eq!(state, GemLoadState::Data);
         assert_eq!(*testkit.transaction_store.added.lock().unwrap(), vec![(Wallet::mock().id, vec![transaction.clone()])]);
         assert_eq!(*testkit.transaction_status.tracked.lock().unwrap(), vec![vec![transaction]], "a pending transaction is tracked once it is stored");
+    }
+
+    #[test]
+    fn test_a_response_that_came_with_an_event_is_stored_without_asking_for_the_transactions() {
+        let (wallet, transaction) = (Wallet::mock(), Transaction::mock());
+        let testkit = DiscoveryTestkit::with_provider(Arc::new(TestAlienProvider::with_json_by_path(200, &[("/v1/assets", "[]")])), wallet.clone());
+
+        block_on(testkit.transactions.save_response(wallet.id.clone(), TransactionsResponse::new(vec![transaction.clone()], vec![]))).unwrap();
+
+        assert_eq!(*testkit.transaction_store.added.lock().unwrap(), vec![(wallet.id, vec![transaction])]);
+        assert!(!testkit.provider.requested_paths().iter().any(|path| path.contains("/v1/devices/transactions")));
     }
 
     #[test]

@@ -3,9 +3,11 @@ mod connections;
 mod observer;
 mod price_handler;
 mod redis;
+mod transactions_handler;
 
 pub use connections::Connections;
 pub use price_handler::StreamPricesConfig;
+pub use transactions_handler::StreamTransactionsConfig;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -21,10 +23,15 @@ use http::StatusCode;
 use http_server::{ShutdownReceiver, catch_panic_layer, with_security_headers};
 use services::devices::{DeviceStreamClient, DevicesClient};
 use services::prices::PriceClient;
+use services::transactions::TransactionsClient;
 
+use self::observer::StreamObserver;
+use self::price_handler::PriceHandler;
+use self::transactions_handler::TransactionsHandler;
 use crate::auth::device::{AuthenticatedDevice, DeviceAuth, DeviceAuthConfig, DeviceAuthScheme, SignedPath, device_auth};
 use crate::error::ApiError;
-use crate::routes::{json_error_net, log_failed_requests, not_found};
+use crate::metrics::Metrics;
+use crate::routes::{get_metrics, json_error_net, log_failed_requests, not_found};
 
 #[derive(Clone, Copy)]
 pub struct StreamSocketConfig {
@@ -39,6 +46,7 @@ pub struct StreamObserverConfig {
     pub device_stream: DeviceStreamClient,
     pub socket: StreamSocketConfig,
     pub prices: StreamPricesConfig,
+    pub transactions: StreamTransactionsConfig,
 }
 
 #[derive(Clone)]
@@ -47,14 +55,22 @@ pub struct StreamState {
     pub request_limit: usize,
     pub devices: Arc<DevicesClient>,
     pub prices: Arc<PriceClient>,
+    pub transactions: Arc<TransactionsClient>,
     pub observer: Arc<StreamObserverConfig>,
     pub shutdown: ShutdownReceiver,
     pub connections: Connections,
+    pub metrics: Arc<Metrics>,
 }
 
 impl FromRef<StreamState> for Arc<DevicesClient> {
     fn from_ref(state: &StreamState) -> Self {
         state.devices.clone()
+    }
+}
+
+impl FromRef<StreamState> for Arc<Metrics> {
+    fn from_ref(state: &StreamState) -> Self {
+        state.metrics.clone()
     }
 }
 
@@ -70,6 +86,7 @@ fn authenticated(state: &StreamState, scheme: DeviceAuthScheme) -> Router<Stream
 pub fn router(state: StreamState) -> Router {
     let router = Router::new()
         .route("/health", get(health))
+        .route("/metrics", get(get_metrics))
         .nest("/v1/devices", authenticated(&state, DeviceAuthScheme::HttpSignature))
         .nest("/v2/devices", authenticated(&state, DeviceAuthScheme::Gem(SignedPath::PathOnly))) // legacy: remove with /v2 and /v3
         .nest("/v3/devices", authenticated(&state, DeviceAuthScheme::Gem(SignedPath::PathAndQuery))) // legacy: remove with /v2 and /v3
@@ -88,7 +105,9 @@ async fn health() -> StatusCode {
 
 async fn stream(device: AuthenticatedDevice, State(state): State<StreamState>, upgrade: WebSocketUpgrade) -> Result<Response, ApiError> {
     let version = device.version()?;
-    let device_id = device.record.device.id;
+    let price_handler = PriceHandler::new(state.prices.clone(), version, state.observer.prices);
+    let transactions_handler = TransactionsHandler::new(state.transactions.clone(), device.record.id, state.observer.transactions);
+    let mut observer = StreamObserver::new(device.record.device.id, price_handler, transactions_handler, state.metrics.clone());
     let connections = state.connections.clone();
     let config = state.observer.socket;
     Ok(upgrade
@@ -98,7 +117,6 @@ async fn stream(device: AuthenticatedDevice, State(state): State<StreamState>, u
         .on_failed_upgrade(|error: axum::Error| info_with_fields!("websocket upgrade failed", error = error.to_string()))
         .on_upgrade(move |socket: WebSocket| {
             connections.track(async move {
-                let mut observer = observer::StreamObserver::new(device_id, version, state.prices.clone(), state.observer.prices);
                 client::run(&state.observer, &mut observer, socket, state.shutdown.clone()).await;
             })
         }))
